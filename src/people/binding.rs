@@ -210,8 +210,14 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
     if hip < 1.004 {
         return Weights::pair(PELVIS, WAIST, ramp(0.953, 1.004, hip));
     }
-    // Above the belt the front gives way to a breath. The share stays small
-    // enough that a cell still belongs to the waist or the chest.
+    trunk(p, walk)
+}
+
+/// Above the belt the front gives way to a breath. The share stays small enough
+/// that a cell still belongs to the waist or the chest.
+pub(super) fn trunk(p: Vec3, walk: &Walk) -> Weights {
+    let h = walk.stature;
+    let [x, hip, shoulder] = [p.x.abs(), p.z - 0.696 * h, p.z - 0.956 * h];
     let front = ramp(0.020, -0.070, p.y) * (1. - ramp(0.060, 0.135, x));
     let level = ramp(1.012, 1.105, hip) * (1. - ramp(1.165, 1.279, shoulder));
     let breath = 0.3 * front * level;

@@ -200,7 +200,8 @@ impl System for Things {
 
     fn advance(&mut self, now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
         let far = |it: &Lying| now.lens.eye.distance(it.at.into());
-        let mut all: Vec<_> = (now.parish.lying.iter())
+        let bared = doom::bared(now.parish, now.floor);
+        let mut all: Vec<_> = (now.parish.lying.iter().chain(&bared))
             .map(|it| (far(it), it))
             .filter(|(far, _)| *far < SIGHT)
             .collect();

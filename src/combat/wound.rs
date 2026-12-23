@@ -88,6 +88,21 @@ impl Hit {
     pub fn cuts(self) -> bool {
         self.length > 0.
     }
+
+    /// What stays of it on the man, if it is told at this time.
+    pub fn wound(self, now: f32) -> Wound {
+        Wound {
+            joint: self.joint,
+            entry: self.entry,
+            along: self.spine,
+            inward: self.inward,
+            length: self.length,
+            depth: self.depth,
+            through: self.through,
+            area: self.area,
+            time: (now - self.age).max(0.),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]

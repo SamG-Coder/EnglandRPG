@@ -2,10 +2,10 @@
 //! the words of neighbours. What those on watch say stands in
 //! `assets/life/words.json`.
 use super::*;
-use crate::parish::{How, LORD};
+use crate::parish::{How, LORD, Sentence};
 
 /// How the others speak of somebody.
-pub(super) fn name(id: &str) -> &'static str {
+pub(in crate::viewer::living) fn name(id: &str) -> &'static str {
     PEOPLE.get(id).map_or("Somebody", |it| it.known())
 }
 
@@ -19,7 +19,7 @@ fn him(id: &str) -> &'static str {
 }
 
 /// Who speaks. Whoever comes in the constable's place says so.
-pub(super) fn speaker(id: &str, serves: bool) -> String {
+pub(in crate::viewer::living) fn speaker(id: &str, serves: bool) -> String {
     if serves && id != constable() {
         format!("{}, for the constable", name(id))
     } else {
@@ -118,10 +118,17 @@ pub(super) fn warns(n: usize) -> String {
 
 pub(super) const AWAY: &str = "That is better. Leave it at your side in the village.";
 
-/// What somebody wants who stands before him.
-pub(super) fn asks(asked: &Asked, deed: &Deed, kinds: &Kinds) -> String {
+/// What somebody wants who stands before him. `costs` is what they do to him
+/// otherwise, or now, and for what.
+pub(super) fn asks(asked: &Asked, deed: &Deed, costs: (Sentence, What), kinds: &Kinds) -> String {
     let thing = thing(deed, kinds);
     let own = deed.to.as_deref() == Some(asked.who.as_str());
+    let or = match costs.0 {
+        Sentence::Kept => None,
+        _ if own => None,
+        Sentence::Whipped => Some("you are whipped this time"),
+        Sentence::Beheaded => Some("this time it costs you your head"),
+    };
     let told = match deed.knows(&asked.who).map(|it| &it.how) {
         Some(How::Told(by)) => Some(name(by)),
         _ => None,
@@ -132,15 +139,42 @@ pub(super) fn asks(asked: &Asked, deed: &Deed, kinds: &Kinds) -> String {
             Some(by) => format!("{by} says that you have my {thing}. Give it back."),
             None => format!("That is my {thing}, {}. Give it back.", will()),
         },
+        Wants::Back | Wants::Pay(_) if or.is_some() => {
+            let gives = match asked.wants {
+                Wants::Back => "Give me",
+                _ => "Pay for",
+            };
+            let whose = whose(deed, &asked.who);
+            format!("{gives} {whose} {thing}, or {}.", or.unwrap_or_default())
+        }
         Wants::Back => format!("{} wants the {thing} back. Give it to me.", name_of(deed)),
         Wants::Pay(_) => {
             let whose = whose(deed, &asked.who);
             format!("You no longer have {whose} {thing}. Then pay for it.")
         }
+        Wants::Sword if deed.what >= What::Wounded => {
+            "Give me the sword. There is blood on it.".into()
+        }
         Wants::Sword => "Give me the sword. I keep it until somebody answers for you.".into(),
-        Wants::Come if deed.what == What::Took => "Then you come with me.".into(),
-        Wants::Come => "Come with me now. You stay until somebody answers for you.".into(),
+        Wants::Come => comes(deed, costs),
     }
+}
+
+/// He has to come along, and hears what they do to him.
+fn comes(deed: &Deed, costs: (Sentence, What)) -> String {
+    match costs {
+        (Sentence::Kept, What::Took) => "Then you come with me.",
+        (Sentence::Kept, _) => "Come with me now. You stay until somebody answers for you.",
+        (Sentence::Whipped, What::Wounded) => {
+            "You have shed blood. For that you are whipped at the pillory."
+        }
+        (Sentence::Whipped, _) => "You were let off once. Now you are whipped at the pillory.",
+        (Sentence::Beheaded, What::Killed) => {
+            return format!("You have killed {}. It costs you your head.", owner(deed));
+        }
+        (Sentence::Beheaded, _) => "The whip has taught you nothing. Now it costs you your head.",
+    }
+    .into()
 }
 
 /// What X and the other key do then.
@@ -174,6 +208,8 @@ pub(super) fn replies(asked: &Asked, deed: &Deed, yes: bool) -> Option<String> {
             format!("Good. I will take it to {to}. That is the end of it.")
         }
         (Wants::Back | Wants::Pay(_), false) if own => "Then the constable will ask you.".into(),
+        // He is not done with him.
+        (Wants::Sword, true) if deed.what >= What::Wounded => return None,
         (Wants::Sword, true) => {
             "Good. Come for it when somebody answers for you. Go home now.".into()
         }
@@ -196,24 +232,17 @@ pub(super) fn keeps(by: Option<&str>) -> String {
     }
 }
 
-/// How it ends, after the dark.
-pub(super) fn free(what: What, vouched: Option<&str>) -> String {
-    match (what, vouched) {
-        (What::Killed, _) => {
-            "The coroner has written it down. You have to answer for it at York.".into()
-        }
-        (_, Some(who)) => {
-            format!(
-                "{} has given {} word for you. They let you go.",
-                name(who),
-                his(who)
-            )
-        }
-        (What::Wounded, None) => {
-            "Your mother has found two men who answer for you. They let you go.".into()
-        }
-        _ => "Nobody has given his word for you. In the morning they let you go.".into(),
-    }
+/// How it ends, after the dark, and what comes of the next time.
+pub(super) fn free(vouched: Option<&str>) -> String {
+    let word = match vouched {
+        Some(who) => format!(
+            "{} has given {} word for you. You can go.",
+            name(who),
+            his(who)
+        ),
+        None => "Nobody has given his word for you. In the morning they let you go.".into(),
+    };
+    format!("{word} Next time it is the whip.")
 }
 
 fn his(id: &str) -> &'static str {

@@ -32,7 +32,7 @@ mod rig;
 mod sever;
 mod shell;
 
-use super::{Fighter, wound::Wound};
+use super::{Fighter, captive::Wood, wound::Wound};
 use crate::{
     accel::{Arm, Edit, Girth, Opened, Stiff},
     footing::Footing,
@@ -78,6 +78,8 @@ enum Job {
         point: Vec3,
         normal: Vec3,
         push: Vec3,
+        /// The blow has not come yet.
+        ahead: bool,
     },
     Fracture {
         man: usize,
@@ -98,6 +100,8 @@ struct Done {
     edits: Vec<Edit>,
     /// It happened long ago, and is only shown again.
     again: bool,
+    /// It has not happened yet.
+    ahead: bool,
     cast: Option<Cast>,
     /// The man, the break, and the row of what lies past it.
     bend: Option<(usize, Bend, u8)>,
@@ -182,6 +186,14 @@ impl Through {
     }
 }
 
+/// A cut right through a limb that has its shape before the blow comes.
+struct Ahead {
+    man: usize,
+    /// The blow has come.
+    due: bool,
+    done: Option<Done>,
+}
+
 /// The thread that shapes the wounds, one after another.
 struct Worker {
     jobs: Sender<Job>,
@@ -258,6 +270,9 @@ pub(super) struct Flesh {
     /// and for good if no shape is found for the cut.
     grips: Vec<Option<Mat4>>,
     parting: Vec<bool>,
+    ahead: Option<Ahead>,
+    /// What else a loose part can lie against.
+    pub wood: Option<Wood>,
     view: Option<review::View>,
     steady: bool,
 }
@@ -307,12 +322,17 @@ fn source(scene: &Scene, actor: usize, manifest: &Path) -> Result<Option<Source>
             .find(|item| item["asset"] == asset)
             .context("resident item")?;
         let ids = &scene.indices[3 * part.first as usize..][..3 * part.count as usize];
-        let first = *ids.iter().min().context("empty surface")?;
+        let some = *ids.first().context("empty surface")?;
         let piece = man
             .pieces
             .iter()
-            .find(|p| p.range.start == first)
+            .find(|p| p.range.contains(&some))
             .context("surface without a piece")?;
+        // What lies deep under his clothes belongs to the part before it.
+        if part.wear.under & piece.beneath != 0 {
+            continue;
+        }
+        let first = piece.range.start;
         let layer = part.layer.context("surface without a material")?;
         let body = slot == "body";
         if body && layer == Layer::Hair {
@@ -328,7 +348,8 @@ fn source(scene: &Scene, actor: usize, manifest: &Path) -> Result<Option<Source>
             path: manifest.with_file_name(format!("{asset}.bin")),
             stored: count(item, "vertices"),
             vertices: vertices.len(),
-            faces: part.count as usize,
+            faces: part.count as usize + piece.deep.len(),
+            deep: piece.deep.clone(),
             part: i,
             first,
             probe: [vertices[0].position, vertices[vertices.len() - 1].position],
@@ -407,6 +428,7 @@ impl Flesh {
         self.last = blank(men);
         self.grips = blank(men);
         self.parting = blank(men);
+        (self.ahead, self.wood) = (None, None);
     }
 
     /// What everybody wears now. A blade goes past whatever is off, and the
@@ -482,6 +504,28 @@ impl Flesh {
         }
     }
 
+    /// A blow is about to take this off him, and nothing else opens him before
+    /// it. The section takes shape now and shows as soon as the blow comes,
+    /// which is told with the same words to [`Self::sever`].
+    pub fn foresee(&mut self, man: usize, joint: usize, [point, normal]: [Vec3; 2], push: Vec3) {
+        if self.sources[man].is_none() || !self.rooms.contains(&Some(man)) || self.ahead.is_some() {
+            return;
+        }
+        self.ahead = Some(Ahead {
+            man,
+            due: false,
+            done: None,
+        });
+        self.send(Job::Sever {
+            man,
+            joint: rig::bone(joint),
+            point,
+            normal,
+            push,
+            ahead: true,
+        });
+    }
+
     /// Cut right through the bone of `joint`: any part of an arm or a leg, or
     /// the neck. The plane is a point and either of its normals. For a wound
     /// that is its entry and `along.cross(inward)`. `push` is what the blow
@@ -512,8 +556,15 @@ impl Flesh {
             point,
             normal,
             push,
+            ahead: false,
         };
-        self.inflict(man, job);
+        match &mut self.ahead {
+            Some(ahead) if ahead.man == man && !ahead.due => {
+                ahead.due = true;
+                self.past[man].extend([Job::Dress(man, self.dress[man]), job]);
+            }
+            _ => self.inflict(man, job),
+        }
         Some(lost)
     }
 
@@ -609,27 +660,16 @@ impl Flesh {
             } else {
                 worker.finished.try_recv().ok()
             };
-            let Some(mut done) = next else { break };
+            let Some(done) = next else { break };
             self.waiting -= 1;
-            // Skin and cloth give way together, from this step on.
-            let last = |man: usize| men[man].and_then(|f| f.last.as_ref());
-            let now = |man: usize| last(man).map_or(0., |frame| frame.time);
-            for edit in done.edits.iter_mut().filter(|_| !done.again) {
-                for bend in &mut edit.bends {
-                    bend.since = now(edit.actor);
-                }
+            match &mut self.ahead {
+                Some(ahead) if done.ahead => ahead.done = Some(done),
+                _ => self.take(done, men, dt),
             }
-            self.shown |= !done.edits.is_empty();
-            self.hand_over(done.edits);
-            if let Some((man, bend, row)) = done.bend {
-                let since = now(man);
-                self.bends[man].push((Bend { since, ..bend }, row));
-            }
-            if let Some(cast) = done.cast
-                && let Some(fighter) = men[cast.man]
-            {
-                self.release(cast, fighter, dt);
-            }
+        }
+        let due = self.ahead.take_if(|it| it.due && it.done.is_some());
+        if let Some(done) = due.and_then(|it| it.done) {
+            self.take(done, men, dt);
         }
         let ground = |p: Vec3| {
             let at = |d: glam::Vec2| floor.ground_height(p.truncate() + d);
@@ -665,12 +705,37 @@ impl Flesh {
         }
     }
 
-    /// Shins and feet, where loose parts end up between the men.
+    /// What a wound has changed shows from this step on.
+    fn take(&mut self, mut done: Done, men: &[Option<&Fighter>], dt: f32) {
+        // Skin and cloth give way together.
+        let last = |man: usize| men[man].and_then(|f| f.last.as_ref());
+        let now = |man: usize| last(man).map_or(0., |frame| frame.time);
+        for edit in done.edits.iter_mut().filter(|_| !done.again) {
+            for bend in &mut edit.bends {
+                bend.since = now(edit.actor);
+            }
+        }
+        self.shown |= !done.edits.is_empty();
+        self.hand_over(done.edits);
+        if let Some((man, bend, row)) = done.bend {
+            let since = now(man);
+            self.bends[man].push((Bend { since, ..bend }, row));
+        }
+        if let Some(cast) = done.cast
+            && let Some(fighter) = men[cast.man]
+        {
+            self.release(cast, fighter, dt);
+        }
+    }
+
+    /// Shins and feet, where loose parts end up between the men, and the block
+    /// if there is one.
     fn bars(&self, men: &[Option<&Fighter>]) -> Vec<loose::Bar> {
         let mut bars = vec![];
         if self.fallen.iter().all(Vec::is_empty) {
             return bars;
         }
+        bars.extend(self.wood.iter().flat_map(Wood::bars));
         for (fighter, fallen) in men.iter().zip(&self.fallen) {
             let Some(frame) = fighter.and_then(|f| f.last.as_ref()) else {
                 continue;
@@ -886,6 +951,27 @@ impl Flesh {
     }
 }
 
+impl Wood {
+    /// Its top as rows of round timber, and one more row for its side.
+    fn bars(&self) -> Vec<loose::Bar> {
+        const THICK: f32 = 0.045;
+        let across = self.ahead.perp();
+        let reach = self.half - THICK;
+        let row = |k: i32, down: f32| {
+            let y = reach * k as f32 / 3.;
+            let x = (reach * reach - y * y).max(0.).sqrt();
+            let middle = self.at + (self.ahead * y).extend(self.high - THICK - down);
+            let side = (across * x).extend(0.);
+            loose::Bar {
+                ends: [middle - side, middle + side],
+                thick: THICK,
+            }
+        };
+        let rows = (-3..=3).map(|k| row(k, 0.));
+        rows.chain([-3, 3].map(|k| row(k, 0.10))).collect()
+    }
+}
+
 fn rigid(m: Mat4) -> Rigid {
     let (_, rotation, offset) = m.to_scale_rotation_translation();
     Rigid {
@@ -922,7 +1008,11 @@ impl Bodies {
                 point,
                 normal,
                 push,
-            } => self.of(man)?.sever(joint, point, normal, push),
+                ahead,
+            } => {
+                let done = self.of(man)?.sever(joint, point, normal, push)?;
+                Ok(Done { ahead, ..done })
+            }
             Job::Fracture {
                 man,
                 joint,

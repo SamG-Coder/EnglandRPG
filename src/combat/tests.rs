@@ -47,6 +47,7 @@ fn crowd(men: Vec<Fighter>) -> (Duel, Footing) {
         news: vec![],
         held: 0.,
         truce: None,
+        wood: None,
     };
     (duel, floor)
 }

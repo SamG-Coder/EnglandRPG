@@ -1,6 +1,6 @@
 //! Drops in the air. Each keeps its volume from where it left to where it
 //! lands, on a person, on a blade of grass or on the floor.
-use crate::footing::Footing;
+use super::floor::Floor;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 /// Radius of the balls in scene/arms.rs.
@@ -50,7 +50,7 @@ impl Drop {
 
     /// Semi-implicit ballistic travel. Small drops are slowed more by the
     /// air. Ends on the segment that hits, even for a long frame.
-    pub fn advance(&mut self, dt: f32, floor: &Footing) -> Option<Landing> {
+    pub fn advance(&mut self, dt: f32, floor: &Floor) -> Option<Landing> {
         self.age += dt;
         self.velocity.z -= 9.80665 * dt;
         let drag = 0.00028 / self.radius().max(0.0003);
@@ -92,9 +92,16 @@ impl Drop {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::footing::Footing;
+
+    fn level() -> Floor {
+        let area = [Vec2::splat(-9.), Vec2::splat(9.)];
+        Footing::level(area, Vec2::ZERO).unwrap().into()
+    }
+
     #[test]
     fn flight_follows_the_same_gravity_at_three_rates() {
-        let floor = Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
+        let floor = level();
         for hz in [60, 120, 240] {
             let mut d = Drop {
                 position: Vec3::Z,
@@ -113,7 +120,7 @@ mod tests {
 
     #[test]
     fn a_drop_that_grazes_the_ground_lands_on_it() {
-        let floor = Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
+        let floor = level();
         for i in 0..200 {
             let mut d = Drop {
                 position: Vec3::new(0., 0., 0.0011 + 0.0001 * i as f32),
@@ -132,6 +139,7 @@ mod tests {
         let scene = crate::scene::Scene::load(path).unwrap();
         let mut floor = Footing::new(&scene).unwrap();
         floor.prepare_camera(&scene);
+        let floor = Floor::from(floor);
         let part = scene
             .parts
             .iter()

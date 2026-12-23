@@ -43,6 +43,9 @@ const COAX: f32 = 15.;
 /// The gait keeps its middle a little less than this far from everything.
 const WALKER: f32 = 0.24;
 
+/// The hands, right one first.
+const HANDS: [usize; 2] = [5 + HAND, 13 + HAND];
+
 struct Touch {
     n: usize,
     dof: [u8; REACH],
@@ -108,6 +111,8 @@ pub(super) struct Contacts {
     /// second. A deep link is pushed back out the way it came.
     way: Vec<Vec3>,
     balls: usize,
+    /// His hands are bound to each other and can only be so far apart.
+    tied: Option<f32>,
     /// Greatest depth of any ball in the ground after the last step.
     pub depth: f32,
     /// Push of the ground and walls on each segment, in newtons.
@@ -133,7 +138,7 @@ impl Contacts {
             area: [Vec2::INFINITY, Vec2::NEG_INFINITY],
             close: Vec::new(),
             stuck: [None; PARTS],
-            held: vec![Vec3::ZERO; 2 * balls + body.pairs.len()],
+            held: vec![Vec3::ZERO; 2 * balls + body.pairs.len() + 1],
             stopped: vec![[0.; 4]; PARTS],
             overlap: body
                 .pairs
@@ -154,6 +159,7 @@ impl Contacts {
                 })
                 .collect(),
             balls,
+            tied: None,
             depth: 0.,
             press: [0.; PARTS],
         }
@@ -193,6 +199,7 @@ impl Contacts {
         self.stops.clear();
         self.stops(m, allow);
         self.own(m, allow);
+        self.bound(m);
         self.land(m, ground);
         self.held.fill(Vec3::ZERO);
         for s in &mut self.stopped {
@@ -392,6 +399,32 @@ impl Contacts {
             }
         }
         Vec2::ZERO
+    }
+
+    /// Bind his hands to each other, about as they are now.
+    pub fn tie(&mut self, m: &Motion) {
+        const LEAST: f32 = 0.09;
+        let [a, b] = HANDS.map(|part| m.work.place[part].point(m.body.com[part]));
+        self.tied = Some(a.distance(b).max(LEAST));
+    }
+
+    /// The cord pulls the two of them together.
+    fn bound(&mut self, m: &Motion) {
+        let Some(long) = self.tied.filter(|_| HANDS.iter().all(|i| m.body.live[*i])) else {
+            return;
+        };
+        let w = &m.work;
+        let [a, b] = HANDS.map(|part| w.centre[part]);
+        let way = b - a;
+        let far = way.length();
+        let n = way / far.max(1e-4);
+        let closing = (w.drift[HANDS[0]] - w.drift[HANDS[1]]).dot(n);
+        if long - far < 0.02 - closing * STEP {
+            let slot = self.held.len() - 1;
+            let [x, y] = HANDS;
+            let t = self.touch(m, x, Some(y), 0.5 * (a + b), n, long - far, 0., slot);
+            self.touches.push(t);
+        }
     }
 
     fn own(&mut self, m: &Motion, allow: f32) {

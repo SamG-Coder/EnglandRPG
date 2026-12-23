@@ -24,17 +24,17 @@ impl Controls {
         // A stalled device should resume with the newest field without
         // firing all the steps from the stall in the same instant.
         let mut newest = None;
-        let mut foot = None;
+        let (mut foot, mut blow) = (None, None);
         for _ in 0..self.queue.capacity() {
             let Some(packet) = self.queue.pop() else {
                 break;
             };
-            foot = packet.step.or(foot);
+            (foot, blow) = (packet.step.or(foot), packet.blow.or(blow));
             newest = Some(packet);
         }
 
         let mut update = newest?;
-        update.step = foot;
+        (update.step, update.blow) = (foot, blow);
         Some(update)
     }
 }
@@ -47,6 +47,9 @@ pub struct Output {
     right: bool,
     pub motion: Travel,
     pub flame: super::Flame,
+    pub swish: super::Swish,
+    /// It is heard once, with the next update.
+    pub blow: Option<super::Blow>,
 }
 
 impl Output {
@@ -92,6 +95,8 @@ impl Output {
             right: false,
             motion: Travel::default(),
             flame: Default::default(),
+            swish: Default::default(),
+            blow: None,
         }
     }
 
@@ -137,6 +142,8 @@ impl Output {
             step,
             levels,
             flame: self.flame,
+            swish: self.swish,
+            blow: self.blow.take(),
         });
         self.controls.muted.store(false, Ordering::Release);
     }

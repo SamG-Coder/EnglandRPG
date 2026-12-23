@@ -5,7 +5,7 @@ use crate::bulk;
 use crate::motion::{Kind, Part};
 use crate::nvidia::layers::Layer;
 use crate::people::{
-    Actor, Piece, Region, Stretch, Walk, Wear, cloth,
+    Actor, Bare, Piece, Region, Stretch, Walk, Wear, cloth,
     lids::Lids,
     mouth::{self, Mouth},
 };
@@ -23,6 +23,7 @@ use std::{
 // people have for each corner lies in buffers of its own (accel/bodies.rs),
 // and each of those fits the 4 GiB of one binding.
 mod coverage;
+pub(crate) mod layers;
 
 /// People who only live there, beside the two who can fight.
 pub(super) const NEIGHBOURS: usize = 6;
@@ -355,6 +356,7 @@ impl Outfit {
                     .sum(),
                 wide: vec![],
                 strands: vec![],
+                bare: None,
             }
         });
         let mut addresses = Vec::with_capacity(self.maps.len());
@@ -366,6 +368,21 @@ impl Outfit {
         let thick = |a: &Asset| matches!(&a.item.slot[..], "cote" | "aketon" | "mail");
         let below = self.items.iter().enumerate().filter(|(_, a)| thick(a));
         let below = below.map(|(bit, _)| 1 << bit).sum();
+        // What comes over each layer of the upper body.
+        let slots: Vec<_> = (self.items.iter().enumerate())
+            .map(|(bit, a)| (1u32 << bit, a.item.slot.clone()))
+            .collect();
+        let beneath = |slot: &str, layer: Layer| -> u32 {
+            let upper: &[&str] = match slot {
+                "body" if layer == Layer::Skin => &["shirt", "aketon"],
+                "shirt" => &["cote"],
+                "aketon" => &["mail"],
+                _ => &[],
+            };
+            let all = slots.iter().filter(|(_, slot)| upper.contains(&&slot[..]));
+            all.map(|(bit, _)| bit).sum()
+        };
+        let mut own = vec![];
         for (bit, asset) in self.items.into_iter().enumerate() {
             let Asset {
                 mut item,
@@ -474,6 +491,10 @@ impl Outfit {
                     let mut lips = vec![];
                     if section.layer == Layer::Skin && openings.is_none() {
                         openings = Lids::read(&a.walk, point, ids);
+                        // The first one is the player, who can undress.
+                        if self.change && scene.actors.is_empty() {
+                            a.bare = Bare::read(&a.walk, ids, point);
+                        }
                         // People eat where they live by the clock.
                         if self.change {
                             let lining = |k: u32| scene.vertices[k as usize].uv.z == -1.;
@@ -518,6 +539,8 @@ impl Outfit {
                                 "girdle" | "buckle" => below,
                                 _ => 0,
                             },
+                            beneath: beneath(&item.slot, section.layer),
+                            deep: Default::default(),
                             range,
                             region: section.binding.unwrap_or(if section.layer == Layer::Cloth {
                                 Region::Lower
@@ -526,6 +549,7 @@ impl Outfit {
                             }),
                             lids,
                         });
+                        own.push(scene.parts.len());
                         Kind::Skinned
                     };
                     part.placement = placement;
@@ -535,8 +559,9 @@ impl Outfit {
                 at += section.triangles;
             }
         }
-        if let Some(a) = actor {
+        if let Some(mut a) = actor {
             ensure!(!a.pieces.is_empty(), "missing animated skin");
+            layers::split(scene, &mut a, &own);
             a.walk.make_room(a.room(a.dress));
             scene.actors.push(a);
         }

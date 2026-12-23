@@ -1,12 +1,12 @@
 //! Hands that do something, for any fitted man who stands or walks. Whatever
 //! they hold says where they go. The trunk bends as the work asks for it, and
 //! further where an arm would be too short. Both feet stay.
-pub(crate) use super::eat::part;
+pub(crate) use super::eat::{facing, part};
 use super::{
     Frame, Rigid, Walk,
     carry::{flipped, mirrored},
     digits::{self, ACROSS, PALM},
-    eat::{facing, middle},
+    eat::middle,
     skeleton::*,
     stride::side,
 };

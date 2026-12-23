@@ -149,6 +149,8 @@ fn smooth_weather_controls_remain_bounded_and_reach_silence() {
         levels: Levels::FULL,
         step: None,
         flame: Flame::default(),
+        swish: Swish::default(),
+        blow: None,
     };
     mixer.update(update);
     for _ in 0..10000 {
@@ -209,6 +211,15 @@ fn smooth_weather_controls_remain_bounded_and_reach_silence() {
     };
     mixer.update(update);
     assert!(power(&mut mixer).min_element() > 0.5);
+    // So is a blow, once.
+    update.flame = Flame::default();
+    update.blow = Some(Blow::Axe);
+    mixer.update(update);
+    assert!(power(&mut mixer).min_element() > 0.5);
+    update.blow = None;
+    mixer.update(update);
+    power(&mut mixer);
+    assert!(power(&mut mixer).max_element() < 1e-5);
     mixer.quiet();
     power(&mut mixer);
     assert!(power(&mut mixer).max_element() < 1e-6);

@@ -296,7 +296,7 @@ impl Footing {
                 return self.among_solids(a, b, 0.).is_some_and(whole);
             }
             let mut arm = Arm::new(a, b, 0.);
-            for solid in &self.blocks {
+            for solid in &self.blocks[..self.blocks.len() - self.added] {
                 arm.stop(solid.lo.extend(-HIGH), solid.hi.extend(HIGH));
             }
             whole(arm)

@@ -145,6 +145,7 @@ fn key(letter: char) -> Result<K> {
         'L' => K::KeyL,
         'N' => K::KeyN,
         'Q' => K::KeyQ,
+        'R' => K::KeyR,
         'T' => K::KeyT,
         'X' => K::KeyX,
         'Z' => K::KeyZ,
@@ -320,6 +321,8 @@ impl Live {
                     self.menu_back();
                 } else if self.pause.open() {
                     self.menu_key(key, false, o);
+                } else if key == K::KeyR {
+                    self.begin_again()?;
                 } else {
                     self.press(key, o);
                 }
@@ -381,7 +384,9 @@ impl Live {
             Step::Until(words) => {
                 let living = self.living.as_ref().context("no living village")?;
                 let said = Some(self.cue.0).filter(|_| self.cue.1 > 0.);
-                said.unwrap_or(living.hint()).contains(words.as_str())
+                let down = self.bout.as_ref().is_some_and(|bout| bout.duel.down());
+                let hint = if down { living.fallen() } else { living.hint() };
+                said.unwrap_or(hint).contains(words.as_str())
             }
             Step::Lens(lens) => {
                 self.living.as_mut().context("no living village")?.lens = *lens;

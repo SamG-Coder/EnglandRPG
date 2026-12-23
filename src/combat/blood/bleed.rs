@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{
     combat::{flesh::Lost, wound::Depths},
-    people::Rigid,
+    people::{Rigid, joint},
 };
 use glam::{Vec3, Vec4};
 
@@ -76,6 +76,12 @@ pub(super) struct Wound {
     /// Microlitres that have left it so far.
     pub spent: f64,
 }
+
+/// Both great vessels of a cut neck. His heart is empty after a few beats.
+const NECK: Vein = Vein {
+    rate: 14_000.,
+    clots: 6.,
+};
 
 fn rates(cut: &Cut) -> ([Vein; 2], Vein) {
     // Microlitres per second for a metre of opened skin and for a square
@@ -209,6 +215,9 @@ impl Wound {
         let middle = cut.entry + cut.inward * (0.5 * cut.depth);
         self.stump = Some((middle - lost.normal * lost.past(middle), lost.normal));
         self.covered = false;
+        if lost.moves(joint::NECK) {
+            self.vessel = NECK;
+        }
     }
 
     /// It bleeds only where the body still has skin. `off` says where that
@@ -237,21 +246,29 @@ impl Wound {
         self.vessel.rate > 600. && !self.covered
     }
 
-    /// Microlitres per second now. Only a large vessel follows the heart.
+    fn left(&self, v: &Vein) -> f32 {
+        v.rate * (-self.age / v.clots).exp()
+    }
+
+    /// Out of a large vessel, which follows the heart.
+    fn pulse(&self) -> f32 {
+        self.left(&self.vessel) * (0.35 + 1.3 * (1. - self.beat).powi(3))
+    }
+
+    /// Microlitres per second now.
     pub fn flow(&self, pressure: f32) -> f32 {
         if self.dry {
             return 0.;
         }
-        let fade = |v: &Vein| v.rate * (-self.age / v.clots).exp();
         // A clean cut is white for an instant before it fills.
         let fill = ((self.age - 0.08) / 0.9).clamp(0., 1.);
-        let steady = self.veins.iter().map(fade).sum::<f32>() * fill * fill * (3. - 2. * fill);
-        let pulse = 0.35 + 1.3 * (1. - self.beat).powi(3);
-        let rate = (steady + fade(&self.vessel) * pulse) * pressure;
+        let steady: f32 = self.veins.iter().map(|v| self.left(v)).sum();
+        let rate = (steady * fill * fill * (3. - 2. * fill) + self.pulse()) * pressure;
         if rate < 1.5 { 0. } else { rate }
     }
 
-    /// Bleed for one turn. `place` is where the wounded part is now.
+    /// Bleed for one turn. `place` is where the wounded part is now. What
+    /// shoots out of a cut neck meanwhile is for the caller to throw.
     #[allow(clippy::too_many_arguments)]
     pub fn turn(
         &mut self,
@@ -262,17 +279,25 @@ impl Wound {
         seep: &mut Seep,
         runs: &mut Runs,
         hang: Hang,
-    ) {
+    ) -> f32 {
         let coat = 4 * self.cut.actor;
         self.age += dt;
         if self.dry {
-            return;
+            return 0.;
         }
         self.beat = (self.beat + dt * 1.75).fract();
         let first = self.first[0] * (dt / 0.35).min(1.);
         self.first[0] -= first;
         let more = self.flow(pressure) * dt;
         self.spent += f64::from(first + more);
+        let neck = self.vessel.rate == NECK.rate && self.beat < 0.55;
+        let jet = if neck {
+            0.7 * self.pulse() * pressure * dt
+        } else {
+            0.
+        };
+        let jet = jet.min(more);
+        let more = more - jet;
         let down = down(place);
         let slope = self.cut.along.dot(down);
         let outlets = &mut self.outlets[..self.count];
@@ -351,6 +376,7 @@ impl Wound {
             }
             self.outlets[i].held = held;
         }
+        jet
     }
 
     /// Blood that is still inside the opening.
@@ -397,5 +423,10 @@ impl Wound {
 
     pub fn beats(&self) -> bool {
         self.beat < 1.75 * TURN
+    }
+
+    /// How hard the heart presses at this moment, from 1 down to nothing.
+    pub fn push(&self) -> f32 {
+        (1. - self.beat).powi(2)
     }
 }

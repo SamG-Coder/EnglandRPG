@@ -236,6 +236,8 @@ fn root(parent: &mut [usize], mut i: usize) -> usize {
 pub struct Footing {
     floor: Floor,
     blocks: Vec<Rect>,
+    /// So many of them, the last ones, were put there later (`Footing::put`).
+    added: usize,
     pub moving: Vec<Obstacle>,
     home: Vec2,
     camera: Option<Arc<chase::Geometry>>,
@@ -254,6 +256,7 @@ impl Footing {
                 heights: vec![0.; 4],
             },
             blocks: vec![],
+            added: 0,
             moving: vec![],
             home,
             camera: None,
@@ -314,6 +317,7 @@ impl Footing {
                     .map(|g| g.obstacles().to_vec())
                     .unwrap_or_default(),
                 home: scene.camera.eye.truncate(),
+                added: 0,
             };
             return ground.clear(ground.home).then_some(ground);
         }
@@ -408,10 +412,26 @@ impl Footing {
             camera: None,
             floor,
             blocks,
+            added: 0,
             moving: Vec::new(),
             home: scene.camera.eye.truncate(),
         };
         room.clear(room.home).then_some(room)
+    }
+
+    /// Something stands there from now on. Nobody walks through it, and
+    /// everybody can see past it.
+    pub(crate) fn put(&mut self, solid: Obstacle) {
+        let half = solid.along.abs() * solid.half.x + solid.along.perp().abs() * solid.half.y;
+        self.blocks.push(Rect {
+            lo: solid.centre - half,
+            hi: solid.centre + half,
+        });
+        self.added += 1;
+        // The barriers of a short step were gathered before it was there.
+        if self.camera.is_some() {
+            self.moving.push(solid);
+        }
     }
 
     /// The two corners of the ground.

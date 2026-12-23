@@ -9,12 +9,14 @@ use crate::{
     motion::Pose,
     parish::{self, Kinds, Parish},
     people::Frame,
+    sound::{Blow, Swish},
 };
 use glam::Vec2;
 use objects::Objects;
 use std::path::PathBuf;
 
 mod debt;
+mod doom;
 mod dress;
 mod eat;
 mod fight;
@@ -242,10 +244,11 @@ struct Systems {
     lying: lying::Things,
     trade: trade::Trade,
     law: law::Law,
+    doom: doom::Doom,
 }
 
 impl Systems {
-    fn all(&self) -> [&dyn System; 13] {
+    fn all(&self) -> [&dyn System; 14] {
         [
             &self.folk,
             &self.fight,
@@ -260,10 +263,11 @@ impl Systems {
             &self.lying,
             &self.trade,
             &self.law,
+            &self.doom,
         ]
     }
 
-    fn all_mut(&mut self) -> [&mut dyn System; 13] {
+    fn all_mut(&mut self) -> [&mut dyn System; 14] {
         [
             &mut self.folk,
             &mut self.fight,
@@ -278,6 +282,7 @@ impl Systems {
             &mut self.lying,
             &mut self.trade,
             &mut self.law,
+            &mut self.doom,
         ]
     }
 }
@@ -300,6 +305,8 @@ pub(super) struct Living {
     passed: f64,
     jumped: bool,
     moved: Option<[Vec2; 2]>,
+    /// A morning has come since the one that is kept for him (`Parish`).
+    dawned: bool,
     /// Where it is kept. A review keeps nothing.
     file: Option<PathBuf>,
     /// What went wrong at a key. The next picture reports it.
@@ -375,8 +382,16 @@ impl Living {
                 fs::rename(path, path.with_extension("unread"))?;
             }
         }
+        let mut parish = parish.unwrap_or_else(|| Parish::begin(&kinds, items));
+        if parish.morning.is_none() {
+            parish.dawns();
+            // It is too late already, and he goes back to the first one.
+            let first = || Box::new(Parish::begin(&kinds, items));
+            parish.morning.get_or_insert_with(first);
+        }
         Ok(Self {
-            parish: parish.unwrap_or_else(|| Parish::begin(&kinds, items)),
+            parish,
+            dawned: false,
             kinds,
             cast,
             systems: Systems::default(),
@@ -412,14 +427,21 @@ impl Living {
         (self.systems.dress).settle(scene, &self.cast, &self.kinds, &self.parish);
         if let Some(player) = scene.actors.first() {
             self.parish.lend(&self.kinds, &player.items);
+            if let Some(morning) = &mut self.parish.morning {
+                morning.lend(&self.kinds, &player.items);
+            }
         }
         let walks: Vec<_> = scene.actors.iter().map(|a| a.walk.clone()).collect();
         self.systems.pack.walks.clone_from(&walks);
+        self.systems.doom.settle(walks.clone(), floor);
         (self.systems.folk).settle(walks, &self.cast, self.parish.now, floor)
     }
 
-    /// Where he goes on: where he last stood, or at home.
+    /// Where he goes on: where they hold him, where he last stood, or at home.
     pub fn stands(&self, floor: &Footing) -> scene::Camera {
+        if let Some(doom) = self.parish.doom.as_ref().filter(|it| !it.over) {
+            return Self::there(floor, doom::before(doom.sentence));
+        }
         let Some([eye, look]) = self.parish.stood.map(|it| it.map(Vec3::from)) else {
             return work::Work::home(floor);
         };
@@ -441,6 +463,7 @@ impl Living {
     /// goes on by.
     pub fn pass(&mut self, dt: f32) -> f32 {
         let pace = self.systems.hours.pace(&self.parish);
+        let dawn = self.parish.now.next(MORNING);
         let (mut left, mut asleep) = (dt, false);
         self.passed = pace * f64::from(dt);
         if let Some(it) = &mut self.passage {
@@ -460,6 +483,7 @@ impl Living {
             }
         }
         self.parish.pass(self.passed, asleep);
+        self.dawned |= dawn.since(self.parish.now) <= 0.;
         left
     }
 
@@ -468,11 +492,15 @@ impl Living {
         std::mem::take(&mut self.jumped)
     }
 
+    /// He stands at the first point and looks at the second one.
+    fn there(floor: &Footing, [at, look]: [Vec2; 2]) -> scene::Camera {
+        let eye = floor.step(at.extend(0.), Vec3::ZERO);
+        chase::control(eye, (look - at).extend(0.))
+    }
+
     /// Where he stands after they have led him away in the dark, once.
     fn moved(&mut self, floor: &Footing) -> Option<scene::Camera> {
-        let [at, look] = self.moved.take()?;
-        let eye = floor.step(at.extend(0.), Vec3::ZERO);
-        Some(chase::control(eye, (look - at).extend(0.)))
+        Some(Self::there(floor, self.moved.take()?))
     }
 
     /// He does nothing until the picture is light again.
@@ -486,7 +514,8 @@ impl Living {
     }
 
     pub fn dark(&self) -> f32 {
-        self.quiet().max((self.wakes / LIGHT).min(1.))
+        let wakes = (self.wakes / LIGHT).min(1.);
+        self.quiet().max(wakes).max(self.systems.doom.dark())
     }
 
     /// What the card saw in the last picture, and the seconds since then, for
@@ -531,6 +560,9 @@ impl Living {
             self.systems.all_mut()[who].take(offer.id, &mut now)?;
             return Ok(true);
         }
+        if now.parish.is_held() {
+            return Ok(Self::takes(k));
+        }
         for system in self.systems.all_mut() {
             if system.press(k, &mut now)? {
                 return Ok(true);
@@ -557,10 +589,16 @@ impl Living {
         for system in self.systems.all_mut() {
             system.advance(&mut now, frames)?;
         }
-        let offers = (self.systems.all().into_iter().enumerate())
+        for (who, place) in self.systems.doom.brings() {
+            self.systems.folk.bring(&who, place);
+        }
+        // Whoever is held has only that left to him.
+        let (all, held) = (self.systems.all(), now.parish.is_held());
+        let first = if held { all.len() - 1 } else { 0 };
+        let offers = (all.into_iter().enumerate().skip(first))
             .flat_map(|(who, s)| s.offers(&now).into_iter().map(move |offer| (who, offer)))
             .collect::<Vec<_>>();
-        let (view, mut lens) = (now.view, now.lens);
+        let (view, mut lens, fights) = (now.view, now.lens, now.fights());
         let lies = now.bout.as_ref().is_some_and(|bout| bout.duel.down());
         // What he has in his hands can wait, but he can always get up, he gets
         // an answer when he has asked how long to wait, and so does whoever
@@ -591,6 +629,10 @@ impl Living {
             lens = own.camera(frames).context("nobody to look at")?;
             self.stood = Some(lens);
         }
+        if self.dawned && self.passage.is_none() && !fights {
+            self.parish.dawns();
+            self.dawned = false;
+        }
         Ok(lens)
     }
 
@@ -610,6 +652,11 @@ impl Living {
         self.objects.show(pose);
     }
 
+    /// What goes through the air here, and what has just come down.
+    pub fn strikes(&mut self, ears: scene::Camera) -> (Swish, Option<Blow>) {
+        self.systems.doom.heard(ears)
+    }
+
     /// The flames that he hears from here.
     pub fn heard(&self, ears: scene::Camera) -> crate::sound::Flame {
         self.systems.torch.heard(ears)
@@ -626,7 +673,7 @@ impl Living {
 
     /// How far his body is from where he would stand. The lens goes with it.
     pub fn aside(&self) -> Vec3 {
-        self.systems.rest.aside()
+        self.systems.rest.aside() + self.systems.doom.aside()
     }
 
     /// What X does now, for the foot of the picture.
@@ -658,6 +705,33 @@ impl Living {
         self.parish.fight = Default::default();
         self.passage = None;
         self.wakes = FIRST;
+    }
+
+    /// He has lost his head, and there is no way on from here.
+    pub fn is_dead(&self) -> bool {
+        self.systems.doom.is_dead()
+    }
+
+    /// What is left to him who lies on the ground.
+    pub fn fallen(&self) -> &'static str {
+        if !self.is_dead() {
+            return legend::kept("You fell     /     R   Wake up at home".into());
+        }
+        if self.dark() < 1. {
+            return "";
+        }
+        let morning = self.parish.morning.as_ref();
+        let day = morning.map_or_else(String::new, |it| it.now.day_name());
+        legend::kept(format!("You are dead     /     R   Go back to {day}"))
+    }
+
+    /// Nothing of it has happened yet. It is the last morning again.
+    pub fn goes_back(&mut self) {
+        self.parish.goes_back();
+        (self.before, self.cue, self.passage, self.moved) = Default::default();
+        (self.passed, self.dawned, self.wakes) = (0., false, FIRST);
+        // Nobody has cried out about any of it.
+        self.systems.law = Default::default();
     }
 
     /// Nothing that happens from now on is written to the file.

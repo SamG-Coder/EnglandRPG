@@ -13,6 +13,7 @@ struct Link { uint ab; uint cd; uint uv; };
 struct Correction { vec4 offset; vec4 turn; };
 layout(std430,binding=3) readonly buffer Threads { Link ties[]; };
 layout(std430,binding=4) readonly buffer Cloth { Correction corrections[]; };
+layout(std430,binding=5) readonly buffer Ways { uint ways[]; };
 layout(push_constant) uniform Dispatch {
     uint first;
     uint place;
@@ -21,22 +22,67 @@ layout(push_constant) uniform Dispatch {
     uint seat;
     // How much closer it lies to the body than it was fitted.
     float snug;
+    // One more than the first of its ways, or 0 if nothing is worn over it.
+    uint under;
+    // The same for his skin while it is bare, with four words each: what moves
+    // it, and two corners beside it. How much those count is in the high byte
+    // of the first of them. See people/bare.rs.
+    uint bare;
 } part;
+
+// Where a corner of his bare skin was fitted, and where it is in this pose.
+vec3 bareCorner(uint i,out vec3 rest){
+    uint at=5u*(part.first+i),own=part.bare-1u+4u*i;
+    vec4 q;
+    vec3 p;
+    rest=restPlace(source[at],source[at+1u]);
+    blend(ways[own],ways[own+1u],q,p);
+    return p+rotate(q,rest);
+}
+
+// His joints turn the normal, but where the skin stretches or shears it leans
+// another way. The two corners beside it tell how the skin lies there now.
+vec3 leans(vec3 n,vec3 turned,vec3 rest,vec3 p,uint a,uint b){
+    vec3 u,v;
+    vec3 alongA=bareCorner(a&0xffffffu,u)-p,alongB=bareCorner(b,v)-p;
+    u-=rest;
+    v-=rest;
+    float x=dot(n,u),y=dot(n,v);
+    vec3 was=cross(u-x*n,v-y*n);
+    vec3 now=cross(alongA-x*turned,alongB-y*turned)*sign(dot(was,n));
+    float far=length(now);
+    if(far<1.e-9||dot(now,turned)<=0.)return turned;
+    return normalize(mix(turned,now/far,float(a>>24u)/255.));
+}
 
 void main(){
     uint i=gl_GlobalInvocationID.x;
     if(i>=part.count)return;
     uint at=5u*(part.first+i);
     uint joint=source[at+3u];
+    uint share=source[at+4u];
+    uvec2 beside=uvec2(0u);
+    if(part.bare!=0u){
+        uint own=part.bare-1u+4u*i;
+        joint=ways[own];
+        share=ways[own+1u];
+        beside=uvec2(ways[own+2u],ways[own+3u]);
+    }
     vec3 rest=restPlace(source[at],source[at+1u]);
     vec3 n=unpackNormal(source[at+2u]);
     bool fitted=(joint>>24u)!=0u;
+    if(part.under!=0u){
+        // It draws in under that, see people/under.rs.
+        int w=int(ways[part.under-1u+i]);
+        rest+=vec3(bitfieldExtract(w,0,10),bitfieldExtract(w,10,10),bitfieldExtract(w,20,10))*1.e-4;
+    }
     vec3 p=vec3(0.);
     if(!fitted){
         vec4 q;
-        blend(joint,source[at+4u],q,p);
+        blend(joint,share,q,p);
         p+=rotate(q,rest);
-        n=rotate(q,n);
+        vec3 turned=rotate(q,n);
+        n=beside.x>>24u!=0u?leans(n,turned,rest,p,beside.x,beside.y):turned;
     }
     if(part.cloth!=0xffffffffu){
         Link seam=ties[part.cloth+i];

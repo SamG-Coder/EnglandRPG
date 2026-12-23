@@ -209,7 +209,7 @@ impl Extra {
         let usage = Usage::STORAGE_BUFFER | Usage::TRANSFER_DST;
         let g = &s.palette.gpu;
         let ties = Buffer::new(g, ties(spare.len() as u32), usage, false)?;
-        let (bound, lead) = bodies.bound(spare, [&s.palette, &ties, &s.motion]);
+        let (bound, lead) = bodies.bound(spare, [&s.palette, &ties, &s.motion, &s.ways]);
         Ok(Self {
             room,
             kernel: Kernel::new(g, shader(), bound)?,
@@ -258,6 +258,7 @@ impl Skinner {
         let room = bodies.own(&spare.vertices);
         self.solved()?;
         self.wounded = true;
+        self.whole = edit.reset && edit.vertices.is_empty();
         if self.extra.as_ref().is_none_or(|it| it.room != edit.room) {
             self.extra = Some(Extra::new(self, bodies, edit.room, room.clone())?);
         }

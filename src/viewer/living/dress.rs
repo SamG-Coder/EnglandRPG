@@ -161,6 +161,9 @@ impl Dress {
             man.dress(|item| has(item) && item.gathered.is_none_or(|it| it == gathers))
         };
         let others = |man: &Fitted| {
+            if parish.buried.contains(&man.who) {
+                return people::GONE;
+            }
             let off = parish.taken_off.get(&man.who);
             let off = |slot: &Slot| off.is_some_and(|off| off.contains(slot));
             man.dress(|item| item.worn && !item.kinds.iter().any(|(slot, _)| off(slot)))
@@ -226,6 +229,7 @@ mod tests {
             dress,
             wide: vec![0.; items.len()],
             strands: vec![],
+            bare: None,
         };
         Dress {
             men: (men.iter())
@@ -272,6 +276,10 @@ mod tests {
         (parish.man.worn).insert(Slot::Cote, Thing::new("russet-cote"));
         assert_eq!(dress.now(&parish)[0], 0b0_0001_0011);
         assert_eq!(dress.now(&parish)[1..], [all; 2]);
+        // Whoever is buried is out of the picture with all that he wears.
+        let mut later = parish.clone();
+        later.bury("nicholas");
+        assert_eq!(dress.now(&later)[1..], [people::GONE, all]);
     }
 
     #[test]

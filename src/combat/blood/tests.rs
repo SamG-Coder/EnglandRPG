@@ -6,15 +6,16 @@ use super::{
     bleed::Cut,
     carry::Bodies,
     droplet::Drop,
+    floor::Floor,
     run::DT,
     sheet::{Mesh, Sheet},
     stage::{Around, Balance, Blow, Man, Stage},
     worker::{Event, Line, Tick},
 };
 use crate::{
-    combat::{Make, flesh::Lost, wound::Depths},
+    combat::{DROPS, Make, flesh::Lost, wound::Depths},
     footing::Footing,
-    people::{Rigid, Weights},
+    people::{Rigid, Weights, joint},
     scene::ROOMS,
 };
 use glam::{Mat4, Quat, Vec2, Vec3};
@@ -107,7 +108,7 @@ fn bodies() -> Bodies {
 }
 
 struct Room {
-    floor: Footing,
+    floor: Floor,
     bodies: Bodies,
     earth: f32,
 }
@@ -116,7 +117,7 @@ impl Room {
     fn new(earth: f32) -> Self {
         let area = [Vec2::splat(-9.), Vec2::splat(9.)];
         Self {
-            floor: Footing::level(area, Vec2::ZERO).unwrap(),
+            floor: Footing::level(area, Vec2::ZERO).unwrap().into(),
             bodies: bodies(),
             earth,
         }
@@ -126,7 +127,7 @@ impl Room {
         let place = self.bodies.roots[cut.actor];
         let turn = Quat::from_rotation_arc(Vec3::Z, cut.along);
         Blow {
-            owner: 1 - cut.actor,
+            owner: Some(1 - cut.actor),
             sword: Mat4::from_rotation_translation(turn, place.point(cut.entry - cut.along * 0.4)),
             make: Default::default(),
             along: 0.5,
@@ -505,6 +506,46 @@ fn a_stump_is_where_the_way_of_the_blood_ends() {
     }
 }
 
+#[test]
+fn a_cut_neck_pours_in_beats_and_soon_fails() {
+    let room = Room::new(0.);
+    let skin = |_: usize, _: Vec3| Weights {
+        joint: [joint::NECK as u8; 4],
+        weight: [u16::MAX, 0],
+    };
+    let around = Around {
+        bodies: &room.bodies,
+        skin: &skin,
+        floor: &room.floor,
+        below: &|_| (0., 0.),
+        pressure: [1.; ROOMS],
+    };
+    let mut s = stage(false);
+    let mut cut = deep(0, 0.3, 1.104, 0.012);
+    (cut.joint, cut.depth) = (joint::NECK, 0.14);
+    s.strike(cut, &room.blow(&cut), &room.bodies, &skin);
+    s.lose(0, Lost::new(joint::NECK, Vec3::Z * 1.1, Vec3::NEG_Z), &skin);
+    let mut shed = vec![];
+    let mut most = 0;
+    for _ in 0..12 {
+        for _ in 0..120 {
+            s.advance(DT, Room::swords(), &around);
+            most = most.max(s.drops.iter().flatten().count());
+        }
+        shed.push(s.balance().shed);
+    }
+    let b = s.balance();
+    println!("{shed:?} {most} {b:?}");
+    assert!(b.error.abs() < 1e-5 * b.shed + 0.01, "{b:?}");
+    assert!(b.unplaced < 0.05 * b.shed, "{b:?}");
+    // Well over a cupful in three seconds, and hardly any more at the end.
+    assert!(
+        shed[2] > 20_000. && shed[11] - shed[10] < 0.4 * shed[0],
+        "{shed:?}"
+    );
+    assert!((12..=DROPS).contains(&most));
+}
+
 /// Drops are drawn as far ahead as the fight is of the thread. Both must
 /// count the same seconds after a restart, whatever was still under way.
 #[test]
@@ -536,7 +577,7 @@ fn a_restart_keeps_both_clocks_together() {
             })
         };
         for tick in 0..40 {
-            blood.advance([0, 1, 2].map(man), DT, &room.floor);
+            blood.advance([0, 1, 2].map(man), DT, &room.floor.ground);
             if tick % 15 == 14 && tick / 15 < turns {
                 blood.line.as_mut().unwrap().get_mut().turn(true, false);
             }

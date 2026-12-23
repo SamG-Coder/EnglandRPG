@@ -176,14 +176,14 @@ impl Bodies {
     pub fn bound(
         &self,
         own: Range<u32>,
-        with: [&Buffer; 3],
-    ) -> ([[DescriptorBufferInfo; 5]; 2], u32) {
-        let [palette, ties, motion] = with.map(|b| b.desc()[0]);
+        with: [&Buffer; 4],
+    ) -> ([[DescriptorBufferInfo; 6]; 2], u32) {
+        let [palette, ties, motion, ways] = with.map(|b| b.desc()[0]);
         let runs = (self.places.each_ref()).map(|b| b.run::<Place>(own.clone()));
         let lead = runs[0].1;
         let bindings = self.bindings.desc()[0];
         (
-            runs.map(|(new, _)| [bindings, palette, new, ties, motion]),
+            runs.map(|(new, _)| [bindings, palette, new, ties, motion, ways]),
             lead,
         )
     }

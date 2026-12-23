@@ -54,7 +54,7 @@ impl System for Fight {
         let Some(bout) = &mut now.bout else {
             return Ok(());
         };
-        bout.duel.feel(now.parish.man.body.vigour());
+        bout.duel.feel(now.parish.vigour());
         Self::arm(now, frames);
         self.hear(now);
         self.place(now, frames);
@@ -64,10 +64,13 @@ impl System for Fight {
 
 impl Fight {
     /// Everybody has his own sword at his side. One that he has lost comes
-    /// back to him when nobody can see it.
+    /// back to him when nobody can see it. On the green, where somebody is
+    /// punished, nobody wears one.
     fn arm(now: &mut Now, frames: &[Frame]) {
+        let held = now.parish.is_held();
         for (i, (who, frame)) in now.cast.iter().zip(frames).enumerate().skip(1) {
             let his = now.parish.swords.get(who);
+            let his = his.filter(|_| !held && !now.parish.buried.contains(who));
             let make = his.and_then(|sword| Make::of(&sword.kind));
             let duel = &now.bout.as_ref().unwrap().duel;
             let lost = duel.lost_by(i);
@@ -126,7 +129,8 @@ impl Fight {
             })
             .collect();
         let fight = &mut now.parish.fight;
-        let up = |i: &usize| duel.can_fight(*i) && !duel.lies(*i);
+        let buried = |i: usize| now.parish.buried.contains(&now.cast[i]);
+        let up = |i: &usize| duel.can_fight(*i) && !duel.lies(*i) && !buried(*i);
         let wanted = (fight.wants.as_ref())
             .and_then(|who| now.cast.iter().skip(1).position(|it| it == who))
             .map(|i| i + 1)

@@ -14,6 +14,7 @@ mod man;
 pub mod money;
 mod people;
 mod rounds;
+mod sentence;
 mod things;
 mod time;
 mod trade;
@@ -32,6 +33,7 @@ pub use lying::Lying;
 pub use man::{At, Man};
 pub use people::{PEOPLE, Somebody};
 pub use rounds::{Days, Rounds};
+pub use sentence::{Doom, Judged, Sentence};
 pub use things::{Kind, Kinds, Slot, Sort, Thing};
 pub use time::{DAY, Date, Heavens, Moment};
 pub use trade::{Chest, House, Line, No, Visit, Why, chest, table, traders};
@@ -135,6 +137,9 @@ pub struct Parish {
     /// What he has done to others and who knows of it, the first one first.
     #[serde(default)]
     pub deeds: Vec<Deed>,
+    /// Those of the dead who are in the churchyard by now.
+    #[serde(default)]
+    pub buried: BTreeSet<String>,
     /// Somebody stands before him and waits for an answer.
     #[serde(default)]
     pub asked: Option<Asked>,
@@ -144,6 +149,16 @@ pub struct Parish {
     /// They keep him until they let him go.
     #[serde(default)]
     pub led: Option<Led>,
+    /// What the law has done to him so far, the first time first, and what it
+    /// does to him now.
+    #[serde(default)]
+    pub judged: Vec<Judged>,
+    #[serde(default)]
+    pub doom: Option<Doom>,
+    /// The last morning from which he could go on, for whoever loses his head.
+    /// It has none of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub morning: Option<Box<Parish>>,
 }
 
 impl Parish {
@@ -179,9 +194,13 @@ impl Parish {
             swords: fight::swords(),
             fight: Fight::default(),
             deeds: vec![],
+            buried: BTreeSet::new(),
             asked: None,
             errands: BTreeMap::new(),
             led: None,
+            judged: vec![],
+            doom: None,
+            morning: None,
         };
         it.furnish();
         it.lay_table();
@@ -212,6 +231,7 @@ impl Parish {
             .chain(self.lying.iter().map(|it| &it.thing))
             .chain(self.lights.values())
             .chain(self.swords.values())
+            .chain(self.doom.iter().flat_map(|it| it.bared.values()))
     }
 
     pub fn check(&self, kinds: &Kinds) -> Result<()> {
@@ -259,7 +279,39 @@ impl Parish {
         it.man.put_girdle_on(kinds);
         it.check(kinds)?;
         it.furnish();
+        if let Some(morning) = &mut it.morning {
+            morning.check(kinds)?;
+            morning.furnish();
+        }
         Ok(Some(it))
+    }
+
+    /// It is morning. Whoever loses his head later comes back to it, unless it
+    /// is too late for him already.
+    pub fn dawns(&mut self) {
+        if self.has_hope() {
+            let morning = Self {
+                morning: None,
+                ..self.clone()
+            };
+            self.morning = Some(Box::new(morning));
+        }
+    }
+
+    /// Nothing of all that has happened since then. Everybody is where he
+    /// belongs at that hour.
+    pub fn goes_back(&mut self) {
+        let Some(morning) = self.morning.take() else {
+            return;
+        };
+        *self = Self {
+            morning: Some(morning.clone()),
+            folk: Folk::new(),
+            errands: BTreeMap::new(),
+            fight: Fight::default(),
+            ..*morning
+        };
+        self.man.drawn = false;
     }
 
     /// Write the whole file beside the old one before it takes its place.

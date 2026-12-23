@@ -63,6 +63,9 @@ pub(super) struct Hair {
     /// The middles before anything moved, with the radius.
     rest: Buffer,
     binding: Buffer,
+    /// The first ring of each piece on skin that can be bare, and how much
+    /// farther on in `binding` lies what moves it then.
+    bare: Vec<[u32; 2]>,
     looks: Buffer,
     /// The middles in this frame and in the last one. They take turns like
     /// the positions of everything else that moves.
@@ -80,6 +83,14 @@ impl Hair {
         for actor in &s.actors {
             bind(actor, tail, rings, &mut binding);
         }
+        let mut follows = vec![false; rings.len() + 1];
+        for piece in pieces {
+            follows[(piece[0] - tail.vertex) as usize / RING + 1] = true;
+        }
+        let mut bare = vec![];
+        for actor in &s.actors {
+            bare.extend(uncover(actor, tail, rings, &follows, &mut binding));
+        }
         let input =
             Usage::SHADER_DEVICE_ADDRESS | Usage::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
         let place = |ring: &_| middle(corners(ring)).truncate();
@@ -90,6 +101,7 @@ impl Hair {
             specular: tail.specular,
             rest: stage.upload_each(rings, |ring| middle(corners(ring)), input)?,
             binding: stage.upload(&binding, Usage::empty())?,
+            bare,
             looks: stage.upload_each(rings, look, Usage::SHADER_DEVICE_ADDRESS)?,
             middles: [
                 stage.upload_each(rings, place, moving)?,
@@ -103,6 +115,13 @@ impl Hair {
     pub fn rings(&self, piece: &Piece) -> Option<Range<u32>> {
         let first = piece.range.start.checked_sub(self.first)? / RING as u32;
         Some(first..first + piece.range.len() as u32 / RING as u32)
+    }
+
+    /// How much farther on lies what moves this piece while his skin is bare,
+    /// or 0.
+    pub fn bare(&self, first: u32) -> u32 {
+        let own = self.bare.iter().find(|it| it[0] == first);
+        own.map_or(0, |it| it[1])
     }
 
     /// What strands.comp reads and writes in either turn.
@@ -192,6 +211,42 @@ fn bind(actor: &Actor, tail: &Tail, rings: &[[Vertex; RING]], binding: &mut [Wei
             binding[from + *id as usize / RING] = *lid;
         }
     }
+}
+
+/// What moves the hair of his body while it is bare comes behind all others.
+/// Each hair goes with the skin at its root.
+fn uncover(
+    actor: &Actor,
+    tail: &Tail,
+    rings: &[[Vertex; RING]],
+    follows: &[bool],
+    binding: &mut Vec<Weights>,
+) -> Vec<[u32; 2]> {
+    let Some(skin) = &actor.bare else {
+        return vec![];
+    };
+    let mut all = vec![];
+    for piece in actor.pieces.iter().filter(|p| p.range.start >= tail.vertex) {
+        let own = [piece.range.start, piece.range.end];
+        let [from, to] = own.map(|id| (id - tail.vertex) as usize / RING);
+        let shift = binding.len() - from;
+        let mut root = None;
+        let mut changed = false;
+        for ring in from..to {
+            if !follows[ring] {
+                root = skin.at(middle(corners(&rings[ring])).truncate());
+            }
+            let own = root.unwrap_or(binding[ring]);
+            changed |= bytemuck::cast::<_, u64>(own) != bytemuck::cast::<_, u64>(binding[ring]);
+            binding.push(own);
+        }
+        if changed {
+            all.push([from as u32, shift as u32]);
+        } else {
+            binding.truncate(from + shift);
+        }
+    }
+    all
 }
 
 #[cfg(test)]

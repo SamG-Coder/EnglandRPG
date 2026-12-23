@@ -77,14 +77,18 @@ impl World {
             self.moving.late.retain(|l| self.owners[l.0] != actor);
             for i in 0..self.bottom.len() {
                 let (wear, shown) = (self.wear[i], self.poses[i].blas != 0);
-                if self.owners[i] != actor
-                    || wear == Default::default()
-                    || dress.shows(wear) == shown
-                {
+                if self.owners[i] != actor {
                     continue;
                 }
-                if !shown && wear.under != 0 {
-                    // Only hair can lie under something. One group at a time.
+                if wear == Default::default() {
+                    changed |= self.goes_with_him(i, dress.shows(wear), sort)?;
+                    continue;
+                }
+                if dress.shows(wear) == shown {
+                    continue;
+                }
+                if !shown && self.hairy[i] && wear.under != 0 {
+                    // One group at a time.
                     self.moving.late.push((i, BARE + hair));
                     hair += 1;
                     continue;
@@ -101,5 +105,38 @@ impl World {
             }
         }
         Ok(changed)
+    }
+
+    /// Something that never comes off him is away while he is, and his wounds
+    /// are. Whatever stands in the scene counts as the player's, who is always
+    /// there.
+    fn goes_with_him(&mut self, i: usize, here: bool, sort: &mut Vec<usize>) -> Result<bool> {
+        let known = self.moving.away.iter().position(|it| it.0 == i);
+        match known {
+            None if !here && self.poses[i].blas != 0 => {
+                self.moving.away.push((i, self.poses[i]));
+                self.poses[i].leave();
+                if self.kinds[i].deforms() {
+                    self.vanish(i);
+                }
+                for slot in self.bottom.len()..self.kinds.len() {
+                    if self.owners[slot] == self.owners[i] {
+                        self.poses[slot].leave();
+                    }
+                }
+                Ok(true)
+            }
+            Some(known) if here => {
+                let (_, was) = self.moving.away.swap_remove(known);
+                self.poses[i].triangle_and_mask = was.triangle_and_mask;
+                self.poses[i].blas = was.blas;
+                if self.kinds[i].deforms() {
+                    self.appear(i)?;
+                    sort.push(i);
+                }
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
     }
 }

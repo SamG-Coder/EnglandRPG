@@ -68,6 +68,8 @@ struct Neighbour {
     told: Option<Option<Vec3>>,
     /// He was struck down and lies there.
     down: bool,
+    /// He is there no more until he is put somewhere again.
+    buried: bool,
 }
 
 /// They stand for solids of the footing, after the leaves of the gate.
@@ -91,7 +93,7 @@ pub(super) fn seen(feet: Vec3, walks: bool, camera: &scene::Camera) -> bool {
 
 impl Neighbour {
     fn solid(&self) -> Obstacle {
-        if self.down {
+        if self.down || self.buried {
             return NOWHERE;
         }
         Obstacle {
@@ -227,6 +229,7 @@ impl Neighbours {
                 turned: false,
                 told: None,
                 down: false,
+                buried: false,
             });
             floor.moving.push(NOWHERE);
             it.put(who, place, floor)?;
@@ -251,9 +254,17 @@ impl Neighbours {
         it.frame = None;
         (it.course, it.velocity, it.along) = (None, Vec2::ZERO, it.side);
         (it.drawn, it.stale, it.restless) = (it.place, false, 0.);
-        it.down = false;
+        (it.down, it.buried) = (false, false);
         floor.moving[slot] = it.solid();
         Ok(())
+    }
+
+    /// Nobody meets him any more.
+    pub fn bury(&mut self, who: usize, floor: &mut Footing) {
+        let it = &mut self.all[who];
+        it.buried = true;
+        (it.course, it.velocity) = (None, Vec2::ZERO);
+        floor.moving[self.first + who] = it.solid();
     }
 
     /// How he stands now, for whoever leads him from here on. Not as long as
@@ -331,7 +342,11 @@ impl Neighbours {
     /// All of them, and how fast they go.
     pub fn bodies(&self) -> impl Iterator<Item = Body> {
         self.all.iter().map(|it| Body {
-            at: it.place.truncate(),
+            at: if it.buried {
+                NOWHERE.centre
+            } else {
+                it.place.truncate()
+            },
             velocity: it.velocity,
         })
     }

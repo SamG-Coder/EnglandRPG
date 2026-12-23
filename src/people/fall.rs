@@ -192,6 +192,15 @@ impl Fall {
     }
 }
 
+impl Fall {
+    /// His hands are bound to each other as they are now, and stay so.
+    pub(crate) fn tie(&mut self) {
+        let mut contacts = std::mem::take(&mut self.motion.contacts);
+        contacts.tie(&self.motion);
+        self.motion.contacts = contacts;
+    }
+}
+
 /// Offered to the fight, the wounds and the clothing. The game itself does
 /// not call all of these yet.
 #[allow(dead_code)]

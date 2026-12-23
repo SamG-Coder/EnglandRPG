@@ -431,6 +431,31 @@ impl Field {
         volume
     }
 
+    /// What is wet in these cells has gone in, and nothing leads it on.
+    pub fn set(&mut self, cells: &[u32]) {
+        for &cell in cells {
+            let cell = cell as usize;
+            self.solid[cell] += std::mem::take(&mut self.liquid[cell]);
+        }
+    }
+
+    /// Whatever lies on anybody has been there for so much longer.
+    pub fn age(&mut self, seconds: f32) {
+        let mut cells = vec![];
+        for (k, c) in self.coats.iter().enumerate() {
+            let open = c.pages.iter().enumerate().filter(|p| *p.1 != UNOPENED);
+            for (brick, _) in open {
+                let r = c.sheet.range(brick as u32);
+                cells.extend(r.map(|i| c.base + i as u32));
+                self.touch(k, brick as u32);
+            }
+        }
+        self.set(&cells);
+        for cell in cells {
+            self.born[cell as usize] -= seconds;
+        }
+    }
+
     pub fn head(&self, ground: [glam::Vec4; 2]) -> Head {
         let mut head = Head::default();
         for (row, c) in head.receivers.iter_mut().zip(&self.coats) {

@@ -7,6 +7,7 @@ use super::{
     carry::{Bodies, G, Swing},
     droplet::{Drop, Landing},
     field::{Field, Kept, Stuff},
+    floor::Floor,
     ground::{self, Below, Ground},
     run::{Bead, DT, Known, Left, Local, Runs, Swell},
     seep::{Drain, Hang, Press, SLICES, Seep, drift, press},
@@ -14,14 +15,15 @@ use super::{
 };
 use crate::{
     combat::{Make, flesh::Lost},
-    footing::Footing,
-    people::{Rigid, Weights},
+    people::{Rigid, Weights, work::part},
     scene::{AT_FIRST, ROOMS, Rooms},
 };
 use glam::{Mat4, Quat, Vec3};
 use std::sync::Arc;
 
 pub(super) const DROPS: usize = crate::combat::DROPS;
+/// Drops that shoot out of a cut neck in one turn.
+const JETS: usize = 6;
 /// Wounds that bleed at once. A new one replaces the slightest.
 const WOUNDS: usize = CUTS;
 /// First blade in the list of surfaces, after four for the body in each room.
@@ -29,6 +31,15 @@ pub(super) const BLADES: usize = 4 * ROOMS;
 const HEMS: usize = 48;
 /// Microlitres that hang from a wet hem before a drop falls.
 const DRIP: f32 = 38.;
+/// Ticks after which a sore place gives a little more, and what share of all
+/// that is in it.
+const WEEPS: usize = 12;
+const WEEPING: f32 = 0.035;
+/// The knots of a cord are so far from its end, and so large, in metres.
+const KNOTS: [f32; 2] = [0.012, 0.18];
+const KNOT: f32 = 0.0042;
+/// How far round a cord the skin reddens, and where that ends, in metres.
+const ROUND_IT: [f32; 2] = [0.016, 0.036];
 /// Half width of a resting bead from which it is a puddle, and the widest
 /// that one can be. Its rim may lie as far below its middle as `BRIM` before
 /// it runs over. In metres.
@@ -59,7 +70,7 @@ pub(super) struct Around<'a> {
     pub bodies: &'a Bodies,
     /// Joint weights at a place on the skin of one man.
     pub skin: &'a dyn Fn(usize, Vec3) -> Weights,
-    pub floor: &'a Footing,
+    pub floor: &'a Floor,
     pub below: Below<'a>,
     /// Share of the first blood pressure that is left in each body.
     pub pressure: [f32; ROOMS],
@@ -67,7 +78,8 @@ pub(super) struct Around<'a> {
 
 /// The stroke that made a cut, in the world and along the blade.
 pub(super) struct Blow {
-    pub owner: usize,
+    /// Whose sword it was, unless something else has cut him.
+    pub owner: Option<usize>,
     pub sword: Mat4,
     pub make: &'static Make,
     pub along: f32,
@@ -100,6 +112,15 @@ impl Hem {
             |_| 1.,
         )
     }
+}
+
+/// A place where a whip has broken his skin. It weeps for a little while.
+struct Sore {
+    coat: usize,
+    at: Vec3,
+    normal: Vec3,
+    /// Cubic millimetres that are still to come.
+    left: f32,
 }
 
 #[derive(Default)]
@@ -135,6 +156,9 @@ pub(super) struct Stage {
     presses: Vec<Press>,
     /// Someone has bled since the start of the encounter.
     stained: bool,
+    /// How many cords have come down on anybody.
+    lashes: u32,
+    sores: Vec<Sore>,
     pressure: [f32; ROOMS],
     clock: f32,
     tick: u32,
@@ -186,6 +210,8 @@ impl Stage {
             drains: Vec::new(),
             presses: Vec::new(),
             stained: false,
+            lashes: 0,
+            sores: vec![],
             pressure: [1.; ROOMS],
             clock: 0.,
             tick: 0,
@@ -211,6 +237,7 @@ impl Stage {
                 rest += h.dry(&mut self.field);
             }
             self.hems.retain(|h| !coats.contains(&h.coat));
+            self.sores.retain(|it| !coats.contains(&it.coat));
             let mut away = Away {
                 coats: coats.map(|coat| self.field.keep(coat)),
                 which: self.which(room),
@@ -301,7 +328,8 @@ impl Stage {
         self.drops = [None; DROPS];
         self.swings = Default::default();
         self.hems.clear();
-        self.stained = false;
+        self.sores.clear();
+        (self.stained, self.lashes) = (false, 0);
         self.pressure = [1.; ROOMS];
         (self.clock, self.tick, self.seed) = (0., 0, 1368);
         self.begin();
@@ -371,7 +399,9 @@ impl Stage {
         skin: &dyn Fn(usize, Vec3) -> Weights,
     ) {
         self.stained = true;
-        self.take_up(blow.owner, blow.make.index());
+        if let Some(owner) = blow.owner {
+            self.take_up(owner, blow.make.index());
+        }
         let same = self.wounds.iter().position(|w| {
             w.cut.actor == cut.actor
                 && w.cut.joint == cut.joint
@@ -402,7 +432,9 @@ impl Stage {
         let cut = self.wounds[i].cut;
         let seed = self.wounds[i].seed;
         let place = bodies.place(cut.actor, skin(cut.actor, cut.entry));
-        self.mark_blade(&cut, blow, seed, same.is_none());
+        if let Some(owner) = blow.owner {
+            self.mark_blade(&cut, owner, blow, seed, same.is_none());
+        }
         self.wipe(&cut, blow, place, seed);
 
         // Most of what flies follows the blade. Cloth holds back the rest.
@@ -429,6 +461,132 @@ impl Stage {
         }
         let thrown = &mut self.wounds[i].thrown;
         *thrown = count.max(*thrown);
+    }
+
+    /// This line on the sheet itself, which is not further than 25 mm from it,
+    /// with a point on every centimetre.
+    fn laid(&self, coat: usize, line: &[Vec3]) -> Vec<Vec3> {
+        let sheet = &self.field.coats[coat].sheet;
+        let mut laid = vec![];
+        for part in line.windows(2) {
+            let count = (part[0].distance(part[1]) * 100.).ceil().max(1.) as usize;
+            for k in 0..count {
+                let p = part[0].lerp(part[1], k as f32 / count as f32);
+                let mut best = (0.025f32, None);
+                sheet.near(p, best.0, |_, _, c| {
+                    let far = c.point.distance(p);
+                    if far < best.0 {
+                        best = (far, Some(c.point));
+                    }
+                });
+                laid.extend(best.1);
+            }
+        }
+        // It does not follow every single cell.
+        for _ in 0..3 {
+            let was = laid.clone();
+            for (k, p) in was.windows(3).enumerate() {
+                laid[k + 1] = 0.25 * (p[0] + p[2]) + 0.5 * p[1];
+            }
+        }
+        laid
+    }
+
+    /// One stroke of a whip on the bare back of this man, each line from the end
+    /// of a cord on. A cord leaves two red lines with a pale one between them.
+    /// Where it came down hardest, under its knots, and where others have hit
+    /// him before, the skin breaks.
+    pub fn lash(&mut self, room: usize, lines: &[Vec<Vec3>]) {
+        self.stained = true;
+        let coat = 4 * room;
+        let lines: Vec<_> = lines.iter().map(|line| self.laid(coat, line)).collect();
+        for line in lines.iter().filter(|line| line.len() > 1) {
+            let seed = self.random() * 40.;
+            // It never comes down along its whole length at once.
+            let begins = 0.015 + 0.05 * self.random();
+            let whole: f32 = line.windows(2).map(|p| p[0].distance(p[1])).sum();
+            // How far a place is from the cord, and how far along it.
+            let off = |p: Vec3| {
+                let mut from = 0.;
+                let mut near = (f32::INFINITY, 0.);
+                for part in line.windows(2) {
+                    let way = part[1] - part[0];
+                    let t = (p - part[0]).dot(way) / way.length_squared().max(1e-9);
+                    let t = t.clamp(0., 1.);
+                    let far = p.distance(part[0] + way * t);
+                    if far < near.0 {
+                        near = (far, from + t * way.length());
+                    }
+                    from += way.length();
+                }
+                near
+            };
+            // Those before have made him sore.
+            let sore = (self.lashes as f32 / 18.).min(1.);
+            let depth = |c: &Cell| {
+                let (far, along) = off(c.point);
+                if far > ROUND_IT[1] {
+                    return 0.;
+                }
+                let bump = |x: f32| (-x * x).exp();
+                let ends = [along / begins, (whole - along) / 0.06];
+                let ends = ends.map(|t| part(0., 1., t));
+                let hard = 1. - 0.45 * along / whole;
+                let uneven = 0.55 + 0.7 * drift(Vec3::new(along * 45., seed, 0.));
+                let share = ends[0] * ends[1] * hard * uneven;
+                // Two lines beside the cord, closer together where it lay less
+                // hard. All round them his skin reddens, here more than there.
+                let apart = 0.0033 * (0.35 + 0.65 * ends[0] * ends[1]);
+                let lines = 0.022 * bump((far - apart) / 0.0012) + 0.0035 * bump(far / 0.0062);
+                let patchy = 0.45 + 0.9 * drift(c.point * 85.);
+                let round = 0.0022 * patchy * bump(far / ROUND_IT[0]) * hard * ends[0].max(0.3);
+                // Blood comes through where that was worst, in fine threads.
+                let fine = drift(c.point * 620.);
+                let knot = KNOTS.map(|at| bump((along - at).hypot(far) / KNOT));
+                let knot = (knot[0] + knot[1]) * (0.35 + 0.65 * sore);
+                let torn = share + 0.45 * fine - 0.98 + 0.42 * sore;
+                let raw = torn.max(0.) * bump(far / 0.0016) + 0.30 * knot * (0.3 + fine).max(0.);
+                share * lines + round + 0.16 * raw
+            };
+            let low = line.iter().fold(Vec3::INFINITY, |low, p| low.min(*p));
+            let high = line.iter().fold(Vec3::NEG_INFINITY, |high, p| high.max(*p));
+            let radius = 0.5 * low.distance(high) + ROUND_IT[1];
+            let mut cells = vec![];
+            let volume =
+                (self.field).paint(coat, 0.5 * (low + high), radius, |i| cells.push(i), depth);
+            self.books.shed += f64::from(volume);
+            self.field.set(&cells);
+            self.lashes += 1;
+            // The second knot is where it bleeds first. Later it does so in
+            // other places as well.
+            for at in [KNOTS[1], whole * self.random()] {
+                let [often, r] = [self.random(), self.random()];
+                if often > 0.10 + 0.55 * sore || at > whole {
+                    continue;
+                }
+                let k = ((at / whole) * (line.len() - 1) as f32) as usize;
+                let sheet = &self.field.coats[coat].sheet;
+                if let Some((_, cell)) = sheet.touch(line[k]) {
+                    self.sores.push(Sore {
+                        coat,
+                        at: cell.point,
+                        normal: cell.normal,
+                        left: 14. + 60. * r * r,
+                    });
+                }
+            }
+        }
+    }
+
+    /// Hours have gone by, and all that lies on anybody has dried.
+    pub fn dry(&mut self, seconds: f32) {
+        let mut rest = self.runs.dry(&mut self.field, |_| true);
+        for mut h in std::mem::take(&mut self.hems) {
+            rest += h.dry(&mut self.field);
+        }
+        self.books.unplaced += f64::from(rest);
+        self.sores.clear();
+        self.field.age(seconds);
     }
 
     /// The last cut has gone right through a limb. What lies on that dries on
@@ -474,8 +632,8 @@ impl Stage {
 
     /// A wet, streaked film where the blade went through, and beads along
     /// the edge that the cut wiped last.
-    fn mark_blade(&mut self, cut: &Cut, blow: &Blow, seed: f32, fresh: bool) {
-        let coat = BLADES + blow.owner;
+    fn mark_blade(&mut self, cut: &Cut, owner: usize, blow: &Blow, seed: f32, fresh: bool) {
+        let coat = BLADES + owner;
         let local = blow.sword.transpose().transform_vector3(blow.velocity);
         let lead = if local.x < 0. { -1. } else { 1. };
         let make = blow.make;
@@ -601,6 +759,9 @@ impl Stage {
                 self.bleed(i, around);
             }
         }
+        if tick.is_multiple_of(WEEPS) {
+            self.weep();
+        }
         self.run(around);
         self.soak(tick, around);
         self.fly(around);
@@ -610,6 +771,18 @@ impl Stage {
                 .step(atlas, tick / 2 % ground::SLICES, now, around.below);
             atlas.renew(2. * DT);
         }
+    }
+
+    /// What comes out of broken skin swells to a bead until that runs down.
+    /// The next one finds its way wet.
+    fn weep(&mut self) {
+        for it in &mut self.sores {
+            let volume = (it.left * WEEPING).max(0.4).min(it.left);
+            it.left -= volume;
+            self.runs.place(it.coat, it.at, it.normal, volume);
+            self.books.shed += f64::from(volume);
+        }
+        self.sores.retain(|it| it.left > 0.);
     }
 
     fn bleed(&mut self, i: usize, around: &Around) {
@@ -624,7 +797,7 @@ impl Stage {
         };
         let mut wounds = std::mem::take(&mut self.wounds);
         let w = &mut wounds[i];
-        w.turn(
+        let jet = w.turn(
             TURN,
             pressure,
             place,
@@ -633,6 +806,20 @@ impl Stage {
             &mut self.runs,
             hang,
         );
+        if jet > 0. {
+            let (p, n) = w.mouth().unwrap_or((w.cut.entry, Vec3::ZERO));
+            let from = place.point(p + n * 0.004);
+            let speed = (0.6 + 1.6 * w.push()) * pressure * (-w.age / 9.).exp();
+            let mut left = jet;
+            for _ in 0..JETS {
+                let volume = left.min(jet / JETS as f32 * (0.4 + 1.2 * self.random()));
+                let side = Vec3::from_array([0; 3].map(|_| self.random() - 0.5));
+                let speed = speed * (0.8 + 0.4 * self.random());
+                let out = place.rotation * (n + 0.3 * side) * speed;
+                left -= volume - self.throw(from, out, volume);
+            }
+            w.put(left);
+        }
         if w.spurts()
             && w.beats()
             && pressure > 0.2

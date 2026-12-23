@@ -378,6 +378,16 @@ impl Anatomy {
         self.voxels[((p.z * LIMIT.y + p.y) * LIMIT.x + p.x) as usize]
     }
 
+    /// Every cell that is part of him or of what he wears: its middle, its
+    /// layers and its joint.
+    pub fn each(&self, mut see: impl FnMut(Vec3, u8, usize)) {
+        for (i, v) in self.voxels.iter().enumerate() {
+            if *v as u8 != 0 {
+                see(centre(i), *v as u8, usize::from(*v >> 8));
+            }
+        }
+    }
+
     /// Square metres of each tissue across a limb at one height, whole and
     /// parted. A slanting cut counts by its shadow along the limb, which
     /// moves by `lean` metres sideways and back for every metre up. Only a

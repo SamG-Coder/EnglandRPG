@@ -45,6 +45,16 @@ pub(super) struct Layout {
     pub first: Vec<u32>,
 }
 
+impl Layout {
+    /// Whoever wounds him counts all faces of a surface from its first part
+    /// on. Those that lie deep under his clothes are in the next one.
+    fn holds(&self, part: usize, place: u32) -> usize {
+        let begins = self.first[part];
+        let next = self.first.get(part + 1);
+        part + usize::from(next.is_some_and(|next| (begins + 1..=place).contains(next)))
+    }
+}
+
 pub(super) struct Changes {
     /// Actors with new geometry, and parts whose faces changed.
     pub actors: u64,
@@ -193,8 +203,10 @@ impl World {
                     words[3 * face as usize..][..3].copy_from_slice(&ids);
                     touched.push(part);
                 } else {
+                    let place = self.layout.first[part] + face;
                     own.push(ids);
-                    offsets.push(12 * u64::from(self.layout.first[part] + face));
+                    offsets.push(12 * u64::from(place));
+                    let part = self.layout.holds(part, place);
                     torn |= self.wear[part].item;
                     if changes.parts.last() != Some(&part) {
                         changes.parts.push(part);

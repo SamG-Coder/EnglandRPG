@@ -2,10 +2,12 @@ use super::{super::dress::BARE, *};
 use crate::{
     gpu::{self, Queue},
     motion::Time,
+    people::GONE,
 };
 use std::path::{Path, PathBuf};
 
 /// He takes off one thing after the other, then everything, and dresses again.
+/// Then he goes away with all that he has, and comes back.
 #[test]
 #[ignore = "requires a fitted resident and synchronization validation"]
 fn whatever_shows_has_a_structure_and_nothing_else() -> Result<()> {
@@ -30,10 +32,18 @@ fn whatever_shows_has_a_structure_and_nothing_else() -> Result<()> {
         (all, 0, 4 * BARE),
         (0, 0, 90),
         (all, 0, 90),
+        (GONE, 0, 9),
+        (all, 0, 4 * BARE),
     ]);
     // At last he is cut through everything that he wears.
     steps.push((all, all, 90));
     let mut time = 0.;
+    let stands = |it: &World| -> Vec<_> {
+        let rigid = |&i: &usize| !it.kinds[i].deforms() && it.wear[i] == Default::default();
+        let poses = (0..it.bottom.len()).filter(rigid).map(|i| it.poses[i]);
+        poses.map(|it| (it.blas, it.triangle_and_mask)).collect()
+    };
+    let before = stands(&world);
     for (k, (dress, open, updates)) in steps.into_iter().enumerate() {
         world.skin[0].tear(open);
         for _ in 0..updates {
@@ -54,6 +64,12 @@ fn whatever_shows_has_a_structure_and_nothing_else() -> Result<()> {
                 assert_eq!(world.poses[i].blas, own.map_or(0, Structure::address));
             }
         }
+        // So do his eyes and all else that is his.
+        if dress == GONE {
+            assert!(stands(&world).iter().all(|it| it.0 == 0 && it.1 >> 24 == 0));
+            continue;
+        }
+        assert!(stands(&world) == before);
         let own = world.bottom.iter().flatten();
         let moving = own.filter(|b| b.flags.contains(Flags::ALLOW_UPDATE));
         let full = moving.clone().filter(|b| !b.shrunk()).count();

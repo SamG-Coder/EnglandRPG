@@ -9,7 +9,7 @@ use super::*;
 use crate::{
     footing::EYE,
     parish::{
-        Asked, At, CALL, DAY, Deed, Did, HIM, Led, Moment, News, PEOPLE, Rounds, SHOUT, TALK,
+        Asked, At, CALL, Deed, Did, HIM, Led, Moment, News, PEOPLE, Rounds, SHOUT, Sentence, TALK,
         Wants, What, close, constable, money::written, words::Words,
     },
 };
@@ -19,7 +19,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 mod minds;
 mod watch;
-mod words;
+pub(super) mod words;
 
 /// Seconds between two looks of those who could have seen something.
 const THINKS: f32 = 0.4;
@@ -186,7 +186,8 @@ impl System for Law {
         Self::blows(now);
         self.stays(now);
         let deeds = now.parish.deeds.len();
-        if self.led.is_none() && (self.rest <= 0. || deeds != self.deeds) {
+        let free = self.led.is_none() && !now.parish.is_held();
+        if free && (self.rest <= 0. || deeds != self.deeds) {
             if deeds > self.deeds {
                 Self::rustle(now);
                 self.speaks = self.speaks.max(NOTICES);
@@ -401,50 +402,66 @@ impl Law {
         self.say_as(name, &who, None, words::keeps(by), TALK);
     }
 
-    /// They keep him. The constable does so until somebody answers for him. If
-    /// nobody does it takes until the morning, after a wound a night longer,
-    /// and after a death until the coroner has been there (C). What he knows of
-    /// is dealt with by that. The court can still ask.
+    /// What he pays for when this man takes him along because of a deed: that
+    /// one, and all others of which the man knows where he keeps watch. With
+    /// it what the worst of them costs him.
+    fn bill(who: &str, d: usize, now: &Now) -> (Vec<usize>, (Sentence, What)) {
+        let deeds = &now.parish.deeds;
+        let post = watch::post(&deeds[d]);
+        let counts = |i: &usize| {
+            let it = &deeds[*i];
+            let his = post.is_none() || watch::post(it) == post;
+            *i == d || it.is_open() && his && it.knows(who).is_some()
+        };
+        let all: Vec<usize> = (0..deeds.len()).filter(counts).collect();
+        let cost = |i: &usize| (now.parish.sentence(deeds[*i].what), deeds[*i].what);
+        let worst = all.iter().map(cost).max().unwrap_or(cost(&d));
+        (all, worst)
+    }
+
+    /// They keep him. The constable does so until somebody answers for him, or
+    /// until the morning (C). What he knows of is dealt with by that, and the
+    /// worst of it says what comes then (`parish::Sentence`). The court can
+    /// still ask.
     fn arrest(&mut self, asked: &Asked, willing: bool, now: &mut Now) {
         let (d, time) = (asked.deed, now.parish.now);
-        let what = now.parish.deeds[d].what;
-        if !willing || what >= What::Drew {
+        let (all, (sentence, what)) = Self::bill(&asked.who, d, now);
+        let own = now.parish.deeds[d].what;
+        let then = Some(sentence).filter(|it| *it > Sentence::Kept);
+        if !willing || what >= What::Drew || then.is_some() {
             now.parish.hand_over();
         }
-        let post = watch::post(&now.parish.deeds[d]);
-        let led = Self::holds(&asked.who, what, now);
-        now.parish.led = led.or_else(|| {
-            let vouched = now.parish.vouches().first().copied();
-            let vouched = vouched.filter(|_| what != What::Killed);
-            let nights = match what {
-                What::Killed => 3.,
-                What::Wounded => 2.,
-                _ => 1.,
-            };
-            let until = match vouched {
-                Some(_) => time.after(VOUCHED),
-                None => time.next(time.daylight()[0]).after((nights - 1.) * DAY),
-            };
-            Some(Led {
-                until,
-                at: minds::yard().map(Into::into),
-                line: words::free(what, vouched),
-            })
-        });
-        for i in 0..now.parish.deeds.len() {
-            let it = &mut now.parish.deeds[i];
-            let his = post.is_none() || watch::post(it) == post;
-            if it.is_open() && (i == d || his && it.knows(&asked.who).is_some()) {
-                it.settled = Some(time);
-                now.parish.give_back(i);
-            }
+        now.parish.led = match then {
+            Some(_) => Some(Led {
+                until: now.parish.day_of_it(),
+                at: doom::before(sentence).map(Into::into),
+                line: String::new(),
+                then,
+            }),
+            None => Self::holds(&asked.who, own, now).or_else(|| {
+                let vouched = now.parish.vouches().first().copied();
+                Some(Led {
+                    until: vouched.map_or(time.next(time.daylight()[0]), |_| time.after(VOUCHED)),
+                    at: minds::yard().map(Into::into),
+                    line: words::free(vouched),
+                    then,
+                })
+            }),
+        };
+        now.parish.is_judged(what);
+        for i in all {
+            now.parish.deeds[i].settled = Some(time);
+            now.parish.give_back(i);
         }
         self.led = Some(Kept::Soon(LINE + BREATH));
     }
 
     /// It goes dark while they keep him, and when it is light again he can go.
     fn lead(&mut self, now: &mut Now) {
-        let Some(&Led { until, at, .. }) = now.parish.led.as_ref() else {
+        let Some(&Led {
+            until, at, then, ..
+        }) = now.parish.led.as_ref()
+        else {
             self.led = None;
             return;
         };
@@ -459,14 +476,19 @@ impl Law {
                 } else if now.passage.is_none_or(|it| it.dark() >= 1.) {
                     self.led = Some(Kept::Back);
                     *now.moved = Some(at.map(Into::into));
+                    if let Some(sentence) = then {
+                        now.parish.bring_to(sentence);
+                    }
                 }
             }
             Kept::Back if now.passage.is_some() => {}
             Kept::Back => {
                 self.led = None;
                 let line = now.parish.led.take().map_or(String::new(), |it| it.line);
-                let lasts = LINE + LETTER * line.chars().count() as f32;
-                *now.cue = Some((kept(line), lasts));
+                if !line.is_empty() {
+                    let lasts = LINE + LETTER * line.chars().count() as f32;
+                    *now.cue = Some((kept(line), lasts));
+                }
             }
         }
     }

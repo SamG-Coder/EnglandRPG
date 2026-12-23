@@ -12,6 +12,7 @@ mod bleed;
 mod carry;
 mod droplet;
 mod field;
+mod floor;
 mod ground;
 mod load;
 mod rehearsal;
@@ -26,7 +27,7 @@ mod worker;
 pub(crate) use atlas::Marks;
 pub(crate) use rehearsal::Pass;
 
-use super::{Footing, Frame, Make, Pose, STOWED, Walk, flesh::Lost, wound::Hit};
+use super::{Footing, Frame, Make, Pose, STOWED, Walk, Wood, flesh::Lost, wound::Hit};
 use crate::{
     people::{Region, Weights, weights},
     scene::ROOMS,
@@ -34,6 +35,7 @@ use crate::{
 use anyhow::Result;
 use bleed::Cut;
 use carry::Bodies;
+use floor::Floor;
 use glam::{Mat4, Vec3};
 use stage::{Blow, Man, Stage};
 use std::{
@@ -60,6 +62,8 @@ pub(super) struct Effects {
     /// ground of it.
     stained: bool,
     placed: bool,
+    /// The block that stands on it.
+    wood: Option<Wood>,
 }
 
 /// One of those who can bleed, at one step of the fight.
@@ -146,12 +150,35 @@ impl Effects {
         }
         self.peak = [0.; ROOMS];
         (self.stained, self.placed, self.entered) = (false, false, false);
+        self.wood = None;
+    }
+
+    /// A block stands there from now on, or none.
+    pub fn stands(&mut self, wood: Option<Wood>) {
+        (self.wood, self.placed) = (wood, false);
+    }
+
+    /// The cords of a whip lay along these lines on whoever is in this room.
+    pub fn lash(&mut self, room: usize, frame: &Frame, lines: Vec<Vec<Vec3>>) {
+        if let Some(line) = &mut self.line {
+            self.bodies.set(room, frame);
+            line.get_mut().tell(Event::Lash(room, lines));
+            self.stained = true;
+        }
+    }
+
+    /// So many seconds go by at once.
+    pub fn dry(&mut self, seconds: f32) {
+        if let Some(line) = self.line.as_mut().filter(|_| self.stained) {
+            line.get_mut().tell(Event::Dry(seconds));
+        }
     }
 
     /// One stroke has met the body of `target`, which stands as in `frame`.
+    /// It was the sword of `owner`, unless something else has cut him.
     pub fn contact(
         &mut self,
-        owner: usize,
+        owner: Option<usize>,
         target: usize,
         hit: Hit,
         frame: &Frame,
@@ -205,7 +232,9 @@ impl Effects {
         };
         let line = line.get_mut();
         if !std::mem::replace(&mut self.placed, true) {
-            line.tell(Event::Floor(Box::new(floor.clone())));
+            let ground = floor.clone();
+            let wood = self.wood;
+            line.tell(Event::Floor(Box::new(Floor { ground, wood })));
         }
         for (room, man) in men.iter().enumerate() {
             if let Some(man) = man {

@@ -116,6 +116,7 @@ fn alone(manifest: &Path) -> Result<Source> {
             stored,
             vertices,
             faces,
+            deep: Default::default(),
             part: origins.len(),
             first: origins.iter().map(|o: &Origin| o.stored as u32).sum(),
             probe: [points[0].position, points[vertices - 1].position],

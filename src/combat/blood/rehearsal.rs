@@ -148,7 +148,7 @@ impl Duel {
             grip.extend(1.),
         );
         self.effects
-            .contact(owner, pass.actor, hit, &frame, (sword, make));
+            .contact(Some(owner), pass.actor, hit, &frame, (sword, make));
         let man = &mut self.fighters[pass.actor];
         if pass.hurt {
             man.response.hit(hit, &man.anatomy);

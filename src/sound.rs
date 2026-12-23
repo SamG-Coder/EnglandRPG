@@ -4,6 +4,7 @@ use glam::{Vec3, Vec4};
 use serde::{Deserialize, Serialize};
 
 mod bank;
+mod blow;
 mod flame;
 mod mix;
 mod output;
@@ -11,6 +12,7 @@ mod record;
 mod room;
 #[cfg(test)]
 mod tests;
+pub use blow::{Blow, Swish};
 pub use flame::Flame;
 pub use output::Output;
 pub use record::Recorder;
@@ -249,4 +251,19 @@ struct Update {
     step: Option<Footfall>,
     levels: Levels,
     flame: Flame,
+    swish: Swish,
+    blow: Option<Blow>,
+}
+
+/// Numbers between minus one and one, without any order.
+struct Noise(u32);
+
+impl Noise {
+    #[inline]
+    fn next(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 17;
+        self.0 ^= self.0 << 5;
+        self.0 as f32 * (2. / u32::MAX as f32) - 1.
+    }
 }

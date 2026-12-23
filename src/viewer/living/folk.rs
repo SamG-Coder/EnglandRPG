@@ -25,6 +25,9 @@ mod talk;
 
 /// Nobody is put nearer to somebody else, in metres.
 const APART: f32 = 0.9;
+/// Whoever is buried is so far from the corner of all that anybody can walk
+/// on, in metres.
+const BURIED: f32 = 1.;
 /// So far from his place he is still there, for somebody may stand in it. So
 /// far from the start of a way it is still his.
 const THERE: f32 = 2.;
@@ -281,8 +284,12 @@ impl Village {
         })
     }
 
-    /// Where he is, what his body faces, and the way that he goes.
+    /// Where he is, what his body faces, and the way that he goes. Nothing for
+    /// somebody who is buried.
     fn stand<'a>(&'a self, i: usize, now: &'a Now) -> Option<(Vec2, Vec2, Option<&'a Course>)> {
+        if now.parish.buried.contains(&self.all[i].who) {
+            return None;
+        }
         match &self.all[i].feet {
             Feet::Second => {
                 let duel = &now.bout.as_ref()?.duel;
@@ -346,6 +353,31 @@ impl Village {
         Ok(true)
     }
 
+    /// Whoever has been killed lies where he fell. When hours have gone by, or
+    /// all wounds are healed because the duel has begun anew, he is there no
+    /// more. What the duel still has of him is out of everybody's way.
+    fn bury(&mut self, leap: bool, now: &mut Now, frames: &mut [Frame]) {
+        for (i, man) in self.all.iter().enumerate() {
+            let lies = |bout: &&mut Bout| i < self.bodies && bout.duel.lies(i + 1);
+            let lies = now.bout.as_ref().is_some_and(lies);
+            if !now.parish.is_dead(&man.who) || lies && !leap {
+                continue;
+            }
+            now.parish.bury(&man.who);
+            match (&man.feet, &mut now.bout) {
+                (Feet::Neighbour(n), _) => self.others.bury(*n, now.floor),
+                (Feet::Second, Some(bout)) => {
+                    let corner = now.floor.bounds()[0] + BURIED;
+                    if bout.duel.other().0.truncate().distance(corner) > START {
+                        let eye = now.floor.step(corner.extend(0.), Vec3::ZERO);
+                        frames[1] = bout.set_down(eye, Vec2::Y, now.floor);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
     /// The duel has him, or he lies on the ground.
     fn fights(&self, i: usize, now: &Now) -> bool {
         now.bout
@@ -383,6 +415,9 @@ impl Village {
             let Some(round) = self.all[i].round else {
                 continue;
             };
+            if now.parish.buried.contains(&self.all[i].who) {
+                continue;
+            }
             let wet = self.wet(i, now);
             let man = &mut self.all[i];
             (man.asked, man.way, man.next, man.since) = (None, None, None, None);
@@ -732,6 +767,7 @@ impl Village {
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
         let leap = self.stood.is_none() || now.parish.folk.is_empty();
         rain(now, leap);
+        self.bury(leap, now, frames);
         self.hear(now);
         self.looks = LOOKS;
         if leap {

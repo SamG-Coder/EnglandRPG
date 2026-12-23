@@ -24,8 +24,8 @@ from hewn import TAU, ease, lines, mix
 from holding_build_maps import Field
 from holding_wood import hardwood
 
-BROAD, HIGH, DEEP = 0.46, 0.40, 0.05
-HOLLOW, ACROSS, MIDDLE = 0.045, 0.15, 0.09  # its depth, its width along Y and the y of its middle
+BROAD, HIGH, DEEP = 0.46, 0.285, 0.05
+HOLLOW, ACROSS, MIDDLE = 0.020, 0.15, 0.09  # its depth, its width along Y and the y of its middle
 
 R = BROAD / 2
 HEART = np.array([0.028, -0.016])  # where the rings begin

@@ -393,6 +393,12 @@ impl Law {
             return None;
         };
         let line = line.into();
-        Some(Led { until, at, line })
+        let then = None;
+        Some(Led {
+            until,
+            at,
+            line,
+            then,
+        })
     }
 }

@@ -3,7 +3,7 @@
 //! the thief, and the constable comes when somebody has complained to him.
 //! Nobody knows where the player is without having seen him.
 use super::*;
-use crate::parish::{Errand, GUARDS, HURRY, How, Known, LORD, Post, Witness, has_to_come};
+use crate::parish::{DAY, Errand, GUARDS, HURRY, How, Known, LORD, Post, Witness, has_to_come};
 use std::cmp::Reverse;
 use watch::{HAILS, SILENT};
 
@@ -104,11 +104,13 @@ fn is_late(deed: &Deed, now: Moment) -> bool {
 }
 
 impl Law {
-    /// Who keeps the peace here: the constable. Until he has a body of his own
-    /// another neighbour comes in his place, but nobody in his own matter.
-    pub(super) fn serves(now: &Now, wronged: Option<&str>) -> String {
+    /// Who keeps the peace here: the constable. Until he has a body of his own,
+    /// and after his death, another neighbour comes in his place, but nobody in
+    /// his own matter.
+    pub(in crate::viewer::living) fn serves(now: &Now, wronged: Option<&str>) -> String {
         let own = constable();
-        let mut others = now.cast.iter().skip(1).map(String::as_str);
+        let lives = |who: &&str| !now.parish.is_dead(who);
+        let mut others = (now.cast.iter().skip(1).map(String::as_str)).filter(lives);
         if others.clone().any(|who| who == own) {
             return own.into();
         }
@@ -574,7 +576,8 @@ impl Law {
             let deed = &now.parish.deeds[asked.deed];
             let serves = deed.to.as_ref() != Some(&asked.who);
             let name = words::speaker(&asked.who, serves);
-            let line = words::asks(&asked, deed, now.kinds);
+            let costs = Self::bill(&asked.who, asked.deed, now).1;
+            let line = words::asks(&asked, deed, costs, now.kinds);
             self.say_as(name, &asked.who, None, line, TALK);
         }
         (now.parish.asked, self.since) = (Some(asked), 0.);

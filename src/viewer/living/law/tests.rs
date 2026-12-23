@@ -137,7 +137,7 @@ fn after_a_no_the_owner_fetches_the_constable_and_he_takes_the_thief_along() {
         until(
             &mut it,
             hz,
-            "Nobody has given his word for you. In the morning they let you go.",
+            "In the morning they let you go. Next time it is the whip.",
         );
         let parish = &it.living.parish;
         let [rise, _] = parish.now.daylight();
@@ -418,7 +418,7 @@ fn for_somebody_without_a_body_the_constable_asks() {
 }
 
 #[test]
-fn a_wound_costs_him_his_sword_and_two_nights() {
+fn a_wound_costs_him_his_sword_and_the_skin_of_his_back() {
     // Of all that he does to one man only the worst counts, and what others
     // do is not his deed.
     let news = |all: &[(&str, &str, Did)]| -> Vec<News> {
@@ -451,12 +451,11 @@ fn a_wound_costs_him_his_sword_and_two_nights() {
     let parish = &mut it.living.parish;
     parish.did(What::Wounded, Some("nicholas"), Some("durham"), at);
     until(&mut it, 30., "Nicholas: Out, out. Help me.");
-    let line =
-        "Alan, for the constable: Give me the sword. I keep it until somebody answers for you.";
+    let line = "Alan, for the constable: Give me the sword. There is blood on it.";
     until(&mut it, 30., line);
     listen(&mut it, 30., 1.);
     assert!(it.press(K::KeyX));
-    let line = "Come with me now. You stay until somebody answers for you.";
+    let line = "You have shed blood. For that you are whipped at the pillory.";
     until(&mut it, 30., line);
     let begin = it.living.parish.now;
     listen(&mut it, 30., 1.);
@@ -464,12 +463,71 @@ fn a_wound_costs_him_his_sword_and_two_nights() {
     until(
         &mut it,
         30.,
-        "Your mother has found two men who answer for you. They let you go.",
+        "He has shed a neighbour's blood. Eight strokes.",
     );
     let parish = &it.living.parish;
+    // On the next day, before the village goes to work.
     let days = parish.now.date().day - begin.date().day;
-    assert_eq!((days, parish.deeds[0].is_open()), (2, false));
-    assert!(parish.man.sword.is_none());
+    assert_eq!((days, parish.deeds[0].is_open()), (1, false));
+    assert!((parish.now.hour() - 9.).abs() < 0.1);
+    assert!(parish.is_held() && it.living.keeps_him());
+    assert!(parish.man.sword.is_none() && parish.is_kept());
+}
+
+/// He keeps what he has taken until somebody leads him away for it.
+fn is_led(it: &mut Stage, hz: f32) {
+    for _ in 0..(200. * hz) as usize {
+        it.draw(1. / hz);
+        let hint = it.living.hint();
+        if hint.contains("Go with him") {
+            assert!(it.press(K::KeyX));
+            return;
+        }
+        if hint.contains("Keep it") {
+            assert!(it.press(K::KeyN));
+        }
+    }
+    panic!("nobody has come for him");
+}
+
+#[test]
+fn every_theft_costs_him_more_than_the_one_before() {
+    use crate::parish::Sentence::*;
+    let mut it = stage();
+    let mut clothes = None;
+    for (n, sentence) in [Kept, Whipped, Beheaded].into_iter().enumerate() {
+        stands(&mut it, BEFORE, STONE.into());
+        it.draw(1. / 30.);
+        assert!(it.press(K::KeyX));
+        assert_eq!(it.living.parish.deeds.len(), n + 1);
+        let begin = it.living.parish.now;
+        is_led(&mut it, 30.);
+        // Somebody who loads it now gets the same.
+        let text = serde_json::to_string(&it.living.parish).unwrap();
+        it.living.parish = serde_json::from_str(&text).unwrap();
+        let mut held = false;
+        for _ in 0..(90. * 30.) as usize {
+            it.draw(1. / 30.);
+            held |= it.living.parish.is_held();
+            if !it.living.keeps_him() && !it.living.parish.is_kept() || it.living.is_dead() {
+                break;
+            }
+        }
+        let parish = &mut it.living.parish;
+        let last = parish.judged.last().unwrap();
+        assert_eq!((last.sentence, last.what), (sentence, What::Took));
+        assert_eq!((parish.judged.len(), held), (n + 1, sentence != Kept));
+        assert!(parish.now.since(begin) > 6. * 3600. && !parish.deeds[n].is_open());
+        assert_eq!(it.living.is_dead(), sentence == Beheaded);
+        // He dresses, and the next day he does it again.
+        let parish = &mut it.living.parish;
+        parish.puts_on();
+        let worn = clothes.get_or_insert_with(|| parish.man.worn.clone());
+        assert!(sentence == Beheaded || *worn == parish.man.worn);
+        it.moves(AWAY);
+        it.living.go_on_to(12.);
+        it.put(["stand", "stack"]);
+    }
 }
 
 #[test]
@@ -490,6 +548,11 @@ fn the_dead_tell_nobody() {
     assert!(parish.deeds[0].known.is_empty() && parish.errands.is_empty());
     parish.pass(20. * 3600., false);
     assert!(parish.deeds[0].known.is_empty());
+    // His own days are over.
+    it.run(30., 1.);
+    let parish = &it.living.parish;
+    assert!(parish.is_dead("nicholas") && !parish.folk.contains_key("nicholas"));
+    assert!(parish.folk.contains_key("alan"));
 }
 
 #[test]
@@ -608,9 +671,7 @@ fn all_lines_are_short_and_plain() {
     let mut all: Vec<String> = (0..3).map(words::warns).collect();
     all.push(words::AWAY.into());
     all.extend([None, Some("john-adamson")].map(words::keeps));
-    for what in [What::Took, What::Wounded, What::Killed] {
-        all.extend([None, Some("juliana"), Some("joan")].map(|who| words::free(what, who)));
-    }
+    all.extend([None, Some("juliana"), Some("joan")].map(words::free));
     let people = ["nicholas", "joan", "alan", "john-adamson", "gilbert"];
     for who in people {
         for what in [
@@ -637,8 +698,12 @@ fn all_lines_are_short_and_plain() {
                         deed: d,
                         wants,
                     };
-                    let line = words::asks(&asked, deed, kinds);
-                    all.push(format!("{}: {line}", words::speaker("alan", true)));
+                    for sentence in [Sentence::Kept, Sentence::Whipped, Sentence::Beheaded] {
+                        for worst in [What::Took, What::Wounded, What::Killed] {
+                            let line = words::asks(&asked, deed, (sentence, worst), kinds);
+                            all.push(format!("{}: {line}", words::speaker("alan", true)));
+                        }
+                    }
                     let replies = [true, false].map(|yes| words::replies(&asked, deed, yes));
                     all.extend(replies.into_iter().flatten());
                     all.push(words::answers(&asked, deed));

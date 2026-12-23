@@ -7,11 +7,11 @@ use super::{
     bleed::Cut,
     carry::Bodies,
     droplet::Drop,
+    floor::Floor,
     stage::{Around, Balance, Blow, DROPS, Stage},
 };
 use crate::{
     combat::{Make, flesh::Lost},
-    footing::Footing,
     people::Weights,
     scene::ROOMS,
 };
@@ -42,8 +42,12 @@ pub(super) struct Tick {
 
 pub(super) enum Event {
     /// The ground of this encounter.
-    Floor(Box<Footing>),
+    Floor(Box<Floor>),
     Blow(Box<(Cut, Blow, Bodies)>),
+    /// Where the cords of a whip lay on the man in this room.
+    Lash(usize, Vec<Vec<Vec3>>),
+    /// So many seconds have gone by without anybody to see it.
+    Dry(f32),
     /// The last blow has cut through a limb of the man in this room.
     Lose(usize, Lost),
     /// The room belongs to this man from now on.
@@ -247,6 +251,8 @@ fn work(
             match event {
                 Event::Floor(it) => floor = Some(it),
                 Event::Blow(b) => stage.strike(b.0, &b.1, &b.2, &skin),
+                Event::Lash(room, lines) => stage.lash(room, &lines),
+                Event::Dry(seconds) => stage.dry(seconds),
                 Event::Lose(room, lost) => stage.lose(room, lost, &skin),
                 Event::Enter(room, man) => stage.enter(room, Some(man)),
                 Event::Tick(t) => {

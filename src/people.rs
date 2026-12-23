@@ -2,7 +2,11 @@
 //! A footfall is a patch on the ground, never a recorded joint trajectory.
 mod aloft;
 pub(crate) use aloft::{Grasp, LeftArm};
+mod bare;
+pub(crate) use bare::Bare;
 mod binding;
+mod bound;
+pub(crate) use bound::{BEFORE, BEHIND, Block, Board, Held};
 mod carry;
 pub(crate) use carry::Hold;
 pub(crate) mod cloth;
@@ -30,6 +34,7 @@ mod poise;
 pub(crate) use poise::Strain;
 pub(crate) mod sword;
 pub(crate) use sword::{Guard, WeaponArm};
+pub(crate) mod under;
 pub(crate) mod work;
 
 pub(crate) use binding::{Region, Weights, weights};
@@ -135,10 +140,13 @@ pub(crate) struct Wear {
     pub under: u32,
 }
 
+/// Beside the bits for what somebody wears: he is no longer in the picture.
+pub(crate) const GONE: u32 = 1 << 31;
+
 impl Wear {
     /// Whether it shows on a man who wears these items.
     pub(crate) fn shows(self, dress: u32) -> bool {
-        dress & self.item == self.item && dress & self.under == 0
+        dress & GONE == 0 && dress & self.item == self.item && dress & self.under == 0
     }
 }
 
@@ -158,10 +166,23 @@ pub(crate) struct Piece {
     pub wear: Wear,
     /// The items it was fitted over, if it closes in without them.
     pub over: u32,
+    /// The items that lie over it and move by themselves. Under them it gives
+    /// way a little.
+    pub beneath: u32,
+    /// The faces of its file that lie deep under all of them, in rising order.
+    /// In the scene they follow the others, as a part of their own.
+    pub deep: std::sync::Arc<[u32]>,
     pub region: Region,
     pub cloth: Option<cloth::Pattern>,
     /// Points that move with the eyelids or the mouth.
     pub lids: lids::Overrides,
+}
+
+impl Piece {
+    /// It is the skin of his body, over which he can wear something.
+    pub fn has_skin(&self) -> bool {
+        self.cloth.is_none() && self.beneath != 0
+    }
 }
 
 pub(crate) struct Actor {
@@ -177,6 +198,9 @@ pub(crate) struct Actor {
     pub wide: Vec<f32>,
     /// Where the loader has put the hairs of his body.
     pub strands: Vec<Stretch>,
+    /// How his skin goes with his arms while nothing is worn over it, if he
+    /// can take his shirt off.
+    pub bare: Option<Bare>,
 }
 
 impl Actor {

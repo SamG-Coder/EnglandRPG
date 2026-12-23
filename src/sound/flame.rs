@@ -1,7 +1,7 @@
 //! A flame that is carried about: a low flutter that swells when it goes
 //! through the air, a crackle now and then, and drops that hiss on it. All of
 //! it is made here, sample by sample.
-use super::mix::smoothing;
+use super::{Noise, mix::smoothing};
 use glam::Vec2;
 use std::f32::consts::TAU;
 
@@ -49,7 +49,7 @@ impl Wander {
 
 pub(super) struct Voice {
     rate: f32,
-    seed: u32,
+    noise: Noise,
     now: Flame,
     goal: Flame,
     response: f32,
@@ -66,7 +66,7 @@ impl Voice {
     pub fn new(rate: u32) -> Self {
         Self {
             rate: rate as f32,
-            seed: 0x9e37_79b9,
+            noise: Noise(0x9e37_79b9),
             now: Flame::default(),
             goal: Flame::default(),
             response: smoothing(rate, 0.05),
@@ -82,14 +82,6 @@ impl Voice {
 
     pub fn update(&mut self, flame: Flame) {
         self.goal = flame;
-    }
-
-    /// The next number between minus one and one.
-    fn noise(&mut self) -> f32 {
-        self.seed ^= self.seed << 13;
-        self.seed ^= self.seed >> 17;
-        self.seed ^= self.seed << 5;
-        self.seed as f32 * (2. / u32::MAX as f32) - 1.
     }
 
     #[inline]
@@ -113,7 +105,7 @@ impl Voice {
             side,
         } = self.now;
         let air = air.clamp(0., 8.);
-        let [a, b, c] = std::array::from_fn(|_| self.noise());
+        let [a, b, c] = std::array::from_fn(|_| self.noise.next());
 
         // Air that is torn along by the flame. The faster it passes, the
         // brighter and the more restless it sounds.
@@ -125,7 +117,7 @@ impl Voice {
         let rush = (self.low[1] - self.low[2]) / bend.sqrt();
         let flutter = FLUTTER * rush * (0.16 + puff * puff) * (0.20 + 0.23 * air);
 
-        if self.noise().abs() < CRACKS * burns / self.rate {
+        if self.noise.next().abs() < CRACKS * burns / self.rate {
             self.crack = 0.25 + 0.75 * c * c;
         }
         self.crack *= self.fades;

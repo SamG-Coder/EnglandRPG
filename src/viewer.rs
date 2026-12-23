@@ -972,7 +972,11 @@ impl Live {
                 loaded: keys.loaded,
                 timing,
             };
-            audio.flame = (self.living.as_ref()).map_or(Default::default(), |it| it.heard(control));
+            if let Some(living) = &mut self.living {
+                audio.flame = living.heard(control);
+                let (swish, blow) = living.strikes(control);
+                (audio.swish, audio.blow) = (swish, blow.or(audio.blow));
+            }
         }
         if let Some(experiment) = &self.playback.experiment {
             experiment.apply(&mut pose)?;
@@ -1018,6 +1022,9 @@ impl Live {
                 hint = bout.duel.hint();
             }
             let fallen = self.bout.as_ref().is_some_and(|bout| bout.duel.down());
+            if let Some(living) = living.filter(|_| fallen) {
+                hint = living.fallen();
+            }
             if let Some(work) = &self.work
                 && !fallen
                 && (hint.is_empty() || work.seen.spoken_to())

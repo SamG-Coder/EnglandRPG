@@ -167,9 +167,28 @@ impl Live {
             if !self.bout.as_ref().is_some_and(|bout| bout.duel.down()) {
                 return Ok(());
             }
+            if living.is_dead() {
+                return if living.dark() < 1. {
+                    Ok(())
+                } else {
+                    self.go_back()
+                };
+            }
             living.carried_home();
         }
         self.restart_duel(self.home)
+    }
+
+    /// Back to the last morning, for whoever has lost his head.
+    fn go_back(&mut self) -> Result<()> {
+        let living = self.living.as_mut().context("nobody lives here")?;
+        living.goes_back();
+        let floor = self.footing.as_ref().context("no ground")?;
+        let place = living.stands(floor);
+        if self.restart_duel(place).is_err() {
+            self.restart_duel(self.home)?;
+        }
+        self.living.as_ref().map_or(Ok(()), |living| living.save())
     }
 }
 

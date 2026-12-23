@@ -301,7 +301,7 @@ impl Duel {
     }
 
     /// Take a limb off where the edge went through, or let its bone give way.
-    fn part(&mut self, man: usize, site: Site, wound: Wound, off: bool, blow: Vec3) {
+    pub(super) fn part(&mut self, man: usize, site: Site, wound: Wound, off: bool, blow: Vec3) {
         let joint = site.joint(wound.joint);
         if off {
             let plane = [wound.entry, wound.along.cross(wound.inward)];
@@ -321,33 +321,27 @@ impl Duel {
         }
     }
 
+    /// Blood can fly at anybody who has room for it.
+    pub(super) fn mark_all(&mut self) {
+        for who in self.rooms.into_iter().flatten() {
+            self.marked[who] = true;
+        }
+    }
+
     /// Blood, injury and the record of one opening, new or deeper. Says
     /// whether it took a limb off.
     fn open_wound(&mut self, owner: usize, target: usize, hit: Hit, frame: &Frame) -> bool {
         let sword = &self.fighters[owner].sword;
         let sword = (sword.transform(), sword.make);
         let rooms = [owner, target].map(|place| self.room(place));
-        self.effects.contact(rooms[0], rooms[1], hit, frame, sword);
+        (self.effects).contact(Some(rooms[0]), rooms[1], hit, frame, sword);
         if hit.cuts() {
-            // Blood can fly at anybody who has room for it.
-            for who in self.rooms.into_iter().flatten() {
-                self.marked[who] = true;
-            }
+            self.mark_all();
         }
         let now = self.time();
         let f = &mut self.fighters[target];
         let change = f.response.hit(hit, &f.anatomy);
-        let wound = Wound {
-            joint: hit.joint,
-            entry: hit.entry,
-            along: hit.spine,
-            inward: hit.inward,
-            length: hit.length,
-            depth: hit.depth,
-            through: hit.through,
-            area: hit.area,
-            time: (now - hit.age).max(0.),
-        };
+        let wound = hit.wound(now);
         if hit.again {
             wound::deepen(&mut f.wounds, wound);
         } else if hit.cuts() {

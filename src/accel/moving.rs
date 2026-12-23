@@ -22,6 +22,8 @@ pub(super) struct Moving {
     idle: Vec<Vec<Geometry>>,
     /// Hair that comes back, and in how many updates.
     pub late: Vec<(usize, u32)>,
+    /// What went away with its owner, and how it stood in the scene.
+    pub away: Vec<(usize, Instance)>,
     /// Parts with a full structure, and how long they keep it.
     full: Vec<(usize, u32)>,
     /// Sizes that some of these will have, asked for at the end of an update.
@@ -70,6 +72,7 @@ impl Moving {
             builds: None,
             idle,
             late: vec![],
+            away: vec![],
             full: vec![],
             asked: None,
             retired: vec![],

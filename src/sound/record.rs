@@ -50,6 +50,8 @@ impl Recorder {
             step,
             levels: Levels::FULL,
             flame: Default::default(),
+            swish: Default::default(),
+            blow: None,
         });
         for _ in 0..RATE / 60 {
             for x in self.mixer.sample().to_array() {

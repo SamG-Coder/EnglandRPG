@@ -10,6 +10,8 @@ pub(crate) use bench::{Stand, Whereabouts};
 mod blood;
 mod burden;
 pub(crate) use burden::Burden;
+mod captive;
+pub(crate) use captive::{Posed, Trunk, Wood};
 mod clash;
 mod cut;
 mod flesh;
@@ -161,6 +163,8 @@ struct Fighter {
     struck_by: Option<usize>,
     /// What hunger and tiredness have left of his strength.
     vigour: f32,
+    /// Others hold him like this.
+    captive: Option<Box<Frame>>,
 }
 
 /// What a man would do this step, before anything stands in his way.
@@ -219,6 +223,7 @@ impl Fighter {
             plea: None,
             struck_by: None,
             vigour: 1.,
+            captive: None,
             hang: None,
             straps: vec![],
         }
@@ -250,6 +255,7 @@ impl Fighter {
         self.hang = None;
         self.plea = None;
         self.struck_by = None;
+        self.captive = None;
     }
 
     /// He has no sword, and both arms belong to the walk.
@@ -323,7 +329,7 @@ impl Fighter {
         let Some(frame) = &self.last else {
             return from;
         };
-        if self.response.down() || dt <= 0. {
+        if self.response.down() || self.captive.is_some() || dt <= 0. {
             return from;
         }
         let surface = support::Surface {
@@ -347,7 +353,7 @@ impl Fighter {
 
     /// Stand, move and reach as far as this body allows. The sword arm is
     /// posed where it is heading. Contact decides where it arrives.
-    fn intend(&mut self, frame: &mut Frame, dt: f32, floor: &Footing) -> Intent {
+    fn intend(&mut self, frame: &mut Frame, dt: f32, floor: &captive::Place) -> Intent {
         self.response.advance(dt);
         if !self.response.down() && self.support.failed() {
             self.response.state = State::Fallen;
@@ -376,9 +382,19 @@ impl Fighter {
                 for &(joint, place) in &self.stumps {
                     fall.lose(joint, place);
                 }
+                if self.captive.is_some() {
+                    fall.tie();
+                }
                 fall
             });
             *frame = fall.advance(dt, floor);
+            None
+        } else if let Some(held) = &self.captive {
+            self.support = Default::default();
+            *frame = Frame {
+                time: frame.time,
+                ..(**held).clone()
+            };
             None
         } else if self.bare {
             self.support.apply(&self.walk, frame);
@@ -516,6 +532,8 @@ pub(crate) struct Duel {
     /// Seconds for which the player has held the key of his sword.
     held: f32,
     truce: Option<Truce>,
+    /// The block that somebody lies on.
+    wood: Option<Wood>,
 }
 
 impl Duel {
@@ -594,6 +612,7 @@ impl Duel {
             news: vec![],
             held: 0.,
             truce: None,
+            wood: None,
         })
     }
 
@@ -628,6 +647,7 @@ impl Duel {
         self.held = 0.;
         self.effects.reset();
         self.flesh.reset();
+        self.wood = None;
         self.rooms = AT_FIRST;
         // Whoever stands there now still does.
         let second = self.who[1];
@@ -944,8 +964,12 @@ impl Duel {
         let held = self.fighters.each_ref().map(|f| f.sword.held());
         let states = self.fighters.each_ref().map(|f| f.response.state);
         let stood = self.fighters.each_ref().map(|f| f.fall.is_none());
+        let place = captive::Place {
+            floor,
+            wood: self.wood,
+        };
         let intents: [Intent; 2] =
-            std::array::from_fn(|i| self.fighters[i].intend(&mut frames[i], dt, floor));
+            std::array::from_fn(|i| self.fighters[i].intend(&mut frames[i], dt, &place));
         self.contend(&frames, &intents, floor, dt);
         for ((f, frame), intent) in self.fighters.iter_mut().zip(&mut frames).zip(&intents) {
             if let Some(command) = &intent.command {

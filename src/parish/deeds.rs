@@ -2,8 +2,8 @@
 //! anybody knows of it or not. Nobody knows of one without a reason: he saw
 //! it, he heard somebody cry out, or he was told. News goes on foot.
 use super::{
-    Act, At, DAY, Days, GUARDS, Job, Kinds, Lying, Moment, PEOPLE, Parish, Rounds, SHOUT, Somebody,
-    TALK, Thing,
+    Act, At, DAY, Days, GUARDS, Job, Kinds, Lying, Moment, PEOPLE, Parish, Rounds, SHOUT, Sentence,
+    Somebody, TALK, Thing,
     money::Purse,
     rounds::CLOCK,
     things::{Slot, heap, one_of},
@@ -151,6 +151,9 @@ pub struct Led {
     pub at: [[f32; 2]; 2],
     /// What he hears then.
     pub line: String,
+    /// What is done to him then, if they do not only let him go.
+    #[serde(default)]
+    pub then: Option<Sentence>,
 }
 
 /// Who keeps the peace.
@@ -282,7 +285,14 @@ impl Parish {
     /// He has been killed.
     pub fn is_dead(&self, who: &str) -> bool {
         let killed = |it: &Deed| it.what == What::Killed && it.to.as_deref() == Some(who);
-        self.deeds.iter().any(killed)
+        self.buried.contains(who) || self.deeds.iter().any(killed)
+    }
+
+    /// He no longer lies where he fell, and nobody meets him again.
+    pub fn bury(&mut self, who: &str) {
+        self.folk.remove(who);
+        self.errands.remove(who);
+        self.buried.insert(who.into());
     }
 
     fn learns(&mut self, deed: usize, who: &str, how: How, knows: bool, there: Vec2) -> bool {

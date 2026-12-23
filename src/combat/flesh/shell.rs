@@ -14,7 +14,7 @@ use crate::{
         cloth::{Attachment, Budget, Fabric, Pattern},
         weights,
     },
-    scene::Vertex,
+    scene::{Vertex, resident::layers},
 };
 use anyhow::{Context, Result, ensure};
 use glam::{Vec3, Vec4};
@@ -33,6 +33,8 @@ pub(super) struct Origin {
     pub stored: usize,
     pub vertices: usize,
     pub faces: usize,
+    /// Those of them that come after all the others in the scene.
+    pub deep: Arc<[u32]>,
     /// Scene part, first scene vertex, and one sample to prove the match.
     pub part: usize,
     pub first: u32,
@@ -227,7 +229,8 @@ impl Sheet {
         let mut file =
             File::open(&from.path).with_context(|| format!("opening {}", from.path.display()))?;
         let mut vertices: Vec<Vertex> = read(&mut file, 0, from.vertices)?;
-        let faces: Vec<[u32; 3]> = read(&mut file, from.stored * size_of::<Vertex>(), from.faces)?;
+        let mut faces: Vec<[u32; 3]> =
+            read(&mut file, from.stored * size_of::<Vertex>(), from.faces)?;
         ensure!(
             vertices[0].position == from.probe[0]
                 && vertices[from.vertices - 1].position == from.probe[1]
@@ -237,6 +240,7 @@ impl Sheet {
                     .all(|&i| (i as usize) < from.vertices),
             "surface file does not match the loaded body"
         );
+        layers::sort_like(&mut faces, &from.deep);
         for v in &mut vertices {
             if v.uv.z == -3. {
                 v.uv.z = from.map;

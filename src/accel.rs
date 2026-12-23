@@ -504,6 +504,8 @@ pub struct World {
     owners: Vec<usize>,
     /// The clothes with which each part shows.
     wear: Vec<crate::people::Wear>,
+    /// Hair, which comes back a little later than all else.
+    hairy: Vec<bool>,
     /// Moving parts of an actor that have to wait for the clothing.
     worn: Vec<bool>,
     history: Option<deform::History>,
@@ -954,6 +956,11 @@ impl World {
             skin,
             owners,
             wear: s.parts.iter().map(|p| p.wear).collect(),
+            hairy: s
+                .parts
+                .iter()
+                .map(|p| p.layer == Some(crate::nvidia::layers::Layer::Hair))
+                .collect(),
             worn,
             history,
             turn: 0,

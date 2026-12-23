@@ -55,7 +55,7 @@ pub(in crate::viewer::living) struct Stage {
     pub(in crate::viewer::living) living: Living,
     pub(in crate::viewer::living) bout: Bout,
     player: Player,
-    floor: Footing,
+    pub(in crate::viewer::living) floor: Footing,
     pub(in crate::viewer::living) view: scene::Camera,
     pub(in crate::viewer::living) frames: Vec<Frame>,
     gate: Option<gate::Gate>,
@@ -88,7 +88,8 @@ impl Stage {
         let cast: Vec<String> = cast.iter().map(|who| (*who).to_owned()).collect();
         let mut living = Living::new(cast.clone(), &["short-linen".into()], None).unwrap();
         let walk = |i: usize| duel.walk(if duel.can_fight(i) { i } else { i.min(1) });
-        let walks = (0..cast.len()).map(walk).collect();
+        let walks: Vec<_> = (0..cast.len()).map(walk).collect();
+        living.systems.doom.settle(walks.clone(), &mut floor);
         let now = living.parish.now;
         let village = Village::new(rounds, walks, &cast, now, &mut floor).unwrap();
         living.systems.folk = Folk(Some(village));

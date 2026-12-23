@@ -253,7 +253,7 @@ pub(crate) fn part(a: f32, b: f32, t: f32) -> f32 {
 
 /// The rotation that turns Z to the first way and Y as near as it can to the
 /// second.
-pub(super) fn facing(z: Vec3, y: Vec3) -> Quat {
+pub(crate) fn facing(z: Vec3, y: Vec3) -> Quat {
     let z = z.normalize();
     let y = y.reject_from_normalized(z).normalize();
     Quat::from_mat3(&Mat3::from_cols(y.cross(z), y, z))
