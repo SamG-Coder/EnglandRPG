@@ -1,8 +1,7 @@
 //! What he wears and has on him, what lies in his chest at home, and what
-//! somebody sells and buys. The page
-//! shows the state as it is, and each choice changes it at once, so there is
-//! nothing to apply. A thing keeps its place in the list whether he wears it
-//! or not.
+//! somebody sells and buys. The page shows the state as it is, and each choice
+//! changes it at once, so there is nothing to apply. A thing keeps its place in
+//! the list whether he wears it or not.
 use super::{Action, Button, Kind, Page, Rect};
 
 /// As many things as the page shows at a time.

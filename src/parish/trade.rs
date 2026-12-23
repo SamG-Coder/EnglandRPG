@@ -1333,6 +1333,7 @@ mod tests {
             let items = ["short-linen", "linen-shirt", "wool-hose"].map(str::to_owned);
             let mut it = Parish::begin(&kinds, &items);
             it.man.sword = Some(Thing::new("castile"));
+            it.man.purse = Purse::of(300);
             for id in ["loaf", "cheese", "ale-cup", "grey-wool-hose", "hatchet"] {
                 it.man.carry(Thing::new(id));
             }
@@ -1341,8 +1342,10 @@ mod tests {
             let last = it.now.after(100. * super::super::DAY);
             while it.now < last {
                 let mut visit = Visit::new(houses[dice.below(houses.len())]);
-                for _ in 0..1 + dice.below(4) {
-                    let what = dice.below(done.len());
+                for n in 0..1 + dice.below(4) {
+                    // Whoever comes to the smith asks him to mend something.
+                    let mends = n == 0 && !visit.house.repairs.is_empty();
+                    let what = if mends { 2 } else { dice.below(done.len()) };
                     let i = dice.below(it.man.pack.len().max(4));
                     let held = it.man.held.clone();
                     let had = worth(&it);
@@ -1356,8 +1359,9 @@ mod tests {
                         0 => visit.buy(&mut it, &kinds, i),
                         1 => visit.sell(&mut it, &kinds, i),
                         2 => {
-                            let i = dice.below(visit.repairs(&it, &kinds).len().max(1));
-                            visit.repair(&mut it, &kinds, i).is_some()
+                            let all = visit.repairs(&it, &kinds);
+                            let i = all.iter().position(|it| it.no.is_none());
+                            i.is_some_and(|i| visit.repair(&mut it, &kinds, i).is_some())
                         }
                         3 => {
                             let job = [DOUGH, REAPERS, "smith"][dice.below(3)];

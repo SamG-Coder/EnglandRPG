@@ -19,7 +19,7 @@ pub(super) struct Home {
 
 impl System for Home {
     fn offers(&self, now: &Now) -> Vec<Offer> {
-        if now.loaded() || now.fights() {
+        if !now.at_peace() {
             return vec![];
         }
         vec![Offer {

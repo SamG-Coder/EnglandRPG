@@ -117,8 +117,7 @@ impl Both {
 
 impl System for Trade {
     fn offers(&self, now: &Now) -> Vec<Offer> {
-        let peace = (now.bout.as_ref()).is_none_or(|bout| bout.duel.bare());
-        if now.loaded() || now.fights() || !peace {
+        if !now.at_peace() {
             return vec![];
         }
         let sellers = self.sellers.iter().enumerate().map(|(id, it)| Offer {

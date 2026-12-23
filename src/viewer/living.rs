@@ -126,6 +126,12 @@ impl Now<'_> {
         dark || at.distance(self.view.eye) > AWAY
     }
 
+    /// He has no sword in his hand, no trough and nobody against him.
+    fn at_peace(&self) -> bool {
+        let bare = (self.bout.as_ref()).is_none_or(|bout| bout.duel.bare());
+        bare && !self.loaded() && !self.fights()
+    }
+
     /// Both his hands are at the trough.
     fn loaded(&self) -> bool {
         self.errand.as_ref().is_some_and(|job| job.busy())
