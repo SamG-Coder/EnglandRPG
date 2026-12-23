@@ -16,6 +16,9 @@ void main(){
     for(int i=0;i<N;i++)
         depth+=cloudDensity(first+sun*((float(i)+.5)*stepKm),1.);
     float tau=CLOUD_EXTINCTION*depth*stepKm+cirrusDepth(o,sun);
+    // A low sun would nearly always have a cloud before it, and no fine day
+    // would end in evening light. C
+    if(byHour())tau*=pow(clamp(sun.z/.35,0.,1.),1.5);
     // An extensive storm deck still covers cells between low billows.
     tau+=frame.storm.x*frame.storm.x*4.8;
     skyData[SHADE_BEGIN+id.x+id.y*SHADE_SIZE]=vec4(exp(-tau),tau,0.,0.);
