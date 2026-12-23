@@ -66,7 +66,10 @@ class Bundle:
         r = np.interp(z, self.heights, self.radii)
         far = ease(0.05, 0.4, np.abs(z))
         a, b, c, d = self.phase
-        lump = 0.045 * np.cos(2 * angle + a) + far * (0.030 * np.cos(3 * angle + b + 2 * z) + 0.022 * np.cos(5 * angle + c - 3 * z) + 0.014 * np.cos(9 * angle + d))
+        lump = 0.045 * np.cos(2 * angle + a) + far * (
+            0.030 * np.cos(3 * angle + b + 2 * z) + 0.022 * np.cos(5 * angle + c - 3 * z)
+            + 0.014 * np.cos(9 * angle + d)
+        )
         return r * (1 + lump)
 
     def at(self, z, angle, depth):
@@ -120,18 +123,27 @@ def bound(rng, bundle, stems, low, high, t, depth, radius, tints, ears=0, kink=0
     end sooner and below them."""
     angle = rng.uniform(0, TAU, stems)
     bare = np.arange(stems) >= ears if ears else np.zeros(stems, dtype=bool)
-    a, b = low + rng.normal(0, 0.014, stems), high + 0.034 * unrest * np.clip(rng.normal(0, 1, stems), -2, 1.7) - bare * rng.uniform(0.0, 0.12, stems)
+    a = low + rng.normal(0, 0.014, stems)
+    b = high + 0.034 * unrest * np.clip(rng.normal(0, 1, stems), -2, 1.7) - bare * rng.uniform(0.0, 0.12, stems)
     t, rings = np.array(t), len(t)
     z = a[:, None] + (b - a)[:, None] * t
     deep = depth[0] + (depth[1] - depth[0]) * rng.random((stems, 1))
     free = ease(0.04, 0.42, np.abs(z))
-    deep = deep - 0.09 * bare[:, None] * ease(0.25, 0.42, z) + free * straight(rng, stems, rings, 0.010 * unrest, 0.022 * unrest) + (~bare)[:, None] * free * np.minimum(0.045 * rng.normal(0, 1, (stems, 1)) ** 2, 0.20) * (z > 0)
-    turn = angle[:, None] + free * unrest * (straight(rng, stems, rings, 0.012, 0.03) + rng.normal(0, 0.10, (stems, 1)) * z)
+    deep = (
+        deep - 0.09 * bare[:, None] * ease(0.25, 0.42, z)
+        + free * straight(rng, stems, rings, 0.010 * unrest, 0.022 * unrest)
+        + (~bare)[:, None] * free * np.minimum(0.045 * rng.normal(0, 1, (stems, 1)) ** 2, 0.20) * (z > 0)
+    )
+    turn = angle[:, None] + free * unrest * (
+        straight(rng, stems, rings, 0.012, 0.03) + rng.normal(0, 0.10, (stems, 1)) * z
+    )
     p = bundle.at(z, turn, deep)
     if kink:
         bent = rng.random(stems) < kink
         where = rng.uniform(0.18, 0.42, stems) * np.where(rng.random(stems) < 0.5, 1, -1)
-        lean = np.maximum(np.abs(z) - np.abs(where)[:, None], 0) * (np.sign(z) == np.sign(where)[:, None]) * bent[:, None]
+        lean = np.maximum(np.abs(z) - np.abs(where)[:, None], 0) * (
+            np.sign(z) == np.sign(where)[:, None]
+        ) * bent[:, None]
         way = unit(rng.normal(0, 1, (stems, 3)) * [1, 1, 0] + 0.9 * unit(p[:, -1] * [1, 1, 0]))
         p = p + np.minimum(lean * rng.uniform(0.2, 0.65, (stems, 1)), 0.11)[..., None] * way[:, None]
     out = unit(p * [1, 1, 0])
@@ -155,7 +167,12 @@ def band(rng, bundle, thick, high, strands, tint):
         a = TAU * (k / strands + turns * np.arange(around + 1) / around) + rng.normal(0, 0.10, around + 1)
         away = (np.cos(a) * rng.uniform(0.85, 1.05))[:, None] * out + np.sin(a)[:, None] * np.array([0, 0, 1.0])
         path = centre + 0.5 * away * [thick, thick, high]
-        parts.append(corn.tubes(path[None], np.array([0.0040]), away[None], [rng.integers(STALKS)], rng.uniform(0, 1), sides=3, flat=0.9, tint=tone(rng, 1, 0.85, 1.1) * tint, wide=2))
+        parts.append(
+            corn.tubes(
+                path[None], np.array([0.0040]), away[None], [rng.integers(STALKS)], rng.uniform(0, 1), sides=3,
+                flat=0.9, tint=tone(rng, 1, 0.85, 1.1) * tint, wide=2
+            )
+        )
     # The knot: both ends twisted together, laid along the band and pushed under.
     rings = 15
     s = np.linspace(0, 1, rings)
@@ -163,13 +180,23 @@ def band(rng, bundle, thick, high, strands, tint):
     along = a0 + 0.62 * s
     lift = thick * (1.15 - 1.05 * ease(0.55, 1.0, s)) * ease(-0.25, 0.15, s)
     rr = bundle.radius(np.zeros(rings), along) + 0.30 * thick + lift
-    centre = np.stack([rr * np.cos(along), rr * np.sin(along), 0.004 + 0.5 * high * np.sin(np.pi * s) * np.cos(2.2 * s)], axis=1)
+    centre = np.stack(
+        [rr * np.cos(along), rr * np.sin(along), 0.004 + 0.5 * high * np.sin(np.pi * s) * np.cos(2.2 * s)], axis=1
+    )
     outk = unit(centre * [1, 1, 0])
     wide = np.interp(s, [0, 0.15, 0.7, 1], [0.75, 1.0, 0.85, 0.55])
     for k in range(6):
         a = TAU * (k / 6 + 2.4 * s)
-        path = centre + (0.52 * thick * wide * np.cos(a))[:, None] * outk + (0.42 * high * wide * np.sin(a))[:, None] * np.array([0, 0, 1.0])
-        parts.append(corn.tubes(path[None], np.array([0.0036]), outk[None], [rng.integers(STALKS)], rng.uniform(0, 1), sides=4, flat=0.8, tint=tone(rng, 1, 0.85, 1.12) * tint, wide=2))
+        path = (
+            centre + (0.52 * thick * wide * np.cos(a))[:, None] * outk
+            + (0.42 * high * wide * np.sin(a))[:, None] * np.array([0, 0, 1.0])
+        )
+        parts.append(
+            corn.tubes(
+                path[None], np.array([0.0036]), outk[None], [rng.integers(STALKS)], rng.uniform(0, 1), sides=4,
+                flat=0.8, tint=tone(rng, 1, 0.85, 1.12) * tint, wide=2
+            )
+        )
     # Its loose ends stand out beyond the tuck.
     count = 16
     end = centre[-3]
@@ -179,7 +206,12 @@ def band(rng, bundle, thick, high, strands, tint):
     long = rng.uniform(0.045, 0.13, count)
     path = end[None, None] + (long[:, None] * t)[..., None] * way[:, None] + rng.normal(0, 0.006, (count, 1, 3))
     path += (0.35 * long[:, None] * t**2)[..., None] * (0.2 * outk[-1] + rng.normal(0, 0.3, (count, 3)))[:, None]
-    parts.append(corn.tubes(path, rng.uniform(0.0014, 0.0021, count)[:, None], outk[-1], rng.integers(STALKS, size=count), 0.4, sides=4, tint=tone(rng, count) * tint))
+    parts.append(
+        corn.tubes(
+            path, rng.uniform(0.0014, 0.0021, count)[:, None], outk[-1], rng.integers(STALKS, size=count), 0.4, sides=4,
+            tint=tone(rng, count) * tint
+        )
+    )
     return parts
 
 
@@ -197,18 +229,26 @@ def sheaf():
     angle, deep = rng.uniform(0, TAU, n), 0.99 * np.sqrt(rng.random(n))
     low = b.at(0.385 + 0.050 * (1 - deep**2) + rng.normal(0, 0.014, n), angle, deep)
     lean = unit(low * [1, 1, 0] + [0, 0, 0.36] + rng.normal(0, 0.05, (n, 3)))
-    parts.append(corn.far_ears(rng, low, lean, unit(low * [1, 1, 0] + rng.normal(0, 0.10, (n, 3))), rng.uniform(0.070, 0.098, n), 0.95))
+    parts.append(
+        corn.far_ears(
+            rng, low, lean, unit(low * [1, 1, 0] + rng.normal(0, 0.10, (n, 3))), rng.uniform(0.070, 0.098, n), 0.95
+        )
+    )
     parts.append(cut_end(rng, b, -0.505, 0.95, 0.85))
     # The outside. The first of them carry the ears that are seen best.
     tints = tone(rng, SHEAF_STEMS)
-    stems, p, out, size = bound(rng, b, SHEAF_STEMS, -0.518, 0.455, (0, 0.42, 0.62, 1), (0.93, 1.02), (0.0017, 0.0025), tints, SHEAF_EARS)
+    stems, p, out, size = bound(
+        rng, b, SHEAF_STEMS, -0.518, 0.455, (0, 0.42, 0.62, 1), (0.93, 1.02), (0.0017, 0.0025), tints, SHEAF_EARS
+    )
     parts.append(stems)
     n = SHEAF_EARS
     ahead = unit(p[:n, -1] - p[:n, -2])
     droop = unit(ahead + out[:n, -1] * rng.uniform(0.02, 0.50, (n, 1)))
     face = unit(rng.normal(0, 1, (n, 3)) + 0.8 * out[:n, -1])
     curve = out[:n, -1] * rng.uniform(0, 0.020, (n, 1)) + rng.normal(0, 0.005, (n, 3))
-    parts += corn.ears(rng, p[:n, -1], droop, face, rng.uniform(0.070, 0.098, n), 16, 3, beard_of(rng, n, 0.30), 0.98, curve=curve)
+    parts += corn.ears(
+        rng, p[:n, -1], droop, face, rng.uniform(0.070, 0.098, n), 16, 3, beard_of(rng, n, 0.30), 0.98, curve=curve
+    )
     # Ears of the stalks further inside, which fill the end.
     n = INNER_EARS
     angle, deep = rng.uniform(0, TAU, n), 0.94 * rng.random(n) ** 0.42
@@ -216,8 +256,16 @@ def sheaf():
     top = b.at(z, angle, deep)
     lean = unit(np.stack([top[:, 0], top[:, 1], np.full(n, 0.45)], axis=1) + rng.normal(0, 0.09, (n, 3)))
     foot = np.linspace(-0.120, 0, 2)[None, :, None] * lean[:, None] + top[:, None]
-    parts.append(corn.tubes(foot, 0.0016, unit(rng.normal(0, 1, (n, 3)))[:, None], rng.integers(STALKS, size=n), 0.9, sides=3, tint=tone(rng, n)))
-    parts += corn.ears(rng, top, lean, unit(rng.normal(0, 1, (n, 3))), rng.uniform(0.068, 0.092, n), 12, 2, beard_of(rng, n, 0.25), 0.94, rings=2)
+    parts.append(
+        corn.tubes(
+            foot, 0.0016, unit(rng.normal(0, 1, (n, 3)))[:, None], rng.integers(STALKS, size=n), 0.9, sides=3,
+            tint=tone(rng, n)
+        )
+    )
+    parts += corn.ears(
+        rng, top, lean, unit(rng.normal(0, 1, (n, 3))), rng.uniform(0.068, 0.092, n), 12, 2, beard_of(rng, n, 0.25),
+        0.94, rings=2
+    )
     # Single stalks stand out of the cut end.
     n = SHEAF_BUTTS
     angle, deep = rng.uniform(0, TAU, n), 0.99 * np.sqrt(rng.random(n))
@@ -248,7 +296,9 @@ def loose_leaves(rng, b, count, span, tint):
     z = start + rng.uniform(0.09, 0.20, (count, 1)) * t * np.where(rng.random((count, 1)) < 0.6, 1, -1) * np.sign(start)
     p = b.at(z, angle, 1.01 + rng.uniform(0.0, 0.16, (count, 1)) * t**1.6)
     p += rng.normal(0, 0.004, p.shape) * t[:, None]
-    return corn.blades(rng, p, unit(p * [1, 1, 0]), rng.uniform(0.0035, 0.0065, count), rng.uniform(0.75, 1.1, count) * tint)
+    return corn.blades(
+        rng, p, unit(p * [1, 1, 0]), rng.uniform(0.0035, 0.0065, count), rng.uniform(0.75, 1.1, count) * tint
+    )
 
 
 def straw_bundle():
@@ -261,7 +311,10 @@ def straw_bundle():
     top[0][:, 6] *= -1
     parts.append((top[0], top[1][:, [0, 2, 1]]))
     tints = tone(rng, STRAW_STEMS, 0.80, 1.16) * pale
-    stems, p, out, size = bound(rng, b, STRAW_STEMS, -0.495, 0.500, (0, 0.24, 0.45, 0.58, 0.80, 1), (0.92, 1.05), (0.0016, 0.0024), tints, kink=0.26, unrest=1.9)
+    stems, p, out, size = bound(
+        rng, b, STRAW_STEMS, -0.495, 0.500, (0, 0.24, 0.45, 0.58, 0.80, 1), (0.92, 1.05), (0.0016, 0.0024), tints,
+        kink=0.26, unrest=1.9
+    )
     parts.append(stems)
     parts.append(corn.caps(p[:, 0], p[:, 0] - p[:, 1], out[:, 0], size[:, 0], rng.integers(4, size=len(p)), 1.1))
     # Stalks of all lengths stand out of both ends.
@@ -282,7 +335,9 @@ def straw_bundle():
     angle = rng.uniform(0, TAU, n)
     foot = b.at(rng.uniform(0.34, 0.46, n), angle, rng.uniform(1.0, 1.06, n))
     way = unit(foot * [1, 1, 0] * rng.uniform(0.6, 2.5, (n, 1)) + [0, 0, 0.35] + rng.normal(0, 0.08, (n, 3)))
-    parts += corn.ears(rng, foot, way, rng.normal(0, 1, (n, 3)), rng.uniform(0.07, 0.09, n), 16, 2, None, 1.05, kept=0.35, open_=0.25)
+    parts += corn.ears(
+        rng, foot, way, rng.normal(0, 1, (n, 3)), rng.uniform(0.07, 0.09, n), 16, 2, None, 1.05, kept=0.35, open_=0.25
+    )
     parts += band(rng, b, 0.018, 0.026, 7, 1.08)
     parts.append(loose_leaves(rng, b, 60, (-0.42, 0.40), 1.08))
     return parts
@@ -312,7 +367,9 @@ class Bed:
         reach = BED[1] - 0.045 + 0.030 * swell(41, x, 0 * x, 0.4)
         rim = ease(-0.02, 0.15, wide - np.abs(x)) * ease(-0.01, 0.13, reach - np.abs(y))
         middle = 1 + 0.16 * np.exp(-((y / 0.25) ** 2))
-        return self.high * rim**0.6 * middle * (0.90 + self.rough * (swell(40, x, y, 0.42) + 0.7 * swell(43, x, 0.15 * y, 0.11)))
+        return self.high * rim**0.6 * middle * (
+            0.90 + self.rough * (swell(40, x, y, 0.42) + 0.7 * swell(43, x, 0.15 * y, 0.11))
+        )
 
     def body(self, low, high, tint, field, pitch):
         """The mass below the uppermost stalks between two lines across."""
@@ -323,7 +380,10 @@ class Bed:
         yy, xx = np.meshgrid(y, x, indexing="ij")
         z = self.top(xx, yy) - 0.0100
         gy, gx = np.gradient(z, y, x)
-        v = corn.surface(np.stack([xx, yy, z], axis=-1), np.stack([-gx, -gy, np.ones_like(z)], axis=-1), corn.on_mat(yy, xx, field, pitch), tint)
+        v = corn.surface(
+            np.stack([xx, yy, z], axis=-1), np.stack([-gx, -gy, np.ones_like(z)], axis=-1),
+            corn.on_mat(yy, xx, field, pitch), tint
+        )
         return v.reshape(-1, 16), corn.lattice(len(y), len(x)).astype("<u4")
 
 
@@ -337,12 +397,17 @@ def laid(seed, bed, count, over, slant, radius, light, t, stray=0.12, deep=(0.0,
     x0 = rng.uniform(-BED[0] + 0.03, BED[0] - 0.03, count)
     # Each handful has its own way and its own place.
     hands = 24
-    hand = np.clip(((x0 + rng.normal(0, 0.02, count)) / BED[0] + 1) / 2 * hands, 0, hands - 1).astype(int) + hands * (side > 0)
-    lean, back, splay = rng.normal(0, 1.1, 2 * hands)[hand], rng.normal(0, 0.016, 2 * hands)[hand], rng.normal(0.4, 0.9, 2 * hands)[hand]
+    hand = np.clip(((x0 + rng.normal(0, 0.02, count)) / BED[0] + 1) / 2 * hands, 0, hands - 1).astype(int)
+    hand = hand + hands * (side > 0)
+    lean = rng.normal(0, 1.1, 2 * hands)[hand]
+    back = rng.normal(0, 0.016, 2 * hands)[hand]
+    splay = rng.normal(0.4, 0.9, 2 * hands)[hand]
     centre = ((hand % hands) + 0.5) / hands * 2 * BED[0] - BED[0]
     butt = BED[1] - 0.030 + back + 0.018 * swell(41, x0, 0 * x0, 0.4) - rng.gamma(1.3, 0.016, count)
     long = butt + rng.uniform(*over, count)
-    way = slant * (lean + np.where(rng.random(count) < stray, 3.0, 0.8) * rng.normal(0, 1, count)) + splay * (x0 - centre)
+    way = slant * (
+        lean + np.where(rng.random(count) < stray, 3.0, 0.8) * rng.normal(0, 1, count)
+    ) + splay * (x0 - centre)
     t = np.array(t)
     rings = len(t)
     y = side[:, None] * (butt[:, None] - long[:, None] * t)
@@ -379,7 +444,10 @@ def chaff(rng, at, long=(0.006, 0.011), tint=1.0):
     way = np.stack([np.cos(a), np.sin(a), tip], axis=1) * rng.uniform(*long, n)[:, None]
     out = unit(rng.normal(0, 0.45, (n, 3)) + [0, 0, 1.0])
     at = at + [0, 0, 0.0008] + np.abs(way) * [0, 0, 0.5]
-    return corn.scales(at, at + way, out, rng.uniform(0.0014, 0.0026, n), corn.HUSK, 4 + rng.integers(4, size=n), rng.uniform(0.85, 1.22, n) * tint)
+    return corn.scales(
+        at, at + way, out, rng.uniform(0.0014, 0.0026, n), corn.HUSK, 4 + rng.integers(4, size=n),
+        rng.uniform(0.85, 1.22, n) * tint
+    )
 
 
 def bits(rng, at, long, tint=1.0):
@@ -388,7 +456,10 @@ def bits(rng, at, long, tint=1.0):
     a = rng.uniform(0, TAU, n)
     way = np.stack([np.cos(a), np.sin(a), rng.normal(0, 0.06, n)], axis=1) * (0.5 * rng.uniform(*long, n))[:, None]
     path = np.stack([at - way, at + rng.normal(0, 0.002, (n, 3)) * [1, 1, 0], at + way], axis=1) + [0, 0, 0.0022]
-    return corn.tubes(path, rng.uniform(0.0013, 0.0021, n)[:, None], np.array([0, 0, 1.0]), rng.integers(STALKS, size=n), rng.uniform(0, 1, n), sides=3, flat=rng.uniform(0.45, 1.0, n), tint=tone(rng, n, 0.85, 1.2) * tint)
+    return corn.tubes(
+        path, rng.uniform(0.0013, 0.0021, n)[:, None], np.array([0, 0, 1.0]), rng.integers(STALKS, size=n),
+        rng.uniform(0, 1, n), sides=3, flat=rng.uniform(0.45, 1.0, n), tint=tone(rng, n, 0.85, 1.2) * tint
+    )
 
 
 def lying_ears(rng, path, places, husks, beard, bed, **how):
@@ -397,15 +468,23 @@ def lying_ears(rng, path, places, husks, beard, bed, **how):
     ahead = path[:, -1] - path[:, -2]
     long = rng.uniform(0.070, 0.098, n)
     tip = path[:, -1] + unit(ahead) * long[:, None]
-    ahead[:, 2] = np.linalg.norm(ahead, axis=1) * np.clip((bed.top(tip[:, 0], tip[:, 1]) + 0.004 - path[:, -1, 2]) / long, -0.45, 0.25)
+    ahead[:, 2] = np.linalg.norm(ahead, axis=1) * np.clip(
+        (bed.top(tip[:, 0], tip[:, 1]) + 0.004 - path[:, -1, 2]) / long, -0.45, 0.25
+    )
     face = unit(rng.normal(0, 0.6, (n, 3)) + [0, 0, 1.0])
     foot = path[:, -1] + np.array([0, 0, 1.0]) * rng.uniform(0.003, 0.011, (n, 1))
     curve = rng.normal(0, 0.012, (n, 3)) * [1, 1, 0.15]
-    return corn.ears(rng, foot, ahead, face, long, places, husks, beard_of(rng, n, beard) if beard else None, 1.0, curve=curve, rings=2, **how)
+    return corn.ears(
+        rng, foot, ahead, face, long, places, husks, beard_of(rng, n, beard) if beard else None, 1.0, curve=curve,
+        rings=2, **how
+    )
 
 
 def butts(rng, path, size):
-    return corn.caps(path[:, 0], path[:, 0] - path[:, 1], np.broadcast_to([0, 0, 1.0], (len(path), 3)), size[:, 0], rng.integers(4, size=len(path)))
+    return corn.caps(
+        path[:, 0], path[:, 0] - path[:, 1], np.broadcast_to([0, 0, 1.0], (len(path), 3)), size[:, 0],
+        rng.integers(4, size=len(path))
+    )
 
 
 def floor_leaves(rng, bed, count, tint=1.0):
@@ -415,15 +494,25 @@ def floor_leaves(rng, bed, count, tint=1.0):
     long = rng.uniform(0.07, 0.18, count)
     x = rng.uniform(-0.66, 0.66, count)[:, None] + np.cos(a)[:, None] * long[:, None] * t
     y = rng.uniform(-0.50, 0.50, count)[:, None] + np.sin(a)[:, None] * long[:, None] * t
-    p = np.stack([x, y, bed.top(x, y) + 0.004 + rng.uniform(0.004, 0.022, (count, 1)) * np.sin(np.pi * (0.2 + 0.8 * t))], axis=-1)
-    return corn.blades(rng, p, np.array([0, 0, 1.0]), rng.uniform(0.0035, 0.006, count), rng.uniform(0.75, 1.1, count) * tint)
+    p = np.stack(
+        [x, y, bed.top(x, y) + 0.004 + rng.uniform(0.004, 0.022, (count, 1)) * np.sin(np.pi * (0.2 + 0.8 * t))], axis=-1
+    )
+    return corn.blades(
+        rng, p, np.array([0, 0, 1.0]), rng.uniform(0.0035, 0.006, count), rng.uniform(0.75, 1.1, count) * tint
+    )
 
 
 def layers(rng, bed, slant, light, deep, broken):
     """The stalks of all three parts: those below, and those above that carry
     the ears which are seen."""
-    low = laid(31, bed, LOWER, (-0.05, 0.32), slant, (0.0018, 0.0025), (light[0], light[1] * 0.92), (0, 0.5, 1), deep=(-0.004, 0.3 * deep), broken=broken)
-    high = laid(32, bed, UPPER, (-0.21, 0.10), slant, (0.0017, 0.0025), light, (0, 0.36, 0.70, 1), deep=(0.15 * deep, deep), broken=1.4 * broken)
+    low = laid(
+        31, bed, LOWER, (-0.05, 0.32), slant, (0.0018, 0.0025), (light[0], light[1] * 0.92), (0, 0.5, 1),
+        deep=(-0.004, 0.3 * deep), broken=broken
+    )
+    high = laid(
+        32, bed, UPPER, (-0.21, 0.10), slant, (0.0017, 0.0025), light, (0, 0.36, 0.70, 1), deep=(0.15 * deep, deep),
+        broken=1.4 * broken
+    )
     return [low[0], high[0], butts(rng, high[1], high[2])], high[1]
 
 
@@ -431,7 +520,10 @@ def fresh():
     rng = np.random.default_rng(33)
     bed = Bed(BED_HIGH[0], 0.17)
     parts, path = layers(rng, bed, 0.055, (0.70, 1.12), 0.022, 0.0)
-    parts += [bed.body(-0.60, -0.29, 0.62, corn.MAT, corn.MAT_PITCH), bed.body(0.29, 0.60, 0.62, corn.MAT, corn.MAT_PITCH), bed.body(-0.31, 0.31, 0.72, corn.HEADS, corn.HEAD_PITCH)]
+    parts += [
+        bed.body(-0.60, -0.29, 0.62, corn.MAT, corn.MAT_PITCH), bed.body(0.29, 0.60, 0.62, corn.MAT, corn.MAT_PITCH),
+        bed.body(-0.31, 0.31, 0.72, corn.HEADS, corn.HEAD_PITCH)
+    ]
     parts += lying_ears(rng, path[:190], 16, 3, 0.22, bed)
     parts += lying_ears(rng, path[190:420], 13, 2, 0.10, bed)
     parts.append(floor_leaves(rng, bed, 60))
@@ -442,7 +534,10 @@ def beaten():
     rng = np.random.default_rng(34)
     bed = Bed(BED_HIGH[1], 0.20)
     parts, path = layers(rng, bed, 0.080, (0.74, 1.14), 0.017, 0.28)
-    parts += [bed.body(-0.60, -0.29, 0.66, corn.MAT, corn.MAT_PITCH), bed.body(0.29, 0.60, 0.66, corn.MAT, corn.MAT_PITCH), bed.body(-0.31, 0.31, 0.76, corn.HEADS, corn.HEAD_PITCH)]
+    parts += [
+        bed.body(-0.60, -0.29, 0.66, corn.MAT, corn.MAT_PITCH), bed.body(0.29, 0.60, 0.66, corn.MAT, corn.MAT_PITCH),
+        bed.body(-0.31, 0.31, 0.76, corn.HEADS, corn.HEAD_PITCH)
+    ]
     parts += lying_ears(rng, path[:150], 16, 3, None, bed, kept=0.66, open_=0.12)
     parts += lying_ears(rng, path[150:320], 14, 2, None, bed, kept=0.40, open_=0.20)
     parts.append(bits(rng, scatter(rng, bed, 200, 0.30, 0.004), (0.02, 0.12)))
@@ -454,14 +549,19 @@ def beaten():
 
 def fallen(rng, at):
     n = len(at)
-    return corn.grains(rng, at, rng.normal(0, 0.3, (n, 3)) + [0, 0, 1.0], rng.uniform(0, TAU, n), 1.06, rng.uniform(0.9, 1.12, n), 0.5)
+    return corn.grains(
+        rng, at, rng.normal(0, 0.3, (n, 3)) + [0, 0, 1.0], rng.uniform(0, TAU, n), 1.06, rng.uniform(0.9, 1.12, n), 0.5
+    )
 
 
 def threshed():
     rng = np.random.default_rng(35)
     bed, grain = Bed(BED_HIGH[2], 0.24), Bed(0.010, 0.25)
     parts, path = layers(rng, bed, 0.105, (0.80, 1.20), 0.024, 0.42)
-    parts += [bed.body(-0.60, -0.36, 0.72, corn.MAT, corn.MAT_PITCH), bed.body(0.36, 0.60, 0.72, corn.MAT, corn.MAT_PITCH), grained(grain, 0.68, 0.43)]
+    parts += [
+        bed.body(-0.60, -0.36, 0.72, corn.MAT, corn.MAT_PITCH), bed.body(0.36, 0.60, 0.72, corn.MAT, corn.MAT_PITCH),
+        grained(grain, 0.68, 0.43)
+    ]
     parts += lying_ears(rng, path[:240], 15, 2, None, bed, kept=0.20, open_=0.34)
     parts.append(bits(rng, scatter(rng, bed, 260, 0.32, 0.004), (0.02, 0.14)))
     parts.append(chaff(rng, scatter(rng, bed, 800, 0.28, 0.003)))
@@ -488,9 +588,15 @@ def drop_empty(v, t):
 
 def grained(bed, half_x, half_y):
     """A thin layer of grain and dust on the floor."""
-    x, y = tiles(half_x, half_y, lambda y: half_x * np.sqrt(np.maximum(1 - (y / half_y) ** 4, 0)), corn.KERNELS, corn.KERNEL_PITCH, (2, 1))
+    x, y = tiles(
+        half_x, half_y, lambda y: half_x * np.sqrt(np.maximum(1 - (y / half_y) ** 4, 0)), corn.KERNELS,
+        corn.KERNEL_PITCH, (2, 1)
+    )
     z = bed.top(x, y) * ease(1.02, 0.80, np.maximum(np.abs(x) / half_x, np.abs(y) / half_y)) - 0.0006
-    v = corn.surface(np.stack([x, y, z], axis=-1), np.broadcast_to([0, 0, 1.0], (*x.shape, 3)), corn.on_square(corn.KERNELS, corn.KERNEL_PITCH, x, y), 0.92)
+    v = corn.surface(
+        np.stack([x, y, z], axis=-1), np.broadcast_to([0, 0, 1.0], (*x.shape, 3)),
+        corn.on_square(corn.KERNELS, corn.KERNEL_PITCH, x, y), 0.92
+    )
     return drop_empty(v.reshape(-1, 16), corn.lattice(*x.shape))
 
 
@@ -499,7 +605,10 @@ def heap(wide, high, seed):
     turn = rng.uniform(0, TAU, 3)
 
     def rim(angle):
-        return 0.5 * wide * (0.93 + 0.045 * np.cos(2 * angle + turn[0]) + 0.03 * np.cos(3 * angle + turn[1]) + 0.02 * np.cos(5 * angle + turn[2]))
+        return 0.5 * wide * (
+            0.93 + 0.045 * np.cos(2 * angle + turn[0]) + 0.03 * np.cos(3 * angle + turn[1])
+            + 0.02 * np.cos(5 * angle + turn[2])
+        )
 
     def top(x, y):
         r = np.hypot(x, y) / rim(np.arctan2(y, x))
@@ -511,14 +620,21 @@ def heap(wide, high, seed):
     half = 0.53 * wide
     x, y = tiles(half, half, lambda y: np.sqrt(np.maximum(half**2 - y * y, 0)), corn.KERNELS, corn.KERNEL_PITCH, (4, 2))
     e = 0.004
-    n = np.stack([(top(x - e, y) - top(x + e, y)) / (2 * e), (top(x, y - e) - top(x, y + e)) / (2 * e), np.ones_like(x)], axis=-1)
-    v = corn.surface(np.stack([x, y, top(x, y)], axis=-1), n, corn.on_square(corn.KERNELS, corn.KERNEL_PITCH, x, y), 0.96)
+    n = np.stack(
+        [(top(x - e, y) - top(x + e, y)) / (2 * e), (top(x, y - e) - top(x, y + e)) / (2 * e), np.ones_like(x)], axis=-1
+    )
+    v = corn.surface(
+        np.stack([x, y, top(x, y)], axis=-1), n, corn.on_square(corn.KERNELS, corn.KERNEL_PITCH, x, y), 0.96
+    )
     parts = [drop_empty(v.reshape(-1, 16), corn.lattice(*x.shape))]
 
     def place(count, spread, power=0.5):
         r, a = spread * rng.random(count) ** power, rng.uniform(0, TAU, count)
         x, y = r * rim(a) * np.cos(a), r * rim(a) * np.sin(a)
-        n = np.stack([(top(x - e, y) - top(x + e, y)) / (2 * e), (top(x, y - e) - top(x, y + e)) / (2 * e), np.ones_like(x)], axis=-1)
+        n = np.stack(
+            [(top(x - e, y) - top(x + e, y)) / (2 * e), (top(x, y - e) - top(x, y + e)) / (2 * e), np.ones_like(x)],
+            axis=-1
+        )
         return np.stack([x, y, np.maximum(top(x, y), 0)], axis=1), n
 
     # They are sunk among those of the chart. On top of a smooth picture each
@@ -528,14 +644,20 @@ def heap(wide, high, seed):
     for many, sink, plain in ((int(4300 * share), 0.0019, True), (int(900 * share) + 150, 0.0010, False)):
         at, up = place(many, 1.0)
         at[:, 2] -= sink * rng.uniform(0.6, 1.1, many)
-        parts.append(corn.grains(rng, at, up + rng.normal(0, 0.30, (many, 3)), rng.uniform(0, TAU, many), 1.05, 1.04, 0.7, plain))
+        parts.append(
+            corn.grains(rng, at, up + rng.normal(0, 0.30, (many, 3)), rng.uniform(0, TAU, many), 1.05, 1.04, 0.7, plain)
+        )
     # Its rim is not a line: grains lie across it, and loose ones round it.
     many = int(1700 * wide / 0.80)
     a = rng.uniform(0, TAU, many)
     r = rim(a) * np.where(rng.random(many) < 0.72, rng.normal(1.0, 0.012, many), 0.98 + rng.exponential(0.075, many))
     r = np.minimum(r, 0.66 * wide)
     at = np.stack([r * np.cos(a), r * np.sin(a), rng.uniform(0.0, 0.0010, many)], axis=1)
-    parts.append(corn.grains(rng, at, rng.normal(0, 0.25, (many, 3)) + [0, 0, 1.0], rng.uniform(0, TAU, many), 1.0, 1.0, 0.7, True))
+    parts.append(
+        corn.grains(
+            rng, at, rng.normal(0, 0.25, (many, 3)) + [0, 0, 1.0], rng.uniform(0, TAU, many), 1.0, 1.0, 0.7, True
+        )
+    )
     some = int(520 * wide / 0.8)
     at, up = place(some, 1.10)
     parts.append(chaff(rng, at + [0, 0, 0.001]))
