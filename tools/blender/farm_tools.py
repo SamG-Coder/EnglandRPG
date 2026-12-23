@@ -82,7 +82,14 @@ def handstaff():
     y = np.concatenate([np.full(len(leg), far), far * np.cos(q), np.full(len(leg), -far)])
     up = np.concatenate([leg, bend + far * np.sin(q), leg[::-1]])
     path = np.stack([np.zeros_like(y), y, up], axis=1)
-    out = wood.unit(np.stack([np.zeros_like(y), np.concatenate([np.ones(len(leg)), np.cos(q), -np.ones(len(leg))]), np.concatenate([np.zeros(len(leg)), np.sin(q), np.zeros(len(leg))])], axis=1))
+    out = wood.unit(
+        np.stack(
+            [
+                np.zeros_like(y), np.concatenate([np.ones(len(leg)), np.cos(q), -np.ones(len(leg))]),
+                np.concatenate([np.zeros(len(leg)), np.sin(q), np.zeros(len(leg))])
+            ], axis=1
+        )
+    )
     over = ease(bend - 0.020, bend + 0.010, up)
     wide = 0.033 + (0.018 - 0.033) * over
     curl = (0.0088 + (0.0012 - 0.0088) * over)[:, None]
@@ -102,20 +109,35 @@ def handstaff():
         parts += wood.stud([sign * 0.0162, 0.001, at], [sign, 0, 0], 0.0052, 0.0050, LEATHER, (0.004, -0.02), tint=0.8)
         for lean in (-1, 1):
             t = np.linspace(0, 1, 5)
-            tail = np.stack([sign * (0.0178 + 0.0052 * np.sin(np.pi * (0.2 + 0.7 * t))), lean * (0.002 + 0.010 * t), at - lean * 0.002 - 0.017 * t**1.4], axis=1)
+            tail = np.stack(
+                [
+                    sign * (0.0178 + 0.0052 * np.sin(np.pi * (0.2 + 0.7 * t))), lean * (0.002 + 0.010 * t),
+                    at - lean * 0.002 - 0.017 * t**1.4
+                ], axis=1
+            )
             parts += wood.strip(tail, [sign, 0, 0.0], 0.0042, 0.0018, LEATHER, (0.0, 0.02 * lean), 0.8)
     # The thong goes through below the bend and reaches a little past the joint.
     low, high, half = CAP[1] + CAP[2] - 0.0016 - 0.5 * STRAP - 0.0012, JOINT + 0.5 * STRAP + 0.0002, 0.0120
     q = np.arange(24) * TAU / 24
     middle, tall = 0.5 * (low + high), 0.5 * (high - low)
-    ring = np.stack([half * np.sign(np.cos(q)) * np.abs(np.cos(q)) ** 0.8, 0.0006 * np.sin(2 * q), middle + tall * np.sign(np.sin(q)) * np.abs(np.sin(q)) ** 0.9], axis=1)
+    ring = np.stack(
+        [
+            half * np.sign(np.cos(q)) * np.abs(np.cos(q)) ** 0.8, 0.0006 * np.sin(2 * q),
+            middle + tall * np.sign(np.sin(q)) * np.abs(np.sin(q)) ** 0.9
+        ], axis=1
+    )
     parts += wood.loop(ring, wood.unit(ring - [0, 0, middle]), 0.0100, STRAP, LEATHER, (0.0, 0.0))
     return parts
 
 
 def beater():
     a, b = BEATER
-    z = np.concatenate([[a, a + 0.0008, a + 0.003, a + 0.007], rows(a + 0.013, b - 0.012, 0.020), [b - 0.006, b - 0.0025, b - 0.0007, b]])
+    z = np.concatenate(
+        [
+            [a, a + 0.0008, a + 0.003, a + 0.007], rows(a + 0.013, b - 0.012, 0.020),
+            [b - 0.006, b - 0.0025, b - 0.0007, b]
+        ]
+    )
     r = BEATER_R * np.interp(z, [a, a + 0.05, a + 0.10, 0.4, b], [0.62, 0.88, 0.96, 1.0, 1.02])
 
     def struck(at, turn):
@@ -131,8 +153,10 @@ def beater():
         return 1.0 - 0.52 * struck(at, turn)
 
     path = bow(z, a, b, 0.0040, 0.0030, ((3, 0.0010, 0.0014),))
-    parts = wood.pole(path, r, 22, seed=23, start=0.35, flats=0.018, rough=rough, tint=tint, edge=0.0055, flat=(0.0, BEATER_FLAT),
-                      lumps=((0.14, 2.1, 0.09), (0.31, 3.7, 0.11), (0.52, 2.7, 0.08), (0.66, 4.3, 0.10)))  # fmt: skip
+    parts = wood.pole(
+        path, r, 22, seed=23, start=0.35, flats=0.018, rough=rough, tint=tint, edge=0.0055, flat=(0.0, BEATER_FLAT),
+        lumps=((0.14, 2.1, 0.09), (0.31, 3.7, 0.11), (0.52, 2.7, 0.08), (0.66, 4.3, 0.10))
+    )
     # Its leather: from one side round the thong of the staff to the other.
     q = np.linspace(0, np.pi, 9)
     leg = np.array([0.104, 0.095, 0.082, 0.068, 0.054, 0.041, 0.030, 0.020, 0.012])
@@ -160,8 +184,13 @@ def beater():
 
 
 def staff():
-    z = np.concatenate([[WATCH_FOOT, WATCH_FOOT + 0.0008, WATCH_FOOT + 0.003, WATCH_FOOT + 0.034, WATCH_FOOT + 0.040], rows(WATCH_FOOT + 0.06, WATCH_TOP - 0.012, 0.026),
-                        [WATCH_TOP - 0.007, WATCH_TOP - 0.003, WATCH_TOP - 0.0008, WATCH_TOP]])  # fmt: skip
+    z = np.concatenate(
+        [
+            [WATCH_FOOT, WATCH_FOOT + 0.0008, WATCH_FOOT + 0.003, WATCH_FOOT + 0.034, WATCH_FOOT + 0.040],
+            rows(WATCH_FOOT + 0.06, WATCH_TOP - 0.012, 0.026),
+            [WATCH_TOP - 0.007, WATCH_TOP - 0.003, WATCH_TOP - 0.0008, WATCH_TOP]
+        ]
+    )
     r = np.interp(z, [WATCH_FOOT, 0, WATCH_TOP], WATCH_R)
 
     def hands(at, _):
@@ -174,15 +203,24 @@ def staff():
     def rough(at, turn):
         return wood.worn(hands(at, turn), 0.5 * ease(0.26, 0.02, at))[1]
 
-    path = bow(z, WATCH_FOOT, WATCH_TOP, 0.0060, 0.0035, ((2, 0.0030, -0.0022), (3, 0.0016, 0.0020), (5, 0.0008, 0.0010)))
-    parts = wood.pole(path, r, 20, seed=31, start=0.0, flats=0.016, rough=rough, tint=tint, edge=0.0045,
-                      lumps=((0.33, 0.7, 0.13), (0.61, 3.4, 0.10), (0.88, 5.2, 0.12), (1.31, 2.0, 0.11), (1.62, 4.6, 0.10)))  # fmt: skip
+    path = bow(
+        z, WATCH_FOOT, WATCH_TOP, 0.0060, 0.0035, ((2, 0.0030, -0.0022), (3, 0.0016, 0.0020), (5, 0.0008, 0.0010))
+    )
+    parts = wood.pole(
+        path, r, 20, seed=31, start=0.0, flats=0.016, rough=rough, tint=tint, edge=0.0045,
+        lumps=((0.33, 0.7, 0.13), (0.61, 3.4, 0.10), (0.88, 5.2, 0.12), (1.31, 2.0, 0.11), (1.62, 4.6, 0.10))
+    )
     # The ring is drawn on hot and holds the end together.
     turn = np.arange(24) * TAU / 24
     high = WATCH_FOOT + np.array([-0.0010, -0.0010, 0.0004, 0.004, 0.026, 0.0296, 0.031, 0.031])
     far = np.array([0.0165, 0.0190, 0.0199, 0.0201, 0.0198, 0.0193, 0.0183, 0.0160])
     dents = 1 + 0.010 * objects.noise(61, len(high), 24, (3, 2))
-    ring = np.stack([far[:, None] * dents * np.cos(-turn), far[:, None] * dents * np.sin(-turn), np.broadcast_to(high[:, None], (len(high), 24))], axis=-1)
+    ring = np.stack(
+        [
+            far[:, None] * dents * np.cos(-turn), far[:, None] * dents * np.sin(-turn),
+            np.broadcast_to(high[:, None], (len(high), 24))
+        ], axis=-1
+    )
     run = np.append(0, np.cumsum(np.hypot(np.diff(high), np.diff(far))))
     uv = wood.on(IRON, 0.058 * np.linspace(-1, 1, 25), (run - 0.5 * run[-1])[:, None])
     parts += wood.skin(ring, uv, 0.92, 1.1, (False, False))

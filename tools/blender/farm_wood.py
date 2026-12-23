@@ -40,7 +40,8 @@ def ash(w, h):
     # The two edges of the cut grow together where they meet round the stick.
     t = ease(0, 28, np.arange(w))
     across = [np.roll(field, 1, axis=1)[:, ::-1] for field in (height, tint, hue)]
-    height, tint, hue = (0.5 * (a + b) * (1 - s) + a * s for a, b, s in ((height, across[0], np.minimum(t, t[::-1])), (tint, across[1], np.minimum(t, t[::-1])), (hue, across[2], np.minimum(t, t[::-1]))))
+    s = np.minimum(t, t[::-1])
+    height, tint, hue = (0.5 * (a + b) * (1 - s) + a * s for a, b in zip((height, tint, hue), across, strict=True))
     fibre = objects.noise(162, h, w, (0.7, 9))
     pore = np.clip(objects.noise(163, h, w, (0.7, 4)) - 1.3, 0, 1)
     cloud = objects.noise(164, h, w, (40, 60))
@@ -53,8 +54,12 @@ def ash(w, h):
 
 def twigs(w, h):
     """Birch twigs, red brown with pale specks. Each has twelve columns."""
-    tone = np.array([(94, 70, 56), (108, 80, 62), (82, 64, 54), (100, 76, 62), (90, 66, 50), (120, 92, 70), (96, 74, 58), (78, 58, 47),
-                     (108, 84, 68), (88, 68, 58)], dtype=float)  # fmt: skip
+    tone = np.array(
+        [
+            (94, 70, 56), (108, 80, 62), (82, 64, 54), (100, 76, 62), (90, 66, 50), (120, 92, 70), (96, 74, 58),
+            (78, 58, 47), (108, 84, 68), (88, 68, 58)
+        ], dtype=float
+    )
     long = objects.noise(501, h, w, (0.9, 26))
     cloud = objects.noise(502, h, w, (6, 50))
     speck = np.clip(objects.noise(503, h, w, (1.1, 0.8)) - 1.8, 0, 1)
@@ -101,7 +106,10 @@ def horn(w, h):
     fine = objects.noise(542, h, w, (0.7, 16))
     cloud = objects.noise(543, h, w, (12, 40))
     dark = ease(-0.9, 1.1, 0.7 * streak + 0.6 * cloud)
-    colour = mix(np.array([138, 106, 66]) * (1 + 0.05 * fine)[..., None], np.array([48, 38, 30]) * (1 + 0.06 * fine)[..., None], dark)
+    colour = mix(
+        np.array([138, 106, 66]) * (1 + 0.05 * fine)[..., None], np.array([48, 38, 30]) * (1 + 0.06 * fine)[..., None],
+        dark
+    )
     return colour, 0.36 + 0.05 * fine + 0.05 * dark, 0.00003 * fine, 0.0
 
 
@@ -140,8 +148,10 @@ def atlas():
     wood = objects.chart(colour, rough, height, (ROUND / (ASH - 2 * EDGE), GRAIN / HIGH), metal)
     for plane, part in zip(planes, wood, strict=True):
         plane[:, :ASH] = np.concatenate([part[:, -EDGE:], part, part[:, :EDGE]], axis=1)
-    fields = [(TWIGS, twigs), (HAZEL, bark), (SPLIT, cleft), (LEATHER, leather), (HORN, horn), (IRON, hewn_iron), (END, end), (CORD, cord),
-              (GRIME, grime)]  # fmt: skip
+    fields = [
+        (TWIGS, twigs), (HAZEL, bark), (SPLIT, cleft), (LEATHER, leather), (HORN, horn), (IRON, hewn_iron), (END, end),
+        (CORD, cord), (GRIME, grime)
+    ]
     for (x, y, w, h, a, b), draw in fields:
         # Four texels more on every side, because the small pictures of a
         # chart mix what lies side by side.
@@ -150,7 +160,9 @@ def atlas():
         low, left = min(4, y), min(4, x)
         high, right = min(4, HIGH - y - h), min(4, WIDE - x - w)
         for plane, small in zip(planes, part, strict=True):
-            plane[y - low : y + h + high, x - left : x + w + right] = np.pad(small, ((low, high), (left, right), (0, 0)), mode="edge")
+            plane[y - low : y + h + high, x - left : x + w + right] = np.pad(
+                small, ((low, high), (left, right), (0, 0)), mode="edge"
+            )
     return hewn.coarse(planes)
 
 
@@ -163,7 +175,9 @@ def on(field, u, v):
     x, y, w, h, a, b = field
     u, v = np.broadcast_arrays(np.asarray(u, dtype=float) / a, np.asarray(v, dtype=float) / b)
     if np.abs(u).max() > 0.5 * w - 0.5 or np.abs(v).max() > 0.5 * h - 0.5:
-        raise ValueError(f"{np.abs(u).max():.0f} by {np.abs(v).max():.0f} texels from the middle do not fit in {w} by {h}")
+        raise ValueError(
+            f"{np.abs(u).max():.0f} by {np.abs(v).max():.0f} texels from the middle do not fit in {w} by {h}"
+        )
     return np.stack([(x + 0.5 * w + u) / WIDE, (y + 0.5 * h + v) / HIGH], axis=-1)
 
 
@@ -178,7 +192,9 @@ def along(field, run, at=0.0):
 
 def on_ash(turn, along):
     """The chart for a round stick: turn from 0 to 1 about it, and metres."""
-    return np.stack(np.broadcast_arrays((EDGE + np.asarray(turn) * (ASH - 2 * EDGE)) / WIDE, np.asarray(along) / GRAIN), axis=-1)
+    return np.stack(
+        np.broadcast_arrays((EDGE + np.asarray(turn) * (ASH - 2 * EDGE)) / WIDE, np.asarray(along) / GRAIN), axis=-1
+    )
 
 
 def on_bark(turn, run):
@@ -263,7 +279,10 @@ def frame(path, up):
     return ahead, side, np.cross(side, ahead)
 
 
-def pole(path, radius, around=20, up=(0, 1, 0), seed=1, flats=0.012, lumps=(), start=0.0, squash=1.0, rough=1.0, tint=1.0, ends=(True, True), edge=0.003, flat=None, skin_of=on_ash):
+def pole(
+    path, radius, around=20, up=(0, 1, 0), seed=1, flats=0.012, lumps=(), start=0.0, squash=1.0, rough=1.0, tint=1.0,
+    ends=(True, True), edge=0.003, flat=None, skin_of=on_ash
+):
     """A stick of ash. radius holds a number for every point of the path, and
     squash the share of it that the stick has along its way up. It is shaved
     with a knife, so it is never quite round. lumps are knots, as (metres along
@@ -279,7 +298,8 @@ def pole(path, radius, around=20, up=(0, 1, 0), seed=1, flats=0.012, lumps=(), s
     squash = np.broadcast_to(squash, len(path))
     # The rim of each end is broken.
     if edge:
-        round_ = np.minimum(1, np.sqrt(np.clip(1 - (1 - np.minimum(run, run[-1] - run) / edge) ** 2, 0, 1)) * (np.minimum(run, run[-1] - run) < edge) + (np.minimum(run, run[-1] - run) >= edge))
+        near = np.minimum(1, np.minimum(run, run[-1] - run) / edge)
+        round_ = np.sqrt(np.clip(1 - (1 - near) ** 2, 0, 1))
         radius = radius - edge * 0.8 * (1 - round_)
     angle = np.arange(around) * TAU / around
     cut = 1 + flats * objects.noise(seed, max(len(path), 8), around, (max(1.0, around / 14), 6))[: len(path)]
@@ -290,7 +310,10 @@ def pole(path, radius, around=20, up=(0, 1, 0), seed=1, flats=0.012, lumps=(), s
         far = np.cos(angle - flat[0]) * cut
         cut = np.where(far > flat[1], cut * (flat[1] + 0.12 * (far - flat[1])) / np.maximum(far, 0.01), cut)
     a, b = np.cos(angle), np.sin(angle)
-    rings = path[:, None] + (radius[:, None] * cut * a)[..., None] * side[:, None] + ((squash * radius)[:, None] * cut * b)[..., None] * up[:, None]
+    rings = (
+        path[:, None] + (radius[:, None] * cut * a)[..., None] * side[:, None]
+        + ((squash * radius)[:, None] * cut * b)[..., None] * up[:, None]
+    )
     turn = np.arange(around + 1) / around
     uv = skin_of(turn, (start + run)[:, None])
     at, wide = np.meshgrid(run, turn * TAU, indexing="ij")
@@ -306,7 +329,10 @@ def pole(path, radius, around=20, up=(0, 1, 0), seed=1, flats=0.012, lumps=(), s
     return skin(rings, uv, rough, tint, ends)
 
 
-def strip(path, out, wide, thick, field, at=(0.0, 0.0), tint=1.0, rough=1.0, corner=0.35, ends=(True, True), around=12, curl=0.0):
+def strip(
+    path, out, wide, thick, field, at=(0.0, 0.0), tint=1.0, rough=1.0, corner=0.35, ends=(True, True), around=12,
+    curl=0.0
+):
     """A strap, a hoop or a flat iron along a path. out is the way that its
     broad face looks to, wide goes across and thick along out. curl bends its
     edges back round what it lies on, in metres at the edge."""
@@ -356,17 +382,23 @@ def stud(place, out, radius, high, field, at=(0.0, 0.0), around=8, tint=1.0):
     q = np.arange(around) * TAU / around
     ring = np.cos(q)[:, None] * side + np.sin(q)[:, None] * up
     rows = np.array([[1.0, -0.2], [1.0, 0.45], [0.72, 0.85], [0.25, 1.0]])
-    rings = np.asarray(place) + (radius * rows[:, 0, None, None]) * ring[None] + (high * rows[:, 1])[:, None, None] * out
+    rings = (
+        np.asarray(place) + (radius * rows[:, 0, None, None]) * ring[None] + (high * rows[:, 1])[:, None, None] * out
+    )
     turn = np.append(q, TAU)
     uv = on(field, at[0] + radius * rows[:, 0, None] * np.cos(turn), at[1] + radius * rows[:, 0, None] * np.sin(turn))
-    lid = np.concatenate([on(field, at[0] + 0.2 * radius * np.cos(q), at[1] + 0.2 * radius * np.sin(q)), on(field, at[0], at[1])[None]])
+    lid = np.concatenate(
+        [on(field, at[0] + 0.2 * radius * np.cos(q), at[1] + 0.2 * radius * np.sin(q)), on(field, at[0], at[1])[None]]
+    )
     return skin(rings, uv, 1.0, tint, (False, True), end_uv=lid)
 
 
 def lace(path, radius, field=LEATHER, at=(0.0, 0.0), up=(0, 0, 1), around=6, tint=1.0, ends=(True, True)):
     """A thong or a cord along a path."""
     path = np.asarray(path, dtype=float)
-    return strip(path, up, 2 * np.asarray(radius), 2 * np.asarray(radius) * 0.8, field, at, tint, 1.0, 1.0, ends, around)
+    return strip(
+        path, up, 2 * np.asarray(radius), 2 * np.asarray(radius) * 0.8, field, at, tint, 1.0, 1.0, ends, around
+    )
 
 
 def palms(z, *places):
