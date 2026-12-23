@@ -71,6 +71,11 @@ impl Fibre {
 
 const UNOPENED: u16 = u16::MAX;
 
+/// What lay on one surface, brick by brick: the millimetres in each of its
+/// cells, since when, and how far the yarns have taken the wet.
+#[derive(Default)]
+pub(super) struct Kept(Vec<(u32, Vec<[f32; 3]>)>);
+
 pub(super) struct Coat {
     pub sheet: Arc<Sheet>,
     pub stuff: Stuff,
@@ -176,6 +181,35 @@ impl Field {
         coat.lo = Vec3::INFINITY;
         coat.hi = Vec3::NEG_INFINITY;
         had
+    }
+
+    /// Write down what lies on a surface. What is still wet will have dried
+    /// by the time that anybody sees it again.
+    pub fn keep(&self, coat: usize) -> Kept {
+        let c = &self.coats[coat];
+        let open = c.pages.iter().enumerate().filter(|p| *p.1 != UNOPENED);
+        let bricks = open.map(|(brick, _)| {
+            let cells = c.sheet.range(brick as u32);
+            let cells = cells.start + c.base as usize..cells.end + c.base as usize;
+            let cells =
+                cells.map(|i| [self.liquid[i] + self.solid[i], self.born[i], self.prime[i]]);
+            (brick as u32, cells.collect())
+        });
+        Kept(bricks.collect())
+    }
+
+    /// Put that back on the same surface, which is clean now.
+    pub fn lay(&mut self, coat: usize, kept: &Kept) {
+        for (brick, cells) in &kept.0 {
+            if !self.open(coat, *brick) {
+                continue;
+            }
+            let c = &self.coats[coat];
+            let first = c.sheet.range(*brick).start + c.base as usize;
+            for (i, &[held, born, prime]) in (first..).zip(cells) {
+                (self.solid[i], self.born[i], self.prime[i]) = (held, born, prime);
+            }
+        }
     }
 
     /// A clean surface comes in the place of this one. It has to be no larger

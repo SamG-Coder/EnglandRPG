@@ -124,8 +124,9 @@ fn way(at: f32) -> [f32; 9] {
 }
 
 pub(super) struct Gird {
-    /// He wants it in his hand.
+    /// He wants it in his hand, but does not reach for it yet.
     drawn: bool,
+    waits: bool,
     /// He has laid it aside, out of sight.
     off: bool,
     /// Seconds along the way out.
@@ -141,6 +142,7 @@ impl Gird {
     fn new(drawn: bool) -> Self {
         Self {
             drawn,
+            waits: false,
             off: false,
             at: if drawn { OUT } else { 0. },
             place: [super::STOWED; 2],
@@ -152,6 +154,11 @@ impl Gird {
     /// The sword is his to use.
     pub fn free(&self) -> bool {
         self.at >= FREE
+    }
+
+    /// His left hand has nothing to do at the girdle.
+    pub fn rests(&self) -> bool {
+        self.at <= 0. || self.at >= AWAY[1]
     }
 
     /// His fingers close, or are closed, on a handle that has no weight yet.
@@ -224,7 +231,7 @@ impl Fighter {
     /// This is the sword he owns, and he wants it in his hand or at his side.
     /// When he takes his place it is there already. Another sword takes the
     /// place of the first only at his side.
-    fn wear(&mut self, make: Option<&'static Make>, drawn: bool) {
+    pub(super) fn wear(&mut self, make: Option<&'static Make>, drawn: bool) {
         let Some(gird) = &mut self.gird else {
             if let Some(make) = make {
                 self.gird = Some(Gird::new(drawn));
@@ -239,11 +246,31 @@ impl Fighter {
         };
         let same = make.is_some_and(|make| std::ptr::eq(make, self.sword.make));
         gird.drawn = drawn && same && !gird.off;
-        if !same && gird.at <= 0. {
+        // Somebody else has taken the one that he let fall.
+        let gone = !same && gird.free() && !self.sword.held();
+        if gone {
+            *gird = Gird::new(false);
+            self.disarm();
+        }
+        if gone || !same && self.gird.as_ref().is_some_and(|gird| gird.at <= 0.) {
             match make {
                 Some(make) => self.sword.make = make,
                 None => self.gird = None,
             }
+        }
+    }
+
+    /// He wants his sword in his hand, or at his side.
+    pub(super) fn reach(&mut self, drawn: bool) {
+        if let Some(gird) = &mut self.gird {
+            gird.drawn = drawn && !gird.off;
+        }
+    }
+
+    /// His hand does not go to the hilt as long as this is so.
+    pub(super) fn dally(&mut self, waits: bool) {
+        if let Some(gird) = &mut self.gird {
+            gird.waits = waits;
         }
     }
 
@@ -267,14 +294,20 @@ impl Fighter {
         if gird.free() && !self.sword.held() {
             return;
         }
-        gird.at = if gird.drawn {
+        // Whoever gives up leaves it at his side, or has it in his hand until
+        // he lets go of it.
+        let out = match self.plea {
+            Some(_) => self.sword.held(),
+            None => gird.drawn && (before > 0. || !gird.waits),
+        };
+        gird.at = if out {
             (before + dt).min(OUT)
         } else {
             (before - BACK * dt).max(0.)
         };
         // He may strike before it has sunk. When he puts it away he ends his
         // stroke first and leaves his guard.
-        if gird.free() && (self.stroke.in_use() || !gird.drawn && !self.stroke.sunk()) {
+        if gird.free() && (self.stroke.in_use() || !out && !self.stroke.sunk()) {
             gird.at = OUT;
         }
         if before <= 0. && gird.at > 0. {
@@ -319,7 +352,8 @@ impl Fighter {
         // Unless he has a load in his arms.
         let free = 1. - self.hold.map_or(0., |hold| hold.share.clamp(0., 1.));
         let under = 1. - gird.since([TAKEN, CLEAR]);
-        let aside = ASIDE * under * free * (1. - share);
+        let raised = self.plea.map_or(0., |plea| plea.hands()[1]);
+        let aside = ASIDE * under * free * (1. - share) * (1. - raised);
         if aside > 0. {
             self.walk.part_left(frame, aside);
         }
@@ -329,6 +363,26 @@ impl Fighter {
         } else {
             gird.hung(frame.joint(PELVIS), self.walk.stature, palm)
         };
+        gird.place = [place, gird.place[0]];
+    }
+
+    /// He has no sword in his hand, nor a hand on its hilt.
+    pub(super) fn sheathed(&self) -> bool {
+        match &self.gird {
+            Some(gird) => gird.at <= 0. || gird.free() && !self.sword.held(),
+            None => self.bare,
+        }
+    }
+
+    /// The sword at his side goes along with a pose that is not of the fight.
+    pub(super) fn hang(&mut self, frame: &mut Frame) {
+        let Some(gird) = self.gird.as_mut().filter(|gird| gird.at <= 0.) else {
+            return;
+        };
+        if !self.response.down() {
+            self.walk.part_left(frame, ASIDE);
+        }
+        let place = gird.hung(frame.joint(PELVIS), self.walk.stature, None);
         gird.place = [place, gird.place[0]];
     }
 
@@ -389,17 +443,37 @@ impl Duel {
 
     /// Where the sword lies that he has let fall, if he can still take it.
     pub(crate) fn lost(&self) -> Option<Vec3> {
-        let man = &self.fighters[0];
-        let gone = man.gird.as_ref()?.free() && !man.sword.held();
-        (gone && !man.response.down()).then(|| man.sword.placement().offset)
+        self.lost_by(0)
     }
 
     /// He has it at his side again.
     pub(crate) fn regain(&mut self) {
-        let man = &mut self.fighters[0];
+        self.give_back(0);
+    }
+
+    /// The same for anybody, by his number in the scene.
+    pub(crate) fn lost_by(&self, man: usize) -> Option<Vec3> {
+        let man = self.man(man)?;
+        let can = man.is_disarmed() && !man.response.down();
+        can.then(|| man.sword.placement().offset)
+    }
+
+    pub(crate) fn give_back(&mut self, man: usize) {
+        let Some(man) = self.man_mut(man) else {
+            return;
+        };
         if let Some(gird) = &mut man.gird {
             *gird = Gird::new(false);
+            man.takes_heart();
             man.disarm();
+        }
+    }
+
+    /// The sword that one of the others owns. He draws it when he has to.
+    pub(crate) fn arm(&mut self, man: usize, make: Option<&'static Make>) {
+        if let Some(man) = self.man_mut(man) {
+            let drawn = man.gird.as_ref().is_some_and(|gird| gird.drawn);
+            man.wear(make, drawn);
         }
     }
 }

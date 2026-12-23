@@ -6,7 +6,7 @@ use super::{
     bleed::{Cut, TURN, Wound},
     carry::{Bodies, G, Swing},
     droplet::{Drop, Landing},
-    field::{Field, Stuff},
+    field::{Field, Kept, Stuff},
     ground::{self, Below, Ground},
     run::{Bead, DT, Known, Left, Local, Runs, Swell},
     seep::{Drain, Hang, Press, SLICES, Seep, drift, press},
@@ -16,6 +16,7 @@ use crate::{
     combat::{Make, flesh::Lost},
     footing::Footing,
     people::{Rigid, Weights},
+    scene::{AT_FIRST, ROOMS, Rooms},
 };
 use glam::{Mat4, Quat, Vec3};
 use std::sync::Arc;
@@ -23,8 +24,8 @@ use std::sync::Arc;
 pub(super) const DROPS: usize = crate::combat::DROPS;
 /// Wounds that bleed at once. A new one replaces the slightest.
 const WOUNDS: usize = CUTS;
-/// First blade in the list of surfaces, after four for each body.
-pub(super) const BLADES: usize = 8;
+/// First blade in the list of surfaces, after four for the body in each room.
+pub(super) const BLADES: usize = 4 * ROOMS;
 const HEMS: usize = 48;
 /// Microlitres that hang from a wet hem before a drop falls.
 const DRIP: f32 = 38.;
@@ -42,6 +43,17 @@ pub(super) struct Man {
     pub reach: Vec<(Vec3, f32)>,
 }
 
+/// What lies on a man while he has no room, his skin first and his sword last.
+/// Nothing flows meanwhile.
+#[derive(Default)]
+struct Away {
+    coats: [Kept; 5],
+    which: usize,
+    volume: f64,
+    wounds: Vec<Wound>,
+    lost: Vec<Lost>,
+}
+
 /// What surrounds the blood during one tick.
 pub(super) struct Around<'a> {
     pub bodies: &'a Bodies,
@@ -50,7 +62,7 @@ pub(super) struct Around<'a> {
     pub floor: &'a Footing,
     pub below: Below<'a>,
     /// Share of the first blood pressure that is left in each body.
-    pub pressure: [f32; 2],
+    pub pressure: [f32; ROOMS],
 }
 
 /// The stroke that made a cut, in the world and along the blade.
@@ -100,26 +112,30 @@ struct Books {
 
 pub(super) struct Stage {
     pub field: Field,
+    /// The surfaces in every room.
     sheets: Vec<Arc<Sheet>>,
-    /// Every sword that either man could have, in the order of the makes, and
-    /// which of them it is.
+    /// Every sword that somebody could have, in the order of the makes.
     rack: Vec<Arc<Sheet>>,
-    reach: [Vec<(Vec3, f32)>; 2],
+    /// Everybody who can bleed, and what lies on those who have no room.
+    men: Vec<Option<Man>>,
+    away: Vec<Away>,
+    /// Whose blood is followed. In all that follows a man is his room.
+    pub rooms: Rooms,
     /// Limbs that have come off each man.
-    lost: [Vec<Lost>; 2],
+    lost: [Vec<Lost>; ROOMS],
     seep: Seep,
     runs: Runs,
     ground: Ground,
     pub wounds: Vec<Wound>,
     pub drops: [Option<Drop>; DROPS],
-    swings: [Swing; 2],
+    swings: [Swing; ROOMS],
     hems: Vec<Hem>,
     left: Vec<Left>,
     drains: Vec<Drain>,
     presses: Vec<Press>,
     /// Someone has bled since the start of the encounter.
     stained: bool,
-    pressure: [f32; 2],
+    pressure: [f32; ROOMS],
     clock: f32,
     tick: u32,
     seed: u32,
@@ -127,19 +143,27 @@ pub(super) struct Stage {
 }
 
 impl Stage {
-    /// Both men, then the sword that each of them carries, which is the first
-    /// of the rack.
-    pub fn new(men: [Man; 2], rack: Vec<Arc<Sheet>>) -> Self {
+    /// Everybody who can bleed, by his number, then every sword. The first
+    /// two have their rooms at the start, and the first sword of the rack.
+    pub fn new(men: Vec<Option<Man>>, rack: Vec<Arc<Sheet>>) -> Self {
         let kinds = [Stuff::Skin, Stuff::Linen, Stuff::Wool, Stuff::Leather];
-        let [a, b] = men;
-        let reach = [a.reach, b.reach];
-        let mut sheets: Vec<_> = [a.sheets, b.sheets]
-            .into_iter()
-            .flat_map(|man| man.into_iter().zip(kinds))
-            .collect();
-        // There is room for the largest of them.
-        let largest = rack.iter().max_by_key(|sheet| sheet.len()).unwrap();
-        sheets.extend([0, 1].map(|_| (largest.clone(), Stuff::Steel)));
+        let largest = |all: &mut dyn Iterator<Item = &Arc<Sheet>>| {
+            all.max_by_key(|sheet| sheet.len()).cloned()
+        };
+        // The first room is always the player's. There is room for the largest
+        // of the others in all that somebody else could have.
+        let others = men.iter().skip(1).flatten().count();
+        let mut sheets = vec![];
+        for room in 0..ROOMS {
+            let can = |man: usize| (man == 0) == (room == 0) && others >= room;
+            for (k, kind) in kinds.into_iter().enumerate() {
+                let own = men.iter().enumerate().filter(|(man, _)| can(*man));
+                let mut own = own.flat_map(|(_, man)| man).map(|man| &man.sheets[k]);
+                sheets.push((largest(&mut own).unwrap_or_default(), kind));
+            }
+        }
+        let longest = largest(&mut rack.iter()).unwrap_or_default();
+        sheets.extend([0; ROOMS].map(|_| (longest.clone(), Stuff::Steel)));
         let list = sheets.iter().map(|s| s.0.clone()).collect();
         let field = Field::new(sheets);
         let cells = field.liquid.len();
@@ -148,7 +172,9 @@ impl Stage {
             seep: Seep::new(cells, field.coats.iter().map(|c| c.sheet.bricks())),
             field,
             sheets: list,
-            reach,
+            away: men.iter().map(|_| Away::default()).collect(),
+            men,
+            rooms: [None; ROOMS],
             lost: Default::default(),
             runs: Runs::default(),
             ground: Ground::default(),
@@ -160,16 +186,89 @@ impl Stage {
             drains: Vec::new(),
             presses: Vec::new(),
             stained: false,
-            pressure: [1.; 2],
+            pressure: [1.; ROOMS],
             clock: 0.,
             tick: 0,
             seed: 1368,
             books: Books::default(),
         };
-        for man in 0..2 {
-            stage.take_up(man, 0);
+        for (room, man) in AT_FIRST.into_iter().enumerate() {
+            stage.enter(room, man);
         }
         stage
+    }
+
+    /// This man has the room from now on, or nobody. All that lies on the one
+    /// before goes with him and stays as it is until he comes back.
+    pub fn enter(&mut self, room: usize, man: Option<usize>) {
+        if self.rooms[room] == man && man.is_some() {
+            return;
+        }
+        let coats = [0, 1, 2, 3, 4].map(|k| if k < 4 { 4 * room + k } else { BLADES + room });
+        if let Some(last) = self.rooms[room] {
+            let mut rest = self.runs.dry(&mut self.field, |b| coats.contains(&b.coat));
+            for h in self.hems.iter_mut().filter(|h| coats.contains(&h.coat)) {
+                rest += h.dry(&mut self.field);
+            }
+            self.hems.retain(|h| !coats.contains(&h.coat));
+            let mut away = Away {
+                coats: coats.map(|coat| self.field.keep(coat)),
+                which: self.which(room),
+                volume: coats.iter().map(|&coat| self.field.volume(coat)).sum(),
+                lost: std::mem::take(&mut self.lost[room]),
+                wounds: vec![],
+            };
+            for w in std::mem::take(&mut self.wounds) {
+                match w.cut.actor == room {
+                    true => away.wounds.push(w),
+                    false => self.wounds.push(w),
+                }
+            }
+            self.book(&away, 1.);
+            self.books.unplaced += f64::from(rest);
+            self.away[last] = away;
+            self.seep.forget(room);
+        }
+        self.rooms[room] = man;
+        self.swings[room] = Swing::default();
+        let away = man.map(|man| std::mem::take(&mut self.away[man]));
+        let away = away.unwrap_or_default();
+        let own = man.and_then(|man| self.men[man].as_ref());
+        for (k, coat) in coats.into_iter().enumerate() {
+            let sheet = match own {
+                _ if k == 4 => self.rack.get(away.which).cloned(),
+                own => own.map(|man| man.sheets[k].clone()),
+            };
+            let sheet = sheet.unwrap_or_default();
+            self.field.change(coat, sheet.clone());
+            self.seep.change(coat, sheet.bricks());
+            self.sheets[coat] = sheet;
+        }
+        // What lies under a garment is told apart by all of them.
+        for (coat, kept) in coats.into_iter().zip(&away.coats) {
+            self.field.lay(coat, kept);
+        }
+        self.book(&away, -1.);
+        self.lost[room] = away.lost;
+        for mut w in away.wounds.into_iter().take(WOUNDS - self.wounds.len()) {
+            w.cut.actor = room;
+            self.wounds.push(w);
+        }
+    }
+
+    /// Whatever goes with a man is out of the books until he comes back.
+    fn book(&mut self, away: &Away, sign: f64) {
+        let spent: f64 = away.wounds.iter().map(|w| w.spent).sum();
+        let held: f64 = away.wounds.iter().map(|w| f64::from(w.held())).sum();
+        self.books.shed += sign * spent;
+        self.books.unplaced += sign * (held + away.volume);
+    }
+
+    /// The number of the sword in this room.
+    fn which(&self, room: usize) -> usize {
+        let own = &self.sheets[BLADES + room];
+        let same = |it: &Arc<Sheet>| Arc::ptr_eq(it, own);
+        self.rack.iter().position(same).unwrap_or(0)
     }
 
     /// This is the sword he has now. What lay on the other one goes out of
@@ -190,6 +289,7 @@ impl Stage {
 
     pub fn clear(&mut self) {
         if !self.stained {
+            self.begin();
             return;
         }
         self.field.clear();
@@ -202,9 +302,20 @@ impl Stage {
         self.swings = Default::default();
         self.hems.clear();
         self.stained = false;
-        self.pressure = [1.; 2];
+        self.pressure = [1.; ROOMS];
         (self.clock, self.tick, self.seed) = (0., 0, 1368);
+        self.begin();
         self.books = Books::default();
+    }
+
+    /// Nothing lies on anybody, and the first two have their rooms.
+    fn begin(&mut self) {
+        for (room, man) in AT_FIRST.into_iter().enumerate() {
+            if self.rooms[room] != man {
+                self.enter(room, man);
+            }
+        }
+        self.away.fill_with(Away::default);
     }
 
     fn random(&mut self) -> f32 {
@@ -460,7 +571,7 @@ impl Stage {
     pub fn advance(
         &mut self,
         dt: f32,
-        (swords, makes): ([Mat4; 2], [&'static Make; 2]),
+        (swords, makes): ([Mat4; ROOMS], [&'static Make; ROOMS]),
         around: &Around,
     ) {
         for (man, make) in makes.into_iter().enumerate() {
@@ -776,16 +887,20 @@ impl Stage {
             skin: around.skin,
             lost: &self.lost,
         };
-        self.seep.step(
-            &mut self.field,
-            around.bodies,
-            tick & 1,
-            tick / 2 % SLICES,
-            hang,
-            &|p| (around.below)(p.truncate()).0,
-            &mut self.drains,
-            &mut self.presses,
-        );
+        // Every body takes its turn in every other tick, the third together
+        // with the first.
+        for room in (tick & 1..ROOMS).step_by(2) {
+            self.seep.step(
+                &mut self.field,
+                around.bodies,
+                room,
+                tick / 2 % SLICES,
+                hang,
+                &|p| (around.below)(p.truncate()).0,
+                &mut self.drains,
+                &mut self.presses,
+            );
+        }
         let now = self.field.now;
         for p in self.presses.drain(..) {
             let atlas = &mut self.field.atlas;
@@ -867,10 +982,12 @@ impl Stage {
             return;
         }
         // Where the skin of every joint is now, as balls in the world.
-        let balls: [Vec<(Vec3, f32)>; 2] = std::array::from_fn(|actor| {
-            let palettes = &around.bodies.palettes[actor];
-            let root = around.bodies.roots[actor];
-            let balls = self.reach[actor].iter().zip(palettes);
+        let balls: [Vec<(Vec3, f32)>; ROOMS] = std::array::from_fn(|room| {
+            let man = self.rooms[room].and_then(|man| self.men[man].as_ref());
+            let reach = man.map_or(&[][..], |man| &man.reach);
+            let palettes = &around.bodies.palettes[room];
+            let root = around.bodies.roots[room];
+            let balls = reach.iter().zip(palettes);
             balls
                 .map(|(&(centre, r), palette)| (root.point(rigid(palette).point(centre)), r))
                 .collect()
@@ -933,21 +1050,21 @@ impl Stage {
         }
     }
 
-    /// The first surface of either man on this short path.
+    /// The first surface of any man on this short path.
     fn meets(
         &self,
         from: Vec3,
         to: Vec3,
-        balls: &[Vec<(Vec3, f32)>; 2],
+        balls: &[Vec<(Vec3, f32)>; ROOMS],
         around: &Around,
     ) -> Option<(usize, Vec3, Vec3)> {
-        for (actor, balls) in balls.iter().enumerate() {
-            let root = around.bodies.roots[actor];
+        for (room, balls) in balls.iter().enumerate() {
+            let root = around.bodies.roots[room];
             for (joint, &(centre, r)) in balls.iter().enumerate() {
                 if r < 0. || centre.distance_squared(to) > r * r {
                     continue;
                 }
-                let pose = rigid(&around.bodies.palettes[actor][joint]);
+                let pose = rigid(&around.bodies.palettes[room][joint]);
                 let local = |p: Vec3| {
                     let p = root.rotation.conjugate() * (p - root.offset);
                     pose.rotation.conjugate() * (p - pose.offset)
@@ -955,7 +1072,7 @@ impl Stage {
                 let (a, b) = (local(from), local(to));
                 // Outermost garment first, from the coarse bricks inward.
                 for k in [2usize, 3, 1, 0] {
-                    let coat = 4 * actor + k;
+                    let coat = 4 * room + k;
                     let sheet = &self.field.coats[coat].sheet;
                     let edge = 8. * sheet.step;
                     if sheet.brick((b / edge).floor().as_ivec3()).is_none() {
@@ -966,7 +1083,7 @@ impl Stage {
                         let p = a.lerp(b, s as f32 / steps);
                         if let Some((_, c)) = sheet.touch(p)
                             && c.point.distance_squared(p) < 2.2 * sheet.step * sheet.step
-                            && (around.skin)(actor, c.point).dominant() == joint
+                            && (around.skin)(room, c.point).dominant() == joint
                             && !self.off(coat, c.point, around.skin)
                         {
                             return Some((coat, c.point, c.normal));
@@ -1027,6 +1144,7 @@ impl Stage {
     /// Put what changed in an empty box for the picture. Nothing before the
     /// first cut.
     pub fn show(&self, mail: &mut Mail) {
+        mail.rooms = self.rooms;
         if !self.stained {
             return;
         }
@@ -1066,16 +1184,19 @@ impl Stage {
 
     /// Microlitres in every place, and the difference that should be zero.
     pub fn balance(&self) -> Balance {
-        let coat = |i: usize| self.field.volume(i);
+        let sum = |coats: &mut dyn Iterator<Item = usize>| -> f64 {
+            coats.map(|coat| self.field.volume(coat)).sum()
+        };
+        let coat = |k: usize| sum(&mut (k..BLADES).step_by(4));
         let wounds: f64 = self.wounds.iter().map(|w| w.spent).sum();
         let mut b = Balance {
             shed: self.books.shed + wounds,
             inside: self.wounds.iter().map(|w| f64::from(w.held())).sum(),
-            skin: coat(0) + coat(4),
-            linen: coat(1) + coat(5),
-            wool: coat(2) + coat(6),
-            leather: coat(3) + coat(7),
-            steel: coat(8) + coat(9),
+            skin: coat(0),
+            linen: coat(1),
+            wool: coat(2),
+            leather: coat(3),
+            steel: sum(&mut (BLADES..BLADES + ROOMS)),
             beads: self.runs.volume(),
             hems: self.hems.iter().map(|h| f64::from(h.volume)).sum(),
             air: self

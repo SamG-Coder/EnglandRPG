@@ -271,7 +271,7 @@ impl Skinner {
         let bytes = (cloth.len() + 1) * size_of::<cloth::Correction>();
         let motion = Buffer::new(g, bytes as u64, Usage::STORAGE_BUFFER, true)?;
         motion.write(&vec![cloth::Correction::ID; cloth.len() + 1])?;
-        let joints = JOINTS + if actor.spare.is_some() { EXTRA } else { 0 };
+        let joints = JOINTS + if actor.flesh { EXTRA } else { 0 };
         // The last two rows are for a seat.
         let palette = Buffer::new(g, (32 * (joints + 2)) as u64, Usage::STORAGE_BUFFER, true)?;
         let group = |parts: &[Dispatch], pieces: &[&Piece]| {

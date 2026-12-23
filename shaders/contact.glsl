@@ -8,12 +8,15 @@ layout(constant_id=2) const uint contactMarks=0u;
 
 // Matches combat::blood::atlas.
 layout(buffer_reference,std430,buffer_reference_align=16) readonly buffer Stains {
-    vec4 bounds[24];    // corner and cells per metre, then corner and capacity
+    vec4 bounds[32];    // corner and cells per metre, then corner and capacity
     vec4 cuts[64];      // four for each open wound, see woundAt
     uvec2 table[16384]; // key, then page in 13 bits and a note above it
     uint words[];       // 512 for each page
 };
-const uint STAIN_GROUND=11u;
+// Skin, linen, wool and leather in each of three rooms, a blade for each of
+// them, and the ground. Whose they are is in the instance flags.
+const uint STAIN_BLADES=12u;
+const uint STAIN_GROUND=15u;
 const uint STAIN_NONE=0xffffffffu;
 const float STAIN_DEEPEST=4.;
 const float TILE_STEP=.002;
@@ -175,7 +178,7 @@ vec2 stainWander(vec2 p){
 }
 
 // Blood on the walls of an opening, for surfaces that lie inside a body and
-// have no cells of their own. `group` is 1 or 2 as in the instance flags and
+// have no cells of their own. `group` is 1 to 3 as in the instance flags and
 // p a point of the bind pose. Returns millimetres and dryness. It fills the
 // cut from its floor to its lips, and what stands clear keeps a thin film.
 vec2 woundFilm(uint group,vec3 p){
@@ -277,7 +280,7 @@ void groundStain(vec3 p,bool standing,bool eyeRay,float near,float turf,vec3 d,i
         if(any(notEqual(t,last))){
             last=t;
             uint note;
-            page=stainPage(10u<<28u|uint(t.x+8192)<<14u|uint(t.y+8192),note);
+            page=stainPage(STAIN_GROUND<<28u|uint(t.x+8192)<<14u|uint(t.y+8192),note);
             level=float(note)/256.-1024.;
         }
         if(page==STAIN_NONE)continue;
@@ -380,7 +383,7 @@ void applyMarks(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,float turf,v
     if(frame.blood.z==0u)return;
     uvec4 flags=objects[h.objectID].flags;
     uint group=(flags.w>>11u)&7u;
-    if(group>=5u)return;
+    if(group==7u)return;
     mat4x3 place=mat4x3(objects[h.objectID].current);
     float pixel=2.*h.t*length(frame.right.xyz)/float(frame.film.x);
     if(group==0u){
@@ -394,11 +397,11 @@ void applyMarks(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,float turf,v
         groundStain(p,standing,eyeRay,near,turf,d,n,rho,roughness,spec,metal);
         return;
     }
-    // Skin, linen, wool and leather of one man, or one of the two blades.
+    // Skin, linen, wool and leather of one man, or his blade.
     uint layer=materialLayer(flags);
-    uint coat=group+5u;
+    uint coat=STAIN_BLADES+group-4u;
     bool hair=layer==HAIR_LAYER,eye=layer==18u;
-    if(group<=2u){
+    if(group<=3u){
         if(layer==16u || hair || eye)coat=0u;
         else if(layer>=19u && layer<=21u)coat=layer-18u;
         else return;
@@ -493,7 +496,7 @@ void applyMarks(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,float turf,v
         // How deep they are tells where between them it lies.
         inside=smoothstep(.22,.50,s.rim);
         s.amount.xy/=max(s.cover,.3);
-        if(coat>=8u){
+        if(coat>=STAIN_BLADES){
             // Blood does not wet polished steel. The pull of the cut draws a
             // film out into streaks with bare metal between them. Beads stay
             // whole, and from afar only the mean of it is left.

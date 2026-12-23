@@ -49,9 +49,11 @@ pub(super) struct Origin {
     pub layer: Layer,
 }
 
-/// Room left in the wearer's spare range.
+/// What is left of one of the scene's rooms.
 #[derive(Clone)]
 pub(super) struct Room {
+    /// Its number.
+    pub which: usize,
     pub spare: Spare,
     /// One for each spare part.
     pub stock: Vec<Stock>,
@@ -97,6 +99,16 @@ impl Origin {
 }
 
 impl Room {
+    /// Nothing is in it yet.
+    pub fn new(which: usize, spare: Spare, stock: Vec<Stock>) -> Self {
+        Self {
+            which,
+            spare,
+            stock,
+            vertices: 0,
+        }
+    }
+
     fn slot(&self, layer: Layer) -> Result<usize> {
         self.stock
             .iter()
@@ -973,7 +985,6 @@ pub(super) struct Source {
     pub strands: Vec<Stretch>,
     /// How many points of hair the scene has kept.
     pub hair: Option<usize>,
-    pub room: Room,
     /// Parts that ride on the skull: hair, brows and the backs of the eyes.
     pub head: Vec<usize>,
 }

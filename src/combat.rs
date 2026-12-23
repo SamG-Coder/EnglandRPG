@@ -5,12 +5,16 @@ mod alert;
 mod anatomy;
 mod arm;
 mod armour;
+mod bench;
+pub(crate) use bench::{Stand, Whereabouts};
 mod blood;
 mod clash;
 mod cut;
 mod flesh;
 mod gird;
 mod impact;
+mod mercy;
+mod news;
 pub(crate) use blood::{Marks, Pass};
 pub(crate) use flesh::review::{Event, View};
 mod opponent;
@@ -31,12 +35,13 @@ use sword::Sword;
 use crate::{
     footing::Footing,
     motion::{Kind, Pose},
+    parish::Did,
     people::{Fall, Frame, Hold, JOINTS, Rigid, Walk, WeaponArm, sword::ArmCommand},
-    scene::Scene,
+    scene::{AT_FIRST, Rooms, Scene},
     ways::{Body, Course},
 };
 use anatomy::Anatomy;
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use response::{Response, State};
 use std::{path::Path, sync::Arc};
@@ -46,15 +51,6 @@ pub(crate) const DROPS: usize = 40;
 /// Steps per second for both men. The blade divides each one further.
 pub(crate) const RATE: u32 = 120;
 pub(crate) const STEP: f32 = 1. / RATE as f32;
-/// What the other man has taken from the player since they stood up: blows,
-/// wounds, and his life.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Harm {
-    pub blows: u32,
-    pub wounds: u32,
-    pub dead: bool,
-}
-
 /// Two men who stand breast to breast are this far apart, in metres.
 const ROOM: f32 = 0.565;
 /// Unused weapons and droplets wait far below the ground.
@@ -149,6 +145,12 @@ struct Fighter {
     hold: Option<Hold>,
     /// The sword that he wears, where he can put one away.
     gird: Option<gird::Gird>,
+    /// He gives up.
+    plea: Option<mercy::Plea>,
+    /// Who struck him last, by his number in the scene.
+    struck_by: Option<usize>,
+    /// What hunger and tiredness have left of his strength.
+    vigour: f32,
 }
 
 /// What a man would do this step, before anything stands in his way.
@@ -202,6 +204,9 @@ impl Fighter {
             bare: false,
             hold: None,
             gird: None,
+            plea: None,
+            struck_by: None,
+            vigour: 1.,
         }
     }
 
@@ -228,6 +233,8 @@ impl Fighter {
         self.bare = false;
         self.hold = None;
         self.gird = None;
+        self.plea = None;
+        self.struck_by = None;
     }
 
     /// He has no sword, and both arms belong to the walk.
@@ -264,8 +271,13 @@ impl Fighter {
     /// how closely he does so at peace.
     fn watch(&mut self, other: &Self, notice: f32) {
         let poise = &mut self.arm.poise;
-        poise.notice = notice;
-        poise.watch = other.last.as_ref().map(|f| other.walk.marks(f));
+        // Whoever gives up does not take his eyes off the other one but once.
+        poise.notice = self.plea.map_or(notice, |plea| notice.max(plea.hands()[1]));
+        poise.watch = if self.plea.is_some_and(|plea| plea.drops()) {
+            Some([self.sword.blade().tip; 3])
+        } else {
+            other.last.as_ref().map(|f| other.walk.marks(f))
+        };
         poise.strain = crate::people::Strain {
             effort: self.stroke.fatigue,
             hurt: self.response.lost.max(0.6 * self.response.shock),
@@ -330,7 +342,7 @@ impl Fighter {
         if sample.started {
             self.swings += 1;
         }
-        let strength = self.response.capacity() * (1. - 0.21 * self.stroke.fatigue);
+        let strength = self.response.capacity() * self.vigour * (1. - 0.21 * self.stroke.fatigue);
         self.draw(dt);
         let mut walking = None;
         let command = if self.response.down() {
@@ -354,12 +366,14 @@ impl Fighter {
             if let Some(hold) = self.hold {
                 self.walk.carry(frame, hold);
             }
+            self.show(frame, 0..2);
             None
         } else {
             self.support.apply(&self.walk, frame);
             let gird = self.gird.as_ref();
             walking = gird.filter(|g| g.share() < 1.).map(|_| frame.joints);
             let mut pose = gird.map_or(sample.pose, |gird| gird.pose(sample.pose));
+            pose = self.plea.map_or(pose, |plea| plea.pose(pose));
             self.response
                 .react(&mut pose, frame.facing.unwrap_or(Quat::IDENTITY));
             let hold = self.grip * strength * self.response.grip();
@@ -396,6 +410,7 @@ impl Fighter {
             self.muscles.mount(&command);
             self.walk
                 .finish_weapon(frame, &command, self.muscles.ahead(dt));
+            self.show(frame, 0..2);
             Some(command)
         };
         if !self.sword.held() || self.response.down() {
@@ -417,6 +432,7 @@ pub(crate) struct Moment {
     pub frames: [Frame; 2],
     swords: [Rigid; 2],
     mark: Option<Mark>,
+    who: [usize; 2],
 }
 
 impl Moment {
@@ -427,6 +443,7 @@ impl Moment {
             mark: (self.mark.zip(end.mark))
                 .map(|(from, to)| from.between(to, t))
                 .or(end.mark),
+            who: end.who,
         }
     }
 
@@ -446,6 +463,16 @@ impl Moment {
 
 pub(crate) struct Duel {
     fighters: [Fighter; 2],
+    /// Their numbers in the scene, and all others who could fight, by theirs.
+    who: [usize; 2],
+    bench: Vec<Option<Fighter>>,
+    /// Who has which room for his wounds and his blood, how many rooms the
+    /// scene has, and who has been marked by a fight.
+    rooms: Rooms,
+    spaces: usize,
+    marked: Vec<bool>,
+    /// How often each had struck before they stood against each other.
+    swung: [u32; 2],
     settings: [Settings; 2],
     rival: opponent::Opponent,
     alert: alert::Alert,
@@ -454,29 +481,34 @@ pub(crate) struct Duel {
     bind: impact::Bind,
     /// Joints within reach of each blade, kept to reuse their storage.
     near: [[Vec<cut::Near>; 2]; 2],
-    /// The parts of every sword that either man could have in his hand, two
-    /// for each make.
-    slots: [Vec<usize>; 2],
+    /// The parts of every sword that somebody could have in his hand, two for
+    /// each make.
+    slots: Vec<Vec<usize>>,
     drops: Vec<usize>,
     effects: blood::Effects,
     flesh: flesh::Flesh,
     steps: u32,
     cue: (&'static str, f32),
     history: std::collections::VecDeque<serde_json::Value>,
+    news: Vec<([usize; 2], Did)>,
+    /// Seconds for which the player has held the key of his sword.
+    held: f32,
     truce: Option<Truce>,
 }
 
 impl Duel {
+    /// `paths` are the manifests of all who can fight, by their numbers in the
+    /// scene. The first is the player, and the second stands against him.
     pub(crate) fn new(
         scene: &Scene,
-        paths: [&Path; 2],
+        paths: &[Option<&Path>],
         floor: &Footing,
         eye: Vec3,
         forward: Vec3,
         settings: Settings,
     ) -> Result<Self> {
         ensure!(scene.armed(), "combat requires two fitted characters");
-        let mut slots: [Vec<usize>; 2] = Default::default();
+        let mut slots = vec![vec![]; paths.len()];
         let mut drops = vec![0; DROPS];
         for (i, part) in scene.parts.iter().enumerate() {
             match part.kind {
@@ -485,23 +517,39 @@ impl Duel {
                 _ => {}
             }
         }
+        let count = slots[0].len();
+        let all = |(his, path): (&Vec<usize>, &Option<&Path>)| {
+            his.len() == if path.is_some() { count } else { 0 }
+        };
         ensure!(
-            slots[0].len() == slots[1].len()
-                && slots[0].len().is_multiple_of(2)
-                && !drops.contains(&0),
+            count.is_multiple_of(2) && slots.iter().zip(paths).all(all) && !drops.contains(&0),
             "incomplete sword rig"
         );
-        let makes = &Make::all()[..slots[0].len() / 2];
-        let load = |i: usize| Fighter::load(scene.actors[i].walk.clone(), paths[i]);
-        let walks = [0, 1].map(|i| scene.actors[i].walk.clone());
+        let makes = &Make::all()[..count / 2];
+        let walks: Vec<_> = scene.actors.iter().map(|a| a.walk.clone()).collect();
+        let mut men: Vec<_> = paths.iter().map(|_| Ok(None)).collect();
+        rayon_core::scope(|scope| {
+            for ((slot, path), walk) in men.iter_mut().zip(paths).zip(&walks) {
+                let Some(path) = *path else { continue };
+                scope.spawn(move |_| *slot = Fighter::load(walk.clone(), path).map(Some));
+            }
+        });
+        let mut bench = men.into_iter().collect::<Result<Vec<Option<Fighter>>>>()?;
         let effects = blood::Effects::prepare(paths, walks, makes);
-        let mut fighters = [load(0)?, load(1)?];
+        let place = |man: &mut Option<Fighter>| man.take().context("nobody to fight with");
+        let mut fighters = [place(&mut bench[0])?, place(&mut bench[1])?];
         let settings = [settings, Settings::default()];
         for (s, f) in settings.into_iter().zip(&mut fighters) {
             s.ready(f);
         }
         Ok(Self {
             fighters,
+            who: [0, 1],
+            marked: vec![false; bench.len()],
+            bench,
+            rooms: AT_FIRST,
+            spaces: scene.rooms.len(),
+            swung: [0; 2],
             settings,
             rival: opponent::Opponent::new(eye, forward, floor)?,
             alert: Default::default(),
@@ -516,6 +564,8 @@ impl Duel {
             steps: 0,
             cue: ("", 0.),
             history: Default::default(),
+            news: vec![],
+            held: 0.,
             truce: None,
         })
     }
@@ -533,6 +583,13 @@ impl Duel {
                 f.disarm();
             }
         }
+        for man in self.bench.iter_mut().flatten() {
+            man.reset();
+            self.settings[1].ready(man);
+            man.disarm();
+        }
+        self.swung = [0; 2];
+        self.marked.fill(false);
         self.steps = 0;
         self.alert.reset();
         self.rival.ready = self.alert.on;
@@ -540,15 +597,26 @@ impl Duel {
         self.bind = Default::default();
         self.cue = ("", 0.);
         self.history.clear();
+        self.news.clear();
+        self.held = 0.;
         self.effects.reset();
         self.flesh.reset();
+        self.rooms = AT_FIRST;
+        // Whoever stands there now still does.
+        let second = self.who[1];
+        if !self.housed(second) {
+            let empty = self.rooms.iter().position(Option::is_none);
+            self.enter(empty.unwrap_or(1), second);
+        }
         Ok(())
     }
 
     /// What everybody wears now, one bit for each fitted item.
     pub(crate) fn dress(&mut self, dress: &[u32]) {
-        for (man, &now) in self.fighters.iter_mut().zip(dress) {
-            man.anatomy.suit.put_on(now);
+        for (man, &now) in dress.iter().enumerate() {
+            if let Some(man) = self.man_mut(man) {
+                man.anatomy.suit.put_on(now);
+            }
         }
         self.flesh.dress(dress);
     }
@@ -566,7 +634,7 @@ impl Duel {
     /// He is on his feet with a sword in his hand, and may use it.
     pub(crate) fn armed(&self) -> bool {
         let player = &self.fighters[0];
-        let may = self.truce.is_none_or(|truce| truce.free);
+        let may = self.truce.is_none_or(|truce| truce.free) && player.plea.is_none();
         !player.response.down() && player.sword.held() && may
     }
 
@@ -682,14 +750,10 @@ impl Duel {
         self.fighters[0].response.down()
     }
 
-    pub(crate) fn harm(&self) -> Harm {
-        let [player, other] = &self.fighters;
-        let state = other.response.state;
-        Harm {
-            blows: player.contacts,
-            wounds: other.response.wounds,
-            dead: matches!(state, State::Catastrophic | State::BledOut),
-        }
+    /// The player has so much of his strength, as far as he has eaten and
+    /// slept.
+    pub(crate) fn feel(&mut self, vigour: f32) {
+        self.fighters[0].vigour = vigour;
     }
 
     pub(crate) fn constrain(&mut self, floor: &Footing, from: Vec3, next: Vec3, dt: f32) -> Vec3 {
@@ -730,6 +794,7 @@ impl Duel {
         a.support.shove(away * share);
         b.support.shove(-away * share);
         if closing > 1.6 {
+            b.struck_by = Some(self.who[0]);
             let pose = b.reached.pose;
             b.response.shoved(-away * share);
             b.stop(pose, b.response.stagger + 0.10);
@@ -743,26 +808,35 @@ impl Duel {
         if self.down() {
             return "You fell     /     R   Restart";
         }
-        if self.truce.is_some() {
+        if self.truce.is_some_and(|truce| !truce.free) {
             return "";
         }
+        // Nobody begins again in the village.
+        let bout = self.truce.is_none();
         match self.fighters[1].response.state {
             // Afterwards he may go wherever he likes.
-            _ if !self.alert.on => {}
+            _ if !self.alert.on || !bout => {}
             State::BledOut => return "Opponent bled out     /     R   Restart",
             State::Fallen | State::Catastrophic => return "Opponent fell     /     R   Restart",
             State::Standing => {}
         }
-        if !self.fighters[0].sword.held() {
+        if !self.fighters[0].sword.held() && bout {
             return "Grip lost     /     R   Restart";
         }
         if self.cue.1 > 0. {
             return self.cue.0;
         }
-        if self.fighters[0].response.flow > 0.01 {
-            return "Bleeding";
+        if self.alert.on && self.fighters[0].is_disarmed() {
+            return "You have lost your sword     /     Hold Z   Give up";
         }
-        if self.time() < 6. && !self.alert.on {
+        if self.fighters[0].response.flow > 0.01 {
+            return if self.alert.on && !bout {
+                "Bleeding     /     Hold Z   Give up"
+            } else {
+                "Bleeding"
+            };
+        }
+        if self.time() < 6. && !self.alert.on && bout {
             return "Q   Fight the other man     /     Left mouse to strike     /     Right mouse to guard";
         }
         ""
@@ -772,12 +846,16 @@ impl Duel {
     pub(crate) fn apply(&self, pose: &mut Pose, moment: &Moment, behind: f32) {
         self.flesh.apply(pose, behind);
         for (man, slots) in self.slots.iter().enumerate() {
+            let Some(fighter) = self.man(man) else {
+                continue;
+            };
             // A severed hand takes the sword with it. A broken arm turns it.
-            let whole = moment.swords[man].matrix();
-            let held = self.fighters[man].sword.held();
-            let sword = self.flesh.sword(man, whole, held, pose, behind);
+            let place = moment.who.iter().position(|who| *who == man);
+            let whole = place.map_or_else(|| fighter.shown(), |place| moment.swords[place]);
+            let held = fighter.sword.held();
+            let sword = self.flesh.sword(man, whole.matrix(), held, pose, behind);
             for (make, parts) in Make::all().iter().zip(slots.chunks(2)) {
-                let his = std::ptr::eq(make, self.fighters[man].sword.make);
+                let his = std::ptr::eq(make, fighter.sword.make);
                 for i in parts {
                     pose.transforms[*i] = if his { sword } else { STOWED.matrix() };
                 }
@@ -797,6 +875,7 @@ impl Duel {
                 .map(|f| f.last.clone().expect("take places before drawing")),
             swords: self.fighters.each_ref().map(Fighter::shown),
             mark: self.mark(),
+            who: self.who,
         }
     }
 
@@ -809,6 +888,7 @@ impl Duel {
         }
         self.cue.1 = (self.cue.1 - dt).max(0.);
         self.consider(eye, dt);
+        self.mercy(eye, dt);
         self.teach();
         self.fighters[0].stroke.lower(!self.alert.on, dt);
         let menace = self.alert.on;
@@ -830,6 +910,7 @@ impl Duel {
         }
         let before = self.fighters.each_ref().map(|f| f.sword.blade());
         let held = self.fighters.each_ref().map(|f| f.sword.held());
+        let states = self.fighters.each_ref().map(|f| f.response.state);
         let stood = self.fighters.each_ref().map(|f| f.fall.is_none());
         let intents: [Intent; 2] =
             std::array::from_fn(|i| self.fighters[i].intend(&mut frames[i], dt, floor));
@@ -837,6 +918,7 @@ impl Duel {
         for ((f, frame), intent) in self.fighters.iter_mut().zip(&mut frames).zip(&intents) {
             if let Some(command) = &intent.command {
                 f.walk.finish_weapon(frame, command, f.muscles.angle);
+                f.show(frame, 0..1);
             }
             f.keep(frame, intent);
         }
@@ -858,31 +940,41 @@ impl Duel {
                 }
             }
             self.settle(before, &frames, &intents, floor);
-            let flow = self.fighters.each_ref().map(|f| {
-                f.response.flow
-                    * if f.response.down() {
-                        (1. - f.response.lost) * 0.3
-                    } else {
-                        1.
-                    }
-            });
-            let swords = std::array::from_fn(|i| {
-                let own = || self.fighters[i].shown().matrix();
-                self.flesh.taken(i).unwrap_or_else(own)
-            });
-            let makes = self.fighters.each_ref().map(|f| f.sword.make);
-            self.effects
-                .advance(&frames, (swords, makes), flow, dt, floor);
+            self.reckon(held, states);
+            self.bleed(dt);
+            let men = bench::everybody(&self.fighters, self.who, &self.bench);
+            let bleeds = |who: Option<usize>| {
+                let who = who?;
+                let man = men[who]?;
+                let place = self.who.iter().position(|it| *it == who);
+                let share = match man.response.down() {
+                    true => (1. - man.response.lost) * 0.3,
+                    false => 1.,
+                };
+                let sword = self.flesh.taken(who);
+                Some(blood::Bleeds {
+                    frame: place.map_or(man.last.as_ref(), |place| Some(&frames[place]))?,
+                    sword: sword.unwrap_or_else(|| man.shown().matrix()),
+                    make: man.sword.make,
+                    flow: man.response.flow * share,
+                })
+            };
+            self.effects.advance(self.rooms.map(bleeds), dt, floor);
         }
         for (f, frame) in self.fighters.iter_mut().zip(frames) {
             f.earlier = f.last.replace(frame);
         }
-        for (man, f) in self.fighters.iter().enumerate() {
-            for wound in &f.wounds {
+        for (place, man) in self.who.into_iter().enumerate() {
+            let [own, other] = [place, 1 - place].map(|place| &self.fighters[place]);
+            if other.swings > self.swung[1 - place] {
+                self.flesh.expect(man);
+            }
+            for wound in &own.wounds {
                 self.flesh.open(man, wound);
             }
         }
-        self.flesh.advance(&self.fighters, dt, floor);
+        let men = bench::everybody(&self.fighters, self.who, &self.bench);
+        self.flesh.advance(&men, dt, floor);
     }
 
     /// Lossless pose input for repeatable garment and reach diagnostics.

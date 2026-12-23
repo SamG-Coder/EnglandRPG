@@ -7,6 +7,7 @@ mod calendar;
 mod cast;
 mod debt;
 mod deeds;
+mod fight;
 mod folk;
 mod lying;
 mod man;
@@ -23,6 +24,7 @@ pub use body::Body;
 pub use cast::Cast;
 pub use debt::Debt;
 pub use deeds::{Asked, Deed, HIM, HURRY, How, Known, Wants, What, close, constable, neighbour};
+pub use fight::{Did, Fight, News};
 pub use folk::{Act, Errand, Folk, Person};
 pub use lying::Lying;
 pub use man::{At, Man};
@@ -107,6 +109,11 @@ pub struct Parish {
     /// What the others see by, in their left hands, by who they are.
     #[serde(default)]
     pub lights: BTreeMap<String, Thing>,
+    /// The swords that the others have at their sides, by who they are.
+    #[serde(default = "fight::swords")]
+    pub swords: BTreeMap<String, Thing>,
+    #[serde(default)]
+    pub fight: Fight,
     /// What he has done to others and who knows of it, the first one first.
     #[serde(default)]
     pub deeds: Vec<Deed>,
@@ -147,6 +154,8 @@ impl Parish {
             laid: None,
             taken_off: BTreeMap::new(),
             lights: BTreeMap::new(),
+            swords: fight::swords(),
+            fight: Fight::default(),
             deeds: vec![],
             asked: None,
             errands: BTreeMap::new(),
@@ -179,6 +188,7 @@ impl Parish {
         man.chain(chests)
             .chain(self.lying.iter().map(|it| &it.thing))
             .chain(self.lights.values())
+            .chain(self.swords.values())
     }
 
     pub fn check(&self, kinds: &Kinds) -> Result<()> {

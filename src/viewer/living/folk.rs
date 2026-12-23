@@ -127,6 +127,8 @@ struct Village {
     /// First those with a body, and then all others.
     all: Vec<Villager>,
     bodies: usize,
+    /// Whom of them the duel moves.
+    second: usize,
     walks: Vec<Arc<Walk>>,
     others: Neighbours,
     /// Seconds of the village in one second of a walk.
@@ -137,6 +139,8 @@ struct Village {
     looks: usize,
     /// Where the player and the second man were in the last picture.
     stood: Option<[Vec2; 2]>,
+    /// Whom a review has just put somewhere, and what he has before him.
+    brought: Vec<(String, [Vec2; 2])>,
     words: Words,
 }
 
@@ -188,6 +192,13 @@ impl Folk {
     ) -> Result<()> {
         self.0 = Some(Village::new(Rounds::all(), walks, cast, now, floor)?);
         Ok(())
+    }
+
+    /// From the next picture on he is there and has this side before him.
+    pub fn bring(&mut self, who: &str, place: [Vec2; 2]) {
+        if let Some(village) = &mut self.0 {
+            village.brought.push((who.into(), place));
+        }
     }
 }
 
@@ -257,6 +268,7 @@ impl Village {
             finder: Finder::new(Ways::new(floor, &rounds.lanes))?,
             questions: 0,
             bodies: cast.len() - 1,
+            second: 0,
             walks: walks.to_vec(),
             all,
             others: Neighbours::new(player.clone(), others, floor)?,
@@ -264,6 +276,7 @@ impl Village {
             fresh: 0.,
             looks: 0,
             stood: None,
+            brought: vec![],
             words: Words::default(),
         })
     }
@@ -335,8 +348,13 @@ impl Village {
 
     /// The duel has him, or he lies on the ground.
     fn fights(&self, i: usize, now: &Now) -> bool {
-        matches!(self.all[i].feet, Feet::Second)
-            && (now.bout.as_ref()).is_some_and(|bout| !bout.duel.at_peace())
+        now.bout
+            .as_ref()
+            .is_some_and(|bout| match self.all[i].feet {
+                Feet::Second => !bout.duel.at_peace(),
+                Feet::Neighbour(_) => bout.duel.lies(i + 1),
+                Feet::Point(..) => false,
+            })
     }
 
     /// Whether he goes in, or stays there, because of the rain.
@@ -661,27 +679,54 @@ impl Village {
     /// Where the duel has begun anew it has put the second man somewhere else.
     /// He goes on from where he was.
     fn come_back(&mut self, now: &mut Now, frames: &mut [Frame]) -> Result<()> {
-        let second = self.stand(0, now).filter(|_| self.bodies > 0);
+        let i = self.second;
+        let second = self.stand(i, now).filter(|_| self.bodies > 0);
         let Some(([_, was], (at, ..))) = self.stood.zip(second) else {
             return Ok(());
         };
-        if at.distance(was) < START || self.all[0].round.is_none() || self.fights(0, now) {
+        if at.distance(was) < START || self.all[i].round.is_none() || self.fights(i, now) {
             return Ok(());
         }
-        let known = now.parish.folk.get(&self.all[0].who);
-        let faces = known.map_or(self.all[0].side, |it| it.faces.into());
+        let known = now.parish.folk.get(&self.all[i].who);
+        let faces = known.map_or(self.all[i].side, |it| it.faces.into());
         let others = self.people(now).into_iter();
-        let others: Vec<Vec2> = (others.filter(|(who, _)| *who != Some(0)))
+        let others: Vec<Vec2> = (others.filter(|(who, _)| *who != Some(i)))
             .map(|(_, at)| at)
             .collect();
-        self.set_down(0, [was, faces], &others, now, frames)?;
-        if matches!(self.all[0].goes, Goes::Through(_)) {
+        self.set_down(i, [was, faces], &others, now, frames)?;
+        if matches!(self.all[i].goes, Goes::Through(_)) {
             manners::let_go(now, None);
         }
-        if !matches!(self.all[0].goes, Goes::Nowhere) {
-            self.all[0].goes = Goes::Soon;
+        if !matches!(self.all[i].goes, Goes::Nowhere) {
+            self.all[i].goes = Goes::Soon;
         }
         Ok(())
+    }
+
+    /// Somebody else is to stand against the player. The two of them change
+    /// over, and each goes on with what he was about.
+    fn change_over(&mut self, now: &mut Now) {
+        let with = now.parish.fight.with.as_ref();
+        let named = |man: &Villager| Some(&man.who) == with;
+        let next = self.all[..self.bodies].iter().position(named);
+        let (Some(next), Some(bout)) = (next, &mut now.bout) else {
+            return;
+        };
+        let Feet::Neighbour(n) = self.all[next].feet else {
+            return;
+        };
+        if !bout.duel.idle() || !bout.duel.housed(next + 1) {
+            return;
+        }
+        let Some(last) = (self.others.leave(n)).and_then(|stand| bout.face(next + 1, stand)) else {
+            return;
+        };
+        self.others.come(n, last, now.floor);
+        self.all[self.second].feet = Feet::Neighbour(n);
+        self.all[next].feet = Feet::Second;
+        self.second = next;
+        let place = bout.duel.other().0.truncate();
+        self.stood = self.stood.map(|[player, _]| [player, place]);
     }
 
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
@@ -700,6 +745,12 @@ impl Village {
             if !self.days.hold(now.parish.now) {
                 self.days = Days::around(now.parish.now);
             }
+        }
+        for (who, place) in std::mem::take(&mut self.brought) {
+            let i = self.all.iter().position(|man| man.who == who);
+            let i = i.with_context(|| format!("who is {who}?"))?;
+            let there = self.set_down(i, place, &[], now, frames)?;
+            ensure!(there, "there is no room for {who}");
         }
         self.heed(now);
         for (whose, way) in self.finder.found() {
@@ -732,7 +783,7 @@ impl Village {
             }
         }
         let player = now.view.eye.truncate();
-        let second = self.stand(0, now).filter(|_| self.bodies > 0);
+        let second = self.stand(self.second, now).filter(|_| self.bodies > 0);
         let second = second.map_or(player, |(at, ..)| at);
         let places = [player, second];
         let stood = self.stood.replace(places).filter(|_| !leap && now.dt > 0.);
@@ -747,13 +798,35 @@ impl Village {
             bout.duel.mind(self.others.bodies().collect());
         }
         self.turn(now, self.others.eyes(&frames[0]));
-        let theirs = (self.others).advance(&frames[0], &now.lens, now.floor, now.dt);
-        frames.extend(theirs);
+        self.pose(now, frames);
         for i in 0..self.bodies {
             self.hold(i, now, &mut frames[i + 1]);
         }
         self.note(now);
+        self.change_over(now);
         Ok(())
+    }
+
+    /// The duel has a pose for the player and for the man against him. Here
+    /// come all others, in the order of the cast.
+    fn pose(&mut self, now: &mut Now, frames: &mut Vec<Frame>) {
+        for (i, man) in self.all[..self.bodies].iter().enumerate() {
+            if let (Feet::Neighbour(n), Some(bout)) = (&man.feet, &now.bout) {
+                self.others.lies(*n, bout.duel.lies(i + 1));
+            }
+        }
+        let mut theirs = (self.others).advance(&frames[0], &now.lens, now.floor, now.dt);
+        let second = frames.split_off(1);
+        for (i, man) in self.all[..self.bodies].iter().enumerate() {
+            let Feet::Neighbour(n) = man.feet else {
+                frames.extend(second.first().cloned());
+                continue;
+            };
+            if let Some(bout) = &mut now.bout {
+                bout.duel.rest(i + 1, &mut theirs[n]);
+            }
+            frames.push(theirs[n].clone());
+        }
     }
 
     /// What everybody else can know of them.

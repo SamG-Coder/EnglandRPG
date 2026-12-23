@@ -195,6 +195,7 @@ fn strand(
         actors: Vec::new(),
         layers: Default::default(),
         objects: vec![],
+        rooms: vec![],
         landscape: None,
         hair: None,
         camera,

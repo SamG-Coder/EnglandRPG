@@ -3,7 +3,7 @@
 //! and `ENGLANDRPG_LIVE` holds the list.
 use super::*;
 use crate::{
-    parish::Slot,
+    parish::{Errand, Slot},
     viewer::{input::Act, understudy::Understudy},
 };
 use glam::{EulerRot, Mat4, Quat, Vec2};
@@ -36,10 +36,15 @@ enum Step {
     Put(String, [f32; 3], [f32; 3]),
     /// He is there at once, and looks to the second point.
     Stand([f32; 2], [f32; 2]),
+    /// The same for somebody else, by his name in the story. He stays there
+    /// until he is needed elsewhere.
+    Bring(String, [f32; 2], [f32; 2]),
     Walk([f32; 2]),
     Run([f32; 2]),
     /// He turns to a point: east, north, up.
     Look([f32; 3]),
+    /// He turns to somebody, by his name in the story.
+    Face(String),
     /// One key, by its letter.
     Press(char),
     /// Whether the leaves of the yard gate are shut, the south one first.
@@ -264,6 +269,19 @@ impl Live {
                 self.visit(chase::control(eye, (to - at).extend(0.)));
                 true
             }
+            Step::Bring(who, at, to) => {
+                let living = self.living.as_mut().context("no living village")?;
+                let [at, to] = [at, to].map(|p| Vec2::from(*p));
+                let errand = Errand {
+                    to: to.into(),
+                    near: at.distance(to),
+                    pace: 1.25,
+                };
+                living.parish.errands.insert(who.clone(), errand);
+                living.systems.folk.bring(who, [at, to - at]);
+                self.renderer.cut();
+                true
+            }
             Step::Walk(to) | Step::Run(to) => {
                 let way = Vec2::from(*to) - view.eye.truncate();
                 let far = way.length();
@@ -280,6 +298,14 @@ impl Live {
             Step::Look(at) => {
                 let way = Vec3::from(*at) - view.eye;
                 Understudy::look(&view, way, dt, &mut acts) < 0.02
+            }
+            Step::Face(who) => {
+                let living = self.living.as_ref().context("no living village")?;
+                let floor = self.footing.as_ref().context("no ground")?;
+                let him = living.parish.folk.get(who);
+                let at = Vec2::from(him.with_context(|| format!("where is {who}?"))?.at);
+                let breast = at.extend(floor.ground_height(at) + 1.3);
+                Understudy::look(&view, breast - view.eye, dt, &mut acts) < 0.02
             }
             Step::Gate(shut) => {
                 let floor = self.footing.as_mut().context("no ground")?;
@@ -457,10 +483,11 @@ fn a_review_is_read_from_a_short_list() {
             { "wheel": -1 }, { "right-click": "Loaf" }, { "until": "Give it back" },
             { "take-off": ["william", "shirt"] }, { "put-on": ["william", "shirt"] },
             { "wound": { "open": { "man": 0, "entry": [0, -0.1, 1.3], "along": [1, 0, 0],
-                "inward": [0, 1, 0], "length": 0.1, "depth": 0.02 } } } ] }"#,
+                "inward": [0, 1, 0], "length": 0.1, "depth": 0.02 } } },
+            { "face": "nicholas" }, { "bring": ["nicholas", [1, 2], [3, 4]] } ] }"#,
     )
     .unwrap();
-    assert_eq!((play.hz, play.steps.len()), (30, 26));
+    assert_eq!((play.hz, play.steps.len()), (30, 28));
     assert!(matches!(
         play.steps[7],
         Step::Lens(Some(Lens::Beside { man: 0, .. }))

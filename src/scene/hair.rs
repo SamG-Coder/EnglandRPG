@@ -189,9 +189,6 @@ pub(crate) fn gather(scene: &mut Scene) {
     };
     for actor in &mut scene.actors {
         actor.pieces.iter_mut().for_each(|p| shift(&mut p.range));
-        if let Some(spare) = &mut actor.spare {
-            shift(&mut spare.vertices);
-        }
         let mut strands = vec![];
         for s in &actor.strands {
             let mut done = 0;
@@ -208,6 +205,8 @@ pub(crate) fn gather(scene: &mut Scene) {
         }
         actor.strands = strands;
     }
+    let rooms = scene.rooms.iter_mut();
+    rooms.for_each(|room| shift(&mut room.vertices));
     hair.iter_mut().for_each(|(_, range)| shift(range));
     scene.hair = Some(Tail {
         vertex: points.tail,

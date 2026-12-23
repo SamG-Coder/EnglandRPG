@@ -1,7 +1,7 @@
 //! The whole path of the blood on two short clothed columns, which stand in
 //! for bodies so that no fitted resident is needed.
 use super::{
-    Effects,
+    Bleeds, Effects,
     atlas::Mail,
     bleed::Cut,
     carry::Bodies,
@@ -15,6 +15,7 @@ use crate::{
     combat::{Make, flesh::Lost, wound::Depths},
     footing::Footing,
     people::{Rigid, Weights},
+    scene::ROOMS,
 };
 use glam::{Mat4, Quat, Vec2, Vec3};
 use std::{
@@ -75,10 +76,8 @@ fn stage(clothed: bool) -> Stage {
         reach: vec![(Vec3::new(0., 0., 1.08), 0.32)],
     };
     // One for every sword there is.
-    Stage::new(
-        [man(), man()],
-        Make::all().iter().map(|_| blade()).collect(),
-    )
+    let men = (0..3).map(|_| Some(man())).collect();
+    Stage::new(men, Make::all().iter().map(|_| blade()).collect())
 }
 
 fn deep(actor: usize, angle: f32, z: f32, vessels: f32) -> Cut {
@@ -148,17 +147,17 @@ impl Room {
     }
 
     /// Both swords hang still in the air.
-    fn swords() -> ([Mat4; 2], [&'static Make; 2]) {
+    fn swords() -> ([Mat4; ROOMS], [&'static Make; ROOMS]) {
         let at = Mat4::from_translation(Vec3::new(0., 1., 1.));
-        ([at; 2], Default::default())
+        ([at; ROOMS], Default::default())
     }
 
     fn pass(&self, stage: &mut Stage, dt: f32) {
         self.wield(stage, Default::default(), dt);
     }
 
-    /// Both men have these swords in the meantime.
-    fn wield(&self, stage: &mut Stage, makes: [&'static Make; 2], dt: f32) {
+    /// They have these swords in the meantime.
+    fn wield(&self, stage: &mut Stage, makes: [&'static Make; ROOMS], dt: f32) {
         stage.advance(
             dt,
             (Self::swords().0, makes),
@@ -167,7 +166,7 @@ impl Room {
                 skin: &Self::skin,
                 floor: &self.floor,
                 below: &|_| (0., self.earth),
-                pressure: [1.; 2],
+                pressure: [1.; ROOMS],
             },
         );
     }
@@ -346,7 +345,7 @@ fn another_sword_is_clean_and_the_books_still_agree() {
     let stained = s.balance();
     assert!(stained.steel > 0.);
     for make in [other, first] {
-        room.wield(&mut s, [first, make], 1. / 60.);
+        room.wield(&mut s, [first, make, first], 1. / 60.);
         let b = s.balance();
         assert!(b.steel == 0. && b.unplaced >= stained.steel, "{b:?}");
         assert!(b.error.abs() < 1e-5 * b.shed + 0.01, "{b:?}");
@@ -370,7 +369,7 @@ fn the_thread_gives_the_same_blood_at_any_picture_rate() {
                 line.clear();
                 assert!(line.shown.drops.iter().all(Option::is_none));
             }
-            line.tell(Event::Room(Box::new(room.floor.clone())));
+            line.tell(Event::Floor(Box::new(room.floor.clone())));
             line.turn(true, false);
             let sent = line.marks.with(|m| std::mem::take(&mut m.pages).len());
             assert!(again || sent == 0, "{sent} pages before the first cut");
@@ -382,7 +381,7 @@ fn the_thread_gives_the_same_blood_at_any_picture_rate() {
                     bodies: room.bodies.clone(),
                     swords,
                     makes,
-                    pressure: [1.; 2],
+                    pressure: [1.; ROOMS],
                     dt: 1. / 120.,
                 })));
                 if tick % each == 0 {
@@ -447,7 +446,7 @@ fn a_stump_is_where_the_way_of_the_blood_ends() {
         skin: &skin,
         floor: &room.floor,
         below: &|_| (0., 0.),
-        pressure: [1.; 2],
+        pressure: [1.; ROOMS],
     };
     for (clothed, vessels) in [(false, 0.012), (true, 0.), (true, 0.012)] {
         let mut s = stage(clothed);
@@ -527,8 +526,17 @@ fn a_restart_keeps_both_clocks_together() {
         let blow = (cut, room.blow(&cut), room.bodies.clone());
         let line = blood.line.as_mut().unwrap().get_mut();
         line.tell(Event::Blow(Box::new(blow)));
+        let (swords, makes) = Room::swords();
+        let man = |i: usize| {
+            Some(Bleeds {
+                frame: frames.get(i)?,
+                sword: swords[i],
+                make: makes[i],
+                flow: 0.1,
+            })
+        };
         for tick in 0..40 {
-            blood.advance(&frames, Room::swords(), [0.1; 2], DT, &room.floor);
+            blood.advance([0, 1, 2].map(man), DT, &room.floor);
             if tick % 15 == 14 && tick / 15 < turns {
                 blood.line.as_mut().unwrap().get_mut().turn(true, false);
             }

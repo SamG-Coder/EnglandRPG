@@ -167,3 +167,19 @@ A raised guard turns towards the side the cut comes from, for either man. Its ei
 He hurries only to strike and to cover himself. After a cut he brings the blade home with two thirds of his strength and still brakes with all of it. At full haste the sword turned in his hand, flung the wrist to its stops and could swing round behind his own head.
 
 In the fighting stance one boot now stays down through every change of direction below a run. A man who began to step while the other boot was still settling used to lift both, sink and fall unhurt.
+
+## In the village
+
+With `--live` everybody who has a body and an anatomy can stand against him. The duel still has two places, and the player has the first. [fight.rs](../../src/viewer/living/fight.rs) gives the second to whoever he faces with a drawn sword: up to 8 m away and up to 52 degrees beside the middle of his view, the nearest first. Somebody with a reason of his own is named in `parish.fight.wants`. He gets the place at once and comes on guard within four metres. The place changes between two pictures, and only while nobody fights. In `whoever_he_faces_stands_against_him` nobody moves by a tenth of a millimetre in that picture, and no joint turns by more than 0.011 rad, at 30, 60 and 144 pictures a second.
+
+What a man has suffered is his: wounds, blood, strength, his sword and what has become of it. He takes all of it along when somebody else has the place, and goes on bleeding. Nobody dies on his feet there, because nothing would let him fall. On the card a man who is hurt needs a room for the opened flesh, for the blood on his skin, linen, wool and leather, and for the stains on his blade. There are three (`scene::ROOMS`), one for the player and two for others. The nearest have them, and only somebody unmarked or out of sight loses his.
+
+**Giving up.** [mercy.rs](../../src/combat/mercy.rs) is the same for both. The player holds `Z` for half a second. He lets the blade sink, holds it away from him, looks at it, opens his hand and shows both hands beside his shoulders. The sword falls after 0.97 s and lies 41 to 47 cm from his feet, with three swords and three pairs of statures. His empty hand is up after 1.0 s and the other one after 1.7 s, and the wrist never bends more than 17 degrees while he holds the sword. The other man holds back a cut that is on its way and begins none while the blade sinks. He lowers his guard when he sees both hands, and puts his sword away. Then the hands come down. As long as the sword has not fallen a tap of `Z` takes it all back. Afterwards he has to bend down for it.
+
+A neighbour gives up when the player stands on guard within 2.8 m of him and he has no sword, less than 62% of his strength, or a fifth of his blood gone. The player lowers his guard by himself 1.4 s later. These limits are C.
+
+**Hunger.** What he has eaten and slept counts here too ([body.rs](../../src/parish/body.rs)). Of the first hours he feels nothing. Fourteen hours after a full meal and twenty hours after a full night he has 64% of his strength, and a quick cut from above goes 64 mm deep instead of 104 mm (`combat_a_hungry_man_cuts_less_deep`).
+
+Where a fight is only a fight none of this happens. In the village `parish.fight.news` says for one picture who struck, wounded, disarmed, felled or killed whom and who gave up, and `gave_up` holds everybody whose arms are still on the ground or whose hands are up. The law reads both.
+
+The tests are in [combat/tests/mercy.rs](../../src/combat/tests/mercy.rs), [combat/tests/places.rs](../../src/combat/tests/places.rs) and [living/fight/tests.rs](../../src/viewer/living/fight/tests.rs). Only one man fights at a time so far. Others stand by, a blade goes through them, and a man who is hurt does not limp once somebody else has his place.

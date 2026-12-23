@@ -1,8 +1,8 @@
-//! The swords of the two who fight. Each is one part of steel and one for the
-//! grip for either man. Both use the same vertices and charts, each with its
-//! own transform.
+//! The swords of those who can fight. Each is one part of steel and one for
+//! the grip for every one of them. All use the same vertices and charts, each
+//! with its own transform.
 use super::{
-    Capacity, FIGHTERS, Kind, Part, Scene, Vertex, map_address,
+    Capacity, Kind, Part, Scene, Vertex, map_address,
     objects::{self, Surface},
     resident,
 };
@@ -18,7 +18,8 @@ pub(super) struct Rack(Vec<(&'static Make, Vec<Surface>)>);
 
 impl Rack {
     /// Every fight has the first. Where they can be changed it has them all.
-    pub fn open(all: bool, capacity: &mut Capacity) -> Result<Self> {
+    /// So many `men` can have one in their hands.
+    pub fn open(all: bool, men: usize, capacity: &mut Capacity) -> Result<Self> {
         let makes = Make::all();
         let makes = if all { makes } else { &makes[..1] };
         let mut rack = Vec::with_capacity(makes.len());
@@ -32,7 +33,7 @@ impl Rack {
             );
             for it in &surfaces {
                 capacity.vertices += it.vertices.len();
-                capacity.indices += it.indices.len() * FIGHTERS;
+                capacity.indices += it.indices.len() * men;
                 capacity.map_words = capacity.map_words.next_multiple_of(16) + it.chart.len();
             }
             rack.push((make, surfaces));
@@ -42,7 +43,8 @@ impl Rack {
         Ok(Self(rack))
     }
 
-    pub fn append(self, scene: &mut Scene) -> Result<()> {
+    /// `men` are those who can have one in their hands.
+    pub fn append(self, scene: &mut Scene, men: &[usize]) -> Result<()> {
         for (make, surfaces) in self.0 {
             for mut it in surfaces {
                 let address = resident::place(&mut scene.maps, &it.chart)?;
@@ -52,7 +54,7 @@ impl Rack {
                 }
                 it.indices.iter_mut().for_each(|i| *i += start);
                 scene.vertices.append(&mut it.vertices);
-                for actor in 0..FIGHTERS {
+                for &actor in men {
                     let name = format!("Sword | {actor} | {} | {}", make.id, it.layer.name());
                     let first = scene.indices.len() / 3;
                     let mut part = Part::new(&name, first, it.indices.len() / 3, Kind::Equipment);

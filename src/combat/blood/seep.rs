@@ -9,6 +9,7 @@ use super::{
 use crate::{
     combat::flesh::Lost,
     people::{Rigid, Weights},
+    scene::ROOMS,
 };
 use glam::Vec3;
 use std::sync::Arc;
@@ -93,7 +94,8 @@ struct Half {
 }
 
 pub(super) struct Seep {
-    halves: [Half; 2],
+    /// One for the clothes in each room.
+    halves: [Half; ROOMS],
     /// Number of the place of each brick, for each garment.
     known: Vec<Vec<u16>>,
     /// Node number plus one for each cell, and how full each cell is.
@@ -112,7 +114,7 @@ pub(super) struct Hang<'a> {
     /// Joint weights at a place on the skin of one man.
     pub skin: &'a dyn Fn(usize, Vec3) -> Weights,
     /// What each of them has lost.
-    pub lost: &'a [Vec<Lost>; 2],
+    pub lost: &'a [Vec<Lost>; ROOMS],
 }
 
 impl Hang<'_> {
@@ -163,13 +165,13 @@ pub(super) fn press(p: Vec3, per: f32) -> f32 {
 
 impl Seep {
     pub fn new(cells: usize, bricks: impl Iterator<Item = usize>) -> Self {
-        let half = || Half {
+        let half = |_| Half {
             nodes: Vec::with_capacity(NODES),
             links: Vec::with_capacity(LINKS),
             places: Vec::with_capacity(2048),
         };
         Self {
-            halves: [half(), half()],
+            halves: std::array::from_fn(half),
             known: bricks.map(|n| vec![UNKNOWN; n]).collect(),
             node: vec![0; cells],
             full: vec![0.; cells],
@@ -181,22 +183,33 @@ impl Seep {
     }
 
     pub fn clear(&mut self) {
-        for half in &mut self.halves {
-            for n in &half.nodes {
-                self.node[n.cell as usize] = 0;
-                self.full[n.cell as usize] = 0.;
-                for l in &half.links[n.first as usize..][..n.count as usize] {
-                    self.full[l.to as usize] = 0.;
-                }
-            }
-            for p in &half.places {
-                self.known[p.coat as usize][p.brick as usize] = UNKNOWN;
-            }
-            half.nodes.clear();
-            half.links.clear();
-            half.places.clear();
+        for actor in 0..ROOMS {
+            self.forget(actor);
         }
         self.turn = 0;
+    }
+
+    /// Nothing moves in these clothes any more.
+    pub fn forget(&mut self, actor: usize) {
+        let half = &mut self.halves[actor];
+        for n in &half.nodes {
+            self.node[n.cell as usize] = 0;
+            self.full[n.cell as usize] = 0.;
+            for l in &half.links[n.first as usize..][..n.count as usize] {
+                self.full[l.to as usize] = 0.;
+            }
+        }
+        for p in &half.places {
+            self.known[p.coat as usize][p.brick as usize] = UNKNOWN;
+        }
+        half.nodes.clear();
+        half.links.clear();
+        half.places.clear();
+    }
+
+    /// Another garment is in the place of this one, and nothing moves in it.
+    pub fn change(&mut self, coat: usize, bricks: usize) {
+        self.known[coat] = vec![UNKNOWN; bricks];
     }
 
     /// A limb of this body has come off. The garments now end where `off`

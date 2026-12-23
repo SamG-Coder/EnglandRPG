@@ -1,21 +1,25 @@
 //! Where a patch of a body or a blade is now, and how that place moves.
-use crate::people::{Frame, JOINTS, Rigid, Weights};
+use crate::{
+    people::{Frame, JOINTS, Rigid, Weights},
+    scene::ROOMS,
+};
 use glam::{Mat4, Quat, Vec3};
 
 pub(super) const G: Vec3 = Vec3::new(0., 0., -9.80665);
 
-/// Both bodies at one instant, blended in the same way as the picture.
+/// The body in each room at one instant, blended in the same way as the
+/// picture.
 #[derive(Clone)]
 pub(super) struct Bodies {
-    pub palettes: [[[[f32; 4]; 2]; JOINTS]; 2],
-    pub roots: [Rigid; 2],
+    pub palettes: [[[[f32; 4]; 2]; JOINTS]; ROOMS],
+    pub roots: [Rigid; ROOMS],
 }
 
 impl Default for Bodies {
     fn default() -> Self {
         Self {
-            palettes: [[Rigid::ID.dual(); JOINTS]; 2],
-            roots: [Rigid::ID; 2],
+            palettes: [[Rigid::ID.dual(); JOINTS]; ROOMS],
+            roots: [Rigid::ID; ROOMS],
         }
     }
 }

@@ -304,8 +304,9 @@ impl Outfit {
         })
     }
 
-    /// The `manner` sets him apart from others who are just as tall.
-    pub(super) fn append(self, scene: &mut Scene, manner: u32) -> Result<()> {
+    /// The `manner` sets him apart from others who are just as tall. With
+    /// `flesh` a blade can open him.
+    pub(super) fn append(self, scene: &mut Scene, manner: u32, flesh: bool) -> Result<()> {
         let placement = Mat4::from_rotation_translation(self.rotation, self.origin);
         let items = self.items.iter().enumerate();
         let mut actor = self.motion.map(|mut walk| {
@@ -314,7 +315,7 @@ impl Outfit {
                 walk: std::sync::Arc::new(walk),
                 pieces: vec![],
                 rotation: self.rotation,
-                spare: None,
+                flesh,
                 items: items.clone().map(|(_, a)| a.item.asset.clone()).collect(),
                 dress: (items.filter(|(_, a)| a.item.worn))
                     .map(|(bit, _)| 1 << bit)

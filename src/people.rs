@@ -25,6 +25,7 @@ mod skeleton;
 mod stance;
 mod stride;
 pub(crate) use stance::{Sole, Stance};
+mod plea;
 mod poise;
 pub(crate) use poise::Strain;
 pub(crate) mod sword;
@@ -167,7 +168,8 @@ pub(crate) struct Actor {
     pub walk: std::sync::Arc<Walk>,
     pub pieces: Vec<Piece>,
     pub rotation: Quat,
-    pub spare: Option<Spare>,
+    /// A blade can open him. `Scene::rooms` has the place for what it bares.
+    pub flesh: bool,
     /// His fitted items by name, and which of them he wears at the start.
     pub items: Vec<String>,
     pub dress: u32,

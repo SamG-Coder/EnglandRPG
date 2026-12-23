@@ -41,7 +41,7 @@ impl Openings {
 
 /// Where the faces of each part begin, and who has room for wounds.
 pub(super) struct Layout {
-    pub spares: Vec<Option<Spare>>,
+    pub rooms: Vec<Spare>,
     pub first: Vec<u32>,
 }
 
@@ -147,9 +147,14 @@ impl World {
             if n != 0 {
                 order(q);
             }
-            let spare = self.layout.spares[edit.actor]
-                .as_ref()
-                .context("no room to open this body")?;
+            let spare = self.layout.rooms.get(edit.room);
+            let spare = spare.context("no room to open this body")?;
+            // Whoever had the room before has left nothing in it.
+            let last = self.owners[spare.parts.start];
+            if last != edit.actor {
+                self.skin[last].leave(edit.room);
+                self.owners[spare.parts.clone()].fill(edit.actor);
+            }
             changes.actors |= 1 << edit.actor;
             if edit.reset {
                 for part in spare.parts.clone() {

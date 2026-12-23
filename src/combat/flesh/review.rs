@@ -93,7 +93,7 @@ impl Duel {
         match *event {
             Event::Open { man, .. } => {
                 let wound = event.wound(&self.fighters[man].walk).unwrap();
-                self.flesh.send(super::Job::Open(man, wound));
+                self.flesh.inflict(man, super::Job::Open(man, wound));
             }
             Event::Sever {
                 man,

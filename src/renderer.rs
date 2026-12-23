@@ -3,7 +3,7 @@ use crate::{
     clock,
     gpu::{Buffer, Gpu, Queue, Usage},
     motion::{Kind, Part, Pose, Time},
-    scene::{Camera, Scene},
+    scene::{AT_FIRST, Camera, ROOMS, Scene},
 };
 use anyhow::{Result, ensure};
 use ash::{
@@ -128,7 +128,7 @@ struct Frame {
     landscape: Vec4,
     soles: [Vec4; 2],
     blood: UVec4,
-    crowns: [Vec4; 2],
+    crowns: [Vec4; ROOMS],
     sight: [Vec4; 2],
     carried: UVec4,
     torches: [fire::Torch; fire::CARRIED],
@@ -163,13 +163,10 @@ impl Transform {
                 | Kind::Head
         ) as u32;
         let skin = (p.kind == Kind::Skinned) as u32;
-        let group = match p.kind {
-            // Blood on somebody who does not fight has nowhere to be kept.
-            Kind::Skinned | Kind::Head if p.actor >= crate::scene::FIGHTERS => 5,
-            Kind::Skinned | Kind::Head => 1 + p.actor as u32,
-            Kind::Equipment => 3 + p.actor as u32,
-            Kind::Droplet => 7,
-            _ => 0,
+        // What a blade has laid bare always belongs to the same room.
+        let group = match p.spare {
+            true => 1 + p.actor as u32,
+            false => stains::group(p.kind, p.actor, AT_FIRST),
         };
         Self {
             current: p.placement,
@@ -880,7 +877,7 @@ impl Renderer {
             surveyed: false,
             count_probes: false,
             listener: None,
-            stains: s.armed().then(|| stains::Stains::new(g)).transpose()?,
+            stains: s.armed().then(|| stains::Stains::new(g, s)).transpose()?,
             sky,
             terrain,
             old_wind: 0.,
@@ -1155,6 +1152,10 @@ impl Renderer {
         };
         // Settle where the last positions are before the frame names it.
         let reposed = self.world.turn_over(&self.pose, self.loaded.wind);
+        let (blood, housed) = match &mut self.stains {
+            Some(stains) => (stains.collect(self.pose.marks.as_ref())?, stains.rooms),
+            None => (UVec4::ZERO, AT_FIRST),
+        };
         let mut frame = Frame {
             landscape: self.terrain.transform,
             listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
@@ -1165,14 +1166,12 @@ impl Renderer {
             sight: (self.mark).map_or([Vec4::ZERO; 2], |mark| {
                 crate::legend::sight(mark, self.camera, f.output)
             }),
-            crowns: std::array::from_fn(|k| {
-                let up = self.pose.actors.get(k).map(crate::people::Frame::crown);
+            crowns: housed.map(|who| {
+                let man = who.and_then(|who| self.pose.actors.get(who));
+                let up = man.map(crate::people::Frame::crown);
                 up.unwrap_or(glam::Vec3::Z).extend(0.)
             }),
-            blood: match &self.stains {
-                Some(stains) => stains.collect(self.pose.marks.as_ref())?,
-                None => UVec4::ZERO,
-            },
+            blood,
             storm: Vec4::new(weather.deck, weather.rate, weather.wetness, weather.time),
             fall: Vec4::new(
                 weather.drift,
@@ -1286,7 +1285,8 @@ impl Renderer {
         let wind_dirty = self.pose.wind != self.loaded.wind || self.old_wind != self.loaded.wind;
         let update = moving || wind_dirty || reposed || self.world.busy();
         let dynamic = &mut self.objects[..self.pose.transforms.len()];
-        if moving || dynamic.iter().any(|p| p.previous != p.current) {
+        let settled = (self.stains.as_mut()).is_some_and(|stains| stains.settle(dynamic));
+        if moving || settled || dynamic.iter().any(|p| p.previous != p.current) {
             for (p, &mat) in dynamic.iter_mut().zip(&self.pose.transforms) {
                 p.previous = p.current;
                 p.current = mat;

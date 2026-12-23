@@ -5,11 +5,10 @@
 //! the screen tells him what others know. He sees and hears it from them.
 use super::*;
 use crate::{
-    combat::Harm,
     footing::EYE,
     parish::{
-        Asked, At, DAY, Deed, HIM, Moment, Rounds, SHOUT, TALK, Wants, What, close, constable,
-        money::written, neighbour,
+        Asked, At, DAY, Deed, Did, HIM, Moment, News, Rounds, SHOUT, TALK, Wants, What, close,
+        constable, money::written, neighbour,
     },
 };
 use glam::Vec2;
@@ -97,8 +96,6 @@ pub(super) struct Law {
     lines: VecDeque<Said>,
     /// Seconds until the last line is over.
     speaks: f32,
-    /// What the other man had taken from him in the last picture.
-    harm: Harm,
     led: Option<Led>,
 }
 
@@ -122,15 +119,20 @@ fn is_village(at: Vec2) -> bool {
             .any(|it| near(LIVES)(it.at))
 }
 
-/// What the player has done to him between two pictures, the worst of it.
-fn done(last: Harm, now: Harm) -> Option<What> {
-    if now.dead && !last.dead {
-        Some(What::Killed)
-    } else if now.wounds > last.wounds {
-        Some(What::Wounded)
-    } else {
-        (now.blows > last.blows).then_some(What::Struck)
+/// What the player has done to others, the worst of it to each.
+fn done(news: &[News]) -> BTreeMap<String, What> {
+    let mut all = BTreeMap::new();
+    for it in news.iter().filter(|it| it.by == HIM) {
+        let what = match it.did {
+            Did::Struck => What::Struck,
+            Did::Wounded => What::Wounded,
+            Did::Killed => What::Killed,
+            Did::Disarmed | Did::Felled | Did::GaveUp => continue,
+        };
+        let worst = all.entry(it.to.clone()).or_insert(what);
+        *worst = what.max(*worst);
     }
+    all
 }
 
 impl System for Law {
@@ -185,7 +187,7 @@ impl System for Law {
         }
         self.since += now.dt;
         self.blade(now);
-        self.blows(now);
+        Self::blows(now);
         let deeds = now.parish.deeds.len();
         if self.led.is_none() && (self.rest <= 0. || deeds != self.deeds) {
             if deeds > self.deeds {
@@ -309,24 +311,19 @@ impl Law {
         }
     }
 
-    /// He has struck the other man, or worse.
-    fn blows(&mut self, now: &mut Now) {
-        let Some(harm) = now.bout.as_ref().map(|bout| bout.duel.harm()) else {
-            return;
-        };
-        let last = std::mem::replace(&mut self.harm, harm);
-        let Some(what) = done(last, harm) else {
-            return;
-        };
-        let to = now.cast.get(1).cloned();
+    /// He has struck somebody, or worse.
+    fn blows(now: &mut Now) {
         let time = now.parish.now;
-        let same = |it: &Deed| {
-            it.what == what && it.to == to && it.is_open() && time.since(it.when) < SAME
-        };
-        if !now.parish.deeds.iter().any(same) {
-            let kind = now.parish.man.sword.as_ref().map(|it| it.kind.clone());
-            let at = now.view.eye - EYE * Vec3::Z;
-            (now.parish).did(what, to.as_deref(), kind.as_deref(), at);
+        for (to, what) in done(&now.parish.fight.news) {
+            let same = |it: &Deed| {
+                let him = it.what == what && it.to.as_ref() == Some(&to);
+                him && it.is_open() && time.since(it.when) < SAME
+            };
+            if !now.parish.deeds.iter().any(same) {
+                let kind = now.parish.man.sword.as_ref().map(|it| it.kind.clone());
+                let at = now.view.eye - EYE * Vec3::Z;
+                (now.parish).did(what, Some(&to), kind.as_deref(), at);
+            }
         }
     }
 

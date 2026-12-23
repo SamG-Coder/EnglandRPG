@@ -16,6 +16,7 @@ use std::path::PathBuf;
 mod debt;
 mod dress;
 mod eat;
+mod fight;
 mod folk;
 mod hands;
 mod home;
@@ -220,6 +221,7 @@ impl Around<'_> {
 #[derive(Default)]
 struct Systems {
     folk: folk::Folk,
+    fight: fight::Fight,
     hours: hours::Hours,
     rest: rest::Rest,
     dress: dress::Dress,
@@ -234,9 +236,10 @@ struct Systems {
 }
 
 impl Systems {
-    fn all(&self) -> [&dyn System; 12] {
+    fn all(&self) -> [&dyn System; 13] {
         [
             &self.folk,
+            &self.fight,
             &self.hours,
             &self.rest,
             &self.dress,
@@ -251,9 +254,10 @@ impl Systems {
         ]
     }
 
-    fn all_mut(&mut self) -> [&mut dyn System; 12] {
+    fn all_mut(&mut self) -> [&mut dyn System; 13] {
         [
             &mut self.folk,
+            &mut self.fight,
             &mut self.hours,
             &mut self.rest,
             &mut self.dress,
@@ -606,6 +610,7 @@ impl Living {
     pub fn carried_home(&mut self) {
         self.pass_unseen(MORNING, true);
         self.parish.man.drawn = false;
+        self.parish.fight = Default::default();
         self.passage = None;
     }
 

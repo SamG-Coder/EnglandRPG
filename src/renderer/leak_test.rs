@@ -52,6 +52,7 @@ fn chamber(center: Vec3) -> Result<Scene> {
         actors: Vec::new(),
         layers: Default::default(),
         objects: vec![],
+        rooms: vec![],
         landscape: None,
         hair: None,
         camera,

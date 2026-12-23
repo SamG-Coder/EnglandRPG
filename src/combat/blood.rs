@@ -27,23 +27,33 @@ pub(crate) use atlas::Marks;
 pub(crate) use rehearsal::Pass;
 
 use super::{Footing, Frame, Make, Pose, STOWED, Walk, flesh::Lost, wound::Hit};
-use crate::people::{Region, Weights, weights};
+use crate::{
+    people::{Region, Weights, weights},
+    scene::ROOMS,
+};
 use anyhow::Result;
 use bleed::Cut;
 use carry::Bodies;
 use glam::{Mat4, Vec3};
 use stage::{Blow, Man, Stage};
-use std::{cell::RefCell, path::Path, sync::Arc};
+use std::{
+    cell::RefCell,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 use worker::{Event, Line, Tick};
 
 /// Without the fitted surfaces, as in tests of the fight alone, nobody
-/// bleeds. Before the first cut there is nothing to do.
+/// bleeds. Before the first cut there is nothing to do. Those who can bleed
+/// at one time are told apart by their rooms.
 #[derive(Default)]
 pub(super) struct Effects {
     line: Option<RefCell<Line>>,
     bodies: Bodies,
     /// Strongest flow of each body so far. Its share is the pressure left.
-    peak: [f32; 2],
+    peak: [f32; ROOMS],
+    /// Somebody else has had a room since the start.
+    entered: bool,
     /// Seconds since the men were made, as the thread counts them.
     clock: f64,
     /// Somebody has been cut in this encounter, and the thread has the
@@ -52,41 +62,65 @@ pub(super) struct Effects {
     placed: bool,
 }
 
+/// One of those who can bleed, at one step of the fight.
+#[derive(Clone, Copy)]
+pub(super) struct Bleeds<'a> {
+    pub frame: &'a Frame,
+    pub sword: Mat4,
+    pub make: &'static Make,
+    /// How fast he loses blood.
+    pub flow: f32,
+}
+
 fn skin(walks: Vec<Arc<Walk>>) -> impl Fn(usize, Vec3) -> Weights {
     move |actor, p| weights(p, &walks[actor], Region::Body, None)
 }
 
-fn read(
-    paths: &[std::path::PathBuf; 2],
-    walks: &[Arc<Walk>],
-    makes: &'static [Make],
-) -> Result<Stage> {
-    let man = |i: usize| -> Result<Man> {
-        let sheets = load::resident(&paths[i])?;
-        let joint = |p| weights(p, &walks[i], Region::Body, None).dominant();
+fn read(paths: &[Option<PathBuf>], walks: &[Arc<Walk>], makes: &'static [Make]) -> Result<Stage> {
+    let man = |(path, walk): (&PathBuf, &Walk)| -> Result<Man> {
+        let sheets = load::resident(path)?;
+        let joint = |p| weights(p, walk, Region::Body, None).dominant();
         let reach = load::reach(&sheets[0], joint);
         Ok(Man {
             sheets: sheets.map(Arc::new),
             reach,
         })
     };
-    let (a, b) = rayon_core::join(|| man(0), || man(1));
+    let mut men: Vec<_> = paths.iter().map(|_| None).collect();
+    rayon_core::scope(|scope| {
+        for ((slot, path), walk) in men.iter_mut().zip(paths).zip(walks) {
+            let Some(path) = path else { continue };
+            scope.spawn(move |_| *slot = Some(man((path, walk))));
+        }
+    });
+    let men = men.into_iter().map(Option::transpose);
+    let men = men.collect::<Result<_>>()?;
     let blade = |make: &Make| Ok(Arc::new(load::sword(make)?));
     let rack = makes.iter().map(blade).collect::<Result<_>>()?;
-    Ok(Stage::new([a?, b?], rack))
+    Ok(Stage::new(men, rack))
 }
 
 impl Effects {
-    /// Start to read the skin and clothes of both fitted men, and every sword
-    /// that they could have.
-    pub fn prepare(paths: [&Path; 2], walks: [Arc<Walk>; 2], makes: &'static [Make]) -> Self {
-        let paths = paths.map(Path::to_path_buf);
-        let (walks, copy) = (walks.to_vec(), walks.to_vec());
+    /// Start to read the skin and clothes of everybody who can bleed, and
+    /// every sword that they could have. Whoever cannot has no path.
+    pub fn prepare(paths: &[Option<&Path>], walks: Vec<Arc<Walk>>, makes: &'static [Make]) -> Self {
+        let paths: Vec<_> = paths.iter().map(|it| it.map(Path::to_path_buf)).collect();
+        let copy = walks.clone();
         let line = Line::open(move || read(&paths, &walks, makes), skin(copy))
             .inspect_err(|e| eprintln!("No blood without a thread to move it: {e}"));
         Self {
             line: line.ok().map(RefCell::new),
             ..Default::default()
+        }
+    }
+
+    /// The room belongs to this man from now on. What lies on him and what
+    /// lay on the one before is kept for each of them.
+    pub fn enter(&mut self, room: usize, man: usize) {
+        self.peak[room] = 0.;
+        self.entered = true;
+        if let Some(line) = &mut self.line {
+            line.get_mut().tell(Event::Enter(room, man));
         }
     }
 
@@ -99,18 +133,19 @@ impl Effects {
         }
     }
 
-    /// Clean both men, their swords and the ground for another encounter.
+    /// Clean everybody, their swords and the ground for another encounter. The
+    /// first two have their rooms again.
     pub fn reset(&mut self) {
         if let Some(line) = &mut self.line
-            && self.stained
+            && (self.stained || self.entered)
         {
             let line = line.get_mut();
             line.clear();
             // What was not begun yet never counts on that side.
             self.clock = line.shown.clock;
         }
-        self.peak = [0.; 2];
-        (self.stained, self.placed) = (false, false);
+        self.peak = [0.; ROOMS];
+        (self.stained, self.placed, self.entered) = (false, false, false);
     }
 
     /// One stroke has met the body of `target`, which stands as in `frame`.
@@ -160,38 +195,35 @@ impl Effects {
         }
     }
 
-    /// Let `dt` seconds pass. `flow` is how fast each body loses blood.
-    pub fn advance(
-        &mut self,
-        frames: &[Frame; 2],
-        (swords, makes): ([Mat4; 2], [&'static Make; 2]),
-        flow: [f32; 2],
-        dt: f32,
-        floor: &Footing,
-    ) {
-        for (peak, flow) in self.peak.iter_mut().zip(flow) {
-            *peak = peak.max(flow);
+    /// Let `dt` seconds pass for whoever is in each room.
+    pub fn advance(&mut self, men: [Option<Bleeds>; ROOMS], dt: f32, floor: &Footing) {
+        for (peak, man) in self.peak.iter_mut().zip(&men) {
+            *peak = peak.max(man.as_ref().map_or(0., |man| man.flow));
         }
         let Some(line) = self.line.as_mut().filter(|_| self.stained) else {
             return;
         };
         let line = line.get_mut();
         if !std::mem::replace(&mut self.placed, true) {
-            line.tell(Event::Room(Box::new(floor.clone())));
+            line.tell(Event::Floor(Box::new(floor.clone())));
         }
-        for (actor, frame) in frames.iter().enumerate() {
-            self.bodies.set(actor, frame);
+        for (room, man) in men.iter().enumerate() {
+            if let Some(man) = man {
+                self.bodies.set(room, man.frame);
+            }
         }
-        let left = |i: usize| match self.peak[i] {
-            0. => 1.,
-            peak => flow[i] / peak,
-        };
+        let mut pressure = [1.; ROOMS];
+        for ((left, man), peak) in pressure.iter_mut().zip(&men).zip(self.peak) {
+            if let Some(man) = man.as_ref().filter(|_| peak != 0.) {
+                *left = man.flow / peak;
+            }
+        }
         self.clock += f64::from(dt);
         line.tell(Event::Tick(Box::new(Tick {
             bodies: self.bodies.clone(),
-            swords,
-            makes,
-            pressure: [left(0), left(1)],
+            swords: men.map(|man| man.map_or(STOWED.matrix(), |man| man.sword)),
+            makes: men.map(|man| man.map_or_else(Default::default, |man| man.make)),
+            pressure,
             dt,
         })));
     }

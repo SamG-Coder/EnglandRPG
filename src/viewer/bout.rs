@@ -9,7 +9,7 @@ use super::{
 };
 use crate::{
     bread::{Errand, Load},
-    combat::{Duel, Mark, Moment, RATE, STEP},
+    combat::{Duel, Mark, Moment, RATE, STEP, Stand},
     gate::Gate,
     motion::Pose,
     people::{Frame, Rigid},
@@ -21,7 +21,7 @@ use std::{
     collections::VecDeque,
     time::{Duration, Instant},
 };
-use winit::event::ElementState;
+use winit::{event::ElementState, keyboard::KeyCode};
 
 #[cfg(test)]
 mod tests;
@@ -147,6 +147,16 @@ impl Bout {
     pub fn set_down(&mut self, eye: Vec3, look: Vec2, floor: &Footing) -> Frame {
         self.stages = None;
         self.duel.set_down(eye, look, floor)
+    }
+
+    /// Another man stands against him from the next picture on, just where he
+    /// is. The one before comes back.
+    pub fn face(&mut self, man: usize, stand: Stand) -> Option<Stand> {
+        let last = self.duel.face(man, stand)?;
+        for stage in self.stages.iter_mut().flatten() {
+            self.duel.renew(&mut stage.moment);
+        }
+        Some(last)
     }
 
     /// Something about him has changed while nothing moves. The next picture
@@ -371,6 +381,7 @@ impl Bout {
             self.acts.pop_front();
             self.take(act, lead);
         }
+        self.duel.hold_key(self.input.holds(KeyCode::KeyZ), dt);
         let World {
             player,
             floor,

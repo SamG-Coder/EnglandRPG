@@ -80,6 +80,7 @@ It is built first and kept small.
 - **What people say.** [`words.json`](../../assets/life/words.json) holds the lines for whoever is spoken to: by what he does, where he goes, the hour, the day and the weather, and where somebody else is to be found. Some lines belong to one man alone. `Now::tell` shows a line with his name, and nobody says the same one twice in a row.
 - **Questions about people.** The parish answers them: `near`, `awake`, `at_work`, `at_home`, `who_sees` and `who_hears`. Whoever speaks to a man, or makes him notice that something is wrong, uses `call`. He stops, turns round and minds it for as long as the call says.
 - **Deeds.** [`deeds.rs`](../../src/parish/deeds.rs) keeps what he has done to others: what, to whom, where and when. Each deed says who knows of it, since when, and whether he saw it, heard a cry or was told, and by whom. News goes no faster than somebody walks. Whoever has only heard the cry comes and looks, even if it is over by then, because he cannot know that. The constable keeps a sword that he has taken until somebody answers for the player, and that is somebody for whom he has worked. `did` adds a deed. `sought` says that somebody is after him and close, so that no system lets him sleep or wait.
+- **Fights.** `parish.fight` says who stands against the player, who has laid down his arms, and for one picture who has struck, wounded, disarmed, felled or killed whom. Whoever has a reason to come at the player is named in `wants`. How somebody fights and gives up is in the [handbook of the fight](../../tools/combat/README.md#in-the-village).
 - **Errands.** Whoever is needed elsewhere gets an entry in `errands`: a point, how near he goes and how fast. The people system leads him there by the same ways as always, also when the point moves. When the entry is gone he goes back to his day.
 - [`--live CAST.json`](../running.md#the-living-village) starts it. The cast names the fitted men and who they are.
 - [`src/viewer/living/review.rs`](../../src/viewer/living/review.rs) plays the mode from a list, with the same keys and the same mouse as a player, and keeps pictures.
@@ -89,7 +90,7 @@ It is built first and kept small.
 | `X` | Use, take, sit, lie down, buy, say yes |
 | `N` | Say no |
 | `I` | Pack, clothes and purse |
-| `Z` | Draw the sword or put it away |
+| `Z` | Draw the sword or put it away. Held for half a second: lay it down and give up |
 | `L` | Take the torch or put it away |
 | `T` | Wait |
 
@@ -137,7 +138,7 @@ As of 23 December 2026. What stands in the second column can be played with `--l
 | Trade | Pack page, purse, stock, buying, selling and mending, credit and debts, wages, a chest at home, bread every morning, things on the ground | |
 | Men | The constable, with grey temples and the lines of his age | Grave, hayward, farmer, two men of the lord, a hood |
 | Law | Taking what is somebody's, a blade drawn among houses, blows and wounds, and who knows of them. The owner asks for his own, people shout for help, and the constable takes the sword or the man | The watch at night, the barn, resisting, the court |
-| Fight | | A fight with whoever he faces, giving up, then two at once |
+| Fight | Whoever he faces can fight him, with his own sword, wounds and blood. Both sides can give up | Two at once, bystanders who step in or run, peace afterwards |
 | Whole | | Not begun |
 
 ## How the pieces come together

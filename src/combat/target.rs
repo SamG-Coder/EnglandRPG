@@ -143,7 +143,8 @@ impl Duel {
     /// Lock on or let go. At peace he also goes on guard, if there is a man
     /// before him.
     pub(crate) fn switch(&mut self) {
-        if self.truce.is_some() {
+        // In the village his sword may be at his side.
+        if self.truce.is_some() && !self.armed() {
             return;
         }
         if self.alert.on {
@@ -163,7 +164,7 @@ impl Duel {
         let at = self.rival.eye;
         let apart = man.last.as_ref()?.root.truncate().distance(at.truncate());
         let up = !man.response.down() && !other.response.down();
-        let fights = self.alert.on && self.truce.is_none();
+        let fights = self.alert.on && !self.at_truce();
         (fights && self.target.locked && up && apart < LOSE).then_some(at)
     }
 

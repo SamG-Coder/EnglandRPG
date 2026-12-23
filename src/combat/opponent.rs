@@ -1,7 +1,7 @@
 //! A readable sparring partner. He sees a stroke a moment late, answers with
 //! the same gestures and limits as the player, and keeps out of reach once
 //! he is hurt or has lost his sword. Nothing here awards a hit or a parry.
-use super::Fighter;
+use super::{Fighter, Stand};
 use crate::{
     footing::{EYE, Footing},
     people::{Frame, Locomotion, Walk},
@@ -18,6 +18,18 @@ const PATIENCE: f32 = 1.2;
 /// stays on guard after that. Then he lets a man go who has turned away.
 const MENACE: f32 = 4.;
 const WATCH: f32 = 4.;
+/// Once one of them has given up he is sure of it sooner.
+const SURE: f32 = 2.5;
+/// He gives up when the player stands before him with a raised sword, not
+/// farther away than so many metres, and he himself has none, or so little
+/// strength left, or has lost so much of his blood. He knows it after so many
+/// seconds. C
+const PRESSED: f32 = 2.8;
+const WEAK: f32 = 0.62;
+const PALE: f32 = 0.2;
+const KNOWS: f32 = 0.45;
+/// Then he steps back until he is so far away.
+const CLEAR: f32 = 2.5;
 
 /// Where he knows to draw his sword to, on his own screen.
 const STROKES: [Vec2; 7] = [
@@ -44,8 +56,14 @@ pub(super) struct Opponent {
     pub side: Option<Vec2>,
     /// Whom he has to pass there beside the player.
     pub others: Vec<Body>,
-    /// Seconds since he last had a reason to be.
+    /// He does not strike at a man without a sword in his hand. When the
+    /// other one's blade sinks before him he waits to see what is meant.
+    pub spares: bool,
+    pub waits: bool,
+    /// Seconds since he last had a reason to be on guard, and for how long he
+    /// has seen that he cannot win.
     quiet: f32,
+    despair: f32,
     wounds: u32,
     /// Seconds until he may strike, or until he lets a drawn stroke go.
     wait: f32,
@@ -90,7 +108,10 @@ impl Opponent {
             course: None,
             side: None,
             others: vec![],
+            spares: false,
+            waits: false,
             quiet: 0.,
+            despair: 0.,
             wounds: 0,
             wait: 1.65,
             winding: false,
@@ -114,10 +135,39 @@ impl Opponent {
         self.gait.step(rig, feet, 0., ground).frame
     }
 
-    /// Have him fight from the start, or wait until he is challenged.
-    #[cfg(test)]
+    /// The `next` man is in his place and goes on as he stood. The one before
+    /// goes on elsewhere from this pose.
+    pub fn change(&mut self, stand: Stand, [next, last]: [&Fighter; 2], frame: Frame) -> Stand {
+        let after = Self {
+            gait: stand.gait,
+            course: stand.course,
+            side: Some(stand.side),
+            skill: self.skill,
+            dice: self.dice,
+            ready: false,
+            wounds: next.response.wounds,
+            parries: next.parries,
+            ..Self::standing(stand.eye, stand.side)
+        };
+        let before = std::mem::replace(self, after);
+        Stand {
+            walk: last.walk.clone(),
+            gait: before.gait,
+            eye: before.eye,
+            side: before.side.unwrap_or(Vec2::NEG_Y),
+            course: before.course,
+            velocity: last.support.velocity(),
+            frame,
+            down: last.response.down(),
+        }
+    }
+
+    /// Have him fight now, or wait until he is challenged.
     pub fn rouse(&mut self, engaged: bool) {
         self.engaged = engaged;
+        if engaged {
+            self.quiet = 0.;
+        }
     }
 
     /// He means to fight on.
@@ -126,18 +176,42 @@ impl Opponent {
     }
 
     /// Does he see a reason to stay on guard, or to take it up?
-    fn wary(&mut self, player: &Fighter, wounds: u32, menace: bool, distance: f32, dt: f32) {
+    fn wary(&mut self, [player, rival]: [&Fighter; 2], menace: bool, distance: f32, dt: f32) {
+        let wounds = rival.response.wounds;
         let drawn = player.stroke.line().is_some() && distance < 2.6;
         self.engaged |= drawn || wounds > self.wounds;
         self.wounds = wounds;
+        let over = player.plea.is_some() || rival.plea.is_some();
+        self.engaged &= !over;
         let reason = !player.response.down() && distance < MENACE && (menace || self.engaged);
         self.quiet = if reason { 0. } else { self.quiet + dt };
-        if self.quiet > WATCH {
+        if self.quiet > if over { SURE } else { WATCH } {
             self.engaged = false;
             self.ready = false;
         } else if reason {
             self.ready = true;
         }
+    }
+
+    /// He has had enough of it.
+    pub fn loses_heart(
+        &mut self,
+        [player, rival]: &[Fighter; 2],
+        menace: bool,
+        eye: Vec3,
+        dt: f32,
+    ) -> bool {
+        let near = (eye - self.eye).truncate().length() < PRESSED;
+        let pressed = self.ready && menace && near && player.sword.held();
+        let his = &rival.response;
+        let beaten = !rival.has_sword() || his.capacity() < WEAK || his.lost > PALE;
+        let able = rival.plea.is_none() && his.stagger <= 0. && !his.down();
+        self.despair = if pressed && beaten && able {
+            self.despair + dt
+        } else {
+            0.
+        };
+        self.despair > KNOWS
     }
 
     /// Even odds between nothing and one, the same in every run.
@@ -158,11 +232,16 @@ impl Opponent {
         let relative = (eye - self.eye).truncate();
         let distance = relative.length();
         let dir = relative.normalize_or(Vec2::Y);
-        self.wary(player, rival.response.wounds, menace, distance, dt);
+        self.wary([player, rival], menace, distance, dt);
+        let yields = rival.plea.is_some();
+        // Before empty hands nobody needs his guard.
+        let guards = self.ready && !yields && !player.plea.is_some_and(|plea| plea.plain());
         let going = self.go(player, rival, eye, floor, dt);
         self.gait.calm(!self.ready && self.side.is_some());
-        if self.ready {
+        if guards {
             self.gait.face(dir);
+        } else if self.ready {
+            self.gait.regard(Some(dir));
         } else if let Some([_, ahead]) = going {
             self.gait.regard(Some(ahead));
         } else {
@@ -170,7 +249,10 @@ impl Opponent {
             let near = (distance < MENACE).then_some(dir);
             self.gait.regard(self.side.or(near));
         }
-        rival.stroke.lower(!self.ready, dt);
+        if yields {
+            self.gait.heed(Some(eye));
+        }
+        rival.stroke.lower(!guards, dt);
         player.watch(rival, 0.);
         rival.watch(player, 1. - ((distance - 5.) / 2.).clamp(0., 1.));
         let fighting = self.engaged && !player.response.down() && !rival.response.down();
@@ -180,7 +262,12 @@ impl Opponent {
         } else {
             self.winding = false;
             rival.stroke.cancel_input();
-            going.map_or(Vec2::ZERO, |[wish, _]| wish)
+            let back = if yields && self.ready && !rival.sword.held() {
+                dir * (2. * (distance - CLEAR)).clamp(-0.75, 0.)
+            } else {
+                Vec2::ZERO
+            };
+            going.map_or(back, |[wish, _]| wish)
         };
         // He does not go on walking against a wall.
         let admitted = floor.step(self.eye, (velocity * 0.1).extend(0.));
@@ -232,8 +319,9 @@ impl Opponent {
     fn fence(&mut self, player: &Fighter, rival: &mut Fighter, distance: f32, dt: f32) {
         self.wait -= dt;
         self.hold -= dt;
-        let staggered = rival.response.stagger > 0.;
-        if staggered || !rival.sword.held() {
+        let armed = rival.sword.held() && (player.sword.held() || !self.spares);
+        let barred = rival.response.stagger > 0. || !armed;
+        if barred {
             if self.winding {
                 rival.stroke.cancel_input();
             }
@@ -271,6 +359,10 @@ impl Opponent {
             self.heed = false;
             self.wait = 0.;
         }
+        if self.waits && self.winding {
+            rival.stroke.cancel_input();
+            self.winding = false;
+        }
         if self.winding {
             if self.wait <= 0. {
                 rival.stroke.release();
@@ -281,7 +373,7 @@ impl Opponent {
             return;
         }
         rival.stroke.cover(self.hold > 0. && rival.sword.held());
-        let free = self.hold <= 0. && !staggered && rival.sword.held();
+        let free = self.hold <= 0. && !barred && !self.waits;
         if self.wait <= 0. && free && distance < 1.75 && rival.stroke.begin() {
             let mut choice = (self.chance() * STROKES.len() as f32) as usize;
             if choice == self.last {
