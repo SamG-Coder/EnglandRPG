@@ -415,7 +415,8 @@ mod tests {
         let room = room.pose(motion::Time::at(0.)).unwrap();
         let walk = crate::people::tests::level(0.);
         let seen = |hour: f64, lit: bool, hz: f32| {
-            let mut floor = Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
+            let mut floor =
+                Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
             let mut living = Living::new(vec!["william".into()], &[], None).unwrap();
             living.parish.now = on(5, hour);
             living.parish.man.torch = Some(Thing {
@@ -442,7 +443,10 @@ mod tests {
         };
         for hz in [30., 60., 144.] {
             let [dark, lit] = [false, true].map(|lit| seen(23., lit, hz));
-            println!("{hz}: eyes {} and {}, sky {} and {}", dark.eyes, lit.eyes, dark.sky, lit.sky);
+            println!(
+                "{hz}: eyes {} and {}, sky {} and {}",
+                dark.eyes, lit.eyes, dark.sky, lit.sky
+            );
             assert!((lit.eyes.log2() - LIT).abs() < 0.05 && lit.eyes > dark.eyes);
             assert!(lit.sky < 0.2 * dark.sky && lit.words[5].w > 0.95 && dark.words[5].w < 0.4);
             let [dark, lit] = [false, true].map(|lit| seen(12., lit, hz));
