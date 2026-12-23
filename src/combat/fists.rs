@@ -62,8 +62,9 @@ const BESIDE: f32 = 1.05;
 const LANDS: [f32; 2] = [0.94, 1.02];
 const STEPS: [f32; 2] = [1.6, 2.2];
 /// From farther off he steps in first and holds the blow back until so much of
-/// that way is left, in metres, or for so many seconds at the most. C
-const NEARS: f32 = 0.05;
+/// that way is left, in metres, or for so many seconds at the most. He goes
+/// that far while the hand is on its way. C
+const NEARS: f32 = 0.12;
 const COMES: f32 = 0.45;
 /// Kilograms behind a quick fist, and those that a heavy blow puts on top.
 /// Behind the straight blows of Olympic boxers there were 2.9, give or take 2
