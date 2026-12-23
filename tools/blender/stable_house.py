@@ -427,15 +427,15 @@ def litter(h, floor, straw):
     g = h.craft('Bedding', STRAW)
     rng = np.random.default_rng(271)
     for k, (a, b) in enumerate(zip(plan.STALLS[:-1], plan.STALLS[1:])):
-        u, v = np.meshgrid(np.linspace(a+.08, b-.04, 34), np.linspace(-.56, 1.82, 50))
+        u, v = np.meshgrid(np.linspace(a+.08, b-.04, 34), np.linspace(-.30, 1.82, 46))
         lumps = noise(u*2.3, v*2.3, 3)+.5*noise(u*6.1, v*6.1, 4)
         side = np.minimum(u-a, b-u)
-        deep = ramp(v+.12*lumps, -.52, .25)*(.046+.022*lumps+.036*ramp(side, .30, .08)+.030*ramp(v, .9, 1.7))
+        deep = ramp(v+.08*lumps, -.28, .30)*(.046+.022*lumps+.036*ramp(side, .30, .08)+.030*ramp(v, .9, 1.7))
         wet = ramp(v+.2*lumps, .45, -.25)
         tint = mix(FRESH*.42, mix(SPENT*.6, ROTTEN, .6*wet), np.clip(.35+.5*lumps+.6*wet, 0., 1.))
         g.grid(np.stack((u, v, floor(u, v)-.008+deep), axis=-1), colour(tint, 1.+.3*lumps), .014+.02*wet, .88-.2*wet,
                uv=np.stack((v+.2*lumps, u), axis=-1))
-        for v in np.arange(-.38, 1.70, .225):
+        for v in np.arange(-.20, 1.70, .225):
             for u in np.arange(a+.24, b-.16, .265):
                 u1, v1 = u+rng.normal(0., .06), v+rng.normal(0., .06)
                 kind = ('trodden', 'spent', 'rotten')[rng.integers(3)] if v < -.1 else (
@@ -578,8 +578,8 @@ def lantern_hook(h):
     iron = h.craft('Lantern hook', HIDE)
     eye, bend = np.linspace(1.5*np.pi, -.4*np.pi, 15)[:, None], np.linspace(.5*np.pi, 1.90*np.pi, 17)[:, None]
     path = np.vstack((c-.097*Z+.010*(cos(eye)*Y+sin(eye)*Z), c-.128*Z, c-.157*Z+.018*(cos(bend)*Y+sin(bend)*Z)))
-    stem(iron, path, np.linspace(.0030, .0021, len(path)), np.array([.050, .036, .028]), sides=9, key=1, rough=.78,
-         gloss=.04, hint=X)
+    stem(iron, path, np.linspace(.0030, .0021, len(path)), np.array([.018, .014, .012]), sides=9, key=1, rough=.7,
+         gloss=.025, hint=X)
 
 
 def fodder(h, floor, straw):

@@ -185,7 +185,8 @@ def coil(g, top, away, along, key):
 
 
 def cart(land, boxes):
-    """Its wheels, its body and what they stand on."""
+    """Its wheels, its body and what they stand on. Returns the boxes that go
+    when a horse is put between the shafts."""
     rng = np.random.default_rng(77)
     frame = standing(land)
     tilted = frame.leaning(lean(land, frame))
@@ -235,14 +236,17 @@ def cart(land, boxes):
         block(chocks, np.r_[p, land.height(*p)-.03], np.r_[plan.AHEAD, 0.], (.17, .24, .15), 811+k, CHALK*.72)
     chocks.object()
 
-    def bar_box(a, b, half):
-        strip(boxes, plan.beside(*a), plan.beside(*b), half)
-    bar_box((-.70, 0.), (.62, 0.), .72)
-    bar_box((0., -.96), (0., .96), .08)
+    shafts = []
+
+    def bar_box(to, a, b, half):
+        strip(to, plan.beside(*a), plan.beside(*b), half)
+    bar_box(boxes, (-.70, 0.), (.62, 0.), .72)
+    bar_box(boxes, (0., -.96), (0., .96), .08)
     for sign in (-1., 1.):
-        bar_box((-.60, .77*sign), (.60, .77*sign), .06)
-        bar_box((1.4, .22*sign), (REST, .22*sign), .23)
-    bar_box((REST, -.56), (REST, .56), .13)
+        bar_box(boxes, (-.60, .77*sign), (.60, .77*sign), .06)
+        bar_box(shafts, (1.4, .22*sign), (REST, .22*sign), .23)
+    bar_box(shafts, (REST, -.56), (REST, .56), .13)
+    return shafts
 
 
 def roof_height(a, b):
@@ -371,10 +375,11 @@ def stores(land, boxes):
 
 
 def make(land, straw):
-    """Cart and helm. Returns what one cannot walk through."""
+    """Cart and helm. Returns what one cannot walk through, first what stays
+    and then what lies where the horse belongs."""
     boxes = []
-    cart(land, boxes)
+    shafts = cart(land, boxes)
     for g in (*helm(land, boxes, straw), *stores(land, boxes)):
         g.object()
-    return boxes
+    return boxes, shafts
 

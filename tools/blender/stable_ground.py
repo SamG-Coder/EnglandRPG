@@ -278,7 +278,7 @@ class Land:
             self.wet = np.maximum(self.wet, .8*ramp(r, 2.1, 1.2))
             # So soft a mud runs together again behind the hoof.
             firm -= .7*ramp(r, 1.9, 1.4)
-            calm = np.maximum(calm, ramp(r, 1.7, 1.1))
+            calm = np.maximum(calm, ramp(r, 1.05, .70))
             levels.append(level)
         # Where they stand all day no print is left whole.
         self.stand = np.maximum(ramp(np.hypot((x-.2)/1.9, (y+76.8)/1.1)+.3*ragged, 1.15, .45),
@@ -292,11 +292,8 @@ class Land:
         self.z = np.where(room, self.floor(u, v)+.004*lumps+.004*noise(x*21., y*21., 31), z)
         self.room = room
         self.pools = [self.brim(k, level) for k, level in enumerate(levels)]
-        self.under = np.zeros_like(old)
         for k, (level, _) in enumerate(self.pools):
-            near = pool(k, x, y) < 1.9
-            self.wet = np.maximum(self.wet, ramp(self.z-level, .035, .004)*near)
-            self.under = np.maximum(self.under, ramp(self.z-level, .012, -.006)*near)
+            self.wet = np.maximum(self.wet, ramp(self.z-level, .055, .012)*ramp(pool(k, x, y), 2.1, 1.6))
 
     def brim(self, k, level):
         """How high a pool can stand before it runs off, and what it covers."""
@@ -516,10 +513,8 @@ def mesh(land, path, data):
     dung = ramp(np.hypot((u-5.1)/2.1, (v+3.3)/1.5)+.2*patch, 1.25, .55)
     old_dung = ramp(noise(px*1.9, py*1.9, 44)+.4*noise(px*6., py*6., 45)+.75*land.stand[used]-.6*worn, .25, .75)
     soil = mix(soil, [.205, .139, .086], np.maximum(.82*dung, .55*old_dung))
-    soil = mix(soil, [.185, .130, .084], .84*wet)
-    soil = mix(soil, [.222, .158, .104], np.clip(.55*prints+.3*rut, 0., .75))
-    # Black mud settles in the pools.
-    soil = mix(soil, [.110, .079, .052], .9*land.under[used])
+    soil = mix(soil, [.168, .119, .078], .88*wet)
+    soil = mix(soil, [.222, .158, .104], np.clip(.55*prints+.3*rut, 0., .75)*(1.-.8*wet))
     # It is dry under the roof of the cart, and dusty with chaff.
     soil = mix(soil, mix([.50, .395, .285], [.62, .50, .335], ramp(speck+.5*patch, .1, .6)), .75*shed)
     stalls = ramp(u, 2.2, 2.7)*ramp(v, -.75, -.3)
@@ -557,10 +552,10 @@ def chart(x, y):
 
 
 def water(land):
-    """The sheets of water in the pools. They go on under the mud a little,
-    and tell the engine how deep it is, as the pond does. Shallow water hardly
-    shines there, so these say that they are deeper. Dung has made them brown."""
-    chunks, triangles, first = [], [], 0
+    """The sheets of water in the pools, and the mud that hooves keep afloat
+    in it: a second sheet, so close under the first that no ground shows
+    through. Both go on into the ground a little."""
+    clear, silt, triangles, first = [], [], [], 0
     for level, near in land.pools:
         need = near[:-1, :-1] | near[1:, :-1] | near[:-1, 1:] | near[1:, 1:]
         need[1:] |= need[:-1].copy()
@@ -571,13 +566,21 @@ def water(land):
         x, y = (np.broadcast_to(q, used.shape)[used] for q in (land.x, land.y))
         v = np.zeros((len(x), 16), '<f4')
         v[:, 0], v[:, 1], v[:, 2], v[:, 6] = x, y, level, 1.
-        v[:, 7] = np.clip((.30-3.4*(level-land.z[used]))/.40, 0., 1.)
-        v[:, 8:11] = [17., 23., 34.]
+        # The depth as the engine reads it from the pond. Water that is less
+        # deep hardly shines there, and in deeper water the waves are higher.
+        v[:, 7] = (.30-.085*ramp(level-land.z[used], .0, .003))/.40
+        v[:, 8:11] = [6., 8., 12.]
         v[:, 12], v[:, 13], v[:, 15] = x/2.14, y/2.14, 1.333
-        chunks.append(v)
+        clear.append(v)
+        mud = v.copy()
+        mud[:, 2], mud[:, 3], mud[:, 7], mud[:, 12:14], mud[:, 15] = level-.0035, .9, 0., 0., 0.
+        cloud = noise(2.3*x, 2.9*y, 66)+.5*noise(7.*x, 8.*y, 67)
+        mud[:, 8:11] = np.array([.116, .087, .056])*(1.+.13*cloud)[:, None]
+        silt.append(mud)
         triangles.append((np.cumsum(used.ravel())-1)[faces]+first)
         first += len(v)
-    return np.concatenate(chunks), np.concatenate(triangles).astype('<u4')
+    triangles = np.concatenate(triangles).astype('<u4')
+    return (np.concatenate(clear), triangles), (np.concatenate(silt), triangles)
 
 
 def read(path):

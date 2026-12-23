@@ -30,7 +30,8 @@ ABOUT = (
     "line through its 'pivot', and by 'turn' radians, to the left if that is more than nothing, it comes to be shut. "
     "'horn' is where a hand takes it, and its 'barriers' are those of the yard that are its own. The wheels of the "
     "cart turn about the line from 'axle' along 'left', the body leans about the same line. Its 'parts' are in the "
-    "metres of the Village, too. "
+    "metres of the Village, too. A horse that is put to it stands at its 'horse' and looks 'ahead'. Then the trestle "
+    "is gone and with it the 'barriers' of the cart. "
     "Everything here is C, a place that we invented for a cottage of the list of 1368.")
 
 
@@ -38,7 +39,7 @@ def row(p):
     return [round(float(q), 3) for q in p]
 
 
-def places(land, leaves):
+def places(land, leaves, shafts):
     east, south = plan.EAST, plan.SOUTH
 
     def ground(p):
@@ -127,7 +128,8 @@ def places(land, leaves):
                   trestle='Stable cart | trestle', chocks='Stable cart | chocks',
                   shafts=[row(frame.leaning(leaning).world([cart.TIPS, q, cart.runner(cart.TIPS)[1]]))
                           for q in cart.runner(cart.TIPS)[0]*np.array([1., -1.])],
-                  horse=stand(plan.beside(2.05, 0.), ahead), man=stand(plan.beside(cart.REST+.85, 0.), -ahead),
+                  horse=ground(plan.beside(2.55, 0.)), barriers=[row(q) for q in shafts],
+                  man=stand(plan.beside(cart.REST+.85, 0.), -ahead),
                   load=stand(plan.beside(-2.15, 0.), ahead)),
         helm=dict(posts=[ground(plan.beside(*q)) for q in cart.POSTS], high=cart.PLATE,
                   man=stand(plan.beside(1.55, .92), -ahead)),
@@ -138,12 +140,12 @@ def places(land, leaves):
     return result
 
 
-def write(path, land, leaves):
+def write(path, land, leaves, shafts):
     """One thing to a line, so that a change can be read."""
     def inline(v):
         return json.dumps(v, allow_nan=False)
     lines = []
-    for key, value in places(land, leaves).items():
+    for key, value in places(land, leaves, shafts).items():
         if isinstance(value, list) and value and not isinstance(value[0], (int, float)):
             body = ',\n    '.join(inline(v) for v in value)
             lines.append(f'  "{key}": [\n    {body}\n  ]')

@@ -138,9 +138,19 @@ def trough(skin, land):
     green = inner*ramp(high, .43, .37)
     skin.paint([.052, .060, .022], .85*green)
     lines = noise(8.*s, .9*high, 156)+.5*noise(21.*s, 1.4*high, 157)
-    wet = (~inner)*ramp(lines, -.30, .40)*ramp(high, .02, .38)
-    skin.v[:, 8:11] *= mix([1., 1., 1.], [.42, .40, .34], .9*wet)
+    wet = (~inner)*ramp(lines, -.10, .50)*ramp(high, .02, .38)
+    skin.v[:, 8:11] *= mix([1., 1., 1.], [.42, .40, .34], .85*wet)
     skin.v[:, 3] += (.52-skin.v[:, 3])*.6*np.maximum(wet, green)
+    # Below the lip and down the runs of the water it has become green too.
+    runs = noise(2.3*s+.6*t, 1.7*high, 158)+.6*noise(11.*s, 1.6*high, 159)+.35*skin.noise(40., 160)
+    skin.paint(MOSS*[1.15, 1.1, 1.], .72*(~inner)*ramp(runs+1.1*high, .55, 1.15))
+    # A few cushions sit upon the lip.
+    lip = np.flatnonzero((skin.normal[:, 2] > .93) & (high > .43) & (skin.noise(6., 165) > .12))
+    rng, rows = np.random.default_rng(166), []
+    for n in lip[rng.permutation(len(lip))[:15]]:
+        rows.append([float(q) for q in (*skin.xyz[n]-[0., 0., .002], rng.uniform(-np.pi, np.pi),
+                                        rng.uniform(.16, .36), 0., 0.)])
+    return rows
 
 
 def moss(skin):
@@ -155,7 +165,7 @@ def moss(skin):
     rain = ramp(lines, .10, .75)*(.30+.45*low+.25*north)
     skin.v[:, 8:11] *= mix([1., 1., 1.], [.52, .50, .50], .8*rain)
     skin.v[:, 8:11] *= mix([1., 1., 1.], [.84, .88, .90], north)
-    skin.paint(MOSS*(1.+.35*patches)[:, None], .78*share)
+    skin.paint(MOSS*(1.+.35*patches)[:, None], .88*ramp(share, 0., .7))
     skin.matt(share)
     return share
 
@@ -189,27 +199,31 @@ def mounds():
 
 
 def grow(skins, rng):
-    """Rows for the cushions: on top of the straw where it is greenest."""
+    """Rows for the cushions: on top of the straw where it is greenest, close
+    together in the middle of a patch and single at its edge."""
     step, rows = .085, {}
     for skin, share in skins:
         i, j = np.floor(skin.u/step).astype(int), np.floor(skin.w/step).astype(int)
         i, j = i-i.min()+1, j-j.min()+1
         top = np.full((i.max()+2, j.max()+2), -np.inf)
         np.maximum.at(top, (i, j), skin.xyz[:, 2])
-        for n in np.flatnonzero((skin.xyz[:, 2] > top[i, j]-1e-9) & (share > .60)):
+        for n in np.flatnonzero((skin.xyz[:, 2] > top[i, j]-1e-9) & (share > .42)):
             a, b = i[n], j[n]
             along, across = (top[a+1, b]-top[a-1, b])/(2.*step), (top[a, b+1]-top[a, b-1])/(2.*step)
-            if rng.random() > .42*share[n] or not np.isfinite(along+across) or np.hypot(along, across) > 1.7:
+            if not np.isfinite(along+across) or np.hypot(along, across) > 1.7:
                 continue
             slope = along*plan.SOUTH+across*plan.EAST
-            row = (*skin.xyz[n]-[0., 0., .004], rng.uniform(-np.pi, np.pi), rng.uniform(.5, 1.15), *slope)
-            rows.setdefault(MOUNDS[rng.integers(3)], []).append([float(q) for q in row])
+            for _ in range(rng.poisson(2.1*ramp(share[n], .42, 1.))):
+                off = rng.normal(0., .042, 2)
+                p = skin.xyz[n]+[*off, off @ slope-.004]
+                row = (*p, rng.uniform(-np.pi, np.pi), rng.uniform(.24, .74), *slope)
+                rows.setdefault(MOUNDS[rng.integers(3)], []).append([float(q) for q in row])
     return rows
 
 
 def mark(land, v, faces, parts, leaves):
     """Go over all parts. Returns where the cushions of moss are."""
-    first, roofs = 0, []
+    first, roofs, lip = 0, [], []
     for part in parts:
         tri = faces[first:first+part['triangles']]
         first += part['triangles']
@@ -227,11 +241,13 @@ def mark(land, v, faces, parts, leaves):
         if rub:
             rubbed(name, skin, leaves)
         if name.endswith('hewn trough'):
-            trough(skin, land)
+            lip = trough(skin, land)
             # It stands on two stones, but horses paw the mud right before it.
             skin.up -= skin.up.min()-.04
         if name in SPLASHED:
             chalky = name.split(' | ')[1] in ('Course work', 'Daub and washes', 'Chalk core', 'mounting stone',
                                               'trough stones', 'stand of the haystack')
-            splash(skin, SPLASHED[name], MUD if chalky else DRIED)
-    return grow(roofs, np.random.default_rng(170))
+            splash(skin, SPLASHED[name], MUD if chalky or name.endswith('hewn trough') else DRIED)
+    rows = grow(roofs, np.random.default_rng(170))
+    rows[MOUNDS[0]] += lip
+    return rows

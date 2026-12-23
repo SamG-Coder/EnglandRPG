@@ -157,13 +157,14 @@ def write(path, raw, village, land, boxes, patches, leaves):
     patches.update(stable_wear.mark(land, v, faces, parts, leaves))
     v, faces = upright(v, faces, parts, names)
     chunks, triangles, first = [v], [faces], len(v)
+    pools, silt = plan.water(land)
     for name, map_name, (corners, tri) in (
             ('Ground | Stable yard', 'ground', plan.mesh(land, village, plan.read(village))),
             ('Stable yard | water in the trough', 'ripples', stable_yard.water(land)),
-            ('Stable yard | water in the pools', 'ripples', plan.water(land))):
-        if map_name not in names:
+            ('Stable yard | water in the pools', 'ripples', pools), ('Stable yard | mud in the pools', None, silt)):
+        if map_name and map_name not in names:
             names.append(map_name)
-        corners[:, 14] = names.index(map_name)
+        corners[:, 14] = names.index(map_name) if map_name else -1.
         chunks.append(corners)
         triangles.append(tri+first)
         first += len(corners)
@@ -210,14 +211,15 @@ def main():
     mark('house')
     more, patches = stable_yard.make(land, straw)
     boxes += more
-    boxes += stable_cart.make(land, straw)
+    shed, shafts = stable_cart.make(land, straw)
+    boxes += shed+shafts
     for g in (*straw.meshes(), *stable_wear.mounds()):
         g.object()
     patches.update(straw.rows)
     patches.update(growth(land, village, np.random.default_rng(99)))
     leaves.append(stable_yard.gate(land))
     if args.places:
-        stable_places.write(args.places, land, leaves)
+        stable_places.write(args.places, land, leaves, shafts)
     mark('yard')
     raw = path.with_name('raw.json')
     data = dict(version=1, maps=True)

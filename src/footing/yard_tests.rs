@@ -87,6 +87,15 @@ fn corners(scene: &Scene, names: &Value) -> Vec<Vec3> {
     found
 }
 
+/// The barriers of the yard that belong to a thing of the list.
+fn barriers(thing: &Value) -> Vec<[f32; 4]> {
+    serde_json::from_value(thing["barriers"].clone()).unwrap()
+}
+
+fn same([x0, y0, x1, y1]: [f32; 4], [lo, hi]: [Vec2; 2]) -> bool {
+    lo.abs_diff_eq(Vec2::new(x0, y0), 2e-3) && hi.abs_diff_eq(Vec2::new(x1, y1), 2e-3)
+}
+
 /// Where men stand and work.
 pub(crate) fn men() -> Vec<Vec2> {
     let men = places().1.into_iter().filter(|spot| !spot.horse);
@@ -312,12 +321,9 @@ fn leaves_and_wheels_of_the_yard_turn_where_the_list_says() {
             assert!(at.x > -0.06 && at.y.abs() < 0.11, "{name}: {at}");
         }
         // As it stands now, its own barriers and no others are around it.
-        let own: Vec<[f32; 4]> = serde_json::from_value(leaf["barriers"].clone()).unwrap();
-        for [x0, y0, x1, y1] in own {
-            let same = |[lo, hi]: &[Vec2; 2]| {
-                lo.abs_diff_eq(Vec2::new(x0, y0), 2e-3) && hi.abs_diff_eq(Vec2::new(x1, y1), 2e-3)
-            };
-            assert_eq!(floor.solids().filter(same).count(), 1, "{name}");
+        for own in barriers(leaf) {
+            let count = floor.solids().filter(|&solid| same(own, solid)).count();
+            assert_eq!(count, 1, "{name}");
         }
     }
     let cart = &list["cart"];
@@ -337,5 +343,22 @@ fn leaves_and_wheels_of_the_yard_turn_where_the_list_says() {
     }
     for names in [&cart["body"], &json!([cart["trestle"], cart["chocks"]])] {
         assert!(corners(&scene, names).len() > 1000);
+    }
+    // A horse has room between the shafts once the trestle is gone.
+    let horse = Obstacle {
+        centre: Vec3::from(numbers(&cart["horse"])).truncate(),
+        along: Vec3::from(numbers(&cart["ahead"])).truncate().normalize(),
+        half: HORSE,
+    };
+    let own = barriers(cart);
+    for solid in floor.solids() {
+        let [lo, hi] = solid;
+        let it = Obstacle {
+            centre: 0.5 * (lo + hi),
+            along: Vec2::X,
+            half: 0.5 * (hi - lo),
+        };
+        let goes = own.iter().any(|&own| same(own, solid));
+        assert!(goes || !it.intersects(horse), "{lo} to {hi} is in its way");
     }
 }

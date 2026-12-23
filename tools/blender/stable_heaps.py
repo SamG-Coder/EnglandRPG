@@ -115,13 +115,15 @@ def dunghill(land, boxes, straw):
         straw.lay(kind, rng, q, size=size, slope=slope)
     # No forkful lies far from the next, so that little shows of what is under
     # them. Over the edge of the face hangs what the fork did not take.
-    for u in np.arange(DUG+.09, b+.09, .165):
-        for v in np.arange(.05, reach*1.04, .165):
+    for u in np.arange(DUG+.09, b+.36, .165):
+        for v in np.arange(.05, reach+.36, .165):
             u1, v1 = u+rng.uniform(-.07, .07)*(u > DUG+.1), v+rng.uniform(-.07, .07)
             high, tone, _, _ = heap.at(np.array(u1), np.array(v1))
-            if high > .03:
+            if high > .035:
                 kind = 'fresh' if tone > .88 else 'spent' if tone > .44 else 'rotten'
                 armful(kind, u1, v1, rng.uniform(.55, 1.1))
+            elif high > .002:
+                armful(('spent', 'trodden')[rng.integers(2)], u1, v1, rng.uniform(.4, .7))
     # What fell off lies trodden round its foot and before the face.
     for k in range(30):
         s = rng.uniform(a-.25, b+.35) if k < 17 else rng.uniform(a-.05, DUG-.02)
@@ -131,12 +133,13 @@ def dunghill(land, boxes, straw):
     out = float(np.arctan2(-plan.SOUTH[1], -plan.SOUTH[0]))
     near = np.linspace(DUG-.16, DUG+.24, 90)
     for v in np.arange(.07, reach*.93, .15):
-        rise = np.maximum.accumulate(heap.at(near, np.full_like(near, v))[0])
         for h in np.arange(.07, .80, .12):
-            if rise[-1] > h+.03:
-                u = np.interp(h, rise, near)
-                straw.lay('dug', rng, heap.world(np.array(u), np.array(v), h), out+rng.normal(0., .12),
-                          rng.uniform(.75, 1.))
+            v1, h1 = v+rng.uniform(-.075, .075), h+rng.uniform(-.05, .05)
+            rise = np.maximum.accumulate(heap.at(near, np.full_like(near, v1))[0])
+            if rise[-1] > h1+.03:
+                u = np.interp(h1, rise, near)
+                straw.lay('dug', rng, heap.world(np.array(u), np.array(v1), h1), out+rng.normal(0., .35),
+                          rng.uniform(.6, 1.15))
     # Nobody walks up on it.
     edges, deep = np.linspace(a+.05, b-.05, 9), np.linspace(0., reach, 80)
     whole = np.clip(1.-(abs(.5*(edges[:-1]+edges[1:])-.5*(a+b))/(.5*(b-a)))**2.7, 0., 1.)
@@ -256,7 +259,10 @@ def haystack(land, boxes, straw):
         ragged(straw, rng, lean, point, way, 1. if k == 0 else -1.)
     # On the bench and before it lies what fell from the fork.
     middle = CUTS.mean()
-    for r, count, fall in ((.34, 2, 0.), (.55, 4, 0.), (.74, 6, .15), (.89, 8, 1.)):
+    for t in np.arange(CUTS[0]+.14, CUTS[1]-.08, .19):
+        straw.lay('hanging hay', rng, point(np.array(t), np.array(BENCH-.04), -.004), t+rng.normal(0., .1),
+                  rng.uniform(.42, .56))
+    for r, count, fall in ((.34, 2, 0.), (.55, 4, 0.), (.74, 6, .15), (.88, 8, .7), (.96, 10, 1.25)):
         for t in middle+np.linspace(-.68, .68, count):
             t = t+rng.normal(0., .05)
             away = np.array([cos(t), sin(t)])
@@ -364,7 +370,7 @@ def ropes(point, rng):
             wide, deep, high = rng.uniform(.8, 1.15, 3)*[.085, .055, .078]
             pebble(stones, end-high*UP, d, (wide, deep, high), int(rng.integers(1, 200)))
             t = np.linspace(0., TAU, 30)
-            loop = (end-high*UP+(high+.008)*cos(t)[:, None]*UP
-                    + (deep+.007)*sin(t)[:, None]*np.r_[away, 0.]/np.linalg.norm(away))
+            loop = (end-high*UP+.95*high*cos(t)[:, None]*UP
+                    + .95*deep*sin(t)[:, None]*np.r_[away, 0.]/np.linalg.norm(away))
             stem(rope, loop, .0088, ROPE*.7, sides=8, key=k+7)
     return stones, rope

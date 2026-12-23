@@ -129,6 +129,19 @@ def trough_frame(land):
     return d, e, z
 
 
+def scoops(a, b, key):
+    """The shallow cuts of an adze, one beside the other: 0 in the middle of a
+    cut, 1 where it meets the next."""
+    place = np.random.default_rng(key).random((64, 64, 2))
+    i, j = np.floor(a).astype(int), np.floor(b).astype(int)
+    best = np.ones(np.shape(a))
+    for di in (-1, 0, 1):
+        for dj in (-1, 0, 1):
+            c = place[(i+di) % 64, (j+dj) % 64]
+            best = np.minimum(best, (a-i-di-c[..., 0])**2+(b-j-dj-c[..., 1])**2)
+    return best
+
+
 def trough(land, boxes):
     """A trough hewn from one trunk, on two stones, full nearly to the lip."""
     g = Group('Stable yard | hewn trough', TIMBER)
@@ -137,16 +150,34 @@ def trough(land, boxes):
     levels = [(.80, .20, .0), (.835, .245, .035), (.85, .268, .17), (.852, .276, .34), (.848, .274, .43),
               (.838, .262, .452), (.80, .226, .45), (.772, .20, .425), (.762, .19, .30),
               (.735, .165, .15), (.68, .115, .105)]
-    outline = np.stack([ring(a, b) for a, b, _ in levels])
-    k = np.array([q[2] for q in levels])[:, None]
+    # Close rows, with the corners between those levels worn round.
+    t = np.r_[np.linspace(0., 4., 34), np.linspace(4.15, 8., 22), np.linspace(8.2, 10., 12)]
+    a, b, k = (np.interp(t, np.arange(len(levels)), q) for q in np.transpose(levels))
+    for _ in range(3):
+        for q in (a, b, k):
+            q[1:-1] = .25*q[:-2]+.5*q[1:-1]+.25*q[2:]
+    # The corners of a ring lie close together at its bends. Here they are to
+    # be evenly spread.
+    unit_ring = ring(1., 1., 40000)
+    rim = unit_ring*[.85, .27]
+    way = np.cumsum(np.linalg.norm(np.diff(rim, axis=0, prepend=rim[:1]), axis=1))
+    round_ = way[-1]*np.arange(216)/216
+    outline = unit_ring[np.searchsorted(way, round_)]*np.stack((a, b), axis=1)[:, None]
+    k = k[:, None]
     wave = noise(outline[..., 0]*2.7, k*5.+outline[..., 1]*4., 3)
     chop = noise(outline[..., 0]*9., k*11.+outline[..., 1]*9., 4)
+    cut = scoops(round_/.115+k*3.1, k/.062+.4*np.sin(round_), 5)
+    # The heads show the end of the trunk. The cuts lie along the sides.
+    side = ramp(abs(outline[..., 0]), .80, .70)
     out = outline*(1.+(.018*wave+.007*chop)[..., None])
+    out[..., 1] += np.sign(outline[..., 1])*side*.0085*(cut-.45)
     height = k+.012*wave+.006*chop-.014*ramp(abs(outline[..., 0]), .5, 0.)*(k > .4)
     xyz = (np.r_[TROUGH, z]+out[..., :1]*np.r_[d, 0.]+out[..., 1:]*np.r_[e, 0.]+height[..., None]*UP)
-    inner = (np.arange(len(levels)) > 5)[:, None]
+    inner = (t > 5.)[:, None]
     damp = np.where(inner, ramp(k, .45, .36), .75*ramp(k, .2, .02))
-    tint = colour(mix([.247, .196, .139], [.082, .068, .042], damp), 1.+.17*wave+.14*chop)
+    # Sun and rain have turned it grey.
+    dry = mix([.225, .180, .130], [.290, .256, .208], ramp(wave+.6*chop+1.6*k, .1, 1.1))
+    tint = colour(dry+(np.array([.082, .068, .042])-dry)*damp[..., None], .92+.17*wave+.14*chop+.22*side*(cut-.4))
     uv = np.stack((outline[..., 1]+k*1.1, outline[..., 0]), axis=-1)
     g.grid(xyz, tint, .02+.03*damp, .78-.3*damp, around=True, caps=True, uv=uv, cap_material=TIMBER)
     for s in (-.55, .55):
