@@ -46,5 +46,11 @@
   { "name": "iron", "file": "fixtures/life/iron.bin", "copies": 8 },
   { "name": "coal-basket", "file": "fixtures/life/coal-basket.bin", "copies": 2 },
   { "name": "shelter", "file": "fixtures/life/shelter.bin", "copies": 1 },
-  { "name": "forge-litter", "file": "fixtures/life/forge-litter.bin", "copies": 1 }
+  { "name": "forge-litter", "file": "fixtures/life/forge-litter.bin", "copies": 1 },
+  { "name": "hay-fork", "file": "fixtures/life/hay-fork.bin", "copies": 1 },
+  { "name": "dung-fork", "file": "fixtures/life/dung-fork.bin", "copies": 1 },
+  { "name": "hay-armful", "file": "fixtures/life/hay-armful.bin", "copies": 3 },
+  { "name": "wisp", "file": "fixtures/life/wisp.bin", "copies": 1 },
+  { "name": "curry-comb", "file": "fixtures/life/curry-comb.bin", "copies": 1 },
+  { "name": "broom", "file": "fixtures/life/broom.bin", "copies": 1 }
 ]

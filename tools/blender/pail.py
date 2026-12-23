@@ -1,5 +1,5 @@
-"""A pail of oak staves with hazel hoops, its iron handle and the water in it,
-for the living village.
+"""A pail of cleft staves with hazel hoops, its iron handle and the water in
+it, for the living village.
 
     blender.exe tools/blender/pail.py fixtures/life
 
@@ -12,7 +12,7 @@ have held (S. Wrathmell, A History of Wharram Percy, 2012, p. 336). A bucket of
 oak staves with an iron handle was found at Castell y Bere in Wales: this comes
 from a short note about it, and neither the find nor its report was seen. R: the
 build, with hoops of split hazel whose ends lock into each other, two iron eyes
-and a bow. C: all numbers and the wear.
+and a bow. C: all numbers, the wear, and that the staves have the grain of ash.
 """
 from pathlib import Path
 import sys
