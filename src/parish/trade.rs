@@ -3,7 +3,7 @@
 //! he earns goes into it, and what comes back comes on a day and is paid for
 //! (`assets/life/stock.json`).
 use super::{
-    At, Date, Days, Debt, Kind, Kinds, Lying, Moment, Parish, Rounds, Sort, Thing,
+    At, Basis, Date, Days, Debt, Kind, Kinds, Lying, Moment, Parish, Rounds, Sort, Thing,
     debt::{HE, Terms},
     money::Purse,
     things::{heap, one_of},
@@ -82,7 +82,8 @@ struct Trust {
     worked: bool,
     /// Why he does so, in words that he hears.
     why: String,
-    basis: String,
+    #[serde(rename = "basis")]
+    _basis: Basis,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -106,7 +107,8 @@ struct Supply {
     on: Weekday,
     up_to: u32,
     costs: u32,
-    basis: String,
+    #[serde(rename = "basis")]
+    _basis: Basis,
 }
 
 impl Supply {
@@ -145,7 +147,8 @@ pub struct House {
     pub work: Option<String>,
     #[serde(default)]
     comes: Vec<Supply>,
-    basis: String,
+    #[serde(rename = "basis")]
+    _basis: Basis,
 }
 
 impl House {
@@ -171,7 +174,8 @@ struct Found {
     daily: Option<String>,
     at: [f32; 3],
     degrees: f32,
-    basis: String,
+    #[serde(rename = "basis")]
+    _basis: Basis,
 }
 
 impl Found {
@@ -192,7 +196,8 @@ struct Season {
     to: [i64; 2],
     price: [u32; 2],
     why: String,
-    basis: String,
+    #[serde(rename = "basis")]
+    _basis: Basis,
 }
 
 #[derive(Debug, Deserialize)]
@@ -809,7 +814,6 @@ mod tests {
             }
             if let Some(it) = &house.trusts {
                 assert!(it.up_to > 0 && it.why.ends_with('.'));
-                assert!(it.basis.starts_with(['E', 'R', 'C']));
             }
             for ware in house.has.iter().chain(&house.keeps) {
                 assert!(kinds.get(&ware.kind).is_some() && (0.0..=1.).contains(&ware.worn));
@@ -827,7 +831,6 @@ mod tests {
             for it in &house.comes {
                 let price = kinds.get(&it.kind).unwrap().price;
                 assert!(it.up_to > 0 && it.costs <= price[0] * it.up_to);
-                assert!(it.basis.starts_with(['E', 'R', 'C']));
             }
             assert!(
                 house
@@ -835,10 +838,9 @@ mod tests {
                     .iter()
                     .all(|id| Job::of(id).unwrap().who == house.who)
             );
-            assert!(house.basis.starts_with(['E', 'R', 'C']));
         }
         for it in &MARKET.lying {
-            assert!(kinds.get(&it.kind).is_some() && it.basis.starts_with(['E', 'R', 'C']));
+            assert!(kinds.get(&it.kind).is_some());
         }
         assert_eq!(table().count(), 2);
         for it in &MARKET.seasons {
@@ -846,9 +848,8 @@ mod tests {
                 let [low, high] = kinds.get(kind).unwrap().price;
                 assert!(low <= it.price[0] && it.price[0] <= it.price[1] && it.price[1] <= high);
             }
-            assert!(it.basis.starts_with(['E', 'R', 'C']) && it.why.ends_with('.'));
+            assert!(it.why.ends_with('.'));
         }
-        assert!(MARKET.terms.basis.starts_with(['E', 'R', 'C']));
     }
 
     #[test]

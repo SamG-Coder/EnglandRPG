@@ -36,10 +36,6 @@ impl Purse {
         it
     }
 
-    pub fn coins(self) -> [u32; COINS.len()] {
-        self.0
-    }
-
     pub fn sum(self) -> u32 {
         (self.0.iter().zip(COINS)).fold(0, |sum, (n, c)| sum.saturating_add(n.saturating_mul(c.0)))
     }
@@ -136,7 +132,7 @@ mod tests {
         // Only small coins, for a large sum.
         let mut purse = Purse([3, 0, 5, 0, 0, 0, 0, 0]);
         assert!(purse.pay(22));
-        assert_eq!(purse.coins(), [1, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(purse.0, [1, 0, 0, 0, 0, 0, 0, 0]);
     }
 
     #[test]

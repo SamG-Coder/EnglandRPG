@@ -75,9 +75,6 @@ pub struct Heavens {
     pub moon: Vec3,
     /// How much of the moon's face is lit, up to one.
     pub lit: f32,
-    /// Turns a direction among the stars into one from the ground. The first
-    /// axis is the spring point of that year, the third the pole.
-    pub stars: Mat3,
 }
 
 fn number(d: Date) -> i64 {
@@ -237,11 +234,15 @@ impl Moment {
         tilted(along.to_radians(), across.to_radians(), t)
     }
 
+    /// Turns a direction among the stars into one from the ground. The first
+    /// axis is the spring point of that year, the third the pole.
+    fn stars(self) -> Mat3 {
+        // The sun is south at noon.
+        turn_of_the_sky((self.hour() - 12.) * std::f64::consts::TAU / 24. + self.sun()[0])
+    }
+
     pub fn heavens(self) -> Heavens {
-        let (sun, moon) = (self.sun(), self.moon());
-        // How far the sky has turned, so that the sun is south at noon.
-        let turned = (self.hour() - 12.) * std::f64::consts::TAU / 24. + sun[0];
-        let stars = turn_of_the_sky(turned);
+        let (sun, moon, stars) = (self.sun(), self.moon(), self.stars());
         let [s, m] = [sun, moon].map(|[a, d]| {
             let v = [a.cos() * d.cos(), a.sin() * d.cos(), d.sin()];
             Vec3::from(v.map(|x| x as f32))
@@ -250,7 +251,6 @@ impl Moment {
             sun: (stars * s).normalize(),
             moon: (stars * m).normalize(),
             lit: 0.5 * (1. - s.dot(m)),
-            stars,
         }
     }
 }
@@ -377,7 +377,7 @@ mod tests {
 
     #[test]
     fn the_stars_turn_round_the_pole() {
-        let at = |hour: f64| on(1368, 9, 5, hour).heavens().stars;
+        let at = |hour: f64| on(1368, 9, 5, hour).stars();
         let pole = at(3.) * Vec3::Z;
         assert!((pole.z.asin().to_degrees() - 54.07).abs() < 0.01 && pole.y > 0.);
         for hour in [0., 7., 19.] {

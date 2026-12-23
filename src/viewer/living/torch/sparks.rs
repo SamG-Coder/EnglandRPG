@@ -116,10 +116,6 @@ impl Sparks {
         }
     }
 
-    pub fn clear(&mut self) {
-        self.all.clear();
-    }
-
     /// Where each of them is now, where it was at the beginning of this look,
     /// and how hot it still is.
     pub fn seen(&self, look: f32) -> impl Iterator<Item = Spark> + '_ {
@@ -149,9 +145,8 @@ mod tests {
 
     #[test]
     fn some_are_always_in_the_air_and_never_many() {
-        let mut it = Sparks::default();
         for (speed, few, many) in [(0., 0.3, 3.), (1.85, 1.5, 6.), (4., 4., 12.)] {
-            it.clear();
+            let mut it = Sparks::default();
             let mut sum = 0;
             for i in 1..=1200 {
                 let way = |i: usize| Vec3::Y * speed * i as f32 / 60.;
@@ -162,6 +157,7 @@ mod tests {
             println!("{speed} m/s: {mean:.1} sparks in the air");
             assert!((few..many).contains(&mean));
         }
+        let mut it = Sparks::default();
         it.burst(Vec3::ZERO, 100);
         assert_eq!(it.seen(0.).count(), MOST);
         // None is born without a flame, and the last one dies.

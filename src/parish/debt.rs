@@ -2,7 +2,7 @@
 //! so by a day that both know, the next of the feasts on which people settle
 //! (`terms` in `assets/life/stock.json`). Nothing is added to a debt when the
 //! day has passed. What follows then is a matter for the law.
-use super::{DAY, Date, Moment, Parish, money::Purse, trade::MARKET};
+use super::{Basis, DAY, Date, Moment, Parish, money::Purse, trade::MARKET};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -21,7 +21,8 @@ pub(super) struct Terms {
     from_easter: BTreeMap<i64, String>,
     /// So many days he has in any case.
     at_least: u32,
-    pub basis: String,
+    #[serde(rename = "basis")]
+    _basis: Basis,
 }
 
 impl Moment {

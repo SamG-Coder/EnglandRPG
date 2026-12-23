@@ -164,6 +164,7 @@ impl Parish {
     /// Who could see a man at this point now, the one who sees him best first.
     /// `flame` is the light of a fire on him in lux: some hundred with a torch
     /// in his hand, nothing without one.
+    #[cfg(test)]
     pub fn who_sees(&self, floor: &Footing, at: Vec2, flame: f32) -> Vec<Witness> {
         let known = self.known(floor, at, flame);
         let sees = |(who, it): (&String, &Person)| it.sees(who, floor, at, known);

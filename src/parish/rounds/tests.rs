@@ -263,12 +263,6 @@ fn one_of_two_men_is_at_the_door_of_the_barn_as_long_as_the_harvest_lies_in_it()
         }
         assert!(slept.iter().all(|it| (4.5..7.).contains(it)), "{slept:?}");
     }
-    // The third man has not come.
-    let door = rounds.place("manor-door").unwrap();
-    let [spare, _] = rounds.spare(door);
-    for who in men {
-        assert!(rounds.spot(who, door)[0].distance(spare) > 5.);
-    }
     // After Michaelmas they go home.
     for (day, at) in [(28, false), (29, true), (30, true)] {
         for (who, place) in all(on(day, 13.), false) {

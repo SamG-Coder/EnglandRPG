@@ -302,13 +302,6 @@ impl Rounds {
         self.places[place].spot(n.unwrap_or(0))
     }
 
-    /// The first spot in a place that is nobody's. Whoever joins the others
-    /// there can have it.
-    pub fn spare(&self, place: usize) -> [Vec2; 2] {
-        let taken = self.rounds.iter().filter_map(|it| it.spots.get(&place));
-        self.places[place].spot(taken.max().map_or(0, |n| n + 1))
-    }
-
     /// The place where he watches in the night after this day, if it is his
     /// turn.
     fn watches(&self, who: usize, day: &Today) -> Option<usize> {

@@ -21,7 +21,6 @@ mod watch;
 mod witness;
 pub mod words;
 mod work;
-pub use body::Body;
 pub use cast::Cast;
 pub use debt::Debt;
 pub use deeds::{
@@ -32,8 +31,8 @@ pub use folk::{Act, Errand, Folk, Person};
 pub use lying::Lying;
 pub use man::{At, Man};
 pub use people::{PEOPLE, Somebody};
-pub use rounds::{Days, Due, Rounds};
-pub use things::{Kind, Kinds, Meal, Slot, Sort, Thing};
+pub use rounds::{Days, Rounds};
+pub use things::{Kind, Kinds, Slot, Sort, Thing};
 pub use time::{DAY, Date, Heavens, Moment};
 pub use trade::{Chest, House, Line, No, Visit, Why, chest, table, traders};
 pub use watch::{GUARDS, LORD, Post, from_barn};
@@ -67,6 +66,21 @@ const PACK: [&str; 1] = ["torch"];
 const PURSE: u32 = 9 * money::PENNY;
 /// Seconds at once after which nobody knows where the others are.
 const UNSEEN: f64 = 180.;
+
+/// What something in the data rests on: evidence, reconstruction or the
+/// author's choice. Whoever writes it there has to say so.
+#[derive(Debug, Deserialize)]
+#[serde(try_from = "String")]
+struct Basis;
+
+impl TryFrom<String> for Basis {
+    type Error = String;
+
+    fn try_from(said: String) -> Result<Self, String> {
+        let known = said.starts_with(['E', 'R', 'C']);
+        known.then_some(Self).ok_or(said)
+    }
+}
 
 /// The one that he brought home two years ago. By now its hilt has worked
 /// loose and its edge has nicks.

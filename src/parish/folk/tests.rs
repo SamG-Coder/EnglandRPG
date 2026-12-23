@@ -67,14 +67,6 @@ fn others_can_ask_who_is_awake_at_work_at_home_and_near() {
     assert_eq!(ask(Parish::at_home, &it), [true, false, true, false, false]);
     assert!(it.at_home("juliana") && !it.at_home("cecily"));
 
-    let names = |metres| -> Vec<_> {
-        let near = it.near(Vec2::new(-10., 34.), metres);
-        assert!(near.is_sorted_by(|a, b| a.0 <= b.0));
-        near.iter().map(|(_, who, _)| who.to_string()).collect()
-    };
-    assert_eq!(names(5.), ["juliana", "cecily", "nicholas"]);
-    assert_eq!(names(1000.).len(), 5);
-
     // Somebody speaks to him. A sleeper does not hear it.
     it.call("nicholas", Vec2::new(-9., 30.), 60.);
     it.call("avice", Vec2::new(-9., 30.), 60.);

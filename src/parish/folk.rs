@@ -90,18 +90,6 @@ impl Parish {
         home().unwrap_or(false)
     }
 
-    /// Everybody within so many metres of a point and how far he is from it,
-    /// the nearest one first. Some of them may be asleep.
-    pub fn near(&self, at: Vec2, metres: f32) -> Vec<(f32, &str, &Person)> {
-        let mut all: Vec<_> = (self.folk.iter())
-            .filter(|(_, it)| it.here())
-            .map(|(who, it)| (at.distance(it.at.into()), who.as_str(), it))
-            .filter(|(far, ..)| *far <= metres)
-            .collect();
-        all.sort_by(|a, b| a.0.total_cmp(&b.0));
-        all
-    }
-
     /// Somebody speaks to him from this point, or something is wrong there. He
     /// stops, turns round to it and minds it for so many seconds of the
     /// village. Whoever goes on speaking calls again.

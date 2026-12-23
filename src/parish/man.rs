@@ -241,13 +241,6 @@ impl Man {
             .filter_map(|(_, thing)| Some(kinds.of(thing)?.weight(thing)))
             .sum()
     }
-
-    /// The fitted items that show what he wears.
-    pub fn shown<'a>(&'a self, kinds: &'a Kinds) -> impl Iterator<Item = &'a str> {
-        (self.worn.values())
-            .filter_map(|t| kinds.of(t))
-            .flat_map(|kind| kind.shown.iter().map(String::as_str))
-    }
 }
 
 #[cfg(test)]
@@ -273,10 +266,10 @@ mod tests {
         let shirt = At::Worn(Slot::Shirt);
         assert!(!man.pack_up(At::Worn(Slot::Braies)));
         assert!(man.pack_up(shirt) && !man.pack_up(shirt) && !man.pack_up(At::Pack(0)));
-        assert!(!man.shown(&kinds).any(|item| item == "linen-shirt"));
+        assert!(!man.worn.contains_key(&Slot::Shirt));
         assert!((man.load(&kinds) - load).abs() < 1e-5);
         assert!(man.use_from_pack(0, &kinds));
-        assert!(man.shown(&kinds).any(|item| item == "linen-shirt"));
+        assert_eq!(man.worn[&Slot::Shirt].kind, "linen-shirt");
         // Another pair takes the place of the first.
         man.carry(Thing::new("grey-wool-hose"));
         assert!(man.use_from_pack(0, &kinds));

@@ -294,7 +294,6 @@ impl Light {
 mod tests {
     use super::*;
     use crate::parish::{Date, Moment};
-    use glam::Mat3;
 
     fn heavens(sun: f32, moon: f32, lit: f32) -> Heavens {
         let at = |degrees: f32| {
@@ -304,7 +303,6 @@ mod tests {
             sun: at(sun),
             moon: at(moon),
             lit,
-            stars: Mat3::IDENTITY,
         }
     }
 

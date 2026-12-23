@@ -20,7 +20,6 @@ mod experiment;
 mod flesh_review;
 mod input;
 // Not every system uses all of it yet.
-#[allow(dead_code)]
 mod living;
 mod menu_review;
 mod neighbours;

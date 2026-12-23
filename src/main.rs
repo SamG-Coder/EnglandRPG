@@ -15,7 +15,6 @@ mod menu;
 mod motion;
 mod nvidia;
 // The systems of the living village take it up one after the other.
-#[allow(unused)]
 mod parish;
 mod people;
 mod present;
