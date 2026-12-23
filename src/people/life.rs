@@ -311,7 +311,7 @@ impl Walk {
     pub(super) fn crowded(&self, j: &[Rigid; JOINTS], i: usize, arm: &Arm, spare: f32) -> f32 {
         let dressed = Arm {
             collar: Quat::IDENTITY,
-            upper: Quat::from_rotation_y(-side(i) * self.spread),
+            upper: Quat::from_rotation_y(-side(i) * self.room()),
             elbow: Quat::IDENTITY,
             wrist: Quat::IDENTITY,
             curl: [0.; 5],
@@ -407,7 +407,7 @@ impl Walk {
             let plumb =
                 Quat::IDENTITY.slerp(Quat::from_rotation_arc(Vec3::Z, up), 0.35 + 0.25 * still);
             let near = (0.060 + 0.014 * own(CARRY)) * (1. - 0.45 * d.amount) * (1. - active);
-            let clearance = 0.024 + self.spread + 0.024 * d.amount + 0.057 * active - near;
+            let clearance = 0.024 + self.room() + 0.024 * d.amount + 0.057 * active - near;
             let swing = (0.321 + 0.224 * d.run) * cycle;
             let lift = 0.066 * d.amount + 0.218 * active;
             // The arm over the standing leg bends more to pass the hip.

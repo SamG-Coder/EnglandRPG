@@ -1,12 +1,25 @@
 //! Clothes and armour that somebody puts on and takes off. The state says
 //! what everybody wears, and he is shown in it.
 use super::*;
-use crate::parish::Slot;
+use crate::{
+    parish::Slot,
+    people::{self, Actor, Walk},
+};
+use std::sync::Arc;
+
+/// Seconds in which his arms get most of the way back when he has taken off
+/// something thick.
+const EASE: f32 = 0.18;
 
 /// Somebody with everything that was fitted to him.
 struct Fitted {
     who: String,
     items: Vec<Item>,
+    walk: Arc<Walk>,
+    /// How much farther his arms stand off for the sake of each item, and how
+    /// much farther they do now.
+    wide: Vec<f32>,
+    room: f32,
 }
 
 struct Item {
@@ -18,20 +31,31 @@ struct Item {
 }
 
 impl Fitted {
-    fn new(who: &str, items: &[String], dress: u32, kinds: &Kinds) -> Self {
-        let items = items.iter().enumerate().map(|(bit, name)| {
+    fn new(who: &str, actor: &Actor, kinds: &Kinds) -> Self {
+        let items = actor.items.iter().enumerate().map(|(bit, name)| {
             let kinds = kinds.iter().filter(|kind| kind.shown.contains(name));
             Item {
                 kinds: kinds
                     .filter_map(|k| Some((k.slot?, k.id.clone())))
                     .collect(),
-                worn: dress >> bit & 1 != 0,
+                worn: actor.dress >> bit & 1 != 0,
             }
         });
         Self {
             who: who.into(),
             items: items.collect(),
+            walk: actor.walk.clone(),
+            wide: actor.wide.clone(),
+            room: 0.,
         }
+    }
+
+    /// Let his arms make room for what he wears now. They go out at once,
+    /// with the coat, and come back slowly when it is off.
+    fn make_room(&mut self, dress: u32, dt: f32) {
+        let goal = people::room(&self.wide, dress);
+        self.room = goal + (self.room - goal).max(0.) * (-dt / EASE).exp();
+        self.walk.make_room(self.room);
     }
 
     /// One bit for each item that he has on.
@@ -51,7 +75,7 @@ pub(super) struct Dress {
 impl Dress {
     pub fn settle(&mut self, scene: &Scene, cast: &[String], kinds: &Kinds) {
         self.men = (cast.iter().zip(&scene.actors))
-            .map(|(who, a)| Fitted::new(who, &a.items, a.dress, kinds))
+            .map(|(who, actor)| Fitted::new(who, actor, kinds))
             .collect();
     }
 
@@ -74,8 +98,12 @@ impl Dress {
 
 impl System for Dress {
     fn advance(&mut self, now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
+        let all = self.now(now.parish);
+        for (man, dress) in self.men.iter_mut().zip(&all) {
+            man.make_room(*dress, now.dt);
+        }
         if let Some(bout) = &mut now.bout {
-            bout.duel.dress(&self.now(now.parish));
+            bout.duel.dress(&all);
         }
         Ok(())
     }
@@ -89,26 +117,35 @@ impl System for Dress {
 mod tests {
     use super::*;
     use crate::parish::Thing;
+    use glam::Quat;
 
     /// A body, seven items as they are fitted and one that he does not wear.
+    const ITEMS: [&str; 9] = [
+        "resident",
+        "short-linen",
+        "wool-hose-right",
+        "wool-hose-left",
+        "linen-shirt",
+        "blue-wool-cote",
+        "leather-girdle",
+        "iron-buckle",
+        "grey-wool-cote",
+    ];
+
     fn men(kinds: &Kinds) -> Dress {
-        let items = [
-            "resident",
-            "short-linen",
-            "wool-hose-right",
-            "wool-hose-left",
-            "linen-shirt",
-            "blue-wool-cote",
-            "leather-girdle",
-            "iron-buckle",
-            "grey-wool-cote",
-        ]
-        .map(str::to_owned);
+        let man = || Actor {
+            walk: Arc::new(people::tests::level(0.)),
+            pieces: vec![],
+            rotation: Quat::IDENTITY,
+            spare: None,
+            items: ITEMS.map(str::to_owned).into(),
+            dress: 0b0_1111_1111,
+            wide: vec![0.; ITEMS.len()],
+            strands: vec![],
+        };
         let men = ["william", "nicholas", "alan"];
         Dress {
-            men: men
-                .map(|who| Fitted::new(who, &items, 0b0_1111_1111, kinds))
-                .into(),
+            men: men.map(|who| Fitted::new(who, &man(), kinds)).into(),
         }
     }
 
@@ -144,6 +181,25 @@ mod tests {
         (parish.man.worn).insert(Slot::Cote, Thing::new("russet-cote"));
         assert_eq!(dress.now(&parish)[0], 0b0_0001_0011);
         assert_eq!(dress.now(&parish)[1..], [all; 2]);
+    }
+
+    #[test]
+    fn his_arms_make_room_for_a_thick_coat_and_come_back_slowly() {
+        let kinds = Kinds::read().unwrap();
+        let mut man = men(&kinds).men.remove(0);
+        let (blue, grey) = (1 << 5, 1 << 8);
+        man.wide[8] = 0.15;
+        man.make_room(blue, 0.01);
+        assert_eq!(man.room, 0.);
+        man.make_room(grey, 0.01);
+        assert_eq!(man.room, 0.15);
+        // The same after one long picture and after ten short ones.
+        man.make_room(blue, 0.1);
+        let once = std::mem::replace(&mut man.room, 0.15);
+        (0..10).for_each(|_| man.make_room(blue, 0.01));
+        assert!((once - man.room).abs() < 1e-6 && (0.02..0.13).contains(&once));
+        (0..20).for_each(|_| man.make_room(blue, 0.1));
+        assert!(man.room < 1e-5);
     }
 
     #[test]

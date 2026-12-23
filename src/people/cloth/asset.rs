@@ -196,6 +196,9 @@ pub(crate) struct Pattern {
     pub(super) hang: Option<Box<Hang>>,
     /// Moves with the nodes of the hanging garment before it.
     pub(super) rides: bool,
+    /// How much farther out his arms were when it was fitted, in radians. It
+    /// was then brought to the rest pose of his body.
+    pub(crate) opened: f32,
 }
 
 fn read<T: Pod>(file: &mut File, n: usize) -> Result<Vec<T>> {
@@ -205,6 +208,11 @@ fn read<T: Pod>(file: &mut File, n: usize) -> Result<Vec<T>> {
 }
 
 impl Pattern {
+    /// Whether his arms lie in it.
+    pub(crate) fn sleeved(&self) -> bool {
+        self.sleeves.iter().any(|&share| share != 0)
+    }
+
     /// What it takes to read this garment again by itself.
     pub(crate) fn alone(&self) -> Budget {
         let mut budget = Budget::default();
@@ -339,6 +347,7 @@ impl Pattern {
             hang,
             rides,
             fabric,
+            opened: 0.,
         })
     }
 }

@@ -145,6 +145,7 @@ impl Tube {
                 bend: 30e-6,
             })),
             rides: false,
+            opened: 0.,
         }
     }
 }
@@ -496,6 +497,103 @@ fn a_sleeve_bends_with_a_broken_arm() {
     sim.mend();
     let moved = stand(&mut sim, 360);
     assert!(furthest(&moved, &p) < 0.006, "{}", furthest(&moved, &p));
+}
+
+/// Bring what was fitted on open arms to the rest pose of his body.
+fn close(p: &mut Pattern, walk: &Walk, out: f32) {
+    let bones = walk.opened(out).map(Rigid::dual);
+    let back = |p: Vec3, region: Region| {
+        let mut turn = Rigid::ID;
+        for _ in 0..20 {
+            let there = weights(turn.point(p), walk, region, None);
+            turn = there.resolve(&bones).undo();
+        }
+        turn
+    };
+    let hang = p.hang.as_mut().unwrap();
+    for (n, thread) in p.nodes.iter_mut().zip(&mut hang.threads) {
+        let turn = back(thread.place, Region::Body);
+        thread.place = turn.point(thread.place);
+        n.point = turn.point(n.point);
+        n.outward = turn.rotation * n.outward;
+    }
+    for q in &mut hang.places {
+        let region = [Region::Body, Region::Lower][usize::from(q.kind != 0)];
+        let turn = back(q.point, region);
+        q.point = turn.point(q.point);
+        q.normal = turn.rotation * q.normal;
+    }
+    p.opened = out;
+}
+
+fn open_sleeve(arm: Rigid) -> Tube {
+    let tube = sleeve();
+    Tube {
+        centre: arm.point(tube.centre),
+        axis: arm.rotation * tube.axis,
+        ..tube
+    }
+}
+
+#[test]
+fn cloth_fitted_on_open_arms_lies_there_as_it_was_fitted() {
+    let out = 9_f32.to_radians();
+    let walk = crate::people::tests::level(0.);
+    // On the forearm, and round the chest up into the armpits.
+    let chest = Tube {
+        centre: Vec3::new(0., 0., 1.02),
+        radius: 0.205,
+        body: 0.18,
+        height: 0.26,
+        travel: 0.05,
+        kind: 0.,
+        ..skirt()
+    };
+    for tube in [open_sleeve(walk.arm_out(1, out)), chest] {
+        let (fitted, mut p) = (tube.pattern(), tube.pattern());
+        close(&mut p, &walk, out);
+        let moved = (p.nodes.iter().zip(&fitted.nodes)).map(|(a, b)| a.point.distance(b.point));
+        assert!(moved.fold(0., f32::max) > 0.007);
+        let mut sim = Simulation::new(Arc::new(crate::people::tests::level(0.)), Quat::IDENTITY);
+        sim.add(&p, Region::Body, &mut vec![]);
+        for i in 0..120 {
+            let mut frame = standing(i as f32 / 60., Vec3::ZERO);
+            frame.joints = walk.opened(out);
+            let off = furthest(sim.pose(&frame, Sample::default()), &fitted);
+            assert!(off < 0.003, "{off} at {i}");
+        }
+    }
+}
+
+#[test]
+fn a_sleeve_from_open_arms_moves_like_one_of_a_man_fitted_so() {
+    let out = 9_f32.to_radians();
+    let [own, mut wide] = [0.; 2].map(crate::people::tests::level);
+    wide.spread = out;
+    let arm = own.arm_out(1, out);
+    let mut p = open_sleeve(arm).pattern();
+    let mut fitted = Simulation::new(Arc::new(wide), Quat::IDENTITY);
+    fitted.add(&p, Region::Body, &mut vec![]);
+    close(&mut p, &own, out);
+    let mut opened = Simulation::new(Arc::new(own), Quat::IDENTITY);
+    opened.add(&p, Region::Body, &mut vec![]);
+    for i in 0..180 {
+        let t = i as f32 / 60.;
+        let turn =
+            Quat::from_rotation_x(1.1 * (5. * t).sin()) * Quat::from_rotation_y(-0.6 * t.sin());
+        let mut frame = swung(t, turn, 0.);
+        let there = fitted.pose(&frame, Sample::default()).to_vec();
+        for joint in &mut frame.joints[limb(1) + ARM..=limb(1) + HAND] {
+            *joint = joint.then(arm);
+        }
+        let here = opened.pose(&frame, Sample::default());
+        let off = here
+            .iter()
+            .zip(&there)
+            .map(|(a, b)| point(a).distance(point(b)));
+        let off = off.fold(0., f32::max);
+        assert!(off < 0.001, "{off} at {i}");
+    }
 }
 
 #[test]

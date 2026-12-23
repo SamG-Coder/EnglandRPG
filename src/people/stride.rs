@@ -4,7 +4,10 @@ use super::{Rigid, ramp};
 use anyhow::{Result, ensure};
 use glam::{Mat3, Quat, Vec3};
 use serde::Deserialize;
-use std::f32::consts::PI;
+use std::{
+    f32::consts::PI,
+    sync::atomic::{AtomicU32, Ordering::Relaxed},
+};
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -77,6 +80,10 @@ pub(crate) struct Walk {
     pub(crate) manner: u32,
     #[serde(skip)]
     pub(super) support: std::sync::OnceLock<super::skeleton::Height>,
+    /// How much farther his arms stand off in what he wears now. Everybody
+    /// who poses him shares it.
+    #[serde(skip)]
+    more: AtomicU32,
 }
 
 pub(super) struct Sole {
@@ -108,6 +115,17 @@ fn bare_foot() -> f32 {
 impl Walk {
     pub(crate) fn spread(&self) -> f32 {
         self.spread
+    }
+
+    /// His arms stand off by this angle more from now on, because he wears
+    /// something thick.
+    pub(crate) fn make_room(&self, more: f32) {
+        self.more.store(more.to_bits(), Relaxed);
+    }
+
+    /// How far his arms stand off for the sake of his clothes, in radians.
+    pub(super) fn room(&self) -> f32 {
+        self.spread + f32::from_bits(self.more.load(Relaxed))
     }
 
     pub fn validate(&self) -> Result<()> {
