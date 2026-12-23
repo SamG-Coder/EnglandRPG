@@ -192,8 +192,14 @@ const LEDGE: [[f32; 6]; 5] = [
 
 /// The digits of a right hand that holds a ledge from below.
 pub(super) fn under(hand: Rigid, h: f32) -> [Rigid; 15] {
+    closed(hand, h, LEDGE)
+}
+
+/// The digits of a right hand with every knuckle as these rows say, which are
+/// in the terms of `LEDGE`.
+pub(super) fn closed(hand: Rigid, h: f32, rows: [[f32; 6]; 5]) -> [Rigid; 15] {
     let mut all = [hand; 15];
-    for (d, [a, b, c, turn, out, roll]) in LEDGE.into_iter().enumerate() {
+    for (d, [a, b, c, turn, out, roll]) in rows.into_iter().enumerate() {
         let mut parent = hand;
         let bones = folded(d, h, [a, b, c], [turn, out, roll]);
         for (k, (at, turn)) in bones.into_iter().enumerate() {
