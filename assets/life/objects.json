@@ -52,5 +52,7 @@
   { "name": "hay-armful", "file": "fixtures/life/hay-armful.bin", "copies": 3 },
   { "name": "wisp", "file": "fixtures/life/wisp.bin", "copies": 1 },
   { "name": "curry-comb", "file": "fixtures/life/curry-comb.bin", "copies": 1 },
-  { "name": "broom", "file": "fixtures/life/broom.bin", "copies": 1 }
+  { "name": "broom", "file": "fixtures/life/broom.bin", "copies": 1 },
+  { "name": "rake", "file": "fixtures/life/rake.bin", "copies": 1 },
+  { "name": "sack", "file": "fixtures/life/sack.bin", "copies": 3 }
 ]
