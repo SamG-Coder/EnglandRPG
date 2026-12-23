@@ -291,17 +291,21 @@ impl Horses {
         let horse = &self.all[self.lead.as_ref()?.who];
         let halter = horse.point("halter")?;
         let near = |ring: &Vec3| {
-            ring.distance(halter) < TIES
-                && ring.truncate().distance(now.view.eye.truncate()) < TIES
+            ring.distance(halter) < TIES && ring.truncate().distance(now.view.eye.truncate()) < TIES
         };
         let taken = |ring: &Vec3| {
-            let others = self.all.iter().filter_map(|it| it.stands.as_ref()?.place.tie);
+            let others = self
+                .all
+                .iter()
+                .filter_map(|it| it.stands.as_ref()?.place.tie);
             others.into_iter().any(|it| it.distance(*ring) < 0.1)
         };
-        ties().filter(|ring| near(ring) && !taken(ring)).min_by(|a, b| {
-            let far = |it: &Vec3| it.distance(halter);
-            far(a).total_cmp(&far(b))
-        })
+        ties()
+            .filter(|ring| near(ring) && !taken(ring))
+            .min_by(|a, b| {
+                let far = |it: &Vec3| it.distance(halter);
+                far(a).total_cmp(&far(b))
+            })
     }
 
     /// He lets go of the rope, or has tied it to something.
@@ -328,7 +332,10 @@ impl Horses {
             let him = &horse.him;
             let name = pack::owner(&who);
             now.say(format!("You have not paid. {name} takes {him} back"));
-            let led = self.lead.as_ref().map(|lead| self.all[lead.who].own.id.as_str());
+            let led = self
+                .lead
+                .as_ref()
+                .map(|lead| self.all[lead.who].own.id.as_str());
             if led == Some(horse.id.as_str()) {
                 self.lets_go(None, now)?;
             }

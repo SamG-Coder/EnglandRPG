@@ -222,12 +222,14 @@ impl Strider {
 
     /// How much he does of what horses do who only stand there, up to one. He
     /// does nothing of it while he is under way.
+    #[cfg(test)]
     pub(crate) fn calm(&self) -> f32 {
         self.now.calm
     }
 
     /// Whether this hoof is on the ground: the right fore one, the left fore
     /// one, the right hind one, the left hind one.
+    #[cfg(test)]
     pub(crate) fn stands_on(&self, hoof: usize) -> bool {
         !self.now.legs[hoof].up
     }

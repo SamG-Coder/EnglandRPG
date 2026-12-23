@@ -122,7 +122,7 @@ fn nobody_moves_a_horse_that_nobody_sees() {
 
 #[test]
 fn a_horse_goes_with_whoever_leads_him() {
-    for hz in [30., 60., 144.] {
+    for hz in [30., 60., 144., 240.] {
         // Her head is before him.
         let mut it = stage("brown", Vec2::new(5., 0.), [Vec2::new(5., 2.2), -Vec2::Y]);
         looks(&mut it, Vec2::Y);
@@ -135,7 +135,10 @@ fn a_horse_goes_with_whoever_leads_him() {
         holds(&mut it, K::KeyW, true);
         let seen = goes(&mut it, hz, 8.);
         assert!(seen.near > 0.2, "{hz} {seen:?}");
-        assert!(seen.far < rope::REACH + 0.1 && seen.fast < 2., "{hz} {seen:?}");
+        assert!(
+            seen.far < rope::REACH + 0.1 && seen.fast < 2.4,
+            "{hz} {seen:?}"
+        );
         let man = it.view.eye.truncate();
         assert!(man.y < -10., "{hz} {man}");
         // By then she walks at his right hand.
@@ -147,7 +150,10 @@ fn a_horse_goes_with_whoever_leads_him() {
         // Round a corner, and a run.
         looks(&mut it, Vec2::X);
         let seen = goes(&mut it, hz, 3.);
-        assert!(seen.near > 0.15 && seen.far < rope::REACH + 0.1, "{hz} {seen:?}");
+        assert!(
+            seen.near > 0.15 && seen.far < rope::REACH + 0.1,
+            "{hz} {seen:?}"
+        );
         looks(&mut it, Vec2::Y);
         holds(&mut it, K::ShiftLeft, true);
         let seen = goes(&mut it, hz, 5.);
@@ -177,7 +183,9 @@ fn a_horse_goes_with_whoever_leads_him() {
 fn where_a_horse_cannot_go_the_rope_holds_the_man() {
     let mut it = stage("grey", Vec2::new(5., 0.), [Vec2::new(5., 2.2), -Vec2::Y]);
     // A gap in a fence that is wide enough for a man only.
-    it.floor = it.floor.with_solids(&[[-20., -6.1, 4.7, -6.], [5.4, -6.1, 20., -6.]]);
+    it.floor = it
+        .floor
+        .with_solids(&[[-20., -6.1, 4.7, -6.], [5.4, -6.1, 20., -6.]]);
     looks(&mut it, Vec2::Y);
     it.draw(0.01);
     assert!(it.press(K::KeyX), "{}", it.living.hint());

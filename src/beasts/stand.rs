@@ -3,6 +3,7 @@
 //! from the clock alone, so it is the same at every frame rate and nobody has
 //! to keep anything.
 use super::*;
+#[cfg(test)]
 use glam::Vec2;
 use std::f32::consts::{PI, TAU};
 
@@ -13,6 +14,7 @@ const REST: f64 = 27.;
 const CHANGE: f32 = 1.5;
 
 /// Where he stands, and where he looks from there.
+#[cfg(test)]
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Spot {
     pub at: Vec2,
@@ -178,6 +180,7 @@ pub(super) fn idle(build: &Build, now: f64, who: u32, calm: f32) -> (Pose, [Rigi
 
 /// He stands there on whatever ground it is, `now` seconds after the first
 /// picture.
+#[cfg(test)]
 pub(crate) fn stands(
     build: &Build,
     spot: Spot,

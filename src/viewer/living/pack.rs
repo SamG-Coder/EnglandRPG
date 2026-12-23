@@ -992,9 +992,13 @@ mod tests {
                 assert!(wide(&act, 17.) < 482., "{act:?} is too long");
             }
         }
+        // A horse belongs to whoever has it. Everything else can be anybody's.
+        let owns =
+            |kind: &Kind, id: &str| Horse::of(&kind.id).is_none_or(|horse| horse.whose == id);
         for (kind, id) in kinds
             .iter()
             .flat_map(|kind| PEOPLE.keys().map(move |id| (kind, id)))
+            .filter(|(kind, id)| owns(kind, id))
         {
             for worn in [0., 0.3, 0.7, 1.] {
                 let thing = Thing {

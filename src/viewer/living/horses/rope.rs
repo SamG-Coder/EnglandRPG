@@ -123,7 +123,9 @@ impl Rope {
             let far = self.ends[0].distance(self.ends[1]);
             let wish = (far * SLACK + 0.05).clamp(LEAST, REACH.max(far).min(REACH + GIVES));
             let slips = SLIPS / RATE;
-            self.held += (wish - self.held).clamp(-slips, slips).max(far.min(wish) - self.held);
+            self.held += (wish - self.held)
+                .clamp(-slips, slips)
+                .max(far.min(wish) - self.held);
             self.moves(&ground);
         }
         self.ends = ends;

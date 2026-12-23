@@ -103,7 +103,11 @@ impl Horse {
 
     /// What he has on when somebody takes him out, with his saddle or without.
     pub fn wears(&self, saddled: bool) -> &[String] {
-        if saddled { &self.out } else { &self.night.wears }
+        if saddled {
+            &self.out
+        } else {
+            &self.night.wears
+        }
     }
 
     /// Where his keeper puts him at this hour.

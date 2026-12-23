@@ -245,7 +245,6 @@ impl Build {
     }
 
     /// A named place on him in the world, such as "seat" or "bit-left".
-    #[cfg_attr(not(test), expect(dead_code, reason = "a rider asks for it"))]
     pub(crate) fn point(&self, frame: &Frame, name: &str) -> Option<Vec3> {
         let (_, joint, at) = self.points.iter().find(|it| it.0 == name)?;
         Some(Self::carries(frame, *joint).point(*at))

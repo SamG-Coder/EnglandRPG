@@ -6,7 +6,7 @@
       "whose": "john-carter",
       "keeper": "john-carter",
       "him": "him",
-      "told": "Nine years old and strong.",
+      "told": "Nine years old, strong.",
       "day": [
         { "hours": [6.25, 11.5], "at": "rail 0", "wears": ["halter"] },
         { "hours": [11.5, 18.75], "at": "close 1", "wears": ["halter"] }

@@ -294,7 +294,7 @@ struct Systems {
 }
 
 impl Systems {
-    fn all(&self) -> [&dyn System; 17] {
+    fn all(&self) -> [&dyn System; 18] {
         [
             &self.folk,
             &self.fight,
@@ -317,7 +317,7 @@ impl Systems {
         ]
     }
 
-    fn all_mut(&mut self) -> [&mut dyn System; 17] {
+    fn all_mut(&mut self) -> [&mut dyn System; 18] {
         [
             &mut self.folk,
             &mut self.fight,

@@ -5,8 +5,8 @@ use super::*;
 use crate::{
     menu::{PackRow, Shelf},
     parish::{
-        At, Calling, DOUGH, Horse, House, Job, Kind, Line, Moment, No, REAPERS, Shut, Visit, Wage, Why,
-        money::written, traders,
+        At, Calling, DOUGH, Horse, House, Job, Kind, Line, Moment, No, REAPERS, Shut, Visit, Wage,
+        Why, money::written, traders,
     },
     people::joint,
 };

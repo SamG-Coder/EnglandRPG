@@ -47,7 +47,7 @@ pub use trade::{Chest, House, Line, No, Visit, Why, chest, table, traders};
 pub use watch::{GUARDS, LORD, Post, from_barn};
 pub use witness::{CALL, SHOUT, TALK, Witness};
 pub use work::{DOUGH, Job, REAPERS, Shut, Wage};
-pub use yard::{Place, is_close, is_yard, ties};
+pub use yard::{is_yard, ties};
 
 use anyhow::{Context, Result, ensure};
 use money::Purse;

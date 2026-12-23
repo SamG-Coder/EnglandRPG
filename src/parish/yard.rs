@@ -31,6 +31,7 @@ struct Rail {
 
 #[derive(Debug, Deserialize)]
 struct Close {
+    #[cfg(test)]
     fence: Vec<[f32; 2]>,
     horses: Vec<Spot>,
 }
@@ -99,6 +100,7 @@ pub fn is_yard(at: Vec2) -> bool {
 }
 
 /// Whether this is within the fence of the close, where there is grass.
+#[cfg(test)]
 pub fn is_close(at: Vec2) -> bool {
     let fence = &YARD.close.fence;
     let mut inside = false;

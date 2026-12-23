@@ -20,8 +20,10 @@ const GAIN: f32 = 6.;
 const BRAKE: f32 = 2.4;
 /// He turns round over the last bit of the way, in metres.
 const TURNS: f32 = 0.45;
-/// How hard a rope that runs out slows him down.
+/// How hard a rope that runs out slows him down, and how fast it draws him
+/// along for each metre that it is too short.
 const DRAWS: f32 = 4.;
+const DRAGS: f32 = 5.;
 
 /// Somewhere he goes by himself, and the side he has to the front there.
 /// Without one he only passes by.
@@ -147,14 +149,19 @@ impl Player {
     }
 
     /// A step with a rope in his hand. He feels its end in time to stop there,
-    /// and may always come nearer.
+    /// may always come nearer, and has to where the horse draws him.
     pub fn held(&mut self, floor: &Footing, step: [Vec3; 2], rope: Tether, dt: f32) -> Vec3 {
         let [from, to] = step;
         let [was, way] = [from, to].map(|p| p.truncate() - rope.at);
         let (was, far) = (was.length(), way.length());
         let out = way / far.max(1e-6);
-        let left = (rope.most - was).max(0.);
-        let fast = (rope.goes.dot(out) + (2. * DRAWS * left).sqrt()).max(0.);
+        let left = rope.most - was;
+        let goes = rope.goes.dot(out);
+        let fast = if left > 0. {
+            (goes + (2. * DRAWS * left).sqrt()).max(0.)
+        } else {
+            goes + DRAGS * left
+        };
         let most = was + fast * dt;
         if far <= most {
             return to;

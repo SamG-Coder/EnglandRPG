@@ -48,10 +48,12 @@ pub(super) struct Lead {
     pub from: Vec3,
     pub told: bool,
     pub saddled: bool,
-    /// Where the man was in the last picture, which way he goes and how fast.
+    /// Where the man was in the last picture, what he covers in a second, how
+    /// fast that is and which way he went when he last did not stand.
     man: Vec2,
-    way: Vec2,
+    pace: Vec2,
     speed: f32,
+    way: Vec2,
     grasp: f32,
     rope: Option<Rope>,
     /// What the horse did in the last picture.
@@ -66,8 +68,9 @@ impl Lead {
             told: false,
             saddled,
             man,
-            way,
+            pace: Vec2::ZERO,
             speed: 0.,
+            way,
             grasp: 0.,
             rope: None,
             does: Want::default(),
@@ -81,12 +84,10 @@ impl Lead {
         }
         let by = (man - self.man) / dt;
         self.man = man;
-        let ease = 1. - (-dt / FEELS).exp();
-        let goes = self.way * self.speed;
-        let goes = goes + (by - goes) * ease;
-        self.speed = goes.length();
+        self.pace += (by - self.pace) * (1. - (-dt / FEELS).exp());
+        self.speed = self.pace.length();
         if self.speed > STILL {
-            self.way = goes / self.speed;
+            self.way = self.pace / self.speed;
         }
         self.grasp = (self.grasp + dt / GRASPS).min(1.);
     }
@@ -94,7 +95,7 @@ impl Lead {
     /// What the man covers in a second, unless he stands.
     pub fn goes(&self) -> Vec2 {
         if self.speed > STILL {
-            self.way * self.speed
+            self.pace
         } else {
             Vec2::ZERO
         }
