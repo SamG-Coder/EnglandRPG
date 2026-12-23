@@ -133,7 +133,8 @@ As of 23 December 2026. What stands in the second column can be played with `--l
 | Trade | Pack page, purse, stock, buying, selling and mending, credit and debts, wages, a chest at home, bread every morning, things on the ground | |
 | Men | | Constable, grave, hayward, farmer, two men of the lord |
 | Law | | Deeds and who knows of them, the owner, the shout for help and the constable, then the watch and the barn |
-| Fight, Whole | | Not begun |
+| Fight | | A fight with whoever he faces, giving up, then two at once |
+| Whole | | Not begun |
 
 ## How the pieces come together
 
