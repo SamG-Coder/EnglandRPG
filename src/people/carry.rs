@@ -44,7 +44,7 @@ pub(super) fn mirrored(r: Rigid) -> Rigid {
     }
 }
 
-fn flipped(v: Vec3) -> Vec3 {
+pub(super) fn flipped(v: Vec3) -> Vec3 {
     Vec3::new(-v.x, v.y, v.z)
 }
 
@@ -240,7 +240,7 @@ impl Walk {
     }
 
     /// Shoulder, elbow and wrist of the right arm as he was fitted.
-    fn right_arm(&self) -> [Vec3; 3] {
+    pub(super) fn right_arm(&self) -> [Vec3; 3] {
         let h = self.stature;
         [
             self.shoulder(0),

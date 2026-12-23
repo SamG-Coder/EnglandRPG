@@ -26,6 +26,7 @@ mod poise;
 pub(crate) use poise::Strain;
 pub(crate) mod sword;
 pub(crate) use sword::{Guard, WeaponArm};
+pub(crate) mod work;
 
 pub(crate) use binding::{Region, Weights, weights};
 pub(crate) use locomotion::{Locomotion, Motion};
