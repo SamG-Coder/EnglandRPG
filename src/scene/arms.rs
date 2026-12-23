@@ -49,8 +49,7 @@ impl Rack {
         );
         for (make, surfaces) in self.0 {
             for mut it in surfaces {
-                let chart = bytemuck::cast_slice(&it.chart);
-                let address = resident::place(&mut scene.maps, it.chart.len(), chart)?;
+                let address = resident::place(&mut scene.maps, &it.chart)?;
                 let start = scene.vertices.len() as u32;
                 for v in &mut it.vertices {
                     v.uv.z = map_address(address)?;

@@ -322,15 +322,45 @@ fn area(
     }
 }
 
-/// Append the levels selected for an opaque surface or a TreeGen atlas.
-/// Source words and earlier tables are untouched. The result indexes their
-/// combined word buffer, aligned for an exact float32 address.
+/// Append the levels selected for opaque surfaces and TreeGen atlases.
+/// Source words and earlier tables are untouched. The results index their
+/// combined word buffer, aligned for an exact float32 address. The chains
+/// need nothing from each other, so all cores work on them.
 pub(super) fn append(
     data: &[u32],
-    base: usize,
-    chain: Chain,
+    wanted: &[(usize, Chain)],
     tables: &mut Vec<u32>,
-) -> Result<usize> {
+) -> Result<Vec<usize>> {
+    let mut end = data
+        .len()
+        .checked_add(tables.len())
+        .context("surface mip address")?;
+    let mut at = Vec::with_capacity(wanted.len());
+    let mut chains = Vec::with_capacity(wanted.len());
+    for &(base, chain) in wanted {
+        let (source, levels, size) = open(data, base, chain)?;
+        let first = start(end, size)?;
+        end = first + size;
+        at.push(first);
+        chains.push((source, levels, chain, first, size));
+    }
+    let mut done = data.len() + tables.len();
+    tables.try_reserve_exact(end - done)?;
+    let old = tables.len();
+    tables.resize(end - data.len(), 0);
+    let mut rest = &mut tables[old..];
+    rayon_core::scope(|s| {
+        for (source, levels, chain, first, size) in chains {
+            let (_, own) = std::mem::take(&mut rest).split_at_mut(first - done);
+            let (own, next) = own.split_at_mut(size);
+            (rest, done) = (next, first + size);
+            s.spawn(move |_| source.filter(own, &levels, chain));
+        }
+    });
+    Ok(at)
+}
+
+fn open(data: &[u32], base: usize, chain: Chain) -> Result<(Source<'_>, Vec<Level>, usize)> {
     let src = data
         .get(base..)
         .filter(|s| s.len() >= 2)
@@ -343,11 +373,6 @@ pub(super) fn append(
         .split_at(w * h);
     let (normal, orm) = rest.split_at(w * h);
     let folded = planes == 2;
-    let prefix = data
-        .len()
-        .checked_add(tables.len())
-        .context("surface mip address")?;
-    let first = start(prefix, size)?;
     ensure!(
         chain == Chain::Leaf || folded || colour.iter().all(|c| c >> 24 == 255),
         "nonopaque surface mip source"
@@ -364,17 +389,32 @@ pub(super) fn append(
         orm: (!folded).then_some(orm),
         rgb: &SRGB_TO_LINEAR,
     };
-    tables.try_reserve_exact(first - prefix + size)?;
-    let at = first - data.len();
-    tables.resize(at + size, 0);
-    source.filter(&mut tables[at..], &levels, chain);
-    Ok(first)
+    Ok((source, levels, size))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use Chain::{Leaf, Opaque};
+
+    /// One chain alone.
+    fn append(data: &[u32], base: usize, chain: Chain, tables: &mut Vec<u32>) -> Result<usize> {
+        Ok(super::append(data, &[(base, chain)], tables)?[0])
+    }
+
+    #[test]
+    fn chains_made_together_lie_where_they_would_one_by_one() {
+        let mut data = image(24, 20);
+        let second = data.len().next_multiple_of(16);
+        data.resize(second, 0);
+        data.extend(image(16, 16));
+        let wanted = [(0, Opaque(1)), (second, Chain::OpaquePair), (0, Opaque(2))];
+        let mut alone = vec![7; 3];
+        let at = wanted.map(|(base, chain)| append(&data, base, chain, &mut alone).unwrap());
+        let mut together = vec![7; 3];
+        assert_eq!(super::append(&data, &wanted, &mut together).unwrap(), at);
+        assert_eq!(alone, together);
+    }
 
     fn image(w: usize, h: usize) -> Vec<u32> {
         let mut data = vec![0xff00_0000; 2 + 3 * w * h];
