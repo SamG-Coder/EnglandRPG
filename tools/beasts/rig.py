@@ -88,7 +88,8 @@ def owners(p, k):
     own = np.zeros(len(p), int)
     x = np.abs(p[:, 0])
     y, z = p[:, 1], p[:, 2]
-    own[y > 0.27] = k["croup"]
+    # The flank below stays with the ribs. So no more than three joints meet at the thigh.
+    own[(y > 0.27) & ((z > 0.95) | (y > 0.42))] = k["croup"]
     neck = root_of_neck(p) > 0
     own[neck] = k["neck-1"]
     for name in ("neck-2", "neck-3"):
@@ -155,14 +156,19 @@ def width(p, own, k):
     w = np.where(np.char.startswith(names, "ear"), 0.009, w)
     w = np.where(np.char.startswith(names, "tail"), 0.022, w)
     w = np.where(np.char.startswith(names, "neck"), 0.055, w)
+    # In front of the stifle and behind it the skin has to give way far.
+    w = w + 0.045 * np.exp(-(((p[:, 1] - 0.27) / 0.10) ** 2 + ((z - 0.74) / 0.12) ** 2))
+    w = w + 0.075 * np.exp(-(((p[:, 1] - 0.55) / 0.10) ** 2 + ((z - 0.67) / 0.09) ** 2))
     # A neck that goes down takes the skin of the breast and of the shoulders with it, but not the withers.
     off = np.abs(root_of_neck(p))
     low = np.interp(z, [0.60, 0.72, 1.05, 1.20], [0, 1, 1, 0])
     return np.maximum(w, 0.110 * np.interp(off, [0.05, 0.24], [1, 0]) * low)
 
 
-def web(p, t, reach):
-    """The equations that let numbers on the skin run into each other over so many metres."""
+def runner(p, t, reach):
+    """Lets numbers on the skin run into each other over so many metres."""
+    from scipy.sparse.linalg import splu
+
     n = len(p)
     rows, cols, vals = [], [], []
     mass = np.zeros(n)
@@ -177,30 +183,24 @@ def web(p, t, reach):
         np.add.at(mass, a, cross / 6)
     link = sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(n, n))
     hold = np.maximum(mass, 1e-12) / reach**2
-    system = (sp.diags(np.asarray(link.sum(1)).ravel() + hold) - link).tocsr()
-    return system, hold, sp.diags(1 / system.diagonal())
+    system = sp.diags(np.asarray(link.sum(1)).ravel() + hold) - link
+    solved = splu(system.tocsc(), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
+    return lambda x: solved.solve(hold[:, None] * x)
 
 
 def hollows(p, n, t, reach=0.035):
     """How deep the skin lies below its surroundings in shares of `reach`. Ridges are below zero."""
-    from scipy.sparse.linalg import cg
-
-    system, hold, easier = web(p, t, np.full(len(p), reach))
-    flat = [cg(system, hold * p[:, i], x0=p[:, i], rtol=1e-6, maxiter=600, M=easier)[0] for i in range(3)]
-    return ((np.stack(flat, 1) - p) * n).sum(1) / reach
+    return ((runner(p, t, np.full(len(p), reach))(p) - p) * n).sum(1) / reach
 
 
-def spread(p, t, own, reach, count):
-    """Let the shares run into each other over the skin."""
-    from scipy.sparse.linalg import cg
+def shares(w):
+    w = np.clip(w, 0, None)
+    return w / w.sum(1, keepdims=True)
 
-    system, hold, easier = web(p, t, reach)
-    out = np.zeros((len(p), count))
-    for j in np.unique(own):
-        first = (own == j).astype(float)
-        out[:, j], _ = cg(system, hold * first, x0=first, rtol=1e-6, maxiter=600, M=easier)
-    out = np.clip(out, 0, None)
-    return out / out.sum(1, keepdims=True)
+
+def fewer(w):
+    """Take the fourth share off all of them, so that three are left."""
+    return shares(w - np.sort(w, 1)[:, -4:-3])
 
 
 def lids(p, k, w):
@@ -230,7 +230,7 @@ def lids(p, k, w):
 def breath(p, k, w):
     """The lower ribs and the belly swell when he draws breath."""
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
-    along = np.exp(-(((y - 0.06) / 0.20) ** 2) ** 1.3)
+    along = np.exp(-((y / 0.15) ** 2) ** 1.3)
     up = 1 / (1 + np.exp((z - 1.00) / 0.055))
     share = 0.85 * along * up * w[:, k["trunk"]]
     w[:, k["belly"]] += share
@@ -240,8 +240,14 @@ def breath(p, k, w):
 
 def weigh(p, t, k):
     own = owners(p, k)
-    w = spread(p, t, own, width(p, own, k), len(k.names))
-    return lids(p, k, breath(p, k, w)), own
+    reach = width(p, own, k)
+    run, settle = runner(p, t, 0.75 * reach), runner(p, t, 0.3 * reach)
+    w = breath(p, k, shares(run(run(np.eye(len(k.names))[own]))))
+    # The engine knows three joints for each place. Where more meet, the skin would crumple
+    # if the others were just left out, so what is left settles again and again.
+    for _ in range(14):
+        w = shares(settle(fewer(w)))
+    return lids(p, k, w), own
 
 
 def handed(root, go, pairs):

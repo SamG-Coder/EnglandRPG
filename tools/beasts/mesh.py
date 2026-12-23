@@ -60,6 +60,43 @@ def halve(p, t, near=0.0006):
     return p[used], t.reshape(-1, 3)
 
 
+def split(p, t, longest):
+    """Cut every edge in two that is longer than this, until there is none.
+
+    On a wide smooth place the largest triangles would show at the border of a low light.
+    """
+    while True:
+        e = np.sort(t[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 3, 2), 2)
+        key, which = np.unique(e[..., 0].astype(np.int64) * len(p) + e[..., 1], return_inverse=True)
+        which = which.reshape(-1, 3)
+        a, b = key // len(p), key % len(p)
+        cut = np.linalg.norm(p[a] - p[b], axis=1) > longest
+        # Only the longest edge of a triangle is worth a cut, or thin ones would come out of it.
+        size = np.linalg.norm(p[a] - p[b], axis=1)[which]
+        want = np.zeros(len(key), bool)
+        want[which[np.arange(len(t)), size.argmax(1)]] = True
+        cut &= want
+        if not cut.any():
+            return p, t
+        new = np.full(len(key), -1)
+        new[cut] = np.arange(cut.sum()) + len(p)
+        p = np.concatenate([p, (p[a[cut]] + p[b[cut]]) / 2])
+        m = new[which]
+        count = (m >= 0).sum(1)
+        out = [t[count == 0]]
+        for turn in range(3):
+            i, j, k = (np.arange(3) + turn) % 3
+            one = (count == 1) & (m[:, i] >= 0)
+            out += [np.stack([t[one, i], m[one, i], t[one, k]], 1), np.stack([m[one, i], t[one, j], t[one, k]], 1)]
+            two = (count == 2) & (m[:, k] < 0)
+            u, v, w, x, y = t[two, i], t[two, j], t[two, k], m[two, i], m[two, j]
+            out += [np.stack([x, v, y], 1), np.stack([u, x, y], 1), np.stack([u, y, w], 1)]
+        three = count == 3
+        q, x = t[three], m[three]
+        out += [np.stack([q[:, 0], x[:, 0], x[:, 2]], 1), np.stack([x[:, 0], q[:, 1], x[:, 1]], 1), np.stack([x[:, 2], x[:, 1], q[:, 2]], 1), x]
+        t = np.concatenate(out)
+
+
 def mirror(p, t):
     """Both halves, the left one first, and the number of the image of each corner on the left."""
     middle = p[:, 0] <= 0

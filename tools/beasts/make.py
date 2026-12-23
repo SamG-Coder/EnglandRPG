@@ -26,7 +26,9 @@ import pony
 import rig
 from field import read
 
-TRIANGLES = 370_000
+TRIANGLES = 300_000
+# No edge is longer than this, in metres.
+LONGEST = 0.0142
 # Texels of the chart, and how much closer it looks at the head than at the rest.
 CHART = (2880, 2912)
 CLOSER = 1.4
@@ -45,11 +47,22 @@ def smooth_normals(field, p):
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
 
 
+def settle(field, p):
+    """Lay places onto the skin that lie a hair beside it. Those in the middle of him stay there."""
+    s, middle = look.Sampler(field), p[:, 0] < 1e-6
+    for _ in range(2):
+        q = torch.tensor(p, dtype=torch.float32)
+        off, n = read(s(q)).astype(float), read(s.normal(q, 0.0012)).astype(float)
+        n[middle, 0] = 0
+        p = p - n * np.where(np.abs(off) < 0.002, off, 0)[:, None]
+    return p
+
+
 def body(work):
     f = pony.body(0.005, 0.00125)
     say("field", list(f.value.shape))
-    p, t = mesh.halve(*mesh.reduce(*mesh.surface(f), TRIANGLES))
-    half = len(p)
+    p, t = mesh.split(*mesh.halve(*mesh.reduce(*mesh.surface(f), TRIANGLES)), LONGEST)
+    p, half = settle(f, p), len(p)
     p, t, twin = mesh.mirror(p, t)
     say("mesh", len(p), "places", len(t), "triangles")
     n = smooth_normals(f, p)
@@ -160,7 +173,8 @@ def paint(work):
         tone, slope = grain(q, m)
         hollow = np.clip(((deep[k] * w[..., 0]).sum(1) + 0.20) / 0.35, -0.7, 1.2)
         light, rough, hair = coat.common(b, tone, hollow)
-        slope *= hair[:, None]
+        # The hair of the legs is coarser.
+        slope *= (hair * (1 + 0.8 * b.low * (1 - b.head)))[:, None]
         folds = coat.wrinkles(b)
         fine = np.flatnonzero((b.eye < 0.040) | (b.head * (b.s > 0.44) > 0) | (b.horn > 0))
         if len(fine):
@@ -204,12 +218,13 @@ def eyes():
     pupil = coat.ramp(1.12, 0.92, np.hypot(across / 23, high / 10.5))
     rim = coat.ramp(36, 41, np.degrees(far))
     white = coat.ramp(46, 60, np.degrees(far))
-    rays = 0.80 + 0.14 * np.sin(turn * 41 + 3 * np.sin(turn * 5)) + 0.10 * np.sin(turn * 23 + np.degrees(far) * 0.4)
-    # The iris is darkest at its edge.
-    c = coat.linear((60, 35, 20)) * (rays * (1 - 0.45 * coat.ramp(22, 38, np.degrees(far))))[..., None]
+    # The folds of the iris run round the pupil. It is darkest at its edge, and paler below.
+    rays = 0.86 + 0.13 * coat.noise(np.stack([far * 0.05, np.cos(turn) * 0.006, np.sin(turn) * 0.006], 2).reshape(-1, 3), 0.0022, 3).reshape(far.shape)
+    rays += 0.05 * np.sin(turn * 41 + 3 * np.sin(turn * 5)) - 0.18 * np.sin(turn)
+    c = coat.linear((56, 30, 18)) * (rays * (1 - 0.55 * coat.ramp(24, 39, np.degrees(far))))[..., None]
     c = c + (coat.linear((8, 7, 8)) - c) * pupil[..., None]
     c = c + (coat.linear((24, 17, 13)) - c) * rim[..., None]
-    c = c + (coat.linear((74, 56, 48)) - c) * white[..., None]
+    c = c + (coat.linear((46, 28, 21)) - c) * white[..., None]
     n, k = far.shape
     i = np.arange(n - 1)[:, None] * k + np.arange(k)[None]
     j = np.arange(n - 1)[:, None] * k + (np.arange(k)[None] + 1) % k
@@ -300,11 +315,11 @@ def hairs(work):
     parts = (
         ("mane", "mane", lambda: hair.mane(body_, r, 9_000), 0.00019),
         ("mane", "forelock", lambda: hair.forelock(body_, r, 3_600), 0.00016),
-        ("mane", "ears", lambda: [both(lambda: hair.ears(body_, r, 1_500))], 0.00008),
+        ("mane", "ears", lambda: [both(lambda: hair.ears(body_, r, 2_800))], 0.00009),
         ("mane", "lashes", lambda: [both(lambda: hair.lashes(r))], 0.00013),
         ("mane", "whiskers", lambda: [both(lambda: hair.whiskers(body_, r))], 0.00011),
         ("tail", "tail", lambda: hair.tail(body_, r, 9_800), 0.00020),
-        ("feather", "feather", lambda: [hair.feather(body_, r, 9_000)], 0.00012),
+        ("feather", "feather", lambda: [hair.feather(body_, r, 11_000)], 0.00010),
     )
     for section, name, make, wide in parts:
         for made in make():

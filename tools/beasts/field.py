@@ -420,17 +420,72 @@ class Slit:
         f, rows = s - i, t(self.table).to(s.dtype)
         return tuple(rows[i, k] * (1 - f) + rows[i + 1, k] * f for k in range(2))
 
-    def distance(self, axes):
+    def angles(self, axes):
+        """Each place by its two angles as seen from the middle of the ball, and how far from it."""
         p = [axes[0][:, None, None] - float(self.c[0]), axes[1][None, :, None] - float(self.c[1]),
              axes[2][None, None, :] - float(self.c[2])]
         dot = lambda v: sum(float(v[i]) * p[i] for i in range(3))
         g, a, u = dot(self.g), dot(self.a), dot(self.u)
         r = (g * g + a * a + u * u).sqrt().clamp_min(1e-6)
-        across = torch.rad2deg(torch.atan2(a, g))
-        high = torch.rad2deg(torch.asin((u / r).clamp(-1, 1)))
+        return torch.rad2deg(torch.atan2(a, g)), torch.rad2deg(torch.asin((u / r).clamp(-1, 1))), r
+
+    def distance(self, axes):
+        across, high, r = self.angles(axes)
         top, low = self.edges(across)
         outside = torch.maximum(torch.maximum(high - top, low - high), torch.maximum(across - self.front, -self.rear - across))
         return torch.maximum(torch.deg2rad(outside) * r, self.r - r)
+
+
+class Plate:
+    """A brush that brings the skin above a slit down on the ball, as far as `rows` say.
+
+    A row holds the degrees from the edge of the upper lid, how high the skin may lie there
+    in metres from the middle of the ball, and how much the brush does. `ends` are the two
+    ranges over which it fades out towards the corners, in degrees to the side.
+    """
+    EDGE = 80.0
+
+    def __init__(self, field, slit, rows, ends, reach=0.045):
+        import look
+        from scipy.ndimage import gaussian_filter
+
+        self.slit, self.reach = slit, reach
+        turn = np.radians(np.linspace(-self.EDGE, self.EDGE, 161))
+        a, u = np.meshgrid(np.sin(turn), np.sin(turn), indexing="ij")
+        g = np.sqrt(np.clip(1 - a * a - u * u, 0, None))
+        ways = g[..., None] * slit.g + a[..., None] * slit.a + u[..., None] * slit.u
+        r = np.arange(0.0225, reach, 0.0003)
+        far = read(look.Sampler(field)(t((slit.c + r[:, None, None, None] * ways).reshape(-1, 3)))).reshape(len(r), *a.shape)
+        # The first place from within where the skin ends.
+        out = (far > 0).argmax(0)
+        i, j = np.indices(a.shape)
+        before, after = far[np.maximum(out - 1, 0), i, j], far[out, i, j]
+        lies = r[out] - 0.0003 * np.clip(after / np.maximum(after - before, 1e-6), 0, 1)
+        lies = np.where((out > 0) & (g > 0.02), lies, 0)
+        across, high = np.degrees(np.arctan2(a, g)), np.degrees(np.arcsin(u))
+        off = high - np.interp(across, np.linspace(-slit.rear, slit.front, 256), slit.table[:, 0])
+        rows = np.asarray(rows, float)
+        may, much = (np.interp(off, rows[:, 0], rows[:, k]) for k in (1, 2))
+        soft = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
+        deep = np.maximum(lies - may, 0)
+        aside = np.degrees(np.arcsin(a))
+        deep = deep * soft(0.016, 0.009, deep) * much * soft(*ends[0], aside) * soft(*ends[1], aside) * soft(-14, -4, off)
+        self.table = t(gaussian_filter(deep, 1.6))
+
+    def bounds(self):
+        return (self.slit.c - self.reach).tolist(), (self.slit.c + self.reach).tolist()
+
+    def amount(self, axes):
+        p = [axes[i].reshape([-1 if k == i else 1 for k in range(3)]) - float(self.slit.c[i]) for i in range(3)]
+        g, a, u = (sum(float(v[i]) * p[i] for i in range(3)) for v in (self.slit.g, self.slit.a, self.slit.u))
+        r = (g * g + a * a + u * u).sqrt().clamp_min(1e-6)
+        n = len(self.table)
+        x, y = ((torch.rad2deg(torch.asin((v / r).clamp(-1, 1))) + self.EDGE).clamp(0, n - 1.001) for v in (a, u))
+        i, j = x.long(), y.long()
+        e, f = x - i, y - j
+        d = self.table
+        low, high = d[i, j] * (1 - f) + d[i, j + 1] * f, d[i + 1, j] * (1 - f) + d[i + 1, j + 1] * f
+        return -(low * (1 - e) + high * e) * (g > 0)
 
 
 class Cup:

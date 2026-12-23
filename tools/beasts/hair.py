@@ -134,7 +134,7 @@ def mane(body, r, count):
         p[:, 0] += r.normal(0.001, 0.0085, n).clip(-0.017, 0.019)
         return body.land(p + UP * 0.03, np.array([0, 0, -1.0]))
 
-    n = 132
+    n = 230
     lock = roots(n)
     share = (lock[:, 1] + 1.020) / 0.560
     # Thick in the middle of the neck, short and thin on the last hand before the withers.
@@ -143,7 +143,7 @@ def mane(body, r, count):
     stray = coat.noise(lock * [0, 1, 0], 0.10, 23) + r.normal(0, 0.18, n)
     side = np.where(stray > np.quantile(stray, 0.80), -1.0, 1.0)
     length *= np.where(side < 0, 0.80, 1)
-    way = np.stack([side * r.uniform(0.40, 0.90, n), r.normal(0.02, 0.26, n), r.uniform(0.45, 1.0, n) * (1 - 0.75 * coat.ramp(0.70, 0.92, share))], 1)
+    way = np.stack([side * r.uniform(0.45, 0.95, n), r.normal(0.02, 0.26, n), r.uniform(0.25, 0.70, n) * (1 - 0.75 * coat.ramp(0.70, 0.92, share)) * coat.ramp(-0.25, 0.12, share)], 1)
     # What grows on the far side of the crest lies on top of the rest.
     over = np.clip((0.017 - side * lock[:, 0]) / 0.034, 0, 1)
     room = 0.003 + 0.020 * over * r.uniform(0.5, 1.0, n) * (1 - 0.7 * coat.ramp(0.75, 0.95, share))
@@ -151,9 +151,9 @@ def mane(body, r, count):
     line = sway(r, line, np.array([0.004, 0.012, 0.004]))
     flat = line[:, 1:].reshape(-1, 3)
     line[:, 1:] = body.clear(flat, np.repeat(0.7 * room, 24), 2).reshape(n, 24, 3)
-    wide, thick = r.uniform(0.010, 0.026, n), r.uniform(0.0030, 0.0070, n)
+    wide, thick = r.uniform(0.006, 0.017, n), r.uniform(0.0026, 0.0060, n)
     root = roots(count)
-    own = nearest(root, lock, r, 0.007)
+    own = nearest(root, lock, r, 0.006)
     top, own_top = strands(body, r, line, root, own, 12, 1 - 0.45 * r.random(count) ** 1.8, wide, thick, r.uniform(0.0010, 0.0045, count))
     # Below lie shorter hairs that nobody sees one by one. They close the gaps.
     few = count * 2 // 5
@@ -170,7 +170,7 @@ def forelock(body, r, count):
         p = np.stack([r.normal(0, 0.014, n).clip(-0.030, 0.030), r.uniform(-1.082, -1.018, n), np.full(n, 1.75)], 1)
         return body.land(p, np.array([0, 0, -1.0]))
 
-    n = 34
+    n = 56
     lock = roots(n)
     way = np.stack([lock[:, 0] * 11 + r.normal(0.03, 0.16, n), np.full(n, -0.75), r.uniform(0.25, 0.60, n)], 1)
     room = 0.002 + 0.014 * np.clip((lock[:, 1] + 1.082) / 0.064, 0, 1) * r.uniform(0.5, 1, n)
@@ -179,7 +179,7 @@ def forelock(body, r, count):
     flat = line[:, 1:].reshape(-1, 3)
     line[:, 1:] = body.clear(flat, np.repeat(0.7 * room, 22), 2).reshape(n, 22, 3)
     root = roots(count)
-    return [strands(body, r, line, root, nearest(root, lock, r, 0.005), 11, 1 - 0.45 * r.random(count) ** 1.6, r.uniform(0.007, 0.013, n), r.uniform(0.003, 0.006, n),
+    return [strands(body, r, line, root, nearest(root, lock, r, 0.005), 11, 1 - 0.45 * r.random(count) ** 1.6, r.uniform(0.005, 0.011, n), r.uniform(0.0026, 0.0055, n),
                     r.uniform(0.0008, 0.0040, count), 0.5)]  # fmt: skip
 
 
@@ -218,7 +218,7 @@ def tail(body, r, count):
     root, _, _ = roots(count)
     count = len(root)
     return [strands(body, r, line, root, nearest(root, lock, r, 0.008), 14, 1 - 0.50 * r.random(count) ** 1.7, r.uniform(0.007, 0.015, n), r.uniform(0.004, 0.009, n),
-                    r.uniform(0.0006, 0.010, count), 0.30, 0.0030)]  # fmt: skip
+                    r.uniform(0.0006, 0.010, count), 0.30, 0.0021)]  # fmt: skip
 
 
 def feather(body, r, count):
@@ -227,7 +227,7 @@ def feather(body, r, count):
     for toe, heel, wide, slope in (pony.FORE, pony.HIND):
         front, rear = pony.crown(toe, heel, slope)
         for side in (-1, 1):
-            n = count // 12
+            n = count // 8
             turn = r.uniform(-np.pi, np.pi, n)
             c, s = np.cos(turn), np.sin(turn)
             middle, half = (front + rear) / 2, (rear - front) / 2
@@ -235,9 +235,9 @@ def feather(body, r, count):
             p = np.stack([0.107 * side + 1.25 * wide * s, middle[0] + 1.25 * half[0] * c, middle[1] + half[1] * c + up], 1)
             way = coat.unit(np.stack([wide * s, half[0] * c, np.zeros(n)], 1))
             root = body.land(p, -way)
-            line = fall(body, root, way * 0.55 + [0, 0, -1], r.uniform(0.007, 0.024, n), 4, np.full(n, 0.05), 0.0004 + 0.0022 * r.random(n))
+            line = fall(body, root, way * r.uniform(0.15, 0.60, (n, 1)) + r.normal(0, 0.22, (n, 3)) * [1, 1, 0] + [0, 0, -1], r.uniform(0.006, 0.019, n), 4, np.full(n, 0.05), 0.0003 + 0.0020 * r.random(n))
             out.append(line)
-    count = count * 2 // 3
+    count = count // 2
     for y in (-0.445, 0.622):
         for side in (-1, 1):
             n = count // 4
@@ -259,16 +259,16 @@ def lashes(r):
     """Long ones on the upper lid, hanging out and down, and a few short ones on the lower."""
     at, out = pony.LIDS.at, []
     edge = lambda across: [np.interp((across + pony.LIDS.rear) / (pony.LIDS.front + pony.LIDS.rear), np.linspace(0, 1, 256), pony.LIDS.table[:, k]) for k in (0, 1)]
-    for upper, n in ((True, 105), (False, 34)):
+    for upper, n in ((True, 170), (False, 34)):
         across = r.uniform(-40, 50, n) if upper else r.uniform(-34, 40, n)
         top, low = edge(across)
         high = top + r.uniform(1.0, 7.0, n) if upper else low - r.uniform(1.0, 5.0, n)
         root = pony.grown(np.stack([at(a, h, 0.0246) for a, h in zip(across, high)]))
         away = np.stack([at(a, h, 1.0) - pony.EYE for a, h in zip(across, high)])
         fan = pony.LIDS.a * (0.35 * across / 50 + r.normal(0, 0.10, n))[:, None]
-        long = (r.uniform(0.013, 0.021, n) if upper else r.uniform(0.004, 0.009, n)) * (1 - 0.35 * np.abs(across / 50) ** 2)
+        long = (r.uniform(0.014, 0.025, n) if upper else r.uniform(0.004, 0.009, n)) * (1 - 0.35 * np.abs(across / 50) ** 2)
         s = np.linspace(0, 1, 6)[None, :, None]
-        first, last = (-0.10, -0.62) if upper else (-0.25, 0.05)
+        first, last = (-0.16, -0.80) if upper else (-0.25, 0.05)
         bow = pony.LIDS.u * (first * s + last * s * s)
         line = root[:, None] + long[:, None, None] * (s * (away[:, None] * 0.85 + fan[:, None]) + bow)
         out.append(line)
@@ -285,7 +285,8 @@ def whiskers(body, r):
         root = body.land(p, np.array([-1.0, 0, 0]))
         rows.append((root, body.out(root), r.uniform(*long, n)))
     for n, around, far, long in ((6, (-120, -55), 0.031, (0.035, 0.070)), (5, (50, 120), 0.033, (0.030, 0.055))):
-        turn = np.radians(r.uniform(*around, n))
+        turn = np.radians(np.linspace(*around, n) + r.normal(0, 4, n))
+        far = far + r.uniform(-0.002, 0.006, (n, 1))
         p = pony.grown(pony.EYE + far * (np.cos(turn)[:, None] * pony.LIDS.a + np.sin(turn)[:, None] * pony.LIDS.u) + 0.03 * pony.LIDS.g)
         root = body.land(p, -pony.LIDS.g)
         rows.append((root, body.out(root), r.uniform(*long, n)))
@@ -294,7 +295,7 @@ def whiskers(body, r):
     met = body.far(root) < 0.001
     root, out, long = root[met], out[met], long[met]
     way = coat.unit(out + r.normal(0, 0.28, out.shape) + [0, -0.15, -0.20])
-    s = np.linspace(0, 1, 5)[None, :, None]
+    s = np.linspace(0, 1, 10)[None, :, None]
     return root[:, None] + long[:, None, None] * (way[:, None] * s - UP * (0.30 * s * s))
 
 
@@ -302,7 +303,7 @@ def ears(body, r, count):
     """Soft hair that fills the shell of each ear and stands over its edges."""
     way, open_way = pony.EAR_WAY, coat.unit(pony.EAR_OPEN - pony.EAR_WAY * (pony.EAR_OPEN @ pony.EAR_WAY))
     side = np.cross(way, open_way)
-    up = r.uniform(0.010, 0.098, count)
+    up = 0.004 + 0.098 * r.random(count) ** 1.3
     turn = np.radians(r.uniform(-100, 100, count))
     middle = pony.EAR + up[:, None] * way + 0.003 * open_way
     go = -np.cos(turn)[:, None] * open_way + np.sin(turn)[:, None] * side
@@ -313,8 +314,8 @@ def ears(body, r, count):
         p += go * np.clip(body.far(p), -0.002, 0.006)[:, None] * 0.8
     good = (body.far(p) < 0.001) & (np.linalg.norm(p - root, axis=1) < 0.034)
     p, go, up = p[good], go[good], up[good]
-    long = r.uniform(0.010, 0.026, len(p)) * np.interp(up, [0, 0.03, 0.07, 0.10], [0.9, 1.0, 0.75, 0.4])
-    first = coat.unit(-go * 0.55 + open_way * 0.75 + way * 0.65 + r.normal(0, 0.22, p.shape))
+    long = r.uniform(0.012, 0.034, len(p)) * np.interp(up, [0, 0.03, 0.07, 0.10], [1.1, 1.0, 0.65, 0.35])
+    first = coat.unit(-go * 0.40 + open_way * 0.95 + way * 0.60 + r.normal(0, 0.20, p.shape))
     s = np.linspace(0, 1, 5)[None, :, None]
     line = p[:, None] + long[:, None, None] * (first[:, None] * s + way * (0.25 * s * s))
     flat = line[:, 1:].reshape(-1, 3)
