@@ -36,17 +36,33 @@ fn easter(year: i64) -> Date {
 }
 
 impl Moment {
+    /// Month and day, such as "09-29".
+    fn in_the_year(self) -> String {
+        let date = self.date();
+        format!("{:02}-{:02}", date.month, date.day)
+    }
+
+    /// The feast on this day, out of those with a date of their own and those
+    /// that go with Easter.
+    pub(super) fn feast<'a>(
+        self,
+        fixed: &'a BTreeMap<String, String>,
+        from_easter: &'a BTreeMap<i64, String>,
+    ) -> Option<&'a str> {
+        let date = self.date();
+        let since = Self::at(date, 0.).since(Self::at(easter(date.year), 0.));
+        (fixed.get(&self.in_the_year()))
+            .or_else(|| from_easter.get(&((since / DAY).round() as i64)))
+            .map(String::as_str)
+    }
+
     /// Why nobody works on this day, if so.
     pub fn rest_day(self) -> Option<&'static str> {
-        let date = self.date();
-        let day = format!("{:02}-{:02}", date.month, date.day);
         let all = &*CALENDAR;
-        let since = Self::at(date, 0.).since(Self::at(easter(date.year), 0.));
+        let day = self.in_the_year();
         let closed = |[from, to, _]: &&[String; 3]| day >= *from || day <= *to;
-        (all.fixed.get(&day))
-            .or_else(|| all.from_easter.get(&((since / DAY).round() as i64)))
-            .or_else(|| Some(&all.closed.iter().find(closed)?[2]))
-            .map(String::as_str)
+        (self.feast(&all.fixed, &all.from_easter))
+            .or_else(|| Some(all.closed.iter().find(closed)?[2].as_str()))
             .or((self.weekday() == 6).then_some("Sunday"))
     }
 }

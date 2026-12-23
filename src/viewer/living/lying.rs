@@ -21,8 +21,8 @@ const FEET: f32 = 0.25;
 const APART: f32 = 0.03;
 /// How near he has to be to take something up.
 const REACH: f32 = 1.2;
-/// With food in his hand he takes only what he looks straight at. This is
-/// the cosine of how far beside it he may look.
+/// What he looks straight at is what he means. This is the cosine of how far
+/// beside it he may look.
 const STRAIGHT: f32 = 0.985;
 /// From farther away nobody sees what lies there.
 const SIGHT: f32 = 40.;
@@ -30,6 +30,10 @@ const SIGHT: f32 = 40.;
 const BUNDLE: &str = "bundle";
 /// So deep it lies in the grass or in the dust.
 const DEEP: f32 = 0.004;
+/// No stone lifts it more than this, in metres.
+const LIFTED: f32 = 0.03;
+/// The ground is felt so far to each side at least, in metres.
+const FEELS: f32 = 0.1;
 
 struct Seen {
     model: &'static str,
@@ -159,17 +163,22 @@ impl System for Things {
                 id,
             })
         };
-        let all = now.parish.lying.iter().enumerate();
-        let (eye, ahead) = (now.view.eye, now.view.forward);
+        let way = |it: &Lying| Vec3::from(it.at) - now.view.eye;
+        let straight = |it: &Lying| way(it).normalize_or_zero().dot(now.view.forward);
+        let mut near: Vec<_> = (now.parish.lying.iter().enumerate())
+            .filter(|(_, it)| (way(it) + EYE * Vec3::Z).length() < 2. * REACH)
+            .collect();
+        // Of things that lie close together he means the one he looks at, and
+        // with food in his hand he wants to eat unless he looks at something.
+        let meant = (near.iter().copied())
+            .filter(|(_, it)| way(it).truncate().length() < REACH && straight(it) > STRAIGHT)
+            .max_by(|a, b| straight(a.1).total_cmp(&straight(b.1)));
         let held = now.parish.man.held.as_ref();
         let eats = (held.and_then(|it| now.kinds.of(it))).is_some_and(|kind| kind.meal.is_some());
-        let near = |at: Vec3| {
-            let straight = (at - eye).normalize_or_zero().dot(ahead);
-            at.distance(eye - EYE * Vec3::Z) < 2. * REACH && (!eats || straight > STRAIGHT)
-        };
-        all.filter(|(_, it)| near(it.at.into()))
-            .filter_map(line)
-            .collect()
+        if eats || meant.is_some() {
+            near = meant.into_iter().collect();
+        }
+        near.into_iter().filter_map(line).collect()
     }
 
     fn take(&mut self, id: usize, now: &mut Now) -> Result<()> {
@@ -211,18 +220,21 @@ impl System for Things {
             // The same place is the same thing in the next picture.
             let [x, y, z] = it.at.map(|v| u64::from(v.to_bits()));
             let id = x ^ y.rotate_left(21) ^ z.rotate_left(42);
-            let at = Vec3::from(it.at);
-            // It does not move, so its slope is looked up once.
+            let upright = upright(kind);
+            // It does not move, so the ground below it is felt once.
             let known = before.iter().find(|seen| seen.id == id);
+            let spot = known.map_or_else(
+                || {
+                    let half = now.objects.covers(model, upright).unwrap_or_default();
+                    rests(now.floor, it.at.into(), it.turn, half)
+                },
+                |seen| seen.spot,
+            );
             self.0.push(Seen {
                 model,
                 id,
-                spot: Spot {
-                    at: at - DEEP * Vec3::Z,
-                    turn: it.turn,
-                    up: known.map_or_else(|| slope(now.floor, at), |seen| seen.spot.up),
-                },
-                upright: upright(kind),
+                spot,
+                upright,
             });
         }
         Ok(())
@@ -241,16 +253,44 @@ impl System for Things {
     }
 }
 
-/// The way the ground looks there. What lies on a table lies level.
-fn slope(floor: &Footing, at: Vec3) -> Vec3 {
+/// How something of this size rests there. What lies on a table lies level.
+fn rests(floor: &Footing, at: Vec3, turn: f32, half: Vec2) -> Spot {
     let eye = at + EYE * Vec3::Z;
     let on_the_ground =
         floor.clear(at.truncate()) && (floor.step(eye, Vec3::ZERO).z - eye.z).abs() < 0.05;
-    if on_the_ground {
-        (-floor.rise(at.truncate())).extend(1.).normalize()
+    let (z, up) = if on_the_ground {
+        let height = |p: Vec2| floor.ground_height(at.truncate() + p);
+        bed(height, turn, half.max(Vec2::splat(FEELS)))
     } else {
-        Vec3::Z
-    }
+        (at.z, Vec3::Z)
+    };
+    let at = at.with_z(z - DEEP);
+    Spot { at, turn, up }
+}
+
+/// How something stiff rests on uneven ground: with the slope that the ground
+/// has below all of it, and on the highest place there. Returns the height of
+/// its middle and the way that its upper side looks.
+fn bed(height: impl Fn(Vec2) -> f32, turn: f32, half: Vec2) -> (f32, Vec3) {
+    const PLACES: i32 = 3;
+    let wide = Vec2::from_angle(turn);
+    let sides = [wide * half.x, wide.perp() * half.y];
+    let all = (-PLACES..=PLACES).flat_map(|x| (-PLACES..=PLACES).map(move |y| [x, y]));
+    let all: Vec<_> = all
+        .map(|n| {
+            let [u, v] = n.map(|n| n as f32 / PLACES as f32);
+            (u, v, height(u * sides[0] + v * sides[1]))
+        })
+        .collect();
+    // The plane that is nearest to all of them.
+    let sum = |of: fn(&(f32, f32, f32)) -> f32| all.iter().map(of).sum::<f32>();
+    let middle = sum(|it| it.2) / all.len() as f32;
+    let spread = sum(|it| it.0 * it.0);
+    let rises = [sum(|it| it.0 * it.2), sum(|it| it.1 * it.2)].map(|it| it / spread);
+    let above = |(u, v, z): &(f32, f32, f32)| z - middle - u * rises[0] - v * rises[1];
+    let lift = all.iter().map(above).fold(0., f32::max).min(LIFTED);
+    let grade = wide * rises[0] / half.x + wide.perp() * rises[1] / half.y;
+    (middle + lift, (-grade).extend(1.).normalize())
 }
 
 #[cfg(test)]
@@ -352,16 +392,74 @@ mod tests {
     }
 
     #[test]
+    fn he_takes_what_he_looks_at_also_behind_something_nearer() {
+        let mut living = Living::new(vec!["william".into()], &[], None).unwrap();
+        living.parish.lying.clear();
+        let [loaf, cup] = [Vec3::new(1., 0., 0.8), Vec3::new(0.7, 0.1, 0.8)];
+        living.parish.lay(Thing::new("loaf"), loaf.into(), 0.);
+        living.parish.lay(Thing::new("ale-cup"), cup.into(), 0.);
+        let mut floor = level();
+        let mut hint = |living: &mut Living, at: Vec3, takes: bool| {
+            let view = scene::Camera::new(EYE * Vec3::Z, at, 60.).unwrap();
+            assert!(!takes || living.press(K::KeyX, around(&mut floor, view)));
+            living
+                .advance(0.1, around(&mut floor, view), &mut vec![])
+                .unwrap();
+            living.hint()
+        };
+        let bite = "X   Take a bite of the loaf of whole wheat";
+        assert_eq!(hint(&mut living, cup, false), "X   Take the cup of ale");
+        let line = hint(&mut living, loaf, false);
+        assert_eq!(line, "X   Take the loaf of whole wheat");
+        assert_eq!(hint(&mut living, loaf, true), bite);
+        assert_eq!(hint(&mut living, loaf, true), bite);
+        assert_eq!(hint(&mut living, cup, false), "X   Take the cup of ale");
+        assert_eq!(
+            hint(&mut living, cup, true),
+            "X   Drink from the cup of ale"
+        );
+    }
+
+    #[test]
     fn things_lie_as_the_ground_does_and_level_on_a_table() {
         let floor = level().rising(Vec2::new(0.1, 0.));
         let p = Vec2::new(1., 1.);
         let at = floor.step(p.extend(EYE), Vec3::ZERO) - EYE * Vec3::Z;
-        let up = slope(&floor, at);
+        let half = Vec2::new(0.1, 0.4);
+        let on = rests(&floor, at, 0.4, half);
         assert!(
-            up.abs_diff_eq(Vec3::new(-0.1, 0., 1.).normalize(), 0.01),
-            "{up}"
+            on.up.abs_diff_eq(Vec3::new(-0.1, 0., 1.).normalize(), 0.01),
+            "{on:?}"
         );
-        assert_eq!(slope(&floor, at + 0.8 * Vec3::Z), Vec3::Z);
+        assert!((on.at.z - at.z + DEEP).abs() < 0.005, "{on:?} {at}");
+        let table = at + 0.8 * Vec3::Z;
+        let on = rests(&floor, table, 0.4, half);
+        assert_eq!((on.at, on.up), (table - DEEP * Vec3::Z, Vec3::Z));
+    }
+
+    #[test]
+    fn nothing_goes_into_uneven_ground_and_nothing_hangs_in_the_air() {
+        let half = Vec2::new(0.15, 0.2);
+        // Ruts, a bank, and a stone as high as his knee.
+        let ruts = |p: Vec2| 0.01 * (17. * p.x).sin() + 0.007 * (23. * p.y + 1.).cos();
+        let bank = |p: Vec2| 0.3 * p.x - 0.1 * p.y + ruts(p);
+        for turn in [0., 0.7, 2., 4.5] {
+            for ground in [&ruts as &dyn Fn(Vec2) -> f32, &bank] {
+                let (z, up) = bed(ground, turn, half);
+                let gaps = (0..400).map(|i| {
+                    let [u, v] = [i % 20, i / 20].map(|n| n as f32 / 9.5 - 1.);
+                    let p = Vec2::from_angle(turn).rotate(Vec2::new(u, v) * half);
+                    z - p.dot(up.truncate()) / up.z - ground(p)
+                });
+                let gaps: Vec<_> = gaps.collect();
+                let least = gaps.iter().copied().fold(f32::MAX, f32::min);
+                let mean = gaps.iter().sum::<f32>() / 400.;
+                assert!(least.abs() < 0.003, "{turn}: {least}");
+                assert!((0.003..0.02).contains(&mean), "{turn}: {mean}");
+            }
+        }
+        let stone = |p: Vec2| if p.length() < 0.05 { 0.5 } else { 0. };
+        assert!(bed(stone, 0., half).0 < 0.05);
     }
 
     #[test]

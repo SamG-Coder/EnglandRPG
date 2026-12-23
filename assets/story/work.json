@@ -511,6 +511,30 @@
       "hold": "The duty is law. That a man could pay another to stand it is our guess, and so is the penny."
     },
     {
+      "id": "guard",
+      "name": "A night at the lord's barn",
+      "months": [9, 10],
+      "when": [["1368-09-05", "1368-10-28"]],
+      "hires": ["gilbert"],
+      "place": "the barn of the North Manor",
+      "hours": ["19:00", "05:00"],
+      "pay_farthings": 12,
+      "unit": "day",
+      "per_day": [1, 1],
+      "offered": 1,
+      "food": false,
+      "indoors": false,
+      "night": true,
+      "beginner": true,
+      "kind": "guarding",
+      "needs": {"tool": "the lord's harness, lent for the night", "strength": "ordinary, in sixteen kilos of linen and iron", "skill": "he has served as an archer", "vouch": "the grave"},
+      "hands": "He puts on the padded coat, the mail and the helmet that lie in the chest at the barn. He walks round the barn, tries the doors and calls to whoever comes near.",
+      "wrong": "He falls asleep, or a neighbour asks him to look the other way for one sheaf. Whoever walks off in the harness has taken more than fifty shillings from the lord.",
+      "changes": "He knows how much corn lies there, and who passes at night.",
+      "basis": "C Calais 1346; Bachrach 2025",
+      "hold": "How a lord's barn was guarded at harvest, and by whom, is not recorded. The pay is that of an archer on foot in the king's army, and an archer paid for his own food."
+    },
+    {
       "id": "reap-1369",
       "name": "Reaping in the year of the sickness",
       "months": [8, 9],
@@ -1221,6 +1245,12 @@
       "basis": "E Putnam C 70, C 114",
       "note": "A woman's halfpenny with a meal, a penny with food for spinning, up to the labourer's rate."
     },
+    "guarding": {
+      "low": 8,
+      "high": 12,
+      "basis": "E Bachrach 2025; Calais 1346",
+      "note": "2d a day for every man on foot under Edward I, archers too, and 3d for an archer on foot before Calais. None of them stood guard at a barn."
+    },
     "shearing": {
       "low": 8,
       "high": 30,
@@ -1397,7 +1427,9 @@
     "Yorkshire",
     "Northamptonshire",
     "Wakefield",
-    "Wolds"
+    "Wolds",
+    "North Manor",
+    "Calais"
   ],
   "words": [
     "Michaelmas",
@@ -1468,6 +1500,16 @@
       "what": "A claim for stolen goods, London 1391-93",
       "where": "https://www.british-history.ac.uk/node/29806",
       "note": "Long sword with buckler, ten shillings."
+    },
+    "Calais 1346": {
+      "what": "Muster roll of Calais, 1346, in E. E. E. Todd's notes on army pay",
+      "where": "https://rapc-association.org.uk/pay-services-history/notes-on-army-pay.html",
+      "note": "Archers on foot 3d a day, mounted archers 6d, Welsh spearmen 2d. The roll itself was not seen."
+    },
+    "Bachrach 2025": {
+      "what": "D. S. Bachrach, How Medieval Soldiers Profited from War under Edward I",
+      "where": "https://www.medievalists.net/2025/12/how-medieval-soldiers-profited-from-war-under-edward-i/",
+      "note": "Two pence a day for men on foot, whether spearmen, archers or diggers."
     },
     "York freemen": {
       "what": "Register of the Freemen of York I",
