@@ -151,7 +151,7 @@ def iron_at(u, v):
 
 def silver(tint, hue):
     """Oak that rain and sun have turned grey, with brown deep in the checks.
-    It is a little greyer than the gates of the yard and as dark as they are."""
+    It is greyer than the gates of the yard and somewhat lighter."""
     shade = 0.158 * np.clip(tint, 0.10, 2.0) ** 1.45
     warm = np.clip(0.45 - 0.45 * tint, -0.1, 0.4) + 0.8 * hue
     light = shade[..., None] * (1 + warm[..., None] * np.array([0.42, 0.06, -0.55])) * np.array([1.17, 1.0, 0.80])
