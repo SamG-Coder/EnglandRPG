@@ -35,6 +35,11 @@ pub(crate) struct Make {
     ends: Vec<[f32; 3]>,
 }
 
+/// The moment of the forfeited sword about his hand, against that of the
+/// first. Strokes were found for these two, and with any other sword he does
+/// something between them.
+const HEAVY: f32 = 2.08;
+
 static MAKES: LazyLock<Vec<Make>> = LazyLock::new(|| {
     let list = include_str!("../../../fixtures/arms/swords.json");
     serde_json::from_str(list).expect("fixtures/arms/swords.json lists the swords")
@@ -87,6 +92,32 @@ impl Make {
     /// Sports Sciences 24, 2006).
     pub fn slow(&self) -> f32 {
         self.swing().powf(0.27)
+    }
+
+    /// How far it is from the first sword to a heavy one, by that moment.
+    pub fn heft(&self) -> f32 {
+        ((self.swing() - 1.) / (HEAVY - 1.)).clamp(0., 1.)
+    }
+
+    /// Something between two swords, for trials.
+    #[cfg(test)]
+    pub fn between([a, b]: [&Self; 2], t: f32) -> Self {
+        let mix = |a: f32, b: f32| a + (b - a) * t;
+        let row = |a: [f32; 4], b: [f32; 4]| std::array::from_fn(|i| mix(a[i], b[i]));
+        Self {
+            id: format!("{} and {}", a.id, b.id),
+            model: String::new(),
+            mass: mix(a.mass, b.mass),
+            centre: mix(a.centre, b.centre),
+            transverse: mix(a.transverse, b.transverse),
+            axial: mix(a.axial, b.axial),
+            steel: std::array::from_fn(|i| mix(a.steel[i], b.steel[i])),
+            taper: std::array::from_fn(|i| row(a.taper[i], b.taper[i])),
+            girth: row(a.girth, b.girth),
+            blunt: a.blunt,
+            knobs: a.knobs.clone(),
+            ends: b.ends.clone(),
+        }
     }
 
     /// How far from the middle of the grip a share of the blade lies.

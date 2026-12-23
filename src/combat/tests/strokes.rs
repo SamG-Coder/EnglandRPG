@@ -2,6 +2,7 @@
 //! anyone can ask for it. Another man would stand a metre away.
 use super::*;
 use crate::people::{Grasp, LeftArm, joint};
+use std::sync::LazyLock;
 
 #[derive(Debug)]
 struct Arrival {
@@ -47,6 +48,26 @@ struct Trial {
 /// Counts of the mouse for a quick cut and for all he has.
 const QUICK: f32 = 140.;
 const FULL: f32 = 520.;
+
+/// Both men have this sword.
+fn armed(stage: fn() -> (Duel, Footing), make: &'static Make) -> (Duel, Footing) {
+    let (mut duel, floor) = stage();
+    for man in &mut duel.fighters {
+        man.sword.make = make;
+    }
+    (duel, floor)
+}
+
+/// The heavy sword that strokes were found for, and one halfway to it from the
+/// first.
+fn heavier() -> [&'static Make; 2] {
+    static HALF: LazyLock<Make> = LazyLock::new(|| Make::between([&Make::all()[0], heavy()], 0.5));
+    [&HALF, heavy()]
+}
+
+fn heavy() -> &'static Make {
+    Make::of("forfeit").unwrap()
+}
 
 /// Blade inside his own legs, trunk, head and free arm.
 pub(super) fn inside(man: &Fighter) -> f32 {
@@ -110,7 +131,7 @@ fn strike(
         ..Trial::default()
     };
     let mut last: Option<Blade> = None;
-    for i in 0..50 + wait + 130 {
+    for i in 0..50 + wait + 170 {
         duel.fighters[0].response.shock = pain;
         let hands = &mut duel.fighters[0].stroke;
         hands.measure(if guard == 9 { 4. } else { 1. }, 1.);
@@ -185,6 +206,7 @@ fn strike(
 /// what came of it.
 fn trials(
     stage: fn() -> (Duel, Footing),
+    make: &'static Make,
     waits: &[usize],
     pain: f32,
 ) -> Vec<(usize, usize, usize, Trial)> {
@@ -192,7 +214,7 @@ fn trials(
         let threads: Vec<_> = (0..5)
             .map(|k| {
                 s.spawn(move || {
-                    let (mut duel, floor) = stage();
+                    let (mut duel, floor) = armed(stage, make);
                     let mut rows = vec![];
                     for man in 0..2 {
                         for guard in [k, k + 5] {
@@ -219,9 +241,10 @@ fn trials(
 }
 
 /// Every stroke arrives, edge first and where he meant it to go. None of
-/// them throws the sword, and only so many may brush its owner.
-fn all_round(stage: fn() -> (Duel, Footing), waits: &[usize], brushes: usize) {
-    let rows = trials(stage, waits, 0.);
+/// them touches its owner or throws the sword.
+fn all_round(stage: fn() -> (Duel, Footing), make: &'static Make, waits: &[usize]) {
+    println!("{}", make.id);
+    let rows = trials(stage, make, waits, 0.);
     let mut faults = vec![];
     for d in 0..16 {
         let trials: Vec<_> = rows.iter().filter(|r| r.2 == d).collect();
@@ -239,7 +262,8 @@ fn all_round(stage: fn() -> (Duel, Footing), waits: &[usize], brushes: usize) {
             println!("      man {man} from guard {guard}: {trial:?}");
         }
         let lost = trials.iter().any(|r| r.3.lost);
-        if lost || hits.len() < trials.len() || speed < 6. || edge < 0.8 || way < 0.8 {
+        let slow = speed < 6. / make.slow();
+        if lost || hits.len() < trials.len() || slow || edge < 0.8 || way < 0.8 {
             faults.push(d);
         }
     }
@@ -252,32 +276,32 @@ fn all_round(stage: fn() -> (Duel, Footing), waits: &[usize], brushes: usize) {
     };
     let (tilt, own) = (most(|t| t.tilt), most(|t| t.own));
     let torch = -most(|t| -t.torch).0;
-    let brushed = rows.iter().filter(|r| r.3.own >= 0.015).count();
     println!(
         "handle {tilt:.1?} degrees at most, own body {own:.2?} m (man, guard, direction), \
-         {brushed} of {} brush him, {torch:.2} m from a torch in his other hand",
-        rows.len()
+         {torch:.2} m from a torch in his other hand"
     );
     assert!(faults.is_empty(), "directions {faults:?} arrive badly");
-    assert!(tilt.0 < 44. && brushed <= brushes && torch > 0.);
+    assert!(tilt.0 < 44. && own.0 < 0.015 && torch > 0.);
 }
 
 #[test]
 fn combat_strokes_arrive_and_spare_their_owner() {
-    all_round(mannequins, &[14], 0);
+    all_round(mannequins, Default::default(), &[14]);
 }
 
 #[test]
 #[ignore = "the two fitted residents, each with his own arm and body"]
 fn fitted_strokes_arrive_and_spare_their_owner() {
-    all_round(fitted, &[14, 34, 58], 0);
+    for make in [Default::default(), heavy()] {
+        all_round(fitted, make, &[14, 34, 58]);
+    }
 }
 
 /// A hurt man strikes more slowly. He does not throw his sword away.
 fn in_pain(stage: fn() -> (Duel, Footing), waits: &[usize]) {
     let mut pace = f32::MAX;
     for (pain, most) in [(0.22, 0.), (0.5, 0.01), (1., 0.03)] {
-        let rows = trials(stage, waits, pain);
+        let rows = trials(stage, Default::default(), waits, pain);
         let lost: Vec<_> = (rows.iter())
             .filter(|r| r.3.lost)
             .map(|r| (r.0, r.1, r.2))
@@ -307,27 +331,20 @@ fn fitted_hurt_men_strike_more_slowly() {
     in_pain(fitted, &[14, 34, 58]);
 }
 
-/// Both men have the longest sword.
-fn long() -> (Duel, Footing) {
-    let (mut duel, floor) = mannequins();
-    for man in &mut duel.fighters {
-        man.sword.make = Make::of("forfeit").unwrap();
-    }
-    (duel, floor)
-}
-
-/// However far he pulls. A cut straight down from the guard high on his
-/// right still brushes his head with it.
+/// With a quick cut and with all he has, wound up fully, half and hardly.
 #[test]
-fn combat_a_long_sword_stays_in_his_hand() {
-    all_round(long, &[14], 2);
-    let (mut duel, floor) = long();
-    for d in 0..16 {
-        let to = Vec2::from_angle(d as f32 * std::f32::consts::TAU / 16.);
-        for (guard, wait) in [(8, 74), (9, 74), (8, 32), (9, 18)] {
-            let trial = strike(&mut duel, &floor, guard, to, (FULL, wait), 0.);
-            let sound = !trial.lost && trial.own < 0.015 && trial.hit.is_some();
-            assert!(sound, "{d} from guard {guard}: {trial:.2?}");
+fn combat_every_sword_stays_in_his_hand() {
+    let [half, heavy] = heavier();
+    for make in [half, heavy, Make::of("durham").unwrap()] {
+        all_round(mannequins, make, &[14]);
+        let (mut duel, floor) = armed(mannequins, make);
+        for d in 0..16 {
+            let to = Vec2::from_angle(d as f32 * std::f32::consts::TAU / 16.);
+            for (guard, wait) in [(8, 74), (9, 74), (8, 32), (9, 18)] {
+                let trial = strike(&mut duel, &floor, guard, to, (FULL, wait), 0.);
+                let sound = !trial.lost && trial.own < 0.015 && trial.hit.is_some();
+                assert!(sound, "{} at {d} from guard {guard}: {trial:.2?}", make.id);
+            }
         }
     }
 }
@@ -336,27 +353,26 @@ fn combat_a_long_sword_stays_in_his_hand() {
 /// with more behind it.
 #[test]
 fn combat_a_heavier_sword_arrives_later_and_harder() {
-    let (mut duel, floor) = mannequins();
-    let [light, heavy] = [0, 1].map(|which| {
-        let make = &Make::all()[which];
-        duel.fighters[0].sword.make = make;
-        let mut mean = [0.; 4];
-        for d in 0..16 {
-            let to = Vec2::from_angle(d as f32 * std::f32::consts::TAU / 16.);
-            let trial = strike(&mut duel, &floor, 9, to, (QUICK, 34), 0.);
-            assert!(!trial.lost && trial.own < 0.015, "{} at {d}", make.id);
-            let hit = trial.hit.expect("every stroke arrives");
-            let each = [hit.time, hit.push, hit.speed, hit.joules];
-            mean = std::array::from_fn(|i| mean[i] + each[i] / 16.);
-        }
-        let [time, push, speed, joules] = mean;
-        println!(
-            "{:8} there after {time:.3} s at {speed:.1} m/s, {push:.2} N s and {joules:.1} J",
-            make.id
-        );
-        mean
-    });
-    assert!(heavy[0] > 1.2 * light[0] && heavy[1] > 1.2 * light[1]);
+    for pull in [(QUICK, 34), (FULL, 74)] {
+        let [light, heavy] = [Default::default(), heavy()].map(|make: &'static Make| {
+            let (mut duel, floor) = armed(mannequins, make);
+            let mut mean = [0.; 4];
+            for d in 0..16 {
+                let to = Vec2::from_angle(d as f32 * std::f32::consts::TAU / 16.);
+                let trial = strike(&mut duel, &floor, 9, to, pull, 0.);
+                let hit = trial.hit.expect("every stroke arrives");
+                let each = [hit.time, hit.push, hit.speed, hit.joules];
+                mean = std::array::from_fn(|i| mean[i] + each[i] / 16.);
+            }
+            let [time, push, speed, joules] = mean;
+            println!(
+                "{:8} there after {time:.3} s at {speed:.1} m/s, {push:.2} N s and {joules:.1} J",
+                make.id
+            );
+            mean
+        });
+        assert!(heavy[0] > 1.2 * light[0] && heavy[1] > 1.2 * light[1]);
+    }
 }
 
 /// Degrees between his forearm and the back of his hand. Nought is straight.
@@ -389,7 +405,7 @@ fn stand(duel: &mut Duel, floor: &Footing, gait: &mut Locomotion, guard: usize, 
 
 /// A long pull winds up his whole body: over the head, out to the right and
 /// low beside him. Across his own chest to the left there is less room.
-fn wound_up(stage: fn() -> (Duel, Footing), turns: usize) {
+fn wound_up(stage: fn() -> (Duel, Footing), make: &'static Make, turns: usize) {
     let angle = |d: usize| d as f32 * std::f32::consts::TAU / turns as f32;
     // Let go too early, in time and too late, and once from an open guard.
     const WAITS: [(usize, usize); 7] = [
@@ -405,7 +421,7 @@ fn wound_up(stage: fn() -> (Duel, Footing), turns: usize) {
         let threads: Vec<_> = (0..8)
             .map(|k| {
                 s.spawn(move || {
-                    let (mut duel, floor) = stage();
+                    let (mut duel, floor) = armed(stage, make);
                     let mut rows = vec![];
                     for man in 0..2 {
                         for d in (k..turns).step_by(8) {
@@ -460,12 +476,18 @@ fn wound_up(stage: fn() -> (Duel, Footing), turns: usize) {
                 drawn.bent
             );
             // From the left the arm has to cross his own chest. A cut that
-            // rises has less room than one that falls.
+            // rises has less room than one that falls. With a heavy blade
+            // there is much behind a quick cut already.
             let side = angle(d).cos();
+            let [rising, falling] = if make.heft() > 0. {
+                [1.2, 1.3]
+            } else {
+                [1.75, 1.9]
+            };
             let more = match angle(d).sin() {
                 _ if side > 0.5 => 1.15,
-                up if up > 0.7 => 1.75,
-                _ => 1.9,
+                up if up > 0.7 => rising,
+                _ => falling,
             };
             let back = if side > 0.5 { 90. } else { 115. };
             sides[usize::from(side > 0.8)].push(hit.joules);
@@ -492,7 +514,8 @@ fn wound_up(stage: fn() -> (Duel, Footing), turns: usize) {
 #[test]
 #[ignore = "the two fitted residents, each with his own arm and body"]
 fn fitted_full_swings_use_the_whole_body() {
-    wound_up(fitted, 32);
+    wound_up(fitted, Default::default(), 32);
+    wound_up(fitted, heavy(), 16);
 }
 
 /// Nobody holds a sword for long on a folded wrist. He also finds the same
@@ -549,12 +572,20 @@ fn fitted_guards_spare_the_wrist() {
 #[test]
 #[ignore = "the two fitted residents, each with his own arm and body"]
 fn fitted_swings_at_random_keep_the_sword() {
+    let [half, heavy] = heavier();
+    // Once in a hundred swings a heavy blade runs on out of his hand.
+    for (make, few) in [(Default::default(), 0), (half, 10), (heavy, 10)] {
+        at_random(make, few);
+    }
+}
+
+fn at_random(make: &'static Make, few: usize) {
     const MANY: usize = 960;
     let rows: Vec<(String, Trial)> = std::thread::scope(|s| {
         let threads: Vec<_> = (0..8)
             .map(|k| {
                 s.spawn(move || {
-                    let (mut duel, floor) = fitted();
+                    let (mut duel, floor) = armed(fitted, make);
                     let mut rows = vec![];
                     for n in (k..MANY).step_by(8) {
                         let part = |step: f64| ((n + 1) as f64 * step).fract() as f32;
@@ -593,8 +624,9 @@ fn fitted_swings_at_random_keep_the_sword() {
     }
     let [lost, strained, own, missed] = faults;
     println!(
-        "{MANY} swings: {lost} swords lost, {strained} hands strained, \
-         {own} touched his own body, {missed} missed"
+        "{MANY} swings with {}: {lost} swords lost, {strained} hands strained, \
+         {own} touched his own body, {missed} missed",
+        make.id
     );
-    assert!(lost == 0 && strained == 0 && own * 100 <= MANY && missed == 0);
+    assert!(lost <= few && strained <= few && own <= 9 + few && missed <= few);
 }
