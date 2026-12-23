@@ -23,6 +23,7 @@ impl Stage {
         let mut living =
             Living::new(vec!["william".into()], &["short-linen".into()], None).unwrap();
         living.systems.rest.walk = Some(walk.clone());
+        living.systems.eat.walk = Some(walk.clone());
         let player = Player::standing(walk, control);
         let mut stage = Self {
             living,
@@ -161,20 +162,20 @@ fn he_eats_on_the_stool_and_takes_no_bread_to_bed() {
     stage.until(60., |s| s.rest().body.down.at >= 1.);
     let man = &mut stage.living.parish.man;
     man.pack.clear();
-    man.hold(loaf.clone());
-    let kinds = Kinds::read().unwrap();
-    let bites = kinds.of(&loaf).unwrap().meal.unwrap().bites;
-    for _ in 0..bites {
+    // Two bites are left of it. Whoever presses X once more does not get up.
+    man.hold(Thing {
+        worn: 8. / 9.,
+        ..loaf.clone()
+    });
+    let line = "X   Take a bite of the loaf of whole wheat       W   Get up";
+    while stage.living.parish.man.held.is_some() {
         stage.draw(1. / 60.);
-        assert_eq!(
-            stage.living.hint(),
-            "X   Take a bite of the loaf of whole wheat"
-        );
+        assert_eq!(stage.living.hint(), line);
         stage.press(K::KeyX);
     }
     stage.draw(1. / 60.);
     assert_eq!(stage.living.hint(), "X   Get up");
-    assert!(stage.living.parish.man.held.is_none() && stage.living.keeps_him());
+    assert!(stage.living.keeps_him());
     let (mut stage, _) = Stage::new(bed);
     let man = &mut stage.living.parish.man;
     man.pack.clear();

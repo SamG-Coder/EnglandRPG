@@ -14,6 +14,7 @@ use objects::Objects;
 use std::path::PathBuf;
 
 mod dress;
+mod eat;
 mod folk;
 mod hands;
 mod hours;
@@ -178,6 +179,7 @@ struct Systems {
     rest: rest::Rest,
     dress: dress::Dress,
     hands: hands::Hands,
+    eat: eat::Eat,
     torch: torch::Torch,
     pack: pack::Pack,
     lying: lying::Things,
@@ -186,13 +188,14 @@ struct Systems {
 }
 
 impl Systems {
-    fn all(&self) -> [&dyn System; 10] {
+    fn all(&self) -> [&dyn System; 11] {
         [
             &self.folk,
             &self.hours,
             &self.rest,
             &self.dress,
             &self.hands,
+            &self.eat,
             &self.torch,
             &self.pack,
             &self.lying,
@@ -201,13 +204,14 @@ impl Systems {
         ]
     }
 
-    fn all_mut(&mut self) -> [&mut dyn System; 10] {
+    fn all_mut(&mut self) -> [&mut dyn System; 11] {
         [
             &mut self.folk,
             &mut self.hours,
             &mut self.rest,
             &mut self.dress,
             &mut self.hands,
+            &mut self.eat,
             &mut self.torch,
             &mut self.pack,
             &mut self.lying,
@@ -335,6 +339,7 @@ impl Living {
         self.systems.torch.settle(scene);
         self.objects = Objects::new(scene);
         self.systems.rest.settle(scene);
+        self.systems.eat.settle(scene);
         (self.systems.dress).settle(scene, &self.cast, &self.kinds);
         let walks: Vec<_> = scene.actors.iter().map(|a| a.walk.clone()).collect();
         self.systems.pack.walks.clone_from(&walks);
@@ -458,8 +463,12 @@ impl Living {
             let feet = (offer.at - view.eye).truncate().length() < FEET;
             self.passage.is_none() && !(wait && feet)
         });
-        self.hint = (self.before.as_ref())
-            .map_or("", |(_, offer)| legend::kept(format!("X   {}", offer.line)));
+        // Whatever X does on a seat, he can get up.
+        let up = |line: &str| self.keeps_him() && !line.contains(rest::UP);
+        self.hint = (self.before.as_ref()).map_or("", |(_, offer)| {
+            let up = if up(offer.line) { rest::UP } else { "" };
+            legend::kept(format!("X   {}{up}", offer.line))
+        });
         if let Some(own) = self.lens {
             lens = own.camera(frames).context("nobody to look at")?;
             self.stood = Some(lens);

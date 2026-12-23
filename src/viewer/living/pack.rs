@@ -406,27 +406,20 @@ impl System for Pack {
         let Some((thing, kind)) = held.and_then(|it| Some((it, now.kinds.of(it)?))) else {
             return vec![];
         };
-        if now.fights() {
+        // Food he eats, as eat.rs has it.
+        if now.fights() || eat::full(&now.parish.man) {
             return vec![];
         }
-        let line = match kind.sort {
-            Sort::Food => format!("Take a bite of {}", whose(thing, kind)),
-            Sort::Drink => format!("Drink from {}", whose(thing, kind)),
-            _ => format!("Put {} into the pack", whose(thing, kind)),
-        };
         vec![Offer {
             at: now.view.eye,
             reach: 1.,
-            line: kept(line),
+            line: kept(format!("Put {} into the pack", whose(thing, kind))),
             id: 0,
         }]
     }
 
     fn take(&mut self, _id: usize, now: &mut Now) -> Result<()> {
-        let man = &mut now.parish.man;
-        if !man.bite(now.kinds) {
-            man.put_away();
-        }
+        now.parish.man.put_away();
         Ok(())
     }
 
@@ -444,8 +437,8 @@ impl System for Pack {
     }
 
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
-        // His hand is wanted for something else.
-        if now.parish.man.drawn || now.loaded() {
+        // His hand is wanted for something else. Food goes down before.
+        if (now.parish.man.drawn || now.loaded()) && !eat::full(&now.parish.man) {
             now.parish.man.put_away();
         }
         let him = frames.first().map(Figure::of);
@@ -608,8 +601,10 @@ impl Live {
             if let (Some(at), Some((eye, front))) = (at, living.systems.pack.stands)
                 && let Some(thing) = man.give(at)
             {
-                if at == At::Torch {
-                    living.systems.torch.let_go();
+                match at {
+                    At::Torch => living.systems.torch.let_go(),
+                    At::Hand => living.systems.eat.meal.let_go(),
+                    _ => {}
                 }
                 living.put_down(thing, floor, eye, front);
             }
@@ -906,7 +901,7 @@ mod tests {
         let held = held.unwrap();
         assert_eq!(
             (rest.count, held.place, held.amount),
-            (2, "in your hand", "0.64 kg")
+            (2, "in your hand", "0.66 kg")
         );
         assert_eq!(
             held.notes,
