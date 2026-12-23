@@ -115,14 +115,18 @@ impl Dress {
         self.seen = all;
     }
 
-    /// Let everybody's arms make room for what he wears now. He is seen in it
-    /// in the next picture, for this one has its pose already. A thick coat
-    /// that begins on narrow arms gets caught between them and his sides.
-    fn change(&mut self, all: Vec<u32>, dt: f32) {
+    /// Let everybody's arms make room for what he wears now, and tell whether
+    /// the player's have to go out for it. He is seen in it in the next
+    /// picture, for this one has its pose already. A thick coat that begins
+    /// on narrow arms gets caught between them and his sides.
+    fn change(&mut self, all: Vec<u32>, dt: f32) -> bool {
+        let room = |men: &[Fitted]| men.first().map_or(0., |man| man.room);
+        let before = room(&self.men);
         for (man, &dress) in self.men.iter_mut().zip(&all) {
             man.make_room(dress, dt);
         }
         self.seen = std::mem::replace(&mut self.worn, all);
+        room(&self.men) > before
     }
 
     /// What everybody wears now.
@@ -153,7 +157,13 @@ impl System for Dress {
                 .map(|(man, &dress)| man.burden(dress));
             bout.duel.dress(&all, &burdens.collect::<Vec<_>>());
         }
-        self.change(all, now.dt);
+        // No time passes while he looks through his clothes, and his arms
+        // would stay as they were.
+        if self.change(all, now.dt)
+            && let Some(bout) = &mut now.bout
+        {
+            bout.anew();
+        }
         Ok(())
     }
 
@@ -258,10 +268,11 @@ mod tests {
         let mut dress = men(&kinds);
         let [shirt, coat] = [vec![0b1; 3], vec![0b1_0000_0001; 3]];
         dress.men[0].wide[8] = 0.15;
-        dress.change(shirt.clone(), 0.01);
-        dress.change(coat.clone(), 0.01);
+        assert!(!dress.change(shirt.clone(), 0.01));
+        // Also while no time passes.
+        assert!(dress.change(coat.clone(), 0.));
         assert!(dress.men[0].room == 0.15 && dress.seen == shirt);
-        dress.change(coat.clone(), 0.01);
+        assert!(!dress.change(coat.clone(), 0.));
         assert_eq!(dress.seen, coat);
     }
 
