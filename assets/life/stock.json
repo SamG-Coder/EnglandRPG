@@ -32,6 +32,7 @@
         { "kind": "cheese", "count": 2 }
       ],
       "buys": ["clothes"],
+      "fuel": { "room": 6, "burns": 3, "on": ["tuesday", "friday"], "basis": "C. Ale takes fuel (docs/history/people.md). How much one brewing takes and what fits into her yard are guesses." },
       "comes": [
         { "kind": "ale-cup", "on": "tuesday", "up_to": 12, "costs": 8, "basis": "C, a brewing. Two thirds of the price for malt and wood are a guess" },
         { "kind": "ale-cup", "on": "friday", "up_to": 12, "costs": 8, "basis": "C, a brewing" },
@@ -106,7 +107,8 @@
   "lying": [
     { "kind": "loaf", "daily": "margaret", "at": [-14.72, 13.98, 0.8145], "degrees": 25, "basis": "C, on the table in his mother's house, every morning" },
     { "kind": "ale-cup", "daily": "margaret", "at": [-14.42, 14.08, 0.8145], "degrees": 0, "basis": "C, beside it" },
-    { "kind": "whetstone", "whose": "nicholas", "at": [-11.35, 33.09, 1.779], "degrees": 80, "basis": "C, on the sill behind the place where he works" }
+    { "kind": "whetstone", "whose": "nicholas", "at": [-11.35, 33.09, 1.779], "degrees": 80, "basis": "C, on the sill behind the place where he works" },
+    { "kind": "hatchet", "whose": "margaret", "later": true, "at": [-20.687, 13.144, 0.989], "degrees": 155, "basis": "C, on the block beside her axe, where the wood for her fire is split" }
   ],
   "seasons": [
     {

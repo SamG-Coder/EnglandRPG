@@ -139,21 +139,10 @@ fn tipped(at: f32) -> f32 {
     OVER * (part(0.65, 1.30, at) - part(1.90, 2.50, at)) + wide * shaken * (fast * at).sin()
 }
 
-/// The same hand on the other side. A left palm is behind what it holds.
-fn other(key: Key) -> Key {
-    let [hand, along, palm] = [key.hand, key.along, key.palm].map(|[x, y, z]| [-x, y, z]);
-    Key {
-        hand,
-        along,
-        palm: palm.map(|x| -x),
-        ..key
-    }
-}
-
 /// Both hands with it. It is turned by so much and moved by that. Returns how
 /// far they miss the handles.
 fn both(key: Key, turn: f32, by: Vec3, share: f32, walk: &Walk, frame: &mut Frame) -> [f32; 2] {
-    let hands = [key, other(key)].map(|key| {
+    let hands = [key, key.other()].map(|key| {
         let it = key.held();
         let place = Quat::from_rotation_z(turn) * Vec3::X * key.hand[0];
         let place = Vec3::new(place.x, key.hand[1] + place.y, key.hand[2]) + by;

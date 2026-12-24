@@ -255,6 +255,7 @@ fn refusal(no: No, he: &str, price: Option<u32>, buys: bool, owner: Option<&str>
         ),
         No::Bitten => format!("{he} does not want what is left of it."),
         No::Whole => "There is nothing to mend.".into(),
+        No::Enough => format!("{he} has as much wood as there is room for."),
     }
 }
 

@@ -100,6 +100,18 @@ impl Key {
         self
     }
 
+    /// The same for the hand on the other side. A left palm is behind what it
+    /// holds.
+    pub fn other(self) -> Self {
+        let [hand, along, palm] = [self.hand, self.along, self.palm].map(|[x, y, z]| [-x, y, z]);
+        Self {
+            hand,
+            along,
+            palm: palm.map(|x| -x),
+            ..self
+        }
+    }
+
     pub fn trunk(&self, most: f32) -> Trunk {
         Trunk {
             deep: self.trunk[1].max(0.),

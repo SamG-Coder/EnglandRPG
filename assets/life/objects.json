@@ -56,5 +56,8 @@
   { "name": "curry-comb", "file": "fixtures/life/curry-comb.bin", "copies": 1 },
   { "name": "broom", "file": "fixtures/life/broom.bin", "copies": 1 },
   { "name": "rake", "file": "fixtures/life/rake.bin", "copies": 1 },
-  { "name": "sack", "file": "fixtures/life/sack.bin", "copies": 3 }
+  { "name": "sack", "file": "fixtures/life/sack.bin", "copies": 3 },
+  { "name": "hazel-stool", "file": "fixtures/life/hazel-stool.bin", "copies": 4 },
+  { "name": "hazel-rods", "file": "fixtures/life/hazel-rods.bin", "copies": 4 },
+  { "name": "faggot", "file": "fixtures/life/faggot.bin", "copies": 6 }
 ]

@@ -19,6 +19,8 @@ pub enum Shelf {
     /// The trade that he follows, and those that he could.
     Service,
     Debts,
+    /// What he has learnt by doing it.
+    Skills,
     /// What somebody sells, what he would take, what they do for each other,
     /// and what he owes him.
     Buy,
@@ -39,6 +41,7 @@ impl Shelf {
         Self::Rest,
         Self::Service,
         Self::Debts,
+        Self::Skills,
     ];
     pub const TRADE: &[Self] = &[Self::Buy, Self::Sell, Self::Work, Self::Owed];
     pub const CHEST: &[Self] = &[Self::Inside, Self::Outside];
@@ -67,6 +70,7 @@ impl Shelf {
             _ if self.trades() => "Trade",
             _ if self.stores() => "The chest",
             Self::Service => "Work",
+            Self::Skills => "Skills",
             _ => "Clothes and pack",
         }
     }
@@ -80,6 +84,7 @@ impl Shelf {
             Self::Sell => "Sell",
             Self::Work | Self::Service => "Work",
             Self::Debts | Self::Owed => "Debts",
+            Self::Skills => "Skills",
             Self::Inside => "In the chest",
             Self::Outside => "On you",
         }
@@ -95,6 +100,7 @@ impl Shelf {
             Self::Work => "No work today",
             Self::Service => "Nobody needs you",
             Self::Debts => "You owe nobody anything",
+            Self::Skills => "You have learnt nothing yet",
             Self::Owed => "You owe nothing here",
             Self::Inside => "The chest is empty",
             Self::Outside => "You have nothing to put in",
@@ -124,6 +130,9 @@ pub struct Stock {
     pub rows: [Option<Row>; ROWS],
     /// Everything on this shelf, in view or not.
     pub count: u8,
+    /// How much of a hundred each row in view has gone on its way to the next
+    /// level. Only a skill has one.
+    pub ways: [Option<u8>; ROWS],
     pub load: &'static str,
     pub purse: &'static str,
     pub coins: &'static str,
@@ -185,9 +194,9 @@ impl View {
     pub(super) fn controls(self, stock: Stock, out: &mut Vec<Button>) {
         let beside = self.shelf.beside();
         // A long name gets more room, with some for the mark after it.
-        let letters =
-            |all: &[Shelf]| -> i32 { all.iter().map(|it| it.name().len() as i32 + 9).sum() };
-        let left = |i: usize| 10 + 500 * letters(&beside[..i]) / letters(beside);
+        let one = |it: &Shelf| 30. + super::art::width(it.name(), super::art::TAB).unwrap_or(0.);
+        let room = |all: &[Shelf]| -> f32 { all.iter().map(one).sum() };
+        let left = |i: usize| 10 + (500. * room(&beside[..i]) / room(beside)).round() as i32;
         for (i, &shelf) in beside.iter().enumerate() {
             let own = shelf == self.shelf;
             let view = if own { self } else { Self { shelf, first: 0 } };
@@ -223,6 +232,17 @@ impl View {
         }
     }
 
+    /// The thin line below a row that says how far something has gone, and how
+    /// much of it is full.
+    pub(super) fn ways(stock: Stock) -> impl Iterator<Item = (Rect, i32)> {
+        const LEFT: i32 = 24;
+        const LONG: i32 = 474;
+        (stock.ways.into_iter().enumerate()).filter_map(|(i, way)| {
+            let line = Rect(LEFT, TOP + STEP * (i as i32 + 1) - 6, LONG, 2);
+            Some((line, LONG * i32::from(way?.min(100)) / 100))
+        })
+    }
+
     /// Upper and lower end of the mark beside a list that is longer than the
     /// page.
     pub(super) fn bar(self, count: u8) -> Option<[i32; 2]> {
@@ -256,6 +276,11 @@ impl View {
                 Shelf::Work => ["Choose what is to be done.", "", ""],
                 Shelf::Debts if stock.count == 0 => [""; 3],
                 Shelf::Debts => ["Look at a debt to see until when you have time.", "", ""],
+                Shelf::Skills => [
+                    "You get better at whatever you do yourself.",
+                    "The line shows how near the next level is.",
+                    "",
+                ],
                 Shelf::Owed if stock.count == 0 => [""; 3],
                 Shelf::Owed => ["Choose a debt to pay it.", "", ""],
                 Shelf::Inside => ["Choose something to take it out.", "", ""],

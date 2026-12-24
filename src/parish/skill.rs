@@ -123,6 +123,14 @@ impl Parish {
             self.grown.push((skill, level));
         }
     }
+
+    /// He has been at work for so many seconds that trains all of these, each
+    /// by a share of the time.
+    pub fn trains(&mut self, by: &[(Skill, f32)], seconds: f64) {
+        for (skill, share) in by {
+            self.practise(*skill, share * (seconds / 3600.) as f32);
+        }
+    }
 }
 
 #[cfg(test)]

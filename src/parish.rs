@@ -25,6 +25,7 @@ mod time;
 mod trade;
 mod watch;
 mod witness;
+pub mod wood;
 pub mod words;
 mod work;
 mod yard;
@@ -127,6 +128,9 @@ pub struct Parish {
     pub chests: BTreeMap<String, Chest>,
     #[serde(default)]
     pub lying: Vec<Lying>,
+    /// What he has cut of the hazel, by the name of the stool.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stools: BTreeMap<String, wood::Stool>,
     /// When he has last done each work and was paid for it.
     #[serde(default)]
     pub worked: BTreeMap<String, Moment>,
@@ -223,6 +227,7 @@ impl Parish {
             rain: None,
             chests: BTreeMap::new(),
             lying: vec![],
+            stools: BTreeMap::new(),
             worked: BTreeMap::new(),
             service: Service::default(),
             beat: Beat::default(),
@@ -310,6 +315,7 @@ impl Parish {
                     .all(f32::is_finite)
                 && man.skills.is_sound()
                 && self.horses_are_sound(kinds)
+                && self.wood_is_sound()
                 && self.law_is_sound(kinds),
             "the saved village does not add up"
         );
@@ -415,7 +421,10 @@ mod tests {
         older.lying.clear();
         older.save(&path).unwrap();
         let newer = Parish::load(&path, &kinds).unwrap().unwrap();
-        assert_eq!((newer.chests, newer.lying.len()), (it.chests, 0));
+        // Only his mother's hatchet, which came into the story later, is new.
+        let found = newer.lying.iter().map(|it| it.thing.kind.as_str());
+        assert_eq!(found.collect::<Vec<_>>(), ["hatchet"]);
+        assert_eq!(newer.chests, it.chests);
         assert_eq!(newer.man.sword, it.man.sword);
         assert_eq!(newer.man.worn, it.man.worn);
         fs::remove_dir_all(&folder).unwrap();

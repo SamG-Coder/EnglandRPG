@@ -45,8 +45,15 @@ const FLAME: f32 = 0.3;
 const LIES: f32 = 0.8;
 /// Why he can do nothing with his things.
 const LADEN: &str = "Set the trough down first.";
-pub(super) const FULL: &str = "Set the basket down first.";
+const FULL: &str = "Set the basket down first.";
+const SHOULDER: &str = "Set the faggot down first.";
 const LOST: &str = "Pick up your sword first.";
+
+/// What he has to set down before he can do anything else with his hands.
+pub(super) fn full(parish: &Parish) -> Option<&'static str> {
+    let shoulder = parish.man.shoulder.is_some();
+    (parish.laden.map(|_| FULL)).or(shoulder.then_some(SHOULDER))
+}
 
 pub(super) struct Item<'a> {
     pub at: At,
@@ -141,6 +148,9 @@ pub(super) fn state(thing: &Thing, kind: &Kind) -> &'static str {
         (Sort::Fire, 0.) => "New.",
         (Sort::Fire, ..0.6) => "Partly used up.",
         (Sort::Fire, _) => "Nearly used up.",
+        (Sort::Wood, ..0.2) => "Tightly bound.",
+        (Sort::Wood, ..0.45) => "Fairly bound.",
+        (Sort::Wood, _) => "Loosely bound.",
         (Sort::Horse, _) => Horse::of(&kind.id).map_or("", |it| &it.told),
         _ if kind.price[1] == 0 => "Worthless.",
         (_, ..0.1) => "In good repair.",
@@ -470,6 +480,7 @@ pub(super) fn place(at: At, man: &Man) -> &'static str {
         At::Sword if !man.drawn => "at your side",
         At::Scabbard => "at your side",
         At::Sword | At::Torch | At::Hand => "in your hand",
+        At::Shoulder => "on your shoulder",
         At::Rope => "on the rope",
         At::Pack(_) | At::Beast(_) => "",
     }
@@ -496,6 +507,7 @@ impl Living {
         let (who, all) = match view.shelf {
             Shelf::Debts => (ME, self.debts()),
             Shelf::Service => (ME, self.trades()),
+            Shelf::Skills => (ME, self.skills()),
             shelf if shelf.trades() => self.deals(shelf),
             shelf if shelf.stores() => (ME, self.chest(shelf, wait)),
             shelf => (ME, self.things(shelf, wait)),
@@ -509,6 +521,7 @@ impl Living {
             who,
             rows,
             count,
+            ways: self.ways(view),
             load: kept(format!("{:.1} kg", man.load(&self.kinds))),
             purse: kept(money::written(man.purse.sum())),
             coins: kept(man.purse.told()),
@@ -559,8 +572,8 @@ impl Live {
     fn waits(&self) -> Option<&'static str> {
         if self.errand.as_ref().is_some_and(bread::Errand::busy) {
             Some(LADEN)
-        } else if (self.living.as_ref()).is_some_and(|it| it.parish.laden.is_some()) {
-            Some(FULL)
+        } else if let Some(why) = (self.living.as_ref()).and_then(|it| full(&it.parish)) {
+            Some(why)
         } else {
             let lost = (self.bout.as_ref()).is_some_and(|bout| bout.duel.lost().is_some());
             lost.then_some(LOST)
@@ -576,9 +589,10 @@ impl Live {
 
     /// He chooses a thing on the page.
     pub(in crate::viewer) fn use_thing(&mut self, row: u8) {
-        let free = self.waits().is_none();
+        let waits = self.waits();
         if let (Some(Page::Pack(view)), Some(living)) = (self.pause.page(), &mut self.living)
-            && free
+            // He can sell what he has on his shoulder.
+            && waits.is_none_or(|why| why == SHOULDER && view.shelf.trades())
         {
             let ready = if view.shelf == Shelf::Service {
                 living.choose_trade(row.into())
@@ -966,6 +980,7 @@ mod tests {
             let places: &[&str] = match kind.sort {
                 Sort::Clothes | Sort::Armour => &["worn"],
                 Sort::Sword | Sort::Scabbard | Sort::Fire => &["at your side", "in your hand"],
+                Sort::Wood => &["on your shoulder"],
                 _ => &[""],
             };
             let name = format!("{} × 9", kind.name);

@@ -52,6 +52,16 @@ impl Parish {
         Some(thing)
     }
 
+    /// He takes a load that lies there on his shoulder. False if he has one
+    /// already or there is nothing.
+    pub fn shoulders(&mut self, i: usize) -> bool {
+        if self.man.shoulder.is_none() {
+            self.man.shoulder = self.lift(i);
+            return self.man.shoulder.is_some();
+        }
+        false
+    }
+
     fn lift(&mut self, i: usize) -> Option<Thing> {
         let heap = self.lying.get_mut(i)?;
         let (at, turn) = (heap.at, heap.turn);

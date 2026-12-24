@@ -7,6 +7,7 @@ use super::{
     debt::{HE, Terms},
     money::Purse,
     things::{heap, one_of},
+    wood::FAGGOT,
 };
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -117,6 +118,17 @@ impl Supply {
     }
 }
 
+/// The wood that somebody burns. He takes no more than he has room for.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Fuel {
+    room: u32,
+    burns: u32,
+    on: Vec<Weekday>,
+    #[serde(rename = "basis")]
+    _basis: Basis,
+}
+
 /// Somebody with a chest.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -147,6 +159,7 @@ pub struct House {
     pub work: Option<String>,
     #[serde(default)]
     comes: Vec<Supply>,
+    fuel: Option<Fuel>,
     #[serde(rename = "basis")]
     _basis: Basis,
 }
@@ -172,6 +185,10 @@ struct Found {
     whose: Option<String>,
     /// Out of whose stock a new one comes each day.
     daily: Option<String>,
+    /// It came into the story later. An older village gets it too, if it is
+    /// nowhere in it.
+    #[serde(default)]
+    later: bool,
     at: [f32; 3],
     degrees: f32,
     #[serde(rename = "basis")]
@@ -233,6 +250,7 @@ pub fn table() -> impl Iterator<Item = Vec3> {
 pub fn traders() -> impl Iterator<Item = &'static House> {
     MARKET.houses.iter().filter(|house| {
         !(house.has.is_empty() && house.buys.is_empty() && house.repairs.is_empty())
+            || house.fuel.is_some()
     })
 }
 
@@ -283,6 +301,8 @@ pub enum No {
     Bitten,
     /// Nothing is wrong with it.
     Whole,
+    /// He has no room for more of it.
+    Enough,
 }
 
 /// One thing, or a heap, that could change hands.
@@ -348,13 +368,13 @@ impl Visit {
         parish.chests.get(&self.house.who)
     }
 
-    /// What there is to buy.
+    /// What there is to buy. His wood he keeps for the fire.
     pub fn wares<'a>(&self, parish: &'a Parish, kinds: &'a Kinds) -> Vec<Line<'a, usize>> {
         let things = self.chest(parish).into_iter().flat_map(|c| &c.things);
         let purse = parish.man.purse.sum();
         let friend = parish.worked_for(&self.house.who);
         let line = |(at, thing): (usize, &'a Thing)| {
-            let kind = kinds.of(thing)?;
+            let kind = kinds.of(thing).filter(|kind| kind.sort != Sort::Wood)?;
             let season = season(kind, parish.now);
             let range = season.map_or(kind.price, |it| it.price);
             let full = worth(range, thing.worn);
@@ -392,8 +412,9 @@ impl Visit {
     }
 
     /// What he could offer, and what he would get for it. Nobody gives more
-    /// than the price of a poor one, because he has to sell it again. What he
-    /// has on or has lit is not for sale.
+    /// than the price of a poor one, because he has to sell it again. Only
+    /// wood is burnt, and good wood is paid for. What he has on or has lit is
+    /// not for sale.
     pub fn offers<'a>(&self, parish: &'a Parish, kinds: &'a Kinds) -> Vec<Line<'a, At>> {
         let owes = parish.owes(&self.house.who);
         let purse = self.chest(parish).map_or(0, |chest| chest.purse.sum());
@@ -403,13 +424,16 @@ impl Visit {
             let range = season.map_or(kind.price, |it| it.price);
             let back = self.deal(thing, true).map(|i| self.deals[i].1);
             let full = worth(range, thing.worn);
-            let gives = full.min(range[0]);
-            let deals = self.house.buys.contains(&kind.sort);
+            let wood = kind.sort == Sort::Wood;
+            let gives = if wood { full } else { full.min(range[0]) };
+            let deals = self.house.buys.contains(&kind.sort) || wood && self.house.fuel.is_some();
             let price = back.or(Some(gives).filter(|gives| deals && *gives > 0));
             let no = if thing.whose.is_some() {
                 Some(No::Theirs)
             } else if kind.meal.is_some() && thing.worn > 0. {
                 Some(No::Bitten)
+            } else if wood && parish.has_wood(self.house) {
+                Some(No::Enough)
             } else {
                 match price {
                     None => Some(No::Strange),
@@ -509,7 +533,13 @@ impl Visit {
         if parish.gives(who, price).is_none() {
             return false;
         }
-        if let Some(thing) = parish.man.give(at) {
+        // What he has on his shoulder is theirs from now on, and he sets it
+        // down for them.
+        if at == At::Shoulder {
+            if let Some(load) = &mut parish.man.shoulder {
+                load.whose = Some(who.clone());
+            }
+        } else if let Some(thing) = parish.man.give(at) {
             self.note(&thing, price, false);
             let chest = parish.chests.entry(who.clone()).or_default();
             heap(&mut chest.things, thing);
@@ -566,6 +596,17 @@ impl Parish {
         })
     }
 
+    /// Whether somebody has all the wood that he has room for, in the house or
+    /// before it.
+    fn has_wood(&self, house: &House) -> bool {
+        let own = self.chests.get(&house.who).into_iter().flat_map(|it| &it.things);
+        let bought = |it: &&Thing| it.whose.as_ref() == Some(&house.who);
+        let lies = (self.lying.iter().map(|it| &it.thing)).filter(bought);
+        let all = own.chain(lies).filter(|it| it.kind == FAGGOT);
+        let room = house.fuel.as_ref().map_or(u32::MAX, |it| it.room);
+        all.map(|it| it.count).sum::<u32>() >= room
+    }
+
     /// Somebody gives him a sum. What he owes him is taken off it first.
     /// Returns how much that was, or nothing if the rest is not there.
     pub(super) fn gives(&mut self, who: &str, sum: u32) -> Option<u32> {
@@ -590,12 +631,15 @@ impl Parish {
             };
             (self.chests.entry(house.who.clone())).or_insert_with(chest);
         }
-        let once = MARKET.lying.iter().filter(|it| it.daily.is_none());
-        for it in once.filter(|_| first) {
+        for it in MARKET.lying.iter().filter(|it| it.daily.is_none()) {
             let thing = Thing {
                 whose: it.whose.clone(),
                 ..Thing::new(&it.kind)
             };
+            let like = |t: &Thing| t.kind == thing.kind && t.whose == thing.whose;
+            if !first && (!it.later || self.things().any(like)) {
+                continue;
+            }
             self.lay(thing, it.at, it.degrees.to_radians());
         }
     }
@@ -690,6 +734,12 @@ impl Parish {
                 let broken = |t: &&mut Thing| t.worn > 0. && house.mends.contains(&t.kind);
                 if let Some(thing) = chest.things.iter_mut().find(broken).filter(|_| mended) {
                     thing.worn = 0.;
+                }
+                let on = |day: &Weekday| at(BROUGHT).weekday() == *day as usize;
+                let fuel = house.fuel.as_ref().filter(|it| brought && it.on.iter().any(on));
+                for _ in 0..fuel.map_or(0, |it| it.burns) {
+                    let wood = chest.things.iter().position(|t| t.kind == FAGGOT);
+                    wood.and_then(|i| one_of(&mut chest.things, i));
                 }
                 for it in &house.comes {
                     let there = chest.things.iter().filter(|t| t.kind == it.kind);
@@ -842,6 +892,11 @@ mod tests {
         }
         for it in &MARKET.lying {
             assert!(kinds.get(&it.kind).is_some());
+        }
+        // Whoever buys wood burns it and has room for more than one fire.
+        for house in &MARKET.houses {
+            let wood = house.buys.contains(&Sort::Wood);
+            assert!(!wood && house.fuel.iter().all(|it| it.room >= it.burns && it.burns > 0));
         }
         assert_eq!(table().count(), 2);
         for it in &MARKET.seasons {

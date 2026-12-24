@@ -24,6 +24,7 @@ fn pack(count: u8, view: PackView) -> Panel {
         who: "NICHOLAS SMYTH",
         rows,
         count,
+        ways: [None; PACK_ROWS],
         load: "5.1 kg",
         purse: "9d",
         coins: "two groats and a penny",
@@ -90,8 +91,9 @@ fn the_names_of_the_shelves_leave_room_for_the_mark() {
             .filter(|b| matches!(b.kind, Kind::Tab))
             .collect();
         for b in &tabs {
-            let name = width(b.label, 19.).unwrap_or(0.);
-            let [left, right] = super::super::art::tab(b.bounds.2).map(|x| x as f32);
+            let name = width(b.label, super::super::art::TAB).unwrap_or(0.);
+            let ends = super::super::art::tab(b.label, b.bounds.2);
+            let [left, right] = ends.map(|x| x as f32);
             assert!(
                 left + name + 10. + right < b.bounds.2 as f32,
                 "{:?}",
@@ -115,6 +117,7 @@ fn the_shelves_follow_each_other_in_a_circle() {
         Shelf::Rest,
         Shelf::Service,
         Shelf::Debts,
+        Shelf::Skills,
         Shelf::Clothes,
     ] {
         view = view.beside(true);
