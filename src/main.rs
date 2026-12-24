@@ -960,6 +960,8 @@ fn load_mark(stage: impl std::fmt::Display) {
 }
 
 fn main() {
+    #[cfg(windows)]
+    title::screen::join_console();
     let args: Vec<_> = env::args().skip(1).collect();
     let alone = args.is_empty();
     match play(args) {
@@ -967,7 +969,7 @@ fn main() {
         Err(reason) => {
             eprintln!("Error: {reason:?}");
             #[cfg(windows)]
-            if alone {
+            if alone || !title::screen::is_heard() {
                 title::screen::tell(&format!("{reason:#}"));
             }
             std::process::exit(1);
