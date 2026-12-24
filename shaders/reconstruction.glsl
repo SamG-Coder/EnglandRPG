@@ -18,10 +18,9 @@ const uint COATLESS=0x8000u,UNLIT=0x80000000u;
 vec2 historyLengths(Signal s) { return unpackHalf2x16(s.notes.x&~(COATLESS|UNLIT)); }
 layout(std430,set=0,binding=14) readonly buffer Last { History old[]; };
 layout(std430,set=0,binding=15) buffer Current { History records[]; };
-// A reflected part is kept by its number, with a minus, in half a float. That
-// holds every whole number up to 2048, and no scene has more parts (PARTS in
-// src/scene.rs). No part has a fraction, so these two stand for a path that
-// met nothing and for a pixel without one.
+// A reflected part is kept by its mirrorKey(), with a minus. No key has a
+// fraction, so these two stand for a path that met nothing and for a pixel
+// without one.
 const float MISSED_PATH=-.5;
 // Read this stable record in coverage. The reflection scratch storage
 // can be reused by canopy probes in other workgroups by that point.

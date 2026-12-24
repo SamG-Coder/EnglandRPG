@@ -293,8 +293,8 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
         if(fabric!=0u) {
             soakFabric(fabric,soak,surfaceNormal,n,rho,roughness,spec);
             // It is full of water, which no rain does so soon.
-            rho*=1.-.30*soak;
-            roughness*=1.-.25*soak;
+            rho*=1.-.40*soak;
+            roughness*=1.-.30*soak;
         } else {
             rho*=1.-.12*soak;
             roughness*=1.-.42*soak;

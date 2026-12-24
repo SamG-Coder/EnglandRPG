@@ -47,6 +47,8 @@ pub(crate) mod work;
 pub(crate) use binding::{Region, Weights, weights};
 pub(crate) use locomotion::{Locomotion, Motion};
 pub(crate) use skeleton::{FACE, Frame, JOINTS};
+/// One bit for everybody in a scene, people and horses.
+pub(crate) type Crew = u128;
 /// Numbers of the bones that carry a body, as wounds name them.
 pub(crate) mod joint {
     pub(crate) use super::skeleton::{
@@ -187,6 +189,8 @@ pub(crate) struct Piece {
     /// In the scene they follow the others, as a part of their own.
     pub deep: std::sync::Arc<[u32]>,
     pub region: Region,
+    /// How much of each corner belongs to a sleeve, for Region::Sewn.
+    pub sewn: Vec<f32>,
     pub cloth: Option<cloth::Pattern>,
     /// Points that move with the eyelids or the mouth.
     pub lids: lids::Overrides,
@@ -210,6 +214,8 @@ pub(crate) struct Actor {
     /// His fitted items by name, and which of them he wears at the start.
     pub items: Vec<String>,
     pub dress: u32,
+    /// What shows of him instead when he is near, if he is one of a crowd.
+    pub near: u32,
     /// How much farther his arms stand off for the sake of each item.
     pub wide: Vec<f32>,
     /// Where the loader has put the hairs of his body.

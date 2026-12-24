@@ -69,13 +69,29 @@ Only men have bodies in this round too, because the owner wants men only until t
 - [x] Dependencies checked for known faults. Nineteen have a page at rustsec.org, and in our versions only [`ttf-parser`](https://rustsec.org/advisories/RUSTSEC-2026-0192.html) has an open one: nobody maintains it any more. It reads the game's own font and nothing else. The other 24 have no page there
 - [x] Finished branches, work folders and superseded programs cleared
 
+## How many fit
+
+Measured on 25 December 2026 on the green of the village at noon, on an RTX 5080 at 2560 × 1440 with DLSS Quality, Ray Reconstruction and Neural Rendering. All of them are in the picture, and a picture takes as long as the card works on it. No generated pictures are counted.
+
+| In the picture | Standing | Walking | On the card |
+|---|---:|---:|---:|
+| One man with the full model | 17.9 ms | 17.9 ms | 6.2 GiB |
+| Six full models | 20.0 ms | 19.9 ms | 8.1 GiB |
+| Ten full models | 22.1 ms | 22.1 ms | 9.5 GiB |
+| Six full models and 34 light people | 20.6 ms | 20.2 ms | 8.8 GiB |
+| Six full models and 88 light people | 21.2 ms | 20.8 ms | 9.8 GiB |
+
+A full model takes 362 MiB and half a millisecond, a light one with its two forms 20 MiB and about a hundredth of a millisecond. Their steps are worked out on the processor, where 94 people walking take 2.7 ms beside the card. By memory about 25 full models fit, but loading them needs 1.1 GB of main memory for each. More than 118 people need a wider mask (`Crew` in `src/people.rs`).
+
+The light people of this test are the same six men again and again. Others follow.
+
 ## How far they are
 
 | Piece | State |
 |---|---|
 | Smaller people | Done. One more man with the full model takes 491 MiB |
-| Steps | Not in the game. A draft that thins out faces is put aside and has never been compiled |
-| A crowd | Room for eight men, 2,048 parts and maps for all of them |
+| Steps | Two light forms, made by [`tools/people/light.py`](../../tools/people/README.md#light-forms-for-a-crowd). Beyond seven metres the far one can hardly be told from the full model |
+| A crowd | Room for eight full models and 110 light people. 94 stood and walked in one picture, see below |
 | Coming and going | Not begun |
 | Time | Not begun |
 | Men | Richard Dobson, the grave, is the sixth |

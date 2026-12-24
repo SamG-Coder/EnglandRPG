@@ -35,9 +35,9 @@ pub(crate) const ROOMS: usize = 3;
 pub(crate) type Rooms = [Option<usize>; ROOMS];
 /// The two who fight have the first ones from the start.
 pub(crate) const AT_FIRST: Rooms = [Some(0), Some(1), None];
-/// A picture remembers what a surface mirrored by the number of that part, and
-/// shaders/reconstruction.glsl can tell so many of them apart.
-const PARTS: usize = 2048;
+/// A picture remembers what a surface mirrored by the number of that part.
+/// mirrorKey() in shaders/frame.glsl can tell 7168 of them apart.
+const PARTS: usize = 4096;
 /// The leaves of the south house, the third croft and the north house. They
 /// move in the living village only.
 pub const LEAVES: [&str; 3] = [
@@ -461,10 +461,7 @@ impl Scene {
         let yard = yard
             .map(|file| annex::Annex::open(file, &path, &mut capacity))
             .transpose()?;
-        ensure!(
-            residents.len() <= FIGHTERS && neighbours.len() <= resident::NEIGHBOURS,
-            "too many residents"
-        );
+        ensure!(residents.len() <= FIGHTERS, "too many residents");
         // Clothes come off where people live by the clock. Only that village
         // has small things of its own.
         let change = !objects.is_empty();
@@ -479,6 +476,15 @@ impl Scene {
                 resident::Outfit::open(file, change, &mut capacity)
             })
             .collect::<Result<Vec<_>>>()?;
+        let (crowd, whole): (Vec<_>, Vec<_>) = outfits.iter().partition(|it| it.light);
+        ensure!(
+            whole.len() <= FIGHTERS + resident::NEIGHBOURS && crowd.len() <= resident::CROWD,
+            "too many residents"
+        );
+        ensure!(
+            crowd.iter().map(|it| it.vertices).sum::<usize>() <= resident::CROWDED,
+            "a crowd with too many corners"
+        );
         ensure!(
             beasts.is_empty() || !outfits.is_empty() && beasts.len() <= HERD,
             "too many horses, or nobody who looks after them"

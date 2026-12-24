@@ -25,7 +25,7 @@ use support::Support;
 const PIECE: f32 = 8.;
 const GROUND: f32 = 1.5;
 /// The lens stays so far above the water.
-const LENS: f32 = 0.05;
+const LENS: f32 = 0.18;
 /// No roof is higher over the ground.
 const HIGH: f32 = 30.;
 
@@ -331,19 +331,11 @@ impl Footing {
         self.water.as_ref().map(|water| water.pond.level)
     }
 
-    /// How far the lens gets before it would dip into the pond.
-    fn above_water(&self, arm: &Arm, radius: f32) -> f32 {
-        let Some(water) = &self.water else {
-            return arm.length;
-        };
-        let [start, end] = [arm.at(0.), arm.at(arm.length)];
-        let least = water.pond.level + radius + LENS;
-        if end.z >= least || start.z <= least {
-            return arm.length;
-        }
-        let t = arm.length * (start.z - least) / (start.z - end.z);
-        let wet = |t: f32| water.pond.shore(arm.at(t).truncate()) > 0.;
-        if wet(t) || wet(arm.length) { t } else { arm.length }
+    /// The lens slides along over the pond and never dips into it.
+    pub fn over_water(&self, lens: Vec3) -> Vec3 {
+        let wet = |water: &&Arc<Water>| water.pond.shore(lens.truncate()) > 0.;
+        let level = self.water.as_ref().filter(wet).map(|it| it.pond.level);
+        level.map_or(lens, |level| lens.with_z(lens.z.max(level + LENS)))
     }
 
     /// Metres at the boot, without the nine-point smoothing used by the eye.
@@ -364,12 +356,16 @@ impl Footing {
     /// Furthest safe arm length in metres. Cast the entire segment, never
     /// just the endpoint, including a wide camera turn on a long frame.
     pub fn camera_distance(&self, origin: Vec3, requested: Vec3, radius: f32) -> f32 {
-        let Some(mut arm) = self.among_solids(origin, requested, radius) else {
+        let lifted = self.over_water(requested);
+        let Some(mut arm) = self.among_solids(origin, lifted, radius) else {
             return 0.;
         };
         self.floor
             .cast(&mut arm, self.camera.as_ref().map(|g| &g.support));
-        self.above_water(&arm, radius)
+        if lifted == requested {
+            return arm.length;
+        }
+        arm.length * (origin.distance(requested) / origin.distance(lifted))
     }
 
     /// Metres along the arm at which the lens still sees him and not the

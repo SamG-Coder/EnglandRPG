@@ -23,9 +23,9 @@ const EDGE: f32 = 26.;
 const SHALLOW: f32 = 0.7;
 /// The level itself comes back in about so many seconds.
 const LEVELS: f32 = 2.;
-/// So much of what he pushes aside goes up. The rest flows round him, and more
-/// so round what is thicker than the second number, in metres.
-const LIFTS: [f32; 2] = [0.9, 0.07];
+/// How strongly the surface answers what he pushes aside, by eye. Most of the
+/// water flows round whatever is thicker than the second number, in metres.
+const LIFTS: [f32; 2] = [1.8, 0.07];
 /// No wave of his is higher, and none lasts longer than so many seconds after
 /// him.
 const HIGHEST: f32 = 0.09;
@@ -356,7 +356,7 @@ mod tests {
             it.advance(&pond, part(-0.1), STEP);
             most = most.max(ring(&it, 2.));
         }
-        assert!((0.0003..0.01).contains(&most), "{most}");
+        assert!((0.0006..0.02).contains(&most), "{most}");
         for _ in 0..720 {
             it.advance(&pond, part(-0.1), STEP);
         }

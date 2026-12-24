@@ -23,6 +23,7 @@ use crate::{
     clock,
     gpu::{Buffer, Gpu, Queue, Usage, swept},
     motion::{Kind, Part},
+    people::Crew,
     scene::{Scene, Vertex, hair::Tail},
 };
 use anyhow::{Context, Result, ensure};
@@ -1103,7 +1104,7 @@ impl World {
         // refit the actor whose palette advanced, including the last fall.
         let actors = self.skin.iter().zip(frame.people()).enumerate();
         let changed = actors.fold(0, |all, (i, (s, (f, dress)))| {
-            all | u64::from(s.moving(f, dress)) << i
+            all | Crew::from(s.moving(f, dress)) << i
         });
         let trees = self.deform.as_ref().map_or(Sway::Still, |d| d.plan(times));
         let sway = !self.stems.is_empty() && times[0] != times[1];
@@ -1282,14 +1283,14 @@ pub struct Update {
     /// Solving the clothing keeps the CPU busy.
     pub skin: bool,
     /// Actors with new vertices, one bit for each.
-    changed: u64,
+    changed: Crew,
     /// Parts to sort again rather than refit.
     sort: Vec<usize>,
     /// Something was put on or taken off, or lies in another place.
     renewed: bool,
     /// Actors with a new wound, and those with a part that falls away.
-    opened: u64,
-    falling: u64,
+    opened: Crew,
+    falling: Crew,
     /// Something moved, so the scene needs closing again.
     top: bool,
 }

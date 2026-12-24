@@ -32,6 +32,8 @@ const WARM: f32 = 2.6;
 const LASTS: [f32; 2] = [3.2, 5.];
 /// Breath at which he begins to feel it.
 const SHORT: f32 = 0.28;
+/// What is left of his air when he feels that he has to get out.
+const CHOKING: f32 = 0.7;
 /// He drips for about so many seconds, and with so many drops a second at
 /// first.
 const DRIPS: f32 = 14.;
@@ -45,6 +47,7 @@ const STEPS: f32 = 0.55;
 const DEEP: &str = "You cannot stand here     /     W   Swim     S   Stay where you are";
 const WEARY: &str = "Your arms are getting heavy. Get back to the bank";
 const DRAGGED: &str = "The iron pulls you under. Turn back";
+const CHOKES: &str = "You need air. Walk back to the bank along the bottom";
 const FULL: &str = "You need both hands to go any deeper";
 
 /// What he has been told since he went in.
@@ -53,6 +56,7 @@ struct Told {
     deep: bool,
     weary: bool,
     dragged: bool,
+    chokes: bool,
     full: bool,
 }
 
@@ -203,6 +207,7 @@ impl Swim {
         let told = &mut self.told;
         let all = [
             (&mut told.dragged, swimmer.is_dragged(), DRAGGED, 1.05),
+            (&mut told.chokes, swimmer.air < CHOKING, CHOKES, 0.),
             (&mut told.full, held, FULL, swimmer.means.deepest - 0.06),
             (&mut told.weary, swimmer.breath < SHORT, WEARY, 1.),
             (&mut told.deep, swimmer.floats(), DEEP, 1.),
