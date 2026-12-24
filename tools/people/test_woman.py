@@ -1,7 +1,9 @@
 """Checks of the change from a man to a woman on made-up bodies, without an
 export."""
 
+import tempfile
 import unittest
+from pathlib import Path
 
 import cover
 import numpy as np
@@ -46,6 +48,16 @@ class Woman(unittest.TestCase):
         for name, it in woman.WOMEN.items():
             self.assertIs(woman.known(it.seed), it, name)
         self.assertIsNone(woman.known(163_795))
+
+    def test_no_hip_reaches_the_place_where_the_pose_lets_an_arm_begin(self):
+        linen = 5.0
+        for name, her in woman.WOMEN.items():
+            for level, half, _, _ in her.trunk:
+                if half is None or not 800 <= level <= 1140:
+                    continue
+                limit = np.interp(level, [800, 940, 996, 1090, 1148], [191.7, 187.0, 176.0, 169.0, 173.0])
+                with self.subTest(name, level=level):
+                    self.assertLess(stance.aside(half + linen, level, her.inset), limit)
 
     def test_both_sides_of_her_are_alike(self):
         flip = np.array([-1.0, 1.0, 1.0])
@@ -121,6 +133,16 @@ class Cover(unittest.TestCase):
         gap = (page[:, 1] < 0.90) | (page[:, 1] > 1.00)
         with self.assertRaises(ValueError):
             cover.check(page[gap], 0.0)
+
+    def test_a_hip_that_the_pose_took_for_an_arm_is_refused(self):
+        class Lifted:
+            def apply(self, page):
+                page = page.copy()
+                page[(page[:, 0] > 0.12) & (page[:, 1] < 0.9), 0] += 0.15
+                return page
+
+        with tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(ValueError, "hip for an arm"):
+            cover.item(Path(folder), cover.page(self.v, self.n), self.t, Lifted())
 
 
 class Cloth(unittest.TestCase):

@@ -344,7 +344,9 @@ def uncovered(folder, man, t):
         if item["slot"] in (*WORN, *LINEN) and item.get("covers"):
             for a, b in np.fromfile(folder / (item["asset"] + ".cover"), "<u4").reshape(-1, 2):
                 gone[a:b] = True
-    return t[~gone[t[:, 0]]]
+    # Linen can hide the rest of a strand. A piece of it goes as a whole.
+    ring = t[::6, 0]
+    return t[np.repeat(~(gone[ring] | gone[ring + 3]), 6)]
 
 
 def surfaces(folder, man, stature):
@@ -391,8 +393,10 @@ def shown(solid, stature):
         if slot in COATS and girdle:
             flat[k] = slot, item, layer, drawn(v, girdle[0]), t
         if slot == "shirt" and coated:
-            # At the neck and at the cuffs. The rest is under the coat.
-            shows = (v[t, SLEEVE].min(1) > 0.5) | (v[t, 2].min(1) > 1.2 + stature)
+            # At the cuffs and at the neck, whose slit reaches lower in front.
+            # The rest is under the coat.
+            neck = np.where(v[t, 1].max(1) < 0.0, 1.2, 1.36) + stature
+            shows = (v[t, SLEEVE].min(1) > 0.5) | (v[t, 2].min(1) > neck)
             flat[k] = slot, item, layer, *compact(v, t[shows])
         if covered and (slot in COATS or slot == "body"):
             # A mantle hangs over his left arm. Nothing here keeps it outside of

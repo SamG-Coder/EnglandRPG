@@ -78,11 +78,13 @@ The city needs women whom nobody has seen in the village. Four more stand in the
 | | Age | Stature | Made from | What differs |
 |---|---:|---:|---|---|
 | maid | 21 | 1.62 m | seed 314044 | slender, short nose, small mouth, round chin, brown hair |
-| wife | 36 | 1.66 m | seed 312034 | fuller at waist, hips and cheeks, dark hair |
-| matron | 50 | 1.64 m | seed 316041 | stout, heavy jaw, lines, thicker arms and neck |
-| widow | 64 | 1.61 m | seed 321038 | thin arms, hollow cheeks, thin lips, long nose, grey hair |
+| wife | 36 | 1.66 m | seed 320029 | fuller at waist, hips and cheeks, dark hair |
+| matron | 50 | 1.64 m | seed 23752, who is also Edmund | stout, heavy jaw, lines, thicker arms and neck |
+| widow | 64 | 1.61 m | seed 187175 | thin arms, hollow cheeks, thin lips, long nose, grey hair |
 
-From the age of 30 on `skin.py` presses the folds of the years into a face, and `calm` says how much of the lines of her source is smoothed away. The kirtle grows with the girth of its wearer, and Ellen keeps hers.
+From the age of 30 on `skin.py` presses the folds of the years into a face, and `calm` says how much of the lines of her source is smoothed away. The kirtle grows with the girth of its wearer at chest, waist and hips, and Ellen keeps hers.
+
+The pose of the men tells an arm from a hip by how far out it lies, so there is a limit to the breadth of her hips. Weight goes to the front and the back instead, and a source has to have a clear gap beside his own hips. Of the men at hand those with the seeds 320029, 322055, 187175 and 23752 have one. The others, broader at the hip, do not. `cover.py` stops when a hip was taken for an arm.
 
 [townswomen.py](../../../tools/people/townswomen.py) makes eleven people from these four by other dyes and other hair, and says what each can be in York. All trades that women have in `york-people.json` are covered. Three of them share a face and must not stand beside each other.
 

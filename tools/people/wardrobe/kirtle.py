@@ -19,6 +19,7 @@ HEM = 92.0  # over the bare sole, so that it clears her ankle bones
 SMOCK = "linen-smock"
 #: Room at the breast and at the waist, on each half of a panel.
 ROOM = (22.0, 30.0)
+WIDE = 560.0  # half a panel at the hem
 
 
 def waist(h):
@@ -37,10 +38,16 @@ def girth(man, level):
 
 
 def size(man):
-    """Half a panel at the armpit and at the waist. Nobody has less cloth than
-    the slender Ellen."""
-    chest, narrow = girth(man, pit(man.h) - 12.0), girth(man, waist(man.h))
-    return max(258.0, 0.25 * chest + ROOM[0]), max(222.0, 0.25 * narrow + ROOM[1])
+    """Half a panel at the armpit and at the waist, so that the flare also goes
+    round her hips. Nobody has less cloth than the slender Ellen."""
+    top = waist(man.h)
+    narrow = [222.0, 0.25 * girth(man, top) + ROOM[1]]
+    for down in (30.0, 60.0, 100.0, 150.0, 200.0):
+        share = down / (top - HEM)
+        around = 0.25 * girth(man, top - down) + 0.5 * ROOM[1]
+        narrow.append((around - WIDE * share) / (1.0 - share))
+    chest = 0.25 * girth(man, pit(man.h) - 12.0) + ROOM[0]
+    return max(258.0, chest), max(narrow)
 
 
 def shape(h, chest=258.0, narrow=222.0):
@@ -49,7 +56,7 @@ def shape(h, chest=258.0, narrow=222.0):
     return cut.Cut(
         chest=chest,
         waist=narrow,
-        hem=560.0 + 0.7 * (narrow - 222.0),
+        hem=WIDE + 0.7 * (narrow - 222.0),
         flare=drop,
         length=pit(h) - HEM,
         arm=603.0 + 0.48 * h,
@@ -86,6 +93,8 @@ def fit(man, belted=False):
             (0.30, (0.0, 0.0, 0.0, 0.0), 4.0),
         ),
         rest=((0.55, 2.5), (0.45, 8.0)),
+        # The flare of a girt skirt would fold up at one side.
+        keep=0.12 if belted else 0.0,
     )
     if belted:
         folds = hang.Belt(man, waist(man.h), 0.5 * girdle.WIDTH, wool.gap, wool.seed)

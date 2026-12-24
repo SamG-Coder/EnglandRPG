@@ -227,7 +227,8 @@ def fuller(outline, more):
 
 
 # Four women of York. They come from other men than Ellen, so that no face is
-# hers. What is not evidence about people of these ages is an estimate.
+# hers. What is not evidence about people of these ages is an estimate. Weight
+# lies in front and behind more than at the side, where the arms hang.
 MAID = replace(
     ELLEN,
     seed=700_122,
@@ -257,7 +258,7 @@ WIFE = replace(
     ELLEN,
     seed=700_134,
     stature=-78.0,
-    trunk=stouter(ELLEN.trunk, ((480, 3, 2, 2), (800, 8, 6, 8), (930, 10, 14, 6), (1040, 13, 16, 6), (1140, 11, 8, 4), (1300, 0, 5, 3), (1445, 0, 1, 1))),
+    trunk=stouter(ELLEN.trunk, ((480, 3, 2, 2), (800, 5, 6, 10), (930, 4, 14, 10), (980, 6, 17, 9), (1040, 11, 16, 7), (1140, 10, 8, 4), (1300, 0, 5, 3), (1445, 0, 1, 1))),
     arm=(0.85, 0.86, 0.90, 0.87, 0.91, 0.95),
     bust=(83.0, 1238.0, 49.0, 70.0, 100.0, 58.0),
     neck=(25.0, 0.16, 0.10),
@@ -283,8 +284,9 @@ MATRON = replace(
     ELLEN,
     seed=700_148,
     stature=-98.0,
-    trunk=stouter(ELLEN.trunk, ((340, 5, 4, 4), (620, 9, 8, 8), (800, 17, 16, 16), (930, 23, 34, 14), (1040, 31, 38, 16), (1140, 26, 22, 14), (1250, 14, 10, 10), (1360, 0, 7, 8), (1445, 0, 3, 5))),
-    inset=(31.0, 24.0),
+    trunk=stouter(ELLEN.trunk, ((340, 5, 4, 4), (620, 9, 8, 8), (800, 6, 18, 22), (870, 6, 26, 22), (930, 10, 36, 20), (980, 14, 40, 20), (1040, 24, 40, 20), (1140, 25, 24, 16), (1250, 14, 10, 10), (1360, 0, 7, 8), (1445, 0, 3, 5))),
+    # Her arms hang further out than those of a slender woman.
+    inset=(31.0, 12.0),
     arm=(0.93, 0.98, 0.96, 0.92, 0.95, 0.97),
     bust=(88.0, 1222.0, 55.0, 76.0, 104.0, 62.0),
     lid=0.9,
@@ -313,7 +315,7 @@ WIDOW = replace(
     ELLEN,
     seed=700_163,
     stature=-126.0,
-    trunk=stouter(ELLEN.trunk, ((620, -2, 0, -2), (800, 2, 2, -6), (930, 8, 14, -4), (1040, 16, 22, 2), (1140, 10, 10, 4), (1250, 2, 0, 6), (1360, 0, -3, 8), (1445, 0, 0, 6))),
+    trunk=stouter(ELLEN.trunk, ((620, -2, 0, -2), (800, 1, 2, -6), (930, 2, 14, -4), (980, 3, 20, 0), (1040, 11, 24, 2), (1140, 9, 10, 4), (1250, 2, 0, 6), (1360, 0, -3, 8), (1445, 0, 0, 6))),
     inset=(37.0, 29.0),
     arm=(0.78, 0.76, 0.88, 0.82, 0.90, 0.94),
     bust=(82.0, 1216.0, 32.0, 66.0, 100.0, 54.0),

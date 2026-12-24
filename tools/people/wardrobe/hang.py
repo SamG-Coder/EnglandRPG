@@ -1083,6 +1083,7 @@ class Wear:
         (0.14, (0.0, 0.0, 0.0, 0.0), 3.0),
     )
     rest: tuple = ((0.30, 2.5), (0.55, 6.0))  # then he stands still
+    keep: float = 0.0  # how much of its hold on a skirt the guide keeps at the end
 
 
 def hang(cut, man, wear, pit, folds, waist=None):
@@ -1124,9 +1125,9 @@ def hang(cut, man, wear, pit, folds, waist=None):
     run(drape, man, skin, still, plan, dt, 7, crease)
     drape.press(below, wear.firm)
     for k in range(5):
-        folds.arranged = 1.0 - k / 5
+        folds.arranged = max(1.0 - k / 5, wear.keep)
         run(drape, man, skin, still, [(0.05, still, 1.0, 6.0)], dt, 7, crease)
-    folds.arranged = 0.0
+    folds.arranged = wear.keep
     run(drape, man, skin, still, [(t, still, 1.0, drag) for t, drag in wear.rest], dt, 7, crease)
     # Twice as many nodes on the same smooth surface.
     grids = []

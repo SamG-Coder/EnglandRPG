@@ -18,6 +18,7 @@ SPAN = 9.0  # the cloth lies smooth over whatever is smaller
 STAND = 1.5
 OVERLAP = 12.0  # skin that goes on under the edge of the cloth
 KNEE = 462.0
+REACH = 0.24  # no hip lies further out, in metres
 
 
 def neckline(x, h):
@@ -95,14 +96,16 @@ def page(v, n):
 def item(folder, v, t, pose):
     """Write it in the standing pose."""
     v = pose.apply(v)
+    if np.abs(v[:, 0]).max() > REACH:
+        raise ValueError("The pose takes her hip for an arm")
     p, n = (v[:, k][:, (0, 2, 1)] * [1, -1, 1] for k in (slice(0, 3), slice(4, 7)))
     return write_item(folder, "braies", "linen-cover", [("cloth", vertex(p, n, v[:, 8:11], v[:, 11], 0.031), t)])
 
 
 def check(v, delta):
     """A page that says it is this cover reaches from the neck to the knee."""
-    high = v[:, 1] - delta
-    whole_ = (v[:, 3] == TAG).all() and high.min() < 0.58 and high.max() > 1.33
+    low, high = v[:, 1].min() - 0.414 * delta, v[:, 1].max() - delta
+    whole_ = (v[:, 3] == TAG).all() and low < 0.52 and high > 1.33
     front, back = v[v[:, 2] > 0], v[v[:, 2] < 0]
     for side in (front, back):
         level = np.sort(side[:, 1])
