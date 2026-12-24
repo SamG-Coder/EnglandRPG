@@ -122,33 +122,9 @@ class Floor:
         return [self.lo+(np.array(c)+lo+.5)*CELL for c in cells[::-1]]
 
 
-def resample(line, step):
-    line = np.asarray(line, float)
-    s = np.concatenate([[0.], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
-    t = np.linspace(0., s[-1], max(2, int(round(s[-1]/step))+1))
-    return np.stack([np.interp(t, s, line[:, i]) for i in (0, 1)], 1)
-
-
-def across(line):
-    """The direction to the left of a line at each of its points."""
-    d = np.gradient(np.asarray(line, float), axis=0)
-    d /= np.linalg.norm(d, axis=1)[:, None]
-    return np.stack([-d[:, 1], d[:, 0]], 1)
-
-
-def middle(one, other, step=5.):
-    """The line half way between two sides of a street."""
-    a, b = resample(one, step), resample(other, .5)
-    near = b[np.linalg.norm(a[:, None]-b[None], axis=2).argmin(1)]
-    mid = .5*(a+near)
-    for _ in range(2):
-        mid[1:-1] = .25*mid[:-2]+.5*mid[1:-1]+.25*mid[2:]
-    return mid
-
-
 def sides(floor, mid, keep=1.05, least=2.2):
     """A lane along each side of a street, or one where it is narrow."""
-    out = across(mid)
+    out = plan.across(mid)
     span = []
     for p, n in zip(mid, out):
         row = []
@@ -204,7 +180,7 @@ class Book:
         points = [f.around(p, .12) for p in points]
         out = [points[0]]
         for a, b in zip(points[:-1], points[1:]):
-            if min(f.spare(p) for p in resample([a, b], .25)) < SPARE:
+            if min(f.spare(p) for p in plan.resample([a, b], .25)) < SPARE:
                 out += f.route(a, b)[3:-3:4]
             out.append(b)
         self.lanes.append(dict(name=name, points=clean(out)))
@@ -242,21 +218,21 @@ def lanes(book):
     f, at = book.floor, plan.field
     west = plan.WEST[1:]+plan.WEST_2+plan.WEST_3+plan.LADY_ROW+plan.WEST_4
     east = plan.EAST+plan.EAST_2+plan.EAST_3
-    good = sides(f, middle(east, west))
-    girdler = sides(f, middle(plan.GIRDLER_N, plan.GIRDLER_S))
+    good = sides(f, plan.middle(east, west))
+    girdler = sides(f, plan.middle(plan.GIRDLER_N, plan.GIRDLER_S))
     road = np.array(plan.ROAD)
     wide = np.minimum(np.array(plan.ROAD_HALF)-1.6, 2.2)[:, None]
     for k, name in ((1, 'west'), (0, 'east')):
         # To the left of the way out of the city lies the west of the road.
         s = 1. if k else -1.
-        way = [np.array([62., 71.2])+across(road)[-1]*s*1.8]+list((road+across(road)*s*wide)[4:0:-1])
+        way = [np.array([62., 71.2])+plan.across(road)[-1]*s*1.8]+list((road+plan.across(road)*s*wide)[4:0:-1])
         way += [plan.bar(-.8*s, y) for y in (17.2, 12., 5., 0., -4.6)]
         # Goodramgate is measured from the bar, so its left is the east.
         book.lane(f'By the road through Monk Bar, {name} side', way+[good[1-k][0]])
         book.lane(f'Goodramgate, {name} side', good[1-k])
         book.lane(f'Girdlergate, {name} side', [good[1-k][-1]]+list(girdler[1-k]))
     book.lane('The lane of the cranes to the market',
-              [girdler[0][-1], (-176.5, -306.3), *middle(plan.CRANES_N, plan.CRANES_S), at(24.6, 14.3)])
+              [girdler[0][-1], (-176.5, -306.3), *plan.middle(plan.CRANES_N, plan.CRANES_S), at(24.6, 14.3)])
     for name, line in (
             ('Round the free field', ((24.4, 14.3), (24.4, 1.), (12., -.5), (1., .4), (-.2, 11.4), (1.6, 20.5),
                                       (1.2, 27.4), (13., 28.2), (24.4, 27.4), (24.4, 14.3))),
@@ -274,7 +250,7 @@ def lanes(book):
             ('Silver Street', plan.SILVER_N, plan.SILVER_S), ('Feasegate', plan.FEASE_E, plan.FEASE_W),
             ('Davygate', plan.DAVY_N, plan.DAVY_S), ('Finkle Street', plan.FINKLE_W, plan.FINKLE_E),
             ('Ogleforth', plan.OGLE_N, plan.OGLE_S), ('Aldwark', plan.ALDWARK_N, plan.ALDWARK_S)):
-        line = [p for p in middle(one, other, 4.) if f.good(p)]
+        line = [p for p in plan.middle(one, other, 4.) if f.good(p)]
         if len(line) > 1:
             book.lane(name, line)
 
@@ -316,7 +292,7 @@ def market(book, city):
 def streets(book, city):
     f = book.floor
     lines = [np.array(q['points']) for q in book.lanes if q['name'] not in ('Ogleforth', 'Aldwark')]
-    near = np.concatenate([resample(q, 1.) for q in lines])
+    near = np.concatenate([plan.resample(q, 1.) for q in lines])
     chosen = []
     doors = sorted((float(np.linalg.norm(near-at, axis=1).min()), tuple(at), tuple(out)) for at, out in city.doors)
     for far, at, out in doors:
@@ -337,7 +313,7 @@ def streets(book, city):
                                       basis='C, one of the doors. The spots are on its doorstep')))
     shops = []
     for at, out in city.counters:
-        if np.linalg.norm(near-at, axis=1).min() > 4. or any(np.hypot(*(at-q)) < 7. for q in shops):
+        if np.linalg.norm(near-at, axis=1).min() > 4. or any(np.hypot(*(at-q)) < 6. for q in shops):
             continue
         along = np.array([-out[1], out[0]])
         spots = [(f.settle(at+out*.4+along*s, out, .4), -out) for s in (-.4, .4, 1.15)]
@@ -395,7 +371,7 @@ def check(book):
     """What is wrong with the lanes and the spots, line by line."""
     f, bad = book.floor, []
     for row in book.lanes:
-        tight = min(f.spare(p) for p in resample(row['points'], .5))
+        tight = min(f.spare(p) for p in plan.resample(row['points'], .5))
         if tight <= 0.:
             bad.append(f"the lane {row['name']} runs into something ({tight:.2f} m)")
     rows = [(p['id'], q) for p in book.places for q in spots_of(p)]

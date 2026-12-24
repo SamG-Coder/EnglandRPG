@@ -19,7 +19,8 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 - **E** Modern ground at 71 to 73 Goodramgate is at 16.3 m above the sea, with the top of a thirteenth century rubbish heap at 14.3 m (12). Outside the bar modern ground is at about 15 m (13). At 4 Ogleforth medieval layers lie at about 14.4 and 15.0 m (14).
 - **R** So the street rises by about a metre and a half from the bar to Petergate. That the market lies lower again is a guess from the slope to the rivers.
 - **E** Cobbled roads of the late thirteenth and fourteenth centuries have been dug up in the city (15). The street called Pavement had its name by the early fourteenth century.
-- **R** Goodramgate, Girdlergate and the market are cobbled, with mud between the stones and a fall to the middle. The road outside the bar is earth.
+- **R** Goodramgate, Girdlergate and the market are cobbled with river pebbles of 5 to 18 cm that are sunk in the earth, so that 0.5 to 3 cm of them stand out. Earth has come over them in places, most of all by the walls and where carts turn. The road outside the bar is earth with ruts.
+- **R** A shallow gutter runs down the middle of the narrow streets. We have found no source that says where the gutters of York lay in 1368.
 
 ## Monk Bar and the wall
 
@@ -27,6 +28,9 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 - **E** The barbican was 44 ft long and 27 ft wide, with walls 5 to 6 ft thick and 17 ft high. It was taken down in the nineteenth century (2).
 - **E** The rampart is 90 to 95 ft wide and 14 to 18 ft high, the ditch 35 to 40 ft wide (2). A stretch of the wall near Tower 31 is 3 ft 10 in thick (2).
 - **R** The tower is 9.2 m wide and 8.8 m deep, 13 m to its roof. We have no measured plan. The gallery over the outer arch is not built yet. Small turrets on the barbican are taken from Walmgate Bar, which still has its barbican.
+- **R** The stone of the bar is some fifty years old. It is pale limestone that has lost its fresh look: soft grey rain streaks below string courses, corbels and battlements, some green and splashed mud by the ground, a little lichen on the tops, soot in the passage. It has no black crusts and no repairs, for we know of no repair before 1368. The city wall beside it is older in part (2) and gets rougher stones and more dirt.
+- **R** Courses of 15 to 35 cm, blocks of buff and blue-grey stone side by side and curved blocks on the turrets, as photographs of the bar show today (18, 19). The black crust and the patches on them belong to later centuries.
+- **R** The bank is rough grass with worn places and paths. That is how a slope looks that people climb and beasts graze. We have found no order about it from that time.
 - **C** The leaves of the gate, the bank walls beside the road inside, and the porter.
 
 ## The houses
@@ -86,3 +90,5 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 15. Historic Environment Record, EYO4877.
 16. *Memorials of London and London Life*, 1302. Read only as an extract of a search. <https://www.british-history.ac.uk/node/49277>
 17. Historic Environment Record, MYO3684. <https://her.york.gov.uk/Monument/MYO3684>
+18. Photograph by Malcolmxl5, *Monk Bar from the East*, 2023, CC BY-SA 4.0. <https://commons.wikimedia.org/wiki/File:Monk_Bar_from_the_East.jpg>
+19. Photograph by Tony Hisgett, *Monk Bar Gatehouse 1*, 2012, CC BY 2.0. <https://commons.wikimedia.org/wiki/File:Monk_Bar_Gatehouse_1_(7189156951).jpg>
