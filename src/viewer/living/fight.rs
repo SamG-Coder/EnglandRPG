@@ -9,7 +9,7 @@
 use super::*;
 use crate::{
     combat::{MOST, Make, Whereabouts},
-    parish::{Did, HIM, News},
+    parish::{Did, HIM, News, Skill},
     sound::{Blow, Strike},
     viewer::neighbours,
 };
@@ -34,6 +34,8 @@ const BEGINS: f32 = 4.;
 const ROUND: [f32; 2] = [4.5, 7.];
 /// While one man fights him he can strike at somebody else who is this near.
 const BESIDES: f32 = 3.;
+/// A blow that lands teaches him as much as so many hours of practice.
+const BLOW: f32 = 0.25;
 
 #[derive(Default)]
 pub(super) struct Fight {
@@ -134,6 +136,14 @@ impl Fight {
         let begins = yields && !self.gave_up;
         self.gave_up = yields;
         let duel = &now.bout.as_ref().unwrap().duel;
+        let skill = if duel.boxes() {
+            Skill::Fists
+        } else {
+            Skill::Sword
+        };
+        let lands = |([by, _], did): &([usize; 2], Did)| *by == 0 && *did != Did::GaveUp;
+        let blows = news.iter().filter(|it| lands(it)).count();
+        now.parish.practise(skill, BLOW * blows as f32);
         let fight = &mut now.parish.fight;
         for ([by, to], did) in news {
             let [by, to] = [by, to].map(|i| now.cast[i].clone());

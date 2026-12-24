@@ -2,6 +2,7 @@
 use super::{
     body::Body,
     money::Purse,
+    skill::Skills,
     things::{self, Kind, Kinds, Slot, Sort, Thing},
     time::Moment,
 };
@@ -13,6 +14,8 @@ use std::collections::BTreeMap;
 pub struct Man {
     pub purse: Purse,
     pub body: Body,
+    #[serde(skip_serializing_if = "Skills::is_new")]
+    pub skills: Skills,
     pub worn: BTreeMap<Slot, Thing>,
     pub pack: Vec<Thing>,
     /// The sword at his side, and whether it is in his hand. Whatever hangs

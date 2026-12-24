@@ -693,6 +693,12 @@ impl Living {
             };
             legend::kept(format!("X   {line}{up}"))
         });
+        // What he has learnt can wait until he has lowered his guard.
+        let quiet = self.cue.is_none() && !fights;
+        if let Some((skill, level)) = self.parish.grown.pop_if(|_| quiet) {
+            let line = format!("{}: level {level}", skill.about().name);
+            self.cue = Some((legend::kept(line), SAID));
+        }
         if lies {
             // Somebody will have carried him home.
             self.parish.stood = None;
