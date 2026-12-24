@@ -7,6 +7,7 @@ mod fists;
 mod footwork;
 mod gird;
 mod limbs;
+mod mend;
 mod mercy;
 mod peace;
 mod places;
@@ -123,6 +124,26 @@ impl Duel {
     pub(crate) fn knocks_down(&mut self, man: usize, way: Vec2, daze: f32) {
         let man = self.man_mut(man).unwrap();
         man.response.fells(way.extend(0.), daze);
+    }
+
+    /// He has lost so much of his blood by a cut.
+    pub(crate) fn bleeds(&mut self, man: usize, lost: f32) {
+        let response = &mut self.man_mut(man).unwrap().response;
+        (response.lost, response.wounds) = (lost, response.wounds + 1);
+    }
+
+    /// He bleeds as much, and lies there with a broken leg.
+    pub(crate) fn maims(&mut self, man: usize, lost: f32) {
+        self.bleeds(man, lost);
+        let response = &mut self.man_mut(man).unwrap().response;
+        let shin = &mut response.limbs[7];
+        (shin.muscle, shin.bone, shin.broken) = (0.3, 0.5, true);
+        response.fells(Vec3::Y * 0.3, 0.);
+    }
+
+    /// What is left of his strength.
+    pub(crate) fn capacity(&self, man: usize) -> f32 {
+        self.man(man).unwrap().response.capacity()
     }
 
     /// The player keeps his fists before his face.

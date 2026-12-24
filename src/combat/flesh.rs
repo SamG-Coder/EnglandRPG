@@ -459,6 +459,19 @@ impl Flesh {
         }
     }
 
+    /// Whatever was opened on him has closed again, and nobody sees it.
+    pub fn heal(&mut self, man: usize) {
+        (self.ready[man], self.parting[man]) = (false, false);
+        self.seen[man].clear();
+        self.through[man].clear();
+        self.fallen[man].clear();
+        self.bends[man].clear();
+        self.past[man].clear();
+        if let Some(room) = self.rooms.iter().position(|who| *who == Some(man)) {
+            self.enter(room, man);
+        }
+    }
+
     /// Do this to him now, or as soon as he has a room.
     fn inflict(&mut self, man: usize, job: Job) {
         let past = &mut self.past[man];

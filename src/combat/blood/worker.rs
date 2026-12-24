@@ -52,6 +52,8 @@ pub(super) enum Event {
     Lose(usize, Lost),
     /// The room belongs to this man from now on.
     Enter(usize, usize),
+    /// Nothing is left on this man or his sword.
+    Wash(usize),
     Tick(Box<Tick>),
     Clear,
 }
@@ -255,6 +257,7 @@ fn work(
                 Event::Dry(seconds) => stage.dry(seconds),
                 Event::Lose(room, lost) => stage.lose(room, lost, &skin),
                 Event::Enter(room, man) => stage.enter(room, Some(man)),
+                Event::Wash(man) => stage.wash(man),
                 Event::Tick(t) => {
                     clock += f64::from(t.dt);
                     let Some(floor) = &floor else {

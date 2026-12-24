@@ -13,7 +13,7 @@ use glam::{Quat, Vec3};
 
 /// What each leg has to be good for, as a share of a sound one. With less his
 /// knees would give way again. C
-const CARRIES: f32 = 0.40;
+pub(super) const CARRIES: f32 = 0.40;
 /// How clear his head has to be before he stirs. C
 const CLEAR: f32 = 0.85;
 /// He gets up in this share of the time that he takes at peace. C

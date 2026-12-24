@@ -19,6 +19,7 @@ mod flesh;
 mod gird;
 mod hang;
 mod impact;
+mod mend;
 mod mercy;
 mod news;
 pub(crate) use blood::{Marks, Pass};
@@ -44,7 +45,7 @@ use sword::Sword;
 use crate::{
     footing::Footing,
     motion::{Kind, Pose},
-    parish::Did,
+    parish::{Did, Hurt},
     people::{Fall, Frame, Hold, JOINTS, Rigid, Walk, WeaponArm, sword::ArmCommand},
     scene::{AT_FIRST, Rooms, Scene},
     sound::Blow,
@@ -176,6 +177,10 @@ struct Fighter {
     trained: Trained,
     /// Others hold him like this.
     captive: Option<Box<Frame>>,
+    /// What the state knew of his wounds when he last heard of it.
+    known: Hurt,
+    /// His legs do not have to carry him.
+    leans: bool,
 }
 
 /// What practice has given him, each from nothing up to one. It works through
@@ -269,6 +274,8 @@ impl Fighter {
             vigour: 1.,
             trained: Trained::default(),
             captive: None,
+            known: Hurt::default(),
+            leans: false,
             hang: None,
             straps: vec![],
         }
@@ -303,6 +310,7 @@ impl Fighter {
         self.plea = None;
         self.struck_by = None;
         self.captive = None;
+        (self.known, self.leans) = Default::default();
     }
 
     /// He has no sword, and both arms belong to the walk.
@@ -383,7 +391,10 @@ impl Fighter {
             floor,
             sword: &self.sword,
             grip: 0.79 * self.traction,
-            legs: std::array::from_fn(|i| self.legs[i] * self.response.leg(i)),
+            legs: std::array::from_fn(|i| {
+                let left = if self.leans { 1. } else { self.response.leg(i) };
+                self.legs[i] * left
+            }),
             burden: self.burden,
         };
         let goal = goal * self.burden.pace();
@@ -933,7 +944,13 @@ impl Duel {
         if self.down() || dt <= 0. {
             return from;
         }
-        let mut step = (next - from).truncate() * self.fighters[0].response.capacity();
+        let him = &self.fighters[0];
+        let able = if him.leans {
+            1.
+        } else {
+            him.response.capacity()
+        };
+        let mut step = (next - from).truncate() * able;
         if self.alert.on {
             step = self.fighters[0].pace(step / dt) * dt;
             step = self.follow_up(from, step, dt);

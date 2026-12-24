@@ -173,7 +173,7 @@ impl Duel {
         his.map(|it| &it.mind)
     }
 
-    fn mind_mut(&mut self, man: usize) -> Option<&mut Opponent> {
+    pub(super) fn mind_mut(&mut self, man: usize) -> Option<&mut Opponent> {
         if man == self.who[1] {
             return Some(&mut self.rival);
         }

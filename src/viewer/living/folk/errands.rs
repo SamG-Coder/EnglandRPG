@@ -48,7 +48,9 @@ impl Village {
             .map(|i| self.stand(i, now).map(|(at, ..)| at))
             .collect();
         for (man, at) in self.all.iter_mut().zip(ends) {
+            // Whoever cannot walk does not come.
             let errand = now.parish.errands.get(&man.who).copied();
+            let errand = errand.filter(|_| !man.lame);
             if errand.is_some() != man.errand.is_some() {
                 (man.way, man.asked, man.wait) = (None, None, 0.);
                 // Whoever works where he stands anyway only turns to it.
