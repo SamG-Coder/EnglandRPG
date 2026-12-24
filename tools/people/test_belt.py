@@ -20,6 +20,17 @@ class Belt(unittest.TestCase):
         self.assertEqual(belt.both(loose, np.zeros((0, 2), int)).shape, (0, 2))
         np.testing.assert_array_equal(belt.both(loose, loose), loose)
 
+    def test_the_gathered_shirt_hides_only_what_the_loose_one_hides_too(self):
+        resident = {"items": [{"slot": "shirt", "asset": "linen-shirt"}]}
+        new = [{"slot": "shirt", "asset": "belted-shirt"}, {"slot": "sword-belt", "asset": "sword-belt"}]
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(belt, "gathered", return_value=iter(new)):
+            folder = Path(tmp)
+            np.array([[0, 12], [30, 42]], "<u4").tofile(folder / "linen-shirt.cover")
+            np.array([[6, 36]], "<u4").tofile(folder / "belted-shirt.cover")
+            self.assertEqual(belt.belt(folder, resident), new)
+            runs = [np.fromfile(folder / f"{name}.cover", "<u4").tolist() for name in ("linen-shirt", "belted-shirt")]
+        self.assertEqual(runs, [[0, 12, 30, 42], [6, 12, 30, 36]])
+
     def test_the_strap_does_not_take_the_place_of_the_girdle(self):
         self.assertFalse({"girdle", "buckle", *dress.CHOICES} & set(belt.STRAP.values()))
         with tempfile.TemporaryDirectory() as tmp:
