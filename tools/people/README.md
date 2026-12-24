@@ -403,6 +403,23 @@ cargo test --release --locked sample_sewn_panels -- --ignored --nocapture
 ```
 
 
+### Light forms for a crowd
+
+```powershell
+& $env:BLENDER --background --python tools/people/light.py -- out/people/second out/people/second-light
+```
+
+`light.py` makes two light forms of any fitted man, one for a closer look and one for afar. It takes a minute. The folder can stand in a cast like any other. `"light": true` in its `resident.json` says that all of it follows the joints alone, and the items with `"far": true` take the place of the others beyond seven metres.
+
+* What his clothes hide is left out, first by looking out from every face past all the others. Skin and linen under a sleeve go too, because they would come through the cloth as he moves.
+* About 90,000 faces remain from near by and 37,000 from afar, the largest part for the skin. The seams of the maps and of the normals stay.
+* His scalp, beard and brows keep 10,000 strands with six pieces from near by and 3,600 with five from afar, each wider by as much as it stands for. The down on the body goes.
+* The rims of his lids, the white and the iris stay, and from near by the clear front of the eye as well. Without them the eyes look dark.
+* A coat is drawn in under its girdle, which the solver does for the full model. Every corner of a shirt or a coat carries the share that belongs to a sleeve (`"binding": "sewn"`), so that the skirt beside the hand hangs from the hips.
+* He neither blinks nor chews, and he has no wounds.
+
+[How many of them fit](../../docs/production/more-people.md#how-many-fit) into one picture.
+
 ### Covered strands
 
 A walking fit with optional clothing keeps the complete groom in the body file. The fitter tests whole strand bounds against three nearby garment planes, with clearance for motion and an exclusion band at open seams. Each garment can supply a `.cover` file of sorted half-open vertex intervals on the named body. The loader validates these intervals against the hair triangles, then packs visible sections before upload. Swapping out a garment restores its covered strands on the next load. Refit changed patterns or poses and compare the animated result with the intact groom, especially around seams. Coverage is a rest-pose estimate.

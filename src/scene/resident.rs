@@ -27,6 +27,10 @@ pub(crate) mod layers;
 
 /// People who only live there, beside the two who can fight.
 pub(super) const NEIGHBOURS: usize = 6;
+/// And people in their light form (tools/people/light.py), who fill a street.
+pub(super) const CROWD: usize = 110;
+/// The corners that all of them have together.
+pub(super) const CROWDED: usize = 39_000_000;
 const VERTICES: usize = 7_500_000;
 /// With the hair under his clothes and helmet, and with what he owns besides.
 const OWNED: usize = 10_000_000;
@@ -39,7 +43,8 @@ const LOCAL_MAP: f32 = -3.;
 const _: () = assert!((crate::site::VERTEX_BUDGET + VERTICES) * size_of::<Vertex>() < 1 << 31);
 const _: () = assert!((crate::site::TRIANGLE_BUDGET + TRIANGLES) * 12 < 1 << 31);
 const PEOPLE: usize = super::FIGHTERS + NEIGHBOURS;
-const _: () = assert!(PEOPLE * OWNED * crate::accel::CORNER < 1 << 32);
+const _: () = assert!((PEOPLE * OWNED + CROWDED) * crate::accel::CORNER < 1 << 32);
+const _: () = assert!(PEOPLE + CROWD + super::HERD <= crate::people::Crew::BITS as usize);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -48,6 +53,10 @@ struct Manifest {
     origin: [f32; 3],
     yaw: f32,
     motion: Option<Walk>,
+    /// One of a crowd, made by tools/people/light.py. All that he wears follows
+    /// his joints, and he neither blinks nor chews.
+    #[serde(default)]
+    light: bool,
     items: Vec<Item>,
 }
 
@@ -62,6 +71,9 @@ struct Item {
     /// his as well, and he can put them on.
     #[serde(default = "worn")]
     worn: bool,
+    /// It takes the place of the others when he is far away.
+    #[serde(default)]
+    far: bool,
     /// How far out his arms were when it was fitted, if that was farther than
     /// in the rest pose of his body. They go back there while he wears it.
     spread: Option<f32>,
@@ -189,6 +201,8 @@ pub(super) struct Outfit {
     items: Vec<Asset>,
     hidden: Vec<u32>,
     change: bool,
+    pub light: bool,
+    pub vertices: usize,
     maps: Vec<(PathBuf, usize)>,
 }
 
@@ -215,11 +229,11 @@ fn check_names(items: &[Item]) -> Result<()> {
                 && item
                     .spread
                     .is_none_or(|spread| (0.0..=0.21).contains(&spread))
-                && (!item.worn || worn.insert(item.slot.as_str())),
+                && (!item.worn || worn.insert((item.far, item.slot.as_str()))),
             "invalid or duplicate resident item"
         );
     }
-    ensure!(worn.contains("body"), "missing protected body");
+    ensure!(worn.contains(&(false, "body")), "missing protected body");
     Ok(())
 }
 
@@ -246,7 +260,11 @@ impl Outfit {
         if let Some(walk) = &m.motion {
             walk.validate()?;
         }
-        let change = change && m.motion.is_some();
+        ensure!(
+            m.light || !m.items.iter().any(|item| item.far),
+            "only one of a crowd has another form"
+        );
+        let change = change && m.motion.is_some() && !m.light;
         let mut items = Vec::with_capacity(m.items.len());
         let mut maps = Vec::new();
         let mut atlas = BTreeMap::new();
@@ -292,6 +310,7 @@ impl Outfit {
                 };
             let cloth = item
                 .fabric
+                .filter(|_| !m.light)
                 .map(|fabric| {
                     ensure!(
                         m.motion.is_some()
@@ -334,6 +353,8 @@ impl Outfit {
             hidden,
             items,
             change,
+            light: m.light,
+            vertices,
             maps,
         })
     }
@@ -343,6 +364,11 @@ impl Outfit {
     pub(super) fn append(self, scene: &mut Scene, manner: u32, flesh: bool) -> Result<()> {
         let placement = Mat4::from_rotation_translation(self.rotation, self.origin);
         let items = self.items.iter().enumerate();
+        let two = self.items.iter().any(|a| a.item.far);
+        let which = |so: &dyn Fn(&Item) -> bool| -> u32 {
+            let own = items.clone().filter(|(_, a)| so(&a.item));
+            own.map(|(bit, _)| 1 << bit).sum()
+        };
         let mut actor = self.motion.map(|mut walk| {
             walk.manner = manner;
             Actor {
@@ -352,9 +378,8 @@ impl Outfit {
                 rotation: self.rotation,
                 flesh,
                 items: items.clone().map(|(_, a)| a.item.asset.clone()).collect(),
-                dress: (items.filter(|(_, a)| a.item.worn))
-                    .map(|(bit, _)| 1 << bit)
-                    .sum(),
+                dress: which(&|item| item.worn && item.far == two),
+                near: if two { which(&|item| !item.far) } else { 0 },
                 wide: vec![],
                 strands: vec![],
                 bare: None,
@@ -390,6 +415,7 @@ impl Outfit {
             let all = slots.iter().filter(|(_, slot)| upper.contains(&&slot[..]));
             all.map(|(bit, _)| bit).sum()
         };
+        let light = self.light;
         let mut own = vec![];
         for (bit, asset) in self.items.into_iter().enumerate() {
             let Asset {
@@ -497,7 +523,7 @@ impl Outfit {
                     let range = first..end;
                     let point = |k: u32| scene.vertices[k as usize].position.truncate();
                     let mut lips = vec![];
-                    if section.layer == Layer::Skin && openings.is_none() {
+                    if section.layer == Layer::Skin && openings.is_none() && !light {
                         openings = Lids::read(&a.walk, point, ids);
                         // The first one is the player, who can undress.
                         if self.change && scene.actors.is_empty() {
@@ -540,14 +566,28 @@ impl Outfit {
                                 || (first == start as u32 && range.len() == item.vertices),
                             "garment mapping outside section"
                         );
+                        let mut sewn = vec![];
+                        if section.binding == Some(Region::Sewn) {
+                            let own = &mut scene.vertices[range.start as usize..range.end as usize];
+                            sewn.extend(own.iter_mut().map(|v| std::mem::take(&mut v.uv.w)));
+                            ensure!(
+                                sewn.iter().all(|share| (0. ..=1.).contains(share)),
+                                "invalid share of a sleeve"
+                            );
+                        }
                         a.pieces.push(Piece {
+                            sewn,
                             cloth: cloth.take(),
                             wear: part.wear,
                             over: match &item.slot[..] {
                                 "girdle" | "buckle" => below,
                                 _ => 0,
                             },
-                            beneath: beneath(&item.slot, section.layer),
+                            beneath: if light {
+                                0
+                            } else {
+                                beneath(&item.slot, section.layer)
+                            },
                             deep: Default::default(),
                             range,
                             region: section.binding.unwrap_or(if section.layer == Layer::Cloth {

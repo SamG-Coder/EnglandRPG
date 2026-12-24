@@ -23,7 +23,7 @@ pub(super) struct Openings {
     /// The wearers' own parts that have lost faces, and who has a loose part
     /// that is still falling.
     pub cut: Vec<usize>,
-    falling: u64,
+    falling: Crew,
 }
 
 impl Openings {
@@ -32,7 +32,7 @@ impl Openings {
     }
 
     /// Men whose loose parts all came to rest since the last refit.
-    pub fn landed(&mut self, falling: u64, changed: u64) -> u64 {
+    pub fn landed(&mut self, falling: Crew, changed: Crew) -> Crew {
         let done = self.falling & !falling & changed;
         self.falling = (self.falling | falling) & !done;
         done
@@ -57,7 +57,7 @@ impl Layout {
 
 pub(super) struct Changes {
     /// Actors with new geometry, and parts whose faces changed.
-    pub actors: u64,
+    pub actors: Crew,
     pub parts: Vec<usize>,
 }
 
@@ -288,7 +288,7 @@ impl World {
     }
 
     /// Refit the new surfaces of every wearer that moved, or build them.
-    pub(super) fn refit_openings(&self, q: &Queue, moved: u64, new: u64, mode: Mode) {
+    pub(super) fn refit_openings(&self, q: &Queue, moved: Crew, new: Crew, mode: Mode) {
         let Some(scratch) = &self.openings.scratch else {
             return;
         };
