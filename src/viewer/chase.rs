@@ -11,6 +11,8 @@ const PIVOT: f32 = 1.09;
 const RADIUS: f32 = 0.13;
 // Even when tucked right in, keep the rendered near plane inside the sweep.
 const TIGHT_RADIUS: f32 = 0.045;
+/// So much farther back it is behind somebody on a horse.
+const RIDES: f32 = 1.25;
 /// Seconds in which the lens glides before leaves, and back when they are gone.
 const GLIDE: [f32; 2] = [0.16, 0.4];
 
@@ -64,6 +66,8 @@ pub(super) struct Chase {
     leaves: Option<f32>,
     framing: f32,
     rate: f32,
+    /// How far he is up on a horse, up to one.
+    pub(super) rides: f32,
 }
 
 impl Default for Chase {
@@ -77,6 +81,7 @@ impl Default for Chase {
             leaves: None,
             framing: 0.,
             rate: 0.,
+            rides: 0.,
         }
     }
 }
@@ -114,7 +119,7 @@ impl Chase {
         let Some(travel) = delta.filter(|d| d.length_squared() < 1.5 * 1.5) else {
             // A new viewpoint has no velocity or obstacle in common with
             // the previous one. Keep the player's chosen zoom.
-            self.range = self.zoom;
+            self.range = self.zoom + RIDES * self.rides;
             self.lag = Vec3::ZERO;
             self.compression = 0.;
             self.leaves = None;
@@ -137,7 +142,7 @@ impl Chase {
             .extend(z);
         // Ease back only with actual running speed, never Shift against a wall.
         let run = ramp(1.9, 4., velocity.truncate().length());
-        let target = self.zoom + 0.24 * run;
+        let target = self.zoom + 0.24 * run + RIDES * self.rides;
         self.range += (target - self.range) * -(-dt / 0.20).exp_m1();
     }
 

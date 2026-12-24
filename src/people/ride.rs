@@ -15,7 +15,7 @@ use glam::{Quat, Vec2, Vec3};
 
 mod mount;
 mod sway;
-use mount::{Stage, way};
+use mount::Stage;
 use sway::Sway;
 
 /// Seconds to get up, and to get down again.

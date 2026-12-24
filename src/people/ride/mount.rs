@@ -396,7 +396,11 @@ impl Stage<'_> {
                 };
                 let at = saddle.point(at + Vec3::Z * (arcs[i] * lets));
                 let along = saddle.rotation * along.normalize();
-                let [along, palm] = self.walk.easy(frame, i, round, [at, along, elbow]);
+                // From the ground each palm lies against its bow.
+                let bow = saddle.rotation * [Vec3::NEG_Y, Vec3::Y][i];
+                let lies = (1. - goes[i]) * bow;
+                let way = [at, along, elbow];
+                let [at, along, palm] = self.walk.easy(frame, i, round, way, lies);
                 (share > 0.).then_some(Hand {
                     at,
                     along,
@@ -448,16 +452,20 @@ fn bones(
 }
 
 impl Walk {
-    /// How a hand lies round something, from the little finger to the thumb
-    /// and out of the palm, so that it goes on in line with its forearm. It
-    /// tilts on the thing where the wrist would bend too far.
+    /// How a hand lies round something: where, from the little finger to the
+    /// thumb, and out of the palm. It goes on in line with its forearm, and
+    /// stays so near that the arm does not have to be straight for it. It
+    /// tilts on the thing where the wrist would bend too far. As far as `lies`
+    /// is long the palm begins that way, so that it does not come out of
+    /// another side from one picture to the next.
     fn easy(
         &self,
         frame: &Frame,
         i: usize,
         grip: Grip,
         [at, along, elbow]: [Vec3; 3],
-    ) -> [Vec3; 2] {
+        lies: Vec3,
+    ) -> [Vec3; 3] {
         let home = Rigid {
             rotation: frame.facing.unwrap_or(Quat::IDENTITY),
             offset: frame.root,
@@ -475,8 +483,14 @@ impl Walk {
         let pole = flip(frame.joints[CHEST].rotation * flip(elbow));
         let seat = grip.seat(self.stature);
         let [shoulder, joint, wrist] = self.right_arm();
+        let long = shoulder.distance(joint) + joint.distance(wrist) + PALM;
+        let from = collar.point(shoulder);
+        let at = from + (at - from) * (LOOSE * long / at.distance(from)).min(1.);
         let own = (wrist - joint).normalize();
-        let mut palm = along.cross(at - collar.point(shoulder)).normalize();
+        let lies = flip(home.rotation.conjugate() * lies);
+        let across = along.cross(at - from).normalize();
+        let palm = (1. - lies.length()) * across + lies;
+        let mut palm = palm.reject_from_normalized(along).normalize();
         for _ in 0..8 {
             let rotation = facing(along, palm) * seat.rotation.conjugate();
             let hand = Rigid {
@@ -494,6 +508,7 @@ impl Walk {
             along = tilt * along;
             palm = tilt * roll * palm;
         }
-        [along, palm].map(|v| home.rotation * flip(v))
+        let [along, palm] = [along, palm].map(|v| home.rotation * flip(v));
+        [home.point(flip(at)), along, palm]
     }
 }

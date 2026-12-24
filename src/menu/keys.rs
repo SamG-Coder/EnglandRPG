@@ -6,7 +6,7 @@ pub(super) struct Group {
     pub keys: &'static [[&'static str; 2]],
 }
 
-pub(super) const GROUPS: [Group; 3] = [
+pub(super) const GROUPS: [Group; 4] = [
     Group {
         name: "WALKING",
         keys: &[
@@ -24,6 +24,15 @@ pub(super) const GROUPS: [Group; 3] = [
             ["I", "Clothes, arms and other things"],
             ["L", "Take or put away the torch"],
             ["T", "Wait"],
+        ],
+    },
+    Group {
+        name: "RIDING",
+        keys: &[
+            ["X", "Get on at the saddle, or get off"],
+            ["W  and mouse", "Walk on, and choose the way"],
+            ["Shift", "Trot, and canter after a while"],
+            ["S", "Stop, hold to step back"],
         ],
     },
     Group {

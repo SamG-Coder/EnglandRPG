@@ -2,7 +2,6 @@
 //! it meet them: a long round, and two bows that stand up from it. Measured on
 //! the fitted saddle, in metres of the horse who stands square.
 use super::{Lane, Points, Rigid, Vec3};
-use glam::Quat;
 
 /// The round as it is seen from behind: how high its middle is, half of its
 /// breadth, and how far it goes up and down from there.
@@ -106,6 +105,7 @@ impl Saddle {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glam::Quat;
 
     fn saddle() -> Saddle {
         Saddle {

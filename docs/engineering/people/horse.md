@@ -78,7 +78,29 @@ The sources are for times and speeds: [1] Clayton and Hobbs, [Animals 9, 2019](h
 
 [ride.rs](../../../src/people/ride.rs) puts a man on him. The saddle says where hips, hands and feet belong, whatever the man's stature. He gets up from the left in 2.6 s and down the same way back in 2.4 s. The stirrups come to his feet. Shirt and cote meet the saddle as a [solid of its own](../../../src/people/cloth/saddle.rs), a long round with two bows. **R** Long stirrups, a nearly straight leg and low hands are our choice for this saddle. Published ranges for riders were not looked up.
 
-Nobody in the village rides yet. The numbers come from tests with men of three statures, on level ground.
+### In the village
+
+[horses/ride.rs](../../../src/viewer/living/horses/ride.rs) lets the player ride. A horse with a saddle on shows "Get on" at the saddle. He walks to her left side, gets up, and takes the reins. She stands for it. The brown mare is saddled at the rail from half past six to half past six. Another horse that he may take, and that has a saddle, he saddles in ten minutes that go by in the dark. Before that he puts away his sword, and both his hands have to be free.
+
+| Key | What she does |
+|---|---|
+| W, A, D and the mouse | She goes where he looks, or to that side of it. She turns 0.95 rad a second at most at a walk and 0.65 at a canter, and slows down for a sharp turn |
+| Shift | She trots, and canters after 2.2 s of that |
+| No key | She comes to a stand by herself |
+| S | She stops, and steps back if he holds it |
+| X | She stops, and he gets off on her left with the rope in his hand |
+
+**C** She walks at 1.5 m/s, trots at 3.1 and canters at 5.2. She looks 0.9 s ahead, and farther by what she needs to stop. If there is no room on the way that he wants, she tries slower gaits and ways up to 63° to each side, and turns about on the spot or backwards if he wants to go behind her. Otherwise she stands. She needs 0.84 m in width with him, room for his head at 2.2 m, and ground no steeper than for a horse who is led. The same barriers stop her at the pond as a man.
+
+She goes first in every picture. Then the man is put where she has him, and so is the lens, which stands 0.48 m higher and 1.25 m farther back than on foot. The sword is pushed back round his waist and swings with a spring of its own. Each hoof that lands is heard, louder at a faster gait, with one sound for earth and grass and one for stone.
+
+The saved game says on which horse he sits, and he sits there again when it is loaded. Whoever rides somebody else's horse more than 12 m from where she stood has taken her, as with the rope.
+
+He does not fight from the saddle, and he cannot fall yet. If somebody strikes him down he lies beside her.
+
+### How well he sits
+
+These numbers come from tests with men of three statures, on level ground.
 
 | | Riding, at all gaits | Getting up and down |
 |---|---:|---:|
