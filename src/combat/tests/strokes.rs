@@ -677,7 +677,8 @@ fn combat_a_trained_man_cuts_harder_and_tires_later() {
         }
         [joules, arrives, tired]
     };
-    let [new, strong, able, both] = [(0., 0.), (1., 0.), (0., 1.), (1., 1.)].map(|(a, b)| one(a, b));
+    let [new, strong, able, both] =
+        [(0., 0.), (1., 0.), (0., 1.), (1., 1.)].map(|(a, b)| one(a, b));
     println!("joules, seconds, tired: {new:?}, strong {strong:?}, able {able:?}, both {both:?}");
     assert!(strong[0] > 1.1 * new[0] && both[0] > strong[0]);
     assert!(able[1] < 0.96 * new[1] && able[2] < 0.7 * new[2]);

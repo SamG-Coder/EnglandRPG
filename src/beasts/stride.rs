@@ -256,7 +256,12 @@ impl Strider {
         room: impl Fn(Vec2, f32) -> bool,
     ) -> Option<(Vec2, f32)> {
         let it = &self.now;
-        self.comes_to((it.at, it.bearing, [it.speed, it.turn]), want, seconds, room)
+        self.comes_to(
+            (it.at, it.bearing, [it.speed, it.turn]),
+            want,
+            seconds,
+            room,
+        )
     }
 
     /// The same if he stood somewhere else before, with this bearing.

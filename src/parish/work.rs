@@ -223,7 +223,8 @@ mod tests {
     fn a_day_at_the_bellows_teaches_him_even_if_it_is_skipped() {
         let mut it = crate::parish::folk::tests::parish(7., &[]);
         (it.man.body.hunger, it.man.body.tired) = (0., 0.);
-        let way = |it: &Parish| [Skill::Smithing, Skill::Strength].map(|skill| it.man.skills.way(skill));
+        let way =
+            |it: &Parish| [Skill::Smithing, Skill::Strength].map(|skill| it.man.skills.way(skill));
         let new = way(&it);
         it.has_worked(Job::of(DOUGH).unwrap(), 3600.);
         assert_eq!(way(&it), new);
