@@ -291,8 +291,8 @@ class Mantle:
                 motion.attach(panel.name, whole.reshape(-1, 2) / DETAIL)
                 yield from panel.skins()
                 yield grown(panel, False, 0.44, ramp(panel.free, RIM + 1.0, RIM - 3.0))
-                # Farther in the painted skins do, nobody looks there.
-                yield grown(panel, True, 0.27, ramp(panel.free, 170.0, 50.0))
+                # Farther in a few are enough. It is dark there.
+                yield grown(panel, True, 0.27, 0.12 + 0.88 * ramp(panel.free, 330.0, 90.0))
 
         item = write_item(folder, "mantle", NAME, marks.marked(parts(), clean, self.man.h))
         motion.write(folder / (NAME + ".cloth"), item["vertices"], cloth=FURRED, slit=0.0, covers=LEFT)

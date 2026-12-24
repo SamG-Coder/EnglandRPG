@@ -303,6 +303,26 @@ class Hand:
         now[self.node] += (0.5 * (aim - now[self.node])).astype(FLOAT)
 
 
+class Face:
+    """Keeps the edge round the face even on both sides, as the wearer does
+    with his hand. Otherwise a hood turns on the smooth head and covers one
+    eye."""
+
+    def __init__(self, layout):
+        self.left = layout.grid("left")[:, 0]
+        self.right = layout.grid("right")[:, -1]
+
+    def search(self, drape):
+        pass
+
+    def project(self, drape):
+        x = drape.x
+        flip = np.array([-1.0, 1.0, 1.0], FLOAT)
+        even = 0.5 * (x[self.left] + flip * x[self.right])
+        x[self.left] += 0.5 * (even - x[self.left])
+        x[self.right] += 0.5 * (flip * even - x[self.right])
+
+
 def hems(flat):
     """Turned edges are stiffer than plain cloth."""
     stiff = {name: np.ones(g.shape[:2]) for name, g in flat.items()}
@@ -379,6 +399,8 @@ def settle(c, under, seed=1, worn=False):
         hand.done = ramp(k / steps, 0.0, 1.0)
         go(6, 1.0, 4.0)
     drape.contacts.remove(hand)
+    if worn:
+        drape.contacts.insert(0, Face(half))
     # Until he stands still the cape slips easily and finds its folds.
     drape.contacts[-1] = under.skin(0.06, half.count(), True)
     go(180, 1.0, 2.0)
@@ -394,7 +416,7 @@ def settle(c, under, seed=1, worn=False):
     drape = cloth(whole, fine, np.concatenate(grids), seed + 1, (260, 18.0))
     ground = under.skin(0.4, whole.count(), True)
     apart = layers(c, whole, raised(c, whole, under), WADMAL.thick, 13.4)
-    drape.contacts = [apart, ground]
+    drape.contacts = [Face(whole), apart, ground] if worn else [apart, ground]
     tangle = Tangle(whole)
     tangle.free(drape.x, rest)
     for drag in (12.0, 8.0, 8.0, 8.0):

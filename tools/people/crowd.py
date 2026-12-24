@@ -78,6 +78,8 @@ class Person:
     dyes: dict = field(default_factory=dict)
     hair: str = ""
     beard: str = "whole"
+    #: Whose face he has, if that is not the name of the light man.
+    face: str = ""
 
 
 def dyed(v, old, new):
@@ -261,17 +263,45 @@ PEOPLE = (
         hair="red",
     ),
     Person(
-        "butcher", "heavy", "craftsman",
+        "butcher", "stout", "craftsman",
         APRON,
-        "Heavy with a broad red beard, in a madder cote with a linen apron",
+        "Stout, in a madder cote with a linen apron, his beard red and short",
+        hair="red",
+        beard="short",
+        face="merchant",
     ),
     Person(
-        "potter", "heavy", "craftsman",
+        "potter", "stout", "craftsman",
         APRON,
-        "The same in undyed wool with a brown beard cut short",
-        {"cote": ("madder", "undyed")},
-        hair="brown",
+        "The same in undyed wool, dark and shaved",
+        {"cote": ("madder", "undyed"), "hose": ("grey-hose", "brown")},
+        hair="black",
+        beard="gone",
+        face="merchant",
+    ),
+    Person(
+        "porter", "hooded", "commoner",
+        ROAD,
+        "Strong, in a russet cote with a girdle and a blue hood on his shoulders",
+        face="craftsman",
+    ),
+    Person(
+        "water-carrier", "hooded", "commoner",
+        ROAD,
+        "The same in green with a brown hood, fair and shaved",
+        {"cote": ("russet", "green"), "hood": ("blue", "brown"), "hose": ("hose", "grey")},
+        hair="fair",
+        beard="gone",
+        face="craftsman",
+    ),
+    Person(
+        "labourer", "hooded", "commoner",
+        ROAD,
+        "The same in undyed wool with a madder hood, his beard black and short",
+        {"cote": ("russet", "undyed"), "hood": ("blue", "madder"), "hose": ("hose", "dark-grey")},
+        hair="black",
         beard="short",
+        face="craftsman",
     ),
     Person(
         "journeyman", "thin", "craftsman",
@@ -432,7 +462,7 @@ def main(lights, out, *names):
         print("CROWD", person.name, person.rank, flush=True)
     there = [p for p in PEOPLE if (out / p.name / "resident.json").exists()]
     table = [
-        dict(name=p.name, folder=f"{out.name}/{p.name}", rank=p.rank, can=list(p.can), looks=p.note, body=p.body)
+        dict(name=p.name, folder=f"{out.name}/{p.name}", rank=p.rank, can=list(p.can), looks=p.note, body=p.face or p.body)
         for p in there
     ]
     out.with_suffix(".json").write_text(json.dumps(dict(version=1, people=table), indent=1) + "\n")
