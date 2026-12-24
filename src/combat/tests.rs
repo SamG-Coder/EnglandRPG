@@ -10,7 +10,7 @@ mod limbs;
 mod mercy;
 mod peace;
 mod places;
-mod record;
+pub(crate) mod record;
 mod ring;
 mod rise;
 mod strokes;
