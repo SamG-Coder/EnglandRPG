@@ -29,6 +29,7 @@ fn stage() -> Stage {
         at: STONE,
         turn: 0.,
         since: parish.now,
+        lent: false,
     }];
     it
 }

@@ -346,7 +346,7 @@ impl Torch {
         self.next += 1;
         let rod = Rod::let_go(at, was, self.last);
         let (at, turn) = rod.spot();
-        now.parish.lay(thing, at, turn);
+        now.parish.puts_down(thing, at, turn);
         self.fallen.push(Fallen {
             at,
             rod,
