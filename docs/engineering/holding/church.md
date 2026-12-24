@@ -32,6 +32,18 @@ The two exposure regions share the complete list in the same order. A viewer in 
 
 From the repository root, run `python tools/check_apertures.py` with NumPy for a CPU check of the directional probability calculation. It compares the previous and current single-precision arithmetic with an independent double-precision intersection test. The cases include both church variants, 24 oblique openings, overlapping projections, parallel rays and intersections behind the receiver. It reports differences at grazing edges separately. The BlenderCLI test below checks the physical cuts and the two exported lists.
 
+## What stands and hangs in it
+
+The village stays as it is. Paint, rood, images, lights and the gear of the parish are an annex of their own, which only the [living village](../../production/systems.md) has. [What stood in the rooms](../../history/rooms.md) says what is evidence and what is a guess.
+
+~~~powershell
+python tools/city/village_church.py out/rooms/wharram.json out/holding/village
+~~~
+
+This reads the finished village for its surfaces and floor and takes about 25 seconds. `"rooms": "../rooms/wharram.json"` in the cast adds it, beside `"yard"`. An annex can say with `lamps` which lanterns burn from dusk to dawn. All annexes of rooms in the village together may have 300,000 corners, and the church has about 244,000 of them. `annex.Annex` refuses more.
+
+The paint is geometry: sheets of a few tenths of a millimetre before the plaster, cut along the outline of what is drawn and left out where it has flaked. `mural.Wall` reads the plaster from the village and leaves windows and arches free.
+
 ## Build and verify
 
 The [measured plan](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-1031-1/dissemination/pdf/Wharram_fold-out2x1a.pdf) guides the approximate bearing and placement. The shared datum and coordinate functions live in `holding_routes.py`. Local U runs east along the nave, V north across it and Z upward. Both the historical alternatives and terrain edits are reversible.
