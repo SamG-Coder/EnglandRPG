@@ -1010,6 +1010,12 @@ fn showroom(args: Vec<String>) -> Vec<String> {
 
 /// Everything that a picture of this place needs from the disk.
 fn read_scene(o: &Options) -> Result<Scene> {
+    let shown = o.sequence.output.is_none() && o.output.is_none();
+    if shown {
+        // Before anybody waits for the village.
+        gpu::check(&o.adapter)?;
+        load_mark("card");
+    }
     let beasts = o.cast.iter().flat_map(|cast| &cast.beasts);
     let beasts: Vec<_> = beasts.map(|it| it.body.as_path()).collect();
     let mut scene = Scene::load_with_stable(
@@ -1038,7 +1044,7 @@ fn read_scene(o: &Options) -> Result<Scene> {
     load_mark("scene");
     o.leaf_normals.apply(&mut scene)?;
     load_mark("leaf normals");
-    if o.sequence.output.is_none() && o.output.is_none() {
+    if shown {
         // Reports of the studio name maps by their old addresses.
         let saved = scene.fold_maps()?;
         load_mark(format_args!("maps folded, {} MiB less", saved >> 18));

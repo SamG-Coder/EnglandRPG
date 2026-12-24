@@ -197,8 +197,12 @@ impl Driver {
                 .chain(Some(0))
                 .collect::<Vec<_>>()
         };
-        let logs = folder.join("ngx");
-        std::fs::create_dir_all(&logs)?;
+        // Nobody but an administrator may write beside an installed game.
+        let mut logs = folder.join("ngx");
+        if std::fs::create_dir_all(&logs).is_err() {
+            logs = std::env::temp_dir().join("EnglandRPG").join("ngx");
+            std::fs::create_dir_all(&logs)?;
+        }
         let (entry, inst, pd, _) = g.ngx_parts();
         ensure!(
             unsafe { inst.get_physical_device_properties(pd) }.vendor_id == 0x10de,
