@@ -4,7 +4,8 @@
 //! "Seen" is what a player sees of it on the worst of 13 sides. That includes
 //! a layer inside out, which is covered on the standing man and has the outside
 //! of its cover close behind it. The rest lies under a further garment or
-//! between two limbs.
+//! between two limbs. Skin that the game never draws under a whole shirt
+//! (scene/resident/layers.rs) is left out, and CLOTH_DEEP counts it too.
 //!
 //!     CLOTH_FIT=.../resident.json cargo test --release audit_layers -- --ignored --nocapture
 //!
@@ -28,7 +29,7 @@ use super::*;
 use crate::people::{
     Frame, JOINTS, Locomotion, Rigid, Walk,
     skeleton::{ARM, FOREARM, HAND, finger, limb},
-    weights,
+    under, weights,
 };
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
@@ -383,6 +384,24 @@ impl Grid {
 }
 
 impl Mesh {
+    fn places(&self) -> Vec<under::Place> {
+        let all = self.rest.iter().zip(&self.normal);
+        all.map(|(&p, &n)| [p, n]).collect()
+    }
+
+    /// Without the faces of which every corner is one of these.
+    fn leave_out(&mut self, these: &[bool]) {
+        let gone = |f: &[u32; 3]| f.iter().all(|&k| these[k as usize]);
+        self.faces.retain(|f| !gone(f));
+        let mut stays = vec![false; self.rest.len()];
+        for &k in self.faces.iter().flatten() {
+            stays[k as usize] = true;
+        }
+        for (area, _) in self.area.iter_mut().zip(stays).filter(|it| !it.1) {
+            *area = 0.;
+        }
+    }
+
     /// The same arithmetic as articulate.comp.
     fn pose(
         &self,
@@ -936,6 +955,14 @@ fn dressed(path: &Path, fit: &Fitting) -> Result<Dressed> {
             }
         }
         meshes.extend(mesh);
+    }
+    let shirt = meshes.iter().position(|m| m.slot == "shirt");
+    if let Some(shirt) = shirt.filter(|_| std::env::var_os("CLOTH_DEEP").is_none()) {
+        let over = meshes[shirt].places();
+        for body in meshes.iter_mut().filter(|m| m.slot == "body") {
+            let deep = under::deep(&body.places(), std::slice::from_ref(&over), false, &walk);
+            body.leave_out(&deep);
+        }
     }
     Ok(Dressed {
         sim,

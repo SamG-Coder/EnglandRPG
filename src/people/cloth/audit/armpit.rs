@@ -8,9 +8,9 @@
 //! shirt of the fitting is tried on him alone, whether he wears it or not. For
 //! each picture with an arm raised this tells
 //!
-//! * how far down that arm the cloth of the body reaches, from his own pit
-//!   towards the elbow. It counts where it is off his trunk and nearer to the
-//!   arm than to that.
+//! * how far out along that arm, from his own pit towards the elbow, cloth
+//!   still hangs a hand's breadth below it and off his trunk. Farther out the
+//!   arm is free.
 //! * how far the cloth round the sewn pit hangs away from arm and ribs.
 //! * how far the sewn pit is from his own.
 //!
@@ -21,10 +21,17 @@ use crate::people::{Bare, skeleton::CHEST};
 
 /// Cloth this far from the skin of the trunk has left it.
 const OFF: f32 = 0.040;
-/// Cloth so near to the sewn pit in the fitted shirt is what hangs there.
+/// Cloth this far from the skin of the arm hangs under it, a hand's breadth.
+const BELOW: f32 = 0.080;
+/// Cloth so near to the sewn pit in the fitted shirt can hang under the arm.
+/// Farther off are his belly and the skirt of the shirt.
+const NEAR: f32 = 0.200;
+/// And so near to it is the cloth round the pit.
 const ROUND: f32 = 0.120;
 /// An arm this far from hanging down is raised. Cosine of 60 degrees.
 const RAISED: f32 = 0.5;
+/// Nothing below his hips is near a pit.
+const LEGS: f32 = 0.9;
 /// One place on the skin in each cell of this size.
 const CELL: f32 = 0.008;
 
@@ -46,6 +53,17 @@ impl Spot {
             .map(|(j, w)| w * joints[j].point(self.rest))
             .sum();
         arc.lerp(straight, self.sinks)
+    }
+}
+
+/// What moves a corner of his bare skin, and how far it goes straight.
+fn moved_by(bare: &Bare, id: u32, p: Vec3, walk: &Walk) -> (Weights, f32) {
+    match bare.corner(id, p) {
+        Some([joint, weight, _, more]) => (
+            bytemuck::cast([joint, weight]),
+            (more >> 24) as f32 / 255.,
+        ),
+        None => (weights(p, walk, Region::Body, None), 0.),
     }
 }
 
@@ -75,10 +93,10 @@ fn skin(root: &Path, item: &Item, walk: &Walk) -> Result<(Vec<Spot>, [usize; 2])
     let mut all = HashMap::new();
     for &id in ids {
         let rest = point(id);
-        let Some([joint, weight, _, more]) = bare.corner(id, rest) else {
+        if rest.z < LEGS {
             continue;
-        };
-        let own: Weights = bytemuck::cast([joint, weight]);
+        }
+        let (own, sinks) = moved_by(&bare, id, rest, walk);
         let k = limb(usize::from(rest.x > 0.));
         let with = |j: usize| [ARM, FOREARM, HAND].contains(&j.wrapping_sub(k));
         let arm = shares(own).filter(|s| with(s.0)).map(|s| s.1).sum::<f32>();
@@ -86,7 +104,7 @@ fn skin(root: &Path, item: &Item, walk: &Walk) -> Result<(Vec<Spot>, [usize; 2])
         all.entry((cell.to_array(), arm > 0.5)).or_insert(Spot {
             rest,
             own,
-            sinks: (more >> 24) as f32 / 255.,
+            sinks,
             arm,
         });
     }
@@ -155,8 +173,8 @@ fn audit_armpits() -> Result<()> {
         let mut sim = Simulation::new(walk.clone(), Quat::IDENTITY);
         sim.add(&p, Region::Lower, &mut vec![]);
         sim.hold_necks();
-        // Time and angle, the three lengths and that to the elbow.
-        let mut found: Vec<[f32; 6]> = vec![];
+        // Time, angle and the three lengths.
+        let mut found: Vec<[f32; 5]> = vec![];
         for frame in &frames {
             sim.pose(frame, Sample::default());
             let nodes = &sim.inspect(Vec3::ZERO)[0];
@@ -172,64 +190,53 @@ fn audit_armpits() -> Result<()> {
                 let own = |s: &&Spot| (s.rest.x > 0.) == (side == 1) || s.arm < 0.5;
                 let (arm, trunk): (Vec<_>, Vec<_>) =
                     skin.iter().filter(own).partition(|s| s.arm > 0.5);
-                let place = |all: Vec<&Spot>| -> Vec<Vec3> {
-                    let all = all.into_iter();
+                let place = |all: &[&Spot]| -> Vec<Vec3> {
+                    let all = all.iter();
                     all.map(|s| s.place(&bones, &frame.joints)).collect()
                 };
-                let (arm, trunk) = (place(arm), place(trunk));
-                let least = |all: &[Vec3], p: Vec3| {
+                let there = [place(&arm), place(&trunk)];
+                let nearest = |all: &[Vec3], p: Vec3| {
                     let far = all.iter().map(|q| q.distance_squared(p));
-                    far.fold(f32::INFINITY, f32::min).sqrt()
+                    far.fold(f32::MAX, f32::min).sqrt()
                 };
                 let pit = skin[pits[side]].place(&bones, &frame.joints);
                 let seam = p.nodes[sewn[side]].point;
-                let (mut reach, mut hangs) = (0f32, 0f32);
-                for (k, &at) in nodes.iter().enumerate() {
-                    let rest = p.nodes[k].point;
-                    if (rest.x > 0.) != (side == 1) {
+                let [mut out, mut hangs] = [0f32; 2];
+                for (node, &at) in p.nodes.iter().zip(&nodes) {
+                    let far = node.point.distance(seam);
+                    if far > NEAR {
                         continue;
                     }
-                    let along = (at - pit).dot(axis);
-                    let near = rest.distance(seam) < ROUND;
-                    let body = p.sleeves[k] <= 127 && along > reach;
-                    if !near && !body {
-                        continue;
+                    let [to_arm, to_trunk] = [0, 1].map(|i| nearest(&there[i], at));
+                    if to_trunk > OFF && to_arm > BELOW {
+                        out = out.max((at - pit).dot(axis));
                     }
-                    let [to_arm, to_trunk] = [&arm, &trunk].map(|all| least(all, at));
-                    if body && to_trunk > OFF && to_arm < to_trunk {
-                        reach = along;
-                    }
-                    if near {
+                    if far < ROUND {
                         hangs = hangs.max(to_arm.min(to_trunk));
                     }
                 }
-                found.push([
-                    frame.time,
-                    axis.dot(down).acos().to_degrees(),
-                    reach,
-                    hangs,
-                    nodes[sewn[side]].distance(pit),
-                    (elbow - pit).dot(axis),
-                ]);
+                let angle = axis.dot(down).acos().to_degrees();
+                let off = nodes[sewn[side]].distance(pit);
+                found.push([frame.time, angle, out, hangs, off]);
             }
         }
         let all = |k: usize| mean(found.iter().map(move |f| f[k]));
         println!(
             "{}: {} pictures with an arm up. The sewn pits are {:.0} and {:.0} mm high.\n  \
-             The body goes down the arm {}, with the elbow at {}.\n  It hangs away {}.\n  The sewn pit is off {}.",
+             Cloth hangs under the arm for {}.\n  It hangs away {}.\n  \
+             The sewn pit is off {}.",
             item.asset,
             found.len(),
             1e3 * p.nodes[sewn[0]].point.z,
             1e3 * p.nodes[sewn[1]].point.z,
             all(2),
-            all(5),
             all(3),
             all(4)
         );
-        for [time, angle, reach, hangs, off, _] in found.iter().step_by(6) {
+        for [time, angle, out, hangs, off] in found.iter().step_by(6) {
             println!(
-                "    {time:.2} s, arm at {angle:.0} degrees: {:.0} mm down, {:.0} away, {:.0} off",
-                1e3 * reach,
+                "    {time:.2} s, arm at {angle:.0} degrees: {:.0} mm out, {:.0} away, {:.0} off",
+                1e3 * out,
                 1e3 * hangs,
                 1e3 * off
             );
