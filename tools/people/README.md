@@ -154,7 +154,8 @@ python tools/people/reshirt.py out/people/first-belted out/people/first-new-shir
 time, and also the gathered one with its strap and buckle if he owns it. Use it
 after a change to the cut. It never writes into the first folder and wants a
 new one of about 1 GB for the second. The two shirts are fitted at the same
-time, which took 92 to 134 seconds and 1 GB of memory beside other work.
+time, which took 92 to 134 seconds beside other work. Windows has to promise
+4 GB for it, of which 1 GB is in use.
 
 * The mesh with its marks of wear, the `.cloth` file and the list of hidden
   strands (`.cover`) come from the shirt. Strap and buckle follow the gathers
