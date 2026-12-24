@@ -1,7 +1,9 @@
 //! Plants and bunches in the small village of the tests, without a picture.
 use super::*;
 use crate::{
-    parish::Skill,
+    footing::Obstacle,
+    menu::Shelf,
+    parish::{Skill, money::Purse},
     people::{
         stroke::search::{bends, ease},
         work::Grip,
@@ -11,6 +13,16 @@ use crate::{
 
 const HERE: Vec2 = Vec2::new(10., 0.);
 const RAIL_HERE: Vec3 = Vec3::new(16., 5., HANGS);
+/// What stands round the rail in his house, as the prepared village has it:
+/// the wall, the chest, the post with its brace, and the clothes that hang on
+/// it. The small village has the same round its own.
+const ROUND_RAIL: [[f32; 4]; 5] = [
+    [-17.45, 17.68, -4.05, 18.04],
+    [-11.36, 16.97, -10.26, 17.53],
+    [-8.72, 17.59, -8.48, 17.90],
+    [-9.49, 17.55, -8.54, 17.90],
+    [-9.06, 17.21, -8.24, 17.59],
+];
 
 fn plant(id: &str) -> &'static Plant {
     Plant::all().iter().find(|it| it.id == id).unwrap()
@@ -18,7 +30,19 @@ fn plant(id: &str) -> &'static Plant {
 
 /// One of each that comes out of the ground, and fruit from low to high.
 fn stage() -> Stage {
-    let mut it = Stage::small(HERE);
+    stage_with("alan")
+}
+
+fn stage_with(who: &str) -> Stage {
+    let mut it = Stage::with(who, HERE);
+    for solid in ROUND_RAIL {
+        let [lo, hi] = [[solid[0], solid[1]], [solid[2], solid[3]]].map(Vec2::from);
+        it.floor.put(Obstacle {
+            centre: 0.5 * (lo + hi) - RAIL + RAIL_HERE.truncate(),
+            along: Vec2::X,
+            half: 0.5 * (hi - lo),
+        });
+    }
     let mut spots = vec![];
     for (k, id) in ["yarrow", "waybread", "mugwort"].into_iter().enumerate() {
         let at = Vec3::new(9. + 2. * k as f32, 3., 0.);
@@ -173,10 +197,16 @@ fn a_bunch_hangs_on_its_peg_until_it_is_dry() {
     for hz in [30., 144.] {
         let mut it = stage();
         let from = RAIL_HERE.truncate() - 1.2 * Vec2::Y;
-        for id in ["yarrow", "waybread", "mugwort"] {
-            it.living.parish.picks(plant(id), id);
+        for (id, place) in [
+            ("yarrow", "bank"),
+            ("waybread", "lane"),
+            ("mugwort", "wall"),
+            ("yarrow", "verge"),
+            ("waybread", "yard"),
+        ] {
+            it.living.parish.picks(plant(id), place);
         }
-        for peg in 0..3 {
+        for peg in 0..PEGS {
             let at = hung(RAIL_HERE, peg).offset;
             does(&mut it, from, at, "to dry");
             let [stood, fast] = watch(&mut it, hz, "hangs up");
@@ -190,7 +220,7 @@ fn a_bunch_hangs_on_its_peg_until_it_is_dry() {
         it.view = chase::control(it.view.eye, Vec3::NEG_Y);
         it.draw(1. / hz);
         assert!(it.living.systems.herbs.hung[0].is_some_and(|it| it.dry == 2));
-        for peg in 0..3 {
+        for peg in 0..PEGS {
             let at = hung(RAIL_HERE, peg).offset;
             does(&mut it, from, at, "Take down the dry");
             let [stood, fast] = watch(&mut it, hz, "takes down");
@@ -225,23 +255,96 @@ fn every_model_has_the_parts_that_are_moved() {
 }
 
 #[test]
-fn every_place_of_the_village_can_be_reached() {
+fn what_he_has_dried_is_worth_money_to_the_carter() {
+    let mut it = stage_with("john-carter");
+    it.put(["stand", "stack"]);
+    it.draw(1. / 60.);
+    it.living.parish.man.purse = Purse::of(0);
+    let dry = Thing {
+        count: 2,
+        worn: 0.2,
+        ..Thing::new("yarrow-dry")
+    };
+    it.living.parish.man.pack = vec![Thing::new("mugwort"), dry];
+    let from = it.at(2) + Vec2::new(-1.2, -0.6);
+    let at = it.at(2).extend(1.);
+    // As long as there is one that he does not know, he asks about it first.
+    for line in [
+        "Ask John Carter about the plant with red stems",
+        "Ask John Carter about the plant with flat white heads",
+        "Trade with John Carter",
+    ] {
+        does(&mut it, from, at, line);
+    }
+    let shelf = it.living.deals(Shelf::Sell).1;
+    let row = |name| shelf.iter().position(|it| it.name == name).unwrap();
+    let [fresh, dry] = ["Fresh mugwort", "Dried yarrow × 2"].map(row);
+    assert_eq!([fresh, dry].map(|i| shelf[i].amount), ["", "½d"]);
+    assert_eq!(shelf[fresh].notes[2], "He takes it when it is dry.");
+    for sold in [2, 4] {
+        it.living.deal(Shelf::Sell, dry);
+        assert_eq!(it.living.parish.man.purse.sum(), sold);
+    }
+    assert_eq!(it.living.parish.man.pack.len(), 1);
+}
+
+/// From beside the hearth, from the door and from close by.
+#[test]
+#[ignore = "needs the prepared village and the yard"]
+fn every_peg_of_his_house_can_be_reached() {
     let floor = crate::footing::yard_tests::floor();
-    let spots = grown(vec![], Sway::default(), &floor);
+    for solid in ROUND_RAIL {
+        let same = |[lo, hi]: [Vec2; 2]| {
+            let there = [lo.x, lo.y, hi.x, hi.y];
+            (there.iter().zip(solid)).all(|(a, b)| (a - b).abs() < 0.01)
+        };
+        assert!(floor.solids().any(same), "{solid:?} is not there");
+    }
+    let herbs = Herbs {
+        rail: Some(RAIL.extend(HANGS)),
+        ..Herbs::default()
+    };
+    for from in [[-9.4, 15.6], [-7.4, 14.], [-9.6, 16.5]].map(Vec2::from) {
+        assert!(floor.clear(from), "{from}");
+        let eye = floor.step(from.extend(0.), Vec3::ZERO);
+        for id in (0..PEGS).flat_map(|peg| [HANG + peg, FETCH + peg]) {
+            let there = herbs.at_peg(id, &floor, eye);
+            assert!(there.is_some(), "peg {} from {from}", id % HANG);
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs the prepared village and the yard"]
+fn every_place_of_the_village_can_be_reached() {
+    let scene = crate::footing::yard_tests::scene();
+    let mut floor = Footing::new(&scene).unwrap();
+    floor.prepare_camera(&scene);
+    let mut herbs = Herbs::default();
+    herbs.settle(vec![], &scene, &floor);
+    let spots = herbs.spots;
     let mut few = vec![];
     for spot in &spots {
-        let name = format!("{} at {}", spot.plant.id, spot.at);
         let round = (0..16).filter(|k| {
             let from = spot.at.truncate() + 1.3 * Vec2::from_angle(TAU * *k as f32 / 16.);
             let eye = floor.step(from.extend(0.), Vec3::ZERO);
             floor.clear(from) && spot.stands(&floor, eye).is_some()
         });
+        // Fruit has its bush behind it.
+        let enough = if spot.out.is_some() { 2 } else { 4 };
         let round = round.count();
-        println!("{name}: from {round} of 16 sides");
-        if round < 4 {
-            few.push(name);
+        if round < enough {
+            few.push(format!(
+                "{} at {} from {round} sides",
+                spot.plant.id, spot.at
+            ));
         }
     }
+    println!(
+        "{} places, {} of them hard to reach",
+        spots.len(),
+        few.len()
+    );
     assert!(few.is_empty(), "{few:?}");
     let keys: BTreeSet<_> = spots.iter().map(|it| &it.key).collect();
     assert_eq!(keys.len(), spots.len());

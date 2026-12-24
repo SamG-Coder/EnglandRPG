@@ -224,11 +224,6 @@ impl Parish {
         self.man.pack.iter().find_map(strange)
     }
 
-    /// The first peg on which nothing hangs.
-    pub fn free_peg(&self) -> Option<usize> {
-        (0..PEGS).find(|peg| !self.herbs.hung.contains_key(peg))
-    }
-
     /// Where in his pack a fresh bunch is that could hang at home.
     pub fn to_dry(&self) -> Option<usize> {
         let green = |it: &Thing| Plant::of(it).is_some_and(|(it, dry)| !dry && it.hangs());
@@ -414,9 +409,9 @@ mod tests {
         let yarrow = plant("yarrow");
         it.picks(yarrow, "bank");
         it.picks(yarrow, "verge");
-        assert_eq!((it.free_peg(), it.dried(0)), (Some(0), None));
+        assert_eq!(it.dried(0), None);
         it.hangs_up(0);
-        assert_eq!((it.free_peg(), it.dried(0)), (Some(1), Some(0.)));
+        assert_eq!([0, 1].map(|peg| it.dried(peg)), [Some(0.), None]);
         let fresh = it.man.pack[0].worn;
         for _ in 0..50 {
             it.pass(0.02 * DAY, false);

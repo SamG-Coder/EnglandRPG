@@ -33,8 +33,9 @@ const REACH: f32 = 1.7;
 const TALKS: f32 = 2.2;
 /// So far from the ground he takes fruit from a twig, in metres.
 const TWIGS: [f32; 2] = [0.92, 1.68];
-/// He turns by so much at the most to get at it from another side.
-const SIDES: i32 = 5;
+/// He turns by so many sixteenths at the most to get at a plant from another
+/// side, and to have room before a peg.
+const SIDES: [i32; 2] = [5, 1];
 /// The plants near the lens are looked for again when it has gone so far.
 const LOOKS: f32 = 0.5;
 /// So many seconds his fingers need to close round something, and so steeply
@@ -42,9 +43,10 @@ const LOOKS: f32 = 0.5;
 const CLOSES: f32 = 0.3;
 const STEEP: f32 = 80.;
 
-/// The rail with the pegs on the north wall of his house: its middle, how high
-/// it is above the floor, and how far apart the pegs are.
-const RAIL: Vec2 = Vec2::new(-9.65, 17.72);
+/// The rail with the pegs on the north wall of his house, between the chest
+/// and the post: its middle, how high it is above the floor, and how far apart
+/// the pegs are.
+const RAIL: Vec2 = Vec2::new(-9.58, 17.72);
 const HANGS: f32 = 1.84;
 const APART: f32 = 0.21;
 /// The knot of a bunch hangs so far before the wall, and so far below the
@@ -203,22 +205,35 @@ impl Spot {
         }
     }
 
-    /// Where he stands for it and which way he looks then, on the first of
-    /// some sides on which there is room. He would rather go straight there.
+    /// Where he stands for it. He would rather go straight there.
     fn stands(&self, floor: &Footing, eye: Vec3) -> Option<[Vec2; 2]> {
         let at = self.grip().truncate();
         let ahead = match self.out {
             Some(out) => -out,
             None => (at - eye.truncate()).normalize_or(Vec2::Y),
         };
-        (0..2 * SIDES).find_map(|k| {
-            let side = if k % 2 == 0 { 1 } else { -1 };
-            let front = Vec2::from_angle(side as f32 * ((k + 1) / 2) as f32 * TAU / 16.);
-            let front = front.rotate(ahead);
-            let to = before(at, front, self.reach(floor.ground_height(at)));
-            (floor.clear(to) && Approach::find(floor, eye, to).is_some()).then_some([to, front])
-        })
+        let reach = self.reach(floor.ground_height(at));
+        stands([at, ahead], SIDES[0], reach, floor, eye)
     }
+}
+
+/// Where he stands to have something there under his hand, and which way he
+/// looks then: ahead, or else on the next side on which there is room and to
+/// which there is a way. Without any he is not offered it.
+fn stands(
+    [at, ahead]: [Vec2; 2],
+    sides: i32,
+    reach: Reach,
+    floor: &Footing,
+    eye: Vec3,
+) -> Option<[Vec2; 2]> {
+    (0..=2 * sides).find_map(|k| {
+        let side = if k % 2 == 0 { 1 } else { -1 };
+        let turn = Vec2::from_angle((side * ((k + 1) / 2)) as f32 * TAU / 16.);
+        let front = turn.rotate(ahead);
+        let to = before(at, front, reach);
+        (floor.clear(to) && Approach::find(floor, eye, to).is_some()).then_some([to, front])
+    })
 }
 
 /// A leaf that rises from its foot, until it stands in his fist.
@@ -427,6 +442,17 @@ impl Herbs {
                 self.hung[peg] = new;
             }
         }
+    }
+
+    /// What he does at a peg, and where he stands for it.
+    fn at_peg(&self, id: usize, floor: &Footing, eye: Vec3) -> Option<(What, Reach, [Vec2; 2])> {
+        let (what, peg, reach) = match id {
+            FETCH.. => (What::Fetch(id - FETCH), id - FETCH, Reach::Down),
+            _ => (What::Hang(id - HANG), id - HANG, Reach::Up),
+        };
+        let at = hung(self.rail?, peg).offset.truncate();
+        let stands = stands([at, WALL], SIDES[1], reach, floor, eye)?;
+        Some((what, reach, stands))
     }
 
     /// He begins with it, unless he has something in his hands.
@@ -660,21 +686,19 @@ impl System for Herbs {
         let Some(rail) = self.rail.filter(|rail| far(*rail) < REACH) else {
             return all;
         };
-        let place = |peg| hung(rail, peg).offset;
-        let fresh = parish
-            .to_dry()
-            .and_then(|at| Plant::of(&parish.man.pack[at]));
-        if let (Some(peg), Some((plant, _))) = (parish.free_peg(), fresh) {
-            let line = format!("Hang up the {} to dry", parish.calls(plant));
-            all.push(offer(place(peg), REACH, line, HANG + peg));
-        }
-        for (&peg, it) in &parish.herbs.hung {
-            if let Some((plant, dry)) = Plant::of(&it.thing) {
-                let dry = if dry { "dry " } else { "" };
-                let line = format!("Take down the {dry}{}", parish.calls(plant));
-                all.push(offer(place(peg), REACH, line, FETCH + peg));
-            }
-        }
+        let fresh = parish.to_dry().map(|at| &parish.man.pack[at]);
+        all.extend((0..PEGS).filter_map(|peg| {
+            let hangs = parish.herbs.hung.get(&peg).map(|it| &it.thing);
+            let (plant, dry) = Plant::of(hangs.or(fresh)?)?;
+            let name = parish.calls(plant);
+            let (id, line) = match (hangs, dry) {
+                (None, _) => (HANG, format!("Hang up the {name} to dry")),
+                (_, true) => (FETCH, format!("Take down the dry {name}")),
+                (_, false) => (FETCH, format!("Take down the {name}")),
+            };
+            self.at_peg(id + peg, now.floor, eye)?;
+            Some(offer(hung(rail, peg).offset, REACH, line, id + peg))
+        }));
         all
     }
 
@@ -695,16 +719,8 @@ impl System for Herbs {
                 }
             }
             HANG.. => {
-                let (what, reach) = match id {
-                    FETCH.. => (What::Fetch(id - FETCH), Reach::Down),
-                    _ => (What::Hang(id - HANG), Reach::Up),
-                };
-                let (What::Fetch(peg) | What::Hang(peg)) = what else {
-                    return Ok(());
-                };
-                if let Some(rail) = self.rail {
-                    let at = hung(rail, peg).offset.truncate();
-                    let stands = [before(at, WALL, reach), WALL];
+                let there = self.at_peg(id, now.floor, now.view.eye);
+                if let Some((what, reach, stands)) = there {
                     self.begins(what, stands, Course::of(reach), now);
                 }
             }

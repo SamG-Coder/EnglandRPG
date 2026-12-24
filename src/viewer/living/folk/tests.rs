@@ -130,11 +130,13 @@ impl Stage {
         Self::with("alan", eye)
     }
 
-    /// The small village, with this man in the south house.
+    /// The small village, with this man in the south house. Alan has his
+    /// place in the list instead.
     pub(in crate::viewer::living) fn with(who: &str, eye: Vec2) -> Self {
         let edge = Vec2::splat(30.);
         let floor = Footing::level([-edge, edge], Vec2::splat(-19.)).unwrap();
-        let rounds = Rounds::of(PLACES, &ROUNDS.replace("alan", who)).unwrap();
+        let rounds = ROUNDS.replace("alan", "?").replace(who, "alan");
+        let rounds = Rounds::of(PLACES, &rounds.replace('?', who)).unwrap();
         let rounds = Box::leak(Box::new(rounds));
         Self::new(
             &["william", "nicholas", who],
