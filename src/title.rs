@@ -590,9 +590,16 @@ impl App {
             .under([size.width, size.height], self.pointer)
     }
 
+    /// He has put the window away. The card has nothing to draw into until he
+    /// comes back.
+    fn is_away(&self) -> bool {
+        let size = self.window.as_ref().map(Window::inner_size);
+        size.is_some_and(|size| size.width == 0 || size.height == 0)
+    }
+
     /// Once the village is read the game takes over the window.
     fn watch(&mut self, el: &ActiveEventLoop) -> Result<()> {
-        if !self.reads.as_ref().is_some_and(JoinHandle::is_finished) {
+        if !self.reads.as_ref().is_some_and(JoinHandle::is_finished) || self.is_away() {
             return Ok(());
         }
         let read = self.reads.take().context("a village")?.join();
@@ -1013,6 +1020,55 @@ mod tests {
                 ));
             }
         }
+    }
+
+    /// It runs by itself, for a program gets only one loop of events.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "makes a hidden window"]
+    fn the_game_waits_for_a_window_that_was_put_away() {
+        use winit::platform::windows::EventLoopBuilderExtWindows;
+
+        struct Probe(App, bool);
+        impl ApplicationHandler for Probe {
+            fn resumed(&mut self, el: &ActiveEventLoop) {
+                let Self(app, checked) = self;
+                let look = Window::default_attributes().with_visible(false);
+                let window = el.create_window(look.with_active(false)).unwrap();
+                let read = thread::spawn(|| bail!("the village was read"));
+                while !read.is_finished() {
+                    thread::yield_now();
+                }
+                window.set_minimized(true);
+                (app.window, app.reads) = (Some(window), Some(read));
+                assert!(app.watch(el).is_ok() && app.reads.is_some());
+                app.window.as_ref().unwrap().set_minimized(false);
+                assert!(app.watch(el).is_err() && app.reads.is_none());
+                *checked = true;
+                el.exit();
+            }
+
+            fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, _: WindowEvent) {}
+        }
+        let app = App {
+            play: Play {
+                folder: PathBuf::new(),
+                env: BTreeMap::new(),
+                village: vec![],
+                demos: vec![],
+            },
+            folder: PathBuf::new(),
+            pages: pages(),
+            window: None,
+            pointer: [0.; 2],
+            reads: None,
+            pace: Pace::default(),
+            game: None,
+        };
+        let events = EventLoop::builder().with_any_thread(true).build().unwrap();
+        let mut probe = Probe(app, false);
+        events.run_app(&mut probe).unwrap();
+        assert!(probe.1);
     }
 
     #[test]
