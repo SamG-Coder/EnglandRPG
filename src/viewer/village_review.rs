@@ -41,6 +41,11 @@ impl Live {
         Ok(rgba(pixels, &self.chain))
     }
 
+    /// The same for a film, which may be dark from edge to edge.
+    pub(super) fn filmed_pixels(&mut self) -> Result<Vec<u8>> {
+        Ok(rgba(self.renderer.preview_bytes()?, &self.chain))
+    }
+
     pub(super) fn save_presented(&mut self, path: &Path, stem: &str) -> Result<()> {
         let pixels = self.presented_pixels(stem)?;
         write_png(

@@ -29,7 +29,9 @@ pub enum Blow {
     /// A hatchet that goes into a green rod.
     Hatchet,
     /// A smith's hammer on hot iron, or the long one of his man.
-    Iron { long: bool },
+    Iron {
+        long: bool,
+    },
     /// A hammer that taps the bare anvil.
     Anvil,
     /// Hot iron that goes into water.
@@ -213,9 +215,9 @@ const SLIDES: Sort = Sort {
 /// Two blades ring at once, but a hand on each hilt soon stills them.
 const CLASHES: Sort = Sort {
     notes: [
-        [1460., 0.11, 0.09],
-        [2790., 0.12, 0.13],
-        [4530., 0.09, 0.08],
+        [1460., 0.15, 0.09],
+        [2790., 0.16, 0.14],
+        [4530., 0.11, 0.08],
         [6200., 0.04, 0.05],
     ],
     bright: [0.42, 0.0022],
@@ -226,7 +228,7 @@ const CLASHES: Sort = Sort {
 /// The edge goes through cloth into flesh, which hardly rings at all.
 const CUTS: Sort = Sort {
     notes: [[92., 0.13, 0.032], NONE, NONE, NONE],
-    bright: [0.20, 0.014],
+    bright: [0.12, 0.009],
     dull: [0.62, 0.034],
     over: 0.3,
     ..SHORT
@@ -576,7 +578,7 @@ mod tests {
             println!("{rate}: {all:.3?}");
             let [blades, plate, mail, cut, draw] = all;
             assert!(blades[1][0] > 2. * plate[1][0] && plate[1][0] > 2. * cut[1][0]);
-            assert!(blades[0][2] > 2. * cut[0][2] && mail[0][2] > 1.5 * cut[0][2]);
+            assert!(blades[2][0] > 10. * cut[2][0] && mail[0][2] > 1.5 * cut[0][2]);
             // It slides on for a while, and is softer than any blow.
             assert!(draw[1][0] > draw[2][0] && draw[1][1] < 0.6 * blades[0][1]);
             for it in all {

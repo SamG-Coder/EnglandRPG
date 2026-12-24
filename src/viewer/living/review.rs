@@ -1,6 +1,7 @@
 //! Somebody who plays from a list, with the same keys and the same mouse as
 //! the player, while pictures are kept. `--smoke-village FOLDER` starts it
-//! and `ENGLANDRPG_LIVE` holds the list.
+//! and `ENGLANDRPG_LIVE` holds the list. `ENGLANDRPG_FILM` names a file or a
+//! pipe for what is filmed.
 use super::*;
 use crate::{
     parish::{Did, Errand, Slot},
@@ -8,7 +9,10 @@ use crate::{
 };
 use glam::{EulerRot, Mat4, Quat, Vec2};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, VecDeque};
+use std::{
+    collections::{BTreeMap, VecDeque},
+    io::Write,
+};
 mod times;
 
 /// How near he comes to a place, in metres.
@@ -77,6 +81,9 @@ enum Step {
     Play(Hands),
     /// Seconds in which he does nothing.
     Wait(f32),
+    /// Every picture of so many seconds from here on is filmed: its bare
+    /// pixels go where `ENGLANDRPG_FILM` says.
+    Film(f32),
     /// He does nothing until these words can be read on the screen.
     Until(String),
     /// Another lens for the pictures that follow, or his own again.
@@ -568,7 +575,11 @@ impl Live {
                 self.renderer.cut();
                 true
             }
-            Step::Glide(..) | Step::Picture(_) | Step::Pictures(_) | Step::Time(..) => true,
+            Step::Glide(..)
+            | Step::Picture(_)
+            | Step::Pictures(_)
+            | Step::Film(_)
+            | Step::Time(..) => true,
         };
         if self.pause.open() {
             for k in held {
@@ -604,6 +615,10 @@ impl Live {
         }
         let first = self.frames;
         let mut taken = BTreeMap::new();
+        let film = std::env::var_os("ENGLANDRPG_FILM");
+        let open = |path| std::fs::OpenOptions::new().write(true).open(path);
+        let mut film = film.map(open).transpose().context("where the film goes")?;
+        let (mut films, mut rolls) = (vec![], 0);
         while let Some(step) = play.steps.front().cloned() {
             let i = self.frames;
             let seconds = (i - begun) as f32 * dt;
@@ -644,6 +659,12 @@ impl Live {
             match &step {
                 Step::Time(name, length) => times.begin(name, (length / dt).round() as u32),
                 Step::Picture(name) => due.push((name.clone(), i)),
+                Step::Film(length) => {
+                    ensure!(film.is_some() && i >= rolls, "one film after the other");
+                    let count = (length / dt).round() as u32;
+                    films.push([i - first, count]);
+                    rolls = i + count;
+                }
                 Step::Pictures(list) => {
                     let at = |after: f32| i + (after / dt).round() as u32;
                     due.extend(list.iter().map(|(name, after)| (name.clone(), at(*after))));
@@ -661,18 +682,22 @@ impl Live {
                     .now;
                 println!("{name}: {}. {}.", at.day_name(), at.hour_name());
             }
+            if let Some(film) = film.as_mut().filter(|_| i < rolls) {
+                film.write_all(&self.filmed_pixels()?)?;
+            }
             if done {
                 play.steps.pop_front();
                 begun = self.frames;
             }
         }
         ensure!(due.is_empty(), "the list ends before {due:?}");
+        ensure!(self.frames >= rolls, "the list ends before the film");
         let r = &self.renderer;
         let card = json!({"memory":r.g.memory_stats(),"structures":r.world.report});
         std::fs::write(dir.join("card.json"), card.to_string())?;
         if let Some(tape) = tape {
             tape.save(&dir.join("sound.wav"))?;
-            let taken = json!({"hz": play.hz, "taken": taken});
+            let taken = json!({"hz": play.hz, "taken": taken, "films": films});
             std::fs::write(dir.join("sound.json"), taken.to_string())?;
         }
         if let Some(times) = times.report() {
@@ -703,10 +728,11 @@ fn a_review_is_read_from_a_short_list() {
             { "beast": [0, { "head": [10, 0, 0] }] }, { "beast": [0, null] },
             { "tack": [0, ["halter", "lead"]] },
             { "face": "nicholas" }, { "bring": ["nicholas", [1, 2], [3, 4]] },
+            { "film": 2.5 },
             { "glide": [{ "eye": [0, 0, 2], "to": [0, 5, 1], "fov": 50 }, 4] } ] }"#,
     )
     .unwrap();
-    assert_eq!((play.hz, play.steps.len()), (30, 32));
+    assert_eq!((play.hz, play.steps.len()), (30, 33));
     assert!(matches!(
         play.steps[7],
         Step::Lens(Some(Lens::Beside { man: 0, .. }))
