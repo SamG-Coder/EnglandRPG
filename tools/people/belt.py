@@ -48,34 +48,45 @@ def both(first, second):
     return edge.reshape(-1, 2)
 
 
-def under(folder, body, item, loose):
-    """The strands that the gathered shirt hides. Where the loose one shows
-    them they stay, so that there are few kinds of hidden strands."""
-    path = folder / (item["asset"] + ".cover")
-    coverage.fit(folder, [body, item])
-    runs = [np.fromfile(folder / (asset + ".cover"), "<u4").reshape(-1, 2) for asset in (loose["asset"], item["asset"])]
-    path.unlink()
-    with path.open("xb") as f:
-        both(*runs).astype("<u4").tofile(f)
-    return item
-
-
-def belt(folder, resident):
-    """Fit shirt, strap and buckle into the folder and give their items."""
+def wearer(folder, resident):
+    """His body, and the man in braies and hose whom a shirt is hung on."""
     has, motion = worn(resident), resident["motion"]
     legs = [vertices(folder, has[slot]) for slot in ("braies", "hose-right", "hose-left") if slot in has]
     h = motion["stature"] * 1000.0
-    man = Man(*dress.naked(folder, has["body"]), legs, h, motion.get("spread", 0.0))
-    waist = cote.level(h)
+    return has["body"], Man(*dress.naked(folder, has["body"]), legs, h, motion.get("spread", 0.0))
+
+
+def gathered(folder, resident):
+    """Fit shirt, strap and buckle into the folder and give their items."""
+    body, man = wearer(folder, resident)
+    waist = cote.level(man.h)
     item, surface = shirt.make(folder, man, waist)
-    yield under(folder, has["body"], item, has["shirt"])
+    coverage.fit(folder, [body, item])
+    yield item
     with tempfile.TemporaryDirectory(prefix=".strap-", dir=folder) as tmp:
         work = Path(tmp)
-        for item in girdle.make(work, cote.gathers(surface, waist), h):
+        for item in girdle.make(work, cote.gathers(surface, waist), man.h):
             item = renamed(work, item)
             for path in work.glob(item["asset"] + ".*"):
                 path.rename(folder / path.name)
             yield item
+
+
+def trim(folder, item, loose):
+    """Leave out what the gathered shirt hides alone. Where the loose one shows
+    a strand it stays, so that there are few kinds of hidden strands."""
+    path = folder / (item["asset"] + ".cover")
+    runs = [np.fromfile(folder / (asset + ".cover"), "<u4").reshape(-1, 2) for asset in (loose["asset"], item["asset"])]
+    path.unlink()
+    with path.open("xb") as f:
+        both(*runs).astype("<u4").tofile(f)
+
+
+def belt(folder, resident):
+    """The gathered shirt with its strap for a man who has the loose one."""
+    items = list(gathered(folder, resident))
+    trim(folder, items[0], worn(resident)["shirt"])
+    return items
 
 
 def add(man, dest):

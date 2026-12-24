@@ -144,6 +144,34 @@ python tools/people/belt.py out/people/first out/people/first-belted
 python tools/combat/anatomy.py $raw out/people/first-belted/resident.json
 ```
 
+### New shirts for a finished man
+
+```powershell
+python tools/people/reshirt.py out/people/first-belted out/people/first-new-shirt
+```
+
+`reshirt.py` hangs the loose shirt again as `wardrobe/shirt.py` cuts it at that
+time, and also the gathered one with its strap and buckle if he owns it. Use it
+after a change to the cut. It never writes into the first folder and wants a
+new one of about 1 GB for the second. The two shirts are fitted at the same
+time, which took 92 to 134 seconds beside other work. Windows has to promise
+4 GB for it, of which 1 GB is in use.
+
+* The mesh with its marks of wear, the `.cloth` file and the list of hidden
+  strands (`.cover`) come from the shirt. Strap and buckle follow the gathers
+  below them. Wherever the loose shirt shows a strand of hair, the gathered one
+  shows it too.
+* The contact fields hold the cloth of all that he owns and the seal of
+  `resident.json`. The skin and the clothes in them are read again from the new
+  folder. The inside of his body is taken over from the old fields, so this
+  needs no baked pages. The result is the same as that of `anatomy.py`. A man
+  without contact fields gets none.
+* Everything else is copied, and his items keep their order and what he wears.
+  The engine finds out for itself which skin and cloth lie out of sight.
+
+With an unchanged cut the same man comes out. A man who owns a cote is refused,
+because his shirt and his cote hang as one cloth.
+
 On some builds the upper arm lies so close to the ribs that the hung cloth
 catches in itself there. After twenty vain rounds the two layers may be
 pressed closer together where they cross, by up to six tenths of their usual
@@ -321,9 +349,9 @@ python tools/people/prepare.py ../HumanGenProc/.local/english-01.hge out/people/
 ./tools/people/review.ps1 out/people/shirt/resident.json -Side Front -Neural
 ```
 
-The reconstruction uses a loose, collarless shirt with sleeves, an underarm insert, a deeper front neckline and a turned opening. See the [shirt construction in Sarah Thursfield's tailoring guide](https://codex.siah.ac/uploads/short-url/6eY5Q0ZnzZcMlAD0ipJQyWellm.pdf#page=72). This guide describes a range of reconstructions across several centuries. The slit length, tone, fit and individual folds are choices for this worker. A shirt-only fitting makes the layers underneath a coat easier to inspect.
+The reconstruction uses a loose, collarless shirt with set-in sleeves, a deeper front neckline and a turned opening. It has no gusset under the arm. [How a linen shirt was cut](../../docs/history/linen-shirt.md) says what is known and what is ours. See the [shirt construction in Sarah Thursfield's tailoring guide](https://codex.siah.ac/uploads/short-url/6eY5Q0ZnzZcMlAD0ipJQyWellm.pdf#page=72). This guide describes a range of reconstructions across several centuries. The slit length, tone, fit and individual folds are choices for this worker. A shirt-only fitting makes the layers underneath a coat easier to inspect.
 
-* `cut.py` holds the flat pieces of the shirt and the cote in millimetres of cloth: front and back, four half yokes that meet along the shoulders, and two set-in sleeves. Ease, sleeve width and length are numbers in `shirt.shape` and `cote.shape`. Four narrow gores in the front and four in the back widen the skirt from the waist down. Every piece is one grid, so the grain follows the cut, and sewn edges have equal lengths.
+* `cut.py` holds the flat pieces of the shirt and the cote in millimetres of cloth: front and back, four half yokes that meet along the shoulders, and two set-in sleeves. Ease, sleeve width and length are numbers in `shirt.shape` and `cote.shape`. The armhole of the shirt is short and high, the seam of its sleeve lies 7 cm out on the arm and the head of the sleeve is low. A lower head leaves more cloth below the arm. The coats keep the deeper armhole of `cote.pit`. Four narrow gores in the front and four in the back widen the skirt from the waist down. Every piece is one grid, so the grain follows the cut, and sewn edges have equal lengths.
 * `hang.py` sews the pieces on the standing man and lets them fall. Threads hardly stretch, the weave shears easily, and linen and fulled wool bend with their own stiffness, weight and sharpest fold. A felled seam resists bending more than plain cloth. The skirt starts with one uneven fold at each gore. A belt pleats the remaining width of the cote. The arms start lifted, come down, bend a few times and return, so folds stay at the armpit, inside the elbow and above the cuff. A firm facing round the slit keeps the neck line in one curve. This takes one to two minutes per garment.
 * `tangle.py` finds cloth that has passed through itself, as deep in the armpit, and smooths the few nodes around it. A garment that still crosses itself is refused.
 * `sewn.py` finishes the hung surface with felled seams, turned hems, a neck band and hand stitches. Wool and linen of the cote hang as one heavy cloth. The linen follows the wool closely behind its face, deeper only near the cuffs and the neck where it shows. In a fold that is too sharp for both, the layers are pressed together and the fold is opened until no thread of the linen crosses the wool.
