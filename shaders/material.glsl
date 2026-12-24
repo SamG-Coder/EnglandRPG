@@ -336,7 +336,11 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
     // The VNDF and cosine proposals both use the geometric half-space
     // for V01. Only the numerator includes the two visible slopes.
     vec3 m=n;
-    if(fabric!=0u)fabricCoat(fabric,surfaceNormal,ng,-d,n,roughness,m,spec,metalShare);
+    if(fabric!=0u) {
+        bool silk=fabric==WOOL_LAYER && spec>SILK_COAT;
+        fabricCoat(fabric,surfaceNormal,ng,-d,n,roughness,m,spec,metalShare);
+        if(silk)goldThread(rho,roughness,spec,metalShare);
+    }
     else if(sloped)m=normalize(mix(n,ng,smoothstep(.48,.67,roughness)));
     else if(groove)m=ng;
     else if(spec>0. && !isInterface(a))m=reflectionNormal(n,ng,-d);

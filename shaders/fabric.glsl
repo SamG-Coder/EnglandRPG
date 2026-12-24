@@ -240,6 +240,16 @@ void fabricCoat(uint layer,vec3 smoothNormal,vec3 ng,vec3 wo,vec3 n,float roughn
     float edge=max(spec,.75*(1.-roughness)*(spec/LEATHER_COAT));
     spec+=(min(edge,.5)-spec)*c*sq(sq(c));
 }
+// Gold thread is a gilt strip wound round a core of silk. It shines where it
+// faces the light and is dull beside that. Its colour tells it from the
+// ground: both reds and blues have little green in them.
+void goldThread(inout vec3 rho,inout float roughness,inout float spec,inout float metalShare) {
+    float gold=smoothstep(.30,.48,rho.g/max(rho.r,1.e-3));
+    rho*=mix(1.,1.25,gold);
+    roughness=mix(roughness,.37,gold);
+    spec=mix(spec,.42,gold);
+    metalShare=mix(metalShare,.93,gold);
+}
 // Single scattering in a thin layer of fibres in front of the cloth. The
 // fibres are paler than the piece because the piece has reabsorbed its own
 // light many times. Invert its reflectance for the albedo of one fibre.
