@@ -2,7 +2,7 @@
 //! working day and does with his own hands what the day needs.
 //! assets/life/callings.json has the trades. Their days and hours are those of
 //! the work in the story (`work.rs`).
-use super::{DAY, Job, Moment, Parish, Shut, Wage, money::Purse};
+use super::{DAY, Job, Moment, Parish, Shut, Skill, Wage, money::Purse};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, sync::LazyLock};
 
@@ -14,6 +14,8 @@ const SULKS: i64 = 7;
 /// after the beginning starts on the next day.
 const EARLY: f64 = 1.;
 const LATE: f64 = 5.;
+/// The best has so much more for his day than the rank alone would bring. C
+const MORE: f32 = 0.5;
 
 /// One of the things that every day needs, and how it is done.
 #[derive(Debug, Deserialize)]
@@ -50,6 +52,9 @@ pub struct Calling {
     /// In the order in which the master asks for them.
     pub tasks: Vec<Task>,
     pub ranks: Vec<Rank>,
+    /// Whoever is better at this has more for his day.
+    #[serde(default)]
+    skill: Option<Skill>,
     /// Farthings that a whole day of it brings into the master's house.
     brings: u32,
     says: BTreeMap<String, String>,
@@ -301,9 +306,15 @@ impl Parish {
         self.pays(calling, sum)
     }
 
+    /// Farthings for a day at this rank, by what he can do.
+    pub fn pay(&self, calling: &Calling, rank: &Rank) -> u32 {
+        let grown = |skill| self.man.skills.grown(skill);
+        (rank.pay as f32 * (1. + MORE * calling.skill.map_or(0., grown))).round() as u32
+    }
+
     /// Farthings for what he has done today.
     fn worth(&self, calling: &Calling) -> u32 {
-        let pay = calling.ranks[self.rank(calling)].pay;
+        let pay = self.pay(calling, &calling.ranks[self.rank(calling)]);
         pay * self.service.done.values().sum::<u32>() / calling.all_tasks()
     }
 
@@ -395,7 +406,9 @@ mod tests {
             assert_eq!(it.ranks[0].pay, it.job().pay, "{}", it.id);
             assert!(it.ranks[0].days == 0 && it.ranks.is_sorted_by(|a, b| a.days < b.days));
             assert!(it.ranks.is_sorted_by(|a, b| a.pay <= b.pay));
-            assert!(it.brings >= it.ranks.last().unwrap().pay && !it.tasks.is_empty());
+            let best = it.ranks.last().unwrap().pay as f32;
+            let best = best * if it.skill.is_some() { 1. + MORE } else { 1. };
+            assert!(it.brings as f32 >= best && !it.tasks.is_empty());
             let every = "terms takes tomorrow first paid grown leaves lost wronged";
             let own = match it.id.as_str() {
                 "smith" => "coal fired blow hammer strike cold enough back again",
@@ -534,6 +547,22 @@ mod tests {
         assert_eq!((pay[0], pay[3], pay[10]), (8, 10, 12));
         assert_eq!(it.rank(smith()), 2);
         assert!(it.follows().is_some());
+    }
+
+    #[test]
+    fn whoever_knows_the_work_has_more_for_his_day() {
+        let mut it = parish(5, 7.);
+        it.serve(smith());
+        let new = it.pay(smith(), &smith().ranks[0]);
+        it.practise(Skill::Smithing, 60.);
+        let more = it.pay(smith(), &smith().ranks[0]);
+        assert!(new == 8 && more > new, "{more}");
+        assert_eq!(whole_day(&mut it).unwrap().sum, more);
+        // Even the best brings the smith more than he costs.
+        it.practise(Skill::Smithing, 9000.);
+        assert!(it.pay(smith(), &smith().ranks[2]) <= smith().brings);
+        // The watch asks for no skill.
+        assert_eq!(it.pay(watch(), &watch().ranks[0]), watch().ranks[0].pay);
     }
 
     fn watch() -> &'static Calling {

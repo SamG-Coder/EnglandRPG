@@ -8,7 +8,7 @@
 //! how somebody gives up is in `combat`.
 use super::*;
 use crate::{
-    combat::{MOST, Make, Whereabouts},
+    combat::{MOST, Make, Trained, Whereabouts},
     parish::{Did, HIM, News, Skill},
     sound::{Blow, Strike},
     viewer::neighbours,
@@ -36,6 +36,8 @@ const ROUND: [f32; 2] = [4.5, 7.];
 const BESIDES: f32 = 3.;
 /// A blow that lands teaches him as much as so many hours of practice.
 const BLOW: f32 = 0.25;
+/// One that he wards off is worth as much.
+const WARD: f32 = 0.25;
 
 #[derive(Default)]
 pub(super) struct Fight {
@@ -45,6 +47,9 @@ pub(super) struct Fight {
     pub kept: bool,
     /// Where a fist has just met somebody.
     met: Option<Vec3>,
+    /// How many blows he had warded off by then, with his sword and with his
+    /// forearms.
+    warded: [u32; 2],
 }
 
 /// Whom he faces out of those who could fight, not farther away than `near`.
@@ -73,7 +78,14 @@ impl System for Fight {
         let Some(bout) = &mut now.bout else {
             return Ok(());
         };
+        let [strength, sword, fists] = [Skill::Strength, Skill::Sword, Skill::Fists]
+            .map(|skill| now.parish.man.skills.grown(skill));
         bout.duel.feel(now.parish.vigour());
+        bout.duel.knows(Trained {
+            strength,
+            sword,
+            fists,
+        });
         let (parish, man) = (&now.parish, &now.parish.man);
         // Whatever somebody asks him, he can answer with his fists.
         let bound = self.kept || Bound::of(now) != Bound::Nothing;
@@ -144,6 +156,13 @@ impl Fight {
         let lands = |([by, _], did): &([usize; 2], Did)| *by == 0 && *did != Did::GaveUp;
         let blows = news.iter().filter(|it| lands(it)).count();
         now.parish.practise(skill, BLOW * blows as f32);
+        // A new fight counts from the beginning.
+        let warded = duel.warded();
+        for (i, skill) in [Skill::Sword, Skill::Fists].into_iter().enumerate() {
+            let more = warded[i].checked_sub(self.warded[i]).unwrap_or(warded[i]);
+            now.parish.practise(skill, WARD * more as f32);
+        }
+        self.warded = warded;
         let fight = &mut now.parish.fight;
         for ([by, to], did) in news {
             let [by, to] = [by, to].map(|i| now.cast[i].clone());

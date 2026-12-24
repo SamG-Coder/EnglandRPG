@@ -178,6 +178,22 @@ fn hunger_and_a_sleepless_night_weaken_him() {
     assert!(left(1., 1.) < 0.7);
 }
 
+/// What he has practised is in his arm from then on.
+#[test]
+fn practice_goes_with_him_into_a_fight() {
+    let mut stage = stage();
+    let knows = |stage: &mut Stage| {
+        stage.draw(1. / 60.);
+        stage.bout.duel.trained()
+    };
+    assert_eq!(knows(&mut stage), Trained::default());
+    for (skill, hours) in [(Skill::Strength, 40.), (Skill::Sword, 9000.)] {
+        stage.living.parish.practise(skill, hours);
+    }
+    let now = knows(&mut stage);
+    assert!(now.strength > 0. && now.strength < 0.5 && now.sword == 1. && now.fists == 0.);
+}
+
 /// Somebody has a reason to fight him. He gets the place and comes on guard
 /// as soon as he is near. Nobody has to face him for that.
 #[test]

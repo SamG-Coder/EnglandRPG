@@ -6,7 +6,7 @@
 //! and weights are those that were measured on people who box and on people
 //! who do not (`docs/engineering/fists.md`).
 use super::{
-    Did, Duel, Fighter, Frame,
+    Did, Duel, Fighter, Frame, MIGHT,
     anatomy::{CLOTH, CUT},
     armour,
     gird::Gird,
@@ -17,7 +17,7 @@ use super::{
 };
 use crate::people::{
     Boxing, Swing,
-    joint::{NECK, PELVIS, WAIST},
+    joint::{NECK, PELVIS, THIGH, WAIST, limb},
 };
 use glam::{Quat, Vec2, Vec3};
 use serde_json::json;
@@ -78,6 +78,10 @@ const COMES: f32 = 0.45;
 /// (Walilko 2005). C
 const ARM: f32 = 2.4;
 const BODY: f32 = 1.4;
+/// Whoever has learnt to box strikes so much faster at the most, and feels so
+/// much less of what meets him. C
+const QUICKER: f32 = 0.12;
+const BEARS: f32 = 0.4;
 /// How slowly the head takes up a blow, in kg m2, when his neck was not ready
 /// for it and when it was, and how it comes back then, in radians a second. So
 /// a push turns it a quarter less and less than half as far once he expects it
@@ -161,6 +165,8 @@ pub(super) struct Fists {
     /// one has just met him.
     pub taken: u32,
     pub felled: i32,
+    /// How many of them his forearms have stopped.
+    pub stopped: u32,
     met: Option<Vec3>,
 }
 
@@ -186,6 +192,7 @@ impl Default for Fists {
             thrown: [[Vec3::ZERO; 2]; 2],
             ready: true,
             taken: 0,
+            stopped: 0,
             felled: 0,
             met: None,
         }
@@ -245,6 +252,7 @@ impl Fists {
             covers: self.covers,
             taken: self.taken,
             felled: self.felled,
+            stopped: self.stopped,
             met: self.met,
             ..Self::default()
         };
@@ -393,6 +401,11 @@ impl Fists {
 }
 
 /// Where a fist met somebody.
+/// Whether a joint belongs to one of his arms.
+fn is_arm(joint: usize) -> bool {
+    joint >= limb(0) && (joint - limb(0)) % (limb(1) - limb(0)) < THIGH
+}
+
 struct Touch {
     /// How much of the step had passed.
     share: f32,
@@ -439,7 +452,8 @@ impl Fighter {
         let tired = 1. - 0.3 * self.stroke.fatigue;
         let able = (self.response.capacity() * self.vigour * tired).clamp(0., 1.);
         let began = self.fists.strikes();
-        self.fists.advance(mark, far, 0.62 + 0.38 * able, dt);
+        let quick = 1. + QUICKER * self.trained.fists;
+        (self.fists).advance(mark, far, (0.62 + 0.38 * able) * quick, dt);
         if !began && self.fists.strikes() {
             self.stroke.fatigue = (self.stroke.fatigue + 0.05).min(1.);
         }
@@ -694,7 +708,7 @@ impl Duel {
         };
         let Some(man) = self.man_mut(by) else { return };
         let heavy = man.fists.blow.map_or(0., |it| it.swing.heavy);
-        let mass = ARM + BODY * heavy;
+        let mass = (ARM + BODY * heavy) * (1. + MIGHT * man.trained.strength);
         let speed = touch.velocity.length();
         let way = touch.velocity.normalize_or_zero();
         // One that only brushes past him leaves little behind.
@@ -710,6 +724,8 @@ impl Duel {
         let Some(other) = self.man_mut(to) else {
             return;
         };
+        // Whoever is used to it goes with the blow.
+        let felt = felt * (1. - BEARS * other.trained.fists);
         other.struck_by = Some(by);
         other.fists.taken += 1;
         other.fists.met = Some(touch.at);
@@ -720,6 +736,7 @@ impl Duel {
         other.is_thrown(frame, touch, push, seen);
         if !other.response.down() {
             let limb = !matches!(region(touch.joint), 0 | HEAD) && touch.joint != NECK;
+            other.fists.stopped += u32::from(other.fists.covers && is_arm(touch.joint));
             if other.fists.draws() && felt > SHAKES && !limb {
                 other.fists.cancel();
             }

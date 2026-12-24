@@ -4,6 +4,7 @@
     "name": "Smith's man",
     "master": "nicholas",
     "job": "smith",
+    "skill": "smithing",
     "at": "at his forge up the lane",
     "begins": "at seven in the morning",
     "does": "Blow until the iron is yellow, then strike with the long hammer.",

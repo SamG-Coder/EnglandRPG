@@ -37,7 +37,9 @@ pub(super) struct With {
 /// Something that goes on in the dark until this moment.
 struct Busy {
     until: Moment,
+    /// What he works meanwhile, and for how many seconds.
     job: Option<&'static Job>,
+    works: f64,
     /// What he hears afterwards.
     line: String,
 }
@@ -179,6 +181,9 @@ impl System for Trade {
         }
         self.trough(now);
         if let Some(it) = self.busy.take_if(|it| now.parish.now >= it.until) {
+            if let Some(job) = it.job {
+                now.parish.has_worked(job, it.works);
+            }
             let line = it.job.map_or(it.line, |job| match now.parish.earn(job) {
                 Some(wage) => paid(&wage, "for the day"),
                 // Something was brought to him meanwhile, and he paid for it.
@@ -188,6 +193,7 @@ impl System for Trade {
             self.busy = Some(Busy {
                 until: now.parish.now,
                 job: None,
+                works: 0.,
                 line,
             });
         }
@@ -207,6 +213,7 @@ impl Trade {
         self.busy = Some(Busy {
             until: parish.now.after(seconds - 1.),
             job: Some(job),
+            works: seconds,
             line: String::new(),
         });
         seconds
@@ -510,6 +517,7 @@ impl Living {
         self.systems.trade.busy = Some(Busy {
             until: self.parish.now.after(takes - 1.),
             job: None,
+            works: 0.,
             line: format!("{who} gives you {thing} back"),
         });
         self.wait(takes);

@@ -99,6 +99,7 @@ impl Living {
         let (parish, master) = (&self.parish, master(calling));
         let own = parish.follows().is_some_and(|it| it.id == calling.id);
         let rank = &calling.ranks[parish.rank(calling)];
+        let pay = parish.pay(calling, rank);
         let near = self.hears(calling);
         let [first, second] = if own {
             let when = match (parish.on_duty(), parish.next_duty()) {
@@ -126,11 +127,11 @@ impl Living {
         PackRow {
             name: &calling.name,
             place: if own { &rank.name } else { "" },
-            amount: kept(written(rank.pay)),
+            amount: kept(written(pay)),
             notes: [
                 kept(format!(
                     "{} a {} with {}, {}.",
-                    written(rank.pay),
+                    written(pay),
                     if calling.by_night() { "night" } else { "day" },
                     master.name,
                     calling.at

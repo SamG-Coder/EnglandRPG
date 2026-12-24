@@ -170,9 +170,28 @@ struct Fighter {
     struck_by: Option<usize>,
     /// What hunger and tiredness have left of his strength.
     vigour: f32,
+    trained: Trained,
     /// Others hold him like this.
     captive: Option<Box<Frame>>,
 }
+
+/// What practice has given him, each from nothing up to one. It works through
+/// his arm and his breath, never on what a blow does to somebody.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Trained {
+    pub strength: f32,
+    pub sword: f32,
+    pub fists: f32,
+}
+
+/// A strong arm pulls so much harder at the most, and gets so much more into a
+/// stroke. C, like the others here
+const MIGHT: f32 = 0.3;
+const FORCE: f32 = 0.12;
+/// Whoever knows the sword gets so much more of his strength into the stroke,
+/// and one stroke costs him so much less breath.
+const KNACK: f32 = 0.2;
+const SPARES: f32 = 0.5;
 
 /// What a man would do this step, before anything stands in his way.
 struct Intent {
@@ -244,6 +263,7 @@ impl Fighter {
             plea: None,
             struck_by: None,
             vigour: 1.,
+            trained: Trained::default(),
             captive: None,
             hang: None,
             straps: vec![],
@@ -388,15 +408,19 @@ impl Fighter {
             self.response.state = State::Fallen;
             self.response.impact = self.support.velocity().extend(-0.07);
         }
-        let able = self.able();
+        let knack = 1. + KNACK * self.trained.sword + FORCE * self.trained.strength;
+        let able = self.able() * knack;
         let make = self.sword.make;
         let rested = self.stroke.fatigue;
         let mut sample = self.stroke.advance(dt, able, make, self.reached);
-        self.stroke.fatigue = self.burden.tire(rested, self.stroke.fatigue);
+        let spent = self.burden.tire(rested, self.stroke.fatigue);
+        self.stroke.fatigue = spent - SPARES * self.trained.sword * (spent - rested).max(0.);
         if sample.started {
             self.swings += 1;
         }
-        let strength = self.response.capacity() * self.vigour * (1. - 0.21 * self.stroke.fatigue);
+        let might = knack * (1. + MIGHT * self.trained.strength);
+        let strength =
+            self.response.capacity() * self.vigour * might * (1. - 0.21 * self.stroke.fatigue);
         self.draw(dt);
         let mut walking = None;
         let mut takes = None;
@@ -858,6 +882,18 @@ impl Duel {
     /// slept.
     pub(crate) fn feel(&mut self, vigour: f32) {
         self.fighters[0].vigour = vigour;
+    }
+
+    /// The player has learnt so much.
+    pub(crate) fn knows(&mut self, trained: Trained) {
+        self.fighters[0].trained = trained;
+    }
+
+    /// How many blows the player has warded off since the start, with his
+    /// sword and with his forearms.
+    pub(crate) fn warded(&self) -> [u32; 2] {
+        let man = &self.fighters[0];
+        [man.parries, man.fists.stopped]
     }
 
     pub(crate) fn constrain(&mut self, floor: &Footing, from: Vec3, next: Vec3, dt: f32) -> Vec3 {

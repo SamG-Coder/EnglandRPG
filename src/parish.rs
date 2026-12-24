@@ -45,7 +45,7 @@ pub use man::{At, Man};
 pub use people::{PEOPLE, Somebody};
 pub use rounds::{Days, Rounds};
 pub use sentence::{Doom, Judged, Sentence};
-pub use skill::Skill;
+pub use skill::{About, Skill};
 pub use things::{Kind, Kinds, Slot, Sort, Thing};
 pub use time::{DAY, Date, Heavens, Moment};
 pub use trade::{Chest, House, Line, No, Visit, Why, chest, table, traders};
