@@ -147,3 +147,83 @@ def cloth(points, normals, colour, faces, st=None, gloss=0.028, roughness=1.0):
         v[:, 12:14] = st / REPEAT
         v[:, 14] = LOCAL_MAP
     return "cloth", v, faces
+
+
+# Silk of two colours. The ground is a satin whose long floats lie side by side
+# and shine. The figure is bound more often, so it is paler and duller.
+SILK_GROUND = np.array([0.190, 0.0085, 0.0180])
+SILK_FIGURE = np.array([0.360, 0.205, 0.066])
+
+
+def figure():
+    """The drawing on the silk, from 0 on the ground to 1 on the figure. Two
+    birds and a palmette take turns inside a net of pointed ovals."""
+    t = (np.arange(SIDE) + 0.5) / SIDE
+    x, y = np.meshgrid(t, t)
+    soft = 1.4 / SIDE
+    net = np.cos(2 * np.pi * x) + np.cos(2 * np.pi * y) + 0.22 * np.cos(4 * np.pi * y) - 0.22
+    # Divided by its slope this is the distance from the line where it is zero.
+    slope = np.hypot(np.sin(2 * np.pi * x), np.sin(2 * np.pi * y) + 0.44 * np.sin(4 * np.pi * y))
+    away = np.abs(net) / (2 * np.pi * np.maximum(slope, 0.35))
+    ink = smooth(0.5 + (0.013 - away) / (2 * soft))
+    ink = np.maximum(ink, smooth(0.5 + (0.0045 - np.abs(away - 0.032)) / (2 * soft)))
+
+    def near(centre, size, up):
+        u, v = ((k - centre + 0.5) % 1.0 - 0.5 for k in (x, y))
+        return u / size, v / size + up
+
+    def oval(u, v, at, size, angle):
+        c, s = np.cos(np.radians(angle)), np.sin(np.radians(angle))
+        p, q = u - at[0], v - at[1]
+        r = np.hypot((c * p + s * q) / size[0], (c * q - s * p) / size[1])
+        return smooth(0.5 + (1.0 - r) * min(size) / (1.3 * soft))
+
+    u, v = near(0.0, 1.32, 0.012)
+    leaf = np.zeros_like(u)
+    for angle, long in ((90, 0.115), (52, 0.105), (128, 0.105), (14, 0.090), (166, 0.090)):
+        way = np.array([np.cos(np.radians(angle)), np.sin(np.radians(angle))])
+        at = np.array([0.0, -0.035]) + way * (long + 0.022)
+        leaf = np.maximum(leaf, oval(u, v, at, (long, 0.026), angle))
+        leaf = leaf * (1.0 - oval(u, v, at, (0.62 * long, 0.0055), angle))
+    for side in (-1, 1):
+        leaf = np.maximum(leaf, oval(side * u, v, (0.052, -0.125), (0.062, 0.017), -34))
+    leaf = np.maximum(leaf, oval(u, v, (0.0, -0.115), (0.075, 0.0085), 90))
+    leaf = np.maximum(leaf, oval(u, v, (0.0, -0.035), (0.019, 0.019), 0))
+    u, v = near(0.5, 1.72, 0.012)
+    bird = np.zeros_like(u)
+    for side in (-1, 1):
+        w = side * u
+        one = oval(w, v, (0.098, -0.012), (0.076, 0.043), 128)
+        one = np.maximum(one, oval(w, v, (0.057, 0.066), (0.052, 0.0205), 107))
+        one = np.maximum(one, oval(w, v, (0.046, 0.120), (0.0240, 0.0210), 0))
+        one = np.maximum(one, oval(w, v, (0.022, 0.121), (0.015, 0.0055), 8))
+        one = np.maximum(one, oval(w, v, (0.146, -0.092), (0.066, 0.0215), 121))
+        one = np.maximum(one, oval(w, v, (0.082, -0.080), (0.036, 0.0045), 95))
+        one = one * (1.0 - oval(w, v, (0.108, -0.006), (0.050, 0.0050), 124))
+        one = one * (1.0 - oval(w, v, (0.120, -0.020), (0.040, 0.0040), 120))
+        one = one * (1.0 - oval(w, v, (0.044, 0.126), (0.0042, 0.0042), 0))
+        bird = np.maximum(bird, one)
+    bird = np.maximum(bird, oval(u, v, (0.0, -0.02), (0.150, 0.0060), 90))
+    return np.clip(np.maximum(ink, np.maximum(leaf, bird)), 0.0, 1.0).astype("f")
+
+
+def silk(target, seed=1364):
+    """A figured silk, 40 warps to the centimetre, bound by fine wefts.
+
+    The drawing is ours in the manner of the time, see docs/history/ranks.md."""
+    tile = Tile(seed, SIDE, REPEAT)
+    ink = figure()
+    x, y = np.meshgrid(tile.positions(), tile.positions())
+    # Threads of 0.25 mm run down the ground. The figure lies across them.
+    warp = 0.5 + 0.5 * np.cos(2 * np.pi * 360 * x)
+    weft = 0.5 + 0.5 * np.cos(2 * np.pi * (300 * y + 60 * x))
+    streak = tile.noise((9.0, 0.16), np.pi / 2)
+    cross = tile.noise((3.0, 0.20), 0.0)
+    height = 0.010 * warp + 0.006 * streak
+    height = height + ink * (0.050 + 0.018 * weft + 0.006 * cross - height)
+    height = tile.blur(height.astype("f"), 0.05)
+    shade = 1.0 + 0.05 * streak + 0.05 * (warp - 0.5)
+    pale = 0.94 + 0.10 * (weft - 0.5) + 0.05 * cross
+    colour = SILK_GROUND * (shade * (1.0 - ink))[..., None] + SILK_FIGURE * (pale * ink)[..., None]
+    rough = 0.44 + 0.02 * streak + ink * 0.12
+    write(target, height, colour.astype("f"), rough, tile.texel)

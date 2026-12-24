@@ -373,8 +373,12 @@ impl Outfit {
         let slots: Vec<_> = (self.items.iter().enumerate())
             .map(|(bit, a)| (1u32 << bit, a.item.slot.clone()))
             .collect();
+        // A coat of rank was fitted without the shirt that nobody sees.
+        let lined = |s: &str| matches!(s, "shirt" | "aketon");
+        let shirted = slots.iter().any(|(_, slot)| lined(slot));
         let beneath = |slot: &str, layer: Layer| -> u32 {
             let upper: &[&str] = match slot {
+                "body" if layer == Layer::Skin && !shirted => &["cote"],
                 "body" if layer == Layer::Skin => &["shirt", "aketon"],
                 "shirt" => &["cote"],
                 "aketon" => &["mail"],

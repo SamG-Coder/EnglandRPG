@@ -71,6 +71,9 @@ const STEEP: f32 = 3.;
 const APART: f32 = 0.12;
 /// A node this deep lies beyond the far side of a limb.
 const BEYOND: f32 = 0.2;
+/// The lining of a mantle stands so far off the middle of its cloth, and the
+/// cloth can lag so far behind an arm that lifts it, in metres.
+const MANTLE: [f32; 2] = [0.014, 0.35];
 /// Speed that remains along a surface that the cloth touches.
 const SLIP: f32 = 0.5;
 /// Share of its error that each thread around the garment gives up at once.
@@ -624,6 +627,8 @@ pub(super) struct Hung {
 
     arms: [Arm; 2],
     sides: [[Side; 2]; 2],
+    /// Which of them hang under it and lift it, instead of pressing it in.
+    covers: [bool; 2],
     /// Lanes of the garment body, and one for nodes an arm can push.
     trunk: Vec<u32>,
     guard: Vec<f32>,
@@ -720,6 +725,7 @@ impl Hung {
             ticks: 0,
             arms: [0, 1].map(|i| Arm::new(walk, i, 0.)),
             sides: Default::default(),
+            covers: hang.covers,
             trunk: vec![],
             guard: blank(),
             press: vec![],
@@ -964,7 +970,8 @@ impl Hung {
             .collect();
         for &i in &trunk {
             let p = rest(i);
-            let free = fitted.iter().flatten().all(|r| r.clear(p) > 0.018);
+            let free = (fitted.iter().zip(hang.covers))
+                .all(|(arm, covered)| covered || arm.iter().all(|r| r.clear(p) > 0.018));
             self.guard[i as usize] = f32::from(free);
         }
         self.trunk = grid
@@ -1547,7 +1554,8 @@ impl Hung {
             };
             let mut worst = Lane::all(-0.01);
             for (k, r) in sides.iter().flat_map(|s| &s.reach).enumerate() {
-                if k % 3 == 0 && self.raised[k / 3] {
+                let covered = self.covers[k / 3];
+                if k % 3 == 0 && self.raised[k / 3] && !covered {
                     continue;
                 }
                 let (from, span) = (Points::all(r.from), Points::all(r.span));
@@ -1556,18 +1564,29 @@ impl Hung {
                 let along = reach.max(zero).min(one);
                 let axis = from + span * along;
                 // The cloth belongs on the side of the arm where it was
-                // fitted, and never has to go further than that.
-                let own = fitted - axis;
+                // fitted, and never has to go further than that. A mantle
+                // stays outside of an arm that hangs under it.
+                let own = if covered {
+                    self.outer.load(i)
+                } else {
+                    fitted - axis
+                };
                 let own = own - span * (own.dot(span) * inverse);
-                let far = own.length();
+                let far = own.length().max(Lane::all(1e-4));
                 let own = own * (one / far);
                 let off = x - axis;
                 let height = off.dot(own);
                 let radius = Lane::all(r.radius[0]) + Lane::all(r.radius[1] - r.radius[0]) * along;
+                let [lining, lag] = MANTLE.map(|v| Lane::all(v));
+                let (radius, far, behind) = if covered {
+                    (radius + lining, Lane::all(FAR), lag)
+                } else {
+                    (radius, far, radius * Lane::all(2.))
+                };
                 let room = radius * radius - (off.dot(off) - height * height);
                 let wall = room.max(zero).sqrt().min(far);
                 let over = zero.below(room, wall - height, Lane::all(-FAR));
-                let over = (zero - radius * Lane::all(2.)).below(height, over, Lane::all(-FAR));
+                let over = (zero - behind).below(height, over, Lane::all(-FAR));
                 let over = reach.below(Lane::all(r.start), Lane::all(-FAR), over);
                 let level = zero - axis.dot(own) - wall;
                 push.most = worst.below(over, level, push.most);

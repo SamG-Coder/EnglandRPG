@@ -7,6 +7,9 @@ from .panels import refine, resample, triangles
 from .textile import cloth
 
 
+SIDES = 17  # points in one ring round a cord
+
+
 def line(nodes, radius, colour, turns=True):
     points = np.asarray(nodes, dtype=float)
     length = np.linalg.norm(np.diff(points, axis=0), axis=1).sum()
@@ -19,7 +22,7 @@ def line(nodes, radius, colour, turns=True):
         axis = unit(axis - t * np.dot(axis, t))
         right[i] = axis
     up = np.cross(tangent, right)
-    angle = np.linspace(0.0, 2 * np.pi, 17)[None, :, None]
+    angle = np.linspace(0.0, 2 * np.pi, SIDES)[None, :, None]
     radial = np.cos(angle) * right[:, None] + np.sin(angle) * up[:, None]
     along = np.linspace(0, length, count + 1)[:, None, None]
     pitch = angle * 3 - along * 1.68

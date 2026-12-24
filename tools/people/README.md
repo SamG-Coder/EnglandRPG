@@ -144,6 +144,25 @@ python tools/people/belt.py out/people/first out/people/first-belted
 python tools/combat/anatomy.py $raw out/people/first-belted/resident.json
 ```
 
+### A nobleman and other ranks
+
+What men of rank wore stands in [Dress and rank](../../docs/history/ranks.md).
+`cotehardie` is a short padded coat of figured silk with gilt buttons down the
+front and along the forearms. `parted-hose`, `pointed-shoes`, `hip-belt` with a
+dagger, `dagged-hood` and a `mantle` lined with fur go with it. The last three
+need the coat. Gilt and silk are told apart from wool by how much a point
+reflects, see `shaders/fabric.glsl`, so buttons and plaques belong to the same
+item as the cloth or leather that carries them.
+
+`attire.py` gives a finished man other clothes. His body is linked and not
+copied, so several men can share one on the drive. He keeps the stance of the
+first fitting, which therefore needs a coat of the same width and shoes.
+
+```powershell
+python tools/people/prepare.py $export out/people/base --walk --age 28 --wear hose boots cotehardie
+python tools/people/attire.py out/people/base out/people/noble --wear parted-hose pointed-shoes cotehardie hip-belt dagged-hood mantle
+```
+
 ### New shirts for a finished man
 
 ```powershell
