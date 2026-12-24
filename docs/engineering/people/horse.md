@@ -74,6 +74,23 @@ He goes over from the walk to the trot at 2.0 m/s and to the canter at 4.1 m/s, 
 
 The sources are for times and speeds: [1] Clayton and Hobbs, [Animals 9, 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6826507). [2] Renders and Vincelette, [Horse gaits on tracks, 2022](https://www.intechopen.com/chapters/83285). [3] Bragança and others, [Scientific Reports 10, 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7576586/). How far the joints bend, how high the trunk rises and when the head nods is general knowledge from memory and was judged by eye. No gait of a pony with a load or on a slope was measured.
 
+## Riding
+
+[ride.rs](../../../src/people/ride.rs) puts a man on him. The saddle says where hips, hands and feet belong, whatever the man's stature. He gets up from the left in 2.6 s and down the same way back in 2.4 s. The stirrups come to his feet. Shirt and cote meet the saddle as a [solid of its own](../../../src/people/cloth/saddle.rs), a long round with two bows. **R** Long stirrups, a nearly straight leg and low hands are our choice for this saddle. Published ranges for riders were not looked up.
+
+Nobody in the village rides yet. The numbers come from tests with men of three statures, on level ground.
+
+| | Riding, at all gaits | Getting up and down |
+|---|---:|---:|
+| Hips from their place on the saddle | up to 0.9 cm | |
+| Soles from the stirrups, hands from the reins | under 0.1 mm | |
+| Bend of the wrist | 15° to 17° | up to 37° |
+| Bend of the elbow | 25° to 62° | up to 141° |
+| Bend of the knee | 33° to 43° | up to 139° |
+| Fastest turn of a joint | 175° a second | 1071° a second, in the fingers |
+
+At 30, 60 and 144 pictures a second his head is within 3 mm of the same place. His right foot crosses the croup 1.48 m above the ground. The round is up to 1.5 cm outside of the leather, and knees and shins sink up to 3 cm into it.
+
 ## His file
 
 `horse.json`, `grey.json` and `brown.json` list the same items. An item has corners, triangles, sections by layer and, if it wants them, a `chart`, a `tint` with other colours, and `"worn": false` for what he does not wear at the start. A section may name a chart of its own. A review puts things on him with `{ "tack": [0, ["halter", "lead"]] }`, and `{ "beast": [0, {}] }` lets him stand still.
