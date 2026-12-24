@@ -230,6 +230,7 @@ impl Build {
             facing: Some(facing),
             joints,
             press: None,
+            bath: None,
         }
     }
 

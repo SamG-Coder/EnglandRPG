@@ -57,6 +57,14 @@ pub enum Blow {
     /// One that mail or a plate has stopped.
     Mail,
     Plate,
+    /// Something breaks the surface of water, or falls on it.
+    Splash,
+    /// Arms or legs that push water away under the surface.
+    Stroke,
+    /// A leg that wades.
+    Wade,
+    /// One drop.
+    Drip,
 }
 
 /// A blow, and where it comes from: how near that is, and on which side, as
@@ -286,6 +294,39 @@ const CLANKS: Sort = Sort {
     dull: [0.40, 0.014],
     ..SHORT
 };
+/// Water closes over a hole, and what has flown up falls back as a patter.
+const SPLASHES: Sort = Sort {
+    notes: [[240., 0.05, 0.05], [410., 0.03, 0.035], NONE, NONE],
+    bright: [0.17, 0.16],
+    dull: [0.52, 0.15],
+    grains: [150., 0.008, 0.62],
+    begins: 0.010,
+    over: 1.1,
+};
+/// It swirls and gurgles, and hardly anything of it is bright.
+const SWIRLS: Sort = Sort {
+    notes: [[205., 0.012, 0.09], [330., 0.010, 0.06], NONE, NONE],
+    bright: [0.022, 0.16],
+    dull: [0.26, 0.19],
+    grains: [42., 0.022, 0.66],
+    begins: 0.06,
+    over: 1.1,
+};
+const WADES: Sort = Sort {
+    notes: [[270., 0.012, 0.05], NONE, NONE, NONE],
+    bright: [0.055, 0.12],
+    dull: [0.30, 0.14],
+    grains: [80., 0.012, 0.66],
+    begins: 0.035,
+    over: 0.9,
+};
+/// The bubble under a drop sings for a moment (M. Minnaert, 1933).
+const DRIPS: Sort = Sort {
+    notes: [[1310., 0.030, 0.016], [2050., 0.012, 0.009], NONE, NONE],
+    bright: [0.020, 0.0020],
+    over: 0.2,
+    ..SHORT
+};
 /// Broad planks sound low, and the bar behind them rattles after it.
 const SHAKES: Sort = Sort {
     notes: [
@@ -378,6 +419,10 @@ impl Voice {
             Blow::Cut => (&CUTS, 1),
             Blow::Mail => (&JINGLES, 1),
             Blow::Plate => (&CLANKS, 1),
+            Blow::Splash => (&SPLASHES, 1),
+            Blow::Stroke => (&SWIRLS, 1),
+            Blow::Wade => (&WADES, 1),
+            Blow::Drip => (&DRIPS, 1),
         };
         let mut age = 0.;
         for _ in 0..count {
@@ -596,6 +641,25 @@ mod tests {
             assert!(door[0][0] > 3. * staff[0][0] && door[1][0] > 5. * staff[1][0]);
             assert!(staff[0][1] > 0.02 && door[0][1] < 1.2);
             assert!(staff[3] == [0.; 3] && door[3] == [0.; 3]);
+        }
+    }
+
+    #[test]
+    fn a_splash_is_louder_and_brighter_than_a_stroke_and_a_drop_is_over_at_once() {
+        for rate in [44_100, 48_000, 96_000] {
+            let heard = |blow: Blow| {
+                let mut voice = Voice::new(rate);
+                voice.update(Swish::default(), here(blow));
+                [0.05, 0.2, 1.1, 0.2].map(|part| listen(&mut voice, part))
+            };
+            let all = [Blow::Splash, Blow::Stroke, Blow::Wade, Blow::Drip].map(heard);
+            println!("{rate}: {all:.3?}");
+            let [splash, stroke, wade, drip] = all;
+            assert!(splash[0][0] > 2. * stroke[0][0] && splash[0][2] > stroke[0][2]);
+            assert!(splash[1][0] > wade[1][0] && stroke[1][0] > 0.01);
+            assert!(drip[0][0] > 0.001 && drip[0][0] < 0.3 * splash[0][0]);
+            assert!(drip[2] == [0.; 3] && all.iter().all(|it| it[3] == [0.; 3]));
+            assert!(all.iter().all(|it| it[0][1] < 1.1));
         }
     }
 
