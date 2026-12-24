@@ -10,7 +10,7 @@ use crate::{
         work::{Grip, Hand, Trunk, part},
     },
     viewer::neighbours::{self, Neighbours},
-    ways::{Body, Course, Finder, Way, Ways},
+    ways::{Body, Closed, Course, Finder, Way, Ways},
 };
 use errands::ERRAND;
 use eyes::Eyes;
@@ -515,8 +515,8 @@ impl Village {
     }
 
     /// Looks for a way for him from where he is, which does not go through
-    /// the closed point.
-    fn ask(&mut self, i: usize, place: usize, closed: Option<Vec2>, now: &Now) -> Result<()> {
+    /// whoever stands before him.
+    fn ask(&mut self, i: usize, place: usize, before: Option<Vec2>, now: &Now) -> Result<()> {
         let hidden = i >= self.bodies;
         let ends = self.stand(i, now).map(|(at, ..)| at);
         let man = &self.all[i];
@@ -535,6 +535,8 @@ impl Village {
         }
         self.questions += 1;
         man.asked = Some((self.questions, place));
+        let mut closed = manners::half_shut(now);
+        closed.extend(before.map(Closed::person));
         self.finder.ask((i, self.questions), [at, spot], closed)
     }
 

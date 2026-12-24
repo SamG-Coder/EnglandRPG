@@ -139,6 +139,17 @@ impl JointLoad {
             inverse: dot(projection, response),
         }
     }
+
+    /// The same for a turn of the hand about this axis.
+    pub fn twist(&self, axis: Vec3) -> Coupling {
+        let projection = self.links.axis.map(|own| own.dot(axis));
+        let response = self.inverse.map(|row| dot(row, projection));
+        Coupling {
+            projection,
+            response,
+            inverse: dot(projection, response),
+        }
+    }
 }
 
 impl Arm {

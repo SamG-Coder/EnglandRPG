@@ -13,7 +13,14 @@ use glam::{Vec2, Vec3};
 
 /// How likely he is to read a stroke when he is fresh. A husbandman has a
 /// sword at home, not a master of fence.
-const SKILL: f32 = 0.38;
+const SKILL: f32 = 0.22;
+/// Seconds from one stroke of his to the next at least, and so much more by
+/// chance and by what he has suffered. After a parry he answers sooner, but
+/// not before the other man can see it coming. C
+const RESTS: [f32; 3] = [1.15, 1.35, 1.3];
+const ANSWERS: f32 = 0.35;
+/// How near he comes to strike.
+const STRIKES: f32 = 1.30;
 /// Seconds before he answers something he has seen.
 const LAG: f32 = 0.20;
 /// Seconds that a drawn arm keeps him behind his guard.
@@ -455,7 +462,7 @@ impl Opponent {
             self.hold = 0.;
             self.seen = 0.;
             self.heed = false;
-            self.wait = 0.;
+            self.wait = self.wait.min(ANSWERS);
         }
         if self.waits && self.winding {
             rival.stroke.cancel_input();
@@ -466,7 +473,7 @@ impl Opponent {
                 rival.stroke.release();
                 self.winding = false;
                 let hurt = 1. - rival.response.capacity();
-                self.wait = 0.85 + 1.15 * self.chance() + 1.3 * hurt;
+                self.wait = RESTS[0] + RESTS[1] * self.chance() + RESTS[2] * hurt;
             }
             return;
         }
@@ -505,7 +512,7 @@ impl Opponent {
         } else if strength < 0.5 {
             (1.95, 0.)
         } else if striking {
-            (1.22, 1.45)
+            (STRIKES, 1.45)
         } else if self.seen > 0. && self.seen < PATIENCE {
             // A cut finds him where he stands, or half a step further back.
             (1.45, 0.)

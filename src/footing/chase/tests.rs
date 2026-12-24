@@ -16,6 +16,7 @@ fn flat() -> Footing {
         blocks: vec![],
         added: 0,
         moving: vec![],
+        leaves: vec![],
         home: Vec2::splat(2.),
         camera: Some(Arc::default()),
     }

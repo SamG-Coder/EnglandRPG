@@ -400,21 +400,26 @@ fn combat_hears_short_acts_between_two_draws() {
 fn combat_shows_motion_evenly_and_the_view_at_once() {
     let mut rig = Rig::new(mannequins());
     rig.bout.duel.lock(false);
-    let acts = [(0.1, Act::Key(K::KeyW, true))];
+    // Aside, for he slows down before he walks into the other man.
+    let acts = [(0.1, Act::Key(K::KeyD, true))];
     let mut acts = acts.iter();
     let mut last = 0.;
+    let mut speeds = vec![];
     // Three draws fall between two steps. None may repeat or jump.
     for i in 1..=360 {
         let shown = rig.draw(f64::from(i) / 360., &mut acts);
-        let y = shown.control.eye.y;
-        let root = shown.frames[0].root.y;
-        assert!((root - y).abs() < 0.04, "body left its footing");
+        let x = shown.control.eye.x;
+        let root = shown.frames[0].root.x;
+        assert!((root - x).abs() < 0.04, "body left its footing");
         if i > 180 {
-            let speed = (last - y) * 360.;
-            assert!((1.6..2.1).contains(&speed), "{speed} at {i}");
+            speeds.push((last - x) * 360.);
         }
-        last = y;
+        last = x;
     }
+    let mean = speeds.iter().sum::<f32>() / speeds.len() as f32;
+    assert!((0.9..1.4).contains(&mean), "{mean} m/s");
+    let even = speeds.iter().all(|speed| (speed / mean - 1.).abs() < 0.14);
+    assert!(even, "{speeds:.2?}");
     // A turn is visible before any step has used it, and counts once.
     let look = |x| Act::Point {
         motion: Vec2::X,

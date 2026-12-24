@@ -7,9 +7,7 @@ mod form;
 
 use super::Make;
 use crate::people::Guard;
-use form::{
-    Form, Glide, Line, Motion, about, form, meets, mix, room, settle, toward, way, wound,
-};
+use form::{Form, Glide, Line, Motion, about, form, meets, mix, room, settle, toward, way, wound};
 use glam::{Vec2, Vec3};
 
 pub(super) type Angles = [f32; 7];
@@ -75,6 +73,9 @@ const TURNS: f32 = 3.6;
 /// Radians that a joint may be late before he waits for it, and over which he
 /// comes to wait.
 const LATE: [f32; 2] = [0.10, 0.60];
+/// How much of the way out of his hand the handle has turned before he eases
+/// off, and over how much more he comes to stop.
+const TWISTS: [f32; 2] = [0.60, 0.25];
 /// From this part of a stroke on the next one may begin.
 const RUNS_OUT: f32 = 0.92;
 /// Metres that he sets his right foot farther ahead with a quick cut and
@@ -86,6 +87,9 @@ const STAYS: f32 = 0.16;
 
 #[derive(Debug, Default)]
 pub(super) struct Stroke {
+    /// How many times longer the same force takes to bring this blade back
+    /// than that of the first sword.
+    slow: f32,
     /// The button is down, and this is all that the mouse has pulled since.
     /// He may still have been busy, or something stopped him.
     asked: Option<Vec2>,
@@ -153,6 +157,8 @@ pub(super) struct Reached {
     pub angle: [f32; 7],
     /// How fast its joints move, in rad/s.
     pub rate: [f32; 7],
+    /// How much of the way out of his hand the handle has turned or slipped.
+    pub slips: f32,
 }
 
 impl Default for Reached {
@@ -161,6 +167,7 @@ impl Default for Reached {
             pose: Guard::READY,
             angle: [0.; 7],
             rate: [0.; 7],
+            slips: 0.,
         }
     }
 }
@@ -312,14 +319,14 @@ const RAISE: f32 = 4.5;
 /// found where each one stops the cut on an easy wrist. They are not taken
 /// from a fight book.
 const WARDS: [[f32; 8]; 8] = [
-    [0.546, 0.179, 1.083, 0.898, 0.953, -0.444, 0.198, 0.254],
-    [0.217, 0.807, -0.417, 1.788, -1.167, -0.265, -0.027, 0.532],
-    [1.188, 0.236, 0.864, 0.896, -1.192, -0.382, 0.034, -0.099],
-    [0.071, 0.973, 0.802, 0.562, 0.993, -0.099, 0.145, 0.448],
-    [0.051, 0.46, 1.014, 0.998, 0.847, -0.115, -0.005, 0.122],
-    [0.047, 0.212, 1.26, 0.344, 0.961, -0.276, 0.306, 0.302],
-    [0.497, 0.444, 1.199, 0.511, 1.132, -0.116, 0.157, 0.461],
-    [0.171, 0.179, 1.238, 0.127, -0.013, -0.457, 0.201, 0.594],
+    [0.525, 0.215, 1.38, 0.831, 0.605, -0.47, 0.025, 0.459],
+    [1.032, 0.75, 0.699, 1.475, -1.059, -0.36, 0.058, 0.42],
+    [0.699, 0.415, -0.062, 1.438, -1.163, -0.451, 0.021, -0.002],
+    [0.314, 0.769, -0.288, 0.825, -0.502, -0.453, -0.016, 0.154],
+    [0.195, 0.526, 0.45, 1.072, 0.127, -0.481, 0.024, 0.007],
+    [-0.09, 0.223, 1.01, 0.679, 0.446, -0.455, 0.059, -0.43],
+    [0.82, 0.548, 1.38, 0.106, -0.768, -0.305, -0.144, 0.459],
+    [0.479, 0.203, 1.22, 0.027, -0.051, -0.279, 0.215, 0.403],
 ];
 
 fn ward(side: f32) -> Guard {
@@ -574,15 +581,8 @@ impl Stroke {
         self.lunge
     }
 
-    #[allow(dead_code)] // DEBUG
-    pub fn tells(&self) -> String {
-        format!("{:?} load {:.2} wind {:.2} phase {:.2?} home {:?} glide {:.2?}", self.does, self.load, self.wind, self.action.as_ref().map(|c| (c.goes, c.phase())), self.recovery.as_ref().map(|h| h.own), self.glide.map(|g| g.left().iter().fold(0f32, |a, v| a.max(v.abs()))))
-    }
-    #[allow(dead_code)] // DEBUG
-    pub fn goal4(&self) -> (f32, f32) {
-        (self.goal[4], self.last_angle.to_degrees())
-    }
-    #[allow(dead_code)] // DEBUG
+    /// He holds his guard against a cut.
+    #[cfg(test)]
     pub fn covers(&self) -> bool {
         self.cover > 0.
     }
@@ -627,12 +627,14 @@ impl Stroke {
     }
 
     /// He does not run ahead of his own arm. This share of the time counts
-    /// while it is behind where it was meant to be.
+    /// while it is behind where it was meant to be, and none while the sword
+    /// is about to twist out of his hand, because something holds the blade.
     fn waits_for(&self, arm: Reached) -> f32 {
         let late = self
             .place
             .map_or(0., |own| way(own.place, arm.angle).min(1.));
-        (1. - (late - LATE[0]).max(0.) / LATE[1]).max(0.25)
+        let twists = ((arm.slips - TWISTS[0]) / TWISTS[1]).clamp(0., 1.);
+        (1. - (late - LATE[0]).max(0.) / LATE[1]).max(0.25) * (1. - twists)
     }
 
     /// Where the arm goes on from, and how it moves.
@@ -647,6 +649,7 @@ impl Stroke {
     /// The pose to reach for next. `able` is the share of his strength that he
     /// has, and `make` the sword in his hand.
     pub fn advance(&mut self, dt: f32, able: f32, make: &Make, arm: Reached) -> Sample {
+        self.slow = make.swing().sqrt();
         // One stroke ends where the next begins. Nobody brings the sword home
         // between them, or before he covers himself.
         if self.asked.is_some() || self.minds.is_some() || self.guard {
@@ -681,7 +684,7 @@ impl Stroke {
         if self.recovery.is_some() {
             return self.recover(dt, rest, arm);
         }
-        self.means(dt, make);
+        self.means(dt);
         self.let_go(dt, able, make, arm);
         let strikes = self.drag.is_some() || self.queued.is_some() || self.action.is_some();
         if !strikes {
@@ -719,7 +722,10 @@ impl Stroke {
             return sample;
         }
         let line = self.present(make);
-        let form = self.action.as_ref().map_or_else(|| form(line), |cut| cut.form);
+        let form = self
+            .action
+            .as_ref()
+            .map_or_else(|| form(line), |cut| cut.form);
         self.set_off(dt, &form, arm);
         let share = self.waits_for(arm);
         let mut phase = 0.;
@@ -822,13 +828,14 @@ impl Stroke {
         if does != self.does || jumps {
             let from = self.at(arm);
             let far = way(from.place, goal);
+            let slow = self.slow;
             // To cover himself he is as fast as he can be.
             self.glide = match does {
                 Does::Covers => None,
-                Does::Strikes => Some((SWIFT * far.sqrt()).clamp(0.12, 0.60)),
+                Does::Strikes => Some(slow * (SWIFT * far.sqrt()).clamp(0.12, 0.60)),
                 Does::Rests => {
                     let own = self.recovery.as_ref().map_or(0., |home| home.duration);
-                    Some((CALM * far.sqrt()).clamp(0.25, 0.9).max(own))
+                    Some((slow * (CALM * far.sqrt()).clamp(0.25, 0.9)).max(own))
                 }
             }
             .map(|long| Glide::new(from, goal, long));
@@ -856,7 +863,7 @@ impl Stroke {
 
     /// While the button is down or its stroke waits he turns to where the
     /// mouse has pulled him, and winds up.
-    fn means(&mut self, dt: f32, make: &Make) {
+    fn means(&mut self, dt: f32) {
         let Some(offset) = self.drag.or(self.queued).map(|pull| self.meant(pull)) else {
             return;
         };
@@ -875,8 +882,7 @@ impl Stroke {
                 far = far.max(share(self.held, HELD));
             }
             let goal = far.clamp(0., room(Vec2::from_angle(self.last_angle)));
-            // The same force brings a heavier blade back more slowly.
-            let able = make.swing().sqrt().recip();
+            let able = self.slow.recip();
             let most = WINDING * able;
             let want = (ENDS * (goal - self.wind)).clamp(-most, most);
             let gain = GAINS * able * dt;
@@ -920,7 +926,7 @@ impl Stroke {
         let draw = (offset.length() / DRAWN).min(1.);
         let strength = 0.49 + 0.30 * draw + 0.21 * ease(self.held / 0.34);
         let able = able * (1. - 0.38 * self.fatigue);
-        self.fatigue = (self.fatigue + strength * (0.24 + 0.20 * line.wind)).min(1.);
+        self.fatigue = (self.fatigue + strength * (0.16 + 0.20 * line.wind)).min(1.);
         self.action = Some(Cut {
             waited: 0.,
             elapsed: 0.,
@@ -950,7 +956,7 @@ impl Stroke {
         if let Some(cut) = self.action.as_mut() {
             self.held += dt;
             cut.waited += dt;
-            if self.load > DRAWS && left < NEARLY && read || cut.waited > WAITS {
+            if self.load > DRAWS && left < NEARLY && read || cut.waited > WAITS * self.slow {
                 (cut.goes, cut.aim) = (true, self.aim);
             }
         }

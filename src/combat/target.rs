@@ -82,11 +82,11 @@ const WIDE: f32 = 0.12;
 const TALL: [f32; 2] = [0.45, 1.70];
 /// With a stroke he comes this near from as far as that, and so fast. The
 /// blade needs so much room. He lets go once he stands nearer than `LETS_GO`.
-const COMES: [f32; 2] = [1.22, 3.4];
+const COMES: [f32; 2] = [1.30, 3.4];
 const STEPS: f32 = 2.4;
-const LETS_GO: f32 = 1.62;
+const LETS_GO: f32 = 1.66;
 /// So near he comes on foot, and no nearer.
-const MEASURE: f32 = 1.16;
+const MEASURE: f32 = 1.26;
 /// How far the choice moves for each radian that the view would have turned.
 const PICK: f32 = 1.15;
 /// Arm and blade, with the shoulder that goes along, in metres.

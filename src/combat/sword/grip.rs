@@ -2,11 +2,12 @@
 //! never pull. Tangential impulse is bounded by the available compression.
 //! A weak finger therefore removes both support and resistance to slip.
 //! Where the blade leads the hand, the pommel bears on the heel of it, and
-//! where it falls back, the handle bears on the root of the thumb.
+//! where it falls back, the handle bears on the root of the thumb. Turned too
+//! far any way, the handle jams between the fingers, the thumb and the palm.
 use super::super::arm::{Coupling, JointLoad};
 use super::{Body, Gauge, Make, Palm};
 use crate::people::sword::Lay;
-use glam::{Vec2, Vec3};
+use glam::{Quat, Vec2, Vec3};
 
 const FRICTION: f32 = 0.71;
 const PAD_COUNT: usize = 16;
@@ -18,6 +19,10 @@ const SINK: f32 = 0.004;
 const PALM_N: f32 = 260.;
 /// Pressure of all four fingers together in a whole grip.
 const WHOLE_N: f32 = 474.;
+/// Radians that the handle turns in the hand before it jams there, and the
+/// moment that a whole grip then bears beside what the pads do.
+const JAMS: f32 = 0.52;
+const JAMS_NM: f32 = 18.;
 
 #[derive(Clone, Copy, Default)]
 struct Pad {
@@ -30,6 +35,62 @@ struct Pad {
     response: [Coupling; 3],
     pressure: f32,
     friction: Vec2,
+}
+
+/// The handle has turned as far as it can in the hand.
+struct Jam {
+    /// The way it has turned, against the palm.
+    axis: Vec3,
+    /// How fast it may go on that way, for the hand moves along and brings it
+    /// back.
+    may: f32,
+    response: Coupling,
+    effective: f32,
+    limit: f32,
+    load: f32,
+}
+
+impl Jam {
+    fn new(
+        body: &Body,
+        a: Palm,
+        b: Palm,
+        joint: Option<&JointLoad>,
+        limit: f32,
+        give: f32,
+        dt: f32,
+    ) -> Option<Self> {
+        let between = |to: Quat, from: Quat| {
+            let turn = to * from.conjugate();
+            if turn.w < 0. { -turn } else { turn }.to_scaled_axis()
+        };
+        let turned = between(body.orientation, b.orientation);
+        let deep = turned.length() - JAMS;
+        if deep <= 0. || limit <= 0. {
+            return None;
+        }
+        let axis = turned.normalize();
+        let along = between(b.orientation, a.orientation).dot(axis);
+        let response = joint.map_or(Coupling::default(), |limb| limb.twist(axis));
+        let own = axis.dot(body.inverse_inertia(axis));
+        Some(Self {
+            axis,
+            may: (along - deep * give) / dt,
+            response,
+            effective: (own + response.inverse).recip(),
+            limit,
+            load: 0.,
+        })
+    }
+
+    fn bear(&mut self, body: &mut Body, rate: &mut [f32; 7]) {
+        let goes = self.axis.dot(body.inverse_inertia(body.momentum));
+        let over = goes - self.may - self.response.speed(*rate);
+        let load = (self.load + over * self.effective).clamp(0., self.limit);
+        body.momentum -= self.axis * (load - self.load);
+        self.response.apply(rate, self.load - load);
+        self.load = load;
+    }
 }
 
 pub(super) fn constrain(
@@ -78,12 +139,21 @@ pub(super) fn constrain(
             pad.pressure = pad.limit * 0.5;
         }
     }
+    // A hand that barely closes gives no hold here.
+    let closed = ((forces.iter().sum::<f32>() / WHOLE_N - 0.1) / 0.9).clamp(0., 1.);
+    let mut jam = Jam::new(
+        body,
+        a,
+        b,
+        joint.as_deref(),
+        JAMS_NM * closed * dt,
+        give,
+        dt,
+    );
     if let Some(limb) = joint.as_deref() {
         let normal = a.orientation * Vec3::X;
         let lay = limb.links.lay.angle;
-        // A hand that barely closes gives no hold here.
-        let closed = (forces.iter().sum::<f32>() / WHOLE_N - 0.1) / 0.9;
-        let limit = PALM_N * closed.clamp(0., 1.) * dt;
+        let limit = PALM_N * closed * dt;
         // As the handle comes to lie slantwise it lets the pommel up to the
         // heel and leaves the thumb.
         let rooms = [(POMMEL, Lay::MOST - lay), (THROAT, lay)];
@@ -126,7 +196,7 @@ pub(super) fn constrain(
             let relative = e.dot(pad.normal) + pad.response[0].speed(rate);
             let load = (pad.pressure + relative * pad.effective.x).clamp(0., pad.limit);
             pad.response[0].apply(&mut rate, load - pad.pressure);
-            body.impulse(pad.arm, pad.normal * (load - pad.pressure));
+            body.push(pad.arm, pad.normal * (load - pad.pressure));
             pad.pressure = load;
             let slip = pad.drive - body.velocity_at(pad.arm);
             let delta = Vec2::new(
@@ -135,10 +205,13 @@ pub(super) fn constrain(
             );
             let tangent = (pad.friction + delta).clamp_length_max(FRICTION * load);
             let correction = tangent - pad.friction;
-            body.impulse(pad.arm, pad.side * correction.x + spine * correction.y);
+            body.push(pad.arm, pad.side * correction.x + spine * correction.y);
             pad.response[1].apply(&mut rate, correction.x);
             pad.response[2].apply(&mut rate, correction.y);
             pad.friction = tangent;
+        }
+        if let Some(jam) = &mut jam {
+            jam.bear(body, &mut rate);
         }
     }
     let impulse = (body.velocity - velocity) * mass;

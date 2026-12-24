@@ -589,3 +589,42 @@ fn a_day_is_the_same_at_any_rate() {
         assert!(far < 1.5 && other * 100 < if n < 3 { 12 } else { 36 } * same);
     }
 }
+
+/// The constable stands in the yard and the player strikes somebody in the
+/// lane. He is there soon, whether the gate is open, shut or half shut.
+#[test]
+#[ignore = "requires a prepared Village"]
+fn the_constable_comes_out_of_the_yard() {
+    let lane = Vec2::new(2.25, 3.);
+    for (shut, soon) in [([false; 2], 13.), ([true; 2], 20.), ([true, false], 14.)] {
+        let mut stage = Stage::whole(&CAST, lane);
+        let gate = stage.gate.as_mut().unwrap();
+        gate.set(&mut stage.floor, shut);
+        stage.living.parish.now = on(5, 12.);
+        stage.village().finder.settle();
+        stage.draw(1. / 30.);
+        for (who, at) in [
+            ("richard", [2.25, 1.2]),
+            ("nicholas", [4.6, 0.6]),
+            ("henry-rogerson", [-0.82, 3.02]),
+        ] {
+            let place = [at.into(), (lane - Vec2::from(at)).normalize()];
+            stage.village().brought.push((who.to_owned(), place));
+        }
+        stage.draw(1. / 30.);
+        let at = stage.view.eye - crate::footing::EYE * Vec3::Z;
+        let struck = crate::parish::What::Struck;
+        stage.living.parish.did(struck, Some("richard"), None, at);
+        let constable = stage.living.cast.iter().position(|who| who == CAST[4]);
+        let mut seconds = 0.;
+        while stage.at(constable.unwrap()).distance(lane) > 2.6 {
+            stage.village().finder.settle();
+            stage.draw(1. / 30.);
+            seconds += 1. / 30.;
+            assert!(seconds < 60., "he never comes with the gate {shut:?}");
+        }
+        let left = stage.gate.as_ref().unwrap().shut();
+        println!("{seconds:.1} s with the gate {shut:?}, which then stands at {left:.2?}");
+        assert!(seconds < soon, "{seconds} s with the gate {shut:?}");
+    }
+}

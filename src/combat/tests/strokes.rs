@@ -623,13 +623,19 @@ fn at_random(make: &'static Make, few: usize) {
 
 /// Hunger and a night without sleep take from the strength of a cut.
 #[test]
-fn combat_a_hungry_man_cuts_less_deep() {
-    let depth = |vigour| {
+fn combat_a_hungry_man_cuts_less_hard() {
+    // What is in the blade as it meets somebody, all round.
+    let joules = |vigour| {
         let (mut duel, floor) = mannequins();
         duel.feel(vigour);
-        blows::swing(&mut duel, &floor, blows::Try::quick(0., 1.1)).buried
+        let all = (0..16).map(|d| {
+            let to = Vec2::from_angle(d as f32 * std::f32::consts::TAU / 16.);
+            let trial = strike(&mut duel, &floor, 9, to, (QUICK, 34), 0.);
+            trial.hit.expect("every stroke arrives").joules
+        });
+        all.sum::<f32>() / 16.
     };
-    let [fresh, weak] = [1., 0.64].map(depth);
-    println!("{:.0} mm deep, and {:.0} mm", 1000. * fresh, 1000. * weak);
-    assert!(weak < 0.95 * fresh);
+    let [fresh, weak] = [1., 0.64].map(joules);
+    println!("{fresh:.1} J, and {weak:.1} J");
+    assert!(weak < 0.9 * fresh);
 }

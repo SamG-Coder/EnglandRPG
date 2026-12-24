@@ -19,6 +19,12 @@ use glam::{Mat4, Quat, Vec3};
 pub(crate) use make::Make;
 
 const G: f32 = 9.80665;
+/// He knows beforehand how hard his own swing will pull at the sword, and
+/// closes his hand in time. So this long after anything else has touched it,
+/// his fingers press harder as the handle begins to turn in them. The third
+/// figure is how many times as hard they press at most.
+const ALONE: f32 = 0.35;
+const CLINGS: [f32; 3] = [0.35, 0.65, 3.];
 
 #[derive(Default, Debug, Clone, Copy, serde::Serialize)]
 pub(super) struct Gauge {
@@ -63,6 +69,8 @@ pub(super) struct Body {
     orientation: Quat,
     velocity: Vec3,
     momentum: Vec3,
+    /// Seconds since anything but his own hand touched it.
+    alone: f32,
 }
 
 impl Body {
@@ -73,6 +81,7 @@ impl Body {
             orientation: target.orientation,
             velocity: Vec3::ZERO,
             momentum: Vec3::ZERO,
+            alone: ALONE,
         }
     }
 
@@ -87,6 +96,7 @@ impl Body {
             orientation: place.rotation,
             velocity: hand + spin.cross(arm),
             momentum: along * make.axial + (spin - along) * make.transverse,
+            alone: ALONE,
         }
     }
 
@@ -137,7 +147,13 @@ impl Body {
         (1. / self.make.mass + moment.dot(self.inverse_inertia(moment))).recip()
     }
 
+    /// Something else than his own hand pushes it.
     pub fn impulse(&mut self, arm: Vec3, impulse: Vec3) {
+        self.push(arm, impulse);
+        self.alone = 0.;
+    }
+
+    fn push(&mut self, arm: Vec3, impulse: Vec3) {
         self.velocity += impulse / self.make.mass;
         self.momentum += arm.cross(impulse);
     }
@@ -154,6 +170,7 @@ impl Body {
         self.orientation =
             (precession * self.orientation * Quat::from_rotation_z(dt * spin)).normalize();
         self.position += self.velocity * dt;
+        self.alone += dt;
     }
 }
 
@@ -373,6 +390,14 @@ impl Sword {
             body.velocity.z -= G * h;
         }
         let old = body.grip();
+        let gives = (self.gauge.slip_mm / 26.).max(self.gauge.angle_deg / 46.4);
+        let clings = if body.alone < ALONE {
+            1.
+        } else {
+            let turns = (gives - CLINGS[0]) / (CLINGS[1] - CLINGS[0]);
+            let thumb = drive.as_ref().map_or(1., |d| d.arm.hand.drive[4]);
+            1. + (CLINGS[2] - 1.) * turns.clamp(0., 1.) * thumb
+        };
         let mut mounted = None;
         let mut reference = None;
         let mut pads = fixed;
@@ -384,7 +409,7 @@ impl Sword {
             // shift the handle in the palm themselves.
             let lay = arm.lay(h);
             let b = Palm::from(d.target.hold(next, d.arm.angle, lay).hilt);
-            pads = d.arm.hand.pad_n;
+            pads = d.arm.hand.pad_n.map(|n| n * clings);
             mounted = Some((arm, next));
             Some((a, b))
         } else {
@@ -415,6 +440,7 @@ impl Sword {
         if let (Some(d), Some((mut arm, next))) = (drive.as_mut(), mounted) {
             if let Some(blow) = d.blow.take() {
                 arm.strike(blow);
+                body.alone = 0.;
             }
             let weight = if self.gauge.released {
                 Vec3::ZERO

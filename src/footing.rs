@@ -117,6 +117,11 @@ impl Obstacle {
             hi: self.half,
         }
     }
+    /// The two corners of the upright box round it.
+    fn corners(self) -> [Vec2; 2] {
+        let half = self.along.abs() * self.half.x + self.along.perp().abs() * self.half.y;
+        [self.centre - half, self.centre + half]
+    }
     pub fn distance(self, p: Vec2) -> f32 {
         self.rect()
             .separation(self.project(p - self.centre))
@@ -239,6 +244,8 @@ pub struct Footing {
     /// So many of them, the last ones, were put there later (`Footing::put`).
     added: usize,
     pub moving: Vec<Obstacle>,
+    /// The two corners of each leaf of the gate where it stands open.
+    leaves: Vec<[Vec2; 2]>,
     home: Vec2,
     camera: Option<Arc<chase::Geometry>>,
 }
@@ -258,6 +265,7 @@ impl Footing {
             blocks: vec![],
             added: 0,
             moving: vec![],
+            leaves: vec![],
             home,
             camera: None,
         };
@@ -292,6 +300,8 @@ impl Footing {
             return Self::level(bounds, scene.camera.eye.truncate());
         }
         if let Some(site) = &scene.site {
+            // The export has it open.
+            let leaves = (site.gate.as_ref()).map_or(vec![], |gate| gate.obstacles().to_vec());
             let ground = Self {
                 camera: None,
                 floor: Floor {
@@ -311,11 +321,8 @@ impl Footing {
                         hi: Vec2::new(u, v),
                     })
                     .collect(),
-                moving: site
-                    .gate
-                    .as_ref()
-                    .map(|g| g.obstacles().to_vec())
-                    .unwrap_or_default(),
+                leaves: leaves.iter().map(|leaf| leaf.corners()).collect(),
+                moving: leaves,
                 home: scene.camera.eye.truncate(),
                 added: 0,
             };
@@ -414,6 +421,7 @@ impl Footing {
             blocks,
             added: 0,
             moving: Vec::new(),
+            leaves: Vec::new(),
             home: scene.camera.eye.truncate(),
         };
         room.clear(room.home).then_some(room)
@@ -422,11 +430,8 @@ impl Footing {
     /// Something stands there from now on. Nobody walks through it, and
     /// everybody can see past it.
     pub(crate) fn put(&mut self, solid: Obstacle) {
-        let half = solid.along.abs() * solid.half.x + solid.along.perp().abs() * solid.half.y;
-        self.blocks.push(Rect {
-            lo: solid.centre - half,
-            hi: solid.centre + half,
-        });
+        let [lo, hi] = solid.corners();
+        self.blocks.push(Rect { lo, hi });
         self.added += 1;
         // The barriers of a short step were gathered before it was there.
         if self.camera.is_some() {
@@ -442,6 +447,12 @@ impl Footing {
     /// The two corners of everything solid that never moves.
     pub(crate) fn solids(&self) -> impl Iterator<Item = [Vec2; 2]> + '_ {
         self.blocks.iter().map(|b| [b.lo, b.hi])
+    }
+
+    /// The same, and where the gate stands when it is open. A way leads round
+    /// its leaves.
+    pub(crate) fn lasting(&self) -> impl Iterator<Item = [Vec2; 2]> + '_ {
+        self.solids().chain(self.leaves.iter().copied())
     }
 
     /// How far the ground rises towards the east and the north on one metre.

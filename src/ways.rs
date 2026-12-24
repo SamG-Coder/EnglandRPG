@@ -86,7 +86,22 @@ struct Slate {
 struct Wanted<K> {
     key: K,
     ends: [Vec2; 2],
-    closed: Option<Vec2>,
+    closed: Vec<Closed>,
+}
+
+/// Something that stands in the way for now, and how far one keeps from its
+/// middle.
+#[derive(Clone, Copy, Debug)]
+pub struct Closed {
+    pub at: Vec2,
+    pub wide: f32,
+}
+
+impl Closed {
+    /// Somebody stands there.
+    pub fn person(at: Vec2) -> Self {
+        Self { at, wide: WIDE }
+    }
 }
 
 /// It looks for ways on a thread of its own, because one can take longer than
@@ -141,7 +156,7 @@ impl<K: Send + 'static> Finder<K> {
             let mut slate = Slate::default();
             // It ends when nobody can ask or listen any more.
             for Wanted { key, ends, closed } in asked {
-                let way = ways.without(closed, |ways| ways.look(ends, &mut slate));
+                let way = ways.without(&closed, |ways| ways.look(ends, &mut slate));
                 if answer.send((key, way)).is_err() {
                     break;
                 }
@@ -158,8 +173,8 @@ impl<K: Send + 'static> Finder<K> {
         })
     }
 
-    /// Whoever stands at the closed point is gone round.
-    pub fn ask(&mut self, key: K, ends: [Vec2; 2], closed: Option<Vec2>) -> Result<()> {
+    /// The way leads round whatever is closed.
+    pub fn ask(&mut self, key: K, ends: [Vec2; 2], closed: Vec<Closed>) -> Result<()> {
         self.open += 1;
         let wanted = Wanted { key, ends, closed };
         let sent = self.wanted.send(wanted).ok();
@@ -221,7 +236,7 @@ impl Ways {
         }
         // Hundredths of a metre to the nearest solid.
         let mut near = vec![u8::MAX; cells];
-        for solid in floor.solids() {
+        for solid in floor.lasting() {
             it.around(solid, EASY, |i, p| {
                 near[i] = near[i].min((100. * from_solid(p, solid).length()) as u8);
             });
@@ -301,12 +316,12 @@ impl Ways {
         self.look([from, to], &mut Slate::default())
     }
 
-    /// Does something while nobody can go through this point.
-    fn without<T>(&mut self, closed: Option<Vec2>, act: impl FnOnce(&Self) -> T) -> T {
+    /// Does something while nobody can go through these points.
+    fn without<T>(&mut self, closed: &[Closed], act: impl FnOnce(&Self) -> T) -> T {
         let mut were = vec![];
-        if let Some(at) = closed {
-            self.around([at, at], WIDE, |i, p| {
-                if p.distance(at) < WIDE {
+        for &Closed { at, wide } in closed {
+            self.around([at, at], wide, |i, p| {
+                if p.distance(at) < wide {
                     were.push((i, self.dear[i]));
                 }
             });

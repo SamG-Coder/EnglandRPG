@@ -26,6 +26,10 @@ pub(super) struct Try {
     pub pull: usize,
     /// Counts of the mouse in all.
     pub far: f32,
+    /// How much of his strength hunger and tiredness have left him.
+    pub vigour: f32,
+    /// The other man has no sword and holds his fists up.
+    pub bare: bool,
 }
 
 impl Try {
@@ -39,6 +43,8 @@ impl Try {
             wait: 0,
             pull: 40,
             far: 140.,
+            vigour: 1.,
+            bare: false,
         }
     }
 
@@ -63,10 +69,14 @@ pub(super) fn swing(duel: &mut Duel, floor: &Footing, stroke: Try) -> Blow {
         wait,
         pull,
         far,
+        vigour,
+        bare,
     } = stroke;
     let feet = Vec3::NEG_Y * (2.02 - gap);
     duel.reset(Vec3::Z * EYE, Vec3::NEG_Y, floor).unwrap();
     duel.rival.skill = if alert { 9. } else { 0. };
+    duel.feel(vigour);
+    duel.fighters[1].bare = bare;
     let mut gait = Locomotion::new(feet, 0.);
     gait.face(Vec2::NEG_Y);
     let (mut lodged, mut buried) = (0., 0f32);
@@ -288,4 +298,128 @@ fn fitted_parries() {
     }
     println!("parried, parried then struck, struck, missed {total:?}");
     assert!(total[0] >= 140, "the guard let too much through");
+}
+
+/// Whatever he strikes at, and however hungry he is, his own blow does not
+/// take the sword out of his hand.
+#[test]
+#[ignore = "single blows on the two fitted residents"]
+fn fitted_he_keeps_his_own_sword() {
+    let mut all_lost = 0;
+    for (name, stroke) in [
+        ("quick", Try::quick as fn(f32, f32) -> Try),
+        ("full", Try::full),
+    ] {
+        for vigour in [1., 0.8, 0.64] {
+            for bare in [false, true] {
+                let strokes: Vec<Try> = (all_round(stroke).into_iter())
+                    .map(|stroke| Try {
+                        vigour,
+                        bare,
+                        ..stroke
+                    })
+                    .collect();
+                let rows = all(&strokes);
+                let mut lost = vec![];
+                let mut struck = 0;
+                for b in &rows {
+                    let events = b.report["events"].as_array().unwrap();
+                    struck += usize::from(
+                        events
+                            .iter()
+                            .any(|e| e["kind"] == "contact" && e["by"] == 0),
+                    );
+                    if let Some(e) = events
+                        .iter()
+                        .find(|e| e["kind"] == "release" && e["by"] == 0)
+                    {
+                        lost.push(format!("{}/{} at {}", b.degrees, b.gap, e["time"]));
+                    }
+                }
+                println!(
+                    "{name} vigour {vigour} bare {bare}: {struck} struck, {} lost {lost:?}",
+                    lost.len()
+                );
+                all_lost += lost.len();
+            }
+        }
+    }
+    assert!(all_lost < 4, "he lost his sword {all_lost} times");
+}
+
+/// He strikes at a man who is out of his reach, one stroke right after the
+/// other, until he is out of breath. Neither that nor hunger takes the sword
+/// out of his hand.
+#[test]
+#[ignore = "many strokes by the two fitted residents"]
+fn fitted_he_keeps_his_sword_through_many_strokes() {
+    let mut jobs = vec![];
+    for man in 0..2 {
+        for vigour in [1., 0.8, 0.64] {
+            for every in [54, 74, 96] {
+                for first in 0..4 {
+                    jobs.push((man, vigour, every, first));
+                }
+            }
+        }
+    }
+    let one = |(man, vigour, every, first): (usize, f32, usize, usize)| {
+        let (mut duel, floor) = fitted();
+        if man == 1 {
+            duel.fighters.swap(0, 1);
+        }
+        let eye = Vec3::Z * EYE;
+        duel.reset(eye, Vec3::NEG_Y, &floor).unwrap();
+        duel.rival.skill = 0.;
+        duel.feel(vigour);
+        duel.fighters[1].plea = Some(Default::default());
+        let mut gait = Locomotion::new(Vec3::ZERO, 0.);
+        gait.face(Vec2::NEG_Y);
+        let mut lost = None;
+        let mut tilt: f32 = 0.;
+        for i in 0..16 * every {
+            let dt = if i == 0 { 0. } else { STEP };
+            duel.look(Vec3::new(0., -1., -0.2).normalize());
+            match i.checked_sub(20 + 6 * first).map(|i| i % every) {
+                Some(0) => duel.press(true),
+                Some(8) => duel.press(false),
+                _ => {}
+            }
+            gait.lunge(duel.lunges());
+            let walk = duel.fighters[0].walk.clone();
+            let frame = gait.step(&walk, Vec3::ZERO, dt, |_| 0.).frame;
+            duel.step(&floor, frame, eye, dt);
+            let him = &duel.fighters[0];
+            tilt = tilt.max(him.sword.gauge.angle_deg);
+            if lost.is_none() && !him.sword.held() {
+                lost = Some((him.swings, i as f32 * STEP));
+            }
+        }
+        let him = &duel.fighters[0];
+        (him.swings, lost, him.stroke.fatigue, tilt)
+    };
+    let rows: Vec<_> = std::thread::scope(|s| {
+        let threads: Vec<_> = (jobs.chunks(jobs.len().div_ceil(6)))
+            .map(|jobs| {
+                s.spawn(move || jobs.iter().map(|&job| (job, one(job))).collect::<Vec<_>>())
+            })
+            .collect();
+        (threads.into_iter())
+            .flat_map(|t| t.join().unwrap())
+            .collect()
+    });
+    let mut bad = 0;
+    for ((man, vigour, every, first), (swings, lost, fatigue, tilt)) in rows {
+        if let Some((n, at)) = lost {
+            println!(
+                "man {man} vigour {vigour} every {every} from {first}: lost in stroke {n} after {at:.2} s"
+            );
+            bad += 1;
+        } else if first == 0 {
+            println!(
+                "man {man} vigour {vigour} every {every}: {swings} strokes, tired {fatigue:.2}, handle turned {tilt:.0} degrees"
+            );
+        }
+    }
+    assert!(bad == 0, "he lost his sword {bad} times");
 }

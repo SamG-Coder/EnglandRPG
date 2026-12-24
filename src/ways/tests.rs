@@ -207,6 +207,7 @@ fn ways_are_found_beside_the_pictures_and_round_a_closed_spot() {
         ("straight", across, None),
         ("round", across, Some(Vec2::Y * 8.)),
     ] {
+        let closed = closed.map(Closed::person).into_iter().collect();
         finder.ask(name, ends, closed).unwrap();
     }
     assert_eq!(finder.open(), 5);

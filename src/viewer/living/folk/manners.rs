@@ -21,11 +21,20 @@ const OFF: f32 = 1.;
 const ALONE: f32 = 0.85;
 /// How much longer another way can be, in metres.
 const DETOUR: f32 = 60.;
+/// A leaf is before him when his way comes so near to it. Round one that is
+/// shut beside an open one the way keeps so far from the line of its hinge,
+/// which is more than that and the thickness of the leaf.
+const MEETS: f32 = 0.3;
+const BARS: f32 = 0.56;
 /// He sees from so many metres away that the gate is shut, opens one leaf
 /// until so much of its turn is left, and goes at this pace with it.
 const GATE: f32 = 2.4;
 const AJAR: f32 = 0.36;
 const PACE: f32 = 0.75;
+/// Whoever is sent faster than this has no time to shut a gate behind him. So
+/// fast he goes to it and round a leaf, and with that in his hand.
+const HURRIES: f32 = 1.7;
+const HASTE: [f32; 2] = [2., 1.4];
 /// The most that a leaf turns in a second, as a share of its whole turn.
 const TURNS: f32 = 0.8;
 /// Seconds until he has hold of a leaf, or has let go of it. The middle of his
@@ -88,6 +97,21 @@ impl Villager {
             _ => None,
         }
     }
+
+    fn hurries(&self) -> bool {
+        self.errand.is_some_and(|errand| errand.pace > HURRIES)
+    }
+}
+
+/// One half of the gate is shut and the other is not. A way leads through that.
+pub(super) fn half_shut(now: &Now) -> Vec<Closed> {
+    let Some(gate) = now.gate.as_deref() else {
+        return vec![];
+    };
+    let shut = gate.shut().map(|shut| shut > AJAR + 0.01);
+    let one = (shut[0] != shut[1]).then(|| gate.along(usize::from(shut[1])));
+    let bars = one.into_iter().flatten();
+    bars.map(|at| Closed { at, wide: BARS }).collect()
 }
 
 /// Whoever has a leaf in his hand lets go of it. It stays as it is, or turns
@@ -274,7 +298,7 @@ impl Village {
         };
         let leaves = gate.obstacles();
         let shut = gate.shut().map(|shut| shut > AJAR + 0.01);
-        let meets = |p: &Vec2| (0..2).any(|n| shut[n] && leaves[n].distance(*p) < 0.3);
+        let meets = |p: &Vec2| (0..2).any(|n| shut[n] && leaves[n].distance(*p) < MEETS);
         let Some(there) = ahead.iter().position(meets) else {
             return Ok(false);
         };
@@ -293,9 +317,8 @@ impl Village {
             .context("a leaf is shut")?;
         if shut != [true; 2] && self.all[i].wait <= 0. {
             // The other half is open.
-            let end = gate.end(leaf, gate.shut()[leaf])[0];
             if self.all[i].asked.is_none() {
-                self.ask(i, self.all[i].aim(), Some(end), now)?;
+                self.ask(i, self.all[i].aim(), None, now)?;
             }
             return Ok(true);
         }
@@ -317,7 +340,8 @@ impl Village {
             gate.held = Some(leaf);
         }
         let way = Arc::new(Way::through(vec![at, stance]));
-        self.send(i, Course::new(way, 0., 1.1), -side * yard, now);
+        let pace = if self.all[i].hurries() { HASTE[0] } else { 1.1 };
+        self.send(i, Course::new(way, 0., pace), -side * yard, now);
         self.all[i].goes = Goes::Through(Swing {
             leaf,
             side,
@@ -385,12 +409,14 @@ impl Village {
             return;
         }
         // He is there, and goes on with the next step.
+        let hurries = self.all[i].hurries();
+        let [goes, turns] = if hurries { HASTE } else { [1., PACE] };
         let arc = |face: f32, from: f32, to: f32| {
             let points = (0..=12).map(|n| {
                 let shut = from + (to - from) * n as f32 / 12.;
                 gate.stance(leaf, shut, face)
             });
-            Course::new(Arc::new(Way::through(points.collect())), 0., PACE).holding(side > 0.)
+            Course::new(Arc::new(Way::through(points.collect())), 0., turns).holding(side > 0.)
         };
         let (starts, next) = match step {
             Step::Comes => (
@@ -405,15 +431,16 @@ impl Village {
                 let points = vec![at, beside(side), end + out * 0.62, beside(-side)];
                 let points = [points, vec![gate.stance(leaf, shut, -side)]].concat();
                 let way = Arc::new(Way::through(points));
-                (at, Some((Step::Rounds, Course::new(way, 0., 1.))))
+                (at, Some((Step::Rounds, Course::new(way, 0., goes))))
             }
             Step::Rounds => (
                 gate.stance(leaf, shut, -side),
-                Some((Step::Shuts, arc(-side, shut, 1.))),
+                (!hurries).then(|| (Step::Shuts, arc(-side, shut, 1.))),
             ),
             Step::Shuts => (at, None),
         };
-        match next.filter(|_| at.distance(starts) < 0.12) {
+        let there = at.distance(starts) < 0.12;
+        match next.filter(|_| there) {
             Some((step, course)) => {
                 // At the end of it he has the leaf before him.
                 let (turned, face) = match step {
@@ -430,7 +457,8 @@ impl Village {
                 // Either it is done, or somebody has come in his way.
                 let done = step == Step::Shuts;
                 let_go(now, done.then_some(1.));
-                let wait = if done { 0. } else { LATER };
+                let through = done || hurries && there && step == Step::Rounds;
+                let wait = if through { 0. } else { LATER };
                 (self.all[i].goes, self.all[i].wait) = (Goes::Soon, wait);
             }
         }

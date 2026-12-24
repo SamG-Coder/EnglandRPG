@@ -62,6 +62,7 @@ fn fights(novice: &Novice, skill: f32, seconds: f32) -> Score {
         let (mut clicked, mut wounds, mut swings) = (0, 0, 0);
         let mut strong = 1.;
         let mut parries = 0;
+        let mut over = false;
         let first = 40 + 13 * seed;
         for i in 0..(seconds / STEP) as usize {
             let dt = if i == 0 { 0. } else { STEP };
@@ -117,14 +118,25 @@ fn fights(novice: &Novice, skill: f32, seconds: f32) -> Score {
             strong = now;
             if man.response.down() {
                 score.fell.push(t);
+                over = true;
                 break;
             }
             if other.response.down() || other.plea.is_some() {
                 score.won.push(t);
+                over = true;
                 break;
             }
         }
         let [man, other] = &duel.fighters;
+        if !over {
+            let far = (duel.rival.eye - eye).truncate().length();
+            let arms = [man, other].map(|man| (man.sword.held(), man.response.capacity()));
+            let on = (duel.alert.on, duel.rival.ready);
+            println!(
+                "goes on: {seed} {arms:.2?} on guard {on:?} {far:.2} m, {} swings",
+                man.swings
+            );
+        }
         score.swings += man.swings;
         score.parried += other.parries;
         score.hurt += man.response.wounds;
@@ -138,7 +150,9 @@ fn compare(novices: &[(String, Novice, f32)], seconds: f32) -> Vec<Score> {
     let mut scores = vec![];
     for some in novices.chunks(8) {
         std::thread::scope(|s| {
-            let runs = some.iter().map(|(_, novice, skill)| s.spawn(|| fights(novice, *skill, seconds)));
+            let runs = some
+                .iter()
+                .map(|(_, novice, skill)| s.spawn(|| fights(novice, *skill, seconds)));
             let runs: Vec<_> = runs.collect();
             scores.extend(runs.into_iter().map(|run| run.join().unwrap()));
         });
@@ -158,7 +172,7 @@ fn easy_score() {
         ("holds", Vec2::ZERO, 90, 170, false),
     ];
     let mut novices = vec![];
-    for skill in [0.38] {
+    for skill in [0.22] {
         for beside in [0., 0.35] {
             for (name, pull, hold, every, walks) in ways {
                 let novice = Novice {
@@ -168,7 +182,11 @@ fn easy_score() {
                     every,
                     walks,
                 };
-                novices.push((format!("skill {skill} beside {beside:.2} {name:13}"), novice, skill));
+                novices.push((
+                    format!("skill {skill} beside {beside:.2} {name:13}"),
+                    novice,
+                    skill,
+                ));
             }
         }
     }

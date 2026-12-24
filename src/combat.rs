@@ -371,7 +371,7 @@ impl Fighter {
     /// sets the pace.
     fn able(&self) -> f32 {
         let hand = self.grip * self.response.grip();
-        self.response.capacity() * hand.min(self.muscles.vigour(self.response.arm()))
+        self.response.capacity() * self.vigour * hand.min(self.muscles.vigour(self.response.arm()))
     }
 
     /// Stand, move and reach as far as this body allows. The sword arm is
@@ -476,6 +476,11 @@ impl Fighter {
                 pose: self.walk.guard(frame, hilt, pose),
                 angle: command.angle,
                 rate: self.muscles.rate(),
+                slips: if self.sword.held() {
+                    self.sword.strain()
+                } else {
+                    0.
+                },
             };
             self.muscles.mount(&command);
             self.walk

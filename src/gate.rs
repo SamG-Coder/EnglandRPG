@@ -249,6 +249,13 @@ impl Gate {
         [leaf.origin() + u * (leaf.centre.x + leaf.half.x), v]
     }
 
+    /// Points along a leaf as it stands now, from its hinge to its free end.
+    pub fn along(&self, index: usize) -> impl Iterator<Item = Vec2> {
+        let from = self.leaves[index].origin();
+        let [to, _] = self.end(index, self.shut[index]);
+        (0..=8).map(move |n| from.lerp(to, n as f32 / 8.))
+    }
+
     /// How far a leaf has to turn so that this point is where one stands who
     /// has hold of it.
     pub fn turned(&self, index: usize, side: f32, at: Vec2) -> f32 {

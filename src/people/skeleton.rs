@@ -118,8 +118,10 @@ impl Frame {
     pub(crate) fn close(&mut self, pose: &[Rigid; JOINTS]) {
         let hand = limb(0) + HAND;
         let [to, from] = [self.joints[hand], pose[hand].undo()];
-        for i in finger(0, 0)..finger(1, 0) {
-            self.joints[i] = to.then(from.then(pose[i]));
+        let fingers = finger(0, 0)..finger(1, 0);
+        let held = &pose[fingers.clone()];
+        for (joint, held) in self.joints[fingers].iter_mut().zip(held) {
+            *joint = to.then(from.then(*held));
         }
     }
 
