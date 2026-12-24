@@ -170,6 +170,7 @@ mod tests {
             places: (0..ROWS * wide).map(place).collect(),
             mass: 0.2,
             bend: 0.,
+            covers: [false; 2],
         }
     }
 

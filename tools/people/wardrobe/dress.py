@@ -9,13 +9,33 @@ import math
 import cover
 import numpy as np
 
-from . import aketon, aventail, boot, cote, girdle, hood, hose, kirtle, last, links, mail, shirt
+from . import (
+    aketon,
+    aventail,
+    boot,
+    cote,
+    cotehardie,
+    gilt,
+    girdle,
+    hipbelt,
+    hood,
+    hose,
+    kirtle,
+    last,
+    links,
+    mail,
+    mantle,
+    shirt,
+    textile,
+)
 from .fit import vertices
 from .hang import Man
 
 SIDES = {"right": -1, "left": 1}
 #: Degrees that the arms stand off for the padding and the mail on both sides.
 ARMOUR = 12.0
+#: The same for the padded silk of a nobleman.
+TIGHT = 6.4
 CHOICES = (
     "hose",
     "hose-right",
@@ -40,6 +60,12 @@ CHOICES = (
     "russet-kirtle",
     "grey-kirtle",
     "madder-kirtle",
+    "parted-hose",
+    "pointed-shoes",
+    "cotehardie",
+    "hip-belt",
+    "dagged-hood",
+    "mantle",
 )
 
 
@@ -69,9 +95,10 @@ def hooded(wear):
 
 def spread(wear):
     """Upper layers require room to fit the sleeves and hem."""
-    if "grey-hose" in wear and {"hose", "hose-right", "hose-left"}.intersection(wear):
+    whole = {"grey-hose", "parted-hose"}.intersection(wear)
+    if len(whole) > 1 or whole and {"hose", "hose-right", "hose-left"}.intersection(wear):
         raise ValueError("Choose one pair of hose")
-    if "waxed-boots" in wear and "boots" in wear:
+    if len({"boots", "waxed-boots", "pointed-shoes"}.intersection(wear)) > 1:
         raise ValueError("Choose one pair of boots")
     if gown(wear):
         return 5.6
@@ -88,6 +115,12 @@ def spread(wear):
         if cloth or "shirt" in wear:
             raise ValueError("The aketon hides the shirt and does not fit over a cote")
         return ARMOUR
+    if {"hip-belt", "dagged-hood", "mantle"}.intersection(wear) and "cotehardie" not in wear:
+        raise ValueError("The hip belt, the dagged hood and the mantle are fitted over the cotehardie")
+    if "cotehardie" in wear:
+        if cloth or "shirt" in wear:
+            raise ValueError("The cotehardie hides the shirt and does not fit over a cote")
+        return TIGHT
     if cloth:
         return 5.6
     return 3.15 if "shirt" in wear else 0.0
@@ -124,9 +157,14 @@ def fit(folder, items, skin, delta, wear, inset=(0.0, 0.0)):
         if grey or "hose" in wear or f"hose-{side}" in wear:
             items.append(hose.make(folder, skin, linen, sign, delta, grey=grey))
             leg[side] = items[-1]
+        elif "parted-hose" in wear:
+            dye = hose.SCARLET if side == "right" else hose.AZURE
+            items.append(hose.make(folder, skin, linen, sign, delta, dye, fine=True))
+            leg[side] = items[-1]
     footwear = None
-    if "boots" in wear or "waxed-boots" in wear:
-        footwear = shod(folder, items, leg, skin, waxed="waxed-boots" in wear)
+    if {"boots", "waxed-boots", "pointed-shoes"}.intersection(wear):
+        how = dict(waxed="waxed-boots" in wear, pointed="pointed-shoes" in wear)
+        footwear = shod(folder, items, leg, skin, **how)
     if gown(wear):
         # The linen cover is her outside from the neck to the knee.
         bare = naked(folder, items[0])
@@ -138,12 +176,14 @@ def fit(folder, items, skin, delta, wear, inset=(0.0, 0.0)):
         items.extend(kirtle.make(folder, man, gown(wear)))
         return footwear
     cloth = woollen(wear)
-    if "shirt" in wear or cloth or "aketon" in wear:
+    if {"shirt", "aketon", "cotehardie"}.intersection(wear) or cloth:
         under = [linen, *(vertices(folder, item) for item in leg.values())]
         bare = naked(folder, items[0])
         man = Man(*bare, under, delta, math.radians(spread(wear)))
         if "aketon" in wear:
             armour(folder, items, man, bare, under, wear)
+        elif "cotehardie" in wear:
+            noble(folder, items, man, bare, leg.values(), wear)
         elif cloth:
             belt = dict(belted="girdle" in wear, pursed="purse" in wear)
             worn, outside, motion = cote.make(folder, man, **belt, cloth=cloth)
@@ -176,11 +216,57 @@ def armour(folder, items, man, bare, legs, wear):
         items.extend((item, dict(helm, covers=items[0]["asset"])))
 
 
-def shod(folder, items, leg, skin, *, waxed=False):
+def noble(folder, items, man, bare, legs, wear):
+    """The padded silk coat and what a nobleman wears over it.
+
+    The hood lies on the mantle, but it moves with the coat. So it is hung last
+    and stands before the mantle in the list."""
+    item, outer, motion = cotehardie.make(folder, man)
+    items.append(item)
+    coat = [outer.list(k) for k in (outer.point, outer.normal)]
+    studs = gilded(folder, item)
+    below = [coat]
+    if "hip-belt" in wear:
+        item, strap = hipbelt.make(folder, outer, motion, man.h)
+        items.append(item)
+        below.append([k.reshape(-1, 3) for k in strap])
+    wool, fine = hose.FINE, None
+    if not (folder / f"{wool}.maps").exists():
+        textile.wool(folder / f"{wool}.maps", 1367)
+    if "mantle" in wear:
+        hand = bare[0][:, 2] < 860.0 + 0.5 * man.h
+        hand &= (np.abs(bare[0][:, 0]) > 190.0) & (bare[0][:, 2] > 640.0)
+        below.append([k[hand] for k in bare])
+        below.extend(facing(folder, item) for item in legs)
+        fine = mantle.Mantle(man, [np.concatenate(k) for k in zip(*below, strict=True)])
+    if "dagged-hood" in wear:
+        over = hood.buttoned(coat, studs)
+        if fine:
+            over = hood.over(over, fine.outside())
+        dyes = hose.SCARLET, hose.AZURE
+        items.append(hood.noble(folder, over, bare, motion, man.h, *dyes, wool, fine is not None))
+    if fine:
+        items.append(fine.write(folder, wool))
+
+
+def gilded(folder, item):
+    """Points on the buttons of a coat down its front."""
+    v = np.fromfile(folder / (item["asset"] + ".bin"), "<f4", 16 * item["vertices"]).reshape(-1, 16)
+    p = v[v[:, 7] > gilt.SHINE - 0.1, :3].astype(float) * 1000.0
+    return p[(np.abs(p[:, 0]) < 90.0) & (p[:, 1] < 0.0)]
+
+
+def facing(folder, item):
+    """Points and directions of a piece that is already made."""
+    v = np.fromfile(folder / (item["asset"] + ".bin"), "<f4", 16 * item["vertices"]).reshape(-1, 16)
+    return v[:, :3].astype(float) * 1000.0, v[:, 4:7].astype(float)
+
+
+def shod(folder, items, leg, skin, **how):
     soles = []
     for side, sign in SIDES.items():
         under = vertices(folder, leg[side]) if side in leg else np.empty((0, 3))
-        item = boot.make(folder, skin, under, sign, waxed=waxed)
+        item = boot.make(folder, skin, under, sign, **how)
         items.append(item)
         foot = vertices(folder, item)
         soles.append(foot[foot[:, 2] < last.BOTTOM + 3.0])
