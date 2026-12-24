@@ -26,6 +26,7 @@ mod eat;
 mod fight;
 mod folk;
 mod hands;
+mod herbs;
 mod home;
 mod horses;
 mod hours;
@@ -301,6 +302,7 @@ struct Systems {
     service: service::Service,
     law: law::Law,
     horses: horses::Horses,
+    herbs: herbs::Herbs,
     labour: labour::Labour,
     wood: wood::Wood,
     watching: watching::Watching,
@@ -308,7 +310,7 @@ struct Systems {
 }
 
 impl Systems {
-    fn all(&self) -> [&dyn System; 19] {
+    fn all(&self) -> [&dyn System; 20] {
         [
             &self.folk,
             &self.fight,
@@ -325,6 +327,7 @@ impl Systems {
             &self.service,
             &self.law,
             &self.horses,
+            &self.herbs,
             &self.labour,
             &self.wood,
             &self.watching,
@@ -332,7 +335,7 @@ impl Systems {
         ]
     }
 
-    fn all_mut(&mut self) -> [&mut dyn System; 19] {
+    fn all_mut(&mut self) -> [&mut dyn System; 20] {
         [
             &mut self.folk,
             &mut self.fight,
@@ -349,6 +352,7 @@ impl Systems {
             &mut self.service,
             &mut self.law,
             &mut self.horses,
+            &mut self.herbs,
             &mut self.labour,
             &mut self.wood,
             &mut self.watching,
@@ -527,6 +531,7 @@ impl Living {
         self.systems.wood.settle(walks.first().cloned(), floor);
         self.systems.watching.settle(walks.clone(), floor);
         self.systems.watching.hang(scene);
+        self.systems.herbs.settle(walks.clone(), scene, floor);
         (self.systems.folk).settle(walks, &self.cast, self.parish.now, floor)
     }
 
@@ -817,13 +822,15 @@ impl Living {
     pub fn way(&self) -> Option<Way> {
         let it = &self.systems;
         let own = it.torch.way().or(it.rest.way()).or(it.labour.way());
-        own.or(it.wood.way()).or(it.watching.way())
+        let own = own.or(it.wood.way()).or(it.watching.way());
+        own.or(it.herbs.way())
     }
 
     /// How far his body is from where he would stand. The lens goes with it.
     pub fn aside(&self) -> Vec3 {
         let it = &self.systems;
-        it.rest.aside() + it.labour.aside() + it.wood.aside() + it.doom.aside()
+        let work = it.labour.aside() + it.wood.aside() + it.herbs.aside();
+        it.rest.aside() + work + it.doom.aside()
     }
 
     /// What X does now, for the foot of the picture.

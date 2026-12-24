@@ -59,7 +59,7 @@ fn places() -> (Value, Vec<Spot>) {
     (list, found)
 }
 
-fn scene() -> Scene {
+pub(crate) fn scene() -> Scene {
     let file = |key: &str, other: &str| env::var_os(key).map_or(other.into(), PathBuf::from);
     let village = file("ENGLANDRPG_SITE", "out/holding/village.json");
     let yard = file("ENGLANDRPG_YARD", "out/yard/yard.json");

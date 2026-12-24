@@ -13,6 +13,7 @@ mod deeds;
 mod fight;
 mod folk;
 mod healing;
+mod herbs;
 mod horses;
 mod keep;
 mod lying;
@@ -42,6 +43,7 @@ pub use deeds::{
 pub use fight::{Did, Fight, News};
 pub use folk::{Act, Errand, Folk, Person, Stand};
 pub use healing::{Hurt, LIMBS, Limb};
+pub use herbs::{Herbs, PEGS, Plant};
 pub use horses::{Horse, Left, Stands};
 pub use keep::{hold, let_go};
 pub use lying::Lying;
@@ -142,6 +144,8 @@ pub struct Parish {
     /// What he has cut of the hazel, by the name of the stool.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub stools: BTreeMap<String, wood::Stool>,
+    #[serde(default)]
+    pub herbs: Herbs,
     /// When he has last done each work and was paid for it.
     #[serde(default)]
     pub worked: BTreeMap<String, Moment>,
@@ -243,6 +247,7 @@ impl Parish {
             chests: BTreeMap::new(),
             lying: vec![],
             stools: BTreeMap::new(),
+            herbs: Herbs::default(),
             worked: BTreeMap::new(),
             service: Service::default(),
             beat: Beat::default(),
@@ -283,6 +288,8 @@ impl Parish {
         self.man.body.pass(seconds, asleep);
         self.heals(before, seconds > UNSEEN, asleep);
         self.supply(before);
+        self.carts(before);
+        self.wither(seconds);
         self.serves_on();
         if seconds > UNSEEN {
             // He has washed.
@@ -300,6 +307,7 @@ impl Parish {
         let man = self.man.things().map(|(_, thing)| thing);
         man.chain(chests)
             .chain(self.lying.iter().map(|it| &it.thing))
+            .chain(self.herbs.hung.values().map(|it| &it.thing))
             .chain(self.lights.values())
             .chain(&self.man.beasts)
             .chain(self.swords.values())
@@ -330,6 +338,7 @@ impl Parish {
                     .flat_map(|p| p.at.into_iter().chain(p.faces))
                     .all(f32::is_finite)
                 && man.skills.is_sound()
+                && self.herbs.is_sound()
                 && self.horses_are_sound(kinds)
                 && self.wood_is_sound()
                 && self.wounds_are_sound()

@@ -1,0 +1,16 @@
+[
+  { "id": "yarrow", "name": "Fresh yarrow", "sort": "herb", "price": [0, 1], "kilograms": 0.12, "basis": "C, nobody has written down what a bunch of common herbs cost. R for the weight" },
+  { "id": "yarrow-dry", "name": "Dried yarrow", "sort": "herb", "price": [2, 3], "kilograms": 0.03, "basis": "C, a day at the bellows brings eight farthings. R for the weight" },
+  { "id": "strange-yarrow", "name": "Fresh plant with flat white heads", "sort": "herb", "price": [0, 1], "kilograms": 0.12, "basis": "C, as the yarrow" },
+  { "id": "strange-yarrow-dry", "name": "Dried plant with flat white heads", "sort": "herb", "price": [2, 3], "kilograms": 0.03, "basis": "C, as the yarrow" },
+  { "id": "waybread", "name": "Fresh waybread", "sort": "herb", "price": [0, 1], "kilograms": 0.15, "basis": "C, as the yarrow" },
+  { "id": "waybread-dry", "name": "Dried waybread", "sort": "herb", "price": [2, 3], "kilograms": 0.03, "basis": "C, as the yarrow" },
+  { "id": "strange-waybread", "name": "Fresh broad ribbed leaves", "sort": "herb", "price": [0, 1], "kilograms": 0.15, "basis": "C, as the yarrow" },
+  { "id": "strange-waybread-dry", "name": "Dried broad ribbed leaves", "sort": "herb", "price": [2, 3], "kilograms": 0.03, "basis": "C, as the yarrow" },
+  { "id": "mugwort", "name": "Fresh mugwort", "sort": "herb", "price": [0, 1], "kilograms": 0.2, "basis": "C, as the yarrow" },
+  { "id": "mugwort-dry", "name": "Dried mugwort", "sort": "herb", "price": [2, 3], "kilograms": 0.05, "basis": "C, as the yarrow" },
+  { "id": "strange-mugwort", "name": "Fresh plant with red stems", "sort": "herb", "price": [0, 1], "kilograms": 0.2, "basis": "C, as the yarrow" },
+  { "id": "strange-mugwort-dry", "name": "Dried plant with red stems", "sort": "herb", "price": [2, 3], "kilograms": 0.05, "basis": "C, as the yarrow" },
+  { "id": "elderberries", "name": "Elderberries", "sort": "herb", "price": [1, 1], "kilograms": 0.08, "basis": "C, as the yarrow. R for the weight of one head" },
+  { "id": "sloes", "name": "Sloes", "sort": "herb", "price": [1, 1], "kilograms": 0.03, "basis": "C, as the yarrow. R for the weight of a small handful" }
+]

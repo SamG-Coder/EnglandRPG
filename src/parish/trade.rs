@@ -3,7 +3,7 @@
 //! he earns goes into it, and what comes back comes on a day and is paid for
 //! (`assets/life/stock.json`).
 use super::{
-    At, Basis, Date, Days, Debt, Kind, Kinds, Lying, Moment, Parish, Rounds, Sort, Thing,
+    At, Basis, Date, Days, Debt, Kind, Kinds, Lying, Moment, Parish, Plant, Rounds, Sort, Thing,
     debt::{HE, Terms},
     money::Purse,
     things::{heap, one_of},
@@ -141,6 +141,18 @@ struct Fuel {
     _basis: Basis,
 }
 
+/// The dry herbs that somebody takes to a market outside the parish: on which
+/// day, how many of a kind at the most, and what each of them brings him there.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Load {
+    on: Weekday,
+    up_to: u32,
+    brings: u32,
+    #[serde(rename = "basis")]
+    _basis: Basis,
+}
+
 /// Somebody with a chest.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -172,6 +184,8 @@ pub struct House {
     #[serde(default)]
     comes: Vec<Supply>,
     fuel: Option<Fuel>,
+    /// What he takes to the market.
+    herbs: Option<Load>,
     #[serde(rename = "basis")]
     _basis: Basis,
 }
@@ -313,6 +327,10 @@ pub enum No {
     Whole,
     /// He has no room for more of it.
     Enough,
+    /// It has to be dry first.
+    Fresh,
+    /// He has as much of it as he can sell on this day of the week.
+    Later(usize),
 }
 
 /// One thing, or a heap, that could change hands.
@@ -445,12 +463,15 @@ impl Visit {
             let gives = if wood { full } else { full.min(range[0]) };
             let deals = self.house.buys.contains(&kind.sort) || wood && self.house.fuel.is_some();
             let price = back.or(Some(gives).filter(|gives| deals && *gives > 0));
+            let load = self.house.herbs.as_ref().filter(|_| back.is_none());
             let no = if thing.whose.is_some() {
                 Some(No::Theirs)
             } else if kind.meal.is_some() && thing.worn > 0. {
                 Some(No::Bitten)
             } else if wood && parish.has_wood(self.house) {
                 Some(No::Enough)
+            } else if let Some(no) = load.and_then(|it| self.refuses(it, thing, parish)) {
+                Some(no)
             } else {
                 match price {
                     None => Some(No::Strange),
@@ -479,6 +500,19 @@ impl Visit {
         };
         let herd = parish.man.herd();
         parish.man.loose().chain(herd).filter_map(line).collect()
+    }
+
+    /// Why he does not take these herbs for the market.
+    fn refuses(&self, load: &Load, thing: &Thing, parish: &Parish) -> Option<No> {
+        let (plant, dry) = Plant::of(thing)?;
+        let same = |it: &&Thing| Plant::of(it).is_some_and(|it| it.0.id == plant.id);
+        let has = self.chest(parish).into_iter().flat_map(|it| &it.things);
+        let has: u32 = has.filter(same).map(|it| it.count).sum();
+        if plant.hangs() && !dry {
+            Some(No::Fresh)
+        } else {
+            (has >= load.up_to).then_some(No::Later(load.on as usize))
+        }
     }
 
     /// What he could have repaired. It costs as much as the thing is worth
@@ -808,6 +842,26 @@ impl Parish {
         (came, paid)
     }
 
+    /// The herbs that somebody has bought for the market since this moment
+    /// are sold there on its day.
+    pub(super) fn carts(&mut self, since: Moment) {
+        let (now, today) = (self.now, Moment::at(self.now.date(), BROUGHT));
+        for house in &MARKET.houses {
+            let (Some(load), Some(chest)) = (&house.herbs, self.chests.get_mut(&house.who)) else {
+                continue;
+            };
+            let goes = (0..=now.day_number() - since.day_number()).any(|back| {
+                let then = today.after(-(back as f64) * super::DAY);
+                then.weekday() == load.on as usize && since < then && then <= now
+            });
+            if goes {
+                let herbs = chest.things.extract_if(.., |it| Plant::of(it).is_some());
+                let sold: u32 = herbs.map(|it| it.count).sum();
+                chest.purse.add(Purse::of(sold * load.brings));
+            }
+        }
+    }
+
     /// Seconds until somebody has worked for so many, by daylight and in his
     /// own hours. Nothing if he cannot finish it today.
     pub fn finishes(&self, who: &str, work: f64) -> Option<f64> {
@@ -1028,6 +1082,60 @@ mod tests {
         }
         assert_eq!((it.man.purse.sum(), it.overdue().count()), (2, 0));
         assert!(self::visit("joan").wares(&it, &kinds)[0].no.is_none());
+    }
+
+    #[test]
+    fn the_carter_takes_dry_herbs_to_the_market_and_never_too_many() {
+        // On a Wednesday evening.
+        let (mut it, kinds) = parish(6, 19.);
+        it.man.purse = Purse::of(0);
+        let heap = |kind: &str, count, worn| Thing {
+            count,
+            worn,
+            ..Thing::new(kind)
+        };
+        it.man.pack = vec![
+            heap("yarrow-dry", 5, 0.2),
+            heap("strange-mugwort-dry", 1, 0.8),
+            heap("yarrow", 1, 0.2),
+            heap("sloes", 1, 0.),
+        ];
+        let mut visit = visit("john-carter");
+        let offers = |it: &Parish, visit: &Visit| {
+            let offers = visit.offers(it, &kinds);
+            let all = offers.iter().map(|line| (line.price, line.no));
+            all.collect::<Vec<_>>()
+        };
+        // A poor bunch brings less, and a fresh one nothing.
+        let first = [
+            (Some(2), None),
+            (Some(1), None),
+            (None, Some(No::Fresh)),
+            (Some(1), None),
+        ];
+        assert_eq!(offers(&it, &visit), first);
+        for _ in 0..4 {
+            assert!(visit.sell(&mut it, &kinds, 0));
+        }
+        // He knows that the one without a name is the same.
+        let enough = (None, Some(No::Later(5)));
+        it.man.pack.push(heap("strange-yarrow-dry", 1, 0.2));
+        let left = offers(&it, &visit);
+        assert_eq!([left[0], left[4]], [enough; 2]);
+        assert!(!visit.sell(&mut it, &kinds, 0) && visit.sell(&mut it, &kinds, 1));
+        assert_eq!(it.man.purse.sum(), 9);
+        let has = |it: &Parish| {
+            let chest = &it.chests["john-carter"];
+            let herbs = chest.things.iter().filter(|it| Plant::of(it).is_some());
+            (herbs.map(|it| it.count).sum::<u32>(), chest.purse.sum())
+        };
+        assert_eq!(has(&it), (5, 87));
+        // They are still there on Friday, and gone after Saturday morning.
+        it.pass(2. * super::super::DAY, false);
+        assert_eq!(has(&it), (5, 87));
+        it.pass(super::super::DAY, false);
+        assert_eq!(has(&it), (0, 102));
+        assert_eq!(offers(&it, &visit)[0], (Some(2), None));
     }
 
     #[test]

@@ -12,6 +12,7 @@ use glam::Mat4;
 use rest::Approach;
 use smithy::{ANVIL, Event, GRIPS, HEARTH, HINGES, Post, SHELTER, SMITH, Sight, Smithy, TUB, Who};
 use std::sync::Arc;
+pub(super) use strokes::sways;
 
 mod bench;
 mod coal;

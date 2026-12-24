@@ -153,6 +153,7 @@ pub(super) fn state(thing: &Thing, kind: &Kind) -> &'static str {
         (Sort::Wood, ..0.45) => "Fairly bound.",
         (Sort::Wood, _) => "Loosely bound.",
         (Sort::Horse, _) => Horse::of(&kind.id).map_or("", |it| &it.told),
+        (Sort::Herb, worn) => herbs::state(thing, worn),
         _ if kind.price[1] == 0 => "Worthless.",
         (_, ..0.1) => "In good repair.",
         (_, ..0.4) => "In fair repair.",

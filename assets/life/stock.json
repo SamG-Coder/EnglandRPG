@@ -62,7 +62,8 @@
         { "kind": "brown" },
         { "kind": "long", "worn": 0.3, "from": "1368-09-13", "told": "I lent a soldier three shillings on it. He never came back for it." }
       ],
-      "buys": ["horse"],
+      "buys": ["horse", "herb"],
+      "herbs": { "on": "saturday", "up_to": 4, "brings": 3, "basis": "C. A market at Malton is known from 1283, but its day only from later times, when it was a Saturday (Victoria County History, North Riding 1). The sum and the number are a guess." },
       "basis": "C. He has three horses and the only good cart, and owes for their stalls since June (assets/story/residents.json). So one of them is for sale. The two shillings in his chest are a guess. A soldier back from Spain had left him the long sword in Malton as a pledge for three shillings (docs/history/long-sword.md). On his second market day there, Tuesday the 12th, he has waited long enough and takes it home. R for these days, because only later ones are known. He wants that money back himself, so nobody gets time to pay for the sword."
     },
     {

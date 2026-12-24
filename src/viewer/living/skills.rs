@@ -21,9 +21,9 @@ fn strokes(parish: &Parish) -> String {
     }
 }
 
-/// Those that he can learn. Nobody can pick herbs yet.
+/// Those that he can learn.
 fn known() -> impl Iterator<Item = &'static About> {
-    Skill::all().iter().filter(|it| it.id != Skill::Herbs)
+    Skill::all().iter()
 }
 
 impl Living {

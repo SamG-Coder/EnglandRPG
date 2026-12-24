@@ -12,6 +12,7 @@ use crate::{
 };
 use legend::kept;
 use pack::{PEOPLE, Person, both_hands, heap, place, state, the};
+use service::DAYS;
 
 /// Metres at which he can talk to somebody.
 const REACH: f32 = 2.2;
@@ -263,6 +264,8 @@ fn refusal(no: No, he: &str, price: Option<u32>, buys: bool, owner: Option<&str>
         No::Bitten => format!("{he} does not want what is left of it."),
         No::Whole => "There is nothing to mend.".into(),
         No::Enough => format!("{he} has as much wood as there is room for."),
+        No::Fresh => format!("{he} takes it when it is dry."),
+        No::Later(day) => format!("{he} has enough of it until {}.", DAYS[day]),
     }
 }
 
