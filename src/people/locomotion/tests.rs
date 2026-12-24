@@ -2,6 +2,7 @@ use super::*;
 use crate::people::tests::crowding;
 
 mod angles;
+mod turns;
 
 fn level() -> Walk {
     let mut walk = super::super::tests::level(0.0146);

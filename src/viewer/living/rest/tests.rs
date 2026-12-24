@@ -92,6 +92,12 @@ impl Stage {
     }
 }
 
+/// He is somewhere else at once.
+fn cutting(stage: &mut Stage) {
+    stage.player = Player::standing(Arc::new(level(0.)), stage.control);
+    stage.draw(0.);
+}
+
 fn stool(seat: &Seat) -> bool {
     seat.bed.is_none()
 }
@@ -121,6 +127,51 @@ fn he_goes_to_a_stool_sits_down_and_gets_up_again() {
     assert!(!stage.living.parish.man.aside);
     let feet = stage.control.eye.truncate();
     assert!(feet.distance(seat.feet.into()) < 0.005);
+}
+
+#[test]
+fn he_does_not_stand_about_before_he_sits_down() {
+    // He comes from ahead of the stool and from beside it.
+    for (side, ahead) in [(0.4, 0.7), (-0.9, 0.3), (0., 0.9), (0.9, -0.2)] {
+        let (mut stage, seat) = Stage::new(stool);
+        let (feet, front) = (Vec2::from(seat.feet), Vec2::from(seat.front));
+        let at = feet + ahead * front + side * front.perp();
+        let to = Vec3::from(seat.at) - at.extend(0.);
+        stage.control = chase::control(stage.floor.step(at.extend(0.), Vec3::ZERO), to);
+        cutting(&mut stage);
+        assert!(stage.press(K::KeyX));
+        const HZ: f32 = 120.;
+        let (mut time, mut arrived, mut faced, mut stood) = (0., 0., 0., 0.);
+        let mut feet_were = stage.frame.as_ref().unwrap().foot_centres();
+        while stage.rest().body.down.at < 0.02 {
+            stage.draw(1. / HZ);
+            time += 1. / HZ;
+            let frame = stage.frame.as_ref().unwrap();
+            if stage.control.eye.truncate().distance(feet) > 0.04 {
+                arrived = time;
+            }
+            let ahead = (frame.facing.unwrap() * Vec3::NEG_Y).truncate();
+            if ahead.angle_to(front).abs() > 16f32.to_radians() {
+                faced = time;
+            }
+            let now = frame.foot_centres();
+            if (0..2).any(|i| now[i].distance(feet_were[i]) > 0.02 / HZ) {
+                stood = time;
+            }
+            feet_were = now;
+            assert!(time < 12.);
+        }
+        println!(
+            "from {side} {ahead}: there {arrived:.2}, turned {faced:.2}, feet still {stood:.2}, \
+             sits {time:.2}"
+        );
+        assert!(time - faced.max(arrived) < 0.4, "he stands about");
+        // He still gets to the place itself, and turns all the way.
+        stage.until(HZ, |s| s.rest().body.down.at >= 1.);
+        assert!(stage.control.eye.truncate().distance(feet) < 0.002);
+        let facing = stage.frame.as_ref().unwrap().facing.unwrap();
+        assert!((facing * Vec3::NEG_Y).truncate().dot(front) > 0.9999);
+    }
 }
 
 #[test]
