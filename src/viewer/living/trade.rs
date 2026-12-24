@@ -11,7 +11,7 @@ use crate::{
     people::joint,
 };
 use legend::kept;
-use pack::{PEOPLE, Person, heap, place, state, the};
+use pack::{PEOPLE, Person, both_hands, heap, place, state, the};
 
 /// Metres at which he can talk to somebody.
 const REACH: f32 = 2.2;
@@ -292,6 +292,7 @@ fn why(it: Option<Why>, both: Both, buys: bool) -> String {
             he.to_lowercase()
         ),
         Some(Why::Season(text) | Why::Trust(text)) => text.into(),
+        Some(Why::Told(text)) => format!("\"{text}\""),
         Some(Why::Off) => format!("{he} takes it off what you owe {him}."),
         Some(Why::Work) => format!(
             "{} gives time only to those who work for {}.",
@@ -336,7 +337,10 @@ fn row<T>(it: &Line<T>, both: Both, buys: bool, place: &'static str) -> PackRow 
             format!("{} Saddle and bridle go with {}.", horse.told, horse.him)
         }
         Some(horse) => horse.told.clone(),
-        None => format!("{} {weight:.2} kg.", state(it.thing, kind)),
+        None => {
+            let state = state(it.thing, kind);
+            format!("{state} {weight:.2} kg.{}", both_hands(kind))
+        }
     };
     let why = it.price.map(|_| why(it.why, both, buys));
     PackRow {
@@ -533,12 +537,16 @@ mod tests {
 
     /// He stands before the smith on this day of September.
     fn smithy(day: i64, hour: f64) -> Living {
-        let men = ["william", "nicholas"].map(str::to_owned);
+        before("nicholas", day, hour)
+    }
+
+    fn before(who: &str, day: i64, hour: f64) -> Living {
+        let men = ["william", who].map(str::to_owned);
         let mut it = Living::new(men.to_vec(), &["short-linen".into()], None).unwrap();
         let (year, month) = (1368, 9);
         it.parish.now = Moment::at(Date { year, month, day }, hour);
         it.parish.man.sword = None;
-        let house = traders().find(|house| house.who == "nicholas").unwrap();
+        let house = traders().find(|house| house.who == who).unwrap();
         it.systems.trade.with = Some(With {
             frame: 1,
             visit: Visit::new(house),
@@ -757,6 +765,24 @@ mod tests {
                 let line = "Nicholas Smyth gives you the sword from Castile back";
                 assert_eq!(hears(&mut it), line);
             }
+        }
+    }
+
+    #[test]
+    fn the_carter_says_how_he_came_by_the_long_sword() {
+        let page = |day: i64| {
+            let (who, rows) = before("john-carter", day, 9.).deals(Shelf::Buy);
+            assert_eq!(who, "JOHN CARTER");
+            rows.into_iter().find(|row| row.name == "The long sword")
+        };
+        assert!(page(12).is_none());
+        let row = page(13).unwrap();
+        assert_eq!(row.amount, "3s 6d");
+        let [what, told, _] = row.notes;
+        assert_eq!(what, "In fair repair. 1.52 kg. It wants both hands.");
+        assert!(told.starts_with("\"I lent a soldier three shillings on it."));
+        for note in row.notes {
+            assert!(width(note, 17.).is_none_or(|long| long < 482.), "{note}");
         }
     }
 

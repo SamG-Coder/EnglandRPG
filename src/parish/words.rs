@@ -50,6 +50,13 @@ pub fn has(case: &str, who: &str) -> bool {
     (BOOK.lines.get(case)).is_some_and(|it| it.contains_key(who) || it.contains_key(ANYBODY))
 }
 
+/// The case for a thing of this kind, such as "long for sale", if he has
+/// something to say about that.
+pub fn about(kind: &str, how: &str, who: &str) -> Option<&'static str> {
+    let (case, lists) = BOOK.lines.get_key_value(&format!("{kind} {how}"))?;
+    lists.contains_key(who).then_some(case)
+}
+
 /// Everything that he could say in this case.
 #[cfg(test)]
 pub(crate) fn all(case: &str, who: &str) -> Vec<&'static str> {
@@ -141,12 +148,12 @@ mod tests {
         let mut words = Words::default();
         let mut last = BTreeMap::new();
         for (case, lists) in &BOOK.lines {
-            let all: usize = lists.values().map(Vec::len).sum();
             for who in lists.keys().filter(|who| *who != ANYBODY) {
+                let all = super::all(case, who).len();
                 let holes = [
                     "to", "at", "until", "who", "he", "him", "feast", "thing", "owner",
                 ];
-                for _ in 0..all {
+                for _ in 0..2 * all {
                     let Some(line) = words.say(case, who, now(), &holes.map(|it| (it, "x"))) else {
                         assert!(all == 1, "{who} has nothing to say: {case}");
                         continue;
@@ -226,6 +233,23 @@ mod tests {
             };
             assert!(Rounds::all().places.iter().any(known), "where is {name}?");
         }
+    }
+
+    #[test]
+    fn a_line_about_a_thing_names_one_that_there_is() {
+        let kinds = super::super::Kinds::read().unwrap();
+        let mut all = 0;
+        for how in ["for sale", "at his side"] {
+            for kind in BOOK.lines.keys().filter_map(|case| case.strip_suffix(how)) {
+                let kind = kind.trim_end();
+                assert!(kinds.get(kind).is_some(), "there is no {kind}");
+                all += 1;
+            }
+        }
+        assert!(all > 1);
+        assert_eq!(about("long", "for sale", "nicholas"), Some("long for sale"));
+        assert_eq!(about("long", "for sale", "maud"), None);
+        assert_eq!(about("loaf", "for sale", "nicholas"), None);
     }
 
     #[test]

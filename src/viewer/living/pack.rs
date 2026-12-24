@@ -7,6 +7,7 @@
 use super::*;
 pub(super) use crate::parish::{PEOPLE, Somebody as Person};
 use crate::{
+    combat::Make,
     menu::{Action, Geometry, PACK_ROWS, PackRow, PackView, Page, Panel, Shelf, Stock},
     parish::{At, Horse, Kind, Man, Slot, Sort, Thing, money},
     people::{Walk, joint},
@@ -150,12 +151,18 @@ pub(super) fn state(thing: &Thing, kind: &Kind) -> &'static str {
     }
 }
 
-/// Its state and whose it is.
+/// What has to be known of a sword before he girds it on.
+pub(super) fn both_hands(kind: &Kind) -> &'static str {
+    let left = Make::of(&kind.id).and_then(|make| make.left);
+    left.map_or("", |_| " It wants both hands.")
+}
+
+/// Its state and whose it is. A line has no room for more than that.
 pub(super) fn note(thing: &Thing, kind: &Kind) -> String {
     let state = state(thing, kind);
     match &thing.whose {
         Some(id) => format!("{state} It belongs to {}.", owner(id)),
-        None => state.into(),
+        None => format!("{state}{}", both_hands(kind)),
     }
 }
 

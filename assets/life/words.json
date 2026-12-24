@@ -1,5 +1,5 @@
 {
-  "about": "What people say when somebody speaks to them or is in their way. Each case has lines for anybody, and some people have their own in their own manner, as assets/story/residents.json tells it. A hole in braces is filled when the line is said, and a line whose hole stays empty is left out. {who} is somebody else, {he} and {him} stand for that one, {at} is where he is and {until} for how long. {to} is where the speaker goes himself. A capital letter in a hole gives one in the line. A place has two names: where somebody goes, and where he is. A case has the name of a place, of what is done there or of what has happened. All of it is C.",
+  "about": "What people say when somebody speaks to them or is in their way. Each case has lines for anybody, and some people have their own in their own manner, as assets/story/residents.json tells it. A hole in braces is filled when the line is said, and a line whose hole stays empty is left out. {who} is somebody else, {he} and {him} stand for that one, {at} is where he is and {until} for how long. {to} is where the speaker goes himself. A capital letter in a hole gives one in the line. A place has two names: where somebody goes, and where he is. A case has the name of a place, of what is done there or of what has happened. One about a thing begins with its kind and goes on with where it is, such as long for sale. All of it is C.",
   "places": {
     "bed": ["home to bed", "at home in bed"],
     "table": ["home to eat", "at home, eating"],
@@ -415,6 +415,23 @@
       "nicholas": [
         "The hilt at your side is loose. I hear it when you walk. Bring it to me by day.",
         "That edge has nicks. I could see to it, for a few pence."
+      ]
+    },
+    "long for sale": {
+      "john-carter": [
+        "A soldier home from Spain left that long sword with me in Malton. He never came back for it.",
+        "That long sword wants both hands, and I need one of mine for the horses."
+      ],
+      "nicholas": [
+        "The steel of Carter's long sword is good. I offered him three shillings, and he wants more."
+      ],
+      "alan": [
+        "Have you seen the long sword that Carter wants to sell? I would have to reap ten days for it."
+      ]
+    },
+    "long at his side": {
+      "henry-rogerson": [
+        "That is a sword for war, Will. As constable I ask you to leave it in its scabbard here."
       ]
     },
     "where": {

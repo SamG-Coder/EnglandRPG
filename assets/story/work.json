@@ -616,10 +616,10 @@
       "price_farthings": [20, 36],
       "low_means": "as it hangs there",
       "high_means": "straightened, with a new grip and an edge",
-      "mass_kg": 0.8,
+      "mass_kg": 0.802,
       "length_m": 0.745,
-      "balance_m": 0.097,
-      "parts": [["blade", 0.44, 0.235], ["cross", 0.09, 0.0], ["grip and tang", 0.07, -0.05], ["pommel", 0.2, -0.112]],
+      "balance_m": 0.096,
+      "parts": [["blade", 0.45, 0.232], ["cross", 0.093, -0.005], ["grip and tang", 0.074, -0.052], ["pommel", 0.185, -0.123]],
       "condition": "Nicholas picked it up after the battle near Durham in 1346. The point had broken off and he ground a new one, so the blade is short. It is bent, the grip has rotted away and the iron is brown.",
       "flaw": "A fine crack runs in from the edge at the bend.",
       "find": {
@@ -779,6 +779,35 @@
       "basis": "R York freemen; London 1391; London Museum C2507",
       "numbers": "Mass and length follow London Museum C2507, 0.91 m and 1 kg, late 14th century. The balance is worked out from the parts and lies in the range that makers of copies aim for.",
       "hold": "Cutlers at York in the 1360s are recorded. Their prices are not. The ten shillings are a claim in a London court of 1391, with a buckler."
+    },
+    {
+      "id": "long",
+      "name": "The long sword",
+      "two_hands": true,
+      "offers": ["john-carter"],
+      "place": "John Carter's house, or wherever he stops with his cart",
+      "when": [["1368-09-13", "1369-07-03"]],
+      "price_farthings": [144, 192],
+      "low_means": "the three shillings that he lent on it",
+      "high_means": "with a straight cross, new leather and both edges ground",
+      "mass_kg": 1.517,
+      "length_m": 1.184,
+      "balance_m": 0.115,
+      "parts": [["blade", 0.797, 0.353], ["cross", 0.142, -0.005], ["grip and tang by the right hand", 0.11, -0.052], ["grip and tang by the left hand", 0.11, -0.163], ["pommel", 0.358, -0.228]],
+      "condition": "A soldier came home from Spain by way of Bordeaux and left it in Malton as a pledge. He did not fetch it, and nobody asks for his name. John Carter waited until his second market day in September, then he took it home on the cart. A good blade that has been used for some years and looked after.",
+      "flaw": "Nothing that matters. One arm of the cross is bent by two millimetres, and behind the cross the leather has worn through to the cord.",
+      "find": {
+        "sight": "Straight. Both edges have nicks, fifteen in all, and have been to the stone since.",
+        "tap": "A long clear note.",
+        "bend": "The upper half springs back. The lower half hardly gives at all, because it is made for thrusting.",
+        "grip": "Tight, with the end of the tang riveted over the pommel. There is room for a second hand."
+      },
+      "mend": [["straighten the arm of the cross", 4], ["new leather on the grip", 8], ["grind both edges", 12]],
+      "cannot": "The deepest nicks stay. Grinding them out would take too much steel.",
+      "in_play": "The thing that a man works for from the harvest on. It reaches 23 centimetres further than the sword in the game and wants both hands. The constable asks him to leave it in its scabbard.",
+      "basis": "C Long swords; Gloucester 1397; Arundel 1397",
+      "numbers": "Mass, length and balance are those of the game's own model, part by part. They lie among the swords with room for both hands that survive.",
+      "hold": "No price from Yorkshire was found, and none from the 1360s. That a carter lent money on a sword is ours."
     }
   ],
   "goods": [
@@ -1266,7 +1295,8 @@
     "balance_from_cross_m": [0.05, 0.16],
     "mass_kg": [0.65, 1.4],
     "length_m": [0.7, 1.2],
-    "limits_basis": "E Dawson 2005 for mass. R for the balance: makers of copies aim for 8 to 12 cm, and one broad sword in Zurich is reported at 15 cm."
+    "two_hands": {"mass_kg": [1.15, 2.1], "length_m": [1.05, 1.3]},
+    "limits_basis": "E Dawson 2005 for mass. R for the balance: makers of copies aim for 8 to 12 cm, and one broad sword in Zurich is reported at 15 cm. E for those with room for both hands: the table in docs/history/long-sword.md."
   },
   "players": {
     "start": {
@@ -1429,7 +1459,9 @@
     "Wakefield",
     "Wolds",
     "North Manor",
-    "Calais"
+    "Calais",
+    "Spain",
+    "Bordeaux"
   ],
   "words": [
     "Michaelmas",
@@ -1592,6 +1624,17 @@
       "where": "https://prod.british-history.ac.uk/node/45539",
       "note": "Seen in a search summary. The page did not open."
     },
+    "Gloucester 1397": {
+      "what": "Inventory of the goods of Thomas, duke of Gloucester, Archaeological Journal 54, p. 306",
+      "where": "https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-1132-1/dissemination/pdf/054/054_275_308.pdf",
+      "note": "Ten longer swords at two shillings each."
+    },
+    "Arundel 1397": {
+      "what": "L. F. Salzman, The property of the earl of Arundel, 1397, Sussex Archaeological Collections 91, p. 47",
+      "where": "docs/history/long-sword.md",
+      "note": "Six swords, large and small, at four shillings each."
+    },
+    "Long swords": {"what": "Swords for two hands up to 1368", "where": "docs/history/long-sword.md"},
     "Baking note": {"what": "The trough in the game", "where": "docs/engineering/holding/baking.md"},
     "Arc": {"what": "The story", "where": "assets/story/arc.json"},
     "People": {"what": "The rules for money and goods", "where": "docs/history/people.md"},
