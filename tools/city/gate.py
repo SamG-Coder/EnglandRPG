@@ -83,7 +83,7 @@ def tower(mesh, rng):
                 r = np.array([np.cos(a), np.sin(a), 0.])
                 t = np.cross(UP, r)
                 ax = np.stack([t, r, UP], 1)
-                kit.boxes(mesh, [c+r*1.125+UP*z, c+r*1.125+UP*(z+.05)],
+                kit.boxes(mesh, [c+r*1.158+UP*z, c+r*1.158+UP*(z+.05)],
                           [[.03, .015, .42], [.14, .015, .03]], [.02, .02, .02], rng, ax, .002, 'plain')
     kit.flat(mesh, [[-w, -d, top+.05], [w, -d, top+.05], [w, d, top+.05], [-w, d, top+.05]], stone.LEAD,
              'slate')
@@ -190,6 +190,11 @@ def curtain(mesh, rng, line, ground, thick=1.2):
         out = np.cross(d, UP)*-1.
         if out[1] < 0.:
             out = -out
+        # Each piece runs a little into the next, so that no joint gapes.
+        if a[0]*a[0]+a[1]*a[1] > 40.:
+            a = a-d[:2]*.22
+        if b[0]*b[0]+b[1]*b[1] > 40.:
+            b = b+d[:2]*.22
         long = np.linalg.norm(b-a)
         side = d if np.dot(np.cross(d, UP), out) > 0. else -d
         p, q = np.append(a, 0.), np.append(b, 0.)

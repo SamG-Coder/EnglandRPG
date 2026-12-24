@@ -10,7 +10,7 @@ from street import MUD
 
 LOWER, UPPER = np.array([-300., -412.]), np.array([72., 92.])
 STEP = .125                      # metres to a cell of the walkable map
-BANK = np.array([[-15., 0.], [-12.5, .1], [-4., 4.1], [-.6, 4.3], [.6, 3.5], [3.2, 3.2], [10.5, -2.9],
+BANK = np.array([[-15., 0.], [-12.5, .1], [-4., 4.1], [-.5, 4.3], [-.1, 3.5], [1.1, 3.45], [3.2, 3.15], [10.5, -2.9],
                  [14.5, -3.1], [20.5, -.2], [23., 0.]])
 
 
@@ -125,30 +125,36 @@ class Ground:
         """Trodden mud in the streets, thin grass on banks and yards."""
         near = self.away(x, y)
         _, side = self.wall_side(x, y)
-        mud = MUD*1.05
+        mud = MUD*1.05*(1.+.16*np.sin(x*.61+1.3*np.sin(y*.43))*np.sin(y*.52+np.sin(x*.37)))[..., None]
         yard = np.array([.105, .085, .055])
-        grass = np.array([.070, .078, .033])
+        grass = np.array([.098, .108, .046])
         out = np.broadcast_to(yard, x.shape+(3,)).copy()
-        out[near < .6] = mud
         green = (side > -13.) & (near > .3)
         # Gardens and grass in the yards that are only seen from above.
         green |= (near > 6.) & (np.sin(x/6.1+np.sin(y/9.)*1.7)+np.sin(y/7.3+np.sin(x/11.)*1.4) > .1)
         i, j = self.cell(x, y)
         green |= self.yard[i, j] & (x > LOWER[0]) & (x < UPPER[0]) & (y > LOWER[1]) & (y < UPPER[1])
         out[green] = grass
-        far = side > 40.
+        far = (side > 40.) & (near > 5.)
         band = np.floor((x*.83-y*.56)/70.)+np.floor((x*.5+y*.86)/160.)*3.
         tone = np.stack([np.sin(band*1.7), np.sin(band*2.9), np.sin(band*4.1)], -1)*.18+1.
         fields = np.array([.135, .118, .055])*tone
         out[far] = fields[far]
-        return out
+        # The edge of what is trodden is nowhere sharp.
+        worn = smooth((1.1-near)/.9)[..., None]
+        return out*(1.-worn)+mud*worn
+
+    def bury(self, x, y):
+        """How deep the mud lies over the foot of the cobbles, in metres."""
+        a = np.sin(x*.83+1.9*np.sin(y*.41+.7))+np.sin(y*.97+1.6*np.sin(x*.53))+.7*np.sin(x*.29-y*.37)
+        return .017*smooth(.5+.42*a)
 
     def mesh(self):
         """The earth itself, fine where a man walks and coarse beyond."""
         mesh = kit.Mesh()
         rng = self.rng
         levels = [(LOWER[0], UPPER[0], LOWER[1], UPPER[1], .25, lambda x, y: self.away(x, y) < 2.2, 0.),
-                  (-110., 112., -60., 100., 1., lambda x, y: (self.away(x, y) >= 1.2) &
+                  (-110., 112., -126., 122., .5, lambda x, y: (self.away(x, y) >= 1.2) &
                    (abs(self.wall_side(x, y)[1]) < 27.), .03),
                   (-460., 220., -540., 260., 4., lambda x, y: (self.away(x, y) >= -1.) &
                    ((abs(self.wall_side(x, y)[1]) > 22.) | (x < -106.) | (x > 108.)), .06)]
@@ -164,7 +170,7 @@ class Ground:
             z = self.height(x, y)
             e = max(.2, .5*step)
             dx, dy = self.slope(x, y, e)
-            if step < 1.:
+            if step < .5:
                 z = z+rng.normal(0., .0045, len(z))-.006
                 dx, dy = dx+rng.normal(0., .035, len(z)), dy+rng.normal(0., .035, len(z))
             near = self.away(x, y)

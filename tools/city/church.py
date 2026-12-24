@@ -146,10 +146,10 @@ def holy_trinity(rng):
            north=windows(all_, 5, 1.7, .5, 3.1, 2),
            east=[Opening(3.1, 1.6, 1.45, 3.7, 2., .28, .4, 'glass', 4)],
            west=[Opening(3.1, 2.3, .75, 3.9, 2., .24, .4, 'glass', 2),
-                 Opening(3.1, 0., .6, 1.25, 1.35, .22, .5, 'dark')])
+                 Opening(3.1, 0., .6, 1.25, 1.35, .22, .5, 'door')])
     wide = 3.6
     south = windows(all_-6.6, 4, 1.3, .62, 2.1, 2)
-    south[1] = Opening(south[1].at, 0., .6, 1.45, 1.35, .24, .5, 'dark')
+    south[1] = Opening(south[1].at, 0., .6, 1.45, 1.35, .24, .5, 'door')
     c.wall((0., y0-wide), (all_-6.6, y0-wide), 3.3, south)
 
     def lean(s):
@@ -196,12 +196,12 @@ def parish(rng, long=24., wide=7., aisle=3.6, tower=0., eaves=5.4, far=False):
     c.hall(0., long, y0, y1, eaves, north=windows(long, n, 1.8, .55, 3.2, 2),
            east=[Opening(.5*wide, 1.7, .22*wide, 3.8, 2., .28, .4, 'glass', 4)],
            west=[Opening(.5*wide, 2.6, .8, 4., 2., .24, .4, 'glass', 2),
-                 Opening(.5*wide, 0., .7, 1.35, 1.35, .24, .5, 'dark')],
+                 Opening(.5*wide, 0., .7, 1.35, 1.35, .24, .5, 'door')],
            ends=(not tower, True))
     if aisle:
         body = long*.72
         south = windows(body, max(2, n-1), 1.4, .6, 2.2, 2)
-        south[0] = Opening(south[0].at, 0., .62, 1.45, 1.35, .24, .5, 'dark')
+        south[0] = Opening(south[0].at, 0., .62, 1.45, 1.35, .24, .5, 'door')
         c.wall((0., y0-aisle), (body, y0-aisle), 3.4, south)
         for a, b, way in (((0., y0), (0., y0-aisle), -1), ((body, y0-aisle), (body, y0), 1)):
             c.wall(a, b, 5.1, [Opening(.5*aisle, 1.4, .5, 2.3, 2., .2, .35, 'glass', 2)],
@@ -267,7 +267,7 @@ def minster(rng):
         q = np.array([[n0, s*7.8, 30.6], [n1, s*7.8, 30.6], [n1, 0., 39.], [n0, 0., 39.]])
         c.leaded(q if s < 0. else q[[1, 0, 3, 2]], 1.2)
     c.wall((n0, 17.3), (n0, -17.3), 39., [Opening(17.3, 9., 4.4, 18., 1.9, .8, 1.2, 'glass', 8),
-                                          Opening(17.3, 0., 1.9, 4.4, 1.8, .6, 1.2, 'dark'),
+                                          Opening(17.3, 0., 1.9, 4.4, 1.8, .6, 1.2, 'door'),
                                           Opening(5., 3.4, 1.9, 9.2, 2., .45, .8, 'glass', 3),
                                           Opening(29.6, 3.4, 1.9, 9.2, 2., .45, .8, 'glass', 3)],
            top=lambda s: np.where(abs(s-17.3) < 7.9, 39.-abs(s-17.3)*1.06, 15.4))
@@ -296,7 +296,7 @@ def minster(rng):
             holes += [Opening(15.6+q*1.9, 24.8, .6, 26.2+2.4*(2-abs(q)), 1.6, .3, .6, 'glass', 1)
                       for q in range(-2, 3)]
         else:
-            holes = [Opening(15.6, 0., 1.7, 4., 1.6, .6, 1., 'dark')]
+            holes = [Opening(15.6, 0., 1.7, 4., 1.6, .6, 1., 'door')]
             holes += [Opening(15.6+q*3.9, 9.4, 1., 16., 1.7, .45, .8, 'glass', 2) for q in (-1, 0, 1)]
             holes += [Opening(15.6, 23.4, 3.2, 26.6, 1., .8, .8, 'glass', 6)]
         c.wall(*ends, 37., holes, top=lambda s: np.where(abs(s-15.6) < 8., 37.-abs(s-15.6)*1.2, 13.5))

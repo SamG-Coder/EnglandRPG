@@ -1,5 +1,6 @@
 """What lies on the ground: cobbles, litter, turf, and the things of a street."""
 import numpy as np
+from scipy.spatial import cKDTree
 
 import kit
 from house import OAK
@@ -16,24 +17,28 @@ def cobbles(period, rng, pitch=.118):
     square of period metres."""
     n = int(round(period/pitch))
     step = period/n
-    i, j = np.meshgrid(np.arange(n), np.arange(n), indexing='ij')
-    x = (i.ravel()+.5*(j.ravel() % 2)+rng.normal(.5, .13, n*n))*step
-    y = (j.ravel()+rng.normal(.5, .11, n*n))*step
-    keep = rng.random(n*n) > .035
-    x, y = x[keep] % period, y[keep] % period
-    k = len(x)
-    size = np.clip(rng.lognormal(0., .16, k), .7, 1.42)*step*.56
+    # Stones that push each other apart lie close and in no rows.
+    k = int(1.04*n*n)
+    q = rng.uniform(0., period, (k, 2))
+    for turn in range(60):
+        far, near = cKDTree(q, boxsize=period).query(q, 7)
+        away = q[:, None]-q[near[:, 1:]]
+        away -= period*np.round(away/period)
+        push = np.maximum(1.06*step-far[:, 1:], 0.)/np.maximum(far[:, 1:], 1e-6)
+        q = (q+.42*(away*push[..., None]).sum(1)) % period
+    x, y = np.minimum(q, period-1e-6).T
+    size = np.clip(rng.lognormal(0., .16, k), .7, 1.42)*step*.55
     aspect = rng.uniform(.68, 1., k)
     yaw = rng.uniform(0., np.pi, k)
     high = size*rng.uniform(.42, .66, k)
     sink = rng.normal(-.013, .005, k)
-    around = 10
+    around = 12
     a = np.linspace(0., 2*np.pi, around, endpoint=False)
     power = rng.uniform(2.1, 3.1, k)[:, None]
     round_ = (abs(np.cos(a))**power+abs(np.sin(a))**power)**(-1./power)
     lump = 1.+.05*np.cos(2*a+rng.uniform(0., 6., (k, 1)))+.045*np.cos(3*a+rng.uniform(0., 6., (k, 1)))
     radial = round_*lump*size[:, None]
-    rings = [(1., -.55), (.985, .12), (.86, .56), (.60, .86), (.28, .985)]
+    rings = [(1., -.55), (.993, .12), (.95, .34), (.87, .54), (.75, .715), (.59, .85), (.40, .94), (.2, .985)]
     ca, sa = np.cos(yaw)[:, None], np.sin(yaw)[:, None]
     p = np.empty((k, len(rings), around, 3))
     lean = rng.normal(0., .10, (k, 2))
@@ -101,8 +106,8 @@ def turf(rng, count=1500, high=.10):
     lean = rng.uniform(.15, .85, k)
     d = np.stack([np.cos(yaw), np.sin(yaw), np.zeros(k)], 1)
     side = np.stack([-d[:, 1], d[:, 0], np.zeros(k)], 1)*rng.uniform(.0016, .0034, k)[:, None]
-    tone = kit.paint([.075, .115, .030], rng, k, .28, .10)
-    dry = rng.random(k) < .16
+    tone = kit.paint([.100, .142, .044], rng, k, .28, .10)
+    dry = rng.random(k) < .24
     tone[dry] = kit.paint([.27, .22, .10], rng, int(dry.sum()), .2, .05)
     pts = []
     for t in (0., .45, .8):
@@ -235,12 +240,14 @@ def cart(rng, load=True):
 
 
 def sack(mesh, at, rng, size=.30):
-    t = np.linspace(0., 1., 9)
-    r = size*np.sqrt(np.maximum(np.sin(np.pi*np.clip(t*.97+.02, 0., 1.)), 0.))*.72
-    z = size*1.1*t
+    # A full sack that stands, tied at its neck.
+    r = size*np.interp(np.linspace(0., 1., 25), [0., .06, .2, .45, .7, .84, .9, .94, 1.],
+                       [.35, .60, .70, .68, .56, .30, .13, .14, .24])
+    r = np.convolve(np.pad(r, 1, 'edge'), [.25, .5, .25], 'valid')
+    z = size*1.9*np.linspace(0., 1., 25)
     yaw = rng.uniform(0., 6.)
     kit.turned(mesh, at, np.stack([r, z], 1), kit.paint([.36, .29, .19], rng, 1, .15, .03)[0], 'linen',
-               18, .95, start=yaw)
+               30, .95, start=yaw)
 
 
 def table(rng, long=2.2, wide=.8, high=.84, cloth=None):

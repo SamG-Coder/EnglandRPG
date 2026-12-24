@@ -54,7 +54,7 @@ class Opening:
 
 def wall(mesh, origin, along, out, length, high, rng, openings=(), course=(.24, .34),
          block=(.32, .72), tone=LIME, top=None, spread=.07, start=0., mortar=MORTAR, bevel=.012,
-         kind='ashlar', foul=.0):
+         kind='ashlar', foul=.16, orders=1):
     """One face of a wall. origin is its lower left corner seen from outside.
 
     top gives the height at a distance along the wall, for gables. Each course
@@ -75,8 +75,9 @@ def wall(mesh, origin, along, out, length, high, rng, openings=(), course=(.24, 
         for o in openings:
             if o.sill >= z+rise or o.top <= z:
                 continue
-            w = float(o.width(np.clip(mid, o.sill+1e-3, max(o.top-1e-3, o.sill+1e-3)),
-                              0. if o.ring < .05 else .5*o.ring))
+            # Wide enough that no corner shows below the outer ring.
+            at = np.clip([z, mid, z+rise], o.sill+1e-3, max(o.top-1e-3, o.sill+1e-3))
+            w = float(np.max(o.width(at, 0. if o.ring < .05 else o.ring*(1.-.5/orders))))
             if w <= 0.:
                 continue
             cut = []
@@ -124,8 +125,12 @@ def wall(mesh, origin, along, out, length, high, rng, openings=(), course=(.24, 
     shift = rng.uniform(0., 6., (k, 1, 2))
     uv = np.concatenate([inner, outer], 1)+shift
     rgb = kit.paint(tone, rng, k, spread, .012)
-    if foul:
-        rgb = rgb*(1.-foul*np.exp(-(r[:, 2]-start)/.7))[:, None]
+    # Damp and dirt from below, and streaks and patches from the weather.
+    foot = np.maximum(r[:, 2], 0.) if start < 0. else r[:, 2]-start
+    middle = origin+r[:, :2].mean(1)[:, None]*along
+    q = middle[:, 0]*.83+middle[:, 1]*.71
+    patch = np.sin(q*.9+1.7*np.sin(r[:, 2]*.6+q*.23))+np.sin(q*2.3+.8*r[:, 2])*.6
+    rgb = rgb*(1.-foul*np.exp(-foot/.55)-.045*np.clip(patch, -.3, 1.6))[:, None]*[1., .995, .975]
     f = [[0, 1, 2], [0, 2, 3]]
     for i in range(4):
         j = (i+1) % 4
@@ -135,6 +140,7 @@ def wall(mesh, origin, along, out, length, high, rng, openings=(), course=(.24, 
         f = f[:, ::-1]
     mesh.add(p, n, uv, np.broadcast_to(rgb[:, None], p.shape), kind,
              f[None]+np.arange(k)[:, None, None]*8, .88)
+    fill(mesh, origin, along, out, length, high, start, openings, orders, top, tone)
     r = np.array(bed_rows)
     k = len(r)
     q = np.stack([r[:, [0, 2]], r[:, [1, 2]], r[:, [1, 3]], r[:, [0, 3]]], 1)
@@ -144,6 +150,52 @@ def wall(mesh, origin, along, out, length, high, rng, openings=(), course=(.24, 
         f = f[:, ::-1]
     mesh.add(p, np.broadcast_to(out, p.shape), q, np.broadcast_to(mortar, p.shape),
              'lime_mortar', f[None]+np.arange(k)[:, None, None]*4, .95)
+
+
+def fill(mesh, origin, along, out, length, high, start, openings, orders, top, tone):
+    """Stone behind the steps that the courses leave at arches and slopes."""
+    strips = []
+
+    def strip(s, low, up):
+        low, up = np.broadcast_arrays(low, up)
+        for i in np.where((up[:-1] > low[:-1]+.004) | (up[1:] > low[1:]+.004))[0]:
+            strips.append([[s[i], low[i]], [s[i+1], low[i+1]], [s[i+1], max(up[i+1], low[i+1])],
+                           [s[i], max(up[i], low[i])]])
+
+    limit = (lambda s: np.minimum(top(s), high)) if top is not None else (lambda s: np.full(len(s), high))
+    if top is not None:
+        s = np.linspace(0., length, max(9, int(length/.12)))
+        level = limit(s)
+        strip(s, np.maximum(level-.5, start), level)
+    for o in openings:
+        if o.ring < .05:
+            continue
+        grow = o.ring*(1.-.5/orders)
+        half = o.half+grow
+        s = np.linspace(max(o.at-half-.06, 0.), min(o.at+half+.06, length), 29)
+        x = abs(s-o.at)
+        if o.rise is None:
+            low = np.full(len(s), o.spring+grow)
+        else:
+            r = o.rise*o.half
+            over = (r+grow)**2-(np.minimum(x, half)+r-o.half)**2
+            low = o.spring+np.sqrt(np.maximum(over, 0.))
+        strip(s, low, np.minimum(o.top+grow+.4, limit(s)))
+        for side in (-1., 1.):
+            edge = o.at+side*half
+            s = np.sort([edge, edge-side*.08])
+            if s[0] > 0. and s[1] < length:
+                strip(s, np.full(2, max(o.sill-.02, start)), np.minimum(o.spring+.02, limit(s)))
+    if not strips:
+        return
+    q = np.array(strips)
+    k = len(q)
+    p = origin+q[..., :1]*along+q[..., 1:]*UP-.011*out
+    f = np.array([[0, 1, 2], [0, 2, 3]])
+    if np.dot(np.cross(along, UP), out) < 0.:
+        f = f[:, ::-1]
+    mesh.add(p, np.broadcast_to(out, p.shape), q, np.broadcast_to(np.asarray(tone)*.93, p.shape),
+             'ashlar', f[None]+np.arange(k)[:, None, None]*4, .9)
 
 
 def frame(mesh, origin, along, out, o, rng, tone=LIME, step=.27, orders=1, foot=.36):
@@ -266,7 +318,7 @@ def tracery(mesh, origin, along, out, o, rng, tone=LIME, quarry=.14, glass=GLASS
 
 def pierced(mesh, origin, along, out, length, high, rng, openings, orders=1, **more):
     """A wall with its openings framed and glazed."""
-    wall(mesh, origin, along, out, length, high, rng, openings, **more)
+    wall(mesh, origin, along, out, length, high, rng, openings, orders=orders, **more)
     tone = more.get('tone', LIME)
     foot = more.get('course', (.24, .34))[1]+.02
     for o in openings:
@@ -274,11 +326,34 @@ def pierced(mesh, origin, along, out, length, high, rng, openings, orders=1, **m
             frame(mesh, origin, along, out, o, rng, tone*1.04, orders=orders, foot=foot)
         if o.kind == 'glass':
             tracery(mesh, origin, along, out, o, rng, tone)
+        elif o.kind == 'door':
+            leaves(mesh, origin, along, out, o, rng)
         elif o.kind == 'dark':
             a, up = unit(along), UP
             q = [origin+a*(o.at-o.half)+up*o.sill, origin+a*(o.at+o.half)+up*o.sill,
                  origin+a*(o.at+o.half)+up*o.top, origin+a*(o.at-o.half)+up*o.top]
             kit.flat(mesh, np.array(q)-np.asarray(out)*o.reveal, [.02, .019, .017], 'plain', .95)
+
+
+def leaves(mesh, origin, along, out, o, rng, tone=(.150, .118, .084)):
+    """Two leaves of oak planks with their hinges, shut."""
+    a, out = unit(along), unit(out)
+    deep = -.55*o.reveal
+    n = 2*max(2, int(round(o.half/.2)))
+    s = -o.half+(np.arange(n)+.5)*2*o.half/n
+    foot = np.asarray(origin, float)+a*(o.at+s)[:, None]+out*deep
+    if o.rise is None:
+        high = np.full(n, o.spring)
+    else:
+        r = o.rise*o.half
+        high = o.spring+np.sqrt(np.maximum(r*r-(abs(s)-o.half/n+r-o.half)**2, 0.))
+    kit.beams(mesh, foot+UP*o.sill, foot+UP*high[:, None], 2*o.half/n-.004, .04,
+              kit.paint(np.array(tone), rng, n, .12, .012), rng, up=out, cuts=3, kind='timber')
+    for side in (-1., 1.):
+        for z in (o.sill+.35, .5*(o.sill+o.spring)+.15, o.spring-.05):
+            c = np.asarray(origin, float)+a*(o.at+side*.52*o.half)+out*(deep+.026)+UP*z
+            kit.boxes(mesh, [c], [.44*o.half, .005, .024], [.075, .068, .06], rng,
+                      np.stack([a, out, UP], 1), .002, 'iron', .6)
 
 
 def coping(mesh, a, b, wide, high, rng, tone=LIME, step=.7):

@@ -44,6 +44,12 @@ class City:
         if mesh.count:
             self.parts.append((name, mesh.arrays()))
 
+    def beside(self, name, mesh):
+        """What nobody can come near. The game asks only the other parts
+        what a hand, a blade or the lens meets."""
+        self.stock[name] = mesh
+        self.patches[name] = [[0., 0., 0., 0., 1., 0., 0.]]
+
     def prototype(self, name, make):
         if name not in self.stock:
             self.stock[name] = make()
@@ -66,13 +72,12 @@ class City:
         a = a/np.hypot(*a)
         turn = np.arctan2(a[1], a[0])
         rng = self.own('tiles', *np.round(origin, 1))
-        age = 'old' if rng.random() < .45 else 'red'
+        age, wear = (('old', .42), ('red', .14), ('brown', .30))[int(rng.choice(3, p=[.35, .35, .3]))]
         for count, courses, x, y, z, yaw in tiles:
             kinds = 2 if count == 6 else 1
             v = int(rng.integers(kinds))
             name = f'Tiles {age} {count} by {courses} {v}'
-            wear = .42 if age == 'old' else .14
-            rows = self.prototype(name, lambda: house.tiling(count, courses, self.own(name), wear))
+            rows = self.prototype(name, lambda: house.tiling(count, courses, self.own(name), wear, age == 'brown'))
             p = np.asarray(origin, float)+[a[0]*x-a[1]*y, a[1]*x+a[0]*y, z]
             rows.append([*p, turn+yaw, 1., 0., 0.])
 
@@ -178,7 +183,7 @@ class City:
             self.taken.append(land.rectangle(mid, d, (.5*long+.35, .5*(left+right)+.1)))
             self.footprints.append((*mid, d[0], d[1], .5*long, .5*(left+right)))
         c = church.minster(self.own('Minster'))
-        self.part('Minster', c.mesh.placed((*plan.MINSTER, 2.), (1., 0.)))
+        self.beside('Minster', c.mesh.placed((*plan.MINSTER, 2.), (1., 0.)))
         self.footprints.append((plan.MINSTER[0], plan.MINSTER[1], 1., 0., 86., 22.))
         self.footprints.append((plan.MINSTER[0], plan.MINSTER[1]+14., 1., 0., 32., 56.))
 
@@ -274,16 +279,17 @@ class City:
         rng = self.own('market')
         mesh = kit.Mesh()
         c = np.array([-236., -349.])
+        tone = stone.LIME*.72
         z = float(self.ground.height(*c))
         o = np.array([*c, z])
         for i, r in enumerate((1.75, 1.35, .95)):
             gate.drum(mesh, o, r, -.35 if i == 0 else i*.22-.02, .22*(i+1), rng, blocks=16-2*i, course=.6,
-                      thick=.6)
-        kit.boxes(mesh, [o+UP*.98], [.34, .34, .32], stone.LIME, rng, bevel=.05)
-        kit.beams(mesh, [o+UP*1.28], [o+UP*4.1], .27, .27, stone.LIME, rng, up=[.6, .8, 0.], cuts=4,
+                      thick=.6, tone=tone)
+        kit.boxes(mesh, [o+UP*.98], [.34, .34, .32], tone, rng, bevel=.05)
+        kit.beams(mesh, [o+UP*1.28], [o+UP*4.1], .27, .27, tone, rng, up=[.6, .8, 0.], cuts=4,
                   edge=.06, wander=.001, kind='ashlar', taper=.72)
-        kit.boxes(mesh, [o+UP*4.17], [.19, .19, .07], stone.LIME, rng, bevel=.03)
-        kit.boxes(mesh, [o+UP*4.62, o+UP*4.68], [[.07, .06, .4], [.30, .055, .065]], stone.LIME, rng,
+        kit.boxes(mesh, [o+UP*4.17], [.19, .19, .07], tone, rng, bevel=.03)
+        kit.boxes(mesh, [o+UP*4.62, o+UP*4.68], [[.07, .06, .4], [.30, .055, .065]], tone, rng,
                   np.stack([np.append(plan.ALONG, 0.), np.append(plan.OUT, 0.), UP], 1), .02)
         self.part('Market cross', mesh)
         self.taken.append([tuple(c+1.8*np.array([np.cos(a), np.sin(a)])) for a in np.arange(12)*np.pi/6])
@@ -362,6 +368,7 @@ class City:
         keep = side < 21.+rng.normal(0., 1.6, len(x))
         z = .25*(g.height(x-.4, y)+g.height(x+.4, y)+g.height(x, y-.4)+g.height(x, y+.4))
         dx, dy = g.slope(x, y, .4)
+        z -= g.bury(x, y)
         for k in np.where(keep)[0]:
             key = int(x[k]-.5) % period, int(y[k]-.5) % period
             name = f'Cobbles {key[0]} {key[1]}'
@@ -372,11 +379,11 @@ class City:
             self.prototype(name, lambda name=name: street.litter(self.own(name))).append(
                 [x[k], y[k], z[k]+.006, rng.uniform(0., 6.28), 1., dx[k], dy[k]])
         # turf: the churchyard, the banks near the bar and the road side
-        gx, gy = np.meshgrid(np.arange(-62., 72.)+.5, np.arange(-60., 92.)+.5, indexing='ij')
+        gx, gy = np.meshgrid(np.arange(-80., 72.)+.5, np.arange(-70., 92.)+.5, indexing='ij')
         gx, gy = gx.ravel(), gy.ravel()
         _, side = g.wall_side(gx, gy)
         near = g.away(gx, gy)
-        on = (side > -12.8) & (abs(side) > .9) & (near > .35) & (near < 34.) & (side < 60.)
+        on = (side > -12.8) & (abs(side) > .9) & (near > .35) & (near < 58.) & (side < 60.)
         p = np.stack([gx, gy], 1)
         inside = (abs(p@plan.ALONG) < 4.9) & (p@plan.OUT > -5.) & (p@plan.OUT < 18.)
         on &= ~inside
@@ -469,7 +476,7 @@ class City:
             z = float(self.ground.height(x, y))
             mesh.join(c.mesh.placed((x, y, z), a))
             self.roofed(c.tiles, (x, y, z), a)
-        self.part('Churches beyond', mesh)
+        self.beside('Churches beyond', mesh)
 
     def trees(self):
         rng = self.own('trees')
@@ -564,7 +571,7 @@ class City:
         nx, ny = (np.round((land.UPPER-land.LOWER)/pitch)+1).astype(int)
         y, x = np.meshgrid(land.LOWER[1]+np.arange(ny)*pitch, land.LOWER[0]+np.arange(nx)*pitch,
                            indexing='ij')
-        high = np.rint(1000.*(g.height(x, y)+.022)).astype(int)
+        high = np.rint(1000.*(g.height(x, y)+.022-g.bury(x, y))).astype(int)
         sx, sy = plan.START
         i, j = g.cell(sx, sy)
         assert g.clear[i, j]
@@ -624,7 +631,7 @@ def main():
                  'paving', 'beyond'):
         getattr(city, step)()
         print(f'{step:10} {time.time()-clock:6.1f} s', sum(len(p[1][1]) for p in city.parts), flush=True)
-    city.part('Ground', city.ground.mesh())
+    city.part('Ground | York', city.ground.mesh())
     city.write()
     print(f'done {time.time()-clock:.1f} s')
     return city

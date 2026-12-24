@@ -532,7 +532,7 @@ TILE = .163
 FIRED = np.array([.300, .128, .070])
 
 
-def tiling(count, courses, rng, old=0.):
+def tiling(count, courses, rng, old=0., brown=False):
     """A strip of plain clay tiles laid to a gauge, on its slope."""
     mesh = kit.Mesh()
     long, thick = .267, .0155
@@ -550,7 +550,7 @@ def tiling(count, courses, rng, old=0.):
     a = rng.normal(0., .0024, k)
     yaw = rng.normal(0., .008, k)
     lift = thick*2.4+np.abs(rng.normal(0., .0028, k))
-    tone = kit.paint(FIRED, rng, k, .17, .07)
+    tone = kit.paint(FIRED*[.80, .92, .98] if brown else FIRED, rng, k, .17, .07)
     weather = np.clip(old+rng.normal(0., .16, k), 0., .8)[:, None]
     tone = tone*(1.-weather)+weather*np.array([.165, .145, .105])
     flame = rng.random(k) < .05
