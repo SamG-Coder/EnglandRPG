@@ -11,7 +11,8 @@ use crate::{
 use bearer::Bearer;
 use burn::{Fire, Moment};
 use fall::Rod;
-use glam::Vec2;
+use glam::{Mat3, Mat4, Vec2};
+use lamp::Lamp;
 use legend::kept;
 use pack::{owner, whose};
 use walls::Walls;
@@ -169,6 +170,8 @@ pub(super) struct Torch {
     /// The number of the next copy that somebody takes up.
     next: u64,
     hearths: Vec<Vec3>,
+    /// Lanterns that hang outside, each from a grip that nobody holds.
+    outside: Vec<(Lamp, Mat4)>,
     walls: Walls,
     /// Seconds of the last picture.
     last: f32,
@@ -251,6 +254,17 @@ impl Torch {
         self.next = self.men.len() as u64;
         let fires = scene.hearths().iter();
         self.hearths = fires.map(|f| Vec3::new(f[0], f[1], f[2])).collect();
+        let lamps = scene.site.iter().flat_map(|site| &site.lamps);
+        self.outside = lamps
+            .map(|&[x, y, z, turn]| {
+                let along = Vec2::from_angle(turn).extend(0.);
+                let grip = Mat3::from_cols(Vec3::Z, along.cross(Vec3::Z), along);
+                (
+                    Lamp::default(),
+                    Mat4::from_mat3_translation(grip, Vec3::new(x, y, z)),
+                )
+            })
+            .collect();
         let rooms = (scene.site.as_ref()).map_or(vec![], |site| site.interiors.clone());
         self.walls = Walls::new(rooms, floor.solids());
     }
@@ -650,10 +664,15 @@ impl System for Torch {
             now.say(line);
         }
 
+        let [dark, _] = now.parish.needs_light();
+        for (lamp, grip) in &mut self.outside {
+            lamp.shine(*grip, dark, dt);
+        }
         // Only so many flames fit into one picture, and the nearest count.
-        let men = self.men.iter().map(|man| (man.flame(), &man.fire));
-        let fallen = (self.fallen.iter()).map(|it| (it.fire.flame(), &it.fire));
-        let mut near: Vec<_> = (men.chain(fallen))
+        let men = self.men.iter().map(|man| (man.flame(), Some(&man.fire)));
+        let fallen = (self.fallen.iter()).map(|it| (it.fire.flame(), Some(&it.fire)));
+        let lamps = self.outside.iter().map(|(lamp, _)| (lamp.flame(), None));
+        let mut near: Vec<_> = (men.chain(fallen).chain(lamps))
             .filter_map(|(flame, fire)| {
                 let flame = flame?;
                 Some((flame.line[0].truncate().distance(lens), flame, fire))
@@ -662,7 +681,8 @@ impl System for Torch {
         near.sort_by(|a, b| a.0.total_cmp(&b.0));
         near.truncate(CARRIED);
         self.flames = near.iter().map(|(_, flame, _)| *flame).collect();
-        self.sparks = near.iter().flat_map(|(_, _, fire)| fire.sparks()).collect();
+        let fires = near.iter().filter_map(|(_, _, fire)| *fire);
+        self.sparks = fires.flat_map(Fire::sparks).collect();
         Ok(())
     }
 

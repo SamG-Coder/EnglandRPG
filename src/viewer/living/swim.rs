@@ -22,7 +22,7 @@ mod waves;
 const HORSE: f32 = 0.3;
 /// So far up from his soles he is wet when he swims, and when he has been
 /// under.
-const NECK: f32 = 1.42;
+const NECK: f32 = 1.53;
 const HAIR: f32 = 1.95;
 /// The parish counts what it trains. Swimming makes strong as well.
 const LEARNS: [(Skill, f32); 2] = [(Skill::Swimming, 1.), (Skill::Strength, 0.25)];
@@ -41,6 +41,11 @@ const POURS: f32 = 26.;
 /// Something breaks the surface with a splash if it is as fast as this, in
 /// metres a second.
 const BREAKS: f32 = 0.75;
+/// He beats foam into the water with what is faster than this, and no deeper
+/// under it, in metres.
+const FOAMS: f32 = 0.6;
+const AIRY: f32 = 0.2;
+const FROTHS: f32 = 4.8;
 /// A foot that is as fast as this under water is on its way.
 const STEPS: f32 = 0.55;
 
@@ -76,6 +81,7 @@ pub(super) struct Swim {
     wet: bool,
     swam: bool,
     stroke: f32,
+    treads: f32,
     steps: [bool; 2],
     /// Seconds since he has come out, and the next drop from him.
     out: f32,
@@ -237,10 +243,17 @@ impl Swim {
         let still = now.dt <= 0. || last.len() != self.parts.len() || !near;
         if !still {
             let both = last.iter().zip(&self.parts);
+            let works = how.afloat * swimmer.haste().max(how.struggles);
             let moved: Vec<_> = both.map(|(was, is)| (was.0, is.0, is.1)).collect();
             for (was, is, r) in moved {
                 let speed = (is - was) / now.dt;
                 let hard = speed.length();
+                let near = (1. - (level - is.z - r).max(0.) / AIRY).max(0.);
+                if works * near > 0. && is.z - r < level && hard > FOAMS {
+                    let much = works * near * ((hard - FOAMS) / 1.1).min(1.);
+                    let more = FROTHS * much * now.dt;
+                    self.waves.froths(is.truncate(), 0.9 * r + 0.02, more);
+                }
                 let [from, to] = [was, is].map(|it| it.z - level);
                 let breaks = (from - 0.4 * r) * (to - 0.4 * r) < 0.;
                 let dry = now.floor.depth(is.truncate()) <= 0.;
@@ -268,7 +281,7 @@ impl Swim {
                 self.steps[i] = goes;
             }
             if how.ahead > 0.4 && how.afloat > 0.5 {
-                let loud = 0.14 + 0.12 * swimmer.haste();
+                let loud = 0.42 + 0.38 * swimmer.haste();
                 let before = self.stroke;
                 if passes(before, how.stroke, 0.16) {
                     self.sounds(Blow::Stroke, self.parts[0].0, loud);
@@ -276,9 +289,11 @@ impl Swim {
                 if passes(before, how.stroke, 0.57) {
                     self.sounds(Blow::Stroke, self.parts[1].0, 0.8 * loud);
                 }
+            } else if how.afloat > 0.5 && passes(self.treads, how.treads, 0.25) {
+                self.sounds(Blow::Stroke, self.parts[3].0, 0.30);
             }
         }
-        self.stroke = how.stroke;
+        (self.stroke, self.treads) = (how.stroke, how.treads);
         self.runs_off(now, level);
         let pond = now.floor.pond().expect("it was there");
         let met = self

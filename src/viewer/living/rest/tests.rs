@@ -27,6 +27,7 @@ impl Stage {
         let mut living =
             Living::new(vec!["william".into()], &["short-linen".into()], None).unwrap();
         living.systems.rest.walk = Some(walk.clone());
+        living.systems.rest.seats = seats().into();
         living.systems.eat.walk = Some(walk.clone());
         let player = Player::standing(walk, control);
         let mut stage = Self {

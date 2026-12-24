@@ -7,6 +7,7 @@ use super::{Footing, input::CameraKeys, player::Player};
 use crate::{
     footing::EYE,
     people::{Frame, Swims},
+    pond::Pond,
 };
 use glam::{Vec2, Vec3};
 use std::f32::consts::{PI, TAU};
@@ -15,6 +16,9 @@ use std::f32::consts::{PI, TAU};
 /// again.
 const FLOATS: f32 = 1.27;
 const STANDS: f32 = 1.15;
+/// Whoever does not go on stands in water that is no deeper than this. His
+/// chin is over it.
+const CHIN: f32 = 1.42;
 /// Seconds from his feet to the water and back.
 const LAUNCH: f32 = 1.1;
 /// His eyes are so far over the water while it carries him. He gets no air any
@@ -27,6 +31,8 @@ pub(super) const HANDS_FULL: f32 = 1.05;
 /// second, and how that grows with the depth.
 const WADES: f32 = 0.69;
 const DEEPER: f32 = 1.3;
+/// What thick rushes take from him besides, for each metre a second.
+const RUSHES: f32 = 2.6;
 /// What the water takes from his speed on each metre, and how much more from
 /// one who drifts to the side.
 const BRAKES: f32 = 0.7;
@@ -39,7 +45,7 @@ const GLIDES: [f32; 2] = [0.45, 0.13];
 const WORK: f32 = 0.80;
 /// From when to when the arms and the legs push, and how hard, in m/s2.
 const ARMS: [f32; 3] = [0.10, 0.38, 1.8];
-const LEGS: [f32; 3] = [0.53, 0.72, 3.6];
+const LEGS: [f32; 3] = [0.51, 0.69, 3.8];
 /// He draws up his legs, and that brakes him so many times more.
 const DRAWS: [f32; 3] = [0.34, 0.56, 8.];
 /// Newtons that he can hold up at the surface, and what pulls at him when he
@@ -109,6 +115,8 @@ pub(super) struct Swimmer {
     /// He has just come here, and is at once as he would be.
     fresh: bool,
     floats: bool,
+    /// He wants to get on in the water.
+    goes: bool,
     /// On his way between his feet and the water, up to one.
     launch: f32,
     velocity: Vec2,
@@ -136,6 +144,7 @@ impl Default for Swimmer {
             how: Swims::default(),
             fresh: true,
             floats: false,
+            goes: false,
             launch: 0.,
             velocity: Vec2::ZERO,
             turns: 0.,
@@ -212,11 +221,11 @@ impl Swimmer {
         self.hard
     }
 
-    /// How much of his pace the water leaves to somebody who goes so fast on
-    /// land.
-    pub fn slows(&self, depth: f32, pace: f32) -> f32 {
+    /// How much of his pace the water and what grows in it leave to somebody
+    /// who goes so fast on land.
+    pub fn slows(&self, depth: f32, reeds: f32, pace: f32) -> f32 {
         let holds = WADES * (1. + 0.3 * self.means.cloth);
-        1. / (1. + holds * depth.powf(DEEPER) * pace)
+        1. / (1. + (holds * depth.powf(DEEPER) + RUSHES * reeds) * pace)
     }
 
     /// Newtons that he can hold up now.
@@ -254,6 +263,7 @@ impl Swimmer {
             self.takes_up(player);
         }
         let wish = self.wish(keys, forward);
+        self.goes = wish.is_some();
         let skill = self.means.skill;
         let facing = Vec2::new(self.how.yaw.sin(), -self.how.yaw.cos());
         let off = wish.map_or(0., |way| facing.angle_to(way));
@@ -316,8 +326,11 @@ impl Swimmer {
         self.turns = 0.;
     }
 
-    /// Whoever cannot swim now does not go on where it gets too deep.
+    /// Whoever cannot swim now does not go on where it gets too deep, and
+    /// nobody where the rushes are too thick.
     pub fn stays_dry(&self, floor: &Footing, [from, to]: [Vec3; 2]) -> Vec3 {
+        let stops = |it: &Pond| it.stops(from.truncate(), to.truncate());
+        let to = floor.pond().map_or(to, |it| stops(it).extend(to.z));
         let [was, now] = [from, to].map(|p| floor.depth(p.truncate()));
         let deepest = self.means.deepest;
         if now <= deepest || now <= was {
@@ -346,12 +359,16 @@ impl Swimmer {
         let gone = self.has_drowned();
         let load = self.means.weight;
         let floats = match self.floats {
-            true => depth > STANDS,
-            false => depth > FLOATS && (self.holds() > load || gone),
+            true => depth > STANDS && (self.goes || depth > CHIN || gone),
+            false => {
+                let wades = player.velocity().truncate().length() > 0.1;
+                depth > FLOATS && (wades || depth > CHIN) && (self.holds() > load || gone)
+            }
         };
         if floats && !self.floats {
             self.takes_up(player);
             (self.falls, self.how.sunk) = (0., 0.);
+            self.goes = true;
             // He goes in stretched out if he comes in fast.
             self.how.stroke = 0.50;
             self.how.ahead = 0.;

@@ -446,6 +446,7 @@ cargo test --release --locked sample_sewn_panels -- --ignored --nocapture
 * His scalp, beard and brows together keep 6,000 strands with five pieces from near by and 2,000 with three from afar, each wider by as much as it stands for. The down on the body goes.
 * The rims of his lids, the white and the iris stay, and from near by the clear front of the eye as well. Without them the eyes look dark.
 * A coat is drawn in under its girdle, which the solver does for the full model. Every corner of a shirt or a coat carries the share that belongs to a sleeve (`"binding": "sewn"`), so that the skirt beside the hand hangs from the hips.
+* The cape of a hood takes that share from the coat below it (`cape.py`). A cape that follows the chest alone lets the sleeve through on every backward swing of the arm.
 * A mantle hangs from the shoulders without the single hairs of its fur. The left arm below it is left out, because nothing would keep it from coming through.
 * He neither blinks nor chews, and he has no wounds.
 
@@ -459,7 +460,9 @@ python tools/people/crowd.py out/men/light out/men/crowd
 
 Some sheets of the generator are far darker than the men of the village. `complexion.py FOLDER` brings the skin of such a man, full or light, to theirs, and leaves everybody else alone. Do it before `light.py`.
 
-`crowd.py` makes several people from each light man in a few seconds. It changes the dyes of his clothes and hair, and cuts his beard or takes it off. Dirt, thread, patches, fur and metal keep their colours, and files that do not change are linked and not copied. `PEOPLE` in the script says who is made from whom. `crowd.json` beside the new folder `crowd` gives for each his folder, his rank, what he can be in York by the names in `assets/life/york-people.json`, and his `body`. Whoever shares a body has the same face, so keep the two apart.
+`crowd.py` makes several people from each light man in a few seconds. It changes the dyes of his clothes and hair, and cuts his beard or takes it off. Dirt, thread, patches, fur and metal keep their colours, and files that do not change are linked and not copied. `PEOPLE` in the script says who is made from whom. `crowd.json` beside the new folder `crowd` gives for each his folder, his rank, what he can be in York by the names in `assets/life/york-people.json`, and his `body`. His `age` is how old he looks.
+
+Whoever shares a body would have the same face. So everybody but the first of each body gets a skull by his name (`skull.py`): the width of jaw, cheeks and temples, the chin, the length and shape of the nose, the brow, the mouth and the crown change by a few millimetres each. Hair, coif, hat and hood go along. The eyes stay in their place, because the game turns them about a fixed point. `stoop` bends the back of an old man. It takes chest and shoulders back, and the head stays where the game has it.
 
 ### Covered strands
 

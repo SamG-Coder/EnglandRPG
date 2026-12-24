@@ -9,10 +9,12 @@ import numpy as np
 
 KINDS = ['plain', 'plaster', 'timber', 'ashlar', 'limewash', 'flagstone', 'chalk', 'lime_mortar',
          'clay', 'earth', 'slate', 'endgrain', 'iron', 'straw', 'osier', 'linen', 'hide', 'bark',
-         'cord', 'limestone', 'ground']
+         'cord', 'limestone', 'ground', 'render', 'glaze',
+         'dough', 'fruit', 'wool', 'flax', 'meal']
 STONES = [KINDS.index(k) for k in ('ashlar', 'limestone', 'lime_mortar', 'flagstone')]
 KIND = {name: i for i, name in enumerate(KINDS)}
 UP = np.array([0., 0., 1.])
+OAK = np.array([.205, .158, .112])
 
 
 def unit(v):
@@ -41,6 +43,8 @@ class Mesh:
         out = np.empty((len(p), 14), 'f4')
         out[:, :3] = p
         out[:, 3:6] = np.asarray(n, float).reshape(-1, 3)
+        # the tip of a round thing has no side
+        out[np.linalg.norm(out[:, 3:6], axis=1) < .5, 3:6] = UP
         out[:, 6:9] = np.asarray(rgb, float).reshape(-1, 3)
         out[:, 9] = rough if np.isscalar(rough) else np.asarray(rough).reshape(-1)
         out[:, 10:12] = np.asarray(uv, float).reshape(-1, 2)
@@ -85,8 +89,13 @@ class Mesh:
 
 
 def beams(mesh, a, b, wide, high, rgb, rng, up=UP, bow=None, cuts=3, edge=.011, wander=.004,
-          kind='timber', rough=.86, caps=True, taper=1.):
-    """Squared timbers from a to b with worn edges and a little wander."""
+          kind='timber', rough=.86, caps=True, taper=1., hewn=0., checks=0.):
+    """Squared timbers from a to b with worn edges and a little wander.
+
+    hewn is how far axe and drying have moved the edges, in metres. Such a
+    timber swings gently, has a face for every row of axe marks and now and
+    then an edge where the round of the tree was left. checks is the number of
+    drying cracks in the face that looks along up."""
     a = np.atleast_2d(np.asarray(a, float))
     k = len(a)
     b = rows(b, k)
@@ -110,19 +119,35 @@ def beams(mesh, a, b, wide, high, rgb, rng, up=UP, bow=None, cuts=3, edge=.011, 
     if bow is not None:
         centre = centre+rows(bow, k)[:, None]*(4.*t*(1.-t))[None, :, None]
     sway = rng.normal(0., 1., (k, cuts+1, 2))*wander
+    if hewn:
+        far = np.minimum(length/2.2, 1.6)[:, None, None]
+        turn = rng.uniform(0., 2.*np.pi, (k, 1, 2))
+        sway = sway+hewn*1.5*far*np.sin(t[None, :, None]*rng.uniform(2.5, 6., (k, 1, 2))+turn)*[1., .3]
     centre = centre+sway[..., :1]*out[:, None]+sway[..., 1:]*top[:, None]
     grow = 1.+rng.normal(0., .018, (k, cuts+1, 2))
     fall = 1.+(taper-1.)*t
     hw = wide[:, None]*.5*grow[..., 0]*fall
     hh = high[:, None]*.5*grow[..., 1]*fall
-    c = np.minimum(edge[:, None], .4*np.minimum(hw, hh))
-    ring = [(hw, -hh+c, 1, 0), (hw, hh-c, 1, 0), (hw-c, hh, 0, 1), (-hw+c, hh, 0, 1),
-            (-hw, hh-c, -1, 0), (-hw, -hh+c, -1, 0), (-hw+c, -hh, 0, -1), (hw-c, -hh, 0, -1)]
+    c = np.repeat(edge[:, None, None], cuts+1, 1)*np.ones(4)
+    if hewn:
+        wane = (rng.random((k, 1, 4)) < .16)*rng.uniform(.6, 3.4, (k, 1, 4))
+        run = np.clip(np.sin((t[None, :, None]+rng.uniform(-.5, .5, (k, 1, 4)))*np.pi), 0., 1.)
+        c = c*(1.+rng.uniform(-.35, .5, c.shape)+wane*run)
+    c = np.minimum(c, .4*np.minimum(hw, hh)[..., None])
+    c = [c[..., q] for q in range(4)]
+    ring = [(hw, -hh+c[0], 1, 0), (hw, hh-c[1], 1, 0), (hw-c[1], hh, 0, 1), (-hw+c[2], hh, 0, 1),
+            (-hw, hh-c[2], -1, 0), (-hw, -hh+c[3], -1, 0), (-hw+c[3], -hh, 0, -1), (hw-c[0], -hh, 0, -1)]
+    if hewn:
+        jog = rng.normal(0., .5*hewn, (2, 8, k, cuts+1))
+        ring = [(x+jog[0, q]*abs(nx), y+jog[1, q]*abs(ny), nx, ny) for q, (x, y, nx, ny) in enumerate(ring)]
     ring.append(ring[0])
     p = np.stack([centre+x[..., None]*out[:, None]+y[..., None]*top[:, None]
                   for x, y, _, _ in ring], 2)
     n = np.stack([np.broadcast_to((nx*out+ny*top)[:, None], centre.shape)
                   for _, _, nx, ny in ring], 2)
+    if hewn:
+        lean = rng.normal(0., .045, (k, cuts+1, 8, 3))
+        n = unit(n+np.concatenate([lean, lean[:, :, :1]], 2))
     step = np.stack([np.zeros(k), high-2*edge, edge*1.4, wide-2*edge, edge*1.4, high-2*edge,
                      edge*1.4, wide-2*edge, edge*1.4], 1).cumsum(1)
     shift = rng.uniform(0., 5., (k, 2))
@@ -136,7 +161,13 @@ def beams(mesh, a, b, wide, high, rgb, rng, up=UP, bow=None, cuts=3, edge=.011, 
     size = m*(cuts+1)
     faces = (quad[None]+np.arange(k)[:, None, None]*size)
     tone = np.broadcast_to(rgb[:, None, None], p.shape)
+    if hewn:
+        # each face has had another weather
+        face = np.repeat(rng.normal(0., .07, (k, 1, 4)), 2, 2)
+        tone = tone*np.exp(face[:, :, [0, 1, 2, 3, 4, 5, 6, 7, 0]]+rng.normal(0., .06, (k, cuts+1, 1)))[..., None]
     mesh.add(p, n, uv, tone, kind, faces, rough)
+    if checks:
+        _checks(mesh, p[:, :, 3], p[:, :, 2], top, length, rgb, rng, checks)
     if caps:
         fan = np.stack([np.zeros(6, int), np.arange(1, 7), np.arange(2, 8)], 1)
         for end, sign, order in ((cuts, 1., fan), (0, -1., fan[:, ::-1])):
@@ -146,7 +177,7 @@ def beams(mesh, a, b, wide, high, rgb, rng, up=UP, bow=None, cuts=3, edge=.011, 
             face = np.stack([(local*out[:, None]).sum(2), (local*top[:, None]).sum(2)], 2)
             face = face+shift[:, None]*.08+.2
             mesh.add(q, np.broadcast_to(sign*along[:, None], q.shape), face,
-                     np.broadcast_to(rgb[:, None]*.92, q.shape),
+                     np.broadcast_to(rgb[:, None]*(rng.uniform(.75, 1.3, (k, 1, 1)) if hewn else .92), q.shape),
                      'endgrain' if kind == 'timber' else kind,
                      order[None]+np.arange(k)[:, None, None]*8, rough)
 
@@ -234,6 +265,88 @@ def heading(along):
     return np.stack([a, np.cross(UP, a), UP], 1)
 
 
+def _checks(mesh, left, right, out, length, rgb, rng, count):
+    """Drying cracks along the grain, dark and thin, on a face with these edges."""
+    many = rng.poisson(count*np.minimum(length/2., 1.5))
+    own = np.repeat(np.arange(len(left)), many)
+    k = len(own)
+    if not k:
+        return
+    rest = left.shape[1]-1
+    joints = 5
+    long = np.clip(rng.lognormal(-.75, .5, k)/length[own], .08, .8)
+    start = rng.uniform(.01, 1., k)*(.99-long)
+    t = start[:, None]+long[:, None]*np.linspace(0., 1., joints)
+    across = np.clip(rng.normal(.5, .16, (k, 1))+rng.normal(0., .018, (k, joints)), .1, .9)
+    cell = np.minimum((t*rest).astype(int), rest-1)
+    f = (t*rest-cell)[..., None]
+    a = left[own[:, None], cell]*(1.-f)+left[own[:, None], cell+1]*f
+    b = right[own[:, None], cell]*(1.-f)+right[own[:, None], cell+1]*f
+    side = unit(b-a)
+    half = (rng.uniform(.0008, .0024, (k, 1))*np.array([.1, .8, 1., .8, .1]))[..., None]
+    mid = a+(b-a)*across[..., None]+out[own][:, None]*.0012
+    p = np.stack([mid-side*half, mid+side*half], 2).reshape(k, -1, 3)
+    q = np.arange(joints-1)*2
+    faces = np.concatenate([np.stack([q, q+2, q+3], 1), np.stack([q, q+3, q+1], 1)])
+    turned = np.einsum('ij,ij->i', np.cross(p[:, 2]-p[:, 0], p[:, 3]-p[:, 0]), out[own]) < 0.
+    faces = np.repeat(faces[None], k, 0)
+    faces[turned] = faces[turned][:, :, ::-1]
+    mesh.add(p, np.broadcast_to(out[own][:, None], p.shape), p[..., :2]*0., np.broadcast_to(
+        rgb[own][:, None]*.22, p.shape), 'plain', faces+np.arange(k)[:, None, None]*2*joints, 1.)
+
+
+def _crack(mesh, o, u, v, n, wide, high, tone, rng, waves):
+    """A fine crack that starts where the plaster meets a timber."""
+    joints = int(rng.integers(5, 10))
+    if rng.random() < .5:
+        at, way = np.array([rng.choice([0., wide]), rng.uniform(0., high)]), rng.uniform(-.6, .6)
+        way += np.pi*(at[0] > 0.)
+    else:
+        at, way = np.array([rng.uniform(0., wide), rng.choice([0., high])]), np.pi/2.+rng.uniform(-.6, .6)
+        way += np.pi*(at[1] > 0.)
+    turn = way+np.cumsum(rng.normal(0., .42, joints))
+    step = rng.uniform(.025, .07, joints)
+    q = at+np.cumsum(np.stack([np.cos(turn)*step, np.sin(turn)*step], 1), 0)
+    q = np.clip(q, .004, [wide-.004, high-.004])
+    p = o+q[:, :1]*u+q[:, 1:]*v
+    p = p+(waves(p)+.0025)[:, None]*n
+    along = unit(np.gradient(p, axis=0)+1e-9*u)
+    half = np.linspace(rng.uniform(.0006, .0013), .0002, joints)[:, None]
+    side = np.cross(n, along)*half
+    c = np.stack([p-side, p+side], 1).reshape(-1, 3)
+    k = np.arange(joints-1)*2
+    mesh.add(c, np.broadcast_to(n, c.shape), c[:, :2]*0., np.broadcast_to(tone*.3, c.shape), 'plain',
+             np.concatenate([np.stack([k, k+2, k+3], 1), np.stack([k, k+3, k+1], 1)]), 1.)
+
+
+def panels(mesh, origin, u, v, wide, high, rgb, rng, waves, kind='render', size=.13, lip=.03):
+    """Plaster laid by hand between timbers. waves gives the height of the
+    surface at a point. At its edges it has shrunk back and holds the dirt."""
+    origin = np.atleast_2d(np.asarray(origin, float))
+    u, v = np.asarray(u, float), np.asarray(v, float)
+    n = np.cross(u, v)
+    for o, w, h, tone in zip(origin, each(wide, len(origin)), each(high, len(origin)), rows(rgb, len(origin))):
+        def line(long):
+            few = max(1, int(round((long-2.*lip)/size)))
+            return np.concatenate([[0.], np.linspace(lip, long-lip, few+1), [long]]) if long > 3.*lip else (
+                np.linspace(0., long, 3))
+        x, y = np.meshgrid(line(w), line(h), indexing='ij')
+        p = o+x[..., None]*u+y[..., None]*v
+        near = np.minimum(np.minimum(x, w-x), np.minimum(y, h-y))
+        d = waves(p.reshape(-1, 3)).reshape(x.shape)-.007*(near < .5*lip)
+        p = p+d[..., None]*n
+        a = np.gradient(p, axis=0)
+        b = np.gradient(p, axis=1)
+        normal = unit(np.cross(a, b))
+        colour = tone*np.exp(rng.normal(0., .02, x.shape)-.42*(near < .5*lip))[..., None]
+        for _ in range(rng.poisson(.55*min(w*h, 1.6))):
+            _crack(mesh, o, u, v, n, w, h, tone, rng, waves)
+        i, j = np.meshgrid(np.arange(x.shape[0]-1), np.arange(x.shape[1]-1), indexing='ij')
+        q, m = (i*x.shape[1]+j).ravel(), x.shape[1]
+        mesh.add(p, normal, np.stack([x, y], -1)+rng.uniform(0., 5., 2), colour, kind,
+                 np.concatenate([np.stack([q, q+m, q+m+1], 1), np.stack([q, q+m+1, q+1], 1)]), .9)
+
+
 def sheets(mesh, origin, u, v, wide, high, rgb, rng, kind='plaster', cells=5, swell=.004,
            rough=.9, grime=None):
     """Hand laid surfaces, each a small grid that swells and sinks a little."""
@@ -285,13 +398,17 @@ def flat(mesh, corners, rgb, kind='plaster', rough=.9, scale=1., uv=None):
 
 
 def turned(mesh, base, profile, rgb, kind='limestone', around=24, rough=.85, start=0., sweep=2*np.pi,
-           tone=None):
-    """A body of revolution from (radius, height) pairs."""
+           tone=None, soft=False, wobble=0.):
+    """A body of revolution from (radius, height) pairs. soft rounds the bends
+    that are not sharp, wobble makes it a little oval as from a slow wheel."""
     profile = np.asarray(profile, float)
     base = np.asarray(base, float)
     angle = start+np.linspace(0., sweep, around+1)
     ring = np.stack([np.cos(angle), np.sin(angle), np.zeros_like(angle)], 1)
+    oval = (1.+wobble*np.cos(2.*angle+1.))[:, None]
     slope = np.diff(profile, axis=0)
+    flat_ = unit(np.stack([slope[:, 1], -slope[:, 0]], 1))
+    bent = np.concatenate([flat_[:1], unit(flat_[1:]+flat_[:-1]), flat_[-1:]])
     for s in range(len(slope)):
         r0, z0 = profile[s]
         r1, z1 = profile[s+1]
@@ -300,9 +417,15 @@ def turned(mesh, base, profile, rgb, kind='limestone', around=24, rough=.85, sta
         if length < 1e-6:
             continue
         nr, nz = d[1]/length, -d[0]/length
-        lo = base+ring*r0+UP*z0
-        hi = base+ring*r1+UP*z1
+        lo = base+ring*oval*r0+UP*z0
+        hi = base+ring*oval*r1+UP*z1
         n = ring*nr+UP*nz
+        ends = [n, n]
+        if soft:
+            for end, other in ((0, s-1), (1, s+1)):
+                if 0 <= other < len(slope) and flat_[s]@flat_[other] > .6:
+                    q = bent[s+end]
+                    ends[end] = ring*q[0]+UP*q[1]
         r = max(r0, r1)
         uv0 = np.stack([angle*r, np.full_like(angle, z0)], 1)
         uv1 = np.stack([angle*r, np.full_like(angle, z0+length)], 1)
@@ -310,7 +433,7 @@ def turned(mesh, base, profile, rgb, kind='limestone', around=24, rough=.85, sta
         q = np.arange(around)
         quad = np.stack([q, q+1, q+1+m, q, q+1+m, q+m], 1).reshape(-1, 3)
         colour = np.broadcast_to(np.asarray(rgb if tone is None else tone(s), float), (2*m, 3))
-        mesh.add(np.concatenate([lo, hi]), np.concatenate([n, n]), np.concatenate([uv0, uv1]),
+        mesh.add(np.concatenate([lo, hi]), np.concatenate(ends), np.concatenate([uv0, uv1]),
                  colour, kind, quad, rough)
 
 

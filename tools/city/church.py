@@ -12,12 +12,13 @@ from kit import UP
 from stone import LEAD, LIME, Opening
 
 X, Y = np.array([1., 0., 0.]), np.array([0., 1., 0.])
+HEMP = np.array([.27, .215, .135])
 
 
 class Church:
     def __init__(self, rng, course=(.18, .34), block=(.26, .66), tone=LIME, quarry=.15, cell=.2):
         self.mesh, self.rng, self.tiles = kit.Mesh(), rng, []
-        self.cut = dict(course=course, block=block, tone=tone, cell=cell)
+        self.cut = dict(course=course, block=block, tone=tone, cell=cell, spread=.15, joint=(.005, .011))
         self.quarry = quarry
 
     def wall(self, a, b, high, holes=(), low=-.8, top=None, orders=1):
@@ -55,24 +56,64 @@ class Church:
                                        0. if s > 0. else np.pi))
                     x += size
                     left -= size
-        k = max(2, int((b-a)/.34))
-        cut = np.linspace(a, b, k+1)
-        p = np.stack([cut[:-1]+.003, np.full(k, mid), np.full(k, ridge+.035)], 1)
-        q = p+X*((b-a)/k-.006)
-        kit.beams(self.mesh, p, q, .21, .13, kit.paint(house.FIRED*.8, self.rng, k, .13, .05), self.rng,
-                  cuts=1, edge=.058, wander=.002, kind='clay')
+        house.crest(self.mesh, a, b, mid, ridge, self.rng, .8)
         return ridge
 
-    def leaded(self, corners, every=.62):
-        """Sheets of lead with rolls down the slope. Corners: low, low, high, high."""
-        c = np.asarray(corners, float)
-        kit.flat(self.mesh, c, LEAD, 'slate', .55, .3)
-        n = max(2, int(round(np.linalg.norm(c[1]-c[0])/every)))
-        t = np.linspace(0., 1., n+1)[:, None]
-        a, b = c[0]+(c[1]-c[0])*t, c[3]+(c[2]-c[3])*t
-        up = np.cross(c[1]-c[0], c[3]-c[0])
-        up = up/np.linalg.norm(up)
-        kit.rods(self.mesh, a+up*.015, b+up*.015, .032*every/.62, LEAD*1.05, 'slate', 7, .5)
+    def leaded(self, corners, every=.62, hips=False):
+        """Cast sheets of lead between rolls that run down the slope. Corners:
+        low, low, high, high, or low, low, high for the side of a spire. The
+        sheets are as long as two men could lift, and each laps over the next
+        one down."""
+        rng, c = self.rng, np.asarray(corners, float)
+        u = c[1]-c[0]
+        long = np.linalg.norm(u)
+        u = u/long
+        n = kit.unit(np.cross(u, c[-1]-c[0]))
+        v = np.cross(n, u)
+        s, t = (c-c[0])@u, (c-c[0])@v
+        k = max(2, int(round(long/every)))
+        edge = np.linspace(0., long, k+1)
+        outline = ([0., *s[:1:-1], long], [0., *t[:1:-1], 0.])
+        outline[0][0], outline[0][-1] = -1e-6, long+1e-6
+
+        def high(at):
+            return np.interp(at, *outline)
+
+        def on(at, up, off):
+            return c[0]+at[..., None]*u+up[..., None]*v+off[..., None]*n
+
+        reach = rng.uniform(1.9, 2.5)
+        rows = int(np.ceil(t.max()/reach))+1
+        i, j = np.meshgrid(np.arange(k), np.arange(rows), indexing='ij')
+        i, j = i.ravel(), j.ravel()
+        lo = np.maximum((j-.5*(i % 2))*reach+rng.normal(0., .03, len(i)), 0.)
+        hi = (j+1-.5*(i % 2))*reach+.10
+        some = np.maximum(high(edge[i]), high(edge[i+1])) > lo+.02
+        i, lo, hi = i[some], lo[some], hi[some]
+        across, up = np.array([0., .15, .5, .85, 1.]), np.array([0., .06, .5, 1.])
+        at = edge[i][:, None, None]+(edge[i+1]-edge[i])[:, None, None]*across[None, None]
+        w = np.minimum(lo[:, None, None]+(hi-lo)[:, None, None]*up[None, :, None], high(at))
+        at = np.broadcast_to(at, w.shape)
+        sag = rng.normal(0., .006, len(i))[:, None, None]*np.sin(np.pi*across)*np.sin(np.pi*np.minimum(up+.1, 1.))[:, None]
+        off = .003+.013*(1.-up)[None, :, None]+sag
+        # a pale bloom with darker runs from the laps and beside the rolls
+        tone = (kit.paint(LEAD, rng, k, .06, .02)[i]*np.exp(rng.normal(0., .045, (len(i), 1))))[:, None, None]
+        old = np.array([.84, 1., 1.05, .99])[None, :, None, None]*np.array([.34, 1., 1.05, 1., .34])[:, None]
+        q = np.arange(3)[:, None]*5+np.arange(4)
+        q = q.ravel()
+        quad = np.concatenate([np.stack([q, q+1, q+6], 1), np.stack([q, q+6, q+5], 1)])
+        tone = np.broadcast_to(tone*old*np.exp(rng.normal(0., .05, w.shape))[..., None], (*w.shape, 3))
+        self.mesh.add(on(at, w, off), np.broadcast_to(n, (*w.shape, 3)), np.stack([at, w], -1), tone, 'plain',
+                      quad[None]+np.arange(len(i))[:, None, None]*20, .52)
+        e = edge[1:-1] if hips else edge
+        top = high(e)
+        e, top = e[top > .15], top[top > .15]
+        zero = np.zeros(len(e))
+        kit.rods(self.mesh, on(e, zero, zero+.016), on(e, top, zero+.016), .037,
+                 kit.paint(LEAD*1.25, rng, len(e), .08, .02), 'plain', 8, .5)
+        if hips:
+            for a, b in ((c[0], c[2]), (c[1], c[2])):
+                kit.rods(self.mesh, [a+n*.01], [b+n*.01], .055, LEAD*1.05, 'plain', 8, .5)
 
     def buttress(self, x, y, side, high, wide=.55, deep=.75, low=-.8):
         """side is the way it stands out: (0, 1) and so on."""
@@ -220,8 +261,7 @@ def parish(rng, long=24., wide=7., aisle=3.6, tower=0., eaves=5.4, far=False):
         for a, b, out in (((-2*s, -s), (0., -s), -Y), ((0., -s), (0., s), X), ((0., s), (-2*s, s), Y),
                           ((-2*s, s), (-2*s, -s), -X)):
             stone.battlement(c.mesh, a, b, rng, out, tower, breast=.6, merlon=.6, wide=.9, gap=.6)
-        kit.flat(c.mesh, [[-2*s, -s, tower+.05], [0., -s, tower+.05], [0., s, tower+.05],
-                          [-2*s, s, tower+.05]], LEAD, 'slate')
+        c.leaded([[-2*s, -s, tower+.05], [0., -s, tower+.05], [0., s, tower+.05], [-2*s, s, tower+.05]])
     else:
         bell(c, .5, eaves+.5*wide*np.tan(PITCH)+.2, rng)
     return c
@@ -266,9 +306,9 @@ def minster(rng):
         stone.battlement(c.mesh, *((a, b) if s < 0. else (b, a)), rng, Y*s, 15.4, breast=.9, merlon=.8,
                          wide=1.6, gap=.8, thick=.5)
         q = np.array([[n0, s*16.9, 15.5], [n1, s*16.9, 15.5], [n1, s*7.8, 18.6], [n0, s*7.8, 18.6]])
-        c.leaded(q if s < 0. else q[[1, 0, 3, 2]], 1.2)
+        c.leaded(q if s < 0. else q[[1, 0, 3, 2]], .68)
         q = np.array([[n0, s*7.8, 30.6], [n1, s*7.8, 30.6], [n1, 0., 39.], [n0, 0., 39.]])
-        c.leaded(q if s < 0. else q[[1, 0, 3, 2]], 1.2)
+        c.leaded(q if s < 0. else q[[1, 0, 3, 2]], .68)
     c.wall((n0, 17.3), (n0, -17.3), 39., [Opening(17.3, 9., 4.4, 18., 1.9, .8, 1.2, 'glass', 8),
                                           Opening(17.3, 0., 1.9, 4.4, 1.8, .6, 1.2, 'door'),
                                           Opening(5., 3.4, 1.9, 9.2, 2., .45, .8, 'glass', 3),
@@ -286,9 +326,9 @@ def minster(rng):
             c.wall(*((a, b) if forward else (b, a)), 27.5,
                    windows(y1-y0, 9, 18.6, .7, 22.6, 1, 2., .6, **big), low=13.)
             q = np.array([[x, s*y0, 13.6], [x, s*y1, 13.6], [e*7.8, s*y1, 17.6], [e*7.8, s*y0, 17.6]])
-            c.leaded(q if forward else q[[1, 0, 3, 2]], 1.2)
+            c.leaded(q if forward else q[[1, 0, 3, 2]], .68)
             q = np.array([[e*7.9, s*y0, 27.6], [e*7.9, s*y1, 27.6], [0., s*y1, 37.], [0., s*y0, 37.]])
-            c.leaded(q if forward else q[[1, 0, 3, 2]], 1.2)
+            c.leaded(q if forward else q[[1, 0, 3, 2]], .68)
             for y in np.linspace(y0+1.5, y1-.6, 5):
                 c.buttress(x, s*y, (e, 0), 12.5, 1.2, 1.2)
             pinnacle(c, e*8., s*(y1-.4), 27., 36., 2.2)
@@ -309,7 +349,7 @@ def minster(rng):
         c.wall(a, b, 47., [Opening(t+q*4.8, 38.6, 1.25, 43., 1.8, .45, .8, 'dark') for q in (-1, 0, 1)],
                low=26.)
         q = np.array([[*a, 47.], [*b, 47.], [0., 0., 58.]])
-        kit.flat(c.mesh, q*[1.02, 1.02, 1.], LEAD, 'slate', .55, .3)
+        c.leaded(q*[1.02, 1.02, 1.], .66, True)
     for x in (-t, t):
         for y in (-t, t):
             pinnacle(c, x, y, 26., 52., 2.4)
@@ -322,9 +362,9 @@ def minster(rng):
         c.wall(*(ends if s < 0. else ends[::-1]), 19.5,
                windows(c1-c0, 7, 13., .8, 16., 1, 1., 1., **big), low=9.)
         q = np.array([[c0, s*13.3, 9.4], [c1, s*13.3, 9.4], [c1, s*6.6, 12.4], [c0, s*6.6, 12.4]])
-        c.leaded(q if s < 0. else q[[1, 0, 3, 2]], 1.2)
+        c.leaded(q if s < 0. else q[[1, 0, 3, 2]], .68)
         q = np.array([[c0, s*6.9, 19.5], [c1, s*6.9, 19.5], [c1, 0., 27.], [c0, 0., 27.]])
-        c.leaded(q if s < 0. else q[[1, 0, 3, 2]], 1.2)
+        c.leaded(q if s < 0. else q[[1, 0, 3, 2]], .68)
     c.wall((c1, -6.6), (c1, 6.6), 27., [Opening(6.6+q*3.6, 12.5, .9, 16.5, 1., 1., 1., 'glass', 1)
                                         for q in (-1, 0, 1)], low=0.,
            top=lambda s: 27.-abs(s-6.6)*1.13)
@@ -366,7 +406,7 @@ def minster(rng):
     side = np.linalg.norm(p[1]-p[0])
     for i in range(8):
         c.wall(p[i], p[i+1], 21., [Opening(.5*side, 5.4, 2.7, 12.6, 1.9, .5, .9, 'glass', 5)])
-        kit.flat(c.mesh, [[*p[i], 21.], [*p[i+1], 21.], [*m, 42.]], LEAD, 'slate', .55, .3)
+        c.leaded([[*p[i], 21.], [*p[i+1], 21.], [*m, 42.]], .66, True)
         out = p[i]-m
         c.buttress(*p[i], out/np.linalg.norm(out), 19., 1.4, 2.6)
         pinnacle(c, *(p[i]+out/np.linalg.norm(out)*1.4), 19., 26., 1.2)
@@ -376,7 +416,7 @@ def minster(rng):
 def scaffold(c, rng, east, w):
     """Alder poles lashed together, with hurdles to walk on."""
     m = c.mesh
-    pole = np.array([.26, .20, .135])
+    pole = np.array([.135, .104, .073])
 
     def bank(a, b, out, top, lifts=1.9):
         a, b = np.asarray(a, float), np.asarray(b, float)
@@ -387,17 +427,19 @@ def scaffold(c, rng, east, w):
         s = np.linspace(0., long, n)
         foot = np.append(a, 0.)+s[:, None]*d+out*1.7
         high = np.array([top(q/long) for q in s])+rng.uniform(.4, 1.6, n)
-        kit.rods(m, foot-UP*.5, foot+UP*high[:, None]+rng.normal(0., .06, (n, 3)), .075, pole, 'bark', 7,
+        kit.rods(m, foot-UP*.5, foot+UP*high[:, None]+rng.normal(0., .06, (n, 3)), .088, pole, 'bark', 7,
                  tip=.6, rng=rng)
         z = lifts
         while z < high.max():
             on = np.where(high > z+.2)[0]
             if len(on) > 1:
                 lo, hi = foot[on[0]]+UP*z-d*.5, foot[on[-1]]+UP*z+d*.5
-                kit.rods(m, [lo+out*.09], [hi+out*.09], .055, pole, 'bark', 7, rng=rng)
-                kit.rods(m, [lo+out*.09+UP*.95], [hi+out*.09+UP*.95], .04, pole, 'bark', 7, rng=rng)
+                kit.rods(m, [lo+out*.09], [hi+out*.09], .070, pole, 'bark', 7, rng=rng)
+                kit.rods(m, [lo+out*.09+UP*.95], [hi+out*.09+UP*.95], .055, pole, 'bark', 7, rng=rng)
                 q = foot[on]+UP*(z+.06)
-                kit.rods(m, q+out*.35, q-out*1.7, .05, pole, 'bark', 7, rng=rng)
+                kit.rods(m, q+out*.35, q-out*1.7, .058, pole, 'bark', 7, rng=rng)
+                turn = kit.unit(d+UP*rng.uniform(.5, 1.1, (len(on), 1)))
+                kit.rods(m, q+out*.03-turn*.10-UP*.05, q+out*.03+turn*.10-UP*.05, .115, HEMP, 'cord', 8, rng=rng)
                 count = max(1, int(np.linalg.norm(hi-lo)/2.4))
                 t = (np.arange(count)+.5)/count
                 p = lo+(hi-lo)*t[:, None]-out*.85+UP*.13

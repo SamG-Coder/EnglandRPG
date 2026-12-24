@@ -3,11 +3,10 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 import kit
-from house import OAK
-from kit import UP, unit
+from kit import OAK, UP, unit
 
-PEBBLES = np.array([[.225, .195, .155], [.180, .148, .112], [.300, .268, .212], [.128, .118, .105],
-                    [.205, .150, .112], [.245, .205, .145]])
+PEBBLES = np.array([[.205, .178, .142], [.165, .140, .110], [.262, .236, .190], [.120, .113, .104],
+                    [.190, .142, .108], [.215, .183, .135], [.150, .149, .146], [.098, .092, .086]])
 MUD = np.array([.150, .114, .077])
 DUNG = np.array([.165, .125, .060])
 STRAW = np.array([.42, .325, .155])
@@ -32,10 +31,11 @@ def scatter(period, rng, median=.047, spread=.36, fill=.84):
     return np.minimum(p, period-1e-6), r
 
 
-def cobbles(period, rng, cell=.5):
+def cobbles(period, rng, cell=.5, dirt=0.):
     """River stones sunk into earth, whose tops feet and wheels have worn
     level. Pieces of cell metres fit together round a square of period metres.
-    The earth lies at zero, and what shows is a crown of a centimetre or two."""
+    The earth lies at zero, and what shows is a crown of a centimetre or two.
+    dirt says how much earth is left on the stones themselves."""
     q, size = scatter(period, rng)
     x, y = q.T
     k = len(x)
@@ -75,9 +75,9 @@ def cobbles(period, rng, cell=.5):
     q = (len(rings)-1)*around
     faces.append(np.stack([q+index, q+np.roll(index, -1), np.full(around, len(rings)*around)], 1))
     faces = np.concatenate(faces)
-    tone = PEBBLES[rng.integers(len(PEBBLES), size=k)]*np.exp(rng.normal(0., .20, (k, 1)))
+    tone = PEBBLES[rng.integers(len(PEBBLES), size=k)]*np.exp(rng.normal(0., .25, (k, 1)))
     # the same dirt on all of them
-    tone = tone+rng.uniform(.18, .48, (k, 1))*(MUD*1.25-tone)
+    tone = tone+rng.uniform(.04, .26, (k, 1))*(MUD*1.15-tone)
     out = {}
     n = int(round(period/cell))
     for cx in range(n):
@@ -92,15 +92,92 @@ def cobbles(period, rng, cell=.5):
             v = np.concatenate([p[ids].reshape(m, -1, 3), top[ids][:, None]], 1)
             nn = np.concatenate([normal[ids].reshape(m, -1, 3),
                                  unit(np.stack([-lean[ids, 0], -lean[ids, 1], np.ones(m)], 1))[:, None]], 1)
-            clean = np.clip((v[..., 2]/crown[ids][:, None]-.25)/.75, 0., 1.)**1.4
+            # Feet rub the crown clean, and the mud stays round it.
+            high = v[..., 2]/crown[ids][:, None]
+            foot = .14+.62*dirt*rng.uniform(.6, 1.35, (m, 1))
+            clean = np.clip((high-foot)/.42, 0., 1.)
             clean = clean*np.clip(1.+rng.normal(0., .16, clean.shape), .5, 1.2)
+            clean = clean*(1.-.62*dirt*rng.uniform(.5, 1.35, (m, 1)))
             mix = np.clip(clean, 0., 1.)[..., None]
-            col = tone[ids][:, None]*mix+MUD*(1.-mix)
+            damp = .70+.30*np.clip(high/.45, 0., 1.)
+            col = tone[ids][:, None]*mix+(MUD*damp[..., None])*(1.-mix)
             uv = v[..., :2]+rng.uniform(0., 2., (m, 1, 2))
             mesh.add(v+base[:, None], nn, uv, col, 'lime_mortar',
                      faces[None]+np.arange(m)[:, None, None]*v.shape[1], .92-.30*clean)
             out[cx, cy] = mesh
     return out
+
+
+def drift(rng, long=1.1):
+    """Earth, grit and straw that wind, rain and feet have left against a wall.
+    The wall stands along x at y nought and the street lies at negative y."""
+    mesh = kit.Mesh()
+    nx, ny = 19, 8
+    x, t = np.meshgrid(np.linspace(-.5*long, .5*long, nx), np.linspace(0., 1., ny), indexing='ij')
+    ends = np.clip((.5*long-abs(x))/.24, 0., 1.)
+    ends = ends*ends*(3.-2.*ends)
+    a = rng.uniform(0., 6.28, 6)
+    way = .5+.24*np.sin(x*4.1+a[0])+.16*np.sin(x*9.7+a[1])+.10*np.sin(x*21.+a[2])
+    wide = (.08+.26*np.clip(way, .08, 1.))*(.35+.65*ends)
+    high = (.03+.085*np.clip(.5+.35*np.sin(x*5.3+a[3])+.2*np.sin(x*13.+a[4]), .05, 1.))*ends
+    y = .07-t*(wide+.07)
+    z = high*(1.-t)**1.6-.012*t-.004+rng.normal(0., .0022, x.shape)*(1.-t)
+    p = np.stack([x, y, z], -1)
+    n = np.cross(np.gradient(p, axis=1), np.gradient(p, axis=0))
+    n = unit(n*np.sign(n[..., 2:]))
+    tone = kit.paint(MUD*1.08, rng, 1, .16, .03)[0]*np.exp(rng.normal(0., .07, x.shape))[..., None]
+    i, j = np.meshgrid(np.arange(nx-1), np.arange(ny-1), indexing='ij')
+    q = (i*ny+j).ravel()
+    mesh.add(p, n, np.stack([x, y], -1)+rng.uniform(0., 5., 2), tone, 'ground',
+             np.concatenate([np.stack([q, q+1, q+ny+1], 1), np.stack([q, q+ny+1, q+ny], 1)]), .95)
+    k = 60
+    s, f = rng.uniform(-.48, .48, k)*long, rng.beta(1.2, 1.6, k)
+    c = np.clip(((s/long+.5)*(nx-1)).astype(int), 0, nx-1)
+    at = np.stack([s, .05-f*(wide[c, 0]+.09), high[c, 0]*(1.-f)**1.6], 1)
+    size = np.clip(.0055*np.exp(rng.normal(0., .6, k)), .003, .024)
+    tone = kit.paint(MUD*1.2, rng, k, .24, .03)
+    chip = rng.random(k) < .3
+    tone[chip] = kit.paint([.26, .23, .185], rng, int(chip.sum()), .3, .04)
+    lumps(mesh, at, size, tone, rng)
+    k = int(rng.integers(8, 34))
+    s, f = rng.normal(0., .19, k)*long, rng.beta(1.2, 1.6, k)
+    c = np.clip(((s/long+.5)*(nx-1)).astype(int), 0, nx-1)
+    at = np.stack([s, .05-f*(wide[c, 0]+.05), high[c, 0]*(1.-f)**1.6+.005], 1)
+    yaw, half = rng.normal(0., .8, k), rng.uniform(.015, .08, k)
+    d = np.stack([np.cos(yaw)*half, np.sin(yaw)*half, rng.normal(0., .06, k)*half], 1)
+    kit.rods(mesh, at-d, at+d, rng.uniform(.0013, .0024, k), kit.paint(STRAW*.85, rng, k, .3, .05), 'plain', 4, .8)
+    return mesh
+
+
+def skirt(rng, wide=.42):
+    """Earth, crumbs and straw round the foot of a thing that has long stood
+    there. It is flat in the middle and nothing at its edge."""
+    mesh = kit.Mesh()
+    a = np.linspace(0., 2*np.pi, 25)
+    w = rng.uniform(0., 6.28, 4)
+    out = 1.+.13*np.sin(2*a+w[0])+.10*np.sin(3*a+w[1])+.05*np.sin(7*a+w[2])
+    share, high = np.array([0., .55, .75, .9, 1.05]), np.array([.014, .013, .010, .003, -.012])
+    r = share[:, None]*wide*out
+    p = np.stack([r*np.cos(a), r*np.sin(a), np.repeat(high[:, None], 25, 1)+rng.normal(0., .0012, (5, 25))], -1)
+    p[:, -1] = p[:, 0]
+    n = np.repeat(np.array([[[0., 0., 1.]]]), 5, 0)+np.stack([np.cos(a), np.sin(a), 0*a], -1)*np.array(
+        [0., .02, .08, .12, .2])[:, None, None]
+    tone = kit.paint(MUD, rng, 1, .1, .03)[0]*np.exp(rng.normal(0., .06, r.shape))[..., None]
+    i, j = np.meshgrid(np.arange(4), np.arange(24), indexing='ij')
+    q = (i*25+j).ravel()
+    mesh.add(p, unit(n), p[..., :2]+rng.uniform(0., 5., 2), tone, 'ground',
+             np.concatenate([np.stack([q, q+25, q+26], 1), np.stack([q, q+26, q+1], 1)]), .95)
+    k = 46
+    t, f = rng.uniform(0., 2*np.pi, k), rng.uniform(.6, 1.1, k)*wide
+    size = np.clip(.0045*np.exp(rng.normal(0., .55, k)), .002, .016)
+    lumps(mesh, np.stack([f*np.cos(t), f*np.sin(t), np.full(k, .006)], 1), size, kit.paint(MUD*1.2, rng, k, .25, .03), rng)
+    k = 14
+    t, f = rng.uniform(0., 2*np.pi, k), rng.uniform(.65, 1.05, k)*wide
+    c = np.stack([f*np.cos(t), f*np.sin(t), np.full(k, .013)], 1)
+    yaw, half = rng.uniform(0., 6.28, k), rng.uniform(.015, .07, k)
+    d = np.stack([np.cos(yaw)*half, np.sin(yaw)*half, 0*yaw], 1)
+    kit.rods(mesh, c-d, c+d, .0017, kit.paint(STRAW*.8, rng, k, .3, .05), 'plain', 4, .8)
+    return mesh
 
 
 def lumps(mesh, at, size, tone, rng, flat=.6, kind='lime_mortar', rough=.92):
@@ -129,8 +206,8 @@ def grit(rng, count=170):
     p = np.clip(rng.normal(0., .34, (count, 2)), -.9, .9)
     size = np.clip(.0035*np.exp(rng.normal(0., .62, count)), .002, .019)
     tone = kit.paint(MUD*1.12, rng, count, .2, .02)
-    stone = rng.random(count) < .30
-    tone[stone] = kit.paint([.24, .215, .175], rng, int(stone.sum()), .28, .04)
+    stone = rng.random(count) < .20
+    tone[stone] = kit.paint([.19, .165, .13], rng, int(stone.sum()), .28, .04)
     lumps(mesh, np.concatenate([p, (size*.12)[:, None]], 1), size, tone, rng)
     return mesh
 
@@ -165,6 +242,52 @@ def litter(rng, count=150):
     return mesh
 
 
+# outlines as (radius, height) of a pot whose belly is one wide and round
+POTS = {'jar': [(.52, 0.), (.60, .05), (.82, .38), (.97, .80), (1., 1.12), (.93, 1.48), (.74, 1.76), (.62, 1.90),
+                (.60, 1.98), (.70, 2.08), (.73, 2.14), (.68, 2.17), (.60, 2.10), (.52, 1.90), (.50, 1.60), (0., 1.5)],
+        'pan': [(.20, .02), (.55, 0.), (.82, .10), (.97, .34), (1., .62), (.93, .92), (.80, 1.10), (.78, 1.16),
+                (.94, 1.27), (.97, 1.32), (.90, 1.34), (.76, 1.22), (.72, 1.0), (.70, .6), (0., .5)],
+        'jug': [(.62, 0.), (.66, .05), (.72, .25), (.92, .72), (1., 1.18), (.96, 1.58), (.78, 2.02), (.58, 2.38),
+                (.50, 2.72), (.50, 3.10), (.53, 3.36), (.57, 3.44), (.53, 3.48), (.45, 3.40), (.42, 3.0), (0., 2.9)]}
+WARES = {'buff': ([.42, .315, .205], .82), 'red': ([.33, .165, .090], .80), 'grey': ([.17, .155, .140], .84),
+         'green': ([.105, .125, .045], .24), 'olive': ([.155, .125, .045], .28)}
+
+
+def pot(mesh, at, size, rng, kind=None, ware=None):
+    """A pot from the wheel, a little out of round. size is its widest radius."""
+    kind = kind or str(rng.choice(['jar', 'pan', 'jug'], p=[.38, .30, .32]))
+    ware = ware or str(rng.choice(['green', 'olive', 'buff'] if kind == 'jug' else ['buff', 'red', 'grey', 'olive'],
+                                  p=[.5, .25, .25] if kind == 'jug' else [.4, .28, .2, .12]))
+    size = size*(.74 if kind == 'jug' else 1.)
+    line = np.array(POTS[kind])*[1., rng.uniform(.9, 1.12)]
+    t = np.linspace(0., len(line)-1., 2*len(line)-1)
+    fine = np.stack([np.interp(t, np.arange(len(line)), line[:, c]) for c in range(2)], 1)
+    # a curve through the corners instead of straight lines between them
+    mid = fine[1:-1:2]
+    fine[1:-1:2] = mid+.125*(2.*mid-np.roll(mid, 1, 0)-np.roll(mid, -1, 0))*(np.arange(len(mid)) > 0)[:, None]*(
+        np.arange(len(mid)) < len(mid)-1)[:, None]
+    fine[:, 0] *= 1.+rng.normal(0., .006, len(fine))*(fine[:, 0] > .3)
+    tone, rough = WARES[ware]
+    body = kit.paint(tone, rng, 1, .16, .05)[0]
+    raw = kit.paint(WARES['buff'][0], rng, 1, .1, .04)[0]
+    glazed = rough < .5
+    to = rng.uniform(.25, .7)*fine[:, 1].max() if glazed else -1.
+
+    def colour(s):
+        # Glaze was poured from above and often stops short of the foot.
+        return raw if glazed and fine[s, 1] < to*.6 else body*(1.+.06*np.sin(s*2.3))
+    start = rng.uniform(0., 6.)
+    kit.turned(mesh, at, fine*size, body, 'glaze' if glazed else 'clay', 20, rough, start, tone=colour, soft=True,
+               wobble=rng.uniform(0., .018))
+    if kind == 'jug':
+        a = np.linspace(0., 1., 8)
+        far = size*(.52+.62*np.sin(np.pi*a)**.8+.44*a)
+        high = size*(3.15-1.95*a)*fine[:, 1].max()/3.48
+        way = np.array([np.cos(start), np.sin(start), 0.])
+        q = np.asarray(at, float)+far[:, None]*way+high[:, None]*UP
+        kit.rods(mesh, q[:-1], q[1:], size*.13, body, 'glaze' if glazed else 'clay', 7, rough)
+
+
 def dung(rng, fresh=True):
     """What a horse leaves, whole or trodden."""
     mesh = kit.Mesh()
@@ -188,6 +311,20 @@ def dung(rng, fresh=True):
     return mesh
 
 
+def _end(mesh, z, way, r, rng):
+    """The head of a cask, four or five boards let into the staves."""
+    edge = np.linspace(-1., 1., int(rng.integers(4, 6))+1)
+    edge[1:-1] += rng.uniform(-.06, .06, len(edge)-2)
+    for a, b in zip(edge[:-1], edge[1:]):
+        x = np.linspace(a+.004, b-.004, 5)*r
+        y = np.sqrt(np.maximum(r*r-x*x, 0.))
+        p = np.stack([np.append(x, x), np.append(-y, y), np.full(10, z+rng.normal(0., .0008))], 1)
+        q = np.arange(4)
+        f = np.concatenate([np.stack([q, q+1, q+6], 1), np.stack([q, q+6, q+5], 1)])
+        mesh.add(p, np.broadcast_to([0., 0., way], p.shape), p[:, 1::-1]+rng.uniform(0., 3., 2),
+                 kit.paint(OAK*.95, rng, 1, .12, .02)[0], 'timber', f if way > 0. else f[:, ::-1], .8)
+
+
 def cask(rng, high=.82, belly=.31):
     mesh = kit.Mesh()
     count, cuts = 18, 8
@@ -196,7 +333,7 @@ def cask(rng, high=.82, belly=.31):
     a = np.linspace(0., 2*np.pi, count+1)
     tone = kit.paint(OAK*1.05, rng, count, .12, .02)
     for i in range(count):
-        b = np.linspace(a[i]+.012, a[i+1]-.012, 3)
+        b = np.linspace(a[i]+.004, a[i+1]-.004, 3)
         ring = np.stack([np.cos(b), np.sin(b)], 1)
         p = np.empty((3, cuts+1, 3))
         p[..., :2] = ring[:, None]*r[None, :, None]
@@ -213,8 +350,15 @@ def cask(rng, high=.82, belly=.31):
         s = belly*(.80+.20*np.sin(np.pi*z/high))
         kit.turned(mesh, (0., 0., z-.02), [(s+.001, 0.), (s+.011, .004), (s+.011, .036), (s+.001, .04)],
                    OAK*.9, 'osier', 28)
-    kit.flat(mesh, np.stack([belly*.8*np.cos(a[:-1]), belly*.8*np.sin(a[:-1]),
-                             np.full(count, high-.03)], 1), OAK, 'timber')
+    ring = np.stack([np.cos(a), np.sin(a)], 1)
+    p = np.stack([np.append(ring*(r[0]-.006), np.zeros((count+1, 1))+.004, 1),
+                  np.append(ring*(belly-.012), np.zeros((count+1, 1))+.5*high, 1),
+                  np.append(ring*(r[0]-.006), np.zeros((count+1, 1))+high-.004, 1)])
+    q = (np.arange(2)[:, None]*(count+1)+np.arange(count)).ravel()
+    mesh.add(p, np.broadcast_to(np.append(-ring, np.zeros((count+1, 1)), 1), p.shape), p[..., 1:], OAK*.35, 'timber',
+             np.concatenate([np.stack([q, q+count+2, q+1], 1), np.stack([q, q+count+1, q+count+2], 1)]), .9)
+    for z, way in ((high-.028, 1.), (.028, -1.)):
+        _end(mesh, z, way, r[0]-.003, rng)
     return mesh
 
 
@@ -254,12 +398,17 @@ def hurdle(rng, long=1.85, high=1.15):
     return mesh
 
 
+def wood(mesh, *way, **how):
+    """Timber of things in use, cleft and trimmed by hand."""
+    kit.beams(mesh, *way, hewn=.0028, checks=.7, **how)
+
+
 def wheel(mesh, centre, radius, rng):
     c = np.asarray(centre, float)
     n = 12
     a = np.arange(n)*2*np.pi/n
     ray = np.stack([np.cos(a), np.zeros(n), np.sin(a)], 1)
-    kit.beams(mesh, c+ray*.09, c+ray*(radius-.06), .05, .035, kit.paint(OAK, rng, n, .1, .01), rng,
+    wood(mesh, c+ray*.09, c+ray*(radius-.06), .05, .035, kit.paint(OAK, rng, n, .1, .01), rng,
               up=[0., 1., 0.], cuts=1)
     b = np.linspace(0., 2*np.pi, 37)
     ring = np.stack([np.cos(b), np.zeros(37), np.sin(b)], 1)
@@ -281,38 +430,60 @@ def cart(rng, load=True):
     long, wide, bed, r = 2.5, 1.12, .86, .68
     for s in (-1., 1.):
         wheel(mesh, (0., s*(.5*wide+.14), r), r, rng)
-        kit.beams(mesh, [[-.5*long, s*.44, bed-.06]], [[.5*long+.05, s*.44, bed-.06]], .09, .1, OAK, rng)
-        kit.beams(mesh, [[.5*long, s*.40, bed-.06]], [[.5*long+1.75, s*.36, .09]], .07, .075, OAK, rng,
+        wood(mesh, [[-.5*long, s*.44, bed-.06]], [[.5*long+.05, s*.44, bed-.06]], .09, .1, OAK, rng)
+        wood(mesh, [[.5*long, s*.40, bed-.06]], [[.5*long+1.75, s*.36, .09]], .07, .075, OAK, rng,
                   bow=[[0., 0., .09]], cuts=6)
         for z in (.18, .42):
-            kit.beams(mesh, [[-.5*long, s*.53, bed+z]], [[.5*long, s*.53, bed+z]], .035, .05, OAK, rng)
+            wood(mesh, [[-.5*long, s*.53, bed+z]], [[.5*long, s*.53, bed+z]], .035, .05, OAK, rng)
         x = np.linspace(-.5*long+.05, .5*long-.05, 9)
         kit.rods(mesh, np.stack([x, 0*x+s*.53, 0*x+bed], 1), np.stack([x, 0*x+s*.545, 0*x+bed+.5], 1),
                  .015, OAK, 'timber', 6, rng=rng)
-    kit.beams(mesh, [[0., -.5*wide-.2, r]], [[0., .5*wide+.2, r]], .08, .08, OAK, rng)
+    wood(mesh, [[0., -.5*wide-.2, r]], [[0., .5*wide+.2, r]], .08, .08, OAK, rng)
     n = 7
     y = np.linspace(-.5*wide+.08, .5*wide-.08, n)
-    kit.beams(mesh, np.stack([0*y-.5*long, y, 0*y+bed], 1), np.stack([0*y+.5*long, y, 0*y+bed], 1),
+    wood(mesh, np.stack([0*y-.5*long, y, 0*y+bed], 1), np.stack([0*y+.5*long, y, 0*y+bed], 1),
               wide/n-.006, .028, kit.paint(OAK, rng, n, .1, .01), rng, cuts=3)
     for x in (-.5*long, .5*long):
         z = np.array([.09, .24, .39])
-        kit.beams(mesh, np.stack([0*z+x, 0*z-.5, bed+z], 1), np.stack([0*z+x, 0*z+.5, bed+z], 1), .022,
+        wood(mesh, np.stack([0*z+x, 0*z-.5, bed+z], 1), np.stack([0*z+x, 0*z+.5, bed+z], 1), .022,
                   .14, OAK, rng)
     if load:
-        for i in range(5):
-            sack(mesh, (rng.uniform(-.8, .7), rng.uniform(-.25, .25), bed+.02+.16*(i > 2)), rng)
+        for x, y in ((-.92, -.22), (-.85, .24), (-.36, .02), (.12, -.24), (.16, .22), (.68, .03)):
+            if rng.random() < .9:
+                sack(mesh, (x+rng.normal(0., .03), y+rng.normal(0., .02), bed+.015), rng, rng.uniform(.27, .33))
     return mesh
 
 
 def sack(mesh, at, rng, size=.30):
-    # A full sack that stands, tied at its neck.
-    r = size*np.interp(np.linspace(0., 1., 25), [0., .06, .2, .45, .7, .84, .9, .94, 1.],
-                       [.35, .60, .70, .68, .56, .30, .13, .14, .24])
-    r = np.convolve(np.pad(r, 1, 'edge'), [.25, .5, .25], 'valid')
-    z = size*1.9*np.linspace(0., 1., 25)
-    yaw = rng.uniform(0., 6.)
-    kit.turned(mesh, at, np.stack([r, z], 1), kit.paint([.36, .29, .19], rng, 1, .15, .03)[0], 'linen',
-               30, .95, start=yaw)
+    """A full sack that stands or leans, tied at its neck. What is in it
+    bulges, and the cloth folds where it is drawn together."""
+    n, m = 26, 37
+    t, a = np.meshgrid(np.linspace(0., 1., n), np.linspace(0., 2*np.pi, m), indexing='ij')
+    r = np.interp(t, [0., .02, .08, .22, .45, .66, .78, .85, .89, .94, 1.],
+                  [0., .40, .62, .72, .70, .60, .42, .20, .12, .19, .30])
+    w = rng.uniform(0., 6.28, 9)
+    lump = (1.+.09*np.cos(2*a+w[0])+.05*np.cos(3*a+w[1]+2.*t)+.035*np.sin(5*a+w[2]+6.*t)
+            + .025*np.sin(9.*t*2.+w[3]+a*2.))
+    fold = np.clip((t-.60)/.25, 0., 1.)
+    lump += fold*(.11*np.sin(11*a+w[4])+.07*np.sin(17*a+w[5]+4.*t))+.012*np.sin(23*a+w[6]+9.*t)
+    lean = rng.normal(0., .10, 2)
+    z = 1.75*size*t*(1.-.05*np.cos(a-w[7])*t)-.05*size*np.sin(np.pi*t)
+    p = np.stack([size*r*lump*np.cos(a)+lean[0]*z, size*r*lump*np.sin(a)+lean[1]*z, np.maximum(z, 0.)], -1)
+    p[:, -1] = p[:, 0]
+    normal = unit(np.cross(np.gradient(p, axis=1), np.gradient(p, axis=0)))
+    away = p-np.array([0., 0., .8*size])
+    normal = normal*np.where((normal*away).sum(-1, keepdims=True) < 0., -1., 1.)
+    tone = kit.paint([[.36, .29, .19], [.42, .36, .26], [.28, .22, .15]][rng.integers(3)], rng, 1, .12, .03)[0]
+    dirt = 1.-.30*np.exp(-t/.08)-.10*np.clip(np.sin(3.*a+w[8])*np.sin(7.*t+w[3]), 0., 1.)
+    i, j = np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij')
+    q = (i*m+j).ravel()
+    mesh.add(np.asarray(at, float)+p, normal, np.stack([a*size, t*1.75*size], -1)*2.5, tone*dirt[..., None], 'linen',
+             np.concatenate([np.stack([q, q+1, q+m+1], 1), np.stack([q, q+m+1, q+m], 1)]), .95)
+    ring = np.linspace(0., 2*np.pi, 15)
+    for k in range(3):
+        o = np.asarray(at, float)+np.array([*(lean*1.55*size), 1.55*size+.011*k])
+        e = o+.145*size*np.stack([np.cos(ring), np.sin(ring), 0.*ring], 1)
+        kit.rods(mesh, e[:-1], e[1:], .006, [.33, .27, .17], 'cord', 5)
 
 
 def table(rng, long=2.2, wide=.8, high=.84, cloth=None):
@@ -320,59 +491,32 @@ def table(rng, long=2.2, wide=.8, high=.84, cloth=None):
     mesh = kit.Mesh()
     n = 4
     y = (np.arange(n)+.5)/n*wide-.5*wide
-    kit.beams(mesh, np.stack([0*y-.5*long, y, 0*y+high], 1), np.stack([0*y+.5*long, y, 0*y+high], 1),
+    wood(mesh, np.stack([0*y-.5*long, y, 0*y+high], 1), np.stack([0*y+.5*long, y, 0*y+high], 1),
               wide/n-.004, .032, kit.paint(OAK*1.15, rng, n, .1, .01), rng, cuts=3)
     for x in (-.32*long, .32*long):
-        kit.beams(mesh, [[x, -.5*wide+.03, high-.05]], [[x, .5*wide-.03, high-.05]], .07, .07, OAK, rng)
+        wood(mesh, [[x, -.5*wide+.03, high-.05]], [[x, .5*wide-.03, high-.05]], .07, .07, OAK, rng)
         for s in (-1., 1.):
-            kit.beams(mesh, [[x-.12, s*.27, 0.], [x+.12, s*.27, 0.]],
+            wood(mesh, [[x-.12, s*.27, 0.], [x+.12, s*.27, 0.]],
                       [[x, s*.22, high-.07], [x, s*.22, high-.07]], .05, .045, OAK, rng, cuts=1)
     return mesh
 
 
-def stall(rng, long=2.4, wide=1.0):
-    """A market board under a cloth on four poles."""
-    mesh = table(rng, long, wide*.8)
-    p = []
-    for x in (-.5*long, .5*long):
-        for y, h in ((-.62, 2.02), (.55, 2.35)):
-            p.append((x, y, h))
-    p = np.array(p)
-    kit.rods(mesh, p*[1., 1., 0.], p, .024, OAK, 'bark', 8, rng=rng)
-    kit.rods(mesh, p[[0, 1]], p[[2, 3]], .02, OAK, 'bark', 8, rng=rng)
-    n = 14
-    s, t = np.meshgrid(np.linspace(-.04, 1.04, n), np.linspace(-.12, 1.05, n), indexing='ij')
-    x = (s-.5)*long
-    y = -.62+t*1.17
-    z = 2.03+t*.33-.10*np.sin(np.pi*np.clip(t, 0., 1.))-.03*np.cos(np.pi*4*s)*(t < .05)
-    z = z-np.maximum(-t, 0.)*1.6
-    q = np.stack([x, y, z], -1)
-    normal = unit(np.cross(np.gradient(q, axis=0), np.gradient(q, axis=1)))
-    i, j = np.meshgrid(np.arange(n-1), np.arange(n-1), indexing='ij')
-    w = (i*n+j).ravel()
-    f = np.stack([w, w+n, w+n+1, w, w+n+1, w+1], 1).reshape(-1, 3)
-    tone = kit.paint([.50, .44, .32], rng, 1, .12, .03)[0]
-    mesh.add(q, normal, np.stack([x, y], -1), np.broadcast_to(tone, q.shape), 'linen', f, .95)
-    for x in (-.8, -.25, .35, .85):
-        kind = rng.integers(3)
-        if kind == 0:
-            b = basket(rng, .16, .17)
-            b.parts = [b.arrays()[0]+np.array([x, 0., .86]+[0.]*11, 'f4')]
-            mesh.join(b)
-            c = rng.uniform(-.1, .1, (22, 3))*[1., 1., .15]+[x, 0., .985]
-            for o in c:
-                kit.turned(mesh, o, [(0., 0.), (.026, .012), (.03, .028), (.02, .046), (0., .052)],
-                           kit.paint([.35, .16, .05], rng, 1, .3, .2)[0], 'plain', 8, .5)
-        elif kind == 1:
-            for _ in range(3):
-                o = np.array([x+rng.uniform(-.1, .1), rng.uniform(-.2, .2), .857])
-                kit.turned(mesh, o, [(0., 0.), (.085, .006), (.10, .035), (.07, .066), (0., .078)],
-                           kit.paint([.30, .19, .09], rng, 1, .15, .05)[0], 'earth', 16, .8)
-        else:
-            kit.boxes(mesh, [[x, 0., .857+.05]], [.2, .15, .05], kit.paint([.24, .12, .09], rng, 1, .5,
-                                                                           .3), rng, bevel=.03,
-                      kind='linen', rough=.95)
-    return mesh
+def lantern():
+    """A lantern of tinned iron with panes of horn, below its grip at zero.
+    The frame and the horn, whose measures the light of the game knows."""
+    tin = np.array([.20, .19, .17])
+    frame, horn = kit.Mesh(), kit.Mesh()
+    kit.turned(frame, (0., 0., -.335), [(0., 0.), (.066, 0.), (.068, .008), (.062, .018), (0., .02)], tin, 'iron', 20, .6)
+    kit.turned(frame, (0., 0., -.133), [(.064, 0.), (.066, .006), (.040, .045), (.022, .075), (.020, .092), (0., .095)],
+               tin, 'iron', 20, .6)
+    a = np.arange(6)*np.pi/3
+    p = np.stack([.0575*np.cos(a), .0575*np.sin(a), 0*a], 1)
+    kit.rods(frame, p-UP*.318, p-UP*.130, .0032, tin, 'iron', 6, .6)
+    a = np.linspace(-.5*np.pi, 1.5*np.pi, 17)
+    ring = np.stack([.026*np.cos(a), 0*a, .026*np.sin(a)-.014], 1)
+    kit.rods(frame, ring[:-1], ring[1:], .003, IRON, 'iron', 6, .6)
+    kit.turned(horn, (0., 0., -.317), [(.055, 0.), (.0555, .184)], [.42, .30, .15], 'plain', 24, .4, soft=True)
+    return frame, horn
 
 
 def trough(rng):
