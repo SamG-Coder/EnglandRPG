@@ -368,10 +368,8 @@ const WRIST: Vec3 = Vec3::new(0.246, -0.041, 0.854);
 const ELBOW: Vec3 = Vec3::new(0.220, 0.016, 1.111);
 const SHOULDER: Vec3 = Vec3::new(0.204, 0.019, 1.409);
 
-/// The lower part of a sleeve on the left forearm.
-#[test]
-fn skin_that_becomes_hollow_keeps_the_cloth_over_its_rim() {
-    // One place with eight others round it on even skin.
+/// One place with eight others round it on even skin.
+fn square() -> Hang {
     let point = |k: usize| match k {
         0 => Vec3::ZERO,
         _ => Quat::from_rotation_z((k - 1) as f32 * PI / 4.) * Vec3::X * 0.02,
@@ -383,7 +381,7 @@ fn skin_that_becomes_hollow_keeps_the_cloth_over_its_rim() {
         limb: 0,
         near: std::array::from_fn(|i| if k == 0 { i as u16 + 1 } else { 0 }),
     });
-    let hang = Hang {
+    Hang {
         pieces: vec![],
         seams: vec![],
         ties: vec![],
@@ -391,8 +389,12 @@ fn skin_that_becomes_hollow_keeps_the_cloth_over_its_rim() {
         places: places.collect(),
         mass: 0.2,
         bend: 0.,
-    };
-    let mut body = Body::new(&hang, &crate::people::tests::level(0.));
+    }
+}
+
+#[test]
+fn skin_that_becomes_hollow_keeps_the_cloth_over_its_rim() {
+    let mut body = Body::new(&square(), &crate::people::tests::level(0.));
     let rise = |body: &Body, x: f32, layer: usize| {
         body.rise(Vec3::new(x, 0., 0.004), 0, &body.around(0, layer))
     };
@@ -410,6 +412,22 @@ fn skin_that_becomes_hollow_keeps_the_cloth_over_its_rim() {
     assert_eq!(body.nearer(start, Vec3::Z, 0, 0, 0).0, 1);
 }
 
+#[test]
+fn a_plane_goes_back_with_the_skin_beside_it() {
+    let mut body = Body::new(&square(), &crate::people::tests::level(0.));
+    let back = |body: &Body, x: f32| body.back(Vec3::new(x, 0., 0.004), 0, &body.around(0, 0));
+    assert_eq!(back(&body, 0.065), 0.);
+    // The skin turns away on one side, as his ribs do into a raised arm.
+    for k in [1, 2, 8] {
+        body.at[k][2] = -0.02;
+    }
+    assert!((back(&body, 0.065) - 0.04).abs() < 2e-3);
+    // Close by the place itself says enough, and the other side is even.
+    assert_eq!(back(&body, 0.02), 0.);
+    assert_eq!(back(&body, -0.065), 0.);
+}
+
+/// The lower part of a sleeve on the left forearm.
 fn sleeve() -> Tube {
     let axis = (ELBOW - WRIST).normalize();
     Tube {

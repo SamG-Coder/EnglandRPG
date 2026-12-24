@@ -6,6 +6,7 @@
 //! fitted posture. The body, the arms and the ground hold the cloth off.
 mod grid;
 mod over;
+mod pit;
 #[cfg(test)]
 mod tests;
 
@@ -19,7 +20,7 @@ use crate::people::{
     JOINTS,
     skeleton::{ARM, CHEST, FOREARM, HAND, PELVIS, limb},
 };
-use asset::Hang;
+use asset::{Hang, Place};
 use glam::{Vec3, Vec4};
 use grid::Grid;
 use over::Over;
@@ -64,6 +65,8 @@ const HOLLOW: f32 = 0.015;
 /// Only skin that faces nearly the same way does, not the other side of a bent
 /// elbow. Least cosine between the two.
 const ALIKE: f32 = 0.5;
+/// Steepest that skin beside the nearest place goes back from the plane there.
+const STEEP: f32 = 3.;
 /// A place this far to the side of a node is no support for it.
 const APART: f32 = 0.12;
 /// A node this deep lies beyond the far side of a limb.
@@ -100,6 +103,11 @@ struct Body {
     rest: Field,
     out: Field,
     bound: Bound,
+    /// Skin in the pits of his arms, while it goes as on a bare man.
+    straight: Vec<pit::Straight>,
+    bare: bool,
+    /// The other way in which his skin can go, see `Hung::bare`.
+    other: Bound,
     near: Vec<[u16; 8]>,
     /// Shoulder, trunk and the two arms.
     part: Vec<u8>,
@@ -133,10 +141,14 @@ impl Body {
     fn new(hang: &Hang, walk: &Walk) -> Self {
         let n = hang.places.len();
         let size = n.next_multiple_of(WIDE);
+        let (own, straight) = pit::read(hang, walk);
         let mut body = Self {
             rest: Field::new(size),
             out: Field::new(size),
             bound: Bound::new(size),
+            straight,
+            bare: true,
+            other: Bound::new(size),
             near: hang.places.iter().map(|p| p.near).collect(),
             part: hang
                 .places
@@ -178,23 +190,19 @@ impl Body {
             body.scout.set(i, Vec3::splat(FAR));
         }
         for (i, p) in hang.places.iter().enumerate() {
-            let region = if p.kind == 0 {
-                Region::Body
-            } else {
-                Region::Lower
-            };
             body.rest.set(i, p.point);
             body.out.set(i, p.normal);
             let ([x, y, z], [a, b, c]) = (p.point.to_array(), p.normal.to_array());
             body.tag[i] = f32::from(body.part[i]);
             body.at[i] = [x, y, z, body.round[i], a, b, c, body.tag[i]];
-            body.bound.set(i, weights(p.point, walk, region, None));
+            body.bound.set(i, own[i]);
+            body.other.set(i, pit::plain(p, walk));
         }
         body
     }
 
     #[inline(always)]
-    fn follow(&mut self, bones: &Bones, root: Vec3) {
+    fn follow(&mut self, bones: &Bones, joints: &[Rigid], root: Vec3) {
         std::mem::swap(&mut self.was, &mut self.now);
         for i in (0..self.now.len()).step_by(WIDE) {
             let (turn, offset) = self.bound.blend(bones, i);
@@ -205,6 +213,9 @@ impl Body {
             for (to, row) in self.now[i..i + WIDE].iter_mut().zip(columns(rows)) {
                 *to = row.0;
             }
+        }
+        for it in self.straight.iter().filter(|_| self.bare) {
+            it.draw(self.rest.get(it.place()), joints, root, &mut self.now);
         }
     }
 
@@ -335,6 +346,35 @@ impl Body {
         let over = Lane::all(ALIKE).below(alike, over, zero);
         let over = around.open.below(Lane::all(0.5), zero, over);
         over.largest().clamp(0., HOLLOW)
+    }
+
+    /// How far the skin goes back from the plane of a place on the way to a
+    /// node beside it. Skin that is even on a standing man turns a corner in
+    /// the armpit when he lifts his arm. The plane of the last place on his
+    /// ribs goes on under the arm and would hold a sleeve down there.
+    #[inline(always)]
+    fn back(&self, p: Vec3, place: u32, around: &Around) -> f32 {
+        let [x, y, z, _, a, b, c, _] = self.at[place as usize];
+        let (middle, normal) = (Vec3::new(x, y, z), Vec3::new(a, b, c));
+        let beside = (p - middle).reject_from_normalized(normal);
+        let far = beside.length();
+        if far <= BESIDE || !self.bare {
+            return 0.;
+        }
+        let zero = Lane::all(0.);
+        let plane = Points::all(normal);
+        let way = around.at - Points::all(middle);
+        let up = way.dot(plane);
+        let flat = way - plane * up;
+        let long = flat.length().max(Lane::all(0.004));
+        // The places on that way say most.
+        let ahead = (Points::all(beside / far).dot(flat) / long).max(zero);
+        let share = ahead * ahead;
+        let share = share * share;
+        let slope = around.open.below(Lane::all(0.5), zero, up / long);
+        let [slope, share] = [slope * share, share].map(|v| v.0.iter().sum::<f32>());
+        let steep = (-slope / share.max(1e-4)).clamp(0., STEEP);
+        steep * (far - BESIDE)
     }
 
     fn change_basis(&mut self, basis: Rigid) {
@@ -572,8 +612,9 @@ pub(super) struct Hung {
     spare: Vec<f32>,
     close: Vec<f32>,
     /// Distance to keep from the skin, and how far that comes up over the
-    /// plane of the nearest place under each node. The estimate can be too
-    /// high by the last value, because the fitted cloth lies below it.
+    /// plane of the nearest place under each node, or goes back from it. The
+    /// estimate can be too high by the last value, because the fitted cloth
+    /// lies below it.
     clear: Vec<f32>,
     hollow: Vec<f32>,
     excess: Vec<f32>,
@@ -1013,7 +1054,7 @@ impl Hung {
                 self.turn.store(i, turn.v);
                 turn.w.store(&mut self.turn_w, i);
             }
-            self.body.follow(&bones, Vec3::ZERO);
+            self.body.follow(&bones, &walk.opened(out), Vec3::ZERO);
             self.body.advance(1.);
         }
         worn
@@ -1070,8 +1111,20 @@ impl Hung {
             .collect()
     }
 
+    /// Whether his skin goes with a raised arm as on a bare man. One sees all
+    /// of it through a cut, and with a wound it goes another way
+    /// (accel/articulate.rs). The cloth has to lie over that one then.
+    pub fn bare(&mut self, so: bool) {
+        let body = &mut self.body;
+        if body.bare != so {
+            body.bare = so;
+            std::mem::swap(&mut body.bound, &mut body.other);
+        }
+    }
+
     /// Cloth and skin past a break follow its far side.
     pub fn bend(&mut self, bend: &Bend) {
+        self.bare(false);
         let body = &mut self.body;
         self.sound
             .get_or_insert_with(|| [self.skin.clone(), body.bound.clone()]);
@@ -1253,7 +1306,7 @@ impl Hung {
         let least = lowest.0.into_iter().fold(FAR, f32::min);
         self.low = ground.is_some() && least < plane.height + 0.3;
         self.ground = ground;
-        self.body.follow(bones, frame.root);
+        self.body.follow(bones, &joints, frame.root);
         for i in 0..2 {
             let arm = &self.arms[i];
             let bind = frame.joints[limb(i) + ARM].rotation * (arm.elbow - arm.shoulder);
@@ -1439,7 +1492,11 @@ impl Hung {
             }
             self.near[i] = found.0;
             let rise = self.body.rise(p, found.0, &found.1);
-            self.hollow[i] = (rise - self.excess[i]).max(0.);
+            self.hollow[i] = if rise > 0. {
+                (rise - self.excess[i]).max(0.)
+            } else {
+                -self.body.back(p, found.0, &found.1)
+            };
         }
         let (zero, one, t) = (Lane::all(0.), Lane::all(1.), Lane::all(t));
         let [free, apart] = [BESIDE, APART].map(|v| Lane::all(v * v));

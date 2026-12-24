@@ -270,6 +270,7 @@ impl Skinner {
             self.dress.now.open = 0;
             cloth.mend();
         }
+        cloth.bare(self.whole);
         for bend in &edit.bends {
             cloth.bend(bend);
         }

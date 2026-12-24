@@ -96,7 +96,7 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
     let hand = z - 0.478 * h;
     let elbow = z - 0.674 * h;
     let shoulder = z - 0.956 * h;
-    let limit = 0.194 - 0.020 * ramp(0.86, 1.09, hand) + 0.007 * ramp(1.106, 1.165, elbow);
+    let limit = gap(p, h);
     // A sleeve can pass within millimetres of the shirt body. Carry its
     // support from the pattern until it merges into the shoulder cap.
     let cap = |height| {
@@ -131,7 +131,7 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
         let lateral = ramp(0.046, 0.139, x);
         let collar = ramp(1.279, 1.410, shoulder);
         if arm > 0. {
-            return Weights::blend(CHEST, k + CLAVICLE, k + ARM, (1. - arm) * collar, arm);
+            return beside(p, walk, arm);
         }
         let neck = ramp(1.377, 1.480, shoulder);
         let mouth = walk.mouth.as_ref();
@@ -169,10 +169,7 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
         if elbow < 0.924 {
             return Weights::pair(k + HAND, k + FOREARM, ramp(0.828, 0.893, hand));
         }
-        // A flexed elbow compresses the inside of the arm. A short ramp
-        // here folds both the forearm and its cuff through the upper arm.
-        let below = 1. - ramp(0.993, 1.259, elbow);
-        return Weights::blend(CHEST, k + ARM, k + FOREARM, arm * (1. - below), arm * below);
+        return beside(p, walk, arm);
     }
 
     if z < 0.189 {
@@ -211,6 +208,32 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
         return Weights::pair(PELVIS, WAIST, ramp(0.953, 1.004, hip));
     }
     trunk(p, walk)
+}
+
+/// How far from the middle of him his arm and his trunk part on a standing
+/// man of this stature.
+pub(super) fn gap(p: Vec3, h: f32) -> f32 {
+    let [hand, elbow] = [p.z - 0.478 * h, p.z - 0.674 * h];
+    0.194 - 0.020 * ramp(0.86, 1.09, hand) + 0.007 * ramp(1.106, 1.165, elbow)
+}
+
+/// What moves a place over his ribs or on his arm, of which the arm has this
+/// share.
+pub(super) fn beside(p: Vec3, walk: &Walk, arm: f32) -> Weights {
+    let h = walk.stature;
+    let k = limb(usize::from(p.x > 0.));
+    let [elbow, shoulder] = [p.z - 0.674 * h, p.z - 0.956 * h];
+    if shoulder > 1.279 {
+        let collar = ramp(1.279, 1.410, shoulder);
+        return Weights::blend(CHEST, k + CLAVICLE, k + ARM, (1. - arm) * collar, arm);
+    }
+    if arm == 0. {
+        return trunk(p, walk);
+    }
+    // A flexed elbow compresses the inside of the arm. A short ramp
+    // here folds both the forearm and its cuff through the upper arm.
+    let below = 1. - ramp(0.993, 1.259, elbow);
+    Weights::blend(CHEST, k + ARM, k + FOREARM, arm * (1. - below), arm * below)
 }
 
 /// Above the belt the front gives way to a breath. The share stays small enough

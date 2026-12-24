@@ -59,10 +59,9 @@ impl Spot {
 /// What moves a corner of his bare skin, and how far it goes straight.
 fn moved_by(bare: &Bare, id: u32, p: Vec3, walk: &Walk) -> (Weights, f32) {
     match bare.corner(id, p) {
-        Some([joint, weight, _, more]) => (
-            bytemuck::cast([joint, weight]),
-            (more >> 24) as f32 / 255.,
-        ),
+        Some([joint, weight, _, more]) => {
+            (bytemuck::cast([joint, weight]), (more >> 24) as f32 / 255.)
+        }
         None => (weights(p, walk, Region::Body, None), 0.),
     }
 }

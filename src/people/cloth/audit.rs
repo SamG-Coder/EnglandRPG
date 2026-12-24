@@ -5,7 +5,8 @@
 //! a layer inside out, which is covered on the standing man and has the outside
 //! of its cover close behind it. The rest lies under a further garment or
 //! between two limbs. Skin that the game never draws under a whole shirt
-//! (scene/resident/layers.rs) is left out, and CLOTH_DEEP counts it too.
+//! (scene/resident/layers.rs) is left out. CLOTH_DEEP counts it too and moves the
+//! cloth as on a man with a wound, where one sees all of it.
 //!
 //!     CLOTH_FIT=.../resident.json cargo test --release audit_layers -- --ignored --nocapture
 //!
@@ -956,8 +957,10 @@ fn dressed(path: &Path, fit: &Fitting) -> Result<Dressed> {
         }
         meshes.extend(mesh);
     }
+    let wound = std::env::var_os("CLOTH_DEEP").is_some();
+    sim.bare(!wound);
     let shirt = meshes.iter().position(|m| m.slot == "shirt");
-    if let Some(shirt) = shirt.filter(|_| std::env::var_os("CLOTH_DEEP").is_none()) {
+    if let Some(shirt) = shirt.filter(|_| !wound) {
         let over = meshes[shirt].places();
         for body in meshes.iter_mut().filter(|m| m.slot == "body") {
             let deep = under::deep(&body.places(), std::slice::from_ref(&over), false, &walk);
