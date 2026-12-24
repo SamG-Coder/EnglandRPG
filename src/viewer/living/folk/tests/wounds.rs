@@ -54,7 +54,11 @@ fn whoever_cannot_walk_is_brought_home_and_comes_out_when_he_is_well() {
     stage.run(60., 1.);
     let who = ["nicholas", "alan"];
     for man in [1, 2] {
-        assert!(!stage.bout.duel.lies(man) && at_bed(&stage, man), "{man}: {:?}", stage.state(man));
+        assert!(
+            !stage.bout.duel.lies(man) && at_bed(&stage, man),
+            "{man}: {:?}",
+            stage.state(man)
+        );
         assert!(stage.living.parish.is_laid_up(who[man - 1]));
     }
     for day in 1..9 {

@@ -938,7 +938,11 @@ impl Duel {
             return from;
         }
         let him = &self.fighters[0];
-        let able = if him.leans { 1. } else { him.response.capacity() };
+        let able = if him.leans {
+            1.
+        } else {
+            him.response.capacity()
+        };
         let mut step = (next - from).truncate() * able;
         if self.alert.on {
             step = self.fighters[0].pace(step / dt) * dt;

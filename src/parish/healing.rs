@@ -256,6 +256,11 @@ mod tests {
         let text = serde_json::to_string(&it).unwrap();
         assert_eq!(serde_json::from_str::<Parish>(&text).unwrap(), it);
         // A file from before that has nothing of it.
-        assert!(serde_json::from_value::<Parish>(old).unwrap().hurt.is_empty());
+        assert!(
+            serde_json::from_value::<Parish>(old)
+                .unwrap()
+                .hurt
+                .is_empty()
+        );
     }
 }

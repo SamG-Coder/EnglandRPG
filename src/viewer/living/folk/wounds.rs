@@ -11,12 +11,7 @@ const RESTS: f64 = 3600.;
 
 impl Village {
     /// The state and the duel tell each other how everybody is.
-    pub(super) fn tend(
-        &mut self,
-        leap: bool,
-        now: &mut Now,
-        frames: &mut [Frame],
-    ) -> Result<()> {
+    pub(super) fn tend(&mut self, leap: bool, now: &mut Now, frames: &mut [Frame]) -> Result<()> {
         for (k, who) in now.cast.iter().enumerate() {
             let at = k.checked_sub(1).and_then(|i| self.stand(i, now));
             let hidden = leap || at.is_some_and(|(at, ..)| is_hidden(at, now));
