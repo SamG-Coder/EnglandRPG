@@ -13,7 +13,7 @@ from scipy.interpolate import LinearNDInterpolator
 from scipy.ndimage import map_coordinates
 from scipy.spatial import cKDTree
 
-from . import aketon, cut, hang, links, shirt
+from . import aketon, cote, cut, hang, links
 from .fit import studio
 from .hang import length
 from .panels import ramp
@@ -28,7 +28,7 @@ GAP = 4.8  # from the crests of the quilting to the middle of the links
 BETWEEN = 2.0 * GAP + MAIL.thick  # two layers of it between arm and body
 HEM = 712.0
 ARM = 412.0  # from the shoulder over the elbow
-DEEP = 42.0  # how much lower than those of a shirt its armholes are
+DEEP = 42.0  # how much lower than those of a cote its armholes are
 PITCH = 8.6  # from link to link along a row of the cut
 LEAST = 4.7  # between the middles of two links
 HOLE = 6.6  # a place so far from the middle of every link is a hole
@@ -72,7 +72,7 @@ class Padded(hang.Man):
 def pit(h):
     """The armholes are cut deep, because two layers of mail and the padding
     of arm and body lie beside each other there."""
-    return shirt.pit(h) - DEEP
+    return cote.pit(h) - DEEP
 
 
 def shape(man):
