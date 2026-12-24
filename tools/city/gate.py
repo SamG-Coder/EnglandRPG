@@ -123,7 +123,7 @@ def gallery(mesh, rng):
     (g, far), y, top = GALLERY, DEEP, FLOORS[2]
     low = 8.9
     beds = stone.level_courses(low, top+.4, rng)
-    arch = Opening(g, low-.4, 2.72, 9.35, 1.12, .34, far)
+    arch = Opening(g, low, 2.72, 9.35, 1.12, .34, far, foot=False)
     stone.pierced(mesh, np.array([g, y+far, 0.]), -X, Y, 2*g, top, rng, [arch], 2, start=low, course=beds,
                   cell=.1, quoin=(0, 0))
     # its feet end in corbels on the face of the tower

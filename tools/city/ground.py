@@ -241,7 +241,7 @@ class Ground:
         """The earth itself, fine where a man walks and coarse beyond."""
         mesh = kit.Mesh()
         rng = self.rng
-        levels = [(LOWER[0], UPPER[0], LOWER[1], UPPER[1], .125, lambda x, y: self.away(x, y) < .8, 0.),
+        levels = [(LOWER[0], UPPER[0], LOWER[1], UPPER[1], .125, lambda x, y: self.away(x, y) < .95, 0.),
                   (LOWER[0], UPPER[0], LOWER[1], UPPER[1], .25, lambda x, y: (self.away(x, y) >= .62) &
                    (self.away(x, y) < 2.6), .012),
                   (-110., 112., -126., 122., .5, lambda x, y: (self.away(x, y) >= 2.05) &

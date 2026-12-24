@@ -379,7 +379,7 @@ class City:
             stone.wall(mesh, q3-out*.5*thick, -d3, -out, long/n, high, rng, start=-.6, tone=tone,
                        course=(.16, .26), block=(.22, .5), spread=.1)
             for e, s in ((p3, -1.), (q3, 1.)):
-                stone.wall(mesh, e-out*s*.5*thick*-1., -out*s*1. if s > 0 else -out, d3*s, thick, high,
+                stone.wall(mesh, e+out*s*.5*thick, -out*s, d3*s, thick, high,
                            rng, start=-.6, tone=tone, course=(.2, .3), block=(.25, .42))
             stone.coping(mesh, p3+UP*high, q3+UP*high, thick+.12, .11, rng, tone)
 

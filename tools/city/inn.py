@@ -147,8 +147,8 @@ class Inn(house.House):
         self.lay(STOOL, 'inn-stool-1', f+[-.35, -1.42], 0.)
         self.lay(STOOL, 'inn-stool-2', f+[.25, 1.36], np.pi)
         # ale on its stand, and a shelf above it
-        for y in (2.55, 3.35):
-            market.lying(self.mesh, np.array([.72, y, FLOOR+.36]), rng, .72, .24, X)
+        for y in (2.52, 3.38):
+            market.lying(self.mesh, np.array([.72, y, FLOOR+.41]), rng, .80, .285, X)
         for y in (2.2, 3.7):
             for h in (.42, 1.02):
                 kit.beams(self.mesh, [[h, y, FLOOR]], [[h, y, FLOOR+.16]], .08, .08, self.oak(1), rng, cuts=1)
