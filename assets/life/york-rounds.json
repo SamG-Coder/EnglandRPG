@@ -8207,25 +8207,25 @@
   {
    "who": "york-katherine-forester",
    "work": "york-katherine-forester",
-   "lodges": "york-5",
+   "lodges": "york-1",
    "rest": "york-katherine-forester-holy"
   },
   {
    "who": "york-nicholas-selby",
    "work": "york-nicholas-selby",
-   "lodges": "york-9",
+   "lodges": "york-18",
    "rest": "york-nicholas-selby-holy"
   },
   {
    "who": "york-richard-strensall",
    "work": "york-richard-strensall",
-   "lodges": "york-23",
+   "lodges": "york-11",
    "rest": "york-richard-strensall-holy"
   },
   {
    "who": "york-laurence-warter",
    "work": "york-laurence-warter",
-   "lodges": "york-13",
+   "lodges": "york-4",
    "rest": "york-laurence-warter-holy"
   },
   {
@@ -8237,7 +8237,7 @@
   {
    "who": "york-henry-barker",
    "work": "york-henry-barker",
-   "lodges": "york-3",
+   "lodges": "york-14",
    "rest": "york-henry-barker-holy"
   },
   {
@@ -8249,13 +8249,13 @@
   {
    "who": "york-simon-pudsey",
    "work": "york-simon-pudsey",
-   "lodges": "york-3",
+   "lodges": "york-24",
    "rest": "york-simon-pudsey-holy"
   },
   {
    "who": "york-beatrice-bower",
    "work": "york-beatrice-bower",
-   "lodges": "york-3",
+   "lodges": "york-17",
    "rest": "york-beatrice-bower-holy"
   },
   {
@@ -8403,37 +8403,37 @@
   {
    "who": "york-laurence-milner",
    "work": "york-laurence-milner",
-   "lodges": "york-4",
+   "lodges": "york-3",
    "rest": "york-laurence-milner-holy"
   },
   {
    "who": "york-robert-bilton",
    "work": "york-robert-bilton",
-   "lodges": "york-8",
+   "lodges": "york-20",
    "rest": "york-robert-bilton-holy"
   },
   {
    "who": "york-alan-sandal",
    "work": "york-alan-sandal",
-   "lodges": "york-15",
+   "lodges": "york-13",
    "rest": "york-alan-sandal-holy"
   },
   {
    "who": "york-hugh-hessle",
    "work": "york-hugh-hessle",
-   "lodges": "york-22",
+   "lodges": "york-6",
    "rest": "york-hugh-hessle-holy"
   },
   {
    "who": "york-philip-ingram",
    "work": "york-philip-ingram",
-   "lodges": "york-5",
+   "lodges": "york-23",
    "rest": "york-philip-ingram-holy"
   },
   {
    "who": "york-roger-newsham",
    "work": "york-roger-newsham",
-   "lodges": "york-12",
+   "lodges": "york-16",
    "rest": "york-roger-newsham-holy"
   },
   {
@@ -8529,7 +8529,7 @@
   {
    "who": "york-emma-wykeham",
    "work": "york-emma-wykeham",
-   "lodges": "york-24",
+   "lodges": "york-8",
    "rest": "york-emma-wykeham-holy"
   },
   {
@@ -8583,13 +8583,13 @@
   {
    "who": "york-joan-raskelf",
    "work": "york-joan-raskelf",
-   "lodges": "york-20",
+   "lodges": "york-9",
    "rest": "york-joan-raskelf-holy"
   },
   {
    "who": "york-emma-ingram",
    "work": "york-emma-ingram",
-   "lodges": "york-24",
+   "lodges": "york-2",
    "rest": "york-emma-ingram-holy"
   },
   {
@@ -8607,7 +8607,7 @@
   {
    "who": "york-geoffrey-wake",
    "work": "york-geoffrey-wake",
-   "lodges": "york-2",
+   "lodges": "york-15",
    "rest": "york-geoffrey-wake-holy"
   },
   {
@@ -8673,7 +8673,7 @@
   {
    "who": "york-gilbert-bower",
    "work": "york-gilbert-bower",
-   "lodges": "york-24",
+   "lodges": "york-22",
    "rest": "york-gilbert-bower-holy"
   },
   {
@@ -8697,7 +8697,7 @@
   {
    "who": "york-geoffrey-sutton",
    "work": "york-geoffrey-sutton",
-   "lodges": "york-20",
+   "lodges": "york-12",
    "rest": "york-geoffrey-sutton-holy"
   }
  ]

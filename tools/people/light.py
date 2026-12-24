@@ -19,6 +19,9 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cape import shares
+
 # How many faces he has in each form, and of the hair on his head so many
 # strands of so many pieces.
 FORMS = {"near": (150_000, 6000, 5), "far": (42_000, 2000, 3)}
@@ -252,6 +255,15 @@ def sleeves(v, t, stature):
     return v
 
 
+def distance(points, others):
+    """How far each point is from the nearest of the others."""
+    tree = KDTree(len(others))
+    for k, p in enumerate(others):
+        tree.insert(p, k)
+    tree.balance()
+    return np.array([tree.find(p)[2] for p in points])
+
+
 def cinch(v, girdle):
     """Draw a coat in under the girdle that was fitted over it."""
     middle = np.r_[girdle[:, :2].min(0) + girdle[:, :2].max(0)] / 2
@@ -380,6 +392,14 @@ def surfaces(folder, man, stature):
                     # follow the arm beside it.
                     own[:, SLEEVE] = 0
                 solid.setdefault(slot, []).append((item, layer, *thin(own, t, LOOK, parted)))
+    coat = [v for slot in COATS for *_, v, _ in solid.get(slot, [])]
+    if coat:
+        coat = np.concatenate(coat)
+        if mantle := [v for *_, v, _ in solid.get("mantle", [])]:
+            # It lies between the hood and his left sleeve, and hangs still.
+            coat = np.concatenate([coat[(coat[:, 0] < 0) | (coat[:, SLEEVE] <= 0.5)], *mantle])
+        for *_, v, _ in solid.get("hood", []):
+            v[:, SLEEVE] = shares(v[:, :3], coat[:, :3], coat[:, SLEEVE], distance)
     return solid, hair, eyes
 
 
@@ -453,7 +473,7 @@ def write(out, form, flat, girdle, hair, eyes, high):
             if girdle and slot in COATS:
                 v = drawn(v, girdle[0])
             binding = "head" if slot in WORN else None
-            if slot in ("shirt", *OVER, *COATS):
+            if slot in ("shirt", "hood", *OVER, *COATS):
                 binding = "sewn"
             parts = [(less[0][0], binding, v, t)]
         name = f"{slot}-{form}"
