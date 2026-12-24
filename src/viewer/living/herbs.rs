@@ -68,7 +68,7 @@ pub(super) fn state(thing: &Thing, worn: f32) -> &'static str {
     match (Plant::of(thing), worn) {
         (Some((_, true)), ..0.4) => "Dry and green.",
         (Some((_, true)), ..0.75) => "Dry.",
-        (Some((_, true)), _) => "Dry, and much of it crumbles.",
+        (Some((_, true)), _) => "Dry and brittle.",
         (Some((plant, _)), _) if !plant.hangs() => {
             if worn < 0.5 {
                 "Ripe."

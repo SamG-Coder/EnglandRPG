@@ -79,6 +79,9 @@ pub(crate) enum Region {
     Gaze,
     /// Stiff and worn on the head, like a helmet.
     Head,
+    /// A garment without a pattern. Every corner says itself how much of it
+    /// belongs to a sleeve.
+    Sewn,
 }
 
 pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>) -> Weights {
@@ -273,4 +276,30 @@ pub(super) fn trunk(p: Vec3, walk: &Walk) -> Weights {
     let breath = 0.3 * front * level;
     let chest = ramp(1.004, 1.099, hip) * (1. - breath);
     Weights::blend(WAIST, CHEST, BREATH, chest, breath)
+}
+
+#[test]
+fn a_skirt_beside_the_hand_hangs_from_the_hips() {
+    let walk = super::tests::level(0.);
+    let arm = |p: Vec3, share: f32| {
+        let own = weights(p, &walk, Region::Sewn, Some(share));
+        let left = 65535 - u32::from(own.weight[0]) - u32::from(own.weight[1]);
+        let all = [u32::from(own.weight[0]), u32::from(own.weight[1]), left];
+        let k = limb(usize::from(p.x > 0.));
+        let on = [k + ARM, k + FOREARM, k + HAND];
+        let own = own.joint.iter().zip(all);
+        own.filter(|(j, _)| on.contains(&usize::from(**j)))
+            .map(|(_, w)| w)
+            .sum::<u32>()
+    };
+    // The same place, once on the skirt and once on the cuff.
+    for x in [-0.24, 0.24] {
+        let hem = Vec3::new(x, 0., 0.85);
+        assert_eq!(arm(hem, 0.), 0);
+        assert!(arm(hem, 1.) > 65000);
+    }
+    // At the armpit the two pass into each other.
+    let pit = Vec3::new(0.18, 0., 1.10);
+    let [none, half, all] = [0., 0.5, 1.].map(|share| arm(pit, share));
+    assert!(none < half && half < all);
 }
