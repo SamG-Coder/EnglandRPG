@@ -41,7 +41,7 @@ impl From<&Binding> for Bound {
 }
 
 /// A direction as a place on an unfolded octahedron.
-fn direction(n: Vec3) -> u32 {
+pub(super) fn direction(n: Vec3) -> u32 {
     let n = n / (n.x.abs() + n.y.abs() + n.z.abs());
     let fold = |a: f32, b: f32| (1. - b.abs()) * if a < 0. { -1. } else { 1. };
     let flat = if n.z < 0. {
@@ -229,10 +229,24 @@ impl Bodies {
     }
 }
 
+/// The way back, as packed.glsl goes it.
+#[cfg(test)]
+pub(super) fn unfold(code: u32) -> Vec3 {
+    let [x, y] = [code as u16, (code >> 16) as u16].map(|v| f32::from(v as i16) / 32767.);
+    let z = 1. - x.abs() - y.abs();
+    let sign = |v: f32| if v < 0. { -1. } else { 1. };
+    let flat = if z < 0. {
+        glam::Vec2::new((1. - y.abs()) * sign(x), (1. - x.abs()) * sign(y))
+    } else {
+        glam::Vec2::new(x, y)
+    };
+    flat.extend(z).normalize()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::{Vec2, Vec4};
+    use glam::Vec4;
 
     /// The steps of packed.glsl.
     fn unpack(b: &Bound) -> (Vec3, Vec3) {
@@ -240,18 +254,6 @@ mod tests {
         let steps = [a & 0x1f_ffff, a >> 21 | (c & 0x3ff) << 11, c >> 10];
         let rest = steps.map(|v| (v as i32 - (1 << 20)) as f32 / STEPS);
         (Vec3::from_array(rest), unfold(b.normal))
-    }
-
-    fn unfold(code: u32) -> Vec3 {
-        let [x, y] = [code as u16, (code >> 16) as u16].map(|v| f32::from(v as i16) / 32767.);
-        let z = 1. - x.abs() - y.abs();
-        let sign = |v: f32| if v < 0. { -1. } else { 1. };
-        let flat = if z < 0. {
-            Vec2::new((1. - y.abs()) * sign(x), (1. - x.abs()) * sign(y))
-        } else {
-            Vec2::new(x, y)
-        };
-        flat.extend(z).normalize()
     }
 
     /// Points spread evenly over a unit cube.

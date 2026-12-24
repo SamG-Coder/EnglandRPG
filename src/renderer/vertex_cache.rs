@@ -6,12 +6,13 @@
 //! costs bandwidth, never a missed hit or a different shading surface.
 use super::residency::{BLOCK_BYTES, BLOCK_VERTICES, HOST, Plan, prefetch};
 use crate::{
-    accel::World,
+    accel::{Corner, Kinds, World},
     gpu::{Buffer, Gpu, Queue, Usage},
-    scene::Scene,
+    scene::{Scene, Vertex},
 };
 use anyhow::{Result, ensure};
 use ash::vk::{self, AccessFlags as Access, PipelineStageFlags as Stage};
+use bytemuck::Zeroable;
 use glam::UVec4;
 use std::rc::Rc;
 
@@ -44,7 +45,8 @@ impl Cache {
         let max = g.max_storage.min(i32::MAX as u64);
         let threads = scene.hair.as_ref().filter(|_| threads);
         let vertices = scene.surfaces(threads);
-        let split = size_of_val(vertices) as u64 > max;
+        let bytes = |v: &[Vertex]| (v.len() * size_of::<Corner>()) as u64;
+        let split = bytes(vertices) > max;
         if limit_mib == 0 && !split {
             return Ok(None);
         }
@@ -58,9 +60,7 @@ impl Cache {
         if split {
             capacity = capacity.min((limit / BLOCK_VERTICES as usize).saturating_sub(1) as u32);
             ensure!(
-                capacity > 0
-                    && size_of_val(&vertices[limit - limit % BLOCK_VERTICES as usize..]) as u64
-                        <= max,
+                capacity > 0 && bytes(&vertices[limit - limit % BLOCK_VERTICES as usize..]) <= max,
                 "dynamic surfaces cannot fit a single storage buffer"
             );
         }
@@ -72,13 +72,17 @@ impl Cache {
         plan.prime(&prefetch(scene, scene.camera.eye, plan.prefix_vertices())?)?;
         let count = plan.mapping().len();
         let source = &vertices[..plan.prefix_vertices() as usize];
-        let backing = Buffer::new(
-            g,
-            size_of_val(source) as u64,
-            ADDRESSABLE | Usage::TRANSFER_SRC,
-            true,
-        )?;
-        backing.write(source)?;
+        let backing = Buffer::new(g, bytes(source), ADDRESSABLE | Usage::TRANSFER_SRC, true)?;
+        let kinds = Kinds::of(vertices)?;
+        let mut packed = vec![Corner::zeroed(); source.len()];
+        crate::bulk::each(&mut packed, |first, piece| {
+            for (new, old) in piece.iter_mut().zip(&source[first..]) {
+                *new = kinds.corner(old);
+            }
+            Ok(())
+        })?;
+        backing.write(&packed)?;
+        drop(packed);
         let slots = Buffer::new(
             g,
             u64::from(plan.slots()) * BLOCK_BYTES,

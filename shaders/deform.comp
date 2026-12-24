@@ -3,18 +3,15 @@
 // Rest-space deformation precedes BLAS construction. Shared positions on
 // branches and blade roots see the same gust field. No camera dependency.
 layout(local_size_x=128) in;
-struct Vertex { vec4 p, n, tint, tex; };
+#include "packed.glsl"
 struct Driver {
     vec3 rest; uint vertex;
     vec3 normal; uint hinge;
 };
-// All vertices of a shoot turn about one of these. It also keeps the words
-// that share a vector with the place and the normal, roughness and specular
-// weight. The card writes such a pair of vectors whole much faster.
+// All vertices of a shoot turn about one of these.
 struct Hinge {
     vec3 pivot; float phase;
     vec3 axis; float flex;
-    vec4 finish;
 };
 // Wood does not turn. Nearly all of it moves with its own place, and only
 // tiny caps borrow the place of a neighbour.
@@ -22,7 +19,7 @@ const uint WOOD=0x80000000u;
 const uint FREE=0x40000000u;
 layout(std430,set=0,binding=0) readonly buffer Rig { Driver drivers[]; };
 layout(std430,set=0,binding=4) readonly buffer Shoots { Hinge hinges[]; };
-layout(std430,set=0,binding=1) writeonly buffer LiveMesh { Vertex vertices[]; };
+layout(std430,set=0,binding=1) writeonly buffer LiveMesh { Corner vertices[]; };
 // Two runs take turns. The last pose stays where it was written.
 layout(std430,set=0,binding=2) writeonly buffer NewPose { vec4 positions[]; };
 layout(std430,set=0,binding=3) writeonly buffer OldPose { vec4 previous[]; };
@@ -149,8 +146,10 @@ void main() {
     vec3 n;
     vec3 p=positionAt(v,shoot,pose.t,pose.crownWave.x,n);
     positions[v.vertex-pose.positionBase]=vec4(p,1.);
-    vertices[liveID].p=vec4(p,shoot.finish.x);
-    vertices[liveID].n=vec4(n,shoot.finish.y);
+    vertices[liveID].x=p.x;
+    vertices[liveID].y=p.y;
+    vertices[liveID].z=p.z;
+    vertices[liveID].normal=packNormal(n);
     if (pose.seek!=0u) {
         vec3 oldN;
         vec3 last=pose.oldT==pose.t?p:positionAt(v,shoot,pose.oldT,pose.crownWave.y,oldN);

@@ -1,6 +1,7 @@
 //! While a scene loads, all of it passes over one tray on its way to the
 //! card. It never lies in main memory a second time.
 use super::{Buffer, Gpu, Queue, Staging, Usage};
+use crate::bulk;
 use anyhow::Result;
 use ash::vk;
 use bytemuck::Pod;
@@ -78,49 +79,40 @@ impl<'a> Staging<'a> {
 
     /// Something made of every element, without a list of it on the host.
     #[track_caller]
-    pub(super) fn upload_each<T, U: Pod>(
+    pub(super) fn upload_each<T: Sync, U: Pod + Send>(
         &mut self,
         of: &[T],
-        make: impl Fn(&T) -> U,
+        make: impl Fn(&T) -> U + Sync,
         extra: Usage,
     ) -> Result<Buffer> {
-        let usage = Usage::STORAGE_BUFFER | Usage::TRANSFER_DST | extra;
-        let to = Buffer::new(
-            self.g,
-            size_of::<U>() as u64 * of.len() as u64,
-            usage,
-            false,
-        )?;
+        let to = self.room::<U>(of.len(), extra)?;
         self.carry_each(of, make, &to, 0)?;
         Ok(to)
     }
 
-    /// A list that is made anew from its second half on.
+    /// An empty place on the card for so many of them.
     #[track_caller]
-    pub(super) fn upload_then<T: Pod>(
-        &mut self,
-        same: &[T],
-        other: &[T],
-        make: impl Fn(&T) -> T,
-        extra: Usage,
-    ) -> Result<Buffer> {
+    pub(super) fn room<T>(&self, count: usize, extra: Usage) -> Result<Buffer> {
         let usage = Usage::STORAGE_BUFFER | Usage::TRANSFER_DST | extra;
-        let start = size_of_val(same) as u64;
-        let to = Buffer::new(self.g, start + size_of_val(other) as u64, usage, false)?;
-        self.place(same, &to, 0)?;
-        self.carry_each(other, make, &to, start)?;
-        Ok(to)
+        Buffer::new(self.g, (size_of::<T>() * count) as u64, usage, false)
     }
 
-    fn carry_each<T, U: Pod>(
+    /// All cores make them together.
+    pub(super) fn carry_each<T: Sync, U: Pod + Send>(
         &mut self,
         of: &[T],
-        make: impl Fn(&T) -> U,
+        make: impl Fn(&T) -> U + Sync,
         to: &Buffer,
         mut place: u64,
     ) -> Result<()> {
         for some in of.chunks(1 << 20) {
-            let made: Vec<U> = some.iter().map(&make).collect();
+            let mut made = vec![U::zeroed(); some.len()];
+            bulk::each(&mut made, |first, piece| {
+                for (new, old) in piece.iter_mut().zip(&some[first..]) {
+                    *new = make(old);
+                }
+                Ok(())
+            })?;
             self.place(&made, to, place)?;
             place += size_of_val(&made[..]) as u64;
         }

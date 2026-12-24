@@ -184,7 +184,7 @@ impl World {
                 let words = &mut self.openings.slots[part - base].words;
                 let start = 3 * *first as usize;
                 words.resize(words.len().max(start + 3 * faces.len()), 0);
-                let at = 12 * u64::from(self.layout.first[*part] + first);
+                let at = self.faces.place(self.layout.first[*part] + first)?;
                 runs.push((12 * whole.len() as u64, at, 12 * faces.len() as u64));
                 let from = whole.len();
                 whole.extend(faces.iter().map(number));
@@ -192,7 +192,7 @@ impl World {
                 words[start..start + new.len()].copy_from_slice(new);
                 touched.push(*part);
             }
-            stage.scatter_runs(&whole, &runs, &self.indices)?;
+            stage.scatter_runs(&whole, &runs, &self.faces.buffer)?;
             let mut own = vec![];
             let mut offsets = vec![];
             let mut torn = 0;
@@ -205,7 +205,7 @@ impl World {
                 } else {
                     let place = self.layout.first[part] + face;
                     own.push(ids);
-                    offsets.push(12 * u64::from(place));
+                    offsets.push(self.faces.place(place)?);
                     let part = self.layout.holds(part, place);
                     torn |= self.wear[part].item;
                     if changes.parts.last() != Some(&part) {
@@ -213,7 +213,7 @@ impl World {
                     }
                 }
             }
-            stage.scatter(&own, &offsets, &self.indices)?;
+            stage.scatter(&own, &offsets, &self.faces.buffer)?;
             if !edit.reset {
                 self.skin[edit.actor].tear(torn);
             }

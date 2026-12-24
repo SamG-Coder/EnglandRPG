@@ -12,7 +12,6 @@ bool isEarth(Vertex a) { return a.tex.z==0. && a.tex.w<0.; }
 float exteriorIOR(Vertex a) {
     return a.tex.z==-2. && a.tex.y==0. && a.tex.x>1. ? a.tex.x : 1.;
 }
-layout(std430,set=0,binding=2) readonly buffer Vertices { Vertex verts[]; };
 layout(std430,set=0,binding=3) readonly buffer Indices { uint indices[]; };
 layout(std430,set=0,binding=4) readonly buffer Maps { uint texels[]; };
 // The archive addresses stay absolute when a paired ground prefix is
@@ -22,9 +21,11 @@ uint mapWord(uint word) { return texels[word-omittedWords]; }
 vec3 bary(vec2 b) {return vec3(1.-b.x-b.y,b);}
 #include "hair.glsl"
 #include "bodies.glsl"
+#include "corners.glsl"
+layout(std430,set=0,binding=2) readonly buffer Vertices { Corner verts[]; };
 uint corner(int tri,int k) {
     if(isThread(tri))return THREAD|(3u*threadPiece(tri)+uint(k));
-    uint id=indices[3*tri+k];
+    uint id=faceCorner(uint(tri),uint(k));
     return isBody(tri)?BODY|id:id;
 }
 #include "vertex_pages.glsl"

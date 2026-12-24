@@ -5,7 +5,7 @@ layout(buffer_reference,std430,buffer_reference_align=16) readonly buffer BlockP
     uvec2 address[];
 };
 layout(buffer_reference,std430,buffer_reference_align=16) readonly buffer VertexBlock {
-    Vertex data[];
+    Corner data[];
 };
 layout(buffer_reference,std430,buffer_reference_align=16) buffer Demand {
     uint bits[];
@@ -19,9 +19,9 @@ const uint BLOCK_MASK=(1u<<BLOCK_SHIFT)-1u;
 Vertex loadVertex(uint id) {
     if(roundHair!=0u && (id&THREAD)!=0u)return threadVertex(id);
     if(isBodyCorner(id))return bodyVertex(id);
-    if(id>=frame.streaming.x)return verts[id-frame.streaming.x];
+    if(id>=frame.streaming.x)return openCorner(verts[id-frame.streaming.x]);
     uvec2 ptr=BlockPointers(frame.pageAddresses.xy).address[id>>BLOCK_SHIFT];
-    return VertexBlock(ptr).data[id&BLOCK_MASK];
+    return openCorner(VertexBlock(ptr).data[id&BLOCK_MASK]);
 }
 
 void requestBlock(uint page) {

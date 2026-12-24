@@ -1,4 +1,14 @@
-// How accel/bodies.rs packs a corner of a body.
+// How accel/bodies.rs packs a corner of a body, and accel/corners.rs one of
+// anything else.
+
+// Colours in half precision, then roughness and specular weight. The kind
+// stands for its map, how that blends and its lamp.
+struct Corner {
+    float x,y,z;
+    uint normal;
+    float u,v;
+    uint redGreen,blueRough,specularKind;
+};
 
 // A place in the bind pose, in steps of a thousandth of a millimetre.
 vec3 restPlace(uint a,uint b) {

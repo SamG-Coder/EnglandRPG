@@ -72,7 +72,8 @@ fn memory(r: &mut Renderer, mut pose: Pose, axis: Vec3, degrees: f32) -> Result<
         r.set_pose(pose.clone());
         r.render(1, true, None)?;
     }
-    let newest = &r.film.histories[(r.frame_index as usize - 1) & 1];
+    let past = r.film.past.as_ref().context("a film without a past")?;
+    let newest = &past.histories[(r.frame_index as usize - 1) & 1];
     let records: Vec<[UVec4; 5]> = read_field(&r.g, &mut r.q, newest)?;
     let middle = SIDE / 2 - 4..SIDE / 2 + 4;
     let lengths = middle.clone().flat_map(|y| {

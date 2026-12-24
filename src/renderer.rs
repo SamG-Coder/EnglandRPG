@@ -5,7 +5,7 @@ use crate::{
     motion::{Kind, Part, Pose, Time},
     scene::{AT_FIRST, Camera, ROOMS, Scene},
 };
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use ash::{
     util::read_spv,
     vk::{self, AccessFlags as Access, DescriptorType as Dt, PipelineStageFlags as Stage},
@@ -235,6 +235,14 @@ impl Curve {
                 0.919 * v * (v + 0.216) / (v * (v + 0.815) + 0.333) + 0.081 * v / (v + 8.)
             }
         }
+    }
+}
+
+impl Settings {
+    /// Ray Reconstruction takes the noisy light as it is. Our own denoiser
+    /// then runs beside it only for views of its layers and for its times.
+    fn denoises_itself(&self, timed: bool) -> bool {
+        self.temporal && (!self.dlss.denoises() || self.debug_view != 0 || timed)
     }
 }
 
@@ -527,10 +535,11 @@ impl Programs {
             });
             self.g.dev.update_descriptor_sets(&writes, &[]);
             for (slot, &set) in self.sets[..2].iter().enumerate() {
+                let [old, new, ping, pong, image] = film.past(slot);
                 let buffers = [
                     &film.uniform,
                     &world.vertices,
-                    &world.indices,
+                    world.faces(),
                     &world.maps,
                     &film.mean,
                     &film.guide,
@@ -541,11 +550,11 @@ impl Programs {
                     world.positions(),
                     &film.hits,
                     &film.glossy,
-                    &film.histories[1 - slot],
-                    &film.histories[slot],
-                    &film.ping,
-                    &film.pong,
-                    &film.image,
+                    old,
+                    new,
+                    ping,
+                    pong,
+                    image,
                     &film.signal,
                     &film.reflections,
                     &film.label,
@@ -625,16 +634,49 @@ struct Film {
     encoded: Buffer,
     hits: Buffer,
     glossy: Buffer,
-    histories: [Buffer; 2],
-    ping: Buffer,
-    pong: Buffer,
-    image: Buffer,
     signal: Buffer,
     reflections: Buffer,
     label: Buffer,
     legend: crate::legend::Legend,
+    past: Option<Past>,
+    /// Stands in for all of them while there are none.
+    nothing: Buffer,
+}
+
+/// What our own denoiser remembers, by far the largest part of a film. Ray
+/// Reconstruction keeps a past of its own and never looks at this one.
+struct Past {
+    histories: [Buffer; 2],
+    ping: Buffer,
+    pong: Buffer,
+    image: Buffer,
+}
+impl Past {
+    fn new(g: &Rc<Gpu>, pixels: u64) -> Result<Self> {
+        let room = |k: u64| {
+            let usage = Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC;
+            Buffer::new(g, k * pixels, usage, false)
+        };
+        Ok(Self {
+            histories: [room(80)?, room(80)?],
+            ping: room(48)?,
+            pong: room(48)?,
+            image: room(16)?,
+        })
+    }
 }
 impl Film {
+    /// The history that a frame reads, the one it writes, two for the filter
+    /// and its result.
+    fn past(&self, slot: usize) -> [&Buffer; 5] {
+        match &self.past {
+            Some(p) => {
+                let [old, new] = [1 - slot, slot].map(|k| &p.histories[k]);
+                [old, new, &p.ping, &p.pong, &p.image]
+            }
+            None => [&self.nothing; 5],
+        }
+    }
     fn layer_buffer(g: &Rc<Gpu>, n: u64, active: bool) -> Result<Buffer> {
         Buffer::new(
             g,
@@ -648,6 +690,7 @@ impl Film {
         output: [u32; 2],
         temporal: bool,
         sr: Option<&crate::dlss::Dlss>,
+        remembers: bool,
     ) -> Result<Self> {
         let [w, h] = sr.map_or(output, |d| d.input);
         let n = u64::from(w) * u64::from(h);
@@ -686,14 +729,12 @@ impl Film {
             )?,
             hits: live(16)?,
             glossy: live(16)?,
-            histories: [live(80)?, live(80)?],
-            ping: live(48)?,
-            pong: live(48)?,
-            image: live(16)?,
             signal: live(16)?,
             reflections: live(16)?,
             label: Buffer::new(g, crate::legend::BYTES, Usage::STORAGE_BUFFER, true)?,
             legend: crate::legend::Legend::default(),
+            past: remembers.then(|| Past::new(g, n)).transpose()?,
+            nothing: Buffer::new(g, 64, Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC, false)?,
         })
     }
 }
@@ -820,7 +861,13 @@ impl Renderer {
             [w, h],
             world.map_bias,
         )?;
-        let film = Film::new(g, [w, h], settings.temporal, dlss.as_ref())?;
+        let film = Film::new(
+            g,
+            [w, h],
+            settings.temporal,
+            dlss.as_ref(),
+            settings.denoises_itself(false),
+        )?;
         let pose = s.pose(Time::default())?;
         let mut objects = placed(&s.parts, &world.prefix_offsets, &pose.transforms);
         if let Some(site) = &s.site {
@@ -971,7 +1018,14 @@ impl Renderer {
         let resized_film =
             output != self.film.output || mode.resolution(output) != self.render_size();
         if resized_film {
-            self.film = Film::new(&self.g, output, self.settings.temporal, resized.as_ref())?;
+            let remembers = self.film.past.is_some();
+            self.film = Film::new(
+                &self.g,
+                output,
+                self.settings.temporal,
+                resized.as_ref(),
+                remembers,
+            )?;
         } else if changed_layers {
             let n = u64::from(self.film.w) * u64::from(self.film.h);
             self.film.layers = Film::layer_buffer(&self.g, n, mode.neural().is_some())?;
@@ -989,6 +1043,27 @@ impl Renderer {
         self.dlss = resized;
         self.settings.dlss = mode;
         self.cut();
+        Ok(())
+    }
+    /// Make or give back the room for our own denoiser before a frame.
+    fn recall(&mut self) -> Result<()> {
+        let remembers = self.settings.denoises_itself(self.filter_ms.is_some());
+        if remembers == self.film.past.is_some() {
+            return Ok(());
+        }
+        let pixels = u64::from(self.film.w) * u64::from(self.film.h);
+        self.film.past = remembers.then(|| Past::new(&self.g, pixels)).transpose()?;
+        self.programs.bind(
+            &self.world,
+            &self.film,
+            &self.transforms,
+            &self.fire_field,
+            &self.sky,
+            &self.terrain,
+        );
+        if remembers {
+            self.cut();
+        }
         Ok(())
     }
     pub fn cut(&mut self) {
@@ -1044,6 +1119,7 @@ impl Renderer {
             self.pose.transforms.len() == self.loaded.transforms.len(),
             "incomplete instance pose"
         );
+        self.recall()?;
         clock::lap("pose");
         self.world.start_clothing(&self.pose)?;
         let f = &self.film;
@@ -1482,7 +1558,7 @@ impl Renderer {
             };
             // Ray Reconstruction consumes noisy transport directly. Retain a
             // parallel native estimate only for diagnostic layer readbacks.
-            if !s.dlss.denoises() || s.debug_view != 0 || profiling {
+            if s.denoises_itself(profiling) {
                 if self.has_glass {
                     filter(0, 5);
                 }
@@ -1689,10 +1765,13 @@ impl Renderer {
             .diagnostic_images()?;
         let f = &self.film;
         let uniform = f.uniform.read::<Frame>()?[0];
-        for plane in [
-            &f.guide, &f.hits, &f.albedo, &f.signal, &f.glossy, &f.image, &f.encoded,
-        ] {
-            writer.write_all(&read_field::<u8>(&self.g, &mut self.q, plane)?)?;
+        let own = f.past.as_ref().map(|p| &p.image);
+        let before = [&f.guide, &f.hits, &f.albedo, &f.signal, &f.glossy].map(Some);
+        for plane in before.into_iter().chain([own, Some(&f.encoded)]) {
+            // Beside Ray Reconstruction our own denoiser leaves no picture.
+            let empty = || vec![0; f.signal.size as usize];
+            let read = |plane| read_field::<u8>(&self.g, &mut self.q, plane);
+            writer.write_all(&plane.map_or_else(|| Ok(empty()), read)?)?;
         }
         let size = self.render_size();
         writer.write_all(bytemuck::cast_slice(
@@ -1714,6 +1793,7 @@ impl Renderer {
     pub fn write_analysis(&mut self, writer: &mut impl Write) -> Result<()> {
         let f = &self.film;
         ensure!(self.settings.temporal && self.valid, "no reconstruction");
+        let own = f.past.as_ref().context("our own denoiser has not run")?;
         let read = || {
             Buffer::new(
                 &self.g,
@@ -1730,7 +1810,7 @@ impl Renderer {
             Access::SHADER_WRITE,
             Access::TRANSFER_READ,
         );
-        f.image.copy_to(cmd, &image);
+        own.image.copy_to(cmd, &image);
         f.hits.copy_to(cmd, &hits);
         f.guide.copy_to(cmd, &guide);
         self.q.barrier(

@@ -64,7 +64,10 @@ fn threads_run_through_the_middle_of_their_tubes() -> Result<()> {
         World::upload(&g, &mut q, &scene, options)
     };
     let (mut tubes, mut threads) = (upload(false)?, upload(true)?);
-    assert_eq!(threads.indices.size, 12 * u64::from(tail.triangle));
+    // Round threads need no faces.
+    let more = tubes.faces().size - threads.faces().size;
+    let own = scene.indices.len() as u64 / 3 - u64::from(tail.triangle);
+    assert!((12 * own..13 * own).contains(&more));
     let rings = (scene.vertices.len() - tail.vertex as usize) / RING;
     let read = |bytes: usize| Buffer::new(&g, bytes as u64, Usage::TRANSFER_DST, true);
     let corners = read(rings * size_of::<[Vec4; RING]>())?;

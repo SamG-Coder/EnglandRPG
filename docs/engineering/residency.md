@@ -4,26 +4,30 @@ The aim is to keep the same surfaces available to every ray at any viewing dista
 
 ## What stays resident
 
-All acceleration structures, indices, wind inputs and animated positions stay on the device. Primary, shadow, glass, hearth and later bounce queries traverse the same instance set. No visibility or distance test removes an object from the scene. The static source prefix is split into complete 64 KiB blocks of 1,024 vertices. Each logical block address resolves to a coherent host record or a byte-identical copy in device memory. The final partial block stays in the live buffer. This makes a miss a bandwidth cost.
+All acceleration structures, indices, wind inputs and animated positions stay on the device. Primary, shadow, glass, hearth and later bounce queries traverse the same instance set. No visibility or distance test removes an object from the scene. The static source prefix is split into complete 36 KiB blocks of 1,024 vertices. Each logical block address resolves to a coherent host record or a byte-identical copy in device memory. The final partial block stays in the live buffer. This makes a miss a bandwidth cost.
 
 Use `--mesh-cache-mib 512` to cap the immutable attribute cache at 512 MiB. Zero, the default, keeps all vertices on the device. If all complete blocks already fit the renderer uses the direct path. The budget does not include acceleration structures, the live suffix, the complete host copy, maps or image buffers. The source is still loaded at startup. Disk paging during game play and eviction of acceleration structures are outside this implementation.
 
 ## What fills the card
 
-Four forms of the same data take less room and give the same picture.
+Six forms of the same data take less room and give the same picture.
 
 - **Structures that stand still** are built with room for the worst case, because the driver has not seen a triangle when it answers how large they will be. Afterwards the card knows the true size, and each is copied to a place of just that size ([press.rs](../../src/accel/press.rs)). In the Village that leaves 883 MiB of 2,860. At most 512 MiB wait for their copies at a time, so loading needs less room as well.
 - **Hair** is stored as round threads where the card knows them, a middle and a radius in place of three corners and six triangles ([Hair](hair.md#round-threads)). With three men in the Village that leaves 7,140 MiB of 9,240 on the card, pictures included.
 - **Skin and clothes** keep whatever never changes about a corner once, in 44 bytes ([bodies.rs](../../src/accel/bodies.rs)). Only its place and its normal lie there twice, 16 bytes for this frame and 16 for the last one. The places are exact. Normals and shades are rounded far below one step of a picture. The structures of whatever changes shape are shrunk as well ([moving.rs](../../src/accel/moving.rs)): one that has rested for 60 updates is copied to a place of its true size, where it can still be refitted. What does not show, such as hair below a shirt or a cote in his pack, has no structure at all. With three men in the Village that leaves 6,346 MiB of 7,130, and one more man takes 492 MiB instead of 701.
 - **Maps** that say no more than colour, slope and roughness are folded when a game is loaded ([fold.rs](../../src/scene/fold.rs)). The roughness moves into the alpha byte of the colour, which was constant, and the third plane goes. In the Village with three men that leaves 702 MiB of 926. Leaves, water and the two layers of the ground keep the full form. Studio replays keep it too, because their reports name maps by the old addresses.
+- **Everything else that has a surface** takes 36 bytes a corner instead of 64 ([corners.rs](../../src/accel/corners.rs)). Its place and its position on the maps stay exact. Its normal is a point on an unfolded octahedron, the colour has half precision, and map, blending and lamp are one number in a short list, because the village has only 147 different sets of them. Sixty-four faces that follow each other name their lowest corner and count from there in one, two or four bytes. Faces of people stay whole numbers, because wounds change them and their structures are refitted from them. In the Village with six men and three horses that leaves 1,492 MiB of 2,657.
+- **What our own denoiser remembers** is on the card only while it runs. Ray Reconstruction keeps a past of its own and never looks at ours, so with it on there is no room for ours. At 2560 × 1440 with DLSS Quality that is 425 MiB. A view of single layers brings it back.
 
 While a scene loads, all of it passes over one tray of 128 MiB on its way to the card ([tray.rs](../../src/accel/tray.rs)). Main memory never holds a second copy. With three men that is 7.2 GiB at the highest point instead of 10.8. Once the first picture is up, the program lets go of the source and keeps less than 3 GiB.
 
 `memory.ledger_megabytes` in a timing report, and in the `card.json` of a played list, names the line of the program behind every large buffer on the card.
 
+With six men, three horses, Ray Reconstruction and Neural Rendering at 2560 × 1440 the last two take the card from 10,221 to 8,666 MiB (25 December 2026). Fifteen pictures of the old and the new form, from a face at arm's length to the whole village from above, differ by 0.09 to 0.82 of 255 steps. Two pictures of the old one with different noise differ by 0.20 to 3.22. No colour of any picture shifts by more than 0.06 steps.
+
 ## How the cache is filled
 
-The initial fill prioritizes shared prototypes and then distance to block bounds. The trace pass records demand in a bit set. The scheduler ranks repeated requests over the last eight observations, protects the two most recent uses and limits uploads to 64 blocks (4 MiB) per frame. Copy and address updates are ordered against the previous submission. Primary sampling and secondary transport keep their random sequences. See [residency](../../src/renderer/residency.rs), [GPU transfers](../../src/renderer/vertex_cache.rs) and [ray-hit access](../../shaders/vertex_pages.glsl).
+The initial fill prioritizes shared prototypes and then distance to block bounds. The trace pass records demand in a bit set. The scheduler ranks repeated requests over the last eight observations, protects the two most recent uses and limits uploads to 64 blocks (2.25 MiB) per frame. Copy and address updates are ordered against the previous submission. Primary sampling and secondary transport keep their random sequences. See [residency](../../src/renderer/residency.rs), [GPU transfers](../../src/renderer/vertex_cache.rs) and [ray-hit access](../../shaders/vertex_pages.glsl).
 
 ## Reproduce the storage comparison
 

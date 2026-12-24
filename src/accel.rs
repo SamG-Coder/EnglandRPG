@@ -3,6 +3,7 @@
 //! owns submission and retires the previous frame before recording again.
 mod articulate;
 mod bodies;
+mod corners;
 mod deform;
 mod dress;
 mod hair;
@@ -44,6 +45,7 @@ use moving::Moving;
 use std::rc::Rc;
 pub(crate) use {
     bodies::{CORNER, Shared},
+    corners::{Corner, Kinds},
     hair::Threads,
 };
 
@@ -447,11 +449,14 @@ fn bottom_geometry(
     bodies: Option<&Bodies>,
     s: &Scene,
     part: usize,
-) -> vk::AccelerationStructureGeometryKHR<'static> {
+) -> Result<vk::AccelerationStructureGeometryKHR<'static>> {
     let p = &s.parts[part];
     let tris = match bodies {
-        Some(bodies) => bodies.triangles(mesh.faces(part)),
-        None => mesh.triangles(part, p),
+        Some(bodies) => {
+            let faces = &mesh.faces;
+            bodies.triangles(faces.buffer.address() + faces.place(p.first)?)
+        }
+        None => mesh.triangles(part, p)?,
     };
     // Avoid visiting every bark triangle in the alpha candidate loop.
     let cutout = s.maps.len() > 1
@@ -464,10 +469,10 @@ fn bottom_geometry(
     } else {
         vk::GeometryFlagsKHR::OPAQUE
     };
-    vk::AccelerationStructureGeometryKHR::default()
+    Ok(vk::AccelerationStructureGeometryKHR::default()
         .geometry_type(vk::GeometryTypeKHR::TRIANGLES)
         .flags(flags)
-        .geometry(vk::AccelerationStructureGeometryDataKHR { triangles: tris })
+        .geometry(vk::AccelerationStructureGeometryDataKHR { triangles: tris }))
 }
 
 #[derive(Default)]
@@ -519,7 +524,7 @@ pub struct World {
     layout: opened::Layout,
     openings: opened::Openings,
     pub vertices: Buffer,
-    pub indices: Buffer,
+    faces: corners::Faces,
     pub maps: Buffer,
     /// Virtual address of the first material word uploaded to the buffer.
     pub map_bias: u32,
@@ -594,6 +599,11 @@ impl World {
             "{stage} wrong wind pair"
         );
         Ok(())
+    }
+
+    /// What the shaders read of every face.
+    pub fn faces(&self) -> &Buffer {
+        &self.faces.buffer
     }
 
     pub fn tlas(&self) -> vk::AccelerationStructureKHR {
@@ -785,7 +795,7 @@ impl World {
                 shape.push(match &hair {
                     Some(hair) if threads.is_some_and(|t| t.has(part)) => hair.geometry(part),
                     _ => Geometry {
-                        raw: bottom_geometry(&mesh, own, s, index),
+                        raw: bottom_geometry(&mesh, own, s, index)?,
                         mask: opacity::Map::build(&mut stage, s, part, options.micromap)?,
                         threads: None,
                         body: own.is_some(),
@@ -935,6 +945,7 @@ impl World {
             "placed_triangles":placed_triangles,
             "scratch_bytes":moving.bytes(),"initial_scratch_bytes":press.largest_scratch,
             "stream_prefix":options.stream_prefix,"live_vertex_bytes":mesh.vertices.size,
+            "face_bytes":mesh.faces.buffer.size,
             "wind_index_bytes":mesh.wind_indices.as_ref().map_or(0, |b| b.size),
             "previous_base":history.as_ref().map_or(0, |d| d.base),
             "position_bytes":history.as_ref().map_or(0, |d| d.positions.size),
@@ -973,7 +984,7 @@ impl World {
             },
             openings: Default::default(),
             vertices: mesh.vertices,
-            indices: mesh.indices,
+            faces: mesh.faces,
             maps,
             map_bias,
             ground_source,

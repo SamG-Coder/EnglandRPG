@@ -1,7 +1,7 @@
 //! Device residency for immutable vertices. All addresses in the scene,
 //! including those returned by a secondary ray, stay in source order.
 //! A miss reads the identical host record. Only complete blocks may move.
-use crate::scene::{Scene, Vertex};
+use crate::{accel::Corner, scene::Scene};
 use anyhow::{Context, Result, ensure};
 use glam::{Vec3, Vec4};
 use std::cmp::Reverse;
@@ -10,9 +10,9 @@ use std::cmp::Reverse;
 mod tests;
 
 pub(super) const BLOCK_VERTICES: u32 = crate::accel::STREAM_BLOCK_VERTICES;
-pub(super) const BLOCK_BYTES: u64 = BLOCK_VERTICES as u64 * size_of::<Vertex>() as u64;
+pub(super) const BLOCK_BYTES: u64 = BLOCK_VERTICES as u64 * size_of::<Corner>() as u64;
 pub(super) const HOST: u32 = u32::MAX;
-const _: () = assert!(BLOCK_BYTES == 64 << 10);
+const _: () = assert!(BLOCK_BYTES == 36 << 10);
 const MIN_DEMAND: u8 = 2;
 const PROTECTED_FRAMES: u8 = 0b11;
 

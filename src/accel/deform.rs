@@ -1,10 +1,10 @@
 //! Derive leaf bending planes once at load time, then update only the
-//! vertex positions and normals inside the native GPU vertex buffer.
-use super::{Staging, kernel::Kernel};
+//! vertex positions and normals among the packed corners on the card.
+use super::{Corner, Staging, kernel::Kernel};
 use crate::{
     gpu::{Buffer, Gpu, Usage},
     motion::Kind,
-    scene::{Scene, Vertex},
+    scene::Scene,
 };
 use anyhow::{Context, Result, ensure};
 use ash::vk;
@@ -45,20 +45,15 @@ struct Hinge {
     phase: f32,
     axis: Vec3,
     flex: f32,
-    /// Roughness and specular weight.
-    finish: [f32; 4],
 }
 const WOOD: u32 = 1 << 31;
 const FREE: u32 = 1 << 30;
 
-fn bind(rig: &[Driver], vertices: &[Vertex]) -> Result<(Vec<Bound>, Vec<Hinge>)> {
+fn bind(rig: &[Driver]) -> Result<(Vec<Bound>, Vec<Hinge>)> {
     let bits = |v: Vec3| v.to_array().map(f32::to_bits);
-    let mut hinges = Vec::<Hinge>::new();
-    // Wood that moves with its own place needs only the finish.
-    let mut free = BTreeMap::new();
+    // Wood that moves with its own place needs none. It names the first one.
+    let mut hinges = vec![Hinge::zeroed()];
     let bound = rig.iter().map(|v| {
-        let skin = &vertices[v.vertex as usize];
-        let finish = [skin.position.w, skin.normal.w, 0., 0.];
         let leaf = v.wind >> 24 != 0;
         let hinge = if leaf || bits(v.pivot) != bits(v.rest) {
             let hinge = Hinge {
@@ -66,7 +61,6 @@ fn bind(rig: &[Driver], vertices: &[Vertex]) -> Result<(Vec<Bound>, Vec<Hinge>)>
                 phase: v.phase,
                 axis: v.hinge,
                 flex: v.flex,
-                finish,
             };
             // The vertices of a shoot follow each other.
             let last = hinges.last().map(bytemuck::bytes_of);
@@ -75,14 +69,7 @@ fn bind(rig: &[Driver], vertices: &[Vertex]) -> Result<(Vec<Bound>, Vec<Hinge>)>
             }
             (hinges.len() - 1) as u32 | if leaf { 0 } else { WOOD }
         } else {
-            let place = free.entry(finish.map(f32::to_bits)).or_insert_with(|| {
-                hinges.push(Hinge {
-                    finish,
-                    ..Hinge::zeroed()
-                });
-                (hinges.len() - 1) as u32
-            });
-            *place | WOOD | FREE
+            WOOD | FREE
         };
         Bound {
             rest: v.rest,
@@ -594,14 +581,14 @@ impl Deformer {
             .fold(0f32, f32::max)
             .sqrt();
         let trunk_share = (height / height.max(radius)).min(0.8);
-        let (bound, hinges) = bind(&data, &s.vertices)?;
+        let (bound, hinges) = bind(&data)?;
         let rig = [
             stage.upload(&bound, Usage::empty())?,
             stage.upload(&hinges, Usage::empty())?,
         ];
         let history = History::allocate(g, &ids)?;
         let shader = include_bytes!(concat!(env!("OUT_DIR"), "/deform.spv"));
-        let (live, _) = vertices.run::<Vertex>(0..ids.end - stream_prefix);
+        let (live, _) = vertices.run::<Corner>(0..ids.end - stream_prefix);
         let ([a, b], _) = history.runs(ids);
         let [bound, hinges] = rig.each_ref().map(|b| b.desc()[0]);
         let rigged = |new, old| [bound, live, new, old, hinges];

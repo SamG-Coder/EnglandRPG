@@ -53,9 +53,9 @@ void loadTriangle(Hit h,out Vertex a,out Vertex b,out Vertex c) {
         c=bodyVertex(ids.z);
     } else if(min(ids.x,min(ids.y,ids.z))>=frame.streaming.x) {
         ids-=frame.streaming.x;
-        a=verts[ids.x];
-        b=verts[ids.y];
-        c=verts[ids.z];
+        a=openCorner(verts[ids.x]);
+        b=openCorner(verts[ids.y]);
+        c=openCorner(verts[ids.z]);
     } else {
         a=loadVertex(ids.x);
         b=loadVertex(ids.y);
