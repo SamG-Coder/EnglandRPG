@@ -10,7 +10,7 @@ In the living village the law grows harder on William each time. First they keep
 |---|---|---|
 | Kept | The first theft or the first blade drawn in the lane costs him a night, or a few hours if somebody answers for him | **E** A law of 1351 wanted stocks in every town and labourers in them for three days or more, or in the next gaol ([Statutes i](https://archive.org/stream/statutes-of-the-realm-v-1-1101-1377/Statutes-of-the-Realm-v1-1101-1377_djvu.txt), c. 2). That every village built them is not proved. **R** A single night. |
 | Whipped | The second theft, or the first wound. Eight strokes at the pillory, bare to the waist, and he stands there until noon | **E** Whipping was a penance that bishops laid on people, and it was done in public. **R** A lord's court has a thief whipped. **C** It happens at the pillory. No case of that was found. |
-| Beheaded | A theft or a wound after the whip, or a killing | **E** Thieves were beheaded by local custom, in Yorkshire too, until about 1330. **R** Forty years later in a village on the Wolds. The usual death for theft was the gallows. |
+| Beheaded | A theft or a wound after the whip, or a killing | **E** Thieves were beheaded by local custom, in Yorkshire too. The rolls that we have read show it until about 1330, and the parish register of Halifax from 1541 to 1650. **R** In 1368 in a village on the Wolds. The usual death for theft was the gallows. |
 
 A repeated theft did cost more than the first one (**E**). By one custom a petty thief lost an ear, the next time the other ear, and then he was hanged. Above twelve pence he was hanged at once ([Pollock and Maitland ii](https://oll-resources.s3.us-east-2.amazonaws.com/oll3/store/titles/2314/Pollock_1541-02.html), p. 496).
 
@@ -28,7 +28,7 @@ There is no trace of a pillory, a block or a gallows at Wharram. The nearest pil
 
 ## At the block
 
-- **E** In Northumberland in 1256 a thief who was caught with the goods lost his head on the spot, and whoever had chased him got his things back for doing it ([Assize rolls](https://archive.org/stream/threeearlyassiz00pagegoog/threeearlyassiz00pagegoog_djvu.txt), pp. 70, 73, 79). The rolls of the manor of Wakefield in Yorkshire have beheaded thieves in 1286, 1315–17 and 1322–31 ([iii](https://archive.org/stream/YASRS057/YASRS057_djvu.txt), p. 167, [iv](https://archive.org/stream/YASRS078/YASRS078_djvu.txt), pp. 97, 113, 177, [v](https://archive.org/stream/YASRS109/YASRS109_djvu.txt), p. 130). In Cheshire the earl's serjeants did it before four people of the place ([Lysons](https://archive.org/stream/india.history.resource.74920/74920_djvu.txt), p. 299).
+- **E** In Northumberland in 1256 a thief who was caught with the goods lost his head on the spot, and whoever had chased him got his things back for doing it ([Assize rolls](https://archive.org/stream/threeearlyassiz00pagegoog/threeearlyassiz00pagegoog_djvu.txt), pp. 70, 73, 79). The rolls of the manor of Wakefield in Yorkshire have beheaded thieves in 1286, 1315–17 and 1322–31 ([iii](https://archive.org/stream/YASRS057/YASRS057_djvu.txt), p. 167, [iv](https://archive.org/stream/YASRS078/YASRS078_djvu.txt), pp. 97, 113, 177, [v](https://archive.org/stream/YASRS109/YASRS109_djvu.txt), p. 130). The parish register of Halifax, a town of the same manor, lists 49 people beheaded between 20 March 1541 and 30 April 1650 ([Andrews](https://www.gutenberg.org/files/29117/29117-h/29117-h.htm), pp. 123–124). Between those rolls and that register we know of no case. In Cheshire the earl's serjeants did it before four people of the place ([Lysons](https://archive.org/stream/india.history.resource.74920/74920_djvu.txt), p. 299).
 - **E** A picture of about 1325–40 shows the death of Thomas of Lancaster. He kneels upright with his hands together, and a bareheaded man holds his head with one hand and a sword in the other ([Luttrell Psalter](https://commons.wikimedia.org/wiki/File:Luttrell_Psalter._Execution_of_Thomas_Lancaster.jpg)). There is no block.
 - **E** In 1397 it was a sword and one blow. In 1400 it was an axe, with the neck over a low stool, and it took ten blows ([Annales](https://archive.org/stream/johannisdetrokel00trok/johannisdetrokel00trok_djvu.txt), pp. 217–218, 329). In 1381 the rebels at Bury needed eight ([Walsingham ii](https://archive.org/stream/thomaewalsingham02wals/thomaewalsingham02wals_djvu.txt), p. 3).
 - **R** Our axe and the low block follow the case of 1400. What was used on common thieves is not known.
@@ -53,7 +53,7 @@ These are often shown, and nothing we found supports them for this time and plac
 
 | Often shown | What the sources say |
 |---|---|
-| The machine at Halifax in the fourteenth century | The roll of 1286 only says that a man was beheaded |
+| The machine at Halifax in the fourteenth century | The roll of 1286 only says that a man was beheaded. The first execution in the register is of 1541 |
 | Only noblemen were beheaded | See above. Thieves were too |
 | A hooded headsman by trade | The man who had been robbed, a serjeant, or whoever could be got to do it |
 | Rotten food thrown at the pillory | No source of the time was found |
@@ -63,4 +63,4 @@ A labourer who ran away could have an F burnt into his forehead by a law of 1361
 
 ## Still open
 
-The Yorkshire eyre of 1293 may say who had a gallows or a pillory near Wharram. We found no text of it that could be searched. A later beheading of a thief in the north would move the third step from **R** closer to **E**. The page in the *Brut* for a man who had to be found among the prisoners in 1330, because nobody else would strike, still has to be confirmed.
+The Yorkshire eyre of 1293 may say who had a gallows or a pillory near Wharram. We found no text of it that could be searched. A thief beheaded in the north between about 1330 and 1541, best of all near 1368, would move the third step from **R** closer to **E**. The page in the *Brut* for a man who had to be found among the prisoners in 1330, because nobody else would strike, still has to be confirmed.
