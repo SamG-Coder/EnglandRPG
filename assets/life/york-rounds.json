@@ -3319,82 +3319,75 @@
      ]
     },
     {
-     "from": 1.58,
+     "from": 1.64,
      "to": "buy-pots-1"
     },
     {
-     "from": 1.95,
-     "to": "shop-1"
-    },
-    {
-     "from": 2.47,
-     "to": [
-      "talk-aldwark",
-      "buy-eggs-1"
-     ]
-    },
-    {
-     "from": 2.86,
-     "to": "buy-pots-1"
-    },
-    {
-     "from": 3.41,
+     "from": 2.2,
      "to": "buy-baskets-1"
     },
     {
-     "from": 4.13,
+     "from": 2.91,
      "to": [
       "shop-33",
       "shop-33"
      ]
     },
     {
-     "from": 4.71,
+     "from": 3.49,
      "to": "buy-eggs-1"
     },
     {
-     "from": 5.56,
+     "from": 4.35,
      "to": "shop-1"
     },
     {
-     "from": 6.2,
+     "from": 4.98,
      "to": [
       "shop-33",
       "buy-pots-1"
      ]
     },
     {
-     "from": 6.51,
+     "from": 5.3,
      "to": "buy-pots-1"
     },
     {
-     "from": 7.27,
+     "from": 6.06,
      "to": "buy-eggs-1"
     },
     {
-     "from": 7.62,
+     "from": 6.41,
      "to": [
       "shop-1",
       "buy-pots-1"
      ]
     },
     {
-     "from": 8.29,
+     "from": 7.08,
      "to": "buy-pots-1"
     },
     {
-     "from": 8.65,
+     "from": 7.43,
      "to": "buy-eggs-1"
     },
     {
-     "from": 9.53,
+     "from": 8.31,
      "to": [
       "buy-roots-2",
       "buy-pots-1"
      ]
     },
     {
-     "from": 10.34,
+     "from": 9.13,
+     "to": "shop-33"
+    },
+    {
+     "from": 9.85,
+     "to": "buy-roots-2"
+    },
+    {
+     "from": 10.71,
      "to": "bed"
     }
    ]
@@ -3404,33 +3397,37 @@
    "basis": "C, the day of a housewife",
    "legs": [
     {
-     "from": 4.26,
+     "from": 3.13,
      "to": [
       "talk-aldwark",
-      "talk-aldwark"
+      "market-talk-3"
      ]
     },
     {
-     "from": 5.61,
+     "from": 4.42,
      "to": "market-talk-3"
     },
     {
-     "from": 7.31,
+     "from": 5.91,
      "to": "talk-aldwark"
     },
     {
-     "from": 8.76,
+     "from": 7.09,
      "to": [
       "market-talk-3",
       "market-talk-3"
      ]
     },
     {
-     "from": 10.06,
+     "from": 8.8,
      "to": "talk-aldwark"
     },
     {
-     "from": 11.54,
+     "from": 10.24,
+     "to": "market-talk-3"
+    },
+    {
+     "from": 11.6,
      "to": "bed"
     }
    ]
@@ -3447,71 +3444,71 @@
      ]
     },
     {
-     "from": 2.1,
-     "to": "talk-row"
-    },
-    {
-     "from": 2.61,
-     "to": "buy-fruit-2"
-    },
-    {
-     "from": 2.94,
-     "to": [
-      "buy-baskets-2",
-      "talk-row"
-     ]
-    },
-    {
-     "from": 3.77,
+     "from": 2.38,
      "to": "shop-14"
     },
     {
-     "from": 4.07,
+     "from": 2.69,
      "to": "buy-baskets-2"
     },
     {
-     "from": 4.54,
+     "from": 3.15,
      "to": [
       "shop-14",
       "shop-52"
      ]
     },
     {
-     "from": 5.34,
+     "from": 3.96,
      "to": "buy-ale-2"
     },
     {
-     "from": 6.01,
+     "from": 4.63,
      "to": "buy-fruit-2"
     },
     {
-     "from": 6.35,
+     "from": 4.97,
      "to": [
       "buy-ale-2",
       "buy-ale-2"
      ]
     },
     {
-     "from": 6.68,
+     "from": 5.3,
      "to": "buy-roots-4"
     },
     {
-     "from": 7.36,
+     "from": 5.98,
      "to": "buy-baskets-2"
     },
     {
-     "from": 8.11,
+     "from": 6.73,
      "to": [
       "buy-roots-4",
       "talk-row"
      ]
     },
     {
-     "from": 8.43,
+     "from": 7.05,
      "to": "buy-candles-1"
     },
     {
-     "from": 9.09,
+     "from": 7.71,
+     "to": "talk-row"
+    },
+    {
+     "from": 8.31,
+     "to": [
+      "buy-fruit-2",
+      "buy-roots-4"
+     ]
+    },
+    {
+     "from": 8.81,
+     "to": "shop-52"
+    },
+    {
+     "from": 9.12,
      "to": "bed"
     }
    ]
@@ -3521,33 +3518,33 @@
    "basis": "C, the day of a maidservant",
    "legs": [
     {
-     "from": 3.41,
+     "from": 3.63,
      "to": [
       "talk-row",
       "talk-aldwark"
      ]
     },
     {
-     "from": 5.12,
+     "from": 4.48,
      "to": "talk-aldwark"
     },
     {
-     "from": 6.56,
+     "from": 5.7,
      "to": "talk-row"
     },
     {
-     "from": 7.73,
+     "from": 6.96,
      "to": [
       "talk-aldwark",
       "talk-aldwark"
      ]
     },
     {
-     "from": 8.83,
+     "from": 7.94,
      "to": "talk-row"
     },
     {
-     "from": 10.08,
+     "from": 9.71,
      "to": "bed"
     }
    ]
@@ -3560,79 +3557,79 @@
      "from": 1.92,
      "to": [
       "shop-49",
-      "talk-petergate"
-     ]
-    },
-    {
-     "from": 2.4,
-     "to": "buy-roots-3"
-    },
-    {
-     "from": 2.99,
-     "to": "shop-40"
-    },
-    {
-     "from": 3.78,
-     "to": [
-      "buy-meat-3",
       "shop-49"
      ]
     },
     {
-     "from": 4.2,
+     "from": 2.34,
      "to": "buy-meat-1"
     },
     {
-     "from": 4.99,
+     "from": 3.13,
      "to": "buy-roots-3"
     },
     {
-     "from": 5.51,
+     "from": 3.65,
      "to": [
       "buy-meat-1",
       "buy-meat-3"
      ]
     },
     {
-     "from": 5.92,
+     "from": 4.06,
      "to": "buy-roots-3"
     },
     {
-     "from": 6.52,
+     "from": 4.66,
      "to": "shop-40"
     },
     {
-     "from": 7.12,
+     "from": 5.26,
      "to": [
       "talk-row",
       "talk-row"
      ]
     },
     {
-     "from": 7.55,
+     "from": 5.69,
      "to": "shop-40"
     },
     {
-     "from": 8.34,
+     "from": 6.48,
      "to": "buy-meat-3"
     },
     {
-     "from": 9.14,
+     "from": 7.28,
      "to": [
       "buy-cloth-2",
       "shop-40"
      ]
     },
     {
-     "from": 9.5,
+     "from": 7.64,
      "to": "shop-49"
     },
     {
-     "from": 10.23,
+     "from": 8.37,
      "to": "buy-eggs-2"
     },
     {
-     "from": 11.06,
+     "from": 9.2,
+     "to": [
+      "buy-meat-1",
+      "shop-40"
+     ]
+    },
+    {
+     "from": 9.63,
+     "to": "buy-roots-3"
+    },
+    {
+     "from": 10.44,
+     "to": "buy-meat-3"
+    },
+    {
+     "from": 10.87,
      "to": "bed"
     }
    ]
@@ -3642,37 +3639,29 @@
    "basis": "C, the day of a journeyman",
    "legs": [
     {
-     "from": 2.73,
+     "from": 4.37,
      "to": [
       "talk-row",
-      "talk-row"
+      "talk-petergate"
      ]
     },
     {
-     "from": 3.92,
+     "from": 5.4,
      "to": "talk-petergate"
     },
     {
-     "from": 5.0,
+     "from": 7.16,
      "to": "talk-row"
     },
     {
-     "from": 6.5,
+     "from": 7.97,
      "to": [
       "talk-petergate",
       "talk-petergate"
      ]
     },
     {
-     "from": 7.93,
-     "to": "talk-row"
-    },
-    {
-     "from": 8.8,
-     "to": "talk-petergate"
-    },
-    {
-     "from": 9.82,
+     "from": 9.47,
      "to": "bed"
     }
    ]
@@ -3685,79 +3674,75 @@
      "from": 1.11,
      "to": [
       "buy-fruit-3",
-      "talk-row"
-     ]
-    },
-    {
-     "from": 1.45,
-     "to": "shop-22"
-    },
-    {
-     "from": 2.16,
-     "to": "buy-cheese-1"
-    },
-    {
-     "from": 2.7,
-     "to": [
-      "buy-fruit-3",
       "buy-meat-3"
      ]
     },
     {
-     "from": 3.06,
+     "from": 1.47,
      "to": "buy-meat-3"
     },
     {
-     "from": 3.74,
+     "from": 2.16,
      "to": "buy-fruit-3"
     },
     {
-     "from": 4.16,
+     "from": 2.58,
      "to": [
       "buy-ale-1",
       "buy-meat-3"
      ]
     },
     {
-     "from": 4.91,
+     "from": 3.33,
      "to": "shop-24"
     },
     {
-     "from": 5.36,
+     "from": 3.78,
      "to": "shop-22"
     },
     {
-     "from": 6.22,
+     "from": 4.64,
      "to": [
       "buy-pots-2",
       "talk-row"
      ]
     },
     {
-     "from": 6.77,
+     "from": 5.19,
      "to": "buy-ale-1"
     },
     {
-     "from": 7.46,
+     "from": 5.88,
      "to": "talk-row"
     },
     {
-     "from": 7.94,
+     "from": 6.35,
      "to": [
       "shop-24",
       "cross"
      ]
     },
     {
-     "from": 8.54,
+     "from": 6.96,
      "to": "buy-fruit-3"
     },
     {
-     "from": 8.91,
+     "from": 7.32,
      "to": "buy-pots-2"
     },
     {
-     "from": 9.78,
+     "from": 8.19,
+     "to": [
+      "cross",
+      "buy-meat-3"
+     ]
+    },
+    {
+     "from": 8.81,
+     "to": "buy-pots-2"
+    },
+    {
+     "from": 9.2,
      "to": "bed"
     }
    ]
@@ -3767,33 +3752,33 @@
    "basis": "C, the day of a widow",
    "legs": [
     {
-     "from": 3.97,
+     "from": 3.61,
      "to": [
       "talk-row",
-      "cross"
+      "talk-row"
      ]
     },
     {
-     "from": 5.72,
+     "from": 5.17,
      "to": "cross"
     },
     {
-     "from": 6.65,
+     "from": 6.08,
      "to": "talk-row"
     },
     {
-     "from": 8.01,
+     "from": 7.77,
      "to": [
       "cross",
       "cross"
      ]
     },
     {
-     "from": 9.57,
+     "from": 9.21,
      "to": "talk-row"
     },
     {
-     "from": 10.48,
+     "from": 10.86,
      "to": "bed"
     }
    ]
@@ -3806,79 +3791,79 @@
      "from": 2.28,
      "to": [
       "shop-41",
-      "buy-pots-1"
-     ]
-    },
-    {
-     "from": 2.72,
-     "to": "market-talk-4"
-    },
-    {
-     "from": 3.24,
-     "to": "buy-bread-2"
-    },
-    {
-     "from": 3.97,
-     "to": [
-      "buy-cloth-1",
       "buy-cloth-1"
      ]
     },
     {
-     "from": 4.43,
-     "to": "buy-bread-2"
-    },
-    {
-     "from": 5.26,
+     "from": 2.73,
      "to": "buy-pots-1"
     },
     {
-     "from": 5.97,
+     "from": 3.56,
+     "to": "buy-bread-2"
+    },
+    {
+     "from": 4.27,
      "to": [
       "talk-kings",
-      "buy-bread-2"
+      "buy-pots-1"
      ]
     },
     {
-     "from": 6.3,
+     "from": 4.61,
      "to": "buy-cloth-1"
     },
     {
-     "from": 6.9,
+     "from": 5.2,
      "to": "market-talk-4"
     },
     {
-     "from": 7.58,
+     "from": 5.89,
      "to": [
       "buy-meat-2",
       "shop-41"
      ]
     },
     {
-     "from": 7.92,
+     "from": 6.23,
      "to": "buy-cloth-1"
     },
     {
-     "from": 8.29,
+     "from": 6.6,
      "to": "buy-pots-1"
     },
     {
-     "from": 9.07,
+     "from": 7.38,
      "to": [
       "talk-kings",
       "shop-46"
      ]
     },
     {
-     "from": 9.95,
+     "from": 8.26,
      "to": "buy-meat-2"
     },
     {
-     "from": 10.27,
+     "from": 8.58,
      "to": "talk-kings"
     },
     {
-     "from": 10.97,
+     "from": 9.28,
+     "to": [
+      "buy-bread-2",
+      "buy-cloth-1"
+     ]
+    },
+    {
+     "from": 9.62,
+     "to": "shop-46"
+    },
+    {
+     "from": 10.34,
+     "to": "buy-meat-2"
+    },
+    {
+     "from": 11.18,
      "to": "bed"
     }
    ]
@@ -3888,29 +3873,37 @@
    "basis": "C, the day of a labourer",
    "legs": [
     {
-     "from": 4.78,
+     "from": 3.59,
      "to": [
       "market-talk-4",
-      "talk-kings"
+      "market-talk-4"
      ]
     },
     {
-     "from": 5.93,
+     "from": 4.71,
      "to": "talk-kings"
     },
     {
-     "from": 7.67,
+     "from": 6.29,
      "to": "market-talk-4"
     },
     {
-     "from": 8.94,
+     "from": 7.41,
      "to": [
       "talk-kings",
       "talk-kings"
      ]
     },
     {
-     "from": 10.2,
+     "from": 8.83,
+     "to": "market-talk-4"
+    },
+    {
+     "from": 10.21,
+     "to": "talk-kings"
+    },
+    {
+     "from": 11.02,
      "to": "bed"
     }
    ]
@@ -3923,79 +3916,75 @@
      "from": 1.05,
      "to": [
       "talk-swinegate",
-      "shop-53"
+      "buy-baskets-3"
      ]
     },
     {
-     "from": 1.43,
-     "to": "shop-53"
-    },
-    {
-     "from": 2.05,
-     "to": "talk-close"
-    },
-    {
-     "from": 2.73,
-     "to": [
-      "talk-swinegate",
-      "buy-pots-3"
-     ]
-    },
-    {
-     "from": 3.06,
+     "from": 1.38,
      "to": "shop-45"
     },
     {
-     "from": 3.61,
+     "from": 1.94,
      "to": "talk-swinegate"
     },
     {
-     "from": 4.2,
+     "from": 2.52,
      "to": [
       "buy-bread-1",
       "buy-pots-3"
      ]
     },
     {
-     "from": 4.96,
+     "from": 3.28,
      "to": "talk-swinegate"
     },
     {
-     "from": 5.58,
+     "from": 3.9,
      "to": "buy-bread-1"
     },
     {
-     "from": 6.27,
+     "from": 4.59,
      "to": [
       "shop-45",
       "talk-close"
      ]
     },
     {
-     "from": 6.94,
+     "from": 5.27,
      "to": "buy-bread-1"
     },
     {
-     "from": 7.69,
+     "from": 6.01,
      "to": "talk-close"
     },
     {
-     "from": 8.23,
+     "from": 6.56,
      "to": [
       "buy-pots-3",
       "buy-pots-3"
      ]
     },
     {
-     "from": 9.04,
+     "from": 7.36,
      "to": "buy-roots-1"
     },
     {
-     "from": 9.58,
+     "from": 7.9,
      "to": "talk-swinegate"
     },
     {
-     "from": 9.99,
+     "from": 8.31,
+     "to": [
+      "buy-cheese-2",
+      "buy-cheese-2"
+     ]
+    },
+    {
+     "from": 9.06,
+     "to": "talk-close"
+    },
+    {
+     "from": 9.81,
      "to": "bed"
     }
    ]
@@ -4005,33 +3994,44 @@
    "basis": "C, the day of a servant",
    "legs": [
     {
-     "from": 4.25,
+     "from": 2.57,
      "to": [
       "talk-swinegate",
-      "talk-close"
+      "talk-swinegate"
      ]
     },
     {
-     "from": 5.28,
+     "from": 4.16,
      "to": "talk-close"
     },
     {
-     "from": 6.88,
+     "from": 5.31,
      "to": "talk-swinegate"
     },
     {
-     "from": 7.96,
+     "from": 6.32,
      "to": [
       "talk-close",
       "talk-close"
      ]
     },
     {
-     "from": 9.55,
+     "from": 7.72,
      "to": "talk-swinegate"
     },
     {
-     "from": 10.7,
+     "from": 8.74,
+     "to": "talk-close"
+    },
+    {
+     "from": 10.2,
+     "to": [
+      "talk-swinegate",
+      "talk-swinegate"
+     ]
+    },
+    {
+     "from": 11.06,
      "to": "bed"
     }
    ]
@@ -4043,76 +4043,72 @@
     {
      "from": 1.74,
      "to": [
-      "shop-6",
-      "shop-9"
-     ]
-    },
-    {
-     "from": 2.47,
-     "to": "buy-eggs-1"
-    },
-    {
-     "from": 2.87,
-     "to": "buy-fruit-1"
-    },
-    {
-     "from": 3.18,
-     "to": [
-      "shop-6",
+      "shop-9",
       "talk-kings"
      ]
     },
     {
-     "from": 3.97,
+     "from": 2.54,
      "to": "buy-ale-2"
     },
     {
-     "from": 4.6,
+     "from": 3.17,
      "to": "buy-candles-1"
     },
     {
-     "from": 5.0,
+     "from": 3.57,
      "to": [
       "buy-ale-2",
       "buy-ale-2"
      ]
     },
     {
-     "from": 5.84,
+     "from": 4.4,
      "to": "buy-eggs-1"
     },
     {
-     "from": 6.29,
+     "from": 4.85,
      "to": "market-talk-3"
     },
     {
-     "from": 6.74,
+     "from": 5.31,
      "to": [
       "buy-eggs-1",
       "buy-eggs-1"
      ]
     },
     {
-     "from": 7.39,
+     "from": 5.96,
      "to": "buy-candles-1"
     },
     {
-     "from": 7.93,
+     "from": 6.49,
      "to": "market-talk-3"
     },
     {
-     "from": 8.56,
+     "from": 7.13,
      "to": [
       "buy-fruit-1",
       "buy-cloth-3"
      ]
     },
     {
-     "from": 9.41,
-     "to": "shop-6"
+     "from": 7.97,
+     "to": "shop-9"
     },
     {
-     "from": 10.12,
+     "from": 8.69,
+     "to": "buy-candles-1"
+    },
+    {
+     "from": 9.46,
+     "to": [
+      "buy-eggs-1",
+      "buy-cloth-3"
+     ]
+    },
+    {
+     "from": 10.32,
      "to": "bed"
     }
    ]
@@ -4122,44 +4118,44 @@
    "basis": "C, the day of a merchant",
    "legs": [
     {
-     "from": 3.38,
+     "from": 2.93,
      "to": [
       "talk-kings",
       "market-talk-3"
      ]
     },
     {
-     "from": 4.33,
+     "from": 3.82,
      "to": "market-talk-3"
     },
     {
-     "from": 5.64,
+     "from": 4.99,
      "to": "talk-kings"
     },
     {
-     "from": 7.27,
+     "from": 6.12,
      "to": [
       "market-talk-3",
       "market-talk-3"
      ]
     },
     {
-     "from": 8.35,
+     "from": 7.48,
      "to": "talk-kings"
     },
     {
-     "from": 9.24,
+     "from": 8.45,
      "to": "market-talk-3"
     },
     {
-     "from": 10.4,
+     "from": 9.72,
      "to": [
       "talk-kings",
       "talk-kings"
      ]
     },
     {
-     "from": 11.54,
+     "from": 11.16,
      "to": "bed"
     }
    ]
@@ -4172,71 +4168,64 @@
      "from": 2.78,
      "to": [
       "stroll",
-      "buy-cheese-3"
-     ]
-    },
-    {
-     "from": 3.28,
-     "to": "buy-fruit-1"
-    },
-    {
-     "from": 3.73,
-     "to": "buy-roots-4"
-    },
-    {
-     "from": 4.08,
-     "to": [
-      "buy-meat-1",
       "shop-2"
      ]
     },
     {
-     "from": 4.45,
-     "to": "shop-2"
+     "from": 3.16,
+     "to": "shop-57"
     },
     {
-     "from": 5.32,
+     "from": 4.02,
      "to": "buy-roots-4"
     },
     {
-     "from": 5.67,
+     "from": 4.38,
      "to": [
       "buy-cheese-3",
       "shop-2"
      ]
     },
     {
-     "from": 6.0,
+     "from": 4.7,
      "to": "buy-roots-4"
     },
     {
-     "from": 6.61,
+     "from": 5.32,
      "to": "talk-trinity"
     },
     {
-     "from": 7.08,
+     "from": 5.79,
      "to": [
       "buy-cheese-3",
       "buy-meat-1"
      ]
     },
     {
-     "from": 7.9,
+     "from": 6.6,
      "to": "market-talk-1"
     },
     {
-     "from": 8.32,
-     "to": "shop-8"
+     "from": 7.03,
+     "to": "shop-57"
     },
     {
-     "from": 9.15,
+     "from": 7.86,
      "to": [
       "shop-2",
       "talk-trinity"
      ]
     },
     {
-     "from": 9.72,
+     "from": 8.43,
+     "to": "stroll"
+    },
+    {
+     "from": 9.04,
+     "to": "buy-roots-4"
+    },
+    {
+     "from": 9.68,
      "to": "bed"
     }
    ]
@@ -4246,37 +4235,33 @@
    "basis": "C, the day of a housewife",
    "legs": [
     {
-     "from": 3.77,
-     "to": [
-      "talk-trinity",
-      "market-talk-1"
-     ]
-    },
-    {
-     "from": 5.53,
-     "to": "market-talk-1"
-    },
-    {
-     "from": 6.49,
-     "to": "talk-trinity"
-    },
-    {
-     "from": 7.39,
+     "from": 4.45,
      "to": [
       "market-talk-1",
-      "market-talk-1"
+      "talk-trinity"
      ]
     },
     {
-     "from": 8.27,
+     "from": 5.33,
      "to": "talk-trinity"
     },
     {
-     "from": 9.47,
+     "from": 6.53,
      "to": "market-talk-1"
     },
     {
-     "from": 10.99,
+     "from": 8.05,
+     "to": [
+      "talk-trinity",
+      "talk-trinity"
+     ]
+    },
+    {
+     "from": 9.65,
+     "to": "market-talk-1"
+    },
+    {
+     "from": 10.56,
      "to": "bed"
     }
    ]
@@ -4289,60 +4274,56 @@
      "from": 2.41,
      "to": [
       "buy-fruit-2",
-      "talk-row"
+      "buy-bread-3"
      ]
     },
     {
-     "from": 2.95,
+     "from": 3.02,
      "to": "talk-petergate"
     },
     {
-     "from": 3.45,
-     "to": "buy-bread-3"
-    },
-    {
-     "from": 3.86,
-     "to": [
-      "buy-candles-2",
-      "buy-pots-3"
-     ]
-    },
-    {
-     "from": 4.47,
-     "to": "talk-petergate"
-    },
-    {
-     "from": 5.3,
+     "from": 3.85,
      "to": "talk-row"
     },
     {
-     "from": 5.85,
+     "from": 4.4,
      "to": [
       "talk-petergate",
       "buy-fruit-2"
      ]
     },
     {
-     "from": 6.73,
+     "from": 5.28,
      "to": "buy-pots-3"
     },
     {
-     "from": 7.39,
+     "from": 5.93,
      "to": "talk-row"
     },
     {
-     "from": 8.18,
+     "from": 6.73,
      "to": [
       "buy-pots-3",
       "buy-pots-3"
      ]
     },
     {
-     "from": 8.76,
+     "from": 7.31,
      "to": "buy-candles-2"
     },
     {
-     "from": 9.44,
+     "from": 7.99,
+     "to": "buy-baskets-3"
+    },
+    {
+     "from": 8.62,
+     "to": [
+      "buy-pots-3",
+      "shop-20"
+     ]
+    },
+    {
+     "from": 9.24,
      "to": "bed"
     }
    ]
@@ -4352,37 +4333,37 @@
    "basis": "C, the day of a craftsman",
    "legs": [
     {
-     "from": 2.92,
+     "from": 3.51,
      "to": [
       "talk-petergate",
-      "talk-row"
+      "talk-petergate"
      ]
     },
     {
-     "from": 3.8,
+     "from": 5.05,
      "to": "talk-row"
     },
     {
-     "from": 4.97,
+     "from": 6.25,
      "to": "talk-petergate"
     },
     {
-     "from": 6.41,
+     "from": 7.1,
      "to": [
       "talk-row",
       "talk-row"
      ]
     },
     {
-     "from": 8.04,
+     "from": 8.22,
      "to": "talk-petergate"
     },
     {
-     "from": 9.58,
+     "from": 9.6,
      "to": "talk-row"
     },
     {
-     "from": 10.79,
+     "from": 10.68,
      "to": "bed"
     }
    ]
@@ -4395,75 +4376,71 @@
      "from": 1.56,
      "to": [
       "shop-18",
-      "buy-eggs-3"
-     ]
-    },
-    {
-     "from": 2.22,
-     "to": "market-talk-3"
-    },
-    {
-     "from": 2.52,
-     "to": "buy-meat-2"
-    },
-    {
-     "from": 2.85,
-     "to": [
-      "buy-bread-2",
       "shop-18"
      ]
     },
     {
-     "from": 3.65,
-     "to": "shop-13"
-    },
-    {
-     "from": 4.14,
+     "from": 2.36,
      "to": "talk-swinegate"
     },
     {
-     "from": 4.68,
+     "from": 2.84,
+     "to": "shop-13"
+    },
+    {
+     "from": 3.39,
      "to": [
       "market-talk-3",
       "buy-meat-2"
      ]
     },
     {
-     "from": 5.01,
+     "from": 3.72,
      "to": "buy-roots-3"
     },
     {
-     "from": 5.84,
+     "from": 4.54,
      "to": "buy-bread-2"
     },
     {
-     "from": 6.57,
+     "from": 5.28,
      "to": [
       "buy-eggs-3",
       "shop-18"
      ]
     },
     {
-     "from": 7.46,
+     "from": 6.17,
      "to": "buy-roots-3"
     },
     {
-     "from": 8.19,
+     "from": 6.9,
      "to": "buy-bread-1"
     },
     {
-     "from": 8.72,
+     "from": 7.43,
      "to": [
       "buy-roots-3",
       "talk-swinegate"
      ]
     },
     {
-     "from": 9.02,
+     "from": 7.73,
      "to": "talk-swinegate"
     },
     {
-     "from": 9.67,
+     "from": 8.37,
+     "to": "buy-eggs-3"
+    },
+    {
+     "from": 8.81,
+     "to": [
+      "shop-18",
+      "buy-roots-3"
+     ]
+    },
+    {
+     "from": 9.43,
      "to": "bed"
     }
    ]
@@ -4473,29 +4450,29 @@
    "basis": "C, the day of a maidservant",
    "legs": [
     {
-     "from": 4.95,
+     "from": 4.03,
      "to": [
       "talk-swinegate",
-      "market-talk-3"
+      "talk-swinegate"
      ]
     },
     {
-     "from": 6.51,
+     "from": 5.79,
      "to": "market-talk-3"
     },
     {
-     "from": 7.44,
+     "from": 7.4,
      "to": "talk-swinegate"
     },
     {
-     "from": 8.86,
+     "from": 8.98,
      "to": [
       "market-talk-3",
       "market-talk-3"
      ]
     },
     {
-     "from": 10.3,
+     "from": 10.1,
      "to": "bed"
     }
    ]
@@ -4508,60 +4485,56 @@
      "from": 2.94,
      "to": [
       "buy-bread-3",
-      "buy-cloth-2"
+      "shop-42"
      ]
     },
     {
-     "from": 3.78,
-     "to": "buy-roots-1"
+     "from": 3.24,
+     "to": "buy-roots-2"
     },
     {
-     "from": 4.56,
-     "to": "shop-42"
-    },
-    {
-     "from": 4.88,
-     "to": [
-      "buy-cloth-2",
-      "shop-29"
-     ]
-    },
-    {
-     "from": 5.19,
-     "to": "buy-pots-2"
-    },
-    {
-     "from": 6.04,
+     "from": 4.09,
      "to": "shop-29"
     },
     {
-     "from": 6.49,
+     "from": 4.54,
      "to": [
       "buy-bread-3",
       "market-talk-2"
      ]
     },
     {
-     "from": 7.18,
+     "from": 5.24,
      "to": "buy-roots-2"
     },
     {
-     "from": 7.55,
+     "from": 5.6,
      "to": "buy-pots-2"
     },
     {
-     "from": 8.3,
+     "from": 6.35,
      "to": [
       "talk-petergate",
       "talk-petergate"
      ]
     },
     {
-     "from": 8.79,
+     "from": 6.85,
      "to": "shop-42"
     },
     {
-     "from": 9.62,
+     "from": 7.68,
+     "to": "buy-roots-2"
+    },
+    {
+     "from": 8.42,
+     "to": [
+      "shop-42",
+      "shop-42"
+     ]
+    },
+    {
+     "from": 8.89,
      "to": "bed"
     }
    ]
@@ -4571,33 +4544,33 @@
    "basis": "C, the day of a friar",
    "legs": [
     {
-     "from": 4.79,
+     "from": 4.6,
      "to": [
       "market-talk-2",
       "market-talk-2"
      ]
     },
     {
-     "from": 5.96,
+     "from": 5.65,
      "to": "talk-petergate"
     },
     {
-     "from": 7.72,
+     "from": 6.88,
      "to": "market-talk-2"
     },
     {
-     "from": 8.79,
+     "from": 8.47,
      "to": [
       "talk-petergate",
       "talk-petergate"
      ]
     },
     {
-     "from": 9.87,
+     "from": 9.46,
      "to": "market-talk-2"
     },
     {
-     "from": 10.93,
+     "from": 10.34,
      "to": "bed"
     }
    ]
@@ -4614,82 +4587,82 @@
      ]
     },
     {
-     "from": 2.59,
+     "from": 2.39,
+     "to": "buy-ale-2"
+    },
+    {
+     "from": 2.69,
      "to": "buy-cheese-2"
     },
     {
-     "from": 3.35,
-     "to": "buy-cloth-1"
-    },
-    {
-     "from": 4.15,
-     "to": [
-      "buy-fruit-3",
-      "buy-ale-2"
-     ]
-    },
-    {
-     "from": 4.49,
-     "to": "talk-kings"
-    },
-    {
-     "from": 4.79,
-     "to": "buy-cheese-2"
-    },
-    {
-     "from": 5.21,
+     "from": 3.11,
      "to": [
       "shop-51",
       "cross"
      ]
     },
     {
-     "from": 6.06,
+     "from": 3.96,
      "to": "buy-cheese-2"
     },
     {
-     "from": 6.62,
+     "from": 4.52,
      "to": "cross"
     },
     {
-     "from": 7.43,
+     "from": 5.33,
      "to": [
       "buy-ale-2",
       "shop-32"
      ]
     },
     {
-     "from": 8.15,
+     "from": 6.05,
      "to": "buy-cheese-2"
     },
     {
-     "from": 8.45,
+     "from": 6.35,
      "to": "cross"
     },
     {
-     "from": 8.98,
+     "from": 6.88,
      "to": [
       "buy-cloth-1",
       "buy-ale-2"
      ]
     },
     {
-     "from": 9.66,
+     "from": 7.56,
      "to": "buy-baskets-3"
     },
     {
-     "from": 9.98,
+     "from": 7.89,
      "to": "buy-ale-2"
     },
     {
-     "from": 10.58,
+     "from": 8.48,
      "to": [
       "buy-cheese-2",
       "cross"
      ]
     },
     {
-     "from": 11.44,
+     "from": 9.34,
+     "to": "buy-ale-2"
+    },
+    {
+     "from": 9.76,
+     "to": "buy-fruit-3"
+    },
+    {
+     "from": 10.57,
+     "to": [
+      "talk-kings",
+      "buy-cloth-1"
+     ]
+    },
+    {
+     "from": 11.23,
      "to": "to-kings-court"
     }
    ]
@@ -4699,37 +4672,37 @@
    "basis": "C, the day of a countrywoman",
    "legs": [
     {
-     "from": 3.02,
-     "to": [
-      "talk-kings",
-      "talk-kings"
-     ]
-    },
-    {
-     "from": 4.47,
-     "to": "cross"
-    },
-    {
-     "from": 5.65,
-     "to": "talk-kings"
-    },
-    {
-     "from": 7.11,
+     "from": 3.95,
      "to": [
       "cross",
       "cross"
      ]
     },
     {
-     "from": 8.12,
+     "from": 5.56,
      "to": "talk-kings"
     },
     {
-     "from": 9.55,
+     "from": 6.38,
      "to": "cross"
     },
     {
-     "from": 11.16,
+     "from": 7.6,
+     "to": [
+      "talk-kings",
+      "talk-kings"
+     ]
+    },
+    {
+     "from": 8.91,
+     "to": "cross"
+    },
+    {
+     "from": 10.09,
+     "to": "talk-kings"
+    },
+    {
+     "from": 11.86,
      "to": "to-kings-court"
     }
    ]
@@ -4742,79 +4715,79 @@
      "from": 1.39,
      "to": [
       "buy-bread-3",
-      "market-talk-2"
+      "talk-close"
      ]
     },
     {
-     "from": 2.01,
-     "to": "talk-close"
-    },
-    {
-     "from": 2.37,
-     "to": "buy-bread-2"
-    },
-    {
-     "from": 3.17,
-     "to": [
-      "buy-meat-1",
-      "shop-34"
-     ]
-    },
-    {
-     "from": 3.96,
+     "from": 2.18,
      "to": "market-talk-2"
     },
     {
-     "from": 4.57,
+     "from": 2.78,
      "to": "buy-meat-1"
     },
     {
-     "from": 5.33,
+     "from": 3.55,
      "to": [
       "buy-eggs-2",
       "buy-bread-3"
      ]
     },
     {
-     "from": 5.74,
+     "from": 3.95,
      "to": "buy-bread-2"
     },
     {
-     "from": 6.18,
+     "from": 4.39,
      "to": "talk-close"
     },
     {
-     "from": 6.5,
+     "from": 4.71,
      "to": [
       "shop-34",
       "buy-eggs-2"
      ]
     },
     {
-     "from": 7.21,
+     "from": 5.43,
      "to": "market-talk-2"
     },
     {
-     "from": 7.73,
+     "from": 5.95,
      "to": "shop-54"
     },
     {
-     "from": 8.39,
+     "from": 6.6,
      "to": [
       "buy-meat-1",
       "talk-close"
      ]
     },
     {
-     "from": 8.7,
+     "from": 6.92,
      "to": "buy-bread-2"
     },
     {
-     "from": 9.25,
+     "from": 7.47,
      "to": "buy-cheese-1"
     },
     {
-     "from": 10.07,
+     "from": 8.28,
+     "to": [
+      "buy-bread-3",
+      "market-talk-2"
+     ]
+    },
+    {
+     "from": 8.94,
+     "to": "market-talk-2"
+    },
+    {
+     "from": 9.26,
+     "to": "buy-meat-1"
+    },
+    {
+     "from": 10.03,
      "to": "bed"
     }
    ]
@@ -4824,33 +4797,37 @@
    "basis": "C, the day of a vicar choral",
    "legs": [
     {
-     "from": 3.97,
-     "to": [
-      "talk-close",
-      "talk-close"
-     ]
-    },
-    {
-     "from": 5.76,
-     "to": "market-talk-2"
-    },
-    {
-     "from": 7.46,
-     "to": "talk-close"
-    },
-    {
-     "from": 9.05,
+     "from": 3.58,
      "to": [
       "market-talk-2",
       "market-talk-2"
      ]
     },
     {
-     "from": 10.02,
+     "from": 5.38,
      "to": "talk-close"
     },
     {
-     "from": 11.4,
+     "from": 6.77,
+     "to": "market-talk-2"
+    },
+    {
+     "from": 7.74,
+     "to": [
+      "talk-close",
+      "talk-close"
+     ]
+    },
+    {
+     "from": 8.79,
+     "to": "market-talk-2"
+    },
+    {
+     "from": 10.32,
+     "to": "talk-close"
+    },
+    {
+     "from": 12.02,
      "to": "bed"
     }
    ]
@@ -4863,79 +4840,86 @@
      "from": 2.46,
      "to": [
       "buy-eggs-1",
-      "talk-road"
+      "shop-8"
      ]
     },
     {
-     "from": 3.22,
-     "to": "shop-16"
-    },
-    {
-     "from": 3.57,
-     "to": "buy-eggs-1"
-    },
-    {
-     "from": 4.04,
-     "to": [
-      "buy-cheese-3",
-      "shop-5"
-     ]
-    },
-    {
-     "from": 4.54,
+     "from": 2.96,
      "to": "talk-aldwark"
     },
     {
-     "from": 4.89,
+     "from": 3.31,
      "to": "buy-cheese-3"
     },
     {
-     "from": 5.19,
+     "from": 3.62,
      "to": [
       "buy-baskets-1",
       "buy-ale-1"
      ]
     },
     {
-     "from": 5.65,
+     "from": 4.08,
      "to": "buy-ale-1"
     },
     {
-     "from": 6.27,
+     "from": 4.7,
      "to": "buy-cheese-3"
     },
     {
-     "from": 6.98,
+     "from": 5.4,
      "to": [
       "talk-road",
       "buy-baskets-1"
      ]
     },
     {
-     "from": 7.55,
+     "from": 5.97,
      "to": "talk-aldwark"
     },
     {
-     "from": 7.95,
+     "from": 6.37,
      "to": "buy-cheese-3"
     },
     {
-     "from": 8.81,
+     "from": 7.24,
      "to": [
       "talk-aldwark",
       "buy-roots-3"
      ]
     },
     {
-     "from": 9.68,
+     "from": 8.11,
      "to": "buy-baskets-1"
     },
     {
-     "from": 10.45,
+     "from": 8.87,
      "to": "buy-roots-3"
     },
     {
-     "from": 11.1,
+     "from": 9.52,
+     "to": [
+      "buy-cheese-3",
+      "talk-road"
+     ]
+    },
+    {
+     "from": 9.85,
+     "to": "buy-roots-3"
+    },
+    {
+     "from": 10.27,
+     "to": "shop-8"
+    },
+    {
+     "from": 10.59,
+     "to": [
+      "talk-aldwark",
+      "buy-baskets-1"
+     ]
+    },
+    {
+     "from": 11.22,
      "to": "bed"
     }
    ]
@@ -4945,33 +4929,29 @@
    "basis": "C, the day of a housewife",
    "legs": [
     {
-     "from": 3.21,
+     "from": 4.94,
      "to": [
       "talk-aldwark",
       "talk-aldwark"
      ]
     },
     {
-     "from": 4.22,
+     "from": 6.62,
      "to": "talk-road"
     },
     {
-     "from": 5.58,
+     "from": 8.22,
      "to": "talk-aldwark"
     },
     {
-     "from": 6.73,
+     "from": 9.57,
      "to": [
       "talk-road",
       "talk-road"
      ]
     },
     {
-     "from": 8.24,
-     "to": "talk-aldwark"
-    },
-    {
-     "from": 9.89,
+     "from": 11.16,
      "to": "bed"
     }
    ]
@@ -4984,75 +4964,75 @@
      "from": 2.42,
      "to": [
       "buy-eggs-2",
-      "buy-roots-4"
-     ]
-    },
-    {
-     "from": 3.04,
-     "to": "buy-cheese-3"
-    },
-    {
-     "from": 3.62,
-     "to": "buy-eggs-2"
-    },
-    {
-     "from": 4.46,
-     "to": [
-      "buy-cloth-3",
       "shop-12"
      ]
     },
     {
-     "from": 5.08,
-     "to": "buy-roots-4"
+     "from": 3.05,
+     "to": "buy-cloth-3"
     },
     {
-     "from": 5.45,
+     "from": 3.42,
      "to": "shop-50"
     },
     {
-     "from": 6.14,
+     "from": 4.1,
      "to": [
       "shop-12",
       "buy-cheese-2"
      ]
     },
     {
-     "from": 6.71,
+     "from": 4.68,
      "to": "buy-cloth-3"
     },
     {
-     "from": 7.3,
+     "from": 5.26,
      "to": "market-talk-5"
     },
     {
-     "from": 8.0,
+     "from": 5.96,
      "to": [
       "buy-cheese-3",
       "buy-cheese-3"
      ]
     },
     {
-     "from": 8.36,
+     "from": 6.32,
      "to": "shop-50"
     },
     {
-     "from": 9.14,
+     "from": 7.11,
      "to": "buy-cheese-2"
     },
     {
-     "from": 9.71,
+     "from": 7.67,
      "to": [
       "buy-cloth-3",
       "talk-kings"
      ]
     },
     {
-     "from": 10.31,
+     "from": 8.27,
      "to": "shop-12"
     },
     {
-     "from": 11.05,
+     "from": 9.01,
+     "to": "market-talk-5"
+    },
+    {
+     "from": 9.41,
+     "to": [
+      "buy-eggs-2",
+      "buy-cloth-3"
+     ]
+    },
+    {
+     "from": 10.21,
+     "to": "buy-roots-4"
+    },
+    {
+     "from": 10.64,
      "to": "bed"
     }
    ]
@@ -5062,37 +5042,29 @@
    "basis": "C, the day of a mason",
    "legs": [
     {
-     "from": 4.02,
+     "from": 3.92,
      "to": [
       "market-talk-5",
-      "talk-kings"
+      "market-talk-5"
      ]
     },
     {
-     "from": 5.33,
+     "from": 5.57,
      "to": "talk-kings"
     },
     {
-     "from": 6.18,
+     "from": 7.34,
      "to": "market-talk-5"
     },
     {
-     "from": 7.07,
+     "from": 8.19,
      "to": [
       "talk-kings",
       "talk-kings"
      ]
     },
     {
-     "from": 8.02,
-     "to": "market-talk-5"
-    },
-    {
-     "from": 9.12,
-     "to": "talk-kings"
-    },
-    {
-     "from": 10.78,
+     "from": 9.93,
      "to": "bed"
     }
    ]
@@ -5105,71 +5077,64 @@
      "from": 1.63,
      "to": [
       "market-talk-1",
-      "market-talk-1"
+      "buy-meat-3"
      ]
     },
     {
-     "from": 2.05,
-     "to": "buy-pots-3"
-    },
-    {
-     "from": 2.84,
-     "to": "buy-meat-3"
-    },
-    {
-     "from": 3.27,
-     "to": [
-      "shop-28",
-      "buy-cheese-1"
-     ]
-    },
-    {
-     "from": 4.05,
+     "from": 2.4,
      "to": "buy-cheese-1"
     },
     {
-     "from": 4.77,
+     "from": 3.13,
      "to": "talk-trinity"
     },
     {
-     "from": 5.56,
+     "from": 3.92,
      "to": [
       "buy-baskets-2",
       "buy-meat-3"
      ]
     },
     {
-     "from": 6.42,
+     "from": 4.78,
      "to": "buy-candles-1"
     },
     {
-     "from": 6.93,
+     "from": 5.28,
      "to": "buy-pots-3"
     },
     {
-     "from": 7.46,
+     "from": 5.82,
      "to": [
       "market-talk-1",
       "talk-trinity"
      ]
     },
     {
-     "from": 8.31,
+     "from": 6.67,
      "to": "buy-candles-1"
     },
     {
-     "from": 8.65,
-     "to": "shop-28"
+     "from": 7.01,
+     "to": "shop-59"
     },
     {
-     "from": 9.29,
+     "from": 7.65,
      "to": [
       "market-talk-1",
       "buy-cheese-1"
      ]
     },
     {
-     "from": 10.18,
+     "from": 8.54,
+     "to": "shop-30"
+    },
+    {
+     "from": 9.17,
+     "to": "buy-candles-1"
+    },
+    {
+     "from": 9.92,
      "to": "to-patrick-pool"
     }
    ]
@@ -5179,37 +5144,37 @@
    "basis": "C, the day of a countryman",
    "legs": [
     {
-     "from": 3.88,
-     "to": [
-      "talk-trinity",
-      "talk-trinity"
-     ]
-    },
-    {
-     "from": 5.07,
-     "to": "market-talk-1"
-    },
-    {
-     "from": 6.33,
-     "to": "talk-trinity"
-    },
-    {
-     "from": 7.83,
+     "from": 3.14,
      "to": [
       "market-talk-1",
       "market-talk-1"
      ]
     },
     {
-     "from": 9.07,
+     "from": 4.38,
      "to": "talk-trinity"
     },
     {
-     "from": 10.08,
+     "from": 5.39,
      "to": "market-talk-1"
     },
     {
-     "from": 11.23,
+     "from": 6.54,
+     "to": [
+      "talk-trinity",
+      "talk-trinity"
+     ]
+    },
+    {
+     "from": 7.52,
+     "to": "market-talk-1"
+    },
+    {
+     "from": 8.93,
+     "to": "talk-trinity"
+    },
+    {
+     "from": 10.26,
      "to": "to-patrick-pool"
     }
    ]
@@ -5222,75 +5187,75 @@
      "from": 0.45,
      "to": [
       "buy-cloth-3",
-      "talk-aldwark"
-     ]
-    },
-    {
-     "from": 1.2,
-     "to": "talk-aldwark"
-    },
-    {
-     "from": 1.99,
-     "to": "buy-ale-1"
-    },
-    {
-     "from": 2.37,
-     "to": [
-      "talk-aldwark",
       "buy-cloth-3"
      ]
     },
     {
-     "from": 2.9,
-     "to": "buy-cloth-3"
+     "from": 0.98,
+     "to": "market-talk-3"
     },
     {
-     "from": 3.38,
+     "from": 1.46,
      "to": "buy-ale-1"
     },
     {
-     "from": 4.0,
+     "from": 2.08,
      "to": [
       "buy-baskets-1",
-      "shop-10"
+      "shop-56"
      ]
     },
     {
-     "from": 4.79,
-     "to": "shop-26"
+     "from": 2.87,
+     "to": "shop-28"
     },
     {
-     "from": 5.63,
+     "from": 3.71,
      "to": "buy-baskets-1"
     },
     {
-     "from": 6.07,
+     "from": 4.15,
      "to": [
       "market-talk-3",
-      "shop-10"
+      "shop-56"
      ]
     },
     {
-     "from": 6.69,
+     "from": 4.77,
      "to": "buy-baskets-1"
     },
     {
-     "from": 7.26,
+     "from": 5.34,
      "to": "buy-cloth-3"
     },
     {
-     "from": 7.87,
+     "from": 5.95,
      "to": [
-      "shop-26",
+      "shop-28",
       "buy-ale-1"
      ]
     },
     {
-     "from": 8.23,
-     "to": "shop-10"
+     "from": 6.31,
+     "to": "shop-56"
     },
     {
-     "from": 9.0,
+     "from": 7.08,
+     "to": "buy-ale-1"
+    },
+    {
+     "from": 7.58,
+     "to": [
+      "buy-baskets-1",
+      "shop-28"
+     ]
+    },
+    {
+     "from": 8.1,
+     "to": "buy-cloth-3"
+    },
+    {
+     "from": 8.94,
      "to": "bed"
     }
    ]
@@ -5300,33 +5265,37 @@
    "basis": "C, the day of a spinster",
    "legs": [
     {
-     "from": 3.06,
+     "from": 2.74,
      "to": [
       "talk-aldwark",
       "talk-aldwark"
      ]
     },
     {
-     "from": 4.0,
+     "from": 3.79,
      "to": "market-talk-3"
     },
     {
-     "from": 5.34,
+     "from": 5.06,
      "to": "talk-aldwark"
     },
     {
-     "from": 7.01,
+     "from": 6.03,
      "to": [
       "market-talk-3",
       "market-talk-3"
      ]
     },
     {
-     "from": 8.18,
+     "from": 7.46,
      "to": "talk-aldwark"
     },
     {
-     "from": 9.78,
+     "from": 9.18,
+     "to": "market-talk-3"
+    },
+    {
+     "from": 10.74,
      "to": "bed"
     }
    ]
@@ -5343,82 +5312,71 @@
      ]
     },
     {
-     "from": 1.91,
+     "from": 2.41,
      "to": "shop-25"
     },
     {
-     "from": 2.23,
-     "to": "buy-eggs-3"
+     "from": 3.19,
+     "to": "shop-6"
     },
     {
-     "from": 2.67,
-     "to": [
-      "buy-roots-4",
-      "shop-37"
-     ]
-    },
-    {
-     "from": 3.48,
-     "to": "shop-37"
-    },
-    {
-     "from": 4.26,
-     "to": "shop-25"
-    },
-    {
-     "from": 4.57,
+     "from": 3.49,
      "to": [
       "market-talk-1",
       "buy-roots-4"
      ]
     },
     {
-     "from": 5.35,
+     "from": 4.27,
      "to": "market-talk-2"
     },
     {
-     "from": 5.68,
-     "to": "shop-37"
+     "from": 4.61,
+     "to": "shop-25"
     },
     {
-     "from": 6.18,
+     "from": 5.1,
      "to": [
-      "shop-25",
+      "shop-6",
       "buy-meat-2"
      ]
     },
     {
-     "from": 6.85,
+     "from": 5.77,
      "to": "market-talk-2"
     },
     {
-     "from": 7.27,
+     "from": 6.2,
      "to": "market-talk-1"
     },
     {
-     "from": 7.69,
+     "from": 6.61,
      "to": [
       "buy-pots-1",
-      "shop-37"
+      "shop-25"
      ]
     },
     {
-     "from": 8.04,
+     "from": 6.97,
      "to": "market-talk-2"
     },
     {
-     "from": 8.78,
+     "from": 7.7,
      "to": "buy-eggs-3"
     },
     {
-     "from": 9.65,
+     "from": 8.57,
      "to": [
       "market-talk-2",
       "buy-roots-4"
      ]
     },
     {
-     "from": 10.19,
+     "from": 9.12,
+     "to": "market-talk-1"
+    },
+    {
+     "from": 9.74,
      "to": "bed"
     }
    ]
@@ -5428,37 +5386,33 @@
    "basis": "C, the day of a poor man",
    "legs": [
     {
-     "from": 3.86,
+     "from": 4.36,
      "to": [
       "market-talk-1",
       "market-talk-2"
      ]
     },
     {
-     "from": 4.98,
+     "from": 5.34,
      "to": "market-talk-2"
     },
     {
-     "from": 5.96,
+     "from": 6.59,
      "to": "market-talk-1"
     },
     {
-     "from": 7.22,
+     "from": 7.95,
      "to": [
       "market-talk-2",
       "market-talk-2"
      ]
     },
     {
-     "from": 8.58,
+     "from": 8.8,
      "to": "market-talk-1"
     },
     {
-     "from": 9.43,
-     "to": "market-talk-2"
-    },
-    {
-     "from": 10.76,
+     "from": 10.14,
      "to": "bed"
     }
    ]
@@ -5470,87 +5424,80 @@
     {
      "from": 2.53,
      "to": [
-      "shop-4",
-      "buy-cloth-2"
+      "shop-36",
+      "buy-meat-3"
      ]
     },
     {
-     "from": 3.0,
-     "to": "talk-kings"
-    },
-    {
-     "from": 3.56,
-     "to": "buy-cloth-2"
-    },
-    {
-     "from": 3.92,
-     "to": [
-      "talk-trinity",
-      "buy-cloth-3"
-     ]
-    },
-    {
-     "from": 4.49,
+     "from": 3.09,
      "to": "buy-meat-3"
     },
     {
-     "from": 5.12,
-     "to": "shop-36"
+     "from": 3.73,
+     "to": "shop-26"
     },
     {
-     "from": 5.6,
+     "from": 4.2,
      "to": [
       "buy-meat-3",
       "buy-meat-3"
      ]
     },
     {
-     "from": 5.91,
+     "from": 4.52,
      "to": "talk-kings"
     },
     {
-     "from": 6.29,
-     "to": "shop-4"
+     "from": 4.89,
+     "to": "shop-36"
     },
     {
-     "from": 6.78,
+     "from": 5.39,
      "to": [
       "talk-trinity",
       "buy-eggs-1"
      ]
     },
     {
-     "from": 7.5,
+     "from": 6.1,
      "to": "buy-cloth-2"
     },
     {
-     "from": 8.01,
-     "to": "shop-4"
+     "from": 6.61,
+     "to": "shop-36"
     },
     {
-     "from": 8.83,
+     "from": 7.43,
      "to": [
       "talk-trinity",
       "talk-trinity"
      ]
     },
     {
-     "from": 9.51,
-     "to": "shop-4"
+     "from": 8.12,
+     "to": "shop-36"
     },
     {
-     "from": 10.23,
+     "from": 8.84,
      "to": "talk-trinity"
     },
     {
-     "from": 10.58,
+     "from": 9.19,
      "to": [
       "buy-cloth-2",
-      "shop-4"
+      "shop-36"
      ]
     },
     {
-     "from": 10.99,
+     "from": 9.59,
+     "to": "talk-kings"
+    },
+    {
+     "from": 10.39,
+     "to": "shop-36"
+    },
+    {
+     "from": 10.86,
      "to": "bed"
     }
    ]
@@ -5560,33 +5507,33 @@
    "basis": "C, the day of a maidservant",
    "legs": [
     {
-     "from": 4.58,
-     "to": [
-      "talk-trinity",
-      "talk-kings"
-     ]
-    },
-    {
-     "from": 5.93,
-     "to": "talk-kings"
-    },
-    {
-     "from": 6.8,
-     "to": "talk-trinity"
-    },
-    {
-     "from": 8.18,
+     "from": 3.6,
      "to": [
       "talk-kings",
       "talk-kings"
      ]
     },
     {
-     "from": 9.73,
+     "from": 5.15,
      "to": "talk-trinity"
     },
     {
-     "from": 11.48,
+     "from": 6.9,
+     "to": "talk-kings"
+    },
+    {
+     "from": 7.72,
+     "to": [
+      "talk-trinity",
+      "talk-trinity"
+     ]
+    },
+    {
+     "from": 8.93,
+     "to": "talk-kings"
+    },
+    {
+     "from": 10.16,
      "to": "bed"
     }
    ]
@@ -5599,71 +5546,79 @@
      "from": 1.56,
      "to": [
       "buy-pots-2",
-      "buy-bread-1"
+      "buy-meat-1"
      ]
     },
     {
-     "from": 2.39,
-     "to": "buy-ale-2"
+     "from": 1.91,
+     "to": "buy-meat-1"
     },
     {
-     "from": 3.16,
-     "to": "talk-close"
+     "from": 2.42,
+     "to": "shop-21"
     },
     {
-     "from": 3.91,
-     "to": [
-      "buy-cloth-1",
-      "buy-cloth-1"
-     ]
-    },
-    {
-     "from": 4.27,
-     "to": "buy-ale-2"
-    },
-    {
-     "from": 4.78,
-     "to": "shop-47"
-    },
-    {
-     "from": 5.57,
+     "from": 3.22,
      "to": [
       "buy-bread-1",
       "buy-pots-2"
      ]
     },
     {
-     "from": 6.3,
+     "from": 3.95,
      "to": "cross"
     },
     {
-     "from": 6.95,
+     "from": 4.59,
      "to": "buy-pots-2"
     },
     {
-     "from": 7.27,
+     "from": 4.91,
      "to": [
       "cross",
       "talk-close"
      ]
     },
     {
-     "from": 7.82,
+     "from": 5.46,
      "to": "talk-close"
     },
     {
-     "from": 8.45,
+     "from": 6.09,
      "to": "buy-ale-2"
     },
     {
-     "from": 9.15,
+     "from": 6.8,
      "to": [
-      "shop-3",
+      "shop-10",
       "talk-close"
      ]
     },
     {
-     "from": 9.64,
+     "from": 7.29,
+     "to": "buy-meat-1"
+    },
+    {
+     "from": 7.6,
+     "to": "talk-close"
+    },
+    {
+     "from": 8.22,
+     "to": [
+      "cross",
+      "buy-bread-1"
+     ]
+    },
+    {
+     "from": 8.75,
+     "to": "buy-pots-2"
+    },
+    {
+     "from": 9.46,
+     "to": "shop-21"
+    },
+    {
+     "from": 10.01,
      "to": "bed"
     }
    ]
@@ -5673,37 +5628,22 @@
    "basis": "C, the day of a squire",
    "legs": [
     {
-     "from": 2.57,
-     "to": [
-      "talk-close",
-      "talk-close"
-     ]
-    },
-    {
-     "from": 4.07,
-     "to": "cross"
-    },
-    {
-     "from": 5.27,
-     "to": "talk-close"
-    },
-    {
-     "from": 6.73,
+     "from": 4.78,
      "to": [
       "cross",
       "cross"
      ]
     },
     {
-     "from": 8.3,
+     "from": 6.01,
      "to": "talk-close"
     },
     {
-     "from": 9.15,
+     "from": 7.7,
      "to": "cross"
     },
     {
-     "from": 10.7,
+     "from": 9.34,
      "to": "bed"
     }
    ]
@@ -5716,94 +5656,90 @@
      "from": 0.94,
      "to": [
       "market-talk-5",
-      "buy-cheese-2"
+      "buy-bread-1"
      ]
     },
     {
-     "from": 1.71,
+     "from": 1.58,
      "to": "buy-cheese-2"
     },
     {
-     "from": 2.03,
-     "to": "market-talk-5"
+     "from": 2.05,
+     "to": "buy-baskets-2"
     },
     {
-     "from": 2.33,
+     "from": 2.41,
      "to": [
       "market-talk-4",
       "buy-fruit-3"
      ]
     },
     {
-     "from": 2.96,
+     "from": 2.98,
      "to": "buy-cheese-2"
     },
     {
-     "from": 3.44,
+     "from": 3.65,
      "to": "buy-baskets-2"
     },
     {
-     "from": 3.79,
-     "to": [
-      "market-talk-4",
-      "buy-fruit-3"
-     ]
-    },
-    {
-     "from": 4.36,
-     "to": "buy-cheese-2"
-    },
-    {
-     "from": 5.04,
-     "to": "buy-baskets-2"
-    },
-    {
-     "from": 5.81,
+     "from": 4.43,
      "to": [
       "buy-cheese-2",
       "market-talk-4"
      ]
     },
     {
-     "from": 6.17,
+     "from": 4.79,
      "to": "buy-fruit-2"
     },
     {
-     "from": 6.5,
+     "from": 5.12,
      "to": "market-talk-4"
     },
     {
-     "from": 7.31,
+     "from": 5.93,
      "to": [
       "buy-baskets-2",
       "buy-baskets-2"
      ]
     },
     {
-     "from": 7.82,
+     "from": 6.44,
      "to": "market-talk-4"
     },
     {
-     "from": 8.71,
+     "from": 7.32,
      "to": "shop-17"
     },
     {
-     "from": 9.04,
+     "from": 7.65,
      "to": [
       "buy-fruit-2",
       "buy-fruit-2"
      ]
     },
     {
-     "from": 9.9,
-     "to": "shop-48"
+     "from": 8.52,
+     "to": "shop-37"
     },
     {
-     "from": 10.25,
+     "from": 8.87,
      "to": "market-talk-4"
     },
     {
-     "from": 10.72,
+     "from": 9.33,
+     "to": [
+      "buy-baskets-2",
+      "buy-fruit-3"
+     ]
+    },
+    {
+     "from": 10.02,
+     "to": "market-talk-5"
+    },
+    {
+     "from": 10.64,
      "to": "bed"
     }
    ]
@@ -5813,33 +5749,33 @@
    "basis": "C, the day of a housewife",
    "legs": [
     {
-     "from": 4.26,
+     "from": 2.91,
      "to": [
       "market-talk-4",
       "market-talk-5"
      ]
     },
     {
-     "from": 5.94,
+     "from": 4.14,
      "to": "market-talk-5"
     },
     {
-     "from": 6.81,
+     "from": 5.34,
      "to": "market-talk-4"
     },
     {
-     "from": 8.24,
+     "from": 6.91,
      "to": [
       "market-talk-5",
       "market-talk-5"
      ]
     },
     {
-     "from": 9.47,
+     "from": 8.59,
      "to": "market-talk-4"
     },
     {
-     "from": 10.67,
+     "from": 10.35,
      "to": "bed"
     }
    ]
@@ -5852,64 +5788,75 @@
      "from": 2.56,
      "to": [
       "market-talk-3",
-      "buy-candles-2"
+      "shop-5"
      ]
     },
     {
-     "from": 3.39,
-     "to": "buy-roots-3"
+     "from": 3.35,
+     "to": "buy-meat-2"
     },
     {
-     "from": 4.28,
-     "to": "market-talk-3"
+     "from": 4.18,
+     "to": "shop-5"
     },
     {
-     "from": 5.12,
-     "to": [
-      "buy-meat-2",
-      "shop-8"
-     ]
-    },
-    {
-     "from": 5.91,
-     "to": "buy-candles-2"
-    },
-    {
-     "from": 6.74,
-     "to": "shop-8"
-    },
-    {
-     "from": 7.45,
+     "from": 4.89,
      "to": [
       "buy-candles-2",
       "market-talk-3"
      ]
     },
     {
-     "from": 7.95,
+     "from": 5.39,
      "to": "buy-eggs-2"
     },
     {
-     "from": 8.43,
+     "from": 5.87,
      "to": "shop-44"
     },
     {
-     "from": 8.8,
+     "from": 6.24,
      "to": [
       "buy-roots-3",
       "buy-candles-2"
      ]
     },
     {
-     "from": 9.21,
+     "from": 6.65,
      "to": "buy-candles-2"
     },
     {
-     "from": 9.9,
+     "from": 7.34,
      "to": "buy-eggs-2"
     },
     {
-     "from": 10.5,
+     "from": 7.94,
+     "to": [
+      "market-talk-3",
+      "buy-roots-3"
+     ]
+    },
+    {
+     "from": 8.33,
+     "to": "buy-meat-2"
+    },
+    {
+     "from": 8.83,
+     "to": "shop-44"
+    },
+    {
+     "from": 9.13,
+     "to": [
+      "buy-eggs-2",
+      "buy-eggs-2"
+     ]
+    },
+    {
+     "from": 9.93,
+     "to": "market-talk-3"
+    },
+    {
+     "from": 10.37,
      "to": "bed"
     }
    ]
@@ -5919,33 +5866,33 @@
    "basis": "C, the day of a maidservant",
    "legs": [
     {
-     "from": 2.95,
+     "from": 3.05,
      "to": [
       "market-talk-3",
       "market-talk-3"
      ]
     },
     {
-     "from": 4.33,
+     "from": 4.32,
      "to": "market-talk-2"
     },
     {
-     "from": 5.93,
+     "from": 5.82,
      "to": "market-talk-3"
     },
     {
-     "from": 7.45,
+     "from": 7.08,
      "to": [
       "market-talk-2",
       "market-talk-2"
      ]
     },
     {
-     "from": 9.12,
+     "from": 8.86,
      "to": "market-talk-3"
     },
     {
-     "from": 10.57,
+     "from": 10.28,
      "to": "bed"
     }
    ]
@@ -5957,72 +5904,76 @@
     {
      "from": 2.99,
      "to": [
-      "shop-21",
-      "shop-38"
+      "shop-38",
+      "shop-4"
      ]
     },
     {
-     "from": 3.46,
+     "from": 3.68,
      "to": "buy-pots-1"
     },
     {
-     "from": 4.27,
-     "to": "buy-fruit-2"
-    },
-    {
-     "from": 5.02,
-     "to": [
-      "buy-baskets-3",
-      "shop-38"
-     ]
-    },
-    {
-     "from": 5.71,
-     "to": "buy-pots-1"
-    },
-    {
-     "from": 6.47,
+     "from": 4.44,
      "to": "talk-swinegate"
     },
     {
-     "from": 7.19,
+     "from": 5.16,
      "to": [
       "buy-baskets-3",
       "buy-baskets-3"
      ]
     },
     {
-     "from": 7.51,
-     "to": "shop-38"
+     "from": 5.48,
+     "to": "shop-4"
     },
     {
-     "from": 7.88,
+     "from": 5.85,
      "to": "buy-pots-1"
     },
     {
-     "from": 8.49,
+     "from": 6.46,
      "to": [
       "talk-bar",
       "talk-bar"
      ]
     },
     {
-     "from": 9.3,
+     "from": 7.27,
      "to": "talk-swinegate"
     },
     {
-     "from": 10.01,
+     "from": 7.98,
      "to": "buy-roots-1"
     },
     {
-     "from": 10.34,
+     "from": 8.31,
      "to": [
-      "shop-38",
-      "shop-38"
+      "shop-4",
+      "shop-4"
      ]
     },
     {
-     "from": 11.19,
+     "from": 9.16,
+     "to": "shop-38"
+    },
+    {
+     "from": 9.78,
+     "to": "talk-bar"
+    },
+    {
+     "from": 10.24,
+     "to": [
+      "buy-fruit-1",
+      "buy-fruit-1"
+     ]
+    },
+    {
+     "from": 10.95,
+     "to": "buy-baskets-3"
+    },
+    {
+     "from": 11.56,
      "to": "bed"
     }
    ]
@@ -6032,29 +5983,37 @@
    "basis": "C, the day of a journeyman",
    "legs": [
     {
-     "from": 3.84,
+     "from": 2.99,
      "to": [
       "talk-swinegate",
       "talk-bar"
      ]
     },
     {
-     "from": 5.44,
+     "from": 3.99,
      "to": "talk-bar"
     },
     {
-     "from": 7.18,
+     "from": 5.61,
      "to": "talk-swinegate"
     },
     {
-     "from": 8.82,
+     "from": 7.14,
      "to": [
       "talk-bar",
       "talk-bar"
      ]
     },
     {
-     "from": 10.49,
+     "from": 8.62,
+     "to": "talk-swinegate"
+    },
+    {
+     "from": 10.34,
+     "to": "talk-bar"
+    },
+    {
+     "from": 11.96,
      "to": "bed"
     }
    ]
@@ -6071,90 +6030,90 @@
      ]
     },
     {
-     "from": 1.78,
-     "to": "buy-bread-2"
-    },
-    {
-     "from": 2.25,
-     "to": "buy-bread-1"
-    },
-    {
-     "from": 2.56,
-     "to": [
-      "talk-trinity",
-      "buy-cloth-2"
-     ]
-    },
-    {
-     "from": 3.36,
+     "from": 2.0,
      "to": "buy-eggs-3"
     },
     {
-     "from": 4.08,
+     "from": 2.73,
      "to": "market-talk-2"
     },
     {
-     "from": 4.55,
+     "from": 3.19,
      "to": [
       "buy-bread-1",
       "talk-trinity"
      ]
     },
     {
-     "from": 5.32,
+     "from": 3.96,
      "to": "buy-bread-2"
     },
     {
-     "from": 5.8,
+     "from": 4.44,
      "to": "buy-bread-3"
     },
     {
-     "from": 6.18,
+     "from": 4.82,
      "to": [
       "buy-bread-1",
       "market-talk-2"
      ]
     },
     {
-     "from": 6.66,
+     "from": 5.3,
      "to": "buy-eggs-3"
     },
     {
-     "from": 7.01,
-     "to": "shop-13"
+     "from": 5.65,
+     "to": "shop-39"
     },
     {
-     "from": 7.56,
+     "from": 6.2,
      "to": [
       "talk-trinity",
-      "shop-39"
+      "shop-9"
      ]
     },
     {
-     "from": 8.01,
+     "from": 6.65,
      "to": "buy-bread-3"
     },
     {
-     "from": 8.35,
+     "from": 6.99,
      "to": "buy-cloth-2"
     },
     {
-     "from": 9.05,
+     "from": 7.69,
      "to": [
       "market-talk-2",
       "buy-eggs-3"
      ]
     },
     {
-     "from": 9.75,
+     "from": 8.39,
      "to": "buy-bread-3"
     },
     {
-     "from": 10.22,
+     "from": 8.86,
      "to": "buy-bread-1"
     },
     {
-     "from": 10.9,
+     "from": 9.54,
+     "to": [
+      "buy-bread-3",
+      "shop-9"
+     ]
+    },
+    {
+     "from": 10.02,
+     "to": "buy-bread-2"
+    },
+    {
+     "from": 10.63,
+     "to": "shop-9"
+    },
+    {
+     "from": 10.93,
      "to": "bed"
     }
    ]
@@ -6164,33 +6123,44 @@
    "basis": "C, the day of a widow",
    "legs": [
     {
-     "from": 3.04,
-     "to": [
-      "talk-trinity",
-      "talk-trinity"
-     ]
-    },
-    {
-     "from": 4.26,
-     "to": "market-talk-2"
-    },
-    {
-     "from": 5.25,
-     "to": "talk-trinity"
-    },
-    {
-     "from": 6.83,
+     "from": 2.59,
      "to": [
       "market-talk-2",
       "market-talk-2"
      ]
     },
     {
-     "from": 8.39,
+     "from": 3.56,
      "to": "talk-trinity"
     },
     {
-     "from": 9.83,
+     "from": 4.64,
+     "to": "market-talk-2"
+    },
+    {
+     "from": 6.04,
+     "to": [
+      "talk-trinity",
+      "talk-trinity"
+     ]
+    },
+    {
+     "from": 7.0,
+     "to": "market-talk-2"
+    },
+    {
+     "from": 8.6,
+     "to": "talk-trinity"
+    },
+    {
+     "from": 10.19,
+     "to": [
+      "market-talk-2",
+      "market-talk-2"
+     ]
+    },
+    {
+     "from": 11.02,
      "to": "bed"
     }
    ]
@@ -6203,86 +6173,79 @@
      "from": 0.82,
      "to": [
       "buy-roots-1",
+      "talk-bar"
+     ]
+    },
+    {
+     "from": 1.17,
+     "to": "buy-candles-1"
+    },
+    {
+     "from": 2.05,
+     "to": "buy-fruit-1"
+    },
+    {
+     "from": 2.88,
+     "to": [
+      "buy-candles-1",
       "shop-25"
      ]
     },
     {
-     "from": 1.26,
-     "to": "buy-eggs-2"
-    },
-    {
-     "from": 1.63,
-     "to": "talk-bar"
-    },
-    {
-     "from": 1.93,
-     "to": [
-      "shop-25",
-      "market-talk-5"
-     ]
-    },
-    {
-     "from": 2.28,
-     "to": "buy-candles-1"
-    },
-    {
-     "from": 3.17,
-     "to": "buy-fruit-1"
-    },
-    {
-     "from": 3.99,
-     "to": [
-      "buy-candles-1",
-      "shop-45"
-     ]
-    },
-    {
-     "from": 4.8,
+     "from": 3.69,
      "to": "buy-roots-1"
     },
     {
-     "from": 5.13,
+     "from": 4.02,
      "to": "buy-cloth-1"
     },
     {
-     "from": 5.82,
+     "from": 4.71,
      "to": [
       "buy-fruit-1",
       "talk-bar"
      ]
     },
     {
-     "from": 6.51,
+     "from": 5.4,
      "to": "buy-candles-1"
     },
     {
-     "from": 7.2,
+     "from": 6.09,
      "to": "buy-roots-1"
     },
     {
-     "from": 7.81,
+     "from": 6.7,
      "to": [
       "market-talk-5",
       "buy-eggs-2"
      ]
     },
     {
-     "from": 8.32,
-     "to": "shop-25"
+     "from": 7.21,
+     "to": "shop-48"
     },
     {
-     "from": 8.9,
+     "from": 7.79,
      "to": "buy-candles-1"
     },
     {
-     "from": 9.27,
+     "from": 8.15,
      "to": [
       "buy-cloth-1",
       "buy-fruit-1"
      ]
     },
     {
-     "from": 9.69,
+     "from": 8.58,
+     "to": "talk-bar"
+    },
+    {
+     "from": 9.03,
+     "to": "buy-roots-1"
+    },
+    {
+     "from": 9.87,
      "to": "bed"
     }
    ]
@@ -6292,29 +6255,29 @@
    "basis": "C, the day of a labourer",
    "legs": [
     {
-     "from": 3.12,
+     "from": 4.37,
+     "to": [
+      "market-talk-5",
+      "talk-bar"
+     ]
+    },
+    {
+     "from": 5.87,
+     "to": "talk-bar"
+    },
+    {
+     "from": 7.31,
+     "to": "market-talk-5"
+    },
+    {
+     "from": 8.78,
      "to": [
       "talk-bar",
       "talk-bar"
      ]
     },
     {
-     "from": 4.9,
-     "to": "market-talk-5"
-    },
-    {
-     "from": 6.38,
-     "to": "talk-bar"
-    },
-    {
-     "from": 8.17,
-     "to": [
-      "market-talk-5",
-      "market-talk-5"
-     ]
-    },
-    {
-     "from": 9.67,
+     "from": 9.64,
      "to": "bed"
     }
    ]
@@ -6327,101 +6290,94 @@
      "from": 0.94,
      "to": [
       "talk-row",
-      "shop-12"
+      "talk-close"
      ]
     },
     {
-     "from": 1.35,
-     "to": "talk-close"
-    },
-    {
-     "from": 1.7,
+     "from": 1.46,
      "to": "buy-eggs-3"
     },
     {
-     "from": 2.08,
-     "to": [
-      "buy-fruit-3",
-      "shop-36"
-     ]
-    },
-    {
-     "from": 2.6,
-     "to": "buy-eggs-3"
-    },
-    {
-     "from": 3.26,
+     "from": 2.13,
      "to": "shop-36"
     },
     {
-     "from": 3.97,
+     "from": 2.83,
      "to": [
       "buy-cheese-3",
       "buy-cloth-3"
      ]
     },
     {
-     "from": 4.39,
+     "from": 3.26,
      "to": "shop-12"
     },
     {
-     "from": 4.86,
+     "from": 3.72,
      "to": "buy-eggs-3"
     },
     {
-     "from": 5.31,
+     "from": 4.17,
      "to": [
       "talk-close",
       "buy-cloth-3"
      ]
     },
     {
-     "from": 5.72,
+     "from": 4.58,
      "to": "buy-eggs-1"
     },
     {
-     "from": 6.58,
+     "from": 5.45,
      "to": "talk-close"
     },
     {
-     "from": 7.4,
+     "from": 6.26,
      "to": [
       "talk-row",
       "buy-eggs-3"
      ]
     },
     {
-     "from": 7.96,
+     "from": 6.82,
      "to": "shop-12"
     },
     {
-     "from": 8.35,
+     "from": 7.21,
      "to": "buy-cheese-3"
     },
     {
-     "from": 8.81,
+     "from": 7.67,
      "to": [
       "talk-close",
       "buy-eggs-1"
      ]
     },
     {
-     "from": 9.48,
+     "from": 8.34,
      "to": "buy-cloth-3"
     },
     {
-     "from": 9.92,
+     "from": 8.78,
      "to": "talk-close"
     },
     {
-     "from": 10.31,
+     "from": 9.18,
      "to": [
       "buy-cloth-3",
       "buy-eggs-3"
      ]
     },
     {
-     "from": 10.89,
+     "from": 9.75,
+     "to": "buy-eggs-3"
+    },
+    {
+     "from": 10.42,
+     "to": "shop-36"
+    },
+    {
+     "from": 11.19,
      "to": "bed"
     }
    ]
@@ -6431,37 +6387,33 @@
    "basis": "C, the day of a servant",
    "legs": [
     {
-     "from": 4.03,
+     "from": 3.39,
      "to": [
       "talk-close",
-      "talk-row"
+      "talk-close"
      ]
     },
     {
-     "from": 5.18,
+     "from": 4.37,
      "to": "talk-row"
     },
     {
-     "from": 6.85,
+     "from": 5.87,
      "to": "talk-close"
     },
     {
-     "from": 8.34,
+     "from": 7.59,
      "to": [
       "talk-row",
       "talk-row"
      ]
     },
     {
-     "from": 9.32,
+     "from": 8.58,
      "to": "talk-close"
     },
     {
-     "from": 10.82,
-     "to": "talk-row"
-    },
-    {
-     "from": 12.54,
+     "from": 10.06,
      "to": "bed"
     }
    ]
@@ -6474,71 +6426,64 @@
      "from": 2.11,
      "to": [
       "talk-swinegate",
-      "buy-roots-2"
+      "buy-ale-1"
      ]
     },
     {
-     "from": 2.73,
-     "to": "shop-29"
+     "from": 2.71,
+     "to": "buy-ale-1"
     },
     {
-     "from": 3.08,
-     "to": "shop-1"
-    },
-    {
-     "from": 3.56,
-     "to": [
-      "buy-fruit-3",
-      "buy-fruit-3"
-     ]
-    },
-    {
-     "from": 4.16,
-     "to": "talk-swinegate"
-    },
-    {
-     "from": 4.7,
+     "from": 3.25,
      "to": "buy-cheese-1"
     },
     {
-     "from": 5.17,
+     "from": 3.72,
      "to": [
       "talk-swinegate",
       "buy-pots-3"
      ]
     },
     {
-     "from": 5.82,
-     "to": "shop-29"
-    },
-    {
-     "from": 6.25,
+     "from": 4.37,
      "to": "shop-1"
     },
     {
-     "from": 6.91,
+     "from": 4.8,
+     "to": "shop-26"
+    },
+    {
+     "from": 5.46,
      "to": [
       "market-talk-5",
       "market-talk-5"
      ]
     },
     {
-     "from": 7.44,
-     "to": "shop-29"
+     "from": 6.0,
+     "to": "shop-1"
     },
     {
-     "from": 7.76,
+     "from": 6.31,
      "to": "buy-fruit-3"
     },
     {
-     "from": 8.27,
+     "from": 6.82,
      "to": [
       "market-talk-5",
       "buy-roots-2"
      ]
     },
     {
-     "from": 9.13,
+     "from": 7.68,
+     "to": "buy-pots-3"
+    },
+    {
+     "from": 8.34,
+     "to": "buy-roots-2"
+    },
+    {
+     "from": 8.97,
      "to": "bed"
     }
    ]
@@ -6548,33 +6493,37 @@
    "basis": "C, the day of a merchant",
    "legs": [
     {
-     "from": 4.0,
+     "from": 3.51,
      "to": [
       "talk-swinegate",
-      "market-talk-5"
+      "talk-swinegate"
      ]
     },
     {
-     "from": 4.92,
+     "from": 5.21,
      "to": "market-talk-5"
     },
     {
-     "from": 6.19,
+     "from": 6.88,
      "to": "talk-swinegate"
     },
     {
-     "from": 7.05,
+     "from": 7.73,
      "to": [
       "market-talk-5",
       "market-talk-5"
      ]
     },
     {
-     "from": 8.75,
+     "from": 9.05,
      "to": "talk-swinegate"
     },
     {
-     "from": 10.42,
+     "from": 9.97,
+     "to": "market-talk-5"
+    },
+    {
+     "from": 11.46,
      "to": "bed"
     }
    ]
@@ -6587,71 +6536,71 @@
      "from": 1.06,
      "to": [
       "buy-fruit-1",
-      "shop-34"
-     ]
-    },
-    {
-     "from": 1.92,
-     "to": "shop-34"
-    },
-    {
-     "from": 2.52,
-     "to": "buy-fruit-1"
-    },
-    {
-     "from": 3.37,
-     "to": [
-      "buy-bread-2",
       "shop-2"
      ]
     },
     {
-     "from": 4.19,
+     "from": 1.88,
      "to": "cross"
     },
     {
-     "from": 4.66,
+     "from": 2.35,
      "to": "buy-fruit-1"
     },
     {
-     "from": 4.97,
+     "from": 2.66,
      "to": [
       "buy-roots-2",
       "buy-baskets-2"
      ]
     },
     {
-     "from": 5.61,
+     "from": 3.3,
      "to": "buy-ale-1"
     },
     {
-     "from": 6.33,
+     "from": 4.03,
      "to": "cross"
     },
     {
-     "from": 7.17,
+     "from": 4.86,
      "to": [
       "stroll",
       "buy-baskets-2"
      ]
     },
     {
-     "from": 7.54,
+     "from": 5.23,
      "to": "buy-bread-2"
     },
     {
-     "from": 8.01,
+     "from": 5.71,
      "to": "buy-baskets-2"
     },
     {
-     "from": 8.66,
+     "from": 6.35,
      "to": [
       "stroll",
       "buy-fruit-1"
      ]
     },
     {
-     "from": 9.43,
+     "from": 7.13,
+     "to": "cross"
+    },
+    {
+     "from": 7.99,
+     "to": "shop-2"
+    },
+    {
+     "from": 8.48,
+     "to": [
+      "buy-ale-1",
+      "buy-fruit-1"
+     ]
+    },
+    {
+     "from": 8.87,
      "to": "bed"
     }
    ]
@@ -6661,33 +6610,33 @@
    "basis": "C, the day of a housewife",
    "legs": [
     {
-     "from": 4.85,
+     "from": 4.59,
      "to": [
       "market-talk-4",
       "cross"
      ]
     },
     {
-     "from": 6.22,
+     "from": 5.39,
      "to": "cross"
     },
     {
-     "from": 7.3,
+     "from": 6.86,
      "to": "market-talk-4"
     },
     {
-     "from": 8.47,
+     "from": 8.17,
      "to": [
       "cross",
       "cross"
      ]
     },
     {
-     "from": 9.44,
+     "from": 9.85,
      "to": "market-talk-4"
     },
     {
-     "from": 10.7,
+     "from": 10.77,
      "to": "bed"
     }
    ]
@@ -6700,75 +6649,71 @@
      "from": 2.99,
      "to": [
       "shop-17",
-      "shop-17"
-     ]
-    },
-    {
-     "from": 3.42,
-     "to": "buy-meat-2"
-    },
-    {
-     "from": 4.1,
-     "to": "shop-17"
-    },
-    {
-     "from": 4.68,
-     "to": [
-      "buy-cloth-2",
       "shop-49"
      ]
     },
     {
-     "from": 5.12,
+     "from": 3.43,
      "to": "shop-49"
     },
     {
-     "from": 5.97,
+     "from": 4.28,
      "to": "buy-pots-1"
     },
     {
-     "from": 6.55,
+     "from": 4.87,
      "to": [
       "buy-bread-3",
       "buy-bread-3"
      ]
     },
     {
-     "from": 7.12,
+     "from": 5.44,
      "to": "buy-meat-2"
     },
     {
-     "from": 7.73,
+     "from": 6.05,
      "to": "buy-pots-1"
     },
     {
-     "from": 8.52,
+     "from": 6.84,
      "to": [
       "buy-meat-2",
       "buy-meat-2"
      ]
     },
     {
-     "from": 9.14,
+     "from": 7.45,
      "to": "buy-bread-3"
     },
     {
-     "from": 9.64,
+     "from": 7.95,
      "to": "buy-pots-1"
     },
     {
-     "from": 10.12,
+     "from": 8.43,
      "to": [
       "buy-cloth-2",
       "talk-row"
      ]
     },
     {
-     "from": 10.48,
+     "from": 8.79,
      "to": "buy-pots-1"
     },
     {
-     "from": 11.33,
+     "from": 9.64,
+     "to": "market-talk-1"
+    },
+    {
+     "from": 10.46,
+     "to": [
+      "buy-meat-2",
+      "buy-cheese-1"
+     ]
+    },
+    {
+     "from": 11.32,
      "to": "bed"
     }
    ]
@@ -6778,44 +6723,37 @@
    "basis": "C, the day of a craftsman",
    "legs": [
     {
-     "from": 2.79,
-     "to": [
-      "market-talk-1",
-      "talk-row"
-     ]
-    },
-    {
-     "from": 4.51,
-     "to": "talk-row"
-    },
-    {
-     "from": 5.5,
-     "to": "market-talk-1"
-    },
-    {
-     "from": 6.65,
-     "to": [
-      "talk-row",
-      "talk-row"
-     ]
-    },
-    {
-     "from": 7.48,
-     "to": "market-talk-1"
-    },
-    {
-     "from": 8.98,
-     "to": "talk-row"
-    },
-    {
-     "from": 9.91,
+     "from": 4.26,
      "to": [
       "market-talk-1",
       "market-talk-1"
      ]
     },
     {
-     "from": 10.94,
+     "from": 5.76,
+     "to": "talk-row"
+    },
+    {
+     "from": 6.69,
+     "to": "market-talk-1"
+    },
+    {
+     "from": 7.72,
+     "to": [
+      "talk-row",
+      "talk-row"
+     ]
+    },
+    {
+     "from": 9.3,
+     "to": "market-talk-1"
+    },
+    {
+     "from": 10.33,
+     "to": "talk-row"
+    },
+    {
+     "from": 11.25,
      "to": "bed"
     }
    ]
@@ -6832,75 +6770,75 @@
      ]
     },
     {
-     "from": 3.1,
-     "to": "buy-candles-1"
-    },
-    {
-     "from": 3.72,
-     "to": "shop-6"
-    },
-    {
-     "from": 4.35,
-     "to": [
-      "shop-31",
-      "buy-baskets-1"
-     ]
-    },
-    {
-     "from": 5.13,
+     "from": 3.09,
      "to": "buy-pots-2"
     },
     {
-     "from": 5.69,
+     "from": 3.65,
      "to": "buy-candles-1"
     },
     {
-     "from": 6.07,
+     "from": 4.03,
      "to": [
-      "shop-6",
+      "shop-55",
       "buy-roots-3"
      ]
     },
     {
-     "from": 6.72,
+     "from": 4.68,
      "to": "buy-pots-3"
     },
     {
-     "from": 7.38,
+     "from": 5.34,
      "to": "shop-31"
     },
     {
-     "from": 8.05,
+     "from": 6.01,
      "to": [
-      "shop-6",
+      "shop-55",
       "buy-candles-1"
      ]
     },
     {
-     "from": 8.37,
+     "from": 6.33,
      "to": "buy-candles-1"
     },
     {
-     "from": 8.68,
+     "from": 6.64,
      "to": "buy-pots-2"
     },
     {
-     "from": 9.28,
+     "from": 7.24,
      "to": [
       "buy-roots-3",
       "talk-row"
      ]
     },
     {
-     "from": 9.96,
+     "from": 7.92,
      "to": "buy-baskets-1"
     },
     {
-     "from": 10.51,
+     "from": 8.47,
      "to": "talk-row"
     },
     {
-     "from": 11.28,
+     "from": 9.24,
+     "to": [
+      "market-talk-1",
+      "shop-31"
+     ]
+    },
+    {
+     "from": 9.94,
+     "to": "talk-row"
+    },
+    {
+     "from": 10.71,
+     "to": "buy-baskets-1"
+    },
+    {
+     "from": 11.16,
      "to": "bed"
     }
    ]
@@ -6910,33 +6848,33 @@
    "basis": "C, the day of a maidservant",
    "legs": [
     {
-     "from": 4.21,
-     "to": [
-      "talk-row",
-      "market-talk-1"
-     ]
-    },
-    {
-     "from": 5.19,
-     "to": "market-talk-1"
-    },
-    {
-     "from": 6.65,
-     "to": "talk-row"
-    },
-    {
-     "from": 8.16,
+     "from": 3.76,
      "to": [
       "market-talk-1",
       "market-talk-1"
      ]
     },
     {
-     "from": 9.82,
+     "from": 5.54,
      "to": "talk-row"
     },
     {
-     "from": 11.36,
+     "from": 7.18,
+     "to": "market-talk-1"
+    },
+    {
+     "from": 8.25,
+     "to": [
+      "talk-row",
+      "talk-row"
+     ]
+    },
+    {
+     "from": 9.12,
+     "to": "market-talk-1"
+    },
+    {
+     "from": 10.91,
      "to": "bed"
     }
    ]
@@ -6949,79 +6887,79 @@
      "from": 0.73,
      "to": [
       "buy-candles-2",
-      "talk-petergate"
-     ]
-    },
-    {
-     "from": 1.33,
-     "to": "buy-cheese-2"
-    },
-    {
-     "from": 1.93,
-     "to": "buy-candles-2"
-    },
-    {
-     "from": 2.44,
-     "to": [
-      "buy-cloth-1",
       "shop-46"
      ]
     },
     {
-     "from": 3.21,
-     "to": "shop-26"
+     "from": 1.5,
+     "to": "shop-13"
     },
     {
-     "from": 3.79,
+     "from": 2.08,
      "to": "talk-petergate"
     },
     {
-     "from": 4.41,
+     "from": 2.7,
      "to": [
       "buy-cheese-3",
       "buy-cheese-3"
      ]
     },
     {
-     "from": 5.14,
+     "from": 3.43,
      "to": "buy-cheese-2"
     },
     {
-     "from": 5.87,
+     "from": 4.17,
      "to": "buy-candles-2"
     },
     {
-     "from": 6.58,
+     "from": 4.87,
      "to": [
       "talk-petergate",
       "buy-cloth-1"
      ]
     },
     {
-     "from": 7.08,
+     "from": 5.37,
      "to": "buy-cloth-1"
     },
     {
-     "from": 7.48,
+     "from": 5.77,
      "to": "buy-cheese-2"
     },
     {
-     "from": 8.08,
+     "from": 6.38,
      "to": [
       "buy-cheese-3",
       "shop-46"
      ]
     },
     {
-     "from": 8.52,
+     "from": 6.81,
      "to": "buy-ale-2"
     },
     {
-     "from": 9.07,
+     "from": 7.37,
      "to": "buy-cheese-3"
     },
     {
-     "from": 9.91,
+     "from": 8.2,
+     "to": [
+      "talk-petergate",
+      "talk-petergate"
+     ]
+    },
+    {
+     "from": 8.54,
+     "to": "talk-swinegate"
+    },
+    {
+     "from": 9.21,
+     "to": "buy-ale-2"
+    },
+    {
+     "from": 9.93,
      "to": "bed"
     }
    ]
@@ -7031,33 +6969,37 @@
    "basis": "C, the day of a friar",
    "legs": [
     {
-     "from": 4.18,
+     "from": 3.24,
      "to": [
       "talk-swinegate",
-      "talk-petergate"
+      "talk-swinegate"
      ]
     },
     {
-     "from": 5.64,
+     "from": 4.31,
      "to": "talk-petergate"
     },
     {
-     "from": 6.65,
+     "from": 5.18,
      "to": "talk-swinegate"
     },
     {
-     "from": 7.86,
+     "from": 6.49,
      "to": [
       "talk-petergate",
       "talk-petergate"
      ]
     },
     {
-     "from": 8.96,
+     "from": 8.22,
      "to": "talk-swinegate"
     },
     {
-     "from": 10.49,
+     "from": 9.25,
+     "to": "talk-petergate"
+    },
+    {
+     "from": 10.43,
      "to": "bed"
     }
    ]
@@ -7070,60 +7012,64 @@
      "from": 2.84,
      "to": [
       "talk-close",
-      "buy-fruit-3"
-     ]
-    },
-    {
-     "from": 3.52,
-     "to": "buy-ale-1"
-    },
-    {
-     "from": 4.16,
-     "to": "shop-7"
-    },
-    {
-     "from": 5.02,
-     "to": [
-      "talk-close",
       "buy-meat-3"
      ]
     },
     {
-     "from": 5.37,
-     "to": "shop-7"
+     "from": 3.19,
+     "to": "shop-56"
     },
     {
-     "from": 6.08,
+     "from": 3.9,
      "to": "buy-fruit-3"
     },
     {
-     "from": 6.63,
+     "from": 4.45,
      "to": [
       "buy-meat-3",
       "buy-meat-3"
      ]
     },
     {
-     "from": 7.27,
+     "from": 5.09,
      "to": "buy-fruit-3"
     },
     {
-     "from": 7.64,
+     "from": 5.46,
      "to": "talk-close"
     },
     {
-     "from": 8.46,
+     "from": 6.27,
      "to": [
-      "shop-7",
+      "shop-56",
       "shop-38"
      ]
     },
     {
-     "from": 8.77,
+     "from": 6.59,
      "to": "buy-roots-4"
     },
     {
-     "from": 9.2,
+     "from": 7.02,
+     "to": "buy-ale-1"
+    },
+    {
+     "from": 7.67,
+     "to": [
+      "talk-road",
+      "buy-roots-4"
+     ]
+    },
+    {
+     "from": 8.3,
+     "to": "buy-meat-3"
+    },
+    {
+     "from": 9.06,
+     "to": "talk-close"
+    },
+    {
+     "from": 9.86,
      "to": "to-swinegate"
     }
    ]
@@ -7133,33 +7079,44 @@
    "basis": "C, the day of a countrywoman",
    "legs": [
     {
-     "from": 4.33,
+     "from": 2.52,
      "to": [
       "talk-road",
-      "talk-road"
+      "talk-close"
      ]
     },
     {
-     "from": 5.74,
+     "from": 3.43,
      "to": "talk-close"
     },
     {
-     "from": 7.05,
+     "from": 5.15,
      "to": "talk-road"
     },
     {
-     "from": 8.28,
+     "from": 6.17,
      "to": [
       "talk-close",
       "talk-close"
      ]
     },
     {
-     "from": 9.93,
+     "from": 7.66,
      "to": "talk-road"
     },
     {
-     "from": 11.59,
+     "from": 8.49,
+     "to": "talk-close"
+    },
+    {
+     "from": 10.2,
+     "to": [
+      "talk-road",
+      "talk-road"
+     ]
+    },
+    {
+     "from": 11.78,
      "to": "to-swinegate"
     }
    ]
@@ -7172,86 +7129,79 @@
      "from": 1.22,
      "to": [
       "buy-eggs-1",
-      "buy-meat-2"
+      "shop-58"
      ]
     },
     {
-     "from": 1.78,
-     "to": "market-talk-2"
-    },
-    {
-     "from": 2.31,
-     "to": "buy-cheese-1"
-    },
-    {
-     "from": 2.85,
-     "to": [
-      "shop-9",
-      "shop-9"
-     ]
-    },
-    {
-     "from": 3.18,
+     "from": 1.55,
      "to": "buy-roots-3"
     },
     {
-     "from": 3.88,
+     "from": 2.25,
      "to": "buy-meat-2"
     },
     {
-     "from": 4.4,
+     "from": 2.77,
      "to": [
       "shop-18",
       "market-talk-1"
      ]
     },
     {
-     "from": 4.7,
-     "to": "shop-9"
+     "from": 3.07,
+     "to": "shop-58"
     },
     {
-     "from": 5.47,
+     "from": 3.85,
      "to": "buy-eggs-1"
     },
     {
-     "from": 6.16,
+     "from": 4.53,
      "to": [
       "buy-cheese-1",
       "market-talk-2"
      ]
     },
     {
-     "from": 6.61,
+     "from": 4.98,
      "to": "buy-fruit-1"
     },
     {
-     "from": 7.43,
+     "from": 5.8,
      "to": "buy-eggs-1"
     },
     {
-     "from": 7.92,
+     "from": 6.29,
      "to": [
       "market-talk-1",
-      "shop-9"
+      "shop-58"
      ]
     },
     {
-     "from": 8.33,
+     "from": 6.71,
      "to": "buy-cheese-1"
     },
     {
-     "from": 8.73,
+     "from": 7.1,
      "to": "market-talk-2"
     },
     {
-     "from": 9.1,
+     "from": 7.47,
      "to": [
       "buy-meat-2",
-      "shop-9"
+      "shop-58"
      ]
     },
     {
-     "from": 9.74,
+     "from": 8.11,
+     "to": "market-talk-1"
+    },
+    {
+     "from": 8.54,
+     "to": "shop-58"
+    },
+    {
+     "from": 9.38,
      "to": "bed"
     }
    ]
@@ -7261,37 +7211,33 @@
    "basis": "C, the day of a vicar choral",
    "legs": [
     {
-     "from": 3.04,
+     "from": 4.39,
+     "to": [
+      "market-talk-2",
+      "market-talk-1"
+     ]
+    },
+    {
+     "from": 5.31,
+     "to": "market-talk-1"
+    },
+    {
+     "from": 6.98,
+     "to": "market-talk-2"
+    },
+    {
+     "from": 7.93,
      "to": [
       "market-talk-1",
       "market-talk-1"
      ]
     },
     {
-     "from": 3.94,
+     "from": 9.07,
      "to": "market-talk-2"
     },
     {
-     "from": 5.28,
-     "to": "market-talk-1"
-    },
-    {
-     "from": 6.09,
-     "to": [
-      "market-talk-2",
-      "market-talk-2"
-     ]
-    },
-    {
-     "from": 7.01,
-     "to": "market-talk-1"
-    },
-    {
-     "from": 8.67,
-     "to": "market-talk-2"
-    },
-    {
-     "from": 9.62,
+     "from": 10.44,
      "to": "bed"
     }
    ]
@@ -7304,79 +7250,79 @@
      "from": 1.34,
      "to": [
       "buy-meat-3",
-      "buy-cheese-3"
-     ]
-    },
-    {
-     "from": 2.03,
-     "to": "market-talk-5"
-    },
-    {
-     "from": 2.47,
-     "to": "shop-14"
-    },
-    {
-     "from": 3.36,
-     "to": [
-      "buy-baskets-1",
       "buy-baskets-1"
      ]
     },
     {
-     "from": 3.91,
-     "to": "buy-meat-3"
+     "from": 1.89,
+     "to": "buy-roots-4"
     },
     {
-     "from": 4.35,
+     "from": 2.33,
      "to": "market-talk-4"
     },
     {
-     "from": 4.97,
+     "from": 2.95,
      "to": [
       "buy-cheese-2",
       "buy-baskets-1"
      ]
     },
     {
-     "from": 5.7,
+     "from": 3.67,
      "to": "buy-roots-4"
     },
     {
-     "from": 6.48,
+     "from": 4.46,
      "to": "shop-32"
     },
     {
-     "from": 7.07,
+     "from": 5.05,
      "to": [
       "shop-14",
       "shop-14"
      ]
     },
     {
-     "from": 7.75,
+     "from": 5.73,
      "to": "market-talk-5"
     },
     {
-     "from": 8.15,
+     "from": 6.13,
      "to": "buy-baskets-1"
     },
     {
-     "from": 8.76,
+     "from": 6.74,
      "to": [
       "shop-14",
       "shop-14"
      ]
     },
     {
-     "from": 9.11,
+     "from": 7.09,
      "to": "buy-meat-3"
     },
     {
-     "from": 9.98,
+     "from": 7.95,
      "to": "buy-cheese-3"
     },
     {
-     "from": 10.87,
+     "from": 8.85,
+     "to": [
+      "shop-32",
+      "buy-meat-3"
+     ]
+    },
+    {
+     "from": 9.41,
+     "to": "buy-roots-4"
+    },
+    {
+     "from": 9.95,
+     "to": "market-talk-5"
+    },
+    {
+     "from": 10.56,
      "to": "bed"
     }
    ]
@@ -7386,33 +7332,33 @@
    "basis": "C, the day of a housewife",
    "legs": [
     {
-     "from": 3.28,
+     "from": 4.42,
      "to": [
       "market-talk-5",
-      "market-talk-5"
+      "market-talk-4"
      ]
     },
     {
-     "from": 4.37,
+     "from": 5.45,
      "to": "market-talk-4"
     },
     {
-     "from": 6.06,
+     "from": 6.79,
      "to": "market-talk-5"
     },
     {
-     "from": 7.41,
+     "from": 7.81,
      "to": [
       "market-talk-4",
       "market-talk-4"
      ]
     },
     {
-     "from": 8.95,
+     "from": 9.0,
      "to": "market-talk-5"
     },
     {
-     "from": 9.96,
+     "from": 10.52,
      "to": "bed"
     }
    ]
@@ -7425,60 +7371,60 @@
      "from": 2.49,
      "to": [
       "cross",
-      "shop-42"
-     ]
-    },
-    {
-     "from": 3.29,
-     "to": "buy-bread-2"
-    },
-    {
-     "from": 4.14,
-     "to": "cross"
-    },
-    {
-     "from": 4.52,
-     "to": [
-      "shop-33",
       "buy-baskets-2"
      ]
     },
     {
-     "from": 5.07,
+     "from": 3.05,
      "to": "buy-baskets-3"
     },
     {
-     "from": 5.48,
+     "from": 3.46,
      "to": "buy-baskets-2"
     },
     {
-     "from": 6.36,
+     "from": 4.33,
      "to": [
       "buy-bread-1",
       "buy-baskets-3"
      ]
     },
     {
-     "from": 7.15,
+     "from": 5.12,
      "to": "shop-42"
     },
     {
-     "from": 7.67,
+     "from": 5.65,
      "to": "cross"
     },
     {
-     "from": 7.97,
+     "from": 5.95,
      "to": [
       "buy-bread-2",
       "buy-baskets-2"
      ]
     },
     {
-     "from": 8.79,
+     "from": 6.77,
      "to": "shop-33"
     },
     {
-     "from": 9.28,
+     "from": 7.26,
+     "to": "talk-road"
+    },
+    {
+     "from": 7.97,
+     "to": [
+      "buy-baskets-2",
+      "buy-baskets-2"
+     ]
+    },
+    {
+     "from": 8.56,
+     "to": "buy-bread-2"
+    },
+    {
+     "from": 9.41,
      "to": "bed"
     }
    ]
@@ -7488,33 +7434,44 @@
    "basis": "C, the day of a mason",
    "legs": [
     {
-     "from": 3.93,
-     "to": [
-      "talk-road",
-      "talk-road"
-     ]
-    },
-    {
-     "from": 5.24,
-     "to": "cross"
-    },
-    {
-     "from": 6.31,
-     "to": "talk-road"
-    },
-    {
-     "from": 7.85,
+     "from": 4.41,
      "to": [
       "cross",
       "cross"
      ]
     },
     {
-     "from": 9.32,
+     "from": 5.59,
      "to": "talk-road"
     },
     {
-     "from": 10.64,
+     "from": 7.09,
+     "to": "cross"
+    },
+    {
+     "from": 8.01,
+     "to": [
+      "talk-road",
+      "talk-road"
+     ]
+    },
+    {
+     "from": 8.92,
+     "to": "cross"
+    },
+    {
+     "from": 9.82,
+     "to": "talk-road"
+    },
+    {
+     "from": 10.74,
+     "to": [
+      "cross",
+      "cross"
+     ]
+    },
+    {
+     "from": 11.98,
      "to": "bed"
     }
    ]
@@ -7527,86 +7484,86 @@
      "from": 0.5,
      "to": [
       "shop-44",
-      "shop-24"
-     ]
-    },
-    {
-     "from": 1.29,
-     "to": "buy-candles-2"
-    },
-    {
-     "from": 2.02,
-     "to": "market-talk-4"
-    },
-    {
-     "from": 2.35,
-     "to": [
-      "buy-fruit-2",
       "shop-44"
      ]
     },
     {
-     "from": 3.18,
+     "from": 1.33,
      "to": "buy-candles-2"
     },
     {
-     "from": 3.77,
+     "from": 1.91,
      "to": "market-talk-4"
     },
     {
-     "from": 4.35,
+     "from": 2.5,
      "to": [
       "buy-meat-1",
       "buy-meat-1"
      ]
     },
     {
-     "from": 5.05,
+     "from": 3.2,
      "to": "buy-cloth-3"
     },
     {
-     "from": 5.58,
+     "from": 3.73,
      "to": "buy-candles-2"
     },
     {
-     "from": 6.01,
+     "from": 4.16,
      "to": [
       "shop-24",
       "buy-cloth-3"
      ]
     },
     {
-     "from": 6.73,
+     "from": 4.88,
      "to": "buy-meat-1"
     },
     {
-     "from": 7.52,
+     "from": 5.67,
      "to": "shop-44"
     },
     {
-     "from": 8.27,
+     "from": 6.42,
      "to": [
       "talk-road",
       "buy-ale-2"
      ]
     },
     {
-     "from": 8.88,
+     "from": 7.03,
      "to": "market-talk-4"
     },
     {
-     "from": 9.74,
+     "from": 7.89,
      "to": "buy-meat-1"
     },
     {
-     "from": 10.16,
+     "from": 8.31,
      "to": [
       "buy-cloth-3",
       "shop-24"
      ]
     },
     {
-     "from": 10.66,
+     "from": 8.81,
+     "to": "shop-44"
+    },
+    {
+     "from": 9.29,
+     "to": "buy-ale-2"
+    },
+    {
+     "from": 10.14,
+     "to": [
+      "talk-road",
+      "market-talk-4"
+     ]
+    },
+    {
+     "from": 10.47,
      "to": "to-silver-street"
     }
    ]
@@ -7616,33 +7573,37 @@
    "basis": "C, the day of a countryman",
    "legs": [
     {
-     "from": 3.27,
+     "from": 3.82,
      "to": [
       "market-talk-4",
-      "talk-road"
+      "market-talk-4"
      ]
     },
     {
-     "from": 4.25,
+     "from": 5.21,
      "to": "talk-road"
     },
     {
-     "from": 5.73,
+     "from": 6.69,
      "to": "market-talk-4"
     },
     {
-     "from": 7.34,
+     "from": 8.26,
      "to": [
       "talk-road",
       "talk-road"
      ]
     },
     {
-     "from": 9.14,
+     "from": 9.1,
      "to": "market-talk-4"
     },
     {
-     "from": 10.66,
+     "from": 10.15,
+     "to": "talk-road"
+    },
+    {
+     "from": 11.81,
      "to": "to-silver-street"
     }
    ]
@@ -7655,60 +7616,60 @@
      "from": 2.73,
      "to": [
       "buy-meat-3",
-      "buy-meat-3"
-     ]
-    },
-    {
-     "from": 3.29,
-     "to": "buy-cloth-3"
-    },
-    {
-     "from": 4.13,
-     "to": "market-talk-5"
-    },
-    {
-     "from": 4.72,
-     "to": [
-      "buy-eggs-2",
       "shop-15"
      ]
     },
     {
-     "from": 5.12,
-     "to": "buy-meat-3"
+     "from": 3.13,
+     "to": "buy-cloth-3"
     },
     {
-     "from": 5.74,
+     "from": 3.75,
      "to": "shop-15"
     },
     {
-     "from": 6.46,
+     "from": 4.47,
      "to": [
       "buy-meat-3",
       "buy-baskets-3"
      ]
     },
     {
-     "from": 7.1,
+     "from": 5.1,
      "to": "buy-cloth-3"
     },
     {
-     "from": 7.65,
+     "from": 5.66,
      "to": "shop-15"
     },
     {
-     "from": 8.46,
+     "from": 6.47,
      "to": [
       "buy-baskets-3",
       "talk-kings"
      ]
     },
     {
-     "from": 8.97,
+     "from": 6.98,
      "to": "buy-eggs-2"
     },
     {
-     "from": 9.7,
+     "from": 7.7,
+     "to": "buy-baskets-3"
+    },
+    {
+     "from": 8.05,
+     "to": [
+      "buy-eggs-2",
+      "shop-35"
+     ]
+    },
+    {
+     "from": 8.75,
+     "to": "buy-pots-3"
+    },
+    {
+     "from": 9.53,
      "to": "bed"
     }
    ]
@@ -7718,33 +7679,37 @@
    "basis": "C, the day of a spinster",
    "legs": [
     {
-     "from": 2.56,
+     "from": 3.43,
+     "to": [
+      "market-talk-5",
+      "talk-kings"
+     ]
+    },
+    {
+     "from": 4.36,
+     "to": "talk-kings"
+    },
+    {
+     "from": 6.04,
+     "to": "market-talk-5"
+    },
+    {
+     "from": 6.9,
      "to": [
       "talk-kings",
       "talk-kings"
      ]
     },
     {
-     "from": 3.64,
+     "from": 8.26,
      "to": "market-talk-5"
     },
     {
-     "from": 5.03,
+     "from": 9.24,
      "to": "talk-kings"
     },
     {
-     "from": 6.45,
-     "to": [
-      "market-talk-5",
-      "market-talk-5"
-     ]
-    },
-    {
-     "from": 7.96,
-     "to": "talk-kings"
-    },
-    {
-     "from": 9.49,
+     "from": 10.09,
      "to": "bed"
     }
    ]
@@ -7757,86 +7722,79 @@
      "from": 0.89,
      "to": [
       "buy-cloth-2",
-      "talk-swinegate"
-     ]
-    },
-    {
-     "from": 1.63,
-     "to": "shop-19"
-    },
-    {
-     "from": 2.04,
-     "to": "buy-bread-1"
-    },
-    {
-     "from": 2.72,
-     "to": [
-      "buy-eggs-3",
       "buy-eggs-3"
      ]
     },
     {
-     "from": 3.39,
-     "to": "buy-meat-1"
-    },
-    {
-     "from": 3.75,
+     "from": 1.56,
      "to": "buy-eggs-3"
     },
     {
-     "from": 4.1,
+     "from": 1.92,
+     "to": "buy-meat-1"
+    },
+    {
+     "from": 2.27,
      "to": [
       "buy-cloth-2",
       "buy-cloth-2"
      ]
     },
     {
-     "from": 4.82,
+     "from": 2.99,
      "to": "shop-11"
     },
     {
-     "from": 5.29,
+     "from": 3.46,
      "to": "buy-meat-1"
     },
     {
-     "from": 5.97,
+     "from": 4.14,
      "to": [
       "talk-petergate",
       "talk-petergate"
      ]
     },
     {
-     "from": 6.34,
+     "from": 4.51,
      "to": "buy-cloth-2"
     },
     {
-     "from": 7.03,
+     "from": 5.2,
      "to": "talk-swinegate"
     },
     {
-     "from": 7.79,
+     "from": 5.96,
      "to": [
       "shop-19",
       "buy-bread-1"
      ]
     },
     {
-     "from": 8.14,
+     "from": 6.31,
      "to": "talk-petergate"
     },
     {
-     "from": 8.54,
+     "from": 6.71,
      "to": "shop-11"
     },
     {
-     "from": 9.2,
+     "from": 7.37,
      "to": [
       "buy-eggs-3",
       "talk-petergate"
      ]
     },
     {
-     "from": 9.95,
+     "from": 8.12,
+     "to": "shop-19"
+    },
+    {
+     "from": 8.72,
+     "to": "buy-cloth-2"
+    },
+    {
+     "from": 9.6,
      "to": "bed"
     }
    ]
@@ -7846,14 +7804,14 @@
    "basis": "C, the day of a poor man",
    "legs": [
     {
-     "from": 3.78,
+     "from": 4.34,
      "to": [
       "talk-swinegate",
-      "talk-swinegate"
+      "talk-petergate"
      ]
     },
     {
-     "from": 5.4,
+     "from": 5.16,
      "to": "talk-petergate"
     },
     {
@@ -7861,18 +7819,18 @@
      "to": "talk-swinegate"
     },
     {
-     "from": 7.63,
+     "from": 7.74,
      "to": [
       "talk-petergate",
       "talk-petergate"
      ]
     },
     {
-     "from": 8.45,
+     "from": 9.41,
      "to": "talk-swinegate"
     },
     {
-     "from": 10.1,
+     "from": 10.94,
      "to": "bed"
     }
    ]
@@ -7885,71 +7843,71 @@
      "from": 1.76,
      "to": [
       "buy-roots-2",
-      "market-talk-3"
-     ]
-    },
-    {
-     "from": 2.48,
-     "to": "shop-51"
-    },
-    {
-     "from": 3.12,
-     "to": "buy-fruit-2"
-    },
-    {
-     "from": 3.69,
-     "to": [
-      "talk-aldwark",
       "buy-cloth-2"
      ]
     },
     {
-     "from": 4.4,
-     "to": "shop-50"
+     "from": 2.47,
+     "to": "shop-48"
     },
     {
-     "from": 4.8,
+     "from": 2.87,
      "to": "buy-cheese-2"
     },
     {
-     "from": 5.43,
+     "from": 3.5,
      "to": [
       "buy-roots-2",
-      "shop-51"
-     ]
-    },
-    {
-     "from": 6.19,
-     "to": "buy-fruit-2"
-    },
-    {
-     "from": 6.73,
-     "to": "buy-roots-2"
-    },
-    {
-     "from": 7.33,
-     "to": [
-      "buy-pots-1",
       "shop-50"
      ]
     },
     {
-     "from": 7.84,
+     "from": 4.26,
+     "to": "buy-fruit-2"
+    },
+    {
+     "from": 4.8,
      "to": "buy-roots-2"
     },
     {
-     "from": 8.49,
-     "to": "shop-50"
+     "from": 5.4,
+     "to": [
+      "buy-pots-1",
+      "shop-48"
+     ]
     },
     {
-     "from": 8.88,
+     "from": 5.91,
+     "to": "buy-roots-2"
+    },
+    {
+     "from": 6.56,
+     "to": "shop-48"
+    },
+    {
+     "from": 6.95,
      "to": [
       "buy-cloth-2",
       "talk-aldwark"
      ]
     },
     {
-     "from": 9.48,
+     "from": 7.55,
+     "to": "buy-fruit-2"
+    },
+    {
+     "from": 8.27,
+     "to": "buy-cheese-2"
+    },
+    {
+     "from": 8.93,
+     "to": [
+      "talk-aldwark",
+      "buy-cloth-2"
+     ]
+    },
+    {
+     "from": 9.63,
      "to": "bed"
     }
    ]
@@ -7959,37 +7917,33 @@
    "basis": "C, the day of a maidservant",
    "legs": [
     {
-     "from": 4.27,
-     "to": [
-      "talk-aldwark",
-      "market-talk-3"
-     ]
-    },
-    {
-     "from": 5.2,
-     "to": "market-talk-3"
-    },
-    {
-     "from": 6.25,
-     "to": "talk-aldwark"
-    },
-    {
-     "from": 7.39,
+     "from": 3.69,
      "to": [
       "market-talk-3",
       "market-talk-3"
      ]
     },
     {
-     "from": 8.23,
+     "from": 5.46,
      "to": "talk-aldwark"
     },
     {
-     "from": 9.22,
+     "from": 7.1,
      "to": "market-talk-3"
     },
     {
-     "from": 10.99,
+     "from": 7.97,
+     "to": [
+      "talk-aldwark",
+      "talk-aldwark"
+     ]
+    },
+    {
+     "from": 8.8,
+     "to": "market-talk-3"
+    },
+    {
+     "from": 10.29,
      "to": "bed"
     }
    ]
@@ -8002,71 +7956,64 @@
      "from": 2.92,
      "to": [
       "buy-candles-1",
-      "shop-5"
-     ]
-    },
-    {
-     "from": 3.5,
-     "to": "cross"
-    },
-    {
-     "from": 4.32,
-     "to": "buy-baskets-2"
-    },
-    {
-     "from": 4.78,
-     "to": [
-      "buy-bread-3",
       "talk-trinity"
      ]
     },
     {
-     "from": 5.59,
+     "from": 3.72,
      "to": "buy-cloth-1"
     },
     {
-     "from": 6.11,
+     "from": 4.24,
      "to": "buy-baskets-1"
     },
     {
-     "from": 6.85,
+     "from": 4.98,
      "to": [
       "buy-baskets-2",
       "buy-cloth-1"
      ]
     },
     {
-     "from": 7.54,
-     "to": "shop-43"
+     "from": 5.67,
+     "to": "shop-21"
     },
     {
-     "from": 7.9,
+     "from": 6.03,
      "to": "buy-cloth-1"
     },
     {
-     "from": 8.67,
+     "from": 6.8,
      "to": [
       "buy-bread-3",
       "talk-trinity"
      ]
     },
     {
-     "from": 9.5,
+     "from": 7.63,
      "to": "shop-5"
     },
     {
-     "from": 10.16,
+     "from": 8.29,
      "to": "cross"
     },
     {
-     "from": 10.95,
+     "from": 9.08,
      "to": [
       "buy-candles-1",
       "buy-baskets-1"
      ]
     },
     {
-     "from": 11.73,
+     "from": 9.86,
+     "to": "shop-21"
+    },
+    {
+     "from": 10.55,
+     "to": "buy-cloth-1"
+    },
+    {
+     "from": 11.15,
      "to": "bed"
     }
    ]
@@ -8076,29 +8023,37 @@
    "basis": "C, the day of a squire",
    "legs": [
     {
-     "from": 4.12,
-     "to": [
-      "cross",
-      "cross"
-     ]
-    },
-    {
-     "from": 5.67,
-     "to": "talk-trinity"
-    },
-    {
-     "from": 7.44,
-     "to": "cross"
-    },
-    {
-     "from": 9.14,
+     "from": 2.73,
      "to": [
       "talk-trinity",
       "talk-trinity"
      ]
     },
     {
-     "from": 10.49,
+     "from": 4.07,
+     "to": "cross"
+    },
+    {
+     "from": 4.96,
+     "to": "talk-trinity"
+    },
+    {
+     "from": 6.37,
+     "to": [
+      "cross",
+      "cross"
+     ]
+    },
+    {
+     "from": 7.96,
+     "to": "talk-trinity"
+    },
+    {
+     "from": 9.13,
+     "to": "cross"
+    },
+    {
+     "from": 10.76,
      "to": "bed"
     }
    ]

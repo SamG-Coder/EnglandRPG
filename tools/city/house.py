@@ -279,7 +279,10 @@ class House:
                  upper=2.35, bays=None, brace='down', every=.62, shops=.6, trade=True, fine=True,
                  stone_foot=False, ends=(True, True), louvre=False, sides=(False, False),
                  parts=None):
-        self.mesh, self.rng, self.fine = kit.Mesh(), rng, fine
+        # What is where stays the same when only the look changes.
+        self.layout, self.rng = (np.random.default_rng(int(rng.integers(2**62))) for _ in range(2))
+        self.mesh, self.fine = kit.Mesh(), fine
+        rng = self.rng
         self.wide, self.storeys, self.courses = wide, storeys, courses
         self.coat, self.post, self.ground = np.array(COATS[coat]), .21, 0.
         self.tone = OAK*np.exp(rng.normal(0., .13))*(1.+rng.normal(0., .05)*np.array([1., 0., -1.]))
@@ -328,7 +331,7 @@ class House:
 
     def openings(self, storey, high, shops, trade):
         """One thing to each bay: a door and shops below, windows above."""
-        rng, out = self.rng, []
+        rng, out = self.layout, []
         bays = list(zip(self.posts[:-1], self.posts[1:]))
         door = rng.integers(len(bays))
         for i, (a, b) in enumerate(bays):
@@ -363,7 +366,7 @@ class House:
 
     def masonry(self, high, parts):
         rng, w = self.rng, self.wide
-        d = 1.0+rng.random()*(w-2.4)
+        d = 1.0+self.layout.random()*(w-2.4)
         holes = [Opening(d+.5, -.2, .5, 1.45, 1.35, .2, .3, 'dark')]
         for s in (d-1.4, d+2.4):
             if .6 < s < w-.6:
