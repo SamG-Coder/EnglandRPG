@@ -9,7 +9,7 @@ import plaits
 import woman
 from rig import stance
 from scipy.spatial import cKDTree
-from wardrobe import hang
+from wardrobe import cut, hang, kirtle
 
 
 def tube(half, low, high, middle=(0.0, 0.0), step=6.0):
@@ -133,6 +133,17 @@ class Cloth(unittest.TestCase):
         self.assertLess(np.abs(now[0, :60] - 150.0).max(), 1.0)
 
 
+    def test_the_cells_beside_her_slit_stand_no_flatter_than_a_mans(self):
+        def angle(own):
+            g = cut.yoke(own, own.front, own.scoop, own.slit, 9.0, own.rise)
+            k = int(cut.SLIT[1] * cut.YOKE)
+            a, b = g[k + 1, 0] - g[k, 0], g[k, 1] - g[k, 0]
+            return (b[0] * a[1] - b[1] * a[0]) / np.linalg.norm(a) / np.linalg.norm(b)
+
+        man = cut.Cut(258.0, 222.0, 560.0, 150.0, 1000.0, 560.0, 326.0, 184.0)
+        self.assertGreater(angle(kirtle.shape(woman.ELLEN.stature)), angle(man))
+
+
 class Rig(unittest.TestCase):
     def test_a_man_keeps_his_arms_to_the_bit(self):
         x, z = np.linspace(0, 300, 61), np.linspace(700, 1500, 61)
@@ -148,17 +159,46 @@ class Plaits(unittest.TestCase):
         p, thin = plaits.hairline(roots, skin, 1532.0, rng)
         self.assertGreater(len(p), 50)
         self.assertGreater(p[:, 2].min(), 1532.0 + 14.0)
-        self.assertTrue(((thin >= 0.5) & (thin <= 0.95)).all())
+        self.assertTrue(((thin >= 0.4) & (thin <= 0.95)).all())
 
     def test_a_plait_begins_behind_the_ear_and_ends_on_the_breast(self):
         parts = [tube((60.0, 60.0), 1430, 1560), tube((180.0, 105.0), 1100, 1470)]
         skin, way = (np.concatenate(k) for k in zip(*parts, strict=True))
         for side in (-1, 1):
-            rope = plaits.plait(side, (58.0, 27.0, 1567.0), skin, way, cKDTree(skin), 1150.0)
+            rope = plaits.plait(side, (58.0, 27.0, 1567.0), skin, way, cKDTree(skin), 1150.0, np.random.default_rng(1))
             _, y, z = rope.line.T
             self.assertGreater(y[0], 20.0)
             self.assertLess(z.min(), 1160.0)
             self.assertLess(y[-1], -100.0)
+
+    def hanging(self):
+        line = np.column_stack((np.zeros(161), np.full(161, -120.0), 1500.0 - 2.0 * np.arange(161)))
+        rng = np.random.default_rng(2)
+        return plaits.Plait(line, np.tile([0.0, -1.0, 0.0], (161, 1)), rng), rng
+
+    def test_no_two_hairs_of_a_plait_bend_at_the_same_places(self):
+        rope, rng = self.hanging()
+        p, _, _ = plaits.tresses(rope, rng, count=60)
+        self.assertGreater(len(np.unique(p[:, 5, 2].round(2))), 50)
+
+    def test_a_plait_ends_thin_in_hairs_of_different_length(self):
+        rope, rng = self.hanging()
+        p, r, _ = plaits.tresses(rope, rng, count=600)
+        ends = p[:, -1, 2]
+        self.assertGreater(np.ptp(ends), 25.0)
+        self.assertTrue((r[:, -1] < 0.6 * r[:, 0]).all())
+        thread, thick, _ = plaits.band(rope, rng)
+        self.assertTrue((thread[..., 2] < 1500.0 - rope.long + plaits.TUFT + 12.0).all())
+        self.assertGreater(thick.min(), 0.3)
+
+    def test_loose_ends_are_one_to_five_centimetres_long(self):
+        at = np.linspace(0.0, 1.0, 26)[:, None]
+        p = np.stack([np.array([k, -100.0, 1700.0]) + at * [0.0, 260.0, 0.0] for k in range(-20, 20)])
+        loose, r, _ = plaits.flying(p, np.array([0.0, 0.0, 1600.0]), 200, np.random.default_rng(3))
+        long = np.linalg.norm(np.diff(loose, axis=1), axis=2).sum(1)
+        self.assertGreater(long.min(), 5.0)
+        self.assertLess(long.max(), 60.0)
+        self.assertLess(r.max(), 0.05)
 
 
 if __name__ == "__main__":

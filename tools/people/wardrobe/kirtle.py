@@ -47,6 +47,7 @@ def shape(h):
         scoop=146.0,
         nape=28.0,
         slit=70.0,
+        rise=26.0,
     )
 
 
