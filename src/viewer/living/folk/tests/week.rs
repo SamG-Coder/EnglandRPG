@@ -310,6 +310,10 @@ fn week() -> (Stage, Log, serde_json::Value) {
     let [north, south] = [["west-6-table", "smith-stand"], ["west-4-table", "strips"]]
         .map(|ends| door(&stage.floor, ends));
     let gate = Vec2::new(0.6, 9.7);
+    // At night he is at home. In the lane the watch would ask him what he does
+    // there, and take him along.
+    let rounds = Rounds::all();
+    let yard = rounds.places[rounds.place("west-5-yard").unwrap()].spot(0)[0];
     // Here he has all the others before him.
     let church = Vec2::new(-54.8, -219.5);
     let stands = [
@@ -332,6 +336,11 @@ fn week() -> (Stage, Log, serde_json::Value) {
         let there = (stands.iter())
             .find(|(on, from, until, _)| *on == day && (*from..*until).contains(&hour))
             .map_or(lane, |stand| stand.3);
+        let there = if stage.living.parish.is_dark() {
+            yard
+        } else {
+            there
+        };
         let alone = (1..stage.frames.len()).all(|i| stage.at(i).distance(there) > 1.5);
         if alone && stage.view.eye.truncate().distance(there) > 0.5 {
             stage.moves(there);
@@ -355,13 +364,15 @@ fn week() -> (Stage, Log, serde_json::Value) {
         let folk = &stage.living.parish.folk;
         assert_eq!(folk.len(), 96);
         if passes(2.) {
+            // Nobody has left his round or his bed because of the player.
+            assert!(stage.living.parish.errands.is_empty());
             for (who, it) in folk {
                 let home = stage.living.parish.at_home(who) && it.does == Some(Act::Sleep);
-                let round = it.place.starts_with("manor-round");
-                assert!(
-                    home || round || it.does == Some(Act::Watch),
-                    "{who} is at {it:?}"
-                );
+                // Whoever keeps watch walks from one post to the next, and out of
+                // the rain.
+                let post = &rounds.places[rounds.place(&it.place).unwrap()];
+                let watch = post.does == Act::Watch;
+                assert!(home || watch, "{who} is at {it:?}, {}", time(now));
             }
             let men = |id: &str| folk.values().filter(|it| it.place.starts_with(id)).count();
             assert!((4..=6).contains(&men("watch-")) && men("manor-") == 2);
@@ -388,7 +399,6 @@ fn week() -> (Stage, Log, serde_json::Value) {
         }
     }
     assert_eq!(checked, 7 + 2 + 1);
-    let rounds = Rounds::all();
     let map = serde_json::json!({
         "tracks": tracks,
         "lanes": rounds.lanes.iter()
