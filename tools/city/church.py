@@ -18,7 +18,7 @@ HEMP = np.array([.27, .215, .135])
 class Church:
     def __init__(self, rng, course=(.18, .34), block=(.26, .66), tone=LIME, quarry=.15, cell=.2):
         self.mesh, self.rng, self.tiles = kit.Mesh(), rng, []
-        self.cut = dict(course=course, block=block, tone=tone, cell=cell)
+        self.cut = dict(course=course, block=block, tone=tone, cell=cell, spread=.15, joint=(.005, .011))
         self.quarry = quarry
 
     def wall(self, a, b, high, holes=(), low=-.8, top=None, orders=1):
@@ -90,15 +90,15 @@ class Church:
         hi = (j+1-.5*(i % 2))*reach+.10
         some = np.maximum(high(edge[i]), high(edge[i+1])) > lo+.02
         i, lo, hi = i[some], lo[some], hi[some]
-        across, up = np.array([0., .12, .5, .88, 1.]), np.array([0., .06, .5, 1.])
+        across, up = np.array([0., .15, .5, .85, 1.]), np.array([0., .06, .5, 1.])
         at = edge[i][:, None, None]+(edge[i+1]-edge[i])[:, None, None]*across[None, None]
         w = np.minimum(lo[:, None, None]+(hi-lo)[:, None, None]*up[None, :, None], high(at))
         at = np.broadcast_to(at, w.shape)
         sag = rng.normal(0., .006, len(i))[:, None, None]*np.sin(np.pi*across)*np.sin(np.pi*np.minimum(up+.1, 1.))[:, None]
         off = .003+.013*(1.-up)[None, :, None]+sag
         # a pale bloom with darker runs from the laps and beside the rolls
-        tone = kit.paint(LEAD, rng, len(i), .13, .025)[:, None, None]
-        old = np.array([.72, .95, 1.10, .97])[None, :, None, None]*np.array([.70, .98, 1.06, .98, .70])[:, None]
+        tone = (kit.paint(LEAD, rng, k, .06, .02)[i]*np.exp(rng.normal(0., .045, (len(i), 1))))[:, None, None]
+        old = np.array([.84, 1., 1.05, .99])[None, :, None, None]*np.array([.34, 1., 1.05, 1., .34])[:, None]
         q = np.arange(3)[:, None]*5+np.arange(4)
         q = q.ravel()
         quad = np.concatenate([np.stack([q, q+1, q+6], 1), np.stack([q, q+6, q+5], 1)])
@@ -109,8 +109,8 @@ class Church:
         top = high(e)
         e, top = e[top > .15], top[top > .15]
         zero = np.zeros(len(e))
-        kit.rods(self.mesh, on(e, zero, zero+.016), on(e, top, zero+.016), .030,
-                 kit.paint(LEAD*1.08, rng, len(e), .08, .02), 'plain', 8, .5)
+        kit.rods(self.mesh, on(e, zero, zero+.016), on(e, top, zero+.016), .037,
+                 kit.paint(LEAD*1.25, rng, len(e), .08, .02), 'plain', 8, .5)
         if hips:
             for a, b in ((c[0], c[2]), (c[1], c[2])):
                 kit.rods(self.mesh, [a+n*.01], [b+n*.01], .055, LEAD*1.05, 'plain', 8, .5)
@@ -416,7 +416,7 @@ def minster(rng):
 def scaffold(c, rng, east, w):
     """Alder poles lashed together, with hurdles to walk on."""
     m = c.mesh
-    pole = np.array([.26, .20, .135])
+    pole = np.array([.135, .104, .073])
 
     def bank(a, b, out, top, lifts=1.9):
         a, b = np.asarray(a, float), np.asarray(b, float)
@@ -427,17 +427,17 @@ def scaffold(c, rng, east, w):
         s = np.linspace(0., long, n)
         foot = np.append(a, 0.)+s[:, None]*d+out*1.7
         high = np.array([top(q/long) for q in s])+rng.uniform(.4, 1.6, n)
-        kit.rods(m, foot-UP*.5, foot+UP*high[:, None]+rng.normal(0., .06, (n, 3)), .075, pole, 'bark', 7,
+        kit.rods(m, foot-UP*.5, foot+UP*high[:, None]+rng.normal(0., .06, (n, 3)), .088, pole, 'bark', 7,
                  tip=.6, rng=rng)
         z = lifts
         while z < high.max():
             on = np.where(high > z+.2)[0]
             if len(on) > 1:
                 lo, hi = foot[on[0]]+UP*z-d*.5, foot[on[-1]]+UP*z+d*.5
-                kit.rods(m, [lo+out*.09], [hi+out*.09], .055, pole, 'bark', 7, rng=rng)
-                kit.rods(m, [lo+out*.09+UP*.95], [hi+out*.09+UP*.95], .04, pole, 'bark', 7, rng=rng)
+                kit.rods(m, [lo+out*.09], [hi+out*.09], .070, pole, 'bark', 7, rng=rng)
+                kit.rods(m, [lo+out*.09+UP*.95], [hi+out*.09+UP*.95], .055, pole, 'bark', 7, rng=rng)
                 q = foot[on]+UP*(z+.06)
-                kit.rods(m, q+out*.35, q-out*1.7, .05, pole, 'bark', 7, rng=rng)
+                kit.rods(m, q+out*.35, q-out*1.7, .058, pole, 'bark', 7, rng=rng)
                 turn = kit.unit(d+UP*rng.uniform(.5, 1.1, (len(on), 1)))
                 kit.rods(m, q+out*.03-turn*.10-UP*.05, q+out*.03+turn*.10-UP*.05, .115, HEMP, 'cord', 8, rng=rng)
                 count = max(1, int(np.linalg.norm(hi-lo)/2.4))

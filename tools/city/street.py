@@ -5,8 +5,8 @@ from scipy.spatial import cKDTree
 import kit
 from kit import OAK, UP, unit
 
-PEBBLES = np.array([[.225, .195, .155], [.180, .148, .112], [.300, .268, .212], [.128, .118, .105],
-                    [.205, .150, .112], [.245, .205, .145]])
+PEBBLES = np.array([[.205, .178, .142], [.165, .140, .110], [.262, .236, .190], [.120, .113, .104],
+                    [.190, .142, .108], [.215, .183, .135], [.150, .149, .146], [.098, .092, .086]])
 MUD = np.array([.150, .114, .077])
 DUNG = np.array([.165, .125, .060])
 STRAW = np.array([.42, .325, .155])
@@ -77,7 +77,7 @@ def cobbles(period, rng, cell=.5, dirt=0.):
     faces = np.concatenate(faces)
     tone = PEBBLES[rng.integers(len(PEBBLES), size=k)]*np.exp(rng.normal(0., .20, (k, 1)))
     # the same dirt on all of them
-    tone = tone+rng.uniform(.18, .48, (k, 1))*(MUD*1.25-tone)
+    tone = tone+rng.uniform(.08, .36, (k, 1))*(MUD*1.15-tone)
     out = {}
     n = int(round(period/cell))
     for cx in range(n):
@@ -92,9 +92,9 @@ def cobbles(period, rng, cell=.5, dirt=0.):
             v = np.concatenate([p[ids].reshape(m, -1, 3), top[ids][:, None]], 1)
             nn = np.concatenate([normal[ids].reshape(m, -1, 3),
                                  unit(np.stack([-lean[ids, 0], -lean[ids, 1], np.ones(m)], 1))[:, None]], 1)
-            clean = np.clip((v[..., 2]/crown[ids][:, None]-.25)/.75, 0., 1.)**1.4
+            clean = np.clip((v[..., 2]/crown[ids][:, None]-.16)/.66, 0., 1.)**1.2
             clean = clean*np.clip(1.+rng.normal(0., .16, clean.shape), .5, 1.2)
-            clean = clean*(1.-dirt*rng.uniform(.55, 1.2, (m, 1)))
+            clean = clean*(1.-dirt*rng.uniform(.75, 1.2, (m, 1)))
             mix = np.clip(clean, 0., 1.)[..., None]
             col = tone[ids][:, None]*mix+MUD*(1.-mix)
             uv = v[..., :2]+rng.uniform(0., 2., (m, 1, 2))
@@ -114,8 +114,8 @@ def drift(rng, long=1.1):
     ends = ends*ends*(3.-2.*ends)
     a = rng.uniform(0., 6.28, 6)
     way = .5+.24*np.sin(x*4.1+a[0])+.16*np.sin(x*9.7+a[1])+.10*np.sin(x*21.+a[2])
-    wide = (.07+.22*np.clip(way, .08, 1.))*(.35+.65*ends)
-    high = (.018+.055*np.clip(.5+.35*np.sin(x*5.3+a[3])+.2*np.sin(x*13.+a[4]), .05, 1.))*ends
+    wide = (.08+.26*np.clip(way, .08, 1.))*(.35+.65*ends)
+    high = (.03+.085*np.clip(.5+.35*np.sin(x*5.3+a[3])+.2*np.sin(x*13.+a[4]), .05, 1.))*ends
     y = .07-t*(wide+.07)
     z = high*(1.-t)**1.6-.012*t-.004+rng.normal(0., .0022, x.shape)*(1.-t)
     p = np.stack([x, y, z], -1)
@@ -202,8 +202,8 @@ def grit(rng, count=170):
     p = np.clip(rng.normal(0., .34, (count, 2)), -.9, .9)
     size = np.clip(.0035*np.exp(rng.normal(0., .62, count)), .002, .019)
     tone = kit.paint(MUD*1.12, rng, count, .2, .02)
-    stone = rng.random(count) < .30
-    tone[stone] = kit.paint([.24, .215, .175], rng, int(stone.sum()), .28, .04)
+    stone = rng.random(count) < .20
+    tone[stone] = kit.paint([.19, .165, .13], rng, int(stone.sum()), .28, .04)
     lumps(mesh, np.concatenate([p, (size*.12)[:, None]], 1), size, tone, rng)
     return mesh
 
@@ -307,6 +307,20 @@ def dung(rng, fresh=True):
     return mesh
 
 
+def _end(mesh, z, way, r, rng):
+    """The head of a cask, four or five boards let into the staves."""
+    edge = np.linspace(-1., 1., int(rng.integers(4, 6))+1)
+    edge[1:-1] += rng.uniform(-.06, .06, len(edge)-2)
+    for a, b in zip(edge[:-1], edge[1:]):
+        x = np.linspace(a+.004, b-.004, 5)*r
+        y = np.sqrt(np.maximum(r*r-x*x, 0.))
+        p = np.stack([np.append(x, x), np.append(-y, y), np.full(10, z+rng.normal(0., .0008))], 1)
+        q = np.arange(4)
+        f = np.concatenate([np.stack([q, q+1, q+6], 1), np.stack([q, q+6, q+5], 1)])
+        mesh.add(p, np.broadcast_to([0., 0., way], p.shape), p[:, 1::-1]+rng.uniform(0., 3., 2),
+                 kit.paint(OAK*.95, rng, 1, .12, .02)[0], 'timber', f if way > 0. else f[:, ::-1], .8)
+
+
 def cask(rng, high=.82, belly=.31):
     mesh = kit.Mesh()
     count, cuts = 18, 8
@@ -315,7 +329,7 @@ def cask(rng, high=.82, belly=.31):
     a = np.linspace(0., 2*np.pi, count+1)
     tone = kit.paint(OAK*1.05, rng, count, .12, .02)
     for i in range(count):
-        b = np.linspace(a[i]+.012, a[i+1]-.012, 3)
+        b = np.linspace(a[i]+.004, a[i+1]-.004, 3)
         ring = np.stack([np.cos(b), np.sin(b)], 1)
         p = np.empty((3, cuts+1, 3))
         p[..., :2] = ring[:, None]*r[None, :, None]
@@ -332,8 +346,15 @@ def cask(rng, high=.82, belly=.31):
         s = belly*(.80+.20*np.sin(np.pi*z/high))
         kit.turned(mesh, (0., 0., z-.02), [(s+.001, 0.), (s+.011, .004), (s+.011, .036), (s+.001, .04)],
                    OAK*.9, 'osier', 28)
-    kit.flat(mesh, np.stack([belly*.8*np.cos(a[:-1]), belly*.8*np.sin(a[:-1]),
-                             np.full(count, high-.03)], 1), OAK, 'timber')
+    ring = np.stack([np.cos(a), np.sin(a)], 1)
+    p = np.stack([np.append(ring*(r[0]-.006), np.zeros((count+1, 1))+.004, 1),
+                  np.append(ring*(belly-.012), np.zeros((count+1, 1))+.5*high, 1),
+                  np.append(ring*(r[0]-.006), np.zeros((count+1, 1))+high-.004, 1)])
+    q = (np.arange(2)[:, None]*(count+1)+np.arange(count)).ravel()
+    mesh.add(p, np.broadcast_to(np.append(-ring, np.zeros((count+1, 1)), 1), p.shape), p[..., 1:], OAK*.35, 'timber',
+             np.concatenate([np.stack([q, q+count+2, q+1], 1), np.stack([q, q+count+1, q+count+2], 1)]), .9)
+    for z, way in ((high-.028, 1.), (.028, -1.)):
+        _end(mesh, z, way, r[0]-.003, rng)
     return mesh
 
 

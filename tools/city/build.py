@@ -125,7 +125,7 @@ class City:
         a = a/np.hypot(*a)
         turn = np.arctan2(a[1], a[0])
         rng = self.own('tiles', *np.round(origin, 1))
-        age, wear = (('old', .42), ('red', .14), ('brown', .30))[int(rng.choice(3, p=[.35, .35, .3]))]
+        age, wear = (('old', .32), ('red', .08), ('brown', .24))[int(rng.choice(3, p=[.35, .35, .3]))]
         for count, courses, x, y, z, yaw, *sooty in tiles:
             kinds = 2 if count == 6 else 1
             v = 'soot' if any(sooty) else int(rng.integers(kinds))
@@ -492,7 +492,7 @@ class City:
         rng = self.own('paving')
         g = self.ground
         period, cell = 6, .5
-        stock = [street.cobbles(period, self.own('cobbles'), cell, dirt) for dirt in (0., .62)]
+        stock = [street.cobbles(period, self.own('cobbles'), cell, dirt) for dirt in (.06, .5, .85)]
         n = int(round(cell/land.STEP))
         shape = g.street.shape[0]//n, n, g.street.shape[1]//n, n
         part = g.street[:shape[0]*n, :shape[2]*n].reshape(shape).mean((1, 3))
@@ -506,13 +506,13 @@ class City:
         dy = np.clip((level(x, y+e)-level(x, y-e))/(2*e), -.3, .3)
         seen = z-.25*(g.height(x-e, y)+g.height(x+e, y)+g.height(x, y-e)+g.height(x, y+e)) > -.0225
         m = int(round(period/cell))
-        foul = land.smooth((g.look(g.mud, x, y)-.10)/.42)
+        foul = land.smooth((g.look(g.mud, x, y)-.02)/.30)
         for k in np.where(seen)[0]:
             key = int(i[k]) % m, int(j[k]) % m
             # Where much earth lies, some of it is on the stones too.
-            old = int(foul[k]+.5*(rng.random()-.5) > .5)
+            old = int(np.clip(4.*foul[k]+rng.random()-.4, 0., 2.))
             if stock[0][key].count:
-                self.prototype(f"{('Cobbles', 'Dirty cobbles')[old]} {key[0]:02} {key[1]:02}",
+                self.prototype(f"{('Cobbles', 'Dirty cobbles', 'Muddy cobbles')[old]} {key[0]:02} {key[1]:02}",
                                lambda: stock[old][key]).append(
                     [x[k], y[k], z[k]-.0135, 0., 1., dx[k], dy[k]])
         # crumbs and chips where the earth is bare, straw by the walls, dung

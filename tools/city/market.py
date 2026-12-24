@@ -5,6 +5,7 @@ import kit
 import stone
 import street
 from kit import OAK, UP, unit
+from weather import noise, smooth
 
 TOP = .858                # the upper side of a board on its trestles
 X, Y = np.array([1., 0., 0.]), np.array([0., 1., 0.])
@@ -118,15 +119,17 @@ def awning(mesh, rng, long=2.4):
 
 def spread(mesh, rng, long=2.4, wide=.8):
     """A linen cloth over the board that hangs down in front."""
-    n, m = 49, 22
+    n, m = 113, 26
     s, t = np.meshgrid(np.linspace(-.47, .47, n), np.linspace(0., 1., m), indexing='ij')
     run = t*(wide+.34)
     flat = np.minimum(run, wide+.012)
     drop = np.maximum(run-wide-.012, 0.)
     a = rng.uniform(0., 6., 5)
-    fold = np.clip(drop/.2, 0., 1.)
+    fold = np.clip(drop/.26, 0., 1.)**.8
+    way = s+.03*np.sin(5.*s+a[3])+.012*np.sin(9.*drop+a[2])
+    pleat = np.tanh(1.6*np.sin(33.*way+a[0]))+.45*np.sin(59.*way+a[1])+.2*np.sin(104.*way+a[4])
     x = s*long*(1.-.015*fold*np.sin(8.*s+a[3]))
-    y = .5*wide-flat-fold*(.012+.016*np.sin(26.*s+a[0])+.010*np.sin(47.*s+a[1]))
+    y = .5*wide-flat-fold*(.030+.021*pleat)
     z = TOP+.005-drop-.01*fold*np.sin(6.*s+a[2])+.0025*np.sin(31.*s+3.*t+a[4])*(drop <= 0.)
     q = np.stack([x, y, z], -1)
     normal = unit(np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0)))
@@ -134,7 +137,7 @@ def spread(mesh, rng, long=2.4, wide=.8):
     i, j = np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij')
     w = (i*m+j).ravel()
     f = np.concatenate([np.stack([w, w+m+1, w+m], 1), np.stack([w, w+1, w+m+1], 1)])
-    tone = kit.paint([.60, .55, .44], rng, 1, .08, .02)[0]*(1.-.12*fold)[..., None]
+    tone = kit.paint([.60, .55, .44], rng, 1, .08, .02)[0]*(1.-fold*(.12-.05*pleat))[..., None]
     mesh.add(q, normal, np.stack([x, run], -1)*3., tone, 'linen', f, .95)
 
 
@@ -221,30 +224,38 @@ def leek(mesh, at, way, rng, long=.52):
 
 
 def cabbage(mesh, at, rng, size=.105):
-    """An open head of colewort, leaf over leaf."""
-    turn = rng.uniform(0., 6.)
-    for k in range(15):
+    """A head of colewort, its leaves closed round one another, the outer ones
+    let go."""
+    turn, centre = rng.uniform(0., 6.), at+UP*size*.86
+    n, m = 11, 9
+    s, t = np.meshgrid(np.linspace(-1., 1., n), np.linspace(0., 1., m), indexing='ij')
+    i, j = np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij')
+    w = (i*m+j).ravel()
+    f = np.concatenate([np.stack([w, w+m, w+m+1], 1), np.stack([w, w+m+1, w+1], 1)])
+    for k in range(13):
+        # from the heart outwards
+        age = k/12.
         a = turn+k*2.399963
-        age = k/14.
-        far = size*(.95-.75*age)
-        n, m = 7, 7
-        s, t = np.meshgrid(np.linspace(-1., 1., n), np.linspace(0., 1., m), indexing='ij')
-        wide = size*(1.05-.35*age)*np.sin(np.pi*np.clip(t*.86+.1, 0., 1.))**.7
-        curl = .16*size*np.sin(9.*s+k)*t**2
-        r = far*(.25+t*(1.05-.35*age))-.35*wide*s*s*(.4+age)
-        z = size*(.10+.9*age*.7+t*(.45+1.0*age)-.55*t**3*(1.-age))+curl+.22*wide*s*s
-        d, e = np.array([np.cos(a), np.sin(a), 0.]), np.array([-np.sin(a), np.cos(a), 0.])
-        q = at+r[..., None]*d+(s*wide)[..., None]*e+z[..., None]*UP
+        loose = np.clip((age-.45)/.55, 0., 1.)
+        tip = -.25+.75*age+rng.uniform(-.1, .1)
+        polar = np.pi*.95+(tip-np.pi*.95)*t
+        polar = polar+loose*1.05*t**1.6
+        spread = (1.25-.25*age)*np.sin(np.pi*np.clip(t*.80+.14, 0., 1.))**.6
+        round_ = a+s*spread/np.maximum(np.sin(np.clip(polar, .35, 2.8)), .45)*.8
+        ruffle = (.03+.10*loose)*np.sin(8.*s+2.*k+3.*t)*t*(.3+s*s)+.05*rng.normal()*s
+        r = size*(.70+.22*age+loose*.55*t**2+ruffle)
+        side = np.stack([np.cos(round_), np.sin(round_), 0.*s], -1)
+        q = centre+r[..., None]*(np.sin(polar)[..., None]*side+np.cos(polar)[..., None]*UP)
+        q[..., 2] = np.maximum(q[..., 2], at[2]+.004+.01*rng.random())
         normal = unit(np.cross(np.gradient(q, axis=0), np.gradient(q, axis=1)))
-        vein = np.exp(-(s/.12)**2)
-        tone = np.array([.085, .135, .062])*(1.+.55*age)+vein[..., None]*np.array([.14, .15, .085])
-        tone = tone*np.exp(rng.normal(0., .08, s.shape))[..., None]
-        i, j = np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij')
-        w = (i*m+j).ravel()
-        f = np.concatenate([np.stack([w, w+m, w+m+1], 1), np.stack([w, w+m+1, w+1], 1)])
-        for side in (1., -1.):
-            mesh.add(q+normal*side*.0006, normal*side, np.stack([s, t], -1)*.05, tone, 'plain',
-                     f if side > 0. else f[:, ::-1], .55)
+        normal *= np.sign(((q-centre)*normal).sum(-1).mean())
+        vein = np.exp(-(s/.07)**2)+.55*np.exp(-((abs(s)*1.6-(t*3.) % 1.)/.10)**2)*(abs(s) > .05)
+        tone = np.array([.20, .25, .105])*(1.-.0*age)+(np.array([.075, .125, .060])-np.array([.20, .25, .105]))*age
+        tone = tone+np.clip(vein*(1.-.5*t), 0., 1.)[..., None]*np.array([.10, .11, .065])
+        tone = tone*np.exp(rng.normal(0., .05, s.shape))[..., None]
+        for way in (1., -1.):
+            mesh.add(q+normal*way*.0006, normal*way, np.stack([s, t], -1)*.05, tone*(1. if way > 0. else 1.15),
+                     'plain', f, .6)
 
 
 def loaf(mesh, at, rng, size, tone):
@@ -395,53 +406,113 @@ def baskets(mesh, rng):
 
 def meat(mesh, rng):
     """Joints on the bare board, with a block, a knife and hooks above."""
-    red, fat = np.array([.23, .040, .032]), np.array([.60, .47, .36])
+    red, fat = np.array([.150, .034, .026]), np.array([.47, .37, .255])
     rail = np.array([[-1.15, .44, 1.92], [1.15, .44, 1.92]])
     kit.rods(mesh, rail[:1], rail[1:], .022, OAK, 'bark', 9, rng=rng)
-    for x, long, r in ((-.86, .62, .115), (-.42, .70, .125), (.16, .56, .10), (.62, .66, .12), (.98, .5, .09)):
-        side(mesh, np.array([x, .44, 1.86]), long, r, rng, red, fat)
+    for x, long, r in ((-.88, .58, .11), (.16, .62, .12), (.98, .5, .095)):
+        leg(mesh, np.array([x, .44, 1.86]), long, r, rng, red, fat)
+    for x, long, r in ((-.42, .72, .17), (.60, .66, .155)):
+        flank(mesh, np.array([x, .44, 1.86]), long, r, rng, red, fat)
     for x, y, r in ((-.85, -.05, .10), (-.52, .02, .085), (-.2, -.1, .095), (.05, .08, .075), (.82, .0, .1)):
         joint(mesh, np.array([x, y, TOP]), r, rng, red, fat)
     kit.boxes(mesh, [[.44, -.02, TOP+.05]], [.19, .17, .05], OAK*[1.3, 1.1, .95], rng, bevel=.012, kind='endgrain')
     kit.boxes(mesh, [[.44, -.05, TOP+.104]], [.13, .026, .0018], [.16, .155, .15], rng, bevel=.0008, kind='iron',
               rough=.4)
     kit.rods(mesh, [[.31, -.045, TOP+.106]], [[.19, -.03, TOP+.112]], .013, OAK*.8, 'timber', 8)
-    # blood has run into the wood
-    kit.flat(mesh, [[x, y, TOP+.0035] for x, y in ((-.98, -.2), (-.4, -.26), (.1, -.22), (.15, .1), (-.5, .16),
-                                                    (-1., .1))], [.075, .026, .018], 'timber', .5)
 
 
-def side(mesh, at, long, r, rng, red, fat):
-    """A side or a leg that hangs from its hook."""
-    n, m = 18, 17
-    a = np.linspace(0., 2*np.pi, m)
-    t = np.linspace(0., 1., n)
-    wide = r*np.interp(t, [0., .06, .2, .5, .78, .93, 1.], [.16, .26, .42, .92, 1.05, .72, .06])
-    turn = rng.uniform(0., 6.)
-    ribs = 1.+.035*np.sin(t[:, None]*46.)*np.clip(np.cos(a-turn), 0., 1.)
-    p = np.stack([wide[:, None]*np.cos(a)*ribs, .62*wide[:, None]*np.sin(a)*ribs,
-                  np.repeat(-.10-long*t[:, None], m, 1)], -1)
-    q = at+p
-    normal = unit(np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0)))
-    normal = normal*np.sign((normal*(q-at-p.mean(1, keepdims=True))).sum(-1, keepdims=True)+1e-9)
-    mark = np.clip(.5+.9*np.sin(2.*a[None]+turn+3.*t[:, None])+.5*np.sin(9.*t[:, None]+5.*a[None]), 0., 1.)
-    tone = red*mark[..., None]+fat*(1.-mark[..., None])
-    tone = tone*np.exp(rng.normal(0., .10, mark.shape))[..., None]
+def flesh(mesh, q, normal, mark, red, fat, rng, uv, closed=False):
+    """A skin of meat over a grid of points. mark is one where it is red."""
+    n, m = mark.shape
+    mark = np.clip(mark+rng.normal(0., .05, mark.shape), 0., 1.)[..., None]
+    tone = (red*mark+fat*(1.-mark))*np.exp(rng.normal(0., .06, (n, m)))[..., None]
     i, j = np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij')
     w = (i*m+j).ravel()
-    mesh.add(q, normal, np.stack([np.repeat(a[None], n, 0)*r, np.repeat(t[:, None]*long, m, 1)], -1), tone, 'plain',
-             np.concatenate([np.stack([w, w+m+1, w+1], 1), np.stack([w, w+m, w+m+1], 1)])[:, ::-1], .42)
+    mesh.add(q, normal, uv, tone, 'plain',
+             np.concatenate([np.stack([w, w+m+1, w+1], 1), np.stack([w, w+m, w+m+1], 1)])[:, ::-1], .5)
+
+
+def hook(mesh, at):
     h = np.linspace(0., 1., 9)
-    hook = at+np.stack([.02*np.sin(h*6.), 0.*h, .05-.17*h], 1)
-    kit.rods(mesh, hook[:-1], hook[1:], .0045, street.IRON, 'iron', 6, .5)
+    p = at+np.stack([.02*np.sin(h*6.), 0.*h, .05-.17*h], 1)
+    kit.rods(mesh, p[:-1], p[1:], .0045, street.IRON, 'iron', 6, .5)
+
+
+def leg(mesh, at, long, r, rng, red, fat):
+    """A leg that hangs by its shank."""
+    n, m = 30, 33
+    a = np.linspace(0., 2*np.pi, m)
+    t = np.linspace(0., 1., n)[:, None]
+    wide = r*np.interp(t, [0., .05, .16, .28, .42, .60, .78, .92, .98, 1.],
+                       [.20, .24, .22, .36, .62, .90, 1., .86, .55, .03])
+    turn = rng.uniform(0., 6.)
+    bulge = 1.+.10*np.cos(a-turn)*np.sin(np.pi*t)+.05*np.sin(2.*a+4.*t+turn)
+    p = np.stack([wide*np.cos(a)*bulge, .72*wide*np.sin(a)*bulge, np.repeat(-.10-long*t, m, 1)], -1)
+    p[..., 0] += .16*r*np.sin(np.pi*t)*np.cos(turn)
+    q = at+p
+    normal = unit(np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0)))
+    normal *= np.sign((normal*(p*[1., 1., 0.])).sum(-1).mean())
+    look = np.stack([a[None]*r*1.2+0.*t, np.repeat(t*long*.45, m, 1), 0.*(a+t)+turn], -1).reshape(-1, 3)
+    grain = noise(look, .075, 91).reshape(n, m)*.7+noise(look*[1., 2.2, 1.], .022, 92).reshape(n, m)*.3
+    lean = smooth((grain-.46+.20*np.cos(a-turn)*(t > .3))/.14)
+    lean = np.where(t > .95, 1., lean*smooth((t-.16)/.1))
+    flesh(mesh, q, normal, lean, red, fat, rng, np.stack([np.repeat(a[None], n, 0)*r, np.repeat(t*long, m, 1)], -1))
+    kit.turned(mesh, q[0].mean(0)-UP*.004, [(.0, .0), (.022, .004), (.026, .016), (.014, .028), (0., .03)],
+               [.55, .48, .37], 'plain', 10, .5)
+    hook(mesh, at)
+
+
+def flank(mesh, at, long, wide, rng, red, fat):
+    """A side split along the back, its ribs to the buyers."""
+    n, m = 104, 21
+    t, s = np.linspace(0., 1., n)[:, None], np.linspace(-1., 1., m)
+    reach = wide*np.interp(t, [0., .08, .25, .7, .92, 1.], [.35, .62, .85, 1., .92, .55])
+    waves = .012*np.sin(3.*s+rng.uniform(0., 6.))
+    bones = np.cos(2.*np.pi*(t*long+.05*s*s)/.046)
+    inside = (t > .12) & (t < .80)
+    x = reach*s+.02*np.sin(4.*t+rng.uniform(0., 6.))
+    y = -.10*wide/.17*(1.-s*s)*np.sin(np.pi*np.clip(t*1.1, 0., 1.))+waves
+    z = np.repeat(-.10-long*t, m, 1)+.03*s
+    for face in (-1., 1.):
+        off = .017*face*np.sqrt(np.clip(1.02-s*s, 0., 1.))
+        relief = .004*bones*inside*(abs(s) < .82) if face < 0. else 0.
+        q = at+np.stack([x, -y+off+face*relief, z], -1)
+        normal = unit(np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0)))
+        normal *= np.sign(normal[..., 1].mean())*face
+        look = np.stack([x, z*.5, 0.*z+at[0]+face], -1).reshape(-1, 3)
+        grain = noise(look, .06, 93).reshape(n, m)
+        between = smooth((.45-bones)/.7)*inside*(abs(s) < .85)
+        mark = np.where(inside & (abs(s) < .85), .12+.80*between, smooth((grain-.40)/.2)*.9)
+        if face > 0.:
+            mark = .75*smooth((grain-.52)/.16)
+        i, j = np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij')
+        w = (i*m+j).ravel()
+        f = np.concatenate([np.stack([w, w+m+1, w+1], 1), np.stack([w, w+m, w+m+1], 1)])
+        tone = red*mark[..., None]+fat*(1.-mark[..., None])
+        tone = tone*np.exp(rng.normal(0., .07, mark.shape))[..., None]
+        mesh.add(q, normal, np.stack([x, z], -1), tone, 'plain', f, .5)
+    hook(mesh, at)
 
 
 def joint(mesh, at, r, rng, red, fat):
-    """A piece cut from it, with the bone in its face."""
-    line = [(.0, 0.), (.82, .02), (1., .30), (.98, .72), (.80, .98), (0., 1.)]
-    kit.turned(mesh, at, np.array(line)*r, fat, 'plain', 16, .45, rng.uniform(0., 6.), soft=True, wobble=.14,
-               tone=lambda s: red if s in (4, 1) else fat*.9)
-    kit.turned(mesh, at+UP*r*.985, [(.24*r, .012), (0., .014)], [.66, .58, .46], 'plain', 12, .5)
+    """A piece cut from it, the bone in its face."""
+    m = 26
+    a = np.linspace(0., 2*np.pi, m)
+    turn = rng.uniform(0., 6., 3)
+    shape = 1.+.17*np.cos(a-turn[0])+.10*np.cos(2.*a-turn[1])+.05*np.cos(3.*a-turn[2])
+    out = np.array([.86, 1., 1.03, 1., .95, .90, .86, .55, .25, .02])[:, None]*r*shape
+    up = np.array([0., .10, .32, .56, .70, .76, .775, .785, .79, .79])[:, None]*r*(1.+.16*np.cos(a-turn[1]))
+    q = at+np.stack([out*np.cos(a), .8*out*np.sin(a), up], -1)
+    normal = unit(np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0)))
+    normal *= np.sign((normal*(q-at-UP*.3*r)).sum(-1).mean())
+    look = q.reshape(-1, 3)
+    grain = noise(look, .035, 94).reshape(q.shape[:2])
+    mark = np.repeat(np.array([.6, .3, .15, .1, .05, .1, .95, 1., 1., 1.])[:, None], m, 1)
+    mark = np.where(mark > .8, 1.-.75*smooth((grain-.60)/.08), smooth((grain-.55+mark*.4)/.2))
+    flesh(mesh, q, normal, mark, red, fat, rng, np.stack([a*r+0.*out, up], -1))
+    bone = at+np.array([.25*r*np.cos(turn[0]), .2*r*np.sin(turn[0]), .755*r])
+    kit.turned(mesh, bone, [(.19*r, 0.), (.17*r, .05*r), (.10*r, .055*r), (0., .045*r)], [.58, .51, .40], 'plain', 12,
+               .5)
 
 
 def candles(mesh, rng):

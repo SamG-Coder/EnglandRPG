@@ -559,7 +559,7 @@ class House:
 
 
 TILE = .163
-FIRED = np.array([.300, .128, .070])
+FIRED = np.array([.325, .134, .067])
 
 
 def wall_of_a_room(tall):
@@ -640,9 +640,9 @@ def tiling(count, courses, rng, old=0., brown=False, sooty=False):
     a[slipped] -= rng.uniform(.012, .035, slipped.sum())
     yaw = rng.normal(0., .013, k)
     lift = thick*2.4+np.abs(rng.normal(0., .0046, k))
-    tone = kit.paint(FIRED*[.80, .92, .98] if brown else FIRED, rng, k, .21, .09)
+    tone = kit.paint(FIRED*[.80, .92, .98] if brown else FIRED, rng, k, .22, .12)
     bleak = np.clip(old+rng.normal(0., .16, k), 0., .8)[:, None]
-    tone = tone*(1.-bleak)+bleak*np.array([.165, .145, .105])
+    tone = tone*(1.-bleak)+bleak*np.array([.170, .138, .098])
     flame = rng.random(k) < .05
     tone[flame] = tone[flame]*[.55, .5, .55]
     if sooty:

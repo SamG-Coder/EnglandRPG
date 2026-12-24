@@ -43,6 +43,8 @@ class Mesh:
         out = np.empty((len(p), 14), 'f4')
         out[:, :3] = p
         out[:, 3:6] = np.asarray(n, float).reshape(-1, 3)
+        # the tip of a round thing has no side
+        out[np.linalg.norm(out[:, 3:6], axis=1) < .5, 3:6] = UP
         out[:, 6:9] = np.asarray(rgb, float).reshape(-1, 3)
         out[:, 9] = rough if np.isscalar(rough) else np.asarray(rough).reshape(-1)
         out[:, 10:12] = np.asarray(uv, float).reshape(-1, 2)
