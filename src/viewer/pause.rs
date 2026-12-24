@@ -44,7 +44,11 @@ enum Delivery {
 
 pub(super) struct Pause {
     pub(super) active: Preferences,
-    automatic_presentation: bool,
+    /// His profile as it is written, also with what he has left open.
+    said: Preferences,
+    /// What this start has made of it, with this card, these libraries and
+    /// the words on the line.
+    given: crate::nvidia::Nvidia,
     edit: Preferences,
     page: Option<Page>,
     delivery: Delivery,
@@ -74,10 +78,11 @@ impl Pause {
         o: &Options,
     ) -> Result<()> {
         o.nvidia.check_window(caps)?;
-        if self.automatic_presentation {
+        if self.said.automatic.presentation {
             self.active.nvidia.presentation = o
                 .nvidia
                 .presentation(crate::nvidia::Presentation::recommended(caps))?;
+            self.given.presentation = self.active.nvidia.presentation;
         }
         self.resolve_presentation(caps, false)?;
         ensure!(
@@ -91,7 +96,12 @@ impl Pause {
         caps: crate::nvidia::Capabilities,
         explicit: bool,
     ) -> Result<()> {
-        let active = self.active.nvidia.presentation.resolve(caps, explicit)?;
+        let old = self.active.nvidia.presentation;
+        let active = old.resolve(caps, explicit)?;
+        if self.given.presentation == old {
+            // It was the card that changed this, and not he.
+            self.given.presentation = active;
+        }
         self.active.nvidia.presentation = active;
         self.edit.nvidia.presentation = active;
         Ok(())
@@ -119,19 +129,22 @@ impl Pause {
 
     pub(super) fn new(o: &Options, village: bool) -> Self {
         // A check of the generated pictures looks at his own profile too.
-        let is_his = village && o.review_live.is_none() && o.smoke == 0;
+        let is_his = (village || o.menu.is_some()) && o.review_live.is_none() && o.smoke == 0;
         let can_save = is_his && o.check_generation.is_none();
-        let mut automatic_presentation = o.smoke == 0 && o.review_live.is_none();
-        let mut active = Preferences::new(
+        let mut said = Preferences::new(
             o.width,
             o.height,
             o.fullscreen,
             o.upscaler.unwrap_or_default(),
         );
+        said.automatic.presentation = o.smoke == 0 && o.review_live.is_none();
+        said.automatic.neural = is_his;
+        let mut active = said;
         if is_his {
-            match Preferences::load() {
-                Ok(Some((saved, selected))) => {
-                    automatic_presentation = !selected;
+            // The start menu has read them already, and shown them to him.
+            match o.menu.map_or_else(Preferences::load, |menu| Ok(Some(menu))) {
+                Ok(Some(saved)) => {
+                    said = saved;
                     active = Self::chosen(o, saved);
                 }
                 Err(e) => eprintln!("Ignoring unreadable settings. {e:#}"),
@@ -140,14 +153,12 @@ impl Pause {
         }
         // A local runtime may have been removed since the last save.
         // A new explicit request still goes through the strict loader.
-        if active.nvidia.reconstruction.neural.enabled
-            && !matches!(
+        let neural = &mut active.nvidia.reconstruction.neural.enabled;
+        *neural = (*neural || said.automatic.neural)
+            && matches!(
                 crate::nvidia::runtime::neural_rendering(),
                 crate::nvidia::runtime::Runtime::Signed(_)
-            )
-        {
-            active.nvidia.reconstruction.neural.enabled = false;
-        }
+            );
         // Invalid CLI combinations were already rejected during parsing.
         active.nvidia = o
             .nvidia
@@ -155,7 +166,8 @@ impl Pause {
             .expect("validated NVIDIA preferences");
         Self {
             active,
-            automatic_presentation,
+            said,
+            given: active.nvidia,
             edit: active,
             page: None,
             delivery: Delivery::Waiting,
@@ -210,15 +222,38 @@ impl Pause {
         self.page = Some(page);
         self.feedback = Feedback::None;
     }
+    /// What goes into his profile. Frame Generation, Reflex and Neural
+    /// Rendering keep the words that stand there until he changes them, even
+    /// if this start could not do what they say or was told otherwise.
+    fn kept(&self) -> Preferences {
+        let (said, given) = (&self.said, &self.given);
+        let mut kept = self.active;
+        kept.automatic = said.automatic;
+        if kept.nvidia.presentation == given.presentation {
+            kept.nvidia.presentation = said.nvidia.presentation;
+        } else {
+            kept.automatic.presentation = false;
+        }
+        let neural = &mut kept.nvidia.reconstruction.neural.enabled;
+        if *neural == given.reconstruction.neural.enabled {
+            *neural = said.nvidia.reconstruction.neural.enabled;
+        } else {
+            kept.automatic.neural = false;
+        }
+        kept
+    }
+
     fn commit(&mut self) {
         self.trial = None;
         self.set_page(Page::Options);
+        let kept = self.kept();
         if self.can_save
-            && let Err(e) = self.active.save()
+            && let Err(e) = kept.save()
         {
             self.feedback = Feedback::SaveFailed;
             eprintln!("Settings are active for this session only. {e:#}");
         } else {
+            (self.said, self.given) = (kept, self.active.nvidia);
             self.feedback = if self.can_save {
                 Feedback::Saved
             } else {
@@ -798,6 +833,66 @@ mod tests {
         let mut again = named;
         again.nvidia.reconstruction.neural.enabled = true;
         assert_eq!(again, sized);
+    }
+
+    #[test]
+    fn what_he_does_not_change_keeps_its_words_in_the_profile() {
+        use crate::nvidia::{Capabilities, Generation, Presentation, Reflex};
+        let caps = Capabilities {
+            reflex: true,
+            max_multiplier: 6,
+            ..Default::default()
+        };
+        let most = Presentation::recommended(caps);
+        let start = |menu: Preferences, caps| {
+            let mut o = Options::parse(["room".to_owned()].into_iter()).unwrap();
+            (o.menu, o.restore_display) = (Some(menu), true);
+            let mut pause = Pause::new(&o, false);
+            pause.start_presentation(caps, &o).unwrap();
+            pause
+        };
+
+        // Somebody new gets the most, and it stays open while he only
+        // changes the volume.
+        let fresh = Preferences::new(1920, 1080, true, Default::default());
+        let mut pause = start(fresh, caps);
+        assert_eq!(pause.active.nvidia.presentation, most);
+        pause.active.audio.master = 40;
+        assert_eq!(pause.kept().automatic, fresh.automatic);
+        assert_eq!(pause.kept().nvidia, fresh.nvidia);
+        assert_eq!(pause.kept().audio.master, 40);
+
+        // His own choice outlives a start without the libraries for it.
+        let mut his = fresh;
+        his.automatic = Default::default();
+        his.nvidia.presentation = most;
+        his.nvidia.reconstruction.neural.enabled = true;
+        let mut pause = start(his, Capabilities::default());
+        assert_eq!(pause.active.nvidia.presentation, Presentation::default());
+        pause.active.sensitivity = 60;
+        assert_eq!(pause.kept().nvidia, his.nvidia);
+
+        // What he changes himself is what he has chosen from then on.
+        let mut pause = start(fresh, caps);
+        pause.active.nvidia.presentation.generation = Generation::X2;
+        pause.active.nvidia.reconstruction.neural.enabled ^= true;
+        let kept = pause.kept();
+        assert_eq!(kept.automatic, Default::default());
+        assert_eq!(kept.nvidia, pause.active.nvidia);
+        assert_eq!(kept.nvidia.presentation.reflex, Reflex::On);
+    }
+
+    #[test]
+    fn a_first_start_from_the_menu_takes_what_the_menu_shows() {
+        let mut o = Options::parse(["room".to_owned()].into_iter()).unwrap();
+        o.restore_display = true;
+        o.menu = Some(Preferences::new(1920, 1080, true, Default::default()));
+        // Not only in the village, but in the room for fights as well.
+        for village in [false, true] {
+            let now = Pause::new(&o, village).active;
+            assert_eq!([now.width, now.height], [1920, 1080]);
+            assert!(now.fullscreen);
+        }
     }
 
     #[test]

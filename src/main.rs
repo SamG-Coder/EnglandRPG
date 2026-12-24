@@ -172,6 +172,8 @@ struct Options {
     upscaler: Option<upscaler::Upscaler>,
     nvidia: nvidia::Overrides,
     restore_display: bool,
+    /// What the start menu shows, for a game that begins there.
+    menu: Option<viewer::preferences::Preferences>,
     fullscreen: bool,
 }
 
@@ -224,6 +226,7 @@ impl Options {
             upscaler: None,
             nvidia: nvidia::Overrides::default(),
             restore_display: false,
+            menu: None,
             fullscreen: false,
             settings: Settings {
                 dlss: dlss::Mode::REFERENCE,

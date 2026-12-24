@@ -21,7 +21,21 @@ struct Settings {
     // was not a user's choice. Honor all explicit saves from this build.
     #[serde(default)]
     presentation_selected: bool,
+    // Neural Rendering runs wherever its library is there. Earlier builds do
+    // not know this line, so it only stands where it says something.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    neural_automatic: bool,
     video: Preferences,
+}
+
+/// What the computer decides for him, because he has not chosen it himself.
+/// It stays so until he changes that very thing.
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct Automatic {
+    /// The most Frame Generation that the card can do, and Reflex.
+    pub presentation: bool,
+    /// Neural Rendering, wherever its library is there.
+    pub neural: bool,
 }
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -44,6 +58,8 @@ pub(crate) struct Preferences {
     pub invert_y: bool,
     #[serde(default)]
     pub audio: crate::sound::Levels,
+    #[serde(skip)]
+    pub automatic: Automatic,
 }
 
 // A settings file may come from a build with different upscaler support.
@@ -75,6 +91,7 @@ fn settings_path() -> Result<PathBuf> {
 }
 
 impl Preferences {
+    /// For somebody who has not chosen anything yet.
     pub(crate) const fn new(width: u32, height: u32, fullscreen: bool, upscaler: Upscaler) -> Self {
         Self {
             width,
@@ -85,12 +102,16 @@ impl Preferences {
             sensitivity: default_sensitivity(),
             invert_y: false,
             audio: crate::sound::Levels::FULL,
+            automatic: Automatic {
+                presentation: true,
+                neural: true,
+            },
         }
     }
 
-    pub(crate) fn load() -> Result<Option<(Self, bool)>> {
+    pub(crate) fn load() -> Result<Option<Self>> {
         let path = settings_path()?;
-        Self::read_profile(&path).with_context(|| format!("load {}", path.display()))
+        Self::read(&path).with_context(|| format!("load {}", path.display()))
     }
 
     pub(crate) fn save(self) -> Result<()> {
@@ -125,12 +146,7 @@ impl Preferences {
         self.nvidia.presentation.validate()
     }
 
-    #[cfg(test)]
     fn read(path: &Path) -> Result<Option<Self>> {
-        Ok(Self::read_profile(path)?.map(|(video, _)| video))
-    }
-
-    fn read_profile(path: &Path) -> Result<Option<(Self, bool)>> {
         let file = match File::open(path) {
             Ok(file) => file,
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
@@ -141,22 +157,32 @@ impl Preferences {
         ensure!(data.len() as u64 <= MAX_BYTES, "settings file too large");
         let Settings {
             version,
-            video,
+            mut video,
             presentation_selected,
+            neural_automatic,
         } = serde_json::from_slice(&data)?;
         ensure!(version == VERSION, "unsupported settings version {version}");
         video.validate()?;
         let selected = presentation_selected || video.nvidia.presentation != Default::default();
-        Ok(Some((video, selected)))
+        video.automatic = Automatic {
+            presentation: !selected,
+            neural: neural_automatic,
+        };
+        Ok(Some(video))
     }
 
     fn write(mut self, path: &Path) -> Result<()> {
         self.validate()?;
         // Debug views are for this session only. Always reopen on the scene.
         self.nvidia.reconstruction.neural.layers.view = crate::nvidia::layers::View::Beauty;
+        if self.automatic.presentation {
+            // Anything else in its place would be a choice.
+            self.nvidia.presentation = Default::default();
+        }
         let mut data = serde_json::to_vec_pretty(&Settings {
             version: VERSION,
-            presentation_selected: true,
+            presentation_selected: !self.automatic.presentation,
+            neural_automatic: self.automatic.neural,
             video: self,
         })?;
         data.push(b'\n');
@@ -188,7 +214,14 @@ mod tests {
     use super::*;
     use Upscaler::Dlss;
 
-    const WINDOW: Preferences = Preferences::new(1920, 1080, false, Dlss);
+    /// He has chosen everything himself.
+    const WINDOW: Preferences = Preferences {
+        automatic: Automatic {
+            presentation: false,
+            neural: false,
+        },
+        ..Preferences::new(1920, 1080, false, Dlss)
+    };
 
     fn with_settings(test: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
         let dir = env::temp_dir().join(format!(
@@ -269,29 +302,53 @@ mod tests {
         })
     }
 
+    /// A profile from before there was Frame Generation.
+    const OLD: Preferences = Preferences {
+        automatic: Automatic {
+            presentation: true,
+            neural: false,
+        },
+        ..WINDOW
+    };
+
     #[test]
     fn old_placeholder_and_saved_off_have_distinct_meanings() -> Result<()> {
         with_settings(|path| {
             let mut profile = serde_json::json!({ "version": VERSION, "video": WINDOW });
             fs::write(path, serde_json::to_vec(&profile)?)?;
-            assert_eq!(Preferences::read_profile(path)?, Some((WINDOW, false)));
+            assert_eq!(Preferences::read(path)?, Some(OLD));
             let mut manual = WINDOW;
             manual.nvidia.presentation.reflex = crate::nvidia::Reflex::On;
             profile["video"] = serde_json::to_value(manual)?;
             fs::write(path, serde_json::to_vec(&profile)?)?;
-            assert_eq!(Preferences::read_profile(path)?, Some((manual, true)));
+            assert_eq!(Preferences::read(path)?, Some(manual));
             WINDOW.write(path)?;
-            assert_eq!(Preferences::read_profile(path)?, Some((WINDOW, true)));
+            assert_eq!(Preferences::read(path)?, Some(WINDOW));
             Ok(())
         })
     }
+
+    #[test]
+    fn what_he_has_not_chosen_stays_open_when_something_else_is_saved() -> Result<()> {
+        with_settings(|path| {
+            let mut fresh = Preferences::new(2560, 1440, true, Dlss);
+            fresh.audio.master = 35;
+            fresh.write(path)?;
+            assert_eq!(Preferences::read(path)?, Some(fresh));
+            // Earlier builds read a profile in which he has chosen as before.
+            WINDOW.write(path)?;
+            assert!(!fs::read_to_string(path)?.contains("automatic"));
+            Ok(())
+        })
+    }
+
     #[test]
     fn old_profiles_keep_the_original_camera_until_an_explicit_save() -> Result<()> {
         with_settings(|path| {
             let old = br#"{"version":1,"video":{"width":1920,"height":1080,"fullscreen":false,"reconstruction":"dlss"}}"#;
             fs::write(path, old)?;
             let loaded = Preferences::read(path)?.unwrap();
-            assert_eq!(loaded, WINDOW);
+            assert_eq!(loaded, OLD);
             assert_eq!(loaded.sensitivity, 100);
             assert!(!loaded.invert_y);
             assert_eq!(fs::read(path)?, old);
@@ -325,6 +382,7 @@ mod tests {
                     sensitivity: 145,
                     invert_y: true,
                     audio: Default::default(),
+                    automatic: OLD.automatic,
                 }
             );
             assert_eq!(fs::read(path)?, original);
@@ -365,6 +423,7 @@ mod tests {
                     serde_json::to_vec(&Settings {
                         version: VERSION,
                         presentation_selected: true,
+                        neural_automatic: false,
                         video,
                     })?,
                 )?;
@@ -381,6 +440,7 @@ mod tests {
             let valid = serde_json::to_string(&Settings {
                 version: 1,
                 presentation_selected: true,
+                neural_automatic: false,
                 video: WINDOW,
             })?;
             for bad in [

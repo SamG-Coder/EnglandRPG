@@ -267,6 +267,7 @@ impl Pages {
                     ScaleMode::Dlaa => "DLAA",
                 };
                 let frames = match n.presentation.generation {
+                    _ if p.automatic.presentation => "Automatic".to_owned(),
                     Generation::Off => "Off".to_owned(),
                     Generation::Dynamic => "Dynamic".to_owned(),
                     more => format!("{}x", more as u32),
@@ -377,8 +378,20 @@ impl Pages {
             Setting::Generation => {
                 use Generation::*;
                 let it = &mut n.presentation;
-                it.generation = next(&[Off, X2, X3, X4, X5, X6], it.generation, by);
-                if it.generation != Off {
+                let open = &mut p.automatic.presentation;
+                let all = [None, Some(Off)].into_iter();
+                let all: Vec<_> = all.chain([X2, X3, X4, X5, X6].map(Some)).collect();
+                let now = (!*open).then_some(it.generation);
+                let Some(chosen) = next(&all, now, by) else {
+                    (*it, *open) = (Default::default(), true);
+                    return;
+                };
+                if std::mem::take(open) {
+                    // It was on as well, and he does not turn that off here.
+                    it.reflex = Reflex::On;
+                }
+                it.generation = chosen;
+                if chosen != Off {
                     it.vsync = false;
                     if it.reflex == Reflex::Off {
                         it.reflex = Reflex::On;
@@ -487,10 +500,12 @@ impl App {
         if args.first().is_some_and(|a| a == "--showroom") {
             args = crate::showroom(args);
         }
+        let settings = self.pages.settings;
         let read = move || {
             let mut o = Options::parse(args.into_iter())?;
-            // The display is as he saved it.
+            // The display and all else are as he sees them in the menu.
             o.restore_display = true;
+            o.menu = Some(settings);
             crate::load_mark("options");
             let scene = crate::read_scene(&o)?;
             Ok((o, scene))
@@ -770,7 +785,7 @@ pub fn run(play: Play) -> Result<()> {
     env::set_current_dir(&play.folder).context("the folder of the game")?;
     #[cfg(windows)]
     screen::never_ghost();
-    let settings = Preferences::load().ok().flatten().map(|(it, _)| it);
+    let settings = Preferences::load().ok().flatten();
     let settings =
         settings.unwrap_or_else(|| Preferences::new(1920, 1080, true, Default::default()));
     let pace = fs::read(folder.join("loading.json")).ok();
@@ -998,6 +1013,33 @@ mod tests {
                 ));
             }
         }
+    }
+
+    #[test]
+    fn frame_generation_stays_open_until_its_own_line_is_changed() {
+        let mut it = pages();
+        it.open(Page::Settings);
+        let frames = |it: &Pages| {
+            let lines = it.lines().into_iter();
+            let mut lines = lines.filter(|(act, _)| *act == Act::Change(Setting::Generation));
+            lines.next().unwrap().1.value
+        };
+        let open = it.settings.automatic;
+        assert!(open.presentation && open.neural);
+        for setting in [Setting::Volume, Setting::Size, Setting::Quality] {
+            it.change(setting, 1);
+        }
+        assert_eq!(it.settings.automatic, open);
+        assert_eq!(frames(&it), "Automatic");
+        // His own choice says nothing about Neural Rendering.
+        it.change(Setting::Generation, -1);
+        assert_eq!(frames(&it), "6x");
+        assert!(!it.settings.automatic.presentation && it.settings.automatic.neural);
+        it.change(Setting::Generation, 1);
+        assert_eq!(it.settings.automatic, open);
+        it.change(Setting::Generation, 1);
+        assert_eq!(frames(&it), "Off");
+        assert_eq!(it.settings.nvidia.presentation.reflex, Reflex::On);
     }
 
     /// Every line is under the pointer where it is drawn. TITLE_PICTURES
