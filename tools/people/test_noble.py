@@ -102,7 +102,7 @@ class Rank(unittest.TestCase):
         self.assertEqual(len(v), len(chart))
         self.assertEqual(len(v) // 5 * 3, len(faces))
         root = np.stack((5.0 * chart[:, 1], np.full(len(chart), 6.0), 5.0 * chart[:, 0]), -1)
-        self.assertLess(length(v[:, :3] * 1000.0 - root).max(), 1.3 * fur.LONG)
+        self.assertLess(length(v[:, :3] * 1000.0 - root).max(), 1.3 * fur.LONGER * fur.LONG)
         # They grow away from the wool, and thin out as they were told to.
         self.assertGreater((v[4::5, 1] * 1000.0).min(), 5.9)
         self.assertGreater((chart[:, 0] < 30.0).sum(), 2.0 * (chart[:, 0] >= 30.0).sum())

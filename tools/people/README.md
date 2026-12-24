@@ -177,6 +177,22 @@ python tools/people/prepare.py $export out/people/base --walk --age 28 --wear ho
 python tools/people/attire.py out/people/base out/people/noble --wear parted-hose pointed-shoes cotehardie hip-belt dagged-hood mantle
 ```
 
+### People of a market
+
+These pieces dress the men of York. They go with `hose` and `boots`, or without both for a man with bare legs and feet.
+
+| Man | Pieces |
+|---|---|
+| Merchant | `gown girdle purse felt-hat`, a gown to the calf over a shirt, with fur at its edges and silver buttons |
+| Craftsman | `green-cote linen-apron coif`, or `leather-apron`. An apron has its own band and takes no girdle |
+| Servant | `parted-cote girdle blue-hood`, a cote of two dyes with a seam down the middle |
+| Poor man | `grey-cote patches linen-girdle` |
+| Grey friar | `habit cord friar-hood`, one wide layer to the ankle without linen |
+
+`robe.py` cuts the gown and the habit, `apron.py` the apron, `sash.py` the linen band and the rope, `mending.py` the patches, and `headwear.py` coif and hats. Coif and hat are stiff, belong to the head and hide the hair below them by a list of their own. They work for women as well: `headwear.coif(folder, body, skin, h)` and `apron.make(folder, outside, motion, waist, low, kind)` know nothing about the garment below.
+
+`hood-up` with any hood leaves it on his head. That is for light forms alone. There the cloth follows the joints, and in the full model the hood would stay behind when he turns his head.
+
 ### New shirts for a finished man
 
 ```powershell
@@ -427,13 +443,21 @@ cargo test --release --locked sample_sewn_panels -- --ignored --nocapture
 
 * What his clothes hide is left out, first by looking out from every face past all the others. Skin and linen under a sleeve go too, because they would come through the cloth as he moves.
 * About 90,000 faces remain from near by and 37,000 from afar, the largest part for the skin. The seams of the maps and of the normals stay.
-* His scalp, beard and brows keep 10,000 strands with six pieces from near by and 3,600 with five from afar, each wider by as much as it stands for. The down on the body goes.
+* His scalp, beard and brows together keep 6,000 strands with five pieces from near by and 2,000 with three from afar, each wider by as much as it stands for. The down on the body goes.
 * The rims of his lids, the white and the iris stay, and from near by the clear front of the eye as well. Without them the eyes look dark.
 * A coat is drawn in under its girdle, which the solver does for the full model. Every corner of a shirt or a coat carries the share that belongs to a sleeve (`"binding": "sewn"`), so that the skirt beside the hand hangs from the hips.
 * A mantle hangs from the shoulders without the single hairs of its fur. The left arm below it is left out, because nothing would keep it from coming through.
 * He neither blinks nor chews, and he has no wounds.
 
 [How many of them fit](../../docs/production/more-people.md#how-many-fit) into one picture.
+
+### A crowd from a few men
+
+```powershell
+python tools/people/crowd.py out/men/light out/men/crowd
+```
+
+`crowd.py` makes several people from each light man in a few seconds. It changes the dyes of his clothes and hair, and cuts his beard or takes it off. Dirt, thread, patches, fur and metal keep their colours, and files that do not change are linked and not copied. `PEOPLE` in the script says who is made from whom. `crowd.json` beside the new folder `crowd` gives for each his folder, his rank, what he can be in York by the names in `assets/life/york-people.json`, and his `body`. Whoever shares a body has the same face, so keep the two apart.
 
 ### Covered strands
 

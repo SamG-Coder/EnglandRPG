@@ -37,28 +37,36 @@ A cloth in the statute is a whole piece, enough for more than one garment. A mar
 
 - **E** On brasses older and richer townsmen wear a long gown and a mantle buttoned on the right shoulder, with a hood. A short sword, the anlace, hangs from a girdle that goes level round the body. So at King's Somborne about 1380, and Robert de Paris at Hildersham about 1379. Beards are usual, often forked, and the hair is long enough to wave. Thomas de Topcliffe in Yorkshire (1391) has his anlace on the right. (2, 9)
 - **E** Hampsthwaite, in the West Riding, has a man of about 1350 with a pouch and an anlace on a level belt and lappets at the elbow. He is the nearest to our place and time. (2, p. 199)
+- **E** Chaucer's Merchant, written about twenty years later, has a forked beard, a hat of Flemish beaver, cloth in more than one colour and well fastened boots. His five craftsmen of a guild have fresh clothes and silver, not brass, on their knives, girdles and pouches. (10)
 - **R** A gown to the calf in murrey or green, a mantle on the right shoulder, a felt or beaver hat or a hood, a girdle with silver at the buckle, and lamb or fox at the edges. He is broader than the lord and older. Under the law of 1363 he would have needed £500 for his girdle.
+- **R** Ours wears a murrey gown to the calf over a linen shirt, with a strip of coney three fingers wide at the hem and narrower ones at wrists and neck, and small silver buttons down to the belt. The hat is of dark felt with the brim turned up all round. He has a girdle and a purse and no mantle, because he stands in a market in September. His beard is full and not forked.
 
 ## The churchman
 
 - **E** Clerks in the higher orders were told by their church, not by Parliament, what to wear (1, c. 13).
 - **R** A priest in the lane wears a long closed gown of dark plain wool with a hood, no cut edges and no buttons of metal. His crown is shaved. He wears alb and chasuble only at the altar.
+- **E** The rule of the Franciscans from 1223 gives a brother one tunic with a hood and, if he wants it, one without, a cord and breeches. Shoes are for those who need them. The clothes are to be cheap, and he may mend them with sackcloth. (11) The order had a house in York from about 1230, west of the castle. (12)
+- **R** Ours wears a wide tunic of undyed grey wool down to the ankle and no shirt below it, a hood of the same with a short tail, a rope with three knots and nothing on his feet. His crown is shaved and so is his face. The three knots are common knowledge and later than 1223.
 - **R** The friars went by their colours: grey and barefoot or in sandals with a knotted cord for the Franciscans, a white habit under a black cloak for the Dominicans, white over brown for the Carmelites, black for the Austins. All four orders had houses in York. This is common knowledge and was not looked up again.
 - **Hold** Who served the church of Wharram Percy that month, see [people](people.md). A friar passing through needs no such answer.
 
 ## The craftsman
 
 - **R** A cote to the knee of whole coloured wool, better cut and dyed than that of a villager, with a few buttons of cloth or pewter at the neck. A hood, a purse and a knife on a leather girdle, and an apron at work, of leather for a smith and of linen for a baker. The law wanted no silver on him, so some had it.
+- **R** Ours has a green cote, that is weld over woad, a coif tied below the chin and a linen apron from the waist, held by a band that goes round twice. No picture of a baker or butcher of these years was found that shows his apron. Look for one in the calendars of psalters before calling the cut evidence.
 
 ## The servant in livery
 
 - **E** The bishop's household at Bishop Wilton, half a day away, bought cloth for its servants in 1368 to 1369: sanguine at 2s 2d a yard and a mixed blue at 2s, three yards for each (W1 p. 335 in the [sources](sources.md)). That is a livery of our county and year.
 - **R** All men of one house wear the same colours. A coat to the knee, halved down the middle or in one of the two colours, with the hood in the other. A badge at the breast is **C**.
+- **R** Ours has the two colours of Bishop Wilton, the sanguine on his right and the blue on his left, with a blue hood and grey hose. That the two cloths were worn halved, and which side was which, is **C**. The accounts only say what was bought.
 
 ## The poor man
 
 - **E** Russet and blanket at 12d and a girdle of linen are what the law left him (1, c. 14).
 - **R** A short cote of undyed or russet wool without buttons, worn thin at the elbows and mended with other cloth. Hose that end below the knee or none, and shoes past mending or bare feet. An old hood, or a cap of linen tied below the chin. Dirt lies in the cloth, not on it.
+- **E** A poem of about 1394, *Pierce the Ploughman's Crede*, describes such a man: a coat of coarse cloth, a hood full of holes, shoes patched many times, mittens made of rags. His wife walks barefoot on the ice. (13)
+- **R** Ours has a grey cote with six patches of other wool at both elbows, breast, lap and seat, sewn on with coarse thread, a linen band for a girdle, and bare legs and feet.
 
 ## What tells them apart from ten steps
 
@@ -82,3 +90,7 @@ A cloth in the statute is a whole piece, enough for more than one garment. A mar
 7. London Museum, [pointed shoe, 1375 to 1400](https://www.londonmuseum.org.uk/collections/v/object-311157/shoe/). Seen in the search result.
 8. Victoria and Albert Museum, ["Getting to the point of medieval shoes"](https://www.vam.ac.uk/blog/museum-life/getting-to-the-point-of-medieval-shoes).
 9. J. S. M. Ward, [*Brasses*](https://www.gutenberg.org/ebooks/78728), Cambridge 1912, ch. II.
+10. G. Chaucer, [*The Canterbury Tales*](https://www.gutenberg.org/cache/epub/2383/pg2383-images.html), General Prologue, the portraits of the Merchant and of the five guildsmen. Read through a machine-made summary, and the line numbers were not checked.
+11. [The Rule of the Franciscan Order](https://sourcebooks.web.fordham.edu/source/stfran-rule.asp), 1223, ch. 2, translated by D. Burr. Read through a machine-made summary.
+12. York Historic Environment Record, [MYO2204, Franciscan Friary](https://her.york.gov.uk/Monument/MYO2204). Seen in the search result.
+13. A school page by J. D. Clare, ["Pierce the Ploughman"](https://blog.johndclare.net/KS3/1-2-3.htm), which retells the passage in modern words. The poem itself was not open to us. The ice is known to us only from memory.
