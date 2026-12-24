@@ -102,17 +102,18 @@ fn along<const N: usize, const K: usize>(line: &Round<N, K>, at: f32) -> [Vec3; 
 }
 
 /// A stroke on the breast. It begins as he lies stretched out. The hands go
-/// apart and back, come together under his chin and go ahead again. While they
-/// do that he draws up his heels, turns his feet out and kicks round to both
-/// sides until his legs are shut.
+/// apart and back under the surface with the elbows low, as nobody has taught
+/// him to keep them up. They come together under his chin and go ahead again.
+/// While they do that he draws up his heels, turns his feet out and kicks round
+/// to both sides until his legs are shut.
 #[rustfmt::skip]
 const HANDS: Round<4, 9> = [
     // wrist, elbow, palm, fingers
     (0.00, [[0.530, -0.06, -0.09], [0., 0.9, -0.3], [-0.1, 0.1, -1.], [0., 0.16, 0.]]),
-    (0.09, [[0.515, 0.02, -0.11], [0., 1., -0.05], [-0.3, 0.5, -0.8], [0., 0.16, -0.05]]),
-    (0.20, [[0.37, 0.30, -0.19], [0., 0.9, 0.25], [-0.8, 0.5, -0.4], [0., 0.05, -0.15]]),
-    (0.29, [[0.20, 0.31, -0.29], [-0.1, 0.95, 0.10], [-1., 0., -0.1], [0., -0.1, -0.2]]),
-    (0.37, [[0.15, 0.13, -0.34], [-0.4, 0.9, 0.1], [-0.6, -0.8, 0.1], [0.1, 0., -0.05]]),
+    (0.09, [[0.51, 0.02, -0.15], [0., 1., -0.45], [-0.3, 0.5, -0.8], [0., 0.16, -0.05]]),
+    (0.20, [[0.37, 0.29, -0.26], [0., 0.9, -0.12], [-0.8, 0.5, -0.4], [0., 0.05, -0.15]]),
+    (0.29, [[0.20, 0.30, -0.34], [-0.1, 0.95, -0.10], [-1., 0., -0.1], [0., -0.1, -0.2]]),
+    (0.37, [[0.15, 0.13, -0.36], [-0.4, 0.9, -0.05], [-0.6, -0.8, 0.1], [0.1, 0., -0.05]]),
     (0.45, [[0.21, -0.03, -0.27], [-0.5, 0.8, -0.5], [0., -0.7, -0.6], [0.2, 0.28, 0.]]),
     (0.55, [[0.36, -0.06, -0.17], [-0.2, 0.8, -0.8], [0., -0.4, -0.9], [0.1, 0.30, 0.]]),
     (0.65, [[0.48, -0.07, -0.11], [0., 0.8, -0.6], [-0.1, -0.1, -1.], [0., 0.24, 0.]]),
@@ -132,22 +133,27 @@ const FEET: Round<3, 9> = [
     (0.78, [[-0.83, 0.00, -0.13], [0., 0.15, -1.], [0.70, 0.05, 0.]]),
 ];
 /// Pelvis, chest and head bent forward. Then his eyes over the water, and how
-/// far his shoulders go along with the arms.
+/// far his shoulders go along with the arms. He hollows his back and looks a
+/// little down at the water ahead, so that his neck does not have to bend back
+/// as far as it goes.
 #[rustfmt::skip]
 const TRUNK: Round<2, 7> = [
-    (0.00, [[1.30, 1.12, 0.08], [0.115, 1., 0.]]),
-    (0.15, [[1.28, 1.08, 0.04], [0.115, 0.8, 0.]]),
-    (0.30, [[1.18, 0.93, -0.04], [0.145, 0.4, 0.]]),
-    (0.40, [[1.10, 0.86, -0.05], [0.165, 0.35, 0.]]),
-    (0.52, [[1.14, 0.96, 0.00], [0.145, 0.7, 0.]]),
-    (0.64, [[1.22, 1.08, 0.04], [0.112, 1., 0.]]),
-    (0.80, [[1.29, 1.13, 0.09], [0.105, 1., 0.]]),
+    (0.00, [[1.30, 1.04, 0.20], [0.115, 1., 0.]]),
+    (0.15, [[1.28, 1.02, 0.17], [0.115, 0.8, 0.]]),
+    (0.30, [[1.18, 0.91, 0.08], [0.145, 0.4, 0.]]),
+    (0.40, [[1.10, 0.85, 0.05], [0.165, 0.35, 0.]]),
+    (0.52, [[1.14, 0.93, 0.10], [0.145, 0.7, 0.]]),
+    (0.64, [[1.22, 1.01, 0.16], [0.112, 1., 0.]]),
+    (0.80, [[1.29, 1.05, 0.21], [0.105, 1., 0.]]),
 ];
 
 /// From his eyes down to his hips while he keeps himself up.
 const UPRIGHT: Vec3 = Vec3::new(0.12, 0.26, -0.04);
 /// So far in the water he begins to hold his hands up, and has them up.
 const LIFTS: [f32; 2] = [0.72, 1.02];
+/// His feet keep so far off the bed while they go from under him to behind him
+/// and back. They would drag along it otherwise.
+const CLEARS: f32 = 0.13;
 
 impl Swims {
     fn strokes(&self) -> Shape {
@@ -359,12 +365,12 @@ impl Walk {
             let low = ramp(-0.22, -0.40, up);
             let to = Vec3::new(
                 0.21 - 0.05 * low + 0.45 * swings,
-                0.25 - 0.06 * low + 0.12 * swings.abs(),
+                0.18 - 0.03 * low + 0.12 * swings.abs(),
                 up + 0.05 * swings,
             );
             let hand = [
                 to,
-                Vec3::new(-0.7, 1., -0.35),
+                Vec3::new(-0.5, 0.8, -0.75),
                 Vec3::new(0., -0.25, -1.),
                 Vec3::new(0., 0., 0.05),
             ];
@@ -463,6 +469,59 @@ impl Walk {
             let own = s[by].undo().then(s[n]);
             j[n] = j[by].then(stood[n].between(own, share));
         }
+        let clear = CLEARS * ramp(0., 0.18, share) * (1. - ramp(0.5, 0.85, share));
+        if clear > 0. {
+            for i in 0..2 {
+                self.lifts(j, i, over - how.depth + clear);
+            }
+        }
+    }
+
+    /// This foot is nowhere lower than it would be if it stood at such a height.
+    fn lifts(&self, j: &mut [Rigid; JOINTS], i: usize, height: f32) {
+        let k = limb(i);
+        let leg = Leg::new(side(i), self.stature);
+        let [thigh, shin, foot, toe] = [THIGH, SHIN, FOOT, TOE].map(|n| j[k + n]);
+        let [hip, knee, ankle] = [
+            thigh.point(leg.hip),
+            shin.point(leg.knee),
+            shin.point(leg.ankle),
+        ];
+        // The toes hang below the ankle while the foot is stretched.
+        let at = |y: f32, z: f32| Vec3::new(leg.ankle.x, y, self.sole_z + z);
+        let points = [
+            (foot, leg.ankle),
+            (foot, at(-0.135, 0.036)),
+            (toe, at(-0.2, 0.03)),
+        ];
+        let up = points.map(|(bone, p)| height + p.z - bone.point(p).z);
+        let up = up.into_iter().fold(0., f32::max);
+        if up <= 0. {
+            return;
+        }
+        let way = ankle + up * Vec3::Z - hip;
+        let long = way.length().min(0.999 * (leg.a + leg.b));
+        let axis = way.normalize();
+        let along = (long * long + leg.a * leg.a - leg.b * leg.b) / (2. * long);
+        let lateral = (leg.a * leg.a - along * along).max(0.).sqrt();
+        // The knee stays on its side, which is ahead if the leg is straight.
+        let out = (knee - hip - 0.01 * Vec3::Y).reject_from_normalized(axis);
+        let [bent, to] = [
+            hip + along * axis + lateral * out.normalize(),
+            hip + long * axis,
+        ];
+        let turned = |bone: Rigid, rest: Vec3, [from, end]: [Vec3; 2], [a, b]: [Vec3; 2]| {
+            let arc = Quat::from_rotation_arc((end - from).normalize(), (b - a).normalize());
+            let rotation = (arc * bone.rotation).normalize();
+            Rigid {
+                rotation,
+                offset: a - rotation * rest,
+            }
+        };
+        j[k + THIGH] = turned(thigh, leg.hip, [hip, knee], [hip, bent]);
+        j[k + SHIN] = turned(shin, leg.knee, [knee, ankle], [bent, to]);
+        j[k + FOOT].offset += to - ankle;
+        j[k + TOE] = j[k + FOOT].then(foot.undo().then(toe));
     }
 }
 
@@ -473,6 +532,17 @@ const PARTS: [f32; 17] = [
 ];
 
 impl Walk {
+    /// How far his neck and his wrists bend, in radians.
+    #[cfg(test)]
+    pub(crate) fn bends(&self, frame: &Frame) -> [f32; 3] {
+        let between = |a: usize, b: usize| {
+            let [a, b] = [a, b].map(|n| frame.joints[n].rotation);
+            a.angle_between(b)
+        };
+        let wrist = |i: usize| between(limb(i) + FOREARM, limb(i) + HAND);
+        [between(CHEST, HEAD), wrist(0), wrist(1)]
+    }
+
     /// Round parts of him in the world, his chest first: what pushes the water
     /// aside.
     pub(crate) fn parts(&self, frame: &Frame) -> Vec<(Vec3, f32)> {

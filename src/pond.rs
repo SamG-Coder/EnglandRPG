@@ -7,6 +7,7 @@ use crate::{motion::Kind, scene::Scene, site::Site};
 use anyhow::{Context, Result, ensure};
 use glam::{Vec2, Vec3, Vec4Swizzles};
 use serde::Deserialize;
+use std::f32::consts::TAU;
 
 const FILE: &str = include_str!("../assets/life/pond.json");
 /// The boxes in the shallows are all as wide from south to north, in metres.
@@ -14,6 +15,18 @@ const BOX: f32 = 0.246;
 /// What is so far below the water belongs to its bed. What grows at the edge
 /// stays as it is.
 const BELOW: f32 = 0.2;
+/// Towards the rushes the bed comes up again over so many metres, on the mud
+/// that the stream has left there.
+const SILT: f32 = 7.;
+/// Club-rush is made of the lower rushes of the banks: how far one clump
+/// stands from the next, in metres, and how many times larger it is.
+const RUSHES: [&str; 3] = [
+    "Banks | Rush sprays 01",
+    "Banks | Rush sprays 02",
+    "Banks | Rush sprays 03",
+];
+const CLUMPS: f32 = 0.56;
+const TALL: [f32; 2] = [1.5, 2.4];
 /// No water lies on ground that is higher than this below its level.
 const DRY: f32 = 0.004;
 
@@ -31,12 +44,16 @@ pub struct Pond {
     /// and between which distances from the shore that comes.
     deeper: f32,
     slope: [f32; 2],
+    /// Going south, where club-rush begins to stand in the water, where nobody
+    /// gets through it any more, and where it ends.
+    reeds: [f32; 3],
 }
 
 impl Pond {
     pub fn read() -> Result<Self> {
         let it: Self = serde_json::from_str(FILE).context("assets/life/pond.json")?;
         let [near, far] = it.slope;
+        let [from, thick, to] = it.reeds;
         ensure!(
             it.version == 1
                 && !it.basis.is_empty()
@@ -46,7 +63,9 @@ impl Pond {
                 && it.shores.iter().all(|[_, west, east]| west < east)
                 && (0. ..3.).contains(&it.deeper)
                 && 0. < near
-                && near < far,
+                && near < far
+                && from > thick
+                && thick > to,
             "assets/life/pond.json is wrong"
         );
         Ok(it)
@@ -67,8 +86,69 @@ impl Pond {
     /// How far the bed goes down there.
     fn sinks(&self, p: Vec2) -> f32 {
         let [near, far] = self.slope;
-        let t = ((self.shore(p) - near) / (far - near)).clamp(0., 1.);
-        self.deeper * t * t * (3. - 2. * t)
+        let ease = |t: f32| {
+            let t = t.clamp(0., 1.);
+            t * t * (3. - 2. * t)
+        };
+        let open = ease((p.y - self.reeds[0]) / SILT);
+        self.deeper * open * ease((self.shore(p) - near) / (far - near))
+    }
+
+    /// How thick the rushes stand in the water there, up to one.
+    pub fn reeds(&self, p: Vec2) -> f32 {
+        let [from, thick, to] = self.reeds;
+        if self.shore(p) < 0. || p.y < to {
+            return 0.;
+        }
+        ((from - p.y) / (from - thick)).clamp(0., 1.)
+    }
+
+    /// Nobody goes on where they are thickest, only along them.
+    pub fn stops(&self, from: Vec2, to: Vec2) -> Vec2 {
+        if to.y < from.y && self.reeds(to) >= 1. {
+            Vec2::new(to.x, from.y)
+        } else {
+            to
+        }
+    }
+
+    /// The rushes that close the pond to the south.
+    fn plants(&self, site: &mut Site) {
+        let [from, _, to] = self.reeds;
+        let [wide, high] = site.shape;
+        let bed = |p: Vec2| {
+            // The village ends among them. Its last row goes for all beyond.
+            let at = ((p - Vec2::from(site.lower)) / site.pitch).round();
+            let [x, y] = [(at.x, wide), (at.y, high)].map(|(at, n)| at.clamp(0., n as f32 - 1.));
+            0.001 * site.height_mm[y as usize * wide + x as usize] as f32
+        };
+        let mut seed = 0x51f1_5e11u32;
+        let mut chance = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed as f32 / u32::MAX as f32
+        };
+        let west = self.shores.iter().map(|row| row[1]).fold(0., f32::min);
+        let east = self.shores.iter().map(|row| row[2]).fold(west, f32::max);
+        let [rows, cols] = [from - to, east - west].map(|far| (far / CLUMPS) as usize);
+        let mut clumps = RUSHES.map(|_| vec![]);
+        for i in 0..rows * cols {
+            let [aside, along, turn, size, kept] = std::array::from_fn(|_| chance());
+            let cell = Vec2::new((i % cols) as f32 + aside, (i / cols) as f32 + along);
+            let p = Vec2::new(west, to) + CLUMPS * cell;
+            // They begin one by one.
+            let thick = self.reeds(p);
+            if self.shore(p) > 0.1 && kept < 0.10 * thick.sqrt() + 0.75 * thick {
+                let scale = TALL[0] + (TALL[1] - TALL[0]) * size;
+                clumps[i % 3].push([p.x, p.y, bed(p) - 0.03, TAU * turn, scale, 0., 0.]);
+            }
+        }
+        for (name, clumps) in RUSHES.iter().zip(clumps) {
+            if let Some(rows) = site.patches.get_mut(*name) {
+                rows.extend(clumps);
+            }
+        }
     }
 
     /// Metres of water there, about as the prepared village and this file have
@@ -137,6 +217,7 @@ impl Pond {
             let p = Vec2::from(site.lower) + site.pitch * at;
             *height -= (1000. * self.sinks(p)).round() as i32;
         }
+        self.plants(site);
     }
 }
 
@@ -159,6 +240,23 @@ mod tests {
             last = now;
         }
         assert!((last - 1.3).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_bed_comes_up_to_the_rushes_and_nobody_gets_through_them() {
+        let pond = Pond::read().unwrap();
+        let south = |d: f32| Vec2::new(-54., pond.reeds[0] + d);
+        assert!(pond.sinks(south(SILT)) > 0.8 && pond.sinks(south(0.)) == 0.);
+        assert!(pond.reeds(south(0.5)) == 0. && pond.reeds(south(-1.)) > 0.);
+        assert_eq!(pond.reeds(Vec2::new(-80., -326.)), 0.);
+        // The ground of the village goes on for a metre and more behind the
+        // place where he is stopped.
+        let mut at = south(4.);
+        for _ in 0..4000 {
+            at = pond.stops(at, at + Vec2::new(0.0005, -0.01));
+        }
+        assert!((at.y - pond.reeds[1]).abs() < 0.02 && at.y > -326. && at.x > -52.1);
+        assert_eq!(pond.stops(at, at + Vec2::Y), at + Vec2::Y);
     }
 
     #[test]

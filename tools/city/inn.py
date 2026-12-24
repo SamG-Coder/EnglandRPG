@@ -168,7 +168,7 @@ class Inn(house.House):
         self.mesh.join(street.basket(rng, .36, .26).placed((9.35, d-.55, FLOOR), (1., 0.)))
         self.shut.append(((7.85, d-1.05), (9.68, d-.1)))
         # the chamber
-        for k, y in enumerate((1.05, 2.98, 5.0)):
+        for k, y in enumerate((.80, 2.84, 4.88)):
             self.lay(BED, f'inn-bed-{k+1}', (self.wide-WALL-1.06, y), np.pi)
         self.lent.append((*CHEST, (x+.55, .80), np.pi*.5))
         self.shut.append(((x+.15, .1), (x+.95, 1.40)))

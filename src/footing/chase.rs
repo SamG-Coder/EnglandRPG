@@ -326,6 +326,11 @@ impl Footing {
         self.water.as_ref().map(|water| &*water.pond)
     }
 
+    /// How thick the rushes stand in its water there, up to one.
+    pub(crate) fn reeds(&self, p: Vec2) -> f32 {
+        self.pond().map_or(0., |it| it.reeds(p))
+    }
+
     /// The height of the water of the pond, where there is one.
     pub(crate) fn water_level(&self) -> Option<f32> {
         self.water.as_ref().map(|water| water.pond.level)
