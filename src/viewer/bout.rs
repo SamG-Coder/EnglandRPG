@@ -488,7 +488,13 @@ impl Bout {
             turn(control, keys.yaw * dt, keys.tilt * dt);
             chase::limit_pitch(control);
             control.eye = goal.eye;
-            player.carried(Carried { eye: goal.eye, ..at }, floor);
+            player.carried(
+                Carried {
+                    eye: goal.eye,
+                    ..at
+                },
+                floor,
+            );
         } else if lead == Lead::Player {
             if let Some(foe) = self.duel.foe() {
                 chase::keep_to(control, foe, self.duel.aside(), dt);

@@ -80,7 +80,7 @@ The sources are for times and speeds: [1] Clayton and Hobbs, [Animals 9, 2019](h
 
 ### In the village
 
-[horses/ride.rs](../../../src/viewer/living/horses/ride.rs) lets the player ride. A horse with a saddle on shows "Get on" at the saddle. He walks to her left side, gets up, and takes the reins. She stands for it. The brown mare is saddled at the rail from half past six to half past six. Another horse that he may take, and that has a saddle, he saddles in ten minutes that go by in the dark. Before that he puts away his sword, and both his hands have to be free.
+[horses/ride.rs](../../../src/viewer/living/horses/ride.rs) lets the player ride. A horse with a saddle on shows "Get on" at the saddle. He walks to her left side, gets up, and takes the reins. She stands for it. The brown mare has it on at the rail from half past six in the morning until half past six in the evening. Another horse that he may take, and that has a saddle, he saddles in ten minutes that go by in the dark. Before that he puts away his sword, and both his hands have to be free.
 
 | Key | What she does |
 |---|---|
@@ -96,6 +96,8 @@ She goes first in every picture. Then the man is put where she has him, and so i
 
 The saved game says on which horse he sits, and he sits there again when it is loaded. Whoever rides somebody else's horse more than 12 m from where she stood has taken her, as with the rope.
 
+At 720p with DLSS a picture of him in the lane took 5.5 ms on the processor and 11.2 ms on the card at a canter, and 3.4 and 9.8 ms when he ran a little farther up the same lane on foot. His shirt, which now meets the saddle, is 1.7 ms of that.
+
 He does not fight from the saddle, and he cannot fall yet. If somebody strikes him down he lies beside her.
 
 ### How well he sits
@@ -106,10 +108,10 @@ These numbers come from tests with men of three statures, on level ground.
 |---|---:|---:|
 | Hips from their place on the saddle | up to 0.9 cm | |
 | Soles from the stirrups, hands from the reins | under 0.1 mm | |
-| Bend of the wrist | 15° to 17° | up to 37° |
-| Bend of the elbow | 25° to 62° | up to 141° |
+| Bend of the wrist | 15° to 17° | up to 40° |
+| Bend of the elbow | 25° to 62° | up to 142° |
 | Bend of the knee | 33° to 43° | up to 139° |
-| Fastest turn of a joint | 175° a second | 1071° a second, in the fingers |
+| Fastest turn of a joint | 170° a second | 1153° a second, in the fingers |
 
 At 30, 60 and 144 pictures a second his head is within 3 mm of the same place. His right foot crosses the croup 1.48 m above the ground. The round is up to 1.5 cm outside of the leather, and knees and shins sink up to 3 cm into it.
 

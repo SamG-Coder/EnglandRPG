@@ -269,7 +269,7 @@ fn he_goes_with_the_horse_the_same_way_at_every_frame_rate() {
     let heads = |hz: f32| {
         let mut all = vec![];
         rides(0., &ALL, hz, |it| {
-            if (it.t * hz).round() as usize % (hz as usize / 2) == 0 {
+            if ((it.t * hz).round() as usize).is_multiple_of(hz as usize / 2) {
                 all.push(it.seen(HEAD).point(Vec3::Z * 1.7));
             }
         });

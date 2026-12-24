@@ -224,7 +224,7 @@ impl Locomotion {
         it.ahead = self.ahead;
         it.body.ticks = self.body.ticks;
         it.body.stand(rig, &ground);
-        it.body.vital = self.body.vital.clone();
+        it.body.vital = self.body.vital;
         *self = it;
     }
 

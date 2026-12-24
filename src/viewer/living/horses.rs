@@ -378,9 +378,7 @@ impl Horses {
             let own = self.all[i].own;
             let here = self.all[i].at();
             let first = self.all[i].stands.is_none();
-            let unseen = |now: &Now, at: Vec2| {
-                first || now.unseen(at.extend(now.view.eye.z - EYE))
-            };
+            let unseen = |now: &Now, at: Vec2| first || now.unseen(at.extend(now.view.eye.z - EYE));
             if now.parish.is_fetched(own)
                 && unseen(now, here)
                 && unseen(now, own.home(now.parish.now).place.at)

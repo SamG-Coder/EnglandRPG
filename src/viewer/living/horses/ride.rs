@@ -39,11 +39,26 @@ const AHEAD: f32 = 0.9;
 const SPEEDS: [f32; 4] = [4.8, 3., 1.5, 0.7];
 const ASIDE: [f32; 7] = [0., 0.3, -0.3, 0.65, -0.65, 1.1, -1.1];
 const ABOUT: [Want; 5] = [
-    Want { speed: 0., turn: 0.9 },
-    Want { speed: 0., turn: -0.9 },
-    Want { speed: -0.5, turn: 0.9 },
-    Want { speed: -0.5, turn: -0.9 },
-    Want { speed: -0.5, turn: 0. },
+    Want {
+        speed: 0.,
+        turn: 0.9,
+    },
+    Want {
+        speed: 0.,
+        turn: -0.9,
+    },
+    Want {
+        speed: -0.5,
+        turn: 0.9,
+    },
+    Want {
+        speed: -0.5,
+        turn: -0.9,
+    },
+    Want {
+        speed: -0.5,
+        turn: 0.,
+    },
 ];
 /// The same as in the last picture is worth so many metres, and so is another
 /// radian towards where he wants to go. Below the last of these it is not
@@ -210,7 +225,11 @@ impl Ride {
                 let from = self.asked.min(speed).max(0.);
                 (from - (EASES + SOONER * speed.max(0.)) * dt).max(0.)
             };
-            let speed = if self.stood > WAITS { BACKS } else { self.asked };
+            let speed = if self.stood > WAITS {
+                BACKS
+            } else {
+                self.asked
+            };
             self.side = 0.;
             return Want { speed, turn: 0. };
         };
@@ -262,22 +281,26 @@ impl Ride {
                 }
             }
         };
-        if horse.fits_by(toward(wish.speed, 0.), AHEAD, &room).is_some() {
+        if horse
+            .fits_by(toward(wish.speed, 0.), AHEAD, &room)
+            .is_some()
+        {
             self.round = None;
             return wish;
         }
         let (at, bearing) = (horse.at(), horse.bearing());
         let off = |bearing| ahead(bearing).angle_to(way).abs();
         // How much better than here that would be.
-        let gains = |(to, looks): (Vec2, f32)| {
-            (to - at).dot(way) + RADIAN * (off(bearing) - off(looks))
-        };
+        let gains =
+            |(to, looks): (Vec2, f32)| (to - at).dot(way) + RADIAN * (off(bearing) - off(looks));
         let most = wish.speed.max(SPEEDS[2]);
-        let ahead = SPEEDS.iter().flat_map(|speed| ASIDE.map(|aside| (*speed, aside)));
+        let ahead = SPEEDS
+            .iter()
+            .flat_map(|speed| ASIDE.map(|aside| (*speed, aside)));
         let ahead = ahead.enumerate().filter(|(_, (speed, _))| *speed <= most);
         let ahead = ahead.filter_map(|(i, (speed, aside))| {
             let goes = toward(speed, aside);
-            let end = horse.fits_by(&goes, AHEAD, &room)?;
+            let end = horse.fits_by(goes, AHEAD, &room)?;
             Some((i, goes(bearing), gains(end)))
         });
         let about = ABOUT.iter().enumerate().filter_map(|(i, want)| {
@@ -471,7 +494,11 @@ impl Horses {
             return Ok(false);
         }
         if id == OFF {
-            if let Some(ride) = self.ride.as_mut().filter(|it| matches!(it.part, Part::Rides)) {
+            if let Some(ride) = self
+                .ride
+                .as_mut()
+                .filter(|it| matches!(it.part, Part::Rides))
+            {
                 ride.part = Part::Stops;
             }
             return Ok(true);
@@ -643,13 +670,16 @@ impl Horses {
             return;
         };
         let him = &mut frames[0];
-        ride.rider.pose(walk, him, &horse.build, last, ride.up, now.dt);
+        ride.rider
+            .pose(walk, him, &horse.build, last, ride.up, now.dt);
         ride.rider.irons(&horse.build, last);
         let turn = Quat::from_rotation_z(horse.strider.place().1);
         let Some(bout) = &mut now.bout else {
             return;
         };
-        let belt = him.joint(crate::people::joint::WAIST).point(bout.duel.belt());
+        let belt = him
+            .joint(crate::people::joint::WAIST)
+            .point(bout.duel.belt());
         ride.sword.step(belt, turn, now.dt);
         bout.astride(him, turn * ride.sword.way, ride.glides());
     }

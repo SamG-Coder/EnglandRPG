@@ -38,7 +38,7 @@ const SITS: [f32; 3] = [-0.08, 0.07, 0.13];
 const COMES: f32 = 0.19;
 /// From a hip joint to the ankle: the way out, back and up, and how much of
 /// the straight leg that is.
-const LEG: Vec3 = Vec3::new(0.318, -0.150, -0.946);
+const LEG: Vec3 = Vec3::new(0.317, -0.150, -0.946);
 const LONG: f32 = 0.945;
 /// How far out a knee and the toes look, in radians.
 const KNEES: f32 = 1.0;
