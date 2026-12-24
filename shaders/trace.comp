@@ -273,6 +273,7 @@ float branchOffset;
 #include "hearth.glsl"
 #include "apertures.glsl"
 #include "water.glsl"
+#include "foam.glsl"
 // Every continuation starts at one unchanged jittered camera hit.
 Hit firstHit;
 // A ray reaching an opaque face from the visible side gives us an interior
@@ -475,6 +476,13 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             }
             if(level==2u && sampledUnderwaterSun)
                 sampledUnderwaterSun=transmitted && !entering && isPond(a);
+            if(split && fixedSun==0u && frame.ripples.x!=0u) {
+                float white=foamCover(pos.xy,eyePixel(d,h.t));
+                if(white>0.) {
+                    L+=weight*white*foamLight(pos,h);
+                    weight*=1.-white;
+                }
+            }
             if(split && fresnel<1.) {
                 // A skim of water over rough wet silt has only partial
                 // mirror coverage. Return the lost weight to the real bed.

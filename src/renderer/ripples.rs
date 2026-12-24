@@ -1,6 +1,6 @@
-//! The waves that somebody makes in the pond. The slopes of
-//! the surface lie in mapped storage that the shaders read through its address
-//! (`waterSlopes` in visibility.glsl). Nobody has them outside the living
+//! The waves and the foam that somebody makes in the pond. The slopes of the
+//! surface lie in mapped storage that the shaders read through its address
+//! (`waterSlopes` in visibility.glsl, `waterFoam` in foam.glsl). Nobody has them outside the living
 //! village, or while the water is still.
 use super::*;
 use std::sync::Arc;
@@ -10,14 +10,18 @@ use std::sync::Arc;
 pub struct Ripples {
     /// Where the first cell begins.
     pub corner: [f32; 2],
-    /// `ROW` rows of as many cells, from south to north.
-    pub slopes: Arc<Vec<u32>>,
+    /// `ROW` rows of as many cells, from south to north, and behind them how
+    /// much of each is foam, with four cells in a word.
+    pub cells: Arc<Vec<u32>>,
 }
 
 impl Ripples {
     /// The same are in visibility.glsl.
     pub const ROW: usize = 256;
     pub const CELL: f32 = 0.05;
+    /// Where the foam begins, and all of it.
+    pub const FOAM: usize = Self::ROW * Self::ROW;
+    pub const WORDS: usize = Self::FOAM + Self::FOAM / 4;
     const STEEPEST: f32 = 2.;
 
     /// Two slopes in a word, as `unpackSnorm2x16` reads them.
@@ -36,7 +40,7 @@ pub(super) struct Water {
 
 impl Water {
     pub fn new(g: &Rc<Gpu>) -> Result<Self> {
-        let bytes = 4 * Ripples::ROW * Ripples::ROW;
+        let bytes = 4 * Ripples::WORDS;
         let usage = Usage::STORAGE_BUFFER | Usage::SHADER_DEVICE_ADDRESS;
         let storage = Buffer::new(g, bytes as u64, usage, true)?;
         Ok(Self { storage })
@@ -49,10 +53,10 @@ impl Water {
             return Ok(UVec4::ZERO);
         };
         ensure!(
-            it.slopes.len() == Ripples::ROW * Ripples::ROW,
+            it.cells.len() == Ripples::WORDS,
             "waves of another size"
         );
-        self.storage.write_prefix(&it.slopes)?;
+        self.storage.write_prefix(&it.cells)?;
         let (ptr, [x, y]) = (self.storage.address(), it.corner);
         Ok(UVec4::new(
             ptr as u32,
