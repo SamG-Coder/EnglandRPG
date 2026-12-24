@@ -176,6 +176,17 @@ The law grows harder each time. The first theft or drawn blade costs him a night
 
 Whoever is killed stays dead. If William loses his head, **R** goes back to the last morning on which it was not yet too late for him. If he is only struck down, **R** lets him wake up at home.
 
+### York
+
+A quarter of the city, from the road outside Monk Bar to the Thursday Market. It is made once from a prepared village, which takes about 25 seconds and needs Python with NumPy, SciPy and Pillow.
+
+~~~powershell
+python tools/city/build.py out/york out/holding/village
+.\out\EnglandRPG.exe --york --live out/people/york.json
+~~~
+
+The cast is a file as above, with two men at least and without `yard` and `beasts`. The second stands in the gate. The player walks, fights, waits, eats and changes his clothes there as in the village. Trades, neighbours and the law are not there yet. No house can be entered, so there is no bed, no seat and no hearth to light a torch at. The [page on York](history/york.md) says what is known of these streets and what is ours, and [another](engineering/york.md) how they are made.
+
 ### Graphics
 
 To match the [screenshots](images/README.md#camera-settings), start with **Esc → Options**.
@@ -223,7 +234,7 @@ Use `--nr-style 0|1|2`, `--nr-intensity`, `--nr-tone`, `--nr-structure` and `--n
 
 [Bank.cmd](../Bank.cmd) opens the prepared Village on foot at the pond in 2560 × 1440 borderless fullscreen. It requests DLSS Quality and the Natural Neural Rendering profile. Prepare the Village again after changing the Blender assets. The bank test needs the optional runtime above. [Village.cmd](../Village.cmd) remains the normal entry point.
 
-Go to **Esc → Options → Graphics → Neural Rendering → Surface layers**. Choose a material to adjust its intensity, tone, structure, colour and sample count. Use Apply to keep the changes. The engine derives the layers from surface hits, including the grass fraction on blended ground. The renderer allocates the light paths. The experimental runtime receives colour and a control mask.
+Go to **Esc → Options → Graphics → Neural Rendering → Surface layers**. Choose a material to adjust its intensity, tone, structure, colour and sample count. Use Apply to keep the changes. The engine derives the layers from surface hits, including the grass fraction on blended ground. The renderer allocates the light paths. The experimental runtime receives colour and a control mask. The model evens out light and leaves the shadow of a man on a sunlit lane much too weak, even with tone at 0. So the engine puts its own light back afterwards, as far as the tone of the material does not allow a change: 0 keeps all of it, 100 leaves the light to the model.
 
 ```powershell
 .\Bank.cmd --nr-layer grass=95,15,100,2 --nr-colour grass=0,10,20,15
