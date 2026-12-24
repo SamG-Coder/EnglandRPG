@@ -33,14 +33,12 @@ BUYERS = ('housewife', 'maidservant', 'journeyman', 'widow', 'labourer', 'servan
 ONLY_WOMEN = {'housewife', 'maidservant', 'widow', 'countrywoman', 'spinster'}
 
 
-# On this doorstep no more have room.
-FEW = {'york-5': 3}
-
-
 class Town:
     def __init__(self, places):
         self.ids = [it['id'] for it in places['places']]
         self.houses = [it['id'] for it in places['houses']]
+        # So many have room on its doorstep.
+        self.beds = {it['id']: len(it['bed'])-(it['id'] == 'york-5') for it in places['houses']}
         self.size = {it['id']: self.room(it) for it in places['places']}
         self.people, self.days, self.rounds, self.names = [], [], [], set()
         self.lodgers, self.strangers = dict.fromkeys(self.houses, 0), 0
@@ -77,14 +75,14 @@ class Town:
             if name not in self.names:
                 break
         self.names.add(name)
-        home = min((it for it in self.houses if self.lodgers[it] < FEW.get(it, 9)), key=lambda it: (self.lodgers[it], (self.houses.index(it)*7+n) % len(self.houses)))
+        home = min((it for it in self.houses if self.lodgers[it] < self.beds[it]), key=lambda it: (self.lodgers[it], (self.houses.index(it)*7+n) % len(self.houses)))
         bed = 'bed'
         if outside:
             streets = self.of('to')
             bed = streets[self.strangers % len(streets)]
             self.strangers += 1
-        else:
-            self.lodgers[home] += 1
+        # Strangers too have a place on that doorstep, though they never go there.
+        self.lodgers[home] += 1
         who = 'york-'+name.lower().replace(' ', '-')
         self.people.append(dict(
             id=who, name=name, called='the '+trade, sex='f' if woman else 'm', age=int(rng.integers(*ages)),

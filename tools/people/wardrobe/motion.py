@@ -286,6 +286,16 @@ class Motion:
         uv = [np.rint(np.clip(t, 0.0, 1.0) * 65535) for t in (across, along - i)]
         self.maps.append(np.column_stack([*corners, *uv]).astype("<u2"))
 
+    def lay(self, nodes, chart):
+        """Bind a piece that lies over the cloth to a wide net of its nodes. It
+        spans the folds between them and does not follow each one."""
+        row, col = chart.reshape(-1, 2).T
+        i = np.clip(np.floor(row).astype(int), 0, nodes.shape[0] - 2)
+        j = np.clip(np.floor(col).astype(int), 0, nodes.shape[1] - 2)
+        uv = [np.rint(np.clip(t, 0.0, 1.0) * 65535) for t in (col - j, row - i)]
+        corners = [nodes[i, j], nodes[i, j + 1], nodes[i + 1, j], nodes[i + 1, j + 1]]
+        self.maps.append(np.column_stack([*corners, *uv]).astype("<u2"))
+
     def place(self, corners, uv):
         """Where a set of attachments lies on the resting grid."""
         return self._between(self.points, corners, uv)

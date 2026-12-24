@@ -472,9 +472,7 @@ impl Parish {
         let end = self.now;
         let dead = |who: &str| self.is_dead(who);
         let all = Rounds::at(self.place);
-        let dead: Vec<bool> = (all.rounds.iter())
-            .map(|it| dead(&it.who))
-            .collect();
+        let dead: Vec<bool> = (all.rounds.iter()).map(|it| dead(&it.who)).collect();
         let officer = Some(constable()).filter(|who| !self.is_dead(who));
         let gone = self.buried.clone();
         let fresh = |it: &&mut Deed| it.is_lost() || it.is_talked_about(end) && !it.what.is_stay();

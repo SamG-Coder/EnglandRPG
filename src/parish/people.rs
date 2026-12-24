@@ -94,7 +94,11 @@ mod tests {
         }
         let york: File = serde_json::from_str(YORK).unwrap();
         for it in &york.outsiders {
-            assert!(it.is_stranger() && it.called.starts_with("the "), "{}", it.id);
+            assert!(
+                it.is_stranger() && it.called.starts_with("the "),
+                "{}",
+                it.id
+            );
             let last = it.name.split(' ').next_back().unwrap();
             assert!(!STORY.contains(last), "{last} is somebody else's name");
         }

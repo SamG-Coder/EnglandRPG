@@ -120,8 +120,10 @@ pub(super) fn hangs(right: Key, share: f32) -> Key {
 
 /// His left hand holds it so far above the cut, in metres.
 pub(super) const HOLDS: f32 = 0.60;
-/// Seconds until he lets go of it when it is off, and until it lies there.
+/// Seconds until he lets go of it when it is off, until his hands have gone
+/// with him to where he stands for the next one, and until it lies there.
 pub(super) const LETS_GO: f32 = 0.62;
+pub(super) const GOES_ON: f32 = 1.15;
 pub(super) const LANDS: f32 = 1.42;
 /// The butt is down after so much of the time that it falls.
 const BUTT: f32 = 0.7;
