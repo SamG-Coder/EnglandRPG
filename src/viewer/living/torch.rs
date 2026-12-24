@@ -11,7 +11,7 @@ use crate::{
 use bearer::Bearer;
 use burn::{Fire, Moment};
 use fall::Rod;
-use glam::{Mat3, Vec2};
+use glam::{Mat3, Mat4, Vec2};
 use lamp::Lamp;
 use legend::kept;
 use pack::{owner, whose};
@@ -664,7 +664,7 @@ impl System for Torch {
             now.say(line);
         }
 
-        let [dark, _] = parish.needs_light();
+        let [dark, _] = now.parish.needs_light();
         for (lamp, grip) in &mut self.outside {
             lamp.shine(*grip, dark, dt);
         }

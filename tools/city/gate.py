@@ -17,6 +17,7 @@ WAY = 1.9                        # half the width of the passage
 SPRING = 2.55
 FLOORS = (6.1, 9.7, 13.0)
 WALK = 6.0                       # height of the wall walk above the passage
+GALLERY = (3.42, 1.0)           # half its length between the turrets, and how far it stands out
 BARBICAN = (4.1, 1.7, 13.4, 5.2)  # half width, wall, length, height
 
 
@@ -97,7 +98,7 @@ def tower(mesh, rng):
         for a, b in (((-w, -d), (w, -d)), ((w, -d), (w, d)), ((w, d), (-w, d)), ((-w, d), (-w, -d))):
             stone.coping(mesh, (*a, z), (*b, z), .22, .16, rng)
     for a, b, n in (((-w+.1, -d), (w-.1, -d), -Y), ((w, -d+.1), (w, d-.1), X),
-                    ((w-1.2, d), (-w+1.2, d), Y), ((-w, d-.1), (-w, -d+.1), -X)):
+                    ((-w, d-.1), (-w, -d+.1), -X)):
         stone.battlement(mesh, a, b, rng, n, top, breast=.85, merlon=.8, wide=1.1, gap=.62)
     for s in (-1., 1.):
         c = np.array([s*(w-.25), d-.25, 0.])
@@ -114,6 +115,31 @@ def tower(mesh, rng):
                           [[.03, .015, .42], [.14, .015, .03]], [.02, .02, .02], rng, ax, .002, 'plain')
     kit.flat(mesh, [[-w, -d, top+.05], [w, -d, top+.05], [w, d, top+.05], [-w, d, top+.05]], stone.LEAD,
              'slate')
+
+
+def gallery(mesh, rng):
+    """The great arch between the turrets, which carries a narrow gallery before
+    the head of the tower. One can drop things from it through gaps."""
+    (g, far), y, top = GALLERY, DEEP, FLOORS[2]
+    low = 8.9
+    beds = stone.level_courses(low, top+.4, rng)
+    arch = Opening(g, low-.4, 2.72, 9.35, 1.12, .34, far)
+    stone.pierced(mesh, np.array([g, y+far, 0.]), -X, Y, 2*g, top, rng, [arch], 2, start=low, course=beds,
+                  cell=.1, quoin=(0, 0))
+    # its feet end in corbels on the face of the tower
+    for s in (-1., 1.):
+        mid = s*.5*(g+2.72)
+        for k in range(4):
+            deep = far*(1.-.23*(k+.4))
+            kit.boxes(mesh, [[mid, y+.5*deep-.05, low-.13-.25*k]], [.5*(g-2.72)+.02, .5*deep+.05, .13],
+                      stone.quarried(LIME, rng, 1), rng, bevel=.035)
+    stone.coping(mesh, (g-.15, y+far+.02, top-.14), (-g+.15, y+far+.02, top-.14), .26, .17, rng)
+    cut = np.linspace(-g, g, 10)
+    for k, (a, b) in enumerate(zip(cut[:-1], cut[1:])):
+        long = .5*far if k % 2 else far
+        kit.boxes(mesh, [[.5*(a+b), y+far-.5*long, top-.02]], [.5*(b-a)-.004, .5*long, .08],
+                  stone.quarried(LIME*.85, rng, 1), rng, bevel=.012)
+    stone.battlement(mesh, (g-.1, y+far), (-g+.1, y+far), rng, Y, top, breast=.85, merlon=.8, wide=1.1, gap=.62)
 
 
 def passage(mesh, rng):

@@ -27,7 +27,9 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 - **E** A gatehouse of the early fourteenth century of magnesian limestone with some gritstone. The top storey was added late in the fifteenth century, so three storeys stood in 1368. Round turrets on three courses of corbels at the two outer corners, with cross-shaped slits. The outer arch is round with two orders, the arch to Goodramgate round with three orders, set back about 7 ft. The passage has a ribbed vault in eight parts, and a portcullis with its windlass on the second floor (1, 2).
 - **E** The barbican was 44 ft long and 27 ft wide, with walls 5 to 6 ft thick and 17 ft high. It was taken down in the nineteenth century (2).
 - **E** The rampart is 90 to 95 ft wide and 14 to 18 ft high, the ditch 35 to 40 ft wide (2). A stretch of the wall near Tower 31 is 3 ft 10 in thick (2).
-- **R** The tower is 9.2 m wide and 8.8 m deep, 13 m to its roof. We have no measured plan. The gallery over the outer arch is not built yet. Small turrets on the barbican are taken from Walmgate Bar, which still has its barbican.
+- **R** The tower is 9.2 m wide and 8.8 m deep, 13 m to its roof. We have no measured plan. Small turrets on the barbican are taken from Walmgate Bar, which still has its barbican.
+- **E** Between the turrets of the outer face a tall arch carries a narrow gallery with battlements, about a metre before the wall and level with the floor of the later top storey. Gaps in its floor may have been murder holes. Two shields with the arms of the city stand in the corners over the arch, and the royal arms above it (1).
+- **R** In the game the gallery is level with the roof of 1368, for that is where the top storey was put on. The record gives no date of its own for the gallery. The shields are not built.
 - **R** The stone of the bar is some fifty years old. It is pale limestone that has lost its fresh look: soft grey rain streaks below string courses, corbels and battlements, some green and splashed mud by the ground, a little lichen on the tops, soot in the passage. It has no black crusts and no repairs, for we know of no repair before 1368. The city wall beside it is older in part (2) and gets rougher stones and more dirt.
 - **R** Courses of 15 to 35 cm, blocks of buff and blue-grey stone side by side and curved blocks on the turrets, as photographs of the bar show today (18, 19). The black crust and the patches on them belong to later centuries.
 - **R** The bank is rough grass with worn places and paths. That is how a slope looks that people climb and beasts graze. We have found no order about it from that time.
@@ -50,6 +52,14 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 - **C** A lantern hangs in the passage of Monk Bar from dusk to dawn.
 - **C** Which house is which. No front except Lady Row shows a house that is known, and no owner is named.
 
+## The inn
+
+- **E** People who let beds in York were called hostelers, and innholder became the usual word only late in the fifteenth century. They gave lodging, food and drink, which set them apart from taverners (22).
+- **E** The oldest inns of the city that are known by name stood in Coney Street: the Bull in 1459 and the George in 1455 (23). **Hold** any inn in Goodramgate in 1368. We have found none, so ours has no name.
+- **C** The house, its place in the row and all that stands in it. It is one storey high and open to the roof, so that the smoke of the hearth can go out.
+- **E** In London a pole with a sign or leaves before a tavern was called an ale-stake. An order of 1375 let it reach seven feet over the street and no farther (24). **R** The pole of this inn has a bush and reaches less than six feet. We have seen no such order for York.
+- **R** The hall has a hearth on the floor with a kerb of stones, trestle tables, benches and stools, and casks on a stand. Its roof and the heads of its walls are black with smoke. The chamber behind a wall of studs has three beds. Those with less money ate in the hall and shared a bed with other travellers, and the chambers of the George at Norton St Philip, of the late fourteenth century, were large enough for several beds (25). We have no list of the goods of a York hosteler.
+
 ## Churches
 
 - **E** Holy Trinity, Goodramgate, in 1368: a nave of two bays from the twelfth century, a chancel of two bays, a chapel to the south east from the thirteenth and a south aisle of about 1340. The tower, the north aisle and the box pews are later (6).
@@ -66,6 +76,10 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 - **R** Its roofs are of cast lead in sheets, with rolls about 65 cm apart. That is how great churches were roofed. We have not looked for the York accounts of it.
 - **E** The close had a wall 12 ft high by a licence of 1285 (8).
 - **R** The wall crosses the mouth of College Street, with a gate that is shut. **Hold** the place and form of this gate.
+
+## The fields outside
+
+- **C** Hedges of blackthorn and hazel with elms in them, behind the gardens of Monkgate and between the fields. They are the hedges of the village. We have no plan of the fields here in 1368.
 
 ## The market
 
@@ -106,3 +120,7 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 19. Photograph by Tony Hisgett, *Monk Bar Gatehouse 1*, 2012, CC BY 2.0. <https://commons.wikimedia.org/wiki/File:Monk_Bar_Gatehouse_1_(7189156951).jpg>
 20. York Archaeological Trust, reports on pottery of 1999 and 2002 in the Archaeology Data Service. Read only as extracts.
 21. *Humber ware*. <https://en.wikipedia.org/wiki/Humber_ware>
+22. H. C. Swanson, *Craftsmen and Industry in Late Medieval York*, thesis, University of York, 1980. Read only as an extract of a search. <https://etheses.whiterose.ac.uk/id/eprint/10850/>
+23. *The Ancient Inns of Coney Street*. A local history page. <https://streetlifeyork.uk/discover/ancient-inns-coney-street>
+24. *Memorials of London and London Life*, 1375, the ordinance on the alestakes of taverns. <https://www.british-history.ac.uk/node/49345>
+25. S. Thurley, *How the Middle Ages were Built: Coming of Age, 1408-1530*, lecture at Gresham College. Read only as an extract of a search. <https://www.gresham.ac.uk/watch-now/how-middle-ages-were-built-coming-age-1408-1530>

@@ -63,6 +63,9 @@ pub struct Site {
     /// Lanterns that hang outside all night: the grip, and which way it goes.
     #[serde(default)]
     pub lamps: Vec<[f32; 4]>,
+    /// Where one can sit and lie here. The village has a list of its own.
+    #[serde(default)]
+    pub(crate) seats: Vec<crate::people::Seat>,
     /// The water that he can wade into. Only the living village has any.
     #[serde(skip)]
     pub pond: Option<std::sync::Arc<crate::pond::Pond>>,
@@ -305,6 +308,7 @@ impl Site {
                 && self.smokes.iter().all(|v| (0.0..=1.).contains(&v[3])),
             "invalid smoke or lantern"
         );
+        crate::people::check_seats(&self.seats)?;
         ensure!(
             self.interiors.len() <= MAX_INTERIORS
                 && self.interiors.iter().all(|r| {
@@ -540,6 +544,7 @@ mod tests {
             interiors: vec![],
             smokes: vec![],
             lamps: vec![],
+            seats: vec![],
             pond: None,
         };
         assert!(s.validate().is_ok());

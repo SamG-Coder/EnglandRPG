@@ -98,11 +98,16 @@ impl Seat {
     }
 }
 
-fn read(text: &str) -> Result<Vec<Seat>> {
-    let all: Vec<Seat> = serde_json::from_str(text)?;
+/// Whether people can use all seats of a list.
+pub(crate) fn check_seats(all: &[Seat]) -> Result<()> {
     let ids: BTreeSet<_> = all.iter().map(|s| &s.id).collect();
     ensure!(ids.len() == all.len(), "two seats of one name");
-    all.iter().try_for_each(Seat::check)?;
+    all.iter().try_for_each(Seat::check)
+}
+
+fn read(text: &str) -> Result<Vec<Seat>> {
+    let all: Vec<Seat> = serde_json::from_str(text)?;
+    check_seats(&all)?;
     Ok(all)
 }
 

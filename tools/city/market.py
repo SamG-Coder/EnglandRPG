@@ -345,16 +345,21 @@ def straw(mesh, at, rng, wide, count):
     kit.rods(mesh, p-d, p+d, .0014, kit.paint(street.STRAW*1.1, rng, count, .2, .04), 'plain', 4, .7)
 
 
+def lying(mesh, at, rng, long, radius, way):
+    """A cask on its side, the tapped end turned to where way points."""
+    v, f = street.cask(rng, long, radius).arrays()
+    way = np.asarray(way, float)
+    spin = np.stack([np.cross(way, UP), -UP, -way], 1).astype('f4')
+    w = v.copy()
+    w[:, :3] = (v[:, :3]-np.array([0., 0., .5*long], 'f4'))@spin.T+np.asarray(at, 'f4')
+    w[:, 3:6] = v[:, 3:6]@spin.T
+    mesh.parts.append(w), mesh.faces.append(f+mesh.count)
+    mesh.count += len(w)
+
+
 def ale(mesh, rng):
     for x, y in ((-.72, .06), (.55, .1)):
-        v, f = street.cask(rng, .46, .165).arrays()
-        # it lies on its side in two wedges, its end to the buyers
-        w = v.copy()
-        w[:, 1], w[:, 2] = v[:, 2]-.23, -v[:, 1]
-        w[:, 4], w[:, 5] = v[:, 5], -v[:, 4]
-        w[:, :3] += np.array([x, y, TOP+.20], 'f4')
-        mesh.parts.append(w), mesh.faces.append(f+mesh.count)
-        mesh.count += len(w)
+        lying(mesh, [x, y, TOP+.20], rng, .46, .165, (0., -1., 0.))
         for s in (-.13, .13):
             kit.boxes(mesh, [[x-.11, y+s, TOP+.03], [x+.11, y+s, TOP+.03]], [.035, .03, .032], OAK, rng, bevel=.004,
                       kind='timber')

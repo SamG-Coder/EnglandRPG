@@ -14,7 +14,7 @@ mod tests;
 use lying::Lying;
 pub(crate) use press::Press;
 use press::{Flat, Top};
-pub(crate) use seats::{Seat, seats};
+pub(crate) use seats::{Seat, check_seats, seats};
 
 /// How far he has gone, each from nothing to one.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

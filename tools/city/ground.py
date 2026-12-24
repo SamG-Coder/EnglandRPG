@@ -291,9 +291,11 @@ class Ground:
                  np.broadcast_to([.105, .100, .050], x.shape+(3,)), 'ground', f, 1., 1.)
         return mesh
 
-    def barriers(self, taken, limit=16384):
-        """Everything that is not open ground as upright boxes."""
+    def barriers(self, taken, rooms=(), limit=16384):
+        """Everything that is not open ground or the floor of a room, as upright
+        boxes."""
         image = Image.fromarray(np.where(self.open, 1, 0).astype('u1').T)
+        image = drawn(rooms, 1, image)
         image = drawn(taken, 0, image)
         shut = np.asarray(image).T == 0
         shape = shut.shape

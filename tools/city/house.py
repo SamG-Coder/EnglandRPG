@@ -66,6 +66,14 @@ class Face:
         else:
             kit.sheets(h.mesh, self.at(a, lo, -.026), self.u, UP, b-a, hi-lo, tone, h.rng, 'render', 2, 0.)
 
+    def lining(self, a, b, lo, hi):
+        """The same panels from within. Smoke has darkened them."""
+        h = self.h
+        ok = (b-a > .02) & (hi-lo > .02)
+        a, b, lo, hi = a[ok], b[ok], lo[ok], hi[ok]
+        kit.panels(h.mesh, self.at(b, lo, -.128), -self.u, UP, b-a, hi-lo,
+                   kit.paint(h.coat*[.74, .70, .64], h.rng, len(a), .04, .012), h.rng, h.waves)
+
     def pegs(self, s, z):
         h = self.h
         if not self.fine or not len(np.atleast_1d(s)):
@@ -128,6 +136,8 @@ class Face:
                     cells.append((a, b, p['hi'], top+.05))
         if cells:
             self.panel(*np.array(cells).T)
+            if h.within:
+                self.lining(*np.array(cells).T)
         if brace and self.fine:
             self.braces(posts, parts, brace, sill, top)
         for p in parts:
@@ -202,6 +212,22 @@ class Face:
         kit.rods(h.mesh, loop[:-1], loop[1:], .0045, [.07, .064, .058], 'iron', 6, .5)
         if p.get('room'):
             self.room(p['a'], p['b'], 0., hi)
+
+    def entry(self, p, sill, top):
+        """A doorway whose door stands open inwards."""
+        h = self.h
+        a, hi = p['a'], p['hi']
+        self.gap(p, sill, top)
+        self.beam(a, .02, p['b'], .02, .09, .3, .05)
+        u = kit.unit(-self.n+self.u*-.03)
+        leaf = Face(h, self.at(a+.02, 0., -.17), u, np.cross(u, UP), p['b']-a-.13, self.high)
+        leaf.planks(0., leaf.length, .07, hi, 0., .030)
+        leaf.beam(np.full(3, .04), np.array([.34, 1.05, 1.70]), np.full(3, leaf.length-.04),
+                  np.array([.34, 1.05, 1.70]), .13, .03, .045, cuts=3)
+
+    def gap(self, p, sill, top):
+        """A way through with nothing but a lintel."""
+        self.beam(p['a'], p['hi']+.06, p['b'], p['hi']+.06, .13, .18, .003)
 
     def window(self, p, sill, top):
         """Unglazed, with square bars set cornerwise and a board shutter."""
@@ -284,6 +310,8 @@ class Face:
 
 
 class House:
+    within = False               # whether one can go in and see the walls from there
+
     def __init__(self, wide, rng, storeys=2, courses=56, coat='white', jetty=.5, ground=2.5,
                  upper=2.35, bays=None, brace='down', every=.62, shops=.6, trade=True, fine=True,
                  stone_foot=False, ends=(True, True), louvre=False, sides=(False, False),
@@ -412,7 +440,7 @@ class House:
         f = Face(self, (w, d, z), -X, Y, w, high, False)
         mid = .5*w
         parts = [dict(type='window', a=mid-.45, b=mid+.45, lo=.9, hi=high-.55, shut='closed')]
-        f.frame(self.posts, parts, 1., None)
+        f.frame(self.posts, [] if self.within else parts, 1., None)
 
     def jet(self, front, z):
         """Joist ends carry the upper storey out over the street."""
@@ -454,7 +482,7 @@ class House:
             if s < 0.:
                 q = q[::-1]
             kit.flat(self.mesh, q-UP*.012, [.16, .12, .085], 'timber')
-            kit.flat(self.mesh, q[::-1]-UP*.06, OAK*.85, 'timber', uv=None)
+            kit.flat(self.mesh, q[::-1]-UP*.06, OAK*(.22 if self.within else .85), 'timber', uv=None)
             edge = np.array([[-over, y0, low-.06], [w+over, y0, low-.06], [w+over, y0, low-.012],
                              [-over, y0, low-.012]])
             kit.flat(self.mesh, edge if s > 0. else edge[::-1], OAK, 'timber')
