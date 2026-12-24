@@ -1,0 +1,40 @@
+# York as a scene
+
+[What stood there and how we know](../history/york.md) · [Visibility, memory and motion](residency.md) · [The village](holding/README.md)
+
+A second place with a scene of its own, from the road outside Monk Bar to the Thursday Market, about 530 m on foot. Everything in it is made from numbers by [`tools/city`](../../tools/city/build.py), except the maps, the three kinds of trees and the sky, which are the village's own.
+
+## Make it again
+
+~~~powershell
+python tools/city/build.py out/york out/holding/village
+.\out\EnglandRPG.exe --york --live out/people/york.json
+~~~
+
+The first line needs numpy, a prepared village and about 25 seconds. It writes `york.json`, `york.bin`, `york.maps`, `york.surfaces.json` and a folder `trees`. The cast is a file as in [the living village](../running.md#the-living-village), with two men at least and without `yard` and `beasts`. William is the first. The second stands inside the bar as its porter.
+
+| File | What it makes |
+| --- | --- |
+| `plan.py` | lines of streets and fronts, the wall, where he begins, heights of the ground |
+| `ground.py` | the earth, its slope, and the barriers from everything that stands in the way |
+| `house.py` | timber houses with jetties, braces, shutters, shops, tiles |
+| `stone.py` | walls of blocks, arches, tracery, battlements |
+| `gate.py`, `church.py` | the bar with its barbican, the churches, the Minster |
+| `street.py` | cobbles, litter, turf, carts, casks, stalls |
+| `build.py` | puts all of it together and writes the scene |
+
+The origin is the middle of Monk Bar, x is east and y is north. Metres are true, streets are not shortened.
+
+## What is shared
+
+Houses that he can stand before are all different and lie in the scene once. Their roof tiles are not: a strip of tiles of a given length and number of courses is one mesh with many copies. So are the pieces of paving, the litter, the turf, posts and bars of fittings, and thirty houses that stand for some 2,300 behind the streets. A piece of paving is a metre and more across with every cobble modelled, and it is placed with the slope of the ground.
+
+## Which parts of the game work there
+
+`site.place` in the scene names the place, and `place` in the saved state says where he is ([place.rs](../../src/parish/place.rs)). Without either it is Wharram. When a scene of another place opens, what lies about in the old one is laid aside until he comes back, and he begins where the scene begins.
+
+Systems that know places in the village rest in York: the people with their days, trades, service, law, horses, herbs, labour, wood, the watch and punishments. Fights, hours, weather, sleep and waiting, clothes, the torch, food, his pack and things on the ground work as they do at home (`ANYWHERE` in [living.rs](../../src/viewer/living.rs)). Whoever writes people for the city begins there.
+
+## What closes the streets
+
+The whole floor is a grid of 0.125 m cells. Free are the polygons of the streets, less whatever stands in them. The cells that are left over are joined into boxes, which are the barriers of the site.

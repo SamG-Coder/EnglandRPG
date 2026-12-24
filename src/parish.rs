@@ -20,6 +20,7 @@ mod lying;
 mod man;
 pub mod money;
 mod people;
+mod place;
 mod rounds;
 mod sentence;
 mod skill;
@@ -49,6 +50,7 @@ pub use keep::{hold, let_go};
 pub use lying::Lying;
 pub use man::{At, Man};
 pub use people::{PEOPLE, Somebody};
+pub use place::Place;
 pub use rounds::{Days, Due, Rounds};
 pub use sentence::{Doom, Judged, Sentence};
 pub use skill::{About, Skill};
@@ -214,6 +216,11 @@ pub struct Parish {
     pub judged: Vec<Judged>,
     #[serde(default)]
     pub doom: Option<Doom>,
+    /// Where he is, and what lies about in the places where he is not.
+    #[serde(default)]
+    pub place: Place,
+    #[serde(default)]
+    pub elsewhere: BTreeMap<Place, Vec<Lying>>,
     /// The last morning from which he could go on, for whoever loses his head.
     /// It has none of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -272,6 +279,8 @@ impl Parish {
             led: None,
             judged: vec![],
             doom: None,
+            place: Place::default(),
+            elsewhere: BTreeMap::new(),
             morning: None,
         };
         it.furnish();
@@ -307,6 +316,7 @@ impl Parish {
         let man = self.man.things().map(|(_, thing)| thing);
         man.chain(chests)
             .chain(self.lying.iter().map(|it| &it.thing))
+            .chain(self.elsewhere.values().flatten().map(|it| &it.thing))
             .chain(self.herbs.hung.values().map(|it| &it.thing))
             .chain(self.lights.values())
             .chain(&self.man.beasts)
