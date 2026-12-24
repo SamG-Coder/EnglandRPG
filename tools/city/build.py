@@ -266,6 +266,8 @@ class City:
         kit.rods(mesh, [end], [grip+UP*.135], .009, street.IRON, 'iron', 7, .6)
         self.parts[-1] = ('Inn', mesh.arrays())
         self.hang(grip, d)
+        for p, way in h.lamps:
+            self.hang(there(p), level(way))
 
     def lend(self, name, base, at, yaw):
         """A thing of the village, stood up here. base is a point below it there."""
