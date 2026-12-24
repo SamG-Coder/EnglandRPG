@@ -455,7 +455,11 @@ def beard(p, r, c, head, hair, pigment, seed, clear=0.0):
     h[at] -= low * 0.03 * cover
     if clear:
         # Under thick hair little light reaches the scalp.
-        g[at] += clear * (0.22 + 0.45 * cover) * smooth(575, 640, r[at])
+        # Above the hairline, not on the forehead.
+        g[at] += clear * 0.45 * cover * smooth(575, 640, r[at])
+        crown = clear * smooth(690, 730, r[at])
+        g[at] += 0.22 * crown
+        h[at] -= 0.22 * crown
 
 
 def veins(r, c, p, seed):

@@ -251,7 +251,7 @@ def flying(p, middle, count, rng):
     rise = rng.uniform(3.0, 15.0, count)[:, None] * (u ** rng.uniform(1.2, 2.2, (count, 1)))
     q = q + out * rise[..., None]
     q = q + rng.normal(0, 3.0, (count, 1, 3)) * np.sin(np.pi * u * rng.uniform(0.6, 1.8, (count, 1)))[..., None]
-    return q, 0.030 * (1 - 0.55 * u**2) * np.ones((count, 1)), "scalp"
+    return q, 0.042 * (1 - 0.55 * u**2) * np.ones((count, 1)), "scalp"
 
 
 def grow(roots, skin, normals, colour, *, brow, count=30_000, seed=26, low=1150.0):
@@ -276,6 +276,7 @@ def grow(roots, skin, normals, colour, *, brow, count=30_000, seed=26, low=1150.
     # beside it stands as thick as elsewhere.
     part = 1.4 * np.sin(roots[:, 1] / 17.0) + 0.8 * np.sin(roots[:, 1] / 6.1 + 1.0)
     beside = np.flatnonzero((np.abs(roots[:, 0] - part) < 9.0) & (roots[:, 2] > brow + 30.0))
+    beside = np.repeat(beside, 2)
     again = roots[beside] + rng.normal(0, (0.7, 1.0, 0.0), (len(beside), 3))
     again = skin[tree.query(again)[1]]
     roots, fine = np.concatenate((roots, again)), np.r_[fine, 0.8 * np.ones(len(again))]
@@ -287,7 +288,7 @@ def grow(roots, skin, normals, colour, *, brow, count=30_000, seed=26, low=1150.
         rope = plait(side, gather, skin, normals, tree, low, rng)
         here = (np.sign(roots[:, 0] - part) == side) | (roots[:, 0] - part == 0)
         hairs.append(combed(roots[here], fine[here], start, rope, skull, skin, normals, tree, rng))
-        hairs.append(flying(hairs[-1][0], middle, 340, rng))
+        hairs.append(flying(hairs[-1][0], middle, 480, rng))
         hairs.append(wisps(roots[here], skull, brow, rng, 150, (44.0, 70.0), (12.0, 58.0), (0.8, 6.0)))
         hairs.append(wisps(roots[here], skull, brow, rng, 130, (0.0, 50.0), (5.0, 24.0), (0.3, 2.4)))
         hairs.append(tresses(rope, rng))

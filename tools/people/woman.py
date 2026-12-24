@@ -110,7 +110,7 @@ ELLEN = Woman(
     bust=(80.0, 1246.0, 43.0, 66.0, 100.0, 56.0),
     head=(0.915, 0.945, 0.945, 0.965),
     eyes=0.93,
-    lid=-0.8,
+    lid=0.1,
     neck=(27.0, 0.20, 0.13),
     face=(
         # Forehead upright and round, the ridge of the brow gone.
@@ -124,10 +124,10 @@ ELLEN = Woman(
         ((52, 0, 1680), (0, -5, 0)),
         ((50, 0, 1655), (0, -3, 0)),
         # Brows nearly level, a little higher to the outside.
-        ((14, 0, 1623), (0, 0.6, -2.0)),
-        ((30, 0, 1625), (0, 0.4, -3.6)),
-        ((45, 0, 1624), (-1, 0.8, -1.8)),
-        ((59, 0, 1615), (-1, 0.5, 2.0)),
+        ((14, 0, 1623), (0, 0.6, -4.4)),
+        ((30, 0, 1625), (0, 0.4, -4.8)),
+        ((45, 0, 1624), (-1, 0.8, -2.0)),
+        ((59, 0, 1615), (-1, 0.5, 2.4)),
         # Room between lid and brow. The eyes themselves stay.
         ((33, 0, 1613), (0, 3.6, -0.5)),
         ((47, 0, 1611), (0, 2.0, 0.5)),
@@ -153,8 +153,8 @@ ELLEN = Woman(
         ((0, 0, 1532), (0, 0.6, 0)),
         ((0, 0, 1521), (0, -0.4, -0.4)),
         ((12, 0, 1521), (-0.8, -0.4, -0.4)),
-        ((28, 0, 1532), (-3.4, -0.4, 1.8)),
-        ((36, 0, 1533), (-3.0, 0.6, 0.8)),
+        ((28, 0, 1532), (-3.4, -0.4, 2.5)),
+        ((36, 0, 1533), (-3.0, 0.6, 1.5)),
         # A small round chin.
         ((0, 0, 1511), (0, 1.6, 0)),
         ((0, 0, 1502), (0, -2, 2)),
@@ -558,7 +558,7 @@ def fuller(v, q, way, t, skin, seed=5):
     first = np.full(count, len(q))
     np.minimum.at(first, hair, t[::2].min(1))
     rng = np.random.default_rng(seed)
-    again = np.flatnonzero(rng.random(count) < 0.95 * ease(np.abs(q[first, 0]), 40.0, 26.0))
+    again = np.flatnonzero(rng.random(count) < 0.6 * ease(np.abs(q[first, 0]), 40.0, 26.0) * ease(np.abs(q[first, 0]), 9.0, 16.0))
     shift = np.stack((rng.normal(0, 1.0, count), np.zeros(count), rng.uniform(-1.4, 1.8, count)), 1)
     plane = cKDTree(skin[:, (0, 2)])
     level = lambda p: skin[plane.query(p[:, (0, 2)], k=4)[1], 1].mean(1)
