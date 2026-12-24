@@ -12,7 +12,7 @@ import bpy
 import numpy as np
 
 LAYERS = ("wood", "straw", "stone", "metal", "ceramic", "glass", "bark", "linen", "wool",
-          "leather", "other")  # fmt: skip
+          "leather", "leaves", "other")  # fmt: skip
 
 
 def shell(name, rings, uv, rough=1.0, tint=1.0):
@@ -137,6 +137,8 @@ def write(dest, surfaces):
         faces = np.vstack([t + s for (_, t), s in zip(shells, starts, strict=False)]).astype("<u4")
         if not np.isfinite(vertices).all() or np.linalg.norm(vertices[:, 4:7], axis=1).min() < 0.9:
             raise ValueError(f"bad normals on {layer}")
+        if vertices[:, 3].min() < 0 or vertices[:, 3].max() > 1:
+            raise ValueError(f"{layer} is rougher than its chart")
         data += [layer.encode().ljust(16, b"\0"), struct.pack("<II", w, h)]
         data += [plane.tobytes() for plane in planes or []]
         data += [struct.pack("<II", len(vertices), len(faces)), vertices.tobytes(), faces.tobytes()]

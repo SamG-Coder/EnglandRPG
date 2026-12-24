@@ -56,5 +56,19 @@
   { "name": "curry-comb", "file": "fixtures/life/curry-comb.bin", "copies": 1 },
   { "name": "broom", "file": "fixtures/life/broom.bin", "copies": 1 },
   { "name": "rake", "file": "fixtures/life/rake.bin", "copies": 1 },
-  { "name": "sack", "file": "fixtures/life/sack.bin", "copies": 3 }
+  { "name": "sack", "file": "fixtures/life/sack.bin", "copies": 3 },
+  { "name": "yarrow-1", "file": "fixtures/life/yarrow-1.bin", "copies": 4 },
+  { "name": "yarrow-2", "file": "fixtures/life/yarrow-2.bin", "copies": 4 },
+  { "name": "waybread-1", "file": "fixtures/life/waybread-1.bin", "copies": 4 },
+  { "name": "waybread-2", "file": "fixtures/life/waybread-2.bin", "copies": 4 },
+  { "name": "mugwort-1", "file": "fixtures/life/mugwort-1.bin", "copies": 2 },
+  { "name": "mugwort-2", "file": "fixtures/life/mugwort-2.bin", "copies": 3 },
+  { "name": "yarrow-bunch", "file": "fixtures/life/yarrow-bunch.bin", "copies": 5 },
+  { "name": "waybread-bunch", "file": "fixtures/life/waybread-bunch.bin", "copies": 5 },
+  { "name": "mugwort-bunch", "file": "fixtures/life/mugwort-bunch.bin", "copies": 5 },
+  { "name": "elderberries-1", "file": "fixtures/life/elderberries-1.bin", "copies": 6 },
+  { "name": "elderberries-2", "file": "fixtures/life/elderberries-2.bin", "copies": 6 },
+  { "name": "sloes-1", "file": "fixtures/life/sloes-1.bin", "copies": 8 },
+  { "name": "sloes-2", "file": "fixtures/life/sloes-2.bin", "copies": 8 },
+  { "name": "herb-rail", "file": "fixtures/life/herb-rail.bin", "copies": 1 }
 ]
