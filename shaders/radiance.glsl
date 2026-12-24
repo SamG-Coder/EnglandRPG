@@ -1,5 +1,6 @@
 #include "hearth.glsl"
 #include "daylight.glsl"
+#include "smoke.glsl"
 
 // Resolve changes only what reaches the display. Reference mode optionally
 // uses the original short spatial preview on the accumulating mean.
@@ -47,14 +48,17 @@ vec3 throughAir(vec3 display, uint i, uvec2 xy) {
     if(live() && (frame.daylight.w>0. || frame.climate.y>0.) && frame.mode.w<=2u) {
         vec2 uv=2.*(vec2(xy)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
         vec3 d=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
+        uint tag=objectNumber(hitInfo[i].z);
+        uint kind=tag==0u?0u:thermalKind(objects[tag-1u].flags);
+        if(kind>3u)display+=lamplight(frame.eye.xyz+guide[i].w*d,kind,tag-1u);
         if(guide[i].w>18. && (hitInfo[i].z&LAMP)==0u)
             display=airlight(display,d,guide[i].w);
-        if(frame.climate.y<=0.)return display;
-        uint tag=objectNumber(hitInfo[i].z);
-        if(tag!=0u) {
-            uint kind=thermalKind(objects[tag-1u].flags);
-            if(kind!=0u)display+=emberHeat(frame.eye.xyz+guide[i].w*d,kind,int(tag)-1);
+        if(frame.town.x>0.) {
+            vec4 smoke=plumeSight(frame.eye.xyz,d,guide[i].w>0.?guide[i].w:10000.);
+            display=display*smoke.a+smoke.rgb;
         }
+        if(frame.climate.y<=0.)return display;
+        if(kind!=0u && kind<4u)display+=emberHeat(frame.eye.xyz+guide[i].w*d,kind,int(tag)-1);
         vec4 flame=fireSight(frame.eye.xyz,d,guide[i].w>0.?guide[i].w:10000.);
         display=display*flame.a+flame.rgb;
     }

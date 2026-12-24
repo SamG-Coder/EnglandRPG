@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).parent))
 import church  # noqa: E402
@@ -65,6 +66,9 @@ class City:
         self.taken, self.footprints = [], []
         # what people come for: doors, shop boards, stalls and carts
         self.doors, self.counters, self.stalls, self.carts = [], [], [], []
+        # what shines and smokes, and the parts that shine
+        self.smokes, self.lamps = [], []
+        self.roles = {}
         self.ground = land.Ground(self.rng)
 
     def own(self, *words):
@@ -90,13 +94,28 @@ class City:
             self.patches[name] = []
         return self.patches[name]
 
+    def foot(self, at, wide):
+        """Earth that has gathered round what stands there."""
+        rng = self.own('foot', *np.round(at, 1))
+        n = int(rng.integers(3))
+        self.prototype(f'Skirt {n}', lambda: street.skirt(self.own('skirt', n)))
+        z = self.ground.height(*at)
+        dx, dy = self.ground.slope(*at)
+        self.patches[f'Skirt {n}'].append([*at, float(z), rng.uniform(0., 6.28), wide/.42, float(dx), float(dy)])
+
+    def used(self, mesh, name):
+        """The dirt of the street on what stands in it."""
+        weather.soil(mesh, self.own('dirt', name), .02)
+        return mesh
+
     def put(self, name, make, at, along=(1., 0.), scale=1., lift=0., tilt=True, half=None):
         """Set one of a kind of thing on the ground."""
         x, y = at[:2]
         z = float(self.ground.height(x, y)) if len(at) < 3 else at[2]
         dx, dy = self.ground.slope(x, y) if tilt else (0., 0.)
         yaw = float(np.arctan2(along[1], along[0]))
-        self.prototype(name, make).append([x, y, z+lift, yaw, scale, float(dx), float(dy)])
+        self.prototype(name, lambda: self.used(make(), name)).append(
+            [x, y, z+lift, yaw, scale, float(dx), float(dy)])
         if half is not None:
             self.taken.append(land.rectangle(at, along, half))
 
@@ -107,17 +126,39 @@ class City:
         turn = np.arctan2(a[1], a[0])
         rng = self.own('tiles', *np.round(origin, 1))
         age, wear = (('old', .42), ('red', .14), ('brown', .30))[int(rng.choice(3, p=[.35, .35, .3]))]
-        for count, courses, x, y, z, yaw in tiles:
+        for count, courses, x, y, z, yaw, *sooty in tiles:
             kinds = 2 if count == 6 else 1
-            v = int(rng.integers(kinds))
+            v = 'soot' if any(sooty) else int(rng.integers(kinds))
             name = f'Tiles {age} {count} by {courses} {v}'
-            rows = self.prototype(name, lambda: house.tiling(count, courses, self.own(name), wear, age == 'brown'))
+            rows = self.prototype(name, lambda: house.tiling(count, courses, self.own(name), wear, age == 'brown',
+                                                             any(sooty)))
             p = np.asarray(origin, float)+[a[0]*x-a[1]*y, a[1]*x+a[0]*y, z]
             rows.append([*p, turn+yaw, 1., 0., 0.])
 
     def stand(self, h, origin, along, mesh):
         mesh.join(h.mesh.placed(origin, along))
         self.roofed(h.tiles, origin, along)
+        a = kit.unit(np.asarray(along, float)[:2])
+        turn = np.array([[a[0], -a[1], 0.], [a[1], a[0], 0.], [0., 0., 1.]])
+        for at, n, half, tall in h.rooms:
+            tall_ = float(np.clip(np.round(tall/half*5.)/5., .4, 2.))
+            name = f'Room {tall_:.1f}'
+            self.roles[name] = 'lit_room'
+            n = turn@n
+            self.prototype(name, lambda: house.wall_of_a_room(tall_)).append(
+                [*(turn@at+origin), float(np.arctan2(n[0], -n[1])), max(half, tall/tall_), 0., 0.])
+        rng = self.own('smoke', *np.round(origin, 1))
+        if h.smoke and rng.random() < .6:
+            self.smokes.append([*(turn@np.array(h.smoke)+origin), rng.uniform(.45, 1.)])
+
+    def hang(self, at, along=(1., 0.)):
+        """A lantern whose grip is there. It burns from dusk to dawn."""
+        frame, horn = street.lantern()
+        self.roles['Lantern horn'] = 'lamp_horn'
+        yaw = float(np.arctan2(along[1], along[0]))
+        for name, mesh in (('Lantern', frame), ('Lantern horn', horn)):
+            self.prototype(name, lambda: mesh).append([*at, yaw, 1., 0., 0.])
+        self.lamps.append([*at, yaw])
 
     # streets
 
@@ -235,6 +276,10 @@ class City:
         gate.ends(mesh, rng)
         soot = [(np.append(plan.bar(0., y), z), far, w) for y, z, far, w in
                 ((0., 4.6, 2.3, .55), (3.2, 4.3, 1.5, .4), (17., 3.9, 1.1, .3))]
+        # one hangs from the boss of the inner vault
+        grip = np.array([0., -2., 3.4])
+        kit.rods(mesh, [grip+UP*.008], [grip+UP*.86], .008, street.IRON, 'iron', 8, .6)
+        self.hang(np.append(plan.bar(*grip[:2]), grip[2]), plan.ALONG)
         self.part('Monk Bar', mesh.placed((0., 0., 0.), plan.ALONG), years=1., soot=soot)
         mesh = kit.Mesh()
         gate.curtain(mesh, rng, plan.WALL_NW, plan.OUT)
@@ -420,6 +465,7 @@ class City:
                         way = d if k > 1 else np.array([c, t])
                         self.put(kind, lambda: make(self.own(kind)), p, way,
                                  rng.uniform(.9, 1.1), half=half)
+                        self.foot(p, 1.25*max(half) if k < 2 else 1.6*min(half))
                     s += rng.uniform(7., 19.)
 
     def strew(self, name, count, make, x, y, lift=0., scale=(.8, 1.2)):
@@ -440,7 +486,7 @@ class City:
         rng = self.own('paving')
         g = self.ground
         period, cell = 6, .5
-        stock = street.cobbles(period, self.own('cobbles'), cell)
+        stock = [street.cobbles(period, self.own('cobbles'), cell, dirt) for dirt in (0., .62)]
         n = int(round(cell/land.STEP))
         shape = g.street.shape[0]//n, n, g.street.shape[1]//n, n
         part = g.street[:shape[0]*n, :shape[2]*n].reshape(shape).mean((1, 3))
@@ -454,10 +500,14 @@ class City:
         dy = np.clip((level(x, y+e)-level(x, y-e))/(2*e), -.3, .3)
         seen = z-.25*(g.height(x-e, y)+g.height(x+e, y)+g.height(x, y-e)+g.height(x, y+e)) > -.0225
         m = int(round(period/cell))
+        foul = land.smooth((g.look(g.mud, x, y)-.10)/.42)
         for k in np.where(seen)[0]:
             key = int(i[k]) % m, int(j[k]) % m
-            if stock[key].count:
-                self.prototype(f'Cobbles {key[0]:02} {key[1]:02}', lambda: stock[key]).append(
+            # Where much earth lies, some of it is on the stones too.
+            old = int(foul[k]+.5*(rng.random()-.5) > .5)
+            if stock[0][key].count:
+                self.prototype(f"{('Cobbles', 'Dirty cobbles')[old]} {key[0]:02} {key[1]:02}",
+                               lambda: stock[old][key]).append(
                     [x[k], y[k], z[k]-.0135, 0., 1., dx[k], dy[k]])
         # crumbs and chips where the earth is bare, straw by the walls, dung
         i, j = np.where(g.street)
@@ -471,6 +521,22 @@ class City:
         heaps = land.noise(np.concatenate([at, 0.*at[:, :1]], 1), 2.6, 51)
         self.strew('Litter', 6, street.litter,
                    *pick(near*(.08+1.2*np.exp(-wall/.45)*heaps+.8*land.smooth((heaps-.62)/.1))).T)
+        # what gathers at the foot of the walls
+        dx, dy = np.gradient(ndimage.gaussian_filter(g.near-g.rim, .5))
+        i, j = np.where(g.street & (g.rim < 1.5*land.STEP))
+        way = np.stack([dx[i, j], dy[i, j]], 1)
+        sharp = np.hypot(*way.T)
+        feet = np.stack([land.LOWER[0]+(i+.5)*land.STEP, land.LOWER[1]+(j+.5)*land.STEP], 1)
+        thick = land.noise(np.concatenate([feet, 0.*feet[:, :1]], 1), 3.1, 52)
+        some = (g.wall_side(*feet.T)[1] < 45.) & (sharp > .5*land.STEP)
+        some &= rng.random(len(feet)) < .62*land.STEP*(.35+1.3*thick)
+        way = way[some]/sharp[some][:, None]
+        # the way points to the wall, whose face is where the open ground ends
+        feet = feet[some]+way*g.look(g.rim, *feet[some].T)[:, None]
+        for p, d, h in zip(feet, way, g.height(*feet.T)):
+            n = int(rng.integers(8))
+            self.prototype(f'Drift {n}', lambda: street.drift(self.own('drift', n))).append(
+                [*p, h, np.arctan2(-d[0], d[1]), rng.uniform(.75, 1.35), 0., 0.])
         self.strew('Dung', 4, street.dung, *pick(.016*near*(wall > .8)).T)
         self.strew('Trodden dung', 4, lambda own: street.dung(own, False), *pick(.035*near*(wall > .6)).T)
 
@@ -698,7 +764,7 @@ class City:
                         full[ids, 7] = .021-.012*cover[:, 0]
                 assert np.isfinite(full).all(), name
                 out.write(full.tobytes())
-                parts.append(dict(name=name, triangles=len(f), role='surface'))
+                parts.append(dict(name=name, triangles=len(f), role=self.roles.get(name, 'surface')))
                 vertices += len(v)
                 triangles += len(f)
             out.write(emitter[0].tobytes())
@@ -731,6 +797,7 @@ class City:
             if not (folder/'trees'/f'{name}.treegen').exists():
                 shutil.copy(VILLAGE.parent/'trees'/f'{name}.treegen', folder/'trees')
         site = dict(place='york', lower=[float(q) for q in land.LOWER], pitch=pitch, shape=[int(nx), int(ny)],
+                    smokes=np.round(self.smokes, 3).tolist(), lamps=np.round(self.lamps, 3).tolist(),
                     height_mm=high.ravel().tolist(), barriers=np.round(boxes, 3).tolist(), plants=trees,
                     patches={k: np.round(np.array(v, float), 4).tolist()
                              for k, v in sorted(self.patches.items())})

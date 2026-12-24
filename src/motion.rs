@@ -46,6 +46,10 @@ pub enum Thermal {
     HeatFissure = 2,
     /// Iron that can come out of a fire.
     Iron = 3,
+    /// The far wall of a room that is lit while people are up after dark, and
+    /// the horn of a lantern that hangs outside.
+    Room = 4,
+    Horn = 5,
 }
 
 #[derive(Debug)]

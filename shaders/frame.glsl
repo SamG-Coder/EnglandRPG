@@ -90,6 +90,8 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 cones;     // what each kind of cones makes of light once used to a fire, how much they are
     uvec4 meter;    // host-visible address for how bright the picture is, middle and half width of a man on a page
     vec4 iron;      // the middle of what is hot on that iron, and how hot it is, in kelvin
+    vec4 smokes[8]; // louvres near the eye, and how thick the smoke from each is
+    vec4 town;      // how many of them, and how bright a flame is there that nobody carries
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };
@@ -106,7 +108,7 @@ uint indexOf(uvec2 p){return p.y*frame.film.x+p.x;}
 bool inBounds(ivec2 p){return all(greaterThanEqual(p,ivec2(0)))&&all(lessThan(p,ivec2(frame.film.xy)));}
 const uint SKIN_LAYER=16u, HAIR_LAYER=17u, EYES_LAYER=18u, FLESH_LAYER=22u;
 uint materialLayer(uvec4 flags) { return (flags.w>>3u)&0xffu; }
-uint thermalKind(uvec4 flags) { return (flags.w>>1u)&3u; }
+uint thermalKind(uvec4 flags) { return ((flags.w>>1u)&3u)|((flags.w>>12u)&4u); }
 bool live(){return frame.mode.x!=0u;}
 // Set outside the living village, so that the card never sees the hours there
 // and rounds as before. The passes of DLSS do not get it and test instead.

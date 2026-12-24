@@ -2,6 +2,34 @@
 #include "fire_reach.glsl"
 #include "torch.glsl"
 
+// How a horn shines by its candle, most beside the flame, and soot darkens it
+// below the cap. up is the height over the grip.
+vec3 hornShine(float up,float turn,float clock) {
+    float near=(up+.222)/.055;
+    float grain=1.+.10*sin(23.*turn+2.*sin(31.*up))+.07*sin(61.*turn+40.*up);
+    float flicker=1.+.05*sin(7.3*clock)+.04*sin(11.9*clock+1.);
+    return vec3(1.,.40,.060)*(.0062*(.45+.95*exp(-near*near))*grain*flicker*
+                              (1.-.65*smoothstep(-.175,-.135,up)));
+}
+// What is lit in a town after dark. The far wall of a room shines by a fire or
+// a rushlight from dusk until they go to bed, each house at its own hour, and
+// in some of them again before dawn. A lantern outside hangs all night.
+vec3 lamplight(vec3 pos,uint kind,uint object) {
+    if(!byHour())return vec3(0.);
+    vec3 at=objects[object].current[3].xyz;
+    vec3 p=transpose(mat3(objects[object].current))*(pos-at);
+    float t=frame.weather.x,high=frame.sunSky.z;
+    vec2 own=fract(sin(vec2(dot(at.xy,vec2(12.9898,78.233)),dot(at.yx,vec2(39.346,11.135))))*43758.5453);
+    if(kind==5u)return hornShine(p.z,atan(p.y,p.x),t+9.*own.x)*frame.town.y*(1.-smoothstep(-.09,-.04,high));
+    bool morning=frame.sunSky.x>0.;
+    float bed=-.13-.42*own.x;
+    float on=morning?step(.62,own.y)*smoothstep(-.23,-.20,high)*(1.-smoothstep(-.02,.02,high)):
+                     smoothstep(bed-.004,bed,high)*(1.-smoothstep(-.03,.02,high));
+    // The light stands low and to one side of the wall.
+    vec2 off=(p.xz-vec2(1.6*own.y-.8,-.5))/1.15;
+    float flicker=1.+.09*sin(5.1*t+40.*own.x)+.06*sin(8.7*t+70.*own.y)+.04*sin(13.3*t);
+    return vec3(1.,.40,.060)*(.00035*frame.town.y*on*flicker*(.45+.9*own.y)/(1.+dot(off,off)));
+}
 // Incandescence belongs to physical chips and torn edges of the billets.
 // A skin of dark ash survives on cooler parts of their surfaces. object is
 // the one that is looked at, or below zero where a path met it by chance.
@@ -29,11 +57,7 @@ vec3 emberHeat(vec3 pos,uint kind,int object) {
                 // The horn itself shines, most beside the candle, and soot
                 // darkens it below the cap.
                 vec3 h=transpose(mat3(objects[object].current))*(pos-objects[object].current[3].xyz);
-                float up=(h.x+.222)/.055,turn=atan(h.y,h.z);
-                float grain=1.+.10*sin(23.*turn+2.*sin(31.*h.x))+.07*sin(61.*turn+40.*h.x);
-                float flicker=1.+.05*sin(7.3*frame.torches[k].size.w)+.04*sin(11.9*frame.torches[k].size.w+1.);
-                float shine=(.45+.95*exp(-up*up))*grain*flicker*(1.-.65*smoothstep(-.175,-.135,h.x));
-                return vec3(1.,.40,.060)*(.0062*shine*frame.fires[i].w);
+                return hornShine(h.x,atan(h.y,h.z),frame.torches[k].size.w)*frame.fires[i].w;
             }
             float bed=coalBed(k);
             if(bed>0.) {

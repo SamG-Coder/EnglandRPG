@@ -4,12 +4,571 @@ import numpy as np
 import kit
 import stone
 import street
-from house import OAK
-from kit import UP
+from kit import OAK, UP, unit
+
+TOP = .858                # the upper side of a board on its trestles
+X, Y = np.array([1., 0., 0.]), np.array([0., 1., 0.])
 
 
 def stall(goods, rng):
-    return street.stall(rng)
+    """A board on trestles under a cloth, with what is sold there on it. Who
+    buys stands at negative y, who sells at positive y."""
+    mesh = street.table(rng, 2.4, .8)
+    if goods not in ('roots', 'pots') or rng.random() < .5:
+        awning(mesh, rng)
+    if goods in ('bread', 'cheese', 'cloth', 'candles'):
+        spread(mesh, rng)
+    globals()[goods](mesh, rng)
+    return mesh
+
+
+def counter(mesh, at, along, l, r, deep, rng):
+    """What lies on the board of a shop. at gives the point of the board so
+    far along the front and so far out over the street."""
+    goods = str(rng.choice(['pots', 'loaves', 'cloth', 'candles', 'bowls', 'little'], p=[.26, .2, .2, .12, .14, .08]))
+    x = l
+    if goods == 'pots' or goods == 'little':
+        while x < r-.08 and (goods == 'pots' or x < l+.5):
+            size = rng.uniform(.05, .095)
+            x += size
+            if rng.random() < .85:
+                street.pot(mesh, at(x, rng.uniform(size, deep-size)), size, rng)
+            x += size+rng.uniform(.01, .09)
+    elif goods == 'loaves':
+        brown = rng.random() < .5
+        size, tone = (.098, [.215, .115, .048]) if brown else (.066, [.36, .22, .10])
+        while x < r-2*size:
+            for d in np.arange(size+.03, deep-size, 2.1*size):
+                if rng.random() < .82:
+                    loaf(mesh, at(x+size, d+rng.normal(0., .008)), rng, size, tone)
+            x += 2.12*size
+    elif goods == 'cloth':
+        turn = np.stack([along, np.cross(UP, along), UP], 1)
+        while x < r-.34:
+            z = .003
+            for _ in range(int(rng.integers(1, 4))):
+                high = rng.uniform(.05, .08)
+                piece = kit.Mesh()
+                folded(piece, np.zeros(3), rng.uniform(.27, .32), min(.38, deep-.08), high,
+                       DYES[rng.integers(len(DYES))], rng)
+                v, f = piece.arrays()
+                v[:, :3] = v[:, :3]@turn.T+at(x+.17, .5*deep)+UP*z
+                v[:, 3:6] = v[:, 3:6]@turn.T
+                mesh.parts.append(v), mesh.faces.append(f+mesh.count)
+                mesh.count += len(v)
+                z += high+.004
+            x += .37
+    elif goods == 'candles':
+        tallow = [.66, .58, .42]
+        while x < r-.3:
+            for k in range(11):
+                a = at(x+.022*(k % 6), .10)+UP*(.011+.019*(k//6))
+                b = at(x+.022*(k % 6), .10+rng.uniform(.25, .27))+UP*(.011+.019*(k//6))
+                kit.rods(mesh, [a], [b], .0095, kit.paint(tallow, rng, 1, .06, .02), 'plain', 9, .4)
+            x += rng.uniform(.2, .34)
+    else:
+        while x < r-.13:
+            size = rng.uniform(.085, .12)
+            for k in range(int(rng.integers(1, 6))):
+                bowl(mesh, at(x+size, .5*deep)+UP*k*size*.2, rng, size)
+            x += 2*size+rng.uniform(.03, .12)
+
+
+def awning(mesh, rng, long=2.4):
+    """Coarse cloth tied over four poles. It hangs between them."""
+    p = np.array([(x, y, h+rng.normal(0., .03)) for x in (-.5*long, .5*long) for y, h in ((-.62, 2.02), (.55, 2.35))])
+    foot = p*[1., 1., 0.]+np.concatenate([rng.normal(0., .025, (4, 2)), np.full((4, 1), -.05)], 1)
+    kit.rods(mesh, foot, p+UP*.06, .024, OAK*1.05, 'bark', 9, rng=rng)
+    kit.rods(mesh, p[[0, 1]]-X*.07, p[[2, 3]]+X*.07, .02, OAK*1.05, 'bark', 9, rng=rng)
+    n, m = 33, 21
+    s, t = np.meshgrid(np.linspace(0., 1., n), np.linspace(0., 1., m), indexing='ij')
+    lift = p[0, 2]*(1.-s)+p[2, 2]*s
+    back = p[1, 2]*(1.-s)+p[3, 2]*s
+    a = rng.uniform(0., 6., 6)
+    x = (s-.5)*(long+.06)
+    y = -.62+1.17*np.clip(t*1.16-.16, 0., 1.)-.02*np.clip(1.-t/.138, 0., 1.)
+    sag = np.sin(np.pi*np.clip(t*1.16-.16, 0., 1.))
+    z = lift+(back-lift)*np.clip(t*1.16-.16, 0., 1.)+.022
+    z = z-sag*(.05+.05*np.sin(np.pi*s)+.012*np.sin(9.*s+a[0])+.008*np.sin(17.*s+a[1]))
+    hem = np.clip(1.-t/.138, 0., 1.)
+    z = z-hem*(.17+.02*np.sin(7.*s+a[2])+.012*np.sin(23.*s+a[3]))
+    y = y-hem*(.012+.022*np.sin(19.*s+a[4])+.012*np.sin(41.*s+a[5]))
+    q = np.stack([x, y, z], -1)
+    normal = unit(np.cross(np.gradient(q, axis=0), np.gradient(q, axis=1)))
+    i, j = np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij')
+    w = (i*m+j).ravel()
+    f = np.concatenate([np.stack([w, w+m, w+m+1], 1), np.stack([w, w+m+1, w+1], 1)])
+    kinds = np.array([[.50, .44, .32], [.43, .36, .25], [.56, .51, .40], [.30, .25, .18]])
+    tone = kit.paint(kinds[rng.choice(4, p=[.4, .3, .2, .1])], rng, 1, .1, .03)[0]
+    # rain and dust have left their edges on it, and one breadth is newer
+    old = .84+.16*np.sin(5.*s+a[0])*np.sin(3.*t+a[1])
+    old = old*np.where((s > .36) & (s < .64) & (rng.random() < .5), 1.13, 1.)*(1.-.22*sag)
+    # The cloth has two sides.
+    for side in (1., -1.):
+        g = f if side > 0. else f[:, ::-1]
+        mesh.add(q+normal*side*.0012, normal*side, np.stack([x, y+z], -1)*3., tone*old[..., None], 'linen', g, .95)
+    for k in range(4):
+        # cords round the poles
+        c = p[k]+UP*np.array([[-.03], [0.], [.03]])
+        ring = np.linspace(0., 2*np.pi, 9)
+        for o in c:
+            r = o+.028*np.stack([np.cos(ring), np.sin(ring), .15*np.sin(ring)], 1)
+            kit.rods(mesh, r[:-1], r[1:], .005, [.36, .29, .18], 'cord', 5)
+
+
+def spread(mesh, rng, long=2.4, wide=.8):
+    """A linen cloth over the board that hangs down in front."""
+    n, m = 49, 22
+    s, t = np.meshgrid(np.linspace(-.47, .47, n), np.linspace(0., 1., m), indexing='ij')
+    run = t*(wide+.34)
+    flat = np.minimum(run, wide+.012)
+    drop = np.maximum(run-wide-.012, 0.)
+    a = rng.uniform(0., 6., 5)
+    fold = np.clip(drop/.2, 0., 1.)
+    x = s*long*(1.-.015*fold*np.sin(8.*s+a[3]))
+    y = .5*wide-flat-fold*(.012+.016*np.sin(26.*s+a[0])+.010*np.sin(47.*s+a[1]))
+    z = TOP+.005-drop-.01*fold*np.sin(6.*s+a[2])+.0025*np.sin(31.*s+3.*t+a[4])*(drop <= 0.)
+    q = np.stack([x, y, z], -1)
+    normal = unit(np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0)))
+    normal = normal*np.where(normal[..., 2:]-normal[..., 1:2] < 0., -1., 1.)
+    i, j = np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij')
+    w = (i*m+j).ravel()
+    f = np.concatenate([np.stack([w, w+m+1, w+m], 1), np.stack([w, w+1, w+m+1], 1)])
+    tone = kit.paint([.60, .55, .44], rng, 1, .08, .02)[0]*(1.-.12*fold)[..., None]
+    mesh.add(q, normal, np.stack([x, run], -1)*3., tone, 'linen', f, .95)
+
+
+def basket(mesh, at, rng, high=.16, wide=.17):
+    b = street.basket(rng, high, wide)
+    v, f = b.arrays()
+    v[:, :3] += np.asarray(at, 'f4')
+    mesh.join(b)
+    return np.asarray(at, float)+UP*high
+
+
+def heap(rng, count, wide, size, high=.8):
+    """Places for round things that lie on each other in a basket or a pile."""
+    p = []
+    for _ in range(count*30):
+        if len(p) == count:
+            break
+        q = rng.uniform(-1., 1., 2)*wide
+        if np.hypot(*q) > wide:
+            continue
+        z = 0.
+        for o in p:
+            d = np.hypot(*(o[:2]-q))
+            if d < 1.86*size:
+                z = max(z, o[2]+np.sqrt(max((1.9*size)**2-d*d, 0.))*high)
+        if z < 2.4*size:
+            p.append(np.array([*q, z]))
+    return np.array(p)
+
+
+def fruits(mesh, at, rng, count, wide, size, outline, tones, kind='fruit', rough=.55, around=10):
+    p = heap(rng, count, wide, size)
+    for q in p:
+        r = size*rng.uniform(.84, 1.12)
+        base = kit.paint(np.array(tones)[rng.integers(len(tones))], rng, 1, .14, .05)[0]
+        kit.turned(mesh, at+q, np.array(outline)*r, base, kind, around, rough, rng.uniform(0., 6.), soft=True,
+                   wobble=rng.uniform(0., .05))
+
+
+ROUND = [(0., .06), (.42, .10), (.80, .45), (.98, .95), (.92, 1.40), (.62, 1.72), (.26, 1.80), (0., 1.70)]
+PEAR = [(0., .02), (.40, .05), (.82, .45), (.95, .95), (.78, 1.45), (.50, 1.90), (.34, 2.25), (.20, 2.42), (0., 2.45)]
+BULB = [(0., 0.), (.30, .02), (.78, .35), (1., .85), (.80, 1.30), (.36, 1.62), (.16, 1.95), (.11, 2.5), (0., 2.55)]
+
+
+def fruit(mesh, rng):
+    red, green, russet = [.30, .05, .03], [.30, .32, .07], [.28, .19, .08]
+    rows = [(ROUND, .036, [red, [.34, .16, .05]]), (ROUND, .034, [green, [.36, .33, .10]]),
+            (PEAR, .033, [russet, green]), (ROUND, .017, [[.05, .025, .06], [.075, .03, .07]]),
+            (ROUND, .009, [[.22, .13, .06], [.26, .17, .09]])]
+    x = np.linspace(-.98, .98, 5)+rng.normal(0., .02, 5)
+    for i, k in enumerate(rng.permutation(5)):
+        shape, size, tones = rows[k]
+        top = basket(mesh, (x[i], rng.uniform(-.06, .06), TOP), rng, .15, .185)
+        kit.turned(mesh, top-UP*.075, [(0., .02), (.155, 0.)], np.array([.10, .07, .035]), 'osier', 14)
+        fruits(mesh, top-UP*(.062+.3*size), rng, {.017: 85, .009: 150}.get(size, 34), .148, size, shape, tones,
+               around=8 if size < .02 else 11, rough=.45 if size > .03 else .6)
+    for x in (-.55, .5):
+        fruits(mesh, np.array([x, -.30, TOP]), rng, 6, .13, .035, ROUND, [red, green])
+
+
+def roots(mesh, rng):
+    # onions in ropes and heaps, leeks in bundles, colewort heads, peas in a bowl
+    skin = [[.36, .20, .08], [.42, .28, .13], [.33, .13, .08]]
+    fruits(mesh, np.array([-.86, .02, TOP]), rng, 34, .22, .034, BULB, skin, rough=.4)
+    top = basket(mesh, (-.36, .06, TOP), rng, .17, .19)
+    fruits(mesh, top-UP*.10, rng, 34, .15, .034, BULB, skin, rough=.4)
+    for i in range(13):
+        a = np.array([.02+.022*(i % 7)-.0*i, -.27+rng.normal(0., .012), TOP+.016+.028*(i//7)])
+        leek(mesh, a, unit(np.array([rng.normal(0., .05), 1., .02])), rng)
+    for x, y in ((.44, .1), (.70, -.08), (.95, .1), (.70, .24), (1.03, -.2)):
+        cabbage(mesh, np.array([x+rng.normal(0., .02), y, TOP]), rng)
+
+
+def leek(mesh, at, way, rng, long=.52):
+    t = np.linspace(0., 1., 7)
+    side = unit(np.cross(way, UP))
+    for k in range(4):
+        bend = rng.normal(0., .05)*(k > 0)
+        q = at+long*t[:, None]*way+(bend*t**2)[:, None]*side+(rng.uniform(0., .012)*t)[:, None]*UP
+        tone = np.array([.62, .62, .46])*(1.-t[:-1, None])**.7+np.array([.055, .115, .035])*t[:-1, None]**.7
+        kit.rods(mesh, q[:-1], q[1:], (.0125-.0028*k)*(1.-.35*t[:-1]), tone, 'plain', 7, .5)
+    p = at+rng.normal(0., .008, (14, 3))-way[None]*.025*rng.uniform(.4, 1.2, (14, 1))
+    kit.rods(mesh, np.repeat(at[None], 14, 0), p, .0009, [.45, .38, .25], 'plain', 3)
+
+
+def cabbage(mesh, at, rng, size=.105):
+    """An open head of colewort, leaf over leaf."""
+    turn = rng.uniform(0., 6.)
+    for k in range(15):
+        a = turn+k*2.399963
+        age = k/14.
+        far = size*(.95-.75*age)
+        n, m = 7, 7
+        s, t = np.meshgrid(np.linspace(-1., 1., n), np.linspace(0., 1., m), indexing='ij')
+        wide = size*(1.05-.35*age)*np.sin(np.pi*np.clip(t*.86+.1, 0., 1.))**.7
+        curl = .16*size*np.sin(9.*s+k)*t**2
+        r = far*(.25+t*(1.05-.35*age))-.35*wide*s*s*(.4+age)
+        z = size*(.10+.9*age*.7+t*(.45+1.0*age)-.55*t**3*(1.-age))+curl+.22*wide*s*s
+        d, e = np.array([np.cos(a), np.sin(a), 0.]), np.array([-np.sin(a), np.cos(a), 0.])
+        q = at+r[..., None]*d+(s*wide)[..., None]*e+z[..., None]*UP
+        normal = unit(np.cross(np.gradient(q, axis=0), np.gradient(q, axis=1)))
+        vein = np.exp(-(s/.12)**2)
+        tone = np.array([.085, .135, .062])*(1.+.55*age)+vein[..., None]*np.array([.14, .15, .085])
+        tone = tone*np.exp(rng.normal(0., .08, s.shape))[..., None]
+        i, j = np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij')
+        w = (i*m+j).ravel()
+        f = np.concatenate([np.stack([w, w+m, w+m+1], 1), np.stack([w, w+m+1, w+1], 1)])
+        for side in (1., -1.):
+            mesh.add(q+normal*side*.0006, normal*side, np.stack([s, t], -1)*.05, tone, 'plain',
+                     f if side > 0. else f[:, ::-1], .55)
+
+
+def loaf(mesh, at, rng, size, tone):
+    r = size*rng.uniform(.93, 1.07)
+    line = np.array([(0., 0.), (.86, .01), (.99, .14), (1., .32), (.86, .55), (.58, .70), (.28, .76), (0., .77)])
+    line[:, 1] *= rng.uniform(.8, 1.05)
+    top = kit.paint(tone, rng, 1, .16, .05)[0]
+    pale = np.array([.40, .28, .15])
+    kit.turned(mesh, at, line*r, top, 'dough', 18, .85, rng.uniform(0., 6.), soft=True, wobble=rng.uniform(.005, .04),
+               tone=lambda s: top*(.80 if s > 4 else 1.) if s > 1 else .5*(top+pale))
+
+
+def bread(mesh, rng):
+    brown, white = [.215, .115, .048], [.36, .22, .10]
+    for x in np.arange(-1.02, .1, .225):
+        for y in (-.24, -.02, .20):
+            loaf(mesh, np.array([x+rng.normal(0., .008), y+rng.normal(0., .01), TOP+.006]), rng, .102, brown)
+    for x in np.arange(-.92, -.1, .225):
+        loaf(mesh, np.array([x, .10+rng.normal(0., .02), TOP+.078]), rng, .098, brown)
+    for x in np.arange(.24, .72, .15):
+        for y in (-.27, -.12, .03, .18):
+            loaf(mesh, np.array([x, y, TOP+.006])+rng.normal(0., .006, 3)*[1., 1., 0.], rng, .066, white)
+    top = basket(mesh, (.98, .02, TOP), rng, .17, .2)
+    for q in heap(rng, 12, .14, .06, .6):
+        loaf(mesh, top-UP*.09+q*[1., 1., .75], rng, .064, white)
+
+
+def cheese(mesh, rng):
+    rind = [[.44, .32, .13], [.50, .40, .20], [.34, .25, .12]]
+    line = np.array([(0., 0.), (.95, 0.), (1., .04), (1.02, .24), (1., .44), (.95, .48), (.6, .485), (0., .48)])
+    for x, y, r, many in ((-.92, .05, .165, 2), (-.52, .1, .14, 3), (-.16, .12, .12, 2), (-.55, -.22, .09, 1),
+                          (-.26, -.18, .1, 2), (-.85, -.26, .085, 1)):
+        z = TOP+.006
+        for _ in range(many):
+            size = r*rng.uniform(.92, 1.04)
+            o = np.array([x, y, z])+rng.normal(0., .006, 3)*[1., 1., 0.]
+            kit.turned(mesh, o, line*size, kit.paint(rind[rng.integers(3)], rng, 1, .12, .04)[0], 'dough', 26, .75,
+                       rng.uniform(0., 6.), soft=True, wobble=.01)
+            z += .482*size
+    # one that has been cut
+    a = np.linspace(.5, 5.2, 24)
+    r, h, o = .13, .075, np.array([.14, -.12, TOP+.006])
+    ring = np.stack([np.cos(a), np.sin(a), 0.*a], 1)
+    kit.turned(mesh, o, [(r, 0.), (r*1.01, h*.5), (r*.98, h)], rind[0], 'dough', 23, .75, a[0], a[-1]-a[0], soft=True)
+    kit.flat(mesh, np.concatenate([[o+UP*h], o+ring*r*.98+UP*h]), rind[0], 'dough')
+    for q, turn in ((ring[0], 1), (ring[-1], -1)):
+        c = np.array([o, o+q*r, o+q*r*.98+UP*h, o+UP*h])
+        kit.flat(mesh, c[::turn], [.58, .47, .24], 'plain', .6)
+    # butter in crocks and on leaves
+    for x, y in ((.46, .12), (.72, .16), (.98, .1)):
+        at = np.array([x, y, TOP])
+        street.pot(mesh, at, .105, rng, 'pan', 'buff')
+        kit.turned(mesh, at+UP*.118, [(0., .012), (.05, .008), (.082, 0.)][::-1], [.62, .50, .20], 'plain', 18, .45, soft=True)
+    for x in (.5, .72, .94):
+        at = np.array([x, -.2, TOP+.006])
+        kit.turned(mesh, at, [(0., 0.), (.11, .002), (.10, .006), (0., .004)], [.10, .15, .05], 'plain', 9, .7,
+                   wobble=.12)
+        kit.turned(mesh, at+UP*.006, [(.066, 0.), (.07, .02), (.06, .042), (.03, .052), (0., .054)], [.62, .51, .22],
+                   'plain', 14, .42, soft=True, wobble=.05)
+
+
+EGG = [(0., 0.), (.42, .10), (.80, .50), (.96, 1.02), (.88, 1.55), (.56, 2.06), (.22, 2.32), (0., 2.36)]
+
+
+def eggs(mesh, rng):
+    shell = [[.62, .50, .37], [.70, .62, .50], [.52, .37, .24]]
+    for x, y in ((-.95, .05), (-.52, .08), (-.08, .02)):
+        top = basket(mesh, (x, y, TOP), rng, .15, .19)
+        straw(mesh, top-UP*.05, rng, .15, 150)
+        fruits(mesh, top-UP*.05, rng, 30, .13, .0215, EGG, shell, 'plain', .5, 10)
+    # a shallow box of straw with more of them, and butter beside it
+    kit.boxes(mesh, [[.55, .02, TOP+.012]], [.33, .26, .012], OAK, rng, bevel=.003, kind='timber', lay=0)
+    for c, h in (([.55, .28, TOP+.05], [.33, .010, .05]), ([.55, -.24, TOP+.05], [.33, .010, .05]),
+                 ([.22, .02, TOP+.05], [.010, .26, .05]), ([.88, .02, TOP+.05], [.010, .26, .05])):
+        kit.boxes(mesh, [c], h, kit.paint(OAK, rng, 1, .1, .01), rng, bevel=.003, kind='timber', lay=0)
+    for x in (.38, .71):
+        straw(mesh, np.array([x, .02, TOP+.03]), rng, .17, 170)
+        fruits(mesh, np.array([x, .02, TOP+.035]), rng, 34, .15, .0215, EGG, shell, 'plain', .5, 10)
+    street.pot(mesh, np.array([1.05, .1, TOP]), .09, rng, 'jar', 'buff')
+
+
+def straw(mesh, at, rng, wide, count):
+    a, r = rng.uniform(0., 6.28, count), wide*np.sqrt(rng.random(count))
+    p = at+np.stack([r*np.cos(a), r*np.sin(a), rng.uniform(-.01, .02, count)], 1)
+    yaw, half = rng.uniform(0., 6.28, count), rng.uniform(.02, .06, count)
+    d = np.stack([np.cos(yaw)*half, np.sin(yaw)*half, rng.normal(0., .15, count)*half], 1)
+    kit.rods(mesh, p-d, p+d, .0014, kit.paint(street.STRAW*1.1, rng, count, .2, .04), 'plain', 4, .7)
+
+
+def ale(mesh, rng):
+    for x, y in ((-.72, .06), (.55, .1)):
+        v, f = street.cask(rng, .46, .165).arrays()
+        # it lies on its side in two wedges, its end to the buyers
+        w = v.copy()
+        w[:, 1], w[:, 2] = v[:, 2]-.23, -v[:, 1]
+        w[:, 4], w[:, 5] = v[:, 5], -v[:, 4]
+        w[:, :3] += np.array([x, y, TOP+.20], 'f4')
+        mesh.parts.append(w), mesh.faces.append(f+mesh.count)
+        mesh.count += len(w)
+        for s in (-.13, .13):
+            kit.boxes(mesh, [[x-.11, y+s, TOP+.03], [x+.11, y+s, TOP+.03]], [.035, .03, .032], OAK, rng, bevel=.004,
+                      kind='timber')
+        kit.rods(mesh, [[x, y-.22, TOP+.09]], [[x, y-.31, TOP+.082]], .011, OAK*1.1, 'timber', 8)
+        kit.rods(mesh, [[x, y-.285, TOP+.06]], [[x, y-.285, TOP+.125]], .007, OAK*1.1, 'timber', 7)
+    for x, y, r, k in ((-.18, -.2, .075, 'jug'), (.02, .1, .08, 'jug'), (.2, -.12, .07, 'jug'), (.98, -.2, .075, 'jug')):
+        street.pot(mesh, np.array([x, y, TOP]), r, rng, k)
+    for x, y in ((-.42, -.24), (-.33, -.10), (-.05, -.27), (.36, -.27), (.30, .2), (.86, -.06)):
+        bowl(mesh, np.array([x, y, TOP]), rng, .05, 1.5)
+
+
+def bowl(mesh, at, rng, size, tall=.62):
+    line = np.array([(.42, 0.), (.50, .02), (.80, .34), (.97, .72), (1., .96), (.96, 1.), (.90, .94), (.72, .42),
+                     (.40, .14), (0., .10)])*[1., tall]
+    kit.turned(mesh, at, line*size, kit.paint(OAK*[1.5, 1.35, 1.1], rng, 1, .16, .03)[0], 'timber', 20, .7,
+               rng.uniform(0., 6.), soft=True, wobble=.015)
+
+
+def pots(mesh, rng):
+    x = -1.08
+    while x < 1.05:
+        size = rng.uniform(.075, .125)
+        x += size
+        street.pot(mesh, np.array([x, rng.uniform(.10, .22), TOP]), size, rng)
+        x += size+.02
+    x = -1.08
+    while x < 1.05:
+        size = rng.uniform(.055, .085)
+        x += size
+        street.pot(mesh, np.array([x, rng.uniform(-.27, -.16), TOP]), size, rng)
+        x += size+.025
+    for x, y in ((-.9, -.72), (-.55, -.66), (.75, -.70), (1.02, -.64)):
+        street.pot(mesh, np.array([x, y+.24, 0.]), rng.uniform(.13, .17), rng, 'jar')
+
+
+def baskets(mesh, rng):
+    for x, wide, high in ((-.96, .19, .2), (-.52, .17, .17), (-.12, .15, .13)):
+        for k in range(int(rng.integers(1, 3))):
+            basket(mesh, (x, .08, TOP+k*.055), rng, high, wide)
+    for x, y, n in ((.24, .12, 5), (.52, .14, 4), (.38, -.16, 3), (.70, -.14, 5), (.84, .14, 4)):
+        size = rng.uniform(.095, .125)
+        for k in range(n):
+            bowl(mesh, np.array([x, y, TOP+k*size*.2]), rng, size)
+    for x, y in ((1.06, .12), (1.06, -.18)):
+        pail(mesh, np.array([x, y, TOP]), rng, .2, .1)
+    for x in (-.95, -.45, .55):
+        basket(mesh, (x, -.36, 0.), rng, .34, .21)
+
+
+def meat(mesh, rng):
+    """Joints on the bare board, with a block, a knife and hooks above."""
+    red, fat = np.array([.23, .040, .032]), np.array([.60, .47, .36])
+    rail = np.array([[-1.15, .44, 1.92], [1.15, .44, 1.92]])
+    kit.rods(mesh, rail[:1], rail[1:], .022, OAK, 'bark', 9, rng=rng)
+    for x, long, r in ((-.86, .62, .115), (-.42, .70, .125), (.16, .56, .10), (.62, .66, .12), (.98, .5, .09)):
+        side(mesh, np.array([x, .44, 1.86]), long, r, rng, red, fat)
+    for x, y, r in ((-.85, -.05, .10), (-.52, .02, .085), (-.2, -.1, .095), (.05, .08, .075), (.82, .0, .1)):
+        joint(mesh, np.array([x, y, TOP]), r, rng, red, fat)
+    kit.boxes(mesh, [[.44, -.02, TOP+.05]], [.19, .17, .05], OAK*[1.3, 1.1, .95], rng, bevel=.012, kind='endgrain')
+    kit.boxes(mesh, [[.44, -.05, TOP+.104]], [.13, .026, .0018], [.16, .155, .15], rng, bevel=.0008, kind='iron',
+              rough=.4)
+    kit.rods(mesh, [[.31, -.045, TOP+.106]], [[.19, -.03, TOP+.112]], .013, OAK*.8, 'timber', 8)
+    # blood has run into the wood
+    kit.flat(mesh, [[x, y, TOP+.0035] for x, y in ((-.98, -.2), (-.4, -.26), (.1, -.22), (.15, .1), (-.5, .16),
+                                                    (-1., .1))], [.075, .026, .018], 'timber', .5)
+
+
+def side(mesh, at, long, r, rng, red, fat):
+    """A side or a leg that hangs from its hook."""
+    n, m = 18, 17
+    a = np.linspace(0., 2*np.pi, m)
+    t = np.linspace(0., 1., n)
+    wide = r*np.interp(t, [0., .06, .2, .5, .78, .93, 1.], [.16, .26, .42, .92, 1.05, .72, .06])
+    turn = rng.uniform(0., 6.)
+    ribs = 1.+.035*np.sin(t[:, None]*46.)*np.clip(np.cos(a-turn), 0., 1.)
+    p = np.stack([wide[:, None]*np.cos(a)*ribs, .62*wide[:, None]*np.sin(a)*ribs,
+                  np.repeat(-.10-long*t[:, None], m, 1)], -1)
+    q = at+p
+    normal = unit(np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0)))
+    normal = normal*np.sign((normal*(q-at-p.mean(1, keepdims=True))).sum(-1, keepdims=True)+1e-9)
+    mark = np.clip(.5+.9*np.sin(2.*a[None]+turn+3.*t[:, None])+.5*np.sin(9.*t[:, None]+5.*a[None]), 0., 1.)
+    tone = red*mark[..., None]+fat*(1.-mark[..., None])
+    tone = tone*np.exp(rng.normal(0., .10, mark.shape))[..., None]
+    i, j = np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij')
+    w = (i*m+j).ravel()
+    mesh.add(q, normal, np.stack([np.repeat(a[None], n, 0)*r, np.repeat(t[:, None]*long, m, 1)], -1), tone, 'plain',
+             np.concatenate([np.stack([w, w+m+1, w+1], 1), np.stack([w, w+m, w+m+1], 1)])[:, ::-1], .42)
+    h = np.linspace(0., 1., 9)
+    hook = at+np.stack([.02*np.sin(h*6.), 0.*h, .05-.17*h], 1)
+    kit.rods(mesh, hook[:-1], hook[1:], .0045, street.IRON, 'iron', 6, .5)
+
+
+def joint(mesh, at, r, rng, red, fat):
+    """A piece cut from it, with the bone in its face."""
+    line = [(.0, 0.), (.82, .02), (1., .30), (.98, .72), (.80, .98), (0., 1.)]
+    kit.turned(mesh, at, np.array(line)*r, fat, 'plain', 16, .45, rng.uniform(0., 6.), soft=True, wobble=.14,
+               tone=lambda s: red if s in (4, 1) else fat*.9)
+    kit.turned(mesh, at+UP*r*.985, [(.24*r, .012), (0., .014)], [.66, .58, .46], 'plain', 12, .5)
+
+
+def candles(mesh, rng):
+    tallow = [.66, .58, .42]
+    for x in (-.95, -.62, -.29):
+        for k in range(13):
+            o = np.array([x+.021*(k % 7)-.06, -.22, TOP+.018+.019*(k//7)])
+            kit.rods(mesh, [o], [o+Y*rng.uniform(.25, .27)], rng.uniform(.0085, .0105), kit.paint(tallow, rng, 1, .06, .02),
+                     'plain', 9, .4)
+            kit.rods(mesh, [o+Y*.26], [o+Y*.285], .0014, [.5, .45, .35], 'cord', 4)
+    # more of them hang by their wicks from a rod
+    kit.rods(mesh, [[-1.05, .42, 1.5]], [[.15, .42, 1.5]], .011, OAK, 'bark', 8, rng=rng)
+    kit.rods(mesh, [[-1.05, .42, TOP]], [[-1.05, .42, 1.53]], .014, OAK, 'bark', 8, rng=rng)
+    kit.rods(mesh, [[.15, .42, TOP]], [[.15, .42, 1.53]], .014, OAK, 'bark', 8, rng=rng)
+    for x in np.arange(-1., .12, .042):
+        o = np.array([x+rng.normal(0., .004), .42, 1.485])
+        kit.rods(mesh, [o], [o-UP*.03], .0014, [.5, .45, .35], 'cord', 4)
+        kit.rods(mesh, [o-UP*.03], [o-UP*rng.uniform(.27, .30)], .0095, kit.paint(tallow, rng, 1, .06, .02), 'plain', 9,
+                 .4, tip=1.12)
+    # rushes in sheaves, and coils of cord
+    for x in (.36, .52):
+        p = np.stack([x+rng.normal(0., .030, 90), np.full(90, -.30), TOP+.035+rng.normal(0., .013, 90)], 1)
+        kit.rods(mesh, p, p+np.stack([rng.normal(0., .012, 90), np.full(90, .60), rng.normal(0., .005, 90)], 1), .0023,
+                 kit.paint([.33, .31, .14], rng, 90, .14, .04), 'plain', 4, .7)
+    for x, y in ((.80, .12), (1.0, -.12), (.8, -.16)):
+        a = np.linspace(0., 2*np.pi*7, 7*18)
+        r = .075+.007*np.sin(a*.37)+rng.normal(0., .001, len(a))
+        q = np.stack([x+r*np.cos(a), y+r*np.sin(a), TOP+.012+.0065*a/(2*np.pi)], 1)
+        kit.rods(mesh, q[:-1], q[1:], .0058, kit.paint([.40, .33, .20], rng, 1, .12, .03), 'cord', 5)
+
+
+DYES = [[.055, .085, .155], [.24, .055, .035], [.075, .095, .050], [.21, .155, .085], [.30, .265, .20], [.115, .10, .085],
+        [.30, .19, .05]]
+
+
+def cloth(mesh, rng):
+    """Whole cloths in folds, one laid open over the edge of the board."""
+    x = -1.0
+    dyes = [d for _ in range(4) for d in rng.permutation(len(DYES))]
+    for wide, many in ((.34, 3), (.30, 4), (.36, 2)):
+        z = TOP+.008
+        for _ in range(many):
+            high = rng.uniform(.055, .085)
+            folded(mesh, np.array([x+.5*wide, .13, z]), wide*rng.uniform(.94, 1.), .40, high, DYES[dyes.pop()], rng)
+            z += high+.003
+        x += wide+.05
+    hanging(mesh, x+.02, x+.52, DYES[dyes.pop()], rng)
+    x += .60
+    while x < 1.05:
+        r = rng.uniform(.045, .06)
+        tone = kit.paint(DYES[dyes.pop()], rng, 1, .1, .03)[0]
+        roll(mesh, np.array([x+r, -.30, TOP+.008+r]), r, .62, tone, rng)
+        x += 2*r+.012
+    # what is better hangs behind, over the rail of the awning
+    for a in (-1.05, -.35, .4):
+        drape(mesh, a, a+.58, kit.paint(DYES[dyes.pop()], rng, 1, .1, .03)[0], rng)
+
+
+def folded(mesh, at, wide, deep, high, dye, rng):
+    """One cloth laid in layers. Each layer rounds at the front."""
+    layers = max(3, int(round(high/.015)))
+    each = high/layers
+    tone = kit.paint(dye, rng, 1, .10, .03)[0]
+    a = np.linspace(-.5*np.pi, .5*np.pi, 5)
+    for i in range(layers):
+        d = .5*deep+rng.normal(0., .006)
+        y = np.concatenate([[.5*deep], -d-.5*each*np.cos(a), [.5*deep]])
+        z = np.concatenate([[0.], .5*each*(1.+np.sin(a)), [each]])
+        n = np.concatenate([[[0., -1.]], np.stack([-np.cos(a), np.sin(a)], 1), [[0., 1.]]])
+        s = np.linspace(-.5*wide, .5*wide, 7)
+        wave = rng.normal(0., .0014, (7, len(y)))
+        p = np.stack([np.repeat(s[:, None], len(y), 1), np.repeat(y[None], 7, 0),
+                      np.repeat(z[None], 7, 0)+wave+i*each], -1)
+        q, m = np.meshgrid(np.arange(6), np.arange(len(y)-1), indexing='ij')
+        w = (q*len(y)+m).ravel()
+        nn = np.stack([0.*p[..., 0], np.repeat(n[None, :, 0], 7, 0), np.repeat(n[None, :, 1], 7, 0)], -1)
+        mesh.add(at+p, nn, np.stack([p[..., 0], p[..., 1]+p[..., 2]], -1),
+                 np.broadcast_to(tone*rng.uniform(.93, 1.05), p.shape), 'wool',
+                 np.concatenate([np.stack([w, w+len(y), w+len(y)+1], 1), np.stack([w, w+len(y)+1, w+1], 1)]), .95)
+        for e in (-1., 1.):
+            c = at+np.array([[e*.5*wide, -d, i*each+.001], [e*.5*wide, .5*deep, i*each+.001],
+                             [e*.5*wide, .5*deep, (i+1)*each-.002], [e*.5*wide, -d, (i+1)*each-.002]])
+            kit.flat(mesh, c if e > 0. else c[::-1], tone*.7, 'wool')
+
+
+def sheet(mesh, q, tone, kind='wool', both=False):
+    """A cloth from a grid of points."""
+    n, m = q.shape[:2]
+    normal = unit(np.cross(np.gradient(q, axis=0), np.gradient(q, axis=1)))
+    i, j = np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij')
+    w = (i*m+j).ravel()
+    f = np.concatenate([np.stack([w, w+m, w+m+1], 1), np.stack([w, w+m+1, w+1], 1)])
+    run = np.stack([np.linalg.norm(np.diff(q, axis=0, prepend=q[:1]), axis=2).cumsum(0),
+                    np.linalg.norm(np.diff(q, axis=1, prepend=q[:, :1]), axis=2).cumsum(1)], -1)
+    for side in (1., -1.) if both else (1.,):
+        mesh.add(q+normal*side*.0012, normal*side, run, np.broadcast_to(tone, q.shape), kind,
+                 f if side > 0. else f[:, ::-1], .95)
+
+
+def hanging(mesh, a, b, dye, rng):
+    s, t = np.meshgrid(np.linspace(a, b, 23), np.linspace(0., 1., 25), indexing='ij')
+    run = t*1.25
+    flat = np.minimum(run, .80)
+    drop = np.maximum(run-.80, 0.)
+    fold = np.clip(drop/.12, 0., 1.)
+    w = rng.uniform(0., 6., 3)
+    y = .40-flat-fold*(.05+.02*np.sin(24.*s+w[0])+.010*np.sin(47.*s+w[1]))
+    z = TOP+.012-drop+.004*np.sin(19.*s+9.*t+w[2])*(1.-fold)
+    # rows go along x, so that the outside looks up and to the street
+    q = np.stack([s, y, z], -1)[:, ::-1]
+    sheet(mesh, q, kit.paint(dye, rng, 1, .08, .03)[0], both=True)
+
+
+def drape(mesh, a, b, tone, rng):
+    """A cloth over the back rail, seen from the front."""
+    s, t = np.meshgrid(np.linspace(a, b, 21), np.linspace(0., 1., 22), indexing='ij')
+    w = rng.uniform(0., 6., 3)
+    y = .50-t*(.012+.026*np.sin(26.*s+w[0])+.012*np.sin(53.*s+w[1]))
+    z = 2.22-t*(1.02+.02*np.sin(7.*s+w[2]))
+    sheet(mesh, np.stack([s, y, z], -1)[:, ::-1], tone, both=True)
+
+
+def roll(mesh, at, r, long, tone, rng):
+    kit.rods(mesh, [at], [at+Y*long], r, tone, 'wool', 18, .95)
+    a = np.linspace(0., 2*np.pi*4, 60)
+    q = at-Y*.002+np.stack([a/(8*np.pi)*r*np.cos(a), 0.*a, a/(8*np.pi)*r*np.sin(a)], 1)
+    kit.rods(mesh, q[:-1], q[1:], .0016, tone*.45, 'plain', 4, 1.)
 
 
 def well(rng):

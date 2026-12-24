@@ -57,6 +57,12 @@ pub struct Site {
     pub fires: Vec<[f32; 4]>,
     #[serde(default)]
     pub interiors: Vec<Interior>,
+    /// Louvres that smoke: where, and how thick the smoke is, up to one.
+    #[serde(default)]
+    pub smokes: Vec<[f32; 4]>,
+    /// Lanterns that hang outside all night: the grip, and which way it goes.
+    #[serde(default)]
+    pub lamps: Vec<[f32; 4]>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -288,6 +294,14 @@ impl Site {
     pub(crate) fn validate(&self) -> Result<()> {
         let [w, h] = self.shape;
         validate_hearths(&self.fires)?;
+        ensure!(
+            self.smokes.len() <= 1024
+                && self.lamps.len() <= 64
+                && (self.smokes.iter().chain(&self.lamps))
+                    .all(|v| v.iter().all(|v| v.is_finite() && v.abs() < 10000.))
+                && self.smokes.iter().all(|v| (0.0..=1.).contains(&v[3])),
+            "invalid smoke or lantern"
+        );
         ensure!(
             self.interiors.len() <= MAX_INTERIORS
                 && self.interiors.iter().all(|r| {
@@ -521,6 +535,8 @@ mod tests {
             gate: None,
             fires: vec![],
             interiors: vec![],
+            smokes: vec![],
+            lamps: vec![],
         };
         assert!(s.validate().is_ok());
         assert_eq!(s.upper(), Vec2::new(-6.5, -2.75));
@@ -546,6 +562,9 @@ mod tests {
         s.plants.pop();
         assert!(s.validate().is_ok());
         s.plants.truncate(1);
+        s.smokes = vec![[0., 1., 2., 1.5]];
+        assert!(s.validate().is_err());
+        s.smokes.clear();
         s.fires = vec![[0., 1., 2., 1.]; 9];
         assert!(s.validate().is_err());
         s.fires.clear();

@@ -37,6 +37,7 @@ mod leak_test;
 mod meter;
 pub use meter::Seen;
 mod residency;
+mod smoke;
 mod sparks;
 pub use sparks::Spark;
 #[cfg(test)]
@@ -143,6 +144,10 @@ struct Frame {
     hours: [Vec4; 7],
     meter: UVec4,
     iron: Vec4,
+    /// Smoke from the nearest louvres, how many of them, and how bright the
+    /// flames of lamps and rooms are.
+    smokes: [Vec4; smoke::PLUMES],
+    town: Vec4,
 }
 
 #[repr(C)]
@@ -155,7 +160,7 @@ struct Transform {
 
 impl Transform {
     fn from_part(p: &Part, prefix: u32) -> Self {
-        // flags.w holds motion in bit 0, thermal class in bits 1..2 and
+        // flags.w holds motion in bit 0, thermal class in bits 1..2 and 14,
         // material override in bits 3..10, contact group in bits 11..13,
         // and skinned history in bit 31. See frame.glsl.
         let moving = matches!(
@@ -182,7 +187,8 @@ impl Transform {
                 prefix,
                 (p.first << 1) | matches!(p.kind, Kind::Emitter | Kind::Fill) as u32,
                 (p.layer.map_or(0, |layer| layer as u32) << 3)
-                    | ((p.thermal as u32) << 1)
+                    | ((p.thermal as u32 & 3) << 1)
+                    | ((p.thermal as u32 >> 2) << 14)
                     | moving
                     | (group << 11)
                     | (skin << 31),
@@ -768,6 +774,8 @@ pub struct Renderer {
     last_power: f32,
     portal: Option<crate::scene::Portal>,
     pub outdoor: bool,
+    /// Louvres that smoke.
+    smokes: Vec<Vec4>,
     /// The hearths, and how many fires the field has room for.
     fires: Vec<Vec4>,
     fire_places: usize,
@@ -952,6 +960,9 @@ impl Renderer {
             last_power: 0.,
             portal: s.portal,
             outdoor: s.site.is_some(),
+            smokes: (s.site.as_ref()).map_or(vec![], |site| {
+                site.smokes.iter().copied().map(Vec4::from).collect()
+            }),
             fires: s.hearths().iter().copied().map(Vec4::from).collect(),
             interiors: s
                 .site
@@ -1236,6 +1247,7 @@ impl Renderer {
                 lit += 1;
             }
         }
+        let (plumes, smokes) = smoke::near(&self.smokes, self.camera.eye);
         let (flying, sparks) =
             sparks::Sparks::seen(&self.pose.sparks, self.camera, f.output, fire_scale);
         let (hot, iron) = self.pose.iron.map_or((0, Vec4::ZERO), |it| {
@@ -1383,6 +1395,8 @@ impl Renderer {
             ),
             hours: hour.map_or([Vec4::ZERO; 7], |h| h.words),
             meter: (self.meter.as_ref()).map_or(UVec4::ZERO, |m| m.word(hour.and_then(|h| h.him))),
+            smokes,
+            town: Vec4::new(plumes as f32, fire_scale, 0., 0.),
         };
         frame.weather.y = self.sky.phase(&frame);
         f.uniform.write(&[frame])?;

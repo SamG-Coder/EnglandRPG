@@ -31,6 +31,31 @@ def noise(p, size, seed=0):
     return out
 
 
+def soil(mesh, rng, low=0.):
+    """What the street does to a timber house: mud thrown up against its foot,
+    damp in the lowest wood, and rain that runs down where it is not sheltered."""
+    v, _ = mesh.arrays()
+    kinds = [kit.KIND[k] for k in ('timber', 'render', 'plaster', 'endgrain')]
+    ids = np.where(np.isin(v[:, 12].astype(int), kinds))[0]
+    if not len(ids):
+        return
+    p, rgb = v[ids, :3].astype(float)+rng.uniform(0., 90., 3)*[1., 1., 0.], v[ids, 6:9].astype(float)
+    high = p[:, 2]-low
+    wood = v[ids, 12] != kit.KIND['render']
+    streak = noise(p*[1., 1., .07], .10, 81)*noise(p*[1., 1., .3], .9, 82)
+    rgb *= (1.-np.where(wood, .30, .20)*smooth((streak-.22)/.3))[:, None]
+    grey = noise(p, .8, 83)
+    lean = rgb.mean(1, keepdims=True)*[1.02, 1., .95]
+    rgb += (wood*.42*smooth(grey*1.6-.3))[:, None]*(lean-rgb)
+    rise = noise(p*[1., 1., .3], .40, 84)*.65+noise(p*[1., 1., .5], .11, 85)*.35
+    damp = np.exp(-np.maximum(high-.05, 0.)/.22)
+    rgb *= (1.-.38*damp*wood)[:, None]
+    splash = smooth(1.3-high/(.14+.62*rise))
+    drops = smooth((noise(p, .055, 86)-.55)/.14)*smooth(1.35-high/.85)
+    rgb += np.clip(.66*splash+.34*drops, 0., .82)[:, None]*(MUD*1.15-rgb)
+    v[ids, 6:9] = np.clip(rgb, .004, .95)
+
+
 def age(mesh, floor, years=1., soot=(), green=1.):
     """Colour the stones of a mesh that stands where it belongs. floor gives the
     height of the ground at a point. soot has places with their reach."""
