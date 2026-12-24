@@ -57,8 +57,13 @@ pub(super) fn split(scene: &mut Scene, man: &mut Actor, own: &[usize]) {
             return None;
         }
         let upper: Vec<_> = upper.into_iter().map(points).collect();
-        let cloth = piece.cloth.is_some();
-        Some(under::deep(&points(k), &upper, cloth, &man.walk))
+        let (places, cloth) = (points(k), piece.cloth.is_some());
+        let mut deep = under::deep(&places, &upper, cloth, &man.walk);
+        if scene.parts[own[k]].layer != Some(Layer::Skin) {
+            let below = under::skirted(&places, &upper, &man.walk);
+            deep.iter_mut().zip(below).for_each(|(it, so)| *it |= so);
+        }
+        Some(deep)
     };
     let deep: Vec<_> = (0..own.len()).map(deep).collect();
     // From the last one, so that the parts before it keep their numbers.

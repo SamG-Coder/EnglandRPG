@@ -443,7 +443,7 @@ impl Arm {
         let s = crate::people::stride::side(i);
         let bind = walk.arm_bind(i);
         let fitted = |p: Vec3| bind.rotation.conjugate() * (p - bind.offset);
-        let mut elbow = fitted(Vec3::new(0.220 * s, 0.016, 1.111 + 0.674 * h));
+        let mut elbow = fitted(walk.elbow(i));
         let mut wrist = fitted(Vec3::new(0.246 * s, -0.041, 0.854 + 0.478 * h));
         if out != 0. {
             [elbow, wrist] = [elbow, wrist].map(|p| walk.arm_out(i, out).point(p));
@@ -649,6 +649,8 @@ pub(super) struct Hung {
 }
 
 fn skirt(p: Vec3, walk: &Walk) -> Weights {
+    // The hem of a long one hangs beside the ankles and not from them.
+    let p = p.with_z(p.z.max(0.30));
     let w = weights(p, walk, Region::Lower, Some(0.));
     if w.joint[0] as usize != PELVIS || w.joint[2] == w.joint[1] {
         return w;

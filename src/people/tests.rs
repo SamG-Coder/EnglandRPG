@@ -374,3 +374,40 @@ fn poses_between_two_steps_stay_joined() {
     assert_eq!(a.between(b, 0.).joints, a.joints);
     assert_eq!(a.between(b, 1.).joints, b.joints);
 }
+
+/// The arms of a woman begin nearer to the middle, and her skin has to know.
+#[test]
+fn the_arms_of_a_woman_follow_her_own_joints() {
+    let man = level(-0.09);
+    let mut woman = level(-0.09);
+    woman.inset = [0.030, 0.026];
+    for i in 0..2 {
+        for (his, hers, share) in [
+            (man.shoulder(i), woman.shoulder(i), 0.030),
+            (man.elbow(i), woman.elbow(i), 0.026),
+        ] {
+            assert!((his.x.abs() - hers.x.abs() - share).abs() < 1e-6);
+            assert!((woman.aside(hers) - his.x.abs()).abs() < 1e-5);
+            assert_eq!(man.aside(hers), hers.x.abs());
+            let [a, b] =
+                [(his, &man), (hers, &woman)].map(|(p, walk)| weights(p, walk, Region::Body, None));
+            assert_eq!(a.joint, b.joint);
+            let apart = |k: usize| a.weight[k].abs_diff(b.weight[k]);
+            assert!(apart(0) < 70 && apart(1) < 70);
+        }
+    }
+    // Her waist is no arm, and her hands are where a man has his.
+    let waist = Vec3::new(0.13, 0., 1.09 - 0.06);
+    let own = weights(waist, &woman, Region::Body, None);
+    let last = u16::MAX - own.weight[0] - own.weight[1];
+    let arm = skeleton::limb(1)..=skeleton::limb(1) + skeleton::HAND;
+    for (joint, share) in own
+        .joint
+        .into_iter()
+        .zip([own.weight[0], own.weight[1], last])
+    {
+        assert!(share == 0 || !arm.contains(&joint.into()), "{joint}");
+    }
+    let hand = Vec3::new(0.25, -0.03, 0.72);
+    assert_eq!(woman.aside(hand), 0.25);
+}

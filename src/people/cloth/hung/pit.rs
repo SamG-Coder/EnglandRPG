@@ -27,7 +27,7 @@ pub(super) struct Straight {
 pub(super) fn read(hang: &Hang, walk: &Walk) -> (Vec<Weights>, Vec<Straight>) {
     let h = walk.stature;
     let joint = walk.right_arm()[0].z;
-    let shares = [0, 1].map(|i| spread(hang, h, side(i)));
+    let shares = [0, 1].map(|i| spread(hang, walk, side(i)));
     let mut all = vec![];
     let mut straight = vec![];
     for (place, q) in hang.places.iter().enumerate() {
@@ -60,14 +60,15 @@ pub(super) fn plain(q: &Place, walk: &Walk) -> Weights {
 }
 
 /// How much of every place goes with the arm of this side.
-fn spread(hang: &Hang, h: f32, side: f32) -> Vec<f32> {
+fn spread(hang: &Hang, walk: &Walk, side: f32) -> Vec<f32> {
+    let h = walk.stature;
     let pit = PIT[0] + PIT[1] * h;
     let known: Vec<_> = hang
         .places
         .iter()
         .map(|q| {
             let p = q.point.with_x(q.point.x * side);
-            let arm = q.kind == 0 && p.z < pit && p.x > gap(p, h);
+            let arm = q.kind == 0 && p.z < pit && p.x > 0. && walk.aside(p) > gap(p, h);
             match q.kind {
                 0 => known(p, pit, arm, p.z - 0.956 * h),
                 _ => Some(0.),

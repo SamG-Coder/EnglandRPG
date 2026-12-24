@@ -311,6 +311,7 @@ impl Body {
     fn stand(&mut self, rig: &Walk, ground: &impl Fn(Vec2) -> f32) {
         let n = Nature::of(rig);
         self.gait.nature = n;
+        self.gait.quick = rig.quick();
         self.gait.splay = [0, 1].map(|i| n.splay(i));
         self.gait.guard = self.fights;
         self.gait.alert = f32::from(u8::from(self.fights));
