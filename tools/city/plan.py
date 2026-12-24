@@ -80,6 +80,20 @@ CROSS = (-236., -349.)
 WELL = (-78.9, -93.2)
 STALL = (1.36, .66)              # half of the ground that a stall takes
 
+# houses that one can walk into: the row, its leg, and which houses of that leg
+# make room for it
+INNS = {('Goodramgate east 3', 3): (0, 2)}
+
+
+# Hedges in the fields outside, each from point to point: metres along the road
+# from ROAD[2] on, and metres to the east of it
+HEDGES = [[(4., 27.), (34., 25.), (78., 28.)], [(31., 13.), (30., 25.)], [(56., 13.), (57., 26.)],
+          [(40., 26.), (44., 62.), (41., 105.)], [(-6., 60.), (43., 63.), (96., 58.)],
+          [(33., -26.), (58., -24.), (84., -29.)], [(60., -12.), (59., -25.)],
+          [(84., -29.), (88., -64.), (83., -110.)], [(44., -72.), (87., -68.), (128., -74.)],
+          [(96., -52.), (94., -7.)], [(95., 7.), (97., 58.)], [(152., -110.), (146., 5.), (155., 120.)],
+          [(97., 12.), (150., 9.)], [(214., -90.), (206., 10.), (220., 130.)]]
+
 
 def field(u, v):
     return tuple(FIELD+u*FIELD_U+v*FIELD_V)

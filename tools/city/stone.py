@@ -16,10 +16,10 @@ class Opening:
     one for a round head, two for an equilateral point, none for a flat top."""
 
     def __init__(self, at, sill, half, spring, rise=1., ring=.24, reveal=.4, kind=None, lights=0,
-                 proud=.02, jambs=True, head=True):
+                 proud=.02, jambs=True, head=True, foot=True):
         self.at, self.sill, self.half, self.spring, self.rise = at, sill, half, spring, rise
         self.ring, self.reveal, self.kind, self.lights = ring, reveal, kind, lights
-        self.proud, self.jambs, self.head = proud, jambs, head
+        self.proud, self.jambs, self.head, self.foot = proud, jambs, head, foot
 
     @property
     def top(self):
@@ -306,7 +306,7 @@ def frame(mesh, origin, along, out, o, rng, tone=LIME, step=.27, orders=1, foot=
     """The dressed stones round an opening, deep enough to be its reveal."""
     origin, along, out = np.asarray(origin, float), unit(along), unit(out)
     centres, halves, axes, taper = [], [], [], {}
-    if o.sill > .3:
+    if o.sill > .3 and o.foot:
         centres.append(origin+along*o.at+UP*(o.sill-.5*foot)+out*(.02-.5*o.reveal))
         halves.append((o.half+o.ring, .5*o.reveal+.02, .5*foot))
         axes.append(np.stack([along, out, UP], 1))

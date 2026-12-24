@@ -5,15 +5,16 @@ the street lies at negative y, z is up from the threshold."""
 import numpy as np
 
 import kit
+import market
 import stone
-from kit import UP
+import weather
+from kit import OAK, UP
 from stone import Opening
 
 PITCH = np.radians(50.)
 GAUGE = .09
 COURSES = (44, 50, 56, 62, 68)
 EAVE = .30
-OAK = np.array([.205, .158, .112])
 COATS = {'white': (.70, .66, .565), 'buff': (.585, .485, .345), 'ochre': (.53, .375, .195),
          'daub': (.43, .345, .245), 'rose': (.50, .315, .225)}
 DARK = np.array([.022, .019, .016])
@@ -45,9 +46,11 @@ class Face:
             self.at(s1, z1, proud-.5*deep))
         if not len(a):
             return
+        if self.fine:
+            cuts = max(cuts, int(np.ceil(np.linalg.norm(b-a, axis=1).max()/.42)))
         kit.beams(h.mesh, a, b, wide, deep, h.oak(len(a)), h.rng, up=self.n, bow=bow, cuts=cuts,
-                  caps=self.fine, taper=taper, wander=.005 if self.fine else .0,
-                  edge=.012)
+                  caps=self.fine, taper=taper, wander=.002 if self.fine else .0,
+                  edge=.012, hewn=.0055 if self.fine else 0., checks=1.6 if self.fine else 0.)
 
     def panel(self, a, b, lo, hi, coat=None):
         """Plaster between two timbers, from centre to centre."""
@@ -57,22 +60,29 @@ class Face:
         if not ok.any():
             return
         a, b, lo, hi = a[ok], b[ok], lo[ok], hi[ok]
-        base = h.ground
+        tone = kit.paint(h.coat if coat is None else coat, h.rng, len(a), .035, .012)
+        if self.fine:
+            kit.panels(h.mesh, self.at(a, lo, -.026), self.u, UP, b-a, hi-lo, tone, h.rng, h.waves)
+        else:
+            kit.sheets(h.mesh, self.at(a, lo, -.026), self.u, UP, b-a, hi-lo, tone, h.rng, 'render', 2, 0.)
 
-        def grime(p):
-            up = p[..., 2]-base
-            return 1.-.30*np.exp(-np.maximum(up, 0.)/.45)
-
-        kit.sheets(h.mesh, self.at(a, lo, -.026), self.u, UP, b-a, hi-lo,
-                   kit.paint(h.coat if coat is None else coat, h.rng, len(a), .035, .012), h.rng,
-                   cells=6 if self.fine else 2, swell=.0045 if self.fine else 0., grime=grime)
+    def lining(self, a, b, lo, hi):
+        """The same panels from within. Smoke has darkened them."""
+        h = self.h
+        ok = (b-a > .02) & (hi-lo > .02)
+        a, b, lo, hi = a[ok], b[ok], lo[ok], hi[ok]
+        kit.panels(h.mesh, self.at(b, lo, -.128), -self.u, UP, b-a, hi-lo,
+                   kit.paint(h.coat*[.74, .70, .64], h.rng, len(a), .04, .012), h.rng, h.waves)
 
     def pegs(self, s, z):
         h = self.h
         if not self.fine or not len(np.atleast_1d(s)):
             return
-        kit.rods(h.mesh, self.at(s, z, -.01), self.at(s, z, .014), h.rng.uniform(.009, .012),
-                 OAK*1.15, 'timber', 7)
+        s = np.atleast_1d(s)
+        few = len(s)
+        out = h.rng.uniform(.010, .030, few)
+        kit.rods(h.mesh, self.at(s, z, -.01), self.at(s+h.rng.normal(0., .003, few), z, out),
+                 h.rng.uniform(.010, .0145, few), h.oak(few)*1.12, 'timber', 7)
 
     def frame(self, posts, parts=(), every=.62, brace='down', sill=.2, plate=.2):
         """Posts, studs, braces and panels. parts are windows, doors and shops."""
@@ -126,6 +136,8 @@ class Face:
                     cells.append((a, b, p['hi'], top+.05))
         if cells:
             self.panel(*np.array(cells).T)
+            if h.within:
+                self.lining(*np.array(cells).T)
         if brace and self.fine:
             self.braces(posts, parts, brace, sill, top)
         for p in parts:
@@ -161,8 +173,21 @@ class Face:
         h = self.h
         count = max(2, int(round((b-a)/wide)))
         cut = np.linspace(a, b, count+1)
-        mid = .5*(cut[1:]+cut[:-1])
         tone = h.oak(count)*(1. if tone is None else tone)
+        if self.fine:
+            # No two boards are of one width, and all have moved in drying.
+            share = np.cumsum(h.rng.uniform(.72, 1.3, count))
+            cut[1:] = a+(b-a)*share/share[-1]
+            mid = .5*(cut[1:]+cut[:-1])
+            gap = h.rng.uniform(.002, .007, count)
+            w = w+h.rng.normal(0., .0025, count)
+            tip = h.rng.normal(0., .004, count)
+            kit.beams(h.mesh, self.at(mid, np.full(count, lo), w), self.at(mid, hi+tip, w), np.diff(cut)-gap,
+                      thick, tone*np.exp(h.rng.normal(0., .06, (count, 1))), h.rng,
+                      up=kit.unit(self.n+self.u*h.rng.normal(0., .022, (count, 1))), cuts=4, edge=.0035,
+                      wander=.0012, hewn=.0018, checks=.5)
+            return
+        mid = .5*(cut[1:]+cut[:-1])
         axes = np.stack([self.u, self.n, UP], 1)
         kit.boxes(h.mesh, self.at(mid, np.full(count, .5*(lo+hi)), w+h.rng.normal(0., .0015, count)),
                   np.stack([.5*np.diff(cut)-.0025, np.full(count, .5*thick),
@@ -187,6 +212,22 @@ class Face:
         kit.rods(h.mesh, loop[:-1], loop[1:], .0045, [.07, .064, .058], 'iron', 6, .5)
         if p.get('room'):
             self.room(p['a'], p['b'], 0., hi)
+
+    def entry(self, p, sill, top):
+        """A doorway whose door stands open inwards."""
+        h = self.h
+        a, hi = p['a'], p['hi']
+        self.gap(p, sill, top)
+        self.beam(a, .02, p['b'], .02, .09, .3, .05)
+        u = kit.unit(-self.n+self.u*-.03)
+        leaf = Face(h, self.at(a+.02, 0., -.17), u, np.cross(u, UP), p['b']-a-.13, self.high)
+        leaf.planks(0., leaf.length, .07, hi, 0., .030)
+        leaf.beam(np.full(3, .04), np.array([.34, 1.05, 1.70]), np.full(3, leaf.length-.04),
+                  np.array([.34, 1.05, 1.70]), .13, .03, .045, cuts=3)
+
+    def gap(self, p, sill, top):
+        """A way through with nothing but a lintel."""
+        self.beam(p['a'], p['hi']+.06, p['b'], p['hi']+.06, .13, .18, .003)
 
     def window(self, p, sill, top):
         """Unglazed, with square bars set cornerwise and a board shutter."""
@@ -222,9 +263,8 @@ class Face:
         h = self.h
         far = h.deep*.45
         a, b = l-.5, r+.5
-        q = [self.at(a, max(lo-1., 0.), -far), self.at(b, max(lo-1., 0.), -far), self.at(b, hi+.4, -far),
-             self.at(a, hi+.4, -far)]
-        kit.flat(h.mesh, q, np.asarray(h.coat)*.55)
+        low = max(lo-1., 0.)
+        h.rooms.append((self.at(.5*(a+b), .5*(low+hi+.4), -far), self.n, .5*(b-a), .5*(hi+.4-low)))
 
     def shop(self, p, sill, top):
         """A wide front that opens in two boards: a counter and a pentice."""
@@ -244,37 +284,34 @@ class Face:
         tilt = kit.unit(self.n-UP*.03)
         count = 4
         cut = np.linspace(0., drop, count+1)
-        for i in range(count):
-            mid = .5*(cut[i]+cut[i+1])
-            kit.boxes(h.mesh, [self.at(.5*(l+r), lo-.02, .03)+tilt*mid],
-                      [.5*(r-l), .5*(cut[i+1]-cut[i])-.0025, .014], h.oak(1)*1.1, rng,
-                      np.stack([self.u, tilt, np.cross(self.u, tilt)], 1), .004, 'timber', lay=0)
+        self.shelf(l, r, lo-.02, tilt, cut, .028, 1.1)
         for s in (l+.12, r-.12):
             kit.beams(h.mesh, [self.at(s, lo-.62, .01)], [self.at(s, lo-.05, .03+drop*.8)], .05, .06,
                       h.oak(1), rng, up=self.u, cuts=2)
         rise = kit.unit(self.n+UP*rng.uniform(.1, .28))
         cut = np.linspace(0., drop, count+1)
-        for i in range(count):
-            mid = .5*(cut[i]+cut[i+1])
-            kit.boxes(h.mesh, [self.at(.5*(l+r), hi+.01, .03)+rise*mid],
-                      [.5*(r-l), .5*(cut[i+1]-cut[i])-.0025, .013], h.oak(1), rng,
-                      np.stack([self.u, rise, np.cross(self.u, rise)], 1), .004, 'timber', lay=0)
+        self.shelf(l, r, hi+.01, rise, cut, .026, 1.)
         for s in (l+.05, r-.05):
             kit.rods(h.mesh, [self.at(s, lo+.35, -.02)], [self.at(s, hi, .03)+rise*drop*.92], .013,
                      OAK, 'timber')
         self.room(l, r, lo, hi)
-        s = rng.uniform(l+.1, r-.1, 5)
-        d = rng.uniform(.1, drop-.1, 5)
-        for x, y in zip(s, d):
-            size = rng.uniform(.05, .09)
-            q = self.at(x, lo-.005, .03)+tilt*y
-            kit.turned(h.mesh, q, [(size*.6, 0.), (size, size*.7), (size*.95, size*1.3),
-                                   (size*.6, size*1.8), (size*.7, size*2.), (size*.6, size*1.9),
-                                   (size*.5, size*.4), (0., size*.3)],
-                       kit.paint([.36, .24, .13], rng, 1, .25, .1)[0], 'clay', 16)
+        market.counter(h.mesh, lambda x, d: self.at(x, lo-.004, .03)+tilt*d, self.u, l+.06, r-.06, drop-.03, rng)
+
+    def shelf(self, l, r, z, way, cut, thick, tone):
+        """Boards side by side along the front, on a slope that goes outwards."""
+        h, count = self.h, len(cut)-1
+        mid = .5*(cut[1:]+cut[:-1])
+        a = self.at(np.full(count, l), z, .03)+mid[:, None]*way
+        b = self.at(np.full(count, r), z, .03)+mid[:, None]*way
+        end = h.rng.normal(0., .008, (2, count, 1))*self.u
+        kit.beams(h.mesh, a+end[0], b+end[1], np.diff(cut)-h.rng.uniform(.003, .008, count), thick,
+                  h.oak(count)*tone, h.rng, up=np.cross(self.u, way), cuts=5, edge=.004, wander=.002,
+                  hewn=.003, checks=1.)
 
 
 class House:
+    within = False               # whether one can go in and see the walls from there
+
     def __init__(self, wide, rng, storeys=2, courses=56, coat='white', jetty=.5, ground=2.5,
                  upper=2.35, bays=None, brace='down', every=.62, shops=.6, trade=True, fine=True,
                  stone_foot=False, ends=(True, True), louvre=False, sides=(False, False),
@@ -283,11 +320,12 @@ class House:
         self.layout, self.rng = (np.random.default_rng(int(rng.integers(2**62))) for _ in range(2))
         self.mesh, self.fine = kit.Mesh(), fine
         rng = self.rng
+        self.shift = rng.uniform(0., 90., 3)
         self.wide, self.storeys, self.courses = wide, storeys, courses
         self.coat, self.post, self.ground = np.array(COATS[coat]), .21, 0.
         self.tone = OAK*np.exp(rng.normal(0., .13))*(1.+rng.normal(0., .05)*np.array([1., 0., -1.]))
         self.deep = depth(courses)-jetty*(storeys-1)
-        self.jetty, self.tiles = jetty, []
+        self.jetty, self.tiles, self.smoke, self.rooms = jetty, [], None, []
         self.out = jetty*(storeys-1)
         bays = bays or max(1, int(round(wide/3.1)))
         self.posts = np.linspace(.11, wide-.11, bays+1)
@@ -310,7 +348,14 @@ class House:
             z += high
         self.eaves = z
         self.roof(ends, louvre)
+        if fine:
+            weather.soil(self.mesh, rng)
         self.lean(rng.normal(0., .0028), rng.normal(0., .002))
+
+    def waves(self, p):
+        """How far hand laid plaster stands out or sinks in at a point."""
+        q = p+self.shift
+        return .017*(weather.noise(q, .62, 71)-.5)+.007*(weather.noise(q, .21, 72)-.5)
 
     def oak(self, k):
         return kit.paint(self.tone, self.rng, k, .10, .012)
@@ -395,7 +440,7 @@ class House:
         f = Face(self, (w, d, z), -X, Y, w, high, False)
         mid = .5*w
         parts = [dict(type='window', a=mid-.45, b=mid+.45, lo=.9, hi=high-.55, shut='closed')]
-        f.frame(self.posts, parts, 1., None)
+        f.frame(self.posts, [] if self.within else parts, 1., None)
 
     def jet(self, front, z):
         """Joist ends carry the upper storey out over the street."""
@@ -407,14 +452,16 @@ class House:
             x = x+rng.normal(0., .012, len(x))
             k = len(x)
             a = np.stack([x, np.full(k, front+.6), np.full(k, z-.075)], 1)
-            b = np.stack([x, np.full(k, front-j-.035), np.full(k, z-.075)], 1)
-            kit.beams(self.mesh, a, b, .15, .125, self.oak(k), rng, cuts=2, edge=.016)
+            drop = z-.075+rng.normal(0., .006, k)
+            b = np.stack([x+rng.normal(0., .012, k), front-j-.035+rng.normal(0., .014, k), drop], 1)
+            kit.beams(self.mesh, a, b, .15*rng.uniform(.84, 1.14, k), .125*rng.uniform(.9, 1.08, k), self.oak(k),
+                      rng, cuts=3, edge=.014, hewn=.006)
             line = self.posts
             k = len(line)
             a = np.stack([line, np.full(k, front-.02), np.full(k, z-.62)], 1)
             b = np.stack([line, np.full(k, front-j+.03), np.full(k, z-.14)], 1)
-            kit.beams(self.mesh, a, b, .15, .16, self.oak(k), rng, up=X, cuts=6,
-                      bow=np.tile([[0., .075, -.03]], (k, 1)))
+            kit.beams(self.mesh, a, b, .15*rng.uniform(.9, 1.1, k), .16, self.oak(k), rng, up=X, cuts=6,
+                      bow=np.tile([[0., .075, -.03]], (k, 1)), hewn=.005)
         kit.flat(self.mesh, [[0., front+.05, z-.012], [0., front-j, z-.012], [w, front-j, z-.012],
                              [w, front+.05, z-.012]][::-1], OAK*.8, 'timber')
         kit.flat(self.mesh, [[0., front-j, z-.01], [w, front-j, z-.01], [w, self.deep, z-.01],
@@ -435,7 +482,7 @@ class House:
             if s < 0.:
                 q = q[::-1]
             kit.flat(self.mesh, q-UP*.012, [.16, .12, .085], 'timber')
-            kit.flat(self.mesh, q[::-1]-UP*.06, OAK*.85, 'timber', uv=None)
+            kit.flat(self.mesh, q[::-1]-UP*.06, OAK*(.22 if self.within else .85), 'timber', uv=None)
             edge = np.array([[-over, y0, low-.06], [w+over, y0, low-.06], [w+over, y0, low-.012],
                              [-over, y0, low-.012]])
             kit.flat(self.mesh, edge if s > 0. else edge[::-1], OAK, 'timber')
@@ -444,7 +491,9 @@ class House:
                 x = np.linspace(.12, w-.12, k)
                 a = np.stack([x, np.full(k, y0+s*.03), np.full(k, low-.125)], 1)
                 b = a+np.array([0., s*.75, .75*t])
-                kit.beams(self.mesh, a, b, .095, .115, self.oak(k), rng, up=X, cuts=1)
+                a[:, 1] += rng.normal(0., .008, k)
+                kit.beams(self.mesh, a, b, .095*rng.uniform(.85, 1.15, k), .115, self.oak(k), rng, up=X, cuts=1,
+                          hewn=.004)
             x = -over
             left = w+2*over
             for count in (6, 3, 1):
@@ -454,13 +503,7 @@ class House:
                                        0. if s > 0. else np.pi))
                     x += size
                     left -= size
-        k = max(2, int(round((w+2*over)/.34)))
-        cut = np.linspace(-over, w+over, k+1)
-        lift = rng.normal(0., .004, k)
-        a = np.stack([cut[:-1]+.003, np.full(k, mid), self.ridge+.035+lift], 1)
-        b = np.stack([cut[1:]-.003, np.full(k, mid), self.ridge+.035+lift], 1)
-        kit.beams(self.mesh, a, b, .21, .13, kit.paint(FIRED, rng, k, .13, .05), rng, cuts=1,
-                  edge=.058, wander=.002, kind='clay')
+        crest(self.mesh, -over, w+over, mid, self.ridge, rng)
         for side, x, n in ((0, 0., -X), (1, w, X)):
             if ends[side]:
                 self.gable(x, n, front, back, low, run, t)
@@ -475,7 +518,7 @@ class House:
         u = Y if n[0] > 0. else -Y
         o = np.array([x, mid, self.eaves])
         tri = np.array([o-u*half, o+u*half, o+UP*(peak-self.eaves)])-n*.026
-        kit.flat(self.mesh, tri, self.coat*.97)
+        kit.flat(self.mesh, tri, self.coat*.97, 'render')
         rise = peak-self.eaves
         deep = .5*.15
         lines = [((-half, .05), (0., rise-.03), .17), ((half, .05), (0., rise-.03), .17),
@@ -490,17 +533,25 @@ class House:
         a = np.array([o+u*p[0]+UP*p[1]-n*deep for p, _, _ in lines])
         b = np.array([o+u*q[0]+UP*q[1]-n*deep for _, q, _ in lines])
         kit.beams(self.mesh, a, b, np.array([g for _, _, g in lines]), .15, self.oak(len(lines)),
-                  rng, up=n, cuts=3 if self.fine else 1, caps=False)
+                  rng, up=n, cuts=9 if self.fine else 1, caps=False, hewn=.0055 if self.fine else 0.,
+                  checks=1.4 if self.fine else 0.)
         for s in (-1., 1.):
             a = np.array([[x+n[0]*.075, mid+s*run, low-.035]])
             b = np.array([[x+n[0]*.075, mid, self.ridge-.035]])
-            kit.beams(self.mesh, a, b, .15, .028, self.oak(1), rng, up=n, cuts=4)
+            kit.beams(self.mesh, a, b, .15, .028, self.oak(1), rng, up=n, cuts=9, hewn=.004)
 
     def vent(self, mid):
         """A smoke louvre astride the ridge. Hearths had no chimneys here."""
         rng = self.rng
-        x, z = self.wide*rng.uniform(.35, .65), self.ridge-.35
+        # right over a strip of tiles, which then has the soot of it
+        strip = 6*TILE
+        k = int((self.wide*rng.uniform(.3, .7)+.07)/strip)
+        x, z = -.07+(k+.5)*strip, self.ridge-.35
         size, high = .42, 1.0
+        self.smoke = (x, mid, z+.8)
+        self.tiles = [(*t[:5], t[5], abs(t[2]+(.5 if t[5] == 0. else -.5)*t[0]*TILE-x) < .3)
+                      for t in self.tiles]
+        sooty = lambda: self.oak(1)*[.40, .36, .33]*rng.uniform(.7, 1.3)
         for dx in (-1., 1.):
             for dy in (-1., 1.):
                 p = np.array([x+dx*size, mid+dy*size*.8, z])
@@ -510,11 +561,11 @@ class House:
             for d in (-1., 1.):
                 c = np.array([[x, mid+d*size*.86, h]])
                 tilt = np.array([0., d*.6, -.8])
-                kit.boxes(self.mesh, c, [size, .075, .009], self.oak(1), rng,
+                kit.boxes(self.mesh, c, [size, .075, .009], sooty(), rng,
                           np.stack([X, tilt, np.cross(X, tilt)], 1), .003, 'timber', lay=0)
                 c = np.array([[x+d*size, mid, h]])
                 tilt = np.array([d*.6, 0., -.8])
-                kit.boxes(self.mesh, c, [size*.86, .075, .009], self.oak(1), rng,
+                kit.boxes(self.mesh, c, [size*.86, .075, .009], sooty(), rng,
                           np.stack([Y, tilt, np.cross(Y, tilt)], 1), .003, 'timber', lay=0)
         top = z+high
         for d in (-1., 1.):
@@ -528,16 +579,77 @@ class House:
         z = np.maximum(v[:, 2]-.2, 0.)
         v[:, 0] += dx*z
         v[:, 1] += dy*z
-        self.tiles = [(c, n, x+dx*(low+2.-.2), y+dy*(low+2.-.2), low, yaw)
-                      for c, n, x, y, low, yaw in self.tiles]
+        self.tiles = [(c, n, x+dx*(low+2.-.2), y+dy*(low+2.-.2), low, *more)
+                      for c, n, x, y, low, *more in self.tiles]
+        if self.smoke:
+            x, y, z = self.smoke
+            self.smoke = (x+dx*(z-.2), y+dy*(z-.2), z)
 
 
 TILE = .163
-FIRED = np.array([.300, .128, .070])
+FIRED = np.array([.325, .134, .067])
 
 
-def tiling(count, courses, rng, old=0., brown=False):
-    """A strip of plain clay tiles laid to a gauge, on its slope."""
+def wall_of_a_room(tall):
+    """The far wall of a room that a window looks into, seen from -y, two
+    metres wide. After dark some of them are lit, see lamplight in the shaders."""
+    mesh = kit.Mesh()
+    kit.flat(mesh, [[-1., 0., -tall], [1., 0., -tall], [1., 0., tall], [-1., 0., tall]], [.29, .26, .205])
+    return mesh
+
+
+def crest(mesh, a, b, y, z, rng, tone=1.):
+    """Bent ridge tiles along x, a foot long, on a bed of mortar that shows at
+    their joints and squeezes out below them."""
+    k = max(2, int(round((b-a)/.335)))
+    cut = np.linspace(a, b, k+1)
+    side = np.array([-.118, -.088, -.046, 0., .046, .088, .118])
+    drop = np.array([.137, .078, .024, 0., .024, .078, .137])*np.tan(PITCH)/1.19
+    bend = np.arctan(np.gradient(drop, side))
+    n = np.stack([0.*bend, np.sin(bend), np.cos(bend)], 1)
+
+    def shell(x0, x1, grow, up, rgb, kind, rough):
+        m = len(x0)
+        p = np.zeros((m, 2, 7, 3))
+        p[..., 0] = np.stack([x0, x1], 1)[..., None]
+        p[..., 1] = y+side*grow[:, None, None]+rng.normal(0., .004, (m, 2, 1))
+        p[..., 2] = z+.052+up[..., None]-drop*grow[:, None, None]
+        q = np.arange(6)
+        quad = np.concatenate([np.stack([q, q+7, q+8], 1), np.stack([q, q+8, q+1], 1)])
+        mesh.add(p.reshape(m, 14, 3), np.broadcast_to(np.concatenate([n, n]), (m, 14, 3)),
+                 np.stack([p[..., 0], np.broadcast_to(side*1.4, p.shape[:3])], -1).reshape(m, 14, 2)+rng.uniform(0., 3., (m, 1, 2)),
+                 np.broadcast_to(rgb[:, None], (m, 14, 3)), kind, quad[None]+np.arange(m)[:, None, None]*14, rough)
+        return p
+
+    up = rng.normal(0., .0045, (k, 2))
+    fired = kit.paint(FIRED*tone, rng, k, .17, .07)
+    p = shell(cut[:-1]+.004, cut[1:]-.004, np.ones(k), up, fired, 'clay', .9)
+    for e, sign in ((0, -1.), (1, 1.)):
+        rim = np.concatenate([p[:, e], p[:, e]-n*.017], 1)
+        q = np.arange(6)
+        quad = np.concatenate([np.stack([q, q+1, q+8], 1), np.stack([q, q+8, q+7], 1)])
+        quad = quad if sign < 0. else quad[:, ::-1]
+        mesh.add(rim, np.broadcast_to([sign, 0., 0.], rim.shape), rim[..., :2], np.broadcast_to(fired[:, None]*.8, rim.shape),
+                 'clay', quad[None]+np.arange(k)[:, None, None]*14, .95)
+    lime = kit.paint([.33, .30, .25], rng, k+1, .16, .03)
+    x = cut+rng.normal(0., .003, k+1)
+    shell(x-.012, x+.012, np.full(k+1, .965)+rng.normal(0., .012, k+1), np.full((k+1, 2), -.004), lime, 'lime_mortar', .95)
+    for s in (-1., 1.):
+        q = np.linspace(a, b, 3*k+1)
+        lip = .013+np.abs(rng.normal(0., .010, len(q)))
+        inner = np.stack([q, np.full(len(q), y+s*.108), np.full(len(q), z+.052-drop[0]+.012)], 1)
+        outer = np.stack([q, y+s*(.118+lip), z+.046-drop[0]-lip*np.tan(PITCH)], 1)
+        i = np.arange(3*k)
+        m = len(q)
+        quad = np.concatenate([np.stack([i, i+m, i+m+1], 1), np.stack([i, i+m+1, i+1], 1)])
+        mesh.add(np.concatenate([inner, outer]), np.broadcast_to(kit.unit(np.array([0., s*.6, .8])), (2*m, 3)),
+                 np.concatenate([inner, outer])[:, :2], np.array([.30, .27, .225])*np.exp(rng.normal(0., .10, (2*m, 1))),
+                 'lime_mortar', quad if s < 0. else quad[:, ::-1], .95)
+
+
+def tiling(count, courses, rng, old=0., brown=False, sooty=False):
+    """A strip of plain clay tiles laid to a gauge, on its slope. sooty ones lie
+    below a smoke louvre."""
     mesh = kit.Mesh()
     long, thick = .267, .0155
     c, s = np.cos(PITCH), np.sin(PITCH)
@@ -551,14 +663,21 @@ def tiling(count, courses, rng, old=0., brown=False):
     cut = x+wide > count*TILE
     d = j*GAUGE
     seen = GAUGE+.035
-    a = rng.normal(0., .0024, k)
-    yaw = rng.normal(0., .008, k)
-    lift = thick*2.4+np.abs(rng.normal(0., .0028, k))
-    tone = kit.paint(FIRED*[.80, .92, .98] if brown else FIRED, rng, k, .17, .07)
-    weather = np.clip(old+rng.normal(0., .16, k), 0., .8)[:, None]
-    tone = tone*(1.-weather)+weather*np.array([.165, .145, .105])
+    a = rng.normal(0., .0046, k)
+    slipped = rng.random(k) < .012
+    a[slipped] -= rng.uniform(.012, .035, slipped.sum())
+    yaw = rng.normal(0., .013, k)
+    lift = thick*2.4+np.abs(rng.normal(0., .0046, k))
+    tone = kit.paint(FIRED*[.80, .92, .98] if brown else FIRED, rng, k, .22, .12)
+    bleak = np.clip(old+rng.normal(0., .16, k), 0., .8)[:, None]
+    tone = tone*(1.-bleak)+bleak*np.array([.170, .138, .098])
     flame = rng.random(k) < .05
     tone[flame] = tone[flame]*[.55, .5, .55]
+    if sooty:
+        below = (courses*GAUGE-d)/(.55+.5*rng.random(k))
+        off = (x+.5*TILE-.5*count*TILE)/.33
+        w = np.clip(.86*np.exp(-below*below-off*off)+rng.normal(0., .05, k), 0., .9)[:, None]
+        tone = tone+w*(weather.SOOT-tone)
     pieces = [(x, wide)]
     if cut.any():
         w = count*TILE-x[cut]
@@ -569,7 +688,7 @@ def tiling(count, courses, rng, old=0., brown=False):
         m = len(ids)
         lo = d[ids]-.01+a[ids]
         up = np.stack([np.zeros(m), np.zeros(m), np.zeros(m)], 1)
-        camber = rng.normal(.0025, .0012, m)
+        camber = rng.normal(.0036, .0019, m)
         cols = []
         for f, h in ((0., 0.), (.5, 1.), (1., 0.)):
             px = x0+f*w
@@ -587,7 +706,9 @@ def tiling(count, courses, rng, old=0., brown=False):
         uv = uv+rng.uniform(0., 2., (m, 1, 2))
         t = np.array([[0, 2, 3], [0, 3, 1], [2, 4, 5], [2, 5, 3]])
         col = np.broadcast_to(tone[ids][:, None], top.shape)
-        mesh.add(top, n, uv, col, 'clay', t[None]+np.arange(m)[:, None, None]*6, .9)
+        # dirt and shade gather under the lip of the next course
+        lap = np.array([1.08, .46, 1.08, .46, 1.08, .46])[None, :, None]*np.exp(rng.normal(0., .06, (m, 6, 1)))
+        mesh.add(top, n, uv, col*lap, 'clay', t[None]+np.arange(m)[:, None, None]*6, .9)
         front = np.stack([lip[0], lip[1], lip[2], cols[0], cols[2], cols[4]], 1)
         t = np.array([[0, 1, 4], [0, 4, 3], [1, 2, 5], [1, 5, 4]])
         mesh.add(front, np.broadcast_to(-slope, front.shape), uv, col*.92, 'clay',

@@ -824,6 +824,35 @@ fn surface(scene: &crate::scene::Scene, name: &str, at: Vec2) -> Option<f32> {
     heights(all, at).max_by(f32::total_cmp)
 }
 
+/// Whether he can come to a seat from the front or from one side.
+fn comes(ground: &crate::footing::Footing, seat: &Seat) -> bool {
+    let [feet, front] = [seat.feet, seat.front].map(Vec2::from);
+    [front, front.perp(), -front.perp()].into_iter().any(|way| {
+        let from = feet + 0.56 * way;
+        let end = ground.step(from.extend(0.), (feet - from).extend(0.));
+        ground.clear(from) && end.truncate().distance(feet) < 0.01
+    })
+}
+
+#[test]
+#[ignore = "requires a prepared York"]
+fn he_can_get_to_every_seat_and_bed_in_york() {
+    let name = std::env::var_os("ENGLANDRPG_YORK").expect("name the scene of York");
+    let scene = crate::scene::Scene::load(&PathBuf::from(name)).unwrap();
+    let ground = crate::footing::Footing::new(&scene).unwrap();
+    let all = &scene.site.as_ref().unwrap().seats;
+    for sort in [seats::Sort::Stool, seats::Sort::Bed] {
+        assert!(all.iter().any(|seat| seat.sort == sort));
+    }
+    for seat in all {
+        let feet = Vec2::from(seat.feet);
+        assert!(ground.clear(feet), "{} has no room", seat.id);
+        assert!(comes(&ground, seat), "nobody gets to {}", seat.id);
+        let high = seat.at[2] - ground.ground_height(feet);
+        assert!((0.3..0.5).contains(&high), "{} is {high:.2} m high", seat.id);
+    }
+}
+
 #[test]
 #[ignore = "needs the prepared village"]
 fn every_seat_of_the_list_is_where_its_furniture_stands() {
@@ -870,15 +899,7 @@ fn every_seat_of_the_list_is_where_its_furniture_stands() {
         let feet = Vec2::from(seat.feet);
         assert!(ground.clear(feet), "{} has no room", seat.id);
         assert!((ground.ground_height(feet) - floor(seat)).abs() < 0.01);
-        // He can come from the front or from one side.
-        let front = Vec2::from(seat.front);
-        let comes = |way: Vec2| {
-            let from = feet + 0.56 * way;
-            let end = ground.step(from.extend(0.), (feet - from).extend(0.));
-            ground.clear(from) && end.truncate().distance(feet) < 0.01
-        };
-        let ways = [front, front.perp(), -front.perp()];
-        assert!(ways.into_iter().any(comes), "nobody gets to {}", seat.id);
+        assert!(comes(&ground, seat), "nobody gets to {}", seat.id);
         // His sword lies on the floor and not in a leg or a board: pommel,
         // both ends of the cross and the scabbard down to its end. One for two
         // hands needs the most room.

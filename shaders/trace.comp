@@ -438,10 +438,11 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         // Hot charcoal can also be found by continuation rays. It is
         // separate from the volume proposal. Composite the primary
         // surface after denoising, preserving the very thin fissures.
-        if((level>0u || !liveCamera) && frame.climate.y>0.) {
+        if(level>0u || !liveCamera) {
             uint kind=thermalKind(objects[h.objectID].flags);
-            if(kind!=0u) {
-                vec3 hot=weight*emberHeat(pos,kind,level==0u?h.objectID:-1);
+            if(kind>3u || (kind!=0u && frame.climate.y>0.)) {
+                vec3 hot=weight*(kind>3u?lamplight(pos,kind,uint(h.objectID)):
+                                         emberHeat(pos,kind,level==0u?h.objectID:-1));
                 L+=hot;
                 highlight.rgb+=share*hot;
             }

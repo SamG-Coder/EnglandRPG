@@ -15,13 +15,14 @@ import plan
 
 FILE = Path(__file__).parents[2]/'assets'/'life'/'york-places.json'
 SPARE = .35                      # metres from a spot to the nearest barrier
+SEAT = .23                       # and from where he stands before he sits down
 RING = .85                       # half the width of a circle of talkers
 CELL, TIGHT = .25, .25           # as src/ways.rs has them
 
 ABOUT = ('Where people of York are, and the lanes between, in the form of places.json. Made by tools/city/people.py '
          'from the scene, so change it there. Metres east and north of the middle of Monk Bar. Nobody sees the inside '
-         'of a house here: the bed, the table and the yard of each lie on its doorstep, and who has come there is '
-         'indoors. A place that somebody goes to in order to leave the scene does away. The basis says E for '
+         'of a house here but that of the inn: the bed, the table and the yard of each lie on its doorstep, and who has '
+         'come there is indoors. A place that somebody goes to in order to leave the scene does away. The basis says E for '
          'evidence, R for reconstruction and C for something we decided. docs/history/york.md has the sources.')
 
 GOODS = {
@@ -354,6 +355,19 @@ def streets(book, city):
               'C, somebody who goes to the market and back to look')
 
 
+def inns(book, city):
+    """The host by his ale, guests by the fire and some before the door."""
+    more = 'C for the place. Its floor is at a height of its own'
+    for n, (host, hall, door) in enumerate(city.inns, 1):
+        tail = '' if n == 1 else f'-{n}'
+        good = (book.several('inn-host'+tail, host, 'work', f'R, hostelers sold ale and beds. {more}') and
+                book.several('inn-hall'+tail, hall, 'rest', f'R, guests by the hearth. {more}', 2) and
+                book.several('inn-door'+tail, [(book.floor.settle(p, w, .5), w) for p, w in door], 'rest',
+                             'C, people before the door of the inn', 2))
+        if not good:
+            raise ValueError('no room in the inn')
+
+
 def edges(book):
     """Where a street is shut people leave the scene and come into it."""
     names = ['ogleforth', 'aldwark', 'petergate', 'colliergate', 'kings-court', 'patrick-pool', 'swinegate',
@@ -367,7 +381,7 @@ def edges(book):
             print('nobody can come from', name)
 
 
-def check(book):
+def check(book, seats=()):
     """What is wrong with the lanes and the spots, line by line."""
     f, bad = book.floor, []
     for row in book.lanes:
@@ -381,6 +395,9 @@ def check(book):
             bad.append(f'{id_} at {np.round(q, 2)} has only {f.spare(q):.2f} m')
         if f.way(q) != f.main:
             bad.append(f'no way from the bar to {id_} at {np.round(q, 2)}')
+    for s in seats:
+        if f.spare(s['feet']) < SEAT or f.way(s['feet']) != f.main:
+            bad.append(f"nobody gets to {s['id']}, which has {f.spare(s['feet']):.2f} m")
     u, v = (np.linspace(0., s, 30) for s in plan.FIELD_SIZE)
     shut = sum(f.spare(plan.field(a, b)) <= 0. for a in u for b in v)
     if shut:
@@ -396,8 +413,9 @@ def write(city):
     lanes(book)
     market(book, city)
     streets(book, city)
+    inns(book, city)
     edges(book)
-    bad = check(book)
+    bad = check(book, city.seats)
     if bad:
         raise ValueError('\n'.join(bad))
     text = ['{', '  "about": '+json.dumps(ABOUT)+',']
