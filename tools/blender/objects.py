@@ -12,7 +12,7 @@ import bpy
 import numpy as np
 
 LAYERS = ("wood", "straw", "stone", "metal", "ceramic", "glass", "bark", "linen", "wool",
-          "leather", "other")  # fmt: skip
+          "leather", "leaves", "other")  # fmt: skip
 
 
 def shell(name, rings, uv, rough=1.0, tint=1.0):

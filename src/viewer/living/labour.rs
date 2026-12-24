@@ -4,7 +4,7 @@
 use super::{rest::RATE, *};
 use crate::{
     footing::Obstacle,
-    parish::{self, Calling, Errand},
+    parish::{self, Calling, Errand, Skill},
     people::{Walk, joint},
     sound::Blow,
 };
@@ -18,7 +18,7 @@ mod coal;
 mod glow;
 mod heat;
 mod smithy;
-mod strokes;
+pub(super) mod strokes;
 #[cfg(test)]
 mod tests;
 
@@ -39,7 +39,10 @@ const THERE: f32 = 0.1;
 /// ground he looks for it.
 const REACH: f32 = 1.9;
 /// While he works the day goes by so much faster.
-const HASTE: f64 = 4.;
+pub(super) const HASTE: f64 = 4.;
+/// What he learns at the bellows and with the long hammer, as shares of the
+/// time.
+const LEARNS: [(Skill, f32); 2] = [(Skill::Smithing, 1.), (Skill::Strength, 0.5)];
 
 /// The end of the pipe is so high above the ground, and so wide, in metres.
 /// The air comes out of it so fast when the boards go down as they should, in
@@ -53,6 +56,13 @@ const FADES: f32 = 0.8;
 /// X does this while his hands are at it, and how he gets away from it.
 const WORK: usize = 100;
 pub(super) const OFF: &str = "       W   Let go";
+
+/// How near a sound is to his ears that comes from there, and on which side.
+pub(super) fn from(at: Vec3, ears: scene::Camera) -> (f32, f32) {
+    let (way, right) = (at - ears.eye, ears.forward.cross(Vec3::Z));
+    let side = way.normalize_or_zero().dot(right.normalize_or_zero());
+    (way.length().max(1.).powf(-FADES), side)
+}
 
 /// Where he works, or goes to work.
 struct At {
@@ -256,13 +266,8 @@ impl Labour {
     /// What else he hears of it: the breath of the bellows, and whatever has
     /// just come down.
     pub fn heard(&mut self, ears: scene::Camera) -> (Swish, Option<Strike>) {
-        let from = |at: Vec3| {
-            let (way, right) = (at - ears.eye, ears.forward.cross(Vec3::Z));
-            let side = way.normalize_or_zero().dot(right.normalize_or_zero());
-            (way.length().max(1.).powf(-FADES), side)
-        };
         let [_, high, ..] = self.sight.ground;
-        let (near, side) = from(HEARTH.extend(high + PIPE));
+        let (near, side) = from(HEARTH.extend(high + PIPE), ears);
         let breath = Swish {
             speed: BLOWS * self.smithy.fire().1.min(1.2),
             thick: WIDE,
@@ -270,7 +275,7 @@ impl Labour {
             side,
         };
         let struck = self.struck.take().map(|(blow, at)| {
-            let (near, side) = from(at);
+            let (near, side) = from(at, ears);
             Strike { blow, near, side }
         });
         (breath, struck)
@@ -450,6 +455,9 @@ impl System for Labour {
         let open = self.is_open(now);
         self.sends(open, now);
         self.goes(now, &frames[0]);
+        if self.haste() > 1. {
+            now.parish.trains(&LEARNS, now.passed);
+        }
         self.greets(now);
         if self.coal.step(now, &frames[0]) {
             self.crackles(now);

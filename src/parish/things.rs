@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Each system keeps its kinds in a file of its own.
-const FILES: [(&str, &str); 7] = [
+const FILES: [(&str, &str); 8] = [
     (
         "clothes",
         include_str!("../../assets/life/things/clothes.json"),
@@ -21,6 +21,7 @@ const FILES: [(&str, &str); 7] = [
     ("fire", include_str!("../../assets/life/things/fire.json")),
     ("food", include_str!("../../assets/life/things/food.json")),
     ("goods", include_str!("../../assets/life/things/goods.json")),
+    ("wood", include_str!("../../assets/life/things/wood.json")),
     (
         "horses",
         include_str!("../../assets/life/things/horses.json"),
@@ -39,6 +40,8 @@ pub enum Sort {
     Drink,
     Tool,
     Goods,
+    /// It is burnt, and nobody sells it again.
+    Wood,
     Horse,
 }
 

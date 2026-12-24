@@ -29,6 +29,9 @@ pub struct Man {
     pub torch: Option<Thing>,
     /// In his free hand: what he eats or drinks, or has just picked up.
     pub held: Option<Thing>,
+    /// A load on his shoulder, with his left hand on it. The other is free.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shoulder: Option<Thing>,
     /// The horses that are his. He has none of them on him.
     pub beasts: Vec<Thing>,
     /// Since when he has the blood of somebody else on him.
@@ -44,6 +47,7 @@ pub enum At {
     Scabbard,
     Torch,
     Hand,
+    Shoulder,
     Pack(usize),
     /// One of his horses, and one whose rope he holds.
     Beast(usize),
@@ -58,6 +62,7 @@ impl Man {
             (At::Scabbard, &self.scabbard),
             (At::Torch, &self.torch),
             (At::Hand, &self.held),
+            (At::Shoulder, &self.shoulder),
         ];
         (self
             .worn
@@ -148,6 +153,7 @@ impl Man {
             At::Scabbard => self.scabbard.take(),
             At::Torch => self.torch.take(),
             At::Hand => self.held.take(),
+            At::Shoulder => self.shoulder.take(),
             At::Pack(i) => self.unpack(i),
             At::Beast(i) => (i < self.beasts.len()).then(|| self.beasts.remove(i)),
             At::Rope => None,
@@ -161,6 +167,7 @@ impl Man {
             At::Scabbard => self.scabbard.as_mut(),
             At::Torch => self.torch.as_mut(),
             At::Hand => self.held.as_mut(),
+            At::Shoulder => self.shoulder.as_mut(),
             At::Pack(i) => self.pack.get_mut(i),
             At::Beast(i) => self.beasts.get_mut(i),
             At::Rope => None,
@@ -241,9 +248,10 @@ impl Man {
         true
     }
 
-    /// Put a thing into the pack, from wherever he has it.
+    /// Put a thing into the pack, from wherever he has it. A load is too large
+    /// for that.
     pub fn pack_up(&mut self, at: At) -> bool {
-        let there = !matches!(at, At::Pack(_));
+        let there = !matches!(at, At::Pack(_) | At::Shoulder);
         let Some(thing) = there.then(|| self.give(at)).flatten() else {
             return false;
         };

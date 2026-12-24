@@ -182,6 +182,16 @@ impl Simulation {
         self.ground = Some(Box::new(height));
     }
 
+    /// What hangs on him by now stays on his shoulders, also when he bends
+    /// down to the ground and turns to one side for his work.
+    pub fn hold_necks(&mut self) {
+        for garment in &mut self.garments {
+            if let Garment::Hung(cloth) = garment {
+                cloth.hold_neck(&self.walk);
+            }
+        }
+    }
+
     /// Whether any piece hangs freely enough to reach the ground.
     pub fn hangs(&self) -> bool {
         self.garments.iter().any(|g| matches!(g, Garment::Hung(_)))

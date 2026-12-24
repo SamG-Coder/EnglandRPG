@@ -215,5 +215,6 @@ fn the_two_of_them_make_a_shoe_and_he_is_paid_for_the_day() {
         );
         pains.judge();
         assert!((1.0..6.).contains(&hours));
+        assert!(it.living.parish.man.skills.way(parish::Skill::Smithing) > 0.);
     }
 }

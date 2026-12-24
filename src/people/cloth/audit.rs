@@ -20,6 +20,7 @@
 //! still from that frame on. CLOTH_STAND lets him stand for so many seconds as
 //! in play instead, and CLOTH_ON puts everything on him at that picture.
 //! CLOTH_TRACE and CLOTH_BODY write the nodes and the places on the skin.
+//! CLOTH_NECK holds the neckline as on the player of the living village.
 use super::*;
 use crate::people::{
     Frame, JOINTS, Locomotion, Rigid, Walk,
@@ -1279,6 +1280,9 @@ fn trace_outfit() -> Result<()> {
                 all.extend(threads(&p, 0));
             }
         }
+    }
+    if std::env::var_os("CLOTH_NECK").is_some() {
+        sim.hold_necks();
     }
     // He puts everything on at this picture.
     let on: usize = std::env::var("CLOTH_ON").map_or(Ok(0), |n| n.parse())?;

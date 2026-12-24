@@ -315,6 +315,10 @@ impl Skinner {
             bodies.bind(stage, own.start, &bound)?;
         }
         cloth.wear(clothes.iter().map(|w| w.shows(actor.dress)));
+        // Whoever can undress also works with his hands down at the ground.
+        if actor.bare.is_some() {
+            cloth.hold_necks();
+        }
         if let Some(floor) = cloth.hangs().then(|| Footing::new(s)).flatten() {
             cloth.stand_on(move |p| floor.ground_height(p));
         }

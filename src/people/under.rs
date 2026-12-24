@@ -250,7 +250,7 @@ impl Covered {
 }
 
 /// The middle of his neck, where one looks in from above.
-fn neck(walk: &Walk) -> Vec3 {
+pub(super) fn neck(walk: &Walk) -> Vec3 {
     let [shoulder, ..] = walk.right_arm();
     Vec3::new(0., shoulder.y, shoulder.z + NECK[1])
 }

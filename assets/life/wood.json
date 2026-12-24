@@ -1,0 +1,9 @@
+{
+  "about": "Wood that he may cut. Each stool has twelve rods (assets/life/rods.json) that make one faggot, and nothing grows on it again this autumn. The basis letters mean evidence, reconstruction and the author's choice. docs/history/place.md speaks of the managed wood of the village.",
+  "stools": [
+    { "id": "home", "at": [-22.06, 16.52], "faces": [0.8211, 0.5708], "basis": "C, behind his mother's house, on the edge of the hazel that grows there. Hazel was cut as rods from living stools. That it is done in September is for the game, as the season for it is winter." },
+    { "id": "fence-east", "at": [-24.9, 18.3], "faces": [0, 1], "basis": "C, as above, along the fence behind the house" },
+    { "id": "fence-middle", "at": [-27.2, 18.4], "faces": [0, 1], "basis": "C, as above" },
+    { "id": "fence-west", "at": [-29.5, 18.4], "faces": [0, 1], "basis": "C, as above" }
+  ]
+}

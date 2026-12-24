@@ -151,6 +151,10 @@ impl System for Things {
         }
         let line = |(id, it): (usize, &Lying)| {
             let kind = now.kinds.of(&it.thing)?;
+            // Too large for his hand (wood.rs).
+            if kind.sort == Sort::Wood {
+                return None;
+            }
             // His left hand takes up a torch from the ground, if it is free.
             // See torch.rs.
             let low = || it.low(now.floor.ground_height(Vec3::from(it.at).truncate()));
@@ -209,8 +213,9 @@ impl System for Things {
         let before = std::mem::take(&mut self.0);
         for (_, it) in all {
             let kind = now.kinds.of(&it.thing);
-            // A torch is still seen by its own light.
-            let Some(kind) = kind.filter(|kind| !kind.is_torch()) else {
+            // A torch is still seen by its own light, and wood.rs shows its own.
+            let own = |kind: &&Kind| kind.is_torch() || kind.sort == Sort::Wood;
+            let Some(kind) = kind.filter(|kind| !own(kind)) else {
                 continue;
             };
             let Some(model) = model(now.objects, kind) else {

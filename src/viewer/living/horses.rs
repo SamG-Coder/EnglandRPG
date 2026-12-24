@@ -421,7 +421,7 @@ impl Horses {
 
 impl System for Horses {
     fn waits(&self, bound: Bound) -> bool {
-        matches!(bound, Bound::Law | Bound::Load)
+        matches!(bound, Bound::Law | Bound::Load | Bound::Shoulder)
     }
 
     fn offers(&self, now: &Now) -> Vec<Offer> {

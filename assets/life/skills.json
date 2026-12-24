@@ -2,43 +2,43 @@
   {
     "id": "strength",
     "name": "Strength",
-    "does": "Your blows land harder, you carry more, and heavy work tires you less.",
-    "grows": "Felling and splitting wood, the long hammer, sacks and sheaves.",
+    "does": "You hit harder, and a rod needs fewer strokes.",
+    "grows": "It grows with wood, the bellows and the long hammer.",
     "start": 5
   },
   {
     "id": "sword",
     "name": "Sword",
     "does": "You strike faster, and a long fight wears you out less.",
-    "grows": "Blows that land or that you ward off.",
+    "grows": "It grows with blows that land or that you ward off.",
     "start": 5
   },
   {
     "id": "fists",
     "name": "Fists",
     "does": "Your fists are faster, and you stand up to more of them.",
-    "grows": "Blows that land or that your forearms stop.",
+    "grows": "It grows with blows that land or that your forearms stop.",
     "start": 3
   },
   {
     "id": "wood",
     "name": "Woodcutting",
-    "does": "You need fewer strokes, waste less wood, and take on larger trees.",
-    "grows": "Cutting rods, felling, splitting, binding.",
+    "does": "You need fewer strokes and bind better faggots.",
+    "grows": "It grows with cutting and binding rods.",
     "start": 2
   },
   {
     "id": "herbs",
     "name": "Herb lore",
-    "does": "You know more plants, pick better ones, and make more of them.",
-    "grows": "Finding plants, asking about them, drying them and using them.",
+    "does": "You know more plants, and pick and use them better.",
+    "grows": "It grows with finding plants, asking, drying and using them.",
     "start": 1
   },
   {
     "id": "smithing",
     "name": "Smithing",
     "does": "The iron needs fewer heats under your hands.",
-    "grows": "The bellows and the long hammer.",
+    "grows": "It grows with the bellows and the long hammer.",
     "start": 1
   }
 ]

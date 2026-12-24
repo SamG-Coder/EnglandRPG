@@ -24,6 +24,7 @@ fn pack(count: u8, view: PackView) -> Panel {
         who: "NICHOLAS SMYTH",
         rows,
         count,
+        ways: [None; PACK_ROWS],
         load: "5.1 kg",
         purse: "9d",
         coins: "two groats and a penny",
@@ -90,8 +91,9 @@ fn the_names_of_the_shelves_leave_room_for_the_mark() {
             .filter(|b| matches!(b.kind, Kind::Tab))
             .collect();
         for b in &tabs {
-            let name = width(b.label, 19.).unwrap_or(0.);
-            let [left, right] = super::super::art::tab(b.bounds.2).map(|x| x as f32);
+            let name = width(b.label, super::super::art::TAB).unwrap_or(0.);
+            let ends = super::super::art::tab(b.label, b.bounds.2);
+            let [left, right] = ends.map(|x| x as f32);
             assert!(
                 left + name + 10. + right < b.bounds.2 as f32,
                 "{:?}",
@@ -115,6 +117,7 @@ fn the_shelves_follow_each_other_in_a_circle() {
         Shelf::Rest,
         Shelf::Service,
         Shelf::Debts,
+        Shelf::Skills,
         Shelf::Clothes,
     ] {
         view = view.beside(true);
@@ -183,4 +186,27 @@ fn a_heavy_purse_and_a_long_list_stay_inside_the_page() -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+#[test]
+#[ignore = "draws the page of his skills into out/checks, to look at it"]
+fn draw_the_skills() -> anyhow::Result<()> {
+    let shelf = Shelf::Skills;
+    let mut p = pack(0, PackView { shelf, first: 0 });
+    let stock = p.scene.stock.as_mut().unwrap();
+    for (i, it) in crate::parish::Skill::all().iter().enumerate() {
+        stock.rows[i] = Some(PackRow {
+            name: &it.name,
+            place: "",
+            amount: "Level 2",
+            notes: [&it.does, &it.grows, ""],
+        });
+        stock.ways[i] = Some(17 * i as u8);
+        stock.count += 1;
+    }
+    p.hover = Some(Use(3));
+    let (pixels, at) = raster(p, [1920, 1080])?;
+    let mut file = format!("P6 {} {} 255\n", at.x, at.y).into_bytes();
+    file.extend(pixels.iter().flat_map(|[r, g, b, _]| [r, g, b]));
+    Ok(std::fs::write("out/checks/skills.ppm", file)?)
 }

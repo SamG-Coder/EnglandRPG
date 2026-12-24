@@ -10,16 +10,19 @@ const GOLD: Colour = [228, 193, 125];
 const SOFT: Colour = [186, 188, 175];
 const INK: Colour = [21, 26, 24];
 
+/// How large the names of the tabs are.
+pub const TAB: f32 = 17.;
+
 /// How wide a line of the menu is.
-#[cfg(test)]
 pub fn width(text: &str, size: f32) -> Option<f32> {
     Some(crate::legend::length(sans()?, text, size))
 }
 
 /// Where the name of a tab begins, and how far from its right end the mark of
 /// the open one is. Many of them side by side have less room.
-pub fn tab(wide: i32) -> [i32; 2] {
-    if wide < 120 { [12, 18] } else { [16, 26] }
+pub fn tab(name: &str, wide: i32) -> [i32; 2] {
+    let spare = wide as f32 - 10. - width(name, TAB).unwrap_or(0.);
+    if spare < 42. { [8, 12] } else { [16, 26] }
 }
 
 fn sans() -> Option<&'static Font> {
@@ -406,8 +409,8 @@ impl Canvas {
                 self.text(&b.detail, [434, middle], 18., ink, Align::Center);
             }
             Kind::Tab => {
-                let [left, _] = tab(w);
-                self.text(b.label, [x + left, middle], 19., accent, Align::Left);
+                let [left, _] = tab(b.label, w);
+                self.text(b.label, [x + left, middle], TAB, accent, Align::Left);
             }
             Kind::Readout => {
                 self.text(b.label, [x + 12, middle], 20., PAPER, Align::Left);
@@ -455,7 +458,10 @@ impl Canvas {
             self.mark_changed((x - 5) as f32, middle as f32);
         }
         if b.checked && !thing {
-            let right = if b.kind == Kind::Tab { tab(w)[1] } else { 26 };
+            let right = match b.kind {
+                Kind::Tab => tab(b.label, w)[1],
+                _ => 26,
+            };
             let cx = (x + w - right) as f32;
             let cy = middle as f32;
             self.line([cx - 3., cy], [cx + 3., cy], 3., GOLD, 1.);
@@ -467,6 +473,10 @@ impl Canvas {
     fn belongings(&mut self, view: PackView, stock: Stock, hover: Option<Action>) {
         if stock.count == 0 {
             self.text(view.shelf.empty(), [24, 193], 18., SOFT, Align::Left);
+        }
+        for (line, full) in PackView::ways(stock) {
+            self.fill(line, SOFT, 0.20);
+            self.fill(Rect(line.0, line.1, full, line.3), GOLD, 0.85);
         }
         if let Some([from, to]) = view.bar(stock.count) {
             self.fill(Rect(508, 176, 3, 272), SOFT, 0.20);

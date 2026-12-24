@@ -26,6 +26,8 @@ pub enum Blow {
     Cords(u8),
     /// An axe on oak, after what was in its way.
     Axe,
+    /// A hatchet that goes into a green rod.
+    Hatchet,
     /// A smith's hammer on hot iron, or the long one of his man.
     Iron { long: bool },
     /// A hammer that taps the bare anvil.
@@ -103,6 +105,20 @@ const KNOCK: Sort = Sort {
     ],
     bright: [0.42, 0.0036],
     dull: [0.95, 0.046],
+    ..SHORT
+};
+/// A rod as thick as a thumb, which is wet and gives way. It sounds higher
+/// than oak and is over sooner.
+const CHOPS: Sort = Sort {
+    notes: [
+        [410., 0.13, 0.020],
+        [735., 0.09, 0.013],
+        [1240., 0.04, 0.008],
+        NONE,
+    ],
+    bright: [0.30, 0.0042],
+    dull: [0.44, 0.017],
+    over: 0.25,
     ..SHORT
 };
 /// A small anvil on its block. It rings high, as it is so short, and the wood
@@ -252,6 +268,7 @@ impl Voice {
         let (sort, count) = match blow {
             Blow::Cords(count) => (&SLAP, count),
             Blow::Axe => (&KNOCK, 1),
+            Blow::Hatchet => (&CHOPS, 1),
             Blow::Iron { long: false } => (&TAPS, 1),
             Blow::Iron { long: true } => (&POUNDS, 1),
             Blow::Anvil => (&RINGS, 1),

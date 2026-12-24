@@ -37,9 +37,11 @@ mod pack;
 mod rest;
 pub(super) mod review;
 mod service;
+mod skills;
 mod torch;
 mod trade;
 mod watching;
+mod wood;
 
 /// Seconds that a line about something he has done stays. What somebody says
 /// stays for a while and a little longer for each letter.
@@ -198,6 +200,8 @@ enum Bound {
     Law,
     /// He has both his arms full.
     Load,
+    /// He has a load on his shoulder, and one hand free.
+    Shoulder,
     /// He has a horse by the rope, or sits on one.
     Rope,
     Saddle,
@@ -209,6 +213,8 @@ impl Bound {
             Self::Law
         } else if now.parish.laden.is_some() {
             Self::Load
+        } else if now.parish.man.shoulder.is_some() {
+            Self::Shoulder
         } else if now.parish.mounted {
             Self::Saddle
         } else if now.parish.rope.is_some() {
@@ -291,12 +297,13 @@ struct Systems {
     law: law::Law,
     horses: horses::Horses,
     labour: labour::Labour,
+    wood: wood::Wood,
     watching: watching::Watching,
     doom: doom::Doom,
 }
 
 impl Systems {
-    fn all(&self) -> [&dyn System; 18] {
+    fn all(&self) -> [&dyn System; 19] {
         [
             &self.folk,
             &self.fight,
@@ -314,12 +321,13 @@ impl Systems {
             &self.law,
             &self.horses,
             &self.labour,
+            &self.wood,
             &self.watching,
             &self.doom,
         ]
     }
 
-    fn all_mut(&mut self) -> [&mut dyn System; 18] {
+    fn all_mut(&mut self) -> [&mut dyn System; 19] {
         [
             &mut self.folk,
             &mut self.fight,
@@ -337,6 +345,7 @@ impl Systems {
             &mut self.law,
             &mut self.horses,
             &mut self.labour,
+            &mut self.wood,
             &mut self.watching,
             &mut self.doom,
         ]
@@ -492,6 +501,7 @@ impl Living {
         self.systems.pack.walks.clone_from(&walks);
         self.systems.doom.settle(walks.clone(), floor);
         self.systems.labour.settle(walks.clone(), floor);
+        self.systems.wood.settle(walks.first().cloned(), floor);
         self.systems.watching.settle(walks.clone(), floor);
         self.systems.watching.hang(scene);
         (self.systems.folk).settle(walks, &self.cast, self.parish.now, floor)
@@ -522,7 +532,8 @@ impl Living {
     /// The clock goes on by one picture. Returns how much of it the scene
     /// goes on by.
     pub fn pass(&mut self, dt: f32) -> f32 {
-        let haste = self.systems.labour.haste() * self.systems.watching.haste(&self.parish);
+        let works = self.systems.labour.haste() * self.systems.wood.haste();
+        let haste = works * self.systems.watching.haste(&self.parish);
         let pace = self.systems.hours.pace(&self.parish) * haste;
         let dawn = self.parish.now.next(MORNING);
         let (mut left, mut asleep) = (dt, false);
@@ -625,8 +636,8 @@ impl Living {
         if now.parish.is_held() {
             return Ok(Self::takes(k));
         }
-        if now.parish.laden.is_some() && matches!(k, K::KeyL | K::KeyT) {
-            now.say(pack::FULL);
+        if let Some(why) = pack::full(now.parish).filter(|_| matches!(k, K::KeyL | K::KeyT)) {
+            now.say(why);
             return Ok(true);
         }
         for system in self.systems.all_mut() {
@@ -682,7 +693,7 @@ impl Living {
         // Whatever X does on a seat, he can get up, and at his work he can let
         // go of it.
         let sits = self.systems.rest.keeps_him();
-        let works = self.systems.labour.keeps_him();
+        let works = self.systems.labour.keeps_him() || self.systems.wood.holds_on();
         self.hint = (self.before.as_ref()).map_or("", |(_, Offer { line, .. })| {
             let up = if works {
                 labour::OFF
@@ -747,7 +758,8 @@ impl Living {
         };
         let watch = self.systems.watching.heard(ears);
         let fist = self.systems.fight.heard(ears);
-        (swish, doom.1.or(work.1).or(watch).or(fist))
+        let wood = self.systems.wood.heard(ears);
+        (swish, doom.1.or(work.1).or(watch).or(fist).or(wood))
     }
 
     /// The flames that he hears from here.
@@ -764,20 +776,22 @@ impl Living {
         self.systems.horses.tether()
     }
 
-    /// He has something in both arms, and walks slowly.
+    /// He has something in both arms or on his shoulder, and walks slowly.
     pub fn is_laden(&self) -> bool {
-        self.parish.laden.is_some()
+        pack::full(&self.parish).is_some()
     }
 
     /// Where he goes by himself.
     pub fn way(&self) -> Option<Way> {
         let it = &self.systems;
-        (it.torch.way().or(it.rest.way()).or(it.labour.way())).or(it.watching.way())
+        let own = it.torch.way().or(it.rest.way()).or(it.labour.way());
+        own.or(it.wood.way()).or(it.watching.way())
     }
 
     /// How far his body is from where he would stand. The lens goes with it.
     pub fn aside(&self) -> Vec3 {
-        self.systems.rest.aside() + self.systems.labour.aside() + self.systems.doom.aside()
+        let it = &self.systems;
+        it.rest.aside() + it.labour.aside() + it.wood.aside() + it.doom.aside()
     }
 
     /// What X does now, for the foot of the picture.
