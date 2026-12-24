@@ -29,6 +29,7 @@ fn stage() -> Stage {
         at: STONE,
         turn: 0.,
         since: parish.now,
+        lent: false,
     }];
     it
 }
@@ -150,6 +151,46 @@ fn after_a_no_the_owner_fetches_the_constable_and_he_takes_the_thief_along() {
         assert!(parish.loot(0).is_none() && parish.is_back(0));
         assert!(parish.man.sword.is_some() && !it.living.keeps_him());
     }
+}
+
+/// How often this was said.
+fn times(said: &[&str], line: &str) -> usize {
+    said.iter().filter(|it| it.ends_with(line)).count()
+}
+
+#[test]
+fn whoever_says_nothing_three_times_has_refused_it() {
+    for hz in [30f32, 60.] {
+        let mut it = stage();
+        stands(&mut it, BEFORE, STONE.into());
+        steals(&mut it, hz);
+        let refuses = "Nicholas: Then the constable will ask you.";
+        let said = until(&mut it, hz, refuses);
+        assert_eq!(times(&said, "Give it back."), 3, "{hz} Hz: {said:?}");
+        let deed = &it.living.parish.deeds[0];
+        assert!(deed.refused.contains("nicholas") && deed.is_open());
+        assert!(it.living.parish.asked.is_none());
+    }
+}
+
+#[test]
+fn whoever_says_nothing_to_the_constable_is_taken_along_without_a_fight() {
+    let mut it = stage();
+    stands(&mut it, BEFORE, STONE.into());
+    steals(&mut it, 30.);
+    until(&mut it, 30., "Nicholas: Then the constable will ask you.");
+    let line = "Alan, for the constable: Then you come with me.";
+    let mut said = until(&mut it, 30., "Give it to me.");
+    said.extend(until(&mut it, 30., line));
+    assert_eq!(times(&said, "Give it to me."), 3, "{said:?}");
+    let said = until(&mut it, 30., "Alan: Then come along.");
+    assert_eq!(times(&said, line), 2, "{said:?}");
+    let parish = &it.living.parish;
+    assert!(it.living.keeps_him() && parish.fight.foes.is_empty());
+    // He has not refused to go, and he keeps his sword.
+    assert!(parish.man.sword.is_some() && !it.bout.duel.on_guard());
+    until(&mut it, 30., "Next time it is the whip.");
+    assert!(!it.living.parish.deeds[0].is_open() && !it.living.keeps_him());
 }
 
 #[test]
@@ -667,7 +708,7 @@ fn all_lines_are_short_and_plain() {
     let it = Living::new(vec!["william".into()], &[], None).unwrap();
     let (kinds, mut parish) = (&it.kinds, it.parish.clone());
     let mut all: Vec<String> = (0..3).map(words::warns).collect();
-    all.push(words::AWAY.into());
+    all.extend([words::AWAY, words::ALONG].map(Into::into));
     all.extend([None, Some("john-adamson")].map(words::keeps));
     all.extend([None, Some("juliana"), Some("joan")].map(words::free));
     let people = ["nicholas", "joan", "alan", "john-adamson", "gilbert"];

@@ -311,6 +311,68 @@ fn whoever_dies_at_their_hands_goes_back_to_the_last_morning() {
     }
 }
 
+/// The village as it is after quitting and going on.
+fn goes_on(it: &Stage, name: &str) -> Living {
+    let folder = std::env::temp_dir().join(format!("england-{name}-{}", std::process::id()));
+    let file = folder.join("001.json");
+    it.living.parish.save(&file).unwrap();
+    let cast = it.living.cast.clone();
+    let again = Living::new(cast, &["short-linen".into()], Some(file)).unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
+    again
+}
+
+#[test]
+fn whoever_quits_when_he_is_dead_goes_on_from_the_last_morning() {
+    let mut it = stage();
+    kills(&mut it, 30.);
+    it.run(30., 1.);
+    assert!(goes_on(&it, "alive").parish.is_hunted());
+    it.bout.duel.fells(0, 1, Did::Killed);
+    it.run(30., 1.);
+    assert!(it.living.is_dead());
+    let again = goes_on(&it, "dead");
+    // Just as after "Go back to".
+    it.living.goes_back();
+    assert_eq!(again.parish, it.living.parish);
+    assert!(!again.is_dead() && again.parish.deeds.is_empty());
+}
+
+#[test]
+fn whoever_quits_when_he_lies_there_wakes_up_at_home_in_the_morning() {
+    let mut it = stage();
+    stands(&mut it, BEFORE, SMITH);
+    it.run(30., 1.);
+    let stood = it.living.parish.stood;
+    assert!(stood.is_some() && goes_on(&it, "stands").parish.stood == stood);
+    it.bout.duel.fells(0, 1, Did::Killed);
+    it.run(30., 1.);
+    assert!(it.bout.duel.helpless() && !it.living.is_dead());
+    let again = goes_on(&it, "fell").parish;
+    it.living.carried_home();
+    let home = &it.living.parish;
+    assert_eq!((again.now, &again.man), (home.now, &home.man));
+    assert_eq!(
+        (again.now.hour(), again.stood, again.fell),
+        (5., None, None)
+    );
+}
+
+#[test]
+fn whoever_is_hunted_and_quits_when_he_lies_there_is_found_there() {
+    let mut it = stage();
+    kills(&mut it, 30.);
+    hears(&mut it, 30., "murder");
+    it.living.parish.fell = Some(parish::Fell::Struck);
+    let left = goes_on(&it, "found");
+    let mut again = stage();
+    again.view = it.view;
+    (again.living.parish, again.living.systems.law) = (left.parish, left.systems.law);
+    again.run(30., 0.1);
+    assert!(again.living.parish.fell.is_none());
+    ends_at_the_block(&mut again, 30., "John Carter");
+}
+
 #[test]
 fn whoever_finds_him_with_a_bare_blade_beside_the_dead_man_knows_enough() {
     for drawn in [false, true] {

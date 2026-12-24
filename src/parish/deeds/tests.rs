@@ -356,6 +356,34 @@ fn whoever_he_has_worked_for_answers_for_him() {
 }
 
 #[test]
+fn nobody_answers_for_him_of_whom_nobody_knows_who_he_is() {
+    let mut it = parish(10., &[]);
+    let job = Job::of("watch").unwrap();
+    assert!(!PEOPLE.contains_key(&job.who), "{}", job.who);
+    it.worked.insert(job.id.clone(), it.now);
+    assert!(it.worked_for(&job.who) && it.vouches().is_empty());
+}
+
+#[test]
+fn what_he_has_paid_for_is_his_wherever_it_lies() {
+    let mut it = parish(10., &[]);
+    it.lying.clear();
+    let stone = |whose: Option<&str>| Thing {
+        whose: whose.map(Into::into),
+        ..Thing::new("whetstone")
+    };
+    it.lay(stone(Some("nicholas")), [1., 2., 0.8], 0.);
+    it.take(0).unwrap();
+    let hides = it.man.give(At::Hand).unwrap();
+    let place = [9., 9., 0.];
+    it.puts_down(hides, place, 0.5);
+    assert!(it.loot(0).is_none() && it.pay_back(0, 6));
+    assert_eq!((&it.lying[0].thing, it.lying[0].at), (&stone(None), place));
+    it.take(0).unwrap();
+    assert_eq!((it.deeds.len(), it.lying.len()), (1, 0));
+}
+
+#[test]
 fn everything_is_still_there_after_saving() {
     let kinds = Kinds::read().unwrap();
     let mut it = parish(9., &[]);

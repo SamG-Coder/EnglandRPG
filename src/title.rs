@@ -4,13 +4,13 @@ use crate::{
     Options, Scene,
     menu::{Line, TitlePage as Page, View},
     nvidia::{Generation, Reflex, ScaleMode},
-    parish::{Moment, Purse},
+    parish::{self, Kinds, Moment, Parish, Purse},
     viewer::{
         self,
         preferences::{self, Preferences},
     },
 };
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -84,6 +84,8 @@ struct Saved {
     changed: SystemTime,
     label: String,
     value: String,
+    /// Its day and its money can be read. Without them nobody can choose it.
+    whole: bool,
 }
 
 /// The few things that the list tells of a saved village.
@@ -122,24 +124,53 @@ fn ago(changed: SystemTime) -> String {
 }
 
 impl Saved {
+    /// Nothing if there is no such file. A damaged one stands in the list too,
+    /// so that nobody thinks it has vanished.
     fn read(file: PathBuf) -> Option<Self> {
         let changed = fs::metadata(&file).ok()?.modified().ok()?;
-        let it: Glance = serde_json::from_slice(&fs::read(&file).ok()?).ok()?;
-        if !it.now.is_sound() {
-            return None;
-        }
-        let hour = it.now.hour();
-        let clock = format!("{}:{:02}", hour as u32, (hour.fract() * 60.) as u32);
+        let glance = fs::read(&file).ok();
+        let glance = glance.and_then(|text| serde_json::from_slice::<Glance>(&text).ok());
+        let glance = glance.filter(|it| it.now.is_sound());
+        let whole = glance.is_some();
+        let (label, value) = if let Some(it) = glance {
+            let hour = it.now.hour();
+            let clock = format!("{}:{:02}", hour as u32, (hour.fract() * 60.) as u32);
+            let label = format!("{}, {clock}", it.now.day_name());
+            (label, money(it.man.purse.sum()))
+        } else {
+            let name = file.file_name()?.to_string_lossy().into_owned();
+            ("A game that cannot be read".into(), name)
+        };
         Some(Self {
             file,
             changed,
-            label: format!("{}, {clock}", it.now.day_name()),
-            value: format!("{}  ·  {}", money(it.man.purse.sum()), ago(changed)),
+            label,
+            value: format!("{value}  ·  {}", ago(changed)),
+            whole,
         })
     }
 
-    /// All of them, the last one first. The first game lies in the folder
-    /// itself, as it always did.
+    /// Whether he can go on from it. If not, the error says to him which one it
+    /// is and why. The file stays as it is.
+    fn opens(&self) -> Result<()> {
+        let (name, file) = (&self.label, self.file.display());
+        ensure!(
+            parish::hold(&self.file)?,
+            "{name} is being played in another window. Close that one first."
+        );
+        let read = Kinds::read().and_then(|kinds| Parish::load(&self.file, &kinds));
+        match read {
+            Ok(it) => it.map(drop).with_context(|| {
+                format!("{name} is no longer there. Somebody has taken away the file {file}")
+            }),
+            Err(reason) => {
+                bail!("{name} cannot be read: {reason}. The file stays where it is: {file}")
+            }
+        }
+    }
+
+    /// All of them, the last one first, and behind them those that cannot be
+    /// read. The first game lies in the folder itself, as it always did.
     fn all(folder: &Path) -> Vec<Self> {
         let more = fs::read_dir(folder.join("saves")).into_iter().flatten();
         let more = more.flatten().map(|entry| entry.path());
@@ -149,21 +180,21 @@ impl Saved {
             .chain(more)
             .filter_map(Self::read)
             .collect();
-        all.sort_by_key(|it| std::cmp::Reverse(it.changed));
+        all.sort_by_key(|it| (!it.whole, std::cmp::Reverse(it.changed)));
         all
     }
 
-    /// A new game takes nobody's place.
+    /// A new game takes nobody's place, not even that of one which has begun in
+    /// another window and is not saved yet.
     fn fresh(folder: &Path) -> Result<PathBuf> {
-        let folder = folder.join("saves");
-        fs::create_dir_all(&folder)?;
-        let free = |n: &u32| {
-            ["json", "unread"]
-                .iter()
-                .all(|end| !folder.join(format!("{n:03}.{end}")).exists())
-        };
-        let n = (1..).find(free).context("a number for a new game")?;
-        Ok(folder.join(format!("{n:03}.json")))
+        for n in 1.. {
+            let file = folder.join("saves").join(format!("{n:03}.json"));
+            let free = || !file.exists() && !file.with_extension("unread").exists();
+            if free() && parish::hold(&file)? && free() {
+                return Ok(file);
+            }
+        }
+        bail!("no number is left for a new game")
     }
 }
 
@@ -235,7 +266,7 @@ impl Pages {
         let back = line(Act::Back, "Back");
         match self.page {
             Page::Title => {
-                let last = self.saves.first();
+                let last = self.saves.first().filter(|it| it.whole);
                 let some = last.is_some();
                 let about = last.map_or(String::new(), |it| it.label.clone());
                 vec![
@@ -243,7 +274,7 @@ impl Pages {
                     line(Act::New, "New Game"),
                     (
                         Act::Open(Page::Load),
-                        Line::new("Load Game", "").enabled(some),
+                        Line::new("Load Game", "").enabled(!self.saves.is_empty()),
                     ),
                     line(Act::Open(Page::Settings), "Settings"),
                     line(Act::Quit, "Quit"),
@@ -252,7 +283,10 @@ impl Pages {
             Page::Load => (self.saves.iter().enumerate())
                 .skip(self.top)
                 .take(ROWS)
-                .map(|(i, it)| (Act::Load(i), Line::new(&it.label, &it.value)))
+                .map(|(i, it)| {
+                    let line = Line::new(&it.label, &it.value).enabled(it.whole);
+                    (Act::Load(i), line)
+                })
                 .chain([back])
                 .collect(),
             Page::Settings => {
@@ -302,10 +336,17 @@ impl Pages {
     }
 
     fn view(&self) -> View {
-        let note = match (&self.grief, self.page) {
-            (Some(grief), _) => grief.clone(),
-            (_, Page::Title) => "A new game never replaces one that you have saved.".into(),
-            (_, Page::Settings) => {
+        let broken = self.saves.iter().find(|it| !it.whole);
+        let note = match (&self.grief, self.page, broken) {
+            (Some(grief), ..) => grief.clone(),
+            (_, Page::Title, Some(_)) => {
+                "A saved game cannot be read. It stands at the end of the list under Load Game.".into()
+            }
+            (_, Page::Load, Some(it)) => {
+                format!("A file that cannot be read stays where it is: {}", it.file.display())
+            }
+            (_, Page::Title, _) => "A new game never replaces one that you have saved.".into(),
+            (_, Page::Settings, _) => {
                 "Click or use the left and right arrows. More graphics options are in the game's own menu, behind Esc.".into()
             }
             _ => String::new(),
@@ -322,16 +363,26 @@ impl Pages {
     fn step(&mut self, by: i32) {
         let lines = self.lines();
         if self.page == Page::Load {
-            // The list goes on beyond the page.
-            let games = lines.len() - 1;
-            if by > 0 && self.focus + 1 == games && self.top + ROWS < self.saves.len() {
-                self.top += 1;
-                return;
+            // The list goes on beyond the page, and the way back comes last.
+            let (all, shown) = (self.saves.len(), lines.len() - 1);
+            let mut at = self.top + self.focus;
+            if self.focus == shown {
+                at = all;
             }
-            if by < 0 && self.focus == 0 && self.top > 0 {
-                self.top -= 1;
-                return;
+            loop {
+                at = (at as i32 + by).rem_euclid(all as i32 + 1) as usize;
+                if self.saves.get(at).is_none_or(|it| it.whole) {
+                    break;
+                }
             }
+            let last = all - shown;
+            self.top = if at == all {
+                last
+            } else {
+                self.top.clamp((at + 1).saturating_sub(shown), at)
+            };
+            self.focus = if at == all { shown } else { at - self.top };
+            return;
         }
         let n = lines.len() as i32;
         let mut at = self.focus as i32;
@@ -441,6 +492,22 @@ pub fn mark(stage: &impl std::fmt::Display) {
     }
 }
 
+/// The game ends and could not be saved. Whoever has come from here has no
+/// console and hears it now, while the window is still there. False if he has
+/// not come from here.
+pub fn mourns(reason: &anyhow::Error) -> bool {
+    let text = format!(
+        "The game could not be saved. What has happened since it was saved last is lost.\n\n{reason:#}"
+    );
+    eprintln!("{text}");
+    let called = env::var_os(CALLED).is_some();
+    #[cfg(windows)]
+    if called {
+        screen::tell(&text);
+    }
+    called
+}
+
 /// Opens the menu anew, over the game that ends.
 pub fn again() {
     let Ok(program) = env::current_exe() else {
@@ -500,6 +567,20 @@ impl App {
         Ok(())
     }
 
+    /// He goes on with a saved game, or hears on this page why he cannot.
+    fn goes_on(&mut self, i: usize) -> Result<()> {
+        let Some(it) = self.pages.saves.get(i).filter(|it| it.whole) else {
+            return Ok(());
+        };
+        let file = it.file.clone();
+        if let Err(reason) = it.opens() {
+            parish::let_go();
+            self.pages.grief = Some(format!("{reason:#}"));
+            return Ok(());
+        }
+        self.village(&file)
+    }
+
     fn village(&mut self, file: &Path) -> Result<()> {
         let mut args = self.play.village.clone();
         args.extend(["--live-state".into(), file.to_string_lossy().into_owned()]);
@@ -509,14 +590,8 @@ impl App {
     fn act(&mut self, act: Act, by: i32, el: &ActiveEventLoop) -> Result<()> {
         let pages = &mut self.pages;
         match act {
-            Act::Continue => {
-                let file = pages.saves.first().map(|it| it.file.clone());
-                return file.map_or(Ok(()), |file| self.village(&file));
-            }
-            Act::Load(i) => {
-                let file = pages.saves[i].file.clone();
-                return self.village(&file);
-            }
+            Act::Continue => return self.goes_on(0),
+            Act::Load(i) => return self.goes_on(i),
             Act::New => return Saved::fresh(&self.folder).and_then(|file| self.village(&file)),
             Act::Demo(i) => {
                 let args = pages.demos[i].args.clone();
@@ -586,6 +661,7 @@ impl App {
             Ok(both) => both,
             Err(reason) => {
                 *LOADING.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                parish::let_go();
                 self.pages.open(Page::Title);
                 return Err(reason);
             }
@@ -919,6 +995,7 @@ mod tests {
             changed: SystemTime::now() - Duration::from_secs(4000 * n),
             label: format!("Monday the {}th of September, 9:49", 11 + n),
             value: format!("{}  ·  {n} hours ago", money(30 + 17 * n as u32)),
+            whole: true,
         };
         let demo = |name: &str| Demo {
             name: name.into(),
@@ -952,6 +1029,73 @@ mod tests {
         }
         assert!((0..10).all(|i| seen.contains(&Act::Load(i))));
         assert_eq!(seen[10], Act::Back);
+        // And up again.
+        for i in [Act::Back].into_iter().chain((0..10).rev().map(Act::Load)) {
+            it.step(-1);
+            assert_eq!(it.lines()[it.focus].0, i);
+        }
+        // Those that cannot be read are there, and he goes past them.
+        for broken in &mut it.saves[8..] {
+            broken.whole = false;
+        }
+        for i in (1..8).map(Act::Load).chain([Act::Back]) {
+            it.step(1);
+            assert_eq!(it.lines()[it.focus].0, i);
+        }
+        let lines = it.lines();
+        assert_eq!(lines[ROWS - 1].0, Act::Load(9));
+        assert!(!lines[ROWS - 1].1.enabled && !lines[ROWS - 2].1.enabled);
+        it.step(1);
+        assert_eq!(it.lines()[it.focus].0, Act::Load(0));
+    }
+
+    /// Only games that cannot be read are left. He can look at the list.
+    #[test]
+    fn a_game_that_cannot_be_read_stands_in_the_list_and_cannot_be_chosen() {
+        let mut it = pages();
+        it.saves.truncate(2);
+        it.saves.iter_mut().for_each(|saved| saved.whole = false);
+        it.open(Page::Title);
+        assert!(!it.lines()[0].1.enabled && it.lines()[2].1.enabled);
+        assert!(it.view().note.starts_with("A saved game cannot be read."));
+        it.open(Page::Load);
+        for _ in 0..3 {
+            assert_eq!(it.lines()[it.focus].0, Act::Back);
+            it.step(1);
+        }
+        assert!(it.view().note.ends_with("1.json"));
+    }
+
+    #[test]
+    fn he_hears_on_the_title_page_which_game_he_cannot_open_and_why() -> Result<()> {
+        let folder = env::temp_dir().join(format!("england-opens-{}", std::process::id()));
+        let file = Saved::fresh(&folder)?;
+        let village = Parish::begin(&Kinds::read()?, &["linen-shirt".to_owned()]);
+        village.save(&file)?;
+        parish::let_go();
+        let day = "Tuesday the 5th of September, 5:00";
+        let why = || Saved::all(&folder)[0].opens().unwrap_err().to_string();
+        assert!(Saved::all(&folder)[0].opens().is_ok());
+        parish::let_go();
+        // Another program plays it, or has written it.
+        let other = fs::File::create(file.with_extension("lock"))?;
+        other.try_lock()?;
+        assert_eq!(
+            why(),
+            format!("{day} is being played in another window. Close that one first.")
+        );
+        drop(other);
+        let text = fs::read_to_string(&file)?;
+        let newer = text.replacen('{', "{ \"weather\": 3,", 1);
+        fs::write(&file, &newer)?;
+        let said = why();
+        assert!(said.starts_with(&format!(
+            "{day} cannot be read: it seems to come from a newer"
+        )));
+        assert!(said.ends_with("001.json") && fs::read_to_string(&file)? == newer);
+        parish::let_go();
+        fs::remove_dir_all(&folder)?;
+        Ok(())
     }
 
     #[test]
@@ -959,19 +1103,23 @@ mod tests {
         let folder = env::temp_dir().join(format!("england-title-{}", std::process::id()));
         let first = Saved::fresh(&folder)?;
         fs::write(&first, "{}")?;
+        // The next one has begun in another window and is not saved yet.
+        let other = fs::File::create(first.with_file_name("002.lock"))?;
+        other.try_lock()?;
         let second = Saved::fresh(&folder)?;
-        assert_ne!(first, second);
-        assert!(!second.exists());
-        // It cannot be read, so the list leaves it out.
-        assert!(Saved::all(&folder).is_empty());
+        assert!(second.ends_with("003.json") && !second.exists());
         // What the game writes itself is there, also from the time before.
-        let kinds = crate::parish::Kinds::read()?;
-        let village = crate::parish::Parish::begin(&kinds, &["linen-shirt".to_owned()]);
+        let village = Parish::begin(&Kinds::read()?, &["linen-shirt".to_owned()]);
         village.save(&folder.join("parish.json"))?;
         village.save(&second)?;
         let all = Saved::all(&folder);
-        assert_eq!(all.len(), 2);
+        assert_eq!(all.len(), 3);
         assert!(all[0].label.starts_with("Tuesday the 5th of September"));
+        // The one that cannot be read is there too, behind the others.
+        assert!(all[0].whole && all[1].whole && !all[2].whole);
+        assert!(all[2].value.starts_with("001.json"));
+        parish::let_go();
+        drop(other);
         fs::remove_dir_all(&folder)?;
         Ok(())
     }

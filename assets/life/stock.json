@@ -53,10 +53,9 @@
       "who": "john-carter",
       "trusts": {
         "up_to": 640,
-        "worked": true,
         "only": ["horse"],
-        "why": "He waits for his money, because you work with him.",
-        "basis": "C. A horse costs eighty days of ordinary work. Whoever serves him pays with his wages (assets/life/callings.json)."
+        "why": "He waits for his money. If you do not pay he takes the horse back.",
+        "basis": "C. A horse costs eighty days of ordinary work, and hardly anybody has that at once. He owes for the stalls of three since June (assets/story/residents.json) and would rather have the money later than not at all. The horse itself is his pledge."
       },
       "coins": 96,
       "has": [
