@@ -289,7 +289,7 @@ class House:
         bays = bays or max(1, int(round(wide/3.1)))
         self.posts = np.linspace(.11, wide-.11, bays+1)
         self.high = [ground]+[upper-.08*i for i in range(storeys-1)]
-        self.sides, self.boards = sides, []
+        self.sides, self.boards, self.doors = sides, [], []
         self.plinth()
         z = .22
         for i, high in enumerate(self.high):
@@ -298,6 +298,7 @@ class House:
                 self.masonry(high, parts)
             else:
                 rows = parts[i] if parts else self.openings(i, high, shops, trade)
+                self.doors += [.5*(p['a']+p['b']) for p in rows if p['type'] == 'door']
                 f = Face(self, (0., front, z), X, -Y, wide, high, fine)
                 f.frame(self.posts, rows, every if i else every*1.15, brace if i else None)
                 self.flanks(front, z, high, i)

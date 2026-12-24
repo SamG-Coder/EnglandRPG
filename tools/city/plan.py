@@ -71,6 +71,40 @@ SAMPSON_YARD = [(-169., -314.5), (-202.5, -340.), (-195.5, -339.), (-184., -350.
                 (-157., -326.)]
 
 
+# The market has axes of its own: metres along the south east side of the
+# field that stays free, and metres from there to the north west.
+FIELD = np.array([-222.4, -357.7])
+FIELD_U, FIELD_V = np.array([.669, .743]), np.array([-.743, .669])
+FIELD_SIZE = (25.4, 28.)
+CROSS = (-236., -349.)
+WELL = (-78.9, -93.2)
+STALL = (1.36, .66)              # half of the ground that a stall takes
+
+
+def field(u, v):
+    return tuple(FIELD+u*FIELD_U+v*FIELD_V)
+
+
+# goods, place in the market, and the side from which people buy
+STALLS = [
+    # a double row between the field and the houses of the south west
+    ('bread', -8., 2., 'u'), ('cheese', -8., 5.2, 'u'), ('eggs', -8., 8.4, 'u'), ('fruit', -8., 14.6, 'u'),
+    ('roots', -8., 17.8, 'u'), ('bread', -8., 22., 'u'), ('cheese', -8., 25.2, 'u'), ('roots', -8., 28.4, 'u'),
+    ('eggs', -11.2, 2., '-u'), ('fruit', -11.2, 5.2, '-u'), ('roots', -11.2, 8.4, '-u'), ('ale', -11.2, 14.6, '-u'),
+    ('pots', -11.2, 17.8, '-u'), ('baskets', -11.2, 22., '-u'), ('pots', -11.2, 25.2, '-u'),
+    ('meat', -17.2, 5.2, 'u'), ('meat', -17.2, 8.4, 'u'), ('meat', -17.2, 11.6, 'u'), ('eggs', -17.2, 17.8, 'u'),
+    ('baskets', -17.2, 21., 'u'), ('candles', -17.2, 24.2, 'u'),
+    # before the houses of the south east
+    ('cloth', 3., -2.9, 'v'), ('cloth', 6.4, -2.9, 'v'), ('candles', 9.8, -2.9, 'v'), ('fruit', 15., -2.9, 'v'),
+    ('bread', 18.4, -2.9, 'v'), ('ale', 21.8, -2.9, 'v'),
+    # before those of the north west
+    ('pots', 1., 30.1, '-v'), ('cloth', 4.4, 30.3, '-v'), ('roots', 7.8, 30.5, '-v'), ('cheese', 13., 30.8, '-v'),
+    ('baskets', 16.4, 31., '-v')]
+# carts that stand there: place, direction of their shafts
+CARTS = [((-20.6, 9.5), (.12, 1.)), ((-20.9, 19.5), (-.1, -1.)), ((-5.2, -3.1), (1., .1)), ((23.6, 31.2), (-1., -.05))]
+PEN = ((-12.4, -2.5), (2., 1.25))
+
+
 def road_sides():
     line = np.array(ROAD)
     d = np.gradient(line, axis=0)
