@@ -1,0 +1,88 @@
+# York, September 1368
+
+[Evidence key and period](setting.md) · [Page and collection locators](sources.md) · [Place and roads](place.md)
+
+The quarter that the game shows, from the road outside Monk Bar down Goodramgate and Girdlergate to the Thursday Market, and what stood there. **E** is evidence, **R** reconstruction, **C** creative, **Hold** not settled. The numbers in brackets name the sources at the end, all read on 25 December 2026. How the scene is made is in [../engineering/york.md](../engineering/york.md).
+
+## Why this quarter
+
+- **E** Monk Bar, Goodramgate, Lady Row, Holy Trinity and the Thursday Market all stood in 1368, and the street between them has kept its line (1, 3, 4, 6, 9). The Minster's new east end was going up beside it (8).
+- **R** A man from Wharram Percy, some 28 km away on the Wolds, comes over Stamford Bridge and Heworth and enters by Monk Bar. We have found no source that names the gate for that road.
+- **E** In the tax of 1377 York came second to London. The number of people is an estimate, about eleven thousand (10).
+- **C** We build the streets at their true lengths. It is about 290 m from the bar to Petergate and 140 m on to the market, which is longer than a scene needs to be.
+
+## The ground and the streets
+
+- **E** Street lines and corners are measured on the present map (11) and checked against the grid references of the monuments record: they agree within about 7 m. Goodramgate, Petergate, Swinegate, Patrick Pool, Finkle Street, Davygate, Feasegate and Silver Street keep the lines of old streets.
+- **E** Later than 1368 and left out: Deangate (1903), Parliament Street (1836) and the part of Church Street between Swinegate and the square (1835). The front of the square towards Parliament Street is closed again, and the churchyard of St Sampson lies where Church Street now runs into the square.
+- **R** Whoever goes from Girdlergate to the market takes the lane that is now called Three Cranes Lane. The name is later. We have not found the lane named before 1368.
+- **E** Modern ground at 71 to 73 Goodramgate is at 16.3 m above the sea, with the top of a thirteenth century rubbish heap at 14.3 m (12). Outside the bar modern ground is at about 15 m (13). At 4 Ogleforth medieval layers lie at about 14.4 and 15.0 m (14).
+- **R** So the street rises by about a metre and a half from the bar to Petergate. That the market lies lower again is a guess from the slope to the rivers.
+- **E** Cobbled roads of the late thirteenth and fourteenth centuries have been dug up in the city (15). The street called Pavement had its name by the early fourteenth century.
+- **R** Goodramgate, Girdlergate and the market are cobbled, with mud between the stones and a fall to the middle. The road outside the bar is earth.
+
+## Monk Bar and the wall
+
+- **E** A gatehouse of the early fourteenth century of magnesian limestone with some gritstone. The top storey was added late in the fifteenth century, so three storeys stood in 1368. Round turrets on three courses of corbels at the two outer corners, with cross-shaped slits. The outer arch is round with two orders, the arch to Goodramgate round with three orders, set back about 7 ft. The passage has a ribbed vault in eight parts, and a portcullis with its windlass on the second floor (1, 2).
+- **E** The barbican was 44 ft long and 27 ft wide, with walls 5 to 6 ft thick and 17 ft high. It was taken down in the nineteenth century (2).
+- **E** The rampart is 90 to 95 ft wide and 14 to 18 ft high, the ditch 35 to 40 ft wide (2). A stretch of the wall near Tower 31 is 3 ft 10 in thick (2).
+- **R** The tower is 9.2 m wide and 8.8 m deep, 13 m to its roof. We have no measured plan. The gallery over the outer arch is not built yet. Small turrets on the barbican are taken from Walmgate Bar, which still has its barbican.
+- **C** The leaves of the gate, the bank walls beside the road inside, and the porter.
+
+## The houses
+
+- **E** Lady Row was built by a deed of 1316 in the churchyard of Holy Trinity to pay for a chantry: 128 ft long and 18 ft deep, two storeys, eleven or twelve bays, jettied to the street only and at its end by the churchyard gate. Plastered, with rubble in the panels, braces up to the plate and down to the sill, three wide-set studs to a bay (4, 5).
+- **E** Such rows stood in other churchyards: 1335 in Coney Street, 1336 at All Saints Pavement, 1337 at St Sampson's in Newgate. A tenement was often one bay with one room of about 10 by 18 ft on each floor (5).
+- **E** Houses of this time lie with the eaves to the street. In York gables to the street "do not seem to occur earlier than the 15th century" (5). Most have two storeys. A row of seven bays in Stonegate had three, probably early in the fourteenth century (5).
+- **E** Windows had square bars set cornerwise and wooden shutters, and no glass. No shop front of the time survives, but wider gaps between the studs show where they were. Hearths had louvres, and one contract of 1335 names them (5).
+- **E** Stone ground floors were rare. One of the fourteenth century is at 6 Newgate (5).
+- **R** All fronts in the game: two storeys, sometimes three round the market and in Petergate, bays of about 3 m, eaves to the street, jetties of 0.4 to 0.56 m, a board that folds down as a counter and one that folds up as a roof. The end posts, studs and braces follow Lady Row and Newgate.
+- **R** Roofs of plain clay tiles, 10½ by 6¼ in as a statute of 1477 has them. We have the statute only from memory. London had its thatch taken off by order in 1302 (16). For York we have not found such an order, so tiles on every house in this quarter are a choice.
+- **R** Oak is left to weather and turns grey and brown. Black timbers are a fashion of the nineteenth century. Panels are white, buff, ochre and bare daub.
+- **C** Which house is which. No front except Lady Row shows a house that is known, and no owner is named.
+
+## Churches
+
+- **E** Holy Trinity, Goodramgate, in 1368: a nave of two bays from the twelfth century, a chancel of two bays, a chapel to the south east from the thirteenth and a south aisle of about 1340. The tower, the north aisle and the box pews are later (6).
+- **R** Its walls, 22.5 m long, and a small bellcote in place of the tower.
+- **E** St Sampson's by the market had chantries by 1268 and 1337. The present plan is of the fifteenth century (7). **Hold** how it looked before that. We show a nave with a south aisle and no tower.
+- **E** Christ Church, also called Holy Trinity King's Court, stood where King's Square is now and is first named in 1268 (17). The record gives its site as 24 by 24 m with two aisles. **R** the body in the game is smaller.
+- **R** St Maurice's outside the bar stood on this corner until the nineteenth century. Its form in the game is a guess.
+
+## The Minster
+
+- **E** In 1368 the nave of 1291 to 1354 was roofed. It had no western towers yet: they were begun about 1432 and 1456. The transepts, the central tower and the chapter house of the thirteenth century stood. The low choir of archbishop Roger was still used. Archbishop Thoresby's new east end had been begun outside it in 1361, and its first four bays were probably done by 1373 (8). The city's own record dates the western towers a century earlier. We follow the Victoria County History.
+- **R** So from College Street he sees scaffolds, a treadwheel crane and walls at different heights. Poles, hurdles and the great wheel are after pictures of building sites of the time. How far the work was in that very year is not recorded.
+- **R** The height and the roof of the old central tower. It was taken down after its fall in 1407.
+- **E** The close had a wall 12 ft high by a licence of 1285 (8).
+- **R** The wall crosses the mouth of College Street, with a gate that is shut. **Hold** the place and form of this gate.
+
+## The market
+
+- **E** The Thursday Market, now St Sampson's Square, was the main market of the city and had its name by about 1250. Meat, poultry, butter and cheese were sold there. In 1389 an order says that victuals have to be sold openly in the market. A new stone cross was set up in 1421 (9).
+- **R** The square is 42 by 45 m with today's corners. No old measure of it is known to us.
+- **C** The cross before that of 1421: three steps, a shaft and a small head. The stalls, and where they stand.
+
+## What closes the side streets
+
+- **C** A cart and hurdles stand across every side street after 20 to 30 m. They are there for the game and not for a reason in history.
+
+## Sources
+
+1. City of York Historic Environment Record, MYO4227, Monk Bar. <https://her.york.gov.uk/Monument/MYO4227>
+2. RCHME, *City of York* II, *The Defences*, 1972, Monk Bar and the walls by it. <https://www.british-history.ac.uk/node/105368>
+3. Historic Environment Record, the entries for Goodramgate and its houses, among them MYO1458.
+4. Historic Environment Record, MYO1458, Lady Row. <https://her.york.gov.uk/Monument/MYO1458>
+5. RCHME, *City of York* V, *The Central Area*, 1981, sectional preface and pp. 135 to 148. <https://www.british-history.ac.uk/node/105931>, <https://www.british-history.ac.uk/rchme/york/vol5/pp135-148>
+6. The same, pp. 5 to 9, Holy Trinity Goodramgate. <https://www.british-history.ac.uk/rchme/york/vol5/pp5-9>
+7. The same, pp. 44 to 46, St Sampson. <https://www.british-history.ac.uk/rchme/york/vol5/pp44-46>
+8. *Victoria County History, City of York*, 1961, pp. 337 to 343, the Minster and its precincts. <https://www.british-history.ac.uk/vch/yorks/city-of-york/pp337-343>
+9. The same, pp. 481 to 491, markets and fairs. <https://www.british-history.ac.uk/vch/yorks/city-of-york/pp481-491>
+10. The same, the later middle ages. Read only as an extract of a search.
+11. Map data © OpenStreetMap contributors, Open Database Licence. <https://www.openstreetmap.org/copyright>
+12. Historic Environment Record, SYO2549 and EYO4441, 71 to 73 Goodramgate.
+13. York Archaeological Trust, report 2013/48, Monk Bar Garage.
+14. York Archaeological Trust, report 2005/59, 4 Ogleforth.
+15. Historic Environment Record, EYO4877.
+16. *Memorials of London and London Life*, 1302. Read only as an extract of a search. <https://www.british-history.ac.uk/node/49277>
+17. Historic Environment Record, MYO3684. <https://her.york.gov.uk/Monument/MYO3684>
