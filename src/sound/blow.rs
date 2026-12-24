@@ -99,6 +99,10 @@ struct Sort {
     grains: [f32; 3],
     begins: f32,
     over: f32,
+    /// Hardly anything of the noise of water is above `SOFT`.
+    soft: bool,
+    /// How far apart the pitches of two of them lie, as a share.
+    apart: f32,
 }
 
 const NONE: [f32; 3] = [0., 0., 1.];
@@ -110,6 +114,8 @@ const SHORT: Sort = Sort {
     grains: [0., 1., 0.],
     begins: 0.0005,
     over: 0.5,
+    soft: false,
+    apart: 0.04,
 };
 /// Three cords on a back, which gives a little under them.
 const SLAP: Sort = Sort {
@@ -297,34 +303,41 @@ const CLANKS: Sort = Sort {
 /// Water closes over a hole, and what has flown up falls back as a patter.
 const SPLASHES: Sort = Sort {
     notes: [[240., 0.05, 0.05], [410., 0.03, 0.035], NONE, NONE],
-    bright: [0.17, 0.16],
+    bright: [0.30, 0.16],
     dull: [0.52, 0.15],
     grains: [150., 0.008, 0.62],
     begins: 0.010,
     over: 1.1,
+    soft: true,
+    apart: 0.5,
 };
 /// It swirls and gurgles, and hardly anything of it is bright.
 const SWIRLS: Sort = Sort {
-    notes: [[205., 0.012, 0.09], [330., 0.010, 0.06], NONE, NONE],
-    bright: [0.022, 0.16],
-    dull: [0.26, 0.19],
+    notes: [[205., 0.030, 0.09], [330., 0.024, 0.06], NONE, NONE],
+    bright: [0.060, 0.17],
+    dull: [0.40, 0.19],
     grains: [42., 0.022, 0.66],
     begins: 0.06,
     over: 1.1,
+    soft: true,
+    apart: 0.6,
 };
 const WADES: Sort = Sort {
     notes: [[270., 0.012, 0.05], NONE, NONE, NONE],
-    bright: [0.055, 0.12],
+    bright: [0.085, 0.12],
     dull: [0.30, 0.14],
     grains: [80., 0.012, 0.66],
     begins: 0.035,
     over: 0.9,
+    soft: true,
+    apart: 0.5,
 };
 /// The bubble under a drop sings for a moment (M. Minnaert, 1933).
 const DRIPS: Sort = Sort {
     notes: [[1310., 0.030, 0.016], [2050., 0.012, 0.009], NONE, NONE],
     bright: [0.020, 0.0020],
     over: 0.2,
+    apart: 0.7,
     ..SHORT
 };
 /// Broad planks sound low, and the bar behind them rattles after it.
@@ -340,13 +353,13 @@ const SHAKES: Sort = Sort {
     grains: [46., 0.012, 0.55],
     begins: 0.002,
     over: 0.7,
+    ..SHORT
 };
 /// Where the bright noise begins and where the dull one ends, in Hz.
 const PARTS: [f32; 2] = [1100., 800.];
 /// Seconds between two cords.
 const BETWEEN: [f32; 2] = [0.005, 0.014];
-/// No two of them have quite the same pitch.
-const APART: f32 = 0.04;
+const SOFT: f32 = 3800.;
 /// The air takes more of what is bright from a sound that comes from afar.
 const DULLS: f32 = 0.35;
 
@@ -378,6 +391,9 @@ pub(super) struct Voice {
     hits: [Option<Hit>; 6],
     low: [f32; 2],
     edges: [f32; 2],
+    /// The same for water, whose noise is softened twice.
+    soft: [f32; 2],
+    smooth: f32,
 }
 
 impl Voice {
@@ -392,6 +408,8 @@ impl Voice {
             hits: [None; 6],
             low: [0.; 2],
             edges: PARTS.map(|hz| smoothing(rate, 1. / (TAU * hz))),
+            soft: [0.; 2],
+            smooth: smoothing(rate, 1. / (TAU * SOFT)),
         }
     }
 
@@ -435,7 +453,7 @@ impl Voice {
                 sort,
                 gain: sides(side) * near * (1. - 0.35 * first),
                 clear: near.powf(DULLS),
-                pitch: 1. + APART * (second - 0.5),
+                pitch: 1. + sort.apart * (second - 0.5),
                 age,
                 grain: 0.,
             });
@@ -485,6 +503,8 @@ impl Voice {
             *low += (noise - *low) * edge;
         }
         let [bright, dull] = [noise - self.low[0], self.low[1]];
+        self.soft[0] += (bright - self.soft[0]) * self.smooth;
+        self.soft[1] += (self.soft[0] - self.soft[1]) * self.smooth;
         let mut all = Vec2::ZERO;
         for free in &mut self.hits {
             let Some(hit) = free else {
@@ -505,6 +525,7 @@ impl Voice {
             }
             let age = hit.age;
             let fades = |[loud, long]: [f32; 2]| loud * (-age / long).exp();
+            let bright = if sort.soft { self.soft[1] } else { bright };
             let noise = fades(sort.bright) * hit.clear * bright + fades(sort.dull) * dull;
             let mut sum = noise * (1. - share + share * hit.grain);
             for &[hz, loud, long] in &sort.notes {
@@ -655,7 +676,7 @@ mod tests {
             let all = [Blow::Splash, Blow::Stroke, Blow::Wade, Blow::Drip].map(heard);
             println!("{rate}: {all:.3?}");
             let [splash, stroke, wade, drip] = all;
-            assert!(splash[0][0] > 2. * stroke[0][0] && splash[0][2] > stroke[0][2]);
+            assert!(splash[0][0] > 2. * stroke[0][0] && splash[1][2] > stroke[1][2]);
             assert!(splash[1][0] > wade[1][0] && stroke[1][0] > 0.01);
             assert!(drip[0][0] > 0.001 && drip[0][0] < 0.3 * splash[0][0]);
             assert!(drip[2] == [0.; 3] && all.iter().all(|it| it[3] == [0.; 3]));

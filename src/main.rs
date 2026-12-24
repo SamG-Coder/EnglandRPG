@@ -22,6 +22,7 @@ mod nvidia;
 // The systems of the living village take it up one after the other.
 mod parish;
 mod people;
+mod places;
 mod pond;
 mod present;
 mod renderer;
@@ -83,6 +84,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --live FILE        the living village, with the player and all the others in a cast FILE
   --hour H           with --live, begin at this hour, such as 21.5
   --live-state FILE  with --live, go on from this file and save there
+  --place NAME SCENE CAST  with --live, a place that a road leads to, such as york
   --grip N           available grip pressure in percent (0–100, default 100)
   --thumb N          thumb opposition, same scale as --grip
   --shoulder N | --elbow N | --wrist N   joint strength in percent
@@ -126,6 +128,7 @@ Studio shortcuts: Space clock, F6 shake, M prop, U/I panels, N fire, O power.
 J/K move the panel or shutter, L/G resume motion. R resets. F11 toggles fullscreen.
 F final/raw/spatial, T history age/motion, V light components, [ ] exposure.";
 
+#[derive(Clone)]
 struct Options {
     path: PathBuf,
     mesh_stream: Option<PathBuf>,
@@ -139,6 +142,9 @@ struct Options {
     work: bool,
     /// Who lives in the living village.
     cast: Option<parish::Cast>,
+    cast_file: Option<PathBuf>,
+    /// Where the roads lead that leave this place.
+    places: Vec<places::Site>,
     hour: Option<f64>,
     state: Option<PathBuf>,
     elder: Option<PathBuf>,
@@ -194,6 +200,8 @@ impl Options {
             third_person: false,
             work: false,
             cast: None,
+            cast_file: None,
+            places: vec![],
             hour: None,
             state: None,
             elder: None,
@@ -297,10 +305,17 @@ impl Options {
                 "--work" => s.work = true,
                 "--live" => {
                     ensure!(s.cast.is_none(), "repeated --live");
-                    s.cast = Some(parish::Cast::read(next()?.as_ref())?);
+                    let file = PathBuf::from(next()?);
+                    s.cast = Some(parish::Cast::read(&file)?);
+                    s.cast_file = Some(file);
                 }
                 "--hour" => s.hour = Some(next()?.parse()?),
                 "--live-state" => s.state = Some(next()?.into()),
+                "--place" => {
+                    let site = places::Site::new(&next()?, next()?.into(), next()?.into())?;
+                    ensure!(!s.reaches().contains(&site.place), "repeated --place");
+                    s.places.push(site);
+                }
                 "--elder" => s.elder = Some(next()?.into()),
                 "--leaf-normals" => {
                     s.leaf_normals = match next()?.as_str() {
@@ -626,7 +641,7 @@ impl Options {
             !s.walk || s.camera.is_none(),
             "--walk uses the scene camera"
         );
-        if let Some(cast) = &s.cast {
+        if let Some(cast) = s.cast.clone() {
             ensure!(
                 s.resident.is_none()
                     && s.opponent.is_none()
@@ -635,11 +650,17 @@ impl Options {
                     && s.smoke_menu.is_none(),
                 "--live brings its own people and has no menu review"
             );
-            let mut men = cast.men.iter().map(|m| m.body.clone());
-            (s.resident, s.opponent) = (men.next(), men.next());
-            s.neighbours = men.collect();
+            s.lives(cast);
             s.third_person = true;
         }
+        ensure!(
+            s.places.is_empty()
+                || s.cast.is_some()
+                    && s.places.len() < parish::Place::ALL.len()
+                    && s.mesh_stream.is_none()
+                    && s.elder.is_none(),
+            "--place needs --live and a scene of its own for each place"
+        );
         ensure!(
             s.hour
                 .is_none_or(|h| (0.0..24.).contains(&h) && s.cast.is_some()),
@@ -1105,6 +1126,7 @@ fn play(mut args: Vec<String>) -> Result<()> {
         return Ok(());
     }
     let mut o = Options::parse(args.into_iter())?;
+    o.go_on_where_saved()?;
     o.restore_display = restore_display && o.smoke == 0 && o.review_live.is_none();
     load_mark("options");
     let scene = read_scene(&o)?;

@@ -70,18 +70,20 @@ def render():
     metres = 1.7
     slow, mid = cloud(rng, 1, 6), cloud(rng, 5, 22)
     fine, grit = cloud(rng, 40, 170), cloud(rng, 170, 500)
+    # where the float was set down and drawn along
+    float_ = np.tanh(1.6*cloud(rng, 14, 60, (1., .45)))
     lay = 1./(1.+np.exp(-4.*cloud(rng, 1, 7)))
     flat_, tall = cloud(rng, 20, 330, (1., .10)), cloud(rng, 20, 330, (.10, 1.))
     brush = flat_*lay+tall*(1.-lay)
     bits = np.clip(cloud(rng, 70, 210)-2.6, 0., 1.)
     hair = np.clip(cloud(rng, 30, 420, (1., .16))-2.7, 0., 1.)
-    high = .16*brush+.10*fine+.05*grit+.55*mid+.16*np.tanh(3.*cloud(rng, 2, 12))-1.3*bits
+    high = .16*brush+.10*fine+.05*grit+.85*mid+.34*float_+.16*np.tanh(3.*cloud(rng, 2, 12))-1.3*bits
     step = 1000.*metres/SIDE
     dx = (np.roll(high, -1, 1)-np.roll(high, 1, 1))/(2.*step)
     dy = (np.roll(high, -1, 0)-np.roll(high, 1, 0))/(2.*step)
     n = np.stack([-1.5*dx, -1.5*dy, np.ones_like(dx)], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
-    tone = .64*np.exp(.035*brush+.022*fine+.02*grit+.045*slow+.03*mid-.55*bits)
+    tone = .63*np.exp(.035*brush+.022*fine+.02*grit+.070*slow+.055*mid+.028*float_-.55*bits)
     warm = .012+.009*cloud(rng, 2, 14)+.10*bits
     colour = tone[..., None]*(1.+warm[..., None]*np.array([1., .1, -1.2]))
     colour = colour*(1.-hair[..., None]*np.array([.20, .30, .42]))

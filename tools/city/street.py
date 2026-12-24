@@ -75,9 +75,9 @@ def cobbles(period, rng, cell=.5, dirt=0.):
     q = (len(rings)-1)*around
     faces.append(np.stack([q+index, q+np.roll(index, -1), np.full(around, len(rings)*around)], 1))
     faces = np.concatenate(faces)
-    tone = PEBBLES[rng.integers(len(PEBBLES), size=k)]*np.exp(rng.normal(0., .20, (k, 1)))
+    tone = PEBBLES[rng.integers(len(PEBBLES), size=k)]*np.exp(rng.normal(0., .25, (k, 1)))
     # the same dirt on all of them
-    tone = tone+rng.uniform(.08, .36, (k, 1))*(MUD*1.15-tone)
+    tone = tone+rng.uniform(.04, .26, (k, 1))*(MUD*1.15-tone)
     out = {}
     n = int(round(period/cell))
     for cx in range(n):
@@ -92,11 +92,15 @@ def cobbles(period, rng, cell=.5, dirt=0.):
             v = np.concatenate([p[ids].reshape(m, -1, 3), top[ids][:, None]], 1)
             nn = np.concatenate([normal[ids].reshape(m, -1, 3),
                                  unit(np.stack([-lean[ids, 0], -lean[ids, 1], np.ones(m)], 1))[:, None]], 1)
-            clean = np.clip((v[..., 2]/crown[ids][:, None]-.16)/.66, 0., 1.)**1.2
+            # Feet rub the crown clean, and the mud stays round it.
+            high = v[..., 2]/crown[ids][:, None]
+            foot = .14+.62*dirt*rng.uniform(.6, 1.35, (m, 1))
+            clean = np.clip((high-foot)/.42, 0., 1.)
             clean = clean*np.clip(1.+rng.normal(0., .16, clean.shape), .5, 1.2)
-            clean = clean*(1.-dirt*rng.uniform(.75, 1.2, (m, 1)))
+            clean = clean*(1.-.62*dirt*rng.uniform(.5, 1.35, (m, 1)))
             mix = np.clip(clean, 0., 1.)[..., None]
-            col = tone[ids][:, None]*mix+MUD*(1.-mix)
+            damp = .70+.30*np.clip(high/.45, 0., 1.)
+            col = tone[ids][:, None]*mix+(MUD*damp[..., None])*(1.-mix)
             uv = v[..., :2]+rng.uniform(0., 2., (m, 1, 2))
             mesh.add(v+base[:, None], nn, uv, col, 'lime_mortar',
                      faces[None]+np.arange(m)[:, None, None]*v.shape[1], .92-.30*clean)

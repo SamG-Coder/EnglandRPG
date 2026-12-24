@@ -2,7 +2,8 @@
 //! goes with him over the pond. Long waves run faster than short ones, as they
 //! do on deep water, which spreads every push of his hands into rings (J.
 //! Tessendorf, Interactive water surfaces, 2004). Whatever moves near the
-//! surface takes water away where it goes and leaves it where it was.
+//! surface takes water away where it goes and leaves it where it was. What beats
+//! air into the water leaves foam, which is gone after some seconds.
 use crate::{pond::Pond, renderer::Ripples};
 use glam::Vec2;
 use std::{f32::consts::TAU, sync::Arc};
@@ -30,6 +31,8 @@ const LIFTS: [f32; 2] = [1.8, 0.07];
 /// him.
 const HIGHEST: f32 = 0.09;
 const LASTS: f32 = 14.;
+/// Foam fades to a third in so many seconds.
+const FADES: f32 = 0.8;
 
 /// What the height of one cell does to those so many cells to the side and
 /// ahead of it. The sum is the height of each wave times the number of radians
@@ -56,6 +59,8 @@ pub(super) struct Waves {
     corner: [i32; 2],
     now: Vec<f32>,
     before: Vec<f32>,
+    /// The share of each cell that is foam.
+    foam: Vec<f32>,
     /// How fast the waves tire in each cell. Nothing moves on land.
     tires: Vec<f32>,
     push: Vec<f32>,
@@ -71,6 +76,7 @@ impl Default for Waves {
             corner: [i32::MIN; 2],
             now: vec![],
             before: vec![],
+            foam: vec![],
             tires: vec![],
             push: vec![],
             parts: vec![],
@@ -107,6 +113,8 @@ impl Waves {
         if cut {
             self.parts.clone_from(&parts);
         }
+        let fades = (-dt / FADES).exp();
+        self.foam.iter_mut().for_each(|it| *it *= fades);
         self.left = (self.left + dt).min(4. * STEP);
         let count = (self.left / STEP) as usize;
         for i in 1..=count {
@@ -140,6 +148,16 @@ impl Waves {
         self.dent(at.truncate(), wide, -0.0016);
     }
 
+    /// So much more of the water is foam there.
+    pub fn froths(&mut self, at: Vec2, wide: f32, much: f32) {
+        if self.now.is_empty() {
+            return;
+        }
+        self.round(at, wide, |it, i, share| {
+            it.foam[i] += (1. - it.foam[i]) * (much * share).min(1.);
+        });
+    }
+
     /// The net goes with him.
     fn follow(&mut self, pond: &Pond, middle: Vec2) {
         let cell = (middle / CELL).floor().as_ivec2() - N as i32 / 2;
@@ -163,6 +181,7 @@ impl Waves {
                 .collect()
         };
         (self.now, self.before) = (from(&self.now), from(&self.before));
+        self.foam = from(&self.foam);
         self.push = vec![0.; N * N];
         self.tires = (0..N * N)
             .map(|i| {
@@ -196,6 +215,15 @@ impl Waves {
 
     /// The surface goes up by so much there.
     fn dent(&mut self, at: Vec2, wide: f32, high: f32) {
+        self.round(at, wide, |it, i, share| {
+            let more = high * share;
+            it.now[i] += more;
+            it.before[i] += more;
+        });
+    }
+
+    /// Does something to each cell of water round a place, by its share.
+    fn round(&mut self, at: Vec2, wide: f32, does: impl Fn(&mut Self, usize, f32)) {
         let middle = at / CELL - Vec2::new(self.corner[0] as f32, self.corner[1] as f32) - 0.5;
         let round = (2.6 * wide / CELL).ceil();
         let span = |mid: f32| {
@@ -208,9 +236,7 @@ impl Waves {
                 let far = (Vec2::new(x as f32, y as f32) - middle).length_squared();
                 let i = y * N + x;
                 if self.tires[i].is_finite() {
-                    let more = high * (fall * far).exp();
-                    self.now[i] += more;
-                    self.before[i] += more;
+                    does(self, i, (fall * far).exp());
                 }
             }
         }
@@ -258,18 +284,22 @@ impl Waves {
         if self.now.is_empty() {
             return None;
         }
-        let mut slopes = vec![0u32; N * N];
+        let mut cells = vec![0u32; Ripples::WORDS];
+        for (word, four) in cells[Ripples::FOAM..].iter_mut().zip(self.foam.chunks(4)) {
+            let share = |it: &f32| (255. * it.clamp(0., 1.)).round() as u8;
+            *word = u32::from_le_bytes([0, 1, 2, 3].map(|i| share(&four[i])));
+        }
         for y in 1..N - 1 {
             let rows = [y - 1, y, y + 1].map(|y| &self.now[y * N..][..N]);
             for x in 1..N - 1 {
                 let along = rows[1][x + 1] - rows[1][x - 1];
                 let across = rows[2][x] - rows[0][x];
-                slopes[y * N + x] = Ripples::pack([along, across].map(|it| it / (2. * CELL)));
+                cells[y * N + x] = Ripples::pack([along, across].map(|it| it / (2. * CELL)));
             }
         }
         Some(Ripples {
             corner: self.corner.map(|it| it as f32 * CELL),
-            slopes: Arc::new(slopes),
+            cells: Arc::new(cells),
         })
     }
 }
@@ -363,6 +393,30 @@ mod tests {
         }
         let left = it.now.iter().fold(0f32, |a, b| a.max(b.abs()));
         assert!(left < 0.0005, "{left}");
+    }
+
+    #[test]
+    fn foam_stays_where_it_was_made_and_is_gone_after_some_seconds() {
+        let pond = pond();
+        let mut it = Waves::default();
+        let from = there(&pond);
+        let mut at = from;
+        it.advance(&pond, vec![(at, 0.1)], STEP);
+        it.froths(from.truncate(), 0.08, 0.8);
+        let left = |it: &Waves| {
+            let cell = (from.truncate() / CELL).floor().as_ivec2();
+            let [x, y] = [cell.x - it.corner[0], cell.y - it.corner[1]];
+            it.foam[y as usize * N + x as usize]
+        };
+        assert!(left(&it) > 0.6);
+        // The net goes on with him, and the foam does not.
+        for _ in 0..90 {
+            at.x += 0.03;
+            it.advance(&pond, vec![(at, 0.1)], STEP);
+        }
+        assert!((0.1..0.2).contains(&left(&it)), "{}", left(&it));
+        let shown = it.show().unwrap().cells;
+        assert!(shown.len() == Ripples::WORDS && shown[Ripples::FOAM..].iter().any(|it| *it > 0));
     }
 
     #[test]
