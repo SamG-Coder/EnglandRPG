@@ -63,7 +63,8 @@ Iron from a river or a grave has lost some of its weight, so these were a little
 ## How it was carried
 
 - **E** Like the shorter ones: a belt lies level round the hips and the sword is fastened to it at the left side. A study of Derbyshire monuments says so, and adds that the grip had by then grown long enough for both hands (11, only a search summary was open to us).
-- **R** Its point comes much nearer to the ground than that of a short sword. It has to hang flatter, or he has to carry it. We try that out with the scabbard.
+- **R** Its point comes much nearer to the ground than that of a short sword, so it has to hang flatter. We tried it on the men of the game, over the shirt and over mail, and it works at the belt. Only its angle differs from that of the others: 54 degrees below the level instead of 61 for William, and 49 for the shortest man. The pommel then stands as high as his elbow and the end of the scabbard hangs beside his calf, 31 cm above the ground while he stands and never less than 20 cm while he runs. It comes no closer to his leg than the shorter ones do.
+- **R** He cannot sit or lie with it. It lies on the floor beside him, like the others.
 - **Hold** Whether men on the road wore it at the belt, at the saddle or on the shoulder, or gave it to a boy to carry. We found stories about each and no source from England before 1400.
 
 ## How it was held
@@ -79,7 +80,8 @@ Iron from a river or a grave has lost some of its weight, so these were a little
 - **E** In 1397 the ten longer swords of the duke of Gloucester were put at twenty shillings together, two shillings each. His four short swords of war came to thirty shillings, an old sword with gilt mounts to 3s 4d, and the best one, with silver gilt, to sixty (3).
 - **E** In the same year six swords "graunt et petit" of the earl of Arundel, large and small, were put at four shillings each (16).
 - **E** Jurors in Buckinghamshire put eighteen pence on an ordinary sword in 1377 (17).
-- **R** An old long sword is therefore worth about two to four shillings, twice what a good old short one brings. A dealer would ask more than the king's officers wrote down. At fourpence for a day of reaping, four shillings are twelve days without spending anything.
+- **R** An old long sword is therefore worth about two to four shillings, twice what a good old short one brings. A dealer would ask more than the king's officers wrote down.
+- **C** In the game it costs three to four shillings, by its state. As it is, it is 3s 6d. At fourpence for a day of reaping, that is ten and a half days without spending anything.
 - **Hold** A price from Yorkshire, and any price at all from the 1360s.
 
 ## How a poor man in Yorkshire could come to one
@@ -91,7 +93,11 @@ All of this is **R** and **C**. No record names such a sword in a village here.
 - It lay in the court's chest, like [the forfeited sword](../story/work.md).
 - A dealer in York or Malton has taken it in payment.
 
-We suggest the first: one of the invented men who were in Spain has it, and wants money for it more than he wants the sword. No real tenant of 1368 gets it, and none is said to have stolen it.
+**C** In the game it is the first and the last of these together. A soldier who came back from Spain by way of Bordeaux left it in Malton as a pledge for three shillings and did not fetch it. He stays without a name. John Carter, who is invented, lent him the money. He brings the sword home from the market on Tuesday 12 September and sells it from the next day on. He wants his money back, so he gives nobody time to pay for it. No real tenant of 1368 gets it, and none is said to have stolen it.
+
+- **E** Malton had a market. New Malton's is first mentioned on 10 September 1283, when Agnes de Vescy held it (21, 22).
+- **R** Its days. No source that we read names one for the Middle Ages. Later there were two, Saturday for corn and Tuesday for cattle (22), and the game uses these. The story begins on Tuesday 5 September 1368, so the carter's market days after that are Saturday 9 and Tuesday 12 September.
+- **Hold** Whether a carter lent money on pledges.
 
 ## The sword in the game
 
@@ -100,6 +106,8 @@ We suggest the first: one of the invented men who were in Spain has it, and want
 - **R** The grip has two halves of ash on the tang, cord wound round them and thin leather drawn over it. Its seam lies on one side. We found no measured account of a grip from these years.
 - **R** The mark in the hollow, a cross in a ring of latten, follows the custom that the sword from Gniew shows: its marks are cut into the blade and filled with a metal that is not iron (6). The latten and the plain form of ours are our choice.
 - **C** What has happened to it: fifteen nicks, edges that have been to the stone since, freckles of old rust near the cross, part of the ring fallen out, one arm of the cross slightly bent, the leather dark where two hands close and worn through behind the cross.
+
+- **R** Its scabbard is made like [those of the shorter ones](sword-belt.md): two laths under brown leather, 93 cm of wood and 0.24 kg by the volume of the model.
 
 ## Sources
 
@@ -123,3 +131,5 @@ We suggest the first: one of the invented men who were in Spain has it, and want
 18. On the great swords of the sixteenth century: [Styrian Armoury, Graz](https://www.museum-joanneum.at/en/styrian-armoury/discover/collection/edged-weapons/two-handed-swords), which says up to two metres, and the [Royal Armouries on the Hundred Years War](https://royalarmouries.org/collection/hundred-years-war/arms-and-armour/type/rac-narrative-1151), which puts the larger ones for two hands in the fifteenth century. Read.
 19. [Entries on type XIIa](https://sword-site.com/thread/128/oakeshott-type-records-medieval-sword) that somebody has copied from Oakeshott's *Records of the Medieval Sword*. Read. The book itself was not open to us.
 20. College of St George, Windsor, ["Edward III's sword"](https://www.stgeorges-windsor.org/edward-iiis-sword/). It did not open to us. The length, the inventory and the use in battle come from search summaries of the college's pages. myArmoury.com calls it [a bearing sword](https://myarmoury.com/feature_mow_ediii.php). Read.
+21. S. Letters, [*Gazetteer of Markets and Fairs in England and Wales to 1516*, Yorkshire](https://archives.history.ac.uk/cmh/gaz/yorks.html), New Malton. Read. It cites the *Calendar of Patent Rolls* 1281–92, p. 76.
+22. "Parishes: New Malton", [*A History of the County of York North Riding* I](https://www.british-history.ac.uk/vch/yorks/north/vol1/pp529-537), pp. 529–537. The part on the market read.
