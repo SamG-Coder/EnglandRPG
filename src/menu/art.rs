@@ -571,15 +571,15 @@ impl Canvas {
                 self.text(status, [20, 535], 16., GOLD, Align::Left);
             }
             Page::Keys => {
-                let mut y = 147;
+                let mut y = keys::TOP;
                 for group in keys::GROUPS {
                     self.caption(group.name, 20, y);
                     for [key, does] in group.keys {
-                        y += 21;
-                        self.text(key, [22, y], 17., GOLD, Align::Left);
-                        self.text(does, [150, y], 17., PAPER, Align::Left);
+                        y += keys::LINE;
+                        self.text(key, [22, y], keys::SIZE, GOLD, Align::Left);
+                        self.text(does, [150, y], keys::SIZE, PAPER, Align::Left);
                     }
-                    y += 32;
+                    y += keys::NEXT;
                 }
             }
             Page::Audio => {

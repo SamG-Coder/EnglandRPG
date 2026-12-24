@@ -2,7 +2,7 @@
 //! his arm does it is in `combat::gird`.
 use super::*;
 use crate::{
-    combat::Make,
+    combat::{Duel, Make},
     parish::Man,
     people::{Rigid, joint::WAIST},
 };
@@ -55,6 +55,22 @@ fn strap(belt: Vec3) -> Rigid {
     Rigid {
         rotation: Quat::from_mat3(&Mat3::from_cols(along, inwards, Vec3::Z)),
         offset: belt,
+    }
+}
+
+impl Hands {
+    /// He sits on a horse in this picture, which has it somewhere else than it
+    /// would be on foot.
+    pub fn astride(&mut self, bout: &Bout) {
+        if let Some((sheath, at)) = self.sheath.as_mut().zip(bout.sheath()) {
+            (sheath.at, sheath.belt) = (at, Duel::belt_of(at));
+        }
+    }
+
+    /// Where the scabbard or the loop is seen, by his waist.
+    #[cfg(test)]
+    pub fn hangs(&self) -> Option<Rigid> {
+        self.sheath.map(|sheath| sheath.at)
     }
 }
 

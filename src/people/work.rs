@@ -28,6 +28,8 @@ pub(crate) enum Grip {
     Flat,
     /// Half closed round as much as fits into it, such as berries.
     Full,
+    /// Shut on a strap.
+    Rein,
 }
 
 /// What one hand does. Places and directions are those of the world.
@@ -82,6 +84,13 @@ const FULL: [[f32; 6]; 5] = [
     [0.06, 0.48, 0.25, 0., 0., 0.],
     [0.05, 0.25, 0.30, 0., 0., 0.],
 ];
+const SHUT: [[f32; 6]; 5] = [
+    [0.95, 1.15, 0.60, 0., 0., 0.],
+    [0.95, 1.25, 0.62, 0., 0., 0.],
+    [0.90, 1.30, 0.65, 0., 0., 0.],
+    [0.75, 1.30, 0.62, 0., 0., 0.],
+    [0.45, 0.45, 0.55, -0.20, 0.05, 0.],
+];
 const FLAT: [[f32; 6]; 5] = [
     [-0.12, -0.10, -0.05, 0., 0., 0.],
     [-0.10, -0.12, -0.05, 0., 0., 0.],
@@ -111,9 +120,9 @@ const EASY: f32 = 0.955;
 impl Grip {
     /// Where the thing is in the right hand: Z from the little finger to the
     /// thumb, and Y out of the palm.
-    fn seat(self, h: f32) -> Rigid {
+    pub(super) fn seat(self, h: f32) -> Rigid {
         match self {
-            Self::Shaft => digits::shaft(h),
+            Self::Shaft | Self::Rein => digits::shaft(h),
             _ => Rigid {
                 rotation: facing(ACROSS, PALM),
                 offset: middle(h),
@@ -134,6 +143,7 @@ impl Grip {
             Self::Open => OPEN,
             Self::Flat => FLAT,
             Self::Full => FULL,
+            Self::Rein => SHUT,
         };
         digits::all(table, hand, h)
     }

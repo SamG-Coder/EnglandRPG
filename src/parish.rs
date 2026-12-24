@@ -168,14 +168,14 @@ pub struct Parish {
     /// Both his hands are full, and with what.
     #[serde(skip)]
     pub laden: Option<&'static str>,
-    /// The horses that somebody has left where they do not belong, and the one
-    /// whose rope he holds or on whose back he sits.
+    /// The horses that somebody has left where they do not belong, the one
+    /// whose rope he holds, and the one on whose back he sits.
     #[serde(default)]
     pub left: BTreeMap<String, Left>,
     #[serde(skip)]
     pub rope: Option<String>,
-    #[serde(skip)]
-    pub mounted: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mounted: Option<String>,
     #[serde(default = "debt::first")]
     pub debts: Vec<Debt>,
     /// When there was last put bread and ale on the table at home.
@@ -264,7 +264,7 @@ impl Parish {
             laden: None,
             left: BTreeMap::new(),
             rope: None,
-            mounted: false,
+            mounted: None,
             debts: debt::first(),
             laid: None,
             taken_off: BTreeMap::new(),

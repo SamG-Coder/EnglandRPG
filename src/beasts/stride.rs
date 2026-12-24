@@ -103,6 +103,7 @@ pub(crate) struct Strider {
     now: State,
     /// Seconds that no step has used yet.
     left_over: f32,
+    landed: Vec<Vec2>,
 }
 
 fn wrap(turns: f32) -> f32 {
@@ -204,11 +205,28 @@ impl Strider {
             before: now.clone(),
             now,
             left_over: 0.,
+            landed: vec![],
         }
     }
 
     pub(crate) fn at(&self) -> Vec2 {
         self.now.at
+    }
+
+    /// The ground below his middle in the picture, between his last two steps,
+    /// and where he looks there.
+    pub(crate) fn place(&self) -> (Vec3, f32) {
+        let [a, b] = [&self.before, &self.now].map(|it| {
+            let [fore, hind] = it.heights;
+            (it.at.extend(0.5 * (fore + hind)), it.bearing)
+        });
+        let t = self.left_over / STEP;
+        (a.0.lerp(b.0, t), a.1 + (b.1 - a.1) * t)
+    }
+
+    /// Where his hooves have come down since the last time that this was asked.
+    pub(crate) fn landed(&mut self) -> Vec<Vec2> {
+        std::mem::take(&mut self.landed)
     }
 
     /// Radians from the south to the left of it, which is where he looks.
@@ -255,13 +273,19 @@ impl Strider {
         seconds: f32,
         room: impl Fn(Vec2, f32) -> bool,
     ) -> Option<(Vec2, f32)> {
+        self.fits_by(|_| want, seconds, room)
+    }
+
+    /// The same if what he does goes by the bearing that he has by then.
+    pub(crate) fn fits_by(
+        &self,
+        want: impl Fn(f32) -> Want,
+        seconds: f32,
+        room: impl Fn(Vec2, f32) -> bool,
+    ) -> Option<(Vec2, f32)> {
         let it = &self.now;
-        self.comes_to(
-            (it.at, it.bearing, [it.speed, it.turn]),
-            want,
-            seconds,
-            room,
-        )
+        let here = (it.at, it.bearing, [it.speed, it.turn]);
+        self.comes_to(here, want, seconds, room)
     }
 
     /// The same if he stood somewhere else before, with this bearing.
@@ -272,19 +296,20 @@ impl Strider {
         seconds: f32,
         room: impl Fn(Vec2, f32) -> bool,
     ) -> Option<(Vec2, f32)> {
-        self.comes_to((first.0, first.1, [0.; 2]), want, seconds, room)
+        self.comes_to((first.0, first.1, [0.; 2]), |_| want, seconds, room)
     }
 
     fn comes_to(
         &self,
         (mut at, mut bearing, mut goes): (Vec2, f32, [f32; 2]),
-        want: Want,
+        want: impl Fn(f32) -> Want,
         seconds: f32,
         room: impl Fn(Vec2, f32) -> bool,
     ) -> Option<(Vec2, f32)> {
         let it = &self.now;
         let mut left = seconds;
         while left > 0. || goes[0] != 0. {
+            let want = want(bearing);
             let asked = if left > 0. {
                 want
             } else {
@@ -311,6 +336,7 @@ impl Strider {
         room: impl Fn(Vec2, f32) -> bool,
     ) {
         self.left_over += dt.clamp(0., 0.25);
+        self.landed.clear();
         while self.left_over >= STEP {
             self.left_over -= STEP;
             self.before = self.now.clone();
@@ -438,6 +464,7 @@ impl Strider {
                 if leg.phase >= 1. {
                     leg.phase -= 1.;
                     (leg.up, leg.from) = (false, leg.to);
+                    self.landed.push(leg.to.toe);
                 }
                 continue;
             }
