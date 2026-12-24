@@ -223,6 +223,7 @@ impl Duel {
     /// does otherwise.
     pub(super) fn follow_up(&mut self, eye: Vec3, step: Vec2, dt: f32) -> Vec2 {
         let means = self.means(eye);
+        let flees = means.map_or(0., |(way, _)| self.flees(way));
         let man = &mut self.fighters[0];
         let comes = |far: f32| far > LETS_GO && far < COMES[1];
         man.stroke.too_far(means.is_some_and(|(_, far)| comes(far)));
@@ -230,11 +231,17 @@ impl Duel {
             return step;
         };
         let along = step.dot(way);
-        let wish = (7. * (far - COMES[0])).clamp(0., STEPS) * man.response.capacity() * dt;
+        let pace = (7. * (far - COMES[0])).clamp(0., STEPS) + flees;
+        let wish = pace.min(STEPS) * man.response.capacity() * dt;
         if far > COMES[1] || along < -0.2 * dt || along >= wish {
             return step;
         }
         step + way * (wish - along)
+    }
+
+    /// How fast the man he means goes back before him.
+    fn flees(&self, way: Vec2) -> f32 {
+        self.meant().0.support.velocity().dot(way).max(0.)
     }
 
     /// With a sword in his hand he does not walk into a man who can still
@@ -251,7 +258,7 @@ impl Duel {
         }
         let apart = (at - eye).truncate();
         let way = apart.normalize_or_zero();
-        let most = 5. * (apart.length() - MEASURE).max(0.) * dt;
+        let most = (5. * (apart.length() - MEASURE).max(0.) + self.flees(way)) * dt;
         step - way * (step.dot(way) - most).max(0.)
     }
 

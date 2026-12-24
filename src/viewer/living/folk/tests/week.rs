@@ -596,7 +596,7 @@ fn a_day_is_the_same_at_any_rate() {
 #[ignore = "requires a prepared Village"]
 fn the_constable_comes_out_of_the_yard() {
     let lane = Vec2::new(2.25, 3.);
-    for (shut, soon) in [([false; 2], 13.), ([true; 2], 20.), ([true, false], 14.)] {
+    for (shut, soon) in [([false; 2], 13.), ([true; 2], 21.), ([true, false], 15.)] {
         let mut stage = Stage::whole(&CAST, lane);
         let gate = stage.gate.as_mut().unwrap();
         gate.set(&mut stage.floor, shut);

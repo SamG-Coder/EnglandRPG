@@ -241,20 +241,25 @@ fn combat_small_changes_make_small_differences() {
                 .map(|a| a["capacity"].as_f64().unwrap())
                 .collect();
             left.sort_by(f64::total_cmp);
-            // A blow on the blade may twist it out of his hand, and a hand that
-            // a cut went half through may drop it.
+            // A blow on the blade may twist it out of his hand, and one that
+            // a cut went a third through, or the forearm that closes it, may
+            // drop it.
             let thrown = (runs.iter())
                 .filter(|r| {
                     let events = r["events"].as_array().unwrap();
                     let time = |e: &serde_json::Value| e["time"].as_f64().unwrap();
                     let lost = |e: &&serde_json::Value| e["kind"] == "release" && e["by"] == man;
-                    let hand = r["actors"][man]["limbs"][9]["muscle"].as_f64().unwrap();
+                    let cut = |i: usize| {
+                        let limb = &r["actors"][man]["limbs"][i];
+                        limb["muscle"].as_f64().unwrap()
+                    };
+                    let hurt = cut(3).max(cut(9)) > 0.3;
                     (events.iter().find(lost)).is_some_and(|lost| {
                         let struck = events.iter().any(|e| {
                             (e["kind"] == "parry" || e["kind"] == "contact")
                                 && (0. ..0.25).contains(&(time(lost) - time(e)))
                         });
-                        !struck && hand < 0.5
+                        !struck && !hurt
                     })
                 })
                 .count();
@@ -266,8 +271,9 @@ fn combat_small_changes_make_small_differences() {
                  {standing} of {} stand, {thrown} threw their swords",
                 runs.len()
             );
-            // No more than one quick cut takes from him.
-            assert!(high - low < 0.25, "{label}: man {man}");
+            // No more than one quick cut takes from him, which his guard stops
+            // in one fight and not in the next.
+            assert!(high - low < 0.32, "{label}: man {man}");
             assert_eq!(standing, runs.len(), "{label}: man {man} falls");
             assert!(
                 thrown * 50 <= runs.len(),
