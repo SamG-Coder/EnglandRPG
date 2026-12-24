@@ -100,15 +100,15 @@ class Ground:
         rut = np.exp(-((far-.72)/.115)**2)*smooth((noise(p, 2.2, 26)-.28)/.35)*smooth((a-.25)/.4)
         churned = np.exp(-(far/1.25)**2)
         # how much earth lies on the cobbles, from none to all
-        mud = .24+.95*(slow-.5)+.62*(mid-.5)+.46*(fine-.5)
-        mud += .42*np.exp(-a/.38)+.30*gutter+.16*churned*mid
+        mud = .09+.80*(slow-.5)+.55*(mid-.5)+.46*(fine-.5)
+        mud += .42*np.exp(-a/.38)+.30*gutter+.16*churned*mid+.40*rut
         bar = np.stack([x, y], 1)@np.array([plan.ALONG, plan.OUT]).T
         turn = np.exp(-(((bar[:, 0])/4.5)**2+((bar[:, 1]-22.5)/2.6)**2))+np.exp(-((x+121.)**2+(y+270.)**2)/7.**2)
         # many hands kept the passage of the bar clear
         kept = (abs(bar[:, 0]) < 3.) & (abs(bar[:, 1]-6.) < 12.)
         mud = mud+.24*turn-.14*kept
         bands = np.maximum(smooth((1.6-abs(u[:, 1]-13.))/.8), smooth((1.3-abs(u[:, 0]-23.8))/.8))
-        mud = np.where(square > 0., mud+square*(.42-.62*bands), mud)
+        mud = np.where(square > 0., mud+square*(.20-.38*bands), mud)
         mud = mud+road*1.6
         grid = np.zeros(self.open.shape, 'f4')
         grid[i, j] = np.clip(mud, 0., 1.)
@@ -241,7 +241,7 @@ class Ground:
         """The earth itself, fine where a man walks and coarse beyond."""
         mesh = kit.Mesh()
         rng = self.rng
-        levels = [(LOWER[0], UPPER[0], LOWER[1], UPPER[1], .125, lambda x, y: self.away(x, y) < .8, 0.),
+        levels = [(LOWER[0], UPPER[0], LOWER[1], UPPER[1], .125, lambda x, y: self.away(x, y) < .95, 0.),
                   (LOWER[0], UPPER[0], LOWER[1], UPPER[1], .25, lambda x, y: (self.away(x, y) >= .62) &
                    (self.away(x, y) < 2.6), .012),
                   (-110., 112., -126., 122., .5, lambda x, y: (self.away(x, y) >= 2.05) &
@@ -291,9 +291,11 @@ class Ground:
                  np.broadcast_to([.105, .100, .050], x.shape+(3,)), 'ground', f, 1., 1.)
         return mesh
 
-    def barriers(self, taken, limit=16384):
-        """Everything that is not open ground as upright boxes."""
+    def barriers(self, taken, rooms=(), limit=16384):
+        """Everything that is not open ground or the floor of a room, as upright
+        boxes."""
         image = Image.fromarray(np.where(self.open, 1, 0).astype('u1').T)
+        image = drawn(rooms, 1, image)
         image = drawn(taken, 0, image)
         shut = np.asarray(image).T == 0
         shape = shut.shape

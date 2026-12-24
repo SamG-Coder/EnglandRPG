@@ -41,7 +41,7 @@ const DETOURS: [f32; 3] = [0.7, 1.2, 1.9];
 /// The middle of a sword that lies flat is so high above the floor.
 const FLAT: f32 = 0.017;
 
-/// What he does with the seat he is on. The seats of the list have the
+/// What he does with the seat he is on. The seats of the place have the
 /// numbers from nothing on.
 const GET_UP: usize = usize::MAX;
 /// How he leaves a seat, beside whatever X does there.
@@ -186,8 +186,10 @@ impl Body {
 #[derive(Default)]
 pub(super) struct Rest {
     walk: Option<Arc<Walk>>,
-    /// The seat he goes to or is on, and how he goes there.
-    seat: Option<&'static Seat>,
+    /// Every seat and every bed of the place.
+    seats: Arc<[Seat]>,
+    /// Which of them he goes to or is on, and how he goes there.
+    seat: Option<usize>,
     approach: Approach,
     /// He is at the seat and has begun to use it.
     on: bool,
@@ -233,10 +235,15 @@ fn beside(seat: &Seat, floor: &Footing) -> Rigid {
 impl Rest {
     pub fn settle(&mut self, scene: &Scene) {
         self.walk = scene.actors.first().map(|a| a.walk.clone());
+        let place = scene.site.as_ref();
+        self.seats = match place {
+            Some(site) if site.place != Place::Wharram => site.seats.clone().into(),
+            _ => seats().into(),
+        };
     }
 
     pub fn way(&self) -> Option<Way> {
-        let seat = self.seat?;
+        let seat = &self.seats[self.seat?];
         Some(self.approach.way(seat.feet.into(), seat.front.into()))
     }
 
@@ -255,6 +262,7 @@ impl Rest {
     fn leave(&mut self) {
         *self = Self {
             walk: self.walk.take(),
+            seats: self.seats.clone(),
             ..Self::default()
         };
     }
@@ -295,7 +303,7 @@ impl System for Rest {
                 && way.z.abs() < 2.
                 && way_to(now.floor, now.view.eye, seat).is_some()
         };
-        let all = seats().iter().enumerate().filter(|(_, seat)| near(seat));
+        let all = self.seats.iter().enumerate().filter(|(_, seat)| near(seat));
         all.map(|(id, seat)| Offer {
             at: seat.at.into(),
             reach: REACH,
@@ -315,12 +323,12 @@ impl System for Rest {
             SLEEP if now.is_held_up() => {}
             SLEEP => self.goal = Goal::Sleep,
             _ => {
-                let seat = &seats()[id];
+                let seat = &self.seats[id];
+                let lies = seat.bed.is_some();
                 if let Some(corners) = way_to(now.floor, now.view.eye, seat) {
                     self.leave();
                     self.approach = Approach::round(corners);
-                    self.seat = Some(seat);
-                    let lies = seat.bed.is_some();
+                    self.seat = Some(id);
                     self.goal = if lies { Goal::Lie } else { Goal::Sit };
                 }
             }
@@ -341,13 +349,15 @@ impl System for Rest {
     }
 
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
-        let used = self.seat.filter(|_| self.on);
+        let seats = self.seats.clone();
+        let chosen = self.seat.map(|id| &seats[id]);
+        let used = chosen.filter(|_| self.on);
         now.parish.man.aside = used.is_some() && now.parish.man.girt();
         if let Some(bout) = &mut now.bout {
             bout.duel
                 .lay_aside(used.map(|seat| beside(seat, now.floor)));
         }
-        let (Some(seat), Some(walk)) = (self.seat, self.walk.clone()) else {
+        let (Some(seat), Some(walk)) = (chosen, self.walk.clone()) else {
             return Ok(());
         };
         let duel = now.bout.as_ref().map(|bout| &bout.duel);

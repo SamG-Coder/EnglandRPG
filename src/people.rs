@@ -28,7 +28,7 @@ pub(crate) mod mouth;
 mod record;
 pub use record::Recorded;
 mod rest;
-pub(crate) use rest::{Posture, Press, Seat, seats};
+pub(crate) use rest::{Posture, Press, Seat, check_seats, seats};
 pub(crate) mod ride;
 mod skeleton;
 mod stance;

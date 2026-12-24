@@ -13,12 +13,17 @@ import sys
 import crowd
 from crowd import Person
 
-#: What each light woman was fitted with, from which man and with which pieces.
+#: What each light woman was fitted with. The second dress of a body is made
+#: with attire.py from her first.
 FITTED = {
     "maid": ("boots", "grey-kirtle", "linen-apron", "kerchief"),
+    "maid-bare": ("boots", "madder-kirtle", "linen-girdle"),
     "wife": ("boots", "blue-kirtle", "girdle", "veil"),
+    "wife-apron": ("boots", "green-kirtle", "linen-apron", "kerchief"),
     "matron": ("boots", "russet-kirtle", "linen-apron", "kerchief"),
+    "matron-wimple": ("boots", "madder-kirtle", "girdle", "wimple", "veil"),
     "widow": ("boots", "grey-kirtle", "veil", "wimple"),
+    "widow-apron": ("boots", "russet-kirtle", "linen-apron", "kerchief"),
 }
 # What a woman can be in York by her clothes, in the words of
 # assets/life/york-people.json. An apron is for work, a veil that falls to the
@@ -34,63 +39,71 @@ STALL = (
 )
 
 
-def her(name, body, rank, can, note, dye="", hair="", old=""):
-    dyes = {"cote": (old, dye)} if dye else {}
-    return Person(name, body, rank, can, note, dyes, hair, woman=True)
+def her(name, body, rank, can, age, note, dye="", hair="", **more):
+    wool = next(k.split("-")[0] for k in FITTED[body] if k.endswith("-kirtle"))
+    dyes = {"cote": (wool, dye)} if dye else {}
+    return Person(name, body, rank, can, note, age, dyes, hair, face=body.split("-")[0], woman=True, **more)
 
 
 PEOPLE = (
     her(
-        "maid", "maid", "servant", (*WORK, "spinster"),
-        "Slender and just over twenty, in a grey kirtle with a linen apron, her brown hair under a kerchief",
+        "maid", "maid", "servant", (*WORK, "spinster"), 21,
+        "Slender and just over twenty, in a grey kirtle with a linen apron, light brown hair under a kerchief",
+        own=True,
     ),
     her(
-        "second-maid", "maid", "servant", (*WORK, "spinster"),
-        "The same in madder red with fair hair",
-        "madder", "fair", "grey",
+        "spinster", "maid-bare", "commoner", (*WORK, "spinster", "countrywoman"), 24,
+        "In a madder kirtle with a linen girdle, her red plaits without a cloth, as only the unmarried go",
+        hair="red",
     ),
     her(
-        "third-maid", "maid", "commoner", (*WORK, "spinster", "countrywoman"),
-        "The same in green with red hair",
-        "green", "red", "grey",
+        "dairymaid", "maid", "commoner", (*WORK, "spinster"), 23,
+        "Slender, in green with a linen apron, fair hair under a kerchief",
+        "green", "fair",
     ),
     her(
-        "wife", "wife", "craftsman", HOUSE,
-        "A woman of thirty-six in a woad blue kirtle with a leather girdle and a white veil",
+        "wife", "wife", "craftsman", HOUSE, 36,
+        "In a woad blue kirtle with a leather girdle and a white veil over brown hair",
+        own=True,
     ),
     her(
-        "second-wife", "wife", "merchant", HOUSE,
-        "The same in murrey with light hair",
-        "murrey", "light", "blue",
+        "baker", "wife-apron", "craftsman", (*STALL, "housewife", "maidservant"), 32,
+        "In a dull green kirtle with a linen apron, light hair under a kerchief",
+        hair="light",
     ),
     her(
-        "third-wife", "wife", "craftsman", HOUSE,
-        "The same in tawny with black hair",
-        "tawny", "black", "blue",
+        "merchant-wife", "wife", "merchant", HOUSE, 39,
+        "In murrey with a leather girdle and a white veil over black hair",
+        "murrey", "black",
     ),
     her(
-        "matron", "matron", "commoner", STALL,
-        "Stout and fifty, in a russet kirtle with a linen apron and a kerchief",
+        "matron", "matron", "commoner", STALL, 50,
+        "Stout and fifty, in a russet kirtle with a linen apron and a kerchief, reddened by the market",
+        own=True,
     ),
     her(
-        "second-matron", "matron", "commoner", STALL,
-        "The same in the undyed wool of brown sheep",
-        "undyed", "brown", "russet",
+        "innkeeper", "matron-wimple", "craftsman", (*HOUSE, "clothier"), 47,
+        "Stout, in a madder kirtle with a leather girdle, a wimple below her chin and a veil over it",
+        hair="brown",
     ),
     her(
-        "third-matron", "matron", "craftsman", STALL,
-        "The same in dark green, already grey",
-        "dark-green", "white", "russet",
+        "poulterer", "matron", "commoner", STALL, 55,
+        "Stout, in the undyed wool of brown sheep with a linen apron, grey hair under a kerchief",
+        "undyed", "white",
     ),
     her(
-        "widow", "widow", "craftsman", ("widow", "clothier", "chandler"),
-        "Past sixty, in a dark grey kirtle with a wimple below her chin and a veil over it",
-        "dark-grey", "", "grey",
+        "widow", "widow", "craftsman", ("widow", "clothier", "chandler"), 64,
+        "Lean and past sixty, in dark grey with a wimple below her chin and a veil over it",
+        "dark-grey", own=True,
     ),
     her(
-        "second-widow", "widow", "commoner", ("widow", "countrywoman", "basket maker"),
-        "The same in brown",
-        "brown", "", "grey",
+        "herb-seller", "widow-apron", "commoner", ("widow", "countrywoman", "basket maker", "gardener", "hawker"), 61,
+        "Lean, in a russet kirtle with a linen apron and a kerchief over grey hair",
+    ),
+    her(
+        "old-widow", "widow", "commoner", ("widow", "basket maker"), 70,
+        "White and bent, in brown with a wimple and a veil",
+        "brown", "white", stoop=0.045,
     ),
 )
 

@@ -529,9 +529,10 @@ impl Bout {
                     (self.swim.goes(player, &keys, floor, sight, dt), false)
                 }
                 None => {
-                    let depth = floor.depth(control.eye.truncate());
+                    let here = control.eye.truncate();
+                    let depth = floor.depth(here);
                     if depth > 0. {
-                        keys.wades(self.swim.slows(depth, keys.pace()));
+                        keys.wades(self.swim.slows(depth, floor.reeds(here), keys.pace()));
                     }
                     player.walk(&keys, floor, *control, dt)
                 }

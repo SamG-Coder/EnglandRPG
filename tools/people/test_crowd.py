@@ -66,10 +66,24 @@ class Many(unittest.TestCase):
         dark = [strand((x, 0.05, 1.70), (x, 0.09, 1.66), (0.1, 0.05, 0.02), 15 * k) for k, x in enumerate((0.0, 0.01, 0.02))]
         grey = strand((0.03, 0.05, 1.70), (0.03, 0.09, 1.66), (0.5, 0.48, 0.45), 45)
         v, t = (np.concatenate(k) for k in zip(*dark, grey, strict=True))
-        old = crowd.Person("old", "old", "commoner", (), "", {}, "white")
+        old = crowd.Person("old", "old", "commoner", (), "", 70, {}, "white")
         turned, _ = crowd.groomed(v, t, 0, old, 0.0)
         self.assertLessEqual(turned[:, 8:11].max(), 1.0)
         self.assertGreater(turned[:, 8:11].min(), 0.3)
+
+    def test_grey_hairs_stay_but_a_pale_head_takes_the_colour(self):
+        faces = np.zeros((0, 3), "<u4")
+        dark = crowd.Person("b", "a", "craftsman", (), "", 30, hair="dark")
+        for pale in (1, 4):
+            hairs = [
+                strand((0.02 * k, 0.05, 1.70), (0.02 * k, 0.09, 1.66), (0.4, 0.38, 0.35) if k < pale else (0.2, 0.1, 0.04), 15 * k)
+                for k in range(4)
+            ]
+            v, t = (np.concatenate(k) for k in zip(*hairs, strict=True))
+            new, _ = crowd.groomed(v, np.concatenate((faces, t)), 0, dark, 0.0)
+            still = np.abs(new[:15, 8:11] - v[:15, 8:11]).max() < 1e-6
+            self.assertEqual(still, pale == 1)
+            np.testing.assert_allclose(new[-1, 8:11], crowd.HAIR["dark"], rtol=0.1)
 
     def test_each_person_is_known_by_one_name_and_differs_from_his_double(self):
         names = [p.name for p in crowd.PEOPLE]
@@ -98,7 +112,7 @@ class Many(unittest.TestCase):
             (source / "wool.maps").write_bytes(b"threads")
             man = dict(motion=dict(stature=0.0), items=items)
             (source / "resident.json").write_text(json.dumps(man))
-            person = crowd.Person("b", "a", "craftsman", ("baker",), "", {"cote": ("green", "woad")})
+            person = crowd.Person("b", "a", "craftsman", ("baker",), "", 30, {"cote": ("green", "woad")})
             crowd.make(source, out, person)
             same = [(source / k).read_bytes() == (out / k).read_bytes() for k in ("body-near.bin", "wool.maps")]
             self.assertEqual(same, [True, True])

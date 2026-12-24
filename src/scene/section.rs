@@ -28,6 +28,8 @@ enum Role {
     Fill,
     EmberCore,
     HeatFissure,
+    LitRoom,
+    LampHorn,
 }
 
 // Only an omitted key selects migration. Reject null and Serde's alternate
@@ -74,6 +76,8 @@ impl Section {
         part.thermal = match role {
             Role::EmberCore => Thermal::EmberCore,
             Role::HeatFissure => Thermal::HeatFissure,
+            Role::LitRoom => Thermal::Room,
+            Role::LampHorn => Thermal::Horn,
             _ => Thermal::Cold,
         };
         part

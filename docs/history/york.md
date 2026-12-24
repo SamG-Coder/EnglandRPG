@@ -27,7 +27,9 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 - **E** A gatehouse of the early fourteenth century of magnesian limestone with some gritstone. The top storey was added late in the fifteenth century, so three storeys stood in 1368. Round turrets on three courses of corbels at the two outer corners, with cross-shaped slits. The outer arch is round with two orders, the arch to Goodramgate round with three orders, set back about 7 ft. The passage has a ribbed vault in eight parts, and a portcullis with its windlass on the second floor (1, 2).
 - **E** The barbican was 44 ft long and 27 ft wide, with walls 5 to 6 ft thick and 17 ft high. It was taken down in the nineteenth century (2).
 - **E** The rampart is 90 to 95 ft wide and 14 to 18 ft high, the ditch 35 to 40 ft wide (2). A stretch of the wall near Tower 31 is 3 ft 10 in thick (2).
-- **R** The tower is 9.2 m wide and 8.8 m deep, 13 m to its roof. We have no measured plan. The gallery over the outer arch is not built yet. Small turrets on the barbican are taken from Walmgate Bar, which still has its barbican.
+- **R** The tower is 9.2 m wide and 8.8 m deep, 13 m to its roof. We have no measured plan. Small turrets on the barbican are taken from Walmgate Bar, which still has its barbican.
+- **E** Between the turrets of the outer face a tall arch carries a narrow gallery with battlements, about a metre before the wall and level with the floor of the later top storey. Gaps in its floor may have been murder holes. Two shields with the arms of the city stand in the corners over the arch, and the royal arms above it (1).
+- **R** In the game the gallery is level with the roof of 1368, for that is where the top storey was put on. The record gives no date of its own for the gallery. The shields are not built.
 - **R** The stone of the bar is some fifty years old. It is pale limestone that has lost its fresh look: soft grey rain streaks below string courses, corbels and battlements, some green and splashed mud by the ground, a little lichen on the tops, soot in the passage. It has no black crusts and no repairs, for we know of no repair before 1368. The city wall beside it is older in part (2) and gets rougher stones and more dirt.
 - **R** Courses of 15 to 35 cm, blocks of buff and blue-grey stone side by side and curved blocks on the turrets, as photographs of the bar show today (18, 19). The black crust and the patches on them belong to later centuries.
 - **R** The bank is rough grass with worn places and paths. That is how a slope looks that people climb and beasts graze. We have found no order about it from that time.
@@ -43,7 +45,20 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 - **R** All fronts in the game: two storeys, sometimes three round the market and in Petergate, bays of about 3 m, eaves to the street, jetties of 0.4 to 0.56 m, a board that folds down as a counter and one that folds up as a roof. The end posts, studs and braces follow Lady Row and Newgate.
 - **R** Roofs of plain clay tiles, 10½ by 6¼ in as a statute of 1477 has them. We have the statute only from memory. London had its thatch taken off by order in 1302 (16). For York we have not found such an order, so tiles on every house in this quarter are a choice.
 - **R** Oak is left to weather and turns grey and brown. Black timbers are a fashion of the nineteenth century. Panels are white, buff, ochre and bare daub.
+- **R** Beams are squared with the axe: their edges wander by up to 2 cm, they have flat facets and drying cracks along the grain, and pegs at the joints. Panels are daub laid by hand under limewash, so they are uneven and crack along the timbers first. We have no surface of a York front from 1368 to copy.
+- **R** The foot of a front is dirty: mud thrown up from the street to about half a metre, damp in the sill, earth and straw heaped against it.
+- **R** Ridge tiles are bent, about a foot long, and lie in mortar. Tiles below a louvre are black with soot.
+- **R** By day some louvres smoke, and after dark some rooms behind open or ill-fitting shutters are lit by a fire or a rushlight. **C** which houses, and when they go to bed: each at its own time between nightfall and about half past ten, and a few are up again before dawn.
+- **C** A lantern hangs in the passage of Monk Bar from dusk to dawn.
 - **C** Which house is which. No front except Lady Row shows a house that is known, and no owner is named.
+
+## The inn
+
+- **E** People who let beds in York were called hostelers, and innholder became the usual word only late in the fifteenth century. They gave lodging, food and drink, which set them apart from taverners (22).
+- **E** The oldest inns of the city that are known by name stood in Coney Street: the Bull in 1459 and the George in 1455 (23). **Hold** any inn in Goodramgate in 1368. We have found none, so ours has no name.
+- **C** The house, its place in the row and all that stands in it. It is one storey high and open to the roof, so that the smoke of the hearth can go out.
+- **E** In London a pole with a sign or leaves before a tavern was called an ale-stake. An order of 1375 let it reach seven feet over the street and no farther (24). **R** The pole of this inn has a bush and reaches less than six feet. We have seen no such order for York.
+- **R** The hall has a hearth on the floor with a kerb of stones, trestle tables, benches and stools, and casks on a stand. Its roof and the heads of its walls are black with smoke. The chamber behind a wall of studs has three beds. Those with less money ate in the hall and shared a bed with other travellers, and the chambers of the George at Norton St Philip, of the late fourteenth century, were large enough for several beds (25). We have no list of the goods of a York hosteler.
 
 ## Churches
 
@@ -58,12 +73,23 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 - **E** In 1368 the nave of 1291 to 1354 was roofed. It had no western towers yet: they were begun about 1432 and 1456. The transepts, the central tower and the chapter house of the thirteenth century stood. The low choir of archbishop Roger was still used. Archbishop Thoresby's new east end had been begun outside it in 1361, and its first four bays were probably done by 1373 (8). The city's own record dates the western towers a century earlier. We follow the Victoria County History.
 - **R** So from College Street he sees scaffolds, a treadwheel crane and walls at different heights. Poles, hurdles and the great wheel are after pictures of building sites of the time. How far the work was in that very year is not recorded.
 - **R** The height and the roof of the old central tower. It was taken down after its fall in 1407.
+- **R** Its roofs are of cast lead in sheets, with rolls about 65 cm apart. That is how great churches were roofed. We have not looked for the York accounts of it.
 - **E** The close had a wall 12 ft high by a licence of 1285 (8).
 - **R** The wall crosses the mouth of College Street, with a gate that is shut. **Hold** the place and form of this gate.
+
+## The fields outside
+
+- **C** Hedges of blackthorn and hazel with elms in them, behind the gardens of Monkgate and between the fields. They are the hedges of the village. We have no plan of the fields here in 1368.
 
 ## The market
 
 - **E** The Thursday Market, now St Sampson's Square, was the main market of the city and had its name by about 1250. Meat, poultry, butter and cheese were sold there. In 1389 an order says that victuals have to be sold openly in the market. A new stone cross was set up in 1421 (9).
+- **E** Orders on poultry and wild fowl for this market begin late in the fourteenth century, and in 1389 the prices of game were fixed. The market had keepers in the same years (9).
+- **E** Named only later, so shown with less certainty: butter, cheese and eggs in an order of 1500, country cloth in 1492, bakers near the cross in 1554, and salt, oatmeal, herbs, vegetables, hemp and candles in an order of 1519 (9).
+- **R** So there are boards with poultry eggs, cheese, bread, roots and herbs, cloth, candles and meat. Fruit, ale, baskets and pots are not named for this market in what we have read. They stand for what a town of this size sold somewhere.
+- **E** Fish had its own markets: sea fish on Foss Bridge and river fish at Ouse Bridge (9). So no fish is sold here.
+- **E** Pots of these years in York are Humber ware, orange to brown with a green or brown glaze on the shoulder, and still some of the lighter Brandsby ware (20, 21). The jugs and cooking pots on boards and counters follow them. **R** their exact shapes.
+- **C** What each shop in the street has on its board.
 - **R** The square is 42 by 45 m with today's corners. No old measure of it is known to us.
 - **C** The cross before that of 1421: three steps, a shaft and a small head. The stalls, and where they stand.
 
@@ -92,3 +118,9 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 17. Historic Environment Record, MYO3684. <https://her.york.gov.uk/Monument/MYO3684>
 18. Photograph by Malcolmxl5, *Monk Bar from the East*, 2023, CC BY-SA 4.0. <https://commons.wikimedia.org/wiki/File:Monk_Bar_from_the_East.jpg>
 19. Photograph by Tony Hisgett, *Monk Bar Gatehouse 1*, 2012, CC BY 2.0. <https://commons.wikimedia.org/wiki/File:Monk_Bar_Gatehouse_1_(7189156951).jpg>
+20. York Archaeological Trust, reports on pottery of 1999 and 2002 in the Archaeology Data Service. Read only as extracts.
+21. *Humber ware*. <https://en.wikipedia.org/wiki/Humber_ware>
+22. H. C. Swanson, *Craftsmen and Industry in Late Medieval York*, thesis, University of York, 1980. Read only as an extract of a search. <https://etheses.whiterose.ac.uk/id/eprint/10850/>
+23. *The Ancient Inns of Coney Street*. A local history page. <https://streetlifeyork.uk/discover/ancient-inns-coney-street>
+24. *Memorials of London and London Life*, 1375, the ordinance on the alestakes of taverns. <https://www.british-history.ac.uk/node/49345>
+25. S. Thurley, *How the Middle Ages were Built: Coming of Age, 1408-1530*, lecture at Gresham College. Read only as an extract of a search. <https://www.gresham.ac.uk/watch-now/how-middle-ages-were-built-coming-age-1408-1530>

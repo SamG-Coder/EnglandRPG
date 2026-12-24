@@ -165,11 +165,19 @@ class York(unittest.TestCase):
         for p in townswomen.PEOPLE:
             with self.subTest(p.name):
                 self.assertTrue(p.woman)
-                self.assertGreater(woman.WOMEN[p.body].age, 20)
+                self.assertGreater(p.age, 20)
+                self.assertLessEqual(abs(p.age - woman.WOMEN[p.face].age), 6)
                 self.assertTrue(not p.hair or p.hair in crowd.HAIR)
                 self.assertTrue(all(a in crowd.WORN and b in crowd.DYES for a, b in p.dyes.values()))
                 worn = f"{next(iter(p.dyes.values()))[0]}-kirtle" if p.dyes else ""
                 self.assertTrue(not worn or worn in townswomen.FITTED[p.body])
+
+    def test_one_woman_of_each_body_has_her_own_face_and_the_heads_are_dressed_in_several_ways(self):
+        for body in ("maid", "wife", "matron", "widow"):
+            self.assertEqual(sum(p.own for p in townswomen.PEOPLE if p.face == body), 1)
+        cloths = [frozenset({"kerchief", "veil", "wimple"}.intersection(townswomen.FITTED[p.body])) for p in townswomen.PEOPLE]
+        self.assertGreaterEqual(len(set(cloths)), 4)
+        self.assertLessEqual(sum("linen-apron" in townswomen.FITTED[p.body] for p in townswomen.PEOPLE), 7)
 
     def test_a_face_only_changes_at_places_that_it_has(self):
         moved = woman.other(woman.ELLEN.face, {(0, 0, 1567): (0, 1.0, 0)})

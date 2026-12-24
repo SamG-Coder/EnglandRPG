@@ -51,7 +51,7 @@ impl Scene {
             swim.goes(player, &keys, floor, [from, control.forward], dt)
         } else {
             let depth = floor.depth(from.truncate());
-            keys.wades(swim.slows(depth, keys.pace()));
+            keys.wades(swim.slows(depth, 0., keys.pace()));
             player.relax(None);
             player.walk(&keys, floor, *control, dt).0
         };
@@ -275,4 +275,98 @@ fn all_others_stay_on_the_bank() {
         eye = it.floor.step(eye, Vec3::X * 0.02);
     }
     assert!(it.floor.depth(eye.truncate()) < 0.3);
+}
+
+#[test]
+fn what_drives_him_goes_back_through_the_water() {
+    for (runs, minute, stroke) in [(false, 28. ..38., 0.9..1.2), (true, 46. ..58., 0.68..0.95)] {
+        let mut it = Scene::new(Means::default());
+        it.goes_in();
+        it.goes(AHEAD, 3.);
+        for _ in 0..240 {
+            it.step(AHEAD, runs);
+        }
+        let from = (it.swim.how().stroke, it.control.eye.x);
+        let mut last: Option<Vec<(Vec3, f32)>> = None;
+        for _ in 0..600 {
+            let frame = it.step(AHEAD, runs);
+            let now = it.player.man().parts(&frame);
+            let at = it.swim.how().stroke.rem_euclid(1.);
+            // His hands, and then his feet.
+            let works = match at {
+                0.17..0.28 => Some([3, 10]),
+                0.58..0.64 => Some([9, 16]),
+                _ => None,
+            };
+            if let (Some(limbs), Some(last)) = (works, &last) {
+                for i in limbs {
+                    let speed = 120. * (now[i].0.x - last[i].0.x);
+                    assert!((-2.4..-0.15).contains(&speed), "{i} at {at}: {speed}");
+                }
+            }
+            last = Some(now);
+        }
+        let strokes = it.swim.how().stroke - from.0;
+        let far = (it.control.eye.x - from.1) / strokes;
+        assert!(minute.contains(&(12. * strokes)), "{}", 12. * strokes);
+        assert!(stroke.contains(&far), "{far}");
+    }
+}
+
+#[test]
+fn whoever_stops_where_he_can_stand_stands() {
+    let mut it = Scene::new(Means::default());
+    it.goes_in();
+    it.goes(AHEAD, 0.3);
+    assert!(it.swim.floats() && it.depth() < CHIN);
+    it.goes(STILL, 2.);
+    assert!(!it.swim.floats() && it.swim.how().afloat == 0.);
+    it.goes(STILL, 2.);
+    assert!(!it.swim.floats());
+    // He swims on from there.
+    it.goes(AHEAD, 2.);
+    assert!(it.swim.floats());
+}
+
+#[test]
+fn nothing_hurts_and_no_foot_drags_along_the_bed() {
+    let mut it = Scene::new(Means::default());
+    let mut last: Option<Vec<(Vec3, f32)>> = None;
+    let (mut changes, mut low, mut slid) = (0, 1_f32, 0.);
+    while it.seconds < 42. {
+        let (axes, runs) = match it.seconds {
+            s if s < 12. => (AHEAD, false),
+            s if s < 16. => (AHEAD, true),
+            s if s < 21. => (BACK, false),
+            _ => (AHEAD, false),
+        };
+        if it.seconds >= 21. {
+            it.control.forward = Vec3::NEG_X;
+        }
+        let frame = it.step(axes, runs);
+        let man = it.player.man();
+        let [neck, wrists @ ..] = man.bends(&frame).map(f32::to_degrees);
+        let afloat = it.swim.how().afloat;
+        if afloat > 0. {
+            assert!(neck < 52., "{neck} at {}", it.seconds);
+            assert!(wrists.iter().all(|it| *it < 35.), "{wrists:?}");
+        }
+        let now = man.parts(&frame);
+        if let (true, Some(last)) = (afloat > 0. && afloat < 1., &last) {
+            changes += 1;
+            let level = it.floor.water_level().unwrap();
+            for i in [9, 16] {
+                let over = now[i].0.z - (level - it.floor.depth(now[i].0.truncate()));
+                low = low.min(over);
+                // With less than this under him he takes steps.
+                if over < 0.11 && afloat > 0.05 {
+                    slid += now[i].0.truncate().distance(last[i].0.truncate());
+                }
+            }
+        }
+        last = Some(now);
+    }
+    // Once in and once out, with both feet together.
+    assert!(changes > 200 && it.swim.how().afloat == 0.);
+    assert!(low > 0.05 && slid < 0.3, "{low} {slid}");
 }
