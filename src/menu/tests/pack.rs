@@ -187,3 +187,26 @@ fn a_heavy_purse_and_a_long_list_stay_inside_the_page() -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "draws the page of his skills into out/checks, to look at it"]
+fn draw_the_skills() -> anyhow::Result<()> {
+    let shelf = Shelf::Skills;
+    let mut p = pack(0, PackView { shelf, first: 0 });
+    let stock = p.scene.stock.as_mut().unwrap();
+    for (i, it) in crate::parish::Skill::all().iter().enumerate() {
+        stock.rows[i] = Some(PackRow {
+            name: &it.name,
+            place: "",
+            amount: "Level 2",
+            notes: [&it.does, &it.grows, ""],
+        });
+        stock.ways[i] = Some(17 * i as u8);
+        stock.count += 1;
+    }
+    p.hover = Some(Use(3));
+    let (pixels, at) = raster(p, [1920, 1080])?;
+    let mut file = format!("P6 {} {} 255\n", at.x, at.y).into_bytes();
+    file.extend(pixels.iter().flat_map(|[r, g, b, _]| [r, g, b]));
+    Ok(std::fs::write("out/checks/skills.ppm", file)?)
+}

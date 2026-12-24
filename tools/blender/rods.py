@@ -48,6 +48,10 @@ CUTS = np.array([
     (-0.150, -0.100, 0.230), (0.105, -0.105, 0.255), (-0.025, -0.115, 0.270), (0.030, -0.205, 0.240),
 ])  # fmt: skip
 
+#: He takes them from the near side to the far one, to and fro, so that the next
+#: one is never far from the last.
+TAKEN = [0, 2, 1, 3, 5, 6, 4, 8, 10, 9, 7, 11]
+
 
 def unit(v):
     return v / np.linalg.norm(v, axis=-1, keepdims=True)
@@ -234,8 +238,8 @@ def leaf(rng, at, way, up, long, chart):
 
 
 def rod(k):
-    """One of them: its wood, its leaves, its radius at the cut and what the cut
-    looks like all round."""
+    """One of them: its wood, its leaves, its radius at the cut, what the cut looks
+    like all round and the colour of its bark."""
     rng = np.random.default_rng(700 + k)
     long, thick = rng.uniform(2.06, 2.34), rng.uniform(0.0125, 0.0170)
     t = np.linspace(0, 1, 44) ** 1.15
@@ -278,7 +282,7 @@ def rod(k):
         turn += 2.4
         to = [np.cos(turn), np.sin(turn), 0.35]
         leaves.append(leaf(rng, at(share), to, [0, 0, 1.0], rng.uniform(0.075, 0.110), SINGLE[int(rng.integers(2))]))
-    return wood, leaves, thick, uneven[0], tone, float(t[-1] * long)
+    return wood, leaves, thick, uneven[0], tone
 
 
 def stub(k, thick, rim, tone, q, at):
@@ -418,8 +422,8 @@ def main():
     print(f"The wood weighs {wood:.1f} kg. At the butts it is {2000 * np.hypot(low[:, 0], low[:, 1]).max():.0f} mm "
           f"thick, and it goes from {points[:, 2].min():.2f} to {points[:, 2].max():.2f} m")  # fmt: skip
     place = lambda it: {"turn": [round(float(x), 5) for x in it[0]], "at": [round(float(x), 5) for x in it[1]]}
-    lines = [json.dumps({"thick": round(2 * float(it[2]), 4), "long": round(it[5], 3), "stands": place(stands[k]),
-                         "bound": place(bundle[k])}) for k, it in enumerate(rods)]  # fmt: skip
+    lines = [json.dumps({"part": k, "thick": round(2 * float(rods[k][2]), 4), "stands": place(stands[k]),
+                         "bound": place(bundle[k])}) for k in TAKEN]  # fmt: skip
     table.write_text("[\n" + ",\n".join(f"  {line}" for line in lines) + "\n]\n", encoding="utf-8", newline="\n")
     print(table, table.stat().st_size, "bytes")
 

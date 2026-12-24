@@ -31,14 +31,13 @@ pub struct Place {
     pub at: [f32; 3],
 }
 
-/// One rod: which part of the model it is, how thick at the cut and how long,
-/// in metres, and where it is on the stool and in the faggot.
+/// One rod: which part of the model it is, how thick at the cut, in metres, and
+/// where it is on the stool and in the faggot.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rod {
     pub part: usize,
     pub thick: f32,
-    pub long: f32,
     pub stands: Place,
     pub bound: Place,
 }
@@ -160,7 +159,11 @@ impl Parish {
     /// fire. Returns whether that is so with this one.
     pub fn stows(&mut self, i: usize) -> bool {
         let bought = |it: &Lying| {
-            let who = it.thing.whose.as_ref().filter(|_| it.thing.kind == FAGGOT)?;
+            let who = it
+                .thing
+                .whose
+                .as_ref()
+                .filter(|_| it.thing.kind == FAGGOT)?;
             self.chests.contains_key(who).then(|| who.clone())
         };
         let Some(who) = self.lying.get(i).and_then(bought) else {
@@ -219,7 +222,7 @@ mod tests {
         parts.sort_unstable();
         assert!(parts.into_iter().eq(0..RODS));
         for rod in rods() {
-            assert!((0.02..0.04).contains(&rod.thick) && (1.9..2.5).contains(&rod.long));
+            assert!((0.02..0.04).contains(&rod.thick));
             for it in [rod.stands, rod.bound] {
                 assert!((it.turn.iter().map(|x| x * x).sum::<f32>() - 1.).abs() < 1e-3);
             }
@@ -232,7 +235,11 @@ mod tests {
         let (mut it, _) = parish(6, 9.);
         let all = |it: &Parish| rods().iter().map(|rod| it.strokes(rod.thick)).sum::<u32>();
         let first = all(&it);
-        assert!(rods().iter().all(|rod| (3..=4).contains(&it.strokes(rod.thick))));
+        assert!(
+            rods()
+                .iter()
+                .all(|rod| (3..=4).contains(&it.strokes(rod.thick)))
+        );
         let mut last = first;
         for _ in 0..12 {
             it.practise(Skill::Wood, 40.);
@@ -276,9 +283,8 @@ mod tests {
     #[test]
     fn he_learns_wood_and_gets_stronger_by_it() {
         let (mut it, _) = parish(6, 9.);
-        let levels = |it: &Parish| {
-            [Skill::Wood, Skill::Strength].map(|skill| it.man.skills.level(skill))
-        };
+        let levels =
+            |it: &Parish| [Skill::Wood, Skill::Strength].map(|skill| it.man.skills.level(skill));
         let before = levels(&it);
         // The first new level comes within half a day of work.
         let mut hours = 0.;
@@ -292,7 +298,10 @@ mod tests {
             hours += 1. / 6.;
         }
         assert!((12.0..40.).contains(&hours), "{hours} hours");
-        assert_eq!(it.man.skills.level(Skill::Herbs), Skill::Herbs.about().start);
+        assert_eq!(
+            it.man.skills.level(Skill::Herbs),
+            Skill::Herbs.about().start
+        );
     }
 
     #[test]
@@ -323,13 +332,21 @@ mod tests {
         assert!((3..=8).contains(&paid.len()) && paid.iter().all(|sum| *sum == 1));
         assert_eq!(it.chests["joan"].purse.sum(), coins - paid.len() as u32);
         let has = |it: &Parish| {
-            let own = it.chests["joan"].things.iter().filter(|it| it.kind == FAGGOT);
+            let own = it.chests["joan"]
+                .things
+                .iter()
+                .filter(|it| it.kind == FAGGOT);
             own.map(|it| it.count).sum::<u32>()
         };
         assert_eq!(has(&it), paid.len() as u32);
         // Nobody can buy it from her again.
         let visit = Visit::new(traders().find(|it| it.who == "joan").unwrap());
-        assert!(visit.wares(&it, &kinds).iter().all(|line| line.kind.id != FAGGOT));
+        assert!(
+            visit
+                .wares(&it, &kinds)
+                .iter()
+                .all(|line| line.kind.id != FAGGOT)
+        );
         // On Friday she brews, and then she needs some more.
         it.man.shoulder = None;
         it.pass(2. * DAY + 3600., false);

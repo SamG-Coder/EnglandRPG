@@ -128,7 +128,8 @@ fn place(it: wood::Place) -> Rigid {
     }
 }
 
-/// So much of the way from one place to another.
+/// So much of the way from one place to another, in a straight line. The curve
+/// of `Rigid::between` would take a rod that rolls through the ground.
 fn between(from: Rigid, to: Rigid, share: f32) -> Rigid {
     Rigid {
         rotation: from.rotation.slerp(to.rotation, share),
@@ -435,7 +436,7 @@ impl Wood {
     fn lowers(&self, now: &Now) -> Job {
         let [at, front] = self.stands;
         let turned = |k: usize| {
-            let side = if k % 2 == 0 { 1. } else { -1. };
+            let side = if k.is_multiple_of(2) { 1. } else { -1. };
             Vec2::from_angle(side * STEP * k.div_ceil(2) as f32).rotate(front)
         };
         let free = |front: &Vec2| {
@@ -444,9 +445,9 @@ impl Wood {
             let high = |p: Vec2| now.floor.ground_height(p);
             let level = |p: Vec2| (high(p) - high(at)).abs() < 0.35;
             rest::free(now.floor, now.view.eye.z, [at, middle])
-                && ends.iter().all(|p| {
-                    level(*p) && rest::free(now.floor, now.view.eye.z, [middle, *p])
-                })
+                && ends
+                    .iter()
+                    .all(|p| level(*p) && rest::free(now.floor, now.view.eye.z, [middle, *p]))
         };
         let front = (0..=AROUND).map(turned).find(free).unwrap_or(front);
         Job {
@@ -594,21 +595,18 @@ impl Wood {
         let last = near(it.rod.saturating_sub(1)).offset;
         let come = part(0., REACHES, it.reach);
         let goal = last.lerp(near(it.rod).offset, come);
-        let [back, down] = if it.lays.is_some() {
-            strokes::turns(lays)
-        } else {
-            [1. - come; 2]
-        };
+        // He comes back for a rod as he went away with the last one, and the
+        // hatchet comes with him.
+        let turned = it.lays.unwrap_or(strokes::LETS_GO * (1. - come));
+        let [back, down] = strokes::turns(turned);
+        let down = it.lays.map_or(1. - come, |_| down);
         // His hands go with him to where he stands for the next one.
         let next = home.point(spot.stand(it.rod + 1)[0].extend(ground));
         let step = part(strokes::LETS_GO, strokes::LANDS, lays) * next;
         let right = strokes::cuts(it.stroke.unwrap_or(0.), goal);
         let right = strokes::hangs(right, down).moved(step);
-        let left = match rod {
-            Some(rod) if come >= 1. => strokes::lays(lays, rod).0.moved(step),
-            Some(rod) => strokes::reaches(rod, come),
-            None => strokes::reaches(near(it.rod), come),
-        };
+        let (left, _) = strokes::lays(turned, rod.unwrap_or(near(it.rod)));
+        let left = left.moved(step);
         let trunk = strokes::stoops(right, left, back);
         let share = part(0., TAKES, it.hands);
         let there = |key: Key| {
@@ -702,20 +700,13 @@ impl Wood {
             let off = world.undo().then(lies).then(lain());
             let off = off.then(strokes::lifts(0.).thing.undo());
             let still = 1. - part(strokes::GRASPS, 0.6 * strokes::LIFTS, at);
-            let id = Rigid {
-                rotation: Quat::IDENTITY,
-                offset: Vec3::ZERO,
-            };
-            load = load.moved(between(id, off, still));
+            load = load.moved(Rigid::ID.between(off, still));
             let up = part(0.8 * strokes::LIFTS, strokes::LIFTS, at);
-            load = load.moved(between(id, seen(frame, world), 1. - up));
+            load = load.moved(Rigid::ID.between(seen(frame, world), 1. - up));
         }
         let up = part(0.8 * strokes::LIFTS, strokes::LIFTS, at);
         let sway = up * labour::strokes::sways(walk, frame);
-        load = load.moved(Rigid {
-            rotation: Quat::IDENTITY,
-            offset: sway,
-        });
+        load = load.moved(Rigid::moved(sway));
         let trunk = if spot.is_some() {
             load.trunk
         } else {
@@ -752,7 +743,10 @@ impl System for Wood {
         };
         if let Some(job) = &self.job {
             let cuts = matches!(&job.does, Does::Cuts(it) if !it.leaves);
-            return cuts.then(|| here("Hold to cut", WORK)).into_iter().collect();
+            return cuts
+                .then(|| here("Hold to cut", WORK))
+                .into_iter()
+                .collect();
         }
         if !now.at_peace() {
             return vec![];
@@ -767,8 +761,7 @@ impl System for Wood {
             return vec![down];
         }
         let near = |at: Vec2, to: Vec2| {
-            at.distance(eye.truncate()) < REACH
-                && Approach::find(now.floor, eye, to).is_some()
+            at.distance(eye.truncate()) < REACH && Approach::find(now.floor, eye, to).is_some()
         };
         let offer = |at: Vec3, line, id| Offer {
             at,
@@ -790,7 +783,8 @@ impl System for Wood {
         let loads = now.parish.lying.iter().enumerate().filter_map(|(i, it)| {
             let at = Vec3::from(it.at);
             let along = Vec2::from_angle(it.turn);
-            let there = Self::is_load(&it.thing) && near(at.truncate(), before(at.truncate(), along)[0]);
+            let there =
+                Self::is_load(&it.thing) && near(at.truncate(), before(at.truncate(), along)[0]);
             there.then(|| offer(at + 0.1 * Vec3::Z, names("Lift", &it.thing, now), LIFT + i))
         });
         stools.chain(loads).collect()
@@ -978,15 +972,19 @@ impl Wood {
                 }
             };
             let near = spot.stool.offset.distance(now.lens.eye) < SIGHT;
-            let rods = (near && !done.is_empty())
-                .then(|| std::array::from_fn(|k| rod(k).matrix()));
+            let rods = (near && !done.is_empty()).then(|| std::array::from_fn(|k| rod(k).matrix()));
             self.sight.stools.push(Stands {
                 stool: spot.stool.matrix(),
                 rods,
                 bonds,
             });
         }
-        for it in now.parish.lying.iter().filter(|it| Self::is_load(&it.thing)) {
+        for it in now
+            .parish
+            .lying
+            .iter()
+            .filter(|it| Self::is_load(&it.thing))
+        {
             let at = Vec3::from(it.at);
             if at.distance(now.lens.eye) > SIGHT {
                 continue;

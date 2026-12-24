@@ -599,7 +599,11 @@ impl Parish {
     /// Whether somebody has all the wood that he has room for, in the house or
     /// before it.
     fn has_wood(&self, house: &House) -> bool {
-        let own = self.chests.get(&house.who).into_iter().flat_map(|it| &it.things);
+        let own = self
+            .chests
+            .get(&house.who)
+            .into_iter()
+            .flat_map(|it| &it.things);
         let bought = |it: &&Thing| it.whose.as_ref() == Some(&house.who);
         let lies = (self.lying.iter().map(|it| &it.thing)).filter(bought);
         let all = own.chain(lies).filter(|it| it.kind == FAGGOT);
@@ -736,7 +740,10 @@ impl Parish {
                     thing.worn = 0.;
                 }
                 let on = |day: &Weekday| at(BROUGHT).weekday() == *day as usize;
-                let fuel = house.fuel.as_ref().filter(|it| brought && it.on.iter().any(on));
+                let fuel = house
+                    .fuel
+                    .as_ref()
+                    .filter(|it| brought && it.on.iter().any(on));
                 for _ in 0..fuel.map_or(0, |it| it.burns) {
                     let wood = chest.things.iter().position(|t| t.kind == FAGGOT);
                     wood.and_then(|i| one_of(&mut chest.things, i));
@@ -896,7 +903,13 @@ mod tests {
         // Whoever buys wood burns it and has room for more than one fire.
         for house in &MARKET.houses {
             let wood = house.buys.contains(&Sort::Wood);
-            assert!(!wood && house.fuel.iter().all(|it| it.room >= it.burns && it.burns > 0));
+            assert!(
+                !wood
+                    && house
+                        .fuel
+                        .iter()
+                        .all(|it| it.room >= it.burns && it.burns > 0)
+            );
         }
         assert_eq!(table().count(), 2);
         for it in &MARKET.seasons {

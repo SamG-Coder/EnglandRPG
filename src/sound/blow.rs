@@ -110,7 +110,12 @@ const KNOCK: Sort = Sort {
 /// A rod as thick as a thumb, which is wet and gives way. It sounds higher
 /// than oak and is over sooner.
 const CHOPS: Sort = Sort {
-    notes: [[410., 0.13, 0.020], [735., 0.09, 0.013], [1240., 0.04, 0.008], NONE],
+    notes: [
+        [410., 0.13, 0.020],
+        [735., 0.09, 0.013],
+        [1240., 0.04, 0.008],
+        NONE,
+    ],
     bright: [0.30, 0.0042],
     dull: [0.44, 0.017],
     over: 0.25,

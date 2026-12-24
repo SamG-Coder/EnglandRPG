@@ -33,9 +33,7 @@ pub enum Skill {
 pub struct About {
     pub id: Skill,
     pub name: String,
-    #[cfg_attr(not(test), expect(dead_code, reason = "a page of them comes next"))]
     pub does: String,
-    #[cfg_attr(not(test), expect(dead_code, reason = "a page of them comes next"))]
     pub grows: String,
     pub start: u32,
 }
@@ -47,7 +45,6 @@ static SKILLS: LazyLock<Vec<About>> = LazyLock::new(|| {
 
 impl Skill {
     /// All of them, in the order of a page.
-    #[cfg_attr(not(test), expect(dead_code, reason = "a page of them comes next"))]
     pub fn all() -> &'static [About] {
         &SKILLS
     }
@@ -85,7 +82,6 @@ impl Skills {
 
     /// The share of the way to the next level that he has gone. The last one
     /// is full.
-    #[cfg_attr(not(test), expect(dead_code, reason = "a page of them comes next"))]
     pub fn way(&self, skill: Skill) -> f32 {
         let level = self.level(skill);
         if level == MOST {
@@ -98,7 +94,6 @@ impl Skills {
     /// How far he has come since he came home: nothing at first, and one at
     /// the highest level. What a skill changes goes by this, so on the first
     /// day everything is as it would be without skills.
-    #[cfg_attr(not(test), expect(dead_code, reason = "what they change comes next"))]
     pub fn grown(&self, skill: Skill) -> f32 {
         let start = skill.about().start;
         (self.level(skill) - start) as f32 / (MOST - start) as f32

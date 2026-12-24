@@ -3,7 +3,7 @@ use super::*;
 use crate::{
     menu::Shelf,
     parish::{Date, Moment, Skill, Thing, money::written},
-    people::stroke::search::bends,
+    people::{joint, stroke::search::bends},
     viewer::{input, living::folk::tests::Stage},
 };
 use std::{collections::BTreeMap, time::Duration};
@@ -57,7 +57,10 @@ struct Watch {
     pains: BTreeMap<String, [[f32; 4]; 2]>,
     last: Option<Vec<Mat4>>,
     fast: f32,
-    leap: f32,
+    /// The balls of his feet, and how fast the lower one of them, which carries
+    /// him, went while he was at work in one place.
+    feet: Option<[Vec3; 2]>,
+    slid: f32,
 }
 
 impl Watch {
@@ -86,6 +89,20 @@ impl Watch {
                     *worst = std::array::from_fn(|k| worst[k].max(now[k]));
                 }
             }
+            let frame = &it.frames[0];
+            let feet = [0, 1].map(|i| {
+                let ball = Vec3::new(0., -0.17, 0.02);
+                let bone = frame.joints[joint::limb(i) + joint::TOE];
+                frame.root + frame.facing.unwrap() * bone.point(ball)
+            });
+            if let Some(last) = self.feet.replace(feet) {
+                let lower = |feet: &[Vec3; 2]| usize::from(feet[1].z < feet[0].z);
+                let i = lower(&feet);
+                let fast = last[i].truncate().distance(feet[i].truncate()) * hz;
+                if i == lower(&last) && !["goes", "reaches", "walks"].contains(&doing.as_str()) {
+                    self.slid = self.slid.max(fast);
+                }
+            }
             // Every rod goes from its place to the next one without a leap.
             let rods = own.sight.stools.iter().filter_map(|it| it.rods.as_ref());
             let rods: Vec<_> = rods.flatten().copied().collect();
@@ -96,7 +113,6 @@ impl Watch {
                     for z in [0., 0.7, 2.] {
                         let [a, b] = [a, b].map(|m| m.transform_point3(Vec3::Z * z));
                         self.fast = self.fast.max(a.distance(b) * hz);
-                        self.leap = self.leap.max(a.distance(b));
                     }
                 }
             }
@@ -148,9 +164,11 @@ fn he_cuts_a_stool_binds_the_rods_and_sells_them_to_the_brewer() {
         it.living.parish.man.carry(Thing::new("hatchet"));
         does(&mut it, stool + 0.6 * Vec3::Z, "Cut the rods");
         let mut watch = Watch::default();
-        watch.sees(&mut it, hz, |it| {
-            matches!(&wood(it).job, Some(Job { does: Does::Cuts(it), .. }) if it.at_work())
-        });
+        watch.sees(
+            &mut it,
+            hz,
+            |it| matches!(&wood(it).job, Some(Job { does: Does::Cuts(it), .. }) if it.at_work()),
+        );
         // Nothing falls while he does not hold the key down.
         for _ in 0..60 {
             it.draw(1. / 60.);
@@ -186,7 +204,11 @@ fn he_cuts_a_stool_binds_the_rods_and_sells_them_to_the_brewer() {
         // He sets it down and takes it up again where he likes.
         it.moves(Vec2::new(-26., 12.));
         let feet = it.view.eye - 1.6 * Vec3::Z;
-        does(&mut it, feet + Vec3::new(0.1, 1., 0.), "Set down the faggot");
+        does(
+            &mut it,
+            feet + Vec3::new(0.1, 1., 0.),
+            "Set down the faggot",
+        );
         watch.sees(&mut it, hz, |it| it.living.parish.man.shoulder.is_none());
         let at = it.living.parish.lying[lies(&it).unwrap()].at;
         it.draw(1. / hz);
@@ -207,16 +229,20 @@ fn he_cuts_a_stool_binds_the_rods_and_sells_them_to_the_brewer() {
         let paid = it.living.parish.man.purse.sum() - had;
         assert!((1..=2).contains(&paid) && rows[row].amount == written(paid));
         watch.sees(&mut it, hz, |it| it.living.parish.man.shoulder.is_none());
-        let at = Vec3::from(it.living.parish.lying[lies(&it).unwrap()].at);
-        it.view = chase::control(it.view.eye, (it.view.eye - at).normalize());
+        // She brings it in when he is gone.
+        assert!(lies(&it).is_some());
+        it.moves(Vec2::new(-38., 30.));
         it.draw(1. / hz);
         it.draw(1. / hz);
         let joan = &it.living.parish.chests["joan"].things;
         assert!(lies(&it).is_none() && joan.iter().any(|it| it.kind == FAGGOT));
 
         watch.judge();
-        println!("the rods go {:.1} m/s", watch.fast);
-        assert!(watch.fast < 9., "{}", watch.fast);
+        println!(
+            "the rods go {:.1} m/s, his feet {:.3} m/s",
+            watch.fast, watch.slid
+        );
+        assert!(watch.fast < 9. && watch.slid < 0.01);
         assert!(it.living.parish.man.skills.way(Skill::Wood) > 0.1);
         assert!(it.living.parish.man.skills.way(Skill::Strength) > 0.01);
     }

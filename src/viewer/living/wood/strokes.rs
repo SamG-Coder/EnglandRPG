@@ -168,7 +168,8 @@ const LAY: [Key; 4] = [
 ];
 
 /// His left hand so long after the rod came off that he holds at this place,
-/// and the rod, which goes with the hand until he lets go of it.
+/// and the rod, which goes with the hand until he lets go of it. The other way
+/// round the empty hand comes back for the next one.
 pub(super) fn lays(at: f32, rod: Rigid) -> (Key, Rigid) {
     lays_by(&LAY, at, rod)
 }
@@ -203,12 +204,6 @@ pub(super) fn stoops(right: Key, left: Key, back: f32) -> Trunk {
         turn: between(own.turn, there.turn),
         ..own
     }
-}
-
-/// The left hand on its way from where it let go of the last rod to the next.
-pub(super) fn reaches(to: Rigid, share: f32) -> Key {
-    let (goal, _) = lays(0., to);
-    LAY[LAY.len() - 1].towards(&goal, share)
 }
 
 // A bond.
@@ -327,13 +322,48 @@ const FREES: [f32; 2] = [2.05, 2.55];
 /// up to his breast, and it goes round on to his left shoulder, with the butts
 /// before him.
 const LIFT: [Key; 7] = [
-    way(0.00, [0.000, -0.450, 0.075], [1.000, 0.000, 0.000], [0.000, 1.300]),
-    way(0.60, [0.000, -0.450, 0.075], [1.000, 0.000, 0.000], [0.000, 1.300]),
-    way(1.15, [0.000, -0.400, 0.660], [1.000, 0.000, 0.000], [0.000, 0.550]),
-    way(1.60, [0.020, -0.420, 1.100], [1.000, 0.000, 0.000], [0.000, 0.060]),
-    way(2.05, [0.100, -0.330, 1.360], [0.800, 0.600, 0.060], [0.100, 0.000]),
-    way(2.45, [0.200, -0.060, 1.555], [0.200, 0.980, 0.020], [0.050, 0.000]),
-    way(2.75, [0.200, 0.000, 1.530], [0.000, 0.998, -0.060], [0.000, 0.000]),
+    way(
+        0.00,
+        [0.000, -0.450, 0.075],
+        [1.000, 0.000, 0.000],
+        [0.000, 1.300],
+    ),
+    way(
+        0.60,
+        [0.000, -0.450, 0.075],
+        [1.000, 0.000, 0.000],
+        [0.000, 1.300],
+    ),
+    way(
+        1.15,
+        [0.000, -0.400, 0.660],
+        [1.000, 0.000, 0.000],
+        [0.000, 0.550],
+    ),
+    way(
+        1.60,
+        [0.020, -0.420, 1.100],
+        [1.000, 0.000, 0.000],
+        [0.000, 0.060],
+    ),
+    way(
+        2.05,
+        [0.100, -0.330, 1.360],
+        [0.800, 0.600, 0.060],
+        [0.100, 0.000],
+    ),
+    way(
+        2.45,
+        [0.200, -0.060, 1.555],
+        [0.200, 0.980, 0.020],
+        [0.050, 0.000],
+    ),
+    way(
+        2.75,
+        [0.200, 0.000, 1.530],
+        [0.000, 0.998, -0.060],
+        [0.000, 0.000],
+    ),
 ];
 
 const fn way(at: f32, middle: [f32; 3], tips: [f32; 3], trunk: [f32; 2]) -> Key {
@@ -535,7 +565,13 @@ mod tests {
     }
 
     /// Both hands at the stool.
-    fn stool(keys: [&[Key]; 2], at: f32, off: f32, walk: &Walk, frame: &mut Frame) -> (Mat4, [f32; 2]) {
+    fn stool(
+        keys: [&[Key]; 2],
+        at: f32,
+        off: f32,
+        walk: &Walk,
+        frame: &mut Frame,
+    ) -> (Mat4, [f32; 2]) {
         let rod = rod(walk);
         let [back, down] = turns(off);
         let right = hangs(cuts_by(keys[0], at, rod.offset), down);
@@ -662,7 +698,11 @@ mod tests {
         let keys: Vec<Key> = right.iter().copied().chain(late).collect();
         let n = right.len();
         let when = |at: f32| {
-            if at < 0.5 * LATER { (0, at) } else { (1, (at - LATER).max(0.)) }
+            if at < 0.5 * LATER {
+                (0, at)
+            } else {
+                (1, (at - LATER).max(0.))
+            }
         };
         Wish {
             keys: &keys,
