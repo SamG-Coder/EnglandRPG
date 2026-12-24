@@ -416,6 +416,7 @@ cargo test --release --locked sample_sewn_panels -- --ignored --nocapture
 * His scalp, beard and brows keep 10,000 strands with six pieces from near by and 3,600 with five from afar, each wider by as much as it stands for. The down on the body goes.
 * The rims of his lids, the white and the iris stay, and from near by the clear front of the eye as well. Without them the eyes look dark.
 * A coat is drawn in under its girdle, which the solver does for the full model. Every corner of a shirt or a coat carries the share that belongs to a sleeve (`"binding": "sewn"`), so that the skirt beside the hand hangs from the hips.
+* A mantle hangs from the shoulders without the single hairs of its fur. The left arm below it is left out, because nothing would keep it from coming through.
 * He neither blinks nor chews, and he has no wounds.
 
 [How many of them fit](../../docs/production/more-people.md#how-many-fit) into one picture.

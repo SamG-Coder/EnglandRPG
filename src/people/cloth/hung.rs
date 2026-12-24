@@ -74,9 +74,9 @@ const BEYOND: f32 = 0.2;
 /// A padded sleeve with its buttons and the lining of a mantle stand so far off
 /// the bare arm, and the mantle can lag so far behind an arm that lifts it, in
 /// metres.
-const MANTLE: [f32; 2] = [0.028, 0.35];
+const MANTLE: [f32; 2] = [0.034, 0.35];
 /// From the wrist to the finger tips, as a share of the way to the palm.
-const FINGERS: f32 = 2.1;
+const FINGERS: f32 = 2.3;
 /// Speed that remains along a surface that the cloth touches.
 const SLIP: f32 = 0.5;
 /// Share of its error that each thread around the garment gives up at once.
@@ -1583,6 +1583,8 @@ impl Hung {
                 let radius =
                     Lane::all(r.radius[0]) + Lane::all(r.radius[1] - r.radius[0]) * along.min(one);
                 let [lining, lag] = MANTLE.map(Lane::all);
+                // A hood lies close over the mantle at the shoulder.
+                let lining = if k % 3 == 0 { lining * along } else { lining };
                 let (radius, far, behind) = if covered {
                     (radius + lining, Lane::all(FAR), lag)
                 } else {
