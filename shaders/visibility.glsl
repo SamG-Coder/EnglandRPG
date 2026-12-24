@@ -170,12 +170,12 @@ vec3 pondNormal(Hit h,Vertex a,Vertex b,Vertex c,vec3 n,vec3 ng,vec3 d) {
 #endif
     float column=bedDepth(dot(h.b,vec3(a.n.w,b.n.w,c.n.w)));
     float amplitude=mix(.12,1.,smoothstep(.0,.19,column));
-    steep*=amplitude;
+    vec2 lean=steep*(amplitude*n.z);
     if(fixedSun==0u && frame.ripples.x!=0u) {
         vec3 local=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;
-        steep-=waterSlopes((objects[h.objectID].current*vec4(local,1.)).xy);
+        lean-=n.z*waterSlopes((objects[h.objectID].current*vec4(local,1.)).xy);
     }
-    vec3 w=normalize(n+vec3(steep*n.z,0.));
+    vec3 w=normalize(n+vec3(lean,0.));
     // Do not reflect across the wrong side of the actual interface.
     float clear=dot(reflect(d,w),ng);
     return normalize(mix(ng,w,smoothstep(.0,.06,clear)));
