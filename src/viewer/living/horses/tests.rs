@@ -298,7 +298,7 @@ fn he_is_tied_to_a_ring_and_stays_there() {
     it.draw(0.);
     let bay = Kept::of("bay").unwrap();
     (it.living.parish).leaves(bay, [before + Vec2::Y * 0.4, -Vec2::Y], None, false);
-    let stands = it.living.parish.stands(bay);
+    let stands = it.living.parish.stands(bay).unwrap();
     (it.living.systems.horses.all[0].put(0, stands, &it.floor)).unwrap();
     it.draw(0.01);
     looks(&mut it, Vec2::new(1., -0.3));
@@ -581,4 +581,80 @@ fn he_saddles_a_horse_that_he_may_take() {
     assert!(it.living.parish.now.since(before) > 590.);
     assert!(it.living.parish.left["brown"].saddled);
     assert_eq!(it.living.hint(), "X   Get on the brown mare");
+}
+
+#[test]
+fn between_the_houses_of_york_she_only_walks() {
+    for hz in [30., 144.] {
+        let mut it = mounted(hz);
+        it.living.systems.place = Place::York;
+        it.living.parish.arrives(Place::York);
+        it.living.parish.left.get_mut("brown").unwrap().place = Place::York;
+        // She is his own, so that nobody misses her.
+        let brown = crate::parish::Thing::new("brown");
+        it.living.parish.man.beasts.push(brown);
+        looks(&mut it, Vec2::new(0.6, 0.8));
+        holds(&mut it, K::KeyW, true);
+        let said = |it: &Stage| it.living.cue().map(|(line, _)| line);
+        let slow = Some("Between the houses you ride at a walk");
+        goes(&mut it, hz, 3.);
+        assert_ne!(said(&it), slow);
+        holds(&mut it, K::ShiftLeft, true);
+        let seen = goes(&mut it, hz, 4.);
+        assert!((1.4..1.6).contains(&seen.fast), "{hz} {seen:?}");
+        assert_eq!(said(&it), slow);
+        // On the road before the gate she trots, and no more than that.
+        let mut most: f32 = 0.;
+        while horse(&it).at().dot(Vec2::new(0.6, 0.8)) < 34. {
+            most = most.max(goes(&mut it, hz, 0.5).fast);
+        }
+        assert!((2.9..3.3).contains(&most), "{hz} {most}");
+    }
+}
+
+#[test]
+fn there_is_a_rail_outside_the_bar_and_only_there() {
+    let floor = || Footing::level([Vec2::splat(-30.), Vec2::splat(60.)], Vec2::ZERO).unwrap();
+    assert!(Rail::at(Place::Wharram, &mut floor()).is_none());
+    let mut york = floor();
+    let rail = Rail::at(Place::York, &mut york).unwrap();
+    let middle = rail.pose.w_axis.truncate();
+    assert!(!york.clear(middle.truncate()));
+    for ring in rail.rings {
+        assert!((0.9..1.1).contains(&(ring.z - middle.z)));
+        assert!(ring.truncate().distance(middle.truncate()) < 0.2);
+    }
+    // A horse on each side of it has room, and so has the road.
+    let along = (rail.rings[1] - rail.rings[0]).truncate().normalize();
+    for side in [-1., 1.] {
+        let stands = middle.truncate() + side * 1.35 * along.perp();
+        assert!(york.clear(stands), "{stands}");
+    }
+}
+
+#[test]
+fn she_never_goes_through_people() {
+    for (hz, fast) in [(30., false), (60., true), (144., true)] {
+        let mut it = mounted(hz);
+        let errand = crate::parish::Errand {
+            to: [5., 13.],
+            near: 1.,
+            pace: 1.25,
+            post: None,
+        };
+        it.living.parish.errands.insert("nicholas".into(), errand);
+        let stands = [Vec2::new(5., 12.), Vec2::Y];
+        it.living.systems.folk.bring("nicholas", stands);
+        looks(&mut it, Vec2::Y);
+        holds(&mut it, K::KeyW, true);
+        holds(&mut it, K::ShiftLeft, fast);
+        let mut near = f32::MAX;
+        for _ in 0..(12. * hz) as u32 {
+            it.draw(1. / hz);
+            let her = body(horse(&it).at(), horse(&it).strider.bearing());
+            near = near.min(her.distance(it.at(1)));
+        }
+        println!("{hz} {fast} {near} {} {}", horse(&it).at(), it.at(1));
+        assert!((0.15..6.).contains(&near), "{hz} {fast} {near}");
+    }
 }

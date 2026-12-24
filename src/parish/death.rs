@@ -227,7 +227,7 @@ impl Parish {
     pub fn is_accused(&self) -> bool {
         let sure =
             |(who, it): (&String, &Known)| it.is_sure() && !self.is_dead(who) && !close(who, HIM);
-        let known = |it: &Deed| it.known.iter().any(sure);
+        let known = |it: &Deed| self.is_in_village() && it.known.iter().any(sure);
         (self.deeds.iter()).any(|it| it.what == What::Killed && it.is_open() && known(it))
     }
 

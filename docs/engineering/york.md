@@ -33,7 +33,9 @@ Houses that he can stand before are all different and lie in the scene once. The
 
 `site.place` in the scene names the place, and `place` in the saved state says where he is ([place.rs](../../src/parish/place.rs)). Without either it is Wharram. When a scene of another place opens, what lies about in the old one is laid aside until he comes back, and he begins where the scene begins.
 
-Systems that know places in the village rest in York: the people with their days, trades, service, law, horses, herbs, labour, wood, the watch and punishments. Fights, hours, weather, waiting, clothes, the torch, food, his pack and things on the ground work as they do at home, though there is no bed, seat or hearth yet (`ANYWHERE` in [living.rs](../../src/viewer/living.rs)). Whoever writes people for the city begins there.
+The [road to Wharram](people/horse.md#the-road-to-york) arrives before the bar, and it leaves at the hurdle on the other end of the same road. The horse that he comes with is there, and a rail to tie her up.
+
+Systems that know places in the village rest in York: the people with their days, trades, service, law, herbs, labour, wood, the watch and punishments. Fights, hours, weather, waiting, clothes, the torch, food, his pack and things on the ground work as they do at home, though there is no bed, seat or hearth yet (`ANYWHERE` in [living.rs](../../src/viewer/living.rs)). Whoever writes people for the city begins there.
 
 ## What closes the streets
 

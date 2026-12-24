@@ -32,6 +32,7 @@ mod player_review;
 pub(crate) mod preferences;
 pub(crate) mod priority;
 mod review;
+mod road;
 mod understudy;
 mod village_review;
 mod work;
@@ -44,6 +45,7 @@ use experiment::Experiment;
 pub(crate) use input::turn;
 use input::{Act, Input, wheel_fov};
 use pacing::Pacing;
+use road::{Card, Given, Journey};
 pub(super) use review::PAUSE_FRAMES;
 pub(super) use village_review::VILLAGE_FRAMES;
 
@@ -221,19 +223,27 @@ fn look(r: &mut Renderer, dx: f32, dy: f32) {
         r.samples = 0;
     }
 }
+/// Where the village is kept that he plays, or that a review only reads.
+pub(crate) fn saved_in(o: &Options) -> Option<std::path::PathBuf> {
+    // A review neither reads nor writes what somebody has played.
+    let played = o.smoke == 0 && o.review_live.is_none();
+    let folder = played.then(|| preferences::folder().ok()).flatten();
+    o.state.clone().or(folder.map(|dir| dir.join("parish.json")))
+}
+
 impl Live {
-    fn create(
+    /// The window and the card for the first scene.
+    fn prepare(
         el: &ActiveEventLoop,
         o: &Options,
-        source: Scene,
-        given: Option<Window>,
-    ) -> Result<Self> {
-        let scene = &source;
+        scene: &Scene,
+        given: &mut Given,
+    ) -> Result<Card> {
         let interactive = o.smoke == 0;
-        let pacing = Pacing::new(o);
+        let reviewing = o.review_live.is_some();
         let mut pause = pause::Pause::new(o, scene.site.is_some());
         let video = pause.active;
-        let initial = if interactive && !pacing.reviewing() && !video.fullscreen {
+        let initial = if interactive && !reviewing && !video.fullscreen {
             pause::window_size(video, el.primary_monitor().as_ref())
         } else {
             PhysicalSize::new(video.width, video.height)
@@ -243,37 +253,68 @@ impl Live {
         let mut look = Window::default_attributes()
             .with_title("EnglandRPG")
             .with_inner_size(initial);
-        if interactive && !pacing.reviewing() && o.restore_display {
+        if interactive && !reviewing && o.restore_display {
             look = place::open(look, el);
         }
-        let window = given.map_or_else(
-            || {
+        if given.window.is_none() {
+            given.window = Some(
                 el.create_window(
                     look.with_visible(false)
                         .with_fullscreen(video.fullscreen.then_some(Fullscreen::Borderless(None)))
-                        .with_active(interactive && !pacing.reviewing()),
-                )
-            },
-            Ok,
-        )?;
+                        .with_active(interactive && !reviewing),
+                )?,
+            );
+        }
+        let window = given.window.as_ref().context("a window")?;
         crate::load_mark("window");
-        let g = Gpu::new(Some(&window), o.validate, &o.adapter)?;
+        let g = Gpu::new(Some(window), o.validate, &o.adapter)?;
         crate::load_mark("Vulkan device");
         pause.start_presentation(Chain::capabilities(&g), o)?;
         let video = pause.active;
         let size = window.inner_size();
-        let mut chain = Chain::new(
+        let chain = Chain::new(
             &g,
             size.width,
             size.height,
             interactive,
             video.nvidia.presentation,
         )?;
+        Ok(Card {
+            chain,
+            g,
+            pause,
+            settings: o.settings,
+        })
+    }
+
+    /// What is given stays there until all of it works, so that he can go on
+    /// somewhere else if this scene cannot be shown.
+    fn create(
+        el: &ActiveEventLoop,
+        o: &Options,
+        source: Scene,
+        given: &mut Given,
+    ) -> Result<Self> {
+        let scene = &source;
+        let interactive = o.smoke == 0;
+        let pacing = Pacing::new(o);
+        let first = given.card.is_none();
+        if first {
+            given.card = Some(Self::prepare(el, o, scene, given)?);
+        }
+        let window = given.window.as_ref().context("a window")?;
+        let Card {
+            chain,
+            g,
+            pause,
+            settings,
+        } = given.card.as_mut().context("a card")?;
+        let video = pause.active;
         chain.set_output([video.width, video.height])?;
         let [width, height] = chain.output();
-        let mut settings = o.settings;
+        let mut settings = *settings;
         settings.dlss = video.upscaler.mode(video.nvidia.reconstruction);
-        let mut renderer = Renderer::new(&g, scene, width, height, settings)?;
+        let mut renderer = Renderer::new(g, scene, width, height, settings)?;
         renderer.settings.bgra = chain.bgra;
         println!("Display  {width} × {height}  {}", renderer.mode().label());
         let mut footing = Footing::new(scene);
@@ -382,18 +423,22 @@ impl Live {
                     "--live needs the Village or another place of the game"
                 );
                 let names = cast.men.iter().map(|m| m.who.clone()).collect();
-                // A review neither reads nor writes what somebody has played.
                 let played = interactive && !pacing.reviewing();
-                let folder = played.then(|| preferences::folder().ok()).flatten();
-                let file = folder.map(|dir| dir.join("parish.json"));
-                let file = o.state.clone().or(file);
+                let file = saved_in(o);
                 if let Some(file) = file.as_deref().filter(|_| played) {
                     let free = crate::parish::hold(file)?;
                     ensure!(free, "{} is being played in another window", file.display());
                 }
-                let mut living = living::Living::new(names, &scene.worn_by(0), file)?;
+                let items = scene.worn_by(0);
+                let mut living = match given.parish.take() {
+                    Some(parish) => living::Living::comes(parish, names, &items, file)?,
+                    None => living::Living::new(names, &items, file)?,
+                };
                 if !played {
                     living.keep_file();
+                }
+                if o.bench.is_none() && !pacing.reviewing() {
+                    living.may_reach(o.reaches());
                 }
                 if let Some(hour) = o.hour {
                     living.go_on_to(hour);
@@ -443,13 +488,14 @@ impl Live {
         if o.passes {
             renderer.q.enable_probes()?;
         }
+        let card = given.card.take().context("a card")?;
         Ok(Self {
             audio,
             renderer,
-            chain,
-            pause,
+            chain: card.chain,
+            pause: card.pause,
             input,
-            window,
+            window: given.window.take().context("a window")?,
             grounded: (o.grounded
                 || o.walk
                 || o.third_person
@@ -468,9 +514,14 @@ impl Live {
             pacing,
             frames: 0,
             timing: Vec::new(),
-            dirty: false,
+            // The window can have changed while he was on the road.
+            dirty: !first,
             help: false,
-            cue: if scene.site.is_some() && o.smoke == 0 && o.check_generation.is_none() {
+            cue: if first
+                && scene.site.is_some()
+                && o.smoke == 0
+                && o.check_generation.is_none()
+            {
                 (
                     "Click to look       WASD   Walk       Shift   Run       Esc   Menu",
                     5.,
@@ -1200,13 +1251,18 @@ pub(crate) struct App {
     o: Options,
     scene: Option<Scene>,
     pub err: Option<anyhow::Error>,
-    /// The window of the start menu, if he comes from there.
-    window: Option<Window>,
+    given: Given,
+    /// He is on the road from one place to another.
+    journey: Option<Journey>,
 }
 impl ApplicationHandler for App {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if let Some(scene) = self.scene.take() {
-            match Live::create(el, &self.o, scene, self.window.take()) {
+            match Live::create(el, &self.o, scene, &mut self.given) {
+                Ok(live) if self.o.smoke_village.is_some() && live.living.is_some() => {
+                    self.err = live.check_living(el, &mut self.o).err();
+                    el.exit();
+                }
                 Ok(mut live) if self.o.smoke > 0 => {
                     self.err = live.run_smoke(&self.o).err();
                     el.exit();
@@ -1243,6 +1299,9 @@ impl ApplicationHandler for App {
         }
     }
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        if self.journey.is_some() && event == WindowEvent::CloseRequested {
+            el.exit();
+        }
         let Some(l) = self.live.as_mut() else { return };
         match event {
             WindowEvent::CloseRequested => el.exit(),
@@ -1371,12 +1430,15 @@ impl ApplicationHandler for App {
         }
     }
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
-        if !el.exiting()
-            && let Some(l) = &mut self.live
-            && let Err(error) = l.schedule(el, &self.o)
-        {
-            self.err = Some(error);
-            el.exit();
+        if !el.exiting() {
+            let went = match &mut self.live {
+                Some(l) => l.schedule(el, &self.o),
+                None => Ok(()),
+            };
+            if let Err(error) = went.and_then(|()| self.sees_to_the_road(el)) {
+                self.err = Some(error);
+                el.exit();
+            }
         }
         // The Windows loop can enter its message wait once more after
         // AboutToWait requests exit. Do not sleep with no future wake.
@@ -1385,6 +1447,9 @@ impl ApplicationHandler for App {
         }
     }
     fn exiting(&mut self, _: &ActiveEventLoop) {
+        if self.journey.is_some() {
+            self.ends_on_the_road();
+        }
         if let Some(l) = &mut self.live {
             if l.input.captured {
                 l.mouse_look(false);
@@ -1423,7 +1488,11 @@ impl App {
             o,
             scene: Some(scene),
             err: None,
-            window,
+            given: Given {
+                window,
+                ..Given::default()
+            },
+            journey: None,
         }
     }
 }
@@ -1434,10 +1503,7 @@ pub fn run(o: Options, scene: Scene) -> Result<()> {
     #[cfg(streamline)]
     crate::nvidia::presentation::listen(&mut builder);
     builder.build()?.run_app(&mut app)?;
-    if let Some(e) = app.err {
-        return Err(e);
-    }
-    Ok(())
+    app.err.take().map_or(Ok(()), Err)
 }
 
 #[cfg(test)]

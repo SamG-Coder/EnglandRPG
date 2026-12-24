@@ -182,10 +182,14 @@ impl Live {
         self.restart_duel(self.home)
     }
 
-    /// Back to the last morning, for whoever has lost his head.
-    fn go_back(&mut self) -> Result<()> {
+    /// Back to the last morning, for whoever has lost his head. He can have
+    /// been in another place then.
+    pub(super) fn go_back(&mut self) -> Result<()> {
         let living = self.living.as_mut().context("nobody lives here")?;
         living.goes_back();
+        if living.asks_way().is_some() {
+            return Ok(());
+        }
         let floor = self.footing.as_ref().context("no ground")?;
         let place = living.stands(floor);
         if self.restart_duel(place).is_err() {

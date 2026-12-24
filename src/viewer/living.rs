@@ -38,6 +38,7 @@ mod objects;
 mod pack;
 mod rest;
 pub(super) mod review;
+mod road;
 mod service;
 mod skills;
 mod torch;
@@ -315,9 +316,9 @@ struct Systems {
     doom: doom::Doom,
 }
 
-/// The systems that need nothing but him and the ground, by their numbers in
-/// `Systems::all`. The others know their places in the village.
-const ANYWHERE: [usize; 9] = [1, 2, 3, 4, 5, 6, 7, 8, 10];
+/// The systems that need nothing but him, his horse and the ground, by their
+/// numbers in `Systems::all`. The others know their places in the village.
+const ANYWHERE: [usize; 10] = [1, 2, 3, 4, 5, 6, 7, 8, 10, 14];
 
 fn works_at<S>(place: Place, all: [S; 20]) -> impl Iterator<Item = (usize, S)> {
     let here = move |who| place == Place::Wharram || ANYWHERE.contains(&who);
@@ -415,6 +416,8 @@ pub(super) struct Living {
     stood: Option<scene::Camera>,
     /// Where the scene begins.
     start: Option<scene::Camera>,
+    /// The roads that leave this place.
+    ways: road::Ways,
 }
 
 /// The one he means: near enough, and nearest to the middle of his view.
@@ -476,7 +479,27 @@ impl Living {
             Parish::load(path, &kinds).with_context(what)
         });
         let parish = saved.transpose()?.flatten();
-        let mut parish = parish.unwrap_or_else(|| Parish::begin(&kinds, items));
+        let parish = parish.unwrap_or_else(|| Parish::begin(&kinds, items));
+        Ok(Self::with(parish, cast, items, file, kinds))
+    }
+
+    /// He comes from another place, and everything is as he brings it.
+    pub fn comes(
+        parish: Parish,
+        cast: Vec<String>,
+        items: &[String],
+        file: Option<PathBuf>,
+    ) -> Result<Self> {
+        Ok(Self::with(parish, cast, items, file, Kinds::read()?))
+    }
+
+    fn with(
+        mut parish: Parish,
+        cast: Vec<String>,
+        items: &[String],
+        file: Option<PathBuf>,
+        kinds: Kinds,
+    ) -> Self {
         if parish.morning.is_none() {
             parish.dawns();
             // It is too late already, and he goes back to the first one.
@@ -506,9 +529,16 @@ impl Living {
             lens: None,
             stood: None,
             start: None,
+            ways: road::Ways::default(),
         };
+        it.systems.place = it.parish.goes_on_in();
         it.comes_to();
-        Ok(it)
+        it
+    }
+
+    /// The places that this start can show besides this one.
+    pub fn may_reach(&mut self, places: Vec<Place>) {
+        self.ways.open = places;
     }
 
     /// He lay on the ground when it was saved. What he was waiting for there has
@@ -553,10 +583,11 @@ impl Living {
         }
         let walks: Vec<_> = scene.men().iter().map(|a| a.walk.clone()).collect();
         self.systems.pack.walks.clone_from(&walks);
-        if self.systems.place != Place::Wharram {
+        let place = self.systems.place;
+        self.systems.horses.settle(scene, herd, place, floor)?;
+        if place != Place::Wharram {
             return Ok(());
         }
-        self.systems.horses.settle(scene, herd, floor)?;
         self.systems.doom.settle(walks.clone(), floor);
         self.systems.labour.settle(walks.clone(), floor);
         self.systems.wood.settle(walks.first().cloned(), floor);
@@ -626,6 +657,9 @@ impl Living {
                 self.passage = None;
             }
         }
+        if self.ways.goes_on(dt) {
+            (self.passed, left) = (0., 0.);
+        }
         self.parish.pass(self.passed, asleep);
         self.dawned |= dawn.since(self.parish.now) <= 0.;
         left
@@ -649,12 +683,12 @@ impl Living {
 
     /// He does nothing until the picture is light again.
     pub fn still(&self) -> bool {
-        self.passage.is_some_and(|it| it.age < FADE + DARK)
+        self.passage.is_some_and(|it| it.age < FADE + DARK) || self.ways.dark() >= 1.
     }
 
     /// Time goes by in the dark, and then it is quiet too.
     pub fn quiet(&self) -> f32 {
-        self.passage.map_or(0., Passage::dark)
+        self.passage.map_or(0., Passage::dark).max(self.ways.dark())
     }
 
     pub fn dark(&self) -> f32 {
@@ -674,8 +708,11 @@ impl Living {
         };
     }
 
-    /// The day and the hour that come after the dark.
+    /// The day and the hour that come after the dark, or where he goes.
     pub fn line(&self) -> Option<(&'static str, f32)> {
+        if let Some(line) = self.ways.line() {
+            return Some(line);
+        }
         let it = self.passage.filter(|it| !it.line.is_empty())?;
         let alpha = ((it.age - JUMP) / 0.3).min((FADE + DARK - it.age) / 0.3);
         (alpha > 0.).then_some((it.line, alpha.min(1.)))
@@ -687,7 +724,7 @@ impl Living {
     }
 
     pub fn press(&mut self, k: K, around: Around) -> bool {
-        if self.passage.is_some() {
+        if self.passage.is_some() || self.ways.trip.is_some() {
             return k == K::KeyX || Self::takes(k);
         }
         self.answer(k, around).unwrap_or_else(|reason| {
@@ -750,6 +787,7 @@ impl Living {
         for (_, system) in self.systems.all_mut() {
             system.advance(&mut now, frames)?;
         }
+        self.ways.advance(&mut now);
         if let Some(bout) = now.bout.as_ref().filter(|_| self.systems.horses.up() > 0.) {
             self.systems.hands.astride(bout);
         }
@@ -775,7 +813,7 @@ impl Living {
         let wait = answered && !self.keeps_him() && !asks;
         self.before = choose(&view, offers.into_iter()).filter(|(_, offer)| {
             let feet = (offer.at - view.eye).truncate().length() < FEET;
-            self.passage.is_none() && !(wait && feet)
+            self.passage.is_none() && self.ways.trip.is_none() && !(wait && feet)
         });
         // Whatever X does on a seat, he can get up, and at his work he can let
         // go of it.
@@ -993,6 +1031,16 @@ impl Living {
 
     /// Nothing of it has happened yet. It is the last morning again.
     pub fn goes_back(&mut self) {
+        let morning = self.parish.morning.as_ref();
+        if let Some(there) = morning.map(|it| it.place)
+            && there != self.systems.place
+            && self.ways.open.contains(&there)
+        {
+            let mut parish = self.parish.clone();
+            parish.goes_back();
+            self.ways.wake(parish);
+            return;
+        }
         self.parish.goes_back();
         self.parish.arrives(self.systems.place);
         (self.before, self.cue, self.passage, self.moved) = Default::default();
@@ -1009,7 +1057,8 @@ impl Living {
     }
 
     pub fn save(&self) -> Result<()> {
-        (self.file.as_deref()).map_or(Ok(()), |path| self.parish.save(path))
+        let parish = self.ways.wakes().unwrap_or(&self.parish);
+        (self.file.as_deref()).map_or(Ok(()), |path| parish.save(path))
     }
 
     /// Saves it while the game goes on. If that does not work he hears of it,

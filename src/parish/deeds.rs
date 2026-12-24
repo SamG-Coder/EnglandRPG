@@ -340,7 +340,7 @@ impl Parish {
     /// gives away his own household.
     pub fn is_hunted(&self) -> bool {
         let lives = |(who, it): (&String, &Known)| it.who && !self.is_dead(who) && !close(who, HIM);
-        let known = |it: &Deed| it.known.iter().any(lives);
+        let known = |it: &Deed| self.is_in_village() && it.known.iter().any(lives);
         (self.deeds.iter()).any(|it| it.what == What::Killed && it.is_open() && known(it))
     }
 

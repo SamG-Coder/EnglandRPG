@@ -39,7 +39,7 @@ pub enum Record {
     Reference,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Sequence {
     pub output: Option<PathBuf>,
     pub path: Option<PathBuf>,

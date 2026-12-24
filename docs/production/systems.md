@@ -165,7 +165,7 @@ As of 24 December 2026. What stands in the second column can be played with `--l
 | Herbs | [Yarrow, waybread, mugwort, elderberries and sloes](../history/herbs.md) grow where they would. He picks them, asks his neighbours what they are, dries bunches on a rail at home and sells them to the carter, who takes them to market | More plants, salve and drink, the needs of neighbours |
 | Trades | [Service with the smith or the constable](../history/trades.md): charcoal, bellows and the long hammer by day, two rounds with lantern and staff at night, pay and three ranks | Threshing |
 | Yard | [Le Stable](../engineering/holding/stable.md) at the south of the lane with cottage, stable, yard, close and a cart under a shelter, if the cast names it | Doors, a gate and a cart that move |
-| Horse | [Three ponies](../engineering/people/horse.md) that stand, breathe and listen, by day outside and at night in their stalls. A mare for sale, with saddle and bridle. He leads them by the halter, ties them up, and rides one that has a saddle on | Falling off, feeding |
+| Horse | [Three ponies](../engineering/people/horse.md) that stand, breathe and listen, by day outside and at night in their stalls. A mare for sale, with saddle and bridle. He leads them by the halter, ties them up, and rides one that has a saddle on, also on [the road to York](../engineering/people/horse.md#the-road-to-york) and back | Falling off, feeding |
 | Start menu | [Continue, new game, load, settings](../running.md#start-menu) in the window of the game, and the way back from the village | Pictures of saved games, deleting them |
 | Whole | | Not begun |
 
