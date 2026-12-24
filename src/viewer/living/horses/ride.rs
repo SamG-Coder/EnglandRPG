@@ -681,6 +681,7 @@ impl Horses {
             .joint(crate::people::joint::WAIST)
             .point(bout.duel.belt());
         ride.sword.step(belt, turn, now.dt);
-        bout.astride(him, turn * ride.sword.way, ride.glides());
+        let hangs = (turn * ride.sword.way, ride.glides());
+        bout.astride(him, hangs, now.dt);
     }
 }

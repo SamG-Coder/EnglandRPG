@@ -364,14 +364,14 @@ fn mounted(hz: f32) -> Stage {
     it.draw(0.01);
     assert_eq!(it.living.hint(), "X   Get on John Carter's brown mare");
     assert!(it.press(K::KeyX));
-    let mut last = 0.;
+    let (mut last, mut way) = (0., None);
     for _ in 0..(9. * hz) as u32 {
         it.draw(1. / hz);
         // Whoever gets on goes up without a leap, and so does the lens.
         let seen = it.living.up();
         assert!(seen - last < 1.8 / hz / 2. + 1e-3, "{hz} {last} {seen}");
         last = seen;
-        hangs(&it);
+        hangs(&it, &mut way, hz);
     }
     assert_eq!(last, 1., "{hz}");
     assert!(it.living.keeps_him());
@@ -392,15 +392,18 @@ fn sits(it: &Stage) {
 }
 
 /// His sword is in what holds it, and both hang down at his left side.
-fn hangs(it: &Stage) {
+/// He turns it no faster than somebody turns it who gets on or off.
+fn hangs(it: &Stage, before: &mut Option<Vec3>, hz: f32) {
     let at = it.living.systems.hands.hangs().unwrap();
     assert!(it.bout.sheath() == Some(at));
     let waist = it.frames[0].joint(crate::people::joint::WAIST);
     let way = waist.then(at).rotation * Vec3::Z;
-    assert!(way.z < -0.5, "{way}");
     let left = Vec2::from_angle(horse(it).strider.bearing());
     let far = (waist.then(at).offset - waist.point(Vec3::Z)).truncate();
     assert!(it.living.up() < 0.5 || far.dot(left) > 0.05, "{far}");
+    let turns = before.map_or(0., |before| before.angle_between(way) * hz);
+    assert!(way.z < -0.35 && turns < 12., "{hz} {way} {turns}");
+    *before = Some(way);
 }
 
 #[test]
@@ -429,7 +432,7 @@ fn he_gets_on_a_horse_rides_and_gets_off() {
         let seen = goes(&mut it, hz, 3.);
         assert!((4.8..5.3).contains(&seen.fast), "{hz} {seen:?}");
         sits(&it);
-        hangs(&it);
+        hangs(&it, &mut None, hz);
         way.push(horse(&it).at());
         // She comes to a stand by herself, and sooner if he wants her to.
         holds(&mut it, K::KeyW, false);
@@ -449,9 +452,10 @@ fn he_gets_on_a_horse_rides_and_gets_off() {
         assert_eq!(it.living.parish.deeds.len(), 1);
 
         assert!(it.press(K::KeyX));
-        for _ in 0..35 {
-            goes(&mut it, hz, 0.1);
-            hangs(&it);
+        let mut way = None;
+        for _ in 0..(3.5 * hz) as u32 {
+            it.draw(1. / hz);
+            hangs(&it, &mut way, hz);
         }
         assert!(it.living.systems.horses.ride.is_none() && !it.living.keeps_him());
         assert!(it.living.parish.mounted.is_none());

@@ -312,10 +312,10 @@ impl Bout {
     }
 
     /// He sits on a horse after the last step, and what is at his side hangs
-    /// that way there.
-    pub fn astride(&mut self, frame: &Frame, way: Vec3, share: f32) {
+    /// that way there as far as the share says.
+    pub fn astride(&mut self, frame: &Frame, hangs: (Vec3, f32), dt: f32) {
         if let Some(shown) = &mut self.shown {
-            (self.duel).astride(&mut shown.moment, frame, way, share);
+            (self.duel).astride(&mut shown.moment, frame, hangs, dt);
         }
     }
 
