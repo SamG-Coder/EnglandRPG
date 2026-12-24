@@ -138,6 +138,10 @@ class City:
     def stand(self, h, origin, along, mesh):
         mesh.join(h.mesh.placed(origin, along))
         self.roofed(h.tiles, origin, along)
+        self.lived_in(h, origin, along)
+
+    def lived_in(self, h, origin, along):
+        """The rooms behind its windows, and the smoke of its hearth."""
         a = kit.unit(np.asarray(along, float)[:2])
         turn = np.array([[a[0], -a[1], 0.], [a[1], a[0], 0.], [0., 0., 1.]])
         for at, n, half, tall in h.rooms:
@@ -380,8 +384,10 @@ class City:
                 ring += [[(r-.52)*np.cos(t), (r-.52)*np.sin(t), head+.004] for t in q[::-1]]
                 kit.flat(mesh, o+np.array(ring), kit.paint(tone, rng, 1, .07, .012)[0], 'limestone')
         kit.boxes(mesh, [o+UP*.98], [.34, .34, .32], tone, rng, bevel=.05)
-        kit.beams(mesh, [o+UP*1.28], [o+UP*4.1], .27, .27, tone, rng, up=[.6, .8, 0.], cuts=4,
-                  edge=.06, wander=.001, kind='limestone', taper=.72)
+        kit.beams(mesh, [o+UP*1.28, o+UP*2.915], [o+UP*2.905, o+UP*4.1], [.27, .235], [.27, .235],
+                  kit.paint(tone, rng, 2, .07, .015), rng, up=[.6, .8, 0.], cuts=24, edge=[.052, .046], wander=.0007,
+                  kind='limestone', taper=.85, hewn=.0035)
+        kit.rods(mesh, [o+UP*2.895], [o+UP*2.925], .104, stone.MORTAR*.8, 'lime_mortar', 12, .9)
         kit.boxes(mesh, [o+UP*4.17], [.19, .19, .07], tone, rng, bevel=.03)
         kit.boxes(mesh, [o+UP*4.62, o+UP*4.68], [[.07, .06, .4], [.30, .055, .065]], tone, rng,
                   np.stack([np.append(plan.ALONG, 0.), np.append(plan.OUT, 0.), UP], 1), .02)
@@ -601,12 +607,13 @@ class City:
                         jetty=0. if rng.random() < .5 else .4, fine=False, trade=False,
                         louvre=rng.random() < .25)
         wear = .42 if rng.random() < .5 else .14
-        for count, courses, x, y, z, yaw in h.tiles:
+        for count, courses, x, y, z, yaw, *sooty in h.tiles:
             strip = self.stock.get(f"Tiles {'old' if wear > .3 else 'red'} {count} by {courses} 0")
-            strip = strip or house.tiling(count, courses, rng, wear)
+            if any(sooty) or not strip:
+                strip = house.tiling(count, courses, rng, wear, sooty=any(sooty))
             h.mesh.join(strip.placed((x, y, z), (np.cos(yaw), np.sin(yaw))))
         self.prototype(f'House {k:02}', lambda: h.mesh)
-        return wide, h.deep
+        return wide, h.deep, h
 
     def beyond(self):
         """The rest of the city as roofs, in rows like the streets we know."""
@@ -633,7 +640,7 @@ class City:
             s = -420.+rng.uniform(0., 8.)
             while s < 420.:
                 kind = int(rng.integers(len(kinds)))
-                w, deep = kinds[kind]
+                w, deep, h = kinds[kind]
                 off, turn = bend(s+.5*w, across)
                 c = np.array([-150., -190.])+d*(s+.5*w)+b*(across+off)
                 s += w/np.hypot(1., turn)+.12+(rng.uniform(1., 11.) if rng.random() < .2 else 0.)
@@ -651,6 +658,7 @@ class City:
                 z = float(self.ground.height(*c))-.2
                 o = c-way*.5*w-np.array([-way[1], way[0]])*.5*deep
                 self.patches[f'House {kind:02}'].append([*o, z, float(np.arctan2(way[1], way[0])), 1., 0., 0.])
+                self.lived_in(h, np.array([*o, z]), way)
                 made += 1
         print('houses beyond', made)
         # towers of other parish churches, seen over the roofs

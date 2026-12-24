@@ -43,6 +43,11 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 - **R** All fronts in the game: two storeys, sometimes three round the market and in Petergate, bays of about 3 m, eaves to the street, jetties of 0.4 to 0.56 m, a board that folds down as a counter and one that folds up as a roof. The end posts, studs and braces follow Lady Row and Newgate.
 - **R** Roofs of plain clay tiles, 10½ by 6¼ in as a statute of 1477 has them. We have the statute only from memory. London had its thatch taken off by order in 1302 (16). For York we have not found such an order, so tiles on every house in this quarter are a choice.
 - **R** Oak is left to weather and turns grey and brown. Black timbers are a fashion of the nineteenth century. Panels are white, buff, ochre and bare daub.
+- **R** Beams are squared with the axe: their edges wander by up to 2 cm, they have flat facets and drying cracks along the grain, and pegs at the joints. Panels are daub laid by hand under limewash, so they are uneven and crack along the timbers first. We have no surface of a York front from 1368 to copy.
+- **R** The foot of a front is dirty: mud thrown up from the street to about half a metre, damp in the sill, earth and straw heaped against it.
+- **R** Ridge tiles are bent, about a foot long, and lie in mortar. Tiles below a louvre are black with soot.
+- **R** By day some louvres smoke, and after dark some rooms behind open or ill-fitting shutters are lit by a fire or a rushlight. **C** which houses, and when they go to bed: each at its own time between nightfall and about half past ten, and a few are up again before dawn.
+- **C** A lantern hangs in the passage of Monk Bar from dusk to dawn.
 - **C** Which house is which. No front except Lady Row shows a house that is known, and no owner is named.
 
 ## Churches
@@ -58,12 +63,19 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 - **E** In 1368 the nave of 1291 to 1354 was roofed. It had no western towers yet: they were begun about 1432 and 1456. The transepts, the central tower and the chapter house of the thirteenth century stood. The low choir of archbishop Roger was still used. Archbishop Thoresby's new east end had been begun outside it in 1361, and its first four bays were probably done by 1373 (8). The city's own record dates the western towers a century earlier. We follow the Victoria County History.
 - **R** So from College Street he sees scaffolds, a treadwheel crane and walls at different heights. Poles, hurdles and the great wheel are after pictures of building sites of the time. How far the work was in that very year is not recorded.
 - **R** The height and the roof of the old central tower. It was taken down after its fall in 1407.
+- **R** Its roofs are of cast lead in sheets, with rolls about 65 cm apart. That is how great churches were roofed. We have not looked for the York accounts of it.
 - **E** The close had a wall 12 ft high by a licence of 1285 (8).
 - **R** The wall crosses the mouth of College Street, with a gate that is shut. **Hold** the place and form of this gate.
 
 ## The market
 
 - **E** The Thursday Market, now St Sampson's Square, was the main market of the city and had its name by about 1250. Meat, poultry, butter and cheese were sold there. In 1389 an order says that victuals have to be sold openly in the market. A new stone cross was set up in 1421 (9).
+- **E** Orders on poultry and wild fowl for this market begin late in the fourteenth century, and in 1389 the prices of game were fixed. The market had keepers in the same years (9).
+- **E** Named only later, so shown with less certainty: butter, cheese and eggs in an order of 1500, country cloth in 1492, bakers near the cross in 1554, and salt, oatmeal, herbs, vegetables, hemp and candles in an order of 1519 (9).
+- **R** So there are boards with poultry eggs, cheese, bread, roots and herbs, cloth, candles and meat. Fruit, ale, baskets and pots are not named for this market in what we have read. They stand for what a town of this size sold somewhere.
+- **E** Fish had its own markets: sea fish on Foss Bridge and river fish at Ouse Bridge (9). So no fish is sold here.
+- **E** Pots of these years in York are Humber ware, orange to brown with a green or brown glaze on the shoulder, and still some of the lighter Brandsby ware (20, 21). The jugs and cooking pots on boards and counters follow them. **R** their exact shapes.
+- **C** What each shop in the street has on its board.
 - **R** The square is 42 by 45 m with today's corners. No old measure of it is known to us.
 - **C** The cross before that of 1421: three steps, a shaft and a small head. The stalls, and where they stand.
 
@@ -92,3 +104,5 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 17. Historic Environment Record, MYO3684. <https://her.york.gov.uk/Monument/MYO3684>
 18. Photograph by Malcolmxl5, *Monk Bar from the East*, 2023, CC BY-SA 4.0. <https://commons.wikimedia.org/wiki/File:Monk_Bar_from_the_East.jpg>
 19. Photograph by Tony Hisgett, *Monk Bar Gatehouse 1*, 2012, CC BY 2.0. <https://commons.wikimedia.org/wiki/File:Monk_Bar_Gatehouse_1_(7189156951).jpg>
+20. York Archaeological Trust, reports on pottery of 1999 and 2002 in the Archaeology Data Service. Read only as extracts.
+21. *Humber ware*. <https://en.wikipedia.org/wiki/Humber_ware>

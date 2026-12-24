@@ -20,8 +20,8 @@ The first line needs numpy, a prepared village and about a minute. It writes `yo
 | `house.py` | timber houses with jetties, braces, shutters, shops, tiles |
 | `stone.py` | walls of blocks, arches, tracery, battlements |
 | `gate.py`, `church.py` | the bar with its barbican, the churches, the Minster |
-| `street.py`, `market.py` | cobbles, grit, straw, carts, casks, stalls |
-| `grain.py` | the maps that only York has: tooled limestone, and earth without chalk |
+| `street.py`, `market.py` | cobbles, grit, straw, carts, casks, stalls and what lies on them |
+| `grain.py` | the maps that only York has: tooled limestone, brushed limewash, and earth without chalk |
 | `weather.py` | patina, rain streaks, moss, splashed mud and soot on stone |
 | `people.py` | where people can sell, buy, talk, walk and live, for `assets/life/york-places.json` |
 | `build.py` | puts all of it together and writes the scene |
@@ -37,6 +37,16 @@ Houses that he can stand before are all different and lie in the scene once. The
 The earth of the streets and fields is the village's own ground with its grass, tinted by York's clay, so rain darkens it and stands in it as it does at home. `Ground.wear` says for every cell of 0.125 m how much earth lies on the cobbles, how damp it is, and how deep a rut or gutter goes. The cobbles are laid to one level, pieces of 0.5 m out of a stock of 6 by 6 m, and the earth comes over them or not. So a patch of mud fades in stone by stone and has no edge of its own.
 
 The stones of a wall are cut one by one with worn edges. Every string course, corbel and coping registers itself as a ledge, and `weather.age` draws the streaks below it, the mud at the foot and the green above that in the place where the stone stands. A different age is one number.
+
+Timber is squared by `kit.beams` with `hewn` and `checks`: the edges wander, the faces are cut in facets and drying cracks run along them. `kit.panels` lays plaster by hand, with waves over the whole wall and cracks beside the timbers. `weather.soil` does for wood and plaster what `age` does for stone. `street.drift` is a length of earth, grit and straw, eight of them, and lies along every wall that stands in a street. What stands on trestles gets a `skirt` of earth round its foot.
+
+## Smoke, lit rooms and lanterns
+
+The scene names three things that the renderer draws by itself. None of them exists in a scene that does not have them.
+
+- `site.smokes`: louvres that smoke, each with how thick the smoke is. The eight nearest are drawn over the finished picture, before the enlargement ([smoke.glsl](../../shaders/smoke.glsl)). A plume that takes the place of another fades in with the way he walks ([smoke.rs](../../src/renderer/smoke.rs)).
+- Parts with the role `lit_room`: the far wall of the room behind a window. After dark half of them shine, each until its own hour (`lamplight` in [hearth.glsl](../../shaders/hearth.glsl)). They have no lamp of their own. What falls through the window comes from paths that meet the wall by chance, which is enough for something so dim.
+- `site.lamps` and the role `lamp_horn`: a lantern that hangs outside and burns from dusk to dawn. When it is among the four nearest flames it lights what is round it like the lantern of the watch.
 
 ## Which parts of the game work there
 
