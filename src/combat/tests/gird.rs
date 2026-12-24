@@ -1,7 +1,7 @@
 //! The sword at his side, out of the scabbard into his hand and back.
 use super::*;
 use crate::{
-    combat::hang::MOUTH,
+    combat::hang::{CHAPE, MOUTH},
     people::{joint::WAIST, sword::nearest},
 };
 
@@ -135,29 +135,40 @@ fn combat_he_draws_a_sword_and_puts_it_away() {
 }
 
 /// Standing, walking and running the sword at his side stays clear of his
-/// arm, of his legs and of the ground.
+/// left arm and leg and of the ground, from its pommel to the end of the
+/// scabbard. The second man is the shortest of those who could own one.
 #[test]
 fn combat_a_sword_at_his_side_keeps_clear_of_him() {
-    let mut stage = mannequins();
-    for make in Make::one_handed() {
-        for speed in [0., 1.4, 3.9] {
-            let (mut own, mut near, mut low) = (0f32, f32::MAX, f32::MAX);
-            let act = |duel: &mut Duel, _| duel.gird(Some(make), false);
-            goes(&mut stage, speed, 3., act, |man, t| {
-                if t < 0.1 {
-                    return;
-                }
-                let blade = Blade::at(man.shown().matrix(), make);
-                own = own.max(strokes::inside(man));
-                low = low.min(blade.tip.z);
-                near = near.min(off_him(man, [blade.base, blade.tip], 7..9));
-            });
-            println!(
-                "{} at {speed} m/s: {own:.2} m in his body, {near:.3} m from his sleeve, \
-                 {low:.2} m above the ground",
-                make.id
-            );
-            assert!(own < 0.015 && near > -0.015 && low > 0.25);
+    for stature in [0.015, -0.0654] {
+        let mut stage = shells(&[stature, -0.035]);
+        for make in Make::all() {
+            let pommel = make.ends().map(|end| end.z).fold(0., f32::min);
+            let whole = [pommel, make.steel[1] + CHAPE];
+            for speed in [0., 1.4, 3.9] {
+                let (mut own, mut near, mut low) = (0f32, [f32::MAX; 2], f32::MAX);
+                let act = |duel: &mut Duel, _| {
+                    duel.sling(true);
+                    duel.gird(Some(make), false);
+                };
+                goes(&mut stage, speed, 3., act, |man, t| {
+                    if t < 0.1 {
+                        return;
+                    }
+                    let line = whole.map(|z| man.shown().point(z * Vec3::Z));
+                    own = own.max(strokes::inside(man));
+                    low = low.min(line[1].z);
+                    let limbs = [7..9, 2..4].map(|rods| off_him(man, line, rods));
+                    near = [near[0].min(limbs[0]), near[1].min(limbs[1])];
+                });
+                println!(
+                    "{stature}, {} at {speed} m/s: {own:.2} m in his body, {:.3} m from his \
+                     sleeve, {:.3} m from his leg, {low:.3} m above the ground",
+                    make.id, near[0], near[1]
+                );
+                assert!(own < 0.015 && near[0] > -0.015 && near[1] > 0.);
+                let easy = stature > 0. && make.left.is_none();
+                assert!(low > if easy { 0.25 } else { 0.19 });
+            }
         }
     }
 }
@@ -216,8 +227,11 @@ fn combat_the_blade_goes_through_the_mouth_of_the_scabbard() {
 #[test]
 fn combat_the_scabbard_swings_with_his_steps() {
     let mut stage = mannequins();
-    let make = Make::of("forfeit").unwrap();
-    for speed in [0., 1.4, 3.9] {
+    let makes = ["forfeit", "long"].map(|kind| Make::of(kind).unwrap());
+    for (make, speed) in makes
+        .iter()
+        .flat_map(|make| [0., 1.4, 3.9].map(|at| (*make, at)))
+    {
         let (mut ends, mut near, mut low) = ([Vec3::MAX, Vec3::MIN], f32::MAX, f32::MAX);
         let act = |duel: &mut Duel, _| duel.gird(Some(make), false);
         goes(&mut stage, speed, 5., act, |man, t| {
@@ -233,11 +247,13 @@ fn combat_the_scabbard_swings_with_his_steps() {
         });
         let swings = ends[0].distance(ends[1]);
         println!(
-            "at {speed} m/s its end swings {swings:.3} m, {near:.3} m off his leg, {low:.2} m up"
+            "{} at {speed} m/s: its end swings {swings:.3} m, {near:.3} m off his leg, {low:.3} m up",
+            make.id
         );
-        assert!(near > 0. && low > 0.2);
-        let much = if speed > 0. { 0.01..0.2 } else { 0. ..0.01 };
-        assert!(much.contains(&swings));
+        assert!(near > 0. && low > if make.left.is_some() { 0.19 } else { 0.2 });
+        // The end of a longer one goes farther.
+        let much = if speed > 0. { 0.01..0.245 } else { 0. ..0.01 };
+        assert!(much.contains(&(swings / make.steel[1])));
     }
 }
 

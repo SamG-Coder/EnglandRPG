@@ -635,7 +635,7 @@ impl Duel {
             count.is_multiple_of(2) && slots.iter().zip(paths).all(all) && !drops.contains(&0),
             "incomplete sword rig"
         );
-        let makes = &Make::one_handed()[..count / 2];
+        let makes = &Make::all()[..count / 2];
         let walks: Vec<_> = scene.men().iter().map(|a| a.walk.clone()).collect();
         let mut men: Vec<_> = paths.iter().map(|_| Ok(None)).collect();
         rayon_core::scope(|scope| {
@@ -975,7 +975,7 @@ impl Duel {
             let whole = shown.unwrap_or_else(|| fighter.shown());
             let held = fighter.sword.held();
             let sword = self.flesh.sword(man, whole.matrix(), held, pose, behind);
-            for (make, parts) in Make::one_handed().iter().zip(slots.chunks(2)) {
+            for (make, parts) in Make::all().iter().zip(slots.chunks(2)) {
                 let his = std::ptr::eq(make, fighter.sword.make);
                 for i in parts {
                     pose.transforms[*i] = if his { sword } else { STOWED.matrix() };

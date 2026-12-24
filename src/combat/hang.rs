@@ -27,6 +27,9 @@ const BROAD: f32 = 0.030;
 /// Which way it hangs while he stands upright, and which way one of its edges
 /// looks. Its broad side lies against his thigh.
 const HANGS: Vec3 = Vec3::new(0.26, 0.42, -0.87);
+/// The end of a long one stays so high above his soles while he stands. It
+/// hangs flatter for that.
+const HIGH: f32 = 0.30;
 const EDGE: Vec3 = Vec3::new(-0.508, -0.706, -0.493);
 /// How the belt and its own weight bring it back there, and how his clothes
 /// slow it down, per second. Its weight swings so far below the belt.
@@ -36,7 +39,7 @@ const DEEP: f32 = 0.65;
 /// Half of its thickness, how far its end is beyond the point of the blade,
 /// and how far a loop goes below the belt, in metres.
 const THICK: f32 = 0.011;
-const CHAPE: f32 = 0.012;
+pub(super) const CHAPE: f32 = 0.012;
 const LOOP: f32 = 0.034;
 /// He was set down somewhere else if the belt has moved so far in one step.
 /// Nobody starts or stops faster than this, in metres a second for a second.
@@ -74,6 +77,14 @@ pub(super) fn belt(stature: f32) -> Vec3 {
     BELT + Vec3::Z * (0.7 * stature)
 }
 
+/// Which way it hangs from a belt so high above his soles, if its end is so
+/// far from there.
+fn hangs(belt: f32, long: f32) -> Vec3 {
+    let steep = ((belt - HIGH) / long).min(-HANGS.normalize().z);
+    let level = HANGS.truncate().normalize() * (1. - steep * steep).sqrt();
+    level.extend(-steep)
+}
+
 /// A sword whose blade goes this way through the belt.
 fn through(belt: Vec3, way: Vec3, edge: Vec3) -> Rigid {
     let edge = edge.reject_from_normalized(way).normalize();
@@ -83,10 +94,11 @@ fn through(belt: Vec3, way: Vec3, edge: Vec3) -> Rigid {
     }
 }
 
-/// How it hangs at the side of a man in the rest pose.
+/// How one with a blade so long hangs at the side of a man in the rest pose.
 #[cfg(test)]
-pub(super) fn at_rest(stature: f32) -> Rigid {
-    through(belt(stature), HANGS.normalize(), EDGE)
+pub(super) fn at_rest(stature: f32, blade: f32) -> Rigid {
+    let belt = belt(stature);
+    through(belt, hangs(belt.z, blade + CHAPE - HANDLE), EDGE)
 }
 
 #[derive(Default)]
@@ -111,9 +123,9 @@ pub(super) struct Hang {
 impl Hang {
     /// It hangs as it does while nothing moves it. Half of it goes with his
     /// hips, and its weight sees to the rest.
-    pub fn rest(&mut self, frame: &Frame, from: Vec3) {
+    pub fn rest(&mut self, frame: &Frame, from: Vec3, sword: (f32, bool)) {
         let waist = frame.joint(WAIST);
-        self.way = resting(waist, frame);
+        self.way = resting(waist, frame, hangs(from.z, self.long(sword)));
         (self.rate, self.speed) = (Vec3::ZERO, None);
         self.fix(waist, from);
     }
@@ -125,31 +137,37 @@ impl Hang {
         self.lies = [self.belt, self.way, self.edge];
     }
 
-    /// It goes on by one step. `blade` is how far the point of a sword would
-    /// be from the middle of its handle, and whether one is in it.
+    /// How far its end is from the belt.
+    fn long(&self, (blade, filled): (f32, bool)) -> f32 {
+        match (self.scabbard, filled) {
+            (true, _) => blade + CHAPE - HANDLE,
+            (_, true) => blade - HANDLE,
+            _ => LOOP,
+        }
+    }
+
+    /// It goes on by one step. `sword` is how far the point of one would be
+    /// from the middle of its handle, and whether one is in it.
     pub fn swing(
         &mut self,
         (walk, frame): (&Walk, &Frame),
         from: Vec3,
-        (blade, filled): (f32, bool),
+        sword: (f32, bool),
         floor: &Footing,
         dt: f32,
     ) {
         let waist = frame.joint(WAIST);
         let belt = waist.point(from);
         if dt <= 0. || belt.distance(self.belt) > JUMP {
-            return self.rest(frame, from);
+            return self.rest(frame, from, sword);
         }
+        let long = self.long(sword);
         let speed = (belt - self.belt) / dt;
         let push = self.speed.map_or(Vec3::ZERO, |before| before - speed);
         let push = push.clamp_length_max(SHOVE * dt) / DEEP;
-        let pull = BACK * (resting(waist, frame) - self.way) - SLOWER * self.rate;
+        let still = resting(waist, frame, hangs(from.z, long));
+        let pull = BACK * (still - self.way) - SLOWER * self.rate;
         let rate = self.rate + pull * dt + push;
-        let long = match (self.scabbard, filled) {
-            (true, _) => blade + CHAPE - HANDLE,
-            (_, true) => blade - HANDLE,
-            _ => LOOP,
-        };
         let way = clear(walk, frame, belt, (self.way + rate * dt).normalize(), long);
         let end = belt + long * way;
         let sunk = floor.ground_height(end.truncate()) + THICK - end.z;
@@ -186,9 +204,9 @@ impl Hang {
 }
 
 /// Which way it hangs in this pose while nothing moves it.
-fn resting(waist: Rigid, frame: &Frame) -> Vec3 {
+fn resting(waist: Rigid, frame: &Frame, hangs: Vec3) -> Vec3 {
     let upright = frame.facing.unwrap_or(Quat::IDENTITY);
-    (waist.rotation * HANGS + upright * HANGS).normalize()
+    (waist.rotation * hangs + upright * hangs).normalize()
 }
 
 /// His left leg holds it off.
