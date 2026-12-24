@@ -133,6 +133,11 @@ impl Hang {
         self.fix(waist, from);
     }
 
+    /// Something else has moved him, so it is at rest after the next step.
+    fn stills(&mut self) {
+        self.belt = Vec3::INFINITY;
+    }
+
     /// Where on him the belt has it now.
     fn fix(&mut self, waist: Rigid, from: Vec3) {
         (self.from, self.belt) = (from, waist.point(from));
@@ -227,18 +232,32 @@ fn clear(walk: &Walk, frame: &Frame, belt: Vec3, mut way: Vec3, long: f32) -> Ve
 }
 
 impl Duel {
+    /// A horse has the player on its back or sets him down. That does not
+    /// swing what is at his side.
+    pub(crate) fn carried(&mut self) {
+        if let Some(hang) = &mut self.fighters[0].hang {
+            hang.stills();
+        }
+    }
+
+    /// Where on him the belt has what lies like this, as his waist sees both.
+    pub(crate) fn belt_of(sheath: Rigid) -> Vec3 {
+        sheath.point(HANDLE * Vec3::Z)
+    }
+
     /// The player sits on a horse in this pose. What is at his side hangs this
     /// way, as far as the share says, and as he stood otherwise.
     pub(crate) fn astride(&self, shown: &mut Moment, frame: &Frame, way: Vec3, share: f32) {
         let man = &self.fighters[0];
-        let Some(hang) = &man.hang else {
+        let Some(hang) = man.hang.as_ref().filter(|_| share > 0.) else {
             return;
         };
         let waist = frame.joint(WAIST);
         let stood = waist.then(shown.sheath);
         let belt = waist.undo().point(stood.point(HANDLE * Vec3::Z));
         let belt = waist.point(Quat::from_rotation_z(SLIDES * share) * belt);
-        let way = (stood.rotation * Vec3::Z).lerp(way, share).normalize();
+        // Its weight keeps it down however far he leans.
+        let way = hang.way.lerp(way, share).normalize();
         let long = hang.long((man.sword.make.steel[1], self.girt()));
         let way = clear(&man.walk, frame, belt, way, long);
         let place = through(belt, way, stood.rotation * Vec3::X);

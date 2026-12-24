@@ -703,6 +703,9 @@ impl Living {
         for system in self.systems.all_mut() {
             system.advance(&mut now, frames)?;
         }
+        if let Some(bout) = now.bout.as_ref().filter(|_| self.systems.horses.up() > 0.) {
+            self.systems.hands.astride(bout);
+        }
         let brings = [self.systems.doom.brings(), self.systems.watching.brings()];
         for (who, place) in brings.into_iter().flatten() {
             self.systems.folk.bring(&who, place);

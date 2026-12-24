@@ -153,10 +153,14 @@ fn the_keys_are_listed_where_he_lives_and_nowhere_else() {
     p.page = Page::Keys;
     reachable(p, &[Back]);
     for [key, does] in keys::GROUPS.iter().flat_map(|group| group.keys) {
-        let room = |text, most| art::width(text, 17.).is_none_or(|wide| wide < most);
+        let room = |text, most| art::width(text, keys::SIZE).is_none_or(|wide| wide < most);
         assert!(room(key, 120.), "{key} runs into its line");
         assert!(room(does, 355.), "{does} leaves the panel");
     }
+    let lines: usize = keys::GROUPS.iter().map(|group| group.keys.len()).sum();
+    let gaps = keys::GROUPS.len() as i32 - 1;
+    let last = keys::TOP + keys::LINE * lines as i32 + keys::NEXT * gaps;
+    assert!(last + keys::LINE / 2 < keys::END, "{last} is on the button");
 }
 
 #[test]

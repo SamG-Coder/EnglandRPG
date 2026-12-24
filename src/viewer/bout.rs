@@ -485,6 +485,7 @@ impl Bout {
         } else if let Some(at) = carried.filter(|_| lead == Lead::Player) {
             // He looks round freely, whoever is after him.
             self.duel.lock(false);
+            self.duel.carried();
             turn(control, keys.yaw * dt, keys.tilt * dt);
             chase::limit_pitch(control);
             control.eye = goal.eye;

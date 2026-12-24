@@ -371,6 +371,7 @@ fn mounted(hz: f32) -> Stage {
         let seen = it.living.up();
         assert!(seen - last < 1.8 / hz / 2. + 1e-3, "{hz} {last} {seen}");
         last = seen;
+        hangs(&it);
     }
     assert_eq!(last, 1., "{hz}");
     assert!(it.living.keeps_him());
@@ -388,6 +389,18 @@ fn sits(it: &Stage) {
     assert!(off < 0.08 && hips.z > seat.z, "{hips} {seat}");
     let at = her.strider.place().0;
     assert!(it.view.eye.distance(at + EYE * Vec3::Z) < 1e-3);
+}
+
+/// His sword is in what holds it, and both hang down at his left side.
+fn hangs(it: &Stage) {
+    let at = it.living.systems.hands.hangs().unwrap();
+    assert!(it.bout.sheath() == Some(at));
+    let waist = it.frames[0].joint(crate::people::joint::WAIST);
+    let way = waist.then(at).rotation * Vec3::Z;
+    assert!(way.z < -0.5, "{way}");
+    let left = Vec2::from_angle(horse(it).strider.bearing());
+    let far = (waist.then(at).offset - waist.point(Vec3::Z)).truncate();
+    assert!(it.living.up() < 0.5 || far.dot(left) > 0.05, "{far}");
 }
 
 #[test]
@@ -416,6 +429,7 @@ fn he_gets_on_a_horse_rides_and_gets_off() {
         let seen = goes(&mut it, hz, 3.);
         assert!((4.8..5.3).contains(&seen.fast), "{hz} {seen:?}");
         sits(&it);
+        hangs(&it);
         way.push(horse(&it).at());
         // She comes to a stand by herself, and sooner if he wants her to.
         holds(&mut it, K::KeyW, false);
@@ -435,7 +449,10 @@ fn he_gets_on_a_horse_rides_and_gets_off() {
         assert_eq!(it.living.parish.deeds.len(), 1);
 
         assert!(it.press(K::KeyX));
-        goes(&mut it, hz, 3.5);
+        for _ in 0..35 {
+            goes(&mut it, hz, 0.1);
+            hangs(&it);
+        }
         assert!(it.living.systems.horses.ride.is_none() && !it.living.keeps_him());
         assert!(it.living.parish.mounted.is_none());
         assert_eq!(it.living.parish.rope.as_deref(), Some("brown"));
