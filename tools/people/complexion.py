@@ -3,10 +3,13 @@
 python tools/people/complexion.py FOLDER [pale|weathered]
 
 Some sheets of the generator are far darker than others, and nobody chose that
-for these men. The colour in the corners of the skin is brought to that of the
-men of the village in the middle of the face. What differs from place to place,
+for these people. The colour in the corners of the skin is brought to that of
+fair northern skin in the middle of the face. What differs from place to place,
 like lips, ears and knuckles, keeps its share. Whoever is about right already
 stays as he is.
+
+How fair a skin is, is measured by its typology angle, atan((L* - 50) / b*):
+over 41 degrees it counts as light, from 28 to 10 as tanned.
 """
 
 import json
@@ -16,10 +19,11 @@ from pathlib import Path
 
 import numpy as np
 
-# The middle of the face, as the six men of the village have it, and one who
-# has stood in sun and wind for longer.
-TONES = {"pale": (1.04, 0.435, 0.300), "weathered": (0.95, 0.375, 0.255)}
-RIGHT = 0.20  # so far from the tone nobody is changed
+# The middle of the face. The map over it is 0.503 where it changes nothing, so
+# these are 49 degrees, and 42 for one who has stood in sun and wind for longer.
+# Work outside makes such a skin red rather than brown.
+TONES = {"pale": (1.19, 0.68, 0.51), "weathered": (1.145, 0.60, 0.445)}
+RIGHT = 0.05  # so far from the tone nobody is changed
 
 
 def skin(raw, body):
