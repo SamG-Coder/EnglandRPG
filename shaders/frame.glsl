@@ -92,6 +92,8 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 iron;      // the middle of what is hot on that iron, and how hot it is, in kelvin
     vec4 smokes[8]; // louvres near the eye, and how thick the smoke from each is
     vec4 town;      // how many of them, and how bright a flame is there that nobody carries
+    uvec4 ripples;  // device address of the slopes of the water, corner of the first cell as floats
+    vec4 soaked;    // the player is wet so many metres up from his soles, and so much
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };

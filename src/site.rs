@@ -63,6 +63,9 @@ pub struct Site {
     /// Lanterns that hang outside all night: the grip, and which way it goes.
     #[serde(default)]
     pub lamps: Vec<[f32; 4]>,
+    /// The water that he can wade into. Only the living village has any.
+    #[serde(skip)]
+    pub pond: Option<std::sync::Arc<crate::pond::Pond>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -537,6 +540,7 @@ mod tests {
             interiors: vec![],
             smokes: vec![],
             lamps: vec![],
+            pond: None,
         };
         assert!(s.validate().is_ok());
         assert_eq!(s.upper(), Vec2::new(-6.5, -2.75));

@@ -1036,7 +1036,12 @@ impl World {
             // A new wound comes first. It needs the clothes of the last frame.
             if !flesh.is_some_and(|f| f.waits(i)) {
                 let rows = flesh.and_then(|f| f.rows.get(i));
-                s.start(f, dress, frame.weather, rows.map(|r| &r[..]))?;
+                let mut weather = frame.weather;
+                if i == 0 {
+                    // What the pond has left in his clothes makes them heavy.
+                    weather.wetness = weather.wetness.max(frame.soaked.y);
+                }
+                s.start(f, dress, weather, rows.map(|r| &r[..]))?;
             }
         }
         Ok(())

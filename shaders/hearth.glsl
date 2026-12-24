@@ -17,11 +17,15 @@ vec3 hornShine(float up,float turn,float clock) {
 vec3 lamplight(vec3 pos,uint kind,uint object) {
     if(!byHour())return vec3(0.);
     vec3 at=objects[object].current[3].xyz;
-    vec3 p=transpose(mat3(objects[object].current))*(pos-at);
+    mat3 turn=mat3(objects[object].current);
+    vec3 p=transpose(turn)*(pos-at)/length(turn[0]);
     float t=frame.weather.x,high=frame.sunSky.z;
-    vec2 own=fract(sin(vec2(dot(at.xy,vec2(12.9898,78.233)),dot(at.yx,vec2(39.346,11.135))))*43758.5453);
+    // Its own numbers. What is copied has a scale, and p is in metres.
+    vec3 own=fract(sin(vec3(dot(at.xy,vec2(12.9898,78.233)),dot(at.yx,vec2(39.346,11.135)),
+                            dot(at.xy,vec2(73.156,52.235))))*43758.5453);
     if(kind==5u)return hornShine(p.z,atan(p.y,p.x),t+9.*own.x)*frame.town.y*(1.-smoothstep(-.09,-.04,high));
     bool morning=frame.sunSky.x>0.;
+    if(own.z>.5)return vec3(0.);
     float bed=-.13-.42*own.x;
     float on=morning?step(.62,own.y)*smoothstep(-.23,-.20,high)*(1.-smoothstep(-.02,.02,high)):
                      smoothstep(bed-.004,bed,high)*(1.-smoothstep(-.03,.02,high));

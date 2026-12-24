@@ -272,7 +272,7 @@ def market(book, city):
         side = np.array([-along[1], along[0]])
         spots = [(f.settle(at-along*1.7+side*s, -along, 1.), along) for s in (-.5, .5)]
         spots += [(f.settle(at+side*s, side*s, 1.2), -side*s) for s in (-1., 1.)]
-        book.several(f'cart-{i}', spots, 'work', 'R, goods came on carts. C for the place', 2)
+        book.several(f'wagon-{i}', spots, 'work', 'R, goods came on carts. C for the place', 2)
     at, half = np.array(plan.field(*plan.PEN[0])), plan.PEN[1]
     book.several('pen', [(f.settle(at+plan.FIELD_V*(half[1]+.5)+plan.FIELD_U*s, plan.FIELD_V, .5), -plan.FIELD_V)
                          for s in (-1.1, -.3, .5, 1.3)], 'work',
@@ -343,7 +343,7 @@ def streets(book, city):
     west, east = 'Goodramgate, west side', 'Goodramgate, east side'
     book.walk('street-round', pick(west, 7)+pick(east, 6)[::-1], 6, 'work',
               'C, a hawker who goes down the street and up again')
-    book.walk('watch-round', [plan.bar(0., -8.)]+pick(west, 6)+[(-150., -290.)]+pick(east, 5)[::-1], 7, 'watch',
+    book.walk('street-watch', [plan.bar(0., -8.)]+pick(west, 6)+[(-150., -290.)]+pick(east, 5)[::-1], 7, 'watch',
               'R, a watch went through the city at night. C for the way')
     homes = [np.array(h['bed'][0][0]) for h in book.houses]
     homes = sorted((q for q in homes if np.hypot(*(q-c)) > 12.), key=lambda q: np.hypot(*(q-c)))[:4]

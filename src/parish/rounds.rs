@@ -2,7 +2,7 @@
 //! done. A day leads from place to place, and each person has one for work and
 //! one for rest. Nobody comes to the minute, and some days take him elsewhere.
 //! Places and days are data in `assets/life`.
-use super::{Act, HIM, Moment, PEOPLE, Somebody, time::DAY};
+use super::{Act, HIM, Moment, PEOPLE, Somebody, place, time::DAY};
 use anyhow::{Context, Result, ensure};
 use glam::Vec2;
 use serde::Deserialize;
@@ -284,6 +284,21 @@ impl Rounds {
             .expect("the daily rounds of the parish")
         });
         &ALL
+    }
+
+    /// Those of the people of one of the places that a road joins.
+    pub fn at(place: place::Place) -> &'static Self {
+        static YORK: LazyLock<Rounds> = LazyLock::new(|| {
+            Rounds::of(
+                include_str!("../../assets/life/york-places.json"),
+                include_str!("../../assets/life/york-rounds.json"),
+            )
+            .expect("the daily rounds of York")
+        });
+        match place {
+            place::Place::Wharram => Self::all(),
+            place::Place::York => &YORK,
+        }
     }
 
     pub fn of(places: &str, rounds: &str) -> Result<Self> {

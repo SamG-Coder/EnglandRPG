@@ -51,6 +51,7 @@ fn player_frame(time: f32, root: Vec3, yaw: f32) -> Frame {
         facing: Some(Quat::from_rotation_z(yaw)),
         joints: [Rigid::ID; crate::people::JOINTS],
         press: None,
+        bath: None,
     }
 }
 
@@ -214,6 +215,7 @@ fn intermediate_physics_ticks_need_no_render_surface() {
     let air = Air {
         velocity: Vec3::new(0.6, 0.2, 0.),
         moisture: 0.7,
+        water: DRY,
         ticks: 1.,
     };
     for sleeves in [vec![], vec![0; 9]] {

@@ -32,10 +32,12 @@ fn plain(place: &str) -> &str {
 }
 
 /// Where somebody goes who goes to this place, and where he is when he is
-/// there. A room of a house has the words of all such rooms.
+/// there. A room of a house has the words of all such rooms, and so has a
+/// street by which people leave York.
 pub fn place(id: &str) -> Option<[&'static str; 2]> {
     let id = plain(id);
-    let room = id.rsplit('-').next();
+    let away = id.starts_with("to-").then_some("to");
+    let room = away.or_else(|| id.rsplit('-').next());
     let words = (BOOK.places.get(id)).or_else(|| BOOK.places.get(room?))?;
     Some(words.each_ref().map(String::as_str))
 }
@@ -135,7 +137,7 @@ impl Words {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Date, PEOPLE, Rounds};
+    use super::super::{Date, PEOPLE, Place, Rounds};
     use super::*;
 
     fn now() -> Moment {
@@ -222,16 +224,20 @@ mod tests {
 
     #[test]
     fn everybody_can_say_where_he_goes_and_where_somebody_is() {
-        for it in &Rounds::all().places {
+        let all = [Place::Wharram, Place::York].map(|it| &Rounds::at(it).places);
+        for it in all.into_iter().flatten() {
             assert!(place(&it.id).is_some(), "{} has no words", it.id);
         }
         assert_eq!(place("west-5-table"), place("table"));
         assert_eq!(place("manor-round-3"), place("manor-round"));
         for name in BOOK.places.keys() {
             let known = |it: &super::super::rounds::Place| {
-                it.id == *name || it.house.is_some() && it.id.ends_with(name.as_str())
+                plain(&it.id) == name
+                    || it.house.is_some() && it.id.ends_with(name.as_str())
+                    || name == "to" && it.id.starts_with("to-")
             };
-            assert!(Rounds::all().places.iter().any(known), "where is {name}?");
+            let mut places = all.into_iter().flatten();
+            assert!(places.any(known), "where is {name}?");
         }
     }
 

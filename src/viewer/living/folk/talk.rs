@@ -63,7 +63,7 @@ impl Village {
             let sent = man.errand.is_some_and(|it| it.post.is_none());
             let busy = sells || sent || matches!(man.goes, Goes::Through(_));
             let it = now.parish.folk.get(&man.who)?;
-            let hears = it.awake() && it.called.is_none();
+            let hears = it.awake() && it.called.is_none() && !now.parish.hidden.contains(&man.who);
             (far < NEAR && way.dot(ahead) > BEFORE * far && hears && !busy).then(|| Offer {
                 at: at.extend(now.floor.ground_height(at) + FACE),
                 reach: NEAR,

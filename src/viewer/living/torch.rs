@@ -229,7 +229,7 @@ fn put_away(man: &mut Man) {
 /// take one up in the dark, and as long as it is neither dark nor light only
 /// where nobody sees it.
 fn watches(parish: &Parish, who: &str, had: bool, unseen: bool) -> bool {
-    let all = Rounds::all();
+    let all = Rounds::at(parish.place);
     let goes = parish.folk.get(who).and_then(|it| all.place(&it.place));
     let watches = goes.is_some_and(|i| all.places[i].does == parish::Act::Watch);
     let needs = || {

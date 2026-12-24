@@ -164,7 +164,8 @@ impl Live {
             return Ok(());
         }
         if let Some(living) = &mut self.living {
-            if !self.bout.as_ref().is_some_and(|bout| bout.duel.down()) {
+            let down = self.bout.as_ref().is_some_and(|bout| bout.duel.down());
+            if !down && !living.has_drowned() {
                 return Ok(());
             }
             if living.is_dead() {

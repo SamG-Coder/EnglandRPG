@@ -121,6 +121,8 @@ pub(super) struct Balance {
     /// it lets them fall, in metres per second squared.
     hips: [Option<f32>; 2],
     falls: f32,
+    /// Water carries him, and his feet are nowhere.
+    pub floats: bool,
 }
 
 impl Balance {
@@ -141,6 +143,19 @@ impl Balance {
     /// The stride has posed him. His knees give as far as his legs do not
     /// carry him.
     pub fn apply(&mut self, walk: &Walk, frame: &mut Frame, dt: f32) {
+        if self.floats {
+            // His knees had hardly given, and he is let go softly.
+            let sinking_m = self.gauge.sinking_m * (1. - 6. * dt).max(0.);
+            *self = Self {
+                gauge: Gauge {
+                    sinking_m,
+                    ..Default::default()
+                },
+                velocity: self.velocity,
+                floats: true,
+                ..Default::default()
+            };
+        }
         if dt > 0. {
             let z = frame.root.z;
             self.falls = match self.hips {
@@ -164,6 +179,11 @@ impl Balance {
     ) -> Vec3 {
         if dt <= 0. {
             return from;
+        }
+        if self.floats {
+            let next = surface.floor.step(from, (goal * dt).extend(0.));
+            self.velocity = (next - from).truncate() / dt;
+            return next;
         }
         let Surface {
             floor,
