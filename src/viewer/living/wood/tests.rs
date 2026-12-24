@@ -3,7 +3,10 @@ use super::*;
 use crate::{
     menu::Shelf,
     parish::{Asked, Date, Moment, Skill, Thing, Wants, money::written},
-    people::{joint, stroke::search::bends},
+    people::{
+        joint,
+        stroke::search::{bends, turns},
+    },
     viewer::{input, living::folk::tests::Stage},
 };
 use std::{collections::BTreeMap, time::Duration};
@@ -51,10 +54,10 @@ fn does(it: &mut Stage, at: Vec3, line: &str) {
 }
 
 /// Somebody who watches him at it: how far his hands were from what they held,
-/// how far his arms were bent, and how fast things went.
+/// how far his arms were bent and turned, and how fast things went.
 #[derive(Default)]
 struct Watch {
-    pains: BTreeMap<String, [[f32; 4]; 2]>,
+    pains: BTreeMap<String, [[f32; 7]; 2]>,
     last: Option<Vec<Mat4>>,
     fast: f32,
     /// The balls of his feet, and how fast and how far the lower one of them,
@@ -93,7 +96,8 @@ impl Watch {
                 if let Some(missed) = own.missed[i] {
                     let [bend, roll, elbow] = bends(walk, &it.frames[0], i).map(f32::abs);
                     let worst = &mut self.pains.entry(doing.clone()).or_default()[i];
-                    let now = [missed, bend, roll, elbow];
+                    let [out, across] = turns(walk, &it.frames[0], i);
+                    let now = [missed, bend, roll, elbow, out, -out, across];
                     *worst = std::array::from_fn(|k| worst[k].max(now[k]));
                 }
             }
@@ -139,9 +143,14 @@ impl Watch {
             println!("{doing:>12}: {hands:.3?}");
         }
         for (doing, hands) in &self.pains {
-            for [missed, bend, roll, elbow] in hands {
+            for [missed, bend, roll, elbow, out, into, across] in hands {
                 assert!(
                     *missed < 0.01 && *bend < 40. && *roll < 78. && *elbow < 136.,
+                    "{doing}: {hands:?}"
+                );
+                // No elbow is wrung before his belly.
+                assert!(
+                    *out < 45. && *into < 80. && *across < 30.,
                     "{doing}: {hands:?}"
                 );
             }

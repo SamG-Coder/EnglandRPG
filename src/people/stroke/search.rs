@@ -31,6 +31,31 @@ pub(crate) fn bends(walk: &Walk, frame: &Frame, i: usize) -> [f32; 3] {
     ]
 }
 
+/// How an upper arm is turned, in degrees. The first number is about its own
+/// length, from how it is when he bends a hanging arm before him: above zero
+/// the forearm goes out to his side, below it before his belly. The second is
+/// how far the elbow goes across before him.
+pub(crate) fn turns(walk: &Walk, frame: &Frame, i: usize) -> [f32; 2] {
+    let chest = frame.joints[joint::CHEST].rotation.conjugate();
+    let s = Vec3::new(if i == 1 { -1. } else { 1. }, 1., 1.);
+    let [a, b, c] = walk.right_arm().map(|p| p * s);
+    let j = &frame.joints[joint::limb(i)..];
+    let [shoulder, elbow, wrist] = [
+        j[joint::ARM].point(a),
+        j[joint::ARM].point(b),
+        j[joint::FOREARM].point(c),
+    ];
+    // Both arms as a right one.
+    let see = |v: Vec3| (chest * v * s).normalize();
+    let (upper, fore) = (see(elbow - shoulder), see(wrist - elbow));
+    let ahead = Quat::from_rotation_arc(Vec3::NEG_Z, upper) * Vec3::NEG_Y;
+    let bent = fore.reject_from_normalized(upper);
+    let out = ahead.cross(bent).dot(upper).atan2(ahead.dot(bent));
+    // In a straight arm nobody sees it.
+    let sure = (bent.length() / 0.35).min(1.);
+    [sure * out.to_degrees(), upper.x.asin().to_degrees()]
+}
+
 /// The man at a moment of the movement: where the thing is then and how far
 /// each hand misses its place on it.
 pub(crate) type Pose<'a> =
@@ -86,6 +111,8 @@ fn arm(walk: &Walk, frame: &Frame, i: usize, missed: f32) -> Arm {
     let mut harm = over(missed, 0.001, 0.01);
     harm += over(bend, 26., 8.) + over(roll.abs(), 65., 10.);
     harm += over(elbow, 122., 10.) + over(14., elbow, 5.);
+    let [out, across] = turns(walk, frame, i);
+    harm += over(out, 32., 8.) + over(-out, 65., 10.) + over(across, 18., 6.);
     let s = Vec3::new(if i == 1 { -1. } else { 1. }, 1., 1.);
     let [a, b, c] = walk.right_arm().map(|p| p * s);
     let j = &frame.joints[joint::limb(i)..];
@@ -330,6 +357,7 @@ impl Wish<'_> {
         for h in TALL {
             let (walk, mut line) = (level(h), String::new());
             let end = keys[keys.len() - 1].at;
+            let mut turned = [f32::MIN; 3];
             for k in 0..=(end * 10.) as usize {
                 let at = k as f32 / 10.;
                 let mut frame = walk.sample(0.4);
@@ -337,10 +365,12 @@ impl Wish<'_> {
                 for &i in self.hands {
                     let [bend, roll, elbow] = bends(&walk, &frame, i);
                     let missed = 1e3 * missed[i];
+                    let [out, across] = turns(&walk, &frame, i);
+                    turned = Vec3::from(turned).max(Vec3::new(out, -out, across)).into();
                     line += &format!("  {at:.1}/{i}: {bend:.0} {roll:.0} {elbow:.0} {missed:.0}");
                 }
             }
-            println!("{h}: {line}");
+            println!("{h}: turned {turned:.0?} {line}");
         }
     }
 }

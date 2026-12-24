@@ -322,7 +322,16 @@ fn his_right_leg_goes_over_the_croup_and_touches_nothing() {
         let mut least = (f32::MAX, 0.);
         let mut over = (f32::MAX, 0.);
         let mut was = 1f32;
+        let mut ankles = [Span::NONE; 3];
         mounts(stature, 120., |up, it| {
+            // While nothing holds the foot it neither hooks nor twists.
+            if (0.54..0.78).contains(&up) {
+                let [shin, foot] = [SHIN, FOOT].map(|n| it.man.joint(limb(0) + n).rotation);
+                let bent = (shin.conjugate() * foot).to_scaled_axis();
+                for (ankle, by) in ankles.iter_mut().zip(bent.to_array()) {
+                    ankle.with(by.to_degrees());
+                }
+            }
             let rooms = [0, 1].map(|i| it.room(i));
             for room in rooms.into_iter().flatten() {
                 if room < least.0 {
@@ -337,7 +346,12 @@ fn his_right_leg_goes_over_the_croup_and_touches_nothing() {
             }
             was = ball.x;
         });
-        println!("{stature}: least {least:.4?}, over the croup {over:.3?}");
+        println!("{stature}: least {least:.4?}, over the croup {over:.3?}, {ankles:.0?}");
+        let [down, roll, turn] = ankles;
+        assert!(down.0 > 25. && down.1 < 50., "{stature}: {down:?}");
+        for side in [roll, turn] {
+            assert!(side.0 > -12. && side.1 < 12., "{stature}: {side:?}");
+        }
         assert!(least.0 > -GIVES, "{stature}: {least:?}");
         assert!(over.0 > 1.29 + THICK[3], "{stature}: {over:?}");
     }

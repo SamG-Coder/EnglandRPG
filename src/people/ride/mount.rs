@@ -54,6 +54,10 @@ const LOW: Vec3 = Vec3::new(-0.35, 0.20, -0.90);
 const PALM: f32 = 0.11;
 const LOOSE: f32 = 0.97;
 
+/// A foot that nothing holds hangs a little out of line with its shin, in
+/// radians from how it stands on the ground.
+const POINTS: f32 = 0.65;
+
 /// Up and down again between nothing and one, at rest at both ends.
 fn hump(t: f32) -> f32 {
     (4. * t * (1. - t)).powi(2)
@@ -268,7 +272,7 @@ impl Stage<'_> {
             let stood = saddle.undo().then(self.stands[k + FOOT]);
             let ahead = leg.ahead(self.stands[PELVIS], self.stands[k + FOOT]);
             let sits = Vec3::new(s * KNEES.sin(), -KNEES.cos(), 0.);
-            let (mut at, turn, pole, lifts, mut most, holds);
+            let (mut at, turn, pole, lifts, most, holds, hangs);
             if i == 1 {
                 // The left one goes into its stirrup from behind, and turns in it.
                 let into = place(turn_of(-0.25), tread, ball);
@@ -292,6 +296,7 @@ impl Stage<'_> {
                     .lerp(sits, part(0.42, 0.88, up));
                 (lifts, most) = (0., 1.1);
                 holds = part(0.10, 0.28, up);
+                hangs = 0.;
             } else {
                 // The right one pushes off, goes over the croup and comes down.
                 let to = place(turn_of(TOES), tread, ball);
@@ -325,40 +330,57 @@ impl Stage<'_> {
                 let pushes = 1. - part(0.36, 0.48, up);
                 (lifts, most) = (0.8 * part(0.22, 0.36, up) * pushes, 1.1 * pushes);
                 holds = part(0.84, 0.96, up);
+                hangs = part(0.42, 0.54, up) * (1. - part(0.78, 0.92, up));
             }
             // The heel comes up over the toes when he pushes off, and wherever
             // his leg would be too short.
-            let flat = saddle.then(place(turn, at, ball));
-            let hip = j[PELVIS].point(leg.hip);
+            let pelvis = j[PELVIS];
+            let hip = pelvis.point(leg.hip);
             let toes = Vec3::new(leg.ankle.x, -0.135, self.walk.sole_z + 0.036);
-            let heel = |by: f32| flat.then(Rigid::about(toes, Quat::from_rotation_x(by)));
             let long = 0.998 * (leg.a + leg.b);
-            let far = |by: f32| heel(by).point(leg.ankle).distance(hip) - long;
-            let mut by = lifts;
-            if far(by) > 0. && most > by {
-                for _ in 0..12 {
-                    let half = 0.5 * (by + most);
-                    if far(half) > 0. {
-                        by = half
-                    } else {
-                        most = half
-                    }
-                }
-                by = most;
-            }
-            let mut foot = heel(by);
-            let mut toe = flat.then(self.own[k + TOE]);
-            let ankle = foot.point(leg.ankle);
-            let short = (hip - ankle) * (1. - long / ankle.distance(hip)).max(0.);
-            foot.offset += short;
-            toe.offset += short;
-            j[k + FOOT] = foot;
-            j[k + TOE] = toe;
             let stood = Quat::from_rotation_z(self.turned);
             let hinge = part(0.02, 0.25, up);
-            [j[k + THIGH], j[k + SHIN]] =
-                bones(leg, j[PELVIS], foot, saddle.rotation * pole, (stood, hinge));
-            (place(turn, at, Vec3::ZERO), holds)
+            let whole = |turn: Quat| {
+                let flat = saddle.then(place(turn, at, ball));
+                let heel = |by: f32| flat.then(Rigid::about(toes, Quat::from_rotation_x(by)));
+                let far = |by: f32| heel(by).point(leg.ankle).distance(hip) - long;
+                let (mut by, mut most) = (lifts, most);
+                if far(by) > 0. && most > by {
+                    for _ in 0..12 {
+                        let half = 0.5 * (by + most);
+                        if far(half) > 0. {
+                            by = half
+                        } else {
+                            most = half
+                        }
+                    }
+                    by = most;
+                }
+                let mut foot = heel(by);
+                let mut toe = flat.then(self.own[k + TOE]);
+                let ankle = foot.point(leg.ankle);
+                let short = (hip - ankle) * (1. - long / ankle.distance(hip)).max(0.);
+                foot.offset += short;
+                toe.offset += short;
+                let pole = saddle.rotation * pole;
+                let [thigh, shin] = bones(leg, pelvis, foot, pole, (stood, hinge));
+                [thigh, shin, foot, toe]
+            };
+            // In the air the foot follows its shin, and the shin in turn ends
+            // where the foot has its ankle then.
+            let mut turned = turn;
+            let mut parts = whole(turn);
+            if hangs > 0. {
+                for _ in 0..5 {
+                    let shin = saddle.rotation.conjugate() * parts[1].rotation;
+                    turned = turn.slerp(shin * Quat::from_rotation_x(POINTS), hangs);
+                    parts = whole(turned);
+                }
+            }
+            for (joint, part) in [THIGH, SHIN, FOOT, TOE].into_iter().zip(parts) {
+                j[k + joint] = part;
+            }
+            (place(turned, at, Vec3::ZERO), holds)
         })
     }
 
