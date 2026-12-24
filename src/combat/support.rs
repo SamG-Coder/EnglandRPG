@@ -100,6 +100,14 @@ impl Patch {
     }
 }
 
+/// How much more a leg carries in a run, and the speeds between which that
+/// comes, in metres per second.
+const SPRING: f32 = 0.45;
+const RUNS: [f32; 2] = [1.8, 3.];
+/// Whoever runs against a wall still comes down from his last stride. So fast
+/// it is forgotten, in metres per second squared.
+const SLOWS: f32 = 5.;
+
 #[derive(Default)]
 pub(super) struct Balance {
     pub gauge: Gauge,
@@ -107,6 +115,8 @@ pub(super) struct Balance {
     vertical: f32,
     recoil: Vec2,
     speed: f32,
+    /// How fast he has just run.
+    runs: f32,
     /// How high the stride held his hips in the last two steps, and how fast
     /// it lets them fall, in metres per second squared.
     hips: [Option<f32>; 2],
@@ -197,7 +207,11 @@ impl Balance {
         let left = MASS / mass;
         let push = PUSH * left;
         let target = ((goal - self.velocity) * 17.).clamp_length_max(push);
-        let capacity = feet.map(|f| f.capacity * left * G);
+        // A leg that comes down in a run springs back with more than it could
+        // press slowly (Munro et al. 1987: 2.5 times his weight at 3 m/s).
+        self.runs = (self.runs - SLOWS * dt).max(self.velocity.length());
+        let spring = 1. + SPRING * ((self.runs - RUNS[0]) / (RUNS[1] - RUNS[0])).clamp(0., 1.);
+        let capacity = feet.map(|f| f.capacity * left * G * spring);
         let max_load = capacity[0] + capacity[1];
         // Between two strides of a run nothing carries him. He falls in his
         // stride then, and must not fall the same way a second time.
