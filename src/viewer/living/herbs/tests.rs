@@ -227,7 +227,7 @@ fn every_model_has_the_parts_that_are_moved() {
 #[test]
 fn every_place_of_the_village_can_be_reached() {
     let floor = crate::footing::yard_tests::floor();
-    let spots = grown(vec![], &floor);
+    let spots = grown(vec![], Sway::default(), &floor);
     let mut few = vec![];
     for spot in &spots {
         let name = format!("{} at {}", spot.plant.id, spot.at);
@@ -245,6 +245,44 @@ fn every_place_of_the_village_can_be_reached() {
     assert!(few.is_empty(), "{few:?}");
     let keys: BTreeSet<_> = spots.iter().map(|it| &it.key).collect();
     assert_eq!(keys.len(), spots.len());
+}
+
+/// Where shaders/deform.comp has the wood of a bush at this time.
+fn bent(p: Vec3, high: f32, t: f32) -> Vec3 {
+    let along = Vec3::new(0.96, -0.28, 0.);
+    let amp = (0.024 * high).min(0.14);
+    let gust = |a: f32, b: f32| {
+        let (a, b) = ((1.72 * t + a).sin(), (2.45 * t + b).sin());
+        0.29 + 0.68 * a + 0.31 * b
+    };
+    let [a, b] = [[0.35, -0.22, 0.06], [-0.15, 0.17, 0.91]].map(|v| p.dot(v.into()));
+    let p = p + along * (0.2 * amp * (p.z / high).powi(2) * gust(a, b));
+    let q = 0.8 * amp * gust(0.06 * high, 0.91 * high) / (high * 11. / 12.);
+    let low = high / 6.;
+    let (u, over) = ((p.z / low).clamp(0., 1.), (p.z - low).max(0.));
+    let far = low * u.powi(3) * (1. - 0.5 * u) + over;
+    let sinks = low * u.powi(5) * (1.8 - 2. * u + 4. / 7. * u * u) + over;
+    let slope = q * u * u * (3. - 2. * u);
+    let (sin, cos) = slope.atan2(1. - 0.5 * slope * slope).sin_cos();
+    let x = p.dot(along);
+    p + along * (q * far + x * (cos - 1.)) - Vec3::Z * (0.5 * q * q * sinks + x * sin)
+}
+
+#[test]
+fn fruit_goes_with_its_twig_in_the_wind() {
+    let sway = Sway(15.4);
+    for plant in Plant::all() {
+        for &twig in plant.on.values().flatten() {
+            let twig = Vec3::from(twig);
+            let far = sway.carries(twig);
+            let off = (0..600).map(|k| {
+                let t = 1000. + k as f32 / 10.;
+                bent(twig, sway.0, t).distance(twig + sway.leans(t) * far)
+            });
+            let off = off.fold(0., f32::max);
+            assert!(off < 1e-3, "{} at {twig} is {off} m off", plant.id);
+        }
+    }
 }
 
 #[test]

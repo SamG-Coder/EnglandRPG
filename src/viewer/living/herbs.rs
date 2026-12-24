@@ -5,7 +5,7 @@
 //! and some days later it is dry.
 use super::{labour::sways, *};
 use crate::{
-    motion::AWAY,
+    motion::{AWAY, Kind},
     parish::{PEGS, PEOPLE, Plant, Thing},
     people::{
         Rigid, Walk, joint,
@@ -94,6 +94,50 @@ fn breeze(at: Vec2, t: f32, phase: f32) -> Vec2 {
     along * bend + across * twist
 }
 
+/// How the wind moves bushes and trees. The same as in shaders/deform.comp,
+/// where the tallest of them sets the measure for all.
+#[derive(Clone, Copy, Debug, Default)]
+struct Sway(f32);
+
+impl Sway {
+    fn of(scene: &Scene) -> Self {
+        let trees = scene.parts.iter().filter(|it| it.kind == Kind::Foliage);
+        let corners = trees.flat_map(|it| {
+            let first = 3 * it.first as usize;
+            &scene.indices[first..first + 3 * it.count as usize]
+        });
+        let high = corners.map(|&i| scene.vertices[i as usize].position.z);
+        Self(high.fold(0., f32::max))
+    }
+
+    /// How far all crowns lean at this time, about from -0.7 to 1.3.
+    fn leans(self, t: f32) -> f32 {
+        0.29 + 0.68 * (1.72 * t + 0.06 * self.0).sin() + 0.31 * (2.45 * t + 0.91 * self.0).sin()
+    }
+
+    /// How far a twig goes with its bush then, when the crowns lean by one.
+    fn carries(self, twig: Vec3) -> Vec3 {
+        let along = Vec3::new(0.96, -0.28, 0.);
+        let low = self.0 / 6.;
+        let u = (twig.z / low).clamp(0., 1.);
+        let far = low * u * u * u * (1. - 0.5 * u) + (twig.z - low).max(0.);
+        let tips = twig.dot(along) * u * u * (3. - 2. * u);
+        let crown = 0.8 * (0.024 * self.0).min(0.14) / (self.0 - 0.5 * low);
+        crown * (far * along - tips * Vec3::Z)
+    }
+}
+
+/// A bush of the scene.
+struct Bush<'a> {
+    species: &'a str,
+    root: Vec3,
+    turn: Quat,
+    size: f32,
+    /// The size of the first of its kind. The wind bends that one, and all
+    /// the others are copies of it.
+    first: f32,
+}
+
 /// One place where something grows.
 #[derive(Clone, Debug)]
 struct Spot {
@@ -107,6 +151,8 @@ struct Spot {
     size: f32,
     /// A twig bears it, on this side of its bush.
     out: Option<Vec2>,
+    /// So far the twig goes with its bush in the wind.
+    sways: Vec3,
 }
 
 impl Spot {
@@ -121,13 +167,15 @@ impl Spot {
             turn,
             size,
             out: None,
+            sways: Vec3::ZERO,
         }
     }
 
     /// As it grows. The wind has only so much of it.
-    fn grows(&self, wind: f32, share: f32) -> Mat4 {
+    fn grows(&self, sway: Sway, wind: f32, share: f32) -> Mat4 {
         let turn = Quat::from_rotation_z(self.turn);
-        let mut at = Mat4::from_scale_rotation_translation(Vec3::splat(self.size), turn, self.at);
+        let to = self.at + share * sway.leans(wind) * self.sways;
+        let mut at = Mat4::from_scale_rotation_translation(Vec3::splat(self.size), turn, to);
         let by = share * self.plant.bends * breeze(self.at.truncate(), wind, self.turn);
         at.z_axis += self.size * by.extend(0.).extend(0.);
         at
@@ -265,6 +313,7 @@ struct Held {
 pub(super) struct Herbs {
     walks: Vec<Arc<Walk>>,
     spots: Vec<Spot>,
+    sway: Sway,
     /// The middle of the rail, if this is his village.
     rail: Option<Vec3>,
     /// Those places that can be seen now, and where the lens was when they
@@ -290,11 +339,18 @@ impl Herbs {
             return;
         };
         let bushes = site.plants.iter().map(|it| {
-            let turn = Quat::from_rotation_z(it.angle);
-            (it.species.as_str(), Vec3::from(it.root), turn, it.scale)
+            let first = site.plants.iter().find(|p| p.species == it.species);
+            Bush {
+                species: &it.species,
+                root: it.root.into(),
+                turn: Quat::from_rotation_z(it.angle),
+                size: it.scale,
+                first: first.map_or(it.scale, |p| p.scale),
+            }
         });
         self.walks = walks;
-        self.spots = grown(bushes.collect(), floor);
+        self.sway = Sway::of(scene);
+        self.spots = grown(bushes.collect(), self.sway, floor);
         let below = RAIL - 0.6 * WALL;
         self.rail = Some(RAIL.extend(floor.ground_height(below) + HANGS));
     }
@@ -538,9 +594,8 @@ impl Herbs {
 }
 
 /// Every place where something grows here: those that the file names, and the
-/// ends of twigs that he can reach. Each bush is a species, a root, a turn and
-/// a size.
-fn grown(bushes: Vec<(&str, Vec3, Quat, f32)>, floor: &Footing) -> Vec<Spot> {
+/// twigs that he can reach.
+fn grown(bushes: Vec<Bush>, sway: Sway, floor: &Footing) -> Vec<Spot> {
     let mut all = vec![];
     for plant in Plant::all() {
         for (k, &[x, y, turn, size]) in plant.places.iter().enumerate() {
@@ -548,23 +603,26 @@ fn grown(bushes: Vec<(&str, Vec3, Quat, f32)>, floor: &Footing) -> Vec<Spot> {
             let at = at.extend(floor.ground_height(at));
             all.push(Spot::new(plant, k, at, turn.to_radians(), size));
         }
-        for &(species, root, turn, scale) in &bushes {
-            let ends = plant.on.get(species).into_iter().flatten();
-            let ends = ends.enumerate().filter_map(|(k, &end)| {
-                let at = root + turn * (scale * Vec3::from(end));
-                let out = (at - root).truncate().normalize();
+        for bush in &bushes {
+            let twigs = plant.on.get(bush.species).into_iter().flatten();
+            let twigs = twigs.enumerate().filter_map(|(k, &twig)| {
+                let twig = bush.first * Vec3::from(twig);
+                let grows = |v: Vec3| bush.turn * (bush.size / bush.first * v);
+                let out = grows(twig).truncate().normalize();
                 let side = out.to_angle() - FRAC_PI_2;
-                let mut spot = Spot::new(plant, k, at, side, 1.);
+                let mut spot = Spot::new(plant, k, bush.root + grows(twig), side, 1.);
                 spot.out = Some(out);
+                spot.sways = grows(sway.carries(twig));
+                let at = spot.at;
                 let ground = floor.ground_height(at.truncate());
                 let high = (TWIGS[0]..TWIGS[1]).contains(&(spot.grip().z - ground));
                 let to = before(spot.grip().truncate(), -out, spot.reach(ground));
                 (high && floor.clear(to)).then_some(spot)
             });
-            let ends: Vec<_> = ends.collect();
+            let twigs: Vec<_> = twigs.collect();
             // Some of them, all round the bush.
-            let step = (ends.len().div_ceil(plant.each.max(1))).max(1);
-            all.extend(ends.into_iter().step_by(step));
+            let some = plant.each.min(twigs.len());
+            all.extend((0..some).map(|k| twigs[k * twigs.len() / some].clone()));
         }
     }
     all
@@ -698,7 +756,8 @@ impl System for Herbs {
                 let closes = it.course.there - CLOSES;
                 1. - part(closes - CLOSES, closes, it.at)
             });
-            if !objects.put(spot.model, holder, spot.grows(pose.wind, free)) {
+            let at = spot.grows(self.sway, pose.wind, free);
+            if !objects.put(spot.model, holder, at) {
                 continue;
             }
             // What he takes is the first part of it, and the second one stays.

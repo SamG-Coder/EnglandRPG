@@ -59,8 +59,8 @@ pub struct Plant {
     /// East, north, a turn in degrees and a size.
     #[serde(default)]
     pub places: Vec<[f32; 4]>,
-    /// Ends of twigs that bear it, for each kind of bush as it stands without
-    /// a turn and a size, and how many of them do.
+    /// Places on twigs, for each kind of bush as it stands without a turn and
+    /// a size, and how many of them bear it.
     #[serde(default)]
     pub on: BTreeMap<String, Vec<[f32; 3]>>,
     #[serde(default)]
