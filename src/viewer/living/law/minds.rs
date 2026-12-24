@@ -23,9 +23,11 @@ pub(super) const GOES: f32 = 1.8;
 const ASKS: f32 = 2.5;
 const LEFT: f32 = 6.;
 /// Seconds until he asks again after somebody has left him, and after which he
-/// asks once more when he gets no answer.
+/// asks once more when he gets no answer. After so many times none is one too.
+/// C
 const AGAIN: f32 = 5.;
 const WAITS: f32 = 18.;
+const TIMES: usize = 3;
 /// He sees from this near that nobody is where he looked for him.
 const ARRIVED: f32 = 2.7;
 /// Seconds of the village for which he looks about there, or stands by a dead
@@ -618,7 +620,11 @@ impl Law {
             } else if far > LEFT {
                 self.leaves(asked, now);
             } else if quiet && self.since > WAITS {
-                self.puts(asked, now);
+                if self.times < TIMES {
+                    self.puts(asked, now);
+                } else {
+                    self.hears_nothing(&asked, now);
+                }
             }
             return;
         }
@@ -636,8 +642,19 @@ impl Law {
             Some(Asked { who, deed, wants })
         });
         if let Some(asked) = asks {
-            self.watch.urged = false;
+            (self.watch.urged, self.times) = (false, 0);
             self.puts(asked, now);
+        }
+    }
+
+    /// He only stands there and says nothing. Whoever wants to take him along
+    /// does so, as if he had agreed. Everything else he has refused.
+    fn hears_nothing(&mut self, asked: &Asked, now: &mut Now) {
+        let comes = asked.wants == Wants::Come;
+        self.answer(comes, now);
+        if comes {
+            self.lines.clear();
+            self.say(&asked.who, None, words::ALONG.into(), TALK);
         }
     }
 
@@ -654,6 +671,7 @@ impl Law {
             self.say_as(name, &asked.who, None, line, TALK);
         }
         (now.parish.asked, self.since) = (Some(asked), 0.);
+        self.times += 1;
     }
 
     /// He walks away while somebody waits for his answer. The owner takes that

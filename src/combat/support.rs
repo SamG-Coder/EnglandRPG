@@ -254,12 +254,16 @@ impl Balance {
         // Reserve another step while walking. Repeated failures, rather
         // than a single planted-foot transition, lose balance.
         let extrapolated = x + self.velocity * (height / G).sqrt();
+        let closest = line(extrapolated);
+        // A foot that only stands on its toe holds him with as much of his
+        // weight as it can carry.
+        let most = |i: usize| (capacity[i] / load.max(1e-3)).min(1.);
         let closest = if a.pads == 0 {
-            1.
+            closest.max(1. - most(0))
         } else if b.pads == 0 {
-            0.
+            closest.min(most(1))
         } else {
-            line(extrapolated)
+            closest
         };
         let margin = a.radius + (b.radius - a.radius) * closest
             - extrapolated.distance(a.centre.lerp(b.centre, closest));

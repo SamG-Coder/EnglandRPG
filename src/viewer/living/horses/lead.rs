@@ -27,6 +27,12 @@ const TURNS: f32 = 2.2;
 const CATCHES: f32 = 1.1;
 /// He looks so many seconds ahead, before he would have to stop.
 const AHEAD: f32 = 0.5;
+/// Whoever has stood so long before a wall although the rope draws him tries
+/// something longer: one thing for so many seconds, and another one after it,
+/// if that brings him so much nearer.
+const PONDERS: f32 = 0.4;
+const EACH: f32 = 1.2;
+const WORTH: f32 = 0.2;
 /// What he can do instead: speeds and turns.
 const SPEEDS: [f32; 4] = [-0.5, 0., 0.7, 1.4];
 const WAYS: [f32; 5] = [-0.9, -0.45, 0., 0.45, 0.9];
@@ -58,6 +64,10 @@ pub(super) struct Lead {
     rope: Option<Rope>,
     /// What the horse did in the last picture.
     does: Want,
+    /// Seconds for which he has found nothing better than to stand, and how he
+    /// gets out of there: what he does, and for how many seconds more.
+    stuck: f32,
+    out: Vec<(Want, f32)>,
 }
 
 impl Lead {
@@ -74,6 +84,8 @@ impl Lead {
             grasp: 0.,
             rope: None,
             does: Want::default(),
+            stuck: 0.,
+            out: vec![],
         }
     }
 
@@ -90,6 +102,11 @@ impl Lead {
             self.way = self.pace / self.speed;
         }
         self.grasp = (self.grasp + dt / GRASPS).min(1.);
+        self.stuck += dt;
+        if let Some((_, left)) = self.out.last_mut() {
+            *left -= dt;
+        }
+        self.out.retain(|(_, left)| *left > 0.);
     }
 
     /// What the man covers in a second, unless he stands.
@@ -138,34 +155,77 @@ impl Lead {
         }
     }
 
+    /// Whether the rope lets the horse come to a place with a bearing. The man
+    /// holds the other end, so once it is tight his head goes no farther away.
+    pub fn holds(&self, horse: &Strider) -> impl Fn(Vec2, f32) -> bool + use<> {
+        let man = self.man;
+        let far = move |at: Vec2, bearing: f32| (at + HEAD * ahead(bearing)).distance(man);
+        let most = far(horse.at(), horse.bearing()).max(rope::REACH);
+        move |at, bearing| far(at, bearing) <= most
+    }
+
     /// What he does with as much room as there is.
     pub fn wants(&mut self, horse: &Strider, room: impl Fn(Vec2, f32) -> bool) -> Want {
         let wish = self.wish(horse.at(), horse.bearing());
-        let stands = wish.speed == 0. && wish.turn == 0.;
-        if stands || horse.fits(wish, AHEAD, &room).is_some() {
-            self.does = wish;
+        if wish == Want::default() {
+            (self.does, self.stuck) = (wish, 0.);
+            self.out.clear();
+            return wish;
+        }
+        if let Some(&(want, _)) = self.out.last() {
+            if horse.fits(want, AHEAD, &room).is_some() {
+                self.does = want;
+                return want;
+            }
+            self.out.clear();
+        }
+        if horse.fits(wish, AHEAD, &room).is_some() {
+            (self.does, self.stuck) = (wish, 0.);
             return wish;
         }
         // Whatever brings his head nearest to where it should be, and his
         // front to the side where that is.
         let place = self.place(AHEAD);
+        let did = self.does;
         let harm = |want: Want, (at, bearing): (Vec2, f32)| {
             let ahead = ahead(bearing);
             let off = ahead.angle_to(place - at).abs();
-            let other = f32::from(want != self.does);
+            let other = f32::from(want != did);
             let back = f32::from(want.speed < 0.);
             (at + HEAD * ahead).distance(place) + 0.5 * off + 0.08 * other + 0.10 * back
         };
-        let all = SPEEDS.iter().flat_map(|&speed| {
-            let turns = WAYS.iter().map(move |&turn| Want { speed, turn });
-            turns.filter(|want| want.speed != 0. || want.turn != 0.)
-        });
-        let fits = all.filter_map(|want| Some((want, horse.fits(want, AHEAD, &room)?)));
-        let stands = (Want::default(), (horse.at(), horse.bearing()));
+        let all = || {
+            SPEEDS.iter().flat_map(|&speed| {
+                let turns = WAYS.iter().map(move |&turn| Want { speed, turn });
+                turns.filter(|want| *want != Want::default())
+            })
+        };
+        let fits = all().filter_map(|want| Some((want, horse.fits(want, AHEAD, &room)?)));
+        let here = (horse.at(), horse.bearing());
+        let stands = (Want::default(), here);
         self.does = fits
             .chain([stands])
             .min_by(|a, b| harm(a.0, a.1).total_cmp(&harm(b.0, b.1)))
             .map_or(Want::default(), |it| it.0);
+        if self.does != Want::default() {
+            self.stuck = 0.;
+        } else if self.stuck > PONDERS {
+            self.stuck = 0.;
+            let ways = all().filter_map(|first| {
+                let to = horse.fits(first, EACH, &room)?;
+                let next = all().filter_map(|want| {
+                    let end = horse.fits_from(to, want, EACH, &room)?;
+                    Some((harm(want, end), want))
+                });
+                let (harm, then) = next.min_by(|a, b| a.0.total_cmp(&b.0))?;
+                Some((harm, [(then, EACH), (first, EACH)]))
+            });
+            let best = ways.min_by(|a, b| a.0.total_cmp(&b.0));
+            if let Some((_, way)) = best.filter(|it| it.0 < harm(self.does, here) - WORTH) {
+                self.out = way.to_vec();
+                self.does = way[1].0;
+            }
+        }
         self.does
     }
 

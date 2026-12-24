@@ -259,6 +259,22 @@ impl Input {
     pub(super) fn wants_capture(&self, button: MouseButton, state: ElementState) -> bool {
         self.focused && !self.captured && button == MouseButton::Left && state.is_pressed()
     }
+    /// Notes what a mouse button means to a man on foot. True asks for the
+    /// mouse. That click does nothing else, and the next one strikes.
+    pub(super) fn click(&mut self, button: MouseButton, state: ElementState, walks: bool) -> bool {
+        if self.wants_capture(button, state) {
+            return true;
+        }
+        if self.captured {
+            match button {
+                MouseButton::Left => self.note(Act::Strike(state.is_pressed())),
+                MouseButton::Right => self.note(Act::Guard(state.is_pressed())),
+                MouseButton::Middle if state.is_pressed() && walks => self.note(Act::Lock),
+                _ => {}
+            }
+        }
+        false
+    }
     pub(super) fn capture_key(&self, key: K) -> Option<bool> {
         match key {
             K::Tab => Some(!self.captured),

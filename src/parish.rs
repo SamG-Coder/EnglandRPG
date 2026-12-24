@@ -14,6 +14,7 @@ mod fight;
 mod folk;
 mod healing;
 mod horses;
+mod keep;
 mod lying;
 mod man;
 pub mod money;
@@ -42,12 +43,13 @@ pub use fight::{Did, Fight, News};
 pub use folk::{Act, Errand, Folk, Person, Stand};
 pub use healing::{Hurt, LIMBS, Limb};
 pub use horses::{Horse, Left, Stands};
+pub use keep::{hold, let_go};
 pub use lying::Lying;
 pub use man::{At, Man};
 pub use people::{PEOPLE, Somebody};
 pub use rounds::{Days, Due, Rounds};
 pub use sentence::{Doom, Judged, Sentence};
-pub use skill::Skill;
+pub use skill::{About, Skill};
 pub use things::{Kind, Kinds, Slot, Sort, Thing};
 pub use time::{DAY, Date, Heavens, Moment};
 pub use trade::{Chest, House, Line, No, Visit, Why, chest, table, traders};
@@ -56,15 +58,10 @@ pub use witness::{CALL, SHOUT, TALK, Witness};
 pub use work::{DOUGH, Job, REAPERS, Shut, Wage};
 pub use yard::{is_yard, ties};
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Result, ensure};
 pub use money::Purse;
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs,
-    io::ErrorKind,
-    path::{Path, PathBuf},
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The work, the prices and the feasts of the story.
 const WORK: &str = include_str!("../assets/story/work.json");
@@ -108,6 +105,14 @@ fn sword() -> Thing {
     }
 }
 
+/// How he lies there when he does not get up by himself any more.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Fell {
+    Struck,
+    Dead,
+}
+
 /// A field that comes later needs a default, so that older files still open.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -119,6 +124,10 @@ pub struct Parish {
     /// looked. Without it he begins at home.
     #[serde(default)]
     pub stood: Option<[[f32; 3]; 2]>,
+    /// He lay on the ground when this was saved. Whoever goes on from here goes
+    /// on from what comes of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fell: Option<Fell>,
     /// Everybody else, and where he is.
     #[serde(default)]
     pub folk: Folk,
@@ -228,6 +237,7 @@ impl Parish {
             now: Moment::at(START.0, START.1),
             man,
             stood: None,
+            fell: None,
             folk: Folk::new(),
             rain: None,
             chests: BTreeMap::new(),
@@ -298,12 +308,11 @@ impl Parish {
 
     pub fn check(&self, kinds: &Kinds) -> Result<()> {
         ensure!(self.version == VERSION, "saved by another version");
+        ensure!(self.things().all(|t| kinds.of(t).is_some()), keep::NEWER);
         let man = &self.man;
         ensure!(
             self.now.is_sound()
-                && self.things().all(|t| {
-                    kinds.of(t).is_some() && t.count > 0 && (0.0..=1.).contains(&t.worn)
-                })
+                && (self.things()).all(|t| t.count > 0 && (0.0..=1.).contains(&t.worn))
                 && (self.lying.iter()).all(|it| it
                     .at
                     .iter()
@@ -328,28 +337,6 @@ impl Parish {
             "the saved village does not add up"
         );
         Ok(())
-    }
-
-    /// The village as it was left, or nothing if there is no file.
-    pub fn load(path: &Path, kinds: &Kinds) -> Result<Option<Self>> {
-        let text = match fs::read(path) {
-            Ok(text) => text,
-            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(e).context("opening the saved village"),
-        };
-        let mut it: Self = serde_json::from_slice(&text).context("reading the saved village")?;
-        if it.version == 1 {
-            it.version = VERSION;
-            it.man.sword.get_or_insert_with(sword);
-        }
-        it.man.put_girdle_on(kinds);
-        it.check(kinds)?;
-        it.furnish();
-        if let Some(morning) = &mut it.morning {
-            morning.check(kinds)?;
-            morning.furnish();
-        }
-        Ok(Some(it))
     }
 
     /// It is morning. Whoever loses his head later comes back to it, unless it
@@ -379,20 +366,12 @@ impl Parish {
         };
         self.man.drawn = false;
     }
-
-    /// Write the whole file beside the old one before it takes its place.
-    pub fn save(&self, path: &Path) -> Result<()> {
-        let folder = path.parent().context("a folder for the saved village")?;
-        fs::create_dir_all(folder)?;
-        let fresh: PathBuf = path.with_extension("new");
-        fs::write(&fresh, serde_json::to_vec_pretty(self)?)?;
-        fs::rename(&fresh, path).context("saving the village")
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn it_begins_before_sunrise_and_comes_back_as_it_was_left() {

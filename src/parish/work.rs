@@ -1,7 +1,7 @@
 //! Who pays him for which work. Days, hours and pay are those of the story
 //! (`assets/story/work.json`, told in `docs/story/work.md`). Whoever asks for
 //! work pays for it out of his own chest.
-use super::{DAY, Date, Moment, Parish};
+use super::{DAY, Date, Moment, Parish, Skill};
 use serde::Deserialize;
 use std::{collections::BTreeMap, sync::LazyLock};
 
@@ -195,6 +195,17 @@ impl Parish {
         })
     }
 
+    /// He has worked for somebody for so many seconds while the time went by.
+    /// Whoever does it with his own hands learns twice as much.
+    pub fn has_worked(&mut self, job: &Job, seconds: f64) {
+        let teaches: &[(Skill, f32)] = match job.id.as_str() {
+            "smith" => &[(Skill::Smithing, 0.5), (Skill::Strength, 0.25)],
+            REAPERS => &[(Skill::Strength, 0.25)],
+            _ => &[],
+        };
+        self.trains(teaches, seconds);
+    }
+
     /// Whether he has worked for somebody in the last four weeks.
     pub fn worked_for(&self, who: &str) -> bool {
         (self.worked.iter()).any(|(id, last)| {
@@ -207,6 +218,20 @@ impl Parish {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_day_at_the_bellows_teaches_him_even_if_it_is_skipped() {
+        let mut it = crate::parish::folk::tests::parish(7., &[]);
+        (it.man.body.hunger, it.man.body.tired) = (0., 0.);
+        let way =
+            |it: &Parish| [Skill::Smithing, Skill::Strength].map(|skill| it.man.skills.way(skill));
+        let new = way(&it);
+        it.has_worked(Job::of(DOUGH).unwrap(), 3600.);
+        assert_eq!(way(&it), new);
+        it.has_worked(Job::of("smith").unwrap(), 2. * 3600.);
+        let after = way(&it);
+        assert!(after[0] > new[0] && after[1] > new[1], "{after:?}");
+    }
     use crate::parish::{Kinds, money::Purse};
 
     fn parish(month: usize, day: i64, hour: f64) -> Parish {

@@ -654,3 +654,32 @@ fn combat_a_hungry_man_cuts_less_hard() {
     println!("{fresh:.1} J, and {weak:.1} J");
     assert!(weak < 0.9 * fresh);
 }
+
+/// Practice puts more into the blade and leaves him more breath.
+#[test]
+fn combat_a_trained_man_cuts_harder_and_tires_later() {
+    let one = |strength, sword| {
+        let (mut duel, floor) = mannequins();
+        duel.knows(Trained {
+            strength,
+            sword,
+            fists: 0.,
+        });
+        let (mut joules, mut arrives, mut tired) = (0., 0., 0.);
+        for d in 0..16 {
+            let to = Vec2::from_angle(d as f32 * std::f32::consts::TAU / 16.);
+            let trial = strike(&mut duel, &floor, 9, to, (QUICK, 34), 0.);
+            let hit = trial.hit.expect("every stroke arrives");
+            joules += hit.joules / 16.;
+            arrives += hit.time / 16.;
+            tired += duel.fighters[0].stroke.fatigue / 16.;
+            assert!(duel.fighters[0].sword.held());
+        }
+        [joules, arrives, tired]
+    };
+    let [new, strong, able, both] =
+        [(0., 0.), (1., 0.), (0., 1.), (1., 1.)].map(|(a, b)| one(a, b));
+    println!("joules, seconds, tired: {new:?}, strong {strong:?}, able {able:?}, both {both:?}");
+    assert!(strong[0] > 1.1 * new[0] && both[0] > strong[0]);
+    assert!(able[1] < 0.96 * new[1] && able[2] < 0.7 * new[2]);
+}

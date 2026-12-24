@@ -3,14 +3,22 @@
 use super::{Field, Gait, Levels, Travel, Update, mix::Mixer};
 use anyhow::{Context, Result, bail};
 use cpal::{
-    Device, FromSample, SampleFormat, SizedSample, Stream, StreamConfig,
+    Device, DeviceId, FromSample, SampleFormat, SizedSample, Stream, StreamConfig, StreamError,
     traits::{DeviceTrait, HostTrait, StreamTrait},
 };
 use crossbeam_queue::ArrayQueue;
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, RecvTimeoutError, Sender},
+    },
+    thread,
+    time::Duration,
 };
+
+/// So often it looks where Windows sends the sound now.
+const LOOK: Duration = Duration::from_secs(1);
 
 struct Controls {
     queue: ArrayQueue<Update>,
@@ -39,8 +47,86 @@ impl Controls {
     }
 }
 
+/// The sound on one device, until that is pulled out or set up anew.
+struct Playing {
+    _stream: Stream,
+    lost: Arc<AtomicBool>,
+}
+
+/// Goes on where Windows sends the sound now, if that is another device or
+/// the old one is lost. Where that fails, all stays as it was.
+fn follow<D: PartialEq, S>(
+    on: &mut Option<(D, S)>,
+    lost: bool,
+    now: Option<D>,
+    play: impl FnOnce() -> Result<S>,
+) -> Result<()> {
+    let other = |now: &D| lost || on.as_ref().is_none_or(|(old, _)| old != now);
+    if let Some(now) = now.filter(other) {
+        *on = Some((now, play()?));
+    }
+    Ok(())
+}
+
+fn look(on: &mut Option<(DeviceId, Playing)>, controls: &Arc<Controls>) -> Result<()> {
+    let device = cpal::default_host().default_output_device();
+    let lost = (on.as_ref()).is_some_and(|(_, it)| it.lost.load(Ordering::Relaxed));
+    let now = device.as_ref().map(Device::id).transpose()?;
+    follow(on, lost, now, || {
+        play(device.as_ref().context("no device")?, controls)
+    })
+}
+
+/// Holds the sound for as long as the game does. The first answer says
+/// whether there is any.
+fn keep_playing(controls: &Arc<Controls>, answer: &Sender<Result<()>>, game: &Receiver<()>) {
+    let mut on = None;
+    let began = look(&mut on, controls);
+    let began = began.and_then(|()| on.is_some().then_some(()).context("no audio output device"));
+    let silent = began.is_err();
+    if answer.send(began).is_err() || silent {
+        return;
+    }
+    let mut told = false;
+    while game.recv_timeout(LOOK) == Err(RecvTimeoutError::Timeout) {
+        let now = look(&mut on, controls);
+        if let Err(reason) = &now
+            && !told
+        {
+            eprintln!("No sound from the new device yet: {reason:#}");
+        }
+        told = now.is_err();
+    }
+}
+
+fn play(device: &Device, controls: &Arc<Controls>) -> Result<Playing> {
+    let supported = device.default_output_config()?;
+    let config = supported.config();
+    let lost = Arc::new(AtomicBool::new(false));
+    let own = (controls.clone(), lost.clone());
+    let stream = match supported.sample_format() {
+        SampleFormat::F32 => build::<f32>(device, &config, own)?,
+        SampleFormat::I16 => build::<i16>(device, &config, own)?,
+        SampleFormat::U16 => build::<u16>(device, &config, own)?,
+        SampleFormat::I32 => build::<i32>(device, &config, own)?,
+        fmt => bail!("unsupported audio format {fmt:?}"),
+    };
+    stream.play()?;
+    println!(
+        "Audio  {} Hz, {} channels, {:?}",
+        config.sample_rate,
+        config.channels,
+        supported.sample_format()
+    );
+    Ok(Playing {
+        _stream: stream,
+        lost,
+    })
+}
+
 pub struct Output {
-    stream: Option<Stream>,
+    /// The sound ends with this.
+    player: Option<Sender<()>>,
     controls: Arc<Controls>,
     gait: Gait,
     preview: bool,
@@ -54,28 +140,15 @@ pub struct Output {
 
 impl Output {
     pub fn open() -> Result<Self> {
-        let device = cpal::default_host()
-            .default_output_device()
-            .context("no audio output device")?;
-        let supported = device.default_output_config()?;
-        let config = supported.config();
         let mut output = Self::monitor();
-        let controls = &output.controls;
-        let stream = match supported.sample_format() {
-            SampleFormat::F32 => build::<f32>(&device, &config, controls.clone())?,
-            SampleFormat::I16 => build::<i16>(&device, &config, controls.clone())?,
-            SampleFormat::U16 => build::<u16>(&device, &config, controls.clone())?,
-            SampleFormat::I32 => build::<i32>(&device, &config, controls.clone())?,
-            fmt => bail!("unsupported audio format {fmt:?}"),
-        };
-        stream.play()?;
-        println!(
-            "Audio  {} Hz, {} channels, {:?}",
-            config.sample_rate,
-            config.channels,
-            supported.sample_format()
-        );
-        output.stream = Some(stream);
+        let controls = output.controls.clone();
+        let (player, game) = mpsc::channel();
+        let (answer, began) = mpsc::channel();
+        // A look at the devices may wait for Windows. No picture does.
+        let keep = move || keep_playing(&controls, &answer, &game);
+        thread::Builder::new().name("sound".into()).spawn(keep)?;
+        began.recv().context("the sound has stopped")??;
+        output.player = Some(player);
         Ok(output)
     }
 
@@ -83,7 +156,7 @@ impl Output {
     // without ever opening the player's device.
     pub fn monitor() -> Self {
         Self {
-            stream: None,
+            player: None,
             controls: Arc::new(Controls {
                 queue: ArrayQueue::new(16),
                 muted: AtomicBool::new(true),
@@ -101,7 +174,7 @@ impl Output {
     }
 
     pub fn heard_preview(&self, levels: Levels) -> bool {
-        self.stream.is_none()
+        self.player.is_none()
             && !self.controls.muted.load(Ordering::Acquire)
             && self
                 .controls
@@ -152,7 +225,7 @@ impl Output {
 fn build<T: SizedSample + FromSample<f32>>(
     device: &Device,
     config: &StreamConfig,
-    controls: Arc<Controls>,
+    (controls, lost): (Arc<Controls>, Arc<AtomicBool>),
 ) -> Result<Stream> {
     let mut mixer = Mixer::new(config.sample_rate)?;
     let channels = config.channels as usize;
@@ -178,10 +251,39 @@ fn build<T: SizedSample + FromSample<f32>>(
                 }
             }
         },
-        |error| eprintln!("Audio stream interrupted: {error}"),
+        move |error| {
+            eprintln!("Audio stream interrupted: {error}");
+            // Everything but a gap is the end of this stream.
+            if !matches!(error, StreamError::BufferUnderrun) {
+                lost.store(true, Ordering::Relaxed);
+            }
+        },
         None,
     )?;
     Ok(stream)
+}
+
+#[test]
+fn the_sound_goes_on_where_windows_sends_it() -> Result<()> {
+    let mut on = None;
+    follow(&mut on, false, Some("speakers"), || Ok(1))?;
+    assert_eq!(on, Some(("speakers", 1)));
+    // Nothing has changed, or Windows does not know where to for a moment.
+    follow(&mut on, false, Some("speakers"), || Ok(2))?;
+    follow(&mut on, false, None, || Ok(2))?;
+    assert_eq!(on, Some(("speakers", 1)));
+    // He puts his headphones on, and pulls them out again.
+    follow(&mut on, false, Some("headphones"), || Ok(3))?;
+    assert_eq!(on, Some(("headphones", 3)));
+    follow(&mut on, true, None, || Ok(4))?;
+    assert!(follow(&mut on, true, Some("speakers"), || bail!("not yet")).is_err());
+    assert_eq!(on, Some(("headphones", 3)));
+    follow(&mut on, true, Some("speakers"), || Ok(5))?;
+    assert_eq!(on, Some(("speakers", 5)));
+    // The same device, set up anew.
+    follow(&mut on, true, Some("speakers"), || Ok(6))?;
+    assert_eq!(on, Some(("speakers", 6)));
+    Ok(())
 }
 
 #[test]

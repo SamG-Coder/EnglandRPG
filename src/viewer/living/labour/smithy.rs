@@ -37,6 +37,8 @@ const SMALL: f32 = 0.35;
 /// a forge hand. A shoe needs two heats.
 const NEEDS: [f32; 3] = [10., 9., 8.];
 const HEATS: f32 = 2.;
+/// Whoever knows the work well needs so many fewer of them.
+const EASES: f32 = 0.4;
 /// He takes the iron out a little above the heat that it needs when he blows
 /// himself.
 const SURE: f32 = 25.;
@@ -152,6 +154,8 @@ pub(super) struct Who {
     /// The other one is here to make a shoe with him, and his rank.
     pub helps: bool,
     pub rank: usize,
+    /// What he has learnt of the work, from nothing up to one.
+    pub skill: f32,
     /// Where the hands of the other one are, once they are there, and whether
     /// he goes on.
     pub at: Option<Post>,
@@ -394,7 +398,7 @@ impl Smithy {
                 on_iron,
             });
             if on_iron && self.piece.heat > COLD {
-                let needs = NEEDS[who.rank.min(NEEDS.len() - 1)];
+                let needs = NEEDS[who.rank.min(NEEDS.len() - 1)] * (1. - EASES * who.skill);
                 self.piece.done += 1. / (needs * HEATS);
                 self.helped += 1.;
             }

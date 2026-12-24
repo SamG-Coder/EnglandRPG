@@ -56,7 +56,7 @@ pub(crate) fn open(look: WindowAttributes, el: &ActiveEventLoop) -> WindowAttrib
 
 pub(crate) fn keep(window: &Window) -> Result<()> {
     let full = window.fullscreen().is_some();
-    if let Some((mut video, _)) = Preferences::load()?
+    if let Some(mut video) = Preferences::load()?
         && video.fullscreen != full
     {
         video.fullscreen = full;

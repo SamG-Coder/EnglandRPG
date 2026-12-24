@@ -165,7 +165,14 @@ impl Player {
 
     /// A step with a rope in his hand. He feels its end in time to stop there,
     /// may always come nearer, and has to where the horse draws him.
-    pub fn held(&mut self, floor: &Footing, step: [Vec3; 2], rope: Tether, dt: f32) -> Vec3 {
+    /// The second is by how much that has changed his speed.
+    pub fn held(
+        &mut self,
+        floor: &Footing,
+        step: [Vec3; 2],
+        rope: Tether,
+        dt: f32,
+    ) -> (Vec3, Vec2) {
         let [from, to] = step;
         let [was, way] = [from, to].map(|p| p.truncate() - rope.at);
         let (was, far) = (was.length(), way.length());
@@ -178,12 +185,14 @@ impl Player {
             goes + DRAGS * left
         };
         let most = was + fast * dt;
-        if far <= most {
-            return to;
+        if far <= most || dt <= 0. {
+            return (to, Vec2::ZERO);
         }
         let draws = self.velocity.truncate().dot(out) - fast;
         self.velocity -= (out * draws.max(0.)).extend(0.);
-        floor.step(from, (rope.at + out * most - from.truncate()).extend(0.))
+        let place = rope.at + out * most - from.truncate();
+        let pull = out * ((most - far) / dt);
+        (floor.step(from, place.extend(0.)), pull)
     }
 
     /// Both hands are at a load on this side of him, if there is one.

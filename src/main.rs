@@ -8,6 +8,7 @@ mod bulk;
 mod clock;
 mod combat;
 mod combined;
+mod crash;
 mod dlss;
 #[cfg(test)]
 mod fibre_test;
@@ -172,6 +173,8 @@ struct Options {
     upscaler: Option<upscaler::Upscaler>,
     nvidia: nvidia::Overrides,
     restore_display: bool,
+    /// What the start menu shows, for a game that begins there.
+    menu: Option<viewer::preferences::Preferences>,
     fullscreen: bool,
 }
 
@@ -224,6 +227,7 @@ impl Options {
             upscaler: None,
             nvidia: nvidia::Overrides::default(),
             restore_display: false,
+            menu: None,
             fullscreen: false,
             settings: Settings {
                 dlss: dlss::Mode::REFERENCE,
@@ -962,9 +966,10 @@ fn load_mark(stage: impl std::fmt::Display) {
 fn main() {
     #[cfg(windows)]
     title::screen::join_console();
+    crash::listen();
     let args: Vec<_> = env::args().skip(1).collect();
     let alone = args.is_empty();
-    match play(args) {
+    match crash::watch(|| play(args)) {
         Ok(()) => {}
         Err(reason) => {
             eprintln!("Error: {reason:?}");
@@ -1005,6 +1010,12 @@ fn showroom(args: Vec<String>) -> Vec<String> {
 
 /// Everything that a picture of this place needs from the disk.
 fn read_scene(o: &Options) -> Result<Scene> {
+    let shown = o.sequence.output.is_none() && o.output.is_none();
+    if shown {
+        // Before anybody waits for the village.
+        gpu::check(&o.adapter)?;
+        load_mark("card");
+    }
     let beasts = o.cast.iter().flat_map(|cast| &cast.beasts);
     let beasts: Vec<_> = beasts.map(|it| it.body.as_path()).collect();
     let mut scene = Scene::load_with_stable(
@@ -1033,7 +1044,7 @@ fn read_scene(o: &Options) -> Result<Scene> {
     load_mark("scene");
     o.leaf_normals.apply(&mut scene)?;
     load_mark("leaf normals");
-    if o.sequence.output.is_none() && o.output.is_none() {
+    if shown {
         // Reports of the studio name maps by their old addresses.
         let saved = scene.fold_maps()?;
         load_mark(format_args!("maps folded, {} MiB less", saved >> 18));

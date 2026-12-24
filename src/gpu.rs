@@ -3,7 +3,7 @@
 use crate::nvidia::presentation::Marker;
 #[cfg(streamline)]
 use crate::nvidia::presentation::Session;
-use anyhow::{Context, Result, anyhow, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use ash::{
     ext::debug_utils,
     khr::{
@@ -262,6 +262,103 @@ pub struct RaySupport {
     pub base: u64,
 }
 
+/// No picture can be made without these.
+const RAYS: [&CStr; 3] = [accel::NAME, ray_query::NAME, deferred_host_operations::NAME];
+
+fn named(inst: &ash::Instance, card: vk::PhysicalDevice) -> (String, vk::PhysicalDeviceProperties) {
+    let props = unsafe { inst.get_physical_device_properties(card) };
+    let name = props
+        .device_name_as_c_str()
+        .unwrap_or(c"a card without a name");
+    (name.to_string_lossy().into_owned(), props)
+}
+
+/// Whether the renderer can run there.
+unsafe fn suits(
+    inst: &ash::Instance,
+    card: vk::PhysicalDevice,
+    required: &[&CStr],
+) -> Result<bool> {
+    unsafe {
+        let props = inst.get_physical_device_properties(card);
+        if props.api_version < vk::API_VERSION_1_2 {
+            return Ok(false);
+        }
+        let there = inst.enumerate_device_extension_properties(card)?;
+        let has = |e: &&CStr| (there.iter()).any(|x| x.extension_name_as_c_str() == Ok(*e));
+        if !required.iter().all(has) {
+            return Ok(false);
+        }
+        let mut a = vk::PhysicalDeviceAccelerationStructureFeaturesKHR::default();
+        let mut q = vk::PhysicalDeviceRayQueryFeaturesKHR::default();
+        let mut b = vk::PhysicalDeviceBufferDeviceAddressFeatures::default();
+        let mut features = vk::PhysicalDeviceFeatures2::default()
+            .push_next(&mut a)
+            .push_next(&mut q)
+            .push_next(&mut b);
+        inst.get_physical_device_features2(card, &mut features);
+        Ok(a.acceleration_structure != 0
+            && q.ray_query != 0
+            && b.buffer_device_address != 0
+            && props.limits.max_per_stage_descriptor_storage_buffers >= 23
+            && props.limits.max_descriptor_set_storage_buffers >= 23
+            && props.limits.max_per_stage_descriptor_storage_images >= 5
+            && props.limits.max_descriptor_set_storage_images >= 5)
+    }
+}
+
+/// All cards of this computer, and whether the game can be played on them. It
+/// needs DLSS, and with that a card of NVIDIA.
+fn cards() -> Result<Vec<(String, bool)>> {
+    unsafe {
+        // The driver stays loaded, for the game needs it in a moment.
+        let entry = std::mem::ManuallyDrop::new(ash::Entry::load()?);
+        let app = vk::ApplicationInfo::default().api_version(vk::API_VERSION_1_2);
+        let info = vk::InstanceCreateInfo::default().application_info(&app);
+        let inst = entry.create_instance(&info, None)?;
+        let look = |card| {
+            let (name, props) = named(&inst, card);
+            let required = [&RAYS[..], &[swapchain::NAME]].concat();
+            let fits = props.vendor_id == 0x10de && suits(&inst, card, &required)?;
+            Ok((name, fits))
+        };
+        let all = inst.enumerate_physical_devices().map_err(Into::into);
+        let all = all.and_then(|all| all.into_iter().map(look).collect());
+        inst.destroy_instance(None);
+        all
+    }
+}
+
+/// Whether the game can be played here at all, before anybody waits for it.
+/// The reason is for a player, and says what he can do.
+pub fn check(filter: &str) -> Result<()> {
+    judge(cards(), filter)
+}
+
+fn judge(cards: Result<Vec<(String, bool)>>, filter: &str) -> Result<()> {
+    let cards = cards.unwrap_or_else(|reason| {
+        eprintln!("No Vulkan: {reason:#}");
+        vec![]
+    });
+    let filter = filter.to_lowercase();
+    if (cards.iter()).any(|(name, fits)| *fits && name.to_lowercase().contains(&filter)) {
+        return Ok(());
+    }
+    const NEEDS: &str = "This game needs an NVIDIA GeForce RTX card and its current driver";
+    ensure!(
+        !cards.is_empty(),
+        "{NEEDS}. No graphics card with a driver for Vulkan was found in this computer"
+    );
+    if let Some((name, _)) = cards
+        .iter()
+        .find(|(name, fits)| !fits && name.contains("RTX"))
+    {
+        bail!("The driver of the {name} is too old for this game. Please install the current one");
+    }
+    let names: Vec<_> = cards.into_iter().map(|(name, _)| name).collect();
+    bail!("{NEEDS}. This computer has: {}", names.join(", "))
+}
+
 pub struct Gpu {
     instance: Instance,
     physical: vk::PhysicalDevice,
@@ -356,16 +453,15 @@ impl Gpu {
             #[cfg(streamline)]
             let mut instance = instance;
             let inst = &instance.raw;
-            let mut required = vec![accel::NAME, ray_query::NAME, deferred_host_operations::NAME];
+            let mut required = RAYS.to_vec();
             if window.is_some() {
                 required.push(swapchain::NAME);
             }
             let mut suitable = vec![];
             for physical in inst.enumerate_physical_devices()? {
-                let props = inst.get_physical_device_properties(physical);
-                let name = props.device_name_as_c_str()?.to_string_lossy().to_string();
-                if props.api_version < vk::API_VERSION_1_2
-                    || !name.to_lowercase().contains(&filter.to_lowercase())
+                let (name, props) = named(inst, physical);
+                if !name.to_lowercase().contains(&filter.to_lowercase())
+                    || !suits(inst, physical, &required)?
                 {
                     continue;
                 }
@@ -375,27 +471,6 @@ impl Gpu {
                         .iter()
                         .any(|x| x.extension_name_as_c_str() == Ok(e))
                 };
-                if !required.iter().all(|e| has(e)) {
-                    continue;
-                }
-                let mut a = vk::PhysicalDeviceAccelerationStructureFeaturesKHR::default();
-                let mut q = vk::PhysicalDeviceRayQueryFeaturesKHR::default();
-                let mut b = vk::PhysicalDeviceBufferDeviceAddressFeatures::default();
-                let mut features = vk::PhysicalDeviceFeatures2::default()
-                    .push_next(&mut a)
-                    .push_next(&mut q)
-                    .push_next(&mut b);
-                inst.get_physical_device_features2(physical, &mut features);
-                if a.acceleration_structure == 0
-                    || q.ray_query == 0
-                    || b.buffer_device_address == 0
-                    || props.limits.max_per_stage_descriptor_storage_buffers < 23
-                    || props.limits.max_descriptor_set_storage_buffers < 23
-                    || props.limits.max_per_stage_descriptor_storage_images < 5
-                    || props.limits.max_descriptor_set_storage_images < 5
-                {
-                    continue;
-                }
                 for (i, f) in inst
                     .get_physical_device_queue_family_properties(physical)
                     .iter()
@@ -1527,4 +1602,28 @@ impl Queue {
             )
         };
     }
+}
+
+#[test]
+fn a_player_reads_in_plain_words_why_his_card_will_not_do() {
+    let card = |name: &str, fits| (name.to_owned(), fits);
+    let (new, old) = ("NVIDIA GeForce RTX 5090", "NVIDIA GeForce GTX 1060");
+    let intel = card("Intel(R) UHD Graphics 770", false);
+    assert!(judge(Ok(vec![intel.clone(), card(new, true)]), "").is_ok());
+    assert!(judge(Ok(vec![card(new, true)]), "rtx 5090").is_ok());
+    let told = |cards| judge(cards, "").unwrap_err().to_string();
+    let other = told(Ok(vec![intel, card(old, false)]));
+    assert!(other.contains("needs an NVIDIA GeForce RTX card"));
+    assert!(other.contains("UHD Graphics 770, NVIDIA GeForce GTX 1060"));
+    assert!(told(Ok(vec![card(new, false)])).contains("driver of the NVIDIA GeForce RTX 5090"));
+    assert!(told(Err(anyhow!("vulkan-1.dll"))).contains("No graphics card"));
+}
+
+#[test]
+#[ignore = "requires a Vulkan device"]
+fn the_card_of_this_computer_will_do() -> Result<()> {
+    let began = Instant::now();
+    check("")?;
+    println!("asked the cards for {:.1?}", began.elapsed());
+    Gpu::new(None, false, "").map(|gpu| println!("{}", gpu.name))
 }

@@ -191,7 +191,10 @@ impl Live {
         if self.restart_duel(place).is_err() {
             self.restart_duel(self.home)?;
         }
-        self.living.as_ref().map_or(Ok(()), |living| living.save())
+        if let Some(living) = &mut self.living {
+            living.keep();
+        }
+        Ok(())
     }
 }
 

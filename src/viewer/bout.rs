@@ -475,7 +475,7 @@ impl Bout {
                 Some(way) => (player.go(way, floor, control.eye, dt), false),
                 None => player.walk(&keys, floor, *control, dt),
             };
-            let eye = tether.map_or(eye, |rope| player.held(floor, [from, eye], rope, dt));
+            let eye = tether.map_or(eye, |rope| player.held(floor, [from, eye], rope, dt).0);
             landed = support;
             if self.duel.on_guard() {
                 player.lunge(self.duel.lunges());
@@ -487,7 +487,13 @@ impl Bout {
                 let turns = self.duel.turns_away() && keys.axes == Vec3::ZERO;
                 player.relax(turns.then_some(control.forward));
             }
-            control.eye = self.duel.constrain(floor, from, eye, dt);
+            let eye = self.duel.constrain(floor, from, eye, dt);
+            // Whatever way his weight takes him, the rope stops that as well.
+            control.eye = tether.map_or(eye, |rope| {
+                let (held, pull) = player.held(floor, [from, eye], rope, dt);
+                self.duel.pulls(pull);
+                held
+            });
             if self.duel.down() {
                 player.stop();
                 // The lens goes along with him as he gets up.

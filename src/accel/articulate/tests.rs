@@ -4,7 +4,7 @@ use crate::{
     accel::{COMPUTE, STREAM_BLOCK_VERTICES, UploadOptions, World},
     footing::{EYE, Footing},
     gpu::{self, Buffer, Gpu, Queue, Usage},
-    motion::{Kind, Time},
+    motion::{Kind, Part, Time},
     nvidia::layers::Layer,
     people::{Frame, Locomotion},
     scene::Scene,
@@ -73,10 +73,16 @@ fn posed_surface_history() -> Result<()> {
     let mut pieces = vec![];
     let dump = std::env::var_os("PEOPLE_CHECK_DIR").map(PathBuf::from);
     let mut count = 0;
-    let mut driver = actor.pieces.iter();
-    for p in scene.parts.iter().filter(|p| p.kind == Kind::Skinned) {
-        let piece = driver.next().unwrap();
-        if matches!(p.layer, Some(Layer::Hair | Layer::Eyes)) {
+    for piece in &actor.pieces {
+        // What lies deep under other clothes is a part of its own, behind the
+        // one that it was cut from. The parts for a wound are still empty.
+        let own = |p: &&Part| {
+            let corner = super::super::triangles(&scene, p).first();
+            p.kind == Kind::Skinned && !p.spare && corner.is_some_and(|i| piece.range.contains(i))
+        };
+        let parts: Vec<_> = scene.parts.iter().filter(own).collect();
+        let part = parts.first().context("a piece without a part")?;
+        if matches!(part.layer, Some(Layer::Hair | Layer::Eyes)) {
             continue;
         }
         let first = piece.range.start;
@@ -87,13 +93,11 @@ fn posed_surface_history() -> Result<()> {
         let own = &scene.vertices[first as usize..piece.range.end as usize];
         rest.extend(own.iter().map(|v| v.position.truncate()));
         let f = triangles.len() / 3;
-        triangles.extend(
-            super::super::triangles(&scene, p)
-                .iter()
-                .map(|i| i - first + count as u32),
-        );
+        let faces = (parts.iter()).flat_map(|p| super::super::triangles(&scene, p));
+        triangles.extend(faces.map(|i| i - first + count as u32));
+        let faces = triangles.len() / 3 - f;
         pieces.push(
-            serde_json::json!({"part":p.name,"start":count,"length":n,"first":f,"count":p.count}),
+            serde_json::json!({"part":part.name,"start":count,"length":n,"first":f,"count":faces}),
         );
         count += n;
     }

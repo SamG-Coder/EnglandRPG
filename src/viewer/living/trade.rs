@@ -37,7 +37,9 @@ pub(super) struct With {
 /// Something that goes on in the dark until this moment.
 struct Busy {
     until: Moment,
+    /// What he works meanwhile, and for how many seconds.
     job: Option<&'static Job>,
+    works: f64,
     /// What he hears afterwards.
     line: String,
 }
@@ -179,6 +181,9 @@ impl System for Trade {
         }
         self.trough(now);
         if let Some(it) = self.busy.take_if(|it| now.parish.now >= it.until) {
+            if let Some(job) = it.job {
+                now.parish.has_worked(job, it.works);
+            }
             let line = it.job.map_or(it.line, |job| match now.parish.earn(job) {
                 Some(wage) => paid(&wage, "for the day"),
                 // Something was brought to him meanwhile, and he paid for it.
@@ -188,6 +193,7 @@ impl System for Trade {
             self.busy = Some(Busy {
                 until: now.parish.now,
                 job: None,
+                works: 0.,
                 line,
             });
         }
@@ -207,6 +213,7 @@ impl Trade {
         self.busy = Some(Busy {
             until: parish.now.after(seconds - 1.),
             job: Some(job),
+            works: seconds,
             line: String::new(),
         });
         seconds
@@ -473,7 +480,7 @@ impl Living {
                 return match (job, trade) {
                     (Some(job), _) if row == 0 => {
                         let begins = parish.hires(job).is_ok();
-                        if begins {
+                        if begins && !self.is_held_up() {
                             let seconds = self.systems.trade.work(job, &self.parish);
                             self.wait(seconds);
                         }
@@ -500,6 +507,9 @@ impl Living {
         let Some(takes) = self.parish.finishes(who, mending(price.unwrap_or(0))) else {
             return false;
         };
+        if repairs[row].no.is_none() && self.is_held_up() {
+            return true;
+        }
         let Some(With { visit, .. }) = &mut self.systems.trade.with else {
             return true;
         };
@@ -510,10 +520,19 @@ impl Living {
         self.systems.trade.busy = Some(Busy {
             until: self.parish.now.after(takes - 1.),
             job: None,
+            works: 0.,
             line: format!("{who} gives you {thing} back"),
         });
         self.wait(takes);
         true
+    }
+
+    /// He cannot give away the hours while somebody is after him. The page
+    /// closes, and he reads why.
+    fn is_held_up(&mut self) -> bool {
+        let line = holds_up(&self.parish);
+        self.cue = line.map(|line| (line, SAID)).or(self.cue);
+        line.is_some()
     }
 
     /// So many seconds go by in the dark.
@@ -532,7 +551,7 @@ mod tests {
     use super::*;
     use crate::{
         menu::width,
-        parish::{Act, Date, Thing, money::Purse},
+        parish::{Act, Asked, Date, Thing, Wants, What, money::Purse},
     };
     use glam::Vec2;
 
@@ -767,6 +786,41 @@ mod tests {
                 assert_eq!(hears(&mut it), line);
             }
         }
+    }
+
+    #[test]
+    fn nobody_takes_on_a_days_work_while_somebody_is_after_him() {
+        let mut it = smithy(6, 8.);
+        it.parish.man.sword = Some(Thing {
+            worn: 0.6,
+            ..Thing::new("castile")
+        });
+        let deed = it
+            .parish
+            .did(What::Took, Some("walter"), Some("sickle"), Vec3::ZERO);
+        it.parish.asked = Some(Asked {
+            who: "walter".into(),
+            deed,
+            wants: Wants::Back,
+        });
+        let rows = [
+            "Work the bellows until evening",
+            "Mend the sword from Castile",
+        ];
+        for name in rows {
+            let (row, _) = find(&it, Shelf::Work, name);
+            // The page closes, and he reads why.
+            assert!(it.deal(Shelf::Work, row), "{name}");
+            let said = it.cue.take().unwrap().0;
+            assert_eq!(said, "Somebody waits for your answer");
+            assert!(it.passage.is_none() && it.systems.trade.busy.is_none());
+        }
+        let man = &it.parish.man;
+        assert!(man.purse.sum() == 36 && man.sword.as_ref().unwrap().worn == 0.6);
+        // It goes on where he left off.
+        it.parish.asked = None;
+        it.parish.deeds.clear();
+        assert!(it.deal(Shelf::Work, 0) && it.passage.is_some());
     }
 
     #[test]

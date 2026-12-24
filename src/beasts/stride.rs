@@ -256,7 +256,33 @@ impl Strider {
         room: impl Fn(Vec2, f32) -> bool,
     ) -> Option<(Vec2, f32)> {
         let it = &self.now;
-        let (mut at, mut bearing, mut goes) = (it.at, it.bearing, [it.speed, it.turn]);
+        self.comes_to(
+            (it.at, it.bearing, [it.speed, it.turn]),
+            want,
+            seconds,
+            room,
+        )
+    }
+
+    /// The same if he stood somewhere else before, with this bearing.
+    pub(crate) fn fits_from(
+        &self,
+        first: (Vec2, f32),
+        want: Want,
+        seconds: f32,
+        room: impl Fn(Vec2, f32) -> bool,
+    ) -> Option<(Vec2, f32)> {
+        self.comes_to((first.0, first.1, [0.; 2]), want, seconds, room)
+    }
+
+    fn comes_to(
+        &self,
+        (mut at, mut bearing, mut goes): (Vec2, f32, [f32; 2]),
+        want: Want,
+        seconds: f32,
+        room: impl Fn(Vec2, f32) -> bool,
+    ) -> Option<(Vec2, f32)> {
+        let it = &self.now;
         let mut left = seconds;
         while left > 0. || goes[0] != 0. {
             let asked = if left > 0. {

@@ -107,6 +107,10 @@ impl Duel {
     }
 
     /// What hunger and tiredness have left of the player's strength.
+    pub(crate) fn trained(&self) -> Trained {
+        self.fighters[0].trained
+    }
+
     pub(crate) fn vigour(&self) -> f32 {
         self.fighters[0].vigour
     }
