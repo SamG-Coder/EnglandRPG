@@ -51,6 +51,24 @@ fn opening_a_menu_cancels_the_whole_step_but_a_camera_cut_keeps_held_keys() {
 }
 
 #[test]
+fn the_click_that_catches_the_mouse_is_no_blow() {
+    let mut input = Input::new(true);
+    input.keep_journal();
+    assert!(input.click(Left, Pressed, true));
+    input.capture(true, |_| true);
+    assert!(input.take_acts().is_empty());
+    // He still holds the button, and lets it go. Only the next click strikes.
+    assert!(!input.click(Left, Released, true));
+    let struck = |input: &mut Input| {
+        let mut acts = input.take_acts().into_iter();
+        acts.any(|(_, act)| matches!(act, Act::Strike(true)))
+    };
+    assert!(!struck(&mut input));
+    assert!(!input.click(Left, Pressed, true));
+    assert!(struck(&mut input));
+}
+
+#[test]
 fn click_captures_until_explicit_release() {
     let mut input = Input::default();
     assert!(!input.wants_capture(Left, Pressed));

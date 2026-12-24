@@ -1341,20 +1341,8 @@ impl ApplicationHandler for App {
                     if button == MouseButton::Right && state.is_pressed() {
                         l.drop_pointed();
                     }
-                } else {
-                    if l.input.wants_capture(button, state) {
-                        l.mouse_look(true);
-                    }
-                    if l.input.captured {
-                        match button {
-                            MouseButton::Left => l.input.note(Act::Strike(state.is_pressed())),
-                            MouseButton::Right => l.input.note(Act::Guard(state.is_pressed())),
-                            MouseButton::Middle if state.is_pressed() && l.grounded => {
-                                l.input.note(Act::Lock);
-                            }
-                            _ => {}
-                        }
-                    }
+                } else if l.input.click(button, state, l.grounded) {
+                    l.mouse_look(true);
                 }
             }
             WindowEvent::RedrawRequested if l.can_draw() => match l.draw(&self.o) {
