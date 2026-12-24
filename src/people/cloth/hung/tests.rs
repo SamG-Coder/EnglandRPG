@@ -556,9 +556,10 @@ fn pierces(covers: bool) -> f32 {
             continue;
         }
         // The cloth beside his wrist lies farther out than the wrist.
-        let beside = moved.iter().map(point).filter(|x| {
-            (x.z - wrist.z).abs() < 0.06 && (x.y - wrist.y).abs() < 0.08 && x.x > 0.
-        });
+        let beside = moved
+            .iter()
+            .map(point)
+            .filter(|x| (x.z - wrist.z).abs() < 0.06 && (x.y - wrist.y).abs() < 0.08 && x.x > 0.);
         let cloth = beside.map(|x| x.x).fold(0., f32::max);
         worst = worst.max(wrist.x - cloth);
     }

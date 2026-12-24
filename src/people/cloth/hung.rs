@@ -71,9 +71,12 @@ const STEEP: f32 = 3.;
 const APART: f32 = 0.12;
 /// A node this deep lies beyond the far side of a limb.
 const BEYOND: f32 = 0.2;
-/// The lining of a mantle stands so far off the middle of its cloth, and the
-/// cloth can lag so far behind an arm that lifts it, in metres.
-const MANTLE: [f32; 2] = [0.014, 0.35];
+/// A padded sleeve with its buttons and the lining of a mantle stand so far off
+/// the bare arm, and the mantle can lag so far behind an arm that lifts it, in
+/// metres.
+const MANTLE: [f32; 2] = [0.028, 0.35];
+/// From the wrist to the finger tips, as a share of the way to the palm.
+const FINGERS: f32 = 2.1;
 /// Speed that remains along a surface that the cloth touches.
 const SLIP: f32 = 0.5;
 /// Share of its error that each thread around the garment gives up at once.
@@ -1561,7 +1564,8 @@ impl Hung {
                 let (from, span) = (Points::all(r.from), Points::all(r.span));
                 let inverse = Lane::all(r.inverse);
                 let reach = (x - from).dot(span) * inverse;
-                let along = reach.max(zero).min(one);
+                let tip = if covered && k % 3 == 2 { FINGERS } else { 1. };
+                let along = reach.max(zero).min(Lane::all(tip));
                 let axis = from + span * along;
                 // The cloth belongs on the side of the arm where it was
                 // fitted, and never has to go further than that. A mantle
@@ -1576,8 +1580,9 @@ impl Hung {
                 let own = own * (one / far);
                 let off = x - axis;
                 let height = off.dot(own);
-                let radius = Lane::all(r.radius[0]) + Lane::all(r.radius[1] - r.radius[0]) * along;
-                let [lining, lag] = MANTLE.map(|v| Lane::all(v));
+                let radius =
+                    Lane::all(r.radius[0]) + Lane::all(r.radius[1] - r.radius[0]) * along.min(one);
+                let [lining, lag] = MANTLE.map(Lane::all);
                 let (radius, far, behind) = if covered {
                     (radius + lining, Lane::all(FAR), lag)
                 } else {

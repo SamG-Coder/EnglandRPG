@@ -71,6 +71,17 @@ class Rank(unittest.TestCase):
         self.assertTrue((np.diff(chart[..., 0], axis=0) > 0.0).all())
         np.testing.assert_allclose(chart[-1, :, 0], 96.0, atol=1e-6)
 
+    def test_a_hood_lies_on_the_buttons_of_the_coat(self):
+        x, z = (k.ravel() for k in np.meshgrid(np.linspace(-60.0, 60.0, 61), np.linspace(1200.0, 1400.0, 101)))
+        p = np.column_stack((x, np.full(len(x), -120.0), z))
+        n = np.broadcast_to([0.0, -1.0, 0.0], p.shape)
+        studs = np.array([[0.0, -126.0, 1300.0]])
+        q, _ = hood.buttoned((p, n), studs)
+        rise = -(q - p)[:, 1]
+        middle = rise[np.hypot(p[:, 0], p[:, 2] - 1300.0) < 3.0]
+        self.assertGreater(middle.min(), 6.5)
+        self.assertLess(rise[np.abs(p[:, 0]) > 45.0].max(), 0.2)
+
     def test_every_hair_of_the_fur_stands_on_its_own_root(self):
         patch = Patch()
         rng = np.random.default_rng(3)

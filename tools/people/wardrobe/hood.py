@@ -37,6 +37,7 @@ TURNED = math.radians(104.0)  # how far the hand turns while it draws the hood b
 BESIDE = 16.0  # cloth further beside its nearest support does not rest on that
 THICKNESS = 2.3
 LINING = 64.0  # how far up the inside of the cape is made
+STUD = 8.0  # the buttons of a coat stand so far out of it
 NECK = 20.0  # the axis of the neck lies so far behind that of the body
 ROUND, STEP, DOWN = 32, 30.0, 480.0  # the net of the cote that carries the hood
 STILL = (0.0, 0.0, 0.0, 0.0)
@@ -391,23 +392,34 @@ def settle(c, under, seed=1):
         hang.run(drape, None, ground, STILL, [(0.075, STILL, 1.0, drag)], 1.0 / 360.0, 7, (46.0, 0.2))
         clear = tangle.free(drape.x, rest)
         apart.forget()
-    if not clear and not tangle.free(drape.x) and not lifted(drape, whole, under, tangle):
-        raise ValueError("The hood passes through itself")
+    if not clear and not tangle.free(drape.x):
+        lifted(drape, whole, under, tangle)
+        now = drape.x.copy()
+        hang.run(drape, None, ground, STILL, [(0.05, STILL, 1.0, 12.0)], 1.0 / 360.0, 7, (46.0, 0.2))
+        if len(tangle.find(drape.x.astype(float))):
+            drape.x[:] = now
+    # A hood that slides down over an arm lies clear of itself as well.
+    if not drape.x[whole.grid("cape")[-1], 2].min() > under.top - 160.0:
+        raise ValueError("The hood has slipped off his neck")
     return whole, fine, drape
 
 
 def lifted(drape, layout, under, tangle):
-    """The tail lies on the cape, so it can always be lifted off a fold that
-    has caught its tip. Tells whether that has freed it."""
-    tail = layout.grid("tail").ravel()
-    _, k = cKDTree(under.points).query(drape.x[tail])
-    for _ in range(12):
-        caught = np.intersect1d(tangle.find(drape.x.astype(float)), tail)
-        if not len(caught):
-            break
-        away, _ = cKDTree(drape.x[caught]).query(drape.x[tail])
-        drape.x[tail] += 2.5 * np.exp(-((away / 35.0) ** 2))[:, None] * under.normals[k]
-    return not len(tangle.find(drape.x.astype(float)))
+    """Lift the hood and its tail off a fold of the cape that has caught them.
+    They lie on the outside of it, so that way is always free."""
+    start = drape.x.copy()
+    top = np.setdiff1d(np.arange(layout.count()), layout.grid("cape"))
+    _, k = cKDTree(under.points).query(start[top])
+    for reach in (25.0, 35.0):
+        drape.x[:] = start
+        for _ in range(16):
+            caught = np.unique(tangle.find(drape.x.astype(float)))
+            if not len(caught):
+                return
+            away, _ = cKDTree(drape.x[caught]).query(drape.x[top])
+            drape.x[top] += 2.5 * np.exp(-((away / reach) ** 2))[:, None] * under.normals[k]
+            tangle.weld(drape.x)
+    raise ValueError("The hood passes through itself")
 
 
 def borders(layout):
@@ -614,20 +626,27 @@ def over(coat, mantle):
     return np.concatenate((p[seen], q)), np.concatenate((n[seen], m))
 
 
+def buttoned(coat, studs):
+    """The coat with a low ridge along its buttons, which carry the hood."""
+    p, n = coat
+    away, _ = cKDTree(studs).query(p)
+    return p + (STUD * np.exp(-((away / 17.0) ** 2)))[:, None] * n, n
+
+
 def noble(folder, over, skin, motion, h, tint, lining, swatch):
     """A hood of fine wool with a lining of another colour and leaves cut along
     the edge of its cape."""
     under = Under(over, skin)
     cut = Cut(hem=under.girth + ROOM)
     for seed in SEEDS:
-        # The cape can catch in the folds behind it.
+        # The cape can catch in the folds behind it or slide off.
         try:
             surface, flat, tail, chart = hung(cut, under, seed)
         except ValueError:
             continue
         break
     else:
-        raise ValueError("The hood passes through itself")
+        raise ValueError("The hood does not settle on his shoulders")
 
     def parts():
         for k, name in enumerate(flat):

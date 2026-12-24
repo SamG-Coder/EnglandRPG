@@ -8,7 +8,24 @@ import math
 
 import numpy as np
 
-from . import aketon, aventail, boot, cote, cotehardie, girdle, hipbelt, hood, hose, last, links, mail, mantle, shirt, textile
+from . import (
+    aketon,
+    aventail,
+    boot,
+    cote,
+    cotehardie,
+    gilt,
+    girdle,
+    hipbelt,
+    hood,
+    hose,
+    last,
+    links,
+    mail,
+    mantle,
+    shirt,
+    textile,
+)
 from .fit import vertices
 from .hang import Man
 
@@ -176,6 +193,7 @@ def noble(folder, items, man, bare, legs, wear):
     item, outer, motion = cotehardie.make(folder, man)
     items.append(item)
     coat = [outer.list(k) for k in (outer.point, outer.normal)]
+    studs = gilded(folder, item)
     below = [coat]
     if "hip-belt" in wear:
         item, strap = hipbelt.make(folder, outer, motion, man.h)
@@ -191,10 +209,19 @@ def noble(folder, items, man, bare, legs, wear):
         below.extend(facing(folder, item) for item in legs)
         fine = mantle.Mantle(man, [np.concatenate(k) for k in zip(*below, strict=True)])
     if "dagged-hood" in wear:
-        over = coat if fine is None else hood.over(coat, fine.outside())
+        over = hood.buttoned(coat, studs)
+        if fine:
+            over = hood.over(over, fine.outside())
         items.append(hood.noble(folder, over, bare, motion, man.h, hose.SCARLET, hose.AZURE, wool))
     if fine:
         items.append(fine.write(folder, wool))
+
+
+def gilded(folder, item):
+    """Points on the buttons of a coat down its front."""
+    v = np.fromfile(folder / (item["asset"] + ".bin"), "<f4", 16 * item["vertices"]).reshape(-1, 16)
+    p = v[v[:, 7] > gilt.SHINE - 0.1, :3].astype(float) * 1000.0
+    return p[(np.abs(p[:, 0]) < 90.0) & (p[:, 1] < 0.0)]
 
 
 def facing(folder, item):
