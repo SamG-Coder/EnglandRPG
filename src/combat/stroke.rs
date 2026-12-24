@@ -28,7 +28,7 @@ const SLIGHT: f32 = 40.;
 const EASY: [Vec2; 3] = [
     Vec2::new(0.77, 0.64),
     Vec2::new(-0.95, 0.31),
-    Vec2::new(0.28, 0.96),
+    Vec2::new(0., 1.),
 ];
 const REST: f32 = 1.6;
 /// He also winds up without any pull, while he holds the button from the
@@ -319,14 +319,14 @@ const RAISE: f32 = 4.5;
 /// found where each one stops the cut on an easy wrist. They are not taken
 /// from a fight book.
 const WARDS: [[f32; 8]; 8] = [
-    [0.525, 0.215, 1.38, 0.831, 0.605, -0.47, 0.025, 0.459],
-    [1.032, 0.75, 0.699, 1.475, -1.059, -0.36, 0.058, 0.42],
-    [0.699, 0.415, -0.062, 1.438, -1.163, -0.451, 0.021, -0.002],
-    [0.314, 0.769, -0.288, 0.825, -0.502, -0.453, -0.016, 0.154],
-    [0.195, 0.526, 0.45, 1.072, 0.127, -0.481, 0.024, 0.007],
-    [-0.09, 0.223, 1.01, 0.679, 0.446, -0.455, 0.059, -0.43],
-    [0.82, 0.548, 1.38, 0.106, -0.768, -0.305, -0.144, 0.459],
-    [0.479, 0.203, 1.22, 0.027, -0.051, -0.279, 0.215, 0.403],
+    [0.446, 0.174, 1.38, 1.432, 0.73, -0.468, 0.072, 0.179],
+    [0.587, 0.704, 0.387, 1.175, -1.001, -0.371, -0.047, 0.536],
+    [0.506, 0.435, 0.104, 1.068, -0.626, -0.368, 0.091, 0.093],
+    [0.039, 0.787, 0.095, 1.131, -0.697, -0.408, -0.0, 0.235],
+    [0.263, 0.556, 0.262, 0.64, -0.095, -0.44, 0.098, -0.118],
+    [-0.201, 0.204, 0.095, 0.863, -0.29, -0.397, -0.016, -0.087],
+    [0.429, 0.129, 1.002, 0.749, -0.622, -0.258, -0.059, 0.55],
+    [0.467, 0.129, 1.273, 0.201, -0.055, -0.214, 0.077, 0.463],
 ];
 
 fn ward(side: f32) -> Guard {
@@ -659,6 +659,8 @@ impl Stroke {
             if (self.action.as_ref()).is_some_and(|cut| cut.phase() >= RUNS_OUT) {
                 self.action = None;
                 (self.load, self.wind, self.draw) = (0., 0., None);
+                // Even the same stroke once more begins with a way back.
+                self.does = Does::Rests;
             }
         }
         if self.drag.is_none()
@@ -684,7 +686,7 @@ impl Stroke {
         if self.recovery.is_some() {
             return self.recover(dt, rest, arm);
         }
-        self.means(dt);
+        self.means(dt, make);
         self.let_go(dt, able, make, arm);
         let strikes = self.drag.is_some() || self.queued.is_some() || self.action.is_some();
         if !strikes {
@@ -863,7 +865,7 @@ impl Stroke {
 
     /// While the button is down or its stroke waits he turns to where the
     /// mouse has pulled him, and winds up.
-    fn means(&mut self, dt: f32) {
+    fn means(&mut self, dt: f32, make: &Make) {
         let Some(offset) = self.drag.or(self.queued).map(|pull| self.meant(pull)) else {
             return;
         };
@@ -881,7 +883,7 @@ impl Stroke {
             if self.asked.is_some() {
                 far = far.max(share(self.held, HELD));
             }
-            let goal = far.clamp(0., room(Vec2::from_angle(self.last_angle)));
+            let goal = far.clamp(0., room(self.present(make)));
             let able = self.slow.recip();
             let most = WINDING * able;
             let want = (ENDS * (goal - self.wind)).clamp(-most, most);
@@ -917,7 +919,7 @@ impl Stroke {
             wind: self.wind,
             heft: make.heft(),
         };
-        let most = room(dir);
+        let most = room(line);
         let far = self.wind.min(wound(line, arm.angle)) / most;
         line.wind = most * ((far - EARLY) / (1. - EARLY)).max(0.);
         line.dir = settle(line);
@@ -1145,6 +1147,33 @@ mod tests {
         println!("at most {:.1} rad/s and {:.0} rad/s2", worst[0], worst[1]);
         assert!(worst[0] < 20. && worst[1] < 600.);
         assert!(man.ways.len() > 40);
+    }
+
+    /// The same stroke again, asked for before the first has run out. His
+    /// arm goes all the way back to where it was drawn.
+    #[test]
+    fn the_same_stroke_again_needs_the_way_back() {
+        for i in 0..16 {
+            let pull = 120. * Vec2::from_angle(i as f32 * std::f32::consts::PI / 8.);
+            let mut man = Man::default();
+            man.step();
+            let (mut last, mut worst) = (man.arm.angle, 0f32);
+            for i in 0..400 {
+                if i % 60 == 20 {
+                    man.stroke.press(true);
+                    man.stroke.drag(pull);
+                }
+                if i % 60 == 28 {
+                    man.stroke.press(false);
+                }
+                man.step();
+                worst = worst.max(way(man.arm.angle, last) * 120.);
+                last = man.arm.angle;
+            }
+            assert!(man.ways.len() > 2, "{pull}: {:?}", man.ways);
+            // The fastest cut has 23.
+            assert!(worst < 30., "{pull}: {worst:.0} rad/s");
+        }
     }
 
     /// Neighbouring ways need neighbouring arms, except where he has to

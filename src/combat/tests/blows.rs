@@ -4,7 +4,7 @@ use super::*;
 
 pub(super) struct Blow {
     pub degrees: f32,
-    pub gap: f32,
+    pub apart: f32,
     /// Seconds from first touch until no part of the blade is left inside.
     pub lodged: f32,
     pub buried: f32,
@@ -15,8 +15,9 @@ pub(super) struct Blow {
 #[derive(Clone, Copy)]
 pub(super) struct Try {
     pub degrees: f32,
-    /// Where he stands as the arm is drawn back. He may still step away.
-    pub gap: f32,
+    /// Metres between the two men as the arm is drawn back. The other one may
+    /// still step away.
+    pub apart: f32,
     /// How long to watch from the start.
     pub seconds: f32,
     /// An alert man sees every stroke coming and the other never does.
@@ -34,10 +35,10 @@ pub(super) struct Try {
 
 impl Try {
     /// A quick cut that nobody sees coming.
-    pub fn quick(degrees: f32, gap: f32) -> Self {
+    pub fn quick(degrees: f32, apart: f32) -> Self {
         Self {
             degrees,
-            gap,
+            apart,
             seconds: 1.7,
             alert: false,
             wait: 0,
@@ -49,12 +50,12 @@ impl Try {
     }
 
     /// The same with all he has.
-    pub fn full(degrees: f32, gap: f32) -> Self {
+    pub fn full(degrees: f32, apart: f32) -> Self {
         Self {
             seconds: 2.1,
             pull: 80,
             far: 520.,
-            ..Self::quick(degrees, gap)
+            ..Self::quick(degrees, apart)
         }
     }
 }
@@ -63,7 +64,7 @@ impl Try {
 pub(super) fn swing(duel: &mut Duel, floor: &Footing, stroke: Try) -> Blow {
     let Try {
         degrees,
-        gap,
+        apart,
         seconds,
         alert,
         wait,
@@ -72,7 +73,7 @@ pub(super) fn swing(duel: &mut Duel, floor: &Footing, stroke: Try) -> Blow {
         vigour,
         bare,
     } = stroke;
-    let feet = Vec3::NEG_Y * (2.02 - gap);
+    let feet = Vec3::NEG_Y * apart;
     duel.reset(Vec3::Z * EYE, Vec3::NEG_Y, floor).unwrap();
     duel.rival.skill = if alert { 9. } else { 0. };
     duel.feel(vigour);
@@ -105,17 +106,81 @@ pub(super) fn swing(duel: &mut Duel, floor: &Footing, stroke: Try) -> Blow {
     }
     Blow {
         degrees,
-        gap,
+        apart,
         lodged,
         buried,
         report: duel.report(),
     }
 }
 
+/// How hard some blows hit.
+#[derive(Debug)]
+struct Hard {
+    joules: f32,
+    pain: f32,
+}
+
+impl Blow {
+    /// Work of the first cut in joules, and the pain in the end.
+    fn first(&self) -> Option<(f32, f32)> {
+        let events = self.report["events"].as_array().unwrap();
+        let hit = (events.iter()).find(|e| e["kind"] == "contact" && e["by"] == 0)?;
+        let man = &self.report["actors"][1];
+        man["cuts"].get(0)?;
+        let f = |v: &serde_json::Value| v.as_f64().unwrap() as f32;
+        Some((f(&hit["joules"]), f(&man["shock"])))
+    }
+
+    /// What the first cut did, if anybody wants to read it.
+    fn tell(&self) {
+        if env::var_os("BLOWS_VERBOSE").is_none() {
+            return;
+        }
+        let r = &self.report;
+        let events = r["events"].as_array().unwrap();
+        let hit = (events.iter()).find(|e| e["kind"] == "contact" && e["by"] == 0);
+        let (Some(hit), Some(cut)) = (hit, r["actors"][1]["cuts"].get(0)) else {
+            let kinds: Vec<_> = events.iter().map(|e| e["kind"].as_str().unwrap()).collect();
+            println!("{:4} {:.2}  no cut: {kinds:?}", self.degrees, self.apart);
+            return;
+        };
+        let f = |v: &serde_json::Value| v.as_f64().unwrap();
+        let speed =
+            Vec3::from_array(serde_json::from_value(hit["velocity"].clone()).unwrap()).length();
+        let cm2 = |k: &str| f(&cut["area"][k]) * 1e4;
+        println!(
+            "{:4} {:.2}  joint {:2} at {:.2} {:4.1} m/s {:4.1} J  open {:4.1} deep {:4.1} cm | cm2 cloth {:3.0} skin {:3.0} muscle {:3.0} vessel {:4.1} organ {:3.0} bone {:4.1} | {:3.0} ms, lodged {:.2} s up to {:4.1} cm | shock {:.2} flow {:.3} {}",
+            self.degrees,
+            self.apart,
+            cut["joint"],
+            f(&hit["blade_fraction"]),
+            speed,
+            f(&hit["joules"]),
+            f(&cut["length"]) * 100.,
+            f(&cut["depth"]) * 100.,
+            cm2("cloth"),
+            cm2("skin"),
+            cm2("muscle"),
+            cm2("vessels"),
+            cm2("organs"),
+            cm2("bone"),
+            f(&hit["seconds"]) * 1000.,
+            self.lodged,
+            self.buried * 100.,
+            f(&r["actors"][1]["shock"]),
+            f(&r["actors"][1]["rate"]),
+            r["actors"][1]["state"].as_str().unwrap()
+        );
+    }
+}
+
+/// How far apart two men stand who fight in the game, from close to wide.
+const APART: [f32; 3] = [1.1, 1.25, 1.4];
+
 /// From every side and three distances.
 fn all_round(stroke: fn(f32, f32) -> Try) -> Vec<Try> {
     (0..24)
-        .flat_map(|d| [0.85, 1.0, 1.15].map(|gap| stroke(d as f32 * 15., gap)))
+        .flat_map(|d| APART.map(|apart| stroke(d as f32 * 15., apart)))
         .collect()
 }
 
@@ -154,6 +219,7 @@ fn fitted_full_swings_hit_harder() {
                 .map(|stroke| Try { alert, ..stroke })
                 .collect();
             let rows = all(&strokes);
+            rows.iter().filter(|_| !alert).for_each(Blow::tell);
             let count = |kind: &str, who: &str, man: u64| {
                 let there = |b: &&Blow| {
                     let events = b.report["events"].as_array().unwrap();
@@ -189,14 +255,22 @@ fn fitted_full_swings_hit_harder() {
                 hurt[6],
                 hurt[7]
             );
-            most.push(hurt);
+            let cuts: Vec<_> = rows.iter().filter_map(Blow::first).collect();
+            let mean =
+                |f: fn(&(f32, f32)) -> f32| cuts.iter().map(f).sum::<f32>() / cuts.len() as f32;
+            let hard = Hard {
+                joules: mean(|c| c.0),
+                pain: mean(|c| c.1),
+            };
+            println!("      {} cuts, on average {hard:.2?}", cuts.len());
+            most.push(hard);
         }
     }
-    let (quick, full) = (most[0], most[2]);
-    assert!(
-        full[2] + full[3] > quick[2] + quick[3] + 5,
-        "{quick:?} {full:?}"
-    );
+    // Most of them meet the trunk, where no bone gives way at one blow. How
+    // much it hurts says more than how many limbs break.
+    let [quick, full] = [&most[0], &most[2]];
+    let sound = full.pain > 1.6 * quick.pain && full.joules > 1.5 * quick.joules;
+    assert!(sound, "{quick:.2?} {full:.2?}");
 }
 
 #[test]
@@ -207,46 +281,9 @@ fn fitted_blows() {
     let mut out = String::new();
     for b in &rows {
         let r = &b.report;
-        let hit = r["events"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|e| e["kind"] == "contact" && e["by"] == 0);
-        let cut = r["actors"][1]["cuts"].get(0);
-        out += &serde_json::json!({"degrees":b.degrees,"gap":b.gap,"lodged":b.lodged,"buried":b.buried,"report":r}).to_string();
+        out += &serde_json::json!({"degrees":b.degrees,"apart":b.apart,"lodged":b.lodged,"buried":b.buried,"report":r}).to_string();
         out.push('\n');
-        let (Some(hit), Some(cut)) = (hit, cut) else {
-            continue;
-        };
-        let f = |v: &serde_json::Value| v.as_f64().unwrap();
-        let speed =
-            Vec3::from_array(serde_json::from_value(hit["velocity"].clone()).unwrap()).length();
-        let cm2 = |k: &str| f(&cut["area"][k]) * 1e4;
-        if env::var_os("BLOWS_VERBOSE").is_some() {
-            println!(
-                "{:4} {:.2}  joint {:2} at {:.2} {:4.1} m/s {:4.1} J  open {:4.1} deep {:4.1} cm | cm2 cloth {:3.0} skin {:3.0} muscle {:3.0} vessel {:4.1} organ {:3.0} bone {:4.1} | {:3.0} ms, lodged {:.2} s up to {:4.1} cm | shock {:.2} flow {:.3} {}",
-                b.degrees,
-                b.gap,
-                cut["joint"],
-                f(&hit["blade_fraction"]),
-                speed,
-                f(&hit["joules"]),
-                f(&cut["length"]) * 100.,
-                f(&cut["depth"]) * 100.,
-                cm2("cloth"),
-                cm2("skin"),
-                cm2("muscle"),
-                cm2("vessels"),
-                cm2("organs"),
-                cm2("bone"),
-                f(&hit["seconds"]) * 1000.,
-                b.lodged,
-                b.buried * 100.,
-                f(&r["actors"][1]["shock"]),
-                f(&r["actors"][1]["rate"]),
-                r["actors"][1]["state"].as_str().unwrap()
-            );
-        }
+        b.tell();
     }
     if let Some(dir) = env::var_os("ENGLANDRPG_ARM_DUMP") {
         std::fs::create_dir_all(&dir).unwrap();
@@ -265,7 +302,7 @@ fn fitted_blows() {
 fn fitted_parries() {
     // They sway while they stand, so every cut comes at three moments.
     let jobs: Vec<Try> = (0..24)
-        .flat_map(|d| [0.95, 1.05, 1.15].map(|gap| Try::quick(d as f32 * 15., gap)))
+        .flat_map(|d| APART.map(|apart| Try::quick(d as f32 * 15., apart)))
         .flat_map(|stroke| {
             [0, 130, 260].map(|wait| Try {
                 seconds: 1.35,
@@ -292,7 +329,7 @@ fn fitted_parries() {
             .iter()
             .position(|w| *w == word)
             .unwrap()] += 1;
-        if b.gap == 1.05 {
+        if b.apart == APART[1] {
             println!("{:4} {word:22} {joules:4.1} J", b.degrees);
         }
     }
@@ -333,7 +370,7 @@ fn fitted_he_keeps_his_own_sword() {
                         .iter()
                         .find(|e| e["kind"] == "release" && e["by"] == 0)
                     {
-                        lost.push(format!("{}/{} at {}", b.degrees, b.gap, e["time"]));
+                        lost.push(format!("{}/{} at {}", b.degrees, b.apart, e["time"]));
                     }
                 }
                 println!(

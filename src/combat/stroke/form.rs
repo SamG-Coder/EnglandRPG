@@ -186,31 +186,43 @@ fn apart(a: &Row, b: &Row) -> bool {
     far(0).max(far(7)) > 1.3 * 1.3
 }
 
-/// Where he has to choose between two such arms, he also cuts more along
-/// the line that suits the one he takes.
-pub(super) fn settle(line: Line) -> Vec2 {
+/// The row before this direction, how far it is to the next one, and whether
+/// he has to choose between two such arms. He chooses alike however far he
+/// winds up, or his arm would go over to the other one on the way.
+fn beside(line: Line) -> (usize, f32, bool) {
     let (i, t) = row(line.dir);
-    let [a, b] = [i, i + 1].map(|i| figures(i, line.heft, line.wind));
-    if !apart(&a, &b) {
+    let choose = [0., 1.].into_iter().any(|wind| {
+        let [a, b] = [i, i + 1].map(|i| figures(i, line.heft, wind));
+        apart(&a, &b)
+    });
+    (i, t, choose)
+}
+
+/// Where he has to choose he also cuts more along the line that suits the
+/// arm he takes.
+pub(super) fn settle(line: Line) -> Vec2 {
+    let (i, t, choose) = beside(line);
+    if !choose {
         return line.dir;
     }
     let near = t.round();
-    let t = near + (t - near) * 0.4;
+    let t = near + (t - near) * 0.3;
     Vec2::from_angle((i as f32 + t) * std::f32::consts::TAU / 16.)
 }
 
 pub(super) fn form(line: Line) -> Form {
-    let (i, t) = row(line.dir);
+    let (i, t, choose) = beside(line);
     let [a, b] = [i, i + 1].map(|i| figures(i, line.heft, line.wind));
-    let t = if apart(&a, &b) { t.round() } else { t };
+    let t = if choose { t.round() } else { t };
     let v: Row = std::array::from_fn(|k| a[k] + (b[k] - a[k]) * t);
     v.into()
 }
 
-/// How far he can wind up. For a cut from his left the arm lies across his
-/// own chest and comes little more than half as far.
-pub(super) fn room(dir: Vec2) -> f32 {
-    1. - 0.45 * ease((dir.x - 0.5) / 0.45)
+/// How far he can wind up for the stroke that he takes. For a cut from his
+/// left the arm lies across his own chest and comes little more than half as
+/// far.
+pub(super) fn room(line: Line) -> f32 {
+    1. - 0.45 * ease((settle(line).x - 0.5) / 0.45)
 }
 
 /// How far this arm has come from a quick cut to a full swing.

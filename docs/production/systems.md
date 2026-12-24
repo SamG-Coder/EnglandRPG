@@ -22,7 +22,7 @@ All of it lives in one new mode, `--live`. Village, Rain, Studio, Walk, ThirdPer
 | Carrying | A trough in both hands | A pack, and a page that shows what he has |
 | Saving | Settings only | The state of the game |
 
-Speech, quests, skills, a map and children are not part of this round. Neither are women, because the owner wants men only until the characters are approved. Horses were left out too, until the owner asked on the same evening for trades with daily work, a yard with stables and a horse that can be bought. That is the [third round](#third-round).
+Speech, quests, skills, a map and children were not part of this round. Neither were women, because the owner wants men only until the characters are approved. Skills came on 24 December, when the owner asked for them. Horses were left out too, until the owner asked on the same evening for trades with daily work, a yard with stables and a horse that can be bought. That is the [third round](#third-round).
 
 ## One day to play
 
@@ -144,7 +144,7 @@ What is known of all three is in [trades, hire and horses](../history/trades.md)
 
 ### How far they are
 
-As of the evening of 23 December 2026. What stands in the second column can be played with `--live`. The pieces that were under way have been finished and joined, and nobody works on the third column now. Before it the owner has put [more people at once](more-people.md), speed and upkeep.
+As of 24 December 2026. What stands in the second column can be played with `--live`.
 
 | Piece | In the game | Open |
 |---|---|---|
@@ -158,7 +158,9 @@ As of the evening of 23 December 2026. What stands in the second column can be p
 | Trade | Pack page, purse, stock, buying, selling and mending, credit and debts, wages, a chest at home, bread every morning, things on the ground | |
 | Men | Six with a body: the player, the smith, a neighbour, a carter, the constable with grey temples, and the grave Richard Dobson in a hood, with a purse at his girdle | Hayward, farmer, the two men of the lord |
 | Law | Taking what is somebody's, a blade drawn among houses, blows and wounds, and who knows of them. The owner asks for his own, people shout for help, and the constable takes the sword or the man. He is kept for a night the first time, whipped at the pillory the second time and beheaded the third time, all of it before his eyes ([punishments](../history/punishments.md)). The watch greets whoever has a light and no sword. It asks everybody else who is out at night, sends him home and then keeps him until it is light. The lord's men let nobody into the barn | Bodies for the lord's men, the paid night there, resisting, the court. While he is led away the picture is dark |
-| Fight | Whoever he faces can fight him, with his own sword, wounds and blood. Both sides can give up | Two at once, bystanders who step in or run, peace afterwards |
+| Fight | Whoever he faces can fight him, with his own sword, wounds and blood, or [with bare hands](../engineering/fists.md). Up to seven more go at him at the same time. Strokes and guards [found by a search](../../tools/combat/README.md#the-hand-and-the-arm). Whoever falls gets up again if he can. Both sides can give up | A second blade beside the one he faces, full swings from below, peace afterwards |
+| Killing | The village answers it: a cry, men who come running, a body that is found, suspicion, the hunt and the axe | |
+| Skills | Six skills with twenty levels each, by hours of practice. The sword and the fists grow with every blow that lands | A page for them, what they change, woodcutting, herb lore, a sword for two hands |
 | Whole | | Not begun |
 
 ## How the pieces come together
