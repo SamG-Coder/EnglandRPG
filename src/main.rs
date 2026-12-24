@@ -8,6 +8,7 @@ mod bulk;
 mod clock;
 mod combat;
 mod combined;
+mod crash;
 mod dlss;
 #[cfg(test)]
 mod fibre_test;
@@ -965,9 +966,10 @@ fn load_mark(stage: impl std::fmt::Display) {
 fn main() {
     #[cfg(windows)]
     title::screen::join_console();
+    crash::listen();
     let args: Vec<_> = env::args().skip(1).collect();
     let alone = args.is_empty();
-    match play(args) {
+    match crash::watch(|| play(args)) {
         Ok(()) => {}
         Err(reason) => {
             eprintln!("Error: {reason:?}");

@@ -7,6 +7,9 @@ use crate::menu::{
 use std::time::Duration;
 use winit::window::CursorIcon;
 
+/// The village is saved after so long, even if he never opens a menu.
+const KEEPS: Duration = Duration::from_secs(5 * 60);
+
 const VISITS: [K; 12] = [
     K::Digit1,
     K::Digit2,
@@ -67,6 +70,8 @@ pub(super) struct Pause {
     wheel: f32,
     recapture: bool,
     can_save: bool,
+    /// When the village was saved last, or when a menu was last open.
+    kept: Instant,
     /// He leaves the game for the start menu.
     pub to_title: bool,
 }
@@ -182,8 +187,22 @@ impl Pause {
             wheel: 0.,
             recapture: false,
             can_save,
+            kept: Instant::now(),
             to_title: false,
         }
+    }
+    /// Whether it is time to save the village again. While he is busy with
+    /// something that must not be interrupted that has to wait.
+    fn is_due(&mut self, now: Instant, busy: bool) -> bool {
+        if self.open() {
+            // It was saved then, and stands still behind the menu.
+            self.kept = now;
+        }
+        let due = !busy && now.duration_since(self.kept) >= KEEPS;
+        if due {
+            self.kept = now;
+        }
+        due
     }
     pub(super) fn open(&self) -> bool {
         self.page.is_some()
@@ -384,6 +403,22 @@ impl Live {
             && let Err(reason) = living.save()
         {
             eprintln!("The village was not saved: {reason:#}");
+        }
+    }
+
+    /// Little is lost if the game or the whole computer stops.
+    pub(super) fn keep_in_time(&mut self) {
+        let Some(living) = &self.living else { return };
+        let parish = &living.parish;
+        let duel = self.bout.as_ref().map(|bout| &bout.duel);
+        let busy = duel.is_some_and(|duel| duel.on_guard() || duel.down())
+            || parish.asked.is_some()
+            || parish.led.is_some()
+            || parish.doom.as_ref().is_some_and(|it| !it.over)
+            || living.still()
+            || living.quiet() > 0.;
+        if self.pause.is_due(Instant::now(), busy) {
+            self.keep_village();
         }
     }
 
@@ -893,6 +928,25 @@ mod tests {
             assert_eq!([now.width, now.height], [1920, 1080]);
             assert!(now.fullscreen);
         }
+    }
+
+    #[test]
+    fn the_village_is_saved_in_the_first_quiet_moment_after_five_minutes() {
+        let mut pause = menu();
+        let began = pause.kept;
+        let mut is_due =
+            |minutes: f32, busy| pause.is_due(began + Duration::from_secs_f32(60. * minutes), busy);
+        assert!(!is_due(4.9, false));
+        assert!(!is_due(5.5, true));
+        assert!(is_due(6., false));
+        assert!(!is_due(10.9, false));
+        assert!(is_due(11., false));
+        // Behind a menu nothing happens that would be lost.
+        pause.set_page(Page::Pause);
+        assert!(!pause.is_due(began + 20 * KEEPS, false));
+        pause.page = None;
+        assert!(!pause.is_due(began + 20 * KEEPS, false));
+        assert!(pause.is_due(began + 21 * KEEPS, false));
     }
 
     #[test]

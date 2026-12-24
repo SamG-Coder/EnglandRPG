@@ -731,6 +731,7 @@ impl Live {
         self.apply_changes()?;
         self.arrange_week()?;
         self.go_where_led();
+        self.keep_in_time();
         self.show_him(o);
         if self.dirty {
             self.pause.invalidate();
