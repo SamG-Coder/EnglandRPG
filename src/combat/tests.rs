@@ -52,6 +52,7 @@ fn crowd(men: Vec<Fighter>) -> (Duel, Footing) {
         history: Default::default(),
         news: vec![],
         held: 0.,
+        early: false,
         truce: None,
         wood: None,
     };
@@ -105,12 +106,27 @@ impl Duel {
     }
 
     /// What hunger and tiredness have left of the player's strength.
+    pub(crate) fn trained(&self) -> Trained {
+        self.fighters[0].trained
+    }
+
     pub(crate) fn vigour(&self) -> f32 {
         self.fighters[0].vigour
     }
 
     pub(crate) fn lets_fall(&mut self, man: usize) {
         self.man_mut(man).unwrap().sword.drop();
+    }
+
+    /// A blow that has left him so dazed throws this man down that way.
+    pub(crate) fn knocks_down(&mut self, man: usize, way: Vec2, daze: f32) {
+        let man = self.man_mut(man).unwrap();
+        man.response.fells(way.extend(0.), daze);
+    }
+
+    /// The player keeps his fists before his face.
+    pub(crate) fn covers(&self) -> bool {
+        self.fighters[0].fists.covers
     }
 
     /// The other man lies on the ground.

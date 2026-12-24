@@ -74,7 +74,12 @@ struct Blow {
 /// He stands so far away with his fists up and holds the button for so many
 /// steps.
 fn blow(apart: f32, held: usize) -> Blow {
+    blow_of(apart, held, Trained::default())
+}
+
+fn blow_of(apart: f32, held: usize, trained: Trained) -> Blow {
     let (mut duel, floor, eye) = neighbours(apart);
+    duel.knows(trained);
     let start = 60;
     let mut rows: Vec<[f32; 7]> = vec![];
     let mut last: Option<([f32; 4], Vec3)> = None;
@@ -221,4 +226,38 @@ fn he_strikes_back_and_goes_down_after_enough() {
         by[1] > 0 && news.contains(&([1, 0], Did::Struck)),
         "{news:?}"
     );
+}
+
+/// Practice makes his fists faster. Whoever is used to blows feels less of
+/// them, and what his forearms stop is counted.
+#[test]
+fn combat_a_trained_boxer_is_faster_and_bears_more() {
+    let trained = |fists| Trained {
+        fists,
+        ..Trained::default()
+    };
+    let [new, able] = [0., 1.].map(|fists| blow_of(0.95, 0, trained(fists)));
+    let speed = |it: &Blow| it.hit["speed"].as_f64().unwrap();
+    let (later, faster) = (new.lands - able.lands, speed(&able) / speed(&new));
+    println!("{later:.3} s sooner and {faster:.2} times as fast");
+    assert!(later > 0.02 && faster > 1.1);
+
+    // He angers the other one and then only holds his forearms up.
+    let taken = [0., 1.].map(|fists| {
+        let (mut duel, floor, eye) = neighbours(1.05);
+        duel.knows(trained(fists));
+        let hand = |duel: &mut Duel, i: usize| match i {
+            20 | 80 => click(duel),
+            i => duel.cover(i > 140),
+        };
+        bout(&mut duel, &floor, eye, 12., hand, |_, _| {});
+        let all = events(&duel, "fist");
+        let his: Vec<_> = all.iter().filter(|it| it["by"] == 1).collect();
+        let sum = |key: &str| -> f64 { his.iter().map(|it| it[key].as_f64().unwrap()).sum() };
+        println!("{} met him, {:?}", his.len(), duel.warded());
+        assert!((1..=his.len()).contains(&(duel.warded()[1] as usize)));
+        sum("felt") / sum("joules")
+    });
+    println!("he feels {taken:.2?} of them");
+    assert!(taken[1] < 0.7 * taken[0]);
 }

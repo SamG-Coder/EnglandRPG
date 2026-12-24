@@ -140,7 +140,7 @@ impl Living {
             .map(|it| Cover::new(Vec3::from(it.at).truncate(), it.turn, half(&it.thing)))
             .collect();
         let (at, turn) = spot(&lying, half(&thing), floor, eye, front);
-        self.parish.lay(thing, at.to_array(), turn);
+        self.parish.puts_down(thing, at.to_array(), turn);
     }
 }
 

@@ -398,11 +398,9 @@ impl Live {
     }
 
     /// Nobody sees the disk while a menu is open.
-    fn keep_village(&self) {
-        if let Some(living) = &self.living
-            && let Err(reason) = living.save()
-        {
-            eprintln!("The village was not saved: {reason:#}");
+    fn keep_village(&mut self) {
+        if let Some(living) = &mut self.living {
+            living.keep();
         }
     }
 

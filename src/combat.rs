@@ -170,9 +170,28 @@ struct Fighter {
     struck_by: Option<usize>,
     /// What hunger and tiredness have left of his strength.
     vigour: f32,
+    trained: Trained,
     /// Others hold him like this.
     captive: Option<Box<Frame>>,
 }
+
+/// What practice has given him, each from nothing up to one. It works through
+/// his arm and his breath, never on what a blow does to somebody.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Trained {
+    pub strength: f32,
+    pub sword: f32,
+    pub fists: f32,
+}
+
+/// A strong arm pulls so much harder at the most, and gets so much more into a
+/// stroke. C, like the others here
+const MIGHT: f32 = 0.3;
+const FORCE: f32 = 0.12;
+/// Whoever knows the sword gets so much more of his strength into the stroke,
+/// and one stroke costs him so much less breath.
+const KNACK: f32 = 0.2;
+const SPARES: f32 = 0.5;
 
 /// What a man would do this step, before anything stands in his way.
 struct Intent {
@@ -244,6 +263,7 @@ impl Fighter {
             plea: None,
             struck_by: None,
             vigour: 1.,
+            trained: Trained::default(),
             captive: None,
             hang: None,
             straps: vec![],
@@ -388,15 +408,19 @@ impl Fighter {
             self.response.state = State::Fallen;
             self.response.impact = self.support.velocity().extend(-0.07);
         }
-        let able = self.able();
+        let knack = 1. + KNACK * self.trained.sword + FORCE * self.trained.strength;
+        let able = self.able() * knack;
         let make = self.sword.make;
         let rested = self.stroke.fatigue;
         let mut sample = self.stroke.advance(dt, able, make, self.reached);
-        self.stroke.fatigue = self.burden.tire(rested, self.stroke.fatigue);
+        let spent = self.burden.tire(rested, self.stroke.fatigue);
+        self.stroke.fatigue = spent - SPARES * self.trained.sword * (spent - rested).max(0.);
         if sample.started {
             self.swings += 1;
         }
-        let strength = self.response.capacity() * self.vigour * (1. - 0.21 * self.stroke.fatigue);
+        let might = knack * (1. + MIGHT * self.trained.strength);
+        let strength =
+            self.response.capacity() * self.vigour * might * (1. - 0.21 * self.stroke.fatigue);
         self.draw(dt);
         let mut walking = None;
         let mut takes = None;
@@ -601,6 +625,8 @@ pub(crate) struct Duel {
     news: Vec<([usize; 2], Did)>,
     /// Seconds for which the player has held the key of his sword.
     held: f32,
+    /// The left button went down as he drew his sword, and still is.
+    early: bool,
     truce: Option<Truce>,
     /// The block that somebody lies on.
     wood: Option<Wood>,
@@ -682,6 +708,7 @@ impl Duel {
             history: Default::default(),
             news: vec![],
             held: 0.,
+            early: false,
             truce: None,
             wood: None,
         })
@@ -719,6 +746,7 @@ impl Duel {
         self.history.clear();
         self.news.clear();
         self.held = 0.;
+        self.early = false;
         self.effects.reset();
         self.flesh.reset();
         self.wood = None;
@@ -797,6 +825,10 @@ impl Duel {
     }
 
     pub(crate) fn press(&mut self, down: bool) {
+        self.early = down && self.fighters[0].draws();
+        if self.early {
+            return;
+        }
         let armed = self.armed();
         let boxes = self.boxes();
         if (armed || boxes) && down {
@@ -813,6 +845,16 @@ impl Duel {
         }
     }
 
+    /// The sword is his to use now, and the button is down since before that.
+    fn begins(&mut self) {
+        if self.early && !self.fighters[0].draws() {
+            self.early = false;
+            if self.armed() {
+                self.press(true);
+            }
+        }
+    }
+
     /// Whether the sword took this movement of the mouse.
     pub(crate) fn drag(&mut self, motion: Vec2) -> bool {
         let man = &mut self.fighters[0];
@@ -820,6 +862,7 @@ impl Duel {
     }
 
     pub(crate) fn cover(&mut self, active: bool) {
+        self.early &= !active;
         if active && (self.armed() || self.boxes()) {
             self.alert.rise();
         }
@@ -828,8 +871,10 @@ impl Duel {
     }
 
     pub(crate) fn cancel(&mut self) {
+        self.early = false;
         self.fighters[0].stroke.cancel_input();
         self.fighters[0].fists.cancel();
+        self.fighters[0].fists.covers = false;
     }
 
     pub(crate) fn framing(&self, eye: Vec3, forward: Vec3) -> f32 {
@@ -858,6 +903,18 @@ impl Duel {
     /// slept.
     pub(crate) fn feel(&mut self, vigour: f32) {
         self.fighters[0].vigour = vigour;
+    }
+
+    /// The player has learnt so much.
+    pub(crate) fn knows(&mut self, trained: Trained) {
+        self.fighters[0].trained = trained;
+    }
+
+    /// How many blows the player has warded off since the start, with his
+    /// sword and with his forearms.
+    pub(crate) fn warded(&self) -> [u32; 2] {
+        let man = &self.fighters[0];
+        [man.parries, man.fists.stopped]
     }
 
     pub(crate) fn constrain(&mut self, floor: &Footing, from: Vec3, next: Vec3, dt: f32) -> Vec3 {
@@ -1010,6 +1067,7 @@ impl Duel {
             self.steps += 1;
         }
         self.cue.1 = (self.cue.1 - dt).max(0.);
+        self.begins();
         self.consider(eye, dt);
         self.mercy(eye, dt);
         self.teach();

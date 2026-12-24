@@ -112,7 +112,7 @@ fn operate_the_exported_gate() {
         )
     };
     assert!(load(&floor));
-    assert!(gate.interact(scene.camera, &floor, false).is_none());
+    assert!(gate.interact(scene.camera, &floor, false, &[]).is_none());
     let mut count = 0;
     let mut preflight = std::time::Duration::ZERO;
     for hz in [24., 60., 144.] {
@@ -121,7 +121,7 @@ fn operate_the_exported_gate() {
             assert!(gate.hint(c, false).starts_with('X'));
             assert!(gate.hint(c, true).starts_with("You need"));
             assert!(
-                gate.interact(c, &floor, true)
+                gate.interact(c, &floor, true, &[])
                     .unwrap()
                     .starts_with("You need")
             );
@@ -129,7 +129,7 @@ fn operate_the_exported_gate() {
             let old = gate.shut[i];
             let opposite = gate.leaves[1 - i].solid(gate.shut[1 - i]);
             let time = std::time::Instant::now();
-            assert_eq!(gate.interact(c, &floor, false), Some(""));
+            assert_eq!(gate.interact(c, &floor, false, &[]), Some(""));
             preflight += time.elapsed();
             let mut steps = 0;
             while gate.busy() {
@@ -158,21 +158,21 @@ fn operate_the_exported_gate() {
         }
     }
     let mut c = gate.visit(&floor, 0).unwrap();
-    assert_eq!(gate.interact(c, &floor, false), Some(""));
+    assert_eq!(gate.interact(c, &floor, false, &[]), Some(""));
     gate.advance(&mut floor, &mut c, 0.09);
-    assert_eq!(gate.interact(c, &floor, false), Some(""));
+    assert_eq!(gate.interact(c, &floor, false, &[]), Some(""));
     assert!(gate.open() && gate.hint(c, false).contains("Close"));
-    assert_eq!(gate.interact(c, &floor, false), Some(""));
+    assert_eq!(gate.interact(c, &floor, false, &[]), Some(""));
     gate.advance(&mut floor, &mut c, 1.21);
     assert!(gate.shut[0] > 0. && gate.shut[0] < 1.);
     let partial = gate.shut;
-    assert_eq!(gate.interact(c, &floor, false), Some(""));
+    assert_eq!(gate.interact(c, &floor, false, &[]), Some(""));
     gate.advance(&mut floor, &mut c, 1.);
     assert!(!gate.busy() && partial == gate.shut);
-    assert_eq!(gate.interact(c, &floor, false), Some(""));
+    assert_eq!(gate.interact(c, &floor, false, &[]), Some(""));
     gate.advance(&mut floor, &mut c, 4.);
     assert!(gate.open());
-    assert_eq!(gate.interact(c, &floor, false), Some(""));
+    assert_eq!(gate.interact(c, &floor, false, &[]), Some(""));
     gate.advance(&mut floor, &mut c, 0.85);
     gate.reset(&mut floor);
     assert!(gate.open() && load(&floor) && cross(&floor) < -1.40);

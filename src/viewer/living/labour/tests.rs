@@ -1,7 +1,7 @@
 //! Work at the forge, without a picture.
 use super::*;
 use crate::{
-    parish::{Date, Moment},
+    parish::{Asked, Date, Moment, Thing, Wants},
     people::stroke::search::bends,
     viewer::{input, living::folk::tests::Stage},
 };
@@ -153,6 +153,47 @@ fn take(it: &mut Stage, from: Vec2, post: Post) {
         }
     }
     panic!("he does not get there: {}", it.living.hint());
+}
+
+#[test]
+fn whoever_asks_him_at_his_work_gets_his_answer_before_the_work() {
+    let from = Vec2::new(-15.6, 28.);
+    let mut it = stage(FIRST, Vec2::new(-15.8, 27.5), 7.5);
+    let calling = Calling::of("smith").unwrap();
+    assert_eq!(it.living.parish.serve(calling), Some(true));
+    while (it.living.parish.next_task()).is_some_and(|task| task.id == "coal") {
+        it.living.parish.did_task("coal");
+    }
+    take(&mut it, from, Post::Bellows);
+    it.draw(1. / 60.);
+    let blows = |it: &Stage| it.living.hint().starts_with("X   Hold to blow");
+    assert!(blows(&it), "{}", it.living.hint());
+    // The smith has seen his own whetstone with him.
+    let parish = &mut it.living.parish;
+    let stone = Thing {
+        whose: Some(MASTER.into()),
+        ..Thing::new("whetstone")
+    };
+    parish.lay(stone, from.extend(0.).into(), 0.);
+    parish.take(parish.lying.len() - 1).unwrap();
+    assert!(parish.man.put_away());
+    let deed = parish.deeds.len() - 1;
+    assert!(parish.finds(deed, MASTER, from));
+    parish.asked = Some(Asked {
+        who: MASTER.into(),
+        deed,
+        wants: Wants::Back,
+    });
+    for _ in 0..120 {
+        it.draw(1. / 60.);
+        assert!(!blows(&it) && it.living.parish.asked.is_some());
+    }
+    let line = "X   Give it back       N   Keep it       W   Let go";
+    assert_eq!(it.living.hint(), line);
+    assert!(it.press(K::KeyX) && it.living.parish.asked.is_none());
+    assert!(!it.living.parish.deeds[deed].is_open());
+    it.draw(1. / 60.);
+    assert!(blows(&it), "{}", it.living.hint());
 }
 
 #[test]

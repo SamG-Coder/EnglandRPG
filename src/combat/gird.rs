@@ -326,6 +326,12 @@ impl Fighter {
         }
     }
 
+    /// He draws his sword, and it is not his to use yet.
+    pub(super) fn draws(&self) -> bool {
+        let soon = |gird: &Gird| gird.wanted() && !gird.free();
+        !self.response.down() && self.gird.as_ref().is_some_and(soon)
+    }
+
     /// His hand does not go to the hilt as long as this is so.
     pub(super) fn dally(&mut self, waits: bool) {
         if let Some(gird) = &mut self.gird {

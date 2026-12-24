@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     menu::{PACK_ROWS, PackRow, PackView, Shelf},
-    parish::{Skill, wood},
+    parish::{About, Skill, wood},
 };
 use legend::kept;
 
@@ -21,12 +21,17 @@ fn strokes(parish: &Parish) -> String {
     }
 }
 
+/// Those that he can learn. Nobody can pick herbs yet.
+fn known() -> impl Iterator<Item = &'static About> {
+    Skill::all().iter().filter(|it| it.id != Skill::Herbs)
+}
+
 impl Living {
     /// Each skill, how far he has come in it, what it is good for and how it
     /// grows.
     pub(super) fn skills(&self) -> Vec<PackRow> {
         let level = |id| self.parish.man.skills.level(id);
-        (Skill::all().iter())
+        known()
             .map(|it| PackRow {
                 name: &it.name,
                 place: "",
@@ -45,7 +50,7 @@ impl Living {
         let mut ways = [None; PACK_ROWS];
         if view.shelf == Shelf::Skills {
             let own = &self.parish.man.skills;
-            let all = Skill::all().iter().skip(view.first.into());
+            let all = known().skip(view.first.into());
             for (way, it) in ways.iter_mut().zip(all) {
                 *way = Some((100. * own.way(it.id)) as u8);
             }
@@ -74,7 +79,7 @@ mod tests {
     fn the_page_shows_every_skill_and_the_way_to_the_next_level() {
         let mut it = living();
         let new = page(&it, 0);
-        assert_eq!(usize::from(new.count), Skill::all().len());
+        assert_eq!(usize::from(new.count), known().count());
         let row = |stock: Stock| {
             let mut all = stock.rows.iter();
             let at = all.position(|row| row.unwrap().name == "Woodcutting");

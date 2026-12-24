@@ -118,6 +118,9 @@ pub(super) fn warns(n: usize) -> String {
 
 pub(super) const AWAY: &str = "That is better. Leave it at your side in the village.";
 
+/// To somebody who does not answer and does not go away.
+pub(super) const ALONG: &str = "Then come along.";
+
 /// What somebody wants who stands before him. `costs` is what they do to him
 /// otherwise, or now, and for what.
 pub(super) fn asks(asked: &Asked, deed: &Deed, costs: (Sentence, What), kinds: &Kinds) -> String {

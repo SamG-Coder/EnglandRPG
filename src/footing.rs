@@ -12,6 +12,10 @@ use std::sync::Arc;
 const RADIUS: f32 = 0.22;
 const CLEARANCE: f32 = RADIUS + 0.0005;
 pub const EYE: f32 = 1.60;
+/// Whoever is suddenly not clear steps aside by so many metres at most. The
+/// rings round him in which he looks for a place grow by this factor.
+const ASIDE: f32 = 3.;
+const RINGS: [f32; 2] = [0.02, 1.1];
 
 #[derive(Clone, Copy)]
 struct Rect {
@@ -30,6 +34,14 @@ impl Rect {
     fn include(&mut self, p: Vec2) {
         self.lo = self.lo.min(p);
         self.hi = self.hi.max(p);
+    }
+
+    fn solid(self) -> Obstacle {
+        Obstacle {
+            centre: 0.5 * (self.lo + self.hi),
+            along: Vec2::X,
+            half: 0.5 * (self.hi - self.lo),
+        }
     }
 
     fn separation(self, p: Vec2) -> Vec2 {
@@ -559,26 +571,50 @@ impl Footing {
         let span = body.along.abs() * body.half.x + body.along.perp().abs() * body.half.y;
         let [lo, hi] = [body.centre - span, body.centre + span];
         let area = self.floor.bounds;
-        let solid = |b: &Rect| Obstacle {
-            centre: 0.5 * (b.lo + b.hi),
-            along: Vec2::X,
-            half: 0.5 * (b.hi - b.lo),
-        };
         lo.cmpge(area.lo).all()
             && hi.cmple(area.hi).all()
             && !self.moving.iter().any(|b| b.intersects(body))
             && !self.within(lo, hi, |b| {
-                b.lo.cmple(hi).all() && b.hi.cmpge(lo).all() && solid(b).intersects(body)
+                b.lo.cmple(hi).all() && b.hi.cmpge(lo).all() && b.solid().intersects(body)
             })
     }
 
-    /// Manual travel only. An invalid position after free inspection
-    /// returns to the original safe starting point on engagement.
+    /// The nearest place to this one where a man has room, people and horses
+    /// counted, on the same side of every wall. None if there is none near.
+    pub(crate) fn nearest(&self, p: Vec2) -> Option<Vec2> {
+        const WAYS: usize = 24;
+        if self.clear(p) {
+            return Some(p);
+        }
+        // What he is inside of does not stand between.
+        let open = |q: &Vec2| {
+            let way = Obstacle {
+                centre: 0.5 * (p + q),
+                along: (q - p).normalize_or(Vec2::X),
+                half: Vec2::new(0.5 * p.distance(*q), 0.),
+            };
+            let moves = |b: &Obstacle| b.distance(p) > 0. && b.intersects(way);
+            !self.moving.iter().any(moves)
+                && !self.within(p.min(*q), p.max(*q), |b| {
+                    b.separation(p) != Vec2::ZERO && b.solid().intersects(way)
+                })
+        };
+        let rings = std::iter::successors(Some(RINGS[0]), |far| Some(far * RINGS[1]));
+        rings.take_while(|far| *far < ASIDE).find_map(|far| {
+            let turn = |i| Vec2::from_angle(i as f32 * std::f32::consts::TAU / WAYS as f32);
+            let all = (0..WAYS).map(|i| p + far * turn(i));
+            all.into_iter().find(|q| self.clear(*q) && open(q))
+        })
+    }
+
+    /// Manual travel only. Whoever is not clear, because somebody has come to
+    /// stand there or he lands after free inspection, is at the nearest place
+    /// that is, and goes no farther. The start is only for whoever has none.
     pub fn step(&self, eye: Vec3, displacement: Vec3) -> Vec3 {
         let mut p = eye.truncate();
         let mut v = displacement.truncate();
         if !self.clear(p) || !v.is_finite() {
-            p = self.home;
+            p = self.nearest(p).unwrap_or(self.home);
             v = Vec2::ZERO;
         }
         for _ in 0..6 {
@@ -726,7 +762,10 @@ mod tests {
             }
         }
         let home = f.step(scene.camera.eye, Vec3::ZERO);
-        assert_eq!(f.step(Vec3::new(-0.48, -1.43, 2.9), Vec3::ZERO), home);
+        // Out of the post he comes down beside it, and from afar at the start.
+        let post = Vec2::new(-0.48, -1.43);
+        let beside = f.step(post.extend(2.9), Vec3::ZERO).truncate();
+        assert!(f.clear(beside) && beside.distance(post) < 0.5);
         assert_eq!(f.step(Vec3::splat(-42.), Vec3::X), home);
         let other = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
         assert!(Footing::new(&other).is_none());

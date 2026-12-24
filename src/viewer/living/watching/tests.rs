@@ -375,6 +375,40 @@ fn a_whole_night_from_the_lantern_to_the_money() {
     }
 }
 
+#[test]
+fn the_lantern_that_he_puts_down_on_the_watch_is_not_stolen_when_he_takes_it_up() {
+    let mut night = Night::new(FIRST, 30., Vec2::new(-1., -58.));
+    night.runs(120.);
+    night.walks(Vec2::new(-1.3, -63.8));
+    night.does(SOUTH[0], "Take the lantern and the staff");
+    night.walks(Vec2::new(-1., -58.));
+    let it = &mut night.it;
+    let lantern = it.living.parish.man.give(parish::At::Torch).unwrap();
+    assert!(is_his(&lantern));
+    (it.living).put_down(lantern, &it.floor, it.view.eye, 1.6);
+    night.draw();
+    let lies = |it: &Stage| {
+        it.living
+            .parish
+            .lying
+            .iter()
+            .position(|on| is_his(&on.thing))
+    };
+    let i = lies(&night.it).unwrap();
+    assert!(night.it.living.parish.lying[i].lent);
+    assert!(
+        night
+            .it
+            .living
+            .parish
+            .take_torch(i)
+            .is_some_and(|it| is_his(&it))
+    );
+    night.runs(5.);
+    let parish = &night.it.living.parish;
+    assert!(parish.deeds.is_empty() && parish.asked.is_none() && lies(&night.it).is_none());
+}
+
 /// Every place of such a night, on the real ground.
 #[test]
 #[ignore = "needs the prepared village and the yard"]

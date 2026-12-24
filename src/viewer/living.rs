@@ -11,7 +11,7 @@ use crate::{
     combat::Truce,
     legend, menu,
     motion::Pose,
-    parish::{self, Kinds, Parish},
+    parish::{self, Fell, Kinds, Parish},
     people::Frame,
     sound::{Strike, Swish},
 };
@@ -67,6 +67,8 @@ const FIRST: f32 = 0.5;
 const LIGHT: f32 = 0.2;
 /// He gets up at this hour.
 const MORNING: f64 = 5.;
+/// Seconds until the game is saved again when that has not worked.
+const TRIES: f32 = 60.;
 
 /// Something he could do with whatever is before him.
 #[derive(Clone, Copy, Debug)]
@@ -154,17 +156,9 @@ impl Now<'_> {
 
     /// Nobody waits or sleeps while somebody is after him. Says so.
     fn is_held_up(&mut self) -> bool {
-        let line = if self.parish.asked.is_some() {
-            "Somebody waits for your answer"
-        } else if self.parish.is_accused() {
-            "They are looking for you"
-        } else if self.parish.sought() {
-            "You hear somebody coming"
-        } else {
-            return false;
-        };
-        self.say(line);
-        true
+        let line = holds_up(self.parish);
+        line.into_iter().for_each(|line| self.say(line));
+        line.is_some()
     }
 
     /// He fights, or would have to.
@@ -189,6 +183,17 @@ impl Now<'_> {
     fn loaded(&self) -> bool {
         let trough = self.errand.as_ref().is_some_and(|job| job.busy());
         trough || self.parish.laden.is_some()
+    }
+}
+
+/// Why no hours can go by now, if somebody is after him.
+fn holds_up(parish: &Parish) -> Option<&'static str> {
+    if parish.asked.is_some() {
+        Some("Somebody waits for your answer")
+    } else if parish.is_accused() {
+        Some("They are looking for you")
+    } else {
+        (parish.sought()).then_some("You hear somebody coming")
     }
 }
 
@@ -374,6 +379,10 @@ pub(super) struct Living {
     dawned: bool,
     /// Where it is kept. A review keeps nothing.
     file: Option<PathBuf>,
+    /// Seconds until it is saved again, because the last time has not worked,
+    /// and what he still has to hear of that.
+    unsaved: Option<f32>,
+    trouble: Option<&'static str>,
     /// What went wrong at a key. The next picture reports it.
     failed: Option<anyhow::Error>,
     /// Small things that a review shows.
@@ -433,20 +442,15 @@ macro_rules! now {
 
 impl Living {
     /// `items` are the fitted items of the player. Without a file it begins
-    /// on the first morning.
+    /// on the first morning. A file that cannot be read stays as it is, and
+    /// nothing begins in its place.
     pub fn new(cast: Vec<String>, items: &[String], file: Option<PathBuf>) -> Result<Self> {
         let kinds = Kinds::read()?;
-        let mut parish = None;
-        if let Some(path) = &file {
-            parish = Parish::load(path, &kinds).unwrap_or_else(|reason| {
-                eprintln!("The village begins anew: {reason:#}");
-                None
-            });
-            if parish.is_none() && path.exists() {
-                // Another program may still be able to read it.
-                fs::rename(path, path.with_extension("unread"))?;
-            }
-        }
+        let saved = file.as_deref().map(|path| {
+            let what = || format!("The saved game {} cannot be read", path.display());
+            Parish::load(path, &kinds).with_context(what)
+        });
+        let parish = saved.transpose()?.flatten();
         let mut parish = parish.unwrap_or_else(|| Parish::begin(&kinds, items));
         if parish.morning.is_none() {
             parish.dawns();
@@ -454,7 +458,7 @@ impl Living {
             let first = || Box::new(Parish::begin(&kinds, items));
             parish.morning.get_or_insert_with(first);
         }
-        Ok(Self {
+        let mut it = Self {
             parish,
             dawned: false,
             kinds,
@@ -470,11 +474,30 @@ impl Living {
             jumped: false,
             moved: None,
             file,
+            unsaved: None,
+            trouble: None,
             failed: None,
             review: vec![],
             lens: None,
             stood: None,
-        })
+        };
+        it.comes_to();
+        Ok(it)
+    }
+
+    /// He lay on the ground when it was saved. What he was waiting for there has
+    /// happened by now.
+    fn comes_to(&mut self) {
+        match self.parish.fell.take() {
+            Some(Fell::Dead) => self.goes_back(),
+            Some(Fell::Struck) if self.parish.led.is_some() => {}
+            Some(Fell::Struck) if self.parish.is_hunted() => {
+                let lay = self.parish.stood.map(|[eye, _]| Vec3::from(eye).truncate());
+                self.systems.law.has_him(lay);
+            }
+            Some(Fell::Struck) => self.carried_home(),
+            None => {}
+        }
     }
 
     /// Everybody finds his place in the scene.
@@ -680,7 +703,9 @@ impl Living {
             .flat_map(|(who, s)| s.offers(&now).into_iter().map(move |offer| (who, offer)))
             .collect::<Vec<_>>();
         let (view, mut lens, fights) = (now.view, now.lens, now.fights());
-        let lies = now.bout.as_ref().is_some_and(|bout| bout.duel.down());
+        let duel = now.bout.as_ref().map(|bout| &bout.duel);
+        let lies = duel.is_some_and(|duel| duel.down());
+        let stays = duel.is_some_and(|duel| duel.helpless());
         // What he has in his hands can wait, but he can always get up, he gets
         // an answer when he has asked how long to wait, and so does whoever
         // asks him something.
@@ -710,10 +735,12 @@ impl Living {
             let line = format!("{}: level {level}", skill.about().name);
             self.cue = Some((legend::kept(line), SAID));
         }
-        if lies {
-            // Somebody will have carried him home.
-            self.parish.stood = None;
-        } else if !self.keeps_him() {
+        self.parish.fell = if self.is_dead() {
+            Some(Fell::Dead)
+        } else {
+            stays.then_some(Fell::Struck)
+        };
+        if !lies && !self.keeps_him() {
             self.parish.stood = Some([view.eye, view.forward].map(Into::into));
         }
         if let Some(own) = self.lens {
@@ -723,6 +750,15 @@ impl Living {
         if self.dawned && self.passage.is_none() && !fights {
             self.parish.dawns();
             self.dawned = false;
+        }
+        if self.passage.is_none() && !fights {
+            self.unsaved = self.unsaved.map(|left| left - dt);
+            if self.unsaved.is_some_and(|left| left <= 0.) {
+                self.keep();
+            }
+        }
+        if self.passage.is_none() && self.cue.is_none() {
+            self.cue = self.trouble.take().map(|line| (line, SAID));
         }
         Ok(lens)
     }
@@ -837,6 +873,7 @@ impl Living {
         self.pass_unseen(MORNING, true);
         self.parish.man.drawn = false;
         self.parish.fight = Default::default();
+        (self.parish.fell, self.parish.stood) = (None, None);
         self.passage = None;
         self.wakes = FIRST;
     }
@@ -885,6 +922,19 @@ impl Living {
 
     pub fn save(&self) -> Result<()> {
         (self.file.as_deref()).map_or(Ok(()), |path| self.parish.save(path))
+    }
+
+    /// Saves it while the game goes on. If that does not work he hears of it,
+    /// and after a while it is tried again.
+    pub fn keep(&mut self) {
+        let before = self.unsaved.take().is_some();
+        if let Err(reason) = self.save() {
+            eprintln!("The village was not saved: {reason:#}");
+            self.unsaved = Some(TRIES);
+            self.trouble = Some("The game could not be saved. It will be tried again soon");
+        } else if before {
+            self.trouble = Some("The game is saved again");
+        }
     }
 }
 
@@ -1080,13 +1130,17 @@ mod tests {
     }
 
     #[test]
-    fn a_file_that_cannot_be_read_is_kept() {
+    fn nothing_begins_in_the_place_of_a_game_that_cannot_be_read() {
         let folder = std::env::temp_dir().join(format!("englandrpg-living-{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
         let file = folder.join("parish.json");
         fs::write(&file, "{}").unwrap();
+        let reason = Living::new(vec![], &shirt(), Some(file.clone())).err();
+        assert!(format!("{:#}", reason.unwrap()).contains("parish.json cannot be read"));
+        assert_eq!(fs::read(&file).unwrap(), b"{}");
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+        fs::remove_file(&file).unwrap();
         let first = Living::new(vec![], &shirt(), Some(file.clone())).unwrap();
-        assert!(!file.exists() && file.with_extension("unread").exists());
         first.save().unwrap();
         let mut again = Living::new(vec![], &shirt(), Some(file)).unwrap();
         assert_eq!(again.parish, first.parish);
@@ -1094,6 +1148,51 @@ mod tests {
         assert_eq!(again.parish.now.hour(), MORNING);
         assert_ne!(again.parish, first.parish);
         assert!(Living::new(vec![], &shirt(), None).unwrap().save().is_ok());
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_game_that_is_not_saved_goes_on_and_is_saved_later() {
+        let folder =
+            std::env::temp_dir().join(format!("englandrpg-unsaved-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("001.json");
+        let mut floor = Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
+        let view = work::Work::home(&floor);
+        let mut it = Living::new(vec!["william".into()], &shirt(), Some(file.clone())).unwrap();
+        let walk = crate::people::tests::level(0.);
+        let mut goes_on = |it: &mut Living, seconds: f32| {
+            let mut said = vec![];
+            for _ in 0..(2. * seconds) as usize {
+                let around = Around {
+                    floor: &mut floor,
+                    bout: None,
+                    errand: None,
+                    gate: None,
+                    view,
+                    lens: view,
+                    weather: Default::default(),
+                };
+                let mut frames = vec![walk.sample(0.)];
+                it.advance(0.5, around, &mut frames).unwrap();
+                said.extend(it.cue().map(|(line, _)| line));
+            }
+            said
+        };
+        // A folder lies where the new file would be written.
+        let blocks = file.with_extension("new");
+        fs::create_dir(&blocks).unwrap();
+        it.keep();
+        let fails = "The game could not be saved. It will be tried again soon";
+        assert_eq!(goes_on(&mut it, 50.), [fails]);
+        assert_eq!(goes_on(&mut it, 20.), [fails]);
+        assert!(!file.exists());
+        fs::remove_dir(&blocks).unwrap();
+        assert_eq!(goes_on(&mut it, 60.), ["The game is saved again"]);
+        assert!(file.exists() && goes_on(&mut it, 120.).is_empty());
+        // Whoever saves again without trouble hears nothing.
+        it.keep();
+        assert!(goes_on(&mut it, 2.).is_empty());
         fs::remove_dir_all(&folder).unwrap();
     }
 }

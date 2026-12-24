@@ -389,7 +389,8 @@ impl System for Labour {
                 line,
                 id: WORK,
             };
-            let on = at.approach.is_none() && !at.leaves;
+            let asked = now.parish.asked.is_some();
+            let on = at.approach.is_none() && !at.leaves && !asked;
             return if on { vec![offer] } else { vec![] };
         }
         let near = |(id, post): (usize, Post)| {
@@ -479,6 +480,7 @@ impl System for Labour {
             let near = now.view.eye.truncate().distance(HEARTH) < WITH;
             let next = now.parish.next_task().is_some_and(|it| it.id == "piece");
             (who.helps, who.rank) = (near && next, now.parish.rank(calling));
+            who.skill = now.parish.man.skills.grown(Skill::Smithing);
         }
         let pulls = now.bout.as_ref().is_some_and(|bout| bout.pulls());
 

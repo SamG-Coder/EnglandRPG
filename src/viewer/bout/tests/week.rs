@@ -68,7 +68,7 @@ impl Stage {
         let (acts, press) = (self.man).play(&self.view, &self.work, gate, errand, smith, dt);
         if press && !self.work.week.press(self.work.seen) {
             let loaded = self.errand.busy();
-            let msg = self.gate.interact(self.view, &self.floor, loaded);
+            let msg = self.gate.interact(self.view, &self.floor, loaded, &[]);
             assert!(
                 msg.is_none_or(str::is_empty),
                 "{msg:?} {}",

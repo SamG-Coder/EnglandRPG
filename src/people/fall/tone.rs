@@ -499,13 +499,16 @@ impl Plan {
                         self.untangle = true;
                         let (mut score, yaw) = rise(m, &self.ease, self.lead, self.holds);
                         score.hurry(self.haste);
-                        if let Some(walk) = self.rise.as_ref().filter(|_| m.contacts.walled()) {
-                            // Would he stand up into a wall? Then he moves
-                            // away from it on his hands and knees.
+                        if let Some(walk) = &self.rise {
+                            // Would he stand up into a wall or somebody? Then
+                            // he moves away on his hands and knees.
                             let to = score.play(&m.body, &m.work.place, ground);
                             let foot = foot(&to, self.lead);
                             let stand = stance(walk, skin, m, yaw, foot, ground);
-                            score.aside(stand.aside(m));
+                            let aside = stand.aside(m, ground);
+                            if aside != Vec2::ZERO || m.contacts.walled() {
+                                score.aside(aside);
+                            }
                         }
                         self.stage = Stage::Rise(Box::new(Rise {
                             from: t,
@@ -852,12 +855,14 @@ struct Stand {
 }
 
 impl Stand {
-    /// Way from there to a place clear of walls and fences.
-    fn aside(&self, m: &Motion) -> Vec2 {
+    /// Way from there to a place clear of walls and fences, and of whoever
+    /// stands there.
+    fn aside(&self, m: &Motion, ground: &impl Ground) -> Vec2 {
         let place = self.state.place(&m.body, Some((&self.odd, 1.)));
         let home = m.work.pivot[PELVIS].truncate();
         let centre = Some(self.centre.truncate());
-        m.contacts.aside(&m.body, &place, centre, home)
+        let at = self.centre.truncate() + m.contacts.aside(&m.body, &place, centre, home);
+        ground.stands(at) - self.centre.truncate()
     }
 }
 
@@ -914,7 +919,7 @@ impl Rise {
         if now >= last && self.close.is_none() {
             let mut foot = foot(&m.work.place, lead);
             let mut stand = stance(walk, skin, m, self.yaw, foot, ground);
-            let aside = stand.aside(m);
+            let aside = stand.aside(m, ground);
             if aside != Vec2::ZERO {
                 foot.1 += aside;
                 stand = stance(walk, skin, m, self.yaw, foot, ground);
