@@ -64,7 +64,7 @@ pub(crate) fn scene() -> Scene {
     let village = file("ENGLANDRPG_SITE", "out/holding/village.json");
     let yard = file("ENGLANDRPG_YARD", "out/yard/yard.json");
     let stable = crate::scene::Stable {
-        yard: Some(&yard),
+        added: &[&yard],
         beasts: &[],
     };
     Scene::load_with_stable(&village, None, None, &[], &[], &[], stable).unwrap()

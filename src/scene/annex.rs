@@ -1,6 +1,7 @@
 //! A place that is added to the finished village: its meshes, its ground on
 //! top of the old one, its walls and its rooms. tools/blender/stable.py writes
-//! it in the form of the village, and only the living village has one. Its
+//! the yard of the stable in the form of the village and tools/city/annex.py
+//! what was put into its rooms. Only the living village has them. Their
 //! surfaces take the maps of the village by their names.
 use super::{Capacity, Kind, Scene, Vertex, map_address, read_geometry, section::Section};
 use crate::site::{Interior, Placement, Site, drape};
@@ -31,6 +32,9 @@ struct Header {
     patches: BTreeMap<String, Vec<[f32; 7]>>,
     /// Outlines within which nothing of the village grows.
     bare: Vec<Vec<[f32; 2]>>,
+    /// Lanterns that burn all night, as in `Site::lamps`.
+    #[serde(default)]
+    lamps: Vec<[f32; 4]>,
 }
 
 /// Heights at the points of the village's own field. Where the village is
@@ -178,6 +182,7 @@ impl Annex {
         raise(site, &self.header.ground)?;
         site.barriers.append(&mut self.header.barriers);
         site.interiors.append(&mut self.header.interiors);
+        site.lamps.append(&mut self.header.lamps);
         site.validate()
     }
 }
@@ -249,7 +254,7 @@ mod tests {
             "ground": {"lower": [0, -1], "shape": [2, 2], "height_mm": [100, -50, 70, 0]},
             "barriers": [[0, 0, 1, 0.1]], "interiors": [],
             "patches": {"Herb": [[4, 2, 0, 0, 1, 0, 0]], "Hurdle": [[4, 1, 0, 0, 1, 0, 0]]},
-            "bare": [[[0, 0], [2, 0], [2, 2], [0, 2]]]});
+            "bare": [[[0, 0], [2, 0], [2, 2], [0, 2]]], "lamps": [[1, 1, 2, 0]]});
         change(&mut yard);
         let file = folder.join("yard.json");
         fs::write(&file, yard.to_string()).unwrap();
@@ -283,6 +288,7 @@ mod tests {
         assert_eq!(site.instances.len(), 1);
         assert_eq!(site.instances[0].prototype, parts);
         assert_eq!(site.barriers.len(), 2);
+        assert_eq!(site.lamps, [[1., 1., 2., 0.]]);
         // The second and the last point of its field lie no higher.
         let up: Vec<_> = (site.height_mm.iter().enumerate())
             .filter(|(_, z)| **z != 0)
