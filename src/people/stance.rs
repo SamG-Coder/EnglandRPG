@@ -37,10 +37,7 @@ impl Walk {
             let knee = at(k + SHIN, Vec3::new(sign * 0.086, -0.015, 0.482 + 0.414 * h));
             let ankle = at(k + FOOT, Vec3::new(x, 0.006, 0.069));
             let undo = self.arm_bind(i).matrix().inverse();
-            let elbow = at(
-                k + ARM,
-                undo.transform_point3(Vec3::new(0.220 * sign, 0.016, 1.111 + 0.674 * h)),
-            );
+            let elbow = at(k + ARM, undo.transform_point3(self.elbow(i)));
             let wrist = at(
                 k + HAND,
                 undo.transform_point3(Vec3::new(0.246 * sign, -0.041, 0.854 + 0.478 * h)),

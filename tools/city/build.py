@@ -18,6 +18,8 @@ import gate  # noqa: E402
 import ground as land  # noqa: E402
 import house  # noqa: E402
 import kit  # noqa: E402
+import market  # noqa: E402
+import people  # noqa: E402
 import plan  # noqa: E402
 import stone  # noqa: E402
 import street  # noqa: E402
@@ -34,6 +36,8 @@ class City:
         self.rng = np.random.default_rng(seed)
         self.parts, self.patches, self.stock = [], {}, {}
         self.taken, self.footprints = [], []
+        # what people come for: doors, shop boards, stalls and carts
+        self.doors, self.counters, self.stalls, self.carts = [], [], [], []
         self.ground = land.Ground(self.rng)
 
     def own(self, *words):
@@ -131,9 +135,16 @@ class City:
         self.stand(h, (*at, z), d, mesh)
         c = at+d*.5*wide+back*.5*h.deep
         self.footprints.append((*c, d[0], d[1], .5*wide, .5*h.deep))
-        for f in h.boards:
-            c = at+d*.5*(f[0]+f[1])-back*.5*f[2]
-            self.taken.append(land.rectangle(c, d, (.5*(f[1]-f[0]), .5*f[2])))
+        self.fronts(h, at, d)
+
+    def fronts(self, h, at, d):
+        """Note the doors of a house and what its boards take of the street."""
+        out = np.array([d[1], -d[0]])
+        self.doors += [(at+d*s, out) for s in h.doors]
+        for a, b, deep in h.boards:
+            c = at+d*.5*(a+b)+out*.5*deep
+            self.taken.append(land.rectangle(c, d, (.5*(b-a), .5*deep)))
+            self.counters.append((c+out*.5*deep, out))
 
     def lady_row(self):
         """Lady Row of 1316: eleven bays, two storeys, jettied to the street."""
@@ -160,9 +171,7 @@ class City:
             z = float(self.ground.height(*(a+d*.5*w-back*.4)))-.12
             self.stand(h, (*a, z), d, mesh)
             self.footprints.append((*(a+d*.5*w+back*.5*h.deep), d[0], d[1], .5*w, .5*h.deep))
-            for f in h.boards:
-                c = a+d*.5*(f[0]+f[1])-back*.5*f[2]
-                self.taken.append(land.rectangle(c, d, (.5*(f[1]-f[0]), .5*f[2])))
+            self.fronts(h, a, d)
         self.part('Lady Row', mesh)
 
     def churches(self):
@@ -278,7 +287,7 @@ class City:
         """The open place with its cross, and the boards along its sides."""
         rng = self.own('market')
         mesh = kit.Mesh()
-        c = np.array([-236., -349.])
+        c = np.array(plan.CROSS)
         tone = stone.LIME*.72
         z = float(self.ground.height(*c))
         o = np.array([*c, z])
@@ -293,17 +302,41 @@ class City:
                   np.stack([np.append(plan.ALONG, 0.), np.append(plan.OUT, 0.), UP], 1), .02)
         self.part('Market cross', mesh)
         self.taken.append([tuple(c+1.8*np.array([np.cos(a), np.sin(a)])) for a in np.arange(12)*np.pi/6])
-        # boards stand before the houses of the north west and south east
-        for line, side, count in ((plan.MARKET_NW, 1., 5), (plan.MARKET_SE[1:], 1., 3)):
-            a, b = np.array(line[0], float), np.array(line[1], float)
-            d = (b-a)/np.linalg.norm(b-a)
-            street_side = np.array([d[1], -d[0]])*side
-            for i in range(count):
-                p = a+(b-a)*(i+.6+rng.uniform(-.06, .06))/(count+.2)+street_side*3.1
-                k = int(rng.integers(4))
-                self.put(f'Stall {k}', lambda k=k: street.stall(self.own('stall', k)), p, -d, half=(1.25, .66))
-        for p, a in (((-208., -345.5), (.6, -.8)), ((-252.5, -350.5), (.9, .5)), ((-222., -363.), (.3, 1.))):
-            self.put('Cart', lambda: street.cart(self.own('cart')), p, a, half=(1.9, .85))
+        turn = {'u': plan.FIELD_U, '-u': -plan.FIELD_U, 'v': plan.FIELD_V, '-v': -plan.FIELD_V}
+        for i, (goods, u, v, side) in enumerate(plan.STALLS):
+            out = turn[side]
+            at, along = np.array(plan.field(u, v)), np.array([-out[1], out[0]])
+            name = f"Stall {goods} {sum(q[0] == goods for q in plan.STALLS[:i]) % 2}"
+            self.put(name, lambda: market.stall(goods, self.own(name)), at, along, tilt=False, half=plan.STALL)
+            self.stalls.append((goods, at, out))
+        for (u, v), way in plan.CARTS:
+            along = way[0]*plan.FIELD_U+way[1]*plan.FIELD_V
+            at = np.array(plan.field(u, v))
+            self.put('Cart', lambda: street.cart(self.own('cart')), at, along)
+            # The shafts reach further than the bed.
+            along = along/np.hypot(*along)
+            self.taken.append(land.rectangle(at+along*.85, along, (2.2, .85)))
+            self.carts.append((at, along))
+        self.pen(*plan.PEN)
+
+    def pen(self, at, half):
+        """Hurdles round a square of straw, where piglets were sold."""
+        rng = self.own('pen')
+        at = np.array(plan.field(*at))
+        for d, e, h, w in ((plan.FIELD_U, plan.FIELD_V, *half), (plan.FIELD_V, plan.FIELD_U, *half[::-1])):
+            n = max(1, int(round(2*h/1.8)))
+            for side in (-1., 1.):
+                for i in range(n):
+                    k = int(rng.integers(2))
+                    self.put(f'Hurdle {k}', lambda k=k: street.hurdle(self.own('hurdle', k)),
+                             at+e*side*w+d*(2*i+1-n)*h/n, d, 2*h/n/1.85)
+        self.taken.append(land.rectangle(at, plan.FIELD_U, (half[0]+.06, half[1]+.06)))
+
+    def well(self):
+        """A well with its rope and windlass where College Street begins."""
+        at = np.array(plan.WELL)
+        self.put('Well', lambda: market.well(self.own('well')), at, (.83, .56), tilt=False)
+        self.taken.append([tuple(at+.92*np.array([np.cos(a), np.sin(a)])) for a in np.arange(12)*np.pi/6])
 
     def closings(self):
         """Carts and hurdles that shut the side streets."""
@@ -566,7 +599,8 @@ class City:
             out.write((emitter[1]+np.uint32(start)).astype('<u4').tobytes())
         parts.append(dict(name='Emitter', triangles=2, role='emitter'))
         g = self.ground
-        boxes = g.barriers(self.taken)
+        boxes = self.boxes = g.barriers(self.taken)
+        people.write(self)
         steep = [k for k, v in self.patches.items() if np.abs(np.array(v, float)[:, 5:]).max(initial=0.) > 1.4]
         if steep:
             raise ValueError(f'too steep a place for {steep}')
@@ -630,7 +664,7 @@ def _emitter():
 def main():
     clock = time.time()
     city = City(sys.argv[1] if len(sys.argv) > 1 else 'out/york')
-    for step in ('rows', 'lady_row', 'churches', 'walls', 'precincts', 'market', 'closings', 'furniture',
+    for step in ('rows', 'lady_row', 'churches', 'walls', 'precincts', 'market', 'well', 'closings', 'furniture',
                  'paving', 'beyond'):
         getattr(city, step)()
         print(f'{step:10} {time.time()-clock:6.1f} s', sum(len(p[1][1]) for p in city.parts), flush=True)

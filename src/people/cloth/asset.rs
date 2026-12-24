@@ -83,6 +83,8 @@ pub(super) struct Hang {
     pub mass: f32,
     /// Newton metres.
     pub bend: f32,
+    /// Whether his right and his left arm hang under it, as under a mantle.
+    pub covers: [bool; 2],
 }
 
 impl Hang {
@@ -92,7 +94,8 @@ impl Hang {
             (1..=16).contains(&pieces) && seams <= n && ties <= n && (1..=8192).contains(&places),
             "invalid garment cut"
         );
-        let [mass, bend, _, _] = read::<[f32; 4]>(f, 1)?[0];
+        let [mass, bend, _, covers] = read::<[f32; 4]>(f, 1)?[0];
+        ensure!([0., 1., 2., 3.].contains(&covers), "invalid garment cut");
         let hang = Self {
             pieces: read(f, pieces)?,
             seams: read(f, seams)?,
@@ -101,6 +104,7 @@ impl Hang {
             places: read(f, places)?,
             mass,
             bend: bend * 1e-6,
+            covers: [1, 2].map(|arm| covers as u32 & arm != 0),
         };
         let known = |k: &u16| usize::from(*k) < n;
         let near = |p: Vec3| p.length_squared() < 16.;

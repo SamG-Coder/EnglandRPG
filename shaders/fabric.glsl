@@ -5,6 +5,10 @@
 const uint LINEN_LAYER=19u, WOOL_LAYER=20u, LEATHER_LAYER=21u;
 // Reflectance of a clean surface, as authored in tools/people/wardrobe.
 const float CLOTH_COAT=.028, LEATHER_COAT=.039;
+// Clothes of rank carry two more materials in the same maps. Points that
+// reflect more than the first number are silk, and those above the second one
+// are gilt or silver: buttons, plaques and the mounts of a dagger.
+const float SILK_COAT=.045, GILT_COAT=.3;
 // The share of the light that crosses one washed layer of linen, partly
 // between the yarns.
 const vec3 FLAX_THROUGH=vec3(.30,.235,.155);
@@ -222,12 +226,20 @@ float fabricNap(uint layer,float roughness) {
 float napDepth(Surface s) { return max(0.,-s.metalShare); }
 // The broad reflection of cloth follows its smooth fall. That of a hide
 // follows each grain, and grows toward grazing view as on any dielectric.
+// Silk does the same, and takes part of its colour along, since much of that
+// light has crossed a dyed thread. It has no nap.
 void fabricCoat(uint layer,vec3 smoothNormal,vec3 ng,vec3 wo,vec3 n,float roughness,
                 inout vec3 m,inout float spec,out float metalShare) {
     metalShare=-fabricNap(layer,roughness);
-    m=reflectionNormal(layer==LEATHER_LAYER?n:smoothNormal,ng,wo);
-    if(layer!=LEATHER_LAYER)return;
+    bool silk=layer!=LEATHER_LAYER && spec>SILK_COAT;
+    m=reflectionNormal(layer==LEATHER_LAYER || silk?n:smoothNormal,ng,wo);
+    if(layer!=LEATHER_LAYER && !silk)return;
     float c=1.-clamp(dot(m,wo),0.,1.);
+    if(silk) {
+        metalShare=.45;
+        spec+=(.30-spec)*c*sq(sq(c));
+        return;
+    }
     float edge=max(spec,.75*(1.-roughness)*(spec/LEATHER_COAT));
     spec+=(min(edge,.5)-spec)*c*sq(sq(c));
 }

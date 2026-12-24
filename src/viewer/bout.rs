@@ -4,8 +4,8 @@
 //! then look at any moment, at any rate, without changing the fight.
 use super::{
     Footing, chase,
-    input::{Act, Input, turn},
-    player::{Player, Tether, Way},
+    input::{Act, Input, Reins, turn},
+    player::{Carried, Player, Tether, Way},
     swim::Swimmer,
 };
 use crate::{
@@ -53,6 +53,8 @@ pub(super) struct World<'a> {
     pub way: Option<Way>,
     /// The rope that he has in his hand.
     pub tether: Option<Tether>,
+    /// Where a horse has him at the end of this draw.
+    pub carried: Option<Carried>,
 }
 
 pub(super) struct Shown {
@@ -267,7 +269,8 @@ impl Bout {
             // Spread a route's travel over all the steps of this draw.
             let mut goal = view;
             let share = 1. / (due - self.steps) as f32;
-            goal.eye = self.control.eye.lerp(view.eye, share);
+            let to = world.carried.map_or(view.eye, |at| at.eye);
+            goal.eye = self.control.eye.lerp(to, share);
             let (stage, impact, landed) = self.step(&mut world, lead, goal, STEP);
             self.steps += 1;
             landing = impact.or(landing);
@@ -280,7 +283,9 @@ impl Bout {
         let ahead = if f64::from(ahead) <= SLACK { 0. } else { ahead };
         let shown = from.between(to, 1. - ahead);
         let control = if lead == Lead::Player {
-            let control = self.view(shown.eye, 1. - ahead);
+            // The horse and the lens are at the end of the draw already.
+            let eye = world.carried.map_or(shown.eye, |at| at.eye);
+            let control = self.view(eye, 1. - ahead);
             self.given = Some(control);
             control
         } else {
@@ -315,6 +320,19 @@ impl Bout {
         if let Some(shown) = self.shown.as_mut().filter(|_| self.duel.girt()) {
             shown.moment.bend(by);
         }
+    }
+
+    /// He sits on a horse after the last step, and what is at his side hangs
+    /// that way there as far as the share says.
+    pub fn astride(&mut self, frame: &Frame, hangs: (Vec3, f32), dt: f32) {
+        if let Some(shown) = &mut self.shown {
+            (self.duel).astride(&mut shown.moment, frame, hangs, dt);
+        }
+    }
+
+    /// What the keys ask of the horse below him.
+    pub fn reins(&self) -> Reins {
+        self.input.reins(self.control.forward)
     }
 
     /// What carries his sword, as his waist sees it.
@@ -453,6 +471,7 @@ impl Bout {
             laden,
             way,
             tether,
+            carried,
         } = world;
         let mut keys = self.input.camera_keys(dt);
         if *kept {
@@ -479,6 +498,21 @@ impl Bout {
             *control = goal;
             player.stop();
             self.swim.anew();
+        } else if let Some(at) = carried.filter(|_| lead == Lead::Player) {
+            // He looks round freely, whoever is after him.
+            self.duel.lock(false);
+            self.duel.carried();
+            self.swim.anew();
+            turn(control, keys.yaw * dt, keys.tilt * dt);
+            chase::limit_pitch(control);
+            control.eye = goal.eye;
+            player.carried(
+                Carried {
+                    eye: goal.eye,
+                    ..at
+                },
+                floor,
+            );
         } else if lead == Lead::Player {
             if let Some(foe) = self.duel.foe() {
                 chase::keep_to(control, foe, self.duel.aside(), dt);

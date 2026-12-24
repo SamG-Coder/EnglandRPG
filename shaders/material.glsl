@@ -244,7 +244,9 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
         if(fabric!=0u) {
             // Only the camera is close enough to see threads, creases and crumbs.
             float pixel=eyeRay?eyePixel(d,h.t):1.;
-            if(eyeRay)rho=min(vec3(1.),rho*spunShade(fabric,uv.xy,d,ng,pixel,du,dv,det));
+            // The threads of silk are too fine to be told apart.
+            if(eyeRay && dot(h.b,vec3(a.n.w,b.n.w,c.n.w))<SILK_COAT)
+                rho=min(vec3(1.),rho*spunShade(fabric,uv.xy,d,ng,pixel,du,dv,det));
             if(eyeRay && fabric==LINEN_LAYER)n=surfaceNormal=creaseNormal(uv.xy,n,d,pixel,du,dv);
             soilFabric(fabric,uv.xy,pixel,dot(h.b,vec3(a.n.w,b.n.w,c.n.w)),tile.colour.g,rho,
                        roughness);
@@ -277,6 +279,10 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
         n=normalize(n+ng*lift);
     }
     float spec=a.n.w*h.b.x+b.n.w*h.b.y+c.n.w*h.b.z,dry=roughness;
+    if(fabric!=0u && spec>GILT_COAT) {
+        fabric=0u;
+        metal=1.;
+    }
     if(contactMarks!=0u && !isInterface(a) && tint.w<.5) {
         if(materialLayer(objects[h.objectID].flags)==FLESH_LAYER) {
             fleshDetail(h,a,b,c,ng,n,rho,roughness,spec);

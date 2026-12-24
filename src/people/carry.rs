@@ -244,7 +244,7 @@ impl Walk {
         let h = self.stature;
         [
             self.shoulder(0),
-            Vec3::new(-0.220, 0.016, 1.111 + 0.674 * h),
+            self.elbow(0),
             Vec3::new(-0.246, -0.041, 0.854 + 0.478 * h),
         ]
     }

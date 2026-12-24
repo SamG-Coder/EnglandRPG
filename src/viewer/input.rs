@@ -62,6 +62,16 @@ fn strides(now: Vec2, wish: Vec2, facing: Vec2, dt: f32) -> Vec2 {
     }
 }
 
+/// What somebody who rides wants of the horse: which way over the ground she is
+/// to go, if any, whether faster than a walk, and whether she is to stop and
+/// step back.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Reins {
+    pub way: Option<Vec2>,
+    pub fast: bool,
+    pub back: bool,
+}
+
 #[derive(Default)]
 pub(super) struct CameraKeys {
     pub(super) axes: Vec3, // strafe, forward, vertical
@@ -430,6 +440,18 @@ impl Input {
     }
     pub(super) fn holds(&self, k: K) -> bool {
         self.held.contains(&k)
+    }
+    /// What the keys ask of the horse below somebody who looks that way.
+    pub(super) fn reins(&self, forward: Vec3) -> Reins {
+        let axis = |a, b| f32::from(self.holds(a)) - f32::from(self.holds(b));
+        let [ahead, right] = [axis(K::KeyW, K::KeyS), axis(K::KeyD, K::KeyA)];
+        let front = forward.truncate().normalize_or_zero();
+        let way = front * ahead - front.perp() * right;
+        Reins {
+            way: way.try_normalize().filter(|_| ahead >= 0.),
+            fast: self.shift(),
+            back: ahead < 0.,
+        }
     }
     // The hidden presentation check has no OS focus and injects no tap events.
     pub(super) fn hold_for_review(&mut self, keys: &[K]) {

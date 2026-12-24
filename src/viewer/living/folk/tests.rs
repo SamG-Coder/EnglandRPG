@@ -183,6 +183,8 @@ impl Stage {
             self.living.parish.pass(more, false);
             self.living.passed += more;
         }
+        let (reins, eye) = (self.bout.reins(), self.view.eye);
+        let carried = (self.living).rides(dt, reins, eye, &mut self.floor);
         let world = World {
             player: &mut self.player,
             floor: &mut self.floor,
@@ -192,6 +194,7 @@ impl Stage {
             laden: self.living.is_laden(),
             way: self.living.way(),
             tether: self.living.tether(),
+            carried,
         };
         let shown = self.bout.advance(dt, self.view, Lead::Player, world);
         self.view = shown.control;

@@ -1,7 +1,7 @@
 //! A seat presses the flesh above it flat, and the clothes with it. The
 //! joints alone would carry his buttocks right through the wood.
 //! articulate.comp moves every point after the joints have placed it.
-use crate::people::ramp;
+use crate::people::{cloth::Saddle, ramp};
 use glam::{Vec2, Vec3};
 
 /// Where the flesh is free again: from the front edge of the seat on, in
@@ -26,8 +26,26 @@ pub(crate) struct Top {
     pub edge: f32,
 }
 
+/// What is below him while he does not stand.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Press {
+pub(crate) enum Press {
+    Flat(Flat),
+    /// His clothes find their own way over a saddle, see cloth/saddle.rs.
+    Saddle(Saddle),
+}
+
+impl Press {
+    /// For the shader, as if they were two joints.
+    pub(crate) fn rows(self) -> Option<[[[f32; 4]; 2]; 2]> {
+        match self {
+            Self::Flat(seat) => Some(seat.rows()),
+            Self::Saddle(_) => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Flat {
     top: Top,
     /// Middle between his hip joints, and the way from there to his knees as
     /// it is seen from above.
@@ -41,7 +59,7 @@ pub(crate) struct Press {
     ends: [f32; 2],
 }
 
-impl Press {
+impl Flat {
     /// None as long as his thighs are too steep to sit.
     pub(super) fn new(hip: Vec3, knee: Vec3, top: Top) -> Option<Self> {
         let way = knee - hip;
@@ -58,8 +76,7 @@ impl Press {
         })
     }
 
-    /// For the shader, as if they were two joints.
-    pub(crate) fn rows(self) -> [[[f32; 4]; 2]; 2] {
+    fn rows(self) -> [[[f32; 4]; 2]; 2] {
         let Top {
             height,
             front,

@@ -1,0 +1,605 @@
+"""Make a woman out of an exported man.
+
+A man of the generator is warped as a whole, bones first in the sense that the
+joints, the length of the limbs and the breadth of shoulders, ribs and pelvis
+are set and everything else goes along. Then muscle becomes thinner, fat comes
+where it lies in women, and the face is built anew over the same landmarks.
+One smooth change of space does all of it, so skin, eyes and whatever lies
+below keep their order. The numbers of each woman stand in one table.
+docs/engineering/people/women.md says where they come from.
+
+Millimetres on the Village axes: X to the left of the wearer, Y to the back,
+Z up. Levels are those of the generator's man of middle height.
+"""
+
+import argparse
+import struct
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+from exterior import HAIR, HEIGHT, SIDE, SKIN, read
+from grain import BLOOD, MELANIN
+import cover
+import plaits
+from scipy.interpolate import PchipInterpolator, RBFInterpolator
+from scipy.spatial import cKDTree
+
+EYES = 3 << 21
+# Share of a change of stature at each level of the trunk with the legs, and
+# of the arm, as src/people/skeleton.rs moves the joints.
+TRUNK = ((0, 69, 482, 876, 1362, 1409, 1443, 1500, 1800), (0, 0, 0.414, 0.696, 0.92, 0.956, 0.956, 1.0, 1.0))
+ARM = ((600, 854, 1111, 1409, 1800), (0.478, 0.478, 0.674, 0.956, 0.956))
+# The arm of the men, from the shoulder over the elbow to the wrist.
+AXIS = ((854, 1111, 1409), (246, 220, 204), (-14, 16, 19))
+
+
+def ease(x, a, b):
+    t = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def bell(d, wide):
+    return np.exp(-0.5 * (d / wide) ** 2)
+
+
+@dataclass(frozen=True)
+class Woman:
+    """All lengths in millimetres."""
+
+    seed: int
+    stature: float  # against the man of 1733 mm, as in resident.json
+    # Half the breadth of trunk or legs, then how far she reaches to the
+    # front and to the back, from the ankles to the neck.
+    trunk: tuple
+    # How far shoulder and elbow lie nearer to the middle than those of a man.
+    inset: tuple
+    # Girth of shoulder, upper arm, elbow, forearm, wrist and hand as a share.
+    arm: tuple
+    # Middle of each breast: aside, up, height of the form, then its reach to
+    # the side, upwards and downwards.
+    bust: tuple
+    # Breadth of skull and face, depth and height of the head as shares.
+    head: tuple
+    eyes: float
+    # How far the upper lid hangs lower than his, in millimetres.
+    lid: float
+    # How far the shoulders fall beside the neck, then the share of breadth
+    # and depth that the neck loses.
+    neck: tuple
+    # Places of the face on her left side and the way that each of them goes.
+    # Without a depth it is the foremost skin there.
+    face: tuple
+    # Change of melanin, blood and shade in the skin.
+    skin: tuple
+    # Linear colour of the hair.
+    hair: tuple
+    # How much of a man's weather is missing from her skin.
+    clear: float
+
+
+ELLEN = Woman(
+    seed=700_026,
+    stature=-90.0,
+    trunk=(
+        # level, half breadth, front, back
+        (100, 118, None, None),
+        (340, 149, -39, 92),
+        (480, 134, -68, 68),
+        (620, 164, -92, 90),
+        (720, 172, -100, 110),
+        (800, 176, -104, 124),
+        (870, 176, -106, 126),
+        (930, 166, -108, 116),
+        (980, 150, -108, 98),
+        (1040, 131, -106, 84),
+        (1090, 121, -102, 80),
+        (1140, 122, -103, 86),
+        (1200, 128, -108, 98),
+        (1250, 133, -109, 107),
+        (1300, None, -106, 112),
+        (1360, None, -94, 114),
+        (1409, None, -76, 108),
+        (1445, None, -60, 88),
+    ),
+    inset=(36.0, 30.0),
+    arm=(0.80, 0.78, 0.86, 0.83, 0.88, 0.93),
+    bust=(80.0, 1246.0, 43.0, 66.0, 100.0, 56.0),
+    head=(0.915, 0.945, 0.945, 0.965),
+    eyes=0.93,
+    lid=0.5,
+    neck=(27.0, 0.20, 0.13),
+    face=(
+        # Forehead upright and round, the ridge of the brow gone.
+        ((0, 0, 1708), (0, -8, 0)),
+        ((0, 0, 1690), (0, -11, 0)),
+        ((0, 0, 1664), (0, -7, 0)),
+        ((0, 0, 1645), (0, -2.0, 0)),
+        ((0, 0, 1630), (0, 1.2, 0)),
+        ((30, 0, 1662), (0, -6, 0)),
+        ((30, 0, 1688), (0, -9, 0)),
+        ((52, 0, 1680), (0, -5, 0)),
+        ((50, 0, 1655), (0, -3, 0)),
+        # The brows rise a little to the outside. The other way round she
+        # would look worried.
+        ((14, 0, 1623), (0, 0.6, -2.8)),
+        ((30, 0, 1625), (0, 1.2, -3.4)),
+        ((45, 0, 1624), (-1, 1.2, -0.9)),
+        ((59, 0, 1615), (-1, 0.5, 4.0)),
+        # Room between lid and brow. The eyes themselves stay.
+        ((33, 0, 1617), (0, 3.4, -0.5)),
+        ((47, 0, 1614), (0, 2.0, 0.5)),
+        ((33, 0, 1586), (0, -0.6, 0)),
+        ((33, 0, 1581), (0, -2.6, 0)),
+        ((46, 0, 1585), (0, -1.8, 0)),
+        ((33, 0, 1574), (0, -1.2, 0)),
+        ((13, 0, 1601), (0, 0, 0)),
+        ((14, 0, 1612), (0, -1.4, -0.8)),
+        ((56, 0, 1601), (0, 0, 0.5)),
+        # A short, narrow nose.
+        ((0, 0, 1608), (0, 0.5, 0)),
+        ((0, 0, 1588), (0, 3.2, 0)),
+        ((10, 0, 1585), (-2, 1.5, 0)),
+        ((0, 0, 1567), (0, 6, 4.5)),
+        ((17, 0, 1561), (-3.5, 1, 2)),
+        ((0, 0, 1556), (0, 1.5, 3)),
+        ((26, 0, 1558), (-1.5, -1, 0)),
+        # Fuller lips, the corners at ease.
+        ((0, 0, 1543), (0, 2.0, -0.6)),
+        ((14, 0, 1541), (0, 1.2, -0.4)),
+        ((0, 0, 1532), (0, 1.5, 0)),
+        ((0, 0, 1521), (0, 1.2, 1.2)),
+        ((14, 0, 1521), (0, 0.8, 0.8)),
+        ((28, 0, 1532), (-0.5, -2.2, 2.4)),
+        ((36, 0, 1533), (-0.5, -2.2, 0.8)),
+        # A narrow chin and jaw.
+        ((0, 0, 1511), (0, 0, 0.5)),
+        ((0, 0, 1502), (0, -3, 2)),
+        ((0, -105, 1491), (0, -1, 3)),
+        ((22, 0, 1500), (-5, 0, 2)),
+        ((42, -75, 1505), (-6, 0, 4)),
+        ((55, -35, 1518), (-8, 0, 4)),
+        ((60, -40, 1545), (-5, 0, 0)),
+        # Cheeks with fat over the bone.
+        ((42, 0, 1555), (-2, 0, 0)),
+        ((47, 0, 1579), (0, -3.0, 0)),
+        ((64, -55, 1580), (-1, 0, 0)),
+        # Ears closer to the head, and what does not change.
+        ((90, 0, 1605), (-7, 0, 0)),
+        ((84, 5, 1572), (-5, 0, 0)),
+        ((78, 0, 1650), (0, 0, 0)),
+        ((80, 40, 1630), (0, 0, 0)),
+        ((0, 95, 1625), (0, 0, 0)),
+        ((0, 65, 1560), (0, 0, 0)),
+        ((50, 45, 1560), (0, 0, 0)),
+        ((0, 0, 1722), (0, -3, 1)),
+        ((55, 0, 1700), (0, 0, 0)),
+        ((55, 10, 1500), (0, 0, 0)),
+    ),
+    skin=(-0.16, -0.05, -0.05),
+    hair=(0.330, 0.170, 0.066),
+    clear=1.0,
+)
+WOMEN = {"ellen": ELLEN}
+
+
+def known(seed):
+    """The woman of an export, or none if it holds a man."""
+    return next((it for it in WOMEN.values() if it.seed == seed), None)
+
+
+class Shape:
+    """The change of space from one exported man to one woman."""
+
+    def __init__(self, woman, skin, stature):
+        self.woman, self.h = woman, stature
+        self.up = {name: self._levels(table) for name, table in (("trunk", TRUNK), ("arm", ARM))}
+        self._measure(skin)
+        self.features = self._features(skin)
+
+    def _levels(self, table):
+        z, share = (np.array(k, float) for k in table)
+        return z + self.h * share, z + self.woman.stature * share, z
+
+    def level(self, z, limb):
+        """The same place on the man of middle height."""
+        was, _, middle = self.up[limb]
+        return np.interp(z, was, middle)
+
+    def raised(self, z, limb):
+        was, now, _ = self.up[limb]
+        low, high = z < was[0], z > was[-1]
+        return np.where(low, z - was[0] + now[0], np.where(high, z - was[-1] + now[-1], np.interp(z, was, now)))
+
+    def _measure(self, skin):
+        """How far the man himself reaches at each level."""
+        z = self.level(skin[:, 2], "trunk")
+        x, y = np.abs(skin[:, 0]), skin[:, 1]
+        own = x < np.interp(z, [800, 940, 996, 1090, 1148, 1210, 1240], [191, 186, 176, 169, 170, 152, 150])
+        own |= (z < 740) & (x < 200)
+        man = []
+        for level, half, _, _ in self.woman.trunk:
+            here = own & (np.abs(z - level) < 9)
+            if level > 1430:
+                here &= x < 90
+            wide = np.percentile(x[here], 99.5) if half is not None else None
+            man.append((wide, *np.percentile(y[here], (0.5, 99.5))))
+        level = np.array([row[0] for row in self.woman.trunk], float)
+        rows = [(z, w, m) for (z, *w), m in zip(self.woman.trunk, man, strict=True)]
+        side = [(z, w[0], m[0]) for z, w, m in rows if w[0] is not None]
+        self.middle = PchipInterpolator((600, 660, 760, 820), (87, 87, 0, 0), extrapolate=True)
+        z, now, was = (np.array(k, float) for k in zip(*side, strict=True))
+        c = np.interp(z, (640, 780), (87, 0))
+        out = [np.r_[z, 1409, 1480], np.r_[(now - c) / (was - c), 1 - self.woman.inset[0] / 204, 0.83]]
+        self.side = PchipInterpolator(*out)
+        deep = [(z, w[1:], m[1:]) for z, w, m in rows if w[1] is not None]
+        z = np.array([k[0] for k in deep], float)
+        now, was = (np.array([k[i] for k in deep], float) for i in (1, 2))
+        ratio = (now[:, 1] - now[:, 0]) / (was[:, 1] - was[:, 0])
+        shift = now[:, 0] - ratio * was[:, 0]
+        # The feet keep their ankle, the head its place over the spine.
+        z = np.r_[0, 110, z, 1490]
+        ratio, shift = np.r_[0.965, 0.95, ratio, 0.87], np.r_[0.0, 0.0, shift, 4.0]
+        self.deep, self.shift = PchipInterpolator(z, ratio), PchipInterpolator(z, shift)
+        self.level_range = level[0], 1480.0
+
+    def _features(self, skin):
+        """A smooth field through all places of the face at once."""
+        p = skin[skin[:, 2] > 1440 + self.h] - [0, 0, self.h]
+        front = p[p[:, 1] < -45]
+        own, way = [], []
+        for (x, y, z), d in self.woman.face:
+            if not y:
+                near = np.hypot(front[:, 0] - x, front[:, 2] - z) < 2.5
+                y = front[near, 1].min() if near.any() else 0.0
+            own.append((x, y, z))
+            way.append(d)
+            if x:
+                own.append((-x, y, z))
+                way.append((-d[0], *d[1:]))
+        return RBFInterpolator(np.array(own, float), np.array(way, float), kernel="thin_plate_spline", smoothing=2.0)
+
+    def limb(self, p):
+        """How far each place belongs to an arm, as rig/stance.py says."""
+        x, z = np.abs(p[:, 0]), self.level(p[:, 2], "arm")
+        limit = np.interp(z, [800, 940, 996, 1090, 1148], [191.7, 187.0, 176.0, 169.0, 173.0])
+        margin = 1.1 + 14 * ease(z, 1089.0, 1191.0)
+        arm = ease(x - limit, -margin, margin)
+        top = ease(z, 1141.0, 1214.0)
+        arm = arm * (1 - top) + ease(x, 125.0, 214.0) * top
+        return arm * ease(z, 1471.0, 1373.0) * (z > 640)
+
+    def inset(self, z):
+        """How far the middle of the arm goes in at each level."""
+        shoulder, elbow = self.woman.inset
+        return np.interp(z, [854, 1111, 1409], [0.0, elbow, shoulder])
+
+    def _trunk(self, p):
+        w = self.woman
+        z = np.clip(self.level(p[:, 2], "trunk"), 0, 1480)
+        c = np.interp(z, (640, 780), (87.0, 0.0))
+        s = self.side(np.maximum(z, self.level_range[0]))
+        x = np.abs(p[:, 0])
+        q = np.empty_like(p)
+        q[:, 0] = np.sign(p[:, 0]) * np.maximum(c + (x - c) * s, x * 0.6)
+        q[:, 1] = p[:, 1] * self.deep(z) + self.shift(z)
+        q[:, 2] = self.raised(p[:, 2], "trunk")
+        # The breasts rest on the ribs and grow only to the front.
+        aside, high, full, wide, above, below = w.bust
+        u = (np.abs(q[:, 0]) - aside) / wide
+        v = (z - high) / np.where(z > high, above, below)
+        r = np.minimum(np.hypot(u, v), 1.0)
+        form = np.cos(0.5 * np.pi * r) ** 1.25
+        q[:, 1] -= full * form * ease(q[:, 1], -20.0, -88.0)
+        return q
+
+    def _arm(self, p):
+        w = self.woman
+        z = self.level(p[:, 2], "arm")
+        x, y = (np.interp(z, AXIS[0], k) for k in AXIS[1:])
+        s = PchipInterpolator((790, 854, 1000, 1111, 1230, 1380), w.arm[::-1])(np.clip(z, 790, 1380))
+        q = np.empty_like(p)
+        hand = 1 - ease(z, 800, 850)
+        side = np.abs(p[:, 0])
+        q[:, 0] = x - self.inset(z) + (side - x) * s
+        q[:, 1] = y + (p[:, 1] - y) * s
+        up = self.raised(p[:, 2], "arm")
+        q[:, 2] = up + hand * (s - 1) * (z - 735)
+        # A hand grows smaller round the middle of its own palm.
+        q[:, 0] += hand * ((244 + (side - 244) * w.arm[-1]) - q[:, 0])
+        q[:, 1] += hand * ((-10 + (p[:, 1] + 10) * w.arm[-1]) - q[:, 1])
+        q[:, 0] *= np.sign(p[:, 0])
+        return q
+
+    def _head(self, p):
+        """Skull and face. The lips stay where they are, for the jaw."""
+        w = self.woman
+        skull, face, deep, high = w.head
+        c = np.array([0.0, -20.0, 1532.0 + self.h])
+        z = p[:, 2] - self.h
+        q = p.copy()
+        q += self.features(p - [0, 0, self.h])
+        d = q - c
+        t = ease(z, 1570, 1640)
+        q[:, 0] = d[:, 0] * (face + (skull - face) * t)
+        q[:, 1] = c[1] + d[:, 1] * deep
+        q[:, 2] = c[2] + d[:, 2] * high
+        # An eye is as large as that of a man. It only moves with its socket.
+        for s in (-1, 1):
+            e = np.array([s * EYE[0], EYE[1], EYE[2] + self.h])
+            to = c + (e - c) * [face, deep, high]
+            off = p - e
+            r = np.sqrt((off * off * [1 / 23.0**2, 1 / 26.0**2, 1 / 11.5**2]).sum(1))
+            k = ease(r, 1.45, 0.86)[:, None]
+            q += k * (to + off * w.eyes - q)
+        q[:, 2] += w.stature - self.h
+        return q
+
+    def lowered(self, q):
+        """The upper lid with its lashes, down over the eye."""
+        w = self.woman
+        c = np.array([0.0, -20.0, 1532.0])
+        e = c + (np.array(EYE) - c) * [w.head[1], w.head[2], w.head[3]] + [0, 0, w.stature]
+        x, z = (np.abs(q[:, 0]) - e[0]) / 17.0, (q[:, 2] - e[2]) / w.eyes
+        share = np.clip(1 - x * x, 0, 1) * ease(z, 0.5, 4.5) * ease(z, 17.0, 7.0) * ease(q[:, 1], -70.0, -80.0)
+        out = q.copy()
+        out[:, 2] -= w.lid * share
+        out[:, 1] -= 0.45 * w.lid * share * ease(z, 14.0, 6.0)
+        return out
+
+    def _neck(self, q, z):
+        """Shoulders that fall away from a slender neck. On a man the muscle
+        between the two fills the corner."""
+        fall, wide, deep = self.woman.neck
+        side = np.abs(q[:, 0])
+        drop = fall * ease(side, 42.0, 76.0) * ease(z, 1362.0, 1452.0)
+        here = ease(z, 1418.0, 1466.0) * ease(z, 1552.0, 1508.0)
+        # The chin and the jaw belong to the face.
+        here = here * (1 - ease(z, 1466.0, 1488.0) * ease(q[:, 1], -44.0, -70.0))
+        out = q.copy()
+        out[:, 0] -= np.sign(q[:, 0]) * wide * here * np.minimum(side, 62.0)
+        out[:, 1] -= deep * here * np.clip(q[:, 1] - 10.0, -65.0, 65.0)
+        out[:, 2] -= drop
+        return out
+
+    def __call__(self, p):
+        p = np.asarray(p, float)
+        head = ease(p[:, 2] - self.h, 1478.0, 1512.0)
+        # The jaw hangs lower than the neck begins.
+        front = ease(p[:, 1], -66.0, -94.0)
+        head = np.maximum(head, front * ease(p[:, 2] - self.h, 1452.0, 1482.0))
+        arm = self.limb(p)
+        q = self._trunk(p)
+        some = arm > 0
+        q[some] += arm[some, None] * (self._arm(p[some]) - q[some])
+        some = head > 0
+        q[some] += head[some, None] * (self._head(p[some]) - q[some])
+        return self._neck(q, self.level(p[:, 2], "trunk"))
+
+    def turn(self, p, n, along=False):
+        """Directions at the same places, of a surface or `along` a hair."""
+        step = 0.2
+        a, b, c = (self(p + k) - self(p - k) for k in np.eye(3) * step)
+        jac = np.stack((a, b, c), 1) / (2 * step)
+        if not along:
+            jac = np.cross(jac[:, [1, 2, 0]], jac[:, [2, 0, 1]])
+        out = np.einsum("ik,ikj->ij", n, jac)
+        return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
+
+
+# Middle of an eye on the man of middle height.
+EYE = (33.0, -92.0, 1601.0)
+
+
+def village(v):
+    return v[:, (0, 2, 1)] * [1, -1, 1]
+
+
+def studio(v):
+    return v[:, (0, 2, 1)] * [1, 1, -1]
+
+
+def body(path):
+    """Skin and the fitted lining of an export, in millimetres."""
+    parts = []
+    stature = struct.unpack("<4sIIf", path.open("rb").read(16))[3] * 1000
+    for layer, v, t in read(path):
+        if layer in (SKIN, 0):
+            parts.append(village(v[np.unique(t)][:, :3].astype(float)) * 1000)
+    return np.concatenate(parts), stature
+
+
+def strands(hairs):
+    """Hairs in the pairs and triangles of an export."""
+    rows, first, more = [], 0, []
+    for p, r, colour, rough in hairs:
+        n, m = p.shape[:2]
+        # A hair that ends early stays on its last point.
+        way = np.gradient(p, axis=1)
+        way /= np.maximum(np.linalg.norm(way, axis=2, keepdims=True), 1e-9)
+        for k in range(1, m):
+            still = np.linalg.norm(p[:, k] - p[:, k - 1], axis=1) < 1e-3
+            way[still, k] = way[still, k - 1]
+        v = np.zeros((n, m, 12), "<f4")
+        v[..., :3] = studio(p.reshape(-1, 3)).reshape(p.shape) * 0.001
+        v[..., 3] = 7
+        v[..., 4:7] = studio(way.reshape(-1, 3)).reshape(p.shape)
+        v[..., 7] = r * 0.001
+        v[..., 8:11] = colour
+        v[..., 11] = rough
+        moves = np.linalg.norm(np.diff(p, axis=1), axis=2) > 1e-3
+        rows.append(v.reshape(-1, 12))
+        at = first + np.arange(n * m).reshape(n, m)[:, :-1]
+        more.append(at[moves])
+        first += n * m
+    v = np.concatenate(rows).repeat(2, axis=0)
+    v[::2, 7] *= -1
+    k = np.concatenate(more).astype("<u4") * 2
+    t = (k[:, None] + np.array([0, 1, 2, 2, 1, 3], "<u4")).reshape(-1, 3)
+    return v, t
+
+
+def softer(q, t, was, now):
+    """Fat below the skin fills the hollows between tendons and muscles of
+    neck and shoulders."""
+    z = q[:, 2] - now
+    here = ease(z, 1300.0, 1360.0) * (1 - ease(z, 1452.0, 1485.0))
+    here = here * (np.abs(q[:, 0]) < 215)
+    i = np.flatnonzero(here > 0)
+    if not len(i):
+        return q
+    p = q[i]
+    near = cKDTree(p).query(p, k=48)[1]
+    s = p
+    for _ in range(3):
+        s = s[near].mean(1)
+    out = q.copy()
+    out[i] += 0.75 * here[i, None] * (s - p)
+    return out
+
+
+def complexion(colour, change):
+    """Less melanin and a clearer skin, in the densities of skin.py."""
+    mix = np.column_stack((MELANIN, BLOOD, np.ones(3)))
+    density = -np.log(np.clip(colour, 0.004, 1)) @ np.linalg.inv(mix).T
+    return np.exp(-(density + change) @ mix.T)
+
+
+def rested(q, now):
+    """No lines on the forehead, no bags below the eyes and no pits at the
+    corners of the mouth. Returns the points and how far each was smoothed."""
+    x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2] - now
+    front = ease(y, -30.0, -62.0)
+    here = np.maximum.reduce(
+        (
+            ease(z, 1609.0, 1619.0) * ease(z, 1702.0, 1680.0),
+            ease(x, 15.0, 9.0) * ease(z, 1592.0, 1602.0) * ease(z, 1640.0, 1620.0),
+            ease(z, 1590.0, 1585.0) * ease(z, 1541.0, 1552.0) * ease(x, 19.0, 26.0),
+            # Beside the corner, not in it, where the skin turns into the mouth.
+            0.95 * ease(np.hypot(x - 37.0, z - 1533.0), 9.5, 4.0) * ease(y, -88.0, -94.0),
+            0.7 * ease(np.hypot(x - 31.0, z - 1520.0), 16.0, 6.0),
+        )
+    )
+    here = here * front
+    i = np.flatnonzero(here > 0)
+    if not len(i):
+        return q, here
+    p = q[i]
+    # A few of the points are enough for a change this broad.
+    few = np.unique(np.round(p / 1.5), axis=0, return_index=True)[1]
+    s = p[few]
+    near = cKDTree(s).query(s, k=26)[1]
+    for _ in range(4):
+        s = s[near].mean(1)
+    away, k = cKDTree(p[few]).query(p, k=5)
+    w = 1 / (away * away + 0.05)
+    w /= w.sum(1, keepdims=True)
+    out = q.copy()
+    out[i] += here[i, None] * ((s - p[few])[k] * w[..., None]).sum(1)
+    return out, here
+
+
+def short_tail(q, t):
+    """The brows without their last hairs, which hang down beside the eye."""
+    hair = np.r_[0, np.cumsum(t[2::2, 0] != t[:-2:2, 2])]
+    outer = np.abs(q[t[::2, 0], 0])
+    low = np.full(hair.max() + 1, np.inf)
+    np.minimum.at(low, hair, outer)
+    return t[np.repeat(low[hair] < 47.5, 2)]
+
+
+def facing(q, t):
+    """Directions of the points of a surface that lie on each other."""
+    face = np.cross(q[t[:, 1]] - q[t[:, 0]], q[t[:, 2]] - q[t[:, 0]])
+    same = np.unique(np.round(q, 3), axis=0, return_inverse=True)[1].ravel()
+    n = np.stack([np.bincount(same[t].ravel(), np.repeat(k, 3), same.max() + 1) for k in face.T], 1)
+    return (n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12))[same]
+
+
+def make(source, woman, target):
+    """Write the export of a woman from that of a man."""
+    skin, stature = body(source)
+    shape = Shape(woman, skin, stature)
+    pages, roots = [], []
+    with source.open("rb") as raw:
+        raw.seek(-8 - SIDE * HEIGHT * 8, 2)
+        atlas = raw.read()
+    for layer, v, t in read(source):
+        p = village(v[:, :3].astype(float)) * 1000
+        way = village(v[:, 4:7].astype(float))
+        if layer == HAIR:
+            low, high = p[:, 2].min() - stature, p[:, 2].max() - stature
+            if high > 1660:
+                start = np.unique(t[::2, 0] // 2)
+                linked = np.zeros(len(v) // 2 + 2, bool)
+                linked[start + 1] = True
+                roots.append(p[2 * start[~linked[start]]])
+                continue
+            # Of the rest she keeps brows and lashes.
+            if low < 1585 or high > 1640:
+                continue
+        q, way = shape(p), shape.turn(p, way, along=layer == HAIR)
+        if layer in (HAIR, SKIN):
+            q = shape.lowered(q)
+        if layer == 0:
+            # The middle of each cap lies inside the body.
+            lining = q[:-5], way[:-5]
+            continue
+        v = v.copy()
+        if layer == HAIR and low > 1604:
+            # Her brows have the colour of the hair in its shade.
+            v[:, 8:11] = np.array(woman.hair) * 0.50
+            t = short_tail(q, t)
+        if layer == SKIN:
+            q = softer(q, t, shape.h, woman.stature)
+            q, rest = rested(q, woman.stature)
+            some = rest > 0
+            now = facing(q, t)[some]
+            now *= np.sign((now * way[some]).sum(1, keepdims=True))
+            way[some] += np.minimum(1.5 * rest[some, None], 1) * (now - way[some])
+            way[some] /= np.linalg.norm(way[some], axis=1, keepdims=True)
+            v[:, 8:11] = complexion(np.maximum(v[:, 8:11], 0.004), woman.skin)
+            used = np.unique(t)
+            hers = q[used], way[used], shape.limb(p[used])
+        v[:, :3] = studio(q) * 0.001
+        v[:, 4:7] = studio(way)
+        pages.append([layer, v, t])
+    points, normals = (np.concatenate(k) for k in zip(hers[:2], lining, strict=True))
+    arm = np.r_[hers[2], np.zeros(len(lining[0]))]
+    cloth, out, faces, hidden = cover.make(points, normals, arm, woman.stature)
+    for entry in pages:
+        if entry[0] == SKIN:
+            gone = np.zeros(len(entry[1]), bool)
+            gone[used] = hidden[: len(used)]
+            entry[2] = entry[2][~gone[entry[2]].all(1)]
+            # What is not drawn is not stored either.
+            entry[1][np.setdiff1d(np.arange(len(gone)), entry[2]), :12] = 0
+            left = np.unique(entry[2])
+            seen = np.r_[village(entry[1][left, :3]) * 1000, cloth], np.r_[village(entry[1][left, 4:7]), out]
+    fine = plaits.grow(shape(np.concatenate(roots)), *seen, np.array(woman.hair), brow=1622.0 + woman.stature)
+    pages.append([HAIR, *strands(fine)])
+    pages.insert(0, [0, cover.page(cloth, out), faces])
+    with target.open("xb") as file:
+        file.write(struct.pack("<4sIIf", b"HGE2", woman.seed, len(pages), woman.stature / 1000))
+        for layer, v, t in pages:
+            charted = v.shape[1] == 14
+            file.write(struct.pack("<4I", layer, len(v), t.size, 2 * charted))
+            v[:, :12].astype("<f4").tofile(file)
+            t.astype("<u4").tofile(file)
+            if charted:
+                v[:, 12:].astype("<f4").tofile(file)
+        file.write(atlas)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("source", type=Path, help="HGE2 export of a man")
+    p.add_argument("who", choices=WOMEN)
+    p.add_argument("target", type=Path)
+    args = p.parse_args()
+    make(args.source, WOMEN[args.who], args.target)
+    print(args.target, args.target.stat().st_size)
+
+
+if __name__ == "__main__":
+    main()

@@ -40,6 +40,10 @@ pub enum Blow {
     Coal,
     /// The foot of a staff on trodden earth.
     Staff,
+    /// A hoof on stone, or on earth.
+    Hoof {
+        hard: bool,
+    },
     /// A hand against a shut door, which shakes in its frame.
     Door,
     /// A fist that meets somebody.
@@ -200,6 +204,33 @@ const THUDS: Sort = Sort {
     bright: [0.012, 0.0030],
     dull: [0.13, 0.018],
     over: 0.25,
+    ..SHORT
+};
+/// Two hundred kilograms on horn and trodden earth or turf, and the same on
+/// stone, where the hollow of the hoof sounds too. C
+const TREADS: Sort = Sort {
+    notes: [
+        [68., 0.30, 0.040],
+        [127., 0.16, 0.024],
+        [286., 0.04, 0.012],
+        NONE,
+    ],
+    bright: [0.035, 0.0060],
+    dull: [0.52, 0.026],
+    begins: 0.002,
+    over: 0.3,
+    ..SHORT
+};
+const CLOPS: Sort = Sort {
+    notes: [
+        [640., 0.15, 0.022],
+        [1130., 0.10, 0.013],
+        [2050., 0.04, 0.007],
+        [118., 0.16, 0.026],
+    ],
+    bright: [0.24, 0.0026],
+    dull: [0.42, 0.015],
+    over: 0.3,
     ..SHORT
 };
 /// Flesh over bone gives a little and hardly sounds, with a short slap of
@@ -379,6 +410,8 @@ impl Voice {
             Blow::Quench => (&HISSES, 1),
             Blow::Coal => (&RATTLES, 1),
             Blow::Staff => (&THUDS, 1),
+            Blow::Hoof { hard: false } => (&TREADS, 1),
+            Blow::Hoof { hard: true } => (&CLOPS, 1),
             Blow::Door => (&SHAKES, 1),
             Blow::Fist => (&PUNCH, 1),
             Blow::Draw => (&SLIDES, 1),

@@ -9,7 +9,7 @@ use super::{
 use crate::{
     footing::Footing,
     gpu::{Buffer, Gpu, Usage},
-    people::{Actor, Frame, JOINTS, Piece, Rigid, Wear, Weights, cloth, under, weights},
+    people::{Actor, Frame, JOINTS, Piece, Press, Rigid, Wear, Weights, cloth, under, weights},
     scene::Scene,
 };
 use anyhow::{Context, Result};
@@ -469,8 +469,8 @@ impl Skinner {
                 rows[usize::from(*row)] = joint.dual();
             }
         }
-        self.seat = frame.press.map_or(0, |press| {
-            rows.extend(press.rows());
+        self.seat = frame.press.and_then(Press::rows).map_or(0, |seat| {
+            rows.extend(seat);
             rows.len() as u32 - 2
         });
         self.palette.write_prefix(rows)?;

@@ -148,7 +148,7 @@ impl Swim {
             cloth: man.drags(),
             skill: man.skills.grown(Skill::Swimming),
             vigour: man.body.vigour(),
-            deepest: if now.parish.mounted || now.parish.rope.is_some() {
+            deepest: if now.parish.mounted.is_some() || now.parish.rope.is_some() {
                 HORSE
             } else if armed || now.loaded() || pack::full(now.parish).is_some() {
                 HANDS_FULL

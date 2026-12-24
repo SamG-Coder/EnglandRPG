@@ -75,6 +75,7 @@ impl Pool {
             laden: self.living.is_laden(),
             way: None,
             tether: None,
+            carried: None,
         };
         let shown = self.bout.advance(dt, self.view, Lead::Player, world);
         assert!(!shown.cut || shown.control.eye == self.view.eye);

@@ -44,6 +44,15 @@ pub(super) struct Tether {
     pub most: f32,
 }
 
+/// Something has him on its back or sets him down beside it: where his eyes
+/// would be if he stood there, and which way he is turned, in radians from
+/// the south to the left of it.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Carried {
+    pub eye: Vec3,
+    pub yaw: f32,
+}
+
 pub(super) struct Player {
     walk: Arc<Walk>,
     gait: Locomotion,
@@ -257,6 +266,20 @@ impl Player {
         self.eye = eye;
         self.gait
             .rises(&self.walk, feet(eye), yaw, |p| floor.ground_height(p));
+    }
+
+    /// He is there without a step of his own.
+    pub fn carried(&mut self, at: Carried, floor: &Footing) {
+        self.stop();
+        self.eye = at.eye;
+        let ground = |p| floor.ground_height(p);
+        self.gait.carried(&self.walk, feet(at.eye), at.yaw, ground);
+    }
+
+    /// How far he is up on a horse, from nothing to one. The lens goes back so
+    /// that both of them are in the picture.
+    pub fn rides(&mut self, share: f32) {
+        self.camera.rides = share;
     }
 
     pub fn walk(

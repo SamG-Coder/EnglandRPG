@@ -6,7 +6,7 @@
 //! one can look in, his trunk and his arms draw in a little. All of one place
 //! goes the same way, so that nothing tears. Near his wrists they stay as they
 //! are, for a sleeve slides back from there.
-use super::{Region, Walk, joint, weights, work::part};
+use super::{Region, Walk, binding::Weights, joint, weights, work::part};
 use glam::{IVec3, Vec3};
 
 /// Cells of the bind pose, in metres.
@@ -38,6 +38,12 @@ const DEEP: [u8; 2] = [14, 7];
 const HIPS: [f32; 2] = [0.935, 0.84];
 const HAND: [f32; 2] = [0.20, 0.10];
 const NECK: [f32; 2] = [0.13, 0.09];
+/// The hem of a skirt that hides everything lies lower than this, and it does
+/// so up to this height.
+const ANKLES: f32 = 0.30;
+const BREAST: f32 = 1.15;
+/// So far to either side one can look in through the slit.
+const SLIT: f32 = 0.035;
 /// How much of the way to the bones is free for it.
 const ROOM: f32 = 0.6;
 /// How often neighbours level out what they do.
@@ -255,6 +261,41 @@ pub(super) fn neck(walk: &Walk) -> Vec3 {
     Vec3::new(0., shoulder.y, shoulder.z + NECK[1])
 }
 
+/// The part of these three weights that such joints have.
+fn share(moves: &Weights, own: impl Fn(usize) -> bool) -> f32 {
+    let [a, b] = moves.weight.map(|w| f32::from(w) / 65535.);
+    (moves.joint.into_iter().zip([a, b, 1. - a - b]))
+        .filter(|(k, _)| own(usize::from(*k)))
+        .map(|(_, w)| w)
+        .sum()
+}
+
+fn arm(p: Vec3, moves: &Weights) -> f32 {
+    let limb = joint::limb(usize::from(p.x > 0.));
+    share(moves, |k| {
+        (limb + joint::ARM..=limb + joint::HAND).contains(&k)
+    })
+}
+
+/// Nobody looks up below a skirt that reaches the ankles, however long her
+/// steps are. Of what she wears under it only the sleeves show, and what lies
+/// above the breast. Behind the slit at her neck it has to stay, and of the
+/// others nothing is said here.
+pub(crate) fn skirted(points: &[Place], upper: &[Vec<Place>], walk: &Walk) -> Vec<Option<bool>> {
+    let hem = upper
+        .iter()
+        .flatten()
+        .map(|[p, _]| p.z)
+        .fold(f32::MAX, f32::min);
+    let breast = BREAST + 0.75 * walk.stature;
+    let below = |[p, _]: &Place| {
+        let slit = p.x.abs() < SLIT && p.y < 0. && p.z >= breast;
+        let under = p.z < breast && arm(*p, &weights(*p, walk, Region::Body, None)) <= 0.5;
+        (hem < ANKLES && (slit || under)).then_some(under)
+    };
+    points.iter().map(below).collect()
+}
+
 /// Which of these points of his skin or of a garment lie so deep under all the
 /// `upper` ones that nobody sees them there.
 pub(crate) fn deep(points: &[Place], upper: &[Vec<Place>], cloth: bool, walk: &Walk) -> Vec<bool> {
@@ -263,18 +304,9 @@ pub(crate) fn deep(points: &[Place], upper: &[Vec<Place>], cloth: bool, walk: &W
     let Covered { own, far, .. } = Covered::new(points, upper, cloth, most);
     let ([.., wrist], neck) = (walk.right_arm(), neck(walk));
     let hidden = |[p, _]: &Place| {
-        let limb = joint::limb(usize::from(p.x > 0.));
         let moves = weights(*p, walk, Region::Body, None);
-        let [a, b] = moves.weight.map(|w| f32::from(w) / 65535.);
-        let share = |own: &dyn Fn(usize) -> bool| -> f32 {
-            (moves.joint.into_iter().zip([a, b, 1. - a - b]))
-                .filter(|(k, _)| own(usize::from(*k)))
-                .map(|(_, w)| w)
-                .sum()
-        };
-        let arm = share(&|k| (limb + joint::ARM..=limb + joint::HAND).contains(&k));
-        let head = share(&|k| k == joint::NECK || joint::FACE.contains(&k));
-        let above = if arm > 0.5 {
+        let head = share(&moves, |k| k == joint::NECK || joint::FACE.contains(&k));
+        let above = if arm(*p, &moves) > 0.5 {
             wrist.z + hand
         } else {
             hips + 0.69 * walk.stature
@@ -398,6 +430,29 @@ mod tests {
         // Only one of the garments that he may wear covers it.
         let none = super::ways(&own, &[upper, vec![]], true, &walk);
         assert!(none.iter().all(|way| *way == Vec3::ZERO));
+    }
+
+    #[test]
+    fn only_a_skirt_to_the_ankles_hides_what_is_below_it() {
+        let walk = crate::people::tests::level(-0.09);
+        let [shoulder, _, wrist] = walk.right_arm();
+        let own = [
+            Vec3::new(0.05, -0.12, 0.45),
+            Vec3::new(0.08, 0.10, 0.95),
+            // The neck and the cuff of a smock.
+            Vec3::new(0.05, -0.05, shoulder.z),
+            wrist,
+            // Behind the slit.
+            Vec3::new(0.01, -0.09, shoulder.z - 0.11),
+        ]
+        .map(|p| [p, Vec3::Y]);
+        let skirt = |hem: f32| vec![vec![[Vec3::new(0.1, 0.1, hem), Vec3::Y]]];
+        let hidden = |hem| skirted(&own, &skirt(hem), &walk);
+        assert_eq!(
+            hidden(0.09),
+            [Some(true), Some(true), None, None, Some(false)]
+        );
+        assert_eq!(hidden(0.50), [None; 5]);
     }
 
     #[test]

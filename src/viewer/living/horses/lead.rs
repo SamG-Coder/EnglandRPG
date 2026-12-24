@@ -109,6 +109,12 @@ impl Lead {
         self.out.retain(|(_, left)| *left > 0.);
     }
 
+    /// His hand leaves the rope. Returns whether he still has it.
+    pub fn slips(&mut self, dt: f32) -> bool {
+        self.grasp -= 2. * dt / GRASPS;
+        self.grasp > 0.
+    }
+
     /// What the man covers in a second, unless he stands.
     pub fn goes(&self) -> Vec2 {
         if self.speed > STILL {

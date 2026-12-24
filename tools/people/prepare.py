@@ -8,9 +8,11 @@ import struct
 import tempfile
 from pathlib import Path
 
+import cover
 import numpy as np
 import review
 import skin as living
+import woman
 from exterior import SKIN, detail_map, exterior, read, village
 from mesh import write_item
 from rig.plant import Plant
@@ -37,36 +39,46 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False, wear=(), age=A
             fitted_skin = v[np.unique(t)]
             skin = fitted_skin[:, :3]
         if layer == 0:
-            liner = v
+            liner, faces = v, t
     if skin is None or liner is None:
         raise ValueError("Missing skin or fitted lining")
     if not math.isfinite(yaw) or not np.isfinite(centre).all():
         raise ValueError("Invalid position or yaw")
-    if wear and (not walk or len(liner) != braies.TOP + 5):
+    who = woman.known(seed)
+    if (who is not None) != (liner[0, 3] == cover.TAG):
+        raise ValueError("The cover belongs to a woman")
+    if who and not walk:
+        raise ValueError("A woman is always fitted dressed and with --walk")
+    if who and not dress.gown(wear):
+        raise ValueError("Choose a kirtle")
+    if wear and (not walk or not who and len(liner) != braies.TOP + 5):
         raise ValueError("A simulated wardrobe requires --walk and the short fitting")
     sole = village(skin)
     sole = sole[sole[:, 2] < sole[:, 2].min() + 0.025]
     origin, gaps = contact(scene, sole, centre, yaw)
     ground = Plant.solve(scene, origin, yaw, skin)
     spread = dress.spread(wear)
-    pose = None if bind else Stance(delta * 1000.0, splay=Stance.splay + spread, support=ground)
+    inset = who.inset if who else (0.0, 0.0)
+    pose = None if bind else Stance(delta * 1000.0, splay=Stance.splay + spread, support=ground, inset=inset)
     # Prepare the short garment directly on the opaque lining. The longer
     # Studio cover remains available as a separate, protected fitting mode.
     name = f"english-{seed}"
     years = float(np.clip((age - AGES[0]) / (AGES[1] - AGES[0]), 0, 1))
-    paint = living.repaint(path, years)
+    paint = living.repaint(path, years, who.clear if who else 0.0)
     body = write_item(folder, "body", name, exterior(path, stance=pose, paint=paint))
     detail_map(paint.texels, folder / (name + ".maps"))
     body["surface"] = True
     items = [body]
-    if len(liner) == braies.TOP + 5:
+    if who:
+        items.append(cover.item(folder, liner, faces, pose))
+    elif len(liner) == braies.TOP + 5:
         items.append(braies.make(folder, liner, dynamic=walk))
     resident = dict(version=1, origin=origin, yaw=yaw, items=items)
     if walk:
         if pose is None:
             raise ValueError("A walk requires a fitted stance")
         planted = village(pose.apply(fitted_skin)[:, :3]).astype(float)
-        footwear = dress.fit(folder, items, planted * 1000.0, delta * 1000.0, wear)
+        footwear = dress.fit(folder, items, planted * 1000.0, delta * 1000.0, wear, inset)
         if wear:
             coverage.fit(folder, items)
         sole_z = -0.011
@@ -77,6 +89,8 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False, wear=(), age=A
         resident["motion"] = schedule(scene, origin, yaw, planted, delta, sole_z=sole_z)
         if spread:
             resident["motion"]["spread"] = math.radians(spread)
+        if who:
+            resident["motion"]["inset"] = [0.001 * k for k in inset]
         review.walking(folder, resident, delta)
     review.write(folder, resident, delta)
     (folder / "resident.json").write_text(json.dumps(resident, indent=2) + "\n")

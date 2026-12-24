@@ -614,6 +614,8 @@ pub(super) struct Pace {
     /// share of his weight.
     pub thrust: Vec2,
     pub nature: Nature,
+    /// How much more often than a man he, or she, sets a foot down, less one.
+    pub quick: f32,
     velocity: Vec2,
     /// Radians a second that he turns.
     turning: f32,
@@ -748,7 +750,7 @@ impl Pace {
         }
         let cadence = self.either(
             // Quick short steps take him round.
-            (free.rate * (1. + 0.035 * self.nature.bias(CADENCE, 0)))
+            (free.rate * (1. + 0.035 * self.nature.bias(CADENCE, 0)) * (1. + self.quick))
                 .max(0.55 * self.turning.abs()),
             (1.55 + 0.53 * speed - 0.185 * (speed - 2.).max(0.)) * (1. + 0.68 * grade),
         );

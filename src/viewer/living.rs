@@ -4,7 +4,8 @@
 //! docs/production/systems.md says what each of them has to do.
 use super::{
     bout::Bout,
-    player::{Tether, Way},
+    input::Reins,
+    player::{Carried, Tether, Way},
     *,
 };
 use crate::{
@@ -225,7 +226,7 @@ impl Bound {
             Self::Load
         } else if now.parish.man.shoulder.is_some() {
             Self::Shoulder
-        } else if now.parish.mounted {
+        } else if now.parish.mounted.is_some() {
             Self::Saddle
         } else if now.parish.rope.is_some() {
             Self::Rope
@@ -720,6 +721,12 @@ impl Living {
             now.say(why);
             return Ok(true);
         }
+        let sits = self.systems.horses.holds_up();
+        let other = matches!(k, K::KeyI | K::KeyL | K::KeyT | K::KeyZ);
+        if let Some(why) = sits.filter(|_| other) {
+            now.say(why);
+            return Ok(true);
+        }
         for (_, system) in self.systems.all_mut() {
             if system.press(k, &mut now)? {
                 return Ok(true);
@@ -748,6 +755,9 @@ impl Living {
         self.systems.fight.kept = kept;
         for (_, system) in self.systems.all_mut() {
             system.advance(&mut now, frames)?;
+        }
+        if let Some(bout) = now.bout.as_ref().filter(|_| self.systems.horses.up() > 0.) {
+            self.systems.hands.astride(bout);
         }
         let brings = [self.systems.doom.brings(), self.systems.watching.brings()];
         for (who, place) in brings.into_iter().flatten() {
@@ -850,7 +860,9 @@ impl Living {
         let watch = self.systems.watching.heard(ears);
         let wood = self.systems.wood.heard(ears);
         let swims = self.systems.swim.heard(ears);
-        let strike = doom.1.or(work.1).or(watch).or(fight.1).or(wood).or(swims);
+        let hoof = self.systems.horses.heard(ears);
+        let strike = doom.1.or(work.1).or(watch).or(fight.1).or(wood);
+        let strike = strike.or(swims).or(hoof);
         (swish.unwrap_or_default(), strike)
     }
 
@@ -861,6 +873,26 @@ impl Living {
 
     pub fn keeps_him(&self) -> bool {
         self.systems.all().any(|(_, s)| s.keeps_him())
+    }
+
+    /// The horse below him goes on by one picture, before he does. Returns
+    /// where she has him then.
+    pub fn rides(
+        &mut self,
+        dt: f32,
+        reins: Reins,
+        eye: Vec3,
+        floor: &mut Footing,
+    ) -> Option<Carried> {
+        let Self {
+            parish, systems, ..
+        } = self;
+        (systems.horses).rides(parish, (dt, reins), eye, floor)
+    }
+
+    /// How far up on a horse he is, from nothing to one.
+    pub fn up(&self) -> f32 {
+        self.systems.horses.up()
     }
 
     /// The rope that he has in his hand.
@@ -878,14 +910,14 @@ impl Living {
         let it = &self.systems;
         let own = it.torch.way().or(it.rest.way()).or(it.labour.way());
         let own = own.or(it.wood.way()).or(it.watching.way());
-        own.or(it.herbs.way())
+        own.or(it.herbs.way()).or(it.horses.way())
     }
 
     /// How far his body is from where he would stand. The lens goes with it.
     pub fn aside(&self) -> Vec3 {
         let it = &self.systems;
         let work = it.labour.aside() + it.wood.aside() + it.herbs.aside();
-        it.rest.aside() + work + it.doom.aside()
+        it.rest.aside() + work + it.doom.aside() + it.horses.aside()
     }
 
     /// What X does now, for the foot of the picture.
@@ -936,6 +968,7 @@ impl Living {
         self.parish.man.drawn = false;
         self.parish.fight = Default::default();
         (self.parish.fell, self.parish.stood) = (None, None);
+        self.parish.mounted = None;
         self.passage = None;
         self.wakes = FIRST;
     }

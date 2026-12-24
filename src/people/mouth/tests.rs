@@ -222,6 +222,28 @@ fn a_hair_of_the_moustache_stays_whole() {
 }
 
 #[test]
+fn a_plait_goes_past_the_jaw_and_does_not_follow_it() {
+    let mut walk = level(0.);
+    walk.mouth = read(&face(0.), &walk).map(|(mouth, _)| mouth);
+    // From behind the ear over the jaw to the breast.
+    let points: Vec<_> = (0..40)
+        .map(|k| Vec3::new(0.06, 0.02 - 0.003 * k as f32, 1.56 - 0.008 * k as f32))
+        .collect();
+    let triangles: Vec<_> = (0..38).flat_map(|k| [k, k + 1, k + 2]).collect();
+    let own = strands(&walk, 0..40, &triangles, |k| points[k as usize]);
+    assert!(!own.is_empty());
+    for (k, w) in own {
+        assert!(!w.joint.contains(&(JAW as u8)), "{k}");
+        assert!(points[k as usize].z > 1.45);
+    }
+    assert!(
+        points
+            .iter()
+            .any(|p| throat(*p, &walk).joint[0] == CHEST as u8)
+    );
+}
+
+#[test]
 fn a_skin_without_lips_keeps_its_usual_weights() {
     let walk = level(0.);
     let mut f = face(0.);

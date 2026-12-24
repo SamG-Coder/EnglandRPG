@@ -144,6 +144,39 @@ python tools/people/belt.py out/people/first out/people/first-belted
 python tools/combat/anatomy.py $raw out/people/first-belted/resident.json
 ```
 
+### A woman
+
+```powershell
+python tools/people/woman.py MAN.hge ellen out/women/ellen.hge
+python tools/people/prepare.py out/women/ellen.hge out/women/ellen --walk --wear boots madder-kirtle
+```
+
+`woman.py` changes the export of a man into that of the woman whose numbers
+stand in its table. `cover.py` puts linen in the place of her skin from below
+the neck to the knee, and `plaits.py` grows her hair. A woman is always fitted
+in smock and kirtle, and the files hold no skin below the linen. `cover.py`
+needs scikit-image. Where the numbers come from stands in
+[The women](../../docs/engineering/people/women.md).
+
+### A nobleman and other ranks
+
+What men of rank wore stands in [Dress and rank](../../docs/history/ranks.md).
+`cotehardie` is a short padded coat of figured silk with gilt buttons down the
+front and along the forearms. `parted-hose`, `pointed-shoes`, `hip-belt` with a
+dagger, `dagged-hood` and a `mantle` lined with fur go with it. The last three
+need the coat. Gilt and silk are told apart from wool by how much a point
+reflects, see `shaders/fabric.glsl`, so buttons and plaques belong to the same
+item as the cloth or leather that carries them.
+
+`attire.py` gives a finished man other clothes. His body is linked and not
+copied, so several men can share one on the drive. He keeps the stance of the
+first fitting, which therefore needs a coat of the same width and shoes.
+
+```powershell
+python tools/people/prepare.py $export out/people/base --walk --age 28 --wear hose boots cotehardie
+python tools/people/attire.py out/people/base out/people/noble --wear parted-hose pointed-shoes cotehardie hip-belt dagged-hood mantle
+```
+
 ### New shirts for a finished man
 
 ```powershell
@@ -397,6 +430,7 @@ cargo test --release --locked sample_sewn_panels -- --ignored --nocapture
 * His scalp, beard and brows keep 10,000 strands with six pieces from near by and 3,600 with five from afar, each wider by as much as it stands for. The down on the body goes.
 * The rims of his lids, the white and the iris stay, and from near by the clear front of the eye as well. Without them the eyes look dark.
 * A coat is drawn in under its girdle, which the solver does for the full model. Every corner of a shirt or a coat carries the share that belongs to a sleeve (`"binding": "sewn"`), so that the skirt beside the hand hangs from the hips.
+* A mantle hangs from the shoulders without the single hairs of its fur. The left arm below it is left out, because nothing would keep it from coming through.
 * He neither blinks nor chews, and he has no wounds.
 
 [How many of them fit](../../docs/production/more-people.md#how-many-fit) into one picture.

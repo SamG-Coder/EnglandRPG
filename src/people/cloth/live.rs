@@ -4,9 +4,10 @@
 use super::{
     Air, Frame, Garment, Quat, RATE, Rigid, Sample, Simulation, Vec2, Vec3,
     hung::{BEGIN, Ground, SETTLE},
+    saddle::Saddle,
     solve_panels,
 };
-use crate::people::{JOINTS, skeleton::carrier};
+use crate::people::{JOINTS, Press, skeleton::carrier};
 
 /// Hanging cloth meets the skin afresh at least once in so many steps.
 const STRIDE: usize = 3;
@@ -31,6 +32,14 @@ impl Rigid {
             rotation: turn(2. * t * half),
             offset: slide * t + across * ((t * half).sin() / size),
         }
+    }
+}
+
+/// The saddle below him.
+pub(super) fn saddle(frame: &Frame) -> Option<Saddle> {
+    match frame.press {
+        Some(Press::Saddle(it)) => Some(it),
+        _ => None,
     }
 }
 
@@ -122,6 +131,12 @@ impl Simulation {
                 offset: basis.rotation * a.offset,
             });
             let way = Way::new(&from, &frame.joints);
+            let turned = Rigid {
+                offset: Vec3::ZERO,
+                ..basis
+            };
+            let saddle = saddle(frame);
+            let past = self::saddle(last).map_or(saddle, |it| Some(it.seen(turned)));
             for i in 1..steps {
                 let t = i as f32 / steps as f32;
                 self.substeps.push(Frame {
@@ -129,7 +144,9 @@ impl Simulation {
                     joints: way.at(t),
                     time: last.time + t * (frame.time - last.time),
                     facing: None,
-                    press: None,
+                    press: saddle
+                        .zip(past)
+                        .map(|(now, was)| Press::Saddle(was.between(now, t))),
                     bath: None,
                 });
             }

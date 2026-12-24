@@ -2,7 +2,7 @@
 //! belt holds it in one place and its weight lets it hang. It swings with his
 //! steps until it meets his leg. As long as the blade is in it, both lie the
 //! same way.
-use super::{Fighter, Footing, Frame, Rigid, Vec3};
+use super::{Duel, Fighter, Footing, Frame, Moment, Rigid, Vec3};
 use crate::{
     people::{Actor, Walk, joint::WAIST, sword::nearest},
     scene::Scene,
@@ -41,6 +41,11 @@ const DEEP: f32 = 0.65;
 const THICK: f32 = 0.011;
 pub(super) const CHAPE: f32 = 0.012;
 const LOOP: f32 = 0.034;
+/// Somebody who sits on a horse pushes it so far back round his waist, in
+/// radians, where his arms do not meet the hilt.
+const SLIDES: f32 = 0.75;
+/// How fast it gives way there to the leg that he lifts, per second.
+const GIVES: f32 = 9.;
 /// He was set down somewhere else if the belt has moved so far in one step.
 /// Nobody starts or stops faster than this, in metres a second for a second.
 const JUMP: f32 = 0.3;
@@ -118,6 +123,8 @@ pub(super) struct Hang {
     /// The place at the belt, the way and the edge as his hand or the blade
     /// has them now.
     lies: [Vec3; 3],
+    /// How far his leg pushes it outwards while he gets on a horse or off.
+    pushed: f32,
 }
 
 impl Hang {
@@ -128,6 +135,11 @@ impl Hang {
         self.way = resting(waist, frame, hangs(from.z, self.long(sword)));
         (self.rate, self.speed) = (Vec3::ZERO, None);
         self.fix(waist, from);
+    }
+
+    /// Something else has moved him, so it is at rest after the next step.
+    fn stills(&mut self) {
+        self.belt = Vec3::INFINITY;
     }
 
     /// Where on him the belt has it now.
@@ -221,6 +233,79 @@ fn clear(walk: &Walk, frame: &Frame, belt: Vec3, mut way: Vec3, long: f32) -> Ve
         }
     }
     way
+}
+
+/// It stays outside his left leg when he lifts that into the stirrup. This is
+/// how far it has to go to the left for that, and no further.
+fn outside(walk: &Walk, frame: &Frame, belt: Vec3, way: Vec3, long: f32) -> f32 {
+    const STEP: f32 = 0.1;
+    let joints = std::array::from_fn(|i| frame.joint(i));
+    let legs = &walk.obstacles(&joints)[2..4];
+    let left = frame.joint(WAIST).rotation * Vec3::X;
+    let free = |far: f32| {
+        let end = belt + long * (way + far * left).normalize();
+        legs.iter().all(|rod| {
+            let [own, his] = nearest([belt, end], rod.ends);
+            own.distance(his) >= rod.radius + THICK || own.distance(belt) <= 0.05
+        })
+    };
+    let all = (0..20).map(|i| i as f32 * STEP);
+    let Some(mut near) = all.rev().find(|far| !free(*far)) else {
+        return 0.;
+    };
+    let mut far = near + STEP;
+    for _ in 0..6 {
+        let half = 0.5 * (near + far);
+        *(if free(half) { &mut far } else { &mut near }) = half;
+    }
+    far
+}
+
+impl Duel {
+    /// A horse has the player on its back or sets him down. That does not
+    /// swing what is at his side.
+    pub(crate) fn carried(&mut self) {
+        if let Some(hang) = &mut self.fighters[0].hang {
+            hang.stills();
+        }
+    }
+
+    /// Where on him the belt has what lies like this, as his waist sees both.
+    pub(crate) fn belt_of(sheath: Rigid) -> Vec3 {
+        sheath.point(HANDLE * Vec3::Z)
+    }
+
+    /// The player sits on a horse in this pose. What is at his side hangs this
+    /// way, as far as the share says, and as he stood otherwise.
+    pub(crate) fn astride(
+        &mut self,
+        shown: &mut Moment,
+        frame: &Frame,
+        (way, share): (Vec3, f32),
+        dt: f32,
+    ) {
+        let girt = self.girt();
+        let man = &mut self.fighters[0];
+        let Some(hang) = man.hang.as_mut().filter(|_| share > 0.) else {
+            return;
+        };
+        let waist = frame.joint(WAIST);
+        let stood = waist.then(shown.sheath);
+        let belt = waist.undo().point(stood.point(HANDLE * Vec3::Z));
+        let belt = waist.point(Quat::from_rotation_z(SLIDES * share) * belt);
+        // Its weight keeps it down however far he leans.
+        let way = hang.way.lerp(way, share).normalize();
+        let long = hang.long((man.sword.make.steel[1], girt));
+        let far = outside(&man.walk, frame, belt, way, long);
+        hang.pushed += (far - hang.pushed) * (1. - (-GIVES * dt).exp());
+        let left = waist.rotation * Vec3::X;
+        let way = (way + hang.pushed * left).normalize();
+        let place = through(belt, way, stood.rotation * Vec3::X);
+        shown.sheath = waist.undo().then(place);
+        if girt {
+            shown.swords[0] = place;
+        }
+    }
 }
 
 impl Fighter {
