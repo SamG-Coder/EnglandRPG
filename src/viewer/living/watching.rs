@@ -492,7 +492,7 @@ impl Watching {
         let ahead = now.view.forward.truncate().normalize_or_zero();
         let before = to_him.length() < NEAR && to_him.dot(ahead) > 0.6 * to_him.length();
         let due = !out && now.parish.next_task().is_some() || out && self.away;
-        if self.there && before && due {
+        if self.there && before && due && now.parish.asked.is_none() {
             let (id, line) = if out {
                 (RETURN, "Give back the lantern and the staff")
             } else {

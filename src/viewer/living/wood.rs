@@ -742,7 +742,8 @@ impl System for Wood {
             id,
         };
         if let Some(job) = &self.job {
-            let cuts = matches!(&job.does, Does::Cuts(it) if !it.leaves);
+            let asked = now.parish.asked.is_some();
+            let cuts = matches!(&job.does, Does::Cuts(it) if !it.leaves) && !asked;
             return cuts
                 .then(|| here("Hold to cut", WORK))
                 .into_iter()

@@ -389,7 +389,8 @@ impl System for Labour {
                 line,
                 id: WORK,
             };
-            let on = at.approach.is_none() && !at.leaves;
+            let asked = now.parish.asked.is_some();
+            let on = at.approach.is_none() && !at.leaves && !asked;
             return if on { vec![offer] } else { vec![] };
         }
         let near = |(id, post): (usize, Post)| {

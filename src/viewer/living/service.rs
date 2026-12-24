@@ -210,7 +210,8 @@ impl System for Service {
     }
 
     fn offers(&self, now: &Now) -> Vec<Offer> {
-        let Some(calling) = Self::offered(now).filter(|_| now.at_peace()) else {
+        let free = now.at_peace() && now.parish.asked.is_none();
+        let Some(calling) = Self::offered(now).filter(|_| free) else {
             return vec![];
         };
         // Wherever he looks.

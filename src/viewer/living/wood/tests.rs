@@ -2,7 +2,7 @@
 use super::*;
 use crate::{
     menu::Shelf,
-    parish::{Date, Moment, Skill, Thing, money::written},
+    parish::{Asked, Date, Moment, Skill, Thing, Wants, money::written},
     people::{joint, stroke::search::bends},
     viewer::{input, living::folk::tests::Stage},
 };
@@ -155,6 +155,46 @@ fn hold_down(it: &mut Stage, down: bool) {
 
 fn cut(it: &Stage) -> usize {
     it.living.parish.stool(&wood::stools()[0].id).cut
+}
+
+#[test]
+fn whoever_asks_him_at_the_hazel_gets_his_answer_before_the_work() {
+    let mut it = stage(9.);
+    let stool = wood(&it).spots[0].stool.offset;
+    let [at, front] = wood(&it).spots[0].stand(0);
+    it.moves(at - 0.8 * front);
+    it.living.parish.man.carry(Thing::new("hatchet"));
+    does(&mut it, stool + 0.6 * Vec3::Z, "Cut the rods");
+    let begun = |it: &Stage| it.living.hint().starts_with("X   Hold to cut");
+    Watch::default().sees(&mut it, 60., begun);
+    // Alan stands beside him, and has seen something of his with him.
+    let beside = 1.5 * front.perp();
+    (it.living.systems.folk).bring("alan", [at + beside, -beside]);
+    it.draw(1. / 60.);
+    let parish = &mut it.living.parish;
+    let stone = Thing {
+        whose: Some("alan".into()),
+        ..Thing::new("whetstone")
+    };
+    parish.lay(stone, [0.; 3], 0.);
+    parish.take(parish.lying.len() - 1).unwrap();
+    assert!(parish.man.put_away());
+    let deed = parish.deeds.len() - 1;
+    assert!(parish.finds(deed, "alan", at));
+    parish.asked = Some(Asked {
+        who: "alan".into(),
+        deed,
+        wants: Wants::Back,
+    });
+    for _ in 0..120 {
+        it.draw(1. / 60.);
+        assert!(!begun(&it) && it.living.parish.asked.is_some());
+    }
+    assert!(it.living.hint().starts_with("X   Give it back"));
+    // The rods are still there afterwards.
+    assert!(it.press(K::KeyX) && it.living.parish.asked.is_none());
+    it.draw(1. / 60.);
+    assert!(begun(&it), "{}", it.living.hint());
 }
 
 #[test]
