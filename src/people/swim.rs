@@ -471,17 +471,31 @@ impl Walk {
         }
         let clear = CLEARS * ramp(0., 0.18, share) * (1. - ramp(0.5, 0.85, share));
         if clear > 0. {
-            [0, 1].map(|i| self.lifts(j, i, over - how.depth + clear));
+            for i in 0..2 {
+                self.lifts(j, i, over - how.depth + clear);
+            }
         }
     }
 
-    /// This foot is no lower than it would be if it stood at such a height.
+    /// This foot is nowhere lower than it would be if it stood at such a height.
     fn lifts(&self, j: &mut [Rigid; JOINTS], i: usize, height: f32) {
         let k = limb(i);
         let leg = Leg::new(side(i), self.stature);
         let [thigh, shin, foot, toe] = [THIGH, SHIN, FOOT, TOE].map(|n| j[k + n]);
-        let [hip, knee, ankle] = [thigh.point(leg.hip), shin.point(leg.knee), shin.point(leg.ankle)];
-        let up = height + leg.ankle.z - ankle.z;
+        let [hip, knee, ankle] = [
+            thigh.point(leg.hip),
+            shin.point(leg.knee),
+            shin.point(leg.ankle),
+        ];
+        // The toes hang below the ankle while the foot is stretched.
+        let at = |y: f32, z: f32| Vec3::new(leg.ankle.x, y, self.sole_z + z);
+        let points = [
+            (foot, leg.ankle),
+            (foot, at(-0.135, 0.036)),
+            (toe, at(-0.2, 0.03)),
+        ];
+        let up = points.map(|(bone, p)| height + p.z - bone.point(p).z);
+        let up = up.into_iter().fold(0., f32::max);
         if up <= 0. {
             return;
         }
@@ -492,7 +506,10 @@ impl Walk {
         let lateral = (leg.a * leg.a - along * along).max(0.).sqrt();
         // The knee stays on its side, which is ahead if the leg is straight.
         let out = (knee - hip - 0.01 * Vec3::Y).reject_from_normalized(axis);
-        let [bent, to] = [hip + along * axis + lateral * out.normalize(), hip + long * axis];
+        let [bent, to] = [
+            hip + along * axis + lateral * out.normalize(),
+            hip + long * axis,
+        ];
         let turned = |bone: Rigid, rest: Vec3, [from, end]: [Vec3; 2], [a, b]: [Vec3; 2]| {
             let arc = Quat::from_rotation_arc((end - from).normalize(), (b - a).normalize());
             let rotation = (arc * bone.rotation).normalize();

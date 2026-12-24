@@ -358,15 +358,15 @@ fn nothing_hurts_and_no_foot_drags_along_the_bed() {
             for i in [9, 16] {
                 let over = now[i].0.z - (level - it.floor.depth(now[i].0.truncate()));
                 low = low.min(over);
-                if over < 0.11 {
+                // With less than this under him he takes steps.
+                if over < 0.11 && afloat > 0.05 {
                     slid += now[i].0.truncate().distance(last[i].0.truncate());
                 }
             }
         }
         last = Some(now);
     }
-    println!("{changes} {low} {slid}");
     // Once in and once out, with both feet together.
     assert!(changes > 200 && it.swim.how().afloat == 0.);
-    assert!(low > 0.05 && slid < 0.45, "{low} {slid}");
+    assert!(low > 0.05 && slid < 0.3, "{low} {slid}");
 }

@@ -45,7 +45,7 @@ const BREAKS: f32 = 0.75;
 /// under it, in metres.
 const FOAMS: f32 = 0.6;
 const AIRY: f32 = 0.2;
-const FROTHS: f32 = 2.6;
+const FROTHS: f32 = 4.8;
 /// A foot that is as fast as this under water is on its way.
 const STEPS: f32 = 0.55;
 

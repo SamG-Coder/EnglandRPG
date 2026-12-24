@@ -52,10 +52,7 @@ impl Water {
         let Some(it) = ripples else {
             return Ok(UVec4::ZERO);
         };
-        ensure!(
-            it.cells.len() == Ripples::WORDS,
-            "waves of another size"
-        );
+        ensure!(it.cells.len() == Ripples::WORDS, "waves of another size");
         self.storage.write_prefix(&it.cells)?;
         let (ptr, [x, y]) = (self.storage.address(), it.corner);
         Ok(UVec4::new(
