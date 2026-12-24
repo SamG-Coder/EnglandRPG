@@ -20,29 +20,60 @@ WALK = 6.0                       # height of the wall walk above the passage
 BARBICAN = (4.1, 1.7, 13.4, 5.2)  # half width, wall, length, height
 
 
-def drum(mesh, centre, radius, low, high, rng, tone=LIME, blocks=16, course=.3, thick=.25):
+def drum(mesh, centre, radius, low, high, rng, tone=LIME, course=(.17, .33), bulge=None, cell=.12, **more):
     """A round turret, course upon course."""
+    shape = stone.Round(centre, radius, bulge)
+    if bulge is not None:
+        course = (low-1., low, high)
+        more = dict(more, block=(.3, .62))
+    stone.wall(mesh, np.zeros(3), X, Y, 2*np.pi*radius, high, rng, course=course, start=low, tone=tone, shape=shape,
+               cell=cell, **more)
+
+
+def corbel(mesh, centre, radii, low, rise, rng):
+    """Rings that carry a turret, each with a roll on its lower edge."""
     c = np.asarray(centre, float)
-    z = low
+    for i, r in enumerate(radii):
+        z0 = low+i*rise
+        inner = radii[i-1] if i else r-.24
+        deep = r-inner
+        roll = min(.6*rise, deep)
+
+        def bulge(z, z0=z0, deep=deep, roll=roll):
+            t = np.clip((np.asarray(z)-z0)/roll, 0., 1.)
+            return -deep*(1.-np.sqrt(np.clip(1.-(1.-t)**2, 0., 1.)))
+        drum(mesh, c, r, z0, z0+rise, rng, bulge=bulge, cell=.07)
+    q = np.stack([radii[0]*np.cos(np.arange(25)*np.pi/12), radii[0]*np.sin(np.arange(25)*np.pi/12),
+                  np.full(25, low+.02)], 1)+c
+    mesh.ledges += [(a, b, .5, .8) for a, b in zip(q[:-1], q[1:])]
+
+
+def crown(mesh, centre, radius, low, high, count, rng, thick=.24):
+    """Merlons round the head of a turret, each of some stones that follow it."""
+    c = np.asarray(centre, float)
     at, half, axes = [], [], []
-    while z < high-.02:
-        h = min(course*rng.uniform(.9, 1.1), high-z)
-        if high-z-h < .1:
-            h = high-z
-        a = (np.arange(blocks)+rng.uniform(0., 1.))*2*np.pi/blocks
-        for q in a:
-            r = np.array([np.cos(q), np.sin(q), 0.])
-            t = np.cross(UP, r)
-            at.append(c+r*(radius-.5*thick)+UP*(z+.5*h))
-            half.append((np.tan(np.pi/blocks)*radius-.002, .5*thick, .5*h-.003))
-            axes.append(np.stack([t, r, UP], 1))
-        z += h
-    k = len(at)
-    kit.boxes(mesh, at, np.array(half), kit.paint(tone, rng, k, .07, .012), rng, np.array(axes), .012)
+    for i in range(count):
+        for z0, z1, grow in ((low, low+.5*high, 0.), (low+.5*high, low+high, 0.), (low+high, low+high+.1, .04)):
+            k = 3 if z0 == low else 2
+            a = 2*np.pi*(i+.62*((np.arange(k)+.5)/k-.5))/count+.3
+            r = np.stack([np.cos(a), np.sin(a), 0.*a], 1)
+            at.append(c+r*(radius-.5*thick)+UP*.5*(z0+z1))
+            half.append(np.tile([.62*np.pi/count/k*radius*1.02-.002+grow/k, .5*thick+grow, .5*(z1-z0)-.002], (k, 1)))
+            axes.append(np.stack([np.cross(UP, r), r, np.broadcast_to(UP, r.shape)], 2))
+    at, half, axes = (np.concatenate(q) for q in (at, half, axes))
+    kit.boxes(mesh, at, half, stone.quarried(LIME, rng, len(at)), rng, axes, .015)
+    a = np.linspace(0., 2*np.pi, 25)
+    q = c+np.stack([radius*np.cos(a), radius*np.sin(a), np.full(25, low+.02)], 1)
+    mesh.ledges += [(u, v, .3, .8) for u, v in zip(q[:-1], q[1:])]
+    kit.flat(mesh, c+np.stack([(radius-.02)*np.cos(a[:-1]), (radius-.02)*np.sin(a[:-1]), np.full(24, low-.03)], 1),
+             LIME*.8, 'flagstone')
 
 
 def tower(mesh, rng):
     w, d, top = HALF, DEEP, FLOORS[2]
+    # The four faces have the same beds, and their corners are bonded.
+    beds = stone.level_courses(-.6, top+.4, rng)
+    cut = dict(start=-.6, course=beds, cell=.12, splashed=.9)
     outer = np.array([w, d, 0.]), -X, Y
     inner = np.array([-w, -d, 0.]), X, -Y
     slit = dict(rise=None, ring=.14, reveal=.35, kind='dark')
@@ -50,18 +81,18 @@ def tower(mesh, rng):
     front = [arch, Opening(w, 7.2, .62, 8.4, 1.4, .2, .4, 'glass', 2),
              Opening(w-2.55, 7.0, .055, 8.3, **slit), Opening(w+2.55, 7.0, .055, 8.3, **slit),
              Opening(w, 10.5, .42, 11.5, 1.4, .18, .4, 'dark')]
-    stone.pierced(mesh, *outer, 2*w, top, rng, front, 2, start=-.6)
+    stone.pierced(mesh, *outer, 2*w, top, rng, front, 2, quoin=(0, 0), **cut)
     for s in (-2.55, 2.55):
         kit.boxes(mesh, [[s, d-.02, 7.85]], [.26, .03, .055], [.02, .02, .02], rng, kind='plain')
     arch = Opening(w, -.4, WAY, SPRING, 1., .95, 2.1)
     back = [arch, Opening(w-1.6, 7.3, .3, 8.5, 1.4, .16, .4, 'dark'),
             Opening(w+1.6, 7.3, .3, 8.5, 1.4, .16, .4, 'dark'),
             Opening(w, 10.6, .55, 11.5, 1.4, .2, .4, 'glass', 2)]
-    stone.pierced(mesh, *inner, 2*w, top, rng, back, 3, start=-.6)
+    stone.pierced(mesh, *inner, 2*w, top, rng, back, 3, quoin=(0, 0), **cut)
     for o, u, n in ((np.array([w, -d, 0.]), Y, X), (np.array([-w, d, 0.]), -Y, -X)):
         holes = [Opening(d, WALK+.02, .42, WALK+1.55, 1.4, .18, .35, 'dark'),
                  Opening(d, 10.6, .09, 11.6, None, .14, .35, 'dark')]
-        stone.pierced(mesh, o, u, n, 2*d, top, rng, holes, start=-.6)
+        stone.pierced(mesh, o, u, n, 2*d, top, rng, holes, quoin=(1, 1), **cut)
     for z in FLOORS[:2]+(top-.12,):
         for a, b in (((-w, -d), (w, -d)), ((w, -d), (w, d)), ((w, d), (-w, d)), ((-w, d), (-w, -d))):
             stone.coping(mesh, (*a, z), (*b, z), .22, .16, rng)
@@ -70,13 +101,9 @@ def tower(mesh, rng):
         stone.battlement(mesh, a, b, rng, n, top, breast=.85, merlon=.8, wide=1.1, gap=.62)
     for s in (-1., 1.):
         c = np.array([s*(w-.25), d-.25, 0.])
-        for i, r in enumerate((.62, .92, 1.2)):
-            drum(mesh, c, r, 8.55+i*.32, 8.87+i*.32, rng)
+        corbel(mesh, c, (.62, .92, 1.2), 8.55, .32, rng)
         drum(mesh, c, 1.13, 9.51, 14.2, rng)
-        for q in np.arange(6)*np.pi/3+.3:
-            r = np.array([np.cos(q), np.sin(q), 0.])
-            kit.boxes(mesh, [c+r*1.0+UP*14.6], [.36, .13, .42], LIME, rng,
-                      np.stack([np.cross(UP, r), r, UP], 1), .02)
+        crown(mesh, c, 1.13, 14.2, .8, 6, rng)
         for z in (10.6, 12.2):
             for q in (.25, .5, .75):
                 a = np.pi/2+s*(q-.5)*-2.2
@@ -94,7 +121,7 @@ def passage(mesh, rng):
     for s in (-1., 1.):
         o = np.array([s*WAY, d*s, -.4]) if s > 0. else np.array([s*WAY, -d, -.4])
         u = -Y if s > 0. else Y
-        stone.wall(mesh, o, u, -X*s, 2*d, SPRING+.4, rng, foul=.35)
+        stone.wall(mesh, o, u, -X*s, 2*d, SPRING+.4, rng, cell=.12, splashed=1., wear=1.5)
     n = 11
     a = np.linspace(0., np.pi, n+1)
     y = np.linspace(-d, d, 17)
@@ -107,7 +134,7 @@ def passage(mesh, rng):
             half.append((WAY*np.pi/n*.53, .5*(y[1]-y[0])-.002, .12))
             axes.append(np.stack([np.cross(Y, r), Y, r], 1))
     k = len(at)
-    kit.boxes(mesh, at, np.array(half), kit.paint(LIME*.9, rng, k, .07, .012), rng, np.array(axes), .01)
+    kit.boxes(mesh, at, np.array(half), stone.quarried(LIME*.95, rng, k), rng, np.array(axes), .01)
     bays = [(-d+.8, -.4), (-.4, d-1.2)]
     for y0, y1 in bays:
         mid = .5*(y0+y1)
@@ -119,8 +146,10 @@ def passage(mesh, rng):
                 p = np.stack([s*(WAY-.03)*np.cos(q), py+(qy-py)*np.sin(q)**1.1,
                               SPRING+(WAY-.03)*np.sin(q)], 1)
                 kit.beams(mesh, p[:-1], p[1:], .17, .2, LIME, rng, up=UP+Y*.01, cuts=1, wander=0.,
-                          edge=.045, kind='ashlar', caps=False)
-        drum(mesh, (0., mid, 0.), .2, SPRING+WAY-.22, SPRING+WAY-.02, rng, blocks=10, thick=.2)
+                          edge=.045, kind='limestone', caps=False)
+        drum(mesh, (0., mid, 0.), .2, SPRING+WAY-.22, SPRING+WAY-.02, rng)
+        kit.flat(mesh, [[.2*np.cos(q), mid+.2*np.sin(q), SPRING+WAY-.21] for q in -np.arange(16)*np.pi/8],
+                 LIME*.9, 'limestone')
     y = d-1.35
     x = np.linspace(-WAY-.1, WAY+.1, 14)
     low = SPRING+.95
@@ -152,12 +181,14 @@ def barbican(mesh, rng):
     y0, y1 = DEEP, DEEP+long
     low = -3.6
     breast = high-1.55
+    beds = stone.level_courses(low, breast+.4, rng)
+    cut = dict(course=beds, cell=.12, splashed=.9)
     for s in (-1., 1.):
         o = np.array([s*w, y0 if s > 0. else y1, 0.])
         holes = [Opening(q, 1.35, .05, 2.35, None, .13, .3, 'dark') for q in (3.2, 6.7, 10.2)]
-        stone.pierced(mesh, o, Y*s, X*s, long, breast, rng, holes, start=low)
+        stone.pierced(mesh, o, Y*s, X*s, long, breast, rng, holes, start=low, quoin=(1, 1), **cut)
         o = np.array([s*(w-t), y1 if s > 0. else y0, 0.])
-        stone.pierced(mesh, o, -Y*s, -X*s, long, breast, rng, holes, start=-.5, foul=.3)
+        stone.pierced(mesh, o, -Y*s, -X*s, long, breast, rng, holes, start=-.5, **cut)
         x = s*(w-.5*t)
         kit.flat(mesh, [[x-.5*t, y0, breast], [x+.5*t, y0, breast], [x+.5*t, y1, breast],
                         [x-.5*t, y1, breast]], LIME*.8, 'flagstone')
@@ -165,20 +196,20 @@ def barbican(mesh, rng):
         stone.battlement(mesh, *((a, b) if s > 0. else (b, a)), rng, X*s, breast, breast=.85,
                          merlon=.7, wide=1.1, gap=.6)
     gate = Opening(w, -.4, 1.75, 1.95, 1., .5, .9)
-    stone.pierced(mesh, np.array([w, y1, 0.]), -X, Y, 2*w, breast, rng, [gate], 2, start=low)
+    stone.pierced(mesh, np.array([w, y1, 0.]), -X, Y, 2*w, breast, rng, [gate], 2, start=low, quoin=(0, 0), **cut)
     gate = Opening(w, -.4, 1.75, 1.95, 1., .4, .75)
-    stone.pierced(mesh, np.array([-w, y1-1.6, 0.]), X, -Y, 2*w, breast, rng, [gate], start=-.5)
+    stone.pierced(mesh, np.array([-w, y1-1.6, 0.]), X, -Y, 2*w, breast, rng, [gate], start=-.5, **cut)
     for s in (-1., 1.):
         o = np.array([s*1.75, y1 if s > 0. else y1-1.6, -.4])
-        stone.wall(mesh, o, -Y*s, -X*s, 1.6, 2.35, rng)
+        stone.wall(mesh, o, -Y*s, -X*s, 1.6, 2.35, rng, cell=.1, wear=2.2)
     kit.flat(mesh, [[-w, y1-1.6, breast], [w, y1-1.6, breast], [w, y1, breast], [-w, y1, breast]],
              LIME*.8, 'flagstone')
     stone.battlement(mesh, (w-.9, y1), (-w+.9, y1), rng, Y, breast, breast=.85, merlon=.7, wide=1., gap=.6)
     for s in (-1., 1.):
         c = np.array([s*(w-.15), y1-.15, 0.])
-        for i, r in enumerate((.5, .72, .95)):
-            drum(mesh, c, r, 2.6+i*.28, 2.88+i*.28, rng, blocks=12)
-        drum(mesh, c, .9, 3.44, 5.7, rng, blocks=12)
+        corbel(mesh, c, (.5, .72, .95), 2.6, .28, rng)
+        drum(mesh, c, .9, 3.44, 5., rng)
+        crown(mesh, c, .9, 5., .65, 5, rng)
 
 
 def curtain(mesh, rng, line, ground, thick=1.2):
@@ -186,6 +217,7 @@ def curtain(mesh, rng, line, ground, thick=1.2):
 
     ground(x, y) gives the height of the bank."""
     line = np.asarray(line, float)
+    rough = dict(course=(.14, .30), block=(.16, .52), spread=.13, joint=(.004, .012), bevel=.016, wear=2.)
     for a, b in zip(line[:-1], line[1:]):
         d = unit(np.append(b-a, 0.))
         out = np.cross(d, UP)*-1.
@@ -201,10 +233,10 @@ def curtain(mesh, rng, line, ground, thick=1.2):
         p, q = np.append(a, 0.), np.append(b, 0.)
         lo, hi = (p, q) if side is d else (q, p)
         front = lo+out*.5*thick
-        stone.wall(mesh, front, side, out, long, WALK, rng, start=2.2)
-        stone.wall(mesh, hi-out*.5*thick, -side, -out, long, WALK, rng, start=2.8)
+        stone.wall(mesh, front, side, out, long, WALK, rng, start=2.2, cell=.16, **rough)
+        stone.wall(mesh, hi-out*.5*thick, -side, -out, long, WALK, rng, start=2.8, cell=.16, **rough)
         stone.battlement(mesh, (lo+out*.5*thick)[:2], (hi+out*.5*thick)[:2], rng, out, WALK, thick=.38,
-                         breast=.95, merlon=.8, wide=1.7, gap=.65)
+                         breast=.95, merlon=.8, wide=1.7, gap=.65, **rough)
         q = [lo-out*.5*thick, hi-out*.5*thick, hi+out*.5*thick, lo+out*.5*thick]
         kit.flat(mesh, np.array(q)+UP*(WALK+.02), LIME*.75, 'flagstone')
 

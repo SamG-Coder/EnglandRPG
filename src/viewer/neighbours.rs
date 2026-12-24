@@ -280,6 +280,17 @@ impl Neighbours {
         floor.moving[self.first + who] = it.solid();
     }
 
+    /// He is there again, where he was before, if there is room for him.
+    pub fn rise(&mut self, who: usize, floor: &mut Footing) -> bool {
+        let it = &mut self.all[who];
+        let free = floor.clear(it.place.truncate());
+        if it.buried && free {
+            (it.buried, it.stale) = (false, true);
+            floor.moving[self.first + who] = it.solid();
+        }
+        free
+    }
+
     /// How he stands now, for whoever leads him from here on. Not as long as
     /// nobody has seen him walk.
     pub fn leave(&mut self, who: usize) -> Option<Stand> {

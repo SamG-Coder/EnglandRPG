@@ -85,6 +85,7 @@ impl Simulation {
         let air = Air {
             velocity: Vec3::ZERO,
             moisture: 0.,
+            water: DRY,
             ticks: 1.,
         };
         let mut times = vec![Vec::with_capacity(400); self.garments.len()];

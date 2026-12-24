@@ -5,6 +5,7 @@ use super::{
     skill::Skills,
     things::{self, Kind, Kinds, Slot, Sort, Thing},
     time::Moment,
+    wet::Wet,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -37,6 +38,9 @@ pub struct Man {
     /// Since when he has the blood of somebody else on him.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub blood: Option<Moment>,
+    /// He has been in the water.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wet: Option<Wet>,
 }
 
 /// Where he has a thing.

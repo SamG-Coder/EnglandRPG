@@ -176,13 +176,24 @@ void soilFabric(uint layer,vec2 uv,float pixel,float spec,float paint,inout vec3
     roughness=mix(roughness,.95,cover);
 }
 
+// Light in a wet mat of fibres meets the film again from inside. The share
+// sent back darkens every colour, and the deeper ones most.
+void soakFabric(uint layer,float soak,vec3 smoothNormal,inout vec3 n,inout vec3 rho,
+                inout float roughness,inout float spec) {
+    float back=layer==LINEN_LAYER?.50:(layer==WOOL_LAYER?.40:.34);
+    rho=mix(rho,rho*(1.-back)/(1.-back*rho),soak);
+    float film=layer==LEATHER_LAYER?.46:(layer==LINEN_LAYER?.70:.90);
+    roughness*=mix(1.,film,soak);
+    // Water reflects half as much as dry hide, but from a smoother surface.
+    spec=mix(spec,layer==LEATHER_LAYER?.030:.022,soak);
+    // It also fills the grain. Creases of the piece itself stay.
+    if(layer==LEATHER_LAYER)n=normalize(mix(n,smoothNormal,.6*soak));
+}
 #ifdef OUTDOOR_RAIN
 float rainExposure(vec3 p);
 float rainLevel(vec3 p,int level);
 vec2 rainPlane(vec3 p);
-// Light in a wet mat of fibres meets the film again from inside. The share
-// sent back darkens every colour, and the deeper ones most. Fulled wool and
-// waxed hide keep the water out for longer than linen.
+// Fulled wool and waxed hide keep the water out for longer than linen.
 void wetFabric(uint layer,vec3 pos,vec3 root,vec2 uv,vec3 smoothNormal,inout vec3 n,
                inout vec3 rho,inout float roughness,inout float spec) {
     float face=dot(smoothNormal,normalize(vec3(-frame.fall.xy,1.)));
@@ -199,15 +210,7 @@ void wetFabric(uint layer,vec3 pos,vec3 root,vec2 uv,vec3 smoothNormal,inout vec
     float hold=layer==LINEN_LAYER?.10:(layer==WOOL_LAYER?.26:.18);
     float amount=frame.storm.z*max(rainExposure(pos),.85*open)*(.6+.4*smoothstep(-.25,.75,face));
     float soak=smoothstep(hold,hold+.42,amount*(1.+.2*patchy));
-    if(soak<=0.)return;
-    float back=layer==LINEN_LAYER?.50:(layer==WOOL_LAYER?.40:.34);
-    rho=mix(rho,rho*(1.-back)/(1.-back*rho),soak);
-    float film=layer==LEATHER_LAYER?.46:(layer==LINEN_LAYER?.70:.90);
-    roughness*=mix(1.,film,soak);
-    // Water reflects half as much as dry hide, but from a smoother surface.
-    spec=mix(spec,layer==LEATHER_LAYER?.030:.022,soak);
-    // It also fills the grain. Creases of the piece itself stay.
-    if(layer==LEATHER_LAYER)n=normalize(mix(n,smoothNormal,.6*soak));
+    if(soak>0.)soakFabric(layer,soak,smoothNormal,n,rho,roughness,spec);
 }
 #endif
 

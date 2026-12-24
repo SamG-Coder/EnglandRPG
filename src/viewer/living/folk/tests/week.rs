@@ -42,10 +42,21 @@ fn on(day: i64, hour: f64) -> Moment {
 #[test]
 #[ignore = "requires a prepared Village"]
 fn everybody_can_walk_to_all_his_places_on_the_real_ground() {
-    let (floor, _) = village();
-    let rounds = Rounds::all();
+    walks_everywhere(&village().0, Rounds::all());
+}
+
+#[test]
+#[ignore = "requires a prepared York"]
+fn everybody_in_york_can_walk_to_all_his_places() {
+    let name = env::var_os("ENGLANDRPG_YORK").expect("name the scene of York");
+    let scene = Scene::load(&PathBuf::from(name)).unwrap();
+    let rounds = Rounds::at(crate::parish::Place::York);
+    walks_everywhere(&Footing::new(&scene).unwrap(), rounds);
+}
+
+fn walks_everywhere(floor: &Footing, rounds: &Rounds) {
     let begun = Instant::now();
-    let ways = Ways::new(&floor, &rounds.lanes);
+    let ways = Ways::new(floor, &rounds.lanes);
     println!(
         "the ground took {:.0} ms",
         begun.elapsed().as_secs_f32() * 1e3

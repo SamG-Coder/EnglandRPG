@@ -6,51 +6,65 @@ import kit
 from house import OAK
 from kit import UP, unit
 
-PEBBLES = np.array([[.235, .215, .185], [.20, .165, .125], [.33, .30, .245], [.125, .12, .115],
-                    [.215, .15, .115], [.27, .235, .18]])
-MUD = np.array([.092, .070, .049])
+PEBBLES = np.array([[.225, .195, .155], [.180, .148, .112], [.300, .268, .212], [.128, .118, .105],
+                    [.205, .150, .112], [.245, .205, .145]])
+MUD = np.array([.150, .114, .077])
+DUNG = np.array([.165, .125, .060])
+STRAW = np.array([.42, .325, .155])
 IRON = np.array([.075, .068, .06])
 
 
-def cobbles(period, rng, pitch=.118):
-    """River cobbles set in mud, in square metres that fit together round a
-    square of period metres."""
-    n = int(round(period/pitch))
-    step = period/n
-    # Stones that push each other apart lie close and in no rows.
-    k = int(1.04*n*n)
-    q = rng.uniform(0., period, (k, 2))
-    for turn in range(60):
-        far, near = cKDTree(q, boxsize=period).query(q, 7)
-        away = q[:, None]-q[near[:, 1:]]
+def scatter(period, rng, median=.047, spread=.36, fill=.84):
+    """Stones of many sizes that push each other apart on a square without
+    a seam: their places and half their widths."""
+    r = []
+    while sum(np.pi*q*q for q in r) < fill*period*period:
+        r.append(float(np.clip(median*np.exp(rng.normal(0., spread)), .026, .092)))
+    r = np.array(r)
+    p = rng.uniform(0., period, (len(r), 2))
+    for turn in range(90):
+        far, near = cKDTree(p, boxsize=period).query(p, 10)
+        away = p[:, None]-p[near[:, 1:]]
         away -= period*np.round(away/period)
-        push = np.maximum(1.06*step-far[:, 1:], 0.)/np.maximum(far[:, 1:], 1e-6)
-        q = (q+.42*(away*push[..., None]).sum(1)) % period
-    x, y = np.minimum(q, period-1e-6).T
-    size = np.clip(rng.lognormal(0., .16, k), .7, 1.42)*step*.55
-    aspect = rng.uniform(.68, 1., k)
+        push = np.maximum(1.05*(r[:, None]+r[near[:, 1:]])-far[:, 1:], 0.)/np.maximum(far[:, 1:], 1e-6)
+        share = r[near[:, 1:]]/(r[:, None]+r[near[:, 1:]])
+        p = (p+.55*(away*(push*share)[..., None]).sum(1)) % period
+    return np.minimum(p, period-1e-6), r
+
+
+def cobbles(period, rng, cell=.5):
+    """River stones sunk into earth, whose tops feet and wheels have worn
+    level. Pieces of cell metres fit together round a square of period metres.
+    The earth lies at zero, and what shows is a crown of a centimetre or two."""
+    q, size = scatter(period, rng)
+    x, y = q.T
+    k = len(x)
+    aspect = rng.uniform(.62, .98, k)
+    size = size/np.sqrt(aspect)*1.02
     yaw = rng.uniform(0., np.pi, k)
-    high = size*rng.uniform(.42, .66, k)
-    sink = rng.normal(-.013, .005, k)
-    around = 12
+    crown = np.clip(rng.normal(.0175, .0062, k)+.08*(size-.055), .003, .033)
+    around = 11
     a = np.linspace(0., 2*np.pi, around, endpoint=False)
-    power = rng.uniform(2.1, 3.1, k)[:, None]
+    power = rng.uniform(2., 2.9, k)[:, None]
     round_ = (abs(np.cos(a))**power+abs(np.sin(a))**power)**(-1./power)
-    lump = 1.+.05*np.cos(2*a+rng.uniform(0., 6., (k, 1)))+.045*np.cos(3*a+rng.uniform(0., 6., (k, 1)))
+    lump = (1.+.07*np.cos(2*a+rng.uniform(0., 6., (k, 1)))+.06*np.cos(3*a+rng.uniform(0., 6., (k, 1)))
+            + .03*np.cos(5*a+rng.uniform(0., 6., (k, 1))))
     radial = round_*lump*size[:, None]
-    rings = [(1., -.55), (.993, .12), (.95, .34), (.87, .54), (.75, .715), (.59, .85), (.40, .94), (.2, .985)]
+    # width, and height as a share of the crown; the foot stands in the earth
+    rings = [(1.03, None), (1., -.30), (.95, .16), (.86, .46), (.71, .70), (.51, .87), (.27, .965)]
     ca, sa = np.cos(yaw)[:, None], np.sin(yaw)[:, None]
     p = np.empty((k, len(rings), around, 3))
-    lean = rng.normal(0., .10, (k, 2))
+    lean = rng.normal(0., .045, (k, 2))
+    dent = rng.normal(0., .0011, (k, len(rings), around))
     for r, (f, h) in enumerate(rings):
         u, v = radial*f*np.cos(a), radial*f*np.sin(a)*aspect[:, None]
         p[:, r, :, 0] = u*ca-v*sa
         p[:, r, :, 1] = u*sa+v*ca
-        p[:, r, :, 2] = h*high[:, None]+p[:, r, :, 0]*lean[:, :1]+p[:, r, :, 1]*lean[:, 1:]
-    p[..., 2] += sink[:, None, None]
-    crown = np.stack([np.zeros(k), np.zeros(k), high+sink], 1)
+        p[:, r, :, 2] = -.034 if h is None else h*crown[:, None]+dent[:, r]
+        p[:, r, :, 2] += p[:, r, :, 0]*lean[:, :1]+p[:, r, :, 1]*lean[:, 1:]
+    top = np.stack([np.zeros(k), np.zeros(k), crown], 1)
     da = np.roll(p, -1, 2)-np.roll(p, 1, 2)
-    up = np.concatenate([p[:, 1:], np.broadcast_to(crown[:, None, None], (k, 1, around, 3))], 1)
+    up = np.concatenate([p[:, 1:], np.broadcast_to(top[:, None, None], (k, 1, around, 3))], 1)
     down = np.concatenate([p[:, :1], p[:, :-1]], 1)
     normal = unit(np.cross(da, up-down))
     index = np.arange(around)
@@ -61,65 +75,116 @@ def cobbles(period, rng, pitch=.118):
     q = (len(rings)-1)*around
     faces.append(np.stack([q+index, q+np.roll(index, -1), np.full(around, len(rings)*around)], 1))
     faces = np.concatenate(faces)
-    tone = PEBBLES[rng.integers(len(PEBBLES), size=k)]*np.exp(rng.normal(0., .18, (k, 1)))
+    tone = PEBBLES[rng.integers(len(PEBBLES), size=k)]*np.exp(rng.normal(0., .20, (k, 1)))
+    # the same dirt on all of them
+    tone = tone+rng.uniform(.18, .48, (k, 1))*(MUD*1.25-tone)
     out = {}
-    for cx in range(period):
-        for cy in range(period):
-            ids = np.where((np.floor(x) == cx) & (np.floor(y) == cy))[0]
+    n = int(round(period/cell))
+    for cx in range(n):
+        for cy in range(n):
+            ids = np.where((np.floor(x/cell) == cx) & (np.floor(y/cell) == cy))[0]
             m = len(ids)
             mesh = kit.Mesh()
-            base = np.stack([x[ids]-cx-.5, y[ids]-cy-.5, np.zeros(m)], 1)
-            v = np.concatenate([p[ids].reshape(m, -1, 3), crown[ids][:, None]], 1)
+            if not m:
+                out[cx, cy] = mesh
+                continue
+            base = np.stack([x[ids]-(cx+.5)*cell, y[ids]-(cy+.5)*cell, np.zeros(m)], 1)
+            v = np.concatenate([p[ids].reshape(m, -1, 3), top[ids][:, None]], 1)
             nn = np.concatenate([normal[ids].reshape(m, -1, 3),
-                                 unit(np.stack([-lean[ids, 0], -lean[ids, 1], np.ones(m)], 1))[:, None]],
-                                1)
-            dirt = np.clip((v[..., 2]-sink[ids][:, None])/high[ids][:, None], 0., 1.)
-            mix = np.clip(1.25*dirt+.15, 0., 1.)[..., None]
+                                 unit(np.stack([-lean[ids, 0], -lean[ids, 1], np.ones(m)], 1))[:, None]], 1)
+            clean = np.clip((v[..., 2]/crown[ids][:, None]-.25)/.75, 0., 1.)**1.4
+            clean = clean*np.clip(1.+rng.normal(0., .16, clean.shape), .5, 1.2)
+            mix = np.clip(clean, 0., 1.)[..., None]
             col = tone[ids][:, None]*mix+MUD*(1.-mix)
             uv = v[..., :2]+rng.uniform(0., 2., (m, 1, 2))
             mesh.add(v+base[:, None], nn, uv, col, 'lime_mortar',
-                     faces[None]+np.arange(m)[:, None, None]*v.shape[1], .74)
+                     faces[None]+np.arange(m)[:, None, None]*v.shape[1], .92-.30*clean)
             out[cx, cy] = mesh
     return out
 
 
-def litter(rng, count=150):
-    """Trodden straw on a square metre."""
+def lumps(mesh, at, size, tone, rng, flat=.6, kind='lime_mortar', rough=.92):
+    """Small stones and clods, each of twenty faces."""
+    k = len(at)
+    g = (1.+5.**.5)/2.
+    v = unit(np.array([[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g],
+                       [0, 1, -g], [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]]))
+    f = np.array([[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2],
+                  [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5],
+                  [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]])
+    p = v[None]*rng.uniform(.68, 1.2, (k, 12, 1))
+    a = rng.uniform(0., 2*np.pi, k)
+    c, s = np.cos(a)[:, None], np.sin(a)[:, None]
+    wide = rng.uniform(.7, 1., (k, 1))
+    p = np.stack([p[..., 0]*c-p[..., 1]*wide*s, p[..., 0]*s+p[..., 1]*wide*c, p[..., 2]*flat], -1)
+    n = unit(p*[1., 1., 1./flat])
+    p = p*np.asarray(size)[:, None, None]+np.asarray(at)[:, None]
+    mesh.add(p, n, p[..., :2]+p[..., 2:], np.broadcast_to(kit.rows(tone, k)[:, None], p.shape), kind,
+             f[None]+np.arange(k)[:, None, None]*12, rough)
+
+
+def grit(rng, count=170):
+    """What lies loose on trodden earth: crumbs of it, chips and small stones."""
     mesh = kit.Mesh()
-    k = count
-    c = np.stack([rng.uniform(-.5, .5, k), rng.uniform(-.5, .5, k), rng.uniform(.02, .038, k)], 1)
-    yaw = rng.uniform(0., np.pi, k)
-    long = rng.uniform(.03, .13, k)
-    d = np.stack([np.cos(yaw), np.sin(yaw), rng.normal(0., .06, k)], 1)
-    kit.rods(mesh, c-d*long[:, None], c+d*long[:, None], rng.uniform(.0012, .0023, k),
-             kit.paint([.40, .30, .135], rng, k, .3, .08), 'plain', 4, .8)
+    p = np.clip(rng.normal(0., .34, (count, 2)), -.9, .9)
+    size = np.clip(.0035*np.exp(rng.normal(0., .62, count)), .002, .019)
+    tone = kit.paint(MUD*1.12, rng, count, .2, .02)
+    stone = rng.random(count) < .30
+    tone[stone] = kit.paint([.24, .215, .175], rng, int(stone.sum()), .28, .04)
+    lumps(mesh, np.concatenate([p, (size*.12)[:, None]], 1), size, tone, rng)
     return mesh
 
 
-def turf(rng, count=1500, high=.10):
-    """Short grass on a square metre, blade by blade."""
+def litter(rng, count=150):
+    """Straw that has been walked on: bent, broken and half in the earth, dense
+    in the middle and thin at the edge."""
     mesh = kit.Mesh()
     k = count
-    root = np.stack([rng.uniform(-.52, .52, k), rng.uniform(-.52, .52, k), np.full(k, -.015)], 1)
-    yaw = rng.uniform(0., 2*np.pi, k)
-    long = high*rng.lognormal(0., .33, k)
-    lean = rng.uniform(.15, .85, k)
-    d = np.stack([np.cos(yaw), np.sin(yaw), np.zeros(k)], 1)
-    side = np.stack([-d[:, 1], d[:, 0], np.zeros(k)], 1)*rng.uniform(.0016, .0034, k)[:, None]
-    tone = kit.paint([.135, .158, .058], rng, k, .32, .10)
-    dry = rng.random(k) < .36
-    tone[dry] = kit.paint([.27, .22, .10], rng, int(dry.sum()), .2, .05)
-    pts = []
-    for t in (0., .45, .8):
-        c = root+UP*(long*t*(1.-.25*lean*t))[:, None]+d*(long*lean*t*t)[:, None]
-        pts += [c-side*(1.-.6*t), c+side*(1.-.6*t)]
-    pts.append(root+UP*(long*(1.-.25*lean))[:, None]+d*(long*lean)[:, None])
-    p = np.stack(pts, 1)
-    n = unit(UP*.8-d*lean[:, None]*.5+rng.normal(0., .12, (k, 3)))
-    f = np.array([[0, 1, 3], [0, 3, 2], [2, 3, 5], [2, 5, 4], [4, 5, 6]])
-    shade = np.array([.45, .45, .8, .8, 1., 1., 1.1])[None, :, None]
-    mesh.add(p, np.broadcast_to(n[:, None], p.shape), np.zeros((k, 7, 2)),
-             tone[:, None]*shade, 'plain', f[None]+np.arange(k)[:, None, None]*7, .72)
+    c = rng.normal(0., .23, (k, 2))*rng.uniform(.6, 1.3, 2)
+    yaw = rng.normal(0., .9, k)+rng.uniform(0., np.pi)
+    long = np.clip(rng.lognormal(-2.45, .55, k), .02, .24)
+    bend = rng.normal(0., .28, k)*(rng.random(k) < .75)
+    bend[rng.random(k) < .12] *= 4.
+    joints = 4
+    t = np.linspace(-.5, .5, joints)
+    at = yaw[:, None]+bend[:, None]*t*2.
+    step = long[:, None]/(joints-1)
+    x = np.cumsum(np.cos(at)*step, 1)
+    y = np.cumsum(np.sin(at)*step, 1)
+    z = rng.uniform(-.0015, .007, (k, 1))+rng.normal(0., .0022, (k, joints))
+    q = np.stack([x-x.mean(1, keepdims=True)+c[:, :1], y-y.mean(1, keepdims=True)+c[:, 1:], z], 2)
+    tone = kit.paint(STRAW, rng, k, .26, .05)
+    old = rng.random(k) < .4
+    tone[old] = tone[old]*.45+MUD*.6
+    wide = rng.uniform(.0014, .0026, k)
+    for i in range(joints-1):
+        kit.rods(mesh, q[:, i], q[:, i+1], wide, tone, 'plain', 4, .8)
+    chaff = 90
+    p = np.concatenate([rng.normal(0., .26, (chaff, 2)), rng.uniform(.000, .004, (chaff, 1))], 1)
+    lumps(mesh, p, rng.uniform(.002, .005, chaff), kit.paint(STRAW*.8, rng, chaff, .3, .05), rng, .3, 'plain')
+    return mesh
+
+
+def dung(rng, fresh=True):
+    """What a horse leaves, whole or trodden."""
+    mesh = kit.Mesh()
+    k = int(rng.integers(9, 15))
+    far = .075 if fresh else .16
+    p = np.clip(rng.normal(0., far, (k, 2)), -2*far, 2*far)
+    size = rng.uniform(.019, .028, k)*(1. if fresh else .8)
+    z = np.zeros(k)
+    if fresh:
+        for i in range(1, k):
+            d = np.hypot(*(p[:i]-p[i]).T)
+            on = d < .034
+            if on.any():
+                z[i] = min(z[:i][on].max()+.026, .05)
+    at = np.concatenate([p, (z+size*(.55 if fresh else .1))[:, None]], 1)
+    lumps(mesh, at, size, kit.paint(DUNG*(1. if fresh else 1.25), rng, k, .12, .05), rng, .8 if fresh else .35,
+          'earth')
+    m = 60
+    p = np.concatenate([rng.normal(0., 1.5*far, (m, 2)), np.full((m, 1), .001)], 1)
+    lumps(mesh, p, rng.uniform(.003, .009, m), kit.paint(DUNG*1.3, rng, m, .2, .05), rng, .4, 'earth')
     return mesh
 
 
@@ -292,7 +357,7 @@ def stall(rng, long=2.4, wide=1.0):
         kind = rng.integers(3)
         if kind == 0:
             b = basket(rng, .16, .17)
-            b.parts = [b.arrays()[0]+np.array([x, 0., .86]+[0.]*10, 'f4')]
+            b.parts = [b.arrays()[0]+np.array([x, 0., .86]+[0.]*11, 'f4')]
             mesh.join(b)
             c = rng.uniform(-.1, .1, (22, 3))*[1., 1., .15]+[x, 0., .985]
             for o in c:

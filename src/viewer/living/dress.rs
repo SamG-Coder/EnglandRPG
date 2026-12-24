@@ -199,7 +199,10 @@ impl Dress {
             man.dress(|item| has(item) && item.gathered.is_none_or(|it| it == gathers))
         };
         let others = |man: &Fitted| {
-            if parish.buried.contains(&man.who) {
+            if [&parish.buried, &parish.hidden]
+                .iter()
+                .any(|it| it.contains(&man.who))
+            {
                 return people::GONE;
             }
             let off = parish.taken_off.get(&man.who);
