@@ -56,10 +56,11 @@ An experiment in a mode of its own. Day and night pass, the people of the villag
 - take off and put on each garment and a harness of mail, wear a sword in its scabbard and light a torch at the hearth
 - earn a wage, take service with the smith or the constable, cut hazel for the fire and get better at what he does
 - buy, sell and owe money, eat, drink, sit down and sleep
-- buy a horse at le Stable and lead it by the halter, though nobody can ride yet
+- buy a horse at le Stable, lead it by the halter and ride it
+- [swim in the pond](docs/history/swimming.md), get tired and come out wet
 - fight or give up, and run into trouble with the owner of a stolen thing, the neighbours, the constable and the watch at night, whose [punishments](docs/history/punishments.md) grow harder each time.
 
-A quarter of [York](docs/history/york.md) has a [scene of its own](docs/engineering/york.md), from Monk Bar to the Thursday Market. Only a porter stands there yet.
+A quarter of [York](docs/history/york.md) has a [scene of its own](docs/engineering/york.md), from Monk Bar to the Thursday Market. A hundred and eight invented townspeople have names, trades and days there: they sell, buy, talk, keep the night watch and go home. Whoever has no body yet stays away.
 
 It needs [fitted characters](tools/people/README.md), who are not part of the repository. [How to start it, and all the keys](docs/running.md#the-living-village) · [Start menu and saved games](docs/running.md#start-menu) · [What works and what is still missing](docs/production/systems.md#how-far-they-are)
 

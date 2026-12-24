@@ -39,6 +39,8 @@ pub use meter::Seen;
 mod residency;
 mod sparks;
 pub use sparks::Spark;
+mod ripples;
+pub use ripples::Ripples;
 #[cfg(test)]
 mod steel_test;
 mod survey;
@@ -143,6 +145,8 @@ struct Frame {
     hours: [Vec4; 7],
     meter: UVec4,
     iron: Vec4,
+    ripples: UVec4,
+    soaked: Vec4,
 }
 
 #[repr(C)]
@@ -779,6 +783,7 @@ pub struct Renderer {
     listener: Option<Buffer>,
     meter: Option<meter::Meter>,
     stains: Option<stains::Stains>,
+    water: Option<ripples::Water>,
     terrain: terrain::Terrain,
     interiors: Vec<crate::site::Interior>,
     reflector: Vec4,
@@ -939,6 +944,10 @@ impl Renderer {
                 .then(|| meter::Meter::new(g))
                 .transpose()?,
             stains: s.armed().then(|| stains::Stains::new(g, s)).transpose()?,
+            water: (s.site.as_ref())
+                .filter(|site| site.pond.is_some())
+                .map(|_| ripples::Water::new(g))
+                .transpose()?,
             sky,
             terrain,
             old_wind: 0.,
@@ -1089,6 +1098,8 @@ impl Renderer {
             || self.pose.flames != pose.flames
             || self.pose.sparks != pose.sparks
             || self.pose.iron != pose.iron
+            || self.pose.ripples != pose.ripples
+            || self.pose.soaked != pose.soaked
         {
             self.samples = 0;
         }
@@ -1275,6 +1286,11 @@ impl Renderer {
                 hot,
             ),
             iron,
+            ripples: match &self.water {
+                Some(water) => water.collect(self.pose.ripples.as_ref())?,
+                None => UVec4::ZERO,
+            },
+            soaked: self.pose.soaked,
             torches,
             sparks,
             sight: (self.mark).map_or([Vec4::ZERO; 2], |mark| {

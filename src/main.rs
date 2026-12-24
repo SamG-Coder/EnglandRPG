@@ -23,6 +23,7 @@ mod nvidia;
 mod parish;
 mod people;
 mod places;
+mod pond;
 mod present;
 mod renderer;
 mod replay;

@@ -122,8 +122,7 @@ impl Place {
 }
 
 impl Parish {
-    /// Everybody who could be after him is there. In another place nobody knows
-    /// what he has done.
+    /// The stable is there, and whoever owns a horse.
     pub fn is_in_village(&self) -> bool {
         self.place == Place::Wharram
     }

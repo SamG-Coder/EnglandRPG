@@ -595,14 +595,14 @@ fn between_the_houses_of_york_she_only_walks() {
         it.living.parish.man.beasts.push(brown);
         looks(&mut it, Vec2::new(0.6, 0.8));
         holds(&mut it, K::KeyW, true);
-        let said = |it: &Stage| it.living.cue().map(|(line, _)| line);
+        let said = |it: &mut Stage| it.living.cue().map(|(line, _)| line);
         let slow = Some("Between the houses you ride at a walk");
         goes(&mut it, hz, 3.);
-        assert_ne!(said(&it), slow);
+        assert_ne!(said(&mut it), slow);
         holds(&mut it, K::ShiftLeft, true);
         let seen = goes(&mut it, hz, 4.);
         assert!((1.4..1.6).contains(&seen.fast), "{hz} {seen:?}");
-        assert_eq!(said(&it), slow);
+        assert_eq!(said(&mut it), slow);
         // On the road before the gate she trots, and no more than that.
         let mut most: f32 = 0.;
         while horse(&it).at().dot(Vec2::new(0.6, 0.8)) < 34. {

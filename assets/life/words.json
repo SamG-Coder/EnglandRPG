@@ -37,7 +37,52 @@
     "manor-round": ["round the barn", "on his round about the lord's barn"],
     "manor-wall": ["to the sunny side of the barn", "at the west wall of the lord's barn"],
     "north-manor-bed": ["back to my straw in the barn", "asleep in the lord's barn"],
-    "north-manor-table": ["in to my bread", "in the lord's barn, eating"]
+    "north-manor-table": ["in to my bread", "in the lord's barn, eating"],
+    "stall-bread": ["back to my stall", "at the bread stalls in the Thursday Market"],
+    "buy-bread": ["to buy bread", "at the bread stalls in the Thursday Market"],
+    "stall-cheese": ["back to my stall", "at the cheese stalls in the Thursday Market"],
+    "buy-cheese": ["to buy cheese", "at the cheese stalls in the Thursday Market"],
+    "stall-eggs": ["back to my stall", "at the egg baskets in the Thursday Market"],
+    "buy-eggs": ["to buy eggs", "at the egg baskets in the Thursday Market"],
+    "stall-fruit": ["back to my stall", "at the fruit stalls in the Thursday Market"],
+    "buy-fruit": ["to buy fruit", "at the fruit stalls in the Thursday Market"],
+    "stall-roots": ["back to my stall", "at the onions and leeks in the Thursday Market"],
+    "buy-roots": ["to buy onions and leeks", "at the onions and leeks in the Thursday Market"],
+    "stall-ale": ["back to my stall", "at the ale barrels in the Thursday Market"],
+    "buy-ale": ["to buy a cup of ale", "at the ale barrels in the Thursday Market"],
+    "stall-pots": ["back to my stall", "at the pots in the Thursday Market"],
+    "buy-pots": ["to buy a pot", "at the pots in the Thursday Market"],
+    "stall-baskets": ["back to my stall", "at the baskets in the Thursday Market"],
+    "buy-baskets": ["to buy a basket", "at the baskets in the Thursday Market"],
+    "stall-meat": ["back to my stall", "at the butchers in the Thursday Market"],
+    "buy-meat": ["to buy meat", "at the butchers in the Thursday Market"],
+    "stall-candles": ["back to my stall", "at the candles in the Thursday Market"],
+    "buy-candles": ["to buy candles", "at the candles in the Thursday Market"],
+    "stall-cloth": ["back to my stall", "at the cloth in the Thursday Market"],
+    "buy-cloth": ["to buy cloth", "at the cloth in the Thursday Market"],
+    "wagon": ["back to my cart", "at the carts in the Thursday Market"],
+    "pen": ["back to my pigs", "at the pigs in the Thursday Market"],
+    "cross": ["to the market cross", "on the steps of the market cross"],
+    "market-talk": ["over there to talk", "in the Thursday Market"],
+    "talk-bar": ["up to Monk Bar", "inside Monk Bar"],
+    "talk-aldwark": ["to the corner of Aldwark", "at the corner of Aldwark"],
+    "talk-close": ["to the Minster gate", "at the gate of the Minster close"],
+    "talk-row": ["to the new row by the church", "at the row by Holy Trinity"],
+    "talk-trinity": ["to Holy Trinity", "at Holy Trinity in Goodramgate"],
+    "talk-kings": ["to the King's court", "at the King's court"],
+    "talk-petergate": ["to Petergate", "in Petergate"],
+    "talk-swinegate": ["to Swinegate", "in Swinegate"],
+    "talk-road": ["out before the bar", "on the road before the bar"],
+    "shop": ["to a shop", "at one of the shops"],
+    "well": ["to the well", "at the well"],
+    "bar-porter": ["back to the bar", "at Monk Bar"],
+    "bar-toll": ["back to the bar", "under Monk Bar, taking the toll"],
+    "market-keeper": ["round the market", "going round the market"],
+    "street-round": ["up and down the streets", "somewhere in the streets"],
+    "street-watch": ["round the streets", "on watch in the streets"],
+    "water-round": ["round with my water", "carrying water"],
+    "stroll": ["for a walk", "walking about"],
+    "to": ["home", "not in this part of the city"]
   },
   "feasts": {
     "Matthew": "Saint Matthew's day",
@@ -1003,6 +1048,189 @@
         "They say that you know how {who} died. Leave me alone.",
         "First I want to know who killed {who}. Then we can talk."
       ]
-    }
+    },
+    "stall-bread": { "anybody": [
+      "Farthing loaves and halfpenny loaves. The city sets the weight.",
+      "This is this morning's bread. The oven was lit before you were up.",
+      "If a loaf is too light I pay for it, and everybody hears of it."
+    ] },
+    "stall-cheese": { "anybody": [
+      "Butter is on the left and cheese on the right.",
+      "This one has lain since May. Smell it.",
+      "Keep it in a cloth and it lasts you to Christmas."
+    ] },
+    "stall-eggs": { "anybody": [
+      "They were laid yesterday. Hold one up to the light if you like.",
+      "I walked in from the country with them, and not one is broken."
+    ] },
+    "stall-fruit": { "anybody": [
+      "Apples and pears. The plums are nearly over.",
+      "Take the ones with spots. They are the sweet ones.",
+      "The nuts are early this year."
+    ] },
+    "stall-roots": { "anybody": [
+      "Onions, leeks and cabbage. I dug them this morning.",
+      "Peas for the pot, dry as bone. They keep all winter."
+    ] },
+    "stall-ale": { "anybody": [
+      "It was brewed on Monday, and the taster has had his cup of it.",
+      "Bring your own cup, or drink from mine and give it back."
+    ] },
+    "stall-pots": { "anybody": [
+      "Knock on it. If it rings it is whole.",
+      "I have carried these for ten miles. Mind your elbow.",
+      "The green ones hold water. The others are for the fire."
+    ] },
+    "stall-baskets": { "anybody": [
+      "Willow, all of it. I cut it myself in winter.",
+      "A pail, a bowl or a basket. Everybody needs one of them."
+    ] },
+    "stall-meat": { "anybody": [
+      "It was killed this morning. Tomorrow I may not sell it any more.",
+      "Mind the dogs. They watch me more closely than you do."
+    ] },
+    "stall-candles": { "anybody": [
+      "Tallow burns well enough. Wax is for the Minster.",
+      "Take rushes if you only want to find your bed."
+    ] },
+    "stall-cloth": { "anybody": [
+      "Feel it. It has been fulled twice.",
+      "Country cloth. It is not for a lord, but it keeps the rain off.",
+      "I measure by the ell of the city, and you can watch me do it."
+    ] },
+    "buy-bread": { "anybody": [
+      "A loaf costs as much as ever and gets smaller every year.",
+      "I only want bread, and I have been waiting since Mass."
+    ] },
+    "buy-cheese": { "anybody": [
+      "Do not let them sell you the rind.",
+      "I taste before I pay."
+    ] },
+    "buy-eggs": { "anybody": [
+      "A dozen, and I look at every one of them.",
+      "They were cheaper last week."
+    ] },
+    "buy-fruit": { "anybody": [
+      "My children eat them faster than I can carry them home.",
+      "Some of these are bruised. She knows it too."
+    ] },
+    "buy-roots": { "anybody": [
+      "There is pottage again today. There is pottage every day.",
+      "Leeks, and then I am done."
+    ] },
+    "buy-ale": { "anybody": [
+      "One cup, and then back to work.",
+      "She brews better than her neighbour. Do not tell her neighbour."
+    ] },
+    "buy-pots": { "anybody": [
+      "The old one has cracked. It was my own fault.",
+      "I look at them for a long time and then I buy the first one."
+    ] },
+    "buy-baskets": { "anybody": [
+      "The handle always goes first.",
+      "I need one that a cat does not get into."
+    ] },
+    "buy-meat": { "anybody": [
+      "Meat, if the price is right. If not it is pottage.",
+      "I look at the knife first, and then at the meat."
+    ] },
+    "buy-candles": { "anybody": [
+      "The evenings are getting shorter. One notices it by the candles.",
+      "One pound of them, and they have to last."
+    ] },
+    "buy-cloth": { "anybody": [
+      "It is for a hood. The old one lets the rain in.",
+      "If the colour runs I bring it back to him."
+    ] },
+    "wagon": { "anybody": [
+      "The horse is out of the shafts and the cart stays here until noon.",
+      "Four hours on the road for one cart of straw."
+    ] },
+    "pen": { "anybody": [
+      "They do not bite. Most of them do not.",
+      "A pig knows more than you think."
+    ] },
+    "cross": { "anybody": [
+      "I am waiting for somebody. If he comes, he comes here.",
+      "From these steps you see the whole market."
+    ] },
+    "market-talk": { "anybody": [
+      "We only talk. Everybody talks here.",
+      "You are not from the city, are you?",
+      "If you want news, stand still in the market. It comes to you."
+    ] },
+    "talk-bar": { "anybody": [
+      "That is Monk Bar. At night it is shut, so be on the right side of it.",
+      "Everything that comes from Malton comes through here."
+    ] },
+    "talk-aldwark": { "anybody": [
+      "It is quieter down there than on the market.",
+      "Mind the gutter. It runs down the middle."
+    ] },
+    "talk-close": { "anybody": [
+      "They are building the east end of the Minster. I shall not see it finished.",
+      "Hear the masons. That goes on until dark."
+    ] },
+    "talk-row": { "anybody": [
+      "These belong to the church. The rent goes to its altar.",
+      "One room below and one above, and a door of your own."
+    ] },
+    "talk-trinity": { "anybody": [
+      "Go in if you like. It is cool in there.",
+      "My mother lies in this churchyard."
+    ] },
+    "talk-kings": { "anybody": [
+      "Straight on is the market. You cannot miss it.",
+      "Everybody meets here who goes from one street to the other."
+    ] },
+    "talk-petergate": { "anybody": [
+      "That way you come to the Minster.",
+      "The good shops are all in this street."
+    ] },
+    "talk-swinegate": { "anybody": [
+      "It is narrow, but it is the shortest way.",
+      "You smell why it has that name."
+    ] },
+    "talk-road": { "anybody": [
+      "The city begins behind that gate, and so do the prices.",
+      "Clean your shoes on the grass. It is no use, but one does it."
+    ] },
+    "shop": { "anybody": [
+      "I look at it every week. One day I buy it.",
+      "His shutter is his table. When it is down he sells."
+    ] },
+    "well": { "anybody": [
+      "One waits here longer than one draws.",
+      "Let the bucket fall flat, or it floats."
+    ] },
+    "bar-porter": { "anybody": [
+      "Come in. The bar is open until the curfew bell.",
+      "I open at sunrise and shut at curfew. In between I count carts.",
+      "You look as if you had walked a long way."
+    ] },
+    "bar-toll": { "anybody": [
+      "A man on foot pays nothing. A cart does.",
+      "I write nothing down. I know them all."
+    ] },
+    "market-keeper": { "anybody": [
+      "Weights and measures. Somebody has to look at them.",
+      "If anybody gives you short measure, tell me."
+    ] },
+    "street-round": { "anybody": [
+      "Pies, hot pies. They were hot.",
+      "I have been up and down this street since Mass."
+    ] },
+    "street-watch": { "anybody": [
+      "The curfew has been rung. Why are you still about?",
+      "Keep to the middle of the street and carry a light."
+    ] },
+    "water-round": { "anybody": [
+      "It is heavier than it looks.",
+      "From the river to the kitchen, ten times a day."
+    ] },
+    "stroll": { "anybody": [
+      "I walk because I like it.",
+      "It is a good day for it."
+    ] }
   }
 }

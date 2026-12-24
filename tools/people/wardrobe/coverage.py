@@ -92,7 +92,8 @@ def fit(folder, items):
     body = items[0]
     runs = list(strands(folder, body))
     for item in items[1:]:
-        if not item.get("fabric"):
+        # A coif or a hat is stiff and has its own list, see headwear.py.
+        if not item.get("fabric") or item.get("covers"):
             continue
         surface = shell(folder, item["asset"])
         spans = []

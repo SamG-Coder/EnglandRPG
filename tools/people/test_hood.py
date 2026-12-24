@@ -155,7 +155,7 @@ class Riding(unittest.TestCase):
         self.assertLess(away.max(), 0.2)
 
     def test_conflicting_or_loose_things_are_rejected(self):
-        self.assertEqual({dress.hooded([name]) for name in dress.CHOICES}, {None, *cote.CLOTHS})
+        self.assertEqual({dress.hooded([name]) for name in dress.CHOICES}, {None, *hood.KINDS})
         worn = ["cote", "girdle", "purse", "grey-hood"]
         self.assertEqual(dress.spread(worn), dress.spread(["cote"]))
         for choices in (["grey-hood"], ["cote", "purse"], ["cote", "grey-hood", "blue-hood"]):

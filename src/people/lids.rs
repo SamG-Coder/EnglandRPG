@@ -188,7 +188,7 @@ impl Opening {
 
 impl Walk {
     /// Between the eyes in the bind pose.
-    pub(super) fn bridge(&self) -> Vec3 {
+    pub(crate) fn bridge(&self) -> Vec3 {
         Vec3::new(0., -0.095, 1.600 + self.stature)
     }
 

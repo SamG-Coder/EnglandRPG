@@ -15,6 +15,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import church  # noqa: E402
 import gate  # noqa: E402
+import grain  # noqa: E402
 import ground as land  # noqa: E402
 import house  # noqa: E402
 import kit  # noqa: E402
@@ -23,6 +24,7 @@ import people  # noqa: E402
 import plan  # noqa: E402
 import stone  # noqa: E402
 import street  # noqa: E402
+import weather  # noqa: E402
 from kit import UP  # noqa: E402
 
 # The prepared village lends its maps, trees and sky.
@@ -30,11 +32,36 @@ VILLAGE = Path(sys.argv[2] if len(sys.argv) > 2 else 'out/holding/village')
 TREES = {'elm-young': 1., 'elder': 1., 'thorn-open': 1.}
 
 
+class Village:
+    """Things that the prepared village lends, corner for corner."""
+
+    def __init__(self):
+        head = VILLAGE.with_suffix('.json').read_text()
+        data = json.JSONDecoder()
+        self.count, self.faces = (int(head[head.index(k)+len(k):].split(',')[0].strip(' :'))
+                                  for k in ('"vertices"', '"triangles"'))
+        rows, _ = data.raw_decode(head, head.index('[', head.index('"parts"')))
+        self.rows, start = {}, 0
+        for row in rows:
+            self.rows[row['name']] = start, row['triangles']
+            start += row['triangles']
+        self.light, _ = data.raw_decode(head, head.index('[', head.index('"light"')))
+
+    def part(self, name, last=0):
+        """The corners and faces of a part, sixteen numbers to a corner."""
+        start, n = self.rows[name] if name else (self.faces-last, last)
+        path = VILLAGE.with_suffix('.bin')
+        f = np.array(np.memmap(path, '<u4', 'r', offset=self.count*64+12*start, shape=(n, 3)))
+        first, end = int(f.min()), int(f.max())+1
+        return np.array(np.memmap(path, '<f4', 'r', offset=first*64, shape=(end-first, 16))), f-np.uint32(first)
+
+
 class City:
     def __init__(self, folder, seed=1368):
         self.folder, self.seed = Path(folder), seed
         self.rng = np.random.default_rng(seed)
-        self.parts, self.patches, self.stock = [], {}, {}
+        self.parts, self.patches, self.stock, self.lent = [], {}, {}, {}
+        self.village = Village()
         self.taken, self.footprints = [], []
         # what people come for: doors, shop boards, stalls and carts
         self.doors, self.counters, self.stalls, self.carts = [], [], [], []
@@ -44,7 +71,10 @@ class City:
         """Random numbers that stay the same when something else changes."""
         return np.random.default_rng([self.seed]+[sum(map(ord, str(w))) for w in words])
 
-    def part(self, name, mesh):
+    def part(self, name, mesh, **aged):
+        """Something that stands once. With years its stones have weathered."""
+        if aged:
+            weather.age(mesh, self.ground.height, **aged)
         if mesh.count:
             self.parts.append((name, mesh.arrays()))
 
@@ -203,17 +233,19 @@ class City:
         gate.passage(mesh, rng)
         gate.barbican(mesh, rng)
         gate.ends(mesh, rng)
-        self.part('Monk Bar', mesh.placed((0., 0., 0.), plan.ALONG))
+        soot = [(np.append(plan.bar(0., y), z), far, w) for y, z, far, w in
+                ((0., 4.6, 2.3, .55), (3.2, 4.3, 1.5, .4), (17., 3.9, 1.1, .3))]
+        self.part('Monk Bar', mesh.placed((0., 0., 0.), plan.ALONG), years=1., soot=soot)
         mesh = kit.Mesh()
         gate.curtain(mesh, rng, plan.WALL_NW, plan.OUT)
         gate.curtain(mesh, rng, plan.WALL_SE, plan.OUT)
-        self.part('City wall', mesh)
+        self.part('City wall', mesh, years=1.45)
         # low walls hold the bank back from the road inside the bar
         mesh = kit.Mesh()
         for a, b in (((-4.6, -4.4), (-7.2, -9.2)), ((-7.2, -9.2), (-9.6, -13.4)),
                      ((9.4, -13.6), (7.2, -9.2)), ((7.2, -9.2), (4.6, -4.4))):
             self.garth(mesh, plan.bar(*a), plan.bar(*b), 1.15, rng, .42)
-        self.part('Bank walls', mesh)
+        self.part('Bank walls', mesh, years=1.2)
 
     def garth(self, mesh, a, b, high, rng, thick=.4, tone=stone.LIME*.92):
         """A free wall on sloping ground, in steps."""
@@ -268,11 +300,11 @@ class City:
             for h in (.5, 1.4, 2.3):
                 kit.boxes(mesh, [a3+out*-.215+d3*(s0+.66)+UP*h], [.66, .006, .035], street.IRON, rng,
                           np.stack([d3, out, UP], 1), .003, 'iron', .6)
-        self.part('Close gate', mesh)
+        self.part('Close gate', mesh, years=1.)
         mesh = kit.Mesh()
         self.garth(mesh, plan.WEST_3[0], (-104., -76.), high, rng, .8)
         self.garth(mesh, (-104., -76.), (-138., -92.), high, rng, .8)
-        self.part('Close wall', mesh)
+        self.part('Close wall', mesh, years=1.3)
         mesh = kit.Mesh()
         yard = np.array(plan.TRINITY_YARD)
         for p, q in zip(yard[1:-1], yard[2:]):
@@ -281,7 +313,7 @@ class City:
         for p, q in (((-169.6, -315.), (-172.4, -311.8)), ((-169.6, -315.), (-157.4, -326.6)),
                      ((-202.6, -340.1), (-195.4, -339.1)), ((20.5, 42.), (36.5, 55.8))):
             self.garth(mesh, p, q, 1.5, rng)
-        self.part('Churchyard walls', mesh)
+        self.part('Churchyard walls', mesh, years=1.3)
 
     def market(self):
         """The open place with its cross, and the boards along its sides."""
@@ -292,15 +324,23 @@ class City:
         z = float(self.ground.height(*c))
         o = np.array([*c, z])
         for i, r in enumerate((1.75, 1.35, .95)):
-            gate.drum(mesh, o, r, -.35 if i == 0 else i*.22-.02, .22*(i+1), rng, blocks=16-2*i, course=.6,
-                      thick=.6, tone=tone)
+            foot, head = -.35 if i == 0 else i*.22-.02, .22*(i+1)
+            gate.drum(mesh, o, r, foot, head, rng, course=(foot-1., foot, head), block=(.45, .8), tone=tone,
+                      wear=2.5)
+            # worn treads, each stone as wide as the step
+            a = np.linspace(0., 2*np.pi, 15-3*i)+.2*i
+            for u, v in zip(a[:-1], a[1:]):
+                q = np.linspace(u+.004, v-.004, 5)
+                ring = [[(r-.004)*np.cos(t), (r-.004)*np.sin(t), head] for t in q]
+                ring += [[(r-.52)*np.cos(t), (r-.52)*np.sin(t), head+.004] for t in q[::-1]]
+                kit.flat(mesh, o+np.array(ring), kit.paint(tone, rng, 1, .07, .012)[0], 'limestone')
         kit.boxes(mesh, [o+UP*.98], [.34, .34, .32], tone, rng, bevel=.05)
         kit.beams(mesh, [o+UP*1.28], [o+UP*4.1], .27, .27, tone, rng, up=[.6, .8, 0.], cuts=4,
-                  edge=.06, wander=.001, kind='ashlar', taper=.72)
+                  edge=.06, wander=.001, kind='limestone', taper=.72)
         kit.boxes(mesh, [o+UP*4.17], [.19, .19, .07], tone, rng, bevel=.03)
         kit.boxes(mesh, [o+UP*4.62, o+UP*4.68], [[.07, .06, .4], [.30, .055, .065]], tone, rng,
                   np.stack([np.append(plan.ALONG, 0.), np.append(plan.OUT, 0.), UP], 1), .02)
-        self.part('Market cross', mesh)
+        self.part('Market cross', mesh, years=1.2)
         self.taken.append([tuple(c+1.8*np.array([np.cos(a), np.sin(a)])) for a in np.arange(12)*np.pi/6])
         turn = {'u': plan.FIELD_U, '-u': -plan.FIELD_U, 'v': plan.FIELD_V, '-v': -plan.FIELD_V}
         for i, (goods, u, v, side) in enumerate(plan.STALLS):
@@ -382,62 +422,109 @@ class City:
                                  rng.uniform(.9, 1.1), half=half)
                     s += rng.uniform(7., 19.)
 
+    def strew(self, name, count, make, x, y, lift=0., scale=(.8, 1.2)):
+        """Lay some of a kind of thing on the ground, turned at random."""
+        rng = self.own('strew', name)
+        g = self.ground
+        z = g.height(x, y)
+        dx, dy = g.slope(x, y, .2)
+        for k in range(len(x)):
+            if np.hypot(dx[k], dy[k]) > 1.3:
+                continue
+            i = int(rng.integers(count))
+            self.prototype(f'{name} {i:02}', lambda i=i: make(self.own(name, i))).append(
+                [x[k], y[k], z[k]+lift, rng.uniform(0., 6.28), rng.uniform(*scale), dx[k], dy[k]])
+
     def paving(self):
-        """Cobbles on the streets, litter by the walls, turf on the banks."""
+        """Cobbles sunk in earth, and what lies on a street."""
         rng = self.own('paving')
         g = self.ground
-        period = 6
-        stock = street.cobbles(period, self.own('cobbles'))
-        n = int(round(1./land.STEP))
-        lo = np.floor(land.LOWER).astype(int)
-        cover = g.open[:(g.open.shape[0]//n)*n, :(g.open.shape[1]//n)*n]
-        yard = g.yard[:cover.shape[0], :cover.shape[1]]
-        shape = (cover.shape[0]//n, n, cover.shape[1]//n, n)
-        part = (cover & ~yard).reshape(shape).mean((1, 3))
-        green = yard.reshape(shape).mean((1, 3))
-        i, j = np.where(part > .01)
-        x, y = i+lo[0]+.5, j+lo[1]+.5
+        period, cell = 6, .5
+        stock = street.cobbles(period, self.own('cobbles'), cell)
+        n = int(round(cell/land.STEP))
+        shape = g.street.shape[0]//n, n, g.street.shape[1]//n, n
+        part = g.street[:shape[0]*n, :shape[2]*n].reshape(shape).mean((1, 3))
+        i, j = np.where(part > .3)
+        x, y = land.LOWER[0]+(i+.5)*cell, land.LOWER[1]+(j+.5)*cell
+        # They follow the ground, less what has come over them.
+        level = lambda x, y: g.height(x, y)+g.look(g.crown, x, y)
+        e = .19
+        z = .25*(level(x-e, y)+level(x+e, y)+level(x, y-e)+level(x, y+e))
+        dx = np.clip((level(x+e, y)-level(x-e, y))/(2*e), -.3, .3)
+        dy = np.clip((level(x, y+e)-level(x, y-e))/(2*e), -.3, .3)
+        seen = z-.25*(g.height(x-e, y)+g.height(x+e, y)+g.height(x, y-e)+g.height(x, y+e)) > -.0225
+        m = int(round(period/cell))
+        for k in np.where(seen)[0]:
+            key = int(i[k]) % m, int(j[k]) % m
+            if stock[key].count:
+                self.prototype(f'Cobbles {key[0]:02} {key[1]:02}', lambda: stock[key]).append(
+                    [x[k], y[k], z[k]-.0135, 0., 1., dx[k], dy[k]])
+        # crumbs and chips where the earth is bare, straw by the walls, dung
+        i, j = np.where(g.street)
+        at = np.stack([land.LOWER[0]+(i+.5)*land.STEP, land.LOWER[1]+(j+.5)*land.STEP], 1)
+        mud, wall = g.mud[i, j], g.rim[i, j]
+        _, side = g.wall_side(*at.T)
+        area = land.STEP**2
+        pick = lambda many: at[rng.random(len(at)) < many*area]+rng.uniform(-.06, .06, (1, 2))
+        near = side < 45.
+        self.strew('Grit', 6, street.grit, *pick(near*(.25+1.5*land.smooth(mud*1.6-.5))).T)
+        heaps = land.noise(np.concatenate([at, 0.*at[:, :1]], 1), 2.6, 51)
+        self.strew('Litter', 6, street.litter,
+                   *pick(near*(.08+1.2*np.exp(-wall/.45)*heaps+.8*land.smooth((heaps-.62)/.1))).T)
+        self.strew('Dung', 4, street.dung, *pick(.016*near*(wall > .8)).T)
+        self.strew('Trodden dung', 4, lambda own: street.dung(own, False), *pick(.035*near*(wall > .6)).T)
+
+    def borrow(self, name):
+        """A plant of the village with its own materials."""
+        if name not in self.lent:
+            self.lent[name] = self.village.part(name)
+            self.patches[name] = []
+        return self.patches[name]
+
+    # what grows: names in the village, how many of each, share and size
+    SWARD = {'low': [('Pasture | Close bite', 5, .34, (.8, 1.15)), ('Pasture | Rising', 5, .30, (.75, 1.15)),
+                     ('Pasture | Low sprays', 5, .16, (.8, 1.2)), ('Pasture | Combed', 4, .20, (.8, 1.2))],
+             'tall': [('Dale | Rough chalk', 4, .36, (.75, 1.1)), ('Fields | Dale slope', 4, .30, (.75, 1.1)),
+                      ('Wayside | Bent', 3, .24, (.7, 1.05)), ('Banks | Spent grass', 3, .10, (.38, .62))],
+             'edge': [('Bank turf | Tread fringe', 2, .35, (.8, 1.2)), ('Pasture | Stubble', 4, .35, (.8, 1.3)),
+                      ('Wayside | Short edge', 2, .22, (.8, 1.2)), ('Wayside | Ribwort', 2, .08, (.8, 1.1))]}
+
+    def sward(self):
+        """Grass of the banks, the churchyard and the road side."""
+        rng = self.own('sward')
+        g = self.ground
+        x, y = rng.uniform(-88., 72., 64000), rng.uniform(-78., 92., 64000)
+        i, j = np.where(g.yard)
+        few = rng.random(len(i)) < 3.2*land.STEP**2
+        yard = np.stack([land.LOWER[0]+(i[few]+rng.random(few.sum()))*land.STEP,
+                         land.LOWER[1]+(j[few]+rng.random(few.sum()))*land.STEP], 1)
+        # no grass grows in the nave of Holy Trinity
+        along = np.array(plan.TRINITY['along'])/np.hypot(*plan.TRINITY['along'])
+        q = (yard-np.array(plan.TRINITY['west']))@np.array([along, [-along[1], along[0]]]).T
+        yard = yard[~((q[:, 0] > .3) & (q[:, 0] < 22.1) & (q[:, 1] > -8.1) & (q[:, 1] < 2.8))]
+        x, y = np.concatenate([x, yard[:, 0]]), np.concatenate([y, yard[:, 1]])
         _, side = g.wall_side(x, y)
-        keep = side < 21.+rng.normal(0., 1.6, len(x))
-        z = .25*(g.height(x-.4, y)+g.height(x+.4, y)+g.height(x, y-.4)+g.height(x, y+.4))
-        dx, dy = g.slope(x, y, .4)
-        z -= g.bury(x, y)
-        for k in np.where(keep)[0]:
-            key = int(x[k]-.5) % period, int(y[k]-.5) % period
-            name = f'Cobbles {key[0]} {key[1]}'
-            self.prototype(name, lambda key=key: stock[key]).append(
-                [x[k], y[k], z[k], 0., 1., dx[k], dy[k]])
-        for k in np.where(rng.random(len(x)) < np.where(part[i, j] < .99, .42, .13))[0]:
-            name = f'Litter {int(rng.integers(4))}'
-            self.prototype(name, lambda name=name: street.litter(self.own(name))).append(
-                [x[k], y[k], z[k]+.006, rng.uniform(0., 6.28), 1., dx[k], dy[k]])
-        # turf: the churchyard, the banks near the bar and the road side
-        gx, gy = np.meshgrid(np.arange(-80., 72.)+.5, np.arange(-70., 92.)+.5, indexing='ij')
-        gx, gy = gx.ravel(), gy.ravel()
-        _, side = g.wall_side(gx, gy)
-        near = g.away(gx, gy)
-        on = (side > -12.8) & (abs(side) > .9) & (near > .35) & (near < 58.) & (side < 60.)
-        p = np.stack([gx, gy], 1)
-        inside = (abs(p@plan.ALONG) < 4.9) & (p@plan.OUT > -5.) & (p@plan.OUT < 18.)
-        on &= ~inside
-        i, j = np.where(green > .3)
-        gx = np.concatenate([gx[on], i+lo[0]+.5])
-        gy = np.concatenate([gy[on], j+lo[1]+.5])
-        tx, ty = np.array(plan.TRINITY['west']), np.array(plan.TRINITY['along'])
-        q = np.stack([gx, gy], 1)-tx
-        e = ty/np.hypot(*ty)
-        u, v = q@e, q@np.array([-e[1], e[0]])
-        nave = (u > .4) & (u < 22.) & (v > -8.) & (v < 2.7)
-        gx, gy = gx[~nave], gy[~nave]
-        z = g.height(gx, gy)
-        dx, dy = g.slope(gx, gy, .45)
-        for k in range(len(gx)):
-            if np.hypot(dx[k], dy[k]) > 1.7:
-                continue
-            name = f'Turf {int(rng.integers(5))}'
-            high = .07+.03*(sum(map(ord, name)) % 3)
-            self.prototype(name, lambda name=name, high=high: street.turf(self.own(name), 1500, high)).append(
-                [gx[k], gy[k], z[k], rng.uniform(0., 6.28), 1.02, dx[k], dy[k]])
+        near = g.away(x, y)
+        p = np.stack([x, y], 1)
+        inside = (abs(p@plan.ALONG) < 4.6) & (p@plan.OUT > -5.) & (p@plan.OUT < 18.)
+        bank = (side > -12.8) & (side < 60.) & (abs(side) > .8) & ~inside & (near < 58.)
+        bank &= rng.random(len(x)) < np.where(near < 22., 1., .55)
+        keep = bank | (np.arange(len(x)) >= 64000)
+        x, y = x[keep], y[keep]
+        _, cover = g.colour(x, y)
+        spot = np.stack([x, y, 0.*x], 1)
+        tuft = land.noise(spot, 1.7, 61)*.6+land.noise(spot, .55, 62)*.4
+        keep = rng.random(len(x)) < cover*1.25-.12
+        x, y, cover, tuft = x[keep], y[keep], cover[keep], tuft[keep]
+        z = g.height(x, y)
+        dx, dy = g.slope(x, y, .3)
+        steep = np.hypot(dx, dy)
+        for k in np.where(steep < 1.3)[0]:
+            kind = 'edge' if cover[k] < .62 else 'tall' if tuft[k] > .565 or rng.random() < .06 else 'low'
+            rows = self.SWARD[kind]
+            name, count, _, size = rows[int(rng.choice(len(rows), p=[r[2] for r in rows]))]
+            self.borrow(f'{name} {int(rng.integers(count))+1:02}').append(
+                [x[k], y[k], z[k], rng.uniform(0., 6.28), rng.uniform(*size), dx[k], dy[k]])
 
     def plain(self, k):
         """One of the houses that are only seen over the roofs of others."""
@@ -539,36 +626,57 @@ class City:
         table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text())['maps']
         source = np.memmap(VILLAGE.with_suffix('.maps'), '<u4', 'r')
         used = set()
+        names = {row['address']: name for name, row in table.items()}
+        borrowed = {names[int(a)] for v, _ in self.lent.values() for a in np.unique(v[:, 14]) if a > 0.}
         for _, (v, _) in self.parts:
             used |= set(np.unique(v[:, 12]).astype(int))
         for mesh in self.stock.values():
             used |= set(np.unique(mesh.arrays()[0][:, 12]).astype(int))
-        address, mean, dull, metres, registry = {}, {}, {}, {}, {}
+        address, mean, dull, metres, registry, moved = {}, {}, {}, {}, {}, {}
         cursor = 0
+        # The earth and its grass come first, as the engine wants them.
+        order = ['ground', 'sward']+sorted((set(kit.KINDS[k] for k in used)-{'plain', 'ground'}) | borrowed)
         with (folder/'york.maps').open('wb') as out:
-            for k in sorted(used):
-                name = kit.KINDS[k]
-                if name == 'plain':
-                    continue
-                row = table[name]
-                a = row['address']
-                w, h = int(source[a]), int(source[a+1])
-                record = np.array(source[a:a+2+3*w*h])
-                cursor = (cursor+15)//16*16
+            for name in order:
+                if name in grain.OWN:
+                    record, row = grain.OWN[name]()
+                    w, h = row['texels']
+                else:
+                    row = table[name]
+                    a = row['address']
+                    w, h = int(source[a]), int(source[a+1])
+                    record = np.array(source[a:a+2+3*w*h])
+                    if name == 'ground':
+                        record = grain.clay(record)
+                    moved[a] = cursor if name == 'sward' else (cursor+15)//16*16
+                if name != 'sward':
+                    cursor = (cursor+15)//16*16
                 out.write(bytes(4*cursor-out.tell()))
                 out.write(record.tobytes())
-                address[k], metres[k] = cursor, row['metres']
                 colour = record[2:2+w*h].view('u1').reshape(-1, 4)[:, :3]/255.
+                k = kit.KIND.get(name, name)
+                address[k], metres[k] = cursor, row['metres']
                 mean[k] = (((colour+.055)/1.055)**2.4).mean(0)
                 dull[k] = record[2+2*w*h:].view('u1').reshape(-1, 4)[:, 1].mean()/255.
                 registry[name] = dict(row, address=cursor)
                 cursor += len(record)
+        assert registry['ground']['address'] == 0 and registry['sward']['address'] == 2+3*2048**2
         (folder/'york.surfaces.json').write_text(json.dumps(dict(maps=registry, parts={}), indent=1))
-        light, emitter = _emitter()
-        jobs = self.parts+[(name, mesh.arrays()) for name, mesh in sorted(self.stock.items())]
+        light, emitter = self.village.light, self.village.part(None, 2)
+        jobs = self.parts+[(name, mesh.arrays()) for name, mesh in sorted(self.stock.items())]+sorted(self.lent.items())
         parts, vertices, triangles = [], 0, 0
         with (folder/'york.bin').open('wb') as out:
             for name, (v, f) in jobs:
+                if name in self.lent:
+                    full = v.copy()
+                    for a in np.unique(v[:, 14]):
+                        if a > 0.:
+                            full[v[:, 14] == a, 14] = moved[int(a)]
+                    out.write(full.astype('<f4').tobytes())
+                    parts.append(dict(name=name, triangles=len(f), role='surface'))
+                    vertices += len(v)
+                    triangles += len(f)
+                    continue
                 full = np.zeros((len(v), 16), '<f4')
                 full[:, :3], full[:, 4:7], full[:, 8:11] = v[:, :3], v[:, 3:6], v[:, 6:9]
                 full[:, 3], full[:, 7] = v[:, 9], .04
@@ -582,8 +690,12 @@ class City:
                     full[ids, 12:14] = v[ids, 10:12]/metres[k]
                     full[ids, 14] = address[k]
                     full[ids, 3] = np.clip(v[ids, 9]/dull[k], .05, 1.)
-                    if kit.KINDS[k] == 'iron':
-                        full[ids, 7] = .04
+                    if kit.KINDS[k] == 'ground':
+                        cover = v[ids, 13:14]
+                        both = mean[k]*(1.-cover)+mean['sward']*cover
+                        full[ids, 8:11] = np.clip(v[ids, 6:9]/both, .001, 2.)
+                        full[ids, 3], full[ids, 15] = v[ids, 9], -1.-cover[:, 0]
+                        full[ids, 7] = .021-.012*cover[:, 0]
                 assert np.isfinite(full).all(), name
                 out.write(full.tobytes())
                 parts.append(dict(name=name, triangles=len(f), role='surface'))
@@ -608,7 +720,7 @@ class City:
         nx, ny = (np.round((land.UPPER-land.LOWER)/pitch)+1).astype(int)
         y, x = np.meshgrid(land.LOWER[1]+np.arange(ny)*pitch, land.LOWER[0]+np.arange(nx)*pitch,
                            indexing='ij')
-        high = np.rint(1000.*(g.height(x, y)+.022-g.bury(x, y))).astype(int)
+        high = np.rint(1000.*(g.height(x, y)+np.clip(g.look(g.crown, x, y)+.004, 0., .018))).astype(int)
         sx, sy = plan.START
         i, j = g.cell(sx, sy)
         assert g.clear[i, j]
@@ -628,7 +740,8 @@ class City:
         placed = {k: len(v) for k, v in self.patches.items()}
         print('triangles', triangles, 'vertices', vertices, 'parts', len(parts), 'copies', sum(placed.values()))
         print('triangles in sight, copies counted',
-              sum(m[1][1].shape[0] for m in self.parts)+sum(self.stock[k].triangles()*n for k, n in placed.items()))
+              sum(m[1][1].shape[0] for m in self.parts)+sum((self.stock[k].triangles() if k in self.stock else len(self.lent[k][1]))*n
+                                                              for k, n in placed.items()))
 
 
 def _inside(p, polygon, margin):
@@ -647,25 +760,11 @@ def _face(mesh, rng, origin, u, n, length):
     return house.Face(h, origin, u, n, length, 4.)
 
 
-def _emitter():
-    """The village's sky lamp, which every scene has to have."""
-    head = VILLAGE.with_suffix('.json').read_text()
-    data = json.JSONDecoder()
-    at = head.index('"light"')
-    light, _ = data.raw_decode(head, head.index('[', at))
-    v, t = (int(head[head.index(k)+len(k):].split(',')[0].strip(' :')) for k in ('"vertices"', '"triangles"'))
-    faces = np.memmap(VILLAGE.with_suffix('.bin'), '<u4', 'r', offset=v*64)[3*(t-2):3*t]
-    first = int(faces.min())
-    count = int(faces.max())-first+1
-    corners = np.memmap(VILLAGE.with_suffix('.bin'), '<f4', 'r', offset=first*64, shape=(count, 16))
-    return light, (np.array(corners), np.array(faces).reshape(-1, 3)-first)
-
-
 def main():
     clock = time.time()
     city = City(sys.argv[1] if len(sys.argv) > 1 else 'out/york')
     for step in ('rows', 'lady_row', 'churches', 'walls', 'precincts', 'market', 'well', 'closings', 'furniture',
-                 'paving', 'beyond'):
+                 'paving', 'sward', 'beyond'):
         getattr(city, step)()
         print(f'{step:10} {time.time()-clock:6.1f} s', sum(len(p[1][1]) for p in city.parts), flush=True)
     city.part('Ground | York', city.ground.mesh())

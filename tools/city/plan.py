@@ -105,6 +105,60 @@ CARTS = [((-20.6, 9.5), (.12, 1.)), ((-20.9, 19.5), (-.1, -1.)), ((-5.2, -3.1), 
 PEN = ((-12.4, -2.5), (2., 1.25))
 
 
+def resample(line, step):
+    line = np.asarray(line, float)
+    s = np.concatenate([[0.], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+    t = np.linspace(0., s[-1], max(2, int(round(s[-1]/step))+1))
+    return np.stack([np.interp(t, s, line[:, i]) for i in (0, 1)], 1)
+
+
+def across(line):
+    """The direction to the left of a line at each of its points."""
+    d = np.gradient(np.asarray(line, float), axis=0)
+    d /= np.linalg.norm(d, axis=1)[:, None]
+    return np.stack([-d[:, 1], d[:, 0]], 1)
+
+
+def middle(one, other, step=5.):
+    """The line half way between two sides of a street."""
+    a, b = resample(one, step), resample(other, .5)
+    near = b[np.linalg.norm(a[:, None]-b[None], axis=2).argmin(1)]
+    mid = .5*(a+near)
+    for _ in range(2):
+        mid[1:-1] = .25*mid[:-2]+.5*mid[1:-1]+.25*mid[2:]
+    return mid
+
+
+def streets():
+    """The middle of every street, where its gutter runs."""
+    return [middle(EAST+EAST_2+EAST_3, WEST[1:]+WEST_2+WEST_3+LADY_ROW+WEST_4),
+            middle(GIRDLER_N, GIRDLER_S), middle(CRANES_N, CRANES_S), middle(PETERGATE_N, PETERGATE_S),
+            middle(COLLIERGATE, KINGS_COURT), middle(SWINEGATE_N, SWINEGATE_S+SWINEGATE_S2),
+            middle(SILVER_N, SILVER_S), middle(FEASE_E, FEASE_W), middle(DAVY_N, DAVY_S),
+            middle(FINKLE_W, FINKLE_E), middle(OGLE_N, OGLE_S), middle(ALDWARK_N, ALDWARK_S)]
+
+
+def tracks():
+    """Where carts go, each a line between the two wheels."""
+    road = resample(ROAD, 3.)
+    side = across(road)
+    way = [bar(0., y) for y in (17.4, 13., 8., 3., -2., -6., -10.)]
+    main = streets()
+    return [np.concatenate([(road+side*s*np.linspace(.35, 1.15, len(road))[:, None])[:0:-1], way, main[0][1:]])
+            for s in (-1., 1.)]+main[1:]+[
+        np.array([field(*q) for q in line]) for line in (
+            ((30., 14.3), (24., 13.8), (12., 13.), (0., 12.5), (-6., 11.4), (-14.2, 10.), (-14.3, -1.), (-20., -1.5)),
+            ((29., -7.), (24.6, -1.), (22., 8.), (21., 20.), (24., 30.), (28., 33.)),
+            ((24., 13.), (16., 3.), (6., -.2), (-4., -5.), (-14., -4.6), (-24., -1.)))]
+
+
+# where people and beasts go up the banks, in the bar's own axes
+PATHS = [[(-5., 21.), (-9.5, 17.5), (-12.5, 9.), (-11., 3.), (-7., 2.2), (-4.7, 2.4)], [(-11., 3.), (-30., 2.2), (-60., 2.3)],
+         [(4.7, 2.4), (30., 2.2), (75., 2.2)], [(5., 21.), (10., 14.5), (15., 4.), (14., 2.2)],
+         [(-7.6, -13.2), (-10.5, -9.), (-12., -4.), (-10., -1.4), (-5., -1.2)], [(-12., -4.), (-30., -1.6)],
+         [(8.6, -14.6), (11.5, -9.), (11., -3.), (5., -1.2)], [(11., -3.), (40., -1.6)]]
+
+
 def road_sides():
     line = np.array(ROAD)
     d = np.gradient(line, axis=0)

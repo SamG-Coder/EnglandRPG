@@ -57,6 +57,9 @@ pub struct Site {
     pub fires: Vec<[f32; 4]>,
     #[serde(default)]
     pub interiors: Vec<Interior>,
+    /// The water that he can wade into. Only the living village has any.
+    #[serde(skip)]
+    pub pond: Option<std::sync::Arc<crate::pond::Pond>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -521,6 +524,7 @@ mod tests {
             gate: None,
             fires: vec![],
             interiors: vec![],
+            pond: None,
         };
         assert!(s.validate().is_ok());
         assert_eq!(s.upper(), Vec2::new(-6.5, -2.75));

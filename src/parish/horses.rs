@@ -200,10 +200,10 @@ impl Parish {
     }
 
     /// He has led off a horse that is not his, from this place. Returns the
-    /// deed, if it is one.
+    /// deed, if it is one. In York only he himself can have brought it.
     pub fn leads_off(&mut self, horse: &Horse, from: Vec3) -> Option<usize> {
         let to = self.owner(horse).to_owned();
-        let theirs = !self.may_lead(horse);
+        let theirs = self.is_in_village() && !self.may_lead(horse);
         theirs.then(|| self.did(What::Took, Some(&to), Some(&horse.id), from))
     }
 
@@ -377,6 +377,7 @@ mod tests {
         let grey = Horse::of("grey").unwrap();
         it.arrives(Where::York);
         it.leaves(grey, [Vec2::new(20., 35.), Vec2::Y], None, true);
+        assert!(it.leads_off(grey, Vec3::ZERO).is_none());
         let saved = serde_json::to_value(&it.left["grey"]).unwrap();
         assert_eq!(saved["place"], "york");
         // A game from before there was a York says nothing of a place.

@@ -41,6 +41,7 @@ pub(super) mod review;
 mod road;
 mod service;
 mod skills;
+mod swim;
 mod torch;
 mod trade;
 mod watching;
@@ -314,13 +315,14 @@ struct Systems {
     wood: wood::Wood,
     watching: watching::Watching,
     doom: doom::Doom,
+    swim: swim::Swim,
 }
 
-/// The systems that need nothing but him, his horse and the ground, by their
+/// The systems that need nothing but people, horses and the ground, by their
 /// numbers in `Systems::all`. The others know their places in the village.
-const ANYWHERE: [usize; 10] = [1, 2, 3, 4, 5, 6, 7, 8, 10, 14];
+const ANYWHERE: [usize; 12] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 20];
 
-fn works_at<S>(place: Place, all: [S; 20]) -> impl Iterator<Item = (usize, S)> {
+fn works_at<S>(place: Place, all: [S; 21]) -> impl Iterator<Item = (usize, S)> {
     let here = move |who| place == Place::Wharram || ANYWHERE.contains(&who);
     (all.into_iter().enumerate()).filter(move |(who, _)| here(*who))
 }
@@ -328,7 +330,7 @@ fn works_at<S>(place: Place, all: [S; 20]) -> impl Iterator<Item = (usize, S)> {
 impl Systems {
     /// Those that work here, each with its number.
     fn all(&self) -> impl Iterator<Item = (usize, &dyn System)> {
-        let all: [&dyn System; 20] = [
+        let all: [&dyn System; 21] = [
             &self.folk,
             &self.fight,
             &self.hours,
@@ -349,13 +351,14 @@ impl Systems {
             &self.wood,
             &self.watching,
             &self.doom,
+            &self.swim,
         ];
         works_at(self.place, all)
     }
 
     fn all_mut(&mut self) -> impl Iterator<Item = (usize, &mut dyn System)> {
         let place = self.place;
-        let all: [&mut dyn System; 20] = [
+        let all: [&mut dyn System; 21] = [
             &mut self.folk,
             &mut self.fight,
             &mut self.hours,
@@ -376,6 +379,7 @@ impl Systems {
             &mut self.wood,
             &mut self.watching,
             &mut self.doom,
+            &mut self.swim,
         ];
         works_at(place, all)
     }
@@ -574,6 +578,7 @@ impl Living {
         self.systems.hours.settle(scene);
         self.systems.rest.settle(scene);
         self.systems.eat.settle(scene);
+        self.systems.swim.settle(scene);
         (self.systems.dress).settle(scene, &self.cast, &self.kinds, &self.parish);
         if let Some(player) = scene.actors.first() {
             self.parish.lend(&self.kinds, &player.items);
@@ -583,10 +588,10 @@ impl Living {
         }
         let walks: Vec<_> = scene.men().iter().map(|a| a.walk.clone()).collect();
         self.systems.pack.walks.clone_from(&walks);
-        let place = self.systems.place;
+        let (place, now) = (self.systems.place, self.parish.now);
         self.systems.horses.settle(scene, herd, place, floor)?;
         if place != Place::Wharram {
-            return Ok(());
+            return (self.systems.folk).settle(place, walks, &self.cast, now, floor);
         }
         self.systems.doom.settle(walks.clone(), floor);
         self.systems.labour.settle(walks.clone(), floor);
@@ -594,7 +599,7 @@ impl Living {
         self.systems.watching.settle(walks.clone(), floor);
         self.systems.watching.hang(scene);
         self.systems.herbs.settle(walks.clone(), scene, floor);
-        (self.systems.folk).settle(walks, &self.cast, self.parish.now, floor)
+        (self.systems.folk).settle(place, walks, &self.cast, now, floor)
     }
 
     /// Where he begins: at home, or where the road comes to another place.
@@ -694,6 +699,7 @@ impl Living {
     pub fn dark(&self) -> f32 {
         let wakes = (self.wakes / LIGHT).min(1.);
         let ends = self.systems.doom.dark().max(self.systems.law.dark());
+        let ends = ends.max(self.systems.swim.dark());
         self.quiet().max(wakes).max(ends)
     }
 
@@ -891,8 +897,10 @@ impl Living {
         let swish = all.max_by(|a, b| loud(a).total_cmp(&loud(b)));
         let watch = self.systems.watching.heard(ears);
         let wood = self.systems.wood.heard(ears);
+        let swims = self.systems.swim.heard(ears);
         let hoof = self.systems.horses.heard(ears);
-        let strike = doom.1.or(work.1).or(watch).or(fight.1).or(wood).or(hoof);
+        let strike = doom.1.or(work.1).or(watch).or(fight.1).or(wood);
+        let strike = strike.or(swims).or(hoof);
         (swish.unwrap_or_default(), strike)
     }
 
@@ -1003,10 +1011,10 @@ impl Living {
         self.wakes = FIRST;
     }
 
-    /// He has lost his head, or those who were after him have killed him, and
-    /// there is no way on from here.
+    /// He has lost his head or drowned, or those who were after him have killed
+    /// him, and there is no way on from here.
     pub fn is_dead(&self) -> bool {
-        self.systems.doom.is_dead() || self.systems.law.is_slain()
+        self.systems.doom.is_dead() || self.systems.law.is_slain() || self.has_drowned()
     }
 
     /// What is left to him who lies on the ground.
@@ -1049,6 +1057,7 @@ impl Living {
         self.systems.law = Default::default();
         self.systems.horses.forget();
         self.systems.watching.anew();
+        self.systems.swim.forget();
     }
 
     /// Nothing that happens from now on is written to the file.
@@ -1270,7 +1279,7 @@ mod tests {
     fn in_york_he_begins_at_the_gate_and_the_village_rests() {
         let floor = Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
         let mut it = Living::new(vec!["william".into()], &shirt(), None).unwrap();
-        assert_eq!(it.systems.all().count(), 20);
+        assert_eq!(it.systems.all().count(), 21);
         let gate = chase::control(floor.step(Vec3::new(3., -2., 0.), Vec3::ZERO), Vec3::Y);
         it.start = Some(gate);
         assert_eq!(it.stands(&floor), work::Work::home(&floor));

@@ -114,12 +114,12 @@ impl Deed {
 
 /// Minutes that nobody has watched. Whoever passes the dead man finds him if
 /// he still lies there, and in the morning those who look for him do. `stands`
-/// is where everybody is who is up. Some time later they have told the
+/// is where everybody of these rounds is who is up. Some time later they have told the
 /// constable, if there is one, and have woken him for it.
 pub(super) fn goes_by(
     deed: &mut Deed,
     now: Moment,
-    stands: &[Option<Vec2>],
+    (rounds, stands): (&Rounds, &[Option<Vec2>]),
     constable: Option<&str>,
     lies: bool,
 ) {
@@ -137,7 +137,7 @@ pub(super) fn goes_by(
         }
         return;
     }
-    let all = Rounds::all().rounds.iter().zip(stands);
+    let all = rounds.rounds.iter().zip(stands);
     let up: Vec<(&str, Vec2)> = all
         .filter_map(|(it, at)| Some((it.who.as_str(), (*at)?)))
         .filter(|(who, _)| !close(who, HIM))
@@ -227,7 +227,7 @@ impl Parish {
     pub fn is_accused(&self) -> bool {
         let sure =
             |(who, it): (&String, &Known)| it.is_sure() && !self.is_dead(who) && !close(who, HIM);
-        let known = |it: &Deed| self.is_in_village() && it.known.iter().any(sure);
+        let known = |it: &Deed| it.known.iter().any(sure);
         (self.deeds.iter()).any(|it| it.what == What::Killed && it.is_open() && known(it))
     }
 
@@ -243,7 +243,7 @@ impl Parish {
     /// morning and he was not at home.
     pub fn is_missed(&self, deed: usize) -> bool {
         let deed = &self.deeds[deed];
-        let all = Rounds::all();
+        let all = Rounds::at(self.place);
         let does = |n| all.whereabouts(&Days::around(self.now), n, self.now).1;
         let does = (deed.to.as_ref()).and_then(|who| does(all.number(who)?));
         let comes = matches!(does, Some(Act::Eat | Act::Sleep));
@@ -252,7 +252,7 @@ impl Parish {
 
     /// Where he should have been when he was killed.
     pub fn was_expected(&self, deed: usize) -> Option<Vec2> {
-        let (deed, all) = (&self.deeds[deed], Rounds::all());
+        let (deed, all) = (&self.deeds[deed], Rounds::at(self.place));
         let who = all.number(deed.to.as_ref()?)?;
         Some(all.whereabouts(&Days::around(deed.when), who, deed.when).0)
     }

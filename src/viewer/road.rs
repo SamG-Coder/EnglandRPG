@@ -333,14 +333,15 @@ mod tests {
                     let place = *place;
                     assert_eq!(live.window.id(), self.window.unwrap());
                     assert_eq!(app.o.here(), place);
-                    if live.frames < self.begun + 12 {
-                        return;
+                    match live.frames - self.begun {
+                        12..24 => puts(live, place, 5.),
+                        24..36 => puts(live, place, -0.5),
+                        _ => {}
                     }
-                    puts(live, place, if live.frames < self.begun + 24 { 5. } else { -0.5 });
-                    if live.living.as_ref().unwrap().dark() > 0. {
-                        println!("He leaves {}", place.name());
-                        self.part = Part::Goes(app.o.reaches()[0]);
-                    }
+                }
+                (Part::Begins(place), None) => {
+                    println!("He leaves {}", place.name());
+                    self.part = Part::Goes(app.o.here());
                 }
                 (Part::Goes(to), None) => {
                     // He is in the place that he has left if it ends now.

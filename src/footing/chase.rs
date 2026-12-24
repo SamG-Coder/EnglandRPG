@@ -12,6 +12,7 @@ use super::{CLEARANCE, EYE, Floor, Footing, Kind, Rect, Scene};
 use crate::{
     nvidia::layers::Layer,
     people::{Ground, Wall},
+    pond::Pond,
 };
 use glam::{IVec2, Mat4, Vec2, Vec3};
 use leaves::Leaves;
@@ -23,6 +24,8 @@ use support::Support;
 /// point over the ground to the next.
 const PIECE: f32 = 8.;
 const GROUND: f32 = 1.5;
+/// The lens stays so far above the water.
+const LENS: f32 = 0.18;
 /// No roof is higher over the ground.
 const HIGH: f32 = 30.;
 
@@ -43,6 +46,27 @@ pub(super) struct Geometry {
     deck: bool,
     gate_heights: Vec<[f32; 2]>,
     sectors: HashMap<IVec2, Vec<Rect>>,
+}
+
+/// The pond, and the solids without the boxes that keep others out of it.
+/// Sectors without such a box are left out.
+pub(super) struct Water {
+    pond: Arc<Pond>,
+    blocks: Vec<Rect>,
+    sectors: HashMap<IVec2, Vec<Rect>>,
+}
+
+impl Water {
+    fn new(pond: &Arc<Pond>, blocks: &[Rect], sectors: &HashMap<IVec2, Vec<Rect>>) -> Self {
+        let keeps = |r: &Rect| pond.keeps_out([r.lo.x, r.lo.y, r.hi.x, r.hi.y]);
+        let free = |all: &[Rect]| all.iter().copied().filter(|r| !keeps(r)).collect();
+        let shores = sectors.iter().filter(|(_, all)| all.iter().any(keeps));
+        Self {
+            blocks: free(blocks),
+            sectors: shores.map(|(at, all)| (*at, free(all))).collect(),
+            pond: pond.clone(),
+        }
+    }
 }
 
 fn material(scene: &Scene, index: u32) -> Layer {
@@ -200,8 +224,59 @@ impl Geometry {
     }
 }
 
+#[cfg(test)]
+impl Footing {
+    /// The west of the pond with its bank, and the boxes in its shallows.
+    pub(crate) fn basin() -> Self {
+        let pond = Arc::new(Pond::read().unwrap());
+        let lo = Vec2::new(-66., -312.);
+        let (pitch, cols, rows) = (0.125, 145, 129);
+        let at = |i: usize| lo + pitch * Vec2::new((i % cols) as f32, (i / cols) as f32);
+        let bed = |p: Vec2| pond.level - pond.bed(p);
+        let floor = Floor {
+            bounds: Rect {
+                lo,
+                hi: at(cols * rows - 1),
+            },
+            scale: Vec2::splat(pitch.recip()),
+            cols,
+            heights: (0..cols * rows).map(|i| bed(at(i))).collect(),
+        };
+        let boxes = (0..60).map(|i| {
+            let low = Vec2::new(-61.6, -311.5 + 0.24 * i as f32);
+            Rect {
+                lo: low,
+                hi: Vec2::new(-49., low.y + 0.246),
+            }
+        });
+        let blocks: Vec<_> = boxes.collect();
+        Self {
+            floor,
+            water: Some(Arc::new(Water::new(&pond, &blocks, &HashMap::new()))),
+            blocks,
+            added: 0,
+            moving: vec![],
+            leaves: vec![],
+            home: Vec2::new(-64., -301.),
+            camera: None,
+            wades: false,
+        }
+    }
+}
+
 impl Footing {
     pub(super) fn barriers(&self, p: Vec2, displacement: Vec2) -> &[Rect] {
+        if let Some(water) = self.water.as_ref().filter(|_| self.wades) {
+            if displacement.length_squared() > SHORT_STEP * SHORT_STEP {
+                return &water.blocks;
+            }
+            if let Some(all) = water.sectors.get(&sector(p)) {
+                return all;
+            }
+            if self.camera.is_none() {
+                return &water.blocks;
+            }
+        }
         if let Some(g) = &self.camera
             && displacement.length_squared() <= SHORT_STEP * SHORT_STEP
         {
@@ -228,7 +303,39 @@ impl Footing {
 
     /// Only the third-person viewer needs a volume for arm obstruction.
     pub fn prepare_camera(&mut self, scene: &Scene) {
-        self.camera = Some(Arc::new(Geometry::build(self, scene)));
+        let geometry = Geometry::build(self, scene);
+        let pond = scene.site.as_ref().and_then(|site| site.pond.as_ref());
+        self.water = pond.map(|it| Arc::new(Water::new(it, &self.blocks, &geometry.sectors)));
+        self.camera = Some(Arc::new(geometry));
+    }
+
+    /// Metres of water over the bed, where anybody can wade.
+    pub(crate) fn depth(&self, p: Vec2) -> f32 {
+        let bounds = self.floor.bounds;
+        let Some(water) = self.water.as_ref() else {
+            return 0.;
+        };
+        if p.cmplt(bounds.lo + 0.1).any() || p.cmpgt(bounds.hi - 0.1).any() {
+            return 0.;
+        }
+        water.pond.depth(p, self.floor.support(p))
+    }
+
+    /// The pond, where there is one.
+    pub(crate) fn pond(&self) -> Option<&Pond> {
+        self.water.as_ref().map(|water| &*water.pond)
+    }
+
+    /// The height of the water of the pond, where there is one.
+    pub(crate) fn water_level(&self) -> Option<f32> {
+        self.water.as_ref().map(|water| water.pond.level)
+    }
+
+    /// The lens slides along over the pond and never dips into it.
+    pub fn over_water(&self, lens: Vec3) -> Vec3 {
+        let wet = |water: &&Arc<Water>| water.pond.shore(lens.truncate()) > 0.;
+        let level = self.water.as_ref().filter(wet).map(|it| it.pond.level);
+        level.map_or(lens, |level| lens.with_z(lens.z.max(level + LENS)))
     }
 
     /// Metres at the boot, without the nine-point smoothing used by the eye.
@@ -249,12 +356,16 @@ impl Footing {
     /// Furthest safe arm length in metres. Cast the entire segment, never
     /// just the endpoint, including a wide camera turn on a long frame.
     pub fn camera_distance(&self, origin: Vec3, requested: Vec3, radius: f32) -> f32 {
-        let Some(mut arm) = self.among_solids(origin, requested, radius) else {
+        let lifted = self.over_water(requested);
+        let Some(mut arm) = self.among_solids(origin, lifted, radius) else {
             return 0.;
         };
         self.floor
             .cast(&mut arm, self.camera.as_ref().map(|g| &g.support));
-        arm.length
+        if lifted == requested {
+            return arm.length;
+        }
+        arm.length * (origin.distance(requested) / origin.distance(lifted))
     }
 
     /// Metres along the arm at which the lens still sees him and not the

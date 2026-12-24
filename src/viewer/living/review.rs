@@ -186,7 +186,9 @@ impl Lens {
             } => {
                 let frame = frames.get(man)?;
                 let turn = frame.facing.unwrap_or(glam::Quat::IDENTITY);
-                let place = |v: Vec3| frame.root + turn * v;
+                // Water carries him no deeper than so.
+                let deep = frame.bath.map_or(0., |over| (over - 1.45).max(0.));
+                let place = |v: Vec3| frame.root + deep * Vec3::Z + turn * v;
                 scene::Camera::new(place(from.into()), place(Vec2::from(to).extend(at)), fov).ok()
             }
             Self::Place { eye, to, fov } => scene::Camera::new(eye.into(), to.into(), fov).ok(),

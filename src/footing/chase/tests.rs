@@ -19,6 +19,8 @@ fn flat() -> Footing {
         leaves: vec![],
         home: Vec2::splat(2.),
         camera: Some(Arc::default()),
+        water: None,
+        wades: false,
     }
 }
 
@@ -329,4 +331,19 @@ fn a_hand_meets_the_slope_itself_and_not_the_block_around_it() {
     solids.triangle(p, p + Vec3::Y * 4. + h, p + h);
     let wall = floor.solid_distance(from, to, 0.);
     assert!((0.28..0.41).contains(&wall), "{wall}");
+}
+
+#[test]
+fn the_lens_slides_over_the_pond_and_never_dips_into_it() {
+    let floor = Footing::basin();
+    let level = floor.water_level().unwrap();
+    let him = Vec3::new(-54., -300., level + 0.2);
+    let low = him + Vec3::new(-2.5, 0., -0.9);
+    assert_eq!(floor.over_water(low), low.with_z(level + LENS));
+    let far = him.distance(low);
+    assert!((floor.camera_distance(him, low, 0.13) - far).abs() < 1e-4);
+    let high = him + Vec3::new(-2.5, 0., 0.9);
+    assert_eq!(floor.over_water(high), high);
+    let bank = Vec3::new(-64., -300., level - 1.);
+    assert_eq!(floor.over_water(bank), bank);
 }

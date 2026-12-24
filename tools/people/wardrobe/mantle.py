@@ -235,7 +235,8 @@ def looseness(surface):
     sag = {}
     for name in surface.layout.names:
         d = surface.edge[name]["top"]
-        sag[name] = np.interp(d, [0.0, 40.0, 170.0, 300.0, 560.0, LONG], [0.0, 1.5, 5.0, 22.0, 90.0, 190.0])
+        # Under the leaves of the hood it may not come up through them.
+        sag[name] = np.interp(d, [0.0, 40.0, 170.0, 310.0, 560.0, LONG], [0.0, 1.0, 2.5, 7.0, 90.0, 190.0])
     return sag
 
 
@@ -257,14 +258,22 @@ class Mantle:
         """Its upper surface with directions, for the hood."""
         return [np.concatenate([getattr(p, k).reshape(-1, 3) for p in self.panels]) for k in ("outer", "normal")]
 
-    def write(self, folder, swatch):
+    def write(self, folder, swatch, above=None):
+        """`above` holds the points of a hood that lies on it."""
         body = dressed(self.man, self.over)
         motion = Fall(self.surface, self.man, looseness(self.surface), GAP, LIVE, body)
         motion.clear = np.clip(motion.clear, 1.0, GAP)
         rng = np.random.default_rng(1365)
 
+        lies = None if above is None else cKDTree(above)
+
         def grown(panel, inside, density, near):
-            draw, chart = fur.hairs(panel, inside, density, rng, near=near)
+            room = None
+            if lies is not None and not inside:
+                away, k = lies.query(panel.outer)
+                over = np.einsum("...i,...i", above[k] - panel.outer, panel.normal)
+                room = np.where((away < 26.0) & (over > -4.0), over - 1.0, 99.0)
+            draw, chart = fur.hairs(panel, inside, density, rng, near=near, room=room)
             motion.attach(panel.name, chart / DETAIL)
             return draw
 
@@ -281,9 +290,9 @@ class Mantle:
                     yield draw
                 motion.attach(panel.name, whole.reshape(-1, 2) / DETAIL)
                 yield from panel.skins()
-                yield grown(panel, False, 0.62, ramp(panel.free, RIM + 1.0, RIM - 3.0))
-                near = 0.10 + 0.90 * ramp(panel.free, 190.0, 60.0)
-                yield grown(panel, True, 0.36, near)
+                yield grown(panel, False, 0.44, ramp(panel.free, RIM + 1.0, RIM - 3.0))
+                # Farther in a few are enough. It is dark there.
+                yield grown(panel, True, 0.27, 0.12 + 0.88 * ramp(panel.free, 330.0, 90.0))
 
         item = write_item(folder, "mantle", NAME, marks.marked(parts(), clean, self.man.h))
         motion.write(folder / (NAME + ".cloth"), item["vertices"], cloth=FURRED, slit=0.0, covers=LEFT)

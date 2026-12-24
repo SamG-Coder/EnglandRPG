@@ -49,10 +49,11 @@ const FAR: f32 = 110.;
 const THIN: f32 = 30.;
 /// So near he can show at the edge of the picture, or throw a shadow into it.
 const NEAR: f32 = 9.;
-/// So near the man has to be to a halter, and his hand and the halter to a
-/// ring.
+/// So near the man has to be to a halter, the halter to a ring and he himself
+/// to that. Whoever has just got off beside the saddle ties her up from there.
 const TAKES: f32 = 1.5;
 const TIES: f32 = 1.7;
+const STEPS: f32 = 2.2;
 /// Whoever is led farther than this from his place has been taken.
 const TAKEN: f32 = 12.;
 /// Nobody goes so far in one picture, in metres. He has been put elsewhere.
@@ -345,7 +346,8 @@ impl Horses {
         let horse = &self.all[self.lead.as_ref()?.who];
         let halter = horse.point("halter")?;
         let near = |ring: &Vec3| {
-            ring.distance(halter) < TIES && ring.truncate().distance(now.view.eye.truncate()) < TIES
+            let him = now.view.eye.truncate();
+            ring.distance(halter) < TIES && ring.truncate().distance(him) < STEPS
         };
         let taken = |ring: &Vec3| {
             let others = self
@@ -540,7 +542,7 @@ impl System for Horses {
             };
             let tie = self.ring(now).map(|at| Offer {
                 at,
-                reach: TIES,
+                reach: STEPS,
                 line: kept(format!("Tie {him} up")),
                 id: TIE,
             });

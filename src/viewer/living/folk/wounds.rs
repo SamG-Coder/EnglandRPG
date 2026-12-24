@@ -132,7 +132,7 @@ impl Village {
 }
 
 /// Nobody could see him if he stood there.
-fn is_hidden(at: Vec2, now: &Now) -> bool {
+pub(super) fn is_hidden(at: Vec2, now: &Now) -> bool {
     let feet = at.extend(now.floor.ground_height(at));
     !neighbours::seen(feet, true, &now.lens)
 }

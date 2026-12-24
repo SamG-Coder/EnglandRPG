@@ -2,7 +2,7 @@
 
 [What stood there and how we know](../history/york.md) · [Visibility, memory and motion](residency.md) · [The village](holding/README.md)
 
-A second place with a scene of its own, from the road outside Monk Bar to the Thursday Market, about 530 m on foot. Everything in it is made from numbers by [`tools/city`](../../tools/city/build.py), except the maps, the three kinds of trees and the sky, which are the village's own.
+A second place with a scene of its own, from the road outside Monk Bar to the Thursday Market, about 530 m on foot. Everything in it is made from numbers by [`tools/city`](../../tools/city/build.py), except most of the maps, the grass, the three kinds of trees and the sky, which are the village's own.
 
 ## Make it again
 
@@ -11,7 +11,7 @@ python tools/city/build.py out/york out/holding/village
 .\out\EnglandRPG.exe --york --live out/people/york.json
 ~~~
 
-The first line needs numpy, a prepared village and about 25 seconds. It writes `york.json`, `york.bin`, `york.maps`, `york.surfaces.json` and a folder `trees`. The cast is a file as in [the living village](../running.md#the-living-village), with two men at least and without `yard` and `beasts`. William is the first. The second stands inside the bar as its porter.
+The first line needs numpy, a prepared village and about a minute. It writes `york.json`, `york.bin`, `york.maps`, `york.surfaces.json` and a folder `trees`. The cast is a file as in [the living village](../running.md#the-living-village), with two men at least and without `yard` and `beasts`. William is the first. The second stands inside the bar as its porter.
 
 | File | What it makes |
 | --- | --- |
@@ -20,14 +20,23 @@ The first line needs numpy, a prepared village and about 25 seconds. It writes `
 | `house.py` | timber houses with jetties, braces, shutters, shops, tiles |
 | `stone.py` | walls of blocks, arches, tracery, battlements |
 | `gate.py`, `church.py` | the bar with its barbican, the churches, the Minster |
-| `street.py` | cobbles, litter, turf, carts, casks, stalls |
+| `street.py`, `market.py` | cobbles, grit, straw, carts, casks, stalls |
+| `grain.py` | the maps that only York has: tooled limestone, and earth without chalk |
+| `weather.py` | patina, rain streaks, moss, splashed mud and soot on stone |
+| `people.py` | where people can sell, buy, talk, walk and live, for `assets/life/york-places.json` |
 | `build.py` | puts all of it together and writes the scene |
 
 The origin is the middle of Monk Bar, x is east and y is north. Metres are true, streets are not shortened.
 
 ## What is shared
 
-Houses that he can stand before are all different and lie in the scene once. Their roof tiles are not: a strip of tiles of a given length and number of courses is one mesh with many copies. So are the pieces of paving, the litter, the turf, posts and bars of fittings, and thirty houses that stand for some 2,300 behind the streets. A piece of paving is a metre and more across with every cobble modelled, and it is placed with the slope of the ground.
+Houses that he can stand before are all different and lie in the scene once. Their roof tiles are not: a strip of tiles of a given length and number of courses is one mesh with many copies. So are the pieces of paving, the litter, the tufts of grass, posts and bars of fittings, and thirty houses that stand for some 2,300 behind the streets. A piece of paving is half a metre across with every cobble modelled, and it is placed with the slope of the ground.
+
+## Ground, paving and weather
+
+The earth of the streets and fields is the village's own ground with its grass, tinted by York's clay, so rain darkens it and stands in it as it does at home. `Ground.wear` says for every cell of 0.125 m how much earth lies on the cobbles, how damp it is, and how deep a rut or gutter goes. The cobbles are laid to one level, pieces of 0.5 m out of a stock of 6 by 6 m, and the earth comes over them or not. So a patch of mud fades in stone by stone and has no edge of its own.
+
+The stones of a wall are cut one by one with worn edges. Every string course, corbel and coping registers itself as a ledge, and `weather.age` draws the streaks below it, the mud at the foot and the green above that in the place where the stone stands. A different age is one number.
 
 ## Which parts of the game work there
 
