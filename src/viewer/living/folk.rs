@@ -22,6 +22,7 @@ mod errands;
 mod eyes;
 mod manners;
 mod talk;
+mod wounds;
 
 /// Nobody is put nearer to somebody else, in metres.
 const APART: f32 = 0.9;
@@ -94,6 +95,10 @@ struct Villager {
     /// lives by the rules for wet ground.
     left: f64,
     wet: bool,
+    /// He cannot walk, and for how long he has lain somewhere without being
+    /// seen.
+    lame: bool,
+    lain: f64,
     /// What he has before him where he stands.
     side: Vec2,
     /// A question for a way that is still open, by its number, and a way that
@@ -239,6 +244,8 @@ impl Village {
                 next: None,
                 left: 0.,
                 wet: false,
+                lame: false,
+                lain: 0.,
                 side: Vec2::NEG_Y,
                 asked: None,
                 way: None,
@@ -448,12 +455,14 @@ impl Village {
                 continue;
             }
             let wet = self.wet(i, now);
+            let due = self.due(i, round, wet, time);
             let man = &mut self.all[i];
             (man.asked, man.way, man.next, man.since) = (None, None, None, None);
             (man.left, man.wet, man.wait) = (0., wet, 0.);
             (man.grip, man.errand) = (0., None);
             let known = |it: &Person| Some((self.rounds.place(&it.place)?, it.clone()));
-            let place = match now.parish.folk.get(&man.who).and_then(known) {
+            let was = now.parish.folk.get(&man.who).filter(|_| !man.lame);
+            let place = match was.and_then(known) {
                 Some((place, it)) => {
                     let at = [it.at.into(), Vec2::from(it.faces).normalize_or(man.side)];
                     (man.place, man.goes) = (place, Goes::Soon);
@@ -463,7 +472,6 @@ impl Village {
                     at
                 }
                 None => {
-                    let due = self.rounds.due_in(&self.days, round, time, wet);
                     let ends = [due.before, due.place].map(|place| self.rounds.spot(round, place));
                     let gone = self.rounds.rounds[round].pace * (due.since / self.clock) as f32;
                     (man.place, man.left, man.goes) = (due.place, due.left, Goes::Nowhere);
@@ -501,7 +509,8 @@ impl Village {
             return;
         }
         self.looks -= 1;
-        let due = (self.rounds).due_in(&self.days, round, now.parish.now, wet);
+        let due = self.due(i, round, wet, now.parish.now);
+        let man = &mut self.all[i];
         (man.left, man.wet, man.next) = (due.left, wet, None);
         if due.place != man.place {
             man.place = due.place;
@@ -847,6 +856,7 @@ impl Village {
         let leap = self.stood.is_none() || now.parish.folk.is_empty();
         rain(now, leap);
         self.bury(leap, now, frames);
+        self.tend(leap, now, frames)?;
         self.hear(now);
         self.looks = LOOKS;
         if leap {

@@ -283,6 +283,21 @@ impl Stage {
         }
     }
 
+    /// Nothing is left on this man or his sword, and he bleeds no more.
+    pub fn wash(&mut self, man: usize) {
+        let room = self.rooms.iter().position(|who| *who == Some(man));
+        if let Some(room) = room {
+            self.enter(room, None);
+        }
+        self.away[man] = Away {
+            which: self.away[man].which,
+            ..Away::default()
+        };
+        if let Some(room) = room {
+            self.enter(room, Some(man));
+        }
+    }
+
     /// Whatever goes with a man is out of the books until he comes back.
     fn book(&mut self, away: &Away, sign: f64) {
         let spent: f64 = away.wounds.iter().map(|w| w.spent).sum();

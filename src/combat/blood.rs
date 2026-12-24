@@ -128,6 +128,13 @@ impl Effects {
         }
     }
 
+    /// This man has washed while nobody saw him, and bleeds no more.
+    pub fn wash(&mut self, man: usize) {
+        if let Some(line) = &mut self.line {
+            line.get_mut().tell(Event::Wash(man));
+        }
+    }
+
     /// Wait for the surfaces, and for the blood to reach this moment.
     pub fn ready(&self) {
         if let Some(line) = &self.line {

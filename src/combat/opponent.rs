@@ -240,6 +240,12 @@ impl Opponent {
         }
     }
 
+    /// So many wounds he had before some of them healed, or before he had them
+    /// again after a restart. That is no reason to fight.
+    pub fn heals(&mut self, [before, after]: [u32; 2]) {
+        self.wounds = (self.wounds + after).saturating_sub(before);
+    }
+
     /// He means to fight on.
     pub fn hostile(&self) -> bool {
         self.engaged

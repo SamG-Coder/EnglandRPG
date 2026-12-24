@@ -1,8 +1,8 @@
 //! How much still holds across each limb. A cut is judged against the whole
 //! section of the fitted body at that height. Several cuts add up.
 use super::super::anatomy::{Anatomy, Share};
+pub(in super::super) use crate::parish::{LIMBS, Limb};
 use glam::{Vec2, Vec3};
-use serde::Serialize;
 
 const PELVIS: usize = 0;
 const RIGHT: usize = 5;
@@ -10,7 +10,6 @@ const FINGERS: usize = 21;
 const NECK: usize = 3;
 /// The skull, the eyes and their lids.
 pub(super) use crate::people::FACE as HEAD;
-pub(in super::super) const LIMBS: usize = 11;
 
 /// Side 0 is the sword arm and the leg below it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -166,17 +165,6 @@ impl Site {
             Self::Neck => own,
         }
     }
-}
-
-/// Shares cut through at the worst place, from nothing to one.
-#[derive(Default, Debug, Clone, Copy, PartialEq, Serialize)]
-pub(in super::super) struct Limb {
-    pub muscle: f32,
-    pub bone: f32,
-    /// What was left of the bone has snapped.
-    pub broken: bool,
-    /// Nothing holds it any more.
-    pub off: bool,
 }
 
 impl Limb {

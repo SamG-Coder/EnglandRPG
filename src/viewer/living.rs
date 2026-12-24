@@ -835,6 +835,10 @@ impl Living {
     /// morning.
     pub fn carried_home(&mut self) {
         self.pass_unseen(MORNING, true);
+        // Whoever is badly hurt cannot get up yet.
+        while self.parish.keeps_his_bed() {
+            self.pass_unseen(MORNING, true);
+        }
         self.parish.man.drawn = false;
         self.parish.fight = Default::default();
         self.passage = None;

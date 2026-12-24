@@ -12,6 +12,7 @@ mod debt;
 mod deeds;
 mod fight;
 mod folk;
+mod healing;
 mod horses;
 mod lying;
 mod man;
@@ -39,11 +40,12 @@ pub use deeds::{
 };
 pub use fight::{Did, Fight, News};
 pub use folk::{Act, Errand, Folk, Person, Stand};
+pub use healing::{Hurt, LIMBS, Limb};
 pub use horses::{Horse, Left, Stands};
 pub use lying::Lying;
 pub use man::{At, Man};
 pub use people::{PEOPLE, Somebody};
-pub use rounds::{Days, Rounds};
+pub use rounds::{Days, Due, Rounds};
 pub use sentence::{Doom, Judged, Sentence};
 pub use skill::Skill;
 pub use things::{Kind, Kinds, Slot, Sort, Thing};
@@ -175,6 +177,9 @@ pub struct Parish {
     pub swords: BTreeMap<String, Thing>,
     #[serde(default)]
     pub fight: Fight,
+    /// Whom the fights have hurt, and what is left of it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub hurt: BTreeMap<String, Hurt>,
     /// What he has done to others and who knows of it, the first one first.
     #[serde(default)]
     pub deeds: Vec<Deed>,
@@ -244,6 +249,7 @@ impl Parish {
             lights: BTreeMap::new(),
             swords: fight::swords(),
             fight: Fight::default(),
+            hurt: BTreeMap::new(),
             deeds: vec![],
             buried: BTreeSet::new(),
             asked: None,
@@ -265,6 +271,7 @@ impl Parish {
         let before = self.now;
         self.now = before.after(seconds);
         self.man.body.pass(seconds, asleep);
+        self.heals(before, seconds > UNSEEN, asleep);
         self.supply(before);
         self.serves_on();
         if seconds > UNSEEN {
@@ -316,6 +323,7 @@ impl Parish {
                 && man.skills.is_sound()
                 && self.horses_are_sound(kinds)
                 && self.wood_is_sound()
+                && self.wounds_are_sound()
                 && self.law_is_sound(kinds),
             "the saved village does not add up"
         );
