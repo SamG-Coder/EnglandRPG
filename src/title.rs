@@ -797,7 +797,7 @@ pub fn run(play: Play) -> Result<()> {
 
 #[cfg(windows)]
 pub mod screen {
-    use std::{ffi::c_void, ptr::null_mut};
+    use std::{ffi::c_void, os::windows::io::AsRawHandle, ptr::null_mut};
     use winit::{
         raw_window_handle::{HasWindowHandle, RawWindowHandle},
         window::Window,
@@ -820,6 +820,10 @@ pub mod screen {
         fn DisableProcessWindowsGhosting();
         fn AllowSetForegroundWindow(process: u32) -> i32;
         fn MessageBoxW(owner: *mut c_void, text: *const u16, title: *const u16, kind: u32) -> i32;
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn AttachConsole(process: u32) -> i32;
     }
     #[link(name = "gdi32")]
     unsafe extern "system" {
@@ -848,6 +852,20 @@ pub mod screen {
     /// seconds. Windows shall not call that dead.
     pub fn never_ghost() {
         unsafe { DisableProcessWindowsGhosting() };
+    }
+
+    /// Whoever starts the game from a console reads there what it says. A
+    /// program with a window of its own has to ask for that. Where its output
+    /// already goes into a file or to another program it stays so.
+    pub fn join_console() {
+        const PARENT: u32 = u32::MAX;
+        unsafe { AttachConsole(PARENT) };
+    }
+
+    /// Whether anybody can read what goes to the error output.
+    pub fn is_heard() -> bool {
+        let out = std::io::stderr().as_raw_handle();
+        !out.is_null() && out as isize != -1
     }
 
     /// Says what went wrong to somebody who has no console.

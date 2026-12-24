@@ -24,9 +24,11 @@ fn begin(rig: &mut Rig) {
 fn goes(rig: &mut Rig, way: &Way, runs: bool) -> bool {
     let until = rig.time + 30. + f64::from(way.length());
     let mut ahead = 0.;
+    // A runner looks farther ahead. He would run round a near point in a ring.
+    let near = if runs { 0.6 } else { 0.25 };
     while ahead < way.length() {
         let here = rig.view.eye.truncate();
-        while here.distance(way.at(ahead)) < 0.25 && ahead < way.length() {
+        while here.distance(way.at(ahead)) < near && ahead < way.length() {
             ahead += 0.02;
         }
         let level = (way.at(ahead) - here).normalize_or(Vec2::X);

@@ -578,7 +578,10 @@ fn a_day_is_the_same_at_any_rate() {
                 let his = &b[who];
                 if it.does.is_some() && (it.does, &it.place) == (his.does, &his.place) {
                     same += 1;
-                    far = far.max(Vec2::from(it.at).distance(his.at.into()));
+                    // The smith goes to and fro between the coals and the anvil.
+                    if it.place != "smith-stand" {
+                        far = far.max(Vec2::from(it.at).distance(his.at.into()));
+                    }
                 } else {
                     other += 1;
                 }

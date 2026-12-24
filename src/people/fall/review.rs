@@ -4,7 +4,7 @@
 use super::*;
 use crate::{footing::Footing, people::Locomotion, people::Recorded, scene::Scene};
 use serde_json::json;
-use std::{env, fs, path::Path, path::PathBuf, time::Instant};
+use std::{env, fs, path::PathBuf, time::Instant};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Spot {
@@ -237,7 +237,7 @@ fn play(floor: &Footing, walk: &Arc<Walk>, take: &Take, spots: &[Vec2; 3], clock
 
 /// The prepared village with its two men, and the part of it in use.
 fn village(men: &[PathBuf; 2]) -> (Footing, Scene, [Vec2; 2]) {
-    let site = Path::new("out/holding/village.json");
+    let site = &crate::scene::prepared_village();
     let plants = site.with_extension("plants.json");
     let residents = men.each_ref().map(|p| p.as_path());
     let scene = Scene::load_for_view(site, None, Some(&plants), &residents, &[], &[]).unwrap();

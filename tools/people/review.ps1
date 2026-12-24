@@ -45,7 +45,8 @@ try {
     } else { $viewer+=@('--dlss-nr','off') }
     if(!$Windowed){$viewer+='--fullscreen'}
     if($SmokeFrames){$viewer+=@('--smoke-frames',[string]$SmokeFrames,'--validate','--mute')}
-    & (Resolve-Path -LiteralPath $Executable).Path @viewer
+    # PowerShell waits for a program with a window only in a pipeline.
+    & (Resolve-Path -LiteralPath $Executable).Path @viewer | Out-Host
     if($LASTEXITCODE){throw "Character review exited with code $LASTEXITCODE"}
 } finally {
     $env:ENGLANDRPG_DLSS_DIR=$oldDlss
