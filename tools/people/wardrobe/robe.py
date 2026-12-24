@@ -8,6 +8,7 @@ waist in the same gores. What is known about them stands in
 docs/history/ranks.md. Lengths are millimetres on the Village axes.
 """
 
+from copy import copy
 from dataclasses import dataclass
 from types import SimpleNamespace
 
@@ -145,7 +146,7 @@ def furred(panel, mask, rng):
 
 def buttons(surface, height, motion):
     """Silver buttons from the neck down to the belt."""
-    outer = SimpleNamespace(layout=surface.layout, flat=surface.flat, normal=surface.normal)
+    outer = copy(surface)
     outer.point = {n: p + height[n][..., None] * surface.normal[n] for n, p in surface.point.items()}
     spot = cotehardie.middle(outer)
     top = surface.flat["front-left"][surface.layout.slit()[0], 0, 1] - 8.0

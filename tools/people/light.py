@@ -21,7 +21,7 @@ from mathutils.kdtree import KDTree
 
 # How many faces he has in each form, and of the hair on his head so many
 # strands of so many pieces.
-FORMS = {"near": (150_000, 10_000, 6), "far": (42_000, 3600, 5)}
+FORMS = {"near": (150_000, 6000, 5), "far": (42_000, 2000, 3)}
 # So many faces of each surface are enough to find out what shows.
 LOOK = 90_000
 # Wider by the root of what a strand stands for would leave gaps, and by all of
@@ -75,8 +75,18 @@ PAIRS = ((12, 13), (4, 5), (6, 3), (8, 9), (10, 7), (15, 11))
 SLEEVE = 15
 
 
-def thin(v, t, faces):
-    """Fewer faces of the same surface. Seams of the map and of the normals stay."""
+def meets(colour, place, count):
+    """The places where cloths of two dyes meet."""
+    low, high = np.full((count, 3), np.inf), np.full((count, 3), -np.inf)
+    np.minimum.at(low, place, colour)
+    np.maximum.at(high, place, colour)
+    return (high - low).max(1) > 0.05
+
+
+def thin(v, t, faces, parted=False):
+    """Fewer faces of the same surface. Seams of the map and of the normals
+    stay. A coat of two dyes needs a clean line between them, except in a form
+    so small that nobody sees it."""
     if len(t) <= faces:
         return v, t
     lined = v[t[:, 0], 14]
@@ -96,6 +106,12 @@ def thin(v, t, faces):
     bpy.context.collection.objects.link(body)
     less = body.modifiers.new("less", "DECIMATE")
     less.ratio, less.use_collapse_triangulate = faces / len(t), True
+    line = meets(v[t.reshape(-1), 8:11], w.reshape(-1), len(places))
+    if parted and line.sum() < faces / 20:
+        # Points with a weight of nothing stay where they are.
+        group = body.vertex_groups.new(name="free")
+        group.add(np.flatnonzero(~line).tolist(), 1.0, "REPLACE")
+        less.vertex_group = group.name
     done = body.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
     done.calc_loop_triangles()
     count = len(done.loop_triangles)
@@ -263,18 +279,28 @@ def drawn(v, girdle):
     return np.where(v[:, SLEEVE, None] > 0.5, v, cinch(v, girdle))
 
 
-def locks(v, t, high, rng, strands, pieces):
-    """The strands that show from a few steps away, fewer and wider."""
+def rooted(v, t, high):
+    """Where each strand begins and ends, and those that show from afar."""
     first = t[::6, 0]
     begins = np.flatnonzero(np.r_[True, first[1:] != first[:-1] + 3])
     ends = np.r_[begins[1:], len(first)]
     root = v[first[begins], :3]
     tip = v[first[ends - 1] + 3, :3]
     shows = (root[:, 2] > high) & (np.linalg.norm(tip - root, axis=1) > 0.004)
-    who = np.flatnonzero(shows)
+    return first, begins, ends, np.flatnonzero(shows)
+
+
+def dense(count):
+    """How much of a full head of hair so many strands are."""
+    return min(1, count / 40_000)
+
+
+def locks(v, grown, rng, strands, pieces):
+    """The strands that show from a few steps away, fewer and wider."""
+    first, begins, ends, who = grown
     if not len(who):
         return None
-    take = min(len(who), max(200, int(strands * min(1, len(who) / 40_000))))
+    take = min(len(who), max(200, int(strands * dense(len(who)))))
     wide = max(1.0, COVER * len(who) / take)
     points, faces, count = [], [], 0
     tube = np.array([0, 1, 3, 3, 1, 4, 1, 2, 4, 4, 2, 5, 2, 0, 5, 5, 0, 3])
@@ -342,11 +368,12 @@ def surfaces(folder, man, stature):
                     # colours without the single hairs. Buttons shine and stay.
                     mark, shine = own[t[:, 0], 14], own[t[:, 0], 7]
                     own, t = compact(own, t[(mark == MAPPED) | (shine > 0.2) & (slot != "mantle")])
+                parted = item["asset"].startswith("parted")
                 if slot in OVER:
                     # It hangs from his shoulders or his waist and does not
                     # follow the arm beside it.
                     own[:, SLEEVE] = 0
-                solid.setdefault(slot, []).append((item, layer, *thin(own, t, LOOK)))
+                solid.setdefault(slot, []).append((item, layer, *thin(own, t, LOOK, parted)))
     return solid, hair, eyes
 
 
@@ -393,8 +420,9 @@ def write(out, form, flat, girdle, hair, eyes, high):
         own = [it for it in flat if it[0] == slot]
         budget = SHARES.get(slot, 0.05) * faces
         total = sum(len(t) for *_, t in own)
-        less = [(layer, *thin(v, t, int(budget * len(t) / total))) for _, _, layer, v, t in own]
         source = own[0][1]
+        parted = source["asset"].startswith("parted")
+        less = [(layer, *thin(v, t, int(budget * len(t) / total), parted)) for _, _, layer, v, t in own]
         if slot == "body":
             parts = [(layer, None, v, t) for layer, v, t in less]
             every = EYES[form]
@@ -404,7 +432,10 @@ def write(out, form, flat, girdle, hair, eyes, high):
                 for binding, mark, v, t in eyes
                 if mark in every
             ]
-            strands = [locks(v, t, high, rng, strands, pieces) for v, t in hair]
+            # Hair and beard together have no more strands than a full head.
+            grown = [(v, rooted(v, t, high)) for v, t in hair]
+            share = strands / max(1, sum(dense(len(it[-1])) for _, it in grown))
+            strands = [locks(v, it, rng, share, pieces) for v, it in grown]
             strands = [it for it in strands if it]
             if strands:
                 parts.append(("hair", None, *join(strands)))

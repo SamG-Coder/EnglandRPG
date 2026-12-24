@@ -443,7 +443,7 @@ cargo test --release --locked sample_sewn_panels -- --ignored --nocapture
 
 * What his clothes hide is left out, first by looking out from every face past all the others. Skin and linen under a sleeve go too, because they would come through the cloth as he moves.
 * About 90,000 faces remain from near by and 37,000 from afar, the largest part for the skin. The seams of the maps and of the normals stay.
-* His scalp, beard and brows keep 10,000 strands with six pieces from near by and 3,600 with five from afar, each wider by as much as it stands for. The down on the body goes.
+* His scalp, beard and brows together keep 6,000 strands with five pieces from near by and 2,000 with three from afar, each wider by as much as it stands for. The down on the body goes.
 * The rims of his lids, the white and the iris stay, and from near by the clear front of the eye as well. Without them the eyes look dark.
 * A coat is drawn in under its girdle, which the solver does for the full model. Every corner of a shirt or a coat carries the share that belongs to a sleeve (`"binding": "sewn"`), so that the skirt beside the hand hangs from the hips.
 * A mantle hangs from the shoulders without the single hairs of its fur. The left arm below it is left out, because nothing would keep it from coming through.
@@ -457,7 +457,7 @@ cargo test --release --locked sample_sewn_panels -- --ignored --nocapture
 python tools/people/crowd.py out/men/light out/men/crowd
 ```
 
-`crowd.py` makes several people from each light man in a few seconds. It changes the dyes of his clothes and hair, and cuts his beard or takes it off. Dirt, thread, patches, fur and metal keep their colours, and files that do not change are linked and not copied. `PEOPLE` in the script says who is made from whom. `crowd.json` in the new folder gives for each his folder, his rank, what he can be in York by the names in `assets/life/york-people.json`, and his `body`. Whoever shares a body has the same face, so keep the two apart.
+`crowd.py` makes several people from each light man in a few seconds. It changes the dyes of his clothes and hair, and cuts his beard or takes it off. Dirt, thread, patches, fur and metal keep their colours, and files that do not change are linked and not copied. `PEOPLE` in the script says who is made from whom. `crowd.json` beside the new folder `crowd` gives for each his folder, his rank, what he can be in York by the names in `assets/life/york-people.json`, and his `body`. Whoever shares a body has the same face, so keep the two apart.
 
 ### Covered strands
 
