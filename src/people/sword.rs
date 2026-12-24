@@ -539,7 +539,7 @@ impl Walk {
         let h = self.stature;
         Chain {
             shoulder: self.shoulder(0),
-            elbow: Vec3::new(-0.220, 0.016, 1.111 + 0.674 * h),
+            elbow: self.elbow(0),
             wrist: Vec3::new(-0.246, -0.041, 0.854 + 0.478 * h),
             centre: Vec3::new(-0.2321, -0.0372, 0.7426 + 0.478 * h),
             parent,

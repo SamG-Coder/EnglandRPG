@@ -67,6 +67,10 @@ pub(crate) struct Walk {
     /// Additional abduction of the fitted arm in radians.
     #[serde(default)]
     pub(super) spread: f32,
+    /// How much nearer to the middle a woman has her shoulders and elbows, in
+    /// metres.
+    #[serde(default)]
+    pub(super) inset: [f32; 2],
     /// Where each foot rests until its first step.
     #[serde(default = "fitted")]
     stance: [Contact; 2],
@@ -136,6 +140,7 @@ impl Walk {
             self.stature.is_finite()
                 && self.stature.abs() <= 0.18
                 && (0.0..=0.21).contains(&self.spread)
+                && self.inset.iter().all(|k| (0.0..=0.05).contains(k))
                 && (-0.05..=0.).contains(&self.sole_z)
                 && self.initial_push.iter().flatten().all(|v| v.abs() <= 0.04)
                 && (2..=80).contains(&self.steps.len()),
