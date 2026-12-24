@@ -71,8 +71,37 @@ pub(super) struct CameraKeys {
     pitch_before_pointer: Option<f32>,
     running: bool,
     pub(super) loaded: bool,
+    /// What water takes from his pace, up to one.
+    held: f32,
 }
 impl CameraKeys {
+    /// He wants to go as fast as he can.
+    pub(super) fn hurries(&self) -> bool {
+        self.running && !self.loaded
+    }
+    /// The pace that he would have on dry ground.
+    pub(super) fn pace(&self) -> f32 {
+        if self.loaded {
+            LOAD_SPEED
+        } else if self.running {
+            RUN_SPEED
+        } else {
+            EASY_SPEED
+        }
+    }
+    /// He holds these keys down.
+    #[cfg(test)]
+    pub(super) fn pressed([aside, ahead]: [f32; 2], running: bool) -> Self {
+        Self {
+            axes: Vec3::new(aside, ahead, 0.),
+            running,
+            ..Self::default()
+        }
+    }
+    /// Water leaves him so much of that.
+    pub(super) fn wades(&mut self, share: f32) {
+        self.held = 1. - share;
+    }
     pub(super) fn carrying(&mut self) {
         self.axes.z = 0.;
         self.loaded = true;
@@ -96,6 +125,7 @@ impl CameraKeys {
             WALK_SPEED
         };
         // Normalization limits diagonals. Restore the short tap fraction.
+        let speed = speed * (1. - self.held);
         movement.normalize_or_zero() * dt * self.axes.abs().max_element() * speed
     }
     // Mouse turns are already visible here. Arrow turns follow in draw().
@@ -390,6 +420,7 @@ impl Input {
             running: self.shift()
                 || (self.run_tap && !self.held.iter().copied().any(Self::translation)),
             loaded: false,
+            held: 0.,
         };
         self.clear_pending();
         keys

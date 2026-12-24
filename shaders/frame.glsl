@@ -90,6 +90,8 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 cones;     // what each kind of cones makes of light once used to a fire, how much they are
     uvec4 meter;    // host-visible address for how bright the picture is, middle and half width of a man on a page
     vec4 iron;      // the middle of what is hot on that iron, and how hot it is, in kelvin
+    uvec4 ripples;  // device address of the slopes of the water, corner of the first cell as floats
+    vec4 soaked;    // the player is wet so many metres up from his soles, and so much
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };

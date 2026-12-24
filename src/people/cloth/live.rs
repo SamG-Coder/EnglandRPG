@@ -91,6 +91,7 @@ impl Simulation {
         let mut air = Air {
             velocity: inverse * Vec3::new(1., 0.33, 0.) * (weather.drift * 6.5),
             moisture: weather.wetness,
+            water: frame.bath.unwrap_or(super::DRY),
             ticks: 1.,
         };
         let previous = self.previous.as_ref().filter(|last| {
@@ -129,6 +130,7 @@ impl Simulation {
                     time: last.time + t * (frame.time - last.time),
                     facing: None,
                     press: None,
+                    bath: None,
                 });
             }
         }

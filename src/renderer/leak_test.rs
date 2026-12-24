@@ -87,6 +87,7 @@ fn chamber(center: Vec3) -> Result<Scene> {
                 ends: [0.; 2],
                 openings: vec![],
             }],
+            pond: None,
         }),
         vertices,
         indices,

@@ -37,6 +37,8 @@ pub(crate) use stance::{Sole, Stance};
 mod plea;
 mod poise;
 pub(crate) use poise::Strain;
+mod swim;
+pub(crate) use swim::Swims;
 pub(crate) mod sword;
 pub(crate) use sword::{Guard, WeaponArm};
 pub(crate) mod under;

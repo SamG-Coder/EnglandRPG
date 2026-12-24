@@ -595,6 +595,7 @@ impl Body {
             facing: Some(facing),
             joints,
             press: None,
+            bath: None,
         }
     }
 

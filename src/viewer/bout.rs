@@ -6,6 +6,7 @@ use super::{
     Footing, chase,
     input::{Act, Input, turn},
     player::{Player, Tether, Way},
+    swim::Swimmer,
 };
 use crate::{
     bread::{Errand, Load},
@@ -90,6 +91,8 @@ impl Stage {
 
 pub(super) struct Bout {
     pub duel: Box<Duel>,
+    /// The player in the water.
+    pub swim: Swimmer,
     /// Replays the keys that were down during each step.
     input: Input,
     acts: VecDeque<(f64, Act)>,
@@ -118,6 +121,7 @@ impl Bout {
         duel.begin(false);
         Self {
             duel,
+            swim: Swimmer::default(),
             input: Input::new(true),
             acts: VecDeque::new(),
             now: 0.,
@@ -147,6 +151,7 @@ impl Bout {
         self.away = false;
         self.stages = None;
         self.shown = None;
+        self.swim.anew();
         Ok(())
     }
 
@@ -238,10 +243,16 @@ impl Bout {
         let mut cut = lead == Lead::Player && self.away;
         self.away = lead == Lead::Nobody;
         if lead == Lead::Player && self.given != Some(view) && !cut {
-            if self.control.eye != view.eye {
-                self.stages = None;
+            let mut control = view;
+            // The water goes on carrying whoever has only turned his head.
+            if self.swim.carries() && self.given.is_some_and(|it| it.eye == view.eye) {
+                control.eye = self.control.eye;
             }
-            self.control = view;
+            if self.control.eye != control.eye {
+                self.stages = None;
+                self.swim.anew();
+            }
+            self.control = control;
             self.aim = view.forward;
         }
         let mut landing = None;
@@ -401,6 +412,8 @@ impl Bout {
                 turn(&mut self.control, by.x, by.y);
                 chase::limit_pitch(&mut self.control);
             }
+            // He needs both arms to swim.
+            Act::Strike(true) | Act::Guard(true) | Act::Lock if self.swim.floats() => {}
             Act::Strike(down) => {
                 self.pulls = down;
                 self.duel.press(down);
@@ -451,6 +464,8 @@ impl Bout {
         keys.axes.z = 0.;
         self.aim = self.control.forward;
         let control = &mut self.control;
+        // His way is found on the ground, and on the bed of the pond.
+        control.eye = self.swim.lowers(control.eye);
         if let Some((eye, yaw)) = self.duel.risen() {
             control.eye = eye;
             player.stands_up(eye, yaw, floor);
@@ -463,6 +478,7 @@ impl Bout {
         } else if lead == Lead::Route {
             *control = goal;
             player.stop();
+            self.swim.anew();
         } else if lead == Lead::Player {
             if let Some(foe) = self.duel.foe() {
                 chase::keep_to(control, foe, self.duel.aside(), dt);
@@ -471,9 +487,20 @@ impl Bout {
                 chase::limit_pitch(control);
             }
             let way = way.filter(|_| !self.duel.on_guard() && !self.duel.down());
+            floor.wades = true;
             let (eye, support) = match way {
                 Some(way) => (player.go(way, floor, control.eye, dt), false),
-                None => player.walk(&keys, floor, *control, dt),
+                None if self.swim.floats() => {
+                    let sight = [control.eye, control.forward];
+                    (self.swim.goes(player, &keys, floor, sight, dt), false)
+                }
+                None => {
+                    let depth = floor.depth(control.eye.truncate());
+                    if depth > 0. {
+                        keys.wades(self.swim.slows(depth, keys.pace()));
+                    }
+                    player.walk(&keys, floor, *control, dt)
+                }
             };
             let eye = tether.map_or(eye, |rope| player.held(floor, [from, eye], rope, dt).0);
             landed = support;
@@ -483,7 +510,7 @@ impl Bout {
                 player.face(self.duel.front(control.eye, control.forward));
             } else if let Some(along) = errand.as_ref().and_then(|job| job.front()) {
                 player.front(Some(along));
-            } else if way.is_none() {
+            } else if way.is_none() && !self.swim.floats() {
                 let turns = self.duel.turns_away() && keys.axes == Vec3::ZERO;
                 player.relax(turns.then_some(control.forward));
             }
@@ -494,6 +521,10 @@ impl Bout {
                 self.duel.pulls(pull);
                 held
             });
+            control.eye = self.swim.stays_dry(floor, [from, control.eye]);
+            self.swim.step(floor, player, control.eye, dt);
+            self.duel.floats(self.swim.carries());
+            floor.wades = false;
             if self.duel.down() {
                 player.stop();
                 // The lens goes along with him as he gets up.
@@ -505,8 +536,11 @@ impl Bout {
             }
         }
         let place = (lead != Lead::Nobody).then_some(control.eye);
-        let motion = player.stride(place, floor, dt);
-        let eye = player.eye();
+        let mut motion = player.stride(place, floor, dt);
+        self.swim.pose(player, &mut motion.frame);
+        let feet = control.eye;
+        control.eye = self.swim.lifts(feet);
+        let eye = player.eye() + (control.eye - feet);
         self.duel.look(control.forward);
         self.duel
             .carry(errand.as_ref().and_then(|job| job.hold(eye)));

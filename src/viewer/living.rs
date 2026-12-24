@@ -39,6 +39,7 @@ mod rest;
 pub(super) mod review;
 mod service;
 mod skills;
+mod swim;
 mod torch;
 mod trade;
 mod watching;
@@ -307,10 +308,11 @@ struct Systems {
     wood: wood::Wood,
     watching: watching::Watching,
     doom: doom::Doom,
+    swim: swim::Swim,
 }
 
 impl Systems {
-    fn all(&self) -> [&dyn System; 20] {
+    fn all(&self) -> [&dyn System; 21] {
         [
             &self.folk,
             &self.fight,
@@ -332,10 +334,11 @@ impl Systems {
             &self.wood,
             &self.watching,
             &self.doom,
+            &self.swim,
         ]
     }
 
-    fn all_mut(&mut self) -> [&mut dyn System; 20] {
+    fn all_mut(&mut self) -> [&mut dyn System; 21] {
         [
             &mut self.folk,
             &mut self.fight,
@@ -357,6 +360,7 @@ impl Systems {
             &mut self.wood,
             &mut self.watching,
             &mut self.doom,
+            &mut self.swim,
         ]
     }
 }
@@ -516,6 +520,7 @@ impl Living {
         self.systems.hours.settle(scene);
         self.systems.rest.settle(scene);
         self.systems.eat.settle(scene);
+        self.systems.swim.settle(scene);
         (self.systems.dress).settle(scene, &self.cast, &self.kinds, &self.parish);
         if let Some(player) = scene.actors.first() {
             self.parish.lend(&self.kinds, &player.items);
@@ -616,6 +621,7 @@ impl Living {
     pub fn dark(&self) -> f32 {
         let wakes = (self.wakes / LIGHT).min(1.);
         let ends = self.systems.doom.dark().max(self.systems.law.dark());
+        let ends = ends.max(self.systems.swim.dark());
         self.quiet().max(wakes).max(ends)
     }
 
@@ -795,7 +801,8 @@ impl Living {
         let swish = all.max_by(|a, b| loud(a).total_cmp(&loud(b)));
         let watch = self.systems.watching.heard(ears);
         let wood = self.systems.wood.heard(ears);
-        let strike = doom.1.or(work.1).or(watch).or(fight.1).or(wood);
+        let swims = self.systems.swim.heard(ears);
+        let strike = doom.1.or(work.1).or(watch).or(fight.1).or(wood).or(swims);
         (swish.unwrap_or_default(), strike)
     }
 
@@ -885,10 +892,10 @@ impl Living {
         self.wakes = FIRST;
     }
 
-    /// He has lost his head, or those who were after him have killed him, and
-    /// there is no way on from here.
+    /// He has lost his head or drowned, or those who were after him have killed
+    /// him, and there is no way on from here.
     pub fn is_dead(&self) -> bool {
-        self.systems.doom.is_dead() || self.systems.law.is_slain()
+        self.systems.doom.is_dead() || self.systems.law.is_slain() || self.has_drowned()
     }
 
     /// What is left to him who lies on the ground.
@@ -920,6 +927,7 @@ impl Living {
         self.systems.law = Default::default();
         self.systems.horses.forget();
         self.systems.watching.anew();
+        self.systems.swim.forget();
     }
 
     /// Nothing that happens from now on is written to the file.

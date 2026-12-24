@@ -81,8 +81,12 @@ impl Rack {
 const ROWS: usize = 7;
 const AROUND: usize = 12;
 
-/// A ball of one millimetre radius. The fight gives every drop its size.
-fn droplet(scene: &mut Scene, slot: usize) {
+/// Vertices and indices of a ball.
+pub(super) const BALL: [usize; 2] = [(ROWS + 1) * AROUND, 6 * (ROWS - 1) * AROUND];
+
+/// A ball, with a vertex for each way out of its middle. Returns its first face
+/// and how many it has.
+pub(super) fn ball(scene: &mut Scene, vertex: impl Fn(Vec3) -> Vertex) -> [usize; 2] {
     use std::f32::consts::{PI, TAU};
     const M: u32 = AROUND as u32;
     let base = scene.vertices.len() as u32;
@@ -92,13 +96,7 @@ fn droplet(scene: &mut Scene, slot: usize) {
         for j in 0..M {
             let (y, x) = (TAU * j as f32 / M as f32).sin_cos();
             let n = Vec3::new(x * sin, y * sin, cos);
-            scene.vertices.push(Vertex {
-                position: (0.001 * n).extend(0.13),
-                normal: n.extend(0.03),
-                // A few millimetres of blood let almost only red through.
-                color: Vec4::new(0.066, 0.0026, 0.003, 0.),
-                uv: Vec4::new(0., 0., -1., 0.),
-            });
+            scene.vertices.push(vertex(n));
             if i > 0 {
                 let a = base + (i as u32 - 1) * M + j;
                 let b = base + (i as u32 - 1) * M + (j + 1) % M;
@@ -111,12 +109,19 @@ fn droplet(scene: &mut Scene, slot: usize) {
             }
         }
     }
-    let mut part = Part::new(
-        "Airborne drop",
-        first,
-        scene.indices.len() / 3 - first,
-        Kind::Droplet,
-    );
+    [first, scene.indices.len() / 3 - first]
+}
+
+/// A drop of one millimetre radius. The fight gives every one its size.
+fn droplet(scene: &mut Scene, slot: usize) {
+    let [first, count] = ball(scene, |n| Vertex {
+        position: (0.001 * n).extend(0.13),
+        normal: n.extend(0.03),
+        // A few millimetres of blood let almost only red through.
+        color: Vec4::new(0.066, 0.0026, 0.003, 0.),
+        uv: Vec4::new(0., 0., -1., 0.),
+    });
+    let mut part = Part::new("Airborne drop", first, count, Kind::Droplet);
     part.actor = slot;
     part.layer = Some(Layer::Other);
     scene.parts.push(part);

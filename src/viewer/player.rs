@@ -103,6 +103,36 @@ impl Player {
         self.eye
     }
 
+    pub fn man(&self) -> &Walk {
+        &self.walk
+    }
+
+    pub fn facing(&self) -> Vec2 {
+        self.gait.facing()
+    }
+
+    pub fn velocity(&self) -> Vec3 {
+        self.velocity
+    }
+
+    /// The water carries him on. His feet would go along under him, turned to
+    /// the same side, so that he can stand up at any time.
+    pub fn drifts(
+        &mut self,
+        floor: &Footing,
+        eye: Vec3,
+        velocity: Vec3,
+        facing: Vec2,
+        dt: f32,
+    ) -> Vec3 {
+        self.gait.calm(false);
+        self.gait.head(None);
+        self.gait.regard(Some(facing));
+        let next = floor.step(eye, velocity * dt);
+        self.velocity = velocity;
+        next
+    }
+
     pub fn zoom(&mut self, steps: f32) {
         self.camera.zoom(steps);
     }

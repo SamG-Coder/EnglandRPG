@@ -25,6 +25,7 @@ pub enum Skill {
     Wood,
     Herbs,
     Smithing,
+    Swimming,
 }
 
 /// How a page speaks of a skill, and the level at which he comes home.
@@ -149,7 +150,9 @@ mod tests {
     fn every_skill_is_described_once() {
         let all: Vec<_> = Skill::all().iter().map(|it| it.id).collect();
         use Skill::*;
-        assert_eq!(all, [Strength, Sword, Fists, Wood, Herbs, Smithing]);
+        assert_eq!(all, 
+            [Strength, Sword, Fists, Wood, Herbs, Smithing, Swimming]
+        );
         for it in Skill::all() {
             assert!((1..MOST).contains(&it.start) && !it.name.is_empty());
             assert!(it.does.ends_with('.') && it.grows.ends_with('.'));

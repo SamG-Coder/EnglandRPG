@@ -1,5 +1,5 @@
 use super::super::{
-    Attachment, Fabric, Garment, Pattern, Quat, Sample, Simulation, Vec2,
+    Attachment, DRY, Fabric, Garment, Pattern, Quat, Sample, Simulation, Vec2,
     asset::{Budget, Node, Order, Place, Thread, Tie},
 };
 use super::*;
@@ -178,6 +178,7 @@ fn standing(time: f32, root: Vec3) -> Frame {
         facing: Some(Quat::IDENTITY),
         joints: [Rigid::ID; JOINTS],
         press: None,
+        bath: None,
     }
 }
 
@@ -341,6 +342,7 @@ fn cloth_pushed_up_over_itself_comes_down_again() {
     let still = Air {
         velocity: Vec3::ZERO,
         moisture: 0.,
+        water: DRY,
         ticks: 1.,
     };
     let frame = standing(0., Vec3::ZERO);

@@ -119,6 +119,26 @@ float openWater(float packedDepth) {
     return smoothstep(.002,.115,bedDepth(packedDepth));
 }
 
+// The waves of somebody in the water, see renderer::Ripples.
+#extension GL_EXT_buffer_reference_uvec2 : require
+layout(buffer_reference,std430,buffer_reference_align=4) readonly buffer WaterSlopes { uint data[]; };
+const int WATER_ROW=256;
+const float WATER_CELL=.05;
+vec2 waterSlopes(vec2 p) {
+    vec2 at=(p-uintBitsToFloat(frame.ripples.zw))/WATER_CELL;
+    ivec2 cell=ivec2(floor(at));
+    if(any(lessThan(cell,ivec2(1))) || any(greaterThan(cell,ivec2(WATER_ROW-2))))return vec2(0.);
+    // Smooth over three cells, so that no mirror image has a corner.
+    vec2 f=at-vec2(cell),low=.5*(1.-f)*(1.-f),high=.5*f*f;
+    vec2 share[3]=vec2[3](low,1.-low-high,high);
+    WaterSlopes water=WaterSlopes(frame.ripples.xy);
+    vec2 sum=vec2(0.);
+    for(int y=0;y<3;y++)for(int x=0;x<3;x++) {
+        ivec2 q=cell+ivec2(x,y)-1;
+        sum+=share[x].x*share[y].y*unpackSnorm2x16(water.data[q.y*WATER_ROW+q.x]);
+    }
+    return 2.*sum;
+}
 // Three travelling slope bands. Pull the sampled gradients back through
 // each chart rotation and the long-wave distortion. These keep the waves
 // attached to the world without a common repeat direction or grid.
@@ -150,7 +170,12 @@ vec3 pondNormal(Hit h,Vertex a,Vertex b,Vertex c,vec3 n,vec3 ng,vec3 d) {
 #endif
     float column=bedDepth(dot(h.b,vec3(a.n.w,b.n.w,c.n.w)));
     float amplitude=mix(.12,1.,smoothstep(.0,.19,column));
-    vec3 w=normalize(n+vec3(steep*(amplitude*n.z),0.));
+    steep*=amplitude;
+    if(fixedSun==0u && frame.ripples.x!=0u) {
+        vec3 local=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;
+        steep-=waterSlopes((objects[h.objectID].current*vec4(local,1.)).xy);
+    }
+    vec3 w=normalize(n+vec3(steep*n.z,0.));
     // Do not reflect across the wrong side of the actual interface.
     float clear=dot(reflect(d,w),ng);
     return normalize(mix(ng,w,smoothstep(.0,.06,clear)));

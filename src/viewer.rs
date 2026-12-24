@@ -32,6 +32,7 @@ mod player_review;
 pub(crate) mod preferences;
 pub(crate) mod priority;
 mod review;
+mod swim;
 mod understudy;
 mod village_review;
 mod work;
@@ -992,7 +993,10 @@ impl Live {
             audio.motion = crate::sound::Travel {
                 eye: control.eye,
                 seconds: dt,
-                grounded: self.grounded && !swinging && panel.is_none(),
+                grounded: self.grounded
+                    && !swinging
+                    && panel.is_none()
+                    && !self.living.as_ref().is_some_and(|living| living.wades()),
                 loaded: keys.loaded,
                 timing,
             };
@@ -1050,7 +1054,8 @@ impl Live {
                 }
             }
             let duel = self.bout.as_ref().map(|bout| &bout.duel);
-            let fallen = duel.is_some_and(|duel| duel.down());
+            let drowned = living.is_some_and(living::Living::has_drowned);
+            let fallen = drowned || duel.is_some_and(|duel| duel.down());
             if let Some(living) = living.filter(|_| fallen) {
                 // Most of the time he gets up by himself.
                 let stays = duel.is_some_and(|duel| duel.helpless());

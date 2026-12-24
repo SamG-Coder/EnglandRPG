@@ -11,6 +11,7 @@ use std::{collections::BTreeSet, fs, path::Path, sync::LazyLock};
 mod annex;
 mod arms;
 mod beast;
+pub(crate) mod drops;
 pub(crate) use beast::HERD;
 pub(crate) mod fold;
 pub(crate) mod ground_mips;
@@ -486,6 +487,9 @@ impl Scene {
             .map(|file| beast::Beast::open(file, &mut capacity))
             .collect::<Result<Vec<_>>>()?;
         let shelf = objects::Shelf::open(objects, &mut capacity)?;
+        if change {
+            drops::reserve(&mut capacity);
+        }
         // Of those who only live there he can fight whoever has an anatomy.
         let armed = residents.len() == FIGHTERS;
         let files = residents.iter().chain(neighbours).enumerate();
@@ -584,6 +588,11 @@ impl Scene {
             if let Some(yard) = &yard {
                 yard.clear(&mut site)?;
             }
+            if change {
+                let pond = crate::pond::Pond::read()?;
+                pond.dig(&mut scene, &mut site);
+                site.pond = Some(pond.into());
+            }
             site.place(&mut scene, &path)?;
             if let Some(yard) = yard {
                 yard.append(&mut scene, &mut site)?;
@@ -602,6 +611,9 @@ impl Scene {
             rack.append(&mut scene, &fights)?;
         }
         shelf.append(&mut scene)?;
+        if scene.site.as_ref().is_some_and(|site| site.pond.is_some()) {
+            drops::append(&mut scene);
+        }
         // The card keeps people in a form of their own, so nothing else may
         // come after the first of them.
         for (k, (outfit, flesh)) in outfits.into_iter().zip(flesh).enumerate() {

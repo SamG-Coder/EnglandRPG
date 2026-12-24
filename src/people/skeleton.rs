@@ -83,6 +83,8 @@ pub(crate) struct Frame {
     pub joints: [Rigid; JOINTS],
     /// The seat below him, while there is one.
     pub press: Option<Press>,
+    /// The height of the water that he is in, over his root.
+    pub bath: Option<f32>,
 }
 
 impl Frame {
@@ -98,6 +100,7 @@ impl Frame {
                 .or(end.facing),
             joints: std::array::from_fn(|i| self.joints[i].between(end.joints[i], t)),
             press: end.press,
+            bath: end.bath,
         }
     }
 
@@ -464,6 +467,7 @@ impl Walk {
             facing: None,
             joints: j,
             press: None,
+            bath: None,
         }
     }
 }

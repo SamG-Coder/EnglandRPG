@@ -19,6 +19,8 @@ fn flat() -> Footing {
         leaves: vec![],
         home: Vec2::splat(2.),
         camera: Some(Arc::default()),
+        water: None,
+        wades: false,
     }
 }
 

@@ -631,6 +631,7 @@ mod tests {
             facing: None,
             joints: [crate::people::Rigid::ID; crate::people::JOINTS],
             press: None,
+            bath: None,
         };
         let there = |it: &mut Living, at: [(&str, Option<Act>); 2]| {
             for (who, (place, does)) in ["alan", "richard"].into_iter().zip(at) {

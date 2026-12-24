@@ -283,6 +283,23 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
             fleshBlood(h,d,n,rho,roughness,spec,metal);
         } else applyMarks(h,a,b,c,d,eyeRay,transmit>0.?-1.:turf,ng,n,rho,roughness,spec,metal);
     }
+    // He has been in the pond, and it runs down in what he wears. Above the
+    // line to which he was in it he is dry, and he dries from there.
+    if(fixedSun==0u && frame.soaked.y>0. && (objects[h.objectID].flags.w>>11u&7u)==1u) {
+        float up=h.b.x*motionRest(corner(h.tri,0)).z+h.b.y*motionRest(corner(h.tri,1)).z
+                +h.b.z*motionRest(corner(h.tri,2)).z;
+        float below=1.-smoothstep(frame.soaked.x-.05,frame.soaked.x+.03,up);
+        float soak=below*smoothstep(0.,.45,frame.soaked.y*1.45-.45*up/max(frame.soaked.x,.1));
+        if(fabric!=0u) {
+            soakFabric(fabric,soak,surfaceNormal,n,rho,roughness,spec);
+            // It is full of water, which no rain does so soon.
+            rho*=1.-.30*soak;
+            roughness*=1.-.25*soak;
+        } else {
+            rho*=1.-.12*soak;
+            roughness*=1.-.42*soak;
+        }
+    }
 #ifdef OUTDOOR_RAIN
     if(fabric!=0u && frame.storm.z>0.) {
         vec3 local=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;

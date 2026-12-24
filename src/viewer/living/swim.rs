@@ -1,0 +1,353 @@
+//! What the pond does with him, besides carrying him (`viewer::swim`). It puts
+//! out his torch, spoils his bread and soaks his clothes. It answers his arms
+//! and legs with waves, drops and sounds, and whoever stays under it for too
+//! long is dead.
+use super::*;
+use crate::{
+    parish::{FIRE, Skill},
+    people::Walk,
+    renderer::Ripples,
+    sound::Blow,
+    viewer::swim::{HANDS_FULL, Means, Swimmer},
+};
+use drops::{Chance, Drops};
+use glam::Vec4;
+use std::sync::Arc;
+use waves::{Part, Waves};
+
+mod drops;
+mod waves;
+
+/// Somebody with a horse stays where that can stand, in metres of water.
+const HORSE: f32 = 0.3;
+/// So far up from his soles he is wet when he swims, and when he has been
+/// under.
+const NECK: f32 = 1.42;
+const HAIR: f32 = 1.95;
+/// The parish counts what it trains. Swimming makes strong as well.
+const LEARNS: [(Skill, f32); 2] = [(Skill::Swimming, 1.), (Skill::Strength, 0.25)];
+/// He is dry sooner so near to a hearth, in metres.
+const WARM: f32 = 2.6;
+/// Seconds from his last breath until it begins to be dark, and until it is.
+const LASTS: [f32; 2] = [3.2, 5.];
+/// Breath at which he begins to feel it.
+const SHORT: f32 = 0.28;
+/// He drips for about so many seconds, and with so many drops a second at
+/// first.
+const DRIPS: f32 = 14.;
+const POURS: f32 = 26.;
+/// Something breaks the surface with a splash if it is as fast as this, in
+/// metres a second.
+const BREAKS: f32 = 0.75;
+/// A foot that is as fast as this under water is on its way.
+const STEPS: f32 = 0.55;
+
+const DEEP: &str = "You cannot stand here     /     W   Swim     S   Stay where you are";
+const WEARY: &str = "Your arms are getting heavy. Get back to the bank";
+const DRAGGED: &str = "The iron pulls you under. Turn back";
+const FULL: &str = "You need both hands to go any deeper";
+
+/// What he has been told since he went in.
+#[derive(Clone, Copy, Default)]
+struct Told {
+    deep: bool,
+    weary: bool,
+    dragged: bool,
+    full: bool,
+}
+
+#[derive(Default)]
+pub(super) struct Swim {
+    man: Option<Arc<Walk>>,
+    hearths: Vec<Vec3>,
+    waves: Waves,
+    drops: Drops,
+    chance: Chance,
+    ripples: Option<Ripples>,
+    parts: Vec<Part>,
+    told: Told,
+    /// He was in the water in the last picture, and as deep in it that he
+    /// swam. Where he was in his stroke, and which of his feet were on their
+    /// way.
+    wet: bool,
+    swam: bool,
+    stroke: f32,
+    steps: [bool; 2],
+    /// Seconds since he has come out, and the next drop from him.
+    out: f32,
+    drip: f32,
+    /// Seconds since he has drowned.
+    gone: f32,
+    /// He is to begin anew with all his breath.
+    anew: bool,
+    struck: Option<(Blow, Vec3, f32)>,
+}
+
+/// Whether something that goes on and comes round has just passed this share
+/// of its round.
+fn passes(from: f32, to: f32, share: f32) -> bool {
+    (from - share).floor() < (to - share).floor()
+}
+
+impl Swim {
+    pub fn settle(&mut self, scene: &Scene) {
+        self.man = scene.actors.first().map(|man| man.walk.clone());
+        let fires = scene.hearths().iter();
+        self.hearths = fires.map(|f| Vec3::new(f[0], f[1], f[2])).collect();
+    }
+
+    /// It is another day, on which nothing of this has happened.
+    pub fn forget(&mut self) {
+        let (man, hearths) = (self.man.take(), std::mem::take(&mut self.hearths));
+        *self = Self {
+            man,
+            hearths,
+            anew: true,
+            ..Self::default()
+        };
+    }
+
+    pub fn has_drowned(&self) -> bool {
+        self.gone > 0.
+    }
+
+    pub fn dark(&self) -> f32 {
+        let [from, to] = LASTS;
+        ((self.gone - from) / (to - from)).clamp(0., 1.)
+    }
+
+    /// His feet make no sound on the ground.
+    pub fn wades(&self) -> bool {
+        self.wet
+    }
+
+    pub fn heard(&mut self, ears: scene::Camera) -> Option<Strike> {
+        let (blow, at, loud) = self.struck.take()?;
+        let (near, side) = labour::from(at, ears);
+        let near = near * loud;
+        Some(Strike { blow, near, side })
+    }
+
+    /// Of two sounds in one picture he hears the louder one.
+    fn sounds(&mut self, blow: Blow, at: Vec3, loud: f32) {
+        if self.struck.is_none_or(|it| it.2 < loud) {
+            self.struck = Some((blow, at, loud.min(1.2)));
+        }
+    }
+
+    /// What the water has to know of him.
+    fn means(now: &Now, bout: &Bout) -> Means {
+        let man = &now.parish.man;
+        let armed = bout.duel.on_guard() || !bout.duel.bare();
+        Means {
+            weight: man.sinks(now.kinds),
+            cloth: man.drags(),
+            skill: man.skills.grown(Skill::Swimming),
+            vigour: man.body.vigour(),
+            deepest: if now.parish.mounted || now.parish.rope.is_some() {
+                HORSE
+            } else if armed || now.loaded() || pack::full(now.parish).is_some() {
+                HANDS_FULL
+            } else {
+                f32::INFINITY
+            },
+        }
+    }
+
+    /// The water gets at everything that he has on him.
+    fn soaks(&mut self, now: &mut Now, swimmer: &Swimmer) {
+        let how = swimmer.how();
+        if how.depth > 0.05 {
+            let to = if swimmer.is_under() || how.sunk > 0.05 {
+                HAIR
+            } else if how.afloat > 0.5 {
+                NECK
+            } else {
+                how.depth.min(NECK)
+            };
+            now.parish.man.soaks(to);
+        } else if (self.hearths.iter()).any(|it| it.distance(now.view.eye) < WARM) {
+            now.parish.man.dries((FIRE - 1.) * now.passed);
+        }
+        if how.afloat < 0.4 && !swimmer.is_under() {
+            self.swam = false;
+            return;
+        }
+        now.parish.man.put_away();
+        if let Some(mut torch) = now.parish.man.torch.take() {
+            if std::mem::take(&mut torch.lit) {
+                now.say("The water puts out your light");
+            }
+            now.parish.man.carry(torch);
+        }
+        if !std::mem::replace(&mut self.swam, true) && now.parish.man.spoils() > 0 {
+            now.say("The water has spoiled your bread");
+        }
+        if !swimmer.has_drowned() {
+            let share = 0.5 + 0.5 * how.ahead;
+            let learns = LEARNS.map(|(skill, by)| (skill, by * share));
+            now.parish.trains(&learns, now.passed);
+        }
+    }
+
+    /// He hears once what he has to know.
+    fn tells(&mut self, now: &mut Now, swimmer: &Swimmer) {
+        if swimmer.how().depth <= 0. {
+            self.told = Told {
+                deep: self.told.deep,
+                ..Told::default()
+            };
+            return;
+        }
+        let held = swimmer.means.deepest <= HANDS_FULL;
+        let told = &mut self.told;
+        let all = [
+            (&mut told.dragged, swimmer.is_dragged(), DRAGGED, 1.05),
+            (&mut told.full, held, FULL, swimmer.means.deepest - 0.06),
+            (&mut told.weary, swimmer.breath < SHORT, WEARY, 1.),
+            (&mut told.deep, swimmer.floats(), DEEP, 1.),
+        ];
+        let line = all.into_iter().find_map(|(told, is, line, from)| {
+            let due = is && swimmer.how().depth > from && !std::mem::replace(told, true);
+            due.then_some(line)
+        });
+        if let Some(line) = line {
+            now.say(line);
+        }
+    }
+
+    /// The surface answers whatever of him moves near it.
+    fn stirs(&mut self, now: &Now, swimmer: &Swimmer, frame: &Frame) {
+        let Some(level) = now.floor.water_level() else {
+            return;
+        };
+        let (Some(man), Some(pond)) = (&self.man, now.floor.pond()) else {
+            return;
+        };
+        let parts = man.parts(frame);
+        let how = *swimmer.how();
+        let near = now.view.eye.z - level < 3. && pond.shore(now.view.eye.truncate()) > -4.;
+        self.wet = how.depth > 0.12;
+        let last = std::mem::replace(&mut self.parts, parts);
+        let still = now.dt <= 0. || last.len() != self.parts.len() || !near;
+        if !still {
+            for i in 0..self.parts.len() {
+                let ((was, r), (is, _)) = (last[i], self.parts[i]);
+                let speed = (is - was) / now.dt;
+                let hard = speed.length();
+                let [from, to] = [was, is].map(|it| it.z - level);
+                let breaks = (from - 0.4 * r) * (to - 0.4 * r) < 0.;
+                if !breaks || hard < BREAKS || hard > 8. || now.floor.depth(is.truncate()) <= 0. {
+                    continue;
+                }
+                let strong = (hard - BREAKS) * (r / 0.05).min(2.);
+                self.drops.splash(is.truncate().extend(level + 0.005), speed);
+                self.sounds(Blow::Splash, is, 0.16 + 0.24 * strong);
+            }
+            // A leg that goes through the shallows.
+            for (i, foot) in [9, 16].into_iter().enumerate() {
+                let pace = (self.parts[foot].0 - last[foot].0).truncate().length() / now.dt;
+                let goes = pace > STEPS && self.parts[foot].0.z < level && how.afloat < 0.5;
+                if goes && !std::mem::replace(&mut self.steps[i], goes) {
+                    let deep = (how.depth / 0.8).min(1.);
+                    let at = self.parts[foot].0;
+                    self.sounds(Blow::Wade, at, (0.10 + 0.14 * pace.min(3.) / 3.) * (0.6 + deep));
+                }
+                self.steps[i] = goes;
+            }
+            if how.ahead > 0.4 && how.afloat > 0.5 {
+                let loud = 0.14 + 0.12 * swimmer.haste();
+                let before = self.stroke;
+                if passes(before, how.stroke, 0.16) {
+                    self.sounds(Blow::Stroke, self.parts[0].0, loud);
+                }
+                if passes(before, how.stroke, 0.57) {
+                    self.sounds(Blow::Stroke, self.parts[1].0, 0.8 * loud);
+                }
+            }
+        }
+        self.stroke = how.stroke;
+        self.runs_off(now, level);
+        let pond = now.floor.pond().expect("it was there");
+        let met = self.drops.advance(now.dt, |p| match pond.shore(p.truncate()) > 0. {
+            true => level,
+            false => now.floor.ground_height(p.truncate()),
+        });
+        met.iter().for_each(|at| self.waves.drop(*at));
+        let parts = if near { self.parts.clone() } else { vec![] };
+        self.waves.advance(pond, parts, now.dt);
+        self.ripples = self.waves.show();
+    }
+
+    /// Water runs down from whatever of him is out of it.
+    fn runs_off(&mut self, now: &Now, level: f32) {
+        let wet = now.parish.man.wet;
+        self.out = if self.wet { 0. } else { self.out + now.dt };
+        let Some(wet) = wet.filter(|_| self.out < 6. * DRIPS) else {
+            return;
+        };
+        let much = (wet.to / NECK).min(1.) * (-self.out / DRIPS).exp();
+        self.drip += much * POURS * now.dt;
+        while self.drip >= 1. {
+            self.drip -= 1.;
+            let [which, aside, along] = std::array::from_fn(|_| self.chance.next());
+            let which = (which * self.parts.len() as f32) as usize;
+            let Some((at, r)) = self.parts.get(which).copied() else {
+                return;
+            };
+            let from = at + Vec3::new((aside - 0.5) * r, (along - 0.5) * r, -0.9 * r);
+            let feet = now.view.eye.z - 1.6;
+            if from.z > level + 0.03 && from.z - feet < wet.to {
+                self.drops.drip(from);
+                if aside < 0.3 {
+                    self.sounds(Blow::Drip, from, 0.10 + 0.2 * along * much);
+                }
+            }
+        }
+    }
+}
+
+impl System for Swim {
+    fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
+        let Some(bout) = now.bout.take() else {
+            return Ok(());
+        };
+        if std::mem::take(&mut self.anew) {
+            bout.swim.revive();
+        }
+        bout.swim.means = Self::means(now, bout);
+        self.soaks(now, &bout.swim);
+        self.tells(now, &bout.swim);
+        if let Some(frame) = frames.first() {
+            self.stirs(now, &bout.swim, frame);
+        }
+        self.gone = if bout.swim.has_drowned() {
+            self.gone + now.dt.max(1e-3)
+        } else {
+            0.
+        };
+        now.bout = Some(bout);
+        Ok(())
+    }
+
+    fn show(&self, parish: &Parish, objects: &mut Objects, pose: &mut Pose) {
+        pose.ripples.clone_from(&self.ripples);
+        pose.soaked = (parish.man.wet).map_or(Vec4::ZERO, |it| Vec4::new(it.to, it.share, 0., 0.));
+        self.drops.show(objects);
+    }
+}
+
+impl Living {
+    /// He has drowned, though nobody has struck him down.
+    pub fn has_drowned(&self) -> bool {
+        self.systems.swim.has_drowned()
+    }
+
+    /// His feet are in the water.
+    pub fn wades(&self) -> bool {
+        self.systems.swim.wades()
+    }
+}
+
+#[cfg(test)]
+mod tests;

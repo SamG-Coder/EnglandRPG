@@ -36,6 +36,10 @@ pub(super) const BEGIN: u32 = 16;
 /// One node in so many looks for a nearer place on the body in each step.
 const SEARCH: usize = 4;
 const GRAVITY: f32 = 9.81;
+/// Water carries nearly all of the weight of cloth, and takes so much of its
+/// speed in a second.
+const FLOATS: f32 = 0.1;
+const THICK: f32 = 9.;
 const FAR: f32 = 1.0e9;
 /// Most speed of a node against its fitted place. An arm can swing half its
 /// own width in one step and must not leave the sleeve.
@@ -1394,10 +1398,13 @@ impl Hung {
         let drag = Lane::all(self.drag / (1. + 0.65 * air.moisture) * dt);
         let wet = Lane::all(1. + 0.8 * air.moisture);
         let haste = Lane::all(HASTE);
+        let water = Lane::all(air.water);
+        let [floats, slows] = [FLOATS, 1. / (1. + THICK * dt)].map(Lane::all);
         for &[i, _] in &self.grid.lanes {
             let i = i as usize;
             let (a, b) = (self.goal[0].load(i), self.goal[1].load(i));
             let x = self.x.load(i);
+            let [weighs, slows] = [floats, slows].map(|share| x.z.below(water, share, one));
             let n = self.normal.load(i);
             let carried = (b - a) * rate;
             let loss = one / (one + Lane::load(&self.loss, i) * wet * h);
@@ -1405,9 +1412,9 @@ impl Hung {
             let mut v = carried + own * (haste / own.length()).min(one);
             let across = (v - wind).dot(n);
             let size = (across * across).sqrt().min(Lane::all(8.));
-            v = v - n * (across * size * drag);
+            v = (v - n * (across * size * drag)) * slows;
             let k = Lane::load(&self.spring, i) * h * h;
-            let next = x + (v + self.pull.load(i) * h) * h;
+            let next = x + (v + self.pull.load(i) * weighs * h) * h;
             let goal = a + (b - a) * t;
             let off = goal - next;
             let way = self.slide_way.load(i);

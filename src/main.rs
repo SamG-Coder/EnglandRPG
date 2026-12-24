@@ -22,6 +22,7 @@ mod nvidia;
 // The systems of the living village take it up one after the other.
 mod parish;
 mod people;
+mod pond;
 mod present;
 mod renderer;
 mod replay;
