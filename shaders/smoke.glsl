@@ -61,7 +61,7 @@ vec4 plumeSight(vec3 o,vec3 d,float extent) {
         float ds=(b-a)/float(STEPS),thick=0.;
         for(int j=0;j<STEPS;j++)
             thick+=plumeDensity(rel+(a+(float(j)+.5)*ds)*d,own,t);
-        thick*=ds*2.1*it.w;
+        thick*=ds*6.3*it.w;
         if(thick<=.0005)continue;
         // White ash and tar in small drops: most of the light goes on ahead.
         vec3 sun=normalize(frame.lightCenter.xyz);
