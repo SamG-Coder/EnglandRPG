@@ -612,7 +612,8 @@ mod tests {
                 println!("{took:.1} s to lift it, {tipped:.1} s to tip it out");
                 assert!(!it.living.systems.labour.coal.baskets[k].full);
                 watch.last = None;
-                it.moves(Vec2::new(-14.4 + 0.9 * k as f32, 29.6));
+                // There is room before him.
+                it.moves(Vec2::new(-13.4, 31.2));
                 does(&mut it, Vec3::new(-14.2, 34., 1.6), "Set the basket down");
                 watch.sees(&mut it, hz, |coal, _| !coal.is_wanted());
                 assert_eq!(it.living.parish.laden, None);
