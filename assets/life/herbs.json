@@ -1,0 +1,96 @@
+{
+  "about": "The plants that can be picked, where they grow, how they look to somebody who does not know them, and what people say who do. They say what was believed then and nothing about what helps. Days say how long a bunch lasts in the pack (wilts), hangs until it is dry (dries), and how long nothing grows again in that place (again). A place is east and north in metres, a turn in degrees and a size. For fruit, on has the ends of twigs in reach on each kind of bush, as the bush stands without turn and size, and each says how many of them bear. A hand takes a stem so high above the ground, and fruit so far out along the twig and so far below it (grip, in metres). In his hand it becomes so much narrower and longer (gathers). The wind moves it by so much for each metre of its height (bends). Every entry says after E, R or C where it comes from. What was looked up is in docs/history/herbs.md.",
+  "plants": [
+    {
+      "id": "yarrow",
+      "name": "yarrow",
+      "looks": "plant with flat white heads",
+      "models": ["yarrow-1", "yarrow-2"],
+      "bunch": "yarrow-bunch",
+      "grip": [0, 0.07],
+      "gathers": [0.6, 1],
+      "bends": 0.035,
+      "wilts": 3,
+      "dries": 5,
+      "again": 270,
+      "told": {
+        "alan": "That is yarrow. My mother bakes its juice with flour for a loose belly.",
+        "henry-rogerson": "That is yarrow. My wife keeps it dry for whoever has the flux.",
+        "john-carter": "That is yarrow. Dry it, and I can sell it at Malton."
+      },
+      "places": [[5.1, 12.6, 20, 1.0], [4.7, 8.7, 140, 1.05], [5.8, 17.9, 250, 0.95], [0.75, 5.3, 80, 0.9], [4.9, 2.6, 310, 1.0], [0.85, 19.2, 190, 1.0], [5.3, 25.2, 35, 1.08], [-2.9, 18.9, 275, 0.92]],
+      "basis": "E, Henslow, Medical Works of the Fourteenth Century (1899), manuscript A, p. 178: the juice of milfoil for the flux, also baked with flour. R, it flowers into November on chalk turf and verges. C for the places, for who says it, and for the days it takes to wilt and to dry"
+    },
+    {
+      "id": "waybread",
+      "name": "waybread",
+      "looks": "plant with broad ribbed leaves",
+      "models": ["waybread-1", "waybread-2"],
+      "bunch": "waybread-bunch",
+      "grip": [0, 0.05],
+      "gathers": [0.4, 1.2],
+      "bends": 0.012,
+      "wilts": 2,
+      "dries": 6,
+      "again": 21,
+      "told": {
+        "alan": "That is waybread. My mother puts it into her ointment for wounds.",
+        "nicholas": "That is waybread. It goes into the ointment for wounds.",
+        "henry-rogerson": "That is waybread. My wife uses it for toothache.",
+        "john-carter": "That is waybread. They ask for it at Malton, when it is dry."
+      },
+      "places": [[1.05, 12.35, 15, 1.0], [1.15, 6.9, 200, 1.0], [-4.6, 12.35, 100, 0.95], [4.05, 10.9, 320, 1.05], [-18.7, 12.2, 60, 1.0], [3.95, 15.6, 170, 1.0], [-9.6, 12.6, 240, 0.9], [1.2, 22.6, 290, 1.0]],
+      "basis": "E, Henslow, Medical Works of the Fourteenth Century (1899), manuscript A, p. 172 for wounds and p. 163 for toothache. R, it is the plant of trodden ground. C as for the yarrow"
+    },
+    {
+      "id": "mugwort",
+      "name": "mugwort",
+      "looks": "plant with red stems",
+      "models": ["mugwort-2", "mugwort-1"],
+      "bunch": "mugwort-bunch",
+      "grip": [0, 0.17],
+      "gathers": [0.45, 1],
+      "bends": 0.04,
+      "wilts": 3,
+      "dries": 6,
+      "again": 300,
+      "told": {
+        "alan": "That is mugwort. With old grease it goes on feet that itch.",
+        "john-carter": "That is mugwort. With old grease it goes on a sore back."
+      },
+      "places": [[-0.75, 12.75, 30, 1.0], [-18.15, 14.6, 150, 0.95], [-3.95, 4.6, 265, 1.05], [-20.2, 4.4, 75, 0.92], [-0.8, 38.9, 190, 1.0]],
+      "basis": "E, Henslow, Medical Works of the Fourteenth Century (1899), manuscript A, p. 165 with old grease on feet that itch, p. 163 with agrimony and old grease for the back. R, it grows on waste ground and at the foot of walls. C as for the yarrow"
+    },
+    {
+      "id": "elderberries",
+      "name": "elderberries",
+      "models": ["elderberries-1", "elderberries-2"],
+      "grip": [0.022, -0.085],
+      "bends": 0.02,
+      "wilts": 6,
+      "again": 330,
+      "told": {},
+      "on": {
+        "elder": [[-1.191, -0.915, 1.264], [-0.979, -1.236, 1.418], [-0.55, -1.5, 1.506], [-0.515, -1.489, 1.115], [1.384, 0.946, 1.733], [0.146, 1.514, 1.404], [0.059, 1.871, 1.473], [-0.281, 1.997, 1.082], [-0.342, 1.456, 1.153], [-0.821, 1.675, 1.244], [-1.348, 0.948, 1.313], [-1.308, 0.868, 1.697], [-1.626, 1.069, 1.737], [-1.753, 0.799, 1.472]],
+        "elder-old": [[-1.418, -1.266, 1.54], [1.018, -1.491, 1.718], [1.749, -1.457, 1.562], [1.462, -1.067, 1.507], [1.838, -0.992, 1.587], [1.567, -0.693, 1.708], [1.706, 1.051, 1.12], [1.492, 1.124, 1.558], [1.833, 1.464, 1.08], [1.351, 1.222, 1.116], [1.552, 1.471, 1.354], [1.603, 1.897, 1.138], [1.132, 1.589, 1.394], [0.745, 1.537, 1.192]]
+      },
+      "each": 6,
+      "basis": "R, they are ripe from August into October. C for the bushes and for how many heads hang in reach"
+    },
+    {
+      "id": "sloes",
+      "name": "sloes",
+      "models": ["sloes-1", "sloes-2"],
+      "grip": [0.06, -0.034],
+      "bends": 0.02,
+      "wilts": 15,
+      "again": 330,
+      "told": {},
+      "on": {
+        "sloe": [[-1.574, -0.171, 1.534], [-1.289, -0.357, 1.112], [-0.929, -0.838, 1.361], [-0.354, -1.164, 1.539], [0.145, -1.216, 1.535], [0.578, -1.175, 1.364], [0.747, -1.137, 0.953], [1.117, -0.741, 1.331], [1.169, -0.217, 1.131], [1.223, 0.399, 1.515], [0.913, 1.175, 1.282], [-0.058, 1.341, 1.359], [-0.557, 1.432, 1.467], [-1.387, 0.408, 1.451]]
+      },
+      "each": 7,
+      "basis": "R, they turn blue in September and hang into the winter. C as for the elderberries"
+    }
+  ]
+}

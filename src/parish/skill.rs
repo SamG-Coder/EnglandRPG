@@ -98,7 +98,6 @@ impl Skills {
     /// How far he has come since he came home: nothing at first, and one at
     /// the highest level. What a skill changes goes by this, so on the first
     /// day everything is as it would be without skills.
-    #[cfg_attr(not(test), expect(dead_code, reason = "what they change comes next"))]
     pub fn grown(&self, skill: Skill) -> f32 {
         let start = skill.about().start;
         (self.level(skill) - start) as f32 / (MOST - start) as f32

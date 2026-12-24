@@ -12,6 +12,7 @@ mod debt;
 mod deeds;
 mod fight;
 mod folk;
+mod herbs;
 mod horses;
 mod lying;
 mod man;
@@ -38,6 +39,7 @@ pub use deeds::{
 };
 pub use fight::{Did, Fight, News};
 pub use folk::{Act, Errand, Folk, Person, Stand};
+pub use herbs::{Herbs, PEGS, Plant};
 pub use horses::{Horse, Left, Stands};
 pub use lying::Lying;
 pub use man::{At, Man};
@@ -127,6 +129,8 @@ pub struct Parish {
     pub chests: BTreeMap<String, Chest>,
     #[serde(default)]
     pub lying: Vec<Lying>,
+    #[serde(default)]
+    pub herbs: Herbs,
     /// When he has last done each work and was paid for it.
     #[serde(default)]
     pub worked: BTreeMap<String, Moment>,
@@ -223,6 +227,7 @@ impl Parish {
             rain: None,
             chests: BTreeMap::new(),
             lying: vec![],
+            herbs: Herbs::default(),
             worked: BTreeMap::new(),
             service: Service::default(),
             beat: Beat::default(),
@@ -261,6 +266,8 @@ impl Parish {
         self.now = before.after(seconds);
         self.man.body.pass(seconds, asleep);
         self.supply(before);
+        self.carts(before);
+        self.wither(seconds);
         self.serves_on();
         if seconds > UNSEEN {
             // He has washed.
@@ -278,6 +285,7 @@ impl Parish {
         let man = self.man.things().map(|(_, thing)| thing);
         man.chain(chests)
             .chain(self.lying.iter().map(|it| &it.thing))
+            .chain(self.herbs.hung.values().map(|it| &it.thing))
             .chain(self.lights.values())
             .chain(&self.man.beasts)
             .chain(self.swords.values())
@@ -309,6 +317,7 @@ impl Parish {
                     .flat_map(|p| p.at.into_iter().chain(p.faces))
                     .all(f32::is_finite)
                 && man.skills.is_sound()
+                && self.herbs.is_sound()
                 && self.horses_are_sound(kinds)
                 && self.law_is_sound(kinds),
             "the saved village does not add up"
