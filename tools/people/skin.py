@@ -166,13 +166,15 @@ def head_relief(row, col, seed):
     return h
 
 
-def aged_relief(row, col, seed, years):
+def aged_relief(row, col, seed, years, brow=1.0):
     """What years and weather add to a head, in millimetres of depth. The two
-    halves of a face never fold alike, and no line is as deep all along."""
+    halves of a face never fold alike, and no line is as deep all along. brow
+    is the share of the lines on and between the brows."""
     h = 2.4 * years * head_relief(row, col, seed)
     rng = np.random.default_rng(seed + 401)
     lines = [(side, *fold) for fold in FOLDS for side in (-1, 1)]
     lines += [(1, *furrow) for furrow in FURROWS]
+    lines = [(s, p, d * brow if p[0][1] > 540 else d, w) for s, p, d, w in lines]
     for side, points, deep, wide in lines:
         way = np.array(points, float) + rng.normal(0, (2.5, 3.0), (len(points), 2))
         t = np.linspace(0, 1, 1200)
@@ -361,7 +363,8 @@ def skin_paint(field, texels, hair, seed, years=0.0, clear=0.0):
     height = np.zeros(row.shape, "f4")
     height[top] = (1 - 0.7 * clear) * head_relief(row[top], col[top], seed + 100)
     if years:
-        folds = aged_relief(row[top], col[top], seed + 100, years)
+        # A woman's brow stays calm, or she would scowl.
+        folds = aged_relief(row[top], col[top], seed + 100, years, 1 - 0.7 * clear)
         height[top] += folds
         # Less of the sky reaches the bottom of a groove.
         g[head] += np.clip(-folds[inside[top]], 0, 0.3)
@@ -410,19 +413,24 @@ def lips(density, inside, r, c, head, p, pigment, seed):
         field[at] = old + (value - old) * lip
 
 
+def lip_red(r, c):
+    """How far a place of the head chart belongs to the lips of a woman."""
+    u = np.clip((c - 512) / 124, -1, 1)
+    side, y = np.abs(c - 512), r - 309
+    # The line between the lips rises by a trace to the corners.
+    bow = 1 + 0.13 * np.exp(-np.square((side - 27) / 17)) - 0.10 * np.exp(-np.square(side / 11))
+    upper = 20.5 * bow * (1 - u * u) ** 0.85
+    lower = 24.5 * (1 - u * u) ** 0.72
+    return smooth(-1.6, 2.6, np.minimum(upper - y, y + lower)) * smooth(124, 114, side)
+
+
 def even_lips(r, c, head, p, pigment, seed):
     """The lips of a woman, whose shape no beard hides. Their red ends in an
     even line that goes to the corners of the mouth."""
     at = head & (np.abs(c - 512) < 128) & (np.abs(r - 309) < 40)
-    u = np.clip((c[at] - 512) / 124, -1, 1)
-    side = np.abs(c[at] - 512)
-    # The line between the lips rises by a trace to the corners.
     y = r[at] - 309
-    bow = 1 + 0.13 * np.exp(-np.square((side - 27) / 17)) - 0.10 * np.exp(-np.square(side / 11))
-    upper = 20.5 * bow * (1 - u * u) ** 0.85
-    lower = 24.5 * (1 - u * u) ** 0.72
     inner = np.exp(-np.square(y / 5.0))
-    lip = smooth(-1.6, 2.6, np.minimum(upper - y, y + lower)) * smooth(124, 114, side)
+    lip = lip_red(r[at], c[at])
     folds = np.stack([(c[at] - 512) * 0.27, y * 0.055, 0 * y], 1)
     fold = noise(folds, 0.85, seed + 82) + 0.6 * noise(folds, 2.1, seed + 83)
     above = 0.10 * smooth(-2, 3, y)
