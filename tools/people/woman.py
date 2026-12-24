@@ -70,8 +70,8 @@ class Woman:
     # Places of the face on her left side and the way that each of them goes.
     # Without a depth it is the foremost skin there.
     face: tuple
-    # Half the breadth of the face at levels from the cheekbone down to the
-    # jaw, 30, 60, 80 and 95 mm in front of the ear: bone with what lies on it.
+    # Half the breadth of the face at levels from the temple down to the chin,
+    # 10, 30, 60, 80 and 95 mm in front of the ear: bone with what lies on it.
     outline: tuple
     # Change of melanin, blood and shade in the skin.
     skin: tuple
@@ -134,11 +134,11 @@ ELLEN = Woman(
         ((30, 0, 1688), (0, -9, 0)),
         ((52, 0, 1680), (0, -5, 0)),
         ((50, 0, 1655), (0, -3, 0)),
-        # Brows nearly level, a little higher to the outside.
-        ((14, 0, 1623), (0, 0.6, -4.4)),
-        ((30, 0, 1625), (0, 0.4, -4.8)),
-        ((45, 0, 1624), (-1, 0.8, -2.0)),
-        ((59, 0, 1615), (-1, 0.5, 2.4)),
+        # Brows in a low arch that falls a little to the outside.
+        ((14, 0, 1623), (0, 0.6, -2.4)),
+        ((30, 0, 1625), (0, 0.4, -3.8)),
+        ((45, 0, 1624), (-1, 0.8, -3.6)),
+        ((59, 0, 1615), (-1, 0.5, -2.4)),
         # Room between lid and brow. The eyes themselves stay.
         ((33, 0, 1613), (0, 3.6, -0.5)),
         ((47, 0, 1611), (0, 2.0, 0.5)),
@@ -184,22 +184,24 @@ ELLEN = Woman(
         ((55, 0, 1700), (0, 0, 0)),
         ((55, 10, 1500), (0, 0, 0)),
     ),
+    # Widest at the cheekbones. From there an even line runs in to the corner of
+    # the jaw and on to a small round chin, as in jaw.py.
     outline=(
-        (1690, (49.0, 34.0, None, None)),
-        (1670, (63.0, 55.0, 43.0, None)),
-        (1650, (71.5, 64.5, 56.5, 47.5)),
-        (1630, (72.0, 66.0, 58.0, 49.5)),
-        (1610, (70.0, 65.0, 58.0, 49.5)),
-        (1590, (68.5, 65.0, 59.0, 50.0)),
-        (1580, (67.5, 64.0, 58.5, 49.5)),
-        (1570, (65.5, 62.5, 57.0, 47.0)),
-        (1560, (63.0, 60.5, 54.5, 44.0)),
-        (1550, (60.0, 57.5, 51.0, 40.5)),
-        (1540, (57.0, 53.0, 46.5, 36.5)),
-        (1530, (53.5, 48.0, 41.5, 33.0)),
-        (1520, (49.5, 43.5, 36.5, 29.5)),
-        (1510, (43.5, 38.5, 32.5, 25.5)),
-        (1500, (None, 30.0, 26.5, 19.5)),
+        (1690, (None, 50.0, 35.0, None, None)),
+        (1670, (None, 62.0, 55.0, 43.5, None)),
+        (1650, (None, 66.5, 61.5, 55.0, 47.5)),
+        (1630, (71.0, 68.0, 63.5, 57.0, 49.5)),
+        (1610, (None, 68.0, 64.5, 58.0, 50.0)),
+        (1590, (None, 68.0, 65.0, 59.0, 50.0)),
+        (1580, (None, 67.0, 64.0, 58.5, 49.5)),
+        (1570, (None, 65.5, 62.0, 56.5, 47.0)),
+        (1560, (None, 63.5, 59.5, 53.5, 44.0)),
+        (1550, (None, 61.0, 58.0, 52.5, 43.5)),
+        (1540, (60.5, 58.0, 55.0, 49.5, 40.5)),
+        (1530, (57.5, 54.5, 51.5, 46.0, 38.0)),
+        (1520, (54.0, 50.5, 47.5, 42.0, 35.0)),
+        (1510, (49.0, 45.5, 43.0, 38.0, 31.0)),
+        (1500, (None, None, 37.0, 33.0, 27.0)),
     ),
     skin=(0.04, -0.04, -0.02),
     hair=(0.270, 0.134, 0.050),
@@ -269,10 +271,10 @@ MAID = replace(
         ELLEN.face,
         {
             # Brows that rise a little, and nothing drawn together.
-            (14, 0, 1623): (0, 0.8, 1.6),
-            (30, 0, 1625): (0, 0.4, 2.8),
-            (45, 0, 1624): (0, 0, 3.4),
-            (59, 0, 1615): (0, 0, 1.2),
+            (14, 0, 1623): (0, 0.8, 1.8),
+            (30, 0, 1625): (0, 0.4, 2.4),
+            (45, 0, 1624): (0, 0, 2.0),
+            (59, 0, 1615): (0, 0, 0.6),
             # A short nose that turns up.
             (0, 0, 1588): (0, 1.6, 0),
             (0, 0, 1567): (0, 0.8, 2.6),
@@ -280,18 +282,20 @@ MAID = replace(
             (0, 0, 1556): (0, 0.6, 2.0),
             (17, 0, 1561): (-1.0, 0.6, 1.4),
             (26, 0, 1558): (-0.8, 0, 0.8),
-            # A small mouth at rest, the lower lip full.
+            # A small mouth at rest that does not stand out.
             (28, 0, 1532): (-1.2, 0, 1.2),
             (36, 0, 1533): (-0.6, 0, 1.2),
-            (0, 0, 1521): (0, -0.8, -0.5),
-            (12, 0, 1521): (-0.3, -0.7, -0.4),
+            (0, 0, 1543): (0, 1.0, -0.6),
+            (12, 0, 1541): (-0.3, 0.8, -0.5),
+            (0, 0, 1521): (0, 1.0, 0.8),
+            (12, 0, 1521): (-0.3, 0.8, 0.7),
             (0, 0, 1502): (0, 0.6, 1.8),
             (0, -105, 1491): (0, 0, 1.5),
         },
     ),
-    outline=fuller(ELLEN.outline, ((1500, -2.0), (1520, -2.8), (1545, -2.0), (1575, 0.6), (1600, 1.8), (1650, 0.8))),
+    outline=fuller(ELLEN.outline, ((1500, -1.5), (1520, -2.0), (1545, -1.5), (1575, 0.3), (1595, 1.0), (1650, 1.0))),
     skin=(0.0, -0.05, -0.03),
-    hair=(0.115, 0.050, 0.025),
+    hair=(0.215, 0.105, 0.046),
     age=21,
     soft=1.0,
     marks=0.15,
@@ -309,13 +313,15 @@ WIFE = replace(
     face=other(
         ELLEN.face,
         {
-            (14, 0, 1623): (0, 0.4, 1.2),
-            (30, 0, 1625): (0, 0.2, 1.6),
+            (14, 0, 1623): (0, 0.4, 2.6),
+            (30, 0, 1625): (0, 0.2, 2.0),
             (45, 0, 1624): (0, 0, 1.0),
             # A straight nose with a round tip.
             (0, 0, 1588): (0, -1.2, 0),
-            (0, 0, 1567): (0, -0.8, 0.6),
-            (17, 0, 1561): (0.8, -0.6, 0.4),
+            (0, 0, 1567): (0, 0.2, 2.6),
+            (7, 0, 1567): (0, 0.2, 2.4),
+            (0, 0, 1556): (0, 0.2, 1.6),
+            (17, 0, 1561): (0.8, -0.2, 1.6),
             # A wide mouth, its corners up.
             (28, 0, 1532): (1.8, 0, 1.6),
             (36, 0, 1533): (1.4, 0, 1.4),
@@ -323,9 +329,9 @@ WIFE = replace(
             (0, 0, 1502): (0, 0.8, 1.0),
         },
     ),
-    outline=fuller(ELLEN.outline, ((1500, 3.0), (1520, 4.5), (1550, 5.5), (1580, 4.0), (1610, 1.5), (1650, 0.0))),
+    outline=fuller(ELLEN.outline, ((1500, 2.5), (1520, 3.5), (1550, 3.8), (1575, 2.8), (1595, 1.8), (1650, 0.0))),
     skin=(0.08, 0.0, 0.0),
-    hair=(0.072, 0.037, 0.024),
+    hair=(0.098, 0.054, 0.032),
     age=36,
     soft=0.85,
     marks=0.3,
@@ -360,7 +366,7 @@ MATRON = replace(
             (0, -105, 1491): (0, 0, -4.0),
         },
     ),
-    outline=fuller(ELLEN.outline, ((1500, 7.0), (1520, 8.5), (1545, 7.5), (1580, 4.5), (1620, 1.5))),
+    outline=fuller(ELLEN.outline, ((1500, 5.0), (1520, 6.0), (1545, 5.0), (1575, 3.5), (1595, 3.2), (1650, 1.5))),
     skin=(0.10, 0.02, 0.02),
     hair=(0.150, 0.100, 0.070),
     clear=0.95,
@@ -399,7 +405,7 @@ WIDOW = replace(
             (0, 0, 1502): (0, -1.6, 0),
         },
     ),
-    outline=fuller(ELLEN.outline, ((1500, -1.0), (1520, -1.5), (1545, -3.0), (1565, -4.0), (1585, -2.0), (1605, 0.6), (1650, -1.0))),
+    outline=fuller(ELLEN.outline, ((1500, 0.5), (1520, 0.0), (1545, -2.0), (1565, -3.0), (1585, -1.5), (1605, -0.5), (1650, -2.0))),
     skin=(0.12, 0.03, 0.03),
     hair=(0.420, 0.390, 0.330),
     clear=0.85,
@@ -483,7 +489,17 @@ class Shape:
 
         ellen = {(x, z): d[1] for (x, y, z), d in ELLEN.face if not y}
         eye = np.mean([foremost(*k) + ellen[k] - DEPTH[k] for k in SOCKET])
+        # Men have longer chins than Ellen's source, and she wants hers.
+        chin = front[(np.abs(front[:, 0]) < 3) & (front[:, 1] < -78) & (front[:, 2] < 1515)]
+        chin = chin[chin[:, 2].argmin()]
         for (x, y, z), d in self.woman.face:
+            if (x, y, z) == CHIN:
+                # Its pad is broad and rises as a whole.
+                d = (*d[:2], d[2] + max(self.woman.soft, 0.8) * (z - 1.0 - chin[2]))
+                for side, up in ((-22, 3.0), (-12, 0.8), (0, 0.0), (12, 0.8), (22, 3.0)):
+                    own.append(chin * [0, 1, 1] + [side, 0.3 * up, up])
+                    way.append(d)
+                continue
             if not y:
                 y = foremost(x, z)
                 if (x, z) in DEPTH:
@@ -506,11 +522,18 @@ class Shape:
         for level, breadths in self.woman.outline:
             z = MIDDLE[2] + (level - MIDDLE[2]) / high
             share = face + (skull - face) * ease(z, 1570, 1640)
-            for front, half in zip((30, 60, 80, 95), breadths, strict=True):
+            for front, half in zip((10, 30, 60, 80, 95), breadths, strict=True):
+                if half is None:
+                    continue
                 y = MIDDLE[1] - (front + MIDDLE[1]) / deep
-                here = (np.abs(p[:, 1] - y) < 2.0) & (np.abs(p[:, 2] - z) < 2.0)
-                if half is not None and here.any():
-                    was = np.percentile(side[here], 90)
+                here = (np.abs(p[:, 1:] - [y, z]) < 3.5).all(1)
+                if not here.any():
+                    continue
+                # What lies far inside belongs to the mouth or the nose.
+                here[here] = side[here] > side[here].max() - 14.0
+                if here.sum() > 5:
+                    plane = np.column_stack((np.ones(here.sum()), p[here, 1:] - [y, z]))
+                    was = np.linalg.lstsq(plane, side[here], rcond=None)[0][0]
                     yield np.array((was, y, z)), half / share - was
 
     def limb(self, p):
@@ -606,7 +629,8 @@ class Shape:
         between the two fills the corner."""
         fall, wide, deep = self.woman.neck
         side = np.abs(q[:, 0])
-        drop = fall * ease(side, 42.0, 76.0) * ease(z, 1362.0, 1452.0)
+        # Only the shoulders fall. The sides of the head stay where they are.
+        drop = fall * ease(side, 42.0, 76.0) * ease(z, 1362.0, 1452.0) * ease(z, 1512.0, 1452.0)
         here = ease(z, 1418.0, 1466.0) * ease(z, 1552.0, 1508.0)
         # The chin and the jaw up to the ear belong to the face.
         here = here * (1 - ease(z, 1466.0, 1488.0) * ease(q[:, 1], -44.0, -70.0))
@@ -642,6 +666,8 @@ class Shape:
         return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
 
 
+# The lowest place of the chin.
+CHIN = (0, -105, 1491)
 # What the breadth, depth and height of the head are counted from.
 MIDDLE = np.array([0.0, -20.0, 1532.0])
 # Middle of an eye on the man of middle height.
@@ -775,6 +801,22 @@ def short_tail(q, t):
     return t[np.repeat(low[hair] < 47.5, 2)]
 
 
+def slender(q, t, now, most=520, seed=7):
+    """The brows of a woman, without the hairs of a man's above and below."""
+    hair = np.r_[0, np.cumsum(t[2::2, 0] != t[:-2:2, 2])]
+    count = hair.max() + 1
+    first = np.full(count, len(q))
+    np.minimum.at(first, hair, t[::2].min(1))
+    x, z = np.abs(q[first, 0]), q[first, 2] - now
+    order = np.argsort(x)
+    middle = np.empty(count)
+    for k, i in enumerate(order):
+        middle[i] = np.median(z[order[max(k - 20, 0) : k + 21]])
+    keep = np.abs(z - middle) < np.interp(x, (12, 26, 50), (3.0, 3.0, 1.9))
+    keep &= np.random.default_rng(seed).random(count) < most / max(keep.sum(), 1)
+    return t[np.repeat(keep[hair], 2)]
+
+
 def thicker(v, q, way, t, skin, seed=5):
     """Brows that are thickest beside the nose. Their hairs come a second time
     a little higher or lower, on the skin that lies there."""
@@ -843,8 +885,8 @@ def make(source, woman, target):
         v = v.copy()
         if layer == HAIR and low > 1604:
             # Her brows have the colour of the hair in its shade.
-            v[:, 8:11] = np.array(woman.hair) * 0.62
-            t = short_tail(q, t)
+            v[:, 8:11] = np.array(woman.hair) * 0.72
+            t = slender(q, short_tail(q, t), woman.stature)
             v, q, way, t = thicker(v, q, way, t, brows)
         elif layer == HAIR:
             v[:, 8:11] = np.array(woman.hair) * 0.38
