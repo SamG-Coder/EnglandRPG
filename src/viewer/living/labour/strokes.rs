@@ -471,7 +471,7 @@ impl Pose {
 
 /// How far his breast is from where it would be if he stood like a post. What
 /// he holds before it goes along.
-pub(super) fn sways(walk: &Walk, frame: &Frame) -> Vec3 {
+pub(in crate::viewer::living) fn sways(walk: &Walk, frame: &Frame) -> Vec3 {
     let middle = Vec3::Z * (1.30 + walk.stature);
     frame.joints[joint::CHEST].point(middle) - middle
 }

@@ -25,17 +25,19 @@ fn master(calling: &Calling) -> &'static parish::Somebody {
     PEOPLE.get(&calling.master).expect("a master with a name")
 }
 
+/// The days of a week.
+pub(super) const DAYS: [&str; 7] = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+];
+
 /// The day of `then`, as one says it now.
 fn day(then: Moment, now: Moment) -> String {
-    const DAYS: [&str; 7] = [
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday",
-        "Friday",
-        "Saturday",
-        "Sunday",
-    ];
     match then.day_number() - now.day_number() {
         0 => "today".into(),
         1 => "tomorrow".into(),
