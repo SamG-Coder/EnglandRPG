@@ -178,6 +178,17 @@ The law grows harder each time. The first theft or drawn blade costs him a night
 
 Whoever is killed stays dead. If William loses his head, **R** goes back to the last morning on which it was not yet too late for him. If he is only struck down, **R** lets him wake up at home.
 
+### York
+
+A quarter of the city, from the road outside Monk Bar to the Thursday Market. It is made once from a prepared village, which takes about 25 seconds and needs Python with NumPy, SciPy and Pillow.
+
+~~~powershell
+python tools/city/build.py out/york out/holding/village
+.\out\EnglandRPG.exe --york --live out/people/york.json
+~~~
+
+The cast is a file as above, with two men at least and without `yard` and `beasts`. The second stands in the gate. The player walks, fights, waits, eats and changes his clothes there as in the village. Trades, neighbours and the law are not there yet. No house can be entered, so there is no bed, no seat and no hearth to light a torch at. The [page on York](history/york.md) says what is known of these streets and what is ours, and [another](engineering/york.md) how they are made.
+
 ### Graphics
 
 To match the [screenshots](images/README.md#camera-settings), start with **Esc → Options**.

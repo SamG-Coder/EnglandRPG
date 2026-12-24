@@ -594,7 +594,8 @@ impl Scene {
             if let Some(yard) = &yard {
                 yard.clear(&mut site)?;
             }
-            if change {
+            // Other places have no pond.
+            if change && site.place == crate::parish::Place::Wharram {
                 let pond = crate::pond::Pond::read()?;
                 pond.dig(&mut scene, &mut site);
                 site.pond = Some(pond.into());

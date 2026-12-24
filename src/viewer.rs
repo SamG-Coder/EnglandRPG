@@ -375,9 +375,12 @@ impl Live {
         let mut bout = bout;
         let living = match (&o.cast, &mut footing, &mut bout) {
             (Some(cast), Some(floor), Some(bout)) => {
+                let whole = |site: &crate::site::Site| {
+                    site.gate.is_some() || site.place != crate::parish::Place::Wharram
+                };
                 ensure!(
-                    scene.site.as_ref().is_some_and(|site| site.gate.is_some()),
-                    "--live needs the Village"
+                    scene.site.as_ref().is_some_and(whole),
+                    "--live needs the Village or another place of the game"
                 );
                 let names = cast.men.iter().map(|m| m.who.clone()).collect();
                 // A review neither reads nor writes what somebody has played.
@@ -402,14 +405,14 @@ impl Live {
                 if o.bench.is_none() {
                     pose.camera = living.stands(floor);
                 }
-                bout.duel.agree(Some(living::Living::truce(floor)));
+                bout.duel.agree(Some(living.truce(floor)));
                 bout.restart(pose.camera, floor)?;
                 Some(Box::new(living))
             }
             _ => None,
         };
         let home = match (&living, &footing) {
-            (Some(_), Some(floor)) if o.bench.is_none() => work::Work::home(floor),
+            (Some(living), Some(floor)) if o.bench.is_none() => living.home(floor),
             _ => pose.camera,
         };
         renderer.set_pose(pose);
