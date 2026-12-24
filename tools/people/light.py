@@ -36,6 +36,10 @@ SHARES = {
     "hood": 0.08,
     "boots": 0.08,
     "hose": 0.08,
+    "apron": 0.05,
+    "hat": 0.04,
+    "coif": 0.03,
+    "ends": 0.01,
 }
 # The mark of cloth that has a map of threads. The hairs of a fur have none.
 MAPPED = -3
@@ -121,6 +125,9 @@ def thin(v, t, faces):
 
 
 COATS = ("cote", "aketon", "mail")
+# What hangs over the coat and has no sleeves, and what sits on his head.
+OVER = ("mantle", "apron", "ends")
+WORN = ("coif", "hat")
 
 
 def seen(surfaces, slots):
@@ -300,6 +307,16 @@ def small(folder, out, name, times):
         (planes * 255).round().astype("u1").tofile(f)
 
 
+def uncovered(folder, man, t):
+    """The hair that no coif and no hat hides, by the lists of the fitting."""
+    gone = np.zeros(t.max() + 1, bool)
+    for item in man["items"]:
+        if item["slot"] in WORN and item.get("covers"):
+            for a, b in np.fromfile(folder / (item["asset"] + ".cover"), "<u4").reshape(-1, 2):
+                gone[a:b] = True
+    return t[~gone[t[:, 0]]]
+
+
 def surfaces(folder, man, stature):
     """What he wears and his skin, his eyes and his hair, each as it is."""
     solid, hair, eyes = {}, [], []
@@ -312,7 +329,7 @@ def surfaces(folder, man, stature):
         v, parts = read(folder, item)
         for layer, binding, t in parts:
             if layer == "hair":
-                hair.append((v, t))
+                hair.append((v, uncovered(folder, man, t)))
             elif layer == "eyes":
                 for mark in np.unique(v[t[:, 0], 14]):
                     eyes.append((binding, int(mark), *compact(v, t[v[t[:, 0], 14] == mark])))
@@ -320,11 +337,14 @@ def surfaces(folder, man, stature):
                 own, t = compact(v, t)
                 if slot == "shirt" or slot in COATS:
                     own = sleeves(own, t, stature)
-                if slot == "mantle":
-                    # It hangs from his shoulders and does not follow the arm
-                    # below it. The skins of its lining keep their colours
-                    # without the single hairs.
-                    own, t = compact(own, t[own[t[:, 0], 14] == MAPPED])
+                if slot == "mantle" or item["asset"].endswith("-gown"):
+                    # The skins of a lining and the fur of an edge keep their
+                    # colours without the single hairs. Buttons shine and stay.
+                    mark, shine = own[t[:, 0], 14], own[t[:, 0], 7]
+                    own, t = compact(own, t[(mark == MAPPED) | (shine > 0.2) & (slot != "mantle")])
+                if slot in OVER:
+                    # It hangs from his shoulders or his waist and does not
+                    # follow the arm beside it.
                     own[:, SLEEVE] = 0
                 solid.setdefault(slot, []).append((item, layer, *thin(own, t, LOOK)))
     return solid, hair, eyes
@@ -393,7 +413,9 @@ def write(out, form, flat, girdle, hair, eyes, high):
             v, t = join([it[1:] for it in less])
             if girdle and slot in COATS:
                 v = drawn(v, girdle[0])
-            binding = "sewn" if slot in ("shirt", "mantle", *COATS) else None
+            binding = "head" if slot in WORN else None
+            if slot in ("shirt", *OVER, *COATS):
+                binding = "sewn"
             parts = [(less[0][0], binding, v, t)]
         name = f"{slot}-{form}"
         sections = [
