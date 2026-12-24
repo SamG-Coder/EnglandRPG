@@ -78,6 +78,7 @@ class Person:
     dyes: dict = field(default_factory=dict)
     hair: str = ""
     beard: str = "whole"
+    woman: bool = False
 
 
 def dyed(v, old, new):
@@ -422,17 +423,18 @@ PEOPLE = (
 )
 
 
-def main(lights, out, *names):
+def main(lights, out, *names, people=PEOPLE):
     lights, out = Path(lights), Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    chosen = [p for p in PEOPLE if (p.name in names if names else (lights / p.body / "resident.json").exists())]
+    chosen = [p for p in people if (p.name in names if names else (lights / p.body / "resident.json").exists())]
     for person in chosen:
         shutil.rmtree(out / person.name, ignore_errors=True)
         make(lights / person.body, out / person.name, person)
         print("CROWD", person.name, person.rank, flush=True)
-    there = [p for p in PEOPLE if (out / p.name / "resident.json").exists()]
+    there = [p for p in people if (out / p.name / "resident.json").exists()]
     table = [
         dict(name=p.name, folder=f"{out.name}/{p.name}", rank=p.rank, can=list(p.can), looks=p.note, body=p.body)
+        | (dict(sex="f") if p.woman else {})
         for p in there
     ]
     out.with_suffix(".json").write_text(json.dumps(dict(version=1, people=table), indent=1) + "\n")

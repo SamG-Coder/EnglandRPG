@@ -65,11 +65,36 @@ On Ellen the cheekbones come to 139 mm, the angles of the jaw to between 108 and
 - *Estimate*: about 3 % of her hairs stand out of the combed ones, loose ends are 1 to 5 cm long, and the parting is 1 to 4 mm wide. A tress of a plait is made of nine locks that turn slowly, each hair bends at places of its own, and the hands never pull twice alike. Six turns of woollen thread hold a thin end of 46 mm. [plaits.py](../../../tools/people/plaits.py) has the numbers.
 - **E** A smock was a linen T, longer and fuller than a man's shirt. None survives from here ([Cadw, Clothes, p. 5](https://cadw.gov.wales/sites/default/files/2019-05/Clothes.pdf#page=5)).
 - **R** The kirtle has long narrow sleeves and ends 9 cm above the ground. **E** The statute of 1363 ([M18](../../history/sources.md)) names russet and undyed blanket as the cloth of ploughmen and shepherds, and shows that people of that rank were seen in better. **C** Hers is the wool of the men's madder cote, a weak red.
-- Not made yet: hose, garters, a girdle, kerchief and apron.
+- Not made yet: hose and garters.
 
 A deep neck that starts level beside the slit leaves the cloth there almost no hold, and it shears. Hers climbs from the slit at once, and 8 mm of the smock show all round.
 
 [kirtle.py](../../../tools/people/wardrobe/kirtle.py) drafts smock and kirtle flat and hangs them with the solver of the men's cote. In the game the skirt keeps to the swing of the thighs below her and its hem trails.
+
+## Women of York
+
+The city needs women whom nobody has seen in the village. Four more stand in the table of [woman.py](../../../tools/people/woman.py), each made from another man than Ellen, so that no two have the same bones in the face. **C** All of them, and *estimate* for every number that sets them apart from Ellen.
+
+| | Age | Stature | Made from | What differs |
+|---|---:|---:|---|---|
+| maid | 21 | 1.62 m | seed 314044 | slender, short nose, small mouth, round chin, brown hair |
+| wife | 36 | 1.66 m | seed 312034 | fuller at waist, hips and cheeks, dark hair |
+| matron | 50 | 1.64 m | seed 316041 | stout, heavy jaw, lines, thicker arms and neck |
+| widow | 64 | 1.61 m | seed 321038 | thin arms, hollow cheeks, thin lips, long nose, grey hair |
+
+From the age of 30 on `skin.py` presses the folds of the years into a face, and `calm` says how much of the lines of her source is smoothed away. The kirtle grows with the girth of its wearer, and Ellen keeps hers.
+
+[townswomen.py](../../../tools/people/townswomen.py) makes eleven people from these four by other dyes and other hair, and says what each can be in York. All trades that women have in `york-people.json` are covered. Three of them share a face and must not stand beside each other.
+
+### What they wear on their heads
+
+- **E** Linen strips went round the crown and from the crown below the chin, and a veil of linen, silk or fine wool was pinned to them. The Luttrell Psalter shows wimples on women of all ranks ([Cadw, Hats, p. 5](https://cadw.gov.wales/sites/default/files/2019-05/Hats.pdf#page=5)).
+- **E** Chaucer's Wife of Bath, some twenty years later, goes to church under fine kerchiefs and travels with a wimple and a hat (General Prologue, lines 453 and 470).
+- **R** A wimple that goes with a brass of 1310 stayed in use until the end of the reign of Edward III in 1377 ([Wikipedia, Wimple](https://en.wikipedia.org/wiki/Wimple), after Macklin). Here only the widow has one, and other wives could.
+- **R** For work a square is folded over the hair and tied at the nape, with its corner on the collar. **Hold** No page that was read describes the kerchief of a working woman of these years, nor her apron. Look at the women who reap, milk and feed hens in the Luttrell Psalter, f. 163v, 166v and 172v, before calling the cut evidence.
+- **C** Two fingers of parted hair show at the brow of a maid and of a wife. The plaits are pinned up behind, and the linen stands out over them.
+
+[kerchief.py](../../../tools/people/wardrobe/kerchief.py) lays all three over the head with its hair, over the neck and over the shoulders of the finished kirtle. They are not simulated: the upper part follows the head and the lower part the shoulders. *Estimate*: how wide the folds are and where the hems lie.
 
 ## Walk
 

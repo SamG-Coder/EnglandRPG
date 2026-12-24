@@ -27,7 +27,7 @@ from .panels import ramp
 from .seams import running
 
 ROWS, COLUMNS = 128, 384
-SNUG = 2.4  # linen over the hair
+SNUG = 3.6  # linen over the hair
 THICK = 1.2
 INTO = 0.16  # so far below its edge the linen lets hair be seen, as an angle
 #: Turned from the middle of the brow round to the nape, and how far down from

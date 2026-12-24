@@ -461,6 +461,12 @@ Some sheets of the generator are far darker than the men of the village. `comple
 
 `crowd.py` makes several people from each light man in a few seconds. It changes the dyes of his clothes and hair, and cuts his beard or takes it off. Dirt, thread, patches, fur and metal keep their colours, and files that do not change are linked and not copied. `PEOPLE` in the script says who is made from whom. `crowd.json` beside the new folder `crowd` gives for each his folder, his rank, what he can be in York by the names in `assets/life/york-people.json`, and his `body`. Whoever shares a body has the same face, so keep the two apart.
 
+`townswomen.py` does the same for the women of York. It says which clothes each light woman was fitted in, and gives its people `"sex": "f"`.
+
+```powershell
+python tools/people/townswomen.py out/women/light out/women/crowd
+```
+
 ### Covered strands
 
 A walking fit with optional clothing keeps the complete groom in the body file. The fitter tests whole strand bounds against three nearby garment planes, with clearance for motion and an exclusion band at open seams. Each garment can supply a `.cover` file of sorted half-open vertex intervals on the named body. The loader validates these intervals against the hair triangles, then packs visible sections before upload. Swapping out a garment restores its covered strands on the next load. Refit changed patterns or poses and compare the animated result with the intact groom, especially around seams. Coverage is a rest-pose estimate.
