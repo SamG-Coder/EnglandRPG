@@ -59,6 +59,8 @@ An experiment in a mode of its own. Day and night pass, the people of the villag
 - buy a horse at le Stable and lead it by the halter, though nobody can ride yet
 - fight or give up, and run into trouble with the owner of a stolen thing, the neighbours, the constable and the watch at night, whose [punishments](docs/history/punishments.md) grow harder each time.
 
+A quarter of [York](docs/history/york.md) has a [scene of its own](docs/engineering/york.md), from Monk Bar to the Thursday Market. Only a porter stands there yet.
+
 It needs [fitted characters](tools/people/README.md), who are not part of the repository. [How to start it, and all the keys](docs/running.md#the-living-village) · [Start menu and saved games](docs/running.md#start-menu) · [What works and what is still missing](docs/production/systems.md#how-far-they-are)
 
 ## Lighting studio
@@ -73,7 +75,7 @@ The [lighting tests](docs/engineering/studio.md) compare moving frames with inde
 
 | Topic | Read more |
 |---|---|
-| Historical reconstruction | [Why September 1368](docs/history/setting.md) · [Land and buildings](docs/history/place.md) · [People and obligations](docs/history/people.md) · [Punishments](docs/history/punishments.md) · [Terrain atlas](docs/history/atlas/README.md) |
+| Historical reconstruction | [Why September 1368](docs/history/setting.md) · [Land and buildings](docs/history/place.md) · [People and obligations](docs/history/people.md) · [Punishments](docs/history/punishments.md) · [York](docs/history/york.md) · [Terrain atlas](docs/history/atlas/README.md) |
 | Story | [Summary, with the ending](docs/story/README.md) · [Five scenes](docs/story/scenes.md) · [Who lives here](docs/story/residents.md) · [Work, money and swords](docs/story/work.md) |
 | Engine | [Architecture](docs/engineering/engine.md) · [Light transport](docs/engineering/transport.md) · [Motion tests](docs/engineering/motion/README.md) · [Village walks](docs/engineering/holding/walk-review.md) |
 | Landscape and weather | [Chalk grassland](docs/engineering/holding/flora.md) · [Trees and shrubs](docs/engineering/holding/dale.md) · [Rain and shelter](docs/engineering/holding/weather.md) · [Rain and footstep audio](docs/engineering/holding/sound.md) |
