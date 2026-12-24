@@ -22,14 +22,14 @@ TRAITS = {
     "jut": 0.0070,  # chin forward
     "nose": 0.0080,  # the tip down
     "beak": 0.0065,  # the tip forward
-    "nostrils": 0.28,  # width of the nose
+    "nostrils": 0.20,  # width of the nose
     "bridge": 0.0042,  # a hump on its back
     "bent": 0.0025,  # the nose to one side
     "brow": 0.0050,  # forward
     "cheeks": 0.075,  # width below the eyes
     "temples": 0.060,  # width above the ears
     "crown": 0.120,  # height of the skull
-    "mouth": 0.180,  # its width
+    "mouth": 0.130,  # its width
     "lip": 0.0045,  # the mouth down
 }
 #: Nobody gets a trait weaker than this share of it. Half of nothing shows.

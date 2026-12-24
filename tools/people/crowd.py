@@ -134,8 +134,10 @@ def groomed(v, t, faces, person, stature):
     if person.hair:
         own = np.unique(hair)
         colour = v[own, 8:11]
-        # Grey hairs stay grey, however dark the others were.
+        # Grey hairs stay grey, however dark the others were. If nearly all
+        # are pale, that is the colour of a fair man.
         grey = colour.min(1) > 0.6 * colour.max(1)
+        grey &= grey.mean() < 0.9
         middle = np.median(colour[~grey] if (~grey).any() else colour, axis=0)
         new = np.array(HAIR[person.hair])
         share = (colour / np.maximum(middle, 1e-4)).mean(1, keepdims=True).clip(0.35, 2.2)
@@ -209,6 +211,7 @@ TRADER = (
     "market keeper", "clothier", "toll keeper", "tailor", "barber", "cutler", "saddler",
     "apothecary", "mercer", "craftsman", "spurrier", "girdler", "watchman",
 )
+AGED = ("hawker", "basket maker", "gardener", "fruit seller", "countryman", "toll keeper")
 RICH = ("merchant", "mercer", "clothier", "apothecary", "market keeper")
 
 PEOPLE = (
@@ -234,6 +237,7 @@ PEOPLE = (
         "Tall and fair with a small beard, in a long gown of woad blue with fur at its edges and a madder hood",
         29,
         {"cote": ("murrey", "woad")},
+        hair="fair",
         own=True,
     ),
     Person(
@@ -440,6 +444,53 @@ PEOPLE = (
         50,
         {"cote": ("blue", "madder"), "hose": ("grey-hose", "brown")},
         beard="gone",
+    ),
+    Person(
+        "apprentice", "apprentice", "craftsman",
+        BENCH,
+        "Slight and beardless, in a russet cote with a leather apron",
+        18,
+        own=True,
+    ),
+    Person(
+        "second-apprentice", "apprentice", "craftsman",
+        BENCH,
+        "The same in pale blue with fair hair",
+        17,
+        {"cote": ("russet", "pale-blue"), "hose": ("hose", "grey")},
+        hair="fair",
+    ),
+    Person(
+        "young-carter", "fair", "commoner",
+        ROAD,
+        "Fair and shaved, in a madder cote with a girdle and a green hood on his shoulders",
+        25,
+        own=True,
+    ),
+    Person(
+        "young-porter", "fair", "commoner",
+        ROAD,
+        "The same in blue with a grey hood and brown hair",
+        27,
+        {"cote": ("madder", "woad"), "hood": ("green", "grey"), "hose": ("hose", "brown")},
+        hair="brown",
+    ),
+    Person(
+        "old-man", "ancient", "commoner",
+        AGED,
+        "White and stooped, in a grey cote with a linen girdle",
+        70,
+        own=True,
+        stoop=0.045,
+    ),
+    Person(
+        "old-hawker", "ancient", "commoner",
+        AGED,
+        "The same in brown, more bent and with a short beard",
+        73,
+        {"cote": ("grey", "brown"), "hose": ("grey-hose", "undyed")},
+        beard="short",
+        stoop=0.060,
     ),
     Person(
         "vicar", "clerk", "clergy",

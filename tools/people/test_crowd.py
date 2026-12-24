@@ -62,6 +62,20 @@ class Many(unittest.TestCase):
         long, short = (np.linalg.norm(k[27, :3] - k[15, :3]) for k in (v, cut_))
         self.assertAlmostEqual(short / long, 0.42, places=3)
 
+    def test_grey_hairs_stay_but_a_pale_head_takes_the_colour(self):
+        faces = np.zeros((0, 3), "<u4")
+        dark = crowd.Person("b", "a", "craftsman", (), "", 30, hair="dark")
+        for pale in (1, 4):
+            hairs = [
+                strand((0.02 * k, 0.05, 1.70), (0.02 * k, 0.09, 1.66), (0.4, 0.38, 0.35) if k < pale else (0.2, 0.1, 0.04), 15 * k)
+                for k in range(4)
+            ]
+            v, t = (np.concatenate(k) for k in zip(*hairs, strict=True))
+            new, _ = crowd.groomed(v, np.concatenate((faces, t)), 0, dark, 0.0)
+            still = np.abs(new[:15, 8:11] - v[:15, 8:11]).max() < 1e-6
+            self.assertEqual(still, pale == 1)
+            np.testing.assert_allclose(new[-1, 8:11], crowd.HAIR["dark"], rtol=0.1)
+
     def test_each_person_is_known_by_one_name_and_differs_from_his_double(self):
         names = [p.name for p in crowd.PEOPLE]
         self.assertEqual(len(names), len(set(names)))
