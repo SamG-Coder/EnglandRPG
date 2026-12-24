@@ -1,5 +1,5 @@
 use super::*;
-use crate::parish::Date;
+use crate::parish::{Date, words};
 
 fn on(day: i64, hour: f64) -> Moment {
     let (year, month) = (1368, 9);
@@ -349,8 +349,107 @@ fn a_day_that_leads_nowhere_is_refused() {
             "\"from\": 4.2, \"to\": \"bed\"",
         ),
         (", \"away\": \"malton\"", ""),
+        ("\"after\": \"dairy\"", "\"after\": \"sleep\""),
+        ("\"harvest\": [\"08-01\", \"09-29\"],", ""),
     ] {
         let wrong = days.replace(from, to);
         assert!(wrong != days && Rounds::of(places, &wrong).is_err(), "{to}");
+    }
+}
+
+/// The same people without anything that they only do outside the harvest.
+fn harvest_all_year() -> Rounds {
+    let days = include_str!("../../../assets/life/rounds.json");
+    let mut days: serde_json::Value = serde_json::from_str(days).unwrap();
+    let mut later = 0;
+    for day in days["days"].as_array_mut().unwrap() {
+        later += usize::from(day.as_object_mut().unwrap().remove("after").is_some());
+    }
+    assert!(later > 5);
+    let places = include_str!("../../../assets/life/places.json");
+    Rounds::of(places, &days.to_string()).unwrap()
+}
+
+#[test]
+fn what_comes_after_the_harvest_moves_nobody_during_it() {
+    let (rounds, before) = (Rounds::all(), harvest_all_year());
+    for (who, round) in before.rounds.iter().enumerate() {
+        for place in round.spots.keys() {
+            let name = (&round.who, &before.places[*place].id);
+            assert_eq!(
+                rounds.spot(who, *place),
+                before.spot(who, *place),
+                "{name:?}"
+            );
+        }
+    }
+    for quarter in 0..4 * 24 * 23 {
+        let now = on(5, 0.).after(f64::from(quarter) * 900.);
+        let days = Days::around(now);
+        for who in 0..rounds.rounds.len() {
+            for wet in [false, true] {
+                let [due, was] = [rounds, &before].map(|it| it.due_in(&days, who, now, wet));
+                let there = [due.place, due.before] == [was.place, was.before];
+                assert!(there && due.since == was.since, "{} {now:?}", round(who));
+            }
+        }
+    }
+    fn round(who: usize) -> &'static str {
+        &Rounds::all().rounds[who].who
+    }
+}
+
+/// The first or the last day of a kind of work in the story.
+fn work(id: &str, end: usize) -> Date {
+    let story: serde_json::Value = serde_json::from_str(crate::parish::WORK).unwrap();
+    let mut jobs = story["jobs"].as_array().unwrap().iter();
+    let job = jobs.find(|it| it["id"] == id).unwrap();
+    Date::read(job["when"][0][end].as_str().unwrap())
+}
+
+#[test]
+fn nobody_reaps_or_speaks_of_it_when_the_harvest_is_over() {
+    const FIELD: [&str; 4] = ["strips", "corn-stack", "baulk", "headland"];
+    const HARVEST: [&str; 6] = ["reap", "harvest", "shea", "wheat", "barley", "stack"];
+    let out = |now| {
+        let field = |it: &(&str, &Place)| FIELD.contains(&it.1.id.as_str());
+        all(now, false).into_iter().filter(field).count()
+    };
+    // The last sheaves are bound on the one day, and next year they reap again
+    // from the other one on.
+    let [last, next] = [work("bind", 1), work("reap-1369", 0)].map(|day| Moment::at(day, 0.));
+    assert!(out(last.after(9. * HOUR)) > 15 && out(next.after(9. * HOUR)) > 15);
+    let mut now = last.after(DAY);
+    let mut there = BTreeMap::new();
+    while now < next {
+        for wet in [false, true] {
+            for (who, place) in all(now, wet) {
+                *there.entry((who, place.id.as_str())).or_insert(0) += 1;
+                let own = words::case(&place.id, place.does, who);
+                let any = ["soon", "way", "rain", "early", "late", "long for sale"];
+                assert!(!FIELD.contains(&place.id.as_str()), "{who} {now:?}");
+                // The two guards leave on this morning. They speak of the corn
+                // that lies in the barn.
+                if there[&(who, place.id.as_str())] > 1 || GUARDS.contains(&who) {
+                    continue;
+                }
+                for line in (any.into_iter().chain([own])).flat_map(|it| words::all(it, who)) {
+                    let low = line.to_lowercase();
+                    let mut words = low.split(|c: char| !c.is_alphabetic());
+                    let of_it =
+                        |it: &str| it == "corn" || HARVEST.iter().any(|h| it.starts_with(h));
+                    assert!(!words.any(of_it), "{who}: {line}");
+                }
+            }
+        }
+        now = now.after(1.9 * HOUR);
+    }
+    for at in [
+        ("alan", "barn-door"),
+        ("henry-rogerson", "stubble"),
+        ("richard", "tithe-barn"),
+        ("walter", "stubble"),
+    ] {
+        assert!(there[&at] > 100, "{at:?} {}", there[&at]);
     }
 }

@@ -1,5 +1,6 @@
 {
-  "about": "Where somebody goes, and at which hour he sets out or by which hour he is there. People counted from sunrise: 0 is sunrise, 6 is noon, 12 is sunset, and before and after that the hours are as long as ours. Of several places one is chosen from day to day, and stay means that he stays where he is. When the ground is wet he goes to the other place, if one is named. A place of a house is that of his own. No list of anybody's hours has come down to us. Whoever has no day of rest named has the one called holy. The watch is by turns, one line for each night. Pace is in metres a second. Whoever has days named is only here between them, and in the other place on all others.",
+  "about": "Where somebody goes, and at which hour he sets out or by which hour he is there. People counted from sunrise: 0 is sunrise, 6 is noon, 12 is sunset, and before and after that the hours are as long as ours. Of several places one is chosen from day to day, and stay means that he stays where he is. When the ground is wet he goes to the other place, if one is named. A place of a house is that of his own. No list of anybody's hours has come down to us. Whoever has no day of rest named has the one called holy. The watch is by turns, one line for each night. Pace is in metres a second. Whoever has days named is only here between them, and in the other place on all others. The harvest lasts from the first of its two days until the evening before the other one, as long as there is reaping and binding in assets/story/work.json (R). A day that names another one after it is that one on all days outside the harvest.",
+  "harvest": ["08-01", "09-29"],
   "days": [
     { "id": "smith", "basis": "C, he trades by day in the yard and eats at home", "legs": [
       { "from": 0.2, "to": "smith-stand", "wet": "smith-door" },
@@ -8,21 +9,21 @@
       { "from": 11.6, "to": "table" },
       { "from": 13, "to": ["stay", "hearth", "alehouse"] },
       { "from": 14.2, "to": "bed" } ] },
-    { "id": "alan", "basis": "C, he stacks in the morning and sees to carts in the afternoon", "legs": [
+    { "id": "alan", "basis": "C, he stacks in the morning and sees to carts in the afternoon", "after": "alan-later", "legs": [
       { "from": 0.1, "to": ["corn-stack", "corn-stack", "strips"], "wet": "hall" },
       { "from": 5.9, "to": "table" },
       { "from": 7, "to": ["cart", "barn-door", "corn-stack"], "wet": "hall" },
       { "from": 11.7, "to": "table" },
       { "from": 12.8, "to": ["stay", "alehouse", "stay"] },
       { "from": 13.8, "to": "bed" } ] },
-    { "id": "carter", "basis": "R, he carries for hire. C for the hours", "legs": [
+    { "id": "carter", "basis": "R, he carries for hire. C for the hours", "after": "carter-later", "legs": [
       { "from": -0.3, "to": "table" },
       { "from": 0.4, "to": "cart" },
       { "from": 1.6, "to": ["malton", "corn-stack", "cart"], "wet": "cart" },
       { "from": 8, "to": ["cart", "corn-stack"], "wet": "hall" },
       { "from": 11.4, "to": "table" },
       { "from": 13.4, "to": "bed" } ] },
-    { "id": "reaper", "basis": "R, work from sunrise to sunset with a break at noon. C for the hours", "legs": [
+    { "id": "reaper", "basis": "R, work from sunrise to sunset with a break at noon. C for the hours", "after": "husbandman", "legs": [
       { "from": -0.8, "to": "table" },
       { "from": -0.2, "to": "strips", "wet": "hall" },
       { "from": 5.9, "to": "baulk", "wet": "table" },
@@ -30,7 +31,7 @@
       { "from": 11.2, "to": "table" },
       { "from": 13, "to": ["stay", "stay", "alehouse"] },
       { "from": 14, "to": "bed" } ] },
-    { "id": "stacker", "basis": "R, work from sunrise to sunset with a break at noon. C for the hours", "legs": [
+    { "id": "stacker", "basis": "R, work from sunrise to sunset with a break at noon. C for the hours", "after": "barn", "legs": [
       { "from": -0.6, "to": "table" },
       { "from": 0.1, "to": ["corn-stack", "strips"], "wet": "hall" },
       { "from": 5.9, "to": "table" },
@@ -38,7 +39,7 @@
       { "from": 11.4, "to": "table" },
       { "from": 13, "to": ["stay", "alehouse", "stay"] },
       { "from": 13.9, "to": "bed" } ] },
-    { "id": "milker", "basis": "R, women milked at both ends of the day and reaped between. C for the hours", "legs": [
+    { "id": "milker", "basis": "R, women milked at both ends of the day and reaped between. C for the hours", "after": "dairy", "legs": [
       { "from": -0.9, "to": "yard" },
       { "from": 0.1, "to": "table" },
       { "from": 0.7, "to": "strips", "wet": "hall" },
@@ -68,7 +69,7 @@
       { "from": 9, "to": "hall" },
       { "from": 11.4, "to": "table" },
       { "from": 13, "to": "bed" } ] },
-    { "id": "gleaner", "basis": "R, children gleaned, kept birds off and minded beasts. C for the hours", "legs": [
+    { "id": "gleaner", "basis": "R, children gleaned, kept birds off and minded beasts. C for the hours", "after": "home", "legs": [
       { "from": 0.1, "to": "table" },
       { "from": 0.8, "to": "stubble", "wet": "hall" },
       { "from": 5.9, "to": "baulk", "wet": "table" },
@@ -155,7 +156,7 @@
       { "from": 6.9, "to": ["green", "yard"], "wet": "hall" },
       { "from": 11.4, "to": "table" },
       { "from": 12.4, "to": "bed" } ] },
-    { "id": "thatcher", "basis": "R, stacks are thatched as they are finished. C for the hours", "legs": [
+    { "id": "thatcher", "basis": "R, stacks are thatched as they are finished. C for the hours", "after": "yard", "legs": [
       { "from": -0.4, "to": "table" },
       { "from": 0.2, "to": "corn-stack", "wet": "hall" },
       { "from": 5.9, "to": "table" },
@@ -174,7 +175,7 @@
       { "from": -0.6, "to": "wold" },
       { "from": 10, "to": "table" },
       { "from": 12.8, "to": "bed" } ] },
-    { "id": "hayward", "basis": "R, he walks the corn until it is carried. C for the hours", "legs": [
+    { "id": "hayward", "basis": "R, he walks the corn until it is carried. C for the hours", "after": "husbandman", "legs": [
       { "from": -0.7, "to": "table" },
       { "from": -0.3, "to": "headland" },
       { "from": 3, "to": ["strips", "stubble"], "wet": "yard" },
@@ -183,7 +184,7 @@
       { "from": 9.6, "to": ["strips", "headland"], "wet": "yard" },
       { "from": 11.4, "to": "table" },
       { "from": 13.4, "to": "bed" } ] },
-    { "id": "constable", "basis": "C, he farms by day and looks after the watch in the evening", "legs": [
+    { "id": "constable", "basis": "C, he farms by day and looks after the watch in the evening", "after": "husbandman", "legs": [
       { "from": -0.6, "to": "table" },
       { "from": 0, "to": "strips", "wet": "hall" },
       { "from": 5.9, "to": "baulk", "wet": "table" },
@@ -191,7 +192,7 @@
       { "from": 11, "to": "table" },
       { "from": 13, "to": "watch-north" },
       { "from": 14.8, "to": "bed" } ] },
-    { "id": "grave", "basis": "R, he runs the manor from day to day. C for the hours", "legs": [
+    { "id": "grave", "basis": "R, he runs the manor from day to day. C for the hours", "after": "barn", "legs": [
       { "from": -0.4, "to": "table" },
       { "from": 0.1, "to": "strips", "wet": "tithe-barn" },
       { "from": 4, "to": "tithe-barn" },
@@ -199,6 +200,36 @@
       { "from": 6.9, "to": ["strips", "tithe-barn"], "wet": "tithe-barn" },
       { "from": 11, "to": "table" },
       { "from": 13.6, "to": "bed" } ] },
+    { "id": "alan-later", "basis": "C, he looks after the barn and sees to carts", "legs": [
+      { "from": 0.1, "to": ["barn-door", "cart"], "wet": "hall" },
+      { "from": 5.9, "to": "table" },
+      { "from": 7, "to": ["cart", "barn-door"], "wet": "hall" },
+      { "from": 11.7, "to": "table" },
+      { "from": 12.8, "to": ["stay", "alehouse", "stay"] },
+      { "from": 13.8, "to": "bed" } ] },
+    { "id": "carter-later", "basis": "E, carters were hired from September to June (assets/story/work.json). C for the hours", "legs": [
+      { "from": -0.3, "to": "table" },
+      { "from": 0.4, "to": "cart" },
+      { "from": 1.6, "to": ["malton", "cart"], "wet": "cart" },
+      { "from": 8, "to": "cart", "wet": "hall" },
+      { "from": 11.4, "to": "table" },
+      { "from": 13.4, "to": "bed" } ] },
+    { "id": "husbandman", "basis": "E, men were hired to thresh, plough, ditch and mow outside the harvest (assets/story/work.json). R that dry days take some out to the fields and leave some in the yard. C for the hours", "legs": [
+      { "from": -0.6, "to": "table" },
+      { "from": 0.1, "to": ["stubble", "yard"], "wet": "hall" },
+      { "from": 5.9, "to": "table" },
+      { "from": 6.9, "to": ["yard", "stubble", "hall"], "wet": "hall" },
+      { "from": 11.4, "to": "table" },
+      { "from": 13, "to": ["stay", "stay", "alehouse"] },
+      { "from": 13.9, "to": "bed" } ] },
+    { "id": "barn", "basis": "E, corn was threshed from September to May (assets/story/work.json). R that somebody of the manor sees to its barn. C for who it is and for the hours", "legs": [
+      { "from": -0.5, "to": "table" },
+      { "from": 0.1, "to": "tithe-barn" },
+      { "from": 5.9, "to": "table" },
+      { "from": 6.9, "to": ["tithe-barn", "yard"], "wet": "tithe-barn" },
+      { "from": 11.2, "to": "table" },
+      { "from": 13, "to": ["stay", "alehouse", "stay"] },
+      { "from": 13.8, "to": "bed" } ] },
     { "id": "priest", "basis": "R, he says Mass in the morning and the evening prayer. C for the hours", "legs": [
       { "by": 0.6, "to": "altar" },
       { "from": 2.4, "to": "table" },
