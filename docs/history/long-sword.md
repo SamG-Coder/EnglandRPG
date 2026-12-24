@@ -53,7 +53,7 @@ Millimetres and grams. The balance is counted from the cross. A dash means that 
 | Sold in London in 2015, type XIIIa (8) | about 1300 | 1285 | 994 | – | – | – | – | – | – | – |
 | Mean of twelve from the 13th and 14th century (10) | | 1148 | 907 | – | – | – | – | – | 1516 | – |
 | *Royal Armouries IX.1, German, for two hands only (9)* | 1380 to 1420 | 1382 | 1052 | 55 | – | – | 336 | – | 2450 | – |
-| **Ours** | | **1184** | **925** | **51** | **6, 4.2** | **192** | **216** | **51 wide, 352 g** | **1518** | **115** |
+| **Ours** | | **1184** | **925** | **51** | **6, 4.2** | **192** | **216** | **51 wide, 352 g** | **1517** | **115** |
 
 Iron from a river or a grave has lost some of its weight, so these were a little heavier when they were new. Only two of them have a balance that somebody has measured and published. Both lie eleven centimetres from the cross, and ours does too.
 
