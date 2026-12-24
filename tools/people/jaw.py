@@ -50,7 +50,7 @@ KEYS = (
     "pad_back",  # the soft pad at the corner of the mouth
     "bone_out",  # the cheekbone below the outer eye
 )
-MOST = 8.0  # millimetres
+MOST = dict.fromkeys(KEYS, 8.0) | {"chin_down": 14.0, "chin_wide": 6.0}  # millimetres, either way
 TABLE = Path(__file__).with_name("jaws.json")
 
 
@@ -126,12 +126,14 @@ def own(p, mm):
     edge = bell(a, 0.046, 0.013) * bell(y, -0.050, 0.024) * ramp(1.535, 1.512, z) * ramp(1.455, 1.480, z)
     pad = bell(a, 0.036, 0.009) * bell(z, 1.537, 0.011) * ramp(-0.065, -0.085, y)
     lower = ramp(1.532, 1.508, z) * ramp(1.455, 1.480, z)
+    # Below the lips a chin may lose or gain more than a centimetre.
+    end = ramp(1.526, 1.484, z) * ramp(1.436, 1.472, z)
     front = np.clip((-0.010 - y) / 0.100, 0.0, 1.0)
     return p + np.column_stack(
         (
             s * out,
             k["pad_back"] * pad - k["chin_forward"] * lower * front,
-            -k["edge_down"] * edge - k["chin_down"] * lower * ramp(-0.015, -0.070, y),
+            -k["edge_down"] * edge - k["chin_down"] * end * ramp(-0.015, -0.070, y),
         )
     )
 

@@ -43,7 +43,7 @@ class Jaw(unittest.TestCase):
         n /= np.linalg.norm(n, axis=1, keepdims=True)
         p = n * [0.072, 0.115, 0.120] + [0.0, -0.01, 1.59]
         for sign in (-1.0, 1.0):
-            mm = dict.fromkeys(jaw.KEYS, sign * jaw.MOST)
+            mm = {k: sign * v for k, v in jaw.MOST.items()}
             step = 5e-4
             across = [(jaw.own(p + step * e, mm) - jaw.own(p - step * e, mm)) / (2 * step) for e in np.eye(3)]
             self.assertGreater(np.linalg.det(np.stack(across, 1)).min(), 0.15)
@@ -54,7 +54,7 @@ class Jaw(unittest.TestCase):
         table = json.loads(jaw.TABLE.read_text(encoding="utf8")) if jaw.TABLE.exists() else {}
         for name, mm in table.items():
             self.assertLessEqual(set(mm), set(jaw.KEYS), name)
-            self.assertLessEqual(max(map(abs, mm.values()), default=0.0), jaw.MOST, name)
+            self.assertTrue(all(abs(v) <= jaw.MOST[k] for k, v in mm.items()), name)
 
 
 if __name__ == "__main__":
