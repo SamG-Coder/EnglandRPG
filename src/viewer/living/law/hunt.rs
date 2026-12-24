@@ -416,6 +416,11 @@ impl Law {
         self.hunt.waits = true;
     }
 
+    /// He lay there when the village was saved, and they have found him since.
+    pub fn has_him(&mut self, lay: Option<Vec2>) {
+        (self.hunt.yields, self.hunt.waits) = (lay, true);
+    }
+
     /// They have killed him.
     pub fn is_slain(&self) -> bool {
         self.hunt.dead.is_some()
