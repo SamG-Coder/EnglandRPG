@@ -16,15 +16,23 @@ class Skin(unittest.TestCase):
         times = complexion.share(self.face((0.71, 0.23, 0.12)), 0.0, "weathered")
         np.testing.assert_allclose(times * (0.71, 0.23, 0.12), complexion.TONES["weathered"], rtol=1e-4)
 
-    def test_pale_and_weathered_men_stay_as_they_are(self):
-        for tone in (*complexion.TONES.values(), (1.17, 0.67, 0.50)):
-            self.assertIsNone(complexion.share(self.face(tone), 0.0, "weathered"))
+    def test_whoever_has_the_skin_of_his_work_stays_as_he_is(self):
+        for name, tone in complexion.TONES.items():
+            self.assertIsNone(complexion.share(self.face(np.array(tone) * (0.98, 0.97, 0.98)), 0.0, name))
 
-    def test_every_tone_is_fair_by_its_typology_angle(self):
+    def test_a_labourer_among_the_pale_gets_the_skin_of_the_field(self):
+        times = complexion.share(self.face(complexion.TONES["pale"]), 0.0, "field")
+        self.assertLess(times.max(), 0.9)
+
+    def test_who_works_indoors_is_fair_and_who_works_in_the_field_is_tanned(self):
         to_xyz = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]])
-        for tone in complexion.TONES.values():
+        angle = {}
+        for name, tone in complexion.TONES.items():
             _, y, z = np.cbrt(to_xyz @ (0.503 * np.array(tone)) / (0.9505, 1.0, 1.089))
-            self.assertGreater(np.degrees(np.arctan2(116 * y - 66, 200 * (y - z))), 40)
+            angle[name] = np.degrees(np.arctan2(116 * y - 66, 200 * (y - z)))
+        self.assertGreater(angle["pale"], angle["weathered"])
+        self.assertGreater(angle["weathered"], 41)
+        self.assertTrue(20 < angle["field"] < 28, angle)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """Gives a fitted man, full or light, the skin of somebody from Yorkshire.
 
-python tools/people/complexion.py FOLDER [pale|weathered]
+python tools/people/complexion.py FOLDER [pale|weathered|field]
 
 Some sheets of the generator are far darker than others, and nobody chose that
 for these people. The colour in the corners of the skin is brought to that of
@@ -19,10 +19,12 @@ from pathlib import Path
 
 import numpy as np
 
-# The middle of the face. The map over it is 0.503 where it changes nothing, so
-# these are 49 degrees, and 42 for one who has stood in sun and wind for longer.
-# Work outside makes such a skin red rather than brown.
-TONES = {"pale": (1.19, 0.68, 0.51), "weathered": (1.145, 0.60, 0.445)}
+# The middle of the face, by where somebody's work is. The map over it is 0.503
+# where it changes nothing. "pale" is 49 degrees, for women and for whoever works
+# or lives indoors: clergy, merchants, servants, most crafts. "weathered" is 43,
+# for who stands in the street and the market. "field" is 25, the skin of the men
+# of the village, for labourers who are out in every weather.
+TONES = {"pale": (1.19, 0.68, 0.51), "weathered": (1.145, 0.60, 0.445), "field": (1.04, 0.44, 0.305)}
 RIGHT = 0.05  # so far from the tone nobody is changed
 
 
@@ -43,8 +45,7 @@ def share(v, stature, tone):
     x, y, z = v[:, :3].T
     face = v[(z > 1.55 + stature) & (z < 1.68 + stature) & (y < -0.06) & (np.abs(x) < 0.09), 8:11]
     times = np.array(TONES[tone]) / np.median(face, axis=0)
-    near = min(np.abs(np.array(t) / np.median(face, axis=0) - 1.0).max() for t in TONES.values())
-    return None if near < RIGHT else times
+    return None if np.abs(times - 1.0).max() < RIGHT else times
 
 
 def main(folder, tone="weathered"):
