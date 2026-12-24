@@ -212,11 +212,6 @@ impl Swimmer {
         self.hard
     }
 
-    /// Metres a second.
-    pub fn speed(&self) -> f32 {
-        self.velocity.length()
-    }
-
     /// How much of his pace the water leaves to somebody who goes so fast on
     /// land.
     pub fn slows(&self, depth: f32, pace: f32) -> f32 {
@@ -373,7 +368,11 @@ impl Swimmer {
         // He goes down where he cannot hold what pulls at him.
         let bottom = (depth - EYE + OVER).max(0.);
         let exhausted = self.breath <= 0.;
-        self.spent = if exhausted && !gone { self.spent + dt } else { 0. };
+        self.spent = if exhausted && !gone {
+            self.spent + dt
+        } else {
+            0.
+        };
         if self.floats {
             let holds = if self.spent > 0. && self.spent < STRUGGLES {
                 // The last of it comes and goes.
@@ -381,7 +380,11 @@ impl Swimmer {
             } else {
                 self.holds()
             };
-            let pull = if exhausted || gone { load + SINKS } else { load };
+            let pull = if exhausted || gone {
+                load + SINKS
+            } else {
+                load
+            };
             let free = (pull - holds).clamp(-60., 160.) / MASS;
             self.falls += (free - (1.6 * self.falls.abs() + 0.5) * self.falls) * dt;
             let deepest = if gone { bottom + 0.35 } else { bottom };

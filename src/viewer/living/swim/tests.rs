@@ -3,8 +3,8 @@
 use super::*;
 use crate::{
     combat::tests::mannequins,
-    people::joint::HEAD,
     parish::{Slot, Thing},
+    people::joint::HEAD,
     viewer::{
         bout::{Lead, World},
         input::Act,

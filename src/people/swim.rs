@@ -135,13 +135,13 @@ const FEET: Round<3, 9> = [
 /// far his shoulders go along with the arms.
 #[rustfmt::skip]
 const TRUNK: Round<2, 7> = [
-    (0.00, [[1.30, 1.12, 0.00], [0.115, 1., 0.]]),
-    (0.15, [[1.28, 1.08, -0.01], [0.115, 0.8, 0.]]),
+    (0.00, [[1.30, 1.12, 0.08], [0.115, 1., 0.]]),
+    (0.15, [[1.28, 1.08, 0.04], [0.115, 0.8, 0.]]),
     (0.30, [[1.18, 0.93, -0.04], [0.145, 0.4, 0.]]),
     (0.40, [[1.10, 0.86, -0.05], [0.165, 0.35, 0.]]),
     (0.52, [[1.14, 0.96, 0.00], [0.145, 0.7, 0.]]),
     (0.64, [[1.22, 1.08, 0.04], [0.112, 1., 0.]]),
-    (0.80, [[1.29, 1.13, 0.02], [0.105, 1., 0.]]),
+    (0.80, [[1.29, 1.13, 0.09], [0.105, 1., 0.]]),
 ];
 
 /// From his eyes down to his hips while he keeps himself up.
@@ -170,7 +170,11 @@ impl Swims {
         let hand = |i: usize| {
             let (sin, cos) = (TAU * (self.treads + 0.06 * i as f32)).sin_cos();
             [
-                Vec3::new(0.25 + 0.03 * sin, 0.23 - 0.15 * cos, -0.23 + 0.03 * (2. * sin).sin()),
+                Vec3::new(
+                    0.25 + 0.03 * sin,
+                    0.23 - 0.15 * cos,
+                    -0.23 + 0.03 * (2. * sin).sin(),
+                ),
                 Vec3::new(-0.6, 0.9, -0.3),
                 // The palm leads a little on either way, which holds him up.
                 Vec3::new(-0.1, 0.45 * sin, -1.),
@@ -374,14 +378,7 @@ impl Walk {
     }
 
     /// An arm on the collar bone that it has goes so far to there.
-    fn reaches(
-        &self,
-        j: &mut [Rigid; JOINTS],
-        i: usize,
-        hand: [Vec3; 4],
-        curl: f32,
-        share: f32,
-    ) {
+    fn reaches(&self, j: &mut [Rigid; JOINTS], i: usize, hand: [Vec3; 4], curl: f32, share: f32) {
         let k = limb(i);
         let digits = finger(i, 0)..finger(i, 0) + 15;
         let moved = (k + ARM..=k + HAND).chain(digits.clone());

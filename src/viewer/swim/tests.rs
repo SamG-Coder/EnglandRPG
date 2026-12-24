@@ -119,15 +119,18 @@ fn each_push_drives_him_and_the_water_brakes_him_again() {
         let (mut low, mut high) = (9f32, 0f32);
         for _ in 0..600 {
             it.step(AHEAD, runs);
-            low = low.min(it.swim.speed());
-            high = high.max(it.swim.speed());
+            low = low.min(it.swim.velocity.length());
+            high = high.max(it.swim.velocity.length());
         }
         let far = it.control.eye.truncate().distance(from);
         (far / (it.seconds - start), low, high)
     };
     let (mean, low, high) = swims(Means::default(), false);
     assert!((0.48..0.66).contains(&mean), "{mean}");
-    assert!(low < 0.75 * mean && high > 1.25 * mean, "{low} {mean} {high}");
+    assert!(
+        low < 0.75 * mean && high > 1.25 * mean,
+        "{low} {mean} {high}"
+    );
     let hard = swims(Means::default(), true).0;
     assert!(hard > 1.1 * mean && hard < 1.6 * mean, "{hard}");
     let skilled = Means {
@@ -205,7 +208,11 @@ fn mail_drags_him_under_and_he_can_walk_out() {
     assert!(it.swim.air < 0.9 && !it.swim.has_drowned());
     it.control.forward = Vec3::NEG_X;
     it.goes(AHEAD, 20.);
-    assert!(!it.swim.is_under() && !it.swim.has_drowned(), "{}", it.depth());
+    assert!(
+        !it.swim.is_under() && !it.swim.has_drowned(),
+        "{}",
+        it.depth()
+    );
     it.goes(STILL, 4.);
     assert_eq!(it.swim.air, 1.);
     // Whoever stays there drowns.

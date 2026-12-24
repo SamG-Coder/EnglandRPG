@@ -236,17 +236,20 @@ impl Swim {
         let last = std::mem::replace(&mut self.parts, parts);
         let still = now.dt <= 0. || last.len() != self.parts.len() || !near;
         if !still {
-            for i in 0..self.parts.len() {
-                let ((was, r), (is, _)) = (last[i], self.parts[i]);
+            let both = last.iter().zip(&self.parts);
+            let moved: Vec<_> = both.map(|(was, is)| (was.0, is.0, is.1)).collect();
+            for (was, is, r) in moved {
                 let speed = (is - was) / now.dt;
                 let hard = speed.length();
                 let [from, to] = [was, is].map(|it| it.z - level);
                 let breaks = (from - 0.4 * r) * (to - 0.4 * r) < 0.;
-                if !breaks || hard < BREAKS || hard > 8. || now.floor.depth(is.truncate()) <= 0. {
+                let dry = now.floor.depth(is.truncate()) <= 0.;
+                if !breaks || dry || !(BREAKS..8.).contains(&hard) {
                     continue;
                 }
                 let strong = (hard - BREAKS) * (r / 0.05).min(2.);
-                self.drops.splash(is.truncate().extend(level + 0.005), speed);
+                self.drops
+                    .splash(is.truncate().extend(level + 0.005), speed);
                 self.sounds(Blow::Splash, is, 0.16 + 0.24 * strong);
             }
             // A leg that goes through the shallows.
@@ -256,7 +259,11 @@ impl Swim {
                 if goes && !std::mem::replace(&mut self.steps[i], goes) {
                     let deep = (how.depth / 0.8).min(1.);
                     let at = self.parts[foot].0;
-                    self.sounds(Blow::Wade, at, (0.10 + 0.14 * pace.min(3.) / 3.) * (0.6 + deep));
+                    self.sounds(
+                        Blow::Wade,
+                        at,
+                        (0.10 + 0.14 * pace.min(3.) / 3.) * (0.6 + deep),
+                    );
                 }
                 self.steps[i] = goes;
             }
@@ -274,10 +281,12 @@ impl Swim {
         self.stroke = how.stroke;
         self.runs_off(now, level);
         let pond = now.floor.pond().expect("it was there");
-        let met = self.drops.advance(now.dt, |p| match pond.shore(p.truncate()) > 0. {
-            true => level,
-            false => now.floor.ground_height(p.truncate()),
-        });
+        let met = self
+            .drops
+            .advance(now.dt, |p| match pond.shore(p.truncate()) > 0. {
+                true => level,
+                false => now.floor.ground_height(p.truncate()),
+            });
         met.iter().for_each(|at| self.waves.drop(*at));
         let parts = if near { self.parts.clone() } else { vec![] };
         self.waves.advance(pond, parts, now.dt);

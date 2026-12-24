@@ -120,9 +120,11 @@ mod tests {
 
     #[test]
     fn bread_is_spoiled_and_a_whetstone_is_not() {
-        let mut man = Man::default();
-        man.pack = ["loaf", "whetstone"].map(Thing::new).to_vec();
-        man.held = Some(Thing::new("loaf"));
+        let mut man = Man {
+            pack: ["loaf", "whetstone"].map(Thing::new).to_vec(),
+            held: Some(Thing::new("loaf")),
+            ..Default::default()
+        };
         assert_eq!(man.spoils(), 2);
         assert_eq!(man.pack, [Thing::new("whetstone")]);
         assert_eq!((man.held.clone(), man.spoils()), (None, 0));

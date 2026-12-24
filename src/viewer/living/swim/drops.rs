@@ -44,7 +44,11 @@ impl Flight {
 
     /// Where each ball of it is after so many seconds.
     fn balls(&self, age: f32) -> impl Iterator<Item = Vec3> + '_ {
-        let grown = if self.drop { 0. } else { self.size * (age + BEGINS) };
+        let grown = if self.drop {
+            0.
+        } else {
+            self.size * (age + BEGINS)
+        };
         let turn = Quat::from_rotation_z(self.turn);
         let count = if self.drop { 1 } else { usize::MAX };
         (splash().take(count)).map(move |(way, _)| self.at(age) + turn * (grown * way))

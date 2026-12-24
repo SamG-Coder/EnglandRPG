@@ -196,9 +196,7 @@ impl Waves {
 
     /// The surface goes up by so much there.
     fn dent(&mut self, at: Vec2, wide: f32, high: f32) {
-        let middle = at / CELL
-            - Vec2::new(self.corner[0] as f32, self.corner[1] as f32)
-            - 0.5;
+        let middle = at / CELL - Vec2::new(self.corner[0] as f32, self.corner[1] as f32) - 0.5;
         let round = (2.6 * wide / CELL).ceil();
         let span = |mid: f32| {
             let low = (mid - round).max(REACH as f32) as usize;
@@ -329,7 +327,10 @@ mod tests {
             }
             let quarter = turns as f32 * STEP;
             let right = 0.25 * TAU / (GRAVITY * k).sqrt();
-            assert!((quarter - right).abs() < 0.024, "{long} m: {quarter} {right}");
+            assert!(
+                (quarter - right).abs() < 0.024,
+                "{long} m: {quarter} {right}"
+            );
         }
     }
 
@@ -401,7 +402,10 @@ mod tests {
         };
         let [slow, usual, fast] = [30, 60, 144].map(swims);
         for ((a, b), c) in slow.iter().zip(&usual).zip(&fast) {
-            assert!((a - b).abs() < 0.003 && (c - b).abs() < 0.003, "{a} {b} {c}");
+            assert!(
+                (a - b).abs() < 0.003 && (c - b).abs() < 0.003,
+                "{a} {b} {c}"
+            );
         }
     }
 }

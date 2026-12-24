@@ -150,7 +150,8 @@ mod tests {
     fn every_skill_is_described_once() {
         let all: Vec<_> = Skill::all().iter().map(|it| it.id).collect();
         use Skill::*;
-        assert_eq!(all, 
+        assert_eq!(
+            all,
             [Strength, Sword, Fists, Wood, Herbs, Smithing, Swimming]
         );
         for it in Skill::all() {
