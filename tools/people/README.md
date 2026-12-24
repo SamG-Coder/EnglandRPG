@@ -457,6 +457,8 @@ cargo test --release --locked sample_sewn_panels -- --ignored --nocapture
 python tools/people/crowd.py out/men/light out/men/crowd
 ```
 
+Some sheets of the generator are far darker than the men of the village. `complexion.py FOLDER` brings the skin of such a man, full or light, to theirs, and leaves everybody else alone. Do it before `light.py`.
+
 `crowd.py` makes several people from each light man in a few seconds. It changes the dyes of his clothes and hair, and cuts his beard or takes it off. Dirt, thread, patches, fur and metal keep their colours, and files that do not change are linked and not copied. `PEOPLE` in the script says who is made from whom. `crowd.json` beside the new folder `crowd` gives for each his folder, his rank, what he can be in York by the names in `assets/life/york-people.json`, and his `body`. Whoever shares a body has the same face, so keep the two apart.
 
 ### Covered strands
