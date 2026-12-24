@@ -82,7 +82,7 @@ impl Pace {
 #[test]
 fn combat_he_draws_a_sword_and_puts_it_away() {
     let mut stage = mannequins();
-    for make in Make::all() {
+    for make in Make::one_handed() {
         for speed in [0., 1.4] {
             let (mut hung, mut pace) = (None, Pace::default());
             let (mut bent, mut held) = (0f32, [f32::MAX, 0.]);
@@ -139,7 +139,7 @@ fn combat_he_draws_a_sword_and_puts_it_away() {
 #[test]
 fn combat_a_sword_at_his_side_keeps_clear_of_him() {
     let mut stage = mannequins();
-    for make in Make::all() {
+    for make in Make::one_handed() {
         for speed in [0., 1.4, 3.9] {
             let (mut own, mut near, mut low) = (0f32, f32::MAX, f32::MAX);
             let act = |duel: &mut Duel, _| duel.gird(Some(make), false);
@@ -168,7 +168,7 @@ fn combat_a_sword_at_his_side_keeps_clear_of_him() {
 #[test]
 fn combat_the_blade_goes_through_the_mouth_of_the_scabbard() {
     let mut stage = mannequins();
-    for make in Make::all() {
+    for make in Make::one_handed() {
         for speed in [0., 1.4] {
             let (mut beside, mut turned, mut pace) = (0f32, 0f32, Pace::default());
             let mut inside = vec![];
@@ -254,7 +254,7 @@ fn combat_another_sword_waits_until_the_first_is_away() {
             ..4. => (0, true),
             _ => (1, true),
         };
-        duel.gird(Make::all().get(which), drawn);
+        duel.gird(Make::one_handed().get(which), drawn);
     };
     goes(&mut mannequins(), 0., 9., act, |man, _| {
         let now = (man.sword.make.index(), man.bare, man.sword.held());

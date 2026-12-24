@@ -45,6 +45,8 @@ const RUNS: [f32; 2] = [2.6, 2.2];
 const OFF: f32 = 0.22;
 const BESIDE: f32 = 0.10;
 const WHILE: f32 = 0.5;
+/// When he turns, the place that counts is the one in so many seconds.
+const SOON: f32 = 0.10;
 /// The part of its way after which it is settled where it lands.
 const FIXED: f32 = 0.7;
 /// It goes round him and not through his legs.
@@ -147,8 +149,8 @@ pub(super) fn between(from: Held, to: Held, share: f32) -> Held {
 #[derive(Clone, Copy, Debug)]
 enum Foot {
     Stands(Vec2),
-    /// It has been on its way from there to there for so many seconds, of so
-    /// many.
+    /// It has been on its way for so many seconds, of so many: from where he saw
+    /// it when he took it up to there on the ground.
     Goes([Vec2; 2], f32, f32),
 }
 
@@ -179,9 +181,28 @@ impl Man {
         }
     }
 
+    /// The same man after he has turned by so many radians.
+    fn turned(self, by: f32) -> Self {
+        let front = Vec2::from_angle(by).rotate(self.front);
+        Self { front, ..self }
+    }
+
     /// The place of the staff beside him.
     fn home(self) -> Vec2 {
         self.at - self.front.perp() * (HOME.x + BROAD) + self.front * HOME.y
+    }
+
+    /// Where he sees that place: radians from his front to his right, and how
+    /// far away.
+    fn sees(self, at: Vec2) -> Vec2 {
+        let way = at - self.at;
+        let right = -way.dot(self.front.perp());
+        Vec2::new(right.atan2(way.dot(self.front)), way.length())
+    }
+
+    /// The place that he sees there.
+    fn finds(self, seen: Vec2) -> Vec2 {
+        self.at + Vec2::from_angle(-seen.x).rotate(self.front) * seen.y
     }
 
     /// He can hold it well while its foot is there.
@@ -199,6 +220,9 @@ pub(super) struct Staff {
     /// The part of a step that is done already.
     ahead: f32,
     velocity: Vec2,
+    /// Radians a second that he turns, and the same more evenly.
+    turns: f32,
+    round: f32,
     /// His left foot is on the ground.
     rests: bool,
     /// So many seconds he has stood away from it.
@@ -219,6 +243,8 @@ impl Staff {
             last: man,
             ahead: 0.,
             velocity: Vec2::ZERO,
+            turns: 0.,
+            round: 0.,
             rests: true,
             waits: 0.,
             runs: false,
@@ -234,11 +260,14 @@ impl Staff {
 
     /// Where it is set down, if that is so many seconds from now.
     fn lands(&self, man: Man, left: f32) -> Vec2 {
-        man.home() + self.velocity * (LEAD + left)
+        let round = self.round * left.min(SOON);
+        man.turned(round).home() + self.velocity * (LEAD + left)
     }
 
     fn tick(&mut self, man: Man, velocity: Vec2, left: f32) {
-        self.velocity += (velocity - self.velocity) * (1. - (-TICK / EVENS).exp());
+        let evens = 1. - (-TICK / EVENS).exp();
+        self.velocity += (velocity - self.velocity) * evens;
+        self.round += (self.turns - self.round) * evens;
         let speed = self.velocity.length();
         let [starts, stops] = RUNS;
         self.runs = speed > if self.runs { stops } else { starts };
@@ -246,24 +275,26 @@ impl Staff {
         self.carried = (self.carried + way / CHANGES).clamp(0., 1.);
         if self.runs && self.carried >= 1. {
             // It comes down from his side later.
-            self.foot = Foot::Goes([man.home(), self.lands(man, GOES)], 0., GOES);
+            self.foot = Foot::Goes([man.sees(man.home()), self.lands(man, GOES)], 0., GOES);
         }
         let steps = self.rests && left > RISES;
         self.rests = left < if self.rests { RISES } else { RESTS };
         self.foot = match self.foot {
             Foot::Stands(at) => {
-                let off = at.distance(man.home());
+                // He takes it along before a quick turn bends his wrist.
+                let soon = man.turned(self.turns * SOON);
+                let off = at.distance(soon.home());
                 let walks = speed > WALKS;
                 self.waits = if walks || off < BESIDE {
                     0.
                 } else {
                     self.waits + TICK
                 };
-                if walks && (steps || !man.reaches(at)) {
-                    Foot::Goes([at, self.lands(man, GOES)], 0., GOES)
+                if walks && (steps || !man.reaches(at) || !soon.reaches(at)) {
+                    Foot::Goes([man.sees(at), self.lands(man, GOES)], 0., GOES)
                 } else if !walks && (off > OFF || self.waits > WHILE) {
                     self.waits = 0.;
-                    Foot::Goes([at, self.lands(man, MOVES)], 0., MOVES)
+                    Foot::Goes([man.sees(at), self.lands(man, MOVES)], 0., MOVES)
                 } else {
                     self.foot
                 }
@@ -292,13 +323,12 @@ impl Staff {
             Foot::Stands(at) => (at, 0., 0.),
             Foot::Goes([from, to], t, lasts) => {
                 let part = ((t + self.ahead * TICK) / lasts).min(1.);
-                let at = from.lerp(to, smooth(part));
-                let way = at - man.at;
+                let to = man.sees(to);
+                let mut at = from.lerp(to, smooth(part));
                 // Where it lands it may be nearer to him.
-                let free = ROUND.min(from.distance(man.at)).min(to.distance(man.at));
-                let round = way.normalize_or(-man.front.perp()) * way.length().max(free);
+                at.y = at.y.max(ROUND.min(from.y).min(to.y));
                 let free = smooth((6. * part).min(4. * (1. - part)).min(1.));
-                (man.at + round, LIFT * (PI * part).sin(), free)
+                (man.finds(at), LIFT * (PI * part).sin(), free)
             }
         }
     }
@@ -318,6 +348,7 @@ impl Staff {
             *self = Self::beside(frame);
         } else if dt > 0. {
             let velocity = (to.at - from.at) / dt;
+            self.turns = from.front.angle_to(to.front) / dt;
             let left = to.feet[0].distance(from.feet[0]) / dt;
             let (start, reached) = (self.ahead, self.ahead + dt / TICK);
             let whole = (reached + 1e-3).floor();

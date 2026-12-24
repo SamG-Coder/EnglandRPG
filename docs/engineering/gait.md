@@ -55,7 +55,7 @@ Share of a stride from the moment that the right heel comes down, in per cent, a
 - **On a bank** he takes shorter and quicker steps and carries his hips lower. A runner stays longer on each boot. As long as his weight still carries him somewhere at a run he faces there, whatever the keys say, and turns away once he has slowed down.
 - **The hips.** Walking they are lowest when both feet stand and highest over one leg. In the flight of a run they rise and fall as anything that is thrown does.
 - **Trunk and arms** follow the length of the step and not the speed alone. He leans into a start, back when he brakes and into a curve.
-- **Turning.** He turns before he goes. The foot on the side of the turn opens it and comes down already turned. The boot that stands swivels on the ball before he could twist his knee. In a sharp turn he takes quicker and shorter steps.
+- **Turning.** He turns before he goes. The foot on the side of the turn opens it and comes down already turned. The boot that stands swivels on the ball before he could twist his knee. In a sharp turn he takes quicker and shorter steps. How he turns on the spot, starts, stops and sits down is in [movement.md](movement.md).
 - **On guard** all the old numbers stay. The stance of the fight is another movement and was judged on its own.
 
 ## What was wrong

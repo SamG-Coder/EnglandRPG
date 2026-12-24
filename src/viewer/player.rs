@@ -11,15 +11,17 @@ use crate::{
 };
 use anyhow::{Context, Result, ensure};
 use glam::{Vec2, Vec3};
-use std::sync::Arc;
+use std::{f32::consts::PI, sync::Arc};
 
 /// Metres a second of somebody who takes a few steps in a house, and how much
 /// of it he gains and loses in a second.
 const STROLL: f32 = 1.2;
 const GAIN: f32 = 6.;
 const BRAKE: f32 = 2.4;
-/// He turns round over the last bit of the way, in metres.
+/// He turns over the last bit of the way, in metres, and begins so much
+/// earlier if he has to turn right round.
 const TURNS: f32 = 0.45;
+const ROUND: f32 = 0.4;
 /// How hard a rope that runs out slows him down, and how fast it draws him
 /// along for each metre that it is too short.
 const DRAWS: f32 = 4.;
@@ -137,7 +139,9 @@ impl Player {
         let left = way.to - eye.truncate();
         let far = left.length();
         self.gait.calm(true);
-        self.gait.regard(way.front.filter(|_| far < TURNS));
+        let facing = self.gait.facing();
+        let turns = |front: &Vec2| far < TURNS + ROUND * facing.angle_to(*front).abs() / PI;
+        self.gait.regard(way.front.filter(turns));
         if dt == 0. || far < 1e-5 {
             self.stop();
             return eye;

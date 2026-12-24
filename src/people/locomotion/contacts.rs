@@ -337,7 +337,8 @@ impl Foot {
             // close to the ground when drawing the boot back under the hip.
             let step = pace.guard && local.distance(pace.stance(i).0) > 0.12;
             let lift = if step { 0.045 } else { 0.024 };
-            self.lift(travel, pace.rate * 0.20, lift, step);
+            let [time, lift] = if pace.guard { [0.20, lift] } else { pace.on_the_spot() };
+            self.lift(travel, pace.rate * time, lift, step);
         }
         None
     }
@@ -355,7 +356,7 @@ impl Foot {
         // the root brakes. A boot already in the air still needs to land.
         let mut beat = pace.rate * dt * hurry / swing.beats;
         if !pace.moving {
-            beat = beat.max(dt / 0.22);
+            beat = beat.max(dt / if swing.stride { 0.22 } else { 0.32 });
         }
         let left = 1. - swing.progress;
         swing.progress += beat;
@@ -394,7 +395,12 @@ impl Foot {
         } else {
             Vec2::Y * (s * (1. - pace.amount) * pace.stagger)
         };
+        // On the spot he puts it where it can stay for the next step, or for
+        // good.
+        let round = s * (s * pace.round).clamp(-0.40, 0.70);
+        let still = pace.either(1. - ramp(0., 0.35, pace.amount), 0.);
         let goal = Vec2::new(s * width, lead) + bias + swing.stray;
+        let goal = Vec2::from_angle(still * round).rotate(goal);
         let drift = (transfer - t) * (1. - 3.25 * t * (1. - t));
         let drift = drift * (1. - 0.65 * run * (1. - ramp(0.79, 1., t)));
         let drift = pace.either(curves::drift(t, run), drift);
@@ -405,7 +411,8 @@ impl Foot {
         // easily than in.
         let aside = (0.74 * velocity.x).clamp(-0.72, 0.72);
         let ahead = s * (0.6 * aside + 0.2 * pace.turning);
-        let ahead = pace.either(s * ahead.clamp(-0.40, 0.70), aside);
+        let ahead = s * ahead.clamp(-0.40, 0.70);
+        let ahead = pace.either(ahead + (round - ahead) * still, aside);
         let bearing = swing.bearing * (1. - ramp(0., 0.56, t))
             + ahead * transfer
             + if pace.guard {
@@ -416,6 +423,9 @@ impl Foot {
         let arch = (PI * t).sin().powi(2);
         // Widen around the planted toe before crossing the other leg.
         let base = lane(s, bearing, pace.room() + pace.either(0.007 * arch, 0.));
+        // Where the foot opens a turn on the spot it goes back as well, and
+        // its heel comes to lie behind the other one.
+        let base = base - still * 0.067 * (s * bearing.sin()).max(0.);
         let start = (s * swing.origin.x).min(base);
         let minimum =
             (start + (base - start) * ramp(0., 0.27, t) + travel.encroachment[1 - self.i])
@@ -552,6 +562,9 @@ pub(super) struct Pace {
     velocity: Vec2,
     /// Radians a second that he turns.
     turning: f32,
+    /// How far his hips still have to go round while he keeps one side to the
+    /// front.
+    pub round: f32,
     moving: bool,
     rate: f32,
     steps: i64,
@@ -618,6 +631,33 @@ impl Pace {
         let ankle = Vec2::new(0., 0.006);
         at += ankle - Vec2::from_angle(bearing).rotate(ankle);
         (at, bearing)
+    }
+
+    /// The side on which he stands while he turns on the spot, left above
+    /// zero. He is over that leg before the other one goes.
+    fn carries(&self, feet: &[Foot; 2]) -> f32 {
+        let turns = self.either(ramp(0.1, 0.4, self.round.abs()), 0.);
+        if self.moving || turns == 0. {
+            return 0.;
+        }
+        let [right, left] = feet.each_ref().map(|f| f.swing.is_some());
+        let on = match (right, left) {
+            (true, _) => 1.,
+            (_, true) => -1.,
+            // He opens the turn with the foot on that side.
+            _ if feet.iter().all(|f| f.age > 0.4) => -self.round.signum(),
+            _ if feet[0].age < feet[1].age => -1.,
+            _ => 1.,
+        };
+        turns * on
+    }
+
+    /// How long a step on the spot takes, and how high it goes. The faster he
+    /// turns, the quicker they are.
+    fn on_the_spot(&self) -> [f32; 2] {
+        let turns = ramp(0.2, 1.2, self.turning.abs());
+        let hurries = ramp(2.2, 5.2, self.turning.abs());
+        [0.24 + 0.06 * turns - 0.12 * hurries, 0.024 + 0.014 * turns]
     }
 
     /// Both feet are where he means to keep them.
@@ -708,7 +748,9 @@ impl Pace {
         let bob = curves::bob(self.phase + self.rate / 60., self.step, self.run);
         self.bob += (bob - self.bob) * gain(dt, 60.);
         self.swing += (self.amount * angle.cos() - self.swing) * gain(dt, 32.);
-        self.shift += (-self.amount * angle.sin() - self.shift) * gain(dt, 32.);
+        let carries = self.carries(feet);
+        let shift = carries - self.amount * angle.sin();
+        self.shift += (shift - self.shift) * gain(dt, if carries == 0. { 32. } else { 9. });
         // During a walk there is a short double support. At a run, the
         // supporting toe leaves before the opposite foot reaches the ground.
         let support = self.either(
@@ -804,10 +846,18 @@ impl Pace {
                 let at = centre + Vec2::from_angle(yaw).rotate(at);
                 f.pad.centre.truncate().distance(at) + 0.1 * wrap(f.pad.yaw - yaw - bearing).abs()
             });
-            let i = usize::from(errors[1] > errors[0]);
+            // He opens a turn with the foot on that side.
+            let opens = !self.guard && self.round.abs() > 0.1 && feet.iter().all(|f| f.age > 0.4);
+            let i = usize::from(if opens { self.round > 0. } else { errors[1] > errors[0] });
             // A boot that has only just come down stays there for a moment.
-            let rested = self.guard || feet[i].age > 0.14;
-            (errors[i] > 0.027 && rested).then_some(i)
+            // In a turn both carry him for a moment.
+            let both = 0.075 * (1. - ramp(2.5, 5., self.turning.abs()));
+            let rested = self.guard || feet[i].age > 0.14 && feet[1 - i].age > both;
+            // Nobody stands to the inch, so afterwards they may stay as they
+            // came down.
+            let turned = 1. - ramp(0.1, 0.3, self.round.abs());
+            let far = self.either(0.05 + 0.025 * turned, 0.027);
+            (errors[i] > far && rested).then_some(i)
         } else {
             None
         };
