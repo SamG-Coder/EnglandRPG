@@ -14,7 +14,7 @@ Z up. Levels are those of the generator's man of middle height.
 
 import argparse
 import struct
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -79,6 +79,10 @@ class Woman:
     hair: tuple
     # How much of a man's weather is missing from her skin.
     clear: float
+    # Years that show in folds and marks, and how much of the man's own lines
+    # is smoothed away.
+    age: int = 26
+    calm: float = 1.0
 
 
 ELLEN = Woman(
@@ -194,7 +198,149 @@ ELLEN = Woman(
     hair=(0.270, 0.134, 0.050),
     clear=1.0,
 )
-WOMEN = {"ellen": ELLEN}
+
+
+def stouter(trunk, more):
+    """Another trunk: millimetres to the side, to the front and to the back."""
+    add = lambda k, z: float(np.interp(z, [row[0] for row in more], [row[k] for row in more]))
+    return tuple(
+        (z, None if half is None else half + add(1, z), None if front is None else front - add(2, z), None if back is None else back + add(3, z))
+        for z, half, front, back in trunk
+    )
+
+
+def other(face, change):
+    """The same places, some of them moved further than on Ellen."""
+    lost = set(change) - {place for place, _ in face}
+    if lost:
+        raise ValueError(f"No such places in the face: {lost}")
+    return tuple((place, tuple(np.add(way, change.get(place, (0, 0, 0))).tolist())) for place, way in face)
+
+
+def fuller(outline, more):
+    """Cheeks and jaw broader or narrower, by the level."""
+    levels, wide = zip(*sorted(more), strict=True)
+    return tuple(
+        (z, tuple(None if half is None else half + float(np.interp(z, levels, wide)) for half in breadths))
+        for z, breadths in outline
+    )
+
+
+# Four women of York. They come from other men than Ellen, so that no face is
+# hers. What is not evidence about people of these ages is an estimate.
+MAID = replace(
+    ELLEN,
+    seed=700_122,
+    stature=-112.0,
+    trunk=stouter(ELLEN.trunk, ((620, 0, 0, 0), (870, 2, 0, 0), (1090, -2, 0, 0), (1250, -1, 0, 0))),
+    face=other(
+        ELLEN.face,
+        {
+            # A short nose, a small mouth and a round chin.
+            (0, 0, 1567): (0, 1.0, 1.4),
+            (0, 0, 1556): (0, 0.4, 1.0),
+            (17, 0, 1561): (-0.8, 0, 0.8),
+            (0, 0, 1588): (0, 1.2, 0),
+            (28, 0, 1532): (-1.4, 0, 1.8),
+            (36, 0, 1533): (0, 0, 1.4),
+            (0, 0, 1502): (0, 0.8, 1.6),
+            (30, 0, 1625): (0, 0, 1.4),
+            (45, 0, 1624): (0, 0, 1.6),
+        },
+    ),
+    outline=fuller(ELLEN.outline, ((1500, 1.0), (1520, 1.5), (1545, 2.0), (1575, 1.0), (1610, 0.0))),
+    skin=(0.0, -0.02, -0.02),
+    hair=(0.115, 0.050, 0.025),
+    age=21,
+)
+WIFE = replace(
+    ELLEN,
+    seed=700_134,
+    stature=-78.0,
+    trunk=stouter(ELLEN.trunk, ((480, 3, 2, 2), (800, 8, 6, 8), (930, 10, 14, 6), (1040, 13, 16, 6), (1140, 11, 8, 4), (1300, 0, 5, 3), (1445, 0, 1, 1))),
+    arm=(0.85, 0.86, 0.90, 0.87, 0.91, 0.95),
+    bust=(83.0, 1238.0, 49.0, 70.0, 100.0, 58.0),
+    neck=(25.0, 0.16, 0.10),
+    face=other(
+        ELLEN.face,
+        {
+            (0, 0, 1567): (0, -1.4, -0.6),
+            (0, 0, 1588): (0, -1.6, 0),
+            (17, 0, 1561): (0.8, 0, 0),
+            (0, 0, 1543): (0, 0.3, -0.5),
+            (0, 0, 1521): (0, 0.4, 0.5),
+            (45, 0, 1624): (0, 0, -1.0),
+        },
+    ),
+    outline=fuller(ELLEN.outline, ((1500, 2.0), (1520, 3.0), (1550, 3.0), (1580, 1.5), (1610, 0.5))),
+    skin=(0.10, 0.02, 0.0),
+    hair=(0.072, 0.037, 0.024),
+    clear=0.9,
+    age=36,
+    calm=0.8,
+)
+MATRON = replace(
+    ELLEN,
+    seed=700_148,
+    stature=-98.0,
+    trunk=stouter(ELLEN.trunk, ((340, 5, 4, 4), (620, 9, 8, 8), (800, 17, 16, 16), (930, 23, 34, 14), (1040, 31, 38, 16), (1140, 26, 22, 14), (1250, 14, 10, 10), (1360, 0, 7, 8), (1445, 0, 3, 5))),
+    inset=(31.0, 24.0),
+    arm=(0.93, 0.98, 0.96, 0.92, 0.95, 0.97),
+    bust=(88.0, 1222.0, 55.0, 76.0, 104.0, 62.0),
+    lid=0.9,
+    neck=(20.0, 0.08, 0.02),
+    face=other(
+        ELLEN.face,
+        {
+            (0, 0, 1567): (0, -2.0, -1.4),
+            (17, 0, 1561): (1.6, 0, -0.4),
+            (0, 0, 1543): (0, 1.0, -1.0),
+            (0, 0, 1521): (0, 1.0, 0.8),
+            (28, 0, 1532): (0.8, 0, -2.2),
+            (36, 0, 1533): (0, 0, -1.6),
+            (0, -105, 1491): (0, 0, -4.0),
+            (30, 0, 1625): (0, 0, -0.8),
+        },
+    ),
+    outline=fuller(ELLEN.outline, ((1500, 6.0), (1520, 7.5), (1545, 6.0), (1580, 3.0), (1620, 1.0))),
+    skin=(0.10, 0.06, 0.02),
+    hair=(0.150, 0.100, 0.070),
+    clear=0.75,
+    age=50,
+    calm=0.45,
+)
+WIDOW = replace(
+    ELLEN,
+    seed=700_163,
+    stature=-126.0,
+    trunk=stouter(ELLEN.trunk, ((620, -2, 0, -2), (800, 2, 2, -6), (930, 8, 14, -4), (1040, 16, 22, 2), (1140, 10, 10, 4), (1250, 2, 0, 6), (1360, 0, -3, 8), (1445, 0, 0, 6))),
+    inset=(37.0, 29.0),
+    arm=(0.78, 0.76, 0.88, 0.82, 0.90, 0.94),
+    bust=(82.0, 1216.0, 32.0, 66.0, 100.0, 54.0),
+    lid=1.4,
+    neck=(26.0, 0.18, 0.12),
+    face=other(
+        ELLEN.face,
+        {
+            # The nose grows longer and the lips thinner.
+            (0, 0, 1567): (0, -2.4, -3.0),
+            (0, 0, 1556): (0, 0, -1.4),
+            (0, 0, 1543): (0, 2.0, -1.6),
+            (0, 0, 1521): (0, 1.8, 1.6),
+            (12, 0, 1541): (0, 1.4, -1.2),
+            (12, 0, 1521): (0, 1.4, 1.2),
+            (28, 0, 1532): (1.0, 0.6, -2.0),
+            (0, 0, 1502): (0, -1.6, 0),
+        },
+    ),
+    outline=fuller(ELLEN.outline, ((1500, 1.0), (1520, 1.8), (1540, 0.0), (1560, -2.4), (1580, -2.2), (1605, 0.0))),
+    skin=(0.12, 0.05, 0.03),
+    hair=(0.420, 0.390, 0.330),
+    clear=0.5,
+    age=64,
+    calm=0.3,
+)
+WOMEN = {"ellen": ELLEN, "maid": MAID, "wife": WIFE, "matron": MATRON, "widow": WIDOW}
 
 
 def known(seed):
@@ -499,7 +645,7 @@ def complexion(colour, change):
     return np.exp(-(density + change) @ mix.T)
 
 
-def rested(q, now):
+def rested(q, now, calm=1.0):
     """No lines on the forehead, no bags below the eyes and no pits at the
     corners of the mouth. Returns the points and how far each was smoothed."""
     x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2] - now
@@ -514,10 +660,12 @@ def rested(q, now):
             0.7 * ease(np.hypot(x - 29.0, z - 1520.0), 16.0, 6.0),
         )
     )
+    here = calm * here
     q = evened(q, here * front, 26, 5)
     # The corner below the ear, where a man's jaw and neck fold.
     jaw = ease(z, 1484.0, 1494.0) * ease(z, 1552.0, 1538.0) * ease(y, 16.0, 2.0)
     jaw *= ease(y, -76.0, -50.0) * ease(x, 26.0, 36.0) * ease(x, 68.0, 62.0)
+    jaw = calm * jaw
     return evened(q, jaw, 60, 7), np.maximum(here * front, jaw)
 
 
@@ -550,7 +698,7 @@ def short_tail(q, t):
     return t[np.repeat(low[hair] < 47.5, 2)]
 
 
-def fuller(v, q, way, t, skin, seed=5):
+def thicker(v, q, way, t, skin, seed=5):
     """Brows that are thickest beside the nose. Their hairs come a second time
     a little higher or lower, on the skin that lies there."""
     hair = np.r_[0, np.cumsum(t[2::2, 0] != t[:-2:2, 2])]
@@ -620,13 +768,13 @@ def make(source, woman, target):
             # Her brows have the colour of the hair in its shade.
             v[:, 8:11] = np.array(woman.hair) * 0.62
             t = short_tail(q, t)
-            v, q, way, t = fuller(v, q, way, t, brows)
+            v, q, way, t = thicker(v, q, way, t, brows)
         elif layer == HAIR:
             v[:, 8:11] = np.array(woman.hair) * 0.38
             v[:, 7] *= 1.15
         if layer == SKIN:
             q = softer(q, t, shape.h, woman.stature)
-            q, rest = rested(q, woman.stature)
+            q, rest = rested(q, woman.stature, woman.calm)
             some = rest > 0
             now = facing(q, t)[some]
             now *= np.sign((now * way[some]).sum(1, keepdims=True))

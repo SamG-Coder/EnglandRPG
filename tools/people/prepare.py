@@ -63,7 +63,7 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False, wear=(), age=A
     # Prepare the short garment directly on the opaque lining. The longer
     # Studio cover remains available as a separate, protected fitting mode.
     name = f"english-{seed}"
-    years = float(np.clip((age - AGES[0]) / (AGES[1] - AGES[0]), 0, 1))
+    years = float(np.clip(((who.age if who else age) - AGES[0]) / (AGES[1] - AGES[0]), 0, 1))
     paint = living.repaint(path, years, who.clear if who else 0.0)
     body = write_item(folder, "body", name, exterior(path, stance=pose, paint=paint))
     detail_map(paint.texels, folder / (name + ".maps"))

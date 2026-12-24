@@ -39,6 +39,8 @@ SHARES = {
     "apron": 0.05,
     "hat": 0.04,
     "coif": 0.03,
+    "veil": 0.05,
+    "wimple": 0.03,
     "ends": 0.01,
 }
 # The mark of cloth that has a map of threads. The hairs of a fur have none.
@@ -128,6 +130,8 @@ COATS = ("cote", "aketon", "mail")
 # What hangs over the coat and has no sleeves, and what sits on his head.
 OVER = ("mantle", "apron", "ends")
 WORN = ("coif", "hat")
+# The linen on a woman's head goes with her head above and her shoulders below.
+LINEN = ("veil", "wimple")
 
 
 def seen(surfaces, slots):
@@ -308,10 +312,10 @@ def small(folder, out, name, times):
 
 
 def uncovered(folder, man, t):
-    """The hair that no coif and no hat hides, by the lists of the fitting."""
+    """The hair that nothing on the head hides, by the lists of the fitting."""
     gone = np.zeros(t.max() + 1, bool)
     for item in man["items"]:
-        if item["slot"] in WORN and item.get("covers"):
+        if item["slot"] in (*WORN, *LINEN) and item.get("covers"):
             for a, b in np.fromfile(folder / (item["asset"] + ".cover"), "<u4").reshape(-1, 2):
                 gone[a:b] = True
     return t[~gone[t[:, 0]]]
