@@ -225,7 +225,7 @@ Use `--nr-style 0|1|2`, `--nr-intensity`, `--nr-tone`, `--nr-structure` and `--n
 
 [Bank.cmd](../Bank.cmd) opens the prepared Village on foot at the pond in 2560 × 1440 borderless fullscreen. It requests DLSS Quality and the Natural Neural Rendering profile. Prepare the Village again after changing the Blender assets. The bank test needs the optional runtime above. [Village.cmd](../Village.cmd) remains the normal entry point.
 
-Go to **Esc → Options → Graphics → Neural Rendering → Surface layers**. Choose a material to adjust its intensity, tone, structure, colour and sample count. Use Apply to keep the changes. The engine derives the layers from surface hits, including the grass fraction on blended ground. The renderer allocates the light paths. The experimental runtime receives colour and a control mask.
+Go to **Esc → Options → Graphics → Neural Rendering → Surface layers**. Choose a material to adjust its intensity, tone, structure, colour and sample count. Use Apply to keep the changes. The engine derives the layers from surface hits, including the grass fraction on blended ground. The renderer allocates the light paths. The experimental runtime receives colour and a control mask. The model evens out light and leaves the shadow of a man on a sunlit lane much too weak, even with tone at 0. So the engine puts its own light back afterwards, as far as the tone of the material does not allow a change: 0 keeps all of it, 100 leaves the light to the model.
 
 ```powershell
 .\Bank.cmd --nr-layer grass=95,15,100,2 --nr-colour grass=0,10,20,15

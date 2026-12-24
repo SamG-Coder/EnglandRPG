@@ -4,8 +4,11 @@
 #include "layers.glsl"
 
 layout(set=1,binding=0,rgba16f) uniform image2D radianceImage;
+layout(set=1,binding=8,rgba16f) readonly uniform image2D nrColour;
 layout(set=1,binding=9,rgba16f) readonly uniform image2D nrResult;
 layout(set=1,binding=10,rgba8) readonly uniform image2D nrControl;
+
+#include "nr_light.glsl"
 
 // DLSS consumes scene-linear HDR. Undo the display encoding only for
 // processed samples. This approximates x*(1-y)/y for y=filmic(x) to
@@ -25,9 +28,11 @@ vec3 sceneLinear(vec3 srgb) {
 void main() {
     ivec2 p=ivec2(gl_GlobalInvocationID.xy);
     if(!inBounds(p) || frame.mode.w!=0u)return;
-    if((layered() || frame.reconstruction.z!=0u) && imageLoad(nrControl,p).r==0.)return;
+    vec3 weights=vec3(1.);
+    if(layered() || frame.reconstruction.z!=0u)weights=imageLoad(nrControl,p).rgb;
+    if(weights.r==0.)return;
     vec3 prior=imageLoad(radianceImage,p).rgb;
-    vec3 rgb=imageLoad(nrResult,p).rgb;
+    vec3 rgb=keepLight(p,ivec2(frame.film.xy),imageLoad(nrResult,p).rgb,weights.g);
     if(any(isnan(rgb))||any(isinf(rgb)))return;
     // Guard the inverse near white, where a single half-float step can
     // introduce an intense firefly. Keep existing high-energy light.
