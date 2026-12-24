@@ -816,6 +816,7 @@ impl Living {
         for (_, system) in self.systems.all() {
             system.show(&self.parish, &mut self.objects, pose);
         }
+        self.systems.dress.look(pose);
         if let Some(him) = self.systems.pack.looks_at(pose)
             && !self.systems.hours.show_him(him, pose)
         {

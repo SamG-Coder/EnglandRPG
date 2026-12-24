@@ -12,6 +12,10 @@ use std::sync::Arc;
 /// something thick.
 const EASE: f32 = 0.18;
 
+/// So many metres away somebody in a crowd gets the form for a closer look, and
+/// so many he keeps it, as he looks in a picture 60 degrees wide.
+const CLOSE: [f32; 2] = [7., 8.];
+
 /// Somebody with everything that was fitted to him.
 struct Fitted {
     who: String,
@@ -123,13 +127,47 @@ pub(super) struct Dress {
     /// What everybody wears, and what he is seen in.
     worn: Vec<u32>,
     seen: Vec<u32>,
+    close: Vec<Close>,
+}
+
+/// What shows of somebody in a crowd from near by, and whether it does. The
+/// others look the same from everywhere.
+#[derive(Default)]
+struct Close {
+    dress: u32,
+    now: bool,
+}
+
+impl Close {
+    /// What to show of him from so many metres away, if he wears this.
+    fn form(&mut self, dress: u32, away: f32) -> u32 {
+        if self.dress == 0 || dress == people::GONE {
+            return dress;
+        }
+        self.now = away < CLOSE[usize::from(self.now)];
+        if self.now { self.dress } else { dress }
+    }
 }
 
 impl Dress {
+    /// Show whoever is one of a crowd in the form for his distance.
+    pub fn look(&mut self, pose: &mut Pose) {
+        let film = (0.5 * pose.camera.fov.to_radians()).tan() / 30f32.to_radians().tan();
+        let people = pose.actors.iter().zip(&mut pose.dress);
+        for (close, (frame, dress)) in self.close.iter_mut().zip(people) {
+            *dress = close.form(*dress, frame.root.distance(pose.camera.eye) * film);
+        }
+    }
+
     pub fn settle(&mut self, scene: &Scene, cast: &[String], kinds: &Kinds, parish: &Parish) {
         self.men = (cast.iter().zip(&scene.actors))
             .map(|(who, actor)| Fitted::new(who, actor, kinds))
             .collect();
+        let near = |a: &Actor| Close {
+            dress: a.near,
+            now: false,
+        };
+        self.close = scene.men().iter().map(near).collect();
         let all = self.now(parish);
         self.change(all.clone(), 0.);
         self.seen = all;
@@ -231,6 +269,7 @@ mod tests {
             dress,
             wide: vec![0.; items.len()],
             strands: vec![],
+            near: 0,
             bare: None,
         };
         Dress {
@@ -282,6 +321,21 @@ mod tests {
         let mut later = parish.clone();
         later.bury("nicholas");
         assert_eq!(dress.now(&later)[1..], [people::GONE, all]);
+    }
+
+    #[test]
+    fn one_of_a_crowd_changes_his_form_once_on_the_way() {
+        let (near, far) = (0b0011, 0b1100);
+        let mut him = Close {
+            dress: near,
+            now: false,
+        };
+        // He comes and goes, and halfway between nothing flickers.
+        let seen = [9., 7.5, 6.9, 7.5, 7.1, 7.9, 8.1, 7.5].map(|away| him.form(far, away));
+        assert_eq!(seen, [far, far, near, near, near, near, far, far]);
+        assert_eq!(him.form(people::GONE, 1.), people::GONE);
+        // A neighbour has one form for all distances.
+        assert_eq!(Close::default().form(far, 1.), far);
     }
 
     #[test]
