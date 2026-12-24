@@ -602,7 +602,7 @@ impl Wood {
         let down = it.lays.map_or(1. - come, |_| down);
         // His hands go with him to where he stands for the next one.
         let next = home.point(spot.stand(it.rod + 1)[0].extend(ground));
-        let step = part(strokes::LETS_GO, strokes::LANDS, lays) * next;
+        let step = part(strokes::LETS_GO, strokes::GOES_ON, lays) * next;
         let right = strokes::cuts(it.stroke.unwrap_or(0.), goal);
         let right = strokes::hangs(right, down).moved(step);
         let (left, _) = strokes::lays(turned, rod.unwrap_or(near(it.rod)));

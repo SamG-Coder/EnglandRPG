@@ -85,9 +85,12 @@ impl Watch {
                 Some(Does::Goes(..)) => "goes".into(),
                 None => "walks".into(),
             };
-            // His last step goes into the beginning of the work.
+            // His last step goes into the beginning of the work. When the
+            // rod is out of his hand he steps to the next one.
             let stands = match own.job.as_ref().map(|it| &it.does) {
-                Some(Does::Cuts(it)) => it.stroke.is_some() || it.lays.is_some(),
+                Some(Does::Cuts(it)) => {
+                    it.stroke.is_some() || it.lays.is_some_and(|at| at <= strokes::LETS_GO)
+                }
                 Some(Does::Binds(_, at) | Does::Lifts(at) | Does::Lowers(at)) => *at > 0.4,
                 _ => false,
             };
