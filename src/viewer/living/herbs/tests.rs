@@ -93,7 +93,7 @@ fn watch(it: &mut Stage, hz: f32, name: &str) -> [f32; 2] {
             worst = std::array::from_fn(|k| worst[k].max(now[k]));
         }
         // It never jumps, neither when he takes it nor when it is stowed.
-        let at = herbs.held.map(|it| it.w_axis.truncate());
+        let at = herbs.held.map(|it| it.at.w_axis.truncate());
         if let (Some(a), Some(b)) = (last, at) {
             fast = fast.max(b.distance(a) * hz);
         }
@@ -202,8 +202,9 @@ fn a_bunch_hangs_on_its_peg_until_it_is_dry() {
     }
 }
 
-/// What he takes is the first part of a plant, and the rest of it stays. A
-/// bunch is there three times, green, limp and dry, and has a loop.
+/// What he takes is the first part of a plant, the second one stays, and broad
+/// leaves follow. A bunch is there three times, green, limp and dry, and has a
+/// loop.
 #[test]
 fn every_model_has_the_parts_that_are_moved() {
     let models = crate::scene::objects::list().unwrap();
@@ -212,8 +213,9 @@ fn every_model_has_the_parts_that_are_moved() {
         crate::scene::objects::open(&model.file).unwrap().len()
     };
     for plant in Plant::all() {
-        for name in &plant.models {
-            assert!((1..=2).contains(&parts(name)), "{name}");
+        for (form, name) in plant.models.iter().enumerate() {
+            let leaves = plant.leaves.get(form).map_or(0, Vec::len);
+            assert!((1..=2).contains(&(parts(name) - leaves)), "{name}");
         }
         assert_eq!(plant.bunch.is_some(), plant.hangs(), "{}", plant.id);
         if let Some(name) = &plant.bunch {

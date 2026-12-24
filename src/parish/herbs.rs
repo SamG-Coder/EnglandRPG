@@ -43,6 +43,10 @@ pub struct Plant {
     pub grip: [f32; 2],
     #[serde(default = "same")]
     pub gathers: [f32; 2],
+    /// Where the stalk of each broad leaf of a form points and how steeply it
+    /// rises, in degrees. His hand gathers them one by one.
+    #[serde(default)]
+    pub leaves: Vec<Vec<[f32; 2]>>,
     /// How far the wind moves it for each metre of its height.
     pub bends: f32,
     /// Days until a fresh bunch is good for nothing, until one that hangs is

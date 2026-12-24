@@ -3,8 +3,9 @@
     blender.exe tools/blender/herbs.py fixtures/life yarrow-1 waybread-bunch
 
 A plant stands with its root at the origin and has two surfaces: what he takes,
-and what stays in the ground. A bunch has its knot at the origin and its heads
-along +Z, and four surfaces: green, limp, dry, and the loop it hangs by.
+and what stays in the ground. Broad leaves that he takes follow one by one. A
+bunch has its knot at the origin and its heads along +Z, and four surfaces:
+green, limp, dry, and the loop it hangs by.
 Fruit hangs from the origin with +Y away from the bush. Sizes and habit follow
 the photographs listed in docs/history/herbs.md (E). Every single plant is
 made up (C).
@@ -517,7 +518,8 @@ def broad_leaf(rng, foot, turn, rise, long, wide, colour, dry=0.0, ragged=0.0, l
     t = np.linspace(0, 1, rows)
     bend = rng.uniform(0.35, 0.75) + 0.5 * lying
     line, side = arch(foot, turn, rise, rise - bend + dry * 0.9, long, rows, rng.normal(0, 0.25))
-    if lying:
+    if lying or cut is not None:
+        # On the ground, and not in it.
         line[1:, 2] = np.maximum(line[1:, 2], 0.004 + 0.010 * np.sin(np.pi * t[1:]))
     b = np.clip((t - 0.38) / 0.62, 0, 1)
     shape = np.sin(np.pi * b**0.80) ** 0.62
@@ -574,8 +576,11 @@ def spike(rng, foot, turn, lean, long, ripe, dry=0.0, cut=None):
 
 
 def waybread(seed, leaves, long, rise, spikes):
+    """Its spikes, what stays in the ground, and then each leaf by itself,
+    because a hand gathers them one by one. Prints where the stalk of each leaf
+    points and how steeply it rises, in degrees, for assets/life/herbs.json."""
     rng = np.random.default_rng(seed)
-    top, stay = [], []
+    top, stay, single, ways = [], [], [], []
     for k in range(leaves):
         turn = k * GOLDEN + rng.normal(0, 0.15)
         t = k / leaves
@@ -585,8 +590,11 @@ def waybread(seed, leaves, long, rise, spikes):
         leaf, stub = broad_leaf(rng, foot, turn, rise + 0.45 * t + rng.normal(0, 0.07), size,
                                 size * rng.uniform(0.185, 0.225), colour, ragged=rng.uniform(0, 0.4),
                                 cut=0.006)  # fmt: skip
-        top += leaf
+        single.append(leaf)
         stay += stub
+        rib = leaf[0][0].reshape(-1, 9, 16)[:, 4, :3]
+        x, y, z = rib[len(rib) * 2 // 5] - rib[0]
+        ways.append([round(float(np.degrees(a)) % 360) for a in (np.arctan2(y, x), np.arctan2(z, np.hypot(x, y)))])
     for k in range(spikes):
         turn = k * GOLDEN + 1.1
         ears, stub = spike(rng, heading(turn) * 0.004 - UP * 0.010, turn, rng.uniform(0.18, 0.62),
@@ -600,7 +608,8 @@ def waybread(seed, leaves, long, rise, spikes):
         old = mix([0.17, 0.16, 0.045], STRAW * 0.8, rng.uniform(0, 1))
         stay += broad_leaf(rng, heading(turn) * 0.007 - UP * 0.008, turn, 0.28, size, size * 0.17, old,
                            ragged=0.6, lying=True)[0]  # fmt: skip
-    return paper(seed, seven, 512), [top, stay]
+    print("leaves", ways)
+    return paper(seed, seven, 512), [top, stay, *single]
 
 
 # --- mugwort ----------------------------------------------------------------

@@ -1,5 +1,5 @@
 {
-  "about": "The plants that can be picked, where they grow, how they look to somebody who does not know them, and what people say who do. They say what was believed then and nothing about what helps. Days say how long a bunch lasts in the pack (wilts), hangs until it is dry (dries), and how long nothing grows again in that place (again). A place is east and north in metres, a turn in degrees and a size. For fruit, on has the ends of twigs in reach on each kind of bush, as the bush stands without turn and size, and each says how many of them bear. A hand takes a stem so high above the ground, and fruit so far out along the twig and so far below it (grip, in metres). In his hand it becomes so much narrower and longer (gathers). The wind moves it by so much for each metre of its height (bends). Every entry says after E, R or C where it comes from. What was looked up is in docs/history/herbs.md.",
+  "about": "The plants that can be picked, where they grow, how they look to somebody who does not know them, and what people say who do. They say what was believed then and nothing about what helps. Days say how long a bunch lasts in the pack (wilts), hangs until it is dry (dries), and how long nothing grows again in that place (again). A place is east and north in metres, a turn in degrees and a size. For fruit, on has the ends of twigs in reach on each kind of bush, as the bush stands without turn and size, and each says how many of them bear. A hand takes a stem so high above the ground, and fruit so far out along the twig and so far below it (grip, in metres). In his hand it becomes so much narrower and longer (gathers), and broad leaves stand up from where they point and how steeply they rise (leaves, in degrees, for each model). The wind moves it by so much for each metre of its height (bends). Every entry says after E, R or C where it comes from. What was looked up is in docs/history/herbs.md.",
   "plants": [
     {
       "id": "yarrow",
@@ -27,8 +27,12 @@
       "looks": "plant with broad ribbed leaves",
       "models": ["waybread-1", "waybread-2"],
       "bunch": "waybread-bunch",
-      "grip": [0, 0.05],
-      "gathers": [0.4, 1.2],
+      "grip": [0, 0.04],
+      "gathers": [0.5, 1],
+      "leaves": [
+        [[354, 21], [137, 13], [276, 12], [52, 25], [202, 24], [319, 20], [102, 21], [245, 31], [16, 35], [157, 29], [295, 30]],
+        [[9, 9], [133, 10], [280, 10], [45, 11], [194, 11], [322, 12], [93, 18], [233, 16], [17, 18]]
+      ],
       "bends": 0.012,
       "wilts": 2,
       "dries": 6,
@@ -66,6 +70,7 @@
       "name": "elderberries",
       "models": ["elderberries-1", "elderberries-2"],
       "grip": [0.022, -0.085],
+      "gathers": [0.85, 1],
       "bends": 0.02,
       "wilts": 6,
       "again": 330,

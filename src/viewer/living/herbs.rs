@@ -5,6 +5,7 @@
 //! and some days later it is dry.
 use super::{labour::sways, *};
 use crate::{
+    motion::AWAY,
     parish::{PEGS, PEOPLE, Plant, Thing},
     people::{
         Rigid, Walk, joint,
@@ -36,6 +37,10 @@ const TWIGS: [f32; 2] = [0.92, 1.68];
 const SIDES: i32 = 5;
 /// The plants near the lens are looked for again when it has gone so far.
 const LOOKS: f32 = 0.5;
+/// So many seconds his fingers need to close round something, and so steeply
+/// broad leaves stand in his fist, in degrees.
+const CLOSES: f32 = 0.3;
+const STEEP: f32 = 80.;
 
 /// The rail with the pegs on the north wall of his house: its middle, how high
 /// it is above the floor, and how far apart the pegs are.
@@ -96,6 +101,7 @@ struct Spot {
     /// The saved village knows it by this.
     key: String,
     model: &'static str,
+    leaves: &'static [[f32; 2]],
     at: Vec3,
     turn: f32,
     size: f32,
@@ -105,10 +111,12 @@ struct Spot {
 
 impl Spot {
     fn new(plant: &'static Plant, form: usize, at: Vec3, turn: f32, size: f32) -> Self {
+        let form = form % plant.models.len();
         Self {
             plant,
             key: format!("{:.1} {:.1} {:.1}", at.x, at.y, at.z),
-            model: &plant.models[form % plant.models.len()],
+            model: &plant.models[form],
+            leaves: plant.leaves.get(form).map_or(&[], |all| all),
             at,
             turn,
             size,
@@ -165,6 +173,13 @@ impl Spot {
     }
 }
 
+/// A leaf that rises from its foot, until it stands in his fist.
+fn rises([turn, rise]: [f32; 2], share: f32) -> Mat4 {
+    let (sin, cos) = turn.to_radians().sin_cos();
+    let by = share * (STEEP - rise).to_radians();
+    Mat4::from_axis_angle(Vec3::new(sin, -cos, 0.), by)
+}
+
 /// Where he stands, looking that way, to have something under his hand.
 fn before(at: Vec2, front: Vec2, reach: Reach) -> Vec2 {
     let [x, y, _] = Course::of(reach).meets().hand;
@@ -208,7 +223,7 @@ impl Bunch {
         let holder = (NAME, id as u64);
         if objects.put(self.model, holder, at) {
             for state in (0..Self::STATES).filter(|state| *state != self.dry) {
-                objects.part(self.model, holder, state, crate::motion::AWAY);
+                objects.part(self.model, holder, state, AWAY);
             }
         }
     }
@@ -237,6 +252,15 @@ struct Job {
     bunch: Option<Bunch>,
 }
 
+/// What he has in his hand.
+#[derive(Clone, Copy, Debug)]
+struct Held {
+    at: Mat4,
+    /// The same for its single leaves, and how far they have risen.
+    leaves: Mat4,
+    risen: f32,
+}
+
 #[derive(Default)]
 pub(super) struct Herbs {
     walks: Vec<Arc<Walk>>,
@@ -254,8 +278,7 @@ pub(super) struct Herbs {
     /// Everybody's head but his own.
     heads: Vec<Vec3>,
     job: Option<Job>,
-    /// What he has in his hand.
-    held: Option<Mat4>,
+    held: Option<Held>,
     aside: Vec3,
     #[cfg(test)]
     missed: Option<f32>,
@@ -458,9 +481,11 @@ impl Herbs {
             self.missed = Some(_missed);
         }
 
+        // A plant stays where it is until his fingers have closed round it.
         let [takes, leaves] = job.course.has;
+        let closed = job.course.there;
         let from = if spot.is_some() {
-            job.course.there
+            closed - CLOSES
         } else {
             takes
         };
@@ -471,35 +496,44 @@ impl Herbs {
         // and a bunch hangs down from it.
         let fist = |key: Key| key.held().thing.rotation;
         let first = fist(meets).conjugate() * there.rotation;
-        let (turn, gives) = match spot {
-            Some(it) if it.out.is_none() => {
-                let laid = Quat::from_rotation_arc(first * Vec3::Z, Vec3::Z) * first;
-                let gives = part(from, takes, job.at);
-                (fist(key) * first.slerp(laid, gives), gives)
+        let hand = Vec3::from(key.moved(by).hand);
+        let held = match spot {
+            Some(_) if job.at < closed => there,
+            Some(it) => {
+                let along = Quat::from_rotation_arc(first * Vec3::Z, Vec3::Z) * first;
+                let laid = if it.out.is_none() { along } else { first };
+                let lies = first.slerp(laid, part(closed, takes, job.at));
+                Rigid {
+                    rotation: fist(key) * lies,
+                    offset: hand,
+                }
             }
-            Some(_) => (fist(key) * first, 1.),
-            None => (there.rotation, 1.),
-        };
-        let held = Rigid {
-            rotation: turn,
-            offset: Vec3::from(key.moved(by).hand),
+            None => Rigid {
+                offset: hand,
+                ..there
+            },
         };
         let hides = job.course.hides(job.at);
         let mut at = placed(frame, held);
         let chest = Vec3::new(0., -0.02, 1.16 + 0.8 * walk.stature);
         let inside = frame.joint(joint::CHEST).point(chest);
-        let to = at.w_axis.truncate().lerp(inside, hides);
-        at.w_axis = to.extend(1.);
-        let mut size = Vec3::splat(1. - 0.7 * hides);
+        at.w_axis = (at.w_axis.truncate().lerp(inside, hides)).extend(1.);
+        at *= Mat4::from_scale(Vec3::splat(1. - 0.7 * hides));
+        let risen = part(closed - CLOSES, closed, job.at);
+        let (mut core, mut leaves) = (at, at);
         if let Some(spot) = spot {
             let [narrow, long] = spot.plant.gathers;
-            size *= spot.size * Vec3::ONE.lerp(Vec3::new(narrow, narrow, long), gives);
             let [out, up] = spot.plant.grip;
-            at *= Mat4::from_scale(size) * Mat4::from_translation(-Vec3::new(0., out, up));
-        } else {
-            at *= Mat4::from_scale(size);
+            let grip = Mat4::from_translation(-Vec3::new(0., out, up));
+            let gathered = Vec3::ONE.lerp(Vec3::new(narrow, narrow, long), risen);
+            core *= Mat4::from_scale(spot.size * gathered) * grip;
+            leaves *= Mat4::from_scale(Vec3::splat(spot.size)) * grip;
         }
-        self.held = Some(at);
+        self.held = Some(Held {
+            at: core,
+            leaves,
+            risen,
+        });
     }
 }
 
@@ -661,16 +695,23 @@ impl System for Herbs {
             let his = job.filter(|it| it.what == What::Pick(i));
             // The wind has nothing of it any more once his hand is there.
             let free = his.map_or(1., |it| {
-                1. - part(it.course.there - 0.3, it.course.there, it.at)
+                let closes = it.course.there - CLOSES;
+                1. - part(closes - CLOSES, closes, it.at)
             });
             if !objects.put(spot.model, holder, spot.grows(pose.wind, free)) {
                 continue;
             }
-            // What he takes is the first part of it, and the rest stays.
-            if let Some(held) = self.held.filter(|_| his.is_some()) {
-                objects.part(spot.model, holder, 0, held);
-            } else if self.bare.contains(&i) {
-                objects.part(spot.model, holder, 0, crate::motion::AWAY);
+            // What he takes is the first part of it, and the second one stays.
+            // Broad leaves are the others.
+            let held = self.held.filter(|_| his.is_some());
+            if held.is_none() && !self.bare.contains(&i) {
+                continue;
+            }
+            let at = held.map_or(AWAY, |it| it.at);
+            objects.part(spot.model, holder, 0, at);
+            for (k, &leaf) in spot.leaves.iter().enumerate() {
+                let at = held.map_or(AWAY, |it| it.leaves * rises(leaf, it.risen));
+                objects.part(spot.model, holder, 2 + k, at);
             }
         }
         let Some(rail) = self.rail else {
@@ -685,7 +726,7 @@ impl System for Herbs {
         }
         let bunch = job.and_then(|it| it.bunch);
         if let (Some(bunch), Some(held)) = (bunch, self.held) {
-            bunch.put(objects, FETCH, held);
+            bunch.put(objects, FETCH, held.at);
         }
     }
 
