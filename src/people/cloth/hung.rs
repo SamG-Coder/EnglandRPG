@@ -41,6 +41,10 @@ const FAR: f32 = 1.0e9;
 const HASTE: f32 = 3.5;
 /// The same as a distance, beside the free movement of the node.
 const STRAY: f32 = 0.3;
+/// His neck stands in the neckline. Cloth so near to the middle of the neck
+/// goes no farther than the second number, and for every metre beyond it may
+/// go so much farther. In metres.
+const NECK: [f32; 3] = [0.13, 0.05, 0.7];
 /// Skin and seams hold the cloth like friction, and a raised arm draws it
 /// along. The pull to the fitted place grows no further from this distance
 /// on: a start in metres and a share of the free movement.
@@ -697,6 +701,16 @@ impl Hung {
         let worn = cloth.weave(p, hang, walk);
         cloth.layers(hang, walk, p.opened, &worn);
         cloth
+    }
+
+    /// However deep he bends, his neck stays in the neckline.
+    pub fn hold_neck(&mut self, walk: &Walk) {
+        let neck = crate::people::under::neck(walk);
+        let [ring, most, more] = NECK;
+        for (i, stray) in self.stray.iter_mut().enumerate() {
+            let beyond = (self.rest.get(i).distance(neck) - ring).max(0.);
+            *stray = stray.min(most + more * beyond);
+        }
     }
 
     /// Lengths, stiffness and support of the threads. Returns the places of

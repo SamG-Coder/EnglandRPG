@@ -461,6 +461,53 @@ fn an_arm_stays_in_its_sleeve_from_one_slow_picture_to_the_next() {
     assert!(furthest < 0.045, "{furthest} m beside the arm");
 }
 
+/// How far a collar slips when he throws himself down and to one side.
+fn slips(held: bool) -> f32 {
+    let walk = crate::people::tests::level(0.);
+    let collar = Tube {
+        centre: crate::people::under::neck(&walk) - 0.09 * Vec3::Z,
+        axis: Vec3::Z,
+        radius: 0.10,
+        body: 0.06,
+        height: 0.10,
+        travel: 0.03,
+        kind: 0.,
+        sleeve: false,
+    };
+    let mut p = collar.pattern();
+    for n in &mut p.nodes {
+        // Its upper edge is as free as the rest.
+        n.travel = collar.travel;
+    }
+    let mut sim = Simulation::new(Arc::new(walk), Quat::IDENTITY);
+    sim.add(&p, Region::Lower, &mut vec![]);
+    if held {
+        sim.hold_necks();
+    }
+    let mut most = 0f32;
+    for i in 0..90 {
+        let t = i as f32 / 60.;
+        let side = Quat::from_rotation_y(0.5 * (9. * t).sin());
+        let down = Quat::from_rotation_x(1.4 * (6. * t).sin().abs());
+        let bent = Rigid::about(Vec3::new(0., 0., 0.95), side * down);
+        let mut frame = standing(t, Vec3::ZERO);
+        frame.joints = [bent; JOINTS];
+        let moved = sim.pose(&frame, Sample::default());
+        for (c, n) in moved.iter().zip(&p.nodes) {
+            most = most.max(point(c).distance(bent.point(n.point)));
+        }
+    }
+    most
+}
+
+#[test]
+fn a_neckline_stays_round_his_neck() {
+    let [free, held] = [false, true].map(slips);
+    println!("{free:.3} m, held {held:.3} m");
+    assert!(free > 0.08, "nothing pulls at it, {free} m");
+    assert!(held < NECK[1] + 0.012, "slipped {held} m");
+}
+
 #[test]
 fn a_sleeve_bends_with_a_broken_arm() {
     let (mut sim, p) = dress(&sleeve());
