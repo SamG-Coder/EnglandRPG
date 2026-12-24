@@ -75,6 +75,8 @@ const BEYOND: f32 = 0.2;
 /// the bare arm, and the mantle can lag so far behind an arm that lifts it, in
 /// metres.
 const MANTLE: [f32; 2] = [0.034, 0.35];
+/// A mantle that hangs less freely than this, in metres, lies under a hood.
+const HOODED: f32 = 0.015;
 /// From the wrist to the finger tips, as a share of the way to the palm.
 const FINGERS: f32 = 2.3;
 /// Speed that remains along a surface that the cloth touches.
@@ -973,8 +975,12 @@ impl Hung {
             .collect();
         for &i in &trunk {
             let p = rest(i);
-            let free = (fitted.iter().zip(hang.covers))
-                .all(|(arm, covered)| covered || arm.iter().all(|r| r.clear(p) > 0.018));
+            // Close to the neck a hood hides the mantle and holds it down.
+            let swings = self.spring[i as usize] < GRAVITY / HOODED;
+            let free = (fitted.iter().zip(hang.covers)).all(|(arm, covered)| match covered {
+                true => swings,
+                false => arm.iter().all(|r| r.clear(p) > 0.018),
+            });
             self.guard[i as usize] = f32::from(free);
         }
         self.trunk = grid
@@ -1583,7 +1589,7 @@ impl Hung {
                 let radius =
                     Lane::all(r.radius[0]) + Lane::all(r.radius[1] - r.radius[0]) * along.min(one);
                 let [lining, lag] = MANTLE.map(Lane::all);
-                // A hood lies close over the mantle at the shoulder.
+                // The padding of a sleeve is thin at the shoulder.
                 let lining = if k % 3 == 0 { lining * along } else { lining };
                 let (radius, far, behind) = if covered {
                     (radius + lining, Lane::all(FAR), lag)

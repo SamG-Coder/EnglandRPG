@@ -2,6 +2,7 @@
 local bake."""
 
 import unittest
+from types import SimpleNamespace
 
 import numpy as np
 from mesh import unit
@@ -81,6 +82,17 @@ class Rank(unittest.TestCase):
         middle = rise[np.hypot(p[:, 0], p[:, 2] - 1300.0) < 3.0]
         self.assertGreater(middle.min(), 6.5)
         self.assertLess(rise[np.abs(p[:, 0]) > 45.0].max(), 0.2)
+
+    def test_a_hood_over_a_mantle_leaves_the_left_sleeve_alone(self):
+        turn, z = (k.ravel() for k in np.meshgrid(np.linspace(-np.pi, np.pi, 128), np.linspace(900.0, 1500.0, 61)))
+        point = lambda r: np.column_stack((r * np.sin(turn), hood.NECK - r * np.cos(turn), z))
+        both = np.concatenate((point(120.0), point(200.0)))
+        coat = SimpleNamespace(points=both, sleeve=np.arange(len(both)) >= len(turn))
+        _, nodes = hood.net(coat, True)
+        left = coat.points[nodes][..., 0] > 1.0
+        self.assertFalse(coat.sleeve[nodes][left].any())
+        self.assertTrue(coat.sleeve[nodes][~left].any())
+        self.assertTrue(coat.sleeve[hood.net(coat)[1]].all())
 
     def test_every_hair_of_the_fur_stands_on_its_own_root(self):
         patch = Patch()

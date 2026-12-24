@@ -212,7 +212,8 @@ def noble(folder, items, man, bare, legs, wear):
         over = hood.buttoned(coat, studs)
         if fine:
             over = hood.over(over, fine.outside())
-        items.append(hood.noble(folder, over, bare, motion, man.h, hose.SCARLET, hose.AZURE, wool))
+        dyes = hose.SCARLET, hose.AZURE
+        items.append(hood.noble(folder, over, bare, motion, man.h, *dyes, wool, fine is not None))
     if fine:
         items.append(fine.write(folder, wool))
 

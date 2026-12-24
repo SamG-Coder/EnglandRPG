@@ -579,10 +579,14 @@ def ramp_round(t):
     return 1.0 - (1.0 - t) ** 2
 
 
-def net(motion):
+def net(motion, mantled=False):
     """Nodes of the cote at even angles round the neck and even heights, from
-    the edge of its neck down. Above that edge the highest ones repeat."""
+    the edge of its neck down. Above that edge the highest ones repeat.
+
+    A mantle on his left shoulder follows the chest. A hood that lies on it has
+    to do the same, and leaves the left sleeve alone."""
     x, y, z = (motion.points - [0.0, NECK, 0.0]).T
+    use = ~(motion.sleeve & (x > 0.0)) if mantled else np.ones(len(x), bool)
     angle, far = np.arctan2(x, -y), np.hypot(x, y)
     turns = np.linspace(-np.pi, np.pi, ROUND + 1)[:-1]
     levels = np.arange(z.max(), z.max() - DOWN, -STEP)
@@ -591,18 +595,18 @@ def net(motion):
         aside = np.abs(np.angle(np.exp(1j * (angle - a)))) * far
         for i in range(len(levels))[::-1]:
             off = np.hypot(aside, z - levels[i])
-            near = np.flatnonzero(off < 0.6 * STEP)
+            near = np.flatnonzero((off < 0.6 * STEP) & use)
             # The outermost cloth there, not the ribs behind a sleeve.
             result[i, j] = near[np.argmax(far[near] - off[near])] if len(near) else result[i + 1, j]
     return levels, np.column_stack((result, result[:, 0]))
 
 
-def riding(parts, motion):
+def riding(parts, motion, mantled=False):
     """Every point follows the net of the cote below it.
 
     The nearest place on the cote would jump from one side of the neck to the
     other, and the hood would tear there. Angle and height never jump."""
-    levels, nodes = net(motion)
+    levels, nodes = net(motion, mantled)
     for layer, v, t in parts:
         x, y, z = (v[:, :3] * 1000.0 - [0.0, NECK, 0.0]).T
         across = (np.arctan2(x, -y) / (2.0 * np.pi) + 0.5) * ROUND
@@ -633,9 +637,9 @@ def buttoned(coat, studs):
     return p + (STUD * np.exp(-((away / 17.0) ** 2)))[:, None] * n, n
 
 
-def noble(folder, over, skin, motion, h, tint, lining, swatch):
+def noble(folder, over, skin, motion, h, tint, lining, swatch, mantled):
     """A hood of fine wool with a lining of another colour and leaves cut along
-    the edge of its cape."""
+    the edge of its cape. It can lie over a mantle."""
     under = Under(over, skin)
     cut = Cut(hem=under.girth + ROOM)
     for seed in SEEDS:
@@ -653,7 +657,8 @@ def noble(folder, over, skin, motion, h, tint, lining, swatch):
             yield from Side(surface, name, np.array(tint), 100 * seed + 10 * k, np.array(lining), True).draw()
         yield from tube(tail, chart, np.array(tint), seed)
 
-    item = write_item(folder, "hood", "dagged-hood", riding(marks.marked(parts(), marks.tended(marks.hood, 0.3), h), motion))
+    worn = marks.marked(parts(), marks.tended(marks.hood, 0.3), h)
+    item = write_item(folder, "hood", "dagged-hood", riding(worn, motion, mantled))
     motion.write(folder / "dagged-hood.cloth", item["vertices"], cloth=WADMAL, slit=0.0, rides=True)
     return dict(item, fabric="wool", swatch=swatch)
 
