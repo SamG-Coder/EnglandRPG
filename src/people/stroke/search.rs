@@ -107,6 +107,85 @@ fn arm(walk: &Walk, frame: &Frame, i: usize, missed: f32) -> Arm {
     }
 }
 
+/// The easiest way to have the right hand in the place of this key: how it
+/// lies there and where the elbow is. The more `strict`, the nearer the hand
+/// stays to how the key has it. Prints the key and how the arms are bent.
+pub(crate) fn ease(
+    name: &str,
+    wish: Key,
+    strict: f32,
+    pose: impl Fn(Key, &Walk, &mut Frame) -> f32,
+) {
+    let men = TALL.map(|h| (level(h), level(h).sample(0.4)));
+    let v = Vec3::from_array;
+    let off = |a: [f32; 3], b: [f32; 3], unit: f32| {
+        (strict * v(a).angle_between(v(b)).to_degrees() / unit).powi(2)
+    };
+    let sum = |key: Key| {
+        let harm = men.iter().map(|(walk, stands)| {
+            let mut frame = stands.clone();
+            let missed = pose(key, walk, &mut frame);
+            let [bend, roll, elbow] = bends(walk, &frame, 0);
+            let arm = &frame.joints[joint::limb(0) + joint::ARM];
+            let [shoulder, joint, _] = walk.right_arm();
+            let upper = (arm.point(joint) - arm.point(shoulder)).normalize();
+            // An arm that hangs is at rest.
+            let lifted = upper.angle_between(Vec3::NEG_Z).to_degrees();
+            self::arm(walk, &frame, 0, missed).harm
+                + (bend / 22.).powi(2)
+                + (roll / 60.).powi(2)
+                + ((elbow - 75.) / 70.).powi(2)
+                + (lifted / 80.).powi(2)
+        });
+        harm.sum::<f32>() / men.len() as f32
+            + off(key.along, wish.along, 22.)
+            + off(key.palm, wish.palm, 45.)
+    };
+    let mut seed = 5u32;
+    let mut random = || {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        (seed >> 8) as f32 / (1 << 23) as f32 - 1.
+    };
+    let mut best = (f32::MAX, wish);
+    for step in 0..14_000 {
+        let size = if step < 6_000 {
+            1.4
+        } else {
+            1.2 * (1. - (step - 6_000) as f32 / 8_000.).powi(2) + 0.01
+        };
+        let from = if step < 6_000 { wish } else { best.1 };
+        let mut near = |v: [f32; 3]| -> [f32; 3] {
+            let v = v.map(|x| x + size * random());
+            Vec3::from_array(v).normalize_or(Vec3::Z).into()
+        };
+        let key = Key {
+            along: near(from.along),
+            palm: near(from.palm),
+            elbow: near(from.elbow),
+            ..from
+        };
+        let now = sum(key);
+        if now < best.0 {
+            best = (now, key);
+        }
+    }
+    let (worth, key) = best;
+    // The palm as it is, square to the thing.
+    let palm = key.held().thing.rotation * Vec3::Y;
+    print!(
+        "{name:>8} {worth:.2}: along {:.3?}, palm {:.3?}",
+        key.along,
+        palm.to_array()
+    );
+    println!(", elbow {:.3?}", key.elbow);
+    for (walk, stands) in &men {
+        let mut frame = stands.clone();
+        let missed = pose(key, walk, &mut frame);
+        let bends = bends(walk, &frame, 0);
+        println!("          {bends:.0?} misses {:.0} mm", 1e3 * missed);
+    }
+}
+
 const FEW: usize = 6;
 
 impl Wish<'_> {

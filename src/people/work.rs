@@ -26,6 +26,8 @@ pub(crate) enum Grip {
     Open,
     /// Straight, with the palm on the other one.
     Flat,
+    /// Half closed round as much as fits into it, such as berries.
+    Full,
 }
 
 /// What one hand does. Places and directions are those of the world.
@@ -55,10 +57,10 @@ pub(crate) struct Trunk {
     pub shift: Vec2,
 }
 
-/// The fingers over the far edge of a rail 85 mm thick, an open hand, and a
-/// straight one, in the terms of `digits::all`. Those on the rail were fitted
-/// to the skin of two men, so that every finger touches the wood and none
-/// sinks in.
+/// The fingers over the far edge of a rail 85 mm thick, an open hand, a full
+/// one, and a straight one, in the terms of `digits::all`. Those on the rail
+/// were fitted to the skin of two men, so that every finger touches the wood
+/// and none sinks in.
 const RAIL: [[f32; 6]; 5] = [
     [0.354, 0.397, 0.177, 0., 0., 0.],
     [0.441, 0.397, 0.327, 0., 0., 0.],
@@ -72,6 +74,13 @@ const OPEN: [[f32; 6]; 5] = [
     [0.02, 0.08, 0.05, 0., 0., 0.],
     [-0.03, 0.06, 0.05, 0., 0., 0.],
     [-0.15, -0.05, 0.05, 0., 0., 0.],
+];
+const FULL: [[f32; 6]; 5] = [
+    [0.10, 0.50, 0.25, 0., 0., 0.],
+    [0.12, 0.52, 0.25, 0., 0., 0.],
+    [0.12, 0.50, 0.25, 0., 0., 0.],
+    [0.06, 0.48, 0.25, 0., 0., 0.],
+    [0.05, 0.25, 0.30, 0., 0., 0.],
 ];
 const FLAT: [[f32; 6]; 5] = [
     [-0.12, -0.10, -0.05, 0., 0., 0.],
@@ -95,7 +104,6 @@ const TURNS: [f32; 3] = [0.2, 0.4, 0.4];
 /// Neck and head rise again by these shares of the bend, up to so much.
 const UPRIGHT: [[f32; 2]; 2] = [[0.5, 0.4], [0.4, 0.3]];
 /// The deepest stoop that he has.
-#[cfg(test)]
 pub(crate) const DEEPEST: f32 = 1.35;
 /// How much of its length an arm is easy with.
 const EASY: f32 = 0.955;
@@ -125,6 +133,7 @@ impl Grip {
             }
             Self::Open => OPEN,
             Self::Flat => FLAT,
+            Self::Full => FULL,
         };
         digits::all(table, hand, h)
     }
@@ -254,6 +263,24 @@ impl Walk {
             }
             missed
         })
+    }
+
+    /// Where a hand can lean on his thigh just above the knee, and which way up
+    /// is there. In the world, and the right leg comes first.
+    pub(crate) fn knee(&self, frame: &Frame, i: usize) -> [Vec3; 2] {
+        /// So far above the knee, and above the bone.
+        const ABOVE: [f32; 2] = [0.06, 0.075];
+        let (leg, thigh) = (
+            Leg::new(side(i), self.stature),
+            frame.joint(limb(i) + THIGH),
+        );
+        let [hip, knee] = [leg.hip, leg.knee].map(|p| thigh.point(p));
+        let down = (knee - hip).normalize();
+        let ahead = frame.facing.unwrap_or(Quat::IDENTITY) * Vec3::NEG_Y;
+        let up = (Vec3::Z + 0.5 * ahead)
+            .reject_from_normalized(down)
+            .normalize();
+        [knee - ABOVE[0] * down + ABOVE[1] * up, up]
     }
 
     /// Pelvis, waist and chest in a stoop. Of the latter two `start` has the
