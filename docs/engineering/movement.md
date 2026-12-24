@@ -54,6 +54,8 @@ Four rules hold now. His hips fall no faster than anything falls, and his legs p
 
 With keys pressed at random there were three to four knocks of more than 30 m/s² in every second. Now there is none. For that a standing boot gives way when he changes his mind: by more than a centimetre for about a fifth of a second in every minute. The farthest in 192 such walks was 9 cm, at a run.
 
+In a run nothing carries him for about a tenth of a second in every stride. That fall was counted twice, once in the stride and once more by the legs that have to catch him. At 4 m/s his knees gave up to 7 cm more when he landed, and now and then he fell over from nothing but running. Now they give 1 cm, and in 200 walks with random keys nobody falls.
+
 On guard he can step to any side. At a run he cannot: as long as his weight still carries him faster than 1.5 m/s, his hips do not face farther across his way than his legs can follow (C).
 
 ## Going to a seat, sitting down and getting up
@@ -76,6 +78,7 @@ On the stool his knees are bent by 91°. [Twelve young adults](https://www.front
 
 - `people::locomotion::tests::turns` turns him by several angles and checks the order of head, hips and feet, the number of steps and the time.
 - `people::locomotion::tests::hips` walks and runs at seven speeds and with keys pressed at random. It measures how hard his hips fall and are pushed, and how far a boot slips.
+- `combat::tests::peace::combat_a_run_is_no_fall` and `combat_roaming_at_peace_fells_nobody` run him across level ground and up banks. Nobody goes down.
 - `viewer::bout::tests::peace::combat_a_quick_turn_costs_him_neither_his_sword_nor_his_feet` turns and strikes in eight ways.
 - `viewer::living::rest::tests::he_does_not_stand_about_before_he_sits_down` sends him to a stool from four sides.
 - The code is in `src/people/locomotion.rs` (what turns when), `src/people/locomotion/contacts.rs` (the steps), `src/viewer/player.rs` (his way to a place) and `src/people/rest.rs` (the seat).

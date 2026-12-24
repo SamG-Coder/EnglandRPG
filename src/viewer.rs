@@ -26,10 +26,11 @@ mod neighbours;
 mod pacing;
 mod pacing_review;
 mod pause;
+pub(crate) mod place;
 mod player;
 mod player_review;
 pub(crate) mod preferences;
-mod priority;
+pub(crate) mod priority;
 mod review;
 mod understudy;
 mod village_review;
@@ -221,7 +222,12 @@ fn look(r: &mut Renderer, dx: f32, dy: f32) {
     }
 }
 impl Live {
-    fn create(el: &ActiveEventLoop, o: &Options, source: Scene) -> Result<Self> {
+    fn create(
+        el: &ActiveEventLoop,
+        o: &Options,
+        source: Scene,
+        given: Option<Window>,
+    ) -> Result<Self> {
         let scene = &source;
         let interactive = o.smoke == 0;
         let pacing = Pacing::new(o);
@@ -234,13 +240,21 @@ impl Live {
         };
         // No blank window eating clicks while the geometry and DLSS load.
         // Show it from resumed once the live event handler owns the scene.
-        let window = el.create_window(
-            Window::default_attributes()
-                .with_title("EnglandRPG")
-                .with_visible(false)
-                .with_fullscreen(video.fullscreen.then_some(Fullscreen::Borderless(None)))
-                .with_active(interactive && !pacing.reviewing())
-                .with_inner_size(initial),
+        let mut look = Window::default_attributes()
+            .with_title("EnglandRPG")
+            .with_inner_size(initial);
+        if interactive && !pacing.reviewing() && o.restore_display {
+            look = place::open(look, el);
+        }
+        let window = given.map_or_else(
+            || {
+                el.create_window(
+                    look.with_visible(false)
+                        .with_fullscreen(video.fullscreen.then_some(Fullscreen::Borderless(None)))
+                        .with_active(interactive && !pacing.reviewing()),
+                )
+            },
+            Ok,
         )?;
         crate::load_mark("window");
         let g = Gpu::new(Some(&window), o.validate, &o.adapter)?;
@@ -1167,16 +1181,18 @@ impl Live {
     }
 }
 
-struct App {
+pub(crate) struct App {
     live: Option<Live>,
     o: Options,
     scene: Option<Scene>,
-    err: Option<anyhow::Error>,
+    pub err: Option<anyhow::Error>,
+    /// The window of the start menu, if he comes from there.
+    window: Option<Window>,
 }
 impl ApplicationHandler for App {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if let Some(scene) = self.scene.take() {
-            match Live::create(el, &self.o, scene) {
+            match Live::create(el, &self.o, scene, self.window.take()) {
                 Ok(mut live) if self.o.smoke > 0 => {
                     self.err = live.run_smoke(&self.o).err();
                     el.exit();
@@ -1375,20 +1391,36 @@ impl ApplicationHandler for App {
                 l.pacing.review = None;
             }
             let saved = l.living.as_ref().map_or(Ok(()), |living| living.save());
+            if self.o.restore_display
+                && self.o.smoke == 0
+                && let Err(reason) = place::keep(&l.window)
+            {
+                eprintln!("{reason:#}");
+            }
+            if l.pause.to_title && saved.is_ok() {
+                // The menu lies over the game before that is gone.
+                crate::title::again();
+            }
             if let Err(error) = l.finish_live().and(saved) {
                 self.err.get_or_insert(error);
             }
         }
     }
 }
+impl App {
+    pub fn new(o: Options, scene: Scene, window: Option<Window>) -> Self {
+        Self {
+            live: None,
+            o,
+            scene: Some(scene),
+            err: None,
+            window,
+        }
+    }
+}
 pub fn run(o: Options, scene: Scene) -> Result<()> {
     priority::goes_first();
-    let mut app = App {
-        live: None,
-        o,
-        scene: Some(scene),
-        err: None,
-    };
+    let mut app = App::new(o, scene, None);
     let mut builder = EventLoop::builder();
     #[cfg(streamline)]
     crate::nvidia::presentation::listen(&mut builder);

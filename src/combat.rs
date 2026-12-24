@@ -436,7 +436,7 @@ impl Fighter {
             };
             None
         } else if self.bare {
-            self.support.apply(&self.walk, frame);
+            self.support.apply(&self.walk, frame, dt);
             if let Some(hold) = self.hold {
                 self.walk.carry(frame, hold);
             }
@@ -444,7 +444,7 @@ impl Fighter {
             self.show(frame, 0..2);
             None
         } else {
-            self.support.apply(&self.walk, frame);
+            self.support.apply(&self.walk, frame, dt);
             let gird = self.gird.as_ref();
             walking = gird
                 .filter(|g| g.share().min(settled) < 1.)

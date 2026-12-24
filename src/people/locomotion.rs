@@ -89,12 +89,13 @@ const STOPS: f32 = 5.;
 /// it.
 const SETTLES: f32 = 0.24;
 
-/// How far his hips can face away from where he goes this fast. His legs take
-/// him across them at `ACROSS` m/s and no faster.
+/// How far his hips can face away from where he goes this fast. He walks
+/// backwards as fast as he steps in a fight. At a run his legs take him
+/// across his hips at `ACROSS` m/s and no faster.
 fn across(speed: f32) -> f32 {
     const ACROSS: f32 = 1.5;
-    let any = 1. - ramp(0.87 * ACROSS, ACROSS, speed);
-    (ACROSS / speed.max(ACROSS)).asin() * (1. + any)
+    let runs = ramp(1.6, 2.4, speed);
+    PI + ((ACROSS / speed.max(ACROSS)).asin() - PI) * runs
 }
 
 fn wrap(angle: f32) -> f32 {
@@ -358,7 +359,13 @@ impl Body {
         let still = 1. - ramp(0.1, 0.7, speed);
         // On guard he steps to any side. Yet a run that he has not stopped
         // takes his hips along, or his legs could not follow.
-        let faces = (self.bearing).map(|way| if free { way } else { within(way, across(speed)) });
+        let faces = (self.bearing).map(|way| {
+            if free {
+                way
+            } else {
+                within(way, across(speed))
+            }
+        });
         let Some(target) = faces.or(own) else {
             self.turn -= (self.turn * gain(dt, 16.)).clamp(-most, most);
             self.gait.round = 0.;
@@ -402,7 +409,11 @@ impl Body {
         // Walking freely he swings a little past and comes back. On guard he
         // never turns away from where he wants to face.
         let by = self.turn * dt;
-        let by = if free { by } else { by.clamp(delta.min(0.), delta.max(0.)) };
+        let by = if free {
+            by
+        } else {
+            by.clamp(delta.min(0.), delta.max(0.))
+        };
         self.yaw = wrap(self.yaw + by);
     }
 

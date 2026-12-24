@@ -477,12 +477,16 @@ impl Foot {
         xy.x = s * lateral.clamp(previous - change, previous + change);
         let [before, after] = [pace.either(0.50, 0.36 + farther), pace.either(0.80, 0.54)];
         xy.y = xy.y.clamp(-before, after);
-        // The body goes on until then.
+        // The body goes on until then, up or down with the ground.
         let left = (1. - t) * dt / beat;
         let goes = left * travel.axis.rotate(velocity);
-        let spot = Vec2::new(s * (s * goal.x).clamp(lands, 0.25), goal.y.clamp(-before, after));
+        let climbs = ground(travel.centre + goes) - ground(travel.centre);
+        let spot = Vec2::new(
+            s * (s * goal.x).clamp(lands, 0.25),
+            goal.y.clamp(-before, after),
+        );
         let mut spot = Patch::at(travel.world(spot) + goes, travel.yaw + there, ground);
-        spot.centre -= goes.extend(0.);
+        spot.centre -= goes.extend(climbs);
         self.lands = Some((spot, left));
         let heading = travel.yaw + bearing;
         // A wall can stop the body in one tick. Limit shoe speed as well.

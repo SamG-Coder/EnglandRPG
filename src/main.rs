@@ -1,3 +1,6 @@
+// Nobody who opens the game wants a console beside it.
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+
 mod accel;
 mod beasts;
 mod bread;
@@ -28,6 +31,7 @@ mod site;
 mod sound;
 #[cfg(test)]
 mod textile_test;
+mod title;
 mod tour;
 mod tree;
 #[cfg(test)]
@@ -943,6 +947,7 @@ fn launch_args(dir: &std::path::Path) -> Vec<String> {
 /// Optional cumulative startup timings include the scene read and the
 /// first presented frame. Replay setup_ms covers only renderer creation.
 fn load_mark(stage: impl std::fmt::Display) {
+    title::mark(&stage);
     static START: std::sync::OnceLock<Option<Instant>> = std::sync::OnceLock::new();
     if let Some(t) =
         START.get_or_init(|| env::var_os("ENGLANDRPG_LOAD_TIMINGS").map(|_| Instant::now()))
@@ -954,64 +959,50 @@ fn load_mark(stage: impl std::fmt::Display) {
     }
 }
 
-fn main() -> Result<()> {
-    load_mark("entry");
-    let mut args: Vec<_> = env::args().skip(1).collect();
-    // Without a size on the line the display is as he saved it.
-    let restore_display = !(args.iter()).any(|arg| matches!(arg.as_str(), "--width" | "--height"));
-    if args.first().is_some_and(|arg| arg == "--showroom") {
-        let mut room = [
-            "fixtures/arms/showroom.json",
-            "--view",
-            "--third-person",
-            "--width",
-            "1600",
-            "--height",
-            "900",
-            "--depth",
-            "8",
-            "--nee",
-            "2",
-            "--bounce-nee",
-            "1",
-            "--exposure",
-            "0.64",
-            "--filmic",
-        ]
-        .map(str::to_owned)
-        .to_vec();
-        room.extend(args.into_iter().skip(1));
-        args = room;
-    } else if args.is_empty()
-        || args
-            .first()
-            .is_some_and(|a| a == "--play" || a == "--village")
-    {
-        let exe = env::current_exe()?;
-        let dir = exe.parent().context("missing executable folder")?;
-        let mut play = village_args(dir);
-        if args.first().is_some_and(|a| a == "--play") || (args.is_empty() && play.is_empty()) {
-            play = launch_args(dir);
+fn main() {
+    let args: Vec<_> = env::args().skip(1).collect();
+    let alone = args.is_empty();
+    match play(args) {
+        Ok(()) => {}
+        Err(reason) => {
+            eprintln!("Error: {reason:?}");
+            #[cfg(windows)]
+            if alone {
+                title::screen::tell(&format!("{reason:#}"));
+            }
+            std::process::exit(1);
         }
-        ensure!(
-            !play.is_empty(),
-            "No prepared scenes beside the executable. Run tools/prepare.ps1 in the project folder."
-        );
-        play.extend(args.into_iter().skip(1));
-        args = play;
     }
-    if args.is_empty() || args.iter().any(|a| a == "--help") {
-        println!("{HELP}");
-        return Ok(());
-    }
-    if let [scene, action, directory] = args.as_slice()
-        && action == "--mesh-merge"
-    {
-        return Scene::pack_mesh(scene.as_ref(), directory.as_ref());
-    }
-    let mut o = Options::parse(args.into_iter())?;
-    o.restore_display = restore_display && o.smoke == 0 && o.review_live.is_none();
-    load_mark("options");
+}
+
+/// The room with the physics of the fight.
+fn showroom(args: Vec<String>) -> Vec<String> {
+    let mut room = [
+        "fixtures/arms/showroom.json",
+        "--view",
+        "--third-person",
+        "--width",
+        "1600",
+        "--height",
+        "900",
+        "--depth",
+        "8",
+        "--nee",
+        "2",
+        "--bounce-nee",
+        "1",
+        "--exposure",
+        "0.64",
+        "--filmic",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    room.extend(args.into_iter().skip(1));
+    room
+}
+
+/// Everything that a picture of this place needs from the disk.
+fn read_scene(o: &Options) -> Result<Scene> {
     let beasts = o.cast.iter().flat_map(|cast| &cast.beasts);
     let beasts: Vec<_> = beasts.map(|it| it.body.as_path()).collect();
     let mut scene = Scene::load_with_stable(
@@ -1045,6 +1036,54 @@ fn main() -> Result<()> {
         let saved = scene.fold_maps()?;
         load_mark(format_args!("maps folded, {} MiB less", saved >> 18));
     }
+    Ok(scene)
+}
+
+fn play(mut args: Vec<String>) -> Result<()> {
+    load_mark("entry");
+    if args.is_empty()
+        && let Some(play) = title::Play::read()?
+    {
+        title::run(play)?;
+        ensure!(gpu::validation_errors() == 0, "Vulkan reported errors");
+        return Ok(());
+    }
+    // Without a size on the line the display is as he saved it.
+    let restore_display = !(args.iter()).any(|arg| matches!(arg.as_str(), "--width" | "--height"));
+    if args.first().is_some_and(|arg| arg == "--showroom") {
+        args = showroom(args);
+    } else if args.is_empty()
+        || args
+            .first()
+            .is_some_and(|a| a == "--play" || a == "--village")
+    {
+        let exe = env::current_exe()?;
+        let dir = exe.parent().context("missing executable folder")?;
+        let mut play = village_args(dir);
+        if args.first().is_some_and(|a| a == "--play") || (args.is_empty() && play.is_empty()) {
+            play = launch_args(dir);
+        }
+        ensure!(
+            !play.is_empty(),
+            "No prepared scenes beside the executable. Run tools/prepare.ps1 in the project folder."
+        );
+        play.extend(args.into_iter().skip(1));
+        args = play;
+    }
+    if args.is_empty() || args.iter().any(|a| a == "--help") {
+        println!("{HELP}");
+        return Ok(());
+    }
+    if let [scene, action, directory] = args.as_slice()
+        && action == "--mesh-merge"
+    {
+        Scene::pack_mesh(scene.as_ref(), directory.as_ref())?;
+        return Ok(());
+    }
+    let mut o = Options::parse(args.into_iter())?;
+    o.restore_display = restore_display && o.smoke == 0 && o.review_live.is_none();
+    load_mark("options");
+    let scene = read_scene(&o)?;
     if let Some(dir) = &o.sequence.output {
         replay::run(&o, scene, dir)?;
     } else if let Some(stem) = o.output.clone() {

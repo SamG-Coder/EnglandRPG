@@ -259,6 +259,23 @@ Open **Esc → Options → Audio** to adjust **Master volume**, **Rain** and **F
 
 Use `.\Rain.cmd --mute` for a silent session. The game also continues silently if it cannot open the default audio output at startup. The [listening route](engineering/holding/sound.md) records 48 kHz stereo WAV from the same mixer without opening a device.
 
+### Start menu
+
+`EnglandRPG.exe` opened without arguments shows a start menu if a file `play.json` lies beside it: Continue, New Game, Load Game, Settings and Quit. The menu is painted without the graphics card and is there at once. The village then loads in the same window. **Esc → Main menu** saves the village and goes back. The settings are the ones of the pause menu, and **Settings → Dev → Demo scenes** starts the scenes that `play.json` lists.
+
+New games are saved as `saves/001.json` and so on beside the settings and never replace another one. The older `parish.json` stays where it is and is in the list too. The window is maximised at first and later opens as it was left, which `window.json` keeps.
+
+```json
+{
+  "folder": "game",
+  "env": { "ENGLANDRPG_DLSS_DIR": "..." },
+  "village": ["village.json", "--view", "--live", "cast.json"],
+  "demos": [{ "name": "Village in the rain", "about": "In a downpour", "args": ["village.json", "--view", "--weather", "downpour"] }]
+}
+```
+
+`folder` is where the game runs, counted from `play.json`, `env` holds variables that are set for it, and `village` and the `args` of the demos are ordinary command lines. Without `play.json` the program starts the prepared village as before.
+
 ## Lighting studio
 
 The studio uses the same renderer as the village. The stone inside the hearth sees the flames directly. The plaster behind the hood only receives firelight after a bounce. Try the two light switches separately, then move the vessel across the light and shake the camera.

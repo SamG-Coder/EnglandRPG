@@ -55,7 +55,7 @@ pub use work::{DOUGH, Job, REAPERS, Shut, Wage};
 pub use yard::{is_yard, ties};
 
 use anyhow::{Context, Result, ensure};
-use money::Purse;
+pub use money::Purse;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},

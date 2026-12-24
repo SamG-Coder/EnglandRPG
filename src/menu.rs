@@ -13,7 +13,7 @@ pub use pack::{ROWS as PACK_ROWS, Row as PackRow, Shelf, Stock, View as PackView
 mod art;
 #[cfg(test)]
 mod tests;
-pub use art::raster;
+pub use art::{Line, TitlePage, View, raster};
 #[cfg(test)]
 pub use {art::width, keys::named};
 
@@ -84,6 +84,8 @@ pub enum Action {
     Resume,
     Back,
     Quit,
+    /// Leaves the game for the start menu.
+    Title,
     Open(Page),
     WindowMode,
     Resolution([u32; 2]),
@@ -126,6 +128,8 @@ pub struct SceneState {
     pub village: bool,
     /// The village goes on by the clock and he lives there.
     pub living: bool,
+    /// The start menu waits behind the game.
+    pub titled: bool,
     pub audio: bool,
     pub studio: bool,
     pub running: bool,
@@ -461,6 +465,8 @@ impl Panel {
         };
         match self.page {
             Page::Pause => {
+                // One more line has to fit above the rule.
+                let high = if state.titled { 58 } else { 65 };
                 let mut y = 164;
                 for (action, name) in [
                     (Resume, "Resume"),
@@ -468,10 +474,12 @@ impl Panel {
                     (Open(Page::Keys), "Keys"),
                     (Open(Page::Viewpoints), "Viewpoints"),
                     (Open(Page::Scene), "Scene controls"),
+                    (Title, "Main menu"),
                     (Open(Page::Quit), "Quit to desktop"),
                 ] {
                     let there = match action {
                         Open(Page::Keys) => state.living,
+                        Title => state.titled,
                         Open(Page::Viewpoints) => state.visits != 0,
                         _ => true,
                     };
@@ -481,8 +489,8 @@ impl Panel {
                     if action == Open(Page::Quit) {
                         y += 24;
                     }
-                    out.push(Button::new(action, Rect(10, y, 480, 65), name, Link));
-                    y += 69;
+                    out.push(Button::new(action, Rect(10, y, 480, high), name, Link));
+                    y += high + 4;
                 }
             }
             Page::Options => {

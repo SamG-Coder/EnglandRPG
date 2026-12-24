@@ -31,9 +31,8 @@ const BARS: f32 = 0.56;
 const GATE: f32 = 2.4;
 const AJAR: f32 = 0.36;
 const PACE: f32 = 0.75;
-/// Whoever is sent faster than this has no time to shut a gate behind him. So
-/// fast he goes to it and round a leaf, and with that in his hand.
-const HURRIES: f32 = 1.7;
+/// Who has no time to lose does not shut a gate behind him. So fast he goes to
+/// it and round a leaf, and with that in his hand.
 const HASTE: [f32; 2] = [2., 1.4];
 /// The most that a leaf turns in a second, as a share of its whole turn.
 const TURNS: f32 = 0.8;
@@ -99,7 +98,7 @@ impl Villager {
     }
 
     fn hurries(&self) -> bool {
-        self.errand.is_some_and(|errand| errand.pace > HURRIES)
+        (self.errand).is_some_and(|errand| errand.pace > crate::ways::HURRIES)
     }
 }
 

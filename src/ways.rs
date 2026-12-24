@@ -62,6 +62,8 @@ const GAIN: f32 = 0.3;
 const PATIENCE: f32 = 1.5;
 /// Nobody goes round others by more than this.
 const STRAY: f32 = 3.;
+/// Whoever goes faster than this, in metres a second, has no time to lose.
+pub const HURRIES: f32 = 1.7;
 
 pub struct Ways {
     lo: Vec2,
@@ -610,6 +612,10 @@ impl Course {
         } else {
             self.place()[1]
         }
+    }
+
+    pub fn hurries(&self) -> bool {
+        self.pace > HURRIES
     }
 
     /// Where the way is so many metres further on.

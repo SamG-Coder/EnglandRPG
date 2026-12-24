@@ -4,6 +4,9 @@ use fontdue::Font;
 use glam::UVec4;
 use std::{env, fs, path::PathBuf, sync::OnceLock};
 
+mod title;
+pub use title::{Line, Page as TitlePage, View};
+
 type Colour = [u8; 3];
 const PAPER: Colour = [249, 244, 227];
 const GOLD: Colour = [228, 193, 125];

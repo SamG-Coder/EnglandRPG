@@ -251,9 +251,12 @@ fn roams(stage: fn() -> (Duel, Footing)) {
     for seed in 0..50u32 {
         let grade = [0., 0.14, 0.28, 0.39, 0.5][seed as usize % 5];
         floor = floor.rising(Vec2::from_angle(seed as f32 * 2.4) * grade);
-        worst = worst.max(roam(&mut duel, &floor, Vec2::ZERO, seed).unwrap());
+        let sank = roam(&mut duel, &floor, Vec2::ZERO, seed).unwrap();
+        if sank > worst {
+            println!("on walk {seed}, over a slope of {grade}, his hips sank {sank:.2} m");
+            worst = sank;
+        }
     }
-    println!("his hips sank {worst:.2} m at most");
     assert!(worst < 0.42, "his hips sank {worst:.2} m");
 }
 
@@ -289,6 +292,26 @@ fn fitted_men_roam_the_village_and_hardly_ever_trip() {
         .collect();
     println!("{} places, {} times he tripped", places.len(), grief.len());
     assert!(grief.len() <= 2, "{}", grief.join("\n"));
+}
+
+/// In a run nothing carries him for a tenth of a second in every stride. That
+/// fall is in the stride already, so his knees hardly give when he lands.
+#[test]
+fn combat_a_run_is_no_fall() {
+    let (mut duel, floor) = mannequins();
+    duel.begin(false);
+    let start = Vec3::new(6., 3., EYE);
+    for speed in [3., 4., 5.] {
+        let (mut aloft, mut deep) = (0f32, 0f32);
+        let run = (start, Vec2::NEG_X, true);
+        go(&mut duel, &floor, run, speed, 12. / speed, |duel, _| {
+            let gauge = duel.fighters[0].support.gauge;
+            aloft = aloft.max(gauge.airborne_s);
+            deep = deep.max(gauge.sinking_m);
+        });
+        println!("{speed} m/s: {aloft:.3} s in the air, his knees give {deep:.3} m");
+        assert!(aloft > 0.04 && deep < 0.02);
+    }
 }
 
 #[test]

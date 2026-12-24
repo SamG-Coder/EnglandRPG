@@ -13,6 +13,8 @@ use crate::{
 use glam::{Quat, Vec2};
 use std::sync::Arc;
 
+/// Whoever goes faster than this, in m/s, is on his way.
+const SETS_OFF: f32 = 0.8;
 /// Metres within which he notices somebody, and within which he turns to him.
 const NOTICE: f32 = 6.5;
 const NEAR: f32 = 3.;
@@ -59,6 +61,8 @@ struct Neighbour {
     stale: bool,
     /// Seconds until he has come to rest after a walk.
     restless: f32,
+    /// He has no time to lose and is on his way.
+    swift: bool,
     /// Seconds that somebody near has been too far aside, or away.
     aside: f32,
     alone: f32,
@@ -175,6 +179,10 @@ impl Neighbour {
         self.restless -= dt;
         let near = (far < NOTICE).then_some(eyes);
         self.gait.heed(self.told.unwrap_or(near));
+        let hurries = (self.course.as_ref()).is_some_and(|(course, _)| course.hurries());
+        // He looks round before he sets off. Once he has run he turns quickly.
+        self.swift = hurries && (self.swift || self.velocity.length() > SETS_OFF);
+        self.gait.calm(!self.swift);
         if let Some(ahead) = self.ahead() {
             self.gait.front(Some(ahead));
             [self.aside, self.alone] = [0.; 2];
@@ -228,6 +236,7 @@ impl Neighbours {
                 drawn: Vec3::ZERO,
                 stale: false,
                 restless: 0.,
+                swift: false,
                 aside: 0.,
                 alone: 0.,
                 turned: false,

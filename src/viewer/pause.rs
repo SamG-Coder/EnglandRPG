@@ -63,6 +63,8 @@ pub(super) struct Pause {
     wheel: f32,
     recapture: bool,
     can_save: bool,
+    /// He leaves the game for the start menu.
+    pub to_title: bool,
 }
 
 impl Pause {
@@ -168,6 +170,7 @@ impl Pause {
             wheel: 0.,
             recapture: false,
             can_save,
+            to_title: false,
         }
     }
     pub(super) fn open(&self) -> bool {
@@ -274,6 +277,7 @@ impl Live {
             },
             village: self.renderer.outdoor,
             living: self.living.is_some(),
+            titled: std::env::var_os(crate::title::CALLED).is_some(),
             audio: self.audio.is_some(),
             studio: experiment.is_some(),
             running: self.playback.running,
@@ -541,6 +545,10 @@ impl Live {
             Resume => self.resume(true),
             Back => self.menu_back(),
             Quit => return true,
+            Title => {
+                p.to_title = true;
+                return true;
+            }
             Open(page) => p.set_page(page),
             WindowMode => p.edit.fullscreen ^= true,
             Resolution([w, h]) => {

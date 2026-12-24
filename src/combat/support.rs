@@ -107,6 +107,10 @@ pub(super) struct Balance {
     vertical: f32,
     recoil: Vec2,
     speed: f32,
+    /// How high the stride held his hips in the last two steps, and how fast
+    /// it lets them fall, in metres per second squared.
+    hips: [Option<f32>; 2],
+    falls: f32,
 }
 
 impl Balance {
@@ -124,7 +128,17 @@ impl Balance {
         self.velocity
     }
 
-    pub fn apply(&self, walk: &Walk, frame: &mut Frame) {
+    /// The stride has posed him. His knees give as far as his legs do not
+    /// carry him.
+    pub fn apply(&mut self, walk: &Walk, frame: &mut Frame, dt: f32) {
+        if dt > 0. {
+            let z = frame.root.z;
+            self.falls = match self.hips {
+                [Some(last), Some(before)] => (2. * last - z - before) / (dt * dt),
+                _ => 0.,
+            };
+            self.hips = [Some(z), self.hips[0]];
+        }
         walk.compress(frame, -self.gauge.sinking_m);
     }
 
@@ -185,8 +199,12 @@ impl Balance {
         let target = ((goal - self.velocity) * 17.).clamp_length_max(push);
         let capacity = feet.map(|f| f.capacity * left * G);
         let max_load = capacity[0] + capacity[1];
-        let load = (G + g.sinking_m * 380. - self.vertical * 34.).clamp(0., max_load);
-        self.vertical += (load - G) * dt;
+        // Between two strides of a run nothing carries him. He falls in his
+        // stride then, and must not fall the same way a second time.
+        let aloft = 1. - (max_load / G).min(1.);
+        let falls = G - aloft * self.falls.clamp(0., G);
+        let load = (falls + g.sinking_m * 380. - self.vertical * 34.).clamp(0., max_load);
+        self.vertical += (load - falls) * dt;
         g.sinking_m = (g.sinking_m - self.vertical * dt).max(0.);
         g.airborne_s = if load < 0.2 * G {
             g.airborne_s + dt

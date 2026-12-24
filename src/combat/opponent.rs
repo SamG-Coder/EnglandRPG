@@ -326,7 +326,9 @@ impl Opponent {
         // Before empty hands nobody needs his guard.
         let guards = self.ready && !yields && !player.plea.is_some_and(|plea| plea.plain());
         let going = self.go(player, rival, eye, floor, dt);
-        self.gait.calm(!self.ready && self.side.is_some());
+        let hurries = self.course.as_ref().is_some_and(Course::hurries);
+        let calm = !self.ready && self.side.is_some() && !hurries;
+        self.gait.calm(calm);
         if guards {
             self.gait.lead(rival.bare);
             self.gait.face(dir);
