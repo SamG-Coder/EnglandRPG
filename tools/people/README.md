@@ -144,6 +144,33 @@ python tools/people/belt.py out/people/first out/people/first-belted
 python tools/combat/anatomy.py $raw out/people/first-belted/resident.json
 ```
 
+### New shirts for a finished man
+
+```powershell
+python tools/people/reshirt.py out/people/first-belted out/people/first-new-shirt
+```
+
+`reshirt.py` hangs the loose shirt again as `wardrobe/shirt.py` cuts it at that
+time, and also the gathered one with its strap and buckle if he owns it. Use it
+after a change to the cut. It never writes into the first folder and wants a
+new one of about 1 GB for the second. The two shirts are fitted at the same
+time, which took 92 to 134 seconds and 1 GB of memory beside other work.
+
+* The mesh with its marks of wear, the `.cloth` file and the list of hidden
+  strands (`.cover`) come from the shirt. Strap and buckle follow the gathers
+  below them. Wherever the loose shirt shows a strand of hair, the gathered one
+  shows it too.
+* The contact fields hold the cloth of all that he owns and the seal of
+  `resident.json`. The skin and the clothes in them are read again from the new
+  folder. The inside of his body is taken over from the old fields, so this
+  needs no baked pages. The result is the same as that of `anatomy.py`. A man
+  without contact fields gets none.
+* Everything else is copied, and his items keep their order and what he wears.
+  The engine finds out for itself which skin and cloth lie out of sight.
+
+With an unchanged cut the same man comes out. A man who owns a cote is refused,
+because his shirt and his cote hang as one cloth.
+
 On some builds the upper arm lies so close to the ribs that the hung cloth
 catches in itself there. After twenty vain rounds the two layers may be
 pressed closer together where they cross, by up to six tenths of their usual
