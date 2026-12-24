@@ -259,6 +259,7 @@ def skin_paint(field, texels, hair, seed, years=0.0, clear=0.0):
     head = r < HEAD
     hand = (r >= EYE_ROWS) & (r < HANDS)
     b = broad[inside]
+    k = {name: np.where(head, value, 0) for name, value in masks(r, c).items()}
     if clear:
         # Of the broad stains on a face only the red of the cheeks stays.
         wide = [blurred(broad[top][..., i], inside[top], 16)[inside[top]] for i in range(3)]
@@ -269,7 +270,6 @@ def skin_paint(field, texels, hair, seed, years=0.0, clear=0.0):
     m = 0.93 * centre[0] + 0.80 * (1 - 0.65 * clear) * (b[:, 0] - centre[0])
     h = np.where(hand, 0.78, 0.83) * (centre[1] + 0.88 * (b[:, 1] - centre[1]))
     g = centre[2] + 0.085 + 0.85 * (1 - 0.35 * clear) * (b[:, 2] - centre[2])
-    k = {name: np.where(head, value, 0) for name, value in masks(r, c).items()}
 
     # Weather and work. The collar line follows the rest height, so the
     # throat, the chest and the arms agree where their charts meet.
@@ -598,7 +598,11 @@ def repaint(path, years=0.0, clear=0.0):
     out[HEAD:EYE_ROWS] = eye_paint(texels, seed)
     tint = continued(v, t, charted, inside, new, seed)
     eyes = [(a, f) for layer, a, f in read(path) if layer & EYES]
-    return Paint(out, tint, parts(v, t, charted), *lining(v, t, tint, eyes))
+    rim, films, white = lining(v, t, tint, eyes)
+    if clear:
+        # The flesh at the inner corners of rested eyes is a light pink.
+        rim[:, 6:9] += 0.5 * clear * (np.array((0.62, 0.37, 0.30), "f4") - rim[:, 6:9])
+    return Paint(out, tint, parts(v, t, charted), rim, films, white)
 
 
 class Paint(NamedTuple):
