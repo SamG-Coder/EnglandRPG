@@ -32,8 +32,8 @@ def shape(h):
     drop = pit(h) - waist(h)
     return cut.Cut(
         chest=258.0,
-        waist=208.0,
-        hem=590.0,
+        waist=222.0,
+        hem=560.0,
         flare=drop,
         length=pit(h) - HEM,
         arm=603.0 + 0.48 * h,
@@ -60,17 +60,15 @@ def fit(man):
         span=(60.0, 240.0),
         crease=(32.0, 40.0),
         seed=26,
-        firm=16.0,
         cuff=cote.CUFF + 16.0,
         moves=(
-            # A long skirt winds round the wearer who turns, so she does not.
-            (0.22, (0.0, 72.0, 0.0, 0.0), 6.0),
-            (0.24, (5.0, 40.0, 0.0, 0.0), 6.0),
-            (0.28, (1.0, 60.0, 0.0, 0.0), 6.0),
-            (0.22, (3.0, 20.0, 0.0, 0.0), 6.0),
-            (0.18, (0.0, 0.0, 0.0, 0.0), 6.0),
+            # Arms that go up high would bunch the wool at waist and hips, and
+            # a long skirt winds round the wearer who turns. She does neither.
+            (0.22, (0.0, 22.0, 0.0, 0.0), 6.0),
+            (0.22, (3.0, 10.0, 0.0, 0.0), 6.0),
+            (0.30, (0.0, 0.0, 0.0, 0.0), 4.0),
         ),
-        rest=((0.25, 4.0), (0.45, 8.0)),
+        rest=((0.55, 2.5), (0.45, 8.0)),
     )
     folds = hang.Folds(man, waist(man.h), wool.gap, wool.seed)
     fine, drape = hang.hang(shape(man.h), man, wool, pit(man.h), folds)

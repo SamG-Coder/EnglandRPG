@@ -601,7 +601,7 @@ def repaint(path, years=0.0, clear=0.0):
     rim, films, white = lining(v, t, tint, eyes)
     if clear:
         # The flesh at the inner corners of rested eyes is a light pink.
-        rim[:, 6:9] += 0.5 * clear * (np.array((0.62, 0.37, 0.30), "f4") - rim[:, 6:9])
+        rim[:, 6:9] += 0.7 * clear * (np.array((0.62, 0.37, 0.30), "f4") - rim[:, 6:9])
     return Paint(out, tint, parts(v, t, charted), rim, films, white)
 
 
