@@ -125,6 +125,14 @@ uint objectTag(uint number) {
 uint objectNumber(uint tag) {
     return (tag&0xffffu)|((tag>>4u)&0x0fff0000u);
 }
+// The number of a part that a surface mirrors, for half a float. That holds
+// every whole number up to 2048. Beyond, the numbers take the values that it
+// still can tell apart, up to 7168 parts. PARTS in scene.rs stays below that.
+float mirrorKey(uint number) {
+    if(number<=2048u)return float(number);
+    uint more=number-2048u;
+    return float((1024u+(more&1023u))<<(1u+(more>>10u)));
+}
 // The packed motion of a virtual reflection is finite. Its x word
 // cannot be a pair of NaNs. Glass and leaf triangle IDs cannot be -1.
 const uint NO_COAT=0xffffffffu;

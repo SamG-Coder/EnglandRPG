@@ -227,7 +227,7 @@ uvec4 reflectedGuide(uint i,Hit h,vec3 pos,vec3 n,vec3 d,vec3 old,float roughnes
     uint extra=objects[other.objectID].flags.y;
     uint id=(extra&0x80000000u)!=0u?(extra&65535u):uint(other.objectID+1);
     return uvec4(packHalf2x16(previousMotion(i,ray)),
-                 packHalf2x16(vec2(depth,float(id))),
+                 packHalf2x16(vec2(depth,mirrorKey(id))),
                  floatBitsToUint(other.t),floatBitsToUint(radius));
 }
 void primary(uint i,Hit h,vec3 worldPos,vec3 n,vec3 ng,vec3 d,float roughness,float spec,uint flags) {

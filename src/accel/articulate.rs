@@ -302,7 +302,8 @@ impl Skinner {
                     } else if let Some((_, lid)) = lids.next_if(|(k, _)| *k as usize == i) {
                         (at, *lid)
                     } else {
-                        (at, weights(at, &actor.walk, piece.region, None))
+                        let sleeve = piece.sewn.get(i).copied();
+                        (at, weights(at, &actor.walk, piece.region, sleeve))
                     };
                 Bound::from(&Binding {
                     rest,

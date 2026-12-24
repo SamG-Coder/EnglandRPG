@@ -161,6 +161,7 @@ impl Beast {
                 .sum(),
             wide: vec![0.; self.items.len()],
             strands: vec![],
+            near: 0,
             bare: None,
         };
         let mut bases = BTreeMap::new();
@@ -224,6 +225,7 @@ impl Beast {
                 };
                 let own = &hold[low as usize - start..end as usize - start];
                 actor.pieces.push(Piece {
+                    sewn: vec![],
                     range: low..end,
                     wear: part.wear,
                     over: 0,
@@ -289,7 +291,7 @@ fn settle(v: &mut Vertex, size: f32, base: Option<f32>) -> Result<()> {
 }
 
 const _: () = {
-    let men = (super::FIGHTERS + resident::NEIGHBOURS) * 10_000_000;
+    let men = (super::FIGHTERS + resident::NEIGHBOURS) * 10_000_000 + resident::CROWDED;
     assert!((men + HERD * VERTICES) * crate::accel::CORNER < 1 << 32);
 };
 
