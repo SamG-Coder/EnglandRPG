@@ -109,7 +109,7 @@ class Body:
         for side in (-1.0, 1.0):
             own = man.trunk[(man.trunk[:, 0] * side > 2.0) & (man.trunk[:, 2] < crotch + 30.0)]
             centre = (87.0 * side, -4.0)
-            low = man.calf
+            low = man.low
             q, out = shell(tube(own, low, crotch, sectors=96, centre=centre), low, centre=centre)
             q, out = (a.reshape(-1, 96, 3) for a in (q, out))
             knee = int((400.0 + 0.4 * h - low) / 6.0)

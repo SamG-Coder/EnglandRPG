@@ -147,7 +147,7 @@ python tools/combat/anatomy.py $raw out/people/first-belted/resident.json
 ### A woman
 
 ```powershell
-python tools/people/woman.py out/people/men/seventh.hge ellen out/women/ellen.hge
+python tools/people/woman.py MAN.hge ellen out/women/ellen.hge
 python tools/people/prepare.py out/women/ellen.hge out/women/ellen --walk --wear boots madder-kirtle
 ```
 

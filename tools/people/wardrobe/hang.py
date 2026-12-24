@@ -425,6 +425,8 @@ class Man:
         self.inset = inset
         # The legs carry the cloth down to here.
         self.calf = 208.0 + 0.2 * h if calf is None else calf
+        # A heel that lifts pushes a skirt to the ankles from farther down.
+        self.low = self.calf if calf is None else calf - 60.0
         self.shoulder = np.array([204.0 - inset[0], 19.0, 1409.0 + 0.956 * h])
         self.wrist = 854.0 + 0.478 * h
         self.pit = 1150.0 + 0.75 * h
