@@ -99,6 +99,9 @@ impl Coupling {
 pub(super) struct JointLoad {
     pub rate: Angles,
     free: Angles,
+    /// How fast each joint may go on at most, back and forth, before it comes
+    /// to its end.
+    room: [[f32; 2]; 7],
     mass: Mass,
     inverse: Matrix,
     pub links: Links,
@@ -111,6 +114,24 @@ impl JointLoad {
         Lay {
             angle: (angle + gear * self.free[5] * h).clamp(0., Lay::MOST),
             gear,
+        }
+    }
+
+    /// A joint at its end bears what comes. The hand is then as firm as the
+    /// forearm behind it, and the fingers feel the whole sword. `borne` is
+    /// what each joint has taken up so far in this step.
+    pub fn stops(&self, rate: &mut Angles, borne: &mut Angles) {
+        for i in 0..7 {
+            let own = self.inverse[i][i];
+            let free = rate[i] - own * borne[i];
+            let bears = (free.clamp(self.room[i][0], self.room[i][1]) - free) / own;
+            let more = bears - borne[i];
+            if more != 0. {
+                for (v, r) in rate.iter_mut().zip(self.inverse[i]) {
+                    *v += more * r;
+                }
+                borne[i] = bears;
+            }
         }
     }
 
@@ -289,9 +310,19 @@ impl Arm {
             links,
             rate,
             free: rate,
+            room: std::array::from_fn(|i| self.room(i, command.drive, h)),
             mass: m,
             inverse: inv,
         }
+    }
+
+    /// How fast joint `i` may go in the next `h` seconds, back and forth.
+    fn room(&self, i: usize, drive: f32, h: f32) -> [f32; 2] {
+        let limit = RATE[i] * (1.75 + drive);
+        [
+            ((MIN[i] - self.angle[i]) / h).max(-limit),
+            ((MAX[i] - self.angle[i]) / h).min(limit),
+        ]
     }
 
     pub fn finish(
@@ -312,10 +343,8 @@ impl Arm {
         // stop also feeds back into the shoulder and the distal joints.
         for i in (0..7).chain((0..7).rev()) {
             let speed = self.velocity[i];
-            let limit = RATE[i] * (1.75 + drive);
-            let bounded = speed
-                .clamp(-limit, limit)
-                .clamp((MIN[i] - self.angle[i]) / h, (MAX[i] - self.angle[i]) / h);
+            let [back, forth] = self.room(i, drive, h);
+            let bounded = speed.clamp(back, forth);
             let change = (bounded - speed) / load.inverse[i][i];
             if change != 0. {
                 for (v, r) in self.velocity.iter_mut().zip(load.inverse[i]) {

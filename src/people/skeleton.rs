@@ -216,6 +216,22 @@ impl Leg {
         d * ((len - (self.a + self.b - 0.00068)).max(0.) / len)
     }
 
+    /// The same along the ground, as long as that is enough. A boot that
+    /// stands is not moved by a hair.
+    pub(super) fn drag(&self, pelvis: Rigid, foot: Rigid) -> Vec3 {
+        let d = pelvis.point(self.hip) - foot.point(self.ankle);
+        let most = (self.a + self.b - 0.00038).powi(2) - d.z * d.z;
+        if most <= 0. {
+            return self.shortfall(pelvis, foot);
+        }
+        let (flat, most) = (d.truncate(), most.sqrt());
+        let far = flat.length();
+        if far <= most {
+            return Vec3::ZERO;
+        }
+        (flat * ((far - most) / far)).extend(0.)
+    }
+
     pub(super) fn solve(&self, pelvis: Rigid, leg: &mut [Rigid]) {
         self.bend(pelvis, leg, self.ahead(pelvis, leg[FOOT]));
     }

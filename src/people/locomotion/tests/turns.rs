@@ -119,7 +119,7 @@ fn he_turns_round_with_a_few_steps_and_looks_there_first() {
         assert!(steps.contains(&t.steps.len()), "{said}");
         assert!(time.contains(&t.over), "{said}");
         assert!(t.left < 0.09, "{said}");
-        let opens = usize::from(degrees > 0. || degrees < -170.);
+        let opens = usize::from(!(-170. ..=0.).contains(&degrees));
         assert!(t.feet[opens] < t.feet[1 - opens], "{said}");
     }
 }

@@ -61,6 +61,8 @@ struct Body {
     /// changes.
     level: f32,
     rise: f32,
+    /// How fast all of him goes up.
+    climbs: f32,
     haste: Haste,
     /// Only those who stand about have an eye for who comes past.
     heed: Option<Heed>,
@@ -76,6 +78,24 @@ const CALM: Haste = [4.2, 2.1, 7.];
 const LOOKS: f32 = 0.7;
 /// How hard he throws himself into a curve at a run, in m/s2.
 const CURVE: f32 = 10.;
+
+/// What pulls him down, and how hard his legs lift him against it at most, in
+/// m/s2.
+const G: f32 = 9.81;
+const LIFTS: f32 = 20.;
+/// He rises only as fast as he can stop again with this.
+const STOPS: f32 = 5.;
+/// So many seconds before a boot comes down he begins to let himself down for
+/// it.
+const SETTLES: f32 = 0.24;
+
+/// How far his hips can face away from where he goes this fast. His legs take
+/// him across them at `ACROSS` m/s and no faster.
+fn across(speed: f32) -> f32 {
+    const ACROSS: f32 = 1.5;
+    let any = 1. - ramp(0.87 * ACROSS, ACROSS, speed);
+    (ACROSS / speed.max(ACROSS)).asin() * (1. + any)
+}
 
 fn wrap(angle: f32) -> f32 {
     (angle + PI).rem_euclid(TAU) - PI
@@ -109,6 +129,7 @@ impl Locomotion {
                 height: 0.,
                 level: 0.,
                 rise: 0.,
+                climbs: 0.,
                 haste: READY,
                 heed: None,
             },
@@ -331,10 +352,14 @@ impl Body {
         let goes = bearing(velocity);
         let speed = velocity.length();
         let aside = PI + (0.45 - PI) * ramp(1., 2.6, speed);
-        let course = |way: f32| goes + wrap(way - goes).clamp(-aside, aside);
-        let own = self.course.map(course).or(moves.then_some(goes));
+        let within = |way: f32, aside: f32| goes + wrap(way - goes).clamp(-aside, aside);
+        let own = self.course.map(|way| within(way, aside));
+        let own = own.or(moves.then_some(goes));
         let still = 1. - ramp(0.1, 0.7, speed);
-        let Some(target) = self.bearing.or(own) else {
+        // On guard he steps to any side. Yet a run that he has not stopped
+        // takes his hips along, or his legs could not follow.
+        let faces = (self.bearing).map(|way| if free { way } else { within(way, across(speed)) });
+        let Some(target) = faces.or(own) else {
             self.turn -= (self.turn * gain(dt, 16.)).clamp(-most, most);
             self.gait.round = 0.;
             self.lead(0., dt);
@@ -358,7 +383,14 @@ impl Body {
         // Standing, eyes, head and chest go first. The hips follow them, and
         // the feet the hips.
         self.gait.round = if free { delta } else { 0. };
-        self.lead(if free { still * (delta / LOOKS).clamp(-1., 1.) } else { 0. }, dt);
+        self.lead(
+            if free {
+                still * (delta / LOOKS).clamp(-1., 1.)
+            } else {
+                0.
+            },
+            dt,
+        );
         let grows = speed * self.turn >= 0. && speed.abs() > self.turn.abs();
         let gathers = if free && grows {
             let after = gathers * ramp(0., 0.4, self.leads[0].abs()) * dt;
@@ -367,9 +399,11 @@ impl Body {
             most
         };
         self.turn += ((speed - self.turn) * gain(dt, follow)).clamp(-gathers, gathers);
-        // Walking freely he swings a little past and comes back.
-        let past = if free { PI } else { delta.abs() };
-        self.yaw = wrap(self.yaw + (self.turn * dt).clamp(-past, past));
+        // Walking freely he swings a little past and comes back. On guard he
+        // never turns away from where he wants to face.
+        let by = self.turn * dt;
+        let by = if free { by } else { by.clamp(delta.min(0.), delta.max(0.)) };
+        self.yaw = wrap(self.yaw + by);
     }
 
     /// Where eyes, head and chest are ahead of the hips follows `goal`.
@@ -386,7 +420,11 @@ impl Body {
     /// On his way he looks into a curve by as much as he turns.
     fn steering(&self) -> f32 {
         let curve = (self.turn * 0.12).clamp(-1., 1.);
-        if self.leads[0].abs() > curve.abs() { self.leads[0] } else { curve }
+        if self.leads[0].abs() > curve.abs() {
+            self.leads[0]
+        } else {
+            curve
+        }
     }
 
     fn drive(&self) -> Drive {
@@ -446,6 +484,10 @@ impl Body {
             let short = target.max(self.height) + spare - reach(foot);
             foot.relieve(short, centre, inverse, &self.gait, dt);
             limit = limit.min(reach(foot) + foot.slack());
+            if let Some((there, left)) = foot.lands() {
+                let low = reach(&there);
+                limit = limit.min(low + (target - low).max(0.) * ramp(0., SETTLES, left));
+            }
         }
         let g = &self.gait;
         // A damped centre of mass can follow terrain without following every
@@ -465,16 +507,27 @@ impl Body {
             let decay = (-dt * rate).exp();
             let z = goal + (lag + dt * b) * decay;
             self.rise = (self.rise - rate * b * dt) * decay;
-            self.level = z.min(cap - bob);
-            if z > cap - bob {
-                self.rise = self.rise.min(0.);
-            }
+            // Nobody sinks faster than he falls, and legs lift him only so
+            // hard, and no faster than he can stop again, or he would hop.
+            // Until then a boot that is out of reach comes along.
+            let was = self.height;
+            let lifts = (2. * STOPS * (goal - self.level).max(0.)).sqrt() * dt;
+            let wish = (z.min(self.level + lifts).min(cap - bob) + bob - was) / dt;
+            self.climbs = wish.clamp(self.climbs - G * dt, self.climbs + LIFTS * dt);
+            let level = was + self.climbs * dt - bob;
+            self.rise += (level - z) / dt;
+            self.level = level;
         }
         self.height = self.level + bob;
         let root = centre.truncate().extend(self.height);
         for (i, foot) in self.feet.as_mut().unwrap().iter_mut().enumerate() {
             let leg = Leg::new(side(i), rig.stature);
-            let short = leg.shortfall(pelvis, foot.local(root, inverse, rig.sole_z).foot);
+            let sole = foot.local(root, inverse, rig.sole_z).foot;
+            let short = if foot.is_up() {
+                leg.shortfall(pelvis, sole)
+            } else {
+                leg.drag(pelvis, sole)
+            };
             foot.hold_back(inverse.conjugate() * short);
         }
     }

@@ -22,8 +22,10 @@ const G: f32 = 9.80665;
 /// He knows beforehand how hard his own swing will pull at the sword, and
 /// closes his hand in time. So this long after anything else has touched it,
 /// his fingers press harder as the handle begins to turn in them. The third
-/// figure is how many times as hard they press at most.
-const ALONE: f32 = 0.35;
+/// figure is how many times as hard they press at most. After a pull that
+/// they did not expect people grip harder from about 70 ms on, and their grip
+/// grows fastest at some 130 (White et al. 2008, J Neurophysiol 100, 2738).
+const ALONE: f32 = 0.12;
 const CLINGS: [f32; 3] = [0.35, 0.65, 3.];
 
 #[derive(Default, Debug, Clone, Copy, serde::Serialize)]

@@ -214,3 +214,62 @@ fn combat_a_truce_keeps_the_peace() {
     let seen = play(&mut rig, vec![(0.1, Act::Lock)], 2);
     assert!(seen[60..].iter().all(|s| s.guard), "no fight after a truce");
 }
+
+/// He turns the view by this much within a third of a second while he stands,
+/// walks or runs, and strikes so long after he began to. How far the handle
+/// was on its way out of his hand at most, up to one, and whether he stayed on
+/// his feet.
+fn turned_round(pace: usize, angle: f32, strikes: Option<f64>) -> (f64, bool) {
+    let mut rig = Rig::new(mannequins());
+    let from = 1.8;
+    let mut acts: Vec<_> = sweep(0.3, 2.2).chain(sweep(from, angle)).collect();
+    let keys = [key(0.8, K::KeyW, true), key(1., K::ShiftLeft, true)];
+    acts.extend(keys.into_iter().take(pace));
+    if let Some(after) = strikes {
+        let at = from + after;
+        acts.extend([(at, Act::Strike(true)), (at + 0.8, Act::Strike(false))]);
+        acts.extend((0..14).map(|i| (at + 0.15 + 0.015 * f64::from(i), look(0.03, 0.02))));
+    }
+    acts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut acts = acts.iter();
+    let (mut most, mut stood) = (0f64, true);
+    for t in steady(120, 4) {
+        rig.draw(t, &mut acts);
+        let his = &rig.bout.duel.report()["actors"][0];
+        let grip = &his["grip"];
+        let of = |name: &str| grip[name].as_f64().unwrap();
+        most = most.max(of("slip_mm") / 26.).max(of("angle_deg") / 46.4);
+        if grip["released"] == true {
+            return (1., stood);
+        }
+        stood &= his["state"] == "Standing";
+    }
+    (most, stood)
+}
+
+#[test]
+fn combat_a_quick_turn_costs_him_neither_his_sword_nor_his_feet() {
+    let turns = [
+        (0, 3., Some(0.1)),
+        (0, -1.6, Some(0.1)),
+        (1, 2.2, None),
+        (1, -2.2, Some(0.3)),
+        (2, -1.6, Some(0.3)),
+        (2, 3., Some(0.1)),
+        (2, -3., Some(0.5)),
+        (2, 2.2, Some(0.3)),
+    ];
+    std::thread::scope(|scope| {
+        for (pace, angle, strikes) in turns {
+            scope.spawn(move || {
+                let (most, stood) = turned_round(pace, angle, strikes);
+                let said = format!(
+                    "at pace {pace}, round by {angle}, striking after {strikes:?}: the handle is \
+                     {most:.2} of the way out of his hand, on his feet {stood}"
+                );
+                println!("{said}");
+                assert!(most < 0.9 && stood, "{said}");
+            });
+        }
+    });
+}

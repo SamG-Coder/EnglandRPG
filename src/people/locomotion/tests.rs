@@ -2,6 +2,7 @@ use super::*;
 use crate::people::tests::crowding;
 
 mod angles;
+mod hips;
 mod turns;
 
 fn level() -> Walk {

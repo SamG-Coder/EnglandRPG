@@ -78,10 +78,13 @@ pub(super) struct Foot {
     strike: f32,
     /// Heel raised further than the stride asks, for want of leg length.
     rise: f32,
-    /// How far a boot in the air is held back within reach of the leg.
+    /// How far the boot is held back within reach of the leg.
     tether: Vec3,
     /// How much he swivels on the ball of this foot, up to one.
     swivel: f32,
+    /// Where it will come down, as he sees it from here, and in how many
+    /// seconds.
+    lands: Option<(Patch, f32)>,
 }
 
 // What of his nature shows in his steps, among the draws of the body.
@@ -139,6 +142,7 @@ impl Foot {
             rise: 0.,
             tether: Vec3::ZERO,
             swivel: 0.,
+            lands: None,
         }
     }
 
@@ -202,9 +206,34 @@ impl Foot {
     }
 
     pub(super) fn hold_back(&mut self, by: Vec3) {
-        if self.swing.is_some() {
-            self.tether = by;
-        }
+        self.tether = by;
+    }
+
+    pub(super) fn is_up(&self) -> bool {
+        self.swing.is_some()
+    }
+
+    /// Where its ball stands, if it does. He may swivel on that.
+    #[cfg(test)]
+    pub(super) fn stands(&self) -> Option<Vec2> {
+        let ball = Vec2::from_angle(self.pad.yaw).rotate(Vec2::new(0., -0.135));
+        (!self.is_up()).then(|| self.pad.centre.truncate() + ball)
+    }
+
+    /// The boot in the air as it will stand, and in how many seconds.
+    pub(super) fn lands(&self) -> Option<(Self, f32)> {
+        let (pad, left) = self.lands?;
+        let there = Self {
+            pad,
+            swing: None,
+            roll: self.strike,
+            tip: 0.,
+            toe: 0.,
+            rise: 0.,
+            tether: Vec3::ZERO,
+            ..self.clone()
+        };
+        Some((there, left))
     }
 
     /// World to pelvis-relative coordinates. The heel accepts the first
@@ -271,6 +300,11 @@ impl Foot {
         [settle, alone, next]: [bool; 3],
         ground: &impl Fn(Vec2) -> f32,
     ) -> Option<f32> {
+        // The leg has drawn it along, and there it stays.
+        let drawn = std::mem::take(&mut self.tether).truncate();
+        if drawn != Vec2::ZERO {
+            self.pad = Patch::at(self.pad.centre.truncate() + drawn, self.pad.yaw, ground);
+        }
         self.swivel(travel, pace, dt, ground);
         // Only a run takes both boots off the ground, one after the other.
         let flight = !alone || travel.support < 1.;
@@ -337,7 +371,11 @@ impl Foot {
             // close to the ground when drawing the boot back under the hip.
             let step = pace.guard && local.distance(pace.stance(i).0) > 0.12;
             let lift = if step { 0.045 } else { 0.024 };
-            let [time, lift] = if pace.guard { [0.20, lift] } else { pace.on_the_spot() };
+            let [time, lift] = if pace.guard {
+                [0.20, lift]
+            } else {
+                pace.on_the_spot()
+            };
             self.lift(travel, pace.rate * time, lift, step);
         }
         None
@@ -413,29 +451,39 @@ impl Foot {
         let ahead = s * (0.6 * aside + 0.2 * pace.turning);
         let ahead = s * ahead.clamp(-0.40, 0.70);
         let ahead = pace.either(ahead + (round - ahead) * still, aside);
-        let bearing = swing.bearing * (1. - ramp(0., 0.56, t))
-            + ahead * transfer
+        let there = ahead
             + if pace.guard {
-                pace.on_guard(self.i).1 * (1. - pace.amount) * transfer
+                pace.on_guard(self.i).1 * (1. - pace.amount)
             } else {
-                s * pace.splay[self.i] * transfer
+                s * pace.splay[self.i]
             };
+        let bearing = swing.bearing * (1. - ramp(0., 0.56, t)) + there * transfer;
         let arch = (PI * t).sin().powi(2);
         // Widen around the planted toe before crossing the other leg.
-        let base = lane(s, bearing, pace.room() + pace.either(0.007 * arch, 0.));
         // Where the foot opens a turn on the spot it goes back as well, and
         // its heel comes to lie behind the other one.
-        let base = base - still * 0.067 * (s * bearing.sin()).max(0.);
+        let base = |bearing: f32, wider: f32| {
+            let back = still * 0.067 * (s * bearing.sin()).max(0.);
+            lane(s, bearing, pace.room() + wider) - back
+        };
+        let other = travel.encroachment[1 - self.i];
+        let lands = (base(there, 0.) + other).min(0.24);
+        let base = base(bearing, pace.either(0.007 * arch, 0.));
         let start = (s * swing.origin.x).min(base);
-        let minimum =
-            (start + (base - start) * ramp(0., 0.27, t) + travel.encroachment[1 - self.i])
-                .min(0.24);
+        let minimum = (start + (base - start) * ramp(0., 0.27, t) + other).min(0.24);
         let previous = s * travel.local(self.pad.centre.truncate()).x;
         let lateral = (s * xy.x).clamp(minimum, 0.25);
         let change = dt * 4.2;
         xy.x = s * lateral.clamp(previous - change, previous + change);
-        let before = pace.either(0.50, 0.36 + farther);
-        xy.y = xy.y.clamp(-before, pace.either(0.80, 0.54));
+        let [before, after] = [pace.either(0.50, 0.36 + farther), pace.either(0.80, 0.54)];
+        xy.y = xy.y.clamp(-before, after);
+        // The body goes on until then.
+        let left = (1. - t) * dt / beat;
+        let goes = left * travel.axis.rotate(velocity);
+        let spot = Vec2::new(s * (s * goal.x).clamp(lands, 0.25), goal.y.clamp(-before, after));
+        let mut spot = Patch::at(travel.world(spot) + goes, travel.yaw + there, ground);
+        spot.centre -= goes.extend(0.);
+        self.lands = Some((spot, left));
         let heading = travel.yaw + bearing;
         // A wall can stop the body in one tick. Limit shoe speed as well.
         let last = self.pad.centre.truncate();
@@ -477,6 +525,7 @@ impl Foot {
         }
         let impact = swing.stride && swing.from.distance(self.pad.centre) > 0.10;
         self.swing = None;
+        self.lands = None;
         self.age = 0.;
         impact
     }
@@ -848,7 +897,11 @@ impl Pace {
             });
             // He opens a turn with the foot on that side.
             let opens = !self.guard && self.round.abs() > 0.1 && feet.iter().all(|f| f.age > 0.4);
-            let i = usize::from(if opens { self.round > 0. } else { errors[1] > errors[0] });
+            let i = usize::from(if opens {
+                self.round > 0.
+            } else {
+                errors[1] > errors[0]
+            });
             // A boot that has only just come down stays there for a moment.
             // In a turn both carry him for a moment.
             let both = 0.075 * (1. - ramp(2.5, 5., self.turning.abs()));

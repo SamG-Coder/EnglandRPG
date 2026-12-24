@@ -183,6 +183,7 @@ pub(super) fn constrain(
     }
     let velocity = body.velocity;
     let momentum = body.momentum;
+    let mut borne = [0.; 7];
     // A short symmetric projected Gauss-Seidel solve in impulse units.
     // Sweep both ways to avoid always favouring the index finger.
     for pass in 0..8 {
@@ -212,6 +213,9 @@ pub(super) fn constrain(
         }
         if let Some(jam) = &mut jam {
             jam.bear(body, &mut rate);
+        }
+        if let Some(limb) = joint.as_deref() {
+            limb.stops(&mut rate, &mut borne);
         }
     }
     let impulse = (body.velocity - velocity) * mass;

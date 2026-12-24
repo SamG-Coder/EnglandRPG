@@ -39,6 +39,23 @@ People turn from the top down. The eyes and the head go first, chest and hips fo
 
 Before the first step people first fall a little to the front and shift their weight for half a second. The game leaves this out, or the key would feel dead (C). The time until he stands depends on which foot is in the air when the key is let go. The table has the mean over a whole stride and the shortest and the longest time.
 
+## Up and down with every step
+
+His hips used to be put at once to where the shorter leg let them be. The eye saw a small knock at every step, and after a sharp turn at a run they dropped by a handbreadth within one picture. That knock went on into the arm, and in two of 96 quick turns it helped to throw the sword out of his hand.
+
+Four rules hold now. His hips fall no faster than anything falls, and his legs push them up with at most 20 m/s² (C). He rises only as fast as he can stop again, so he does not hop (C). He knows where the boot in the air will come down and begins to let himself down for it a quarter of a second before (C). A boot that stands and is out of reach for a moment is drawn along the ground, instead of pulling the hips down or hanging in the air.
+
+| Level ground, even pace | Hips rise and fall | They fell with, before | Now | They were pushed with, before | Now |
+|---|---|---|---|---|---|
+| 1.2 m/s | 3.0 cm | 47 m/s² | 8 m/s² | 55 m/s² | 4 m/s² |
+| 1.6 m/s, his walk | 4.4 cm | 83 m/s² | 10 m/s² | 52 m/s² | 6 m/s² |
+| 1.85 m/s, his fastest step on guard | 5.2 cm | 101 m/s² | 10 m/s² | 57 m/s² | 9 m/s² |
+| 4 m/s, his run | 5.8 cm | 11 m/s² | 10 m/s² | 9 m/s² | 9 m/s² |
+
+With keys pressed at random there were three to four knocks of more than 30 m/s² in every second. Now there is none. For that a standing boot gives way when he changes his mind: by more than a centimetre for about a fifth of a second in every minute. The farthest in 192 such walks was 9 cm, at a run.
+
+On guard he can step to any side. At a run he cannot: as long as his weight still carries him faster than 1.5 m/s, his hips do not face farther across his way than his legs can follow (C).
+
 ## Going to a seat, sitting down and getting up
 
 He used to walk to the place before the seat, turn round there with his little steps, put his feet in order and wait a moment. Only then did he sit down. Now he turns on his last two steps and begins to sit when only the last bit of the turn is left. From the key to the seat it takes about a second less.
@@ -58,6 +75,8 @@ On the stool his knees are bent by 91°. [Twelve young adults](https://www.front
 ## What holds it
 
 - `people::locomotion::tests::turns` turns him by several angles and checks the order of head, hips and feet, the number of steps and the time.
+- `people::locomotion::tests::hips` walks and runs at seven speeds and with keys pressed at random. It measures how hard his hips fall and are pushed, and how far a boot slips.
+- `viewer::bout::tests::peace::combat_a_quick_turn_costs_him_neither_his_sword_nor_his_feet` turns and strikes in eight ways.
 - `viewer::living::rest::tests::he_does_not_stand_about_before_he_sits_down` sends him to a stool from four sides.
 - The code is in `src/people/locomotion.rs` (what turns when), `src/people/locomotion/contacts.rs` (the steps), `src/viewer/player.rs` (his way to a place) and `src/people/rest.rs` (the seat).
 
