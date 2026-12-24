@@ -78,7 +78,7 @@ fn stage(clothed: bool) -> Stage {
     };
     // One for every sword there is.
     let men = (0..3).map(|_| Some(man())).collect();
-    Stage::new(men, Make::all().iter().map(|_| blade()).collect())
+    Stage::new(men, Make::one_handed().iter().map(|_| blade()).collect())
 }
 
 fn deep(actor: usize, angle: f32, z: f32, vessels: f32) -> Cut {
@@ -342,7 +342,7 @@ fn another_sword_is_clean_and_the_books_still_agree() {
     let mut s = stage(false);
     room.strike(&mut s, deep(0, 0.3, 1.18, 0.012));
     room.pass(&mut s, 0.1);
-    let [first, other] = [0, 1].map(|i| &Make::all()[i]);
+    let [first, other] = [0, 1].map(|i| &Make::one_handed()[i]);
     let stained = s.balance();
     assert!(stained.steel > 0.);
     for make in [other, first] {

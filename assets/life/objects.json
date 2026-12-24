@@ -16,6 +16,7 @@
   { "name": "castile", "file": "fixtures/arms/IX13.bin", "copies": 1 },
   { "name": "durham", "file": "fixtures/arms/durham.bin", "copies": 1 },
   { "name": "forfeit", "file": "fixtures/arms/forfeit.bin", "copies": 1 },
+  { "name": "long", "file": "fixtures/arms/long.bin", "copies": 1 },
   { "name": "scabbard", "file": "fixtures/life/scabbard.bin", "copies": 2 },
   { "name": "scabbard-durham", "file": "fixtures/life/scabbard-durham.bin", "copies": 1 },
   { "name": "scabbard-forfeit", "file": "fixtures/life/scabbard-forfeit.bin", "copies": 1 },

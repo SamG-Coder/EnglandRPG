@@ -5,7 +5,8 @@
 
 fixtures/arms/swords.json is that list, and the fight reads nothing else about a
 sword. The steel has 7800 and a wooden grip with what covers it 810 kilograms to
-the cubic metre. The outline is what blades, bodies and the ground meet.
+the cubic metre. The outline is what blades, bodies and the ground meet. Where
+the grip is long enough for a second fist, the row says where that one closes.
 
 The first sword keeps two things. Its mass is that of Royal Armouries IX.13,
 which has lost iron in the ground, so the mesh only says how it is spread. Its
@@ -22,6 +23,8 @@ import numpy as np
 ARMS = Path(__file__).resolve().parents[2] / "fixtures" / "arms"
 DENSITY = {"metal": 7800.0, "leather": 810.0, "wood": 810.0}
 THROAT = 0.051
+# How far above the pommel the middle of the lowest fist lies.
+ROOM = 0.0505
 
 
 def surfaces(path):
@@ -93,6 +96,7 @@ def outline(path):
     knob = z < -0.0505
     radius, deep = abs(x[knob]).max(), abs(y[knob]).max()
     middle = z[knob & (abs(x) > 0.98 * radius)].mean()
+    left = middle + radius + ROOM
     span = abs(x).max()
     arm = abs(x) > 0.97 * span
     level, slim = (z[arm].max() + z[arm].min()) / 2, np.ptp(z[arm]) / 2
@@ -103,6 +107,7 @@ def outline(path):
         return [[-place[0], *place[1:]], place]
 
     return {
+        **({"left": left} if left < -0.09 else {}),
         "steel": [THROAT, tip],
         "taper": taper,
         "girth": [0.95 * wide, less, root, (root - end) / 0.95],

@@ -327,7 +327,7 @@ fn fitted_hurt_men_strike_more_slowly() {
 /// With a quick cut and with all he has, wound up fully, half and hardly.
 #[test]
 fn combat_every_sword_stays_in_his_hand() {
-    for make in Make::all().iter().skip(1) {
+    for make in Make::one_handed().iter().skip(1) {
         all_round(mannequins, make, &[14]);
         let (mut duel, floor) = armed(mannequins, make);
         for d in 0..16 {
@@ -579,7 +579,7 @@ fn fitted_guards_spare_the_wrist() {
 #[ignore = "the two fitted residents, each with his own arm and body"]
 fn fitted_swings_at_random_keep_the_sword() {
     // Once in a hundred swings a heavy blade runs on out of his hand.
-    for (i, make) in Make::all().iter().enumerate() {
+    for (i, make) in Make::one_handed().iter().enumerate() {
         at_random(make, if i == 0 { 0 } else { 10 });
     }
 }

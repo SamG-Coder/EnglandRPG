@@ -20,6 +20,10 @@ pub(crate) struct Make {
     pub axial: f32,
     /// Where the blade leaves the cross, and its point.
     pub steel: [f32; 2],
+    /// Where the middle of the left hand lies, if the sword is for two hands.
+    /// Zero is the middle of the right one, and the pommel lies below both.
+    #[serde(default)]
+    pub left: Option<f32>,
     /// Half the width of the blade, first down to where the point begins and
     /// then along that. From where and over what share of the blade, how wide
     /// it is there and how much of that it loses.
@@ -53,15 +57,23 @@ impl Default for &'static Make {
 }
 
 impl Make {
-    /// Every sword there is. The scene holds as many of them as it was given,
-    /// from the first on.
+    /// Every sword there is.
     pub fn all() -> &'static [Self] {
         &MAKES
     }
 
-    /// The sword that a thing in the village shows.
+    /// Those for one hand, which come first in the list. The scene holds as
+    /// many of them as it was given, from the first on.
+    pub fn one_handed() -> &'static [Self] {
+        let all = Self::all();
+        let few = all.iter().take_while(|make| make.left.is_none()).count();
+        &all[..few]
+    }
+
+    /// The sword that a thing in the village shows. Nobody can hold one with
+    /// both hands yet, so those are not found.
     pub fn of(id: &str) -> Option<&'static Self> {
-        MAKES.iter().find(|make| make.id == id)
+        Self::one_handed().iter().find(|make| make.id == id)
     }
 
     /// Its place in that list.
@@ -139,6 +151,23 @@ mod tests {
     use super::*;
     use crate::{nvidia::layers::Layer, scene::objects};
     use glam::{DMat3, DVec3};
+
+    /// Nothing but the grip lies where the two fists close, side by side.
+    #[test]
+    fn a_sword_for_two_hands_has_room_for_both() {
+        const FIST: f32 = 0.046;
+        for make in &Make::all()[Make::one_handed().len()..] {
+            let left = make.left.expect("those for one hand come first");
+            assert!(left < -2. * FIST, "{}: {left}", make.id);
+            for it in objects::open(&make.file()).unwrap() {
+                for p in it.vertices.iter().map(|v| v.position) {
+                    let held = (left - FIST..0.039).contains(&p.z);
+                    let out = p.x.hypot(p.y);
+                    assert!(!held || out < 0.017, "{}: {out} at {}", make.id, p.z);
+                }
+            }
+        }
+    }
 
     #[test]
     fn every_sword_has_the_figures_of_its_model() {

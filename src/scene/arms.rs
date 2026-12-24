@@ -20,7 +20,7 @@ impl Rack {
     /// Every fight has the first. Where they can be changed it has them all.
     /// So many `men` can have one in their hands.
     pub fn open(all: bool, men: usize, capacity: &mut Capacity) -> Result<Self> {
-        let makes = Make::all();
+        let makes = Make::one_handed();
         let makes = if all { makes } else { &makes[..1] };
         let mut rack = Vec::with_capacity(makes.len());
         for make in makes {
