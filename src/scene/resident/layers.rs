@@ -61,7 +61,9 @@ pub(super) fn split(scene: &mut Scene, man: &mut Actor, own: &[usize]) {
         let mut deep = under::deep(&places, &upper, cloth, &man.walk);
         if scene.parts[own[k]].layer != Some(Layer::Skin) {
             let below = under::skirted(&places, &upper, &man.walk);
-            deep.iter_mut().zip(below).for_each(|(it, so)| *it |= so);
+            deep.iter_mut()
+                .zip(below)
+                .for_each(|(it, so)| *it = so.unwrap_or(*it));
         }
         Some(deep)
     };

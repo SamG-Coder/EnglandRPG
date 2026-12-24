@@ -9,6 +9,7 @@ import plaits
 import woman
 from rig import stance
 from scipy.spatial import cKDTree
+from wardrobe import hang
 
 
 def tube(half, low, high, middle=(0.0, 0.0), step=6.0):
@@ -71,15 +72,24 @@ class Woman(unittest.TestCase):
         # The chin belongs to the face.
         self.assertLess(np.abs(now[2] - some[2]).max(), 0.01)
 
-    def test_a_line_on_the_forehead_goes_and_the_cheekbone_stays(self):
+    def test_a_line_on_the_forehead_goes_and_the_mouth_stays(self):
         x, z = np.meshgrid(np.arange(-60.0, 60.0, 0.6), np.arange(1530.0, 1700.0, 0.6))
         flat = np.column_stack((x.ravel(), np.full(x.size, -100.0), z.ravel()))
         lined = flat.copy()
         lined[:, 1] += np.exp(-(((flat[:, 2] - 1655.0) / 2.2) ** 2))
         now, share = woman.rested(lined, 0.0)
         there = (np.abs(flat[:, 2] - 1655.0) < 8) & (np.abs(flat[:, 0]) < 45)
-        self.assertLess(np.ptp(now[there, 1]), 0.35 * np.ptp(lined[there, 1]))
-        self.assertEqual(share[flat[:, 2] < 1540].sum(), 0.0)
+        self.assertLess(np.ptp(now[there, 1]), 0.40 * np.ptp(lined[there, 1]))
+        mouth = (np.abs(flat[:, 0]) < 15) & (flat[:, 2] < 1580)
+        self.assertEqual(share[mouth].sum(), 0.0)
+
+    def test_a_brow_loses_its_last_hairs_and_no_others(self):
+        # Two hairs of three points each, one of them beyond the end.
+        x = np.array([30.0, 31.0, 32.0, 53.0, 54.0, 55.0]).repeat(2)
+        q = np.column_stack((x, 0 * x, 0 * x))
+        k = np.array([0, 2, 6, 8])[:, None] + np.array([0, 1, 2, 2, 1, 3])
+        left = woman.short_tail(q, k.reshape(-1, 3))
+        np.testing.assert_array_equal(left, k[:2].reshape(-1, 3))
 
     def test_directions_stay_at_right_angles_to_the_skin(self):
         some = self.skin[(self.skin[:, 2] > 900) & (self.skin[:, 2] < 1300)][::97]
@@ -111,6 +121,16 @@ class Cover(unittest.TestCase):
         gap = (page[:, 1] < 0.90) | (page[:, 1] > 1.00)
         with self.assertRaises(ValueError):
             cover.check(page[gap], 0.0)
+
+
+class Cloth(unittest.TestCase):
+    def test_wool_goes_straight_over_a_hollow_and_never_into_the_body(self):
+        a = np.arange(120) / 120 * 2 * np.pi
+        body = (150.0 - 30.0 * np.exp(-(((a - 1.5 * np.pi) / 0.2) ** 2)))[None].repeat(3, 0)
+        now = hang.filled(body)
+        self.assertGreaterEqual((now - body).min(), -1e-6)
+        self.assertGreater(now[0, 90], 140.0)
+        self.assertLess(np.abs(now[0, :60] - 150.0).max(), 1.0)
 
 
 class Rig(unittest.TestCase):

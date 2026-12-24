@@ -28,10 +28,10 @@ class Lips(unittest.TestCase):
         skin.even_lips(r, c, np.ones(len(r), bool), p, (blood * 1.6, blood, blood.copy()), 5)
         red = (blood > 0.7).reshape(120, 265)
         width = np.flatnonzero(red.any(0)) + 380 - 512
-        self.assertTrue(-112 <= width[0] <= -98 and 98 <= width[-1] <= 112)
+        self.assertTrue(-122 <= width[0] <= -108 and 108 <= width[-1] <= 122)
         # Full in the middle and thin at the corners.
         self.assertGreater(red[:, 132].sum(), 38)
-        self.assertLess(red[:, 132 + 98].sum(), 24)
+        self.assertLess(red[:, 132 + 108].sum(), 24)
 
 
 class Paint(unittest.TestCase):

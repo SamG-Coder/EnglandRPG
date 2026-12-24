@@ -264,6 +264,8 @@ def skin_paint(field, texels, hair, seed, years=0.0, clear=0.0):
         wide = [blurred(broad[top][..., i], inside[top], 16)[inside[top]] for i in range(3)]
         for i, much in enumerate((0.85, 0.45, 0.60)):
             b[head, i] -= clear * much * (wide[i] - centre[i])
+            # Nor is the skin round the eyes dark or red after a good night.
+            b[head, i] -= clear * 0.7 * k["lid"][head] * (b[head, i] - centre[i])
     m = 0.93 * centre[0] + 0.80 * (1 - 0.65 * clear) * (b[:, 0] - centre[0])
     h = np.where(hand, 0.78, 0.83) * (centre[1] + 0.88 * (b[:, 1] - centre[1]))
     g = centre[2] + 0.085 + 0.85 * (1 - 0.35 * clear) * (b[:, 2] - centre[2])
@@ -406,8 +408,8 @@ def lips(density, inside, r, c, head, p, pigment, seed):
 def even_lips(r, c, head, p, pigment, seed):
     """The lips of a woman, whose shape no beard hides. Their red ends in an
     even line that goes to the corners of the mouth."""
-    at = head & (np.abs(c - 512) < 118) & (np.abs(r - 309) < 40)
-    u = np.clip((c[at] - 512) / 114, -1, 1)
+    at = head & (np.abs(c - 512) < 128) & (np.abs(r - 309) < 40)
+    u = np.clip((c[at] - 512) / 124, -1, 1)
     side = np.abs(c[at] - 512)
     # The line between the lips rises by a trace to the corners.
     y = r[at] - 309
@@ -415,10 +417,10 @@ def even_lips(r, c, head, p, pigment, seed):
     upper = 20.5 * bow * (1 - u * u) ** 0.85
     lower = 24.5 * (1 - u * u) ** 0.72
     inner = np.exp(-np.square(y / 5.0))
-    lip = smooth(-1.6, 2.6, np.minimum(upper - y, y + lower)) * smooth(114, 104, side)
+    lip = smooth(-1.6, 2.6, np.minimum(upper - y, y + lower)) * smooth(124, 114, side)
     folds = np.stack([(c[at] - 512) * 0.27, y * 0.055, 0 * y], 1)
     fold = noise(folds, 0.85, seed + 82) + 0.6 * noise(folds, 2.1, seed + 83)
-    new = (1.22 + 0.012 * fold, 0.98 + 0.03 * fold + 0.16 * inner, 0.40 + 0.016 * fold + 0.20 * inner)
+    new = (1.30 + 0.012 * fold, 0.94 + 0.03 * fold + 0.16 * inner, 0.42 + 0.016 * fold + 0.20 * inner)
     for field, value in zip(pigment, new, strict=True):
         old = field[at]
         field[at] = old + (value - old) * 0.92 * lip

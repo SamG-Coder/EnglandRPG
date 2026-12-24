@@ -42,6 +42,8 @@ const NECK: [f32; 2] = [0.13, 0.09];
 /// so up to this height.
 const ANKLES: f32 = 0.30;
 const BREAST: f32 = 1.15;
+/// So far to either side one can look in through the slit.
+const SLIT: f32 = 0.035;
 /// How much of the way to the bones is free for it.
 const ROOM: f32 = 0.6;
 /// How often neighbours level out what they do.
@@ -277,8 +279,9 @@ fn arm(p: Vec3, moves: &Weights) -> f32 {
 
 /// Nobody looks up below a skirt that reaches the ankles, however long her
 /// steps are. Of what she wears under it only the sleeves show, and what lies
-/// above the breast.
-pub(crate) fn skirted(points: &[Place], upper: &[Vec<Place>], walk: &Walk) -> Vec<bool> {
+/// above the breast. Behind the slit at her neck it has to stay, and of the
+/// others nothing is said here.
+pub(crate) fn skirted(points: &[Place], upper: &[Vec<Place>], walk: &Walk) -> Vec<Option<bool>> {
     let hem = upper
         .iter()
         .flatten()
@@ -286,7 +289,9 @@ pub(crate) fn skirted(points: &[Place], upper: &[Vec<Place>], walk: &Walk) -> Ve
         .fold(f32::MAX, f32::min);
     let breast = BREAST + 0.75 * walk.stature;
     let below = |[p, _]: &Place| {
-        hem < ANKLES && p.z < breast && arm(*p, &weights(*p, walk, Region::Body, None)) <= 0.5
+        let slit = p.x.abs() < SLIT && p.y < 0. && p.z >= breast;
+        let under = p.z < breast && arm(*p, &weights(*p, walk, Region::Body, None)) <= 0.5;
+        (hem < ANKLES && (slit || under)).then_some(under)
     };
     points.iter().map(below).collect()
 }
@@ -437,12 +442,17 @@ mod tests {
             // The neck and the cuff of a smock.
             Vec3::new(0.05, -0.05, shoulder.z),
             wrist,
+            // Behind the slit.
+            Vec3::new(0.01, -0.09, shoulder.z - 0.11),
         ]
         .map(|p| [p, Vec3::Y]);
         let skirt = |hem: f32| vec![vec![[Vec3::new(0.1, 0.1, hem), Vec3::Y]]];
         let hidden = |hem| skirted(&own, &skirt(hem), &walk);
-        assert_eq!(hidden(0.09), [true, true, false, false]);
-        assert_eq!(hidden(0.50), [false; 4]);
+        assert_eq!(
+            hidden(0.09),
+            [Some(true), Some(true), None, None, Some(false)]
+        );
+        assert_eq!(hidden(0.50), [None; 5]);
     }
 
     #[test]

@@ -107,7 +107,7 @@ ELLEN = Woman(
     bust=(80.0, 1246.0, 43.0, 66.0, 100.0, 56.0),
     head=(0.915, 0.945, 0.945, 0.965),
     eyes=0.93,
-    lid=0.9,
+    lid=0.5,
     neck=(27.0, 0.20, 0.13),
     face=(
         # Forehead upright and round, the ridge of the brow gone.
@@ -122,12 +122,14 @@ ELLEN = Woman(
         ((50, 0, 1655), (0, -3, 0)),
         ((15, 0, 1624), (0, 1.2, -2.2)),
         ((30, 0, 1625), (0, 1.2, -4.0)),
-        ((47, 0, 1623), (-1, 1.2, -1.6)),
-        ((59, 0, 1615), (-1, 0.5, 2.2)),
+        ((47, 0, 1623), (-1, 1.2, -1.0)),
+        ((59, 0, 1615), (-1, 0.5, 4.0)),
         # Room between lid and brow. The eyes themselves stay.
-        ((33, 0, 1617), (0, 1.8, -1.5)),
-        ((33, 0, 1586), (0, -0.5, 0)),
-        ((33, 0, 1580), (0, -2.0, 0)),
+        ((33, 0, 1617), (0, 3.4, -0.5)),
+        ((47, 0, 1614), (0, 2.0, 0.5)),
+        ((33, 0, 1586), (0, -0.6, 0)),
+        ((33, 0, 1581), (0, -2.6, 0)),
+        ((46, 0, 1585), (0, -1.8, 0)),
         ((33, 0, 1574), (0, -1.2, 0)),
         ((13, 0, 1601), (0, 0, 0)),
         ((56, 0, 1601), (0, 0, 0.5)),
@@ -145,8 +147,8 @@ ELLEN = Woman(
         ((0, 0, 1532), (0, 1.5, 0)),
         ((0, 0, 1521), (0, 1.2, 1.2)),
         ((14, 0, 1521), (0, 0.8, 0.8)),
-        ((28, 0, 1532), (-1.0, -1.5, 2.4)),
-        ((37, 0, 1531), (-1.0, -1.0, 0.5)),
+        ((28, 0, 1532), (-0.5, -2.2, 2.4)),
+        ((36, 0, 1533), (-0.5, -2.2, 0.8)),
         # A narrow chin and jaw.
         ((0, 0, 1511), (0, 0, 0.5)),
         ((0, 0, 1502), (0, -3, 2)),
@@ -469,8 +471,9 @@ def rested(q, now):
         (
             ease(z, 1609.0, 1619.0) * ease(z, 1702.0, 1680.0),
             ease(x, 15.0, 9.0) * ease(z, 1592.0, 1602.0) * ease(z, 1640.0, 1620.0),
-            ease(z, 1588.0, 1583.0) * ease(z, 1541.0, 1552.0) * ease(x, 19.0, 26.0),
-            0.8 * ease(np.hypot(x - 32.0, z - 1531.0), 13.0, 5.0),
+            ease(z, 1590.0, 1585.0) * ease(z, 1541.0, 1552.0) * ease(x, 19.0, 26.0),
+            # Beside the corner, not in it, where the skin turns into the mouth.
+            0.95 * ease(np.hypot(x - 37.0, z - 1533.0), 9.5, 4.0) * ease(y, -88.0, -94.0),
             0.7 * ease(np.hypot(x - 31.0, z - 1520.0), 16.0, 6.0),
         )
     )
@@ -491,6 +494,15 @@ def rested(q, now):
     out = q.copy()
     out[i] += here[i, None] * ((s - p[few])[k] * w[..., None]).sum(1)
     return out, here
+
+
+def short_tail(q, t):
+    """The brows without their last hairs, which hang down beside the eye."""
+    hair = np.r_[0, np.cumsum(t[2::2, 0] != t[:-2:2, 2])]
+    outer = np.abs(q[t[::2, 0], 0])
+    low = np.full(hair.max() + 1, np.inf)
+    np.minimum.at(low, hair, outer)
+    return t[np.repeat(low[hair] < 47.5, 2)]
 
 
 def facing(q, t):
@@ -534,6 +546,7 @@ def make(source, woman, target):
         if layer == HAIR and low > 1604:
             # Her brows have the colour of the hair in its shade.
             v[:, 8:11] = np.array(woman.hair) * 0.50
+            t = short_tail(q, t)
         if layer == SKIN:
             q = softer(q, t, shape.h, woman.stature)
             q, rest = rested(q, woman.stature)

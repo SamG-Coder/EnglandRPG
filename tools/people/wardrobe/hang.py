@@ -14,7 +14,7 @@ import numpy as np
 from scipy.interpolate import CubicSpline
 from scipy.ndimage import gaussian_filter1d, maximum_filter, minimum_filter
 from rig.stance import aside
-from scipy.spatial import cKDTree
+from scipy.spatial import ConvexHull, cKDTree
 
 from . import cut as pattern
 from .cut import Layout
@@ -372,6 +372,19 @@ def tube(points, low, high, step=6.0, sectors=SECTORS, centre=(0.0, AXIS)):
     return gaussian_filter1d(radius, 1.3, axis=0, mode="nearest")
 
 
+def filled(radius):
+    """The same tube without hollows round it. Heavy wool goes straight across
+    from one thigh to the other and shows nothing of what lies between."""
+    a = np.arange(radius.shape[1]) / radius.shape[1] * 2 * np.pi
+    way = np.stack((np.cos(a), np.sin(a)), 1)
+    out = np.empty_like(radius)
+    for row, r in zip(out, radius, strict=True):
+        face = ConvexHull(way * r[:, None]).equations
+        ahead = face[:, :2] @ way.T
+        row[:] = np.where(ahead > 1e-9, -face[:, 2:] / np.maximum(ahead, 1e-9), np.inf).min(0)
+    return out
+
+
 def longer(radius, low, down, step=6.0):
     """The same tube further down. A long skirt falls round both legs and not
     between them."""
@@ -423,6 +436,7 @@ class Man:
         self.radius = tube(self.trunk, 480.0, self.pit)
         rest, out = shell(self.radius, 480.0)
         if calf is not None:
+            self.radius = filled(self.radius)
             rest, out = shell(*longer(self.radius, 480.0, calf - 40.0))
         k = np.flatnonzero(upper)
         k = k[sparse(skin[k], normals[k], cell)]
