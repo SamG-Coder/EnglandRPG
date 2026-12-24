@@ -1,6 +1,6 @@
 # How a sword was carried, 1368
 
-[Evidence key and period](setting.md) · [Page and collection locators](sources.md) · [Armour](armour.md)
+[Evidence key and period](setting.md) · [Page and collection locators](sources.md) · [Armour](armour.md) · [A sword for two hands](long-sword.md)
 
 What carries the sword of a poor man at his side in the living village, and where that comes from. **E** is evidence, **R** reconstruction, **C** creative, **Hold** not settled. The numbers in brackets name the sources at the end. All were read on 23 December 2026.
 

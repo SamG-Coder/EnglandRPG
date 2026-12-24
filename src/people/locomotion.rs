@@ -47,6 +47,9 @@ struct Body {
     bearing: Option<f32>,
     course: Option<f32>,
     turn: f32,
+    /// How far his eyes, head and chest are ahead of his hips, up to one, and
+    /// how fast that changes.
+    leads: [f32; 2],
     /// Whole ticks, and the share of the next one when looking ahead.
     ticks: u64,
     part: f32,
@@ -58,15 +61,19 @@ struct Body {
     /// changes.
     level: f32,
     rise: f32,
-    haste: [f32; 2],
+    haste: Haste,
     /// Only those who stand about have an eye for who comes past.
     heed: Option<Heed>,
 }
 
-/// How quickly he turns, and the most that he does, per second.
-const QUICK: [f32; 2] = [14., 8.4];
-const READY: [f32; 2] = [9., 5.4];
-const CALM: [f32; 2] = [4.2, 2.3];
+/// How quickly he turns, the most that he does, and how fast his hips come
+/// along while he stands, per second.
+type Haste = [f32; 3];
+const QUICK: Haste = [14., 8.4, f32::INFINITY];
+const READY: Haste = [9., 5.4, 28.];
+const CALM: Haste = [4.2, 2.1, 7.];
+/// So far from the goal, in radians, his head has gone ahead all the way.
+const LOOKS: f32 = 0.7;
 /// How hard he throws himself into a curve at a run, in m/s2.
 const CURVE: f32 = 10.;
 
@@ -93,6 +100,7 @@ impl Locomotion {
                 bearing: None,
                 course: None,
                 turn: 0.,
+                leads: [0.; 2],
                 ticks: 0,
                 part: 0.,
                 feet: None,
@@ -325,8 +333,11 @@ impl Body {
         let aside = PI + (0.45 - PI) * ramp(1., 2.6, speed);
         let course = |way: f32| goes + wrap(way - goes).clamp(-aside, aside);
         let own = self.course.map(course).or(moves.then_some(goes));
+        let still = 1. - ramp(0.1, 0.7, speed);
         let Some(target) = self.bearing.or(own) else {
             self.turn -= (self.turn * gain(dt, 16.)).clamp(-most, most);
+            self.gait.round = 0.;
+            self.lead(0., dt);
             if free {
                 self.yaw = wrap(self.yaw + self.turn * dt);
             }
@@ -336,7 +347,7 @@ impl Body {
         // already turning, or else goes to his left. Rounding never decides.
         let way = if self.turn < -0.3 { -0.4 } else { 0.4 };
         let delta = wrap(target - self.yaw - way) + way;
-        let [eager, most_turn] = if free { self.haste } else { QUICK };
+        let [eager, most_turn, gathers] = if free { self.haste } else { QUICK };
         let most_turn = if free {
             most_turn.min(CURVE / velocity.length().max(0.1))
         } else {
@@ -344,10 +355,38 @@ impl Body {
         };
         let speed = (delta * eager).clamp(-most_turn, most_turn);
         let follow = if free { 20. } else { 38. };
-        self.turn += ((speed - self.turn) * gain(dt, follow)).clamp(-most, most);
+        // Standing, eyes, head and chest go first. The hips follow them, and
+        // the feet the hips.
+        self.gait.round = if free { delta } else { 0. };
+        self.lead(if free { still * (delta / LOOKS).clamp(-1., 1.) } else { 0. }, dt);
+        let grows = speed * self.turn >= 0. && speed.abs() > self.turn.abs();
+        let gathers = if free && grows {
+            let after = gathers * ramp(0., 0.4, self.leads[0].abs()) * dt;
+            most.min(most + (after - most) * still)
+        } else {
+            most
+        };
+        self.turn += ((speed - self.turn) * gain(dt, follow)).clamp(-gathers, gathers);
         // Walking freely he swings a little past and comes back.
         let past = if free { PI } else { delta.abs() };
         self.yaw = wrap(self.yaw + (self.turn * dt).clamp(-past, past));
+    }
+
+    /// Where eyes, head and chest are ahead of the hips follows `goal`.
+    fn lead(&mut self, goal: f32, dt: f32) {
+        let rate = 3. * self.haste[0];
+        let [at, speed] = &mut self.leads;
+        let off = *at - goal;
+        let b = *speed + rate * off;
+        let decay = (-dt * rate).exp();
+        *speed = (*speed - rate * b * dt) * decay;
+        *at = goal + (off + dt * b) * decay;
+    }
+
+    /// On his way he looks into a curve by as much as he turns.
+    fn steering(&self) -> f32 {
+        let curve = (self.turn * 0.12).clamp(-1., 1.);
+        if self.leads[0].abs() > curve.abs() { self.leads[0] } else { curve }
     }
 
     fn drive(&self) -> Drive {
@@ -362,7 +401,7 @@ impl Body {
             shift: g.shift,
             step: g.step,
             thrust: Vec2::from_angle(-self.yaw).rotate(g.thrust),
-            steering: (self.turn * 0.12).clamp(-1., 1.),
+            steering: self.steering(),
             vital: self.vital,
             guard: g.wary(),
         }

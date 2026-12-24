@@ -277,7 +277,7 @@ fn rooms(it: &mut Yard, next: usize) {
 
 #[test]
 fn the_constable_has_the_place_until_a_cut_is_meant_for_somebody_else() {
-    let makes = Make::all();
+    let makes = Make::one_handed();
     let mut it = Yard::new(3, 2.4);
     it.duel.gird(Some(&makes[0]), false);
     let constable = 3;
