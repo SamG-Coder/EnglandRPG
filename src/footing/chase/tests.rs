@@ -1,6 +1,6 @@
 use super::*;
 use crate::footing::{Obstacle, Rect};
-use std::{path::Path, time::Instant};
+use std::time::Instant;
 
 fn flat() -> Footing {
     Footing {
@@ -193,7 +193,7 @@ fn tread(scene: &Scene, p: Vec3) -> f32 {
 #[test]
 #[ignore = "requires a prepared Village"]
 fn village_arm_and_surface_checks() {
-    let path = Path::new("out/holding/village.json");
+    let path = &crate::scene::prepared_village();
     let plants = path.with_extension("plants.json");
     let resident = std::env::var_os("ENGLANDRPG_RESIDENT").map(std::path::PathBuf::from);
     let scene = Scene::load_for_view(

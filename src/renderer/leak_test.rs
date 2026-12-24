@@ -266,7 +266,9 @@ fn downpour_stays_outside_the_sealed_shell() -> Result<()> {
             // this point, well within the roof and below world zero.
             let data: Vec<Vec4> = read_field(&r.g, &mut r.q, &r.sky.table)?;
             let n = rain::SIDE as usize;
-            let columns = &data[data.len() - rain::CELLS as usize..];
+            // The moonlit air comes after them.
+            let end = data.len() - (sky::AIR[0] * sky::AIR[1]) as usize;
+            let columns = &data[end - rain::CELLS as usize..end];
             assert!(columns.iter().all(|v| v.is_finite()));
             for level in columns.chunks_exact(n * n) {
                 let hit = level[n / 2 * n + n / 2];

@@ -311,6 +311,13 @@ pub struct Stable<'a> {
     pub beasts: &'a [&'a Path],
 }
 
+/// The prepared village, for the tests that need the real one.
+#[cfg(test)]
+pub fn prepared_village() -> std::path::PathBuf {
+    std::env::var_os("ENGLANDRPG_SITE")
+        .map_or_else(|| "out/holding/village.json".into(), Into::into)
+}
+
 impl Scene {
     pub fn load(path: &Path) -> Result<Self> {
         Self::load_geometry(
@@ -423,7 +430,7 @@ impl Scene {
             );
             return crate::tree::studio(crate::tree::load(path)?);
         }
-        let header = fs::read(path).context("read scene header")?;
+        let header = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
         let mut desc: Header = serde_json::from_slice(&header)?;
         let header_id = input.header_id(&header);
         drop(header);

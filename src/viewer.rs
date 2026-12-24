@@ -384,6 +384,10 @@ impl Live {
                 let folder = played.then(|| preferences::folder().ok()).flatten();
                 let file = folder.map(|dir| dir.join("parish.json"));
                 let file = o.state.clone().or(file);
+                if let Some(file) = file.as_deref().filter(|_| played) {
+                    let free = crate::parish::hold(file)?;
+                    ensure!(free, "{} is being played in another window", file.display());
+                }
                 let mut living = living::Living::new(names, &scene.worn_by(0), file)?;
                 if !played {
                     living.keep_file();
@@ -547,12 +551,13 @@ impl Live {
         let works = self.work.as_ref().is_none_or(|work| work.week.works());
         if let (Some(gate), Some(floor)) = (&mut self.gate, &mut self.footing) {
             let loaded = self.errand.as_ref().is_some_and(bread::Errand::busy);
+            let men = (self.bout.as_ref()).map_or(vec![], |bout| bout.duel.men());
             if k == K::KeyR {
                 gate.reset(floor);
             }
             if k == K::KeyX
                 && self.grounded
-                && let Some(msg) = gate.interact(r.camera, floor, loaded)
+                && let Some(msg) = gate.interact(r.camera, floor, loaded, &men)
             {
                 self.cue = (msg, if msg.is_empty() { 0. } else { 2.1 });
                 p.follow = false;
@@ -796,7 +801,7 @@ impl Live {
             asleep = living.still();
             if living.jumped() {
                 r.cut();
-                living.save()?;
+                living.keep();
             }
         }
         if self.player.is_some() && o.check_generation.is_some() {
@@ -1397,11 +1402,18 @@ impl ApplicationHandler for App {
             {
                 eprintln!("{reason:#}");
             }
-            if l.pause.to_title && saved.is_ok() {
+            if let Err(reason) = saved {
+                // He hears of it while the game is still there.
+                if !crate::title::mourns(&reason) {
+                    self.err.get_or_insert(reason);
+                }
+            }
+            crate::parish::let_go();
+            if l.pause.to_title {
                 // The menu lies over the game before that is gone.
                 crate::title::again();
             }
-            if let Err(error) = l.finish_live().and(saved) {
+            if let Err(error) = l.finish_live() {
                 self.err.get_or_insert(error);
             }
         }

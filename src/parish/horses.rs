@@ -348,14 +348,11 @@ mod tests {
             let at = all.iter().position(|line| line.kind.id == "brown");
             at.map(|at| (at, all[at].price, all[at].no, all[at].due))
         };
-        let (at, price, no, due) = row(&it, &visit).unwrap();
-        assert_eq!((price, due), (Some(640), None));
-        assert!(no.is_some() && !visit.buy(&mut it, &kinds, at));
-        // Whoever has worked for him pays at Martinmas or before.
-        it.worked.insert("carter".into(), it.now.after(-86400.));
+        // He has not enough money, and pays at Martinmas or before.
+        assert!(it.man.purse.sum() < 640 && it.worked.is_empty());
         let (at, price, no, due) = row(&it, &visit).unwrap();
         let (price, due) = (price.unwrap(), due.unwrap());
-        assert!(no.is_none() && price < 640);
+        assert!(no.is_none() && price == 640);
         assert!(visit.buy(&mut it, &kinds, at) && it.owns(brown) && it.may_lead(brown));
         assert_eq!((it.owes("john-carter"), it.owner(brown)), (price, HIM));
         assert!(row(&it, &visit).is_none() && it.man.pack.iter().all(|t| t.kind != "brown"));

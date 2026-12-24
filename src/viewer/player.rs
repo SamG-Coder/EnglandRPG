@@ -159,7 +159,7 @@ impl Player {
         let speed = self.velocity.length() + GAIN * dt;
         let step = speed.min(most).min(stop) * dt;
         let next = floor.step(eye, (left * (step / far).min(1.)).extend(0.));
-        self.velocity = (next - eye).with_z(0.) / dt;
+        self.velocity = ((next - eye).with_z(0.) / dt).clamp_length_max(speed);
         next
     }
 

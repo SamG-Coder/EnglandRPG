@@ -212,6 +212,7 @@ pub(super) fn bared(parish: &Parish, floor: &Footing) -> Vec<Lying> {
             at: at.extend(floor.ground_height(at)).into(),
             turn: LOOKS.perp().to_angle() + 0.35 * (k as f32 - 1.),
             since: parish.now,
+            lent: false,
         }
     };
     things.map(lies).collect()

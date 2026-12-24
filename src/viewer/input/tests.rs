@@ -488,10 +488,12 @@ fn held_turn_uses_the_same_ground_arc_on_fast_and_slow_frames() {
         }
         assert!(view.eye.x > 0.74 && view.eye.y > -0.68, "{hz}: {view:?}");
     }
-    let home = floor.step(scene.camera.eye, Vec3::ZERO);
+    // Out of a flight he comes down beside the post.
     let mut flying = scene.camera;
     flying.eye = Vec3::new(-0.48, -1.43, 3.);
-    assert_eq!(keys.walk(&floor, flying, 0.05), (home, true));
+    let beside = floor.step(flying.eye, Vec3::ZERO);
+    assert!(beside.truncate().distance(flying.eye.truncate()) < 1.);
+    assert_eq!(keys.walk(&floor, flying, 0.05), (beside, true));
     assert_eq!(live_step(1.), 0.125);
 }
 

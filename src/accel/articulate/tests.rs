@@ -12,11 +12,7 @@ use crate::{
 use anyhow::{Context, Result};
 use ash::vk::{self, AccessFlags as Access, PipelineStageFlags as Stage};
 use glam::{Vec3, Vec4};
-use std::{
-    fs::File,
-    io::Write,
-    path::{Path, PathBuf},
-};
+use std::{fs::File, io::Write, path::PathBuf};
 
 /// Optional actual player trajectory from the swapchain review. Keep this
 /// separate from the authored walk so both deformation paths can be checked.
@@ -53,7 +49,7 @@ fn driven_frames(scene: &Scene, path: PathBuf) -> Result<Vec<Frame>> {
 #[ignore = "requires a fitted resident walk and Vulkan synchronization validation"]
 fn posed_surface_history() -> Result<()> {
     let path = PathBuf::from(std::env::var("PEOPLE_WALK")?);
-    let village = Path::new("out/holding/village.json");
+    let village = &crate::scene::prepared_village();
     let scene = Scene::load_for_view(village, None, None, &[&path], &[], &[])?;
     let actor = scene.actors.first().context("expected animated resident")?;
     let g = Gpu::new(None, true, "")?;

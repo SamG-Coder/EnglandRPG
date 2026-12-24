@@ -12,6 +12,10 @@ pub(crate) trait Ground {
     fn height(&self, p: Vec2) -> f32;
     /// Upright solids whose footprint meets this rectangle.
     fn walls(&self, _low: Vec2, _high: Vec2, _found: &mut Vec<Wall>) {}
+    /// The nearest place to this one where somebody has room to stand.
+    fn stands(&self, at: Vec2) -> Vec2 {
+        at
+    }
 }
 
 impl<F: Fn(Vec2) -> f32> Ground for F {

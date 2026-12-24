@@ -1,6 +1,6 @@
 //! Things that lie about: on the ground where he dropped them, or on a table
 //! where somebody has put them.
-use super::{HIM, Moment, Parish, Thing, What, close};
+use super::{Deed, HIM, Moment, Parish, Thing, What, close};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -12,6 +12,9 @@ pub struct Lying {
     /// Radians round the vertical, against the clock from east.
     pub turn: f32,
     pub since: Moment,
+    /// It is not his, but he had it by right when he put it down.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lent: bool,
 }
 
 impl Lying {
@@ -30,13 +33,38 @@ impl Parish {
                 at,
                 turn,
                 since,
+                lent: false,
             });
         }
     }
 
+    /// He puts down one of the things that he has. What somebody has lent him
+    /// he may take up again.
+    pub fn puts_down(&mut self, thing: Thing, at: [f32; 3], turn: f32) {
+        let taken = |it: &Deed| it.what == What::Took && it.over.is_none() && it.is_it(&thing);
+        let lent = thing.whose.is_some() && !self.deeds.iter().any(taken);
+        let before = self.lying.len();
+        self.lay(thing, at, turn);
+        for it in &mut self.lying[before..] {
+            it.lent = lent;
+        }
+    }
+
+    /// One of what lies there. The rest of the heap stays.
+    pub(super) fn one_lying(&mut self, i: usize) -> Option<Lying> {
+        let heap = self.lying.get_mut(i)?;
+        let mut one = heap.clone();
+        one.thing.count = 1;
+        heap.thing.count -= 1;
+        if heap.thing.count == 0 {
+            self.lying.remove(i);
+        }
+        Some(one)
+    }
+
     /// He takes one of the things that lie about into his hand, whoever owns
     /// it. The mark of the owner stays on it, and it is a deed unless they live
-    /// in one house. Nothing else takes them.
+    /// in one house or it was lent to him. Nothing else takes them.
     pub fn take(&mut self, i: usize) -> Option<Thing> {
         let thing = self.lift(i)?;
         self.man.hold(thing.clone());
@@ -63,17 +91,15 @@ impl Parish {
     }
 
     fn lift(&mut self, i: usize) -> Option<Thing> {
-        let heap = self.lying.get_mut(i)?;
-        let (at, turn) = (heap.at, heap.turn);
-        let thing = Thing {
-            count: 1,
-            ..heap.thing.clone()
-        };
-        heap.thing.count -= 1;
-        if heap.thing.count == 0 {
-            self.lying.remove(i);
-        }
-        if let Some(owner) = thing.whose.as_ref().filter(|owner| !close(owner, HIM)) {
+        let Lying {
+            thing,
+            at,
+            turn,
+            lent,
+            ..
+        } = self.one_lying(i)?;
+        let owner = thing.whose.as_ref();
+        if let Some(owner) = owner.filter(|owner| !lent && !close(owner, HIM)) {
             let deed = self.did(What::Took, Some(owner), Some(&thing.kind), at.into());
             self.deeds[deed].turn = turn;
         }
@@ -136,5 +162,35 @@ mod tests {
         // It does not become his when it lies among his own.
         it.man.carry(Thing::new("whetstone"));
         assert_eq!(it.man.pack.len(), 2);
+    }
+
+    #[test]
+    fn what_was_lent_to_him_he_can_put_down_and_take_up_again() {
+        let kinds = Kinds::read().unwrap();
+        let mut it = Parish::begin(&kinds, &[]);
+        it.lying.clear();
+        it.man.pack.clear();
+        it.lend(&kinds, &["quilted-aketon".into()]);
+        assert!(it.fetch(it.stored().len() - 1));
+        for _ in 0..2 {
+            let aketon = it.man.give(At::Pack(0)).unwrap();
+            assert!(aketon.whose.is_some());
+            it.puts_down(aketon, [0.; 3], 0.);
+            it = serde_json::from_str(&serde_json::to_string(&it).unwrap()).unwrap();
+            assert!(it.take(0).is_some() && it.man.put_away());
+        }
+        assert!(it.deeds.is_empty());
+        // Whoever puts down what he has stolen steals it once more.
+        let stone = Thing {
+            whose: Some("nicholas".into()),
+            ..Thing::new("whetstone")
+        };
+        it.lay(stone, [0.; 3], 0.);
+        it.take(0).unwrap();
+        let stone = it.man.give(At::Hand).unwrap();
+        it.puts_down(stone, [1., 0., 0.], 0.);
+        it.take(0).unwrap();
+        assert_eq!(it.deeds.len(), 2);
+        it.check(&kinds).unwrap();
     }
 }

@@ -121,10 +121,15 @@ fn leaving_flight_keeps_a_valid_location_or_recovers_before_travel() {
         assert_eq!(floor.step(safe.with_z(altitude), Vec3::ZERO), safe);
     }
     let stride = Vec3::Y * (1.25 / 60.);
+    // Out of the post he comes down beside it.
+    let post = Vec3::new(-0.48, -1.43, 3.);
+    let beside = floor.step(post, stride);
+    assert!(floor.clear(beside.truncate()));
+    assert!(beside.truncate().distance(post.truncate()) < 0.5);
+    assert_eq!(floor.step(beside, Vec3::ZERO), beside);
     for blocked in [
-        Vec3::new(-0.48, -1.43, 3.), // post
-        Vec3::new(0.15, -0.6, 2.),   // board and shutter sweep
-        Vec3::new(1., -6., 1.6),     // outside the floor
+        Vec3::new(0.15, -0.6, 2.), // between the board and the shutter sweep
+        Vec3::new(1., -9., 1.6),   // far outside the floor
     ] {
         assert!(!floor.clear(blocked.truncate()));
         // Discard the attempted stride on the recovery frame only.
@@ -133,4 +138,34 @@ fn leaving_flight_keeps_a_valid_location_or_recovers_before_travel() {
         let next = floor.step(recovered, stride);
         assert!((next.y - home.y - stride.y).abs() < 1.0e-6);
     }
+}
+
+/// Somebody comes to stand where he is. He is beside him then, and never on
+/// the other side of the wall behind him.
+#[test]
+fn whoever_is_not_clear_any_more_steps_aside_on_his_side_of_the_wall() {
+    let edge = Vec2::splat(20.);
+    let wall = [-20., 0.3, 20., 0.4];
+    let floor = Footing::level([-edge, edge], Vec2::splat(-15.)).unwrap();
+    let mut floor = floor.with_solids(&[wall]);
+    let him = Vec2::new(3., 0.05);
+    assert!(floor.clear(him));
+    for angle in 0..12 {
+        let along = Vec2::from_angle(angle as f32 * 0.5);
+        for aside in [Vec2::ZERO, 0.1 * along, Vec2::new(0.1, -0.2)] {
+            floor.moving = vec![Obstacle {
+                centre: him + aside,
+                along,
+                half: Vec2::new(0.15, 0.24),
+            }];
+            let there = floor.nearest(him).unwrap();
+            assert!(floor.clear(there) && there.y < 0.1, "{there}");
+            assert!(there.distance(him) < 0.7, "{there}");
+            assert_eq!(floor.nearest(there), Some(there));
+            let eye = floor.step(him.extend(EYE), Vec3::X * 0.02);
+            assert_eq!(eye.truncate(), there);
+        }
+    }
+    assert_eq!(floor.nearest(Vec2::splat(f32::NAN)), None);
+    assert!(floor.step(Vec3::NAN, Vec3::ZERO).is_finite());
 }

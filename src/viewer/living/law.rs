@@ -96,8 +96,10 @@ pub(super) struct Law {
     /// How often he was told to put it away, and seconds until the next time.
     warned: usize,
     pause: f32,
-    /// Seconds since somebody asked him, and until somebody asks again.
+    /// Seconds since somebody asked him, how often he has done so by now, and
+    /// seconds until somebody asks again.
     since: f32,
+    times: usize,
     again: f32,
     lines: VecDeque<Said>,
     /// Seconds until the last line is over.

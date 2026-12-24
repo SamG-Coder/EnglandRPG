@@ -7,7 +7,7 @@ use super::*;
 mod tests;
 
 const NOISE: u32 = 128;
-const AIR: [u32; 2] = [256, 96];
+pub(super) const AIR: [u32; 2] = [256, 96];
 const DOME: [u32; 2] = [2048, 640];
 const SHADOW: u32 = 512;
 

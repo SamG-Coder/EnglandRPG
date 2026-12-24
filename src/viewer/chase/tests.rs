@@ -189,7 +189,7 @@ fn zoom_is_bounded_and_teleport_discards_the_old_wall_and_velocity() {
 #[ignore = "requires a prepared Village"]
 fn prepared_village_lens() {
     use crate::{footing::Footing, scene::Scene};
-    use std::{collections::BTreeMap, path::Path};
+    use std::collections::BTreeMap;
     fn orbit(floor: &Footing, at: Vec2) -> usize {
         let eye = floor.step(at.extend(EYE), Vec3::ZERO);
         assert!(eye.truncate().distance(at) < 0.01, "blocked path {at}");
@@ -220,7 +220,7 @@ fn prepared_village_lens() {
         tilts.len() * 24
     }
 
-    let path = Path::new("out/holding/village.json");
+    let path = &crate::scene::prepared_village();
     let plants = path.with_extension("plants.json");
     let plants = plants.exists().then_some(&*plants);
     let scene = Scene::load_for_view(path, None, plants, &[], &[], &[]).unwrap();

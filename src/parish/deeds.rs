@@ -261,7 +261,7 @@ impl Deed {
     }
 
     /// Whether this is what he took, by its kind and its owner.
-    fn is_it(&self, thing: &Thing) -> bool {
+    pub(super) fn is_it(&self, thing: &Thing) -> bool {
         thing.whose == self.to && Some(&thing.kind) == self.with.as_ref()
     }
 
@@ -601,18 +601,15 @@ impl Parish {
         let Some(i) = self.lying.iter().position(|on| it.is_it(&on.thing)) else {
             return false;
         };
-        let thing = self.lying[i].thing.clone();
-        let one = Thing { count: 1, ..thing };
-        self.lying[i].thing.count -= 1;
-        if self.lying[i].thing.count == 0 {
-            self.lying.remove(i);
-        }
-        self.puts_back(deed, one);
+        let Some(one) = self.one_lying(i) else {
+            return false;
+        };
+        self.puts_back(deed, one.thing);
         true
     }
 
     /// He pays the owner for what he no longer has. If it lies hidden in his
-    /// chest it is his from now on.
+    /// chest or anywhere else it is his from now on.
     pub fn pay_back(&mut self, deed: usize, sum: u32) -> bool {
         let Some(it) = self.deeds.get_mut(deed) else {
             return false;
@@ -624,9 +621,13 @@ impl Parish {
         it.over = Some(self.now);
         let own = self.chests.entry(HIM.into()).or_default();
         let hidden = own.things.iter().position(|thing| it.is_it(thing));
+        let lies = self.lying.iter().position(|on| it.is_it(&on.thing));
+        let whose = None;
         if let Some(thing) = hidden.and_then(|i| one_of(&mut own.things, i)) {
-            let whose = None;
             heap(&mut own.things, Thing { whose, ..thing });
+        } else if let Some(mut on) = lies.and_then(|i| self.one_lying(i)) {
+            on.thing.whose = whose;
+            self.lying.push(on);
         }
         let chest = self.chests.entry(owner).or_default();
         chest.purse.add(Purse::of(sum));
@@ -676,12 +677,14 @@ impl Parish {
     }
 
     /// Who would answer for him: those for whom he has worked lately, unless
-    /// he has done something to them. C
+    /// he has done something to them. For the watch it is whoever has his turn,
+    /// and nobody knows who that was. C
     pub fn vouches(&self) -> Vec<&'static str> {
         let wronged = |who: &str| (self.deeds.iter()).any(|it| it.to.as_deref() == Some(who));
         let mut all: Vec<_> = (self.worked.keys())
             .filter_map(|id| Some(Job::of(id)?.who.as_str()))
-            .filter(|who| self.worked_for(who) && !wronged(who) && !close(who, HIM))
+            .filter(|who| PEOPLE.contains_key(*who) && self.worked_for(who))
+            .filter(|who| !wronged(who) && !close(who, HIM))
             .collect();
         all.dedup();
         all
