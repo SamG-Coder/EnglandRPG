@@ -375,8 +375,8 @@ fn bent(p: Vec3, high: f32, t: f32) -> Vec3 {
 fn fruit_goes_with_its_twig_in_the_wind() {
     let sway = Sway(15.4);
     for plant in Plant::all() {
-        for &twig in plant.on.values().flatten() {
-            let twig = Vec3::from(twig);
+        for twig in plant.on.values().flatten() {
+            let twig = Vec3::from(twig.at());
             let far = sway.carries(twig);
             let off = (0..600).map(|k| {
                 let t = 1000. + k as f32 / 10.;

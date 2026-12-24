@@ -1,5 +1,5 @@
 {
-  "about": "The plants that can be picked, where they grow, how they look to somebody who does not know them, and what people say who do. They say what was believed then and nothing about what helps. Days say how long a bunch lasts in the pack (wilts), hangs until it is dry (dries), and how long nothing grows again in that place (again). A place is east and north in metres, a turn in degrees and a size. For fruit, on has places on twigs that are thick enough and can be seen from outside, as each kind of bush stands without turn and size, and each says how many of them bear. A hand takes a stem so high above the ground, and fruit so far out along the twig and so far below it (grip, in metres). In his hand it becomes so much narrower and longer (gathers), and broad leaves stand up from where they point and how steeply they rise (leaves, in degrees, for each model). The wind moves it by so much for each metre of its height (bends). Every entry says after E, R or C where it comes from. What was looked up is in docs/history/herbs.md.",
+  "about": "The plants that can be picked, where they grow, how they look to somebody who does not know them, and what people say who do. They say what was believed then and nothing about what helps. Days say how long a bunch lasts in the pack (wilts), hangs until it is dry (dries), and how long nothing grows again in that place (again). A place is east and north in metres, a turn in degrees and a size. For fruit, on has places on twigs that are thick enough and can be seen from outside, as each kind of bush stands without turn and size, and each says how many of them bear. With two more numbers the fruit sits round the twig, which goes that way: its turn and how steeply it rises, in degrees. A hand takes a stem so high above the ground, and fruit so far out from the twig and so far below it (grip, in metres). In his hand it becomes so much narrower and longer (gathers), and broad leaves stand up from where they point and how steeply they rise (leaves, in degrees, for each model). The wind moves it by so much for each metre of its height (bends). Every entry says after E, R or C where it comes from. What was looked up is in docs/history/herbs.md.",
   "plants": [
     {
       "id": "yarrow",
@@ -86,13 +86,14 @@
       "id": "sloes",
       "name": "sloes",
       "models": ["sloes-1", "sloes-2"],
-      "grip": [0.06, -0.034],
+      "grip": [0, -0.012],
+      "gathers": [0.85, 0.85],
       "bends": 0.02,
       "wilts": 15,
       "again": 330,
       "told": {},
       "on": {
-        "sloe": [[-1.334, -0.096, 1.648], [-1.034, -0.671, 1.596], [-0.466, -0.609, 1.437], [-0.333, -1.145, 1.519], [0.017, -1.01, 1.272], [0.606, -0.841, 1.404], [1.04, -0.697, 1.658], [0.95, -0.523, 1.049], [1.396, 0.357, 1.646], [1.029, 0.556, 1.517], [0.145, 1.097, 1.627], [-0.172, 1.242, 1.638], [-0.733, 0.789, 1.625], [-1.279, 0.318, 1.394]]
+        "sloe": [[-0.994, -0.667, 1.545, -174, 52], [-0.354, -1.167, 1.591, 30, 47], [0.134, -1.055, 1.685, 17, 47], [0.629, -0.787, 1.562, 77, 44], [0.976, -0.634, 1.598, 65, 20], [0.949, -0.521, 1.047, -64, 50], [1.406, 0.21, 1.634, -62, 5], [1.245, 0.575, 1.616, 84, 25], [0.615, 0.375, 1.28, -75, 49], [0.235, 1.149, 1.368, -9, 48], [0.115, 1.094, 1.616, 8, 21], [-0.186, 1.26, 1.668, 128, 52], [-0.51, 0.355, 1.297, 109, 47], [-1.277, 0.331, 1.396, 82, 12], [-0.989, 0.043, 1.068, 142, 48]]
       },
       "each": 7,
       "basis": "R, they turn blue in September and hang into the winter. C as for the elderberries"

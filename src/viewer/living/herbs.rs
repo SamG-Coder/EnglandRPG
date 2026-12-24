@@ -31,8 +31,10 @@ mod tests;
 /// tells him what he has there.
 const REACH: f32 = 1.7;
 const TALKS: f32 = 2.2;
-/// So far from the ground he takes fruit from a twig, in metres.
+/// So far from the ground he takes fruit from a twig, in metres. So near to
+/// another bush the leaves of that one hide it.
 const TWIGS: [f32; 2] = [0.92, 1.68];
+const HIDES: f32 = 2.;
 /// He turns by so many sixteenths at the most to get at a plant from another
 /// side, and to have room before a peg.
 const SIDES: [i32; 2] = [5, 1];
@@ -150,6 +152,8 @@ struct Spot {
     leaves: &'static [[f32; 2]],
     at: Vec3,
     turn: f32,
+    /// How steeply the twig rises round which it sits.
+    rise: f32,
     size: f32,
     /// A twig bears it, on this side of its bush.
     out: Option<Vec2>,
@@ -167,17 +171,22 @@ impl Spot {
             leaves: plant.leaves.get(form).map_or(&[], |all| all),
             at,
             turn,
+            rise: 0.,
             size,
             out: None,
             sways: Vec3::ZERO,
         }
     }
 
+    fn turned(&self) -> Quat {
+        Quat::from_rotation_z(self.turn) * Quat::from_rotation_x(self.rise)
+    }
+
     /// As it grows. The wind has only so much of it.
     fn grows(&self, sway: Sway, wind: f32, share: f32) -> Mat4 {
-        let turn = Quat::from_rotation_z(self.turn);
+        let size = Vec3::splat(self.size);
         let to = self.at + share * sway.leans(wind) * self.sways;
-        let mut at = Mat4::from_scale_rotation_translation(Vec3::splat(self.size), turn, to);
+        let mut at = Mat4::from_scale_rotation_translation(size, self.turned(), to);
         let by = share * self.plant.bends * breeze(self.at.truncate(), wind, self.turn);
         at.z_axis += self.size * by.extend(0.).extend(0.);
         at
@@ -548,7 +557,7 @@ impl Herbs {
         };
         let there = match (spot, job.what, self.rail) {
             (Some(spot), ..) => Rigid {
-                rotation: Quat::from_rotation_z(spot.turn),
+                rotation: spot.turned(),
                 offset: spot.grip(),
             },
             (_, What::Hang(peg) | What::Fetch(peg), Some(rail)) => hung(rail, peg),
@@ -631,19 +640,29 @@ fn grown(bushes: Vec<Bush>, sway: Sway, floor: &Footing) -> Vec<Spot> {
         }
         for bush in &bushes {
             let twigs = plant.on.get(bush.species).into_iter().flatten();
-            let twigs = twigs.enumerate().filter_map(|(k, &twig)| {
-                let twig = bush.first * Vec3::from(twig);
+            let twigs = twigs.enumerate().filter_map(|(k, twig)| {
+                let at = bush.first * Vec3::from(twig.at());
                 let grows = |v: Vec3| bush.turn * (bush.size / bush.first * v);
-                let out = grows(twig).truncate().normalize();
-                let side = out.to_angle() - FRAC_PI_2;
-                let mut spot = Spot::new(plant, k, bush.root + grows(twig), side, 1.);
+                let out = grows(at).truncate().normalize();
+                let way = twig.way().map(|it| it.map(f32::to_radians));
+                let side = match way {
+                    Some([turn, _]) => {
+                        (bush.turn * Quat::from_rotation_z(turn) * Vec3::X).truncate()
+                    }
+                    None => out,
+                };
+                let side = side.to_angle() - FRAC_PI_2;
+                let mut spot = Spot::new(plant, k, bush.root + grows(at), side, 1.);
+                spot.rise = way.map_or(0., |[_, rise]| rise);
                 spot.out = Some(out);
-                spot.sways = grows(sway.carries(twig));
-                let at = spot.at;
-                let ground = floor.ground_height(at.truncate());
+                spot.sways = grows(sway.carries(at));
+                let ground = floor.ground_height(spot.at.truncate());
                 let high = (TWIGS[0]..TWIGS[1]).contains(&(spot.grip().z - ground));
                 let to = before(spot.grip().truncate(), -out, spot.reach(ground));
-                (high && floor.clear(to)).then_some(spot)
+                let hides = |it: &&Bush| it.root.truncate().distance(to) < HIDES * it.size;
+                let others = bushes.iter().filter(|it| it.root != bush.root);
+                let seen = others.filter(hides).count() == 0;
+                (high && seen && floor.clear(to)).then_some(spot)
             });
             let twigs: Vec<_> = twigs.collect();
             // Some of them, all round the bush.

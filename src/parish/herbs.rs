@@ -62,7 +62,7 @@ pub struct Plant {
     /// Places on twigs, for each kind of bush as it stands without a turn and
     /// a size, and how many of them bear it.
     #[serde(default)]
-    pub on: BTreeMap<String, Vec<[f32; 3]>>,
+    pub on: BTreeMap<String, Vec<Twig>>,
     #[serde(default)]
     pub each: usize,
     #[serde(rename = "basis")]
@@ -71,6 +71,30 @@ pub struct Plant {
 
 fn same() -> [f32; 2] {
     [1.; 2]
+}
+
+/// A place on a twig. Some fruit hangs down from there. Other sits round the
+/// twig, which goes that way: its turn, and how steeply it rises, in degrees.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(untagged)]
+pub enum Twig {
+    Below([f32; 3]),
+    Round([f32; 5]),
+}
+
+impl Twig {
+    pub fn at(self) -> [f32; 3] {
+        match self {
+            Self::Below(at) | Self::Round([at @ .., _, _]) => at,
+        }
+    }
+
+    pub fn way(self) -> Option<[f32; 2]> {
+        match self {
+            Self::Below(_) => None,
+            Self::Round([.., turn, rise]) => Some([turn, rise]),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]

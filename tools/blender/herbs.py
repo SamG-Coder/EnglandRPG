@@ -835,25 +835,19 @@ BARK, WAX, SLOE = np.array([0.050, 0.038, 0.032]), np.array([0.072, 0.098, 0.165
 
 
 def sloe(seed, count):
-    """A thorny twig of blackthorn: its sloes, which a hand strips off, and the
-    twig that stays with a few leaves."""
+    """Sloes on short stalks all round a piece of twig, which a hand strips off,
+    and a thorn and a few leaves that stay. The bush has the twig itself: it
+    runs through the origin along +Y, and mostly upwards."""
     rng = np.random.default_rng(seed)
-    long = 0.150
-    t = np.linspace(0, 1, 12)
-    line = np.stack([0.010 * np.sin(4 * t), long * t - 0.02, -0.018 * t**2], 1)
-    done = tube(line, 0.0021 - 0.0011 * t, lit(BARK), 6, long=0.05)
-    for k in range(4):
-        root, ahead = on(line, 0.2 + 0.2 * k)
-        way = unit(ahead + 1.3 * heading(np.array(k * 2.0), 0.5))
-        done += tube(np.array([root, root + way * 0.010, root + way * 0.019]), [0.0011, 0.0007, 0.0001], lit(BARK), 5)
+    long, down = 0.0098 * count, unit(np.array([0.0, -0.8, -1.0]))
     fruit, places = [], []
     for k in range(count):
-        root, ahead = on(line, 0.12 + 0.80 * (k + 0.5) / count)
-        out = heading(np.array(0.9 + k * GOLDEN), -0.5)
-        out[1] *= 0.5
-        tip = root + unit(out) * rng.uniform(0.006, 0.009) - UP * 0.002
+        root = np.array([0.0, long * ((k + 0.5) / count - 0.5) + rng.normal(0, 0.0015), 0.0])
+        turn = 0.9 + k * GOLDEN
+        out = unit(np.array([np.cos(turn), rng.uniform(-0.2, 0.4), np.sin(turn)]) + 0.35 * down)
+        tip = root + out * rng.uniform(0.0065, 0.0090)
         fruit += tube(np.array([root, tip]), 0.00055, lit([0.075, 0.095, 0.035]), 4, ends=(False, False))
-        places.append(tip + unit(out - UP * 0.7) * 0.0062)
+        places.append(tip + unit(out + 0.5 * down) * 0.0062)
     places = np.array(places)
     for _ in range(60):
         gap = places[:, None] - places[None]
@@ -862,7 +856,7 @@ def sloe(seed, count):
         places = places + 0.4 * (gap / far[:, :, None] * push[:, :, None]).sum(1)
     form = ball(9, 14)
     size = 0.0065 * rng.uniform(0.88, 1.12, count)
-    looks = unit(places - np.stack([0 * places[:, 0], places[:, 1], 0 * places[:, 2]], 1) - UP * 0.01)
+    looks = unit(places * [1, 0, 1] + 0.004 * down)
     v, f = scatter(form, places, standing(looks, rng.uniform(0, TAU, count)),
                    np.stack([size, size, size * 1.06], 1), np.ones((count, 1, 3)), 0.8)  # fmt: skip
     # The bloom of the skin has been rubbed off where leaves touch it.
@@ -871,11 +865,12 @@ def sloe(seed, count):
     v[:, 8:11] = lit(mix(SLOE, WAX, share) * np.repeat(rng.uniform(0.75, 1.2, count), len(form[0]))[:, None])
     v[:, 3] = 0.45 + 0.55 * share
     fruit.append((v, f))
-    for k in range(7):
-        root, _ = on(line, 0.15 + 0.13 * k)
-        turn = k * GOLDEN + 0.4
-        size = rng.uniform(0.022, 0.036)
-        rib, side = arch(root, turn, rng.uniform(0.2, 0.9), rng.uniform(-0.6, 0.1), size, 8, rng.normal(0, 0.3))
+    way = unit(np.array([0.8, 0.5, 0.4]))
+    done = tube(np.array([0 * way, way * 0.013, way * 0.024]), [0.0012, 0.0008, 0.0001], lit(BARK), 5)
+    for k in range(5):
+        root = np.array([0.0, long * (0.24 * k - 0.45), 0.0])
+        size = rng.uniform(0.022, 0.034)
+        rib, side = arch(root, k * GOLDEN + 2.2, rng.uniform(0.2, 0.9), rng.uniform(-0.6, 0.1), size, 8, rng.normal(0, 0.3))
         b = np.linspace(0, 1, 8)
         width = (np.sin(np.pi * np.clip((b - 0.12) / 0.88, 0, 1) ** 0.9) ** 0.85 * size * 0.24 + 0.0005)[:, None] * np.ones((1, 2))
         old = mix([0.050, 0.095, 0.028], [0.24, 0.17, 0.035], rng.uniform(0, 1) ** 3)
@@ -925,8 +920,8 @@ THINGS = {
     "mugwort-bunch": lambda: bunch("mugwort", 107),
     "elderberries-1": lambda: elder(61, 0.105),
     "elderberries-2": lambda: elder(67, 0.080),
-    "sloes-1": lambda: sloe(71, 7),
-    "sloes-2": lambda: sloe(73, 5),
+    "sloes-1": lambda: sloe(71, 8),
+    "sloes-2": lambda: sloe(73, 6),
     "herb-rail": rail,
 }
 
