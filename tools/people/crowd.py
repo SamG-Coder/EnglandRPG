@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
+import skull
 from wardrobe import cote, hose, robe
 
 # Dyes of the time as they lie in the corners of the cloth: the wool of brown
@@ -74,12 +75,17 @@ class Person:
     rank: str
     can: tuple  # what he can be in York, as assets/life/york-people.json says it
     note: str
+    age: int  # as he looks
     #: For each slot the dye it has and the one it gets.
     dyes: dict = field(default_factory=dict)
     hair: str = ""
     beard: str = "whole"
     #: Whose face he has, if that is not the name of the light man.
     face: str = ""
+    #: The face as it was fitted. Everybody else gets a skull by his name.
+    own: bool = False
+    #: How far his shoulders lie back behind a head that reaches forward.
+    stoop: float = 0.0
 
 
 def dyed(v, old, new):
@@ -154,11 +160,14 @@ def make(source, out, person):
     out.mkdir(parents=True)
     for path in source.glob("*.maps"):
         share(path, out / path.name)
+    traits = skull.drawn(person.name)
     for item in man["items"]:
         path = source / (item["asset"] + ".bin")
         change = person.dyes.get(item["slot"])
+        above = item["slot"] in ("body", "hood", "coif", "hat")
+        bend = person.stoop and item["slot"] not in ("hose", "boots")
         head = item["slot"] == "body" and (person.hair or person.beard != "whole")
-        if not change and not head:
+        if not change and not head and not bend and (person.own or not above):
             share(path, out / path.name)
             continue
         raw = path.read_bytes()
@@ -170,6 +179,10 @@ def make(source, out, person):
             faces = sum(s["triangles"] for s in item["sections"] if s["layer"] != "hair")
             v, t = groomed(v, t, faces, person, stature)
             item["sections"][-1]["triangles"] = len(t) - faces
+        if above and not person.own:
+            v = skull.moved(v, stature, lambda p: skull.shift(p, traits), 1.44)
+        if bend:
+            v = skull.moved(v, stature, lambda p: skull.stooped(p, person.stoop), 1.0)
         item.update(vertices=len(v), triangles=len(t))
         with (out / path.name).open("wb") as f:
             v.astype("<f4").tofile(f)
@@ -203,11 +216,14 @@ PEOPLE = (
         "merchant", "merchant", "merchant",
         RICH,
         "Rich, stout and past fifty, in a long murrey gown with fur at its edges, a beaver hat and a purse",
+        52,
+        own=True,
     ),
     Person(
         "draper", "merchant", "merchant",
         RICH,
         "The same gown in dark green, his beard cut short",
+        47,
         {"cote": ("murrey", "dark-green")},
         hair="dark",
         beard="short",
@@ -215,13 +231,16 @@ PEOPLE = (
     Person(
         "mercer", "tall", "merchant",
         (*RICH, "squire"),
-        "Tall and grey, with a small beard, in a long gown of woad blue with fur at its edges and a madder hood",
+        "Tall and fair with a small beard, in a long gown of woad blue with fur at its edges and a madder hood",
+        29,
         {"cote": ("murrey", "woad")},
+        own=True,
     ),
     Person(
         "apothecary", "tall", "merchant",
         RICH,
         "The same gown in tawny with a dark hood, dark and shaved",
+        34,
         {"cote": ("murrey", "tawny"), "hood": ("madder", "dark-grey")},
         hair="dark",
         beard="gone",
@@ -230,11 +249,14 @@ PEOPLE = (
         "craftsman", "craftsman", "craftsman",
         APRON,
         "Strong, in a green cote with a coif and a linen apron",
+        34,
+        own=True,
     ),
     Person(
         "second-baker", "craftsman", "craftsman",
         APRON,
         "The same in russet, with brown hose and no beard",
+        28,
         {"cote": ("green", "russet"), "hose": ("hose", "brown")},
         hair="dark",
         beard="gone",
@@ -243,6 +265,7 @@ PEOPLE = (
         "glover", "craftsman", "craftsman",
         APRON,
         "The same in pale blue, his dark beard short",
+        32,
         {"cote": ("green", "pale-blue"), "hose": ("hose", "grey")},
         hair="black",
         beard="short",
@@ -251,6 +274,7 @@ PEOPLE = (
         "chandler", "craftsman", "craftsman",
         APRON,
         "The same in undyed wool with brown hair and a short beard",
+        39,
         {"cote": ("green", "undyed"), "hose": ("hose", "dark-grey")},
         hair="brown",
         beard="short",
@@ -259,13 +283,15 @@ PEOPLE = (
         "pewterer", "craftsman", "craftsman",
         APRON,
         "The same in grey, his beard red",
+        36,
         {"cote": ("green", "grey"), "hose": ("hose", "brown")},
         hair="red",
     ),
     Person(
         "butcher", "stout", "craftsman",
         APRON,
-        "Stout, in a madder cote with a linen apron, his beard red and short",
+        "Stout, in a madder cote with a linen apron, red hair and a short greying beard",
+        50,
         hair="red",
         beard="short",
         face="merchant",
@@ -274,6 +300,7 @@ PEOPLE = (
         "potter", "stout", "craftsman",
         APRON,
         "The same in undyed wool, dark and shaved",
+        45,
         {"cote": ("madder", "undyed"), "hose": ("grey-hose", "brown")},
         hair="black",
         beard="gone",
@@ -283,12 +310,14 @@ PEOPLE = (
         "porter", "hooded", "commoner",
         ROAD,
         "Strong, in a russet cote with a girdle and a blue hood on his shoulders",
+        33,
         face="craftsman",
     ),
     Person(
         "water-carrier", "hooded", "commoner",
         ROAD,
         "The same in green with a brown hood, fair and shaved",
+        27,
         {"cote": ("russet", "green"), "hood": ("blue", "brown"), "hose": ("hose", "grey")},
         hair="fair",
         beard="gone",
@@ -298,6 +327,7 @@ PEOPLE = (
         "labourer", "hooded", "commoner",
         ROAD,
         "The same in undyed wool with a madder hood, his beard black and short",
+        38,
         {"cote": ("russet", "undyed"), "hood": ("blue", "madder"), "hose": ("hose", "dark-grey")},
         hair="black",
         beard="short",
@@ -307,11 +337,14 @@ PEOPLE = (
         "journeyman", "thin", "craftsman",
         BENCH,
         "A thin youth in a grey cote with a leather apron",
+        20,
+        own=True,
     ),
     Person(
         "second-journeyman", "thin", "craftsman",
         BENCH,
         "The same in brick red with fair hair",
+        22,
         {"cote": ("grey", "brick"), "hose": ("hose", "grey")},
         hair="fair",
     ),
@@ -319,6 +352,7 @@ PEOPLE = (
         "locksmith", "thin", "craftsman",
         BENCH,
         "The same in brown with black hair",
+        23,
         {"cote": ("grey", "brown"), "hose": ("hose", "dark-grey")},
         hair="black",
     ),
@@ -326,18 +360,22 @@ PEOPLE = (
         "young-mason", "thin", "craftsman",
         BENCH,
         "The same in dull green with dark hair",
+        21,
         {"cote": ("grey", "green"), "hose": ("hose", "undyed")},
         hair="dark",
     ),
     Person(
         "carter", "dark", "commoner",
         ROAD,
-        "Dark with a full beard, in a blue cote with a girdle and a purse",
+        "Dark with a moustache, in a blue cote with a girdle and a purse",
+        41,
+        own=True,
     ),
     Person(
         "countryman", "dark", "commoner",
         ROAD,
         "The same in undyed wool, shaved",
+        36,
         {"cote": ("blue", "undyed"), "hose": ("hose", "brown")},
         hair="brown",
         beard="gone",
@@ -345,20 +383,23 @@ PEOPLE = (
     Person(
         "watchman", "dark", "commoner",
         ROAD,
-        "The same in brown, black, with a short beard",
+        "The same in brown, his hair black",
+        43,
         {"cote": ("blue", "brown"), "hose": ("hose", "grey")},
         hair="black",
-        beard="short",
     ),
     Person(
         "gardener", "old", "commoner",
         ROAD,
         "White beard, in a russet cote with a linen girdle and a grey hood on his head",
+        66,
+        own=True,
     ),
     Person(
         "old-labourer", "old", "commoner",
         ROAD,
         "The same in dark grey with a brown hood",
+        63,
         {"cote": ("russet", "dark-grey"), "hood": ("grey", "brown"), "hose": ("hose", "undyed")},
         beard="short",
     ),
@@ -366,11 +407,14 @@ PEOPLE = (
         "fruit-seller", "short", "commoner",
         ROAD,
         "Short and strong, badly shaved, in a green cote with a straw hat",
+        38,
+        own=True,
     ),
     Person(
         "mason", "short", "craftsman",
         ROAD,
         "The same in undyed wool with red hair",
+        36,
         {"cote": ("green", "undyed"), "hose": ("hose", "grey")},
         hair="red",
     ),
@@ -378,6 +422,7 @@ PEOPLE = (
         "swineherd", "short", "commoner",
         ROAD,
         "The same in brown with black hair",
+        40,
         {"cote": ("green", "brown"), "hose": ("hose", "undyed")},
         hair="black",
     ),
@@ -385,11 +430,14 @@ PEOPLE = (
         "market-keeper", "lean", "craftsman",
         TRADER,
         "Lean with a grey moustache, in a blue cote with a felt hat and a purse",
+        55,
+        own=True,
     ),
     Person(
         "saddler", "lean", "craftsman",
         TRADER,
         "The same in madder, shaved",
+        50,
         {"cote": ("blue", "madder"), "hose": ("grey-hose", "brown")},
         beard="gone",
     ),
@@ -397,26 +445,33 @@ PEOPLE = (
         "vicar", "clerk", "clergy",
         ("vicar choral",),
         "A clerk of the Minster in a long black gown with a hood and a coif, shaved",
+        45,
         {"cote": ("habit", "black"), "hood": ("habit", "black")},
         beard="gone",
+        face="lean",
     ),
     Person(
         "second-vicar", "clerk", "clergy",
         ("vicar choral", "apothecary"),
         "The same in dark brown, with brown hair",
+        38,
         {"cote": ("habit", "brown"), "hood": ("habit", "brown")},
         hair="brown",
         beard="gone",
+        face="lean",
     ),
     Person(
         "grey-friar", "friar", "clergy",
         ("friar",),
         "A Franciscan with a shaved crown, a rope and bare feet",
+        44,
+        own=True,
     ),
     Person(
         "second-grey-friar", "friar", "clergy",
         ("friar",),
         "His companion in a browner habit with black hair",
+        40,
         {"cote": ("habit", "sheep"), "hood": ("habit", "sheep")},
         hair="black",
     ),
@@ -424,11 +479,14 @@ PEOPLE = (
         "servant", "servant", "servant",
         ("servant", "squire"),
         "Red-haired and young, in the livery of a house, sanguine on his right and blue on his left",
+        24,
+        own=True,
     ),
     Person(
         "second-servant", "servant", "servant",
         ("servant", "porter"),
         "Another of the same house with fair hair and brown hose",
+        22,
         {"hose": ("grey-hose", "brown")},
         hair="fair",
     ),
@@ -436,11 +494,14 @@ PEOPLE = (
         "poor-man", "poor", "poor",
         ("poor man",),
         "Bald and grey, in a patched grey cote with a linen girdle, with bare legs and bare feet",
+        58,
+        own=True,
     ),
     Person(
         "second-poor-man", "poor", "poor",
         ("poor man",),
         "The same patches on brown wool, his beard short and brown",
+        49,
         {"cote": ("grey", "brown")},
         hair="brown",
         beard="short",
@@ -449,6 +510,8 @@ PEOPLE = (
         "squire", "noble", "noble",
         ("squire",),
         "A lord in crimson silk with a mantle lined with fur",
+        30,
+        own=True,
     ),
 )
 
@@ -463,7 +526,10 @@ def main(lights, out, *names):
         print("CROWD", person.name, person.rank, flush=True)
     there = [p for p in PEOPLE if (out / p.name / "resident.json").exists()]
     table = [
-        dict(name=p.name, folder=f"{out.name}/{p.name}", rank=p.rank, can=list(p.can), looks=p.note, body=p.face or p.body)
+        dict(
+            name=p.name, folder=f"{out.name}/{p.name}", rank=p.rank, age=p.age,
+            can=list(p.can), looks=p.note, body=p.face or p.body, skull="fitted" if p.own else p.name,
+        )
         for p in there
     ]
     out.with_suffix(".json").write_text(json.dumps(dict(version=1, people=table), indent=1) + "\n")

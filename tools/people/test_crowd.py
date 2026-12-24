@@ -89,7 +89,7 @@ class Many(unittest.TestCase):
             (source / "wool.maps").write_bytes(b"threads")
             man = dict(motion=dict(stature=0.0), items=items)
             (source / "resident.json").write_text(json.dumps(man))
-            person = crowd.Person("b", "a", "craftsman", ("baker",), "", {"cote": ("green", "woad")})
+            person = crowd.Person("b", "a", "craftsman", ("baker",), "", 30, {"cote": ("green", "woad")})
             crowd.make(source, out, person)
             same = [(source / k).read_bytes() == (out / k).read_bytes() for k in ("body-near.bin", "wool.maps")]
             self.assertEqual(same, [True, True])
