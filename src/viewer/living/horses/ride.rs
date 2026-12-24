@@ -14,6 +14,10 @@ use rest::Approach;
 /// How fast she walks, trots and canters with him. Her keeper says that she is
 /// a quick one. C
 const PACES: [f32; 3] = [1.5, 3.1, 5.2];
+/// Which way the road leaves York from the middle of Monk Bar, and how many
+/// metres from there the houses and the walls are behind him.
+const OUT: Vec2 = Vec2::new(0.6, 0.8);
+const OUTSIDE: f32 = 20.;
 /// Seconds of a trot before she canters, and a trot at all.
 const WARMS: f32 = 2.2;
 const TROTS: f32 = 2.3;
@@ -68,6 +72,15 @@ const RADIAN: f32 = 0.5;
 const WORTH: f32 = 0.1;
 /// She steps back by herself only if he wants her to go so far off.
 const AWRY: f32 = 0.6;
+
+/// The fastest that somebody rides there, by its number in `PACES`. Between the
+/// houses of a city it is a walk, and on the road before its gate a trot. C
+fn gaits(place: Place, at: Vec2) -> usize {
+    match place {
+        Place::Wharram => 2,
+        Place::York => usize::from(at.dot(OUT) > OUTSIDE),
+    }
+}
 
 /// Half of what both of them need to the side, with his legs, and how fast she
 /// takes that room when she comes out of a narrower place.
@@ -209,8 +222,9 @@ impl Ride {
         !matches!(self.part, Part::Goes(_))
     }
 
-    /// What she would do if nothing were in her way.
-    fn wish(&mut self, horse: &Strider, reins: Reins, dt: f32) -> Want {
+    /// What she would do if nothing were in her way. Here nobody rides faster
+    /// than `most`.
+    fn wish(&mut self, horse: &Strider, reins: Reins, most: f32, dt: f32) -> Want {
         let speed = horse.speed();
         let trots = reins.fast && reins.way.is_some() && speed > TROTS;
         // She does not fall out of a canter because he lets go for a moment.
@@ -243,7 +257,7 @@ impl Ride {
             (_, false) => PACES[1],
             _ => PACES[2],
         };
-        let pace = pace.min(slows(off));
+        let pace = pace.min(slows(off)).min(most);
         // She falls back into a slower gait as she comes to a stand.
         let least = self.asked.min(speed) - (EASES + SOONER * speed.max(0.)) * dt;
         self.asked = pace.max(least);
@@ -257,11 +271,11 @@ impl Ride {
     fn wants(
         &mut self,
         horse: &Strider,
-        reins: Reins,
+        (reins, most): (Reins, f32),
         room: impl Fn(Vec2, f32) -> bool,
         dt: f32,
     ) -> Want {
-        let wish = self.wish(horse, reins, dt);
+        let wish = self.wish(horse, reins, most, dt);
         let Some(way) = reins.way else {
             self.round = None;
             let free = wish.speed >= 0. || horse.fits(wish, 0.2, room).is_some();
@@ -381,7 +395,11 @@ impl Horses {
             room.has(at, bearing) && (!on || !free || headroom(floor, here, at))
         };
         let want = match ride.part {
-            Part::Rides => ride.wants(&horse.strider, reins, has, dt),
+            Part::Rides => {
+                let most = PACES[gaits(parish.place, here)];
+                self.hurries |= reins.fast && reins.way.is_some() && most == PACES[0];
+                ride.wants(&horse.strider, (reins, most), has, dt)
+            }
             _ => Want::default(),
         };
         let ground = |p| floor.ground_height(p);
@@ -554,12 +572,13 @@ impl Horses {
             return Ok(());
         };
         let who = self.all.iter().position(|it| it.own.id == id);
-        let Some(who) = who.filter(|_| now.parish.left.contains_key(&id)) else {
-            now.parish.mounted = None;
+        let who = who.filter(|_| now.parish.left.contains_key(&id));
+        let stands = who.and_then(|who| now.parish.stands(self.all[who].own));
+        let Some((who, stands)) = who.zip(stands) else {
+            (now.parish.mounted, now.parish.rope) = (None, None);
             return Ok(());
         };
-        let own = self.all[who].own;
-        self.all[who].put(who as u32, now.parish.stands(own), now.floor)?;
+        self.all[who].put(who as u32, stands, now.floor)?;
         let at = self.all[who].at();
         let from = at.extend(now.floor.ground_height(at));
         // Whatever has come of it has come of it already.
@@ -632,6 +651,9 @@ impl Horses {
         }
         if matches!(ride.part, Part::Rides) && !std::mem::replace(&mut self.taught, true) {
             *now.cue = Some(KEYS);
+        }
+        if std::mem::take(&mut self.hurries) && !std::mem::replace(&mut self.warned, true) {
+            now.say("Between the houses you ride at a walk");
         }
         let given = now.parish.rope.is_none() || now.parish.led.is_some();
         if matches!(ride.part, Part::Rides) && given {

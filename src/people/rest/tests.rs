@@ -849,7 +849,11 @@ fn he_can_get_to_every_seat_and_bed_in_york() {
         assert!(ground.clear(feet), "{} has no room", seat.id);
         assert!(comes(&ground, seat), "nobody gets to {}", seat.id);
         let high = seat.at[2] - ground.ground_height(feet);
-        assert!((0.3..0.5).contains(&high), "{} is {high:.2} m high", seat.id);
+        assert!(
+            (0.3..0.5).contains(&high),
+            "{} is {high:.2} m high",
+            seat.id
+        );
     }
 }
 

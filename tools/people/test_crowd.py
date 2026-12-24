@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import complexion
 import crowd
 import numpy as np
 from wardrobe import cote, dress, robe, tuck
@@ -94,6 +95,7 @@ class Many(unittest.TestCase):
             with self.subTest(p.name):
                 self.assertTrue(p.can)
                 self.assertIn(p.beard, crowd.STYLES)
+                self.assertIn(p.skin or crowd.SKINS[p.rank], complexion.TONES)
                 self.assertTrue(not p.hair or p.hair in crowd.HAIR)
                 self.assertTrue(all(a in crowd.WORN and b in crowd.DYES for a, b in p.dyes.values()))
 
@@ -102,7 +104,7 @@ class Many(unittest.TestCase):
             source, out = Path(tmp) / "a", Path(tmp) / "b"
             source.mkdir()
             items = []
-            for slot, dye in (("body", "grey"), ("cote", "green")):
+            for slot, dye in (("boots", "grey"), ("cote", "green")):
                 v = corners(3)
                 v[:, 8:11] = crowd.WORN[dye]
                 t = np.array([[0, 1, 2]], "<u4")
@@ -114,10 +116,31 @@ class Many(unittest.TestCase):
             (source / "resident.json").write_text(json.dumps(man))
             person = crowd.Person("b", "a", "craftsman", ("baker",), "", 30, {"cote": ("green", "woad")})
             crowd.make(source, out, person)
-            same = [(source / k).read_bytes() == (out / k).read_bytes() for k in ("body-near.bin", "wool.maps")]
+            same = [(source / k).read_bytes() == (out / k).read_bytes() for k in ("boots-near.bin", "wool.maps")]
             self.assertEqual(same, [True, True])
             v = np.frombuffer((out / "cote-near.bin").read_bytes(), "<f4", 48).reshape(3, 16)
             np.testing.assert_allclose(v[:, 8:11], [crowd.DYES["woad"]] * 3, atol=1e-6)
+
+
+    def test_his_skin_is_that_of_his_work(self):
+        face = corners(3)
+        face[:, :3] = [[0.0, -0.10, 1.60], [0.01, -0.10, 1.60], [0.0, -0.10, 1.61]]
+        face[:, 8:11] = (1.0, 0.5, 0.4)
+        hair, t = strand((0.02, 0.05, 1.70), (0.02, 0.09, 1.66), (0.1, 0.05, 0.02), 3)
+        v, t = np.concatenate((face, hair)), np.concatenate(([[0, 1, 2]], t)).astype("<u4")
+        sections = [dict(layer="skin", triangles=1), dict(layer="hair", triangles=len(t) - 1)]
+        item = dict(slot="body", asset="body-near", vertices=len(v), triangles=len(t), sections=sections)
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "a"
+            source.mkdir()
+            (source / "body-near.bin").write_bytes(v.tobytes() + t.tobytes())
+            (source / "resident.json").write_text(json.dumps(dict(motion=dict(stature=0.0), items=[item])))
+            for rank, own, tone in (("noble", "", "pale"), ("poor", "", "field"), ("clergy", "weathered", "weathered")):
+                person = crowd.Person(rank, "a", rank, ("friar",), "", 30, skin=own)
+                crowd.make(source, Path(tmp) / rank, person)
+                new = np.fromfile(Path(tmp) / rank / "body-near.bin", "<f4", 16 * len(v)).reshape(-1, 16)
+                np.testing.assert_allclose(new[:3, 8:11], [complexion.TONES[tone]] * 3, rtol=1e-5)
+                np.testing.assert_allclose(new[3:, 8:11], hair[:, 8:11], rtol=1e-5)
 
 
 class Hair(unittest.TestCase):

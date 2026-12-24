@@ -115,6 +115,26 @@ These numbers come from tests with men of three statures, on level ground.
 
 At 30, 60 and 144 pictures a second his head is within 3 mm of the same place. His right foot crosses the croup 1.48 m above the ground. The round is up to 1.5 cm outside of the leather, and knees and shins sink up to 3 cm into it.
 
+### The road to York
+
+`assets/life/roads.json` holds the roads between the places of the game, one entry for each way ([road.rs](../../../src/parish/road.rs)). Where a road goes over the edge of its place he hears where it leads and how long that takes, and when he goes on over the edge the picture gets dark. He can ride, lead a horse by the rope or walk. The [page about the road](../../history/road.md) says how long it is and which way it goes.
+
+The start names the other place with its scene and its cast:
+
+~~~powershell
+.\out\EnglandRPG.exe --village --live out/people/cast.json --place york out/york/york.json out/people/york.json
+~~~
+
+Without `--place` the edge is only an edge. In York the same start leads back. A game that was saved in York goes on there. The horses are named in the cast of the village alone, and those that he has with him come along ([places.rs](../../../src/places.rs)).
+
+What happens then is in [viewer/road.rs](../../../src/viewer/road.rs). Before the picture is dark the game looks whether every file of the other place is there, and saves what he leaves. Then the old scene goes from the card and out of memory, and the other one is read, while window, swapchain and menu stay. The last picture stays on the screen with the line "The road to York". When he is there, the clock has gone on by the hours of the way, and so have hunger, tiredness and a burning torch. The game is saved again. Whoever closes the window on the way is where he set out. If a file is missing he stays and hears so. If the scene cannot be shown he turns back, and it is as late as when he left.
+
+What he has done in one place the law of the other does not know. A horse of somebody else that he leaves in York is sent home after 72 hours (C). His own waits where he has left it.
+
+### In York
+
+**C** Between the houses and in the gate she only walks. On the road outside the bar she trots, and she never canters there. Before the bar a [rail](../../../tools/blender/tie_rail.py) stands across the edge of the road, with room for a horse on each side of it.
+
 ## His file
 
 `horse.json`, `grey.json` and `brown.json` list the same items. An item has corners, triangles, sections by layer and, if it wants them, a `chart`, a `tint` with other colours, and `"worn": false` for what he does not wear at the start. A section may name a chart of its own. A review puts things on him with `{ "tack": [0, ["halter", "lead"]] }`, and `{ "beast": [0, {}] }` lets him stand still.

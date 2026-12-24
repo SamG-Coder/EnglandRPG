@@ -18,6 +18,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import complexion
 import numpy as np
 import skull
 from wardrobe import cote, hose, robe
@@ -66,6 +67,11 @@ HAIR = {
 # before the ears and below them belongs to the beard.
 BEARD, EARS, THROAT = 1.576, -0.018, 1.44
 STYLES = ("whole", "short", "gone")
+# The skin of each rank, as complexion.py has them. Whoever works outside is
+# tanned. A craftsman who stands at a stall says so himself.
+SKINS = dict(
+    noble="pale", merchant="pale", clergy="pale", servant="pale", craftsman="pale", commoner="field", poor="field"
+)
 
 
 @dataclass(frozen=True)
@@ -84,6 +90,8 @@ class Person:
     face: str = ""
     #: The face as it was fitted. Everybody else gets a skull by his name.
     own: bool = False
+    #: The tone of his skin, if his work gives him another than his rank.
+    skin: str = ""
     #: How far his shoulders lie back behind a head that reaches forward.
     stoop: float = 0.0
     woman: bool = False
@@ -175,8 +183,8 @@ def make(source, out, person):
         change = person.dyes.get(item["slot"])
         above = item["slot"] in ("body", "hood", "coif", "hat", "veil", "wimple")
         bend = person.stoop and item["slot"] not in ("hose", "boots")
-        head = item["slot"] == "body" and (person.hair or person.beard != "whole")
-        if not change and not head and not bend and (person.own or not above):
+        body = item["slot"] == "body"
+        if not change and not body and not bend and (person.own or not above):
             share(path, out / path.name)
             continue
         raw = path.read_bytes()
@@ -184,7 +192,11 @@ def make(source, out, person):
         t = np.frombuffer(raw, "<u4", offset=v.nbytes).reshape(-1, 3)
         if change:
             v = dyed(v, *change)
-        if head:
+        if body:
+            _, own = complexion.skin(np.frombuffer(raw, "<u1"), item)
+            times = complexion.share(v[own], stature, person.skin or SKINS[person.rank])
+            if times is not None:
+                v[own, 8:11] = np.minimum(v[own, 8:11] * times, 1.6)
             faces = sum(s["triangles"] for s in item["sections"] if s["layer"] != "hair")
             v, t = groomed(v, t, faces, person, stature)
             item["sections"][-1]["triangles"] = len(t) - faces
@@ -262,6 +274,7 @@ PEOPLE = (
         "Strong, in a green cote with a coif and a linen apron",
         34,
         own=True,
+        skin="weathered",
     ),
     Person(
         "second-baker", "craftsman", "craftsman",
@@ -306,6 +319,7 @@ PEOPLE = (
         hair="red",
         beard="short",
         face="merchant",
+        skin="weathered",
     ),
     Person(
         "potter", "stout", "craftsman",
@@ -316,6 +330,7 @@ PEOPLE = (
         hair="black",
         beard="gone",
         face="merchant",
+        skin="weathered",
     ),
     Person(
         "porter", "hooded", "commoner",
@@ -350,6 +365,7 @@ PEOPLE = (
         "A thin youth in a grey cote with a leather apron",
         20,
         own=True,
+        skin="weathered",
     ),
     Person(
         "second-journeyman", "thin", "craftsman",
@@ -358,6 +374,7 @@ PEOPLE = (
         22,
         {"cote": ("grey", "brick"), "hose": ("hose", "grey")},
         hair="fair",
+        skin="weathered",
     ),
     Person(
         "locksmith", "thin", "craftsman",
@@ -374,6 +391,7 @@ PEOPLE = (
         21,
         {"cote": ("grey", "green"), "hose": ("hose", "undyed")},
         hair="dark",
+        skin="field",
     ),
     Person(
         "carter", "dark", "commoner",
@@ -428,6 +446,7 @@ PEOPLE = (
         36,
         {"cote": ("green", "undyed"), "hose": ("hose", "grey")},
         hair="red",
+        skin="field",
     ),
     Person(
         "swineherd", "short", "commoner",
@@ -443,6 +462,7 @@ PEOPLE = (
         "Lean with a grey moustache, in a blue cote with a felt hat and a purse",
         55,
         own=True,
+        skin="weathered",
     ),
     Person(
         "saddler", "lean", "craftsman",
@@ -455,7 +475,7 @@ PEOPLE = (
     Person(
         "apprentice", "apprentice", "craftsman",
         BENCH,
-        "Slight and beardless, in a russet cote with a leather apron",
+        "Slight and beardless with red-brown curls, in a russet cote with a leather apron",
         18,
         own=True,
     ),
@@ -487,6 +507,7 @@ PEOPLE = (
         AGED,
         "White and stooped, in a grey cote with a linen girdle",
         70,
+        hair="white",
         own=True,
         stoop=0.045,
     ),
@@ -496,6 +517,7 @@ PEOPLE = (
         "The same in brown, more bent and with a short beard",
         73,
         {"cote": ("grey", "brown"), "hose": ("grey-hose", "undyed")},
+        hair="white",
         beard="short",
         stoop=0.060,
     ),
@@ -524,6 +546,7 @@ PEOPLE = (
         "A Franciscan with a shaved crown, a rope and bare feet",
         44,
         own=True,
+        skin="weathered",
     ),
     Person(
         "second-grey-friar", "friar", "clergy",
@@ -532,6 +555,7 @@ PEOPLE = (
         40,
         {"cote": ("habit", "sheep"), "hood": ("habit", "sheep")},
         hair="black",
+        skin="weathered",
     ),
     Person(
         "servant", "servant", "servant",

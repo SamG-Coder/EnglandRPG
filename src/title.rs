@@ -570,6 +570,7 @@ impl App {
         let settings = self.pages.settings;
         let read = move || {
             let mut o = Options::parse(args.into_iter())?;
+            o.go_on_where_saved()?;
             // The display and all else are as he sees them in the menu.
             o.restore_display = true;
             o.menu = Some(settings);
@@ -887,7 +888,7 @@ pub fn run(play: Play) -> Result<()> {
     #[cfg(streamline)]
     crate::nvidia::presentation::listen(&mut builder);
     builder.build()?.run_app(&mut app)?;
-    match app.game.and_then(|game| game.err) {
+    match app.game.and_then(|mut game| game.err.take()) {
         Some(reason) => Err(reason),
         None => Ok(()),
     }

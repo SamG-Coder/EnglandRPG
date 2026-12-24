@@ -1,0 +1,23 @@
+{
+  "about": "The roads between the places of the game, one entry for each way. Metres east and north, each in the measures of its own place. 'leaves' is where the road goes over the edge of the place that he comes from, 'arrives' where he is afterwards, and 'facing' the point that he has before him there. 'kilometres' is the length of the road. The basis says E for evidence, R for reconstruction and C for something we decided. docs/history/road.md has the sources.",
+  "roads": [
+    {
+      "from": "wharram",
+      "to": "york",
+      "leaves": [-188.0, 108.2],
+      "facing": [0.0, 0.0],
+      "kilometres": 29.0,
+      "arrives": [31.0, 41.0],
+      "basis": "E Road 1B goes out to the west below North Manor and meets the road which leads to York. R The rest of the way over Stamford Bridge to Monk Bar, and its length"
+    },
+    {
+      "from": "york",
+      "to": "wharram",
+      "leaves": [54.8, 65.0],
+      "facing": [-150.0, 93.5],
+      "kilometres": 29.0,
+      "arrives": [-176.0, 98.3],
+      "basis": "R The same way back"
+    }
+  ]
+}
