@@ -10,6 +10,7 @@ layout(set=1,binding=9,rgba16f) readonly uniform image2D nrResult;
 layout(set=1,binding=10,rgba8) readonly uniform image2D nrControl;
 
 #include "nr_view.glsl"
+#include "nr_light.glsl"
 
 void main() {
     ivec2 p=ivec2(gl_GlobalInvocationID.xy);
@@ -18,7 +19,7 @@ void main() {
     vec3 weights=vec3(1.);
     if(layered() || frame.reconstruction.z!=0u)weights=imageLoad(nrControl,p).rgb;
     bool protect=frame.mode.w!=0u || weights.r==0.;
-    vec3 srgb=protect?imageLoad(nrColour,p).rgb:imageLoad(nrResult,p).rgb;
+    vec3 srgb=protect?imageLoad(nrColour,p).rgb:keepLight(p,size,imageLoad(nrResult,p).rgb,weights.g);
     if(frame.mode.w==0u && layerView()!=0u)srgb=diagnostic(p,size,layerView(),weights);
     putDisplay(p,size,srgb);
 }
