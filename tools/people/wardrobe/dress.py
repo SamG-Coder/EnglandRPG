@@ -6,9 +6,10 @@ its identity and the base pose independent of any replaceable clothing.
 
 import math
 
+import cover
 import numpy as np
 
-from . import aketon, aventail, boot, cote, girdle, hood, hose, last, links, mail, shirt
+from . import aketon, aventail, boot, cote, girdle, hood, hose, kirtle, last, links, mail, shirt
 from .fit import vertices
 from .hang import Man
 
@@ -36,6 +37,9 @@ CHOICES = (
     "aketon",
     "mail",
     "bascinet",
+    "russet-kirtle",
+    "grey-kirtle",
+    "madder-kirtle",
 )
 
 
@@ -44,6 +48,14 @@ def woollen(wear):
     worn = [cloth for cloth in cote.CLOTHS if ("cote" if cloth == "blue" else f"{cloth}-cote") in wear]
     if len(worn) > 1:
         raise ValueError("Choose one cote")
+    return worn[0] if worn else None
+
+
+def gown(wear):
+    """The cloth of her kirtle, if a woman is dressed."""
+    worn = [cloth for cloth in kirtle.CLOTHS if f"{cloth}-kirtle" in wear]
+    if len(worn) > 1 or worn and len(set(wear) - {"boots", "waxed-boots"}) > 1:
+        raise ValueError("A kirtle is worn over the smock and with shoes alone")
     return worn[0] if worn else None
 
 
@@ -61,6 +73,8 @@ def spread(wear):
         raise ValueError("Choose one pair of hose")
     if "waxed-boots" in wear and "boots" in wear:
         raise ValueError("Choose one pair of boots")
+    if gown(wear):
+        return 5.6
     cloth = woollen(wear)
     if "girdle" in wear and not cloth and "mail" not in wear:
         raise ValueError("The waist girdle is fitted over the wool cote or the mail")
@@ -94,7 +108,13 @@ def naked(folder, body):
     return v[used, :3].astype(float) * 1000.0, v[used, 4:7].astype(float)
 
 
-def fit(folder, items, skin, delta, wear):
+def directions(folder, item):
+    """Points and directions of a whole item."""
+    v = np.memmap(folder / (item["asset"] + ".bin"), "<f4", "r", shape=(item["vertices"], 16))
+    return v[:, :3].astype(float) * 1000.0, v[:, 4:7].astype(float)
+
+
+def fit(folder, items, skin, delta, wear, inset=(0.0, 0.0)):
     if not wear:
         return None
     linen = vertices(folder, items[1])
@@ -107,6 +127,16 @@ def fit(folder, items, skin, delta, wear):
     footwear = None
     if "boots" in wear or "waxed-boots" in wear:
         footwear = shod(folder, items, leg, skin, waxed="waxed-boots" in wear)
+    if gown(wear):
+        # The linen cover is her outside from the neck to the knee.
+        bare = naked(folder, items[0])
+        legs = bare[0][bare[0][:, 2] < cover.KNEE + 20.0]
+        under = [linen, legs, *(vertices(folder, item) for item in items[2:])]
+        bare = [np.concatenate(k) for k in zip(bare, directions(folder, items[1]), strict=True)]
+        spare = math.radians(spread(wear))
+        man = Man(*bare, under, delta, spare, inset=inset, calf=kirtle.HEM + 12.0)
+        items.extend(kirtle.make(folder, man, gown(wear)))
+        return footwear
     cloth = woollen(wear)
     if "shirt" in wear or cloth or "aketon" in wear:
         under = [linen, *(vertices(folder, item) for item in leg.values())]

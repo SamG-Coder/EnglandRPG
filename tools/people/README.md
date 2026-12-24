@@ -144,6 +144,20 @@ python tools/people/belt.py out/people/first out/people/first-belted
 python tools/combat/anatomy.py $raw out/people/first-belted/resident.json
 ```
 
+### A woman
+
+```powershell
+python tools/people/woman.py out/people/men/seventh.hge ellen out/women/ellen.hge
+python tools/people/prepare.py out/women/ellen.hge out/women/ellen --walk --wear boots madder-kirtle
+```
+
+`woman.py` changes the export of a man into that of the woman whose numbers
+stand in its table. `cover.py` puts linen in the place of her skin from below
+the neck to the knee, and `plaits.py` grows her hair. A woman is always fitted
+in smock and kirtle, and the files hold no skin below the linen. `cover.py`
+needs scikit-image. Where the numbers come from stands in
+[The women](../../docs/engineering/people/women.md).
+
 ### New shirts for a finished man
 
 ```powershell

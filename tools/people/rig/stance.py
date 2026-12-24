@@ -24,6 +24,13 @@ def rotate(p, axis, angle):
     )
 
 
+def aside(x, z, inset):
+    """Where a place on a slighter person lies on the men, in millimetres
+    from the middle. As Walk::aside in src/people/binding.rs."""
+    shoulder, elbow = inset
+    return x + np.interp(z, [854.0, 1111.0, 1409.0], [0.0, elbow, shoulder]) * np.minimum(x / 120.0, 1.0)
+
+
 @dataclass(frozen=True)
 class Stance:
     delta: float
@@ -32,6 +39,8 @@ class Stance:
     splay: float = 0.98
     curl: float = 0.64
     support: Plant | None = None
+    # How much nearer to the middle shoulder and elbow lie than on the men.
+    inset: tuple = (0.0, 0.0)
 
     def _arms(self, positions):
         p = positions.copy()
@@ -46,14 +55,15 @@ class Stance:
         # The elbow and waist are close together. Follow the changing gap
         # and blend only over the joined deltoid above the underarm.
         limit = np.interp(hand, [800, 940, 996, 1090, 1148], [191.7, 187.0, 176.0, 169.0, 173.0])
+        x = aside(x, y - 220 * shift, self.inset)
         margin = 1.1 + 14 * ease(y, elbow_y - 22.0, elbow_y + 80.0)
         arm = ease(x - limit, -margin, margin)
         shoulder = ease(y, elbow_y + 30.0, elbow_y + 103.0)
         arm = arm * (1 - shoulder) + ease(x, 125.0, 214.0) * shoulder
         arm *= ease(y, shoulder_y + 62.0, shoulder_y - 36.0)
         wrist = np.array([246.0, wrist_y, 14.0])
-        elbow = np.array([220.0, elbow_y, -16.0])
-        shoulder = np.array([204.0, shoulder_y, -19.0])
+        elbow = np.array([220.0 - self.inset[1], elbow_y, -16.0])
+        shoulder = np.array([204.0 - self.inset[0], shoulder_y, -19.0])
         turn = ease(y, elbow_y - 7.0, wrist_y - 21.0) * arm
         flex = ease(y, elbow_y + 47.0, elbow_y - 53.0) * arm
         # At rest, pronate gradually from the elbow to the wrist. Rotating
@@ -75,7 +85,7 @@ class Stance:
         v = page
         x = np.abs(v[:, 0])
         mask = (
-            (x > 0.122)
+            (x > 0.122 - 0.001 * max(self.inset))
             & (v[:, 1] > 0.60 + self.delta * 0.00048)
             & (v[:, 1] < 1.51 + self.delta * 0.001)
         )
