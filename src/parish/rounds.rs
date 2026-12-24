@@ -145,6 +145,8 @@ pub struct Round {
     /// others.
     stays: Option<([String; 2], usize)>,
     work: Vec<Leg>,
+    /// His day of work outside the harvest, if it is another one.
+    later: Vec<Leg>,
     rest: Vec<Leg>,
     seed: u64,
     /// Which spot is his in each place where he can be.
@@ -181,6 +183,8 @@ pub struct Rounds {
     pub places: Vec<Place>,
     pub lanes: Vec<Vec<Vec2>>,
     pub rounds: Vec<Round>,
+    /// The days between which there is a harvest, as month and day.
+    harvest: Option<[String; 2]>,
     watch: Option<Watch>,
     numbers: HashMap<String, usize>,
 }
@@ -335,7 +339,12 @@ impl Rounds {
             to: vec![Some(place)],
             wet: vec![],
         });
-        let legs = if day.rest { &round.rest } else { &round.work };
+        let harvest = (self.harvest.as_ref()).is_none_or(|days| between(days, day));
+        let legs = match day.rest {
+            true => &round.rest,
+            false if harvest || round.later.is_empty() => &round.work,
+            false => &round.later,
+        };
         let legs = legs
             .iter()
             .filter(|leg| watch.is_none() || leg.hour < DUSK - 1.);
@@ -508,6 +517,7 @@ mod file {
     struct Year {
         #[serde(rename = "about")]
         _about: String,
+        harvest: Option<[String; 2]>,
         days: Vec<Day>,
         rounds: Vec<Whose>,
         watch: Option<Nights>,
@@ -518,6 +528,8 @@ mod file {
     struct Day {
         id: String,
         basis: String,
+        /// Outside the harvest he lives this other day of the list.
+        after: Option<String>,
         legs: Vec<Way>,
     }
 
@@ -584,6 +596,7 @@ mod file {
             places: vec![],
             lanes: vec![],
             rounds: vec![],
+            harvest: year.harvest,
             watch: None,
             numbers: HashMap::new(),
         };
@@ -601,6 +614,10 @@ mod file {
         ensure!(
             days.values().all(|day| !day.basis.is_empty()),
             "a day has no basis"
+        );
+        ensure!(
+            it.harvest.is_some() || days.values().all(|day| day.after.is_none()),
+            "after which harvest?"
         );
         for whose in &year.rounds {
             it.round(whose, &year.rounds, &days)
@@ -710,7 +727,8 @@ mod file {
         }
 
         /// Everybody gets a spot in every place where he can ever be. Whoever
-        /// comes first in the list has the first one.
+        /// comes first in the list has the first one. Those who are only there
+        /// outside the harvest come last.
         fn share_out(&mut self) {
             let mut taken = vec![0; self.places.len()];
             let mut lives = HashMap::new();
@@ -745,6 +763,18 @@ mod file {
                     }
                 }
                 *own += 1;
+            }
+            for round in &mut self.rounds {
+                let bed = round.work.last().and_then(|leg| leg.to[0]);
+                let own = bed.map_or(0, |bed| round.spots[&bed]);
+                let goes = (round.later.iter()).flat_map(|leg| leg.to.iter().chain(&leg.wet));
+                for place in goes.flatten() {
+                    let home = self.places[*place].house.as_ref() == Some(&round.home);
+                    round.spots.entry(*place).or_insert_with(|| {
+                        taken[*place] += usize::from(!home);
+                        if home { own } else { taken[*place] - 1 }
+                    });
+                }
             }
         }
 
@@ -807,6 +837,7 @@ mod file {
                 Ok(legs)
             };
             let work = leads.work.as_deref().context("he has no work")?;
+            let later = days.get(work).and_then(|day| day.after.as_deref());
             let holy = days.get(HOLY).map_or(work, |_| HOLY);
             // Whoever goes with somebody else keeps step with him.
             let usual = match somebody(&leads.who)?.age {
@@ -827,6 +858,7 @@ mod file {
                 who: who.id.clone(),
                 pace: leads.pace.unwrap_or(usual + differs),
                 work: legs(work)?,
+                later: later.map_or(Ok(vec![]), &legs)?,
                 rest: legs(leads.rest.as_deref().unwrap_or(holy))?,
                 seed: seed(&leads.who),
                 stays,

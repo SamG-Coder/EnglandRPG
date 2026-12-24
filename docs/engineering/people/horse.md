@@ -2,7 +2,7 @@
 
 24 December 2026 · [Running the living village](../../running.md) · [Tools of a stable](../holding/farm-tools.md) · [Sources](../../history/sources.md)
 
-Up to three ponies stand on the green of the [living village](../../production/systems.md). They share one body in three coats: a bay, a grey mare and a brown mare with a star. Each can wear a halter with its lead, a bridle with reins, a blanket and a saddle. [Scripts](../../../tools/beasts/make.py) draw all of it from numbers. Nothing was scanned or downloaded. **E** marks an observation in a source, **R** a reconstruction from it and **C** a choice made for this scene.
+Up to three ponies stand at [le Stable](../holding/stable.md) in the [living village](../../production/systems.md). They share one body in three coats: a bay, a grey mare and a brown mare with a star. Each can wear a halter with its lead, a bridle with reins, a blanket and a saddle. [Scripts](../../../tools/beasts/make.py) draw all of it from numbers. Nothing was scanned or downloaded. **E** marks an observation in a source, **R** a reconstruction from it and **C** a choice made for this scene.
 
 ## What is known
 

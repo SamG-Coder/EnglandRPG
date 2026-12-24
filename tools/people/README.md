@@ -4,7 +4,7 @@ The first adult is an illustrative fitting for [gate 5](../../docs/production/pl
 
 ## Prepare a local fitting
 
-Build the native renderer as described in the [project README](../../README.md) and prepare the Village. Use Python 3.11 or newer with NumPy 2. The upstream [HumanGenProc draft](https://github.com/SamG-Coder/HumanGenProc/pull/2) describes the optional native exporter and verified public Full bake. The fitting was tested with commit `6d629f4`, which adds `--natural-groom` to the draft and writes all men but 3 and 4 with it. Leave that flag out of the commands below if your exporter does not know it. Do not substitute the decimated viewport or an internal anatomy export. Keep [the model credit](MODEL-CREDIT.txt) and the upstream public alpha notices with local copies.
+Build the native renderer as described in the [project README](../../README.md) and prepare the Village. Use Python 3.11 or newer with NumPy 2. The upstream [HumanGenProc draft](https://github.com/SamG-Coder/HumanGenProc/pull/2) describes the optional native exporter and verified public Full bake. Take its commit [`0a90a45`](https://github.com/SamG-Coder/HumanGenProc/commit/0a90a45752acfcf0aa7112d12994dd1a4e56219b), and leave `--natural-groom` out of the commands below, because that exporter does not know it. Our own men come from commit `6d629f4`, which adds the flag and writes all men but 3 and 4 with it. That commit is only on our computer and has not been published, so nobody else can make the same files yet. Do not substitute the decimated viewport or an internal anatomy export. Keep [the model credit](MODEL-CREDIT.txt) and the upstream public alpha notices with local copies.
 
 In the HumanGenProc checkout, after staging the verified public site, run
 
@@ -95,8 +95,8 @@ reader also verifies each chunk against the Full manifest.
 
 | Input | SHA-256 |
 | --- | --- |
-| English 1 HGE2 | `2f2fcd5b221cb6675e89c641ee93d6e975b48a93cdea780b7152a6363070bf45` |
-| English 6 HGE2 | `4fd1abb61a5222f7e936098ff1dc411a3df49cbf7f28d2b853d07d227ca0e10a` |
+| English 1 HGE2, only with our unpublished exporter | `2f2fcd5b221cb6675e89c641ee93d6e975b48a93cdea780b7152a6363070bf45` |
+| English 6 HGE2, only with our unpublished exporter | `4fd1abb61a5222f7e936098ff1dc411a3df49cbf7f28d2b853d07d227ca0e10a` |
 | English 1 HGE2 without `--natural-groom` | `76250894fc9bcebb3121fe6a562532d061abd49f0174c5c3f918a86c6aa8c8c3` |
 | English 6 HGE2 without `--natural-groom` | `48d257292cf4f06c0bda58d0a2897a0739c4d6f5f0e74cce5a3e21d29dd1ef64` |
 | Full `full.json` | `41db0384122479a99a953c2189e9d5a519401cc2e3ae09c83da128e4cac20daf` |

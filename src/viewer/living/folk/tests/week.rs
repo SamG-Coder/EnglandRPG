@@ -37,8 +37,8 @@ fn on(day: i64, hour: f64) -> Moment {
     Moment::at(Date { year, month, day }, hour)
 }
 
-/// Every way that anybody goes in a month, dry or wet, and the spots that are
-/// his at both ends.
+/// Every way that anybody goes until the middle of October, dry or wet, and the
+/// spots that are his at both ends.
 #[test]
 #[ignore = "requires a prepared Village"]
 fn everybody_can_walk_to_all_his_places_on_the_real_ground() {
@@ -51,7 +51,7 @@ fn everybody_can_walk_to_all_his_places_on_the_real_ground() {
         begun.elapsed().as_secs_f32() * 1e3
     );
     let (mut legs, mut own) = (BTreeSet::new(), BTreeSet::new());
-    for day in 5..33 {
+    for day in 5..45 {
         for who in 0..rounds.rounds.len() {
             for wet in [false, true] {
                 let mut now = on(1, 0.).after((day - 1) as f64 * DAY);
@@ -544,6 +544,63 @@ fn everybody_lives_a_whole_week() {
         .iter()
         .fold(0f32, |most, (took, _)| most.max(*took));
     assert!(longest < 1., "{longest} ms");
+}
+
+/// From the last day of the harvest on they have other work, at other places.
+#[test]
+#[ignore = "requires a prepared Village and a few minutes"]
+fn nobody_gets_stuck_in_the_week_after_the_harvest() {
+    const DT: f32 = 1. / 30.;
+    // In the last night of the watch he is far from the lane, or whoever goes
+    // round would stand before him for most of an hour.
+    let [lane, church] = [Vec2::new(3., 20.), Vec2::new(-54.8, -219.5)];
+    let mut stage = Stage::whole(&CAST, church);
+    let (mut log, mut there) = (Log::default(), BTreeMap::new());
+    let begins = on(28, 5.);
+    stage.living.parish.now = begins;
+    while stage.living.parish.now < begins.after(9. * DAY) {
+        let now = stage.living.parish.now;
+        if now > on(29, 8.) && stage.view.eye.truncate().distance(lane) > 0.5 {
+            stage.moves(lane);
+        }
+        // On the third of October it rains.
+        let kind = match now.date().day {
+            3 => Weather::Rain,
+            _ => Weather::Fair,
+        };
+        stage.weather = kind.sample((now.hour() * 240.) as f32, true);
+        let quiet = !log.took.is_empty() && stage.quiet();
+        stage.haste = if quiet { 300. } else { 1. };
+        stage.timed(DT, &mut log);
+        log.note(&mut stage, DT);
+        for (i, who) in CAST.iter().enumerate().skip(1) {
+            let it = &stage.living.parish.folk[*who];
+            if it.does == Some(Act::Work) && now > begins.after(DAY) {
+                let near = stage.at(i).distance(it.at.into()) < 0.1;
+                *there.entry((*who, it.place.clone())).or_insert(0) += usize::from(near);
+            }
+        }
+    }
+    // He goes round the barn when it is time to leave for good, and the log
+    // takes what is left of that round for his whole way.
+    log.trips
+        .retain(|(_, line)| !line.contains("philip-spynk to malton"));
+    log.trips.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let (nearest, whom) = log.nearest.clone().unwrap();
+    println!("{} walks. The most time was lost here:", log.trips.len());
+    for (lost, line) in log.trips.iter().take(8) {
+        println!("  {lost:4.0} s: {line}");
+    }
+    println!("the least between two: {nearest:.2} m, {whom}. They worked at {there:?}");
+    assert!(log.trips[0].0 < 60. && nearest > 0.55);
+    for (who, place) in [
+        ("alan", "barn-door"),
+        ("john-carter", "cart"),
+        ("henry-rogerson", "stubble"),
+        ("richard", "tithe-barn"),
+    ] {
+        assert!(there[&(who, place.to_owned())] > 100, "{who} at {place}");
+    }
 }
 
 /// The same day at other rates of pictures, and with a clock that goes three

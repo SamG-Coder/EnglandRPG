@@ -12,9 +12,9 @@
     "cart": ["to the cart", "at the cart in the yard down the lane"],
     "barn-door": ["to your mother's barn", "at your mother's barn"],
     "strips": ["out to the strips", "out in the strips to the west"],
-    "stubble": ["out to the stubble", "out on the stubble to the west"],
-    "baulk": ["out to the reapers", "out in the fields, eating with the reapers"],
-    "headland": ["round the standing corn", "out by the standing corn"],
+    "stubble": ["out to the fields", "out in the fields to the west"],
+    "baulk": ["out to the others in the field", "out in the fields, eating with the others"],
+    "headland": ["round the strips", "out at the edge of the strips"],
     "common-oven": ["to the oven", "at the common oven down the lane"],
     "pond": ["to the pond for water", "at the pond below the church"],
     "church": ["to church", "in church"],
@@ -115,7 +115,7 @@
       "anybody": [
         "There is work until dark, as you see.",
         "Give me a moment. This has to be done today.",
-        "The harvest does not wait for any of us."
+        "The day is never long enough for all of it."
       ],
       "nicholas": [
         "Speak on. I can listen while I work.",
@@ -142,19 +142,19 @@
     },
     "strips": {
       "anybody": [
-        "We reap from sunrise to sunset as long as it stays dry.",
+        "We are out here from sunrise to sunset as long as it stays dry.",
         "Mind your ankles. The stubble is sharp."
       ],
       "alan": [
-        "I gather what the reapers lay down. My back counts every sheaf.",
+        "I bind and set up whatever lies here. My back counts every sheaf.",
         "The wheat is nearly in. Then the barley."
       ],
       "henry-rogerson": [
-        "As constable I ask you to stay out of the standing corn. And how is your mother?",
+        "As constable I ask you to walk round the sheaves. And how is your mother?",
         "Give us one more dry week and nobody here goes hungry this winter."
       ],
       "richard": [
-        "What is cut today lies dry tomorrow. That is why I stand here.",
+        "What is dry today is bound today. That is why I stand here.",
         "It is the weather that decides, and nobody has asked me."
       ]
     },
@@ -163,8 +163,8 @@
         "The cart has to be empty before evening."
       ],
       "alan": [
-        "Carter loads it as if every sheaf were an egg.",
-        "This load goes to the stack. Then we fetch the next one."
+        "Carter loads it as if everything on it were an egg.",
+        "This load has to come off. Then we fetch the next one."
       ],
       "john-carter": [
         "Stand still, you two. I mean the horses.",
@@ -174,9 +174,9 @@
     },
     "barn-door": {
       "alan": [
-        "I look after the barn for your mother while the corn comes in.",
-        "The floor has to be clean before any corn lies on it.",
-        "You were away for two harvests. Somebody had to do it."
+        "I look after the barn for your mother.",
+        "The floor has to be clean before anything lies on it.",
+        "You were away for two years. Somebody had to do it."
       ]
     },
     "tithe-barn": {
@@ -184,7 +184,7 @@
         "Everything that comes in here is counted."
       ],
       "richard": [
-        "I count what comes in, and the lord's men at the door count it too.",
+        "I count what comes in, and I count what goes out.",
         "The floor is dry and the roof holds. That is all a barn has to do."
       ]
     },
@@ -398,8 +398,8 @@
     },
     "rain": {
       "anybody": [
-        "Wet corn cannot be carried. We have to wait.",
-        "If this goes on, the corn sprouts where it lies."
+        "In this rain nobody gets anything done outside.",
+        "If this goes on, the lane is mud by tomorrow."
       ],
       "alan": [
         "It rains, so I sit. I could get used to it."
@@ -426,7 +426,7 @@
         "The steel of Carter's long sword is good. I offered him three shillings, and he wants more."
       ],
       "alan": [
-        "Have you seen the long sword that Carter wants to sell? I would have to reap ten days for it."
+        "Have you seen the long sword that Carter wants to sell? I would have to work a month for it."
       ]
     },
     "long at his side": {
