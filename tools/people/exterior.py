@@ -3,6 +3,7 @@
 import struct
 from pathlib import Path
 
+import cover
 import numpy as np
 from mesh import unit, vertex
 
@@ -40,7 +41,9 @@ def read(path: Path):
                 raise ValueError("Invalid HumanGenProc draw")
             if (v[t, 3] == 0).any():
                 raise ValueError("Index reaches a protected vertex")
-            if layer == 0 and (
+            if layer == 0 and v[0, 3] == cover.TAG:
+                cover.check(v, delta)
+            elif layer == 0 and (
                 count not in (8068, 12484)
                 or size != {8068: 48384, 12484: 74880}[count]
                 or (v[:, 3] != 10).any()
@@ -221,6 +224,9 @@ def eye_surface(result, v):
 
 def exterior(path, *, stance=None, paint=None):
     for layer, source, faces in read(path):
+        if layer == 0 and source[0, 3] == cover.TAG:
+            # It is an item of its own, below everything that she wears.
+            continue
         rest = source
         if stance is not None and layer in (SKIN, HAIR):
             source = stance.apply(source)

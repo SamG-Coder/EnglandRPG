@@ -20,6 +20,20 @@ def sheet(n, size):
     return p, np.column_stack((x.ravel(), y.ravel())), faces
 
 
+class Lips(unittest.TestCase):
+    def test_the_red_of_a_womans_lips_reaches_both_corners_and_ends_there(self):
+        r, c = (k.ravel().astype("f4") for k in np.mgrid[250:370, 380:645])
+        p = np.column_stack((c * 0.52, r * 0.345, 0 * r))
+        blood = np.full(len(r), 0.6, "f4")
+        skin.even_lips(r, c, np.ones(len(r), bool), p, (blood * 1.6, blood, blood.copy()), 5)
+        red = (blood > 0.7).reshape(120, 265)
+        width = np.flatnonzero(red.any(0)) + 380 - 512
+        self.assertTrue(-112 <= width[0] <= -98 and 98 <= width[-1] <= 112)
+        # Full in the middle and thin at the corners.
+        self.assertGreater(red[:, 132].sum(), 38)
+        self.assertLess(red[:, 132 + 98].sum(), 24)
+
+
 class Paint(unittest.TestCase):
     def test_chart_is_filled_once_and_only_where_faces_lie(self):
         p, uv, faces = sheet(6, 10.0)
