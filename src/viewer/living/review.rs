@@ -261,6 +261,10 @@ struct Play {
     /// Pictures a second.
     #[serde(default = "thirty")]
     hz: u32,
+    /// Keeps what he would hear, too, and in which picture each one was taken
+    /// that is kept.
+    #[serde(default)]
+    sound: bool,
     steps: VecDeque<Step>,
 }
 
@@ -592,6 +596,14 @@ impl Live {
         let mut due: Vec<(String, u32)> = vec![];
         let mut glide: Option<Glide> = None;
         let mut times = times::Times::default();
+        let mut tape = None;
+        if play.sound {
+            self.renderer.listen()?;
+            self.audio = Some(crate::sound::Output::monitor());
+            tape = Some(crate::sound::Tape::new(play.hz)?);
+        }
+        let first = self.frames;
+        let mut taken = BTreeMap::new();
         while let Some(step) = play.steps.front().cloned() {
             let i = self.frames;
             let seconds = (i - begun) as f32 * dt;
@@ -625,6 +637,9 @@ impl Live {
                 ensure!(attempts < 24, "the review stalled");
                 self.draw(o)?;
             }
+            if let (Some(tape), Some(audio)) = (&mut tape, &self.audio) {
+                audio.onto(tape);
+            }
             times.take(self.pacing.gpu_ms.unwrap_or(0.), &self.renderer.q.passes);
             match &step {
                 Step::Time(name, length) => times.begin(name, (length / dt).round() as u32),
@@ -637,6 +652,7 @@ impl Live {
             }
             for (name, _) in due.extract_if(.., |(_, at)| *at <= i) {
                 self.save_presented(dir, &name)?;
+                taken.insert(name.clone(), i - first);
                 let at = self
                     .living
                     .as_ref()
@@ -654,6 +670,11 @@ impl Live {
         let r = &self.renderer;
         let card = json!({"memory":r.g.memory_stats(),"structures":r.world.report});
         std::fs::write(dir.join("card.json"), card.to_string())?;
+        if let Some(tape) = tape {
+            tape.save(&dir.join("sound.wav"))?;
+            let taken = json!({"hz": play.hz, "taken": taken});
+            std::fs::write(dir.join("sound.json"), taken.to_string())?;
+        }
         if let Some(times) = times.report() {
             std::fs::write(dir.join("times.json"), times.to_string())?;
         }

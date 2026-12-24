@@ -47,6 +47,7 @@ use crate::{
     parish::Did,
     people::{Fall, Frame, Hold, JOINTS, Rigid, Walk, WeaponArm, sword::ArmCommand},
     scene::{AT_FIRST, Rooms, Scene},
+    sound::Blow,
     ways::Course,
 };
 use anatomy::Anatomy;
@@ -152,6 +153,8 @@ struct Fighter {
     /// What has struck the sword arm since it last moved.
     blow: Option<arm::Blow>,
     parries: u32,
+    /// Where his sword has just begun to slide in its scabbard.
+    slid: Option<Vec3>,
     swings: u32,
     /// He goes without a sword, and may have something else in his hands.
     bare: bool,
@@ -255,6 +258,7 @@ impl Fighter {
             touch: Default::default(),
             blow: None,
             parries: 0,
+            slid: None,
             swings: 0,
             bare: false,
             hold: None,
@@ -623,6 +627,8 @@ pub(crate) struct Duel {
     cue: (&'static str, f32),
     history: std::collections::VecDeque<serde_json::Value>,
     news: Vec<([usize; 2], Did)>,
+    /// What a sword has just met, and where.
+    rang: Option<(Blow, Vec3)>,
     /// Seconds for which the player has held the key of his sword.
     held: f32,
     /// The left button went down as he drew his sword, and still is.
@@ -707,6 +713,7 @@ impl Duel {
             cue: ("", 0.),
             history: Default::default(),
             news: vec![],
+            rang: None,
             held: 0.,
             early: false,
             truce: None,

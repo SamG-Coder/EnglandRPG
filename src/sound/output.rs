@@ -182,6 +182,20 @@ impl Output {
                 .is_some_and(|u| u.levels == levels && u.step.is_some())
     }
 
+    /// Puts the sound of one picture onto a tape, as a device would play it.
+    pub fn onto(&self, tape: &mut super::Tape) {
+        if let Some(update) = self.controls.latest() {
+            tape.mixer.update(update);
+        }
+        if self.controls.muted.load(Ordering::Acquire) {
+            tape.mixer.quiet();
+        }
+        for _ in 0..tape.each {
+            let pair = tape.mixer.sample().to_array();
+            (tape.sound).extend(pair.map(|x| (x.clamp(-1., 1.) * 32767.).round() as i16));
+        }
+    }
+
     pub fn suspend(&mut self) {
         if !self.controls.muted.swap(true, Ordering::AcqRel) {
             while self.controls.queue.pop().is_some() {}

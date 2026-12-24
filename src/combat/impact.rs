@@ -12,6 +12,7 @@ use super::{
     sword::Span,
     wound::{self, Hit, Wound},
 };
+use crate::sound::Blow as Ring;
 use glam::{Quat, Vec3};
 use serde_json::json;
 
@@ -197,6 +198,7 @@ impl Duel {
                 }
             }
             let Bind { impulse, point, .. } = self.bind;
+            self.rang = Some((Ring::Blades, point));
             self.record(json!({"kind":"parry","time":self.time(),"impulse":impulse,"point":point.to_array()}));
         }
         for i in 0..2 {
@@ -233,6 +235,12 @@ impl Duel {
             );
             return;
         }
+        let sound = if worst.cuts() {
+            Ring::Cut
+        } else {
+            armour::sounds(worst.held)
+        };
+        self.rang = Some((sound, worst.point));
         if owner != target {
             let [by, to] = [owner, target].map(|place| self.who[place]);
             self.fighters[target].struck_by = Some(by);

@@ -15,7 +15,7 @@ mod tests;
 pub use blow::{Blow, Strike, Swish};
 pub use flame::Flame;
 pub use output::Output;
-pub use record::Recorder;
+pub use record::{Recorder, Tape};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

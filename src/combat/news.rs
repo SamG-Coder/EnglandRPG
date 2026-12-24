@@ -1,11 +1,27 @@
 //! What the two have done to each other, for everybody who has to know it.
 use super::{Did, Duel, State};
+use crate::sound::Blow;
+use glam::Vec3;
 
 impl Duel {
     /// What has happened since somebody last asked: who did it to whom, by
     /// their numbers in the scene.
     pub(crate) fn news(&mut self) -> Vec<([usize; 2], Did)> {
         std::mem::take(&mut self.news)
+    }
+
+    /// What a sword has met since the last time that this was asked, and where.
+    pub(crate) fn rang(&mut self) -> Option<(Blow, Vec3)> {
+        let mut slid = self.fighters.iter_mut();
+        let slid = slid.find_map(|man| Some((Blow::Draw, man.slid.take()?)));
+        self.rang.take().or(slid)
+    }
+
+    /// The faster one of the two points, and how many metres a second.
+    pub(crate) fn flies(&self) -> Option<(Vec3, f32)> {
+        let held = self.fighters.iter().filter(|man| man.sword.held());
+        held.map(|man| (man.sword.blade().tip, man.sword.gauge.speed))
+            .max_by(|a, b| a.1.total_cmp(&b.1))
     }
 
     /// Where a fight is only a fight nobody asks.

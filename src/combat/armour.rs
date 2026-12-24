@@ -4,6 +4,7 @@
 //! edge pushes them before it until the blow has spent enough on them to come
 //! through. Hardly any arm can do that to mail, and none to a helmet. The
 //! figures and where they come from stand in docs/history/armour.md.
+use crate::sound::Blow;
 use anyhow::{Context, Result};
 use serde_json::Value;
 use std::path::Path;
@@ -101,6 +102,17 @@ pub(super) fn felt(cover: Cover, deep: bool) -> f32 {
 /// pieces stand last.
 pub(super) fn cue(cover: Cover) -> Option<&'static str> {
     pieces(cover).last().map(|piece| piece.2)
+}
+
+/// What such a blow sounds like. Quilting takes it as softly as he does.
+pub(super) fn sounds(cover: Cover) -> Blow {
+    if has(cover, Make::Plate) {
+        Blow::Plate
+    } else if has(cover, Make::Mail) {
+        Blow::Mail
+    } else {
+        Blow::Fist
+    }
 }
 
 /// What somebody owns of all this.

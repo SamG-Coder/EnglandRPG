@@ -1,10 +1,45 @@
 //! Render exactly 800 stereo frames per 60 Hz route pose, independent of
 //! GPU pacing. The same event and mixing code runs on the live device.
 use super::{Field, Footfall, Gait, Levels, Travel, Update, bank::RATE, mix::Mixer};
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use glam::Vec3;
 use hound::{SampleFormat, WavSpec, WavWriter};
-use std::{fs::File, io::BufWriter};
+use std::{fs::File, io::BufWriter, path::Path};
+
+/// What a device would have played with the pictures of a list, whatever time
+/// they take to make.
+pub struct Tape {
+    pub(super) mixer: Mixer,
+    pub(super) sound: Vec<i16>,
+    /// Samples of each picture.
+    pub(super) each: u32,
+}
+
+impl Tape {
+    pub fn new(hz: u32) -> Result<Self> {
+        ensure!(RATE.is_multiple_of(hz), "no even sound at {hz} pictures a second");
+        Ok(Self {
+            mixer: Mixer::new(RATE)?,
+            sound: vec![],
+            each: RATE / hz,
+        })
+    }
+
+    pub fn save(self, to: &Path) -> Result<()> {
+        let mut file = WavWriter::new(BufWriter::new(File::create(to)?), SPEC)?;
+        for sample in self.sound {
+            file.write_sample(sample)?;
+        }
+        Ok(file.finalize()?)
+    }
+}
+
+const SPEC: WavSpec = WavSpec {
+    channels: 2,
+    sample_rate: RATE,
+    bits_per_sample: 16,
+    sample_format: SampleFormat::Int,
+};
 
 pub struct Recorder {
     file: WavWriter<BufWriter<File>>,
@@ -14,14 +49,8 @@ pub struct Recorder {
 
 impl Recorder {
     pub fn new(writer: BufWriter<File>) -> Result<Self> {
-        let spec = WavSpec {
-            channels: 2,
-            sample_rate: RATE,
-            bits_per_sample: 16,
-            sample_format: SampleFormat::Int,
-        };
         Ok(Self {
-            file: WavWriter::new(writer, spec)?,
+            file: WavWriter::new(writer, SPEC)?,
             mixer: Mixer::new(RATE)?,
             gait: Gait::default(),
         })

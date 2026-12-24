@@ -51,6 +51,7 @@ fn crowd(men: Vec<Fighter>) -> (Duel, Footing) {
         cue: ("", 0.),
         history: Default::default(),
         news: vec![],
+        rang: None,
         held: 0.,
         early: false,
         truce: None,

@@ -1,6 +1,6 @@
 //! What cuts the air beside him, and what comes down: the cords of a whip on
-//! bare skin, an axe that goes into oak, hammers on hot iron, and what goes
-//! with them at a forge. All of it is made here, sample by sample, as the
+//! bare skin, an axe that goes into oak, hammers on hot iron, what goes with
+//! them at a forge, and swords. All of it is made here, sample by sample, as the
 //! flames are.
 use super::{Noise, mix::smoothing};
 use glam::Vec2;
@@ -42,6 +42,15 @@ pub enum Blow {
     Door,
     /// A fist that meets somebody.
     Fist,
+    /// A blade that leaves its scabbard, or goes back into it.
+    Draw,
+    /// Two swords against each other.
+    Blades,
+    /// A sword that cloth and flesh have stopped.
+    Cut,
+    /// One that mail or a plate has stopped.
+    Mail,
+    Plate,
 }
 
 /// A blow, and where it comes from: how near that is, and on which side, as
@@ -192,6 +201,58 @@ const PUNCH: Sort = Sort {
     over: 0.25,
     ..SHORT
 };
+/// Steel slides over wood and leather, and the blade hums a little with it.
+const SLIDES: Sort = Sort {
+    notes: [[2870., 0.010, 0.13], NONE, NONE, NONE],
+    bright: [0.13, 0.17],
+    dull: [0.05, 0.12],
+    begins: 0.07,
+    over: 0.9,
+    ..SHORT
+};
+/// Two blades ring at once, but a hand on each hilt soon stills them.
+const CLASHES: Sort = Sort {
+    notes: [
+        [1460., 0.11, 0.09],
+        [2790., 0.12, 0.13],
+        [4530., 0.09, 0.08],
+        [6200., 0.04, 0.05],
+    ],
+    bright: [0.42, 0.0022],
+    dull: [0.30, 0.007],
+    over: 0.7,
+    ..SHORT
+};
+/// The edge goes through cloth into flesh, which hardly rings at all.
+const CUTS: Sort = Sort {
+    notes: [[92., 0.13, 0.032], NONE, NONE, NONE],
+    bright: [0.20, 0.014],
+    dull: [0.62, 0.034],
+    over: 0.3,
+    ..SHORT
+};
+/// Hundreds of small rings strike each other over the quilting, which takes
+/// the blow.
+const JINGLES: Sort = Sort {
+    notes: [[118., 0.15, 0.030], [3350., 0.035, 0.040], NONE, NONE],
+    bright: [0.55, 0.045],
+    dull: [0.62, 0.028],
+    grains: [620., 0.0022, 0.6],
+    over: 0.4,
+    ..SHORT
+};
+/// A thin bowl of iron with a head in it.
+const CLANKS: Sort = Sort {
+    notes: [
+        [890., 0.16, 0.050],
+        [1730., 0.13, 0.042],
+        [3080., 0.07, 0.030],
+        [155., 0.12, 0.028],
+    ],
+    bright: [0.36, 0.0026],
+    dull: [0.40, 0.014],
+    ..SHORT
+};
 /// Broad planks sound low, and the bar behind them rattles after it.
 const SHAKES: Sort = Sort {
     notes: [
@@ -277,6 +338,11 @@ impl Voice {
             Blow::Staff => (&THUDS, 1),
             Blow::Door => (&SHAKES, 1),
             Blow::Fist => (&PUNCH, 1),
+            Blow::Draw => (&SLIDES, 1),
+            Blow::Blades => (&CLASHES, 1),
+            Blow::Cut => (&CUTS, 1),
+            Blow::Mail => (&JINGLES, 1),
+            Blow::Plate => (&CLANKS, 1),
         };
         let mut age = 0.;
         for _ in 0..count {
@@ -495,6 +561,27 @@ mod tests {
             assert!(door[0][0] > 3. * staff[0][0] && door[1][0] > 5. * staff[1][0]);
             assert!(staff[0][1] > 0.02 && door[0][1] < 1.2);
             assert!(staff[3] == [0.; 3] && door[3] == [0.; 3]);
+        }
+    }
+
+    #[test]
+    fn swords_ring_and_what_they_cut_does_not() {
+        for rate in [44_100, 48_000, 96_000] {
+            let heard = |blow: Blow| {
+                let mut voice = Voice::new(rate);
+                voice.update(Swish::default(), here(blow));
+                [0.05, 0.15, 0.7, 0.2].map(|part| listen(&mut voice, part))
+            };
+            let all = [Blow::Blades, Blow::Plate, Blow::Mail, Blow::Cut, Blow::Draw].map(heard);
+            println!("{rate}: {all:.3?}");
+            let [blades, plate, mail, cut, draw] = all;
+            assert!(blades[1][0] > 2. * plate[1][0] && plate[1][0] > 2. * cut[1][0]);
+            assert!(blades[0][2] > 2. * cut[0][2] && mail[0][2] > 1.5 * cut[0][2]);
+            // It slides on for a while, and is softer than any blow.
+            assert!(draw[1][0] > draw[2][0] && draw[1][1] < 0.6 * blades[0][1]);
+            for it in all {
+                assert!(it[0][1] < 1.2 && it[3] == [0.; 3], "{it:?}");
+            }
         }
     }
 

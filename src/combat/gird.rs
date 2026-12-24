@@ -387,6 +387,10 @@ impl Fighter {
         } else if before > 0. && gird.at <= 0. {
             self.bare = true;
         }
+        let slides = |to: f32| (before < to) != (gird.at < to);
+        if slides(if out { TAKEN } else { FREE }) {
+            self.slid = Some(gird.place[0].offset);
+        }
         if before < FREE && gird.free() {
             self.arm.steel = self.sword.make.steel;
             self.sword.take(gird.place, dt);

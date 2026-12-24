@@ -781,21 +781,17 @@ impl Living {
 
     /// What goes through the air here, and what has just come down.
     pub fn strikes(&mut self, ears: scene::Camera) -> (Swish, Option<Strike>) {
-        let (doom, work) = (
-            self.systems.doom.heard(ears),
-            self.systems.labour.heard(ears),
-        );
+        let doom = self.systems.doom.heard(ears);
+        let work = self.systems.labour.heard(ears);
+        let fight = self.systems.fight.heard(ears);
         // One of them is louder.
         let loud = |it: &Swish| it.near * it.speed.powi(3);
-        let swish = if loud(&doom.0) > loud(&work.0) {
-            doom.0
-        } else {
-            work.0
-        };
+        let all = [doom.0, work.0, fight.0].into_iter();
+        let swish = all.max_by(|a, b| loud(a).total_cmp(&loud(b)));
         let watch = self.systems.watching.heard(ears);
-        let fist = self.systems.fight.heard(ears);
         let wood = self.systems.wood.heard(ears);
-        (swish, doom.1.or(work.1).or(watch).or(fist).or(wood))
+        let strike = doom.1.or(work.1).or(watch).or(fight.1).or(wood);
+        (swish.unwrap_or_default(), strike)
     }
 
     /// The flames that he hears from here.

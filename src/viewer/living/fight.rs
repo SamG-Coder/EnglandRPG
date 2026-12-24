@@ -10,7 +10,7 @@ use super::*;
 use crate::{
     combat::{MOST, Make, Trained, Whereabouts},
     parish::{Did, HIM, News, Skill},
-    sound::{Blow, Strike},
+    sound::{Blow, Strike, Swish},
     viewer::neighbours,
 };
 use glam::Vec2;
@@ -27,6 +27,8 @@ const TURN: f32 = 4.;
 const KEEPS: f32 = 0.7;
 /// A sound gets softer with this power of the distance.
 const FADES: f32 = 0.8;
+/// What the air has to go round at the point of a sword, in metres.
+const BLADE: f32 = 0.008;
 /// Whoever is to fight him begins when he is so near, in metres.
 const BEGINS: f32 = 4.;
 /// Whoever goes at him with others stands round him from so near on, and no
@@ -45,8 +47,10 @@ pub(super) struct Fight {
     gave_up: bool,
     /// Something else that he does keeps him where he is.
     pub kept: bool,
-    /// Where a fist has just met somebody.
-    met: Option<Vec3>,
+    /// What has just met somebody or something, and where.
+    met: Option<(Blow, Vec3)>,
+    /// The point of a sword, and how fast it goes.
+    flies: Option<(Vec3, f32)>,
     /// How many blows he had warded off by then, with his sword and with his
     /// forearms.
     warded: [u32; 2],
@@ -104,14 +108,29 @@ impl System for Fight {
 }
 
 impl Fight {
-    /// A fist that has just come down, as he hears it from here.
-    pub fn heard(&mut self, ears: scene::Camera) -> Option<Strike> {
-        let (way, right) = (self.met.take()? - ears.eye, ears.forward.cross(Vec3::Z));
-        Some(Strike {
-            blow: Blow::Fist,
-            near: way.length().max(1.).powf(-FADES),
-            side: way.normalize_or_zero().dot(right.normalize_or_zero()),
-        })
+    /// A blade in the air, and a blow that has just come down, as he hears
+    /// them from here.
+    pub fn heard(&mut self, ears: scene::Camera) -> (Swish, Option<Strike>) {
+        let right = ears.forward.cross(Vec3::Z).normalize_or_zero();
+        let from = |at: Vec3| {
+            let way = at - ears.eye;
+            let near = way.length().max(1.).powf(-FADES);
+            (near, way.normalize_or_zero().dot(right))
+        };
+        let swish = self.flies.take().map(|(at, speed)| {
+            let (near, side) = from(at);
+            Swish {
+                speed,
+                thick: BLADE,
+                near,
+                side,
+            }
+        });
+        let strike = self.met.take().map(|(blow, at)| {
+            let (near, side) = from(at);
+            Strike { blow, near, side }
+        });
+        (swish.unwrap_or_default(), strike)
     }
 
     /// Everybody has his own sword at his side. One that he has lost comes
@@ -138,7 +157,9 @@ impl Fight {
     fn hear(&mut self, now: &mut Now) {
         let duel = &mut now.bout.as_mut().unwrap().duel;
         let news = duel.news();
-        self.met = duel.met().or(self.met);
+        let fist = duel.met().map(|at| (Blow::Fist, at));
+        self.met = duel.rang().or(fist).or(self.met);
+        self.flies = duel.flies();
         // He has thought better of it and wants his sword.
         let mut yields = duel.gives_up(0);
         if yields && self.gave_up && now.parish.man.drawn {
