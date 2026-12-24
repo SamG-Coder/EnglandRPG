@@ -245,9 +245,9 @@ fn combat_a_trained_boxer_is_faster_and_bears_more() {
     // He angers the other one and then only holds his forearms up.
     let taken = [0., 1.].map(|fists| {
         let (mut duel, floor, eye) = neighbours(1.05);
-        duel.knows(trained(fists));
         let hand = |duel: &mut Duel, i: usize| match i {
             20 | 80 => click(duel),
+            140 => duel.knows(trained(fists)),
             i => duel.cover(i > 140),
         };
         bout(&mut duel, &floor, eye, 12., hand, |_, _| {});

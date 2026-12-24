@@ -383,14 +383,17 @@ impl Horses {
         lead.feels(man, now.dt);
         let him = body(horse.at(), horse.strider.bearing());
         let room = Room::new(now.floor, him, men);
-        let has = |at: Vec2, bearing: f32| room.has(at, bearing);
+        let holds = lead.holds(&horse.strider);
+        let has = |at: Vec2, bearing: f32| room.has(at, bearing) && holds(at, bearing);
         // By the time he gets there the man has gone on.
         let mut soon = men.to_vec();
         if let Some(player) = soon.first_mut() {
             *player += lead.goes();
         }
         let later = Room::new(now.floor, him, &soon);
-        let want = lead.wants(&horse.strider, |at, bearing| later.has(at, bearing));
+        let want = lead.wants(&horse.strider, |at, bearing| {
+            later.has(at, bearing) && holds(at, bearing)
+        });
         let ground = |p| now.floor.ground_height(p);
         horse.strider.advance(now.dt, want, ground, has);
         let place = [horse.at(), ahead(horse.strider.bearing())];

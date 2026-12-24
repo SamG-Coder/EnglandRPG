@@ -63,6 +63,8 @@ struct Seen {
     near: f32,
     far: f32,
     fast: f32,
+    /// Seconds in a row for which the rope has held him while she stood.
+    held: f32,
 }
 
 /// He goes on for so many seconds. Nothing of the horse is ever in a wall.
@@ -71,8 +73,11 @@ fn goes(it: &mut Stage, hz: f32, seconds: f32) -> Seen {
         near: f32::MAX,
         far: 0.,
         fast: 0.,
+        held: 0.,
     };
+    let mut held = 0.;
     for _ in 0..(seconds * hz) as u32 {
+        let was = it.view.eye.truncate();
         it.draw(1. / hz);
         let him = horse(it);
         let body = body(him.at(), him.strider.bearing());
@@ -81,6 +86,10 @@ fn goes(it: &mut Stage, hz: f32, seconds: f32) -> Seen {
         seen.near = seen.near.min(body.distance(eye));
         seen.far = seen.far.max(halter.distance(eye));
         seen.fast = seen.fast.max(him.strider.speed());
+        let stands = him.strider.speed() == 0. && was.distance(eye) < 0.1 / hz;
+        let tight = halter.distance(eye) > rope::REACH - 0.1;
+        held = if stands && tight { held + 1. / hz } else { 0. };
+        seen.held = seen.held.max(held);
         let own = him.solid;
         let was = std::mem::replace(&mut it.floor.moving[own], neighbours::NOWHERE);
         assert!(it.floor.holds(body), "in a wall at {}", body.centre);
@@ -212,8 +221,9 @@ fn where_a_horse_cannot_go_the_rope_holds_the_man() {
     assert!(man.y > 3. && her.distance(man) < 3., "{man} {her}");
 }
 
-#[test]
-fn wherever_he_goes_with_a_horse_neither_is_ever_stuck() {
+/// How far the horse goes in ninety stretches, and for how many seconds the
+/// rope has held him because she stood.
+fn wanders(mut seed: u32) -> [f32; 2] {
     // He goes to and fro in a corner of a yard, turns about, and runs.
     let mut it = stage("grey", Vec2::new(3., 0.), [Vec2::new(3., 2.2), -Vec2::Y]);
     let walls = [
@@ -228,13 +238,12 @@ fn wherever_he_goes_with_a_horse_neither_is_ever_stuck() {
     it.draw(0.01);
     assert!(it.press(K::KeyX), "{}", it.living.hint());
     holds(&mut it, K::KeyW, true);
-    let mut seed = 7_u32;
     let mut random = || {
         seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
         (seed >> 8) as f32 / 16777216.
     };
     let mut way = PI;
-    let mut long = 0.;
+    let (mut long, mut held) = (0., 0_f32);
     for i in 0..90 {
         // Towards the middle more often than not.
         let man = it.view.eye.truncate();
@@ -246,8 +255,20 @@ fn wherever_he_goes_with_a_horse_neither_is_ever_stuck() {
         let seen = goes(&mut it, 60., 1. + 2. * random());
         assert!(seen.far < rope::REACH + rope::GIVES, "{i} {seen:?}");
         long += before.distance(horse(&it).at());
+        held = held.max(seen.held);
     }
-    assert!(long > 60., "{long}");
+    assert!(it.living.systems.horses.lead.is_some(), "he has let go");
+    [long, held]
+}
+
+#[test]
+fn wherever_he_goes_with_a_horse_neither_is_ever_stuck() {
+    let all: Vec<_> = std::thread::scope(|scope| {
+        let runs = [7, 11, 12, 13, 14, 15].map(|seed| scope.spawn(move || wanders(seed)));
+        runs.into_iter().map(|it| it.join().unwrap()).collect()
+    });
+    println!("{all:.1?}");
+    assert!(all.iter().all(|it| it[0] > 60. && it[1] < 2.), "{all:.1?}");
 }
 
 #[test]

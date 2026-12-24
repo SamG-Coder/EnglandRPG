@@ -917,6 +917,11 @@ impl Duel {
         [man.parries, man.fists.stopped]
     }
 
+    /// Something that he holds changes his speed by so much.
+    pub(crate) fn pulls(&mut self, by: Vec2) {
+        self.fighters[0].support.shove(by);
+    }
+
     pub(crate) fn constrain(&mut self, floor: &Footing, from: Vec3, next: Vec3, dt: f32) -> Vec3 {
         if self.down() || dt <= 0. {
             return from;
