@@ -263,7 +263,8 @@ class Inn(house.House):
         if lies:
             new['bed'] = dict(hips=[*flat(lies['hips']), lies['hips'][2]+drop], head=spin@np.array(lies['head'], float),
                               pillow=lies['pillow']+drop, heels=[z+drop for z in lies['heels']])
-            half = np.array([1.03, .48])
+            # the map of what is shut rounds outward, and he has to get by
+            half = np.array([1.03, .44])
             self.shut.append((np.array(at)-half, np.array(at)+half))
         self.seats.append(new)
         self.lent.append((old['part'], (*base, self.FLOORS[old['house']]), np.array(at), turn))

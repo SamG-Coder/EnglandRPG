@@ -34,6 +34,14 @@ class Skin(unittest.TestCase):
         self.assertGreater(angle["weathered"], 41)
         self.assertTrue(20 < angle["field"] < 28, angle)
 
+    def test_fair_lips_are_red_and_a_second_time_changes_nothing(self):
+        v = self.face(complexion.TONES["pale"])
+        v[5, :3], v[5, 8:11] = (0.0, -0.11, 1.532), (1.16, 0.47, 0.38)
+        once = complexion.lips(v, 0.0)
+        np.testing.assert_allclose(once[5, 9:11] / once[5, 8], complexion.LIPS, rtol=1e-3)
+        np.testing.assert_allclose(once[6:], v[6:])
+        np.testing.assert_allclose(complexion.lips(once, 0.0), once, rtol=1e-5)
+
 
 if __name__ == "__main__":
     unittest.main()
