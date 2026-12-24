@@ -236,6 +236,10 @@ pub struct Pose {
     pub sparks: Vec<crate::renderer::Spark>,
     /// What a smith has just taken out of the fire, or still has in it.
     pub iron: Option<crate::renderer::Iron>,
+    /// The waves that he makes in the pond, and how wet that has made him: so
+    /// far up from his soles, in metres, and what is left of it, up to one.
+    pub ripples: Option<crate::renderer::Ripples>,
+    pub soaked: Vec4,
 }
 
 impl Pose {
@@ -421,6 +425,8 @@ impl<P: AsRef<[Part]>> Rig<P> {
             fire_power: 1.,
             flames: vec![],
             sparks: vec![],
+            ripples: None,
+            soaked: Vec4::ZERO,
             iron: None,
             weather: Default::default(),
         })

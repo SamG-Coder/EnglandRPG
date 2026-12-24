@@ -260,6 +260,10 @@ pub struct Footing {
     leaves: Vec<[Vec2; 2]>,
     home: Vec2,
     camera: Option<Arc<chase::Geometry>>,
+    /// The pond, and what is solid for whoever wades into it.
+    water: Option<Arc<chase::Water>>,
+    /// Whoever moves next may go into the water. All others stay on the bank.
+    pub wades: bool,
 }
 
 impl Footing {
@@ -280,6 +284,8 @@ impl Footing {
             leaves: vec![],
             home,
             camera: None,
+            water: None,
+            wades: false,
         };
         floor.clear(home).then_some(floor)
     }
@@ -316,6 +322,8 @@ impl Footing {
             let leaves = (site.gate.as_ref()).map_or(vec![], |gate| gate.obstacles().to_vec());
             let ground = Self {
                 camera: None,
+                water: None,
+                wades: false,
                 floor: Floor {
                     bounds: Rect {
                         lo: site.lower.into(),
@@ -429,6 +437,8 @@ impl Footing {
 
         let room = Self {
             camera: None,
+            water: None,
+            wades: false,
             floor,
             blocks,
             added: 0,

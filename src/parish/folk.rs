@@ -95,7 +95,7 @@ impl Parish {
 
     /// Whether he is in the house where he sleeps, or in its yard.
     pub fn at_home(&self, who: &str) -> bool {
-        let all = Rounds::all();
+        let all = Rounds::at(self.place);
         let home = || {
             let it = self.folk.get(who).filter(|it| it.does.is_some())?;
             let place = &all.places[all.place(&it.place)?];

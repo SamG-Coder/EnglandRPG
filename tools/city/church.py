@@ -15,9 +15,9 @@ X, Y = np.array([1., 0., 0.]), np.array([0., 1., 0.])
 
 
 class Church:
-    def __init__(self, rng, course=(.22, .33), block=(.3, .65), tone=LIME, quarry=.15):
+    def __init__(self, rng, course=(.18, .34), block=(.26, .66), tone=LIME, quarry=.15, cell=.2):
         self.mesh, self.rng, self.tiles = kit.Mesh(), rng, []
-        self.cut = dict(course=course, block=block, tone=tone)
+        self.cut = dict(course=course, block=block, tone=tone, cell=cell)
         self.quarry = quarry
 
     def wall(self, a, b, high, holes=(), low=-.8, top=None, orders=1):
@@ -90,10 +90,10 @@ class Church:
             back = out*(deep*(reach-.62) if k else deep*reach)
             q = [o+UP*h, o+d*wide+UP*h, o+d*wide-back+UP*(h+.75*np.linalg.norm(back)),
                  o-back+UP*(h+.75*np.linalg.norm(back))]
-            kit.flat(self.mesh, q, self.cut['tone']*.92, 'ashlar')
+            kit.flat(self.mesh, q, self.cut['tone']*.92, 'limestone')
             for s, tri in ((-1., [q[0], q[3], q[3]*[1., 1., 0.]+UP*h]),
                            (1., [q[1], q[2]*[1., 1., 0.]+UP*h, q[2]])):
-                kit.flat(self.mesh, tri, self.cut['tone'], 'ashlar')
+                kit.flat(self.mesh, tri, self.cut['tone'], 'limestone')
 
     def hall(self, x0, x1, y0, y1, eaves, south=(), north=(), east=(), west=(), roof='tile',
              ends=(True, True)):
@@ -193,7 +193,7 @@ def bell(c, x, z, rng):
 
 def parish(rng, long=24., wide=7., aisle=3.6, tower=0., eaves=5.4, far=False):
     """A church of the usual kind, where the form in 1368 is not known."""
-    c = Church(rng) if not far else Church(rng, (.35, .5), (.6, 1.2), quarry=.3)
+    c = Church(rng) if not far else Church(rng, (.35, .5), (.6, 1.2), quarry=.3, cell=4.)
     y0, y1 = -.5*wide, .5*wide
     n = max(2, int(long/4.6))
     c.hall(0., long, y0, y1, eaves, north=windows(long, n, 1.8, .55, 3.2, 2),
@@ -235,7 +235,7 @@ def pinnacle(c, x, y, low, high, size=.9):
     for i in range(4):
         c.wall(p[i], p[(i+1) % 4], foot, low=low)
         a, b = p[i], p[(i+1) % 4]
-        kit.flat(m, [[*a, foot], [*b, foot], [x, y, high]], LIME, 'ashlar')
+        kit.flat(m, [[*a, foot], [*b, foot], [x, y, high]], LIME, 'limestone')
 
 
 def minster(rng):
@@ -244,7 +244,7 @@ def minster(rng):
     The nave stands without its western towers, the thirteenth century
     transepts and lantern as they were built, archbishop Roger's low choir is
     still in use, and round the new east end the scaffolds are up."""
-    c = Church(rng, (.42, .62), (.8, 1.7), LIME*1.12, .42)
+    c = Church(rng, (.42, .62), (.8, 1.7), LIME*1.12, .42, 4.)
     big = dict(ring=.45, reveal=.8)
     west, east = -81., 77.
     # nave
@@ -339,7 +339,7 @@ def minster(rng):
            top=lambda s: np.where(abs(s-w) < 8.6, 21.-(abs(s-w) > 6.6)*2.5, head-1.))
     for q in range(-4, 5):
         kit.beams(c.mesh, [[east-.7, q*1.04, 4.2]], [[east-.7, q*1.04, 17.5+(q % 3)*1.1]], .3, .5, LIME*1.1,
-                  rng, up=X, cuts=1, wander=0., edge=.08, kind='ashlar')
+                  rng, up=X, cuts=1, wander=0., edge=.08, kind='limestone')
     for s in (-1., 1.):
         x0, x1 = 44., east
         ends = ((x0, s*w), (x1, s*w))

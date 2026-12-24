@@ -1,14 +1,16 @@
 """Solid pieces for the city, many at a time.
 
-A Mesh collects corners as rows of thirteen numbers: place, normal, colour,
-roughness, two metres on the surface and the kind of material. Every maker
-takes arrays of pieces, so that a street of houses is a matter of seconds.
+A Mesh collects corners as rows of fourteen numbers: place, normal, colour,
+roughness, two metres on the surface, the kind of material and how much grass
+grows on the earth. Every maker takes arrays of pieces, so that a street of
+houses is a matter of seconds.
 """
 import numpy as np
 
 KINDS = ['plain', 'plaster', 'timber', 'ashlar', 'limewash', 'flagstone', 'chalk', 'lime_mortar',
          'clay', 'earth', 'slate', 'endgrain', 'iron', 'straw', 'osier', 'linen', 'hide', 'bark',
-         'cord']
+         'cord', 'limestone', 'ground']
+STONES = [KINDS.index(k) for k in ('ashlar', 'limestone', 'lime_mortar', 'flagstone')]
 KIND = {name: i for i, name in enumerate(KINDS)}
 UP = np.array([0., 0., 1.])
 
@@ -31,22 +33,26 @@ def each(v, k):
 class Mesh:
     def __init__(self):
         self.parts, self.faces, self.count = [], [], 0
+        # edges from which water drips: both ends, reach and strength
+        self.ledges = []
 
-    def add(self, p, n, uv, rgb, kind, faces, rough=.85):
+    def add(self, p, n, uv, rgb, kind, faces, rough=.85, cover=0.):
         p = np.asarray(p, float).reshape(-1, 3)
-        out = np.empty((len(p), 13), 'f4')
+        out = np.empty((len(p), 14), 'f4')
         out[:, :3] = p
         out[:, 3:6] = np.asarray(n, float).reshape(-1, 3)
         out[:, 6:9] = np.asarray(rgb, float).reshape(-1, 3)
         out[:, 9] = rough if np.isscalar(rough) else np.asarray(rough).reshape(-1)
         out[:, 10:12] = np.asarray(uv, float).reshape(-1, 2)
         out[:, 12] = KIND[kind]
+        out[:, 13] = cover if np.isscalar(cover) else np.asarray(cover).reshape(-1)
         self.parts.append(out)
         self.faces.append((np.asarray(faces).reshape(-1, 3)+self.count).astype('u4'))
         self.count += len(p)
 
     def join(self, other):
         v, f = other.arrays()
+        self.ledges += other.ledges
         if len(v):
             self.parts.append(v)
             self.faces.append(f+np.uint32(self.count))
@@ -54,7 +60,7 @@ class Mesh:
 
     def arrays(self):
         if not self.parts:
-            return np.empty((0, 13), 'f4'), np.empty((0, 3), 'u4')
+            return np.empty((0, 14), 'f4'), np.empty((0, 3), 'u4')
         if len(self.parts) > 1:
             self.parts = [np.concatenate(self.parts)]
             self.faces = [np.concatenate(self.faces)]
@@ -70,6 +76,8 @@ class Mesh:
         v[:, 3:6] = v[:, 3:6]@turn.T
         out = Mesh()
         out.parts, out.faces, out.count = [v], [f], len(v)
+        move = lambda p: turn@p+np.asarray(origin, float)
+        out.ledges = [(move(a), move(b), *more) for a, b, *more in self.ledges]
         return out
 
     def triangles(self):
@@ -181,8 +189,10 @@ def _box():
 CORNER, BOX = _box()
 
 
-def boxes(mesh, centre, half, rgb, rng, axes=None, bevel=.008, kind='ashlar', rough=.85, lay=None):
-    """Blocks with softened edges. axes holds three unit columns for each."""
+def boxes(mesh, centre, half, rgb, rng, axes=None, bevel=.008, kind='limestone', rough=.85, lay=None,
+          taper=0.):
+    """Blocks with softened edges. axes holds three unit columns for each.
+    taper widens the third side along the first, as the stones of an arch."""
     centre = np.atleast_2d(np.asarray(centre, float))
     k = len(centre)
     if not k:
@@ -208,6 +218,7 @@ def boxes(mesh, centre, half, rgb, rng, axes=None, bevel=.008, kind='ashlar', ro
                 u, v = (v, u) if u == lay else (u, v)
             uv[:, 3*c+axis, 0] = q[:, u]+shift[:, axis]
             uv[:, 3*c+axis, 1] = q[:, v]+shift[:, (axis+1) % 3]
+    p[..., 2] *= 1.+each(taper, k)[:, None]*p[..., 0]
     world = np.einsum('kij,kvj->kvi', axes, p)+centre[:, None]
     normal = np.einsum('kij,vj->kvi', axes, n)
     faces = np.repeat(BOX[None], k, 0)
@@ -273,7 +284,7 @@ def flat(mesh, corners, rgb, kind='plaster', rough=.9, scale=1., uv=None):
              fan[None]+np.arange(k)[:, None, None]*m, rough)
 
 
-def turned(mesh, base, profile, rgb, kind='ashlar', around=24, rough=.85, start=0., sweep=2*np.pi,
+def turned(mesh, base, profile, rgb, kind='limestone', around=24, rough=.85, start=0., sweep=2*np.pi,
            tone=None):
     """A body of revolution from (radius, height) pairs."""
     profile = np.asarray(profile, float)

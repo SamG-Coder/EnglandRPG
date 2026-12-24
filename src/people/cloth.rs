@@ -53,10 +53,15 @@ impl Correction {
     }
 }
 
+/// The height of the water where there is none.
+const DRY: f32 = -1.0e9;
+
 #[derive(Clone, Copy)]
 struct Air {
     velocity: Vec3,
     moisture: f32,
+    /// Below this height there is still water in place of air.
+    water: f32,
     /// Length of this integration step measured in 120 Hz ticks.
     ticks: f32,
 }
@@ -308,6 +313,7 @@ impl Simulation {
         let air = Air {
             velocity: self.local_drift * weather.drift * 6.5,
             moisture: weather.wetness,
+            water: DRY,
             ticks: 1.,
         };
         let t = now * RATE;

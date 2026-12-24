@@ -813,6 +813,12 @@ impl Duel {
         self.fighters[0].bare
     }
 
+    /// The water carries him, or it does not any more. Then no foot of his has
+    /// to be under him.
+    pub(crate) fn floats(&mut self, on: bool) {
+        self.fighters[0].support.floats = on;
+    }
+
     /// Both his hands are on a load.
     pub(crate) fn laden(&self) -> bool {
         self.fighters[0].hold.is_some()

@@ -4,9 +4,9 @@ import numpy as np
 import kit
 from kit import UP, unit
 
-LIME = np.array([.50, .455, .365])        # Tadcaster magnesian limestone, weathered
+LIME = np.array([.585, .510, .392])       # Tadcaster magnesian limestone after some decades
 GRIT = np.array([.30, .25, .19])
-MORTAR = np.array([.42, .385, .32])
+MORTAR = np.array([.44, .395, .315])
 GLASS = np.array([.018, .026, .026])
 LEAD = np.array([.17, .18, .19])
 
@@ -52,20 +52,77 @@ class Opening:
         return np.concatenate([left, right])+[self.at, self.spring]
 
 
-def wall(mesh, origin, along, out, length, high, rng, openings=(), course=(.24, .34),
-         block=(.32, .72), tone=LIME, top=None, spread=.07, start=0., mortar=MORTAR, bevel=.012,
-         kind='ashlar', foul=.16, orders=1):
+def quarried(tone, rng, k, spread=.09):
+    """Tones of k stones. Most are pale, some buff and some grey as they
+    come from the bed."""
+    kind = rng.choice(3, k, p=[.66, .23, .11])
+    lean = np.array([[1., 1., 1.], [1.03, .96, .84], [.87, .885, .905]])[kind]
+    return kit.paint(tone, rng, k, spread, .015)*lean
+
+
+def level_courses(low, high, rng, course=(.17, .36)):
+    """Heights of the beds, for faces that meet at a corner."""
+    z = [low]
+    while z[-1] < high:
+        z.append(z[-1]+rng.uniform(*course))
+    return np.array(z)
+
+
+class Flat:
+    """Where a point of a wall lies: metres along it, height, and out of it."""
+
+    def __init__(self, origin, along, out):
+        self.origin, self.along, self.out = np.asarray(origin, float), unit(along), unit(out)
+        self.turned = np.dot(np.cross(self.along, UP), self.out) < 0.
+
+    def axes(self, s):
+        return self.along, self.out
+
+    def at(self, s, z, d):
+        return self.origin+s[..., None]*self.along+z[..., None]*UP+d[..., None]*self.out
+
+
+class Round:
+    """The same round a turret. Metres along are measured on its face."""
+    turned = False
+
+    def __init__(self, centre, radius, bulge=None):
+        self.centre, self.radius, self.bulge = np.asarray(centre, float), radius, bulge
+
+    def axes(self, s):
+        a = s/self.radius
+        r = np.stack([np.cos(a), np.sin(a), 0.*a], -1)
+        return np.cross(UP, r), r
+
+    def at(self, s, z, d):
+        if self.bulge is not None:
+            d = d+self.bulge(z)
+        return self.centre+(self.radius+d)[..., None]*self.axes(s)[1]+z[..., None]*UP
+
+
+def wall(mesh, origin, along, out, length, high, rng, openings=(), course=(.18, .35),
+         block=(.24, .66), tone=LIME, top=None, spread=.09, start=0., mortar=MORTAR, bevel=.010,
+         kind='limestone', foul=.10, orders=1, cell=.2, quoin=None, shape=None, joint=(.003, .007), wear=1.,
+         splashed=None):
     """One face of a wall. origin is its lower left corner seen from outside.
 
     top gives the height at a distance along the wall, for gables. Each course
-    stops at the openings, whose own stones cover the steps."""
+    stops at the openings, whose own stones cover the steps. course may name the
+    beds themselves. quoin says which of the two ends has the long stone in the
+    lowest course. cell is the size of the facets that carry dirt and wear; they
+    are half as large below the height called splashed."""
     origin, along, out = np.asarray(origin, float), unit(along), unit(out)
-    z = start
+    shape = shape or Flat(origin, along, out)
+    beds = np.asarray(course, float) if len(course) > 2 else level_courses(start, high+.4, rng, course)
+    z, count = start, int(np.searchsorted(beds, start+1e-6))
     block_rows, bed_rows = [], []
     while z < high-.02:
-        rise = min(rng.uniform(*course), high-z)
-        if high-z-rise < .12:
+        rise = min(beds[count] if count < len(beds) else high, high)-z
+        count += 1
+        if high-z-rise < .1:
             rise = high-z
+        if rise < .02:
+            continue
         mid = z+.5*rise
         spans = [(0., length)]
         if top is not None:
@@ -91,65 +148,112 @@ def wall(mesh, origin, along, out, length, high, rng, openings=(), course=(.24, 
             spans = sorted(set(q for q in cut if q[1]-q[0] > .02))
         for a, b in spans:
             bed_rows.append((a, b, z, z+rise))
-            x = a
-            while x < b-1e-3:
+            x, stop = a, b
+            ends = []
+            if quoin is not None and b-a > 1.6:
+                long = [.27+.29*((count+q) % 2)+rng.uniform(-.04, .04) for q in quoin]
+                if a < .01:
+                    ends.append((a, a+long[0]))
+                    x = a+long[0]
+                if b > length-.01:
+                    ends.append((b-long[1], b))
+                    stop = b-long[1]
+            for e in ends:
+                block_rows.append((*e, z, z+rise))
+            while x < stop-1e-3:
                 w = rng.uniform(*block)
-                if b-x-w < .16:
-                    w = b-x
-                block_rows.append((x, x+w, z, z+rise))
+                if stop-x-w < .15:
+                    w = stop-x
+                # Here and there two thin stones make up one course.
+                if rise > .24 and w < .45 and rng.random() < .10:
+                    cut = z+rise*rng.uniform(.36, .64)
+                    block_rows += [(x, x+w, z, cut), (x, x+w, cut, z+rise)]
+                else:
+                    block_rows.append((x, x+w, z, z+rise))
                 x += w
         z += rise
     if not block_rows:
         return
     r = np.array(block_rows)
     k = len(r)
-    joint = rng.uniform(.0025, .006, (k, 4))
-    x0, x1 = r[:, 0]+joint[:, 0], r[:, 1]-joint[:, 1]
-    z0, z1 = r[:, 2]+joint[:, 2], r[:, 3]-joint[:, 3]
-    face = rng.normal(0., .0032, (k, 4))
-    face += rng.normal(.0, .0025, (k, 1))
-    b = np.minimum(bevel, .3*np.minimum(x1-x0, z1-z0))
-    outer = np.stack([np.stack([x0, z0], 1), np.stack([x1, z0], 1), np.stack([x1, z1], 1),
-                      np.stack([x0, z1], 1)], 1)
-    inner = np.stack([np.stack([x0+b, z0+b], 1), np.stack([x1-b, z0+b], 1),
-                      np.stack([x1-b, z1-b], 1), np.stack([x0+b, z1-b], 1)], 1)
-    side = np.array([[-1., -1.], [1., -1.], [1., 1.], [-1., 1.]])/np.sqrt(2.)
-
-    def world(q, d):
-        return origin+q[..., :1]*along+q[..., 1:]*UP+d[..., None]*out
-
-    p = np.concatenate([world(inner, face), world(outer, np.full((k, 4), -.012))], 1)
-    ni = np.broadcast_to(out, (k, 4, 3))
-    no = np.broadcast_to(unit(out+.9*(side[:, :1]*along+side[:, 1:]*UP)), (k, 4, 3))
-    n = np.concatenate([ni, no], 1)
-    shift = rng.uniform(0., 6., (k, 1, 2))
-    uv = np.concatenate([inner, outer], 1)+shift
-    rgb = kit.paint(tone, rng, k, spread, .012)
-    # Damp and dirt from below, and streaks and patches from the weather.
+    gap = rng.uniform(*joint, (k, 4))
+    x0, x1 = r[:, 0]+gap[:, 0], r[:, 1]-gap[:, 1]
+    z0, z1 = r[:, 2]+gap[:, 2], r[:, 3]-gap[:, 3]
+    rgb = quarried(tone, rng, k, spread)
     foot = np.maximum(r[:, 2], 0.) if start < 0. else r[:, 2]-start
-    middle = origin+r[:, :2].mean(1)[:, None]*along
-    q = middle[:, 0]*.83+middle[:, 1]*.71
-    patch = np.sin(q*.9+1.7*np.sin(r[:, 2]*.6+q*.23))+np.sin(q*2.3+.8*r[:, 2])*.6
-    rgb = rgb*(1.-foul*np.exp(-foot/.55)-.045*np.clip(patch, -.3, 1.6))[:, None]*[1., .995, .975]
-    f = [[0, 1, 2], [0, 2, 3]]
-    for i in range(4):
-        j = (i+1) % 4
-        f += [[4+i, 4+j, j], [4+i, j, i]]
-    f = np.array(f)
-    if np.dot(np.cross(along, UP), out) < 0.:
-        f = f[:, ::-1]
-    mesh.add(p, n, uv, np.broadcast_to(rgb[:, None], p.shape), kind,
-             f[None]+np.arange(k)[:, None, None]*8, .88)
-    fill(mesh, origin, along, out, length, high, start, openings, orders, top, tone)
-    r = np.array(bed_rows)
+    rgb = rgb*(1.-foul*np.exp(-foot/.55))[:, None]*[1., .995, .975]
+    size = np.where(z0 < (-1e3 if splashed is None else splashed), .5*cell, cell)[:, None]
+    cells = np.maximum(np.rint(np.stack([x1-x0, z1-z0], 1)/size), 1).astype(int)
+    for nx, nz in np.unique(cells, axis=0):
+        ids = np.where((cells == [nx, nz]).all(1))[0]
+        blocks(mesh, shape, x0[ids], x1[ids], z0[ids], z1[ids], nx, nz, rgb[ids], rng, bevel, kind, wear)
+    if isinstance(shape, Flat):
+        fill(mesh, origin, along, out, length, high, start, openings, orders, top, tone)
+    # The mortar is nearly flush and has gone from some joints.
+    rows = []
+    for a, b, low, up in bed_rows:
+        cut = np.linspace(a, b, max(2, int((b-a)/max(cell*1.6, .22))+2))
+        rows.append(np.stack([cut[:-1], cut[1:], np.full(len(cut)-1, low), np.full(len(cut)-1, up)], 1))
+    r = np.concatenate(rows)
     k = len(r)
-    q = np.stack([r[:, [0, 2]], r[:, [1, 2]], r[:, [1, 3]], r[:, [0, 3]]], 1)
-    p = world(q, np.full((k, 4), -.009))
+    s, z = r[:, [0, 1, 1, 0]], r[:, [2, 2, 3, 3]]
+    deep = np.clip(-.0065-.0035*np.sin(s*7.3+z*3.1)-.004*np.sin(s*2.9-z*5.7), -.0125, -.0045)
     f = np.array([[0, 1, 2], [0, 2, 3]])
-    if np.dot(np.cross(along, UP), out) < 0.:
+    if shape.turned:
         f = f[:, ::-1]
-    mesh.add(p, np.broadcast_to(out, p.shape), q, np.broadcast_to(mortar, p.shape),
+    p = shape.at(s, z, deep)
+    n = np.broadcast_to(shape.axes(s)[1], p.shape)
+    mesh.add(p, n, np.stack([s, z], -1), np.broadcast_to(kit.paint(mortar, rng, k, .07, .01)[:, None], p.shape),
              'lime_mortar', f[None]+np.arange(k)[:, None, None]*4, .95)
+
+
+def blocks(mesh, shape, x0, x1, z0, z1, nx, nz, rgb, rng, bevel, kind, wear):
+    """Dressed stones with worn edges, each a grid of nx by nz facets."""
+    k = len(x0)
+    i, j = np.meshgrid(np.arange(nx+1), np.arange(nz+1), indexing='ij')
+    b = np.minimum(bevel*rng.uniform(.7, 1.5, k), .3*np.minimum(x1-x0, z1-z0))[:, None, None]
+    s = x0[:, None, None]+b+(x1-x0-2.*b[:, 0, 0])[:, None, None]*i/nx
+    z = z0[:, None, None]+b+(z1-z0-2.*b[:, 0, 0])[:, None, None]*j/nz
+    # what is chipped off the edges, most of it hardly to be seen
+    lost = wear*np.minimum(rng.lognormal(-6.4, .8, s.shape)+.016*(rng.random(s.shape) < .035)
+                           * rng.uniform(.4, 1.6, s.shape), .028)
+    side = np.where(i == 0, 1., np.where(i == nx, -1., 0.)), np.where(j == 0, 1., np.where(j == nz, -1., 0.))
+    s, z = s+lost*side[0], z+lost*side[1]
+    lean = rng.normal(0., .0035, (k, 3, 1, 1))
+    d = lean[:, 0]+lean[:, 1]*(2.*i/nx-1.)+lean[:, 2]*(2.*j/nz-1.)+rng.normal(0., .0011, s.shape)
+    d = np.maximum(d+.004, .0004)-.35*np.minimum(lost, .012)*((side[0] != 0.) | (side[1] != 0.))
+    along, out = shape.axes(s)
+    tilt = .16
+    n = unit(out-tilt*(side[0][..., None]*along+side[1][..., None]*UP)+rng.normal(0., .012, s.shape+(3,)))
+    # the rim, down in the joint
+    ring = [(q, 0) for q in range(nx)]+[(nx, q) for q in range(nz)]
+    ring += [(q, nz) for q in range(nx, 0, -1)]+[(0, q) for q in range(nz, 0, -1)]
+    ring = np.array(ring)
+    ri, rj = ring.T
+    rs = x0[:, None]+(x1-x0)[:, None]*ri/nx
+    rz = z0[:, None]+(z1-z0)[:, None]*rj/nz
+    cs, cz = np.where(ri == 0, 1., np.where(ri == nx, -1., 0.)), np.where(rj == 0, 1., np.where(rj == nz, -1., 0.))
+    ra, ro = shape.axes(rs)
+    rn = unit(ro-.9*(cs[:, None]*ra+cz[:, None]*UP))
+    p = np.concatenate([shape.at(s, z, d).reshape(k, -1, 3), shape.at(rs, rz, np.full(rs.shape, -.013))], 1)
+    n = np.concatenate([n.reshape(k, -1, 3), np.broadcast_to(rn, rs.shape+(3,))], 1)
+    turn = np.where(rng.random(k) < .22, -1., 1.)[:, None]
+    shift = rng.uniform(0., 7., (k, 2))
+    uv = np.stack([np.concatenate([s.reshape(k, -1), rs], 1)*turn+shift[:, :1],
+                   np.concatenate([z.reshape(k, -1), rz], 1)+shift[:, 1:]], -1)
+    m = nz+1
+    i, j = np.meshgrid(np.arange(nx), np.arange(nz), indexing='ij')
+    q = (i*m+j).ravel()
+    faces = [np.stack([q, q+m, q+m+1], 1), np.stack([q, q+m+1, q+1], 1)]
+    inner, outer = ri*m+rj, (nx+1)*m+np.arange(len(ring))
+    faces += [np.stack([outer, np.roll(outer, -1), np.roll(inner, -1)], 1),
+              np.stack([outer, np.roll(inner, -1), inner], 1)]
+    faces = np.concatenate(faces)
+    if shape.turned:
+        faces = faces[:, ::-1]
+    colour = rgb[:, None]*np.exp(rng.normal(0., .03, p.shape[:2]+(1,)))
+    colour[:, (nx+1)*m:] *= .86
+    mesh.add(p, n, uv, colour, kind, faces[None]+np.arange(k)[:, None, None]*p.shape[1], .9)
 
 
 def fill(mesh, origin, along, out, length, high, start, openings, orders, top, tone):
@@ -195,13 +299,13 @@ def fill(mesh, origin, along, out, length, high, start, openings, orders, top, t
     if np.dot(np.cross(along, UP), out) < 0.:
         f = f[:, ::-1]
     mesh.add(p, np.broadcast_to(out, p.shape), q, np.broadcast_to(np.asarray(tone)*.93, p.shape),
-             'ashlar', f[None]+np.arange(k)[:, None, None]*4, .9)
+             'limestone', f[None]+np.arange(k)[:, None, None]*4, .9)
 
 
 def frame(mesh, origin, along, out, o, rng, tone=LIME, step=.27, orders=1, foot=.36):
     """The dressed stones round an opening, deep enough to be its reveal."""
     origin, along, out = np.asarray(origin, float), unit(along), unit(out)
-    centres, halves, axes = [], [], []
+    centres, halves, axes, taper = [], [], [], {}
     if o.sill > .3:
         centres.append(origin+along*o.at+UP*(o.sill-.5*foot)+out*(.02-.5*o.reveal))
         halves.append((o.half+o.ring, .5*o.reveal+.02, .5*foot))
@@ -212,6 +316,8 @@ def frame(mesh, origin, along, out, o, rng, tone=LIME, step=.27, orders=1, foot=
         near = o.proud-.13*(orders-1-order)
         grow = ring*order
         depth = near+o.reveal
+        # The inner stones reach in behind the outer ones.
+        hidden = .03 if order+1 < orders else 0.
         mid = near-.5*depth
         if o.jambs:
             z = o.sill
@@ -234,7 +340,6 @@ def frame(mesh, origin, along, out, o, rng, tone=LIME, step=.27, orders=1, foot=
         r = o.rise*o.half
         reach = np.arccos(np.clip((r-o.half)/(r+grow), -1., 1.))
         count = max(3, int(np.ceil((r+grow)*reach/step)))
-        width = (r+grow+ring)*reach/count
         if o.rise > 1.02:
             # A small stone shuts the point of the arch.
             low, up = (np.sqrt((r+g)**2-(r-o.half)**2) for g in (grow, grow+ring))
@@ -245,16 +350,22 @@ def frame(mesh, origin, along, out, o, rng, tone=LIME, step=.27, orders=1, foot=
             a = (i+.5)*reach/count
             for s in (-1., 1.):
                 away = np.array([-s*0.-np.cos(a), np.sin(a)])
-                c = np.array([(r-o.half)+(r+grow+.5*ring)*away[0], (r+grow+.5*ring)*away[1]])
+                c = np.array([(r-o.half)+(r+grow+.5*(ring+hidden))*away[0], (r+grow+.5*(ring+hidden))*away[1]])
                 if s > 0.:
                     c[0], away = -c[0], np.array([-away[0], away[1]])
                 radial = along*away[0]+UP*away[1]
                 centres.append(origin+along*(o.at+c[0])+UP*(o.spring+c[1])+out*mid)
-                halves.append((.5*ring-.002, .5*depth, .5*width-.002))
+                middle = r+grow+.5*(ring+hidden)
+                taper[len(halves)] = 1./middle
+                halves.append((.5*(ring+hidden)-.002, .5*depth, middle*np.tan(.5*reach/count)-.0025))
                 axes.append(np.stack([radial, out, np.cross(radial, out)], 1))
     k = len(centres)
-    kit.boxes(mesh, centres, np.array(halves), kit.paint(tone, rng, k, .06, .012), rng,
-              np.array(axes), .012)
+    halves, axes = np.array(halves), np.array(axes)
+    wedge = np.array([taper.get(i, 0.) for i in range(k)])
+    kit.boxes(mesh, centres, halves, quarried(tone, rng, k, .08), rng, axes, .009, taper=wedge)
+    # the mortar between them, a little behind the faces
+    kit.boxes(mesh, centres, halves+np.array([-.006, -.006, .003]), MORTAR, np.random.default_rng(k),
+              axes, .0005, taper=wedge)
 
 
 def tracery(mesh, origin, along, out, o, rng, tone=LIME, quarry=.14, glass=GLASS, bar=.055):
@@ -272,7 +383,7 @@ def tracery(mesh, origin, along, out, o, rng, tone=LIME, quarry=.14, glass=GLASS
         if len(x):
             kit.beams(mesh, at(x, np.full(len(x), o.sill), deep),
                       at(x, np.full(len(x), o.spring), deep), bar*1.5, bar*2.4, tone, rng, up=out,
-                      cuts=2, edge=.018, wander=0., kind='ashlar', caps=False)
+                      cuts=2, edge=.018, wander=0., kind='limestone', caps=False)
         if o.rise is not None:
             r = o.rise*o.half
             for s in (-1., 1.):
@@ -284,7 +395,7 @@ def tracery(mesh, origin, along, out, o, rng, tone=LIME, quarry=.14, glass=GLASS
                     if keep.sum() > 1:
                         q = at(px[keep], pz[keep], deep)
                         kit.beams(mesh, q[:-1], q[1:], bar*1.3, bar*2.2, tone, rng, up=out, cuts=1,
-                                  edge=.016, wander=0., kind='ashlar', caps=False)
+                                  edge=.016, wander=0., kind='limestone', caps=False)
             w = o.half/n
             for i in range(n):
                 c = (2*i+1-n)*w
@@ -294,7 +405,7 @@ def tracery(mesh, origin, along, out, o, rng, tone=LIME, quarry=.14, glass=GLASS
                     pz = o.spring+1.333*w*np.sin(a)
                     q = at(px, pz, deep)
                     kit.beams(mesh, q[:-1], q[1:], bar*.9, bar*1.8, tone, rng, up=out, cuts=1,
-                              edge=.014, wander=0., kind='ashlar', caps=False)
+                              edge=.014, wander=0., kind='limestone', caps=False)
     nx, nz = max(1, int(2*o.half/quarry)), max(1, int((top-o.sill)/(quarry*1.35)))
     gx, gz = 2*o.half/nx, (top-o.sill)/nz
     i, j = np.meshgrid(np.arange(nx), np.arange(nz), indexing='ij')
@@ -326,7 +437,7 @@ def pierced(mesh, origin, along, out, length, high, rng, openings, orders=1, **m
     """A wall with its openings framed and glazed."""
     wall(mesh, origin, along, out, length, high, rng, openings, orders=orders, **more)
     tone = more.get('tone', LIME)
-    foot = more.get('course', (.24, .34))[1]+.02
+    foot = (max(more['course']) if len(more.get('course', ())) == 2 else .36)+.02
     for o in openings:
         if o.ring >= .05:
             frame(mesh, origin, along, out, o, rng, tone*1.04, orders=orders, foot=foot)
@@ -362,8 +473,9 @@ def leaves(mesh, origin, along, out, o, rng, tone=(.150, .118, .084)):
                       np.stack([a, out, UP], 1), .002, 'iron', .6)
 
 
-def coping(mesh, a, b, wide, high, rng, tone=LIME, step=.7):
-    """A line of stones along the head of a wall."""
+def coping(mesh, a, b, wide, high, rng, tone=LIME, step=.7, drip=.6):
+    """A line of stones along the head of a wall. drip is how much dirt the
+    water takes from it down the wall."""
     a, b = np.asarray(a, float), np.asarray(b, float)
     length = np.linalg.norm(b-a)
     if length < .05:
@@ -376,12 +488,13 @@ def coping(mesh, a, b, wide, high, rng, tone=LIME, step=.7):
                                   * length/count]))
     mid = .5*(cut[1:]+cut[:-1])
     half = np.stack([.5*np.diff(cut)-.003, np.full(count, .5*wide), np.full(count, .5*high)], 1)
-    kit.boxes(mesh, a+mid[:, None]*d+up*.5*high, half, kit.paint(tone, rng, count, .06, .012), rng,
-              np.stack([d, side, up], 1), .02)
+    kit.boxes(mesh, a+mid[:, None]*d+up*.5*high+up*rng.normal(0., .003, (count, 1)), half,
+              quarried(tone, rng, count, .08), rng, np.stack([d, side, up], 1), .02)
+    mesh.ledges.append((a, b, .5*wide+.1, drip))
 
 
 def battlement(mesh, a, b, rng, out, base, tone=LIME, thick=.34, breast=.95, merlon=.75, wide=1.25,
-               gap=.72):
+               gap=.72, **more):
     """A parapet from a to b with merlons and embrasures. base is its foot."""
     a, b = np.asarray(a, float)[:2], np.asarray(b, float)[:2]
     length = np.linalg.norm(b-a)
@@ -390,8 +503,8 @@ def battlement(mesh, a, b, rng, out, base, tone=LIME, thick=.34, breast=.95, mer
     d = np.append((b-a)/length, 0.)
     out = unit(np.append(np.asarray(out, float)[:2], 0.))
     a3, b3 = np.append(a, base), np.append(b, base)
-    wall(mesh, a3, d, out, length, breast, rng, tone=tone)
-    wall(mesh, b3-out*thick, -d, -out, length, breast, rng, tone=tone)
+    wall(mesh, a3, d, out, length, breast, rng, tone=tone, **more)
+    wall(mesh, b3-out*thick, -d, -out, length, breast, rng, tone=tone, **more)
     count = max(1, int(round((length+gap)/(wide+gap))))
     pitch = (length+gap)/count
     size = pitch-gap
@@ -399,11 +512,11 @@ def battlement(mesh, a, b, rng, out, base, tone=LIME, thick=.34, breast=.95, mer
     for i in range(count):
         s = i*pitch
         lo, hi = np.append(a, level)+d*s, np.append(a, level)+d*(s+size)
-        wall(mesh, lo, d, out, size, merlon, rng, tone=tone)
-        wall(mesh, hi-out*thick, -d, -out, size, merlon, rng, tone=tone)
+        wall(mesh, lo, d, out, size, merlon, rng, tone=tone, **more)
+        wall(mesh, hi-out*thick, -d, -out, size, merlon, rng, tone=tone, **more)
         for q, n in ((lo-out*thick, -d), (hi, d)):
-            wall(mesh, q, np.cross(UP, n), n, thick, merlon, rng, tone=tone, block=(.3, .5))
+            wall(mesh, q, np.cross(UP, n), n, thick, merlon, rng, tone=tone, **more)
         mid = -out*.5*thick
         coping(mesh, lo+mid+UP*merlon-d*.03, hi+mid+UP*merlon+d*.03, thick+.1, .12, rng, tone)
         if i+1 < count:
-            coping(mesh, hi+mid, hi+mid+d*gap, thick+.06, .09, rng, tone)
+            coping(mesh, hi+mid, hi+mid+d*gap, thick+.06, .09, rng, tone, drip=1.)
