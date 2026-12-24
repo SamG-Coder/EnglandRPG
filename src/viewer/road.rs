@@ -259,7 +259,10 @@ impl App {
     /// The game ends while he is on his way. He is still where he set out, for
     /// that is saved.
     pub(super) fn ends_on_the_road(&mut self) {
-        let window = self.journey.as_ref().and_then(|it| it.given.window.as_ref());
+        let window = self
+            .journey
+            .as_ref()
+            .and_then(|it| it.given.window.as_ref());
         if let Some(window) = window.filter(|_| self.o.restore_display)
             && let Err(reason) = place::keep(window)
         {
@@ -345,7 +348,11 @@ mod tests {
                 }
                 (Part::Goes(to), None) => {
                     // He is in the place that he has left if it ends now.
-                    let from = if *to == Place::York { Place::Wharram } else { Place::York };
+                    let from = if *to == Place::York {
+                        Place::Wharram
+                    } else {
+                        Place::York
+                    };
                     assert_eq!(saved(app), from);
                     if self.arrived == 2 {
                         self.part = Part::Over;
@@ -399,7 +406,11 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("englandrpg-road-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let file = folder.join("001.json");
-        args.extend(["--mute".into(), "--live-state".into(), file.display().to_string()]);
+        args.extend([
+            "--mute".into(),
+            "--live-state".into(),
+            file.display().to_string(),
+        ]);
         let mut o = Options::parse(args.into_iter()).unwrap();
         o.menu = Some(Preferences::new(1280, 720, false, Default::default()));
         let scene = crate::read_scene(&o).unwrap();

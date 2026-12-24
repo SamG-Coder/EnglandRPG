@@ -432,8 +432,7 @@ impl Horses {
             let unseen = |now: &Now, at: Vec2| first || now.unseen(at.extend(now.view.eye.z - EYE));
             if now.parish.is_fetched(own)
                 && unseen(now, here)
-                && (!now.parish.is_in_village()
-                    || unseen(now, own.home(now.parish.now).place.at))
+                && (!now.parish.is_in_village() || unseen(now, own.home(now.parish.now).place.at))
             {
                 now.parish.left.remove(&own.id);
             }

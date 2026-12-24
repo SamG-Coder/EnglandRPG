@@ -34,7 +34,11 @@ impl Site {
         let cast = Cast::read(&self.cast)?;
         let scene = [self.scene.clone(), self.scene.with_extension("bin")];
         let bodies = cast.men.iter().map(|it| it.body.clone());
-        for file in scene.into_iter().chain(self.plantings.clone()).chain(bodies) {
+        for file in scene
+            .into_iter()
+            .chain(self.plantings.clone())
+            .chain(bodies)
+        {
             ensure!(file.is_file(), "{} is missing", file.display());
         }
         Ok(cast)
@@ -214,7 +218,10 @@ mod tests {
         let mut o = parse(&[&york[..], &state[..]].concat()).unwrap();
         assert!(o.opens(Place::York).is_err());
         let reason = format!("{:#}", o.go_on_where_saved().unwrap_err());
-        assert!(reason.contains("You are in York") && reason.contains("york.bin"), "{reason}");
+        assert!(
+            reason.contains("You are in York") && reason.contains("york.bin"),
+            "{reason}"
+        );
         assert_eq!(o.path, at("village.json"));
         fs::remove_dir_all(&folder).unwrap();
     }

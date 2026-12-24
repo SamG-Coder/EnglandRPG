@@ -46,8 +46,8 @@ use experiment::Experiment;
 pub(crate) use input::turn;
 use input::{Act, Input, wheel_fov};
 use pacing::Pacing;
-use road::{Card, Given, Journey};
 pub(super) use review::PAUSE_FRAMES;
+use road::{Card, Given, Journey};
 pub(super) use village_review::VILLAGE_FRAMES;
 
 /// Smooth the turnaround of the authored moves. Wind has a continuous clock
@@ -229,7 +229,9 @@ pub(crate) fn saved_in(o: &Options) -> Option<std::path::PathBuf> {
     // A review neither reads nor writes what somebody has played.
     let played = o.smoke == 0 && o.review_live.is_none();
     let folder = played.then(|| preferences::folder().ok()).flatten();
-    o.state.clone().or(folder.map(|dir| dir.join("parish.json")))
+    o.state
+        .clone()
+        .or(folder.map(|dir| dir.join("parish.json")))
 }
 
 impl Live {
@@ -290,12 +292,7 @@ impl Live {
 
     /// What is given stays there until all of it works, so that he can go on
     /// somewhere else if this scene cannot be shown.
-    fn create(
-        el: &ActiveEventLoop,
-        o: &Options,
-        source: Scene,
-        given: &mut Given,
-    ) -> Result<Self> {
+    fn create(el: &ActiveEventLoop, o: &Options, source: Scene, given: &mut Given) -> Result<Self> {
         let scene = &source;
         let interactive = o.smoke == 0;
         let pacing = Pacing::new(o);
@@ -518,11 +515,7 @@ impl Live {
             // The window can have changed while he was on the road.
             dirty: !first,
             help: false,
-            cue: if first
-                && scene.site.is_some()
-                && o.smoke == 0
-                && o.check_generation.is_none()
-            {
+            cue: if first && scene.site.is_some() && o.smoke == 0 && o.check_generation.is_none() {
                 (
                     "Click to look       WASD   Walk       Shift   Run       Esc   Menu",
                     5.,

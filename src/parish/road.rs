@@ -235,7 +235,11 @@ mod tests {
             let stands = it.stands(brown).unwrap();
             let far = stands.place.at.distance(there.end()[0]);
             assert!(stands.wears == brown.out && stands.place.tie.is_none());
-            assert!(if rides { far < 0.01 } else { (1. ..2.).contains(&far) });
+            assert!(if rides {
+                far < 0.01
+            } else {
+                (1. ..2.).contains(&far)
+            });
             assert!(it.is_there("brown", Place::York) && !it.is_there("grey", Place::York));
             assert!(it.stands(grey).is_none());
             // She waits there while he goes home on foot.
