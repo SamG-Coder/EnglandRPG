@@ -3,6 +3,7 @@
     blender.exe tools/blender/scabbard.py castile fixtures/life/scabbard.bin
     blender.exe tools/blender/scabbard.py durham fixtures/life/scabbard-durham.bin
     blender.exe tools/blender/scabbard.py forfeit fixtures/life/scabbard-forfeit.bin
+    blender.exe tools/blender/scabbard.py long fixtures/life/scabbard-long.bin
     blender.exe tools/blender/scabbard.py loop fixtures/life/sword-loop.bin
 
 R: two thin laths under a leather cover that is sewn up the middle of its back,

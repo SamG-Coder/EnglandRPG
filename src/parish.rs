@@ -418,6 +418,8 @@ mod tests {
         older.man.sword = None;
         older.man.worn.remove(&Slot::Girdle);
         older.chests.remove("nicholas");
+        let carter = older.chests.get_mut("john-carter").unwrap();
+        carter.things.retain(|thing| thing.kind != "long");
         older.lying.clear();
         older.save(&path).unwrap();
         let newer = Parish::load(&path, &kinds).unwrap().unwrap();

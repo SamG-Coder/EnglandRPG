@@ -89,6 +89,18 @@ fn the_list_of_seats_can_be_read() {
     assert!(seats().iter().any(|s| s.bed.is_some()));
 }
 
+/// Its pommel reaches 19 cm behind the hand and its scabbard ends 99 before it.
+#[test]
+fn a_sword_for_two_hands_lies_clear_of_his_feet() {
+    for seat in seats() {
+        let [hilt, point] = seat.sword.map(Vec2::from);
+        let along = (point - hilt).normalize();
+        let far = |n: i32| (hilt + 0.01 * n as f32 * along).distance(seat.feet.into());
+        let far = (-19..=99).map(far).fold(f32::MAX, f32::min);
+        assert!(far > 0.3, "{far:.2} m at {}", seat.id);
+    }
+}
+
 #[test]
 fn his_limbs_hold_together_and_his_feet_stay_until_he_lies_back() {
     for (walk, seat, stood) in everybody() {
@@ -868,11 +880,13 @@ fn every_seat_of_the_list_is_where_its_furniture_stands() {
         let ways = [front, front.perp(), -front.perp()];
         assert!(ways.into_iter().any(comes), "nobody gets to {}", seat.id);
         // His sword lies on the floor and not in a leg or a board: pommel,
-        // both ends of the cross and the scabbard down to its end.
+        // both ends of the cross and the scabbard down to its end. One for two
+        // hands needs the most room.
         let [hilt, point] = seat.sword.map(Vec2::from);
         let along = (point - hilt).normalize();
-        let lies = (-2..18).map(|n| 0.05 * n as f32 * along);
-        let cross = [-0.1, 0.1].map(|across| 0.06 * along + across * along.perp());
+        let lies = (-19..=99).map(|n| 0.01 * n as f32 * along);
+        let lies = lies.flat_map(|p| [-0.03, 0., 0.03].map(|across| p + across * along.perp()));
+        let cross = [-0.11, 0.11].map(|across| 0.05 * along + across * along.perp());
         let close = |t: &[Vec3; 3]| t.iter().any(|p| p.truncate().distance(hilt) < 1.5);
         let near: Vec<_> = (triangles(&scene, 0..scene.indices.len() / 3))
             .filter(close)

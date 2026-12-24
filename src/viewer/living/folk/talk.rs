@@ -137,6 +137,14 @@ impl Village {
         } else {
             all.extend(goes(man.place).map(|holes| ("way", holes)));
         }
+        // Of what has come for sale, and of the sword at his side, some have
+        // something to say.
+        let sword = now.parish.man.sword.as_ref();
+        let news = now.parish.new_wares().map(|kind| (kind, "for sale"));
+        let side = sword.map(|it| (it.kind.as_str(), "at his side"));
+        let about = |(kind, how)| words::about(kind, how, &man.who);
+        let about = news.chain(side).filter_map(about);
+        all.extend(about.map(|case| (case, vec![])));
         all.extend(self.somebody_else(i, now));
         // The watch at night has nothing to do with it.
         if let Some(day) = time.rest_day().filter(|_| (EARLY[1]..19.).contains(&hour)) {
@@ -145,7 +153,6 @@ impl Village {
         if now.weather.rate >= RAIN {
             all.push(("rain", vec![]));
         }
-        let sword = now.parish.man.sword.as_ref();
         if sword.is_some_and(|it| it.worn > LOOSE) && words::has("sword", &man.who) {
             all.push(("sword", vec![]));
         }

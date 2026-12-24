@@ -52,10 +52,11 @@ The night at the barn is paid like an archer on foot in the king's army. Men on 
 | Magota's C | Her husband's chest | 12d with his word that her son stays at home, 18d without | 3 to 6 | The grip has split. The blade is sound. | 0.91 kg |
 | The handsome one C | A dealer at Pocklington, 16 Sept, 1 Nov and 25 July | 2s to 3s | 7, or more than one harvest | Broken and welded. Lift the leather flap at the cross. | 0.99 kg |
 | New from York R | A cutler, 17½ miles away | 5s to 10s | More than one harvest. Threshing takes 36 to 71 days. | None. | 1.00 kg |
+| A [long one](../history/long-sword.md) for two hands C | John Carter, from 13 September on. A soldier left it with him as a pledge. | 3s to 4s, 3s 6d as it is | More than one harvest. Threshing takes 21 to 28 days. | None that matters. One arm of the cross is bent and the leather has worn through behind it. | 1.52 kg |
 
 The low prices rest on coroners' juries in Northamptonshire, who put sixpence on a sword in the 1340s and twelve pence around 1357 (E). The iron alone is worth twopence or so (R). The seller names no fault. Sighting along the edge, tapping, bending and looking under the grip each show something different. Nicholas straightens a blade, whets it or fits a new grip for one or two pence each. He cannot close a crack or join a broken blade, and he says so if he is asked.
 
-One-handed swords that survive weigh 0.65 to 1.4 kg (E). Museums seldom say where they balance, so we worked that out from blade, hilt and pommel (R, HOLD). The sword in the game balances 11.7 cm from the cross, the bar that guards the hand. The 16.8 cm in its code are measured from the middle of the grip.
+One-handed swords that survive weigh 0.65 to 1.4 kg, and those with room for both hands 1.15 to 2.1 kg (E). Museums seldom say where they balance, so we worked that out from blade, hilt and pommel (R, HOLD). The sword in the game balances 11.7 cm from the cross, the bar that guards the hand. The 16.8 cm in its code are measured from the middle of the grip.
 
 ## What the law does
 
@@ -102,7 +103,7 @@ In autumn 1369 wheat costs 11s 10d a quarter after 6s 7d the year before (E). Th
 
 **Should William bring a sword home, sell it and have to earn it back?** He should bring it home. Selling it has to stay the player's choice. The arrears would be a poor reason, because tenpence is one part in 43 of them. Bread is a better one: tenpence buys a bushel of wheat, and the new corn is not threshed yet. A player who is made to sell does this sum after two days in the field and feels cheated. The fourpence that Nicholas adds is honest: twopence for a new grip, a penny for tightening the hilt and a penny for the edge. Whoever keeps the sword needs the same repair, so both ways lead to the smithy.
 
-**Who sells swords here?** Nobody keeps a shop, and no seller is recorded. Every man had to own a weapon, so old ones lay in chests (R). The smith has one and buys another. A widow, the court's chest and a dealer at the market have one each. London forbade the sale of welded swords as whole ones in 1350 (E), so the trick was known. York had about nineteen cutlers (E).
+**Who sells swords here?** Nobody keeps a shop, and no seller is recorded. Every man had to own a weapon, so old ones lay in chests (R). The smith has one and buys another. A widow, the court's chest and a dealer at the market have one each. John Carter has a long one that a soldier never fetched (C). London forbade the sale of welded swords as whole ones in 1350 (E), so the trick was known. York had about nineteen cutlers (E).
 
 **What is the least he must do for a sword in the first two hours?** Nothing, if he keeps his own. If he has sold it and given the money away, his ninepence and two days of reaping make 17d by the evening of Wednesday 6 September. The cracked blade costs 5d, and he can have it on the first day. The game may shorten a day as much as it likes. The price and the number of days stay as they are.
 
@@ -153,7 +154,8 @@ Reaping, the smithy, haggling and testing a blade are left out, because there is
 ## For a historian (HOLD)
 
 - **Wages.** The cases are Yorkshire charges of 1361 to 1364. We have no wage from Wharram in 1368 and none from the sickness of 1369.
-- **Swords.** No Yorkshire price for an old one, and no price from a York cutler. The ten shillings are a claim in London in 1391.
+- **Swords.** No Yorkshire price for an old one, and no price from a York cutler. The ten shillings are a claim in London in 1391. What a long one costs follows from two inventories of 1397.
+- **Pledges.** Would a carter have lent a soldier three shillings on his sword?
 - **The smith.** Did a village smith sell blades?
 - **The forfeited sword.** Who kept such a weapon until the king's men asked for its value?
 - **Rent.** Nine shillings a year for an oxgang of land is from 1323, and his mother has two. Was it still asked in 1368?

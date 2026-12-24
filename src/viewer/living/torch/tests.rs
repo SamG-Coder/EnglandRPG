@@ -1,7 +1,10 @@
 //! One man alone with his torch, moved by the same keys as in the game.
 use super::*;
 use crate::{
-    combat::tests::{at_rest, mannequins},
+    combat::{
+        Make,
+        tests::{at_rest, mannequins},
+    },
     footing::EYE,
     parish::{Man, Person},
     people::{Walk, joint, tests::level},
@@ -103,7 +106,8 @@ impl Alone {
         };
         let mut motion = self.player.stride(Some(self.view.eye), &self.floor, dt);
         // His arm keeps off the sword at his side.
-        (self.walk).part_left(&mut motion.frame, at_rest(0.).1);
+        let aside = at_rest(0., Default::default()).1;
+        (self.walk).part_left(&mut motion.frame, aside);
         // The others walk before him in a row.
         let own = std::iter::once(motion.frame.clone());
         let row = (1..=self.others).map(|i| {
@@ -590,13 +594,14 @@ fn between(a: [Vec3; 2], b: [Vec3; 2]) -> f32 {
     all.fold(f32::MAX, f32::min)
 }
 
-/// How much room the sword at his side leaves to the shaft and to the arm
-/// that holds it.
+/// How much room the longest swords for one hand and for two leave at his side
+/// to the shaft and to the arm that holds it.
 fn room_beside_the_sword(it: &Alone) -> [f32; 2] {
     let frame = it.frame.as_ref().unwrap();
-    let sword = at_rest(0.).0;
-    let sword = sword.map(|line| line.map(|p| frame.joint(joint::WAIST).point(p)));
-    let near = |line: [Vec3; 2]| between(line, sword[0]).min(between(line, sword[1]));
+    let swords = ["forfeit", "long"].map(|kind| at_rest(0., Make::of(kind).unwrap()).0);
+    let place = |line: &[Vec3; 2]| line.map(|p| frame.joint(joint::WAIST).point(p));
+    let swords = swords.as_flattened().iter().map(place);
+    let near = |line| (swords.clone().map(|own| between(line, own))).fold(f32::MAX, f32::min);
     let bone = |k: usize, p: [f32; 3]| frame.joint(joint::limb(1) + k).point(p.into());
     let wrist = bone(joint::FOREARM, [0.246, -0.041, 0.854]);
     let fore = near([bone(joint::FOREARM, [0.220, 0.016, 1.111]), wrist]) - 0.035;

@@ -58,11 +58,20 @@ struct Ware {
     worn: f32,
     /// Whose it is, if it only lies there.
     whose: Option<String>,
-    /// The first day on which he may sell it, such as "1368-09-18".
+    /// The first day on which he may sell it, such as "1368-09-18". There is
+    /// only one of its kind then.
     from: Option<String>,
+    /// What he says about it.
+    told: Option<String>,
 }
 
 impl Ware {
+    /// Whether that day has still to come.
+    fn waits(&self, now: Moment) -> bool {
+        let from = self.from.as_deref().map(Date::read);
+        from.is_some_and(|day| now < Moment::at(day, 0.))
+    }
+
     fn thing(&self) -> Thing {
         Thing {
             count: self.count,
@@ -81,6 +90,9 @@ struct Trust {
     /// Only if he has worked for him lately.
     #[serde(default)]
     worked: bool,
+    /// Only for things of these sorts, or for all if there are none.
+    #[serde(default)]
+    only: Vec<Sort>,
     /// Why he does so, in words that he hears.
     why: String,
     #[serde(rename = "basis")]
@@ -169,11 +181,9 @@ impl House {
         self.seller.as_ref().unwrap_or(&self.who)
     }
 
-    /// Whether he has this to sell and may not do it yet.
-    fn waits(&self, kind: &Kind, now: Moment) -> bool {
-        let ware = self.has.iter().find(|ware| ware.kind == kind.id);
-        let from = ware.and_then(|ware| ware.from.as_deref());
-        from.is_some_and(|day| now < Moment::at(Date::read(day), 0.))
+    /// What the list says of a thing of this kind, if he sells one.
+    fn ware(&self, kind: &Kind) -> Option<&Ware> {
+        self.has.iter().find(|ware| ware.kind == kind.id)
     }
 }
 
@@ -330,6 +340,8 @@ pub enum Why {
     /// Whoever buys it has to sell it again.
     Again,
     Season(&'static str),
+    /// Nothing does, and he says this about the thing.
+    Told(&'static str),
     /// It is taken off what he owes.
     Off,
     /// Somebody lets him pay later, for this reason.
@@ -383,7 +395,8 @@ impl Visit {
             let asks = if friend { less } else { full };
             let price = back.unwrap_or(asks).max(1);
             let poor = purse < price;
-            let later = parish.credit(self.house, price).filter(|_| poor);
+            let later = parish.credit(self.house, price, kind.sort);
+            let later = later.filter(|_| poor);
             let due = later.and_then(Result::ok);
             Some(Line {
                 at,
@@ -401,13 +414,17 @@ impl Visit {
                     Some(Why::Back)
                 } else if asks < full {
                     Some(Why::Friend)
+                } else if let Some(season) = season {
+                    Some(Why::Season(&season.why))
                 } else {
-                    season.map(|it| Why::Season(&it.why))
+                    let ware = self.house.ware(kind);
+                    ware.and_then(|it| it.told.as_deref().map(Why::Told))
                 },
             })
         };
+        let waits = |kind: &Kind| self.house.ware(kind).is_some_and(|it| it.waits(parish.now));
         (things.enumerate().filter_map(line))
-            .filter(|line| !self.house.waits(line.kind, parish.now))
+            .filter(|line| !waits(line.kind))
             .collect()
     }
 
@@ -583,8 +600,9 @@ impl Visit {
 impl Parish {
     /// Until when somebody would let him pay for something, or why not.
     /// Nothing if he never does so.
-    fn credit(&self, house: &'static House, price: u32) -> Option<Result<Moment, Why>> {
-        let trust = house.trusts.as_ref()?;
+    fn credit(&self, house: &'static House, price: u32, sort: Sort) -> Option<Result<Moment, Why>> {
+        let trusts = |it: &&Trust| it.only.is_empty() || it.only.contains(&sort);
+        let trust = house.trusts.as_ref().filter(trusts)?;
         Some(if self.overdue().any(Debt::own) {
             Err(Why::Late)
         } else if trust.worked && !self.worked_for(&house.who) {
@@ -622,8 +640,21 @@ impl Parish {
         Some(self.count_off(who, sum - rest))
     }
 
+    /// What has come for sale since the first morning and is still to be had.
+    pub fn new_wares(&self) -> impl Iterator<Item = &'static str> {
+        let wares = |house: &'static House| house.has.iter().map(move |ware| (house, ware));
+        let new = move |(house, ware): &(&House, &Ware)| {
+            let there = |chest: &Chest| chest.things.iter().any(|it| it.kind == ware.kind);
+            let chest = self.chests.get(&house.who);
+            ware.from.is_some() && !ware.waits(self.now) && chest.is_some_and(there)
+        };
+        let all = MARKET.houses.iter().flat_map(wares).filter(new);
+        all.map(|(_, ware)| ware.kind.as_str())
+    }
+
     /// Everybody in the list has his chest. Whoever is new in it gets his as
-    /// it was on the first morning.
+    /// it was on the first morning. A village that was saved before a thing of
+    /// which there is only one was in the list gets that as well.
     pub(super) fn furnish(&mut self) {
         let first = self.chests.is_empty();
         for house in &MARKET.houses {
@@ -634,6 +665,13 @@ impl Parish {
                     .collect(),
             };
             (self.chests.entry(house.who.clone())).or_insert_with(chest);
+            for ware in house.has.iter().filter(|ware| ware.from.is_some()) {
+                if self.things().all(|thing| thing.kind != ware.kind)
+                    && let Some(chest) = self.chests.get_mut(&house.who)
+                {
+                    chest.things.push(ware.thing());
+                }
+            }
         }
         for it in MARKET.lying.iter().filter(|it| it.daily.is_none()) {
             let thing = Thing {
@@ -801,7 +839,7 @@ impl Parish {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parish::{Act, DOUGH, Job, REAPERS, Slot};
+    use crate::parish::{Act, DOUGH, Job, REAPERS, Slot, words};
     use std::collections::BTreeMap;
 
     fn parish(day: i64, hour: f64) -> (Parish, Kinds) {
@@ -1210,6 +1248,103 @@ mod tests {
         assert_eq!(visit.offers(&it, &kinds)[0].price, Some(60));
         let other = self::visit("richard");
         assert_eq!(other.offers(&it, &kinds)[0].no, Some(No::Strange));
+    }
+
+    #[test]
+    fn the_carter_sells_a_soldiers_sword_after_his_second_market_day() {
+        // Tuesday follows Saturday, and he was at Malton on it.
+        let (mut it, kinds) = parish(12, 12.);
+        let (all, days) = (Rounds::all(), Days::around(it.now));
+        let john = all.number("john-carter").unwrap();
+        let due = all.due_in(&days, john, it.now, false);
+        assert_eq!(
+            (it.now.weekday(), all.places[due.place].id.as_str()),
+            (1, "malton")
+        );
+        it.man.purse = Purse::of(167);
+        let mut visit = visit("john-carter");
+        let sees = |it: &Parish| {
+            visit
+                .wares(it, &kinds)
+                .iter()
+                .any(|it| it.kind.id == "long")
+        };
+        assert!(!sees(&it) && it.new_wares().count() == 0);
+        it.pass(super::super::DAY, false);
+        assert!(sees(&it) && it.new_wares().eq(["long"]));
+        let wares = visit.wares(&it, &kinds);
+        let i = row(&wares, "long");
+        // Three shillings and sixpence. He lent three on it.
+        let sword = wares[i];
+        assert_eq!((sword.price, sword.no), (Some(168), Some(No::Money(167))));
+        assert!(matches!(sword.why, Some(Why::Told(line)) if line.contains("three shillings")));
+        // For a horse he waits, but not for this, whoever works for him.
+        let mut his = it.clone();
+        his.worked.insert("carter".into(), his.now);
+        assert!(his.worked_for("john-carter"));
+        his.man.purse = Purse::of(147);
+        let wares = visit.wares(&his, &kinds);
+        assert!(wares[row(&wares, "brown")].due.is_some());
+        let sword = wares[row(&wares, "long")];
+        assert_eq!((sword.price, sword.due), (Some(148), None));
+        assert_eq!(
+            (sword.no, sword.why),
+            (Some(No::Money(147)), Some(Why::Friend))
+        );
+
+        assert!(!visit.buy(&mut it, &kinds, i));
+        it.man.purse.add(Purse::of(1));
+        assert!(visit.buy(&mut it, &kinds, i));
+        assert_eq!(
+            (it.man.purse.sum(), it.chests["john-carter"].purse.sum()),
+            (0, 264)
+        );
+        assert!(it.new_wares().count() == 0 && it.man.pack[0].kind == "long");
+        // The smith gives three shillings for it, as he says.
+        let smith = smith();
+        let offers = smith.offers(&it, &kinds);
+        assert_eq!((offers[0].price, offers[0].no), (Some(144), None));
+        assert!(words::all("long for sale", "nicholas")[0].contains("three shillings"));
+    }
+
+    #[test]
+    fn a_sword_can_be_worn_laid_down_put_away_and_saved() {
+        let folder = std::env::temp_dir().join(format!("englandrpg-swords-{}", std::process::id()));
+        let path = folder.join("parish.json");
+        for kind in Kinds::read()
+            .unwrap()
+            .iter()
+            .filter(|kind| kind.sort == Sort::Sword)
+        {
+            let (mut it, kinds) = parish(14, 9.);
+            // It is the only one there is, whoever has it.
+            for chest in it.chests.values_mut() {
+                chest.things.retain(|thing| thing.kind != kind.id);
+            }
+            let sword = Thing {
+                worn: 0.3,
+                ..Thing::new(&kind.id)
+            };
+            let saved = |it: &Parish| {
+                it.save(&path).unwrap();
+                let back = Parish::load(&path, &kinds).unwrap();
+                assert_eq!(back.as_ref(), Some(it), "{}", kind.id);
+            };
+            it.man.receive(sword.clone(), &kinds);
+            saved(&it);
+            assert!(it.man.use_from_pack(0, &kinds) && it.man.pack.is_empty());
+            assert_eq!(it.man.sword.as_ref(), Some(&sword));
+            saved(&it);
+            assert!(it.man.load(&kinds) > kind.kilograms);
+            let down = it.man.give(At::Sword).unwrap();
+            it.lay(down, [1., 2., 0.], 0.5);
+            saved(&it);
+            let lies = it.lying.iter().position(|it| it.thing == sword).unwrap();
+            assert_eq!(it.take(lies).as_ref(), Some(&sword));
+            assert!(it.store(At::Hand) && it.stored().contains(&sword));
+            saved(&it);
+        }
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

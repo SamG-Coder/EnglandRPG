@@ -132,6 +132,54 @@ fn everybody_who_is_awake_has_something_to_say_at_every_hour() {
 }
 
 #[test]
+fn some_speak_of_the_sword_that_the_carter_sells() {
+    let corner = Vec2::new(150., 100.);
+    let ground = [Vec2::new(-230., -330.), Vec2::new(200., 150.)];
+    let floor = Footing::level(ground, corner).unwrap();
+    let mut stage = Stage::new(&CAST, Rounds::all(), floor, corner);
+    stage.village().all.truncate(CAST.len() - 1);
+    let (year, month) = (1368, 9);
+    let mut said = BTreeSet::new();
+    // On Tuesday the sword is still in Malton, on Thursday it is not. On
+    // Saturday he has it at his side.
+    for (day, wears) in [(12, false), (14, false), (16, true)] {
+        let morning = Moment::at(Date { year, month, day }, 7.);
+        for half in 0..24 {
+            let then = morning.after(1800. * f64::from(half));
+            let parish = &mut stage.living.parish;
+            parish.pass(then.since(parish.now), false);
+            if wears {
+                let sword = parish.chests.get_mut("john-carter").unwrap();
+                sword.things.retain(|thing| thing.kind != "long");
+            }
+            parish.man.sword = wears.then(|| Thing::new("long"));
+            stage.moves(corner);
+            stage.run(30., 0.5);
+            for (i, who) in CAST.iter().enumerate().skip(1) {
+                before(&mut stage, i);
+                let name = crate::parish::PEOPLE[*who].known();
+                for _ in 0..4 {
+                    stage.living.parish.folk.get_mut(*who).unwrap().called = None;
+                    before(&mut stage, i);
+                    if stage.living.hint != format!("X   Talk to {name}") {
+                        break;
+                    }
+                    let line = says(&mut stage).unwrap_or_default();
+                    if line.contains("long sword") || line.contains("sword for war") {
+                        said.insert((day, *who, line));
+                    }
+                }
+            }
+        }
+    }
+    let who = |day| (said.iter().filter(move |it| it.0 == day)).map(|it| it.1);
+    assert_eq!(who(12).count(), 0);
+    let all = BTreeSet::from(["alan", "john-carter", "nicholas"]);
+    assert_eq!(who(14).collect::<BTreeSet<_>>(), all);
+    assert!(who(16).eq(["henry-rogerson"]));
+}
+
+#[test]
 fn nobody_talks_to_a_drawn_sword() {
     let mut stage = stage(FAR_AWAY);
     stage.living.go_on_to(12.);

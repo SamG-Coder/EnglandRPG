@@ -54,13 +54,17 @@
       "trusts": {
         "up_to": 640,
         "worked": true,
+        "only": ["horse"],
         "why": "He waits for his money, because you work with him.",
         "basis": "C. A horse costs eighty days of ordinary work. Whoever serves him pays with his wages (assets/life/callings.json)."
       },
       "coins": 96,
-      "has": [{ "kind": "brown" }],
+      "has": [
+        { "kind": "brown" },
+        { "kind": "long", "worn": 0.3, "from": "1368-09-13", "told": "I lent a soldier three shillings on it. He never came back for it." }
+      ],
       "buys": ["horse"],
-      "basis": "C. He has three horses and the only good cart, and owes for their stalls since June (assets/story/residents.json). So one of them is for sale. The two shillings in his chest are a guess."
+      "basis": "C. He has three horses and the only good cart, and owes for their stalls since June (assets/story/residents.json). So one of them is for sale. The two shillings in his chest are a guess. A soldier back from Spain had left him the long sword in Malton as a pledge for three shillings (docs/history/long-sword.md). On his second market day there, Tuesday the 12th, he has waited long enough and takes it home. R for these days, because only later ones are known. He wants that money back himself, so nobody gets time to pay for the sword."
     },
     {
       "who": "margaret",

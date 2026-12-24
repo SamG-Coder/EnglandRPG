@@ -20,6 +20,7 @@
   { "name": "scabbard", "file": "fixtures/life/scabbard.bin", "copies": 2 },
   { "name": "scabbard-durham", "file": "fixtures/life/scabbard-durham.bin", "copies": 1 },
   { "name": "scabbard-forfeit", "file": "fixtures/life/scabbard-forfeit.bin", "copies": 1 },
+  { "name": "scabbard-long", "file": "fixtures/life/scabbard-long.bin", "copies": 1 },
   { "name": "sword-loop", "file": "fixtures/life/sword-loop.bin", "copies": 1 },
   { "name": "loaf", "file": "fixtures/life/loaf.bin", "copies": 3 },
   { "name": "cheese", "file": "fixtures/life/cheese.bin", "copies": 2 },

@@ -279,7 +279,7 @@ def tell_swords(work):
 
 
 def pull(sword, work):
-    """Moment of the weight about the middle of the grip, against the sword in the game."""
+    """Moment of the weight about the hand behind the cross, against the sword in the game."""
     grip = -next(x for name, _, x in sword["parts"] if name.startswith("grip"))
     return sword["mass_kg"] * (sword["balance_m"] + grip)
 
@@ -491,8 +491,10 @@ def rule_things(work):
         mass, balance = from_parts(s)
         if abs(mass - s["mass_kg"]) > 0.0006 or abs(balance - s["balance_m"]) > 0.0011:
             yield f"sword {s['id']}: the parts give {mass:.3f} kg and {balance:.3f} m"
+        # Those with room for both hands are held against their own kind.
+        limits = {**metal, **metal["two_hands"]} if s.get("two_hands") else metal
         for name in ("mass_kg", "length_m", "balance_from_cross_m"):
-            low, high = metal[name]
+            low, high = limits[name]
             v = s["balance_m" if name.startswith("balance") else name]
             if not low <= v <= high:
                 yield f"sword {s['id']}: {v} is outside what survives ({name} {low} to {high})"
@@ -642,6 +644,7 @@ def spoil(work):
     yield broken("no sum in whole farthings", lambda w: find(w, "goods", "loaf").update(price_farthings=[0.5, 1]))
     yield broken("the parts give", lambda w: find(w, "swords", "york").update(balance_m=0.12))
     yield broken("outside what survives", lambda w: find(w, "swords", "fair").update(mass_kg=1.9))
+    yield broken("outside what survives", lambda w: find(w, "swords", "long").update(mass_kg=1.1))
     yield broken("the months do not fit", lambda w: find(w, "jobs", "hay").update(months=[6]))
     yield broken("nobody works on", lambda w: w["first_slice"]["days"].append(["1368-09-10", "fair"]))
     yield broken("do not pay for sword and supper", lambda w: w["first_slice"].update(purse_farthings=32))

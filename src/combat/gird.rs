@@ -113,11 +113,14 @@ const ASIDE: f32 = 0.16;
 /// At the side of a man in the rest pose: from its pommel to its point, from
 /// one end of the cross to the other, and how far his arm hangs out for it.
 #[cfg(test)]
-pub(crate) fn at_rest(stature: f32) -> ([[Vec3; 2]; 2], f32) {
-    let sword = super::hang::at_rest(stature);
-    let along = [-0.088, 0.82].map(|z| sword.point(z * Vec3::Z));
-    let across = [-0.095, 0.095].map(|x| sword.point(Vec3::new(x, 0., 0.061)));
-    ([along, across], ASIDE)
+pub(crate) fn at_rest(stature: f32, make: &Make) -> ([[Vec3; 2]; 2], f32) {
+    let sword = super::hang::at_rest(stature, make.steel[1]);
+    let apart = |of: fn(&Vec3) -> f32| {
+        let by = |a: &Vec3, b: &Vec3| of(a).total_cmp(&of(b));
+        let ends = [make.ends().min_by(by), make.ends().max_by(by)];
+        ends.map(|end| sword.point(end.unwrap()))
+    };
+    ([apart(|p| p.z), apart(|p| p.x)], ASIDE)
 }
 
 /// A smooth line through the rows.
@@ -470,8 +473,8 @@ impl Fighter {
         if !self.response.down() {
             self.walk.part_left(frame, ASIDE);
         }
-        hang.rest(frame, self.belt);
         let blade = self.sword.make.steel[1];
+        hang.rest(frame, self.belt, (blade, true));
         let (place, _) = gird.hung(frame.joint(WAIST), hang, None, blade);
         gird.place = [place, gird.place[0]];
     }

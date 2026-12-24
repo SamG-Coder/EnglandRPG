@@ -57,23 +57,23 @@ impl Default for &'static Make {
 }
 
 impl Make {
-    /// Every sword there is.
+    /// Every sword there is. The scene holds as many of them as it was given,
+    /// from the first on.
     pub fn all() -> &'static [Self] {
         &MAKES
     }
 
-    /// Those for one hand, which come first in the list. The scene holds as
-    /// many of them as it was given, from the first on.
+    /// Those for one hand, which come first in the list.
+    #[cfg(test)]
     pub fn one_handed() -> &'static [Self] {
         let all = Self::all();
         let few = all.iter().take_while(|make| make.left.is_none()).count();
         &all[..few]
     }
 
-    /// The sword that a thing in the village shows. Nobody can hold one with
-    /// both hands yet, so those are not found.
+    /// The sword that a thing in the village shows.
     pub fn of(id: &str) -> Option<&'static Self> {
-        Self::one_handed().iter().find(|make| make.id == id)
+        Self::all().iter().find(|make| make.id == id)
     }
 
     /// Its place in that list.
