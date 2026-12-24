@@ -532,7 +532,10 @@ impl Living {
             "everybody in a cast has to be fitted with --walk"
         );
         self.wakes = FIRST;
-        self.systems.place = scene.site.as_ref().map_or(Place::Wharram, |site| site.place);
+        self.systems.place = scene
+            .site
+            .as_ref()
+            .map_or(Place::Wharram, |site| site.place);
         self.start = Some(scene.camera);
         self.parish.arrives(self.systems.place);
         self.systems.torch.settle(scene, floor);

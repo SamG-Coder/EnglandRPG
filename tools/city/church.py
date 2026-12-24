@@ -101,16 +101,19 @@ class Church:
         mid, half = .5*(y0+y1), .5*(y1-y0)
         t = np.tan(PITCH) if roof == 'tile' else .55
 
+        # Where a coping lies on it, the gable stands above the roof.
+        up, more = (t+(.37-t*.1)/(half+.1), .37) if roof == 'tile' else (t, 0.)
+
         def gable(s):
-            return eaves+t*(half-abs(s-half))
+            return eaves+half*t+more-up*abs(s-half)
 
         self.wall((x0, y0), (x1, y0), eaves, south)
         self.wall((x1, y1), (x0, y1), eaves, north)
         peak = eaves+half*t
         if ends[1]:
-            self.wall((x1, y0), (x1, y1), peak, east, top=gable)
+            self.wall((x1, y0), (x1, y1), peak+more, east, top=gable)
         if ends[0]:
-            self.wall((x0, y1), (x0, y0), peak, west, top=gable)
+            self.wall((x0, y1), (x0, y0), peak+more, west, top=gable)
         if roof == 'tile':
             self.tiled(x0+.15, x1-.15, mid, half, eaves)
         else:

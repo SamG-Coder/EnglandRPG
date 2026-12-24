@@ -106,8 +106,8 @@ def turf(rng, count=1500, high=.10):
     lean = rng.uniform(.15, .85, k)
     d = np.stack([np.cos(yaw), np.sin(yaw), np.zeros(k)], 1)
     side = np.stack([-d[:, 1], d[:, 0], np.zeros(k)], 1)*rng.uniform(.0016, .0034, k)[:, None]
-    tone = kit.paint([.100, .142, .044], rng, k, .28, .10)
-    dry = rng.random(k) < .24
+    tone = kit.paint([.135, .158, .058], rng, k, .32, .10)
+    dry = rng.random(k) < .36
     tone[dry] = kit.paint([.27, .22, .10], rng, int(dry.sum()), .2, .05)
     pts = []
     for t in (0., .45, .8):

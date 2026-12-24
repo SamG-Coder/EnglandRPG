@@ -113,7 +113,7 @@ class Ground:
         p = np.stack([x, y], 1)
         across, out = abs(p@plan.ALONG), p@plan.OUT
         within = np.where(across > 5.2+.55*np.maximum(-out-4.5, 0.), np.clip((across-5.2)/5.5, .2, 1.), 0.)
-        beyond = np.where(out < 17.6, np.where(across > 4.0, 1., 0.), smooth((across-3.6)/2.2))
+        beyond = np.where(out < 17.6, np.clip((across-3.5)/.4, 0., 1.), smooth((across-3.6)/2.2))
         z += bank*np.where(side < 0., within, beyond)
         return z.reshape(shape)
 
@@ -135,7 +135,8 @@ class Ground:
         i, j = self.cell(x, y)
         green |= self.yard[i, j] & (x > LOWER[0]) & (x < UPPER[0]) & (y > LOWER[1]) & (y < UPPER[1])
         out[green] = grass
-        far = (side > 40.) & (near > 5.)
+        away = (x < -460.) | (x > 220.) | (y < -540.) | (y > 260.)
+        far = (side > 40.) & (near > 5.) | away
         band = np.floor((x*.83-y*.56)/70.)+np.floor((x*.5+y*.86)/160.)*3.
         tone = np.stack([np.sin(band*1.7), np.sin(band*2.9), np.sin(band*4.1)], -1)*.18+1.
         fields = np.array([.135, .118, .055])*tone
@@ -153,11 +154,13 @@ class Ground:
         """The earth itself, fine where a man walks and coarse beyond."""
         mesh = kit.Mesh()
         rng = self.rng
-        levels = [(LOWER[0], UPPER[0], LOWER[1], UPPER[1], .25, lambda x, y: self.away(x, y) < 2.2, 0.),
-                  (-110., 112., -126., 122., .5, lambda x, y: (self.away(x, y) >= 1.2) &
+        levels = [(LOWER[0], UPPER[0], LOWER[1], UPPER[1], .25, lambda x, y: self.away(x, y) < 2.6, 0.),
+                  (-110., 112., -126., 122., .5, lambda x, y: (self.away(x, y) >= 2.05) &
                    (abs(self.wall_side(x, y)[1]) < 27.), .03),
                   (-460., 220., -540., 260., 4., lambda x, y: (self.away(x, y) >= -1.) &
-                   ((abs(self.wall_side(x, y)[1]) > 22.) | (x < -106.) | (x > 108.)), .06)]
+                   ((abs(self.wall_side(x, y)[1]) > 22.) | (x < -106.) | (x > 108.)), .06),
+                  (-1404., 1156., -1484., 1204., 16., lambda x, y: (x < -460.) | (x > 212.) | (y < -540.) |
+                   (y > 260.), .2)]
         for x0, x1, y0, y1, step, keep, drop in levels:
             nx, ny = int(round((x1-x0)/step))+1, int(round((y1-y0)/step))+1
             xs, ys = x0+np.arange(nx)*step, y0+np.arange(ny)*step
@@ -185,7 +188,7 @@ class Ground:
         ring = np.array([330., 420., 560., 800., 1200., 1900., 3000., 5200.])
         a, r = np.meshgrid(angle, ring, indexing='ij')
         x, y = -120.+r*np.cos(a), -140.+r*np.sin(a)
-        z = np.where(r > 400., -2.4, -3.2)+0.*x+9.*smooth((r-1500.)/3000.)
+        z = np.where(r > 1000., -2.4, -12.)+0.*x+9.*smooth((r-1500.)/3000.)
         n = np.broadcast_to([0., 0., 1.], x.shape+(3,))
         i, j = np.meshgrid(np.arange(96), np.arange(len(ring)-1), indexing='ij')
         q = (i*len(ring)+j).ravel()

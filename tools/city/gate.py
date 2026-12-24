@@ -135,14 +135,15 @@ def passage(mesh, rng):
         n = 8
         y = np.linspace(.35, 2.1, n+1)
         c = .5*(y[1:]+y[:-1])
+        # They stand open clear of the ribs.
         high = 3.05
-        kit.boxes(mesh, np.stack([np.full(n, s*(WAY-.09)), c, np.full(n, .5*high+.06)], 1),
+        kit.boxes(mesh, np.stack([np.full(n, s*(WAY-.26)), c, np.full(n, .5*high+.06)], 1),
                   [.035, .5*(y[1]-y[0])-.003, .5*high], kit.paint(OAK*.9, rng, n, .1, .012), rng,
                   bevel=.004, kind='timber', lay=2)
         for q in np.linspace(.4, high-.25, 5):
-            kit.boxes(mesh, [[s*(WAY-.15), .5*(y[0]+y[-1]), q]], [.03, .86, .06], OAK*.85, rng, bevel=.005,
+            kit.boxes(mesh, [[s*(WAY-.32), .5*(y[0]+y[-1]), q]], [.03, .86, .06], OAK*.85, rng, bevel=.005,
                       kind='timber', lay=1)
-            nail = np.stack([np.full(n, s*(WAY-.185)), c, np.full(n, q)], 1)
+            nail = np.stack([np.full(n, s*(WAY-.355)), c, np.full(n, q)], 1)
             kit.rods(mesh, nail, nail-X*s*.012, .017, IRON, 'iron', 6, .5, .4)
 
 

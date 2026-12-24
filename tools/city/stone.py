@@ -235,6 +235,12 @@ def frame(mesh, origin, along, out, o, rng, tone=LIME, step=.27, orders=1, foot=
         reach = np.arccos(np.clip((r-o.half)/(r+grow), -1., 1.))
         count = max(3, int(np.ceil((r+grow)*reach/step)))
         width = (r+grow+ring)*reach/count
+        if o.rise > 1.02:
+            # A small stone shuts the point of the arch.
+            low, up = (np.sqrt((r+g)**2-(r-o.half)**2) for g in (grow, grow+ring))
+            centres.append(origin+along*o.at+UP*(o.spring+.5*(low+up)-.008)+out*(mid-.008))
+            halves.append((.24*ring, .5*depth-.008, .5*(up-low)-.008))
+            axes.append(np.stack([along, out, UP], 1))
         for i in range(count):
             a = (i+.5)*reach/count
             for s in (-1., 1.):

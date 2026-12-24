@@ -38,3 +38,9 @@ Systems that know places in the village rest in York: the people with their days
 ## What closes the streets
 
 The whole floor is a grid of 0.125 m cells. Free are the polygons of the streets, less whatever stands in them. The cells that are left over are joined into boxes, which are the barriers of the site.
+
+Two names matter to the program. The ground has to be called `Ground |` and something, for only then does the camera know it as terrain and not as a thing to stay out of. And what nobody can touch, such as the Minster and the churches far off, goes in through `beside()` as a part with a single copy, which the camera leaves alone. A first version did neither, and starting it took 33 GB of main memory. We changed both at once and have not tried them one by one.
+
+## Room for people
+
+The largest free field of the market is 25 by 28 m, with its corners at (-222.4, -357.7), (-205.4, -338.8), (-226.2, -320.1) and (-243.2, -339.0). The cross stands just outside its western side.

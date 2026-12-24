@@ -567,6 +567,9 @@ class City:
         parts.append(dict(name='Emitter', triangles=2, role='emitter'))
         g = self.ground
         boxes = g.barriers(self.taken)
+        steep = [k for k, v in self.patches.items() if np.abs(np.array(v, float)[:, 5:]).max(initial=0.) > 1.4]
+        if steep:
+            raise ValueError(f'too steep a place for {steep}')
         pitch = .25
         nx, ny = (np.round((land.UPPER-land.LOWER)/pitch)+1).astype(int)
         y, x = np.meshgrid(land.LOWER[1]+np.arange(ny)*pitch, land.LOWER[0]+np.arange(nx)*pitch,
