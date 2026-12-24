@@ -39,7 +39,7 @@ use crate::{
     motion::{Kind, Pose},
     nvidia::layers::Layer,
     people::{
-        Frame, JOINTS, Region, Rigid, Weights,
+        Crew, Frame, JOINTS, Region, Rigid, Weights,
         cloth::{Bend, Order, Pattern, bent},
         joint, weights,
     },
@@ -937,7 +937,7 @@ impl Flesh {
             return;
         }
         let men = pose.actors.iter().take(self.sources.len()).enumerate();
-        let falls = |parts: &Vec<Fallen>| u64::from(parts.iter().any(Fallen::moving));
+        let falls = |parts: &Vec<Fallen>| Crew::from(parts.iter().any(Fallen::moving));
         let falling = self.fallen.iter().map(falls).enumerate();
         pose.flesh = Some(Opened {
             edits: self.edits.clone(),

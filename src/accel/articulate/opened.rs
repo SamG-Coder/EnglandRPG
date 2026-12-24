@@ -140,7 +140,7 @@ pub(crate) struct Opened {
     /// Joints that replace or follow the ones in each actor's own pose.
     pub rows: Vec<Vec<(u8, Rigid)>>,
     /// One bit for each of whom some part is falling away from the rest.
-    pub falling: u64,
+    pub falling: crate::people::Crew,
 }
 
 impl Opened {
