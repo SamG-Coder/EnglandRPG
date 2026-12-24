@@ -11,12 +11,14 @@ import numpy as np
 
 from . import (
     aketon,
+    apron,
     aventail,
     boot,
     cote,
     cotehardie,
     gilt,
     girdle,
+    headwear,
     hipbelt,
     hood,
     hose,
@@ -25,6 +27,8 @@ from . import (
     links,
     mail,
     mantle,
+    purse,
+    robe,
     shirt,
     textile,
 )
@@ -48,12 +52,27 @@ CHOICES = (
     "russet-cote",
     "grey-cote",
     "madder-cote",
+    "green-cote",
+    "parted-cote",
+    "patches",
+    "gown",
+    "habit",
     "blue-hood",
     "russet-hood",
     "grey-hood",
     "madder-hood",
+    "green-hood",
+    "friar-hood",
+    "hood-up",
     "girdle",
+    "linen-girdle",
+    "cord",
+    "linen-apron",
+    "leather-apron",
     "purse",
+    "coif",
+    "felt-hat",
+    "straw-hat",
     "aketon",
     "mail",
     "bascinet",
@@ -67,6 +86,19 @@ CHOICES = (
     "dagged-hood",
     "mantle",
 )
+
+
+#: What a man wears round his waist, and of what it is if not of leather.
+ROUND = {"girdle": None, "linen-girdle": "linen", "cord": "rope", "linen-apron": "band", "leather-apron": "band"}
+LONG = {"gown": robe.GOWN, "habit": robe.HABIT}
+
+
+def one_of(wear, choices, what):
+    """The one of several pieces that he wears, if any."""
+    worn = [name for name in choices if name in wear]
+    if len(worn) > 1:
+        raise ValueError(f"Choose one {what}")
+    return worn[0] if worn else None
 
 
 def woollen(wear):
@@ -87,7 +119,7 @@ def gown(wear):
 
 def hooded(wear):
     """The cloth of his hood, if he has one."""
-    worn = [cloth for cloth in cote.CLOTHS if f"{cloth}-hood" in wear]
+    worn = [cloth for cloth in hood.KINDS if f"{cloth}-hood" in wear]
     if len(worn) > 1:
         raise ValueError("Choose one hood")
     return worn[0] if worn else None
@@ -103,12 +135,24 @@ def spread(wear):
     if gown(wear):
         return 5.6
     cloth = woollen(wear)
-    if "girdle" in wear and not cloth and "mail" not in wear:
+    long = one_of(wear, LONG, "long gown")
+    if long and cloth:
+        raise ValueError("A long gown is worn instead of a cote")
+    round_ = one_of(wear, ROUND, "girdle. An apron has a band of its own")
+    if round_ and not (cloth or long) and "mail" not in wear:
         raise ValueError("The waist girdle is fitted over the wool cote or the mail")
-    if "purse" in wear and not ("girdle" in wear and cloth):
+    if long and not round_:
+        raise ValueError("A long gown is held by a girdle")
+    if {"linen-apron", "leather-apron", "patches"}.intersection(wear) and not cloth:
+        raise ValueError("An apron and patches are fitted over the wool cote")
+    if "purse" in wear and not ("girdle" in wear and (cloth or long)):
         raise ValueError("The purse hangs from the girdle over the wool cote")
-    if hooded(wear) and not cloth:
+    if hooded(wear) and not (cloth or long):
         raise ValueError("The cape of the hood is fitted over the wool cote")
+    if "hood-up" in wear and not hooded(wear):
+        raise ValueError("There is no hood to put on")
+    if one_of(wear, ("coif", "felt-hat", "straw-hat"), "coif or hat") and "bascinet" in wear:
+        raise ValueError("The helmet is worn on its own")
     if {"mail", "bascinet"}.intersection(wear) and "aketon" not in wear:
         raise ValueError("Mail is worn over the aketon")
     if "aketon" in wear:
@@ -121,7 +165,7 @@ def spread(wear):
         if cloth or "shirt" in wear:
             raise ValueError("The cotehardie hides the shirt and does not fit over a cote")
         return TIGHT
-    if cloth:
+    if cloth or long:
         return 5.6
     return 3.15 if "shirt" in wear else 0.0
 
@@ -175,25 +219,64 @@ def fit(folder, items, skin, delta, wear, inset=(0.0, 0.0)):
         man = Man(*bare, under, delta, spare, inset=inset, calf=kirtle.HEM + 12.0)
         items.extend(kirtle.make(folder, man, gown(wear)))
         return footwear
-    cloth = woollen(wear)
-    if {"shirt", "aketon", "cotehardie"}.intersection(wear) or cloth:
+    cloth, long = woollen(wear), one_of(wear, LONG, "long gown")
+    if {"shirt", "aketon", "cotehardie"}.intersection(wear) or cloth or long:
         under = [linen, *(vertices(folder, item) for item in leg.values())]
         bare = naked(folder, items[0])
-        man = Man(*bare, under, delta, math.radians(spread(wear)))
+        if not leg:
+            # Bare legs carry the skirt themselves.
+            own = (bare[0][:, 2] < 780.0) & (np.abs(bare[0][:, 0]) < 185.0)
+            under.append(bare[0][own])
+        calf = max(LONG[long].hem - 60.0, 122.0) if long else None
+        man = Man(*bare, under, delta, math.radians(spread(wear)), calf=calf)
         if "aketon" in wear:
             armour(folder, items, man, bare, under, wear)
         elif "cotehardie" in wear:
             noble(folder, items, man, bare, leg.values(), wear)
-        elif cloth:
-            belt = dict(belted="girdle" in wear, pursed="purse" in wear)
-            worn, outside, motion = cote.make(folder, man, **belt, cloth=cloth)
-            items.extend(worn)
-            if hooded(wear):
-                wool = f"{cloth}-twill"
-                items.append(hood.make(folder, outside, bare, motion, man.h, hooded(wear), wool))
+        elif cloth or long:
+            common(folder, items, man, bare, wear)
         else:
             items.append(shirt.make(folder, man)[0])
+    if one_of(wear, ("coif", "felt-hat", "straw-hat"), "coif or hat"):
+        covered(folder, items, delta, wear)
     return footwear
+
+
+def common(folder, items, man, bare, wear):
+    """A cote or a long gown, and what is worn over it."""
+    cloth, long = woollen(wear), one_of(wear, LONG, "long gown")
+    round_ = one_of(wear, ROUND, "girdle")
+    tied = ROUND[round_] if round_ else None
+    if long:
+        worn, outside, motion, ring = robe.make(folder, man, LONG[long], tied)
+        if "purse" in wear:
+            front = girdle.Front(girdle.cut(ring, man.h))
+            worn.append(purse.make(folder, front, outside, motion))
+    else:
+        belt = dict(belted=bool(round_), pursed="purse" in wear, tied=tied, mended="patches" in wear)
+        worn, outside, motion = cote.make(folder, man, **belt, cloth=cloth)
+    items.extend(worn)
+    kind = one_of(wear, ("linen-apron", "leather-apron"), "apron")
+    if kind:
+        # It ends a hand above the hem of the cote.
+        low = 541.0 + 0.2 * man.h + 52.0
+        how = outside, motion, cote.level(man.h), low, kind.split("-")[0]
+        items.append(apron.make(folder, *how))
+    if hooded(wear):
+        wool = next(item["swatch"] for item in worn if item["slot"] == "cote")
+        how = bare, motion, man.h
+        items.append(hood.make(folder, items[0], outside, *how, hooded(wear), wool, "hood-up" in wear))
+
+
+def covered(folder, items, delta, wear):
+    """A coif or a hat on the skin of the head."""
+    skin = naked(folder, items[0])
+    if "coif" in wear:
+        items.append(headwear.coif(folder, items[0], skin, delta))
+        return
+    kind = "felt" if "felt-hat" in wear else "straw"
+    wool = next((item["swatch"] for item in items if item.get("fabric") == "wool"), None)
+    items.append(headwear.hat(folder, items[0], skin, delta, kind, wool))
 
 
 def armour(folder, items, man, bare, legs, wear):
@@ -244,9 +327,10 @@ def noble(folder, items, man, bare, legs, wear):
         if fine:
             over = hood.over(over, fine.outside())
         dyes = hose.SCARLET, hose.AZURE
-        items.append(hood.noble(folder, over, bare, motion, man.h, *dyes, wool, fine is not None))
+        items.append(hood.noble(folder, items[0], over, bare, motion, man.h, *dyes, wool, fine is not None))
     if fine:
-        items.append(fine.write(folder, wool))
+        cape = vertices(folder, items[-1]) if "dagged-hood" in wear else None
+        items.append(fine.write(folder, wool, cape))
 
 
 def gilded(folder, item):

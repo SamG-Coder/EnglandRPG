@@ -177,6 +177,22 @@ python tools/people/prepare.py $export out/people/base --walk --age 28 --wear ho
 python tools/people/attire.py out/people/base out/people/noble --wear parted-hose pointed-shoes cotehardie hip-belt dagged-hood mantle
 ```
 
+### People of a market
+
+These pieces dress the men of York. They go with `hose` and `boots`, or without both for a man with bare legs and feet.
+
+| Man | Pieces |
+|---|---|
+| Merchant | `gown girdle purse felt-hat`, a gown to the calf over a shirt, with fur at its edges and silver buttons |
+| Craftsman | `green-cote linen-apron coif`, or `leather-apron`. An apron has its own band and takes no girdle |
+| Servant | `parted-cote girdle blue-hood`, a cote of two dyes with a seam down the middle |
+| Poor man | `grey-cote patches linen-girdle` |
+| Grey friar | `habit cord friar-hood`, one wide layer to the ankle without linen |
+
+`robe.py` cuts the gown and the habit, `apron.py` the apron, `sash.py` the linen band and the rope, `mending.py` the patches, and `headwear.py` coif and hats. Coif and hat are stiff, belong to the head and hide the hair below them by a list of their own. They work for women as well: `headwear.coif(folder, body, skin, h)` and `apron.make(folder, outside, motion, waist, low, kind)` know nothing about the garment below.
+
+`hood-up` with any hood leaves it on his head. That is for light forms alone. There the cloth follows the joints, and in the full model the hood would stay behind when he turns his head.
+
 ### New shirts for a finished man
 
 ```powershell
@@ -434,6 +450,14 @@ cargo test --release --locked sample_sewn_panels -- --ignored --nocapture
 * He neither blinks nor chews, and he has no wounds.
 
 [How many of them fit](../../docs/production/more-people.md#how-many-fit) into one picture.
+
+### A crowd from a few men
+
+```powershell
+python tools/people/crowd.py out/men/light out/men/crowd
+```
+
+`crowd.py` makes several people from each light man in a few seconds. It changes the dyes of his clothes and hair, and cuts his beard or takes it off. Dirt, thread, patches, fur and metal keep their colours, and files that do not change are linked and not copied. `PEOPLE` in the script says who is made from whom. `crowd.json` in the new folder gives for each his folder, his rank, what he can be in York by the names in `assets/life/york-people.json`, and his `body`. Whoever shares a body has the same face, so keep the two apart.
 
 ### Covered strands
 

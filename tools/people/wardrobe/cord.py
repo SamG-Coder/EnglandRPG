@@ -10,7 +10,9 @@ from .textile import cloth
 SIDES = 17  # points in one ring round a cord
 
 
-def line(nodes, radius, colour, turns=True):
+def line(nodes, radius, colour, turns=True, *, lay=1.68, deep=0.067):
+    """A cord along a path. Its three strands go round by `lay` radians in a
+    millimetre, and the grooves between them are so deep a share of it."""
     points = np.asarray(nodes, dtype=float)
     length = np.linalg.norm(np.diff(points, axis=0), axis=1).sum()
     count = max(12, round(length * 1.7))
@@ -25,8 +27,8 @@ def line(nodes, radius, colour, turns=True):
     angle = np.linspace(0.0, 2 * np.pi, SIDES)[None, :, None]
     radial = np.cos(angle) * right[:, None] + np.sin(angle) * up[:, None]
     along = np.linspace(0, length, count + 1)[:, None, None]
-    pitch = angle * 3 - along * 1.68
-    strand = (1.0 + 0.067 * np.cos(pitch)) if turns else 1.0
+    pitch = angle * 3 - along * lay
+    strand = (1.0 + deep * np.cos(pitch)) if turns else 1.0
     g = path[:, None] + radial * (radius * strand)
     a, b = np.gradient(g, axis=(1, 0))
     normal = unit(np.cross(a, b))

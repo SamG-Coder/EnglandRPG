@@ -2,10 +2,10 @@
 
 Two halves are sewn together over the crown and down the back. A cape hangs
 from them, and a narrow tail ends the corner behind. The wearer has drawn the
-edge over his brow backwards until the hood lay round his neck. Its folds are
-not modelled. The cut is hung on him with the solver of his cote and comes to
-rest on that. Points are millimetres on the Village axes. What is known about
-such hoods stands in docs/history/people.md.
+edge over his brow backwards until the hood lay round his neck, or wears it.
+Its folds are not modelled. The cut is hung on him with the solver of his cote
+and comes to rest on that. Points are millimetres on the Village axes. What is
+known about such hoods stands in docs/history/people.md.
 """
 
 import math
@@ -17,7 +17,7 @@ from scipy.interpolate import CubicSpline
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import ConvexHull, cKDTree
 
-from . import cote, cut, finish, hang, textile
+from . import cote, cut, finish, hang, robe, textile, tuck
 from . import wear as marks
 from .fit import studio
 from .hang import FLOAT, length
@@ -44,7 +44,15 @@ STILL = (0.0, 0.0, 0.0, 0.0)
 #: Length of the tail and the seed of the folds for each cloth.
 DAG, LEAF = 46.0, 52.0  # depth and width of the leaves along a dagged edge
 SEEDS = (11, 7, 5, 3)  # of the folds in a dagged hood, tried in turn
-KINDS = {"madder": (290.0, 3), "russet": (250.0, 5), "grey": (330.0, 7), "blue": (360.0, 11)}
+KINDS = {
+    "madder": (290.0, 3),
+    "russet": (250.0, 5),
+    "grey": (330.0, 7),
+    "blue": (360.0, 11),
+    "green": (300.0, 13),
+    "friar": (190.0, 9),
+}
+DYES = cote.CLOTHS | {"friar": np.array(robe.HABIT.tint)}
 
 
 @dataclass(frozen=True)
@@ -327,8 +335,9 @@ def layers(c, layout, start, gap, near):
     return hang.Layers(p, gap, near)
 
 
-def settle(c, under, seed=1):
-    """Raise the hood over his head, draw it back and let it fall."""
+def settle(c, under, seed=1, worn=False):
+    """Raise the hood over his head, draw it back and let it fall. Worn, it
+    stays on the head and only comes to rest there."""
     whole = Layout()
     half = whole.coarse()
     fine = pieces(c, whole)
@@ -365,7 +374,7 @@ def settle(c, under, seed=1):
     for k in range(1, 15):
         hand.sunk = ramp(k / 14, 0.0, 1.0)
         go(6, 1.0, 8.0)
-    steps = 36
+    steps = 0 if worn else 36
     for k in range(1, steps + 1):
         hand.done = ramp(k / steps, 0.0, 1.0)
         go(6, 1.0, 4.0)
@@ -547,11 +556,15 @@ def leaves(depth, flat):
     notch = DAG * (1.0 - (1.0 - np.minimum(away, 1.0) ** 2.6) ** (1.0 / 2.6))
     chart = np.empty((rows, len(fine), 2))
     chart[..., 1] = fine
+    # Only the cloth just above a notch gives way to it. Drawn up as far as the
+    # neck, the long thin faces there would cut through the folds.
     share = np.linspace(0.0, 1.0, rows)
     for j, (c, d) in enumerate(zip(fine, notch, strict=True)):
         k = min(int(c), cols - 2)
         run = depth[:, k] + (c - k) * (depth[:, k + 1] - depth[:, k])
-        chart[:, j, 0] = np.interp(d + share * (run[-1] - d), run, np.arange(rows))
+        up = share * run[-1]
+        up = up + d * np.clip(1.0 - up / (2.5 * DAG), 0.0, 1.0) ** 2
+        chart[:, j, 0] = np.interp(up, run, np.arange(rows))
     return chart
 
 
@@ -637,20 +650,13 @@ def buttoned(coat, studs):
     return p + (STUD * np.exp(-((away / 17.0) ** 2)))[:, None] * n, n
 
 
-def noble(folder, over, skin, motion, h, tint, lining, swatch, mantled):
+def noble(folder, body, over, skin, motion, h, tint, lining, swatch, mantled):
     """A hood of fine wool with a lining of another colour and leaves cut along
     the edge of its cape. It can lie over a mantle."""
     under = Under(over, skin)
     cut = Cut(hem=under.girth + ROOM)
-    for seed in SEEDS:
-        # The cape can catch in the folds behind it or slide off.
-        try:
-            surface, flat, tail, chart = hung(cut, under, seed)
-        except ValueError:
-            continue
-        break
-    else:
-        raise ValueError("The hood does not settle on his shoulders")
+    seed, (surface, flat, tail, chart) = settled(cut, under, SEEDS)
+    lay(folder, body, under, surface)
 
     def parts():
         for k, name in enumerate(flat):
@@ -663,9 +669,26 @@ def noble(folder, over, skin, motion, h, tint, lining, swatch, mantled):
     return dict(item, fabric="wool", swatch=swatch)
 
 
-def hung(cut, under, seed):
+def lay(folder, body, under, surface):
+    """Beard and hair lie behind the finished hood."""
+    cloth = [surface.list(k) for k in (surface.point, surface.normal)]
+    tuck.under(folder, body, cloth, under.top - 60.0)
+
+
+def settled(cut, under, seeds, worn=False):
+    """The first of these seeds with which the hood comes to rest. The cape can
+    catch in the folds behind it or slide off."""
+    for seed in seeds:
+        try:
+            return seed, hung(cut, under, seed, worn)
+        except ValueError:
+            continue
+    raise ValueError("The hood does not settle on his shoulders")
+
+
+def hung(cut, under, seed, worn=False):
     """The settled hood without its tail, the flat pieces, and the tail."""
-    layout, flat, drape = settle(cut, under, seed)
+    layout, flat, drape = settle(cut, under, seed, worn)
     grids = drape.grids()
     tail, chart = grids.pop("tail"), flat.pop("tail")
     surface = Hung(replace(layout, long=0), flat, grids)
@@ -674,15 +697,20 @@ def hung(cut, under, seed):
     return surface, flat, tail, chart
 
 
-def make(folder, over, skin, motion, h, cloth, swatch):
+def make(folder, body, over, skin, motion, h, cloth, swatch, worn=False):
     """Hang a hood over a finished cote and bind it to the nodes of that.
+
+    One that is worn on the head is for the light forms alone. There all cloth
+    follows the joints, and here it would stay behind when the head turns.
 
     It shares the swatch of the cote. The same wool lies in both, the dye is in
     the colour of the points, and the game has room for four cloths on a man."""
     long, seed = KINDS[cloth]
     under = Under(over, skin)
-    surface, flat, tail, chart = hung(Cut(hem=under.girth + ROOM, tail=long), under, seed)
-    tint = cote.CLOTHS[cloth]
+    seed, whole = settled(Cut(hem=under.girth + ROOM, tail=long), under, (seed, *SEEDS), worn)
+    surface, flat, tail, chart = whole
+    lay(folder, body, under, surface)
+    tint = DYES[cloth]
 
     def parts():
         for k, name in enumerate(flat):

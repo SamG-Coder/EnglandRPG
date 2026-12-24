@@ -8,7 +8,7 @@ import numpy as np
 from mesh import unit, write_item
 from scipy.ndimage import map_coordinates
 
-from . import cut, finish, girdle, hang, purse, sewn, shirt, textile
+from . import cut, finish, girdle, hang, mending, purse, sash, sewn, shirt, textile
 from . import wear as marks
 from .fit import studio
 from .hang import length
@@ -24,6 +24,10 @@ CLOTHS = {
     "russet": np.array([0.098, 0.057, 0.035]),
     "grey": np.array([0.112, 0.103, 0.089]),
     "madder": np.array([0.142, 0.036, 0.024]),
+    "green": np.array([0.050, 0.070, 0.024]),
+    # Two dyes for his right and his left half, the livery of a lord's men. The
+    # bishop's household at Bishop Wilton bought sanguine and a mixed blue.
+    "parted": np.array([[0.118, 0.020, 0.018], [0.044, 0.068, 0.094]]),
 }
 THICKNESS = 2.3
 INSIDE = 2.1  # linen below the wool near an opening
@@ -117,7 +121,7 @@ def fit(man, belted):
     return Surface(fine, drape.grids()), wear, waist if belted else None
 
 
-def layers(surface):
+def layers(surface, cuff=CUFF):
     """Height of the wool above the hung surface, depth of the linen below it
     and where the linen shows."""
     height = sewn.tailoring(surface, 51, pucker=0.30, fold=0.85, band=COLLAR)
@@ -125,7 +129,7 @@ def layers(surface):
         height[name] += extra
     depth, shown = {}, {}
     for name in cut.SLEEVES:
-        height[name] += OVER * ramp(surface.edge[name]["bottom"], CUFF + 95.0, CUFF)
+        height[name] += OVER * ramp(surface.edge[name]["bottom"], cuff + 95.0, cuff)
     for name in cut.YOKES:
         height[name] += 1.6 * ramp(surface.neck[name], COLLAR + 26.0, COLLAR)
     height = surface.even({n: k * surface.pressed[n] for n, k in height.items()})
@@ -136,9 +140,9 @@ def layers(surface):
         inner = 1.0
         if name in cut.SLEEVES:
             d = edge["bottom"]
-            depth[name] = INSIDE * ramp(d, CUFF - 4.0, CUFF + 60.0)
-            shown[name] = d < CUFF
-            inner = ramp(d, CUFF + 60.0, CUFF + 130.0)
+            depth[name] = INSIDE * ramp(d, cuff - 4.0, cuff + 60.0)
+            shown[name] = d < cuff
+            inner = ramp(d, cuff + 60.0, cuff + 130.0)
         elif name in cut.YOKES:
             d = surface.neck[name]
             depth[name] -= 0.6 * ramp(d, COLLAR + 26.0, COLLAR)
@@ -150,9 +154,9 @@ def layers(surface):
     return height, depth, shown
 
 
-def stack(surface):
+def stack(surface, cuff=CUFF):
     """Wool and linen, each where it is worn."""
-    height, depth, shown = layers(surface)
+    height, depth, shown = layers(surface, cuff)
     wool = {n: surface.point[n] + height[n][..., None] * surface.normal[n] for n in cut.NAMES}
     linen = surface.within(height, depth, shown).point
     under = {n: np.ones_like(shown[n]) for n in cut.NAMES}
@@ -161,27 +165,52 @@ def stack(surface):
     return (wool, linen), ({n: ~shown[n] for n in cut.NAMES}, under)
 
 
-def panels(surface, motion, height):
+def panels(surface, motion, height, cuff=CUFF):
     """The pieces of the cote, cut back at the wrists and the neck."""
     for name in cut.NAMES:
-        rows = (wrist(surface), surface.point[name].shape[0] - 1) if name in cut.SLEEVES else None
+        rows = (wrist(surface, cuff), surface.point[name].shape[0] - 1) if name in cut.SLEEVES else None
         # The linen shows all round the neck, but not beside the slit.
         trim = (COLLAR, 0.6 if name.startswith("front") else 0.0)
         yield Panel(surface, motion, name, rows, height[name], trim)
 
 
-def wrist(surface):
-    return int(np.searchsorted(np.median(surface.edge["left"]["bottom"], axis=1), CUFF))
+def wrist(surface, cuff=CUFF):
+    return int(np.searchsorted(np.median(surface.edge["left"]["bottom"], axis=1), cuff))
 
 
-def wool(pieces, h, tint=DYE):
+def halves(panel, tint):
+    """The columns of a piece that have one dye, with that dye. A parted cote
+    changes it in the middle, before and behind."""
+    if np.ndim(tint) == 1:
+        yield slice(None), tint
+    elif panel.name in ("front", "back"):
+        middle = panel.point.shape[1] // 2
+        first, second = tint if panel.name == "front" else tint[::-1]
+        yield slice(None, middle + 1), first
+        yield slice(middle, None), second
+    else:
+        yield slice(None), tint[1 if panel.name.endswith("left") else 0]
+
+
+def wool(pieces, h, tint=DYE, more=None):
+    """The faces of the pieces, their hems and seams, and what `more` sews on
+    each of them."""
+
     def piece(panel):
         grain = textile.grain(panel.flat, 1.0)
-        base = np.broadcast_to(tint, panel.point.shape)
-        colour = dye(studio(panel.point), studio(panel.normal), panel.flat, base)
-        yield from panel.face(colour, grain)
-        yield from shirt.edges(panel, tint, grain, THICKNESS)
-        yield from seams(panel, wrist(panel.surface), tint)
+        for own, one in halves(panel, tint):
+            base = np.broadcast_to(one, panel.point.shape)
+            colour = dye(studio(panel.point), studio(panel.normal), panel.flat, base)
+            p, n = studio(panel.point), studio(panel.normal)
+            face = finish.surface(p[:, own], n[:, own], colour[:, own], False, grain[:, own])
+            yield panel.emit(face, panel.chart[:, own])
+            if panel.name in cut.YOKES:
+                yield from shirt.edges(panel, one, grain, THICKNESS)
+            else:
+                yield from panel.hem(one, grain, THICKNESS, span=own)
+        yield from seams(panel, wrist(panel.surface), np.mean([one for _, one in halves(panel, tint)], 0))
+        if more:
+            yield from more(panel)
 
     for panel in pieces:
         yield from shirt.worn(piece(panel), panel.name, h, marks.cote)
@@ -254,12 +283,25 @@ def gathers(surface, waist):
     return np.concatenate([ring + [0.0, 0.0, z] for z in np.arange(-36.0, 37.0, 6.0)])
 
 
-def make(folder, man, *, belted=False, pursed=False, cloth="blue"):
+def middle(surface):
+    """The seam between the halves of a parted cote."""
+    result = {}
+    for name in cut.NAMES:
+        x = np.abs(surface.flat[name][..., 0])
+        groove = -0.7 * np.exp(-((x / 1.8) ** 2)) + 0.5 * ramp(x, 0.8, 2.6) * ramp(x, sewn.FELL + 2.4, sewn.FELL - 0.6)
+        result[name] = groove if name in cut.NAMES[:2] else 0.0 * x
+    return result
+
+
+def make(folder, man, *, belted=False, pursed=False, cloth="blue", tied=None, mended=False):
     """The shirt, the cote and the girdle, then the outside of the wool with
-    its directions and the moving nodes, for whatever lies on it."""
+    its directions and the moving nodes, for whatever lies on it. A band of
+    linen or a rope can be `tied` round him instead of the leather girdle."""
     surface, wear, waist = fit(man, belted)
     surface.ease(stack)
     height, depth, shown = layers(surface)
+    if cloth == "parted":
+        height = {name: k + surface.pressed[name] * middle(surface)[name] for name, k in height.items()}
     motion = Motion(surface, man, looseness(surface, man, waist=waist, share=0.85), wear.gap + 1.0)
     motion.make_room()
     lining = surface.within(height, depth, shown)
@@ -273,15 +315,25 @@ def make(folder, man, *, belted=False, pursed=False, cloth="blue"):
     motion.write(path, item["vertices"], cloth=wear.cloth, slit=wear.slit)
     items = [dict(item, fabric="linen", swatch="short-linen")]
     name, tint = f"{cloth}-wool-cote", CLOTHS[cloth]
-    item = write_item(folder, "cote", name, wool(panels(surface, motion, height), man.h, tint))
+
+    def patches(panel):
+        for k, patch in enumerate(mending.WORN):
+            if patch.piece == panel.name:
+                yield from mending.sew(patch, surface, height, motion, man.h, 11 + k)
+
+    pieces = wool(panels(surface, motion, height), man.h, tint, patches if mended else None)
+    item = write_item(folder, "cote", name, pieces)
     path = folder / (name + ".cloth")
     motion.write(path, item["vertices"], cloth=wear.cloth, slit=wear.slit, rides=True)
-    textile.wool(folder / f"{cloth}-twill.maps", seed=1368, coarse=True, dye=tint)
+    textile.wool(folder / f"{cloth}-twill.maps", seed=1368, coarse=True, dye=np.reshape(tint, (-1, 3)).mean(0))
     items.append(dict(item, fabric="wool", swatch=f"{cloth}-twill"))
     outside = [surface.list(k) for k in (stack(surface)[0][0], surface.normal)]
     if belted:
         ring = gathers(surface, waist)
-        items.extend(girdle.make(folder, ring, man.h))
+        if tied:
+            items.extend(sash.make(folder, ring, man.h, outside, motion, tied))
+        else:
+            items.extend(girdle.make(folder, ring, man.h))
         if pursed:
             front = girdle.Front(girdle.cut(ring, man.h))
             items.append(purse.make(folder, front, outside, motion))
