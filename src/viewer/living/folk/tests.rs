@@ -500,8 +500,10 @@ fn two_behind_a_blocked_door_keep_apart_and_both_come_out() {
         stage.put(["bed", "bed"]);
         stage.belongs(1, "stand", 0.);
         stage.belongs(2, "stack", 1.5);
+        // They begin in the same place, and the first sets out at once.
+        stage.run(hz, 1.);
         stage.nearest = f32::MAX;
-        stage.run(hz, 100.);
+        stage.run(hz, 99.);
         assert!(stage.nearest > 0.55, "{hz} Hz: {} m", stage.nearest);
         assert!([1, 2].iter().all(|i| stage.at(*i).y > 4.));
         stage.moves(FAR_AWAY);
@@ -616,6 +618,49 @@ fn the_gate_is_opened_and_shut_again_by_whoever_goes_through() {
             assert_eq!(stage.state(2), works("stand"), "{hz} Hz {player:?}");
             assert!(late || stage.view.eye == eye);
         }
+    }
+}
+
+/// Whether the duel moves somebody or not, the player does not swing the
+/// gate into him. When he is gone, or stands behind it, it goes.
+#[test]
+fn the_player_shuts_the_gate_on_nobody() {
+    let fence = [[-0.28, -20., -0.04, 7.9], [-0.28, 11.5, -0.04, 20.]];
+    for (who, there) in [1, 2]
+        .into_iter()
+        .flat_map(|who| [0.3, 0.8].map(|there| (who, there)))
+    {
+        let edge = Vec2::splat(30.);
+        let floor = Footing::level([-edge, edge], Vec2::splat(-19.)).unwrap();
+        let mut floor = floor.with_solids(&fence);
+        let mut gate = gate::tests::pair().raised(0.57);
+        floor.moving = gate.obstacles().to_vec();
+        gate.set(&mut floor, [false; 2]);
+        let hinge = gate.along(0).next().unwrap();
+        let spot = hinge.lerp(gate.end(0, there)[0], 0.75);
+        let at = format!("\"at\": [{}, {}]", spot.x, spot.y);
+        let places = PLACES.replace("\"at\": [2, -14]", &at);
+        let rounds = Box::leak(Box::new(Rounds::of(&places, ROUNDS).unwrap()));
+        let view = gate.visit(&floor, 0).unwrap();
+        let mut stage = Stage::new(&CAST, rounds, floor, view.eye.truncate());
+        stage.gate = Some(gate);
+        stage.living.go_on_to(12.);
+        stage.put(if who == 1 {
+            ["stand", "yard"]
+        } else {
+            ["yard", "stand"]
+        });
+        stage.view = view;
+        stage.run(60., 0.5);
+        let shuts = |stage: &mut Stage| {
+            let men = stage.bout.duel.men();
+            let gate = stage.gate.as_mut().unwrap();
+            gate.interact(view, &stage.floor, false, &men)
+        };
+        assert_ne!(shuts(&mut stage), Some(""), "{who} at {spot}");
+        stage.put(["bed", "yard"]);
+        stage.draw(1. / 60.);
+        assert_eq!(shuts(&mut stage), Some(""), "{who} has gone from {spot}");
     }
 }
 

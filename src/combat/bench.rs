@@ -76,9 +76,10 @@ impl Duel {
     /// sword is away, or he has come to rest on the ground.
     pub(crate) fn idle(&self) -> bool {
         let man = &self.fighters[1];
-        let still = match &man.fall {
-            Some(fall) => fall.resting(),
-            None => self.rival.lets_go(&self.fighters[0]) && !man.response.down() && man.sheathed(),
+        let still = if man.response.down() {
+            man.lies_still()
+        } else {
+            self.rival.lets_go(&self.fighters[0]) && man.sheathed()
         };
         let still = still && man.fists.up() <= 0.;
         still && !man.sword.moving() && self.fighters.iter().all(|man| man.plea.is_none())

@@ -385,9 +385,25 @@ impl Gate {
         true
     }
 
+    /// Whether the leaf would come upon one of these men on its way.
+    fn meets(&self, index: usize, [from, to]: [f32; 2], men: &[Vec2]) -> bool {
+        const PARTS: i32 = 36;
+        let solid = |k| self.leaves[index].solid(from + (to - from) * k as f32 / PARTS as f32);
+        // It can always leave somebody who stands close beside it.
+        let near = |p: &Vec2| solid(0).distance(*p).min(ROOM);
+        (1..=PARTS).any(|k| men.iter().any(|p| solid(k).distance(*p) < near(p)))
+    }
+
     /// None means another nearby object may handle the key. A message
     /// reports rejection. The empty string signals a successful interaction.
-    pub fn interact(&mut self, c: Camera, floor: &Footing, loaded: bool) -> Option<&'static str> {
+    /// `men` are those who stand there without being a solid of the floor.
+    pub fn interact(
+        &mut self,
+        c: Camera,
+        floor: &Footing,
+        loaded: bool,
+        men: &[Vec2],
+    ) -> Option<&'static str> {
         if let Some(a) = self.action.take() {
             // Cancelling before the gate has turned must not change the next
             // available direction. Mid-travel the next press reverses it.
@@ -426,6 +442,9 @@ impl Gate {
         };
         if !self.admits(a, floor) {
             return Some("Step closer to the free end of the gate");
+        }
+        if self.meets(i, [from, to], men) {
+            return Some("Somebody stands in the way of the gate");
         }
         self.action = Some(a);
         self.reopen[i] = to == 1.;

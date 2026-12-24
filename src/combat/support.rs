@@ -182,7 +182,10 @@ impl Balance {
             let proposed = self.velocity * h;
             let next = floor.step(p, proposed.extend(0.));
             let actual = (next - p).truncate();
-            if actual.distance_squared(proposed) > 1e-10 {
+            if actual.length() > proposed.length() + 1e-4 {
+                // He has been set aside, which is no speed of his own.
+                self.velocity = Vec2::ZERO;
+            } else if actual.distance_squared(proposed) > 1e-10 {
                 self.velocity = actual / h;
             }
             p = next;

@@ -150,8 +150,8 @@ impl Fighter {
         ])
     }
 
-    /// He lies there for good, or for now.
-    fn lies_still(&self) -> bool {
+    /// He lies there for good, or until his legs carry him again.
+    pub(super) fn lies_still(&self) -> bool {
         let still = self.fall.as_ref().is_some_and(|fall| fall.resting());
         still && !self.can_rise()
     }
@@ -266,6 +266,13 @@ impl Duel {
             .and_then(|frame| frame.facing)
             .map_or(Vec3::NEG_Y, |q| q * Vec3::NEG_Y);
         Some((self.mind(man)?.eye, front.truncate()))
+    }
+
+    /// Where they stand whom the duel moves beside the player.
+    pub(crate) fn men(&self) -> Vec<Vec2> {
+        let all = self.led().filter(|man| !self.lies(*man));
+        let all = all.filter_map(|man| self.stands(man));
+        all.map(|(eye, _)| eye.truncate()).collect()
     }
 
     /// He has no fight on his hands and stands on his own feet.
