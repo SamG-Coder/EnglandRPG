@@ -14,29 +14,36 @@ THICKNESS = 1.5
 ON = 2.4  # nearest that a crease comes to the body
 NAME = "linen-shirt"
 BELTED = "belted-shirt"
-BLOUSE = 36.0  # so much of it he pulls up over a belt
+BLOUSE = 70.0  # so much of it he pulls up over a belt, for a raised arm
 
 
 def pit(delta):
-    """The sewn armpit lies a finger below the wearer's own."""
-    return 1183.0 + 0.75 * delta
+    """The armhole is small. Its lowest point hangs a finger below his own."""
+    return 1228.0 + 0.75 * delta
 
 
 def shape(h):
-    """Roomy in the body, narrow at the wrist and a little long in the arm."""
+    """Roomy in the body, narrow at the wrist and a little long in the arm.
+
+    The seam of the sleeve lies out on the arm and its head is low. That leaves
+    more cloth below the arm, where he needs it when he lifts it."""
     return cut.Cut(
         chest=328.0,
         waist=326.0,
         hem=365.0,
-        flare=180.0,
-        length=550.0 + 0.37 * h,
-        arm=626.0 + 0.48 * h,
-        bicep=452.0,
+        flare=225.0,
+        length=595.0 + 0.37 * h,
+        arm=549.0 + 0.48 * h,
+        bicep=400.0,
         cuff=198.0,
         neck=88.0,
         scoop=157.0,
         nape=32.0,
         slit=50.0,
+        front=329.0,
+        back=355.0,
+        slope=90.0,
+        shoulder=296.0,
     )
 
 

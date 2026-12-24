@@ -123,6 +123,15 @@ impl Simulation {
         }
     }
 
+    /// Whether the skin under it goes as on a bare man, see `Hung::bare`.
+    pub(crate) fn bare(&mut self, so: bool) {
+        for garment in &mut self.garments {
+            if let Garment::Hung(g) = garment {
+                g.bare(so);
+            }
+        }
+    }
+
     /// Whole bones again, for a new encounter.
     pub(crate) fn mend(&mut self) {
         for garment in &mut self.garments {

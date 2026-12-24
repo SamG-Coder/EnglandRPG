@@ -70,6 +70,21 @@ class Cut(unittest.TestCase):
                 one, two = run(flat, a), run(flat, b)
                 self.assertLess(abs(one - two), 0.035 * one, name)
 
+    def test_a_shirt_has_a_high_small_armhole_and_enough_cloth_under_the_arm(self):
+        def runs(shape):
+            flat = cut.pieces(shape)
+            edges = (flat["front-left"][:, -1], flat["back-right"][:, -1], flat["left"][:, 0])
+            front, back, under = (np.linalg.norm(np.diff(e, axis=0), axis=1).sum() for e in edges)
+            return front + back, under
+
+        for h in (0.0, 15.0):
+            self.assertGreater(shirt.pit(h), cote.pit(h) + 40.0)
+            (hole, under), (wide, short) = runs(shirt.shape(h)), runs(cote.shape(h, True))
+            self.assertLess(hole, 0.75 * wide)
+            self.assertGreater(under, short + 40.0)
+            # An arm of 40 cm round the top still goes in.
+            self.assertGreater(hole, 480.0)
+
     def test_steps_across_a_seam_lead_back(self):
         layout = Layout(32, 16, 16, 48)
         near = layout.around()

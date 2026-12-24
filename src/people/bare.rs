@@ -23,7 +23,7 @@ const ELBOW: f32 = 1.111;
 /// his side, from the pit of the arm.
 const PIT: [f32; 2] = [0.03, 0.06];
 /// The same over his shoulder, from the middle of him.
-const ACROSS: [f32; 2] = [0.139, 0.235];
+pub(super) const ACROSS: [f32; 2] = [0.139, 0.235];
 /// At the front his arm begins sooner, or a raised one would take his breast
 /// along. From the one depth to the other it goes over into that.
 const FRONT: [f32; 2] = [0.150, 0.205];
@@ -37,7 +37,7 @@ const STEPS: usize = 800;
 /// Above these the shoulder is all arm no more, and nothing is.
 const TOP: [f32; 2] = [1.40, 1.475];
 /// The arm has less of what lies between than the trunk.
-const LESS: f32 = 1.8;
+pub(super) const LESS: f32 = 1.8;
 /// The forearm takes over this far above and below the elbow, at its point and
 /// in its crook, where the skin needs more room to fold.
 const BENDS: [f32; 2] = [0.040, 0.075];
@@ -181,20 +181,8 @@ impl Bare {
         for i in [0, 1] {
             let s = side(i);
             let (pit, arm) = net.arm(s, ELBOW + 0.674 * h)?;
-            let known = |(p, arm): (&Vec3, &bool)| {
-                let x = p.x * s;
-                let below = pit - p.z;
-                // At his shoulder blade the skin needs all that room to fold.
-                let rear = ramp(REAR[0], REAR[1], p.y);
-                let [inner, outer] = [0, 1].map(|k| FRONT[k] + (ACROSS[k] - FRONT[k]) * rear);
-                let is_arm = if below > PIT[0] {
-                    *arm
-                } else {
-                    x > outer && shoulder(*p) < TOP[0]
-                };
-                let is_trunk = !arm && (x < inner || below > PIT[1]) || shoulder(*p) > TOP[1];
-                (is_arm || is_trunk).then_some(f32::from(is_arm))
-            };
+            let known =
+                |(p, arm): (&Vec3, &bool)| known(p.with_x(p.x * s), pit, *arm, shoulder(*p));
             let known: Vec<_> = net.points.iter().zip(&arm).map(known).collect();
             for (k, share) in net.spread(&known).into_iter().enumerate() {
                 let p = net.points[k];
@@ -228,9 +216,7 @@ impl Bare {
         let ends = 1. - ramp(HIGH - 0.07, HIGH - 0.01, shoulder);
         let share = (255. * rises * ends).round() as u32;
         let [joint, weight] = bytemuck::cast(own);
-        let sinks = ramp(SINKS[0], SINKS[1], p.z - self.joint);
-        let sinks = sinks * ramp(ELBOW + 0.05, ELBOW + 0.10, elbow);
-        let sinks = (255. * sinks).round() as u32;
+        let sinks = (255. * sinks(p.z - self.joint, elbow)).round() as u32;
         Some([joint, weight, a | share << 24, b | sinks << 24])
     }
 
@@ -276,6 +262,29 @@ fn beside(ids: &[u32], first: u32, point: impl Fn(u32) -> Vec3) -> Vec<[u32; 2]>
 
 fn cell(p: Vec3) -> IVec3 {
     (p / CELL).floor().as_ivec3()
+}
+
+/// Whether a place belongs to his arm alone or to his trunk alone, with one or
+/// nothing for the arm. Between the two there is no answer. `pit` is the height
+/// of the pit of that arm, and `arm` tells to which of them it belongs below.
+pub(super) fn known(p: Vec3, pit: f32, arm: bool, shoulder: f32) -> Option<f32> {
+    let below = pit - p.z;
+    // At his shoulder blade the skin needs all that room to fold.
+    let rear = ramp(REAR[0], REAR[1], p.y);
+    let [inner, outer] = [0, 1].map(|k| FRONT[k] + (ACROSS[k] - FRONT[k]) * rear);
+    let is_arm = if below > PIT[0] {
+        arm
+    } else {
+        p.x > outer && shoulder < TOP[0]
+    };
+    let is_trunk = !arm && (p.x < inner || below > PIT[1]) || shoulder > TOP[1];
+    (is_arm || is_trunk).then_some(f32::from(is_arm))
+}
+
+/// How far a place goes straight from his arm to his trunk. It asks for the
+/// heights above his shoulder joint and above his elbow.
+pub(super) fn sinks(joint: f32, elbow: f32) -> f32 {
+    ramp(SINKS[0], SINKS[1], joint) * ramp(ELBOW + 0.05, ELBOW + 0.10, elbow)
 }
 
 /// What moves a place of which the arm has this share.

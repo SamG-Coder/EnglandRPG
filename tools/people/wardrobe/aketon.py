@@ -13,7 +13,7 @@ from mesh import unit, write_item
 from scipy.ndimage import gaussian_filter, minimum_filter
 from scipy.spatial import ConvexHull, cKDTree
 
-from . import cord, cut, finish, hang, sewn, shirt, textile
+from . import cord, cote, cut, finish, hang, sewn, textile
 from . import wear as marks
 from .fit import studio
 from .hang import length, tube
@@ -34,7 +34,7 @@ TRUNK, ARM = 20, 14  # channels across one panel and round one sleeve
 EDGE = 5.0  # thickness of a bound edge
 COLLAR = 30.0  # low, because a helmet and its mail come down over it
 THROAT = 20.0  # lower still in front, where his jaw and his beard come down
-DEEP = 18.0  # how much lower than those of a shirt its armholes are
+DEEP = 18.0  # how much lower than those of a cote its armholes are
 STEPS = 4  # of the collar between two nodes of the neck
 BELT = 13.0  # half the width that the girdle grips
 
@@ -68,7 +68,7 @@ def level(h):
 
 def pit(h):
     """The padding of the sleeve and of the body both need room in the armpit."""
-    return shirt.pit(h) - DEEP
+    return cote.pit(h) - DEEP
 
 
 def shape(man):

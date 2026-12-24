@@ -4,7 +4,9 @@
 //! "Seen" is what a player sees of it on the worst of 13 sides. That includes
 //! a layer inside out, which is covered on the standing man and has the outside
 //! of its cover close behind it. The rest lies under a further garment or
-//! between two limbs.
+//! between two limbs. Skin that the game never draws under a whole shirt
+//! (scene/resident/layers.rs) is left out. CLOTH_DEEP counts it too and moves the
+//! cloth as on a man with a wound, where one sees all of it.
 //!
 //!     CLOTH_FIT=.../resident.json cargo test --release audit_layers -- --ignored --nocapture
 //!
@@ -15,17 +17,20 @@
 //! CLOTH_UNEVEN drops frames, so 17 to 100 ms pass between the poses.
 //! CLOTH_ONLY=body,shirt counts just these layers, which is much quicker.
 //! CLOTH_EVERY takes one frame in so many.
+//! CLOTH_SWINGS lets him strike twice with a sword instead of walking.
 //!
 //! trace_outfit follows the solver without any mesh. CLOTH_HOLD keeps the man
 //! still from that frame on. CLOTH_STAND lets him stand for so many seconds as
 //! in play instead, and CLOTH_ON puts everything on him at that picture.
 //! CLOTH_TRACE and CLOTH_BODY write the nodes and the places on the skin.
 //! CLOTH_NECK holds the neckline as on the player of the living village.
+mod armpit;
+
 use super::*;
 use crate::people::{
     Frame, JOINTS, Locomotion, Rigid, Walk,
     skeleton::{ARM, FOREARM, HAND, finger, limb},
-    weights,
+    under, weights,
 };
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
@@ -104,13 +109,18 @@ fn floats(file: &mut impl Read, n: usize) -> Result<Vec<f32>> {
     Ok(v)
 }
 
-fn load(root: &Path, item: &Item, walk: &Walk, pattern: Option<&Pattern>) -> Result<Option<Mesh>> {
+/// The file with the mesh of a piece.
+fn mesh(root: &Path, item: &Item) -> PathBuf {
     let name = format!("{}.bin", item.asset);
-    let mut path = root.join(&name);
-    if let (false, Some(base)) = (path.exists(), std::env::var_os("CLOTH_BASE")) {
-        path = Path::new(&base).join(name);
+    let path = root.join(&name);
+    match std::env::var_os("CLOTH_BASE") {
+        Some(base) if !path.exists() => Path::new(&base).join(name),
+        _ => path,
     }
-    let mut file = BufReader::new(File::open(path)?);
+}
+
+fn load(root: &Path, item: &Item, walk: &Walk, pattern: Option<&Pattern>) -> Result<Option<Mesh>> {
+    let mut file = BufReader::new(File::open(mesh(root, item))?);
     let raw = floats(&mut file, item.vertices * 16)?;
     let mut index = vec![0u32; item.triangles * 3];
     file.read_exact(bytemuck::cast_slice_mut(&mut index))?;
@@ -375,6 +385,24 @@ impl Grid {
 }
 
 impl Mesh {
+    fn places(&self) -> Vec<under::Place> {
+        let all = self.rest.iter().zip(&self.normal);
+        all.map(|(&p, &n)| [p, n]).collect()
+    }
+
+    /// Without the faces of which every corner is one of these.
+    fn leave_out(&mut self, these: &[bool]) {
+        let gone = |f: &[u32; 3]| f.iter().all(|&k| these[k as usize]);
+        self.faces.retain(|f| !gone(f));
+        let mut stays = vec![false; self.rest.len()];
+        for &k in self.faces.iter().flatten() {
+            stays[k as usize] = true;
+        }
+        for (area, _) in self.area.iter_mut().zip(stays).filter(|it| !it.1) {
+            *area = 0.;
+        }
+    }
+
     /// The same arithmetic as articulate.comp.
     fn pose(
         &self,
@@ -747,6 +775,9 @@ fn cuffs(m: &Mesh, points: &[Vec3], frame: &Frame, stature: f32) -> [f32; 2] {
 }
 
 fn frames(fit: &Fitting) -> Result<Vec<Frame>> {
+    if std::env::var_os("CLOTH_SWINGS").is_some() {
+        return Ok(swings(&his_walk(Path::new(&std::env::var("CLOTH_FIT")?))?));
+    }
     let Ok(path) = std::env::var("CLOTH_POSES") else {
         // He has everything on, so his arms make room for the thickest piece.
         let own = fit.motion.spread();
@@ -796,6 +827,17 @@ fn frames(fit: &Fitting) -> Result<Vec<Frame>> {
             })
         })
         .collect()
+}
+
+/// He strikes twice with a sword, in 60 pictures a second.
+fn swings(walk: &Arc<Walk>) -> Vec<Frame> {
+    let all = crate::combat::tests::record::two_swings(walk);
+    all.into_iter().step_by(2).collect()
+}
+
+fn his_walk(fitting: &Path) -> Result<Arc<Walk>> {
+    let mut all: serde_json::Value = serde_json::from_reader(File::open(fitting)?)?;
+    Ok(Arc::new(serde_json::from_value(all["motion"].take())?))
 }
 
 /// Even ground through the places where both men of a recording stood.
@@ -867,9 +909,7 @@ fn threads(p: &Pattern, start: usize) -> Vec<([usize; 2], f32)> {
 fn dressed(path: &Path, fit: &Fitting) -> Result<Dressed> {
     let root = path.parent().context("fitting folder")?;
     let mut budget = Budget::default();
-    let walk = Arc::new(serde_json::from_value::<Walk>(
-        serde_json::from_reader::<_, serde_json::Value>(File::open(path)?)?["motion"].take(),
-    )?);
+    let walk = his_walk(path)?;
     let mut sim = Simulation::new(walk.clone(), Quat::from_rotation_z(fit.yaw));
     if let Some(ground) = slope()? {
         sim.stand_on(ground);
@@ -916,6 +956,16 @@ fn dressed(path: &Path, fit: &Fitting) -> Result<Dressed> {
             }
         }
         meshes.extend(mesh);
+    }
+    let wound = std::env::var_os("CLOTH_DEEP").is_some();
+    sim.bare(!wound);
+    let shirt = meshes.iter().position(|m| m.slot == "shirt");
+    if let Some(shirt) = shirt.filter(|_| !wound) {
+        let over = meshes[shirt].places();
+        for body in meshes.iter_mut().filter(|m| m.slot == "body") {
+            let deep = under::deep(&body.places(), std::slice::from_ref(&over), false, &walk);
+            body.leave_out(&deep);
+        }
     }
     Ok(Dressed {
         sim,
@@ -1164,10 +1214,7 @@ fn time_outfit() -> Result<()> {
     let root = path.parent().context("fitting folder")?;
     let build = || -> Result<Simulation> {
         let mut budget = Budget::default();
-        let walk = Arc::new(serde_json::from_value::<Walk>(
-            serde_json::from_reader::<_, serde_json::Value>(File::open(&path)?)?["motion"].take(),
-        )?);
-        let mut sim = Simulation::new(walk, Quat::from_rotation_z(fit.yaw));
+        let mut sim = Simulation::new(his_walk(&path)?, Quat::from_rotation_z(fit.yaw));
         for item in &fit.items {
             if let Some(f) = item.fabric {
                 let name = root.join(format!("{}.cloth", item.asset));
@@ -1250,10 +1297,7 @@ fn trace_outfit() -> Result<()> {
     }
     let root = path.parent().context("fitting folder")?;
     let mut budget = Budget::default();
-    let walk = Arc::new(serde_json::from_value::<Walk>(
-        serde_json::from_reader::<_, serde_json::Value>(File::open(&path)?)?["motion"].take(),
-    )?);
-    let mut sim = Simulation::new(walk, Quat::from_rotation_z(fit.yaw));
+    let mut sim = Simulation::new(his_walk(&path)?, Quat::from_rotation_z(fit.yaw));
     if let Some(ground) = slope()? {
         sim.stand_on(ground);
     }

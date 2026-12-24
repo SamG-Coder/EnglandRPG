@@ -60,9 +60,14 @@ def level(h):
     return 1001.0 + 0.674 * h
 
 
+def pit(h):
+    """The sewn armpit lies some fingers below the wearer's own."""
+    return 1183.0 + 0.75 * h
+
+
 def shape(h, belted):
     """A full cote, taken in to the belt, with a skirt that opens from it."""
-    drop = shirt.pit(h) - level(h)
+    drop = pit(h) - level(h)
     blouse = 36.0 if belted else 0.0
     return cut.Cut(
         chest=326.0,
@@ -108,7 +113,7 @@ def fit(man, belted):
         folds = hang.Belt(man, waist, 0.5 * girdle.WIDTH, wear.gap, wear.seed)
     else:
         folds = hang.Folds(man, waist, wear.gap, wear.seed)
-    fine, drape = hang.hang(shape(man.h, belted), man, wear, shirt.pit(man.h), folds)
+    fine, drape = hang.hang(shape(man.h, belted), man, wear, pit(man.h), folds)
     return Surface(fine, drape.grids()), wear, waist if belted else None
 
 
