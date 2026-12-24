@@ -625,6 +625,8 @@ pub(crate) struct Duel {
     news: Vec<([usize; 2], Did)>,
     /// Seconds for which the player has held the key of his sword.
     held: f32,
+    /// The left button went down as he drew his sword, and still is.
+    early: bool,
     truce: Option<Truce>,
     /// The block that somebody lies on.
     wood: Option<Wood>,
@@ -706,6 +708,7 @@ impl Duel {
             history: Default::default(),
             news: vec![],
             held: 0.,
+            early: false,
             truce: None,
             wood: None,
         })
@@ -743,6 +746,7 @@ impl Duel {
         self.history.clear();
         self.news.clear();
         self.held = 0.;
+        self.early = false;
         self.effects.reset();
         self.flesh.reset();
         self.wood = None;
@@ -821,6 +825,10 @@ impl Duel {
     }
 
     pub(crate) fn press(&mut self, down: bool) {
+        self.early = down && self.fighters[0].draws();
+        if self.early {
+            return;
+        }
         let armed = self.armed();
         let boxes = self.boxes();
         if (armed || boxes) && down {
@@ -837,6 +845,16 @@ impl Duel {
         }
     }
 
+    /// The sword is his to use now, and the button is down since before that.
+    fn begins(&mut self) {
+        if self.early && !self.fighters[0].draws() {
+            self.early = false;
+            if self.armed() {
+                self.press(true);
+            }
+        }
+    }
+
     /// Whether the sword took this movement of the mouse.
     pub(crate) fn drag(&mut self, motion: Vec2) -> bool {
         let man = &mut self.fighters[0];
@@ -844,6 +862,7 @@ impl Duel {
     }
 
     pub(crate) fn cover(&mut self, active: bool) {
+        self.early &= !active;
         if active && (self.armed() || self.boxes()) {
             self.alert.rise();
         }
@@ -852,8 +871,10 @@ impl Duel {
     }
 
     pub(crate) fn cancel(&mut self) {
+        self.early = false;
         self.fighters[0].stroke.cancel_input();
         self.fighters[0].fists.cancel();
+        self.fighters[0].fists.covers = false;
     }
 
     pub(crate) fn framing(&self, eye: Vec3, forward: Vec3) -> f32 {
@@ -1046,6 +1067,7 @@ impl Duel {
             self.steps += 1;
         }
         self.cue.1 = (self.cue.1 - dt).max(0.);
+        self.begins();
         self.consider(eye, dt);
         self.mercy(eye, dt);
         self.teach();

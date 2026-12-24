@@ -547,12 +547,13 @@ impl Live {
         let works = self.work.as_ref().is_none_or(|work| work.week.works());
         if let (Some(gate), Some(floor)) = (&mut self.gate, &mut self.footing) {
             let loaded = self.errand.as_ref().is_some_and(bread::Errand::busy);
+            let men = (self.bout.as_ref()).map_or(vec![], |bout| bout.duel.men());
             if k == K::KeyR {
                 gate.reset(floor);
             }
             if k == K::KeyX
                 && self.grounded
-                && let Some(msg) = gate.interact(r.camera, floor, loaded)
+                && let Some(msg) = gate.interact(r.camera, floor, loaded, &men)
             {
                 self.cue = (msg, if msg.is_empty() { 0. } else { 2.1 });
                 p.follow = false;

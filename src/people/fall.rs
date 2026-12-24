@@ -315,6 +315,17 @@ impl<G: Ground> Ground for Shifted<'_, G> {
         self.0.height(p + self.1.truncate()) - self.1.z
     }
 
+    fn stands(&self, at: Vec2) -> Vec2 {
+        let origin = self.1.truncate();
+        let there = self.0.stands(at + origin);
+        // Where he has room he stays to the last bit.
+        if there == at + origin {
+            at
+        } else {
+            there - origin
+        }
+    }
+
     fn walls(&self, low: Vec2, high: Vec2, found: &mut Vec<Wall>) {
         let from = found.len();
         let origin = self.1.truncate();

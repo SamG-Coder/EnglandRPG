@@ -378,7 +378,8 @@ impl Opponent {
         };
         // He does not go on walking against a wall.
         let admitted = floor.step(self.eye, (velocity * 0.1).extend(0.));
-        let velocity = (admitted - self.eye).truncate() * 10.;
+        let most = velocity.length();
+        let velocity = ((admitted - self.eye).truncate() * 10.).clamp_length_max(most);
         self.eye = rival.travel(floor, self.eye, velocity, dt);
         self.gait.lunge(rival.stroke.lunges());
         self.gait

@@ -62,6 +62,10 @@ impl Ground for Place<'_> {
         self.floor.height(p)
     }
 
+    fn stands(&self, at: Vec2) -> Vec2 {
+        self.floor.stands(at)
+    }
+
     fn walls(&self, low: Vec2, high: Vec2, found: &mut Vec<Wall>) {
         self.floor.walls(low, high, found);
         let there = |w: &Wall| {

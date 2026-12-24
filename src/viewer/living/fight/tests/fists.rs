@@ -105,3 +105,21 @@ fn the_hand_without_the_torch_strikes() {
     }
     assert!(blows(&stage, 0) >= 2);
 }
+
+/// He covers himself, and lets the button go while a page is open. Nobody
+/// tells the game about that.
+#[test]
+fn he_does_not_cover_himself_after_a_page() {
+    let mut stage = before(RIGHT, Vec2::new(5., -1.1));
+    stage.run(60., 0.6);
+    click(&mut stage);
+    stage.run(60., 0.6);
+    stage.bout.hear(Act::Guard(true), Duration::ZERO, 0.);
+    stage.run(60., 0.5);
+    assert!(stage.bout.duel.covers());
+    for act in [Act::Release, Act::Lower] {
+        stage.bout.hear(act, Duration::ZERO, 0.);
+    }
+    stage.run(60., 0.5);
+    assert!(!stage.bout.duel.covers());
+}

@@ -308,3 +308,146 @@ fn he_can_think_better_of_it() {
         assert_eq!(stage.bout.duel.sword(0).1, drawn);
     }
 }
+
+/// The man who has gone down needs a moment to come to. Meanwhile the player
+/// turns to somebody else, who then stands against him.
+#[test]
+fn whoever_was_knocked_out_gets_up_though_the_player_has_turned_away() {
+    for hz in [30., 60., 144., 240.] {
+        for daze in [0.76, 1.] {
+            let mut stage = stage();
+            stage.moves(Vec2::new(3.9, 0.));
+            looks(&mut stage, LEFT);
+            stage.run(hz, 1.);
+            stage.bout.duel.knocks_down(1, Vec2::X * 0.4, daze);
+            stage.run(hz, 0.3);
+            looks(&mut stage, RIGHT);
+            draws(&mut stage, true);
+            stage.run(hz, 9.);
+            assert!(!stage.bout.duel.lies(1), "{hz} Hz, dazed by {daze}");
+            assert_eq!(stage.bout.duel.second(), 2, "{hz} Hz, dazed by {daze}");
+        }
+    }
+}
+
+/// Draw so long and return how far this one goes at most in one picture, and
+/// how far he is from where he was at the end.
+fn goes(stage: &mut Stage, who: usize, hz: f32, seconds: f32) -> [f32; 2] {
+    let at = |stage: &Stage| match who {
+        0 => stage.view.eye.truncate(),
+        _ => stage.at(who),
+    };
+    let from = at(stage);
+    let (mut last, mut most) = (from, 0f32);
+    for _ in 0..(seconds * hz) as usize {
+        stage.draw(1. / hz);
+        most = most.max(at(stage).distance(last));
+        last = at(stage);
+    }
+    [most, last.distance(from)]
+}
+
+/// He falls beside somebody who stands there and does not move away. When he
+/// gets up he finds a place beside that one, and so does whoever fights him.
+#[test]
+fn whoever_gets_up_beside_somebody_stays_there() {
+    let quarter = std::f32::consts::FRAC_PI_2;
+    for (far, side, turn) in [0.6, 0.9]
+        .into_iter()
+        .flat_map(|far| [1, 3].map(|side| (far, side)))
+        .flat_map(|(far, side)| [0, 2, 5, 7].map(|turn| (far, side, turn)))
+    {
+        let from = Vec2::from_angle(side as f32 * quarter + 0.3);
+        let way = 0.5 * Vec2::from_angle(turn as f32 * 0.5 * quarter).rotate(-from);
+        let mut stage = stage();
+        stage.moves(RIGHT.truncate() + far * from);
+        looks(&mut stage, LEFT);
+        stage.run(60., 0.5);
+        stage.bout.duel.knocks_down(0, way, 0.);
+        let [leap, away] = goes(&mut stage, 0, 60., 8.);
+        assert!(
+            leap < 0.25 && away < 2.3,
+            "{far} {side} {turn}: {leap} {away}"
+        );
+        assert!(!stage.bout.duel.down() && stage.floor.clear(stage.view.eye.truncate()));
+    }
+    for (far, turn) in [0.6, 0.9]
+        .into_iter()
+        .flat_map(|far| [0, 1, 6].map(|turn| (far, turn)))
+    {
+        let from = Vec2::from_angle(2. * quarter + 0.3);
+        let way = 0.5 * Vec2::from_angle(turn as f32 * 0.5 * quarter).rotate(-from);
+        let mut stage = beside_each_other(far * from);
+        stage.living.parish.fight.wants = Some("nicholas".into());
+        stage.living.parish.fight.foes.insert("nicholas".into());
+        stage.run(60., 0.5);
+        stage.bout.duel.knocks_down(1, way, 0.);
+        let [leap, _] = goes(&mut stage, 1, 60., 6.);
+        assert!(leap < 0.25, "the other, {far} {turn}: {leap}");
+        assert!(!stage.bout.duel.lies(1));
+    }
+}
+
+/// The same two, and the second works so far beside the first.
+fn beside_each_other(apart: Vec2) -> Stage {
+    let at = LEFT.truncate() + apart;
+    let places = PLACES.replace("[5, -2]", &format!("[{}, {}]", at.x, at.y));
+    let edge = Vec2::splat(30.);
+    let floor = Footing::level([-edge, edge], Vec2::ZERO).unwrap();
+    let rounds = Box::leak(Box::new(Rounds::of(&places, ROUNDS).unwrap()));
+    let duel = shells(&[0.015, -0.035, 0.06]).0;
+    let mut stage = Stage::of(duel, &CAST, rounds, floor, Vec2::ZERO);
+    stage.living.go_on_to(6.);
+    stage.moves(Vec2::new(2.4, 2.));
+    looks(&mut stage, LEFT);
+    stage.run(60., 0.5);
+    stage
+}
+
+/// Something solid is suddenly where somebody stands. He is beside it then,
+/// and it gives him no speed.
+#[test]
+fn being_set_aside_is_no_speed() {
+    for hz in [30., 60., 144.] {
+        for who in [0, 1] {
+            let mut stage = stage();
+            stage.moves(Vec2::new(3., 0.));
+            looks(&mut stage, LEFT);
+            stage.run(hz, 0.5);
+            let centre = stage.at(who);
+            stage.floor.moving.push(crate::footing::Obstacle {
+                centre,
+                along: Vec2::X,
+                half: Vec2::splat(0.2),
+            });
+            let [leap, away] = goes(&mut stage, who, hz, 2.);
+            assert!(leap < 0.5 && away < 0.5, "{who} at {hz} Hz: {leap} {away}");
+            assert!(stage.floor.clear(stage.at(who)));
+        }
+    }
+}
+
+/// The button goes down before the sword is out and stays down. As soon as it
+/// is his to use he draws it back. A click before that means nothing.
+#[test]
+fn a_button_held_since_he_began_to_draw_begins_a_stroke() {
+    for early in [0.1, 0.6, 1.] {
+        for holds in [true, false] {
+            let mut stage = stage();
+            looks(&mut stage, LEFT);
+            stage.run(60., 0.5);
+            draws(&mut stage, true);
+            stage.run(60., early);
+            stage.bout.hear(Act::Strike(true), Duration::ZERO, 0.);
+            stage.run(60., 0.1);
+            if !holds {
+                stage.bout.hear(Act::Strike(false), Duration::ZERO, 0.);
+            }
+            stage.run(60., 2.);
+            assert_eq!(stage.bout.duel.aiming(), holds, "{early} s");
+            stage.bout.hear(Act::Strike(false), Duration::ZERO, 0.);
+            stage.run(60., 1.5);
+            assert_eq!(stage.bout.duel.tally()[0].0, u32::from(holds), "{early} s");
+        }
+    }
+}
