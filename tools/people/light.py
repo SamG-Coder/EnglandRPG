@@ -28,7 +28,17 @@ LOOK = 90_000
 # it would hide the skin between them. Most strands lie over others.
 COVER = 0.62
 # The share of the faces that each garment gets, by its slot.
-SHARES = {"body": 0.50, "cote": 0.17, "shirt": 0.05, "hood": 0.08, "boots": 0.08, "hose": 0.08}
+SHARES = {
+    "body": 0.50,
+    "cote": 0.17,
+    "mantle": 0.10,
+    "shirt": 0.05,
+    "hood": 0.08,
+    "boots": 0.08,
+    "hose": 0.08,
+}
+# The mark of cloth that has a map of threads. The hairs of a fur have none.
+MAPPED = -3
 # The faces of his eyes, by the mark that each part has in uv.z: the clear front
 # as it is, the ball with the iris, and the rims of the lids with what lies
 # behind the iris. From afar the clear front is thinner than a pixel.
@@ -310,6 +320,12 @@ def surfaces(folder, man, stature):
                 own, t = compact(v, t)
                 if slot == "shirt" or slot in COATS:
                     own = sleeves(own, t, stature)
+                if slot == "mantle":
+                    # It hangs from his shoulders and does not follow the arm
+                    # below it. The skins of its lining keep their colours
+                    # without the single hairs.
+                    own, t = compact(own, t[own[t[:, 0], 14] == MAPPED])
+                    own[:, SLEEVE] = 0
                 solid.setdefault(slot, []).append((item, layer, *thin(own, t, LOOK)))
     return solid, hair, eyes
 
@@ -319,6 +335,7 @@ def shown(solid, stature):
     flat = [(slot, *it) for slot, every in solid.items() for it in every]
     girdle = [v for slot, _, _, v, _ in flat if slot == "girdle"]
     coated = any(it[0] in COATS for it in flat)
+    covered = any(it[0] == "mantle" for it in flat)
     for k, (slot, item, layer, v, t) in enumerate(flat):
         if slot in COATS and girdle:
             flat[k] = slot, item, layer, drawn(v, girdle[0]), t
@@ -326,6 +343,11 @@ def shown(solid, stature):
             # At the neck and at the cuffs. The rest is under the coat.
             shows = (v[t, SLEEVE].min(1) > 0.5) | (v[t, 2].min(1) > 1.2 + stature)
             flat[k] = slot, item, layer, *compact(v, t[shows])
+        if covered and (slot in COATS or slot == "body"):
+            # A mantle hangs over his left arm. Nothing here keeps it outside of
+            # the arm when that swings, so the arm goes.
+            under = (v[t, 0].min(1) > 0.195) & (v[t, 2].max(1) < 1.2 + stature)
+            flat[k] = slot, item, layer, *compact(flat[k][3], t[~under])
     free = seen([(v, t) for *_, v, t in flat], [it[0] for it in flat])
     flat = [
         (slot, item, layer, *compact(v, t[f]))
@@ -371,7 +393,7 @@ def write(out, form, flat, girdle, hair, eyes, high):
             v, t = join([it[1:] for it in less])
             if girdle and slot in COATS:
                 v = drawn(v, girdle[0])
-            binding = "sewn" if slot == "shirt" or slot in COATS else None
+            binding = "sewn" if slot in ("shirt", "mantle", *COATS) else None
             parts = [(less[0][0], binding, v, t)]
         name = f"{slot}-{form}"
         sections = [

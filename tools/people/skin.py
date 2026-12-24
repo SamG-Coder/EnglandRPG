@@ -233,9 +233,10 @@ def mottling(p, seed):
     return blood, brown, lively
 
 
-def skin_paint(field, texels, hair, seed, years=0.0):
+def skin_paint(field, texels, hair, seed, years=0.0, clear=0.0):
     """New pigment and slopes for every charted texel of skin. years says how
-    far age and weather have gone, from 0 as the generator made it to 1."""
+    far age and weather have gone, from 0 as the generator made it to 1, and
+    clear how much of what the weather left on a man is missing."""
     inside = np.isfinite(field[..., 0])
     row, col = np.mgrid[0:HEIGHT, 0:SIDE].astype("f4")
     p, n = field[inside][:, :3], field[inside][:, 3:6]
@@ -258,10 +259,17 @@ def skin_paint(field, texels, hair, seed, years=0.0):
     head = r < HEAD
     hand = (r >= EYE_ROWS) & (r < HANDS)
     b = broad[inside]
-    m = 0.93 * centre[0] + 0.80 * (b[:, 0] - centre[0])
-    h = np.where(hand, 0.78, 0.83) * (centre[1] + 0.88 * (b[:, 1] - centre[1]))
-    g = centre[2] + 0.085 + 0.85 * (b[:, 2] - centre[2])
     k = {name: np.where(head, value, 0) for name, value in masks(r, c).items()}
+    if clear:
+        # Of the broad stains on a face only the red of the cheeks stays.
+        wide = [blurred(broad[top][..., i], inside[top], 16)[inside[top]] for i in range(3)]
+        for i, much in enumerate((0.85, 0.45, 0.60)):
+            b[head, i] -= clear * much * (wide[i] - centre[i])
+            # Nor is the skin round the eyes dark or red after a good night.
+            b[head, i] -= clear * 0.7 * k["lid"][head] * (b[head, i] - centre[i])
+    m = 0.93 * centre[0] + 0.80 * (1 - 0.65 * clear) * (b[:, 0] - centre[0])
+    h = np.where(hand, 0.78, 0.83) * (centre[1] + 0.88 * (b[:, 1] - centre[1]))
+    g = centre[2] + 0.085 + 0.85 * (1 - 0.35 * clear) * (b[:, 2] - centre[2])
 
     # Weather and work. The collar line follows the rest height, so the
     # throat, the chest and the arms agree where their charts meet.
@@ -281,8 +289,9 @@ def skin_paint(field, texels, hair, seed, years=0.0):
     # beard.
     rosy = k["nose"] + 0.7 * k["cheek"] + 0.5 * k["ear"]
     sunned = k["front"] * smooth(400, 470, r) * (1 - 0.7 * k["lid"])
-    flush = blood * (1 + 0.7 * rosy + 0.2 * sunned)
+    flush = blood * (1 + 0.7 * rosy + 0.2 * sunned) * (1 - 0.55 * clear)
     # Skin never runs dry of blood. A pale patch would turn olive.
+    brown = brown * (1 - 0.6 * clear)
     h *= 1 + np.where(flush < 0, 0.18 * np.tanh(flush / 0.18), flush)
     m += brown * (1 + 1.2 * sunned + 0.5 * rosy)
 
@@ -292,15 +301,16 @@ def skin_paint(field, texels, hair, seed, years=0.0):
     shift = np.stack([noise(q, 1.3, seed + 41), noise(q, 1.3, seed + 42)])
     at = np.stack([r[head], c[head]]) + 1.25 * shift
     kept = ndimage.map_coordinates(marks, at, order=1, mode="nearest")
-    m[head] += 2.2 * kept * (1 + 0.25 * noise(q, 0.8, seed + 43))
+    fair = 1 - clear * (1 - np.clip(1.3 * k["cheek"] + k["nose"], 0, 1)[head])
+    m[head] += 2.2 * (1 - 0.45 * clear) * fair * kept * (1 + 0.25 * noise(q, 0.8, seed + 43))
     share = open_air[close] * np.where(
         head[close],
-        0.10 + 0.34 * (k["cheek"] + k["nose"] + 0.8 * k["brow"])[close],
+        0.10 * (1 - clear) + 0.34 * (k["cheek"] + k["nose"] + 0.8 * (1 - clear) * k["brow"])[close],
         0.16 * smooth(0.0, 0.5, np.abs(n[close, 0])),
     )
     q = p[close]
     m[close] += 0.26 * spots(q, 3.1, seed + 51, share, (0.28, 0.75))
-    m[close] += 0.30 * spots(q, 8.5, seed + 52, 0.42 * share, (0.5, 1.7))
+    m[close] += 0.30 * (1 - 0.8 * clear) * spots(q, 8.5, seed + 52, 0.42 * share, (0.5, 1.7))
 
     if years:
         # Broad brown marks where the sun has fallen for decades.
@@ -318,7 +328,10 @@ def skin_paint(field, texels, hair, seed, years=0.0):
     thread = np.exp(-np.square(web / 0.055)) * smooth(0.2, 1.1, noise(q, 7.5, seed + 63))
     h[close] += 0.20 * (1 + 1.6 * years) * thread * (0.9 * k["cheek"] + k["nose"])[close]
 
-    lips(density, inside, r, c, head, p, (m, h, g), seed)
+    if clear:
+        even_lips(r, c, head, p, (m, h, g), seed)
+    else:
+        lips(density, inside, r, c, head, p, (m, h, g), seed)
     beard(p, r, c, head, hair, (m, h, g), seed)
 
     # Slopes. Quiet folds of the generator gain depth where work puts it.
@@ -327,13 +340,21 @@ def skin_paint(field, texels, hair, seed, years=0.0):
     calm = blurred(broad[top][..., 2], inside[top], 14) - broad[top][..., 2]
     ruled = brow_lines(row[top], col[top])
     slope[top] = unruled(slope[top], ruled)
+    if clear:
+        # Pores stay, the lines of an older face go.
+        calm_face = clear * 0.85 * (1 - bell((col[top] - 512) / 118, 1) * bell((row[top] - 309) / 34, 1))
+        for i in range(2):
+            slope[top][..., i] -= calm_face * blurred(slope[top][..., i], inside[top], 3.0)
+        crease[top] *= 1 - 0.6 * calm_face
+        even = np.median(rough[face])
+        rough[top] = np.where(inside[top], rough[top] + 0.6 * calm_face * (even - rough[top]), rough[top])
     crease[top] = unruled(crease[top], ruled)
     g[head] += 0.85 * (ruled * calm)[inside[top]]
     wrist = smooth(880, 1000, (r - EYE_ROWS) % 1024)
     gain = np.where(hand, 2.1 - 0.85 * wrist, np.where(head, 1.35 - 0.45 * k["mouth"], 1.25))
     slope = slope[inside] * gain[:, None]
     height = np.zeros(row.shape, "f4")
-    height[top] = head_relief(row[top], col[top], seed + 100)
+    height[top] = (1 - 0.7 * clear) * head_relief(row[top], col[top], seed + 100)
     if years:
         folds = aged_relief(row[top], col[top], seed + 100, years)
         height[top] += folds
@@ -382,6 +403,27 @@ def lips(density, inside, r, c, head, p, pigment, seed):
     for field, value, edge in zip((m, h, g), new, (-0.07, -0.02, -0.035), strict=True):
         old = field[at] + edge * rim
         field[at] = old + (value - old) * lip
+
+
+def even_lips(r, c, head, p, pigment, seed):
+    """The lips of a woman, whose shape no beard hides. Their red ends in an
+    even line that goes to the corners of the mouth."""
+    at = head & (np.abs(c - 512) < 128) & (np.abs(r - 309) < 40)
+    u = np.clip((c[at] - 512) / 124, -1, 1)
+    side = np.abs(c[at] - 512)
+    # The line between the lips rises by a trace to the corners.
+    y = r[at] - 309
+    bow = 1 + 0.13 * np.exp(-np.square((side - 27) / 17)) - 0.10 * np.exp(-np.square(side / 11))
+    upper = 20.5 * bow * (1 - u * u) ** 0.85
+    lower = 24.5 * (1 - u * u) ** 0.72
+    inner = np.exp(-np.square(y / 5.0))
+    lip = smooth(-1.6, 2.6, np.minimum(upper - y, y + lower)) * smooth(124, 114, side)
+    folds = np.stack([(c[at] - 512) * 0.27, y * 0.055, 0 * y], 1)
+    fold = noise(folds, 0.85, seed + 82) + 0.6 * noise(folds, 2.1, seed + 83)
+    new = (1.30 + 0.012 * fold, 0.94 + 0.03 * fold + 0.16 * inner, 0.42 + 0.016 * fold + 0.20 * inner)
+    for field, value in zip(pigment, new, strict=True):
+        old = field[at]
+        field[at] = old + (value - old) * 0.92 * lip
 
 
 def beard(p, r, c, head, hair, pigment, seed):
@@ -527,7 +569,7 @@ def gradient(field, height, inside):
     return s * np.minimum(1, 0.7 / np.maximum(size, 1e-6))
 
 
-def repaint(path, years=0.0):
+def repaint(path, years=0.0, clear=0.0):
     """New paint for the exterior of one HGE2 export. See skin_paint."""
     with path.open("rb") as src:
         seed = struct.unpack("<4sI", src.read(8))[1] % 1_000_003
@@ -536,7 +578,7 @@ def repaint(path, years=0.0):
     charted = mapped_faces(v[:, 12:14], t)
     values = np.column_stack((v[:, :3] * 1000, unit(v[:, 4:7]), v[:, 8:11])).astype("f4")
     field = lay(v[:, 12:14], values, t[charted])
-    inside, new, slope, rough = skin_paint(field, texels, roots(path), seed, years)
+    inside, new, slope, rough = skin_paint(field, texels, roots(path), seed, years, clear)
 
     out = texels.copy()
     tint = field[..., 6:9]
@@ -556,7 +598,11 @@ def repaint(path, years=0.0):
     out[HEAD:EYE_ROWS] = eye_paint(texels, seed)
     tint = continued(v, t, charted, inside, new, seed)
     eyes = [(a, f) for layer, a, f in read(path) if layer & EYES]
-    return Paint(out, tint, parts(v, t, charted), *lining(v, t, tint, eyes))
+    rim, films, white = lining(v, t, tint, eyes)
+    if clear:
+        # The flesh at the inner corners of rested eyes is a light pink.
+        rim[:, 6:9] += 0.7 * clear * (np.array((0.62, 0.37, 0.30), "f4") - rim[:, 6:9])
+    return Paint(out, tint, parts(v, t, charted), rim, films, white)
 
 
 class Paint(NamedTuple):

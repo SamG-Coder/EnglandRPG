@@ -13,7 +13,7 @@ mod seats;
 mod tests;
 use lying::Lying;
 pub(crate) use press::Press;
-use press::Top;
+use press::{Flat, Top};
 pub(crate) use seats::{Seat, seats};
 
 /// How far he has gone, each from nothing to one.
@@ -214,7 +214,8 @@ impl Walk {
             edge: here(seat.at).truncate().dot(front) + seat.edge,
         };
         let knees = [0, 1].map(|i| j[limb(i) + THIGH].point(legs[i].knee));
-        frame.press = Press::new(trunk.hips, 0.5 * (knees[0] + knees[1]), top);
+        let knees = 0.5 * (knees[0] + knees[1]);
+        frame.press = Flat::new(trunk.hips, knees, top).map(Press::Flat);
 
         self.lay_hands(j, &mut own, on.as_ref(), how);
         if how.asleep > 0. {

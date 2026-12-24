@@ -264,6 +264,7 @@ impl Parish {
     pub(super) fn horses_are_sound(&self, kinds: &Kinds) -> bool {
         let horse = |it: &Thing| kinds.of(it).is_some_and(|kind| kind.sort == Sort::Horse);
         self.man.beasts.iter().all(horse)
+            && self.mounted.iter().all(|id| self.left.contains_key(id))
             && self.left.iter().all(|(id, it)| {
                 let place = it.at.iter().chain(&it.faces).chain(it.tie.iter().flatten());
                 Horse::of(id).is_some() && it.since.is_sound() && place.copied().all(f32::is_finite)

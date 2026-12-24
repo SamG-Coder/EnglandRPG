@@ -874,6 +874,10 @@ impl Live {
                 control.eye += keys.flight(before_arrows, dt);
                 bout::Lead::Nobody
             };
+            let eye = r.camera.eye;
+            let rides = (self.living.as_mut()).filter(|_| lead == bout::Lead::Player);
+            let carried = rides.and_then(|l| l.rides(dt, bout.reins(), eye, floor));
+            player.rides(self.living.as_ref().map_or(0., |l| l.up()));
             let world = bout::World {
                 player: &mut *player,
                 floor,
@@ -883,6 +887,7 @@ impl Live {
                 laden: self.living.as_ref().is_some_and(|l| l.is_laden()),
                 way: self.living.as_ref().and_then(|l| l.way()),
                 tether: self.living.as_ref().and_then(|l| l.tether()),
+                carried,
             };
             let view = if lead == bout::Lead::Player {
                 r.camera

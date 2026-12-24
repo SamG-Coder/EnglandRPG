@@ -94,7 +94,7 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
         return Weights::pair(HEAD, HEAD, 0.);
     }
     let k = limb(i);
-    let x = p.x.abs();
+    let x = walk.aside(p);
     let z = p.z;
     let hand = z - 0.478 * h;
     let elbow = z - 0.674 * h;
@@ -129,10 +129,6 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
         gap * (1. - attach) + attach * cap(shoulder)
     };
     if shoulder > 1.279 {
-        // Along the clavicle, retain a continuously varying shoulder
-        // contribution even where the deltoid influence reaches zero.
-        let lateral = ramp(0.046, 0.139, x);
-        let collar = ramp(1.279, 1.410, shoulder);
         if arm > 0. {
             return beside(p, walk, arm);
         }
@@ -141,20 +137,7 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
         if let Some(own) = mouth.and_then(|it| it.weights(p - Vec3::Z * h, 1. - neck)) {
             return own;
         }
-        if shoulder < 1.480 {
-            return Weights::blend(
-                CHEST,
-                k + CLAVICLE,
-                NECK,
-                collar * lateral,
-                neck * (1. - lateral),
-            );
-        }
-        let head = ramp(1.481, 1.545, z - h);
-        // It ends below a jaw that moves, where the weights are other ones.
-        let above = mouth.map_or(0., |_| ramp(1.481, 1.491, z - h));
-        let collar = lateral * (1. - above) * (1. - head);
-        return Weights::blend(NECK, k + CLAVICLE, HEAD, collar, head);
+        return throat(p, walk);
     }
     if arm > 0. {
         if hand < 0.828 && sleeve.is_none() {
@@ -175,6 +158,7 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
         return beside(p, walk, arm);
     }
 
+    let x = p.x.abs();
     if z < 0.189 {
         // The angled instep and laced quarters share a continuous field
         // from the toe break up to the shin, including the ankle folds.
@@ -211,6 +195,49 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
         return Weights::pair(PELVIS, WAIST, ramp(0.953, 1.004, hip));
     }
     trunk(p, walk)
+}
+
+/// Between chest and head, for whatever the jaw does not take along.
+pub(super) fn throat(p: Vec3, walk: &Walk) -> Weights {
+    // Along the clavicle, retain a continuously varying shoulder
+    // contribution even where the deltoid influence reaches zero.
+    let h = walk.stature;
+    let k = limb(usize::from(p.x > 0.));
+    let shoulder = p.z - 0.956 * h;
+    let lateral = ramp(0.046, 0.139, p.x.abs());
+    if shoulder < 1.480 {
+        let collar = ramp(1.279, 1.410, shoulder);
+        let neck = ramp(1.377, 1.480, shoulder);
+        return Weights::blend(
+            CHEST,
+            k + CLAVICLE,
+            NECK,
+            collar * lateral,
+            neck * (1. - lateral),
+        );
+    }
+    let head = ramp(1.481, 1.545, p.z - h);
+    // It ends below a jaw that moves, where the weights are other ones.
+    let above = (walk.mouth.as_ref()).map_or(0., |_| ramp(1.481, 1.491, p.z - h));
+    let collar = lateral * (1. - above) * (1. - head);
+    Weights::blend(NECK, k + CLAVICLE, HEAD, collar, head)
+}
+
+impl Walk {
+    /// How far to the side a place would lie on a man. Arms and shoulders of
+    /// a woman are nearer to the middle, and her hands are not.
+    pub(super) fn aside(&self, p: Vec3) -> f32 {
+        let x = p.x.abs();
+        let [shoulder, elbow] = self.inset;
+        if shoulder == 0. && elbow == 0. {
+            return x;
+        }
+        let h = self.stature;
+        let joint = [0.854 + 0.478 * h, 1.111 + 0.674 * h, 1.409 + 0.956 * h];
+        let part = |a: usize| ((p.z - joint[a]) / (joint[a + 1] - joint[a])).clamp(0., 1.);
+        let near = elbow * part(0) + (shoulder - elbow) * part(1);
+        x + near * (x / 0.120).min(1.)
+    }
 }
 
 /// How far from the middle of him his arm and his trunk part on a standing

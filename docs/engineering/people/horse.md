@@ -74,6 +74,47 @@ He goes over from the walk to the trot at 2.0 m/s and to the canter at 4.1 m/s, 
 
 The sources are for times and speeds: [1] Clayton and Hobbs, [Animals 9, 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6826507). [2] Renders and Vincelette, [Horse gaits on tracks, 2022](https://www.intechopen.com/chapters/83285). [3] Bragança and others, [Scientific Reports 10, 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7576586/). How far the joints bend, how high the trunk rises and when the head nods is general knowledge from memory and was judged by eye. No gait of a pony with a load or on a slope was measured.
 
+## Riding
+
+[ride.rs](../../../src/people/ride.rs) puts a man on him. The saddle says where hips, hands and feet belong, whatever the man's stature. He gets up from the left in 2.6 s and down the same way back in 2.4 s. The stirrups come to his feet. Shirt and cote meet the saddle as a [solid of its own](../../../src/people/cloth/saddle.rs), a long round with two bows. **R** Long stirrups, a nearly straight leg and low hands are our choice for this saddle. Published ranges for riders were not looked up.
+
+### In the village
+
+[horses/ride.rs](../../../src/viewer/living/horses/ride.rs) lets the player ride. A horse with a saddle on shows "Get on" at the saddle. He walks to her left side, gets up, and takes the reins. She stands for it. The brown mare has it on at the rail from half past six in the morning until half past six in the evening. Another horse that he may take, and that has a saddle, he saddles in ten minutes that go by in the dark. Before that he puts away his sword, and both his hands have to be free.
+
+| Key | What she does |
+|---|---|
+| W, A, D and the mouse | She goes where he looks, or to that side of it. She turns 0.95 rad a second at most at a walk and 0.65 at a canter, and slows down for a sharp turn |
+| Shift | She trots, and canters after 2.2 s of that |
+| No key | She comes to a stand by herself |
+| S | She stops, and steps back if he holds it |
+| X | She stops, and he gets off on her left with the rope in his hand |
+
+**C** She walks at 1.5 m/s, trots at 3.1 and canters at 5.2. She looks 0.9 s ahead, and farther by what she needs to stop. If there is no room on the way that he wants, she tries slower gaits and ways up to 63° to each side, and turns about on the spot or backwards if he wants to go behind her. Otherwise she stands. She needs 0.84 m in width with him, room for his head at 2.2 m, and ground no steeper than for a horse who is led. The same barriers stop her at the pond as a man.
+
+She goes first in every picture. Then the man is put where she has him, and so is the lens, which stands 0.48 m higher and 1.25 m farther back than on foot. The sword is pushed back round his waist and swings with a spring of its own. Each hoof that lands is heard, louder at a faster gait, with one sound for earth and grass and one for stone.
+
+The saved game says on which horse he sits, and he sits there again when it is loaded. Whoever rides somebody else's horse more than 12 m from where she stood has taken her, as with the rope.
+
+At 720p with DLSS a picture of him in the lane took 5.5 ms on the processor and 11.2 ms on the card at a canter, and 3.4 and 9.8 ms when he ran a little farther up the same lane on foot. His shirt, which now meets the saddle, is 1.7 ms of that.
+
+He does not fight from the saddle, and he cannot fall yet. If somebody strikes him down he lies beside her.
+
+### How well he sits
+
+These numbers come from tests with men of three statures, on level ground.
+
+| | Riding, at all gaits | Getting up and down |
+|---|---:|---:|
+| Hips from their place on the saddle | up to 0.9 cm | |
+| Soles from the stirrups, hands from the reins | under 0.1 mm | |
+| Bend of the wrist | 15° to 17° | up to 40° |
+| Bend of the elbow | 25° to 62° | up to 142° |
+| Bend of the knee | 33° to 43° | up to 139° |
+| Fastest turn of a joint | 170° a second | 1153° a second, in the fingers |
+
+At 30, 60 and 144 pictures a second his head is within 3 mm of the same place. His right foot crosses the croup 1.48 m above the ground. The round is up to 1.5 cm outside of the leather, and knees and shins sink up to 3 cm into it.
+
 ## His file
 
 `horse.json`, `grey.json` and `brown.json` list the same items. An item has corners, triangles, sections by layer and, if it wants them, a `chart`, a `tint` with other colours, and `"worn": false` for what he does not wear at the start. A section may name a chart of its own. A review puts things on him with `{ "tack": [0, ["halter", "lead"]] }`, and `{ "beast": [0, {}] }` lets him stand still.

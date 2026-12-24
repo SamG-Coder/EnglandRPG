@@ -143,6 +143,7 @@ impl Tube {
                 places,
                 mass: 0.19,
                 bend: 30e-6,
+                covers: [false; 2],
             })),
             rides: false,
             opened: 0.,
@@ -389,6 +390,7 @@ fn square() -> Hang {
         places: places.collect(),
         mass: 0.2,
         bend: 0.,
+        covers: [false; 2],
     }
 }
 
@@ -524,6 +526,52 @@ fn a_neckline_stays_round_his_neck() {
     println!("{free:.3} m, held {held:.3} m");
     assert!(free > 0.08, "nothing pulls at it, {free} m");
     assert!(held < NECK[1] + 0.012, "slipped {held} m");
+}
+
+/// How far the wrist comes out of a mantle when he lifts his arm to the side.
+fn pierces(covers: bool) -> f32 {
+    let walk = crate::people::tests::level(0.);
+    let mantle = Tube {
+        centre: Vec3::new(0., 0., 0.70),
+        axis: Vec3::Z,
+        radius: 0.34,
+        body: 0.16,
+        height: 0.80,
+        travel: 0.5,
+        kind: 1.,
+        sleeve: false,
+    };
+    let mut p = mantle.pattern();
+    p.hang.as_mut().unwrap().covers = [false, covers];
+    let mut sim = Simulation::new(Arc::new(walk), Quat::IDENTITY);
+    sim.add(&p, Region::Lower, &mut vec![]);
+    let mut worst = f32::MIN;
+    for i in 0..120 {
+        let t = i as f32 / 60.;
+        let out = 0.45 * (t / 0.8).min(1.);
+        let frame = swung(t, Quat::from_rotation_y(-out), 0.);
+        let wrist = frame.joints[limb(1) + FOREARM].point(WRIST);
+        let moved = sim.pose(&frame, Sample::default());
+        if i < 60 {
+            continue;
+        }
+        // The cloth beside his wrist lies farther out than the wrist.
+        let beside = moved
+            .iter()
+            .map(point)
+            .filter(|x| (x.z - wrist.z).abs() < 0.06 && (x.y - wrist.y).abs() < 0.08 && x.x > 0.);
+        let cloth = beside.map(|x| x.x).fold(0., f32::max);
+        worst = worst.max(wrist.x - cloth);
+    }
+    worst
+}
+
+#[test]
+fn an_arm_lifts_the_mantle_that_covers_it() {
+    let [through, under] = [false, true].map(pierces);
+    println!("{through:.3} m without, {under:.3} m under a mantle");
+    assert!(under < 0., "his wrist comes {under} m out of the cloth");
+    assert!(through > under);
 }
 
 #[test]

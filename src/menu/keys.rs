@@ -6,7 +6,7 @@ pub(super) struct Group {
     pub keys: &'static [[&'static str; 2]],
 }
 
-pub(super) const GROUPS: [Group; 3] = [
+pub(super) const GROUPS: [Group; 4] = [
     Group {
         name: "WALKING",
         keys: &[
@@ -27,6 +27,14 @@ pub(super) const GROUPS: [Group; 3] = [
         ],
     },
     Group {
+        name: "RIDING",
+        keys: &[
+            ["X", "Get on at the saddle, or get off"],
+            ["Shift", "Trot, and canter after a while"],
+            ["S", "Stop, hold to step back"],
+        ],
+    },
+    Group {
         name: "FIGHTING",
         keys: &[
             ["Z", "Draw or put away the sword"],
@@ -39,6 +47,16 @@ pub(super) const GROUPS: [Group; 3] = [
         ],
     },
 ];
+
+/// Where the first group begins, from one line to the next, from the last line
+/// of a group to the next group, and how large the letters are. The button
+/// below begins at `END`.
+pub(super) const TOP: i32 = 145;
+pub(super) const LINE: i32 = 17;
+pub(super) const NEXT: i32 = 25;
+pub(super) const SIZE: f32 = 15.;
+#[cfg(test)]
+pub(super) const END: i32 = 555;
 
 /// Whether the page has a line for this key.
 #[cfg(test)]

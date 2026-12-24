@@ -1,7 +1,9 @@
 //! The mouth of a fitted head. The line where the lips meet is read from the
 //! skin itself, so one jaw opens the mouth of any man. Only weights are made
 //! here. Skin, beard and the lining of the mouth keep their fitted shape.
-use super::{Region, Rigid, Walk, Weights, lids::Overrides, ramp, skeleton::*, weights};
+use super::{
+    Region, Rigid, Walk, Weights, binding::throat, lids::Overrides, ramp, skeleton::*, weights,
+};
 use glam::{IVec3, Quat, Vec2, Vec3, Vec3Swizzles};
 use std::{collections::HashMap, ops::Range};
 
@@ -22,6 +24,9 @@ const CORNER: f32 = 0.35;
 const GLIDE: Vec2 = Vec2::new(-0.019, -0.010);
 /// The upper lip gives way by this much of the turn of the jaw.
 const RAISED: f32 = 0.10;
+
+/// Hair that reaches lower than this is no beard.
+const LONG: f32 = 1.40;
 
 const COLUMNS: usize = 65;
 
@@ -268,10 +273,11 @@ pub(crate) fn strands(
         let hair = root..=k;
         root = k + 1;
         let at = |k: u32| point(range.start + k);
-        if hair
-            .clone()
-            .any(|k| mouth.weights(at(k) - up, 0.).is_some())
-        {
+        let near = |k: &u32| mouth.weights(at(*k) - up, 0.).is_some();
+        // A plait passes the jaw on its way to her breast.
+        if hair.clone().any(|k| at(k).z - walk.stature < LONG) {
+            found.extend(hair.filter(near).map(|k| (k, throat(at(k), walk))));
+        } else if hair.clone().any(|k| near(&k)) {
             let own = weights(at(*hair.start()), walk, Region::Body, None);
             found.extend(hair.map(|k| (k, own)));
         }

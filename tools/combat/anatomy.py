@@ -127,6 +127,11 @@ def raster(grid, verts, faces, bit):
             raise ValueError("Overlong triangle in contact surface")
 
 
+def inside_field(p):
+    cell = np.floor(p / STEP).astype(np.int32) - START
+    return ((cell >= 0) & (cell < np.array(SHAPE[::-1]))).all(1)
+
+
 def exterior(grid, armour, clothes, root, items):
     skin = None
     for number, item in enumerate(items):
@@ -149,7 +154,12 @@ def exterior(grid, armour, clothes, root, items):
                 # The permanent fitted cover is the contact surface where
                 # protected skin is absent from the upstream exterior.
                 bit = SKIN if item["slot"] == "body" else CLOTH
-                raster(own, vertices[:, :3], indices[first:stop], bit)
+                faces = indices[first:stop]
+                if item["slot"] == "mantle":
+                    # It hangs wider than the field. What lies beyond that is
+                    # too far from him to matter to a blow.
+                    faces = faces[inside_field(vertices[:, :3])[faces].all(1)]
+                raster(own, vertices[:, :3], faces, bit)
                 if bit == SKIN and layer != "metal":
                     used = np.unique(indices[first:stop])
                     more = vertices[used][:, [0, 1, 2, 4, 5, 6]]

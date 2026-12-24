@@ -336,7 +336,13 @@ pub(super) struct Arm {
 
 impl Walk {
     pub(super) fn shoulder(&self, i: usize) -> Vec3 {
-        Vec3::new(0.204 * side(i), 0.019, 1.409 + 0.956 * self.stature)
+        let x = (0.204 - self.inset[0]) * side(i);
+        Vec3::new(x, 0.019, 1.409 + 0.956 * self.stature)
+    }
+
+    pub(super) fn elbow(&self, i: usize) -> Vec3 {
+        let x = (0.220 - self.inset[1]) * side(i);
+        Vec3::new(x, 0.016, 1.111 + 0.674 * self.stature)
     }
 
     /// Undo the fitter's extra arm abduction in the plane of the palm.
@@ -369,7 +375,7 @@ impl Walk {
         let h = self.stature;
         let s = side(i);
         let k = limb(i);
-        let elbow = Vec3::new(0.220 * s, 0.016, 1.111 + 0.674 * h);
+        let elbow = self.elbow(i);
         let wrist = Vec3::new(0.246 * s, -0.041, 0.854 + 0.478 * h);
         let clavicle = Vec3::new(0., 0., 1.362 + 0.92 * h);
         j[k + CLAVICLE] = j[CHEST].child(clavicle, arm.collar);

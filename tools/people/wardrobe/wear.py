@@ -209,6 +209,19 @@ def purse(v):
     _soil(v, 0.015 * (1.0 + 0.3 * patch + 0.2 * broken), LEATHER)
 
 
+def tended(kind, share, clean=CLOTH):
+    """The same marks on clothes that a servant brushes, only fainter."""
+
+    def faint(v, *args):
+        new = v.copy()
+        kind(new, *args)
+        v[:, 7] = clean
+        v[:, 3:4] += share * (new[:, 3:4] - v[:, 3:4])
+        v[:, 7:11] += share * (new[:, 7:11] - v[:, 7:11])
+
+    return faint
+
+
 def marked(parts, kind, *args):
     """Mark every part of a garment as it is written."""
     for layer, v, t in parts:

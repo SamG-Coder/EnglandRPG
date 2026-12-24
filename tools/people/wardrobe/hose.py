@@ -19,6 +19,10 @@ COLUMNS = 96
 POINT = 51
 DYE = [0.163, 0.101, 0.064]
 GREY = [0.089, 0.081, 0.070]
+#: The two legs of a nobleman: scarlet dyed with kermes, and a deep blue.
+SCARLET = [0.500, 0.027, 0.031]
+AZURE = [0.034, 0.080, 0.215]
+FINE = "fine-twill"  # one swatch for all fine wool on a man
 
 
 def leg_section(skin, linen, levels, theta, h):
@@ -48,11 +52,11 @@ def leg_section(skin, linen, levels, theta, h):
     return centre[:, None] + radius[..., None] * direction
 
 
-def cut(skin, linen, sign, h, *, full=False):
+def cut(skin, linen, sign, h, *, full=False, high=False):
     skin = skin[
         (skin[:, 0] * sign > 0)
         & (skin[:, 0] * sign < 191)
-        & (skin[:, 2] < 770.0 + 0.7 * h)
+        & (skin[:, 2] < (815.0 if high else 770.0) + 0.7 * h)
     ]
     linen = linen[(linen[:, 0] * sign > 0) & (linen[:, 2] < 925.0 + 0.69 * h)]
     skin = skin * [sign, 1, 1]
@@ -64,6 +68,9 @@ def cut(skin, linen, sign, h, *, full=False):
     top = (
         736.0 + 0.55 * h - 85.0 * ramp(np.sin(a), 0.32, 1.0) + 163.0 * np.exp(-5.7 * d)
     )
+    if high:
+        # A short coat leaves the thigh bare to the hip, so the hose go up there.
+        top = 798.0 + 0.55 * h - 24.0 * ramp(np.sin(a), 0.32, 1.0) + 92.0 * np.exp(-5.7 * d)
     z = base + t * (615.0 + 0.5 * h - base) + (top - 615.0 - 0.5 * h) * t**3
     levels = np.arange(z.min() - 4.0, z.max() + 8.0, 4.0)
     rings = leg_section(skin, linen, levels, a, h)
@@ -143,8 +150,9 @@ def points_to_girdle(p, linen, sign, weave):
         yield from weave.fixed([line(loop, 1.0, tint * 1.23, False)])
 
 
-def make(folder, skin, linen, sign, h, dye=DYE, *, grey=False):
-    pattern = cut(skin, linen, sign, h, full=grey)
+def make(folder, skin, linen, sign, h, dye=DYE, *, grey=False, fine=False):
+    """`fine` hose are longer, of a better cloth, and brushed by a servant."""
+    pattern = cut(skin, linen, sign, h, full=grey, high=fine)
     piece = pattern.cloth[0]
     points = pattern.base
     height = points[:, 1]
@@ -167,10 +175,11 @@ def make(folder, skin, linen, sign, h, dye=DYE, *, grey=False):
         yield from points_to_girdle(points[piece.nodes[-1, POINT]], linen, sign, weave)
 
     slot = "hose-left" if sign > 0 else "hose-right"
-    name = ("grey-wool-" if grey else "wool-") + slot
-    item = write_item(folder, slot, name, wear.marked(layers(), wear.hose, h))
+    name = ("grey-wool-" if grey else "fine-" if fine else "wool-") + slot
+    marks = wear.tended(wear.hose, 0.3) if fine else wear.hose
+    item = write_item(folder, slot, name, wear.marked(layers(), marks, h))
     weave.write(folder / (name + ".cloth"), item["vertices"])
-    swatch = "grey-twill" if grey else "brown-twill"
+    swatch = "grey-twill" if grey else FINE if fine else "brown-twill"
     target = folder / (swatch + ".maps")
     if not target.exists():
         wool(target, seed=739 if grey else 853)

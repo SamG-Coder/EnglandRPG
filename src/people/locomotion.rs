@@ -211,6 +211,23 @@ impl Locomotion {
         self.step(rig, feet, 0., ground);
     }
 
+    /// A horse has him on its back or sets him down there: he is here and turned
+    /// that way without a step of his own. Only his breath goes on.
+    pub(crate) fn carried(
+        &mut self,
+        rig: &Walk,
+        feet: Vec3,
+        yaw: f32,
+        ground: impl Fn(Vec2) -> f32,
+    ) {
+        let mut it = Self::new(feet, yaw);
+        it.ahead = self.ahead;
+        it.body.ticks = self.body.ticks;
+        it.body.stand(rig, &ground);
+        it.body.vital = self.body.vital;
+        *self = it;
+    }
+
     pub(crate) fn step(
         &mut self,
         rig: &Walk,
@@ -311,6 +328,7 @@ impl Body {
     fn stand(&mut self, rig: &Walk, ground: &impl Fn(Vec2) -> f32) {
         let n = Nature::of(rig);
         self.gait.nature = n;
+        self.gait.quick = rig.quick();
         self.gait.splay = [0, 1].map(|i| n.splay(i));
         self.gait.guard = self.fights;
         self.gait.alert = f32::from(u8::from(self.fights));

@@ -11,8 +11,9 @@ mod pit;
 mod tests;
 
 use super::{
-    Air, Bend, Correction, Frame, Pattern, Region, Rigid, STEP, Walk, Weights, asset, bent,
+    Air, Bend, Correction, Frame, Pattern, Region, Rigid, STEP, Saddle, Walk, Weights, asset, bent,
     lanes::{Field, Lane, Points, Turns, WIDE, columns},
+    live::saddle,
     skin::{Bones, Bound},
     weights,
 };
@@ -21,7 +22,7 @@ use crate::people::{
     skeleton::{ARM, CHEST, FOREARM, HAND, PELVIS, limb},
 };
 use asset::{Hang, Place};
-use glam::{Vec3, Vec4};
+use glam::{Quat, Vec3, Vec4};
 use grid::Grid;
 use over::Over;
 
@@ -71,8 +72,18 @@ const STEEP: f32 = 3.;
 const APART: f32 = 0.12;
 /// A node this deep lies beyond the far side of a limb.
 const BEYOND: f32 = 0.2;
+/// A padded sleeve with its buttons and the lining of a mantle stand so far off
+/// the bare arm, and the mantle can lag so far behind an arm that lifts it, in
+/// metres.
+const MANTLE: [f32; 2] = [0.034, 0.35];
+/// A mantle that hangs less freely than this, in metres, lies under a hood.
+const HOODED: f32 = 0.015;
+/// From the wrist to the finger tips, as a share of the way to the palm.
+const FINGERS: f32 = 2.3;
 /// Speed that remains along a surface that the cloth touches.
 const SLIP: f32 = 0.5;
+/// The same on the leather of a saddle.
+const STICKS: f32 = 0.2;
 /// Share of its error that each thread around the garment gives up at once.
 const SHARE: f32 = 0.42;
 /// Least that a thread runs on in its own direction over the body, as a share
@@ -443,7 +454,7 @@ impl Arm {
         let s = crate::people::stride::side(i);
         let bind = walk.arm_bind(i);
         let fitted = |p: Vec3| bind.rotation.conjugate() * (p - bind.offset);
-        let mut elbow = fitted(Vec3::new(0.220 * s, 0.016, 1.111 + 0.674 * h));
+        let mut elbow = fitted(walk.elbow(i));
         let mut wrist = fitted(Vec3::new(0.246 * s, -0.041, 0.854 + 0.478 * h));
         if out != 0. {
             [elbow, wrist] = [elbow, wrist].map(|p| walk.arm_out(i, out).point(p));
@@ -624,6 +635,8 @@ pub(super) struct Hung {
 
     arms: [Arm; 2],
     sides: [[Side; 2]; 2],
+    /// Which of them hang under it and lift it, instead of pressing it in.
+    covers: [bool; 2],
     /// Lanes of the garment body, and one for nodes an arm can push.
     trunk: Vec<u32>,
     guard: Vec<f32>,
@@ -644,11 +657,16 @@ pub(super) struct Hung {
     ground: Option<Ground>,
     /// Some of the cloth is close to the ground.
     low: bool,
+    /// The saddle under him at both ends of the way, and in this step.
+    saddles: [Option<Saddle>; 2],
+    saddle: Option<Saddle>,
     /// Mail that lies on it.
     over: Option<Over>,
 }
 
 fn skirt(p: Vec3, walk: &Walk) -> Weights {
+    // The hem of a long one hangs beside the ankles and not from them.
+    let p = p.with_z(p.z.max(0.30));
     let w = weights(p, walk, Region::Lower, Some(0.));
     if w.joint[0] as usize != PELVIS || w.joint[2] == w.joint[1] {
         return w;
@@ -720,6 +738,7 @@ impl Hung {
             ticks: 0,
             arms: [0, 1].map(|i| Arm::new(walk, i, 0.)),
             sides: Default::default(),
+            covers: hang.covers,
             trunk: vec![],
             guard: blank(),
             press: vec![],
@@ -736,6 +755,8 @@ impl Hung {
             spin: vec![1.; size],
             ground: None,
             low: false,
+            saddles: [None; 2],
+            saddle: None,
             over: None,
             grid,
         };
@@ -964,7 +985,12 @@ impl Hung {
             .collect();
         for &i in &trunk {
             let p = rest(i);
-            let free = fitted.iter().flatten().all(|r| r.clear(p) > 0.018);
+            // Close to the neck a hood hides the mantle and holds it down.
+            let swings = self.spring[i as usize] < GRAVITY / HOODED;
+            let free = (fitted.iter().zip(hang.covers)).all(|(arm, covered)| match covered {
+                true => swings,
+                false => arm.iter().all(|r| r.clear(p) > 0.018),
+            });
             self.guard[i as usize] = f32::from(free);
         }
         self.trunk = grid
@@ -1159,6 +1185,7 @@ impl Hung {
         for side in &mut self.sides[1] {
             side.change_basis(basis);
         }
+        self.saddles[1] = self.saddles[1].map(|it| it.seen(basis));
         if let Some(over) = &mut self.over {
             over.change_basis(&self.grid, basis.rotation);
         }
@@ -1267,6 +1294,13 @@ impl Hung {
         }
         self.goal.swap(0, 1);
         self.sides.swap(0, 1);
+        self.saddles[0] = self.saddles[1];
+        self.saddles[1] = saddle(frame).map(|it| {
+            it.seen(Rigid {
+                rotation: Quat::IDENTITY,
+                offset: frame.root,
+            })
+        });
         let root = Points::all(frame.root);
         let weight = Lane::all(GRAVITY);
         let zero = Lane::all(0.);
@@ -1347,6 +1381,7 @@ impl Hung {
         self.v.clear();
         self.body.was.copy_from_slice(&self.body.now);
         self.sides[0] = self.sides[1];
+        self.saddles[0] = self.saddles[1];
         self.grid.gather(&self.x, &mut self.base);
         self.grid.weld(&mut self.x, &mut self.base);
         self.facing();
@@ -1355,6 +1390,10 @@ impl Hung {
     #[inline(always)]
     fn step(&mut self, t: f32, dt: f32, rate: f32, air: Air) {
         self.body.advance(t);
+        self.saddle = match self.saddles {
+            [Some(a), Some(b)] => Some(a.between(b, t)),
+            [_, now] => now,
+        };
         self.fall(t, dt, rate, air);
         self.grid.gather(&self.x, &mut self.base);
         self.meet(t);
@@ -1547,27 +1586,43 @@ impl Hung {
             };
             let mut worst = Lane::all(-0.01);
             for (k, r) in sides.iter().flat_map(|s| &s.reach).enumerate() {
-                if k % 3 == 0 && self.raised[k / 3] {
+                let covered = self.covers[k / 3];
+                if k % 3 == 0 && self.raised[k / 3] && !covered {
                     continue;
                 }
                 let (from, span) = (Points::all(r.from), Points::all(r.span));
                 let inverse = Lane::all(r.inverse);
                 let reach = (x - from).dot(span) * inverse;
-                let along = reach.max(zero).min(one);
+                let tip = if covered && k % 3 == 2 { FINGERS } else { 1. };
+                let along = reach.max(zero).min(Lane::all(tip));
                 let axis = from + span * along;
                 // The cloth belongs on the side of the arm where it was
-                // fitted, and never has to go further than that.
-                let own = fitted - axis;
+                // fitted, and never has to go further than that. A mantle
+                // stays outside of an arm that hangs under it.
+                let own = if covered {
+                    self.outer.load(i)
+                } else {
+                    fitted - axis
+                };
                 let own = own - span * (own.dot(span) * inverse);
-                let far = own.length();
+                let far = own.length().max(Lane::all(1e-4));
                 let own = own * (one / far);
                 let off = x - axis;
                 let height = off.dot(own);
-                let radius = Lane::all(r.radius[0]) + Lane::all(r.radius[1] - r.radius[0]) * along;
+                let radius =
+                    Lane::all(r.radius[0]) + Lane::all(r.radius[1] - r.radius[0]) * along.min(one);
+                let [lining, lag] = MANTLE.map(Lane::all);
+                // The padding of a sleeve is thin at the shoulder.
+                let lining = if k % 3 == 0 { lining * along } else { lining };
+                let (radius, far, behind) = if covered {
+                    (radius + lining, Lane::all(FAR), lag)
+                } else {
+                    (radius, far, radius * Lane::all(2.))
+                };
                 let room = radius * radius - (off.dot(off) - height * height);
                 let wall = room.max(zero).sqrt().min(far);
                 let over = zero.below(room, wall - height, Lane::all(-FAR));
-                let over = (zero - radius * Lane::all(2.)).below(height, over, Lane::all(-FAR));
+                let over = (zero - behind).below(height, over, Lane::all(-FAR));
                 let over = reach.below(Lane::all(r.start), Lane::all(-FAR), over);
                 let level = zero - axis.dot(own) - wall;
                 push.most = worst.below(over, level, push.most);
@@ -1784,6 +1839,16 @@ impl Hung {
                 self.x.set(b, q - e);
             }
         }
+        if let Some(saddle) = self.saddle {
+            for &[i, _] in &self.grid.lanes {
+                let i = i as usize;
+                let x = self.x.load(i);
+                let (n, off) = saddle.off(x);
+                let push = (zero - off).max(zero).min(Lane::all(0.03));
+                self.x.store(i, x + n * push);
+            }
+        }
+        // The flesh comes last. What he sits on is out of sight.
         let far = Lane::all(-BEYOND);
         for &[i, _] in &self.grid.lanes {
             let i = i as usize;
@@ -1835,6 +1900,10 @@ impl Hung {
             let over = x.dot(self.plane.load(i)) - Lane::load(&self.depth, i);
             let grip = over.below(near, Lane::all(SLIP), one);
             let grip = x.dot(up).below(floor, Lane::all(0.1), grip);
+            let grip = match self.saddle {
+                Some(saddle) => saddle.off(x).1.below(near, Lane::all(STICKS), grip),
+                None => grip,
+            };
             self.v.store(i, carried + (v - carried) * grip);
         }
     }

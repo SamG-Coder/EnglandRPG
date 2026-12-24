@@ -117,6 +117,24 @@ fn stiff() -> Walk {
     rig
 }
 
+/// As docs/engineering/people/women.md says.
+#[test]
+fn a_woman_takes_quicker_steps_and_tips_her_hips_further() {
+    let mut rig = stiff();
+    let of = |rig: &Walk| {
+        let (all, takes) = stride(rig, 1.2);
+        let tips = all.iter().map(|m| m.trunk[0][1]);
+        let most = tips.clone().fold(f32::MIN, f32::max);
+        (takes, most - tips.fold(f32::MAX, f32::min))
+    };
+    let (his, tips) = of(&rig);
+    rig.inset = [0.030, 0.026];
+    let (hers, further) = of(&rig);
+    assert!((1.03..1.07).contains(&(his / hers)), "{his} and {hers} s");
+    let share = further / tips;
+    assert!((1.2..1.4).contains(&share), "{tips} and {further} degrees");
+}
+
 #[test]
 #[ignore = "prints the strides for a drawing"]
 fn prints_his_strides() {

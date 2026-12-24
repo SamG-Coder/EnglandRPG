@@ -288,6 +288,22 @@ impl Drive {
 }
 
 impl Walk {
+    /// Only a woman has her shoulders nearer to the middle.
+    fn is_woman(&self) -> bool {
+        self.inset[0] > 0.
+    }
+
+    /// At the same pace women take shorter and so quicker steps than men.
+    /// docs/engineering/people/women.md has the measurements.
+    pub(super) fn quick(&self) -> f32 {
+        if self.is_woman() { 0.049 } else { 0. }
+    }
+
+    /// Their hips also tip further to the side of the free leg.
+    fn tips(&self) -> f32 {
+        if self.is_woman() { 1.3 } else { 1. }
+    }
+
     /// Hips over two planted feet. At ease he stands on one leg, lets the
     /// other hip drop and bends that knee. Neither leg is asked to stretch.
     pub(super) fn hips(&self, d: &Drive) -> Rigid {
@@ -299,7 +315,7 @@ impl Walk {
         let slack = easy * n.load(d.time - 0.17);
         let [turn, drop, bow] = d.sways();
         let turn = d.either(turn, (0.094 + 0.023 * d.run) * d.swing) + 0.050 * slack;
-        let tilt = d.either(drop, -0.040 * d.shift) - 0.095 * slack;
+        let tilt = d.either(drop * self.tips(), -0.040 * d.shift) - 0.095 * slack;
         let mut hips = Rigid::about(
             Vec3::Z * (0.876 + 0.696 * h),
             Quat::from_rotation_z(turn)
@@ -332,7 +348,7 @@ impl Walk {
     /// They hang plumb below the hips however those tilt.
     fn held(&self, j: &[Rigid; JOINTS], i: usize, arm: &Arm) -> impl Fn(Vec3) -> f32 {
         let h = self.stature;
-        let elbow = Vec3::new(0.220 * side(i), 0.016, 1.111 + 0.674 * h);
+        let elbow = self.elbow(i);
         let wrist = Vec3::new(0.246 * side(i), -0.041, 0.854 + 0.478 * h);
         let collar = j[CHEST].child(Vec3::Z * (1.362 + 0.92 * h), arm.collar);
         let upper = collar.child(self.shoulder(i), arm.upper);
@@ -405,7 +421,10 @@ impl Walk {
         // carries him.
         let [turn, drop, bow] = d.sways();
         let against = -(0.075 * d.step.min(0.95) * (1. - d.run) + 0.17 * d.run);
-        let [turned, tilted] = [against * d.wave(0.2) - turn, 0.028 * d.shift - drop];
+        let [turned, tilted] = [
+            against * d.wave(0.2) - turn,
+            0.028 * d.shift - drop * self.tips(),
+        ];
         let stoop = n.bias(STOOP, 0);
         j[WAIST] = j[PELVIS].child(
             Vec3::Z * (0.965 + 0.69 * h),

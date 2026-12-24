@@ -13,6 +13,8 @@ from .weave import Weave
 DYE = np.array([0.175, 0.067, 0.027])
 EDGE = np.array([0.087, 0.039, 0.018])
 TWINE = np.array([0.165, 0.104, 0.062])
+#: Black polish over the brown hide of a costly shoe.
+POLISH = np.array([0.36, 0.42, 0.60])
 N = 3
 
 
@@ -199,8 +201,10 @@ def lacing(p, sign, weave):
         yield weave.lace(line(tail, 1.35, DYE, False), tail, out, 1.35, 2.65)
 
 
-def make(folder, skin, under, sign, *, waxed=False):
-    pattern = last.cut(skin, under, sign, short=waxed)
+def make(folder, skin, under, sign, *, waxed=False, pointed=False):
+    """A pointed shoe is waxed too, and a servant cleans it."""
+    waxed = waxed or pointed
+    pattern = last.cut(skin, under, sign, short=waxed, point=last.POINT if pointed else 0.0)
     points = pattern.base
     piece = pattern.cloth[0]
     p = points[piece.nodes]
@@ -222,6 +226,8 @@ def make(folder, skin, under, sign, *, waxed=False):
         joins=(last.THROAT, last.JOIN),
     )
 
+    marks = wear.tended(wear.boot, 0.1, wear.LEATHER) if pointed else wear.boot
+
     def panels():
         yield from closure.panel(0, wrap(piece, points, piece.reverse), N)
         yield from closure.fixed(sole(refine_grid(p[:2], N)[0], piece.reverse))
@@ -238,11 +244,14 @@ def make(folder, skin, under, sign, *, waxed=False):
                 )
                 v[:, 8:11] *= 1.0 - lift[:, None] * [0.61, 0.49, 0.32]
                 v[:, 3] *= 1.0 - 0.08 * lift
-            wear.boot(v, waxed)
+            if pointed:
+                v[:, 8:11] *= POLISH
+                v[:, 3] *= 0.6
+            marks(v, waxed)
             yield layer, v, t
 
     slot = "boot-left" if sign > 0 else "boot-right"
-    name = ("waxed-" if waxed else "laced-") + slot
+    name = ("pointed-" if pointed else "waxed-" if waxed else "laced-") + slot
     item = write_item(folder, slot, name, layers())
     closure.write(folder / (name + ".cloth"), item["vertices"])
     leather.swatch(folder / "calfskin.maps")

@@ -37,10 +37,13 @@ TURNED = math.radians(104.0)  # how far the hand turns while it draws the hood b
 BESIDE = 16.0  # cloth further beside its nearest support does not rest on that
 THICKNESS = 2.3
 LINING = 64.0  # how far up the inside of the cape is made
+STUD = 8.0  # the buttons of a coat stand so far out of it
 NECK = 20.0  # the axis of the neck lies so far behind that of the body
 ROUND, STEP, DOWN = 32, 30.0, 480.0  # the net of the cote that carries the hood
 STILL = (0.0, 0.0, 0.0, 0.0)
 #: Length of the tail and the seed of the folds for each cloth.
+DAG, LEAF = 46.0, 52.0  # depth and width of the leaves along a dagged edge
+SEEDS = (11, 7, 5, 3)  # of the folds in a dagged hood, tried in turn
 KINDS = {"madder": (290.0, 3), "russet": (250.0, 5), "grey": (330.0, 7), "blue": (360.0, 11)}
 
 
@@ -390,8 +393,33 @@ def settle(c, under, seed=1):
         clear = tangle.free(drape.x, rest)
         apart.forget()
     if not clear and not tangle.free(drape.x):
-        raise ValueError("The hood passes through itself")
+        lifted(drape, whole, under, tangle)
+        now = drape.x.copy()
+        hang.run(drape, None, ground, STILL, [(0.05, STILL, 1.0, 12.0)], 1.0 / 360.0, 7, (46.0, 0.2))
+        if len(tangle.find(drape.x.astype(float))):
+            drape.x[:] = now
+    # A hood that slides down over an arm lies clear of itself as well.
+    if not drape.x[whole.grid("cape")[-1], 2].min() > under.top - 160.0:
+        raise ValueError("The hood has slipped off his neck")
     return whole, fine, drape
+
+
+def lifted(drape, layout, under, tangle):
+    """Lift the hood and its tail off a fold of the cape that has caught them.
+    They lie on the outside of it, so that way is always free."""
+    start = drape.x.copy()
+    top = np.setdiff1d(np.arange(layout.count()), layout.grid("cape"))
+    _, k = cKDTree(under.points).query(start[top])
+    for reach in (25.0, 35.0):
+        drape.x[:] = start
+        for _ in range(16):
+            caught = np.unique(tangle.find(drape.x.astype(float)))
+            if not len(caught):
+                return
+            away, _ = cKDTree(drape.x[caught]).query(drape.x[top])
+            drape.x[top] += 2.5 * np.exp(-((away / reach) ** 2))[:, None] * under.normals[k]
+            tangle.weld(drape.x)
+    raise ValueError("The hood passes through itself")
 
 
 def borders(layout):
@@ -447,22 +475,32 @@ def both(surface):
 class Side:
     """One piece of the hood, seen from outside, with its lining and hem."""
 
-    def __init__(self, surface, name, tint, seed):
+    def __init__(self, surface, name, tint, seed, lining=None, dagged=False):
         self.surface, self.name, self.tint, self.seed = surface, name, tint, seed
+        self.lining, self.dagged = lining, dagged and name == "cape"
         self.normal = surface.normal[name]
         half = 0.5 * THICKNESS * surface.pressed[name][..., None]
         self.outer = surface.point[name] + half * self.normal
         self.inner = surface.point[name] - half * self.normal
         self.grain = textile.grain(surface.flat[name], 1.0)
+        self.flat = surface.flat[name]
+        self.run = np.median(surface.edge[name]["bottom"], axis=1)
+        if self.dagged:
+            chart = leaves(surface.edge[name]["bottom"], self.flat)
+            self.run = np.interp(np.median(chart[..., 0], axis=1), np.arange(len(self.run)), self.run)
+            for field in ("normal", "outer", "inner", "grain", "flat"):
+                setattr(self, field, take(getattr(self, field), chart))
+            self.normal = unit(self.normal)
 
     def faces(self):
         p, n = studio(self.outer), studio(self.normal)
-        colour = cote.dye(p, n, self.surface.flat[self.name], np.broadcast_to(self.tint, p.shape))
+        colour = cote.dye(p, n, self.flat, np.broadcast_to(self.tint, p.shape))
         yield finish.surface(p, n, colour, False, self.grain)
         # The inside of the cape shows only near its hem.
-        run = np.median(self.surface.edge[self.name]["bottom"], axis=1)
-        rows = slice(int(np.searchsorted(run, LINING)) if self.name == "cape" else None)
-        yield finish.surface(studio(self.inner)[rows], -n[rows], 0.92 * colour[rows], True, self.grain[rows])
+        deep = LINING + (DAG if self.dagged else 0.0)
+        rows = slice(int(np.searchsorted(self.run, deep)) if self.name == "cape" else None)
+        inside = 0.92 * colour if self.lining is None else cote.dye(p, n, self.flat, np.broadcast_to(self.lining, p.shape))
+        yield finish.surface(studio(self.inner)[rows], -n[rows], inside[rows], True, self.grain[rows])
 
     def edge(self, side):
         """The cloth turned round its open edge."""
@@ -490,10 +528,31 @@ class Side:
         for (name, side), part in hems.items():
             if name == self.name:
                 yield from self.edge(side)
-                yield self.thread(side, TURN - 1.6, part)
+                if not self.dagged:
+                    yield self.thread(side, TURN - 1.6, part)
         for (name, side), part in seams.items():
             if name == self.name:
                 yield self.thread(side, FELL - 1.0, part)
+
+
+def leaves(depth, flat):
+    """Rows and columns of a grid that ends in a row of round leaves. Between
+    two of them the cloth is cut up in a narrow notch."""
+    rows, cols = depth.shape
+    fine = np.linspace(0.0, cols - 1.0, 3 * (cols - 1) + 1)
+    along = np.r_[0.0, np.cumsum(length(np.diff(flat[0], axis=0)))]
+    along = np.interp(fine, np.arange(cols), along)
+    count = round(along[-1] / LEAF)
+    away = np.abs(2.0 * ((along / along[-1] * count) % 1.0) - 1.0)
+    notch = DAG * (1.0 - (1.0 - np.minimum(away, 1.0) ** 2.6) ** (1.0 / 2.6))
+    chart = np.empty((rows, len(fine), 2))
+    chart[..., 1] = fine
+    share = np.linspace(0.0, 1.0, rows)
+    for j, (c, d) in enumerate(zip(fine, notch, strict=True)):
+        k = min(int(c), cols - 2)
+        run = depth[:, k] + (c - k) * (depth[:, k + 1] - depth[:, k])
+        chart[:, j, 0] = np.interp(d + share * (run[-1] - d), run, np.arange(rows))
+    return chart
 
 
 def tube(point, flat, tint, seed):
@@ -520,10 +579,14 @@ def ramp_round(t):
     return 1.0 - (1.0 - t) ** 2
 
 
-def net(motion):
+def net(motion, mantled=False):
     """Nodes of the cote at even angles round the neck and even heights, from
-    the edge of its neck down. Above that edge the highest ones repeat."""
+    the edge of its neck down. Above that edge the highest ones repeat.
+
+    A mantle on his left shoulder follows the chest. A hood that lies on it has
+    to do the same, and leaves the left sleeve alone."""
     x, y, z = (motion.points - [0.0, NECK, 0.0]).T
+    use = ~(motion.sleeve & (x > 0.0)) if mantled else np.ones(len(x), bool)
     angle, far = np.arctan2(x, -y), np.hypot(x, y)
     turns = np.linspace(-np.pi, np.pi, ROUND + 1)[:-1]
     levels = np.arange(z.max(), z.max() - DOWN, -STEP)
@@ -532,18 +595,18 @@ def net(motion):
         aside = np.abs(np.angle(np.exp(1j * (angle - a)))) * far
         for i in range(len(levels))[::-1]:
             off = np.hypot(aside, z - levels[i])
-            near = np.flatnonzero(off < 0.6 * STEP)
+            near = np.flatnonzero((off < 0.6 * STEP) & use)
             # The outermost cloth there, not the ribs behind a sleeve.
             result[i, j] = near[np.argmax(far[near] - off[near])] if len(near) else result[i + 1, j]
     return levels, np.column_stack((result, result[:, 0]))
 
 
-def riding(parts, motion):
+def riding(parts, motion, mantled=False):
     """Every point follows the net of the cote below it.
 
     The nearest place on the cote would jump from one side of the neck to the
     other, and the hood would tear there. Angle and height never jump."""
-    levels, nodes = net(motion)
+    levels, nodes = net(motion, mantled)
     for layer, v, t in parts:
         x, y, z = (v[:, :3] * 1000.0 - [0.0, NECK, 0.0]).T
         across = (np.arctan2(x, -y) / (2.0 * np.pi) + 0.5) * ROUND
@@ -556,6 +619,61 @@ def riding(parts, motion):
         yield layer, v, t
 
 
+def over(coat, mantle):
+    """What a hood lies on when a mantle covers part of the coat."""
+    p, n = coat
+    q, m = mantle
+    away, k = cKDTree(q).query(p)
+    up = np.einsum("ij,ij->i", q[k] - p, m[k])
+    beside = np.sqrt(np.maximum(away**2 - up**2, 0.0))
+    seen = (beside > 12.0) | (up < 0.0) | (np.einsum("ij,ij->i", n, m[k]) < 0.0)
+    return np.concatenate((p[seen], q)), np.concatenate((n[seen], m))
+
+
+def buttoned(coat, studs):
+    """The coat with a low ridge along its buttons, which carry the hood."""
+    p, n = coat
+    away, _ = cKDTree(studs).query(p)
+    return p + (STUD * np.exp(-((away / 17.0) ** 2)))[:, None] * n, n
+
+
+def noble(folder, over, skin, motion, h, tint, lining, swatch, mantled):
+    """A hood of fine wool with a lining of another colour and leaves cut along
+    the edge of its cape. It can lie over a mantle."""
+    under = Under(over, skin)
+    cut = Cut(hem=under.girth + ROOM)
+    for seed in SEEDS:
+        # The cape can catch in the folds behind it or slide off.
+        try:
+            surface, flat, tail, chart = hung(cut, under, seed)
+        except ValueError:
+            continue
+        break
+    else:
+        raise ValueError("The hood does not settle on his shoulders")
+
+    def parts():
+        for k, name in enumerate(flat):
+            yield from Side(surface, name, np.array(tint), 100 * seed + 10 * k, np.array(lining), True).draw()
+        yield from tube(tail, chart, np.array(tint), seed)
+
+    worn = marks.marked(parts(), marks.tended(marks.hood, 0.3), h)
+    item = write_item(folder, "hood", "dagged-hood", riding(worn, motion, mantled))
+    motion.write(folder / "dagged-hood.cloth", item["vertices"], cloth=WADMAL, slit=0.0, rides=True)
+    return dict(item, fabric="wool", swatch=swatch)
+
+
+def hung(cut, under, seed):
+    """The settled hood without its tail, the flat pieces, and the tail."""
+    layout, flat, drape = settle(cut, under, seed)
+    grids = drape.grids()
+    tail, chart = grids.pop("tail"), flat.pop("tail")
+    surface = Hung(replace(layout, long=0), flat, grids)
+    surface.raise_by(surface.even(relief(surface, seed)))
+    surface.ease(both, least=0.35)
+    return surface, flat, tail, chart
+
+
 def make(folder, over, skin, motion, h, cloth, swatch):
     """Hang a hood over a finished cote and bind it to the nodes of that.
 
@@ -563,12 +681,7 @@ def make(folder, over, skin, motion, h, cloth, swatch):
     the colour of the points, and the game has room for four cloths on a man."""
     long, seed = KINDS[cloth]
     under = Under(over, skin)
-    layout, flat, drape = settle(Cut(hem=under.girth + ROOM, tail=long), under, seed)
-    grids = drape.grids()
-    tail, chart = grids.pop("tail"), flat.pop("tail")
-    surface = Hung(replace(layout, long=0), flat, grids)
-    surface.raise_by(surface.even(relief(surface, seed)))
-    surface.ease(both, least=0.35)
+    surface, flat, tail, chart = hung(Cut(hem=under.girth + ROOM, tail=long), under, seed)
     tint = cote.CLOTHS[cloth]
 
     def parts():

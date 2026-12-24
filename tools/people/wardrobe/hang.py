@@ -13,7 +13,8 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.interpolate import CubicSpline
 from scipy.ndimage import gaussian_filter1d, maximum_filter, minimum_filter
-from scipy.spatial import cKDTree
+from rig.stance import aside
+from scipy.spatial import ConvexHull, cKDTree
 
 from . import cut as pattern
 from .cut import Layout
@@ -371,6 +372,29 @@ def tube(points, low, high, step=6.0, sectors=SECTORS, centre=(0.0, AXIS)):
     return gaussian_filter1d(radius, 1.3, axis=0, mode="nearest")
 
 
+def filled(radius):
+    """The same tube without hollows round it. Heavy wool goes straight across
+    from one thigh to the other and shows nothing of what lies between."""
+    a = np.arange(radius.shape[1]) / radius.shape[1] * 2 * np.pi
+    way = np.stack((np.cos(a), np.sin(a)), 1)
+    out = np.empty_like(radius)
+    for row, r in zip(out, radius, strict=True):
+        face = ConvexHull(way * r[:, None]).equations
+        ahead = face[:, :2] @ way.T
+        row[:] = np.where(ahead > 1e-9, -face[:, 2:] / np.maximum(ahead, 1e-9), np.inf).min(0)
+    return out
+
+
+def longer(radius, low, down, step=6.0):
+    """The same tube further down. A long skirt falls round both legs and not
+    between them."""
+    rows = int((low - down) / step)
+    wide = radius[:12].max(0)
+    share = ramp(np.arange(rows)[:, None], rows - 1.0, rows - 16.0)
+    legs = radius[0] + share * (wide - radius[0])
+    return np.concatenate((legs, radius)), low - rows * step
+
+
 def shell(radius, low, step=6.0, centre=(0.0, AXIS)):
     """Points and outward directions on a tube."""
     rows, sectors = radius.shape
@@ -395,10 +419,15 @@ def sparse(points, normals, cell):
 class Man:
     """The dressed body under a garment. He can lift his arms and bend them."""
 
-    def __init__(self, skin, normals, under, stature, spread, cell=7.0):
+    def __init__(self, skin, normals, under, stature, spread, cell=7.0, inset=(0.0, 0.0), calf=None):
         self.h = h = stature
         self.spread = spread
-        self.shoulder = np.array([204.0, 19.0, 1409.0 + 0.956 * h])
+        self.inset = inset
+        # The legs carry the cloth down to here.
+        self.calf = 208.0 + 0.2 * h if calf is None else calf
+        # A heel that lifts pushes a skirt to the ankles from farther down.
+        self.low = self.calf if calf is None else calf - 60.0
+        self.shoulder = np.array([204.0 - inset[0], 19.0, 1409.0 + 0.956 * h])
         self.wrist = 854.0 + 0.478 * h
         self.pit = 1150.0 + 0.75 * h
         w = self.arm(skin)
@@ -408,6 +437,9 @@ class Man:
         self.trunk = np.concatenate([skin[body], *under])
         self.radius = tube(self.trunk, 480.0, self.pit)
         rest, out = shell(self.radius, 480.0)
+        if calf is not None:
+            self.radius = filled(self.radius)
+            rest, out = shell(*longer(self.radius, 480.0, calf - 40.0))
         k = np.flatnonzero(upper)
         k = k[sparse(skin[k], normals[k], cell)]
         self.upper = len(k)
@@ -437,6 +469,7 @@ class Man:
     def arm(self, p):
         """How far a point belongs to the arm. Arm and ribs part below the pit."""
         x, z = np.abs(p[:, 0]), p[:, 2] - 0.7 * self.h
+        x = aside(x, z, self.inset)
         limit = np.interp(
             z,
             [800, 900, 960, 1000, 1080, 1120, 1160, 1195],

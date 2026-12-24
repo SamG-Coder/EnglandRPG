@@ -109,7 +109,7 @@ class Body:
         for side in (-1.0, 1.0):
             own = man.trunk[(man.trunk[:, 0] * side > 2.0) & (man.trunk[:, 2] < crotch + 30.0)]
             centre = (87.0 * side, -4.0)
-            low = 208.0 + 0.2 * h
+            low = man.low
             q, out = shell(tube(own, low, crotch, sectors=96, centre=centre), low, centre=centre)
             q, out = (a.reshape(-1, 96, 3) for a in (q, out))
             knee = int((400.0 + 0.4 * h - low) / 6.0)
@@ -160,26 +160,29 @@ class Body:
 class Motion:
     """Simulation grid of one hung surface."""
 
-    def __init__(self, surface, man, sag, gap, layout=LIVE):
+    def __init__(self, surface, man, sag, gap, layout=LIVE, body=None):
         self.layout = layout
-        self.cells = np.concatenate([quads(layout.grid(name)) for name in pattern.NAMES])
-        steps = {name: self._steps(surface.point[name].shape, name) for name in pattern.NAMES}
+        names = layout.names
+        self.cells = np.concatenate([quads(layout.grid(name)) for name in names])
+        steps = {name: self._steps(surface.point[name].shape, name) for name in names}
         self.steps = {name: tuple(s / 2 for s in step) for name, step in steps.items()}
 
         def gather(field):
-            parts = [field[name][:: steps[name][0], :: steps[name][1]] for name in pattern.NAMES]
+            parts = [field[name][:: steps[name][0], :: steps[name][1]] for name in names]
             return np.concatenate([p.reshape(-1, *p.shape[2:]) for p in parts])
 
         self.points = gather(surface.point)
         self.outward = gather(surface.normal)
         self.sag = gather(sag)
-        self.taut = np.concatenate([self._taut(surface, name, steps[name]) for name in pattern.NAMES])
+        self.taut = np.concatenate([self._taut(surface, name, steps[name]) for name in names])
         sleeve = np.zeros(layout.count(), bool)
-        for name in pattern.SLEEVES:
+        for name in set(names).intersection(pattern.SLEEVES):
             sleeve[layout.grid(name)] = True
         self.sleeve = sleeve
-        self.body = body = Body(man)
-        body.cover(self.points, self.outward, sleeve)
+        if body is None:
+            body = Body(man)
+            body.cover(self.points, self.outward, sleeve)
+        self.body = body
         self.near = np.zeros(layout.count(), np.int64)
         for part in (False, True):
             own = sleeve == part
@@ -300,7 +303,17 @@ class Motion:
         u, v = u[:, None], v[:, None]
         return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v
 
-    def write(self, path, count, *, cloth, slit, rides=False):
+    def neckline(self, slit):
+        """Rows of the opening at the neck, the nodes on both sides of it and
+        how far those may part. A garment of another cut has none."""
+        if not isinstance(self.layout, Layout):
+            return (), (), ()
+        low, top = self.layout.slit()
+        rows = np.arange(low + 1, top + 1)
+        sides = [self.layout.grid(name)[rows, k] for name, k in (("front-left", 0), ("front-right", -1))]
+        return rows, sides, slit * 0.001 * np.linspace(0.0, 1.0, top - low + 1)[1:] ** 0.8
+
+    def write(self, path, count, *, cloth, slit, rides=False, covers=0):
         maps = np.concatenate(self.maps)
         self.maps = []
         if len(maps) != count:
@@ -312,10 +325,7 @@ class Motion:
             raise ValueError("Invalid moving cloth")
         group, node = self.layout.sewn()
         body = self.body
-        low, top = self.layout.slit()
-        rows = np.arange(low + 1, top + 1)
-        sides = [self.layout.grid(name)[rows, k] for name, k in (("front-left", 0), ("front-right", -1))]
-        gap = slit * 0.001 * np.linspace(0.0, 1.0, top - low + 1)[1:] ** 0.8
+        rows, sides, gap = self.neckline(slit)
         with path.open("xb") as f:
             magic = b"WVE4" if rides else b"WVE3"
             f.write(struct.pack("<4sIII", magic, len(nodes), len(self.cells), len(maps)))
@@ -324,15 +334,16 @@ class Motion:
             maps.tofile(f)
             if rides:
                 return
-            shapes = [self.layout.shape(name) for name in pattern.NAMES]
+            shapes = [self.layout.shape(name) for name in self.layout.names]
             f.write(struct.pack("<4I", len(shapes), len(node), len(rows), len(body.points)))
-            f.write(struct.pack("<4f", cloth.mass, cloth.bend * 1e6, cloth.shear, 0.0))
+            f.write(struct.pack("<4f", cloth.mass, cloth.bend * 1e6, cloth.shear, covers))
             np.array(shapes, "<u2").tofile(f)
             order = np.argsort(group, kind="stable")
             np.column_stack((node[order], group[order])).astype("<u2").tofile(f)
             ties = np.zeros(len(rows), TIE)
-            ties["ends"] = np.column_stack(sides)
-            ties["most"] = gap
+            if len(rows):
+                ties["ends"] = np.column_stack(sides)
+                ties["most"] = gap
             ties.tofile(f)
             threads = np.zeros(len(nodes), THREAD)
             threads["place"] = self.support
