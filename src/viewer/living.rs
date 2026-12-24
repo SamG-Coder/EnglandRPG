@@ -71,6 +71,8 @@ const LIGHT: f32 = 0.2;
 /// Where the second man stands in York, beside the way through Monk Bar, and
 /// where he looks.
 const PORTER: [Vec2; 2] = [Vec2::new(-1.05, -6.76), Vec2::new(0.18, 0.98)];
+/// The same in the clearing of the colliers by the way.
+const COLLIER: [Vec2; 2] = [Vec2::new(-119.5, 138.), Vec2::new(-0.95, 0.31)];
 /// He gets up at this hour.
 const MORNING: f64 = 5.;
 /// Seconds until the game is saved again when that has not worked.
@@ -598,6 +600,7 @@ impl Living {
         let [at, look] = match self.systems.place {
             Place::Wharram => [work::SMITH, work::TO_THE_GATE],
             Place::York => PORTER,
+            Place::Way => COLLIER,
         };
         Truce {
             eye: floor.step(at.extend(0.), Vec3::ZERO),

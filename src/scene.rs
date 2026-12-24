@@ -309,6 +309,8 @@ fn read_geometry(
 #[derive(Clone, Copy, Default)]
 pub struct Stable<'a> {
     pub yard: Option<&'a Path>,
+    /// Land beyond the village that is added to it in the same way.
+    pub land: &'a [&'a Path],
     pub beasts: &'a [&'a Path],
 }
 
@@ -368,7 +370,7 @@ impl Scene {
         stable: Stable<'_>,
     ) -> Result<Self> {
         let bare = plants.is_none() && residents.is_empty() && objects.is_empty();
-        if bare && stable.yard.is_none() {
+        if bare && stable.yard.is_none() && stable.land.is_empty() {
             ensure!(neighbours.is_empty(), "neighbours need a resident");
             return match pages {
                 None => Self::load(path),
@@ -457,10 +459,10 @@ impl Scene {
         let materials = path.with_extension("maps");
         let words = (desc.maps.then(|| map_words(&materials))).transpose()?;
         let mut capacity = Capacity::planned(&desc, &path, words.unwrap_or(0))?;
-        let Stable { yard, beasts } = stable;
-        let yard = yard
+        let Stable { yard, land, beasts } = stable;
+        let mut annexes = (yard.iter().chain(land))
             .map(|file| annex::Annex::open(file, &path, &mut capacity))
-            .transpose()?;
+            .collect::<Result<Vec<_>>>()?;
         ensure!(residents.len() <= FIGHTERS, "too many residents");
         // Clothes come off where people live by the clock. Only that village
         // has small things of its own.
@@ -591,8 +593,8 @@ impl Scene {
             )?,
         }
         if let Some(mut site) = scene.site.take() {
-            if let Some(yard) = &yard {
-                yard.clear(&mut site)?;
+            for annex in &mut annexes {
+                annex.clear(&mut site)?;
             }
             // Other places have no pond.
             if change && site.place == crate::parish::Place::Wharram {
@@ -601,8 +603,10 @@ impl Scene {
                 site.pond = Some(pond.into());
             }
             site.place(&mut scene, &path)?;
-            if let Some(yard) = yard {
-                yard.append(&mut scene, &mut site)?;
+            for annex in annexes {
+                annex.append(&mut scene, &mut site)?;
+            }
+            if yard.is_some() {
                 for part in &mut scene.parts {
                     if LEAVES.contains(&part.name.as_str()) {
                         part.kind = Kind::Interactive;

@@ -27,6 +27,9 @@ pub struct Cast {
     /// The yard with the horses, which stands in the living village only.
     #[serde(default)]
     pub yard: Option<PathBuf>,
+    /// What else is added to the place, such as the lane that leads to York.
+    #[serde(default)]
+    pub land: Vec<PathBuf>,
 }
 
 impl Cast {
@@ -49,6 +52,9 @@ impl Cast {
             role.body = folder.join(&role.body);
         }
         it.yard = it.yard.map(|file| folder.join(file));
+        for file in &mut it.land {
+            *file = folder.join(&file);
+        }
         let mut names: Vec<_> = it.men.iter().map(|m| &m.who).collect();
         names.sort_unstable();
         names.dedup();

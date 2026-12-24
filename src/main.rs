@@ -1024,6 +1024,8 @@ fn read_scene(o: &Options) -> Result<Scene> {
     }
     let beasts = o.cast.iter().flat_map(|cast| &cast.beasts);
     let beasts: Vec<_> = beasts.map(|it| it.body.as_path()).collect();
+    let land = o.cast.iter().flat_map(|cast| &cast.land);
+    let land: Vec<_> = land.map(PathBuf::as_path).collect();
     let mut scene = Scene::load_with_stable(
         &o.path,
         o.mesh_stream.as_deref(),
@@ -1037,6 +1039,7 @@ fn read_scene(o: &Options) -> Result<Scene> {
         &(o.cast.as_ref()).map_or(Ok(vec![]), |_| scene::objects::list())?,
         scene::Stable {
             yard: o.cast.as_ref().and_then(|cast| cast.yard.as_deref()),
+            land: &land,
             beasts: &beasts,
         },
     )?;

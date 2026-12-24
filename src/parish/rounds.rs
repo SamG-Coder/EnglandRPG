@@ -295,9 +295,16 @@ impl Rounds {
             )
             .expect("the daily rounds of York")
         });
+        // Nobody lives there.
+        static WAY: LazyLock<Rounds> = LazyLock::new(|| {
+            let places = r#"{"about":"","lanes":[],"places":[]}"#;
+            let rounds = r#"{"about":"","days":[],"rounds":[]}"#;
+            Rounds::of(places, rounds).expect("a road without people")
+        });
         match place {
             place::Place::Wharram => Self::all(),
             place::Place::York => &YORK,
+            place::Place::Way => &WAY,
         }
     }
 
