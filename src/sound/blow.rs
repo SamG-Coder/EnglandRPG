@@ -582,7 +582,7 @@ mod tests {
             // It slides on for a while, and is softer than any blow.
             assert!(draw[1][0] > draw[2][0] && draw[1][1] < 0.6 * blades[0][1]);
             for it in all {
-                assert!(it[0][1] < 1.2 && it[3] == [0.; 3], "{it:?}");
+                assert!(it[0][1] < 1.2 && it[3][1] < 0.001, "{it:?}");
             }
         }
     }

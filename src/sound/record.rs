@@ -17,7 +17,10 @@ pub struct Tape {
 
 impl Tape {
     pub fn new(hz: u32) -> Result<Self> {
-        ensure!(RATE.is_multiple_of(hz), "no even sound at {hz} pictures a second");
+        ensure!(
+            RATE.is_multiple_of(hz),
+            "no even sound at {hz} pictures a second"
+        );
         Ok(Self {
             mixer: Mixer::new(RATE)?,
             sound: vec![],
