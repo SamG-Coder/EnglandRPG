@@ -95,6 +95,9 @@ def fit(folder, items):
         # A coif or a hat is stiff and has its own list, see headwear.py.
         if not item.get("fabric") or item.get("covers"):
             continue
+        # A wimple lies still over the neck, where no hair grows.
+        if item["slot"] == "wimple":
+            continue
         surface = shell(folder, item["asset"])
         spans = []
         for first, end, _, points in runs:

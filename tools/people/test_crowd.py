@@ -62,6 +62,15 @@ class Many(unittest.TestCase):
         long, short = (np.linalg.norm(k[27, :3] - k[15, :3]) for k in (v, cut_))
         self.assertAlmostEqual(short / long, 0.42, places=3)
 
+    def test_no_hair_is_brighter_than_white_however_dark_its_neighbours_are(self):
+        dark = [strand((x, 0.05, 1.70), (x, 0.09, 1.66), (0.1, 0.05, 0.02), 15 * k) for k, x in enumerate((0.0, 0.01, 0.02))]
+        grey = strand((0.03, 0.05, 1.70), (0.03, 0.09, 1.66), (0.5, 0.48, 0.45), 45)
+        v, t = (np.concatenate(k) for k in zip(*dark, grey, strict=True))
+        old = crowd.Person("old", "old", "commoner", (), "", {}, "white")
+        turned, _ = crowd.groomed(v, t, 0, old, 0.0)
+        self.assertLessEqual(turned[:, 8:11].max(), 1.0)
+        self.assertGreater(turned[:, 8:11].min(), 0.3)
+
     def test_each_person_is_known_by_one_name_and_differs_from_his_double(self):
         names = [p.name for p in crowd.PEOPLE]
         self.assertEqual(len(names), len(set(names)))

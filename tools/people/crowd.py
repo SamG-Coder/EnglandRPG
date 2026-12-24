@@ -134,7 +134,8 @@ def groomed(v, t, faces, person, stature):
         share = (colour / np.maximum(middle, 1e-4)).mean(1, keepdims=True).clip(0.35, 2.2)
         turned = np.where(grey[:, None] & (new.max() < 0.45), colour, share * new)
         v = v.copy()
-        v[own, 8:11] = turned
+        # No hair throws back more light than falls on it.
+        v[own, 8:11] = np.minimum(turned, 1.0)
     ids, t = np.unique(np.concatenate((skin, hair)), return_inverse=True)
     return v[ids], t.reshape(-1, 3)
 
