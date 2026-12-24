@@ -185,7 +185,7 @@ python tools/city/build.py out/york out/holding/village
 .\out\EnglandRPG.exe --york --live out/people/york.json
 ~~~
 
-The cast is a file as above, with two men at least and without `yard` and `beasts`. The second stands in the gate. The player walks, fights, waits, sleeps, eats and changes his clothes there as in the village. Trades, neighbours and the law are not there yet, and no house can be entered. The [page on York](history/york.md) says what is known of these streets and what is ours, and [another](engineering/york.md) how they are made.
+The cast is a file as above, with two men at least and without `yard` and `beasts`. The second stands in the gate. The player walks, fights, waits, eats and changes his clothes there as in the village. Trades, neighbours and the law are not there yet. No house can be entered, so there is no bed, no seat and no hearth to light a torch at. The [page on York](history/york.md) says what is known of these streets and what is ours, and [another](engineering/york.md) how they are made.
 
 ### Graphics
 

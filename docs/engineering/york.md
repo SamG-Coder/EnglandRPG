@@ -33,7 +33,7 @@ Houses that he can stand before are all different and lie in the scene once. The
 
 `site.place` in the scene names the place, and `place` in the saved state says where he is ([place.rs](../../src/parish/place.rs)). Without either it is Wharram. When a scene of another place opens, what lies about in the old one is laid aside until he comes back, and he begins where the scene begins.
 
-Systems that know places in the village rest in York: the people with their days, trades, service, law, horses, herbs, labour, wood, the watch and punishments. Fights, hours, weather, sleep and waiting, clothes, the torch, food, his pack and things on the ground work as they do at home (`ANYWHERE` in [living.rs](../../src/viewer/living.rs)). Whoever writes people for the city begins there.
+Systems that know places in the village rest in York: the people with their days, trades, service, law, horses, herbs, labour, wood, the watch and punishments. Fights, hours, weather, waiting, clothes, the torch, food, his pack and things on the ground work as they do at home, though there is no bed, seat or hearth yet (`ANYWHERE` in [living.rs](../../src/viewer/living.rs)). Whoever writes people for the city begins there.
 
 ## What closes the streets
 
@@ -44,3 +44,15 @@ Two names matter to the program. The ground has to be called `Ground |` and some
 ## Room for people
 
 The largest free field of the market is 25 by 28 m, with its corners at (-222.4, -357.7), (-205.4, -338.8), (-226.2, -320.1) and (-243.2, -339.0). The cross stands just outside its western side.
+
+## What it costs
+
+Measured on 25 December 2026 on an RTX 5080 at 2560 x 1440, with two full men and DLSS 5, the middle of three rounds of 120 pictures. Other programs waited for the card but not for the processor.
+
+| Where he stands | Card | Processor |
+| --- | --- | --- |
+| On the road before the bar | 20.0 ms | 5.2 ms |
+| In Goodramgate | 24.2 ms | 5.1 ms |
+| In the market | 22.2 ms | 5.2 ms |
+
+The scene has 10.9 million triangles, and 333 million with every copy counted. It takes 1.4 GiB on the card as a still picture without people, where the village takes 3.1 GiB, and 4.5 GiB in play with two men and DLSS 5. Loading needs 8.5 GiB of main memory.
