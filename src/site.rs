@@ -34,6 +34,9 @@ const INSTANCE_LIMIT: usize = 524_288;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Site {
+    /// Which of the places in a saved game this is.
+    #[serde(default)]
+    pub place: crate::parish::Place,
     pub lower: [f32; 2],
     pub pitch: f32,
     pub shape: [usize; 2],
@@ -505,6 +508,7 @@ mod tests {
     #[test]
     fn reject_invalid_plant_and_ragged_ground() {
         let mut s = Site {
+            place: Default::default(),
             lower: [-7.0, -3.0],
             pitch: 0.25,
             shape: [3, 2],

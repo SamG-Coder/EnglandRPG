@@ -59,6 +59,7 @@ use std::{
 
 const HELP: &str = "EnglandRPG | Wharram Percy
 englandrpg --village [viewer options]  (walk West Row)
+englandrpg --york --live FILE [viewer options]  (from Monk Bar to the Thursday Market)
 englandrpg --showroom --resident FILE --opponent FILE [viewer options]
 englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandrpg <scene.json | V01.treegen> [--view | --output STEM | --sequence DIR]
   --camera EYE_X,Y,Z AIM_X,Y,Z HFOV [--grounded]  --elder V01.treegen --leaf-normals authored|surface
@@ -842,7 +843,11 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
 }
 // A prepared build can be double-clicked from any working directory.
 fn village_args(dir: &std::path::Path) -> Vec<String> {
-    let site = dir.join("holding/village.json");
+    site_args(&dir.join("holding/village.json"))
+}
+
+/// How a prepared place is shown, if it is there.
+fn site_args(site: &std::path::Path) -> Vec<String> {
     if !site.is_file() || !site.with_extension("bin").is_file() {
         return Vec::new();
     }
@@ -1068,11 +1073,14 @@ fn play(mut args: Vec<String>) -> Result<()> {
     } else if args.is_empty()
         || args
             .first()
-            .is_some_and(|a| a == "--play" || a == "--village")
+            .is_some_and(|a| a == "--play" || a == "--village" || a == "--york")
     {
         let exe = env::current_exe()?;
         let dir = exe.parent().context("missing executable folder")?;
         let mut play = village_args(dir);
+        if args.first().is_some_and(|a| a == "--york") {
+            play = site_args(&dir.join("york/york.json"));
+        }
         if args.first().is_some_and(|a| a == "--play") || (args.is_empty() && play.is_empty()) {
             play = launch_args(dir);
         }
