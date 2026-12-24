@@ -609,8 +609,14 @@ def net(motion, mantled=False):
         for i in range(len(levels))[::-1]:
             off = np.hypot(aside, z - levels[i])
             near = np.flatnonzero((off < 0.6 * STEP) & use)
-            # The outermost cloth there, not the ribs behind a sleeve.
-            result[i, j] = near[np.argmax(far[near] - off[near])] if len(near) else result[i + 1, j]
+            if len(near):
+                # The outermost cloth there, not the ribs behind a sleeve.
+                result[i, j] = near[np.argmax(far[near] - off[near])]
+            elif i + 1 < len(levels):
+                result[i, j] = result[i + 1, j]
+            else:
+                # Below a thin man's arm the cloth can be farther away.
+                result[i, j] = np.argmin(np.where(use, off, np.inf))
     return levels, np.column_stack((result, result[:, 0]))
 
 
