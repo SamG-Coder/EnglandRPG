@@ -4,7 +4,7 @@
 //! horse is one of the things as well, so he can be bought, owed for and
 //! stolen like any other.
 use super::{
-    At, Basis, Calling, Debt, Deed, HIM, Kinds, Moment, Parish, Sort, Thing, What,
+    At, Basis, Calling, Debt, Deed, HIM, Kinds, Moment, Parish, Place as Where, Sort, Thing, What,
     yard::{Place, is_yard},
 };
 use glam::{Vec2, Vec3};
@@ -12,8 +12,9 @@ use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 
 /// Hours after which whoever looks after a horse has found him and brought him
-/// home. C
+/// home, from the village and from another place. C
 const FOUND: f64 = 3.;
+const SENT: f64 = 72.;
 /// Metres from his place at which he is no longer where he belongs.
 const PLACE: f32 = 9.;
 
@@ -73,6 +74,8 @@ pub struct Left {
     /// The middle between his hooves, and where he looks.
     pub at: [f32; 2],
     pub faces: [f32; 2],
+    #[serde(default)]
+    pub place: Where,
     pub since: Moment,
     /// What his rope is tied to.
     #[serde(default)]
@@ -89,6 +92,15 @@ pub struct Left {
 pub struct Stands {
     pub place: Place,
     pub wears: &'static [String],
+    /// Nobody has tied him or put him behind a gate, and the end of his rope
+    /// hangs down.
+    pub loose: bool,
+}
+
+impl Left {
+    fn is_in_yard(&self) -> bool {
+        self.place == Where::Wharram && is_yard(self.at.into())
+    }
 }
 
 impl Horse {
@@ -120,6 +132,7 @@ impl Horse {
         Stands {
             place: Place::of(at).expect("a place in assets/life/yard.json"),
             wears,
+            loose: false,
         }
     }
 }
@@ -133,19 +146,31 @@ impl Deed {
 }
 
 impl Parish {
-    /// Where a horse stands, if nobody has him by the rope.
-    pub fn stands(&self, horse: &'static Horse) -> Stands {
-        match self.left.get(&horse.id) {
-            Some(left) => Stands {
+    /// Where a horse stands, if nobody has him by the rope. Nowhere here, if he
+    /// is in another place.
+    pub fn stands(&self, horse: &'static Horse) -> Option<Stands> {
+        let left = self.left.get(&horse.id);
+        if left.map_or(Where::Wharram, |it| it.place) != self.place {
+            return None;
+        }
+        Some(left.map_or_else(
+            || horse.home(self.now),
+            |left| Stands {
                 place: Place {
                     at: left.at.into(),
                     faces: left.faces.into(),
                     tie: left.tie.map(Into::into),
                 },
                 wears: horse.wears(left.saddled),
+                loose: left.tie.is_none() && !left.is_in_yard(),
             },
-            None => horse.home(self.now),
-        }
+        ))
+    }
+
+    /// Whether the horse with this name is in that place, by himself or with
+    /// him.
+    pub fn is_there(&self, id: &str, place: Where) -> bool {
+        self.left.get(id).map_or(Where::Wharram, |it| it.place) == place
     }
 
     pub fn owns(&self, horse: &Horse) -> bool {
@@ -156,7 +181,7 @@ impl Parish {
     pub fn whereabouts(&self, horse: &'static Horse) -> &'static str {
         if self.rope.as_ref() == Some(&horse.id) {
             "with you"
-        } else if is_yard(self.stands(horse).place.at) {
+        } else if self.left.get(&horse.id).is_none_or(Left::is_in_yard) {
             "at le Stable"
         } else {
             "where you left it"
@@ -175,10 +200,10 @@ impl Parish {
     }
 
     /// He has led off a horse that is not his, from this place. Returns the
-    /// deed, if it is one.
+    /// deed, if it is one. In York only he himself can have brought it.
     pub fn leads_off(&mut self, horse: &Horse, from: Vec3) -> Option<usize> {
         let to = self.owner(horse).to_owned();
-        let theirs = !self.may_lead(horse);
+        let theirs = self.is_in_village() && !self.may_lead(horse);
         theirs.then(|| self.did(What::Took, Some(&to), Some(&horse.id), from))
     }
 
@@ -193,6 +218,7 @@ impl Parish {
         let left = Left {
             at: at.into(),
             faces: faces.into(),
+            place: self.place,
             since: self.now,
             tie: tie.map(Into::into),
             saddled,
@@ -206,8 +232,10 @@ impl Parish {
     /// where he has left him.
     pub fn is_fetched(&self, horse: &Horse) -> bool {
         let found = |left: &Left| {
-            let late = self.now.since(left.since) > 3600. * FOUND;
-            left.fetched || is_yard(left.at.into()) || late && !self.owns(horse)
+            let village = left.place == Where::Wharram;
+            let after = if village { FOUND } else { SENT };
+            let late = self.now.since(left.since) > 3600. * after;
+            left.fetched || left.is_in_yard() || late && !self.owns(horse)
         };
         self.left.get(&horse.id).is_some_and(found)
     }
@@ -241,8 +269,13 @@ impl Parish {
     pub(super) fn strays(&self, deed: &Deed) -> Option<Option<Vec2>> {
         let horse = deed.horse()?;
         let left = self.left.get(&horse.id).filter(|it| !it.fetched);
-        let far = |at: &Vec2| at.distance(Vec3::from(deed.at).truncate()) > PLACE;
-        Some(left.map(|it| Vec2::from(it.at)).filter(far))
+        // Whoever looks for one that is in another place begins where he was
+        // taken.
+        let from = Vec3::from(deed.at).truncate();
+        let away = |it: &Left| it.place != Where::Wharram;
+        let there = |it: &Left| if away(it) { from } else { it.at.into() };
+        let far = |it: &&Left| away(it) || there(it).distance(from) > PLACE;
+        Some(left.filter(far).map(there))
     }
 
     /// He lets go of the rope, and the owner takes his horse home.
@@ -293,14 +326,14 @@ mod tests {
             let mut all = vec![];
             for horse in HORSES.iter() {
                 assert!(kinds.get(&horse.id).is_some_and(|k| k.sort == Sort::Horse));
-                let there = it.stands(horse).place.at;
+                let there = it.stands(horse).unwrap().place.at;
                 let near = |other: &Vec2| other.distance(there) < 1.;
                 assert!(!all.iter().any(near), "{} at {}", horse.id, it.now.hour());
                 all.push(there);
             }
         }
         // By night all of them are under the roof.
-        let night = |horse: &'static Horse| it.stands(horse).place.tie.is_some();
+        let night = |horse: &'static Horse| it.stands(horse).unwrap().place.tie.is_some();
         assert!(HORSES.iter().all(night));
     }
 
@@ -308,7 +341,7 @@ mod tests {
     fn a_horse_that_is_led_off_is_missed_and_comes_home() {
         let (mut it, kinds) = parish(5, 9.);
         let grey = Horse::of("grey").unwrap();
-        let from = it.stands(grey).place.at;
+        let from = it.stands(grey).unwrap().place.at;
         assert!(!it.may_lead(grey) && !it.owns(grey));
         it.rope = Some("grey".into());
         let deed = it.leads_off(grey, from.extend(-7.)).unwrap();
@@ -318,7 +351,7 @@ mod tests {
         let lane = Vec2::new(-1., 10.);
         it.rope = None;
         it.leaves(grey, [lane, Vec2::Y], None, false);
-        assert_eq!(it.stands(grey).place.at, lane);
+        assert_eq!(it.stands(grey).unwrap().place.at, lane);
         assert!(it.loot(deed).is_none() && !it.is_back(deed) && !it.is_fetched(grey));
         assert_eq!(it.stray(deed).map(Vec3::truncate), Some(lane));
         it.check(&kinds).unwrap();
@@ -336,6 +369,28 @@ mod tests {
         it.left.insert("mule".into(), it.left["grey"].clone());
         assert!(it.check(&kinds).is_err());
         assert!(Wants::Back != Wants::Come);
+    }
+
+    #[test]
+    fn a_horse_that_somebody_leaves_in_york_is_sent_home_after_days() {
+        let (mut it, _) = parish(5, 9.);
+        let grey = Horse::of("grey").unwrap();
+        it.arrives(Where::York);
+        it.leaves(grey, [Vec2::new(20., 35.), Vec2::Y], None, true);
+        assert!(it.leads_off(grey, Vec3::ZERO).is_none());
+        let saved = serde_json::to_value(&it.left["grey"]).unwrap();
+        assert_eq!(saved["place"], "york");
+        // A game from before there was a York says nothing of a place.
+        let mut old = saved;
+        old.as_object_mut().unwrap().remove("place");
+        let old: Left = serde_json::from_value(old).unwrap();
+        assert_eq!(old.place, Where::Wharram);
+        it.arrives(Where::Wharram);
+        assert!(it.stands(grey).is_none() && !it.is_fetched(grey));
+        it.now = it.now.after(10. * 3600.);
+        assert!(!it.is_fetched(grey));
+        it.now = it.now.after(SENT * 3600.);
+        assert!(it.is_fetched(grey));
     }
 
     #[test]
