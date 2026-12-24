@@ -11,6 +11,7 @@ docs/engineering/people/women.md.
 import sys
 
 import crowd
+import woman
 from crowd import Person
 
 #: What each light woman was fitted with. The second dress of a body is made
@@ -39,10 +40,13 @@ STALL = (
 )
 
 
-def her(name, body, rank, can, age, note, dye="", hair="", **more):
+def her(name, body, rank, can, age, note, dye="", hair="", skin="", **more):
+    """One woman. She is fair whatever her rank, for women work at home. Only
+    those of the market and the country are weathered, and nobody is tanned."""
+    skin = skin or woman.WOMEN[body.split("-")[0]].tone
     wool = next(k.split("-")[0] for k in FITTED[body] if k.endswith("-kirtle"))
     dyes = {"cote": (wool, dye)} if dye else {}
-    return Person(name, body, rank, can, note, age, dyes, hair, face=body.split("-")[0], woman=True, **more)
+    return Person(name, body, rank, can, note, age, dyes, hair, face=body.split("-")[0], skin=skin, woman=True, **more)
 
 
 PEOPLE = (
@@ -84,7 +88,7 @@ PEOPLE = (
     her(
         "innkeeper", "matron-wimple", "craftsman", (*HOUSE, "clothier"), 47,
         "Stout, in a madder kirtle with a leather girdle, a wimple below her chin and a veil over it",
-        hair="brown",
+        hair="brown", skin="pale",
     ),
     her(
         "poulterer", "matron", "commoner", STALL, 55,
@@ -99,6 +103,7 @@ PEOPLE = (
     her(
         "herb-seller", "widow-apron", "commoner", ("widow", "countrywoman", "basket maker", "gardener", "hawker"), 61,
         "Lean, in a russet kirtle with a linen apron and a kerchief over grey hair",
+        skin="weathered",
     ),
     her(
         "old-widow", "widow", "commoner", ("widow", "basket maker"), 70,

@@ -172,6 +172,13 @@ class York(unittest.TestCase):
                 worn = f"{next(iter(p.dyes.values()))[0]}-kirtle" if p.dyes else ""
                 self.assertTrue(not worn or worn in townswomen.FITTED[p.body])
 
+    def test_no_woman_is_tanned_whatever_her_rank(self):
+        for p in townswomen.PEOPLE:
+            with self.subTest(p.name):
+                self.assertIn(p.skin, ("pale", "weathered"))
+                if p.skin == "weathered":
+                    self.assertTrue({"hawker", "countrywoman"}.intersection(p.can))
+
     def test_one_woman_of_each_body_has_her_own_face_and_the_heads_are_dressed_in_several_ways(self):
         for body in ("maid", "wife", "matron", "widow"):
             self.assertEqual(sum(p.own for p in townswomen.PEOPLE if p.face == body), 1)
