@@ -55,6 +55,13 @@ struct Body {
     part: f32,
     feet: Option<[Foot; 2]>,
     gait: Pace,
+    /// He keeps an opponent before him, and how far the rest of his body has
+    /// taken that up. His feet stand on guard only while he stands. He walks
+    /// and runs as he always does.
+    fights: bool,
+    ready: f32,
+    /// Above this speed, in m/s, his feet leave the guard and walk.
+    sets_off: f32,
     vital: Vital,
     height: f32,
     /// The height without the rise and fall of his stride, and how fast it
@@ -88,6 +95,14 @@ const STOPS: f32 = 5.;
 /// So many seconds before a boot comes down he begins to let himself down for
 /// it.
 const SETTLES: f32 = 0.24;
+
+/// Faster than this, in m/s, his feet leave the guard and walk, and at half of
+/// it they take it up again. Whoever measures his distance to somebody goes
+/// with small steps until he is faster than the second.
+const SETS_OFF: f32 = 0.30;
+const CAREFUL: f32 = 1.1;
+/// How fast his feet change from the guard to a stride, per second.
+const STRIDES: f32 = 6.;
 
 /// How far his hips can face away from where he goes this fast. He walks
 /// backwards as fast as he steps in a fight. At a run his legs take him
@@ -126,6 +141,9 @@ impl Locomotion {
                 part: 0.,
                 feet: None,
                 gait: Pace::default(),
+                fights: false,
+                ready: 0.,
+                sets_off: SETS_OFF,
                 vital: Vital::default(),
                 height: 0.,
                 level: 0.,
@@ -157,7 +175,7 @@ impl Locomotion {
 
     /// He keeps no side to the front, but turns to wherever he goes.
     pub(crate) fn is_free(&self) -> bool {
-        !self.body.gait.guard && self.body.bearing.is_none()
+        !self.body.fights && self.body.bearing.is_none()
     }
 
     /// Somebody who stands about. He takes his time to turn round.
@@ -252,9 +270,14 @@ impl Locomotion {
     pub(crate) fn face(&mut self, direction: Vec2) {
         if direction.length_squared() > 1e-6 {
             self.body.bearing = Some(bearing(direction));
-            self.body.gait.guard = true;
+            self.body.fights = true;
             self.body.gait.laden = true;
         }
+    }
+
+    /// He keeps his feet on guard for small steps to and fro.
+    pub(crate) fn careful(&mut self) {
+        self.body.sets_off = CAREFUL;
     }
 
     /// Which foot goes first in that stance: the left one behind his fists,
@@ -279,7 +302,7 @@ impl Locomotion {
     /// Keep this side to the front, whichever way he goes, or none.
     pub(crate) fn front(&mut self, direction: Option<Vec2>) {
         self.body.bearing = direction.filter(|d| d.length_squared() > 1e-6).map(bearing);
-        self.body.gait.guard = false;
+        self.body.fights = false;
     }
 }
 
@@ -289,8 +312,10 @@ impl Body {
         let n = Nature::of(rig);
         self.gait.nature = n;
         self.gait.splay = [0, 1].map(|i| n.splay(i));
-        self.gait.alert = f32::from(u8::from(self.gait.guard));
-        self.vital = if self.gait.guard {
+        self.gait.guard = self.fights;
+        self.gait.alert = f32::from(u8::from(self.fights));
+        self.ready = self.gait.alert;
+        self.vital = if self.fights {
             Vital::default()
         } else {
             Vital::standing()
@@ -322,13 +347,18 @@ impl Body {
         let heading = [self.yaw, wrap(self.yaw - before)];
         let feet = self.feet.as_mut().unwrap();
         let g = &mut self.gait;
-        let way = if g.guard { 3.6 } else { -2.4 };
+        let stands = velocity.length() < self.sets_off * if g.guard { 1. } else { 0.5 };
+        g.guard = self.fights && stands;
+        g.faces = self.fights;
+        let way = if g.guard { 3.6 } else { -STRIDES };
         g.alert = (g.alert + way * dt).clamp(0., 1.);
+        let way = if self.fights { 3.6 } else { -2.4 };
+        self.ready = (self.ready + way * dt).clamp(0., 1.);
         let impact = g.advance(feet, centre.truncate(), heading, velocity, dt, ground);
         // He starts out in the fitted stance and comes to rest in his own.
         g.stagger += (Nature::of(rig).stagger() - g.stagger) * gain(dt, 3. * g.amount);
         let work = g.amount * (0.10 + 0.86 * g.run);
-        let idle = !g.guard && g.settled(feet);
+        let idle = !self.fights && g.settled(feet);
         // Breathing takes much longer to calm down than to build up.
         self.vital.advance(work, idle, [13., 38.], dt);
         self.balance(rig, dt);
@@ -346,7 +376,7 @@ impl Body {
     fn steer(&mut self, velocity: Vec2, dt: f32) {
         // He throws himself round on guard. Otherwise his weight has to come
         // along.
-        let free = !self.gait.guard;
+        let free = !self.fights;
         let most = if free { 45. * dt } else { f32::INFINITY };
         let moves = velocity.length_squared() >= 0.0001;
         // Where his weight still takes him with speed he cannot face away.
@@ -452,7 +482,7 @@ impl Body {
             thrust: Vec2::from_angle(-self.yaw).rotate(g.thrust),
             steering: self.steering(),
             vital: self.vital,
-            guard: g.wary(),
+            guard: ramp(0., 1., self.ready),
         }
     }
 

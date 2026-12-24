@@ -331,6 +331,7 @@ impl Opponent {
         self.gait.calm(calm);
         if guards {
             self.gait.lead(rival.bare);
+            self.gait.careful();
             self.gait.face(dir);
         } else if self.ready {
             self.gait.regard(Some(dir));

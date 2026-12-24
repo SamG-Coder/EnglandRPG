@@ -30,6 +30,23 @@ layout(push_constant) uniform Dispatch {
     uint bare;
 } part;
 
+// Between two joints the skin goes round on an arc. In the pit of a raised arm
+// that would hang out like a sail. There it goes straight across instead.
+vec3 sinks(uint joint,uint share,vec3 rest,vec3 p,uint how){
+    if(how==0u)return p;
+    vec2 ab=unpackUnorm2x16(share);
+    vec3 w=vec3(ab,max(1.-ab.x-ab.y,0.));
+    vec3 straight=vec3(0.);
+    for(uint k=0u;k<3u;++k){
+        if(w[k]==0.)continue;
+        vec4 q;
+        vec3 at;
+        blend((joint>>(8u*k))&255u,65535u,q,at);
+        straight+=w[k]*(at+rotate(q,rest));
+    }
+    return mix(p,straight,float(how)/255.);
+}
+
 // Where a corner of his bare skin was fitted, and where it is in this pose.
 vec3 bareCorner(uint i,out vec3 rest){
     uint at=5u*(part.first+i),own=part.bare-1u+4u*i;
@@ -37,14 +54,14 @@ vec3 bareCorner(uint i,out vec3 rest){
     vec3 p;
     rest=restPlace(source[at],source[at+1u]);
     blend(ways[own],ways[own+1u],q,p);
-    return p+rotate(q,rest);
+    return sinks(ways[own],ways[own+1u],rest,p+rotate(q,rest),ways[own+3u]>>24u);
 }
 
 // His joints turn the normal, but where the skin stretches or shears it leans
 // another way. The two corners beside it tell how the skin lies there now.
 vec3 leans(vec3 n,vec3 turned,vec3 rest,vec3 p,uint a,uint b){
     vec3 u,v;
-    vec3 alongA=bareCorner(a&0xffffffu,u)-p,alongB=bareCorner(b,v)-p;
+    vec3 alongA=bareCorner(a&0xffffffu,u)-p,alongB=bareCorner(b&0xffffffu,v)-p;
     u-=rest;
     v-=rest;
     float x=dot(n,u),y=dot(n,v);
@@ -80,7 +97,7 @@ void main(){
     if(!fitted){
         vec4 q;
         blend(joint,share,q,p);
-        p+=rotate(q,rest);
+        p=sinks(joint,share,rest,p+rotate(q,rest),beside.y>>24u);
         vec3 turned=rotate(q,n);
         n=beside.x>>24u!=0u?leans(n,turned,rest,p,beside.x,beside.y):turned;
     }

@@ -21,9 +21,19 @@ const HIGH: f32 = 1.49;
 const ELBOW: f32 = 1.111;
 /// The skin has left the trunk so far down his arm, and the arm so far down
 /// his side, from the pit of the arm.
-const PIT: [f32; 2] = [0.11, 0.05];
+const PIT: [f32; 2] = [0.03, 0.06];
 /// The same over his shoulder, from the middle of him.
 const ACROSS: [f32; 2] = [0.139, 0.235];
+/// At the front his arm begins sooner, or a raised one would take his breast
+/// along. From the one depth to the other it goes over into that.
+const FRONT: [f32; 2] = [0.150, 0.205];
+const REAR: [f32; 2] = [-0.02, 0.04];
+/// From the first height above his shoulder joint down to the second the skin
+/// goes over into going straight from the arm to the trunk. On an arc it would
+/// hang out of the pit of a raised arm like a sail.
+const SINKS: [f32; 2] = [0.01, -0.05];
+/// So often each point looks at its neighbours, until all of them agree.
+const STEPS: usize = 800;
 /// Above these the shoulder is all arm no more, and nothing is.
 const TOP: [f32; 2] = [1.40, 1.475];
 /// The arm has less of what lies between than the trunk.
@@ -42,6 +52,8 @@ pub(crate) struct Bare {
     beside: Vec<[u32; 2]>,
     /// How tall he is.
     stature: f32,
+    /// The height of his shoulder joints.
+    joint: f32,
 }
 
 /// The faces near his arms and between them, with each place only once.
@@ -145,7 +157,7 @@ impl Net {
         let open: Vec<_> = (0..known.len())
             .filter(|i| known[*i].is_none() && !self.near(*i).is_empty())
             .collect();
-        for _ in 0..160 {
+        for _ in 0..STEPS {
             for &i in &open {
                 let near = self.near(i);
                 let sum: f32 = near.iter().map(|k| share[*k as usize]).sum();
@@ -172,12 +184,15 @@ impl Bare {
             let known = |(p, arm): (&Vec3, &bool)| {
                 let x = p.x * s;
                 let below = pit - p.z;
+                // At his shoulder blade the skin needs all that room to fold.
+                let rear = ramp(REAR[0], REAR[1], p.y);
+                let [inner, outer] = [0, 1].map(|k| FRONT[k] + (ACROSS[k] - FRONT[k]) * rear);
                 let is_arm = if below > PIT[0] {
                     *arm
                 } else {
-                    x > ACROSS[1] && shoulder(*p) < TOP[0]
+                    x > outer && shoulder(*p) < TOP[0]
                 };
-                let is_trunk = !arm && (x < ACROSS[0] || below > PIT[1]) || shoulder(*p) > TOP[1];
+                let is_trunk = !arm && (x < inner || below > PIT[1]) || shoulder(*p) > TOP[1];
                 (is_arm || is_trunk).then_some(f32::from(is_arm))
             };
             let known: Vec<_> = net.points.iter().zip(&arm).map(known).collect();
@@ -198,6 +213,7 @@ impl Bare {
             first,
             beside: beside(ids, first, point),
             stature: h,
+            joint: walk.right_arm()[0].z,
         })
     }
 
@@ -212,7 +228,10 @@ impl Bare {
         let ends = 1. - ramp(HIGH - 0.07, HIGH - 0.01, shoulder);
         let share = (255. * rises * ends).round() as u32;
         let [joint, weight] = bytemuck::cast(own);
-        Some([joint, weight, a | share << 24, b])
+        let sinks = ramp(SINKS[0], SINKS[1], p.z - self.joint);
+        let sinks = sinks * ramp(ELBOW + 0.05, ELBOW + 0.10, elbow);
+        let sinks = (255. * sinks).round() as u32;
+        Some([joint, weight, a | share << 24, b | sinks << 24])
     }
 
     /// What moves the skin nearest to this place, if there is any here.

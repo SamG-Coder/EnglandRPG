@@ -578,6 +578,8 @@ impl Travel {
 #[derive(Clone, Default)]
 pub(super) struct Pace {
     pub guard: bool,
+    /// He keeps an opponent before him, whichever way he goes.
+    pub faces: bool,
     /// His left foot goes first then, and not the one below his sword.
     pub left: bool,
     /// His boots have to carry him, on guard or not. Then one of them stays
@@ -923,7 +925,11 @@ impl Pace {
             (on, Some(up)) if on.swing.is_none() && (self.laden || !self.guard) => {
                 let past = centre - on.pad.centre.truncate();
                 let guarded = 1. + 2. * ramp(0.27, 0.42, past.length());
-                self.either(self.hurry(up, past, velocity, travel.lead), guarded)
+                // Across his hips and backwards a leg reaches less far.
+                let ahead = -travel.velocity.y / travel.velocity.length().max(0.01);
+                let less = f32::from(u8::from(self.faces)) * (1. - ramp(0.6, 0.95, ahead));
+                let free = self.hurry(up, past, velocity, travel.lead);
+                self.either(free.max(1. + (guarded - 1.) * less), guarded)
             }
             _ => 1.,
         });
