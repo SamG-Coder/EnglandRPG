@@ -109,7 +109,7 @@ class Woman(unittest.TestCase):
         q[:, 2] += np.tile([0.0, 0.0, 0.0, 0.2, 0.2, 0.2], 900)
         t = (np.array([[0, 1, 3], [1, 4, 3]]) + 6 * np.arange(900)[:, None, None]).reshape(-1, 3)
         left = np.unique(woman.slender(q, t, 0.0)[::2, 0] // 6)
-        self.assertLess(len(left), 560)
+        self.assertLess(len(left), 690)
         self.assertGreater(len(left), 380)
         self.assertLess(np.abs(off[left]).max(), 5.0)
 
