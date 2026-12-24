@@ -198,16 +198,34 @@ def cover(armour, skin, spread):
 
 
 def bake(folder, path, decoder):
+    motion = json.loads(path.read_bytes())["motion"]
+    pose = Stance(motion["stature"] * 1000, splay=Stance.splay + math.degrees(motion.get("spread", 0)))
+    grid = np.zeros(SHAPE, dtype=np.uint8)
+    for bit, v, t in pages(folder, decoder):
+        raster(grid, fitted(v, pose), t, bit)
+    finish(path, grid)
+
+
+def inside(path):
+    """What the field beside this manifest already holds of the inside of him.
+    It stays the same whatever he wears."""
+    raw = path.with_name("anatomy.hga").read_bytes()
+    if raw[:4] != b"HGA1" or raw[4:36] != hashlib.sha256(path.read_bytes()).digest():
+        raise ValueError("His contact fields belong to other clothes. Bake them with tools/combat/anatomy.py first")
+    grid = np.frombuffer(raw, np.uint8, offset=44).reshape(SHAPE)
+    return grid & np.uint8(BONE | MUSCLE | ORGANS | VESSELS)
+
+
+def finish(path, grid):
+    """Put his skin and all that he owns round the inside of him, and write the
+    fields beside his manifest."""
     raw = path.read_bytes()
     doc = json.loads(raw)
     h = doc["motion"]["stature"]
     spread = doc["motion"].get("spread", 0)
-    pose = Stance(h * 1000, splay=Stance.splay + math.degrees(spread))
-    grid, armour = (np.zeros(SHAPE, dtype=np.uint8) for _ in range(2))
+    armour = np.zeros(SHAPE, dtype=np.uint8)
     clothes = np.zeros(SHAPE, dtype="<u4")
     skin = exterior(grid, armour, clothes, path.parent, doc["items"])
-    for bit, v, t in pages(folder, decoder):
-        raster(grid, fitted(v, pose), t, bit)
     counts = [int(np.count_nonzero(grid & b)) for b in (SKIN, CLOTH, BONE, MUSCLE, ORGANS, VESSELS)]
     if not all(counts):
         raise ValueError("Incomplete contact layers")
