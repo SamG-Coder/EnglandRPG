@@ -812,3 +812,35 @@ mod errands;
 mod talk;
 mod week;
 mod wounds;
+
+/// The player stands in the lane before both doors and turns round slowly.
+#[test]
+fn in_york_whoever_is_at_home_is_out_of_sight_and_nobody_sees_him_go() {
+    let mut stage = Stage::small(Vec2::new(-1., -1.));
+    stage.living.parish.place = crate::parish::Place::York;
+    let who = "alan";
+    let hidden = |stage: &Stage| stage.living.parish.hidden.contains(who);
+    let mut went = 0;
+    for (hour, begins) in [(5.9, true), (18.1, false)] {
+        stage.living.go_on_to(hour);
+        stage.draw(1. / 30.);
+        assert_eq!(hidden(&stage), begins, "at {hour}");
+        for i in 0..30 * 90 {
+            let away = Vec2::from_angle(i as f32 / 30. * 0.4);
+            stage.view = chase::control(stage.view.eye, away.extend(0.));
+            let before = (hidden(&stage), stage.at(2));
+            stage.draw(1. / 30.);
+            if hidden(&stage) != before.0 {
+                // The lens looks elsewhere, or a wall is before him.
+                let feet = before.1.extend(0.);
+                let looks = neighbours::seen(feet, true, &stage.view);
+                let head = feet + 1.5 * Vec3::Z;
+                let plain = looks && stage.floor.in_sight(stage.view.eye, head);
+                assert!(!plain, "at {hour}: {feet}");
+                went += 1;
+            }
+        }
+        assert_eq!(hidden(&stage), !begins, "after {hour}");
+    }
+    assert_eq!(went, 2);
+}

@@ -471,7 +471,8 @@ impl Parish {
     pub(super) fn gossip(&mut self, since: Moment) {
         let end = self.now;
         let dead = |who: &str| self.is_dead(who);
-        let dead: Vec<bool> = (Rounds::all().rounds.iter())
+        let all = Rounds::at(self.place);
+        let dead: Vec<bool> = (all.rounds.iter())
             .map(|it| dead(&it.who))
             .collect();
         let officer = Some(constable()).filter(|who| !self.is_dead(who));
@@ -481,7 +482,6 @@ impl Parish {
         if told.is_empty() {
             return;
         }
-        let all = Rounds::all();
         let (mut now, mut days) = (since, Days::around(since));
         while end.since(now) > 1. {
             now = now.after(STEP.min(end.since(now)));
@@ -496,7 +496,7 @@ impl Parish {
             let stands: Vec<Option<Vec2>> = (0..all.rounds.len()).map(stand).collect();
             for deed in &mut told {
                 let lies = deed.to.as_ref().is_some_and(|who| !gone.contains(who));
-                death::goes_by(deed, now, &stands, officer, lies);
+                death::goes_by(deed, now, (all, &stands), officer, lies);
                 for (teller, from) in all.rounds.iter().zip(&stands) {
                     let Some((known, from)) = (deed.teller(&teller.who).cloned()).zip(*from) else {
                         continue;

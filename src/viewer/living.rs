@@ -315,9 +315,9 @@ struct Systems {
     doom: doom::Doom,
 }
 
-/// The systems that need nothing but him and the ground, by their numbers in
+/// The systems that need nothing but people and the ground, by their numbers in
 /// `Systems::all`. The others know their places in the village.
-const ANYWHERE: [usize; 9] = [1, 2, 3, 4, 5, 6, 7, 8, 10];
+const ANYWHERE: [usize; 10] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10];
 
 fn works_at<S>(place: Place, all: [S; 20]) -> impl Iterator<Item = (usize, S)> {
     let here = move |who| place == Place::Wharram || ANYWHERE.contains(&who);
@@ -553,8 +553,9 @@ impl Living {
         }
         let walks: Vec<_> = scene.men().iter().map(|a| a.walk.clone()).collect();
         self.systems.pack.walks.clone_from(&walks);
-        if self.systems.place != Place::Wharram {
-            return Ok(());
+        let (place, now) = (self.systems.place, self.parish.now);
+        if place != Place::Wharram {
+            return (self.systems.folk).settle(place, walks, &self.cast, now, floor);
         }
         self.systems.horses.settle(scene, herd, floor)?;
         self.systems.doom.settle(walks.clone(), floor);
@@ -563,7 +564,7 @@ impl Living {
         self.systems.watching.settle(walks.clone(), floor);
         self.systems.watching.hang(scene);
         self.systems.herbs.settle(walks.clone(), scene, floor);
-        (self.systems.folk).settle(walks, &self.cast, self.parish.now, floor)
+        (self.systems.folk).settle(place, walks, &self.cast, now, floor)
     }
 
     /// Where he begins: at home, or where the road comes to another place.

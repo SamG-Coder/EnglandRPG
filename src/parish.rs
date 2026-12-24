@@ -192,6 +192,10 @@ pub struct Parish {
     pub swords: BTreeMap<String, Thing>,
     #[serde(default)]
     pub fight: Fight,
+    /// Who is out of sight, in a house that nobody enters or outside of the
+    /// scene.
+    #[serde(skip)]
+    pub hidden: BTreeSet<String>,
     /// Whom the fights have hurt, and what is left of it.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub hurt: BTreeMap<String, Hurt>,
@@ -221,6 +225,9 @@ pub struct Parish {
     pub place: Place,
     #[serde(default)]
     pub elsewhere: BTreeMap<Place, Vec<Lying>>,
+    /// What he has done in the places where he is not.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub cases: BTreeMap<Place, Vec<Deed>>,
     /// The last morning from which he could go on, for whoever loses his head.
     /// It has none of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -271,6 +278,7 @@ impl Parish {
             lights: BTreeMap::new(),
             swords: fight::swords(),
             fight: Fight::default(),
+            hidden: BTreeSet::new(),
             hurt: BTreeMap::new(),
             deeds: vec![],
             buried: BTreeSet::new(),
@@ -281,6 +289,7 @@ impl Parish {
             doom: None,
             place: Place::default(),
             elsewhere: BTreeMap::new(),
+            cases: BTreeMap::new(),
             morning: None,
         };
         it.furnish();

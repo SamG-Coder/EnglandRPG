@@ -18,6 +18,7 @@ use glam::Vec2;
 use manners::Swing;
 use std::{iter, sync::Arc};
 
+mod doors;
 mod errands;
 mod eyes;
 mod manners;
@@ -203,15 +204,17 @@ fn rain(now: &mut Now, leap: bool) {
 }
 
 impl Folk {
-    /// `walks` are the gaits of all actors in the order of the cast.
+    /// `walks` are the gaits of all actors in the order of the cast, and
+    /// `place` is where they live.
     pub fn settle(
         &mut self,
+        place: Place,
         walks: Vec<Arc<Walk>>,
         cast: &[String],
         now: Moment,
         floor: &mut Footing,
     ) -> Result<()> {
-        self.0 = Some(Village::new(Rounds::all(), walks, cast, now, floor)?);
+        self.0 = Some(Village::new(Rounds::at(place), walks, cast, now, floor)?);
         Ok(())
     }
 
@@ -599,6 +602,10 @@ impl Village {
         if !matches!(man.goes, Goes::Soon) || man.wait > 0. || man.called.is_some() {
             return Ok(());
         }
+        if now.parish.hidden.contains(&man.who) && !self.comes_out(i, now) {
+            return Ok(());
+        }
+        let man = &mut self.all[i];
         let (place, waits) = (man.aim(), man.asked.is_some());
         let way = man.way.take();
         match way.filter(|(to, way)| *to == place && way.at(0.).distance(at) < START) {
@@ -881,6 +888,7 @@ impl Village {
         for (whose, way) in self.finder.found() {
             self.answer(whose, way, now.floor);
         }
+        self.go_in(leap, now);
         for i in 0..self.all.len() {
             self.look_up(i, now);
             self.go_on(i, now, frames)?;

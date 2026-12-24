@@ -13,7 +13,9 @@ pub enum Place {
 
 impl Parish {
     /// He is there now. Somewhere else than before he begins where the scene
-    /// begins.
+    /// begins. Whoever was after him has lost him, where the people of that
+    /// place are nobody knows yet, and they have not heard of what he has done
+    /// in the other one.
     pub fn arrives(&mut self, place: Place) {
         if self.place == place {
             return;
@@ -21,6 +23,15 @@ impl Parish {
         let there = self.elsewhere.remove(&place).unwrap_or_default();
         let here = std::mem::replace(&mut self.lying, there);
         self.elsewhere.insert(self.place, here);
+        let there = self.cases.remove(&place).unwrap_or_default();
+        let here = std::mem::replace(&mut self.deeds, there);
+        if !here.is_empty() {
+            self.cases.insert(self.place, here);
+        }
+        self.folk.clear();
+        self.errands.clear();
+        self.hidden.clear();
+        (self.asked, self.led) = (None, None);
         (self.place, self.stood) = (place, None);
     }
 }
