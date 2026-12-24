@@ -84,6 +84,35 @@ class Woman(unittest.TestCase):
         # The chin belongs to the face.
         self.assertLess(np.abs(now[2] - some[2]).max(), 0.01)
 
+    def test_the_sides_of_her_head_do_not_sink_with_the_shoulders(self):
+        # The ear and the cheekbone lie as high as the bridge of the nose.
+        level = np.arange(1530.0, 1700.0, 10.0)
+        rows = np.zeros((len(level), 3))
+        rows[:, 2] = level
+        beside = self.shape._neck(rows + [70.0, 0.0, 0.0], level)
+        np.testing.assert_allclose(beside[:, 2], level, atol=1e-6)
+        way = self.shape._neck(np.column_stack((np.full(60, 55.0), np.zeros(60), np.linspace(1400, 1540, 60))), np.linspace(1400, 1540, 60))
+        self.assertGreater(np.diff(way[:, 2]).min(), 0.0)
+
+    def test_a_face_is_widest_at_the_cheekbones_and_runs_in_from_there(self):
+        for name, her in woman.WOMEN.items():
+            half = {z: row[1] for z, row in her.outline if row[1] is not None and z <= 1590}
+            levels = sorted(half, reverse=True)
+            with self.subTest(name):
+                self.assertTrue((np.diff([half[z] for z in levels]) < 0).all())
+                self.assertLess(half[1530], 0.90 * half[1590])
+
+    def test_a_womans_brow_is_slender_and_keeps_its_line(self):
+        rng = np.random.default_rng(4)
+        x, off = rng.uniform(12, 50, 900), rng.normal(0, 3.5, 900)
+        q = np.repeat(np.stack((x, np.full(900, -100.0), 1617 + 0.05 * x + off), 1), 6, axis=0)
+        q[:, 2] += np.tile([0.0, 0.0, 0.0, 0.2, 0.2, 0.2], 900)
+        t = (np.array([[0, 1, 3], [1, 4, 3]]) + 6 * np.arange(900)[:, None, None]).reshape(-1, 3)
+        left = np.unique(woman.slender(q, t, 0.0)[::2, 0] // 6)
+        self.assertLess(len(left), 560)
+        self.assertGreater(len(left), 380)
+        self.assertLess(np.abs(off[left]).max(), 5.0)
+
     def test_a_line_on_the_forehead_goes_and_the_mouth_stays(self):
         x, z = np.meshgrid(np.arange(-60.0, 60.0, 0.6), np.arange(1530.0, 1700.0, 0.6))
         flat = np.column_stack((x.ravel(), np.full(x.size, -100.0), z.ravel()))

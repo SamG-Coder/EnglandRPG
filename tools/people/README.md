@@ -155,7 +155,9 @@ python tools/people/prepare.py out/women/ellen.hge out/women/ellen --walk --wear
 stand in its table. `cover.py` puts linen in the place of her skin from below
 the neck to the knee, and `plaits.py` grows her hair. A woman is always fitted
 in smock and kirtle, and the files hold no skin below the linen. `cover.py`
-needs scikit-image. Where the numbers come from stands in
+needs scikit-image. `fair.py` gives her the skin of the town at the end, and
+`python tools/people/fair.py FOLDER` does it again for a finished one, full or
+light, and prints the tones. Where the numbers come from stands in
 [The women](../../docs/engineering/people/women.md).
 
 ### A nobleman and other ranks
@@ -464,7 +466,7 @@ Some sheets of the generator are far darker than the men of the village. `comple
 
 Whoever shares a body would have the same face. So everybody but the first of each body gets a skull by his name (`skull.py`): the width of jaw, cheeks and temples, the chin, the length and shape of the nose, the brow, the mouth and the crown change by a few millimetres each. Hair, coif, hat and hood go along. The eyes stay in their place, because the game turns them about a fixed point. `stoop` bends the back of an old man. It takes chest and shoulders back, and the head stays where the game has it.
 
-`townswomen.py` does the same for the women of York. It says which clothes each light woman was fitted in, and gives its people `"sex": "f"`.
+`townswomen.py` does the same for the women of York. It says which clothes each light woman was fitted in, and gives its people `"sex": "f"`. The second set of clothes for a body comes from `attire.py`, before `light.py`.
 
 ```powershell
 python tools/people/townswomen.py out/women/light out/women/crowd

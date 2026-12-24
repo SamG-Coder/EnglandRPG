@@ -53,11 +53,24 @@ The change goes through more than a hundred places of the face at once. Women an
 | Length of the nose | 48.6 mm | 50.5 mm |
 | Breadth of the mouth | 46.5 mm | 48.6 mm |
 
-On Ellen the cheekbones come to 139 mm, the angles of the jaw to between 108 and 117 mm and the mouth to 48 mm. The breadth of her face is set at fifteen levels from the temple to the jaw, each at up to four distances in front of the ear. So the bone has its own numbers, and the skin over it is not pushed for one view.
+On Ellen the cheekbones come to 137 mm and the mouth to 48 mm. The breadth of her face is set at fifteen levels from the temple to the chin, each at up to five distances in front of the ear. So the bone has its own numbers, and the skin over it is not pushed for one view. **R** It is widest at the cheekbones and runs in from there in one line: 0.95 of that breadth 25 mm lower, 0.83 beside the mouth and 0.6 beside the chin. An earlier state let the sides of the head sink with the falling shoulders, by up to 25 mm. Ears and cheeks hung too low, and every woman had the broad jaw of a man.
 
 **E** The forehead stands steeper, 79 against 73 degrees. *Estimate*: how far the ridge of the brow and the larynx go back, in millimetres. Her eyes are 7 % smaller than those of her source, whose iris measures 13 mm. *Estimate*: a real one has about 12. **C** Her own looks: round forehead, clear bridge of the nose, full lips, freckles, grey-blue eyes and dark fair hair. Her forehead, the skin below the eyes, beside the mouth and under the ear are smoothed, for a woman of 26 has no lines there at rest. No living or painted person was used. Her brows are as they grow, thicker towards the nose, and she wears no paint.
 
-**R** She works outside, so [skin.py](../../../tools/people/skin.py) gives her nose, cheeks, ears and chin the red of wind and sun, and freckles of several sizes. An earlier state had left all of that out, and her face looked like wax. DLSS 5 was not the reason: with it switched off she looked the same. It does take the small reflection off her eyes, as it does with the men.
+The red of cheeks and nose, veins and a few freckles come from [skin.py](../../../tools/people/skin.py). An earlier state had left all of that out, and her face looked like wax. DLSS 5 was not the reason: with it switched off she looked the same. It does take the small reflection off her eyes, as it does with the men.
+
+## Skin
+
+**C** The owner's decision of 25 December: skin goes by rank and work. Women are at home and in the house for most of the day, so they are fair, and only those who stand in the market or come from the country are reddened by sun and wind. None is tanned. The two tones stand in [complexion.py](../../../tools/people/complexion.py).
+
+The men of the generator each have a skin of their own, and some are brown. [fair.py](../../../tools/people/fair.py) brings the broad colour of face, neck, chest, arms and hands to the tone place by place, so that the face never stands on the neck like a mask. Brows, folds and pores stay, the lips get a soft red, and `marks` in the table says how many freckles and blotches are left. The tool prints the result as CIELAB and as typology angle:
+
+| | Tone | Face | Neck |
+|---|---|---:|---:|
+| maid, wife, widow, Ellen | pale | 45 to 48° | 50° |
+| matron | weathered | 41 to 42° | 45° |
+
+*Estimate*: how much redder a cheek, a nose and a hand are than the brow.
 
 ## Hair and clothes
 
@@ -73,26 +86,26 @@ A deep neck that starts level beside the slit leaves the cloth there almost no h
 
 ## Women of York
 
-The city needs women whom nobody has seen in the village. Four more stand in the table of [woman.py](../../../tools/people/woman.py), each made from another man than Ellen, so that no two have the same bones in the face. **C** All of them, and *estimate* for every number that sets them apart from Ellen.
+The city needs women whom nobody has seen in the village. Four more stand in the table of [woman.py](../../../tools/people/woman.py), each with a skull of her own. **C** All of them, and *estimate* for every number that sets them apart from Ellen. `soft` says how far brow, nose, mouth and chin come from the depth they have on the man to the depth of her face, and every chin ends where hers does.
 
 | | Age | Stature | Made from | What differs |
 |---|---:|---:|---|---|
-| maid | 21 | 1.62 m | seed 314044 | slender, short nose, small mouth, round chin, brown hair |
-| wife | 36 | 1.66 m | seed 320029 | fuller at waist, hips and cheeks, dark hair |
-| matron | 50 | 1.64 m | seed 23752, who is also Edmund | stout, heavy jaw, lines, thicker arms and neck |
-| widow | 64 | 1.61 m | seed 187175 | thin arms, hollow cheeks, thin lips, long nose, grey hair |
+| maid | 21 | 1.62 m | the man of Ellen | slender, a face like a heart, short nose, small mouth, light brown hair |
+| wife | 36 | 1.66 m | seed 320029 | fuller at waist and hips, a round face, wide mouth, brown hair |
+| matron | 50 | 1.64 m | seed 23752, who is also Edmund | stout, a square face, lines, thicker arms and neck |
+| widow | 64 | 1.61 m | seed 187175 | thin arms, a long narrow face, thin lips, long nose, grey hair |
 
-From the age of 30 on `skin.py` presses the folds of the years into a face, and `calm` says how much of the lines of her source is smoothed away. The kirtle grows with the girth of its wearer at chest, waist and hips, and Ellen keeps hers.
+From the age of 30 on `skin.py` presses the folds of the years into a face. On a woman they come later: hardly any at 36, clear ones at 64, and only a third of them between the brows, or she would scowl. `calm` says how much of the lines of her source is smoothed away. The kirtle grows with the girth of its wearer at chest, waist and hips, and Ellen keeps hers.
 
 The pose of the men tells an arm from a hip by how far out it lies, so there is a limit to the breadth of her hips. Weight goes to the front and the back instead, and a source has to have a clear gap beside his own hips. Of the men at hand those with the seeds 320029, 322055, 187175 and 23752 have one. The others, broader at the hip, do not. `cover.py` stops when a hip was taken for an arm.
 
-[townswomen.py](../../../tools/people/townswomen.py) makes eleven people from these four by other dyes and other hair, and says what each can be in York. All trades that women have in `york-people.json` are covered. Three of them share a face and must not stand beside each other.
+[townswomen.py](../../../tools/people/townswomen.py) makes twelve people from these four, 21 to 70 years old, and says what each can be in York. Each body has two sets of clothes. Whoever is not the first of her body gets a small change of skull by her name, half as strong as with the men, and the oldest has a bent back. All trades that women have in `york-people.json` are covered. *Estimate*: three women of one body can still be taken for sisters, so they should not stand beside each other.
 
 ### What they wear on their heads
 
 - **E** Linen strips went round the crown and from the crown below the chin, and a veil of linen, silk or fine wool was pinned to them. The Luttrell Psalter shows wimples on women of all ranks ([Cadw, Hats, p. 5](https://cadw.gov.wales/sites/default/files/2019-05/Hats.pdf#page=5)).
 - **E** Chaucer's Wife of Bath, some twenty years later, goes to church under fine kerchiefs and travels with a wimple and a hat (General Prologue, lines 453 and 470).
-- **R** A wimple that goes with a brass of 1310 stayed in use until the end of the reign of Edward III in 1377 ([Wikipedia, Wimple](https://en.wikipedia.org/wiki/Wimple), after Macklin). Here only the widow has one, and other wives could.
+- **R** A wimple that goes with a brass of 1310 stayed in use until the end of the reign of Edward III in 1377 ([Wikipedia, Wimple](https://en.wikipedia.org/wiki/Wimple), after Macklin). Here the widow and the wife of the innkeeper have one.
 - **R** For work a square is folded over the hair and tied at the nape, with its corner on the collar. **Hold** No page that was read describes the kerchief of a working woman of these years, nor her apron. Look at the women who reap, milk and feed hens in the Luttrell Psalter, f. 163v, 166v and 172v, before calling the cut evidence.
 - **C** Two fingers of parted hair show at the brow of a maid and of a wife. The plaits are pinned up behind, and the linen stands out over them.
 
