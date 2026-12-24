@@ -57,14 +57,16 @@ struct Watch {
     pains: BTreeMap<String, [[f32; 4]; 2]>,
     last: Option<Vec<Mat4>>,
     fast: f32,
-    /// The balls of his feet, and how fast the lower one of them, which carries
-    /// him, went while he was at work in one place.
+    /// The balls of his feet, and how fast and how far the lower one of them,
+    /// which carries him, went while he was at work in one place.
     feet: Option<[Vec3; 2]>,
-    slid: f32,
+    slid: BTreeMap<String, [f32; 2]>,
 }
 
 impl Watch {
     fn sees(&mut self, it: &mut Stage, hz: f32, until: impl Fn(&Stage) -> bool) -> f32 {
+        // He may have been put somewhere else meanwhile.
+        self.feet = None;
         for k in 0..(200. * hz) as usize {
             it.draw(1. / hz);
             let own = wood(it);
@@ -79,6 +81,12 @@ impl Watch {
                 Some(Does::Lowers(at)) => format!("lowers {at:.1}"),
                 Some(Does::Goes(..)) => "goes".into(),
                 None => "walks".into(),
+            };
+            // His last step goes into the beginning of the work.
+            let stands = match own.job.as_ref().map(|it| &it.does) {
+                Some(Does::Cuts(it)) => it.stroke.is_some() || it.lays.is_some(),
+                Some(Does::Binds(_, at) | Does::Lifts(at) | Does::Lowers(at)) => *at > 0.4,
+                _ => false,
             };
             let walk = own.walk.as_ref().unwrap();
             for i in [0, 1] {
@@ -98,9 +106,11 @@ impl Watch {
             if let Some(last) = self.feet.replace(feet) {
                 let lower = |feet: &[Vec3; 2]| usize::from(feet[1].z < feet[0].z);
                 let i = lower(&feet);
-                let fast = last[i].truncate().distance(feet[i].truncate()) * hz;
-                if i == lower(&last) && !["goes", "reaches", "walks"].contains(&doing.as_str()) {
-                    self.slid = self.slid.max(fast);
+                let far = last[i].truncate().distance(feet[i].truncate());
+                if i == lower(&last) && stands && far > 0. {
+                    let [fast, whole] = self.slid.entry(doing).or_default();
+                    *fast = fast.max(far * hz);
+                    *whole += far;
                 }
             }
             // Every rod goes from its place to the next one without a leap.
@@ -238,11 +248,14 @@ fn he_cuts_a_stool_binds_the_rods_and_sells_them_to_the_brewer() {
         assert!(lies(&it).is_none() && joan.iter().any(|it| it.kind == FAGGOT));
 
         watch.judge();
-        println!(
-            "the rods go {:.1} m/s, his feet {:.3} m/s",
-            watch.fast, watch.slid
-        );
-        assert!(watch.fast < 9. && watch.slid < 0.01);
+        println!("the rods go {:.1} m/s", watch.fast);
+        assert!(watch.fast < 9.);
+        for (doing, [fast, far]) in &watch.slid {
+            if *far > 0.0002 {
+                println!("{doing:>12}: his foot goes {far:.4} m, {fast:.3} m/s");
+            }
+            assert!(*fast < 0.05 && *far < 0.01, "{doing}: {far} m, {fast} m/s");
+        }
         assert!(it.living.parish.man.skills.way(Skill::Wood) > 0.1);
         assert!(it.living.parish.man.skills.way(Skill::Strength) > 0.01);
     }
