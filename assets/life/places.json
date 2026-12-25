@@ -50,7 +50,7 @@
     { "id": "east-7", "at": [166.7, 51.2], "basis": "Hold, as the first" },
     { "id": "east-8", "at": [181.5, 65.3], "basis": "Hold, as the first" },
     { "id": "south-1", "at": [-17, -99], "basis": "Hold, as the first" },
-    { "id": "south-2", "at": [5, -72], "basis": "Hold, as the first" },
+    { "id": "south-2", "at": [2, -90], "basis": "Hold, as the first. The stable stands on the plot of the story" },
     { "id": "church-1", "at": [-58, -202], "basis": "Hold, as the first" },
     { "id": "church-2", "at": [-46, -188], "basis": "Hold, as the first" },
     { "id": "north-manor", "basis": "C, the lord's men live in the south bay of his barn during the harvest",

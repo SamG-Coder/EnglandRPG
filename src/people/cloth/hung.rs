@@ -112,6 +112,13 @@ const CROSSED: f32 = 0.015;
 const SCOUT: usize = 7;
 /// Share of the swing of a thigh in the skirt over it. The leg pushes the rest.
 const SWING: f32 = 0.45;
+/// The gores in its sides let a skirt open so much wider than it was fitted, from
+/// so many metres below his waist on. Squatting he needs that for his hips and
+/// thighs, and without it the hem creeps up over them.
+const GORES: [f32; 2] = [0.45, 0.15];
+/// Speed that remains along the body for a skirt on its way down again, and how
+/// far above its fitted place it has to be for that, in metres.
+const DROPS: [f32; 2] = [0.9, 0.03];
 
 /// Places on the skin and the inner clothing that push the cloth away.
 struct Body {
@@ -575,6 +582,9 @@ pub(super) struct Hung {
     /// Where that pull grows no further, across the threads and along them.
     grasp: Vec<f32>,
     ease: Vec<f32>,
+    /// The same down the threads, and one for each node of a skirt.
+    drop: Vec<f32>,
+    loose: Vec<f32>,
     /// Direction of the threads along and across the fitted drape, and now.
     run: Field,
     slide_way: Field,
@@ -697,6 +707,8 @@ impl Hung {
             loss: blank(),
             grasp: vec![FAR; size],
             ease: vec![FAR; size],
+            drop: vec![FAR; size],
+            loose: blank(),
             run: field(),
             slide_way: field(),
             breadth: field(),
@@ -809,10 +821,20 @@ impl Hung {
                 self.loss[i] = (0.7 * k.sqrt()).clamp(3.5, 40.);
                 self.grasp[i] = GRASP[0] + GRASP[1] * n.travel;
                 self.ease[i] = EASE[0] + EASE[1] * n.travel;
+                self.drop[i] = self.ease[i];
+                if self.skirt[i] {
+                    // Nothing carries one that has been pushed up. All of its
+                    // weight draws it down.
+                    self.drop[i] = self.drop[i].max(n.travel);
+                    self.loose[i] = 1.;
+                }
             }
         }
         let worn = self.open(walk, p.opened);
         let grid = &self.grid;
+        let skirt = hang.threads.iter().zip(&p.nodes);
+        let skirt = skirt.filter(|it| it.0.kind as u32 == 1);
+        let waist = skirt.fold(-FAR, |z, it| z.max(it.1.point.z));
         let point = |i: usize| worn.get(i);
         let mut node = 0;
         let mut steps = (0., 0.);
@@ -831,6 +853,10 @@ impl Hung {
                     let above = node + usize::from(w);
                     if across {
                         thread(&mut self.across, i + 1, right);
+                        if self.skirt[i] {
+                            let below = (waist - p.nodes[node].point.z) / GORES[1];
+                            self.across[i] *= 1. + GORES[0] * below.min(1.);
+                        }
                     }
                     if along {
                         thread(&mut self.along, grid.slot[above] as usize, up);
@@ -1460,7 +1486,8 @@ impl Hung {
             let slid = off.dot(way);
             let beside = off - way * slid;
             let most = Lane::load(&self.ease, i);
-            let slid = slid.min(most).max(Lane::all(0.) - most);
+            let down = Lane::load(&self.drop, i);
+            let slid = slid.min(most).max(Lane::all(0.) - down);
             let hold = (Lane::load(&self.grasp, i) / beside.length()).min(one);
             self.old.store(i, x);
             self.x
@@ -1890,6 +1917,7 @@ impl Hung {
     fn move_on(&mut self, t: f32, dt: f32, rate: f32) {
         let (h, rate) = (Lane::all(1. / dt), Lane::all(rate));
         let (one, near) = (Lane::all(1.), Lane::all(0.0015));
+        let [eased, far] = DROPS.map(Lane::all);
         let (up, floor) = match (self.low, self.ground) {
             (true, Some(g)) => (Points::all(g.normal), Lane::all(g.height + 0.0045)),
             _ => (Points::all(Vec3::Z), Lane::all(-FAR)),
@@ -1905,7 +1933,9 @@ impl Hung {
             let v = (x - self.old.load(i)) * h;
             let carried = (b - a) * rate;
             let over = x.dot(self.plane.load(i)) - Lane::load(&self.depth, i);
-            let grip = over.below(near, Lane::all(SLIP), one);
+            let above = off.dot(self.slide_way.load(i)) * Lane::load(&self.loose, i);
+            let slip = far.below(above, eased, Lane::all(SLIP));
+            let grip = over.below(near, slip, one);
             let grip = x.dot(up).below(floor, Lane::all(0.1), grip);
             let grip = match self.saddle {
                 Some(saddle) => saddle.off(x).1.below(near, Lane::all(STICKS), grip),

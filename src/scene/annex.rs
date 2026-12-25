@@ -11,6 +11,7 @@ use super::{
 use crate::{
     bulk,
     nvidia::layers::Layer,
+    people::Seat,
     site::{Interior, Placement, Site, drape},
 };
 use anyhow::{Context, Result, ensure};
@@ -51,6 +52,9 @@ struct Header {
     /// Lanterns that burn all night, as in `Site::lamps`.
     #[serde(default)]
     lamps: Vec<[f32; 4]>,
+    /// Where people can sit and lie besides the seats that the village has.
+    #[serde(default)]
+    seats: Vec<Seat>,
 }
 
 /// Heights at the points of the village's own field. Where the village is
@@ -244,6 +248,7 @@ impl Annex {
         site.barriers.append(&mut self.header.barriers);
         site.interiors.append(&mut self.header.interiors);
         site.lamps.append(&mut self.header.lamps);
+        site.seats.append(&mut self.header.seats);
         site.validate()
     }
 }
@@ -315,7 +320,10 @@ mod tests {
             "ground": {"lower": [0, -1], "shape": [2, 2], "height_mm": [100, -50, 70, 0]},
             "barriers": [[0, 0, 1, 0.1]], "interiors": [],
             "patches": {"Herb": [[4, 2, 0, 0, 1, 0, 0]], "Hurdle": [[4, 1, 0, 0, 1, 0, 0]]},
-            "bare": [[[0, 0], [2, 0], [2, 2], [0, 2]]], "lamps": [[1, 1, 2, 0]]});
+            "bare": [[[0, 0], [2, 0], [2, 2], [0, 2]]], "lamps": [[1, 1, 2, 0]],
+            "seats": [{"id": "bench", "house": "west-5", "part": "Hurdle", "sort": "stool",
+                       "at": [2, 0, 0.4], "front": [0, 1], "edge": 0.14, "feet": [2, 0.375],
+                       "sword": [[2.42, 0.6], [2.42, 1.4]]}]});
         change(&mut yard);
         let file = folder.join("yard.json");
         fs::write(&file, yard.to_string()).unwrap();
@@ -351,6 +359,7 @@ mod tests {
         assert_eq!(site.instances[0].prototype, parts);
         assert_eq!(site.barriers.len(), 2);
         assert_eq!(site.lamps, [[1., 1., 2., 0.]]);
+        assert_eq!(site.seats[0].id, "bench");
         // The second and the last point of its field lie no higher.
         let up: Vec<_> = (site.height_mm.iter().enumerate())
             .filter(|(_, z)| **z != 0)
@@ -360,6 +369,7 @@ mod tests {
             ("/maps/0/1", json!("cd")),
             ("/triangles", json!(2)),
             ("/version", json!(2)),
+            ("/seats/0/sort", json!("throne")),
         ];
         for (at, value) in refused {
             let change =
