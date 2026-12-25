@@ -13,6 +13,7 @@ import furniture
 import inn
 import kit
 import mural
+import roof
 import wares
 
 
@@ -50,9 +51,25 @@ class Pieces(unittest.TestCase):
         self.assertLess(len(v), 20_000)
 
 
+class Cloth(unittest.TestCase):
+    def test_folds_lie_all_over_a_blanket_and_not_in_one_knot(self):
+        x, y = np.meshgrid(np.linspace(0., 1.9, 180), np.linspace(0., 1.3, 130), indexing='ij')
+        for seed in range(6):
+            high = wares.folds(x, y, rng(seed), .15, 1.25)
+            self.assertTrue(0. <= high.min() and .7 < high.max() <= 1.)
+            thirds = [part for row in np.array_split(high, 3) for part in np.array_split(row, 2, 1)]
+            self.assertGreaterEqual(sum(part.max() > .5 for part in thirds), 4)
+
+    def test_no_fold_is_as_steep_as_a_step(self):
+        x, y = np.meshgrid(np.linspace(0., 1.2, 401), np.linspace(0., 1.2, 401), indexing='ij')
+        for seed in range(6):
+            high = .017*wares.folds(x, y, rng(seed), .16, 1.25)
+            self.assertLess(np.hypot(*np.gradient(high, .003)).max(), 1.)
+
+
 class Inn(unittest.TestCase):
     def test_there_is_floor_before_every_seat_and_no_two_have_one_name(self):
-        h = inn.Inn(13.829, rng())
+        h = inn.Inn(13.829, rng(), roof.Look(1))
         h.fit_out()
         names = [s['id'] for s in h.seats]
         self.assertEqual(len(names), len(set(names)))

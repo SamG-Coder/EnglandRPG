@@ -382,7 +382,16 @@ mod tests {
             yard["charts"] = json!(["paint"]);
         };
         assert!(files(&folder, paint).1.is_err(), "there is no such file");
-        let record = [2u32, 1, 0xff00_0001, 0xff00_0002, 3, 4, 0xff00_0500, 0xff00_0600];
+        let record = [
+            2u32,
+            1,
+            0xff00_0001,
+            0xff00_0002,
+            3,
+            4,
+            0xff00_0500,
+            0xff00_0600,
+        ];
         fs::write(folder.join("paint.maps"), bytemuck::cast_slice(&record)).unwrap();
         let (mut site, annex) = files(&folder, paint);
         let mut scene = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
