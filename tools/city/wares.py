@@ -21,7 +21,7 @@ TALLOW, WAX = np.array([.62, .53, .37]), np.array([.60, .42, .16])
 
 def cloth(mesh, q, tone, kind='wool', thick=.003, rough=.95, scale=1., back=1):
     """Both sides of a sheet of points and its hem. The far side may do with
-    fewer points."""
+    fewer points, or with none."""
     q = np.asarray(q, float)
     n, m = q.shape[:2]
     normal = unit(np.cross(np.gradient(q, axis=0), np.gradient(q, axis=1)))
@@ -29,6 +29,8 @@ def cloth(mesh, q, tone, kind='wool', thick=.003, rough=.95, scale=1., back=1):
                     np.linalg.norm(np.diff(q, axis=1, prepend=q[:, :1]), axis=2).cumsum(1)], -1)*scale
     tone = np.broadcast_to(np.asarray(tone, float), q.shape)
     mesh.add(q+normal*.5*thick, normal, run, tone, kind, grid(n, m), rough)
+    if not back:
+        return
     i, j = (np.unique(np.append(np.arange(0, k, back), k-1)) for k in (n, m))
     some = np.ix_(i, j)
     mesh.add((q-normal*.5*thick)[some], -normal[some], run[some], tone[some]*.93, kind, grid(len(i), len(j), True), rough)
@@ -241,7 +243,7 @@ def cloth_rod(mesh, wide, x, rng):
 
 
 def wall_cloth(rng, wide, high, ground=(.235, .062, .038), motif='roses', loops=9, step=.008,
-               rod=True, worn=1.):
+               rod=True, worn=1., back=6):
     """Linen painted in size colours, hung on cords from a rod before the wall
     at y zero. Its upper edge is at zero."""
     mesh = Mesh()
@@ -255,7 +257,7 @@ def wall_cloth(rng, wide, high, ground=(.235, .062, .038), motif='roses', loops=
     sag = .014*np.abs(np.sin(np.pi*phase))*np.exp(-t/.12)
     deep = .010+.016*np.sin(2.*np.pi*phase*.5+w[0]+.5*np.sin(1.3*t+w[1]))*(.4+.6*t/high)+.006*np.sin(15.*s+2.*t+w[2])
     q = np.stack([s*(1.-.02*t/high), -.045-deep, .012-sag-t-.012*np.sin(3.*s+w[3])*t/high], -1)
-    tone = painted(s+.5*wide, high-t, wide, high, ground, motif)
+    tone = painted(s+.5*wide, high-t, wide, high, ground, motif, max(.009, step))
     # the paint has rubbed off where shoulders lean, and smoke has settled
     p = np.stack([s, t, 0*s], -1).reshape(-1, 3)+w[:3]*9.
     bare = .45*smooth((noise(p, .075)*.35+noise(p, .017)*.65-.62)/.12).reshape(s.shape)
@@ -264,23 +266,29 @@ def wall_cloth(rng, wide, high, ground=(.235, .062, .038), motif='roses', loops=
     weave = np.array([.40, .345, .245])
     tone = tone+(weave-tone)*bare[..., None]
     tone = tone*(1.-.25*smooth(1.-t/.5))[..., None]*np.exp(.16*(noise(p, .5)-.5)).reshape(s.shape)[..., None]
-    cloth(mesh, q[:, ::-1], tone[:, ::-1], 'linen', .0014, back=6)
+    cloth(mesh, q[:, ::-1], tone[:, ::-1], 'linen', .0014, back=back)
     return mesh
 
 
-def painted(x, z, wide, high, ground, motif):
+def painted(x, z, wide, high, ground, motif, soft=.009):
     """The colours of a painted cloth at points of it, from its lower left.
     Every edge is as soft as the points lie apart, or it would show steps."""
     ground = np.asarray(ground, float)
     pale, dark, gold = np.array([.50, .45, .34]), np.array([.035, .030, .026]), np.array([.40, .27, .07])
-    leaf, soft = np.array([.075, .10, .045]), .009
+    leaf = np.array([.075, .10, .045])
     tone = np.broadcast_to(ground, x.shape+(3,)).copy()
 
     def lay(inside, rgb):
         """Paint where inside, in metres from the edge, is above zero."""
         nonlocal tone
-        tone = tone+(rgb-tone)*np.clip(.5+inside/soft, 0., 1.)[..., None]
+        tone = tone+(np.asarray(rgb)-tone)*np.clip(.5+inside/soft, 0., 1.)[..., None]
     edge = np.minimum(np.minimum(x, wide-x), np.minimum(z, high-z))
+    if motif == 'lozenges':
+        u, v = np.abs((x+.055) % .11-.055), np.abs(z-.5*high)
+        lay((.034-u-.8*v)/1.3, [.23, .040, .026])
+        lay((.012-u-.8*v)/1.3, pale)
+        lay(.010-edge, [.23, .040, .026])
+        return tone
     if motif == 'roses':
         size = .27
         row = np.floor(z/size)

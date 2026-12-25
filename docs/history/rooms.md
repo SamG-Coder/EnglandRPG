@@ -57,7 +57,7 @@ What the game puts into the inn in Goodramgate and into St Martin's at Wharram P
 
 - **R** In the chancel the cross for processions stands in its foot. Two surplices and a cope hang on pegs over a chest with the censer and the hand bell. In the corner of the north aisle two banners wait for Rogation week.
 - **R** A stone basin for holy water with its sprinkler is beside the south door.
-- **R** The bier stands at the west end of the south aisle, its black cloth with a white cross folded over it. Everybody who dies here is carried out on it.
+- **R** The bier stands at the west end of the south aisle, its black cloth with a white cross thrown over one end. Everybody who dies here is carried out on it.
 - **C** A ladder, a broom and a tub in the foot of the tower, a spade shod with iron and a mattock by the north door, for the same man rings, sweeps and digs the graves. A stick leans on a bench where it was forgotten.
 - **C** Thin old rushes in the corners, chalk and straw from boots at the doors, drops of wax below the lights.
 - **Hold** Any list of the goods of Wharram itself. We have not found one.

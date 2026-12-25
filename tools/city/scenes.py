@@ -294,19 +294,21 @@ def city(m):
     m.line(gate, LINE, .014, soft=False)
 
 
-def doom(m, middle, arch, top, reach):
+def doom(m, middle, arch, moulding, top, reach):
     """The judgement over the arch of the chancel. middle is where the arch
-    stands along the wall, arch the height of its crown, top the height that
-    is left for the painting and reach its half width."""
+    stands along the wall, arch the height of its crown and moulding that of
+    the stones round it, top the height that is left for the painting and reach
+    its half width."""
     for y in (top, top+.075):
         m.line([(middle-reach, y), (middle+reach, y)], RED, .024, soft=False)
     c = middle
-    high = top-arch-.06
-    judge(m.frame((c, arch+.15), high*.98, 1))
+    # he sits right on the moulding, and his feet hang down to it
+    high = (top-moulding)/1.07
+    judge(m.frame((c, moulding+.09*high), high, 1))
     for k in (-1., 1.):
-        angel(m.frame((c+k*1.12, top-.86), .92, 1), k)
-    robed(m.frame((c-1.95, arch-.42), 1.18, 1), WHITE, YELLOW*.9, turn=.7, veil=WHITE)
-    robed(m.frame((c+1.95, arch-.42), 1.18, 1), YELLOW*.8, RED, turn=-.7, hair=YELLOW*.5)
+        angel(m.frame((c+k*1.12, top-.80), .80, 1), k)
+    robed(m.frame((c-1.95, arch-.34), 1.04, 1), WHITE, YELLOW*.9, turn=.7, veil=WHITE)
+    robed(m.frame((c+1.95, arch-.34), 1.04, 1), YELLOW*.8, RED, turn=-.7, hair=YELLOW*.5)
     # the blessed go up on his right hand, which is our left
     city(m.frame((c-2.82, arch-.92), 1.25, 1))
     soul(m.frame((c-2.24, 3.35), .62, 12), -1., 'pray', crown=YELLOW)

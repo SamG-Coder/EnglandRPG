@@ -84,7 +84,7 @@ def paint(c):
 
     # over the arch of the chancel, where all who stand in the nave look
     arch = c.wall((2.80, 3.54, 0.), -Y, -X, (7.08, 7.))
-    scenes.doom(brush(arch, new), 3.54, 4.72, 6.10, 3.40)
+    scenes.doom(brush(arch, new), 3.54, 4.72, 5.26, 6.12, 3.40)
     b = brush(arch, .28, 1.3)
     for x in ((.05, 1.85), (5.24, 7.03)):
         b.scroll(x, 1.92, .21)
@@ -267,12 +267,13 @@ def images(c):
     street.lumps(c.mesh, head, rng.uniform(.007, .014, k), kinds, rng, .8, 'plain')
 
 
-def altar_cloth(rng, wide, high, ground, motif, step=.017):
-    """A frontal of painted linen under a narrow band with a fringe."""
-    mesh = wares.wall_cloth(rng, wide, high, ground, motif, 7, step, rod=False, worn=.25)
+def altar_cloth(rng, wide, high, ground, motif, step=.013):
+    """A frontal of painted linen under a narrow band with a fringe. Nobody
+    sees it from behind."""
+    mesh = wares.wall_cloth(rng, wide, high, ground, motif, 7, step, rod=False, worn=.25, back=0)
     v, _ = mesh.arrays()
     v[:, 1] = (v[:, 1]+.045)*.45
-    band = wares.wall_cloth(rng, wide+.02, .13, np.array([.30, .20, .075]), 'roses', 7, step, rod=False, worn=.25)
+    band = wares.wall_cloth(rng, wide+.02, .13, np.array([.30, .20, .075]), 'lozenges', 7, step, rod=False, worn=.25, back=0)
     b, _ = band.arrays()
     b[:, 1] = (b[:, 1]+.045)*.3-.020
     b[:, 2] += .012
@@ -359,7 +360,7 @@ def banner(rng, ground, motif, high=2.45, wide=.58, drop=.92):
 
 def bier(c, at, front):
     """Poles with slats on low legs, on which everybody was carried out who
-    died here, and its black cloth folded over one end."""
+    died here, and its black cloth thrown over one end."""
     rng, mesh = c.rng, Mesh()
     tone = made.wood('old oak', rng)
     for s in (-1., 1.):
@@ -376,7 +377,6 @@ def bier(c, at, front):
     white = (np.abs(v[:, 0]-.03) < .032) | (np.abs(v[:, 1]+.04) < .032)
     v[white, 6:9] = np.array([.42, .38, .30])
     mesh.join(pall.placed([.56, 0., .524], (1., 0.)))
-    kit.boxes(mesh, [[.60, .02, .556]], [.23, .22, .022], [.036, .031, .034], rng, kind='wool', bevel=.018, rough=.95)
     c.put(mesh, at, front, half=(1.30, .27))
 
 
