@@ -131,6 +131,28 @@ pub struct Tree {
 }
 
 const MAX_BYTES: u64 = 160 * 1024 * 1024;
+/// TreeGen paints a leaf as the eye sees it from one side. What goes through it
+/// comes on top of that, one part in three: 5 against 10 per cent of the visible
+/// light. See docs/engineering/holding/dale.md for the source.
+const LEAF_LIGHT: f32 = 1.6;
+const LEAF_THROUGH: f32 = 0.33;
+/// The leaves of one kind return no more of the green light than this together.
+const LEAF_GREEN: f32 = 0.25;
+
+/// How much brighter than its paint a kind is. Each corner has a tint and a
+/// place in the map.
+fn leaf_light(corners: impl ExactSizeIterator<Item = (Vec3, [f32; 2])>, map: &[u32]) -> f32 {
+    let (width, height) = (map[0] as usize, map[1] as usize);
+    let count = corners.len() as f32;
+    let green: f32 = corners
+        .map(|(tint, [u, v])| {
+            let at = |x: f32, n: usize| ((x.rem_euclid(1.) * n as f32) as usize).min(n - 1);
+            let texel = map[2 + at(v, height) * width + at(u, width)];
+            tint.y * ((((texel >> 8) & 255) as f32 / 255. + 0.055) / 1.055).powf(2.4)
+        })
+        .sum();
+    LEAF_LIGHT.min(LEAF_GREEN * count / green.max(1e-6))
+}
 
 /// Output sizes for a single, validated TGE1 manifest. Both V01 records
 /// include their two size words. The site aligns each record separately.
@@ -261,10 +283,24 @@ fn read(mut bytes: &[u8]) -> Result<Tree> {
         ));
         let triangles = cursor.take(part.i * 4)?;
         let first = vertices.len() as u32;
+        let place = |i: usize| -> [f32; 2] { bytemuck::pod_read_unaligned(&uv[i * 8..i * 8 + 8]) };
+        let light = if leaf {
+            let corners = (0..count).map(|i| (vector(tint, i), place(i)));
+            leaf_light(corners, &maps[offset as usize..])
+        } else {
+            1.
+        };
         for i in 0..count {
             let p = z_up(vector(position, i));
             let n = z_up(vector(normal, i));
-            let [u, v]: [f32; 2] = bytemuck::pod_read_unaligned(&uv[i * 8..i * 8 + 8]);
+            let [u, v] = place(i);
+            // A map is nowhere brighter than one, so no leaf returns more than
+            // it gets if its tint is not either.
+            let color = if leaf {
+                (vector(tint, i) * light).min(Vec3::ONE)
+            } else {
+                vector(tint, i)
+            };
             ensure!(
                 p.abs().max_element() < 200. && u.abs() < 1e4 && v.abs() < 1e4,
                 "bad coordinates"
@@ -274,8 +310,8 @@ fn read(mut bytes: &[u8]) -> Result<Tree> {
             vertices.push(Vertex {
                 position: p.extend(1.),
                 normal: n.extend(if leaf { 0.036 } else { 0.021 }),
-                color: vector(tint, i).extend(0.),
-                uv: Vec4::new(u, v, offset, if leaf { 0.26 } else { 0. }),
+                color: color.extend(0.),
+                uv: Vec4::new(u, v, offset, if leaf { LEAF_THROUGH } else { 0. }),
             });
         }
         for i in triangles
@@ -488,6 +524,51 @@ mod tests {
             invalid.extend_from_slice(&text);
             assert!(manifest(&invalid[..], len).is_err());
             *value.pointer_mut(key).unwrap() = old;
+        }
+    }
+
+    /// The most that a corner returns of each colour, and the green of all of
+    /// them on average.
+    fn returned(tree: &Tree) -> (f32, f32) {
+        let (mut most, mut green, mut count) = (0f32, 0., 0.);
+        for v in tree.vertices.iter().filter(|v| v.uv.w > 0.) {
+            let map = &tree.maps[v.uv.z as usize..];
+            let at = |x: f32, n: u32| ((x.rem_euclid(1.) * n as f32) as u32).min(n - 1);
+            let texel = map[(2 + at(v.uv.y, map[1]) * map[0] + at(v.uv.x, map[0])) as usize];
+            let linear =
+                |shift: u32| ((((texel >> shift) & 255) as f32 / 255. + 0.055) / 1.055).powf(2.4);
+            let light = v.color.truncate() * Vec3::new(linear(0), linear(8), linear(16));
+            most = most.max(light.max_element());
+            green += light.y;
+            count += 1.;
+        }
+        (most, green / count)
+    }
+
+    #[test]
+    fn a_leaf_returns_no_more_light_than_it_gets() {
+        let white = [1, 1, 0xffff_ffff];
+        let kind = |tint: f32| leaf_light([(Vec3::splat(tint), [0.5, 0.5])].into_iter(), &white);
+        assert_eq!(kind(0.1), LEAF_LIGHT);
+        assert!(
+            (kind(0.5) * 0.5 - LEAF_GREEN).abs() < 1e-6,
+            "a pale kind is held back"
+        );
+        let (most, green) = returned(&load(Path::new("fixtures/elder/V01.treegen")).unwrap());
+        assert!(most <= 1. && green <= LEAF_GREEN + 1e-3, "{most} {green}");
+    }
+
+    #[test]
+    #[ignore = "needs the trees of the village, or those of the folder in TREES"]
+    fn no_kind_that_grows_here_returns_more_light_than_it_gets() {
+        let folder = std::env::var("TREES").unwrap_or("out/holding/trees".into());
+        for file in fs::read_dir(folder).unwrap() {
+            let path = file.unwrap().path();
+            // Grass and harebells have no wood and are not loaded here.
+            let Ok(tree) = load(&path) else { continue };
+            let (most, green) = returned(&tree);
+            println!("{} {most:.3} {green:.3}", path.display());
+            assert!(most <= 1. && green <= LEAF_GREEN + 1e-3);
         }
     }
 
