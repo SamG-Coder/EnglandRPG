@@ -39,16 +39,16 @@ FITTED = {
     "crone-apron": ("boots", "grey-kirtle", "linen-apron", "kerchief"),
 }
 # What a woman can be in York by her clothes, in the words of
-# assets/life/york-people.json. An apron is for work, a veil that falls to the
+# assets/life/york-people.json and york-places.json. An apron is for work, a veil that falls to the
 # shoulders is not.
 WORK = (
     "maidservant", "dairy seller", "poulterer", "fruit seller", "gardener", "potter",
-    "basket maker", "baker", "chandler", "water carrier", "hawker",
+    "basket maker", "baker", "chandler", "water carrier", "hawker", "tailor",
 )
-HOUSE = ("housewife", "brewer", "clothier", "chandler", "baker", "poulterer")
+HOUSE = ("housewife", "brewer", "clothier", "chandler", "baker", "poulterer", "draper", "tailor")
 STALL = (
     "dairy seller", "poulterer", "brewer", "baker", "gardener", "potter", "basket maker",
-    "countrywoman", "fruit seller", "hawker", "water carrier", "housewife",
+    "countrywoman", "fruit seller", "hawker", "water carrier", "housewife", "chandler",
 )
 
 
@@ -101,7 +101,7 @@ PEOPLE = (
         skin="pale",
     ),
     her(
-        "poulterer", "matron", "commoner", (*STALL, "spinster", "chandler", "widow"), 55,
+        "poulterer", "matron", "commoner", (*STALL, "spinster", "widow"), 55,
         "Stout, in the undyed wool of brown sheep with a linen apron, grey hair under a kerchief",
         "undyed",
     ),

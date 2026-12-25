@@ -3,7 +3,7 @@
 A light man has few strands of five pieces each. A strand of a plait is ten
 times as long as his: with five pieces it would cut through the head and lose
 the turns of the plait. light.py asks this file about hair that is LONG, and
-heads.py gives the scalp under it the colour of the hair, because so few strands
+hairdo.py gives the scalp under it the colour of the hair, because so few strands
 cannot cover it.
 """
 

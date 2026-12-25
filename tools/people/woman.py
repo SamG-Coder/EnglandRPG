@@ -92,8 +92,6 @@ class Woman:
     tone: str = "pale"
     # Linear colour of the iris in its map, or that of the man.
     iris: tuple = ()
-    # How full the face is that heads.py gives her, from -1 to 1.
-    full: float = 0.0
 
 
 ELLEN = Woman(
@@ -249,7 +247,7 @@ def stouter(trunk, more):
 # Four women of York. What is not evidence about people of these ages is an
 # estimate. Weight lies in front and behind more than at the side, where the
 # arms hang. Only the matron, who stands in the market, has a skin that sun and
-# wind have reddened. A head of her own comes from heads.py, on the light form.
+# wind have reddened. A head of her own comes from casts.py.
 MAID = replace(
     ELLEN,
     seed=700_122,
@@ -278,7 +276,6 @@ WIFE = replace(
     age=36,
     soft=0.85,
     marks=0.3,
-    full=0.25,
 )
 MATRON = replace(
     ELLEN,
@@ -300,7 +297,6 @@ MATRON = replace(
     marks=0.4,
     tone="weathered",
     iris=(0.066, 0.058, 0.036),
-    full=0.75,
 )
 WIDOW = replace(
     ELLEN,
@@ -319,7 +315,6 @@ WIDOW = replace(
     calm=0.75,
     soft=0.45,
     marks=0.45,
-    full=-0.3,
 )
 # Four more, on the same men in another order, so that no two share a body and a
 # height.
@@ -337,7 +332,6 @@ LASS = replace(
     soft=1.0,
     marks=0.45,
     iris=(0.036, 0.056, 0.032),
-    full=-0.3,
 )
 GOODWIFE = replace(
     ELLEN,
@@ -354,7 +348,6 @@ GOODWIFE = replace(
     soft=0.95,
     marks=0.2,
     iris=(0.044, 0.025, 0.013),
-    full=0.5,
 )
 ALEWIFE = replace(
     ELLEN,
@@ -376,7 +369,6 @@ ALEWIFE = replace(
     marks=0.4,
     tone="weathered",
     iris=(0.045, 0.057, 0.066),
-    full=0.4,
 )
 CRONE = replace(
     ELLEN,
@@ -396,7 +388,6 @@ CRONE = replace(
     calm=0.6,
     soft=0.4,
     marks=0.5,
-    full=-0.55,
 )
 WOMEN = {
     "ellen": ELLEN, "maid": MAID, "wife": WIFE, "matron": MATRON, "widow": WIDOW,
