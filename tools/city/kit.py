@@ -10,7 +10,7 @@ import numpy as np
 KINDS = ['plain', 'plaster', 'timber', 'ashlar', 'limewash', 'flagstone', 'chalk', 'lime_mortar',
          'clay', 'earth', 'slate', 'endgrain', 'iron', 'straw', 'osier', 'linen', 'hide', 'bark',
          'cord', 'limestone', 'ground', 'render', 'glaze',
-         'dough', 'fruit', 'wool', 'flax', 'meal']
+         'dough', 'fruit', 'wool', 'flax', 'meal', 'latten']
 STONES = [KINDS.index(k) for k in ('ashlar', 'limestone', 'lime_mortar', 'flagstone')]
 KIND = {name: i for i, name in enumerate(KINDS)}
 UP = np.array([0., 0., 1.])
