@@ -10,9 +10,9 @@ from kit import Mesh, unit
 from weather import noise, smooth
 
 GESSO, OAK = np.array([.50, .455, .37]), np.array([.115, .080, .050])
-FLESH, BLOOD = np.array([.47, .30, .205]), np.array([.21, .022, .016])
-RED, BLUE = np.array([.225, .036, .024]), np.array([.040, .070, .112])
-GREEN, GOLD = np.array([.055, .096, .050]), np.array([.350, .225, .075])
+FLESH, BLOOD = np.array([.54, .365, .255]), np.array([.25, .025, .018])
+RED, BLUE = np.array([.345, .062, .038]), np.array([.105, .165, .235])
+GREEN, GOLD = np.array([.120, .190, .095]), np.array([.430, .285, .095])
 WHITE, BROWN = np.array([.55, .51, .43]), np.array([.105, .060, .032])
 ROSE = np.array([.300, .135, .100])
 
@@ -150,7 +150,7 @@ def sleeve(b, points, radii, rgb, seed):
         b.add(limb(b.p, p[k], p[k+1], radii[k], radii[k+1])+crease, rgb, .010)
 
 
-def finish(rng, cut, lo, hi, cell, high, worn=.62, gloss=.60):
+def finish(rng, cut, lo, hi, cell, high, worn=.40, gloss=.60):
     """Takes the figure from the block: cut gives distance and colour at some
     points. high is its height in metres."""
     from skimage.measure import marching_cubes
@@ -172,12 +172,12 @@ def finish(rng, cut, lo, hi, cell, high, worn=.62, gloss=.60):
     cloud = noise(q, .16, 3)
     bare = flake+.30*(cloud-.5)-.35*hollow
     rgb = b.rgb*(1.-.18*(noise(q, .05, 4)-.5))[:, None]
-    rgb = rgb*(1.-.70*smooth(hollow*1.6))[:, None]
+    rgb = rgb*(1.-.55*smooth(hollow*1.6))[:, None]
     ground = smooth((bare-(1.02-.55*worn))*14.)[:, None]
     wood = smooth((bare-(1.09-.55*worn))*14.)[:, None]
     rgb = rgb*(1.-ground)+GESSO*(.7+.4*cloud[:, None])*ground
     rgb = rgb*(1.-wood)+OAK*wood
-    dust = np.clip(unit(normal)[:, 2]-.35, 0., 1.)[:, None]*.45
+    dust = np.clip(unit(normal)[:, 2]-.35, 0., 1.)[:, None]*.30
     rgb = rgb*(1.-dust)+np.array([.20, .175, .14])*dust
     mesh = Mesh()
     mesh.add(v*high, unit(normal), v[:, [0, 2]]*high, rgb, 'plain', f, gloss+.25*np.clip(ground+wood, 0., 1.)[:, 0])

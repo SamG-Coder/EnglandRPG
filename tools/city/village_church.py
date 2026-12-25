@@ -76,15 +76,16 @@ class Church:
 
 def paint(c):
     """The walls. What is oldest is faintest: lines of squared stones with
-    flowers from the time of the aisles. The figures are of living memory."""
+    flowers from the time of the aisles. The figures are of living memory. The
+    church is in use and kept, so little has come off but by the damp floor."""
     m, rng = c.mesh, c.rng
     brush = lambda wall, age, low=0.: mural.Mural(m, wall, rng, age, low)
-    old, new = .78, .52
+    old, new = .36, .17
 
     # over the arch of the chancel, where all who stand in the nave look
     arch = c.wall((2.80, 3.54, 0.), -Y, -X, (7.08, 7.))
     scenes.doom(brush(arch, new), 3.54, 4.72, 6.10, 3.40)
-    b = brush(arch, .62, 1.3)
+    b = brush(arch, .28, 1.3)
     for x in ((.05, 1.85), (5.24, 7.03)):
         b.scroll(x, 1.92, .21)
         b.stones(x, (.95, 1.90), .44, .235)
@@ -104,22 +105,22 @@ def paint(c):
 
     # the chancel is the parson's and has been painted later than the nave
     for origin, along, normal in (((3.80, 3.23, 0.), X, -Y), ((10.2, -3.23, 0.), -X, Y)):
-        b = brush(c.wall(origin, along, normal, (6.4, 5.6)), .60, .9)
+        b = brush(c.wall(origin, along, normal, (6.4, 5.6)), .26, .9)
         b.stones((.08, 6.3), (3.70, 5.10), .46, .255)
         b.scroll((.08, 6.3), 1.26, .19, leaf=GREY*1.2)
         b.cross((3.05, 2.45), .12)
     apse = mural.Round(c.plaster, c.faces, (10.2, 0., 0.), 3.18, .5*np.pi, (3.18*np.pi, 5.4), reach=.12)
-    b = brush(apse, .58, .7)
+    b = brush(apse, .22, .7)
     b.stones((.15, 9.85), (1.62, 5.10), .46, .255)
     b.scroll((.15, 9.85), 1.38, .19)
     hangings(b, (.15, 9.85), .34, 1.36)
 
     # a cross where the bishop's thumb has been, in each aisle
     for origin, along, normal, size, x in (((2.8, -6.90, 0.), -X, Y, (15., 3.4), 3.0), ((-6.6, 7.40, 0.), X, -Y, (9.4, 3.6), 4.6)):
-        b = brush(c.wall(origin, along, normal, size), .66)
+        b = brush(c.wall(origin, along, normal, size), .3)
         b.cross((x, 2.05), .12)
     east = c.wall((2.80, 7.36, 0.), -Y, -X, (3.8, 5.0))
-    b = brush(east, .60, .8)
+    b = brush(east, .26, .8)
     b.stones((.12, 2.75), (2.86, 4.30), .44, .25)
     b.scroll((.12, 2.75), 1.02, .18, leaf=GREY*1.2)
     c.close("Church rooms | Paint on the walls")
@@ -268,10 +269,10 @@ def images(c):
 
 def altar_cloth(rng, wide, high, ground, motif, step=.017):
     """A frontal of painted linen under a narrow band with a fringe."""
-    mesh = wares.wall_cloth(rng, wide, high, ground, motif, 7, step, rod=False)
+    mesh = wares.wall_cloth(rng, wide, high, ground, motif, 7, step, rod=False, worn=.25)
     v, _ = mesh.arrays()
     v[:, 1] = (v[:, 1]+.045)*.45
-    band = wares.wall_cloth(rng, wide+.02, .13, np.array([.30, .20, .075]), 'roses', 7, step, rod=False)
+    band = wares.wall_cloth(rng, wide+.02, .13, np.array([.30, .20, .075]), 'roses', 7, step, rod=False, worn=.25)
     b, _ = band.arrays()
     b[:, 1] = (b[:, 1]+.045)*.3-.020
     b[:, 2] += .012
@@ -290,14 +291,12 @@ def altars(c):
     c.put(altar_cloth(rng, 2.22, .90, (.050, .085, .060), 'stars'), (11.485, 0.), west, 1.035)
     c.put(altar_cloth(rng, 1.66, .80, (.255, .070, .045), 'birds'), (1.745, 5.94), west, .985)
     # the host hangs in a covered cup, let down on a cord
-    at, cord = np.array([11.80, 0., 2.52]), []
+    at = np.array([11.80, 0., 2.52])
     kit.turned(c.mesh, at, [(0., .0), (.030, .004), (.034, .012), (.012, .022), (.014, .040), (.046, .062), (.050, .085), (.050, .090),
                             (.030, .118), (.008, .138), (.010, .148), (0., .156)], LATTEN, 'latten', 22, .35)
-    for z0, z1 in ((.156, 3.30),):
-        kit.rods(c.mesh, [at+UP*z0], [at+UP*z1], .0035, [.34, .28, .17], 'cord', 6)
+    kit.rods(c.mesh, [at+UP*.156], [at+UP*3.30], .0035, [.34, .28, .17], 'cord', 6)
     veil(c.mesh, at+UP*.150, rng)
     kit.beams(c.mesh, [[11.80, -2.75, 5.86]], [[11.80, 2.75, 5.86]], .09, .10, made.WOODS['old oak'], rng)
-    del cord
     # the cruets, the pax and a folded cloth at the south end
     z = 1.087-FLOOR
     c.small(wares.cup, (12.02, -.66), 0., z, high=.095, r=.026, tone=LEAD*1.5, kind='plain')

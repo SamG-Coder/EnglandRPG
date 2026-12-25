@@ -84,9 +84,13 @@ class Room:
         piece = make(self.rng, **how)
         self.mesh.join(piece.placed([*at[:2], self.floor+lift], (np.cos(turn), np.sin(turn))))
 
-    def lamp(self, at, front, up):
+    def lamp(self, at, front, up, lit=True):
         """A lantern whose grip is so high, on an iron from what is above it."""
-        self.h.lamps.append((np.array(at, float), np.array(front, float)))
+        if lit:
+            self.h.lamps.append((np.array(at, float), np.array(front, float)))
+        else:
+            for piece in street.lantern():
+                self.mesh.join(piece.placed(at, front))
         wares.lantern_hook(self.mesh, at, up-at[2])
 
     def done(self):
@@ -219,7 +223,8 @@ def inn(h):
     r.small(wares.stockfish, (h.posts[1], 1.35), .5*np.pi, over-.01)
     r.small(wares.herbs, (h.posts[1], 1.85), 0., over, tone=(.17, .14, .07))
     r.small(wares.branch, (h.posts[2], 1.62), 0., over, drop=.62)
-    r.lamp((h.posts[1]-.02, 4.95, z+2.02), (0., 1.), beam+.02)
+    # nobody burns a candle beside such a fire, so this one waits for whoever goes out
+    r.lamp((h.posts[1]-.02, 4.95, z+2.02), (0., 1.), beam+.02, lit=False)
     r.small(wares.sconce, (9.62, .21), np.pi, 1.55)
     r.small(wares.sconce, (.21, 6.02), .5*np.pi, 1.70)
 

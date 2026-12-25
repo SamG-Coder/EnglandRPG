@@ -298,14 +298,14 @@ class Mural:
             z = y[0]+r*high
             for s in (0., gap):
                 if z+s < y[1]:
-                    self.line([(x[0], z+s), (x[1], z+s)], rgb, line, soft=False, thin=.22)
+                    self.line([(x[0], z+s), (x[1], z+s)], rgb, line, soft=False, thin=.22, step=.055)
             if r == rows:
                 break
             first = x[0]+(.5*wide if r % 2 else 0.)
             for c, q in enumerate(np.arange(first, x[1], wide)):
                 for s in (0., gap):
                     if q > x[0]+.02:
-                        self.line([(q+s, z+gap), (q+s, min(z+high, y[1]))], rgb, line, soft=False, thin=.22)
+                        self.line([(q+s, z+gap), (q+s, min(z+high, y[1]))], rgb, line, soft=False, thin=.22, step=.055)
                 if roses and (c+r) % 2 == 0 and q+.75*wide < x[1] and z+high < y[1]:
                     at = np.array([q+.5*(wide+gap), z+.5*(high+gap)])
                     self.line([at-[0., .075], at-[.012, .035], at], rgb, .006, thin=.25)

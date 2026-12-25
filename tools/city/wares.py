@@ -111,7 +111,8 @@ def bedclothes(mesh, level, xs, ys, linen, dye, rng, state='made'):
     over(x0, x1, .10, .10, 64, 46, .004, linen, 'linen', .005, same)
     if state == 'made':
         over(-.44, x1-.01, .26, .20, 60, 48, .014, dye, 'wool', .024, same)
-        over(-.55, -.33, .20, .16, 12, 48, .024, linen*1.03, 'linen', .005, same)
+        # it takes the creases of the wool below, or that would come through
+        over(-.55, -.33, .20, .16, 12, 48, .026, linen*1.03, 'linen', .024, same)
         return
     # thrown back over the foot and the far side, where nobody lies
     s, t = np.meshgrid(np.linspace(0., 1., 72), np.linspace(0., 1., 52), indexing='ij')
@@ -240,7 +241,7 @@ def cloth_rod(mesh, wide, x, rng):
 
 
 def wall_cloth(rng, wide, high, ground=(.235, .062, .038), motif='roses', loops=9, step=.008,
-               rod=True):
+               rod=True, worn=1.):
     """Linen painted in size colours, hung on cords from a rod before the wall
     at y zero. Its upper edge is at zero."""
     mesh = Mesh()
@@ -259,7 +260,7 @@ def wall_cloth(rng, wide, high, ground=(.235, .062, .038), motif='roses', loops=
     p = np.stack([s, t, 0*s], -1).reshape(-1, 3)+w[:3]*9.
     bare = .45*smooth((noise(p, .075)*.35+noise(p, .017)*.65-.62)/.12).reshape(s.shape)
     rub = smooth((t/high-.60)/.3)*smooth((noise(p, .16).reshape(s.shape)-.40)/.25)*smooth((noise(p, .012).reshape(s.shape)-.35)/.3)
-    bare = np.clip(bare+.50*rub+.10*(noise(p, .3).reshape(s.shape)-.3), 0., .8)
+    bare = worn*np.clip(bare+.50*rub+.10*(noise(p, .3).reshape(s.shape)-.3), 0., .8)
     weave = np.array([.40, .345, .245])
     tone = tone+(weave-tone)*bare[..., None]
     tone = tone*(1.-.25*smooth(1.-t/.5))[..., None]*np.exp(.16*(noise(p, .5)-.5)).reshape(s.shape)[..., None]
@@ -268,10 +269,17 @@ def wall_cloth(rng, wide, high, ground=(.235, .062, .038), motif='roses', loops=
 
 
 def painted(x, z, wide, high, ground, motif):
-    """The colours of a painted cloth at points of it, from its lower left."""
+    """The colours of a painted cloth at points of it, from its lower left.
+    Every edge is as soft as the points lie apart, or it would show steps."""
     ground = np.asarray(ground, float)
     pale, dark, gold = np.array([.50, .45, .34]), np.array([.035, .030, .026]), np.array([.40, .27, .07])
+    leaf, soft = np.array([.075, .10, .045]), .009
     tone = np.broadcast_to(ground, x.shape+(3,)).copy()
+
+    def lay(inside, rgb):
+        """Paint where inside, in metres from the edge, is above zero."""
+        nonlocal tone
+        tone = tone+(rgb-tone)*np.clip(.5+inside/soft, 0., 1.)[..., None]
     edge = np.minimum(np.minimum(x, wide-x), np.minimum(z, high-z))
     if motif == 'roses':
         size = .27
@@ -279,48 +287,41 @@ def painted(x, z, wide, high, ground, motif):
         u = (x+.5*size*(row % 2)) % size-.5*size
         v = z % size-.5*size
         r, a = np.hypot(u, v), np.arctan2(v, u)
-        petal = r < .062*(.80+.20*np.abs(np.cos(2.5*a)))
-        tone[petal] = pale
-        tone[petal & (np.abs(np.sin(2.5*a)) < .16) & (r > .02)] = dark
-        tone[r < .016] = gold
-        leaf = (np.abs(np.abs(u)-.095) < .018-.45*np.abs(v)) & (np.abs(v) < .04)
-        tone[leaf] = [.075, .10, .045]
-        lines = (np.abs((x+z) % size) < .006) | (np.abs((x-z) % size) < .006)
-        tone[lines & (r > .075)] = gold*.8
+        lines = np.minimum(np.abs((x+z+.5*size) % size-.5*size), np.abs((x-z+.5*size) % size-.5*size))/2.**.5
+        lay(np.minimum(.0035-lines, r-.075), gold*.8)
+        lay(np.minimum(.016-.45*np.abs(v)-np.abs(np.abs(u)-.095), .04-np.abs(v)), leaf)
+        lay(.062*(.80+.20*np.abs(np.cos(2.5*a)))-r, pale)
+        lay(np.minimum(.0028-r*np.abs(np.sin(2.5*a))/2.5, np.minimum(r-.02, .050-r)), dark)
+        lay(.016-r, gold)
     elif motif == 'birds':
         size = .34
         row = np.floor(z/size)
         flip = np.where((row+np.floor((x+.5*size*(row % 2))/size)) % 2 < 1., 1., -1.)
         u = ((x+.5*size*(row % 2)) % size-.5*size)*flip
         v = z % size-.5*size
-        body = (u/.075)**2+((v-.12*u)/.036)**2 < 1.
-        head = (u-.075)**2+(v-.042)**2 < .021**2
-        beak = (np.abs(v-.042) < .008) & (u > .09) & (u < .118)
-        tail = (u < -.055) & (u > -.15) & (np.abs(v+.022+.25*(u+.055)) < .020)
-        wing = (u/.05)**2+((v-.008)/.018)**2 < 1.
-        legs = (np.abs(np.abs(u-.005)-.014) < .003) & (v < -.03) & (v > -.075)
-        tone[body | head | tail] = pale
-        tone[wing] = gold
-        tone[beak | legs] = dark
-        ring = np.abs(np.hypot(u, v)-.150)
-        tone[ring < .005] = gold
+        lay(.0035-np.abs(np.hypot(u, v)-.150), gold)
+        lay(np.minimum(.020-np.abs(v+.022+.25*(u+.055)), np.minimum(-.055-u, u+.15)), pale)
+        lay(.036*(1.-np.hypot(u/.075, (v-.12*u)/.036)), pale)
+        lay(.021-np.hypot(u-.075, v-.042), pale)
+        lay(np.minimum(.007-np.abs(v-.042), np.minimum(u-.09, .118-u)), dark)
+        lay(np.minimum(.003-np.abs(np.abs(u-.005)-.014), np.minimum(-.03-v, v+.075)), dark)
+        lay(.018*(1.-np.hypot(u/.05, (v-.008)/.018)), gold)
     else:
         size = .21
         row = np.floor(z/.16)
-        tone[(row % 2) < 1.] = pale*.9
-        u = x % size-.5*size
-        v = z % .16-.08
-        star = np.hypot(u, v) < .030+.022*np.abs(np.cos(3.*np.arctan2(v, u)))**6
-        tone[star] = np.where((row % 2 < 1.)[star][:, None], ground, gold)
-    inside = edge < .085
-    tone[inside] = pale*.95
+        u, v = x % size-.5*size, z % .16-.08
+        light = (row % 2) < 1.
+        lay(np.where(light, .08-np.abs(v), -.08+np.abs(v)), pale*.9)
+        star = .030+.022*np.abs(np.cos(3.*np.arctan2(v, u)))**6-np.hypot(u, v)
+        lay(star, np.where(light[..., None], ground, gold))
+    lay(.085-edge, pale*.95)
     along = np.where(np.minimum(x, wide-x) < np.minimum(z, high-z), z, x)
-    wave = np.abs(edge-.043-.018*np.sin(along*2.*np.pi/.17)) < .0075
-    tone[inside & wave] = ground*.8
-    dot = np.hypot((along+.0425) % .085-.0425, edge-.043+.018*np.sin(along*2.*np.pi/.17)) < .010
-    tone[inside & dot] = ground
-    tone[np.abs(edge-.085) < .006] = dark
-    tone[edge < .010] = dark
+    vine = .043+.018*np.sin(along*2.*np.pi/.17)
+    border = .080-edge
+    lay(np.minimum(border, .0065-np.abs(edge-vine)), ground*.8)
+    lay(np.minimum(border, .010-np.hypot((along+.0425) % .085-.0425, edge-.086+vine)), ground)
+    lay(.004-np.abs(edge-.085), dark)
+    lay(.010-edge, dark)
     return tone
 
 
@@ -331,30 +332,32 @@ def cloak(rng, long=1.12, wide=.46, dye=None, hood=True):
     tone = kit.paint(dye if dye is not None else DYES[int(rng.integers(len(DYES)))], rng, 1, .12, .03)[0]
 
     def fall(long, half, k, lift, tone, thick):
-        """Cloth that is gathered at the top and falls in pipes, which open
-        out and run into each other on their way down."""
-        n, m = int(k*13), 30
+        """Cloth that is gathered at the top. Its many small folds run into a
+        few broad ones on their way down, and no two are of one width."""
+        n, m = int(k*15), 30
         a, t = np.meshgrid(np.linspace(-1., 1., n), np.linspace(0., 1., m), indexing='ij')
-        w = rng.uniform(0., 6.28, 6)
-        own = np.interp(a[:, 0], np.linspace(-1., 1., int(k)+2), rng.uniform(.55, 1.25, int(k)+2))[:, None]
-        phase = np.pi*k*(a+.10*np.sin(3.*a+w[0])+.05*t*np.sin(5.*a+w[1]))
+        w = rng.uniform(0., 6.28, 8)
+        b = a+.13*np.sin(2.3*a+w[0])+.07*np.sin(5.1*a+w[1])+.05*t*np.sin(4.*a+w[2])
+        small, broad = np.pi*k*b, .55*np.pi*k*b+w[3]
+        merged = smooth((t+.28*np.sin(3.*a+w[4])-.18)/.55)
+        deep = .75+.35*np.sin(2.9*a+w[5])
+        wave = (1.-merged)*.60*np.cos(small)+merged*(deep*np.cos(broad+.5*np.sin(broad))+.22*np.cos(small))
         out = .026+(half-.026)*(.52*np.clip(t/.34, 0., 1.)**.8+.48*t)
         out = out*np.where(a < 0., 1.+.16*np.sin(w[2]), 1.-.16*np.sin(w[2]))
-        size = own*(.010+.034*np.clip(t/.5, 0., 1.)**.7)*min(1., half/.2)
-        # a pipe is wider than its neck, so its sides turn under
-        x = out*(a+.05*np.sin(2.*a+w[3])*t)+size*.42*np.sin(2.*phase)
+        size = (.008+.030*np.clip(t/.55, 0., 1.)**.8)*min(1., half/.2)
+        x = out*(a+.05*np.sin(2.*a+w[6])*t)+.30*size*merged*np.sin(2.*broad)
         round_ = np.sqrt(np.clip(1.-.8*a*a, 0., 1.))
-        y = -lift-(.016+.040*np.clip(t/.25, 0., 1.))*round_-size*np.cos(phase)*(.45+.55*round_)
+        y = -lift-(.016+.040*np.clip(t/.25, 0., 1.))*round_-size*wave*(.45+.55*round_)
         y = np.minimum(y, .034)
-        z = .012-long*t*(1.+.035*np.sin(2.2*a+w[4])-.05*(1.-round_))-.012*np.cos(phase)*t
+        z = .012-long*t*(1.+.035*np.sin(2.2*a+w[7])-.05*(1.-round_))-.010*wave*t
         q = np.stack([x, y, z], -1)
-        shade = aged(a.shape, tone, rng, q, .16)*(1.-.34*(.5+.5*np.cos(phase+np.pi))*np.clip(t*3., 0., 1.))[..., None]
+        shade = aged(a.shape, tone, rng, q, .16)*(1.-.10*(1.-np.clip(wave+.5, 0., 1.))*np.clip(t*3., 0., 1.))[..., None]
         mud = smooth(1.2-(1.-t)/.16)
         shade = shade+(np.array([.16, .115, .07])-shade)*(.45*mud*noise(q.reshape(-1, 3)*3.+w[:3], .2).reshape(a.shape))[..., None]
         cloth(mesh, q[::-1], shade[::-1], 'wool', thick, back=2)
-    fall(long, .5*wide, int(rng.integers(4, 7)), 0., tone, .005)
+    fall(long, .5*wide, int(rng.integers(5, 8)), 0., tone, .005)
     if hood:
-        fall(rng.uniform(.30, .38), .165, 3, .034, tone*rng.uniform(.8, 1.2), .005)
+        fall(rng.uniform(.26, .40), rng.uniform(.13, .17), 4, .030, tone*rng.uniform(.8, 1.2), .005)
     return mesh
 
 
