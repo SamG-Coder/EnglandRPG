@@ -49,7 +49,21 @@ fn everybody_in_york_can_walk_to_all_his_places() {
     let name = env::var_os("ENGLANDRPG_YORK").expect("name the scene of York");
     let scene = Scene::load(&PathBuf::from(name)).unwrap();
     let rounds = Rounds::at(crate::parish::Place::York);
-    walks_everywhere(&Footing::new(&scene).unwrap(), rounds);
+    let floor = Footing::new(&scene).unwrap();
+    // Whoever stands before the counter sees who sells behind it.
+    let mut hidden = vec![];
+    for shop in rounds.places.iter().filter(|it| it.sells.is_some()) {
+        let before = shop.id.replace("sells", "shop");
+        let buyer = rounds.places.iter().find(|it| it.id == before).unwrap();
+        let [from, to] = [buyer, shop].map(|it| it.spot(0)[0]);
+        let [low, high] = [from, to].map(|p| floor.ground_height(p));
+        let eye = from.extend(low + crate::footing::EYE);
+        if (high - low).abs() > 0.4 || !floor.in_sight(eye, to.extend(high + 1.5)) {
+            hidden.push(format!("{} {low:.2} {high:.2}", shop.id));
+        }
+    }
+    assert!(hidden.is_empty(), "out of sight: {}", hidden.join(", "));
+    walks_everywhere(&floor, rounds);
 }
 
 fn walks_everywhere(floor: &Footing, rounds: &Rounds) {
@@ -75,6 +89,8 @@ fn walks_everywhere(floor: &Footing, rounds: &Rounds) {
         }
     }
     let walls: Vec<String> = (own.iter())
+        // To the feet a house is solid, also behind the board of a shop.
+        .filter(|[_, place]| rounds.places[*place].sells.is_none())
         .filter(|[who, place]| !floor.clear(rounds.spot(*who, *place)[0]))
         .map(|[who, place]| {
             format!(
