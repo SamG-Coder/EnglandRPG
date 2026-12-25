@@ -197,9 +197,9 @@ impl Probe {
             Part::After if done == AFTER => {
                 self.steers(false);
                 self.notes("he is through");
+                self.report();
                 if self.lock + 1 == self.ways.len() {
                     self.begins(Part::Over);
-                    self.report();
                     el.exit();
                     return Ok(());
                 }
@@ -214,29 +214,22 @@ impl Probe {
         Ok(())
     }
 
-    fn report(&self) {
-        for (name, bytes, left) in &self.memory {
-            println!(
-                "{name}: {:.2} GiB on the card, {:.2} GiB left",
-                *bytes as f64 / f64::from(1 << 30),
-                *left as f64 / f64::from(1 << 30)
-            );
+    /// What this lock has cost. The program may be stopped at the next one.
+    fn report(&mut self) {
+        for (name, bytes, left) in self.memory.drain(..) {
+            let [bytes, left] = [bytes, left].map(|it| it as f64 / f64::from(1 << 30));
+            println!("{name}: {bytes:.2} GiB on the card, {left:.2} GiB left");
         }
-        for lock in 0..self.ways.len() {
-            println!("{:?}", self.ways[lock]);
-            for part in [Part::Waits, Part::Stands, Part::Goes, Part::After] {
-                self.tells(lock, part);
-            }
-            let row = self.rows.iter().position(|it| it.lock == lock && it.over);
-            let near = row.map_or(0..0, |i| i.saturating_sub(6)..self.rows.len().min(i + 7));
-            let near = self.rows[near]
-                .iter()
-                .map(|it| format!("{:.1}", it.interval));
-            println!(
-                "    around the change: {}",
-                near.collect::<Vec<_>>().join(" ")
-            );
+        let lock = self.lock;
+        for part in [Part::Waits, Part::Stands, Part::Goes, Part::After] {
+            self.tells(lock, part);
         }
+        let row = (self.rows.iter()).position(|it| it.lock == lock && it.over);
+        let near = row.map_or(0..0, |i| i.saturating_sub(6)..self.rows.len().min(i + 7));
+        let near: Vec<_> = (self.rows[near].iter())
+            .map(|it| format!("{:.1}", it.interval))
+            .collect();
+        println!("    around the change: {}", near.join(" "));
     }
 
     fn tells(&self, lock: usize, part: Part) {

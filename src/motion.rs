@@ -247,7 +247,7 @@ pub struct Pose {
 }
 
 impl Pose {
-    /// Everybody with what he wears.
+    /// Those who have something on by now. The others keep their shape.
     pub(crate) fn people(&self) -> impl Iterator<Item = (&crate::people::Frame, u32)> {
         self.actors.iter().zip(self.dress.iter().copied())
     }

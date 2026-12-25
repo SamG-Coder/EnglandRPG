@@ -29,10 +29,12 @@ const LEFT: u64 = 3 << 29;
 
 /// What a place needs of the card, a little more than was measured.
 fn needs(place: Place) -> u64 {
-    match place {
-        Place::Way => 33 * (1 << 30) / 10,
-        Place::Wharram | Place::York => 50 * (1 << 30) / 10,
-    }
+    let tenths = match place {
+        Place::Way => 34,
+        Place::York => 56,
+        Place::Wharram => 70,
+    };
+    tenths * (1 << 30) / 10
 }
 
 #[derive(Default)]

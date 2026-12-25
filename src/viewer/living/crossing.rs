@@ -80,8 +80,8 @@ impl Living {
         let torch = own.torch.takes_over(&mut his.torch, by);
         let horse = own.horses.takes_over(&mut his.horses, by);
         std::mem::swap(&mut self.file, &mut from.file);
-        std::mem::swap(&mut self.ways.open, &mut from.ways.open);
         (self.dawned, self.passed, self.jumped) = (from.dawned, from.passed, from.jumped);
+        self.came = true;
         (self.unsaved, self.trouble) = (from.unsaved.take(), from.trouble.take());
         (self.cue, self.wakes, self.before) = (from.cue.take(), 0., None);
         self.hint = "";

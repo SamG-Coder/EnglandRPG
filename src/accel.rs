@@ -1120,7 +1120,7 @@ impl World {
             "incomplete instance pose"
         );
         ensure!(
-            [frame.actors.len(), frame.dress.len()] == [self.skin.len(); 2],
+            frame.actors.len() == self.skin.len() && frame.dress.len() <= frame.actors.len(),
             "missing actor pose"
         );
         ensure!(times.iter().all(|t| t.is_finite()), "invalid wind pose");

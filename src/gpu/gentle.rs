@@ -34,7 +34,7 @@ pub fn gently<T>(work: impl FnOnce() -> T) -> T {
     work()
 }
 
-pub(super) fn is_on() -> bool {
+pub fn is_on() -> bool {
     GENTLE.get()
 }
 

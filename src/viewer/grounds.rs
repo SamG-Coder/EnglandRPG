@@ -82,6 +82,7 @@ impl Grounds {
         let mut living = Living::comes(parish, names, &scene.worn_by(0), None)?;
         let herd: Vec<_> = cast.beasts.iter().map(|it| it.who.clone()).collect();
         living.settle(scene, &herd, &mut floor)?;
+        living.may_reach(self.o.reaches());
         let camera = living.stands(&floor);
         bout.duel.agree(Some(living.truce(&floor)));
         bout.restart(camera, &floor)?;

@@ -231,6 +231,7 @@ impl Build {
             joints,
             press: None,
             bath: None,
+            again: false,
         }
     }
 

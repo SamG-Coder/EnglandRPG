@@ -638,6 +638,49 @@ fn there_is_a_rail_outside_the_bar_and_only_there() {
 }
 
 #[test]
+fn nobody_walks_through_a_horse_that_is_led() {
+    for hz in [30f32, 60., 144.] {
+        // She stands across the way of the smith, or he leads her along it.
+        for leads in [false, true] {
+            let mut it = stage("brown", Vec2::ZERO, [Vec2::new(0., 2.2), -Vec2::Y]);
+            looks(&mut it, Vec2::Y);
+            it.draw(1. / hz);
+            assert!(it.press(K::KeyX));
+            let [from, to] = if leads {
+                [Vec2::new(0.4, -14.), Vec2::new(0., 13.)]
+            } else {
+                [Vec2::new(-4., 2.2), Vec2::new(12., 2.4)]
+            };
+            let errand = crate::parish::Errand {
+                to: to.into(),
+                near: 1.,
+                pace: 1.25,
+                post: None,
+            };
+            it.living.systems.folk.bring("nicholas", [from, to - from]);
+            if leads {
+                looks(&mut it, -Vec2::Y);
+                holds(&mut it, K::KeyW, true);
+            }
+            let mut near = f32::MAX;
+            for k in 0..(22. * hz) as u32 {
+                // He does not mind whose horse it is.
+                (it.living.parish.errands).insert("nicholas".into(), errand);
+                it.draw(1. / hz);
+                let her = body(horse(&it).at(), horse(&it).strider.bearing());
+                near = near.min(her.distance(it.at(1)));
+                if k as f32 > 9. * hz {
+                    holds(&mut it, K::KeyW, false);
+                }
+            }
+            println!("{hz} {leads} {near} {}", it.at(1));
+            assert!((0.1..1.5).contains(&near), "{hz} {leads} {near}");
+            assert!(it.at(1).distance(to) < 1.6, "{hz} {leads} {}", it.at(1));
+        }
+    }
+}
+
+#[test]
 fn she_never_goes_through_people() {
     for (hz, fast) in [(30., false), (60., true), (144., true)] {
         let mut it = mounted(hz);

@@ -615,6 +615,7 @@ mod tests {
             cue: &mut it.cue,
             passage: &mut it.passage,
             moved: &mut it.moved,
+            led: &mut it.led,
         };
         let trade = &mut it.systems.trade;
         trade.advance(&mut now, frames).unwrap();
@@ -632,6 +633,7 @@ mod tests {
             joints: [crate::people::Rigid::ID; crate::people::JOINTS],
             press: None,
             bath: None,
+            again: false,
         };
         let there = |it: &mut Living, at: [(&str, Option<Act>); 2]| {
             for (who, (place, does)) in ["alan", "richard"].into_iter().zip(at) {

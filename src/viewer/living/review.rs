@@ -4,7 +4,7 @@
 //! pipe for what is filmed.
 use super::*;
 use crate::{
-    parish::{Did, Errand, Slot},
+    parish::{Course, Did, Errand, Lock, Place, Slot},
     people::FACE,
     viewer::{input::Act, understudy::Understudy},
 };
@@ -19,6 +19,8 @@ mod times;
 
 /// How near he comes to a place, in metres.
 const NEAR: f32 = 0.08;
+/// So many metres before him he looks on a road.
+const SEES: f32 = 6.;
 
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
@@ -55,6 +57,8 @@ enum Step {
     Bring(String, [f32; 2], [f32; 2]),
     Walk([f32; 2]),
     Run([f32; 2]),
+    /// He goes along a road to its end, through the locks too.
+    Road(Road),
     /// He turns to a point: east, north, up.
     Look([f32; 3]),
     /// He turns to somebody, by his name in the story.
@@ -101,6 +105,14 @@ enum Step {
     Pictures(Vec<(String, f32)>),
     /// What the pictures of the next so many seconds cost, for times.json.
     Time(String, f32),
+}
+
+/// A road in the measures of the way to York, and the keys that stay down.
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Road {
+    line: Course,
+    keys: String,
 }
 
 /// What both hands do for so many seconds.
@@ -511,6 +523,17 @@ impl Live {
                 }
                 far <= NEAR
             }
+            Step::Road(road) => {
+                let here = self.living.as_ref().context("no living village")?;
+                let lock = Lock::between(here.parish.place, Place::Way);
+                let by = lock.map_or(Vec2::ZERO, |it| it.shift().truncate());
+                let at = view.eye.truncate() + by;
+                let along = road.line.along(at)[0];
+                let way = road.line.at(along + SEES) - at;
+                Understudy::look(&view, way.normalize().extend(-0.2), dt, &mut acts);
+                held = road.keys.chars().map(key).collect::<Result<_>>()?;
+                along >= road.line.long() - 1.
+            }
             Step::Look(at) => {
                 let way = Vec3::from(*at) - view.eye;
                 Understudy::look(&view, way, dt, &mut acts) < 0.02
@@ -674,9 +697,10 @@ impl Live {
         while let Some(step) = play.steps.front().cloned() {
             let i = self.frames;
             let seconds = (i - begun) as f32 * dt;
-            // Reading a place takes as long as the disk does.
-            let most = if matches!(step, Step::Fetched) {
-                600.
+            // Reading a place takes as long as the disk does, and it is two
+            // kilometres to York.
+            let most = if matches!(step, Step::Fetched | Step::Road(_)) {
+                1800.
             } else {
                 60.
             };

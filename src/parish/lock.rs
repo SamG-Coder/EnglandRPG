@@ -19,13 +19,17 @@ const EDGE: f32 = 36.;
 /// Metres at its end in which he goes over whatever he sees.
 const LAST: f32 = 6.;
 
+/// The middle of a road, from one point to the next.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Course(Vec<[f32; 2]>);
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Lock {
     pub from: Place,
     pub to: Place,
     /// Its middle, from the side that he comes from.
-    line: Vec<[f32; 2]>,
+    line: Course,
     shift: [f32; 3],
     #[serde(rename = "basis")]
     _basis: Basis,
@@ -60,7 +64,7 @@ impl Lock {
 
     /// He is about to come out of it on the other side.
     pub fn ends(&self, at: Vec2) -> bool {
-        self.along(at)[0] > self.long() - LAST
+        self.line.along(at)[0] > self.long() - LAST
     }
 
     /// What has to be added to a place here for the same place there.
@@ -68,10 +72,43 @@ impl Lock {
         self.shift.into()
     }
 
-    /// Each stretch of its line, and the metres before it.
+    /// Metres to the nearest point of it.
+    pub fn far(&self, at: Vec2) -> f32 {
+        self.line.far(at)
+    }
+
+    pub fn long(&self) -> f32 {
+        self.line.long()
+    }
+
+    /// The same way at the end of a lock leads into the other place. This is
+    /// a point so many metres along it.
+    pub fn at(&self, along: f32) -> Vec2 {
+        self.line.at(along)
+    }
+
+    /// The point on its line so many metres after the one where he is.
+    #[cfg(test)]
+    pub fn after(&self, at: Vec2, metres: f32) -> Vec2 {
+        self.at(self.line.along(at)[0] + metres)
+    }
+
+    pub fn stage(&self, at: Vec2) -> Stage {
+        let ([along, beside], long) = (self.line.along(at), self.long());
+        match along {
+            _ if beside > BESIDE || along < 0. => Stage::Outside,
+            _ if along < 0.5 * long + BEHIND => Stage::Before,
+            _ if along <= long => Stage::Open,
+            _ => Stage::Through,
+        }
+    }
+}
+
+impl Course {
+    /// Each stretch of it, and the metres before it.
     fn stretches(&self) -> impl Iterator<Item = (f32, [Vec2; 2])> {
         let mut before = 0.;
-        self.line.windows(2).map(move |ends| {
+        self.0.windows(2).map(move |ends| {
             let ends = [ends[0], ends[1]].map(Vec2::from);
             let here = before;
             before += ends[0].distance(ends[1]);
@@ -94,8 +131,8 @@ impl Lock {
 
     /// How many metres along it he is, and how many beside it. The first and
     /// the last stretch go on beyond its ends.
-    fn along(&self, at: Vec2) -> [f32; 2] {
-        let last = self.line.len().saturating_sub(2);
+    pub fn along(&self, at: Vec2) -> [f32; 2] {
+        let last = self.0.len().saturating_sub(2);
         let all = self.stretches().enumerate().map(|(i, (before, [a, b]))| {
             let long = a.distance(b);
             let way = (b - a) / long;
@@ -108,24 +145,7 @@ impl Lock {
             .unwrap_or([0., f32::MAX])
     }
 
-    /// The point on its line so many metres after the one where he is.
-    #[cfg(test)]
-    pub fn after(&self, at: Vec2, metres: f32) -> Vec2 {
-        self.at(self.along(at)[0] + metres)
-    }
-
-    pub fn stage(&self, at: Vec2) -> Stage {
-        let ([along, beside], long) = (self.along(at), self.long());
-        match along {
-            _ if beside > BESIDE || along < 0. => Stage::Outside,
-            _ if along < 0.5 * long + BEHIND => Stage::Before,
-            _ if along <= long => Stage::Open,
-            _ => Stage::Through,
-        }
-    }
-
-    /// The same way at the end of a lock leads into the other place. This is
-    /// a point so many metres along it.
+    /// A point so many metres along it.
     pub fn at(&self, along: f32) -> Vec2 {
         let mut last = Vec2::ZERO;
         for (before, [a, b]) in self.stretches() {
@@ -162,7 +182,8 @@ impl Parish {
         self.errands = std::mem::replace(&mut there.errands, errands);
         self.hidden = std::mem::replace(&mut there.hidden, hidden);
         self.lights = std::mem::replace(&mut there.lights, lights);
-        there.place = lock.from;
+        // They have lived there until now.
+        (there.place, there.now) = (lock.from, self.now);
         self.lying.extend(along.into_iter().map(|it| super::Lying {
             at: shifted(it.at),
             ..it
@@ -193,13 +214,32 @@ mod tests {
             let back = Lock::between(lock.to, lock.from).unwrap();
             assert_eq!(lock.shift(), -back.shift());
             assert!(lock.long() >= 40. && (lock.long() - back.long()).abs() < 0.2);
-            for (there, here) in lock.line.iter().zip(back.line.iter().rev()) {
+            for (there, here) in lock.line.0.iter().zip(back.line.0.iter().rev()) {
                 let there = Vec2::from(*there) + lock.shift().truncate();
                 assert!(there.distance(Vec2::from(*here)) < 0.15, "{there}");
             }
             all += 1;
         }
         assert_eq!(all, 4);
+    }
+
+    /// The three scenes are built for these points.
+    #[test]
+    fn the_middle_of_each_lock_lies_where_the_road_has_it() {
+        let [village, york] = [[-240.7, 93.8], [179.2, 192.4]];
+        let [first, last] = [[489.3, -115.2], [-536.8, 196.4]];
+        for (from, to, leaves, arrives) in [
+            (Place::Wharram, Place::Way, village, first),
+            (Place::Way, Place::York, last, york),
+            (Place::York, Place::Way, york, last),
+            (Place::Way, Place::Wharram, first, village),
+        ] {
+            let lock = Lock::between(from, to).unwrap();
+            let middle = lock.at(0.5 * lock.long());
+            assert!(middle.distance(leaves.into()) < 0.6, "{from:?} {middle}");
+            let there = middle + lock.shift().truncate();
+            assert!(there.distance(arrives.into()) < 0.6, "{to:?} {there}");
+        }
     }
 
     #[test]
@@ -247,6 +287,7 @@ mod tests {
         let before = it.clone();
         let mut there = before.clone();
         there.arrives(Place::Way);
+        there.now = there.now.after(-600.);
         it.crosses(lock, &mut there);
         let by = lock.shift();
         assert_eq!(it.place, Place::Way);
@@ -258,7 +299,8 @@ mod tests {
             it.lying[0].at,
             <[f32; 3]>::from((at + Vec2::Y).extend(1.) + by)
         );
-        // His neighbours wait where they are.
+        // His neighbours wait where they are, and stood there until now.
+        assert_eq!(there.now, before.now);
         assert!(there.folk == before.folk && there.place == Place::Wharram);
         it.crosses(back, &mut there);
         assert_eq!(it.place, Place::Wharram);

@@ -55,13 +55,14 @@ impl Scene {
         let ground = self.landscape.take();
         let grass = (self.site.as_mut()).map(|site| std::mem::take(&mut site.instances));
         rayon_core::spawn(move || {
-            let bytes = size_of_val(shapes.0.as_slice())
-                + size_of_val(shapes.1.as_slice())
-                + size_of_val(maps.0.as_slice())
-                + size_of_val(maps.1.as_slice());
+            let bytes = |a: usize, b: usize| (a + b) >> 20;
+            let [shapes_mib, maps_mib] = [
+                bytes(size_of_val(&*shapes.0), size_of_val(&*shapes.1)),
+                bytes(size_of_val(&*maps.0), size_of_val(&*maps.1)),
+            ];
             drop((shapes, maps, ground, grass));
             crate::load_mark(format_args!(
-                "released {bytes} CPU geometry, map and wind bytes"
+                "released {shapes_mib} MiB of geometry and {maps_mib} MiB of maps and wind"
             ));
         });
         rig

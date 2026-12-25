@@ -31,28 +31,19 @@ The initial fill prioritizes shared prototypes and then distance to block bounds
 
 ## Another place beside the game
 
-`src/viewer/stream.rs` reads a second place and brings it to the card while the first one is played. Nothing in the game asks for it yet. The parts are these.
+The village, the road and York are three scenes, each with its own zero. The road lies between the other two, and at both of its ends it goes through a lock, a stretch that both scenes show alike. 250 m before a lock [locks.rs](../../src/viewer/locks.rs) fetches the place behind it, and in the lock he goes over between two pictures. 400 m behind it the place before goes again. The parts are these.
 
-- One thread of low priority reads the scene. A second one builds it on the card, with six cores of its own pool. The clothes of every picture need the others.
-- The second thread never submits. It hands each command buffer to the window (`src/gpu/slice.rs`), which sends at most one behind each picture. The portions follow the time that the last ones took, with 2.5 ms of the card as the aim.
+- [stream.rs](../../src/viewer/stream.rs) reads the place on one thread and builds it on the card on a second one. Both have low priority and a pool of six cores ([beside.rs](../../src/beside.rs)). The clothes of every picture are worked out in the common pool and would wait there behind whatever takes long. A thread that is started by one of these has to ask for a pool as well, as the one that reads the skins for the blood does.
+- The second thread never submits. It hands each command buffer to the window (`src/gpu/slice.rs`), which sends at most one behind each picture. The portions follow the time that the last ones took, with 2.5 ms of the card as the aim. The people of the place get into their pose three at a time.
 - While the driver gives room or takes it back, the picture waits for its own calls, and the card cleans whatever it gives. So the structures are built in one room that is used again and again, the finished ones share yards of 32 MB, and a buffer above 64 MB is joined from pieces of 64 MB by sparse binding on a transfer queue (`src/gpu/gentle.rs`). After each piece the thread rests. The old place goes the same way.
-- `Renderer::exchange` puts the other place in. Both must need the same programs, and it says so if they do not.
+- As soon as the card has the scene, the loading thread lets go of what lies in main memory, 8 MB at a time with rests in between (`src/heap.rs`). Windows takes memory back under a lock that all threads want.
+- [grounds.rs](../../src/viewer/grounds.rs) holds what the game needs of a place besides the card, and `Renderer::goes_over` puts the other place in. The camera, he himself, his horse and whatever lies near him move by the shift of the lock from `assets/life/roads.json`, with their clothes, their blood and their last picture. So the next picture has a true one before it, and neither DLSS nor Frame Generation begins anew.
+- Nobody may vanish or appear before his eyes. As long as he could see somebody of either place he goes on in the lock, at the most until 6 m before its end. Whoever is after him gives up 36 m before the lock and looks after him ([hunt.rs](../../src/viewer/living/law/hunt.rs)).
 
-Measured on 25 December 2026 on a GeForce RTX 5080 and a Ryzen 7 9800X3D at 2560 × 1440 with DLSS 4.5 Quality, Ray Reconstruction, Neural Rendering and Frame Generation at 6x. The village is played and York comes. Five runs of the same loader, the first as a timing job and the others in the common queue. "Over" counts the pictures that took so much longer than the middle of their 24 neighbours. The 420 pictures before had none to two of them over 4 ms and none over 8 ms.
+The card is asked for its free room before a place is fetched. There has to be enough for the place and 1.5 GiB more. If not, it is tried again every two seconds, and if he comes through the lock before that, he goes over in the dark like on every other road. If the card runs short although there was enough, the fetched place goes again and he stays.
 
-| Run | York comes in | Pictures | Middle before | Middle meanwhile | Longest | Over 4 ms | Over 8 ms |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 21.7 s | 734 | 28.28 ms | 29.35 ms | 45.26 ms | 9 | 4 |
-| 2 | 21.3 s | 735 | 29.95 ms | 28.60 ms | 34.78 ms | 2 | 0 |
-| 3 | 38.4 s | 984 | 31.16 ms | 33.22 ms | 140.06 ms | 47 | 15 |
-| 4 | 21.8 s | 709 | 29.80 ms | 30.56 ms | 37.11 ms | 2 | 0 |
-| 5 | 20.4 s | 671 | 29.92 ms | 30.18 ms | 42.85 ms | 3 | 1 |
-
-In the third run the card was full. Streamline reported that it had no memory left, Frame Generation stopped until the end, and the pictures took 49 ms even after York was there. What else was on the card then is not known. In runs 4 and 5 the whole card was watched. It has 16,303 MiB, the desktop alone takes about 820, and the highest points were 14,995 and 15,123. So the village and York fit side by side with little more than 1 GiB to spare, and another program can take that. A lighter scene between them avoids it, and whoever sends for a place has to ask the card for its room first.
-
-The program itself holds 9.71 GB with the village alone, 14.66 GB with both, and 9.71 GB again after York has gone. The longest slice of the first run took 4.41 ms of the card.
-
-`ENGLANDRPG_ROAD` holds the options of the game for the test that measures this, `another_place_comes_to_the_card_while_this_one_is_played`.
+@@TABLE@@
+`ENGLANDRPG_ROAD` holds the options of the game for the test that measures this, `he_goes_from_place_to_place_without_a_dark_picture`, and `ENGLANDRPG_WAYS` the places one after the other.
 
 ## Reproduce the storage comparison
 

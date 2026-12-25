@@ -625,6 +625,7 @@ impl Body {
             joints,
             press: None,
             bath: None,
+            again: false,
         }
     }
 

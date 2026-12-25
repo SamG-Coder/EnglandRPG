@@ -50,7 +50,7 @@ pub use healing::{Hurt, LIMBS, Limb};
 pub use herbs::{Herbs, PEGS, Plant};
 pub use horses::{Horse, Left, Stands};
 pub use keep::{hold, let_go};
-pub use lock::{Lock, Stage};
+pub use lock::{Course, Lock, Stage};
 pub use lying::Lying;
 pub use man::{At, Man};
 pub use people::{PEOPLE, Somebody};

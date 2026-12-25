@@ -931,9 +931,11 @@ impl Village {
         if let Some(duel) = now.bout.as_ref().map(|bout| &bout.duel) {
             bodies.extend(duel.led().skip(1).filter_map(|man| duel.body(man)));
         }
+        bodies.extend(now.led.iter());
         self.others.travel(&bodies, now.floor, now.dt);
         if let Some(bout) = &mut now.bout {
-            bout.duel.pass_by(&self.others.bodies().collect::<Vec<_>>());
+            let others = self.others.bodies().chain(now.led.iter().copied());
+            bout.duel.pass_by(&others.collect::<Vec<_>>());
         }
         self.turn(now, self.others.eyes(&frames[0]));
         self.pose(now, frames);

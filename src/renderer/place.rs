@@ -2,6 +2,10 @@
 //! when he comes from one place into the next. A place can be made beside a
 //! game that is played in another one.
 use super::*;
+use crate::gpu::gentle;
+
+/// So many people get into their pose behind one picture of another place.
+const FEW: usize = 3;
 
 /// What the programs are made for. Places of the same form take turns with
 /// them.
@@ -198,11 +202,18 @@ impl Place {
     /// Everybody is in this pose from now on, and his clothes hang still. Then
     /// little is left to do in the first picture that shows them.
     pub fn poses(&mut self, q: &mut Queue, pose: Pose) -> Result<()> {
-        // The past of a pose is a place of its own.
-        for _ in 0..2 {
-            self.world.start_clothing(&pose)?;
+        // Beside a game the card takes only a few people behind each picture.
+        let all = pose.actors.len();
+        let few = if gentle::is_on() { FEW } else { all.max(1) };
+        let mut part = pose.clone();
+        // The past of a pose is a place of its own, so there is one more after
+        // the last of them.
+        for turn in 1..=all.div_ceil(few).max(1) + 1 {
+            part.dress.clone_from(&pose.dress);
+            part.dress.truncate(turn * few);
+            self.world.start_clothing(&part)?;
             q.begin()?;
-            self.world.update(q, &pose, pose.wind, false)?;
+            self.world.update(q, &part, part.wind, false)?;
             q.finish(None)?;
         }
         self.stand(&pose)?;

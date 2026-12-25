@@ -6,7 +6,6 @@
 //! time has gone by until he comes.
 use super::{
     grounds::{Grounds, Sky},
-    priority::goes_last,
     *,
 };
 use crate::{
@@ -23,10 +22,6 @@ use std::{
     sync::Arc,
     thread::{self, JoinHandle},
 };
-
-/// So many cores of the pool help them. The clothes of every picture need the
-/// others.
-const HELP: usize = 6;
 
 /// A place that can be shown at once.
 pub(super) struct Ready {
@@ -63,15 +58,7 @@ pub(super) fn beside<T: Send + 'static>(
     name: &str,
     work: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<JoinHandle<Result<T>>> {
-    let starts = || {
-        goes_last();
-        crate::heap::in_pieces();
-    };
-    let works = move || {
-        starts();
-        let pool = rayon_core::ThreadPoolBuilder::new().num_threads(HELP);
-        pool.start_handler(move |_| starts()).build()?.install(work)
-    };
+    let works = move || crate::beside::alone(work)?;
     Ok(thread::Builder::new().name(name.into()).spawn(works)?)
 }
 

@@ -23,7 +23,7 @@ const HOUSES: [[f32; 4]; 10] = [
     [-14., -12., -9., -11.7],
     [-7.9, -12., -6., -11.7],
 ];
-const PLACES: &str = r#"{ "about": "", "lanes": [{ "name": "lane", "points": [[0, -20], [0, 20]] }],
+pub(in crate::viewer::living) const PLACES: &str = r#"{ "about": "", "lanes": [{ "name": "lane", "points": [[0, -20], [0, 20]] }],
     "places": [
     { "id": "bed", "at": [-12, 8], "faces": [1, 0], "does": "sleep", "basis": "C" },
     { "id": "stand", "at": [2, -14], "faces": [-1, 0.5], "does": "work", "basis": "C" },
@@ -36,7 +36,7 @@ const PLACES: &str = r#"{ "about": "", "lanes": [{ "name": "lane", "points": [[0
 ] }"#;
 /// On the first morning both set out at six, less than a minute apart, and in
 /// the evening at six again. Of the others nobody has a body.
-const ROUNDS: &str = r#"{ "about": "", "days": [
+pub(in crate::viewer::living) const ROUNDS: &str = r#"{ "about": "", "days": [
     { "id": "south", "basis": "C", "legs": [
         { "from": 0.3472, "to": "stand", "wet": "bed" }, { "from": 11.4216, "to": "bed" }] },
     { "id": "north", "basis": "C", "legs": [

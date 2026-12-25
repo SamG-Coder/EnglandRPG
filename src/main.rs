@@ -3,6 +3,7 @@
 
 mod accel;
 mod beasts;
+mod beside;
 mod bread;
 mod bulk;
 mod clock;

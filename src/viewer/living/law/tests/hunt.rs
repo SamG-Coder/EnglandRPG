@@ -1,5 +1,5 @@
 //! He has killed somebody, and the village goes at him, without a picture.
-use super::*;
+use super::{folk::tests as small, *};
 use crate::{
     combat::tests::shells,
     parish::{GUARDS, How, Lock, Place, Sentence, Stage as Way, words as book},
@@ -70,6 +70,7 @@ pub(super) fn strides(it: &mut Stage, hz: f32, velocity: Vec2, seconds: f32) {
 }
 
 /// Seconds until this is so.
+#[track_caller]
 pub(super) fn waits(it: &mut Stage, hz: f32, until: impl Fn(&Stage) -> bool) -> f32 {
     for k in 0..(60. * hz) as usize {
         if until(it) {
@@ -125,7 +126,7 @@ fn whoever_sees_him_kill_goes_at_him_and_so_does_everybody_who_is_told() {
 /// The small village without its houses, at the end of the lane to York.
 fn at_the_edge() -> Stage {
     let to = Vec2::new(-180., 110.);
-    let mut places: serde_json::Value = serde_json::from_str(PLACES).unwrap();
+    let mut places: serde_json::Value = serde_json::from_str(small::PLACES).unwrap();
     let shift = |at: &mut serde_json::Value| {
         for (k, by) in to.to_array().into_iter().enumerate() {
             at[k] = (at[k].as_f64().unwrap() + f64::from(by)).into();
@@ -139,7 +140,7 @@ fn at_the_edge() -> Stage {
         shift(&mut place["at"]);
     }
     let floor = Footing::level([to - 90., to + 60.], to - 19.).unwrap();
-    let places = [&places.to_string(), ROUNDS];
+    let places = [&places.to_string(), small::ROUNDS];
     let mut it = Stage::elsewhere(&CAST, places, floor, to + BEFORE);
     it.living.go_on_to(12.);
     it.put(["stand", "stack"]);
@@ -194,8 +195,11 @@ fn whoever_is_after_him_turns_back_where_the_road_leaves_the_place() {
             assert!(lock.far(it.at(i)) > 45., "{hz} Hz: {}", it.at(i));
         }
         // Whoever sees him come back is after him again.
-        it.moves(it.at(1) + Vec2::X * 5.);
-        waits(&mut it, hz, |it| foes(it).contains(&"nicholas"));
+        for side in [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y] {
+            it.moves(it.at(1) + side * 5.);
+            listen(&mut it, hz, 1.);
+        }
+        assert!(foes(&it).contains(&"nicholas"), "{hz} Hz");
     }
 }
 

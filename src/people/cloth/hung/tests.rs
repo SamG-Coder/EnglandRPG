@@ -180,6 +180,7 @@ fn standing(time: f32, root: Vec3) -> Frame {
         joints: [Rigid::ID; JOINTS],
         press: None,
         bath: None,
+        again: false,
     }
 }
 
@@ -208,6 +209,42 @@ fn a_standing_wearer_keeps_the_fitted_drape() {
         for c in moved {
             assert!(c.rotation.dot(Vec4::W).abs() > 0.995);
         }
+    }
+}
+
+/// He comes back into view in another place and turned round.
+#[test]
+fn whoever_is_seen_again_has_his_clothes_on_as_they_hang() {
+    let turn = Quat::from_rotation_z(2.);
+    let there = |time: f32, again: bool| Frame {
+        facing: Some(turn),
+        again,
+        ..standing(time, Vec3::new(40., -3., 1.))
+    };
+    let far = |a: &[Correction], b: &[Correction]| {
+        let off = a.iter().zip(b).map(|(a, b)| point(a).distance(point(b)));
+        off.fold(0., f32::max)
+    };
+    for later in [-3., 0.9, 200.] {
+        let (mut sim, _) = dress(&skirt());
+        let (mut anew, _) = dress(&skirt());
+        for i in 0..90 {
+            // He walks about, and his skirt swings.
+            let t = i as f32 / 60.;
+            let root = Vec3::new(0.2 * (6. * t).sin(), 0., 0.);
+            sim.pose(&standing(t, root), Sample::default());
+        }
+        let rest = anew.pose(&there(later, false), Sample::default()).to_vec();
+        let first = sim.pose(&there(later, true), Sample::default()).to_vec();
+        assert!(far(&first, &rest) < 0.12, "{}", far(&first, &rest));
+        // From there he goes on like everybody else.
+        let mut last = first;
+        for i in 1..90 {
+            let now = sim.pose(&there(later + i as f32 / 60., false), Sample::default());
+            assert!(far(now, &last) < 0.03, "{later} {i}: {}", far(now, &last));
+            last = now.to_vec();
+        }
+        assert!(far(&last, &rest) < 0.01, "{later}: {}", far(&last, &rest));
     }
 }
 
