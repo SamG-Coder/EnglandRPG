@@ -478,6 +478,12 @@ The generator paints the lips over only 60 percent of the mouth. `lips.py LIGHT_
 python tools/people/townswomen.py out/women/light out/women/crowd
 ```
 
+The generator knows adult men only, and `heads.py` mixes the heads of the women from its men. The heads that will replace them take their shape from the adult female targets of [MakeHuman](https://github.com/makehumancommunity/makehuman), its base mesh and its female skins. Never its shapes of children or men, and never its body.
+
+| Material | Terms |
+|---|---|
+| Base mesh, targets and skins of MakeHuman | [License](https://raw.githubusercontent.com/makehumancommunity/makehuman/master/LICENSE.md), read on 25 December 2026. It lists the base mesh, "Targets and modifiers" and textures as assets, "released under CC0 1.0 Universal". The [questions page](https://static.makehumancommunity.org/oldsite/faq/what_changed_regarding_the_license_in_2020.html) dates that to September 2020. The program itself is under the AGPL, and nothing of it is used here. |
+
 ### Covered strands
 
 A walking fit with optional clothing keeps the complete groom in the body file. The fitter tests whole strand bounds against three nearby garment planes, with clearance for motion and an exclusion band at open seams. Each garment can supply a `.cover` file of sorted half-open vertex intervals on the named body. The loader validates these intervals against the hair triangles, then packs visible sections before upload. Swapping out a garment restores its covered strands on the next load. Refit changed patterns or poses and compare the animated result with the intact groom, especially around seams. Coverage is a rest-pose estimate.
