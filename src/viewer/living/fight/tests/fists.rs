@@ -53,12 +53,16 @@ fn his_fists_reach_whoever_he_faces_and_the_law_hears_of_it() {
 /// Whoever has something else to do with his hands does not strike.
 #[test]
 fn whoever_has_his_hands_full_does_not_strike() {
-    let bread = |parish: &mut Parish| parish.man.held = Some(Thing::new("bread"));
-    let rope = |parish: &mut Parish| parish.rope = Some("dun".into());
-    let full: [fn(&mut Parish); 2] = [bread, rope];
+    let bread = |stage: &mut Stage| stage.living.parish.man.held = Some(Thing::new("bread"));
+    let rope = |stage: &mut Stage| {
+        let behind = [Vec2::new(3.4, -1.02), Vec2::X];
+        horses::tests::brings(stage, "brown", behind, false);
+        stage.living.parish.rope = Some("brown".into());
+    };
+    let full: [fn(&mut Stage); 2] = [bread, rope];
     for full in full {
         let mut stage = before(RIGHT, Vec2::new(5., -1.02));
-        full(&mut stage.living.parish);
+        full(&mut stage);
         stage.run(60., 0.6);
         click(&mut stage);
         stage.run(60., 0.6);
