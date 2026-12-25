@@ -387,8 +387,9 @@ class Land:
             # The turf runs down into the cutting, but for a few small scars.
             for s0, hand, out, long, wide in path.scars():
                 on = np.where((abs(s-s0) < 2.*long+.2) & (left == (hand > 0.)) & (over > 0.) & (over < 1.2))[0]
-                q = np.hypot((s[on]-s0)/long, (over[on]-out)/wide)+.7*fine[on]+.5*mid[on]
-                look['scar'][on] = np.maximum(look['scar'][on], smooth((1.12-q)/.30)*smooth((z[on]-floor[on]-.30)/.15))
+                q = np.hypot((s[on]-s0)/long, (over[on]-out)/wide)+1.2*fine[on]
+                q += 1.5*(noise(p[on], .15, 87)-.5)+.8*(noise(p[on], .06, 88)-.5)
+                look['scar'][on] = np.maximum(look['scar'][on], smooth((1.36-q)/.80)*smooth((z[on]-floor[on]-.30)/.15))
         # How much of it feet and wheels keep bare.
         trod = r['bare']*smooth((half+.2-abs(far)+.8*mid+.7*slow)/.6)
         look['bare'] = np.maximum(look['bare']*(1.-.8*inside*w), trod)
@@ -730,7 +731,7 @@ class Land:
         old = smooth((SPLASH-34.-s)/40.)
         hang = old*steep
         steep = steep*(1.-old)
-        ground = np.maximum(look['scar'], smooth((rut-.30+.3*(fine-.5))/.35), smooth((mid*.6+slow*.5-.62)/.12)*bare*.8)
+        ground = np.maximum((.20+.5*fine)*look['scar'], smooth((rut-.30+.3*(fine-.5))/.35), smooth((mid*.6+slow*.5-.62)/.12)*bare*.8)
         soil += (white-soil)*(chalk*ground)[:, None]
         # stones and gravel of the river
         gravel = look.get('gravel', 0.*s)
