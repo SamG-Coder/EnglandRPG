@@ -2,6 +2,8 @@
 layout(set=0,binding=1) uniform accelerationStructureEXT world;
 struct Vertex { vec4 p, n, tint, tex; };
 bool isPond(Vertex a) { return a.tex.z>=0. && a.tex.w>1.; }
+// Its corners have the speed in the place of a roughness, see flowSlopes.
+bool runs(Vertex a) { return isPond(a) && a.p.w>0.; }
 bool isInterface(Vertex a) { return a.tex.z==-2. || a.tex.w>1.; }
 // The ground of a village, soil and turf in one mesh.
 bool isEarth(Vertex a) { return a.tex.z==0. && a.tex.w<0.; }
@@ -139,29 +141,40 @@ vec2 waterSlopes(vec2 p) {
     }
     return 2.*sum;
 }
+// Slopes of ripples whose crests lie across x, but for a turn. often says how
+// many charts of them go into one along the stream and across it.
+vec2 crests(vec2 p,vec2 often,float turn,uint band,float plane) {
+    float c=cos(turn),s=sin(turn);
+    mat2 chart=mat2(c,-s,s,c);
+    vec2 g=samplePlane(footprint(vec4(often*(chart*p),plane,0.)),band,false).rg*2.-1.;
+    return (g*vec2(1.,often.y/often.x))*chart;
+}
 // Slopes of running water in metres along the stream and across it. Its chart
 // lies along the stream, and its corners say in the place of a roughness how
-// many metres a second it runs there. Two copies of the ripples ride with it
-// and start again in turn, else they would be torn where one part is quicker
-// than the next. Behind stones and at a fall others stand still.
-vec2 flowSlopes(vec2 p,float speed,float plane,float t) {
-    const float span=2.4,wide=2.14;
-    vec2 steep=vec2(0.);
-    float quick=smoothstep(.12,1.1,speed),total=0.;
+// many metres a second it runs there. Short waves ride with it in two copies
+// that start again in turn, so soon that quick water beside slow water cannot
+// draw them out into streaks. Over a shallow bed others stand still.
+vec2 flowSlopes(vec2 p,float speed,float column,float plane,float t) {
+    const float span=.7,wide=2.14;
+    float quick=smoothstep(.15,1.05,speed),total=0.;
+    // Nowhere do they all lie the same way.
+    p+=.013*sin(vec2(dot(p,vec2(9.,23.)),dot(p,vec2(19.,-11.))));
+    vec2 ride=vec2(0.);
     for(uint k=0u;k<2u;k++) {
         float turn=t/span+.5*float(k),part=fract(turn),weight=1.-abs(2.*part-1.);
-        vec2 q=p-vec2(speed*(part-.5)*span/wide,0.);
-        vec2 other=vec2(.37,.61)*mod(floor(turn),64.);
-        const vec2 long_=vec2(.29,.83),broad=vec2(.74,1.85),fine=vec2(1.9,4.1);
-        vec2 l=samplePlane(footprint(vec4(q*long_+other.yx,plane,0.)),2u,false).rg*2.-1.;
-        vec2 a=samplePlane(footprint(vec4(q*broad+other,plane,0.)),0u,false).rg*2.-1.;
-        vec2 b=samplePlane(footprint(vec4(q*fine+other.yx,plane,0.)),1u,false).rg*2.-1.;
-        steep+=weight*(.26*l*normalize(long_)+.24*a*normalize(broad)+(.09+.14*quick)*b*normalize(fine));
+        float cycle=mod(floor(turn),64.)+.5*float(k),lean=1.1*(fract(cycle*.618)-.5);
+        float gone=speed*(part-.5)*span/wide;
+        vec2 other=vec2(.37,.61)*cycle;
+        ride+=weight*(.30*crests(p-vec2(.8*gone,0.)+other.yx,vec2(.55,.32),-.5*lean,0u,plane)
+            +.95*crests(p-vec2(gone,0.)+other,vec2(1.15,.50),lean,1u,plane)
+            +1.15*crests(p-vec2(1.25*gone,0.)+other.yx,vec2(1.10,.46),.25-lean,2u,plane));
         total+=weight*weight;
     }
-    steep*=mix(1.,1.6,quick)/sqrt(total);
-    vec2 still=samplePlane(footprint(vec4(p*vec2(2.3,1.1)+.012*sin(vec2(5.1,3.7)*t),plane,0.)),2u,false).rg*2.-1.;
-    return steep+.26*smoothstep(.45,1.3,speed)*still;
+    ride*=mix(.34,1.25,quick)/sqrt(total);
+    float shallow=smoothstep(.23,.75,speed)*(1.-.75*smoothstep(.07,.22,column));
+    vec2 sway=p+.004*sin(vec2(5.1,3.7)*t+17.*p.yx);
+    vec2 stand=1.2*crests(sway,vec2(1.45,.62),.38,1u,plane)+1.3*crests(sway,vec2(.92,.40),-.31,2u,plane);
+    return ride+shallow*stand;
 }
 // Three travelling slope bands. Pull the sampled gradients back through
 // each chart rotation and the long-wave distortion. These keep the waves
@@ -178,11 +191,12 @@ vec3 pondNormal(Hit h,Vertex a,Vertex b,Vertex c,vec3 n,vec3 ng,vec3 d) {
     vec2 steep=vec2(0.);
     // The roughness that no water has says how fast it runs, 1 for 2.5 m/s.
     float flow=2.5*dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
+    float column=bedDepth(dot(h.b,vec3(a.n.w,b.n.w,c.n.w)));
     if(flow>0.) {
         vec2 u=b.tex.xy-a.tex.xy,v=c.tex.xy-a.tex.xy;
         vec2 along=((b.p.xy-a.p.xy)*v.y-(c.p.xy-a.p.xy)*u.y)*sign(u.x*v.y-v.x*u.y);
         along/=max(length(along),1.e-9);
-        steep=mat2(along,vec2(-along.y,along.x))*flowSlopes(p,flow,a.tex.z,t);
+        steep=mat2(along,vec2(-along.y,along.x))*flowSlopes(p,flow,column,a.tex.z,t);
     } else for(uint k=0u;k<3u;k++) {
         mat2 chart=mat2(axis[k],vec2(-axis[k].y,axis[k].x));
         vec2 coord=chart*q*rate[k]-t*velocity[k];
@@ -201,7 +215,6 @@ vec3 pondNormal(Hit h,Vertex a,Vertex b,Vertex c,vec3 n,vec3 ng,vec3 d) {
         steep+=impactSlopes(pos,h.t)*rainExposure(pos);
     }
 #endif
-    float column=bedDepth(dot(h.b,vec3(a.n.w,b.n.w,c.n.w)));
     float amplitude=flow>0.?mix(.35,1.,smoothstep(.0,.05,column)):mix(.12,1.,smoothstep(.0,.19,column));
     vec2 lean=steep*(amplitude*n.z);
     if(fixedSun==0u && frame.ripples.x!=0u) {
