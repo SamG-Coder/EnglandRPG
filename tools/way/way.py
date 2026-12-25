@@ -19,19 +19,26 @@ LANE = [(-192., 114.), (-201., 122.), (-212., 124.), (-223., 117.), (-234., 104.
 # The sunk lane before York, in the metres of York, from the city outwards.
 WOOD = [(66., 76.), (84., 96.), (101., 116.), (115., 134.), (124., 150.), (131., 167.), (143., 180.), (158., 186.),
         (178., 192.), (200., 200.), (215., 203.), (228., 198.), (240., 188.), (252., 176.), (266., 168.)]
-# What lies between. Down the slope it is the line on which the real land falls
-# no more than one in five, as a cart needs it.
-MIDDLE = [(400., -158.), (372., -146.), (330., -142.), (286., -150.), (246., -156.), (214., -148.),
-          (203., -129.), (188., -113.), (166., -111.), (144., -104.), (127., -91.), (124., -74.), (129., -53.),
-          (130., -32.), (118., -13.), (105., 3.), (99., 19.), (78., 27.), (57., 31.), (35., 34.), (17., 39.),
-          (4., 56.), (-6., 76.), (-18., 94.), (-36., 106.), (-56., 109.), (-84., 120.), (-122., 122.),
-          (-158., 128.), (-190., 144.), (-222., 158.), (-256., 160.), (-290., 164.), (-318., 172.), (-350., 176.),
-          (-380., 176.), (-410., 180.), (-432., 180.)]
-# The river comes from the north, goes under the bridge and turns to the west.
-RIVER = [(-262., 640.), (-300., 500.), (-352., 400.), (-346., 310.), (-328., 240.), (-333., 174.), (-344., 110.),
-         (-334., 40.), (-368., -30.), (-450., -62.), (-560., -44.), (-680., -88.), (-820., -70.), (-1000., -120.)]
-WATER = -50.8                    # its level at the bridge
-VALE = -48.6                     # the flat land on both sides
+# What lies between: over the top, through the gap in the old bank, down the
+# steps of the slipped ground to the spring, and by the park to the river.
+MIDDLE = [(400., -160.), (372., -152.), (340., -148.), (312., -153.), (286., -157.), (260., -152.), (236., -140.),
+          (212., -129.), (188., -123.), (168., -116.), (148., -108.), (134., -94.), (129., -74.), (129., -54.),
+          (123., -33.), (112., -13.), (98., 0.), (84., 1.), (70., -8.), (56., -18.), (40., -25.), (20., -31.),
+          (0., -39.), (-22., -46.), (-44., -46.), (-66., -39.), (-86., -31.), (-106., -22.), (-128., -10.), (-152., 2.),
+          (-180., 17.), (-208., 31.), (-232., 44.), (-248., 60.), (-256., 82.), (-262., 102.), (-271., 114.),
+          (-284., 119.), (-298., 121.), (-314., 123.), (-338., 132.), (-364., 146.), (-390., 161.), (-414., 173.),
+          (-433., 178.)]
+# The river comes from the north past the old ford, goes under the bridge and
+# turns to the west. The survey shows the stream from its round pool as far as
+# the road. Its way from there to the river is ours.
+RIVER = [(-206., 640.), (-220., 520.), (-244., 420.), (-254., 340.), (-262., 270.), (-274., 200.), (-290., 145.),
+         (-298., 121.), (-312., 70.), (-332., 20.), (-372., -36.), (-450., -72.), (-560., -54.), (-680., -98.),
+         (-820., -80.), (-1000., -130.)]
+STREAM = [(-52.9, -112.1), (-64., -86.), (-76., -58.), (-86., -31.), (-95., -8.), (-108., 14.), (-126., 36.),
+          (-150., 60.), (-176., 90.), (-202., 122.), (-232., 152.), (-258., 172.), (-281., 184.)]
+VALE = -46.9                     # the flat land on both sides of the river
+WATER = -49.2                    # its level at the bridge
+WEIR, DAMMED = 150., 1.25        # metres up the river from the bridge, and how much higher it stands above
 
 
 def spline(points, step=1.):
@@ -98,17 +105,13 @@ def station(point):
 # Where the parts of the road begin and end, in metres from the village's end.
 A = [station(np.array(LANE[i])+VILLAGE[:2]) for i in (0, 3, 6, 10)]
 B = [station(np.array(WOOD[i])+YORK[:2]) for i in (14, 9, 7, 3, 0)]
-BROW, FOOT = station((214., -148.)), station((-18., 94.))
-MEADOW, BRIDGE = station((-262., 160.)), station((-333., 174.))
-
-
-def BROW_LINE(y):
-    """How far east the wood on the slope reaches."""
-    return np.interp(y, [-420., -300., -200., -150., -110., -60., 0., 60., 200., 330., 450.],
-                     [40., 118., 168., 184., 188., 186., 176., 196., 238., 256., 330.])
-
+# the gap in the old bank, the first of the slips, the splash, the corner of the
+# wood, the head of the street, the bridge and the moor
+GAP, SLIP, SPLASH = station((188., -123.)), station((134., -94.)), station((-86., -31.))
+WOODS, STREET = station((-180., 17.)), station((-238., 49.))
+BRIDGE, MOOR = station((-298., 121.)), station((-330., 129.))
 
 # the wood round the last lane: its middle and how far it reaches from there
 WOOD_AT, WOOD_REACH = np.array([176., 176.])+YORK[:2], 86.
 # where colliers have cleared the wood: middle, and half its length and width
-GLADE = (-128., 142., 21., 15.)
+GLADE = (-196., 47., 13., 10.)

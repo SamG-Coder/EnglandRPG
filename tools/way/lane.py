@@ -10,6 +10,9 @@ import numpy as np
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'city')]
 import floor  # noqa: E402, F401
 import kit  # noqa: E402
+import path  # noqa: E402
+import street  # noqa: E402
+import water  # noqa: E402
 import way  # noqa: E402
 import wood  # noqa: E402
 from weather import noise, smooth  # noqa: E402
@@ -85,13 +88,13 @@ class Lane:
         return seen
 
     def hills(self, step=9.):
-        """The wooded edge of the Wolds as York sees it over the hedges: one
-        cover of crowns, below the trees that stand against the sky."""
+        """The edge of the Wolds as York sees it over the hedges: one cover of
+        turf and crowns, below the trees that stand against the sky."""
         x, y = np.meshgrid(np.arange(-420., 720., step), np.arange(-820., 820., step), indexing='ij')
         shape = x.shape
         x, y = x.ravel(), y.ravel()
         ground = self.land.height(x, y)
-        wood = self.land.wooded(x, y)
+        wood = np.maximum(self.land.wooded(x, y), self.land.groves(x, y))
         p = np.stack([x, y, 0.*x], 1)
         crowns = smooth((ground+46.8)/4.)*wood*(4.+3.*noise(p, 21., 141)+3.*noise(p, 9., 142))
         z = ground+crowns-1.5*(1.-smooth((ground+46.8)/2.))
@@ -109,6 +112,10 @@ class Lane:
         mesh.add(np.stack([x, y, z], 1)[q]-self.shift, n[q], p[q, :2], tone[q], 'ground', f.reshape(-1, 3), 1., 1.)
         return mesh
 
+    def ditch(self):
+        """The water in its ditch."""
+        return water.puddles(self.land, *self.stretch)
+
     def sward(self):
         a, b = self.stretch
         return wood.sward(self.land, (a+.5, b-.5), 24.)
@@ -116,6 +123,38 @@ class Lane:
     def fallen(self):
         a, b = self.stretch
         return wood.fallen(self.land, (a+.5, b-.5))
+
+
+def stones(land):
+    """The cobbles of the old causeway, piece by piece: which piece of the
+    pattern, and the place, turn, scale and slope of each."""
+    a, b, left, half, _ = path.STONES
+    p = way.ROAD.points[(way.ROAD.metres > a-4.) & (way.ROAD.metres < b+4.)]
+    lo, hi = np.floor((p.min(0)-4.)/.5).astype(int), np.ceil((p.max(0)+4.)/.5).astype(int)
+    i, j = (v.ravel() for v in np.meshgrid(np.arange(lo[0], hi[0]), np.arange(lo[1], hi[1]), indexing='ij'))
+    x, y = (i+.5)*.5, (j+.5)*.5
+    on = abs(way.ROAD.near(x, y)[0]-left) < half+.4
+    i, j, x, y = (v[on] for v in (i, j, x, y))
+    look = land.form(x, y)
+    on = look['stone'] > .35
+    i, j, x, y, share = (v[on] for v in (i, j, x, y, look['stone']))
+    dx, dy = (np.clip(v, -.3, .3) for v in land.slope(x, y, .22))
+    # those at the edge have sunk deeper
+    z = land.height(x, y)-.0125-.012*(1.-np.clip(share, 0., 1.))
+    return np.stack([i % 12, j % 12], 1), np.stack([x, y, z, 0.*x, 0.*x+1., dx, dy], 1)
+
+
+def pave(city, land, shift=(0., 0., 0.)):
+    """Lay them in a scene. York has the same pattern in its streets."""
+    keys, rows = stones(land)
+    stock = []
+    for (i, j), row in zip(keys, rows-np.array([*shift, 0., 0., 0., 0.])):
+        name = f'Dirty cobbles {i:02} {j:02}'
+        if name not in city.stock and not stock:
+            stock.append(street.cobbles(6, city.own('cobbles'), .5, .5))
+        if name in city.stock or stock[0][i, j].count:
+            city.prototype(name, lambda: stock[0][i, j]).append(row.tolist())
+            yield name
 
 
 def lanes(land):

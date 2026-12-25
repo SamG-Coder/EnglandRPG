@@ -26,6 +26,7 @@ import inn  # noqa: E402
 import kit  # noqa: E402
 import land as way_land  # noqa: E402
 import lane  # noqa: E402
+import water as lane_water  # noqa: E402
 import market  # noqa: E402
 import people  # noqa: E402
 import plan  # noqa: E402
@@ -874,6 +875,10 @@ class City:
         for name, rows in it.sward().items():
             self.borrow(name).extend((rows-np.array([*it.shift, 0., 0., 0., 0.])).tolist())
         self.leaves(it.fallen(), it.shift)
+        lane_water.lend(self, it.land, 'Ditch', it.ditch(), it.shift)
+        stones = roof.Look(roof.COBBLES).number()
+        for name in lane.pave(self, it.land, it.shift):
+            self.looks.setdefault(name, []).append(stones)
         self.beside('Wolds', it.hills())
 
     def leaves(self, spots, shift=(0., 0., 0.)):

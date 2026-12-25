@@ -2,7 +2,7 @@
 
 [What lies there and how we know](../history/way.md) · [York as a scene](york.md) · [The village](holding/README.md)
 
-The land between the village and York, 1,474 m of road with 1,300 m of them in no other scene. Everything in it is made from numbers by [`tools/way`](../../tools/way/make.py), on top of the builder of York in `tools/city`.
+The land between the village and York, 1,476 m of road with 1,300 m of them in no other scene. Everything in it is made from numbers by [`tools/way`](../../tools/way/make.py), on top of the builder of York in `tools/city`.
 
 ## Make it again
 
@@ -16,9 +16,12 @@ The first line needs a checkout of TreeGen and is needed once. The second writes
 
 | File | What it makes |
 | --- | --- |
-| `way.py` | the line of the road, its stations, the river, and how the three places lie to each other |
+| `way.py` | the line of the road, its stations, the river, the stream, and how the three places lie to each other |
+| `path.py` | what the road is at each of its nine places: width, depth, sides, wheel lines, puddles, the ways beside it, and the works of older people |
 | `relief.py`, `far.json` | heights from the survey, and rougher ones for the country beyond 4 km |
-| `land.py` | slope, road, ruts, banks and river bed, what covers the ground, and the earth as sheets |
+| `land.py` | how high the ground lies after all that, what covers it, and the earth as sheets |
+| `water.py` | river with weir, stream, ponds, puddles and the ditch of lane B |
+| `fence.py` | where his ground ends, dead hedges and the pale of the park |
 | `floor.py` | the maps of leaf litter and dark earth, and loose leaves |
 | `wood.py` | where every tree, bush, fern and patch of grass stands, and what stops him |
 | `lane.py` | the two sunk lanes for the two places at the ends |
@@ -33,9 +36,9 @@ All three have north at +Y and differ by a shift only. Metres in the way are the
 | --- | --- | --- |
 | Lane A begins | 0 | village (-192, 114) |
 | Lock A | 37 to 96 | village (-223, 117) to (-259, 70) |
-| Lock B | 1284 to 1328 | York (200, 200) to (158, 186) |
-| Ridge, first sight of York | 1399 | York (115, 134) |
-| Lane B ends | 1444 | York (85, 97) |
+| Lock B | 1286 to 1330 | York (200, 200) to (158, 186) |
+| Ridge, first sight of York | 1401 | York (115, 134) |
+| Lane B ends | 1448 | York (85, 97) |
 
 The strip of a lane is 52 m wide. `lane.py` makes it for both places from the same numbers, so its corners are the same but for the shift. Every tree and tuft belongs to a small square of land and takes its random numbers from there. It does not matter which part of the land is made, or in which order.
 
@@ -55,6 +58,56 @@ Ten places in each lock, four directions from each, at 1.6 m and 2.6 m, 1280 x 7
 | Lock B, the same | 1.56 | 31 |
 | Lock A, the way and the village | 1.91 | 25 |
 | Lock B, the way and York | 1.13 | 35 |
+
+## How a place gets its shape
+
+`Land.form` makes a height in this order, and every later step sees what the earlier ones left:
+
+1. `base`: the survey, the flattened vale, and close to the lanes the ground of the village or of York.
+2. `worked`: ridges of the plough, the barrow, the old bank and ditch, ponds, the steps of the sheep, level places for houses.
+3. `carve`, once for every `Track`: the ways beside the road first, the road last. A row of a track says for each side of its own how wide, how steep and how high it is there. `wave` changes that along the line, with other numbers for the left and the right.
+4. `wheels`: each `Strand` is a pair of wheel lines or a path beside the middle of the road, with a use between nought and one. The open top has five and the moor nine. Then the stones of the causeway and the ditch.
+5. `brooks`, `washed`, `stand`: stream, river and puddles.
+
+It gives back not only the height but also what made it so (`bare`, `rut`, `wet`, `plough`, `free` and so on). `cover` takes the colour from that, and `wood.py` takes from it where something may grow. `free` is the distance to the next spot where people go.
+
+`Land.near` says how fine the sheets have to be: metres from the nearest wheel line, path or bank, not from the middle of the road. The finest cells are 12.5 cm.
+
+`fence.Room` says how far he can go on each side and what stops him there: a dead hedge, the pale, thicket or water. The barriers, the thickets and the pieces of the hedges all follow that one line.
+
+## For whoever builds Stamford Bridge
+
+All in metres of the way. `python tools/way/make.py` gives the ground, the river and the bridge. Houses may be moved in `path.HOMES`, and the ground is levelled for them there.
+
+| | Where | Height |
+| --- | --- | --- |
+| Street, from the corner of the wood to the bend | (-238, 49), (-256, 82), (-262, 102), stations 938 to 1005 | road -44.8 to -46.5 |
+| Verges above it | both sides, 1.0 to 1.3 m high, steep | |
+| Bend and way to the bridge | (-271, 114) to (-284, 119), stations 1010 to 1026 | -46.4 to -46.1 |
+| Bridge | middle (-298, 121), station 1041, along (-1, 0.1), 29 m | boards -46.1 |
+| River below the weir | flows along (-0.28, -0.96) at the bridge, water 25 m wide | -49.2 |
+| Weir | (-262.5, 266.4), 150 m above the bridge, straight across | crest -48.0 |
+| River above the weir | | -47.9 |
+| Old ford | (-264.5, 251.5), 0.3 to 0.4 m deep | water -49.15 |
+| Track to the ford | from (-255, 78) by (-259, 128), (-247, 196) to (-256, 251) | |
+| Track on the other bank | from (-269, 252) by (-303, 220), (-319, 166) to (-335, 132) | |
+| Land on the street's side | flat between river and street, room for the mill and its pond | -45.6 to -46.0 |
+| Steep side of the river | the street's side, 1.6 m high at 15 m from its middle | |
+| Flat side with gravel | the other one, gravel from 12 to 24 m from its middle | |
+
+Level places for houses, in `path.HOMES`: middle, length along the street, depth, height of the ground.
+
+| Middle | Length | Depth | Height |
+| --- | --- | --- | --- |
+| (-240.5, 34.5) | 10 | 6.5 | -43.9 |
+| (-229.5, 58.5) | 11 | 7 | -43.5 |
+| (-265.5, 63) | 9 | 6 | -45.2 |
+| (-238, 80) | 12 | 6.5 | -44.3 |
+| (-271.5, 86) | 11 | 6.5 | -45.4 |
+| (-240, 101) | 12 | 6.5 | -44.4 |
+| (-243, 126) | 11 | 6.5 | -44.8 |
+
+The hedge that ends his ground on that side comes from `fence.LEFT` and `fence.RIGHT` between `STREET` and `BRIDGE`. It has to go back where houses and crofts want to stand.
 
 ## What it costs
 

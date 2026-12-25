@@ -18,17 +18,20 @@ HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent/'city')]
 import build as city_build  # noqa: E402  the builder of York
 import bridge  # noqa: E402
+import fence  # noqa: E402
 import floor  # noqa: E402, F401
 import kit  # noqa: E402
 import land  # noqa: E402
 import lane  # noqa: E402
+import path  # noqa: E402
+import street  # noqa: E402
+import water  # noqa: E402
 import way  # noqa: E402
 import wood  # noqa: E402
+from weather import noise, smooth  # noqa: E402
 
-RIPPLES = 'Pond | water over the southern bed'
 # the walkable map: metres to a cell
 PITCH = .5
-EDGE = 48.
 # where the heights of the prepared village begin, metres to a cell, and cells
 VILLAGE_FIELD = (-201., -327.), .125, (3185, 3937)
 
@@ -61,31 +64,45 @@ class Way(city_build.City):
         self.beside('Horizon', self.land.horizon())
 
     def water(self):
-        """The river as one sheet that goes a little under its banks."""
-        line = self.land.river
-        s = np.arange(0., line.metres[-1], 2.)
-        p, d = line.at(s)
-        side = np.stack([-d[:, 1], d[:, 0]], 1)
-        t = np.array([-15.5, -14., -13., -12., -10., -6., 0., 6., 10., 12., 13., 14., 15.5])
-        at = (p[:, None]+side[:, None]*t[None, :, None]).reshape(-1, 2)
-        deep = np.clip(way.WATER-self.land.height(*at.T), 0., .3)
-        v = np.zeros((len(at), 16), '<f4')
-        v[:, :2], v[:, 2], v[:, 6] = at, way.WATER, 1.
-        v[:, 7] = (.30-deep)/.40
-        # The Derwent carries more earth than the pond under the chalk.
-        v[:, 8:11] = [1.75, 1.45, 2.3]
-        v[:, 12:14] = at/2.14
-        pond, _ = self.village.part(RIPPLES)
-        v[:, 14:16] = pond[0, 14:16]
-        m = len(t)
-        i, j = np.meshgrid(np.arange(len(s)-1), np.arange(m-1), indexing='ij')
-        q = (i*m+j).ravel()
-        f = np.concatenate([np.stack([q, q+m, q+m+1], 1), np.stack([q, q+m+1, q+1], 1)])
-        a, b, c = (v[f[:, k], :3] for k in range(3))
-        turn = np.cross(b-a, c-a)[:, 2] < 0.
-        f[turn] = f[turn][:, ::-1]
-        self.lent['River'] = v, f.astype('<u4')
-        self.patches['River'] = [[0., 0., 0., 0., 1., 0., 0.]]
+        for name, sheets in (('River', [water.river(self.land)]), ('Stream', [water.brook(self.land)]),
+                             ('Standing water', water.pools(self.land)+water.puddles(self.land))):
+            water.lend(self, self.land, name, sheets)
+
+    def built(self):
+        """What people have put beside the road, and the stones of the causeway."""
+        self.room = fence.Room(self.land)
+        for name, (make, rows) in fence.built(self.room).items():
+            self.prototype(name, lambda: make(self.own(name))).extend(rows.tolist())
+        s, off, half = path.INTO_FIELD
+        for k, side in enumerate((-.5, .5)):
+            p, d = way.ROAD.at(s+side*half)
+            self.put(f'Hurdle {k}', lambda: street.hurdle(self.own('hurdle', k)), p+off*np.array([-d[1], d[0]]), d)
+        for _ in lane.pave(self, self.land):
+            pass
+        self.beside('Far woods', self.land_woods())
+
+    def land_woods(self, step=10.):
+        """The woods beyond the fields: one cover of crowns for each."""
+        lo, hi = np.array([-1300., -1000.]), np.array([700., 1100.])
+        x, y = np.meshgrid(np.arange(lo[0], hi[0], step), np.arange(lo[1], hi[1], step), indexing='ij')
+        shape = x.shape
+        x, y = x.ravel(), y.ravel()
+        x, y = x+.6*step*(wood.dice(x, y, 7)-.5), y+.6*step*(wood.dice(x, y, 8)-.5)
+        wooded = self.land.groves(x, y)
+        ground = self.land.height(x, y)
+        p = np.stack([x, y, 0.*x], 1)
+        z = ground-2.+smooth(wooded/.5)*(8.+5.*noise(p, 26., 151)+5.*wood.dice(x, y, 9))
+        dx, dy = np.gradient(z.reshape(shape), step)
+        n = kit.unit(np.stack([-dx.ravel(), -dy.ravel(), np.ones(len(x))], 1))
+        tone = np.array([.040, .052, .020])*np.exp(.7*(noise(p, 9., 152)-.5)+.6*(noise(p, 70., 153)-.5))[:, None]
+        ids = np.arange(len(x)).reshape(shape)
+        a, b, c, d = ids[:-1, :-1].ravel(), ids[1:, :-1].ravel(), ids[1:, 1:].ravel(), ids[:-1, 1:].ravel()
+        on = wooded[np.stack([a, b, c, d])].max(0) > .02
+        f = np.concatenate([np.stack([a, b, c], 1)[on], np.stack([a, c, d], 1)[on]])
+        q, f = np.unique(f, return_inverse=True)
+        mesh = kit.Mesh()
+        mesh.add(np.stack([x, y, z], 1)[q], n[q], p[q, :2], tone[q], 'ground', f.reshape(-1, 3), 1., 1.)
+        return mesh
 
     def crossing(self):
         at, d = way.ROAD.at(way.BRIDGE)
@@ -130,8 +147,7 @@ class Way(city_build.City):
     def site(self):
         self.level()
         boxes = wood.stops(self.land, self.grown, closed=(9., way.LENGTH-9.))
-        lo = np.floor(way.ROAD.points.min(0)-EDGE)
-        hi = np.ceil(way.ROAD.points.max(0)+EDGE)
+        lo, hi = self.room.box(8.)
         nx, ny = (np.round((hi-lo)/PITCH)+1).astype(int)
         y, x = np.meshgrid(lo[1]+np.arange(ny)*PITCH, lo[0]+np.arange(nx)*PITCH, indexing='ij')
         z = self.land.height(x, y)
@@ -160,7 +176,7 @@ class Way(city_build.City):
 def main():
     clock = time.time()
     scene = Way(sys.argv[1] if len(sys.argv) > 1 else 'out/way')
-    for step in ('earth', 'water', 'crossing', 'growth'):
+    for step in ('earth', 'water', 'crossing', 'built', 'growth'):
         getattr(scene, step)()
         print(f'{step:10} {time.time()-clock:6.1f} s', sum(len(p[1][1]) for p in scene.parts), flush=True)
     scene.write()
