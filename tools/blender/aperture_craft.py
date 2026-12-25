@@ -5,10 +5,7 @@ native converter can preserve colour and lobe parameters without a UV unwrap.
 """
 from math import pi
 
-import bpy
 import numpy as np
-
-from bench import mesh
 
 TAU = 2*pi
 TAB = np.random.default_rng(1368).uniform(-1., 1., (256, 256))
@@ -64,6 +61,7 @@ def quads(m, n, around=False):
 
 def material():
     """Exactly the renderer's restricted GGX/diffuse mixture."""
+    import bpy  # only here and in object(), so that others can use the forms without Blender
     name = "Aperture | linear surface, gloss and roughness"
     if name in bpy.data.materials:
         return bpy.data.materials[name]
@@ -134,6 +132,7 @@ class Group:
         return self
 
     def object(self):
+        from bench import mesh
         xyz = np.concatenate(self.points)
         surface = np.concatenate(self.colours, dtype=np.float32)
         if not np.isfinite(xyz).all() or not np.isfinite(surface).all():

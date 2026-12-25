@@ -3,7 +3,7 @@ import numpy as np
 from aperture_craft import ring
 
 from holding_build_parts import (X, Y, Z, WALNUT, OAK, BLEACHED, SMOKED, IRON,
-                                 colour, sin, cos, stick, rod, tube)
+                                 colour, sin, cos, stick, rod, tube, round_of)
 
 
 def structure(h):
@@ -88,7 +88,7 @@ def structure(h):
             for a,b in segments:
                 p = [a,h.cy+sign*r,h.under(r)-.022]
                 q = [b,h.cy+sign*r,h.under(r)-.022]
-                tube(roof,p,q,.030,WALNUT,sides=12,key=h.key(),bend=(0.,.017,-.014))
+                tube(roof,p,q,.030,WALNUT,sides=round_of(12),key=h.key(),bend=(0.,.017,-.014))
 
 
 def rafter(h,x,sign):

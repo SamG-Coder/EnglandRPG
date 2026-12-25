@@ -2,6 +2,7 @@
 import numpy as np
 
 from aperture_craft import colour, mix, ramp, noise, sin
+import holding_build_parts as parts
 from holding_build_parts import skin, station
 
 
@@ -99,6 +100,9 @@ def piece(w,g,shape,rng,key,depth=None):
         # Corner fillet. Preserve flatter split areas on larger blocks.
         middle=shape+.243*(a+b)*tangent
         local=np.stack((p,middle,q),axis=1).reshape(-1,2)-c
+        if parts.COARSE>1.:
+            rings=[1,3,5,8]
+            stations,scale,local=stations[rings],scale[rings],np.concatenate((p,q),axis=1).reshape(-1,2)-c
     n=len(local)
     size=(len(scale),n)
     pressure=rng.uniform(-.037,.02,(1,n))
@@ -173,7 +177,7 @@ def masonry(w,a,b):
             if point in packed or not (.034<z<.338 and a+.048<u<b-.048):
                 continue
             packed.add(point)
-            if rng.random()<.277:
+            if rng.random()<(.277 if parts.COARSE==1. else .62):
                 continue
             small=np.array([[-1.,.12],[-.795,-.47],[-.121,-.92],[.641,-.702],
                             [1.,.031],[.627,.632],[-.169,.884],[-.773,.568]])

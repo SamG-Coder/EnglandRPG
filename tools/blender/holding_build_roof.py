@@ -4,7 +4,7 @@ import numpy as np
 import holding_build_coat as coatwork
 
 from holding_build_parts import (X, Y, Z, SMOKED, STRAW, OAK, WALNUT, ramp,
-                                 mix, colour, noise, cos, sin, rod, stick, tube, skin, station)
+                                 mix, colour, noise, cos, sin, rod, stick, tube, skin, station, fewer, round_of)
 
 
 def covering(h):
@@ -146,7 +146,8 @@ def bent(g,path,width,tint):
     side=np.cross(direction,Z)
     side/=np.linalg.norm(side,axis=1,keepdims=True)
     up=np.cross(direction,side)
-    phi=np.arange(8)[:,None]*(np.pi/4.)
+    sides=round_of(8)
+    phi=np.arange(sides)[:,None]*(2.*np.pi/sides)
     ring=side[:,None,:]*cos(phi)+up[:,None,:]*sin(phi)*.615
     points=path[:,None,:]+width*ring
     g.grid(points,tint,.015,.809,around=True,caps=True)
@@ -173,7 +174,7 @@ def bind(h,key,eave,xline,rline,coat):
             count=max(2,round((end-start)/1.128))
             nodes=np.linspace(start,end,count+1)
             for l,r in zip(nodes,nodes[1:]):
-                t=np.linspace(l-.015,r+.016,16)
+                t=np.linspace(l-.015,r+.016,fewer(16))
                 path=seat(t,.013*sin(t*6.671+key))+.011*Z
                 bent(g,path,rng.uniform(.012,.019),colour(OAK,rng.uniform(.563,1.112)))
             for k in np.arange(start+.118,end-.054,.384):
@@ -192,7 +193,7 @@ def verge(h,low,high,eave,sign,key,xline,rline,coat,ends):
     # The two cut gables expose the ends of each laid course in section.
     for side in (-1,1):
         edge_x=(low if side<0 else high)
-        x=edge_x-side*rng.uniform(.058,.103,144)
+        x=edge_x-side*rng.uniform(.058,.103,fewer(144))
         r=rng.uniform(.247,eave-.329,len(x))
         p=sample(xline,rline,coat,x,r)
         L=rng.uniform(.092,.321,(len(x),1))
@@ -216,7 +217,7 @@ def ridge(h,low,high):
     g=h.group("Ridge roll")
     binding=h.group("Ridge binders")
     key=h.key()
-    count=43
+    count=43 if fewer(43)==43 else 23
     x=station(low-.039,high+.039,[],.031)[None,:,None]
     r=np.linspace(-.474,.474,count)[None,None,:]
     u=np.array([1.,.891,.091,0.])[:,None,None]
@@ -248,7 +249,7 @@ def ridge(h,low,high):
     # bent spars span the whole ridge and both ends enter the coat below.
     for side in [-1,1]:
         r=.317*side
-        centre=np.linspace(low+.052,high-.051,21)
+        centre=np.linspace(low+.052,high-.051,fewer(20)+1)
         for a,b in zip(centre[:-1],centre[1:]):
             stick(binding,(a,h.cy+sway(a)+r,rise(a,r)+.003),
                   (b,h.cy+sway(b)+r,rise(b,r)+.003),.0173,
@@ -257,7 +258,7 @@ def ridge(h,low,high):
     while a<high-.15:
         turn=h.rng.uniform(-.18,.22)
         for tilt in [turn-.106,turn+.084]:
-            r=np.linspace(-.503,.503,24)
+            r=np.linspace(-.503,.503,fewer(24))
             x=a+tilt*(r+.421)
             y=h.cy+r+sway(x)
             z=rise(x,r)+.010+.009*sin(17.*r+a)+.022*ramp(abs(r),.25,.346)
