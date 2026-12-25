@@ -532,6 +532,7 @@ impl Village {
     fn ask(&mut self, i: usize, place: usize, before: Option<Vec2>, now: &Now) -> Result<()> {
         let hidden = i >= self.bodies;
         let ends = self.stand(i, now).map(|(at, ..)| at);
+        let place = ends.map_or(place, |at| self.by_way_of(i, place, at));
         let man = &self.all[i];
         let ends = ends.zip(match place {
             ERRAND => man.errand.map(|errand| errand.to.into()),
@@ -542,7 +543,7 @@ impl Village {
         };
         let man = &mut self.all[i];
         man.sought = spot;
-        // Nothing is in his way behind the board of a shop, and no street
+        // Nothing is in his way behind the board of a shop, but no street
         // leads out of there.
         let inside = [at, spot].map(|p| self.rounds.inside(p));
         if inside[0] != inside[1] {
@@ -618,7 +619,9 @@ impl Village {
             return Ok(());
         }
         let man = &mut self.all[i];
-        let (place, waits) = (man.aim(), man.asked.is_some());
+        let (aim, waits) = (man.aim(), man.asked.is_some());
+        let place = self.by_way_of(i, aim, at);
+        let man = &mut self.all[i];
         let way = man.way.take();
         match way.filter(|(to, way)| *to == place && way.at(0.).distance(at) < START) {
             Some((_, way)) => self.set_out(i, round, way, now, frames),

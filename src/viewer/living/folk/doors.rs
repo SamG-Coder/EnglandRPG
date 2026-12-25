@@ -54,6 +54,16 @@ impl Village {
         }
     }
 
+    /// The place to which he walks in order to get to that one. Behind the
+    /// board of a shop it is the door of the house.
+    pub(super) fn by_way_of(&self, i: usize, place: usize, at: Vec2) -> usize {
+        let man = &self.all[i];
+        let shop = place != ERRAND && self.rounds.places[place].sells.is_some();
+        let door = man.round.filter(|_| shop && !self.rounds.inside(at));
+        door.and_then(|round| self.rounds.bed(round))
+            .unwrap_or(place)
+    }
+
     /// Whoever sells behind the board of a shop lives in that house. He comes
     /// to the board from inside and goes back the same way, while nobody sees
     /// that place. If he goes anywhere else he comes out of a door first. Says
@@ -71,7 +81,15 @@ impl Village {
         let man = &self.all[i];
         let sells = man.errand.is_none() && self.rounds.places[man.place].sells.is_some();
         let to = match (sells, self.rounds.inside(at)) {
-            (true, false) => Some(man.place),
+            // From farther away he walks to his door first.
+            (true, false) => {
+                let door = self
+                    .rounds
+                    .bed(round)
+                    .map(|bed| self.rounds.spot(round, bed)[0]);
+                let near = door.is_none_or(|door| at.distance(door) < THERE);
+                near.then_some(man.place)
+            }
             (false, true) => self.rounds.bed(round),
             _ => None,
         };

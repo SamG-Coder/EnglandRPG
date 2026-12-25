@@ -74,6 +74,7 @@
     "talk-swinegate": ["to Swinegate", "in Swinegate"],
     "talk-road": ["out before the bar", "on the road before the bar"],
     "shop": ["to a shop", "at one of the shops"],
+    "sells": ["back to my shop", "behind the counter of a shop"],
     "inn-host": ["back to my inn", "at his inn in Goodramgate"],
     "inn-hall": ["to the inn", "at the inn in Goodramgate, by the fire"],
     "inn-door": ["to the inn", "before the inn in Goodramgate"],
@@ -1197,6 +1198,13 @@
     "talk-road": { "anybody": [
       "The city begins behind that gate, and so do the prices.",
       "Clean your shoes on the grass. It is no use, but one does it."
+    ] },
+    "sells": { "anybody": [
+      "Look at it in the light. I have nothing to hide.",
+      "What lies on the board is what I have. Ask, if you miss something.",
+      "Touch it, if your hands are clean.",
+      "We live above and work down here. It saves the way.",
+      "The shutter goes up when the light goes. Until then I am here."
     ] },
     "shop": { "anybody": [
       "I look at it every week. One day I buy it.",

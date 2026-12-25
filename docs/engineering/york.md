@@ -105,6 +105,8 @@ The limed walls, the posts and the beams belong to the row. All else is a copy o
 
 A shop has no light but what falls in at its opening. So the room is shallow, its walls and its ceiling with the beams are limed white (`LIME`), and the board of the counter is scrubbed pale (`SCRUBBED` in `house.py`) and throws light up into it.
 
+`seller` keeps half a metre square of floor free behind each board, and `people.py` writes it into `york-places.json` as `sells-N` beside the `shop-N` of those who buy, with the trade in `sells`. No street leads there. So whoever sells lives in that house: he comes to the board from inside and goes back that way while nobody sees the place, and to go anywhere else he first comes out of the nearest door ([doors.rs](../../src/viewer/living/folk/doors.rs)). On holy days the shops have nobody. `crowd.py` writes these people last, so that all others keep their names.
+
 To add a trade, write a function that takes a `Shop`, and name it in `TRADES` and `USUAL`. To add goods, write a maker in `stock.py` and a line in `STOCK` with half its width and depth.
 
 ## Smoke, lit rooms and lanterns

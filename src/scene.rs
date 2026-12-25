@@ -36,8 +36,9 @@ pub(crate) type Rooms = [Option<usize>; ROOMS];
 /// The two who fight have the first ones from the start.
 pub(crate) const AT_FIRST: Rooms = [Some(0), Some(1), None];
 /// A picture remembers what a surface mirrored by the number of that part.
-/// mirrorKey() in shaders/frame.glsl can tell 7168 of them apart.
-const PARTS: usize = 4096;
+/// mirrorKey() in shaders/frame.glsl can tell 7167 of them apart. A crowd of a
+/// hundred has about 3500, and a city 1400.
+const PARTS: usize = 7000;
 /// The leaves of the south house, the third croft and the north house. They
 /// move in the living village only.
 pub const LEAVES: [&str; 3] = [

@@ -866,7 +866,7 @@ const TRADES: [&str; 2] = [
     r#"{ "about": "", "days": [
     { "id": "shop", "basis": "C", "legs": [
         { "from": 0.3617, "to": "sells" }, { "from": 5, "to": "stand" }, { "from": 8, "to": "sells" },
-        { "from": 11.6945, "to": "house-bed" }] },
+        { "from": 11.85, "to": "house-bed" }] },
     { "id": "lane", "basis": "C", "legs": [
         { "from": 0.3472, "to": "stand" }, { "from": 11.4216, "to": "house-bed" }] }
 ], "rounds": [
