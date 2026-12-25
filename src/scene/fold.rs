@@ -30,6 +30,9 @@ impl Scene {
     /// by its old address may run after this.
     pub(crate) fn fold_maps(&mut self) -> Result<usize> {
         let entries = map_entries(&self.maps)?;
+        if entries.is_empty() {
+            return Ok(0);
+        }
         // Leaves, water and the ground with its two layers use the third plane
         // or the alpha. What nobody uses may belong to somebody after all.
         let (mut used, mut kept, mut second) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
@@ -49,28 +52,54 @@ impl Scene {
             }
         }
         kept.extend(&second);
-        let mut maps = Vec::with_capacity(self.maps.len());
-        let mut moved = BTreeMap::new();
+        // Where each of them goes, and whether it is folded there. Tight ones
+        // of an older export may need room between them that they do not have.
+        let (mut moves, mut end, mut late) = (Vec::with_capacity(entries.len()), 0, 0);
         for &at in &entries {
             let (w, h, planes) = shape(&self.maps[at..]);
             let texels = &self.maps[at + 2..at + 2 + planes * w * h];
-            let end = at + 2 + texels.len();
+            let folds = planes == 3 && used.contains(&at) && !kept.contains(&at) && plain(texels);
             // The second layer of the ground follows the first without a gap.
-            if !second.contains(&at) {
-                maps.resize(next_map(maps.len()), 0);
-            }
-            moved.insert(at, maps.len());
-            if planes == 3 && used.contains(&at) && !kept.contains(&at) && plain(texels) {
-                let (colour, rest) = texels.split_at(w * h);
-                let (normal, orm) = rest.split_at(w * h);
-                maps.extend([w as u32 | FOLDED, h as u32]);
-                let rough = |(c, v): (&u32, &u32)| (c & 0x00ff_ffff) | ((v & 0xff00) << 16);
-                maps.extend(colour.iter().zip(orm).map(rough));
-                maps.extend_from_slice(normal);
+            let to = if second.contains(&at) {
+                end
             } else {
-                maps.extend_from_slice(&self.maps[at..end]);
+                next_map(end)
+            };
+            moves.push((at, to, folds));
+            late = late.max(to.saturating_sub(at));
+            end = to + 2 + if folds { 2 * w * h } else { texels.len() };
+        }
+        // A whole city has gigabytes of them, so nothing is copied. From front
+        // to back none is written over before it has been read.
+        let maps = &mut self.maps;
+        let had = maps.len();
+        if late > 0 {
+            maps.resize(had + late, 0);
+            maps.copy_within(..had, late);
+        }
+        let mut done = 0;
+        for &(at, to, folds) in &moves {
+            let from = at + late;
+            let (w, h, planes) = shape(&maps[from..]);
+            maps[done..to].fill(0);
+            if folds {
+                let n = w * h;
+                (maps[to], maps[to + 1]) = (w as u32 | FOLDED, h as u32);
+                for i in 0..n {
+                    let (c, orm) = (maps[from + 2 + i], maps[from + 2 + 2 * n + i]);
+                    maps[to + 2 + i] = (c & 0x00ff_ffff) | ((orm & 0xff00) << 16);
+                }
+                maps.copy_within(from + 2 + n..from + 2 + 2 * n, to + 2 + n);
+                done = to + 2 + 2 * n;
+            } else {
+                let words = 2 + planes * w * h;
+                maps.copy_within(from..from + words, to);
+                done = to + words;
             }
         }
+        maps.truncate(done);
+        let saved = had.saturating_sub(done);
+        let moved: BTreeMap<_, _> = moves.iter().map(|&(at, to, _)| (at, to)).collect();
         let mut last = [f32::NAN; 2];
         for v in &mut self.vertices {
             if v.uv.z >= 0. {
@@ -81,8 +110,6 @@ impl Scene {
             }
         }
         self.layers = self.layers.moved(|at| moved.get(&at).copied())?;
-        let saved = self.maps.len() - maps.len();
-        self.maps = maps;
         ensure!(
             map_entries(&self.maps)?.into_iter().eq(moved.into_values()),
             "folded maps out of place"
@@ -169,5 +196,36 @@ mod tests {
         }
         // Nothing is left to do.
         assert_eq!(s.fold_maps().unwrap(), 0);
+    }
+
+    /// An older export has no room between its maps. If some of them get
+    /// shorter, the next ones still have to begin where they may.
+    #[test]
+    fn tight_maps_find_room_as_well() {
+        let mut s = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
+        let kinds = [(5, 3, false), (3, 3, true), (8, 8, true), (2, 7, false)];
+        let mut old = vec![];
+        s.maps.clear();
+        for (seed, (w, h, plain)) in (1..).zip(kinds) {
+            old.push(s.maps.len());
+            s.maps.extend(record(w, h, seed, plain));
+        }
+        for v in &mut s.vertices {
+            v.uv.z = -1.;
+        }
+        for (v, at) in s.vertices.iter_mut().zip(&old) {
+            (v.uv.z, v.uv.w) = (*at as f32, 0.);
+        }
+        let before = s.maps.clone();
+        s.fold_maps().unwrap();
+        for (v, (&a, (w, h, plain))) in s.vertices.iter().zip(old.iter().zip(kinds)) {
+            let b = v.uv.z as usize;
+            assert_eq!(b, next_map(b));
+            let planes = if plain { 2 } else { 3 };
+            assert_eq!(shape(&s.maps[b..]), (w as usize, h as usize, planes));
+            for i in 0..(w * h) as usize {
+                assert_eq!(texel(&before, a, i), texel(&s.maps, b, i));
+            }
+        }
     }
 }

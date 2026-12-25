@@ -127,6 +127,28 @@ fn white(sections: &[Section]) -> std::ops::Range<usize> {
     start..start
 }
 
+/// Room for the maps of all these people. Most of them share the cloth and the
+/// skin of others, and what is equal is kept once. If two only look alike to
+/// `bulk::glance`, the room grows when they come.
+pub(super) fn reserve(all: &[Outfit], capacity: &mut Capacity) -> Result<()> {
+    let maps = all.iter().flat_map(|it| &it.maps);
+    capacity.map_words = room(maps, capacity.map_words)?;
+    Ok(())
+}
+
+/// The words of these files behind so many others, with equal ones only once.
+fn room<'a>(maps: impl Iterator<Item = &'a (PathBuf, usize)>, mut taken: usize) -> Result<usize> {
+    let (mut seen, mut most) = (BTreeSet::new(), 0);
+    for (file, words) in maps {
+        if seen.insert((words, bulk::glance(file)?)) {
+            taken = super::next_map(taken) + words;
+        }
+        most = most.max(*words);
+    }
+    // Each is read behind the others before it is known to be there already.
+    Ok(super::next_map(taken) + most)
+}
+
 /// Put one swatch after the maps in use and return where it starts.
 pub(super) fn place(maps: &mut Vec<u32>, record: &[u32]) -> Result<usize> {
     place_with(maps, |maps| {
@@ -324,7 +346,6 @@ impl Outfit {
                         ensure!((words - 2).is_multiple_of(3), "bad item surface size");
                         texels += (words - 2) / 3;
                         ensure!(texels <= TEXELS, "resident material budget exceeded");
-                        capacity.map_words = super::next_map(capacity.map_words) + words;
                         atlas.insert(key.clone(), maps.len());
                         maps.push((map, words));
                         maps.len() - 1
@@ -760,4 +781,36 @@ fn equal_swatches_are_kept_once() {
     assert_eq!(add([1, 1, 7, 8, 9]), 0);
     assert_eq!(add([1, 1, 2, 2, 2]), 32);
     assert_eq!(maps.len(), 37);
+}
+
+#[test]
+fn there_is_just_enough_room_for_what_they_share() {
+    let folder = std::env::temp_dir().join(format!("englandrpg-shared-{}", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let file = |name: &str, side: u32, seed: u32| {
+        let texels = (0..3 * side * side).map(|i| i.wrapping_mul(seed));
+        let record: Vec<u32> = [side, side].into_iter().chain(texels).collect();
+        let path = folder.join(name);
+        fs::write(&path, bytemuck::cast_slice(&record)).unwrap();
+        (path, record.len())
+    };
+    // The largest one comes twice, and once more at the end.
+    let all = [
+        file("a", 30, 7),
+        file("b", 40, 7),
+        file("c", 40, 7),
+        file("d", 40, 9),
+        file("e", 40, 7),
+    ];
+    let mut maps = vec![1_u32; 2 + 3 * 7 * 14];
+    (maps[0], maps[1]) = (7, 14);
+    let words = room(all.iter(), maps.len()).unwrap();
+    maps.reserve_exact(words - maps.len());
+    let had = maps.capacity();
+    for (path, words) in &all {
+        place_with(&mut maps, |maps| bulk::read(maps, *words, path, 0)).unwrap();
+    }
+    assert!(maps.capacity() == had && maps.len() + 3 * 40 * 40 + 34 > had);
+    assert_eq!(map_entries(&maps).unwrap().len(), 4);
+    fs::remove_dir_all(folder).unwrap();
 }

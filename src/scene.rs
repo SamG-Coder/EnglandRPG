@@ -484,6 +484,7 @@ impl Scene {
                 resident::Outfit::open(file, change, &mut capacity)
             })
             .collect::<Result<Vec<_>>>()?;
+        resident::reserve(&outfits, &mut capacity)?;
         let (crowd, whole): (Vec<_>, Vec<_>) = outfits.iter().partition(|it| it.light);
         ensure!(
             whole.len() <= FIGHTERS + resident::NEIGHBOURS && crowd.len() <= resident::CROWD,

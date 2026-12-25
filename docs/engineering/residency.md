@@ -42,6 +42,8 @@ The village, the road and York are three scenes, each with its own zero. The roa
 
 The card is asked for its free room before a place is fetched. There has to be enough for the place and 1.5 GiB more. If not, it is tried again every two seconds, and if he comes through the lock before that, he goes over in the dark like on every other road. If the card runs short although there was enough, the fetched place goes again and he stays.
 
+Main memory is asked as well, and `has_memory` in [locks.rs](../../src/viewer/locks.rs) says how much there has to be: the part of the card, what the place takes until the card has it, and 2 GiB for all other programs. It is strict because other programs fail as well once nothing is left. What counts is what Windows can still promise, with its file on the disk, and whatever lies on the card counts too. When all of it is promised, Windows makes that file larger and refuses everything meanwhile. Rust ends a program whose block is refused, so `src/heap.rs` asks for up to 20 seconds again. Reading York with 110 people took 11.6 GB at its worst and takes 8.0 GB since the maps are folded where they lie and people who share a cloth or a skin share the room that is planned for it.
+
 The times at the four locks have not been measured with everybody in the city yet.
 
 `ENGLANDRPG_ROAD` holds the options of the game for the test that measures this, `he_goes_from_place_to_place_without_a_dark_picture`, and `ENGLANDRPG_WAYS` the places one after the other.

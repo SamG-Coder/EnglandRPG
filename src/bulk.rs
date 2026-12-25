@@ -80,6 +80,21 @@ pub(crate) fn read<T: Pod + Send>(
     Ok(())
 }
 
+/// A few bytes from all over a file, to tell it from others of its length.
+pub(crate) fn glance(path: &Path) -> Result<Vec<u8>> {
+    // Some of them differ in no more than a cheek.
+    const PLACES: u64 = 48;
+    const BYTES: usize = 1024;
+    let mut file = File::open(path).with_context(|| format!("opening {}", path.display()))?;
+    let len = file.metadata()?.len();
+    let mut all = Vec::with_capacity(PLACES as usize * BYTES);
+    for place in 0..PLACES {
+        file.seek(SeekFrom::Start(len * (2 * place + 1) / (2 * PLACES)))?;
+        (&mut file).take(BYTES as u64).read_to_end(&mut all)?;
+    }
+    Ok(all)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

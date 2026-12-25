@@ -1,13 +1,15 @@
 //! The locks on the road (`parish::lock`). When he comes near to one, the place
 //! behind it comes to the card, and in the lock he goes over between two
-//! pictures. The place before stays until he is far away. If the card has no
-//! room for both, he goes over in the dark like on every other road.
+//! pictures. The place before stays until he is far away. If the card or the
+//! memory has no room for both, he goes over in the dark like on every other
+//! road.
 use super::{
     grounds::Sky,
     stream::{Comes, Ready, Stream, beside},
     *,
 };
 use crate::{
+    heap,
     parish::{Lock, Place, Stage},
     renderer::Over,
 };
@@ -25,6 +27,8 @@ const OLD: f64 = 45.;
 /// the place itself.
 const AGAIN: Duration = Duration::from_secs(2);
 const BROKEN: Duration = Duration::from_secs(60);
+/// Somebody else has filled the card meanwhile. It takes him a while.
+const SHORT: Duration = Duration::from_secs(30);
 /// So much of the card has to be left when the other place is there. If there
 /// is less than `lost::ROOM`, it goes again.
 pub(super) const LEFT: u64 = 3 << 29;
@@ -37,6 +41,23 @@ pub(super) fn needs(place: Place) -> u64 {
         Place::Wharram => 70,
     };
     tenths * (1 << 30) / 10
+}
+
+/// What a place takes of the memory until the card has it, again a little more
+/// than was measured.
+fn reads(place: Place) -> u64 {
+    match place {
+        Place::Way => 4 << 30,
+        Place::York | Place::Wharram => 8 << 30,
+    }
+}
+
+/// So much has to be left of the memory for him and all other programs.
+const OTHERS: u64 = 2 << 30;
+
+/// The memory can take that place as well. What lies on the card counts too.
+fn has_memory(place: Place, left: Option<u64>) -> bool {
+    left.is_none_or(|left| left >= needs(place) + reads(place) + OTHERS)
 }
 
 #[derive(Default)]
@@ -144,7 +165,7 @@ impl Live {
                 "The card is short of room, so {} goes again",
                 lock.to.name()
             );
-            self.locks.waits = Some(Instant::now() + 5 * AGAIN);
+            self.locks.waits = Some(Instant::now() + SHORT);
             return self.locks.lets_go();
         }
         let stage = lock.stage(at);
@@ -173,7 +194,7 @@ impl Live {
             return Ok(());
         }
         self.locks.waits = Some(now + AGAIN);
-        if !has_room(&self.renderer, lock.to) {
+        if !has_room(&self.renderer, lock.to) || !has_memory(lock.to, heap::left()) {
             return Ok(());
         }
         let sky = self.sky();
@@ -259,5 +280,13 @@ impl Live {
             living.goes_over_in_the_dark(lock);
         }
         Ok(())
+    }
+}
+
+#[test]
+fn a_place_is_fetched_only_if_the_memory_has_room_for_it() {
+    for place in [Place::Wharram, Place::Way, Place::York] {
+        assert!(has_memory(place, None) && has_memory(place, Some(20 << 30)));
+        assert!(!has_memory(place, Some(needs(place) + OTHERS)));
     }
 }
