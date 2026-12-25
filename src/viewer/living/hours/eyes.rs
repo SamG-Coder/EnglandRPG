@@ -614,7 +614,9 @@ pub(super) mod tests {
                 &place,
             );
             let more = eyes.page.unwrap();
-            assert!((least..FURTHER).contains(&more), "{hour} {more}");
+            // His eyes may have opened for the shade already.
+            let whole = more + before.shade;
+            assert!(more < FURTHER && whole >= least, "{hour} {more} {whole}");
             let bright = shown((dark + eyes.open.unwrap() + more).exp2());
             assert!((0.2..0.7).contains(&bright), "{hour} {bright}");
             // The village keeps its light for when the page is closed again.
