@@ -526,7 +526,8 @@ def stops(land, plants, stretch=(0., 1e9), closed=(), limit=16000):
         some = np.where(~shut & (inside > 0.) & (a < 30.))[0]
         if len(some):
             dx, dy = land.slope(x[some], y[some], .5)
-            shut[some] |= (np.hypot(dx, dy) > 1.25) & (land.free(x[some], y[some]) > .7)
+            # The foot of a bank stops nobody who rides along the road.
+            shut[some] |= (np.hypot(dx, dy) > 1.25) & (land.free(x[some], y[some]) > .7) & (a[some] > 1.7+.75*cell)
         for end in closed:
             shut |= (abs(run-end) < 1.) & (inside > -4.)
         boxes += merged(i[shut], j[shut], cell)

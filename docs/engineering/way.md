@@ -71,7 +71,7 @@ Ten places in each lock, four directions from each, at 1.6 m and 2.6 m, 1280 x 7
 1. `base`: the survey, the flattened vale, and close to the lanes the ground of the village or of York.
 2. `worked`: ridges of the plough, the barrow, the old bank and ditch, ponds, the steps of the sheep, level places for houses.
 3. `carve`, once for every `Track`: the ways beside the road first, the road last. A row of a track says for each side of its own how wide, how steep and how high it is there. `wave` changes that along the line, with other numbers for the left and the right.
-4. `wheels`: each `Strand` is a pair of wheel lines or a path beside the middle of the road, with a use between nought and one. The open top has five and the moor eight. Then the stones of the causeway and the ditch.
+4. `wheels`: each `Strand` is a pair of wheel lines or a path beside the middle of the road, with a use between nought and one. The open top has five and the moor eight. A rut is about 22 cm wide at half its depth and at most 5 cm deep, with crumbled sides. `Strand.cut` lets it run out over 4.5 m before the ramp of the ford (`path.RAMP`). Then the stones of the causeway and the ditch.
 5. `sod`: the turf ends in a ragged step of 3 to 7 cm. `sheets` cuts the cells there three times finer (`ragged`), else the step would be a gentle slope.
 6. `brooks`, `washed`, `stand`: stream, river and puddles. `stepped` works out the brook once, in steps of 5 cm: level, speed, width, bend, depth and the rows of stones. Where wheels go through it (`fords`), its bed is flat and shallow enough to wade.
 
@@ -91,9 +91,15 @@ Running water has its chart along the stream, in units of 2.14 m, and its corner
 
 On each side `water.shores` looks for the bank, so that the sheet ends within it. Its rim goes down into the ground, and its ends lie below the water of the spring and of the river. The lit point of round ground is not raised where running water stands over it (`runs` in the shaders), else the shallow shore would have a black edge.
 
-`test_brook.py` checks the brook along its whole length: no bank steeper than about 45 degrees, no map drawn into stripes, no stone that hangs over the ground, no rim of the water in sight. Loose stones lie only where the ground is flatter than 25 degrees, and `rubble.sunk` lowers each piece until none of its stones hangs over a hollow.
+`Land.surface` gives the height of the water. Beside its bed it already stands as low as the pool below the next row of stones, else a sheet of water would lie across the hollows of the road.
 
-Within 12 m of the road the sheet of the brook is fine enough to have waves of its own. `water.breaking` looks for the stones that stand out of the water, and `water.wakes` puts a small bow wave before each and two lines behind it that open like a V.
+In the end `Land.eased` draws the ground within 1.75 m of the middle of the road together where it is steeper than 22 degrees, so that man and beast can go there everywhere. `test_road.py` walks the middle and the lines 0.75 m beside it, and looks across the road from 1.6 m on one side to 1.6 m on the other: nothing is steeper than 25 degrees on the finest cells of 12.5 cm. No barrier of `wood.stops` stands within 1.4 m of the middle either. The bridge has a deck of its own and is left out.
+
+`test_brook.py` checks the brook along its whole length: no water beside its bed that stands higher than what flows next to it, no bank steeper than about 45 degrees, no map drawn into stripes, no stone that hangs over the ground, no rim of the water in sight. Loose stones lie only where the ground is flatter than 25 degrees. `rubble.pebble` makes the stones of brook and field from a ball of even triangles, whose light goes on over all its corners. `rubble.sunk` lowers each piece until none of its stones hangs over a hollow.
+
+Still water goes the same way through the shaders as before, but its pictures are not the same to the last bit. Four pictures of the village's pond, 1600 x 900, by day, close up, at night and in rain: the old program twice gave no different pixel. Between the old and the new one 16 to 72 percent of the pixels differ, by 0.06 to 0.47 of 255 on average and by at most 1.0 over a patch, with no shift in colour or brightness.
+
+Within 12 m of the road the sheet of the brook is fine enough to have waves of its own. `water.breaking` looks for the stones that stand out of the water, and `water.wakes` puts a small bow wave before each and two lines behind it that open like a V. In the pictures from the ford no clear V can be seen yet: the waves are at most 12 mm high, and the ripples of the map are stronger.
 
 ## How the trees stand
 

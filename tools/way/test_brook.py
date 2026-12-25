@@ -88,6 +88,23 @@ class Brook(unittest.TestCase):
                 worst.append((float(over[i]), p[i].round(1).tolist()))
         self.assertLess(max(worst)[0], -.01)
 
+    def test_the_water_stays_in_its_bed(self):
+        """Beside the bed no water stands higher than what flows next to it, so
+        that no edge of a sheet lies across the ground."""
+        for at, z, f, _, _, _ in water.brook(self.land):
+            wet = z-self.land.height(*at.T) > .004
+            d, run = self.land.stream.near(*at.T)
+            half, bend = self.land.running(run, 'half', 'bend')
+            beside = wet & (abs(d-bend) > half+.6) & (run > 7.) & (run < self.land.stream.metres[-1]-24.)
+            on = f[beside[f].all(1)]
+            if not len(on):
+                continue
+            p = np.column_stack([at, z])[on]
+            n = np.cross(p[:, 1]-p[:, 0], p[:, 2]-p[:, 0])
+            fall = np.degrees(np.arctan(np.hypot(n[:, 0], n[:, 1])/abs(n[:, 2])))
+            i = int(fall.argmax())
+            self.assertLess(fall[i], 12., p[i, 0].round(1).tolist())
+
 
 if __name__ == '__main__':
     unittest.main()

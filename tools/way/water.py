@@ -78,7 +78,8 @@ def brook(land):
         n, side = len(t), np.where(t < 0., 0, 1)
         along, off = np.repeat(s, n), (bend[:, None]+t*np.stack(shore, 1)[:, side]).ravel()
         within = off-np.repeat(bend, n)
-        level, speed = land.running(along+np.repeat(skew, n)*within, 'level', 'speed')
+        level, reach = land.surface(along, within), np.repeat(half+.2, n)
+        speed, = land.running(along+np.repeat(skew, n)*np.clip(within, -reach, reach), 'speed')
         slow = 1.-.72*np.clip(np.abs(within)/np.repeat(half+.15, n), 0., 1.)**2
         speed = speed*slow
         if n == len(many):
@@ -98,9 +99,11 @@ def brook(land):
 def shores(land, s, side):
     """How far from the middle of its bed the sheet has to go on one side, so
     that it ends within the bank."""
-    half, bend, level = land.running(s, 'half', 'bend', 'level')
+    half, bend = land.running(s, 'half', 'bend')
     out = half[:, None]*.7+np.arange(0., 4., .06)
-    dry = land.height(*beside(land.stream, np.repeat(s, out.shape[1]), (bend[:, None]+side*out).ravel()).T).reshape(out.shape) > level[:, None]+.03
+    along = np.repeat(s, out.shape[1])
+    ground = land.height(*beside(land.stream, along, (bend[:, None]+side*out).ravel()).T)
+    dry = (ground > land.surface(along, side*out.ravel())+.03).reshape(out.shape)
     # A single stone in the water is no shore.
     dry = dry & np.roll(dry, -1, 1) & np.roll(dry, -2, 1)
     dry[:, -3:] = True
@@ -127,9 +130,7 @@ def breaking(land):
             q = scale*p
             q = np.stack([x+q[:, 0]*np.cos(turn)-q[:, 1]*np.sin(turn), y+q[:, 0]*np.sin(turn)+q[:, 1]*np.cos(turn), z+q[:, 2]], 1)
             d, run = land.stream.near(q[:, 0], q[:, 1])
-            bend, skew = land.running(run, 'bend', 'skew')
-            level, = land.running(run+skew*(d-bend), 'level')
-            over = q[:, 2]-level
+            over = q[:, 2]-land.surface(run, d-land.running(run, 'bend')[0])
             for k in range(count):
                 own = (stone == k) & (over > -.012)
                 # Of a whole row only a few stand out enough for waves of their own.
