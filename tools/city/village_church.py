@@ -472,8 +472,8 @@ def people(c):
     c.put(made.stool(rng, .40, 'boarded'), (2.30, -2.62), (-.2, 1.), half=(.15, .15))
     for at, turn in (((1.9, 1.15), .3), ((1.55, -.95), 1.9), ((.70, 6.35), .8), ((.62, 5.50), 2.2), ((-1.35, -6.10), 1.2), ((10.35, .42), .2)):
         c.small(hassock, at, turn, r=rng.uniform(.17, .215))
-    # somebody's stick and hood on the bench, and the book-keeper's tallies
-    m.join(made.leaning(rooms_stick(rng), [.42, -6.42, FLOOR], [.36, -6.80, FLOOR+1.1]))
+    # somebody has forgotten his stick
+    m.join(made.leaning(walking_stick(rng), [.42, -6.42, FLOOR], [.36, -6.80, FLOOR+1.1]))
     # who keeps the church has put his things into the foot of the tower
     m.join(made.ladder(rng, [-13.85, 1.02, FLOOR], [-13.30, 1.34, FLOOR+3.6], .36))
     m.join(made.leaning(made.broom(rng), [-13.75, -.95, FLOOR], [-13.95, -1.25, FLOOR+1.5]))
@@ -484,7 +484,7 @@ def people(c):
     c.close('Church rooms | Forms, mats and tools')
 
 
-def rooms_stick(rng):
+def walking_stick(rng):
     mesh = Mesh()
     leg(mesh, [0., 0., 0.], [.015, 0., 1.02], .012, made.WOODS['ash'], rng, swell=.05, tip=1.15)
     tube(mesh, [[.015, 0., 1.00], [.005, 0., 1.06], [-.035, 0., 1.085], [-.085, 0., 1.07]], .013, made.WOODS['ash'], 'timber', 9)
