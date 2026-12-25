@@ -990,6 +990,7 @@ class City:
             out.write((emitter[1]+np.uint32(start)).astype('<u4').tobytes())
         parts.append(dict(name='Emitter', triangles=2, role='emitter'))
         site, view = self.site()
+        roomy(cursor, folder/'trees', {t['species'] for t in site['plants']})
         data = dict(version=1, **view, fov=78., light=light, vertices=vertices,
                     triangles=triangles, parts=parts, maps=True, site=site)
         (folder/f'{self.name}.json').write_text(json.dumps(data))
@@ -1052,6 +1053,24 @@ class City:
                              for k, v in sorted(self.patches.items())},
                     looks=dict(sorted(self.looks.items())))
         return site, dict(eye=eye, aim=[0., 0., 6.])
+
+
+# So many words of maps the game takes from one place.
+MOST = 128*1024*1024
+
+
+def roomy(words, folder, species):
+    """The game takes MOST words of maps from one place, those of its trees
+    included, and refuses it if there are more. Say so here already."""
+    for name in sorted(species):
+        with open(folder/f'{name}.treegen', 'rb') as f:
+            size = int.from_bytes(f.read(8)[4:], 'little')
+            for material in json.loads(f.read(size))['materials']:
+                first = material['maps'][0]
+                words = (words+15)//16*16+2+3*first['width']*first['height']
+    if words > MOST:
+        raise ValueError(f'maps of {words*4/2**20:.0f} MiB, and the game takes {MOST*4/2**20:.0f}')
+    print(f'maps {words*4/2**20:.0f} of {MOST*4/2**20:.0f} MiB')
 
 
 def dressed(v, address, mean, dull, metres, clayed=None):

@@ -8,6 +8,7 @@ import house
 import kit
 import roof
 import stone
+from floor import FINER
 from kit import OAK, UP
 from roof import PITCH
 from stone import LEAD, LIME, Opening
@@ -387,7 +388,7 @@ def minster(rng):
             c.buttress(x0+(x1-x0)*i/4, s*w, (0, s), 9.+.9*i, 1.6, 2.4)
         c.buttress(east, s*w*.98, (1, 0), 13., 1.8, 2.4)
         c.buttress(east, s*7.6, (1, 0), 17., 1.6, 2.2)
-    kit.flat(c.mesh, [[44., -w, .3], [east, -w, .3], [east, w, .3], [44., w, .3]], [.3, .27, .21], 'earth')
+    kit.flat(c.mesh, [[44., -w, .3], [east, -w, .3], [east, w, .3], [44., w, .3]], [.3, .27, .21], 'loam', scale=FINER)
     scaffold(c, rng, east, w)
     # chapter house and its passage
     m = np.array([17., 52.])

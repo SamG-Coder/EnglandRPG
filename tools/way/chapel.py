@@ -27,6 +27,7 @@ import tackle  # noqa: E402
 import village_church as parish  # noqa: E402
 import village_rooms  # noqa: E402
 import wares  # noqa: E402
+from floor import FINER  # noqa: E402
 from furniture import board, leaning  # noqa: E402
 from kit import UP, unit  # noqa: E402
 from stone import Opening  # noqa: E402
@@ -184,7 +185,7 @@ def flags(m, rng, x0, x1, y0, y1):
                 kit.boxes(m, [q], [.5*(b-a)-.006, .5*w-.006, .05], kit.paint(SAND*.70, rng, 1, .16, .02), rng, None, .008, 'flagstone', .78)
             x += l
         y += w
-    kit.flat(m, [[x0, y0, -.02], [x1, y0, -.02], [x1, y1, -.02], [x0, y1, -.02]], [.10, .085, .065], 'earth', .95)
+    kit.flat(m, [[x0, y0, -.02], [x1, y0, -.02], [x1, y1, -.02], [x0, y1, -.02]], [.10, .085, .065], 'loam', .95, FINER)
     kit.boxes(m, [[x1-.80, .5*(y0+y1), .06]], [.80, .5*(y1-y0), .075], SAND*.82, rng, None, .02, 'flagstone', .8)
 
 
@@ -224,7 +225,7 @@ def cell(c, rng, y1):
     here = [Opening(o.at-w, o.sill, o.half, o.spring, None, o.ring, o.reveal) for o in (door, light)]
     lined(m, (x1-w, ya-w), (x0+w, ya-w), low-.03, here, w, rng, tone=dull, spread=.10, drop=.10)
     lined(m, (x0+w, ya-w), (x0+w, y0), high, [], w, rng, lambda s: lean(OUT-w-np.asarray(s, float))-.05, dull)
-    kit.flat(m, [[x0+w, y0, 0.], [x1-w, y0, 0.], [x1-w, ya-w, 0.], [x0+w, ya-w, 0.]], [.150, .122, .092], 'earth', .95)
+    kit.flat(m, [[x0+w, y0, 0.], [x1-w, y0, 0.], [x1-w, ya-w, 0.], [x0+w, ya-w, 0.]], [.150, .122, .092], 'loam', .95, FINER)
     kit.flat(m, [[x1-CELL_DOOR-.42, ya-w, .002], [x1-CELL_DOOR+.42, ya-w, .002], [x1-CELL_DOOR+.42, ya+.05, .002], [x1-CELL_DOOR-.42, ya+.05, .002]],
              SAND*.6, 'flagstone', .85)
     # rafters, and boards laid over them like the planks of a ship

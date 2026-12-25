@@ -84,7 +84,7 @@ def lump(rng, size, thick):
     return p
 
 
-def chips(rng, many, reach, small, large, few, heap, sunk, lean, dirt=.25, thin=.5):
+def chips(rng, many, reach, small, large, few, heap, sunk, lean, dirt=.25, thin=.5, tones=CHALK):
     """Broken chalk as it comes to rest: blunt pieces that lie flat, half sunk in
     the crumbs, the many small ones between the larger. heap is how high they lie in
     the middle, dirt how many of them the earth has stained, thin how much fewer they
@@ -96,7 +96,7 @@ def chips(rng, many, reach, small, large, few, heap, sunk, lean, dirt=.25, thin=
         r, a = reach*rng.random()**thin, rng.uniform(0., 2.*np.pi)
         p = lump(rng, size, rng.uniform(.38, .72))
         p[:, 2] += p[:, :2]@rng.normal(0., lean, 2)
-        tone = CHALK[rng.choice(4, p=[.55-dirt, dirt, .435, .015])]*np.exp(rng.normal(0., .10))
+        tone = tones[rng.choice(4, p=[.55-dirt, dirt, .435, .015])]*np.exp(rng.normal(0., .10))
         # What came down last lies on top, and it is not the smallest.
         rest = heap*(1.-(r/reach)**2)*rng.random()**1.6
         lay_stone(mesh, p, tone, rng.uniform(*sunk), .45, (r*np.cos(a), r*np.sin(a), rest), size < .024)
@@ -309,6 +309,7 @@ def heather(rng):
 # how many forms there are of each, and what makes one
 KINDS = {'Chalk spill': (8, lambda rng: chips(rng, 46, .36, .0045, .025, 2.2, 0., (.42, .62), .08, .30, .85)),
          'Track chalk': (10, lambda rng: chips(rng, 90, .36, .0035, .017, 2.4, 0., (.45, .80), .07, .34)),
+         'Track grit': (8, lambda rng: chips(rng, 70, .36, .0028, .013, 2.6, 0., (.45, .80), .07, .34, tones=FIELD*[[.95], [.8], [.72], [1.]])),
          'Field stones': (6, ploughed),
          'Rolled stones': (8, rolled), 'Stepping stone': (4, step), 'Brook stones': (8, fallen), 'Froth': (6, froth), 'Roots': (6, roots), 'Heather': (7, heather)}
 
@@ -384,6 +385,9 @@ def lie(land, stretch=(0., 1e9), widest=22.):
         # a little on the turf beside it, where a wheel has thrown it
         lay('Track chalk', dry & (r > .996) & (look['free'] < 1.) & (look['turf'] > .8) & (chalk > .5), x, y, z, i, j,
             salt+10, .5, .8, flat)
+        # On the clay it is small gravel, the most of it between the wheels.
+        want = (1.-chalk)*bare*(fall < .75)*(look['free'] < .1)*np.clip(.18+.75*smooth((patch-.30)/.35)-.35*look['rut'], 0., 1.)
+        lay('Track grit', dry & (r < .8*want), x, y, z, i, j, salt+16, .75, 1.3, flat)
         stony = (1.-chalk)*bare*(fall < .75)*smooth((patch-.36)/.25)*(look['free'] < 3.)
         # There are more of them by the ford.
         stony = np.maximum(stony, 1.3*bare*(1.-look['rut'])*smooth((19.-abs(s-SPLASH))/6.)*(abs(d) < 7.))

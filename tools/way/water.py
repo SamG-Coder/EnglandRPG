@@ -180,7 +180,7 @@ def puddles(land, low=0., high=1e9):
     out = []
     for s0, off, long, wide, _, level in land.puddles:
         if low < s0 < high:
-            u, v, f = disc(14, (0., .7, 1., 1.2))
+            u, v, f = disc(36, (0., .35, .55, .7, .82, .92, 1., 1.08, 1.18, 1.3, 1.45))
             tint = PEATY if path.M0 < s0 < path.M1 else MUDDY
             out.append((beside(way.ROAD, s0+long*u, off+wide*v), np.full(len(u), level), f, tint))
     return out

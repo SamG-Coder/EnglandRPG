@@ -13,6 +13,7 @@ import kit  # noqa: E402
 import path  # noqa: E402
 import relief  # noqa: E402
 import way  # noqa: E402
+from floor import FINER  # noqa: E402
 from path import BRIDGE, GAP, MOOR, SPLASH, STREET, WOODS, wave  # noqa: E402
 from weather import noise, smooth  # noqa: E402
 
@@ -26,11 +27,10 @@ ROCK = [(0., CHALKY), (20., CHALKY), (SPLASH-70., CHALKY), (SPLASH-26., CLAY), (
         (STREET-30., BROWN), (STREET-4., GRAVEL), (BRIDGE+16., GRAVEL), (MOOR+12., SAND), (B[0]+6., SAND), (B[0]+34., LOAM),
         (B[4], LOAM)]
 PEAT = np.array([.052, .040, .031])
-# So much finer than in the village the soil and the turf are drawn near the
-# road. From a man's height the blades of the map are else as wide as a finger.
-FINER = 2.3
 # where the heights are those that the houses of the street stand on
 BUILT = 938., 1075.
+# Where the road lies between banks, and how far from its middle they are laid back.
+SUNK, LAID = ((0., 168.), (392., SPLASH-18.), (B[0]+20., B[3]+34.)), 9.
 
 
 def least(a, b, k):
@@ -77,7 +77,7 @@ class Land:
         self.road = path.Track(way.ROAD, path.ROAD, 401)
         self.others = [path.Track(*path.OLD, 411), path.Track(*path.FOOT, 421, 2.5), path.Track(*path.FORD, 431),
                        path.Track(*path.OVER, 451), path.Track(*path.PITS, 441)]
-        self.pools, self.puddles, self.roll, self.trod = [], np.zeros((0, 6)), None, None
+        self.pools, self.puddles, self.roll, self.laid, self.trod = [], np.zeros((0, 6)), None, [], None
         # The stream falls all the way, below the land on both sides of it.
         p, d = self.stream.at(self.stream.metres)
         side = np.stack([-d[:, 1], d[:, 0]], 1)
@@ -149,6 +149,7 @@ class Land:
             q = q+np.stack([-d[:, 1], d[:, 0]], 1)*(off+wide*v)[:, None]
             found.append(float(np.percentile(self.form(*q.T)['z'], 30)))
         self.puddles = np.column_stack([rows, found])
+        self.laid = [(a, self.sloped(a, b)) for a, b in SUNK]
         self.trod = self.eased()
 
     def stepped(self, cross, step=.05, share=.62):
@@ -367,6 +368,10 @@ class Land:
         # right have nothing to do with each other.
         side = lambda size, seed: np.where(left, wave(s, size, k+seed), wave(s, size, k+seed+20))
         half = np.where(left, r['left'], r['right'])*(1.+.55*side(9., 1)+.30*side(3.6, 2))
+        if t is self.road:
+            # The bank begins behind the ditch, else the ditch would cut a wall into it.
+            middle, wide = self.ditch(s)
+            half = np.where(left, np.maximum(half, window(s, *path.DITCH[:2], 9.)*(middle+1.5*wide)), half)
         worn = smooth((r['deep']-.25)/.45)
         steep = np.where(left, r['steep_left'], r['steep_right'])*(1.+1.0*side(7.5, 3)+.7*worn*(noise(p, 3.4, 78)-.45))
         steep = np.maximum(steep, .22)
@@ -417,6 +422,12 @@ class Land:
         look['free'] = np.minimum(look['free'], np.where(r['bare'] > .05, abs(far)-half, abs(far)-.4))
         return new
 
+    def ditch(self, s):
+        """How far to the left of the road the middle of the ditch lies, and how
+        wide it is."""
+        _, _, left, wide, _ = path.DITCH
+        return left+.35*wave(s, 7., 351), wide*(1.+.5*wave(s, 5., 353))
+
     def form(self, x, y):
         """How high the ground lies, and what made it so."""
         x, y = np.asarray(x, float).ravel(), np.asarray(y, float).ravel()
@@ -454,13 +465,47 @@ class Land:
             # The road stands on a causeway as far as the bridge begins.
             dam = smooth((4.6-abs(far[on]))/2.4)*(abs(s[on]-BRIDGE) > 14.2)*(abs(s[on]-BRIDGE) < 60.)
             z[on] = low+(z[on]-low)*dam
-        self.stand(z, look)
+        self.stand(x, y, z, look)
+        for start, more in self.laid:
+            step, wide = .125, LAID
+            on = np.where((abs(far) < wide) & (s > start) & (s < start+step*(more.shape[1]-1)))[0]
+            at = [(s[on]-start)/step, (far[on]+wide)/step]
+            give, flat = (ndimage.map_coordinates(v, at, order=1, mode='nearest') for v in more)
+            # Where much of it has gone, no small step of what was there is left.
+            z[on] += give+(flat-z[on]-give)*smooth(abs(give)/.06)
         if self.trod is not None and (on := np.where(abs(far) < 2.6)[0]).size:
             q, step = np.clip(far[on], -1.75, 1.75), .125
             more = ndimage.map_coordinates(self.trod, [s[on]/step, (q+1.75)/step], order=1, mode='nearest')
             z[on] += more*smooth((2.6-abs(far[on]))/.8)
         look['z'] = z
         return look
+
+    def sloped(self, start, end, step=.125):
+        """How much the banks of a sunk stretch of the road have to give, so that
+        none is steeper than earth and turf can stand. Their tops have come down
+        and lie at their feet, more of it there than here. The ground is one
+        sheet: a wall would pull its cells and its maps into long pleats."""
+        s, far = np.arange(start, end+.001, step), np.arange(-LAID, LAID+.001, step)
+        p, d = way.ROAD.at(s)
+        q = (p[:, None]+far[None, :, None]*np.stack([-d[:, 1], d[:, 0]], 1)[:, None]).reshape(-1, 2)
+        z = self.form(q[:, 0], q[:, 1])['z'].reshape(len(s), len(far))
+        q = np.concatenate([q, np.zeros((len(q), 1))], 1)
+        angle = 37.+16.*(noise(q, 5.5, 91)-.45)+9.*(noise(q, 1.6, 92)-.5)
+        # Chalk stands steeper than the clay of the vale.
+        angle += 5.*(np.repeat(s, len(far)) < SPLASH)
+        rise = np.tan(np.radians(np.clip(angle, 28., 46.))).reshape(z.shape)*step
+        low, high = z.copy(), z.copy()
+        for _ in range(int(5.5/step)):
+            for i, j in ((0, 1), (1, 0), (1, 1), (1, -1)):
+                here = np.s_[:len(s)-i, max(-j, 0):len(far)-max(j, 0)]
+                there = np.s_[i:, max(j, 0):len(far)-max(-j, 0)]
+                most = .5*np.hypot(i, j)*(rise[here]+rise[there])
+                for one, two in ((here, there), (there, here)):
+                    low[one] = np.minimum(low[one], low[two]+most)
+                    high[one] = np.maximum(high[one], high[two]-most)
+        fade = smooth((LAID-abs(far))/1.5)*window(s, start+3., end-3., 6.)[:, None]
+        give = (.7*low+.3*high-z)*fade
+        return np.stack([give, z+give])
 
     def eased(self, steep=.40, step=.125):
         """How much the ground has to give near the middle of the road, so that man
@@ -503,6 +548,8 @@ class Land:
         # Under trees there is no turf to be cut.
         hold *= 1.-.75*np.maximum(window(s, B[0]+38., B[3]+20., 12.), window(s, WOODS-6., STREET-14., 8.))
         thick = (.030+.036*noise(p, 2.3, 544))*(1.-.55*smooth((1.95-abs(far))/.4))
+        # On the sand it is thin, and bare peat has none.
+        thick *= (1.-.45*self.moor(s, abs(far)))*(1.-.9*self.peat(p, s, abs(far)))
         z[on] += hold*(.018*turf*(1.-turf)-thick*(1.-turf))
 
     def left(self, p, keep):
@@ -511,17 +558,24 @@ class Land:
         keep = keep+.46*(noise(p, .44, 541)-.5)+.32*(noise(p, .16, 542)-.5)+.18*(noise(p, .065, 543)-.5)
         return smooth((keep-.5)/.17+.5)
 
-    def stand(self, z, look):
+    def stand(self, x, y, z, look):
         """The hollows in which water stands."""
         far, s = look['far'], look['s']
         for s0, off, long, wide, deep, level in self.puddles:
             on = np.where((abs(s-s0) < 2.4*long) & (abs(far-off) < 2.4*wide))[0]
             if not len(on):
                 continue
-            q = np.hypot((s[on]-s0)/long, (far[on]-off)/wide)
+            q0 = np.hypot((s[on]-s0)/long, (far[on]-off)/wide)
+            # Tongues of mud run into it, and it runs into old hoof marks.
+            p = np.stack([x[on], y[on], 0.*q0], 1)
+            q = q0*(1.+.62*(noise(p, .85, 545)-.5)+.40*(noise(p, .30, 546)-.5))
             bed = level+np.where(q < 1., -deep*(1.-q*q), .22*wide*(q-1.)+1.1*wide*np.maximum(q-1.5, 0.)**2)
             low = least(z[on], bed, .015)
-            z[on] = np.where(q > .9, low+np.maximum(level+.012-low, 0.)*smooth((1.8-q)/.5)*smooth((q-.9)/.12), low)
+            z[on] = np.where(q > .9, low+np.maximum(level+.012-low, 0.)*smooth((2.3-q)/.5)*smooth((q-.9)/.12), low)
+            # Its rim is so flat that a hoof or a stone parts the water.
+            z[on] += smooth((.05-abs(z[on]-level))/.03)*(.012*(noise(p, .11, 535)-.5)+.016*(noise(p, .24, 536)-.5))*smooth((2.3-q0)/.6)
+            shore = look.setdefault('shore', np.zeros(len(x)))
+            shore[on] = np.maximum(shore[on], smooth((.06-abs(z[on]-level))/.03)*(q0 < 2.))
             look['wet'][on] = np.maximum(look['wet'][on], smooth((2.-q)/1.))
 
     def wheels(self, x, y, z, look, on):
@@ -561,9 +615,10 @@ class Land:
         look['wet'][on] = np.maximum(look['wet'][on], .75*hole)
         stone *= 1.-hole
         z[on] += high*window(s, a, b, 6.)*smooth((half+.35-d)/.5)*(1.-.75*path.broken(s))*(1.-.35*(d/half)**2)
-        a, b, left, wide, deep = path.DITCH
+        a, b, _, _, deep = path.DITCH
         w = window(s, a, b, 9.)
-        q = (far-left-.35*wave(s, 7., 351))/(wide*(1.+.5*wave(s, 5., 353)))
+        middle, wide = self.ditch(s)
+        q = (far-middle)/wide
         z[on] -= w*deep*np.exp(-q*q)*(1.+.4*wave(s, 9., 355))
         look['wet'][on] = np.maximum(look['wet'][on], w*np.exp(-q*q))
         look['rut'][on] = np.maximum(look['rut'][on], rut*(1.-stone))
@@ -594,6 +649,7 @@ class Land:
             return
         p = np.stack([x[on], y[on], 0.*d], 1)
         cross, half, bend, even, skew = self.running(run, 'through', 'half', 'bend', 'even', 'skew')
+        away = abs(d)
         level = self.surface(run, d-bend)
         deep, = self.running(run+skew*np.clip(d-bend, -half-.2, half+.2), 'deep')
         half = half*(1.+(.10+.65*cross)*(noise(p, 1.9, 522)-.5)+.22*(noise(p, .7, 527)-.5))
@@ -610,7 +666,8 @@ class Land:
         bed += (.030*(noise(p, .42, 529)-.5)+.016*(noise(p, .19, 530)-.5))*smooth((.6-over)/.4)*(1.-cross)
         # Beasts and wheels have made its floor a little uneven.
         bed += cross*(.034*(noise(p, 2.1, 525)-.5)+.020*(noise(p, .5, 526)-.5))
-        z[on] = least(z[on], bed, .10)
+        # What it has cut ends in the slope and not at a step.
+        z[on] += (least(z[on], bed, .10)-z[on])*smooth((9.-away)/3.5)
         # Stones and earth stay dark as far as it splashes, and the wheels carry
         # some of it along the road.
         rim = .28+.38*noise(p, .9, 528)
@@ -787,8 +844,7 @@ class Land:
         pale = np.array([.36, .315, .24])*np.exp(.7*(mid-.5)+.6*(fine-.5))[:, None]
         soil += (pale-soil)*gravel[:, None]
         # black peat between the sand of the moor
-        moor = self.moor(s, a)
-        peat = moor*smooth((noise(p, 6.5, 531)*.6+noise(p, 1.6, 532)*.4-.52)/.07)
+        peat = self.peat(p, s, a)
         soil += (PEAT-soil)*(.92*peat*(1.-.4*rut))[:, None]
         wet = np.maximum(wet, .8*peat*smooth((noise(p, 3.1, 534)-.47)/.12))
         # wet earth is darker
@@ -835,7 +891,11 @@ class Land:
         leaves = np.array([.190, .134, .080])*np.exp(.55*(slow-.5)+.35*(mid-.5))[:, None]
         moss = smooth((mid*.55+slow*.6-.66)/.10)*.55
         leaves += (np.array([.105, .122, .040])-leaves)*moss[:, None]
-        earth = np.array([.205, .158, .108])*np.exp(.6*(slow-.5)+.4*(mid-.5)-.45*rut)[:, None]
+        # Feet have trodden it pale on its back, and it is never one colour for long.
+        some = noise(p, 2.1, 87)
+        earth = np.array([.205, .158, .108])*np.exp(
+            .6*(slow-.5)+.6*(mid-.5)+.55*(some-.5)+.7*(fine-.5)+.30*(noise(p, .48, 88)-.5)-.45*rut)[:, None]
+        earth *= 1.+np.array([.10, .02, -.12])*(some-.5)[:, None]
         # No leaf stays on a steep bank. There one sees the earth, with moss.
         fall = np.where(a < 16., smooth((falls-.52+.35*(fine-.5))/.22)*(1.-path_), 0.)
         green = smooth((mid*.5+slow*.6-.50)/.14)*.75
@@ -852,6 +912,9 @@ class Land:
         tone += (floor_-tone)*under
         share = share*(1.-.9*smooth((rest+.28)/.26))
         kind = np.where(inner, np.where((path_ > .5) | (fall > .5), 2, 1), 0)
+        # On the road two maps lie among each other, so that the grain of neither
+        # goes on over all of it.
+        kind = np.where((kind == 2) & (path_ > .5) & (.6*some+.4*mid > .5), 0, kind)
         # some grass holds on where there is moss
         share = np.where(kind == 2, .55*fall*smooth((green-.3)/.4)*(path_ < .3), share*(kind == 0))
         tone = np.where(inner[:, None], floor_, tone)
@@ -869,6 +932,10 @@ class Land:
 
     def moor(self, s, a):
         return window(s, MOOR+2., B[0]+34., 22.)*smooth((150.-a)/40.)
+
+    def peat(self, p, s, a):
+        """Where the black earth lies bare between the sand of the moor."""
+        return self.moor(s, a)*smooth((noise(p, 6.5, 531)*.6+noise(p, 1.6, 532)*.4-.52)/.07)
 
     def heath(self, x, y, s=None, a=None, p=None):
         """Heather and ling on the moor, from none to all."""

@@ -9,6 +9,7 @@ import kit
 import roof
 import stone
 import weather
+from floor import FINER
 from kit import OAK, UP
 from roof import GAUGE, PITCH, TILE
 from stone import Opening
@@ -376,7 +377,7 @@ class House:
         kit.flat(self.mesh, [[0., -.05, .22], [w, -.05, .22], [w, .1, .22], [0., .1, .22]],
                  stone.LIME*.7, 'lime_mortar')
         kit.flat(self.mesh, [[0., 0., .1], [w, 0., .1], [w, d, .1], [0., d, .1]], [.14, .11, .08],
-                 'earth')
+                 'loam', scale=FINER)
 
     def masonry(self, high, parts):
         rng, w = self.rng, self.wide

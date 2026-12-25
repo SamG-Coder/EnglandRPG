@@ -22,6 +22,7 @@ import street  # noqa: E402
 import tackle  # noqa: E402
 import village_rooms  # noqa: E402
 import wares  # noqa: E402
+from floor import FINER  # noqa: E402
 from furniture import board, leaning, stain  # noqa: E402
 from kit import UP, Mesh  # noqa: E402
 from weather import noise, smooth  # noqa: E402
@@ -112,7 +113,7 @@ def floor(m):
     n = kit.unit(np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1)))
     i, j = np.meshgrid(np.arange(x.shape[0]-1), np.arange(x.shape[1]-1), indexing='ij')
     a, k = (i*x.shape[1]+j).ravel(), x.shape[1]
-    m.add(p, n, p[..., :2], tone, 'earth', np.concatenate([np.stack([a, a+k, a+k+1], 1), np.stack([a, a+k+1, a+1], 1)]),
+    m.add(p, n, FINER*p[..., :2], tone, 'loam', np.concatenate([np.stack([a, a+k, a+k+1], 1), np.stack([a, a+k+1, a+1], 1)]),
           np.clip(.95-.20*trod-.35*wet, .45, .95))
 
 

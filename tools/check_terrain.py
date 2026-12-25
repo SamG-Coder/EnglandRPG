@@ -14,7 +14,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent/"blender"))
 from holding_ground import Ground
 
 
-def load_scene(path):
+def load_scene(path, ground=None):
+    """The walk grid and one ground mesh, or every one whose name begins with
+    `ground`, joined to one with their edges left apart."""
     data = json.loads(path.read_bytes())
     site = data["site"]
     h = np.asarray(site.pop("height_mm"), dtype=np.float32).reshape(site["shape"][::-1])
@@ -23,19 +25,23 @@ def load_scene(path):
     n = data["vertices"]
     start, spans = 0, []
     for part in data["parts"]:
-        if part["name"] == Ground.mesh_name:
+        if part["name"].startswith(ground) if ground else part["name"] == Ground.mesh_name:
             spans.append((start, part["triangles"]))
         start += part["triangles"]
-    if len(spans) != 1 or start != data["triangles"]:
+    if not spans or (len(spans) != 1 and not ground) or start != data["triangles"]:
         raise ValueError("Expected one complete ground mesh")
-    first, count = spans[0]
     mesh = path.with_suffix(".bin")
-    t = np.memmap(mesh, "<u4", "r", 64*n+12*first, (count, 3))
-    a, b = int(t.min()), int(t.max())+1
-    if b > n:
-        raise ValueError("Invalid terrain indices")
-    v = np.memmap(mesh, "<f4", "r", 64*a, (b-a, 16))
-    return v[:, :3].copy(), (t-a).astype(np.int32), h*.001, site
+    points, faces, held = [], [], 0
+    for first, count in spans:
+        t = np.memmap(mesh, "<u4", "r", 64*n+12*first, (count, 3))
+        a, b = int(t.min()), int(t.max())+1
+        if b > n:
+            raise ValueError("Invalid terrain indices")
+        v = np.memmap(mesh, "<f4", "r", 64*a, (b-a, 16))
+        points.append(v[:, :3].copy())
+        faces.append((t-a+held).astype(np.int32))
+        held += b-a
+    return np.concatenate(points), np.concatenate(faces), h*.001, site
 
 
 def profile(h, pitch, radius, stride=1):
@@ -149,11 +155,12 @@ def survey(xyz, triangles, h, site, count=8, maps=None):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("scene", type=Path)
+    parser.add_argument("--ground", help="Take every mesh whose name begins so, for scenes with several")
     parser.add_argument("--report", type=Path, help="Save scores and ranked coordinates as JSON")
     parser.add_argument("--maps", type=Path, help="Save heat map arrays including local XY in NPZ")
     args = parser.parse_args()
     maps = {} if args.maps else None
-    results = survey(*load_scene(args.scene), maps=maps)
+    results = survey(*load_scene(args.scene, args.ground), maps=maps)
     for name, summary in results.items():
         x, y, val = summary["peaks"][0]
         print(f"{name:20s}  p99 {summary['p99']:8.4f}  largest {val:+8.4f} at {x:8.2f} {y:8.2f}")

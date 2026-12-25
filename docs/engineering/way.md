@@ -26,7 +26,9 @@ The first line needs a checkout of TreeGen and is needed once. The second writes
 | `rubble.py` | broken chalk, field stones, the stones and the froth of the brook, roots and heather, and where each of them lies |
 | `turf.py` | short turf blade by blade beside the road, the tufts at its edge, and water cress |
 | `charts.py` | measures how far a map is drawn out on a piece |
-| `floor.py` | the maps of leaf litter and dark earth, and loose leaves |
+| [`floor.py`](../../tools/city/floor.py) | the maps of leaf litter and dark earth, and loose leaves. York uses them too, for the floors of its houses |
+| `heat.py` | where the ground along the road is sharp, as a picture and a list |
+| `repeats.py` | which surfaces of a scene show the same piece of their map again and again |
 | `wood.py` | where every tree, bush, fern and patch of grass stands, and what stops him |
 | `lane.py` | the two sunk lanes for the two places at the ends |
 | `bridge.py` | the bridge over the Derwent |
@@ -55,6 +57,7 @@ The two pictures at one spot of a lock are the same but for the grain, because e
 - `Lane.behind` gives York and the village the trees that look over the hedges from beyond their strip, and the nearest bushes past its end. For York that includes those of the Wolds that stand against the sky (`Lane.skyline`), and `Lane.hills` puts one cover of crowns below them.
 - The cobbles of the causeway have the look 0 in York. With a look of its own a stone takes its colour from the metres of York, and that would be another colour than in the way.
 - The maps `litter` and `loam` say `"layer": "soil"` in `way.surfaces.json`. Without it the picture takes them for something else, and in the shade they turn grey beside the real soil.
+- Near the road the chart of the ground is drawn `floor.FINER` as fine as in the village. The two maps count that in: `litter` comes again after 1.8 m and `loam` after 1.9 m. They were 0.56 m and 0.43 m wide at first, and one saw their seams as scales all over the road. They keep to 1024 texels, because the game takes at most 512 MiB of maps from one place, those of its trees included. `build.roomy` adds them up and refuses more.
 
 Ten places in each lock, four directions from each, at 1.6 m and 2.6 m, 1280 x 720 with DLSS 5. Mean difference of a pixel in steps of 255, and the largest one of a field of 16 x 16 pixels:
 
@@ -94,7 +97,16 @@ On each side `water.shores` looks for the bank, so that the sheet ends within it
 
 `Land.surface` gives the height of the water. Beside its bed it already stands as low as the pool below the next row of stones, else a sheet of water would lie across the hollows of the road.
 
-In the end `Land.eased` draws the ground within 1.75 m of the middle of the road together where it is steeper than 22 degrees, so that man and beast can go there everywhere. `test_road.py` walks the middle and the lines 0.75 m beside it, and looks across the road from 1.6 m on one side to 1.6 m on the other: nothing is steeper than 25 degrees on the finest cells of 12.5 cm. No barrier of `wood.stops` stands within 1.4 m of the middle either. The bridge has a deck of its own and is left out.
+Along the stretches in `land.SUNK` `Land.sloped` lays the banks back before that. Their angle goes from 28 to 46 degrees with the place, and what has come down lies at their feet. The ground is one sheet of heights in cells of 12.5 to 50 cm, and a wall in it pulls the cells and their maps into long pleats. In the last lane the ditch had been cut into a bank that already began before it, and stood at 86 degrees.
+
+[`heat.py`](../../tools/way/heat.py) finds such places. It reads the finished scene through `check_terrain.load_scene`, lays the road straight and colours every face steeper than 42 degrees and every fold of more than 35. What is red in both is a pleat or a slit and not a bank. On purpose steep are the two ends of the bridge and the edges of the turf, which are a hand high at most.
+
+    python tools/way/heat.py out/way/way.json out/way/heat.png
+    python tools/way/repeats.py out/way/way.json
+
+`repeats.py` lists the surfaces without a break that go on over several copies of their map. Boards and hewn stones begin anywhere on theirs, so many copies of a map in a wall need not show. Whether they do one has to look at.
+
+In the end `Land.eased` draws the ground within 1.75 m of the middle of the road together where it is steeper than 22 degrees, so that man and beast can go there everywhere. `test_road.py` walks the middle and the lines 0.75 m beside it, and looks across the road from 1.6 m on one side to 1.6 m on the other: nothing is steeper than 25 degrees on the finest cells of 12.5 cm. No barrier of `wood.stops` stands within 1.4 m of the middle either. Up to 8 m beside the road nothing is steeper than 52 degrees over half a metre, but for the river and the houses. The bridge has a deck of its own and is left out.
 
 `test_brook.py` checks the brook along its whole length: no water beside its bed that stands higher than what flows next to it, no bank steeper than about 45 degrees, no map drawn into stripes, no stone that hangs over the ground, no rim of the water in sight. Loose stones lie only where the ground is flatter than 25 degrees. `rubble.pebble` makes the stones of brook and field from a ball of even triangles, whose light goes on over all its corners. `rubble.sunk` lowers each piece until none of its stones hangs over a hollow.
 

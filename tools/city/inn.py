@@ -11,6 +11,7 @@ import house
 import kit
 import rooms
 import stone
+from floor import FINER
 from house import Face, X, Y
 from kit import OAK, UP
 from weather import noise, smooth
@@ -68,7 +69,7 @@ class Inn(house.House):
         rough = np.clip(.95-.20*trod*smooth((stones-.35)/.3)-.35*wet, .45, .95)
         i, j = np.meshgrid(np.arange(x.shape[0]-1), np.arange(x.shape[1]-1), indexing='ij')
         a, m = (i*x.shape[1]+j).ravel(), x.shape[1]
-        self.mesh.add(p, kit.unit(n), p[..., :2], tone, 'earth',
+        self.mesh.add(p, kit.unit(n), FINER*p[..., :2], tone, 'loam',
                       np.concatenate([np.stack([a, a+m, a+m+1], 1), np.stack([a, a+m+1, a+1], 1)]), rough)
 
     def ways(self):

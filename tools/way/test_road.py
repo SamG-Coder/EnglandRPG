@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'city')]
+import floor  # noqa: E402
 import land  # noqa: E402
 import path  # noqa: E402
 import way  # noqa: E402
@@ -57,6 +58,25 @@ class Road(unittest.TestCase):
             if len(near):
                 away = np.maximum(abs(near-[.5*(x0+x1), .5*(y0+y1)])-[.5*(x1-x0), .5*(y1-y0)], 0.)
                 self.assertGreater(np.hypot(*away.T).min(), 1.4, (x0, y0, x1, y1))
+
+    def test_no_side_stands_like_a_wall(self):
+        """Up to 8 m beside the middle. Measured over half a metre, so that the
+        edge of the turf and a single stone do not count. The banks of the river
+        and what lies between the houses are walls on purpose."""
+        s, far = np.arange(4., way.LENGTH-4., .25), np.arange(-8., 8.01, .25)
+        s = s[(abs(s-path.BRIDGE) > 32.) & ((s < land.BUILT[0]) | (s > land.BUILT[1]))]
+        p, d = way.ROAD.at(s)
+        at = p[:, None]+far[None, :, None]*np.stack([-d[:, 1], d[:, 0]], 1)[:, None]
+        z = self.land.height(at[..., 0].ravel(), at[..., 1].ravel()).reshape(at.shape[:2])
+        fall = np.degrees(np.arctan(abs(z[:, 2:]-z[:, :-2])/.5))
+        some = np.unique(s[np.where(fall > 52.)[0]]//5*5).astype(int).tolist()
+        self.assertFalse(some, f'beside the road, up to {fall.max():.1f} degrees')
+
+    def test_no_map_of_the_floor_comes_again_at_once(self):
+        """One sees a map of half a metre as scales all over the road."""
+        for make in (floor.litter, floor.loam):
+            _, row = make()
+            self.assertGreater(row['metres'][0]/floor.FINER, 1.5, make.__name__)
 
     def test_no_rut_comes_near_the_ford(self):
         some = abs(self.s-path.SPLASH) < path.RAMP

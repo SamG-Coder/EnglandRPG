@@ -54,12 +54,13 @@ def packed(colour, n, rough, metres):
         return np.clip(np.rint(v*255.), 0, 255).astype('u1')
     s = np.clip(colour, 0., 1.)
     s = np.where(s < .0031308, 12.92*s, 1.055*np.maximum(s, 1e-6)**(1./2.4)-.055)
-    full = np.full((SIDE, SIDE, 1), 255, 'u1')
+    high, wide = s.shape[:2]
+    full = np.full((high, wide, 1), 255, 'u1')
     planes = [np.concatenate([bytes_(s), full], -1), np.concatenate([bytes_(.5+.5*n), full], -1),
               np.concatenate([full, bytes_(rough)[..., None], full*0, full], -1)]
-    record = np.concatenate([np.array([SIDE, SIDE], '<u4')]+[np.ascontiguousarray(p).view('<u4').ravel()
+    record = np.concatenate([np.array([wide, high], '<u4')]+[np.ascontiguousarray(p).view('<u4').ravel()
                                                             for p in planes])
-    return record, dict(texels=[SIDE, SIDE], metres=[metres, metres],
+    return record, dict(texels=[wide, high], metres=[metres, metres],
                         sha256=hashlib.sha256(record.tobytes()).hexdigest())
 
 
