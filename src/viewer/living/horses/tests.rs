@@ -752,3 +752,102 @@ fn she_passes_whoever_stands_by_a_wall_on_the_other_side() {
         }
     });
 }
+
+/// The middle of the road to York, in the measures of the way.
+fn road() -> Vec<[f32; 2]> {
+    serde_json::from_str(include_str!("../../../../fixtures/way/road.json")).unwrap()
+}
+
+/// He rides along this road and keeps so many metres beside its middle.
+/// Returns where she did not come on, and whether she did once he took her
+/// back to the middle.
+fn rides_along(
+    floor: Footing,
+    road: &crate::parish::Course,
+    (hz, keys, aside): (f32, &[K], f32),
+) -> Vec<(Vec2, bool)> {
+    const SEES: f32 = 6.;
+    let at = road.at(20.);
+    let way = (road.at(22.) - at).normalize();
+    let nobody = [
+        r#"{ "about": "", "lanes": [], "places": [] }"#,
+        r#"{ "about": "", "days": [], "rounds": [] }"#,
+    ];
+    let eye = at + 1.1 * way.perp() + 0.3 * way;
+    let mut it = Stage::elsewhere(&["william", "john-carter"], nobody, floor, eye);
+    brings(&mut it, "brown", [at, way], true);
+    looks(&mut it, -way.perp());
+    it.draw(0.);
+    it.draw(0.01);
+    assert!(it.press(K::KeyX), "{}", it.living.hint());
+    (0..(9. * hz) as u32).for_each(|_| it.draw(1. / hz));
+    assert_eq!(it.living.up(), 1.);
+    it.living.systems.place = Place::Way;
+    it.living.parish.arrives(Place::Way);
+    it.living.parish.left.get_mut("brown").unwrap().place = Place::Way;
+    keys.iter().for_each(|key| holds(&mut it, *key, true));
+    let (mut last, mut since, mut back, mut stops) = (0., 0., 0., vec![]);
+    loop {
+        let at = horse(&it).at();
+        let along = road.along(at)[0];
+        if along > road.long() - 12. {
+            return stops;
+        }
+        let to = road.at(along + SEES);
+        let beside = (road.at(along + SEES + 1.) - to).normalize().perp();
+        let aside = if back > 0. { 0. } else { aside };
+        looks(&mut it, to + aside * beside - at);
+        it.draw(1. / hz);
+        (since, back) = (since + 1. / hz, back - 1. / hz);
+        if along > last + 2. {
+            (last, since) = (along, 0.);
+        } else if since > 6. {
+            if back > 0. {
+                stops.last_mut().unwrap().1 = false;
+                return stops;
+            }
+            stops.push((at, true));
+            (since, back) = (0., 12.);
+        }
+    }
+}
+
+/// ENGLANDRPG_WAY is the way as a scene.
+#[test]
+#[ignore = "needs the scene of the way"]
+fn she_comes_on_wherever_he_rides_on_the_way_to_york() {
+    let scene = std::env::var_os("ENGLANDRPG_WAY").unwrap();
+    let scene = crate::scene::Scene::load(std::path::Path::new(&scene)).unwrap();
+    let (there, mut back) = (road(), road());
+    back.reverse();
+    let mut cases = vec![];
+    for (name, line) in [("there", there), ("back", back)] {
+        let line = serde_json::to_string(&line).unwrap();
+        let line: crate::parish::Course = serde_json::from_str(&line).unwrap();
+        for aside in [0., 0.5, -0.5, 1., -1., 1.3, -1.3, 1.6, -1.6, 2.2, -2.2] {
+            cases.push((name, line.clone(), (60., aside)));
+        }
+        cases.extend([15., 30., 144.].map(|hz| (name, line.clone(), (hz, 0.))));
+    }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let all = std::sync::Mutex::new(vec![]);
+    std::thread::scope(|scope| {
+        for _ in 0..6 {
+            scope.spawn(|| {
+                while let Some((name, line, (hz, aside))) =
+                    cases.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                {
+                    let floor = Footing::new(&scene).unwrap();
+                    let keys = [K::ShiftLeft, K::KeyW];
+                    let stops = rides_along(floor, line, (*hz, &keys, *aside));
+                    println!("{name}, {aside} m beside the middle, {hz} Hz: {stops:?}");
+                    all.lock().unwrap().push((*aside, stops));
+                }
+            });
+        }
+    });
+    for (aside, stops) in all.into_inner().unwrap() {
+        assert!(stops.iter().all(|(_, comes)| *comes), "{aside} {stops:?}");
+        assert!(aside != 0. || stops.is_empty(), "{stops:?}");
+    }
+}
