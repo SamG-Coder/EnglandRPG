@@ -15,6 +15,15 @@ STONES = [KINDS.index(k) for k in ('ashlar', 'limestone', 'lime_mortar', 'flagst
 KIND = {name: i for i, name in enumerate(KINDS)}
 UP = np.array([0., 0., 1.])
 OAK = np.array([.205, .158, .112])
+# Pieces whose look is worked out where they lie have a cell of the chart to
+# themselves, see looks.glsl. METRES says how far a map goes, by its name.
+LOOKS, CELL = 1000., 1.37
+METRES = {}
+
+
+def cells(kind, i, j):
+    """Where the cell of a piece begins, in metres on the surface."""
+    return (LOOKS+CELL*np.stack([i, j], -1)+.02)*np.asarray(METRES[kind])
 
 
 def unit(v):
@@ -33,8 +42,10 @@ def each(v, k):
 
 
 class Mesh:
-    def __init__(self):
+    def __init__(self, coarse=False):
         self.parts, self.faces, self.count = [], [], 0
+        # for what is only seen from afar: fewer corners in the same shape
+        self.coarse = coarse
         # edges from which water drips: both ends, reach and strength
         self.ledges = []
 
@@ -220,6 +231,29 @@ def _box():
 CORNER, BOX = _box()
 
 
+def faces(mesh, centre, half, rgb, axes, axis, sign, kind='limestone', rough=.85, taper=0., shift=0.):
+    """One plain side of each of these blocks: the one that looks along one of
+    its axes. See boxes."""
+    centre = np.asarray(centre, float)
+    k = len(centre)
+    axis, sign = np.broadcast_to(axis, k), np.broadcast_to(np.asarray(sign, float), k)
+    row = np.arange(k)
+    u, v = (axis+1) % 3, (axis+2) % 3
+    p = np.empty((k, 4, 3))
+    for q, (a, b) in enumerate(((-1., -1.), (1., -1.), (1., 1.), (-1., 1.))):
+        p[row, q, axis] = sign*half[row, axis]
+        p[row, q, u] = a*half[row, u]
+        p[row, q, v] = b*half[row, v]
+    uv = np.stack([p[row[:, None], np.arange(4), u[:, None]], p[row[:, None], np.arange(4), v[:, None]]], -1)
+    p[..., 2] *= 1.+each(taper, k)[:, None]*p[..., 0]
+    n = axes[row, :, axis]*sign[:, None]
+    quad = np.broadcast_to([[0, 1, 2], [0, 2, 3]], (k, 2, 3)).copy()
+    away = sign*np.linalg.det(axes) < 0.
+    quad[away] = quad[away][:, :, ::-1]
+    mesh.add(np.einsum('kij,kvj->kvi', axes, p)+centre[:, None], np.broadcast_to(n[:, None], p.shape), uv+shift,
+             np.broadcast_to(rows(rgb, k)[:, None], p.shape), kind, quad+row[:, None, None]*4, rough)
+
+
 def boxes(mesh, centre, half, rgb, rng, axes=None, bevel=.008, kind='limestone', rough=.85, lay=None,
           taper=0.):
     """Blocks with softened edges. axes holds three unit columns for each.
@@ -338,7 +372,9 @@ def panels(mesh, origin, u, v, wide, high, rgb, rng, waves, kind='render', size=
         a = np.gradient(p, axis=0)
         b = np.gradient(p, axis=1)
         normal = unit(np.cross(a, b))
-        colour = tone*np.exp(rng.normal(0., .02, x.shape)-.42*(near < .5*lip))[..., None]
+        # The lime was brushed on thicker here and thinner there.
+        thin = waves(p.reshape(-1, 3)*.55+17.).reshape(x.shape)
+        colour = tone*np.exp(rng.normal(0., .02, x.shape)+14.*(thin-thin.mean())-.42*(near < .5*lip))[..., None]
         for _ in range(rng.poisson(.55*min(w*h, 1.6))):
             _crack(mesh, o, u, v, n, w, h, tone, rng, waves)
         i, j = np.meshgrid(np.arange(x.shape[0]-1), np.arange(x.shape[1]-1), indexing='ij')
@@ -403,6 +439,7 @@ def turned(mesh, base, profile, rgb, kind='limestone', around=24, rough=.85, sta
     that are not sharp, wobble makes it a little oval as from a slow wheel."""
     profile = np.asarray(profile, float)
     base = np.asarray(base, float)
+    around = max(6, around//3) if mesh.coarse else around
     angle = start+np.linspace(0., sweep, around+1)
     ring = np.stack([np.cos(angle), np.sin(angle), np.zeros_like(angle)], 1)
     oval = (1.+wobble*np.cos(2.*angle+1.))[:, None]

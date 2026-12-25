@@ -129,7 +129,7 @@ def give(folder, head):
     own = features()
     with np.load(TABLE) as table:
         less = np.nan_to_num(table["small"] - small(filled(now, gone), fine))
-    by = face.change(folder, face.field(broad)(r, c).reshape(FINE.shape[:2] + (3,)) + own * less)
+    by = face.change(folder, face.field(broad)(r, c).reshape(FINE.shape[:2] + (3,)) + own * less, False)
     return f"the skin moves {by.mean():.1f} mm, at most {by.max():.1f}"
 
 

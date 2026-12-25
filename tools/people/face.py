@@ -8,6 +8,8 @@ the skin lies from the fitted head at a grid of such places, in millimetres.
 Skin moves by its place. Hair, beard, lids and whatever he wears on his head
 follow the skin nearest to them, so nothing comes apart. The eyes stay, because
 the game turns them about a fixed point, and below the throat nothing moves.
+The lower lids slide a little up over the eyes. The generator leaves them so
+low that everybody looks startled.
 """
 
 import json
@@ -29,6 +31,8 @@ SIDE, HEIGHT = 1024, 8192  # of the map before it was made smaller
 ROWS, COLUMNS = np.arange(60, 901, 24), np.arange(-480, 481, 24)
 LAST = 1024  # the row where the head ends in the map
 THROAT = 1.440, 1.482  # metres over the sole of the first resident
+BEHIND = -0.095  # the middle of the eyes, metres behind the front
+LID = 0.0010  # metres that a lower lid goes up
 NEAR = 24  # corners of the skin that carry whatever lies on it
 WORN = "body", "coif", "hat", "hood", "veil", "wimple"
 
@@ -54,10 +58,34 @@ def share(p):
     return ramp(*THROAT, z) * (1.0 - lid)
 
 
+def lids(p):
+    """How far lids and lashes go so that the lower lid lies higher. It slides around the eye."""
+    x, y, z = p.T
+    side, low = np.abs(x) - EYE[0], EYE[1] - z
+    out = np.zeros_like(p)
+    share = ramp(0.0195, 0.0110, np.abs(side)) * ramp(0.0015, 0.0045, low) * ramp(0.0200, 0.0090, low)
+    share *= ramp(BEHIND, BEHIND - 0.006, y)
+    angle = share * LID / 0.0155
+    back, down = y - BEHIND, -low
+    out[:, 1] = back * (np.cos(angle) - 1.0) + down * np.sin(angle)
+    out[:, 2] = down * (np.cos(angle) - 1.0) - back * np.sin(angle)
+    return out
+
+
 def corners(folder, item):
     raw = np.fromfile(folder / (item["asset"] + ".bin"), "<u1")
     size = 64 * item["vertices"]
     return raw, raw[:size].view("<f4").reshape(-1, 16), raw[size:].view("<u4").reshape(-1, 3)
+
+
+def eyes(v, item, t):
+    """The corners of what lies between his lids."""
+    own, first = np.zeros(len(v), bool), 0
+    for part in item["sections"]:
+        if part["layer"] == "eyes":
+            own[t[first : first + part["triangles"]]] = True
+        first += part["triangles"]
+    return own
 
 
 def on_map(v, item, t):
@@ -109,8 +137,9 @@ def joined(p, move, sure):
     return mean[who]
 
 
-def change(folder, table):
-    """Move the head of the man in this folder, near and far."""
+def change(folder, table, higher=True):
+    """Move the head of the man in this folder, near and far, and his lower lids
+    if they are to be `higher`."""
     folder = Path(folder)
     man = json.loads((folder / "resident.json").read_text())
     stature = man["motion"].get("stature", 0.0)
@@ -132,6 +161,8 @@ def change(folder, table):
             here = own[rows]
             _, exact = skin_shift(v, own, stature, table)
             by[here] = exact[np.searchsorted(np.flatnonzero(own), rows[here])]
+            if higher:
+                by += lids(at) * (~eyes(v, item, t)[rows])[:, None]
         by = joined(at, by, here)
         solid = sum(q["triangles"] for q in item["sections"] if q["layer"] != "hair")
         before = v[:, :3].astype("f8")

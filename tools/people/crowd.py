@@ -19,9 +19,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import complexion
-import numpy as np
+import face
 import heads
+import numpy as np
 import skull
+import tuck
 from wardrobe import cote, hose, robe
 
 # Dyes of the time as they lie in the corners of the cloth: the wool of brown
@@ -89,7 +91,7 @@ class Person:
     beard: str = "whole"
     #: Whose face he has, if that is not the name of the light man.
     face: str = ""
-    #: The face as it was fitted. Everybody else gets a skull by his name.
+    #: The face as it was fitted. Everybody else gets one by his name (`mix.py`).
     own: bool = False
     #: The tone of his skin, if his work gives him another than his rank.
     skin: str = ""
@@ -176,15 +178,12 @@ def make(source, out, person, head=None):
     out.mkdir(parents=True)
     for path in source.glob("*.maps"):
         share(path, out / path.name)
-    traits = skull.drawn(person.name)
-    kept = person.own or person.woman
     for item in man["items"]:
         path = source / (item["asset"] + ".bin")
         change = person.dyes.get(item["slot"])
-        above = item["slot"] in ("body", "hood", "coif", "hat", "veil", "wimple")
         bend = person.stoop and item["slot"] not in ("hose", "boots")
         body = item["slot"] == "body"
-        if not change and not body and not bend and (kept or not above):
+        if not change and not body and not bend:
             share(path, out / path.name)
             continue
         raw = path.read_bytes()
@@ -200,8 +199,6 @@ def make(source, out, person, head=None):
             faces = sum(s["triangles"] for s in item["sections"] if s["layer"] != "hair")
             v, t = groomed(v, t, faces, person, stature)
             item["sections"][-1]["triangles"] = len(t) - faces
-        if above and not kept:
-            v = skull.moved(v, stature, lambda p: skull.shift(p, traits), 1.44)
         if bend:
             v = skull.moved(v, stature, lambda p: skull.stooped(p, person.stoop), 1.0)
         item.update(vertices=len(v), triangles=len(t))
@@ -209,8 +206,12 @@ def make(source, out, person, head=None):
             v.astype("<f4").tofile(f)
             t.astype("<u4").tofile(f)
     (out / "resident.json").write_text(json.dumps(man))
-    if head is not None:
+    if head is None:
+        face.main(out)
+        tuck.main(out, source.parent / "apprentice")
+    else:
         heads.give(out, head)
+        tuck.main(out)
 
 
 # What a man can be in York by his clothes. The words are those of
@@ -615,7 +616,7 @@ def main(lights, out, *names, people=PEOPLE):
     table = [
         dict(
             name=p.name, folder=f"{out.name}/{p.name}", rank=p.rank, age=p.age,
-            can=list(p.can), looks=p.note, body=p.face or p.body, skull="fitted" if p.own and not p.woman else p.name,
+            can=list(p.can), looks=p.note, body=p.face or p.body, head="fitted" if p.own and not p.woman else p.name,
         )
         | (dict(sex="f") if p.woman else {})
         for p in there

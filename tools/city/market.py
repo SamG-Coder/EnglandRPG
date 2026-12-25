@@ -12,11 +12,9 @@ X, Y = np.array([1., 0., 0.]), np.array([0., 1., 0.])
 
 
 def stall(goods, rng):
-    """A board on trestles under a cloth, with what is sold there on it. Who
-    buys stands at negative y, who sells at positive y."""
+    """A board on trestles with what is sold there on it. Who buys stands at
+    negative y, who sells at positive y."""
     mesh = street.table(rng, 2.4, .8)
-    if goods not in ('roots', 'pots') or rng.random() < .5:
-        awning(mesh, rng)
     if goods in ('bread', 'cheese', 'cloth', 'candles'):
         spread(mesh, rng)
     globals()[goods](mesh, rng)
@@ -75,9 +73,15 @@ def counter(mesh, at, along, l, r, deep, rng):
             x += 2*size+rng.uniform(.03, .12)
 
 
-def awning(mesh, rng, long=2.4):
-    """Coarse cloth tied over four poles. It hangs between them."""
-    p = np.array([(x, y, h+rng.normal(0., .03)) for x in (-.5*long, .5*long) for y, h in ((-.62, 2.02), (.55, 2.35))])
+# bleached linen, raw hemp, sacking, old sailcloth and cloth steeped in bark
+CLOTHS = np.array([[.50, .45, .34], [.35, .28, .17], [.27, .215, .13], [.36, .335, .28], [.27, .155, .085]])
+
+
+def awning(rng, kind, long=2.4):
+    """Coarse cloth tied over four poles. It hangs between them. Each stall has
+    one of its own."""
+    mesh = kit.Mesh()
+    p = np.array([(x, y, h+rng.normal(0., .045)) for x in (-.5*long, .5*long) for y, h in ((-.62, 2.02), (.55, 2.35))])
     foot = p*[1., 1., 0.]+np.concatenate([rng.normal(0., .025, (4, 2)), np.full((4, 1), -.05)], 1)
     kit.rods(mesh, foot, p+UP*.06, .024, OAK*1.05, 'bark', 9, rng=rng)
     kit.rods(mesh, p[[0, 1]]-X*.07, p[[2, 3]]+X*.07, .02, OAK*1.05, 'bark', 9, rng=rng)
@@ -90,7 +94,8 @@ def awning(mesh, rng, long=2.4):
     y = -.62+1.17*np.clip(t*1.16-.16, 0., 1.)-.02*np.clip(1.-t/.138, 0., 1.)
     sag = np.sin(np.pi*np.clip(t*1.16-.16, 0., 1.))
     z = lift+(back-lift)*np.clip(t*1.16-.16, 0., 1.)+.022
-    z = z-sag*(.05+.05*np.sin(np.pi*s)+.012*np.sin(9.*s+a[0])+.008*np.sin(17.*s+a[1]))
+    slack = rng.uniform(.6, 2.)
+    z = z-sag*(slack*(.05+.05*np.sin(np.pi*s))+.012*np.sin(9.*s+a[0])+.008*np.sin(17.*s+a[1]))
     hem = np.clip(1.-t/.138, 0., 1.)
     z = z-hem*(.17+.02*np.sin(7.*s+a[2])+.012*np.sin(23.*s+a[3]))
     y = y-hem*(.012+.022*np.sin(19.*s+a[4])+.012*np.sin(41.*s+a[5]))
@@ -99,11 +104,14 @@ def awning(mesh, rng, long=2.4):
     i, j = np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij')
     w = (i*m+j).ravel()
     f = np.concatenate([np.stack([w, w+m, w+m+1], 1), np.stack([w, w+m+1, w+1], 1)])
-    kinds = np.array([[.50, .44, .32], [.43, .36, .25], [.56, .51, .40], [.30, .25, .18]])
-    tone = kit.paint(kinds[rng.choice(4, p=[.4, .3, .2, .1])], rng, 1, .1, .03)[0]
+    tone = kit.paint(CLOTHS[kind], rng, 1, .12, .03)[0]
     # rain and dust have left their edges on it, and one breadth is newer
     old = .84+.16*np.sin(5.*s+a[0])*np.sin(3.*t+a[1])
-    old = old*np.where((s > .36) & (s < .64) & (rng.random() < .5), 1.13, 1.)*(1.-.22*sag)
+    seam = rng.uniform(.15, .55)
+    old = old*np.where((s > seam) & (s < seam+.29) & (rng.random() < .7), rng.uniform(.72, 1.3), 1.)*(1.-.22*sag)
+    # a patch sewn on
+    at = rng.uniform(.1, .7, 2)
+    old = old*np.where((abs(s-at[0]-.06) < .06) & (abs(t-at[1]-.1) < .10), rng.uniform(.6, 1.25), 1.)
     # The cloth has two sides.
     for side in (1., -1.):
         g = f if side > 0. else f[:, ::-1]
@@ -115,6 +123,7 @@ def awning(mesh, rng, long=2.4):
         for o in c:
             r = o+.028*np.stack([np.cos(ring), np.sin(ring), .15*np.sin(ring)], 1)
             kit.rods(mesh, r[:-1], r[1:], .005, [.36, .29, .18], 'cord', 5)
+    return mesh
 
 
 def spread(mesh, rng, long=2.4, wide=.8):

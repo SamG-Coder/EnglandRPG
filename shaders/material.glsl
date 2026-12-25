@@ -127,6 +127,7 @@ vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out vec3 glossyTerm) {
 }
 
 #include "ground.glsl"
+#include "looks.glsl"
 
 // TreeGen stores four independent cells. Clamp to the current cell's
 // texel centres and use its filtered coverage only as a material weight.
@@ -227,6 +228,14 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
         float det=st1.x*st2.y-st1.y*st2.x;
         vec3 du=(st2.y*e1-st1.y*e2)*sign(det);
         vec3 dv=(st1.x*e2-st2.x*e1)*sign(det);
+        uint look=lookOf(objects[h.objectID].flags);
+        if(look!=0u && a.tex.x>=LOOKS) {
+            vec3 local=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;
+            mat4 place=objects[h.objectID].current;
+            rho*=lookOfPiece(look,uv.xy,place[3].xyz,(place*vec4(local,1.)).xyz,n,
+                             eyeRay?1.-smoothstep(25.,60.,h.t):0.);
+            uv.xy+=lookShift(uv.xy,place[3].xyz);
+        }
         Coating tile;
         if(uv.z==0. && uv.w<0. && frame.daylight.x<0.) {
             if(eyeRay)tile=terrainAt(uv.xy,cover,d,h.t,du,dv,det);

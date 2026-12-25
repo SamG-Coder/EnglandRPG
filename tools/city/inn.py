@@ -35,15 +35,18 @@ CHEST = ('Chest | rubbed lid, clenched strap ends and hasp', (-10.815, 17.24))
 
 
 class Inn(house.House):
-    def __init__(self, wide, rng):
+    def __init__(self, wide, rng, look):
         self.within = True
         rows = [dict(type='entry', a=ENTRY[0], b=ENTRY[1], lo=0., hi=2.02),
                 dict(type='window', a=4.35, b=5.65, lo=.98, hi=1.92, shut='none'),
                 dict(type='window', a=7.55, b=8.85, lo=.98, hi=1.92, shut='open'),
                 dict(type='window', a=wide-2.45, b=wide-1.35, lo=.98, hi=1.84, shut='inside')]
         super().__init__(wide, rng, 1, 62, 'white', 0., ground=2.75, bays=4, brace='down', every=.62, louvre=True,
-                         sides=(True, True), parts=[rows])
+                         sides=(True, True), parts=[rows], look=look)
         self.rooms = []
+
+    def settle(self):
+        """Its timbers are seen from within too, and stand as they were cut."""
 
     @property
     def across(self):
