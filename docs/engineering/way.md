@@ -89,6 +89,10 @@ The sides of the cutting have grown over. `path.scars` puts small bare places in
 
 Running water has its chart along the stream, in units of 2.14 m, and its corners hold the speed where other pieces have their roughness, 1 for 2.5 m a second. `flowSlopes` in [visibility.glsl](../../shaders/visibility.glsl) lets short waves ride with it, in two copies that start again in turn every 0.7 s, so that the difference in speed between middle and bank does not draw them out into streaks. Over a shallow bed other waves stand still. Where that value is nought the water is a pond and goes the old way.
 
+On each side `water.shores` looks for the bank, so that the sheet ends within it. Its rim goes down into the ground, and its ends lie below the water of the spring and of the river. The lit point of round ground is not raised where running water stands over it (`runs` in the shaders), else the shallow shore would have a black edge.
+
+`test_brook.py` checks the brook along its whole length: no bank steeper than about 45 degrees, no map drawn into stripes, no stone that hangs over the ground, no rim of the water in sight. Loose stones lie only where the ground is flatter than 25 degrees, and `rubble.sunk` lowers each piece until none of its stones hangs over a hollow.
+
 Within 12 m of the road the sheet of the brook is fine enough to have waves of its own. `water.breaking` looks for the stones that stand out of the water, and `water.wakes` puts a small bow wave before each and two lines behind it that open like a V.
 
 ## How the trees stand

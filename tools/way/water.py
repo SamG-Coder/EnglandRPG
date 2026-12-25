@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
@@ -64,24 +65,48 @@ def brook(land):
     """The stream, with a fold at every row of stones over which it falls. Near
     the road it is fine enough for the waves that stand behind single stones."""
     a, b, c, d = land.cross-28., land.cross-12., land.cross+12., land.cross+34.
-    long = land.stream.metres[-1]-1.
-    few, many = np.linspace(-1., 1., 9), np.linspace(-1., 1., 161)
+    # It begins within the water of its spring and ends within the river's.
+    m = np.arange(0., land.stream.metres[-1], .1)
+    first = path.SPRING[2]-1.
+    long = m[np.argmax(abs(land.river.near(*land.stream.at(m)[0].T)[0]) < 14.2)]
+    few, many = np.linspace(-1., 1., 13), np.linspace(-1., 1., 161)
     out = []
-    for s, t in ((np.concatenate([np.arange(0., a, .25), np.arange(a, b, .08), [b]]), few), (np.linspace(b, c, 686), many),
-                 (np.concatenate([np.arange(c, d, .08), np.arange(d, long, .25)]), few)):
-        half, bend, skew, through = land.running(s, 'half', 'bend', 'skew', 'through')
-        wide = half+.55+1.6*through
-        along, off = np.repeat(s, len(t)), (bend[:, None]+wide[:, None]*t).ravel()
-        level, speed = land.running(along+np.repeat(skew, len(t))*(off-np.repeat(bend, len(t))), 'level', 'speed')
-        slow = 1.-.72*np.clip(np.abs(off-np.repeat(bend, len(t)))/np.repeat(half+.15, len(t)), 0., 1.)**2
+    for s, t in ((np.concatenate([np.arange(first, a, .25), np.arange(a, b, .08), [b]]), few), (np.linspace(b, c, 686), many),
+                 (np.concatenate([np.arange(c, d, .08), np.arange(d, long, .25), [long]]), few)):
+        half, bend, skew = land.running(s, 'half', 'bend', 'skew')
+        shore = [shores(land, s, side) for side in (-1., 1.)]
+        n, side = len(t), np.where(t < 0., 0, 1)
+        along, off = np.repeat(s, n), (bend[:, None]+t*np.stack(shore, 1)[:, side]).ravel()
+        within = off-np.repeat(bend, n)
+        level, speed = land.running(along+np.repeat(skew, n)*within, 'level', 'speed')
+        slow = 1.-.72*np.clip(np.abs(within)/np.repeat(half+.15, n), 0., 1.)**2
         speed = speed*slow
-        if len(t) == len(many):
+        if n == len(many):
             level = level+wakes(land, along, off, speed)
+        at = beside(land.stream, along, off)
+        # Nobody sees where the sheet ends: its rim goes down into the ground, and
+        # its two ends below other water.
+        rim = np.tile(abs(t) == 1., len(s))
+        level[rim] = np.minimum(level[rim], land.height(*at[rim].T)-.03)
+        level = level-.06*np.maximum(along == first, along == long)
         # Where the bed bends or widens the water follows it.
-        spread = (wide/(half+.55))**.35
-        lines = np.repeat(1./spread, len(t))*(off-np.repeat(bend, len(t)))
-        out.append((beside(land.stream, along, off), level, grid(len(s), len(t)), BROOK, speed, (along, lines)))
+        spread = (.5*(shore[0]+shore[1])/(half+.45))**.35
+        out.append((at, level, grid(len(s), n), BROOK, speed, (along, within/np.repeat(spread, n))))
     return out
+
+
+def shores(land, s, side):
+    """How far from the middle of its bed the sheet has to go on one side, so
+    that it ends within the bank."""
+    half, bend, level = land.running(s, 'half', 'bend', 'level')
+    out = half[:, None]*.7+np.arange(0., 4., .06)
+    dry = land.height(*beside(land.stream, np.repeat(s, out.shape[1]), (bend[:, None]+side*out).ravel()).T).reshape(out.shape) > level[:, None]+.03
+    # A single stone in the water is no shore.
+    dry = dry & np.roll(dry, -1, 1) & np.roll(dry, -2, 1)
+    dry[:, -3:] = True
+    reach = out[np.arange(len(s)), dry.argmax(1)]+.12
+    wide = int(np.ceil(.5/np.diff(s).mean()))
+    return ndimage.gaussian_filter1d(ndimage.maximum_filter1d(reach, 2*wide+1), .5*wide)
 
 
 def breaking(land):
