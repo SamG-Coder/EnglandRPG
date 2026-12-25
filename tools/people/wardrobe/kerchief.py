@@ -14,7 +14,7 @@ in docs/engineering/people/women.md.
 import numpy as np
 from mesh import unit, write_item
 from scipy.interpolate import PchipInterpolator
-from scipy.ndimage import gaussian_filter, gaussian_filter1d, maximum_filter
+from scipy.ndimage import gaussian_filter, maximum_filter
 from scipy.spatial import cKDTree
 
 from . import finish, shirt, textile
@@ -282,6 +282,13 @@ def bow(knot, tint):
         yield from patch(p, n, tint)
 
 
+def even(far, high, broad):
+    """Not nearer than any of these places, and without their steps. On a
+    shoulder a small step down is a long way out."""
+    top = maximum_filter(far, (2 * high + 1, 2 * broad + 1), mode=("nearest", "wrap"))
+    return gaussian_filter(top, (0.5 * high, 0.5 * broad), mode=("nearest", "wrap"))
+
+
 def under(cloud, middle, turn, table, limit, h):
     """How far down a piece can hang at each turn before it meets a shoulder."""
     want = around(table, turn) + h
@@ -290,8 +297,7 @@ def under(cloud, middle, turn, table, limit, h):
     out &= cloud.levels[:, None] < middle[2] - 60.0
     meets = np.where(out.any(0), cloud.levels[len(out) - 1 - np.argmax(out[::-1], axis=0)], -np.inf)
     low = np.maximum(want, meets + 9.0)
-    wide = gaussian_filter1d(maximum_filter(low, 9, mode="wrap"), 5.0, mode="wrap")
-    return np.maximum(wide, low)
+    return even(low[None], 0, 10)[0]
 
 
 def fallen(own, outside, tint=WHITE):
@@ -316,7 +322,7 @@ def fallen(own, outside, tint=WHITE):
     wide = wide + 10.0 * free * wave
     # The front edge turns a little outwards.
     wide = wide + 5.0 * ramp(deep, 10.0, 120.0) * ramp(away, 78.0, 60.0)
-    wide = np.maximum(gaussian_filter(np.maximum(wide, body + 7.0), (3.0, 2.0), mode=("nearest", "wrap")), body + 6.0)
+    wide = np.maximum(gaussian_filter(np.maximum(wide, body + 7.0), (3.0, 2.0), mode=("nearest", "wrap")), even(body, 2, 5) + 6.0)
     lower = middle + np.stack((wide * np.sin(turn), -wide * np.cos(turn), z - middle[2]), -1)
     path = np.concatenate((top, lower))
     run = np.cumsum(np.r_[np.zeros((1, len(turn))), np.linalg.norm(np.diff(path, axis=0), axis=-1)], axis=0)
@@ -362,7 +368,7 @@ def bound(own, outside, tint=WHITE):
     z = top + share * (low - top)
     body = np.stack([np.interp(k, cloud.levels, c) for k, c in zip(z.T, cloud.lines(turn).T, strict=True)], -1)
     wide = np.stack([taut(c, 0.18) for c in body.T], -1)
-    wide = np.maximum(gaussian_filter(wide, (2.0, 3.0), mode=("nearest", "wrap")), body)
+    wide = np.maximum(gaussian_filter(wide, (2.0, 3.0), mode=("nearest", "wrap")), even(body, 2, 5))
     away = np.degrees(np.abs(turn))
     # It hangs in shallow bows from one side of the face to the other.
     bow_ = z - h - 24.0 * (away / 60.0) ** 2 + 5.0 * marks.field(np.stack((60.0 * turn + 0.0 * z, 0.4 * z, 0.0 * z), -1).reshape(-1, 3), 24.0, 50).reshape(z.shape)

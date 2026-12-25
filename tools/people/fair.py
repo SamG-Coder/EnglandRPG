@@ -24,7 +24,7 @@ from complexion import TONES
 from grain import BLOOD, MELANIN
 from scipy import ndimage
 from scipy.spatial import cKDTree
-from skin import EYE_ROWS, HANDS, HEAD, HEIGHT, SIDE, TEXEL, UNMIX, bell, dark_folds, encoded, linear, lip_red, smooth
+from skin import EYE_ROWS, HEAD, HEIGHT, SIDE, TEXEL, UNMIX, bell, dark_folds, encoded, linear, lip_red, smooth
 
 # What the map holds where it changes nothing. Skin without a map shows the
 # colour of its corners.
@@ -235,8 +235,8 @@ def paint(folder, who, spotted=None):
     move += lip_red(row, col)[..., None] * (red - move)
     sheet = freckled(sheet, who.marks if spotted is None else spotted) + move
     colour = np.clip(rgb(sheet.reshape(-1, 3)).reshape(h, w, 3) * tint, 0, 1)
-    # Eyes have rows of their own in the same map.
-    skin = (row < HEAD) | (row >= EYE_ROWS) & (row < HANDS)
+    # Eyes have rows of their own in the same map. Breast and legs come last.
+    skin = (row < HEAD) | (row >= EYE_ROWS)
     planes[0, :, :, :3][skin] = encoded(colour)[skin]
     softened(planes[1], row, col)
     if who.iris:

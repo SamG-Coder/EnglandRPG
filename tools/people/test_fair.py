@@ -60,6 +60,21 @@ class Fair(unittest.TestCase):
             self.assertLess(abs(skin["brow"][0] - skin["chest"][0]), 6)
             self.assertLess(abs(skin["brow"][0] - skin["cheek"][0]), 5)
 
+    def test_the_breast_has_a_chart_of_its_own_and_the_tone_of_the_neck(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            brown_woman(folder)
+            _, raw, v, _ = fair.body(folder)[0]
+            low = np.flatnonzero(v[:, 14] == -1)
+            v[low, 8:11] = 1.00, 0.45, 0.31
+            v[low, 12] = 0.1 + 0.8 * (v[low, 0] + 0.055) / 0.11
+            v[low, 13] = 0.66 + 0.25 * (v[low, 2] - v[low, 2].min())
+            v[low, 14] = -3
+            fair.replaced(folder / "body-near.bin", raw)
+            fair.paint(folder, woman.MAID)
+            chest = fair.measured(folder)["chest"]
+        self.assertGreaterEqual(round(fair.typology(chest)), 45)
+
     def test_her_cheeks_are_redder_than_her_brow(self):
         skin = self.painted(woman.MAID)[2]
         self.assertGreater(skin["cheek"][1], skin["brow"][1] + 1)
