@@ -23,6 +23,13 @@ def normals(high, metres, strength):
     return n/np.linalg.norm(n, axis=-1, keepdims=True)
 
 
+def soil(*what):
+    """A map that the picture is told to treat as it does the soil. Else what
+    lies in the shade turns grey, and one sees where the two meet."""
+    record, row = grain.packed(*what)
+    return record, dict(row, layer='soil')
+
+
 def litter():
     """Oak, hazel and ash leaves of last year, twigs and earth between them,
     one lying on the other. Those on top are the paler ones."""
@@ -79,7 +86,7 @@ def litter():
     # what lies deep gets little light
     deep = np.clip((high-high.mean())/high.std(), -1.6, 1.)
     tone = tone*(1.+.13*deep)[..., None]
-    return grain.packed(np.clip(tone*1.7, .004, .9), n, np.clip(.80+.05*grain.cloud(rng, 20, 200), .55, 1.), LEAVES)
+    return soil(np.clip(tone*1.7, .004, .9), n, np.clip(.80+.05*grain.cloud(rng, 20, 200), .55, 1.), LEAVES)
 
 
 def loam():
@@ -117,8 +124,7 @@ def loam():
         q = (i+cy-n) % SIDE, (j+cx-n) % SIDE
         high[q] += .7
         tone[q] = np.array([.30, .20, .11])*np.exp(rng.normal(0., .3))
-    return grain.packed(np.clip(tone, .004, .9), normals(high, LOAM, .8),
-                        np.clip(.86+.05*fine, .6, 1.), LOAM)
+    return soil(np.clip(tone, .004, .9), normals(high, LOAM, .8), np.clip(.86+.05*fine, .6, 1.), LOAM)
 
 
 def drift(rng):
@@ -150,7 +156,9 @@ def drift(rng):
     tone = tones[rng.integers(len(tones), size=n)]*np.exp(rng.normal(0., .20, (n, 1)))
     tone = tone[:, None]*(1.-.22*(abs(v) < .1))[None, :, None]
     mesh = kit.Mesh()
-    mesh.add(p.reshape(-1, 3), normal.reshape(-1, 3), np.zeros((8*n, 2)), tone.reshape(-1, 3), 'plain',
+    # they borrow the grain of the earth, so that the picture takes them for it
+    chart = np.stack([x, y], -1)+rng.random((n, 1, 2))
+    mesh.add(p.reshape(-1, 3), normal.reshape(-1, 3), chart.reshape(-1, 2), tone.reshape(-1, 3), 'loam',
              (f[None]+8*np.arange(n)[:, None, None]).reshape(-1, 3), .82)
     return mesh
 

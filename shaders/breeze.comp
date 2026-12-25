@@ -34,7 +34,7 @@ void main() {
     uint id=s.id;
     vec3 a=objects[id].current[0].xyz;
     vec3 b=objects[id].current[1].xyz;
-    vec2 p=objects[id].current[3].xy;
+    vec2 p=objects[id].current[3].xy+frame.stands.xy;
     vec2 lateral=s.limit*breeze(p,frame.climate.x,s.phase);
     // The first two columns span the original ground tangent after
     // rotation and scale. Adding their linear combination to column 2

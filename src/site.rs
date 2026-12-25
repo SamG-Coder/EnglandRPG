@@ -67,6 +67,10 @@ pub struct Site {
     /// along it the clay begins to end and has ended.
     #[serde(default)]
     pub clay: [f32; 4],
+    /// Where the zero of this place lies, seen from that of the village. The
+    /// clouds and the wind go over all places alike.
+    #[serde(default)]
+    pub stands: [f32; 3],
     /// Lanterns that hang outside all night: the grip, and which way it goes.
     #[serde(default)]
     pub lamps: Vec<[f32; 4]>,
@@ -314,7 +318,7 @@ impl Site {
                 && (self.smokes.iter().chain(&self.lamps))
                     .all(|v| v.iter().all(|v| v.is_finite() && v.abs() < 10000.))
                 && self.smokes.iter().all(|v| (0.0..=1.).contains(&v[3]))
-                && self.clay.iter().all(|v| v.is_finite())
+                && (self.clay.iter().chain(&self.stands)).all(|v| v.is_finite())
                 && (self.clay == [0.; 4] || self.clay[2] < self.clay[3]),
             "invalid smoke, lantern or clay"
         );
@@ -566,6 +570,7 @@ mod tests {
             interiors: vec![],
             smokes: vec![],
             clay: [0.; 4],
+            stands: [0.; 3],
             lamps: vec![],
             seats: vec![],
             pond: None,

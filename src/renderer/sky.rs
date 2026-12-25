@@ -166,8 +166,14 @@ impl Sky {
     fn key(frame: &Frame) -> [Vec4; 4] {
         [
             frame.light[0],
-            frame.camera[0],
-            Vec4::new(frame.climate.x, frame.storm.x, 0., 0.),
+            // The same sky goes on where one place ends and the next begins.
+            frame.camera[0] + frame.stands,
+            Vec4::new(
+                frame.climate.x,
+                frame.storm.x,
+                frame.stands.x,
+                frame.stands.y,
+            ),
             frame.hours[0],
         ]
     }

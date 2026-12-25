@@ -91,6 +91,7 @@ fn chamber(center: Vec3) -> Result<Scene> {
             }],
             smokes: vec![],
             clay: [0.; 4],
+            stands: [0.; 3],
             lamps: vec![],
             seats: vec![],
             pond: None,

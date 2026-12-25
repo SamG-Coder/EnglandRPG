@@ -224,7 +224,9 @@ impl Annex {
             own.dedup();
             for id in own {
                 let at = &mut scene.vertices[id as usize].position;
-                if (self.header.sunk.iter()).any(|outline| inside(outline, at.truncate().truncate())) {
+                if (self.header.sunk.iter())
+                    .any(|outline| inside(outline, at.truncate().truncate()))
+                {
                     at.z -= UNDER;
                 }
             }
@@ -392,7 +394,8 @@ mod tests {
                 "height_mm": [-500, -500, -500, 40, -500, -500, -500, -40]});
             lane["sunk"] = json!([[[-9, -1], [0.5, -1], [0.5, 9], [-9, 9]]]);
             lane["bare"] = json!([]);
-            lane["plants"] = json!([{"species": "sloe", "root": [-2, 1, 0], "angle": 0, "scale": 1}]);
+            lane["plants"] =
+                json!([{"species": "sloe", "root": [-2, 1, 0], "angle": 0, "scale": 1}]);
         });
         let mut annex = annex.unwrap();
         annex.clear(&mut site).unwrap();
@@ -412,7 +415,10 @@ mod tests {
         let own = 3 * part.first as usize..3 * (part.first + part.count) as usize;
         for (id, (new, old)) in scene.vertices.iter().zip(&old).enumerate() {
             let ground = scene.indices[own.clone()].contains(&(id as u32));
-            let within = inside(&[[-9., -1.], [0.5, -1.], [0.5, 9.], [-9., 9.]], old.position.truncate().truncate());
+            let within = inside(
+                &[[-9., -1.], [0.5, -1.], [0.5, 9.], [-9., 9.]],
+                old.position.truncate().truncate(),
+            );
             let down = if ground && within { UNDER } else { 0. };
             assert_eq!(old.position.z - down, new.position.z);
         }

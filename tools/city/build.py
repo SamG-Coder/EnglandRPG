@@ -16,9 +16,9 @@ from scipy import ndimage
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'way')]
 import church  # noqa: E402
+import floor  # noqa: E402
 import front  # noqa: E402
 import gate  # noqa: E402
-import floor  # noqa: E402
 import grain  # noqa: E402
 import ground as land  # noqa: E402
 import house  # noqa: E402
@@ -32,6 +32,7 @@ import plan  # noqa: E402
 import roof  # noqa: E402
 import stone  # noqa: E402
 import street  # noqa: E402
+import way  # noqa: E402
 import weather  # noqa: E402
 import wood  # noqa: E402
 from kit import UP  # noqa: E402
@@ -853,6 +854,8 @@ class City:
     # The soil of York is clay, up to the ridge before the last lane: a
     # direction, where it begins to end and has ended. See shaders/ground.glsl.
     clay = [.65, .76, 104., 122.]
+    # where its zero lies, seen from that of the village
+    stands = way.YORK-way.VILLAGE
 
     def clayed(self, x, y):
         if self.clay is None:
@@ -884,9 +887,10 @@ class City:
 
     def lane_trees(self):
         """The wood round the lane."""
-        kinds, x, y, scale, turn, lift = self.lane.plants(75.)
+        kinds, x, y, scale, turn, lift = (np.concatenate(both) for both in zip(self.lane.plants(75.), self.lane.behind()))
+        # they stand as deep in the ground as in the wood itself
+        z = self.lane.land.height(x, y)+lift-self.lane.shift[2]
         x, y = x-self.lane.shift[0], y-self.lane.shift[1]
-        z = self.land_height(x, y)+lift
         return [dict(species=str(k), root=[round(float(q), 3) for q in p], angle=round(float(t), 3), scale=round(float(s), 3))
                 for k, p, t, s in zip(kinds, np.stack([x, y, z], 1), turn, scale)]
 
@@ -1022,7 +1026,8 @@ class City:
         eye = [sx, sy, float(g.height(sx, sy))+1.6]
         trees = wood.sized(self.trees()+self.lane_trees())
         self.planted(trees)
-        site = dict(place='york', clay=self.clay, lower=[float(q) for q in land.LOWER], pitch=pitch, shape=[int(nx), int(ny)],
+        site = dict(place='york', clay=self.clay, stands=np.round(self.stands, 3).tolist(),
+                    lower=[float(q) for q in land.LOWER], pitch=pitch, shape=[int(nx), int(ny)],
                     smokes=np.round(self.smokes, 3).tolist(), lamps=np.round(self.lamps, 3).tolist(),
                     fires=np.round(self.fires, 3).tolist(), interiors=self.interiors, seats=rounded(self.seats),
                     height_mm=high.ravel().tolist(), barriers=np.round(boxes, 3).tolist(), plants=trees,

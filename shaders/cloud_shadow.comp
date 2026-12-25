@@ -11,7 +11,7 @@ void main(){
     const int N=34;
     float pass=1./max(.085,sun.z);
     float stepKm=CLOUD_DEPTH*pass/float(N);
-    vec3 first=o+sun*(CLOUD_BASE*pass);
+    vec3 first=o+sun*((CLOUD_BASE-o.z)*pass);
     float depth=0.;
     for(int i=0;i<N;i++)
         depth+=cloudDensity(first+sun*((float(i)+.5)*stepKm),1.);

@@ -36,6 +36,7 @@ VILLAGE_FIELD = (-201., -327.), .125, (3185, 3937)
 class Way(city_build.City):
     name = 'way'
     clay = None
+    stands = -np.array(way.VILLAGE)
 
     def __init__(self, folder):
         super().__init__(folder)
@@ -139,7 +140,7 @@ class Way(city_build.City):
         z[on] = self.land.deck
         trees = self.trees()
         self.planted(trees)
-        site = dict(place='way', lower=lo.tolist(), pitch=PITCH, shape=[int(nx), int(ny)],
+        site = dict(place='way', stands=np.round(self.stands, 3).tolist(), lower=lo.tolist(), pitch=PITCH, shape=[int(nx), int(ny)],
                     height_mm=np.rint(1000.*z).astype(int).ravel().tolist(), barriers=np.round(boxes, 3).tolist(),
                     plants=trees, patches={k: np.round(np.array(v, float), 4).tolist()
                                            for k, v in sorted(self.patches.items())})

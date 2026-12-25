@@ -153,7 +153,7 @@ def grow(land, stretch=(0., 1e9)):
     x, y, s, i, j = (v[on] for v in (x, y, s, i, j))
     wood = land.wooded(x, y)
     kinds = choose({'sloe': .46, 'thorn': .10+.1*(1.-wood), 'thorn-open': .12, 'thicket': .16, 'hazel': .16*wood,
-                    'holly': .10*wood, 'elder': .04, 'bramble': .10}, dice(i, j, 74))
+                    'holly': .10*wood, 'elder': .04, 'bramble': .10*(s > way.A[3])}, dice(i, j, 74))
     size, turn = sizes(i, j, 75, .72, 1.22)
     g.add(kinds, x, y, size, turn, -.07)
 

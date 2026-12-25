@@ -13,6 +13,7 @@ import kit  # noqa: E402
 import way  # noqa: E402
 import wood  # noqa: E402
 
+TALL = ('oak', 'ash', 'elm', 'birch', 'ash-young', 'elm-young', 'alder', 'willow', 'rowan')
 LEVELS = [(.125, 0., 3.5, 0.), (.25, 3.2, 10., .010), (.5, 9.4, 26., .025)]
 
 
@@ -52,6 +53,14 @@ class Lane:
         on = abs(way.ROAD.near(g[1], g[2])[0]) < half
         return [v[on] for v in g]
 
+    def behind(self):
+        """The trees of the way beyond the strip, whose crowns look over its
+        hedges."""
+        a, b = self.stretch
+        g = wood.grow(self.land, (b-.5, b+110.) if a <= 0. else (a-150., a+.5))
+        on = np.isin(g[0], TALL) & (abs(way.ROAD.near(g[1], g[2])[0]) < 75.)
+        return [v[on] for v in g]
+
     def sward(self):
         a, b = self.stretch
         return wood.sward(self.land, (a+.5, b-.5), 24.)
@@ -84,7 +93,8 @@ def annex(lane, tones, folder, grid):
     known = Village().rows
     assert all(name in known for name in patches)
     plants = lane.plants()
-    kinds, x, y, scale, turn, lift = plants
+    kinds, x, y, scale, turn, lift = (np.concatenate(both) for both in zip(plants, lane.behind()))
+    assert all((VILLAGE.parent/'trees'/f'{k}.treegen').exists() for k in set(kinds)), 'a tree that the village does not know'
     z = lane.land.height(x, y)+lift
     rows = [dict(species=str(k), root=np.round(np.array([a, b, c])-shift, 3).tolist(), angle=round(float(t), 3),
                  scale=round(float(s), 3)) for k, a, b, c, t, s in zip(kinds, x, y, z, turn, scale)]
