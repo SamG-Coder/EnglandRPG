@@ -47,7 +47,8 @@ The village is a prepared scene that nobody builds again for this. Its lane come
 The two pictures at one spot of a lock are the same but for the grain, because everything that knows where it is knows it in the same metres:
 
 - `site.stands` is where the zero of a place lies, seen from that of the village. Clouds, their shade and the gusts of wind add it to every position ([cloud_layer.glsl](../../shaders/cloud_layer.glsl), [breeze.comp](../../shaders/breeze.comp)). Whoever exchanges two places has to exchange it with them.
-- `Lane.behind` gives York and the village the trees that look over the hedges from beyond their strip. For York that includes those of the Wolds that stand against the sky (`Lane.skyline`), and `Lane.hills` puts one cover of crowns below them.
+- `Lane.behind` gives York and the village the trees that look over the hedges from beyond their strip, and the nearest bushes past its end. For York that includes those of the Wolds that stand against the sky (`Lane.skyline`), and `Lane.hills` puts one cover of crowns below them.
+- The cobbles of the causeway have the look 0 in York. With a look of its own a stone takes its colour from the metres of York, and that would be another colour than in the way.
 - The maps `litter` and `loam` say `"layer": "soil"` in `way.surfaces.json`. Without it the picture takes them for something else, and in the shade they turn grey beside the real soil.
 
 Ten places in each lock, four directions from each, at 1.6 m and 2.6 m, 1280 x 720 with DLSS 5. Mean difference of a pixel in steps of 255, and the largest one of a field of 16 x 16 pixels:
@@ -66,8 +67,8 @@ Ten places in each lock, four directions from each, at 1.6 m and 2.6 m, 1280 x 7
 1. `base`: the survey, the flattened vale, and close to the lanes the ground of the village or of York.
 2. `worked`: ridges of the plough, the barrow, the old bank and ditch, ponds, the steps of the sheep, level places for houses.
 3. `carve`, once for every `Track`: the ways beside the road first, the road last. A row of a track says for each side of its own how wide, how steep and how high it is there. `wave` changes that along the line, with other numbers for the left and the right.
-4. `wheels`: each `Strand` is a pair of wheel lines or a path beside the middle of the road, with a use between nought and one. The open top has five and the moor nine. Then the stones of the causeway and the ditch.
-5. `brooks`, `washed`, `stand`: stream, river and puddles.
+4. `wheels`: each `Strand` is a pair of wheel lines or a path beside the middle of the road, with a use between nought and one. The open top has five and the moor eight. Then the stones of the causeway and the ditch.
+5. `brooks`, `washed`, `stand`: stream, river and puddles. Where the road or the way to the ford goes through the stream (`crossed`), its bed is flat and shallow enough to wade.
 
 It gives back not only the height but also what made it so (`bare`, `rut`, `wet`, `plough`, `free` and so on). `cover` takes the colour from that, and `wood.py` takes from it where something may grow. `free` is the distance to the next spot where people go.
 
@@ -110,6 +111,8 @@ Level places for houses, in `path.HOMES`: middle, length along the street, depth
 The hedge that ends his ground on that side comes from `fence.LEFT` and `fence.RIGHT` between `STREET` and `BRIDGE`. It has to go back where houses and crofts want to stand.
 
 ## What it costs
+
+These are the numbers of the first line of the road, of the morning of 25 December 2026. The nine places have not been timed yet.
 
 2560 x 1440 with DLSS Quality and DLSS 5, two people, one o'clock, one run beside other work on the machine. Milliseconds on the card for the middle picture of sixty, by station:
 

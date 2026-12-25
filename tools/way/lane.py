@@ -68,7 +68,8 @@ class Lane:
         g = wood.grow(self.land, (b-.5, b+110.) if a <= 0. else (a-150., a+.5))
         off, s = way.ROAD.near(g[1], g[2])
         near = s < b+30. if a <= 0. else s > a-75.
-        on = (np.isin(g[0], list(TALL)) | np.isin(g[0], LOW if a <= 0. else (*LOW, 'sallow')) & near) & (abs(off) < 75.)
+        on = (np.isin(g[0], list(TALL)) | np.isin(g[0], LOW if a <= 0. else (*LOW, 'sallow')) & near)
+        on &= abs(off) < (75. if a <= 0. else 110.)
         if a <= 0.:
             return [v[on] for v in g]
         far = wood.grow(self.land, (150., a-150.))

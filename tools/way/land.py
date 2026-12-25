@@ -201,7 +201,8 @@ class Land:
                 out['plough'][on] = np.maximum(out['plough'][on], w[on])
         # the heads of the strips by the road below, a little higher than both
         head = window(s, SPLASH+52., WOODS-6., 9.)*np.exp(-((far+7.4)/1.6)**2)
-        z += .30*head*(.7+.6*noise(p, 7., 503))
+        # and worn down where beasts and ploughs come over them
+        z += .46*head*np.clip(3.4*(noise(p, 13., 503)-.30), 0., 1.3)
         # the bank of the lord's park on the other side, with its ditch within
         w = window(s, SPLASH+36., WOODS-2., 7.)
         if w.any():

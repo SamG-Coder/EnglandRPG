@@ -56,7 +56,8 @@ class Room:
             q, run = t.line.near(x, y)
             here = np.where(q > 0., 60.-q, q-inland+3.*(noise(p, 9., 103)-.5))
             end = np.minimum(run, t.line.metres[-1]-run)
-            here = np.where(end < .5, np.minimum(here, 6.-abs(q)), here)
+            # the two ends lie 13 m apart, with the ford between them
+            here = np.where(end < .5, np.minimum(here, 9.-abs(q)), here)
             better = (here > room) & (abs(q) < 60.) & (abs(s-BRIDGE) < 130.)
             room[better] = here[better]
             kind[better] = np.where(q[better] > 0., OPEN, THICKET)

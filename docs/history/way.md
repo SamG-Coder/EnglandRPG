@@ -23,7 +23,7 @@ The true road is about 29 km long: Wharram, Birdsall Brow, the foot of the Wolds
 ## 2. The open top (160 to 370 m)
 
 - **E** The land is the real one of Birdsall Brow, 1.9 km west of the village, from the same survey: a nearly level top at about 205 to 210 m above the sea.
-- **R** A green way 14 to 20 m wide between ploughed strips, with up to five pairs of white ruts that part and join. The strips are 10 m from ridge to ridge as in the village's fields, some in stubble and some fallow.
+- **R** A green way 14 to 20 m wide between ploughed strips, with up to five pairs of white ruts that part and join. The strips are 10 m from ridge to ridge as in the village's fields, some in stubble and some fallow. **Hold** The stubble is only a colour of the ground so far.
 - **E** Round barrows lie along the edge (3). **C** The one beside the road, 17 m across and 1.35 m high, and that the road bends round it.
 - **C** The pond that beasts have trodden out. Old names in -mere stand for ponds on the Wolds, but none is recorded here.
 - Looks: tracks into Water Dale and the pond near Thixendale Gritts, Peter Wood and Christine Johnstone.
@@ -71,7 +71,7 @@ The true road is about 29 km long: Wharram, Birdsall Brow, the foot of the Wolds
 ## 8. The moor (1,075 to 1,240 m)
 
 - **E** Catton had the moors called West and East, with the Lings (4). Stockton on the Forest, north of the line, was called Stokton on the Moor in the fourteenth century and had sandy commons until 1813 (7).
-- **R** No single road, but eight tracks and paths that spread over some 35 m and come together again, in pale sand with black peat between. Heather, bracken, young birch and sallow, a pool.
+- **R** No single road, but eight tracks and paths that spread over some 35 m and come together again, in pale sand with black peat between. Bracken, young birch and sallow, a pool. **Hold** Heather is only a colour of the ground so far, and gorse is missing.
 - Looks: Strensall Common, DS Pugh.
 
 ## 9. The old causeway (1,240 to 1,476 m, sleeve B)
