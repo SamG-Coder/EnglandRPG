@@ -18,6 +18,7 @@ SPAN = 9.0  # the cloth lies smooth over whatever is smaller
 STAND = 1.5
 OVERLAP = 12.0  # skin that goes on under the edge of the cloth
 KNEE = 462.0
+LEG = 0.414  # the share of her height by which a knee moves
 REACH = 0.24  # no hip lies further out, in metres
 
 
@@ -25,6 +26,11 @@ def neckline(x, h):
     """Upper edge at each distance from the middle. Smock and kirtle are cut
     a little higher."""
     return 1352.0 + 0.94 * h + 74.0 * np.clip((np.abs(x) - 45.0) / 75.0, 0.0, 1.0) ** 1.5
+
+
+def knee(h):
+    """Where the cloth ends. The knee of a short woman lies lower."""
+    return KNEE + LEG * min(h, 0.0)
 
 
 def field(points, normals, low, high):
@@ -42,14 +48,14 @@ def make(points, normals, arm, h):
     among the given ones. `arm` is the share of each place in an arm."""
     from skimage.measure import marching_cubes
 
-    level = neckline(points[:, 0], h)
-    own = (arm < 0.6) & (points[:, 2] > KNEE - 40) & (points[:, 2] < level + 40)
+    level, end = neckline(points[:, 0], h), knee(h)
+    own = (arm < 0.6) & (points[:, 2] > end - 40) & (points[:, 2] < level + 40)
     p, n = points[own], normals[own]
     low, high = p.min(0) - 25.0, p.max(0) + 25.0
     v, t, _, _ = marching_cubes(field(p, n, low, high), STAND, gradient_direction="ascent")
     v = v * STEP + low
     away, near = cKDTree(p).query(v)
-    keep = (away < 16.0) & (arm[own][near] < 0.45) & (v[:, 2] > KNEE) & (v[:, 2] < neckline(v[:, 0], h))
+    keep = (away < 16.0) & (arm[own][near] < 0.45) & (v[:, 2] > end) & (v[:, 2] < neckline(v[:, 0], h))
     t = t[keep[t].all(1)]
     t = whole(t, len(v))
     used, t = np.unique(t, return_inverse=True)
@@ -68,7 +74,7 @@ def make(points, normals, arm, h):
     edge = np.unique(pairs[count == 1])
     far = cKDTree(v[edge]).query(points)[0] > OVERLAP
     below = cKDTree(v).query(points)[0] < 30.0
-    inside = (arm < 0.45) & (points[:, 2] > KNEE) & (points[:, 2] < level)
+    inside = (arm < 0.45) & (points[:, 2] > end) & (points[:, 2] < level)
     return v, way, t, far & below & inside
 
 
@@ -104,7 +110,7 @@ def item(folder, v, t, pose):
 
 def check(v, delta):
     """A page that says it is this cover reaches from the neck to the knee."""
-    low, high = v[:, 1].min() - 0.414 * delta, v[:, 1].max() - delta
+    low, high = v[:, 1].min() - LEG * delta, v[:, 1].max() - delta
     whole_ = (v[:, 3] == TAG).all() and low < 0.52 and high > 1.33
     front, back = v[v[:, 2] > 0], v[v[:, 2] < 0]
     for side in (front, back):

@@ -154,6 +154,13 @@ class Cover(unittest.TestCase):
         self.assertTrue(self.hidden[inner].all())
         self.assertFalse(self.hidden[z < cover.KNEE].any())
 
+    def test_the_cloth_reaches_the_knee_of_a_short_woman(self):
+        v, n, _, hidden = cover.make(self.skin, self.way, np.zeros(len(self.skin)), -190.0)
+        self.assertLess(v[:, 2].min(), cover.KNEE - 70)
+        z = self.skin[:, 2]
+        self.assertTrue(hidden[(z > cover.knee(-190.0) + 25) & (z < 1100)].all())
+        cover.check(cover.page(v, n), -0.190)
+
     def test_a_page_with_a_gap_is_refused(self):
         page = cover.page(self.v, self.n)
         cover.check(page, 0.0)
