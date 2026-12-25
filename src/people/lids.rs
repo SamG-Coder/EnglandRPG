@@ -16,6 +16,13 @@ const PRESS: f32 = 0.012;
 /// lowest hairs of a brow grow just above that and must not be dragged down.
 const REACH: [f32; 2] = [0.44, 0.50];
 
+/// Middle of an eyeball behind its front.
+const BALL: f32 = 0.012;
+/// The eyes of every fitted man lie at most 2.4 mm deeper than the usual place
+/// and turn about it. Those of the women's heads lie 6 mm deeper. Turned about
+/// the usual place their lids would seem twice as wide open and close halfway.
+const DEEP: f32 = 0.004;
+
 const COLUMNS: usize = 64;
 const STEP: f32 = 0.0006;
 const LEFT: f32 = -0.5 * STEP * (COLUMNS - 1) as f32;
@@ -194,7 +201,19 @@ impl Walk {
 
     /// Centre of an eye in the bind pose.
     pub(super) fn eye(&self, i: usize) -> Vec3 {
-        self.bridge() + Vec3::X * (0.0317 * side(i))
+        self.bridge() + Vec3::new(0.0317 * side(i), self.deep, 0.)
+    }
+
+    /// Eyes that lie deep turn about their own middle. All points of the
+    /// eyeballs in the bind pose are needed.
+    pub(crate) fn find_eyes(&mut self, balls: impl Iterator<Item = Vec3>) {
+        let front = balls.map(|p| p.y).fold(f32::MAX, f32::min);
+        let deep = front + BALL - self.bridge().y;
+        self.deep = if (DEEP..0.015).contains(&deep) {
+            deep
+        } else {
+            0.
+        };
     }
 
     /// Open his eyes, in the middle of a blink as well.

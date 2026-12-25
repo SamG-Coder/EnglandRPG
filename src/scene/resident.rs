@@ -493,6 +493,20 @@ impl Outfit {
             })?;
             let mut at = first / 3;
             let mut end = start as u32;
+            if let (Some(a), "body") = (&mut actor, &item.slot[..]) {
+                let mut from = first;
+                let mut balls = vec![];
+                for s in &item.sections {
+                    let to = from + 3 * s.triangles;
+                    if s.binding == Some(Region::Gaze) {
+                        balls.extend_from_slice(&scene.indices[from..to]);
+                    }
+                    from = to;
+                }
+                let point = |&k: &u32| scene.vertices[k as usize].position.truncate();
+                let walk = std::sync::Arc::get_mut(&mut a.walk).context("a shared walk")?;
+                walk.find_eyes(balls.iter().map(point));
+            }
             let mut openings = None;
             for (index, section) in item.sections.into_iter().enumerate() {
                 let name = format!(

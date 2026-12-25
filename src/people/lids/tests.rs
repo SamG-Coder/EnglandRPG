@@ -16,6 +16,13 @@ fn place(i: usize, x: f32, a: f32, h: f32) -> Vec3 {
     level(h).eye(i) + Vec3::new(x, -RADIUS * a.cos(), RADIUS * a.sin())
 }
 
+/// The front of both eyeballs, so far before the usual middle of the eyes.
+fn balls(front: f32) -> impl Iterator<Item = Vec3> {
+    let walk = level(0.);
+    let round = move |k: usize| Vec3::new(0., 0.012 * (1. - (0.05 * k as f32).cos()) - front, 0.);
+    (0..40).map(move |k| walk.eye(k % 2) + round(k / 2))
+}
+
 fn face(h: f32, open: f32) -> Face {
     let mut f = Face {
         points: vec![],
@@ -96,6 +103,55 @@ fn a_blink_closes_every_opening_and_leaves_the_face_alone() {
                     assert!(own[b + row].is_none(), "the lid drags the cheek");
                 }
             }
+        }
+    }
+}
+
+/// How far the eyeballs reach before the usual middle of the eyes in the
+/// fittings of 161 men: the most, those of the player and the least.
+const MEN: [f32; 3] = [0.0145, 0.0108, 0.0096];
+
+#[test]
+fn the_eyes_of_the_fitted_men_stay_exactly_where_they_were() {
+    let usual = level(0.);
+    for front in MEN {
+        let mut walk = level(0.);
+        walk.find_eyes(balls(front));
+        for i in 0..2 {
+            assert_eq!(walk.eye(i), usual.eye(i), "eyeballs {front} m before it");
+        }
+    }
+    let mut walk = level(0.);
+    walk.find_eyes(std::iter::empty());
+    assert_eq!(walk.eye(0), usual.eye(0), "a head without eyes");
+}
+
+#[test]
+fn the_lids_of_a_woman_close_though_her_eyes_lie_deeper() {
+    // Measured on three fittings: her eyeballs reach 5.2 to 6 mm before the
+    // usual middle, and her lids are 0.69 to 0.71 radians apart.
+    for front in [0.0052, 0.0060] {
+        let mut walk = level(0.);
+        walk.find_eyes(balls(front));
+        let deep = Vec3::Y * (0.012 - front);
+        assert!(walk.eye(0).distance(level(0.).eye(0) + deep) < 1e-5);
+        let mut f = face(0., 0.70);
+        f.points.iter_mut().for_each(|p| *p += deep);
+        // About the usual middle nothing of this fits.
+        let lids = read(&f, &walk).expect("opening not found");
+        let mut joints = [Rigid::ID; JOINTS];
+        gaze::fix(&walk, &mut joints, Vec3::new(0., -7., 1.6), 1.);
+        let shut = joints.map(Rigid::dual);
+        let own = lids.surface(0..f.points.len() as u32, |k| f.points[k as usize]);
+        let own: HashMap<u32, Weights> = own.into_iter().collect();
+        for (at, margin) in f.margins.iter().enumerate() {
+            let [upper, lower] = margin.map(|k| {
+                let p = f.points[k];
+                let w = own.get(&(k as u32));
+                angle(w.map_or(p, |w| w.resolve(&shut).point(p)) - walk.eye(at / SPAN))
+            });
+            let open = (upper - lower) * RADIUS;
+            assert!((-0.0006..0.0004).contains(&open), "still open by {open}");
         }
     }
 }

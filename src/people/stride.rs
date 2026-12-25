@@ -91,6 +91,9 @@ pub(crate) struct Walk {
     /// Only where people eat. Elsewhere the chin stays as it was.
     #[serde(skip)]
     pub(crate) mouth: Option<super::mouth::Mouth>,
+    /// How much deeper than those of the men the eyes lie, in metres.
+    #[serde(skip)]
+    pub(super) deep: f32,
 }
 
 pub(super) struct Sole {
