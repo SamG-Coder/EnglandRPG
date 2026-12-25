@@ -719,13 +719,16 @@ def landing(city, f):
     boulders.lay(city, np.column_stack([q, land.height(*q.T)+.18*size]), size)
 
 
-# sedge and rushes of the village, how many shapes of each, and how large they stand here
+# What grows by the water: patches of the village, how many shapes of each, and
+# how large they stand here.
 WATERSIDE = ('Banks | Sedge', 3, .85, 1.35), ('Banks | Rush sprays', 3, .8, 1.25), ('Dale | Sedge', 3, .9, 1.4), ('Dale | Rush sprays', 2, .8, 1.2)
+BANKSIDE = ('Dale | Rough chalk', 4, .75, 1.15), ('Wayside | Bent', 3, .75, 1.1), ('Dale | Sedge', 3, .8, 1.2), ('Banks | Spent grass', 3, .5, .8)
 
 
 def waterside(city, f):
-    """Sedge and rushes at the edge of the river, from the bridge to above the
-    weir. They stand thick and leave gaps where people and cattle go down."""
+    """Sedge and rushes at the edge of the river and long grass on its banks, from
+    the bridge to above the weir. They stand thick and leave gaps where people
+    and cattle go down."""
     land, rng = city.land, city.own('waterside')
     run = np.arange(land.bridge-196., land.bridge+44., .16)
     out = np.arange(6., 24., .12)
@@ -742,15 +745,24 @@ def waterside(city, f):
         if side > 0.:
             # by the mill the bank is stone
             much *= abs(run-land.bridge+MILL_UP) > 10.5
-        for _ in range(3):
-            on = dry.any(1) & (rng.random(len(run)) < .42*much)
-            far = edge[on]+rng.normal(.16, .34, on.sum())
+
+        def plant(kinds, share, thick, low, high):
+            on = dry.any(1) & (rng.random(len(run)) < thick*much)
+            far = edge[on]+rng.uniform(low, high, on.sum())
             p = water.beside(land.river, run[on]+rng.normal(0., .1, on.sum()), side*far)
-            h, (dx, dy) = land.height(*p.T), land.slope(*p.T, .3)
-            keep = (h > land.stands_at(side*far, run[on])-.16) & (np.hypot(dx, dy) < 1.1)
-            for (x, y), c, a, b in zip(p[keep], h[keep], dx[keep], dy[keep]):
-                name, count, low, high = WATERSIDE[int(rng.choice(4, p=[.36, .22, .28, .14]))]
-                city.borrow(f'{name} {rng.integers(count)+1:02}').append([x, y, c, rng.uniform(0., 2.*np.pi), rng.uniform(low, high), a, b])
+            h, slope = land.height(*p.T), np.stack(land.slope(*p.T, .3), 1)
+            # On the steepest places it stands less slanting than the ground.
+            slope *= np.minimum(1., 1.05/np.maximum(np.hypot(*slope.T), 1e-6))[:, None]
+            keep = (h > land.stands_at(side*far, run[on])-.16) & (land.free(*p.T) > .15)
+            for (x, y), c, (a, b) in zip(p[keep], h[keep], slope[keep]):
+                name, count, small, large = kinds[int(rng.choice(len(kinds), p=share))]
+                city.borrow(f'{name} {rng.integers(count)+1:02}').append([x, y, c-.02, rng.uniform(0., 2.*np.pi), rng.uniform(small, large), a, b])
+
+        for _ in range(4):
+            plant(WATERSIDE, [.36, .22, .28, .14], .46, -.35, .65)
+        # The rest of the bank is as green as it is along the Derwent today.
+        for low in np.arange(.3, 2.9, .22):
+            plant(BANKSIDE, [.46, .22, .22, .10], .40, low, low+.3)
 
 
 def gardens(city, f):
