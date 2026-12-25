@@ -140,6 +140,7 @@ fn prefetch_uses_restored_bounds_and_prioritizes_shared_prototypes() -> Result<(
     site.instances.push(crate::site::Placement {
         prototype: 0,
         matrix: glam::Mat4::IDENTITY,
+        look: 0,
     });
     scene.site = Some(site);
     scene.indices.fill(1024);
