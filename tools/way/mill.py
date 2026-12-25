@@ -37,6 +37,7 @@ WHEEL, WIDE, WHEEL_AT = 2.02, .92, .5*DEEP+.68
 GEAR, GEAR_AT = .88, 2.30
 STONES = np.array([SHAFT, GEAR_AT-.27])
 GATE = 3.05                      # the sluice, along the race
+ABOVE, BELOW = 5.7, -3.2         # where the wall between race and river begins and ends
 RACE = .5*DEEP+.10, .5*DEEP+1.32
 DOOR, LIGHT, END_LIGHT = (-2.75, -1.65), (1.75, 2.55), (-.45, .45)
 # the wall that holds the bank above the mill: from where to where away from the
@@ -456,7 +457,7 @@ def race(rng, low, pond):
     m = Mesh()
     y0, y1 = RACE[1], RACE[1]+.62
     cut = dict(course=(.20, .34), block=(.3, .75), tone=ROCK*.92, spread=.16, joint=(.006, .014), cell=.35)
-    a, b, step = 5.7, -3.2, -1.55
+    a, b, step = ABOVE, BELOW, -1.55
     for x0, x1, top in ((step, a, pond+.30), (b, step, low+.62)):
         long = x1-x0
         stone.wall(m, (x0, y0, 0.), X, -Y, long, top, rng, start=low-1.3, **cut)

@@ -165,7 +165,7 @@ def pit(m, x, y, look):
     u, v = m.own(x[on], y[on])
     z = look['z'][on]
     # It ends within the walls, so that no gap shows outside at their foot.
-    within = (abs(u) < .5*m.long-.24) & (abs(v) < .5*m.deep-.24)
+    within = (abs(u) < .5*m.long-.30) & (abs(v) < .5*m.deep-.30)
     deep = smooth((v+.7)/.9)*smooth((2.3-u)/.8)
     z = np.where(within, m.z-.42-3.55*deep, z)
     # from the wall of the mill to the wall in the river, and below the sluice
@@ -196,10 +196,14 @@ def river(land):
     low = land.water(land.bridge-130.)
     high = land.water(land.bridge-170.)
     shot = np.interp(u, [-6., -2., 0., 1.2, mill.GATE-.03, mill.GATE+.01], [low, low+.03, low+.10, low+.20, low+.34, high])
-    z = np.where((off > 11.59) & (abs(u-7.) < 16.), shot, z)
+    race = (off > 11.59) & (u > mill.BELOW)
+    z = np.where(race & (u < mill.GATE+.005), shot, z)
+    # Before and behind the wall its speed changes little by little to the side,
+    # else one would see lines where the race begins and ends.
     speed, chart = water.flow(land, along, off)
-    race = (off > 11.59) & (abs(u-6.) < 9.)
-    return water.beside(land.river, along, off), z, water.grid(len(s), len(t)), water.RIVER, np.where(race, 1.3, speed), chart
+    walled = (u > mill.BELOW) & (u < mill.ABOVE)
+    drawn = 1.3*smooth((9.-u)/5.)*smooth((u+9.)/5.)*np.where(walled, race, smooth((off-9.6)/2.6))
+    return water.beside(land.river, along, off), z, water.grid(len(s), len(t)), water.RIVER, np.maximum(speed, drawn), chart
 
 
 # what stands on the ground
