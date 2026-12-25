@@ -42,8 +42,8 @@ SHARES = {
     "apron": 0.05,
     "hat": 0.04,
     "coif": 0.03,
-    "veil": 0.05,
-    "wimple": 0.03,
+    "veil": 0.08,
+    "wimple": 0.08,
     "ends": 0.01,
 }
 # The mark of cloth that has a map of threads. The hairs of a fur have none.

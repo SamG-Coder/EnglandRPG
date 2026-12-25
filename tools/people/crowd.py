@@ -211,7 +211,7 @@ def make(source, out, person, head=None):
         tuck.main(out, source.parent / "apprentice")
     else:
         heads.give(out, head)
-        tuck.main(out)
+        tuck.main(out, source.parent / "maid")
 
 
 # What a man can be in York by his clothes. The words are those of

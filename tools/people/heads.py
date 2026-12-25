@@ -20,6 +20,7 @@ from pathlib import Path
 
 import face
 import numpy as np
+import tuck
 from scipy.interpolate import LinearNDInterpolator, griddata
 from scipy.ndimage import gaussian_filter
 from skull import ramp
@@ -36,6 +37,9 @@ WIDE = 1.35, 1.8
 MOST = 6.5, 9.0
 YOUNG, OLD = 32.0, 66.0
 TRIES = 300
+#: Row and column of the map where the generator folds the skin of the brow over
+#: itself on both sides, and millimetres of a step there.
+FOLD, STEP = (683.0, 212.0), (0.345, 0.52)
 UNDER = 234, 192  # rows of the map between the front of the chin and its underside
 
 
@@ -120,9 +124,37 @@ def mixed(share, age, full=0.0, table=None):
     return mean + own * most * np.tanh(size / most) / np.maximum(size, 1e-6)
 
 
+def unfolded(v, own):
+    """The brow without the small fold that the generator leaves on both sides."""
+    r, c = v[:, 13] * face.HEIGHT, v[:, 12] * face.SIDE - face.SIDE // 2
+    out = v.copy()
+    for side in (-1, 1):
+        a, b = (r - FOLD[0]) * STEP[0], (c - side * FOLD[1]) * STEP[1]
+        away = np.where(own, np.hypot(a, b), 99.0)
+        inside, around = np.flatnonzero(away < 8.0), np.flatnonzero((away > 5.0) & (away < 15.0))
+        if len(around) < 12 or not len(inside):
+            continue
+        terms = np.column_stack((np.ones(len(v)), a, b, a * a, a * b, b * b))
+        flat = np.linalg.lstsq(terms[around], v[around][:, [0, 1, 2, 4, 5, 6]].astype("f8"), rcond=None)[0]
+        new = terms[inside] @ flat
+        new[:, 3:] /= np.linalg.norm(new[:, 3:], axis=1, keepdims=True)
+        share = ramp(8.0, 5.0, away[inside])[:, None]
+        old = v[inside][:, [0, 1, 2, 4, 5, 6]]
+        out[np.ix_(inside, [0, 1, 2, 4, 5, 6])] = old + share * (new - old)
+    return out
+
+
+def unfold(folder):
+    for item in json.loads((Path(folder) / "resident.json").read_text())["items"]:
+        if item["slot"] == "body":
+            _, v, t = face.corners(Path(folder), item)
+            tuck.stored(Path(folder), item, unfolded(v, face.on_map(v, item, t)), t)
+
+
 def give(folder, head):
     """Bring the light woman in this folder to that head. The small shapes of
     lips and nose come from the mean of the real heads."""
+    unfold(folder)
     now, fine, gone = fitted(folder)
     broad = calm(filled(head - now, gone))
     r, c = FINE.reshape(-1, 2).T

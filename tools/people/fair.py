@@ -238,6 +238,7 @@ def paint(folder, who, spotted=None):
     # Eyes have rows of their own in the same map.
     skin = (row < HEAD) | (row >= EYE_ROWS) & (row < HANDS)
     planes[0, :, :, :3][skin] = encoded(colour)[skin]
+    softened(planes[1], row, col)
     if who.iris:
         tinted(planes[0, HEAD * h // HEIGHT : EYE_ROWS * h // HEIGHT], who.iris)
     replaced(path, raw)
@@ -249,6 +250,18 @@ def paint(folder, who, spotted=None):
         v[own[flat], 8:11] /= tint
         v[own[~flat], 8:11] *= change[~flat]
         replaced(file, data)
+
+
+def softened(slopes, row, col):
+    """The lines below the corners of the mouth and on the cheeks, less than half as deep."""
+    side = np.abs(col - 512)
+    mouth = smooth(60, 78, side) * smooth(128, 114, side) * smooth(236, 250, row) * smooth(312, 300, row)
+    cheek = smooth(150, 164, side) * smooth(202, 188, side) * smooth(286, 302, row) * smooth(412, 396, row)
+    field = slopes[..., :3].astype("f8")
+    wide = 14 * slopes.shape[1] / SIDE
+    calm = ndimage.gaussian_filter(field, (wide, wide, 0))
+    share = 0.6 * np.maximum(mouth, cheek)[..., None]
+    slopes[..., :3] = np.clip(field + share * (calm - field), 0, 255).round().astype("u1")
 
 
 def replaced(path, data):
