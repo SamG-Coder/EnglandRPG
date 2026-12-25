@@ -82,9 +82,11 @@ class Tuck(unittest.TestCase):
                     his, count, old, before = item, len(t), both, len(v)
             points = tuck.covers(hood, h)
             more = tuck.necked(Path(folder) / "he", his, 0.0, tuck.bare(Path(folder) / "other", "near"), points)
+            higher = tuck.bare(Path(folder) / "other", "near", 1.545)[0][:, 2].max()
             _, w, u = tuck.corners(Path(folder) / "he", his)
             w, u = w.copy(), u.copy()
         self.assertGreater(more, 0)
+        self.assertGreater(higher, tuck.NECK[1])  # as far as a wimple lets one look in
         self.assertEqual((his["vertices"], his["triangles"]), (len(w), len(u)))
         solid = his["sections"][0]["triangles"]
         self.assertGreater(solid, count)

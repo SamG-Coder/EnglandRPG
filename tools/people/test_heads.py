@@ -57,6 +57,24 @@ class HeadTest(unittest.TestCase):
             whole = heads.shares(people)[name]
             np.testing.assert_array_equal(share, whole)
 
+    def test_the_fold_in_the_brow_goes_and_the_skin_around_it_stays(self):
+        r, c = (k.ravel() for k in np.mgrid[620:750:4, 140:290:4].astype(float))
+        v = np.zeros((2 * len(r), 16))
+        for i, side in enumerate((-1, 1)):
+            k = slice(i * len(r), (i + 1) * len(r))
+            v[k, 0], v[k, 1] = side * 0.0005 * (c - 100), -0.1 + 2e-7 * (c - 140) ** 2
+            v[k, 2], v[k, 5] = 1.5 + 0.0003 * (r - 620), -1.0
+            v[k, 12], v[k, 13] = (side * c + face.SIDE // 2) / face.SIDE, r / face.HEIGHT
+        away = np.hypot((r - heads.FOLD[0]) * heads.STEP[0], (c - heads.FOLD[1]) * heads.STEP[1])
+        fold, around = (np.concatenate((k, k)) for k in (away < 3.0, away > 8.0))
+        bent = v.copy()
+        bent[fold, 1] += 0.002
+        bent[fold, 4:7] = [0.0, 1.0, 0.0]
+        new = heads.unfolded(bent, np.ones(len(v), bool))
+        self.assertLess(np.abs(new[fold, 1] - v[fold, 1]).max(), 1e-4)
+        self.assertLess(new[fold, 5].max(), -0.99)
+        np.testing.assert_array_equal(new[around], bent[around])
+
     def test_what_a_cloth_has_cut_away_follows_its_neighbours(self):
         change = np.ones(heads.SHAPE) * [1.0, 2.0, 3.0]
         gone = np.zeros(heads.SHAPE[:2], bool)
