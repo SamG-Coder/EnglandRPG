@@ -315,6 +315,8 @@ class City:
         kit.rods(mesh, [end], [grip+UP*.135], .009, street.IRON, 'iron', 7, .6)
         self.parts[-1] = ('Inn', mesh.arrays())
         self.hang(grip, d)
+        for p, way in h.lamps:
+            self.hang(there(p), level(way))
 
     def lend(self, name, base, at, yaw):
         """A thing of the village, stood up here. base is a point below it there."""
@@ -876,9 +878,9 @@ class City:
             self.borrow(name).extend((rows-np.array([*it.shift, 0., 0., 0., 0.])).tolist())
         self.leaves(it.fallen(), it.shift)
         lane_water.lend(self, it.land, 'Ditch', it.ditch(), it.shift)
-        stones = roof.Look(roof.COBBLES).number()
+        # Those of the old causeway keep the colours that they have in the way.
         for name in lane.pave(self, it.land, it.shift):
-            self.looks.setdefault(name, []).append(stones)
+            self.looks.setdefault(name, []).append(0)
         self.beside('Wolds', it.hills())
 
     def leaves(self, spots, shift=(0., 0., 0.)):

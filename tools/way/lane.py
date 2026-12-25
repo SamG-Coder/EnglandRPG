@@ -20,6 +20,8 @@ from weather import noise, smooth  # noqa: E402
 # the trees that look over a hedge, with the height of each model in metres
 TALL = {'oak': 13.5, 'ash': 16.4, 'elm': 12.2, 'birch': 12.6, 'ash-young': 8.6, 'elm-young': 7.5, 'alder': 11.2,
         'willow': 9.2, 'rowan': 7.3}
+# the bushes that both the village and the way have
+LOW = ('sloe', 'thorn', 'thorn-open', 'thicket', 'hazel', 'elder', 'elm-young')
 LEVELS = [(.125, 0., 3.5, 0.), (.25, 3.2, 10., .010), (.5, 9.4, 26., .025)]
 
 
@@ -61,10 +63,12 @@ class Lane:
 
     def behind(self):
         """The trees of the way beyond the strip, whose crowns look over its
-        hedges."""
+        hedges, and the nearest bushes, which one sees at its end."""
         a, b = self.stretch
         g = wood.grow(self.land, (b-.5, b+110.) if a <= 0. else (a-150., a+.5))
-        on = np.isin(g[0], list(TALL)) & (abs(way.ROAD.near(g[1], g[2])[0]) < 75.)
+        off, s = way.ROAD.near(g[1], g[2])
+        near = s < b+30. if a <= 0. else s > a-75.
+        on = (np.isin(g[0], list(TALL)) | np.isin(g[0], LOW if a <= 0. else (*LOW, 'sallow')) & near) & (abs(off) < 75.)
         if a <= 0.:
             return [v[on] for v in g]
         far = wood.grow(self.land, (150., a-150.))

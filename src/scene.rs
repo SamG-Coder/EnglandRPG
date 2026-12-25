@@ -304,13 +304,12 @@ fn read_geometry(
     ))
 }
 
-/// What only the living village has: the yard of the stable, and the horses,
-/// each with his `horse.json`.
+/// What only the living village has: the yard of the stable and what was put
+/// into the rooms, and the horses, each with his `horse.json`.
 #[derive(Clone, Copy, Default)]
 pub struct Stable<'a> {
-    pub yard: Option<&'a Path>,
-    /// Land beyond the village that is added to it in the same way.
-    pub land: &'a [&'a Path],
+    /// The yard, the rooms, and land beyond the village, each like the others.
+    pub added: &'a [&'a Path],
     pub beasts: &'a [&'a Path],
 }
 
@@ -370,7 +369,7 @@ impl Scene {
         stable: Stable<'_>,
     ) -> Result<Self> {
         let bare = plants.is_none() && residents.is_empty() && objects.is_empty();
-        if bare && stable.yard.is_none() && stable.land.is_empty() {
+        if bare && stable.added.is_empty() {
             ensure!(neighbours.is_empty(), "neighbours need a resident");
             return match pages {
                 None => Self::load(path),
@@ -459,8 +458,8 @@ impl Scene {
         let materials = path.with_extension("maps");
         let words = (desc.maps.then(|| map_words(&materials))).transpose()?;
         let mut capacity = Capacity::planned(&desc, &path, words.unwrap_or(0))?;
-        let Stable { yard, land, beasts } = stable;
-        let mut annexes = (yard.iter().chain(land))
+        let Stable { added, beasts } = stable;
+        let mut added = (added.iter())
             .map(|file| annex::Annex::open(file, &path, &mut capacity))
             .collect::<Result<Vec<_>>>()?;
         ensure!(residents.len() <= FIGHTERS, "too many residents");
@@ -593,7 +592,7 @@ impl Scene {
             )?,
         }
         if let Some(mut site) = scene.site.take() {
-            for annex in &mut annexes {
+            for annex in &mut added {
                 annex.clear(&mut site)?;
             }
             // Other places have no pond.
@@ -603,14 +602,13 @@ impl Scene {
                 site.pond = Some(pond.into());
             }
             site.place(&mut scene, &path)?;
-            for annex in annexes {
+            let leaves = if added.is_empty() { &[][..] } else { &LEAVES };
+            for annex in added {
                 annex.append(&mut scene, &mut site)?;
             }
-            if yard.is_some() {
-                for part in &mut scene.parts {
-                    if LEAVES.contains(&part.name.as_str()) {
-                        part.kind = Kind::Interactive;
-                    }
+            for part in &mut scene.parts {
+                if leaves.contains(&part.name.as_str()) {
+                    part.kind = Kind::Interactive;
                 }
             }
             scene.site = Some(site);

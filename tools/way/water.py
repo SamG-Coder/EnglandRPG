@@ -47,7 +47,7 @@ def river(land):
 
 def brook(land):
     s = np.arange(0., land.stream.metres[-1]-1., .5)
-    far = abs(way.ROAD.near(*land.stream.points.T)[0])
+    far = land.crossed(*land.stream.points.T)
     wide = .8+4.6*smooth((8.-np.interp(s, land.stream.metres, far))/4.)
     t = np.array([-1., -.6, -.3, 0., .3, .6, 1.])
     along, off = np.repeat(s, len(t)), (wide[:, None]*t).ravel()

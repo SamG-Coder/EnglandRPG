@@ -21,7 +21,12 @@ The first line needs numpy, a prepared village and about a minute. It writes `yo
 | `roof.py`, `front.py` | the look, the strips and the ridge of a roof; the order of doors, shops and windows of a front |
 | `stone.py` | walls of blocks, arches, tracery, battlements |
 | `gate.py`, `church.py` | the bar with its barbican, the churches, the Minster |
-| `inn.py` | an inn that he can enter, with its furniture, light, seats and beds |
+| `inn.py` | an inn that he can enter: its walls, floor and hearth, and what the game has to know of it |
+| `rooms.py` | what stands in it, where each thing stands and the traces of those who use it |
+| `furniture.py`, `wares.py` | the library: furniture, and the small things on it, over it and on the pegs |
+| `carve.py` | carved and painted figures, cut out of a distance field |
+| `mural.py`, `scenes.py` | paint on plaster as thin sheets with worn edges, and what the painters drew |
+| `annex.py`, `village_church.py` | rooms for the finished village, and what stands in St Martin's |
 | `street.py`, `market.py` | cobbles, grit, straw, carts, casks, stalls and what lies on them |
 | `grain.py` | the maps that only York has: tooled limestone and brushed limewash |
 | `weather.py` | patina, rain streaks, moss, splashed mud and soot on stone |
@@ -39,7 +44,19 @@ The origin is the middle of Monk Bar, x is east and y is north. Metres are true,
 - `site.interiors`: how much darker each room is than the street, and the openings that its light comes from.
 - `site.seats`: where he can sit and lie, in the form of `assets/life/seats.json`. That list is the village's own. Every other place brings its seats with it ([seats.rs](../../src/people/rest/seats.rs)).
 
-The hearth, the stools, the beds and the chests are the village's own, corner for corner, and stand here as copies (`City.lend`). So a bed lies as softly here as at home, and its seat is the village's seat, moved.
+The hearth is the village's own, corner for corner, and stands here as a copy (`City.lend`).
+
+### What stands in it
+
+[What stood in the rooms](../history/rooms.md) has the lists of goods behind it. `rooms.inn` puts pieces from the library into the house, in its own axes. Each maker takes random numbers for its length, wear, tint and stains, so no two of a kind are alike. A `Room` notes on the way what the game asks:
+
+- `bench` and `place` note a seat, the feet before it and a place for the sword. `bed` measures the height of sheet and pillow on the finished mesh, so whoever lies down lies on the cloth.
+- What has a barrier is shut for feet. Forms, stools and the chair have none, since he goes close to them to sit.
+- `lamp` hangs a lantern that burns from dusk to dawn.
+
+`build.py` stops with a list when a seat or a spot for people cannot be reached from the bar. The game counts ways on squares of 25 cm, so a passage needs about 60 cm to be one.
+
+The floor is a mesh of its own that is trodden down along `Inn.ways` and rises by the walls. Rushes, chaff and ash lie by the same ways. `rooms.use` darkens walls and posts where backs, hands and feet have been.
 
 ## What is shared
 

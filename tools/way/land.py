@@ -400,6 +400,12 @@ class Land:
         look['wheel'][on] = wheel
         look['free'][on] = np.minimum(look['free'][on], wheel-.22)
 
+    def crossed(self, x, y):
+        """Metres from here to the road or the way to the ford, both of which
+        go through the stream."""
+        far, s = way.ROAD.near(x, y)
+        return np.minimum(np.where(abs(s-SPLASH) < 30., abs(far), 99.), abs(self.others[2].line.near(x, y)[0]))
+
     def brooks(self, x, y, z, look):
         """The stream: a narrow bed, and where the road goes through it a broad
         and shallow one."""
@@ -412,7 +418,7 @@ class Land:
         if not len(on):
             return
         p = np.stack([x[on], y[on], 0.*d], 1)
-        cross = smooth((7.-abs(look['far'][on]))/3.5)*(abs(look['s'][on]-SPLASH) < 30.)
+        cross = smooth((7.-self.crossed(x[on], y[on]))/3.5)
         level = np.interp(run, self.stream.metres, self.brook)
         half = (.38+.30*noise(p, 3.1, 521))*(1.-cross)+1.75*cross*(1.+.3*(noise(p, 1.9, 522)-.5))
         deep = (.16+.12*noise(p, 2.3, 523))*(1.-cross)+.12*cross
