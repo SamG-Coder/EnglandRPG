@@ -8,7 +8,6 @@ from pathlib import Path
 import numpy as np
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'city')]
-import cliff  # noqa: E402
 import floor  # noqa: E402, F401
 import grain  # noqa: E402
 import kit  # noqa: E402
@@ -138,22 +137,10 @@ class Lane:
         return wood.fallen(self.land, (a+.5, b-.5))
 
 
-def faces(land, stretch=(0., 1e9)):
-    """The open rock in its sides: name, mesh, and the grass that hangs over."""
-    for k, (a, b, *_) in enumerate(path.FACES):
-        if stretch[0] < a and b < stretch[1]:
-            yield f'Chalk | {k+1:02}', *cliff.make(land, k)
-
-
 def loose(land, stretch=(0., 1e9)):
     """All small things of which there are many: name, and place, turn, scale
     and slope of each."""
-    out = {**rubble.lie(land, stretch), **turf.lie(land, stretch)}
-    for k, (_, _, rows) in enumerate(faces(land, stretch)):
-        many = turf.KINDS['Turf edge'][0]
-        for v in range(many):
-            out[f'Turf edge {v+1:02}'] = np.concatenate([out[f'Turf edge {v+1:02}'], rows[(v-3*k) % many::many]])
-    return out
+    return {**rubble.lie(land, stretch), **turf.lie(land, stretch)}
 
 
 def piece(name):
@@ -210,7 +197,7 @@ def annex(lane, tones, folder, grid):
     # The village knows no such stones and tufts, so it gets one of each with
     # the strip.
     loose = lane.loose()
-    pieces = [(f'Ground | lane {lane.name}', lane.mesh())]+[(name, mesh) for name, mesh, _ in faces(lane.land, lane.stretch)]
+    pieces = [(f'Ground | lane {lane.name}', lane.mesh())]
     here = sum(mesh.count for _, mesh in pieces)
     pieces += [(name, piece(name)) for name in sorted(loose)]
     count, whole = [mesh.triangles() for _, mesh in pieces], kit.Mesh()
@@ -218,10 +205,10 @@ def annex(lane, tones, folder, grid):
         whole.join(mesh)
     v, f = whole.arrays()
     # Two maps of the village, and one that comes along.
-    names, own = ['ground', 'sward'], ['open_chalk']
+    names, own = ['ground', 'sward'], ['open-chalk']
     known = {kit.KIND[name] for name in ('ground', 'blades', *own)}
     assert set(np.unique(v[:, 12]).astype(int)) <= known, 'the village knows nothing of this earth'
-    v = dressed(v, {kit.KIND['ground']: 0, kit.KIND['open_chalk']: 2}, mean, dull, metres)
+    v = dressed(v, {kit.KIND['ground']: 0, kit.KIND['open-chalk']: 2}, mean, dull, metres)
     v[:here, :3] -= shift.astype('f4')
     for chart in own:
         (Path(folder)/f'{chart}.maps').write_bytes(grain.OWN[chart]()[0].tobytes())

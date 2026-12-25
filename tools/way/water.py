@@ -5,12 +5,17 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city')]
 import path  # noqa: E402
+import rubble  # noqa: E402
 import way  # noqa: E402
-from weather import smooth  # noqa: E402
+import wood  # noqa: E402
+from weather import noise, smooth  # noqa: E402
 
 RIPPLES = 'Pond | water over the southern bed'
 # how much light the water takes away, against the clear pond under the chalk
@@ -56,17 +61,83 @@ def flow(land, along, off):
 
 
 def brook(land):
-    """The stream, with a fold at every row of stones over which it falls."""
+    """The stream, with a fold at every row of stones over which it falls. Near
+    the road it is fine enough for the waves that stand behind single stones."""
+    a, b, c, d = land.cross-28., land.cross-12., land.cross+12., land.cross+34.
     long = land.stream.metres[-1]-1.
-    a, b = land.cross-28., land.cross+34.
-    s = np.concatenate([np.arange(0., a, .25), np.arange(a, b, .08), np.arange(b, long, .25)])
-    half, bend, skew, through = land.running(s, 'half', 'bend', 'skew', 'through')
-    wide = half+.55+1.6*through
-    t = np.array([-1., -.72, -.48, -.24, 0., .24, .48, .72, 1.])
-    along, off = np.repeat(s, len(t)), (bend[:, None]+wide[:, None]*t).ravel()
-    level, speed = land.running(along+np.repeat(skew, len(t))*(off-np.repeat(bend, len(t))), 'level', 'speed')
-    slow = 1.-.72*np.clip(np.abs(off-np.repeat(bend, len(t)))/np.repeat(half+.15, len(t)), 0., 1.)**2
-    return beside(land.stream, along, off), level, grid(len(s), len(t)), BROOK, speed*slow, (along, off)
+    few, many = np.linspace(-1., 1., 9), np.linspace(-1., 1., 161)
+    out = []
+    for s, t in ((np.concatenate([np.arange(0., a, .25), np.arange(a, b, .08), [b]]), few), (np.linspace(b, c, 686), many),
+                 (np.concatenate([np.arange(c, d, .08), np.arange(d, long, .25)]), few)):
+        half, bend, skew, through = land.running(s, 'half', 'bend', 'skew', 'through')
+        wide = half+.55+1.6*through
+        along, off = np.repeat(s, len(t)), (bend[:, None]+wide[:, None]*t).ravel()
+        level, speed = land.running(along+np.repeat(skew, len(t))*(off-np.repeat(bend, len(t))), 'level', 'speed')
+        slow = 1.-.72*np.clip(np.abs(off-np.repeat(bend, len(t)))/np.repeat(half+.15, len(t)), 0., 1.)**2
+        speed = speed*slow
+        if len(t) == len(many):
+            level = level+wakes(land, along, off, speed)
+        # Where the bed bends or widens the water follows it.
+        spread = (wide/(half+.55))**.35
+        lines = np.repeat(1./spread, len(t))*(off-np.repeat(bend, len(t)))
+        out.append((beside(land.stream, along, off), level, grid(len(s), len(t)), BROOK, speed, (along, lines)))
+    return out
+
+
+def breaking(land):
+    """The stones that stand out of the stream near the road: how far along it,
+    how far off its middle, and half their width."""
+    out = []
+    for name, rows in rubble.lie(land, (path.SPLASH-14., path.SPLASH+14.)).items():
+        if name[:-3] not in ('Rolled stones', 'Stepping stone', 'Brook stones'):
+            continue
+        v, f = rubble.make(name).arrays()
+        p, same = np.unique(v[:, :3].round(5), axis=0, return_inverse=True)
+        f = same.ravel()[f]
+        count, stone = connected_components(coo_matrix((np.ones(2*len(f)), (f[:, :2].ravel(), f[:, 1:].ravel())), (len(p), len(p))), False)
+        for x, y, z, turn, scale, *_ in rows:
+            d, run = land.stream.near(np.array([x]), np.array([y]))
+            if abs(run[0]-land.cross) > 11.5 or abs(d[0]) > 3.8:
+                continue
+            q = scale*p
+            q = np.stack([x+q[:, 0]*np.cos(turn)-q[:, 1]*np.sin(turn), y+q[:, 0]*np.sin(turn)+q[:, 1]*np.cos(turn), z+q[:, 2]], 1)
+            d, run = land.stream.near(q[:, 0], q[:, 1])
+            bend, skew = land.running(run, 'bend', 'skew')
+            level, = land.running(run+skew*(d-bend), 'level')
+            over = q[:, 2]-level
+            for k in range(count):
+                own = (stone == k) & (over > -.012)
+                # Of a whole row only a few stand out enough for waves of their own.
+                row = name.startswith('Brook')
+                if own.sum() > 3 and over[own].max() > .008+.017*row and wood.dice(*np.rint(40.*q[own].mean(0)[:2]).astype(int)[:, None], 752)[0] > .55*row:
+                    out.append((run[own].mean(), d[own].mean(), .5*np.ptp(d[own])))
+    return np.array(out).reshape(-1, 3)
+
+
+def wakes(land, along, off, speed):
+    """Waves that stand where they are: the water piles up before a stone and
+    leaves it in two lines that open like a V."""
+    out = np.zeros(len(along))
+    rough = noise(np.stack([along, off, 0.*off], 1), .09, 751)
+    tree = cKDTree(np.stack([along, off], 1))
+    for s, d, r in breaking(land):
+        if r < .03:
+            continue
+        near = np.array(tree.query_ball_point([s+.35, d], .75+r))
+        if not len(near):
+            continue
+        x, y = along[near]-s, abs(off[near]-d)
+        quick = np.clip(speed[near[np.argmin(abs(x+r+.05)+y)]], 0., 1.3)
+        high = .0065*min(quick/.6, 1.5)*min(r/.07, 1.4)**.5
+        # The slower the water, the longer and lower they are.
+        w = .021+.015*smooth((.6-quick)/.3)
+        arm = (y-(.85*r+.40*np.maximum(x, 0.))+.07*(rough[near]-.5)*smooth(x/.25))/w
+        lines = np.exp(-arm**2)-.55*np.exp(-((arm-2.1)/1.2)**2)+.5*np.exp(-((arm+2.9)/.9)**2)*(y > .02)
+        lines *= smooth((x+.4*r)/.06)*np.exp(-np.maximum(x, 0.)/(.12+.32*quick))*smooth((.95-x)/.4)
+        front = np.exp(-((np.hypot(x, y)-r-w)/w)**2)*smooth(-x/(.5*r+.01))
+        out[near] += high*(.45+1.1*rough[near])*(lines+1.1*front)
+    # Where many of them meet they do not grow for ever.
+    return .012*np.tanh(out/.012)*smooth((11.8-abs(along-land.cross))/.6)
 
 
 def pools(land):

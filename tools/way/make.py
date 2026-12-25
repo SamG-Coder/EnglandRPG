@@ -68,7 +68,7 @@ class Way(city_build.City):
         self.beside('Horizon', self.land.horizon())
 
     def water(self):
-        for name, sheets in (('River', [stamford.river(self.land)]), ('Stream', [water.brook(self.land)]),
+        for name, sheets in (('River', [stamford.river(self.land)]), ('Stream', water.brook(self.land)),
                              ('Standing water', water.pools(self.land)+water.puddles(self.land))):
             water.lend(self, self.land, name, sheets)
 
@@ -164,9 +164,7 @@ class Way(city_build.City):
         stamford.build(self)
 
     def loose(self):
-        """The open rock, loose stones, roots, heather and short turf."""
-        for name, mesh, _ in lane.faces(self.land):
-            self.part(name, mesh)
+        """Loose stones, roots, heather and short turf."""
         for name, rows in lane.loose(self.land).items():
             self.prototype(name, lambda: lane.piece(name)).extend(rows.tolist())
 

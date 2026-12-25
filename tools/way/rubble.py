@@ -9,7 +9,7 @@ import numpy as np
 from scipy.spatial import ConvexHull
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'city')]
-import cliff  # noqa: E402, F401  the look of broken chalk
+import chalk  # noqa: E402, F401  the look of broken chalk
 import kit  # noqa: E402
 import path  # noqa: E402
 import turf  # noqa: E402, F401  leaves without a map
@@ -47,7 +47,7 @@ def lay_stone(mesh, p, tone, sunk, round_, at=(0., 0., 0.), welded=False):
         # On a small one the faces share their corners.
         used, f = np.unique(f, return_inverse=True)
         v = p[used]
-        mesh.add(v+shift, corner[used], v[:, :2]+.7*v[:, 2:]+at[0], tone*dirty[used], 'open_chalk', f.reshape(-1, 3), .92)
+        mesh.add(v+shift, corner[used], v[:, :2]+.7*v[:, 2:]+at[0], tone*dirty[used], 'open-chalk', f.reshape(-1, 3), .92)
         return
     v = p[f]
     # the grain is laid on each face from its own side, so that it is not drawn out
@@ -55,7 +55,7 @@ def lay_stone(mesh, p, tone, sunk, round_, at=(0., 0., 0.), welded=False):
     w = np.cross(out, u)
     chart = np.stack([(v*u[:, None]).sum(2), (v*w[:, None]).sum(2)], -1)+at[0]
     n = kit.unit(out[:, None]*(1.-round_)+corner[f]*round_)
-    mesh.add(v+shift, n, chart, tone*dirty[f], 'open_chalk', np.arange(3*len(f)).reshape(-1, 3), .92)
+    mesh.add(v+shift, n, chart, tone*dirty[f], 'open-chalk', np.arange(3*len(f)).reshape(-1, 3), .92)
 
 
 def lump(rng, size, thick):
@@ -105,15 +105,16 @@ def scatter(rng, tones, shares, many=(26, 44), reach=.40, small=.008, large=.045
     return mesh
 
 
-def chips(rng, many, reach, small, large, few, heap, sunk, lean, dirt=.25):
+def chips(rng, many, reach, small, large, few, heap, sunk, lean, dirt=.25, thin=.5):
     """Broken chalk as it comes to rest: blunt pieces that lie flat, half sunk in
     the crumbs, the many small ones between the larger. heap is how high they lie in
-    the middle, dirt how many of them the earth has stained."""
+    the middle, dirt how many of them the earth has stained, thin how much fewer they
+    become outwards."""
     mesh = kit.Mesh()
     for i in range(many):
         # half the length of a piece
         size = small*(large/small)**(rng.random()**few)
-        r, a = reach*np.sqrt(rng.random()), rng.uniform(0., 2.*np.pi)
+        r, a = reach*rng.random()**thin, rng.uniform(0., 2.*np.pi)
         p = lump(rng, size, rng.uniform(.38, .72))
         p[:, 2] += p[:, :2]@rng.normal(0., lean, 2)
         tone = CHALK[rng.choice(4, p=[.55-dirt, dirt, .435, .015])]*np.exp(rng.normal(0., .10))
@@ -265,8 +266,7 @@ def heather(rng):
 
 
 # how many forms there are of each, and what makes one
-KINDS = {'Chalk rubble': (12, lambda rng: chips(rng, 340, .36, .0045, .052, 2.7, .022, (.35, .62), .09)),
-         'Chalk spill': (8, lambda rng: chips(rng, 170, .34, .0035, .024, 2.8, .006, (.40, .68), .08, .30)),
+KINDS = {'Chalk spill': (8, lambda rng: chips(rng, 46, .36, .0045, .025, 2.2, 0., (.42, .62), .08, .30, .85)),
          'Track chalk': (10, lambda rng: chips(rng, 90, .36, .0035, .017, 2.4, 0., (.45, .80), .07, .34)),
          'Field stones': (6, lambda rng: scatter(rng, FIELD, [.44, .30, .12, .14], (5, 14), .45, .008, .034, round_=.8)),
          'Rolled stones': (8, rolled), 'Stepping stone': (4, step), 'Brook stones': (8, fallen), 'Froth': (6, froth), 'Roots': (6, roots), 'Heather': (7, heather)}
@@ -309,7 +309,7 @@ def lie(land, stretch=(0., 1e9), widest=22.):
         # Crushed chalk lies on all the bare rock of the road. The wheels push it
         # aside, so most of it lies along them and little in them.
         aside = np.exp(-((look['rut']-.28)/.20)**2)
-        off = smooth((.55-look['turf'])/.25)*(fall < .9)*(1.-look['rock'])*(1.-.6*trees)
+        off = smooth((.55-look['turf'])/.25)*(fall < .9)*(1.-look['scar'])*(1.-.6*trees)
         want = chalk*off*np.clip(smooth((patch-.18)/.30)*(.62+.45*aside), 0., 1.)
         lay('Track chalk', dry & (r < want), x, y, z, i, j, salt+4, .75, 1.30, flat)
         # a little on the turf beside it, where a wheel has thrown it
@@ -326,20 +326,27 @@ def lie(land, stretch=(0., 1e9), widest=22.):
         reach = .75+1.5*smooth((7.-land.crossed(x, y))/3.5)
         want = .85*smooth((reach-b)/.7)*(1.-.6*look['rut'])
         want = np.maximum(want, .55*look.get('gravel', 0.*s)*(abs(look['river']) > 11.))
-        lay('Rolled stones', (r < want) & (look['pond'] > 1.1), x, y, z, i, j, salt+28, .75, 1.25, flat)
+        # On a steep bank none would stay.
+        lay('Rolled stones', (r < want) & (look['pond'] > 1.1) & (fall < .5), x, y, z, i, j, salt+28, .75, 1.25, flat)
 
         # Roots come out below the turf of the steep banks near trees and hedges.
         top = smooth((fall-.42)/.2)*smooth((look['under']-.02)/.05)*smooth((.55-look['under'])/.15)*np.maximum(np.maximum(smooth((trees-.05)/.3), wood.lane(s)), .3*(s < SPLASH))
         r = wood.dice(i, j, salt+3)
         lay('Roots', r < .42*top, x, y, z, i, j, salt+25, .7, 1.3, [0.*x, 0.*x], down)
-    # The rubble at the foot of the open rock, finer towards the road.
-    x, y, d, s, i, j = wood.squares(.27, 0., 5., 481, stretch, .5, land)
-    look = land.form(x, y)
-    some = np.where(look['scree'] > .04)[0]
-    x, y, i, j, z, scree = (v[some] for v in (x, y, i, j, look['z'], look['scree']))
-    tilt = [np.clip(v, -1.2, 1.2) for v in land.slope(x, y, .12)]
-    lay('Chalk rubble', scree > .55, x, y, z, i, j, 484, .80, 1.15, tilt, lift=-.012)
-    lay('Chalk spill', scree <= .55, x, y, z, i, j, 487, .80, 1.20, tilt, lift=-.004)
+    # A loose handful of lumps at the foot of each scar.
+    rows = path.scars()
+    rows = rows[(rows[:, 0] > stretch[0]) & (rows[:, 0] < stretch[1])]
+    for k, (s0, hand, *_) in enumerate(rows):
+        far = np.arange(.5, 6., .04)
+        p, d = way.ROAD.at(np.full(len(far), s0))
+        x, y = p[:, 0]-hand*far*d[:, 1], p[:, 1]+hand*far*d[:, 0]
+        look = land.form(x, y)
+        open_ = look['scar'] > .5
+        if open_.any():
+            at = [max(int(open_.argmax())-3, 0)]
+            i, j = np.array([int(s0*20.)]), np.array([k])
+            tilt = [np.clip(v, -1., 1.) for v in land.slope(x[at], y[at], .15)]
+            lay('Chalk spill', np.array([True]), x[at], y[at], look['z'][at], i, j, 484, .85, 1.15, tilt, lift=-.003)
     # Stones to step on, beside the wheels, for those who go on foot.
     if stretch[0] < SPLASH < stretch[1]:
         k = np.arange(STEPS)

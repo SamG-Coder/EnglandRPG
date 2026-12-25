@@ -36,7 +36,7 @@ def stretch(v, f):
     return np.where(good, long/short, 1.), reach, np.where(good, area, 0.)
 
 
-def turned(at, chart, f, scale, most=1.4, stripe=.03):
+def turned(at, chart, f, scale, most=MOST, stripe=.04):
     """Give each triangle on which the map is drawn out a map from its own side.
     at are the corners, chart their places on the map, scale how much of the map
     goes on a metre. Returns the triangles, which corner each of the added ones
