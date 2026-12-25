@@ -120,9 +120,14 @@ def wave(s, size, seed):
     return np.interp(s, *_table(size, seed))
 
 
+# how far on both sides of the ford the road is an even ramp, up to the first rut
+RAMP = 5.
+
+
 class Strand:
     """Wheel lines or a path beside the middle of the road: metres along it,
-    metres to the left, and how much they are used. A gauge of nought is a path."""
+    metres to the left, and how much they are used. A gauge of nought is a path.
+    No rut comes near the water of the ford: there everybody goes where he likes."""
 
     def __init__(self, rows, gauge=.72, wide=.19, deep=.10, stray=.5, seed=0):
         self.rows, self.gauge, self.wide, self.deep = np.array(rows, float), gauge, wide, deep
@@ -135,6 +140,10 @@ class Strand:
     def used(self, s):
         r = self.rows
         return np.interp(s, r[:, 0], r[:, 2], 0., 0.)
+
+    def cut(self, s):
+        """How much of its depth it has."""
+        return self.used(s)*smooth((abs(s-SPLASH)-RAMP)/4.5)
 
 
 def fan(start, end, offset, share, **how):
@@ -159,7 +168,7 @@ STRANDS = [
     Strand([(176., -2.6, 0.), (196., -6.2, .35), (232., -7.8, .4), (262., -7.0, .3), (276., -6., 0.)], wide=.24, deep=.07, seed=309),
     # 4. What the rain has cut between the wheels
     Strand([(GAP+20., .1, 0.), (SLIP, .1, .6), (SLIP+30., -.2, 1.), (SLIP+70., .3, .7), (SLIP+100., 0., .2),
-            (SLIP+150., .2, .8), (SLIP+215., -.1, 1.), (SPLASH-40., .2, .5), (SPLASH-26., 0., 0.)], 0., .17, .15, .7, 311),
+            (SLIP+150., .2, .8), (SLIP+215., -.1, 1.), (SPLASH-40., .2, .5), (SPLASH-26., 0., 0.)], 0., .17, .10, .7, 311),
     # 1. Those on foot go along the top of the lower side
     Strand([(12., -2.8, 0.), (22., -4.0, .7), (A[1], -4.5, .9), (62., -4.2, .9), (A[2]+6., -4.8, .9), (126., -4.2, .8),
             (146., -2.6, 0.)], 0., .27, .05, .6, 313),
