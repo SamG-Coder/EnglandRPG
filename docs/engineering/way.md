@@ -22,7 +22,7 @@ The first line needs a checkout of TreeGen and is needed once. The second writes
 | `land.py` | how high the ground lies after all that, what covers it, and the earth as sheets |
 | `water.py` | river with weir, stream, ponds, puddles and the ditch of lane B |
 | `fence.py` | where his ground ends, dead hedges and the pale of the park |
-| `cliff.py` | the open bank in the sides of the road, its lenses of broken chalk, its flints, the torn turf over it, and the map of broken chalk |
+| `chalk.py` | the map of broken chalk, for the loose stones |
 | `rubble.py` | broken chalk, field stones, the stones and the froth of the brook, roots and heather, and where each of them lies |
 | `turf.py` | short turf blade by blade beside the road, the tufts at its edge, and water cress |
 | `charts.py` | measures how far a map is drawn out on a piece |
@@ -85,7 +85,7 @@ It gives back not only the height but also what made it so (`bare`, `rut`, `wet`
 
 A steep face takes no map from above. The ground is unrolled from the middle of the road to both sides (`Land.unrolled`), so a metre of the map is a metre along the bank. Every stone and every side of a piece of rock has a chart of its own. Where a triangle of the ground is still too steep for its map, `charts.turned` gives it one from its own side. `charts.check` measures it at the end of each build: at most 1.5 to 1, or shorter than 5 cm. Soil and turf are drawn 2.3 times finer near the road than in the village, since the blades in that map are up to 9 mm wide at its own size.
 
-The open rock is not made of copies. `cliff.Face` reads the ground behind it. That is earth, pale with chalk in bands as the beds were. In long thin lenses it breaks rock into pieces with many sides (cells about scattered points, worn at their rims), each set and tilted a little differently, and leaves most of them out between the lenses. So two faces are never alike. `path.FACES` says from where to where, how high, and how wide the rubble is. Its map `open-chalk` goes to the village with lane A as a chart of the annex.
+The sides of the cutting have grown over. `path.scars` puts small bare places into them, 9 to 17 m from each other, where `Land.carve` finds a side at least 0.3 m high; `Land.sod` gives each the same ragged step as any other edge of the turf. Where a side is steep, `turf.lie` sets longer tussocks. The map `open-chalk` of the loose stones goes to the village with lane A as a chart of the annex.
 
 Running water has its chart along the stream, in units of 2.14 m, and its corners hold the speed where other pieces have their roughness, 1 for 2.5 m a second. `flowSlopes` in [visibility.glsl](../../shaders/visibility.glsl) lets short waves ride with it, in two copies that start again in turn every 0.7 s, so that the difference in speed between middle and bank does not draw them out into streaks. Over a shallow bed other waves stand still. Where that value is nought the water is a pond and goes the old way.
 

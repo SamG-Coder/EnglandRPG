@@ -137,7 +137,7 @@ def lie(land, stretch=(0., 1e9)):
         # Sheep bite it short as far down as the spring.
         spent -= .30*wood.window(s, wood.way.A[3]+4., wood.SPLASH-20., 14.)
         on = (kind == 0) & (look['pond'] > 1.08) & (look['wet'] < .75) & (look['stone'] < .3) & (abs(s-BRIDGE) > 13.5)
-        on &= (land.heath(x, y, s, a, p) < .45) & (look['rock'] < .4)
+        on &= (land.heath(x, y, s, a, p) < .45)
         return on, share, spent, look['plough']
 
     x, y, d, s, i, j = wood.squares(.50, 0., wood.SHORT, 601, stretch, .5, land)
@@ -157,6 +157,19 @@ def lie(land, stretch=(0., 1e9)):
     ragged = smooth((noise(np.stack([x, y, 0.*x], 1), .42, 626)-.26)/.2)
     on &= wood.dice(i, j, 625) < ragged*(1.-.6*(plough > .4))
     lay('Turf edge', on, x, y, look['z'], i, j, 627, .75, 1.35)
+
+    # On the steep sides of the cutting sheep leave it long, in tussocks.
+    x, y, d, s, i, j = wood.squares(.21, .8, 8., 651, stretch, .5, land)
+    some = np.where(s < wood.SPLASH-40.)[0]
+    x, y, i, j = (v[some] for v in (x, y, i, j))
+    fall = np.hypot(*land.slope(x, y, .3))
+    some = np.where(fall > .5)[0]
+    x, y, i, j, fall = (v[some] for v in (x, y, i, j, fall))
+    look = land.form(x, y)
+    on, share, *_ = grown(x, y, look)
+    clump = smooth((noise(np.stack([x, y, 0.*x], 1), .62, 653)-.42)/.16)
+    lay('Turf edge', on & (share > .5) & (look['turf'] > .8) & (wood.dice(i, j, 654) < .75*clump*smooth((fall-.5)/.4)), x, y,
+        look['z'], i, j, 655, 1.5, 2.6)
 
     # Cress stands where the stream is slow, at the side where it leaves gravel.
     s = np.arange(land.cross-34., land.cross+40., .31)
