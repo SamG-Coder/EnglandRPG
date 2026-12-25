@@ -7,7 +7,7 @@ The village at the river stands between stations 938 and 1075 of the road, and i
 | File in `tools/way` | What it makes |
 | --- | --- |
 | `stamford.py` | where everything stands, the green, landing, ford, gardens and hedges, the sheet of the river, what stops him, floors, rooms, seats, smoke and light |
-| `yards.py` | the land of the way with level floors, paths, trodden places and garden beds, the slanting weir, and the grain of the ground on the river's banks |
+| `yards.py` | the land of the way with level floors, paths, trodden places and garden beds, and the slanting weir |
 | `mill.py` | the mill with wheel, gear, stones and hopper, its race and the weir |
 | `chapel.py` | the chapel and the hermit's cell |
 | `homes.py` | four closed houses, the ale house with its room, the common oven |

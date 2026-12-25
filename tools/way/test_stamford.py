@@ -54,6 +54,8 @@ class Stamford(unittest.TestCase):
         self.assertLess(inside, 600_000)
         self.assertLess(sum(count.values()), 1_200_000)
         self.assertLessEqual(len(c.interiors), 128)
+        # nothing lies on so steep a bank that it would be drawn apart
+        c.level()
         self.assertTrue(all(len(room['openings']) <= 24 for room in c.interiors))
 
     def test_wheel_and_stone_turn_in_their_own_places(self):

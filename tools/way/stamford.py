@@ -742,7 +742,7 @@ def waterside(city, f):
             far = edge[on]+rng.normal(.16, .34, on.sum())
             p = water.beside(land.river, run[on]+rng.normal(0., .1, on.sum()), side*far)
             h, (dx, dy) = land.height(*p.T), land.slope(*p.T, .3)
-            keep = (h > land.stands_at(side*far, run[on])-.16) & (np.hypot(dx, dy) < 1.6)
+            keep = (h > land.stands_at(side*far, run[on])-.16) & (np.hypot(dx, dy) < 1.1)
             for (x, y), c, a, b in zip(p[keep], h[keep], dx[keep], dy[keep]):
                 name, count, low, high = WATERSIDE[int(rng.choice(4, p=[.36, .22, .28, .14]))]
                 city.borrow(f'{name} {rng.integers(count)+1:02}').append([x, y, c, rng.uniform(0., 2.*np.pi), rng.uniform(low, high), a, b])
