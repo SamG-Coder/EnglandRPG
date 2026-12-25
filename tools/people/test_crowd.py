@@ -86,6 +86,13 @@ class Many(unittest.TestCase):
             self.assertEqual(still, pale == 1)
             np.testing.assert_allclose(new[-1, 8:11], crowd.HAIR["dark"], rtol=0.1)
 
+    def test_white_hair_is_no_brighter_than_the_game_takes(self):
+        white = crowd.Person("b", "a", "poor", (), "", 70, hair="white")
+        hairs = [strand((0.02 * k, 0.05, 1.70), (0.02 * k, 0.09, 1.66), c, 15 * k) for k, c in enumerate(((0.1, 0.05, 0.02), (0.9, 0.9, 0.8)))]
+        v, t = (np.concatenate(k) for k in zip(*hairs, strict=True))
+        new, _ = crowd.groomed(v, t, 0, white, 0.0)
+        self.assertLessEqual(new[:, 8:11].max(), 1.0)
+
     def test_each_person_is_known_by_one_name_and_differs_from_his_double(self):
         names = [p.name for p in crowd.PEOPLE]
         self.assertEqual(len(names), len(set(names)))

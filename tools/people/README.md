@@ -466,6 +466,8 @@ Some sheets of the generator are far darker than the men of the village. `comple
 
 Whoever shares a body would have the same face. So everybody but the first of each body gets a skull by his name (`skull.py`): the width of jaw, cheeks and temples, the chin, the length and shape of the nose, the brow, the mouth and the crown change by a few millimetres each. Hair, coif, hat and hood go along. The eyes stay in their place, because the game turns them about a fixed point. `stoop` bends the back of an old man. It takes chest and shoulders back, and the head stays where the game has it.
 
+The generator paints the lips over only 60 percent of the mouth. `lips.py LIGHT_FOLDER` paints them anew from corner to corner, with a dark line between them, once for each light body and before `crowd.py`. `mouth.py FOLDER` comes after the skull and `jaw.py`, once for each man. It lays the mouth down anew with a breadth of 48 to 57 mm that belongs to his name, a line behind both lips, and thinner lips for whoever is 55 or older. Both find the mouth by its place in the map of the head, which is the same on every face of the generator.
+
 `townswomen.py` does the same for the women of York. It says which clothes each light woman was fitted in, and gives its people `"sex": "f"`. The second set of clothes for a body comes from `attire.py`, before `light.py`.
 
 ```powershell
