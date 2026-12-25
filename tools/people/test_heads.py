@@ -42,6 +42,12 @@ class HeadTest(unittest.TestCase):
             chin, tip = at(head, 223, 0), at(head, 396, 0)
             self.assertTrue(0.0 < chin[1] - tip[1] < 20.0, name)
 
+    def test_the_corner_of_a_mouth_is_no_pit_beside_the_cheek(self):
+        for name, head in self.heads.items():
+            for side in (-1, 1):
+                corner, cheek = at(head, 300, side * 120)[1], at(head, 300, side * 144)[1]
+                self.assertLess(corner - cheek, 0.3, name)
+
     def test_the_young_stay_nearer_to_the_mean_than_the_old(self):
         def far(name):
             mean = heads.mixed(np.zeros(heads.PARTS), self.ages[name])
