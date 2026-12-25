@@ -1,12 +1,15 @@
 """The light forms of a fitted man for a crowd, one from near and one from afar.
 
-blender --background --python tools/people/light.py -- FOLDER OUT
+blender --background --python tools/people/light.py -- FOLDER OUT [bare]
 
 Reads what he wears in FOLDER (resident.json) and writes the same man to OUT
 twice, with fewer faces and a share of his hair, each strand wider by as much
 as it stands for. Every point follows the joints alone, there is no cloth to
 solve, and whatever his clothes hide is left out. The game shows one of the two
 by how far away he is, see docs/production/more-people.md.
+
+`bare` leaves the skin below the linen on a woman's head whole, because
+linen.py lays that anew.
 """
 
 import json
@@ -155,8 +158,9 @@ WORN = ("coif", "hat")
 LINEN = ("veil", "wimple")
 
 
-def seen(surfaces, slots):
-    """For each surface the faces from which some way leads out past all others."""
+def seen(surfaces, slots, bare=False):
+    """For each surface the faces from which some way leads out past all others.
+    Bare, the linen on a head hides nothing."""
 
     def tree(which):
         points = np.concatenate([surfaces[k][0][:, :3] for k in which])
@@ -168,7 +172,7 @@ def seen(surfaces, slots):
     z = 1 - (k + 0.5) / 20
     r = np.sqrt(1 - z * z)
     ways = np.stack([r * np.cos(GOLDEN * k), r * np.sin(GOLDEN * k), z], 1)
-    everything = tree(range(len(surfaces)))
+    everything = tree([k for k, slot in enumerate(slots) if not (bare and slot in LINEN)])
     kept = []
     for (v, t), slot in zip(surfaces, slots):
         p = v[t][:, :, :3]
@@ -193,7 +197,8 @@ def seen(surfaces, slots):
         # Skin and linen under a sleeve could be seen from the opening alone,
         # and would come through the cloth as he moves.
         if slot in ("body", "shirt"):
-            over = [k for k, other in enumerate(slots) if other not in ("body", slot)]
+            open_ = ("body", slot, *LINEN) if bare else ("body", slot)
+            over = [k for k, other in enumerate(slots) if other not in open_]
             out = free(tree(over), out, ways[ways[:, 2] > 0.7])
         out = free(everything, out, ways)
         # Clothes slip: whoever touches a face that shows stays as well.
@@ -427,7 +432,7 @@ def surfaces(folder, man, stature):
     return solid, hair, eyes
 
 
-def shown(solid, stature):
+def shown(solid, stature, bare=False):
     """Leave out what his clothes hide, and draw the coat in."""
     flat = [(slot, *it) for slot, every in solid.items() for it in every]
     girdle = [v for slot, _, _, v, _ in flat if slot == "girdle"]
@@ -447,7 +452,7 @@ def shown(solid, stature):
             # the arm when that swings, so the arm goes.
             under = (v[t, 0].min(1) > 0.195) & (v[t, 2].max(1) < 1.2 + stature)
             flat[k] = slot, item, layer, *compact(flat[k][3], t[~under])
-    free = seen([(v, t) for *_, v, t in flat], [it[0] for it in flat])
+    free = seen([(v, t) for *_, v, t in flat], [it[0] for it in flat], bare)
     flat = [
         (slot, item, layer, *compact(v, t[f]))
         for (slot, item, layer, v, t), f in zip(flat, free)
@@ -525,13 +530,13 @@ def write(out, form, flat, girdle, hair, eyes, high):
     return items, names
 
 
-def main(folder, out):
+def main(folder, out, bare=""):
     folder, out = Path(folder), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     man = json.loads((folder / "resident.json").read_text())
     stature = man["motion"]["stature"]
     solid, hair, eyes = surfaces(folder, man, stature)
-    flat, girdle = shown(solid, stature)
+    flat, girdle = shown(solid, stature, bare == "bare")
     items, names = [], set()
     for form in FORMS:
         own, charts = write(out, form, flat, girdle, hair, eyes, 1.46 + stature)
