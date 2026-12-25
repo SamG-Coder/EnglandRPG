@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city')]
@@ -84,6 +85,7 @@ class Land(land.Land):
         # where he can go besides the road: middle, the way of its long side, and
         # half of both. A hedge goes round it.
         self.yards = []
+        self.banks = None
         super().__init__(york)
         for f in frames:
             u, v = np.meshgrid(np.linspace(-.5, .5, 9)*f.long, np.linspace(-.5, .5, 7)*f.deep)
@@ -166,6 +168,44 @@ class Land(land.Land):
         look['turf'][look['floor'] > .5] = 0.
         return look
 
+    def cover(self, x, y, falls=None, look=None):
+        """The beds are dark dug earth that has had dung for years."""
+        if look is None:
+            look = self.form(x, y)
+        tone, share, rough, kind = super().cover(x, y, falls, look)
+        dug = look['garden']
+        on = np.where(dug > .02)[0]
+        q = np.stack([x[on], y[on], 0.*x[on]], 1)
+        earth = np.array([.150, .112, .076])*np.exp(.5*(noise(q, .7, 741)-.5)+.6*(noise(q, .16, 742)-.5))[:, None]
+        tone[on] += (earth-tone[on])*dug[on, None]
+        share[on] *= 1.-dug[on]
+        kind[on] = np.where(dug[on] > .45, 2, kind[on])
+        return tone, share, rough, kind
+
+    def unrolled(self, x, y, step=(.5, .125), reach=26.):
+        """The banks of the river are unrolled from its middle, as those of the
+        road are from the road. The two cross, so one does not disturb the other."""
+        more = super().unrolled(x, y)
+        far, run = self.river.near(x, y)
+        on = np.where(abs(far) < 60.)[0]
+        if not len(on):
+            return more
+        if self.banks is None:
+            s, out = np.arange(0., self.river.metres[-1], step[0]), np.arange(-reach, reach+.01, step[1])
+            p, d = self.river.at(s)
+            q = p[:, None]+out[None, :, None]*np.stack([-d[:, 1], d[:, 0]], 1)[:, None]
+            z = ndimage.gaussian_filter(self.height(q[..., 0], q[..., 1]), (1.2, .9), mode='nearest')
+            # What is steeper than this is a wall, and stones stand before it.
+            fall = np.clip(np.diff(z, axis=1)/step[1], -2.2, 2.2)
+            long = np.concatenate([0.*s[:, None], np.cumsum(np.sqrt(1.+fall**2)-1., 1)*step[1]], 1)
+            self.banks = ndimage.gaussian_filter1d(long-long[:, [len(out)//2]], 3., axis=0, mode='nearest')
+        rows = [run[on]/step[0], (np.clip(far[on], -reach, reach)+reach)/step[1]]
+        # far from the water it has come to rest
+        much = ndimage.map_coordinates(self.banks, rows, order=1, mode='nearest')*smooth((60.-abs(far[on]))/30.)
+        d = self.river.at(run[on])[1]
+        more[on] += np.stack([-d[:, 1], d[:, 0]], 1)*much[:, None]
+        return more
+
     def near(self, x, y):
         d = super().near(x, y)
         x, y = np.asarray(x, float).ravel(), np.asarray(y, float).ravel()
@@ -196,6 +236,17 @@ def patch(at, half, along=(1., 0.), much=.8, wet=0., seed=551):
     return work
 
 
+def cleared(at, half, along):
+    """Where something heavy lies on the grass, so that no blade comes through it."""
+    a = np.asarray(along, float)/np.hypot(*along)
+
+    def work(self, x, y, look):
+        u, v = (x-at[0])*a[0]+(y-at[1])*a[1], -(x-at[0])*a[1]+(y-at[1])*a[0]
+        on = (abs(u) < half[0]) & (abs(v) < half[1])
+        look['bare'][on], look['works'][on], look['free'][on] = 1., 1., 0.
+    return work
+
+
 def beds(at, half, along, seed, many=4):
     """A garden: beds dug with the spade, and trodden ways between them."""
     a = np.asarray(along, float)/np.hypot(*along)
@@ -209,7 +260,7 @@ def beds(at, half, along, seed, many=4):
         w = smooth((half[0]-abs(u))/.3)*smooth((half[1]-abs(v))/.3)
         q = np.stack([x[on], y[on], 0.*u], 1)
         turn = np.cos(2.*np.pi*(v+half[1])/(2.*half[1]/many))
-        look['z'][on] += w*(-.10*smooth((turn-.55)/.4)+.05+.05*(noise(q, .28, seed)-.5))
+        look['z'][on] += w*(-.10*smooth((turn-.55)/.4)+.05+.06*(noise(q, .28, seed)-.5)+.05*(noise(q, .11, seed+1)-.5))
         look['bare'][on] = np.maximum(look['bare'][on], w)
         look['garden'][on] = np.maximum(look['garden'][on], w*(1.-smooth((turn-.45)/.4)))
         look['free'][on] = np.minimum(look['free'][on], np.maximum(np.maximum(abs(u)-half[0], abs(v)-half[1]), 0.))

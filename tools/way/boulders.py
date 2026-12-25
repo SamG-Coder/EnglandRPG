@@ -74,14 +74,14 @@ def boulder(rng, k):
     return m
 
 
-def lay(city, at, size, slope=None):
-    """Copies of the stones at these points, half of their length being size."""
+def lay(city, at, size, slope=None, turn=None, dry=False):
+    """Copies of the stones at these points, half of their length being size. turn
+    says which way each lies, dry leaves out those with moss."""
     rng = city.own('boulders', *np.round(at[0], 1))
     last = -1
     for i, (q, s) in enumerate(zip(at, size)):
-        k = int(rng.integers(MANY-1))
-        k += k >= last >= 0
+        k = int(rng.choice([k for k in range(MANY) if k != last and not (dry and k % 3 == 1)]))
         last = k
         rows = city.prototype(f'Boulder {k:02}', lambda k=k: boulder(city.own('boulder', k), k))
         dx, dy = (0., 0.) if slope is None else slope[i]
-        rows.append([*q, rng.uniform(0., 2.*np.pi), s/SIZE, dx, dy])
+        rows.append([*q, rng.uniform(0., 2.*np.pi) if turn is None else turn[i], s/SIZE, dx, dy])

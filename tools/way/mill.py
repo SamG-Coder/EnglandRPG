@@ -39,6 +39,10 @@ STONES = np.array([SHAFT, GEAR_AT-.27])
 GATE = 3.05                      # the sluice, along the race
 RACE = .5*DEEP+.10, .5*DEEP+1.32
 DOOR, LIGHT, END_LIGHT = (-2.75, -1.65), (1.75, 2.55), (-.45, .45)
+# the wall that holds the bank above the mill: from where to where away from the
+# mill, and then along it with the height of its head
+BANK = .5*DEEP-.36, .5*DEEP+.04
+BANKED = (4.30, 6.05, -1.12), (6.05, 8.30, -1.66)
 PIT_LIGHT = 1.30, 1.86, -1.42, -.70      # from where to where along the end wall, and up
 HATCH = (-1.55, -.42), (1.42, 2.66)       # the hole in the floor beside the stones
 
@@ -459,6 +463,12 @@ def race(rng, low, pond):
     for x, n, top in ((a, X, pond+.30), (b, -X, low+.62), (step, -X, pond+.30)):
         o = (x, y0, 0.) if n[0] > 0. else (x, y1, 0.)
         stone.wall(m, o, Y if n[0] > 0. else -Y, n, y1-y0, top, rng, start=low-1.5, **cut)
+    # The bank above the mill is held by a wall as well, lower where it falls.
+    y0, y1 = BANK
+    for x0, x1, top in BANKED:
+        stone.wall(m, (x1, y1, 0.), -X, Y, x1-x0, top, rng, start=low-1.3, **cut)
+        stone.wall(m, (x1, y0, 0.), Y, X, y1-y0, top, rng, start=low-1.3, **cut)
+        stone.coping(m, (x0, .5*(y0+y1), top), (x1, .5*(y0+y1), top), y1-y0+.06, .15, rng, ROCK, .62)
     # the block under the outer end of the shaft
     z = pond+.46
     kit.beams(m, [[SHAFT-.55, .5*(y0+y1)+.02, z+.02]], [[SHAFT+.55, .5*(y0+y1)+.02, z+.02]], .30, .20, WET*1.6, rng, cuts=4, hewn=.008)
