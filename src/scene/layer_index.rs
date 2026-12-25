@@ -69,11 +69,6 @@ impl Index {
         Ok(table)
     }
 
-    /// A painted wall that was brought along is treated like the plaster round it.
-    pub(super) fn paint(&mut self, base: u32) -> Result<()> {
-        self.insert(base, Layer::Plaster as u32).map(|_| ())
-    }
-
     /// Whether the map had no layer before.
     fn insert(&mut self, base: u32, layer: u32) -> Result<bool> {
         // Key zero terminates the probe. Packed index is a value, never

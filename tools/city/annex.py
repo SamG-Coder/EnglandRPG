@@ -12,7 +12,7 @@ import kit
 import street
 import wares
 
-LIMEWASH = .017                  # how much a limed wall reflects, as the village has it
+LIMEWASH = .012                  # how much a limed wall reflects, as the village has it
 
 
 class Village:

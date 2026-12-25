@@ -10,6 +10,7 @@ use super::{
 };
 use crate::{
     bulk,
+    nvidia::layers::Layer,
     site::{Interior, Placement, Site, drape},
 };
 use anyhow::{Context, Result, ensure};
@@ -189,22 +190,30 @@ impl Annex {
     /// Add it behind everything that the village itself has.
     pub fn append(mut self, scene: &mut Scene, site: &mut Site) -> Result<()> {
         let start = scene.vertices.len() as u32;
-        let mut face = scene.indices.len() / 3;
+        let old = scene.indices.len() / 3;
+        let mut face = old;
         let own = scene.parts.len();
         for section in self.header.parts {
-            let part = section.into_part(face, false);
+            let mut part = section.into_part(face, false);
             ensure!(
                 part.kind == Kind::Static && scene.parts.iter().all(|p| p.name != part.name),
                 "{} is not fixed or is there twice",
                 part.name
             );
+            let corners = (self.indices[3 * (part.first as usize - old)..].iter())
+                .take(3 * part.count as usize)
+                .map(|&i| self.vertices[i as usize].uv.z);
+            // A painted wall counts as the plaster round it. The table by
+            // addresses has no room for one so far behind the village.
+            if corners.fold(-1f32, f32::max) >= self.maps.len() as f32 {
+                part.layer = Some(Layer::Plaster);
+            }
             face += part.count as usize;
             scene.parts.push(part);
         }
         for (file, words) in self.charts {
             let read = |maps: &mut Vec<u32>| bulk::read(maps, words, &file, 0);
             let at = resident::place_with(&mut scene.maps, read)?;
-            scene.layers.paint(at as u32)?;
             self.maps.push(map_address(at)?);
         }
         for v in self.vertices.iter_mut().filter(|v| v.uv.z >= 0.) {
@@ -276,7 +285,6 @@ fn raise(site: &mut Site, field: &Field) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::nvidia::layers::Layer;
     use glam::Vec4;
     use serde_json::json;
 
@@ -336,6 +344,7 @@ mod tests {
         annex.append(&mut scene, &mut site).unwrap();
         let part = scene.parts.last().unwrap();
         assert_eq!((part.name.as_str(), part.count), ("Hurdle", 1));
+        assert!(part.layer.is_none(), "it goes by the map of the village");
         assert_eq!(scene.vertices.last().unwrap().uv.z, 48.);
         assert_eq!(*scene.indices.last().unwrap() as usize, corners + 2);
         assert_eq!(site.instances.len(), 1);
@@ -380,9 +389,7 @@ mod tests {
         annex.unwrap().append(&mut scene, &mut site).unwrap();
         let at = scene.vertices.last().unwrap().uv.z as usize;
         assert_eq!(scene.maps[at..], record);
-        let mut slots = scene.layers.0.iter().flat_map(|row| row.to_array());
-        let plaster = ((at as u32 + 1) << 5) | Layer::Plaster as u32;
-        assert!(slots.any(|word| word == plaster), "it counts as plaster");
+        assert!(scene.parts.last().unwrap().layer == Some(Layer::Plaster));
         fs::remove_dir_all(&folder).unwrap();
     }
 
