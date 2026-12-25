@@ -85,9 +85,12 @@ fn everybody_in_york_finds_room_at_every_hour() {
             let spot = rounds.spot(who, place)[0];
             match room(&floor, spot, &taken) {
                 Some(at) => taken.push(at),
-                None => (none.entry(format!("{} at {} {spot}", round.who, rounds.places[place].id)))
-                    .or_default()
-                    .push(format!("{now:?}")),
+                None => (none.entry(format!(
+                    "{} at {} {spot}",
+                    round.who, rounds.places[place].id
+                )))
+                .or_default()
+                .push(format!("{now:?}")),
             }
         }
     }
