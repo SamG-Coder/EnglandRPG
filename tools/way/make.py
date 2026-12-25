@@ -68,7 +68,7 @@ class Way(city_build.City):
         self.beside('Horizon', self.land.horizon())
 
     def water(self):
-        for name, sheets in (('River', [stamford.river(self.land)]), ('Stream', [water.brook(self.land)]),
+        for name, sheets in (('River', [stamford.river(self.land)]), ('Stream', water.brook(self.land)),
                              ('Standing water', water.pools(self.land)+water.puddles(self.land))):
             water.lend(self, self.land, name, sheets)
 
