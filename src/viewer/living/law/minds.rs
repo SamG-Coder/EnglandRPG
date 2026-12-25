@@ -48,9 +48,24 @@ const MISSES: f32 = 3.;
 const FETCHES: f32 = 5.;
 /// They hear each other when they stand so near together.
 const TOGETHER: f32 = 2.5;
+/// Somebody who goes on his way hears from this near that he is called. C
+const CALLS: f32 = 8.;
 /// Those who stand round him speak from this near, and so many seconds apart.
 const WARNS: f32 = 12.;
 const PAUSE: f32 = 9.;
+
+/// Somebody goes to another one and tells him something. Whoever is called
+/// turns back and comes, or nobody would ever catch up with one who walks.
+pub(super) fn brings(now: &Now, who: &str, to: &str, pace: f32) -> Vec<(String, Errand)> {
+    let Some((from, there)) = at(now, who).zip(at(now, to)) else {
+        return vec![];
+    };
+    let mut both = vec![(who.into(), go(there, TALKS, pace))];
+    if from.distance(there) < CALLS {
+        both.push((to.into(), go(from, TALKS, GOES)));
+    }
+    both
+}
 
 /// Who sees him now, and how well.
 pub(super) type Sights = BTreeMap<String, Witness>;
@@ -573,7 +588,7 @@ impl Law {
                 deed.knows(who).is_some() && !close(who, HIM) && *who != to && up(now, who)
             };
             let who = (deed.known.keys().filter(knows)).min_by(|a, b| far(a).total_cmp(&far(b)))?;
-            Some((who.clone(), go(there, TALKS, HURRY)))
+            Some(brings(now, who, to, HURRY))
         };
         let mut all = vec![];
         let claim = self.claim(d, now).filter(|(who, _)| open && up(now, who));
@@ -594,20 +609,20 @@ impl Law {
                 return all;
             };
             if deed.knows(&owner).is_none() {
-                all.extend(messenger(&owner, now));
+                all.extend(messenger(&owner, now).into_iter().flatten());
             } else if complains(now, &deed, &owner)
                 && deed.complained.is_none()
                 && up(now, &owner)
                 && Self::can_leave(now, &owner)
-                && let Some(to) = at(now, &constable).filter(|_| up(now, &constable))
+                && up(now, &constable)
             {
-                all.push((owner, go(to, TALKS, HURRY)));
+                all.extend(brings(now, &owner, &constable, HURRY));
             }
             return all;
         }
         let officer = Self::officer(now, d).unwrap_or(constable);
         if open && !deed.known.contains_key(&officer) {
-            all.extend(messenger(&officer, now));
+            all.extend(messenger(&officer, now).into_iter().flatten());
         }
         // All who have heard it come and stand by. Whoever has only heard the
         // cry comes even if it is over by then.

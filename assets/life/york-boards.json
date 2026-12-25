@@ -1,0 +1,676 @@
+{
+ "about": "One thing on the board of each seller of York that is really for sale. Made by tools/city/boards.py from the finished city, so change it there.",
+ "boards": [
+  {
+   "kind": "cheese",
+   "whose": "york-isabel-holtby",
+   "at": [
+    -231.261,
+    -360.01,
+    1.228
+   ],
+   "degrees": 48,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "loaf",
+   "whose": "york-katherine-brand",
+   "at": [
+    -244.533,
+    -348.122,
+    1.298
+   ],
+   "degrees": 48,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "cheese",
+   "whose": "york-isabel-raskelf",
+   "at": [
+    -246.239,
+    -346.526,
+    1.308
+   ],
+   "degrees": 48,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "ale-cup",
+   "whose": "york-emma-hessle",
+   "at": [
+    -241.115,
+    -356.353,
+    1.237
+   ],
+   "degrees": 228,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "torch",
+   "whose": "york-lucy-lockton",
+   "at": [
+    -251.538,
+    -354.137,
+    1.276
+   ],
+   "degrees": 48,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "linen-shirt",
+   "whose": "york-ralph-raskelf",
+   "at": [
+    -218.35,
+    -357.127,
+    1.236
+   ],
+   "degrees": 138,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "linen-shirt",
+   "whose": "york-katherine-forester",
+   "at": [
+    -216.158,
+    -354.696,
+    1.256
+   ],
+   "degrees": 138,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "torch",
+   "whose": "york-nicholas-selby",
+   "at": [
+    -213.889,
+    -352.063,
+    1.277
+   ],
+   "degrees": 138,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "ale-cup",
+   "whose": "york-katherine-wheldrake",
+   "at": [
+    -205.959,
+    -343.268,
+    1.349
+   ],
+   "degrees": 138,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "linen-shirt",
+   "whose": "york-roger-marsh",
+   "at": [
+    -241.854,
+    -334.446,
+    1.415
+   ],
+   "degrees": 318,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "cheese",
+   "whose": "york-beatrice-bower",
+   "at": [
+    -236.431,
+    -327.788,
+    1.473
+   ],
+   "degrees": 318,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "loaf",
+   "whose": "york-hugh-hessle",
+   "at": [
+    -53.896,
+    -80.497,
+    1.515
+   ],
+   "degrees": 121,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "linen-shirt",
+   "whose": "york-roger-newsham",
+   "at": [
+    -92.24,
+    -220.747,
+    2.412
+   ],
+   "degrees": 160,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "loaf",
+   "whose": "york-laurence-whixley",
+   "at": [
+    -141.09,
+    -251.187,
+    2.782
+   ],
+   "degrees": 223,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "loaf",
+   "whose": "york-thomas-strensall",
+   "at": [
+    -194.354,
+    -282.552,
+    2.209
+   ],
+   "degrees": 227,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "russet-hood",
+   "whose": "york-simon-barker",
+   "at": [
+    -59.238,
+    -77.88,
+    1.631
+   ],
+   "degrees": 298,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "linen-shirt",
+   "whose": "york-richard-whixley",
+   "at": [
+    -31.917,
+    -55.67,
+    1.329
+   ],
+   "degrees": 322,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "whetstone",
+   "whose": "york-william-clerk",
+   "at": [
+    -87.897,
+    -148.343,
+    2.14
+   ],
+   "degrees": 350,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "linen-shirt",
+   "whose": "york-nicholas-milner",
+   "at": [
+    -85.942,
+    -135.414,
+    2.122
+   ],
+   "degrees": 350,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "loaf",
+   "whose": "york-philip-skelton",
+   "at": [
+    -112.64,
+    -246.112,
+    2.679
+   ],
+   "degrees": 326,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "torch",
+   "whose": "york-william-oldstead",
+   "at": [
+    -34.605,
+    -69.569,
+    1.417
+   ],
+   "degrees": 221,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "loaf",
+   "whose": "york-richard-rudby",
+   "at": [
+    -73.341,
+    -104.152,
+    1.775
+   ],
+   "degrees": 168,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "loaf",
+   "whose": "york-henry-yafforth",
+   "at": [
+    -86.806,
+    -169.099,
+    2.195
+   ],
+   "degrees": 171,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "linen-shirt",
+   "whose": "york-gilbert-warter",
+   "at": [
+    -139.798,
+    -260.416,
+    2.772
+   ],
+   "degrees": 41,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "scabbard",
+   "whose": "york-geoffrey-osgodby",
+   "at": [
+    -154.416,
+    -244.411,
+    2.793
+   ],
+   "degrees": 43,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "whetstone",
+   "whose": "york-ralph-rudby",
+   "at": [
+    -205.143,
+    -272.538,
+    2.255
+   ],
+   "degrees": 227,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "linen-shirt",
+   "whose": "york-elena-warter",
+   "at": [
+    -189.026,
+    -287.509,
+    2.206
+   ],
+   "degrees": 227,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "torch",
+   "whose": "york-christiana-hessle",
+   "at": [
+    -181.957,
+    -293.847,
+    2.182
+   ],
+   "degrees": 317,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "loaf",
+   "whose": "york-alice-easby",
+   "at": [
+    -174.017,
+    -309.112,
+    2.032
+   ],
+   "degrees": 42,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "torch",
+   "whose": "york-geoffrey-milner",
+   "at": [
+    -274.398,
+    -349.551,
+    1.477
+   ],
+   "degrees": 60,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "torch",
+   "whose": "york-john-dalby",
+   "at": [
+    -225.522,
+    -299.289,
+    1.911
+   ],
+   "degrees": 108,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "grey-wool-hose",
+   "whose": "york-john-catton",
+   "at": [
+    -229.21,
+    -287.434,
+    2.006
+   ],
+   "degrees": 108,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "whetstone",
+   "whose": "york-nicholas-osgodby",
+   "at": [
+    -165.97,
+    -223.461,
+    2.762
+   ],
+   "degrees": 217,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "scabbard",
+   "whose": "york-robert-holtby",
+   "at": [
+    -327.32,
+    -88.206,
+    2.94
+   ],
+   "degrees": 231,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "russet-hood",
+   "whose": "york-alice-rudby",
+   "at": [
+    -258.552,
+    -152.739,
+    2.736
+   ],
+   "degrees": 136,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "whetstone",
+   "whose": "york-nicholas-warter",
+   "at": [
+    -315.46,
+    -207.242,
+    2.15
+   ],
+   "degrees": 133,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "torch",
+   "whose": "york-ralph-selby",
+   "at": [
+    -401.784,
+    -196.301,
+    1.61
+   ],
+   "degrees": 295,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "scabbard",
+   "whose": "york-elena-tollerton",
+   "at": [
+    -449.718,
+    -276.913,
+    -0.479
+   ],
+   "degrees": 54,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "whetstone",
+   "whose": "york-gilbert-stillington",
+   "at": [
+    -493.933,
+    65.403,
+    2.251
+   ],
+   "degrees": 230,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "scabbard",
+   "whose": "york-simon-warter",
+   "at": [
+    -386.343,
+    -275.503,
+    1.042
+   ],
+   "degrees": 317,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "linen-shirt",
+   "whose": "york-elena-plater",
+   "at": [
+    -367.433,
+    -401.709,
+    -0.799
+   ],
+   "degrees": 28,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "linen-shirt",
+   "whose": "york-adam-newsham",
+   "at": [
+    -53.724,
+    -436.805,
+    -0.854
+   ],
+   "degrees": 214,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "whetstone",
+   "whose": "york-lucy-wheldrake",
+   "at": [
+    -157.999,
+    -546.339,
+    -2.117
+   ],
+   "degrees": 295,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "scabbard",
+   "whose": "york-robert-wake",
+   "at": [
+    -95.617,
+    -690.801,
+    -2.89
+   ],
+   "degrees": 166,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "loaf",
+   "whose": "york-thomas-hessle",
+   "at": [
+    -253.831,
+    -452.958,
+    -0.438
+   ],
+   "degrees": 314,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "russet-hood",
+   "whose": "york-henry-naburn",
+   "at": [
+    -376.069,
+    -594.64,
+    -2.997
+   ],
+   "degrees": 283,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "torch",
+   "whose": "york-john-rudby",
+   "at": [
+    -110.98,
+    -469.917,
+    -0.841
+   ],
+   "degrees": 322,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "linen-shirt",
+   "whose": "york-stephen-barker",
+   "at": [
+    -101.326,
+    -459.198,
+    -0.715
+   ],
+   "degrees": 315,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "ale-cup",
+   "whose": "york-elena-wykeham",
+   "at": [
+    -87.952,
+    -445.912,
+    -0.608
+   ],
+   "degrees": 315,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "linen-shirt",
+   "whose": "york-richard-wistow",
+   "at": [
+    -97.913,
+    -468.034,
+    -0.885
+   ],
+   "degrees": 135,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "cheese",
+   "whose": "york-cecily-thirsk",
+   "at": [
+    -93.645,
+    -463.652,
+    -0.851
+   ],
+   "degrees": 135,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "loaf",
+   "whose": "york-roger-holtby",
+   "at": [
+    -84.519,
+    -454.588,
+    -0.784
+   ],
+   "degrees": 135,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "grey-wool-hose",
+   "whose": "york-adam-bilton",
+   "at": [
+    315.692,
+    -730.058,
+    -2.347
+   ],
+   "degrees": 61,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "whetstone",
+   "whose": "york-ralph-oldstead",
+   "at": [
+    54.739,
+    -573.601,
+    -4.221
+   ],
+   "degrees": 220,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "scabbard",
+   "whose": "york-joan-sandal",
+   "at": [
+    -576.553,
+    -592.276,
+    0.729
+   ],
+   "degrees": 261,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "linen-shirt",
+   "whose": "york-laurence-stillington",
+   "at": [
+    -796.979,
+    -739.007,
+    4.343
+   ],
+   "degrees": 319,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "loaf",
+   "whose": "york-gilbert-cundall",
+   "at": [
+    -747.631,
+    -698.972,
+    4.597
+   ],
+   "degrees": 139,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "grey-wool-hose",
+   "whose": "york-ralph-naburn",
+   "at": [
+    -380.341,
+    -728.017,
+    -4.319
+   ],
+   "degrees": 29,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "torch",
+   "whose": "york-simon-catton",
+   "at": [
+    -260.004,
+    -953.735,
+    -4.631
+   ],
+   "degrees": 285,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "torch",
+   "whose": "york-henry-thirsk",
+   "at": [
+    -511.306,
+    -691.128,
+    1.747
+   ],
+   "degrees": 220,
+   "basis": "C, where something has been sold on his board"
+  },
+  {
+   "kind": "whetstone",
+   "whose": "york-robert-fenton",
+   "at": [
+    -841.801,
+    -795.039,
+    4.253
+   ],
+   "degrees": 325,
+   "basis": "C, where something has been sold on his board"
+  }
+ ]
+}

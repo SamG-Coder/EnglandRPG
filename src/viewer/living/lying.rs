@@ -4,7 +4,7 @@
 use super::*;
 use crate::{
     footing::EYE,
-    parish::{Kind, Lying, Slot, Sort, Thing},
+    parish::{Kind, Lying, Moment, Slot, Sort, Thing},
     people::{Rigid, Walk, joint},
 };
 use glam::Vec2;
@@ -30,6 +30,8 @@ const REACH: f32 = 1.2;
 const STRAIGHT: f32 = 0.985;
 /// From farther away nobody sees what lies there.
 const SIGHT: f32 = 40.;
+/// Seconds of the village after which the sellers look at their boards again.
+const LOOKS: f64 = 60.;
 /// Things without a model of their own look like this.
 const BUNDLE: &str = "bundle";
 /// So deep it lies in the grass or in the dust.
@@ -60,6 +62,8 @@ pub(super) struct Things {
     /// How far his hand is from where it should be.
     missed: f32,
     aside: Vec3,
+    /// When the sellers have last put something on their boards.
+    set_out: Option<Moment>,
 }
 
 /// The same place is the same thing in the next picture.
@@ -104,6 +108,21 @@ impl Things {
 
     pub fn aside(&self) -> Vec3 {
         self.aside
+    }
+
+    /// The sellers put a ware on their boards and take it in again. He sees
+    /// nothing of it, and in a place that has only begun everything is there.
+    fn sets_out(&mut self, now: &mut Now) {
+        let last = self.set_out.map(|then| now.parish.now.since(then));
+        if last.is_some_and(|since| (0. ..LOOKS).contains(&since)) {
+            return;
+        }
+        self.set_out = Some(now.parish.now);
+        let begins = last.is_none() && !now.parish.has_set_out();
+        let dark = begins || now.passage.is_some_and(|it| it.dark() >= 1.);
+        let eye = now.view.eye;
+        now.parish
+            .sets_out(|at| dark || at.distance(eye) > SIGHT + REACH);
     }
 
     /// One picture of how he takes something up.
@@ -257,8 +276,11 @@ impl System for Things {
         };
         let way = |it: &Lying| Vec3::from(it.at) - now.view.eye;
         let straight = |it: &Lying| way(it).normalize_or_zero().dot(now.view.forward);
+        // Whoever wants to buy does not steal because he has not looked where.
+        let on_a_board = |it: &Lying| now.parish.is_set_out(it) && straight(it) <= STRAIGHT;
         let mut near: Vec<_> = (now.parish.lying.iter().enumerate())
             .filter(|(_, it)| (way(it) + EYE * Vec3::Z).length() < 2. * REACH)
+            .filter(|(_, it)| !on_a_board(it))
             .collect();
         // Of things that lie close together he means the one he looks at, and
         // with food in his hand he wants to eat unless he looks at something.
@@ -303,6 +325,7 @@ impl System for Things {
 
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
         (self.held, self.missed, self.aside) = (None, 0., Vec3::ZERO);
+        self.sets_out(now);
         if let (Some(walk), Some(frame)) = (self.walk.clone(), frames.first_mut()) {
             self.goes(now, frame);
             if let Some(job) = &self.job {

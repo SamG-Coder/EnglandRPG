@@ -100,6 +100,53 @@ fn an_officer_takes_money_for_a_blow_and_that_is_all() {
     println!("{said:?}");
 }
 
+/// Whoever sees him take something of his from a board asks for it. If he
+/// gives it back, that is all. If he keeps it, the owner catches up with an
+/// officer on his round, and that one comes and asks for it.
+#[test]
+fn whoever_steals_from_a_board_has_to_answer_for_it() {
+    for (hz, keeps) in [(30f32, false), (60., false), (30., true), (60., true)] {
+        let mut it = york(12., near());
+        let purse = crate::parish::money::Purse::of(200);
+        it.living.parish.man.purse.add(purse);
+        let had = it.living.parish.man.purse.sum();
+        it.draw(1. / hz);
+        let owner = it.living.cast[1].clone();
+        let loaf = crate::parish::Thing {
+            whose: Some(owner.clone()),
+            ..crate::parish::Thing::new("loaf")
+        };
+        let at = (it.at(0) + 0.6 * Vec2::X).extend(1.);
+        it.living.parish.lying.clear();
+        it.living.parish.lay(loaf, at.into(), 0.);
+        it.living.parish.take(0).unwrap();
+        it.view.forward = Vec3::X;
+        waits(&mut it, hz, |it| it.living.parish.asked.is_some());
+        let asked = it.living.parish.asked.clone().unwrap();
+        assert_eq!((&asked.who, asked.wants), (&owner, Wants::Back));
+        listen(&mut it, hz, 3.);
+        assert_eq!(it.living.hint(), "X   Give it back       N   Keep it");
+        assert!(it.press(if keeps { K::KeyN } else { K::KeyX }));
+        println!("{:?}", listen(&mut it, hz, 4.));
+        if keeps {
+            let officer = |it: &Stage| {
+                let asks = it.living.parish.asked.as_ref();
+                asks.is_some_and(|it| is_officer(&it.who))
+            };
+            waits(&mut it, hz, officer);
+            assert_eq!(it.living.parish.asked.as_ref().unwrap().wants, Wants::Back);
+            println!("{:?}", listen(&mut it, hz, 3.));
+            assert!(it.press(K::KeyX));
+            println!("{:?}", listen(&mut it, hz, 4.));
+        }
+        let parish = &it.living.parish;
+        assert!(parish.deeds.iter().all(|it| !it.is_open()));
+        assert!(parish.man.held.is_none() && parish.man.purse.sum() == had);
+        assert!(parish.bounty() == 0 && parish.cell.is_none());
+        assert!(foes(&it).is_empty());
+    }
+}
+
 /// One blow, and he lowers his fists. The other man would go on, and then he
 /// would have to defend himself while the officer waits for his answer.
 #[test]

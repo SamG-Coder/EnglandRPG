@@ -3,7 +3,8 @@
 //! he earns goes into it, and what comes back comes on a day and is paid for
 //! (`assets/life/stock.json`).
 use super::{
-    At, Basis, Date, Days, Debt, Kind, Kinds, Lying, Moment, Parish, Plant, Rounds, Sort, Thing,
+    At, Basis, Date, Days, Debt, Kind, Kinds, Lying, Moment, Parish, Place, Plant, Rounds, Sort,
+    Thing,
     debt::{HE, Terms},
     money::Purse,
     things::{heap, one_of},
@@ -220,9 +221,12 @@ struct Found {
 }
 
 impl Found {
+    fn is_there(&self, it: &Lying) -> bool {
+        it.thing.kind == self.kind && Vec3::from(it.at).distance(self.at.into()) < TABLE_WIDE
+    }
+
     fn lies(&self, all: &[Lying]) -> bool {
-        let near = |it: &Lying| Vec3::from(it.at).distance(self.at.into()) < TABLE_WIDE;
-        all.iter().any(|it| it.thing.kind == self.kind && near(it))
+        all.iter().any(|it| self.is_there(it))
     }
 }
 
@@ -270,6 +274,21 @@ pub(super) static MARKET: LazyLock<Market> = LazyLock::new(|| {
     let york: City = serde_json::from_str(text).expect("assets/life/york-stock.json");
     all.houses.extend(york.houses);
     all
+});
+
+/// What lies on the boards of York for everybody to see.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Boards {
+    #[serde(rename = "about")]
+    _about: String,
+    boards: Vec<Found>,
+}
+
+static BOARDS: LazyLock<Vec<Found>> = LazyLock::new(|| {
+    let text = include_str!("../../assets/life/york-boards.json");
+    let all: Boards = serde_json::from_str(text).expect("assets/life/york-boards.json");
+    all.boards
 });
 
 /// Where the chest stands in which he keeps his things.
@@ -755,6 +774,58 @@ impl Parish {
         }
     }
 
+    /// It lies on the board of him to whom it belongs.
+    pub fn is_set_out(&self, it: &Lying) -> bool {
+        let his = |on: &Found| on.whose == it.thing.whose && on.is_there(it);
+        self.place == Place::York && it.thing.whose.is_some() && BOARDS.iter().any(his)
+    }
+
+    /// Whether anything lies on the boards.
+    pub fn has_set_out(&self) -> bool {
+        self.lying.iter().any(|it| self.is_set_out(it))
+    }
+
+    /// Each seller of York has one of his wares on the board while he works
+    /// there, and takes it in when he goes home. The last one of a kind he
+    /// keeps behind it. This is done where nobody can see it, for the hands of
+    /// the sellers do not show it.
+    pub fn sets_out(&mut self, unseen: impl Fn(Vec3) -> bool) {
+        if self.place != Place::York {
+            return;
+        }
+        let (all, days) = (Rounds::at(Place::York), Days::around(self.now));
+        for it in BOARDS.iter().filter(|it| unseen(it.at.into())) {
+            let Some(who) = it.whose.as_ref() else {
+                continue;
+            };
+            let number = all.number(who).filter(|_| !self.is_dead(who));
+            let works = number.is_some_and(|n| all.works(&days, n, self.now));
+            if works == it.lies(&self.lying) {
+                continue;
+            }
+            if works {
+                let chest = self.chests.get_mut(who);
+                let ware = chest.and_then(|chest| {
+                    let more = |thing: &Thing| thing.kind == it.kind && thing.count > 1;
+                    let at = chest.things.iter().position(more)?;
+                    one_of(&mut chest.things, at)
+                });
+                if let Some(thing) = ware {
+                    let whose = Some(who.clone());
+                    self.lay(Thing { whose, ..thing }, it.at, it.degrees.to_radians());
+                }
+            } else {
+                let his = |on: &Lying| on.thing.whose.as_ref() == Some(who) && it.is_there(on);
+                let thing = (self.lying.iter().position(his)).and_then(|i| self.one_lying(i));
+                let chest = self.chests.get_mut(who);
+                if let Some((on, chest)) = thing.zip(chest) {
+                    let whose = None;
+                    heap(&mut chest.things, Thing { whose, ..on.thing });
+                }
+            }
+        }
+    }
+
     /// What lies in his chest at home.
     pub fn stored(&self) -> &[Thing] {
         self.chests.get(HE).map_or(&[], |chest| &chest.things)
@@ -906,8 +977,8 @@ impl Parish {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parish::{Act, DOUGH, Job, PEOPLE, REAPERS, Slot, words};
-    use std::collections::BTreeMap;
+    use crate::parish::{Act, DOUGH, Job, PEOPLE, REAPERS, Slot, What, words};
+    use std::collections::{BTreeMap, BTreeSet};
 
     fn parish(day: i64, hour: f64) -> (Parish, Kinds) {
         let kinds = Kinds::read().unwrap();
@@ -1425,6 +1496,111 @@ mod tests {
         let offers = smith.offers(&it, &kinds);
         assert_eq!((offers[0].price, offers[0].no), (Some(144), None));
         assert!(words::all("long for sale", "nicholas")[0].contains("three shillings"));
+    }
+
+    /// York on this day of September.
+    fn york(day: i64, hour: f64) -> Parish {
+        let (mut it, _) = parish(day, hour);
+        it.arrives(Place::York);
+        it
+    }
+
+    #[test]
+    fn every_board_of_york_has_a_seller_who_stands_behind_it() {
+        let all = Rounds::at(Place::York);
+        let kinds = Kinds::read().unwrap();
+        let day = Days::around(york(13, 10.).now);
+        let mut sellers = BTreeSet::new();
+        for it in BOARDS.iter() {
+            let who = it.whose.as_ref().unwrap();
+            assert!(sellers.insert(who), "{who} has two");
+            assert!(kinds.of(&Thing::new(&it.kind)).is_some(), "{}", it.kind);
+            let house = MARKET.houses.iter().find(|house| &house.who == who);
+            let has = |ware: &&Ware| ware.kind == it.kind && ware.count > 1;
+            assert!(house.unwrap().has.iter().any(|ware| has(&ware)), "{who}");
+            let number = all.number(who).unwrap();
+            let (at, does) = all.whereabouts(&day, number, york(13, 10.).now);
+            let far = at.distance(Vec3::from(it.at).truncate());
+            assert!(
+                does == Some(Act::Work) && far < 2.,
+                "{who}: {does:?} {far} m"
+            );
+        }
+        assert!(sellers.len() > 50);
+    }
+
+    #[test]
+    fn the_sellers_of_york_set_out_a_ware_and_take_it_in_at_night() {
+        let mut it = york(13, 10.);
+        let (chests, all) = (it.chests.clone(), it.things().count());
+        it.sets_out(|_| false);
+        assert!(it.lying.is_empty() && !it.has_set_out());
+        it.sets_out(|_| true);
+        let out = it.lying.len();
+        assert_eq!(out, BOARDS.len());
+        assert!(it.has_set_out() && it.lying.iter().all(|on| it.is_set_out(on)));
+        // Nothing has come out of nothing.
+        assert_eq!(it.things().count(), all + out);
+        for on in &it.lying {
+            let who = on.thing.whose.as_ref().unwrap();
+            let count = |all: &BTreeMap<String, Chest>| {
+                let same = |thing: &&Thing| thing.kind == on.thing.kind;
+                let things = all[who].things.iter().filter(same);
+                things.map(|thing| thing.count).sum::<u32>()
+            };
+            assert_eq!(count(&it.chests) + 1, count(&chests), "{who}");
+        }
+        let before = it.lying.clone();
+        it.sets_out(|_| true);
+        assert_eq!(it.lying, before);
+
+        // Nobody works any more, but he stands there and looks at one of them.
+        it.now = Moment::at(it.now.date(), 23.);
+        let seen = Vec3::from(before[0].at);
+        it.sets_out(|at| at != seen);
+        assert_eq!(it.lying, before[..1]);
+        it.sets_out(|_| true);
+        assert!(it.lying.is_empty());
+        assert_eq!(it.chests, chests);
+        // On the feast of the Cross and on Sunday the shops are shut.
+        for day in [14, 17] {
+            let mut it = york(day, 10.);
+            it.sets_out(|_| true);
+            assert!(it.lying.is_empty());
+        }
+    }
+
+    #[test]
+    fn what_he_takes_from_a_board_is_stolen_and_there_is_one_less() {
+        let mut it = york(13, 10.);
+        it.sets_out(|_| true);
+        let i = (it.lying.iter().position(|on| on.thing.kind == "loaf")).unwrap();
+        let (on, out) = (it.lying[i].clone(), it.lying.len());
+        let who = on.thing.whose.clone().unwrap();
+        it.take(i).unwrap();
+        assert_eq!(it.lying.len(), out - 1);
+        let deed = it.deeds.last().unwrap();
+        assert_eq!((deed.what, &deed.to), (What::Took, &Some(who.clone())));
+        // Another one comes, but not before his eyes.
+        let left = |it: &Parish| {
+            let loaves = it.chests[&who].things.iter().filter(|t| t.kind == "loaf");
+            loaves.map(|t| t.count).sum::<u32>()
+        };
+        let had = left(&it);
+        it.sets_out(|at| at != Vec3::from(on.at));
+        assert_eq!((it.lying.len(), left(&it)), (out - 1, had));
+        it.sets_out(|_| true);
+        assert_eq!((it.lying.len(), left(&it)), (out, had - 1));
+        // A loaf that he has bought and puts down there stays his.
+        let mut it = york(13, 23.);
+        it.lay(Thing::new("loaf"), on.at, 0.);
+        it.sets_out(|_| true);
+        assert_eq!(it.lying.len(), 1);
+        // In the village nobody has such a board.
+        let (mut it, _) = parish(14, 10.);
+        let before = it.lying.clone();
+        it.sets_out(|_| true);
+        assert!(it.lying == before && !it.has_set_out());
     }
 
     #[test]

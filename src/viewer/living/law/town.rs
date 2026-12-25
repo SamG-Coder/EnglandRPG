@@ -6,7 +6,7 @@
 use super::*;
 use crate::parish::{Act, Errand, HURRY, Place, is_officer, local};
 use hunt::CLOSES;
-use minds::{ARRIVED, GOES, LOOKS, NEXT, RUNS, STANDS, Sights, TALKS, at, go, up};
+use minds::{ARRIVED, GOES, LOOKS, NEXT, RUNS, STANDS, Sights, TALKS, at, brings, go, up};
 
 /// Who is so near to it runs away, in metres, but no more than so many at once,
 /// to a place so far from there, and stays away for so many seconds. C
@@ -170,7 +170,8 @@ impl Law {
             };
             let who = (deed.known.keys().filter(goes))
                 .min_by(|a, b| far(a, there, now).total_cmp(&far(b, there, now)));
-            all.extend(who.map(|who| (who.clone(), go(there, TALKS, RUNS.max(HURRY)))));
+            let tells = |who: &String| brings(now, who, &officer, RUNS.max(HURRY));
+            all.extend(who.map(tells).into_iter().flatten());
         }
         all
     }
