@@ -240,7 +240,7 @@ impl Probe {
         match self.part {
             Part::Waits if done == 1 => {
                 let goes_on = std::mem::take(&mut self.goes_on);
-                if !goes_on {
+                if !goes_on || self.dark == Some(Dark::Late) {
                     self.puts();
                 }
             }

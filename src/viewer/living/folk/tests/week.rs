@@ -67,6 +67,36 @@ fn everybody_in_york_can_walk_to_all_his_places() {
     walks_everywhere(&floor, rounds);
 }
 
+/// York can be fetched at any hour, and whoever lives there has to stand
+/// somewhere then.
+#[test]
+#[ignore = "requires a prepared York"]
+fn everybody_in_york_finds_room_at_every_hour() {
+    let name = env::var_os("ENGLANDRPG_YORK").expect("name the scene of York");
+    let scene = Scene::load(&PathBuf::from(name)).unwrap();
+    let rounds = Rounds::at(crate::parish::Place::York);
+    let floor = Footing::new(&scene).unwrap();
+    let mut none: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for quarter in 0..14 * 24 * 4 {
+        let now = on(4 + quarter / 96, (quarter % 96) as f64 / 4.);
+        let mut taken = vec![];
+        for (who, round) in rounds.rounds.iter().enumerate() {
+            let place = rounds.due(who, now, false).place;
+            let spot = rounds.spot(who, place)[0];
+            match room(&floor, spot, &taken) {
+                Some(at) => taken.push(at),
+                None => (none.entry(format!("{} at {} {spot}", round.who, rounds.places[place].id)))
+                    .or_default()
+                    .push(format!("{now:?}")),
+            }
+        }
+    }
+    for (who, times) in &none {
+        println!("{who}: {} times, first {}", times.len(), times[0]);
+    }
+    assert!(none.is_empty(), "{} find no room", none.len());
+}
+
 fn walks_everywhere(floor: &Footing, rounds: &Rounds) {
     let begun = Instant::now();
     let ways = Ways::new(floor, &rounds.lanes);
