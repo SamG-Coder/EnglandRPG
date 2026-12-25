@@ -131,14 +131,16 @@ def ground(york):
              patch((-279.5, 135.), (2.4, 5.), (1., 0.), .7, .3, 601)]
     at, along = drawn_up(river, bridge)
     spots.append(yards.cleared(at, (2.45, .62), along))
+    dug = []
     for k, name in enumerate((*CLOSED, 'Ale house', 'Franklin')):
         g = f[name]
         if name != 'Ale house':
             spots.append(patch(g.there([.6*(-1)**k, -.5*g.deep-1.5]), (2.8, 1.5), g.along, .85, .05*k, 611+10*k))
         at, half = GARDENS[name]
         spots.append(beds(g.there(at), half, g.along, 701+10*k))
+        dug.append(Frame(name, g.there(at), g.front, 2.*half[0], 2.*half[1]))
     out = yards.Land(york, f.values(), paths, spots, lambda land, x, y, look: pit(m, x, y, look))
-    out.place = f
+    out.place, out.dug = f, dug
     out.yards = [(m.there([1.0, -5.0]), m.along, (13.5, 10.)), ((-243., 118.), (0., 1.), (22., 11.))]
     return out
 
@@ -162,7 +164,8 @@ def pit(m, x, y, look):
         return
     u, v = m.own(x[on], y[on])
     z = look['z'][on]
-    within = (abs(u) < .5*m.long-.12) & (abs(v) < .5*m.deep-.12)
+    # It ends within the walls, so that no gap shows outside at their foot.
+    within = (abs(u) < .5*m.long-.24) & (abs(v) < .5*m.deep-.24)
     deep = smooth((v+.7)/.9)*smooth((2.3-u)/.8)
     z = np.where(within, m.z-.42-3.55*deep, z)
     # from the wall of the mill to the wall in the river, and below the sluice
@@ -479,18 +482,20 @@ def build(city):
 
 
 def cornered(city, g):
-    """Large stones, one on the other, at the corners of a house, where the small
+    """Larger stones, one on the other, at the corners of a house, where the small
     ones of its footing would not hold."""
-    rng, out = city.own('corner stones', *np.round(g.at, 1)), .13
+    rng, out = city.own('corner stones', *np.round(g.at, 1)), .075
     front = float(np.arctan2(g.along[1], g.along[0]))
     for x, y in ((-1., -1.), (1., -1.), (1., 1.), (-1., 1.)):
-        size = np.array([.28, .25, .235])*rng.uniform(.94, 1.08, 3)
-        # by turns along the one wall and along the other
-        long = np.array([x*y > 0., x*y < 0., x*y > 0.])
-        half = np.stack([np.where(long, 1., .72), np.where(long, .72, 1.)], 1)*size[:, None]
-        q = g.there(np.array([x, y])*(np.array([.5*g.long, .5*g.deep])+out-half))
-        turn = front+np.where(long, 0., .5*np.pi)+rng.normal(0., .06, 3)+np.pi*rng.integers(0, 2, 3)
-        boulders.lay(city, np.column_stack([q, g.z+np.array([.03, .20, .345])]), size, turn=turn, dry=True)
+        for k, z in enumerate((-.085, .062, .205, .335)):
+            # by turns along the one wall and along the other
+            long = (k % 2 == 0) == (x*y > 0.)
+            half = boulders.QUOIN[[0, 1] if long else [1, 0]]
+            q = g.there(np.array([x, y])*(np.array([.5*g.long, .5*g.deep])+out+rng.uniform(-.012, .012, 2)-half))
+            n = int(rng.integers(8))
+            turn = front+(0. if long else .5*np.pi)+rng.normal(0., .03)+np.pi*rng.integers(2)
+            city.prototype(f'Corner stone {n}', lambda n=n: boulders.quoin(city.own('quoin', n), n)).append(
+                [*q, g.z+z+rng.normal(0., .004), turn, 1., 0., 0.])
 
 
 def cottages(city, f):
@@ -754,6 +759,14 @@ def gardens(city, f):
     for k, name in enumerate(GARDENS):
         g, (at, half) = f[name], GARDENS[name]
         fenced(city, g, at, (half[0]+.55, half[1]+.6), rng, k % 2)
+        # what the spade has turned up lies about on it
+        n = int(34*half[0]*half[1])
+        p = g.there(np.array(at)+rng.uniform(-1., 1., (n, 2))*(np.array(half)-.12))
+        size = np.exp(rng.normal(-.45, .42, n))
+        for q, h, s in zip(p, city.land.height(*p.T), np.minimum(size, 1.6)):
+            v = int(rng.integers(5))
+            city.prototype(f'Clod {v}', lambda v=v: boulders.clod(city.own('clod', v), v)).append(
+                [*q, h+.012*s, rng.uniform(0., 6.28), s, *rng.normal(0., .25, 2)])
         rows = 4
         for i in range(rows):
             kind = str(rng.choice(['Kale', 'Kale', 'Leeks', 'bare'] if i else ['Leeks', 'Kale']))

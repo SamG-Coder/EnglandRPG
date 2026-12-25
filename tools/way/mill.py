@@ -42,7 +42,7 @@ DOOR, LIGHT, END_LIGHT = (-2.75, -1.65), (1.75, 2.55), (-.45, .45)
 # the wall that holds the bank above the mill: from where to where away from the
 # mill, and then along it with the height of its head
 BANK = .5*DEEP-.36, .5*DEEP+.04
-BANKED = (4.30, 6.05, -1.12), (6.05, 8.30, -1.66)
+BANKED = (4.20, 6.05, -1.12), (6.05, 8.30, -1.66)
 PIT_LIGHT = 1.30, 1.86, -1.42, -.70      # from where to where along the end wall, and up
 HATCH = (-1.55, -.42), (1.42, 2.66)       # the hole in the floor beside the stones
 
@@ -253,13 +253,15 @@ def shell(rng, low):
             stone.pierced(m, np.append(a, 0.)+unit(d)*l, d, out, r-l, .30, rng, holes, start=start, **cut)
         # its inner face, which one sees through the hatch
         i = np.append(a, 0.)-out*.36
-        q = np.array([i+UP*start, i+d+UP*start, i+d+UP*.0, i+UP*.0])
+        e, end = unit(d), np.hypot(*(b-a))
+        # as far as the walls beside it, else its edges come out through them
+        q = np.array([i+e*.3+UP*start, i+e*(end-.3)+UP*start, i+e*(end-.3), i+e*.3])
         if not holes:
             kit.flat(m, q[::-1], ROCK*.55, 'limestone', .95)
         else:
-            o, e = holes[0], unit(d)
+            o = holes[0]
             l, r = o.at-o.half, o.at+o.half
-            for s0, s1, z0, z1 in ((0., l, start, 0.), (r, spans[0][1], start, 0.), (l, r, start, o.sill), (l, r, o.spring, 0.)):
+            for s0, s1, z0, z1 in ((.3, l, start, 0.), (r, end-.3, start, 0.), (l, r, start, o.sill), (l, r, o.spring, 0.)):
                 kit.flat(m, np.array([i+e*s0+UP*z0, i+e*s1+UP*z0, i+e*s1+UP*z1, i+e*s0+UP*z1])[::-1], ROCK*.55, 'limestone', .95)
         top = np.append(a, .30)
         for l, r in spans:

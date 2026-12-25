@@ -37,6 +37,20 @@ def ball(times):
     return v, f
 
 
+def skin(v, f, rng, scale=1.4):
+    """Corners, normals, places on the map and triangles of a lump. The grain is
+    laid on each side from where that side looks, so that it is drawn out nowhere."""
+    face = np.cross(v[f[:, 1]]-v[f[:, 0]], v[f[:, 2]]-v[f[:, 0]])
+    n = np.zeros_like(v)
+    for j in range(3):
+        np.add.at(n, f[:, j], face)
+    axis = np.abs(face).argmax(1)
+    key, f = np.unique((f*3+axis[:, None]).ravel(), return_inverse=True)
+    v, n, axis = v[key//3], unit(n)[key//3], key % 3
+    uv = np.take_along_axis(v, np.array([[1, 2], [0, 2], [0, 1]])[axis], 1)*scale+rng.uniform(0., 3., 2)
+    return v, n, uv, f.reshape(-1, 3)
+
+
 def boulder(rng, k):
     """One stone. The ice has ground flat sides on it and the river has rounded
     their edges. Some have moss on top, and all are darker below."""
@@ -50,17 +64,7 @@ def boulder(rng, k):
     seed = 700+10*k
     v = v+d*(.10*(noise(v, .45, seed)-.5)+.035*(noise(v, .16, seed+1)-.5))[:, None]
     v = v*SIZE/np.abs(v[:, 0]).max()
-    face = np.cross(v[f[:, 1]]-v[f[:, 0]], v[f[:, 2]]-v[f[:, 0]])
-    n = np.zeros_like(v)
-    for j in range(3):
-        np.add.at(n, f[:, j], face)
-    n = unit(n)
-    # The grain is laid on each side from where that side looks, so that it is
-    # drawn out nowhere.
-    axis = np.abs(face).argmax(1)
-    key, f = np.unique((f*3+axis[:, None]).ravel(), return_inverse=True)
-    v, n, axis = v[key//3], n[key//3], key % 3
-    uv = np.take_along_axis(v, np.array([[1, 2], [0, 2], [0, 1]])[axis], 1)*1.4+rng.uniform(0., 3., 2)
+    v, n, uv, f = skin(v, f, rng)
     tone = KINDS[rng.choice(4, p=[.42, .24, .24, .10])]*np.exp(rng.normal(0., .12))
     tone = tone*np.exp(.55*(noise(v, .12, seed+2)-.5)+.45*(noise(v, .028, seed+3)-.5))[:, None]
     high = (v[:, 2]-v[:, 2].min())/np.ptp(v[:, 2])
@@ -70,7 +74,41 @@ def boulder(rng, k):
         much = smooth((n[:, 2]-.30+.9*(noise(v, .07, seed+4)-.5)+.5*(noise(v, .022, seed+7)-.5))/.6)*smooth((noise(v, .15, seed+5)-.25)/.4)
         tone = tone*(1.-.85*much[:, None])+MOSS*np.exp(.8*(noise(v, .02, seed+6)-.5))[:, None]*.85*much[:, None]
     m = Mesh()
-    m.add(v, n, uv, tone, 'limestone', f.reshape(-1, 3), .80)
+    m.add(v, n, uv, tone, 'limestone', f, .80)
+    return m
+
+
+# half the length, depth and height of a stone at the corner of a footing
+QUOIN = np.array([.165, .118, .078])
+
+
+def quoin(rng, k):
+    """A larger piece of chalk, roughly squared, for the corner of a footing."""
+    d, f = ball(4)
+    # six sides, none quite square to the next, and edges struck off
+    square = np.concatenate([np.eye(3), -np.eye(3)])
+    sides = unit(np.concatenate([square+rng.normal(0., .10, (6, 3)), rng.normal(0., 1., (7, 3))]))
+    far = np.concatenate([rng.uniform(.93, 1.03, 6), rng.uniform(1.10, 1.36, 7)])
+    sharp = rng.uniform(9., 14.)
+    v = d*(((np.clip(d@sides.T, 1e-6, None)/far)**sharp).sum(1)**(-1./sharp))[:, None]*QUOIN
+    seed = 1200+10*k
+    v = v+unit(d/QUOIN)*(.016*(noise(v, .13, seed)-.5)+.011*(noise(v, .05, seed+1)-.5)+.006*(noise(v, .02, seed+2)-.5))[:, None]
+    v, n, uv, f = skin(v, f, rng, 1.)
+    tone = np.array([.290, .262, .210])*np.exp(rng.normal(0., .10)+.35*(noise(v, .10, seed+3)-.5)+.40*(noise(v, .03, seed+4)-.5))[:, None]
+    # dirt that the rain has thrown up from the ground
+    tone = tone*(.74+.26*smooth((v[:, 2]/QUOIN[2]+.7+.8*(noise(v, .06, seed+5)-.5))/.9))[:, None]
+    m = Mesh()
+    m.add(v, n, uv, tone, 'chalk', f, .80)
+    return m
+
+
+def clod(rng, k):
+    """A lump of dug earth, as the spade leaves it."""
+    d, f = ball(2)
+    v = d*np.array([1., rng.uniform(.65, .95), rng.uniform(.5, .75)])*(1.+.8*(noise(d, .8, 1300+k)-.5)+.5*(noise(d, .35, 1310+k)-.5))[:, None]*.05
+    v, n, uv, f = skin(v, f, rng)
+    m = Mesh()
+    m.add(v, n, uv, np.array([.120, .090, .062])*np.exp(.7*(noise(v, .03, 1320+k)-.5))[:, None], 'earth', f, .95)
     return m
 
 
