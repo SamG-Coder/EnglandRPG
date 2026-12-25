@@ -103,16 +103,26 @@ impl Objects {
         Some(0.5 * copy.rest(upright).1.truncate())
     }
 
+    /// The two corners of the box round one of these.
+    pub fn size(&self, name: &str) -> Option<[Vec3; 2]> {
+        self.model(name).map(|copy| [copy.low, copy.high])
+    }
+
     /// Lays one of these down there on its broadest side, or stands it up.
     pub fn lay(&mut self, name: &str, holder: Holder, spot: Spot, upright: bool) -> bool {
-        let Some(copy) = self.model(name) else {
-            return false;
-        };
+        (self.laid(name, spot, upright)).is_some_and(|at| self.put(name, holder, at))
+    }
+
+    /// Where it is then.
+    pub fn laid(&self, name: &str, spot: Spot, upright: bool) -> Option<Mat4> {
+        let copy = self.model(name)?;
         let (rest, size) = copy.rest(upright);
         let base = rest * (0.5 * (copy.low + copy.high)) - 0.5 * size.z * Vec3::Z;
         let turn = Quat::from_rotation_arc(Vec3::Z, spot.up) * Quat::from_rotation_z(spot.turn);
-        let pose = Mat4::from_rotation_translation(turn * rest, spot.at - turn * base);
-        self.put(name, holder, pose)
+        Some(Mat4::from_rotation_translation(
+            turn * rest,
+            spot.at - turn * base,
+        ))
     }
 
     /// Shows one of these there. The same holder gets the same copy as in the
@@ -129,6 +139,23 @@ impl Objects {
         let copy = &mut self.0[i];
         (copy.holder, copy.at) = (Some(holder), Some(at));
         true
+    }
+
+    /// Where the first one is that anybody shows in this picture.
+    #[cfg(test)]
+    pub fn anywhere(&self, name: &str) -> Option<Vec3> {
+        let mut all = self.0.iter().filter(|copy| copy.name == name);
+        all.find_map(|copy| copy.at.map(|at| at.w_axis.truncate()))
+    }
+
+    /// What one holder had in the last picture another one has from now on.
+    pub fn passes(&mut self, name: &str, from: Holder, to: Holder) {
+        let has = |it: &Copy, who| it.name == name && it.holder == Some(who);
+        if !self.0.iter().any(|it| has(it, to))
+            && let Some(copy) = self.0.iter_mut().find(|it| has(it, from))
+        {
+            copy.holder = Some(to);
+        }
     }
 
     fn held(&mut self, name: &str, holder: Holder) -> Option<&mut Copy> {

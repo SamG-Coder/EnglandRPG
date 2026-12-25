@@ -18,6 +18,9 @@
 //! CLOTH_ONLY=body,shirt counts just these layers, which is much quicker.
 //! CLOTH_EVERY takes one frame in so many.
 //! CLOTH_SWINGS lets him strike twice with a sword instead of walking.
+//! CLOTH_NODES writes what each node of a garment is to that folder.
+//! CLOTH_STOOPS lets him take something from the ground and stand up again, and
+//! trace_outfit says how far each hem has crept up over his hips by then.
 //!
 //! trace_outfit follows the solver without any mesh. CLOTH_HOLD keeps the man
 //! still from that frame on. CLOTH_STAND lets him stand for so many seconds as
@@ -29,7 +32,7 @@ mod armpit;
 use super::*;
 use crate::people::{
     Frame, JOINTS, Locomotion, Rigid, Walk,
-    skeleton::{ARM, FOREARM, HAND, finger, limb},
+    skeleton::{ARM, FOREARM, HAND, PELVIS, finger, limb},
     under, weights,
 };
 use anyhow::{Context, Result, ensure};
@@ -778,6 +781,10 @@ fn frames(fit: &Fitting) -> Result<Vec<Frame>> {
     if std::env::var_os("CLOTH_SWINGS").is_some() {
         return Ok(swings(&his_walk(Path::new(&std::env::var("CLOTH_FIT")?))?));
     }
+    if std::env::var_os("CLOTH_STOOPS").is_some() {
+        let walk = his_walk(Path::new(&std::env::var("CLOTH_FIT")?))?;
+        return Ok(stoops(&walk));
+    }
     let Ok(path) = std::env::var("CLOTH_POSES") else {
         // He has everything on, so his arms make room for the thickest piece.
         let own = fit.motion.spread();
@@ -834,6 +841,34 @@ fn frames(fit: &Fitting) -> Result<Vec<Frame>> {
 fn swings(walk: &Arc<Walk>) -> Vec<Frame> {
     let all = crate::combat::tests::record::two_swings(walk);
     all.into_iter().step_by(2).collect()
+}
+
+/// He takes something from the ground before him: down in 0.85 seconds, one
+/// second there, and up again. Then he stands for a second.
+pub(super) fn stoops(walk: &Walk) -> Vec<Frame> {
+    use crate::people::work::{DEEPEST, Grip, Hand, Trunk, part};
+    let mut actor = Locomotion::new(Vec3::ZERO, 0.);
+    (0..60 * 4)
+        .map(|i| {
+            let t = i as f32 / 60.;
+            let mut frame = actor.step(walk, Vec3::ZERO, 1. / 60., |_| 0.).frame;
+            let turned = frame.facing.unwrap_or(Quat::IDENTITY);
+            let hand = Hand {
+                at: frame.root + turned * Vec3::new(-0.12, -0.48, 0.06),
+                along: turned * Vec3::NEG_X,
+                palm: Vec3::NEG_Z,
+                elbow: Vec3::new(-0.6, 0.6, 0.),
+                grip: Grip::Full,
+                share: part(0., 0.85, t) * (1. - part(1.85, 2.85, t)),
+            };
+            let trunk = Trunk {
+                most: DEEPEST,
+                ..Trunk::default()
+            };
+            walk.work(&mut frame, trunk, [Some(hand), None]);
+            frame
+        })
+        .collect()
 }
 
 fn his_walk(fitting: &Path) -> Result<Arc<Walk>> {
@@ -1304,11 +1339,21 @@ fn trace_outfit() -> Result<()> {
     }
     let mut all = vec![];
     let mut cuffs = [vec![], vec![]];
+    let mut hems = vec![];
     for item in &fit.items {
         if let Some(f) = item.fabric {
             let name = root.join(format!("{}.cloth", item.asset));
             let p = Pattern::load(&name, f, item.vertices, &mut budget)?;
             if let Some(hang) = &p.hang {
+                let skirt = |k: &usize| hang.threads[*k].kind as u32 == 1;
+                let z = |k: usize| p.nodes[k].point.z;
+                let low = (0..p.nodes.len()).filter(skirt).map(z);
+                let low = low.fold(f32::INFINITY, f32::min);
+                let hem = (0..p.nodes.len()).filter(skirt);
+                hems.push((
+                    item.asset.clone(),
+                    hem.filter(|&k| z(k) < low + 0.03).collect::<Vec<_>>(),
+                ));
                 for (left, cuff) in cuffs.iter_mut().enumerate() {
                     let sleeve = |&k: &usize| {
                         hang.threads[k].sleeve == 1 && (p.nodes[k].point.x > 0.) == (left == 1)
@@ -1320,6 +1365,24 @@ fn trace_outfit() -> Result<()> {
                         .filter(sleeve)
                         .filter(|&k| z(k) < end)
                         .collect();
+                }
+                if let Ok(folder) = std::env::var("CLOTH_NODES") {
+                    let rows = p.nodes.iter().zip(&hang.threads).map(|(n, t)| {
+                        let [x, y, z] = n.point.to_array();
+                        [
+                            x,
+                            y,
+                            z,
+                            t.kind,
+                            t.sleeve as f32,
+                            n.travel,
+                            n.clearance,
+                            t.near as f32,
+                        ]
+                    });
+                    let rows: Vec<[f32; 8]> = rows.collect();
+                    let to = Path::new(&folder).join(format!("{}.nodes", item.asset));
+                    std::fs::write(to, bytemuck::cast_slice(&rows))?;
                 }
                 sim.add(&p, Region::Lower, &mut vec![]);
                 all.extend(threads(&p, 0));
@@ -1363,6 +1426,21 @@ fn trace_outfit() -> Result<()> {
             if let Some(to) = &mut body {
                 to.write_all(bytemuck::cast_slice(&sim.places(frame.root)))?;
             }
+        }
+        if std::env::var_os("CLOTH_STOOPS").is_some() && n % 12 == 0 {
+            let up = frame.joints[PELVIS].rotation * Vec3::Z;
+            let up = frame.facing.unwrap_or(Quat::IDENTITY) * up;
+            let mut line = format!("{:.1} s:", n as f32 / 60.);
+            for ((name, hem), nodes) in hems.iter().zip(&hung).filter(|h| !h.0.1.is_empty()) {
+                let climbs = hem.iter().map(|&k| {
+                    let [at, goal] = [0, 5].map(|i| Vec3::from_slice(&nodes[k][i..]));
+                    100. * (at - goal).dot(up)
+                });
+                let mean = climbs.clone().sum::<f32>() / hem.len() as f32;
+                let most = climbs.fold(f32::NEG_INFINITY, f32::max);
+                line += &format!(" {name} {mean:.0} cm, at most {most:.0};");
+            }
+            println!("{line}");
         }
         let nodes = &hung[0];
         if n % 4 == 0 {

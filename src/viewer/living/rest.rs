@@ -235,11 +235,13 @@ fn beside(seat: &Seat, floor: &Footing) -> Rigid {
 impl Rest {
     pub fn settle(&mut self, scene: &Scene) {
         self.walk = scene.actors.first().map(|a| a.walk.clone());
-        let place = scene.site.as_ref();
-        self.seats = match place {
-            Some(site) if site.place != Place::Wharram => site.seats.clone().into(),
-            _ => seats().into(),
+        let (home, own) = match &scene.site {
+            Some(site) => (site.place == Place::Wharram, &site.seats[..]),
+            None => (true, &[][..]),
         };
+        // The village has a list, and rooms that were added bring theirs.
+        let old = if home { seats() } else { &[] };
+        self.seats = [old, own].concat().into();
     }
 
     pub fn way(&self) -> Option<Way> {

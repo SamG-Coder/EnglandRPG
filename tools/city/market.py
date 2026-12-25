@@ -21,59 +21,6 @@ def stall(goods, rng):
     return mesh
 
 
-def counter(mesh, at, along, l, r, deep, rng):
-    """What lies on the board of a shop. at gives the point of the board so
-    far along the front and so far out over the street."""
-    goods = str(rng.choice(['pots', 'loaves', 'cloth', 'candles', 'bowls', 'little'], p=[.26, .2, .2, .12, .14, .08]))
-    x = l
-    if goods == 'pots' or goods == 'little':
-        while x < r-.08 and (goods == 'pots' or x < l+.5):
-            size = rng.uniform(.05, .095)
-            x += size
-            if rng.random() < .85:
-                street.pot(mesh, at(x, rng.uniform(size, deep-size)), size, rng)
-            x += size+rng.uniform(.01, .09)
-    elif goods == 'loaves':
-        brown = rng.random() < .5
-        size, tone = (.098, [.215, .115, .048]) if brown else (.066, [.36, .22, .10])
-        while x < r-2*size:
-            for d in np.arange(size+.03, deep-size, 2.1*size):
-                if rng.random() < .82:
-                    loaf(mesh, at(x+size, d+rng.normal(0., .008)), rng, size, tone)
-            x += 2.12*size
-    elif goods == 'cloth':
-        turn = np.stack([along, np.cross(UP, along), UP], 1)
-        while x < r-.34:
-            z = .003
-            for _ in range(int(rng.integers(1, 4))):
-                high = rng.uniform(.05, .08)
-                piece = kit.Mesh()
-                folded(piece, np.zeros(3), rng.uniform(.27, .32), min(.38, deep-.08), high,
-                       DYES[rng.integers(len(DYES))], rng)
-                v, f = piece.arrays()
-                v[:, :3] = v[:, :3]@turn.T+at(x+.17, .5*deep)+UP*z
-                v[:, 3:6] = v[:, 3:6]@turn.T
-                mesh.parts.append(v), mesh.faces.append(f+mesh.count)
-                mesh.count += len(v)
-                z += high+.004
-            x += .37
-    elif goods == 'candles':
-        tallow = [.66, .58, .42]
-        while x < r-.3:
-            for k in range(11):
-                a = at(x+.022*(k % 6), .10)+UP*(.011+.019*(k//6))
-                b = at(x+.022*(k % 6), .10+rng.uniform(.25, .27))+UP*(.011+.019*(k//6))
-                kit.rods(mesh, [a], [b], .0095, kit.paint(tallow, rng, 1, .06, .02), 'plain', 9, .4)
-            x += rng.uniform(.2, .34)
-    else:
-        while x < r-.13:
-            size = rng.uniform(.085, .12)
-            for k in range(int(rng.integers(1, 6))):
-                bowl(mesh, at(x+size, .5*deep)+UP*k*size*.2, rng, size)
-            x += 2*size+rng.uniform(.03, .12)
-
-
-# bleached linen, raw hemp, sacking, old sailcloth and cloth steeped in bark
 CLOTHS = np.array([[.50, .45, .34], [.35, .28, .17], [.27, .215, .13], [.36, .335, .28], [.27, .155, .085]])
 
 
@@ -383,8 +330,13 @@ def ale(mesh, rng):
 def bowl(mesh, at, rng, size, tall=.62):
     line = np.array([(.42, 0.), (.50, .02), (.80, .34), (.97, .72), (1., .96), (.96, 1.), (.90, .94), (.72, .42),
                      (.40, .14), (0., .10)])*[1., tall]
-    kit.turned(mesh, at, line*size, kit.paint(OAK*[1.5, 1.35, 1.1], rng, 1, .16, .03)[0], 'timber', 20, .7,
+    one = kit.Mesh()
+    kit.turned(one, at, line*size, kit.paint(OAK*[1.5, 1.35, 1.1], rng, 1, .16, .03)[0], 'timber', 20, .7,
                rng.uniform(0., 6.), soft=True, wobble=.015)
+    # it is cut across the tree, so the grain lies flat in its sides
+    v, _ = one.arrays()
+    v[:, 10:12] = v[:, [11, 10]]
+    mesh.join(one)
 
 
 def pots(mesh, rng):
@@ -438,8 +390,8 @@ def meat(mesh, rng):
 def flesh(mesh, q, normal, mark, red, fat, rng, uv, closed=False):
     """A skin of meat over a grid of points. mark is one where it is red."""
     n, m = mark.shape
-    mark = np.clip(mark+rng.normal(0., .05, mark.shape), 0., 1.)[..., None]
-    tone = (red*mark+fat*(1.-mark))*np.exp(rng.normal(0., .06, (n, m)))[..., None]
+    mark = np.clip(mark+rng.normal(0., .02, mark.shape), 0., 1.)[..., None]
+    tone = (red*mark+fat*(1.-mark))*np.exp(rng.normal(0., .02, (n, m)))[..., None]
     i, j = np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij')
     w = (i*m+j).ravel()
     mesh.add(q, normal, uv, tone, 'plain',
@@ -513,6 +465,7 @@ def joint(mesh, at, r, rng, red, fat):
     m = 26
     a = np.linspace(0., 2*np.pi, m)
     turn = rng.uniform(0., 6., 3)
+    red = red*rng.uniform(.8, 1.15)
     shape = 1.+.17*np.cos(a-turn[0])+.10*np.cos(2.*a-turn[1])+.05*np.cos(3.*a-turn[2])
     out = np.array([.86, 1., 1.03, 1., .95, .90, .86, .55, .25, .02])[:, None]*r*shape
     up = np.array([0., .10, .32, .56, .70, .76, .775, .785, .79, .79])[:, None]*r*(1.+.16*np.cos(a-turn[1]))
@@ -520,9 +473,10 @@ def joint(mesh, at, r, rng, red, fat):
     normal = unit(np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0)))
     normal *= np.sign((normal*(q-at-UP*.3*r)).sum(-1).mean())
     look = q.reshape(-1, 3)
-    grain = noise(look, .035, 94).reshape(q.shape[:2])
-    mark = np.repeat(np.array([.6, .3, .15, .1, .05, .1, .95, 1., 1., 1.])[:, None], m, 1)
-    mark = np.where(mark > .8, 1.-.75*smooth((grain-.60)/.08), smooth((grain-.55+mark*.4)/.2))
+    shift = rng.uniform(0., 9., 3)
+    grain = .6*noise(look+shift, .030, 94).reshape(q.shape[:2])+.4*noise(look+shift, .012, 95).reshape(q.shape[:2])
+    mark = np.repeat(np.array([.42, .34, .30, .28, .22, .15, .95, 1., 1., 1.])[:, None], m, 1)
+    mark = np.where(mark > .8, 1.-.75*smooth((grain-.60)/.08), mark*2.4*smooth((grain-.30)/.40))
     flesh(mesh, q, normal, mark, red, fat, rng, np.stack([a*r+0.*out, up], -1))
     bone = at+np.array([.25*r*np.cos(turn[0]), .2*r*np.sin(turn[0]), .755*r])
     kit.turned(mesh, bone, [(.19*r, 0.), (.17*r, .05*r), (.10*r, .055*r), (0., .045*r)], [.58, .51, .40], 'plain', 12,
