@@ -118,6 +118,8 @@ Faces that were set by hand, or stretched by their height, looked damaged. So no
 
 The heads measure 101 to 117 mm from chin to the root of the nose, 129 to 141 mm over the cheekbones and 48 to 55 mm over the mouth. The mean face of a woman is no measured one. *Estimate*: how far its brows and jaw go. Women of one body share their skin and their hair, so they should not stand beside each other.
 
+A light woman without a cloth over her hair has 3,600 strands on her head and 340 that go on to the end of her plaits. So few cannot cover the scalp, so it has the colour of her hair.
+
 ### What they wear on their heads
 
 - **E** Linen strips went round the crown and from the crown below the chin, and a veil of linen, silk or fine wool was pinned to them. The Luttrell Psalter shows wimples on women of all ranks ([Cadw, Hats, p. 5](https://cadw.gov.wales/sites/default/files/2019-05/Hats.pdf#page=5)).
