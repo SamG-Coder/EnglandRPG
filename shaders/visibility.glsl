@@ -175,7 +175,8 @@ vec3 pondNormal(Hit h,Vertex a,Vertex b,Vertex c,vec3 n,vec3 ng,vec3 d) {
     vec2 phase=vec2(dot(p,dx),dot(p,dy))-vec2(.36,.27)*t;
     vec2 q=p+.11*sin(phase);
     vec2 steep=vec2(0.);
-    float flow=dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
+    // The roughness that no water has says how fast it runs, 1 for 2.5 m/s.
+    float flow=2.5*dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
     if(flow>0.) {
         vec2 u=b.tex.xy-a.tex.xy,v=c.tex.xy-a.tex.xy;
         vec2 along=((b.p.xy-a.p.xy)*v.y-(c.p.xy-a.p.xy)*u.y)*sign(u.x*v.y-v.x*u.y);

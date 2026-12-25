@@ -832,7 +832,8 @@ impl Scene {
                     && (0.0..=1.0).contains(&v.position.w)
                     && if glass {
                         (1.0..=3.0).contains(&v.uv.w)
-                            && v.position.w == 0.
+                            // Water says there how fast it runs, and how deep.
+                            && (mapped_interface || v.position.w == 0.)
                             && (mapped_interface || v.normal.w == 0.)
                             && v.color.w == 0.
                     } else {
@@ -1025,6 +1026,12 @@ mod tests {
         s.vertices[id].normal.w = 1.01;
         assert!(s.validate().is_err());
         s.vertices[id].normal.w = 0.;
+        // Nor may anything but water run.
+        s.vertices[id].position.w = 0.3;
+        s.validate().unwrap();
+        s.vertices[id].position.w = 1.01;
+        assert!(s.validate().is_err());
+        s.vertices[id].position.w = 0.;
         s.vertices[id].color.x = -0.01;
         assert!(s.validate().is_err());
         s.vertices[id].color.x = 1.;

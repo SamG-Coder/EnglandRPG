@@ -105,7 +105,7 @@ def lend(city, land, name, sheets, shift=(0., 0., 0.)):
         if flow:
             # Where it runs the chart lies along it, and the roughness that no
             # water has says how fast: see flowSlopes in visibility.glsl.
-            v[:, 3], v[:, 12:14] = flow[0], np.stack(flow[1], 1)/2.14
+            v[:, 3], v[:, 12:14] = np.clip(flow[0]/2.5, 0., 1.), np.stack(flow[1], 1)/2.14
             across = int(f[0][1]-f[0][0])
             p = np.column_stack([at, z]).reshape(-1, across, 3)
             n = np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1)).reshape(-1, 3)
