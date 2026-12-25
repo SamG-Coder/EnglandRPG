@@ -71,14 +71,97 @@ def haunch(rng):
     return single(market.leg, rng.uniform(.50, .62), rng.uniform(.095, .12), rng, RED, FAT)
 
 
-def joint(rng):
-    return single(market.joint, rng.uniform(.075, .105), rng, RED, FAT)
+def joint(rng, r=.09):
+    """A round of the leg or the loin with its bone, long or short in shape."""
+    mesh = single(market.joint, r*rng.uniform(.92, 1.08), rng, RED, FAT)
+    v, _ = mesh.arrays()
+    long = rng.uniform(.82, 1.32), rng.uniform(.85, 1.1), rng.uniform(.62, 1.15)
+    v[:, :3] *= long
+    v[:, 3:6] = unit(v[:, 3:6]/long)
+    return mesh
 
 
-def shank(rng):
+def grid(mesh, q, tone, rough=.5, kind='plain'):
+    """A skin over a grid of points, seen from outside."""
+    normal = unit(np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0)))
+    middle = q.reshape(-1, 3).mean(0)
+    normal *= np.sign((normal*(q-middle)).sum(-1).mean())
+    mesh.add(q, normal, q[..., :2], tone, kind, made.grid(*q.shape[:2]), rough)
+
+
+def marbled(q, lean, rng, size=.030):
+    """Colours of meat: lean says how red it is at each point."""
+    p = q.reshape(-1, 3)+rng.uniform(0., 9., 3)
+    grain = (.6*noise(p, size, 61)+.4*noise(p, .4*size, 62)).reshape(q.shape[:-1])
+    m = np.clip(lean*(.35+1.3*grain), 0., 1.)[..., None]
+    return RED*rng.uniform(.8, 1.15)*m+FAT*rng.uniform(.9, 1.02)*(1.-m)
+
+
+def shoulder(rng):
+    """A shoulder of mutton: thick at the cut, thin at the knuckle, the bone out of
+    both ends."""
+    mesh = Mesh()
+    a, t = np.meshgrid(np.linspace(0., 2*np.pi, 37), np.linspace(0., 1., 27), indexing='ij')
+    long, w = rng.uniform(.25, .33), rng.uniform(0., 6., 4)
+    wide = np.interp(t, [0., .02, .18, .42, .70, .90, 1.], [0., .072, .088, .082, .048, .027, 0.])
+    wide = wide*(1.+.10*np.sin(2.*a+w[0])+.07*np.sin(3.*a+w[1]+3.*t))
+    x = (t-.45)*long+.012*np.sin(a+w[2])*(t < .1)
+    y = wide*np.cos(a)*rng.uniform(1.1, 1.4)+.035*np.sin(2.2*t+w[3])
+    high = .62*wide*np.sin(a)
+    q = np.stack([x, y, high+np.interp(t, [0., .2, .7, 1.], [.052, .054, .036, .026])], -1)
+    q[..., 2] = np.maximum(q[..., 2], .001)
+    grid(mesh, q, marbled(q, np.interp(t, [0., .03, .08, .45, .8, 1.], [1.2, 1.15, .50, .42, .75, .8])+.25*np.sin(a+w[1])*(t > .05), rng, .045))
+    end = np.array([x[0, -1], y[:, -1].mean(), .027])
+    leg(mesh, end-[.02, 0., 0.], end+[rng.uniform(.030, .055), .004, -.004], .0125, BONE, rng, swell=.1, tip=1.25)
+    cut = np.array([x[:, 1].min()-.001, y[:, 1].mean()+.012, .056])
+    kit.rods(mesh, [cut+[.02, 0., 0.]], [cut-[.004, 0., 0.]], .0135, BONE, 'plain', 10, .5)
+    return mesh
+
+
+def ribs(rng):
+    """A rack of ribs, laid with the bones up."""
+    mesh = Mesh()
+    many, gap = int(rng.integers(5, 9)), rng.uniform(.027, .033)
+    half = .5*many*gap
+    a, t = np.meshgrid(np.linspace(0., 2*np.pi, 25), np.array([0., .001, .04, .35, .65, .96, .999, 1.]), indexing='ij')
+    # the eye of the meat behind, and the flank that runs out over the bones
+    r = np.interp(t, [0., .001, .04, .96, .999, 1.], [0., .9, 1., 1., .9, 0.])
+    y = .045+r*np.where(np.cos(a) > 0., .042, .105)*np.cos(a)
+    z = .036+r*np.sin(a)*np.interp(y, [-.07, -.03, .02, .09], [.008, .013, .030, .032])
+    q = np.stack([(2.*t-1.)*half+.004*np.sin(3.*a), y, z+np.interp(y, [-.08, .03], [.012, 0.])], -1)
+    ends = (t < .03) | (t > .97)
+    grid(mesh, q, marbled(q, np.where(ends, 1.2, np.where(np.sin(a) > .2, .65, .25)), rng))
+    for k in range(many):
+        x = -half+(k+.5)*gap
+        s = np.linspace(0., 1., 6)
+        p = np.stack([x+rng.normal(0., .002)+.004*s, .035-.175*s, .052+.020*np.sin(2.4*s)+rng.normal(0., .001)], 1)
+        tube(mesh, p, .0058, BONE*rng.uniform(.9, 1.05), 'plain', 7, .5, squash=.8)
+    return mesh
+
+
+def chops(rng):
+    """Chops cut from the loin, each leaning on the last."""
+    mesh = Mesh()
+    many = int(rng.integers(4, 7))
+    for k in range(many):
+        one = joint(rng, .052)
+        v, _ = one.arrays()
+        v[:, 2] *= .26
+        v[:, 3:5] *= .26
+        lean = -rng.uniform(.75, .95)*(k > 0)
+        c, s = np.cos(lean), np.sin(lean)
+        for i in (0, 3):
+            v[:, i], v[:, i+2] = v[:, i]*c-v[:, i+2]*s, v[:, i]*s+v[:, i+2]*c
+        v[:, 3:6] = unit(v[:, 3:6])
+        v[:, 2] -= v[:, 2].min()
+        mesh.join(one.placed([(k-.5*many)*.034, rng.normal(0., .008), 0.], (1., rng.normal(0., .12))))
+    return mesh
+
+
+def shank(rng, size=1.):
     """A leg of mutton that lies on its side, cut at the hip."""
     mesh, one = Mesh(), Mesh()
-    long, r = rng.uniform(.30, .38), rng.uniform(.066, .080)
+    long, r = size*rng.uniform(.30, .38), size**.8*rng.uniform(.066, .080)
     line = np.array([(0., .010), (.55, 0.), (.90, .03), (1., .16), (.96, .34), (.70, .55), (.44, .72), (.30, .84), (.22, .90), (.20, .985), (.12, 1.), (0., 1.)])
     kit.turned(one, [0., 0., 0.], line*[r, long], RED, 'plain', 18, .5, rng.uniform(0., 6.), soft=True, wobble=.07)
     v, _ = one.arrays()
@@ -143,10 +226,9 @@ def cutting(rng):
     """A side on the bench, partly boned, with the knife and what came off."""
     mesh = Mesh()
     stain(mesh, [.05, 0., .0004], .17, [.13, .030, .022], rng, .28)
-    market.joint(mesh, np.array([-.16, .02, 0.]), .125, rng, RED, FAT)
-    market.joint(mesh, np.array([.13, .07, 0.]), .062, rng, RED, FAT)
-    for x, y in ((.24, -.04), (.28, .03), (.21, .02)):
-        market.joint(mesh, np.array([x, y, 0.]), rng.uniform(.032, .042), rng, RED, FAT)
+    mesh.join(joint(rng, .115).placed([-.17, .03, 0.], (1., .3)))
+    mesh.join(ribs(rng).placed([.09, .08, 0.], (1., rng.uniform(-.5, .3))))
+    mesh.join(joint(rng, .046).placed([.27, .03, 0.], (.5, 1.)))
     lying(mesh, wares.bones(rng, 4), [.02, -.15, .001], 1.)
     lying(mesh, wares.knife(rng, .32), [.17, -.13, .001], rng.uniform(2.6, 3.4))
     return mesh
@@ -162,8 +244,50 @@ def brine(rng):
 
 # baker
 
-def loaf(rng, white=False):
-    return single(market.loaf, rng, .066 if white else .100, [.36, .22, .10] if white else [.215, .115, .048])
+def loaf(rng, white=False, cut=0, long=1.):
+    """A loaf as the hand shaped it and the floor of the oven left it. cut is
+    how the top was opened: not at all, once, in a cross or in three."""
+    mesh = Mesh()
+    r = (.066 if white else .100)*rng.uniform(.90, 1.08)
+    crust = kit.paint([.36, .22, .10] if white else [.215, .115, .048], rng, 1, .20, .06)[0]
+    pale = np.array([.46, .33, .19])
+    a, t = np.meshgrid(np.linspace(0., 2*np.pi, 31), np.linspace(0., 1., 15), indexing='ij')
+    out = np.interp(t, [0., .06, .16, .30, .46, .64, .82, 1.], [.90, .97, 1., .97, .84, .60, .30, 0.])
+    up = np.interp(t, [0., .06, .16, .30, .46, .64, .82, 1.], [0., .05, .18, .36, .53, .65, .71, .73])*rng.uniform(.78, 1.1)
+    w = rng.uniform(0., 6., 4)
+    lump = 1.+.035*np.sin(2.*a+w[0])+.025*np.sin(3.*a+w[1])+.018*np.sin(5.*a+w[2])
+    x, y = out*lump*np.cos(a)*long, out*lump*np.sin(a)/long**.35
+    ways = {0: [], 1: [(0., 0.)], 2: [(0., 0.), (.5*np.pi, 0.)], 3: [(1.2, d) for d in (-.34, 0., .34)]}[cut]
+    open_ = np.zeros_like(x)
+    for turn, off in ways:
+        d = x*np.sin(turn)-y*np.cos(turn)+off*(1. if long < 1.1 else 1.2)
+        end = abs(x*np.cos(turn)+y*np.sin(turn))
+        open_ = np.maximum(open_, np.exp(-(d/.075)**2)*smooth((.78-end)/.2))
+    q = r*np.stack([x, y, up*(1.+.05*np.sin(a+w[3]))-.055*open_*(t > .25)], -1)
+    grain = noise(q.reshape(-1, 3)+rng.uniform(0., 9., 3), .035, 63).reshape(x.shape)
+    dark = np.interp(t, [0., .1, .3, .6, 1.], [.75, .95, 1.1, .92, .84])*(.78+.44*grain)
+    tone = crust*dark[..., None]
+    tone += (.75*open_*(t > .25))[..., None]*(pale-tone)
+    # flour from the board
+    tone += (.30*smooth((grain-.55)/.2)*(t > .3))[..., None]*(np.array([.58, .52, .42])-tone)
+    grid(mesh, q, tone, .85, 'dough')
+    return mesh
+
+
+def loaves(rng, white=False):
+    """A few loaves set down together, now and then one on the others."""
+    mesh = Mesh()
+    r, many = .064 if white else .094, int(rng.integers(2, 5))
+    turn = rng.uniform(0., 6.)
+    far = r*{2: 1.02, 3: 1.16, 4: 1.42}[many]
+    for k in range(many):
+        a = turn+2.*np.pi*k/many+rng.normal(0., .06)
+        at = [far*np.cos(a), far*np.sin(a), 0.]
+        mesh.join(loaf(rng, white, int(rng.integers(4)), rng.uniform(1., 1.12)).placed(at, (np.cos(3.*a), np.sin(3.*a))))
+    if many > 2:
+        a = rng.uniform(0., 6.)
+        mesh.join(loaf(rng, white, int(rng.integers(4)), rng.uniform(1., 1.25)).placed([.2*r*np.cos(a), .2*r*np.sin(a), .60*r], (np.cos(a), np.sin(a))))
+    return mesh
 
 
 def batch(rng):
@@ -379,10 +503,47 @@ def shears(mesh, at, turn, rng, long=.27):
     lying(mesh, one, at, turn)
 
 
-def folded(rng, dye, high=None):
+def folded(rng, dye, high=None, wide=None, deep=None):
+    """A cloth folded by hand: each fold is round and lies a little beside the
+    last, the pile is thickest in the middle and sinks towards its corners."""
     mesh = Mesh()
-    market.folded(mesh, np.zeros(3), rng.uniform(.27, .32), rng.uniform(.35, .39), high or rng.uniform(.055, .095), dye, rng)
-    return mesh
+    wide, deep = .5*(wide or rng.uniform(.25, .31)), .5*(deep or rng.uniform(.33, .38))
+    high = high or rng.uniform(.055, .10)
+    layers = max(3, int(round(high/.021)))
+    each = high/layers
+    tone = kit.paint(dye, rng, 1, .10, .03)[0]
+    shift = rng.uniform(0., 9., 3)
+    a = np.linspace(0., 2*np.pi, 41)
+    a = a+.17*np.sin(4.*a)       # closer together at the corners
+    square = (abs(np.cos(a))**6+abs(np.sin(a))**6)**(-1./6.)
+
+    def lie(x, y, z):
+        """How it sinks at the rim and ripples, more so higher up."""
+        far = np.clip(np.maximum(abs(x)/wide, abs(y)/deep), 0., 1.1)
+        p = np.stack([x, y, 0.*x], -1).reshape(-1, 3)+shift
+        wave = (noise(p, .11, 64)-.5).reshape(x.shape)*.016+(noise(p, .040, 65)-.5).reshape(x.shape)*.005
+        return z*(1.-.22*far**4)+wave*np.clip(z/high, 0., 1.)**.7
+
+    for k in range(layers):
+        off, w = rng.normal(0., .0045, 2), rng.uniform(0., 6., 3)
+        rim = square*(1.+.012*np.sin(3.*a+w[0])+.010*np.sin(5.*a+w[1])+.006*np.sin(9.*a+w[2]))
+        rows = []
+        for f, h in ((.88, .06), (.965, .10), (.995, .30), (1., .52), (.99, .75), (.955, .93), (.86, .99)):
+            x, y = f*wide*rim*np.cos(a)+off[0], f*deep*rim*np.sin(a)+off[1]
+            rows.append(np.stack([x, y, lie(x, y, np.full_like(x, (k+h)*each))], -1))
+        if k == layers-1:
+            for f in (.66, .42, .18, 0.):
+                x, y = f*wide*rim*np.cos(a)+off[0], f*deep*rim*np.sin(a)+off[1]
+                rows.append(np.stack([x, y, lie(x, y, np.full_like(x, (k+1.)*each))], -1))
+        q = np.stack(rows, 1)
+        normal = unit(np.cross(np.gradient(q, axis=0), np.gradient(q, axis=1)))
+        normal *= np.sign(normal[:, 3, 0]@np.cos(a))
+        if k == layers-1:
+            normal[:, -1] = unit(normal[:, -2].mean(0))
+        dim = np.interp(np.arange(q.shape[1]), [0., 1., 2., 3., 6.], [.45, .62, .88, 1., 1.])[None, :, None]
+        mesh.add(q, normal, np.stack([q[..., 0], q[..., 1]+q[..., 2]], -1), np.broadcast_to(tone*rng.uniform(.95, 1.04)*dim, q.shape), 'wool',
+                 made.grid(*q.shape[:2]), .95)
+    return wares.righted(mesh)
 
 
 def bolt(rng, dye):
@@ -404,7 +565,7 @@ def measuring(rng, dye):
     """Cloth drawn off its pile along the ell, with the shears beside it. A cut
     has been begun."""
     mesh = Mesh()
-    market.folded(mesh, np.array([-.42, .05, 0.]), .30, .37, .085, dye, rng)
+    mesh.join(folded(rng, dye, .085, .30, .37).placed([-.42, .05, 0.], (1., 0.)))
     tone = kit.paint(dye, rng, 1, .06, .02)[0]
     s, t = np.meshgrid(np.linspace(0., 1., 33), np.linspace(-1., 1., 15), indexing='ij')
     w = rng.uniform(0., 6., 4)
@@ -824,11 +985,23 @@ def crate(rng):
     return mesh
 
 
-def bowls(rng, many=5):
-    mesh = Mesh()
-    size = rng.uniform(.085, .12)
+def bowls(rng, many=5, size=.10, tall=.62, over=False):
+    """Bowls of one turning, set into each other as they came. over is with
+    the feet up."""
+    mesh, at = Mesh(), np.zeros(3)
+    size, lean = size*rng.uniform(.92, 1.08), np.zeros(2)
     for k in range(many):
-        market.bowl(mesh, np.array([rng.normal(0., .002), rng.normal(0., .002), k*size*.2]), rng, size)
+        one, r = Mesh(), size*rng.uniform(.93, 1.05)
+        market.bowl(one, np.zeros(3), rng, r, tall*rng.uniform(.9, 1.1))
+        v, _ = one.arrays()
+        if over:
+            v[:, 2] = v[:, 2].max()-v[:, 2]
+            v[:, 5] *= -1.
+        lean += rng.normal(0., .035, 2)*(k > 0)
+        v[:, 2] += v[:, 0]*lean[0]+v[:, 1]*lean[1]
+        one = wares.righted(one)
+        mesh.join(one.placed(at, (1., 0.)))
+        at = at+[rng.normal(0., .004), rng.normal(0., .004), size*rng.uniform(.17, .26)*tall/.62]
     return mesh
 
 

@@ -20,10 +20,12 @@ from kit import OAK, UP
 FLOOR = .10                      # of a house, see House.plinth
 SILL = .22                       # what Face counts its heights from
 BENCH = .86
-HANGS = .027                     # from the plaster, just before the posts
+PLASTER = .016                   # so far back that no wave of it covers the timber
+HANGS = .030                     # just before the posts
 APART, SIGHT = 16., 36.          # metres within which no trade, or seldom, comes twice
 
 DYES = wares.DYES
+LIME = np.array([.83, .80, .73])  # washed anew, as white as it gets
 dyed = lambda make: lambda rng, k: make(rng, DYES[k % len(DYES)])
 plain = lambda make, *args: lambda rng, k: make(rng, *args)
 
@@ -37,20 +39,28 @@ def middle(make):
     return drawn
 
 
+FOLDED = .060, .092, .074, .100, .066, .086, .070, .096     # how high each lies
+BOWLS = [(1, .150, .42), (3, .100, .62), (5, .085, .62), (2, .120, .50), (6, .068, .70), (2, .100, .62, True), (1, .110, .80), (4, .075, .55, True)]
 WARE = [('jar', 'buff'), ('jar', 'grey'), ('jar', 'red'), ('pan', 'red'), ('pan', 'buff'), ('pan', 'olive')]
 
 # how many there are of it, half its width and depth, and what makes one
 STOCK = {
     'side': (3, .18, .10, plain(stock.side)),
     'haunch': (3, .12, .09, plain(stock.haunch)),
-    'joint': (6, .10, .085, plain(stock.joint)),
-    'shank': (3, .19, .085, plain(stock.shank)),
+    'joint': (6, .125, .10, lambda rng, k: stock.joint(rng, (.060, .078, .092, .070, .100, .084)[k])),
+    'shoulder': (3, .21, .12, plain(stock.shoulder)),
+    'ribs': (3, .14, .14, plain(stock.ribs)),
+    'chops': (3, .15, .07, plain(stock.chops)),
+    'shank': (4, .19, .085, lambda rng, k: stock.shank(rng, (1., .64, .86, .74)[k])),
     'puddings': (2, .09, .06, plain(stock.puddings)),
     'chopping block': (2, .28, .28, plain(stock.chopping)),
     'cutting': (2, .33, .20, plain(stock.cutting)),
     'brine tub': (1, .33, .33, plain(stock.brine)),
-    'brown loaf': (4, .103, .103, plain(stock.loaf)),
-    'white loaf': (4, .070, .070, plain(stock.loaf, True)),
+    'brown loaf': (6, .115, .115, lambda rng, k: stock.loaf(rng, False, k % 4, (1., 1.12, 1.)[k % 3])),
+    'long loaf': (3, .165, .10, lambda rng, k: stock.loaf(rng, False, (3, 1, 0)[k], (1.5, 1.35, 1.62)[k])),
+    'loaves': (4, .20, .20, plain(stock.loaves)),
+    'white loaf': (6, .078, .078, lambda rng, k: stock.loaf(rng, True, (2, 0, 1, 2, 3, 1)[k], (1., 1.1, 1.25)[k % 3])),
+    'white loaves': (3, .14, .14, plain(stock.loaves, True)),
     'batch': (2, .48, .20, plain(stock.batch)),
     'dough trough': (1, .50, .28, plain(stock.trough)),
     'peel': (2, .12, .36, plain(stock.peel)),
@@ -63,7 +73,7 @@ STOCK = {
     'hide': (4, .40, .06, plain(stock.hide)),
     'rolled hides': (2, .14, .32, plain(stock.rolled)),
     'shoemaking': (2, .31, .20, middle(stock.shoemaking)),
-    'folded cloth': (8, .165, .20, dyed(stock.folded)),
+    'folded cloth': (8, .165, .20, lambda rng, k: stock.folded(rng, DYES[k % len(DYES)], FOLDED[k])),
     'bolt': (6, .066, .28, dyed(stock.bolt)),
     'drape': (6, .30, .08, dyed(stock.drape)),
     'measuring': (3, .62, .21, lambda rng, k: stock.measuring(rng, DYES[(1, 3, 6)[k]])),
@@ -85,11 +95,11 @@ STOCK = {
     'candles': (4, .062, .15, plain(stock.candles)),
     'cord': (3, .095, .095, plain(stock.cord)),
     'wax': (2, .17, .12, plain(stock.wax)),
-    'jug': (6, .10, .10, lambda rng, k: stock.jug(rng, .080+.012*(k % 3), ('green', 'buff', 'olive')[k % 3 if k < 3 else (k+1) % 3])),
-    'crock': (6, .10, .10, lambda rng, k: stock.crock(rng, .088, *WARE[k])),
+    'jug': (6, .11, .11, lambda rng, k: stock.jug(rng, (.070, .092, .108, .080, .114, .086)[k], ('green', 'buff', 'olive', 'buff', 'green', 'olive')[k])),
+    'crock': (6, .10, .10, lambda rng, k: stock.crock(rng, (.088, .066, .096, .080, .102, .072)[k], *WARE[k])),
     'big crock': (3, .16, .16, lambda rng, k: stock.crock(rng, .15, *WARE[k])),
     'crate': (1, .44, .38, middle(stock.crate)),
-    'bowls': (5, .11, .11, lambda rng, k: stock.bowls(rng, (1, 3, 5, 2, 6)[k])),
+    'bowls': (8, .125, .125, lambda rng, k: stock.bowls(rng, *BOWLS[k])),
     'dish': (2, .12, .12, plain(wares.dish)),
     'ladles': (2, .09, .09, plain(stock.ladles)),
     'lathe': (2, .66, .50, plain(stock.lathe)),
@@ -116,6 +126,10 @@ STOCK = {
     'cuttings of cloth': (2, .70, .40, plain(stock.offcuts, DYES, .75, 60, (.010, .045), 'wool')),
 }
 
+# Made by hand and sold by the piece: these stand mixed, in all their sizes.
+MIXED = {'jug': (.80, 1.10), 'crock': (.76, 1.14), 'bowls': (.84, 1.06), 'dish': (.80, 1.05), 'brown loaf': (.84, 1.06), 'long loaf': (.84, 1.03),
+         'white loaf': (.84, 1.08), 'joint': (.88, 1.05), 'shank': (.90, 1.04), 'shoulder': (.88, 1.04), 'ribs': (.90, 1.04), 'chops': (.90, 1.04), 'wax': (.62, 1.04), 'cord': (.80, 1.05)}
+
 
 class Shop:
     """One open shop, in the axes of its house: x along the front, y inwards
@@ -127,7 +141,7 @@ class Shop:
         self.turn = np.array([[a[0], -a[1]], [a[1], a[0]]])
         self.yaw, self.origin = float(np.arctan2(a[1], a[0])), np.asarray(origin, float)
         self.left, self.right = max(p['a']-.10, .13), min(p['b']+.10, h.wide-.13)
-        self.deep = min(rng.uniform(1.95, 2.45), h.deep-.6)
+        self.deep = min(rng.uniform(1.50, 1.90), h.deep-.6)
         self.top = SILL+h.high[0]-.02
         self.mesh, self.trade, self.last = kit.Mesh(), trade, {}
         self.taken = []
@@ -181,15 +195,16 @@ class Shop:
         Here and there one has been sold. The number there is given back."""
         rng, x, name, left, there = self.rng, x0, None, 0, 0
         while True:
-            if left <= 0:
-                name = names[int(rng.integers(len(names)))]
-                left = int(rng.integers(2, 6))
-            _, half, deep, _ = STOCK[name]
-            if x+2.*half > x1:
-                if len(names) == 1 or min(STOCK[n][1] for n in names)*2.+x > x1:
+            if left <= 0 or x+2.*STOCK[name][1] > x1:
+                # another kind than the last, if there is one for which there is room
+                fit = [n for n in names if x+2.*STOCK[n][1] <= x1]
+                fit = [n for n in fit if n != name] or fit
+                if not fit:
                     return there
-                name = min(names, key=lambda n: STOCK[n][1])
-                _, half, deep, _ = STOCK[name]
+                name = fit[int(rng.integers(len(fit)))]
+                two = 4.*STOCK[name][2] <= depth+.03
+                left = int(rng.integers(1, 2 if two else 3) if name in MIXED else rng.integers(2, 6))
+            _, half, deep, _ = STOCK[name]
             rows = max(1, int((depth+.03)//(2.*deep)))
             pitch = depth/rows
             for r in range(rows):
@@ -199,8 +214,9 @@ class Shop:
                 full = half < .13 and deep < .13 and abs(half-deep) < .012
                 turn = rng.uniform(0., 6.28) if full else rng.normal(0., loose)
                 there += 1
-                self.put(name, x+half+rng.normal(0., .006), q+rng.normal(0., .006), z+slope*(q-y), turn, rng.uniform(.93, 1.04), slope)
-            x += 2.*half+rng.uniform(.006, .045)
+                q += rng.uniform(-.8, .8)*max(.5*pitch-deep, 0.)
+                self.put(name, x+half+rng.normal(0., .009), q+rng.normal(0., .008), z+slope*(q-y), turn, rng.uniform(*MIXED.get(name, (.93, 1.04))), slope)
+            x += 2.*half+rng.uniform(.004, .040)+rng.uniform(.04, .13)*(rng.random() < .2)
             left -= 1
 
     def counter(self, names, gone=.15):
@@ -239,7 +255,7 @@ class Shop:
         _, half, deep, _ = STOCK[name]
         top = FLOOR+BENCH
         way = rng.choice(['front', 'side', 'free'], p=[.5, .25, .25])
-        if way == 'side' and (wide < 1.9 or 2.*half > self.deep-.5):
+        if way == 'side' and (wide < 1.9 or 2.*half > self.deep-.5) or way == 'free' and self.deep < 1.85:
             way = 'front'
         slack = max(.5*wide-half-.06, 0.)
         if way == 'side':
@@ -294,12 +310,12 @@ class Shop:
         """Limed walls close behind the front, with their timbers."""
         h, rng, m = self.h, self.rng, self.mesh
         high, deep, a, b = self.top-FLOOR, self.deep, self.left, self.right
-        lime = np.array([.70, .67, .60])*rng.uniform(.88, 1.04)*[1., rng.uniform(.96, 1.), rng.uniform(.88, 1.)]
+        lime = LIME*rng.uniform(.95, 1.02)*[1., rng.uniform(.98, 1.), rng.uniform(.94, 1.)]
         cut = .5*deep+rng.uniform(-.15, .15)
         for x, turned in ((a, False), (b, True)):
             for q0, q1 in ((0., cut), (cut, deep)):
                 o = [x, q1 if turned else q0, FLOOR]
-                kit.panels(m, [o], -Y if turned else Y, UP, q1-q0, high, lime*rng.uniform(.95, 1.03), rng, h.waves, size=.36)
+                kit.panels(m, [o], -Y if turned else Y, UP, q1-q0, high, lime*rng.uniform(.97, 1.02), rng, h.waves, size=.36)
         # posts, a rail and the beams under the floor above
         oak = lambda k: h.oak(k)*.9
         n = max(2, int(round((b-a)/1.15))+1)
@@ -309,18 +325,17 @@ class Shop:
         half = [[.055, .035, .5*high]]*n+[[.030, .055, .5*high]]*2
         kit.boxes(m, rows, half, oak(n+2), rng, bevel=.006, kind='timber', lay=2)
         z = FLOOR+rng.uniform(.88, 1.02)
-        kit.boxes(m, [[.5*(a+b), deep+.026, z]], [[.5*(b-a), .030, .045]], oak(1), rng, bevel=.005, kind='timber', lay=0)
+        kit.boxes(m, [[.5*(a+b), deep+.018, z]], [[.5*(b-a), .030, .045]], oak(1), rng, bevel=.005, kind='timber', lay=0)
         k = max(2, int(round((b-a)/.62)))
         x = a+(b-a)*(np.arange(k)+.5)/k
-        kit.boxes(m, [[q, .5*deep, self.top-.05] for q in x], [[.050, .5*deep, .060]]*k, oak(k), rng, bevel=.007, kind='timber', lay=1)
-        # Over the opening, where nobody sees it from the street, hangs what
-        # gives the daylight that the eye would find in there.
-        size = float(np.floor((b-a-.16)/.2)*.2)
-        tall = float(np.floor((self.top-SILL-self.p['hi']-.06)/.06)*.06)
-        name = f'Shop daylight {size:.1f} {max(tall, 0.):.2f}'
-        self.city.roles[name] = 'daylit'
-        self.city.prototype(name, lambda: daylight(size, tall)).append(
-            [*(np.append(self.turn@(np.array([.5*(a+b), .15])+np.array(h.tilt)*(self.top-.2)), self.top-.004)+self.origin), self.yaw, 1., 0., 0.])
+        # The front is all the light there is, so the ceiling is limed as well,
+        # beams and all, and so is the wall over the opening.
+        kit.boxes(m, [[q, .5*deep, self.top-.05] for q in x], [[.050, .5*deep, .060]]*k, lime*rng.uniform(.86, .96, (k, 1)), rng, bevel=.007, kind='timber', lay=1)
+        z = self.top-.004
+        kit.flat(m, [[a, 0., z], [a, deep+PLASTER, z], [b, deep+PLASTER, z], [b, 0., z]], lime*.95, 'render')
+        low = SILL+self.p['hi']+.16
+        if z-low > .05:
+            kit.flat(m, [[b, .15, low], [a, .15, low], [a, .15, z], [b, .15, z]], lime*.95, 'render')
         # what shines by its fire after dark is the back wall. See house.lamplight
         tall_, wide = .5*high, .5*(b-a)
         share = float(np.clip(np.round(tall_/wide*5.)/5., .4, 2.))
@@ -329,7 +344,7 @@ class Shop:
         self.city.roles[name] = 'lit_room'
         size = max(wide, tall_/share)
         self.city.prototype(name, lambda: back_wall(share, self.city.lone(name))).append(
-            [*(np.append(self.turn@[.5*(a+b), deep], self.top-size*share)+self.origin), self.yaw, size, 0., 0.])
+            [*(np.append(self.turn@[.5*(a+b), deep+PLASTER], self.top-size*share)+self.origin), self.yaw, size, 0., 0.])
 
     def done(self, mesh):
         """Its own timbers lean as the house does and join its row."""
@@ -338,22 +353,12 @@ class Shop:
         mesh.join(self.mesh.placed(self.origin, self.turn[:, 0]))
 
 
-def daylight(wide, high, deep=.85):
-    """A sheet under the ceiling and one behind the lintel, that shine inwards."""
-    mesh = kit.Mesh()
-    w, tone = .5*wide, [.6, .57, .5]
-    kit.flat(mesh, [[-w, 0., 0.], [-w, deep, 0.], [w, deep, 0.], [w, 0., 0.]], tone, 'plain')
-    if high > .05:
-        kit.flat(mesh, [[w, 0., -high], [-w, 0., -high], [-w, 0., 0.], [w, 0., 0.]], tone, 'plain')
-    return mesh
-
-
 def back_wall(tall, rng):
     """Limewash two metres wide, seen from -y."""
     mesh = kit.Mesh()
     shift = rng.uniform(0., 90., 3)
     waves = lambda p: .012*(stock.noise(p+shift, .55, 71)-.5)+.005*(stock.noise(p+shift, .19, 72)-.5)
-    kit.panels(mesh, [[-1., 0., -tall]], X, UP, 2., 2.*tall, np.array([.69, .65, .57])*rng.uniform(.92, 1.03), rng, waves, size=.16)
+    kit.panels(mesh, [[-1., 0., -tall]], X, UP, 2., 2.*tall, LIME*rng.uniform(.96, 1.01), rng, waves, size=.16)
     return mesh
 
 
@@ -386,7 +391,7 @@ def some(s, *things, most=3):
 
 
 def butcher(s):
-    s.counter(['joint', 'shank', 'joint'], .24)
+    s.counter(['joint', 'shoulder', 'ribs', 'shank', 'shoulder', 'chops', 'ribs'], .10)
     s.rail(['side', 'haunch', 'side'], s.deep-.16, FLOOR+1.98, .85)
     s.rail(['haunch', 'puddings'], .20, SILL+s.p['hi']-.02, .55, .30)
     b = s.bench('cutting', 0.)
@@ -397,10 +402,10 @@ def butcher(s):
 
 
 def baker(s):
-    s.counter(['brown loaf', 'white loaf'], .2)
+    s.counter(['brown loaf', 'white loaf', 'long loaf', 'loaves', 'brown loaf', 'white loaves', 'long loaf'], .10)
     low = s.rng.uniform(1.15, 1.25)
-    spread(s, (1.45, lambda x: s.shelves(['brown loaf'], x, (low, low+.36), True, .25)),
-           (1.0, lambda x: s.shelves(['white loaf', 'white loaf', 'brown loaf'], x, (low+.1, ), gone=.3)),
+    spread(s, (1.45, lambda x: s.shelves(['brown loaf', 'long loaf', 'loaves'], x, (low, low+.38), True, .2)),
+           (1.0, lambda x: s.shelves(['white loaf', 'white loaves', 'brown loaf'], x, (low+.1, ), gone=.3)),
            (.45, lambda x: s.wall('scales', x, 1.95)))
     b = s.bench('batch', .2)
     s.also(b, 'sieve')
@@ -435,8 +440,9 @@ def piles(s, x, long):
         for q in np.arange(-.50, .51, .335):
             top = FLOOR+z
             for _ in range(int(s.rng.integers(1, 4))):
-                s.put('folded cloth', x+q+s.rng.normal(0., .008), s.deep-.17, top, s.rng.normal(0., .02), .80)
-                top += .078
+                size = s.rng.uniform(.76, .84)
+                s.put('folded cloth', x+q+s.rng.normal(0., .010), s.deep-.175+s.rng.normal(0., .008), top, s.rng.normal(0., .05), size)
+                top += .93*size*FOLDED[s.last['folded cloth']]
 
 
 def tailor(s):
@@ -478,7 +484,7 @@ def chandler(s):
     s.rail(['candle rod'], .20, SILL+s.p['hi']-.02, .8)
     s.floor('tallow vat', 'side')
     b = s.bench('candles', .4)
-    s.also(b, 'scales' if False else 'cord')
+    s.also(b, 'cord')
     some(s, 'tub', 'cask', 'basket', most=2)
 
 

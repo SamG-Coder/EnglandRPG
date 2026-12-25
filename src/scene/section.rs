@@ -30,7 +30,6 @@ enum Role {
     HeatFissure,
     LitRoom,
     LampHorn,
-    Daylit,
 }
 
 // Only an omitted key selects migration. Reject null and Serde's alternate
@@ -79,7 +78,6 @@ impl Section {
             Role::HeatFissure => Thermal::HeatFissure,
             Role::LitRoom => Thermal::Room,
             Role::LampHorn => Thermal::Horn,
-            Role::Daylit => Thermal::Daylit,
             _ => Thermal::Cold,
         };
         part
@@ -139,7 +137,6 @@ mod tests {
             ("fill", Kind::Fill, Thermal::Cold),
             ("ember_core", Kind::Static, Thermal::EmberCore),
             ("heat_fissure", Kind::Static, Thermal::HeatFissure),
-            ("daylit", Kind::Static, Thermal::Daylit),
         ] {
             let part = read(json!({"name":"Alternate", "triangles":2, "role":role}));
             assert_eq!((part.first, part.count), (11, 2));

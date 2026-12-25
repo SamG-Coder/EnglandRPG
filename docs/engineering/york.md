@@ -101,17 +101,18 @@ Timber is squared by `kit.beams` with `hewn` and `checks`: the edges wander, the
 
 Each open shop gets the room of one of eleven trades ([shops.py](../../tools/city/shops.py)). `choose` draws the trade: never that of a shop within 16 m, seldom that of one within 36 m, and likelier where the history of a street says so. [The shops of York](../history/rooms.md#the-shops-of-york) says what that rests on.
 
-The limed walls, the posts and the beams belong to the row. All else is a copy of a piece from [stock.py](../../tools/city/stock.py), which has one to eight shapes of each kind, so 154 shops cost about as many corners as the goods on their counters did before. Each trade is a function that says what belongs on the counter, on the back wall, on the bench and on the floor. How much of it is there and where is drawn for each shop: the bench stands at the front, along a wall or free, the units on the wall change places, goods stand in rows of a kind, and here and there one has been sold.
+The limed walls, the posts and the beams belong to the row. All else is a copy of a piece from [stock.py](../../tools/city/stock.py), which has one to eight shapes of each kind, so 154 shops cost about as many corners as the goods on their counters did before. Each trade is a function that says what belongs on the counter, on the back wall, on the bench and on the floor. How much of it is there and where is drawn for each shop: the bench stands at the front, along a wall or free, the units on the wall change places, cloth and shoes stand in rows of a kind, loaves, pots, bowls and joints (`MIXED`) stand mixed in all their sizes, and here and there one has been sold.
+
+A shop has no light but what falls in at its opening. So the room is shallow, its walls and its ceiling with the beams are limed white (`LIME`), and the board of the counter is scrubbed pale (`SCRUBBED` in `house.py`) and throws light up into it.
 
 To add a trade, write a function that takes a `Shop`, and name it in `TRADES` and `USUAL`. To add goods, write a maker in `stock.py` and a line in `STOCK` with half its width and depth.
 
 ## Smoke, lit rooms and lanterns
 
-The scene names four things that the renderer draws by itself. None of them exists in a scene that does not have them.
+The scene names three things that the renderer draws by itself. None of them exists in a scene that does not have them.
 
 - `site.smokes`: louvres that smoke, each with how thick the smoke is. The eight nearest are drawn over the finished picture, before the enlargement ([smoke.glsl](../../shaders/smoke.glsl)). A plume that takes the place of another fades in with the way he walks ([smoke.rs](../../src/renderer/smoke.rs)).
 - Parts with the role `lit_room`: the far wall of the room behind a window. After dark half of them shine, each until its own hour (`lamplight` in [hearth.glsl](../../shaders/hearth.glsl)). They have no lamp of their own. What falls through the window comes from paths that meet the wall by chance, which is enough for something so dim.
-- Parts with the role `daylit`: a sheet over the opening of a shop, on the inside, that shines like a part of the sky with its hour and weather. By day the picture stays set for the street, and the room would be nearly black without it.
 - `site.lamps` and the role `lamp_horn`: a lantern that hangs outside and burns from dusk to dawn. When it is among the four nearest flames it lights what is round it like the lantern of the watch.
 
 ## Which parts of the game work there

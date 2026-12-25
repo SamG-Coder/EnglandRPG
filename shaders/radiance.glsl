@@ -1,5 +1,5 @@
-#include "daylight.glsl"
 #include "hearth.glsl"
+#include "daylight.glsl"
 #include "smoke.glsl"
 
 // Resolve changes only what reaches the display. Reference mode optionally

@@ -74,7 +74,7 @@ class Rooms(unittest.TestCase):
                     self.assertTrue((at[:, 1] > s.deep-.3).any())
                     self.assertGreater(at[:, 0].min(), s.left-.01)
                     self.assertLess(at[:, 0].max(), s.right+.01)
-                    self.assertLess(at[:, 1].max(), s.deep+.01)
+                    self.assertLess(at[:, 1].max(), s.deep+shops.PLASTER+.001)
 
     def test_what_stands_on_the_floor_leaves_room_for_the_rest(self):
         for trade in shops.TRADES:
