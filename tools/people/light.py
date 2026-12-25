@@ -20,9 +20,9 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import rows
 import tresses
 from cape import shares
+from unsewn import unsewn
 
 # How many faces he has in each form, and of the hair on his head so many
 # strands of so many pieces.
@@ -387,6 +387,7 @@ def uncovered(folder, man, t):
 def surfaces(folder, man, stature):
     """What he wears and his skin, his eyes and his hair, each as it is."""
     solid, hair, eyes = {}, [], []
+    hers = any(item["asset"].endswith("-kirtle") for item in man["items"])
     # Left and right have the same leather and wool.
     both = {"hose-left": "hose", "hose-right": "hose", "boot-left": "boots", "boot-right": "boots"}
     for item in man["items"]:
@@ -401,7 +402,7 @@ def surfaces(folder, man, stature):
                 for mark in np.unique(v[t[:, 0], 14]):
                     eyes.append((binding, int(mark), *compact(v, t[v[t[:, 0], 14] == mark])))
             elif not (item["slot"] == "body" and layer == "cloth"):
-                own, t = compact(v, t)
+                own, t = compact(v, unsewn(v, t) if hers else t)
                 if slot == "shirt" or slot in COATS:
                     own = sleeves(own, t, stature)
                 if slot == "mantle" or item["asset"].endswith("-gown"):
@@ -409,8 +410,6 @@ def surfaces(folder, man, stature):
                     # colours without the single hairs. Buttons shine and stay.
                     mark, shine = own[t[:, 0], 14], own[t[:, 0], 7]
                     own, t = compact(own, t[(mark == MAPPED) | (shine > 0.2) & (slot != "mantle")])
-                if item["asset"].endswith("-kirtle"):
-                    own, t = compact(*rows.joined(own, t, 0.005))
                 parted = item["asset"].startswith("parted")
                 if slot in OVER:
                     # It hangs from his shoulders or his waist and does not

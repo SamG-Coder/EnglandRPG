@@ -468,7 +468,7 @@ Whoever shares a body would have the same face. The generator maps the skin of e
 
 `tuck.py` comes last. It puts the shirt under the gown where the coarser cloth of a light man lets it through, and the front of a hood below the chin. The skin under a hood was left away, so a hooded man gets the neck of the light man `apprentice`, laid to his own. A woman with a wimple gets cheeks and neck of the light woman `maid` in the same way. A woman's gown also loses the turned strips at its hem and cuffs, and her cuffs of linen are drawn in below the sleeve.
 
-A light kirtle is woven more evenly before it is thinned: `rows.py` joins the rows of its hem, which lie less than a millimetre apart and took a quarter of all its faces. Hair as long as a plait keeps its points where it bends, see `tresses.py`, and `heads.py` gives the scalp under it the colour of the hair.
+`light.py` leaves the stitches out of a woman's clothes, see `unsewn.py`. They took a quarter of the faces of her gown. Hair as long as a plait keeps its points where it bends, see `tresses.py`, and `heads.py` gives the scalp under it the colour of the hair.
 
 The generator paints the lips over only 60 percent of the mouth. `lips.py LIGHT_FOLDER` paints them anew from corner to corner, with a dark line between them, once for each light body and before `crowd.py`. A full man or a woman gets the shape of the mouth from `mouth.py`.
 
