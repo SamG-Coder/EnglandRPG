@@ -42,7 +42,21 @@ The hearth, the stools, the beds and the chests are the village's own, corner fo
 
 ## What is shared
 
-Houses that he can stand before are all different and lie in the scene once. Their roof tiles are not: a strip of tiles of a given length and number of courses is one mesh with many copies. So are the pieces of paving, the litter, the tufts of grass, posts and bars of fittings, and thirty houses that stand for some 2,300 behind the streets. A piece of paving is half a metre across with every cobble modelled, and it is placed with the slope of the ground.
+Houses that he can stand before are all different and lie in the scene once. Their roof tiles are not: a strip of tiles of a given length and number of courses is one mesh with many copies. So are the pieces of paving, the litter, the tufts of grass, posts and bars of fittings, and 36 houses that stand for some 2,300 behind the streets. A piece of paving is half a metre across with every cobble modelled, and it is placed with the slope of the ground.
+
+## No two roofs alike
+
+A strip has only a form ([roof.py](../../tools/city/roof.py)). What a tile looks like is worked out where it lies ([looks.glsl](../../shaders/looks.glsl)), which costs no corners and no maps:
+
+- Every copy of a strip or of a far house carries a number of 16 bits, `site.looks` beside `site.patches`. It names the clay, the age, the moss, how much was mended, and which roof it is. `City.look` draws up to 16 of them for a house and takes one that is unlike all roofs within 55 m.
+- Every tile has a cell of the chart to itself, from 1000 on, so the shader knows which tile of the strip it is. Together with the place of the copy that gives each tile its own tone.
+- Bleached ridges, mended courses and patches, dark runs, moss on the north side and lichen come from the place in the world and go on across the strips.
+
+A roof is cut into strips of four to seven tiles in an order of its own. They lock into each other by half a tile, so no seam shows. `House.settle` lets the ridge and the plates sink and gives each roof a pitch between 0.90 and 1.12 of the common one. The strips follow with the two slopes of their copy. Roofs that he cannot come near to have one sheet for each course, and the shader draws the joints.
+
+The cobbles use the same numbers for the colour of each stone.
+
+A front is drawn up to 40 times and compared with all fronts within 95 m by the order of its doors, shops and windows, also from right to left, its storeys, bays, heights, braces and coat ([front.py](../../tools/city/front.py)).
 
 ## Ground, paving and weather
 

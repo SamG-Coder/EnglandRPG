@@ -75,7 +75,8 @@ def cobbles(period, rng, cell=.5, dirt=0.):
     q = (len(rings)-1)*around
     faces.append(np.stack([q+index, q+np.roll(index, -1), np.full(around, len(rings)*around)], 1))
     faces = np.concatenate(faces)
-    tone = PEBBLES[rng.integers(len(PEBBLES), size=k)]*np.exp(rng.normal(0., .25, (k, 1)))
+    tone = PEBBLES[rng.integers(len(PEBBLES), size=k)]*.45+PEBBLES.mean(0)*.55
+    tone = tone*np.exp(rng.normal(0., .10, (k, 1)))
     # the same dirt on all of them
     tone = tone+rng.uniform(.04, .26, (k, 1))*(MUD*1.15-tone)
     out = {}
@@ -101,7 +102,7 @@ def cobbles(period, rng, cell=.5, dirt=0.):
             mix = np.clip(clean, 0., 1.)[..., None]
             damp = .70+.30*np.clip(high/.45, 0., 1.)
             col = tone[ids][:, None]*mix+(MUD*damp[..., None])*(1.-mix)
-            uv = v[..., :2]+rng.uniform(0., 2., (m, 1, 2))
+            uv = v[..., :2]+.22+kit.cells('lime_mortar', np.arange(m), np.zeros(m))[:, None]
             mesh.add(v+base[:, None], nn, uv, col, 'lime_mortar',
                      faces[None]+np.arange(m)[:, None, None]*v.shape[1], .92-.30*clean)
             out[cx, cy] = mesh
