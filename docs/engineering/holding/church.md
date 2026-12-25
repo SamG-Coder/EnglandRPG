@@ -37,10 +37,10 @@ From the repository root, run `python tools/check_apertures.py` with NumPy for a
 The village stays as it is. Paint, rood, images, lights and the gear of the parish are an annex of their own, which only the [living village](../../production/systems.md) has. [What stood in the rooms](../../history/rooms.md) says what is evidence and what is a guess.
 
 ~~~powershell
-python tools/city/village_church.py out/rooms/wharram.json out/holding/village
+python tools/city/village_rooms.py out/rooms/wharram.json out/holding/village
 ~~~
 
-This reads the finished village for its surfaces and floor and takes about 25 seconds. `"rooms": "../rooms/wharram.json"` in the cast adds it, beside `"yard"`. An annex can say with `lamps` which lanterns burn from dusk to dawn. All annexes of rooms in the village together may have 600,000 corners, and the church has about 230,000 of them. `annex.Annex` refuses more.
+This reads the finished village for its surfaces and floors and takes about 40 seconds. It writes the church, the house of Margaret Wedow and the bay of the barn where the lord’s men sleep. `"rooms": "../rooms/wharram.json"` in the cast adds it, beside `"yard"`. An annex can say with `lamps` which lanterns burn from dusk to dawn, and with `seats` where he can sit and lie, in the form of `assets/life/seats.json`. All annexes of rooms in the village together may have 600,000 corners, and these three have about 430,000 of them, the church 230,000. `annex.Annex` refuses more.
 
 Ornament is geometry: sheets of a few tenths of a millimetre before the plaster, cut along the outline of what is drawn and left out where it has flaked. `mural.Wall` reads the plaster from the village and leaves windows and arches free. The Doom and Saint Christopher are painted by `fresco.Fresco` into charts of their own, with 4 and 3 mm to a point, on top of the colour, relief and roughness that the plaster has at that place. They lie beside the annex as `wharram-doom.maps` and `wharram-christopher.maps`, 31 MB together, and `charts` in its header names them. The part itself counts as plaster, so Neural Rendering treats it like the wall round it. The table that finds the group of a surface by its map cannot say so: before the maps are packed the charts lie behind its last address.
 

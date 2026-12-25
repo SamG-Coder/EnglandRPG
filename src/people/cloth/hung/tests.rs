@@ -404,6 +404,29 @@ fn cloth_pushed_up_over_itself_comes_down_again() {
     }
 }
 
+#[test]
+fn a_hem_lets_him_squat_and_comes_down_again() {
+    let walk = crate::people::tests::level(0.);
+    let (mut sim, p) = dress(&skirt());
+    let hem: Vec<usize> = (0..p.nodes.len())
+        .filter(|node| node % (ROWS * COLUMNS) < COLUMNS)
+        .collect();
+    let mut climbs = vec![];
+    for frame in super::super::audit::stoops(&walk) {
+        sim.pose(&frame, Sample::default());
+        let nodes = &sim.inspect(frame.root)[0];
+        let up = frame.facing.unwrap() * (frame.joints[PELVIS].rotation * Vec3::Z);
+        let climb = |&k: &usize| {
+            let [at, goal] = [0, 5].map(|i| Vec3::from_slice(&nodes[k][i..]));
+            (at - goal).dot(up)
+        };
+        climbs.push(hem.iter().map(climb).sum::<f32>() / hem.len() as f32);
+    }
+    let [deep, stands] = [105, 210].map(|n| climbs[n]);
+    assert!(deep < 0.13, "it has crept up {deep} m over his hips");
+    assert!(stands < 0.01, "it stays {stands} m too high");
+}
+
 const WRIST: Vec3 = Vec3::new(0.246, -0.041, 0.854);
 const ELBOW: Vec3 = Vec3::new(0.220, 0.016, 1.111);
 const SHOULDER: Vec3 = Vec3::new(0.204, 0.019, 1.409);
@@ -792,7 +815,8 @@ fn a_second_layer_moves_on_the_nodes_of_the_first() {
 fn mail_goes_on_a_little_when_the_coat_stops_and_comes_back() {
     let mut mail = skirt().pattern();
     (mail.hang, mail.rides, mail.fabric) = (None, true, Fabric::Mail);
-    // He walks for a second, stops within a quarter and stands.
+    // He walks for two seconds, stops within a quarter and stands. His skirt
+    // swings for a while after such a sudden start.
     let farthest = |rate: usize| {
         let (mut sim, coat) = dress(&skirt());
         let size = sim.len();
@@ -803,15 +827,15 @@ fn mail_goes_on_a_little_when_the_coat_stops_and_comes_back() {
         assert_eq!(links[3].corner, own);
         let mut y = 0.;
         let mut ahead = [0f32; 3];
-        for i in 0..3 * rate {
+        for i in 0..4 * rate {
             let t = i as f32 / rate as f32;
-            y -= 1.5 * (1. - ((t - 1.) / 0.25).clamp(0., 1.)) / rate as f32;
+            y -= 1.5 * (1. - ((t - 2.) / 0.25).clamp(0., 1.)) / rate as f32;
             let now = sim.pose(&standing(t, y * Vec3::Y), Sample::default());
             let (coat, mail) = now.split_at(size);
             let off = coat.iter().zip(mail).map(|(a, b)| point(b) - point(a));
             // At a steady walk, while he stops, and when he has stood a while.
-            let part = usize::from(t > 1.) + usize::from(t > 2.5);
-            if t > 0.8 {
+            let part = usize::from(t > 2.) + usize::from(t > 3.5);
+            if t > 1.8 {
                 ahead[part] = off.fold(ahead[part], |most, p| most.max(-p.y));
             }
         }

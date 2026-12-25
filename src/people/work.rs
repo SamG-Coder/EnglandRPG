@@ -11,6 +11,7 @@ use super::{
     stride::side,
 };
 use glam::{Quat, Vec2, Vec3};
+use std::f32::consts::{FRAC_PI_2, TAU};
 
 /// How a hand lies on something. The gate needs only one of them, the others
 /// are for the movements of work.
@@ -98,6 +99,10 @@ const FLAT: [[f32; 6]; 5] = [
     [-0.12, -0.10, -0.05, 0., 0., 0.],
     [-0.20, -0.15, -0.05, 0.15, 0., 0.],
 ];
+/// By this share of the way an arm has left how it was, and half way it is
+/// shorter by so much of its length.
+const LEAVES: f32 = 0.3;
+const FOLDS: f32 = 0.15;
 /// The fingers close from this share of the way on.
 const CLOSES: f32 = 0.4;
 
@@ -215,6 +220,14 @@ impl Walk {
             }
         }
         let deep = high * share;
+        // The chest as it will be.
+        let bent = self.bend_down(
+            start,
+            Trunk {
+                deep: high,
+                ..trunk
+            },
+        )[2];
         if deep > 0. || trunk.turn != 0. || trunk.shift != Vec2::ZERO {
             let trunk = Trunk {
                 deep,
@@ -250,15 +263,26 @@ impl Walk {
             let (arm, collar) = (limb(i) + ARM, j[limb(i) + CLAVICLE]);
             // Both are solved on the right side.
             let see_way = |v: Vec3| if i == 1 { flipped(v) } else { v };
-            let pole = see_way(j[CHEST].rotation * see_way(it.elbow));
+            let pole = |chest: Rigid| see_way(chest.rotation * see_way(it.elbow));
+            let (hand, pole) = if it.share < 1. {
+                let has = std::array::from_fn(|n| see(i, j[arm + n]).then(undo.undo()));
+                let trunks = [j[CHEST], bent].map(|chest| {
+                    let collar = chest.then(own[limb(i) + CLAVICLE]);
+                    [see(i, chest), see(i, collar)]
+                });
+                self.on_its_way(trunks, has, (hand, pole(bent)), it.share)
+            } else {
+                (hand, pole(j[CHEST]))
+            };
             let bones = self.arm_at(see(i, collar), hand, pole);
             let missed = bones[2].offset.distance(hand.offset);
             let digits = it.grip.digits(bones[2], h);
             let joint = |r: Rigid| see(i, r.then(undo));
+            let leaves = part(0., LEAVES, it.share);
             for (n, bone) in bones.into_iter().enumerate() {
                 let by = if n == 0 { collar } else { joint(bones[n - 1]) };
                 let goal = by.undo().then(joint(bone));
-                j[arm + n] = j[arm + n - 1].then(own[arm + n].between(goal, it.share));
+                j[arm + n] = j[arm + n - 1].then(own[arm + n].between(goal, leaves));
             }
             let shut = part(CLOSES, 1., it.share);
             for (n, digit) in digits.into_iter().enumerate() {
@@ -273,6 +297,60 @@ impl Walk {
             }
             missed
         })
+    }
+
+    /// A hand that has gone this share of the way from where his own arm `has`
+    /// it, and where the elbow is then. The `trunks` are chest and collar bone
+    /// now and when he has stooped. All of it on the right side.
+    ///
+    /// The arm folds a little as it goes, and the elbow comes round behind him
+    /// and at his side, the only way a shoulder lets it. If every bone went by
+    /// itself instead, his upper arm would turn over on the way.
+    fn on_its_way(
+        &self,
+        trunks: [[Rigid; 2]; 2],
+        has: [Rigid; 3],
+        (to, pole): (Rigid, Vec3),
+        share: f32,
+    ) -> (Rigid, Vec3) {
+        let [shoulder, elbow, wrist] = self.right_arm();
+        // As if the arm hung down: a quarter turn is behind him, a half one at
+        // his side.
+        let hung = |way: Vec3| Quat::from_rotation_arc(Vec3::NEG_Z, way.normalize());
+        // How the hand is turned on a forearm that does not roll.
+        let fore =
+            |collar: Rigid, at: Vec3, pole: Vec3| self.folded(collar, wrist, at, pole)[1].rotation;
+        // Everything as the chest has it, now and when he has stooped.
+        let as_it_is = |[chest, collar]: [Rigid; 2], hand: Rigid, pole: Vec3| {
+            let home = chest.rotation.conjugate();
+            let way = home * (hand.point(wrist) - collar.point(shoulder));
+            let round = hung(way).conjugate() * home * pole;
+            let round = if round.truncate().length() < 1e-4 {
+                FRAC_PI_2
+            } else {
+                (round.y.atan2(round.x) + FRAC_PI_2).rem_euclid(TAU) - FRAC_PI_2
+            };
+            let turned = fore(collar, hand.point(wrist), pole).conjugate() * hand.rotation;
+            (way, round, turned)
+        };
+        let [now, then] = trunks;
+        let from = now[1].point(shoulder);
+        let (first, start, held) = as_it_is(now, has[2], has[0].point(elbow) - from);
+        let (last, end, holds) = as_it_is(then, to, pole);
+
+        let turn = Quat::from_rotation_arc(first.normalize(), last.normalize());
+        let way = Quat::IDENTITY.slerp(turn, share) * first.normalize();
+        let folds = 1. - 4. * FOLDS * share * (1. - share);
+        let far = (first.length() + (last.length() - first.length()) * share) * folds;
+        let (sin, cos) = (start + (end - start) * share).sin_cos();
+        let at = from + now[0].rotation * way * far;
+        let pole = now[0].rotation * hung(way) * Vec3::new(cos, sin, 0.);
+        let rotation = fore(now[1], at, pole) * held.slerp(holds, share);
+        let hand = Rigid {
+            rotation,
+            offset: at - rotation * wrist,
+        };
+        (hand, pole)
     }
 
     /// Where a hand can lean on his thigh just above the knee, and which way up

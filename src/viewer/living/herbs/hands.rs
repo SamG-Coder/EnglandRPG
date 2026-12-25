@@ -4,7 +4,7 @@
 use crate::people::{
     Frame, Walk,
     stroke::{Key, placed},
-    work::{DEEPEST, Grip, Hand, part},
+    work::{DEEPEST, Grip, Hand, Trunk, part},
 };
 use glam::{Quat, Vec3, Vec4Swizzles};
 
@@ -144,20 +144,168 @@ pub(super) const PEG: [Key; 3] = [
     },
 ];
 
+/// With the palm on something that lies there: on the ground, on a stool, on a
+/// table and on a chest, and then before him with it.
+pub(in super::super) const OVER: [Key; 5] = [
+    Key {
+        at: 0.00,
+        hand: [-0.160, -0.480, 0.050],
+        along: [0.952, -0.307, -0.002],
+        palm: [0.284, 0.881, -0.379],
+        elbow: [-0.420, -0.903, 0.086],
+        trunk: [0.000, 1.300],
+        grip: 0.00,
+    },
+    Key {
+        at: 0.00,
+        hand: [-0.160, -0.480, 0.450],
+        along: [0.951, -0.308, 0.033],
+        palm: [0.290, 0.847, -0.445],
+        elbow: [-0.760, 0.621, -0.193],
+        trunk: [0.000, 0.700],
+        grip: 0.00,
+    },
+    Key {
+        at: 0.00,
+        hand: [-0.170, -0.400, 0.850],
+        along: [0.940, -0.302, 0.158],
+        palm: [0.323, 0.641, -0.696],
+        elbow: [-0.482, -0.215, -0.849],
+        trunk: [0.000, 0.280],
+        grip: 0.00,
+    },
+    Key {
+        at: 0.00,
+        hand: [-0.170, -0.380, 1.250],
+        along: [0.964, 0.135, 0.230],
+        palm: [0.241, -0.073, -0.968],
+        elbow: [-0.715, 0.377, -0.588],
+        trunk: [0.000, 0.000],
+        grip: 0.00,
+    },
+    Key {
+        at: 0.00,
+        hand: [-0.160, -0.330, 1.050],
+        along: [0.821, -0.349, 0.452],
+        palm: [0.549, 0.263, -0.794],
+        elbow: [-0.367, 0.928, -0.067],
+        trunk: [0.000, 0.000],
+        grip: 0.00,
+    },
+];
+/// Round a cup from its right side: on the ground, on a stool, on a table and
+/// on a chest, and then before him.
+pub(in super::super) const CUP: [Key; 5] = [
+    Key {
+        at: 0.00,
+        hand: [-0.180, -0.480, 0.050],
+        along: [0.114, -0.953, 0.281],
+        palm: [0.989, 0.135, 0.056],
+        elbow: [-0.262, 0.257, -0.930],
+        trunk: [0.000, 1.300],
+        grip: 0.00,
+    },
+    Key {
+        at: 0.00,
+        hand: [-0.180, -0.480, 0.450],
+        along: [0.124, -0.917, 0.378],
+        palm: [0.988, 0.149, 0.037],
+        elbow: [-0.294, -0.006, -0.956],
+        trunk: [0.000, 0.700],
+        grip: 0.00,
+    },
+    Key {
+        at: 0.00,
+        hand: [-0.180, -0.400, 0.850],
+        along: [0.033, -0.737, 0.675],
+        palm: [0.993, 0.100, 0.061],
+        elbow: [-0.107, -0.327, -0.939],
+        trunk: [0.000, 0.280],
+        grip: 0.00,
+    },
+    Key {
+        at: 0.00,
+        hand: [-0.180, -0.380, 1.250],
+        along: [-0.058, 0.066, 0.996],
+        palm: [0.944, 0.329, 0.033],
+        elbow: [-0.322, 0.521, -0.790],
+        trunk: [0.000, 0.000],
+        grip: 0.00,
+    },
+    Key {
+        at: 0.00,
+        hand: [-0.160, -0.330, 1.050],
+        along: [0.018, -0.387, 0.922],
+        palm: [0.965, 0.248, 0.086],
+        elbow: [-0.287, 0.814, -0.506],
+        trunk: [0.000, 0.000],
+        grip: 0.00,
+    },
+];
+/// With something in his whole hand before his breast, and in the bosom of his
+/// cote.
+pub(super) const STOWS: [Key; 2] = [
+    Key {
+        at: 0.00,
+        hand: [-0.130, -0.320, 1.160],
+        along: [0.227, -0.082, 0.970],
+        palm: [0.819, 0.555, -0.145],
+        elbow: [-0.609, 0.546, -0.575],
+        trunk: [0.000, 0.030],
+        grip: 0.00,
+    },
+    Key {
+        at: 0.00,
+        hand: [-0.060, -0.220, 1.230],
+        along: [-0.089, -0.130, 0.988],
+        palm: [0.491, 0.857, 0.157],
+        elbow: [-0.725, 0.387, -0.570],
+        trunk: [0.000, 0.000],
+        grip: 0.00,
+    },
+];
+/// With a sword before him, the point to his left, and at his left hip.
+pub(in super::super) const SIDE: [Key; 2] = [
+    Key {
+        at: 0.00,
+        hand: [-0.080, -0.380, 1.050],
+        along: [0.721, -0.019, 0.693],
+        palm: [0.525, 0.667, -0.528],
+        elbow: [-0.742, 0.666, 0.072],
+        trunk: [0.000, 0.000],
+        grip: 0.00,
+    },
+    Key {
+        at: 0.00,
+        hand: [0.060, -0.250, 1.020],
+        along: [0.686, 0.678, 0.265],
+        palm: [-0.110, 0.457, -0.883],
+        elbow: [-0.884, 0.147, -0.444],
+        trunk: [0.000, 0.000],
+        grip: 0.00,
+    },
+];
+
 /// What he does there.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum Reach {
+pub(in super::super) enum Reach {
     /// He takes a plant so high above the ground, or fruit.
     Stem(f32),
     Twig(f32),
     /// He hangs a bunch on a peg, or takes one down.
     Up,
     Down,
+    /// He takes something up that lies so high: food and a cup, which stay in
+    /// his hand, a sword that goes to his side, and what goes into his cote.
+    Food(f32),
+    Cup(f32),
+    Sword(f32),
+    Thing(f32),
 }
 
 /// The whole of a movement.
 #[derive(Debug)]
-pub(super) struct Course {
+pub(in super::super) struct Course {
     keys: Vec<Key>,
     /// The key at which his hand is where the thing grows or hangs.
     meets: usize,
@@ -170,6 +318,11 @@ pub(super) struct Course {
     /// When that place does not matter for his hand, and when it is exactly
     /// there.
     near: [f32; 2],
+    /// It goes into his cote, or comes out of there.
+    stowed: bool,
+    /// So far he leans to it where his arm is too short, though he need not
+    /// stoop.
+    leans: f32,
 }
 
 /// The hand at this height, between the two of these keys that are next to it.
@@ -196,8 +349,48 @@ impl Course {
             has: [from, to],
             ends,
             near,
+            stowed: true,
+            leans: 0.,
+        };
+        // He is sooner at a table than at the ground.
+        let up = |keys: [Key; 5], z: f32, then: &[(f32, Key)], end: f32| {
+            let low = high(&keys[..4], z);
+            let there = 0.50 + 0.35 * part(0.8, 0.1, z);
+            let takes = there + 0.20;
+            // Half way up his hand is as it would be at a table so high.
+            let first = then[0];
+            let half = high(&keys[..4], 0.5 * (low.hand[2] + first.1.hand[2]));
+            let mut keys = vec![(0., low), (takes, low), (takes + 0.5 * first.0, half)];
+            keys.extend(then.iter().map(|(at, key)| (takes + at, *key)));
+            let last = takes + then[then.len() - 1].0;
+            let lifted = takes + then[0].0;
+            Self {
+                grip: Grip::Full,
+                leans: LEANS[1],
+                ..shaft(keys, 1, [there, takes, last, last + end], [lifted, takes])
+            }
         };
         match reach {
+            Reach::Food(z) | Reach::Cup(z) => {
+                let keys = if reach == Reach::Cup(z) { CUP } else { OVER };
+                let before = keys[4];
+                Self {
+                    stowed: false,
+                    ..up(keys, z, &[(0.80, before), (1.05, before)], 0.50)
+                }
+            }
+            Reach::Sword(z) => {
+                let [before, hip] = SIDE;
+                Self {
+                    stowed: false,
+                    ..up(OVER, z, &[(0.80, before), (1.40, hip), (1.60, hip)], 0.45)
+                }
+            }
+            Reach::Thing(z) => {
+                let [breast, bosom] = STOWS;
+                let then = [(0.75, breast), (0.90, breast), (1.35, bosom)];
+                up(OVER, z, &then, 0.50)
+            }
             Reach::Stem(z) => {
                 let low = high(&STEM[..2], z);
                 let keys = vec![
@@ -264,11 +457,18 @@ impl Course {
         (Key::between(&self.keys, at), share, part(away, near, at))
     }
 
+    /// His hands go to where this key has them.
+    pub fn reaches(&self, key: Key, share: f32, walk: &Walk, frame: &mut Frame) -> f32 {
+        reaches(key, (self.grip, self.leans), share, walk, frame)
+    }
+
     /// How far the thing is out of sight in his cote.
     pub fn hides(&self, at: f32) -> f32 {
         const SLIPS: f32 = 0.35;
         let [from, to] = self.has;
-        if self.meets > 1 {
+        if !self.stowed {
+            0.
+        } else if self.meets > 1 {
             1. - part(from, from + SLIPS, at)
         } else {
             part(to - SLIPS, to, at)
@@ -277,8 +477,15 @@ impl Course {
 }
 
 /// His right hand goes to this place, and the left one leans on his knee as
-/// far as he stoops. Returns how far the right one is from it.
-pub(super) fn reaches(key: Key, grip: Grip, share: f32, walk: &Walk, frame: &mut Frame) -> f32 {
+/// far as he stoops. Returns how far the right one is from it. He may lean so
+/// far where his arm is too short.
+pub(super) fn reaches(
+    key: Key,
+    (grip, leans): (Grip, f32),
+    share: f32,
+    walk: &Walk,
+    frame: &mut Frame,
+) -> f32 {
     let at = placed(frame, key.held().thing);
     let right = Hand {
         at: at.w_axis.xyz(),
@@ -291,10 +498,12 @@ pub(super) fn reaches(key: Key, grip: Grip, share: f32, walk: &Walk, frame: &mut
     // He goes down farther where his arm is too short, but not for what is as
     // high as his breast.
     let deep = key.trunk[1];
-    let trunk = key.trunk(if deep > STOOPS { DEEPEST } else { deep });
-    let mut stoops = frame.clone();
-    walk.work(&mut stoops, trunk, [Some(right), None]);
-    let [knee, up] = walk.knee(&stoops, 1);
+    let most = if deep > STOOPS { DEEPEST } else { deep };
+    let trunk = key.trunk(most.max(leans));
+    // Only the right one says how far. The left one goes along with it, or he
+    // would lean over a table until it is on his knee.
+    let [missed, _] = walk.work(frame, trunk, [Some(right), None]);
+    let [knee, up] = walk.knee(frame, 1);
     let left = Hand {
         at: knee,
         along: frame.facing.unwrap_or(Quat::IDENTITY) * Vec3::NEG_X,
@@ -303,5 +512,6 @@ pub(super) fn reaches(key: Key, grip: Grip, share: f32, walk: &Walk, frame: &mut
         grip: Grip::Open,
         share: share * part(LEANS[0], LEANS[1], key.trunk[1]),
     };
-    walk.work(frame, trunk, [Some(right), Some(left)])[0]
+    walk.work(frame, Trunk::default(), [None, Some(left)]);
+    missed
 }
