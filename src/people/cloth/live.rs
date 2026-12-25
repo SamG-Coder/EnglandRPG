@@ -110,7 +110,11 @@ impl Simulation {
             let dt = frame.time - last.time;
             (0.0..=0.15).contains(&dt) && last.root.distance_squared(frame.root) < 0.81
         };
-        if let Some(last) = self.previous.as_mut().filter(|it| frame.again && !follows(it)) {
+        if let Some(last) = self
+            .previous
+            .as_mut()
+            .filter(|it| frame.again && !follows(it))
+        {
             (last.root, last.facing) = (frame.root, frame.facing);
             last.time = frame.time - AGAIN / RATE;
         }

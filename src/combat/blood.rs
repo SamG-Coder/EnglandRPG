@@ -113,7 +113,13 @@ impl Effects {
         // Nobody bleeds in a place that is only being fetched.
         let beside = crate::beside::is_on();
         let read = move || read(&paths, &walks, makes);
-        let read = move || if beside { crate::beside::alone(read)? } else { read() };
+        let read = move || {
+            if beside {
+                crate::beside::alone(read)?
+            } else {
+                read()
+            }
+        };
         let line = Line::open(read, skin(copy))
             .inspect_err(|e| eprintln!("No blood without a thread to move it: {e}"));
         Self {

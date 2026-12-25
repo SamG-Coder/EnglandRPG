@@ -25,10 +25,10 @@ const OLD: f64 = 45.;
 const AGAIN: Duration = Duration::from_secs(2);
 /// So much of the card has to be left when the other place is there. If there
 /// is less than `lost::ROOM`, it goes again.
-const LEFT: u64 = 3 << 29;
+pub(super) const LEFT: u64 = 3 << 29;
 
 /// What a place needs of the card, a little more than was measured.
-fn needs(place: Place) -> u64 {
+pub(super) fn needs(place: Place) -> u64 {
     let tenths = match place {
         Place::Way => 34,
         Place::York => 56,
@@ -210,7 +210,9 @@ impl Live {
     fn sees_anybody(&self, ready: &Ready, lock: &Lock) -> bool {
         let here = [(&self.living, &self.footing, Vec3::ZERO)];
         let there = &ready.grounds;
-        let all = here.into_iter().chain([(&there.living, &there.footing, lock.shift())]);
+        let all = here
+            .into_iter()
+            .chain([(&there.living, &there.footing, lock.shift())]);
         all.into_iter().any(|(living, floor, by)| {
             let mut view = self.renderer.camera;
             view.eye += by;
@@ -238,7 +240,7 @@ impl Live {
         let back = Lock::between(lock.to, lock.from).context("no lock leads back")?;
         self.locks.next = Some((back, Stream::there(ready)));
         crate::clock::lap("crossing");
-        crate::load_mark(&format!("he is over in {}", lock.to.name()));
+        crate::load_mark(format!("he is over in {}", lock.to.name()));
         Ok(())
     }
 

@@ -134,7 +134,11 @@ fn at_the_edge() -> Stage {
     };
     let lanes = places["lanes"].as_array_mut().unwrap();
     for lane in lanes {
-        lane["points"].as_array_mut().unwrap().iter_mut().for_each(shift);
+        lane["points"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .for_each(shift);
     }
     for place in places["places"].as_array_mut().unwrap() {
         shift(&mut place["at"]);
@@ -187,7 +191,11 @@ fn whoever_is_after_him_turns_back_where_the_road_leaves_the_place() {
         assert!(it.living.parish.asked.is_none() && !it.bout.duel.on_guard());
         assert!(nearest.iter().all(|far| *far > 25.), "{hz} Hz: {nearest:?}");
         let calls = |line: &&str| is_case(&it, line, "lets him go");
-        assert_eq!(said.iter().copied().filter(|it| calls(&it)).count(), 1, "{said:?}");
+        assert_eq!(
+            said.iter().copied().filter(|it| calls(it)).count(),
+            1,
+            "{said:?}"
+        );
         // They go home, and nobody comes after him while he stands there.
         listen(&mut it, hz, 20.);
         assert!(foes(&it).is_empty());
