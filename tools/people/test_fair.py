@@ -78,8 +78,21 @@ class Fair(unittest.TestCase):
         self.assertGreater(red, 2.0 * green)
         self.assertGreater(green, blue)
 
+    def test_an_iris_takes_its_colour_and_the_pupil_stays_dark(self):
+        eyes = np.zeros((64, 256, 4), "u1")
+        eyes[..., :3] = 60
+        x, y = (np.arange(256) * 4 + 2) % 512 - 256, np.arange(64) * 4 + 2 - 128
+        away = np.hypot(*np.meshgrid(x, y))
+        eyes[away < 22, :3] = 1
+        before = eyes.copy()
+        fair.tinted(eyes, (0.03, 0.06, 0.09))
+        iris = np.median(fair.linear(eyes[(away > 54) & (away < 70), :3]), axis=0)
+        np.testing.assert_allclose(iris, (0.03, 0.06, 0.09), atol=0.004)
+        for same in (away < 20, away > 88):
+            np.testing.assert_array_equal(eyes[same], before[same])
+
     def test_the_eyes_in_the_same_map_stay(self):
-        before, after, _, _ = self.painted(woman.MAID)
+        before, after, _, _ = self.painted(woman.WIFE)
         eyes = np.s_[0, HEAD * H // HEIGHT : 1280 * H // HEIGHT]
         self.assertTrue((after[1][eyes][..., :3] == [7, 8, 9]).all())
 

@@ -90,6 +90,8 @@ class Woman:
     marks: float = 0.5
     # One of the two fair skins of complexion.py.
     tone: str = "pale"
+    # Linear colour of the iris in its map, or that of the man.
+    iris: tuple = ()
 
 
 ELLEN = Woman(
@@ -301,6 +303,7 @@ MAID = replace(
     age=21,
     soft=1.0,
     marks=0.15,
+    iris=(0.038, 0.064, 0.070),
 )
 WIFE = replace(
     ELLEN,
@@ -378,6 +381,7 @@ MATRON = replace(
     soft=0.6,
     marks=0.4,
     tone="weathered",
+    iris=(0.066, 0.058, 0.036),
 )
 WIDOW = replace(
     ELLEN,

@@ -6,7 +6,8 @@ Every man of the generator has a skin of his own, and some are far browner than
 anybody was in the north of England. `complexion.py` gives a body one factor.
 Here the broad colour of face, neck, chest, arms and hands is brought to its
 tones place by place, so the face never stands on the neck like a mask. Brows,
-folds and the shade below the hair stay, and the lips get a soft red. SHARE says
+folds and the shade below the hair stay. The lips get a soft red, and the irises
+the colour that woman.py may give them. SHARE says
 how much of the freckles, moles and blotches is left, or else `marks` of
 woman.py does. At the end the tool prints the skin as CIELAB and as typology
 angle in degrees, as explained in complexion.py.
@@ -195,6 +196,18 @@ def measured(folder):
     return {name: np.median(lab(rgb(d[k])), axis=0) for name, k in places.items() if k.any()}
 
 
+def tinted(eyes, colour):
+    """Other irises in the rows of the eyes. Fibres, pupil and rim stay."""
+    h, w = eyes.shape[:2]
+    y, x = np.mgrid[0:h, 0:w].astype("f4")
+    away = np.hypot((x + 0.5) * SIDE / w % 512 - 256, (y + 0.5) * (EYE_ROWS - HEAD) / h - 128)
+    old = linear(eyes[..., :3])
+    ratio = np.array(colour) / np.median(old[(away > 50) & (away < 72)], axis=0)
+    # The ring round the pupil has a colour of its own.
+    share = smooth(23, 27, away) * smooth(86, 74, away) * (0.4 + 0.6 * smooth(32, 52, away))
+    eyes[..., :3] = encoded(old * ratio ** share[..., None])
+
+
 def paint(folder, who, spotted=None):
     """Give the body in the folder the skin of this woman."""
     folder = Path(folder)
@@ -221,6 +234,8 @@ def paint(folder, who, spotted=None):
     # Eyes have rows of their own in the same map.
     skin = (row < HEAD) | (row >= EYE_ROWS) & (row < HANDS)
     planes[0, :, :, :3][skin] = encoded(colour)[skin]
+    if who.iris:
+        tinted(planes[0, HEAD * h // HEIGHT : EYE_ROWS * h // HEIGHT], who.iris)
     replaced(path, raw)
     tree = cKDTree(s[:, :3])
     for file, data, v, own in forms:
