@@ -180,14 +180,14 @@ Whoever is killed stays dead. If William loses his head, **R** goes back to the 
 
 ### York
 
-A quarter of the city, from the road outside Monk Bar to the Thursday Market. It is made once from a prepared village, which takes about 25 seconds and needs Python with NumPy, SciPy and Pillow.
+The whole city within its walls. It is made once from a prepared village, which takes about five minutes on a quiet computer, up to 7 GB of memory and Python with NumPy, SciPy and Pillow.
 
 ~~~powershell
-python tools/city/build.py out/york out/holding/village
+python tools/city/whole.py out/york out/holding/village
 .\out\EnglandRPG.exe --york --live out/people/york.json
 ~~~
 
-The cast is a file as above, with two men at least and without `yard` and `beasts`. The second stands in the gate and needs a full body. The others are people from `assets/life/york-people.json`, for whom a light body is enough. `tools/city/crowd.py` makes that list and their days, and has to run again when the places of York have changed.
+The cast is a file as above, with two men at least and without `yard` and `beasts`. The second stands in the gate and needs a full body. The others are people from `assets/life/york-people.json`, for whom a light body is enough. `tools/city/crowd.py` makes that list and their days, and has to run again when the places of York have changed. `tools/city/build.py` in the place of `whole.py` makes only the first quarter, from the road outside Monk Bar to the Thursday Market, in about a minute. It writes its own places over those of the whole city in `assets/life/york-places.json`, so after it `crowd.py` has to run and the game has to be built again.
 
 One can walk and ride there from the village. The [way](engineering/way.md) between them is a place of its own, 1.5 km long, and made once as well:
 
