@@ -317,6 +317,16 @@ impl Scene {
     }
 }
 
+/// Where a part of a body is.
+fn stands(part: &Part, frame: &crate::people::Frame) -> Mat4 {
+    let root = frame.placement(part.kind == Kind::Head);
+    if frame.facing.is_some() {
+        root
+    } else {
+        part.placement * root
+    }
+}
+
 impl<P: AsRef<[Part]>> Rig<P> {
     pub(crate) fn actors(&self) -> usize {
         self.walks.len() + self.beasts.len()
@@ -340,6 +350,15 @@ impl<P: AsRef<[Part]>> Rig<P> {
             self.aim.lerp(self.track.aim_end.into(), phase),
             self.camera.fov,
         )
+    }
+
+    /// The parts of this body go where it stands in the pose.
+    pub(crate) fn follow(&self, pose: &mut Pose, actor: usize) {
+        for (part, at) in self.parts.as_ref().iter().zip(&mut pose.transforms) {
+            if matches!(part.kind, Kind::Head | Kind::Skinned) && part.actor == actor {
+                *at = stands(part, &pose.actors[actor]);
+            }
+        }
     }
 
     /// Live input and recorded playback share a single transform pass.
@@ -373,15 +392,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             .iter()
             .map(|part| match part.kind {
                 Kind::Emitter => Mat4::from_translation(delta),
-                Kind::Head | Kind::Skinned => {
-                    let frame = &actors[part.actor];
-                    let root = frame.placement(part.kind == Kind::Head);
-                    if frame.facing.is_some() {
-                        root
-                    } else {
-                        part.placement * root
-                    }
-                }
+                Kind::Head | Kind::Skinned => stands(part, &actors[part.actor]),
                 Kind::Rigid => {
                     let movement = part.motion.expect("validated rigid part");
                     movement.matrix(match movement.channel {

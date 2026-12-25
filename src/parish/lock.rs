@@ -13,6 +13,11 @@ const BESIDE: f32 = 8.;
 const BEHIND: f32 = 4.;
 /// What lies so near to it can be seen from there in both places.
 const NEAR: f32 = 45.;
+/// So near to a lock he has left the place, and nobody runs after him any
+/// further. They have turned back before he is in the middle of it. C
+const EDGE: f32 = 36.;
+/// Metres at its end in which he goes over whatever he sees.
+const LAST: f32 = 6.;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -46,6 +51,16 @@ impl Lock {
 
     pub fn between(from: Place, to: Place) -> Option<&'static Self> {
         Self::out_of(from).find(|it| it.to == to)
+    }
+
+    /// He is on the road that leads away from this place.
+    pub fn is_away(place: Place, at: Vec2) -> bool {
+        Self::out_of(place).any(|it| it.far(at) < EDGE)
+    }
+
+    /// He is about to come out of it on the other side.
+    pub fn ends(&self, at: Vec2) -> bool {
+        self.along(at)[0] > self.long() - LAST
     }
 
     /// What has to be added to a place here for the same place there.

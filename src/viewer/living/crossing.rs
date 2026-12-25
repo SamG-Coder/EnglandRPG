@@ -2,10 +2,14 @@
 //! people of the other place have waited there since `prepares`. All that
 //! belongs to him comes along between two pictures.
 use super::*;
-use crate::parish::Lock;
+use crate::{footing::EYE, parish::Lock, scene::Camera};
 
 /// So near to him things are his, or he has just laid them down.
 const HIS: f32 = 4.;
+/// Whoever is so near to him and so far from the middle of what he sees would
+/// be missed, in metres and as a cosine. C
+const MISSED: f32 = 90.;
+const ASIDE: f32 = 0.5;
 
 /// Who and what of a picture belongs to him, by the numbers of the place that
 /// he leaves and of the one into which he comes.
@@ -47,6 +51,20 @@ impl Living {
             && it.horses.may_cross(&there.systems.horses)
     }
 
+    /// Somebody stands before his eyes whom he would not see in the other place.
+    pub fn sees_anybody(&self, floor: &Footing, view: Camera) -> bool {
+        let folk = self.cast.iter().skip(1);
+        let folk = folk.filter_map(|who| self.parish.folk.get(who));
+        folk.filter(|it| it.here()).any(|it| {
+            let at = Vec2::from(it.at);
+            let at = at.extend(floor.ground_height(at) + EYE);
+            let way = at - view.eye;
+            way.length() < MISSED
+                && way.normalize_or_zero().dot(view.forward) > ASIDE
+                && floor.in_sight(view.eye, at)
+        })
+    }
+
     /// He goes on in the place of this one, and `from` is the one that he
     /// leaves.
     pub fn takes_over(&mut self, from: &mut Self, lock: &Lock) -> Along {
@@ -63,7 +81,7 @@ impl Living {
         let horse = own.horses.takes_over(&mut his.horses, by);
         std::mem::swap(&mut self.file, &mut from.file);
         std::mem::swap(&mut self.ways.open, &mut from.ways.open);
-        (self.dawned, self.passed) = (from.dawned, from.passed);
+        (self.dawned, self.passed, self.jumped) = (from.dawned, from.passed, from.jumped);
         (self.unsaved, self.trouble) = (from.unsaved.take(), from.trouble.take());
         (self.cue, self.wakes, self.before) = (from.cue.take(), 0., None);
         self.hint = "";

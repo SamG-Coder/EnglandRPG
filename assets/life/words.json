@@ -969,6 +969,19 @@
         "Give up. There is nowhere to go."
       ]
     },
+    "lets him go": {
+      "anybody": [
+        "Let him go. He cannot come back here.",
+        "Let him run. We know who he is.",
+        "He has left. Let him go."
+      ],
+      "nicholas": [
+        "Run, then. You do not come back past me, Will."
+      ],
+      "henry-rogerson": [
+        "Let him go. If he comes back, he is mine."
+      ]
+    },
     "hold him": {
       "anybody": [
         "Hold him.",

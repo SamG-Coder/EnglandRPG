@@ -2,7 +2,7 @@
 //! without a picture.
 use super::*;
 use crate::parish::{Act, Lying, Thing};
-use folk::tests::Stage;
+use folk::tests::{CAST, Stage};
 
 mod hunt;
 mod night;

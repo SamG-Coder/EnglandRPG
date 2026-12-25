@@ -2,7 +2,7 @@
 use super::*;
 use crate::{
     combat::tests::shells,
-    parish::{GUARDS, How, Sentence, words as book},
+    parish::{GUARDS, How, Lock, Place, Sentence, Stage as Way, words as book},
 };
 
 /// The smith.
@@ -119,6 +119,83 @@ fn whoever_sees_him_kill_goes_at_him_and_so_does_everybody_who_is_told() {
         for (a, b) in all[0].iter().zip(other) {
             assert!((a - b).abs() < 0.9, "{all:?}");
         }
+    }
+}
+
+/// The small village without its houses, at the end of the lane to York.
+fn at_the_edge() -> Stage {
+    let to = Vec2::new(-180., 110.);
+    let mut places: serde_json::Value = serde_json::from_str(PLACES).unwrap();
+    let shift = |at: &mut serde_json::Value| {
+        for (k, by) in to.to_array().into_iter().enumerate() {
+            at[k] = (at[k].as_f64().unwrap() + f64::from(by)).into();
+        }
+    };
+    let lanes = places["lanes"].as_array_mut().unwrap();
+    for lane in lanes {
+        lane["points"].as_array_mut().unwrap().iter_mut().for_each(shift);
+    }
+    for place in places["places"].as_array_mut().unwrap() {
+        shift(&mut place["at"]);
+    }
+    let floor = Footing::level([to - 90., to + 60.], to - 19.).unwrap();
+    let places = [&places.to_string(), ROUNDS];
+    let mut it = Stage::elsewhere(&CAST, places, floor, to + BEFORE);
+    it.living.go_on_to(12.);
+    it.put(["stand", "stack"]);
+    it
+}
+
+#[test]
+fn whoever_is_after_him_turns_back_where_the_road_leaves_the_place() {
+    for hz in [30f32, 60., 144.] {
+        let mut it = at_the_edge();
+        let begin = it.view.eye.truncate();
+        let lock = Lock::between(Place::Wharram, Place::Way).unwrap();
+        it.draw(1. / hz);
+        let parish = &mut it.living.parish;
+        let at = begin.extend(0.);
+        parish.did(What::Killed, Some("john-carter"), Some("durham"), at);
+        listen(&mut it, hz, 1.);
+        for who in ["nicholas", "alan"] {
+            let known = it.living.parish.deeds[0].known.get_mut(who).unwrap();
+            known.who = true;
+        }
+        waits(&mut it, hz, |it| foes(it).len() == 2 && far(it, 1) < 6.);
+        // He runs away from them as far as the middle of the lock.
+        let mut said = vec![];
+        let mut nearest = [f32::MAX; 2];
+        let mut left = None;
+        let way = |at: Vec2| (lock.after(at, 4.) - at).normalize();
+        for k in 0..(60. * hz) as usize {
+            let at = it.view.eye.truncate();
+            if lock.stage(at) == Way::Open {
+                break;
+            }
+            it.moves(at + way(at) * 3.2 * (k as f32 / hz).min(1.) / hz);
+            said.extend(listen(&mut it, hz, 1. / hz));
+            if Lock::is_away(Place::Wharram, it.view.eye.truncate()) {
+                assert!(k == 0 || left.is_none_or(|t| t < k), "{hz} Hz");
+                left.get_or_insert(k);
+            }
+            for i in [1, 2] {
+                nearest[i - 1] = nearest[i - 1].min(lock.far(it.at(i)));
+            }
+        }
+        assert!(foes(&it).is_empty() && left.is_some(), "{hz} Hz");
+        assert!(it.living.parish.asked.is_none() && !it.bout.duel.on_guard());
+        assert!(nearest.iter().all(|far| *far > 25.), "{hz} Hz: {nearest:?}");
+        let calls = |line: &&str| is_case(&it, line, "lets him go");
+        assert_eq!(said.iter().copied().filter(|it| calls(&it)).count(), 1, "{said:?}");
+        // They go home, and nobody comes after him while he stands there.
+        listen(&mut it, hz, 20.);
+        assert!(foes(&it).is_empty());
+        for i in [1, 2] {
+            assert!(lock.far(it.at(i)) > 45., "{hz} Hz: {}", it.at(i));
+        }
+        // Whoever sees him come back is after him again.
+        it.moves(it.at(1) + Vec2::X * 5.);
+        waits(&mut it, hz, |it| foes(it).contains(&"nicholas"));
     }
 }
 

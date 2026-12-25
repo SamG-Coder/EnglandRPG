@@ -88,6 +88,8 @@ pub(super) struct Law {
     rest: f32,
     deeds: usize,
     busy: bool,
+    /// He is on the road that leads away, where nobody runs after him.
+    away: bool,
     /// Seconds for which his blade has been out.
     out: f32,
     /// The deeds about which somebody has cried out, or has said that his

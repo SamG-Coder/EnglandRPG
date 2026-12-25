@@ -43,8 +43,6 @@ pub(super) struct Locks {
     waits: Option<Instant>,
     /// Places that go. They have to be gone before the card is.
     goes: Vec<JoinHandle<Result<()>>>,
-    /// He has heard why it stays dark.
-    told: bool,
 }
 
 impl Drop for Locks {
@@ -149,7 +147,10 @@ impl Live {
         let now = living.parish.now;
         let since = ready.grounds.since().map_or(0., |then| now.since(then));
         let old = since.abs() > OLD * living::PACE;
-        if stage == Stage::Open && self.may_cross(ready) {
+        if stage == Stage::Open
+            && self.may_cross(ready)
+            && (lock.ends(at) || !self.sees_anybody(ready, lock))
+        {
             return self.crosses(o);
         }
         if old && away < NEAR && stage != Stage::Open {
@@ -203,10 +204,22 @@ impl Live {
             && self.bout.as_ref().is_some_and(|bout| bout.may_cross())
     }
 
+    /// Somebody would be gone before his eyes, or would be there at once.
+    fn sees_anybody(&self, ready: &Ready, lock: &Lock) -> bool {
+        let here = [(&self.living, &self.footing, Vec3::ZERO)];
+        let there = &ready.grounds;
+        let all = here.into_iter().chain([(&there.living, &there.footing, lock.shift())]);
+        all.into_iter().any(|(living, floor, by)| {
+            let mut view = self.renderer.camera;
+            view.eye += by;
+            let both = living.as_ref().zip(floor.as_ref());
+            both.is_some_and(|(living, floor)| living.sees_anybody(floor, view))
+        })
+    }
+
     /// He goes over. The next picture shows him in the other place, and goes on
     /// from the last one of this place like any other picture.
     fn crosses(&mut self, o: &mut Options) -> Result<()> {
-        let begins = Instant::now();
         let (lock, stream) = self.locks.next.take().context("a lock")?;
         let mut ready = stream.take().context("the other place")?;
         let Ready { place, grounds } = &mut *ready;
@@ -222,13 +235,8 @@ impl Live {
         self.renderer.goes_over(place, first, &over)?;
         let back = Lock::between(lock.to, lock.from).context("no lock leads back")?;
         self.locks.next = Some((back, Stream::there(ready)));
-        self.locks.told = false;
         crate::clock::lap("crossing");
-        println!(
-            "He goes over to {} in {:.1} ms",
-            lock.to.name(),
-            begins.elapsed().as_secs_f64() * 1e3
-        );
+        crate::load_mark(&format!("he is over in {}", lock.to.name()));
         Ok(())
     }
 

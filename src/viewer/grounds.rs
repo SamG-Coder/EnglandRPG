@@ -150,6 +150,9 @@ impl Grounds {
         let last = live.renderer.shown();
         let mut first = place.pose().clone();
         own.follows(his, &along, lock, last, &mut first);
+        for [_, here] in along.who.iter().copied() {
+            self.rig.follow(&mut first, here);
+        }
         let bouts = self.bout.as_mut().zip(live.bout.as_mut());
         let (own, his) = bouts.context("nobody to fight with")?;
         own.takes_over(his, lock.shift());

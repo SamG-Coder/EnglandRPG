@@ -201,6 +201,9 @@ impl Law {
 
     /// How far beyond him somebody runs who sees him go away.
     fn ahead(&self, who: &str, now: &Now) -> Vec2 {
+        if self.away {
+            return Vec2::ZERO;
+        }
         let him = now.view.eye.truncate();
         let way = at(now, who).map_or(Vec2::ZERO, |at| (him - at).normalize_or_zero());
         let on = way * way.dot(self.watch.goes).max(0.) * LEADS;
@@ -214,7 +217,7 @@ impl Law {
     /// Who goes at him now, and what they call to him. Returns whether anybody
     /// does.
     pub(super) fn hunts(&mut self, sights: &Sights, now: &mut Now) -> bool {
-        let free = self.hunt.yields.is_none() && !lies(now);
+        let free = self.hunt.yields.is_none() && !lies(now) && !self.away;
         let home = [yard()[0], table()].map(|at| at.to_array());
         let mut foes = BTreeMap::new();
         for (d, deed) in now.parish.deeds.iter().enumerate() {
@@ -241,6 +244,15 @@ impl Law {
             }
         }
         let far = |who: &String| sights.get(who).map_or(f32::MAX, |it| it.far);
+        if self.away {
+            let near = |a: &&String, b: &&String| far(a).total_cmp(&far(b));
+            let after = now.parish.fight.foes.iter();
+            if let Some(who) = after.filter(|who| far(who) < LOSES).min_by(near) {
+                self.lines.clear();
+                self.speaks = self.speaks.min(NOTICES);
+                self.says("lets him go", who, now);
+            }
+        }
         // Whoever is not against him any more does not want to fight him.
         let fight = &mut now.parish.fight;
         let before = &fight.foes;
