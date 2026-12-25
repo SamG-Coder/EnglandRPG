@@ -2,10 +2,14 @@
 in pieces, the rock where a bank is cut into it, stones of the stream, roots, and
 the heather of the moor."""
 
+import functools
 import sys
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import ConvexHull
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'city')]
@@ -24,6 +28,8 @@ CHALK = np.array([[.500, .485, .435], [.360, .325, .255], [.615, .600, .550], [.
 FIELD = np.array([[.30, .245, .175], [.24, .205, .16], [.42, .375, .30], [.19, .115, .072]])
 # how many stones to step on lie in the stream, and how far left of the road
 STEPS, STEPS_AT = 8, 2.05
+# the steepest ground on which a loose stone stays, about 25 degrees
+LEVEL = .46
 
 
 def lay_stone(mesh, p, tone, sunk, round_, at=(0., 0., 0.), welded=False):
@@ -278,6 +284,34 @@ def make(name):
     return KINDS[kind][1](np.random.default_rng([1368, 77, sum(map(ord, kind)), k]))
 
 
+@functools.cache
+def singles(name):
+    """The single stones of a piece: the middle of each and how high it is. The
+    ground it was made for lies at nought."""
+    v, f = make(name).arrays()
+    p, same = np.unique(v[:, :3].round(5), axis=0, return_inverse=True)
+    f = same.ravel()[f]
+    ends = f[:, :2].ravel(), f[:, 1:].ravel()
+    count, own = connected_components(coo_matrix((np.ones(2*len(f)), ends), (len(p), len(p))), False)
+    many = np.bincount(own, minlength=count)
+    middle = np.stack([np.bincount(own, p[:, k], count)/many for k in range(2)], 1)
+    return middle, ndimage.maximum(p[:, 2], own, np.arange(count))
+
+
+def sunk(land, name, rows):
+    """Lower each piece until none of its stones hangs over a hollow. Where that
+    would be too much it does not lie well, and goes."""
+    middle, high = singles(name)
+    middle = middle[high > .008]
+    c, s = np.cos(rows[:, 3:4]), np.sin(rows[:, 3:4])
+    x, y = (rows[:, 4:5]*v for v in (c*middle[:, 0]-s*middle[:, 1], s*middle[:, 0]+c*middle[:, 1]))
+    ground = land.height(rows[:, :1]+x, rows[:, 1:2]+y)
+    gap = np.max(rows[:, 2:3]+rows[:, 5:6]*x+rows[:, 6:7]*y-ground, 1)+.006
+    rows = rows.copy()
+    rows[:, 2] -= np.maximum(gap, 0.)
+    return rows[gap < .075]
+
+
 def lie(land, stretch=(0., 1e9), widest=22.):
     """Where they lie: name, place, turn, scale and slope of each."""
     found = {}
@@ -316,7 +350,9 @@ def lie(land, stretch=(0., 1e9), widest=22.):
         lay('Track chalk', dry & (r > .996) & (look['free'] < 1.) & (look['turf'] > .8) & (chalk > .5), x, y, z, i, j,
             salt+10, .5, .8, flat)
         stony = (1.-chalk)*bare*(fall < .75)*smooth((patch-.36)/.25)*(look['free'] < 3.)
-        lay('Field stones', dry & (r < .34*stony*(1.-look.get('gravel', 0.*s))), x, y, z, i, j, salt+13, .8, 1.3, flat)
+        # There are more of them by the ford.
+        stony = np.maximum(stony, 1.3*bare*(1.-look['rut'])*smooth((19.-abs(s-SPLASH))/6.)*(abs(d) < 7.))
+        lay('Field stones', dry & (fall < LEVEL) & (r < .34*stony*(1.-look.get('gravel', 0.*s))), x, y, z, i, j, salt+13, .8, 1.3, flat)
 
         down = np.arctan2(dx, -dy)
         # Rolled stones in the bed of the stream, most where the road goes
@@ -327,7 +363,7 @@ def lie(land, stretch=(0., 1e9), widest=22.):
         want = .85*smooth((reach-b)/.7)*(1.-.6*look['rut'])
         want = np.maximum(want, .55*look.get('gravel', 0.*s)*(abs(look['river']) > 11.))
         # On a steep bank none would stay.
-        lay('Rolled stones', (r < want) & (look['pond'] > 1.1) & (fall < .5), x, y, z, i, j, salt+28, .75, 1.25, flat)
+        lay('Rolled stones', (r < want) & (look['pond'] > 1.1) & (fall < LEVEL), x, y, z, i, j, salt+28, .75, 1.25, flat)
 
         # Roots come out below the turf of the steep banks near trees and hedges.
         top = smooth((fall-.42)/.2)*smooth((look['under']-.02)/.05)*smooth((.55-look['under'])/.15)*np.maximum(np.maximum(smooth((trees-.05)/.3), wood.lane(s)), .3*(s < SPLASH))
@@ -386,4 +422,6 @@ def lie(land, stretch=(0., 1e9), widest=22.):
     want *= smooth((noise(p, 4.6, 462)-.33)/.15)*smooth((look['free']-.25)/.7)*(1.-.5*smooth((abs(d)-26.)/14.))
     lay('Heather', (wood.dice(i, j, 463) < .9*want) & (look['wet'] < .5) & (look['pond'] > 1.2), x, y, look['z'], i, j,
         464, .65, 1.3, land.slope(x, y, .3))
-    return {name: np.concatenate(rows) for name, rows in found.items()}
+    out = {name: np.concatenate(rows) for name, rows in found.items()}
+    return {name: sunk(land, name, rows) if name[:-3] in ('Rolled stones', 'Field stones', 'Chalk spill') else rows
+            for name, rows in out.items()}
