@@ -26,6 +26,7 @@ struct Session {
     bool generation{};
     sl::ViewportHandle viewport{0};
     sl::FrameToken* frame{};
+    bool told{}; // whether that frame has its camera already
     PFun_slInit* init{};
     PFun_slShutdown* shutdown{};
     PFun_slGetFeatureRequirements* requirements{};
@@ -221,7 +222,10 @@ extern "C" bool er_sl_reflex(Session* s, uint32_t mode) {
 }
 
 extern "C" bool er_sl_sleep(Session* s) {
-    if (s->frame) return true; // one sleep across non-blocking acquire retries
+    // One sleep across non-blocking acquire retries. But a frame that has its
+    // camera and was never shown is lost, for no other one may take its token.
+    if (s->frame && !s->told) return true;
+    s->told = false;
     if (!ok("frame token", s->token(s->frame, nullptr)) || !s->frame) return false;
     return !s->sleep || ok("Reflex sleep", s->sleep(*s->frame));
 }
@@ -236,6 +240,7 @@ extern "C" uint32_t er_sl_message(const MSG* msg) {
 
 extern "C" bool er_sl_post_present(Session* s, uint32_t* count) {
     s->frame = nullptr;
+    s->told = false;
     if (!count) return true;
     sl::DLSSGState state{};
     if (!ok("Frame Generation present", s->state(s->viewport, state, nullptr))) return false;
@@ -275,6 +280,7 @@ extern "C" bool er_sl_inputs(Session* s, VkCommandBuffer cmd, const Camera& came
     c.motionVectors3D = sl::Boolean::eFalse;
     c.reset = camera.reset ? sl::Boolean::eTrue : sl::Boolean::eFalse;
     if (!ok("camera constants", s->constants(c, *s->frame, s->viewport))) return false;
+    s->told = true;
     auto depth = texture(guides[0]);
     auto motion = texture(guides[1]);
     auto scene = texture(guides[2]);
