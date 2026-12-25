@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, VecDeque},
     io::Write,
+    path::Path,
 };
 mod times;
 
@@ -166,6 +167,9 @@ pub(in crate::viewer) enum Lens {
         #[serde(default)]
         to: [f32; 2],
         fov: f32,
+        /// It goes with his head, wherever he looks.
+        #[serde(default)]
+        face: bool,
     },
     /// At a place in the village.
     Place {
@@ -184,13 +188,20 @@ impl Lens {
                 at,
                 to,
                 fov,
+                face,
             } => {
                 let frame = frames.get(man)?;
+                let to = Vec2::from(to).extend(at);
+                if face {
+                    let head = frame.joint(FACE[0]);
+                    let [eye, to] = [from.into(), to].map(|it| head.point(it));
+                    return scene::Camera::new(eye, to, fov).ok();
+                }
                 let turn = frame.facing.unwrap_or(glam::Quat::IDENTITY);
                 // Water carries him no deeper than so.
                 let deep = frame.bath.map_or(0., |over| (over - 1.45).max(0.));
                 let place = |v: Vec3| frame.root + deep * Vec3::Z + turn * v;
-                scene::Camera::new(place(from.into()), place(Vec2::from(to).extend(at)), fov).ok()
+                scene::Camera::new(place(from.into()), place(to), fov).ok()
             }
             Self::Place { eye, to, fov } => scene::Camera::new(eye.into(), to.into(), fov).ok(),
         }
@@ -216,6 +227,7 @@ impl Lens {
                     at,
                     to,
                     fov,
+                    face,
                 },
                 Beside {
                     from: b,
@@ -233,6 +245,7 @@ impl Lens {
                     at,
                     to,
                     fov,
+                    face,
                 }
             }
             (
@@ -807,6 +820,7 @@ fn a_lens_glides_to_another_one_of_its_kind() {
         at: 1. + x,
         to: [x, 0.],
         fov: 40. + x,
+        face: false,
     };
     for ends in [[place(0.), place(8.)], [beside(1, 0.), beside(1, 8.)]] {
         let glide = Glide {
