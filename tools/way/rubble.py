@@ -138,7 +138,7 @@ def pebble(rng, size, square=.80, cuts=2):
     return p@np.array([[np.cos(t), np.sin(t), 0.], [-np.sin(t), np.cos(t), 0.], [0., 0., 1.]]), f
 
 
-def lay_pebble(mesh, p, f, tone, sunk, at=(0., 0., 0.)):
+def lay_pebble(mesh, p, f, tone, sunk, at=(0., 0., 0.), rough=.92):
     """A round stone, sunk so much of its height into the earth. Its light goes
     on over all its triangles, so that none shows as a flat face."""
     corner = np.zeros_like(p)
@@ -158,11 +158,12 @@ def lay_pebble(mesh, p, f, tone, sunk, at=(0., 0., 0.)):
         if len(own):
             used, own = np.unique(own, return_inverse=True)
             mesh.add(p[used]+shift, corner[used], np.delete(p[used], k, 1)+[at[0], at[1]+.37*k], tone*dirty[used], 'open-chalk',
-                     own.reshape(-1, 3), .92)
+                     own.reshape(-1, 3), rough)
 
 
-def rolled(rng):
-    """Stones in and beside the stream, the size of a nut to that of a loaf."""
+def rolled(rng, wet=False):
+    """Stones in and beside the stream, the size of a nut to that of a loaf. Those
+    in the water are wet to the top, so they are darker and shine a little."""
     mesh = kit.Mesh()
     for _ in range(rng.integers(16, 30)):
         size = .012*(9.**(rng.random()**2.))
@@ -170,7 +171,7 @@ def rolled(rng):
         # What lies in water for long is stained, chalk too.
         tone = (CHALK[rng.integers(3)]*STAINED if rng.random() < .35 else FIELD[rng.integers(3)])*np.exp(rng.normal(-.1, .18))
         p, f = pebble(rng, size*np.array([1., rng.uniform(.65, .95), rng.uniform(.45, .75)]), cuts=1 if size < .022 else 2)
-        lay_pebble(mesh, p, f, tone, rng.uniform(.28, .55), (r*np.cos(a), r*np.sin(a), 0.))
+        lay_pebble(mesh, p, f, tone*(.52 if wet else 1.), rng.uniform(.28, .55), (r*np.cos(a), r*np.sin(a), 0.), .42 if wet else .92)
     return mesh
 
 
@@ -190,12 +191,10 @@ def ploughed(rng):
 def step(rng):
     """A flat stone to step on, with its upper side at nought."""
     mesh = kit.Mesh()
-    p, f = pebble(rng, np.array([.30, .23, .17])*rng.uniform(.88, 1.12, 3), .72, 3)
-    # Feet have worn it flat, and it is as wide at the ground as anywhere.
-    flat = .060+.05*p[:, 0]+.04*p[:, 1]
+    # It is widest below the water, and feet have worn it flat above.
+    p, f = pebble(rng, np.array([.33, .26, .19])*rng.uniform(.90, 1.10, 3), .72, 3)
+    flat = .115+.05*p[:, 0]+.04*p[:, 1]
     p[:, 2] = flat-.016*np.logaddexp(0., (flat-p[:, 2])/.016)
-    around = np.hypot(*(p[:, :2]/[.30, .23]).T)
-    p[:, :2] *= np.where(p[:, 2] < 0., np.clip(1./np.maximum(around, .05), 1., 1.6), 1.)[:, None]**.7
     p[:, 2] -= p[:, 2].max()
     lay_pebble(mesh, p, f, FIELD[1]*rng.uniform(.9, 1.2), 0., (0., 0., p[:, 2].min()))
     return mesh
@@ -310,7 +309,7 @@ def heather(rng):
 KINDS = {'Chalk spill': (8, lambda rng: chips(rng, 46, .36, .0045, .025, 2.2, 0., (.42, .62), .08, .30, .85)),
          'Track chalk': (10, lambda rng: chips(rng, 90, .36, .0035, .017, 2.4, 0., (.45, .80), .07, .34)),
          'Field stones': (6, ploughed),
-         'Rolled stones': (8, rolled), 'Stepping stone': (4, step), 'Brook stones': (8, fallen), 'Froth': (6, froth), 'Roots': (6, roots), 'Heather': (7, heather)}
+         'Rolled stones': (8, rolled), 'Wet stones': (8, lambda rng: rolled(rng, True)), 'Stepping stone': (4, step), 'Brook stones': (8, fallen), 'Froth': (6, froth), 'Roots': (6, roots), 'Heather': (7, heather)}
 
 
 def make(name):
@@ -393,12 +392,15 @@ def lie(land, stretch=(0., 1e9), widest=22.):
         # Rolled stones in the bed of the stream, most where the road goes
         # through it, and on the shoals of the river.
         b, run = land.stream.near(x, y)
-        b = abs(b-land.running(run, 'bend')[0])
+        b = b-land.running(run, 'bend')[0]
+        wet = (abs(b) < 3.5) & (z < land.surface(run, b)+.05)
+        b = abs(b)
         reach = .75+1.5*smooth((7.-land.crossed(x, y))/3.5)
         want = .85*smooth((reach-b)/.7)*(1.-.6*look['rut'])
         want = np.maximum(want, .55*look.get('gravel', 0.*s)*(abs(look['river']) > 11.))
         # On a steep bank none would stay.
-        lay('Rolled stones', (r < want) & (look['pond'] > 1.1) & (fall < LEVEL), x, y, z, i, j, salt+28, .75, 1.25, flat)
+        for name, own in (('Rolled stones', ~wet), ('Wet stones', wet)):
+            lay(name, own & (r < want) & (look['pond'] > 1.1) & (fall < LEVEL), x, y, z, i, j, salt+28, .75, 1.25, flat)
 
         # Roots come out below the turf of the steep banks near trees and hedges.
         top = smooth((fall-.42)/.2)*smooth((look['under']-.02)/.05)*smooth((.55-look['under'])/.15)*np.maximum(np.maximum(smooth((trees-.05)/.3), wood.lane(s)), .3*(s < SPLASH))
@@ -460,5 +462,5 @@ def lie(land, stretch=(0., 1e9), widest=22.):
     lay('Heather', (wood.dice(i, j, 463) < .9*want) & (look['wet'] < .5) & (look['pond'] > 1.2), x, y, look['z'], i, j,
         464, .65, 1.3, land.slope(x, y, .3))
     out = {name: np.concatenate(rows) for name, rows in found.items()}
-    return {name: sunk(land, name, rows) if name[:-3] in ('Rolled stones', 'Field stones', 'Chalk spill') else rows
+    return {name: sunk(land, name, rows) if name[:-3] in ('Rolled stones', 'Wet stones', 'Field stones', 'Chalk spill') else rows
             for name, rows in out.items()}

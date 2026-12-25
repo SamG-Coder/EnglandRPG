@@ -60,7 +60,7 @@ class Brook(unittest.TestCase):
     def test_the_stones_lie_in_the_ground(self):
         hang, steep, count = [], [], 0
         for name, rows in rubble.lie(self.land, (rubble.SPLASH-30., rubble.SPLASH+30.)).items():
-            if name[:-3] not in ('Rolled stones', 'Field stones'):
+            if name[:-3] not in ('Rolled stones', 'Wet stones', 'Field stones'):
                 continue
             middle, high = rubble.singles(name)
             middle = middle[high > .008]

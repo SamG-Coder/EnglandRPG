@@ -91,7 +91,7 @@ Running water has its chart along the stream, in units of 2.14 m, and its corner
 
 On each side `water.shores` looks for the bank, so that the sheet ends within it. Its rim goes down into the ground, and its ends lie below the water of the spring and of the river. The lit point of round ground is not raised where running water stands over it (`runs` in the shaders), else the shallow shore would have a black edge.
 
-`Land.surface` gives the height of the water. Beside its bed it already stands as low as the pool below the next row of stones, else a sheet of water would lie across the hollows of the road.
+`Land.surface` gives the height of the water. A row of stones lies askew in the bed but does not go on beside it, and beside each fall lies a short shoulder of gravel, else a sheet of water would lie across the hollows of the road.
 
 In the end `Land.eased` draws the ground within 1.75 m of the middle of the road together where it is steeper than 22 degrees, so that man and beast can go there everywhere. `test_road.py` walks the middle and the lines 0.75 m beside it, and looks across the road from 1.6 m on one side to 1.6 m on the other: nothing is steeper than 25 degrees on the finest cells of 12.5 cm. No barrier of `wood.stops` stands within 1.4 m of the middle either. The bridge has a deck of its own and is left out.
 

@@ -219,12 +219,9 @@ class Land:
 
     def surface(self, run, within):
         """How high the water stands, so far from the middle of its bed. A row of
-        stones lies askew in the bed, but does not go on beside it: there the
-        water already stands as low as the pool below."""
+        stones lies askew in the bed, but does not go on beside it."""
         half, skew = self.running(run, 'half', 'skew')
-        askew = run+skew*np.clip(within, -half-.2, half+.2)
-        here, below = (np.interp(at, self.falls['s'], self.falls['level']) for at in (askew, askew+.7))
-        return here+(below-here)*smooth((abs(within)-half-.15)/.3)
+        return np.interp(run+skew*np.clip(within, -half-.2, half+.2), self.falls['s'], self.falls['level'])
 
     # the land before anybody walked there
 
@@ -594,7 +591,7 @@ class Land:
             return
         p = np.stack([x[on], y[on], 0.*d], 1)
         cross, half, bend, even, skew = self.running(run, 'through', 'half', 'bend', 'even', 'skew')
-        level = self.surface(run, d-bend)
+        level = held = self.surface(run, d-bend)
         deep, = self.running(run+skew*np.clip(d-bend, -half-.2, half+.2), 'deep')
         half = half*(1.+(.10+.65*cross)*(noise(p, 1.9, 522)-.5)+.22*(noise(p, .7, 527)-.5))
         d = d-bend
@@ -610,7 +607,13 @@ class Land:
         bed += (.030*(noise(p, .42, 529)-.5)+.016*(noise(p, .19, 530)-.5))*smooth((.6-over)/.4)*(1.-cross)
         # Beasts and wheels have made its floor a little uneven.
         bed += cross*(.034*(noise(p, 2.1, 525)-.5)+.020*(noise(p, .5, 526)-.5))
-        z[on] = least(z[on], bed, .10)
+        # Beside a fall it has thrown up a short shoulder of gravel. Without it the
+        # water would run out into the hollows of the road.
+        rows = self.falls['rows']
+        k = np.clip(np.searchsorted(rows, run), 1, len(rows)-1)
+        fall = np.minimum(abs(run-rows[k-1]), abs(run-rows[k]))
+        shoulder = held+.05-.45*np.maximum(over-.65, 0.)-.8*np.maximum(.40-over, 0.)-.55*np.maximum(fall-.55, 0.)
+        z[on] = np.maximum(least(z[on], bed, .10), np.where((over > .05) & (fall < 1.8), shoulder, -99.))
         # Stones and earth stay dark as far as it splashes, and the wheels carry
         # some of it along the road.
         rim = .28+.38*noise(p, .9, 528)

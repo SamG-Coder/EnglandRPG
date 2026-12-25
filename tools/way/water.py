@@ -117,7 +117,7 @@ def breaking(land):
     how far off its middle, and half their width."""
     out = []
     for name, rows in rubble.lie(land, (path.SPLASH-14., path.SPLASH+14.)).items():
-        if name[:-3] not in ('Rolled stones', 'Stepping stone', 'Brook stones'):
+        if name[:-3] not in ('Rolled stones', 'Wet stones', 'Stepping stone', 'Brook stones'):
             continue
         v, f = rubble.make(name).arrays()
         p, same = np.unique(v[:, :3].round(5), axis=0, return_inverse=True)
