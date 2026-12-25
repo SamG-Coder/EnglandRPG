@@ -453,8 +453,7 @@ def strew(r):
     k = 2600
     p = np.stack([rng.uniform(.3, h.wide-.3, k), rng.uniform(.3, d-.3, k)], 1)
     p = p[(np.hypot(*(p-h.fire).T) > .95) & (abs(p[:, 0]-x) > .2)]
-    street.lumps(r.mesh, on(p, .0015), rng.uniform(.0015, .0045, len(p)), kit.paint([.24, .185, .10], rng, len(p), .35, .06), rng,
-                 .4, 'plain')
+    wares.chaff(r.mesh, on(p, 0.), rng.uniform(.0018, .0048, len(p)), kit.paint([.24, .185, .10], rng, len(p), .35, .06), rng)
     # ash that has been trodden out of the hearth, and cinders
     k = 260
     a, far = rng.uniform(0., 6.28, k), .85+np.abs(rng.normal(0., .28, k))

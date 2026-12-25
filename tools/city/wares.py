@@ -71,7 +71,7 @@ def tick(mesh, level, xs, ys, low, tone, rng):
     round_ = np.sqrt(np.clip(edge/.05, 0., 1.))
     z = low+.05+(top-low-.05)*round_
     q = np.stack([x, y, z], -1)
-    cloth(mesh, q, aged((n, m), tone, rng, q), 'linen', .002)
+    cloth(mesh, q, aged((n, m), tone, rng, q), 'linen', .002, back=0)
     skirt = np.stack([q, q*[1., 1., 0.]+UP*low])
     for line in (skirt[:, :, 0], skirt[:, :, -1], skirt[:, 0], skirt[:, -1]):
         cloth(mesh, line, np.asarray(tone)*.85, 'linen', .002)
@@ -273,7 +273,7 @@ def cloth_rod(mesh, wide, x, rng):
         kit.rods(mesh, ring[:-1], ring[1:], .0028, [.34, .28, .17], 'cord', 5)
 
 
-def wall_cloth(rng, wide, high, ground=(.235, .062, .038), motif='roses', loops=9, step=.008,
+def wall_cloth(rng, wide, high, ground=(.235, .062, .038), motif='roses', loops=9, step=.0095,
                rod=True, worn=1., back=6):
     """Linen painted in size colours, hung on cords from a rod before the wall
     at y zero. Its upper edge is at zero."""
@@ -998,6 +998,20 @@ def rushes(mesh, p, rng, lift, long=(.16, .42), fresh=0., wide=.0042):
     f = np.array(f)[:, ::-1]
     uv = np.stack([np.zeros(q.shape[:-1]), np.zeros(q.shape[:-1])], -1)
     mesh.add(q, unit(n), uv, np.broadcast_to(tone[:, None, None], q.shape), 'plain', f[None]+np.arange(k)[:, None, None]*12, .72)
+
+
+def chaff(mesh, p, size, tone, rng):
+    """Husks and bits of straw, small enough that a flake does for each."""
+    k = len(p)
+    a, lean = rng.uniform(0., 2*np.pi, k), rng.uniform(-.45, .45, (k, 1))
+    way = np.stack([np.cos(a), np.sin(a), 0*a], 1)
+    long = way*rng.uniform(1., 2.6, (k, 1))*np.asarray(size)[:, None]
+    side = (np.stack([-way[:, 1], way[:, 0], 0*a], 1)+UP*lean)*(np.asarray(size)[:, None]*.62)
+    q = np.asarray(p)[:, None]+UP*.0006+np.stack([-long-.3*side, .15*long-side, long+.25*side, -.2*long+side], 1)
+    q[..., 2] = np.maximum(q[..., 2], np.asarray(p)[:, None, 2]+.0003)
+    n = unit(np.cross(q[:, 2]-q[:, 0], q[:, 3]-q[:, 1]))
+    mesh.add(q, np.broadcast_to(n[:, None], q.shape), np.zeros((k, 4, 2)), np.broadcast_to(tone[:, None], q.shape), 'plain',
+             np.array([[0, 1, 2], [0, 2, 3]])[None]+np.arange(k)[:, None, None]*4, .85)
 
 
 def righted(mesh):

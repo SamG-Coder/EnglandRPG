@@ -18,6 +18,7 @@ The first line needs numpy, a prepared village and about a minute. It writes `yo
 | `plan.py` | lines of streets and fronts, the wall, where he begins, heights of the ground |
 | `ground.py` | the earth, its slope, and the barriers from everything that stands in the way |
 | `house.py` | timber houses with jetties, braces, shutters, shops, tiles |
+| `roof.py`, `front.py` | the look, the strips and the ridge of a roof; the order of doors, shops and windows of a front |
 | `stone.py` | walls of blocks, arches, tracery, battlements |
 | `gate.py`, `church.py` | the bar with its barbican, the churches, the Minster |
 | `inn.py` | an inn that he can enter: its walls, floor and hearth, and what the game has to know of it |
@@ -59,7 +60,32 @@ The floor is a mesh of its own that is trodden down along `Inn.ways` and rises b
 
 ## What is shared
 
-Houses that he can stand before are all different and lie in the scene once. Their roof tiles are not: a strip of tiles of a given length and number of courses is one mesh with many copies. So are the pieces of paving, the litter, the tufts of grass, posts and bars of fittings, and thirty houses that stand for some 2,300 behind the streets. A piece of paving is half a metre across with every cobble modelled, and it is placed with the slope of the ground.
+Houses that he can stand before are all different and lie in the scene once. Their roof tiles are not: a strip of tiles of a given length and number of courses is one mesh with many copies. So are the pieces of paving, the litter, the tufts of grass, posts and bars of fittings, and 36 houses that stand for some 2,300 behind the streets. A piece of paving is half a metre across with every cobble modelled, and it is placed with the slope of the ground.
+
+## No two roofs alike
+
+A strip has only a form ([roof.py](../../tools/city/roof.py)). What a tile looks like is worked out where it lies ([looks.glsl](../../shaders/looks.glsl)), which costs no corners and no maps:
+
+- Every copy of a strip or of a far house carries a number of 16 bits, `site.looks` beside `site.patches`. It names the clay, the age, the moss, how much was mended, and which roof it is. `City.look` draws up to 16 of them for a house and takes one that is unlike all roofs within 55 m.
+- Every tile has a cell of the chart to itself, from 1000 on, so the shader knows which tile of the strip it is. Together with the place of the copy that gives each tile its own tone.
+- Bleached ridges, mended courses and patches, dark runs, moss on the north side and lichen come from the place in the world and go on across the strips.
+
+A roof is cut into strips of four to seven tiles in an order of its own. They lock into each other by half a tile, so no seam shows. `House.settle` lets the ridge and the plates sink and gives each roof a pitch between 0.90 and 1.12 of the common one. The strips follow with the two slopes of their copy. Roofs that he cannot come near to have one sheet for each course, and the shader draws the joints.
+
+The cobbles use the same numbers for the colour of each stone. Every stall has an awning of its own, and the cloth differs from the two before it.
+
+Ten roofs seen straight on under a grey sky were measured for repeats, one tone for each tile, with the course spacing taken out and without the ridge, the louvre and the edges in the shade of a wall. The figure is the highest second peak of the picture laid over itself.
+
+| | Before | Now |
+| --- | --- | --- |
+| Highest second peak of a roof, broad stains taken out | 0.37 to 0.93 | 0.12 to 0.24 |
+| The same with the stains left in | 0.38 to 0.92 | 0.13 to 0.35 |
+| Highest likeness of two roofs, stains taken out | 0.98 | 0.25 |
+| The same with the stains left in | 0.94 | 0.34 |
+
+Tiles thrown at random stay below 0.15 to 0.22 in 95 of 100 tries, depending on the size of the roof. With the stains left in, two of the ten roofs are above 0.25, at 0.27 and 0.35.
+
+A front is drawn up to 40 times and compared with all fronts within 95 m by the order of its doors, shops and windows, also from right to left, its storeys, bays, heights, braces and coat ([front.py](../../tools/city/front.py)).
 
 ## Ground, paving and weather
 
@@ -101,8 +127,12 @@ Measured on 25 December 2026 on an RTX 5080 at 2560 x 1440, with two full men an
 
 | Where he stands | Card | Processor |
 | --- | --- | --- |
-| On the road before the bar | 20.0 ms | 5.2 ms |
-| In Goodramgate | 24.2 ms | 5.1 ms |
-| In the market | 22.2 ms | 5.2 ms |
+| On the road before the bar | 21.8 ms | 6.1 ms |
+| In Goodramgate | 26.0 ms | 5.9 ms |
+| In the market | 23.7 ms | 5.8 ms |
 
-The scene has 10.9 million triangles, and 333 million with every copy counted. It takes 1.4 GiB on the card as a still picture without people, where the village takes 3.1 GiB, and 4.5 GiB in play with two men and DLSS 5. Loading needs 8.5 GiB of main memory.
+Before the roofs and fronts of their own the card needed 20.0, 24.2 and 22.2 ms.
+
+The scene has 17.7 million triangles and 15.2 million corners in 1,039 parts, and 275 million triangles with every copy counted. It takes 5.1 GiB on the card in play with two men and DLSS 5. Main memory peaks at 9.8 GiB while loading and stands at 6.3 GiB in play.
+
+Houses behind the streets, far churches and the Minster are built coarser: sheets for the courses of tiles, plain arches, stones without a worked rim. Corners go where he can come near.

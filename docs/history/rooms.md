@@ -23,6 +23,7 @@ What the game puts into the inn in Goodramgate and into St Martin's at Wharram P
 - **R** Wet cloaks hang near the door, with a bag, a hat, boots, a pack and saddlebags on the chests. A bill, a spear and a buckler stand where the host can see them. That hosts had to keep the arms of their guests is a London rule that we know only from memory.
 - **R** Bacon, onions, herbs and dried cod hang from the ties, where the smoke reaches them. The iron branch with four candles hangs there too, as in Toky's hall. A lantern hangs unlit over the table, for the fire gives light enough. The one in the chamber burns from dusk to dawn, which is **C**.
 - **R** The chamber has three beds, for guests shared rooms and often beds. The good one is wide enough for two, with a cloth at its head and a mat before it. Someone has just got out of one of the plain ones. Sheets, blankets, a chest with a basin and a jug, a pot, cloaks and boots.
+- **R** The beds are low boxes of planks with a sack of straw on ropes. The straw has given way where people lie, linen and blanket are creased, and the blanket hangs over the edge in folds. The creases, the full pillows and the sheet over the edge were compared with a photograph of a made-up bed in a merchant's house of a later time (12). We found none of a bed at Bayleaf or Barley Hall. The hall of Barley Hall in York, as furnished today, has trestle tables, benches, painted hangings and cushions like the ones here (13).
 - **R** Rushes and straw lie deep by the walls and under the tables and are worn through where people walk. There are none near the fire. Ash has been trodden out of the hearth. That halls were strewn with rushes we know only from memory.
 - **R** The walls are greasy where backs lean, dark where hands take hold of a post, and scuffed above the floor. The roof is black over the hearth.
 - **C** Every length, tint and state of wear, and that the inn has no glass, no carpet and no picture of its sign.
@@ -41,8 +42,23 @@ What the game puts into the inn in Goodramgate and into St Martin's at Wharram P
 - **E** The commonest ornament was a pattern of stone joints in single or double red lines with a flower in each block, from the twelfth century to the fourteenth (9, page 89). The nave of Woodeaton has it with double lines of the fourteenth century, and a scroll in red and yellow round its doors (page 106). Crosses where the bishop anointed the wall are red with splayed ends in a red circle on white, some of them of the fourteenth century (pages 94 and 95).
 - **E** The painters worked on dry plaster with red and yellow ochre, lime and charcoal (9, page 86; 10).
 - **R** So the nave has a Doom over the arch, a Saint Christopher between the tower and the north door, across from the south door, lines of stones with flowers, scrolls and consecration crosses. The chancel has stones, a scroll and painted curtains on the lowest part of the apse. All of it is ochre, white, black, grey and a dull green, without blue or gold, as a village could pay for it. Only the carved figures have some blue and yellow for gold.
-- **C** The drawing of each figure is ours and copies no wall. The paint has flaked, has faded in clouds and has gone near the floor, the ornament more than the figures. **Hold** that St Martin's was painted at all.
+- **R** The Doom fills the wall from the crown of the arch to the beam and down both sides of it, as at the churches below. Heaven is on thin red earth with small flowers, over a band of clouds. The blessed stand on yellow, the damned on a darker red, and the graves open on a strip of ground.
+- **C** The drawing of each figure is ours and copies no wall. The paint has worn through to the limewash in patches and has gone near the floor, the ornament more than the figures. Faces have lost less, as if someone had touched them up. **Hold** that St Martin's was painted at all.
 - Painted curtains are known to us only from memory for the twelfth and thirteenth centuries. At South Newington a dado was of upright bands of red and cream (9, page 89).
+
+### Looked at beside our picture
+
+We looked at photographs of surviving walls on their pages, by eye and without keeping a copy, and wrote down how our first painting differed.
+
+- **E** The Doom at Ickleton, fourteenth century: the figures are very large and Christ takes the whole height. Flesh is hardly more than plaster inside a red outline that swells and thins. Garments are a mottled red wash with dark folds, and small flowers are strewn over the ground. <https://reeddesign.co.uk/paintedchurch/ickleton-doom.htm>
+- **E** Beckley, fourteenth or fifteenth century: three zones one over the other, the mouth of hell in the lower corner on our right, a dark red ground behind the figures below. <https://reeddesign.co.uk/paintedchurch/beckley-doom.htm>
+- **E** Pickworth, about 1400: red between the figures, the damned on a chain, and much of it lost. <https://reeddesign.co.uk/paintedchurch/pickworth-doom.htm>
+- **E** Rotherfield, about 1400: Christ on the rainbow, Mary and John kneeling at his sides, angels with trumpets. <https://reeddesign.co.uk/paintedchurch/rotherfield-doom.htm>
+- **E** Easby in Yorkshire, thirteenth century: pale flesh, and folds deepened with a darker wash beside the line. <https://reeddesign.co.uk/paintedchurch/easby-genesis.htm>
+- **E** Pickering, fifteenth century and much restored: Saint Christopher takes all the room there is, and the water ripples round his legs. <https://reeddesign.co.uk/paintedchurch/pickering-st-christopher.htm>
+- **E** Kempley, twelfth century: the whole surface is stained a warm red, with strokes and bands between the figures. Seen only as small pictures on Wikimedia Commons. The address of English Heritage that we tried did not answer.
+- Our first Doom had small figures, each of one flat colour, on clean plaster. They are about one and a half times as large now, earth colours close the ground between them, lines change their width and the plaster shows through.
+- **Hold** What ruled stone joints look like from near. We saw no photograph of them, only read that Silchester has such lines with flowers of about 1230. <https://www.britainexpress.com/counties/hampshire/churches/silchester.htm> That ours waver and are pale is **R**.
 
 ## The rood, the images and the altars
 
@@ -75,3 +91,5 @@ What the game puts into the inn in Goodramgate and into St Martin's at Wharram P
 9. E. T. Long, "Medieval Wall Paintings in Oxfordshire Churches", *Oxoniensia* 37 (1972), pages 86 to 108. <https://www.oxoniensia.org/volumes/1972/long.pdf>
 10. Historic England, "Wall paintings", August 2025. <https://heritagecalling.com/>
 11. *The Parish Church Illuminated*, Courtauld Institute. Search result.
+12. The John Moore Museum, Tewkesbury, "Time for bed". <https://www.johnmooremuseum.org/time-for-bed/>
+13. Barley Hall, York. <https://www.barleyhall.co.uk/about/>

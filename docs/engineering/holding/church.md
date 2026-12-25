@@ -40,9 +40,9 @@ The village stays as it is. Paint, rood, images, lights and the gear of the pari
 python tools/city/village_church.py out/rooms/wharram.json out/holding/village
 ~~~
 
-This reads the finished village for its surfaces and floor and takes about 25 seconds. `"rooms": "../rooms/wharram.json"` in the cast adds it, beside `"yard"`. An annex can say with `lamps` which lanterns burn from dusk to dawn. All annexes of rooms in the village together may have 300,000 corners, and the church has about 263,000 of them. `annex.Annex` refuses more.
+This reads the finished village for its surfaces and floor and takes about 25 seconds. `"rooms": "../rooms/wharram.json"` in the cast adds it, beside `"yard"`. An annex can say with `lamps` which lanterns burn from dusk to dawn. All annexes of rooms in the village together may have 600,000 corners, and the church has about 230,000 of them. `annex.Annex` refuses more.
 
-The paint is geometry: sheets of a few tenths of a millimetre before the plaster, cut along the outline of what is drawn and left out where it has flaked. `mural.Wall` reads the plaster from the village and leaves windows and arches free.
+Ornament is geometry: sheets of a few tenths of a millimetre before the plaster, cut along the outline of what is drawn and left out where it has flaked. `mural.Wall` reads the plaster from the village and leaves windows and arches free. The Doom and Saint Christopher are painted by `fresco.Fresco` into charts of their own, with 4 and 3 mm to a point, on top of the colour, relief and roughness that the plaster has at that place. They lie beside the annex as `wharram-doom.maps` and `wharram-christopher.maps`, 31 MB together, and `charts` in its header names them.
 
 ## Build and verify
 

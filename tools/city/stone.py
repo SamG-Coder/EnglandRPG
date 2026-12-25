@@ -186,7 +186,7 @@ def wall(mesh, origin, along, out, length, high, rng, openings=(), course=(.18, 
     cells = np.maximum(np.rint(np.stack([x1-x0, z1-z0], 1)/size), 1).astype(int)
     for nx, nz in np.unique(cells, axis=0):
         ids = np.where((cells == [nx, nz]).all(1))[0]
-        blocks(mesh, shape, x0[ids], x1[ids], z0[ids], z1[ids], nx, nz, rgb[ids], rng, bevel, kind, wear)
+        blocks(mesh, shape, x0[ids], x1[ids], z0[ids], z1[ids], nx, nz, rgb[ids], rng, bevel, kind, wear, not mesh.coarse)
     if isinstance(shape, Flat):
         fill(mesh, origin, along, out, length, high, start, openings, orders, top, tone)
     # The mortar is nearly flush and has gone from some joints.
@@ -207,8 +207,9 @@ def wall(mesh, origin, along, out, length, high, rng, openings=(), course=(.18, 
              'lime_mortar', f[None]+np.arange(k)[:, None, None]*4, .95)
 
 
-def blocks(mesh, shape, x0, x1, z0, z1, nx, nz, rgb, rng, bevel, kind, wear):
-    """Dressed stones with worn edges, each a grid of nx by nz facets."""
+def blocks(mesh, shape, x0, x1, z0, z1, nx, nz, rgb, rng, bevel, kind, wear, rim=True):
+    """Dressed stones with worn edges, each a grid of nx by nz facets. Those that
+    are only seen from afar have no rim down to the joint."""
     k = len(x0)
     i, j = np.meshgrid(np.arange(nx+1), np.arange(nz+1), indexing='ij')
     b = np.minimum(bevel*rng.uniform(.7, 1.5, k), .3*np.minimum(x1-x0, z1-z0))[:, None, None]
@@ -248,6 +249,9 @@ def blocks(mesh, shape, x0, x1, z0, z1, nx, nz, rgb, rng, bevel, kind, wear):
     inner, outer = ri*m+rj, (nx+1)*m+np.arange(len(ring))
     faces += [np.stack([outer, np.roll(outer, -1), np.roll(inner, -1)], 1),
               np.stack([outer, np.roll(inner, -1), inner], 1)]
+    if not rim:
+        faces, own = faces[:2], (nx+1)*m
+        p, n, uv = p[:, :own], n[:, :own], uv[:, :own]
     faces = np.concatenate(faces)
     if shape.turned:
         faces = faces[:, ::-1]
@@ -362,6 +366,17 @@ def frame(mesh, origin, along, out, o, rng, tone=LIME, step=.27, orders=1, foot=
     k = len(centres)
     halves, axes = np.array(halves), np.array(axes)
     wedge = np.array([taper.get(i, 0.) for i in range(k)])
+    if mesh.coarse:
+        # the front of each stone and the side to the opening
+        rgb, axes = quarried(tone, rng, k, .08), np.array(axes)
+        inner = origin+along*o.at+UP*.5*(o.sill+o.spring)-np.array(centres)
+        inner = np.where((inner*axes[:, :, 0]).sum(1) < 0., -1., 1.)
+        sill = np.arange(k) < (o.sill > .3 and o.foot)
+        shift = rng.uniform(0., 7., (k, 1, 2))
+        kit.faces(mesh, centres, halves, rgb, axes, 1, 1., taper=wedge, shift=shift)
+        kit.faces(mesh, centres, halves, rgb, axes, np.where(sill, 2, 0), np.where(sill, 1., inner), taper=wedge,
+                  shift=shift)
+        return
     kit.boxes(mesh, centres, halves, quarried(tone, rng, k, .08), rng, axes, .009, taper=wedge)
     # the mortar between them, a little behind the faces
     kit.boxes(mesh, centres, halves+np.array([-.006, -.006, .003]), MORTAR, np.random.default_rng(k),
@@ -378,34 +393,37 @@ def tracery(mesh, origin, along, out, o, rng, tone=LIME, quarry=.14, glass=GLASS
         return origin+along*(o.at+np.asarray(x))[..., None]+UP*np.asarray(z)[..., None]+out*d
 
     n = max(1, o.lights)
+    fine, soft = (26, 9), 1.
+    if mesh.coarse:
+        fine, soft = (8, 4), 0.
     if o.lights:
         x = (np.arange(1, n)/n*2-1)*o.half
         if len(x):
             kit.beams(mesh, at(x, np.full(len(x), o.sill), deep),
                       at(x, np.full(len(x), o.spring), deep), bar*1.5, bar*2.4, tone, rng, up=out,
-                      cuts=2, edge=.018, wander=0., kind='limestone', caps=False)
+                      cuts=2, edge=.018*soft, wander=0., kind='limestone', caps=False)
         if o.rise is not None:
             r = o.rise*o.half
             for s in (-1., 1.):
                 for start in np.append(x, []):
-                    a = np.linspace(0., np.pi/2, 26)
+                    a = np.linspace(0., np.pi/2, fine[0])
                     px = start+s*(r-r*np.cos(a))
                     pz = o.spring+r*np.sin(a)
                     keep = abs(px) < o.width(pz)-.01
                     if keep.sum() > 1:
                         q = at(px[keep], pz[keep], deep)
                         kit.beams(mesh, q[:-1], q[1:], bar*1.3, bar*2.2, tone, rng, up=out, cuts=1,
-                                  edge=.016, wander=0., kind='limestone', caps=False)
+                                  edge=.016*soft, wander=0., kind='limestone', caps=False)
             w = o.half/n
             for i in range(n):
                 c = (2*i+1-n)*w
                 for s in (-1., 1.):
-                    a = np.linspace(0., np.arccos(.25), 9)
+                    a = np.linspace(0., np.arccos(.25), fine[1])
                     px = c+s*(-w+1.333*w*(1-np.cos(a)))
                     pz = o.spring+1.333*w*np.sin(a)
                     q = at(px, pz, deep)
                     kit.beams(mesh, q[:-1], q[1:], bar*.9, bar*1.8, tone, rng, up=out, cuts=1,
-                              edge=.014, wander=0., kind='limestone', caps=False)
+                              edge=.014*soft, wander=0., kind='limestone', caps=False)
     nx, nz = max(1, int(2*o.half/quarry)), max(1, int((top-o.sill)/(quarry*1.35)))
     gx, gz = 2*o.half/nx, (top-o.sill)/nz
     i, j = np.meshgrid(np.arange(nx), np.arange(nz), indexing='ij')
@@ -433,7 +451,7 @@ def tracery(mesh, origin, along, out, o, rng, tone=LIME, quarry=.14, glass=GLASS
              'plain', f, .6)
 
 
-def pierced(mesh, origin, along, out, length, high, rng, openings, orders=1, **more):
+def pierced(mesh, origin, along, out, length, high, rng, openings, orders=1, quarry=.14, **more):
     """A wall with its openings framed and glazed."""
     wall(mesh, origin, along, out, length, high, rng, openings, orders=orders, **more)
     tone = more.get('tone', LIME)
@@ -442,7 +460,7 @@ def pierced(mesh, origin, along, out, length, high, rng, openings, orders=1, **m
         if o.ring >= .05:
             frame(mesh, origin, along, out, o, rng, tone*1.04, orders=orders, foot=foot)
         if o.kind == 'glass':
-            tracery(mesh, origin, along, out, o, rng, tone)
+            tracery(mesh, origin, along, out, o, rng, tone, quarry)
         elif o.kind == 'door':
             leaves(mesh, origin, along, out, o, rng)
         elif o.kind == 'dark':
