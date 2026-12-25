@@ -63,6 +63,14 @@ pub struct Site {
     /// Louvres that smoke: where, and how thick the smoke is, up to one.
     #[serde(default)]
     pub smokes: Vec<[f32; 4]>,
+    /// Where the soil is clay without chips of chalk: a direction, and how far
+    /// along it the clay begins to end and has ended.
+    #[serde(default)]
+    pub clay: [f32; 4],
+    /// Where the zero of this place lies, seen from that of the village. The
+    /// clouds and the wind go over all places alike.
+    #[serde(default)]
+    pub stands: [f32; 3],
     /// Lanterns that hang outside all night: the grip, and which way it goes.
     #[serde(default)]
     pub lamps: Vec<[f32; 4]>,
@@ -309,8 +317,10 @@ impl Site {
                 && self.lamps.len() <= 64
                 && (self.smokes.iter().chain(&self.lamps))
                     .all(|v| v.iter().all(|v| v.is_finite() && v.abs() < 10000.))
-                && self.smokes.iter().all(|v| (0.0..=1.).contains(&v[3])),
-            "invalid smoke or lantern"
+                && self.smokes.iter().all(|v| (0.0..=1.).contains(&v[3]))
+                && (self.clay.iter().chain(&self.stands)).all(|v| v.is_finite())
+                && (self.clay == [0.; 4] || self.clay[2] < self.clay[3]),
+            "invalid smoke, lantern or clay"
         );
         ensure!(
             (self.looks.iter())
@@ -559,6 +569,8 @@ mod tests {
             fires: vec![],
             interiors: vec![],
             smokes: vec![],
+            clay: [0.; 4],
+            stands: [0.; 3],
             lamps: vec![],
             seats: vec![],
             pond: None,
@@ -595,6 +607,10 @@ mod tests {
         s.smokes = vec![[0., 1., 2., 1.5]];
         assert!(s.validate().is_err());
         s.smokes.clear();
+        s.clay = [1., 0., 20., 10.];
+        assert!(s.validate().is_err());
+        s.clay[3] = 30.;
+        assert!(s.validate().is_ok());
         s.fires = vec![[0., 1., 2., 1.]; 9];
         assert!(s.validate().is_err());
         s.fires.clear();

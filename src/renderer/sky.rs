@@ -166,8 +166,14 @@ impl Sky {
     fn key(frame: &Frame) -> [Vec4; 4] {
         [
             frame.light[0],
-            frame.camera[0],
-            Vec4::new(frame.climate.x, frame.storm.x, 0., 0.),
+            // The same sky goes on where one place ends and the next begins.
+            frame.camera[0] + frame.stands,
+            Vec4::new(
+                frame.climate.x,
+                frame.storm.x,
+                frame.stands.x,
+                frame.stands.y,
+            ),
             frame.hours[0],
         ]
     }
@@ -192,7 +198,7 @@ impl Sky {
             && (time.y - frame.storm.x).abs() < 0.005
             && still
             && (0.0..=0.045).contains(&(frame.climate.x - time.x))
-            && eye.distance_squared(frame.camera[0]) <= 0.04
+            && eye.distance_squared(Self::key(frame)[1]) <= 0.04
     }
 
     pub fn phase(&self, frame: &Frame) -> f32 {

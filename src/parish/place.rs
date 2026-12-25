@@ -9,6 +9,8 @@ pub enum Place {
     #[default]
     Wharram,
     York,
+    /// The road between them.
+    Way,
 }
 
 impl Parish {

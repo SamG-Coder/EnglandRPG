@@ -36,6 +36,9 @@ pub struct Place {
     pub(super) portal: Option<crate::scene::Portal>,
     /// Louvres that smoke.
     pub(super) smokes: Vec<Vec4>,
+    /// Where the soil is clay, and where the place lies, see site.rs.
+    pub(super) clay: Vec4,
+    pub(super) stands: Vec4,
     /// The hearths, and how many fires the field has room for.
     pub(super) fires: Vec<Vec4>,
     pub(super) fire_places: usize,
@@ -154,6 +157,10 @@ impl Place {
             portal: s.portal,
             smokes: (s.site.as_ref()).map_or(vec![], |site| {
                 site.smokes.iter().copied().map(Vec4::from).collect()
+            }),
+            clay: (s.site.as_ref()).map_or(Vec4::ZERO, |site| site.clay.into()),
+            stands: (s.site.as_ref()).map_or(Vec4::ZERO, |site| {
+                Vec3::from(site.stands).extend(0.)
             }),
             fires: s.hearths().iter().copied().map(Vec4::from).collect(),
             fire_places,

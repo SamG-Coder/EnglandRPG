@@ -12,7 +12,7 @@ from weather import noise, smooth
 DRY, DAMP = np.array([.196, .150, .102]), np.array([.098, .073, .049])
 GRASS, SPENT = np.array([.125, .128, .042]), np.array([.215, .180, .082])
 
-LOWER, UPPER = np.array([-300., -412.]), np.array([72., 92.])
+LOWER, UPPER = np.array([-300., -412.]), np.array([104., 120.])
 STEP = .125                      # metres to a cell of the walkable map
 BANK = np.array([[-15., 0.], [-12.5, .1], [-4., 4.1], [-.5, 4.3], [-.1, 3.5], [1.1, 3.45], [3.2, 3.15], [10.5, -2.9],
                  [14.5, -3.1], [20.5, -.2], [23., 0.]])
@@ -170,13 +170,23 @@ class Ground:
             s += long
         return run-offset, side
 
+    def fields(self, x, y):
+        """The land without its streets and banks, and with the low ridge behind
+        which the road comes from the wood."""
+        z = self.base(np.stack([x, y], 1))
+        d = np.hypot(np.maximum(abs(x)-300., 0.), np.maximum(abs(y+100.)-350., 0.))
+        z = z*np.exp(-(d/600.)**2)
+        (east, north), way, high, wide, long = plan.RIDGE
+        along = np.hypot(*way)
+        u = ((x-east)*way[1]-(y-north)*way[0])/along
+        v = ((x-east)*way[0]+(y-north)*way[1])/along
+        return z+high*np.exp(-(u/wide)**2-(v/long)**2)
+
     def height(self, x, y):
         x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
         shape = x.shape
         x, y = x.ravel(), y.ravel()
-        z = self.base(np.stack([x, y], 1))
-        d = np.hypot(np.maximum(abs(x)-300., 0.), np.maximum(abs(y+100.)-350., 0.))
-        z = z*np.exp(-(d/600.)**2)
+        z = self.fields(x, y)
         inside = (x > LOWER[0]) & (x < UPPER[0]-STEP) & (y > LOWER[1]) & (y < UPPER[1]-STEP)
         u = (x[inside]-LOWER[0])/STEP-.5
         v = (y[inside]-LOWER[1])/STEP-.5
@@ -237,8 +247,9 @@ class Ground:
         grass = np.where(far[:, None], fields, grass)
         return soil*(1.-cover[:, None])+grass*cover[:, None], np.where(far, np.maximum(cover, .8), cover)
 
-    def mesh(self):
-        """The earth itself, fine where a man walks and coarse beyond."""
+    def mesh(self, less=None):
+        """The earth itself, fine where a man walks and coarse beyond. less says
+        where another sheet of it lies."""
         mesh = kit.Mesh()
         rng = self.rng
         levels = [(LOWER[0], UPPER[0], LOWER[1], UPPER[1], .125, lambda x, y: self.away(x, y) < .95, 0.),
@@ -256,6 +267,8 @@ class Ground:
             xs, ys = x0+np.arange(nx)*step, y0+np.arange(ny)*step
             cx, cy = np.meshgrid(xs[:-1]+.5*step, ys[:-1]+.5*step, indexing='ij')
             on = keep(cx, cy)
+            if less is not None:
+                on = on & ~less(cx, cy)
             i, j = np.where(on)
             corner = np.concatenate([i*ny+j, (i+1)*ny+j, (i+1)*ny+j+1, i*ny+j+1])
             ids, back = np.unique(corner, return_inverse=True)

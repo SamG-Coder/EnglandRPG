@@ -155,6 +155,8 @@ struct Frame {
     town: Vec4,
     ripples: UVec4,
     soaked: Vec4,
+    clay: Vec4,
+    stands: Vec4,
 }
 
 #[repr(C)]
@@ -1178,6 +1180,8 @@ impl Renderer {
                 None => UVec4::ZERO,
             },
             soaked: self.place.pose.soaked,
+            clay: self.place.clay,
+            stands: self.place.stands,
             torches,
             sparks,
             sight: (self.mark).map_or([Vec4::ZERO; 2], |mark| {
