@@ -82,6 +82,16 @@ fn girds(now: &mut Now) {
     }
 }
 
+/// He has put it into the bosom of his cote, where nobody sees it any more.
+/// Food and drink stay in his hand.
+fn stows(now: &mut Now) {
+    let man = &mut now.parish.man;
+    let kind = man.held.as_ref().and_then(|it| now.kinds.of(it));
+    if kind.is_some_and(|kind| kind.meal.is_none()) {
+        man.put_away();
+    }
+}
+
 impl Things {
     pub fn settle(&mut self, walk: Option<Arc<Walk>>) {
         self.walk = walk;
@@ -115,6 +125,7 @@ impl Things {
             None => {
                 if job.has_it() {
                     girds(now);
+                    stows(now);
                 }
                 self.job = None;
             }
@@ -524,6 +535,14 @@ mod tests {
                 1e3 * missed
             );
             assert!(it.living.systems.lying.job.is_none(), "{name}");
+            // Food is still in his hand, and nothing else is.
+            let man = &it.living.parish.man;
+            let (held, side) = (man.held.as_ref(), man.sword.as_ref());
+            let eats = held.is_some_and(|it| it.kind == kind);
+            let meal = it.living.kinds.of(&Thing::new(kind)).unwrap().meal;
+            assert_eq!((eats, held.is_none()), (meal.is_some(), meal.is_none()));
+            let packed = man.pack.iter().any(|it| it.kind == kind);
+            assert!(eats || packed || side.is_some_and(|it| it.kind == kind));
             assert!(missed < 0.01 && fast < 5., "{name}");
             let most = [40., 78., 136., 30., 80., 20.];
             assert!(worst.iter().zip(most).all(|(a, b)| *a < b), "{name}");

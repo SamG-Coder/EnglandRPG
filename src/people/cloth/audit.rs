@@ -1373,7 +1373,7 @@ fn trace_outfit() -> Result<()> {
                             x,
                             y,
                             z,
-                            f32::from(t.kind),
+                            t.kind,
                             t.sleeve as f32,
                             n.travel,
                             n.clearance,
