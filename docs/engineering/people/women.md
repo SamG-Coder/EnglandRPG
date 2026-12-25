@@ -88,24 +88,35 @@ A deep neck that starts level beside the slit leaves the cloth there almost no h
 
 ## Women of York
 
-The city needs women whom nobody has seen in the village. Eight more stand in the table of [woman.py](../../../tools/people/woman.py), each with a skull of her own. **C** All of them, and *estimate* for every number that sets them apart from Ellen. `soft` says how far brow, nose, mouth and chin come from the depth they have on the man to the depth of her face, and every chin ends where hers does.
+The city needs women whom nobody has seen in the village. Eight more stand in the table of [woman.py](../../../tools/people/woman.py), each with a body of her own. **C** All of them, and *estimate* for every number that sets them apart from Ellen.
 
 | | Age | Stature | Made from | What differs |
 |---|---:|---:|---|---|
-| maid | 21 | 1.62 m | the man of Ellen | slender, a face like a heart, short nose, small mouth, light brown hair |
-| wife | 36 | 1.66 m | seed 320029 | fuller at waist and hips, a round face, wide mouth, brown hair |
-| matron | 50 | 1.64 m | seed 23752, who is also Edmund | stout, a square face, lines, thicker arms and neck |
-| widow | 64 | 1.61 m | seed 187175 | thin arms, a long narrow face, thin lips, long nose, grey hair |
-| lass | 24 | 1.70 m | seed 320029 | slender and tall, long face, wide mouth, red hair, freckles |
-| goodwife | 33 | 1.55 m | the man of Ellen | small and sturdy, short round nose, small chin, dark hair, brown eyes |
-| alewife | 46 | 1.68 m | seed 187175 | tall and strong, high bridge of the nose, wide mouth, greying hair |
-| crone | 71 | 1.54 m | seed 23752 | small and thin, sunken mouth and cheeks, drooping nose, white hair |
+| maid | 21 | 1.62 m | the man of Ellen | slender, light brown hair |
+| wife | 36 | 1.66 m | seed 320029 | fuller at waist and hips, brown hair |
+| matron | 50 | 1.64 m | seed 23752, who is also Edmund | stout, lines, thicker arms and neck |
+| widow | 64 | 1.61 m | seed 187175 | thin arms, grey hair |
+| lass | 24 | 1.70 m | seed 320029 | slender and tall, red hair, freckles |
+| goodwife | 33 | 1.55 m | the man of Ellen | small and sturdy, dark hair, brown eyes |
+| alewife | 46 | 1.68 m | seed 187175 | tall and strong, greying hair |
+| crone | 71 | 1.54 m | seed 23752 | small and thin, white hair |
 
 From the age of 30 on `skin.py` presses the folds of the years into a face. On a woman they come later: hardly any at 36, clear ones at 64, and only a third of them between the brows, or she would scowl. `calm` says how much of the lines of her source is smoothed away. The kirtle grows with the girth of its wearer at chest, waist and hips, and Ellen keeps hers.
 
 The pose of the men tells an arm from a hip by how far out it lies, so there is a limit to the breadth of her hips. Weight goes to the front and the back instead, and a source has to have a clear gap beside his own hips. Of the men at hand those with the seeds 320029, 322055, 187175 and 23752 have one. The others, broader at the hip, do not. `cover.py` stops when a hip was taken for an arm.
 
-[townswomen.py](../../../tools/people/townswomen.py) makes twenty people from these eight, 21 to 71 years old, and says what each can be in York. Each body has two sets of clothes. Whoever is not the first of her body gets a small change of skull by her name, half as strong as with the men, and the oldest has a bent back. All trades that women have in `york-people.json` are covered. *Estimate*: women of one body can still be taken for sisters, so they should not stand beside each other.
+[townswomen.py](../../../tools/people/townswomen.py) makes twenty people from these eight, 21 to 71 years old, and says what each can be in York. Each body has two sets of clothes. The oldest has a bent back. All trades that women have in `york-people.json` are covered. 
+### Their heads
+
+Faces that were set by hand, or stretched by their height, looked damaged. So nobody of the twenty has such a face. [heads.py](../../../tools/people/heads.py) mixes a head for each from real ones:
+
+- The generator gave the heads of fifteen men. They were laid over each other by the common map of the skin, and what sets them apart was taken to pieces: ten ways in which one head differs from another, and one more for stoutness.
+- What sets men apart from women was taken out of these ways first, so no mixture brings back the jaw or the brow of a man.
+- There is a mean head of a young woman and one of an old woman. **R** Both come from the change that makes a woman out of a man, further up on this page. A woman between 32 and 66 stands between them.
+- Her name decides how much she has of each way, and the choice falls on a head far from those of the others. **C** Young heads keep closer to the mean than old ones, for a face near the mean is taken for a good-looking one.
+- The small shapes of lips and nose come from the mean of the real heads, and the edge below the jaw is kept smooth.
+
+The heads measure 101 to 117 mm from chin to the root of the nose, 129 to 141 mm over the cheekbones and 48 to 55 mm over the mouth. The mean face of a woman is no measured one. *Estimate*: how far its brows and jaw go. Women of one body share their skin and their hair, so they should not stand beside each other.
 
 ### What they wear on their heads
 
@@ -113,9 +124,10 @@ The pose of the men tells an arm from a hip by how far out it lies, so there is 
 - **E** Chaucer's Wife of Bath, some twenty years later, goes to church under fine kerchiefs and travels with a wimple and a hat (General Prologue, lines 453 and 470).
 - **R** A wimple that goes with a brass of 1310 stayed in use until the end of the reign of Edward III in 1377 ([Wikipedia, Wimple](https://en.wikipedia.org/wiki/Wimple), after Macklin). Here the widow and the wife of the innkeeper have one.
 - **R** For work a square is folded over the hair and tied at the nape, with its corner on the collar. **Hold** No page that was read describes the kerchief of a working woman of these years, nor her apron. Look at the women who reap, milk and feed hens in the Luttrell Psalter, f. 163v, 166v and 172v, before calling the cut evidence.
+- **C** On the road a hood of wool can go over the kerchief, turned up. `dress.py` allows a woman no other.
 - **C** Two fingers of parted hair show at the brow of a maid and of a wife. The plaits are pinned up behind, and the linen stands out over them.
 
-[kerchief.py](../../../tools/people/wardrobe/kerchief.py) lays all three over the head with its hair, over the neck and over the shoulders of the finished kirtle. They are not simulated: the upper part follows the head and the lower part the shoulders. *Estimate*: how wide the folds are and where the hems lie.
+[kerchief.py](../../../tools/people/wardrobe/kerchief.py) lays all three over the head with its hair, over the neck and over the shoulders of the finished kirtle. They are not simulated: the upper part follows the head and the lower part the shoulders. On a light woman the skin below a wimple is left away, and [tuck.py](../../../tools/people/tuck.py) lays the cheeks and the neck of the light maid there, whose neck is bare, because one can look in beside the chin. *Estimate*: how wide the folds are and where the hems lie.
 
 ## Walk
 

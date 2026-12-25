@@ -466,11 +466,11 @@ Some sheets of the generator are far darker than the men of the village. `comple
 
 Whoever shares a body would have the same face. The generator maps the skin of every head in the same way, so a place in the map is the same place on every face. `mix.py LIGHT_FOLDERS` uses that: it mixes a head for each name from all the heads that were fitted, within the range that they have themselves, both sides alike, and writes how far each place lies from the fitted head to `faces.npz`. `face.py` moves the skin by that table. Hair, beard, coif, hat and hood follow the skin nearest to them. The eyes stay in their place, because the game turns them about a fixed point, and the lower lids slide up by a millimetre, which the generator leaves too low. `seen.npz` holds what a comparison with generated photographs of the same men said about their shape. It is a second opinion and no evidence, and `mix.py` counts it in. `stoop` bends the back of an old man. It takes chest and shoulders back, and the head stays where the game has it.
 
-`tuck.py` comes last. It puts the shirt under the gown where the coarser cloth of a light man lets it through, and the front of a hood below the chin. The skin under a hood was left away, so a hooded man gets the neck of the light man `apprentice`, laid to his own.
+`tuck.py` comes last. It puts the shirt under the gown where the coarser cloth of a light man lets it through, and the front of a hood below the chin. The skin under a hood was left away, so a hooded man gets the neck of the light man `apprentice`, laid to his own. A woman with a wimple gets cheeks and neck of the light woman `maid` in the same way.
 
 The generator paints the lips over only 60 percent of the mouth. `lips.py LIGHT_FOLDER` paints them anew from corner to corner, with a dark line between them, once for each light body and before `crowd.py`. A full man or a woman gets the shape of the mouth from `mouth.py`.
 
-`townswomen.py` does the same for the women of York. It says which clothes each light woman was fitted in, and gives its people `"sex": "f"`. The second set of clothes for a body comes from `attire.py`, before `light.py`.
+`townswomen.py` does the same for the women of York. It says which clothes each light woman was fitted in, and gives its people `"sex": "f"`. Their heads come from `heads.py`, which mixes each from the heads of the generator by name and age and takes the place of `face.py`. Its table is `heads.npz`. The second set of clothes for a body comes from `attire.py`, before `light.py`.
 
 ```powershell
 python tools/people/townswomen.py out/women/light out/women/crowd
