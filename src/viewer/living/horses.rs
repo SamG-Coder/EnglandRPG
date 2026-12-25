@@ -25,7 +25,7 @@ mod rail;
 mod ride;
 mod rope;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 /// The room that he takes up: half its length and its width, and how far its
 /// middle lies before that between his hooves, in metres.
