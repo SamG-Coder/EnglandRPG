@@ -1,0 +1,228 @@
+//! The other places of the game that a road leads to, each with its scene and
+//! the people who live there, as the start names them (`--place`). Somebody who
+//! travels goes on with the same options, turned to the place where he comes.
+use crate::{
+    Options,
+    parish::{Cast, Kinds, Parish, Place},
+};
+use anyhow::{Context, Result, ensure};
+use std::path::PathBuf;
+
+/// What has to be read for a place.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Site {
+    pub place: Place,
+    pub scene: PathBuf,
+    pub plantings: Option<PathBuf>,
+    pub cast: PathBuf,
+}
+
+impl Site {
+    /// The plantings lie beside the scene, if it has any.
+    pub fn new(place: &str, scene: PathBuf, cast: PathBuf) -> Result<Self> {
+        let plants = scene.with_extension("plants.json");
+        Ok(Self {
+            place: Place::of(place).with_context(|| format!("no place is called {place}"))?,
+            plantings: plants.is_file().then_some(plants),
+            scene,
+            cast,
+        })
+    }
+
+    /// Everything that it takes is there, and here are its people.
+    fn opens(&self) -> Result<Cast> {
+        let cast = Cast::read(&self.cast)?;
+        let scene = [self.scene.clone(), self.scene.with_extension("bin")];
+        let bodies = cast.men.iter().map(|it| it.body.clone());
+        for file in scene
+            .into_iter()
+            .chain(self.plantings.clone())
+            .chain(bodies)
+        {
+            ensure!(file.is_file(), "{} is missing", file.display());
+        }
+        Ok(cast)
+    }
+}
+
+impl Options {
+    /// The people of the scene that is read now.
+    pub fn lives(&mut self, cast: Cast) {
+        let mut men = cast.men.iter().map(|m| m.body.clone());
+        (self.resident, self.opponent) = (men.next(), men.next());
+        self.neighbours = men.collect();
+        self.cast = Some(cast);
+    }
+
+    /// The place that this start shows, if there are others.
+    pub fn here(&self) -> Place {
+        let listed = |place: &Place| self.places.iter().any(|it| it.place == *place);
+        let mut all = Place::ALL.into_iter();
+        all.find(|place| !listed(place)).unwrap_or_default()
+    }
+
+    /// The places that he can come to from here.
+    pub fn reaches(&self) -> Vec<Place> {
+        self.places.iter().map(|it| it.place).collect()
+    }
+
+    /// Whether everything is there that he needs in that place.
+    pub fn opens(&self, place: Place) -> Result<()> {
+        self.site(place)?.opens().map(drop)
+    }
+
+    fn site(&self, place: Place) -> Result<&Site> {
+        let site = self.places.iter().find(|it| it.place == place);
+        site.with_context(|| format!("no --place names {}", place.name()))
+    }
+
+    /// From now on these are the options for that place, and this one is among
+    /// the others. The horses that are there come from the cast that has them.
+    pub fn goes_to(&mut self, place: Place, parish: &Parish) -> Result<()> {
+        let mut cast = self.site(place)?.opens()?;
+        let old = self.cast.as_ref().context("nobody lives here")?;
+        for beast in &old.beasts {
+            if cast.beasts.iter().all(|it| it.who != beast.who) {
+                cast.beasts.push(beast.clone());
+            }
+        }
+        if place != Place::Wharram {
+            cast.beasts.retain(|it| parish.is_there(&it.who, place));
+        }
+        let here = self.here();
+        let at = self.places.iter().position(|it| it.place == place);
+        let site = self.places.remove(at.context("a place")?);
+        self.places.push(Site {
+            place: here,
+            scene: std::mem::replace(&mut self.path, site.scene),
+            plantings: std::mem::replace(&mut self.plantings, site.plantings),
+            cast: (self.cast_file.replace(site.cast)).context("a cast has a file")?,
+        });
+        self.lives(cast);
+        self.hour = None;
+        Ok(())
+    }
+
+    /// Whoever has saved his game in another place goes on there. `file` is
+    /// where it lies.
+    pub fn go_on_where_saved(&mut self) -> Result<()> {
+        if self.places.is_empty() {
+            return Ok(());
+        }
+        let Some(file) = crate::viewer::saved_in(self) else {
+            return Ok(());
+        };
+        // What is wrong with a file he hears where it is read for the game.
+        let Ok(Some(parish)) = Kinds::read().and_then(|kinds| Parish::load(&file, &kinds)) else {
+            return Ok(());
+        };
+        let there = parish.goes_on_in();
+        if there == self.here() || !self.reaches().contains(&there) {
+            return Ok(());
+        }
+        let hour = self.hour;
+        let what = || format!("You are in {}, and it cannot be shown", there.name());
+        self.goes_to(there, &parish).with_context(what)?;
+        self.hour = hour;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parish::Road;
+    use std::{fs, path::Path};
+
+    fn cast(folder: &Path, name: &str, men: &[&str], beasts: &[&str]) {
+        let all = |names: &[&str], file: &str| {
+            let role = |who: &&str| {
+                fs::write(folder.join(format!("{who}-{file}")), "{}").unwrap();
+                serde_json::json!({ "who": who, "body": format!("{who}-{file}") })
+            };
+            names.iter().map(role).collect::<Vec<_>>()
+        };
+        let text = serde_json::json!({
+            "version": 1, "men": all(men, "man.json"), "beasts": all(beasts, "horse.json"),
+        });
+        fs::write(folder.join(format!("{name}-cast.json")), text.to_string()).unwrap();
+        for end in ["json", "bin"] {
+            fs::write(folder.join(format!("{name}.{end}")), "").unwrap();
+        }
+    }
+
+    #[test]
+    fn a_start_goes_on_in_york_and_back_again() {
+        let folder = std::env::temp_dir().join(format!("englandrpg-places-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let village = ["william", "nicholas", "alan"];
+        cast(&folder, "village", &village, &["bay", "brown"]);
+        cast(&folder, "york", &["william", "john-carter"], &[]);
+        fs::write(folder.join("york.plants.json"), "").unwrap();
+        let at = |name: &str| folder.join(name);
+        let parse = |tail: &[String]| {
+            let [scene, cast] = ["village.json", "village-cast.json"].map(&at);
+            let live = format!("{} --view --live {}", scene.display(), cast.display());
+            let live = live.split(' ').map(str::to_owned);
+            Options::parse(live.chain(tail.iter().cloned()))
+        };
+        let york = ["--place".to_owned(), "york".to_owned()]
+            .into_iter()
+            .chain(["york.json", "york-cast.json"].map(|it| at(it).display().to_string()));
+        let york: Vec<String> = york.collect();
+        let mut o = parse(&york).unwrap();
+        assert_eq!((o.here(), o.reaches()), (Place::Wharram, vec![Place::York]));
+        assert!(parse(&[york.clone(), york.clone()].concat()).is_err());
+        let mut unknown = york.clone();
+        unknown[1] = "london".into();
+        assert!(parse(&unknown).is_err());
+        assert!(parse(&[]).unwrap().reaches().is_empty());
+
+        // He rides there on the brown mare, and only she is there.
+        let kinds = Kinds::read().unwrap();
+        let mut parish = Parish::begin(&kinds, &[]);
+        let brown = crate::parish::Horse::of("brown").unwrap();
+        parish.leaves(brown, [glam::Vec2::ZERO, glam::Vec2::X], None, true);
+        parish.mounted = Some("brown".into());
+        parish.travels(Road::between(Place::Wharram, Place::York).unwrap());
+        o.opens(Place::York).unwrap();
+        o.goes_to(Place::York, &parish).unwrap();
+        assert_eq!((o.here(), o.reaches()), (Place::York, vec![Place::Wharram]));
+        assert!(o.path == at("york.json") && o.plantings == Some(at("york.plants.json")));
+        assert_eq!(o.opponent, Some(at("john-carter-man.json")));
+        let beasts = |o: &Options| -> Vec<String> {
+            let cast = o.cast.as_ref().unwrap();
+            cast.beasts.iter().map(|it| it.who.clone()).collect()
+        };
+        assert!(o.neighbours.is_empty() && beasts(&o) == ["brown"]);
+        parish.travels(Road::between(Place::York, Place::Wharram).unwrap());
+        o.goes_to(Place::Wharram, &parish).unwrap();
+        assert!(o.path == at("village.json") && o.plantings.is_none());
+        assert_eq!(o.neighbours, [at("alan-man.json")]);
+        assert_eq!(beasts(&o), ["bay", "brown"]);
+
+        // A game that was saved in York goes on there.
+        parish.travels(Road::between(Place::Wharram, Place::York).unwrap());
+        let file = at("parish.json");
+        parish.save(&file).unwrap();
+        let state = ["--live-state".to_owned(), file.display().to_string()];
+        let mut o = parse(&[&york[..], &state[..]].concat()).unwrap();
+        o.go_on_where_saved().unwrap();
+        assert!(o.here() == Place::York && beasts(&o) == ["brown"]);
+        // Without that place it goes on in the village.
+        let mut o = parse(&state).unwrap();
+        o.go_on_where_saved().unwrap();
+        assert_eq!(o.path, at("village.json"));
+        // Something of it is missing.
+        fs::remove_file(at("york.bin")).unwrap();
+        let mut o = parse(&[&york[..], &state[..]].concat()).unwrap();
+        assert!(o.opens(Place::York).is_err());
+        let reason = format!("{:#}", o.go_on_where_saved().unwrap_err());
+        assert!(
+            reason.contains("You are in York") && reason.contains("york.bin"),
+            "{reason}"
+        );
+        assert_eq!(o.path, at("village.json"));
+        fs::remove_dir_all(&folder).unwrap();
+    }
+}

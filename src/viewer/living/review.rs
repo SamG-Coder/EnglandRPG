@@ -5,6 +5,7 @@
 use super::*;
 use crate::{
     parish::{Did, Errand, Slot},
+    people::FACE,
     viewer::{input::Act, understudy::Understudy},
 };
 use glam::{EulerRot, Mat4, Quat, Vec2};
@@ -195,6 +196,14 @@ impl Lens {
         }
     }
 
+    /// Where the head of the man before it is, for a comparison of his face.
+    pub fn sitter(self, frames: &[Frame]) -> Option<Rigid> {
+        match self {
+            Self::Beside { man, .. } => Some(frames.get(man)?.joint(FACE[0])),
+            Self::Place { .. } => None,
+        }
+    }
+
     /// The lens so far on its way to another one of its kind, from 0 to 1.
     fn toward(self, end: Self, way: f32) -> Option<Self> {
         use Lens::{Beside, Place};
@@ -359,6 +368,22 @@ impl Living {
 }
 
 impl Live {
+    /// Beside a portrait stand the lens and the head as they are in it, so
+    /// that a place on the picture can be found on the head.
+    fn save_sitter(&self, dir: &Path, name: &str) -> Result<()> {
+        let Some(living) = &self.living else {
+            return Ok(());
+        };
+        let Some((lens, head)) = living.stood.zip(living.sitter) else {
+            return Ok(());
+        };
+        let own = json!({
+            "eye": lens.eye.to_array(), "forward": lens.forward.to_array(), "fov": lens.fov,
+            "head": { "rotation": head.rotation.to_array(), "offset": head.offset.to_array() },
+        });
+        Ok(std::fs::write(dir.join(format!("{name}.json")), own.to_string())?)
+    }
+
     /// What the open page has under this name.
     fn named(&self, name: &str) -> Result<menu::Action> {
         let panel = self.pause_panel().context("no page is open")?;
@@ -596,9 +621,14 @@ impl Live {
         Ok(done)
     }
 
-    pub(in crate::viewer) fn check_living(&mut self, o: &Options) -> Result<()> {
-        let dir = o.smoke_village.as_ref().unwrap();
-        fs::create_dir_all(dir)?;
+    /// He goes on with the list where a road leads him.
+    pub(in crate::viewer) fn check_living(
+        mut self,
+        el: &ActiveEventLoop,
+        o: &mut Options,
+    ) -> Result<()> {
+        let dir = o.smoke_village.clone().context("a folder")?;
+        fs::create_dir_all(&dir)?;
         let text = std::env::var("ENGLANDRPG_LIVE").context("ENGLANDRPG_LIVE holds the list")?;
         let mut play: Play = serde_json::from_str(&text)?;
         ensure!((10..=240).contains(&play.hz), "10 to 240 pictures a second");
@@ -674,7 +704,8 @@ impl Live {
                 _ => {}
             }
             for (name, _) in due.extract_if(.., |(_, at)| *at <= i) {
-                self.save_presented(dir, &name)?;
+                self.save_presented(&dir, &name)?;
+                self.save_sitter(&dir, &name)?;
                 taken.insert(name.clone(), i - first);
                 let at = self
                     .living
@@ -690,6 +721,9 @@ impl Live {
             if done {
                 play.steps.pop_front();
                 begun = self.frames;
+            }
+            if let Some(way) = self.sets_out(o)? {
+                self = self.travels(el, o, way)?;
             }
         }
         ensure!(due.is_empty(), "the list ends before {due:?}");
