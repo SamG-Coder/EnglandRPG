@@ -14,7 +14,7 @@ use crate::{
     },
 };
 use glam::{Mat4, Quat};
-use hands::{Course, Reach, reaches};
+use hands::{Course, Reach};
 use legend::kept;
 use rest::Approach;
 use std::{
@@ -23,7 +23,7 @@ use std::{
     sync::Arc,
 };
 
-mod hands;
+pub(super) mod hands;
 #[cfg(test)]
 mod tests;
 
@@ -566,7 +566,7 @@ impl Herbs {
         let there = seen(frame, there);
         let off = there.offset - Vec3::from(meets.hand);
         let by = near * off + (1. - near) * sways(walk, frame);
-        let _missed = reaches(key.moved(by), job.course.grip, share, walk, frame);
+        let _missed = job.course.reaches(key.moved(by), share, walk, frame);
         #[cfg(test)]
         if share >= 1. {
             self.missed = Some(_missed);
