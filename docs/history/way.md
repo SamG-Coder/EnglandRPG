@@ -12,6 +12,16 @@ The true road is about 29 km long: Wharram, Birdsall Brow, the foot of the Wolds
 - **R** Nobody built the road. It is as wide and has as many tracks as the ground and the mud made of it. So its two sides are never alike, and its colour is that of the rock below: chalk down to the spring, then clay, river gravel, sand with peat, dark loam.
 - **R** The looks of each place are taken from photographs of today on the true line or near it, all from Geograph under CC BY-SA 2.0. We looked at them and copied none.
 
+## What lies and grows by the road
+
+- **R** On the chalk the wheels break the rock that lies just below the turf. Loose pieces from the size of a pea to that of a fist lie on the bare ground, most of them beside the wheel lines, with a grey flint here and there. In the photographs of tracks in Water Dale (Peter Wood, Christine Johnstone) such a track is pale grey brown with paler stones, not white. The wheels crush them and push them aside.
+- **E** The chalk of the northern Wolds lies in many thin beds with some thicker ones between, crossed by joints and broken by old movements. Old quarry faces show them as ragged shelves with dark gaps, cream and buff with yellow and green stains, grass in the pockets and broken pieces at the foot (13). **R** So a bank cut steeply into the rock shows such beds: 2 to 5 cm thick in groups, single ones to 19 cm, with a row of flints here and there. The rock ends in loose pieces and earth under the turf, which hangs a little over the edge. Fallen pieces lie at the foot, thinner than they are wide and few longer than a hand. **C** Where along the road the rock stands open. Between those faces the banks are earth and turf.
+- **R** Turf breaks away where wheels and feet have worn it, and its edge is a ragged step 3 to 7 cm high with grass up to the rim. Sheep keep it short, 1.5 to 4 cm, down to the spring. Roots hang out of steep banks below trees and hedges. Below the spring the loose stones are brown sandstone and quartz, and there are few of them.
+- **R** Trees stand in groups with gaps between them, and most groups have blackthorn, hawthorn, hazel, elder and bramble round their feet down to the ground, as in the photographs of Birdsall Brow and Gritts Farm. Single old thorns and round low bushes stand on the open pasture. Hedges of cut thorn have a living one growing up in them in places, again in stretches.
+- **R** The state of late September: green with a few yellow leaves on birch, thorn and ash, bracken half brown, heather past its flower, stubble in the fields.
+- **C** Each tree, its form and its place. The kinds are native and grow in those places today. For the hedges and the wood of 1368 by this road we have no list.
+- Rowan has gone from the woods of this scene. It is possible there, but nothing we have seen speaks for it.
+
 ## 1. The hollow way out of the village (0 to 160 m, sleeve A)
 
 - **E** A charter of 1197 to 1210 describes the hollow way at the west of the parish as the road that leads to York (1).
@@ -23,7 +33,7 @@ The true road is about 29 km long: Wharram, Birdsall Brow, the foot of the Wolds
 ## 2. The open top (160 to 370 m)
 
 - **E** The land is the real one of Birdsall Brow, 1.9 km west of the village, from the same survey: a nearly level top at about 205 to 210 m above the sea.
-- **R** A green way 14 to 20 m wide between ploughed strips, with up to five pairs of white ruts that part and join. The strips are 10 m from ridge to ridge as in the village's fields, some in stubble and some fallow. **Hold** The stubble is only a colour of the ground so far.
+- **R** A green way 14 to 20 m wide between ploughed strips, with up to five pairs of white ruts that part and join. The strips are 10 m from ridge to ridge as in the village's fields, some in stubble and some fallow. The stubble stands in rows along the ridges.
 - **E** Round barrows lie along the edge (3). **C** The one beside the road, 17 m across and 1.35 m high, and that the road bends round it.
 - **C** The pond that beasts have trodden out. Old names in -mere stand for ponds on the Wolds, but none is recorded here.
 - Looks: tracks into Water Dale and the pond near Thixendale Gritts, Peter Wood and Christine Johnstone.
@@ -32,19 +42,22 @@ The true road is about 29 km long: Wharram, Birdsall Brow, the foot of the Wolds
 
 - **E** A bank and ditch of prehistoric people curves up Birdsall Brow, with a trackway that later became a hollow way about a metre deep (3).
 - **R** The bank is 1.2 to 1.6 m high and the ditch about 0.8 m deep, and both cross the road along the brow. The survey shows less today. **C** That the road of 1368 went through a gap just here.
+- **R** Thorn, ash and hazel have grown up on the bank, where the plough has always turned. **C** Where they stand.
 - Looks: Toisland Wold and Birdsall Brow, Jonathan Thacker.
 
 ## 4. Down over the slips (460 to 740 m)
 
 - **E** The slope falls 26 to 40 in a hundred over old slips of the ground, and their steps are those of the survey.
 - **R** Three ways lie side by side, as on many slopes that carts went down for centuries: the one in use, an older one up to 1.85 m deep that was given up and is grown over, and a path that cuts the bend. The road in use falls one in five on the whole and up to one in three on a few metres. We looked for that line by calculation. It is not the line of an old road that we know of.
-- **R** Open sheepwalk with ash and thorn in groups on the steep faces, and the small steps that sheep and the slow slide of the turf make.
+- **C** An ash has fallen across the old way, and nobody has cleared it because nobody drives there.
+- **R** Open sheepwalk with ash, elm and thorn in groups on the steep faces, and the small steps that sheep and the slow slide of the turf make.
 - Looks: Birdsall Brow, Martin Dawes.
 
 ## 5. The spring at the foot (740 to 810 m)
 
 - **E** The survey shows a round hollow with the bed of a small stream at the foot of the slope, 70 m south of our road. Chalk rests there on clay, so water comes out.
 - **R** The road has been led to the stream and goes through it in a flat splash 3 to 4 m wide and about 0.12 m deep, with a drier way round it on the upper side.
+- **R** The brook falls about one in seven, as the land does. So it is a chain of small falls over rows of stones with short runs between, 0.8 to 1.5 m wide and 0.1 to 0.25 m deep, with a steep bank on the outer side of its bends and a tongue of gravel on the inner one. It is wider only where wheels go through. Water cress stands where it is slow. The water runs at 0.35 to 0.6 m a second and quicker over the stones. These numbers are ours.
 - **C** How the stream goes on from the road to the river.
 
 ## 6. Between the lord's park and the field (810 to 940 m)
@@ -71,13 +84,13 @@ The true road is about 29 km long: Wharram, Birdsall Brow, the foot of the Wolds
 ## 8. The moor (1,075 to 1,240 m)
 
 - **E** Catton had the moors called West and East, with the Lings (4). Stockton on the Forest, north of the line, was called Stokton on the Moor in the fourteenth century and had sandy commons until 1813 (7).
-- **R** No single road, but eight tracks and paths that spread over some 35 m and come together again, in pale sand with black peat between. Bracken, young birch and sallow, a pool. **Hold** Heather is only a colour of the ground so far, and gorse is missing.
+- **R** No single road, but eight tracks and paths that spread over some 35 m and come together again, in pale sand with black peat between. Ling with stands of bracken in it, tussocks of grown out grass, birches a few together, sallow, a pool, and black peat that stands wet in the hollows. **Hold** Gorse is missing.
 - Looks: Strensall Common, DS Pugh.
 
 ## 9. The old causeway (1,240 to 1,476 m, sleeve B)
 
 - **E** In 1926 a cobbled causeway 9 feet wide was found under Stockton Lane. Its age is not certain (12).
-- **R** Ours is 2.7 m wide, of river cobbles, broken up for some metres here and there. Carts go beside it. A ditch with water runs along the left side.
+- **R** Ours is 2.7 m wide, of river cobbles, broken up for some metres here and there. Single stones have gone, others have sunk, and mud lies over a part of them. Carts go beside it. A ditch with water runs along the left side.
 - **E** A low ridge which the ice left crosses the vale before York. The Roman road and the road of today go over it. **R** It is 3.4 m high in the game.
 - **C** The wood round this lane, and that he sees the city first from the top of the ridge.
 - **Hold** The cross on the ridge, at the edge of the city's land, is not built yet.
@@ -101,3 +114,4 @@ The true road is about 29 km long: Wharram, Birdsall Brow, the foot of the Wolds
 10. John Speed, *The North and East Ridins of Yorkshire*, 1610, seen as a picture.
 11. York Historic Environment Record, MYO5098. Read as an extract.
 12. York Historic Environment Record, EYO2592, Stockton Lane 1926. Read as an extract.
+13. D. J. Gobbett, "Tectonic structures in the Chalk of the northern part of the Yorkshire Wolds", *Humberside Geologist* 15, Hull Geological Society, with photographs of quarry faces. <https://www.hullgeolsoc.co.uk/hg1531.htm>

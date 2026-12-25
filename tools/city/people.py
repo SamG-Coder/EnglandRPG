@@ -324,9 +324,10 @@ def streets(book, city):
                         'R, shops had boards that fold down. C for this one', 2):
             shops.append(at)
             # he who sells there, on the floor of the house
-            front, place, look = min(city.sellers, key=lambda q: np.hypot(*(q[0]-at)))
+            front, place, look, trade = min(city.sellers, key=lambda q: np.hypot(*(q[0]-at)))
             if np.hypot(*(front-at)) < 1.2:
-                book.put(f'sells-{len(shops)}', place, look, 'work', 'C, the free floor behind the board')
+                book.put(f'sells-{len(shops)}', place, look, 'work', 'C, the free floor behind the board',
+                         sells=trade)
     for id_, at, why in (
             ('talk-bar', plan.bar(-3.4, -12.5), 'inside the bar'), ('talk-aldwark', (-13.5, -47.), 'at Aldwark'),
             ('talk-close', (-70.5, -91.), 'before the gate of the close'), ('talk-row', (-93., -196.), 'before Lady Row'),

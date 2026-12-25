@@ -16,19 +16,30 @@ const commit = execFileSync('git', ['-C', treegen, 'rev-parse', 'HEAD'], { encod
 mkdirSync(output, { recursive: true })
 
 // Late September: hardly a leaf has turned. The ash of TreeGen is a garden
-// form with yellow leaves, so it gets the green of the wild one.
+// form with yellow leaves, so it gets the green of the wild one. What stands
+// alone or in a hedge has light on all sides, so its crown begins low.
 const wood = { organ: 'none', organDensity: 0, trunkNoise: .125, leafTwist: .19, leafCurl: .068, leafFold: .1, leafCup: .038 }
+const ash = { ...wood, leafSize: .262, leaf: '#66893f', tips: '#93ad55', autumn: .05 }
 const entries = {
-  'ash': ['Golden Ash', { ...wood, seed: 5120, height: 16.4, radius: .29, start: .42, spread: .34, branches: 17,
-    forks: 7, leafSize: .262, leaf: '#4a6b2c', tips: '#7f9a45', autumn: .05, density: 1.1 }],
-  'ash-young': ['Golden Ash', { ...wood, seed: 877, height: 8.6, radius: .11, start: .36, spread: .30, branches: 12,
-    forks: 5, leafSize: .262, leaf: '#50722f', tips: '#8aa54b', autumn: .04 }],
-  'birch': ['Downy Birch', { ...wood, seed: 81576, height: 12.6, radius: .15, start: .30, spread: .27, branches: 20,
-    forks: 6, autumn: .16, bark: '#bdb6a6' }],
-  'alder': ['Black Alder', { ...wood, seed: 16227, height: 11.2, radius: .19, start: .20, spread: .30, branches: 21,
+  'ash': ['Golden Ash', { ...ash, seed: 5120, height: 14.6, radius: .42, start: .15, spread: .56, lift: .5, branches: 22,
+    forks: 8, density: 1.1 }],
+  // a second one, so that two old ashes in a picture are not the same
+  'ash-wide': ['Golden Ash', { ...ash, seed: 90210, height: 12.4, radius: .47, start: .12, spread: .68, lift: .36, branches: 19,
+    forks: 7, density: 1.05 }],
+  'ash-young': ['Golden Ash', { ...ash, seed: 877, height: 7.4, radius: .11, start: .06, spread: .44, branches: 18, forks: 5 }],
+  'ash-fallen': ['Golden Ash', { ...ash, seed: 12, habit: 'uprooted', height: 11, radius: .3, start: .2, spread: .4,
+    branches: 14, forks: 5, density: .25, leaf: '#6f6a35', tips: '#8a7c3e', autumn: .12 }],
+  'birch': ['Silver Birch', { ...wood, seed: 6132, height: 12.2, radius: .14, start: .14, spread: .36, branches: 22,
+    forks: 6, autumn: .22 }],
+  'birch-thin': ['Silver Birch', { ...wood, seed: 40417, height: 10.1, radius: .10, start: .22, spread: .27, lift: .62,
+    branches: 16, forks: 5, density: .85, autumn: .34 }],
+  'alder': ['Black Alder', { ...wood, seed: 16227, height: 10.4, radius: .19, start: .07, spread: .36, branches: 24,
     forks: 6, autumn: .02 }],
+  // an old blackthorn that nobody has cut, round and green to the ground
+  'scrub': ['Blackthorn', { ...wood, seed: 771, height: 4.2, radius: .10, leafSize: .172, branches: 22, forks: 6,
+    density: .95, autumn: .06, tips: '#9ba44d', spread: .62 }],
   'holly': ['English Holly', { ...wood, seed: 277446, height: 5.6, radius: .13, branches: 18, forks: 6, autumn: 0 }],
-  'bracken': ['Bracken', { seed: 85267, height: 1.02, autumn: .25 }],
+  'bracken': ['Bracken', { seed: 85267, height: 1.02, autumn: .62 }],
   'fern': ['Lady Fern', { seed: 85088, height: .74, autumn: .12 }],
   'bramble': ['Blackberry Bramble', { seed: 281157, height: .95 }],
 }
@@ -53,7 +64,7 @@ function stemmed(raw) {
 }
 
 // The height of what is really there. TreeGen counts corners that it does not
-// draw.
+// draw. And where a trunk is torn it can paint darker than black.
 function measured(bytes) {
   const end = 8 + bytes.readUInt32LE(4), header = JSON.parse(bytes.toString('utf8', 8, end))
   let at = end, low = Infinity, high = -Infinity
@@ -63,6 +74,10 @@ function measured(bytes) {
       const y = bytes.readFloatLE(at + 12 * k + 4)
       low = Math.min(low, y)
       high = Math.max(high, y)
+    }
+    for (let k = 0; k < 3 * n; k++) {
+      const c = at + 24 * n + 4 * k
+      if (bytes.readFloatLE(c) < 0) bytes.writeFloatLE(0, c)
     }
     at += 48 * n + 4 * i
   }

@@ -181,7 +181,9 @@ def river(land):
     high = land.water(land.bridge-170.)
     shot = np.interp(u, [-6., -2., 0., 1.2, mill.GATE-.03, mill.GATE+.01], [low, low+.03, low+.10, low+.20, low+.34, high])
     z = np.where((off > 11.59) & (abs(u-7.) < 16.), shot, z)
-    return water.beside(land.river, along, off), z, water.grid(len(s), len(t)), water.RIVER
+    speed, chart = water.flow(land, along, off)
+    race = (off > 11.59) & (abs(u-6.) < 9.)
+    return water.beside(land.river, along, off), z, water.grid(len(s), len(t)), water.RIVER, np.where(race, 1.3, speed), chart
 
 
 # what stands on the ground
