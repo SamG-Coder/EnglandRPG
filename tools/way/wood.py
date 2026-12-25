@@ -233,7 +233,7 @@ def sward(land, stretch=(0., 1e9), widest=62.):
         water = abs(land.river.near(x, y)[0])
         p = np.stack([x, y, 0.*x], 1)
         tuft = noise(p, 1.9, 109)*.6+noise(p, .6, 110)*.4
-        on = (dice(i, j, salt+2) < share*1.25-.12) & (kind == 0) & (water > 13.6) & (abs(s-way.BRIDGE) > 13.5)
+        on = (dice(i, j, salt+2) < share*1.25-.12) & (kind != 1) & (water > 13.6) & (abs(s-way.BRIDGE) > 13.5)
         x, y, s, d, i, j, share, water, tuft = (v[on] for v in (x, y, s, d, i, j, share, water, tuft))
         z = land.height(x, y)
         dx, dy = land.slope(x, y, .3)
@@ -273,7 +273,7 @@ def fallen(land, stretch=(0., 1e9), widest=15.):
     dx, dy = land.slope(x, y, .3)
     rows = np.stack([x, y, land.height(x, y)+.004, 2.*np.pi*dice(i, j, 234), .8+.5*dice(i, j, 235), dx, dy], 1)
     which = (dice(i, j, 236)*floor.DRIFTS).astype(int)
-    flat = np.hypot(dx, dy) < 1.35
+    flat = np.hypot(dx, dy) < .62
     return {f'Fallen leaves {k+1:02}': rows[flat & (which == k)] for k in range(floor.DRIFTS)}
 
 

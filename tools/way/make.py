@@ -90,6 +90,27 @@ class Way(city_build.City):
         at, d = way.ROAD.at(way.BRIDGE)
         mesh = bridge.make(self.own('bridge'), way.WATER-self.land.deck, 1., 1.)
         self.part('Bridge', mesh.placed((*at, self.land.deck), d))
+        self.part('Ground | bridge', self.trodden(at, d))
+
+    def trodden(self, at, d):
+        """The earth that feet and wheels have left in the joints of the boards.
+        It carries whoever goes over, since the game asks only the ground."""
+        step, half = .25, np.array([bridge.HALF+.2, 1.95])
+        reach = np.ceil(np.linalg.norm(half)/step)*step
+        middle = np.round(at/step)*step
+        c = np.arange(-reach, reach, step)+.5*step
+        cx, cy = (v.ravel() for v in np.meshgrid(middle[0]+c, middle[1]+c, indexing='ij'))
+        off = np.stack([cx-at[0], cy-at[1]], 1)
+        on = (abs(off@d) < half[0]) & (abs(off@[-d[1], d[0]]) < half[1])
+        cx, cy = cx[on], cy[on]
+        corners = np.concatenate([np.stack([cx+u*step, cy+v*step], 1) for u, v in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))])
+        q, back = np.unique(corners, axis=0, return_inverse=True)
+        a, b, c, e = back.reshape(4, -1)
+        z = np.maximum(self.land.height(*q.T), self.land.deck-.012)
+        mesh = kit.Mesh()
+        mesh.add(np.column_stack([q, z]), np.tile([0., 0., 1.], (len(q), 1)), q, np.tile([.115, .092, .070], (len(q), 1)),
+                 'ground', np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, e], 1)]), .95, 0.)
+        return mesh
 
     def growth(self):
         self.grown = wood.grow(self.land)

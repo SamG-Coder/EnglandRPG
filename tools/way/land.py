@@ -235,13 +235,15 @@ class Land:
         floor_ = floor_+(side-floor_)*fall[:, None]
         # The road is the same dark earth all through the wood, the grass of the
         # gaps only stands beside it.
-        rest = np.maximum(wood, trees*path)-.5-.5*(mid-.5)-.3*(fine-.5)
+        rest = np.maximum(wood, trees*np.maximum(path, fall))-.5-.5*(mid-.5)-.3*(fine-.5)
         inside = rest > 0.
         # Towards the trees the open ground takes on the colour of their floor.
         under = np.maximum(smooth((rest+.40)/.36), smooth(trees/.4)*trod)[:, None]
         tone = tone+(floor_-tone)*under
         share = share*(1.-.9*smooth((rest+.28)/.26))
         kind = np.where(inside, np.where((path > .5) | (fall > .5), 2, 1), 0)
+        # some grass holds on where there is moss
+        share = np.where(kind == 2, .55*fall*smooth((green-.3)/.4)*(path < .3), share*(kind == 0))
         tone = np.where(inside[:, None], floor_, tone)
         rough = np.where(inside, .93-.12*path*ruts, rough)
         return tone, share, rough, kind

@@ -1049,6 +1049,8 @@ def dressed(v, address, mean, dull, metres, clayed=None):
         full[ids, 12:14] = v[ids, 10:12]/metres[k]
         full[ids, 14] = address[k]
         full[ids, 3] = np.clip(v[ids, 9]/dull[k], .05, 1.)
+        if kit.KINDS[k] in ('litter', 'loam'):
+            full[ids, 7] = .017                              # as dull as the soil
         if kit.KINDS[k] == 'ground':
             cover = v[ids, 13:14]
             soil = mean[k]*(1. if clayed is None else clayed(v[ids, 0], v[ids, 1]))
