@@ -18,6 +18,7 @@ from furniture import X, Y
 from kit import OAK, UP
 
 FLOOR = .10                      # of a house, see House.plinth
+BEHIND = .45                     # how far from the board he stands who sells
 SILL = .22                       # what Face counts its heights from
 BENCH = .86
 PLASTER = .016                   # so far back that no wave of it covers the timber
@@ -44,9 +45,14 @@ BOWLS = [(1, .150, .42), (3, .100, .62), (5, .085, .62), (2, .120, .50), (6, .06
 WARE = [('jar', 'buff'), ('jar', 'grey'), ('jar', 'red'), ('pan', 'red'), ('pan', 'buff'), ('pan', 'olive')]
 
 # how many there are of it, half its width and depth, and what makes one
+# what hangs from the butcher's hooks
+MEAT = 'side', 'haunch', 'hung shoulder', 'hung shank', 'bare hook'
 STOCK = {
     'side': (3, .18, .10, plain(stock.side)),
     'haunch': (3, .12, .09, plain(stock.haunch)),
+    'hung shoulder': (3, .11, .09, lambda rng, k: stock.hooked(stock.shoulder(rng))),
+    'hung shank': (3, .09, .08, lambda rng, k: stock.hooked(stock.shank(rng, (1., .72, .86)[k]))),
+    'bare hook': (1, .05, .03, plain(stock.bare)),
     'joint': (6, .125, .10, lambda rng, k: stock.joint(rng, (.060, .078, .092, .070, .100, .084)[k])),
     'shoulder': (3, .21, .12, plain(stock.shoulder)),
     'ribs': (3, .14, .14, plain(stock.ribs)),
@@ -144,7 +150,7 @@ class Shop:
         self.deep = min(rng.uniform(1.50, 1.90), h.deep-.6)
         self.top = SILL+h.high[0]-.02
         self.mesh, self.trade, self.last = kit.Mesh(), trade, {}
-        self.taken = []
+        self.taken, self.sells = [], None
 
     # places
 
@@ -173,8 +179,23 @@ class Shop:
         self.taken.append(box)
         return True
 
+    def seller(self, side=.25):
+        """Where he stands who sells: behind the board and as near to its middle
+        as the floor allows, or behind the bench if that stands at the front.
+        His place is kept before anything loose is put on the floor."""
+        if self.sells is not None:
+            return self.sells
+        mid, wide = .5*(self.left+self.right), .5*(self.right-self.left)-side-.03
+        for y in np.arange(BEHIND, self.deep-side, .05):
+            for x in sorted(np.arange(-wide, wide+.01, .05), key=abs):
+                if self.free(mid+x, y, side, side):
+                    self.sells, self.kept = np.array([mid+x, y]), self.taken[-1]
+                    return self.sells
+        return None
+
     def floor(self, name, where='back', loose=True):
         """Something on the floor at a wall, where there is room for it."""
+        self.seller()
         rng, (_, half, deep, _) = self.rng, STOCK[name]
         for _ in range(12):
             if where == 'back':
@@ -256,6 +277,10 @@ class Shop:
         name = 'long bench' if wide > 2.1 and rng.random() < .6 else 'bench'
         _, half, deep, _ = STOCK[name]
         top = FLOOR+BENCH
+        if self.sells is not None:
+            # the bench is placed first, and he beside it
+            self.taken = [q for q in self.taken if q is not self.kept]
+            self.sells = None
         way = rng.choice(['front', 'side', 'free'], p=[.5, .25, .25])
         if way == 'side' and (wide < 1.9 or 2.*half > self.deep-.5) or way == 'free' and self.deep < 1.85:
             way = 'front'
@@ -265,10 +290,15 @@ class Shop:
             x, y, turn = self.left+deep+.05 if side < 0. else self.right-deep-.05, .5*self.deep-.1, -side*.5*np.pi
             self.free(x, y, deep, half)
         else:
-            x, turn = .5*(self.left+self.right)+rng.uniform(-slack, slack), 0.
-            y = .13+deep if way == 'front' else rng.uniform(.95, 1.15)
+            q, turn = rng.uniform(-slack, slack), 0.
+            if way == 'front' and 2.*slack > .56:
+                # against a wall, so that there is room to sell beside it
+                q = np.copysign(slack, q)
+            x = .5*(self.left+self.right)+q
+            y = .13+deep if way == 'front' else rng.uniform(1., 1.15)
             self.free(x, y, half, deep)
         self.put(name, x, y, FLOOR, turn)
+        self.seller()
         spin = np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]])
         spare = half-STOCK[work][1]-.04
         s = rng.uniform(-spare, spare) if spare > 0. else 0.
@@ -296,14 +326,18 @@ class Shop:
         rng = self.rng
         wood = made.wood('oak', rng)
         kit.rods(self.mesh, [[self.left-.02, y, z]], [[self.right+.02, y, z+rng.uniform(-.012, .012)]], .017, wood, 'bark', 9, rng=rng)
-        x, mid = self.left+.06, .5*(self.left+self.right)
+        x, mid, deck, last = self.left+.06, .5*(self.left+self.right), [], ''
         while True:
-            name = names[int(rng.integers(len(names)))]
+            # each thing once before one comes again, and never beside its like
+            deck = deck or [names[k] for k in rng.permutation(len(names))]
+            name = deck.pop(next((k for k, q in enumerate(deck) if q != last), 0))
+            last = name
             half = STOCK[name][1]
             if x+2.*half > self.right-.04:
                 return
             if rng.random() < chance and abs(x+half-mid) > clear:
-                self.put(name, x+half, y+.01, z-.052 if name in ('side', 'haunch') else z+.012, rng.normal(0., .10), rng.uniform(.92, 1.05))
+                meat = name in MEAT
+                self.put(name, x+half, y+.01, z-.052 if meat else z+.012, rng.normal(0., .38 if meat else .10), rng.uniform(.80, 1.06) if meat else rng.uniform(.92, 1.05))
             x += 2.*half+rng.uniform(.02, .16)
 
     # the room itself
@@ -394,8 +428,8 @@ def some(s, *things, most=3):
 
 def butcher(s):
     s.counter(['joint', 'shoulder', 'ribs', 'shank', 'shoulder', 'chops', 'ribs'], .10)
-    s.rail(['side', 'haunch', 'side'], s.deep-.16, FLOOR+1.98, .85)
-    s.rail(['haunch', 'puddings'], .20, SILL+s.p['hi']-.02, .55, .30)
+    s.rail(['side', 'hung shoulder', 'bare hook', 'side', 'hung shank', 'haunch'], s.deep-.18, FLOOR+1.98, .92)
+    s.rail(['haunch', 'puddings', 'hung shank'], .20, SILL+s.p['hi']-.02, .55, .30)
     b = s.bench('cutting', 0.)
     s.also(b, 'joint')
     s.floor('chopping block', 'side')
@@ -480,13 +514,13 @@ def girdler(s):
 
 def chandler(s):
     s.counter(['candles', 'candles', 'candles', 'cord', 'wax'], .15)
+    # the bench first, for the frames of candles take most of the floor
+    s.also(s.bench('candles', .4), 'cord')
     spread(s, (.95, lambda x: s.free(x, s.deep-.28, .42, .24) and s.put('drying candles', x, s.deep-.28, FLOOR)),
            (1.0, lambda x: s.shelves(['cord', 'wax', 'crock'], x, (1.25, 1.62), gone=.25)),
            (.95, lambda x: s.free(x, s.deep-.28, .42, .24) and s.put('drying candles', x, s.deep-.28, FLOOR)))
     s.rail(['candle rod'], .20, SILL+s.p['hi']-.02, .8)
     s.floor('tallow vat', 'side')
-    b = s.bench('candles', .4)
-    s.also(b, 'cord')
     some(s, 'tub', 'cask', 'basket', most=2)
 
 
@@ -508,8 +542,8 @@ def turner(s):
            (1.45, lambda x: s.shelves(['bowls'], x, (1.28, 1.66), True, .2)), (.25, lambda x: s.wall('ladles', x, 1.72)))
     # the lathe is his bench
     x = .5*(s.left+s.right)
-    if s.right-s.left > 1.45 and s.free(x, .78, .62, .30):
-        s.put('lathe', x, .78, FLOOR, 0. if s.rng.random() < .6 else np.pi)
+    if s.right-s.left > 1.45 and s.free(x, 1.02, .62, .30):
+        s.put('lathe', x, 1.02, FLOOR, 0. if s.rng.random() < .6 else np.pi)
     else:
         s.also(s.bench('bowls', .3), 'bowls')
     some(s, 'roughouts', 'roughouts', 'basket', 'block')
@@ -558,4 +592,9 @@ def fit(city, h, p, origin, along, mesh, row):
     s.shell()
     TRADES[trade](s)
     s.done(mesh)
+    at = s.seller()
+    if at is not None:
+        out = s.turn@[0., -1.]
+        # the middle of his board's outer edge, by which he is found, his place and his trade
+        city.sellers.append((s.origin[:2]+s.turn@[.5*(p['a']+p['b']), 0.], s.origin[:2]+s.turn@at, out, trade))
     return trade

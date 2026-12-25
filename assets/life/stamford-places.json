@@ -1,0 +1,363 @@
+{
+ "about": "What Stamford Bridge has for people, in metres of the way. Made by tools/way/stamford.py from the scene, so change it there. Doors and places of work are where one stands, and look says which way he looks: from a door outwards, at work to the work. Seats and beds give the spot before them. Two houses, the mill, the chapel and the cell can be entered. docs/history/stamford.md has the sources.",
+ "doors": [
+  {
+   "name": "Smith",
+   "at": [
+    -232.87,
+    55.63
+   ],
+   "look": [
+    -0.552,
+    -0.834
+   ]
+  },
+  {
+   "name": "Ferryman",
+   "at": [
+    -240.11,
+    38.57
+   ],
+   "look": [
+    0.349,
+    0.937
+   ]
+  },
+  {
+   "name": "Reeve",
+   "at": [
+    -267.48,
+    86.63
+   ],
+   "look": [
+    0.971,
+    0.24
+   ]
+  },
+  {
+   "name": "Reeve",
+   "at": [
+    -275.84,
+    86.68
+   ],
+   "look": [
+    -0.971,
+    -0.24
+   ]
+  },
+  {
+   "name": "Widow",
+   "at": [
+    -246.75,
+    124.33
+   ],
+   "look": [
+    -1.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Ale house",
+   "at": [
+    -242.4,
+    80.5
+   ],
+   "look": [
+    -0.954,
+    -0.301
+   ]
+  },
+  {
+   "name": "Franklin",
+   "at": [
+    -244.07,
+    101.55
+   ],
+   "look": [
+    -0.975,
+    -0.221
+   ]
+  },
+  {
+   "name": "Mill",
+   "at": [
+    -243.14,
+    259.03
+   ],
+   "look": [
+    0.991,
+    -0.134
+   ]
+  },
+  {
+   "name": "Chapel",
+   "at": [
+    -271.19,
+    120.88
+   ],
+   "look": [
+    0.1,
+    -0.995
+   ]
+  },
+  {
+   "name": "Hermit",
+   "at": [
+    -268.58,
+    130.24
+   ],
+   "look": [
+    -0.1,
+    0.995
+   ]
+  }
+ ],
+ "work": [
+  {
+   "name": "Ale house | tubs",
+   "at": [
+    -237.64,
+    84.68
+   ],
+   "look": [
+    0.774,
+    0.634
+   ]
+  },
+  {
+   "name": "Ale house | casks",
+   "at": [
+    -240.79,
+    83.68
+   ],
+   "look": [
+    -0.954,
+    -0.301
+   ]
+  },
+  {
+   "name": "Common oven",
+   "at": [
+    -261.33,
+    65.27
+   ],
+   "look": [
+    -0.878,
+    -0.479
+   ]
+  },
+  {
+   "name": "Mill | hopper",
+   "at": [
+    -247.33,
+    262.57
+   ],
+   "look": [
+    -0.991,
+    0.134
+   ]
+  },
+  {
+   "name": "Chapel | altar",
+   "at": [
+    -267.42,
+    124.43
+   ],
+   "look": [
+    0.995,
+    0.1
+   ]
+  },
+  {
+   "name": "Well",
+   "at": [
+    -254.6,
+    102.1
+   ],
+   "look": [
+    -0.1,
+    0.995
+   ]
+  },
+  {
+   "name": "Landing | nets",
+   "at": [
+    -275.05,
+    128.94
+   ],
+   "look": [
+    0.945,
+    -0.326
+   ]
+  }
+ ],
+ "beds": [
+  {
+   "name": "ale-bed",
+   "at": [
+    -234.91,
+    76.03
+   ],
+   "look": [
+    -0.954,
+    -0.301
+   ]
+  },
+  {
+   "name": "cell-bed",
+   "at": [
+    -267.8,
+    128.0
+   ],
+   "look": [
+    -0.1,
+    0.995
+   ]
+  }
+ ],
+ "seats": [
+  {
+   "name": "ale-stool-1",
+   "at": [
+    -236.48,
+    80.27
+   ],
+   "look": [
+    -0.954,
+    -0.301
+   ]
+  },
+  {
+   "name": "ale-stool-2",
+   "at": [
+    -237.03,
+    81.18
+   ],
+   "look": [
+    -0.331,
+    -0.944
+   ]
+  },
+  {
+   "name": "ale-settle-1",
+   "at": [
+    -236.84,
+    79.18
+   ],
+   "look": [
+    -0.301,
+    0.954
+   ]
+  },
+  {
+   "name": "ale-settle-2",
+   "at": [
+    -237.52,
+    78.96
+   ],
+   "look": [
+    -0.301,
+    0.954
+   ]
+  },
+  {
+   "name": "ale-table-1",
+   "at": [
+    -239.12,
+    76.03
+   ],
+   "look": [
+    0.954,
+    0.301
+   ]
+  },
+  {
+   "name": "ale-table-2",
+   "at": [
+    -239.42,
+    76.98
+   ],
+   "look": [
+    0.954,
+    0.301
+   ]
+  },
+  {
+   "name": "ale-table-front-1",
+   "at": [
+    -238.41,
+    77.41
+   ],
+   "look": [
+    -0.954,
+    -0.301
+   ]
+  },
+  {
+   "name": "ale-table-front-2",
+   "at": [
+    -238.11,
+    76.45
+   ],
+   "look": [
+    -0.954,
+    -0.301
+   ]
+  },
+  {
+   "name": "ale-stool-3",
+   "at": [
+    -237.41,
+    74.84
+   ],
+   "look": [
+    -0.954,
+    -0.301
+   ]
+  },
+  {
+   "name": "mill-stool",
+   "at": [
+    -247.51,
+    258.73
+   ],
+   "look": [
+    -0.134,
+    -0.991
+   ]
+  },
+  {
+   "name": "chapel-bench-1",
+   "at": [
+    -269.3,
+    123.13
+   ],
+   "look": [
+    -0.1,
+    0.995
+   ]
+  },
+  {
+   "name": "chapel-bench-2",
+   "at": [
+    -270.1,
+    123.05
+   ],
+   "look": [
+    -0.1,
+    0.995
+   ]
+  },
+  {
+   "name": "cell-stool",
+   "at": [
+    -269.74,
+    127.59
+   ],
+   "look": [
+    -0.995,
+    -0.1
+   ]
+  }
+ ]
+}

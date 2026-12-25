@@ -76,7 +76,7 @@ The [lighting tests](docs/engineering/studio.md) compare moving frames with inde
 
 | Topic | Read more |
 |---|---|
-| Historical reconstruction | [Why September 1368](docs/history/setting.md) · [Land and buildings](docs/history/place.md) · [People and obligations](docs/history/people.md) · [Punishments](docs/history/punishments.md) · [York](docs/history/york.md) · [The way there](docs/history/way.md) · [What stood in the rooms](docs/history/rooms.md) · [Terrain atlas](docs/history/atlas/README.md) |
+| Historical reconstruction | [Why September 1368](docs/history/setting.md) · [Land and buildings](docs/history/place.md) · [People and obligations](docs/history/people.md) · [Punishments](docs/history/punishments.md) · [York](docs/history/york.md) · [What stood in the rooms](docs/history/rooms.md) · [The way there](docs/history/way.md) · [Terrain atlas](docs/history/atlas/README.md) |
 | Story | [Summary, with the ending](docs/story/README.md) · [Five scenes](docs/story/scenes.md) · [Who lives here](docs/story/residents.md) · [Work, money and swords](docs/story/work.md) |
 | Engine | [Architecture](docs/engineering/engine.md) · [Light transport](docs/engineering/transport.md) · [Motion tests](docs/engineering/motion/README.md) · [Village walks](docs/engineering/holding/walk-review.md) |
 | Landscape and weather | [Chalk grassland](docs/engineering/holding/flora.md) · [Trees and shrubs](docs/engineering/holding/dale.md) · [Rain and shelter](docs/engineering/holding/weather.md) · [Rain and footstep audio](docs/engineering/holding/sound.md) |

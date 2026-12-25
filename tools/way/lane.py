@@ -8,15 +8,24 @@ from pathlib import Path
 import numpy as np
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'city')]
+import cliff  # noqa: E402
 import floor  # noqa: E402, F401
+import grain  # noqa: E402
 import kit  # noqa: E402
+import path  # noqa: E402
+import rubble  # noqa: E402
+import street  # noqa: E402
+import turf  # noqa: E402
+import water  # noqa: E402
 import way  # noqa: E402
 import wood  # noqa: E402
 from weather import noise, smooth  # noqa: E402
 
 # the trees that look over a hedge, with the height of each model in metres
 TALL = {'oak': 13.5, 'ash': 16.4, 'elm': 12.2, 'birch': 12.6, 'ash-young': 8.6, 'elm-young': 7.5, 'alder': 11.2,
-        'willow': 9.2, 'rowan': 7.3}
+        'willow': 9.2, 'rowan': 7.3, 'ash-wide': 13.8, 'birch-thin': 10.3, 'oak-old': 12.1, 'elm-old': 13.4}
+# the bushes that both the village and the way have
+LOW = ('sloe', 'thorn', 'thorn-open', 'thicket', 'hazel', 'elder', 'elm-young')
 LEVELS = [(.125, 0., 3.5, 0.), (.25, 3.2, 10., .010), (.5, 9.4, 26., .025)]
 
 
@@ -50,6 +59,10 @@ class Lane:
             return (s >= a) & (s <= b)
         return self.land.sheets(LEVELS, (lo[0], hi[0], lo[1], hi[1]), keep, np.random.default_rng([1368, ord(self.name)]))
 
+    def loose(self):
+        """The stones, roots and tufts that lie and stand on it."""
+        return loose(self.land, self.stretch)
+
     def plants(self, half=HALF):
         """Those rows of wood.grow that stand on it."""
         g = wood.grow(self.land, (self.stretch[0]+.5, self.stretch[1]-.5))
@@ -58,10 +71,13 @@ class Lane:
 
     def behind(self):
         """The trees of the way beyond the strip, whose crowns look over its
-        hedges."""
+        hedges, and the nearest bushes, which one sees at its end."""
         a, b = self.stretch
         g = wood.grow(self.land, (b-.5, b+110.) if a <= 0. else (a-150., a+.5))
-        on = np.isin(g[0], list(TALL)) & (abs(way.ROAD.near(g[1], g[2])[0]) < 75.)
+        off, s = way.ROAD.near(g[1], g[2])
+        near = s < b+30. if a <= 0. else s > a-75.
+        on = (np.isin(g[0], list(TALL)) | np.isin(g[0], LOW if a <= 0. else (*LOW, 'sallow')) & near)
+        on &= abs(off) < (75. if a <= 0. else 110.)
         if a <= 0.:
             return [v[on] for v in g]
         far = wood.grow(self.land, (150., a-150.))
@@ -85,13 +101,13 @@ class Lane:
         return seen
 
     def hills(self, step=9.):
-        """The wooded edge of the Wolds as York sees it over the hedges: one
-        cover of crowns, below the trees that stand against the sky."""
+        """The edge of the Wolds as York sees it over the hedges: one cover of
+        turf and crowns, below the trees that stand against the sky."""
         x, y = np.meshgrid(np.arange(-420., 720., step), np.arange(-820., 820., step), indexing='ij')
         shape = x.shape
         x, y = x.ravel(), y.ravel()
         ground = self.land.height(x, y)
-        wood = self.land.wooded(x, y)
+        wood = np.maximum(self.land.wooded(x, y), self.land.groves(x, y))
         p = np.stack([x, y, 0.*x], 1)
         crowns = smooth((ground+46.8)/4.)*wood*(4.+3.*noise(p, 21., 141)+3.*noise(p, 9., 142))
         z = ground+crowns-1.5*(1.-smooth((ground+46.8)/2.))
@@ -109,6 +125,10 @@ class Lane:
         mesh.add(np.stack([x, y, z], 1)[q]-self.shift, n[q], p[q, :2], tone[q], 'ground', f.reshape(-1, 3), 1., 1.)
         return mesh
 
+    def ditch(self):
+        """The water in its ditch."""
+        return water.puddles(self.land, *self.stretch)
+
     def sward(self):
         a, b = self.stretch
         return wood.sward(self.land, (a+.5, b-.5), 24.)
@@ -116,6 +136,62 @@ class Lane:
     def fallen(self):
         a, b = self.stretch
         return wood.fallen(self.land, (a+.5, b-.5))
+
+
+def faces(land, stretch=(0., 1e9)):
+    """The open rock in its sides: name, mesh, and the grass that hangs over."""
+    for k, (a, b, *_) in enumerate(path.FACES):
+        if stretch[0] < a and b < stretch[1]:
+            yield f'Chalk | {k+1:02}', *cliff.make(land, k)
+
+
+def loose(land, stretch=(0., 1e9)):
+    """All small things of which there are many: name, and place, turn, scale
+    and slope of each."""
+    out = {**rubble.lie(land, stretch), **turf.lie(land, stretch)}
+    for k, (_, _, rows) in enumerate(faces(land, stretch)):
+        many = turf.KINDS['Turf edge'][0]
+        for v in range(many):
+            out[f'Turf edge {v+1:02}'] = np.concatenate([out[f'Turf edge {v+1:02}'], rows[(v-3*k) % many::many]])
+    return out
+
+
+def piece(name):
+    return (turf if name[:-3] in turf.KINDS else rubble).make(name)
+
+
+def stones(land):
+    """The cobbles of the old causeway, piece by piece: which piece of the
+    pattern, and the place, turn, scale and slope of each."""
+    a, b, left, half, _ = path.STONES
+    p = way.ROAD.points[(way.ROAD.metres > a-4.) & (way.ROAD.metres < b+4.)]
+    lo, hi = np.floor((p.min(0)-4.)/.5).astype(int), np.ceil((p.max(0)+4.)/.5).astype(int)
+    i, j = (v.ravel() for v in np.meshgrid(np.arange(lo[0], hi[0]), np.arange(lo[1], hi[1]), indexing='ij'))
+    x, y = (i+.5)*.5, (j+.5)*.5
+    on = abs(way.ROAD.near(x, y)[0]-left) < half+.4
+    i, j, x, y = (v[on] for v in (i, j, x, y))
+    look = land.form(x, y)
+    on = look['stone'] > .35
+    i, j, x, y, share = (v[on] for v in (i, j, x, y, look['stone']))
+    dx, dy = (np.clip(v, -.3, .3) for v in land.slope(x, y, .22))
+    # Those at the edge have sunk deeper, and in places the mud lies over them.
+    p = np.stack([x, y, 0.*x], 1)
+    mud = smooth((noise(p, 2.7, 79)*.6+noise(p, 7., 80)*.4-.40)/.22)
+    z = land.height(x, y)-.0125-.012*(1.-np.clip(share, 0., 1.))-.021*mud
+    return np.stack([i % 12, j % 12], 1), np.stack([x, y, z, 0.*x, 0.*x+1., dx, dy], 1)
+
+
+def pave(city, land, shift=(0., 0., 0.)):
+    """Lay them in a scene. York has the same pattern in its streets."""
+    keys, rows = stones(land)
+    stock = []
+    for (i, j), row in zip(keys, rows-np.array([*shift, 0., 0., 0., 0.])):
+        name = f'Dirty cobbles {i:02} {j:02}'
+        if name not in city.stock and not stock:
+            stock.append(street.cobbles(6, city.own('cobbles'), .5, .5))
+        if name in city.stock or stock[0][i, j].count:
+            city.prototype(name, lambda: stock[0][i, j]).append(row.tolist())
+            yield name
 
 
 def lanes(land):
@@ -131,15 +207,28 @@ def annex(lane, tones, folder, grid):
     from build import VILLAGE, Village, dressed  # the builder of York
     mean, dull, metres = tones
     shift = lane.shift
-    v, f = lane.mesh().arrays()
-    names = ['ground', 'sward']
-    assert set(np.unique(v[:, 12])) == {kit.KIND['ground']}, 'the village knows nothing of this earth'
-    v = dressed(v, {kit.KIND['ground']: 0}, mean, dull, metres)
-    v[:, :3] -= shift.astype('f4')
+    # The village knows no such stones and tufts, so it gets one of each with
+    # the strip.
+    loose = lane.loose()
+    pieces = [(f'Ground | lane {lane.name}', lane.mesh())]+[(name, mesh) for name, mesh, _ in faces(lane.land, lane.stretch)]
+    here = sum(mesh.count for _, mesh in pieces)
+    pieces += [(name, piece(name)) for name in sorted(loose)]
+    count, whole = [mesh.triangles() for _, mesh in pieces], kit.Mesh()
+    for _, mesh in pieces:
+        whole.join(mesh)
+    v, f = whole.arrays()
+    # Two maps of the village, and one that comes along.
+    names, own = ['ground', 'sward'], ['open-chalk']
+    known = {kit.KIND[name] for name in ('ground', 'blades', *own)}
+    assert set(np.unique(v[:, 12]).astype(int)) <= known, 'the village knows nothing of this earth'
+    v = dressed(v, {kit.KIND['ground']: 0, kit.KIND['open-chalk']: 2}, mean, dull, metres)
+    v[:here, :3] -= shift.astype('f4')
+    for chart in own:
+        (Path(folder)/f'{chart}.maps').write_bytes(grain.OWN[chart]()[0].tobytes())
     table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text())['maps']
-    patches = {name: rows-np.array([*shift, 0., 0., 0., 0.]) for name, rows in lane.sward().items()}
-    known = Village().rows
-    assert all(name in known for name in patches)
+    known, sward = Village().rows, lane.sward()
+    assert all(name in known for name in sward) and not any(name in known for name in loose)
+    patches = {name: rows-np.array([*shift, 0., 0., 0., 0.]) for name, rows in (*sward.items(), *loose.items())}
     plants = lane.plants()
     kinds, x, y, scale, turn, lift = (np.concatenate(both) for both in zip(plants, lane.behind()))
     assert all((VILLAGE.parent/'trees'/f'{k}.treegen').exists() for k in set(kinds)), 'a tree that the village does not know'
@@ -162,8 +251,8 @@ def annex(lane, tones, folder, grid):
     # beside the strip the village keeps its own ground
     high[(abs(away) > lane.INNER) | (s < 1.) & (abs(away) > 6.)] = -400.
     name = f'lane-{lane.name.lower()}'
-    head = dict(version=1, vertices=len(v), triangles=len(f), maps=[[n, table[n]['sha256']] for n in names],
-                parts=[dict(name=f'Ground | lane {lane.name}', triangles=len(f), role='surface')],
+    head = dict(version=1, vertices=len(v), triangles=len(f), maps=[[n, table[n]['sha256']] for n in names], charts=own,
+                parts=[dict(name=name, triangles=n, role='surface') for (name, _), n in zip(pieces, count)],
                 ground=dict(lower=lo.tolist(), shape=[int(nx), int(ny)],
                             height_mm=np.rint(1000.*high).astype(int).ravel().tolist()),
                 barriers=np.round(boxes, 3).tolist(), interiors=[], bare=[np.round(bare, 3).tolist()],

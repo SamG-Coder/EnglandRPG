@@ -206,8 +206,11 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
     float transmit=max(0.,a.tex.w);
     uint fabric=sloped?fabricLayer(objects[h.objectID].flags):0u;
     roughness=dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
-    if(isPond(a))n=pondNormal(h,a,b,c,n,ng,d);
-    else if(a.tex.z>=0.){
+    if(isPond(a)) {
+        n=pondNormal(h,a,b,c,n,ng,d);
+        // Its corners hold the speed of the water there.
+        roughness=0.;
+    } else if(a.tex.z>=0.){
         vec4 uv=a.tex;
         uv.xy=h.b.x*a.tex.xy+h.b.y*b.tex.xy+h.b.z*c.tex.xy;
         // Reuse the chart interpolation for the live motion guide. Never

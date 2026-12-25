@@ -18,6 +18,8 @@ From the East Row yard, look past the near tree to the opposite slope. Two small
 
 **C · Rendering.** The original elm grids carried a single leaf about 40 cm long at the median. [The shoot pass](../../../tools/holding_shoots.mjs) gives the larger curved grids alternating blades on a short twig. [Two variations](../../../tools/holding_shoot_atlas.mjs) share the existing 512 px atlas with the separate blades and petioles. Each blade carries its source pigmentation, rotated tangent normal, roughness and transmission. The detailed blades retain their sculpted geometry. The twig and its lateral leaves share a support and bend together, a visible approximation at very close range.
 
+**C · Light in a leaf.** The game multiplies the paint of every tree leaf by 1.6 and lets a third of what comes back go through ([tree.rs](../../../src/tree.rs)). Before that a kind returned 5 to 11 per cent of the light, and shaded hedges were several times darker than in photographs of the same places. The Community Land Model gives broadleaf trees and shrubs that shed their leaves a reflectance of 0.10 and a transmittance of 0.05 in visible light ([CLM5 technical note](https://escomp.github.io/CTSM/release-clm5.0/tech_note/Surface_Albedos/CLM50_Tech_Note_Surface_Albedos.html), table 2.3.1, after Dorman and Sellers 1989). That is where the third comes from. The factor of 1.6 was chosen by eye against photographs and agrees with their sum. No kind returns more than 25 per cent of the green light on average, and no corner more than it gets.
+
 | Modern botanical comparison | Median length including stalk in the prototype | Leaves on a full shoot |
 |---|---:|---:|
 | [Wych elm](https://www.treesandshrubsonline.org/articles/ulmus/ulmus-glabra/) | 146 mm | 9 |

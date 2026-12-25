@@ -1,11 +1,10 @@
 //! A place that is added to the finished village: its meshes, its ground on
 //! top of the old one, its walls and its rooms. tools/blender/stable.py writes
-//! the yard of the stable in the form of the village and tools/city/annex.py
-//! what was put into its rooms. Only the living village has them. Their
-//! surfaces take the maps of the village by their names and can bring charts
-//! of their own, as a painted wall does. The lane that leads away to York is
-//! another one, from tools/way/make.py. It also cuts into the ground of the
-//! village and goes on beyond it.
+//! the yard of the stable in the form of the village, tools/city/annex.py what
+//! was put into its rooms, and tools/way/make.py the lane that leads away to
+//! York, which also cuts into the ground of the village and goes on beyond it.
+//! Only the living village has them. Their surfaces take the maps of the village
+//! by their names and can bring charts of their own, as a painted wall does.
 use super::{
     Capacity, Kind, Scene, Vertex, map_address, map_words, next_map, read_geometry, resident,
     section::Section,
@@ -51,9 +50,6 @@ struct Header {
     patches: BTreeMap<String, Vec<[f32; 7]>>,
     /// Outlines within which nothing of the village grows.
     bare: Vec<Vec<[f32; 2]>>,
-    /// Lanterns that burn all night, as in `Site::lamps`.
-    #[serde(default)]
-    lamps: Vec<[f32; 4]>,
     /// Trees and bushes of kinds that the village has.
     #[serde(default)]
     plants: Vec<Plant>,
@@ -61,9 +57,16 @@ struct Header {
     /// where it lies lower.
     #[serde(default)]
     sunk: Vec<Vec<[f32; 2]>>,
+    /// Lanterns that burn all night, as in `Site::lamps`.
+    #[serde(default)]
+    lamps: Vec<[f32; 4]>,
     /// Where people can sit and lie besides the seats that the village has.
     #[serde(default)]
     seats: Vec<Seat>,
+    /// Hearths of the village that burn with another strength, as in
+    /// `Site::fires`.
+    #[serde(default)]
+    fires: Vec<[f32; 4]>,
 }
 
 /// So far below its place the old ground lies there, where nobody sees it.
@@ -264,6 +267,11 @@ impl Annex {
         site.interiors.append(&mut self.header.interiors);
         site.lamps.append(&mut self.header.lamps);
         site.seats.append(&mut self.header.seats);
+        for &[x, y, z, strength] in &self.header.fires {
+            let near = |fire: &&mut [f32; 4]| Vec2::new(fire[0] - x, fire[1] - y).length() < 0.5;
+            let fire = site.fires.iter_mut().find(near);
+            fire.with_context(|| format!("no hearth at [{x}, {y}, {z}]"))?[3] = strength;
+        }
         site.validate()
     }
 }
@@ -372,7 +380,8 @@ mod tests {
             "barriers": [[0.9, 0.9, 1.1, 1.1], [3, 0, 4, 1]],
             "plants": [{"species": "sloe", "root": [1, 1, 0], "angle": 0, "scale": 1},
                        {"species": "sloe", "root": [3, 2, 0], "angle": 0, "scale": 1}],
-            "patches": {"Herb": [[0.5, 0.5, 0, 0, 1, 0, 0], [3, 1, 0, 0, 1, 0, 0]]}});
+            "patches": {"Herb": [[0.5, 0.5, 0, 0, 1, 0, 0], [3, 1, 0, 0, 1, 0, 0]]},
+            "fires": [[1, 1, 0.1, 0.86]]});
         let corner = |x: f32, y: f32| Vertex {
             position: Vec4::new(x, y, 0.1, 0.8),
             normal: Vec4::Z,
@@ -389,7 +398,7 @@ mod tests {
             "ground": {"lower": [0, -1], "shape": [2, 2], "height_mm": [100, -50, 70, 0]},
             "barriers": [[0, 0, 1, 0.1]], "interiors": [],
             "patches": {"Herb": [[4, 2, 0, 0, 1, 0, 0]], "Hurdle": [[4, 1, 0, 0, 1, 0, 0]]},
-            "bare": [[[0, 0], [2, 0], [2, 2], [0, 2]]], "lamps": [[1, 1, 2, 0]],
+            "bare": [[[0, 0], [2, 0], [2, 2], [0, 2]]], "lamps": [[1, 1, 2, 0]], "fires": [[1.2, 1, 0, 0.28]],
             "seats": [{"id": "bench", "house": "west-5", "part": "Hurdle", "sort": "stool",
                        "at": [2, 0, 0.4], "front": [0, 1], "edge": 0.14, "feet": [2, 0.375],
                        "sword": [[2.42, 0.6], [2.42, 1.4]]}]});
@@ -428,6 +437,7 @@ mod tests {
         assert_eq!(site.instances[0].prototype, parts);
         assert_eq!(site.barriers.len(), 2);
         assert_eq!(site.lamps, [[1., 1., 2., 0.]]);
+        assert_eq!(site.fires, [[1., 1., 0.1, 0.28]]);
         assert_eq!(site.seats[0].id, "bench");
         // The second and the last point of its field lie no higher.
         let up: Vec<_> = (site.height_mm.iter().enumerate())

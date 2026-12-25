@@ -1059,10 +1059,8 @@ fn read_beside_a_game(o: &Options) -> Result<Scene> {
 fn read(o: &Options, shown: bool) -> Result<Scene> {
     let beasts = o.cast.iter().flat_map(|cast| &cast.beasts);
     let beasts: Vec<_> = beasts.map(|it| it.body.as_path()).collect();
-    let added = o.cast.iter().flat_map(|cast| {
-        let houses = cast.yard.iter().chain(&cast.rooms);
-        houses.chain(&cast.land)
-    });
+    let added =
+        (o.cast.iter()).flat_map(|cast| (cast.yard.iter().chain(&cast.rooms)).chain(&cast.land));
     let added: Vec<_> = added.map(PathBuf::as_path).collect();
     let mut scene = Scene::load_with_stable(
         &o.path,

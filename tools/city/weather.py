@@ -22,7 +22,8 @@ def noise(p, size, seed=0):
     f = q-cell
     f = f*f*(3.-2.*f)
     out = np.zeros(len(q))
-    for c in range(8):
+    # points on one level need only the corners of that level
+    for c in range(8 if f[:, 2].any() else 4):
         step = np.array([c & 1, c >> 1 & 1, c >> 2 & 1])
         h = (cell+step)@np.array([374761393, 668265263, 2147483647])+seed*1274126177
         h = (h ^ (h >> 13))*1274126177 & 0xffffffff

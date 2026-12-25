@@ -12,13 +12,24 @@ SMOKED = (.085, .048, .026)
 BLEACHED = (.252, .174, .113)
 IRON = (.057, .042, .033)
 STRAW = (.312, .208, .113)
+COARSE = 1.                  # how much larger the steps are in places of which fewer corners are asked
+
+
+def fewer(n):
+    """How many of the small pieces there are where fewer corners are asked."""
+    return n if COARSE == 1. else max(4, round(n/COARSE))
+
+
+def round_of(n):
+    """Of how many sides a round piece is."""
+    return n if COARSE == 1. else max(3, n//2)
 
 
 def stick(g, p, q, r, tint, *, end=None, sides=9, gloss=.012, rough=.69):
     """Round pins, rods and individual exposed culms."""
     p,q=np.asarray(p),np.asarray(q)
     length,_,a,b=basis(q-p)
-    sides=max(sides,6 if r<.006 else 12)
+    sides=round_of(max(sides,6 if r<.006 else 12))
     phi=np.arange(sides)[:,None]*(TAU/sides)
     circle=a*cos(phi)+b*sin(phi)
     if r<.006:
@@ -28,6 +39,8 @@ def stick(g, p, q, r, tint, *, end=None, sides=9, gloss=.012, rough=.69):
         c=min(.19,r*.23/length)
         t=np.array([0.,c*.26,c,.49,1.-c,1.-c*.26,1.])[:,None]
         trim=np.array([.846,.943,.999,1.,.999,.943,.846])[:,None]
+        if COARSE>1.:
+            t,trim=t[[0,2,4,6]],trim[[0,2,4,6]]
     radius=(r+t*((r if end is None else end)-r))*trim
     xyz=p+t[...,None]*(q-p)+radius[...,None]*circle
     g.grid(xyz,tint,gloss,rough,around=True,caps=True)
@@ -56,7 +69,7 @@ def station(a,b,cuts,step,lip=.017):
     for l,r in zip(knots,knots[1:]):
         if r-l<1.e-4:
             continue
-        n=max(1,ceil((r-l)/step))
+        n=max(1,ceil((r-l)/(step*COARSE)))
         if r-l>lip*3:
             running.extend(np.linspace(l+lip,r-lip,n+1))
         running.append(r)
@@ -215,9 +228,10 @@ class Parts:
              bend=None, knot=False, stain=False, faces=3):
         tint = colour(tint, self.rng.uniform(.79, 1.14))
         timber(g, p, q, w, h, self.key(), udir=axis, bevel=bevel,
-               cuts=(max(6,round(cuts*1.21)),max(3,faces+1),max(2,faces)),
+               cuts=(max(6,round(cuts*1.21/COARSE)),max(3,faces+1),max(2,faces)) if COARSE==1. else
+                    (max(4,round(cuts/COARSE)),1,1),
                tint=tint,weather=weather,wander=min(.005,min(w,h)*.034),
-               knot=knot,outside=stain,crook=bend,segments=3)
+               knot=knot,outside=stain,crook=bend,segments=3 if COARSE==1. else 2)
 
     def under(self, radial):
         return self.top-self.pitch*radial
