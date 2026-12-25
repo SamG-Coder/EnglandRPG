@@ -122,11 +122,11 @@ A hurt left arm lets go below a quarter of its strength. Then, or with a torch i
 
 A second search found the strokes and guards for both hands. They have the same 27 figures and the same rules, and besides those the left palm stays on the handle, both wrists stay easy, and hands and forearms keep out of belly, thighs and face.
 
-All 320 quick cuts from ten guards by two simple bodies arrive, at 5 to 9 m/s and never with a point of the blade in their owner. A full swing of the two fitted men arrives with 54 to 70 J from his right, 70 J from overhead and 20 to 28 J from his left. Those that come steeply down from his left have 17 to 20 J and those that rise steeply 13 to 28 J. On average that is 38 J, against 34 J with the sword for one hand, and four times a quick cut with the same sword. Another 960 swings in random directions, lengths and times lose no sword and strain no hand. None touches his own body and two miss.
+All 320 quick cuts from ten guards by two simple bodies arrive, at 5 to 9 m/s. None touches its owner. A full swing of the two fitted men arrives with 54 to 70 J from his right, 70 J from overhead and 20 to 28 J from his left. Those that come steeply down from his left have 17 to 20 J and those that rise steeply 13 to 28 J. On average that is 38 J, against 34 J with the sword for one hand, and four times a quick cut with the same sword. Another 960 swings in random directions, lengths and times lose no sword and strain no hand. None touches his own body, and two miss.
 
 He takes 1.7 times as long to wind up with both hands. Drawn back as fast as a short sword, a long blade fell behind his hands at the end of the way and folded the first wrist by up to 54 degrees, which nobody would do twice. Now it is at most 31. A quick cut needs no winding up and is as quick as before.
 
-While his hips set off, the blade still goes back, and one draw in eight sweeps through whoever stands close behind the point. The tests count these and look at the cut that follows.
+While his hips set off, the blade still goes back. In one quick cut out of eight it passes through the place of the man before him on that way. The tests count these and look at the cut that follows.
 
 ## A blade in a body
 
