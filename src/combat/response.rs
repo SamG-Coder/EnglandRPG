@@ -197,9 +197,22 @@ impl Response {
 
     /// Strength left in the fingers round the handle.
     pub fn grip(&self) -> f32 {
+        self.fist(0)
+    }
+
+    /// The same for the other arm and its hand, where both of them hold it.
+    pub fn second(&self) -> f32 {
+        self.limbs[Site::Arm(1).index()].strength(0.9) * self.fist(1).min(1.)
+    }
+
+    fn fist(&self, side: usize) -> f32 {
         let [upper, fore, hand] =
-            [Site::Arm(0), Site::Forearm(0), Site::Hand(0)].map(|s| self.limbs[s.index()]);
-        let nerve = if self.disarmed() { 0. } else { 1. };
+            [Site::Arm(side), Site::Forearm(side), Site::Hand(side)].map(|s| self.limbs[s.index()]);
+        let nerve = if [upper, fore, hand].iter().any(|limb| limb.off) {
+            0.
+        } else {
+            1.
+        };
         let muscle = upper.strength(0.45).max(0.25) * fore.strength(1.15).max(0.12);
         // Each finger holds its share, whatever became of the others.
         let fingers = 1. - 1.05 * hand.muscle.max(hand.bone);

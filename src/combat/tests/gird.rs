@@ -1,8 +1,11 @@
 //! The sword at his side, out of the scabbard into his hand and back.
 use super::*;
 use crate::{
-    combat::hang::{CHAPE, MOUTH},
-    people::{joint::WAIST, sword::nearest},
+    combat::hang::{BROAD, CHAPE, MOUTH, THICK},
+    people::{
+        joint::{HAND, WAIST, limb},
+        sword::nearest,
+    },
 };
 
 /// He stands or walks straight on under a truce that does not bind him.
@@ -82,7 +85,7 @@ impl Pace {
 #[test]
 fn combat_he_draws_a_sword_and_puts_it_away() {
     let mut stage = mannequins();
-    for make in Make::one_handed() {
+    for make in Make::all() {
         for speed in [0., 1.4] {
             let (mut hung, mut pace) = (None, Pace::default());
             let (mut bent, mut held) = (0f32, [f32::MAX, 0.]);
@@ -109,6 +112,8 @@ fn combat_he_draws_a_sword_and_puts_it_away() {
                     assert!(!man.bare && man.sword.held());
                     assert!((0.10..0.75).contains(&low), "the point is at {low:.2} m");
                     assert!(strokes::bend(man) < 24. && strokes::inside(man) < 0.015);
+                    // At peace one hand carries the long one as well.
+                    assert!(!man.arm.other.there());
                 }
                 if t > 8.5 {
                     let back = hung.unwrap();
@@ -116,10 +121,17 @@ fn combat_he_draws_a_sword_and_puts_it_away() {
                     let [far, turned] = if speed > 0. {
                         [0.03, 0.2]
                     } else {
-                        [1e-3, 1e-2]
+                        // The longest one still swings a millimetre.
+                        [2e-3, 2e-2]
                     };
-                    assert!(man.bare && side.offset.distance(back.offset) < far);
-                    assert!(side.rotation.angle_between(back.rotation) < turned);
+                    let off = side.offset.distance(back.offset);
+                    let by = side.rotation.angle_between(back.rotation);
+                    let hangs = man.bare && off < far && by < turned;
+                    assert!(
+                        hangs,
+                        "{} at {t:.2} s: bare {}, {off} m and {by} rad off",
+                        make.id, man.bare
+                    );
                 }
             });
             let ([from, to], [way, turn]) = (held, pace.most);
@@ -128,9 +140,40 @@ fn combat_he_draws_a_sword_and_puts_it_away() {
                  handle {way:.1} m/s, {turn:.1} rad/s",
                 make.id
             );
-            assert!(bent < 30., "a bent wrist");
+            // The long one takes a little more than the others.
+            assert!(bent < 34., "a bent wrist");
             assert!(way < 4.5 && turn < 12., "it leaps");
         }
+    }
+}
+
+/// The other hand comes to a long handle in front of him, and not through
+/// his belly. He draws, carries the sword at peace, and then takes his guard.
+#[test]
+fn combat_the_other_hand_comes_round_his_belly() {
+    let mut stage = mannequins();
+    let make = Make::all().iter().find(|make| make.left.is_some()).unwrap();
+    for speed in [0., 1.4] {
+        let (mut near, mut had) = (f32::MAX, false);
+        let act = |duel: &mut Duel, t| {
+            duel.gird(Some(make), t > 1.);
+            duel.cover(t > 4.);
+        };
+        goes(&mut stage, speed, 7., act, |man, t| {
+            if t < 4. {
+                return;
+            }
+            had |= man.arm.other.there();
+            let frame = man.last.as_ref().unwrap();
+            let palm = frame
+                .joint(limb(1) + HAND)
+                .point(Vec3::new(0.245, -0.03, 0.80));
+            // Hips and chest.
+            near = near.min(off_him(man, [palm; 2], 4..6));
+        });
+        println!("at {speed} m/s: {:.0} mm", near * 1e3);
+        assert!(had, "it never comes");
+        assert!(near > -0.01, "through his belly");
     }
 }
 
@@ -179,10 +222,10 @@ fn combat_a_sword_at_his_side_keeps_clear_of_him() {
 #[test]
 fn combat_the_blade_goes_through_the_mouth_of_the_scabbard() {
     let mut stage = mannequins();
-    for make in Make::one_handed() {
+    for make in Make::all() {
         for speed in [0., 1.4] {
             let (mut beside, mut turned, mut pace) = (0f32, 0f32, Pace::default());
-            let mut inside = vec![];
+            let (mut inside, mut times) = (vec![], vec![]);
             let act = |duel: &mut Duel, t| {
                 duel.sling(true);
                 duel.gird(Some(make), (1.0..4.).contains(&t));
@@ -197,7 +240,10 @@ fn combat_the_blade_goes_through_the_mouth_of_the_scabbard() {
                 let point = own.point(make.steel[1] * Vec3::Z);
                 let along = own.rotation * Vec3::Z;
                 let mouth = own.offset + (MOUTH - own.offset.z) / along.z * along;
-                let deep = point.z > MOUTH && point.truncate().length() < 0.06;
+                // As broad and as thick as the scabbard with its leather. Farther
+                // out the point passes beside it.
+                let within = Vec2::new(point.x / (BROAD + 3e-3), point.y / (THICK + 3e-3));
+                let deep = point.z > MOUTH && within.length() < 1.;
                 if deep {
                     let off = point.truncate().length().max(mouth.truncate().length());
                     beside = beside.max(off);
@@ -205,6 +251,7 @@ fn combat_the_blade_goes_through_the_mouth_of_the_scabbard() {
                 }
                 if inside.last() != Some(&deep) {
                     inside.push(deep);
+                    times.push(t);
                 }
             });
             let [way, turn] = pace.most;
@@ -214,9 +261,13 @@ fn combat_the_blade_goes_through_the_mouth_of_the_scabbard() {
                 make.id,
                 1000. * beside
             );
-            assert_eq!(inside, [true, false, true], "it goes out and in once");
-            // The leather leaves the blade twice as much room as that.
-            assert!(beside < 4e-3 && turned < 0.05, "through the leather");
+            assert_eq!(
+                inside,
+                [true, false, true],
+                "it goes out and in once: {times:.2?} s"
+            );
+            // The leather leaves the blade more room than that.
+            assert!(beside < 6e-3 && turned < 0.05, "through the leather");
             assert!(way < 2. && turn < 12., "the scabbard leaps");
         }
     }

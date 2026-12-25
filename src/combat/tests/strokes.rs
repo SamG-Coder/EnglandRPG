@@ -1,6 +1,7 @@
 //! One man strikes at the air from every guard and all round, as quickly as
 //! anyone can ask for it. Another man would stand a metre away.
 use super::*;
+use crate::combat::sword::make::BOTH;
 use crate::people::{Grasp, LeftArm, joint};
 
 #[derive(Debug)]
@@ -39,14 +40,21 @@ struct Trial {
     low: f32,
     /// How near the blade came to a torch in his other hand and to that arm.
     torch: f32,
+    /// How far his wrist bends at most while he strikes, in degrees, and for
+    /// how many seconds it is bent by more than thirty.
+    wrist: [f32; 2],
     lost: bool,
     drawn: Drawn,
+    /// A long blade already went through the place on its way back.
+    swept: bool,
     hit: Option<Arrival>,
 }
 
 /// Counts of the mouse for a quick cut and for all he has.
 const QUICK: f32 = 140.;
 const FULL: f32 = 520.;
+/// Seconds after he lets go in which a long blade may still go back.
+const GOES_BACK: f32 = 0.30;
 
 /// Both men have this sword.
 fn armed(stage: fn() -> (Duel, Footing), make: &'static Make) -> (Duel, Footing) {
@@ -154,6 +162,11 @@ fn strike(
         trial.tilt = trial.tilt.max(gauge.angle_deg);
         trial.own = trial.own.max(inside(man));
         trial.torch = trial.torch.min(from_a_torch(man));
+        if i >= 50 {
+            let bent = bend(man);
+            trial.wrist[0] = trial.wrist[0].max(bent);
+            trial.wrist[1] += if bent > 30. { STEP } else { 0. };
+        }
         let blade = man.sword.blade();
         trial.low = trial.low.min(blade.tip.z);
         if i == 50 + wait {
@@ -174,7 +187,10 @@ fn strike(
                 let q = blade.base.lerp(blade.tip, s);
                 let v = (q - old.base.lerp(old.tip, s)) / STEP;
                 let d = q - feet;
-                let there = (d.truncate() + Vec2::Y).length() < 0.17 && (0.6..1.8).contains(&d.z);
+                // With a long sword in both hands he keeps farther away.
+                let far = if blade.make.left.is_some() { 1.15 } else { 1. };
+                let beside = (d.truncate() + Vec2::Y * far).length();
+                let there = beside < 0.17 && (0.6..1.8).contains(&d.z);
                 let v = v.reject_from_normalized((blade.tip - blade.base).normalize());
                 let make = blade.make;
                 let lever = make.reach(s) - make.centre;
@@ -188,6 +204,14 @@ fn strike(
                     push: weight * v.length(),
                 })
             });
+            // While his hips set off a long blade still goes back, and may
+            // sweep through whoever stands close. The cut comes after that.
+            if (trial.hit.as_ref()).is_some_and(|hit| hit.way < 0. && hit.time < GOES_BACK)
+                && blade.make.left.is_some()
+            {
+                trial.hit = None;
+                trial.swept = true;
+            }
         }
     }
     assert_eq!(duel.fighters[0].swings, 1);
@@ -244,8 +268,11 @@ fn all_round(stage: fn() -> (Duel, Footing), make: &'static Make, waits: &[usize
         let mean =
             |f: fn(&Arrival) -> f32| hits.iter().map(|h| f(h)).sum::<f32>() / hits.len() as f32;
         let (speed, edge, way) = (mean(|h| h.speed), mean(|h| h.edge), mean(|h| h.way));
+        let n = trials.len() as f32;
+        let [most, long] = [0, 1].map(|k| trials.iter().map(|r| r.3.wrist[k]).sum::<f32>() / n);
         println!(
-            "{:5.1} degrees: {} of {} arrive, {speed:4.1} m/s, edge {edge:.2}, way {way:.2}",
+            "{:5.1} degrees: {} of {} arrive, {speed:4.1} m/s, edge {edge:.2}, way {way:.2}, \
+             wrist {most:.0} degrees at most, {long:.2} s over 30",
             d as f32 * 22.5,
             hits.len(),
             trials.len()
@@ -253,8 +280,19 @@ fn all_round(stage: fn() -> (Duel, Footing), make: &'static Make, waits: &[usize
         for (man, guard, _, trial) in trials.iter().filter(|r| r.3.lost || r.3.hit.is_none()) {
             println!("      man {man} from guard {guard}: {trial:?}");
         }
+        // Those that go another way than he meant.
+        let astray = |r: &&&(usize, usize, usize, Trial)| {
+            (r.3.hit.as_ref()).is_some_and(|hit| hit.way < 0.7)
+        };
+        for (man, guard, _, trial) in trials.iter().filter(astray) {
+            let hit = trial.hit.as_ref().unwrap();
+            println!(
+                "      man {man} from guard {guard}: way {:.2} after {:.2} s at {:.1} m/s",
+                hit.way, hit.time, hit.speed
+            );
+        }
         let lost = trials.iter().any(|r| r.3.lost);
-        let slow = speed < 6. / make.slow();
+        let slow = speed < 6. / make.slower();
         if lost || hits.len() < trials.len() || slow || edge < 0.8 || way < 0.8 {
             faults.push(d);
         }
@@ -268,9 +306,16 @@ fn all_round(stage: fn() -> (Duel, Footing), make: &'static Make, waits: &[usize
     };
     let (tilt, own) = (most(|t| t.tilt), most(|t| t.own));
     let torch = most(|t| -t.torch);
+    let swept = rows.iter().filter(|r| r.3.swept).count();
     println!(
         "handle {tilt:.1?} degrees at most, own body {own:.2?} m (man, guard, direction), \
-         {torch:.2?} m into a torch in his other hand"
+         {torch:.2?} m into a torch in his other hand, {swept} of {} go through the place \
+         as he draws back",
+        rows.len()
+    );
+    assert!(
+        swept * 5 < rows.len(),
+        "he draws back through the other man"
     );
     assert!(faults.is_empty(), "directions {faults:?} arrive badly");
     // Out of one guard a cut that rises to his right just brushes the torch.
@@ -327,7 +372,7 @@ fn fitted_hurt_men_strike_more_slowly() {
 /// With a quick cut and with all he has, wound up fully, half and hardly.
 #[test]
 fn combat_every_sword_stays_in_his_hand() {
-    for make in Make::one_handed().iter().skip(1) {
+    for make in Make::all().iter().skip(1) {
         all_round(mannequins, make, &[14]);
         let (mut duel, floor) = armed(mannequins, make);
         for d in 0..16 {
@@ -399,7 +444,10 @@ fn stand(duel: &mut Duel, floor: &Footing, gait: &mut Locomotion, guard: usize, 
 /// low beside him. Across his own chest to the left there is less room.
 fn wound_up(stage: fn() -> (Duel, Footing), make: &'static Make, turns: usize) {
     let angle = |d: usize| d as f32 * std::f32::consts::TAU / turns as f32;
-    // Let go too early, in time and too late, and once from an open guard.
+    let both = make.left.is_some();
+    // Let go too early, in time and too late, and once from an open guard. It
+    // takes longer to bring back with both hands.
+    let longer = |wait: usize| (wait as f32 * if both { BOTH } else { 1. }).ceil() as usize;
     const WAITS: [(usize, usize); 7] = [
         (8, 74),
         (8, 18),
@@ -420,7 +468,8 @@ fn wound_up(stage: fn() -> (Duel, Footing), make: &'static Make, turns: usize) {
                             let to = Vec2::from_angle(angle(d));
                             let mut shoot =
                                 |guard, pull| strike(&mut duel, &floor, guard, to, pull, 0.);
-                            let full = WAITS.map(|(guard, wait)| shoot(guard, (FULL, wait)));
+                            let full =
+                                WAITS.map(|(guard, wait)| shoot(guard, (FULL, longer(wait))));
                             let quick = shoot(8, (QUICK, 34)).hit.map_or(0., |h| h.joules);
                             rows.push((man, d, full, quick));
                         }
@@ -493,6 +542,15 @@ fn wound_up(stage: fn() -> (Duel, Footing), make: &'static Make, turns: usize) {
             };
             let bent = if rises || heavy { 31. } else { 26. };
             let edge = if heavy { 0.72 } else { 0.8 };
+            // The left arm does not reach round to where the right one would
+            // take the sword alone. So the blade stays beside him before a cut
+            // from his left or from below.
+            let (more, back, bent, edge) = match (both, rises, narrow) {
+                (false, ..) => (more, back, bent, edge),
+                (_, true, _) => (1.4, 50., 35., 0.65),
+                (_, _, true) => (1.3, 55., 35., 0.65),
+                _ => (1.9, 95., 35., 0.65),
+            };
             all[0] += quick;
             all[1] += hit.joules;
             sides[usize::from(side > 0.8)].push(hit.joules);
@@ -521,7 +579,18 @@ fn wound_up(stage: fn() -> (Duel, Footing), make: &'static Make, turns: usize) {
 #[ignore = "the two fitted residents, each with his own arm and body"]
 fn fitted_full_swings_use_the_whole_body() {
     wound_up(fitted, Default::default(), 32);
+}
+
+#[test]
+#[ignore = "the same with the heavy sword"]
+fn fitted_full_swings_use_the_whole_body_with_the_heavy_sword() {
     wound_up(fitted, heavy(), 16);
+}
+
+#[test]
+#[ignore = "the same with both hands"]
+fn fitted_full_swings_use_the_whole_body_with_both_hands() {
+    wound_up(fitted, Make::of("long").unwrap(), 16);
 }
 
 /// Nobody holds a sword for long on a folded wrist. He also finds the same
@@ -579,7 +648,7 @@ fn fitted_guards_spare_the_wrist() {
 #[ignore = "the two fitted residents, each with his own arm and body"]
 fn fitted_swings_at_random_keep_the_sword() {
     // Once in a hundred swings a heavy blade runs on out of his hand.
-    for (i, make) in Make::one_handed().iter().enumerate() {
+    for (i, make) in Make::all().iter().enumerate() {
         at_random(make, if i == 0 { 0 } else { 10 });
     }
 }

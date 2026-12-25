@@ -2653,11 +2653,11 @@
   },
   {
    "id": "york-nicholas-askham",
-   "basis": "C, the day of a girdler",
+   "basis": "C, the day of a lorimer",
    "legs": [
     {
      "from": 0.66,
-     "to": "shop-3"
+     "to": "sells-3"
     },
     {
      "from": 10.45,
@@ -2667,47 +2667,25 @@
   },
   {
    "id": "york-nicholas-askham-holy",
-   "basis": "C, the day of a girdler",
+   "basis": "C, the day of a lorimer",
    "legs": [
     {
-     "from": 4.62,
-     "to": [
-      "talk-close",
-      "talk-close"
-     ]
+     "from": 0.0,
+     "to": "bed"
     },
     {
-     "from": 5.93,
-     "to": "talk-row"
-    },
-    {
-     "from": 7.11,
-     "to": "talk-close"
-    },
-    {
-     "from": 7.94,
-     "to": [
-      "talk-row",
-      "talk-row"
-     ]
-    },
-    {
-     "from": 8.91,
-     "to": "talk-close"
-    },
-    {
-     "from": 9.81,
+     "from": 12.0,
      "to": "bed"
     }
    ]
   },
   {
    "id": "york-peter-sutton",
-   "basis": "C, the day of a cordwainer",
+   "basis": "C, the day of a butcher",
    "legs": [
     {
      "from": 0.45,
-     "to": "shop-7"
+     "to": "sells-7"
     },
     {
      "from": 11.23,
@@ -2717,47 +2695,25 @@
   },
   {
    "id": "york-peter-sutton-holy",
-   "basis": "C, the day of a cordwainer",
+   "basis": "C, the day of a butcher",
    "legs": [
     {
-     "from": 3.04,
-     "to": [
-      "market-talk-4",
-      "market-talk-4"
-     ]
+     "from": 0.0,
+     "to": "bed"
     },
     {
-     "from": 4.64,
-     "to": "market-talk-1"
-    },
-    {
-     "from": 6.0,
-     "to": "market-talk-4"
-    },
-    {
-     "from": 7.44,
-     "to": [
-      "market-talk-1",
-      "market-talk-1"
-     ]
-    },
-    {
-     "from": 9.21,
-     "to": "market-talk-4"
-    },
-    {
-     "from": 10.1,
+     "from": 12.0,
      "to": "bed"
     }
    ]
   },
   {
    "id": "york-laurence-milner",
-   "basis": "C, the day of a glover",
+   "basis": "C, the day of a lorimer",
    "legs": [
     {
      "from": 0.52,
-     "to": "shop-11"
+     "to": "sells-11"
     },
     {
      "from": 11.21,
@@ -2767,47 +2723,25 @@
   },
   {
    "id": "york-laurence-milner-holy",
-   "basis": "C, the day of a glover",
+   "basis": "C, the day of a lorimer",
    "legs": [
     {
-     "from": 3.96,
-     "to": [
-      "talk-road",
-      "talk-road"
-     ]
+     "from": 0.0,
+     "to": "bed"
     },
     {
-     "from": 5.2,
-     "to": "talk-aldwark"
-    },
-    {
-     "from": 7.0,
-     "to": "talk-road"
-    },
-    {
-     "from": 7.93,
-     "to": [
-      "talk-aldwark",
-      "talk-aldwark"
-     ]
-    },
-    {
-     "from": 8.97,
-     "to": "talk-road"
-    },
-    {
-     "from": 10.43,
+     "from": 12.0,
      "to": "bed"
     }
    ]
   },
   {
    "id": "york-robert-bilton",
-   "basis": "C, the day of a tailor",
+   "basis": "C, the day of a lorimer",
    "legs": [
     {
      "from": 0.62,
-     "to": "shop-15"
+     "to": "sells-15"
     },
     {
      "from": 10.64,
@@ -2817,51 +2751,25 @@
   },
   {
    "id": "york-robert-bilton-holy",
-   "basis": "C, the day of a tailor",
+   "basis": "C, the day of a lorimer",
    "legs": [
     {
-     "from": 3.27,
-     "to": [
-      "talk-petergate",
-      "talk-petergate"
-     ]
+     "from": 0.0,
+     "to": "bed"
     },
     {
-     "from": 4.67,
-     "to": "market-talk-5"
-    },
-    {
-     "from": 5.91,
-     "to": "talk-petergate"
-    },
-    {
-     "from": 7.41,
-     "to": [
-      "market-talk-5",
-      "market-talk-5"
-     ]
-    },
-    {
-     "from": 8.58,
-     "to": "talk-petergate"
-    },
-    {
-     "from": 10.26,
-     "to": "market-talk-5"
-    },
-    {
-     "from": 11.79,
+     "from": 12.0,
      "to": "bed"
     }
    ]
   },
   {
    "id": "york-alan-sandal",
-   "basis": "C, the day of a spurrier",
+   "basis": "C, the day of a cordwainer",
    "legs": [
     {
      "from": 0.46,
-     "to": "shop-19"
+     "to": "sells-19"
     },
     {
      "from": 10.66,
@@ -2871,51 +2779,25 @@
   },
   {
    "id": "york-alan-sandal-holy",
-   "basis": "C, the day of a spurrier",
+   "basis": "C, the day of a cordwainer",
    "legs": [
     {
-     "from": 4.76,
-     "to": [
-      "market-talk-4",
-      "market-talk-4"
-     ]
+     "from": 0.0,
+     "to": "bed"
     },
     {
-     "from": 5.63,
-     "to": "market-talk-5"
-    },
-    {
-     "from": 6.78,
-     "to": "market-talk-4"
-    },
-    {
-     "from": 7.79,
-     "to": [
-      "market-talk-5",
-      "market-talk-5"
-     ]
-    },
-    {
-     "from": 8.98,
-     "to": "market-talk-4"
-    },
-    {
-     "from": 10.4,
-     "to": "market-talk-5"
-    },
-    {
-     "from": 11.79,
+     "from": 12.0,
      "to": "bed"
     }
    ]
   },
   {
    "id": "york-hugh-hessle",
-   "basis": "C, the day of a saddler",
+   "basis": "C, the day of a draper",
    "legs": [
     {
      "from": -0.07,
-     "to": "shop-23"
+     "to": "sells-23"
     },
     {
      "from": 11.59,
@@ -2925,58 +2807,25 @@
   },
   {
    "id": "york-hugh-hessle-holy",
-   "basis": "C, the day of a saddler",
+   "basis": "C, the day of a draper",
    "legs": [
     {
-     "from": 2.97,
-     "to": [
-      "talk-kings",
-      "talk-swinegate"
-     ]
+     "from": 0.0,
+     "to": "bed"
     },
     {
-     "from": 4.22,
-     "to": "talk-swinegate"
-    },
-    {
-     "from": 5.71,
-     "to": "talk-kings"
-    },
-    {
-     "from": 7.29,
-     "to": [
-      "talk-swinegate",
-      "talk-swinegate"
-     ]
-    },
-    {
-     "from": 8.38,
-     "to": "talk-kings"
-    },
-    {
-     "from": 9.27,
-     "to": "talk-swinegate"
-    },
-    {
-     "from": 10.32,
-     "to": [
-      "talk-kings",
-      "talk-kings"
-     ]
-    },
-    {
-     "from": 11.83,
+     "from": 12.0,
      "to": "bed"
     }
    ]
   },
   {
    "id": "york-philip-ingram",
-   "basis": "C, the day of a pewterer",
+   "basis": "C, the day of a turner",
    "legs": [
     {
      "from": -0.07,
-     "to": "shop-27"
+     "to": "sells-27"
     },
     {
      "from": 11.51,
@@ -2986,51 +2835,25 @@
   },
   {
    "id": "york-philip-ingram-holy",
-   "basis": "C, the day of a pewterer",
+   "basis": "C, the day of a turner",
    "legs": [
     {
-     "from": 4.53,
-     "to": [
-      "market-talk-4",
-      "market-talk-4"
-     ]
+     "from": 0.0,
+     "to": "bed"
     },
     {
-     "from": 5.45,
-     "to": "talk-close"
-    },
-    {
-     "from": 6.47,
-     "to": "market-talk-4"
-    },
-    {
-     "from": 7.81,
-     "to": [
-      "talk-close",
-      "talk-close"
-     ]
-    },
-    {
-     "from": 9.33,
-     "to": "market-talk-4"
-    },
-    {
-     "from": 10.17,
-     "to": "talk-close"
-    },
-    {
-     "from": 11.62,
+     "from": 12.0,
      "to": "bed"
     }
    ]
   },
   {
    "id": "york-roger-newsham",
-   "basis": "C, the day of a barber",
+   "basis": "C, the day of a cutler",
    "legs": [
     {
      "from": 0.35,
-     "to": "shop-31"
+     "to": "sells-31"
     },
     {
      "from": 11.15,
@@ -3040,51 +2863,25 @@
   },
   {
    "id": "york-roger-newsham-holy",
-   "basis": "C, the day of a barber",
+   "basis": "C, the day of a cutler",
    "legs": [
     {
-     "from": 3.17,
-     "to": [
-      "cross",
-      "cross"
-     ]
+     "from": 0.0,
+     "to": "bed"
     },
     {
-     "from": 4.29,
-     "to": "talk-swinegate"
-    },
-    {
-     "from": 5.45,
-     "to": "cross"
-    },
-    {
-     "from": 6.62,
-     "to": [
-      "talk-swinegate",
-      "talk-swinegate"
-     ]
-    },
-    {
-     "from": 8.36,
-     "to": "cross"
-    },
-    {
-     "from": 9.55,
-     "to": "talk-swinegate"
-    },
-    {
-     "from": 10.57,
+     "from": 12.0,
      "to": "bed"
     }
    ]
   },
   {
    "id": "york-laurence-whixley",
-   "basis": "C, the day of a cutler",
+   "basis": "C, the day of a baker",
    "legs": [
     {
      "from": 0.23,
-     "to": "shop-35"
+     "to": "sells-35"
     },
     {
      "from": 10.64,
@@ -3094,58 +2891,25 @@
   },
   {
    "id": "york-laurence-whixley-holy",
-   "basis": "C, the day of a cutler",
+   "basis": "C, the day of a baker",
    "legs": [
     {
-     "from": 3.15,
-     "to": [
-      "talk-trinity",
-      "talk-petergate"
-     ]
+     "from": 0.0,
+     "to": "bed"
     },
     {
-     "from": 4.64,
-     "to": "talk-petergate"
-    },
-    {
-     "from": 5.57,
-     "to": "talk-trinity"
-    },
-    {
-     "from": 7.24,
-     "to": [
-      "talk-petergate",
-      "talk-petergate"
-     ]
-    },
-    {
-     "from": 8.3,
-     "to": "talk-trinity"
-    },
-    {
-     "from": 9.43,
-     "to": "talk-petergate"
-    },
-    {
-     "from": 10.26,
-     "to": [
-      "talk-trinity",
-      "talk-trinity"
-     ]
-    },
-    {
-     "from": 11.45,
+     "from": 12.0,
      "to": "bed"
     }
    ]
   },
   {
    "id": "york-john-kirkby",
-   "basis": "C, the day of a mercer",
+   "basis": "C, the day of a cutler",
    "legs": [
     {
      "from": 0.31,
-     "to": "shop-39"
+     "to": "sells-39"
     },
     {
      "from": 11.35,
@@ -3155,58 +2919,25 @@
   },
   {
    "id": "york-john-kirkby-holy",
-   "basis": "C, the day of a mercer",
+   "basis": "C, the day of a cutler",
    "legs": [
     {
-     "from": 4.28,
-     "to": [
-      "talk-road",
-      "talk-road"
-     ]
+     "from": 0.0,
+     "to": "bed"
     },
     {
-     "from": 5.47,
-     "to": "talk-aldwark"
-    },
-    {
-     "from": 6.72,
-     "to": "talk-road"
-    },
-    {
-     "from": 7.66,
-     "to": [
-      "talk-aldwark",
-      "talk-aldwark"
-     ]
-    },
-    {
-     "from": 8.55,
-     "to": "talk-road"
-    },
-    {
-     "from": 9.53,
-     "to": "talk-aldwark"
-    },
-    {
-     "from": 10.4,
-     "to": [
-      "talk-road",
-      "talk-road"
-     ]
-    },
-    {
-     "from": 12.12,
+     "from": 12.0,
      "to": "bed"
     }
    ]
   },
   {
    "id": "york-john-holtby",
-   "basis": "C, the day of a apothecary",
+   "basis": "C, the day of a chandler",
    "legs": [
     {
      "from": 0.62,
-     "to": "shop-43"
+     "to": "sells-43"
     },
     {
      "from": 11.14,
@@ -3216,43 +2947,25 @@
   },
   {
    "id": "york-john-holtby-holy",
-   "basis": "C, the day of a apothecary",
+   "basis": "C, the day of a chandler",
    "legs": [
     {
-     "from": 4.76,
-     "to": [
-      "talk-road",
-      "talk-swinegate"
-     ]
+     "from": 0.0,
+     "to": "bed"
     },
     {
-     "from": 6.33,
-     "to": "talk-swinegate"
-    },
-    {
-     "from": 7.88,
-     "to": "talk-road"
-    },
-    {
-     "from": 9.44,
-     "to": [
-      "talk-swinegate",
-      "talk-swinegate"
-     ]
-    },
-    {
-     "from": 11.21,
+     "from": 12.0,
      "to": "bed"
     }
    ]
   },
   {
    "id": "york-thomas-strensall",
-   "basis": "C, the day of a locksmith",
+   "basis": "C, the day of a potter",
    "legs": [
     {
      "from": -0.18,
-     "to": "shop-47"
+     "to": "sells-47"
     },
     {
      "from": 10.54,
@@ -3262,47 +2975,14 @@
   },
   {
    "id": "york-thomas-strensall-holy",
-   "basis": "C, the day of a locksmith",
+   "basis": "C, the day of a potter",
    "legs": [
     {
-     "from": 3.18,
-     "to": [
-      "talk-petergate",
-      "talk-petergate"
-     ]
+     "from": 0.0,
+     "to": "bed"
     },
     {
-     "from": 4.67,
-     "to": "talk-road"
-    },
-    {
-     "from": 5.6,
-     "to": "talk-petergate"
-    },
-    {
-     "from": 6.59,
-     "to": [
-      "talk-road",
-      "talk-road"
-     ]
-    },
-    {
-     "from": 7.62,
-     "to": "talk-petergate"
-    },
-    {
-     "from": 9.02,
-     "to": "talk-road"
-    },
-    {
-     "from": 9.82,
-     "to": [
-      "talk-petergate",
-      "talk-petergate"
-     ]
-    },
-    {
-     "from": 11.32,
+     "from": 12.0,
      "to": "bed"
     }
    ]
@@ -3320,7 +3000,7 @@
     },
     {
      "from": 1.98,
-     "to": "shop-33"
+     "to": "shop-7"
     },
     {
      "from": 2.41,
@@ -3335,7 +3015,7 @@
     },
     {
      "from": 3.9,
-     "to": "shop-33"
+     "to": "shop-7"
     },
     {
      "from": 4.27,
@@ -3359,7 +3039,7 @@
     {
      "from": 6.07,
      "to": [
-      "market-talk-3",
+      "talk-road",
       "buy-pots-1"
      ]
     },
@@ -3399,38 +3079,38 @@
     {
      "from": 2.57,
      "to": [
-      "talk-aldwark",
-      "market-talk-3"
+      "talk-road",
+      "talk-aldwark"
      ]
     },
     {
      "from": 4.28,
-     "to": "market-talk-3"
+     "to": "talk-aldwark"
     },
     {
      "from": 5.72,
-     "to": "talk-aldwark"
+     "to": "talk-road"
     },
     {
      "from": 7.08,
      "to": [
-      "market-talk-3",
-      "market-talk-3"
+      "talk-aldwark",
+      "talk-aldwark"
      ]
     },
     {
      "from": 8.35,
-     "to": "talk-aldwark"
+     "to": "talk-road"
     },
     {
      "from": 9.28,
-     "to": "market-talk-3"
+     "to": "talk-aldwark"
     },
     {
      "from": 10.3,
      "to": [
-      "talk-aldwark",
-      "talk-aldwark"
+      "talk-road",
+      "talk-road"
      ]
     },
     {
@@ -3563,7 +3243,7 @@
     {
      "from": 1.92,
      "to": [
-      "shop-49",
+      "shop-40",
       "buy-cloth-2"
      ]
     },
@@ -3579,16 +3259,16 @@
      "from": 3.36,
      "to": [
       "buy-cloth-2",
-      "shop-40"
+      "shop-23"
      ]
     },
     {
      "from": 3.97,
-     "to": "shop-40"
+     "to": "shop-23"
     },
     {
      "from": 4.77,
-     "to": "shop-49"
+     "to": "shop-40"
     },
     {
      "from": 5.56,
@@ -3644,7 +3324,7 @@
     {
      "from": 2.61,
      "to": [
-      "talk-row",
+      "talk-swinegate",
       "talk-petergate"
      ]
     },
@@ -3654,7 +3334,7 @@
     },
     {
      "from": 5.19,
-     "to": "talk-row"
+     "to": "talk-swinegate"
     },
     {
      "from": 6.69,
@@ -3665,7 +3345,7 @@
     },
     {
      "from": 7.88,
-     "to": "talk-row"
+     "to": "talk-swinegate"
     },
     {
      "from": 9.06,
@@ -3699,7 +3379,7 @@
     {
      "from": 2.84,
      "to": [
-      "cross",
+      "talk-close",
       "shop-24"
      ]
     },
@@ -3735,7 +3415,7 @@
     },
     {
      "from": 7.02,
-     "to": "cross"
+     "to": "talk-close"
     },
     {
      "from": 7.67,
@@ -3765,28 +3445,28 @@
     {
      "from": 3.58,
      "to": [
-      "cross",
-      "cross"
-     ]
-    },
-    {
-     "from": 5.02,
-     "to": "talk-row"
-    },
-    {
-     "from": 6.66,
-     "to": "cross"
-    },
-    {
-     "from": 7.73,
-     "to": [
       "talk-row",
       "talk-row"
      ]
     },
     {
+     "from": 5.02,
+     "to": "talk-close"
+    },
+    {
+     "from": 6.66,
+     "to": "talk-row"
+    },
+    {
+     "from": 7.73,
+     "to": [
+      "talk-close",
+      "talk-close"
+     ]
+    },
+    {
      "from": 9.15,
-     "to": "cross"
+     "to": "talk-row"
     },
     {
      "from": 10.87,
@@ -3817,7 +3497,7 @@
      "from": 4.03,
      "to": [
       "buy-cloth-1",
-      "market-talk-4"
+      "market-talk-5"
      ]
     },
     {
@@ -3826,7 +3506,7 @@
     },
     {
      "from": 5.12,
-     "to": "talk-kings"
+     "to": "market-talk-4"
     },
     {
      "from": 5.49,
@@ -3837,7 +3517,7 @@
     },
     {
      "from": 6.27,
-     "to": "talk-kings"
+     "to": "market-talk-4"
     },
     {
      "from": 6.75,
@@ -3846,7 +3526,7 @@
     {
      "from": 7.07,
      "to": [
-      "shop-46",
+      "shop-49",
       "buy-bread-2"
      ]
     },
@@ -3856,7 +3536,7 @@
     },
     {
      "from": 8.62,
-     "to": "shop-46"
+     "to": "shop-49"
     },
     {
      "from": 9.35,
@@ -3867,7 +3547,7 @@
     },
     {
      "from": 10.18,
-     "to": "talk-kings"
+     "to": "market-talk-4"
     },
     {
      "from": 10.74,
@@ -3886,7 +3566,7 @@
     {
      "from": 3.27,
      "to": [
-      "talk-kings",
+      "market-talk-5",
       "market-talk-4"
      ]
     },
@@ -3896,7 +3576,7 @@
     },
     {
      "from": 6.06,
-     "to": "talk-kings"
+     "to": "market-talk-5"
     },
     {
      "from": 6.87,
@@ -3907,7 +3587,7 @@
     },
     {
      "from": 8.24,
-     "to": "talk-kings"
+     "to": "market-talk-5"
     },
     {
      "from": 9.82,
@@ -3927,7 +3607,7 @@
      "from": 1.05,
      "to": [
       "talk-swinegate",
-      "talk-close"
+      "market-talk-4"
      ]
     },
     {
@@ -3947,7 +3627,7 @@
     },
     {
      "from": 3.56,
-     "to": "shop-45"
+     "to": "shop-19"
     },
     {
      "from": 3.96,
@@ -3956,8 +3636,8 @@
     {
      "from": 4.71,
      "to": [
-      "talk-close",
-      "talk-close"
+      "market-talk-4",
+      "market-talk-4"
      ]
     },
     {
@@ -3966,7 +3646,7 @@
     },
     {
      "from": 5.83,
-     "to": "talk-close"
+     "to": "market-talk-4"
     },
     {
      "from": 6.37,
@@ -3981,13 +3661,13 @@
     },
     {
      "from": 7.5,
-     "to": "shop-45"
+     "to": "shop-19"
     },
     {
      "from": 8.26,
      "to": [
       "talk-swinegate",
-      "talk-close"
+      "market-talk-4"
      ]
     },
     {
@@ -3996,7 +3676,7 @@
     },
     {
      "from": 9.57,
-     "to": "talk-close"
+     "to": "market-talk-4"
     },
     {
      "from": 9.88,
@@ -4011,7 +3691,7 @@
     {
      "from": 4.48,
      "to": [
-      "talk-close",
+      "market-talk-4",
       "talk-swinegate"
      ]
     },
@@ -4021,7 +3701,7 @@
     },
     {
      "from": 6.8,
-     "to": "talk-close"
+     "to": "market-talk-4"
     },
     {
      "from": 8.11,
@@ -4032,7 +3712,7 @@
     },
     {
      "from": 9.17,
-     "to": "talk-close"
+     "to": "market-talk-4"
     },
     {
      "from": 10.47,
@@ -4202,7 +3882,7 @@
     {
      "from": 5.68,
      "to": [
-      "shop-2",
+      "shop-31",
       "shop-57"
      ]
     },
@@ -4380,7 +4060,7 @@
     {
      "from": 1.56,
      "to": [
-      "shop-13",
+      "shop-2",
       "shop-60"
      ]
     },
@@ -4410,7 +4090,7 @@
     {
      "from": 5.59,
      "to": [
-      "shop-13",
+      "shop-2",
       "buy-bread-1"
      ]
     },
@@ -4431,7 +4111,7 @@
     },
     {
      "from": 7.87,
-     "to": "shop-13"
+     "to": "shop-2"
     },
     {
      "from": 8.45,
@@ -4457,28 +4137,28 @@
     {
      "from": 3.12,
      "to": [
+      "talk-road",
+      "talk-road"
+     ]
+    },
+    {
+     "from": 4.24,
+     "to": "market-talk-3"
+    },
+    {
+     "from": 5.65,
+     "to": "talk-road"
+    },
+    {
+     "from": 6.94,
+     "to": [
       "market-talk-3",
       "market-talk-3"
      ]
     },
     {
-     "from": 4.24,
-     "to": "talk-swinegate"
-    },
-    {
-     "from": 5.65,
-     "to": "market-talk-3"
-    },
-    {
-     "from": 6.94,
-     "to": [
-      "talk-swinegate",
-      "talk-swinegate"
-     ]
-    },
-    {
      "from": 7.85,
-     "to": "market-talk-3"
+     "to": "talk-road"
     },
     {
      "from": 9.36,
@@ -4508,17 +4188,17 @@
     {
      "from": 4.18,
      "to": [
-      "talk-petergate",
+      "talk-swinegate",
       "buy-roots-2"
      ]
     },
     {
      "from": 4.93,
-     "to": "market-talk-2"
+     "to": "talk-petergate"
     },
     {
      "from": 5.81,
-     "to": "talk-petergate"
+     "to": "talk-swinegate"
     },
     {
      "from": 6.64,
@@ -4561,7 +4241,7 @@
     },
     {
      "from": 4.34,
-     "to": "market-talk-2"
+     "to": "talk-swinegate"
     },
     {
      "from": 5.23,
@@ -4570,8 +4250,8 @@
     {
      "from": 6.49,
      "to": [
-      "market-talk-2",
-      "market-talk-2"
+      "talk-swinegate",
+      "talk-swinegate"
      ]
     },
     {
@@ -4580,7 +4260,7 @@
     },
     {
      "from": 9.37,
-     "to": "market-talk-2"
+     "to": "talk-swinegate"
     },
     {
      "from": 10.96,
@@ -4601,7 +4281,7 @@
     },
     {
      "from": 2.47,
-     "to": "shop-51"
+     "to": "shop-39"
     },
     {
      "from": 2.88,
@@ -4610,7 +4290,7 @@
     {
      "from": 3.45,
      "to": [
-      "shop-51",
+      "shop-39",
       "cross"
      ]
     },
@@ -4635,7 +4315,7 @@
     },
     {
      "from": 5.98,
-     "to": "shop-51"
+     "to": "shop-39"
     },
     {
      "from": 6.31,
@@ -4655,7 +4335,7 @@
     {
      "from": 7.86,
      "to": [
-      "shop-51",
+      "shop-39",
       "buy-fruit-3"
      ]
     },
@@ -4676,7 +4356,7 @@
     },
     {
      "from": 10.2,
-     "to": "shop-51"
+     "to": "shop-39"
     },
     {
      "from": 10.62,
@@ -4732,7 +4412,7 @@
      "from": 1.39,
      "to": [
       "buy-bread-3",
-      "market-talk-2"
+      "talk-close"
      ]
     },
     {
@@ -4747,7 +4427,7 @@
      "from": 3.08,
      "to": [
       "buy-eggs-2",
-      "talk-close"
+      "market-talk-2"
      ]
     },
     {
@@ -4761,7 +4441,7 @@
     {
      "from": 4.66,
      "to": [
-      "talk-close",
+      "market-talk-2",
       "shop-54"
      ]
     },
@@ -4816,23 +4496,23 @@
     {
      "from": 3.22,
      "to": [
-      "talk-close",
-      "market-talk-2"
+      "market-talk-2",
+      "talk-close"
      ]
     },
     {
      "from": 4.26,
-     "to": "market-talk-2"
+     "to": "talk-close"
     },
     {
      "from": 5.8,
-     "to": "talk-close"
+     "to": "market-talk-2"
     },
     {
      "from": 7.5,
      "to": [
-      "market-talk-2",
-      "market-talk-2"
+      "talk-close",
+      "talk-close"
      ]
     },
     {
@@ -4869,7 +4549,7 @@
     },
     {
      "from": 4.52,
-     "to": "talk-road"
+     "to": "talk-petergate"
     },
     {
      "from": 5.21,
@@ -4909,12 +4589,12 @@
      "from": 9.26,
      "to": [
       "buy-cheese-3",
-      "talk-road"
+      "talk-petergate"
      ]
     },
     {
      "from": 9.58,
-     "to": "talk-road"
+     "to": "talk-petergate"
     },
     {
      "from": 10.3,
@@ -4933,8 +4613,8 @@
     {
      "from": 4.06,
      "to": [
-      "talk-road",
-      "talk-road"
+      "talk-petergate",
+      "talk-petergate"
      ]
     },
     {
@@ -4943,7 +4623,7 @@
     },
     {
      "from": 7.01,
-     "to": "talk-road"
+     "to": "talk-petergate"
     },
     {
      "from": 8.6,
@@ -4954,7 +4634,7 @@
     },
     {
      "from": 9.8,
-     "to": "talk-road"
+     "to": "talk-petergate"
     },
     {
      "from": 10.86,
@@ -4970,12 +4650,12 @@
      "from": 2.42,
      "to": [
       "buy-eggs-2",
-      "shop-50"
+      "shop-3"
      ]
     },
     {
      "from": 3.1,
-     "to": "shop-50"
+     "to": "shop-3"
     },
     {
      "from": 3.43,
@@ -5096,12 +4776,12 @@
     },
     {
      "from": 2.79,
-     "to": "shop-14"
+     "to": "shop-35"
     },
     {
      "from": 3.3,
      "to": [
-      "shop-30",
+      "shop-14",
       "buy-candles-1"
      ]
     },
@@ -5116,8 +4796,8 @@
     {
      "from": 4.51,
      "to": [
-      "shop-30",
-      "shop-30"
+      "shop-14",
+      "shop-14"
      ]
     },
     {
@@ -5131,13 +4811,13 @@
     {
      "from": 6.59,
      "to": [
-      "shop-30",
+      "shop-14",
       "buy-candles-1"
      ]
     },
     {
      "from": 7.34,
-     "to": "shop-14"
+     "to": "shop-35"
     },
     {
      "from": 7.8,
@@ -5213,7 +4893,7 @@
     },
     {
      "from": 1.92,
-     "to": "talk-aldwark"
+     "to": "market-talk-3"
     },
     {
      "from": 2.76,
@@ -5233,7 +4913,7 @@
     {
      "from": 4.18,
      "to": [
-      "market-talk-3",
+      "talk-aldwark",
       "buy-cloth-3"
      ]
     },
@@ -5320,13 +5000,13 @@
     {
      "from": 1.6,
      "to": [
-      "market-talk-1",
+      "talk-road",
       "shop-18"
      ]
     },
     {
      "from": 1.9,
-     "to": "market-talk-2"
+     "to": "market-talk-1"
     },
     {
      "from": 2.62,
@@ -5345,13 +5025,13 @@
     },
     {
      "from": 4.23,
-     "to": "market-talk-1"
+     "to": "talk-road"
     },
     {
      "from": 4.65,
      "to": [
       "buy-roots-4",
-      "market-talk-2"
+      "market-talk-1"
      ]
     },
     {
@@ -5371,7 +5051,7 @@
     },
     {
      "from": 7.39,
-     "to": "market-talk-2"
+     "to": "market-talk-1"
     },
     {
      "from": 8.1,
@@ -5386,7 +5066,7 @@
     },
     {
      "from": 9.03,
-     "to": "market-talk-2"
+     "to": "market-talk-1"
     },
     {
      "from": 9.7,
@@ -5401,7 +5081,7 @@
     {
      "from": 3.21,
      "to": [
-      "market-talk-2",
+      "talk-road",
       "market-talk-1"
      ]
     },
@@ -5411,7 +5091,7 @@
     },
     {
      "from": 5.4,
-     "to": "market-talk-2"
+     "to": "talk-road"
     },
     {
      "from": 6.51,
@@ -5422,7 +5102,7 @@
     },
     {
      "from": 7.4,
-     "to": "market-talk-2"
+     "to": "talk-road"
     },
     {
      "from": 8.22,
@@ -5441,8 +5121,8 @@
     {
      "from": 2.53,
      "to": [
-      "shop-36",
-      "talk-trinity"
+      "shop-50",
+      "talk-road"
      ]
     },
     {
@@ -5451,18 +5131,18 @@
     },
     {
      "from": 3.67,
-     "to": "shop-36"
+     "to": "shop-50"
     },
     {
      "from": 4.05,
      "to": [
       "buy-cloth-2",
-      "shop-26"
+      "shop-43"
      ]
     },
     {
      "from": 4.54,
-     "to": "shop-26"
+     "to": "shop-43"
     },
     {
      "from": 4.9,
@@ -5471,23 +5151,23 @@
     {
      "from": 5.41,
      "to": [
-      "talk-trinity",
-      "shop-36"
+      "talk-road",
+      "shop-50"
      ]
     },
     {
      "from": 6.23,
-     "to": "shop-26"
+     "to": "shop-43"
     },
     {
      "from": 7.12,
-     "to": "talk-trinity"
+     "to": "talk-road"
     },
     {
      "from": 7.84,
      "to": [
       "talk-kings",
-      "shop-26"
+      "shop-43"
      ]
     },
     {
@@ -5496,22 +5176,22 @@
     },
     {
      "from": 8.84,
-     "to": "shop-36"
+     "to": "shop-50"
     },
     {
      "from": 9.64,
      "to": [
       "buy-roots-1",
-      "shop-26"
+      "shop-43"
      ]
     },
     {
      "from": 10.11,
-     "to": "shop-36"
+     "to": "shop-50"
     },
     {
      "from": 10.67,
-     "to": "talk-trinity"
+     "to": "talk-road"
     },
     {
      "from": 11.26,
@@ -5526,28 +5206,28 @@
     {
      "from": 4.41,
      "to": [
-      "talk-trinity",
-      "talk-kings"
+      "talk-kings",
+      "talk-road"
      ]
     },
     {
      "from": 5.62,
-     "to": "talk-kings"
+     "to": "talk-road"
     },
     {
      "from": 6.85,
-     "to": "talk-trinity"
+     "to": "talk-kings"
     },
     {
      "from": 8.56,
      "to": [
-      "talk-kings",
-      "talk-kings"
+      "talk-road",
+      "talk-road"
      ]
     },
     {
      "from": 9.51,
-     "to": "talk-trinity"
+     "to": "talk-kings"
     },
     {
      "from": 10.81,
@@ -5563,7 +5243,7 @@
      "from": 1.56,
      "to": [
       "buy-pots-2",
-      "shop-10"
+      "shop-47"
      ]
     },
     {
@@ -5572,7 +5252,7 @@
     },
     {
      "from": 3.05,
-     "to": "shop-21"
+     "to": "shop-10"
     },
     {
      "from": 3.69,
@@ -5598,11 +5278,11 @@
     },
     {
      "from": 6.09,
-     "to": "shop-10"
+     "to": "shop-47"
     },
     {
      "from": 6.6,
-     "to": "shop-21"
+     "to": "shop-10"
     },
     {
      "from": 6.91,
@@ -5623,7 +5303,7 @@
      "from": 8.88,
      "to": [
       "buy-pots-2",
-      "shop-21"
+      "shop-10"
      ]
     },
     {
@@ -5730,7 +5410,7 @@
     },
     {
      "from": 7.74,
-     "to": "shop-17"
+     "to": "shop-51"
     },
     {
      "from": 8.09,
@@ -5807,8 +5487,8 @@
     {
      "from": 2.56,
      "to": [
-      "market-talk-3",
-      "shop-44"
+      "market-talk-2",
+      "shop-37"
      ]
     },
     {
@@ -5817,13 +5497,13 @@
     },
     {
      "from": 3.87,
-     "to": "shop-44"
+     "to": "shop-37"
     },
     {
      "from": 4.35,
      "to": [
       "buy-candles-2",
-      "market-talk-2"
+      "market-talk-3"
      ]
     },
     {
@@ -5832,7 +5512,7 @@
     },
     {
      "from": 5.23,
-     "to": "shop-44"
+     "to": "shop-37"
     },
     {
      "from": 5.92,
@@ -5843,7 +5523,7 @@
     },
     {
      "from": 6.52,
-     "to": "market-talk-3"
+     "to": "market-talk-2"
     },
     {
      "from": 6.93,
@@ -5853,22 +5533,22 @@
      "from": 7.42,
      "to": [
       "buy-candles-2",
-      "shop-37"
+      "shop-17"
      ]
     },
     {
      "from": 7.73,
-     "to": "market-talk-3"
+     "to": "market-talk-2"
     },
     {
      "from": 8.34,
-     "to": "shop-44"
+     "to": "shop-37"
     },
     {
      "from": 8.78,
      "to": [
-      "market-talk-2",
-      "market-talk-3"
+      "market-talk-3",
+      "market-talk-2"
      ]
     },
     {
@@ -5877,7 +5557,7 @@
     },
     {
      "from": 9.66,
-     "to": "shop-37"
+     "to": "shop-17"
     },
     {
      "from": 10.54,
@@ -5932,7 +5612,7 @@
     {
      "from": 2.99,
      "to": [
-      "shop-38",
+      "shop-11",
       "buy-baskets-3"
      ]
     },
@@ -5942,7 +5622,7 @@
     },
     {
      "from": 4.53,
-     "to": "shop-38"
+     "to": "shop-11"
     },
     {
      "from": 4.9,
@@ -5953,7 +5633,7 @@
     },
     {
      "from": 5.51,
-     "to": "talk-bar"
+     "to": "talk-close"
     },
     {
      "from": 6.25,
@@ -5962,13 +5642,13 @@
     {
      "from": 6.95,
      "to": [
-      "shop-4",
+      "shop-21",
       "buy-roots-1"
      ]
     },
     {
      "from": 7.29,
-     "to": "talk-bar"
+     "to": "talk-close"
     },
     {
      "from": 8.16,
@@ -5977,8 +5657,8 @@
     {
      "from": 8.78,
      "to": [
-      "shop-38",
-      "shop-4"
+      "shop-11",
+      "shop-21"
      ]
     },
     {
@@ -5992,7 +5672,7 @@
     {
      "from": 10.42,
      "to": [
-      "talk-bar",
+      "talk-close",
       "buy-fruit-1"
      ]
     },
@@ -6009,7 +5689,7 @@
     {
      "from": 4.34,
      "to": [
-      "talk-bar",
+      "talk-close",
       "talk-swinegate"
      ]
     },
@@ -6019,7 +5699,7 @@
     },
     {
      "from": 7.34,
-     "to": "talk-bar"
+     "to": "talk-close"
     },
     {
      "from": 9.07,
@@ -6030,7 +5710,7 @@
     },
     {
      "from": 10.69,
-     "to": "talk-bar"
+     "to": "talk-close"
     },
     {
      "from": 12.07,
@@ -6060,7 +5740,7 @@
     {
      "from": 2.61,
      "to": [
-      "shop-28",
+      "shop-13",
       "buy-bread-3"
      ]
     },
@@ -6076,7 +5756,7 @@
      "from": 3.93,
      "to": [
       "buy-bread-2",
-      "shop-59"
+      "shop-28"
      ]
     },
     {
@@ -6115,7 +5795,7 @@
     },
     {
      "from": 7.74,
-     "to": "shop-28"
+     "to": "shop-13"
     },
     {
      "from": 8.35,
@@ -6135,7 +5815,7 @@
     {
      "from": 9.58,
      "to": [
-      "shop-59",
+      "shop-28",
       "buy-cloth-2"
      ]
     },
@@ -6218,7 +5898,7 @@
     {
      "from": 2.28,
      "to": [
-      "shop-48",
+      "shop-45",
       "buy-fruit-1"
      ]
     },
@@ -6233,17 +5913,17 @@
     {
      "from": 3.97,
      "to": [
-      "market-talk-5",
+      "talk-bar",
       "buy-candles-1"
      ]
     },
     {
      "from": 4.58,
-     "to": "talk-bar"
+     "to": "talk-row"
     },
     {
      "from": 5.39,
-     "to": "shop-25"
+     "to": "shop-44"
     },
     {
      "from": 5.97,
@@ -6258,7 +5938,7 @@
     },
     {
      "from": 6.99,
-     "to": "market-talk-5"
+     "to": "talk-bar"
     },
     {
      "from": 7.44,
@@ -6273,7 +5953,7 @@
     },
     {
      "from": 9.03,
-     "to": "shop-25"
+     "to": "shop-44"
     },
     {
      "from": 9.73,
@@ -6288,23 +5968,23 @@
     {
      "from": 4.94,
      "to": [
-      "market-talk-5",
-      "market-talk-5"
+      "talk-bar",
+      "talk-bar"
      ]
     },
     {
      "from": 5.81,
-     "to": "talk-bar"
+     "to": "talk-row"
     },
     {
      "from": 7.13,
-     "to": "market-talk-5"
+     "to": "talk-bar"
     },
     {
      "from": 8.73,
      "to": [
-      "talk-bar",
-      "talk-bar"
+      "talk-row",
+      "talk-row"
      ]
     },
     {
@@ -6321,7 +6001,7 @@
      "from": 0.94,
      "to": [
       "talk-row",
-      "talk-close"
+      "market-talk-5"
      ]
     },
     {
@@ -6341,7 +6021,7 @@
     },
     {
      "from": 3.39,
-     "to": "talk-close"
+     "to": "market-talk-5"
     },
     {
      "from": 3.72,
@@ -6351,12 +6031,12 @@
      "from": 4.58,
      "to": [
       "buy-eggs-3",
-      "talk-close"
+      "market-talk-5"
      ]
     },
     {
      "from": 5.4,
-     "to": "talk-close"
+     "to": "market-talk-5"
     },
     {
      "from": 6.28,
@@ -6371,7 +6051,7 @@
     },
     {
      "from": 7.13,
-     "to": "talk-close"
+     "to": "market-talk-5"
     },
     {
      "from": 7.57,
@@ -6381,7 +6061,7 @@
      "from": 8.01,
      "to": [
       "buy-fruit-3",
-      "talk-close"
+      "market-talk-5"
      ]
     },
     {
@@ -6396,16 +6076,16 @@
      "from": 9.49,
      "to": [
       "buy-fruit-3",
-      "shop-5"
+      "shop-36"
      ]
     },
     {
      "from": 10.26,
-     "to": "shop-36"
+     "to": "shop-30"
     },
     {
      "from": 10.77,
-     "to": "talk-close"
+     "to": "market-talk-5"
     },
     {
      "from": 11.62,
@@ -6420,7 +6100,7 @@
     {
      "from": 2.51,
      "to": [
-      "talk-close",
+      "market-talk-5",
       "talk-row"
      ]
     },
@@ -6430,7 +6110,7 @@
     },
     {
      "from": 4.98,
-     "to": "talk-close"
+     "to": "market-talk-5"
     },
     {
      "from": 5.87,
@@ -6441,7 +6121,7 @@
     },
     {
      "from": 6.96,
-     "to": "talk-close"
+     "to": "market-talk-5"
     },
     {
      "from": 7.9,
@@ -6450,8 +6130,8 @@
     {
      "from": 8.79,
      "to": [
-      "talk-close",
-      "talk-close"
+      "market-talk-5",
+      "market-talk-5"
      ]
     },
     {
@@ -6483,12 +6163,12 @@
      "from": 3.78,
      "to": [
       "buy-ale-1",
-      "shop-1"
+      "shop-5"
      ]
     },
     {
      "from": 4.44,
-     "to": "shop-29"
+     "to": "shop-26"
     },
     {
      "from": 5.24,
@@ -6503,7 +6183,7 @@
     },
     {
      "from": 6.07,
-     "to": "market-talk-5"
+     "to": "talk-close"
     },
     {
      "from": 6.43,
@@ -6512,7 +6192,7 @@
     {
      "from": 7.09,
      "to": [
-      "shop-1",
+      "shop-5",
       "buy-pots-3"
      ]
     },
@@ -6543,7 +6223,7 @@
     },
     {
      "from": 3.91,
-     "to": "market-talk-5"
+     "to": "talk-close"
     },
     {
      "from": 4.83,
@@ -6552,8 +6232,8 @@
     {
      "from": 6.33,
      "to": [
-      "market-talk-5",
-      "market-talk-5"
+      "talk-close",
+      "talk-close"
      ]
     },
     {
@@ -6562,7 +6242,7 @@
     },
     {
      "from": 8.82,
-     "to": "market-talk-5"
+     "to": "talk-close"
     },
     {
      "from": 9.75,
@@ -6624,13 +6304,13 @@
     },
     {
      "from": 5.81,
-     "to": "shop-34"
+     "to": "shop-27"
     },
     {
      "from": 6.67,
      "to": [
-      "shop-2",
-      "shop-2"
+      "shop-38",
+      "shop-38"
      ]
     },
     {
@@ -6639,7 +6319,7 @@
     },
     {
      "from": 7.94,
-     "to": "shop-2"
+     "to": "shop-38"
     },
     {
      "from": 8.74,
@@ -6701,7 +6381,7 @@
     {
      "from": 2.99,
      "to": [
-      "shop-17",
+      "shop-46",
       "buy-cheese-1"
      ]
     },
@@ -6761,13 +6441,13 @@
     {
      "from": 9.83,
      "to": [
-      "shop-49",
+      "shop-59",
       "market-talk-1"
      ]
     },
     {
      "from": 10.26,
-     "to": "shop-17"
+     "to": "shop-46"
     },
     {
      "from": 10.71,
@@ -6835,7 +6515,7 @@
     },
     {
      "from": 2.68,
-     "to": "shop-55"
+     "to": "shop-15"
     },
     {
      "from": 3.27,
@@ -6845,12 +6525,12 @@
      "from": 3.93,
      "to": [
       "market-talk-1",
-      "shop-31"
+      "shop-55"
      ]
     },
     {
      "from": 4.6,
-     "to": "shop-31"
+     "to": "shop-55"
     },
     {
      "from": 4.98,
@@ -6869,7 +6549,7 @@
     },
     {
      "from": 6.49,
-     "to": "shop-55"
+     "to": "shop-15"
     },
     {
      "from": 7.05,
@@ -7012,7 +6692,7 @@
     },
     {
      "from": 8.81,
-     "to": "shop-13"
+     "to": "shop-46"
     },
     {
      "from": 9.29,
@@ -7077,7 +6757,7 @@
     },
     {
      "from": 3.9,
-     "to": "talk-road"
+     "to": "talk-aldwark"
     },
     {
      "from": 4.27,
@@ -7088,7 +6768,7 @@
     },
     {
      "from": 5.08,
-     "to": "shop-56"
+     "to": "shop-38"
     },
     {
      "from": 5.46,
@@ -7103,7 +6783,7 @@
     },
     {
      "from": 6.55,
-     "to": "talk-road"
+     "to": "talk-aldwark"
     },
     {
      "from": 6.89,
@@ -7118,7 +6798,7 @@
     },
     {
      "from": 8.46,
-     "to": "shop-38"
+     "to": "shop-48"
     },
     {
      "from": 8.76,
@@ -7137,28 +6817,28 @@
     {
      "from": 2.99,
      "to": [
+      "talk-aldwark",
+      "talk-aldwark"
+     ]
+    },
+    {
+     "from": 4.49,
+     "to": "talk-close"
+    },
+    {
+     "from": 5.31,
+     "to": "talk-aldwark"
+    },
+    {
+     "from": 7.02,
+     "to": [
       "talk-close",
       "talk-close"
      ]
     },
     {
-     "from": 4.49,
-     "to": "talk-road"
-    },
-    {
-     "from": 5.31,
-     "to": "talk-close"
-    },
-    {
-     "from": 7.02,
-     "to": [
-      "talk-road",
-      "talk-road"
-     ]
-    },
-    {
      "from": 8.61,
-     "to": "talk-close"
+     "to": "talk-aldwark"
     },
     {
      "from": 9.64,
@@ -7179,7 +6859,7 @@
     },
     {
      "from": 1.74,
-     "to": "shop-18"
+     "to": "shop-58"
     },
     {
      "from": 2.62,
@@ -7198,7 +6878,7 @@
     },
     {
      "from": 4.38,
-     "to": "shop-18"
+     "to": "shop-58"
     },
     {
      "from": 5.2,
@@ -7209,7 +6889,7 @@
     },
     {
      "from": 5.7,
-     "to": "market-talk-1"
+     "to": "talk-petergate"
     },
     {
      "from": 6.26,
@@ -7228,13 +6908,13 @@
     },
     {
      "from": 7.75,
-     "to": "shop-18"
+     "to": "shop-58"
     },
     {
      "from": 8.18,
      "to": [
       "buy-eggs-1",
-      "market-talk-1"
+      "talk-petergate"
      ]
     },
     {
@@ -7254,8 +6934,8 @@
     {
      "from": 4.0,
      "to": [
-      "market-talk-1",
-      "market-talk-1"
+      "talk-petergate",
+      "talk-petergate"
      ]
     },
     {
@@ -7264,7 +6944,7 @@
     },
     {
      "from": 6.62,
-     "to": "market-talk-1"
+     "to": "talk-petergate"
     },
     {
      "from": 7.76,
@@ -7275,7 +6955,7 @@
     },
     {
      "from": 9.13,
-     "to": "market-talk-1"
+     "to": "talk-petergate"
     },
     {
      "from": 10.49,
@@ -7520,7 +7200,7 @@
     {
      "from": 0.5,
      "to": [
-      "shop-62",
+      "shop-2",
       "market-talk-4"
      ]
     },
@@ -7551,7 +7231,7 @@
      "from": 3.86,
      "to": [
       "market-talk-4",
-      "shop-62"
+      "shop-2"
      ]
     },
     {
@@ -7649,7 +7329,7 @@
      "from": 2.73,
      "to": [
       "buy-meat-3",
-      "shop-15"
+      "shop-35"
      ]
     },
     {
@@ -7664,7 +7344,7 @@
      "from": 4.56,
      "to": [
       "talk-kings",
-      "shop-15"
+      "shop-35"
      ]
     },
     {
@@ -7780,7 +7460,7 @@
     {
      "from": 2.53,
      "to": [
-      "talk-petergate",
+      "market-talk-1",
       "buy-meat-1"
      ]
     },
@@ -7805,7 +7485,7 @@
     },
     {
      "from": 6.07,
-     "to": "talk-petergate"
+     "to": "market-talk-1"
     },
     {
      "from": 6.46,
@@ -7846,23 +7526,23 @@
     {
      "from": 4.49,
      "to": [
-      "talk-petergate",
-      "talk-swinegate"
+      "talk-swinegate",
+      "market-talk-1"
      ]
     },
     {
      "from": 6.15,
-     "to": "talk-swinegate"
+     "to": "market-talk-1"
     },
     {
      "from": 7.08,
-     "to": "talk-petergate"
+     "to": "talk-swinegate"
     },
     {
      "from": 8.75,
      "to": [
-      "talk-swinegate",
-      "talk-swinegate"
+      "market-talk-1",
+      "market-talk-1"
      ]
     },
     {
@@ -7893,7 +7573,7 @@
     {
      "from": 3.36,
      "to": [
-      "shop-51",
+      "shop-36",
       "buy-cheese-2"
      ]
     },
@@ -7903,13 +7583,13 @@
     },
     {
      "from": 4.52,
-     "to": "shop-51"
+     "to": "shop-36"
     },
     {
      "from": 5.17,
      "to": [
       "buy-cloth-2",
-      "shop-50"
+      "shop-51"
      ]
     },
     {
@@ -7939,7 +7619,7 @@
      "from": 8.35,
      "to": [
       "talk-aldwark",
-      "shop-51"
+      "shop-36"
      ]
     },
     {
@@ -8021,7 +7701,7 @@
     {
      "from": 7.07,
      "to": [
-      "shop-21",
+      "shop-1",
       "talk-trinity"
      ]
     },
@@ -8036,7 +7716,7 @@
     {
      "from": 9.42,
      "to": [
-      "shop-5",
+      "shop-17",
       "buy-cloth-1"
      ]
     },
@@ -8086,6 +7766,1406 @@
     },
     {
      "from": 10.91,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-john-ingram",
+   "basis": "C, the day of a lorimer",
+   "legs": [
+    {
+     "from": 0.45,
+     "to": "sells-1"
+    },
+    {
+     "from": 10.82,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-john-ingram-holy",
+   "basis": "C, the day of a lorimer",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-simon-barker",
+   "basis": "C, the day of a turner",
+   "legs": [
+    {
+     "from": 0.3,
+     "to": "sells-2"
+    },
+    {
+     "from": 11.08,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-simon-barker-holy",
+   "basis": "C, the day of a turner",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-peter-dalby",
+   "basis": "C, the day of a potter",
+   "legs": [
+    {
+     "from": -0.18,
+     "to": "sells-4"
+    },
+    {
+     "from": 11.38,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-peter-dalby-holy",
+   "basis": "C, the day of a potter",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-richard-whixley",
+   "basis": "C, the day of a chandler",
+   "legs": [
+    {
+     "from": 0.16,
+     "to": "sells-5"
+    },
+    {
+     "from": 10.95,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-richard-whixley-holy",
+   "basis": "C, the day of a chandler",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-philip-lofthouse",
+   "basis": "C, the day of a draper",
+   "legs": [
+    {
+     "from": 0.02,
+     "to": "sells-6"
+    },
+    {
+     "from": 11.2,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-philip-lofthouse-holy",
+   "basis": "C, the day of a draper",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-richard-sutton",
+   "basis": "C, the day of a cutler",
+   "legs": [
+    {
+     "from": 0.4,
+     "to": "sells-8"
+    },
+    {
+     "from": 10.42,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-richard-sutton-holy",
+   "basis": "C, the day of a cutler",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-adam-lockton",
+   "basis": "C, the day of a girdler",
+   "legs": [
+    {
+     "from": 0.26,
+     "to": "sells-9"
+    },
+    {
+     "from": 10.99,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-adam-lockton-holy",
+   "basis": "C, the day of a girdler",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-william-clerk",
+   "basis": "C, the day of a draper",
+   "legs": [
+    {
+     "from": 0.1,
+     "to": "sells-10"
+    },
+    {
+     "from": 10.8,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-william-clerk-holy",
+   "basis": "C, the day of a draper",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-nicholas-milner",
+   "basis": "C, the day of a baker",
+   "legs": [
+    {
+     "from": 0.13,
+     "to": "sells-12"
+    },
+    {
+     "from": 10.99,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-nicholas-milner-holy",
+   "basis": "C, the day of a baker",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-geoffrey-selby",
+   "basis": "C, the day of a chandler",
+   "legs": [
+    {
+     "from": -0.08,
+     "to": "sells-13"
+    },
+    {
+     "from": 11.13,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-geoffrey-selby-holy",
+   "basis": "C, the day of a chandler",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-william-hessle",
+   "basis": "C, the day of a draper",
+   "legs": [
+    {
+     "from": 0.29,
+     "to": "sells-14"
+    },
+    {
+     "from": 10.84,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-william-hessle-holy",
+   "basis": "C, the day of a draper",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-laurence-thirsk",
+   "basis": "C, the day of a draper",
+   "legs": [
+    {
+     "from": 0.6,
+     "to": "sells-16"
+    },
+    {
+     "from": 10.5,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-laurence-thirsk-holy",
+   "basis": "C, the day of a draper",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-philip-skelton",
+   "basis": "C, the day of a cordwainer",
+   "legs": [
+    {
+     "from": 0.2,
+     "to": "sells-17"
+    },
+    {
+     "from": 11.25,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-philip-skelton-holy",
+   "basis": "C, the day of a cordwainer",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-laurence-tollerton",
+   "basis": "C, the day of a tailor",
+   "legs": [
+    {
+     "from": 0.53,
+     "to": "sells-18"
+    },
+    {
+     "from": 10.97,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-laurence-tollerton-holy",
+   "basis": "C, the day of a tailor",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-william-holtby",
+   "basis": "C, the day of a girdler",
+   "legs": [
+    {
+     "from": 0.49,
+     "to": "sells-20"
+    },
+    {
+     "from": 10.96,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-william-holtby-holy",
+   "basis": "C, the day of a girdler",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-william-easby",
+   "basis": "C, the day of a cutler",
+   "legs": [
+    {
+     "from": -0.02,
+     "to": "sells-21"
+    },
+    {
+     "from": 10.83,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-william-easby-holy",
+   "basis": "C, the day of a cutler",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-william-oldstead",
+   "basis": "C, the day of a cordwainer",
+   "legs": [
+    {
+     "from": 0.32,
+     "to": "sells-22"
+    },
+    {
+     "from": 10.65,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-william-oldstead-holy",
+   "basis": "C, the day of a cordwainer",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-gilbert-garnet",
+   "basis": "C, the day of a girdler",
+   "legs": [
+    {
+     "from": 0.32,
+     "to": "sells-24"
+    },
+    {
+     "from": 11.59,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-gilbert-garnet-holy",
+   "basis": "C, the day of a girdler",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-philip-thirsk",
+   "basis": "C, the day of a butcher",
+   "legs": [
+    {
+     "from": 0.31,
+     "to": "sells-25"
+    },
+    {
+     "from": 11.47,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-philip-thirsk-holy",
+   "basis": "C, the day of a butcher",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-richard-rudby",
+   "basis": "C, the day of a cutler",
+   "legs": [
+    {
+     "from": 0.37,
+     "to": "sells-26"
+    },
+    {
+     "from": 10.54,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-richard-rudby-holy",
+   "basis": "C, the day of a cutler",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-henry-yafforth",
+   "basis": "C, the day of a lorimer",
+   "legs": [
+    {
+     "from": 0.03,
+     "to": "sells-28"
+    },
+    {
+     "from": 11.24,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-henry-yafforth-holy",
+   "basis": "C, the day of a lorimer",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-agnes-rudby",
+   "basis": "C, the day of a tailor",
+   "legs": [
+    {
+     "from": 0.52,
+     "to": "sells-29"
+    },
+    {
+     "from": 11.36,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-agnes-rudby-holy",
+   "basis": "C, the day of a tailor",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-christiana-lofthouse",
+   "basis": "C, the day of a chandler",
+   "legs": [
+    {
+     "from": 0.53,
+     "to": "sells-30"
+    },
+    {
+     "from": 11.13,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-christiana-lofthouse-holy",
+   "basis": "C, the day of a chandler",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-simon-rudby",
+   "basis": "C, the day of a girdler",
+   "legs": [
+    {
+     "from": 0.39,
+     "to": "sells-32"
+    },
+    {
+     "from": 11.21,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-simon-rudby-holy",
+   "basis": "C, the day of a girdler",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-laurence-wake",
+   "basis": "C, the day of a tailor",
+   "legs": [
+    {
+     "from": 0.25,
+     "to": "sells-33"
+    },
+    {
+     "from": 10.56,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-laurence-wake-holy",
+   "basis": "C, the day of a tailor",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-laurence-marsh",
+   "basis": "C, the day of a butcher",
+   "legs": [
+    {
+     "from": -0.17,
+     "to": "sells-34"
+    },
+    {
+     "from": 10.99,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-laurence-marsh-holy",
+   "basis": "C, the day of a butcher",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-gilbert-warter",
+   "basis": "C, the day of a tailor",
+   "legs": [
+    {
+     "from": 0.58,
+     "to": "sells-36"
+    },
+    {
+     "from": 11.6,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-gilbert-warter-holy",
+   "basis": "C, the day of a tailor",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-geoffrey-osgodby",
+   "basis": "C, the day of a cordwainer",
+   "legs": [
+    {
+     "from": 0.55,
+     "to": "sells-37"
+    },
+    {
+     "from": 11.33,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-geoffrey-osgodby-holy",
+   "basis": "C, the day of a cordwainer",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-adam-yafforth",
+   "basis": "C, the day of a draper",
+   "legs": [
+    {
+     "from": -0.04,
+     "to": "sells-38"
+    },
+    {
+     "from": 10.66,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-adam-yafforth-holy",
+   "basis": "C, the day of a draper",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-walter-barker",
+   "basis": "C, the day of a girdler",
+   "legs": [
+    {
+     "from": 0.09,
+     "to": "sells-40"
+    },
+    {
+     "from": 11.39,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-walter-barker-holy",
+   "basis": "C, the day of a girdler",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-alice-yafforth",
+   "basis": "C, the day of a potter",
+   "legs": [
+    {
+     "from": 0.43,
+     "to": "sells-41"
+    },
+    {
+     "from": 10.59,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-alice-yafforth-holy",
+   "basis": "C, the day of a potter",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-geoffrey-askham",
+   "basis": "C, the day of a lorimer",
+   "legs": [
+    {
+     "from": 0.26,
+     "to": "sells-42"
+    },
+    {
+     "from": 10.69,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-geoffrey-askham-holy",
+   "basis": "C, the day of a lorimer",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-geoffrey-ingram",
+   "basis": "C, the day of a cordwainer",
+   "legs": [
+    {
+     "from": -0.17,
+     "to": "sells-44"
+    },
+    {
+     "from": 10.96,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-geoffrey-ingram-holy",
+   "basis": "C, the day of a cordwainer",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-ralph-rudby",
+   "basis": "C, the day of a butcher",
+   "legs": [
+    {
+     "from": 0.12,
+     "to": "sells-45"
+    },
+    {
+     "from": 11.48,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-ralph-rudby-holy",
+   "basis": "C, the day of a butcher",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-matilda-wheldrake",
+   "basis": "C, the day of a chandler",
+   "legs": [
+    {
+     "from": 0.02,
+     "to": "sells-46"
+    },
+    {
+     "from": 11.32,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-matilda-wheldrake-holy",
+   "basis": "C, the day of a chandler",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-elena-warter",
+   "basis": "C, the day of a lorimer",
+   "legs": [
+    {
+     "from": 0.28,
+     "to": "sells-48"
+    },
+    {
+     "from": 11.2,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-elena-warter-holy",
+   "basis": "C, the day of a lorimer",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-alan-hessle",
+   "basis": "C, the day of a girdler",
+   "legs": [
+    {
+     "from": 0.08,
+     "to": "sells-49"
+    },
+    {
+     "from": 11.15,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-alan-hessle-holy",
+   "basis": "C, the day of a girdler",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-john-warter",
+   "basis": "C, the day of a potter",
+   "legs": [
+    {
+     "from": 0.42,
+     "to": "sells-50"
+    },
+    {
+     "from": 11.2,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-john-warter-holy",
+   "basis": "C, the day of a potter",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-simon-garnet",
+   "basis": "C, the day of a baker",
+   "legs": [
+    {
+     "from": 0.16,
+     "to": "sells-51"
+    },
+    {
+     "from": 11.49,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-simon-garnet-holy",
+   "basis": "C, the day of a baker",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-walter-pudsey",
+   "basis": "C, the day of a lorimer",
+   "legs": [
+    {
+     "from": 0.61,
+     "to": "sells-52"
+    },
+    {
+     "from": 10.54,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-walter-pudsey-holy",
+   "basis": "C, the day of a lorimer",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-gilbert-sandal",
+   "basis": "C, the day of a baker",
+   "legs": [
+    {
+     "from": 0.69,
+     "to": "sells-53"
+    },
+    {
+     "from": 10.42,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-gilbert-sandal-holy",
+   "basis": "C, the day of a baker",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-emma-wistow",
+   "basis": "C, the day of a turner",
+   "legs": [
+    {
+     "from": 0.32,
+     "to": "sells-54"
+    },
+    {
+     "from": 11.19,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-emma-wistow-holy",
+   "basis": "C, the day of a turner",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-elena-stillington",
+   "basis": "C, the day of a turner",
+   "legs": [
+    {
+     "from": 0.21,
+     "to": "sells-55"
+    },
+    {
+     "from": 10.48,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-elena-stillington-holy",
+   "basis": "C, the day of a turner",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-philip-milner",
+   "basis": "C, the day of a lorimer",
+   "legs": [
+    {
+     "from": 0.57,
+     "to": "sells-56"
+    },
+    {
+     "from": 10.45,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-philip-milner-holy",
+   "basis": "C, the day of a lorimer",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-nicholas-kellet",
+   "basis": "C, the day of a tailor",
+   "legs": [
+    {
+     "from": 0.53,
+     "to": "sells-57"
+    },
+    {
+     "from": 10.91,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-nicholas-kellet-holy",
+   "basis": "C, the day of a tailor",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-alan-bower",
+   "basis": "C, the day of a butcher",
+   "legs": [
+    {
+     "from": 0.61,
+     "to": "sells-58"
+    },
+    {
+     "from": 11.28,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-alan-bower-holy",
+   "basis": "C, the day of a butcher",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-lucy-fenton",
+   "basis": "C, the day of a chandler",
+   "legs": [
+    {
+     "from": 0.54,
+     "to": "sells-59"
+    },
+    {
+     "from": 11.22,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-lucy-fenton-holy",
+   "basis": "C, the day of a chandler",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-adam-holtby",
+   "basis": "C, the day of a turner",
+   "legs": [
+    {
+     "from": 0.27,
+     "to": "sells-60"
+    },
+    {
+     "from": 10.8,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-adam-holtby-holy",
+   "basis": "C, the day of a turner",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-henry-osgodby",
+   "basis": "C, the day of a girdler",
+   "legs": [
+    {
+     "from": 0.61,
+     "to": "sells-61"
+    },
+    {
+     "from": 11.45,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-henry-osgodby-holy",
+   "basis": "C, the day of a girdler",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-elena-drax",
+   "basis": "C, the day of a chandler",
+   "legs": [
+    {
+     "from": 0.1,
+     "to": "sells-62"
+    },
+    {
+     "from": 10.99,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-elena-drax-holy",
+   "basis": "C, the day of a chandler",
+   "legs": [
+    {
+     "from": 0.0,
+     "to": "bed"
+    },
+    {
+     "from": 12.0,
      "to": "bed"
     }
    ]
@@ -8423,73 +9503,73 @@
   {
    "who": "york-nicholas-askham",
    "work": "york-nicholas-askham",
-   "lodges": "york-17",
+   "lodges": "york-5",
    "rest": "york-nicholas-askham-holy"
   },
   {
    "who": "york-peter-sutton",
    "work": "york-peter-sutton",
-   "lodges": "york-10",
+   "lodges": "york-9",
    "rest": "york-peter-sutton-holy"
   },
   {
    "who": "york-laurence-milner",
    "work": "york-laurence-milner",
-   "lodges": "york-3",
+   "lodges": "york-8",
    "rest": "york-laurence-milner-holy"
   },
   {
    "who": "york-robert-bilton",
    "work": "york-robert-bilton",
-   "lodges": "york-20",
+   "lodges": "york-14",
    "rest": "york-robert-bilton-holy"
   },
   {
    "who": "york-alan-sandal",
    "work": "york-alan-sandal",
-   "lodges": "york-13",
+   "lodges": "york-11",
    "rest": "york-alan-sandal-holy"
   },
   {
    "who": "york-hugh-hessle",
    "work": "york-hugh-hessle",
-   "lodges": "york-6",
+   "lodges": "york-4",
    "rest": "york-hugh-hessle-holy"
   },
   {
    "who": "york-philip-ingram",
    "work": "york-philip-ingram",
-   "lodges": "york-23",
+   "lodges": "york-10",
    "rest": "york-philip-ingram-holy"
   },
   {
    "who": "york-roger-newsham",
    "work": "york-roger-newsham",
-   "lodges": "york-16",
+   "lodges": "york-14",
    "rest": "york-roger-newsham-holy"
   },
   {
    "who": "york-laurence-whixley",
    "work": "york-laurence-whixley",
-   "lodges": "york-9",
+   "lodges": "york-16",
    "rest": "york-laurence-whixley-holy"
   },
   {
    "who": "york-john-kirkby",
    "work": "york-john-kirkby",
-   "lodges": "york-2",
+   "lodges": "york-16",
    "rest": "york-john-kirkby-holy"
   },
   {
    "who": "york-john-holtby",
    "work": "york-john-holtby",
-   "lodges": "york-19",
+   "lodges": "york-20",
    "rest": "york-john-holtby-holy"
   },
   {
    "who": "york-thomas-strensall",
    "work": "york-thomas-strensall",
-   "lodges": "york-12",
+   "lodges": "york-21",
    "rest": "york-thomas-strensall-holy"
   },
   {
@@ -8519,49 +9599,49 @@
   {
    "who": "york-alan-kirkby",
    "work": "york-alan-kirkby",
-   "lodges": "york-1",
+   "lodges": "york-12",
    "rest": "york-alan-kirkby-holy"
   },
   {
    "who": "york-adam-wykeham",
    "work": "york-adam-wykeham",
-   "lodges": "york-18",
+   "lodges": "york-19",
    "rest": "york-adam-wykeham-holy"
   },
   {
    "who": "york-hugh-wake",
    "work": "york-hugh-wake",
-   "lodges": "york-11",
+   "lodges": "york-2",
    "rest": "york-hugh-wake-holy"
   },
   {
    "who": "york-alice-dalby",
    "work": "york-alice-dalby",
-   "lodges": "york-4",
+   "lodges": "york-9",
    "rest": "york-alice-dalby-holy"
   },
   {
    "who": "york-laurence-bower",
    "work": "york-laurence-bower",
-   "lodges": "york-21",
+   "lodges": "york-16",
    "rest": "york-laurence-bower-holy"
   },
   {
    "who": "york-agnes-newsham",
    "work": "york-agnes-newsham",
-   "lodges": "york-14",
+   "lodges": "york-23",
    "rest": "york-agnes-newsham-holy"
   },
   {
    "who": "york-philip-brand",
    "work": "york-philip-brand",
-   "lodges": "york-7",
+   "lodges": "york-6",
    "rest": "york-philip-brand-holy"
   },
   {
    "who": "york-emma-wykeham",
    "work": "york-emma-wykeham",
-   "lodges": "york-24",
+   "lodges": "york-13",
    "rest": "york-emma-wykeham-holy"
   },
   {
@@ -8633,7 +9713,7 @@
   {
    "who": "york-alice-milner",
    "work": "york-alice-milner",
-   "lodges": "york-8",
+   "lodges": "york-20",
    "rest": "york-alice-milner-holy"
   },
   {
@@ -8705,7 +9785,7 @@
   {
    "who": "york-gilbert-bower",
    "work": "york-gilbert-bower",
-   "lodges": "york-15",
+   "lodges": "york-24",
    "rest": "york-gilbert-bower-holy"
   },
   {
@@ -8731,6 +9811,306 @@
    "work": "york-geoffrey-sutton",
    "lodges": "york-20",
    "rest": "york-geoffrey-sutton-holy"
+  },
+  {
+   "who": "york-john-ingram",
+   "work": "york-john-ingram",
+   "lodges": "york-2",
+   "rest": "york-john-ingram-holy"
+  },
+  {
+   "who": "york-simon-barker",
+   "work": "york-simon-barker",
+   "lodges": "york-6",
+   "rest": "york-simon-barker-holy"
+  },
+  {
+   "who": "york-peter-dalby",
+   "work": "york-peter-dalby",
+   "lodges": "york-4",
+   "rest": "york-peter-dalby-holy"
+  },
+  {
+   "who": "york-richard-whixley",
+   "work": "york-richard-whixley",
+   "lodges": "york-3",
+   "rest": "york-richard-whixley-holy"
+  },
+  {
+   "who": "york-philip-lofthouse",
+   "work": "york-philip-lofthouse",
+   "lodges": "york-10",
+   "rest": "york-philip-lofthouse-holy"
+  },
+  {
+   "who": "york-richard-sutton",
+   "work": "york-richard-sutton",
+   "lodges": "york-9",
+   "rest": "york-richard-sutton-holy"
+  },
+  {
+   "who": "york-adam-lockton",
+   "work": "york-adam-lockton",
+   "lodges": "york-9",
+   "rest": "york-adam-lockton-holy"
+  },
+  {
+   "who": "york-william-clerk",
+   "work": "york-william-clerk",
+   "lodges": "york-9",
+   "rest": "york-william-clerk-holy"
+  },
+  {
+   "who": "york-nicholas-milner",
+   "work": "york-nicholas-milner",
+   "lodges": "york-8",
+   "rest": "york-nicholas-milner-holy"
+  },
+  {
+   "who": "york-geoffrey-selby",
+   "work": "york-geoffrey-selby",
+   "lodges": "york-8",
+   "rest": "york-geoffrey-selby-holy"
+  },
+  {
+   "who": "york-william-hessle",
+   "work": "york-william-hessle",
+   "lodges": "york-7",
+   "rest": "york-william-hessle-holy"
+  },
+  {
+   "who": "york-laurence-thirsk",
+   "work": "york-laurence-thirsk",
+   "lodges": "york-13",
+   "rest": "york-laurence-thirsk-holy"
+  },
+  {
+   "who": "york-philip-skelton",
+   "work": "york-philip-skelton",
+   "lodges": "york-13",
+   "rest": "york-philip-skelton-holy"
+  },
+  {
+   "who": "york-laurence-tollerton",
+   "work": "york-laurence-tollerton",
+   "lodges": "york-12",
+   "rest": "york-laurence-tollerton-holy"
+  },
+  {
+   "who": "york-william-holtby",
+   "work": "york-william-holtby",
+   "lodges": "york-1",
+   "rest": "york-william-holtby-holy"
+  },
+  {
+   "who": "york-william-easby",
+   "work": "york-william-easby",
+   "lodges": "york-1",
+   "rest": "york-william-easby-holy"
+  },
+  {
+   "who": "york-william-oldstead",
+   "work": "york-william-oldstead",
+   "lodges": "york-3",
+   "rest": "york-william-oldstead-holy"
+  },
+  {
+   "who": "york-gilbert-garnet",
+   "work": "york-gilbert-garnet",
+   "lodges": "york-4",
+   "rest": "york-gilbert-garnet-holy"
+  },
+  {
+   "who": "york-philip-thirsk",
+   "work": "york-philip-thirsk",
+   "lodges": "york-6",
+   "rest": "york-philip-thirsk-holy"
+  },
+  {
+   "who": "york-richard-rudby",
+   "work": "york-richard-rudby",
+   "lodges": "york-8",
+   "rest": "york-richard-rudby-holy"
+  },
+  {
+   "who": "york-henry-yafforth",
+   "work": "york-henry-yafforth",
+   "lodges": "york-10",
+   "rest": "york-henry-yafforth-holy"
+  },
+  {
+   "who": "york-agnes-rudby",
+   "work": "york-agnes-rudby",
+   "lodges": "york-11",
+   "rest": "york-agnes-rudby-holy"
+  },
+  {
+   "who": "york-christiana-lofthouse",
+   "work": "york-christiana-lofthouse",
+   "lodges": "york-13",
+   "rest": "york-christiana-lofthouse-holy"
+  },
+  {
+   "who": "york-simon-rudby",
+   "work": "york-simon-rudby",
+   "lodges": "york-14",
+   "rest": "york-simon-rudby-holy"
+  },
+  {
+   "who": "york-laurence-wake",
+   "work": "york-laurence-wake",
+   "lodges": "york-14",
+   "rest": "york-laurence-wake-holy"
+  },
+  {
+   "who": "york-laurence-marsh",
+   "work": "york-laurence-marsh",
+   "lodges": "york-14",
+   "rest": "york-laurence-marsh-holy"
+  },
+  {
+   "who": "york-gilbert-warter",
+   "work": "york-gilbert-warter",
+   "lodges": "york-16",
+   "rest": "york-gilbert-warter-holy"
+  },
+  {
+   "who": "york-geoffrey-osgodby",
+   "work": "york-geoffrey-osgodby",
+   "lodges": "york-15",
+   "rest": "york-geoffrey-osgodby-holy"
+  },
+  {
+   "who": "york-adam-yafforth",
+   "work": "york-adam-yafforth",
+   "lodges": "york-15",
+   "rest": "york-adam-yafforth-holy"
+  },
+  {
+   "who": "york-walter-barker",
+   "work": "york-walter-barker",
+   "lodges": "york-17",
+   "rest": "york-walter-barker-holy"
+  },
+  {
+   "who": "york-alice-yafforth",
+   "work": "york-alice-yafforth",
+   "lodges": "york-18",
+   "rest": "york-alice-yafforth-holy"
+  },
+  {
+   "who": "york-geoffrey-askham",
+   "work": "york-geoffrey-askham",
+   "lodges": "york-18",
+   "rest": "york-geoffrey-askham-holy"
+  },
+  {
+   "who": "york-geoffrey-ingram",
+   "work": "york-geoffrey-ingram",
+   "lodges": "york-20",
+   "rest": "york-geoffrey-ingram-holy"
+  },
+  {
+   "who": "york-ralph-rudby",
+   "work": "york-ralph-rudby",
+   "lodges": "york-20",
+   "rest": "york-ralph-rudby-holy"
+  },
+  {
+   "who": "york-matilda-wheldrake",
+   "work": "york-matilda-wheldrake",
+   "lodges": "york-21",
+   "rest": "york-matilda-wheldrake-holy"
+  },
+  {
+   "who": "york-elena-warter",
+   "work": "york-elena-warter",
+   "lodges": "york-22",
+   "rest": "york-elena-warter-holy"
+  },
+  {
+   "who": "york-alan-hessle",
+   "work": "york-alan-hessle",
+   "lodges": "york-24",
+   "rest": "york-alan-hessle-holy"
+  },
+  {
+   "who": "york-john-warter",
+   "work": "york-john-warter",
+   "lodges": "york-23",
+   "rest": "york-john-warter-holy"
+  },
+  {
+   "who": "york-simon-garnet",
+   "work": "york-simon-garnet",
+   "lodges": "york-19",
+   "rest": "york-simon-garnet-holy"
+  },
+  {
+   "who": "york-walter-pudsey",
+   "work": "york-walter-pudsey",
+   "lodges": "york-21",
+   "rest": "york-walter-pudsey-holy"
+  },
+  {
+   "who": "york-gilbert-sandal",
+   "work": "york-gilbert-sandal",
+   "lodges": "york-21",
+   "rest": "york-gilbert-sandal-holy"
+  },
+  {
+   "who": "york-emma-wistow",
+   "work": "york-emma-wistow",
+   "lodges": "york-24",
+   "rest": "york-emma-wistow-holy"
+  },
+  {
+   "who": "york-elena-stillington",
+   "work": "york-elena-stillington",
+   "lodges": "york-23",
+   "rest": "york-elena-stillington-holy"
+  },
+  {
+   "who": "york-philip-milner",
+   "work": "york-philip-milner",
+   "lodges": "york-23",
+   "rest": "york-philip-milner-holy"
+  },
+  {
+   "who": "york-nicholas-kellet",
+   "work": "york-nicholas-kellet",
+   "lodges": "york-19",
+   "rest": "york-nicholas-kellet-holy"
+  },
+  {
+   "who": "york-alan-bower",
+   "work": "york-alan-bower",
+   "lodges": "york-19",
+   "rest": "york-alan-bower-holy"
+  },
+  {
+   "who": "york-lucy-fenton",
+   "work": "york-lucy-fenton",
+   "lodges": "york-19",
+   "rest": "york-lucy-fenton-holy"
+  },
+  {
+   "who": "york-adam-holtby",
+   "work": "york-adam-holtby",
+   "lodges": "york-11",
+   "rest": "york-adam-holtby-holy"
+  },
+  {
+   "who": "york-henry-osgodby",
+   "work": "york-henry-osgodby",
+   "lodges": "york-11",
+   "rest": "york-henry-osgodby-holy"
+  },
+  {
+   "who": "york-elena-drax",
+   "work": "york-elena-drax",
+   "lodges": "york-10",
+   "rest": "york-elena-drax-holy"
   }
  ]
 }

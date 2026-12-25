@@ -132,7 +132,8 @@ impl Probe {
         let g = &live.renderer.g;
         while g.room().unwrap() > most {
             let usage = Usage::STORAGE_BUFFER;
-            self.holds.push(Buffer::new(g, PIECE, usage, false).unwrap());
+            self.holds
+                .push(Buffer::new(g, PIECE, usage, false).unwrap());
         }
     }
 
@@ -238,8 +239,8 @@ impl Probe {
         assert!(dark < 1. || self.lock == 0 || self.dark.is_some());
         match self.part {
             Part::Waits if done == 1 => {
-                let stays = std::mem::take(&mut self.goes_on);
-                if !stays || self.dark == Some(Dark::Late) {
+                let goes_on = std::mem::take(&mut self.goes_on);
+                if !goes_on || self.dark == Some(Dark::Late) {
                     self.puts();
                 }
             }

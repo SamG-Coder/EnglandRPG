@@ -516,7 +516,9 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         pure=false;
         vec3 wo=-d;
         if(s.transmit==0.)pos=launchPoint(h,a,pos,wo,ng);
-        if(byHour() && isEarth(a))pos+=aboveFace(h,a,b,c);
+        // Below running water its bed has to stay below: at the shore that is
+        // less deep than a face is raised, and without the sun it would be a black line.
+        if(byHour() && isEarth(a) && !(nesting>0 && runs(loadVertex(media[nesting-1]))))pos+=aboveFace(h,a,b,c);
         bool last=level+1==frame.config.x;
         // The fixed rectangular light portal is distinct from site windows.
         // Dropping its proposals when absent does not remove any geometry.

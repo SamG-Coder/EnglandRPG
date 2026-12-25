@@ -159,9 +159,13 @@ struct Village {
 #[derive(Default)]
 pub(super) struct Folk(Option<Village>);
 
+/// So many rings of eight points round a place are tried. On some doorsteps
+/// of a city five people belong at night.
+const RINGS: usize = 8;
+
 /// Where somebody can stand near this point without touching anybody.
 fn room(floor: &Footing, at: Vec2, taken: &[Vec2]) -> Option<Vec2> {
-    let ring = (0..24).map(|i| {
+    let ring = (0..RINGS * 8).map(|i| {
         let way = Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4);
         at + way * (0.6 + 0.4 * (i / 8) as f32)
     });
@@ -478,7 +482,8 @@ impl Village {
                     let ends = [due.before, due.place].map(|place| self.rounds.spot(round, place));
                     let gone = self.rounds.rounds[round].pace * (due.since / self.clock) as f32;
                     (man.place, man.left, man.goes) = (due.place, due.left, Goes::Nowhere);
-                    if gone < WINDING * ends[0][0].distance(ends[1][0]) + ROUND {
+                    let walks = self.rounds.places[due.place].sells.is_none();
+                    if walks && gone < WINDING * ends[0][0].distance(ends[1][0]) + ROUND {
                         man.goes = Goes::Soon;
                         man.since = Some(time.after(-due.since));
                         ends[0]
@@ -531,6 +536,7 @@ impl Village {
     fn ask(&mut self, i: usize, place: usize, before: Option<Vec2>, now: &Now) -> Result<()> {
         let hidden = i >= self.bodies;
         let ends = self.stand(i, now).map(|(at, ..)| at);
+        let place = ends.map_or(place, |at| self.by_way_of(i, place, at));
         let man = &self.all[i];
         let ends = ends.zip(match place {
             ERRAND => man.errand.map(|errand| errand.to.into()),
@@ -541,7 +547,14 @@ impl Village {
         };
         let man = &mut self.all[i];
         man.sought = spot;
-        if at.distance(spot) < 0.3 {
+        // Nothing is in his way behind the board of a shop, but no street
+        // leads out of there.
+        let inside = [at, spot].map(|p| self.rounds.inside(p));
+        if inside[0] != inside[1] {
+            man.wait = AGAIN;
+            return Ok(());
+        }
+        if at.distance(spot) < 0.3 || inside[0] {
             man.way = Some((place, Arc::new(Way::through(vec![at, spot]))));
             return Ok(());
         }
@@ -602,11 +615,17 @@ impl Village {
         if !matches!(man.goes, Goes::Soon) || man.wait > 0. || man.called.is_some() {
             return Ok(());
         }
+        if self.comes_from_inside(i, round, now, frames)? {
+            return Ok(());
+        }
+        let man = &mut self.all[i];
         if now.parish.hidden.contains(&man.who) && !self.comes_out(i, now) {
             return Ok(());
         }
         let man = &mut self.all[i];
-        let (place, waits) = (man.aim(), man.asked.is_some());
+        let (aim, waits) = (man.aim(), man.asked.is_some());
+        let place = self.by_way_of(i, aim, at);
+        let man = &mut self.all[i];
         let way = man.way.take();
         match way.filter(|(to, way)| *to == place && way.at(0.).distance(at) < START) {
             Some((_, way)) => self.set_out(i, round, way, now, frames),

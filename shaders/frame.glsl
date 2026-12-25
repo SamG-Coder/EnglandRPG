@@ -133,7 +133,7 @@ uint objectNumber(uint tag) {
 }
 // The number of a part that a surface mirrors, for half a float. That holds
 // every whole number up to 2048. Beyond, the numbers take the values that it
-// still can tell apart, up to 7168 parts. PARTS in scene.rs stays below that.
+// still can tell apart, up to 7167 parts. PARTS in scene.rs stays below that.
 float mirrorKey(uint number) {
     if(number<=2048u)return float(number);
     uint more=number-2048u;

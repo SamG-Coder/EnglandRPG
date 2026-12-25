@@ -1019,7 +1019,7 @@ class City:
         g = self.ground
         strip = self.lane.outline(9., 0.)-self.lane.shift[:2]
         boxes = self.boxes = g.barriers(self.taken, [q for q, _ in self.floors]+[list(map(tuple, strip))])
-        people.write(self)
+        boxes = land.opened(boxes, people.write(self))
         far = wood.stops(self.lane.land, self.lane.plants(), self.lane.stretch, [self.lane.stretch[0]+2.])
         boxes = np.concatenate([boxes, far-np.tile(self.lane.shift[:2], 2)])
         self.level()

@@ -22,7 +22,7 @@ The first line needs a checkout of TreeGen and is needed once. The second writes
 | `land.py` | how high the ground lies after all that, what covers it, and the earth as sheets |
 | `water.py` | river with weir, stream, ponds, puddles and the ditch of lane B |
 | `fence.py` | where his ground ends, dead hedges and the pale of the park |
-| `cliff.py` | the open chalk in the sides of the road, bed by bed, its flints, the turf that hangs over it, and the map of broken chalk |
+| `chalk.py` | the map of broken chalk, for the loose stones |
 | `rubble.py` | broken chalk, field stones, the stones and the froth of the brook, roots and heather, and where each of them lies |
 | `turf.py` | short turf blade by blade beside the road, the tufts at its edge, and water cress |
 | `charts.py` | measures how far a map is drawn out on a piece |
@@ -83,11 +83,17 @@ It gives back not only the height but also what made it so (`bare`, `rut`, `wet`
 
 ## Rock, turf and running water
 
-A steep face takes no map from above. The ground is unrolled from the middle of the road to both sides (`Land.unrolled`), so a metre of the map is a metre along the bank. Every stone and every side of a piece of rock has a chart of its own. `charts.check` measures it at the end of each build: at most 1.5 to 1, or shorter than 5 cm. Soil and turf are drawn 2.3 times finer near the road than in the village, since the blades in that map are up to 9 mm wide at its own size.
+A steep face takes no map from above. The ground is unrolled from the middle of the road to both sides (`Land.unrolled`), so a metre of the map is a metre along the bank. Every stone and every side of a piece of rock has a chart of its own. Where a triangle of the ground is still too steep for its map, `charts.turned` gives it one from its own side. `charts.check` measures it at the end of each build: at most 1.5 to 1, or shorter than 5 cm. Soil and turf are drawn 2.3 times finer near the road than in the village, since the blades in that map are up to 9 mm wide at its own size.
 
-The open rock is not made of copies. `cliff.Face` reads the ground behind it and lays beds in front of it at heights in the world, so two faces are never alike. `path.FACES` says from where to where, how high, and how wide the rubble is. Its map `open-chalk` goes to the village with lane A as a chart of the annex.
+The sides of the cutting have grown over. `path.scars` puts small bare places into them, 9 to 17 m from each other, where `Land.carve` finds a side at least 0.3 m high; `Land.sod` gives each the same ragged step as any other edge of the turf. Where a side is steep, `turf.lie` sets longer tussocks. The map `open-chalk` of the loose stones goes to the village with lane A as a chart of the annex.
 
-Running water has its chart along the stream, in units of 2.14 m, and its corners hold the speed in metres a second where other pieces have their roughness. `pondNormal` in [visibility.glsl](../../shaders/visibility.glsl) lets the ripples travel with it. Where that value is nought the water is a pond and goes the old way.
+Running water has its chart along the stream, in units of 2.14 m, and its corners hold the speed where other pieces have their roughness, 1 for 2.5 m a second. `flowSlopes` in [visibility.glsl](../../shaders/visibility.glsl) lets short waves ride with it, in two copies that start again in turn every 0.7 s, so that the difference in speed between middle and bank does not draw them out into streaks. Over a shallow bed other waves stand still. Where that value is nought the water is a pond and goes the old way.
+
+On each side `water.shores` looks for the bank, so that the sheet ends within it. Its rim goes down into the ground, and its ends lie below the water of the spring and of the river. The lit point of round ground is not raised where running water stands over it (`runs` in the shaders), else the shallow shore would have a black edge.
+
+`test_brook.py` checks the brook along its whole length: no bank steeper than about 45 degrees, no map drawn into stripes, no stone that hangs over the ground, no rim of the water in sight. Loose stones lie only where the ground is flatter than 25 degrees, and `rubble.sunk` lowers each piece until none of its stones hangs over a hollow.
+
+Within 12 m of the road the sheet of the brook is fine enough to have waves of its own. `water.breaking` looks for the stones that stand out of the water, and `water.wakes` puts a small bow wave before each and two lines behind it that open like a V.
 
 ## How the trees stand
 
@@ -140,7 +146,7 @@ These are the numbers of the first line of the road, of the morning of 25 Decemb
 | Whole picture | 35.0 | 23.4 | 34.1 | 31.5 | 30.8 | 25.3 | 26.9 | 33.3 |
 | Tracing alone | 19.2 | 7.7 | 18.0 | 15.6 | 14.9 | 9.2 | 11.0 | 17.5 |
 
-That is more than the 22 ms that were the aim. From the village the lane costs the same (35.9 ms at station 62), so it is not the size of the scene but the leaves close to him. Without ferns and brambles, without grass, or without the trees farther than 75 m from the road it became at most 1.5 ms faster. The textures, corners and trees of the way take about 2 GB on the card.
+That is more than the 22 ms that were the aim. From the village the lane costs the same (35.9 ms at station 62), so it is not the size of the scene but the leaves close to him, between which light goes from one to the next. Leaving out ferns and brambles, or grass, or the trees farther than 75 m from the road won at most 1.5 ms each. The third and fourth ray of each path cost about 10 ms there. The textures, corners and trees of the way take about 2 GB on the card.
 
 ## What carries him over the bridge
 
@@ -148,4 +154,4 @@ The game asks the parts called `Ground |` how high his feet are. The boards are 
 
 ## Where the wood is not dark
 
-The game does not open the eyes in a wood by day. So the light has to come from gaps in the crowns, which are there by the road for a reason of 1285, and from pale leaves on the ground. `Land.light` says where the gaps are. Trees, bushes, grass and litter all ask it.
+By day the eyes open by at most 0.8 stops in a wood or a narrow street ([eyes.rs](../../src/viewer/living/hours/eyes.rs)). So most of the light has to come from gaps in the crowns, which are there by the road for a reason of 1285, and from pale leaves on the ground. `Land.light` says where the gaps are. Trees, bushes, grass and litter all ask it.

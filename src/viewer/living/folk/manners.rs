@@ -136,7 +136,7 @@ impl Village {
         let (stuck, left) = (course.stuck(), course.left());
         let ahead: Vec<Vec2> = (0..=12).map(|k| course.ahead(0.25 * k as f32)).collect();
         // Another way has been found.
-        let place = self.all[i].aim();
+        let place = self.by_way_of(i, self.all[i].aim(), at);
         if let Some((_, way)) = self.all[i].way.take_if(|(to, _)| *to == place) {
             if way.length() < left + DETOUR && way.at(0.).distance(at) < START {
                 let round = self.all[i].round.context("he has a place")?;

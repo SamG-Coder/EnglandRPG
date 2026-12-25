@@ -117,7 +117,7 @@ impl Pace {
 fn combat_he_lays_down_his_sword_and_shows_his_hands() {
     let mut wrong = vec![];
     for statures in [[0.015, -0.035], [-0.09, 0.105], [0.105, -0.09]] {
-        for make in Make::one_handed() {
+        for make in Make::all() {
             let mut it = Meeting::new(&statures, [Some(make), Some(Default::default())]);
             it.duel.skill(0.);
             it.duel.rouse();

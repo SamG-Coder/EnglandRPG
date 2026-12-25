@@ -5,6 +5,7 @@ mod bid;
 mod hand;
 mod inertia;
 mod muscle;
+mod second;
 use super::sword::Make;
 use crate::people::sword::{ArmCommand, Base, Lay, Links, MAX, MIN, RATE};
 pub(super) use bid::{Bid, Held};
@@ -12,6 +13,7 @@ use glam::Vec3;
 pub(super) use hand::Hand;
 use inertia::{Mass, Twist};
 use muscle::Muscles;
+pub(super) use second::Second;
 
 type Angles = [f32; 7];
 type Matrix = [Angles; 7];
@@ -36,6 +38,8 @@ pub(super) struct Drive<'a> {
     pub strength: Angles,
     /// A blow to the arm that it has yet to feel.
     pub blow: Option<Blow>,
+    /// What is left in the other arm, where that one holds the sword too.
+    pub second: f32,
 }
 
 /// Newton seconds handed to the arm at one place.
@@ -111,6 +115,8 @@ pub(super) struct JointLoad {
     mass: Mass,
     inverse: Matrix,
     pub links: Links,
+    /// The force that the other hand gives the sword here.
+    pub given: Vec3,
 }
 
 impl JointLoad {
@@ -245,7 +251,7 @@ impl Arm {
         end: Base,
         goal: Angles,
         strength: Angles,
-        held: Option<&Make>,
+        held: Option<(&Make, Option<Second>)>,
         h: f32,
     ) -> JointLoad {
         let base = self.mount(command);
@@ -282,10 +288,18 @@ impl Arm {
         }
         self.desired = goal;
         let mut request = m.effort(desired_acc);
-        if let Some(make) = held {
+        let mut given = Vec3::ZERO;
+        if let Some((make, second)) = held {
             let load = inertia::expected_load(make, &links, acc, spin, desired_acc);
-            for i in 0..7 {
-                request[i] += load[i];
+            for (i, request) in request.iter_mut().enumerate() {
+                *request += load.at(&links, i);
+            }
+            if let Some(second) = second {
+                let speed = self.twist.linear + second.speed(&links, self.velocity);
+                given = second.couple(&links, load.about_the_hand(&links), speed);
+                for (i, request) in request.iter_mut().enumerate() {
+                    *request -= second.at(&links, i, given);
+                }
             }
         }
         for i in 0..7 {
@@ -319,6 +333,7 @@ impl Arm {
             room: std::array::from_fn(|i| self.room(i, command.drive, h)),
             mass: m,
             inverse: inv,
+            given,
         }
     }
 

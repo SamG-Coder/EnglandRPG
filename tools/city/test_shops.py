@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+import ground
 import shops
 import wares
 from test_rooms import turned_away
@@ -102,6 +103,19 @@ class Rooms(unittest.TestCase):
             a, b = (shop(trade, seed)[0].patches for seed in (3, 4))
             where = lambda p: sorted((k, *np.round(q[:3], 1)) for k, rows in p.items() for q in rows)
             self.assertNotEqual(where(a), where(b))
+
+
+class Feet(unittest.TestCase):
+    def test_a_solid_house_opens_only_round_the_one_who_sells(self):
+        boxes, spots = np.array([[0., 0., 9., 1.], [0., 1., 9., 3.], [20., 0., 21., 1.]]), [[4., 1.1], [8.9, 2.]]
+        new = ground.opened(boxes, spots)
+        q = np.random.default_rng(1).uniform([-1., -1.], [22., 4.], (20000, 2))
+
+        def solid(boxes):
+            return ((q[:, None] > boxes[:, :2]) & (q[:, None] < boxes[:, 2:])).all(2).sum(1)
+        free = (np.abs(q[:, None]-np.array(spots)).max(2) < .25).any(1)
+        self.assertTrue((solid(new) == np.where(free, 0, solid(boxes))).all())
+        self.assertEqual(ground.opened(boxes, []).tolist(), boxes.tolist())
 
 
 class Trades(unittest.TestCase):

@@ -8,6 +8,7 @@ mod armour;
 mod bench;
 pub(crate) use bench::{Stand, Whereabouts};
 mod blood;
+mod both;
 mod burden;
 pub(crate) use burden::Burden;
 mod captive;
@@ -160,6 +161,8 @@ struct Fighter {
     swings: u32,
     /// He goes without a sword, and may have something else in his hands.
     bare: bool,
+    /// He has only the right one free.
+    one_hand: bool,
     hold: Option<Hold>,
     fists: fists::Fists,
     /// The sword that he wears, where he can put one away. What carries it
@@ -208,6 +211,8 @@ struct Intent {
     /// Nothing once he is down.
     command: Option<ArmCommand>,
     strength: [f32; 7],
+    /// What the other hand can do for the sword.
+    second: f32,
     /// How the walk alone has him, while his arm goes over to the sword, and
     /// how far it may have gone.
     walking: Option<([Rigid; JOINTS], f32)>,
@@ -267,6 +272,7 @@ impl Fighter {
             slid: None,
             swings: 0,
             bare: false,
+            one_hand: false,
             hold: None,
             fists: Default::default(),
             gird: None,
@@ -304,6 +310,7 @@ impl Fighter {
         self.parries = 0;
         self.swings = 0;
         self.bare = false;
+        self.one_hand = false;
         self.hold = None;
         self.fists = Default::default();
         self.gird = None;
@@ -428,6 +435,7 @@ impl Fighter {
         let able = self.able() * knack;
         let make = self.sword.make;
         let rested = self.stroke.fatigue;
+        let second = self.joins();
         let mut sample = self.stroke.advance(dt, able, make, self.reached);
         let spent = self.burden.tire(rested, self.stroke.fatigue);
         self.stroke.fatigue = spent - SPARES * self.trained.sword * (spent - rested).max(0.);
@@ -489,7 +497,7 @@ impl Fighter {
             walking = gird
                 .filter(|g| g.share().min(settled) < 1.)
                 .map(|_| (frame.joints, settled));
-            let mut pose = gird.map_or(sample.pose, |gird| gird.pose(sample.pose));
+            let mut pose = gird.map_or(sample.pose, |gird| gird.pose(sample.pose, self.sword.make));
             pose = self.plea.map_or(pose, |plea| plea.pose(pose));
             self.response
                 .react(&mut pose, frame.facing.unwrap_or(Quat::IDENTITY));
@@ -503,6 +511,7 @@ impl Fighter {
             let held = arm::Held {
                 make: self.sword.make,
                 firm: if self.sword.held() { hold } else { 1. },
+                second: second * strength,
             };
             let left = self.response.arm().map(|s| s * strength);
             let haste = self.stroke.haste();
@@ -521,6 +530,7 @@ impl Fighter {
                 } else {
                     0.
                 },
+                ..self.reached
             };
             self.muscles.mount(&command);
             self.walk
@@ -536,6 +546,7 @@ impl Fighter {
             sample,
             command,
             strength: self.response.arm().map(|s| s * strength),
+            second: second * strength,
             walking,
             takes,
             palms: self.palms(settled),

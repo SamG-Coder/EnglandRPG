@@ -401,6 +401,7 @@ fn drive<'a>(intent: &'a Intent, arm: &'a mut super::arm::Arm) -> Option<Drive<'
         arm,
         strength: intent.strength,
         blow: None,
+        second: intent.second,
     })
 }
 

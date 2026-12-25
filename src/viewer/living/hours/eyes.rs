@@ -1,7 +1,7 @@
 //! Eyes that get used to what they see. The card says how bright the last
 //! picture was, and in houses they open until it looks as it should. In the
-//! open they do so for the shade at dawn and dusk, and by night for what a
-//! fire lights. The night itself keeps the look it has without a fire, and is
+//! open they do so for the shade, mostly at dawn and dusk, and by night for
+//! what a fire lights. The night itself keeps the look it has without a fire, and is
 //! a little darker to eyes that live by one.
 use super::light::Light;
 use crate::renderer::Seen;
@@ -42,6 +42,10 @@ const DIM: f32 = 2.5;
 /// at that hour: so much of white in the light of the old day. C
 const SHADE: f32 = 1.8;
 const LAND: f32 = 0.15;
+/// By day they open by up to so many stops in the shade, as in a narrow
+/// street or a wood, until it looks as bright as a room does. Land under the
+/// open sky is brighter than that and keeps its light. C
+const NARROW: f32 = 0.8;
 /// Whoever is on a page looks at least so bright. They open further for him
 /// than for the place around him, though by no more stops than this. C
 const CLEAR: f32 = 0.27;
@@ -188,12 +192,25 @@ impl Eyes {
         (further + DIM * self.fire * light.dark).clamp(0., light.lift)
     }
 
+    /// By how many stops they would open for the shade at most, and how
+    /// bright it has to look for them not to.
+    fn in_shade(light: &Light) -> [f32; 2] {
+        let day = (1. - light.dark - light.dusk).max(0.);
+        let dusk = light.dusk / (light.dusk + day).max(1e-6);
+        let land = shown(LAND * light.seen);
+        [
+            SHADE * light.dusk + NARROW * day,
+            BRIGHT + (land - BRIGHT) * dusk,
+        ]
+    }
+
     /// What they would become here in time: how far open, by how much of that
     /// for the shade, how far used to a fire, and how red that is.
     fn goal(&self, seen: &Seen, at: &Place) -> [f32; 4] {
         let light = &at.light;
-        let shade = enough(0., SHADE * light.dusk, |more| {
-            self.looks(seen, light.open + more, 0., 1.) < shown(LAND * light.seen)
+        let [most, usual] = Self::in_shade(light);
+        let shade = enough(0., most, |more| {
+            self.looks(seen, light.open + more, 0., 1.) < usual
         });
         let around = |open| self.looks(seen, open, self.holds(open, shade, light), 1. - light.dark);
         let low = enough(light.open.min(0.), WIDEST, |open| {
@@ -430,7 +447,7 @@ pub(super) mod tests {
                     let night = eyes.open.unwrap() - eyes.shade - eyes.held;
                     assert!((night - light.open).abs() < 1e-3, "{day} {hour} {eyes:?}");
                     assert!(
-                        eyes.shade <= SHADE * light.dusk + 1e-3,
+                        eyes.shade <= Eyes::in_shade(&light)[0] + 1e-3,
                         "{day} {hour} {eyes:?}"
                     );
                 }
@@ -470,24 +487,23 @@ pub(super) mod tests {
 
     #[test]
     fn at_dawn_and_dusk_they_open_for_the_shade_and_not_for_the_open_land() {
-        for (hour, most) in [(6.2, 1.5), (17.8, 1.5), (12., 0.), (0., 0.)] {
+        for (hour, most) in [(6.2, 1.5), (17.8, 1.5), (12., NARROW), (0., 0.)] {
             let light = on(14, hour);
-            assert!(
-                (most..=SHADE).contains(&(SHADE * light.dusk)),
-                "{hour} {light:?}"
-            );
-            let usual = (LAND * light.seen).log2() - light.open;
+            let [further, bright] = Eyes::in_shade(&light);
+            assert!((most..=SHADE).contains(&further), "{hour} {light:?}");
+            // Light that looks so bright on the screen.
+            let usual = enough(-12., 2., |stops| shown(stops.exp2()) < bright) - light.open;
             let shade = |less: f32| used(&[(1., usual - less, false)], &outside(light)).shade;
             assert_eq!(shade(-0.1), 0.);
             if most > 0. {
-                assert!((shade(1.) - 1.).abs() < 0.05, "{hour} {}", shade(1.));
+                assert!((shade(0.5) - 0.5).abs() < 0.05, "{hour} {}", shade(0.5));
             }
-            assert!(
-                (shade(4.) - SHADE * light.dusk).abs() < 0.05,
-                "{hour} {}",
-                shade(4.)
-            );
+            assert!((shade(4.) - further).abs() < 0.05, "{hour} {}", shade(4.));
         }
+        // The village under the sun looks brighter than that, and the shade of
+        // a street in York looks darker.
+        let [_, bright] = Eyes::in_shade(&on(5, 12.));
+        assert!((0.25..0.34).contains(&bright), "{bright}");
     }
 
     #[test]
