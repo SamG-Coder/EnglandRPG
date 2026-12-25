@@ -20,6 +20,7 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tresses
 from cape import shares
 
 # How many faces he has in each form, and of the hair on his head so many
@@ -316,6 +317,8 @@ def locks(v, grown, rng, strands, pieces):
     first, begins, ends, who = grown
     if not len(who):
         return None
+    if tresses.long(v, grown):
+        return tresses.plaited(v, grown, rng, pieces > 3)
     # Brows are few hairs, and gaps show in them from close by.
     brow = pieces > 3 and len(who) < 2500
     pieces = min(pieces, 3) if brow else pieces

@@ -102,6 +102,8 @@ pub(super) fn side(leg: usize) -> f32 {
     if leg == 0 { -1. } else { 1. }
 }
 
+/// So much taller or shorter than the first resident, 1.73 m, a person may be.
+const STATURE: f32 = 0.20;
 const SWING: f32 = 0.436;
 const PUSH: f32 = 0.128;
 const LAND: f32 = 0.108;
@@ -138,7 +140,7 @@ impl Walk {
     pub fn validate(&self) -> Result<()> {
         ensure!(
             self.stature.is_finite()
-                && self.stature.abs() <= 0.18
+                && self.stature.abs() <= STATURE
                 && (0.0..=0.21).contains(&self.spread)
                 && self.inset.iter().all(|k| (0.0..=0.05).contains(k))
                 && (-0.05..=0.).contains(&self.sole_z)
