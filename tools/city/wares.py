@@ -485,16 +485,20 @@ def boots(rng, tone=(.075, .046, .028), high=.25):
     for s in (-1., 1.):
         one = Mesh()
         foot = np.array([[0., .058, .034], [0., .050, .034], [0., .02, .036], [0., -.05, .036], [0., -.11, .034], [0., -.155, .028], [0., -.180, .023], [0., -.192, .020]])
-        tube(one, foot, [.010, .025, .036, .040, .046, .039, .024, .008], hide, 'hide', 14, .62, squash=[.9, .9, 1., .95, .72, .60, .62, .6], rng=rng)
+        tube(one, foot, [.010, .025, .036, .040, .046, .039, .024, .008], hide, 'plain', 14, .52, squash=[.9, .9, 1., .95, .72, .60, .62, .6], rng=rng)
         # a turned shoe has one thin sole, sewn on from within
         sole = foot[1:]*[1., 1.02, 0.]+[0., 0., .006]
-        tube(one, sole, [.018, .034, .036, .047, .042, .027, .006], hide*.55, 'hide', 12, .7, squash=[.32, .17, .16, .13, .14, .22, .9])
+        tube(one, sole, [.018, .034, .036, .047, .042, .027, .006], hide*.55, 'plain', 12, .7, squash=[.32, .17, .16, .13, .14, .22, .9])
         slump = rng.uniform(-.05, .05, 2)
         t = np.linspace(0., 1., 8)
         shaft = np.stack([slump[0]*t**2, .018+.012*t+slump[1]*t**2, .045+(high-.045)*t], 1)
-        tube(one, shaft, .043+.014*t+.004*np.sin(9.*t+rng.uniform(0., 6.)), hide*1.05, 'hide', 14, .62, caps=False, rng=rng)
-        tube(one, shaft[2:], (.043+.014*t[2:])*.88, hide*.25, 'hide', 14, .9, caps=False)
+        tube(one, shaft, .043+.014*t+.004*np.sin(9.*t+rng.uniform(0., 6.)), hide*1.05, 'plain', 14, .52, caps=False, rng=rng)
+        tube(one, shaft[2:], (.043+.014*t[2:])*.88, hide*.25, 'plain', 14, .9, caps=False)
         kit.turned(one, [shaft[-1, 0], shaft[-1, 1], shaft[-1, 2]-.05], [(.05, 0.), (0., 0.)], [.01, .007, .005], 'plain', 12)
+        # smooth leather, darker where it creased and scuffed pale at the toes
+        v, _ = one.arrays()
+        q = v[:, :3]+rng.uniform(0., 9., 3)
+        v[:, 6:9] *= np.exp(.55*(noise(q*[1., 1., 2.], .045, 71)-.5)+.35*(noise(q*[.4, 1., 3.], .016, 72)-.5)+.22*np.clip((-.13-v[:, 1])/.05, 0., 1.))[:, None]
         turn = rng.normal(0., .22)
         mesh.join(one.placed([s*.088+rng.normal(0., .015), rng.normal(0., .03), 0.], [np.cos(turn), np.sin(turn)]))
     return mesh

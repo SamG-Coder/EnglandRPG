@@ -284,7 +284,7 @@ class City:
         self.roofed(h.tiles, o, d, h.look)
         self.part('Inn', mesh)
         self.smokes.append([*there(h.smoke), 1.])
-        self.fires.append([*there(h.fire), high+.095, .42])
+        self.fires.append([*there(h.fire), high+.095, .28])
         for name, base, p, yaw in h.lent:
             self.lend(name, base, [*there(p), high], turn+yaw)
         for s in h.seats:

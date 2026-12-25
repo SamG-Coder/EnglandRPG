@@ -20,6 +20,7 @@ from kit import OAK, UP
 FLOOR = .10                      # of a house, see House.plinth
 SILL = .22                       # what Face counts its heights from
 BENCH = .86
+HANGS = .027                     # from the plaster, just before the posts
 APART, SIGHT = 16., 36.          # metres within which no trade, or seldom, comes twice
 
 DYES = wares.DYES
@@ -67,7 +68,7 @@ STOCK = {
     'drape': (6, .30, .08, dyed(stock.drape)),
     'measuring': (3, .62, .21, lambda rng, k: stock.measuring(rng, DYES[(1, 3, 6)[k]])),
     'cloak': (5, .24, .10, lambda rng, k: stock.gown(rng, DYES[k % len(DYES)], k % 2 == 0)),
-    'coat': (4, .55, .14, lambda rng, k: stock.cote(rng, DYES[(5, 1, 3, 6)[k]], 1 if k == 2 else 2)),
+    'coat': (4, .35, .14, lambda rng, k: stock.cote(rng, DYES[(5, 1, 3, 6)[k]], 1 if k == 2 else 2)),
     'sewing': (3, .47, .20, lambda rng, k: stock.sewing(rng, DYES[(3, 1, 0)[k]])),
     'bits': (2, .48, .14, plain(stock.bits)),
     'spurs': (2, .45, .14, plain(stock.spurs)),
@@ -216,18 +217,18 @@ class Shop:
         half = STOCK[name][1]
         for z in rows:
             z = FLOOR+z+self.rng.uniform(-.03, .03)
-            self.put(name, x, self.deep-.012, z)
+            self.put(name, x, self.deep-HANGS, z)
             self.row(names, x-half+.03, x+half-.02, self.deep-.29, z, .27, gone=gone, back=True)
 
     def wall(self, name, x, z):
-        self.put(name, x, self.deep-.012, FLOOR+z)
+        self.put(name, x, self.deep-HANGS, FLOOR+z)
 
     def beside(self, name, z, side=None, y=None):
         """Something on a side wall. The side is given back."""
         rng, half = self.rng, STOCK[name][1]
         side = side or (-1. if rng.random() < .5 else 1.)
         y = y if y is not None else rng.uniform(min(.55+half, self.deep-half-.1), self.deep-half-.08)
-        self.put(name, self.left+.012 if side < 0. else self.right-.012, y, FLOOR+z, -side*.5*np.pi)
+        self.put(name, self.left+HANGS if side < 0. else self.right-HANGS, y, FLOOR+z, -side*.5*np.pi)
         return side
 
     def bench(self, work, stool=.5):
@@ -303,20 +304,22 @@ class Shop:
         oak = lambda k: h.oak(k)*.9
         n = max(2, int(round((b-a)/1.15))+1)
         x = np.linspace(a+.05, b-.05, n)+np.append(np.append(0., rng.normal(0., .05, n-2)), 0.)
-        rows = [[q, deep-.02, .5*(FLOOR+self.top)] for q in x]+[[q, cut, .5*(FLOOR+self.top)] for q in (a, b)]
+        # hardly thicker than the plaster, so that nothing hung on them is cut
+        rows = [[q, deep+.012, .5*(FLOOR+self.top)] for q in x]+[[q, cut, .5*(FLOOR+self.top)] for q in (a-.008, b+.008)]
         half = [[.055, .035, .5*high]]*n+[[.030, .055, .5*high]]*2
         kit.boxes(m, rows, half, oak(n+2), rng, bevel=.006, kind='timber', lay=2)
         z = FLOOR+rng.uniform(.88, 1.02)
-        kit.boxes(m, [[.5*(a+b), deep-.012, z]], [[.5*(b-a), .030, .045]], oak(1), rng, bevel=.005, kind='timber', lay=0)
+        kit.boxes(m, [[.5*(a+b), deep+.026, z]], [[.5*(b-a), .030, .045]], oak(1), rng, bevel=.005, kind='timber', lay=0)
         k = max(2, int(round((b-a)/.62)))
         x = a+(b-a)*(np.arange(k)+.5)/k
         kit.boxes(m, [[q, .5*deep, self.top-.05] for q in x], [[.050, .5*deep, .060]]*k, oak(k), rng, bevel=.007, kind='timber', lay=1)
         # Over the opening, where nobody sees it from the street, hangs what
         # gives the daylight that the eye would find in there.
         size = float(np.floor((b-a-.16)/.2)*.2)
-        name = f'Shop daylight {size:.1f}'
+        tall = float(np.floor((self.top-SILL-self.p['hi']-.06)/.06)*.06)
+        name = f'Shop daylight {size:.1f} {max(tall, 0.):.2f}'
         self.city.roles[name] = 'daylit'
-        self.city.prototype(name, lambda: daylight(size)).append(
+        self.city.prototype(name, lambda: daylight(size, tall)).append(
             [*(np.append(self.turn@(np.array([.5*(a+b), .15])+np.array(h.tilt)*(self.top-.2)), self.top-.004)+self.origin), self.yaw, 1., 0., 0.])
         # what shines by its fire after dark is the back wall. See house.lamplight
         tall_, wide = .5*high, .5*(b-a)
@@ -335,12 +338,13 @@ class Shop:
         mesh.join(self.mesh.placed(self.origin, self.turn[:, 0]))
 
 
-def daylight(wide, deep=.85, high=.40):
+def daylight(wide, high, deep=.85):
     """A sheet under the ceiling and one behind the lintel, that shine inwards."""
     mesh = kit.Mesh()
     w, tone = .5*wide, [.6, .57, .5]
     kit.flat(mesh, [[-w, 0., 0.], [-w, deep, 0.], [w, deep, 0.], [w, 0., 0.]], tone, 'plain')
-    kit.flat(mesh, [[w, 0., -high], [-w, 0., -high], [-w, 0., 0.], [w, 0., 0.]], tone, 'plain')
+    if high > .05:
+        kit.flat(mesh, [[w, 0., -high], [-w, 0., -high], [-w, 0., 0.], [w, 0., 0.]], tone, 'plain')
     return mesh
 
 
@@ -427,7 +431,7 @@ def draper(s):
 def piles(s, x, long):
     """Whole cloths on deep shelves, in piles."""
     for z in (.98, 1.40):
-        s.put('long shelf' if long else 'shelf', x, s.deep-.012, FLOOR+z)
+        s.put('long shelf' if long else 'shelf', x, s.deep-HANGS, FLOOR+z)
         for q in np.arange(-.50, .51, .335):
             top = FLOOR+z
             for _ in range(int(s.rng.integers(1, 4))):
@@ -436,9 +440,9 @@ def piles(s, x, long):
 
 
 def tailor(s):
-    s.counter(['folded cloth'], .5)
-    spread(s, (1.12, lambda x: s.wall('coat', x, 2.02)), (.5, lambda x: s.wall('cloak', x, 1.86)), (.5, lambda x: s.wall('cloak', x, 1.92)),
-           (1.0, lambda x: s.shelves(['folded cloth'], x, (1.15, ), gone=.2)), (1.12, lambda x: s.wall('coat', x, 1.94)))
+    s.counter(['folded cloth', 'bolt'], .3)
+    spread(s, (.76, lambda x: s.wall('coat', x, 2.02)), (.5, lambda x: s.wall('cloak', x, 1.86)), (.5, lambda x: s.wall('cloak', x, 1.92)),
+           (1.0, lambda x: s.shelves(['folded cloth'], x, (1.15, ), gone=.2)), (.76, lambda x: s.wall('coat', x, 1.94)))
     s.bench('sewing', .8)
     s.put('cuttings of cloth', .5*(s.left+s.right), .8, FLOOR+.001, s.rng.uniform(0., 6.28), min(1., (s.right-s.left)/1.7))
     s.beside('cloak', 1.85)

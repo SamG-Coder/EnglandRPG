@@ -390,8 +390,8 @@ def meat(mesh, rng):
 def flesh(mesh, q, normal, mark, red, fat, rng, uv, closed=False):
     """A skin of meat over a grid of points. mark is one where it is red."""
     n, m = mark.shape
-    mark = np.clip(mark+rng.normal(0., .05, mark.shape), 0., 1.)[..., None]
-    tone = (red*mark+fat*(1.-mark))*np.exp(rng.normal(0., .06, (n, m)))[..., None]
+    mark = np.clip(mark+rng.normal(0., .02, mark.shape), 0., 1.)[..., None]
+    tone = (red*mark+fat*(1.-mark))*np.exp(rng.normal(0., .02, (n, m)))[..., None]
     i, j = np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij')
     w = (i*m+j).ravel()
     mesh.add(q, normal, uv, tone, 'plain',
@@ -476,7 +476,7 @@ def joint(mesh, at, r, rng, red, fat):
     shift = rng.uniform(0., 9., 3)
     grain = .6*noise(look+shift, .030, 94).reshape(q.shape[:2])+.4*noise(look+shift, .012, 95).reshape(q.shape[:2])
     mark = np.repeat(np.array([.42, .34, .30, .28, .22, .15, .95, 1., 1., 1.])[:, None], m, 1)
-    mark = np.where(mark > .8, 1.-.75*smooth((grain-.60)/.08), mark*(.55+.9*grain))
+    mark = np.where(mark > .8, 1.-.75*smooth((grain-.60)/.08), mark*2.4*smooth((grain-.30)/.40))
     flesh(mesh, q, normal, mark, red, fat, rng, np.stack([a*r+0.*out, up], -1))
     bone = at+np.array([.25*r*np.cos(turn[0]), .2*r*np.sin(turn[0]), .755*r])
     kit.turned(mesh, bone, [(.19*r, 0.), (.17*r, .05*r), (.10*r, .055*r), (0., .045*r)], [.58, .51, .40], 'plain', 12,

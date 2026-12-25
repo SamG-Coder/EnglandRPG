@@ -425,12 +425,12 @@ def gown(rng, dye, hood=False):
 
 
 def cote(rng, dye, sleeves=2):
-    """A coat on a pole through its sleeves, hung by a cord from the origin.
+    """A coat on a short pole in its shoulders, hung by a cord from the origin.
     With one sleeve the other has still to be sewn in."""
     mesh = Mesh()
     tone = kit.paint(dye, rng, 1, .08, .02)[0]
     top, long = -.20, rng.uniform(.88, 1.04)
-    leg(mesh, [-.54, -.10, top], [.54, -.10, top], .011, made.WOODS['ash'], rng, swell=.05, tip=1.)
+    leg(mesh, [-.215, -.10, top], [.215, -.10, top], .011, made.WOODS['ash'], rng, swell=.05, tip=1.)
     kit.rods(mesh, [[-.12, -.10, top], [.12, -.10, top]], [[0., -.06, 0.], [0., -.06, 0.]], .0022, [.36, .29, .18], 'cord', 5)
     a, t = np.meshgrid(np.linspace(0., 2*np.pi, 57), np.linspace(0., 1., 27), indexing='ij')
     w = rng.uniform(0., 6., 4)
@@ -443,9 +443,12 @@ def cote(rng, dye, sleeves=2):
     shade = wares.aged(a.shape, tone, rng, amount=.12)*(1.+.25*fold)[..., None]
     wares.cloth(mesh, np.stack([x, y, z], -1), shade, 'wool', .003, back=2)
     for s in (-1., 1.)[:sleeves]:
-        k = np.linspace(0., 1., 11)
-        arm = np.stack([s*(.17+.33*k), np.full(11, -.10), top-.020-.075*k+.01*np.sin(7.*k+w[0])], 1)
-        tube(mesh, arm, np.interp(k, [0., .5, 1.], [.082, .062, .050])*(1.+.05*np.sin(23.*k+w[1])), tone*.97, 'wool', 16, .95, squash=1.25, caps=False, rng=rng)
+        k = np.linspace(0., 1., 15)
+        at = [0., .10, .22, .40, .60, .80, 1.]
+        out = np.interp(k, at, [.110, .182, .228, .254, .266, .268, .258])+.007*np.sin(9.*k+w[0]+s)
+        arm = np.stack([s*out, -.10-.02*k+.012*np.sin(5.*k+w[1]+s), top+np.interp(k, at, [-.022, -.050, -.115, -.225, -.350, -.475, -.60])], 1)
+        wide = np.interp(k, at, [.036, .058, .062, .057, .050, .044, .039])*(1.+.05*np.sin(23.*k+w[1]))
+        tube(mesh, arm, wide, tone*.97, 'wool', 16, .95, squash=1.12, caps=False, rng=rng)
     return wares.righted(mesh)
 
 

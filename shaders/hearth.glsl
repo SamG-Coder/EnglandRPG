@@ -21,7 +21,8 @@ vec3 lamplight(vec3 pos,uint kind,uint object) {
     if(kind==6u) {
         vec3 sky=vec3(0.);
         for(int i=0;i<3;i++)sky+=daylight(vec3(.6*cos(2.1*float(i)),.6*sin(2.1*float(i)),.8));
-        return sky/3.*vec3(1.,.95,.86)*.55;
+        // walls and street take the blue out of it before it is in there
+        return dot(sky,vec3(.2126,.7152,.0722))/3.*vec3(1.05,.99,.90)*1.4;
     }
     if(!byHour())return vec3(0.);
     vec3 at=objects[object].current[3].xyz;
