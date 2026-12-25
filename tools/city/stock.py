@@ -163,7 +163,11 @@ def shank(rng, size=1.):
     mesh, one = Mesh(), Mesh()
     long, r = size*rng.uniform(.30, .38), size**.8*rng.uniform(.066, .080)
     line = np.array([(0., .010), (.55, 0.), (.90, .03), (1., .16), (.96, .34), (.70, .55), (.44, .72), (.30, .84), (.22, .90), (.20, .985), (.12, 1.), (0., 1.)])
-    kit.turned(one, [0., 0., 0.], line*[r, long], RED, 'plain', 18, .5, rng.uniform(0., 6.), soft=True, wobble=.07)
+    # more rings than corners, so that no edge shows in the skin
+    t = np.linspace(0., len(line)-1., 27)
+    line = np.stack([np.interp(t, np.arange(len(line)), line[:, k]) for k in (0, 1)], 1)
+    line[2:-3] = .25*line[1:-4]+.5*line[2:-3]+.25*line[3:-2]
+    kit.turned(one, [0., 0., 0.], line*[r, long], RED, 'plain', 24, .5, rng.uniform(0., 6.), soft=True, wobble=.07)
     v, _ = one.arrays()
     # lean where it is cut, then fat with the red shining through it, then bone
     high, shift = v[:, 2]/long, rng.uniform(0., 9., 3)

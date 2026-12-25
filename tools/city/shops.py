@@ -193,15 +193,17 @@ class Shop:
     def row(self, names, x0, x1, y, z, depth, slope=0., gone=.12, back=False, loose=.12):
         """Fill a board from x0 to x1 with goods, kind by kind, row behind row.
         Here and there one has been sold. The number there is given back."""
-        rng, x, name, left, there = self.rng, x0, None, 0, 0
+        rng, x, name, left, there, used = self.rng, x0, None, 0, 0, {}
         while True:
             if left <= 0 or x+2.*STOCK[name][1] > x1:
-                # another kind than the last, if there is one for which there is room
+                # the kinds of which there is least so far, and not the last one again
                 fit = [n for n in names if x+2.*STOCK[n][1] <= x1]
                 fit = [n for n in fit if n != name] or fit
+                fit = [n for n in fit if used.get(n, 0) <= min(used.get(m, 0) for m in fit)]
                 if not fit:
                     return there
                 name = fit[int(rng.integers(len(fit)))]
+                used[name] = used.get(name, 0)+1
                 two = 4.*STOCK[name][2] <= depth+.03
                 left = int(rng.integers(1, 2 if two else 3) if name in MIXED else rng.integers(2, 6))
             _, half, deep, _ = STOCK[name]
