@@ -13,10 +13,9 @@ OAK = np.array([.150, .118, .086])
 TAR = np.array([.040, .034, .028])
 
 
-def wall(rng, a, b, level, bed, thick=.75, oak=True):
+def wall(rng, a, b, level, bed, thick=.75):
     """A quay from a to b with the water on its right. level is the
-    ground behind it from end to end, bed how deep it goes. Without oak it has
-    neither fenders nor posts."""
+    ground behind it from end to end, bed how deep it goes."""
     m = kit.Mesh()
     a, b = np.asarray(a, float), np.asarray(b, float)
     long = float(np.linalg.norm(b-a))
@@ -40,8 +39,6 @@ def wall(rng, a, b, level, bed, thick=.75, oak=True):
         kit.boxes(m, [[*(a+d*(s+.5*w)+out*(.5*thick+.03)), z+.03]], [[.5*w-.006, .5*thick+.05, .10]],
                   stone.quarried(stone.LIME*.82, rng, 1), rng, np.stack([np.append(d, 0.), np.append(-out, 0.), UP], 1), .02, 'flagstone')
         s += w
-    if not oak:
-        return m
     # fenders of oak, and posts to tie a boat to
     for s in np.arange(2.2, long-1., 4.6):
         p = np.append(a+d*s+out*(thick+.09), 0.)

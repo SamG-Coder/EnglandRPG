@@ -383,11 +383,6 @@ class York(build.City):
     def quays(self):
         """The walls of the staiths, and boats beside them."""
         g = self.ground
-        for name, (a, b) in swims.ENDS.items():
-            line = a+(b-a)*np.linspace(.3, 1., 5)[:, None]
-            behind = np.array([a[1]-b[1], b[0]-a[0]])/np.linalg.norm(b-a)*.6
-            low = float(g.beds(g.water, *np.mean([a, b], 0)[:, None])[0])
-            self.part(name, quay.wall(self.own(name), a, b, g.height(*(line+behind).T), low-2.4, oak=False), years=1.2)
         for name, (a, b) in town.QUAYS.items():
             a, b = np.array(a, float), np.array(b, float)
             long = float(np.linalg.norm(b-a))

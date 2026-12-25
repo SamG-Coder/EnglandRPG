@@ -48,8 +48,7 @@ def _held(a, b, wide=.45):
     return np.array([a-out, b-out, b+out, a+out])
 
 
-KERBS = list(town.QUAYS.values())+list(swims.ENDS.values())
-HELD = [_held(*line) for line in KERBS]
+HELD = [_held(*line) for line in town.QUAYS.values()]
 REACH = 62.                      # metres from a wall within which its line is measured
 GATES = [((0., 0.), tuple(plan.OUT), True)]+[(at, way, True) for at, way in town.BARS.values()]+[
     (at, way, False) for at, way in town.POSTERNS.values()]
@@ -254,7 +253,12 @@ class Earth(land.Ground):
         z[some] += bank[some]*share
         # The staiths have walls that hold the bank.
         kept = np.any([inside(q, x, y) for q in QUAYS+HELD], 0)
-        z = np.where(kept, z, np.minimum(z, self.deep(x, y)))
+        bed = self.deep(x, y)
+        for q in QUAYS:
+            # Where the wall ends, earth slopes down from the staith on all sides.
+            gap = np.min([beside(line, x, y) for line in zip(q[1:], np.roll(q, -1, 0)[1:])], 0)
+            bed = np.maximum(bed, z-.9*gap)
+        z = np.where(kept, z, np.minimum(z, bed))
         z = swims.cut(self._head, x, y, z)
         z += self.look('dip', x, y)
         return z.reshape(shape)
@@ -297,6 +301,17 @@ class Earth(land.Ground):
         inside = (x > self.lower[0]) & (x < self.upper[0]) & (y > self.lower[1]) & (y < self.upper[1])
         return self.at('yard', x, y) & inside, self.at('street', x, y) & inside, self.look('rim', x, y)
 
+    def walled(self, x, y):
+        """On the walls of the staiths, though not beyond their ends."""
+        out = np.zeros(np.shape(x), bool)
+        for a, b in town.QUAYS.values():
+            a, b = np.array(a, float), np.array(b, float)
+            long = np.hypot(*(b-a))
+            d = (b-a)/long
+            t, off = (x-a[0])*d[0]+(y-a[1])*d[1], (x-a[0])*d[1]-(y-a[1])*d[0]
+            out |= (t > 0.) & (t < long) & (off > -.2) & (off < 1.)
+        return out
+
     def outer(self, x, y):
         return (x < self.lower[0]) | (x > self.upper[0]) | (y < self.lower[1]) | (y > self.upper[1])
 
@@ -337,16 +352,17 @@ class Earth(land.Ground):
         # A sheet begins so far inside of the finer one that no cell of it
         # leaves a gap: half the diagonals of both cells.
         rough = lambda x, y: (near(x, y) < 8.6) | (wall(x, y) < 24.) | shore(x, y)
-        kerb = lambda x, y: np.min([beside(line, x, y) for line in KERBS], 0)
+        kerb = lambda x, y: np.min([beside(line, x, y) for line in town.QUAYS.values()], 0)
+        ends = lambda x, y: np.min([np.hypot(x-a, y-b) for line in town.QUAYS.values() for a, b in line], 0)
         # Where a slip is cut into a bank no coarser sheet may lie, for it would
         # come through the finer one.
         slip = swims.by
         return [(a, c, b, d, .125, lambda x, y: old(x, y) < .95, 0.),
-                (e, g, f, h, .5, lambda x, y: (old(x, y) >= .45) & ((near(x, y) < 3.6) | (slip(x, y) < 1.8)) & (kerb(x, y) > 1.1), .012),
-                *((round(min(a[0], b[0]))-2., round(max(a[0], b[0]))+2., round(min(a[1], b[1]))-2., round(max(a[1], b[1]))+2., .125,
-                   lambda x, y: kerb(x, y) < 1.5, .006) for a, b in KERBS),
+                (e, g, f, h, .5, lambda x, y: (old(x, y) >= .45) & ((near(x, y) < 3.6) | (slip(x, y) < 3.4)) & (kerb(x, y) > 1.1), .012),
+                *((round(min(a[0], b[0]))-5., round(max(a[0], b[0]))+5., round(min(a[1], b[1]))-5., round(max(a[1], b[1]))+5., .125,
+                   lambda x, y: (kerb(x, y) < 2.3) | (ends(x, y) < 4.4), .006) for a, b in town.QUAYS.values()),
                 (-110., 112., -126., 122., .5, lambda x, y: (near(x, y) >= .9) & ((wall(x, y) < 27.) | (near(x, y) < 9.)), .03),
-                (e, g, f, h, 1.6, lambda x, y: (near(x, y) >= .4) & rough(x, y) & (kerb(x, y) > 2.2) & (slip(x, y) > .2) &
+                (e, g, f, h, 1.6, lambda x, y: (near(x, y) >= .4) & rough(x, y) & (kerb(x, y) > 3.) & (slip(x, y) > .2) &
                  ~((x > -108.) & (x < 110.) & (y > -124.) & (y < 120.) & ((wall(x, y) < 25.) | (near(x, y) < 7.))), .045),
                 (e, g, f, h, 4., lambda x, y: ~((near(x, y) < .3) | (wall(x, y) < 20.) | (self.deep(x, y) < 0.) | (slip(x, y) < -1.6)), .08),
                 (-1504., 1096., -1696., 904., 16., lambda x, y: (x < e+8.) | (x > g-8.) | (y < f+8.) | (y > h-8.), .3)]

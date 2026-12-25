@@ -87,18 +87,6 @@ REACHES = {'Slip by the King Staith': ('Ouse', _ouse+13., _ouse+330.), 'Slip by 
            'Slip above the bridge': ('Ouse', _ouse-360., _ouse-13.)}
 
 
-def _end(name, end):
-    """Where the wall of a staith goes round its end, with the slip on the right."""
-    a, b = (np.array(q, float) for q in town.QUAYS[name])
-    out = np.array([(b-a)[1], -(b-a)[0]])/np.linalg.norm(b-a)
-    p = b if end else a
-    line = p+.75*out, p-2.9*out
-    return line if end else line[::-1]
-
-
-ENDS = {'End of the King Staith': _end('King Staith', True), 'End of the staith by the Foss': _end('Staith by the Foss', False)}
-
-
 def places(more=0.):
     """The ground of the slips as polygons that are open to the feet, or so much
     more on every side."""
@@ -121,7 +109,7 @@ def by(x, y):
     gaps = []
     for river, head, way, bank in SLIPS.values():
         s, off = (np.asarray(x)-head[0])*way[0]+(np.asarray(y)-head[1])*way[1], (np.asarray(y)-head[1])*way[0]-(np.asarray(x)-head[0])*way[1]
-        gaps.append(np.maximum(abs(off)-9., np.maximum(-s, s-bank-14.)))
+        gaps.append(np.maximum(abs(off)-9., np.maximum(-s-4., s-bank-14.)))
     return np.min(gaps, 0)
 
 
@@ -141,9 +129,10 @@ def cut(land, x, y, z):
         fall = (top-low)/bank
         # In the water it goes on over the bed, which falls away more steeply.
         out = np.maximum(s-bank, 0.)
-        floor = np.where(s < bank, top-fall*s, low-.18*np.minimum(out, 6.)-.45*np.maximum(out-6., 0.))
-        aside = 1.15*np.maximum(off-HALF-.4, 0.)
-        on = (s > 0.) & (s < bank+24.) & (off < 9.)
+        floor = np.where(s < bank, top-fall*np.maximum(s, 0.), low-.18*np.minimum(out, 6.)-.45*np.maximum(out-6., 0.))
+        # Above its head it passes into the ground as that is.
+        aside = 1.15*np.maximum(off-HALF-.4, 0.)+.9*np.maximum(-s, 0.)
+        on = (s > -4.) & (s < bank+24.) & (off < 9.)
         z[near[on]] = np.maximum(np.minimum(z[near], np.maximum(floor, low-FLOOR)+aside), floor-aside)[on]
     return z
 

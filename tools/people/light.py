@@ -71,8 +71,12 @@ WITHIN = 0.02
 CUFF, GAPS = 0.012, (0.0, 0.030, 0.029, 0.028)
 # The armpit of a mail shirt and the end of its sleeve, above the ground.
 ARMPIT, ELBOW = 1.22, 1.035
-# The share of the faces that the largest piece of these gets by itself.
-MAIN = {"helmet": 0.6, "mail-strap": 0.75}
+# The share of the faces that the largest pieces of these get by themselves, and
+# how large such a piece is beside the largest.
+MAIN = {"helmet": 0.6, "mail-strap": 0.75, "aketon": 0.72, "boots": 0.75}
+LARGE = 0.2
+# Clothes that lose more of their surface than this leaves are no longer whole.
+WHOLE = 0.7
 # How far out the strap over the mail goes when each link is a plate.
 LOOSER = 0.006
 GOLDEN = np.pi * (3 - 5**0.5)
@@ -572,7 +576,7 @@ def shown(solid, stature, bare=False):
 
 
 def apart(v, t):
-    """The largest piece of a surface that hangs together, and the rest."""
+    """The large pieces of a surface, each of which hangs together, and the rest."""
     places, weld = np.unique(np.round(v[:, :3], 5), axis=0, return_inverse=True)
     w = weld.reshape(-1)[t]
     name = np.arange(len(places))
@@ -585,9 +589,15 @@ def apart(v, t):
         name = new
     a, b, c = (places[w[:, k]] for k in range(3))
     area = np.linalg.norm(np.cross(b - a, c - a), axis=1)
-    main = np.bincount(name[w[:, 0]], area).argmax()
-    own = name[w[:, 0]] == main
+    size = np.bincount(name[w[:, 0]], area)
+    own = size[name[w[:, 0]]] > LARGE * size.max()
     return compact(v, t[own]), compact(v, t[~own])
+
+
+def surface(v, t):
+    """How much surface these faces have, in square metres."""
+    a, b, c = (v[t[:, k], :3] for k in range(3))
+    return np.linalg.norm(np.cross(b - a, c - a), axis=1).sum() / 2
 
 
 def looser(v):
@@ -628,7 +638,8 @@ def write(out, form, flat, girdle, hair, eyes, high):
         if slot in MAIN:
             # The rings and wires of its rim, or its stitches, are so many small
             # pieces that hardly a face would be left for the rest: a helmet
-            # became a cone, and a strap cut through him in straight lines.
+            # became a cone, a strap cut through him in straight lines, and a
+            # quilted coat hung before him like a board.
             own = [(*it[:3], *part) for it in own for part in apart(*it[3:])]
             sizes = [share * size for size in sizes for share in (MAIN[slot], 1 - MAIN[slot])]
         if source.get("fabric") == "mail":
@@ -638,6 +649,9 @@ def write(out, form, flat, girdle, hair, eyes, high):
             less = [
                 (layer, *thin(v, t, int(size), parted)) for (_, _, layer, v, t), size in zip(own, sizes)
             ]
+            left = sum(surface(*it[1:]) for it in less) / sum(surface(*it[3:]) for it in own)
+            if left < WHOLE and slot != "body":
+                raise ValueError(f"{slot} {form}: only {left:.0%} of it is left")
         if slot == "body":
             parts = [(layer, None, v, t) for layer, v, t in less]
             every = EYES[form]

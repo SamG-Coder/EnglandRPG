@@ -131,6 +131,16 @@ class Land(unittest.TestCase):
         self.assertTrue((boxes[:, 2:] > boxes[:, :2]).all())
         self.assertAlmostEqual(np.prod(boxes[:, 2:]-boxes[:, :2], axis=1).sum(), (rows[:, 2] > swims.DEEP).sum())
 
+    def test_the_ground_goes_on_round_the_ends_of_the_staiths(self):
+        for name in town.QUAYS:
+            q = np.array(town.PLACES[name], float)
+            for a, b in zip(q[1:], np.roll(q, -1, 0)[1:]):
+                d = (b-a)/np.hypot(*(b-a))
+                p = a+d*np.arange(.05, np.hypot(*(b-a)), .2)[:, None]
+                off = .04*np.array([-d[1], d[0]])
+                with self.subTest(staith=name, at=tuple(a)):
+                    self.assertLess(abs(self.new.height(*(p+off).T)-self.new.height(*(p-off).T)).max(), .12)
+
     def test_the_great_houses_stand_on_dry_and_closed_ground(self):
         for name, p, d in landmarks.STAND:
             half = {'friars': 22., 'lodging': 13., 'infirmary': 23., 'parish': 10.}[name]

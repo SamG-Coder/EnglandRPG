@@ -302,6 +302,10 @@ class Ground:
         """How much grass grows there after all."""
         return cover
 
+    def walled(self, x, y):
+        """Where a wall holds the paving over lower ground."""
+        return np.zeros(np.shape(x), bool)
+
     def under(self, x, y):
         """Whether a churchyard or a street lies there, and how far the edge of
         the street is."""

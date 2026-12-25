@@ -687,6 +687,12 @@ class City:
         dx = np.clip((level(x+e, y)-level(x-e, y))/(2*e), -.3, .3)
         dy = np.clip((level(x, y+e)-level(x, y-e))/(2*e), -.3, .3)
         seen = z-.25*(g.height(x-e, y)+g.height(x+e, y)+g.height(x, y-e)+g.height(x, y+e)) > -.0225
+        # A large piece would stick out where the ground bends away under it.
+        flat = np.ones(len(x), bool)
+        if cell > .5:
+            q = .46*cell
+            for a, b in ((-q, -q), (-q, q), (q, -q), (q, q)):
+                flat &= (z+a*dx+b*dy-g.height(x+a, y+b) < .13) | g.walled(x+a, y+b)
         m = int(round(period/cell))
         foul = land.smooth((g.look('mud', x, y)-.02)/.30)
         paving = roof.Look(roof.COBBLES).number()
@@ -696,7 +702,7 @@ class City:
             old = int(np.clip(4.*foul[k]+rng.random()-.4, 0., 2.))
             if not stock[old]:
                 old = 2*int(rng.random() < .5)
-            if stock[0][key].count:
+            if flat[k] and stock[0][key].count:
                 name = f"{('Cobbles', 'Dirty cobbles', 'Muddy cobbles')[old]} {wide}{key[0]:02} {key[1]:02}"
                 self.prototype(name, lambda: stock[old][key]).append(
                     [x[k], y[k], z[k]-.0135, 0., 1., dx[k], dy[k]])

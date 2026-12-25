@@ -46,16 +46,16 @@ The origin is the middle of Monk Bar, x is east and y is north. Metres are true,
 
 ## From a quarter to a city
 
-`whole.Whole` is `build.City` with more steps. The first quarter keeps its houses, shops and people where they were. All is one scene, so that the law, the guards and the people need to know nothing of districts.
+`whole.York` is `build.City` with more steps. The first quarter keeps its houses, shops and people where they were. All is one scene, so that the law, the guards and the people need to know nothing of districts.
 
 - **Copies.** Some 60 fronts of the first quarter and new ones are used again along the other streets, never twice within 42 m, each with a look of its own for its roof. So 2,500 houses cost few corners more.
 - **Heights.** The grid of 25 cm has 31.6 million points. `york.heights` holds them as whole millimetres in two bytes, and the scene names only its shape ([site.rs](../../src/site.rs)). `decks` are floors that have a height and no way in, such as the rooms of the shops on the bridges.
-- **Ground.** Sheets of 12 cm to 16 m lie inside each other, finest in the streets and on the edge of the staiths. A hem hangs from each edge, so that no gap shows where two of them meet.
-- **Banks.** `Earth.grown` lets grass come and go on them without an edge, and `Whole.sward` sets some 26,000 tufts there.
+- **Ground.** Sheets of 12 cm to 16 m lie inside each other, finest in the streets and on the edge of the staiths. A hem hangs from each edge, and two sheets lie over each other for more than a cell of the coarser one, because the rim of each dips under the other. Otherwise the finer one seems to float.
+- **Banks.** `Earth.grown` lets grass come and go on them without an edge, and `York.sward` sets some 26,000 tufts there. Where the wall of a staith ends, earth slopes down round it into the water. The slips are dug into the bank and filled up where they run beside the water (`swims.cut`).
 - **Rivers.** He can swim in the Ouse from 360 m above Ouse Bridge to 330 m below it, though not under it, and in the Foss from its bridge to the dam. `waters` and `deep` in the scene are the same as on [the road](people/horse.md#the-road-to-york). A long river is cut into charts of 84 m that overlap by 14 m, more than a chart looks round, so none of the cuts counts as a shore.
 - **People.** The quarters have ids that begin with their name, such as `ousegate-stall-fish-1`. `local` in [rounds.rs](../../src/parish/rounds.rs) takes the name off, so whatever holds for a stall, a shop or a cell holds there too. [Bodies for more people than there are bodies](../production/more-people.md#one-body-for-several) says who is seen.
 
-`tools/city/test_town.py` checks it: every street can be walked from Monk Bar, no house stands in a street or in the water, one goes level under every bar, and the first quarter lies as it lay.
+`tools/city/test_town.py` checks it: every street can be walked from Monk Bar, no house stands in a street or in the water, one goes level under every bar, a slip leads down into every water where he can swim, the ground goes on without a step round the ends of the staiths, and the first quarter lies as it lay.
 
 ## A house that he can enter
 
@@ -190,6 +190,6 @@ Measured on 26 December 2026 on an RTX 5080 at 2560 x 1440 with DLSS 5 and all 1
 
 The first quarter alone took 27.8 ms by the cross on the same evening. No single picture stood out except where the test itself jumped to the next place.
 
-The whole city has 27.2 million triangles and 22.1 million corners in 1,835 parts, and 1.7 thousand million triangles with every copy counted. With all its people and DLSS 5 it takes 8.6 GiB on the card at 1600 x 900 and 9.3 GiB at 2560 x 1440.
+The whole city has 27.3 million triangles and 22.1 million corners in 1,835 parts, and 1.7 thousand million triangles with every copy counted. With all its people and DLSS 5 it takes 8.6 GiB on the card at 1600 x 900 and 9.3 GiB at 2560 x 1440.
 
 Houses behind the streets, far churches and the Minster are built coarser: sheets for the courses of tiles, plain arches, stones without a worked rim. Corners go where he can come near.
