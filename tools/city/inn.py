@@ -1,27 +1,22 @@
 """An inn that one can walk into: a hall open to the roof with its hearth in
 the middle of the floor, and a chamber with three beds behind a wall of studs.
+What stands in them is in rooms.py.
 
 All is measured in the house's own axes, x along the street and y away from
 it. What the game has to know, where one sits, lies and warms himself, goes
 into the scene with the house, so a second inn is one more line in plan.INNS."""
-import json
-from pathlib import Path
-
 import numpy as np
 
 import house
 import kit
-import market
+import rooms
 import stone
-import street
 from house import Face, X, Y
 from kit import OAK, UP
 from weather import noise, smooth
 
-SEATS = Path(__file__).parents[2]/'assets'/'life'/'seats.json'
 FLOOR = .26                      # the trodden earth above the house's own zero
 WALL = .19                       # from the face of a wall to its inner side
-BENCH = .43                      # height of a bench
 ENTRY = (1.30, 2.36)             # the street door
 GAP = (3.45, 4.45)               # the way into the chamber
 # what the prepared village lends, and the point that it is laid down by
@@ -29,12 +24,11 @@ FIRE = (-10.434, 15.522)
 HEARTH = ['Hearth | '+name for name in ('Scuffed ash bed', 'Cinders and pale ash', 'Cleft wood and brush ends',
                                         'Lifted charcoal scales', 'Exposed ember cores', 'Heat fissures',
                                         'Sooted cooking pot')]
-STOOL = 'west-5-stool-by-the-hearth'
-BED = 'west-4-bed'
-CHEST = ('Chest | rubbed lid, clenched strap ends and hasp', (-10.815, 17.24))
 
 
 class Inn(house.House):
+    FLOOR = FLOOR
+
     def __init__(self, wide, rng, look):
         self.within = True
         rows = [dict(type='entry', a=ENTRY[0], b=ENTRY[1], lo=0., hi=2.02),
@@ -56,24 +50,45 @@ class Inn(house.House):
     def plinth(self):
         super().plinth()
         rng, w, d = self.rng, self.wide, self.deep
-        x, y = np.meshgrid(np.linspace(.12, w-.12, int(w/.16)), np.linspace(.12, d-.12, int(d/.16)), indexing='ij')
-        p = np.stack([x, y, 0.*x], -1)
-        q = p.reshape(-1, 3)+self.shift
-        slow, mid, fine = (noise(q, size, seed).reshape(x.shape) for size, seed in ((1.6, 61), (.5, 62), (.17, 63)))
-        p[..., 2] = FLOOR+.020*(slow-.5)+.012*(mid-.5)+.005*(fine-.5)
+        x, y = np.meshgrid(np.linspace(.12, w-.12, int(w/.075)), np.linspace(.12, d-.12, int(d/.075)), indexing='ij')
+        p = np.stack([x, y, self.level(x, y)], -1)
+        flat = p.reshape(-1, 3)*[1., 1., 0.]
+        mid, fine, stones = (noise(flat+self.shift, size, seed).reshape(x.shape) for size, seed in ((.5, 62), (.17, 63), (.09, 68)))
         n = np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1))
         fire = np.hypot(x-self.fire[0], y-self.fire[1])
+        trod = rooms.worn(flat[:, :2], self.ways()).reshape(x.shape)
         tone = np.array([.150, .114, .078])*(.72+.55*mid+.25*(fine-.5))[..., None]
-        ash = np.exp(-(fire/.95)**2)[..., None]
-        tone = tone+(np.array([.115, .105, .095])-tone)*.75*ash
+        # feet have made it dark and smooth, and have carried ash about
+        tone = tone*(1.-.30*trod*(.6+.8*fine))[..., None]
+        ash = .80*np.exp(-(fire/(.95+.35*(mid-.5)))**2)+.16*trod*np.exp(-fire/2.2)
+        tone = tone+(np.array([.125, .115, .105])-tone)*ash[..., None]
+        # and below the casks it never dries
+        wet = smooth(1.6-np.hypot((x-1.25)/.55, y-2.95)-1.2*(fine-.5))
+        tone = tone*(1.-.42*wet)[..., None]
+        rough = np.clip(.95-.20*trod*smooth((stones-.35)/.3)-.35*wet, .45, .95)
         i, j = np.meshgrid(np.arange(x.shape[0]-1), np.arange(x.shape[1]-1), indexing='ij')
         a, m = (i*x.shape[1]+j).ravel(), x.shape[1]
         self.mesh.add(p, kit.unit(n), p[..., :2], tone, 'earth',
-                      np.concatenate([np.stack([a, a+m, a+m+1], 1), np.stack([a, a+m+1, a+1], 1)]), .95)
-        for _ in range(90):
-            at = np.array([rng.uniform(.4, w-.4), rng.uniform(.4, d-.4), FLOOR+.006])
-            if np.hypot(*(at[:2]-self.fire)) > 1.25:
-                market.straw(self.mesh, at, rng, .42, 46)
+                      np.concatenate([np.stack([a, a+m, a+m+1], 1), np.stack([a, a+m+1, a+1], 1)]), rough)
+
+    def ways(self):
+        """Where people go over the floor, and how much: from the door to the
+        ale, the fire, the tables and the beds."""
+        x = self.across
+        return [([(1.93, .25), (1.95, 1.95), (2.9, 2.55), (4.35, 2.75), (4.7, 3.4), (4.75, 4.2), (6.0, 4.62), (8.6, 4.35),
+                  (x, 3.95), (x+.7, 3.95)], 1.),
+                ([(1.95, 1.95), (1.65, 2.9), (1.75, 3.75)], .9), ([(2.9, 2.55), (2.4, 3.6)], .5),
+                ([(4.75, 4.2), (4.4, 5.6)], .5), ([(4.5, 2.7), (5.6, 1.5), (7.2, 1.55), (8.6, 1.6)], .7),
+                ([(x+2.4, 3.95), (x+.7, 3.95), (x+.75, 1.8), (x+2.2, 1.7)], .8)]
+
+    def level(self, x, y):
+        """The height of the floor, trodden down where people go."""
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        q = np.stack([x, y, 0.*x], -1).reshape(-1, 3)
+        slow, mid, fine = (noise(q+self.shift, size, seed).reshape(x.shape)
+                           for size, seed in ((1.6, 61), (.5, 62), (.17, 63)))
+        trod = rooms.worn(q[:, :2], self.ways()).reshape(x.shape)
+        return FLOOR+(.020*(slow-.5)+.012*(mid-.5)+.005*(fine-.5))*(1.-.4*trod)-.006*trod
 
     @property
     def fire(self):
@@ -118,7 +133,7 @@ class Inn(house.House):
             kit.flat(self.mesh, [o-u*mid, o+u*mid, o+UP*(mid*t)], self.coat*[.62, .57, .50], 'render')
 
     def fit_out(self):
-        """The wall of the chamber and all that stands in both rooms."""
+        """The wall of the chamber, the hearth and all that stands in both rooms."""
         rng, d, x = self.rng, self.deep, self.across
         wall = Face(self, (x, 0., .22), Y, X, d, self.high[0]-.1)
         wall.frame(np.array([.11, 2.3, d-.11]), [dict(type='gap', a=GAP[0], b=GAP[1], lo=0., hi=1.98)], .6, None)
@@ -133,50 +148,11 @@ class Inn(house.House):
         a = np.stack([np.full(k, x+.02), y, np.full(k, z-.08)], 1)
         kit.beams(self.mesh, a, a+X*(self.wide-x-.12), .11, .13, self.oak(k), rng, up=Y, cuts=3, hewn=.005)
 
-        self.seats, self.lent, self.shut = [], [], []
+        self.seats, self.lent, self.shut, self.lamps = [], [], [], []
         f = self.fire
         self.kerb(f)
         self.lent += [(name, FIRE, f, 0.) for name in HEARTH]
         self.shut.append((f-[.72, .62], f+[.72, .62]))
-        # a long table at the back with a bench on either side
-        self.table((2.05, d-1.42), 2.5)
-        self.bench('table', (2.05, d-.40), (0., -1.), 2.3, (-.55, .55))
-        self.bench('table-front', (2.05, d-2.43), (0., 1.), 2.3, (-.5, .5))
-        # a small one below the windows
-        self.table((8.75, 1.0), 1.7)
-        self.bench('window', (8.75, 1.98), (0., -1.), 1.6, (0.,))
-        # by the fire
-        self.bench('hearth', f+[1.55, .10], (-1., 0.), 1.7, (-.42, .42))
-        self.lay(STOOL, 'inn-stool-1', f+[-.35, -1.42], 0.)
-        self.lay(STOOL, 'inn-stool-2', f+[.25, 1.36], np.pi)
-        # ale on its stand, and a shelf above it
-        for y in (2.52, 3.38):
-            market.lying(self.mesh, np.array([.72, y, FLOOR+.41]), rng, .80, .285, X)
-        for y in (2.2, 3.7):
-            for h in (.42, 1.02):
-                kit.beams(self.mesh, [[h, y, FLOOR]], [[h, y, FLOOR+.16]], .08, .08, self.oak(1), rng, cuts=1)
-        for h in (.42, 1.02):
-            kit.beams(self.mesh, [[h, 1.98, FLOOR+.165]], [[h, 3.92, FLOOR+.165]], .10, .09, self.oak(1), rng, cuts=4,
-                      hewn=.004)
-        self.shut.append(((.15, 2.0), (1.12, 3.9)))
-        kit.beams(self.mesh, [[.31, 1.95, FLOOR+1.45]], [[.31, 3.95, FLOOR+1.45]], .24, .03, self.oak(1), rng, cuts=5,
-                  hewn=.003)
-        for y in (2.15, 3.75):
-            kit.beams(self.mesh, [[.18, y, FLOOR+1.18]], [[.36, y, FLOOR+1.42]], .05, .05, self.oak(1), rng, cuts=1)
-        for y, r, kind in ((2.15, .075, 'jug'), (2.42, .07, 'jug'), (2.68, .085, None), (3.0, .07, 'jug'),
-                           (3.3, .09, None), (3.62, .06, None)):
-            street.pot(self.mesh, np.array([.32, y, FLOOR+1.466]), r, rng, kind)
-        # wood for the night, and what the floor is strewn from
-        self.mesh.join(street.logs(rng, .8, 22).placed((8.35, d-.62, FLOOR), (1., 0.)))
-        self.mesh.join(street.basket(rng, .36, .26).placed((9.35, d-.55, FLOOR), (1., 0.)))
-        self.shut.append(((7.85, d-1.05), (9.68, d-.1)))
-        # the chamber
-        for k, y in enumerate((.80, 2.84, 4.88)):
-            self.lay(BED, f'inn-bed-{k+1}', (self.wide-WALL-1.06, y), np.pi)
-        self.lent.append((*CHEST, (x+.55, .80), np.pi*.5))
-        self.shut.append(((x+.15, .1), (x+.95, 1.40)))
-        self.lent.append((*CHEST, (3.95, .52), np.pi))
-        self.shut.append(((3.35, .15), (4.55, .95)))
         # the walls that one could walk through, but for their doorways
         for a, b in ((0., ENTRY[0]+.06), (ENTRY[1]-.06, self.wide)):
             self.shut.append(((a, -.10), (b, .24)))
@@ -185,6 +161,7 @@ class Inn(house.House):
         # the open door takes a strip of the floor
         self.shut.append(((ENTRY[0]-.10, .1), (ENTRY[0]+.08, 1.12)))
         self.smoke_stain()
+        rooms.inn(self)
         self.stake()
 
     def kerb(self, f):
@@ -212,68 +189,6 @@ class Inn(house.House):
         near = np.where(q[:, 0] < self.across, 1., .35)
         dark = near*smooth((q[:, 2]+.9*(cloud-.5)-1.55)/2.3)
         v[within, 6:9] *= (1.-dark[:, None]*[.74, .77, .80]).astype('f4')
-
-    def table(self, at, long):
-        rng = self.rng
-        at = np.array([*at, FLOOR])
-        self.mesh.join(street.table(rng, long, .72, .75).placed(at, (1., 0.)))
-        top = at+UP*.768
-        # his knees go under its edge
-        half = np.array([.5*long-.05, .24])
-        self.shut.append((at[:2]-half, at[:2]+half))
-        for s in np.arange(-.5*long+.3, .5*long-.15, .58):
-            y = rng.choice([-.2, .19])+rng.normal(0., .02)
-            market.bowl(self.mesh, top+[s, y, 0.], rng, rng.uniform(.065, .085))
-            if rng.random() < .6:
-                market.bowl(self.mesh, top+[s+.17, y*.6, 0.], rng, .042, 1.5)
-        for s in (-.22, .18):
-            market.loaf(self.mesh, top+[s*long, rng.normal(0., .05), 0.], rng, .085, np.array([.30, .185, .085]))
-        street.pot(self.mesh, top+[.02, .03, 0.], .085, rng, 'jug')
-
-    def bench(self, name, at, front, long, places):
-        """A plank on four legs, and where people sit on it."""
-        rng, front = self.rng, np.array([*front, 0.])
-        along = np.array([-front[1], front[0], 0.])
-        c = np.array([*at, FLOOR+BENCH-.022])
-        kit.beams(self.mesh, [c-along*.5*long], [c+along*.5*long], .29, .044, self.oak(1), rng, cuts=7, edge=.007,
-                  hewn=.005, checks=1.5)
-        for s in (-.5*long+.22, .5*long-.22):
-            for t in (-1., 1.):
-                kit.rods(self.mesh, [c+along*(s*1.06)+front*t*.15-UP*(BENCH-.022)], [c+along*s+front*t*.075],
-                         .024, self.oak(1), 'timber', 9, tip=.85)
-        for k, s in enumerate(places):
-            p = c+along*s
-            feet = p+front*.375
-            hilt = feet+along*(.42 if s >= 0. else -.42)-front*.22
-            point = hilt+along*(.8 if s >= 0. else -.8)
-            self.seats.append(dict(id=f'inn-{name}-{k+1}', house='inn', part='Inn', sort='stool',
-                                   at=[*p[:2], FLOOR+BENCH], front=front[:2], edge=.14, feet=feet[:2],
-                                   sword=[hilt[:2], point[:2]]))
-
-    def lay(self, seat, name, at, turn):
-        """A stool or a bed of the village, laid down here with its seat."""
-        old = next(s for s in json.loads(SEATS.read_text(encoding='utf8')) if s['id'] == seat)
-        c, s = np.cos(turn), np.sin(turn)
-        spin = np.array([[c, -s], [s, c]])
-        lies = old.get('bed')
-        # its floor there is what its feet stand on
-        base = np.array(old['at'][:2]) if not lies else np.array([lies['hips'][0], lies['hips'][1]+.02])
-        drop = FLOOR-self.FLOORS[old['house']]
-        flat = lambda p: spin@(np.array(p[:2])-base)+at
-        new = dict(id=name, house='inn', part=old['part'], sort=old['sort'], at=[*flat(old['at']), old['at'][2]+drop],
-                   front=spin@np.array(old['front'], float), edge=old['edge'], feet=flat(old['feet']),
-                   sword=[flat(p) for p in old['sword']])
-        if lies:
-            new['bed'] = dict(hips=[*flat(lies['hips']), lies['hips'][2]+drop], head=spin@np.array(lies['head'], float),
-                              pillow=lies['pillow']+drop, heels=[z+drop for z in lies['heels']])
-            # the map of what is shut rounds outward, and he has to get by in front
-            half, front = np.array([1.03, .43]), np.round(new['front'])
-            self.shut.append((np.array(at)-half-.05*front, np.array(at)+half-.05*front))
-        self.seats.append(new)
-        self.lent.append((old['part'], (*base, self.FLOORS[old['house']]), np.array(at), turn))
-
-    # height of the floors in the houses that lend things
-    FLOORS = {'west-5': 0., 'west-4': -.5}
 
     def stake(self):
         """The ale-stake over the door, a pole with a bush of leaves. London
@@ -306,8 +221,8 @@ class Inn(house.House):
         """Where the host, his guests and those before the door stand, and
         which way they look."""
         x, y = self.fire
-        return ([((1.72, 2.90), (1., 0.))], [((x-1.25, y+.75), (.86, -.51)), ((x-1.2, y-.75), (.86, .51)),
-                                             ((x+1.45, y+1.75), (-.51, -.86)), ((self.across-.75, 2.9), (-1., 0.))],
+        return ([((1.72, 2.90), (1., 0.))], [((x-1.42, y+.28), (.98, -.19)), ((x-1.2, y-.75), (.86, .51)),
+                                             ((x+1.05, y+1.85), (-.51, -.86)), ((self.across-.95, 3.0), (-1., 0.))],
                 [((x, -.55), (0., -1.)) for x in (ENTRY[1]+.55, ENTRY[1]+1.25, ENTRY[0]-.75)])
 
     def interiors(self):
