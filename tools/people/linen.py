@@ -23,7 +23,6 @@ import numpy as np
 from mesh import unit
 from scipy.interpolate import CubicSpline, PchipInterpolator
 from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter
-from scipy.spatial import cKDTree
 from wardrobe import cut, hang
 from wardrobe.headwear import MIDDLE, Shell, way
 from wardrobe.panels import ramp

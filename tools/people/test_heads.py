@@ -1,112 +1,161 @@
-"""Checks for the heads that heads.py mixes for the women."""
+"""Checks for the heads of the women: the table, how a head is taken over, its
+eyes, skin and hair. None of them needs an export."""
 
+import itertools
 import unittest
 
-import face
+import apart
+import casts
+import features
+import hairdo
 import heads
+import makehuman
 import numpy as np
 import townswomen
+from weld import Skin
 
 
-def at(head, row, column):
-    return head[abs(face.ROWS - row).argmin(), abs(face.COLUMNS - column).argmin()]
+class Bare:
+    """As much of heads.Body as a single patch of skin or hair needs."""
+
+    def __init__(self, p, t=None, hair=None):
+        self.p, self.v = np.asarray(p, float), np.zeros((len(p), 16), "f4")
+        self.skin, self.hair, self.mapped = t, [hair], np.zeros(len(p), bool)
+
+    def turning(self):
+        return np.zeros(len(self.p), bool)
+
+    def at(self):
+        return np.zeros(0), np.zeros(0)
 
 
-class HeadTest(unittest.TestCase):
+def sheet(count=41, wide=60.0):
+    """A flat patch of skin before a face."""
+    x, z = np.meshgrid(np.linspace(-wide, wide, count), np.linspace(1500, 1600, count))
+    p = np.column_stack((x.ravel(), np.full(x.size, -100.0), z.ravel()))
+    k = np.arange(count * count).reshape(count, count)
+    a, b, c, d = k[:-1, :-1].ravel(), k[:-1, 1:].ravel(), k[1:, 1:].ravel(), k[1:, :-1].ravel()
+    return p, np.concatenate((np.column_stack((a, b, c)), np.column_stack((a, c, d))))
+
+
+class Table(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        people = [(p.name, p.age) for p in townswomen.PEOPLE]
-        shares = heads.shares(people)
-        cls.heads = {p.name: heads.mixed(shares[p.name], p.age, p.full) for p in townswomen.PEOPLE}
-        cls.ages = dict(people)
+        cls.heads = {}
+        for name in (*casts.CASTS, *casts.BETWEEN):
+            grid = heads.shape(name)
+            there = np.isfinite(grid[..., 0])
+            seen = Bare(grid[there])
+            grid[there] = heads.eyed(seen, casts.named(name))
+            cls.heads[name] = grid
 
-    def test_no_two_women_have_nearly_the_same_head(self):
-        every = np.array(list(self.heads.values()))[:, 3:30, 8:33]
-        for i, head in enumerate(every):
-            apart = np.linalg.norm(np.delete(every, i, 0) - head, axis=-1).mean((1, 2))
-            self.assertGreater(apart.min(), 0.9)
+    def test_no_two_women_are_sisters(self):
+        for a, b in itertools.combinations(casts.CASTS, 2):
+            with self.subTest(a=a, b=b):
+                self.assertGreater(apart.distance(self.heads[a], self.heads[b]), 2.2)
 
-    def test_nose_mouth_and_chin_lie_in_the_middle_below_the_eyes(self):
-        for name, head in self.heads.items():
-            for row in (396, 312, 228, 180):
-                self.assertLess(abs(at(head, row, 0)[0]), 1.0, name)
-            both = np.abs(head - heads.mirrored(head))[3:20, 8:33, 0]
-            self.assertLess(both.max(), 2.0, name)
+    def test_left_and_right_are_alike_and_nobody_has_a_crooked_smile(self):
+        for name, grid in self.heads.items():
+            with self.subTest(name):
+                self.assertLess(apart.halves(grid)[0], 1.0)
+                self.assertLess(abs(apart.mouth(grid)[1]), 0.3)
 
-    def test_faces_have_the_measures_of_women(self):
-        for name, head in self.heads.items():
-            mouth = at(head, 307, 124)[0] - at(head, 307, -124)[0]
-            self.assertTrue(44.0 < mouth < 56.0, name)
-            low = head[(face.ROWS > 100) & (face.ROWS < 800), 20]
-            self.assertTrue(90.0 < low[:, 2].max() - low[:, 2].min(), name)
-            chin, tip = at(head, 223, 0), at(head, 396, 0)
-            self.assertTrue(0.0 < chin[1] - tip[1] < 20.0, name)
+    def test_a_mouth_is_as_broad_as_those_of_measured_women(self):
+        for name, grid in self.heads.items():
+            with self.subTest(name):
+                self.assertTrue(36 < apart.mouth(grid)[0] < 55)
 
-    def test_the_corner_of_a_mouth_is_no_pit_beside_the_cheek(self):
-        for name, head in self.heads.items():
-            for side in (-1, 1):
-                corner, cheek = at(head, 300, side * 120)[1], at(head, 300, side * 144)[1]
-                self.assertLess(corner - cheek, 0.3, name)
+    def test_every_woman_of_york_has_a_head_that_goes_with_her_age(self):
+        for p in townswomen.PEOPLE:
+            with self.subTest(p.name):
+                look = casts.named(p.head)
+                self.assertLess(abs(look.years - np.interp(p.age, (24, 65), (0, 1))), 0.36)
+                self.assertIn(p.head, self.heads)
 
-    def test_the_young_stay_nearer_to_the_mean_than_the_old(self):
-        def far(name):
-            mean = heads.mixed(np.zeros(heads.PARTS), self.ages[name])
-            return np.linalg.norm(self.heads[name] - mean, axis=-1).max()
+    def test_only_shapes_of_grown_women_are_read(self):
+        shapes = makehuman.Shapes.__new__(makehuman.Shapes)
+        for name in ("macrodetails/caucasian-female-child", "macrodetails/caucasian-male-young", "macrodetails/caucasian-female-baby"):
+            with self.subTest(name), self.assertRaises(ValueError):
+                shapes.target(name)
 
-        self.assertLessEqual(max(far(n) for n, age in self.ages.items() if age <= heads.YOUNG), heads.MOST[0])
-        self.assertLessEqual(max(map(far, self.heads)), heads.MOST[1])
 
-    def test_a_name_always_gets_the_same_head(self):
-        people = [(p.name, p.age) for p in townswomen.PEOPLE]
-        again = heads.shares(people[:5])
-        for name, share in again.items():
-            whole = heads.shares(people)[name]
-            np.testing.assert_array_equal(share, whole)
+class Eyes(unittest.TestCase):
+    def test_lids_slide_round_the_ball_when_the_eyes_are_set(self):
+        a = np.linspace(0, 2 * np.pi, 40, endpoint=False)
+        ring = np.column_stack((heads.EYE[0] + 13 * np.cos(a), np.full(40, -97.0), heads.EYE[1] + 5 * np.sin(a)))
+        cast = casts.Cast(apart=1.2, tilt=3.0)
+        out = heads.eyed(Bare(np.concatenate((ring, ring * [-1, 1, 1]))), cast)
+        left, right = out[:40], out[40:] * [-1, 1, 1]
+        np.testing.assert_allclose(left, right, atol=1e-9)
+        middle = np.array((heads.EYE[0] + 1.2, -97.0, heads.EYE[1]))
+        np.testing.assert_allclose(np.linalg.norm(left - middle, axis=1), np.linalg.norm(ring - middle + [1.2, 0, 0], axis=1), atol=1e-6)
+        self.assertGreater(left[0, 2], ring[0, 2] + 0.5)
 
-    def test_the_fold_in_the_brow_goes_and_the_skin_around_it_stays(self):
-        r, c = (k.ravel() for k in np.mgrid[620:750:4, 140:290:4].astype(float))
-        v = np.zeros((2 * len(r), 16))
-        for i, side in enumerate((-1, 1)):
-            k = slice(i * len(r), (i + 1) * len(r))
-            v[k, 0], v[k, 1] = side * 0.0005 * (c - 100), -0.1 + 2e-7 * (c - 140) ** 2
-            v[k, 2], v[k, 5] = 1.5 + 0.0003 * (r - 620), -1.0
-            v[k, 12], v[k, 13] = (side * c + face.SIDE // 2) / face.SIDE, r / face.HEIGHT
-        away = np.hypot((r - heads.FOLD[0]) * heads.STEP[0], (c - heads.FOLD[1]) * heads.STEP[1])
-        fold, around = (np.concatenate((k, k)) for k in (away < 3.0, away > 8.0))
-        bent = v.copy()
-        bent[fold, 1] += 0.002
-        bent[fold, 4:7] = [0.0, 1.0, 0.0]
-        new = heads.unfolded(bent, np.ones(len(v), bool))
-        self.assertLess(np.abs(new[fold, 1] - v[fold, 1]).max(), 1e-4)
-        self.assertLess(new[fold, 5].max(), -0.99)
-        np.testing.assert_array_equal(new[around], bent[around])
+    def test_ears_and_the_line_between_the_eyes_stay(self):
+        p = np.array(((0.0, -110.0, 1600.0), (72.0, -10.0, 1580.0), (31.7, -40.0, 1600.0)))
+        np.testing.assert_allclose(heads.eyed(Bare(p), casts.Cast(apart=1.5, tilt=3.0)), p, atol=1e-9)
 
-    def test_what_a_cloth_has_cut_away_follows_its_neighbours(self):
-        change = np.ones(heads.SHAPE) * [1.0, 2.0, 3.0]
-        gone = np.zeros(heads.SHAPE[:2], bool)
-        gone[-6:] = True
-        change[gone] = np.nan
-        np.testing.assert_allclose(heads.filled(change, gone), np.ones(heads.SHAPE) * [1.0, 2.0, 3.0], atol=1e-9)
 
-    def test_the_scalp_takes_the_colour_of_long_hair_and_the_face_does_not(self):
-        g = np.linspace(-0.08, 0.08, 41)
-        x, y = (a.reshape(-1) for a in np.meshgrid(g, g))
-        skin = np.zeros((len(x), 16), "f4")
-        skin[:, 0], skin[:, 1], skin[:, 8:11] = x, y, 1.2
-        at = np.arange(len(x)).reshape(41, 41)
-        faces = np.stack((at[:-1, :-1], at[1:, :-1], at[1:, 1:]), -1).reshape(-1, 3)
-        rng = np.random.default_rng(3)
-        roots = np.column_stack((rng.uniform(-0.08, 0.08, 600), rng.uniform(0, 0.08, 600)))
-        strand = np.zeros((600, 9, 16), "f4")
-        strand[:, :, :2] = roots[:, None]
-        strand[:, :, 2] = 0.1 * np.arange(3).repeat(3)
-        strand[:, :, 8:11] = 0.1, 0.04, 0.02
-        tube = np.array([0, 1, 3, 3, 1, 4, 1, 2, 4, 4, 2, 5, 2, 0, 5, 5, 0, 3])
-        hair = (len(skin) + 9 * np.arange(600)[:, None, None] + 3 * np.arange(2)[:, None] + tube).reshape(-1, 3)
-        new = heads.scalp(np.concatenate((skin, strand.reshape(-1, 16))), faces, hair)
-        amid = (np.abs(x) < 0.06) & (y > 0.02) & (y < 0.065)
-        self.assertLess(new[: len(skin)][amid, 8].max(), 0.6)
-        self.assertGreater(new[: len(skin)][y < -0.03, 8].min(), 1.19)
+class Skins(unittest.TestCase):
+    def test_a_steep_face_on_the_cheek_goes_and_the_rest_stays(self):
+        p, t = sheet()
+        spot = np.argmin(np.hypot(p[:, 0] - 40, p[:, 2] - 1540))
+        p[spot, 1] -= 2.0
+        soft = type("Soft", (), dict(mouth=(0.0, 0.0), nose=0.0))
+        q = features.even(p, t, soft, 20.0)
+        self.assertLess(-100.0 - q[spot, 1], 1.0)
+        far = np.hypot(p[:, 0] - 40, p[:, 2] - 1540) > 20
+        np.testing.assert_allclose(q[far], p[far], atol=1e-9)
+
+    def test_skin_that_the_map_splits_moves_as_one(self):
+        p, t = sheet(9)
+        q = np.concatenate((p, p[:9]))
+        mesh = Skin(q, np.concatenate((t, np.arange(8)[:, None] + [81, 82, 10])))
+        moved = mesh.moved(q, mesh.p + [0, -1, 0])
+        np.testing.assert_allclose(moved[:9], moved[81:])
+
+    def test_the_brows_follow_the_arch_of_each_woman(self):
+        flat, high = features.arch(casts.Cast(arch=0.0)), features.arch(casts.Cast(arch=1.2))
+        self.assertEqual(np.ptp(flat), 0.0)
+        self.assertGreater(np.ptp(high), np.ptp(features.arch(casts.Cast())))
+
+
+class Hair(unittest.TestCase):
+    @staticmethod
+    def strands(count, long, colour=0.1):
+        ring = 0.05 * np.array(((1.0, 0, 0), (-0.5, 0.8, 0), (-0.5, -0.8, 0)))
+        path = np.arange(4)[:, None] * [0, long / 3, 0]
+        roots = np.column_stack((np.linspace(-40, 40, count), np.zeros(count), np.full(count, 1700.0)))
+        p = (roots[:, None, None] + path[None, :, None] + ring).reshape(-1, 3)
+        tube = (3 * np.arange(3)[:, None, None] + hairdo.TUBE).reshape(-1, 3)
+        body = Bare(p, hair=(12 * np.arange(count)[:, None, None] + tube).reshape(-1, 3))
+        body.v[:, 8:11] = colour
+        return body
+
+    def test_each_hair_is_found_as_one_run_of_corners(self):
+        body = self.strands(5, 90.0)
+        lo, hi, size = hairdo.strands(body)
+        np.testing.assert_array_equal(lo, 12 * np.arange(5))
+        np.testing.assert_array_equal(hi, 12 * np.arange(5) + 11)
+        self.assertTrue((abs(size - 90) < 0.2).all())
+
+    def test_the_scalp_takes_the_colour_of_long_hair_and_the_brow_does_not(self):
+        body = self.strands(200, 120.0)
+        skin = np.array(((0.0, 0.0, 1700.0), (0.3, 0.0, 1700.0), (0.0, 0.3, 1700.0), (0.0, -90.0, 1620.0), (1.0, -90.0, 1620.0), (0.0, -90.0, 1621.0)))
+        first = len(body.p)
+        body.p = np.concatenate((body.p, skin))
+        body.v = np.concatenate((body.v, np.ones((6, 16), "f4")))
+        body.skin, body.mapped = first + np.arange(6).reshape(2, 3), np.zeros(len(body.p), bool)
+        hairdo.scalp(body)
+        self.assertLess(body.v[first, 8], 0.35)
+        self.assertEqual(body.v[first + 3, 8], 1.0)
+
+    def test_other_hair_keeps_its_light_and_dark(self):
+        body = self.strands(3, 90.0)
+        body.v[12:24, 8:11] *= 2
+        hairdo.dyed(body, (0.3, 0.1, 0.05))
+        np.testing.assert_allclose(body.v[0, 8:11], (0.3, 0.1, 0.05), rtol=1e-5)
+        np.testing.assert_allclose(body.v[12, 8:11], (0.6, 0.2, 0.1), rtol=1e-5)
 
 
 if __name__ == "__main__":

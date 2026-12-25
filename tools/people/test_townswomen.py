@@ -4,6 +4,7 @@ made-up head and without an export."""
 import json
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 
 import crowd
@@ -158,7 +159,7 @@ class York(unittest.TestCase):
         self.assertEqual(trades - {k for p in townswomen.PEOPLE for k in p.can}, set())
 
     def test_each_of_them_is_grown_up_and_no_two_are_alike(self):
-        looks = [(p.body, str(p.dyes), p.hair) for p in townswomen.PEOPLE]
+        looks = [(p.body, str(p.dyes), p.head) for p in townswomen.PEOPLE]
         self.assertEqual(len(looks), len(set(looks)))
         names = [p.name for p in townswomen.PEOPLE]
         self.assertFalse(set(names) & {p.name for p in crowd.PEOPLE})
@@ -171,6 +172,14 @@ class York(unittest.TestCase):
                 self.assertTrue(all(a in crowd.WORN and b in crowd.DYES for a, b in p.dyes.values()))
                 worn = f"{next(iter(p.dyes.values()))[0]}-kirtle" if p.dyes else ""
                 self.assertTrue(not worn or worn in townswomen.FITTED[p.body])
+
+    def test_each_woman_of_the_city_gets_a_body_of_about_her_age(self):
+        people = json.loads(townswomen.YORK.read_text(encoding="utf-8"))["outsiders"]
+        bodies = townswomen.bodies(people)
+        ages = {p["id"]: p["age"] for p in people if p["sex"] == "f"}
+        self.assertEqual(bodies.keys(), ages.keys())
+        self.assertLess(np.mean([abs(ages[k] - b.age) for k, b in bodies.items()]), 6.0)
+        self.assertLessEqual(max(Counter(b.name for b in bodies.values()).values()), 4)
 
     def test_no_woman_is_tanned_whatever_her_rank(self):
         for p in townswomen.PEOPLE:

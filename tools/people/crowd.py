@@ -21,6 +21,7 @@ from pathlib import Path
 import complexion
 import face
 import heads
+import linen
 import numpy as np
 import skull
 import tuck
@@ -98,8 +99,10 @@ class Person:
     #: How far his shoulders lie back behind a head that reaches forward.
     stoop: float = 0.0
     woman: bool = False
-    #: How full her face is, from -1 to 1.
-    full: float = 0.0
+    #: Which head of casts.py she gets, and the chance by which her linen falls.
+    head: str = ""
+    seed: int = 1
+    kerchief: bool = False
 
 
 def dyed(v, old, new):
@@ -171,8 +174,7 @@ def share(source, target):
         shutil.copyfile(source, target)
 
 
-def make(source, out, person, head=None):
-    """`head` is the one that a woman gets, as heads.py mixes it."""
+def make(source, out, person):
     man = json.loads((source / "resident.json").read_text())
     stature = man["motion"]["stature"]
     worn = {item["slot"] for item in man["items"]}
@@ -198,9 +200,8 @@ def make(source, out, person, head=None):
             if times is not None:
                 v[own, 8:11] = np.minimum(v[own, 8:11] * times, 1.6)
             faces = sum(s["triangles"] for s in item["sections"] if s["layer"] != "hair")
-            v, t = groomed(v, t, faces, person, stature)
-            if head is not None and not worn & {"veil", "wimple", "coif"}:
-                v = heads.scalp(v, t[: item["sections"][0]["triangles"]], t[faces:])
+            if not person.woman:
+                v, t = groomed(v, t, faces, person, stature)
             item["sections"][-1]["triangles"] = len(t) - faces
         if bend:
             v = skull.moved(v, stature, lambda p: skull.stooped(p, person.stoop), 1.0)
@@ -209,12 +210,15 @@ def make(source, out, person, head=None):
             v.astype("<f4").tofile(f)
             t.astype("<u4").tofile(f)
     (out / "resident.json").write_text(json.dumps(man))
-    if head is None:
+    if person.woman:
+        heads.give(out, person.head)
+        if worn & {"veil", "wimple"}:
+            linen.lay(out, person.seed, person.kerchief)
+        heads.finish(out, person.head, person.skin, HAIR.get(person.hair, ()))
+        tuck.main(out, hers=True)
+    else:
         face.main(out)
         tuck.main(out, source.parent / "apprentice")
-    else:
-        heads.give(out, head)
-        tuck.main(out, source.parent / "maid", True)
 
 
 # What a man can be in York by his clothes. The words are those of
@@ -608,18 +612,15 @@ def main(lights, out, *names, people=PEOPLE):
     lights, out = Path(lights), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     chosen = [p for p in people if (p.name in names if names else (lights / p.body / "resident.json").exists())]
-    women = [p for p in people if p.woman]
-    hers = heads.shares([(p.name, p.age) for p in women])
     for person in chosen:
-        head = heads.mixed(hers[person.name], person.age, person.full) if person.woman else None
         shutil.rmtree(out / person.name, ignore_errors=True)
-        make(lights / person.body, out / person.name, person, head)
+        make(lights / person.body, out / person.name, person)
         print("CROWD", person.name, person.rank, flush=True)
     there = [p for p in people if (out / p.name / "resident.json").exists()]
     table = [
         dict(
             name=p.name, folder=f"{out.name}/{p.name}", rank=p.rank, age=p.age,
-            can=list(p.can), looks=p.note, body=p.face or p.body, head="fitted" if p.own and not p.woman else p.name,
+            can=list(p.can), looks=p.note, body=p.head or p.face or p.body, head="fitted" if p.own and not p.woman else p.name,
         )
         | (dict(sex="f") if p.woman else {})
         for p in there

@@ -105,20 +105,22 @@ From the age of 30 on `skin.py` presses the folds of the years into a face. On a
 
 The pose of the men tells an arm from a hip by how far out it lies, so there is a limit to the breadth of her hips. Weight goes to the front and the back instead, and a source has to have a clear gap beside his own hips. Of the men at hand those with the seeds 320029, 322055, 187175 and 23752 have one. The others, broader at the hip, do not. `cover.py` stops when a hip was taken for an arm.
 
-[townswomen.py](../../../tools/people/townswomen.py) makes twenty people from these eight, 21 to 71 years old, and says what each can be in York. Each body has two sets of clothes. The oldest has a bent back. All trades that women have in `york-people.json` are covered. 
+[townswomen.py](../../../tools/people/townswomen.py) makes twenty people from these eight, 21 to 71 years old, and says what each can be in York. Each body has two sets of clothes. The oldest has a bent back. The two of the crone wait for a fitting of their own. All trades that women have in `york-people.json` are covered, and each of the 41 women there gets a body of about her age.
+
 ### Their heads
 
-Faces that were set by hand, or stretched by their height, looked damaged. So nobody of the twenty has such a face. [heads.py](../../../tools/people/heads.py) mixes a head for each from real ones:
+The generator knows men only. Heads that were stretched from those of men, or mixed from them, looked damaged or male. So their shape comes from elsewhere: [MakeHuman](https://github.com/makehumancommunity/makehuman) has adult female shapes, released under CC0, and [makehuman.py](../../../tools/people/makehuman.py) lays the skin of our map over them once. It reads the shapes of grown women only, never those of children or men, and never the body.
 
-- The generator gave the heads of fifteen men. They were laid over each other by the common map of the skin, and what sets them apart was taken to pieces: ten ways in which one head differs from another, and one more for stoutness.
-- What sets men apart from women was taken out of these ways first, so no mixture brings back the jaw or the brow of a man.
-- There is a mean head of a young woman and one of an old woman. **R** Both come from the change that makes a woman out of a man, further up on this page. A woman between 32 and 66 stands between them.
-- Her name decides how much she has of each way, and the choice falls on a head far from those of the others. **C** Young heads keep closer to the mean than old ones, for a face near the mean is taken for a good-looking one.
-- The small shapes of lips and nose come from the mean of the real heads, and the edge below the jaw is kept smooth.
+- [casts.py](../../../tools/people/casts.py) lists ten heads and says how old the skin is, how deep the lines are, the colours, the brows and the lids. Seven more women stand between two of the ten. **C** All of these faces are made up. No living or painted person was used.
+- [heads.py](../../../tools/people/heads.py) brings a fitted woman onto one of them, light or full. Her skin goes to the new shape by the map. The neck and the edges of her lids stay, and from the ears backward the head moves as one smooth whole.
+- [features.py](../../../tools/people/features.py) evens out small steps, brings the lids over the balls of the eyes and lays brows and lashes anew. [hairdo.py](../../../tools/people/hairdo.py) brings the hair onto the new head, below the cloth or into two plaits of three tresses. [facepaint.py](../../../tools/people/facepaint.py) paints the face: only pores and small veins of the source stay.
+- **C** All of them are fair. Who sells in the market is a little reddened, and nobody is tanned.
 
-The heads measure 101 to 117 mm from chin to the root of the nose, 129 to 141 mm over the cheekbones and 48 to 55 mm over the mouth. The mean face of a woman is no measured one. *Estimate*: how far its brows and jaw go. Women of one body share their skin and their hair, so they should not stand beside each other.
+Nobody may seem to be the sister of another. [apart.py](../../../tools/people/apart.py) compares eyes, nose and mouth alone. Between any two of the ten the same places lie at least 2.5 mm apart on average, for most pairs 3 to 5. The corners of every mouth are level to 0.2 mm. The red of the mouth is 40 to 52 mm broad, measured a little inside of its corners.
 
-A light woman without a cloth over her hair has 3,600 strands on her head and 340 that go on to the end of her plaits. So few cannot cover the scalp, so it has the colour of her hair.
+Her eyes lie some 6 mm deeper than those of the men, and up to 2 mm closer together. The game reads both from the eyeballs, and eyes and lids turn about the middle that it finds. The eyes of the men stay as they were.
+
+A light woman without a cloth over her hair cannot have as many strands as cover a scalp, so it has the colour of her hair.
 
 ### What they wear on their heads
 
@@ -129,7 +131,9 @@ A light woman without a cloth over her hair has 3,600 strands on her head and 34
 - **C** On the road a hood of wool can go over the kerchief, turned up. `dress.py` allows a woman no other.
 - **C** Two fingers of parted hair show at the brow of a maid and of a wife. The plaits are pinned up behind, and the linen stands out over them.
 
-[kerchief.py](../../../tools/people/wardrobe/kerchief.py) lays all three over the head with its hair, over the neck and over the shoulders of the finished kirtle. They are not simulated: the upper part follows the head and the lower part the shoulders. On a light woman the skin below a wimple is left away, and [tuck.py](../../../tools/people/tuck.py) lays the cheeks and the neck of the light maid there, whose neck is bare, because one can look in beside the chin. *Estimate*: how wide the folds are and where the hems lie.
+[kerchief.py](../../../tools/people/wardrobe/kerchief.py) lays all three over a full woman. They are not simulated: the upper part follows the head and the lower part the shoulders.
+
+On a light woman [linen.py](../../../tools/people/linen.py) lays them anew with the solver of the coats. A veil is a flat cloth of 744 by 505 mm that is pinned at the brow and the temples and falls from there, a kerchief is held at the nape by its knot, and a wimple goes below the chin first. The cloth lies on the head, falls beside the cheeks and rests on the shoulders, with other folds for each woman. *Estimate*: the weight of the linen, 0.14 kg/m², and the size of the cuts.
 
 ## Walk
 

@@ -157,6 +157,23 @@ fn the_lids_of_a_woman_close_though_her_eyes_lie_deeper() {
 }
 
 #[test]
+fn eyes_that_lie_closer_together_turn_about_their_own_middle() {
+    // Measured on two women: 1.5 mm nearer to the nose and 0.5 mm further out.
+    for aside in [-0.0015, 0.0005] {
+        let moved = |p: Vec3| p + Vec3::X * (aside * p.x.signum());
+        let mut walk = level(0.);
+        walk.find_eyes(balls(0.0055).map(moved));
+        for i in 0..2 {
+            let own = moved(level(0.).eye(i)) + Vec3::Y * 0.0065;
+            assert!(walk.eye(i).distance(own) < 1e-5, "eye {i} by {aside}");
+        }
+        // The eyes of a man stay, wherever his balls lie.
+        walk.find_eyes(balls(MEN[1]).map(moved));
+        assert_eq!(walk.eye(0), level(0.).eye(0));
+    }
+}
+
+#[test]
 fn his_eyes_open_in_the_middle_of_a_blink() {
     let walk = level(0.02);
     let look = |shut| {

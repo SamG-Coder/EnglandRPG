@@ -201,18 +201,25 @@ impl Walk {
 
     /// Centre of an eye in the bind pose.
     pub(super) fn eye(&self, i: usize) -> Vec3 {
-        self.bridge() + Vec3::new(0.0317 * side(i), self.deep, 0.)
+        self.bridge() + Vec3::new((0.0317 + self.wide) * side(i), self.deep, 0.)
     }
 
-    /// Eyes that lie deep turn about their own middle. All points of the
-    /// eyeballs in the bind pose are needed.
+    /// Eyes that lie deep turn about their own middle, and so do those that lie
+    /// closer together or further apart. All points of the eyeballs in the bind
+    /// pose are needed.
     pub(crate) fn find_eyes(&mut self, balls: impl Iterator<Item = Vec3>) {
-        let front = balls.map(|p| p.y).fold(f32::MAX, f32::min);
+        let (mut front, mut left) = (f32::MAX, [f32::MAX, f32::MIN]);
+        for p in balls {
+            front = front.min(p.y);
+            if p.x > 0. {
+                left = [left[0].min(p.x), left[1].max(p.x)];
+            }
+        }
         let deep = front + BALL - self.bridge().y;
-        self.deep = if (DEEP..0.015).contains(&deep) {
-            deep
+        [self.deep, self.wide] = if (DEEP..0.015).contains(&deep) {
+            [deep, (0.5 * (left[0] + left[1]) - 0.0317).clamp(-0.004, 0.004)]
         } else {
-            0.
+            [0.; 2]
         };
     }
 

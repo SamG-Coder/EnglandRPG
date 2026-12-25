@@ -94,6 +94,9 @@ pub(crate) struct Walk {
     /// How much deeper than those of the men the eyes lie, in metres.
     #[serde(skip)]
     pub(super) deep: f32,
+    /// How much further out than those of the men, on each side.
+    #[serde(skip)]
+    pub(super) wide: f32,
 }
 
 pub(super) struct Sole {

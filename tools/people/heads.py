@@ -1,228 +1,395 @@
-"""Gives a light woman a head of her own, mixed from real ones.
+"""Another head for a fitted woman, light or full.
 
-python tools/people/heads.py FOLDER NAME AGE [FULL]
+python tools/people/heads.py FOLDER NAME
 
-Nothing is stretched by its height here. The generator maps the skin of every
-head in the same way (`face.py`), so heads can be averaged and mixed place by
-place. `heads.npz` holds the mean head of a young and of an old woman, and the
-principal parts in which fifteen men of the generator differ from their mean.
-What makes a man of a woman is taken out of those parts, for it is no trait of
-her own. Each woman gets her share of each part by her name, and no two get
-nearly the same. A stout woman gets a share of the full cheeks of the stoutest
-of those men, and a thin one the opposite. The young stay nearer to the mean, for that is what makes a
-face look even, and with the years the mean goes over into the old one.
+NAME is one of casts.py. The generator knows men only, and a face of theirs that
+was stretched into that of a woman looked damaged. So the shape of her head
+comes from heads.npz, which makehuman.py made from the adult women of MakeHuman:
+one place in space for each place of the map that all our heads share. Her skin
+goes there, and what lies on her head goes along. Her eyes, the edges of the
+lids and her neck stay, because the game turns the eyes about a fixed point and
+the clothes were cut for the neck.
+
+features.py then makes the skin, the brows and the lashes fit the new shape,
+hairdo.py the hair and facepaint.py the colours. A woman whose cloths are laid
+anew needs the head first: heads.py, linen.py, then `finish` of this file.
+
+FOLDER is changed in place. Its files may be shared with other folders, for each
+is written anew. Lengths are millimetres on the Village axes over the sole of
+the first resident. What is known about faces stands in
+docs/engineering/people/women.md.
 """
 
 import json
+import os
 import sys
-import zlib
+from functools import lru_cache
 from pathlib import Path
 
+import casts
 import face
 import numpy as np
-import tresses
-import tuck
-from scipy.interpolate import LinearNDInterpolator, griddata
+from front import EYE, rims
+from scipy.interpolate import LinearNDInterpolator, RectBivariateSpline, griddata
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
+from skin import HEIGHT, SIDE
 from skull import ramp
 
-TABLE = Path(__file__).with_name("heads.npz")
-SHAPE = len(face.ROWS), len(face.COLUMNS), 3
-AT = np.stack(np.meshgrid(face.ROWS, face.COLUMNS, indexing="ij"), axis=-1).astype("f8")
-#: A finer grid for the small shapes of lips and nose.
-FINE = np.stack(np.meshgrid(np.arange(60, 901, 8), np.arange(-480, 481, 8), indexing="ij"), axis=-1).astype("f8")
-PARTS = 10
-#: Shares of each part, in standard deviations, for the young and for the old.
-WIDE = 1.35, 1.8
-#: No place of her head lies farther from the mean than this, in millimetres.
-MOST = 6.5, 9.0
-YOUNG, OLD = 32.0, 66.0
-TRIES = 300
-#: Row and column of the map where the generator folds the skin of the brow over
-#: itself on both sides, and millimetres of a step there.
-FOLD, STEP = (683.0, 212.0), (0.345, 0.52)
-#: A corner of the skin times this is its colour under the map.
-NEUTRAL = 0.503
-#: The scalp is a little darker than the hair on it, and this much of its colour.
-SHADE, TINT = 0.75, 0.9
-UNDER = 234, 192  # rows of the map between the front of the chin and its underside
+HERE = Path(__file__).resolve().parent
+ROWS, COLUMNS = np.arange(60.0, 949.0, 6.0), np.arange(-504.0, 505.0, 6.0)
+UNIT, FROM = 0.02, np.array((0.0, 0.0, 1600.0))  # as makehuman.py packs them
+THROAT = 1440.0, 1482.0  # below it nothing moves, above it everything
+CHIN = 205.0, 250.0  # rows in which the map goes on from the chin to the throat
+CLOTHS = "veil", "wimple", "coif", "hood", "hat"
+SHORT = 22.0  # the hairs of a face
 
 
-def mirrored(head):
-    """The head seen in a mirror."""
-    return head[..., ::-1, :] * np.array([-1.0, 1.0, 1.0])
+@lru_cache
+def table():
+    with np.load(HERE / "heads.npz") as f:
+        steps = f["heads"]
+        for axis in (2, 1):
+            steps = np.cumsum(steps, axis=axis, dtype="<i2")
+        return f["there"], dict(zip(f["names"].tolist(), UNIT * steps + FROM, strict=True))
 
 
-def even(head, own=0.0):
-    """Left and right alike, up to a share of what they differ."""
-    return head + 0.5 * (1.0 - own) * (mirrored(head) - head)
+def shape(name):
+    """Her head on the grid of the map, without a place where we have no map."""
+    there, every = table()
+    if name in casts.BETWEEN:
+        mix = casts.BETWEEN[name]
+        grid = mix.share * every[mix.a] + (1.0 - mix.share) * every[mix.b]
+    else:
+        grid = every[name]
+    return np.where(there[..., None], grid, np.nan)
 
 
-def filled(change, gone):
-    """What is known goes on into the places that a cloth has cut away."""
-    if gone.any():
-        change = change.copy()
-        change[gone] = griddata(AT[~gone], change[~gone], AT[gone], "nearest")
-        soft = np.stack([gaussian_filter(change[..., i], 1.5) for i in range(3)], axis=-1)
-        change[gone] = soft[gone]
-    return change
+class Body:
+    """One form of a body: its corners with places in millimetres, and the faces
+    of each section."""
+
+    def __init__(self, folder, item, stature):
+        self.folder, self.item, self.stature = Path(folder), item, stature
+        _, v, t = face.corners(self.folder, item)
+        self.v, self.t = v.copy(), t
+        self.p = 1000.0 * (v[:, :3].astype("f8") - [0.0, 0.0, stature])
+        self.mapped = face.on_map(v, item, t)
+
+    @property
+    def far(self):
+        return bool(self.item.get("far"))
+
+    def layers(self, layer):
+        first, found = 0, []
+        for section in self.item["sections"]:
+            k = self.t[first : first + section["triangles"]]
+            first += section["triangles"]
+            if section["layer"] == layer:
+                found.append(k)
+        return found
+
+    @property
+    def skin(self):
+        return self.layers("skin")[0]
+
+    @property
+    def hair(self):
+        return self.layers("hair")
+
+    def turning(self):
+        """What turns with the eyes."""
+        own, first = np.zeros(len(self.v), bool), 0
+        for section in self.item["sections"]:
+            if section.get("binding") == "gaze":
+                own[self.t[first : first + section["triangles"]]] = True
+            first += section["triangles"]
+        return own
+
+    def eyes(self):
+        own = np.zeros(len(self.v), bool)
+        for k in self.layers("eyes"):
+            own[k] = True
+        return own
+
+    def at(self):
+        """Rows and columns of the corners with a place in the map."""
+        return self.v[self.mapped, 13] * HEIGHT, self.v[self.mapped, 12] * SIDE - SIDE // 2
+
+    def changed(self, p, v, t):
+        """Take other corners. The faces that are new belong to the last hair."""
+        self.item["sections"][-1]["triangles"] += len(t) - len(self.t)
+        self.p, self.v, self.t = p, v, t
+        self.item["vertices"], self.item["triangles"] = len(v), len(t)
+        self.mapped = face.on_map(v, self.item, t)
+
+    def save(self):
+        self.v[:, :3] = self.p / 1000.0 + [0.0, 0.0, self.stature]
+        path = self.folder / (self.item["asset"] + ".bin")
+        fresh = path.with_suffix(".fresh")
+        with fresh.open("wb") as f:
+            self.v.astype("<f4").tofile(f)
+            self.t.astype("<u4").tofile(f)
+        os.replace(fresh, path)
 
 
-def calm(change):
-    """Without small bumps below the edge of the jaw. The skin turns inwards
-    there between two places of the grid, on each head at another row."""
-    soft = np.stack([gaussian_filter(change[..., i], (1.6, 1.4), mode="nearest") for i in range(3)], axis=-1)
-    return change + ramp(*UNDER, face.ROWS)[:, None, None] * (soft - change)
-
-
-def small(grid, fine):
-    """What the fine grid of a head shows beyond the coarse one."""
-    r, c = FINE.reshape(-1, 2).T
-    return fine - face.field(grid)(r, c).reshape(fine.shape)
-
-
-def features():
-    """Where the small shapes count: from the chin to the bridge of the nose."""
-    r, c = FINE[..., 0], np.abs(FINE[..., 1])
-    return (ramp(200, 232, r) * ramp(520, 470, r) * ramp(220, 170, c))[..., None]
-
-
-def fitted(folder):
-    """The head of a light person on both grids, in millimetres over the sole of
-    the first resident, and where it has no place of its own."""
+def woman(folder):
+    """What stands in her folder about her, and the forms of her body."""
     folder = Path(folder)
-    person = json.loads((folder / "resident.json").read_text())
-    item = next(item for item in person["items"] if item["asset"] == "body-near")
-    _, v, t = face.corners(folder, item)
-    own = face.on_map(v, item, t)
-    p = 1000.0 * (v[own, :3].astype("f8") - [0.0, 0.0, person["motion"].get("stature", 0.0)])
-    at = LinearNDInterpolator(np.column_stack((v[own, 13] * face.HEIGHT, v[own, 12] * face.SIDE - face.SIDE // 2)), p)
-    grid, fine = at(AT), at(FINE)
-    return grid, fine, np.isnan(grid[..., 0])
+    man = json.loads((folder / "resident.json").read_text())
+    stature = man["motion"].get("stature", 0.0)
+    return man, [Body(folder, item, stature) for item in man["items"] if item["slot"] == "body"]
 
 
-def years(age):
-    """How far she is on the way from the young head to the old one."""
-    return float(ramp(YOUNG, OLD, np.array(float(age))))
+def told(folder, man):
+    path = Path(folder) / "resident.json"
+    fresh = path.with_suffix(".fresh")
+    fresh.write_text(json.dumps(man))
+    os.replace(fresh, path)
 
 
-def shares(people):
-    """What each of these women, name and age, has of every part."""
-    done = {}
-    for name, age in people:
-        rng = np.random.default_rng(zlib.crc32(("head " + name).encode()))
-        wide = np.interp(years(age), (0.0, 1.0), WIDE)
-        some = rng.normal(0.0, 0.75 * wide, (TRIES, PARTS)).clip(-wide, wide)
-        others = np.array(list(done.values())).reshape(-1, PARTS)
-        away = np.linalg.norm(some[:, None] - others[None], axis=2).min(1, initial=9.0)
-        done[name] = some[away.argmax()]
-    return done
+def covered(man):
+    return any(item["slot"] in CLOTHS for item in man["items"])
 
 
-def mixed(share, age, full=0.0, table=None):
-    """Her head on the grid. `full` is 1 for one as stout as the stoutest man."""
-    table = table or np.load(TABLE)
-    t = years(age)
-    mean = (1.0 - t) * table["young"].astype("f8") + t * table["old"]
-    own = np.tensordot(share, table["parts"].astype("f8"), 1) + full * table["stout"].astype("f8")
-    size, most = np.linalg.norm(own, axis=-1, keepdims=True), np.interp(t, (0.0, 1.0), MOST)
-    return mean + own * most * np.tanh(size / most) / np.maximum(size, 1e-6)
+def hairs(t):
+    """The first and the last corner of each hair: runs of corners that faces
+    join, as src/people/mouth.rs reads them."""
+    first = t.min()
+    count = t.max() - first + 2
+    step = np.zeros(count, int)
+    np.add.at(step, t.min(1) - first, 1)
+    np.add.at(step, t.max(1) - first, -1)
+    end = np.flatnonzero(np.cumsum(step)[: count - 1] <= 0)
+    return np.r_[0, end[:-1] + 1] + first, end + first
 
 
-def unfolded(v, own):
-    """The brow without the small fold that the generator leaves on both sides."""
-    r, c = v[:, 13] * face.HEIGHT, v[:, 12] * face.SIDE - face.SIDE // 2
-    out = v.copy()
-    for side in (-1, 1):
-        a, b = (r - FOLD[0]) * STEP[0], (c - side * FOLD[1]) * STEP[1]
-        away = np.where(own, np.hypot(a, b), 99.0)
-        inside, around = np.flatnonzero(away < 8.0), np.flatnonzero((away > 5.0) & (away < 15.0))
-        if len(around) < 12 or not len(inside):
-            continue
-        terms = np.column_stack((np.ones(len(v)), a, b, a * a, a * b, b * b))
-        flat = np.linalg.lstsq(terms[around], v[around][:, [0, 1, 2, 4, 5, 6]].astype("f8"), rcond=None)[0]
-        new = terms[inside] @ flat
-        new[:, 3:] /= np.linalg.norm(new[:, 3:], axis=1, keepdims=True)
-        share = ramp(8.0, 5.0, away[inside])[:, None]
-        old = v[inside][:, [0, 1, 2, 4, 5, 6]]
-        out[np.ix_(inside, [0, 1, 2, 4, 5, 6])] = old + share * (new - old)
-    return out
+# How her head goes over to the new one.
 
 
-def unfold(folder):
-    for item in json.loads((Path(folder) / "resident.json").read_text())["items"]:
-        if item["slot"] == "body":
-            _, v, t = face.corners(Path(folder), item)
-            tuck.stored(Path(folder), item, unfolded(v, face.on_map(v, item, t)), t)
+def filled(move):
+    """The shifts of the grid, also where there is no map."""
+    gone = np.isnan(move[..., 0])
+    rows, columns = np.meshgrid(ROWS, COLUMNS, indexing="ij")
+    move = move.copy()
+    move[gone] = griddata(np.column_stack((rows[~gone], columns[~gone])), move[~gone], np.column_stack((rows[gone], columns[gone])), "nearest")
+    move[gone] = np.stack([gaussian_filter(move[..., k], 2) for k in range(3)], -1)[gone]
+    return move
 
 
-def give(folder, head):
-    """Bring the light woman in this folder to that head. The small shapes of
-    lips and nose come from the mean of the real heads."""
-    unfold(folder)
-    now, fine, gone = fitted(folder)
-    broad = calm(filled(head - now, gone))
-    r, c = FINE.reshape(-1, 2).T
-    own = features()
-    with np.load(TABLE) as table:
-        less = np.nan_to_num(table["small"] - small(filled(now, gone), fine))
-    by = face.change(folder, face.field(broad)(r, c).reshape(FINE.shape[:2] + (3,)) + own * less, False)
-    return f"the skin moves {by.mean():.1f} mm, at most {by.max():.1f}"
+class Beside:
+    """From the ears backward the head moves as one smooth whole, and each ear as
+    one piece. Else its front would go with the map, its back with the nearest
+    skin, and it would tear."""
 
-def scalp(v, skin, hair):
-    """The body with the scalp in the colour of the long hair that grows from it.
-    `skin` and `hair` are the faces of both, as they lie in the file."""
-    first = hair[::6, 0]
-    begins = np.r_[True, first[1:] != first[:-1] + 3]
-    ends = np.r_[np.flatnonzero(begins)[1:], len(first)] - 1
-    root, tip = first[begins], first[ends] + 3
-    grown = np.linalg.norm(v[root, :3] - v[tip, :3], axis=1) > 0.4 * tresses.CAP
-    if grown.sum() < 100:
-        return v
-    roots = v[root[grown], :3].astype("f8")
-    tree = cKDTree(roots)
-    apart = np.median(tree.query(roots, 7)[0][:, -1])
-    own = np.unique(skin)
-    near = tree.query(v[own, :3], 6)[0][:, -1]
-    share = np.clip((2.6 * apart - near) / (1.4 * apart), 0, 1)
-    share = TINT * (share * share * (3 - 2 * share))[:, None]
-    colour = SHADE * np.median(v[root[grown], 8:11], axis=0) / NEUTRAL
-    v = v.copy()
-    v[own, 8:11] += share * (colour - v[own, 8:11])
-    return v
+    EAR, SIZE = np.array((70.0, -8.0, 1568.0)), np.array((15.0, 27.0, 29.0))
+    WIDE, FEW = 11.0, 60
 
+    def __init__(self, p, move, rows, columns):
+        ear = (abs(columns) > 366) & (rows > 395) & (rows < 585)
+        some = np.flatnonzero(~ear & (p[:, 2] > THROAT[0]))
+        some = some[np.unique(np.round(p[some] / 3.0), axis=0, return_index=True)[1]]
+        self.tree, self.move = cKDTree(p[some]), move[some]
+        around = np.array([[self.EAR[0] - 6.0, self.EAR[1] + y, self.EAR[2] + z] for y in (-22, -10, 8) for z in (-20, 0, 20)])
+        self.ears = [self.soft(around * [side, 1, 1]).mean(0) for side in (1, -1)]
 
-def make(men, women, stout):
-    """The table from the light men in a folder and from the women on the grid.
-    `stout` is the chart of the stoutest man."""
-    charts = {}
-    for folder in sorted(Path(men).iterdir()):
-        person = json.loads((folder / "resident.json").read_text())
-        chart = next(item["swatch"] for item in person["items"] if item["slot"] == "body")
-        if chart not in charts:
-            charts[chart] = fitted(folder)
-    tiny = [np.nan_to_num(small(filled(head, gone), fine)) for head, fine, gone in charts.values()]
-    middle = np.nanmedian([head for head, _, _ in charts.values()], axis=0)
-    middle = filled(middle, np.isnan(middle[..., 0]))
-    heads = np.array([middle + filled(head - middle, gone) for head, _, gone in charts.values()])
-    man = even(heads.mean(0))
-    tiny = even(np.mean(tiny, 0)) * features()
-    young, old = (even(np.array(women[k]).mean(0)) for k in ("young", "old"))
-    apart = even(heads - man, 0.2).reshape(len(heads), -1)
-    male = (man - 0.5 * (young + old)).ravel()
-    male /= np.linalg.norm(male)
-    apart -= np.outer(apart @ male, male)
-    full = apart[list(charts).index(stout)].copy()
-    apart -= np.outer(apart @ full, full) / (full @ full)
-    _, size, parts = np.linalg.svd(apart - apart.mean(0), full_matrices=False)
-    parts = parts[:PARTS] * size[:PARTS, None] / np.sqrt(len(heads) - 1)
-    return dict(young=young, old=old, parts=parts.reshape(-1, *SHAPE), stout=full.reshape(SHAPE), small=tiny)
+    def soft(self, q):
+        out = np.empty_like(q)
+        for a in range(0, len(q), 200_000):
+            far, who = self.tree.query(q[a : a + 200_000], self.FEW, workers=-1)
+            w = np.exp(-(far**2 - far[:, :1] ** 2) / (2 * self.WIDE**2))
+            out[a : a + 200_000] = (self.move[who] * w[..., None]).sum(1) / w.sum(1, keepdims=True)
+        return out
+
+    def __call__(self, q, move):
+        """The shifts of places that had these."""
+        m = ramp(-56, -42, q[:, 1])
+        k = np.flatnonzero(m > 0)
+        new = self.soft(q[k])
+        for side, ear in zip((1, -1), self.ears, strict=True):
+            w = 1.0 - ramp(1.0, 1.9, np.linalg.norm((q[k] * [side, 1, 1] - self.EAR) / self.SIZE, axis=1))
+            new += w[:, None] * (ear - new)
+        move = move.copy()
+        move[k] += m[k, None] * (new - move[k])
+        return move
 
 
-def main(folder, name, age, full=0.0):
-    share = shares([(name, float(age))])[name]
-    print(f"{name}: {give(folder, mixed(share, float(age), float(full)))}")
+class Shift:
+    """How the skin of one form goes from her head to the head of a cast, and
+    everything on it."""
+
+    def __init__(self, body, name):
+        p, rows, columns = body.p[body.mapped], *body.at()
+        grid = np.meshgrid(ROWS, COLUMNS, indexing="ij")
+        now = LinearNDInterpolator(np.column_stack((rows, columns)), p)(*grid)
+        self.fields = [RectBivariateSpline(ROWS, COLUMNS, k) for k in np.moveaxis(filled(shape(name) - now), -1, 0)]
+        self.edge = rims(body.p, body.skin)
+        move = self.chin(p, self.by_map(rows, columns), rows)
+        self.beside = Beside(p, move, rows, columns)
+        self.move, self.tree = self.beside(p, move), cKDTree(p)
+
+    def by_map(self, rows, columns):
+        r, c = np.clip(rows, ROWS[0], ROWS[-1]), np.clip(columns, COLUMNS[0], COLUMNS[-1])
+        return np.column_stack([f.ev(r, c) for f in self.fields])
+
+    @staticmethod
+    def chin(p, move, rows):
+        """Below the chin the map jumps from the front to the throat. There the
+        shift is even in space."""
+        k = np.flatnonzero((p[:, 2] < 1540) & (p[:, 2] > 1440))
+        tree = cKDTree(p[k])
+        weight = np.maximum(tree.query(p[k], 7)[0][:, -1], 0.3) ** 2 * np.where(rows[k] > CHIN[0], 3.0, 1.0)
+        soft = move.copy()
+        for i in np.flatnonzero((p[:, 2] < 1535) & (p[:, 2] > 1445) & (rows < CHIN[1])):
+            near = tree.query_ball_point(p[i], 16)
+            w = np.exp(-((p[k][near] - p[i]) ** 2).sum(1) / (2 * 6.0**2)) * weight[near]
+            soft[i] = w @ move[k][near] / w.sum()
+        return move + ramp(248, 216, rows)[:, None] * (soft - move)
+
+    def carried(self, q):
+        """The shift of whatever lies on the skin."""
+        out = np.empty_like(q)
+        for a in range(0, len(q), 300_000):
+            far, who = self.tree.query(q[a : a + 300_000], 8, workers=-1)
+            wide = np.maximum(0.6 * far[:, -1:], 2.0)
+            w = np.exp(-0.5 * ((far - far[:, :1]) / wide) ** 2)
+            out[a : a + 300_000] = (self.move[who] * w[..., None]).sum(1) / w.sum(1, keepdims=True)
+        return self.beside(q, out)
+
+    def share(self, p):
+        """Nothing at the edges of the lids and in the neck."""
+        far = self.edge.query(p[:, [0, 2]])[0]
+        near = ramp(-78, -86, p[:, 1])
+        wide = np.where(p[:, 2] < 1599, 9.0, 6.5)
+        return ramp(*THROAT, p[:, 2]) * (1.0 - near * (1.0 - ramp(0, 1, (far - 0.6) / (wide - 0.6))))
+
+
+def rounded(p):
+    """The back of a head whose hair is drawn over it to two plaits: widest at the
+    height of the ears."""
+    y = p[:, 1] - 10.0
+    far = np.maximum(np.hypot(p[:, 0], y), 1.0)
+    out = 10.0 * np.exp(-(((p[:, 2] - 1577.0) / 30.0) ** 2)) - 4.5 * np.exp(-(((p[:, 2] - 1662.0) / 26.0) ** 2))
+    out *= ramp(5, 55, y)
+    return np.column_stack((out * p[:, 0] / far, out * y / far, 0.0 * y))
+
+
+def reshaped(body, shift, full):
+    """The places of a form with the new head."""
+    p, by = body.p, np.zeros_like(body.p)
+    by[body.mapped] = shift.move if full or not body.far else shift.beside(p[body.mapped], shift.chin(p[body.mapped], shift.by_map(*body.at()), body.at()[0]))
+    strand = np.zeros(len(p), bool)
+    for t in body.hair:
+        strand[t] = True
+    rest = np.flatnonzero(~body.mapped & ~strand & (p[:, 2] > THROAT[0]))
+    by[rest] = shift.carried(p[rest])
+    for t in body.hair:
+        lo, hi = hairs(t)
+        own = np.arange(lo.min(), hi.max() + 1)
+        # Each ring of a hair goes as a whole, and the short ones of the face
+        # keep their form.
+        rings = p[own].reshape(-1, 3, 3).mean(1)
+        up = rings[:, 2] > THROAT[0]
+        move = np.zeros_like(rings)
+        move[up] = shift.carried(rings[up])
+        size = np.linalg.norm(p[lo] - p[hi], axis=1)
+        first, last = (lo - lo.min()) // 3, (hi - lo.min()) // 3
+        for i in np.flatnonzero((size < SHORT) & (p[lo][:, 1] < -60) & (p[lo][:, 2] > 1480)):
+            move[first[i] : last[i] + 1] = move[first[i]]
+        by[own] = np.repeat(move, 3, 0)
+    if full:
+        by += rounded(p + by)
+    by *= shift.share(p)[:, None]
+    by[body.turning()] = 0.0
+    solid = ~strand
+    by[solid] = face.joined(p[solid] / 1000.0, by[solid], body.mapped[solid])
+    return p + by
+
+
+def eyed(body, cast):
+    """Her eyes further apart or closer together, and the openings turned: the
+    lids slide round the balls."""
+    p = body.p
+    side, x, z = np.sign(p[:, 0]), abs(p[:, 0]) - EYE[0], p[:, 2] - EYE[1]
+    share = ramp(32, 17, np.hypot(x, z)) * ramp(-55, -72, p[:, 1])
+    turn = np.radians(cast.tilt) * share * ~body.turning()
+    out = cast.apart * share * np.clip((x + EYE[0] - 3) / 9, 0, 1)
+    moved = p.copy()
+    moved[:, 0] = side * (EYE[0] + x * np.cos(turn) - z * np.sin(turn) + out)
+    moved[:, 2] = EYE[1] + z * np.cos(turn) + x * np.sin(turn)
+    kept = side == 0
+    moved[kept] = p[kept]
+    return moved
+
+
+def give(folder, name):
+    """Her head and all that lies on it in the shape of this cast."""
+    man, forms = woman(folder)
+    full = not man.get("light")
+    shift = Shift(forms[0], name)
+    for body in forms:
+        old = body.p
+        body.p = reshaped(body, shift, full)
+        body.p = eyed(body, casts.named(name))
+        turned(body, old, body.p)
+        body.save()
+    for item in man["items"]:
+        if item["slot"] in face.WORN and item["slot"] != "body":
+            cloth = Body(folder, item, forms[0].stature)
+            high = cloth.p[:, 2] > THROAT[0]
+            old = cloth.p.copy()
+            cloth.p[high] += shift.carried(cloth.p[high]) * shift.share(cloth.p[high])[:, None]
+            turned(cloth, old, cloth.p)
+            cloth.save()
+
+
+def turned(body, old, new):
+    """The directions of the solid corners after their faces have turned."""
+    count = sum(s["triangles"] for s in body.item["sections"] if s["layer"] != "hair")
+    turn = face.upright(new, body.t[:count]) - face.upright(old, body.t[:count])
+    n = body.v[:, 4:7] + turn
+    size = np.linalg.norm(n, axis=1, keepdims=True)
+    kept = (abs(turn).max(1) > 1e-6) & (size[:, 0] > 0.3)
+    body.v[kept, 4:7] = (n / np.maximum(size, 1e-9))[kept]
+
+
+def finish(folder, name, tone="pale", hair=()):
+    """Skin, brows, lashes, hair and colours for a woman with the shape of this
+    cast. `hair` is another colour than that of the cast."""
+    import facepaint
+    import features
+    import hairdo
+
+    man, forms = woman(folder)
+    cast, full = casts.named(name), not man.get("light")
+    before = None
+    for body in forms:
+        hairdo.dyed(body, hair or cast.hair)
+        if not full:
+            hairdo.fuller(body)
+            hairdo.finer(body)
+        old = body.p.copy()
+        before = before or features.Softened(body, cast)
+        features.skin(body, cast, before, full)
+        rim = rims(body.p, body.skin)
+        if not full:
+            hairdo.laid(folder, man, body)
+        brow, lash = features.hairs(body, cast, rim, full)
+        features.coloured(body, cast, brow, lash)
+        features.directed(body, old)
+        if not full:
+            hairdo.plaited(body)
+        body.save()
+    told(folder, man)
+    (facepaint.whole if full else facepaint.paint)(folder, cast, tone, seed=sum(map(ord, name)))
+    for body in woman(folder)[1]:
+        hairdo.scalp(body)
+        body.save()
+
+
+def main(folder, name):
+    give(folder, name)
+    finish(folder, name)
 
 
 if __name__ == "__main__":
