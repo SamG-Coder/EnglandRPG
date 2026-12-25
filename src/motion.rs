@@ -97,6 +97,8 @@ enum Channel {
     #[default]
     Rigid,
     Prop,
+    /// It goes round and round while the mill grinds, `degrees` in a second.
+    Wheel,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -121,6 +123,20 @@ impl Motion {
             "invalid motion"
         );
         Ok(())
+    }
+    pub(crate) fn is_wheel(&self) -> bool {
+        matches!(self.channel, Channel::Wheel)
+    }
+    fn at(self, time: Time, prop: f32) -> Mat4 {
+        match self.channel {
+            Channel::Rigid => self.matrix(time.rigid),
+            Channel::Prop => self.matrix(prop),
+            // Whole turns go first, so that it still runs evenly after hours.
+            Channel::Wheel => {
+                let turn = 360. / f64::from(self.degrees.abs()).max(1e-3);
+                self.matrix((time.wheel % turn) as f32)
+            }
+        }
     }
     fn matrix(self, t: f32) -> Mat4 {
         if t == 0. {
@@ -176,6 +192,8 @@ pub struct Time {
     pub light: f32,
     pub rigid: f32,
     pub wind: f32,
+    /// For how many seconds the mills have ground.
+    pub wheel: f64,
 }
 impl Time {
     pub fn at(t: f32) -> Self {
@@ -184,6 +202,7 @@ impl Time {
             light: t,
             rigid: t,
             wind: 4. * t,
+            wheel: 4. * f64::from(t),
         }
     }
     pub fn validate(self) -> Result<()> {
@@ -191,7 +210,9 @@ impl Time {
             [self.light, self.camera, self.rigid]
                 .iter()
                 .all(|v| (0.0..=1.).contains(v))
-                && (0.0..=86400.).contains(&self.wind),
+                && (0.0..=86400.).contains(&self.wind)
+                && self.wheel.is_finite()
+                && self.wheel >= 0.,
             "time outside the authored range"
         );
         Ok(())
@@ -397,10 +418,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
                 }
                 Kind::Rigid => {
                     let movement = part.motion.expect("validated rigid part");
-                    movement.matrix(match movement.channel {
-                        Channel::Rigid => time.rigid,
-                        Channel::Prop => prop,
-                    })
+                    movement.at(time, prop)
                 }
                 Kind::Object => AWAY,
                 Kind::Static
@@ -484,6 +502,36 @@ mod tests {
                 .abs_diff_eq(pivot + Vec3::Y, 1e-6)
         );
         assert!(Motion { axis: [0.; 3], ..m }.validate().is_err());
+    }
+    #[test]
+    fn a_wheel_turns_by_the_clock_and_runs_evenly_after_a_day() {
+        let wheel = Motion {
+            channel: Channel::Wheel,
+            pivot: [3., 0., 1.],
+            axis: [0., 1., 0.],
+            degrees: -44.,
+            translation: [0., 0., 0.],
+        };
+        wheel.validate().unwrap();
+        let at = |wheel_: f64| {
+            let time = Time {
+                rigid: 0.7,
+                wheel: wheel_,
+                ..Time::default()
+            };
+            wheel.at(time, 0.4)
+        };
+        assert_eq!(at(0.), Mat4::IDENTITY);
+        // A quarter of a turn, and the same one after a thousand whole ones.
+        let quarter = 90. / 44.;
+        let rim = Vec3::new(5., 0., 1.);
+        for whole in [0., 1000.] {
+            let seen = at(quarter + whole * 360. / 44.).transform_point3(rim);
+            assert!(seen.abs_diff_eq(Vec3::new(3., 0., 3.), 1e-3), "{seen}");
+        }
+        let long = 80000.;
+        let step = at(long + 0.016).transform_point3(rim) - at(long).transform_point3(rim);
+        assert!((step.length() - 2. * 44f32.to_radians() * 0.016).abs() < 1e-4);
     }
     #[test]
     fn moving_emitter_stays_coincident() {

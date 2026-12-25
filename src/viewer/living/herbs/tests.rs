@@ -392,14 +392,18 @@ fn fruit_goes_with_its_twig_in_the_wind() {
 #[ignore = "finds new keys and prints them"]
 fn find_the_easiest_way_to_hold_his_hand_there() {
     let all = [
-        ("stem", &hands::STEM[..], Grip::Shaft),
-        ("fruit", &hands::FRUIT[..], Grip::Full),
-        ("peg", &hands::PEG[..], Grip::Shaft),
+        ("stem", &hands::STEM[..], Grip::Shaft, 0.9),
+        ("fruit", &hands::FRUIT[..], Grip::Full, 0.9),
+        ("peg", &hands::PEG[..], Grip::Shaft, 0.9),
+        ("over", &hands::OVER[..], Grip::Full, 1.8),
+        ("cup", &hands::CUP[..], Grip::Full, 1.2),
+        ("side", &hands::SIDE[..], Grip::Full, 1.2),
+        ("stows", &hands::STOWS[..], Grip::Full, 0.6),
     ];
-    for (name, keys, grip) in all {
+    for (name, keys, grip, strict) in all {
         for key in keys {
-            ease(name, *key, 0.9, |key, walk, frame| {
-                reaches(key, grip, 1., walk, frame)
+            ease(name, *key, strict, |key, walk, frame| {
+                hands::reaches(key, (grip, 0.), 1., walk, frame)
             });
         }
     }

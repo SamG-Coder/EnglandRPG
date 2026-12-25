@@ -301,7 +301,7 @@ def lie(land, stretch=(0., 1e9), widest=22.):
         p = np.stack([x, y, 0.*x], 1)
         patch, chalk, trees = noise(p, 1.5, 441), land.chalky(x, s), land.wooded(x, y)
         bare = np.where(kind == 0, 1.-share, .75*(kind == 2)*(look['bare'] > .3))
-        dry = (look['pond'] > 1.1) & (look['stone'] < .3) & (abs(s-BRIDGE) > 15.)
+        dry = (look['pond'] > 1.1) & (look.get('floor', 0.*x) < .5) & (look['stone'] < .3) & (abs(s-BRIDGE) > 15.)
         r = wood.dice(i, j, salt+2)
         flat = [np.clip(v, -1.1, 1.1) for v in (dx, dy)]
 

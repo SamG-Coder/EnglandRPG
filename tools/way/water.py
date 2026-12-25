@@ -43,11 +43,16 @@ def river(land):
                                   land.bridge-way.WEIR+np.arange(-6., 6., .5)]))
     t = np.array([-18., -15.5, -14., -13., -12., -10., -6., 0., 6., 10., 12., 13., 14., 15.5, 18.])
     along, off = np.repeat(s, len(t)), np.tile(t, len(s))
-    up = land.bridge-along-way.WEIR
+    return beside(land.river, along, off), land.water(along), grid(len(s), len(t)), RIVER, *flow(land, along, off)
+
+
+def flow(land, along, off):
+    """How fast the river runs at each point of its sheet, and its chart."""
+    slanted = getattr(land, 'slanted', lambda off, run: run)
+    up = land.bridge-slanted(off, along)-way.WEIR
     speed = np.where(up > 0., .30, .75)+1.5*np.exp(-((up+1.2)/2.6)**2)
     # By the banks and in the shallows it is held back.
-    speed = speed*(1.-.75*smooth((abs(off)-9.)/6.))+.02
-    return beside(land.river, along, off), land.water(along), grid(len(s), len(t)), RIVER, speed, (along, off)
+    return speed*(1.-.75*smooth((abs(off)-9.)/6.))+.02, (along, off)
 
 
 def brook(land):

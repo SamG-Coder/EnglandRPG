@@ -1,8 +1,6 @@
 """What stood and hung in the parish church of Wharram, as an annex to the
 finished village.
 
-    python tools/city/village_church.py [OUT.json] [VILLAGE]
-
 The church itself, its altars, font, screen and chest are the village's. Here
 come the paint on its walls, the rood, the images, what the parish had to find
 for the service, the lights, and the traces of those who use them. Local axes:
@@ -38,10 +36,10 @@ def facing(front):
 
 
 class Church:
-    def __init__(self, village, seed=1368):
-        self.village = village
+    def __init__(self, site, seed=1368):
+        self.site = site
+        self.village = village = site.village
         self.rng = np.random.default_rng([seed, 11, 11])
-        self.site = annex.Annex(village)
         v, self.faces = village.part("St Martin's | Renders and reveals", True)
         c, s = cos(TURN), sin(TURN)
         here = lambda d: np.stack([c*d[:, 0]+s*d[:, 1], -s*d[:, 0]+c*d[:, 1], d[:, 2]], 1)
@@ -591,14 +589,8 @@ def lamp(c):
     c.site.hang(c.there(at), c.along)
 
 
-def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else 'out/rooms/wharram.json'
-    c = Church(annex.Village(sys.argv[2] if len(sys.argv) > 2 else 'out/holding/village'))
+def furnish(site):
+    """All of it into the annex of the village."""
+    c = Church(site)
     for step in (paint, rood, images, altars, service, people, lamp, traces):
         step(c)
-    c.site.write(out)
-    return c
-
-
-if __name__ == '__main__':
-    main()

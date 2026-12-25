@@ -14,6 +14,7 @@ import inn
 import kit
 import mural
 import roof
+import tackle
 import wares
 
 
@@ -33,7 +34,8 @@ def turned_away(mesh):
 class Pieces(unittest.TestCase):
     def test_no_two_pieces_of_a_kind_are_the_same(self):
         chance = rng()
-        for make in (furniture.table, furniture.form, furniture.stool, furniture.chest, wares.cloak, wares.cup, wares.boots):
+        for make in (furniture.table, furniture.form, furniture.stool, furniture.chest, wares.cloak, wares.cup, wares.boots,
+                     tackle.yoke, tackle.straw_bed, tackle.truss, tackle.distaff):
             with self.subTest(make=make.__name__):
                 a, b = (make(chance).arrays()[0] for _ in range(2))
                 n = min(len(a), len(b))
@@ -41,7 +43,8 @@ class Pieces(unittest.TestCase):
 
     def test_every_face_looks_the_way_of_its_corners(self):
         chance = rng()
-        for make in (furniture.table, furniture.settle, furniture.chair, furniture.aumbry, wares.cloak, wares.hat, carve.mary):
+        for make in (furniture.table, furniture.settle, furniture.chair, furniture.aumbry, wares.cloak, wares.hat, carve.mary,
+                     tackle.yoke, tackle.straw_bed, tackle.sickle, tackle.spade, tackle.larder):
             with self.subTest(make=make.__name__):
                 self.assertLess(turned_away(wares.righted(make(chance))), .002)
 
@@ -131,6 +134,7 @@ class Annex(unittest.TestCase):
         it = annex.Annex(Village())
         it.part('Stool', furniture.stool(rng(), .4, 'round'))
         it.block([(0., 0.), (1., 1.), (.8, 1.2), (-.2, .2)])
+        it.seats.append(dict(id='stool', at=np.array([1., 2., .4]), sword=[np.array([0., 1.])]))
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder)/'rooms.json'
             it.write(file)
@@ -138,6 +142,7 @@ class Annex(unittest.TestCase):
             size = file.with_suffix('.bin').stat().st_size
         self.assertEqual(size, 64*head['vertices']+12*head['triangles'])
         self.assertEqual(head['triangles'], sum(p['triangles'] for p in head['parts']))
+        self.assertEqual(head['seats'], [dict(id='stool', at=[1., 2., .4], sword=[[0., 1.]])])
         # upright boxes that keep to a turned piece of the floor
         for x0, y0, x1, y1 in head['barriers']:
             self.assertTrue(x0 < x1 and y0 < y1)

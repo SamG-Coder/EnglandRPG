@@ -232,6 +232,7 @@ impl Live {
                     light: tour::panel(phase[1]),
                     rigid: tour::hinge(phase[2]),
                     wind: wind as f32,
+                    wheel: wind,
                 })
             };
             let mut a = pose(phase, wind)?;

@@ -1,5 +1,5 @@
 """Rooms that are added to the finished village, in the form that
-src/scene/annex.rs reads: meshes, what blocks the way, and lanterns. Its
+src/scene/annex.rs reads: meshes, what blocks the way, seats, and lanterns. Its
 materials are the village's own maps, named and not brought along, and the
 charts of its painted walls, which lie beside it."""
 import json
@@ -72,11 +72,21 @@ class Village:
         return at
 
 
+def kept(o):
+    """The same without arrays, to the millimetre."""
+    if isinstance(o, dict):
+        return {k: kept(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple, np.ndarray)):
+        return [kept(v) for v in o]
+    return round(float(o), 4) if isinstance(o, (float, np.floating)) else o
+
+
 class Annex:
     def __init__(self, village, limit=600_000):
         self.village, self.limit = village, limit
-        self.parts, self.boxes, self.lamps, self.patches = [], [], [], {}
+        self.parts, self.boxes, self.lamps, self.fires, self.patches = [], [], [], [], {}
         self.charts = {}
+        self.seats = []
 
     def part(self, name, mesh, role='surface', chart=None):
         """chart names a map of its own that covers the whole part."""
@@ -138,7 +148,7 @@ class Annex:
         maps = [[name, self.village.maps[name]['sha256']] for name in names]
         site = dict(lower=[-201., -327.], shape=[1, 1], height_mm=[-60000])
         data = dict(version=1, vertices=first, triangles=sum(map(len, faces)), parts=header, maps=maps, ground=site,
-                    barriers=np.round(self.boxes, 3).tolist(), interiors=[], patches=self.patches, bare=[], lamps=self.lamps)
+                    barriers=np.round(self.boxes, 3).tolist(), interiors=[], patches=self.patches, bare=[], lamps=self.lamps, seats=kept(self.seats), fires=self.fires)
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         data['charts'] = [f'{path.stem}-{name}' for name in charts]

@@ -23,9 +23,7 @@ const CAST: [&str; 8] = [
 
 /// The ground and the gate of the real village.
 fn village() -> (Footing, gate::Gate) {
-    let name = env::var_os("ENGLANDRPG_SITE")
-        .map_or_else(|| PathBuf::from("out/holding/village.json"), PathBuf::from);
-    let scene = Scene::load(&name).expect("load the actual playable export");
+    let scene = crate::footing::yard_tests::scene();
     let mut floor = Footing::new(&scene).unwrap();
     floor.prepare_camera(&scene);
     let gate = scene.site.as_ref().unwrap().gate.clone().unwrap();

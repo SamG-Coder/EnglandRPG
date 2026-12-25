@@ -27,6 +27,7 @@ import kit  # noqa: E402
 import land  # noqa: E402
 import lane  # noqa: E402
 import path  # noqa: E402
+import stamford  # noqa: E402
 import street  # noqa: E402
 import water  # noqa: E402
 import way  # noqa: E402
@@ -47,7 +48,7 @@ class Way(city_build.City):
     def __init__(self, folder):
         super().__init__(folder)
         self.city = self.ground
-        self.ground = self.land = land.Land(self.city)
+        self.ground = self.land = stamford.ground(self.city)
         self.lanes = lane.lanes(self.land)
 
     def earth(self):
@@ -67,7 +68,7 @@ class Way(city_build.City):
         self.beside('Horizon', self.land.horizon())
 
     def water(self):
-        for name, sheets in (('River', [water.river(self.land)]), ('Stream', [water.brook(self.land)]),
+        for name, sheets in (('River', [stamford.river(self.land)]), ('Stream', [water.brook(self.land)]),
                              ('Standing water', water.pools(self.land)+water.puddles(self.land))):
             water.lend(self, self.land, name, sheets)
 
@@ -149,6 +150,9 @@ class Way(city_build.City):
                  'ground', np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, e], 1)]), .95, 0.)
         return mesh
 
+    def settled(self):
+        stamford.build(self)
+
     def loose(self):
         """The open rock, loose stones, roots, heather and short turf."""
         for name, mesh, _ in lane.faces(self.land):
@@ -172,7 +176,7 @@ class Way(city_build.City):
 
     def site(self):
         self.level()
-        boxes = wood.stops(self.land, self.grown, closed=(9., way.LENGTH-9.))
+        boxes = np.concatenate([wood.stops(self.land, self.grown, closed=(9., way.LENGTH-9.)), stamford.stops(self)])
         lo, hi = self.room.box(8.)
         nx, ny = (np.round((hi-lo)/PITCH)+1).astype(int)
         y, x = np.meshgrid(lo[1]+np.arange(ny)*PITCH, lo[0]+np.arange(nx)*PITCH, indexing='ij')
@@ -180,11 +184,12 @@ class Way(city_build.City):
         d, s = way.ROAD.near(x, y)
         on = (abs(s-way.BRIDGE) < bridge.HALF+.3) & (abs(d) < 3.)
         z[on] = self.land.deck
+        z = stamford.carried(self, x, y, z)
         trees = self.trees()
         self.planted(trees)
         site = dict(place='way', stands=np.round(self.stands, 3).tolist(), lower=lo.tolist(), pitch=PITCH, shape=[int(nx), int(ny)],
                     height_mm=np.rint(1000.*z).astype(int).ravel().tolist(), barriers=np.round(boxes, 3).tolist(),
-                    plants=trees, patches={k: np.round(np.array(v, float), 4).tolist()
+                    **stamford.living(self), plants=trees, patches={k: np.round(np.array(v, float), 4).tolist()
                                            for k, v in sorted(self.patches.items())})
         at, d = way.ROAD.at(62.)
         return site, dict(eye=[*np.round(at, 3).tolist(), float(self.land.height(*at))+1.6],
@@ -252,7 +257,7 @@ def mirrored(old, new, wide, high, deep):
 def main():
     clock = time.time()
     scene = Way(sys.argv[1] if len(sys.argv) > 1 else 'out/way')
-    for step in ('earth', 'water', 'crossing', 'built', 'loose', 'growth'):
+    for step in ('earth', 'water', 'crossing', 'built', 'settled', 'loose', 'growth'):
         getattr(scene, step)()
         print(f'{step:10} {time.time()-clock:6.1f} s', sum(len(p[1][1]) for p in scene.parts), flush=True)
     scene.write()

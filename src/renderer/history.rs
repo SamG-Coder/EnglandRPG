@@ -62,6 +62,9 @@ impl Receiver {
             .iter()
             .enumerate()
             .filter(|(_, p)| matches!(p.kind, Kind::Interactive | Kind::Rigid))
+            // A mill's wheel never stops by day, and the whole picture would
+            // forget its light for it. Its own shadow may lag a little.
+            .filter(|(_, p)| !p.motion.is_some_and(|m| m.is_wheel()))
             .map(|(i, part)| {
                 let mut lo = Vec3::splat(f32::INFINITY);
                 let mut hi = -lo;

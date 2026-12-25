@@ -2,7 +2,7 @@
 
 [Evidence key and period](setting.md) · [York](york.md) · [Page and collection locators](sources.md) · [St Martin's as a building](../engineering/holding/church.md)
 
-What the game puts into the inn in Goodramgate and into St Martin's at Wharram Percy, and why. **E** is evidence, **R** reconstruction, **C** creative, **Hold** not settled. The numbers in brackets name the sources at the end, all read on 25 December 2026.
+What the game puts into the inn in Goodramgate, into St Martin's, a house and a barn at Wharram Percy, and why. **E** is evidence, **R** reconstruction, **C** creative, **Hold** not settled. The numbers in brackets name the sources at the end, all read on 25 December 2026.
 
 ## Lists of the time
 
@@ -78,6 +78,43 @@ We looked at photographs of surviving walls on their pages, by eye and without k
 - **C** Thin old rushes in the corners, chalk and straw from boots at the doors, drops of wax below the lights.
 - **Hold** Any list of the goods of Wharram itself. We have not found one.
 
+## The house of Margaret Wedow
+
+- **C** The house, the people and their story are ours ([residents](../story/residents.md)): Margaret 49 with two oxgangs and a rent that is behind, William 23 who came home from the war, and Cecily 13. Hearth, table, chest, bread board and the first bed belong to the village and stay where they were.
+- **E** Few lists of the goods of peasants are left. Most were made when a lord took the goods of felons or of people who had run away, and they leave things out. They show far fewer household goods than later ones, for what people had went into beasts and corn (14). The page names William Lene of Walsham in Suffolk, 1329, as a wealthy peasant with a wide variety of gear and goods, but not which. The later records of escheators name chests, beds and tables (15).
+- **E** Lists favour what was worth money, above all metal pots, and pass over wood and cheap small things (15).
+- **R** So the room is not empty but has nothing of value beyond the chest: a shelf with a jug, three turned bowls, two cups, a dish and a jar, no two of one make. One pricket with a stump of tallow is the only light besides the fire.
+- **R** What two oxgangs need hangs on the walls: a yoke for two, a flail, a spade shod with iron, a sickle. **C** One bow of the yoke is missing and it hangs idle, because in the story the second ox is sold.
+- **R** The women spin. A distaff with wool leans at the bench, the spindle lies where Cecily left it. A goose wing for the hearth and a basket of down speak of the geese on the stubble. Eggs, bacon, onions and herbs.
+- **R** William has a low bed of boards behind the door, over it a cloak, a scrip, a bow without its string and a few arrows. **C** that he kept them. Cecily shares her mother's bed.
+- **C** A small cross of straw over the wall where they pray.
+
+## The lord's men in the barn
+
+- **C** That men of the lord live in the south bay of the northern manor's barn during the harvest is our story. **Hold** We know of no record of armed men lodged at Wharram, and of none that a barn there was slept in. The barn itself is [a reconstruction](../engineering/holding/buildings.md).
+- **R** Two men sleep there, Philip Spynk and Edmund Tuke ([outsiders](../../assets/life/outsiders.json)), so there are two beds: straw between two poles on the floor with a sheet of coarse linen and a blanket. **C** One is made and one is not. The straw for a third man whom the steward promised is still bound.
+- **R** They have what a man can carry and what the barn has: a spear, a bill, a buckler, a pole on which a mail shirt is hung, a cask of sand in which mail is rolled to clean it. Mail was cleaned like that later. For 1368 we know it only from memory.
+- **R** A board on trestles, three blocks sawn from a trunk and a plank for a bench. Bread, cheese, a jug, a basket of food on a cord out of the reach of rats. **C** Nine men's morris scratched into the board, and knots in a cord by the door for each cart that came in.
+- **R** There is no fire and no open flame near the sheaves, only a lantern of horn by the door, which burns from dusk to dawn.
+
+## The shops of York
+
+- **E** Of the men who became freemen of York from 1350 to 1399, 1,190 worked in textiles, 650 in leather, 481 with food and 443 in metal (16). Tailors were 374 of them (17).
+- **E** Few crafts kept to one street. Lorimers and spurriers sat in Ousegate and Castlegate, girdlers in Girdlergate, butchers mostly round the Shambles and the Thursday Market, cutlers in the parish of St Michael le Belfrey and in Bootham, saddlers, cordwainers and skinners beside the Ouse (16).
+- **R** Eleven trades have open shops in the game: butcher, baker, cordwainer, draper, tailor, lorimer, girdler, chandler, potter, turner, cutler. Girdlers are likelier in Girdlergate, butchers in the market and cutlers in Petergate. **C** Which house has which trade, and how many shops each trade has. No two shops of a trade lie within 16 m of each other.
+- **E** The front of a shop had a pair of boards, of which the lower one came down as a counter, often under a small roof (18, 19). **E** The room behind was partly workshop and partly store, and later lists of goods name shelves, counters and weights in it (18).
+- **E** The museum that rebuilt a shop of the later fifteenth century from Horsham says the same: goods were sold over a counter in a wide opening, the keeper often made or finished them there, and hung them on rails, shelves and hooks (24). No timber of its front was left, so the front there is a copy of another.
+- **R** So each shop in the game has a counter with goods, a shelf or a rail with more of them, the tools of its trade and a bench on which something is half done. The room is 1.5 to 1.9 m deep. **Hold** That is shallow. A board wall that parts the shop from the store or the kitchen behind it is likely, but how far back it stood we do not know. **Hold** We know of no list of a York shop from these years, and no such room is left.
+- **E** The spurriers of London were forbidden in 1345 to work after curfew, and on Sundays and feasts they might not hang out their spurs (20). **R** So there is no candle in a shop by day, and the bench stands where the light falls, at the front, along a wall or free in the room.
+- **E** A shoemaker used lasts of wood, awls, a round knife and a strap over the knee, and thread with a hog's bristle for a needle (21). **R** They lie on the bench of the cordwainer. His shoes are sewn inside out with one thin sole and have no heel.
+- **R** The butcher hangs sides and legs from a rail and salts some in a tub. The baker has loaves in two kinds, a trough with dough under a cloth, flour, a peel and scales. He bakes elsewhere, for there is no oven. The draper sells by the ell, the tailor has a gown on the bench with one sleeve still off, the lorimer bits, stirrups and spurs, the chandler candles hung on rods between two dips, the turner a pole lathe with a bowl on it, the cutler a grindstone and blades without hafts. All of that is from memory of the crafts and not from a source of 1368.
+- **C** The light. Nothing lights a shop by day but its opening. So the walls are limed afresh, the ceiling and its beams as well, and the board of the counter is scrubbed pale and throws light in. In the photographs of the shop from Horsham (24) the limed wall that one sees through the opening has at best a quarter of the brightness of the front's plaster and on the whole a tenth, and seen from straight before it the opening is almost black, for that room is deep and its timber dark. Seen from inside, the bench and the panels at the opening are bright and the corners are dark. In the game at ten in the morning the walls behind four counters have from a twelfth to a thirty-fifth of the brightness of the plaster outside, which lies between those photographs.
+- **Hold** Nobody stands behind the counters yet.
+
+## A fire by day
+
+- **E** Photographs of two halls at the Weald and Downland museum by daylight: Bayleaf, where grey light from two tall windows falls on the floor and the wall behind the hearth, and Winkhurst with its fire lit, where only what lies beside the flames is orange and the wall behind them stays grey (22, 23). **R** The fire in the hall of the inn has a third of the strength that it had, so that the day is brighter than it until dusk.
+
 ## Sources
 
 1. *Calendar of the Plea and Memoranda Rolls of the City of London*, Roll A 33, membranes 2b to 3, goods of Richard Toky, 26 October 1391. <https://www.british-history.ac.uk/node/29806>
@@ -93,3 +130,14 @@ We looked at photographs of surviving walls on their pages, by eye and without k
 11. *The Parish Church Illuminated*, Courtauld Institute. Search result.
 12. The John Moore Museum, Tewkesbury, "Time for bed". <https://www.johnmooremuseum.org/time-for-bed/>
 13. Barley Hall, York. <https://www.barleyhall.co.uk/about/>
+14. C. Briggs, "Manorial court roll inventories as evidence for English peasant consumption and living standards, c.1270 to c.1420". A summary of it, not the article. <https://www.medievalists.net/2011/02/manorial-court-roll-inventories-as-evidence-for-english-peasant-consumption-and-living-standards-c-1270-c-1420/>
+15. "Living Standards and Material Culture in English Rural Households 1300 to 1600", *Internet Archaeology* 56. <https://intarch.ac.uk/journal/issue56/14/full-text.html>
+16. *A History of the County of York: the City of York* (Victoria County History, 1961), pages 84 to 91. <https://www.british-history.ac.uk/node/29439>
+17. The same, pages 114 to 116. <https://www.british-history.ac.uk/vch/yorks/city-of-york/pp114-116>
+18. VCH Explore, "Shops and workshops". <https://ihr-archive.github.io/vch-explore/themes/trade-and-commerce/shops-and-workshops-page=2.html>
+19. "Shops", Building History. <https://www.buildinghistory.org/buildings/shops.shtml>
+20. H. T. Riley, *Memorials of London and London Life* (1868), articles of the spurriers, 1345, pages 226 to 228. <https://www.british-history.ac.uk/no-series/memorials-london-life/pp220-230>
+21. I. M. Carlson, *Footwear of the Middle Ages*, the tools of the shoemaker. <https://sorgm.github.io/carlson1999-archive/shoe/APP1.HTM>
+22. Weald and Downland Living Museum, Bayleaf. <https://www.wealddown.co.uk/buildings/bayleaf-farmstead-chiddingstone/>
+23. The same, Winkhurst. <https://www.wealddown.co.uk/buildings/winkhurst-tudor-kitchen/>
+24. The same, the shop from Horsham, with a photograph of its front and one from inside. <https://www.wealddown.co.uk/buildings/medieval-shop-from-horsham/>

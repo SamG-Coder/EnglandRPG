@@ -6,7 +6,6 @@ import numpy as np
 
 import front as fronts
 import kit
-import market
 import roof
 import stone
 import weather
@@ -18,6 +17,7 @@ EAVE = .30
 COATS = {'white': (.70, .66, .565), 'buff': (.585, .485, .345), 'ochre': (.53, .375, .195),
          'daub': (.43, .345, .245), 'rose': (.50, .315, .225)}
 DARK = np.array([.022, .019, .016])
+SCRUBBED = np.array([.39, .325, .24])    # a counter that is washed every evening
 X, Y = np.array([1., 0., 0.]), np.array([0., 1., 0.])
 
 
@@ -284,20 +284,20 @@ class Face:
         tilt = kit.unit(self.n-UP*.03)
         count = 4
         cut = np.linspace(0., drop, count+1)
-        self.shelf(l, r, lo-.02, tilt, cut, .028, 1.1)
+        self.shelf(l, r, lo-.02, tilt, cut, .028, SCRUBBED)
         for s in (l+.12, r-.12):
             kit.beams(h.mesh, [self.at(s, lo-.62, .01)], [self.at(s, lo-.05, .03+drop*.8)], .05, .06,
                       h.oak(1), rng, up=self.u, cuts=2)
         rise = kit.unit(self.n+UP*rng.uniform(.1, .28))
         cut = np.linspace(0., drop, count+1)
-        self.shelf(l, r, hi+.01, rise, cut, .026, 1.)
+        self.shelf(l, r, hi+.01, rise, cut, .026, h.tone)
         for s in (l+.05, r-.05):
             kit.rods(h.mesh, [self.at(s, lo+.35, -.02)], [self.at(s, hi, .03)+rise*drop*.92], .013,
                      OAK, 'timber')
-        self.room(l, r, lo, hi)
-        market.counter(h.mesh, lambda x, d: self.at(x, lo-.004, .03)+tilt*d, self.u, l+.06, r-.06, drop-.03, rng)
+        # its room and its goods come with the trade, see shops.py
+        h.shops.append(dict(a=a, b=b, lo=lo, hi=hi, drop=drop))
 
-    def shelf(self, l, r, z, way, cut, thick, tone):
+    def shelf(self, l, r, z, way, cut, thick, rgb):
         """Boards side by side along the front, on a slope that goes outwards."""
         h, count = self.h, len(cut)-1
         mid = .5*(cut[1:]+cut[:-1])
@@ -305,7 +305,7 @@ class Face:
         b = self.at(np.full(count, r), z, .03)+mid[:, None]*way
         end = h.rng.normal(0., .008, (2, count, 1))*self.u
         kit.beams(h.mesh, a+end[0], b+end[1], np.diff(cut)-h.rng.uniform(.003, .008, count), thick,
-                  h.oak(count)*tone, h.rng, up=np.cross(self.u, way), cuts=5, edge=.004, wander=.002,
+                  kit.paint(rgb, h.rng, count, .10, .012), h.rng, up=np.cross(self.u, way), cuts=5, edge=.004, wander=.002,
                   hewn=.003, checks=1.)
 
 
@@ -331,7 +331,7 @@ class House:
         self.posts = np.linspace(.11, wide-.11, bays+1) if posts is None else np.asarray(posts, float)
         self.look = look
         self.high = [ground]+[upper-.08*i for i in range(storeys-1)] if np.isscalar(upper) else [ground, *upper]
-        self.sides, self.boards, self.doors = sides, [], []
+        self.sides, self.boards, self.doors, self.shops = sides, [], [], []
         self.plinth()
         z = .22
         for i, high in enumerate(self.high):
@@ -551,6 +551,7 @@ class House:
             self.smoke = (x, y, z+steep*(z-self.low)-np.interp(x, knots, drop))
 
     def lean(self, dx, dy):
+        self.tilt = dx, dy
         v, _ = self.mesh.arrays()
         z = np.maximum(v[:, 2]-.2, 0.)
         v[:, 0] += dx*z

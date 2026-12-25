@@ -604,6 +604,7 @@ impl Living {
         self.systems.watching.settle(walks.clone(), floor);
         self.systems.watching.hang(scene);
         self.systems.herbs.settle(walks.clone(), scene, floor);
+        self.systems.lying.settle(walks.first().cloned());
         (self.systems.folk).settle(place, walks, &self.cast, now, floor)
     }
 
@@ -796,6 +797,7 @@ impl Living {
         self.systems.watching.sits = self.systems.rest.keeps_him();
         let kept = self.systems.all().any(|(_, s)| s.keeps_him());
         self.systems.fight.kept = kept;
+        self.systems.lying.kept = kept && !self.systems.lying.keeps_him();
         for (_, system) in self.systems.all_mut() {
             system.advance(&mut now, frames)?;
         }
@@ -955,13 +957,15 @@ impl Living {
         let it = &self.systems;
         let own = it.torch.way().or(it.rest.way()).or(it.labour.way());
         let own = own.or(it.wood.way()).or(it.watching.way());
-        own.or(it.herbs.way()).or(it.horses.way())
+        let own = own.or(it.herbs.way()).or(it.lying.way());
+        own.or(it.horses.way())
     }
 
     /// How far his body is from where he would stand. The lens goes with it.
     pub fn aside(&self) -> Vec3 {
         let it = &self.systems;
         let work = it.labour.aside() + it.wood.aside() + it.herbs.aside();
+        let work = work + it.lying.aside();
         it.rest.aside() + work + it.doom.aside() + it.horses.aside()
     }
 

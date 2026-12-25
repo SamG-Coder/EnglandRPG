@@ -460,13 +460,18 @@ class Land:
         chalk = self.chalky(x[on], s)*smooth((s-A[3]-6.)/20.)
         keep *= 1.-.55*smooth((mid*.6+slow*.6-.72)/.12)*(1.-.6*chalk)
         keep *= 1.-.9*look['stone'][on]
-        keep += .46*(noise(p, .44, 541)-.5)+.32*(noise(p, .16, 542)-.5)+.18*(noise(p, .065, 543)-.5)
-        turf = look['turf'][on] = smooth((keep-.5)/.17+.5)
+        turf = look['turf'][on] = self.left(p, keep)
         hold = 1.-window(s, *BUILT, 2.)
         # Under trees there is no turf to be cut.
         hold *= 1.-.75*np.maximum(window(s, B[0]+38., B[3]+20., 12.), window(s, WOODS-6., STREET-14., 8.))
         thick = .030+.036*noise(p, 2.3, 544)
-        z[on] += hold*(.010*np.exp(-((keep-.66)/.10)**2)-thick*(1.-turf))
+        z[on] += hold*(.018*turf*(1.-turf)-thick*(1.-turf))
+
+    def left(self, p, keep):
+        """Where turf still holds, with a ragged edge. keep is how much of it is
+        spared there on the whole."""
+        keep = keep+.46*(noise(p, .44, 541)-.5)+.32*(noise(p, .16, 542)-.5)+.18*(noise(p, .065, 543)-.5)
+        return smooth((keep-.5)/.17+.5)
 
     def stand(self, z, look):
         """The hollows in which water stands."""

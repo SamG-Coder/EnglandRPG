@@ -3,7 +3,7 @@ import numpy as np
 
 from aperture_craft import TAU, colour, cos, mix, noise, ramp, sin
 from holding_build_maps import SPEC
-from holding_build_parts import Z, skin
+from holding_build_parts import Z, fewer, round_of, skin
 from holding_church_parts import row
 
 PERIOD = SPEC['straw'][2:4]
@@ -90,7 +90,7 @@ def _sprays(g, base, path, width, thickness, rng, *, pressed=False):
     up = np.cross(axis, side)
     # Keep the cross sections parallel across a slight kink. The upper
     # fibres spread apart and break at unequal lengths by the open end.
-    sides = 7
+    sides = 7 if round_of(6) == 6 else 4
     a = TAU*np.arange(sides)/sides
     s = cos(a)[None, None, :, None]
     t = sin(a)[None, None, :, None]
@@ -142,6 +142,7 @@ def tufts(h, key, xline, rline, xyz, dye, vent=None, end=False):
     count = int(area*(4.86+h.spec.ageing))
     if not count:
         return
+    count = fewer(count)
     x0, x1 = xline[0], xline[-1]
     x = rng.uniform(x0+.128, x1-.128, count)
     eave = rline[-1]
@@ -199,7 +200,7 @@ def turn(h, key, xyz, dye, chart, out, *, loose=None):
     """Carry the continuous outer coat down to a narrow exposed cut."""
     edge = xyz[0, :, -1]
     axis = np.r_[0., np.linalg.norm(np.diff(edge, axis=0), axis=1).cumsum()]
-    x = np.linspace(.0, axis[-1], round(axis[-1]*43.)+1)
+    x = np.linspace(.0, axis[-1], fewer(round(axis[-1]*43.))+1)
 
     def along(value):
         return np.column_stack([np.interp(x, axis, c) for c in value.T])
@@ -256,7 +257,7 @@ def hanging_courses(h, key, frac, edge, out, axis):
     rng = np.random.default_rng(key+814)
     base = mix(h.spec.straw, [.155, .117, .081], .541*h.spec.ageing)
     for upper, density in ((False, 12.4), (True, 20.2)):
-        count = round(axis[-1]*density)
+        count = fewer(round(axis[-1]*density))
         gap = axis[-1]/count
         x = (np.arange(count)+rng.uniform(.11, .89, count))*gap
         face = direction(x, axis, out)
@@ -293,6 +294,7 @@ def hanging_courses(h, key, frac, edge, out, axis):
 def loose_ends(h, frac, edge, out, axis, rng, bunches, strands, *, upper=False):
     """The outer culms fan out over the lip, sharing a root and a rake."""
     from holding_build_roof import sample
+    bunches = fewer(bunches)
     n = bunches*strands
     x = (np.arange(bunches)+rng.uniform(.17, .83, bunches))*axis[-1]/bunches
     x = np.clip(np.repeat(x, strands)+rng.uniform(-.021, .021, n), .0, axis[-1])
@@ -325,7 +327,8 @@ def loose_ends(h, frac, edge, out, axis, rng, bunches, strands, *, upper=False):
     side = np.cross(Z, tangent)
     side /= np.linalg.norm(side, axis=1)[:, None]
     across = np.cross(tangent, side)
-    angle = np.arange(6)[:, None]*(TAU/6)
+    sides = round_of(6)
+    angle = np.arange(sides)[:, None]*(TAU/sides)
     ring = side[:, None, :]*cos(angle)+across[:, None, :]*sin(angle)
     radius = (.00128+.00124*size[:, None])*np.array([.947, 1., .719])
     xyz = path[:, :, None, :]+radius[:, :, None, None]*ring[:, None, :, :]
@@ -338,7 +341,7 @@ def crest(h, key, xline, yline, coat):
     """Turn the rolled straw over the ridge and leave a few parted tips."""
     from holding_build_roof import sample
     rng = np.random.default_rng(key+1169)
-    count = round((xline[-1]-xline[0])*23.)
+    count = fewer(round((xline[-1]-xline[0])*23.))
     x = rng.uniform(xline[0]+.057, xline[-1]-.057, (count, 1))
     drift = rng.uniform(-.053, .053, (count, 1))
     fraction = np.array([.0, .414, .766, 1.])
