@@ -72,6 +72,8 @@ The men of the generator each have a skin of their own, and some are brown. [fai
 
 *Estimate*: how much redder a cheek, a nose and a hand are than the brow.
 
+Each woman has an iris of her own colour from the table: grey-blue, green, hazel or brown.
+
 ## Hair and clothes
 
 - **E** Unmarried girls could wear their hair uncovered, and plaits are frequent in the thirteenth and fourteenth centuries ([V&A](https://www.vam.ac.uk/blog/museum-life/what-to-wear-when-you-dont-have-a-halo)). **Hold** The same page says that adult women did not show their hair in public, and [a Cadw booklet](https://cadw.gov.wales/sites/default/files/2019-05/Hats.pdf#page=5) says that respectable women covered their hair from the age of twelve. Ellen is unmarried and at home, so she has two plaits and no kerchief. She should have one for the church.

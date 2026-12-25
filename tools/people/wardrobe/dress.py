@@ -98,7 +98,8 @@ CHOICES = (
 #: What a man wears round his waist, and of what it is if not of leather.
 ROUND = {"girdle": None, "linen-girdle": "linen", "cord": "rope", "linen-apron": "band", "leather-apron": "band"}
 #: What can be worn with a kirtle.
-HERS = {"boots", "waxed-boots", "kerchief", "veil", "wimple", *ROUND}
+HOODS = {f"{cloth}-hood" for cloth in hood.KINDS if cloth != "friar"} | {"hood-up"}
+HERS = {"boots", "waxed-boots", "kerchief", "veil", "wimple", *ROUND, *HOODS}
 LONG = {"gown": robe.GOWN, "habit": robe.HABIT}
 
 
@@ -127,6 +128,10 @@ def gown(wear):
         raise ValueError("Kerchief, veil and wimple go with a kirtle")
     if "wimple" in wear and "veil" not in wear or {"kerchief", "veil"}.issubset(wear):
         raise ValueError("She wears a kerchief or a veil, and a wimple below a veil")
+    if worn and HOODS.intersection(wear) and not {"hood-up", "kerchief"}.issubset(wear):
+        raise ValueError("A woman has her hood on, over a kerchief")
+    if worn and "hood-up" in wear and not hooded(wear):
+        raise ValueError("There is no hood to put on")
     return worn[0] if worn else None
 
 
@@ -270,8 +275,15 @@ def hers(folder, items, man, wear):
             items.extend(girdle.make(folder, ring, level))
         if ROUND[round_] == "band":
             items.append(apron.make(folder, outside, motion, waist, kirtle.HEM + 170.0, round_.split("-")[0]))
+    skin = naked(folder, items[0])
     if {"kerchief", "veil"}.intersection(wear):
-        items.extend(kerchief.make(folder, items[0], naked(folder, items[0]), outside[0], man.h, wear))
+        items.extend(kerchief.make(folder, items[0], skin, outside[0], man.h, wear))
+    if hooded(wear):
+        # On the road, over the linen on her head.
+        linen = [directions(folder, item) for item in items if item["slot"] == "veil"]
+        over = [np.concatenate(k) for k in zip(skin, *linen, strict=True)]
+        wool = next(item["swatch"] for item in worn if item["slot"] == "cote")
+        items.append(hood.make(folder, items[0], outside, over, motion, man.h, hooded(wear), wool, True))
 
 
 def common(folder, items, man, bare, wear):
