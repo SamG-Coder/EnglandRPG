@@ -80,7 +80,10 @@ fn a_cast_begins_with_the_player_and_names_everybody_once() {
     let cast = read(&["william", "nicholas", "alan"]).unwrap();
     assert_eq!(cast.men[2].body, folder.join("alan/resident.json"));
     assert_eq!(cast.beasts[0].body, folder.join("bay/horse.json"));
-    assert_eq!((cast.yard, cast.rooms), (None, Some(folder.join("rooms.json"))));
+    assert_eq!(
+        (cast.yard, cast.rooms),
+        (None, Some(folder.join("rooms.json")))
+    );
     for names in [
         &["william"][..],
         &["alan", "william"],
