@@ -11,6 +11,7 @@ sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'ci
 import land  # noqa: E402
 import path  # noqa: E402
 import way  # noqa: E402
+import wood  # noqa: E402
 
 # a cell of the finest ground
 CELL = .125
@@ -46,6 +47,16 @@ class Road(unittest.TestCase):
         full = np.zeros((len(fall), len(self.far)))
         full[:, k] = fall
         self.worst(full, 'along')
+
+    def test_nothing_stands_in_the_way(self):
+        """A rider needs 1.4 m on each side of the middle."""
+        boxes = wood.stops(self.land, ([], *np.zeros((5, 0))))
+        at = way.ROAD.at(np.arange(0., way.LENGTH, .25))[0]
+        for x0, y0, x1, y1 in boxes:
+            near = at[(abs(at[:, 0]-.5*(x0+x1)) < .5*(x1-x0)+2.) & (abs(at[:, 1]-.5*(y0+y1)) < .5*(y1-y0)+2.)]
+            if len(near):
+                away = np.maximum(abs(near-[.5*(x0+x1), .5*(y0+y1)])-[.5*(x1-x0), .5*(y1-y0)], 0.)
+                self.assertGreater(np.hypot(*away.T).min(), 1.4, (x0, y0, x1, y1))
 
     def test_no_rut_comes_near_the_ford(self):
         some = abs(self.s-path.SPLASH) < path.RAMP
