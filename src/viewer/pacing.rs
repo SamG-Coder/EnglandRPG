@@ -271,15 +271,6 @@ impl Live {
     }
 }
 
-impl Drop for Live {
-    fn drop(&mut self) {
-        // Also cover errors and unwinding where exiting was not delivered.
-        if self.renderer.q.pending() {
-            let _ = self.renderer.q.retire_present(None);
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

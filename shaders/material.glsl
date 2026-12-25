@@ -310,6 +310,11 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
             // It is full of water, which no rain does so soon.
             rho*=1.-.40*soak;
             roughness*=1.-.30*soak;
+        } else if(materialLayer(objects[h.objectID].flags)==HAIR_LAYER) {
+            // Water between the hairs swallows light and lays their scales
+            // flat, so that they are dark and shine.
+            rho*=1.-.58*soak;
+            roughness*=1.-.42*soak;
         } else {
             rho*=1.-.12*soak;
             roughness*=1.-.42*soak;

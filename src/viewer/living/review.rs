@@ -596,9 +596,14 @@ impl Live {
         Ok(done)
     }
 
-    pub(in crate::viewer) fn check_living(&mut self, o: &Options) -> Result<()> {
-        let dir = o.smoke_village.as_ref().unwrap();
-        fs::create_dir_all(dir)?;
+    /// He goes on with the list where a road leads him.
+    pub(in crate::viewer) fn check_living(
+        mut self,
+        el: &ActiveEventLoop,
+        o: &mut Options,
+    ) -> Result<()> {
+        let dir = o.smoke_village.clone().context("a folder")?;
+        fs::create_dir_all(&dir)?;
         let text = std::env::var("ENGLANDRPG_LIVE").context("ENGLANDRPG_LIVE holds the list")?;
         let mut play: Play = serde_json::from_str(&text)?;
         ensure!((10..=240).contains(&play.hz), "10 to 240 pictures a second");
@@ -674,7 +679,7 @@ impl Live {
                 _ => {}
             }
             for (name, _) in due.extract_if(.., |(_, at)| *at <= i) {
-                self.save_presented(dir, &name)?;
+                self.save_presented(&dir, &name)?;
                 taken.insert(name.clone(), i - first);
                 let at = self
                     .living
@@ -690,6 +695,9 @@ impl Live {
             if done {
                 play.steps.pop_front();
                 begun = self.frames;
+            }
+            if let Some(way) = self.sets_out(o)? {
+                self = self.travels(el, o, way)?;
             }
         }
         ensure!(due.is_empty(), "the list ends before {due:?}");

@@ -171,7 +171,7 @@ class Inn(house.House):
         self.mesh.join(street.basket(rng, .36, .26).placed((9.35, d-.55, FLOOR), (1., 0.)))
         self.shut.append(((7.85, d-1.05), (9.68, d-.1)))
         # the chamber
-        for k, y in enumerate((1.05, 2.98, 5.0)):
+        for k, y in enumerate((.80, 2.84, 4.88)):
             self.lay(BED, f'inn-bed-{k+1}', (self.wide-WALL-1.06, y), np.pi)
         self.lent.append((*CHEST, (x+.55, .80), np.pi*.5))
         self.shut.append(((x+.15, .1), (x+.95, 1.40)))
@@ -266,8 +266,9 @@ class Inn(house.House):
         if lies:
             new['bed'] = dict(hips=[*flat(lies['hips']), lies['hips'][2]+drop], head=spin@np.array(lies['head'], float),
                               pillow=lies['pillow']+drop, heels=[z+drop for z in lies['heels']])
-            half = np.array([1.03, .48])
-            self.shut.append((np.array(at)-half, np.array(at)+half))
+            # the map of what is shut rounds outward, and he has to get by in front
+            half, front = np.array([1.03, .43]), np.round(new['front'])
+            self.shut.append((np.array(at)-half-.05*front, np.array(at)+half-.05*front))
         self.seats.append(new)
         self.lent.append((old['part'], (*base, self.FLOORS[old['house']]), np.array(at), turn))
 

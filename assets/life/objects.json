@@ -43,6 +43,7 @@
   { "name": "bellows", "file": "fixtures/life/bellows.bin", "copies": 2 },
   { "name": "anvil", "file": "fixtures/life/anvil.bin", "copies": 1 },
   { "name": "tub", "file": "fixtures/life/tub.bin", "copies": 1 },
+  { "name": "tie-rail", "file": "fixtures/life/tie-rail.bin", "copies": 1 },
   { "name": "sledge", "file": "fixtures/life/sledge.bin", "copies": 1 },
   { "name": "smith-hammer", "file": "fixtures/life/smith-hammer.bin", "copies": 1 },
   { "name": "tongs", "file": "fixtures/life/tongs.bin", "copies": 1 },
