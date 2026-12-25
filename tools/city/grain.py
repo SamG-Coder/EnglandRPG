@@ -90,18 +90,4 @@ def render():
     return packed(colour, n, np.clip(.93-.03*brush, .75, 1.), metres)
 
 
-def clay(record):
-    """The village's soil without its chips of chalk. York lies on clay and
-    river gravel, so what shines there is brown."""
-    w, h = int(record[0]), int(record[1])
-    out = record.copy()
-    c = out[2:2+w*h].view('u1').reshape(-1, 4)
-    light = c[:, :3].max(1).astype(float)
-    much = np.clip((light-150.)/60., 0., 1.)[:, None]
-    keep = 150./np.maximum(light, 150.)
-    dull = c[:, :3]*keep[:, None]*np.array([1., .93, .80])
-    c[:, :3] = np.rint(c[:, :3]+(dull-c[:, :3])*much*.9)
-    return out
-
-
 OWN = {'limestone': limestone, 'render': render}

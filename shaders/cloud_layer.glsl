@@ -5,7 +5,7 @@ const float CLOUD_EXTINCTION=38.;
 
 vec3 cloudPoint(vec3 eye){
     // Kilometres, with an eastward prevailing wind.
-    return eye*.001+vec3(12.47,7.36,0.)-vec3(.0085,.0028,0.)*frame.climate.x;
+    return (eye+frame.stands.xyz)*.001+vec3(12.47,7.36,0.)-vec3(.0085,.0028,0.)*frame.climate.x;
 }
 vec4 vapour(vec3 p) { return textureLod(cloudBasis,p,0.); }
 // A separate, thin high layer. Advect the streaks in world space,

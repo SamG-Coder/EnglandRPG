@@ -14,8 +14,9 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage
 
-sys.path.insert(0, str(Path(__file__).parent))
+sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'way')]
 import church  # noqa: E402
+import floor  # noqa: E402
 import front  # noqa: E402
 import gate  # noqa: E402
 import grain  # noqa: E402
@@ -23,6 +24,9 @@ import ground as land  # noqa: E402
 import house  # noqa: E402
 import inn  # noqa: E402
 import kit  # noqa: E402
+import land as way_land  # noqa: E402
+import lane  # noqa: E402
+import water as lane_water  # noqa: E402
 import market  # noqa: E402
 import people  # noqa: E402
 import plan  # noqa: E402
@@ -30,7 +34,9 @@ import roof  # noqa: E402
 import shops  # noqa: E402
 import stone  # noqa: E402
 import street  # noqa: E402
+import way  # noqa: E402
 import weather  # noqa: E402
+import wood  # noqa: E402
 from kit import UP  # noqa: E402
 
 # The prepared village lends its maps, trees and sky.
@@ -67,6 +73,8 @@ SIGHT = 95.                      # how far one compares two fronts
 
 
 class City:
+    # what its files are called
+    name = 'york'
     PLAIN = 36                   # kinds of houses that are only seen from afar
 
     def __init__(self, folder, seed=1368):
@@ -89,6 +97,8 @@ class City:
         self.floors, self.interiors, self.seats, self.entries, self.inns = [], [], [], [], []
         self.roles = {}
         self.ground = land.Ground(self.rng)
+        # the strip of land with the sunk lane, which the way to the village has too
+        self.lane = None
 
     def own(self, *words):
         """Random numbers that stay the same when something else changes."""
@@ -843,9 +853,67 @@ class City:
                         continue
                     if (np.hypot(boxes[:, 0]-p[0], boxes[:, 1]-p[1])-boxes[:, 2]).min() < 1.:
                         continue
+                    if self.lane is not None and self.covered(*p[:, None], 0.)[0]:
+                        continue
                     kind = rng.choice(['sloe', 'hazel', 'thorn-open', 'elm-young'], p=[.60, .28, .07, .05])
                     out.append((str(kind), *p))
         return out
+
+    # The soil of York is clay, up to the ridge before the last lane: a
+    # direction, where it begins to end and has ended. See shaders/ground.glsl.
+    clay = [.65, .76, 104., 122.]
+    # where its zero lies, seen from that of the village
+    stands = way.YORK-way.VILLAGE
+
+    def clayed(self, x, y):
+        if self.clay is None:
+            return 1.
+        far = np.clip((x*self.clay[0]+y*self.clay[1]-self.clay[2])/(self.clay[3]-self.clay[2]), 0., 1.)
+        here = 1.-far*far*(3.-2.*far)
+        return 1.+here[:, None]*(np.array([.950, .938, .908])-1.)
+
+    def country(self):
+        """The lane beyond the ridge, where he goes over to the way."""
+        self.lane = it = lane.lanes(way_land.Land(self.ground))[1]
+        mesh = it.mesh()
+        for v in mesh.parts:
+            v[:, :3] -= it.shift.astype('f4')
+        self.part('Ground | lane B', mesh)
+        for name, rows in it.sward().items():
+            self.borrow(name).extend((rows-np.array([*it.shift, 0., 0., 0., 0.])).tolist())
+        self.leaves(it.fallen(), it.shift)
+        lane_water.lend(self, it.land, 'Ditch', it.ditch(), it.shift)
+        # Those of the old causeway keep the colours that they have in the way.
+        for name in lane.pave(self, it.land, it.shift):
+            self.looks.setdefault(name, []).append(0)
+        self.beside('Wolds', it.hills())
+
+    def leaves(self, spots, shift=(0., 0., 0.)):
+        """Loose leaves on the floor of a wood."""
+        for name, rows in spots.items():
+            make = lambda: floor.drift(np.random.default_rng([1368, *map(ord, name[-2:])]))
+            self.prototype(name, make).extend((rows-np.array([*shift, 0., 0., 0., 0.])).tolist())
+
+    def covered(self, x, y, less=1.5):
+        """Where that strip lies instead of the city's own ground."""
+        return self.lane.holds(x+self.lane.shift[0], y+self.lane.shift[1], less=less)
+
+    def lane_trees(self):
+        """The wood round the lane."""
+        kinds, x, y, scale, turn, lift = (np.concatenate(both) for both in zip(self.lane.plants(75.), self.lane.behind()))
+        # they stand as deep in the ground as in the wood itself
+        z = self.lane.land.height(x, y)+lift-self.lane.shift[2]
+        x, y = x-self.lane.shift[0], y-self.lane.shift[1]
+        return [dict(species=str(k), root=[round(float(q), 3) for q in p], angle=round(float(t), 3), scale=round(float(s), 3))
+                for k, p, t, s in zip(kinds, np.stack([x, y, z], 1), turn, scale)]
+
+    def land_height(self, x, y):
+        """The ground of the city, or of the strip where that lies."""
+        z = self.ground.height(x, y)
+        if self.lane is not None:
+            on = self.covered(x, y, 0.)
+            z[on] = self.lane.land.height(x[on]+self.lane.shift[0], y[on]+self.lane.shift[1])-self.lane.shift[2]
+        return z
 
     def write(self):
         folder = self.folder
@@ -860,10 +928,11 @@ class City:
         for mesh in self.stock.values():
             used |= set(np.unique(mesh.arrays()[0][:, 12]).astype(int))
         address, mean, dull, metres, registry, moved = {}, {}, {}, {}, {}, {}
+        self.tones = mean, dull, metres
         cursor = 0
         # The earth and its grass come first, as the engine wants them.
         order = ['ground', 'sward']+sorted((set(kit.KINDS[k] for k in used)-{'plain', 'ground'}) | borrowed)
-        with (folder/'york.maps').open('wb') as out:
+        with (folder/f'{self.name}.maps').open('wb') as out:
             for name in order:
                 if name in grain.OWN:
                     record, row = grain.OWN[name]()
@@ -873,8 +942,6 @@ class City:
                     a = row['address']
                     w, h = int(source[a]), int(source[a+1])
                     record = np.array(source[a:a+2+3*w*h])
-                    if name == 'ground':
-                        record = grain.clay(record)
                     moved[a] = cursor if name == 'sward' else (cursor+15)//16*16
                 if name != 'sward':
                     cursor = (cursor+15)//16*16
@@ -888,11 +955,11 @@ class City:
                 registry[name] = dict(row, address=cursor)
                 cursor += len(record)
         assert registry['ground']['address'] == 0 and registry['sward']['address'] == 2+3*2048**2
-        (folder/'york.surfaces.json').write_text(json.dumps(dict(maps=registry, parts={}), indent=1))
+        (folder/f'{self.name}.surfaces.json').write_text(json.dumps(dict(maps=registry, parts={}), indent=1))
         light, emitter = self.village.light, self.village.part(None, 2)
         jobs = self.parts+[(name, mesh.arrays()) for name, mesh in sorted(self.stock.items())]+sorted(self.lent.items())
         parts, vertices, triangles = [], 0, 0
-        with (folder/'york.bin').open('wb') as out:
+        with (folder/f'{self.name}.bin').open('wb') as out:
             for name, (v, f) in jobs:
                 if name in self.lent:
                     full = v.copy()
@@ -904,26 +971,7 @@ class City:
                     vertices += len(v)
                     triangles += len(f)
                     continue
-                full = np.zeros((len(v), 16), '<f4')
-                full[:, :3], full[:, 4:7], full[:, 8:11] = v[:, :3], v[:, 3:6], v[:, 6:9]
-                full[:, 3], full[:, 7] = v[:, 9], .04
-                full[:, 14] = -1.
-                kinds = v[:, 12].astype(int)
-                for k in np.unique(kinds):
-                    if k not in address:
-                        continue
-                    ids = kinds == k
-                    full[ids, 8:11] = np.clip(v[ids, 6:9]/mean[k], .001, 2.)
-                    full[ids, 12:14] = v[ids, 10:12]/metres[k]
-                    full[ids, 14] = address[k]
-                    full[ids, 3] = np.clip(v[ids, 9]/dull[k], .05, 1.)
-                    if kit.KINDS[k] == 'ground':
-                        cover = v[ids, 13:14]
-                        both = mean[k]*(1.-cover)+mean['sward']*cover
-                        full[ids, 8:11] = np.clip(v[ids, 6:9]/both, .001, 2.)
-                        full[ids, 3], full[ids, 15] = v[ids, 9], -1.-cover[:, 0]
-                        full[ids, 7] = .021-.012*cover[:, 0]
-                assert np.isfinite(full).all(), name
+                full = dressed(v, address, mean, dull, metres, self.clayed)
                 out.write(full.tobytes())
                 parts.append(dict(name=name, triangles=len(f), role=self.roles.get(name, 'surface')))
                 vertices += len(v)
@@ -937,17 +985,47 @@ class City:
                 start += len(v)
             out.write((emitter[1]+np.uint32(start)).astype('<u4').tobytes())
         parts.append(dict(name='Emitter', triangles=2, role='emitter'))
-        g = self.ground
-        boxes = self.boxes = g.barriers(self.taken, [q for q, _ in self.floors])
-        people.write(self)
+        site, view = self.site()
+        data = dict(version=1, **view, fov=78., light=light, vertices=vertices,
+                    triangles=triangles, parts=parts, maps=True, site=site)
+        (folder/f'{self.name}.json').write_text(json.dumps(data))
+        placed = {k: len(v) for k, v in self.patches.items()}
+        print('triangles', triangles, 'vertices', vertices, 'parts', len(parts), 'copies', sum(placed.values()))
+        print('triangles in sight, copies counted',
+              sum(m[1][1].shape[0] for m in self.parts)+sum((self.stock[k].triangles() if k in self.stock else len(self.lent[k][1]))*n
+                                                              for k, n in placed.items()))
+
+    def level(self):
+        """No thing lies on so steep a place that it would be drawn apart."""
         steep = [k for k, v in self.patches.items() if np.abs(np.array(v, float)[:, 5:]).max(initial=0.) > 1.4]
         if steep:
             raise ValueError(f'too steep a place for {steep}')
+
+    def planted(self, trees):
+        """Bring the files of what grows here."""
+        folder = self.folder/'trees'
+        folder.mkdir(exist_ok=True)
+        for name in {t['species'] for t in trees}:
+            if not (folder/f'{name}.treegen').exists():
+                there = [VILLAGE.parent/'trees'/f'{name}.treegen', self.folder.parent/'way'/'trees'/f'{name}.treegen']
+                shutil.copy(next(q for q in there if q.exists()), folder)
+
+    def site(self):
+        """Where one walks and what stands there, and the first view."""
+        g = self.ground
+        strip = self.lane.outline(9., 0.)-self.lane.shift[:2]
+        boxes = self.boxes = g.barriers(self.taken, [q for q, _ in self.floors]+[list(map(tuple, strip))])
+        people.write(self)
+        far = wood.stops(self.lane.land, self.lane.plants(), self.lane.stretch, [self.lane.stretch[0]+2.])
+        boxes = np.concatenate([boxes, far-np.tile(self.lane.shift[:2], 2)])
+        self.level()
         pitch = .25
-        nx, ny = (np.round((land.UPPER-land.LOWER)/pitch)+1).astype(int)
+        upper = np.maximum(land.UPPER, np.ceil(strip.max(0))+8.)
+        nx, ny = (np.round((upper-land.LOWER)/pitch)+1).astype(int)
         y, x = np.meshgrid(land.LOWER[1]+np.arange(ny)*pitch, land.LOWER[0]+np.arange(nx)*pitch,
                            indexing='ij')
-        high = np.rint(1000.*(g.height(x, y)+np.clip(g.look(g.crown, x, y)+.004, 0., .018))).astype(int)
+        crown = np.where((x < land.UPPER[0]) & (y < land.UPPER[1]), np.clip(g.look(g.crown, x, y)+.004, 0., .018), 0.)
+        high = np.rint(1000.*(self.land_height(x, y)+crown)).astype(int)
         for corners, level in self.floors:
             c = np.mean(corners, 0)
             wide = np.array([c+(np.array(q)-c)*(1.+.2/np.linalg.norm(np.array(q)-c)) for q in corners])
@@ -959,26 +1037,47 @@ class City:
         i, j = g.cell(sx, sy)
         assert g.clear[i, j]
         eye = [sx, sy, float(g.height(sx, sy))+1.6]
-        trees = self.trees()
-        (folder/'trees').mkdir(exist_ok=True)
-        for name in {t['species'] for t in trees}:
-            if not (folder/'trees'/f'{name}.treegen').exists():
-                shutil.copy(VILLAGE.parent/'trees'/f'{name}.treegen', folder/'trees')
-        site = dict(place='york', lower=[float(q) for q in land.LOWER], pitch=pitch, shape=[int(nx), int(ny)],
+        trees = wood.sized(self.trees()+self.lane_trees())
+        self.planted(trees)
+        site = dict(place='york', clay=self.clay, stands=np.round(self.stands, 3).tolist(),
+                    lower=[float(q) for q in land.LOWER], pitch=pitch, shape=[int(nx), int(ny)],
                     smokes=np.round(self.smokes, 3).tolist(), lamps=np.round(self.lamps, 3).tolist(),
                     fires=np.round(self.fires, 3).tolist(), interiors=self.interiors, seats=rounded(self.seats),
                     height_mm=high.ravel().tolist(), barriers=np.round(boxes, 3).tolist(), plants=trees,
                     patches={k: np.round(np.array(v, float), 4).tolist()
                              for k, v in sorted(self.patches.items())},
                     looks=dict(sorted(self.looks.items())))
-        data = dict(version=1, eye=eye, aim=[0., 0., 6.], fov=78., light=light, vertices=vertices,
-                    triangles=triangles, parts=parts, maps=True, site=site)
-        (folder/'york.json').write_text(json.dumps(data))
-        placed = {k: len(v) for k, v in self.patches.items()}
-        print('triangles', triangles, 'vertices', vertices, 'parts', len(parts), 'copies', sum(placed.values()))
-        print('triangles in sight, copies counted',
-              sum(m[1][1].shape[0] for m in self.parts)+sum((self.stock[k].triangles() if k in self.stock else len(self.lent[k][1]))*n
-                                                              for k, n in placed.items()))
+        return site, dict(eye=eye, aim=[0., 0., 6.])
+
+
+def dressed(v, address, mean, dull, metres, clayed=None):
+    """Corners of the kit as the game reads them: where the map of each begins,
+    and the tone and roughness that the map itself does not have. clayed says how
+    much darker than its map the soil is drawn at each place."""
+    full = np.zeros((len(v), 16), '<f4')
+    full[:, :3], full[:, 4:7], full[:, 8:11] = v[:, :3], v[:, 3:6], v[:, 6:9]
+    full[:, 3], full[:, 7] = v[:, 9], .04
+    full[:, 14] = -1.
+    kinds = v[:, 12].astype(int)
+    for k in np.unique(kinds):
+        if k not in address:
+            continue
+        ids = kinds == k
+        full[ids, 8:11] = np.clip(v[ids, 6:9]/mean[k], .001, 2.)
+        full[ids, 12:14] = v[ids, 10:12]/metres[k]
+        full[ids, 14] = address[k]
+        full[ids, 3] = np.clip(v[ids, 9]/dull[k], .05, 1.)
+        if kit.KINDS[k] in ('litter', 'loam'):
+            full[ids, 7] = .017                              # as dull as the soil
+        if kit.KINDS[k] == 'ground':
+            cover = v[ids, 13:14]
+            soil = mean[k]*(1. if clayed is None else clayed(v[ids, 0], v[ids, 1]))
+            both = soil*(1.-cover)+mean['sward']*cover
+            full[ids, 8:11] = np.clip(v[ids, 6:9]/both, .001, 2.)
+            full[ids, 3], full[ids, 15] = v[ids, 9], -1.-cover[:, 0]
+            full[ids, 7] = .021-.012*cover[:, 0]
+    assert np.isfinite(full).all()
+    return full
 
 
 def rounded(v):
@@ -1010,12 +1109,12 @@ def main():
     clock = time.time()
     city = City(sys.argv[1] if len(sys.argv) > 1 else 'out/york')
     for step in ('rows', 'lady_row', 'churches', 'walls', 'precincts', 'market', 'well', 'closings', 'furniture',
-                 'paving', 'sward', 'beyond'):
+                 'paving', 'sward', 'beyond', 'country'):
         getattr(city, step)()
         print(f'{step:10} {time.time()-clock:6.1f} s', sum(len(p[1][1]) for p in city.parts), flush=True)
     print('fronts', len(city.faces), 'twice within', SIGHT, 'm', city.doubles(), 'least difference',
           round(min(city.gaps), 2), 'roofs', len(city.tops), 'twice', city.doubles(city.tops, 55.))
-    city.part('Ground | York', city.ground.mesh())
+    city.part('Ground | York', city.ground.mesh(city.covered))
     city.write()
     print(f'done {time.time()-clock:.1f} s')
     return city

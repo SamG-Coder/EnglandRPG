@@ -1,9 +1,10 @@
 //! A place that is added to the finished village: its meshes, its ground on
 //! top of the old one, its walls and its rooms. tools/blender/stable.py writes
-//! the yard of the stable in the form of the village and tools/city/annex.py
-//! what was put into its rooms. Only the living village has them. Their
-//! surfaces take the maps of the village by their names and can bring charts
-//! of their own, as a painted wall does.
+//! the yard of the stable in the form of the village, tools/city/annex.py what
+//! was put into its rooms, and tools/way/make.py the lane that leads away to
+//! York, which also cuts into the ground of the village and goes on beyond it.
+//! Only the living village has them. Their surfaces take the maps of the village
+//! by their names and can bring charts of their own, as a painted wall does.
 use super::{
     Capacity, Kind, Scene, Vertex, map_address, map_words, next_map, read_geometry, resident,
     section::Section,
@@ -12,7 +13,7 @@ use crate::{
     bulk,
     nvidia::layers::Layer,
     people::Seat,
-    site::{Interior, Placement, Site, drape},
+    site::{Interior, Placement, Plant, Site, drape},
 };
 use anyhow::{Context, Result, ensure};
 use glam::Vec2;
@@ -49,6 +50,13 @@ struct Header {
     patches: BTreeMap<String, Vec<[f32; 7]>>,
     /// Outlines within which nothing of the village grows.
     bare: Vec<Vec<[f32; 2]>>,
+    /// Trees and bushes of kinds that the village has.
+    #[serde(default)]
+    plants: Vec<Plant>,
+    /// Outlines within which its ground takes the place of the old one, also
+    /// where it lies lower.
+    #[serde(default)]
+    sunk: Vec<Vec<[f32; 2]>>,
     /// Lanterns that burn all night, as in `Site::lamps`.
     #[serde(default)]
     lamps: Vec<[f32; 4]>,
@@ -57,8 +65,11 @@ struct Header {
     seats: Vec<Seat>,
 }
 
-/// Heights at the points of the village's own field. Where the village is
-/// higher it stays as it is.
+/// So far below its place the old ground lies there, where nobody sees it.
+const UNDER: f32 = 4.;
+
+/// Heights at the points of the village's own field, which grows if it does not
+/// reach so far. Where the village is higher it stays as it is.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Field {
@@ -152,7 +163,7 @@ impl Annex {
 
     /// Take away what grows where it will stand, and add what it plants of
     /// the village's own meshes. This goes before `Site::place`.
-    pub fn clear(&self, site: &mut Site) -> Result<()> {
+    pub fn clear(&mut self, site: &mut Site) -> Result<()> {
         let bare = |x: f32, y: f32| {
             let mut outlines = self.header.bare.iter();
             outlines.any(|outline| inside(outline, Vec2::new(x, y)))
@@ -185,6 +196,7 @@ impl Annex {
                 }
             }
         }
+        site.plants.append(&mut self.header.plants);
         // A mesh without a place would lie where it was made.
         let gone = site.patches.iter().find(|(_, rows)| rows.is_empty());
         ensure!(gone.is_none(), "nothing left of {}", gone.unwrap().0);
@@ -193,6 +205,7 @@ impl Annex {
 
     /// Add it behind everything that the village itself has.
     pub fn append(mut self, scene: &mut Scene, site: &mut Site) -> Result<()> {
+        self.sink(scene);
         let start = scene.vertices.len() as u32;
         let old = scene.indices.len() / 3;
         let mut face = old;
@@ -244,12 +257,39 @@ impl Annex {
             }
             site.patches.insert(name, rows);
         }
-        raise(site, &self.header.ground)?;
+        widen(site, &self.header.ground)?;
+        raise(site, &self.header.ground, &self.header.sunk)?;
         site.barriers.append(&mut self.header.barriers);
         site.interiors.append(&mut self.header.interiors);
         site.lamps.append(&mut self.header.lamps);
         site.seats.append(&mut self.header.seats);
         site.validate()
+    }
+}
+
+impl Annex {
+    /// The old ground goes out of sight where the new one replaces it.
+    fn sink(&self, scene: &mut Scene) {
+        if self.header.sunk.is_empty() {
+            return;
+        }
+        for part in &scene.parts {
+            if part.kind != Kind::Static || !part.name.starts_with("Ground |") {
+                continue;
+            }
+            let corners = 3 * part.first as usize..3 * (part.first + part.count) as usize;
+            let mut own = scene.indices[corners].to_vec();
+            own.sort_unstable();
+            own.dedup();
+            for id in own {
+                let at = &mut scene.vertices[id as usize].position;
+                if (self.header.sunk.iter())
+                    .any(|outline| inside(outline, at.truncate().truncate()))
+                {
+                    at.z -= UNDER;
+                }
+            }
+        }
     }
 }
 
@@ -265,8 +305,34 @@ fn inside(outline: &[[f32; 2]], p: Vec2) -> bool {
     within
 }
 
-/// Feet stand on whichever ground is higher.
-fn raise(site: &mut Site, field: &Field) -> Result<()> {
+/// Make the village's field so wide that the added ground lies in it. The edge
+/// goes on level.
+fn widen(site: &mut Site, field: &Field) -> Result<()> {
+    let at = (Vec2::from(field.lower) - Vec2::from(site.lower)) / site.pitch;
+    let [low, high] = [
+        at.round().min(Vec2::ZERO),
+        (at.round() + Vec2::from(field.shape.map(|n| n as f32)))
+            .max(Vec2::from(site.shape.map(|n| n as f32))),
+    ];
+    let [w, h] = (high - low).to_array().map(|n| n as usize);
+    if [w, h] == site.shape {
+        return Ok(());
+    }
+    ensure!(w.max(h) <= 4096, "the added ground lies too far away");
+    let near = |i: usize, low: f32, n: usize| (i as f32 + low).clamp(0., (n - 1) as f32) as usize;
+    let mut wide = Vec::with_capacity(w * h);
+    for y in 0..h {
+        let row = near(y, low.y, site.shape[1]) * site.shape[0];
+        wide.extend((0..w).map(|x| site.height_mm[row + near(x, low.x, site.shape[0])]));
+    }
+    site.lower = (Vec2::from(site.lower) + low * site.pitch).into();
+    (site.shape, site.height_mm) = ([w, h], wide);
+    Ok(())
+}
+
+/// Feet stand on whichever ground is higher, and within the outlines on the new
+/// one.
+fn raise(site: &mut Site, field: &Field, sunk: &[Vec<[f32; 2]>]) -> Result<()> {
     let at = (Vec2::from(field.lower) - Vec2::from(site.lower)) / site.pitch;
     let [w, h] = field.shape;
     let [x, y] = at.round().to_array().map(|v| v as usize);
@@ -280,8 +346,10 @@ fn raise(site: &mut Site, field: &Field) -> Result<()> {
     );
     for (row, heights) in field.height_mm.chunks_exact(w).enumerate() {
         let first = (y + row) * site.shape[0] + x;
-        for (old, &new) in site.height_mm[first..].iter_mut().zip(heights) {
-            *old = new.max(*old);
+        for (column, (old, &new)) in (site.height_mm[first..].iter_mut().zip(heights)).enumerate() {
+            let at = Vec2::new(column as f32, row as f32) * site.pitch + Vec2::from(field.lower);
+            let only = sunk.iter().any(|outline| inside(outline, at));
+            *old = if only { new } else { new.max(*old) };
         }
     }
     Ok(())
@@ -340,7 +408,7 @@ mod tests {
     fn a_yard_clears_its_ground_and_stands_on_that_of_the_village() {
         let folder = std::env::temp_dir().join(format!("englandrpg-annex-{}", std::process::id()));
         let (mut site, annex) = files(&folder, |_| {});
-        let annex = annex.unwrap();
+        let mut annex = annex.unwrap();
         annex.clear(&mut site).unwrap();
         // The bush within the outline is gone and so is its stem.
         assert_eq!(site.plants.len(), 1);
@@ -381,6 +449,45 @@ mod tests {
             yard["patches"] = json!({});
         });
         assert!(annex.unwrap().clear(&mut site).is_err());
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_lane_cuts_into_the_ground_and_goes_on_beyond_it() {
+        let folder = std::env::temp_dir().join(format!("englandrpg-lane-{}", std::process::id()));
+        let (mut site, annex) = files(&folder, |lane| {
+            lane["ground"] = json!({"lower": [-3, 0], "shape": [4, 2],
+                "height_mm": [-500, -500, -500, 40, -500, -500, -500, -40]});
+            lane["sunk"] = json!([[[-9, -1], [0.5, -1], [0.5, 9], [-9, 9]]]);
+            lane["bare"] = json!([]);
+            lane["plants"] =
+                json!([{"species": "sloe", "root": [-2, 1, 0], "angle": 0, "scale": 1}]);
+        });
+        let mut annex = annex.unwrap();
+        annex.clear(&mut site).unwrap();
+        assert_eq!(site.plants.len(), 3);
+        let mut scene = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
+        scene.parts[0].name = "Ground | field".into();
+        let old = scene.vertices.clone();
+        annex.append(&mut scene, &mut site).unwrap();
+        // The field is two metres wider and begins further west.
+        assert_eq!((site.lower, site.shape), ([-3., -2.], [8, 5]));
+        let row = |y: usize| &site.height_mm[8 * y..8 * (y + 1)];
+        assert_eq!(row(0), [0; 8]);
+        assert_eq!(row(2), [-500, -500, -500, 40, 0, 0, 0, 0]);
+        assert_eq!(row(3), [-500, -500, -500, -40, 0, 0, 0, 0]);
+        // Only the old ground within the outline has gone down.
+        let part = &scene.parts[0];
+        let own = 3 * part.first as usize..3 * (part.first + part.count) as usize;
+        for (id, (new, old)) in scene.vertices.iter().zip(&old).enumerate() {
+            let ground = scene.indices[own.clone()].contains(&(id as u32));
+            let within = inside(
+                &[[-9., -1.], [0.5, -1.], [0.5, 9.], [-9., 9.]],
+                old.position.truncate().truncate(),
+            );
+            let down = if ground && within { UNDER } else { 0. };
+            assert_eq!(old.position.z - down, new.position.z);
+        }
         fs::remove_dir_all(&folder).unwrap();
     }
 

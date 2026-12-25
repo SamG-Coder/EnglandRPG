@@ -248,6 +248,12 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
             tile=surfaceAt(uv,d,h.t,du,dv,det);
         else tile=layerAt(footprint(uv),cover);
         turf=tile.turf;
+        if(isEarth(a) && turf<1.) {
+            vec3 local=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;
+            float clay=clayHere((objects[h.objectID].current*vec4(local,1.)).xy);
+            float reach=eyeRay?eyePixel(d,h.t)/(.003*sqrt(max(.02,abs(dot(d,ng))))):0.;
+            if(clay>0.)tile.colour=mix(tile.colour,clayed(tile.colour,reach),clay*(1.-turf));
+        }
         rho=min(vec3(1.),rho*tile.colour);
         roughness*=tile.roughness;
         if(fabric!=0u) {

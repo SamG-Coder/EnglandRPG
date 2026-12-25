@@ -30,7 +30,7 @@ The first line needs numpy, a prepared village and about a minute. It writes `yo
 | `annex.py`, `village_church.py`, `village_rooms.py` | rooms for the finished village: what stands in St Martin's, in a house and in the barn |
 | `tackle.py` | what a village owns: yoke, flail, distaff, beds of straw, bow and arrows |
 | `street.py`, `market.py` | cobbles, grit, straw, carts, casks, stalls and what lies on them |
-| `grain.py` | the maps that only York has: tooled limestone, brushed limewash, and earth without chalk |
+| `grain.py` | the maps that only York has: tooled limestone and brushed limewash |
 | `weather.py` | patina, rain streaks, moss, splashed mud and soot on stone |
 | `people.py` | where people can sell, buy, talk, walk and live, for `assets/life/york-places.json` |
 | `build.py` | puts all of it together and writes the scene |
@@ -91,7 +91,7 @@ A front is drawn up to 40 times and compared with all fronts within 95 m by the 
 
 ## Ground, paving and weather
 
-The earth of the streets and fields is the village's own ground with its grass, tinted by York's clay, so rain darkens it and stands in it as it does at home. `Ground.wear` says for every cell of 0.125 m how much earth lies on the cobbles, how damp it is, and how deep a rut or gutter goes. The cobbles are laid to one level, pieces of 0.5 m out of a stock of 6 by 6 m, and the earth comes over them or not. So a patch of mud fades in stone by stone and has no edge of its own.
+The earth of the streets and fields is the village's own ground with its grass, so that all places share one pair of maps. `site.clay` names a line before the lane into the wood. On the near side of it the shader turns the chips of chalk in that map to brown ([ground.glsl](../../shaders/ground.glsl)). Rain darkens it and stands in it as it does at home. `Ground.wear` says for every cell of 0.125 m how much earth lies on the cobbles, how damp it is, and how deep a rut or gutter goes. The cobbles are laid to one level, pieces of 0.5 m out of a stock of 6 by 6 m, and the earth comes over them or not. So a patch of mud fades in stone by stone and has no edge of its own.
 
 The stones of a wall are cut one by one with worn edges. Every string course, corbel and coping registers itself as a ledge, and `weather.age` draws the streaks below it, the mud at the foot and the green above that in the place where the stone stands. A different age is one number.
 

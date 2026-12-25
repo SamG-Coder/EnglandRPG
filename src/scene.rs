@@ -308,6 +308,7 @@ fn read_geometry(
 /// into the rooms, and the horses, each with his `horse.json`.
 #[derive(Clone, Copy, Default)]
 pub struct Stable<'a> {
+    /// The yard, the rooms, and land beyond the village, each like the others.
     pub added: &'a [&'a Path],
     pub beasts: &'a [&'a Path],
 }
@@ -458,7 +459,7 @@ impl Scene {
         let words = (desc.maps.then(|| map_words(&materials))).transpose()?;
         let mut capacity = Capacity::planned(&desc, &path, words.unwrap_or(0))?;
         let Stable { added, beasts } = stable;
-        let added = (added.iter())
+        let mut added = (added.iter())
             .map(|file| annex::Annex::open(file, &path, &mut capacity))
             .collect::<Result<Vec<_>>>()?;
         ensure!(residents.len() <= FIGHTERS, "too many residents");
@@ -591,7 +592,7 @@ impl Scene {
             )?,
         }
         if let Some(mut site) = scene.site.take() {
-            for annex in &added {
+            for annex in &mut added {
                 annex.clear(&mut site)?;
             }
             // Other places have no pond.
