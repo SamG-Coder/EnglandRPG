@@ -8,6 +8,7 @@ from scipy import ndimage
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city')]
+import charts  # noqa: E402
 import kit  # noqa: E402
 import path  # noqa: E402
 import relief  # noqa: E402
@@ -561,8 +562,7 @@ class Land:
         outer = smooth(d*np.sign(bend)*3.+.5)
         curve = smooth(abs(bend)/.45)*(1.-cross)
         tongue = curve*(1.-outer)
-        rise = np.where(over < .75, 1.05+curve*(1.5*outer-.86*(1.-outer)), 1.05)
-        rise = np.minimum(over, .75)*rise+1.05*np.maximum(over-.75, 0.)
+        rise = np.minimum(over, .75)*(1.05+curve*(1.5*outer-.86*(1.-outer)))+1.05*np.maximum(over-.75, 0.)
         bed = level-deep*smooth(1.-abs(d)/np.maximum(half+.35, .1)*.6)+rise*(1.-.76*np.maximum(smooth((7.-self.crossed(x[on], y[on]))/3.5), cross*smooth((1.5-over)/1.4)))
         bed += (.05*(noise(p, .42, 529)-.5)+.03*(noise(p, .19, 530)-.5))*smooth((.6-over)/.4)*(1.-cross)
         # Beasts and wheels have made its floor uneven, and the shallow places dry.
@@ -698,8 +698,10 @@ class Land:
         steep it is there, for whoever knows that already."""
         x, y = np.asarray(x, float).ravel(), np.asarray(y, float).ravel()
         look = self.form(x, y) if look is None else look
-        p = np.stack([x, y, 0.*x], 1)
+        # Else what is seen from above as spots would be stripes on a bank.
+        p = np.stack([x, y, look['z']], 1)
         slow, mid, fine = noise(p, 5.6, 83), noise(p, .9, 84), noise(p, .27, 85)
+        p[:, 2] = 0.
         broad = noise(p, 60., 86)
         far, s = look['far'], look['s']
         a = abs(far)
@@ -898,11 +900,15 @@ class Land:
             pick = np.median(kind[f], 1).astype(int)
             if step < .2:
                 f, pick = self.ragged(meshes, f, pick, back.reshape(4, -1), (x, y, z, n, uv, tone, share, rough, kind), look, step, rng)
+            at = np.stack([x, y, z], 1)
+            if step < .5:
+                f, same, uv = charts.turned(at, uv, f, FINER)
+                at, n, tone, rough, share = (np.concatenate([v, v[same]]) for v in (at, n, tone, rough, share))
             for k, name in enumerate(('ground', 'litter', 'loam')):
                 own = f[pick == k]
                 if len(own):
                     q, own = np.unique(own, return_inverse=True)
-                    meshes.add(np.stack([x, y, z], 1)[q], n[q], uv[q], tone[q], name, own.reshape(-1, 3), rough[q],
+                    meshes.add(at[q], n[q], uv[q], tone[q], name, own.reshape(-1, 3), rough[q],
                                share[q] if k == 0 else 0.)
         return meshes
 
@@ -949,8 +955,10 @@ class Land:
         chart = FINER*(chart+self.unrolled(px, py))
         color = color*np.exp(rng.normal(0., .05, (len(px), 1)))
         a, b, c, d = back.reshape(4, -1)
-        meshes.add(np.stack([px, py, mix(z, pz)], 1), kit.unit(mix(n, normal)), chart, mix(tone, color), 'ground',
-                   np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, d], 1)]), mix(rough, dull), mix(share, cover))
+        at, whole = np.stack([px, py, mix(z, pz)], 1), (kit.unit(mix(n, normal)), mix(tone, color), mix(rough, dull), mix(share, cover))
+        faces, same, chart = charts.turned(at, chart, np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, d], 1)]), FINER)
+        at, normal, color, dull, cover = (np.concatenate([v, v[same]]) for v in (at, *whole))
+        meshes.add(at, normal, chart, color, 'ground', faces, dull, cover)
         keep = np.ones(cells.shape[1], bool)
         keep[ids] = False
         keep = np.concatenate([keep, keep])
