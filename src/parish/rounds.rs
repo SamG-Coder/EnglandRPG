@@ -92,9 +92,10 @@ impl Place {
                 [at, self.faces]
             }
             Crowd::Spots(all) => {
-                // Whoever finds them all taken stands beside somebody.
+                // Whoever finds them all taken stands behind somebody. Beside
+                // a door there is a wall or the board of a shop.
                 let [at, side] = all[n % all.len()];
-                [at + side.perp() * 0.6 * (n / all.len()) as f32, side]
+                [at - side * 0.7 * (n / all.len()) as f32, side]
             }
             Crowd::Ring(wide) => {
                 // The angle of the golden section never puts two together.
