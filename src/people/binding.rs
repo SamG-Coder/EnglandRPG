@@ -197,6 +197,20 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
     trunk(p, walk)
 }
 
+/// How much of a place goes with the chin of a man whose mouth stays shut.
+/// Bone reaches lower in front than at the nape. If the neck carried the chin,
+/// it would stay behind and lie askew whenever he looks aside.
+fn chin(p: Vec3, walk: &Walk) -> f32 {
+    if walk.mouth.is_some() || !(1.42..1.56).contains(&p.z) {
+        return 0.;
+    }
+    let under = 1. - ramp(0.004, 0.036, super::mouth::below_jaw(p));
+    let front = 1. - ramp(-0.060, -0.015, p.y);
+    // Below the bone it ends before the collar begins.
+    let side = ramp(0.028, 0.046, p.x.abs()) * (1. - ramp(1.481, 1.500, p.z));
+    under * front * (1. - side)
+}
+
 /// Between chest and head, for whatever the jaw does not take along.
 pub(super) fn throat(p: Vec3, walk: &Walk) -> Weights {
     // Along the clavicle, retain a continuously varying shoulder
@@ -205,9 +219,13 @@ pub(super) fn throat(p: Vec3, walk: &Walk) -> Weights {
     let k = limb(usize::from(p.x > 0.));
     let shoulder = p.z - 0.956 * h;
     let lateral = ramp(0.046, 0.139, p.x.abs());
+    let chin = chin(p - Vec3::Z * h, walk);
     if shoulder < 1.480 {
         let collar = ramp(1.279, 1.410, shoulder);
         let neck = ramp(1.377, 1.480, shoulder);
+        if chin > 0. {
+            return Weights::blend(CHEST, NECK, HEAD, neck * (1. - chin), chin);
+        }
         return Weights::blend(
             CHEST,
             k + CLAVICLE,
@@ -216,7 +234,7 @@ pub(super) fn throat(p: Vec3, walk: &Walk) -> Weights {
             neck * (1. - lateral),
         );
     }
-    let head = ramp(1.481, 1.545, p.z - h);
+    let head = ramp(1.481, 1.545, p.z - h).max(chin);
     // It ends below a jaw that moves, where the weights are other ones.
     let above = (walk.mouth.as_ref()).map_or(0., |_| ramp(1.481, 1.491, p.z - h));
     let collar = lateral * (1. - above) * (1. - head);
