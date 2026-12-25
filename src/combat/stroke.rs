@@ -4,11 +4,15 @@
 //! longer pull or a longer wait winds up his whole body. A plain click is a
 //! quick cut the way that comes easiest. Angles use screen right and up.
 mod form;
+mod holds;
 
 use super::Make;
 use crate::people::Guard;
+pub(super) use form::FARTHER;
 use form::{Form, Glide, Line, Motion, about, form, meets, mix, room, settle, toward, way, wound};
 use glam::{Vec2, Vec3};
+pub(super) use holds::CARRY;
+use holds::Holds;
 
 pub(super) type Angles = [f32; 7];
 
@@ -84,12 +88,20 @@ const RUNS_OUT: f32 = 0.92;
 const LUNGE: [f32; 2] = [0.22, 0.32];
 const GATHERS: f32 = 0.35;
 const STAYS: f32 = 0.16;
+/// His guard never moves farther than this within a step, in radians, unless
+/// it is another one.
+const LEAPS: f32 = 0.15;
+/// With both hands on the sword his chest turns this much of the way to a
+/// mark that lies to one side.
+const ROUND: f32 = 0.8;
 
 #[derive(Debug, Default)]
 pub(super) struct Stroke {
     /// How many times longer the same force takes to bring this blade back
     /// than that of the first sword.
     slow: f32,
+    /// He strikes and guards with both hands.
+    both: bool,
     /// The button is down, and this is all that the mouse has pulled since.
     /// He may still have been busy, or something stopped him.
     asked: Option<Vec2>,
@@ -99,7 +111,8 @@ pub(super) struct Stroke {
     /// A stroke that he does as soon as he can, and how long he thinks of it.
     minds: Option<(Vec2, f32)>,
     held: f32,
-    /// He has to come nearer first, and how long he has done so.
+    /// He has to come nearer first, or his other hand has. How long he has
+    /// waited for that.
     far: bool,
     comes: f32,
     /// Which of the easy ways is next, and seconds since his last stroke.
@@ -159,6 +172,10 @@ pub(super) struct Reached {
     pub rate: [f32; 7],
     /// How much of the way out of his hand the handle has turned or slipped.
     pub slips: f32,
+    /// He uses both hands for this sword, and the second one has yet to come
+    /// to the handle.
+    pub both: bool,
+    pub waits: bool,
 }
 
 impl Default for Reached {
@@ -168,6 +185,8 @@ impl Default for Reached {
             angle: [0.; 7],
             rate: [0.; 7],
             slips: 0.,
+            both: false,
+            waits: false,
         }
     }
 }
@@ -240,46 +259,6 @@ pub(super) struct Sample {
     pub covering: bool,
 }
 
-/// Upright before the shoulder. At arm's length a level point would foul
-/// the other blade or rest on his chest, and every cut starts from here.
-const CLOSE: Guard = Guard {
-    grip: Vec3::new(-0.369, -0.348, 1.358),
-    blade: Vec3::new(-0.060, 0.150, 0.987),
-    edge: Vec3::new(0.09, -0.961, 0.265),
-    turn: 0.100,
-    lean: 0.050,
-    bank: 0.,
-    brace: 0.22,
-    drive: 0.,
-    hips: Vec3::ZERO,
-    ease: 0.,
-    joints: Some(HOLDS[1]),
-    cut: false,
-};
-
-const COVER: Guard = Guard {
-    grip: Vec3::new(-0.30, -0.442, 1.142),
-    blade: Vec3::new(0.733, -0.193, 0.652),
-    edge: Vec3::NEG_Y,
-    turn: 0.235,
-    lean: -0.059,
-    bank: -0.065,
-    brace: 1.,
-    drive: 0.,
-    hips: Vec3::ZERO,
-    ease: 0.,
-    joints: Some(HOLDS[2]),
-    cut: false,
-};
-
-/// The arm in his guard before a man who is out of reach, before one who is
-/// not, and as he covers himself against nothing in particular.
-const HOLDS: [Angles; 3] = [
-    [0.099, 0.408, 0.040, 1.168, 0.022, -0.029, 0.017],
-    [0.038, 0.346, -0.417, 1.866, 0.142, -0.216, 0.097],
-    [-0.011, 0.385, -0.079, 1.291, -0.783, -0.302, 0.005],
-];
-
 /// One guard goes over into another joint by joint.
 fn between(low: Guard, high: Guard, t: f32) -> Guard {
     Guard {
@@ -292,47 +271,14 @@ fn turns(a: Angles, b: Angles, t: f32) -> Angles {
     std::array::from_fn(|k| mix(a[k], b[k], t))
 }
 
-/// The sword of a man who does not fight. His arm hangs, and the blade
-/// points ahead of him and down on a straight wrist, clear of his leg and of
-/// the ground.
-pub(super) const CARRY: Guard = Guard {
-    grip: Vec3::new(-0.300, -0.026, 0.758),
-    blade: Vec3::new(-0.150, -0.860, -0.487),
-    edge: Vec3::new(-0.098, -0.477, 0.873),
-    turn: 0.,
-    lean: 0.,
-    bank: 0.,
-    brace: 0.,
-    drive: 0.,
-    hips: Vec3::ZERO,
-    ease: 1.,
-    joints: Some([-0.12, 0.17, 0.06, 0.13, -0.02, -0.05, 0.13]),
-    cut: false,
-};
 /// How fast it sinks to that and comes up again, each second.
 const SINK: f32 = 1.9;
 const RAISE: f32 = 4.5;
 
-/// Guards against a cut from the left, then every 45 degrees over the head
-/// to the right and back underneath, as the arm by its joints and how far
-/// the body turns. A search over simulated blows between the fitted men
-/// found where each one stops the cut on an easy wrist. They are not taken
-/// from a fight book.
-const WARDS: [[f32; 8]; 8] = [
-    [0.446, 0.174, 1.38, 1.432, 0.73, -0.468, 0.072, 0.179],
-    [0.587, 0.704, 0.387, 1.175, -1.001, -0.371, -0.047, 0.536],
-    [0.506, 0.435, 0.104, 1.068, -0.626, -0.368, 0.091, 0.093],
-    [0.039, 0.787, 0.095, 1.131, -0.697, -0.408, -0.0, 0.235],
-    [0.263, 0.556, 0.262, 0.64, -0.095, -0.44, 0.098, -0.118],
-    [-0.201, 0.204, 0.095, 0.863, -0.29, -0.397, -0.016, -0.087],
-    [0.429, 0.129, 1.002, 0.749, -0.622, -0.258, -0.059, 0.55],
-    [0.467, 0.129, 1.273, 0.201, -0.055, -0.214, 0.077, 0.463],
-];
-
-fn ward(side: f32) -> Guard {
+fn ward(holds: &Holds, side: f32) -> Guard {
     let turns = side.rem_euclid(std::f32::consts::TAU) / std::f32::consts::FRAC_PI_4;
     let i = turns as usize;
-    let [a, b] = [i, i + 1].map(|i| WARDS[i % 8]);
+    let [a, b] = [i, i + 1].map(|i| holds.wards[i % 8]);
     let apart = (0..7).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>();
     // Knuckles up and knuckles down are two ways to hold the same line, with
     // nothing useful between them. Then it is the nearer one.
@@ -342,7 +288,7 @@ fn ward(side: f32) -> Guard {
     Guard {
         joints: Some(std::array::from_fn(|k| v[k])),
         turn: v[7],
-        ..COVER
+        ..holds.cover
     }
 }
 
@@ -520,14 +466,15 @@ impl Stroke {
         self.climb += (goal - self.climb).clamp(-step, step);
     }
 
+    fn holds(&self) -> &'static Holds {
+        if self.both { &holds::BOTH } else { &holds::ONE }
+    }
+
     fn rest(&self) -> Guard {
-        let ready = Guard {
-            joints: Some(HOLDS[0]),
-            ..Guard::READY
-        };
-        let mut guard = between(ready, CLOSE, ease(self.close));
+        let holds = self.holds();
+        let mut guard = between(holds.open, holds.close, ease(self.close));
         if self.sunk > 0. {
-            guard = between(guard, CARRY, ease(self.sunk));
+            guard = between(guard, holds.carry, ease(self.sunk));
         }
         if let Some(arm) = &mut guard.joints {
             arm[3] += self.climb * ease(self.sunk);
@@ -649,7 +596,11 @@ impl Stroke {
     /// The pose to reach for next. `able` is the share of his strength that he
     /// has, and `make` the sword in his hand.
     pub fn advance(&mut self, dt: f32, able: f32, make: &Make, arm: Reached) -> Sample {
-        self.slow = make.swing().sqrt();
+        // A stroke that he has begun he ends as he began it.
+        if self.drag.is_none() && !self.busy() {
+            self.both = arm.both;
+        }
+        self.slow = make.slow(self.both);
         // One stroke ends where the next begins. Nobody brings the sword home
         // between them, or before he covers himself.
         if self.asked.is_some() || self.minds.is_some() || self.guard {
@@ -696,10 +647,11 @@ impl Stroke {
         }
         self.cover =
             (self.cover + dt * if self.guard && !strikes { 4.6 } else { -4.6 }).clamp(0., 1.);
+        let holds = self.holds();
         let ward = if self.sure > 0. {
-            between(COVER, ward(self.side), ease(self.sure))
+            between(holds.cover, ward(holds, self.side), ease(self.sure))
         } else {
-            COVER
+            holds.cover
         };
         let hands = if self.guard { ward } else { rest };
         let mut sample = Sample {
@@ -740,9 +692,14 @@ impl Stroke {
             if (0.15..0.98).contains(&phase) {
                 sample.effort = cut.effort;
             }
-            by = toward(cut.aim) * meets(phase);
+            by = toward(cut.aim, line.both) * meets(phase);
         }
         let mut trunk = sample.pose.blend(form.body(line, phase), self.load);
+        if line.both {
+            // Both arms go along with his chest.
+            trunk.turn += ROUND * by.x;
+            by.x *= 1. - ROUND;
+        }
         // He bends down to a low mark.
         let low = (-by.y).max(0.);
         trunk.lean += 0.35 * low;
@@ -787,6 +744,7 @@ impl Stroke {
             dir,
             wind,
             heft: make.heft(),
+            both: self.both,
         }
     }
 
@@ -826,7 +784,14 @@ impl Stroke {
         dt: f32,
         arm: Reached,
     ) -> Angles {
-        let jumps = does == Does::Strikes && way(goal, self.goal) > TURNS * dt;
+        // With another hold he goes over to it as from one stroke to the next.
+        // Before his first step he is nowhere yet and begins right there.
+        let most = match does {
+            Does::Strikes => TURNS * dt,
+            Does::Rests => LEAPS,
+            Does::Covers => f32::MAX,
+        };
+        let jumps = self.place.is_some() && way(goal, self.goal) > most;
         if does != self.does || jumps {
             let from = self.at(arm);
             let far = way(from.place, goal);
@@ -897,7 +862,8 @@ impl Stroke {
 
     /// The button is up, and he is near enough. That decides the stroke.
     fn let_go(&mut self, dt: f32, able: f32, make: &Make, arm: Reached) {
-        if self.queued.is_some() && self.far && self.comes < COMES {
+        let waits = self.far || self.both && arm.waits;
+        if self.queued.is_some() && waits && self.comes < COMES {
             self.comes += dt;
             return;
         }
@@ -918,6 +884,7 @@ impl Stroke {
             dir,
             wind: self.wind,
             heft: make.heft(),
+            both: self.both,
         };
         let most = room(line);
         let far = self.wind.min(wound(line, arm.angle)) / most;
@@ -972,6 +939,7 @@ mod tests {
     /// A man whose arm is always where he means it to be.
     #[derive(Default)]
     struct Man {
+        make: &'static Make,
         stroke: Stroke,
         arm: Reached,
         /// Which way his cuts went.
@@ -979,10 +947,22 @@ mod tests {
     }
 
     impl Man {
+        /// One with a sword for one hand, and one with the long one.
+        fn both() -> [Self; 2] {
+            [false, true].map(|both| Self {
+                make: (Make::all().iter())
+                    .find(|make| make.left.is_some() == both)
+                    .unwrap(),
+                arm: Reached {
+                    both,
+                    ..Reached::default()
+                },
+                ..Self::default()
+            })
+        }
+
         fn step(&mut self) -> Sample {
-            let sample = self
-                .stroke
-                .advance(1. / 120., 1., Default::default(), self.arm);
+            let sample = self.stroke.advance(1. / 120., 1., self.make, self.arm);
             self.arm.angle = sample.pose.joints.unwrap_or(self.arm.angle);
             if sample.started {
                 self.ways
@@ -1109,44 +1089,81 @@ mod tests {
     /// it moves. No joint jumps.
     #[test]
     fn one_movement_leads_into_the_next() {
-        let mut man = Man::default();
-        let mut dice = 77u32;
-        let mut roll = |n: u32| {
-            dice = dice.wrapping_mul(1664525).wrapping_add(1013904223);
-            (dice >> 8) % n
-        };
-        man.step();
-        let (mut last, mut pace) = (man.arm.angle, [0f32; 7]);
-        let mut worst = [0f32; 2];
-        for i in 0..12000 {
-            if i % 24 == 0 {
-                match roll(6) {
-                    0 | 1 => man.stroke.press(true),
-                    2 | 3 => man.stroke.press(false),
-                    4 => man.stroke.cover(roll(3) == 0),
-                    _ => {
-                        let pull = Vec2::new(roll(400) as f32 - 200., roll(400) as f32 - 200.);
-                        man.stroke.drag(pull);
+        for mut man in Man::both() {
+            let mut dice = 77u32;
+            let mut roll = |n: u32| {
+                dice = dice.wrapping_mul(1664525).wrapping_add(1013904223);
+                (dice >> 8) % n
+            };
+            man.step();
+            let (mut last, mut pace) = (man.arm.angle, [0f32; 7]);
+            let mut worst = [0f32; 2];
+            for i in 0..12000 {
+                if i % 24 == 0 {
+                    match roll(6) {
+                        0 | 1 => man.stroke.press(true),
+                        2 | 3 => man.stroke.press(false),
+                        4 => man.stroke.cover(roll(3) == 0),
+                        _ => {
+                            let pull = Vec2::new(roll(400) as f32 - 200., roll(400) as f32 - 200.);
+                            man.stroke.drag(pull);
+                        }
                     }
                 }
-            }
-            man.stroke.fatigue = 0.;
-            // How he covers himself is not one of his strokes.
-            let covers = man.stroke.cover > 0.;
-            man.step();
-            for k in 0..7 {
-                let now = (man.arm.angle[k] - last[k]) * 120.;
-                if !covers && man.stroke.cover <= 0. {
-                    worst[0] = worst[0].max(now.abs());
-                    worst[1] = worst[1].max((now - pace[k]).abs() * 120.);
+                man.stroke.fatigue = 0.;
+                // How he covers himself is not one of his strokes.
+                let covers = man.stroke.cover > 0.;
+                man.step();
+                for k in 0..7 {
+                    let now = (man.arm.angle[k] - last[k]) * 120.;
+                    if !covers && man.stroke.cover <= 0. {
+                        worst[0] = worst[0].max(now.abs());
+                        worst[1] = worst[1].max((now - pace[k]).abs() * 120.);
+                    }
+                    pace[k] = now;
                 }
-                pace[k] = now;
+                last = man.arm.angle;
             }
-            last = man.arm.angle;
+            let id = &man.make.id;
+            println!("{id}: {:.1} rad/s and {:.0} rad/s2", worst[0], worst[1]);
+            assert!(worst[0] < 20. && worst[1] < 600.);
+            assert!(man.ways.len() > 40);
         }
-        println!("at most {:.1} rad/s and {:.0} rad/s2", worst[0], worst[1]);
-        assert!(worst[0] < 20. && worst[1] < 600.);
-        assert!(man.ways.len() > 40);
+    }
+
+    /// He takes the long sword into both hands, or has to do with one again.
+    /// Nothing changes within a stroke, and his arm does not leap.
+    #[test]
+    fn the_other_hand_comes_between_two_strokes() {
+        let [_, mut man] = Man::both();
+        man.arm.both = false;
+        let (mut last, mut worst) = (None, 0f32);
+        for i in 0..1300 {
+            if i < 1200 && i % 200 == 0 {
+                man.stroke.press(true);
+                man.stroke.press(false);
+            }
+            // Always in the middle of a stroke.
+            if i < 1200 && i % 400 == 40 {
+                man.arm.both = !man.arm.both;
+            }
+            let was = man.stroke.both;
+            man.step();
+            assert!(was == man.stroke.both || man.stroke.action.is_none());
+            let far = last.map_or(0., |last| way(man.arm.angle, last) * 120.);
+            worst = worst.max(far);
+            last = Some(man.arm.angle);
+        }
+        assert!(man.ways.len() == 6 && man.stroke.both, "{:?}", man.ways);
+        assert!(worst < 20., "{worst:.0} rad/s");
+        // The blade does not set off before the hand is there, and not much
+        // later if it cannot come at all.
+        let [_, mut man] = Man::both();
+        man.arm.waits = true;
+        man.clicks(&[0], 60);
+        assert!(man.ways.is_empty());
+        man.clicks(&[], 160);
+        assert_eq!(man.ways.len(), 1);
     }
 
     /// The same stroke again, asked for before the first has run out. His
@@ -1182,17 +1199,22 @@ mod tests {
     fn the_arm_changes_gently_with_the_way() {
         let mut jumps = 0;
         for wind in [0., 0.5, 1.] {
-            for heft in [0., 0.5, 1.] {
+            for (heft, both) in [(0., false), (0.5, false), (1., false), (1., true)] {
                 for i in 0..720 {
                     let a = i as f32 * std::f32::consts::PI / 360.;
                     let [x, y] = [a, a + 0.001].map(|angle| {
                         let dir = Vec2::from_angle(angle);
-                        form(Line { dir, wind, heft })
+                        form(Line {
+                            dir,
+                            wind,
+                            heft,
+                            both,
+                        })
                     });
                     jumps += usize::from(way(x.drawn, y.drawn).max(way(x.end, y.end)) > 0.02);
                 }
             }
         }
-        assert!(jumps <= 9 * 4, "{jumps}");
+        assert!(jumps <= 12 * 4, "{jumps}");
     }
 }

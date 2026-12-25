@@ -406,6 +406,22 @@ impl Sword {
         let pair = if let (Some(d), Some(start)) = (drive.as_mut(), span.start) {
             let held = (!self.gauge.released).then_some(self.make);
             let (arm, next) = raise(d, start, t, held, h);
+            if let Some(second) = d.helps().filter(|_| held.is_some()) {
+                // The left hand takes the handle to where he means to have it.
+                let z = body.orientation * Vec3::Z;
+                let at = z * (second.place - self.make.centre);
+                let before = t - 1. / span.parts as f32;
+                let [from, to] = [before, t].map(|t| {
+                    let base = start.0.interpolate(d.target.base, t);
+                    let hilt = d.target.links(base, along(start.1, d.target.angle, t)).hilt;
+                    hilt.w_axis.truncate() + hilt.z_axis.truncate() * second.place
+                });
+                let speed = body.velocity_at(at);
+                let missing = (to - from) / h - speed;
+                let offset = to - (body.position + at);
+                let force = second.force(arm.given, offset, missing, speed);
+                body.push(at, force * h);
+            }
             let a = Palm::from(arm.links.hilt);
             // The wrist moves the pads through the joints below. The fingers
             // shift the handle in the palm themselves.
@@ -503,6 +519,10 @@ impl Sword {
     }
 }
 
+fn along(from: [f32; 7], to: [f32; 7], t: f32) -> [f32; 7] {
+    std::array::from_fn(|j| from[j] + (to[j] - from[j]) * t)
+}
+
 /// Begin one part of a step of the arm, which ends at `t` on the way from
 /// where the step began to where the arm is told to be.
 fn raise(
@@ -513,7 +533,10 @@ fn raise(
     h: f32,
 ) -> (JointLoad, Base) {
     let next = base.interpolate(d.target.base, t);
-    let goal = std::array::from_fn(|j| angles[j] + (d.target.angle[j] - angles[j]) * t);
-    let load = d.arm.begin(d.target, next, goal, d.strength, held, h);
+    let goal = along(angles, d.target.angle, t);
+    let second = d.helps();
+    let load = d
+        .arm
+        .begin(d.target, next, goal, d.strength, held, second, h);
     (load, next)
 }

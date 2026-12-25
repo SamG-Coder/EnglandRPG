@@ -100,6 +100,7 @@ impl System for Fight {
             return Ok(());
         };
         bout.duel.frees(free);
+        bout.duel.one_hand(!free[1]);
         Self::arm(now, frames);
         self.hear(now);
         self.place(now, frames);

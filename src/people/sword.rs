@@ -9,6 +9,8 @@ use super::{
     stride::side,
 };
 use glam::{Mat4, Quat, Vec3};
+mod second;
+pub(crate) use second::{Other, Second};
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Guard {
@@ -149,6 +151,8 @@ pub(crate) struct WeaponArm {
     /// Counts the steps between second looks.
     look: u8,
     pub poise: Poise,
+    /// The left hand, where the handle is long enough for both.
+    pub other: Other,
 }
 
 /// How fast a trunk turns, leans, banks and shifts at the hips, and how
@@ -182,6 +186,7 @@ impl WeaponArm {
             trunk: None,
             look: 0,
             poise: Poise::default(),
+            other: Other::default(),
         }
     }
 
@@ -227,6 +232,8 @@ pub(super) struct Chain {
     pub parent: Rigid,
     /// Steel from the guard to the point of what the hand holds.
     pub steel: [f32; 2],
+    /// How far a lifted arm may go across his chest, in radians.
+    pub across: f32,
 }
 
 /// One of his own limbs, which his blade has to go round.
@@ -262,6 +269,13 @@ pub(super) struct Reach {
 }
 
 impl Chain {
+    /// The least angle of joint `i` with the arm lifted like this. A hanging
+    /// arm has the trunk beside it. One that is raised goes past it.
+    fn least(&self, i: usize, lift: f32) -> f32 {
+        let past = ((lift - 0.2) / 0.9).clamp(0., 1.);
+        MIN[i] - if i == 1 { self.across * past } else { 0. }
+    }
+
     pub fn pose(&self, a: [f32; 7]) -> Reach {
         self.hold(a, Lay::at(a[5]))
     }
@@ -429,7 +443,7 @@ impl Chain {
                 }
                 // Leave room for the passive end stops to absorb external loads.
                 let reserve = [0.04, 0.05, 0.065, 0.07, 0.13, 0.145, 0.12][i];
-                let low = (MIN[i] + reserve).max(a[i] - 0.24);
+                let low = (self.least(i, a[0]) + reserve).max(a[i] - 0.24);
                 let high = (MAX[i] - reserve).min(a[i] + 0.24).max(low);
                 let step = (d + num / den).clamp(low, high) - d;
                 delta[i] += step;
@@ -441,7 +455,7 @@ impl Chain {
                 }
             }
             for i in 0..7 {
-                a[i] = (a[i] + delta[i]).clamp(MIN[i], MAX[i]);
+                a[i] = (a[i] + delta[i]).clamp(self.least(i, a[0]), MAX[i]);
             }
             pose = self.pose(a);
         }
@@ -477,6 +491,8 @@ pub(crate) struct ArmCommand {
     closure: [f32; 5],
     /// His own body in the world, which the blade has to go round.
     pub own: [Rod; 9],
+    /// What his left hand does for it.
+    pub second: Option<Second>,
 }
 
 pub(crate) struct Links {
@@ -544,6 +560,7 @@ impl Walk {
             centre: Vec3::new(-0.2321, -0.0372, 0.7426 + 0.478 * h),
             parent,
             steel,
+            across: 0.,
         }
     }
 
@@ -613,6 +630,9 @@ impl Walk {
         let undo = self.arm_bind(0);
         for i in (k + ARM..=k + HAND).chain(finger(0, 0)..finger(0, 0) + 15) {
             j[i] = j[i].then(undo);
+        }
+        if let Some(second) = &command.second {
+            self.lay_second(j, second, reach.hilt, command.brace);
         }
     }
 
@@ -755,8 +775,15 @@ impl Walk {
         let chain = self.chain(j[k + CLAVICLE], state.steel);
         let middle = Vec3::Z * (0.876 + 0.696 * h);
         let grip = target.grip + j[PELVIS].point(middle) - middle + Vec3::Z * (0.75 * h);
-        let own = self.obstacles(j);
+        let mut own = self.obstacles(j);
         let reach = chain.solve(state, Guard { grip, ..target }, &own);
+        let second = self.second(j, &mut state.other, reach.hilt, 1. - ease, dt);
+        if let Some(second) = second {
+            // The arm that holds the handle goes along with the blade.
+            for rod in &mut own[7..] {
+                rod.radius -= second.share;
+            }
+        }
         j[k + ARM] = reach.upper;
         j[k + FOREARM] = reach.fore;
         j[k + HAND] = reach.hand;
@@ -786,6 +813,7 @@ impl Walk {
                 ends: rod.ends.map(|p| root.transform_point3(p)),
                 ..rod
             }),
+            second,
         }
     }
 }

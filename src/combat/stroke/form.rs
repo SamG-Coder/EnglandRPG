@@ -17,6 +17,15 @@ const UP: f32 = 0.36;
 /// Where every stroke passes in front of him if he aims at nothing, in the
 /// frame of a guard.
 pub(super) const PLACE: Vec3 = Vec3::new(0., -1.08, 1.27);
+/// How much farther away that is with a blade for two hands.
+pub(in super::super) const FARTHER: f32 = 0.14;
+/// How much farther he turns to his right with both hands on the sword, to
+/// bring it back for a cut that rises from there, in radians.
+const LOW: f32 = 0.42;
+
+fn place(both: bool) -> Vec3 {
+    PLACE - Vec3::Y * if both { FARTHER } else { 0. }
+}
 
 fn map(f: impl Fn(usize) -> f32) -> Angles {
     std::array::from_fn(f)
@@ -116,6 +125,8 @@ pub(super) struct Line {
     pub dir: Vec2,
     pub wind: f32,
     pub heft: f32,
+    /// He has both hands on it.
+    pub both: bool,
 }
 
 /// One stroke by its figures: the arm drawn back and run out, how far each
@@ -151,8 +162,9 @@ impl From<Row> for Form {
 }
 
 /// The figures of one of the sixteen directions.
-fn figures(i: usize, heft: f32, wind: f32) -> Row {
+fn figures(i: usize, line: Line, wind: f32) -> Row {
     let i = i % 16;
+    let heft = line.heft;
     // Halfway between two swords the arm does not go halfway between two
     // strokes. It takes the nearer one, and only the time lies between them.
     let level = |[light, heavy]: [&[Row; 16]; 2]| -> Row {
@@ -161,11 +173,19 @@ fn figures(i: usize, heft: f32, wind: f32) -> Row {
             mix(light[i][k], heavy[i][k], heft)
         })
     };
-    let quick = level([&tables::QUICK, &tables::HEAVY_QUICK]);
+    let quick = if line.both {
+        tables::LONG_QUICK[i]
+    } else {
+        level([&tables::QUICK, &tables::HEAVY_QUICK])
+    };
     if wind <= 0. {
         return quick;
     }
-    let full = level([&tables::FULL, &tables::HEAVY_FULL]);
+    let full = if line.both {
+        tables::LONG_FULL[i]
+    } else {
+        level([&tables::FULL, &tables::HEAVY_FULL])
+    };
     std::array::from_fn(|k| mix(quick[k], full[k], wind))
 }
 
@@ -192,7 +212,7 @@ fn apart(a: &Row, b: &Row) -> bool {
 fn beside(line: Line) -> (usize, f32, bool) {
     let (i, t) = row(line.dir);
     let choose = [0., 1.].into_iter().any(|wind| {
-        let [a, b] = [i, i + 1].map(|i| figures(i, line.heft, wind));
+        let [a, b] = [i, i + 1].map(|i| figures(i, line, wind));
         apart(&a, &b)
     });
     (i, t, choose)
@@ -212,7 +232,7 @@ pub(super) fn settle(line: Line) -> Vec2 {
 
 pub(super) fn form(line: Line) -> Form {
     let (i, t, choose) = beside(line);
-    let [a, b] = [i, i + 1].map(|i| figures(i, line.heft, line.wind));
+    let [a, b] = [i, i + 1].map(|i| figures(i, line, line.wind));
     let t = if choose { t.round() } else { t };
     let v: Row = std::array::from_fn(|k| a[k] + (b[k] - a[k]) * t);
     v.into()
@@ -262,7 +282,12 @@ impl Form {
         let weight = smooth(t / 0.62);
         let arm = ease(t);
         let round = mix(0.42, 0.70, wind) * axis.x;
-        let turn = [0.10 - round, 0.18 + 0.10 * axis.z.abs() + round];
+        let back = if line.both {
+            LOW * mix(0.7, 1., wind) * axis.z.max(0.) * (1. - ease(-axis.x / 0.4))
+        } else {
+            0.
+        };
+        let turn = [0.10 - round - back, 0.18 + 0.10 * axis.z.abs() + round];
         let lean = [0.04 + 0.10 * axis.z, 0.14 - 0.08 * axis.z];
         Guard {
             turn: mix(turn[0], turn[1], turned),
@@ -282,11 +307,11 @@ impl Form {
 
 /// How far a whole cut turns about the shoulder, to his left and up, so that
 /// the blade meets what he aims at.
-pub(super) fn toward(aim: Option<Vec3>) -> Vec2 {
+pub(super) fn toward(aim: Option<Vec3>, both: bool) -> Vec2 {
     let Some(aim) = aim else {
         return Vec2::ZERO;
     };
-    let [at, own] = [aim, PLACE].map(|place| {
+    let [at, own] = [aim, place(both)].map(|place| {
         let from = place - SHOULDER;
         let far = from.truncate().length().max(0.5);
         Vec2::new(from.x.atan2((-from.y).max(0.3)), from.z.atan2(far))

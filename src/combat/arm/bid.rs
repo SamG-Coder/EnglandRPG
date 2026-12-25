@@ -1,7 +1,7 @@
 //! What he asks of his arm from one step to the next. The goal may jump.
 //! The bid moves towards it through angles that the joints can take, no
 //! harder than his hand can turn the sword, and round his own body.
-use super::{Angles, Arm, Make, dot, inertia::Mass};
+use super::{Angles, Arm, Make, Second, dot, inertia::Mass};
 use crate::people::sword::{ArmCommand, Links, MAX, MIN, RATE, nearest};
 use glam::Vec3;
 
@@ -36,6 +36,8 @@ pub(in super::super) struct Bid {
 pub(in super::super) struct Held {
     pub make: &'static Make,
     pub firm: f32,
+    /// What is left in the other arm, if that one has it too.
+    pub second: f32,
 }
 
 fn map(f: impl Fn(usize) -> f32) -> Angles {
@@ -55,7 +57,7 @@ impl Bid {
         &mut self,
         command: &mut ArmCommand,
         arm: &Arm,
-        Held { make, firm }: Held,
+        Held { make, firm, second }: Held,
         strength: Angles,
         haste: f32,
         h: f32,
@@ -73,7 +75,9 @@ impl Bid {
         let haste = haste.min(1.);
         let whole = ((all - 1.) / super::super::stroke::ALL).min(1.);
         let links = command.links(command.base, self.angle);
+        let second = Second::of(command.second, second);
         let hold = Hold {
+            spares: second.map_or((0., 0., [0.; 7]), |second| second.spares(&links)),
             make,
             still: self.still(make, command, &links, arm, h),
             limb: (whole > 0.)
@@ -104,6 +108,7 @@ impl Bid {
             let back = way.map(|v| -v);
             let end = command.links(command.base, goal);
             let there = Hold {
+                spares: second.map_or((0., 0., [0.; 7]), |second| second.spares(&end)),
                 make,
                 still: Load::new(make, &end, Vec3::Z * 9.81, Vec3::ZERO),
                 limb: None,
@@ -226,6 +231,9 @@ struct Hold<'a> {
     /// The weight of the arm itself, where he goes to the limit of it.
     limb: Option<Mass>,
     most: [[f32; 2]; 7],
+    /// What the other hand takes over of the moment and the force, and at
+    /// each joint.
+    spares: (f32, f32, Angles),
     firm: f32,
     /// One, or more when he puts all he has into it, and how far his whole
     /// body goes along.
@@ -251,12 +259,14 @@ impl Hold<'_> {
     fn fist(&self, load: &Load) -> f32 {
         let along = |want: Vec3, held: Vec3, most: f32| {
             let way = want.normalize_or_zero();
-            part(want.length(), held.dot(way), most * self.firm)
+            part(want.length(), held.dot(way), most)
         };
-        let moment = along(load.moment, self.still.moment, MOMENT_NM);
+        let (moment, force, _) = self.spares;
+        let moment = MOMENT_NM * self.firm + SPARE * moment;
+        let moment = along(load.moment, self.still.moment, moment);
         // A closed fist gives way to a turn long before it gives way to a
         // pull along the arm.
-        let pull = FORCE_N * (1. + 1.25 * self.whole);
+        let pull = FORCE_N * (1. + 1.25 * self.whole) * self.firm + force;
         moment.max(along(load.force, self.still.force, pull))
     }
 
@@ -280,7 +290,9 @@ impl Hold<'_> {
         let fist = SPARE * MOMENT_NM * self.firm;
         for _ in 0..3 {
             for i in (4..7).rev() {
-                let most = self.most[i].map(|v| ((SPARE * self.all).min(1.) * v).min(fist));
+                let spares = SPARE * self.spares.2[i];
+                let most =
+                    (self.most[i]).map(|v| ((SPARE * self.all).min(1.) * v).min(fist) + spares);
                 let now = self.load(a).at(self.links, i) + self.still.at(self.links, i);
                 let over = now - now.clamp(-most[0], most[1]);
                 let stop = if over > 0. {
@@ -306,7 +318,7 @@ impl Hold<'_> {
         (0..4).fold(0., |worst, i| {
             let want = dot(limb.matrix[i], a) + load.at(self.links, i);
             let held = (self.still.at(self.links, i) - limb.loads[i]) * want.signum();
-            let most = UPPER * self.most[i][usize::from(want > 0.)];
+            let most = UPPER * self.most[i][usize::from(want > 0.)] + SPARE * self.spares.2[i];
             worst.max(part(want.abs(), held, most))
         })
     }
@@ -317,7 +329,8 @@ impl Hold<'_> {
         let load = self.load(a);
         (4..7).fold(self.fist(&load), |worst, i| {
             let want = load.at(self.links, i);
-            let most = (SPARE * self.all).min(1.) * self.most[i][usize::from(want > 0.)];
+            let most = (SPARE * self.all).min(1.) * self.most[i][usize::from(want > 0.)]
+                + SPARE * self.spares.2[i];
             let held = self.still.at(self.links, i) * want.signum();
             worst.max(part(want.abs(), held, most))
         })

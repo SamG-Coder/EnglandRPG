@@ -116,6 +116,14 @@ A blow to the sword arm turns its joints. If the handle twists or slips too far 
 
 A weaker man takes longer over the same arc, because a quarter of the force sets the blade off and stops it in twice the time. Every stroke tires him a little, a full swing more than twice as much as a quick cut, and he recovers when he rests. An earlier version asked him to stop a blade he could not stop, and a man at half strength threw his sword away in one stroke out of four. `fitted_hurt_men_strike_more_slowly` repeats the 960 strokes in growing pain. All of them arrive, at 9.2, 8.0 and 6.6 m/s, and no sword is lost.
 
+**Both hands.** On a [long sword](../../docs/history/long-sword.md) the right hand holds the grip behind the cross and the left one below it, clear of the pommel. [How it was held](../../docs/history/long-sword.md#how-it-was-held) says why. The left arm is solved as a right arm in the mirror. It goes wherever the right one has the handle, and its shoulder goes forward and up when it reaches far. Together the hands make a couple, one pushing while the other pulls, and neither wrist has to turn the sword alone. The left arm gives up to 180 N, less the faster its hand goes and nothing at 6.5 m/s. That is a chosen figure. [second.rs](../../src/combat/arm/second.rs) adds its force to the sword at the place where it holds, and the arm's request counts on it.
+
+A hurt left arm lets go below a quarter of its strength. Then, or with a torch in that hand, he fights on with one, and every stroke takes him longer. As he draws the sword the left hand still has the scabbard. It comes to the handle from in front of him, since the straight way from the scabbard would go through his belly.
+
+A second search found the strokes and guards for both hands. They have the same 27 figures and the same rules, and besides those the left palm stays on the handle, both wrists stay easy, and hands and forearms keep out of belly, thighs and face.
+
+@@FIGURES@@
+
 ## A blade in a body
 
 [cut.rs](../../src/combat/cut.rs) follows 175 places along the edge through the posed bodies, in steps of at most 4 mm for anything slower than 23 m/s. Every uncut cell costs energy, which comes out of the moving sword and the arm behind it. Nothing decides beforehand how deep a blow goes.

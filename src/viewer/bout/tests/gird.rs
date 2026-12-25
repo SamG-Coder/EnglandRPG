@@ -52,7 +52,7 @@ fn combat_his_arms_make_room_while_the_clock_stands_still() {
 #[test]
 fn combat_drawing_ends_in_the_same_pose_on_every_display() {
     let mut rig = alone();
-    for make in Make::one_handed() {
+    for make in Make::all() {
         for (drawn, until) in [(true, 9.), (false, 4.)] {
             let ends = [30, 60, 144].map(|hz| {
                 rig.restart();

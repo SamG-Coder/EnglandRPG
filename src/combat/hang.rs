@@ -22,7 +22,7 @@ const BESIDE: f32 = 0.015;
 /// scabbard, as tools/blender/scabbard.py has it, and half of its breadth.
 pub(super) const HANDLE: f32 = 0.1;
 pub(super) const MOUTH: f32 = 0.0545;
-const BROAD: f32 = 0.030;
+pub(super) const BROAD: f32 = 0.030;
 
 /// Which way it hangs while he stands upright, and which way one of its edges
 /// looks. Its broad side lies against his thigh.
@@ -38,7 +38,7 @@ const SLOWER: f32 = 4.7;
 const DEEP: f32 = 0.65;
 /// Half of its thickness, how far its end is beyond the point of the blade,
 /// and how far a loop goes below the belt, in metres.
-const THICK: f32 = 0.011;
+pub(super) const THICK: f32 = 0.011;
 pub(super) const CHAPE: f32 = 0.012;
 const LOOP: f32 = 0.034;
 /// Somebody who sits on a horse pushes it so far back round his waist, in

@@ -41,13 +41,6 @@ fn scabbard(man: &Man, objects: &Objects) -> String {
     own.unwrap_or_else(|| "scabbard".into())
 }
 
-/// He cannot hold a sword in both hands yet, so one for two hands stays at his
-/// side.
-fn barred(man: &Man) -> bool {
-    let make = man.sword.as_ref().and_then(|sword| Make::of(&sword.kind));
-    make.is_some_and(|make| make.left.is_some())
-}
-
 /// The strap lies round the belt, before his body.
 fn strap(belt: Vec3) -> Rigid {
     let inwards = -belt.with_z(0.).normalize();
@@ -111,8 +104,6 @@ impl System for Hands {
             now.say("Get up first");
         } else if laden {
             now.say("You need both hands for the trough");
-        } else if barred(man) {
-            now.say("You have not learned to use a sword for both hands");
         } else {
             man.drawn = !man.drawn;
         }
@@ -126,8 +117,6 @@ impl System for Hands {
         if let Some(his) = frames.first_mut() {
             his.time += self.ahead;
         }
-        // He may have had another one in his hand before he girded this one on.
-        now.parish.man.drawn &= !barred(&now.parish.man);
         let man = &now.parish.man;
         // Bread or a cup goes down before that hand draws.
         let drawn = man.drawn && !eat::full(man);
@@ -259,19 +248,18 @@ mod tests {
         assert_eq!(press(&mut living), (true, None));
         assert_eq!(press(&mut living), (false, None));
         living.parish.man.sword = Some(Thing::new("long"));
-        let no = "You have not learned to use a sword for both hands";
-        assert_eq!(press(&mut living), (false, Some(no)));
+        assert_eq!(press(&mut living), (true, None));
         living.parish.man.sword = None;
         assert_eq!(press(&mut living), (false, Some("You have no sword")));
     }
 
     /// He girds it on while the one that he had is in his hand.
     #[test]
-    fn a_sword_for_two_hands_stays_at_his_side() {
+    fn another_sword_is_in_his_hand_as_the_last_one_was() {
         let mut living = Living::new(vec!["william".into()], &[], None).unwrap();
         let mut floor = Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
         let view = scene::Camera::new(Vec3::Z * 1.6, Vec3::new(0., 5., 1.), 60.).unwrap();
-        for (kind, stays) in [("castile", true), ("long", false)] {
+        for kind in ["castile", "long"] {
             living.parish.man.sword = Some(Thing::new(kind));
             living.parish.man.drawn = true;
             let around = Around {
@@ -285,7 +273,7 @@ mod tests {
             };
             let mut frames = vec![crate::people::tests::level(0.).sample(0.)];
             living.advance(0., around, &mut frames).unwrap();
-            assert_eq!(living.parish.man.drawn, stays, "{kind}");
+            assert!(living.parish.man.drawn, "{kind}");
         }
     }
 }

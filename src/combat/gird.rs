@@ -21,6 +21,9 @@ const OUT: f32 = 1.70;
 const TURNS: f32 = 0.20;
 /// He puts it back at this share of the pace.
 const BACK: f32 = 0.8;
+/// A blade for both hands sinks and rises at this share of it, or its weight
+/// would swing the point into the ground.
+const LONG: f32 = 0.55;
 /// Seconds in which his arm goes over from the walk.
 const OVER: f32 = 0.20;
 
@@ -98,6 +101,11 @@ const WAY: [[f32; 9]; 18] = [
     ],
     [0.726, 0., -0.12, 0.17, 0.06, 0.13, -0.02, -0.05, 0.13],
 ];
+
+/// A blade for both hands is longer than his arm hangs high. While it sinks
+/// his elbow stays bent by so much more, at the end and on the way there, in
+/// radians.
+const ELBOW: [f32; 2] = [0.125, 0.40];
 
 /// His left hand at the mouth of the scabbard, by the joints of the arm.
 /// The elbow is out of the way of the point. From when to when it goes there,
@@ -200,12 +208,18 @@ impl Gird {
         !self.free() && self.at > TAKEN + from
     }
 
-    /// The pose to reach for while he draws, and then what the stroke asks.
-    pub fn pose(&self, stroke: Guard) -> Guard {
+    /// The pose to reach for while he draws this sword, and then what the
+    /// stroke asks.
+    pub fn pose(&self, stroke: Guard, make: &Make) -> Guard {
         if self.guards && self.taken_up >= 1. {
             return stroke;
         }
-        let [height, turn, joints @ ..] = way(self.at);
+        let [height, turn, mut joints @ ..] = way(self.at);
+        if make.left.is_some() {
+            let sinks = ((self.at - FREE) / (OUT - FREE)).clamp(0., 1.);
+            let [ends, bends] = ELBOW;
+            joints[3] += ends * ease(sinks) + bends * (sinks * std::f32::consts::PI).sin();
+        }
         let way = Guard {
             grip: Vec3 {
                 z: height,
@@ -368,10 +382,12 @@ impl Fighter {
             Some(_) => self.sword.held(),
             None => gird.drawn && (before > 0. || !gird.waits),
         };
+        let long = gird.free() && self.sword.make.left.is_some();
+        let pace = if long { LONG } else { 1. };
         gird.at = if out {
-            (before + dt).min(OUT)
+            (before + pace * dt).min(OUT)
         } else {
-            (before - BACK * dt).max(0.)
+            (before - pace * BACK * dt).max(0.)
         };
         // When he puts it away he ends his stroke first and leaves his guard.
         if gird.free() && !out && !self.stroke.sunk() {
