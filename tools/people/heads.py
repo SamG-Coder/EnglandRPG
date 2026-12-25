@@ -20,9 +20,11 @@ from pathlib import Path
 
 import face
 import numpy as np
+import tresses
 import tuck
 from scipy.interpolate import LinearNDInterpolator, griddata
 from scipy.ndimage import gaussian_filter
+from scipy.spatial import cKDTree
 from skull import ramp
 
 TABLE = Path(__file__).with_name("heads.npz")
@@ -40,6 +42,10 @@ TRIES = 300
 #: Row and column of the map where the generator folds the skin of the brow over
 #: itself on both sides, and millimetres of a step there.
 FOLD, STEP = (683.0, 212.0), (0.345, 0.52)
+#: A corner of the skin times this is its colour under the map.
+NEUTRAL = 0.503
+#: The scalp is a little darker than the hair on it, and this much of its colour.
+SHADE, TINT = 0.75, 0.9
 UNDER = 234, 192  # rows of the map between the front of the chin and its underside
 
 
@@ -163,6 +169,28 @@ def give(folder, head):
         less = np.nan_to_num(table["small"] - small(filled(now, gone), fine))
     by = face.change(folder, face.field(broad)(r, c).reshape(FINE.shape[:2] + (3,)) + own * less, False)
     return f"the skin moves {by.mean():.1f} mm, at most {by.max():.1f}"
+
+def scalp(v, skin, hair):
+    """The body with the scalp in the colour of the long hair that grows from it.
+    `skin` and `hair` are the faces of both, as they lie in the file."""
+    first = hair[::6, 0]
+    begins = np.r_[True, first[1:] != first[:-1] + 3]
+    ends = np.r_[np.flatnonzero(begins)[1:], len(first)] - 1
+    root, tip = first[begins], first[ends] + 3
+    grown = np.linalg.norm(v[root, :3] - v[tip, :3], axis=1) > 0.4 * tresses.CAP
+    if grown.sum() < 100:
+        return v
+    roots = v[root[grown], :3].astype("f8")
+    tree = cKDTree(roots)
+    apart = np.median(tree.query(roots, 7)[0][:, -1])
+    own = np.unique(skin)
+    near = tree.query(v[own, :3], 6)[0][:, -1]
+    share = np.clip((2.6 * apart - near) / (1.4 * apart), 0, 1)
+    share = TINT * (share * share * (3 - 2 * share))[:, None]
+    colour = SHADE * np.median(v[root[grown], 8:11], axis=0) / NEUTRAL
+    v = v.copy()
+    v[own, 8:11] += share * (colour - v[own, 8:11])
+    return v
 
 
 def make(men, women, stout):

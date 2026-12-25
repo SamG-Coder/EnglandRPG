@@ -175,6 +175,7 @@ def make(source, out, person, head=None):
     """`head` is the one that a woman gets, as heads.py mixes it."""
     man = json.loads((source / "resident.json").read_text())
     stature = man["motion"]["stature"]
+    worn = {item["slot"] for item in man["items"]}
     out.mkdir(parents=True)
     for path in source.glob("*.maps"):
         share(path, out / path.name)
@@ -198,6 +199,8 @@ def make(source, out, person, head=None):
                 v[own, 8:11] = np.minimum(v[own, 8:11] * times, 1.6)
             faces = sum(s["triangles"] for s in item["sections"] if s["layer"] != "hair")
             v, t = groomed(v, t, faces, person, stature)
+            if head is not None and not worn & {"veil", "wimple", "coif"}:
+                v = heads.scalp(v, t[: item["sections"][0]["triangles"]], t[faces:])
             item["sections"][-1]["triangles"] = len(t) - faces
         if bend:
             v = skull.moved(v, stature, lambda p: skull.stooped(p, person.stoop), 1.0)

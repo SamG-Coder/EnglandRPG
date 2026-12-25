@@ -88,6 +88,26 @@ class HeadTest(unittest.TestCase):
         change[gone] = np.nan
         np.testing.assert_allclose(heads.filled(change, gone), np.ones(heads.SHAPE) * [1.0, 2.0, 3.0], atol=1e-9)
 
+    def test_the_scalp_takes_the_colour_of_long_hair_and_the_face_does_not(self):
+        g = np.linspace(-0.08, 0.08, 41)
+        x, y = (a.reshape(-1) for a in np.meshgrid(g, g))
+        skin = np.zeros((len(x), 16), "f4")
+        skin[:, 0], skin[:, 1], skin[:, 8:11] = x, y, 1.2
+        at = np.arange(len(x)).reshape(41, 41)
+        faces = np.stack((at[:-1, :-1], at[1:, :-1], at[1:, 1:]), -1).reshape(-1, 3)
+        rng = np.random.default_rng(3)
+        roots = np.column_stack((rng.uniform(-0.08, 0.08, 600), rng.uniform(0, 0.08, 600)))
+        strand = np.zeros((600, 9, 16), "f4")
+        strand[:, :, :2] = roots[:, None]
+        strand[:, :, 2] = 0.1 * np.arange(3).repeat(3)
+        strand[:, :, 8:11] = 0.1, 0.04, 0.02
+        tube = np.array([0, 1, 3, 3, 1, 4, 1, 2, 4, 4, 2, 5, 2, 0, 5, 5, 0, 3])
+        hair = (len(skin) + 9 * np.arange(600)[:, None, None] + 3 * np.arange(2)[:, None] + tube).reshape(-1, 3)
+        new = heads.scalp(np.concatenate((skin, strand.reshape(-1, 16))), faces, hair)
+        amid = (np.abs(x) < 0.06) & (y > 0.02) & (y < 0.065)
+        self.assertLess(new[: len(skin)][amid, 8].max(), 0.6)
+        self.assertGreater(new[: len(skin)][y < -0.03, 8].min(), 1.19)
+
 
 if __name__ == "__main__":
     unittest.main()

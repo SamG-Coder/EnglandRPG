@@ -20,6 +20,7 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rows
 import tresses
 from cape import shares
 
@@ -408,6 +409,8 @@ def surfaces(folder, man, stature):
                     # colours without the single hairs. Buttons shine and stay.
                     mark, shine = own[t[:, 0], 14], own[t[:, 0], 7]
                     own, t = compact(own, t[(mark == MAPPED) | (shine > 0.2) & (slot != "mantle")])
+                if item["asset"].endswith("-kirtle"):
+                    own, t = compact(*rows.joined(own, t, 0.005))
                 parted = item["asset"].startswith("parted")
                 if slot in OVER:
                     # It hangs from his shoulders or his waist and does not

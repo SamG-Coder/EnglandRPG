@@ -150,7 +150,10 @@ fn a_very_short_woman_walks_with_her_soles_on_the_ground() {
             assert!((-0.012..0.012).contains(&lower), "{lower} m at {speed} m/s");
             assert!(upper < 0.12, "{upper} m at {speed} m/s");
             for knee in m.knee {
-                assert!((-3.0..80.0).contains(&knee), "{knee} degrees at {speed} m/s");
+                assert!(
+                    (-3.0..80.0).contains(&knee),
+                    "{knee} degrees at {speed} m/s"
+                );
             }
         }
     }
