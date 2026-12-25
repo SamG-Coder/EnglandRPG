@@ -16,6 +16,7 @@ from scipy import ndimage
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'way')]
 import church  # noqa: E402
 import gate  # noqa: E402
+import floor  # noqa: E402
 import grain  # noqa: E402
 import ground as land  # noqa: E402
 import house  # noqa: E402
@@ -795,8 +796,16 @@ class City:
                     out.append((str(kind), *p))
         return out
 
-    # York lies on clay.
-    soil = staticmethod(grain.clay)
+    # The soil of York is clay, up to the ridge before the last lane: a
+    # direction, where it begins to end and has ended. See shaders/ground.glsl.
+    clay = [.65, .76, 104., 122.]
+
+    def clayed(self, x, y):
+        if self.clay is None:
+            return 1.
+        far = np.clip((x*self.clay[0]+y*self.clay[1]-self.clay[2])/(self.clay[3]-self.clay[2]), 0., 1.)
+        here = 1.-far*far*(3.-2.*far)
+        return 1.+here[:, None]*(np.array([.950, .938, .908])-1.)
 
     def country(self):
         """The lane beyond the ridge, where he goes over to the way."""
@@ -807,6 +816,13 @@ class City:
         self.part('Ground | lane B', mesh)
         for name, rows in it.sward().items():
             self.borrow(name).extend((rows-np.array([*it.shift, 0., 0., 0., 0.])).tolist())
+        self.leaves(it.fallen(), it.shift)
+
+    def leaves(self, spots, shift=(0., 0., 0.)):
+        """Loose leaves on the floor of a wood."""
+        for name, rows in spots.items():
+            make = lambda: floor.drift(np.random.default_rng([1368, *map(ord, name[-2:])]))
+            self.prototype(name, make).extend((rows-np.array([*shift, 0., 0., 0., 0.])).tolist())
 
     def covered(self, x, y, less=1.5):
         """Where that strip lies instead of the city's own ground."""
@@ -855,8 +871,6 @@ class City:
                     a = row['address']
                     w, h = int(source[a]), int(source[a+1])
                     record = np.array(source[a:a+2+3*w*h])
-                    if name == 'ground':
-                        record = self.soil(record)
                     moved[a] = cursor if name == 'sward' else (cursor+15)//16*16
                 if name != 'sward':
                     cursor = (cursor+15)//16*16
@@ -886,7 +900,7 @@ class City:
                     vertices += len(v)
                     triangles += len(f)
                     continue
-                full = dressed(v, address, mean, dull, metres)
+                full = dressed(v, address, mean, dull, metres, self.clayed)
                 out.write(full.tobytes())
                 parts.append(dict(name=name, triangles=len(f), role=self.roles.get(name, 'surface')))
                 vertices += len(v)
@@ -954,7 +968,7 @@ class City:
         eye = [sx, sy, float(g.height(sx, sy))+1.6]
         trees = wood.sized(self.trees()+self.lane_trees())
         self.planted(trees)
-        site = dict(place='york', lower=[float(q) for q in land.LOWER], pitch=pitch, shape=[int(nx), int(ny)],
+        site = dict(place='york', clay=self.clay, lower=[float(q) for q in land.LOWER], pitch=pitch, shape=[int(nx), int(ny)],
                     smokes=np.round(self.smokes, 3).tolist(), lamps=np.round(self.lamps, 3).tolist(),
                     fires=np.round(self.fires, 3).tolist(), interiors=self.interiors, seats=rounded(self.seats),
                     height_mm=high.ravel().tolist(), barriers=np.round(boxes, 3).tolist(), plants=trees,
@@ -963,9 +977,10 @@ class City:
         return site, dict(eye=eye, aim=[0., 0., 6.])
 
 
-def dressed(v, address, mean, dull, metres):
+def dressed(v, address, mean, dull, metres, clayed=None):
     """Corners of the kit as the game reads them: where the map of each begins,
-    and the tone and roughness that the map itself does not have."""
+    and the tone and roughness that the map itself does not have. clayed says how
+    much darker than its map the soil is drawn at each place."""
     full = np.zeros((len(v), 16), '<f4')
     full[:, :3], full[:, 4:7], full[:, 8:11] = v[:, :3], v[:, 3:6], v[:, 6:9]
     full[:, 3], full[:, 7] = v[:, 9], .04
@@ -981,7 +996,8 @@ def dressed(v, address, mean, dull, metres):
         full[ids, 3] = np.clip(v[ids, 9]/dull[k], .05, 1.)
         if kit.KINDS[k] == 'ground':
             cover = v[ids, 13:14]
-            both = mean[k]*(1.-cover)+mean['sward']*cover
+            soil = mean[k]*(1. if clayed is None else clayed(v[ids, 0], v[ids, 1]))
+            both = soil*(1.-cover)+mean['sward']*cover
             full[ids, 8:11] = np.clip(v[ids, 6:9]/both, .001, 2.)
             full[ids, 3], full[ids, 15] = v[ids, 9], -1.-cover[:, 0]
             full[ids, 7] = .021-.012*cover[:, 0]

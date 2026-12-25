@@ -1,0 +1,46 @@
+# The way as a scene
+
+[What lies there and how we know](../history/way.md) · [York as a scene](york.md) · [The village](holding/README.md)
+
+The land between the village and York, 1,474 m of road with 1,300 m of them in no other scene. Everything in it is made from numbers by [`tools/way`](../../tools/way/make.py), on top of the builder of York in `tools/city`.
+
+## Make it again
+
+~~~powershell
+node tools/way/trees.mjs D:/TreeGen out/way/trees
+python tools/way/make.py out/way out/holding/village
+python tools/city/build.py out/york out/holding/village
+~~~
+
+The first line needs a checkout of TreeGen and is needed once. The second writes `way.json` with its payload, and `lane-a.json` with `lane-a.bin` for the village. The third gives York its end of the way, and wants the trees of the first.
+
+| File | What it makes |
+| --- | --- |
+| `way.py` | the line of the road, its stations, the river, and how the three places lie to each other |
+| `relief.py`, `far.json` | heights from the survey, and rougher ones for the country beyond 4 km |
+| `land.py` | slope, road, ruts, banks and river bed, what covers the ground, and the earth as sheets |
+| `floor.py` | the maps of leaf litter and dark earth, and loose leaves |
+| `wood.py` | where every tree, bush, fern and patch of grass stands, and what stops him |
+| `lane.py` | the two sunk lanes for the two places at the ends |
+| `bridge.py` | the bridge over the Derwent |
+| `trees.mjs` | ash, birch, alder, holly, bracken, fern and bramble from TreeGen |
+
+## Three places and one road
+
+All three have north at +Y and differ by a shift only. Metres in the way are the metres of the village and (730, -209, 40), or those of York and (-716, 4, -46.8).
+
+| | Station on the road | In the village or in York |
+| --- | --- | --- |
+| Lane A begins | 0 | village (-192, 114) |
+| Lock A | 37 to 96 | village (-223, 117) to (-259, 70) |
+| Lock B | 1284 to 1328 | York (200, 200) to (158, 186) |
+| Ridge, first sight of York | 1399 | York (115, 134) |
+| Lane B ends | 1444 | York (85, 97) |
+
+The strip of a lane is 52 m wide. `lane.py` makes it for both places from the same numbers, so its corners are the same but for the shift. Every tree and tuft belongs to a small square of land and takes its random numbers from there. It does not matter which part of the land is made, or in which order.
+
+The village is a prepared scene that nobody builds again for this. Its lane comes as an annex like the yard ([annex.rs](../../src/scene/annex.rs)), which a cast names under `land`. An annex can bring plants, can have an outline within which the old ground goes 4 m down and new heights count, and can make the map of heights larger.
+
+## Where the wood is not dark
+
+The game does not open the eyes in a wood by day. So the light has to come from gaps in the crowns, which are there by the road for a reason of 1285, and from pale leaves on the ground. `Land.light` says where the gaps are. Trees, bushes, grass and litter all ask it.

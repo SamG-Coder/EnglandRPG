@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'city')]
+import floor  # noqa: E402
 import way  # noqa: E402
 from land import PROFILE  # noqa: E402
 from weather import noise, smooth  # noqa: E402
@@ -17,6 +18,7 @@ from weather import noise, smooth  # noqa: E402
 STEMS = {'oak': .34, 'elm': .30, 'elm-young': .19, 'ash': .27, 'ash-young': .13, 'birch': .15, 'alder': .18,
          'holly': .16, 'willow': .24, 'salix': .20, 'sallow': .22, 'rowan': .15, 'hazel': .30, 'thorn': .22,
          'thorn-open': .16, 'sloe': .18, 'elder': .14, 'thicket': .30}
+
 
 def dice(i, j, salt):
     """A number from zero to one that belongs to a square."""
@@ -101,14 +103,17 @@ def grow(land, stretch=(0., 1e9)):
         return low+(high-low)*dice(i, j, salt), 2.*np.pi*dice(i, j, salt+7)
 
     # the trees of the woods
-    for cell, near, far, salt in ((5.4, 0., 120., 1), (8.6, 120., 520., 31)):
+    for cell, near, far, salt in ((5.8, 0., 120., 1), (8.6, 120., 520., 31)):
         x, y, d, s, i, j = squares(cell, near, far, salt, stretch)
         wood = land.wooded(x, y)
         a = abs(d)
         z = land.base(x, y)
         p = np.stack([x, y, 0.*x], 1)
         crowd, sort = noise(p, 31., 103), noise(p, 23., 104)
-        on = (dice(i, j, salt+2) < wood*np.clip(.62+.7*(crowd-.35), .3, .93)) & (a > halves(s)+1.5)
+        # A law of 1285 wants the ground beside a highway clear between the great
+        # trees. Here that has been done now and then.
+        apart = (1.-.95*land.light(x, y))*(.50+.45*smooth((a-9.)/22.))*(1.-.35*lane(s))
+        on = (dice(i, j, salt+2) < wood*apart*np.clip(.72+.7*(crowd-.35), .4, .95)) & (a > halves(s)+1.5)
         on &= (a > halves(s)+2.8) | (lane(s) < .5)
         x, y, s, i, j, z, sort, wood, a = (v[on] for v in (x, y, s, i, j, z, sort, wood, a))
         slope = smooth((z+14.)/16.)                          # the chalk slope
@@ -129,7 +134,8 @@ def grow(land, stretch=(0., 1e9)):
     brim = 4.*wood*(1.-wood)
     crowd = noise(p, 12., 105)
     a = abs(d)
-    want = wood*(.10+.42*smooth((crowd-.45)/.2))+.75*brim
+    kept = (.12+.88*smooth((a-8.)/12.))*(1.-.7*land.light(x, y))
+    want = (wood*(.08+.40*smooth((crowd-.45)/.2))+.75*brim)*kept
     on = (dice(i, j, 53) < want) & (a > halves(s)+1.5) & (lane(s) < .4)
     x, y, s, i, j, brim = (v[on] for v in (x, y, s, i, j, brim))
     z = land.base(x, y)
@@ -163,7 +169,9 @@ def grow(land, stretch=(0., 1e9)):
     kinds = choose({'sloe': .50, 'thorn': .14+.05*close, 'thorn-open': .12, 'thicket': .10, 'hazel': .13, 'elder': .035,
                     'elm-young': .022*~close}, dice(i, j, 94))
     size, turn = sizes(i, j, 95, .74, 1.22)
-    g.add(kinds, x, y, size*np.where(close, .86, 1.), turn, -.07)
+    # by the last lane they are cut every few years
+    low = np.where(s > way.BRIDGE, .78, 1.)
+    g.add(kinds, x, y, size*np.where(close, .86, 1.)*low, turn, -.07)
 
     # single thorns on the sheepwalk, bushes on the common, willows by the river
     x, y, d, s, i, j = squares(9.5, 0., 230., 111, stretch, .45)
@@ -190,7 +198,7 @@ def grow(land, stretch=(0., 1e9)):
     p = np.stack([x, y, 0.*x], 1)
     crowd, sort = noise(p, 9., 107), noise(p, 15., 108)
     a = abs(d)
-    want = wood*smooth((crowd-.47)/.16)*np.where(a < 26., .75, .4)*smooth((a-halves(s)-.5)/1.4)
+    want = wood*smooth((crowd-.45)/.16)*np.where(a < 26., .75, .4)*smooth((a-halves(s)-.35)/1.2)
     heath = land.heath(x, y)
     want = np.maximum(want, .20*heath*(a > halves(s)+1.6))
     on = (dice(i, j, 153) < want) & (lane(s) < .3) & (abs(s-way.BRIDGE) > 24.)
@@ -249,6 +257,24 @@ def sward(land, stretch=(0., 1e9), widest=62.):
     for name, rows in out:
         found.setdefault(name, []).append(rows)
     return {name: np.concatenate(rows) for name, rows in found.items()}
+
+
+def fallen(land, stretch=(0., 1e9), widest=15.):
+    """Leaves that lie loose on the floor of the wood, most of them where the
+    wind has left them by a bank: name, place, turn, scale and slope."""
+    x, y, d, s, i, j = squares(.72, 0., widest, 231, stretch, .5)
+    _, _, _, kind = land.cover(x, y)
+    p = np.stack([x, y, 0.*x], 1)
+    a = abs(d)-halves(s)
+    foot = np.exp(-((a-.25)/.5)**2)
+    want = np.where(kind == 1, .16+.55*smooth((noise(p, 2.6, 111)-.45)/.2)+.35*foot, .10*(kind == 2)+.35*foot*(kind == 2))
+    on = (dice(i, j, 233) < want) & (abs(s-way.BRIDGE) > 60.)
+    x, y, i, j = (v[on] for v in (x, y, i, j))
+    dx, dy = land.slope(x, y, .3)
+    rows = np.stack([x, y, land.height(x, y)+.004, 2.*np.pi*dice(i, j, 234), .8+.5*dice(i, j, 235), dx, dy], 1)
+    which = (dice(i, j, 236)*floor.DRIFTS).astype(int)
+    flat = np.hypot(dx, dy) < 1.35
+    return {f'Fallen leaves {k+1:02}': rows[flat & (which == k)] for k in range(floor.DRIFTS)}
 
 
 def stops(land, plants, stretch=(0., 1e9), closed=(), limit=16000):

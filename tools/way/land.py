@@ -100,7 +100,11 @@ class Land:
         far, run = self.river.near(x, y)
         on = np.where(abs(far) < 30.)[0]
         if len(on):
-            z[on] = self.washed(x[on], y[on], z[on], far[on])
+            low = self.washed(x[on], y[on], z[on], far[on])
+            # The road stands on a causeway as far as the bridge begins.
+            d, s = way.ROAD.near(x[on], y[on])
+            dam = smooth((4.6-abs(d))/2.4)*(abs(s-way.BRIDGE) > 14.2)
+            z[on] = low+(z[on]-low)*dam
         return z.reshape(shape)
 
     def trodden(self, x, y, z, far, s):
@@ -109,8 +113,13 @@ class Land:
         half, deep, bank, steep = (np.interp(s, PROFILE[:, 0], PROFILE[:, i]) for i in (1, 2, 3, 4))
         p = np.stack([x, y, 0.*x], 1)
         slow, mid, fine = noise(p, 4.7, 71)-.5, noise(p, 1.15, 72)-.5, noise(p, .37, 73)-.5
+        # Earth has slipped from the steep sides here and there, and roots hold
+        # it in between.
+        worn = smooth((deep-.35)/.5)
+        slip = worn*(1.1*(noise(p, 7.5, 76)-.45)+.55*(noise(p, 2.1, 77)-.5)+.3*(noise(p, .8, 79)-.5))
+        steep = steep*(1.+.6*worn*(noise(p, 4.2, 78)-.45))
         road = np.interp(s, way.ROAD.metres, self.level)
-        over = np.maximum(abs(far)-half-.35*slow, 0.)
+        over = np.maximum(abs(far)-half-.35*slow-np.maximum(slip, -.25), 0.)
         up = road+steep*over*(1.+.5*slow)
         down = road-.55*over
         cut = np.where(over > 0., least(z, up, .28), np.minimum(z, up))
@@ -126,8 +135,8 @@ class Land:
         for side in (-1., 1.):
             wander = side*.72+.55*slow
             ruts = np.maximum(ruts, np.exp(-((far-wander)/.13)**2))
-        rough = -.075*ruts*(.45+1.1*np.clip(mid+.5, 0., 1.))+.05*mid+.022*fine+.03*slow
-        rough = inside*rough*earth+(1.-inside)*(.05*mid+.012*fine)*w
+        rough = -(.075+.035*worn)*ruts*(.45+1.1*np.clip(mid+.5, 0., 1.))+.05*mid+.022*fine+.03*slow
+        rough = inside*rough*earth+(1.-inside)*(.05*mid+.012*fine+worn*(.14*mid+.05*fine)*smooth(over/.5))*w
         return z+w*(cut-z)+rough
 
     def washed(self, x, y, z, far):
@@ -164,16 +173,26 @@ class Land:
         wood = wood*smooth((glade-1.+.02*edge)/.18)
         return np.maximum(wood, last)*(z < 60.)
 
-    def cover(self, x, y):
+    def light(self, x, y):
+        """Gaps in the wood, from none to all. There are more of them by the
+        road, where people keep the trees apart."""
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        p = np.stack([x, y, 0.*x], 1)
+        a = abs(way.ROAD.near(x, y)[0])
+        return smooth((noise(p, 19., 93)*.75+noise(p, 6., 94)*.25+.10*smooth((26.-a)/18.)-.56)/.10)
+
+    def cover(self, x, y, falls=None):
         """Tone, share of grass, roughness and kind of the ground: 0 for soil and
-        turf, 1 for fallen leaves, 2 for the dark earth of the wood."""
+        turf, 1 for fallen leaves, 2 for the dark earth of the wood. falls is how
+        steep it is there, for whoever knows that already."""
         x, y = np.asarray(x, float), np.asarray(y, float)
         p = np.stack([x, y, 0.*x], 1)
         slow, mid, fine = noise(p, 5.6, 83), noise(p, .9, 84), noise(p, .27, 85)
         broad = noise(p, 60., 86)
         far, s = way.ROAD.near(x, y)
         half, bank = np.interp(s, PROFILE[:, 0], PROFILE[:, 1]), np.interp(s, PROFILE[:, 0], PROFILE[:, 3])
-        wood = self.wooded(x, y)
+        trees = self.wooded(x, y)
+        wood = trees*(1.-.75*self.light(x, y))
         a = abs(far)
         # how much feet and wheels have kept bare
         trod = smooth((half+.25-a+.9*(mid-.5)+.8*(slow-.5))/.7)
@@ -198,14 +217,31 @@ class Land:
         rough = .8+.2*share
         # in the wood
         path = smooth((half+.05-a+1.1*(mid-.5)+.7*(fine-.5))/.45)
-        leaves = np.array([.118, .080, .046])*np.exp(.55*(slow-.5)+.35*(mid-.5))[:, None]
+        leaves = np.array([.190, .134, .080])*np.exp(.55*(slow-.5)+.35*(mid-.5))[:, None]
         moss = smooth((mid*.55+slow*.6-.66)/.10)*.55
-        leaves = leaves+(np.array([.070, .082, .026])-leaves)*moss[:, None]
-        earth = np.array([.128, .094, .063])*np.exp(.6*(slow-.5)+.4*(mid-.5)-.45*ruts)[:, None]
+        leaves = leaves+(np.array([.105, .122, .040])-leaves)*moss[:, None]
+        earth = np.array([.205, .158, .108])*np.exp(.6*(slow-.5)+.4*(mid-.5)-.45*ruts)[:, None]
+        # No leaf stays on a steep bank. There one sees the earth, with moss.
+        fall = np.zeros(len(x))
+        bank = np.where((a < 13.) & (trees > .05))[0]
+        if len(bank):
+            falls = np.hypot(*self.slope(x[bank], y[bank], .3)) if falls is None else falls[bank]
+            fall[bank] = smooth((falls-.52+.35*(fine[bank]-.5))/.22)*(1.-path[bank])
+        green = smooth((mid*.5+slow*.6-.50)/.14)*.75
+        side = np.array([.150, .108, .068])*np.exp(.7*(slow-.5)+.6*(mid-.5)+.3*(fine-.5))[:, None]
+        side = side+(np.array([.082, .104, .030])-side)*green[:, None]
         blend = np.clip(path+.18*(fine-.5), 0., 1.)[:, None]
         floor_ = leaves+(earth-leaves)*blend
-        inside = wood > .5+.5*(mid-.5)+.3*(fine-.5)
-        kind = np.where(inside, np.where(path > .5, 2, 1), 0)
+        floor_ = floor_+(side-floor_)*fall[:, None]
+        # The road is the same dark earth all through the wood, the grass of the
+        # gaps only stands beside it.
+        rest = np.maximum(wood, trees*path)-.5-.5*(mid-.5)-.3*(fine-.5)
+        inside = rest > 0.
+        # Towards the trees the open ground takes on the colour of their floor.
+        under = np.maximum(smooth((rest+.40)/.36), smooth(trees/.4)*trod)[:, None]
+        tone = tone+(floor_-tone)*under
+        share = share*(1.-.9*smooth((rest+.28)/.26))
+        kind = np.where(inside, np.where((path > .5) | (fall > .5), 2, 1), 0)
         tone = np.where(inside[:, None], floor_, tone)
         rough = np.where(inside, .93-.12*path*ruts, rough)
         return tone, share, rough, kind
@@ -248,19 +284,27 @@ class Land:
             z = self.height(x, y)
             e = max(.1, .5*step)
             dx, dy = self.slope(x, y, e)
+            falls = np.hypot(dx, dy)
             if step < .5:
                 z = z+rng.normal(0., .0025, len(z))
                 dx, dy = dx+rng.normal(0., .025, len(z)), dy+rng.normal(0., .025, len(z))
             rim = np.bincount(back, minlength=len(ids)) < 4
             z = z-drop-rim*{.125: .03, .25: .05, .5: .10, 1.: .18}.get(step, .05*step)
             n = kit.unit(np.stack([-dx, -dy, np.ones_like(dx)], 1))
-            tone, share, rough, kind = self.cover(x, y)
+            tone, share, rough, kind = self.cover(x, y, falls)
             tone = tone*np.exp(rng.normal(0., .05, (len(x), 1)))
             a, b, c, d = back.reshape(4, -1)
             f = np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, d], 1)])
             # no stretch of it is like another
             p = np.stack([x, y, 0.*x], 1)
             uv = np.stack([x+.9*noise(p, 3.1, 89)+3.*noise(p, 17., 90), y+.9*noise(p, 3.1, 91)+3.*noise(p, 17., 92)], 1)
+            if step < 1.:
+                # On a steep bank it would be drawn out from top to bottom.
+                far, s = way.ROAD.near(x, y)
+                d = way.ROAD.at(s)[1]
+                side = np.stack([-d[:, 1], d[:, 0]], 1)*np.sign(far)[:, None]
+                high = np.clip(z-np.interp(s, way.ROAD.metres, self.level), 0., 4.)
+                uv += side*(.42*high*smooth((14.-abs(far))/6.))[:, None]
             pick = np.median(kind[f], 1).astype(int)
             for k, name in enumerate(('ground', 'litter', 'loam')):
                 own = f[pick == k]

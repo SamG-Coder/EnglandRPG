@@ -152,6 +152,7 @@ struct Frame {
     town: Vec4,
     ripples: UVec4,
     soaked: Vec4,
+    clay: Vec4,
 }
 
 #[repr(C)]
@@ -780,6 +781,8 @@ pub struct Renderer {
     pub outdoor: bool,
     /// Louvres that smoke.
     smokes: Vec<Vec4>,
+    /// Where the soil is clay, see site.rs.
+    clay: Vec4,
     /// The hearths, and how many fires the field has room for.
     fires: Vec<Vec4>,
     fire_places: usize,
@@ -972,6 +975,7 @@ impl Renderer {
             smokes: (s.site.as_ref()).map_or(vec![], |site| {
                 site.smokes.iter().copied().map(Vec4::from).collect()
             }),
+            clay: (s.site.as_ref()).map_or(Vec4::ZERO, |site| site.clay.into()),
             fires: s.hearths().iter().copied().map(Vec4::from).collect(),
             interiors: s
                 .site
@@ -1303,6 +1307,7 @@ impl Renderer {
                 None => UVec4::ZERO,
             },
             soaked: self.pose.soaked,
+            clay: self.clay,
             torches,
             sparks,
             sight: (self.mark).map_or([Vec4::ZERO; 2], |mark| {

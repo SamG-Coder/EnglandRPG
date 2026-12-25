@@ -10,6 +10,7 @@ import grain  # noqa: E402
 import kit  # noqa: E402
 
 SIDE = grain.SIDE
+DRIFTS = 10                      # kinds of loose leaves
 LEAVES, LOAM = 1.28, 1.0         # metres to a side
 
 
@@ -118,6 +119,40 @@ def loam():
         tone[q] = np.array([.30, .20, .11])*np.exp(rng.normal(0., .3))
     return grain.packed(np.clip(tone, .004, .9), normals(high, LOAM, .8),
                         np.clip(.86+.05*fine, .6, 1.), LOAM)
+
+
+def drift(rng):
+    """Loose leaves on a spot as wide as an arm is long. Each is folded along
+    its middle and curled, and lies on others or on its edge."""
+    n = int(rng.integers(70, 120))
+    at = rng.normal(0., .21, (n, 2))*[1., rng.uniform(.6, 1.)]
+    long = rng.uniform(.045, .095, n)
+    wide = long*rng.choice([.27, .40, .20], n)*rng.uniform(.8, 1.1, n)
+    a = rng.uniform(0., 2.*np.pi, n)
+    fold, curl = rng.uniform(.15, .8, n), rng.normal(.10, .16, n)
+    tilt, roll = rng.normal(0., .22, n), rng.normal(0., .28, n)
+    u = np.array([-.5, -.16, -.16, -.16, .2, .2, .2, .52])
+    v = np.array([0., -1., 0., 1., -.86, 0., .86, 0.])
+    x, y = u[None]*long[:, None], v[None]*wide[:, None]
+    z = abs(v)[None]*(fold*wide)[:, None]+(u*u*4.)[None]*(curl*long)[:, None]+x*tilt[:, None]+y*roll[:, None]
+    z = z-z.min(1, keepdims=True)*.8+.002+.012*rng.random(n)[:, None]
+    p = np.stack([at[:, :1]+x*np.cos(a)[:, None]-y*np.sin(a)[:, None],
+                  at[:, 1:]+x*np.sin(a)[:, None]+y*np.cos(a)[:, None], z], -1)
+    f = np.array([[0, 1, 2], [0, 2, 3], [1, 4, 5], [1, 5, 2], [2, 5, 6], [2, 6, 3], [4, 7, 5], [5, 7, 6]])
+    face = np.cross(p[:, f[:, 1]]-p[:, f[:, 0]], p[:, f[:, 2]]-p[:, f[:, 0]])
+    face *= np.where(face[..., 2:] < 0., -1., 1.)
+    normal = np.zeros_like(p)
+    for k in range(3):
+        for t in range(len(f)):
+            normal[:, f[t, k]] += face[:, t]
+    normal = kit.unit(normal)
+    tones = np.array([[.27, .175, .088], [.33, .23, .125], [.20, .13, .073], [.37, .285, .165], [.29, .24, .085], [.16, .11, .07]])
+    tone = tones[rng.integers(len(tones), size=n)]*np.exp(rng.normal(0., .20, (n, 1)))
+    tone = tone[:, None]*(1.-.22*(abs(v) < .1))[None, :, None]
+    mesh = kit.Mesh()
+    mesh.add(p.reshape(-1, 3), normal.reshape(-1, 3), np.zeros((8*n, 2)), tone.reshape(-1, 3), 'plain',
+             (f[None]+8*np.arange(n)[:, None, None]).reshape(-1, 3), .82)
+    return mesh
 
 
 for name, make in (('litter', litter), ('loam', loam)):

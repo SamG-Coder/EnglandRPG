@@ -35,7 +35,7 @@ VILLAGE_FIELD = (-201., -327.), .125, (3185, 3937)
 
 class Way(city_build.City):
     name = 'way'
-    soil = staticmethod(lambda record: record)
+    clay = None
 
     def __init__(self, folder):
         super().__init__(folder)
@@ -95,6 +95,7 @@ class Way(city_build.City):
         self.grown = wood.grow(self.land)
         for name, rows in wood.sward(self.land).items():
             self.borrow(name).extend(rows.tolist())
+        self.leaves(wood.fallen(self.land))
 
     def trees(self):
         kinds, x, y, scale, turn, lift = self.grown

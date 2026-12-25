@@ -24,6 +24,8 @@ The true road is about 29 km long. The game shows 1.9 km from the green to the a
 
 - **E** Woods near the line before 1400: Scoreby had half a league square of wood in 1086 and a pasture called the Hagg in 1368. Catton had 180 acres of wood in 1258 to 1259 and a park by 1352. Kexby had leave to make a park of its woods in 1334 (4, 5).
 - **R** The wood of the game stands for these. It is of oak, birch, ash and holly over hazel and bracken, with alder and sallow where the ground is wet. The list of trees comes from the soils, not from a document.
+- **E** The Statute of Winchester of 1285, chapter 5, wants the highways between market towns widened, with no bush or dike within 200 feet of either side in which a robber could hide. Oaks and great trees may stand (8).
+- **R** So the trees by the road stand far apart, with few bushes between them and grass in the gaps. Farther than some 20 m from the road the wood closes, for we do not believe that the lords did all that the law wanted.
 - **C** The clearing of the colliers.
 - **C** The vale lies about 100 m higher than in truth, because the way down to it is so much shorter.
 
@@ -52,4 +54,5 @@ The true road is about 29 km long. The game shows 1.9 km from the green to the a
 5. The same volume, Gate Helmsley, Kexby, Scoreby and Stamford Bridge West, pp. 158 to 164. <https://www.british-history.ac.uk/vch/yorks/east/vol3/pp158-164>
 6. *Stamford Bridge*, Wikipedia. Not a source of its own weight.
 7. *A History of the County of York North Riding*, volume 2, 1923, Stockton-on-the-Forest, pp. 190 to 193. <https://www.british-history.ac.uk/vch/yorks/north/vol2/pp190-193>
-8. EU-DEM v1.1, Copernicus Land Monitoring Service, read point by point, for the country more than 4 km away.
+8. Statute of Winchester, 13 Edward I, 1285, chapter 5, in English. <https://statutes.org.uk/site/the-statutes/thirteenth-century/1285-13-edward-1-the-statute-of-winchester/>
+9. EU-DEM v1.1, Copernicus Land Monitoring Service, read point by point, for the country more than 4 km away.

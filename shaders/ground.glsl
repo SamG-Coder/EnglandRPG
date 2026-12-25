@@ -169,6 +169,24 @@ Coating terrainPair(vec2 uv,float cover,vec2 dx,vec2 dy) {
     return blendLayers(a,b,fringe(cover,soil,turf));
 }
 
+// The soil of every place is the same chalky one. On clay its chips of chalk
+// get the brown of the earth, as York's own soil once had them.
+// Far away the chips are no longer there to be told apart, so the whole soil
+// gets as much darker as they would have made it. reach is how many texels
+// lie in a pixel.
+vec3 clayed(vec3 soil,float reach) {
+    vec3 c=1.055*pow(max(soil,vec3(1.e-6)),vec3(1./2.4))-.055;
+    float light=max(c.r,max(c.g,c.b));
+    float much=.9*clamp((light-.588)/.235,0.,1.);
+    c=mix(c,c*.588/max(light,.588)*vec3(1.,.93,.80),much);
+    float lost=1.-exp(-.28*max(reach-1.,0.));
+    return pow((c+.055)/1.055,vec3(2.4))*mix(vec3(1.),vec3(.950,.938,.908),lost);
+}
+float clayHere(vec2 at) {
+    vec4 line=frame.clay;
+    return line.w==0. && line.z==0.?0.:1.-smoothstep(line.z,line.w,dot(at,line.xy));
+}
+
 Coating terrainAt(vec2 uv,float cover,vec3 d,float t,vec3 du,vec3 dv,float det) {
     // Ray queries have no screen derivatives. Invert [du dv d] on the
     // hit triangle, including the common chart scale carried by du,dv.

@@ -56,6 +56,10 @@ class Lane:
         a, b = self.stretch
         return wood.sward(self.land, (a+.5, b-.5), 24.)
 
+    def fallen(self):
+        a, b = self.stretch
+        return wood.fallen(self.land, (a+.5, b-.5))
+
 
 def lanes(land):
     A, B = way.A, way.B

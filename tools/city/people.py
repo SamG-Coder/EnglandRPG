@@ -226,7 +226,7 @@ def lanes(book):
     for k, name in ((1, 'west'), (0, 'east')):
         # To the left of the way out of the city lies the west of the road.
         s = 1. if k else -1.
-        way = [np.array([62., 71.2])+plan.across(road)[-1]*s*1.8]+list((road+plan.across(road)*s*wide)[4:0:-1])
+        way = list((road+plan.across(road)*s*wide)[:0:-1])
         way += [plan.bar(-.8*s, y) for y in (17.2, 12., 5., 0., -4.6)]
         # Goodramgate is measured from the bar, so its left is the east.
         book.lane(f'By the road through Monk Bar, {name} side', way+[good[1-k][0]])
@@ -372,7 +372,10 @@ def edges(book):
     """Where a street is shut people leave the scene and come into it."""
     names = ['ogleforth', 'aldwark', 'petergate', 'colliergate', 'kings-court', 'patrick-pool', 'swinegate',
              'silver-street', 'feasegate', 'davygate', 'finkle-street', 'heworth']
-    for name, (mid, d, _) in zip(names, plan.CLOSED):
+    # The road out to Heworth is open. They go as far as the lane into the wood.
+    last, end = np.array(plan.ROAD[-2:])
+    out = (end-last)/np.hypot(*(end-last))
+    for name, (mid, d, _) in zip(names, plan.CLOSED+[(end-3.*out, (out[1], -out[0]), 0.)]):
         mid, d = np.array(mid, float), np.array(d, float)/np.hypot(*d)
         n = np.array([-d[1], d[0]])
         spots = [(mid+n*s*r+d*t, -n*s) for s in (-1., 1.) for r in (1.3, 2.4) for t in (0., .8, -.8)]

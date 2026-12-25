@@ -32,6 +32,46 @@ const entries = {
   'fern': ['Lady Fern', { seed: 85088, height: .74, autumn: .12 }],
   'bramble': ['Blackberry Bramble', { seed: 281157, height: .95 }],
 }
+// The game wants a stem and leaves from everything that sways. A fern has only
+// leaves, so it gets a stem of one crumb that lies in the earth.
+function stemmed(raw) {
+  const bytes = Buffer.from(raw), end = 8 + bytes.readUInt32LE(4)
+  const header = JSON.parse(bytes.toString('utf8', 8, end))
+  if (header.materials.length === 2) return bytes
+  const [leaf] = header.materials
+  header.materials.unshift({ ...leaf, name: 'bark', maps: leaf.maps.map(m => ({ ...m, width: 4, height: 4 })) })
+  header.levels[0].parts.unshift({ ...header.levels[0].parts[0], name: 'bark', n: 3, i: 3 })
+  const floats = [
+    0, 0, 0, .004, 0, 0, 0, 0, .004, 0, 1, 0, 0, 1, 0, 0, 1, 0, .1, .1, .1, .1, .1, .1, .1, .1, .1, 0, 0, 0, 0, 0, 0]
+  const crumb = Buffer.concat([Buffer.from(new Float32Array(floats).buffer), Buffer.alloc(12),
+    Buffer.from(new Uint32Array([0, 1, 2]).buffer)])
+  const json = Buffer.from(JSON.stringify(header)), size = Buffer.alloc(4)
+  size.writeUInt32LE(json.length)
+  const maps = leaf.maps.reduce((sum, m) => sum + 4 * m.width * m.height, 0)
+  return Buffer.concat([bytes.subarray(0, 4), size, json, Buffer.alloc(3 * 64, 128), bytes.subarray(end, end + maps), crumb,
+    bytes.subarray(end + maps)])
+}
+
+// The height of what is really there. TreeGen counts corners that it does not
+// draw.
+function measured(bytes) {
+  const end = 8 + bytes.readUInt32LE(4), header = JSON.parse(bytes.toString('utf8', 8, end))
+  let at = end, low = Infinity, high = -Infinity
+  for (const m of header.materials) for (const t of m.maps) at += 4 * t.width * t.height
+  for (const { n, i } of header.levels[0].parts) {
+    for (let k = 0; k < n; k++) {
+      const y = bytes.readFloatLE(at + 12 * k + 4)
+      low = Math.min(low, y)
+      high = Math.max(high, y)
+    }
+    at += 48 * n + 4 * i
+  }
+  header.height = high - low
+  const json = Buffer.from(JSON.stringify(header)), size = Buffer.alloc(4)
+  size.writeUInt32LE(json.length)
+  return Buffer.concat([bytes.subarray(0, 4), size, json, bytes.subarray(end)])
+}
+
 const plants = []
 for (const [id, [species, change]] of Object.entries(entries)) {
   if (names.length && !names.includes(id)) continue
@@ -42,7 +82,7 @@ for (const [id, [species, change]] of Object.entries(entries)) {
     const raw = enginePack(tree, { profile: 'full', count: 1, system: 'none' })
     const item = { id, recipe, sha256: createHash('sha256').update(raw).digest('hex'),
       bounds: { min: tree.bounds.min.toArray(), max: tree.bounds.max.toArray() }, stats: { ...tree.stats } }
-    writeFileSync(join(output, id + '.treegen'), fitShoots(item, raw))
+    writeFileSync(join(output, id + '.treegen'), measured(stemmed(fitShoots(item, raw))))
     plants.push(item)
     console.log(id, item.stats.triangles, item.stats.leaves, item.bounds.max[1].toFixed(2), (raw.byteLength / 1e6).toFixed(1))
   } catch (e) {
