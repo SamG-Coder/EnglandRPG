@@ -71,6 +71,27 @@ def haunch(rng):
     return single(market.leg, rng.uniform(.50, .62), rng.uniform(.095, .12), rng, RED, FAT)
 
 
+def hooked(piece, top=.10):
+    """A piece that was made to lie along x, its thin end up, on a hook."""
+    v, f = piece.arrays()
+    v = v.copy()
+    high = v[:, 0].max()
+    mid = v[v[:, 0] > high-.02, 1:3].mean(0)
+    for k in (0, 3):
+        x, y, z = v[:, k:k+3].T.copy()
+        v[:, k:k+3] = np.stack([y, z, x], 1)
+    v[:, :3] -= [mid[0], mid[1], high+top]
+    mesh = Mesh()
+    mesh.parts, mesh.faces, mesh.count = [v], [f], len(v)
+    market.hook(mesh, np.zeros(3))
+    return mesh
+
+
+def bare(rng):
+    """A hook from which something has been sold."""
+    return single(market.hook)
+
+
 def joint(rng, r=.09):
     """A round of the leg or the loin with its bone, long or short in shape."""
     mesh = single(market.joint, r*rng.uniform(.92, 1.08), rng, RED, FAT)

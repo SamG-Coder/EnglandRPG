@@ -92,6 +92,8 @@ def widow(site):
     ox is sold and the yoke hangs idle. William has a bed of boards behind the
     door, and Cecily lies with her mother."""
     h = House(site, "Margaret's house", (5, 5))
+    # her fire by day, as docs/history/rooms.md has it for the inn's
+    site.fires.append([-10.434, 15.522, .095, .28])
     r = Room(h, 'west-5', 0., "Margaret's house | William's bed")
     rng, m = h.rng, r.mesh
     south, north, west, east = 13.30, 17.70, -17.21, -4.29

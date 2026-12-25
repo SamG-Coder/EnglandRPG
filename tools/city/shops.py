@@ -44,9 +44,14 @@ BOWLS = [(1, .150, .42), (3, .100, .62), (5, .085, .62), (2, .120, .50), (6, .06
 WARE = [('jar', 'buff'), ('jar', 'grey'), ('jar', 'red'), ('pan', 'red'), ('pan', 'buff'), ('pan', 'olive')]
 
 # how many there are of it, half its width and depth, and what makes one
+# what hangs from the butcher's hooks
+MEAT = 'side', 'haunch', 'hung shoulder', 'hung shank', 'bare hook'
 STOCK = {
     'side': (3, .18, .10, plain(stock.side)),
     'haunch': (3, .12, .09, plain(stock.haunch)),
+    'hung shoulder': (3, .11, .09, lambda rng, k: stock.hooked(stock.shoulder(rng))),
+    'hung shank': (3, .09, .08, lambda rng, k: stock.hooked(stock.shank(rng, (1., .72, .86)[k]))),
+    'bare hook': (1, .05, .03, plain(stock.bare)),
     'joint': (6, .125, .10, lambda rng, k: stock.joint(rng, (.060, .078, .092, .070, .100, .084)[k])),
     'shoulder': (3, .21, .12, plain(stock.shoulder)),
     'ribs': (3, .14, .14, plain(stock.ribs)),
@@ -296,14 +301,18 @@ class Shop:
         rng = self.rng
         wood = made.wood('oak', rng)
         kit.rods(self.mesh, [[self.left-.02, y, z]], [[self.right+.02, y, z+rng.uniform(-.012, .012)]], .017, wood, 'bark', 9, rng=rng)
-        x, mid = self.left+.06, .5*(self.left+self.right)
+        x, mid, deck, last = self.left+.06, .5*(self.left+self.right), [], ''
         while True:
-            name = names[int(rng.integers(len(names)))]
+            # each thing once before one comes again, and never beside its like
+            deck = deck or [names[k] for k in rng.permutation(len(names))]
+            name = deck.pop(next((k for k, q in enumerate(deck) if q != last), 0))
+            last = name
             half = STOCK[name][1]
             if x+2.*half > self.right-.04:
                 return
             if rng.random() < chance and abs(x+half-mid) > clear:
-                self.put(name, x+half, y+.01, z-.052 if name in ('side', 'haunch') else z+.012, rng.normal(0., .10), rng.uniform(.92, 1.05))
+                meat = name in MEAT
+                self.put(name, x+half, y+.01, z-.052 if meat else z+.012, rng.normal(0., .38 if meat else .10), rng.uniform(.80, 1.06) if meat else rng.uniform(.92, 1.05))
             x += 2.*half+rng.uniform(.02, .16)
 
     # the room itself
@@ -394,8 +403,8 @@ def some(s, *things, most=3):
 
 def butcher(s):
     s.counter(['joint', 'shoulder', 'ribs', 'shank', 'shoulder', 'chops', 'ribs'], .10)
-    s.rail(['side', 'haunch', 'side'], s.deep-.16, FLOOR+1.98, .85)
-    s.rail(['haunch', 'puddings'], .20, SILL+s.p['hi']-.02, .55, .30)
+    s.rail(['side', 'hung shoulder', 'bare hook', 'side', 'hung shank', 'haunch'], s.deep-.18, FLOOR+1.98, .92)
+    s.rail(['haunch', 'puddings', 'hung shank'], .20, SILL+s.p['hi']-.02, .55, .30)
     b = s.bench('cutting', 0.)
     s.also(b, 'joint')
     s.floor('chopping block', 'side')

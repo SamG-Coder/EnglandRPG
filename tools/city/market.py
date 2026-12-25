@@ -430,32 +430,33 @@ def leg(mesh, at, long, r, rng, red, fat):
 
 def flank(mesh, at, long, wide, rng, red, fat):
     """A side split along the back, its ribs to the buyers."""
-    n, m = 104, 21
+    n, m = 104, 31
     t, s = np.linspace(0., 1., n)[:, None], np.linspace(-1., 1., m)
     reach = wide*np.interp(t, [0., .08, .25, .7, .92, 1.], [.35, .62, .85, 1., .92, .55])
     waves = .012*np.sin(3.*s+rng.uniform(0., 6.))
     bones = np.cos(2.*np.pi*(t*long+.05*s*s)/.046)
-    inside = (t > .12) & (t < .80)
+    # soft edges, or its colour would change in steps from corner to corner
+    inside = smooth((t-.09)/.07)*smooth((.84-t)/.08)*smooth((.93-abs(s))/.2)
     x = reach*s+.02*np.sin(4.*t+rng.uniform(0., 6.))
     y = -.10*wide/.17*(1.-s*s)*np.sin(np.pi*np.clip(t*1.1, 0., 1.))+waves
     z = np.repeat(-.10-long*t, m, 1)+.03*s
     for face in (-1., 1.):
         off = .017*face*np.sqrt(np.clip(1.02-s*s, 0., 1.))
-        relief = .004*bones*inside*(abs(s) < .82) if face < 0. else 0.
+        relief = .004*bones*inside if face < 0. else 0.
         q = at+np.stack([x, -y+off+face*relief, z], -1)
         normal = unit(np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0)))
         normal *= np.sign(normal[..., 1].mean())*face
         look = np.stack([x, z*.5, 0.*z+at[0]+face], -1).reshape(-1, 3)
         grain = noise(look, .06, 93).reshape(n, m)
-        between = smooth((.45-bones)/.7)*inside*(abs(s) < .85)
-        mark = np.where(inside & (abs(s) < .85), .12+.80*between, smooth((grain-.40)/.2)*.9)
+        between = smooth((.45-bones)/.7)
+        mark = inside*(.12+.80*between)+(1.-inside)*smooth((grain-.40)/.2)*.9
         if face > 0.:
             mark = .75*smooth((grain-.52)/.16)
         i, j = np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij')
         w = (i*m+j).ravel()
         f = np.concatenate([np.stack([w, w+m+1, w+1], 1), np.stack([w, w+m, w+m+1], 1)])
         tone = red*mark[..., None]+fat*(1.-mark[..., None])
-        tone = tone*np.exp(rng.normal(0., .07, mark.shape))[..., None]
+        tone = tone*np.exp(.22*(noise(look+rng.uniform(0., 9., 3), .035, 96).reshape(n, m)-.5))[..., None]
         mesh.add(q, normal, np.stack([x, z], -1), tone, 'plain', f, .5)
     hook(mesh, at)
 

@@ -84,7 +84,7 @@ def kept(o):
 class Annex:
     def __init__(self, village, limit=600_000):
         self.village, self.limit = village, limit
-        self.parts, self.boxes, self.lamps, self.patches = [], [], [], {}
+        self.parts, self.boxes, self.lamps, self.fires, self.patches = [], [], [], [], {}
         self.charts = {}
         self.seats = []
 
@@ -148,7 +148,7 @@ class Annex:
         maps = [[name, self.village.maps[name]['sha256']] for name in names]
         site = dict(lower=[-201., -327.], shape=[1, 1], height_mm=[-60000])
         data = dict(version=1, vertices=first, triangles=sum(map(len, faces)), parts=header, maps=maps, ground=site,
-                    barriers=np.round(self.boxes, 3).tolist(), interiors=[], patches=self.patches, bare=[], lamps=self.lamps, seats=kept(self.seats))
+                    barriers=np.round(self.boxes, 3).tolist(), interiors=[], patches=self.patches, bare=[], lamps=self.lamps, seats=kept(self.seats), fires=self.fires)
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         data['charts'] = [f'{path.stem}-{name}' for name in charts]
