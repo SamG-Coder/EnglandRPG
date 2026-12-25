@@ -48,9 +48,9 @@ def drawn(r, c):
     fold = 0.030 * np.sin(0.55 * c + 1.3 * np.sin(0.11 * c)) + 0.020 * np.sin(1.13 * c + 2.0)
     out *= 1.0 + (red * (fold + 0.05 * ramp(4, -8, y) - 0.03))[..., None]
     # The line, and the shadow in the corners.
-    dark = np.exp(-((y / 2.6) ** 2)) * ramp(CORNER + 9, CORNER - 4, side)
-    deep = np.exp(-((y / 5.0) ** 2) - ((side - CORNER) / 9.0) ** 2)
-    out *= (1.0 - 0.52 * dark - 0.20 * deep)[..., None] ** np.array([0.85, 1.05, 1.0])
+    dark = np.exp(-((y / 2.6) ** 2)) * ramp(CORNER + 1, CORNER - 14, side)
+    deep = np.exp(-((y / 5.0) ** 2) - ((side - CORNER + 6) / 7.0) ** 2)
+    out *= (1.0 - 0.52 * dark - 0.10 * deep)[..., None] ** np.array([0.85, 1.05, 1.0])
     return out
 
 
