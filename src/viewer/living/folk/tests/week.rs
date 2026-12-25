@@ -49,7 +49,8 @@ fn everybody_in_york_can_walk_to_all_his_places() {
     let name = env::var_os("ENGLANDRPG_YORK").expect("name the scene of York");
     let scene = Scene::load(&PathBuf::from(name)).unwrap();
     let rounds = Rounds::at(crate::parish::Place::York);
-    let floor = Footing::new(&scene).unwrap();
+    let mut floor = Footing::new(&scene).unwrap();
+    floor.prepare_camera(&scene);
     // Whoever stands before the counter sees who sells behind it.
     let mut hidden = vec![];
     for shop in rounds.places.iter().filter(|it| it.sells.is_some()) {
