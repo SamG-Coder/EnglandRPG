@@ -83,7 +83,7 @@ def render():
     dy = (np.roll(high, -1, 0)-np.roll(high, 1, 0))/(2.*step)
     n = np.stack([-1.5*dx, -1.5*dy, np.ones_like(dx)], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
-    tone = .63*np.exp(.035*brush+.022*fine+.02*grit+.070*slow+.055*mid+.028*float_-.55*bits)
+    tone = .63*np.exp(.035*brush+.022*fine+.02*grit+.040*slow+.022*mid+.034*float_-.55*bits)
     warm = .012+.009*cloud(rng, 2, 14)+.10*bits
     colour = tone[..., None]*(1.+warm[..., None]*np.array([1., .1, -1.2]))
     colour = colour*(1.-hair[..., None]*np.array([.20, .30, .42]))

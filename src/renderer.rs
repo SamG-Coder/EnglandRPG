@@ -167,7 +167,8 @@ impl Transform {
     fn from_part(p: &Part, prefix: u32) -> Self {
         // flags.w holds motion in bit 0, thermal class in bits 1..2 and 14,
         // material override in bits 3..10, contact group in bits 11..13,
-        // and skinned history in bit 31. See frame.glsl.
+        // look of a copy in bits 15..30 and skinned history in bit 31. See
+        // frame.glsl and looks.glsl.
         let moving = matches!(
             p.kind,
             Kind::Rigid
@@ -894,6 +895,7 @@ impl Renderer {
                 // and carries its base id for half-float reflection keys.
                 let mut flags = objects[p.prototype].flags;
                 flags.y = 0x8000_0000 | (p.prototype as u32 + 1);
+                flags.w |= (p.look as u32) << 15;
                 objects.push(Transform {
                     current: p.matrix,
                     previous: p.matrix,

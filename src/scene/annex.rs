@@ -128,7 +128,11 @@ impl Annex {
             let mut outlines = self.header.bare.iter();
             outlines.any(|outline| inside(outline, Vec2::new(x, y)))
         };
-        for rows in site.patches.values_mut() {
+        for (name, rows) in &mut site.patches {
+            if let Some(looks) = site.looks.get_mut(name) {
+                let mut rows = rows.iter();
+                looks.retain(|_| rows.next().is_some_and(|row| !bare(row[0], row[1])));
+            }
             rows.retain(|row| !bare(row[0], row[1]));
         }
         let mut stems = vec![];
@@ -147,6 +151,9 @@ impl Annex {
         for (name, rows) in &self.header.patches {
             if let Some(old) = site.patches.get_mut(name) {
                 old.extend(rows);
+                if let Some(looks) = site.looks.get_mut(name) {
+                    looks.resize(old.len(), 0);
+                }
             }
         }
         site.plants.append(&mut self.header.plants);
@@ -185,7 +192,11 @@ impl Annex {
             let prototype = own + parts.position(|p| p.name == name).context(name.clone())?;
             for &row in &rows {
                 let matrix = drape(row)?;
-                site.instances.push(Placement { prototype, matrix });
+                site.instances.push(Placement {
+                    prototype,
+                    matrix,
+                    look: 0,
+                });
             }
             site.patches.insert(name, rows);
         }

@@ -6,9 +6,10 @@ import numpy as np
 
 import house
 import kit
+import roof
 import stone
-from house import OAK, PITCH
-from kit import UP
+from kit import OAK, UP
+from roof import PITCH
 from stone import LEAD, LIME, Opening
 
 X, Y = np.array([1., 0., 0.]), np.array([0., 1., 0.])
@@ -17,7 +18,8 @@ HEMP = np.array([.27, .215, .135])
 
 class Church:
     def __init__(self, rng, course=(.18, .34), block=(.26, .66), tone=LIME, quarry=.15, cell=.2):
-        self.mesh, self.rng, self.tiles = kit.Mesh(), rng, []
+        self.mesh, self.rng, self.tiles = kit.Mesh(cell > 2.), rng, []
+        self.look = roof.Look(2, 5, 2, 1, 1+int(rng.integers(63)))
         self.cut = dict(course=course, block=block, tone=tone, cell=cell, spread=.15, joint=(.005, .011))
         self.quarry = quarry
 
@@ -30,33 +32,21 @@ class Church:
         d = d/length
         out = np.cross(d, UP)
         stone.pierced(self.mesh, np.append(a, 0.), d, out, length, high, self.rng, list(holes), orders,
-                      start=low, top=top, **self.cut)
+                      start=low, top=top, quarry=self.quarry, **self.cut)
 
     def tiled(self, x0, x1, mid, half, eaves):
         """A steep roof of clay tiles along x."""
         t = np.tan(PITCH)
         over = .18
-        courses = int(np.ceil((half+over)/np.cos(PITCH)/house.GAUGE))
-        run = courses*house.GAUGE*np.cos(PITCH)
+        courses = int(np.ceil((half+over)/np.cos(PITCH)/roof.GAUGE))
+        run = courses*roof.GAUGE*np.cos(PITCH)
         low = eaves-over*t+.12
         ridge = low+run*t
-        a, b = x0-.05, x1+.05
-        for s in (1., -1.):
-            y = mid-s*run
-            q = np.array([[a, y, low], [b, y, low], [b, mid, ridge], [a, mid, ridge]])
-            if s < 0.:
-                q = q[::-1]
-            kit.flat(self.mesh, q-UP*.012, [.16, .12, .085], 'timber')
-            kit.flat(self.mesh, q[::-1]-UP*.08, OAK*.8, 'timber')
-            x, left = a, b-a
-            for count in (6, 3, 1):
-                size = count*house.TILE
-                while left > size-.03:
-                    self.tiles.append((count, courses, x if s > 0. else x+size, y, low,
-                                       0. if s > 0. else np.pi))
-                    x += size
-                    left -= size
-        house.crest(self.mesh, a, b, mid, ridge, self.rng, .8)
+        counts, knots = roof.cuts(x1-x0, .05, self.rng)
+        knots = knots+x0
+        self.tiles += roof.lay(counts, knots, mid-run, mid+run, low, courses)
+        roof.under(self.mesh, knots, mid-run, mid+run, mid, low, ridge, .8, .08)
+        roof.crest(self.mesh, knots[0], knots[-1], mid, ridge, self.rng, self.look)
         return ridge
 
     def leaded(self, corners, every=.62, hips=False):

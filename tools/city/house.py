@@ -4,16 +4,16 @@ Local axes: x runs along the front to the right of somebody looking at it,
 the street lies at negative y, z is up from the threshold."""
 import numpy as np
 
+import front as fronts
 import kit
 import market
+import roof
 import stone
 import weather
 from kit import OAK, UP
+from roof import GAUGE, PITCH, TILE
 from stone import Opening
 
-PITCH = np.radians(50.)
-GAUGE = .09
-COURSES = (44, 50, 56, 62, 68)
 EAVE = .30
 COATS = {'white': (.70, .66, .565), 'buff': (.585, .485, .345), 'ochre': (.53, .375, .195),
          'daub': (.43, .345, .245), 'rose': (.50, .315, .225)}
@@ -315,10 +315,10 @@ class House:
     def __init__(self, wide, rng, storeys=2, courses=56, coat='white', jetty=.5, ground=2.5,
                  upper=2.35, bays=None, brace='down', every=.62, shops=.6, trade=True, fine=True,
                  stone_foot=False, ends=(True, True), louvre=False, sides=(False, False),
-                 parts=None):
+                 parts=None, posts=None, look=roof.Look(1)):
         # What is where stays the same when only the look changes.
         self.layout, self.rng = (np.random.default_rng(int(rng.integers(2**62))) for _ in range(2))
-        self.mesh, self.fine = kit.Mesh(), fine
+        self.mesh, self.fine = kit.Mesh(not fine), fine
         rng = self.rng
         self.shift = rng.uniform(0., 90., 3)
         self.wide, self.storeys, self.courses = wide, storeys, courses
@@ -328,8 +328,9 @@ class House:
         self.jetty, self.tiles, self.smoke, self.rooms = jetty, [], None, []
         self.out = jetty*(storeys-1)
         bays = bays or max(1, int(round(wide/3.1)))
-        self.posts = np.linspace(.11, wide-.11, bays+1)
-        self.high = [ground]+[upper-.08*i for i in range(storeys-1)]
+        self.posts = np.linspace(.11, wide-.11, bays+1) if posts is None else np.asarray(posts, float)
+        self.look = look
+        self.high = [ground]+[upper-.08*i for i in range(storeys-1)] if np.isscalar(upper) else [ground, *upper]
         self.sides, self.boards, self.doors = sides, [], []
         self.plinth()
         z = .22
@@ -338,7 +339,9 @@ class House:
             if i == 0 and stone_foot:
                 self.masonry(high, parts)
             else:
-                rows = parts[i] if parts else self.openings(i, high, shops, trade)
+                bays = list(zip(self.posts[:-1], self.posts[1:]))
+                rows = parts[i] if parts else fronts.above(self.layout, bays, high) if i else fronts.below(
+                    self.layout, bays, shops, trade)
                 self.doors += [.5*(p['a']+p['b']) for p in rows if p['type'] == 'door']
                 f = Face(self, (0., front, z), X, -Y, wide, high, fine)
                 f.frame(self.posts, rows, every if i else every*1.15, brace if i else None)
@@ -350,6 +353,7 @@ class House:
         self.roof(ends, louvre)
         if fine:
             weather.soil(self.mesh, rng)
+        self.settle()
         self.lean(rng.normal(0., .0028), rng.normal(0., .002))
 
     def waves(self, p):
@@ -373,41 +377,6 @@ class House:
                  stone.LIME*.7, 'lime_mortar')
         kit.flat(self.mesh, [[0., 0., .1], [w, 0., .1], [w, d, .1], [0., d, .1]], [.14, .11, .08],
                  'earth')
-
-    def openings(self, storey, high, shops, trade):
-        """One thing to each bay: a door and shops below, windows above."""
-        rng, out = self.layout, []
-        bays = list(zip(self.posts[:-1], self.posts[1:]))
-        door = rng.integers(len(bays))
-        for i, (a, b) in enumerate(bays):
-            a, b = a+.12, b-.12
-            wide = b-a
-            if storey == 0:
-                if i == door:
-                    side = rng.random() < .5
-                    d = min(.98, wide-.1)
-                    l = a+.05 if side else b-.05-d
-                    out.append(dict(type='door', a=l, b=l+d, lo=0., hi=1.92))
-                    rest = (l+d+.12, b) if side else (a, l-.12)
-                    if rest[1]-rest[0] > .75:
-                        l, r = rest
-                        r = min(r, l+1.2) if side else r
-                        l = l if side else max(l, r-1.2)
-                        out.append(dict(type='window', a=l, b=r, lo=1.0, hi=1.85,
-                                        shut=rng.choice(['closed', 'inside', 'open'])))
-                elif trade and wide > 1.3:
-                    out.append(dict(type='shop', a=a+.05, b=b-.05, lo=.86, hi=2.02,
-                                    open=rng.random() < shops))
-                elif wide > .9:
-                    mid = .5*(a+b)
-                    out.append(dict(type='window', a=mid-.5, b=mid+.5, lo=1.0, hi=1.85,
-                                    shut=rng.choice(['closed', 'inside'])))
-            elif wide > .9 and rng.random() < .82:
-                mid = .5*(a+b)+rng.uniform(-.15, .15)
-                half = rng.uniform(.42, min(.72, .5*wide-.2))
-                out.append(dict(type='window', a=mid-half, b=mid+half, lo=.82, hi=high-.52,
-                                shut=rng.choice(['closed', 'inside', 'open', 'inside', 'none'])))
-        return out
 
     def masonry(self, high, parts):
         rng, w = self.rng, self.wide
@@ -472,38 +441,22 @@ class House:
         front, back = -self.out, self.deep
         run = self.courses*GAUGE*np.cos(PITCH)
         t = np.tan(PITCH)
-        low = self.eaves-EAVE*t+.17
+        low = self.low = self.eaves-EAVE*t+.17
         self.ridge = low+run*t
         mid = .5*(front+back)
-        over = .07
-        for y0, s in ((front-EAVE, 1.), (back+EAVE, -1.)):
-            q = np.array([[-over, y0, low], [w+over, y0, low], [w+over, mid, self.ridge],
-                          [-over, mid, self.ridge]])
-            if s < 0.:
-                q = q[::-1]
-            kit.flat(self.mesh, q-UP*.012, [.16, .12, .085], 'timber')
-            kit.flat(self.mesh, q[::-1]-UP*.06, OAK*(.22 if self.within else .85), 'timber', uv=None)
-            edge = np.array([[-over, y0, low-.06], [w+over, y0, low-.06], [w+over, y0, low-.012],
-                             [-over, y0, low-.012]])
-            kit.flat(self.mesh, edge if s > 0. else edge[::-1], OAK, 'timber')
-            if self.fine:
-                k = max(2, int(round(w/.46))+1)
-                x = np.linspace(.12, w-.12, k)
+        counts, self.knots = roof.cuts(w, .07, rng)
+        self.tiles = roof.lay(counts, self.knots, front-EAVE, back+EAVE, low, self.courses)
+        roof.under(self.mesh, self.knots, front-EAVE, back+EAVE, mid, low, self.ridge, .22 if self.within else .85)
+        if self.fine:
+            k = max(2, int(round(w/.46))+1)
+            x = np.linspace(.12, w-.12, k)
+            for y0, s in ((front-EAVE, 1.), (back+EAVE, -1.)):
                 a = np.stack([x, np.full(k, y0+s*.03), np.full(k, low-.125)], 1)
                 b = a+np.array([0., s*.75, .75*t])
                 a[:, 1] += rng.normal(0., .008, k)
                 kit.beams(self.mesh, a, b, .095*rng.uniform(.85, 1.15, k), .115, self.oak(k), rng, up=X, cuts=1,
                           hewn=.004)
-            x = -over
-            left = w+2*over
-            for count in (6, 3, 1):
-                size = count*TILE
-                while left > size-.03:
-                    self.tiles.append((count, self.courses, x if s > 0. else x+size, y0, low,
-                                       0. if s > 0. else np.pi))
-                    x += size
-                    left -= size
-        crest(self.mesh, -over, w+over, mid, self.ridge, rng)
+        roof.crest(self.mesh, self.knots[0], self.knots[-1], mid, self.ridge, rng, self.look)
         for side, x, n in ((0, 0., -X), (1, w, X)):
             if ends[side]:
                 self.gable(x, n, front, back, low, run, t)
@@ -544,13 +497,14 @@ class House:
         """A smoke louvre astride the ridge. Hearths had no chimneys here."""
         rng = self.rng
         # right over a strip of tiles, which then has the soot of it
-        strip = 6*TILE
-        k = int((self.wide*rng.uniform(.3, .7)+.07)/strip)
-        x, z = -.07+(k+.5)*strip, self.ridge-.35
+        middle = .5*(self.knots[1:]+self.knots[:-1])
+        x = middle[np.argmin(abs(middle-self.wide*rng.uniform(.3, .7)))]
+        z = self.ridge-.35
         size, high = .42, 1.0
         self.smoke = (x, mid, z+.8)
-        self.tiles = [(*t[:5], t[5], abs(t[2]+(.5 if t[5] == 0. else -.5)*t[0]*TILE-x) < .3)
-                      for t in self.tiles]
+        for strip in self.tiles:
+            a = strip.at[0]
+            strip.soot = bool(abs(a+(-.5 if strip.turned else .5)*strip.count*TILE-x) < .01)
         sooty = lambda: self.oak(1)*[.40, .36, .33]*rng.uniform(.7, 1.3)
         for dx in (-1., 1.):
             for dy in (-1., 1.):
@@ -574,20 +528,38 @@ class House:
                 kit.beams(self.mesh, a, a+X*(2*size+.2), .15, .02, self.oak(1), rng,
                           up=kit.unit(np.array([0., d*.65, .76])), cuts=1)
 
+    def settle(self):
+        """Posts have sunk and rafters have bent, no two houses in one way. The
+        roof goes with its plates, and each has a pitch of its own."""
+        rng, knots = self.rng, self.knots
+        t = np.clip(knots/self.wide, 0., 1.)
+        old = rng.random()
+        drop = .13*old*old*min(self.wide/6.5, 1.3)*4.*t*(1.-t)*rng.uniform(.6, 1.)
+        drop = drop+rng.normal(0., .022)*(t-.5)*2.+rng.normal(0., .005, len(knots))
+        steep = rng.uniform(.90, 1.12)-1.
+        v, _ = self.mesh.arrays()
+        share = np.clip((v[:, 2]-self.eaves+self.high[-1])/self.high[-1], 0., 1.)
+        v[:, 2] += steep*np.maximum(v[:, 2]-self.low, 0.)-share*np.interp(v[:, 0], knots, drop)
+        for it in self.tiles:
+            a = it.at[0]
+            b = a+(-1. if it.turned else 1.)*it.count*TILE
+            da, db = np.interp([a, b], knots, drop)
+            it.at[2] -= da
+            it.rise = np.array([(da-db)/(b-a), steep*np.tan(PITCH)*(-1. if it.turned else 1.)])
+        if self.smoke:
+            x, y, z = self.smoke
+            self.smoke = (x, y, z+steep*(z-self.low)-np.interp(x, knots, drop))
+
     def lean(self, dx, dy):
         v, _ = self.mesh.arrays()
         z = np.maximum(v[:, 2]-.2, 0.)
         v[:, 0] += dx*z
         v[:, 1] += dy*z
-        self.tiles = [(c, n, x+dx*(low+2.-.2), y+dy*(low+2.-.2), low, *more)
-                      for c, n, x, y, low, *more in self.tiles]
+        for it in self.tiles:
+            it.at[:2] += np.array([dx, dy])*(it.at[2]+1.8)
         if self.smoke:
             x, y, z = self.smoke
             self.smoke = (x+dx*(z-.2), y+dy*(z-.2), z)
-
-
-TILE = .163
-FIRED = np.array([.325, .134, .067])
 
 
 def wall_of_a_room(tall):
@@ -595,125 +567,4 @@ def wall_of_a_room(tall):
     metres wide. After dark some of them are lit, see lamplight in the shaders."""
     mesh = kit.Mesh()
     kit.flat(mesh, [[-1., 0., -tall], [1., 0., -tall], [1., 0., tall], [-1., 0., tall]], [.29, .26, .205])
-    return mesh
-
-
-def crest(mesh, a, b, y, z, rng, tone=1.):
-    """Bent ridge tiles along x, a foot long, on a bed of mortar that shows at
-    their joints and squeezes out below them."""
-    k = max(2, int(round((b-a)/.335)))
-    cut = np.linspace(a, b, k+1)
-    side = np.array([-.118, -.088, -.046, 0., .046, .088, .118])
-    drop = np.array([.137, .078, .024, 0., .024, .078, .137])*np.tan(PITCH)/1.19
-    bend = np.arctan(np.gradient(drop, side))
-    n = np.stack([0.*bend, np.sin(bend), np.cos(bend)], 1)
-
-    def shell(x0, x1, grow, up, rgb, kind, rough):
-        m = len(x0)
-        p = np.zeros((m, 2, 7, 3))
-        p[..., 0] = np.stack([x0, x1], 1)[..., None]
-        p[..., 1] = y+side*grow[:, None, None]+rng.normal(0., .004, (m, 2, 1))
-        p[..., 2] = z+.052+up[..., None]-drop*grow[:, None, None]
-        q = np.arange(6)
-        quad = np.concatenate([np.stack([q, q+7, q+8], 1), np.stack([q, q+8, q+1], 1)])
-        mesh.add(p.reshape(m, 14, 3), np.broadcast_to(np.concatenate([n, n]), (m, 14, 3)),
-                 np.stack([p[..., 0], np.broadcast_to(side*1.4, p.shape[:3])], -1).reshape(m, 14, 2)+rng.uniform(0., 3., (m, 1, 2)),
-                 np.broadcast_to(rgb[:, None], (m, 14, 3)), kind, quad[None]+np.arange(m)[:, None, None]*14, rough)
-        return p
-
-    up = rng.normal(0., .0045, (k, 2))
-    fired = kit.paint(FIRED*tone, rng, k, .17, .07)
-    p = shell(cut[:-1]+.004, cut[1:]-.004, np.ones(k), up, fired, 'clay', .9)
-    for e, sign in ((0, -1.), (1, 1.)):
-        rim = np.concatenate([p[:, e], p[:, e]-n*.017], 1)
-        q = np.arange(6)
-        quad = np.concatenate([np.stack([q, q+1, q+8], 1), np.stack([q, q+8, q+7], 1)])
-        quad = quad if sign < 0. else quad[:, ::-1]
-        mesh.add(rim, np.broadcast_to([sign, 0., 0.], rim.shape), rim[..., :2], np.broadcast_to(fired[:, None]*.8, rim.shape),
-                 'clay', quad[None]+np.arange(k)[:, None, None]*14, .95)
-    lime = kit.paint([.33, .30, .25], rng, k+1, .16, .03)
-    x = cut+rng.normal(0., .003, k+1)
-    shell(x-.012, x+.012, np.full(k+1, .965)+rng.normal(0., .012, k+1), np.full((k+1, 2), -.004), lime, 'lime_mortar', .95)
-    for s in (-1., 1.):
-        q = np.linspace(a, b, 3*k+1)
-        lip = .013+np.abs(rng.normal(0., .010, len(q)))
-        inner = np.stack([q, np.full(len(q), y+s*.108), np.full(len(q), z+.052-drop[0]+.012)], 1)
-        outer = np.stack([q, y+s*(.118+lip), z+.046-drop[0]-lip*np.tan(PITCH)], 1)
-        i = np.arange(3*k)
-        m = len(q)
-        quad = np.concatenate([np.stack([i, i+m, i+m+1], 1), np.stack([i, i+m+1, i+1], 1)])
-        mesh.add(np.concatenate([inner, outer]), np.broadcast_to(kit.unit(np.array([0., s*.6, .8])), (2*m, 3)),
-                 np.concatenate([inner, outer])[:, :2], np.array([.30, .27, .225])*np.exp(rng.normal(0., .10, (2*m, 1))),
-                 'lime_mortar', quad if s < 0. else quad[:, ::-1], .95)
-
-
-def tiling(count, courses, rng, old=0., brown=False, sooty=False):
-    """A strip of plain clay tiles laid to a gauge, on its slope. sooty ones lie
-    below a smoke louvre."""
-    mesh = kit.Mesh()
-    long, thick = .267, .0155
-    c, s = np.cos(PITCH), np.sin(PITCH)
-    slope, normal = np.array([0., c, s]), np.array([0., -s, c])
-    i, j = np.meshgrid(np.arange(count), np.arange(courses), indexing='ij')
-    i, j = i.ravel(), j.ravel()
-    k = len(i)
-    shift = np.where(j % 2, .5*TILE, 0.)
-    x = i*TILE+shift
-    wide = np.full(k, TILE-.004)
-    cut = x+wide > count*TILE
-    d = j*GAUGE
-    seen = GAUGE+.035
-    a = rng.normal(0., .0046, k)
-    slipped = rng.random(k) < .012
-    a[slipped] -= rng.uniform(.012, .035, slipped.sum())
-    yaw = rng.normal(0., .013, k)
-    lift = thick*2.4+np.abs(rng.normal(0., .0046, k))
-    tone = kit.paint(FIRED*[.80, .92, .98] if brown else FIRED, rng, k, .22, .12)
-    bleak = np.clip(old+rng.normal(0., .16, k), 0., .8)[:, None]
-    tone = tone*(1.-bleak)+bleak*np.array([.170, .138, .098])
-    flame = rng.random(k) < .05
-    tone[flame] = tone[flame]*[.55, .5, .55]
-    if sooty:
-        below = (courses*GAUGE-d)/(.55+.5*rng.random(k))
-        off = (x+.5*TILE-.5*count*TILE)/.33
-        w = np.clip(.86*np.exp(-below*below-off*off)+rng.normal(0., .05, k), 0., .9)[:, None]
-        tone = tone+w*(weather.SOOT-tone)
-    pieces = [(x, wide)]
-    if cut.any():
-        w = count*TILE-x[cut]
-        pieces = [(x, np.where(cut, count*TILE-x, wide))]
-        extra = (np.zeros(cut.sum()), TILE-.004-w, np.where(cut)[0])
-    for (x0, w), ids in [(pieces[0], np.arange(k))]+([((extra[0], extra[1]), extra[2])]
-                                                     if cut.any() else []):
-        m = len(ids)
-        lo = d[ids]-.01+a[ids]
-        up = np.stack([np.zeros(m), np.zeros(m), np.zeros(m)], 1)
-        camber = rng.normal(.0036, .0019, m)
-        cols = []
-        for f, h in ((0., 0.), (.5, 1.), (1., 0.)):
-            px = x0+f*w
-            for q, e in ((lo, lift[ids]), (lo+seen, lift[ids]-thick*seen/GAUGE*.98)):
-                p = up.copy()
-                p[:, 0] = px-yaw[ids]*(q-lo)
-                p = p+(q+yaw[ids]*(px-x0))[:, None]*slope+(e+h*camber)[:, None]*normal
-                cols.append(p)
-        lip = [cols[t]-normal*thick for t in (0, 2, 4)]
-        top = np.stack(cols, 1)
-        bend = 4.*camber/w
-        n = np.stack([kit.unit(normal+f*bend[:, None]*np.array([1., 0., 0.]))
-                      for f in (-1., -1., 0., 0., 1., 1.)], 1)
-        uv = np.stack([np.stack([x0+f*w, lo+g*seen], 1) for f in (0., .5, 1.) for g in (0., 1.)], 1)
-        uv = uv+rng.uniform(0., 2., (m, 1, 2))
-        t = np.array([[0, 2, 3], [0, 3, 1], [2, 4, 5], [2, 5, 3]])
-        col = np.broadcast_to(tone[ids][:, None], top.shape)
-        # dirt and shade gather under the lip of the next course
-        lap = np.array([1.08, .46, 1.08, .46, 1.08, .46])[None, :, None]*np.exp(rng.normal(0., .06, (m, 6, 1)))
-        mesh.add(top, n, uv, col*lap, 'clay', t[None]+np.arange(m)[:, None, None]*6, .9)
-        front = np.stack([lip[0], lip[1], lip[2], cols[0], cols[2], cols[4]], 1)
-        t = np.array([[0, 1, 4], [0, 4, 3], [1, 2, 5], [1, 5, 4]])
-        mesh.add(front, np.broadcast_to(-slope, front.shape), uv, col*.92, 'clay',
-                 t[None]+np.arange(m)[:, None, None]*6, .9)
-        side = np.stack([cols[0], cols[1], cols[1]-normal*thick, lip[0]], 1)
-        mesh.add(side, np.broadcast_to([-1., 0., 0.], side.shape), uv[:, :4], col[:, :4]*.9, 'clay',
-                 np.array([[0, 1, 2], [0, 2, 3]])[None]+np.arange(m)[:, None, None]*4, .9)
     return mesh

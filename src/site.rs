@@ -47,6 +47,9 @@ pub struct Site {
     /// Local mesh name to [x,y,z, radians, scale, dz/dx, dz/dy].
     #[serde(default)]
     pub patches: BTreeMap<String, Vec<[f32; 7]>>,
+    /// How the copies of a patch look, one number for each. See looks.glsl.
+    #[serde(default)]
+    pub looks: BTreeMap<String, Vec<u16>>,
     #[serde(skip)]
     pub instances: Vec<Placement>,
     #[serde(default)]
@@ -79,6 +82,7 @@ pub struct Site {
 pub struct Placement {
     pub prototype: usize,
     pub matrix: Mat4,
+    pub look: u16,
 }
 
 pub(crate) fn drape([x, y, z, yaw, scale, dx, dy]: [f32; 7]) -> Result<Mat4> {
@@ -314,6 +318,11 @@ impl Site {
                 && (self.clay == [0.; 4] || self.clay[2] < self.clay[3]),
             "invalid smoke, lantern or clay"
         );
+        ensure!(
+            (self.looks.iter())
+                .all(|(name, all)| self.patches.get(name).map(Vec::len) == Some(all.len())),
+            "a look for each copy"
+        );
         crate::people::check_seats(&self.seats)?;
         ensure!(
             self.interiors.len() <= MAX_INTERIORS
@@ -384,10 +393,12 @@ impl Site {
                         <= INSTANCE_LIMIT,
                 "invalid static field patch {name}"
             );
-            for &row in placements {
+            let looks = self.looks.get(name).map_or(&[][..], Vec::as_slice);
+            for (i, &row) in placements.iter().enumerate() {
                 self.instances.push(Placement {
                     prototype,
                     matrix: drape(row)?,
+                    look: looks.get(i).copied().unwrap_or(0),
                 });
             }
         }
@@ -403,7 +414,11 @@ impl Site {
                 // A TreeGen recipe has one bark and one leaf BLAS. Share
                 // the local wind deformation and both sets of previous positions.
                 for prototype in first..first + 2 {
-                    self.instances.push(Placement { prototype, matrix });
+                    self.instances.push(Placement {
+                        prototype,
+                        matrix,
+                        look: 0,
+                    });
                 }
                 continue;
             }
@@ -543,6 +558,7 @@ mod tests {
             barriers: vec![[-5.0, 7.5, -3.0, 8.0]],
             plants: vec![],
             patches: BTreeMap::new(),
+            looks: BTreeMap::new(),
             instances: vec![],
             trough: None,
             gate: None,
@@ -556,6 +572,11 @@ mod tests {
         };
         assert!(s.validate().is_ok());
         assert_eq!(s.upper(), Vec2::new(-6.5, -2.75));
+        s.patches.insert("Tiles".into(), vec![[0.; 7]; 2]);
+        s.looks.insert("Tiles".into(), vec![9]);
+        assert!(s.validate().is_err());
+        s.looks.insert("Tiles".into(), vec![9, 74]);
+        assert!(s.validate().is_ok());
         s.height_mm.pop();
         assert!(s.validate().is_err());
         s.height_mm.push(1);

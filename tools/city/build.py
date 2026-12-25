@@ -8,6 +8,7 @@ import json
 import shutil
 import sys
 import time
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +16,7 @@ from scipy import ndimage
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'way')]
 import church  # noqa: E402
+import front  # noqa: E402
 import gate  # noqa: E402
 import floor  # noqa: E402
 import grain  # noqa: E402
@@ -27,6 +29,7 @@ import lane  # noqa: E402
 import market  # noqa: E402
 import people  # noqa: E402
 import plan  # noqa: E402
+import roof  # noqa: E402
 import stone  # noqa: E402
 import street  # noqa: E402
 import weather  # noqa: E402
@@ -63,14 +66,22 @@ class Village:
         return np.array(np.memmap(path, '<f4', 'r', offset=first*64, shape=(end-first, 16))), f-np.uint32(first)
 
 
+SIGHT = 95.                      # how far one compares two fronts
+
+
 class City:
     # what its files are called
     name = 'york'
+    PLAIN = 36                   # kinds of houses that are only seen from afar
 
     def __init__(self, folder, seed=1368):
         self.folder, self.seed = Path(folder), seed
         self.rng = np.random.default_rng(seed)
         self.parts, self.patches, self.stock, self.lent = [], {}, {}, {}
+        table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text())['maps']
+        kit.METRES.update({name: row['metres'] for name, row in table.items()})
+        # how the copies look, and the roofs and fronts that stand already
+        self.looks, self.tops, self.faces, self.gaps = {}, [], [], []
         self.village = Village()
         self.taken, self.footprints = [], []
         # what people come for: doors, shop boards, stalls and carts
@@ -87,6 +98,28 @@ class City:
     def own(self, *words):
         """Random numbers that stay the same when something else changes."""
         return np.random.default_rng([self.seed]+[sum(map(ord, str(w))) for w in words])
+
+    def lone(self, *words):
+        """Random numbers for one place or thing that no other one gets."""
+        return np.random.default_rng([self.seed, zlib.crc32(' '.join(map(str, words)).encode())])
+
+    def look(self, at, reach=55., boards=.05):
+        """What the roof of a house there is made of. Those round it differ."""
+        at = np.asarray(at, float)[:2]
+        far = [(np.hypot(*(spot-at)), it) for spot, it in self.tops]
+        it = roof.choose(self.lone('roof', *np.round(at, 2)), [q for d, q in far if d < reach], boards)
+        while it in [q for d, q in far if d < 55.]:
+            it = it._replace(own=it.own % 63+1)
+        self.tops.append((at, it))
+        return it
+
+    def doubles(self, of=None, reach=SIGHT):
+        """How many pairs of fronts, or of roofs, are the same and near each other."""
+        of = of or self.faces
+        spots = np.array([spot for spot, _ in of])
+        ways = [getattr(it, 'signs', (it, )) for _, it in of]
+        return sum(ways[i][0] in ways[j] for i in range(len(of)) for j in range(i)
+                   if np.hypot(*(spots[i]-spots[j])) < reach)
 
     def part(self, name, mesh, **aged):
         """Something that stands once. With years its stones have weathered."""
@@ -132,28 +165,30 @@ class City:
         if half is not None:
             self.taken.append(land.rectangle(at, along, half))
 
-    def roofed(self, tiles, origin, along, old=.25):
-        """Lay the tile strips of a roof. Strips are shared by the whole city."""
-        a = np.asarray(along, float)[:2]
-        a = a/np.hypot(*a)
-        turn = np.arctan2(a[1], a[0])
-        rng = self.own('tiles', *np.round(origin, 1))
-        age, wear = (('old', .32), ('red', .08), ('brown', .24))[int(rng.choice(3, p=[.35, .35, .3]))]
-        for count, courses, x, y, z, yaw, *sooty in tiles:
-            kinds = 2 if count == 6 else 1
-            v = 'soot' if any(sooty) else int(rng.integers(kinds))
-            name = f'Tiles {age} {count} by {courses} {v}'
-            rows = self.prototype(name, lambda: house.tiling(count, courses, self.own(name), wear, age == 'brown',
-                                                             any(sooty)))
-            p = np.asarray(origin, float)+[a[0]*x-a[1]*y, a[1]*x+a[0]*y, z]
-            rows.append([*p, turn+yaw, 1., 0., 0.])
+    def roofed(self, strips, origin, along, look, near=True):
+        """Lay the strips of a roof. The whole city shares them."""
+        a = kit.unit(np.asarray(along, float)[:2])
+        turn = np.array([[a[0], -a[1]], [a[1], a[0]]])
+        yaw = float(np.arctan2(a[1], a[0]))
+        rng = self.lone('strips', *np.round(origin, 2))
+        used = {}
+        for it in strips:
+            # the one of its kind that is farthest away on this slope
+            key = it.turned, it.count
+            v = 1-used[key] if key in used else int(rng.integers(2))
+            used[key] = v
+            name = it.name(look, v, near)
+            rows = self.prototype(name, lambda: it.make(look, self.lone(name), near))
+            at = np.append(turn@it.at[:2], it.at[2])+np.asarray(origin, float)
+            rows.append([*at, yaw+np.pi*it.turned, 1., *(turn@it.rise)])
+            self.looks.setdefault(name, []).append(look.number())
 
     def stand(self, h, origin, along, mesh):
         mesh.join(h.mesh.placed(origin, along))
-        self.roofed(h.tiles, origin, along)
+        self.roofed(h.tiles, origin, along, h.look, h.fine)
         self.lived_in(h, origin, along)
 
-    def lived_in(self, h, origin, along):
+    def lived_in(self, h, origin, along, size=1.):
         """The rooms behind its windows, and the smoke of its hearth."""
         a = kit.unit(np.asarray(along, float)[:2])
         turn = np.array([[a[0], -a[1], 0.], [a[1], a[0], 0.], [0., 0., 1.]])
@@ -163,10 +198,10 @@ class City:
             self.roles[name] = 'lit_room'
             n = turn@n
             self.prototype(name, lambda: house.wall_of_a_room(tall_)).append(
-                [*(turn@at+origin), float(np.arctan2(n[0], -n[1])), max(half, tall/tall_), 0., 0.])
+                [*(turn@at*size+origin), float(np.arctan2(n[0], -n[1])), size*max(half, tall/tall_), 0., 0.])
         rng = self.own('smoke', *np.round(origin, 1))
         if h.smoke and rng.random() < .6:
-            self.smokes.append([*(turn@np.array(h.smoke)+origin), rng.uniform(.45, 1.)])
+            self.smokes.append([*(turn@np.array(h.smoke)*size+origin), rng.uniform(.45, 1.)])
 
     def hang(self, at, along=(1., 0.)):
         """A lantern whose grip is there. It burns from dusk to dawn."""
@@ -214,18 +249,21 @@ class City:
         back = np.array([-d[1], d[0]])
         mid = at+d*.5*wide-back*.4
         z = float(self.ground.height(*mid))-.16
-        coat = rng.choice(['white', 'buff', 'daub', 'ochre', 'rose'], p=[.46, .26, .17, .08, .03])
         storeys = 3 if rng.random() < how.get('three', .12) and wide > 4.2 else 2
-        courses = int(rng.choice([50, 56, 62], p=[.34, .42, .24]))
-        near = float(self.ground.away(*(mid+back*.4))) < 1.5
-        h = house.House(wide, rng, storeys, courses, coat, jetty=how.get('jetty', rng.uniform(.4, .56)),
-                        ground=rng.uniform(2.4, 2.62), upper=rng.uniform(2.2, 2.45),
-                        brace=rng.choice(['down', 'both', 'up'], p=[.6, .25, .15]),
-                        every=rng.uniform(.52, .68), shops=.55, trade=how.get('trade', True), fine=near,
-                        stone_foot=storeys == 2 and rng.random() < .07, louvre=rng.random() < .3,
-                        sides=sides)
         if gone:
             return
+        near = float(self.ground.away(*(mid+back*.4))) < 1.5
+        here = at+d*.5*wide
+        # Nobody finds one front twice in one look, nor two roofs alike.
+        own = self.lone('front', *np.round(here, 2))
+        f, gap = front.choose(own, [q for spot, q in self.faces if np.hypot(*(spot-here)) < SIGHT], wide, storeys,
+                              trade=how.get('trade', True))
+        self.faces.append((here, f))
+        self.gaps.append(gap)
+        h = house.House(wide, rng, storeys, int(own.choice(roof.COURSES)), f.coat,
+                        jetty=how.get('jetty', own.uniform(.36, .58)), ground=f.heights[0], upper=f.heights[1:],
+                        brace=f.brace, every=f.every, fine=near, stone_foot=storeys == 2 and own.random() < .07,
+                        louvre=own.random() < .3, sides=sides, parts=f.rows, posts=f.posts, look=self.look(here))
         self.stand(h, (*at, z), d, mesh)
         c = at+d*.5*wide+back*.5*h.deep
         self.footprints.append((*c, d[0], d[1], .5*wide, .5*h.deep))
@@ -233,7 +271,7 @@ class City:
 
     def inn(self, at, d, wide):
         """A house that one can go into."""
-        h = inn.Inn(wide, self.own('inn', *np.round(at, 1)))
+        h = inn.Inn(wide, self.own('inn', *np.round(at, 1)), self.look(at+d*.5*wide))
         h.fit_out()
         back = np.array([-d[1], d[0]])
         x, y = np.meshgrid(np.linspace(0., wide, 9), np.linspace(.3, h.deep, 5))
@@ -246,7 +284,7 @@ class City:
         box = lambda lo, hi: [tuple(there(p)) for p in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))]
         mesh = kit.Mesh()
         mesh.join(h.mesh.placed(o, d))
-        self.roofed(h.tiles, o, d)
+        self.roofed(h.tiles, o, d, h.look)
         self.part('Inn', mesh)
         self.smokes.append([*there(h.smoke), 1.])
         self.fires.append([*there(h.fire), high+.095, .86])
@@ -302,6 +340,7 @@ class City:
         mesh = kit.Mesh()
         legs = np.linalg.norm(np.diff(line, axis=0), axis=1)
         bays = np.maximum(1, np.round(legs/legs.sum()*11.)).astype(int)
+        look = self.look(line.mean(0), boards=0.)
         for i, (a, b) in enumerate(zip(line[:-1], line[1:])):
             d = (b-a)/legs[i]
             back = np.array([-d[1], d[0]])
@@ -315,8 +354,8 @@ class City:
                 m = .5*(l+r)
                 high.append(dict(type='window', a=m-.5, b=m+.5, lo=.82, hi=1.7,
                                  shut=rng.choice(['closed', 'inside', 'open'])))
-            h = house.House(w, rng, 2, 56, 'white', .48, 2.35, 2.25, n, 'both', .66,
-                            sides=(i == 0, i == len(legs)-1), parts=[low, high])
+            h = house.House(w, rng, 2, 57, 'white', .48, 2.35, 2.25, n, 'both', .66,
+                            sides=(i == 0, i == len(legs)-1), parts=[low, high], look=look)
             z = float(self.ground.height(*(a+d*.5*w-back*.4)))-.12
             self.stand(h, (*a, z), d, mesh)
             self.footprints.append((*(a+d*.5*w+back*.5*h.deep), d[0], d[1], .5*w, .5*h.deep))
@@ -335,7 +374,7 @@ class City:
             o = np.array(where['west'])
             z = float(np.max(self.ground.height(*(o+d*np.linspace(0., long, 9)[:, None]).T)))+.05
             mesh = c.mesh.placed((*o, z), d)
-            self.roofed(c.tiles, (*o, z), d)
+            self.roofed(c.tiles, (*o, z), d, c.look)
             self.part(name, mesh)
             mid = o+d*.5*long+b*.5*(left-right)
             self.taken.append(land.rectangle(mid, d, (.5*long+.35, .5*(left+right)+.1)))
@@ -469,11 +508,16 @@ class City:
         self.part('Market cross', mesh, years=1.2)
         self.taken.append([tuple(c+1.8*np.array([np.cos(a), np.sin(a)])) for a in np.arange(12)*np.pi/6])
         turn = {'u': plan.FIELD_U, '-u': -plan.FIELD_U, 'v': plan.FIELD_V, '-v': -plan.FIELD_V}
+        cloths = []
         for i, (goods, u, v, side) in enumerate(plan.STALLS):
             out = turn[side]
             at, along = np.array(plan.field(u, v)), np.array([-out[1], out[0]])
             name = f"Stall {goods} {sum(q[0] == goods for q in plan.STALLS[:i]) % 2}"
             self.put(name, lambda: market.stall(goods, self.own(name)), at, along, tilt=False, half=plan.STALL)
+            own = self.lone('awning', i)
+            if goods not in ('roots', 'pots') or own.random() < .5:
+                cloths.append(int(own.choice([k for k in range(len(market.CLOTHS)) if k not in cloths[-2:]])))
+                self.put(f'Awning {i:02}', lambda: market.awning(own, cloths[-1]), at, along, tilt=False)
             self.stalls.append((goods, at, out))
         for (u, v), way in plan.CARTS:
             along = way[0]*plan.FIELD_U+way[1]*plan.FIELD_V
@@ -583,14 +627,16 @@ class City:
         seen = z-.25*(g.height(x-e, y)+g.height(x+e, y)+g.height(x, y-e)+g.height(x, y+e)) > -.0225
         m = int(round(period/cell))
         foul = land.smooth((g.look(g.mud, x, y)-.02)/.30)
+        paving = roof.Look(roof.COBBLES).number()
         for k in np.where(seen)[0]:
             key = int(i[k]) % m, int(j[k]) % m
             # Where much earth lies, some of it is on the stones too.
             old = int(np.clip(4.*foul[k]+rng.random()-.4, 0., 2.))
             if stock[0][key].count:
-                self.prototype(f"{('Cobbles', 'Dirty cobbles', 'Muddy cobbles')[old]} {key[0]:02} {key[1]:02}",
-                               lambda: stock[old][key]).append(
+                name = f"{('Cobbles', 'Dirty cobbles', 'Muddy cobbles')[old]} {key[0]:02} {key[1]:02}"
+                self.prototype(name, lambda: stock[old][key]).append(
                     [x[k], y[k], z[k]-.0135, 0., 1., dx[k], dy[k]])
+                self.looks.setdefault(name, []).append(paving)
         # crumbs and chips where the earth is bare, straw by the walls, dung
         i, j = np.where(g.street)
         at = np.stack([land.LOWER[0]+(i+.5)*land.STEP, land.LOWER[1]+(j+.5)*land.STEP], 1)
@@ -678,25 +724,28 @@ class City:
 
     def plain(self, k):
         """One of the houses that are only seen over the roofs of others."""
-        rng = self.own('plain', k)
-        wide = rng.uniform(5., 8.6)
-        h = house.House(wide, rng, 2, int(rng.choice([44, 50, 56])),
-                        str(rng.choice(['white', 'buff', 'daub', 'ochre'], p=[.4, .28, .24, .08])),
-                        jetty=0. if rng.random() < .5 else .4, fine=False, trade=False,
-                        louvre=rng.random() < .25)
-        wear = .42 if rng.random() < .5 else .14
-        for count, courses, x, y, z, yaw, *sooty in h.tiles:
-            strip = self.stock.get(f"Tiles {'old' if wear > .3 else 'red'} {count} by {courses} 0")
-            if any(sooty) or not strip:
-                strip = house.tiling(count, courses, rng, wear, sooty=any(sooty))
-            h.mesh.join(strip.placed((x, y, z), (np.cos(yaw), np.sin(yaw))))
+        rng = self.lone('plain', k)
+        wide = rng.uniform(4.6, 9.4)
+        f = front.draw(rng, wide, 3 if rng.random() < .12 else 2, trade=False)
+        boards = k >= self.PLAIN-3
+        look = roof.Look(roof.BOARDS if boards else 1)
+        h = house.House(wide, rng, len(f.heights), int(rng.choice([45, 48, 51, 54, 57, 60, 63])), f.coat,
+                        jetty=0. if rng.random() < .5 else .4, ground=f.heights[0], upper=f.heights[1:],
+                        brace=f.brace, every=f.every, fine=False, louvre=rng.random() < .25, parts=f.rows,
+                        posts=f.posts, look=look)
+        # The numbers of the tiles go on from strip to strip.
+        left, right = 0, 500
+        for it in h.tiles:
+            right -= it.count*it.turned
+            it.joined(h.mesh, look, rng, right if it.turned else left)
+            left += it.count*(not it.turned)
         self.prototype(f'House {k:02}', lambda: h.mesh)
         return wide, h.deep, h
 
     def beyond(self):
         """The rest of the city as roofs, in rows like the streets we know."""
         rng = self.own('beyond')
-        kinds = [self.plain(k) for k in range(30)]
+        kinds = [self.plain(k) for k in range(self.PLAIN)]
         d = np.array([.70, .714])
         b = np.array([-d[1], d[0]])
         spots = np.array([f[:2] for f in self.footprints])
@@ -717,8 +766,11 @@ class City:
         for across, front in lines:
             s = -420.+rng.uniform(0., 8.)
             while s < 420.:
-                kind = int(rng.integers(len(kinds)))
+                boards = rng.random() < .04
+                kind = int(rng.integers(self.PLAIN-3, self.PLAIN) if boards else rng.integers(self.PLAIN-3))
+                size = rng.uniform(.92, 1.08)
                 w, deep, h = kinds[kind]
+                w, deep = w*size, deep*size
                 off, turn = bend(s+.5*w, across)
                 c = np.array([-150., -190.])+d*(s+.5*w)+b*(across+off)
                 s += w/np.hypot(1., turn)+.12+(rng.uniform(1., 11.) if rng.random() < .2 else 0.)
@@ -735,8 +787,10 @@ class City:
                 way = (d+b*turn)/np.hypot(1., turn)*-front
                 z = float(self.ground.height(*c))-.2
                 o = c-way*.5*w-np.array([-way[1], way[0]])*.5*deep
-                self.patches[f'House {kind:02}'].append([*o, z, float(np.arctan2(way[1], way[0])), 1., 0., 0.])
-                self.lived_in(h, np.array([*o, z]), way)
+                self.patches[f'House {kind:02}'].append([*o, z, float(np.arctan2(way[1], way[0])), size, 0., 0.])
+                look = self.look(c, 16., float(boards))
+                self.looks.setdefault(f'House {kind:02}', []).append(look.number())
+                self.lived_in(h, np.array([*o, z]), way, size)
                 made += 1
         print('houses beyond', made)
         # towers of other parish churches, seen over the roofs
@@ -747,7 +801,7 @@ class City:
             c = church.parish(self.own('church', k), 20.+k, 6.6, 3.4, tower, far=True)
             z = float(self.ground.height(x, y))
             mesh.join(c.mesh.placed((x, y, z), a))
-            self.roofed(c.tiles, (x, y, z), a)
+            self.roofed(c.tiles, (x, y, z), a, c.look, False)
         self.beside('Churches beyond', mesh)
 
     def trees(self):
@@ -973,7 +1027,8 @@ class City:
                     fires=np.round(self.fires, 3).tolist(), interiors=self.interiors, seats=rounded(self.seats),
                     height_mm=high.ravel().tolist(), barriers=np.round(boxes, 3).tolist(), plants=trees,
                     patches={k: np.round(np.array(v, float), 4).tolist()
-                             for k, v in sorted(self.patches.items())})
+                             for k, v in sorted(self.patches.items())},
+                    looks=dict(sorted(self.looks.items())))
         return site, dict(eye=eye, aim=[0., 0., 6.])
 
 
@@ -1037,6 +1092,8 @@ def main():
                  'paving', 'sward', 'beyond', 'country'):
         getattr(city, step)()
         print(f'{step:10} {time.time()-clock:6.1f} s', sum(len(p[1][1]) for p in city.parts), flush=True)
+    print('fronts', len(city.faces), 'twice within', SIGHT, 'm', city.doubles(), 'least difference',
+          round(min(city.gaps), 2), 'roofs', len(city.tops), 'twice', city.doubles(city.tops, 55.))
     city.part('Ground | York', city.ground.mesh(city.covered))
     city.write()
     print(f'done {time.time()-clock:.1f} s')
