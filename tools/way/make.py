@@ -95,6 +95,16 @@ class Way(city_build.City):
         near = ndimage.binary_dilation(near.reshape(shape), iterations=4).ravel()
         p = np.stack([x, y, 0.*x], 1)
         high, tint = np.full(len(x), -9.), np.zeros(len(x))
+
+        def crowned(k, m):
+            return self.land.groves((k+.5+.7*(wood.dice(k, m, 7)-.5))*cell, (m+.5+.7*(wood.dice(k, m, 8)-.5))*cell) > .12+.5*wood.dice(k, m, 10)
+
+        # One crown by itself is a tree without a trunk, so only woods have them.
+        k, m = np.meshgrid(np.arange(np.floor(lo[0]/cell)-3, np.ceil(hi[0]/cell)+3).astype(int),
+                           np.arange(np.floor(lo[1]/cell)-3, np.ceil(hi[1]/cell)+3).astype(int), indexing='ij')
+        some = crowned(k.ravel(), m.ravel()).reshape(k.shape)
+        some &= ndimage.uniform_filter(some.astype(float), 3)*9. > 4.5
+        k0, m0 = k[0, 0], m[0, 0]
         # The crown of a tree in each square: the tallest one is seen.
         i, j = np.floor(x/cell).astype(int), np.floor(y/cell).astype(int)
         for u in (-1, 0, 1):
@@ -102,7 +112,7 @@ class Way(city_build.City):
                 k, m = i+u, j+v
                 cx, cy = (k+.5+.7*(wood.dice(k, m, 7)-.5))*cell, (m+.5+.7*(wood.dice(k, m, 8)-.5))*cell
                 stands = near.copy()
-                stands[near] = self.land.groves(cx[near], cy[near]) > .12+.5*wood.dice(k, m, 10)[near]
+                stands[near] = some[k[near]-k0, m[near]-m0]
                 r = cell*(.55+.42*wood.dice(k, m, 9))
                 far = np.hypot(x-cx, y-cy)/r
                 top = (7.+7.*wood.dice(k, m, 11))*np.sqrt(np.clip(1.-far**2.6, 0., 1.))+1.2*(noise(p, 2.6, 151)-.5)

@@ -1,12 +1,13 @@
-"""The open chalk in the sides of the road: thin uneven beds that dip a little,
-broken by many joints, each a bit in front of or behind the next one, with earth
-in the hollows, flints in a row, loose pieces in the soil above and the turf that
-hangs over the edge. path.FACES says where it is."""
+"""The open chalk in the sides of the road: one face that frost has broken into
+uneven pieces with many sides, some a bit in front of the others, some gone, with
+fields of crumbs between them, washed down earth, flints in a row, loose pieces in
+the soil above and the torn turf over it. path.FACES says where it is."""
 import sys
 from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
+from scipy.spatial import Voronoi, cKDTree
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'city')]
 import grain  # noqa: E402
@@ -15,28 +16,26 @@ import path  # noqa: E402
 import way  # noqa: E402
 from weather import noise, smooth  # noqa: E402
 
-# weathered, fresh, stained by iron, and grey
-CHALK = np.array([[.56, .515, .415], [.66, .635, .565], [.50, .425, .275], [.415, .395, .345]])
-STAIN, ALGAE, EARTH = np.array([.405, .370, .205]), np.array([.205, .225, .110]), np.array([.225, .165, .105])
+# clean, weathered, and with earth in its pores
+CHALK = np.array([[.665, .655, .615], [.505, .495, .455], [.460, .425, .350]])
+ALGAE, EARTH = np.array([.235, .250, .165]), np.array([.215, .162, .108])
 FLINT, RIND = np.array([.105, .103, .108]), np.array([.50, .475, .42])
 METRES = .82                     # what one side of the map covers
-S = 5                            # sides of a piece that one can see
 ROW, OUT = .1, .03               # metres between two cuts, and between two points of one
 
 
 def map_():
-    """The skin of broken chalk: shallow scars where chips have come off, pits,
-    hair cracks and lichen. It has no direction, so that it can lie on every side
+    """The skin of broken chalk: shallow scars where chips have come off, pits
+    and lichen. It has no direction, so that it can lie on every side
     of a piece."""
     rng = np.random.default_rng(1372)
     side = grain.SIDE
     y, x = np.meshgrid(np.arange(side)/side, np.arange(side)/side, indexing='ij')
     high, scar = np.zeros((side, side)), np.zeros((side, side))
-    from scipy.spatial import cKDTree
-    for count, tilt, weight in ((260, .11, 1.), (1500, .15, .45)):
+    for count, tilt, weight in ((420, .10, 1.), (2600, .13, .45)):
         at = rng.random((count, 2))
         tree = cKDTree(at, boxsize=1.)
-        warp = .010*(260/count)**.5
+        warp = .0035*(420/count)**.5
         q = np.stack([x+warp*grain.cloud(rng, 6, 60), y+warp*grain.cloud(rng, 6, 60)], -1) % 1.
         d, i = tree.query(q.reshape(-1, 2), k=2, workers=4)
         i, d = i.reshape(side, side, 2), d.reshape(side, side, 2)
@@ -48,16 +47,15 @@ def map_():
         scar += weight*rng.normal(0., 1., count)[i[..., 0]]
     fine, grit = grain.cloud(rng, 40, 190), grain.cloud(rng, 180, 500)
     pits = np.clip(grain.cloud(rng, 50, 150)-1.9, 0., 1.)
-    crack = np.exp(-(grain.cloud(rng, 3, 22)/.022)**2)*np.clip(grain.cloud(rng, 2, 9), 0., 1.)
-    high = high+.13*fine+.06*grit-1.1*pits-.55*crack+.45*grain.cloud(rng, 4, 24)
+    high = high+.13*fine+.06*grit-1.1*pits+.45*grain.cloud(rng, 4, 24)
     step = 1000.*METRES/side
     dx = (np.roll(high, -1, 1)-np.roll(high, 1, 1))/(2.*step)
     dy = (np.roll(high, -1, 0)-np.roll(high, 1, 0))/(2.*step)
     n = np.stack([-dx, -dy, np.ones_like(dx)], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
     slow = grain.cloud(rng, 2, 9)
-    tone = .60*np.exp(.055*scar+.035*fine+.045*grit+.06*slow-.55*pits-.75*crack)
-    warm = .035*slow+.03*grain.cloud(rng, 8, 40)
+    tone = .60*np.exp(.055*scar+.035*fine+.045*grit+.06*slow-.55*pits)
+    warm = .018*slow+.016*grain.cloud(rng, 8, 40)
     colour = tone[..., None]*(1.+warm[..., None]*np.array([.6, .1, -1.4]))
     lichen = np.clip(grain.cloud(rng, 20, 90)-2.1, 0., 1.)[..., None]*np.array([.42, .36, .55])
     record, row = grain.packed(colour*(1.-lichen), n, np.clip(.95-.03*fine, .8, 1.), METRES)
@@ -68,83 +66,6 @@ if 'open_chalk' not in kit.KIND:
     kit.KIND['open_chalk'] = len(kit.KINDS)
     kit.KINDS.append('open_chalk')
 grain.OWN['open_chalk'] = map_
-
-
-def shells(rng, line, low, high, tone, bevel, middle=None, below=True):
-    """Pieces of a bed, many at a time. line holds the six corners of each as
-    seen from above, from one end behind round the front to the other end behind,
-    low and high how high its underside and its upper side lie at each of them.
-    middle is how far the front bulges half way up. tone gives a colour for each
-    corner below and above. Without below they have no underside."""
-    k = len(line)
-    rows = 2 if middle is None else 3
-    # each side has its own two edges, so that light falls on it as on a flat face
-    a, b = line[:, :-1], line[:, 1:]
-    along = b-a
-    long = np.maximum(np.linalg.norm(along, axis=2), 1e-6)
-    cut = np.minimum(bevel[:, None], .3*long)/long
-    ends = np.stack([a+along*cut[..., None], b-along*cut[..., None]], 2)
-    out = np.stack([along[..., 1], -along[..., 0]], -1)/long[..., None]
-    arc = np.concatenate([np.zeros((k, 1)), np.cumsum(long, 1)], 1)
-    run = np.stack([arc[:, :-1]+cut*long, arc[:, 1:]-cut*long], 2)
-    mix = np.stack([cut, 1.-cut], 2)
-    lo = low[:, :-1, None]*(1.-mix)+low[:, 1:, None]*mix
-    hi = high[:, :-1, None]*(1.-mix)+high[:, 1:, None]*mix
-    bite = np.minimum(bevel[:, None, None], .28*(hi-lo))
-    lo, hi = lo+bite, hi-bite
-    t = np.linspace(0., 1., rows)
-    z = lo[..., None]+(hi-lo)[..., None]*t                                    # k, S, 2, rows
-    place = np.repeat(ends[:, :, :, None], rows, 3)
-    if middle is not None:
-        place[:, :, :, 1] += out[:, :, None]*middle[..., None]
-    p = np.concatenate([place, z[..., None]], -1)
-    u, v = p[:, :, 1]-p[:, :, 0], p[:, :, :, -1]-p[:, :, :, 0]
-    flat = kit.unit(np.cross(u.mean(2), v.mean(2)))
-    normal = np.repeat(np.repeat(flat[:, :, None, None], 2, 2), rows, 3)
-    if middle is not None:
-        bend = np.zeros_like(normal)
-        bend[..., 2] = np.array([-1., 0., 1.])*(middle/np.maximum(.5*(hi-lo), .01))[..., None]*.8
-        normal = kit.unit(normal+bend)
-    shift = rng.uniform(0., 9., (k, 1, 1, 1, 2))
-    chart = np.stack([np.repeat(run[..., None], rows, 3), z], -1)+shift
-    both = tone[:, :-1, None]*(1.-mix[..., None, None])+tone[:, 1:, None]*mix[..., None, None]   # k, S, 2, (low, high), 3
-    shade = both[:, :, :, :1]*(1.-t[:, None])+both[:, :, :, 1:]*t[:, None]
-    # the upper and the lower side
-    middle_ = line.mean(1, keepdims=True)
-    inward = kit.unit(middle_-line)
-    rim = line+inward*np.minimum(1.2*bevel[:, None, None], .3*np.linalg.norm(middle_-line, axis=2, keepdims=True))
-    caps, face = [], []
-    for level, up, col in ((high, 1., 1), (low, -1., 0))[:2 if below else 1]:
-        q = np.concatenate([rim, level[..., None]], -1)
-        n = kit.unit(np.cross(q[:, -1]-q[:, 0], q[:, 2]-q[:, 0]))
-        n = n*np.where(n[:, 2:]*up < 0., -1., 1.)
-        ahead = kit.unit(q[:, 4]-q[:, 1])
-        aside = np.cross(n, ahead)
-        plan = np.stack([(q*ahead[:, None]).sum(2), (q*aside[:, None]).sum(2)], -1)+shift[:, 0, 0]
-        n = np.repeat(n[:, None], q.shape[1], 1)
-        side = np.stack([arc, level+up*bevel[:, None]*.8], -1)+shift[:, 0, 0]
-        caps += [(q, n, side, tone[:, :, col]), (q, n, plan, tone[:, :, col])]
-    m = S+1
-    n_side = S*2*rows
-    at = lambda j, c, r: (j*2+c)*rows+r
-    for j in range(S):
-        for r in range(rows-1):
-            face += [(at(j, 0, r), at(j, 1, r), at(j, 1, r+1)), (at(j, 0, r), at(j, 1, r+1), at(j, 0, r+1))]
-            if j < S-1:
-                face += [(at(j, 1, r), at(j+1, 0, r), at(j+1, 0, r+1)), (at(j, 1, r), at(j+1, 0, r+1), at(j, 1, r+1))]
-        for first, r, turn in ((n_side, rows-1, False), (n_side+2*m, 0, True))[:2 if below else 1]:
-            some = [(at(j, 0, r), at(j, 1, r), first+j+1), (at(j, 0, r), first+j+1, first+j)]
-            if j < S-1:
-                some.append((at(j, 1, r), at(j+1, 0, r), first+j+1))
-            face += [q[::-1] for q in some] if turn else some
-    for first, turn in ((n_side+m, False), (n_side+3*m, True))[:2 if below else 1]:
-        some = [(first+q[0], first+q[1], first+q[2]) for q in ((0, 1, 2), (0, 2, 5), (2, 3, 5), (3, 4, 5))]
-        face += [q[::-1] for q in some] if turn else some
-    join = lambda i, side, width: np.concatenate([side.reshape(k, -1, width)]+[c[i].reshape(k, -1, width) for c in caps], 1)
-    pts, nrm, uv, rgb = join(0, p, 3), join(1, normal, 3), join(2, chart, 2), join(3, shade, 3)
-    count = pts.shape[1]
-    face = np.array(face)[None]+count*np.arange(k)[:, None, None]
-    return pts, nrm, uv, rgb, face
 
 
 class Face:
@@ -196,121 +117,134 @@ class Face:
         rise = z-self.along(self.foot, s)
         return ndimage.map_coordinates(self.table, [(s-self.s[0])/ROW, (rise-self.rise[0])/.03], order=1, mode='nearest')
 
-    def beds(self):
-        """The level at which each bed begins, and how thick it is."""
-        rng, out, q = self.rng, [], self.foot.min()-.6
-        top = self.top.max()+.4
-        while q < top:
-            if rng.random() < .55:
-                thick = rng.uniform(.021, .052, rng.integers(2, 6))
-            else:
-                thick = np.array([rng.uniform(.055, .19)])
-            for t in thick:
-                out.append((q, t))
-                q += t
-        return np.array(out)
-
-    def blocks(self):
-        """The pieces of all beds: where each begins and ends, its bed, whether
-        it is loose, and how it lies."""
+    def seeds(self):
+        """Where the pieces are, as metres along the road and height. They lie in
+        beds, but no joint goes far, since each is shifted in its bed."""
         rng = self.rng
         dip = rng.uniform(.02, .055)*rng.choice([-1., 1.])
         self.lean = lambda s: dip*(s-self.s[0])+.10*(noise(np.stack([s, 0*s, 0*s], 1), 3.4, 701)-.5) \
-            + .020*(noise(np.stack([s, 0*s, 0*s], 1), .55, 702)-.5)
-        rows = []
-        for i, (q, t) in enumerate(self.beds()):
-            back = rng.normal(0., .021)
+            + .035*(noise(np.stack([s, 0*s, 0*s], 1), .55, 702)-.5)
+        rows, q, top = [], self.foot.min()-.6, self.top.max()+.4
+        while q < top:
+            t = rng.uniform(.018, .036) if rng.random() < .62 else rng.uniform(.040, .095)
             s = self.s[0]+rng.uniform(0., .3)
             while s < self.s[-1]:
-                long = float(np.clip(t*rng.lognormal(1.05, .5), .045, .48))
-                rows.append((s, s+long, q, t, back, i))
+                long = float(np.clip(t*rng.lognormal(.62, .55), .024, .20))
+                rows.append((s+long*rng.uniform(.3, .7), q+t*(.5+rng.normal(0., .20)), t))
                 s += long
-        r = np.array(rows)
-        mid = .5*(r[:, 0]+r[:, 1])
-        z = r[:, 2]+.5*r[:, 3]+self.lean(mid)
-        up, below = z-self.along(self.foot, mid), self.along(self.top, mid)-z
-        soil = .09+.20*noise(np.stack([mid, 0*mid, 0*mid], 1), .9, 703)
-        loose = below < soil
-        # Above the beds only small pieces are left in the soil.
-        few = rng.random(len(r)) < .62*smooth((below-.03)/.10)
-        r[loose, 1] = np.minimum(r[loose, 1], r[loose, 0]+rng.uniform(.03, .13, int(loose.sum())))
-        r[loose, 3] = np.minimum(r[loose, 3], .055)
-        keep = (up > -.16) & (below > .05) & (~loose | few)
-        return r[keep], z[keep], up[keep], below[keep], loose[keep]
-
-    def tones(self, bed, z, up, below, loose, s):
-        """A colour for each corner of each piece, below and above."""
-        rng = self.rng
-        n = len(s)
-        p = np.stack([s.mean(1), z, 0.*z], 1)
-        # One bed is much like itself all along, so its pieces do not look laid.
-        kind = np.where(rng.random(n) < .72, rng.choice(4, 4096, p=[.50, .30, .08, .12])[bed % 4096], rng.integers(4, size=n))
-        base = CHALK[kind]*np.exp(rng.normal(0., .045, (n, 1)))
-        stain = smooth((noise(p, 1.1, 711)*.65+noise(p, .28, 712)*.35-.50)/.13)
-        base = base+(STAIN-base)*(.42*stain)[:, None]
-        out = np.repeat(np.repeat(base[:, None, None], 6, 1), 2, 2)
-        q = np.stack([s.ravel(), np.repeat(z, 6), np.zeros(6*n)], 1)
-        run = (noise(q*[1., .16, 1.], .085, 713)*.6+noise(q*[1., .2, 1.], .4, 714)*.4).reshape(n, 6)
-        wash = np.clip(smooth((run-.50)/.16)*np.exp(-below/.55)[:, None]+.75*smooth((.22-below)/.2)[:, None], 0., .85)
-        wash = np.maximum(wash, .55*loose[:, None])
-        out += (EARTH-out)*wash[..., None, None]*[[.8], [1.]]
-        green = smooth((noise(p, .7, 715)-.36)/.25)*np.exp(-np.maximum(up, 0.)/.42)
-        out += (ALGAE-out)*np.clip(.72*green, 0., 1.)[:, None, None, None]*[[1.], [.75]]
-        # dust and moss lie on what looks up
-        out[:, :, 1] += (np.array([.33, .285, .195])-out[:, :, 1])*(.38*noise(p, .22, 716))[:, None, None]
-        return np.clip(out, .02, .8)
+            q += t
+        p = np.array(rows)
+        z = p[:, 1]+self.lean(p[:, 0])
+        near = (z > self.along(self.foot, p[:, 0])-.3) & (z < self.along(self.top, p[:, 0])+.2)
+        p, z = p[near], z[near]
+        # Fields in which it has fallen to small stuff.
+        at = np.stack([p[:, 0], 1.5*z, 0.*z], 1)
+        broken = .7*noise(at, .85, 741)+.3*noise(at, .24, 742) > .53
+        split = broken & (p[:, 2] > .030)
+        more = [p[~split, :2]]
+        for _ in range(4):
+            more.append(p[split, :2]+rng.normal(0., .46, (int(split.sum()), 2))*p[split, 2:]*[1.25, .8])
+        size = np.concatenate([broken[~split], np.ones(4*int(split.sum()), bool)])
+        return np.concatenate(more), size
 
     def rock(self, mesh):
         rng = self.rng
-        r, z, up, below, loose = self.blocks()
-        n = len(r)
-        s0, s1, t = r[:, 0], r[:, 1], r[:, 3]
-        mid, long = .5*(s0+s1), s1-s0
-        p = np.stack([mid, z, 0.*z], 1)
-        gone = (noise(p, .34, 704) > .80) | (rng.random(n) < .035)
-        ends = smooth(np.minimum(up+.16, below+.02)/.12)
-        out = .080+r[:, 4]+.13*(noise(p, .62, 705)-.5)+.05*(noise(p, .19, 706)-.5)+rng.normal(0., .006, n)
-        out = np.where(gone, .012*rng.random(n), out)-.05*loose+.03*ends
-        # The front goes in and out in three straight breaks.
-        e = np.empty((n, 6))
-        gap = rng.uniform(.0004, .0024, (n, 2))
-        e[:, 1], e[:, 4] = s0+gap[:, 0], s1-gap[:, 1]
-        cuts = np.sort(rng.uniform(.14, .86, (n, 2)), 1)
-        e[:, 2:4] = e[:, 1:2]+(e[:, 4]-e[:, 1])[:, None]*cuts
-        e[:, 0], e[:, 5] = e[:, 1]+rng.normal(.01, .012, n), e[:, 4]-rng.normal(.01, .012, n)
-        jag = np.minimum(.30*long, .045)[:, None]*rng.uniform(-.62, .5, (n, 4))+rng.normal(0., .004, (n, 4))
-        # a corner has come off now and then
-        chip = rng.random((n, 2)) < .34
-        jag[:, 0] -= chip[:, 0]*rng.uniform(.01, .05, n)
-        jag[:, 3] -= chip[:, 1]*rng.uniform(.01, .05, n)
-        o = np.concatenate([np.full((n, 1), -.17), jag, np.full((n, 1), -.17)], 1)
-        turn = rng.normal(0., .05, n)+loose*rng.normal(0., .5, n)+rng.normal(0., .16, n)*smooth((.5-below)/.4)
-        du = e-mid[:, None]
-        e, o = mid[:, None]+du*np.cos(turn)[:, None]-o*np.sin(turn)[:, None], du*np.sin(turn)[:, None]+o*np.cos(turn)[:, None]
-        # Its upper side need not be level with that of its neighbours.
-        sag = smooth((.5-below)/.4)
-        slope = rng.normal(0., .010, (n, 2))+rng.normal(0., .11, (n, 2))*sag[:, None]+rng.normal(0., .34, (n, 2))*loose[:, None]
-        tilt = slope[:, :1]*(e-mid[:, None])+slope[:, 1:]*o
-        level = r[:, 2:3]+self.lean(e.ravel()).reshape(n, 6)+tilt
-        wedge = rng.normal(0., .10, (n, 6))*np.minimum(t, .06)[:, None]
-        low, high = level+.0008, level+t[:, None]-.0008+wedge
-        front = self.wall(e.ravel(), np.repeat(z, 6)).reshape(n, 6)-out[:, None]-o
-        x, y = self.plan(e, front)
-        line = np.stack([x, y], -1)
-        if self.side < 0:
-            line, low, high, e = line[:, ::-1], low[:, ::-1], high[:, ::-1], e[:, ::-1]
-        tone = self.tones(r[:, 5].astype(int), z, up, below, loose, e)
-        # Nobody lies on the road, so one sees only the higher ones from below.
-        thick, over = t > .05, up > 1.15
-        for own, many, below_ in ((~thick & over, False, True), (~thick & ~over, False, False), (thick & over, True, True),
-                                  (thick & ~over, True, False)):
-            if not own.any():
-                continue
-            m = int(own.sum())
-            bulge = rng.normal(.002, .16, (m, S, 2))*np.minimum(t[own], .09)[:, None, None] if many else None
-            *corners, face = shells(rng, line[own], low[own], high[own], tone[own],
-                                    rng.uniform(.0018, .0075, m)*np.clip(t[own]/.04, .5, 1.5), bulge, below_)
-            mesh.add(*corners, 'open_chalk', face, .97)
+        seeds, small = self.seeds()
+        cells = Voronoi(seeds)
+        edges = [cells.regions[r] for r in cells.point_region]
+        count = np.array([0 if -1 in e else len(e) for e in edges])
+        z = seeds[:, 1]+self.lean(seeds[:, 0])
+        s = seeds[:, 0]
+        up, below = z-self.along(self.foot, s), self.along(self.top, s)-z
+        p = np.stack([s, z, 0.*z], 1)
+        soil = .10+.24*noise(p*[1., 0., 0.], .9, 703)
+        loose = below < soil
+        gone = (noise(p, .30, 704) > .79) | (rng.random(len(s)) < .03) | loose & (rng.random(len(s)) < .35+.6*smooth((.10-below)/.10))
+        # Pieces stand out and back together, by the joints that go through many of them.
+        block = np.floor(s/.23+.9*noise(p, .5, 743)+.35*z)*7.+np.floor(z/.16+.8*noise(p, .4, 744))
+        shift = np.modf(abs(np.sin(block*127.1+self.k)*43758.5))[0]
+        out = .006+.060*noise(p, .58, 705)+.034*shift+.020*noise(p, .15, 706)+.024*rng.random(len(s))**2.-.03*loose
+        lean = rng.normal(0., .17, (len(s), 2))*np.where(small | loose, 1.8, 1.)[:, None]
+        keep = (count > 2) & (up > -.16) & (below > .03) & ~gone & (s > self.s[0]+.2) & (s < self.s[-1]-.2)
+        for k in range(3, count.max()+1):
+            own = np.where(keep & (count == k))[0]
+            if len(own):
+                self.pieces(mesh, cells.vertices[np.array([edges[i] for i in own])], own, z, up, below, small, loose, out, lean)
+
+    def pieces(self, mesh, line, own, z, up, below, small, loose, out, lean):
+        """Pieces with the same number of sides: a front that is a bit tilted,
+        worn at its rim, and sides that go back into the earth."""
+        rng = self.rng
+        n, k = line.shape[:2]
+        c = line.mean(1, keepdims=True)
+        line = np.where((abs(line-c) > .2).any(2, keepdims=True), c+np.clip(line-c, -.2, .2), line)
+        turn = np.arctan2(line[..., 1]-c[..., 1], line[..., 0]-c[..., 0])
+        line = np.take_along_axis(line, np.argsort(turn, 1)[..., None], 1)
+        d = line-c
+        r = np.maximum(np.linalg.norm(d, axis=2, keepdims=True), 1e-5)
+        shrunk = np.where(loose[own], rng.uniform(.62, .95, n), 1.)[:, None, None]
+        rim = d*shrunk*(1.-np.minimum(rng.uniform(-.0006, .0016, (n, k, 1)).clip(0.)/r, .3))
+        worn = np.minimum(rng.uniform(.0025, .0095, (n, 1, 1))*rng.uniform(.5, 1.6, (n, k, 1)), .32*r)
+        inner = rim*(1.-worn/r)
+        front = lambda q, back: out[own][:, None]+(q*lean[own][:, None]).sum(2)-back
+        rings = [(inner, front(inner, 0.)), (rim, front(rim, .75*worn[..., 0])), (rim*.96, np.full((n, k), -.055))]
+        p = []
+        for q, o in rings:
+            s, h = c[..., 0]+q[..., 0], c[..., 1]+q[..., 1]
+            h = h+self.lean(s.ravel()).reshape(n, k)
+            x, y = self.plan(s, self.wall(s.ravel(), h.ravel()).reshape(n, k)-o)
+            p.append(np.stack([x, y, h], -1))
+        p = np.stack(p, 1)
+        after = np.roll(p[:, 0], -1, 1)
+        face = kit.unit(np.cross(p[:, 0]-p[:, 0].mean(1, keepdims=True), after-p[:, 0].mean(1, keepdims=True)).sum(1))
+        x, y = self.plan(np.repeat(c[:, 0, 0], 2), np.tile([1., 0.], n))
+        toward = np.stack([x[1::2]-x[::2], y[1::2]-y[::2], np.full(n, .2)], 1)
+        flip = (face*toward).sum(1) < 0.
+        face[flip] *= -1.
+        side = p[:, 1]-p[:, 1].mean(1, keepdims=True)
+        side = kit.unit(side-(side*face[:, None]).sum(2, keepdims=True)*face[:, None])
+        f0 = np.repeat(face[:, None], k, 1)
+        normal = np.stack([kit.unit(f0+.12*side), kit.unit(f0+.95*side), kit.unit(side+.25*f0)], 1)
+        i = np.arange(k)
+        j = (i+1) % k
+        f = np.concatenate([np.stack([0*i[2:], i[1:-1], i[2:]], 1)]+[np.concatenate([
+            np.stack([a+i, a+k+i, a+k+j], 1), np.stack([a+i, a+k+j, a+j], 1)]) for a in (0, k)])
+        f = np.repeat(f[None], n, 0)
+        # whichever way round they have come, their fronts look at the road
+        wind = np.cross(p[:, 0, 1]-p[:, 0, 0], p[:, 0, 2]-p[:, 0, 0])
+        turned = (wind*face).sum(1) < 0.
+        f[turned] = f[turned][..., ::-1]
+        f = (f+3*k*np.arange(n)[:, None, None]).reshape(-1, 3)
+        # Its map lies on it from in front, turned another way on each, and goes on over the rim.
+        a = rng.uniform(0., 2.*np.pi, n)
+        spin = np.stack([np.stack([np.cos(a), np.sin(a)], 1), np.stack([-np.sin(a), np.cos(a)], 1)], 1)
+        deep = (out[own]+.055)[:, None, None]*d/r
+        chart = np.stack([inner, rim*(1.+.3*worn/r), rim+deep], 1)@spin[:, None]+rng.uniform(0., 9., (n, 1, 1, 2))
+        mesh.add(p.reshape(-1, 3), normal.reshape(-1, 3), chart.reshape(-1, 2),
+                 self.tones(p, normal, own, up, below, small, loose).reshape(-1, 3), 'open_chalk', f, .97)
+
+    def tones(self, p, normal, own, up, below, small, loose):
+        """A colour for each corner of each piece."""
+        rng = self.rng
+        n, k = len(p), p.shape[2]
+        q = p.reshape(-1, 3)
+        # One field of it is much like itself, so its pieces do not look laid.
+        worn = np.clip(.30+1.3*(noise(q, .75, 711)-.45)+.5*(noise(q, .16, 712)-.5), 0., 1.).reshape(n, 3, k)+rng.uniform(-.16, .16, (n, 1, 1))
+        out = CHALK[0]+(CHALK[1]-CHALK[0])*np.clip(worn, 0., 1.)[..., None]
+        out = out*np.exp(rng.normal(0., .05, (n, 1, 1, 1)))
+        out += (CHALK[2]-out)*(.55*smooth((noise(q, 1.2, 716)-.52)/.2)).reshape(n, 3, k)[..., None]
+        # Earth has run down from above, and lies on what looks up.
+        run = noise(q*[1., 1., .16], .085, 713)*.55+noise(q*[1., 1., .2], .4, 714)*.45
+        wash = (smooth((run-.47)/.16).reshape(n, 3, k)*(.18+.75*np.exp(-below[own]/.5))[:, None, None]
+                + .7*smooth((.22-below[own])/.2)[:, None, None]+.35*np.clip(normal[..., 2]-.35, 0., 1.)+.22*small[own][:, None, None])
+        wash = np.maximum(wash, .5*loose[own][:, None, None])
+        wash[:, 1] += .14
+        wash[:, 2] = 1.
+        out += (EARTH*[1., 1., 1.]-out)*np.clip(wash, 0., [[.82], [.86], [1.]])[..., None]
+        out[:, 2] *= .55
+        green = (smooth((noise(q, .7, 715)-.40)/.25)).reshape(n, 3, k)*np.exp(-np.maximum(up[own], 0.)/.36)[:, None, None]
+        out += (ALGAE-out)*np.clip(.60*green, 0., 1.)[..., None]*[[[1.]], [[1.]], [[.3]]]
+        return np.clip(out, .02, .8)
 
     def flints(self, mesh):
         """Nodules in one or two rows, where the sea floor once was."""
@@ -333,32 +267,54 @@ class Face:
                 tone = FLINT*(1.-rind)+RIND*rind
                 mesh.add(p@turn.T+[x[0], y[0], h], n@turn.T, p[:, [0, 2]]+a, tone, 'open_chalk', f, .72)
 
-    def turf(self, mesh):
-        """The edge of the turf, which holds together and hangs over."""
-        s = np.arange(self.s[0]+.9, self.s[-1]-.9, .04)
+    def torn(self, s):
+        """How far the turf hangs over the face, and how far it has sagged. Its
+        edge is torn, and here and there a piece of it has come off."""
         q = np.stack([s, 0*s, 0*s], 1)
-        over = .015+.12*smooth((noise(q, .8, 721)-.25)/.5)+.035*(noise(q, .13, 722)-.5)
-        over *= smooth((self.along(self.top-self.foot, s)-.2)/.3)
-        thick = .045+.035*noise(q, .5, 723)
+        over = .012+.050*noise(q, .7, 721)+.040*(noise(q, .16, 722)-.5)+.030*(noise(q, .05, 726)-.5)
+        lost = smooth((noise(q, .42, 727)-.56)/.26)*(.05+.09*noise(q, .10, 728))
+        sag = .075*smooth((noise(q, 1.1, 729)-.52)/.12)
+        return over-lost, sag*(1.-smooth(lost/.03))
+
+    def turf(self, mesh):
+        """The torn edge of the turf, the dark soil with its roots below it, and
+        how that goes down into the first broken chalk."""
+        s = np.arange(self.s[0]+.9, self.s[-1]-.9, .028)
+        q = np.stack([s, 0*s, 0*s], 1)
+        low = smooth((self.along(self.top-self.foot, s)-.12)/.3)
+        over, sag = self.torn(s)
+        over, sag = over*low, sag*low
+        thick = (.045+.055*noise(q, .5, 723)+.02*(noise(q, .09, 730)-.5))*np.maximum(low, .2)
         edge = self.along(self.edge, s)-.05
-        rows = [(.34, .004, 1.), (.15, .016, 1.), (.02, .018, 1.), (-1., .004, 1.), (-1.25, -.35, .55), (-1.05, -.8, 0.), (-.3, -1.05, 0.),
-                (.10, -1.3, 0.)]
+        ground = self.land.height(*self.plan(s, edge+.06))
+        # metres behind the edge, below the turf, and how much of it is green
+        rows = [(edge+.34, .004, 1.), (edge+.17, .012-.2*sag, 1.), (edge+.05-.5*over, .014-.7*sag, 1.), (edge-over+.008, .006-sag, .95),
+                (edge-over, -.012-sag, .5), (edge-over+.012, -.45*thick-sag, .06), (edge-over+.020, -thick-sag, 0.)]
         p, cover = [], []
-        for far, drop, green in rows:
-            f = edge+(far if far > 0. else far*over)
-            x, y = self.plan(s, f)
-            back = edge+np.maximum(far, .06)
-            bx, by = self.plan(s, back)
-            z = self.land.height(bx, by)+(drop if drop > 0. else drop*thick)
+        for far, rise, green in rows:
+            x, y = self.plan(s, far)
+            z = self.land.height(*self.plan(s, np.maximum(far, edge+.06)))+rise
             p.append(np.stack([x, y, z], 1))
             cover.append(np.full(len(s), green))
+        # The soil below leans back on the face and ends within the chalk.
+        for down, out in ((.025, .042), (.055, .046), (.09, .044), (.125, .040), (.165, .030), (.21, .018), (.26, 0.), (.34, -.05)):
+            z = np.minimum(ground-thick-sag-down*low, p[-1][:, 2]-.004)
+            x, y = self.plan(s, np.minimum(self.wall(s, z)-out*low, edge+.03))
+            p.append(np.stack([x, y, z], 1))
+            cover.append(np.zeros(len(s)))
         p, cover = np.stack(p, 1), np.stack(cover, 1)
-        p[:, 1:, 2] += .010*(noise(p[:, 1:].reshape(-1, 3), .11, 724)-.5).reshape(len(s), -1)
+        m = p.shape[1]
+        d = way.ROAD.at(s)[1]
+        aside = np.stack([-d[:, 1], d[:, 0], 0.*s], 1)*self.side
+        crumbs = noise(p[:, 5:].reshape(-1, 3), .055, 724)+.6*noise(p[:, 5:].reshape(-1, 3), .021, 725)-.8
+        p[:, 5:] -= (.026*crumbs.reshape(len(s), -1, 1)*low[:, None, None])*aside[:, None]
         n = np.cross(np.gradient(p, axis=1), np.gradient(p, axis=0))*self.side
         far = np.concatenate([0.*s[:, None], np.cumsum(np.linalg.norm(np.diff(p, axis=1), axis=2), 1)], 1)
         tone, _, _, _ = self.land.cover(*p[:, 0, :2].T)
-        tone = tone[:, None]*cover[..., None]+EARTH*.62*(1.-cover[..., None])
-        m = len(rows)
+        dark = np.array([.118, .084, .054])*np.exp(.7*(noise(p.reshape(-1, 3), .10, 731)-.5)).reshape(len(s), m, 1)
+        lower = smooth((np.arange(m)-6.)/5.)[None, :, None]
+        dark = dark+(EARTH*[1.05, 1.05, 1.1]-dark)*lower
+        tone = tone[:, None]*cover[..., None]+dark*(1.-cover[..., None])
         i, j = np.meshgrid(np.arange(len(s)-1), np.arange(m-1), indexing='ij')
         a = (i*m+j).ravel()
         f = np.concatenate([np.stack([a, a+1, a+m+1], 1), np.stack([a, a+m+1, a+m], 1)])
@@ -369,18 +325,18 @@ class Face:
 
     def fringe(self):
         """Where grass hangs down from the edge: place, turn, scale, slope."""
-        s = np.arange(self.s[0]+1., self.s[-1]-1., .17)
-        s = s+self.rng.uniform(-.07, .07, len(s))
-        s = s[self.along(self.top-self.foot, s) > .25]
-        s = s[noise(np.stack([s, 0*s, 0*s], 1), 1.3, 725) > .24]
-        q = np.stack([s, 0*s, 0*s], 1)
-        over = .015+.12*smooth((noise(q, .8, 721)-.25)/.5)
-        x, y = self.plan(s, self.along(self.edge, s)-.05-over+.03)
-        bx, by = self.plan(s, self.along(self.edge, s)+.01)
+        s = np.arange(self.s[0]+1., self.s[-1]-1., .085)
+        s = s+self.rng.uniform(-.04, .04, len(s))
+        s = s[self.along(self.top-self.foot, s) > .2]
+        s = s[noise(np.stack([s, 0*s, 0*s], 1), .5, 725) > .22]
+        over, sag = self.torn(s)
+        edge = self.along(self.edge, s)-.05
+        x, y = self.plan(s, edge-over+.022)
+        bx, by = self.plan(s, edge+.06)
         _, d = way.ROAD.at(s)
         # its local x runs along the road, its y away from it
         turn = np.arctan2(d[:, 1], d[:, 0])+(0. if self.side > 0 else np.pi)
-        return np.stack([x, y, self.land.height(bx, by)-.004, turn, self.rng.uniform(.7, 1.25, len(s)), 0.*s, 0.*s], 1)
+        return np.stack([x, y, self.land.height(bx, by)+.002-sag, turn, self.rng.uniform(.65, 1.25, len(s)), 0.*s, 0.*s], 1)
 
 
 def _lump():

@@ -19,7 +19,7 @@ from path import BRIDGE, GAP, SPLASH  # noqa: E402
 from weather import noise, smooth  # noqa: E402
 
 # weathered chalk, chalk with earth on it, fresh chalk, and grey flint
-CHALK = np.array([[.46, .425, .345], [.34, .30, .225], [.60, .575, .50], [.165, .160, .152]])
+CHALK = np.array([[.500, .485, .435], [.360, .325, .255], [.615, .600, .550], [.165, .160, .152]])
 # stones of the clay and the sand further down: sandstone, quartz, ironstone
 FIELD = np.array([[.30, .245, .175], [.24, .205, .16], [.42, .375, .30], [.19, .115, .072]])
 # how many stones to step on lie in the stream, and how far left of the road
@@ -58,17 +58,19 @@ def lay_stone(mesh, p, tone, sunk, round_, at=(0., 0., 0.), welded=False):
     mesh.add(v+shift, n, chart, tone*dirty[f], 'open_chalk', np.arange(3*len(f)).reshape(-1, 3), .92)
 
 
-def chip(rng, size, thick):
-    """The corners of a flat piece of broken chalk: two uneven outlines, one
-    above the other, from which corners have come off."""
-    k = int(rng.integers(4, 7))
-    a = np.sort(rng.uniform(0., 2.*np.pi, k)+np.linspace(0., 2.*np.pi, k, endpoint=False)*2.) % (2.*np.pi)
-    r = rng.uniform(.62, 1.08, k)
-    ring = np.stack([r*np.cos(a), rng.uniform(.50, .92)*r*np.sin(a)], 1)
-    upper = ring*rng.uniform(.68, 1.02, (k, 1))+rng.normal(0., .09, 2)
-    low, high = np.full(k, -.5)+rng.normal(0., .16, k), np.full(k, .5)+rng.normal(0., .20, k)
-    high -= rng.uniform(.2, .8, k)*(rng.random(k) < .25)
-    p = np.concatenate([np.column_stack([ring, low*thick]), np.column_stack([upper, high*thick])])*size
+def lump(rng, size, thick):
+    """The corners of a blunt piece of broken chalk that lies on its broad side."""
+    k = np.arange(11 if size < .02 else 15)
+    z = 1.-2.*(k+.5)/len(k)
+    a = 2.39996*k+rng.uniform(0., 6.)
+    ball = np.stack([np.sqrt(1.-z*z)*np.cos(a), np.sqrt(1.-z*z)*np.sin(a), z], 1)
+    # rather a box than a ball, with corners that are worn
+    p = np.sign(ball)*abs(ball)**.62*rng.uniform(.80, 1.06, (len(k), 1))
+    # broken off slanting on two sides
+    for _ in range(2):
+        cut = kit.unit(rng.normal(0., 1., 3)*[1., 1., .5])
+        p -= np.maximum(p@cut-rng.uniform(.55, .9), 0.)[:, None]*cut
+    p = p*np.array([1., rng.uniform(.62, .95), thick])*size
     t = rng.uniform(0., 2.*np.pi)
     p[:, :2] = p[:, :2]@np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]])
     return p
@@ -104,21 +106,20 @@ def scatter(rng, tones, shares, many=(26, 44), reach=.40, small=.008, large=.045
 
 
 def chips(rng, many, reach, small, large, few, heap, sunk, lean, dirt=.25):
-    """Broken chalk as it comes to rest: thin pieces that lie flat, one on the
-    other, the many small ones between the larger. heap is how high they lie in
+    """Broken chalk as it comes to rest: blunt pieces that lie flat, half sunk in
+    the crumbs, the many small ones between the larger. heap is how high they lie in
     the middle, dirt how many of them the earth has stained."""
     mesh = kit.Mesh()
     for i in range(many):
         # half the length of a piece
         size = small*(large/small)**(rng.random()**few)
         r, a = reach*np.sqrt(rng.random()), rng.uniform(0., 2.*np.pi)
-        thick = rng.uniform(.18, .48)
-        p = chip(rng, size, thick)
+        p = lump(rng, size, rng.uniform(.38, .72))
         p[:, 2] += p[:, :2]@rng.normal(0., lean, 2)
-        tone = CHALK[rng.choice(4, p=[.62-dirt, dirt, .355, .025])]*np.exp(rng.normal(0., .10))
+        tone = CHALK[rng.choice(4, p=[.55-dirt, dirt, .435, .015])]*np.exp(rng.normal(0., .10))
         # What came down last lies on top, and it is not the smallest.
         rest = heap*(1.-(r/reach)**2)*rng.random()**1.6
-        lay_stone(mesh, p, tone, rng.uniform(*sunk), .20, (r*np.cos(a), r*np.sin(a), rest), size < .011)
+        lay_stone(mesh, p, tone, rng.uniform(*sunk), .45, (r*np.cos(a), r*np.sin(a), rest), size < .024)
     return mesh
 
 
@@ -264,9 +265,9 @@ def heather(rng):
 
 
 # how many forms there are of each, and what makes one
-KINDS = {'Chalk rubble': (12, lambda rng: chips(rng, 250, .36, .006, .072, 2.3, .035, (.15, .55), .20)),
-         'Chalk spill': (8, lambda rng: chips(rng, 120, .34, .004, .034, 2.6, .010, (.25, .65), .14, .30)),
-         'Track chalk': (10, lambda rng: chips(rng, 90, .36, .0035, .021, 2.4, 0., (.45, .85), .10, .34)),
+KINDS = {'Chalk rubble': (12, lambda rng: chips(rng, 340, .36, .0045, .052, 2.7, .022, (.35, .62), .09)),
+         'Chalk spill': (8, lambda rng: chips(rng, 170, .34, .0035, .024, 2.8, .006, (.40, .68), .08, .30)),
+         'Track chalk': (10, lambda rng: chips(rng, 90, .36, .0035, .017, 2.4, 0., (.45, .80), .07, .34)),
          'Field stones': (6, lambda rng: scatter(rng, FIELD, [.44, .30, .12, .14], (5, 14), .45, .008, .034, round_=.8)),
          'Rolled stones': (8, rolled), 'Stepping stone': (4, step), 'Brook stones': (8, fallen), 'Froth': (6, froth), 'Roots': (6, roots), 'Heather': (7, heather)}
 
@@ -312,7 +313,7 @@ def lie(land, stretch=(0., 1e9), widest=22.):
         want = chalk*off*np.clip(smooth((patch-.18)/.30)*(.62+.45*aside), 0., 1.)
         lay('Track chalk', dry & (r < want), x, y, z, i, j, salt+4, .75, 1.30, flat)
         # a little on the turf beside it, where a wheel has thrown it
-        lay('Track chalk', dry & (r > .990) & (look['free'] < 2.) & (look['turf'] > .8) & (chalk > .5), x, y, z, i, j,
+        lay('Track chalk', dry & (r > .996) & (look['free'] < 1.) & (look['turf'] > .8) & (chalk > .5), x, y, z, i, j,
             salt+10, .5, .8, flat)
         stony = (1.-chalk)*bare*(fall < .75)*smooth((patch-.36)/.25)*(look['free'] < 3.)
         lay('Field stones', dry & (r < .34*stony*(1.-look.get('gravel', 0.*s))), x, y, z, i, j, salt+13, .8, 1.3, flat)

@@ -152,13 +152,14 @@ vec2 flowSlopes(vec2 p,float speed,float plane,float t) {
         float turn=t/span+.5*float(k),part=fract(turn),weight=1.-abs(2.*part-1.);
         vec2 q=p-vec2(speed*(part-.5)*span/wide,0.);
         vec2 other=vec2(.37,.61)*mod(floor(turn),64.);
-        const vec2 broad=vec2(.62,1.55),fine=vec2(1.9,4.1);
+        const vec2 long_=vec2(.29,.83),broad=vec2(.74,1.85),fine=vec2(1.9,4.1);
+        vec2 l=samplePlane(footprint(vec4(q*long_+other.yx,plane,0.)),2u,false).rg*2.-1.;
         vec2 a=samplePlane(footprint(vec4(q*broad+other,plane,0.)),0u,false).rg*2.-1.;
         vec2 b=samplePlane(footprint(vec4(q*fine+other.yx,plane,0.)),1u,false).rg*2.-1.;
-        steep+=weight*(.15*a*normalize(broad)+(.07+.12*quick)*b*normalize(fine));
+        steep+=weight*(.26*l*normalize(long_)+.24*a*normalize(broad)+(.09+.14*quick)*b*normalize(fine));
         total+=weight*weight;
     }
-    steep*=mix(.55,1.35,quick)/sqrt(total);
+    steep*=mix(1.,1.6,quick)/sqrt(total);
     vec2 still=samplePlane(footprint(vec4(p*vec2(2.3,1.1)+.012*sin(vec2(5.1,3.7)*t),plane,0.)),2u,false).rg*2.-1.;
     return steep+.26*smoothstep(.45,1.3,speed)*still;
 }
@@ -175,7 +176,8 @@ vec3 pondNormal(Hit h,Vertex a,Vertex b,Vertex c,vec3 n,vec3 ng,vec3 d) {
     vec2 phase=vec2(dot(p,dx),dot(p,dy))-vec2(.36,.27)*t;
     vec2 q=p+.11*sin(phase);
     vec2 steep=vec2(0.);
-    float flow=dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
+    // The roughness that no water has says how fast it runs, 1 for 2.5 m/s.
+    float flow=2.5*dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
     if(flow>0.) {
         vec2 u=b.tex.xy-a.tex.xy,v=c.tex.xy-a.tex.xy;
         vec2 along=((b.p.xy-a.p.xy)*v.y-(c.p.xy-a.p.xy)*u.y)*sign(u.x*v.y-v.x*u.y);
