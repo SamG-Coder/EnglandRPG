@@ -225,13 +225,14 @@ impl Duel {
         let means = self.means(eye);
         let flees = means.map_or(0., |(way, _)| self.flees(way));
         let man = &mut self.fighters[0];
-        let comes = |far: f32| far > LETS_GO && far < COMES[1];
+        let farther = man.farther();
+        let comes = |far: f32| far > LETS_GO + farther && far < COMES[1];
         man.stroke.too_far(means.is_some_and(|(_, far)| comes(far)));
         let Some((way, far)) = means.filter(|_| man.stroke.goes_in()) else {
             return step;
         };
         let along = step.dot(way);
-        let pace = (7. * (far - COMES[0])).clamp(0., STEPS) + flees;
+        let pace = (7. * (far - COMES[0] - farther)).clamp(0., STEPS) + flees;
         let wish = pace.min(STEPS) * man.response.capacity() * dt;
         if far > COMES[1] || along < -0.2 * dt || along >= wish {
             return step;
@@ -258,7 +259,8 @@ impl Duel {
         }
         let apart = (at - eye).truncate();
         let way = apart.normalize_or_zero();
-        let most = (5. * (apart.length() - MEASURE).max(0.) + self.flees(way)) * dt;
+        let far = apart.length() - MEASURE - man.farther();
+        let most = (5. * far.max(0.) + self.flees(way)) * dt;
         step - way * (step.dot(way) - most).max(0.)
     }
 
@@ -306,7 +308,7 @@ impl Duel {
                 let aside = far.distance(flat * along);
                 let there = !other.response.down() && aside < 0.75 && along > 0.4 && along < 3.4;
                 if !there && self.means(eye).is_none() {
-                    return eye + look * (1.3 / flat.length().max(0.3));
+                    return eye + look * ((1.3 + man.farther()) / flat.length().max(0.3));
                 }
                 let spot = eye + look * along.max(0.4);
                 let beside = (spot - him).truncate().clamp_length_max(WIDE);
@@ -326,7 +328,8 @@ impl Duel {
         let facing = player.facing.unwrap_or(Quat::IDENTITY);
         let h = man.walk.stature;
         let own = spot.map(|at| facing.conjugate() * (at - player.root) - Vec3::Z * (0.75 * h));
-        let near = own.is_some_and(|at| at.distance(super::stroke::SHOULDER) < REACH);
+        let reach = REACH + man.farther();
+        let near = own.is_some_and(|at| at.distance(super::stroke::SHOULDER) < reach);
         let goal = f32::from(u8::from(near));
         self.target.near += (goal - self.target.near).clamp(-7. * dt, 7. * dt);
         self.fighters[0].stroke.aim_at(own);

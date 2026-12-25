@@ -93,6 +93,25 @@ impl Mass {
     }
 }
 
+/// Force on the middle of a tool and moment about it.
+pub(super) struct Expected {
+    force: Vec3,
+    torque: Vec3,
+    com: Vec3,
+}
+
+impl Expected {
+    /// What joint `i` has to give for it.
+    pub fn at(&self, links: &Links, i: usize) -> f32 {
+        let axis = links.axis[i];
+        axis.cross(self.com - links.pivot[i]).dot(self.force) + axis.dot(self.torque)
+    }
+
+    pub fn about_the_hand(&self, links: &Links) -> Vec3 {
+        self.torque + (self.com - links.hilt.w_axis.truncate()).cross(self.force)
+    }
+}
+
 /// The muscles anticipate a familiar tool. This affects recruitment only.
 /// Actual reaction comes exclusively through the pads, so opening a hand,
 /// striking a solid, or exhausting a muscle still changes the trajectory.
@@ -102,7 +121,7 @@ pub(super) fn expected_load(
     bias: Twist,
     spin: Vec3,
     target: Angles,
-) -> Angles {
+) -> Expected {
     let Make {
         transverse, axial, ..
     } = *make;
@@ -112,7 +131,6 @@ pub(super) fn expected_load(
     let offset = com - links.palm;
     let mut a = bias.linear + bias.angular.cross(offset) + spin.cross(spin.cross(offset));
     let mut alpha = bias.angular;
-    let jac: [Vec3; 7] = std::array::from_fn(|i| links.axis[i].cross(com - links.pivot[i]));
     for (i, rate) in target.into_iter().enumerate() {
         let (shift, turn) = links.carry(i, arm);
         a += shift * rate;
@@ -121,7 +139,7 @@ pub(super) fn expected_load(
     let inertia = |w: Vec3| w * transverse + axis * (axis.dot(w) * (axial - transverse));
     let force = make.mass * (a * 0.85 - 0.72 * DOWN);
     let torque = 0.85 * (inertia(alpha) + spin.cross(inertia(spin)));
-    std::array::from_fn(|i| jac[i].dot(force) + links.axis[i].dot(torque))
+    Expected { force, torque, com }
 }
 
 /// Cholesky factorisation. Form the small inverse once per substep for

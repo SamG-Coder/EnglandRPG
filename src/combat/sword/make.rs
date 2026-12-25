@@ -56,6 +56,14 @@ impl Default for &'static Make {
     }
 }
 
+/// How many times as hard as one hand both of them turn a sword. Both arms
+/// of this body found that.
+const HANDS: f32 = 2.3;
+/// How much longer he takes to wind up with both for a full swing. Drawn back
+/// any faster, a long blade falls behind his hands at the end of the way and
+/// folds the first wrist as far as it goes.
+pub const BOTH: f32 = 1.7;
+
 impl Make {
     /// Every sword there is. The scene holds as many of them as it was given,
     /// from the first on.
@@ -103,8 +111,19 @@ impl Make {
     /// and more weight alone made no difference (Cross and Bower, Journal of
     /// Sports Sciences 24, 2006).
     #[cfg(test)]
-    pub fn slow(&self) -> f32 {
+    pub fn slower(&self) -> f32 {
         self.swing().powf(0.27)
+    }
+
+    /// How many times longer the same force takes to bring this blade back
+    /// than that of the first sword, with one hand or with both.
+    pub fn slow(&self, both: bool) -> f32 {
+        let hard = self.swing();
+        if both {
+            (hard / HANDS).max(1.).sqrt()
+        } else {
+            hard.sqrt()
+        }
     }
 
     /// How far it is from the first sword to a heavy one, by that moment.
