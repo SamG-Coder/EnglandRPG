@@ -71,6 +71,10 @@ WITHIN = 0.02
 CUFF, GAPS = 0.012, (0.0, 0.030, 0.029, 0.028)
 # The armpit of a mail shirt and the end of its sleeve, above the ground.
 ARMPIT, ELBOW = 1.22, 1.035
+# The share of the faces that the largest piece of these gets by itself.
+MAIN = {"helmet": 0.6, "mail-strap": 0.75}
+# How far out the strap over the mail goes when each link is a plate.
+LOOSER = 0.006
 GOLDEN = np.pi * (3 - 5**0.5)
 
 
@@ -567,6 +571,34 @@ def shown(solid, stature, bare=False):
     return flat, girdle
 
 
+def apart(v, t):
+    """The largest piece of a surface that hangs together, and the rest."""
+    places, weld = np.unique(np.round(v[:, :3], 5), axis=0, return_inverse=True)
+    w = weld.reshape(-1)[t]
+    name = np.arange(len(places))
+    while True:
+        new = name.copy()
+        np.minimum.at(new, w.reshape(-1), name[w].min(1).repeat(3))
+        new = new[new]
+        if (new == name).all():
+            break
+        name = new
+    a, b, c = (places[w[:, k]] for k in range(3))
+    area = np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    main = np.bincount(name[w[:, 0]], area).argmax()
+    own = name[w[:, 0]] == main
+    return compact(v, t[own]), compact(v, t[~own])
+
+
+def looser(v):
+    """A strap a little farther out round the upright through him."""
+    middle = (v[:, :2].min(0) + v[:, :2].max(0)) / 2
+    off = v[:, :2] - middle
+    v = v.copy()
+    v[:, :2] += LOOSER * off / np.maximum(np.linalg.norm(off, axis=1), 1e-6)[:, None]
+    return v
+
+
 def join(parts):
     sizes = np.cumsum([0] + [len(v) for v, _ in parts])
     return np.concatenate([v for v, _ in parts]), np.concatenate(
@@ -589,12 +621,22 @@ def write(out, form, flat, girdle, hair, eyes, high):
             # So few faces do not keep its linen lining inside of the steel.
             dull = [(v[t, 7].max(1) < 0.05) & (v[t, 8].min(1) > 0.12) for *_, v, t in own]
             own = [(*it[:3], *compact(it[3], it[4][~d])) for it, d in zip(own, dull)]
+        if slot == "mail-strap" and form == "far":
+            # The plates lie flat where the links lean.
+            own = [(*it[:3], looser(it[3]), it[4]) for it in own]
+        sizes = [budget * len(it[4]) / total for it in own]
+        if slot in MAIN:
+            # The rings and wires of its rim, or its stitches, are so many small
+            # pieces that hardly a face would be left for the rest: a helmet
+            # became a cone, and a strap cut through him in straight lines.
+            own = [(*it[:3], *part) for it in own for part in apart(*it[3:])]
+            sizes = [share * size for size in sizes for share in (MAIN[slot], 1 - MAIN[slot])]
         if source.get("fabric") == "mail":
             links = rings.plates if form == "far" else lambda v, t: (v, t)
             less = [(layer, *links(v, t)) for _, _, layer, v, t in own]
         else:
             less = [
-                (layer, *thin(v, t, int(budget * len(t) / total), parted)) for _, _, layer, v, t in own
+                (layer, *thin(v, t, int(size), parted)) for (_, _, layer, v, t), size in zip(own, sizes)
             ]
         if slot == "body":
             parts = [(layer, None, v, t) for layer, v, t in less]
