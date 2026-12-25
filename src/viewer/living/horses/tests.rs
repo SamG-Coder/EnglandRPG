@@ -658,3 +658,32 @@ fn she_never_goes_through_people() {
         assert!((0.15..6.).contains(&near), "{hz} {fast} {near}");
     }
 }
+
+/// The toll keeper in the passage of Monk Bar, with a wall behind him.
+#[test]
+fn she_passes_whoever_stands_by_a_wall_on_the_other_side() {
+    for hz in [30., 144.] {
+        // How far beside him she comes, and which side of him is open.
+        for (beside, open) in [(0.15, -1.), (-0.15, -1.), (0.15, 1.), (0.4, -1.)] {
+            let mut it = mounted(hz);
+            let man = horse(&it).at().x + beside;
+            let far = [man - open, man + 2.8 * open];
+            let walls = far.map(|x| [x - 0.1, 9., x + 0.1, 20.]);
+            it.floor = it.floor.with_solids(&walls);
+            let errand = crate::parish::Errand {
+                to: [man, 14.],
+                near: 1.,
+                pace: 1.25,
+                post: None,
+            };
+            it.living.parish.errands.insert("nicholas".into(), errand);
+            let stands = [Vec2::new(man, 14.), -Vec2::Y];
+            it.living.systems.folk.bring("nicholas", stands);
+            looks(&mut it, Vec2::Y);
+            holds(&mut it, K::KeyW, true);
+            goes(&mut it, hz, 16.);
+            let at = horse(&it).at();
+            assert!(at.y > 17., "{hz} {beside} {open} {at} {}", it.at(1));
+        }
+    }
+}
