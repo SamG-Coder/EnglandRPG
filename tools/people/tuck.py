@@ -264,6 +264,37 @@ def cuffs(p, sleeve, over, over_sleeve):
     return out
 
 
+def legs(p, t, hem):
+    """Corners and faces of her legs or boots below a long gown. A stride would
+    push them through the wool, so they grow thin above its hem and then end."""
+    start = max(hem + 0.05, 0.12)
+    side = np.where(p[:, 0] > 0, 1.0, -1.0)
+    low = (np.abs(p[:, 0]) < 0.20) & (p[:, 2] < 0.60)
+    thin = np.where(low, 0.7 * ramp(start, start + 0.09, p[:, 2]), 0.0)[:, None]
+    new = p.copy()
+    new[:, :2] += thin * (np.column_stack((0.070 * side, np.full(len(p), 0.005))) - p[:, :2])
+    gone = low & (p[:, 2] > start + 0.07)
+    return new, t[~gone[t].any(1)]
+
+
+def strode(folder, own):
+    """Take that part of her legs away in one of her two forms."""
+    hem = corners(folder, own["cote"])[1][:, 2].min()
+    for slot in ("body", "boots"):
+        if slot not in own:
+            continue
+        item = own[slot]
+        _, v, t = corners(folder, item)
+        first = item["sections"][0]["triangles"]
+        new, kept = legs(v[:, :3].astype("f8"), t[:first], hem)
+        v = v.copy()
+        v[:, :3] = new
+        item["sections"][0]["triangles"] = len(kept)
+        t = np.concatenate((kept, t[first:]))
+        item["triangles"] = len(t)
+        stored(folder, item, v, t)
+
+
 def stored(folder, item, v, t):
     path = folder / (item["asset"] + ".bin")
     fresh = path.with_suffix(".fresh")
@@ -286,7 +317,8 @@ def written(folder, item, v, t, p):
 
 
 def main(folder, neck=None, hers=False):
-    """`hers` is for a woman: her gown loses its facings and her cuffs are drawn in."""
+    """`hers` is for a woman: her gown loses its facings, her cuffs are drawn in
+    and her legs end above its hem."""
     folder = Path(folder)
     man = json.loads((folder / "resident.json").read_text())
     stature = man["motion"].get("stature", 0.0)
@@ -322,6 +354,8 @@ def main(folder, neck=None, hers=False):
             own["cote"].update(vertices=len(wool), triangles=len(t))
             own["cote"]["sections"][0]["triangles"] = len(t)
             stored(folder, own["cote"], wool, t)
+            strode(folder, own)
+            told.append("legs that end above the hem")
             _, v, t = corners(folder, own["shirt"])
             p = cuffs(v[:, :3].astype("f8"), v[:, 15], wool[:, :3].astype("f8"), wool[:, 15])
             written(folder, own["shirt"], v, t, p)

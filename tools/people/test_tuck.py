@@ -80,6 +80,19 @@ class Tuck(unittest.TestCase):
         self.assertGreater(moved[inside].min(), 0.002)
         self.assertLessEqual(moved.max(), tuck.CUFF + 1e-9)
 
+    def test_her_legs_end_above_the_hem_and_her_feet_and_hands_stay(self):
+        z = np.linspace(0.0, 0.9, 91)
+        shin = np.column_stack((np.full(91, 0.10), np.full(91, -0.03), z))
+        hand = shin[60:80] + (0.18, 0.0, 0.0)
+        p = np.concatenate((shin, hand))
+        t = np.array([(k, k + 1, k + 2) for k in (*range(0, 89, 3), *range(91, 109, 3))])
+        q, kept = tuck.legs(p, t, 0.09)
+        np.testing.assert_array_equal(q[:14], p[:14])
+        np.testing.assert_array_equal(q[91:], p[91:])
+        self.assertLess(np.hypot(q[20, 0] - 0.07, q[20, 1] - 0.005), 0.03)
+        self.assertFalse(((p[kept, 0] < 0.2) & (p[kept, 2] > 0.22) & (p[kept, 2] < 0.60)).any())
+        self.assertTrue((kept >= 91).any(1).sum() == 6)
+
     def test_a_hooded_man_gets_the_neck_that_he_lacks(self):
         def skin(low):
             v, t = tube(0.06, 1.41, 1.55, 29, 72)
