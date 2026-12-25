@@ -103,6 +103,20 @@ struct Section {
     under: u32,
 }
 
+/// Where the white of both eyes lies among the indices of a body. It comes
+/// before the clear cornea, which turns with it and stands 2 mm farther out.
+fn white(sections: &[Section]) -> std::ops::Range<usize> {
+    let mut start = 0;
+    for s in sections {
+        let end = start + 3 * s.triangles;
+        if s.binding == Some(Region::Gaze) {
+            return start..end;
+        }
+        start = end;
+    }
+    start..start
+}
+
 /// Put one swatch after the maps in use and return where it starts.
 pub(super) fn place(maps: &mut Vec<u32>, record: &[u32]) -> Result<usize> {
     place_with(maps, |maps| {
@@ -494,15 +508,8 @@ impl Outfit {
             let mut at = first / 3;
             let mut end = start as u32;
             if let (Some(a), "body") = (&mut actor, &item.slot[..]) {
-                let mut from = first;
-                let mut balls = vec![];
-                for s in &item.sections {
-                    let to = from + 3 * s.triangles;
-                    if s.binding == Some(Region::Gaze) {
-                        balls.extend_from_slice(&scene.indices[from..to]);
-                    }
-                    from = to;
-                }
+                let own = white(&item.sections);
+                let balls = &scene.indices[first + own.start..first + own.end];
                 let point = |&k: &u32| scene.vertices[k as usize].position.truncate();
                 let walk = std::sync::Arc::get_mut(&mut a.walk).context("a shared walk")?;
                 walk.find_eyes(balls.iter().map(point));
@@ -710,6 +717,18 @@ fn a_coat_hides_all_that_he_wears_under_it() {
         under: over[1],
     };
     assert!(shirt.shows(0b00_0111) && !shirt.shows(0b01_0111));
+}
+
+#[test]
+fn only_the_white_of_the_eyes_says_how_deep_they_lie() {
+    let sections = |text: &str| serde_json::from_str::<Vec<Section>>(text).unwrap();
+    let head = sections(
+        r#"[{"layer":"skin","triangles":5},{"layer":"eyes","triangles":2},
+        {"layer":"eyes","triangles":3,"binding":"gaze"},
+        {"layer":"eyes","triangles":4,"binding":"gaze"}]"#,
+    );
+    assert_eq!(white(&head), 21..30);
+    assert!(white(&sections(r#"[{"layer":"skin","triangles":5}]"#)).is_empty());
 }
 
 #[test]
