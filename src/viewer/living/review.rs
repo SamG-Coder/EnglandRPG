@@ -21,6 +21,8 @@ mod times;
 const NEAR: f32 = 0.08;
 /// So many metres before him he looks on a road.
 const SEES: f32 = 6.;
+/// Seconds after which somebody who does not come on along a road is stuck.
+const STUCK: f32 = 10.;
 
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
@@ -694,6 +696,8 @@ impl Live {
         let open = |path| std::fs::OpenOptions::new().write(true).open(path);
         let mut film = film.map(open).transpose().context("where the film goes")?;
         let (mut films, mut rolls) = (vec![], 0);
+        // Where he was on a road when he last came on, and when that was.
+        let mut came = (self.renderer.camera.eye, self.frames);
         while let Some(step) = play.steps.front().cloned() {
             let i = self.frames;
             let seconds = (i - begun) as f32 * dt;
@@ -709,6 +713,12 @@ impl Live {
                 "stuck at {step:?}, he is at {}",
                 self.renderer.camera.eye
             );
+            let eye = self.renderer.camera.eye;
+            if !matches!(step, Step::Road(_)) || eye.distance(came.0) > 2. {
+                came = (eye, i);
+            }
+            let stands = (i - came.1) as f32 * dt;
+            ensure!(stands < STUCK, "stuck on the road at {eye}");
             let done = self.play(&step, seconds, dt, o)?;
             let living = self.living.as_mut().context("no living village")?;
             match (&step, living.lens) {
