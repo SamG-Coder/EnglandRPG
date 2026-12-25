@@ -417,23 +417,32 @@ impl Village {
             });
             Course::new(Arc::new(Way::through(points.collect())), 0., turns).holding(side > 0.)
         };
+        // The way round the end of the leaf. He goes on to where he takes hold
+        // of it again, unless he is in a hurry and leaves it open.
+        let [end, yard] = gate.end(leaf, shut);
+        let out = (end - gate.stance(leaf, shut, side)).reject_from(yard);
+        let out = out.normalize_or_zero();
+        let beside = |face: f32| end + yard * (0.5 * face) + out * 0.25;
+        let last = if hurries {
+            beside(-side)
+        } else {
+            gate.stance(leaf, shut, -side)
+        };
         let (starts, next) = match step {
             Step::Comes => (
                 gate.stance(leaf, shut, side),
                 (shut > AJAR).then(|| (Step::Opens, arc(side, shut, AJAR))),
             ),
             Step::Opens => {
-                let [end, yard] = gate.end(leaf, shut);
-                let out = (end - gate.stance(leaf, shut, side)).reject_from(yard);
-                let out = out.normalize_or_zero();
-                let beside = |face: f32| end + yard * (0.5 * face) + out * 0.25;
-                let points = vec![at, beside(side), end + out * 0.62, beside(-side)];
-                let points = [points, vec![gate.stance(leaf, shut, -side)]].concat();
+                let mut points = vec![at, beside(side), end + out * 0.62, beside(-side)];
+                if !hurries {
+                    points.push(last);
+                }
                 let way = Arc::new(Way::through(points));
                 (at, Some((Step::Rounds, Course::new(way, 0., goes))))
             }
             Step::Rounds => (
-                gate.stance(leaf, shut, -side),
+                last,
                 (!hurries).then(|| (Step::Shuts, arc(-side, shut, 1.))),
             ),
             Step::Shuts => (at, None),

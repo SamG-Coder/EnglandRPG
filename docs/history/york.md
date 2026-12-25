@@ -61,7 +61,7 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 - **E** The oldest inns of the city that are known by name stood in Coney Street: the Bull in 1459 and the George in 1455 (23). **Hold** any inn in Goodramgate in 1368. We have found none, so ours has no name.
 - **C** The house, its place in the row and all that stands in it. It is one storey high and open to the roof, so that the smoke of the hearth can go out.
 - **E** In London a pole with a sign or leaves before a tavern was called an ale-stake. An order of 1375 let it reach seven feet over the street and no farther (24). **R** The pole of this inn has a bush and reaches less than six feet. We have seen no such order for York.
-- **R** The hall has a hearth on the floor with a kerb of stones, trestle tables, benches and stools, and casks on a stand. Its roof and the heads of its walls are black with smoke. The chamber behind a wall of studs has three beds. Those with less money ate in the hall and shared a bed with other travellers, and the chambers of the George at Norton St Philip, of the late fourteenth century, were large enough for several beds (25). We have no list of the goods of a York hosteler.
+- **R** The hall has a hearth on the floor with a kerb of stones, and its roof and the heads of its walls are black with smoke. The chamber behind a wall of studs has three beds. [What stood in the rooms](rooms.md) says which things stand in both and why. Those with less money ate in the hall and shared a bed with other travellers, and the chambers of the George at Norton St Philip, of the late fourteenth century, were large enough for several beds (25). We have no list of the goods of a York hosteler.
 
 ## Churches
 
