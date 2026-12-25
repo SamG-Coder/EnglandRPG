@@ -96,6 +96,7 @@ impl Place {
                 // and carries its base id for half-float reflection keys.
                 let mut flags = objects[p.prototype].flags;
                 flags.y = 0x8000_0000 | (p.prototype as u32 + 1);
+                flags.w |= (p.look as u32) << 15;
                 objects.push(Transform {
                     current: p.matrix,
                     previous: p.matrix,
@@ -213,14 +214,18 @@ mod tests {
         let g = Gpu::new(None, true, &o.adapter)?;
         let scene = Scene::load(&o.path)?;
         let mut r = Renderer::new(&g, &scene, 320, 240, o.settings)?;
-        let picture = |r: &mut Renderer| -> Result<Vec<u8>> {
+        let picture = |r: &mut Renderer| -> Result<Vec<[f32; 4]>> {
             r.reset_history();
             for _ in 0..4 {
                 r.render(1, true, None)?;
             }
-            r.preview_bytes()
+            r.capture().map(|it| it.rgb)
         };
+        picture(&mut r)?;
         let first = picture(&mut r)?;
+        let apart = |a: &[[f32; 4]], b: &[[f32; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+        println!("{} apart by itself", apart(&picture(&mut r)?, &first));
+        assert!(picture(&mut r)? == first, "it never looks the same twice");
         let (hatch, slices) = slice::hatch();
         let place = std::thread::scope(|scope| -> Result<Place> {
             // It goes with this closure, so that nobody waits for a failed one.

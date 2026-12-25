@@ -394,7 +394,10 @@ impl Live {
             "eye": lens.eye.to_array(), "forward": lens.forward.to_array(), "fov": lens.fov,
             "head": { "rotation": head.rotation.to_array(), "offset": head.offset.to_array() },
         });
-        Ok(std::fs::write(dir.join(format!("{name}.json")), own.to_string())?)
+        Ok(std::fs::write(
+            dir.join(format!("{name}.json")),
+            own.to_string(),
+        )?)
     }
 
     /// What the open page has under this name.

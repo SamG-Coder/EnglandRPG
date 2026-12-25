@@ -204,7 +204,8 @@ impl Mouth {
         let jaw = near + (far - near) * ramp(0., reach, below.abs());
         // It ends where the bone does, below at the throat and behind at the
         // ears.
-        let jaw = jaw * (1. - ramp(-0.004, 0.024, below_jaw(p))) * (1. - 0.9 * ramp(-0.050, -0.015, p.y));
+        let jaw =
+            jaw * (1. - ramp(-0.004, 0.024, below_jaw(p))) * (1. - 0.9 * ramp(-0.050, -0.015, p.y));
         let away = Vec3::new(out.max(0.), p.y - line.x, p.z - line.y).length();
         let lip = 1. - ramp(0.25, 1., away / if lower { 0.020 } else { 0.016 });
         Share {
