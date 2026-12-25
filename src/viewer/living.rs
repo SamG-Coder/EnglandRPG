@@ -13,7 +13,7 @@ use crate::{
     legend, menu,
     motion::Pose,
     parish::{self, Fell, Kinds, Parish, Place},
-    people::Frame,
+    people::{Frame, Rigid},
     sound::{Strike, Swish},
 };
 use glam::Vec2;
@@ -418,6 +418,8 @@ pub(super) struct Living {
     /// A review's own lens, and where it was in the last picture.
     pub lens: Option<review::Lens>,
     stood: Option<scene::Camera>,
+    /// The head of the man before the lens of a review.
+    sitter: Option<Rigid>,
     /// Where the scene begins.
     start: Option<scene::Camera>,
     /// The roads that leave this place.
@@ -532,6 +534,7 @@ impl Living {
             review: vec![],
             lens: None,
             stood: None,
+            sitter: None,
             start: None,
             ways: road::Ways::default(),
         };
@@ -852,6 +855,7 @@ impl Living {
         if let Some(own) = self.lens {
             lens = own.camera(frames).context("nobody to look at")?;
             self.stood = Some(lens);
+            self.sitter = own.sitter(frames);
         }
         if self.dawned && self.passage.is_none() && !fights {
             self.parish.dawns();

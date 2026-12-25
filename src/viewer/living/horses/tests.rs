@@ -30,8 +30,15 @@ fn stage(who: &str, eye: Vec2, place: [Vec2; 2]) -> Stage {
     with_saddle(who, eye, place, false)
 }
 
-fn with_saddle(who: &str, eye: Vec2, [at, faces]: [Vec2; 2], saddled: bool) -> Stage {
+fn with_saddle(who: &str, eye: Vec2, place: [Vec2; 2], saddled: bool) -> Stage {
     let mut it = Stage::small(eye);
+    brings(&mut it, who, place, saddled);
+    it.draw(0.);
+    it
+}
+
+/// This horse has been left there.
+pub fn brings(it: &mut Stage, who: &str, [at, faces]: [Vec2; 2], saddled: bool) {
     let men = it.living.cast.len();
     let walk = it.bout.duel.walk(0);
     let horses = herd(&[who], &mut it.floor);
@@ -42,8 +49,6 @@ fn with_saddle(who: &str, eye: Vec2, [at, faces]: [Vec2; 2], saddled: bool) -> S
     };
     let own = Kept::of(who).unwrap();
     it.living.parish.leaves(own, [at, faces], None, saddled);
-    it.draw(0.);
-    it
 }
 
 fn horse(it: &Stage) -> &Horse {
