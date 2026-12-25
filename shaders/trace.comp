@@ -338,6 +338,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
     float firstRange=0.;
     vec3 directionAtEye=d;
     int choices=0;
+    float firstWeight=1.;
     for(uint level=0;level<frame.config.x;level++){
         Hit h;
         if(branch>0u && level==0u)h=firstHit;
@@ -712,6 +713,16 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         if(g.rate>0.)pdf=mix(pdf,returnDensity(g,ln,axisU,axisV,wi),g.rate);
         pdf=inPool?waterPdf(bentSun,wi,pdf,openings.rate):windowDensity(pos,ng,openings,wi,pdf);
         weight*=f/pdf;
+        float strongest=max(weight.r,max(weight.g,weight.b));
+        if(level==0u)firstWeight=strongest;
+        else if(level<3u && liveCamera && outdoors && nesting==0 && frame.climate.z<=0.) {
+            // Under open sky a crown of dark leaves passes hardly any light
+            // from its second leaf to the third, and those rays cost as much
+            // as the first ones. Few paths go on there, each for several.
+            float survival=clamp(4.*strongest/max(firstWeight,1.e-6),.15,1.);
+            if(rand()>=survival)break;
+            weight/=survival;
+        }
         if(level>=3){
             float survival=clamp(etaCompensation*max(weight.r,max(weight.g,weight.b)),.05,.95);
             if(rand()>=survival)break;
