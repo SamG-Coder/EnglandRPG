@@ -27,6 +27,9 @@ pub struct Cast {
     /// The yard with the horses, which stands in the living village only.
     #[serde(default)]
     pub yard: Option<PathBuf>,
+    /// What was put into the church and the houses of the living village.
+    #[serde(default)]
+    pub rooms: Option<PathBuf>,
 }
 
 impl Cast {
@@ -49,6 +52,7 @@ impl Cast {
             role.body = folder.join(&role.body);
         }
         it.yard = it.yard.map(|file| folder.join(file));
+        it.rooms = it.rooms.map(|file| folder.join(file));
         let mut names: Vec<_> = it.men.iter().map(|m| &m.who).collect();
         names.sort_unstable();
         names.dedup();
@@ -67,13 +71,19 @@ fn a_cast_begins_with_the_player_and_names_everybody_once() {
             .map(|who| serde_json::json!({ "who": who, "body": format!("{who}/resident.json") }))
             .collect();
         let bay = serde_json::json!({ "who": "bay", "body": "bay/horse.json" });
-        let text = serde_json::json!({ "version": 1, "men": men, "beasts": [bay] }).to_string();
+        let text = serde_json::json!({ "version": 1, "men": men, "beasts": [bay],
+                                       "rooms": "rooms.json" });
+        let text = text.to_string();
         fs::write(&file, text).unwrap();
         Cast::read(&file)
     };
     let cast = read(&["william", "nicholas", "alan"]).unwrap();
     assert_eq!(cast.men[2].body, folder.join("alan/resident.json"));
     assert_eq!(cast.beasts[0].body, folder.join("bay/horse.json"));
+    assert_eq!(
+        (cast.yard, cast.rooms),
+        (None, Some(folder.join("rooms.json")))
+    );
     for names in [
         &["william"][..],
         &["alan", "william"],
