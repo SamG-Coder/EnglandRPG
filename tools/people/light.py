@@ -207,9 +207,24 @@ def seen(surfaces, slots):
 
 
 def sleeves(v, t, stature):
-    """Mark the sleeves of a garment: what hangs together below the armpit, and
-    from there on up a share that changes little from corner to corner."""
-    cut = 1.10 + 0.674 * stature
+    """Mark the sleeves of a garment. Where an armhole sits low, one of them is
+    found only from further down."""
+    first = None
+    for low in (0.0, 0.02, 0.04, 0.06, 0.08, 0.10):
+        marked, sides = marked_below(v, t, 1.10 + 0.674 * stature - low)
+        if first is None:
+            first = marked
+        if sides == 0:
+            break
+        if sides == 2:
+            return marked
+    return first
+
+
+def marked_below(v, t, cut):
+    """The garment with its sleeves marked, and on how many sides it has one:
+    what hangs together below the armpit, and from there on up a share that
+    changes little from corner to corner."""
     places, weld = np.unique(np.round(v[:, :3], 5), axis=0, return_inverse=True)
     weld = weld.reshape(-1)
     w = weld[t]
@@ -229,6 +244,7 @@ def sleeves(v, t, stature):
     np.maximum.at(top, count, places[used, 2])
     share = (np.clip((abs(places[:, 0]) - 0.165) / 0.03, 0, 1)).astype("f4")
     arm = (abs(middle) > 0.15) & (top >= cut)
+    sides = int((arm & (middle > 0)).any()) + int((arm & (middle < 0)).any())
     # The facing of a cuff and the stitches are pieces of their own. They go
     # with whatever is nearest.
     large = np.flatnonzero((top >= cut)[count])
@@ -253,7 +269,7 @@ def sleeves(v, t, stature):
         share[loose] = (total / size)[loose]
     v = v.copy()
     v[:, SLEEVE] = share[weld]
-    return v
+    return v, sides
 
 
 def distance(points, others):
