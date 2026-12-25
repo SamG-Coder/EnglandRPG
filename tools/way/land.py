@@ -949,7 +949,7 @@ class Land:
         chart = FINER*(chart+self.unrolled(px, py))
         color = color*np.exp(rng.normal(0., .05, (len(px), 1)))
         a, b, c, d = back.reshape(4, -1)
-        meshes.add(np.stack([px, py, mix(z, pz)], 1), mix(n, normal), chart, mix(tone, color), 'ground',
+        meshes.add(np.stack([px, py, mix(z, pz)], 1), kit.unit(mix(n, normal)), chart, mix(tone, color), 'ground',
                    np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, d], 1)]), mix(rough, dull), mix(share, cover))
         keep = np.ones(cells.shape[1], bool)
         keep[ids] = False
