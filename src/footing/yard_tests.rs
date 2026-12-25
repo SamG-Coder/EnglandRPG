@@ -63,8 +63,10 @@ pub(crate) fn scene() -> Scene {
     let file = |key: &str, other: &str| env::var_os(key).map_or(other.into(), PathBuf::from);
     let village = file("ENGLANDRPG_SITE", "out/holding/village.json");
     let yard = file("ENGLANDRPG_YARD", "out/yard/yard.json");
+    let rooms = env::var_os("ENGLANDRPG_ROOMS").map(PathBuf::from);
+    let added: Vec<_> = [&yard].into_iter().chain(&rooms).map(|p| &**p).collect();
     let stable = crate::scene::Stable {
-        added: &[&yard],
+        added: &added,
         beasts: &[],
     };
     Scene::load_with_stable(&village, None, None, &[], &[], &[], stable).unwrap()

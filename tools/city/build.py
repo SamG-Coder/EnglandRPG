@@ -27,6 +27,7 @@ import market  # noqa: E402
 import people  # noqa: E402
 import plan  # noqa: E402
 import roof  # noqa: E402
+import shops  # noqa: E402
 import stone  # noqa: E402
 import street  # noqa: E402
 import weather  # noqa: E402
@@ -76,6 +77,8 @@ class City:
         kit.METRES.update({name: row['metres'] for name, row in table.items()})
         # how the copies look, and the roofs and fronts that stand already
         self.looks, self.tops, self.faces, self.gaps = {}, [], [], []
+        # where each open shop is and what is made there
+        self.trades = []
         self.village = Village()
         self.taken, self.footprints = [], []
         # what people come for: doors, shop boards, stalls and carts
@@ -175,8 +178,10 @@ class City:
             rows.append([*at, yaw+np.pi*it.turned, 1., *(turn@it.rise)])
             self.looks.setdefault(name, []).append(look.number())
 
-    def stand(self, h, origin, along, mesh):
+    def stand(self, h, origin, along, mesh, row=''):
         mesh.join(h.mesh.placed(origin, along))
+        for p in h.shops:
+            shops.fit(self, h, p, origin, along, mesh, row)
         self.roofed(h.tiles, origin, along, h.look, h.fine)
         self.lived_in(h, origin, along)
 
@@ -233,11 +238,11 @@ class City:
                     if k == first < last:
                         self.inn(a+d*s, d, wide[first:last].sum())
                     # The houses after it stay as they are.
-                    self.house(mesh, a+d*s, d, w, rng, ends, how, first <= k < last)
+                    self.house(mesh, a+d*s, d, w, rng, ends, how, name, first <= k < last)
                     s += w
             self.part(name, mesh)
 
-    def house(self, mesh, at, d, wide, rng, sides, how, gone=False):
+    def house(self, mesh, at, d, wide, rng, sides, how, row, gone=False):
         back = np.array([-d[1], d[0]])
         mid = at+d*.5*wide-back*.4
         z = float(self.ground.height(*mid))-.16
@@ -256,7 +261,7 @@ class City:
                         jetty=how.get('jetty', own.uniform(.36, .58)), ground=f.heights[0], upper=f.heights[1:],
                         brace=f.brace, every=f.every, fine=near, stone_foot=storeys == 2 and own.random() < .07,
                         louvre=own.random() < .3, sides=sides, parts=f.rows, posts=f.posts, look=self.look(here))
-        self.stand(h, (*at, z), d, mesh)
+        self.stand(h, (*at, z), d, mesh, row)
         c = at+d*.5*wide+back*.5*h.deep
         self.footprints.append((*c, d[0], d[1], .5*wide, .5*h.deep))
         self.fronts(h, at, d)
@@ -279,7 +284,7 @@ class City:
         self.roofed(h.tiles, o, d, h.look)
         self.part('Inn', mesh)
         self.smokes.append([*there(h.smoke), 1.])
-        self.fires.append([*there(h.fire), high+.095, .86])
+        self.fires.append([*there(h.fire), high+.095, .28])
         for name, base, p, yaw in h.lent:
             self.lend(name, base, [*there(p), high], turn+yaw)
         for s in h.seats:
@@ -351,7 +356,7 @@ class City:
             h = house.House(w, rng, 2, 57, 'white', .48, 2.35, 2.25, n, 'both', .66,
                             sides=(i == 0, i == len(legs)-1), parts=[low, high], look=look)
             z = float(self.ground.height(*(a+d*.5*w-back*.4)))-.12
-            self.stand(h, (*a, z), d, mesh)
+            self.stand(h, (*a, z), d, mesh, 'Lady Row')
             self.footprints.append((*(a+d*.5*w+back*.5*h.deep), d[0], d[1], .5*w, .5*h.deep))
             self.fronts(h, a, d)
         self.part('Lady Row', mesh)

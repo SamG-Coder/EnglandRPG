@@ -17,7 +17,8 @@ The first line needs numpy, a prepared village and about a minute. It writes `yo
 | --- | --- |
 | `plan.py` | lines of streets and fronts, the wall, where he begins, heights of the ground |
 | `ground.py` | the earth, its slope, and the barriers from everything that stands in the way |
-| `house.py` | timber houses with jetties, braces, shutters, shops, tiles |
+| `house.py` | timber houses with jetties, braces, shutters, tiles and the openings of the shops |
+| `shops.py`, `stock.py` | the room behind each open shop and its trade; the goods, the tools and the work in hand |
 | `roof.py`, `front.py` | the look, the strips and the ridge of a roof; the order of doors, shops and windows of a front |
 | `stone.py` | walls of blocks, arches, tracery, battlements |
 | `gate.py`, `church.py` | the bar with its barbican, the churches, the Minster |
@@ -26,7 +27,8 @@ The first line needs numpy, a prepared village and about a minute. It writes `yo
 | `furniture.py`, `wares.py` | the library: furniture, and the small things on it, over it and on the pegs |
 | `carve.py` | carved and painted figures, cut out of a distance field |
 | `mural.py`, `scenes.py` | paint on plaster as thin sheets with worn edges, and what the painters drew |
-| `annex.py`, `village_church.py` | rooms for the finished village, and what stands in St Martin's |
+| `annex.py`, `village_church.py`, `village_rooms.py` | rooms for the finished village: what stands in St Martin's, in a house and in the barn |
+| `tackle.py` | what a village owns: yoke, flail, distaff, beds of straw, bow and arrows |
 | `street.py`, `market.py` | cobbles, grit, straw, carts, casks, stalls and what lies on them |
 | `grain.py` | the maps that only York has: tooled limestone, brushed limewash, and earth without chalk |
 | `weather.py` | patina, rain streaks, moss, splashed mud and soot on stone |
@@ -94,6 +96,16 @@ The earth of the streets and fields is the village's own ground with its grass, 
 The stones of a wall are cut one by one with worn edges. Every string course, corbel and coping registers itself as a ledge, and `weather.age` draws the streaks below it, the mud at the foot and the green above that in the place where the stone stands. A different age is one number.
 
 Timber is squared by `kit.beams` with `hewn` and `checks`: the edges wander, the faces are cut in facets and drying cracks run along them. `kit.panels` lays plaster by hand, with waves over the whole wall and cracks beside the timbers. `weather.soil` does for wood and plaster what `age` does for stone. `street.drift` is a length of earth, grit and straw, eight of them, and lies along every wall that stands in a street. What stands on trestles gets a `skirt` of earth round its foot.
+
+## The shops
+
+Each open shop gets the room of one of eleven trades ([shops.py](../../tools/city/shops.py)). `choose` draws the trade: never that of a shop within 16 m, seldom that of one within 36 m, and likelier where the history of a street says so. [The shops of York](../history/rooms.md#the-shops-of-york) says what that rests on.
+
+The limed walls, the posts and the beams belong to the row. All else is a copy of a piece from [stock.py](../../tools/city/stock.py), which has one to eight shapes of each kind, so 154 shops cost about as many corners as the goods on their counters did before. Each trade is a function that says what belongs on the counter, on the back wall, on the bench and on the floor. How much of it is there and where is drawn for each shop: the bench stands at the front, along a wall or free, the units on the wall change places, cloth and shoes stand in rows of a kind, loaves, pots, bowls and joints (`MIXED`) stand mixed in all their sizes, and here and there one has been sold.
+
+A shop has no light but what falls in at its opening. So the room is shallow, its walls and its ceiling with the beams are limed white (`LIME`), and the board of the counter is scrubbed pale (`SCRUBBED` in `house.py`) and throws light up into it.
+
+To add a trade, write a function that takes a `Shop`, and name it in `TRADES` and `USUAL`. To add goods, write a maker in `stock.py` and a line in `STOCK` with half its width and depth.
 
 ## Smoke, lit rooms and lanterns
 

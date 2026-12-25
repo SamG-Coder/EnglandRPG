@@ -92,7 +92,7 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 - **R** So there are boards with poultry eggs, cheese, bread, roots and herbs, cloth, candles and meat. Fruit, ale, baskets and pots are not named for this market in what we have read. They stand for what a town of this size sold somewhere.
 - **E** Fish had its own markets: sea fish on Foss Bridge and river fish at Ouse Bridge (9). So no fish is sold here.
 - **E** Pots of these years in York are Humber ware, orange to brown with a green or brown glaze on the shoulder, and still some of the lighter Brandsby ware (20, 21). The jugs and cooking pots on boards and counters follow them. **R** their exact shapes.
-- **C** What each shop in the street has on its board.
+- **C** Which trade each shop in the street has. [The shops of York](rooms.md#the-shops-of-york) says what stands in them and why.
 - **R** The square is 42 by 45 m with today's corners. No old measure of it is known to us.
 - **C** The cross before that of 1421: three steps, a shaft and a small head. The stalls, and where they stand.
 
