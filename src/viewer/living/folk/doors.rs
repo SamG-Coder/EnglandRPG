@@ -68,7 +68,7 @@ impl Village {
     /// to the board from inside and goes back the same way, while nobody sees
     /// that place. If he goes anywhere else he comes out of a door first. Says
     /// whether he has done one of these or waits for it.
-    pub(super) fn from_inside(
+    pub(super) fn comes_from_inside(
         &mut self,
         i: usize,
         round: usize,

@@ -420,6 +420,7 @@ def check(book, seats=()):
 
 
 def write(city):
+    """Write the file, and give back where somebody sells in a house."""
     book = Book(Floor(city.boxes))
     lanes(book)
     market(book, city)
@@ -433,3 +434,4 @@ def write(city):
     for key, rows in (('lanes', book.lanes), ('houses', book.houses), ('places', book.places)):
         text += [f'  "{key}": [', ',\n'.join('    '+json.dumps(q) for q in rows), '  ]'+(',' if key != 'places' else '')]
     FILE.write_text('\n'.join(text+['}', '']), encoding='utf-8', newline='\n')
+    return [p['at'] for p in book.places if 'sells' in p]

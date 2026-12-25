@@ -60,6 +60,24 @@ def rectangle(at, along, half):
     return [tuple(c+a*s*half[0]+b*t*half[1]) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
 
 
+def opened(boxes, spots, half=.25):
+    """The same solid boxes with a free square round each of these spots. The
+    houses are solid, but whoever sells in one needs room for his feet."""
+    boxes = np.asarray(boxes, float)
+    for spot in np.asarray(spots, float).reshape(-1, 2):
+        lo, hi = spot-half, spot+half
+        cut = ((boxes[:, :2] < hi) & (boxes[:, 2:] > lo)).all(1)
+        parts = []
+        for x0, y0, x1, y1 in boxes[cut]:
+            a, b = max(x0, lo[0]), min(x1, hi[0])
+            parts += [(x0, y0, a, y1), (b, y0, x1, y1), (a, y0, b, min(y1, lo[1])), (a, max(y0, hi[1]), b, y1)]
+        parts = np.array(parts, float).reshape(-1, 4)
+        # Three decimals are written, so no sliver may round to nothing.
+        parts = parts[(parts[:, 2:]-parts[:, :2] > .002).all(1)]
+        boxes = np.concatenate([boxes[~cut], parts])
+    return boxes
+
+
 class Ground:
     def __init__(self, rng):
         self.rng = rng

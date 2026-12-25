@@ -89,8 +89,6 @@ fn walks_everywhere(floor: &Footing, rounds: &Rounds) {
         }
     }
     let walls: Vec<String> = (own.iter())
-        // To the feet a house is solid, also behind the board of a shop.
-        .filter(|[_, place]| rounds.places[*place].sells.is_none())
         .filter(|[who, place]| !floor.clear(rounds.spot(*who, *place)[0]))
         .map(|[who, place]| {
             format!(

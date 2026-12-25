@@ -254,9 +254,22 @@ pub(super) struct Market {
     pub terms: Terms,
 }
 
+/// Those who sell in the shops and at the stalls of York.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct City {
+    #[serde(rename = "about")]
+    _about: String,
+    houses: Vec<House>,
+}
+
 pub(super) static MARKET: LazyLock<Market> = LazyLock::new(|| {
     let text = include_str!("../../assets/life/stock.json");
-    serde_json::from_str(text).expect("assets/life/stock.json")
+    let mut all: Market = serde_json::from_str(text).expect("assets/life/stock.json");
+    let text = include_str!("../../assets/life/york-stock.json");
+    let york: City = serde_json::from_str(text).expect("assets/life/york-stock.json");
+    all.houses.extend(york.houses);
+    all
 });
 
 /// Where the chest stands in which he keeps his things.
@@ -893,7 +906,7 @@ impl Parish {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parish::{Act, DOUGH, Job, REAPERS, Slot, words};
+    use crate::parish::{Act, DOUGH, Job, PEOPLE, REAPERS, Slot, words};
     use std::collections::BTreeMap;
 
     fn parish(day: i64, hour: f64) -> (Parish, Kinds) {
@@ -941,7 +954,6 @@ mod tests {
     #[test]
     fn everybody_in_the_stock_exists_and_deals_in_what_there_is() {
         let kinds = Kinds::read().unwrap();
-        let people = include_str!("../../assets/story/residents.json");
         let sellers = traders().map(House::seller);
         // Whoever stands there trades for one house.
         let sellers = sellers.collect::<std::collections::BTreeSet<_>>();
@@ -960,7 +972,7 @@ mod tests {
         let story: Story = serde_json::from_str(super::super::WORK).unwrap();
         for house in &MARKET.houses {
             for who in [&house.who, house.seller()] {
-                assert!(people.contains(&format!("\"id\": \"{who}\"")));
+                assert!(PEOPLE.contains_key(who), "{who}");
             }
             if let Some(it) = &house.trusts {
                 assert!(it.up_to > 0 && it.why.ends_with('.'));
@@ -968,7 +980,7 @@ mod tests {
             for ware in house.has.iter().chain(&house.keeps) {
                 assert!(kinds.get(&ware.kind).is_some() && (0.0..=1.).contains(&ware.worn));
                 if let Some(id) = &ware.whose {
-                    assert!(people.contains(&format!("\"id\": \"{id}\"")));
+                    assert!(PEOPLE.contains_key(id), "{id}");
                 }
                 // The day is the one in the story.
                 let told = story.swords.iter().find(|it| it.id == ware.kind);

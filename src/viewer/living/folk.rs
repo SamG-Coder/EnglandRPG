@@ -159,9 +159,13 @@ struct Village {
 #[derive(Default)]
 pub(super) struct Folk(Option<Village>);
 
+/// So many rings of eight points round a place are tried. On some doorsteps
+/// of a city five people belong at night.
+const RINGS: usize = 8;
+
 /// Where somebody can stand near this point without touching anybody.
 fn room(floor: &Footing, at: Vec2, taken: &[Vec2]) -> Option<Vec2> {
-    let ring = (0..24).map(|i| {
+    let ring = (0..RINGS * 8).map(|i| {
         let way = Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4);
         at + way * (0.6 + 0.4 * (i / 8) as f32)
     });
@@ -611,7 +615,7 @@ impl Village {
         if !matches!(man.goes, Goes::Soon) || man.wait > 0. || man.called.is_some() {
             return Ok(());
         }
-        if self.from_inside(i, round, now, frames)? {
+        if self.comes_from_inside(i, round, now, frames)? {
             return Ok(());
         }
         let man = &mut self.all[i];
