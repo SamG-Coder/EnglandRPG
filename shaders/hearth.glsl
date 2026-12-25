@@ -15,6 +15,14 @@ vec3 hornShine(float up,float turn,float clock) {
 // a rushlight from dusk until they go to bed, each house at its own hour, and
 // in some of them again before dawn. A lantern outside hangs all night.
 vec3 lamplight(vec3 pos,uint kind,uint object) {
+    // The open front of a shop lets in less light than the eye makes of it, for
+    // the picture stays set for the street. What hangs unseen over the opening
+    // shines like a part of the sky, with its weather and its hour. C
+    if(kind==6u) {
+        vec3 sky=vec3(0.);
+        for(int i=0;i<3;i++)sky+=daylight(vec3(.6*cos(2.1*float(i)),.6*sin(2.1*float(i)),.8));
+        return sky/3.*vec3(1.,.95,.86)*.55;
+    }
     if(!byHour())return vec3(0.);
     vec3 at=objects[object].current[3].xyz;
     mat3 turn=mat3(objects[object].current);

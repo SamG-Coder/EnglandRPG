@@ -6,7 +6,6 @@ import numpy as np
 
 import front as fronts
 import kit
-import market
 import roof
 import stone
 import weather
@@ -294,8 +293,8 @@ class Face:
         for s in (l+.05, r-.05):
             kit.rods(h.mesh, [self.at(s, lo+.35, -.02)], [self.at(s, hi, .03)+rise*drop*.92], .013,
                      OAK, 'timber')
-        self.room(l, r, lo, hi)
-        market.counter(h.mesh, lambda x, d: self.at(x, lo-.004, .03)+tilt*d, self.u, l+.06, r-.06, drop-.03, rng)
+        # its room and its goods come with the trade, see shops.py
+        h.shops.append(dict(a=a, b=b, lo=lo, hi=hi, drop=drop))
 
     def shelf(self, l, r, z, way, cut, thick, tone):
         """Boards side by side along the front, on a slope that goes outwards."""
@@ -331,7 +330,7 @@ class House:
         self.posts = np.linspace(.11, wide-.11, bays+1) if posts is None else np.asarray(posts, float)
         self.look = look
         self.high = [ground]+[upper-.08*i for i in range(storeys-1)] if np.isscalar(upper) else [ground, *upper]
-        self.sides, self.boards, self.doors = sides, [], []
+        self.sides, self.boards, self.doors, self.shops = sides, [], [], []
         self.plinth()
         z = .22
         for i, high in enumerate(self.high):
@@ -551,6 +550,7 @@ class House:
             self.smoke = (x, y, z+steep*(z-self.low)-np.interp(x, knots, drop))
 
     def lean(self, dx, dy):
+        self.tilt = dx, dy
         v, _ = self.mesh.arrays()
         z = np.maximum(v[:, 2]-.2, 0.)
         v[:, 0] += dx*z

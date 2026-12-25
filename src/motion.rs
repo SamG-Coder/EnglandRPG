@@ -50,6 +50,8 @@ pub enum Thermal {
     /// the horn of a lantern that hangs outside.
     Room = 4,
     Horn = 5,
+    /// Lets in daylight, as much as the sky has at this hour.
+    Daylit = 6,
 }
 
 #[derive(Debug)]

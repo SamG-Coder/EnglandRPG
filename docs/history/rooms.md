@@ -97,6 +97,23 @@ We looked at photographs of surviving walls on their pages, by eye and without k
 - **R** A board on trestles, three blocks sawn from a trunk and a plank for a bench. Bread, cheese, a jug, a basket of food on a cord out of the reach of rats. **C** Nine men's morris scratched into the board, and knots in a cord by the door for each cart that came in.
 - **R** There is no fire and no open flame near the sheaves, only a lantern of horn by the door, which burns from dusk to dawn.
 
+## The shops of York
+
+- **E** Of the men who became freemen of York from 1350 to 1399, 1,190 worked in textiles, 650 in leather, 481 with food and 443 in metal (16). Tailors were 374 of them (17).
+- **E** Few crafts kept to one street. Lorimers and spurriers sat in Ousegate and Castlegate, girdlers in Girdlergate, butchers mostly round the Shambles and the Thursday Market, cutlers in the parish of St Michael le Belfrey and in Bootham, saddlers, cordwainers and skinners beside the Ouse (16).
+- **R** Eleven trades have open shops in the game: butcher, baker, cordwainer, draper, tailor, lorimer, girdler, chandler, potter, turner, cutler. Girdlers are likelier in Girdlergate, butchers in the market and cutlers in Petergate. **C** Which house has which trade, and how many shops each trade has. No two shops of a trade lie within 16 m of each other.
+- **E** The front of a shop had a pair of boards, of which the lower one came down as a counter, often under a small roof (18, 19). **E** The room behind was partly workshop and partly store, and later lists of goods name shelves, counters and weights in it (18).
+- **R** So each shop in the game has a counter with goods, a shelf or a rail with more of them, the tools of its trade and a bench on which something is half done. The room is about 2 m deep with limed walls. **Hold** We know of no list of a York shop from these years, and no such room is left.
+- **E** The spurriers of London were forbidden in 1345 to work after curfew, and on Sundays and feasts they might not hang out their spurs (20). **R** So there is no candle in a shop by day, and the bench stands where the light falls, at the front, along a wall or free in the room.
+- **E** A shoemaker used lasts of wood, awls, a round knife and a strap over the knee, and thread with a hog's bristle for a needle (21). **R** They lie on the bench of the cordwainer. His shoes are sewn inside out with one thin sole and have no heel.
+- **R** The butcher hangs sides and legs from a rail and salts some in a tub. The baker has loaves in two kinds, a trough with dough under a cloth, flour, a peel and scales. He bakes elsewhere, for there is no oven. The draper sells by the ell, the tailor has a gown on the bench with one sleeve still off, the lorimer bits, stirrups and spurs, the chandler candles hung on rods between two dips, the turner a pole lathe with a bowl on it, the cutler a grindstone and blades without hafts. All of that is from memory of the crafts and not from a source of 1368.
+- **C** The light. By day the picture stays set for the street, and a real shop would be nearly black in it. A sheet that nobody sees hangs over the opening and shines like a part of the sky at that hour. It stands for what the eye does by itself when it looks into a dark room.
+- **Hold** Nobody stands behind the counters yet.
+
+## A fire by day
+
+- **E** Photographs of two halls at the Weald and Downland museum by daylight: Bayleaf, where grey light from two tall windows falls on the floor and the wall behind the hearth, and Winkhurst with its fire lit, where only what lies beside the flames is orange and the wall behind them stays grey (22, 23). **R** The fire in the hall of the inn has half the strength that it had, so that the day is brighter than it until dusk.
+
 ## Sources
 
 1. *Calendar of the Plea and Memoranda Rolls of the City of London*, Roll A 33, membranes 2b to 3, goods of Richard Toky, 26 October 1391. <https://www.british-history.ac.uk/node/29806>
@@ -114,3 +131,11 @@ We looked at photographs of surviving walls on their pages, by eye and without k
 13. Barley Hall, York. <https://www.barleyhall.co.uk/about/>
 14. C. Briggs, "Manorial court roll inventories as evidence for English peasant consumption and living standards, c.1270 to c.1420". A summary of it, not the article. <https://www.medievalists.net/2011/02/manorial-court-roll-inventories-as-evidence-for-english-peasant-consumption-and-living-standards-c-1270-c-1420/>
 15. "Living Standards and Material Culture in English Rural Households 1300 to 1600", *Internet Archaeology* 56. <https://intarch.ac.uk/journal/issue56/14/full-text.html>
+16. *A History of the County of York: the City of York* (Victoria County History, 1961), pages 84 to 91. <https://www.british-history.ac.uk/node/29439>
+17. The same, pages 114 to 116. <https://www.british-history.ac.uk/vch/yorks/city-of-york/pp114-116>
+18. VCH Explore, "Shops and workshops". <https://ihr-archive.github.io/vch-explore/themes/trade-and-commerce/shops-and-workshops-page=2.html>
+19. "Shops", Building History. <https://www.buildinghistory.org/buildings/shops.shtml>
+20. H. T. Riley, *Memorials of London and London Life* (1868), articles of the spurriers, 1345, pages 226 to 228. <https://www.british-history.ac.uk/no-series/memorials-london-life/pp220-230>
+21. I. M. Carlson, *Footwear of the Middle Ages*, the tools of the shoemaker. <https://sorgm.github.io/carlson1999-archive/shoe/APP1.HTM>
+22. Weald and Downland Living Museum, Bayleaf. <https://www.wealddown.co.uk/buildings/bayleaf-farmstead-chiddingstone/>
+23. The same, Winkhurst. <https://www.wealddown.co.uk/buildings/winkhurst-tudor-kitchen/>
