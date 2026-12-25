@@ -245,8 +245,7 @@ impl Arm {
         end: Base,
         goal: Angles,
         strength: Angles,
-        held: Option<&Make>,
-        second: Option<Second>,
+        held: Option<(&Make, Option<Second>)>,
         h: f32,
     ) -> JointLoad {
         let base = self.mount(command);
@@ -284,7 +283,7 @@ impl Arm {
         self.desired = goal;
         let mut request = m.effort(desired_acc);
         let mut given = Vec3::ZERO;
-        if let Some(make) = held {
+        if let Some((make, second)) = held {
             let load = inertia::expected_load(make, &links, acc, spin, desired_acc);
             for (i, request) in request.iter_mut().enumerate() {
                 *request += load.at(&links, i);

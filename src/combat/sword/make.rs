@@ -59,6 +59,10 @@ impl Default for &'static Make {
 /// How many times as hard as one hand both of them turn a sword. Both arms
 /// of this body found that.
 const HANDS: f32 = 2.3;
+/// How much longer he takes to wind up with both for a full swing. Drawn back
+/// any faster, a long blade falls behind his hands at the end of the way and
+/// folds the first wrist as far as it goes.
+pub const BOTH: f32 = 1.7;
 
 impl Make {
     /// Every sword there is. The scene holds as many of them as it was given,

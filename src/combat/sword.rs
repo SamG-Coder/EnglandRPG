@@ -2,7 +2,7 @@
 //! Momentum is integrated in world space. Only opposed hand contacts,
 //! impacts and gravity can change it. Distances are metres, time seconds.
 mod grip;
-mod make;
+pub(super) mod make;
 mod support;
 #[cfg(test)]
 mod tests;
@@ -534,9 +534,7 @@ fn raise(
 ) -> (JointLoad, Base) {
     let next = base.interpolate(d.target.base, t);
     let goal = along(angles, d.target.angle, t);
-    let second = d.helps();
-    let load = d
-        .arm
-        .begin(d.target, next, goal, d.strength, held, second, h);
+    let held = held.map(|make| (make, d.helps()));
+    let load = d.arm.begin(d.target, next, goal, d.strength, held, h);
     (load, next)
 }

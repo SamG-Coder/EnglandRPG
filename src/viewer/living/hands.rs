@@ -249,6 +249,7 @@ mod tests {
         assert_eq!(press(&mut living), (false, None));
         living.parish.man.sword = Some(Thing::new("long"));
         assert_eq!(press(&mut living), (true, None));
+        assert_eq!(press(&mut living), (false, None));
         living.parish.man.sword = None;
         assert_eq!(press(&mut living), (false, Some("You have no sword")));
     }

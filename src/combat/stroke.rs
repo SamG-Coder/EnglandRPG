@@ -6,7 +6,7 @@
 mod form;
 mod holds;
 
-use super::Make;
+use super::{Make, sword::make::BOTH};
 use crate::people::Guard;
 pub(super) use form::FARTHER;
 use form::{Form, Glide, Line, Motion, about, form, meets, mix, room, settle, toward, way, wound};
@@ -849,7 +849,7 @@ impl Stroke {
                 far = far.max(share(self.held, HELD));
             }
             let goal = far.clamp(0., room(self.present(make)));
-            let able = self.slow.recip();
+            let able = (self.slow * if self.both { BOTH } else { 1. }).recip();
             let most = WINDING * able;
             let want = (ENDS * (goal - self.wind)).clamp(-most, most);
             let gain = GAINS * able * dt;

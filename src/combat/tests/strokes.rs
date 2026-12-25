@@ -1,6 +1,7 @@
 //! One man strikes at the air from every guard and all round, as quickly as
 //! anyone can ask for it. Another man would stand a metre away.
 use super::*;
+use crate::combat::sword::make::BOTH;
 use crate::people::{Grasp, LeftArm, joint};
 
 #[derive(Debug)]
@@ -443,7 +444,10 @@ fn stand(duel: &mut Duel, floor: &Footing, gait: &mut Locomotion, guard: usize, 
 /// low beside him. Across his own chest to the left there is less room.
 fn wound_up(stage: fn() -> (Duel, Footing), make: &'static Make, turns: usize) {
     let angle = |d: usize| d as f32 * std::f32::consts::TAU / turns as f32;
-    // Let go too early, in time and too late, and once from an open guard.
+    let both = make.left.is_some();
+    // Let go too early, in time and too late, and once from an open guard. It
+    // takes longer to bring back with both hands.
+    let longer = |wait: usize| (wait as f32 * if both { BOTH } else { 1. }).ceil() as usize;
     const WAITS: [(usize, usize); 7] = [
         (8, 74),
         (8, 18),
@@ -464,7 +468,8 @@ fn wound_up(stage: fn() -> (Duel, Footing), make: &'static Make, turns: usize) {
                             let to = Vec2::from_angle(angle(d));
                             let mut shoot =
                                 |guard, pull| strike(&mut duel, &floor, guard, to, pull, 0.);
-                            let full = WAITS.map(|(guard, wait)| shoot(guard, (FULL, wait)));
+                            let full =
+                                WAITS.map(|(guard, wait)| shoot(guard, (FULL, longer(wait))));
                             let quick = shoot(8, (QUICK, 34)).hit.map_or(0., |h| h.joules);
                             rows.push((man, d, full, quick));
                         }
@@ -537,6 +542,15 @@ fn wound_up(stage: fn() -> (Duel, Footing), make: &'static Make, turns: usize) {
             };
             let bent = if rises || heavy { 31. } else { 26. };
             let edge = if heavy { 0.72 } else { 0.8 };
+            // The left arm does not reach round to where the right one would
+            // take the sword alone. So the blade stays beside him before a cut
+            // from his left or from below.
+            let (more, back, bent, edge) = match (both, rises, narrow) {
+                (false, ..) => (more, back, bent, edge),
+                (_, true, _) => (1.4, 50., 35., 0.65),
+                (_, _, true) => (1.3, 55., 35., 0.65),
+                _ => (1.9, 95., 35., 0.65),
+            };
             all[0] += quick;
             all[1] += hit.joules;
             sides[usize::from(side > 0.8)].push(hit.joules);
@@ -565,7 +579,18 @@ fn wound_up(stage: fn() -> (Duel, Footing), make: &'static Make, turns: usize) {
 #[ignore = "the two fitted residents, each with his own arm and body"]
 fn fitted_full_swings_use_the_whole_body() {
     wound_up(fitted, Default::default(), 32);
+}
+
+#[test]
+#[ignore = "the same with the heavy sword"]
+fn fitted_full_swings_use_the_whole_body_with_the_heavy_sword() {
     wound_up(fitted, heavy(), 16);
+}
+
+#[test]
+#[ignore = "the same with both hands"]
+fn fitted_full_swings_use_the_whole_body_with_both_hands() {
+    wound_up(fitted, Make::of("long").unwrap(), 16);
 }
 
 /// Nobody holds a sword for long on a folded wrist. He also finds the same
