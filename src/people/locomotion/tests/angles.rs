@@ -135,6 +135,32 @@ fn a_woman_takes_quicker_steps_and_tips_her_hips_further() {
     assert!((1.2..1.4).contains(&share), "{tips} and {further} degrees");
 }
 
+/// The oldest woman of York is 1.54 m tall.
+#[test]
+fn a_very_short_woman_walks_with_her_soles_on_the_ground() {
+    let mut rig = stiff();
+    rig.stature = -0.192;
+    rig.inset = [0.036, 0.030];
+    rig.validate().unwrap();
+    for speed in [0.8, 1.2, 1.6] {
+        let (all, takes) = stride(&rig, speed);
+        assert!((0.7..1.5).contains(&takes), "{takes} s at {speed} m/s");
+        for m in &all {
+            let [lower, upper] = [m.clear[0].min(m.clear[1]), m.clear[0].max(m.clear[1])];
+            assert!((-0.012..0.012).contains(&lower), "{lower} m at {speed} m/s");
+            assert!(upper < 0.12, "{upper} m at {speed} m/s");
+            for knee in m.knee {
+                assert!(
+                    (-3.0..80.0).contains(&knee),
+                    "{knee} degrees at {speed} m/s"
+                );
+            }
+        }
+    }
+    rig.stature = -0.25;
+    assert!(rig.validate().is_err());
+}
+
 #[test]
 #[ignore = "prints the strides for a drawing"]
 fn prints_his_strides() {

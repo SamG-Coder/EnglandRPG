@@ -14,7 +14,7 @@ Z up. Levels are those of the generator's man of middle height.
 
 import argparse
 import struct
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -70,12 +70,28 @@ class Woman:
     # Places of the face on her left side and the way that each of them goes.
     # Without a depth it is the foremost skin there.
     face: tuple
+    # Half the breadth of the face at levels from the temple down to the chin,
+    # 10, 30, 60, 80 and 95 mm in front of the ear: bone with what lies on it.
+    outline: tuple
     # Change of melanin, blood and shade in the skin.
     skin: tuple
     # Linear colour of the hair.
     hair: tuple
     # How much of a man's weather is missing from her skin.
     clear: float
+    # Years that show in folds and marks, and how much of the man's own lines
+    # is smoothed away.
+    age: int = 26
+    calm: float = 1.0
+    # How far brow, nose, mouth and chin come from the depth they have on the
+    # man to the softer one of Ellen, before `face` makes them her own.
+    soft: float = 0.0
+    # How much is left of freckles, moles and red blotches.
+    marks: float = 0.5
+    # One of the two fair skins of complexion.py.
+    tone: str = "pale"
+    # Linear colour of the iris in its map, or that of the man.
+    iris: tuple = ()
 
 
 ELLEN = Woman(
@@ -107,7 +123,7 @@ ELLEN = Woman(
     bust=(80.0, 1246.0, 43.0, 66.0, 100.0, 56.0),
     head=(0.915, 0.945, 0.945, 0.965),
     eyes=0.93,
-    lid=0.5,
+    lid=0.1,
     neck=(27.0, 0.20, 0.13),
     face=(
         # Forehead upright and round, the ridge of the brow gone.
@@ -120,54 +136,53 @@ ELLEN = Woman(
         ((30, 0, 1688), (0, -9, 0)),
         ((52, 0, 1680), (0, -5, 0)),
         ((50, 0, 1655), (0, -3, 0)),
-        # The brows rise a little to the outside. The other way round she
-        # would look worried.
-        ((14, 0, 1623), (0, 0.6, -2.8)),
-        ((30, 0, 1625), (0, 1.2, -3.4)),
-        ((45, 0, 1624), (-1, 1.2, -0.9)),
-        ((59, 0, 1615), (-1, 0.5, 4.0)),
+        # Brows in a low arch that falls a little to the outside.
+        ((14, 0, 1623), (0, 0.6, -3.6)),
+        ((30, 0, 1625), (0, 0.4, -3.9)),
+        ((45, 0, 1624), (-1, 0.8, -2.6)),
+        ((59, 0, 1615), (-1, 0.5, -0.2)),
         # Room between lid and brow. The eyes themselves stay.
-        ((33, 0, 1617), (0, 3.4, -0.5)),
-        ((47, 0, 1614), (0, 2.0, 0.5)),
+        ((33, 0, 1613), (0, 3.6, -0.5)),
+        ((47, 0, 1611), (0, 2.0, 0.5)),
         ((33, 0, 1586), (0, -0.6, 0)),
         ((33, 0, 1581), (0, -2.6, 0)),
         ((46, 0, 1585), (0, -1.8, 0)),
         ((33, 0, 1574), (0, -1.2, 0)),
         ((13, 0, 1601), (0, 0, 0)),
         ((14, 0, 1612), (0, -1.4, -0.8)),
-        ((56, 0, 1601), (0, 0, 0.5)),
-        # A short, narrow nose.
+        ((56, 0, 1601), (0, -2.0, 0.5)),
+        # A narrow nose with a clear bridge.
         ((0, 0, 1608), (0, 0.5, 0)),
-        ((0, 0, 1588), (0, 3.2, 0)),
-        ((10, 0, 1585), (-2, 1.5, 0)),
-        ((0, 0, 1567), (0, 6, 4.5)),
-        ((17, 0, 1561), (-3.5, 1, 2)),
-        ((0, 0, 1556), (0, 1.5, 3)),
+        ((0, 0, 1588), (0, 2.4, 0)),
+        ((10, 0, 1585), (-2, 1.8, 0)),
+        ((0, 0, 1567), (0, 4.6, 2.2)),
+        ((17, 0, 1561), (-1.8, 1, 0.8)),
+        ((7, 0, 1567), (-0.4, 3.2, 1.6)),
+        ((0, 0, 1556), (0, 0.8, 1.0)),
         ((26, 0, 1558), (-1.5, -1, 0)),
         # Fuller lips, the corners at ease.
-        ((0, 0, 1543), (0, 2.0, -0.6)),
-        ((14, 0, 1541), (0, 1.2, -0.4)),
-        ((0, 0, 1532), (0, 1.5, 0)),
-        ((0, 0, 1521), (0, 1.2, 1.2)),
-        ((14, 0, 1521), (0, 0.8, 0.8)),
-        ((28, 0, 1532), (-0.5, -2.2, 2.4)),
-        ((36, 0, 1533), (-0.5, -2.2, 0.8)),
-        # A narrow chin and jaw.
-        ((0, 0, 1511), (0, 0, 0.5)),
-        ((0, 0, 1502), (0, -3, 2)),
-        ((0, -105, 1491), (0, -1, 3)),
-        ((22, 0, 1500), (-5, 0, 2)),
-        ((42, -75, 1505), (-6, 0, 4)),
-        ((55, -35, 1518), (-8, 0, 4)),
-        ((60, -40, 1545), (-5, 0, 0)),
-        # Cheeks with fat over the bone.
-        ((42, 0, 1555), (-2, 0, 0)),
-        ((47, 0, 1579), (0, -3.0, 0)),
-        ((64, -55, 1580), (-1, 0, 0)),
+        ((0, 0, 1543), (0, 0.6, 0.8)),
+        ((12, 0, 1541), (-0.8, 0.4, 0.8)),
+        ((0, 0, 1532), (0, 0.6, 0)),
+        ((0, 0, 1521), (0, -0.4, -0.4)),
+        ((12, 0, 1521), (-0.8, -0.4, -0.4)),
+        ((28, 0, 1532), (-3.4, -0.4, 2.5)),
+        ((36, 0, 1533), (-3.0, 0.6, 1.5)),
+        # No swelling over the corners, where a man has his moustache.
+        ((20, 0, 1547), (0, 1.8, 0)),
+        ((27, 0, 1545), (0, 1.4, 0)),
+        ((24, 0, 1539), (0, 1.0, 0)),
+        ((21, 0, 1527), (0, -1.4, 0)),
+        # A small round chin.
+        ((0, 0, 1511), (0, 0.6, 0)),
+        ((0, 0, 1502), (0, -6.5, 1.0)),
+        ((0, -105, 1491), (0, -5, 0)),
         # Ears closer to the head, and what does not change.
         ((90, 0, 1605), (-7, 0, 0)),
         ((84, 5, 1572), (-5, 0, 0)),
         ((78, 0, 1650), (0, 0, 0)),
+        ((76, 0, 1670), (0, 0, 0)),
+        ((62, 0, 1690), (0, 0, 0)),
         ((80, 40, 1630), (0, 0, 0)),
         ((0, 95, 1625), (0, 0, 0)),
         ((0, 65, 1560), (0, 0, 0)),
@@ -176,11 +191,208 @@ ELLEN = Woman(
         ((55, 0, 1700), (0, 0, 0)),
         ((55, 10, 1500), (0, 0, 0)),
     ),
-    skin=(-0.16, -0.05, -0.05),
-    hair=(0.330, 0.170, 0.066),
+    # Widest at the cheekbones. From there an even line runs in to the corner of
+    # the jaw and on to a small round chin, as in jaw.py.
+    outline=(
+        (1690, (None, 50.0, 35.0, None, None)),
+        (1670, (None, 62.0, 55.0, 43.5, None)),
+        (1650, (None, 66.5, 61.5, 55.0, 47.5)),
+        (1630, (71.0, 68.0, 63.5, 57.0, 49.5)),
+        (1610, (None, 68.0, 64.5, 58.0, 50.0)),
+        (1590, (None, 68.0, 65.0, 59.0, 50.0)),
+        (1580, (None, 67.0, 64.0, 58.5, 49.5)),
+        (1570, (None, 65.5, 62.0, 56.5, 47.0)),
+        (1560, (None, 63.5, 59.5, 53.5, 44.0)),
+        (1550, (None, 61.0, 57.5, 51.5, 42.5)),
+        (1540, (61.5, 58.5, 54.5, 48.5, 39.5)),
+        (1530, (59.5, 56.0, 51.5, 45.0, 37.0)),
+        (1520, (56.0, 52.5, 47.5, 41.5, 34.5)),
+        (1510, (50.5, 46.5, 42.0, 35.5, 28.5)),
+        (1500, (None, None, 35.0, 30.0, 23.0)),
+    ),
+    skin=(0.04, -0.04, -0.02),
+    hair=(0.270, 0.134, 0.050),
     clear=1.0,
 )
-WOMEN = {"ellen": ELLEN}
+
+
+# How deep the face of Ellen lies at these places on the man of middle height,
+# in millimetres. Her source is a youth with little of a man's brow.
+DEPTH = {
+    (0, 1708): -64.2, (0, 1690): -97.2, (0, 1664): -113.9, (0, 1645): -119.6, (0, 1630): -117.5,
+    (30, 1662): -113.1, (30, 1688): -88.9, (52, 1680): -72.9, (50, 1655): -101.2,
+    (14, 1623): -114.5, (30, 1625): -112.2, (45, 1624): -104.0, (59, 1615): -92.7,
+    (33, 1613): -104.9, (47, 1611): -102.3, (33, 1586): -106.4, (33, 1581): -108.2,
+    (46, 1585): -102.3, (33, 1574): -108.5, (13, 1601): -106.9, (14, 1612): -112.0,
+    (56, 1601): -93.9, (0, 1608): -111.4, (0, 1588): -120.5, (10, 1585): -118.1,
+    (0, 1567): -130.4, (17, 1561): -114.9, (7, 1567): -130.2, (0, 1556): -131.5,
+    (26, 1558): -110.3, (0, 1543): -124.5, (12, 1541): -120.9, (0, 1532): -118.9,
+    (0, 1521): -121.2, (12, 1521): -117.9, (28, 1532): -107.2, (36, 1533): -107.1,
+    (24, 1539): -113.1, (21, 1527): -113.5, (0, 1511): -112.6, (0, 1502): -120.5, (20, 1547): -115.9, (27, 1545): -112.1,
+}
+# Round the eye. The faces are compared from here, for an eye lies up to 5 mm
+# further forward on one man than on another.
+SOCKET = ((33, 1586), (33, 1581), (46, 1585), (33, 1574))
+
+
+def stouter(trunk, more):
+    """Another trunk: millimetres to the side, to the front and to the back."""
+    add = lambda k, z: float(np.interp(z, [row[0] for row in more], [row[k] for row in more]))
+    return tuple(
+        (z, None if half is None else half + add(1, z), None if front is None else front - add(2, z), None if back is None else back + add(3, z))
+        for z, half, front, back in trunk
+    )
+
+
+# Four women of York. What is not evidence about people of these ages is an
+# estimate. Weight lies in front and behind more than at the side, where the
+# arms hang. Only the matron, who stands in the market, has a skin that sun and
+# wind have reddened. A head of her own comes from casts.py.
+MAID = replace(
+    ELLEN,
+    seed=700_122,
+    stature=-112.0,
+    trunk=stouter(ELLEN.trunk, ((620, 0, 0, 0), (870, 2, 0, 0), (1090, -2, 0, 0), (1250, -1, 0, 0))),
+    eyes=0.99,
+    lid=-0.2,
+    skin=(0.0, -0.05, -0.03),
+    hair=(0.215, 0.105, 0.046),
+    age=21,
+    soft=1.0,
+    marks=0.15,
+    iris=(0.038, 0.064, 0.070),
+)
+WIFE = replace(
+    ELLEN,
+    seed=700_134,
+    stature=-78.0,
+    trunk=stouter(ELLEN.trunk, ((480, 3, 2, 2), (800, 5, 6, 10), (930, 4, 14, 10), (980, 6, 17, 9), (1040, 11, 16, 7), (1140, 10, 8, 4), (1300, 0, 5, 3), (1445, 0, 1, 1))),
+    arm=(0.85, 0.86, 0.90, 0.87, 0.91, 0.95),
+    bust=(83.0, 1238.0, 49.0, 70.0, 100.0, 58.0),
+    eyes=0.95,
+    neck=(25.0, 0.16, 0.10),
+    skin=(0.08, 0.0, 0.0),
+    hair=(0.098, 0.054, 0.032),
+    age=36,
+    soft=0.85,
+    marks=0.3,
+)
+MATRON = replace(
+    ELLEN,
+    seed=700_148,
+    stature=-98.0,
+    trunk=stouter(ELLEN.trunk, ((340, 5, 4, 4), (620, 9, 8, 8), (800, 6, 18, 22), (870, 6, 26, 22), (930, 10, 36, 20), (980, 14, 40, 20), (1040, 24, 40, 20), (1140, 25, 24, 16), (1250, 14, 10, 10), (1360, 0, 7, 8), (1445, 0, 3, 5))),
+    # Her arms hang further out than those of a slender woman.
+    inset=(31.0, 12.0),
+    arm=(0.93, 0.98, 0.96, 0.92, 0.95, 0.97),
+    bust=(88.0, 1222.0, 55.0, 76.0, 104.0, 62.0),
+    lid=0.6,
+    neck=(20.0, 0.08, 0.02),
+    skin=(0.10, 0.02, 0.02),
+    hair=(0.150, 0.100, 0.070),
+    clear=0.95,
+    age=50,
+    calm=0.9,
+    soft=0.6,
+    marks=0.4,
+    tone="weathered",
+    iris=(0.066, 0.058, 0.036),
+)
+WIDOW = replace(
+    ELLEN,
+    seed=700_163,
+    stature=-126.0,
+    trunk=stouter(ELLEN.trunk, ((620, -2, 0, -2), (800, 1, 2, -6), (930, 2, 14, -4), (980, 3, 20, 0), (1040, 11, 24, 2), (1140, 9, 10, 4), (1250, 2, 0, 6), (1360, 0, -3, 8), (1445, 0, 0, 6))),
+    inset=(37.0, 29.0),
+    arm=(0.78, 0.76, 0.88, 0.82, 0.90, 0.94),
+    bust=(82.0, 1216.0, 32.0, 66.0, 100.0, 54.0),
+    lid=1.1,
+    neck=(26.0, 0.18, 0.12),
+    skin=(0.12, 0.03, 0.03),
+    hair=(0.420, 0.390, 0.330),
+    clear=0.85,
+    age=64,
+    calm=0.75,
+    soft=0.45,
+    marks=0.45,
+)
+# Four more, on the same men in another order, so that no two share a body and a
+# height.
+LASS = replace(
+    ELLEN,
+    seed=700_224,
+    stature=-32.0,
+    trunk=stouter(ELLEN.trunk, ((620, -1, 0, -1), (870, 0, 0, -2), (1040, -3, -2, -2), (1140, -3, -1, -2), (1250, -1, 0, 0))),
+    arm=(0.79, 0.77, 0.85, 0.82, 0.87, 0.93),
+    bust=(79.0, 1248.0, 40.0, 66.0, 100.0, 55.0),
+    eyes=0.97,
+    skin=(-0.02, -0.04, -0.02),
+    hair=(0.270, 0.098, 0.036),
+    age=24,
+    soft=1.0,
+    marks=0.45,
+    iris=(0.036, 0.056, 0.032),
+)
+GOODWIFE = replace(
+    ELLEN,
+    seed=700_233,
+    stature=-182.0,
+    trunk=stouter(ELLEN.trunk, ((340, 4, 3, 3), (620, 6, 5, 5), (870, 4, 8, 12), (980, 6, 14, 12), (1040, 12, 14, 9), (1140, 11, 8, 6), (1300, 1, 5, 3), (1445, 0, 1, 1))),
+    arm=(0.88, 0.90, 0.92, 0.89, 0.92, 0.95),
+    bust=(84.0, 1234.0, 52.0, 72.0, 101.0, 59.0),
+    eyes=0.97,
+    neck=(23.0, 0.14, 0.08),
+    skin=(0.05, 0.0, 0.0),
+    hair=(0.062, 0.034, 0.022),
+    age=33,
+    soft=0.95,
+    marks=0.2,
+    iris=(0.044, 0.025, 0.013),
+)
+ALEWIFE = replace(
+    ELLEN,
+    seed=700_246,
+    stature=-52.0,
+    trunk=stouter(ELLEN.trunk, ((620, 6, 6, 6), (870, 5, 16, 16), (980, 10, 26, 15), (1040, 17, 27, 14), (1140, 17, 17, 11), (1250, 9, 8, 7), (1360, 0, 5, 6), (1445, 0, 2, 3))),
+    inset=(31.0, 12.0),
+    arm=(0.93, 0.96, 0.97, 0.93, 0.95, 0.97),
+    bust=(87.0, 1226.0, 52.0, 74.0, 103.0, 61.0),
+    eyes=0.94,
+    lid=0.5,
+    neck=(21.0, 0.10, 0.04),
+    skin=(0.09, 0.02, 0.02),
+    hair=(0.128, 0.074, 0.044),
+    clear=0.95,
+    age=46,
+    calm=0.92,
+    soft=0.55,
+    marks=0.4,
+    tone="weathered",
+    iris=(0.045, 0.057, 0.066),
+)
+CRONE = replace(
+    ELLEN,
+    seed=700_271,
+    stature=-192.0,
+    trunk=stouter(ELLEN.trunk, ((620, -4, -2, -4), (800, -2, 0, -10), (930, -1, 10, -8), (980, 0, 15, -4), (1040, 7, 18, 0), (1140, 6, 6, 4), (1250, 1, -2, 8), (1360, 0, -5, 10), (1445, 0, 0, 7))),
+    inset=(37.0, 29.0),
+    arm=(0.74, 0.71, 0.86, 0.78, 0.88, 0.93),
+    bust=(81.0, 1212.0, 27.0, 64.0, 98.0, 52.0),
+    eyes=0.92,
+    lid=1.5,
+    neck=(24.0, 0.20, 0.14),
+    skin=(0.10, 0.04, 0.03),
+    hair=(0.500, 0.470, 0.410),
+    clear=0.8,
+    age=71,
+    calm=0.6,
+    soft=0.4,
+    marks=0.5,
+)
+WOMEN = {
+    "ellen": ELLEN, "maid": MAID, "wife": WIFE, "matron": MATRON, "widow": WIDOW,
+    "lass": LASS, "goodwife": GOODWIFE, "alewife": ALEWIFE, "crone": CRONE,
+}
 
 
 def known(seed):
@@ -248,16 +460,59 @@ class Shape:
         p = skin[skin[:, 2] > 1440 + self.h] - [0, 0, self.h]
         front = p[p[:, 1] < -45]
         own, way = [], []
+
+        def foremost(x, z):
+            near = np.hypot(front[:, 0] - x, front[:, 2] - z) < 2.5
+            return front[near, 1].min() if near.any() else 0.0
+
+        ellen = {(x, z): d[1] for (x, y, z), d in ELLEN.face if not y}
+        eye = np.mean([foremost(*k) + ellen[k] - DEPTH[k] for k in SOCKET])
+        # Men have longer chins than Ellen's source, and she wants hers.
+        chin = front[(np.abs(front[:, 0]) < 3) & (front[:, 1] < -78) & (front[:, 2] < 1515)]
+        chin = chin[chin[:, 2].argmin()]
         for (x, y, z), d in self.woman.face:
+            if (x, y, z) == CHIN:
+                # Its pad is broad and rises as a whole.
+                d = (*d[:2], d[2] + max(self.woman.soft, 0.8) * (z - 1.0 - chin[2]))
+                for side, up in ((-22, 5.0), (-12, 1.4), (0, 0.0), (12, 1.4), (22, 5.0)):
+                    own.append(chin * [0, 1, 1] + [side, 0.3 * up, up])
+                    way.append(d)
+                continue
             if not y:
-                near = np.hypot(front[:, 0] - x, front[:, 2] - z) < 2.5
-                y = front[near, 1].min() if near.any() else 0.0
+                y = foremost(x, z)
+                if (x, z) in DEPTH:
+                    far = DEPTH[x, z] + eye - y - ellen[x, z]
+                    d = (d[0], d[1] + self.woman.soft * far, d[2])
             own.append((x, y, z))
             way.append(d)
             if x:
                 own.append((-x, y, z))
                 way.append((-d[0], *d[1:]))
+        for place, d in self._outline(p):
+            own += [place, place * [-1, 1, 1]]
+            way += [(d, 0, 0), (-d, 0, 0)]
         return RBFInterpolator(np.array(own, float), np.array(way, float), kernel="thin_plate_spline", smoothing=2.0)
+
+    def _outline(self, p):
+        """Where the sides of his face are, and how far they have to go."""
+        skull, face, deep, high = self.woman.head
+        side = np.abs(p[:, 0])
+        for level, breadths in self.woman.outline:
+            z = MIDDLE[2] + (level - MIDDLE[2]) / high
+            share = face + (skull - face) * ease(z, 1570, 1640)
+            for front, half in zip((10, 30, 60, 80, 95), breadths, strict=True):
+                if half is None:
+                    continue
+                y = MIDDLE[1] - (front + MIDDLE[1]) / deep
+                here = (np.abs(p[:, 1:] - [y, z]) < 3.5).all(1)
+                if not here.any():
+                    continue
+                # What lies far inside belongs to the mouth or the nose.
+                here[here] = side[here] > side[here].max() - 14.0
+                if here.sum() > 5:
+                    plane = np.column_stack((np.ones(here.sum()), p[here, 1:] - [y, z]))
+                    was = np.linalg.lstsq(plane, side[here], rcond=None)[0][0]
+                    yield np.array((was, y, z)), half / share - was
 
     def limb(self, p):
         """How far each place belongs to an arm, as rig/stance.py says."""
@@ -315,7 +570,7 @@ class Shape:
         """Skull and face. The lips stay where they are, for the jaw."""
         w = self.woman
         skull, face, deep, high = w.head
-        c = np.array([0.0, -20.0, 1532.0 + self.h])
+        c = MIDDLE + [0.0, 0.0, self.h]
         z = p[:, 2] - self.h
         q = p.copy()
         q += self.features(p - [0, 0, self.h])
@@ -338,7 +593,7 @@ class Shape:
     def lowered(self, q):
         """The upper lid with its lashes, down over the eye."""
         w = self.woman
-        c = np.array([0.0, -20.0, 1532.0])
+        c = MIDDLE
         e = c + (np.array(EYE) - c) * [w.head[1], w.head[2], w.head[3]] + [0, 0, w.stature]
         x, z = (np.abs(q[:, 0]) - e[0]) / 17.0, (q[:, 2] - e[2]) / w.eyes
         share = np.clip(1 - x * x, 0, 1) * ease(z, 0.5, 4.5) * ease(z, 17.0, 7.0) * ease(q[:, 1], -70.0, -80.0)
@@ -352,10 +607,12 @@ class Shape:
         between the two fills the corner."""
         fall, wide, deep = self.woman.neck
         side = np.abs(q[:, 0])
-        drop = fall * ease(side, 42.0, 76.0) * ease(z, 1362.0, 1452.0)
+        # Only the shoulders fall. The sides of the head stay where they are.
+        drop = fall * ease(side, 42.0, 76.0) * ease(z, 1362.0, 1452.0) * ease(z, 1512.0, 1452.0)
         here = ease(z, 1418.0, 1466.0) * ease(z, 1552.0, 1508.0)
-        # The chin and the jaw belong to the face.
+        # The chin and the jaw up to the ear belong to the face.
         here = here * (1 - ease(z, 1466.0, 1488.0) * ease(q[:, 1], -44.0, -70.0))
+        here = here * (1 - ease(z, 1494.0, 1510.0) * ease(q[:, 1], 6.0, -18.0))
         out = q.copy()
         out[:, 0] -= np.sign(q[:, 0]) * wide * here * np.minimum(side, 62.0)
         out[:, 1] -= deep * here * np.clip(q[:, 1] - 10.0, -65.0, 65.0)
@@ -387,6 +644,10 @@ class Shape:
         return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
 
 
+# The lowest place of the chin.
+CHIN = (0, -105, 1491)
+# What the breadth, depth and height of the head are counted from.
+MIDDLE = np.array([0.0, -20.0, 1532.0])
 # Middle of an eye on the man of middle height.
 EYE = (33.0, -92.0, 1601.0)
 
@@ -454,7 +715,7 @@ def softer(q, t, was, now):
     for _ in range(3):
         s = s[near].mean(1)
     out = q.copy()
-    out[i] += 0.75 * here[i, None] * (s - p)
+    out[i] += 0.55 * here[i, None] * (s - p)
     return out
 
 
@@ -465,7 +726,7 @@ def complexion(colour, change):
     return np.exp(-(density + change) @ mix.T)
 
 
-def rested(q, now):
+def rested(q, now, calm=1.0):
     """No lines on the forehead, no bags below the eyes and no pits at the
     corners of the mouth. Returns the points and how far each was smoothed."""
     x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2] - now
@@ -476,27 +737,37 @@ def rested(q, now):
             ease(x, 15.0, 9.0) * ease(z, 1592.0, 1602.0) * ease(z, 1640.0, 1620.0),
             ease(z, 1590.0, 1585.0) * ease(z, 1541.0, 1552.0) * ease(x, 19.0, 26.0),
             # Beside the corner, not in it, where the skin turns into the mouth.
-            0.95 * ease(np.hypot(x - 37.0, z - 1533.0), 9.5, 4.0) * ease(y, -88.0, -94.0),
-            0.7 * ease(np.hypot(x - 31.0, z - 1520.0), 16.0, 6.0),
+            ease(np.hypot(x - 32.0, z - 1534.0), 13.0, 7.0) * ease(x, 23.0, 26.5),
+            0.7 * ease(np.hypot(x - 29.0, z - 1520.0), 16.0, 6.0),
         )
     )
-    here = here * front
+    here = calm * here
+    q = evened(q, here * front, 26, 5)
+    # The corner below the ear, where a man's jaw and neck fold.
+    jaw = ease(z, 1484.0, 1494.0) * ease(z, 1552.0, 1538.0) * ease(y, 16.0, 2.0)
+    jaw *= ease(y, -76.0, -50.0) * ease(x, 26.0, 36.0) * ease(x, 68.0, 62.0)
+    jaw = calm * jaw
+    return evened(q, jaw, 60, 7), np.maximum(here * front, jaw)
+
+
+def evened(q, here, reach, rounds):
+    """Points drawn to the mean of those around them, as far as here says."""
     i = np.flatnonzero(here > 0)
     if not len(i):
-        return q, here
+        return q
     p = q[i]
     # A few of the points are enough for a change this broad.
     few = np.unique(np.round(p / 1.5), axis=0, return_index=True)[1]
     s = p[few]
-    near = cKDTree(s).query(s, k=26)[1]
-    for _ in range(4):
+    near = cKDTree(s).query(s, k=min(reach, len(s)))[1]
+    for _ in range(rounds):
         s = s[near].mean(1)
-    away, k = cKDTree(p[few]).query(p, k=5)
-    w = 1 / (away * away + 0.05)
+    away, k = cKDTree(p[few]).query(p, k=min(9, len(few)))
+    w = 1 / (away * away + 0.6)
     w /= w.sum(1, keepdims=True)
     out = q.copy()
     out[i] += here[i, None] * ((s - p[few])[k] * w[..., None]).sum(1)
-    return out, here
+    return out
 
 
 def short_tail(q, t):
@@ -506,6 +777,48 @@ def short_tail(q, t):
     low = np.full(hair.max() + 1, np.inf)
     np.minimum.at(low, hair, outer)
     return t[np.repeat(low[hair] < 47.5, 2)]
+
+
+def slender(q, t, now, most=640, seed=7):
+    """The brows of a woman, without the hairs of a man's above and below."""
+    hair = np.r_[0, np.cumsum(t[2::2, 0] != t[:-2:2, 2])]
+    count = hair.max() + 1
+    first = np.full(count, len(q))
+    np.minimum.at(first, hair, t[::2].min(1))
+    x, z = np.abs(q[first, 0]), q[first, 2] - now
+    order = np.argsort(x)
+    middle = np.empty(count)
+    for k, i in enumerate(order):
+        middle[i] = np.median(z[order[max(k - 20, 0) : k + 21]])
+    keep = np.abs(z - middle) < np.interp(x, (12, 26, 50), (3.0, 3.0, 2.4))
+    keep &= np.random.default_rng(seed).random(count) < most / max(keep.sum(), 1)
+    return t[np.repeat(keep[hair], 2)]
+
+
+def thicker(v, q, way, t, skin, seed=5):
+    """Brows that are thickest beside the nose. Their hairs come a second time
+    a little higher or lower, on the skin that lies there."""
+    hair = np.r_[0, np.cumsum(t[2::2, 0] != t[:-2:2, 2])]
+    count = hair.max() + 1
+    first = np.full(count, len(q))
+    np.minimum.at(first, hair, t[::2].min(1))
+    rng = np.random.default_rng(seed)
+    again = np.flatnonzero(rng.random(count) < 0.6 * ease(np.abs(q[first, 0]), 40.0, 26.0) * ease(np.abs(q[first, 0]), 9.0, 16.0))
+    shift = np.stack((rng.normal(0, 1.0, count), np.zeros(count), rng.uniform(-1.4, 1.8, count)), 1)
+    plane = cKDTree(skin[:, (0, 2)])
+    level = lambda p: skin[plane.query(p[:, (0, 2)], k=4)[1], 1].mean(1)
+    shift[:, 1] = level(q[first] + shift) - level(q[first])
+    take = np.isin(hair, again)
+    more = t[np.repeat(take, 2)]
+    used, at = np.unique(more, return_inverse=True)
+    own = np.zeros(len(q), int)
+    own[t] = np.repeat(hair, 2)[:, None]
+    return (
+        np.concatenate((v, v[used])),
+        np.concatenate((q, q[used] + shift[own[used]])),
+        np.concatenate((way, way[used])),
+        np.concatenate((t, (at.reshape(more.shape) + len(q)).astype(t.dtype))),
+    )
 
 
 def facing(q, t):
@@ -521,6 +834,8 @@ def make(source, woman, target):
     skin, stature = body(source)
     shape = Shape(woman, skin, stature)
     pages, roots = [], []
+    near = (np.abs(skin[:, 2] - stature - 1622) < 26) & (skin[:, 1] < -45)
+    brows = shape.lowered(shape(skin[near]))
     with source.open("rb") as raw:
         raw.seek(-8 - SIDE * HEIGHT * 8, 2)
         atlas = raw.read()
@@ -548,11 +863,15 @@ def make(source, woman, target):
         v = v.copy()
         if layer == HAIR and low > 1604:
             # Her brows have the colour of the hair in its shade.
-            v[:, 8:11] = np.array(woman.hair) * 0.50
-            t = short_tail(q, t)
+            v[:, 8:11] = np.array(woman.hair) * 0.72
+            t = slender(q, short_tail(q, t), woman.stature)
+            v, q, way, t = thicker(v, q, way, t, brows)
+        elif layer == HAIR:
+            v[:, 8:11] = np.array(woman.hair) * 0.38
+            v[:, 7] *= 1.15
         if layer == SKIN:
             q = softer(q, t, shape.h, woman.stature)
-            q, rest = rested(q, woman.stature)
+            q, rest = rested(q, woman.stature, woman.calm)
             some = rest > 0
             now = facing(q, t)[some]
             now *= np.sign((now * way[some]).sum(1, keepdims=True))

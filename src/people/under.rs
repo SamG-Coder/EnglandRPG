@@ -42,6 +42,12 @@ const NECK: [f32; 2] = [0.13, 0.09];
 /// so up to this height.
 const ANKLES: f32 = 0.30;
 const BREAST: f32 = 1.15;
+/// The neck of a woman's kirtle is so wide that her smock shows all round it.
+/// This near to its edge the smock stays, and from there on it draws in more
+/// and more, in metres.
+const BRIM: [f32; 2] = [0.03, 0.10];
+/// Directions in which the edge of a neck is looked up.
+const SIDES: usize = 48;
 /// So far to either side one can look in through the slit.
 const SLIT: f32 = 0.035;
 /// How much of the way to the bones is free for it.
@@ -261,6 +267,29 @@ pub(super) fn neck(walk: &Walk) -> Vec3 {
     Vec3::new(0., shoulder.y, shoulder.z + NECK[1])
 }
 
+/// Whether one of these garments hides the legs down to the ankles.
+fn long(upper: &[Vec<Place>]) -> bool {
+    upper.iter().flatten().any(|[p, _]| p.z < ANKLES)
+}
+
+/// The direction of a place seen from the middle of the neck.
+fn side(p: Vec3, neck: Vec3) -> usize {
+    let turn = (p.y - neck.y).atan2(p.x - neck.x) / std::f32::consts::TAU;
+    (turn.rem_euclid(1.) * SIDES as f32) as usize % SIDES
+}
+
+/// The edge of the neck of a garment, its highest place in each direction.
+fn brim(garment: &[Place], neck: Vec3) -> [Vec3; SIDES] {
+    let mut all = [Vec3::NEG_INFINITY; SIDES];
+    for [p, _] in garment {
+        let top = &mut all[side(*p, neck)];
+        if p.z > top.z {
+            *top = *p;
+        }
+    }
+    all
+}
+
 /// The part of these three weights that such joints have.
 fn share(moves: &Weights, own: impl Fn(usize) -> bool) -> f32 {
     let [a, b] = moves.weight.map(|w| f32::from(w) / 65535.);
@@ -282,16 +311,12 @@ fn arm(p: Vec3, moves: &Weights) -> f32 {
 /// above the breast. Behind the slit at her neck it has to stay, and of the
 /// others nothing is said here.
 pub(crate) fn skirted(points: &[Place], upper: &[Vec<Place>], walk: &Walk) -> Vec<Option<bool>> {
-    let hem = upper
-        .iter()
-        .flatten()
-        .map(|[p, _]| p.z)
-        .fold(f32::MAX, f32::min);
+    let long = long(upper);
     let breast = BREAST + 0.75 * walk.stature;
     let below = |[p, _]: &Place| {
         let slit = p.x.abs() < SLIT && p.y < 0. && p.z >= breast;
         let under = p.z < breast && arm(*p, &weights(*p, walk, Region::Body, None)) <= 0.5;
-        (hem < ANKLES && (slit || under)).then_some(under)
+        (long && (slit || under)).then_some(under)
     };
     points.iter().map(below).collect()
 }
@@ -324,11 +349,21 @@ pub(crate) fn deep(points: &[Place], upper: &[Vec<Place>], cloth: bool, walk: &W
 pub(crate) fn ways(points: &[Place], upper: &[Vec<Place>], cloth: bool, walk: &Walk) -> Vec<Vec3> {
     let (most, neck) = (GIVES[usize::from(cloth)], neck(walk));
     let Covered { own, middle, far } = Covered::new(points, upper, cloth, EDGE[1] as u8 + 1);
+    let brims: Vec<_> = if cloth && long(upper) {
+        upper.iter().map(|it| brim(it, neck)).collect()
+    } else {
+        vec![]
+    };
+    let shows = |p: Vec3| {
+        (brims.iter())
+            .map(|it| part(BRIM[0], BRIM[1], p.distance(it[side(p, neck)])))
+            .fold(1., f32::min)
+    };
     let mut ways: Vec<Vec3> = (middle.into_iter().zip(far))
         .map(|(p, far)| {
             // In an armpit the bones pull it both ways, and it stays.
             let Inwards { way, room, share } = inwards(p, walk);
-            let share = share * part(NECK[0] - 0.03, NECK[0] + 0.05, p.distance(neck));
+            let share = share * part(NECK[0] - 0.03, NECK[0] + 0.05, p.distance(neck)) * shows(p);
             way * share * most.min(ROOM * room) * part(EDGE[0], EDGE[1], far.into())
         })
         .collect();
@@ -384,6 +419,40 @@ mod tests {
             [bone + out * far, out]
         };
         (0..90 * rows).map(at).collect()
+    }
+
+    #[test]
+    fn a_smock_stays_at_the_wide_neck_of_a_long_kirtle_and_not_under_a_short_cote() {
+        let walk = crate::people::tests::level(0.);
+        let neck = neck(&walk);
+        // A cone from the neck downwards, and the wool over it from a little
+        // lower on.
+        let cone = |out: f32, from: f32, to: f32| -> Vec<Place> {
+            let rows = ((from - to) / 0.004) as usize;
+            let at = |k: usize| {
+                let (row, turn) = (k / 180, (k % 180) as f32 / 180. * std::f32::consts::TAU);
+                let z = from - 0.004 * row as f32;
+                let r = 0.10 + 0.5 * (from.max(1.30) - z).min(0.10) + out;
+                let way = Vec3::new(turn.cos(), turn.sin(), 0.);
+                [Vec3::new(0., neck.y, z) + way * r, way]
+            };
+            (0..180 * rows).map(at).collect()
+        };
+        let top = neck.z - 0.13;
+        let own = cone(0., top, top - 0.30);
+        let short = cone(0.006, top - 0.010, top - 0.40);
+        let mut long = short.clone();
+        long.push([Vec3::new(0.3, 0., 0.1), Vec3::X]);
+        let most = |upper: Vec<Place>, low: f32, high: f32| {
+            let ways = super::ways(&own, &[upper], true, &walk);
+            (own.iter().zip(ways))
+                .filter(|([p, _], _)| p.z > top - high && p.z <= top - low)
+                .map(|(_, way)| way.length())
+                .fold(0., f32::max)
+        };
+        assert!(most(long.clone(), 0., 0.02) < 1e-3);
+        assert!(most(short, 0., 0.02) > 2e-3);
+        assert!(most(long, 0.15, 0.20) > 5e-3);
     }
 
     #[test]

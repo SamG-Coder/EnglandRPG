@@ -20,6 +20,8 @@ from pathlib import Path
 
 import complexion
 import face
+import heads
+import linen
 import numpy as np
 import skull
 import tuck
@@ -96,6 +98,14 @@ class Person:
     skin: str = ""
     #: How far his shoulders lie back behind a head that reaches forward.
     stoop: float = 0.0
+    woman: bool = False
+    #: Which head of casts.py she gets, and the chance by which her linen falls.
+    head: str = ""
+    seed: int = 1
+    kerchief: bool = False
+    #: One of the shades of linen.py, and how long her veil is.
+    shade: str = ""
+    long: float = 1.0
 
 
 def dyed(v, old, new):
@@ -170,6 +180,7 @@ def share(source, target):
 def make(source, out, person):
     man = json.loads((source / "resident.json").read_text())
     stature = man["motion"]["stature"]
+    worn = {item["slot"] for item in man["items"]}
     out.mkdir(parents=True)
     for path in source.glob("*.maps"):
         share(path, out / path.name)
@@ -192,7 +203,8 @@ def make(source, out, person):
             if times is not None:
                 v[own, 8:11] = np.minimum(v[own, 8:11] * times, 1.6)
             faces = sum(s["triangles"] for s in item["sections"] if s["layer"] != "hair")
-            v, t = groomed(v, t, faces, person, stature)
+            if not person.woman:
+                v, t = groomed(v, t, faces, person, stature)
             item["sections"][-1]["triangles"] = len(t) - faces
         if bend:
             v = skull.moved(v, stature, lambda p: skull.stooped(p, person.stoop), 1.0)
@@ -201,8 +213,15 @@ def make(source, out, person):
             v.astype("<f4").tofile(f)
             t.astype("<u4").tofile(f)
     (out / "resident.json").write_text(json.dumps(man))
-    face.main(out)
-    tuck.main(out, source.parent / "apprentice")
+    if person.woman:
+        heads.give(out, person.head)
+        if worn & {"veil", "wimple"}:
+            linen.lay(out, person.seed, person.kerchief, person.shade, person.long)
+        heads.finish(out, person.head, person.skin, HAIR.get(person.hair, ()))
+        tuck.main(out, hers=True)
+    else:
+        face.main(out)
+        tuck.main(out, source.parent / "apprentice")
 
 
 # What a man can be in York by his clothes. The words are those of
@@ -592,20 +611,21 @@ PEOPLE = (
 )
 
 
-def main(lights, out, *names):
+def main(lights, out, *names, people=PEOPLE):
     lights, out = Path(lights), Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    chosen = [p for p in PEOPLE if (p.name in names if names else (lights / p.body / "resident.json").exists())]
+    chosen = [p for p in people if (p.name in names if names else (lights / p.body / "resident.json").exists())]
     for person in chosen:
         shutil.rmtree(out / person.name, ignore_errors=True)
         make(lights / person.body, out / person.name, person)
         print("CROWD", person.name, person.rank, flush=True)
-    there = [p for p in PEOPLE if (out / p.name / "resident.json").exists()]
+    there = [p for p in people if (out / p.name / "resident.json").exists()]
     table = [
         dict(
             name=p.name, folder=f"{out.name}/{p.name}", rank=p.rank, age=p.age,
-            can=list(p.can), looks=p.note, body=p.face or p.body, head="fitted" if p.own else p.name,
+            can=list(p.can), looks=p.note, body=p.head or p.face or p.body, head="fitted" if p.own and not p.woman else p.name,
         )
+        | (dict(sex="f") if p.woman else {})
         for p in there
     ]
     out.with_suffix(".json").write_text(json.dumps(dict(version=1, people=table), indent=1) + "\n")

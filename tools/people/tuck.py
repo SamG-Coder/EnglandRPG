@@ -19,6 +19,8 @@ import numpy as np
 from face import HEIGHT, LAST, SIDE, carried, corners, joined, on_map, upright
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 from skull import ramp
 
@@ -34,6 +36,9 @@ SPOTS = np.array(
 )
 LOW = 0.004  # metres between the chin and the hood below it
 NECK = 1.405, 1.530  # metres over the sole of the first resident
+CHEEK = 1.600  # as high as one looks in beside a wimple
+STRIP = 0.09  # metres that a facing is wide at most
+CUFF = 0.0035  # and that a cuff of linen is drawn in
 BESIDE = 14.0  # steps of the map around the edge of a skin
 INWARD = 0.0012  # metres that the neck of another lies under the skin that a man has
 
@@ -121,15 +126,15 @@ def missing(uv, t, v, own, skin):
     return old, new.reshape(-1, 3)
 
 
-def bare(folder, form):
-    """The neck of a man who shows it: places over the sole, place in the map, triangles."""
+def bare(folder, form, high=NECK[1]):
+    """The neck of one who shows it, up to a height: places over the sole, place in the map, triangles."""
     man = json.loads((Path(folder) / "resident.json").read_text())
     item = next(i for i in man["items"] if i["asset"] == "body-" + form)
     _, v, t = corners(Path(folder), item)
     p = v[:, :3].astype("f8") - [0.0, 0.0, man["motion"].get("stature", 0.0)]
     t = t[: item["sections"][0]["triangles"]]
     z = p[:, 2]
-    here = on_map(v, item, t) & (z < NECK[1]) & (z > NECK[0]) & (np.hypot(p[:, 0], p[:, 1] + 0.02) < 0.115)
+    here = on_map(v, item, t) & (z < high) & (z > NECK[0]) & (np.hypot(p[:, 0], p[:, 1] + 0.02) < 0.115)
     t = t[here[t].all(1)]
     old, new = np.unique(t, return_inverse=True)
     return p[old], v[old, 12:14].astype("f8"), new.reshape(-1, 3)
@@ -140,15 +145,15 @@ def spot(uv):
     return uv * [SIDE, HEIGHT]
 
 
-def slimmer(p, hood):
+def slimmer(p, hood, high=NECK[1]):
     """The neck drawn in towards its middle where it would come through the hood, softly all around."""
     middle = np.array([0.0, -0.02])
     q = p[:, :2] - middle
     angle, r = np.arctan2(q[:, 0], -q[:, 1]), np.hypot(*q.T)
-    h = hood[(hood[:, 2] > NECK[0] - 0.02) & (hood[:, 2] < NECK[1] + 0.02)]
+    h = hood[(hood[:, 2] > NECK[0] - 0.02) & (hood[:, 2] < high + 0.02)]
     a, s = np.arctan2(h[:, 0], -(h[:, 1] + 0.02)), np.hypot(h[:, 0], h[:, 1] + 0.02)
     # The hood that lies nearest to the middle, in a grid of directions and heights.
-    turns, steps = np.linspace(-np.pi, np.pi, 73), np.arange(NECK[0] - 0.01, NECK[1] + 0.02, 0.006)
+    turns, steps = np.linspace(-np.pi, np.pi, 73), np.arange(NECK[0] - 0.01, high + 0.02, 0.006)
     room = np.full((len(turns), len(steps)), np.inf)
     for i, turn in enumerate(turns):
         near = np.abs((a - turn + np.pi) % (2 * np.pi) - np.pi) < 0.09
@@ -169,7 +174,7 @@ def slimmer(p, hood):
     return out
 
 
-def fitted(p, uv, t, v, own, stature, hood):
+def fitted(p, uv, t, v, own, stature, hood, high=NECK[1]):
     """That neck at the place of his own, as new corners. It lies a little under what skin he has."""
     his = np.flatnonzero(own)
     at = v[his, :3].astype("f8") - [0.0, 0.0, stature]
@@ -180,7 +185,7 @@ def fitted(p, uv, t, v, own, stature, hood):
     by = carried(p, cKDTree(p[known]), (his_place - p)[known])
     new = p + by
     new -= INWARD * upright(new, t)
-    new = slimmer(new, hood[0] - [0.0, 0.0, stature])
+    new = slimmer(new, hood[0] - [0.0, 0.0, stature], high)
     more = v[his[who[:, 0]]].copy()
     more[:, :3] = new + [0.0, 0.0, stature]
     more[:, 4:7] = upright(new, t)
@@ -188,7 +193,7 @@ def fitted(p, uv, t, v, own, stature, hood):
     return more
 
 
-def necked(folder, item, stature, neck, hood):
+def necked(folder, item, stature, neck, hood, high=NECK[1]):
     """Writes his body with a neck under the hood, and says how many corners came to it."""
     _, v, t = corners(folder, item)
     part = item["sections"][0]
@@ -197,9 +202,9 @@ def necked(folder, item, stature, neck, hood):
     end = part["triangles"]
     whole = on_map(v, item, t)
     z = v[:, 2] - stature
-    own = whole & (z > 1.40) & (z < 1.58) & (np.hypot(v[:, 0], v[:, 1] + 0.02) < 0.135)
+    own = whole & (z > 1.40) & (z < high + 0.05) & (np.hypot(v[:, 0], v[:, 1] + 0.02) < 0.135)
     uv = neck[1]
-    more = fitted(*neck, v, own, stature, hood).astype("<f4")
+    more = fitted(*neck, v, own, stature, hood, high).astype("<f4")
     old, strip = missing(uv, neck[2], v, whole, t[:end])
     more = more[old]
     # The game wants the corners of each section in one piece.
@@ -211,6 +216,52 @@ def necked(folder, item, stature, neck, hood):
     item["vertices"], item["triangles"] = len(v), len(t)
     stored(folder, item, v, t)
     return len(more)
+
+
+def unfaced(v, t):
+    """A gown without what is turned in at its hem and its cuffs. The few long
+    sides of these strips would cut through the cloth before them."""
+    _, weld = np.unique(np.round(v[:, :3], 5), axis=0, return_inverse=True)
+    w = weld.reshape(-1)[t]
+    pairs = np.concatenate((w[:, :2], w[:, 1:]))
+    part = connected_components(coo_matrix((np.ones(len(pairs)), pairs.T), (w.max() + 1,) * 2))[1][w[:, 0]]
+    p = v[t, :3].astype("f8")
+    n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    keep = np.ones(len(t), bool)
+    for k in np.unique(part):
+        own = part == k
+        z = p[own][:, :, 2]
+        # A sleeve is a tube around its own middle.
+        middle = p[own].mean((0, 1))
+        middle[2] = 0.0
+        if abs(middle[0]) < 0.1:
+            middle[:] = 0.0
+        out = (n[own][:, :2] * (p[own].mean(1) - middle)[:, :2]).sum()
+        keep[own] = out > 0 or np.ptp(z) > STRIP or own.sum() < 30 or z.min() > v[:, 2].min() + 0.9
+    return t[keep]
+
+
+def cuffs(p, sleeve, over, over_sleeve):
+    """The linen drawn in where it goes into the sleeve over it."""
+    out = p.copy()
+    for side in (-1, 1):
+        own = np.flatnonzero((sleeve > 0.5) & (p[:, 0] * side > 0.1))
+        wool = over[(over_sleeve > 0.5) & (over[:, 0] * side > 0.1)]
+        if not len(own) or not len(wool):
+            continue
+        end = np.percentile(wool[:, 2], 0.5)
+        z = p[own, 2]
+        near = own[(z > end - 0.014) & (z < end + 0.09)]
+        for low in np.arange(end - 0.014, end + 0.09, 0.013):
+            k = near[(p[near, 2] >= low) & (p[near, 2] < low + 0.013)]
+            ring = own[np.abs(p[own, 2] - low - 0.0065) < 0.013]
+            if len(k):
+                middle = p[ring, :2].mean(0)
+                off = p[k, :2] - middle
+                far = np.linalg.norm(off, axis=1, keepdims=True)
+                share = ramp(end - 0.014, end - 0.002, p[k, 2]) * ramp(end + 0.09, end + 0.05, p[k, 2])
+                out[k, :2] -= off / np.maximum(far, 1e-6) * np.minimum(CUFF, 0.15 * far) * share[:, None]
+    return out
 
 
 def stored(folder, item, v, t):
@@ -234,7 +285,8 @@ def written(folder, item, v, t, p):
     stored(folder, item, new, t)
 
 
-def main(folder, neck=None):
+def main(folder, neck=None, hers=False):
+    """`hers` is for a woman: her gown loses its facings and her cuffs are drawn in."""
     folder = Path(folder)
     man = json.loads((folder / "resident.json").read_text())
     stature = man["motion"].get("stature", 0.0)
@@ -255,6 +307,24 @@ def main(folder, neck=None):
             if neck and (Path(neck) / "resident.json").exists():
                 count = necked(folder, own["body"], stature, bare(neck, form), covers(np.column_stack((new, v[:, 3:])), t))
                 told.append(f"a neck of {count} corners")
+        if "wimple" in own:
+            # Between the linen and a cheek one can look in as far as the ear.
+            _, v, t = corners(folder, own["wimple"])
+            linen = covers(v, t)
+            if neck and (Path(neck) / "resident.json").exists():
+                count = necked(folder, own["body"], stature, bare(neck, form, CHEEK), linen, CHEEK)
+                told.append(f"cheeks and a neck of {count} corners")
+        if hers and {"shirt", "cote"} <= own.keys():
+            _, v, t = corners(folder, own["cote"])
+            old, new = np.unique(unfaced(v, t), return_inverse=True)
+            wool, t = v[old], new.reshape(-1, 3).astype("<u4")
+            told.append(f"{own['cote']['triangles'] - len(t)} faces of its facings off the gown")
+            own["cote"].update(vertices=len(wool), triangles=len(t))
+            own["cote"]["sections"][0]["triangles"] = len(t)
+            stored(folder, own["cote"], wool, t)
+            _, v, t = corners(folder, own["shirt"])
+            p = cuffs(v[:, :3].astype("f8"), v[:, 15], wool[:, :3].astype("f8"), wool[:, 15])
+            written(folder, own["shirt"], v, t, p)
         if "shirt" in own and "cote" in own:
             _, v, t = corners(folder, own["cote"])
             points, ways = covers(v, t)

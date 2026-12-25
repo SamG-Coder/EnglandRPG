@@ -1,12 +1,15 @@
 """The light forms of a fitted man for a crowd, one from near and one from afar.
 
-blender --background --python tools/people/light.py -- FOLDER OUT
+blender --background --python tools/people/light.py -- FOLDER OUT [bare]
 
 Reads what he wears in FOLDER (resident.json) and writes the same man to OUT
 twice, with fewer faces and a share of his hair, each strand wider by as much
 as it stands for. Every point follows the joints alone, there is no cloth to
 solve, and whatever his clothes hide is left out. The game shows one of the two
 by how far away he is, see docs/production/more-people.md.
+
+`bare` leaves the skin below the linen on a woman's head whole, because
+linen.py lays that anew.
 """
 
 import json
@@ -20,7 +23,9 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tresses
 from cape import shares
+from unsewn import unsewn
 
 # How many faces he has in each form, and of the hair on his head so many
 # strands of so many pieces.
@@ -42,6 +47,8 @@ SHARES = {
     "apron": 0.05,
     "hat": 0.04,
     "coif": 0.03,
+    "veil": 0.08,
+    "wimple": 0.08,
     "ends": 0.01,
 }
 # The mark of cloth that has a map of threads. The hairs of a fur have none.
@@ -147,10 +154,13 @@ COATS = ("cote", "aketon", "mail")
 # What hangs over the coat and has no sleeves, and what sits on his head.
 OVER = ("mantle", "apron", "ends")
 WORN = ("coif", "hat")
+# The linen on a woman's head goes with her head above and her shoulders below.
+LINEN = ("veil", "wimple")
 
 
-def seen(surfaces, slots):
-    """For each surface the faces from which some way leads out past all others."""
+def seen(surfaces, slots, bare=False):
+    """For each surface the faces from which some way leads out past all others.
+    Bare, the linen on a head hides nothing."""
 
     def tree(which):
         points = np.concatenate([surfaces[k][0][:, :3] for k in which])
@@ -162,7 +172,7 @@ def seen(surfaces, slots):
     z = 1 - (k + 0.5) / 20
     r = np.sqrt(1 - z * z)
     ways = np.stack([r * np.cos(GOLDEN * k), r * np.sin(GOLDEN * k), z], 1)
-    everything = tree(range(len(surfaces)))
+    everything = tree([k for k, slot in enumerate(slots) if not (bare and slot in LINEN)])
     kept = []
     for (v, t), slot in zip(surfaces, slots):
         p = v[t][:, :, :3]
@@ -187,7 +197,8 @@ def seen(surfaces, slots):
         # Skin and linen under a sleeve could be seen from the opening alone,
         # and would come through the cloth as he moves.
         if slot in ("body", "shirt"):
-            over = [k for k, other in enumerate(slots) if other not in ("body", slot)]
+            open_ = ("body", slot, *LINEN) if bare else ("body", slot)
+            over = [k for k, other in enumerate(slots) if other not in open_]
             out = free(tree(over), out, ways[ways[:, 2] > 0.7])
         out = free(everything, out, ways)
         # Clothes slip: whoever touches a face that shows stays as well.
@@ -202,9 +213,24 @@ def seen(surfaces, slots):
 
 
 def sleeves(v, t, stature):
-    """Mark the sleeves of a garment: what hangs together below the armpit, and
-    from there on up a share that changes little from corner to corner."""
-    cut = 1.10 + 0.674 * stature
+    """Mark the sleeves of a garment. Where an armhole sits low, one of them is
+    found only from further down."""
+    first = None
+    for low in (0.0, 0.02, 0.04, 0.06, 0.08, 0.10):
+        marked, sides = marked_below(v, t, 1.10 + 0.674 * stature - low)
+        if first is None:
+            first = marked
+        if sides == 0:
+            break
+        if sides == 2:
+            return marked
+    return first
+
+
+def marked_below(v, t, cut):
+    """The garment with its sleeves marked, and on how many sides it has one:
+    what hangs together below the armpit, and from there on up a share that
+    changes little from corner to corner."""
     places, weld = np.unique(np.round(v[:, :3], 5), axis=0, return_inverse=True)
     weld = weld.reshape(-1)
     w = weld[t]
@@ -224,6 +250,7 @@ def sleeves(v, t, stature):
     np.maximum.at(top, count, places[used, 2])
     share = (np.clip((abs(places[:, 0]) - 0.165) / 0.03, 0, 1)).astype("f4")
     arm = (abs(middle) > 0.15) & (top >= cut)
+    sides = int((arm & (middle > 0)).any()) + int((arm & (middle < 0)).any())
     # The facing of a cuff and the stitches are pieces of their own. They go
     # with whatever is nearest.
     large = np.flatnonzero((top >= cut)[count])
@@ -248,7 +275,7 @@ def sleeves(v, t, stature):
         share[loose] = (total / size)[loose]
     v = v.copy()
     v[:, SLEEVE] = share[weld]
-    return v
+    return v, sides
 
 
 def distance(points, others):
@@ -312,7 +339,12 @@ def locks(v, grown, rng, strands, pieces):
     first, begins, ends, who = grown
     if not len(who):
         return None
-    take = min(len(who), max(200, int(strands * dense(len(who)))))
+    if tresses.long(v, grown):
+        return tresses.plaited(v, grown, rng, pieces > 3)
+    # Brows are few hairs, and gaps show in them from close by.
+    brow = pieces > 3 and len(who) < 2500
+    pieces = min(pieces, 3) if brow else pieces
+    take = min(len(who), max(450 if brow else 200, int(strands * dense(len(who)))))
     wide = max(1.0, COVER * len(who) / take)
     points, faces, count = [], [], 0
     tube = np.array([0, 1, 3, 3, 1, 4, 1, 2, 4, 4, 2, 5, 2, 0, 5, 5, 0, 3])
@@ -346,18 +378,21 @@ def small(folder, out, name, times):
 
 
 def uncovered(folder, man, t):
-    """The hair that no coif and no hat hides, by the lists of the fitting."""
+    """The hair that nothing on the head hides, by the lists of the fitting."""
     gone = np.zeros(t.max() + 1, bool)
     for item in man["items"]:
-        if item["slot"] in WORN and item.get("covers"):
+        if item["slot"] in (*WORN, *LINEN) and item.get("covers"):
             for a, b in np.fromfile(folder / (item["asset"] + ".cover"), "<u4").reshape(-1, 2):
                 gone[a:b] = True
-    return t[~gone[t[:, 0]]]
+    # Linen can hide the rest of a strand. A piece of it goes as a whole.
+    ring = t[::6, 0]
+    return t[np.repeat(~(gone[ring] | gone[ring + 3]), 6)]
 
 
 def surfaces(folder, man, stature):
     """What he wears and his skin, his eyes and his hair, each as it is."""
     solid, hair, eyes = {}, [], []
+    hers = any(item["asset"].endswith("-kirtle") for item in man["items"])
     # Left and right have the same leather and wool.
     both = {"hose-left": "hose", "hose-right": "hose", "boot-left": "boots", "boot-right": "boots"}
     for item in man["items"]:
@@ -372,7 +407,7 @@ def surfaces(folder, man, stature):
                 for mark in np.unique(v[t[:, 0], 14]):
                     eyes.append((binding, int(mark), *compact(v, t[v[t[:, 0], 14] == mark])))
             elif not (item["slot"] == "body" and layer == "cloth"):
-                own, t = compact(v, t)
+                own, t = compact(v, unsewn(v, t) if hers and slot != "body" else t)
                 if slot == "shirt" or slot in COATS:
                     own = sleeves(own, t, stature)
                 if slot == "mantle" or item["asset"].endswith("-gown"):
@@ -397,7 +432,7 @@ def surfaces(folder, man, stature):
     return solid, hair, eyes
 
 
-def shown(solid, stature):
+def shown(solid, stature, bare=False):
     """Leave out what his clothes hide, and draw the coat in."""
     flat = [(slot, *it) for slot, every in solid.items() for it in every]
     girdle = [v for slot, _, _, v, _ in flat if slot == "girdle"]
@@ -407,15 +442,17 @@ def shown(solid, stature):
         if slot in COATS and girdle:
             flat[k] = slot, item, layer, drawn(v, girdle[0]), t
         if slot == "shirt" and coated:
-            # At the neck and at the cuffs. The rest is under the coat.
-            shows = (v[t, SLEEVE].min(1) > 0.5) | (v[t, 2].min(1) > 1.2 + stature)
+            # At the cuffs and at the neck, whose slit reaches lower in front.
+            # The rest is under the coat.
+            neck = np.where(v[t, 1].max(1) < 0.0, 1.2, 1.36) + stature
+            shows = (v[t, SLEEVE].min(1) > 0.5) | (v[t, 2].min(1) > neck)
             flat[k] = slot, item, layer, *compact(v, t[shows])
         if covered and (slot in COATS or slot == "body"):
             # A mantle hangs over his left arm. Nothing here keeps it outside of
             # the arm when that swings, so the arm goes.
             under = (v[t, 0].min(1) > 0.195) & (v[t, 2].max(1) < 1.2 + stature)
             flat[k] = slot, item, layer, *compact(flat[k][3], t[~under])
-    free = seen([(v, t) for *_, v, t in flat], [it[0] for it in flat])
+    free = seen([(v, t) for *_, v, t in flat], [it[0] for it in flat], bare)
     flat = [
         (slot, item, layer, *compact(v, t[f]))
         for (slot, item, layer, v, t), f in zip(flat, free)
@@ -493,13 +530,13 @@ def write(out, form, flat, girdle, hair, eyes, high):
     return items, names
 
 
-def main(folder, out):
+def main(folder, out, bare=""):
     folder, out = Path(folder), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     man = json.loads((folder / "resident.json").read_text())
     stature = man["motion"]["stature"]
     solid, hair, eyes = surfaces(folder, man, stature)
-    flat, girdle = shown(solid, stature)
+    flat, girdle = shown(solid, stature, bare == "bare")
     items, names = [], set()
     for form in FORMS:
         own, charts = write(out, form, flat, girdle, hair, eyes, 1.46 + stature)
