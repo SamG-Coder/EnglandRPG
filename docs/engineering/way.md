@@ -94,7 +94,7 @@ On each side `water.shores` looks for the bank, so that the sheet ends within it
 
 `Land.surface` gives the height of the water. Beside its bed it already stands as low as the pool below the next row of stones, else a sheet of water would lie across the hollows of the road.
 
-In the end `Land.eased` draws the ground within 1.75 m of the middle of the road together where it is steeper than 22 degrees, so that man and beast can go there everywhere. `test_road.py` walks the middle and the lines 0.75 m beside it, and looks across the road from 1.6 m on one side to 1.6 m on the other: nothing is steeper than 25 degrees on the finest cells of 12.5 cm. The bridge has a deck of its own and is left out.
+In the end `Land.eased` draws the ground within 1.75 m of the middle of the road together where it is steeper than 22 degrees, so that man and beast can go there everywhere. `test_road.py` walks the middle and the lines 0.75 m beside it, and looks across the road from 1.6 m on one side to 1.6 m on the other: nothing is steeper than 25 degrees on the finest cells of 12.5 cm. No barrier of `wood.stops` stands within 1.4 m of the middle either. The bridge has a deck of its own and is left out.
 
 `test_brook.py` checks the brook along its whole length: no water beside its bed that stands higher than what flows next to it, no bank steeper than about 45 degrees, no map drawn into stripes, no stone that hangs over the ground, no rim of the water in sight. Loose stones lie only where the ground is flatter than 25 degrees. `rubble.pebble` makes the stones of brook and field from a ball of even triangles, whose light goes on over all its corners. `rubble.sunk` lowers each piece until none of its stones hangs over a hollow.
 
