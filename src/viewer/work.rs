@@ -179,6 +179,11 @@ impl Live {
                 return Ok(());
             }
             living.carried_home();
+            let floor = self.footing.as_ref().context("no ground")?;
+            if living.is_away() {
+                let place = living.stands(floor);
+                return self.restart_duel(place);
+            }
         }
         self.restart_duel(self.home)
     }

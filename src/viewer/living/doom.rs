@@ -7,7 +7,7 @@ use super::{law::Law, *};
 use crate::{
     combat::{Trunk, Wood},
     footing::Obstacle,
-    parish::{Errand, Lying, Sentence, What},
+    parish::{Errand, Lying, Place, Sentence, What},
     people::{BEFORE, BEHIND, Block, Board, Held, Locomotion, Walk, joint, work::part},
     sound::{Blow, Strike, Swish},
 };
@@ -22,13 +22,30 @@ use cords::{Cords, Near, bonds};
 
 /// Steps a second.
 const RATE: f32 = 120.;
-/// Where the pillory stands on the green, under the hole for his neck, and
-/// where they put the block. He looks west at both, over the lane, so that the
-/// sun of the morning stands on his back. The ground is level there, which it
-/// is not in many places of the green. C
-const PILLORY: Vec2 = Vec2::new(5.5, 23.75);
-const BLOCK: Vec2 = Vec2::new(9.75, 27.75);
-const LOOKS: Vec2 = Vec2::NEG_X;
+/// Where the pillory stands, under the hole for his neck, and where they put
+/// the block. He looks the same way at both.
+#[derive(Clone, Copy, Debug)]
+struct Yard {
+    pillory: Vec2,
+    block: Vec2,
+    looks: Vec2,
+}
+
+/// On the green he looks west over the lane, so that the sun of the morning
+/// stands on his back. The ground is level there, which it is not in many places
+/// of the green. C
+const GREEN: Yard = Yard {
+    pillory: Vec2::new(5.5, 23.75),
+    block: Vec2::new(9.75, 27.75),
+    looks: Vec2::NEG_X,
+};
+/// York's stands in the open field of Thursday Market, and he looks north west
+/// over it. R, C
+const MARKET: Yard = Yard {
+    pillory: Vec2::new(-228.15, -335.70),
+    block: Vec2::new(-222.32, -335.57),
+    looks: Vec2::new(-0.743, 0.669),
+};
 /// The holes of the pillory above the ground, and those for the wrists from
 /// the one for the neck. The bottom of the hollow in the block. From
 /// tools/blender/pillory.py and block.py.
@@ -162,6 +179,7 @@ struct Scene {
     /// How long the last words take.
     speaks: f32,
     strokes: u32,
+    york: bool,
     /// How he stands there by himself.
     gait: Locomotion,
 }
@@ -169,6 +187,7 @@ struct Scene {
 #[derive(Default)]
 pub(super) struct Doom {
     walks: Vec<Arc<Walk>>,
+    yard: Yard,
     /// Where the pillory and the block stand.
     places: [Mat4; 2],
     scene: Option<Scene>,
@@ -204,13 +223,14 @@ pub(super) fn bared(parish: &Parish, floor: &Footing) -> Vec<Lying> {
         .iter()
         .filter(|it| it.sentence == Sentence::Whipped);
     let things = doom.flat_map(|it| it.bared.values()).enumerate();
+    let looks = Yard::of(parish.place).looks;
     let lies = |(k, thing): (usize, &parish::Thing)| {
-        let [feet, _] = before(Sentence::Whipped);
-        let at = feet + CLOTHES[0] * LOOKS.perp() - CLOTHES[1] * k as f32 * LOOKS;
+        let [feet, _] = before(parish.place, Sentence::Whipped);
+        let at = feet + CLOTHES[0] * looks.perp() - CLOTHES[1] * k as f32 * looks;
         Lying {
             thing: thing.clone(),
             at: at.extend(floor.ground_height(at)).into(),
-            turn: LOOKS.perp().to_angle() + 0.35 * (k as f32 - 1.),
+            turn: looks.perp().to_angle() + 0.35 * (k as f32 - 1.),
             since: parish.now,
             lent: false,
         }
@@ -220,17 +240,39 @@ pub(super) fn bared(parish: &Parish, floor: &Footing) -> Vec<Lying> {
 
 /// Where he stands while it is done, and what he has before him in the first
 /// picture. The lens is behind that, so that he sees himself from his left.
-pub(super) fn before(sentence: Sentence) -> [Vec2; 2] {
+pub(super) fn before(place: Place, sentence: Sentence) -> [Vec2; 2] {
+    let yard = Yard::of(place);
     let at = match sentence {
-        Sentence::Beheaded => BLOCK - BEHIND * LOOKS,
-        _ => PILLORY - BEFORE * LOOKS,
+        Sentence::Beheaded => yard.block - BEHIND * yard.looks,
+        _ => yard.pillory - BEFORE * yard.looks,
     };
-    [at, at + Vec2::new(0.25, 1.)]
+    // To his right, and a little back.
+    [at, at + yard.turned(Vec2::new(0.25, 1.))]
+}
+
+impl Default for Yard {
+    fn default() -> Self {
+        GREEN
+    }
+}
+
+impl Yard {
+    fn of(place: Place) -> Self {
+        match place {
+            Place::York => MARKET,
+            _ => GREEN,
+        }
+    }
+
+    /// What lies so on the green, where he looks west, as it lies here.
+    fn turned(self, it: Vec2) -> Vec2 {
+        (-self.looks).rotate(it)
+    }
 }
 
 /// What stands there and looks this way along its own Y.
-fn placed(at: Vec2, floor: &Footing) -> Mat4 {
-    let turn = Quat::from_rotation_z(LOOKS.to_angle() - std::f32::consts::FRAC_PI_2);
+fn placed(at: Vec2, looks: Vec2, floor: &Footing) -> Mat4 {
+    let turn = Quat::from_rotation_z(looks.to_angle() - std::f32::consts::FRAC_PI_2);
     Mat4::from_rotation_translation(turn, at.extend(floor.ground_height(at)))
 }
 
@@ -263,7 +305,10 @@ fn why(now: &Now) -> String {
         (Sentence::Beheaded, _) => {
             "He was whipped, and he has not changed. It costs him his head.".into()
         }
-        (_, What::Wounded) => "He has shed a neighbour's blood. Eight strokes.".into(),
+        (_, What::Wounded) => match now.parish.place {
+            Place::York => "He has shed blood in this city. Eight strokes.".into(),
+            _ => "He has shed a neighbour's blood. Eight strokes.".into(),
+        },
         (_, What::Took) => {
             "He took what was not his, and he was let off once. Eight strokes.".into()
         }
@@ -273,7 +318,8 @@ fn why(now: &Now) -> String {
 
 impl Scene {
     fn begin(sentence: Sentence, now: &Now) -> Self {
-        let [at, _] = before(sentence);
+        let [at, _] = before(now.parish.place, sentence);
+        let looks = Yard::of(now.parish.place).looks;
         let feet = at.extend(now.floor.ground_height(at));
         let hand = Law::serves(now, None);
         let hand = Some(hand).filter(|who| now.cast.contains(who) && !now.parish.is_dead(who));
@@ -286,7 +332,8 @@ impl Scene {
             ahead: 0.,
             speaks: 0.,
             strokes: 0,
-            gait: Locomotion::idle(feet, LOOKS.x.atan2(-LOOKS.y)),
+            york: now.parish.place == Place::York,
+            gait: Locomotion::idle(feet, looks.x.atan2(-looks.y)),
         }
     }
 
@@ -305,6 +352,11 @@ impl Scene {
     }
 
     fn says(&mut self, line: &str) -> Turn {
+        let line = if self.york {
+            law::words::in_york(line)
+        } else {
+            line.into()
+        };
         let who = self.hand.as_deref().unwrap_or_default();
         let line = format!("{}: {line}", law::words::speaker(who, true));
         self.speaks = LINE + LETTER * line.chars().count() as f32;
@@ -401,9 +453,10 @@ impl Scene {
 
     /// Who stands where, and what they look at.
     fn places(&self, now: &Now) -> Vec<(String, Errand, [Vec2; 2])> {
+        let yard = Yard::of(now.parish.place);
         let (middle, back) = match self.sentence {
-            Sentence::Beheaded => (BLOCK, 0.),
-            _ => (PILLORY, BACK[0]),
+            Sentence::Beheaded => (yard.block, 0.),
+            _ => (yard.pillory, BACK[0]),
         };
         let mut all = vec![];
         let mut add = |who: &String, to: Vec2, at: Vec2| {
@@ -418,10 +471,10 @@ impl Scene {
         if let Some(hand) = &self.hand {
             // Behind him at his right, or on that side of the block.
             let side = match self.sentence {
-                Sentence::Beheaded => Vec2::from_angle(std::f32::consts::FRAC_PI_2) * acts::CUTS,
-                _ => Vec2::from_angle(acts::ROUND_HIM) * acts::WHIPS,
+                Sentence::Beheaded => yard.turned(Vec2::Y) * acts::CUTS,
+                _ => yard.turned(Vec2::from_angle(acts::ROUND_HIM)) * acts::WHIPS,
             };
-            let to = middle - back * LOOKS;
+            let to = middle - back * yard.looks;
             add(hand, to, to + side);
         }
         if self.part >= Part::Freed && self.sentence != Sentence::Beheaded {
@@ -430,9 +483,27 @@ impl Scene {
         let others = now.cast.iter().skip(1);
         let others = others.filter(|who| Some(*who) != self.hand.as_ref());
         let others = others.filter(|who| !now.parish.is_dead(who));
-        for (who, [far, turn]) in others.zip(RING) {
+        // In York there are too many of them, and those come who are near.
+        let far = |who: &&String| {
+            let person = now.parish.folk.get(*who);
+            person.map_or(f32::MAX, |it| Vec2::from(it.at).distance(middle))
+        };
+        let shut = |who: &&String| {
+            let person = now.parish.folk.get(*who);
+            person.is_some_and(|it| {
+                ["cell-", "sells-"]
+                    .iter()
+                    .any(|to| it.place.starts_with(to))
+            })
+        };
+        let mut others: Vec<_> = others.collect();
+        if now.parish.place == Place::York {
+            others.retain(|who| !shut(who));
+            others.sort_by(|a, b| far(a).total_cmp(&far(b)));
+        }
+        for (who, [far, turn]) in others.into_iter().zip(RING) {
             let turn = turn.to_radians();
-            let side = LOOKS.rotate(Vec2::new(turn.cos(), -turn.sin()));
+            let side = yard.looks.rotate(Vec2::new(turn.cos(), -turn.sin()));
             add(who, middle, middle + far * side);
         }
         all
@@ -440,14 +511,26 @@ impl Scene {
 }
 
 impl Doom {
-    pub fn settle(&mut self, walks: Vec<Arc<Walk>>, floor: &mut Footing) {
+    pub fn settle(&mut self, walks: Vec<Arc<Walk>>, place: Place, floor: &mut Footing) {
+        if place == Place::Way {
+            return;
+        }
         self.walks = walks;
-        self.places = [PILLORY, BLOCK].map(|at| placed(at, floor));
+        let yard = Yard::of(place);
+        self.yard = yard;
+        self.places = [yard.pillory, yard.block].map(|at| placed(at, yard.looks, floor));
         floor.put(Obstacle {
-            centre: PILLORY,
-            along: LOOKS.perp(),
+            centre: yard.pillory,
+            along: yard.looks.perp(),
             half: COVERS,
         });
+    }
+
+    /// It stands in the other place from now on.
+    #[cfg(test)]
+    pub fn moves(&mut self, place: Place, floor: &mut Footing) {
+        let walks = std::mem::take(&mut self.walks);
+        self.settle(walks, place, floor);
     }
 
     /// Who has to be where from the next picture on, once.
@@ -526,6 +609,9 @@ impl Doom {
             }
             Turn::Frees => {
                 now.parish.let_go();
+                if now.parish.place == Place::York {
+                    now.parish.hand_back();
+                }
                 self.scene = None;
                 (self.trunk, self.held) = (None, None);
                 self.cords.drop();
@@ -548,7 +634,7 @@ impl Doom {
         let block = self.places[1];
         Wood {
             at: block.transform_point3(Vec3::NEG_Y * AHEAD),
-            ahead: LOOKS,
+            ahead: self.yard.looks,
             half: BROAD,
             high: TALL,
             hollow: [AHEAD, DIPS[0], DIPS[1]],
@@ -557,7 +643,7 @@ impl Doom {
 
     /// He is as they hold him, whatever the walk makes of him.
     fn pose(&mut self, now: &mut Now, frames: &mut [Frame]) {
-        let wood = self.wood();
+        let (wood, looks) = (self.wood(), self.yard.looks);
         let (Some(scene), Some(walk)) = (&mut self.scene, self.walks.first()) else {
             return;
         };
@@ -569,7 +655,7 @@ impl Doom {
             }
             return;
         }
-        let [at, _] = before(scene.sentence);
+        let [at, _] = before(now.parish.place, scene.sentence);
         let floor = &*now.floor;
         let ground = |p: Vec2| floor.ground_height(p);
         let feet = at.extend(ground(at));
@@ -582,14 +668,14 @@ impl Doom {
         if scene.sentence == Sentence::Beheaded {
             let block = Block {
                 at: self.places[1].w_axis.truncate(),
-                ahead: LOOKS,
+                ahead: looks,
                 high: HOLLOW,
             };
             walk.kneel(&mut frame, block, scene.bowed());
         } else {
             let board = Board {
                 at: self.places[0].w_axis.truncate(),
-                ahead: LOOKS,
+                ahead: looks,
                 high: HIGH,
                 wide: WIDE,
             };
@@ -727,7 +813,7 @@ impl System for Doom {
             .view
             .eye
             .truncate()
-            .distance(before(Sentence::Whipped)[0])
+            .distance(before(now.parish.place, Sentence::Whipped)[0])
             < REACH;
         if over && near {
             return vec![offer("Put your clothes on", DRESSES)];
@@ -781,7 +867,7 @@ impl System for Doom {
                 .view
                 .eye
                 .truncate()
-                .distance(before(Sentence::Whipped)[0]);
+                .distance(before(now.parish.place, Sentence::Whipped)[0]);
             if now.parish.doom.is_some() && away > REACH {
                 now.parish.takes_along();
                 now.say("You have your clothes under your arm");

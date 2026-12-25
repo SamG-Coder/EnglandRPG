@@ -96,6 +96,7 @@ fn chamber(center: Vec3) -> Result<Scene> {
             seats: vec![],
             waters: vec![],
             deep: vec![],
+            streets: vec![],
             pond: None,
         }),
         vertices,

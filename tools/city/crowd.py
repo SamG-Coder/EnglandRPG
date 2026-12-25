@@ -76,7 +76,7 @@ class Town:
         free = [it for it in self.houses if self.lodgers[it] < self.beds[it]]
         return min(free, key=lambda it: (self.lodgers[it], (self.houses.index(it)*7+n) % len(self.houses)))
 
-    def add(self, trade, women, day, rest=None, ages=(20, 62), outside=False, shop=None):
+    def add(self, trade, women, day, rest=None, ages=(20, 62), outside=False, shop=None, office=None):
         """Somebody new. `day` and `rest` get his random numbers and the place
         where he sleeps, and say where he goes. Nobody has told the player his
         name, so he is called by what he does."""
@@ -99,7 +99,7 @@ class Town:
         who = 'york-'+name.lower().replace(' ', '-')
         self.people.append(dict(
             id=who, name=name, called='the '+trade, sex='f' if woman else 'm', age=int(rng.integers(*ages)),
-            house=None, work=[trade], offices=[], reads=trade in ('merchant', 'friar', 'vicar choral'),
+            house=None, work=[trade], offices=[office] if office else [], reads=trade in ('merchant', 'friar', 'vicar choral'),
             kin={}, basis='C, invented. The trade is one of the city (docs/history/york.md)'))
         whose = dict(who=who, work=who, lodges=home)
         pick = lambda places, some: self.haunts(who, places, some, rng)
@@ -136,6 +136,20 @@ def goes(*kinds, first=(.4, 3.), last=(8.5, 11.4), stay=(.3, .9)):
             hour += rng.uniform(*stay)
         return [*legs, (max(end, hour), bed)]
     return day
+
+
+def keepers(town, talks, holy):
+    """Whoever keeps the peace by day, as the two watchmen do at night, and whoever
+    sits for having broken it. The city had serjeants for its wards (R). Their
+    number is C."""
+    keeps = dict(ages=(26, 48), office='serjeant')
+    always = lambda place: lambda rng, bed, pick: [(0., place), (12., place)]
+    for _ in range(2):
+        town.add('serjeant', 0, stays('guard-bar', (-.6, -.2), (12.2, 12.5)), **keeps)
+        town.add('serjeant', 0, stays('guard-market', (-.3, .3), (12., 12.4)), **keeps)
+        town.add('serjeant', 0, stays('guard-round', (-.2, .4), (12., 12.6)), **keeps)
+    for place, trade in (('cell-bench', 'labourer'), ('cell-window', 'poor man'), ('cell-wall', 'servant')):
+        town.add(trade, 0, always(place), always(place), ages=(22, 55))
 
 
 WEEK = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday')
@@ -206,7 +220,7 @@ def main():
         town.add('swineherd', 0, stays('pen', ends=(8., 10.)), outside=True)
         town.add('market keeper', 0, stays('market-keeper', (.6, .9), (9.8, 10.2)), holy, ages=(35, 60))
         town.add('water carrier', 4, stays('water-round', (0., .5), (9., 10.5)), holy)
-        town.add('watchman', 0, lambda rng, bed, pick: [(1., bed), (6., *pick(talks, 1)), (8., bed), (12.4, 'street-watch')], ages=(25, 50))
+        town.add('watchman', 0, lambda rng, bed, pick: [(1., bed), (6., *pick(talks, 1)), (8., bed), (12.4, 'street-watch')], ages=(25, 50), office='serjeant')
     town.add('hawker', 5, stays('street-round', (.8, 1.2), (9.5, 10.5)), holy)
     for shop, trade in zip(town.of('shop')[2::4], SHOPS):
         inside = shop.replace('shop', 'sells')
@@ -225,6 +239,7 @@ def main():
     for inside, trade in town.sells.items():
         if not town.used[inside]:
             town.add(trade, BEHIND.get(trade, 1), stays(inside), shut, shop=inside)
+    keepers(town, talks, holy)
     town.rounds.sort(key=lambda it: it['who'] != town.people[0]['id'])
 
     def write(name, **what):

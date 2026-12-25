@@ -14,6 +14,8 @@ In the living village the law grows harder on William each time. First they keep
 
 A repeated theft did cost more than the first one (**E**). By one custom a petty thief lost an ear, the next time the other ear, and then he was hanged. Above twelve pence he was hanged at once ([Pollock and Maitland ii](https://oll-resources.s3.us-east-2.amazonaws.com/oll3/store/titles/2314/Pollock_1541-02.html), p. 496).
 
+York has a law of its own in the game: a fine or the kidcote first, and the whip and the block only for a man who does not stop. What is known of its officers, its prison and its fines is on the page on [York](york.md#officers-prison-and-fines).
+
 There is no trace of a pillory, a block or a gallows at Wharram. The nearest pillory found so far is at New Malton, about six miles away, and it stands in a list of rights without a date ([Victoria County History](https://www.british-history.ac.uk/vch/yorks/north/vol1/pp529-537)). A lord needed a grant to have one ([Britton](https://archive.org/stream/brittonenglishtr00nichiala/brittonenglishtr00nichiala_djvu.txt), pp. 62–66). Ours on the green is **C**.
 
 ## At the pillory

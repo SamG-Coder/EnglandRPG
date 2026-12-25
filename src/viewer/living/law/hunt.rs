@@ -6,7 +6,7 @@
 //! at him stands in `parish::Fight::foes`. An errand leads each of them to
 //! where he last saw him, and the fight does the rest.
 use super::*;
-use crate::parish::{Errand, HURRY, Known, Witness, has_to_come};
+use crate::parish::{Errand, HURRY, Known, Witness, has_to_come, is_officer};
 use minds::{NEXT, RUNS, STANDS, Sights, TALKS, at, go, is_guard, table, yard};
 
 /// How near they mean to come to him, in metres, and from where one of them
@@ -75,16 +75,21 @@ fn lies(now: &Now) -> bool {
 
 /// He knows that he has killed, and has nothing else to ask him.
 pub(super) fn is_after(who: &str, now: &Now) -> bool {
-    (now.parish.deeds.iter()).any(|it| is_killing(it) && it.knows(who).is_some())
+    (now.parish.deeds.iter()).any(|it| it.is_grave() && it.knows(who).is_some())
 }
 
 /// He could go at him, and would. A cry wakes whoever sleeps. The lord's men
-/// leave the barn only for a killer whom they see.
+/// leave the barn only for a killer whom they see. In York the officers do it
+/// alone.
 fn can_strike(who: &str, sees: bool, now: &Now) -> bool {
     let i = now.cast.iter().position(|it| it == who);
     let felled = (i.zip(now.bout.as_ref())).is_some_and(|(i, bout)| bout.duel.lies(i));
     let here = now.parish.folk.get(who).is_some_and(|it| it.here());
-    let able = has_to_come(who) || is_guard(who) && sees;
+    let able = if town::is_york(now) {
+        is_officer(who)
+    } else {
+        has_to_come(who) || is_guard(who) && sees
+    };
     able && here && !felled && !close(who, HIM) && !now.parish.is_dead(who)
 }
 
@@ -200,7 +205,7 @@ impl Law {
     }
 
     /// How far beyond him somebody runs who sees him go away.
-    fn ahead(&self, who: &str, now: &Now) -> Vec2 {
+    pub(super) fn ahead(&self, who: &str, now: &Now) -> Vec2 {
         if self.away {
             return Vec2::ZERO;
         }
@@ -222,7 +227,7 @@ impl Law {
         let mut foes = BTreeMap::new();
         for (d, deed) in now.parish.deeds.iter().enumerate() {
             let raging = is_raging(deed, now);
-            if !raging && !is_killing(deed) {
+            if !raging && !deed.is_grave() {
                 continue;
             }
             for (who, known) in &deed.known {
@@ -291,7 +296,7 @@ impl Law {
         }
         let him = now.view.eye.truncate();
         let knows = |who: &String| {
-            let his = |it: &Deed| is_killing(it) && it.knows(who).is_some();
+            let his = |it: &Deed| it.is_grave() && it.knows(who).is_some();
             (now.parish.deeds.iter())
                 .position(his)
                 .filter(|_| !close(who, HIM))
@@ -315,7 +320,13 @@ impl Law {
             return;
         }
         self.hunt.points = POINTS;
-        if let Some(line) = self.line_of("there he is", &who, d, now) {
+        let killed = now.parish.deeds[d].what == What::Killed;
+        let case = if killed {
+            "there he is"
+        } else {
+            "there he goes"
+        };
+        if let Some(line) = self.line_of(case, &who, d, now) {
             self.say(&who, None, line, SHOUT);
         }
         for it in hear {
@@ -409,7 +420,7 @@ impl Law {
         if let Some(who) = who {
             self.says("hold him", &who, now);
         }
-        let Some(deed) = now.parish.deeds.iter().position(is_killing) else {
+        let Some(deed) = now.parish.deeds.iter().position(Deed::is_grave) else {
             return;
         };
         let asked = Asked {

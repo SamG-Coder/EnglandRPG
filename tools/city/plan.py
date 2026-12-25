@@ -81,6 +81,13 @@ FIELD = np.array([-222.4, -357.7])
 FIELD_U, FIELD_V = np.array([.669, .743]), np.array([-.743, .669])
 FIELD_SIZE = (25.4, 28.)
 CROSS = (-236., -349.)
+# the pillory, under the hole for the neck, and the block that is brought when
+# it is needed. src/viewer/living/doom.rs has them too
+PILLORY = (12.5, 19.)
+BLOCK = (16.5, 14.75)
+# The prison lies behind the last houses, where nobody sees it, until its bridge
+# stands: a corner of its floor, and the way that its window looks.
+KIDCOTE = (-286., -399.), (.55, -.83)
 WELL = (-78.9, -93.2)
 STALL = (1.36, .66)              # half of the ground that a stall takes
 
@@ -263,6 +270,22 @@ ROWS = [
     ('Monkgate east', [(29.5, 31.5), (55., 57.), (69., 71.)], 'L', (0., 0.), dict(three=0., trade=False)),
     ('Monkgate west', [(38., 54.5), (60., 76.5)], 'R', (0., 0.), dict(three=0., trade=False)),
 ]
+
+# What a street is called whose rows have another name. Of the lanes without
+# one here we know no name that is old enough.
+CALLED = {'Market': 'Thursday Market', 'Kings Court': "King's Court", 'Cranes': None, 'College Street': None}
+
+
+def named():
+    """The names of the streets, with the line of the houses on each side."""
+    out = []
+    for row, line, *_ in ROWS:
+        words = [w for w in row.split() if w not in ('north', 'south', 'east', 'west') and not w.isdigit()]
+        name = CALLED.get(' '.join(words), ' '.join(words))
+        if name:
+            out.append(dict(name=name, line=[[float(q) for q in p] for p in line]))
+    return out
+
 
 # what closes the side streets: middle, direction across the street, width
 CLOSED = [((-40., -28.5), (-4., -6.), 7.2), ((-2.5, -56.7), (-5., -6.5), 8.2),

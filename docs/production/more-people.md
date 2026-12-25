@@ -90,7 +90,7 @@ The light people of this test are the same six men again and again. Others follo
 | Piece | State |
 |---|---|
 | Smaller people | Done. One more man with the full model takes 491 MiB |
-| Steps | Two light forms, made by [`tools/people/light.py`](../../tools/people/README.md#light-forms-for-a-crowd). Beyond seven metres the far one can hardly be told from the full model |
+| Steps | Two light forms, made by [`tools/people/light.py`](../../tools/people/README.md#light-forms-for-a-crowd). Beyond seven metres the far one can hardly be told from the full model. [Mail](../../tools/people/README.md#light-forms-for-a-crowd) keeps every link, as a flat ring from near and as a small plate from afar |
 | A crowd | Room for eight full models and 110 light people. 94 stood and walked in one picture, see below |
 | Coming and going | Not begun |
 | Time | Not begun |

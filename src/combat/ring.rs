@@ -260,6 +260,21 @@ impl Duel {
         }
     }
 
+    /// Somebody who keeps the peace comes between him and the player. He does
+    /// not go on, and the player lowers his fists too unless he means to strike
+    /// again.
+    pub(crate) fn calms(&mut self, man: usize) {
+        let taken = self.man(man).map_or(0, |it| it.fists.taken);
+        let meant = man == self.who[1];
+        let Some(mind) = self.mind_mut(man).filter(|mind| mind.hostile()) else {
+            return;
+        };
+        mind.relents(taken);
+        if meant && self.boxes() && !self.fighters[0].fists.busy() {
+            self.alert.sink();
+        }
+    }
+
     /// Where somebody stands whom the duel moves, and which way he looks.
     pub(crate) fn stands(&self, man: usize) -> Option<(Vec3, Vec2)> {
         let front = (self.man(man)?.last.as_ref())

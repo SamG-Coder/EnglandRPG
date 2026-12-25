@@ -2,8 +2,10 @@
 //! anybody knows of it or not. Nobody knows of one without a reason: he saw
 //! it, he heard somebody cry out, or he was told. News goes on foot.
 use super::{
-    Act, At, DAY, Days, GUARDS, Job, Kinds, Lying, Moment, PEOPLE, Parish, Reason, Rounds, SHOUT,
-    Sentence, Somebody, TALK, Thing, death,
+    Act, At, Cell, DAY, Days, GUARDS, Job, Kinds, Lying, Moment, PEOPLE, Parish, Place, Reason,
+    Rounds, SHOUT, Sentence, Somebody, TALK, Thing,
+    bounty::{KIDCOTE, officers},
+    death,
     money::Purse,
     rounds::CLOCK,
     things::{Slot, heap, one_of},
@@ -118,6 +120,12 @@ pub struct Deed {
     /// Since when the constable has been asked to see to it.
     #[serde(default)]
     pub complained: Option<Moment>,
+    /// Since when they take him by force for it, in York.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub force: Option<Moment>,
+    /// He has left the place with it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fled: bool,
     /// When whoever keeps watch has told him to go.
     #[serde(default)]
     pub told: Option<Moment>,
@@ -147,6 +155,8 @@ pub enum Wants {
     Back,
     /// So many farthings for it, because he no longer has it.
     Pay(u32),
+    /// So many farthings for all that he has done in York.
+    Fine(u32),
     /// His sword, until somebody answers for him.
     Sword,
     /// He is to come along.
@@ -260,6 +270,12 @@ impl Deed {
         now.since(self.found.unwrap_or(self.when)) < STALE && !self.known.is_empty()
     }
 
+    /// Whoever knows of it does not ask him for anything any more, but goes at
+    /// him.
+    pub fn is_grave(&self) -> bool {
+        self.is_open() && (self.what == What::Killed || self.force.is_some())
+    }
+
     /// Whether this is what he took, by its kind and its owner.
     pub(super) fn is_it(&self, thing: &Thing) -> bool {
         thing.whose == self.to && Some(&thing.kind) == self.with.as_ref()
@@ -313,6 +329,8 @@ impl Parish {
             settled: None,
             refused: BTreeSet::new(),
             complained: None,
+            force: None,
+            fled: false,
             told: None,
             known: BTreeMap::new(),
             found: None,
@@ -336,12 +354,12 @@ impl Parish {
         self.buried.insert(who.into());
     }
 
-    /// Somebody knows that he has killed, and he has not paid for it. Nobody
-    /// gives away his own household.
+    /// Somebody knows that he has killed, or that he does not let them take him,
+    /// and he has not paid for it. Nobody gives away his own household.
     pub fn is_hunted(&self) -> bool {
         let lives = |(who, it): (&String, &Known)| it.who && !self.is_dead(who) && !close(who, HIM);
         let known = |it: &Deed| it.known.iter().any(lives);
-        (self.deeds.iter()).any(|it| it.what == What::Killed && it.is_open() && known(it))
+        self.deeds.iter().any(|it| it.is_grave() && known(it))
     }
 
     fn learns(&mut self, deed: usize, who: &str, how: How, knows: bool, there: Vec2) -> bool {
@@ -473,7 +491,7 @@ impl Parish {
         let dead = |who: &str| self.is_dead(who);
         let all = Rounds::at(self.place);
         let dead: Vec<bool> = (all.rounds.iter()).map(|it| dead(&it.who)).collect();
-        let officer = Some(constable()).filter(|who| !self.is_dead(who));
+        let officer = self.peace().filter(|who| !self.is_dead(who));
         let gone = self.buried.clone();
         let fresh = |it: &&mut Deed| it.is_lost() || it.is_talked_about(end) && !it.what.is_stay();
         let mut told: Vec<&mut Deed> = self.deeds.iter_mut().filter(fresh).collect();
@@ -533,7 +551,8 @@ impl Parish {
             after && self.folk.get(who).is_some_and(|it| near(it.at))
         };
         let after = |it: &Deed| it.is_open() && it.known.iter().any(comes);
-        self.asked.is_some() || self.is_accused() || self.deeds.iter().any(after)
+        let hunted = self.is_accused() || self.is_hunted();
+        self.asked.is_some() || hunted || self.deeds.iter().any(after)
     }
 
     /// Where he has what he took then, if he still has it.
@@ -632,6 +651,22 @@ impl Parish {
         true
     }
 
+    /// Who hears of it here in the end.
+    fn peace(&self) -> Option<&'static str> {
+        match self.place {
+            Place::York => officers().map(|it| it.id.as_str()).next(),
+            _ => Some(constable()),
+        }
+    }
+
+    /// Where they keep what they have taken from him.
+    fn keepers_chest(&self) -> &'static str {
+        match self.place {
+            Place::York => KIDCOTE,
+            _ => constable(),
+        }
+    }
+
     /// His sword goes into the constable's house. It stays his own.
     pub fn hand_over(&mut self) -> bool {
         let Some(sword) = self.man.give(At::Sword) else {
@@ -641,14 +676,14 @@ impl Parish {
             whose: Some(HIM.into()),
             ..sword
         };
-        let chest = self.chests.entry(constable().into()).or_default();
+        let chest = self.chests.entry(self.keepers_chest().into()).or_default();
         heap(&mut chest.things, sword);
         true
     }
 
     /// Where his sword lies in the constable's chest, if he has it.
     fn kept(&self) -> Option<usize> {
-        let chest = self.chests.get(constable())?;
+        let chest = self.chests.get(self.keepers_chest())?;
         (chest.things.iter()).position(|it| it.whose.as_deref() == Some(HIM))
     }
 
@@ -658,7 +693,8 @@ impl Parish {
 
     /// The constable gives it back.
     pub fn hand_back(&mut self) -> bool {
-        let chest = self.kept().zip(self.chests.get_mut(constable()));
+        let keeps = self.keepers_chest();
+        let chest = self.kept().zip(self.chests.get_mut(keeps));
         let Some(sword) = chest.and_then(|(at, chest)| one_of(&mut chest.things, at)) else {
             return false;
         };
@@ -697,10 +733,12 @@ impl Parish {
                 && (it.known.values()).all(|known| finite(&known.at) && finite(&known.there))
         };
         let asked = |it: &Asked| it.deed < self.deeds.len();
+        let cell = |it: &Cell| it.until.is_sound();
         let led = |it: &Led| it.until.is_sound() && it.at.iter().all(finite);
         self.deeds.iter().all(sound)
             && self.asked.as_ref().is_none_or(asked)
             && self.led.as_ref().is_none_or(led)
+            && self.cell.as_ref().is_none_or(cell)
             && (self.errands.values()).all(|it| {
                 let stands =
                     |it: super::Stand| finite(&it.faces) && it.looks.iter().all(|x| x.is_finite());

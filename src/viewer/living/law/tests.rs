@@ -7,6 +7,7 @@ use folk::tests::{CAST, Stage};
 mod hunt;
 mod night;
 mod suspects;
+mod town;
 
 /// Out of everybody's sight.
 const AWAY: Vec2 = Vec2::new(18., -18.);
@@ -694,7 +695,7 @@ fn the_constable_comes_to_the_smithy_and_to_the_lane() {
 
 #[test]
 fn the_lane_is_the_village_and_his_own_yard_is_not() {
-    let village = |x: f32, y: f32| is_village(Vec2::new(x, y));
+    let village = |x: f32, y: f32| is_lane(Vec2::new(x, y));
     // The lane, the smithy, the oven, the churchyard.
     assert!(village(2.5, 20.) && village(-11.6, 29.) && village(9., -54.));
     assert!(village(-60., -243.) && village(0.5, 9.7));

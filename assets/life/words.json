@@ -86,6 +86,14 @@
     "street-watch": ["round the streets", "on watch in the streets"],
     "water-round": ["round with my water", "carrying water"],
     "stroll": ["for a walk", "walking about"],
+    "guard-bar": ["to Monk Bar", "on guard inside Monk Bar"],
+    "guard-market": ["to the market cross", "on guard at the market cross"],
+    "guard-round": ["round the ward", "going round the ward"],
+    "cell": ["nowhere", "in the kidcote"],
+    "cell-bench": ["nowhere", "in the kidcote"],
+    "cell-window": ["nowhere", "in the kidcote"],
+    "cell-wall": ["nowhere", "in the kidcote"],
+    "cell-door": ["to the market", "in the Thursday Market"],
     "to": ["home", "not in this part of the city"]
   },
   "feasts": {
@@ -1251,6 +1259,45 @@
     "water-round": { "anybody": [
       "It is heavier than it looks.",
       "From the river to the kitchen, ten times a day."
+    ] },
+    "guard-bar": { "anybody": [
+      "Keep the peace in there, and we have nothing to say to each other.",
+      "The sword stays in its scabbard inside these walls.",
+      "The mayor has had word of robbers on the road. We look at everybody."
+    ] },
+    "guard-market": { "anybody": [
+      "Cutpurses love a market day. Mind your purse.",
+      "Whoever strikes somebody here pays for it, or he sits in the kidcote.",
+      "If somebody has robbed you, say so at once."
+    ] },
+    "guard-round": { "anybody": [
+      "Goodramgate is quiet. I want it to stay like that.",
+      "I go round until the curfew. Then the night watch has it."
+    ] },
+    "cell-bench": { "anybody": [
+      "I hit a man with his own jug. It was a good jug.",
+      "Bread in the morning and water all day. You get used to it.",
+      "The scratches are not mine. He was here longer than I am."
+    ] },
+    "cell-window": { "anybody": [
+      "I walked the streets after the curfew. I had nowhere to sleep.",
+      "Here I am dry, and nobody chases me away.",
+      "From here you hear the river, if they are quiet up there."
+    ] },
+    "cell-wall": { "anybody": [
+      "They say I took a cup from my master. I took it to be mended.",
+      "Do not run from them. Whoever runs pays more the next time.",
+      "The chain is for those who try the door."
+    ] },
+    "stop fighting": { "anybody": [
+      "In the king's name, stop that. Put up your hands.",
+      "Enough. Stop it at once.",
+      "Stop, or we take you by force."
+    ] },
+    "there he goes": { "anybody": [
+      "There he is. Take him.",
+      "That is the man. Hold him.",
+      "There he goes. Come with me."
     ] },
     "stroll": { "anybody": [
       "I walk because I like it.",

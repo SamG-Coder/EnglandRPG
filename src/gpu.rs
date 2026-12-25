@@ -1140,24 +1140,32 @@ impl Buffer {
             .range(end - offset);
         (info, ((start - offset) / each) as u32)
     }
+    #[track_caller]
     pub fn write<T: bytemuck::Pod>(&self, data: &[T]) -> Result<()> {
         self.write_pair(data, &[])
     }
 
     /// Stage an optional suffix in the same mapping, without making a
     /// temporary copy of a large texture atlas.
+    #[track_caller]
     pub fn write_pair<T: bytemuck::Pod>(&self, data: &[T], tail: &[T]) -> Result<()> {
         ensure!(
             size_of_val(data).checked_add(size_of_val(tail)) == Some(self.size as usize),
-            "host write size"
+            "host write size, {} and {} bytes for {} at {}",
+            size_of_val(data),
+            size_of_val(tail),
+            self.size,
+            std::panic::Location::caller()
         );
         self.write_start(data, tail)
     }
     /// Update CPU-owned rows only. A GPU-owned suffix must survive an
     /// unrelated rigid pose change (including the last frame of a swing).
+    #[track_caller]
     pub fn write_prefix<T: bytemuck::Pod>(&self, data: &[T]) -> Result<()> {
         self.write_start(data, &[])
     }
+    #[track_caller]
     fn write_start<T: bytemuck::Pod>(&self, data: &[T], tail: &[T]) -> Result<()> {
         let bytes = bytemuck::cast_slice::<T, u8>(data);
         let end = bytemuck::cast_slice::<T, u8>(tail);
@@ -1167,7 +1175,11 @@ impl Buffer {
                     .len()
                     .checked_add(end.len())
                     .is_some_and(|n| n <= self.size as usize),
-            "host write size"
+            "host write size, {} and {} bytes for {} at {}",
+            bytes.len(),
+            end.len(),
+            self.size,
+            std::panic::Location::caller()
         );
         unsafe {
             let p =

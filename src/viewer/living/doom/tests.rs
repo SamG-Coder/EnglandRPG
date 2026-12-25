@@ -25,9 +25,10 @@ fn stage(sentence: Sentence, what: What) -> Stage {
         sentence,
         what,
         when,
+        place: Place::Wharram,
     });
     parish.bring_to(sentence);
-    it.living.moved = Some(before(sentence));
+    it.living.moved = Some(before(Place::Wharram, sentence));
     it
 }
 
@@ -68,7 +69,10 @@ fn he_is_whipped_stands_until_noon_and_goes_home() {
         assert_eq!(wears(&it), [Slot::Braies, Slot::Hose]);
         // His feet are before the boards, and he does not leave them.
         let at = it.at(0);
-        assert!(at.distance(before(Sentence::Whipped)[0]) < 1e-3, "{at}");
+        assert!(
+            at.distance(before(Place::Wharram, Sentence::Whipped)[0]) < 1e-3,
+            "{at}"
+        );
         assert_eq!(it.living.hint(), "X   Shut your eyes");
         for key in [K::KeyI, K::KeyT, K::KeyL, K::KeyN, K::KeyZ] {
             assert!(it.press(key));
@@ -264,7 +268,7 @@ fn whoever_loses_his_head_goes_back_to_the_last_morning() {
     assert_eq!(day(&it), 6);
     it.living.go_on_to(4.99);
     it.living.parish.bring_to(Sentence::Whipped);
-    it.living.moved = Some(before(Sentence::Whipped));
+    it.living.moved = Some(before(Place::Wharram, Sentence::Whipped));
     it.run(60., 5.);
     assert_eq!(day(&it), 6);
 }
@@ -281,8 +285,8 @@ fn everybody_stands_round_him_and_nobody_before_the_lens() {
             _ => acts::WHIPS,
         };
         let middle = match sentence {
-            Sentence::Beheaded => BLOCK,
-            _ => PILLORY - BACK[0] * LOOKS,
+            Sentence::Beheaded => GREEN.block,
+            _ => GREEN.pillory - BACK[0] * GREEN.looks,
         };
         assert!((hand.distance(middle) - near).abs() < 0.05, "{hand}");
         let other = it.at(1);
@@ -314,7 +318,7 @@ fn it_begins_again_after_loading() {
     let text = serde_json::to_string(&it.living.parish).unwrap();
     let mut again = Stage::small(FAR);
     again.living.parish = serde_json::from_str(&text).unwrap();
-    again.living.moved = Some(before(Sentence::Whipped));
+    again.living.moved = Some(before(Place::Wharram, Sentence::Whipped));
     let bared = again.living.parish.doom.clone();
     let said = course(&mut again, 60., |it| part_of(it) == Some(Part::Whipped));
     assert_eq!(said.len(), 1);
@@ -322,7 +326,7 @@ fn it_begins_again_after_loading() {
     let stands = again
         .living
         .stands(&Footing::level([-Vec2::splat(30.), Vec2::splat(30.)], FAR).unwrap());
-    let [at, _] = before(Sentence::Whipped);
+    let [at, _] = before(Place::Wharram, Sentence::Whipped);
     assert!(stands.eye.truncate().distance(at) < 0.01);
     course(&mut again, 60., |it| !it.living.keeps_him());
     let days = [&again, &it].map(|it| it.living.parish.now.date().day);

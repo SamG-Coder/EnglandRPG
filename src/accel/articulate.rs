@@ -168,6 +168,8 @@ pub(super) struct Skinner {
     /// The joints of a new pose have been handed over.
     begun: bool,
     extra: Option<opened::Extra>,
+    /// Wounds can open on him. Nobody of a crowd has the joints for that.
+    opens: bool,
     shape: opened::Shape,
     /// A wound of this man has not been drawn yet.
     wounded: bool,
@@ -180,6 +182,29 @@ pub(super) struct Skinner {
 /// How many parts come before the first garment.
 pub(super) fn bare<'a>(pieces: impl Iterator<Item = &'a Piece>) -> usize {
     pieces.take_while(|p| p.cloth.is_none()).count()
+}
+
+/// So many joints has somebody in whom wounds can open, or not.
+fn room(opens: bool) -> usize {
+    JOINTS + if opens { EXTRA } else { 0 }
+}
+
+/// His joints as the card reads them, with those that wounds have added. As
+/// soon as one man of a scene is wounded there are such lists for all.
+fn lay_out(
+    rows: &mut Vec<[[f32; 4]; 2]>,
+    joints: &[Rigid; JOINTS],
+    opened: Option<&[(u8, Rigid)]>,
+    opens: bool,
+) {
+    rows.clear();
+    rows.extend(joints.iter().map(|j| j.dual()));
+    if let Some(opened) = opened.filter(|_| opens) {
+        rows.resize(room(opens), Rigid::ID.dual());
+        for (row, joint) in opened {
+            rows[usize::from(*row)] = joint.dual();
+        }
+    }
 }
 
 /// Steps of 0.6 mm in the same box as bodies.glsl. It holds the entire
@@ -283,6 +308,8 @@ impl Skinner {
                 bare,
                 ..Dispatch::zeroed()
             });
+            let rings: Vec<_> = corners(piece).chunks(piece.link).collect();
+            let shares: Vec<_> = piece.sewn.chunks(piece.link).collect();
             let bound = corners(piece).iter().enumerate().map(|(i, v)| {
                 let at = v.position.truncate();
                 // The spare high byte selects a cloth-cell frame. Attached
@@ -302,8 +329,12 @@ impl Skinner {
                     } else if let Some((_, lid)) = lids.next_if(|(k, _)| *k as usize == i) {
                         (at, *lid)
                     } else {
-                        let sleeve = piece.sewn.get(i).copied();
-                        (at, weights(at, &actor.walk, piece.region, sleeve))
+                        let k = i / piece.link;
+                        let ring = rings[k].iter().map(|v| v.position.truncate());
+                        let middle = ring.sum::<Vec3>() / rings[k].len() as f32;
+                        let share = |own: &&[f32]| own.iter().sum::<f32>() / own.len() as f32;
+                        let sleeve = shares.get(k).map(share);
+                        (at, weights(middle, &actor.walk, piece.region, sleeve))
                     };
                 Bound::from(&Binding {
                     rest,
@@ -335,7 +366,7 @@ impl Skinner {
         let bytes = (cloth.len() + 1) * size_of::<cloth::Correction>();
         let motion = Buffer::new(g, bytes as u64, Usage::STORAGE_BUFFER, true)?;
         motion.write(&vec![cloth::Correction::ID; cloth.len() + 1])?;
-        let joints = JOINTS + if actor.flesh { EXTRA } else { 0 };
+        let joints = room(actor.flesh);
         // The last two rows are for a seat.
         let palette = Buffer::new(g, (32 * (joints + 2)) as u64, Usage::STORAGE_BUFFER, true)?;
         let group = |parts: &[Dispatch], pieces: &[&Piece]| {
@@ -412,6 +443,7 @@ impl Skinner {
             stale: false,
             begun: false,
             extra: None,
+            opens: actor.flesh,
             shape: Default::default(),
             wounded: false,
             whole: true,
@@ -478,14 +510,7 @@ impl Skinner {
             cloth.wear(self.clothes.iter().map(|w| w.shows(dress)));
         }
         let rows = &mut self.shape.rows;
-        rows.clear();
-        rows.extend(frame.joints.iter().map(|j| j.dual()));
-        if let Some(opened) = opened {
-            rows.resize(JOINTS + EXTRA, Rigid::ID.dual());
-            for (row, joint) in opened {
-                rows[usize::from(*row)] = joint.dual();
-            }
-        }
+        lay_out(rows, &frame.joints, opened, self.opens);
         self.seat = frame.press.and_then(Press::rows).map_or(0, |seat| {
             rows.extend(seat);
             rows.len() as u32 - 2

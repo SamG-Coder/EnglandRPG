@@ -1,12 +1,13 @@
 //! Optional full exterior check. Read only the animated body, lining and
 //! garments. Omit eyes, scalp and individual hairs from the fitting data.
+use super::{lay_out, room};
 use crate::{
     accel::{COMPUTE, STREAM_BLOCK_VERTICES, UploadOptions, World},
     footing::{EYE, Footing},
     gpu::{self, Buffer, Gpu, Queue, Usage},
     motion::{Kind, Part, Time},
     nvidia::layers::Layer,
-    people::{Frame, Locomotion},
+    people::{Frame, JOINTS, Locomotion, Rigid},
     scene::Scene,
 };
 use anyhow::{Context, Result};
@@ -214,4 +215,24 @@ impl super::Skinner {
         assert!(cloth.next().is_none());
         Ok(items)
     }
+}
+
+#[test]
+fn wounds_of_one_man_add_no_joints_to_a_crowd() {
+    let joints = [Rigid::ID; JOINTS];
+    let mut rows = vec![];
+    for opened in [None, Some(&[][..])] {
+        lay_out(&mut rows, &joints, opened, false);
+        assert_eq!(rows.len(), room(false));
+    }
+    let hand = Rigid {
+        offset: Vec3::X,
+        ..Rigid::ID
+    };
+    let last = (room(true) - 1) as u8;
+    lay_out(&mut rows, &joints, Some(&[(last, hand)]), true);
+    assert_eq!(rows.len(), room(true));
+    assert_eq!(rows[usize::from(last)], hand.dual());
+    lay_out(&mut rows, &joints, None, true);
+    assert_eq!(rows.len(), JOINTS);
 }

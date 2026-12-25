@@ -18,6 +18,7 @@ sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'wa
 import church  # noqa: E402
 import floor  # noqa: E402
 import front  # noqa: E402
+import gaol  # noqa: E402
 import gate  # noqa: E402
 import grain  # noqa: E402
 import ground as land  # noqa: E402
@@ -32,6 +33,7 @@ import people  # noqa: E402
 import plan  # noqa: E402
 import roof  # noqa: E402
 import shops  # noqa: E402
+import signs  # noqa: E402
 import stone  # noqa: E402
 import street  # noqa: E402
 import way  # noqa: E402
@@ -87,6 +89,7 @@ class City:
         self.looks, self.tops, self.faces, self.gaps = {}, [], [], []
         # where each open shop is and what is made there
         self.trades = []
+        self.signs, self.ales = [], []
         self.village = Village()
         self.taken, self.footprints = [], []
         # what people come for: doors, shop boards, stalls and carts
@@ -273,6 +276,7 @@ class City:
                         brace=f.brace, every=f.every, fine=near, stone_foot=storeys == 2 and own.random() < .07,
                         louvre=own.random() < .3, sides=sides, parts=f.rows, posts=f.posts, look=self.look(here))
         self.stand(h, (*at, z), d, mesh, row)
+        signs.ale(self, h, (*at, z), d)
         c = at+d*.5*wide+back*.5*h.deep
         self.footprints.append((*c, d[0], d[1], .5*wide, .5*h.deep))
         self.fronts(h, at, d)
@@ -323,6 +327,33 @@ class City:
         self.hang(grip, d)
         for p, way in h.lamps:
             self.hang(there(p), level(way))
+
+    def kidcote(self):
+        """The prison of the city, see gaol.py."""
+        at, d = np.array(plan.KIDCOTE[0]), np.array(plan.KIDCOTE[1])/np.hypot(*plan.KIDCOTE[1])
+        h = gaol.Gaol(self.own('kidcote'))
+        spin = np.stack([d, [-d[1], d[0]]], 1)
+        flat = lambda p: spin@np.array(p[:2], float)+at
+        corners = [flat(p) for p in ((-1., -1.), (gaol.WIDE+1., -1.), (gaol.WIDE+1., gaol.DEEP+1.), (-1., gaol.DEEP+1.))]
+        high = float(max(self.ground.height(*p) for p in corners))+.12
+        there = lambda p: [*flat(p).tolist(), float(p[2])+high]
+        level = lambda v: (spin@np.array(v, float)).tolist()
+        box = lambda lo, hi: [tuple(flat(p)) for p in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))]
+        mesh = kit.Mesh()
+        mesh.join(h.mesh.placed([*at, high], d))
+        kit.rods(mesh, [there((-.05, 1.05, 2.03))], [there((.34, 1.05, 2.03))], .008, street.IRON, 'iron', 8, .6)
+        self.part('Kidcote', mesh)
+        self.hang(there((.30, 1.05, 1.90)), d)
+        self.floors += [(box(*q), high) for q in h.free()]
+        self.taken += [box(*q) for q in h.shut()]
+        for s in h.seats():
+            self.seats.append(dict(s, at=there(s['at']), front=level(s['front']), feet=flat(s['feet']).tolist(),
+                                   sword=[flat(p).tolist() for p in s['sword']]))
+        for r in h.interiors():
+            holes = [[*there(q[:3]), *level(q[3:5]), q[5]] for q in r['openings']]
+            self.interiors.append(dict(center=there(r['center']), half=r['half'], angle=float(np.arctan2(d[1], d[0])),
+                                       stops=r['stops'], openings=holes))
+        self.cell = [(name, flat(p), np.array(level(w))) for name, p, w in h.stands()]
 
     def lend(self, name, base, at, yaw):
         """A thing of the village, stood up here. base is a point below it there."""
@@ -1048,6 +1079,7 @@ class City:
                     lower=[float(q) for q in land.LOWER], pitch=pitch, shape=[int(nx), int(ny)],
                     smokes=np.round(self.smokes, 3).tolist(), lamps=np.round(self.lamps, 3).tolist(),
                     fires=np.round(self.fires, 3).tolist(), interiors=self.interiors, seats=rounded(self.seats),
+                    streets=plan.named(),
                     height_mm=high.ravel().tolist(), barriers=np.round(boxes, 3).tolist(), plants=trees,
                     patches={k: np.round(np.array(v, float), 4).tolist()
                              for k, v in sorted(self.patches.items())},
@@ -1133,7 +1165,7 @@ def _face(mesh, rng, origin, u, n, length):
 def main():
     clock = time.time()
     city = City(sys.argv[1] if len(sys.argv) > 1 else 'out/york')
-    for step in ('rows', 'lady_row', 'churches', 'walls', 'precincts', 'market', 'well', 'closings', 'furniture',
+    for step in ('rows', 'lady_row', 'churches', 'walls', 'precincts', 'market', 'well', 'kidcote', 'closings', 'furniture',
                  'paving', 'sward', 'beyond', 'country'):
         getattr(city, step)()
         print(f'{step:10} {time.time()-clock:6.1f} s', sum(len(p[1][1]) for p in city.parts), flush=True)

@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     menu::PackRow,
-    parish::{Debt, House, Kinds, Moment, money::written},
+    parish::{Debt, House, Kinds, Moment, Place, money::written},
 };
 use legend::kept;
 use pack::{PEOPLE, the};
@@ -36,6 +36,34 @@ fn row(debt: &Debt, now: Moment, kinds: &Kinds, act: String) -> PackRow {
     }
 }
 
+/// What is on his head in one of the places.
+fn price((place, sum): (Place, u32)) -> PackRow {
+    let (name, notes) = match place {
+        Place::York => (
+            "The city of York",
+            [
+                "They know what you have done there.",
+                "Whoever keeps the peace takes you when he sees you.",
+                "You pay him, or you sit in the kidcote.",
+            ],
+        ),
+        _ => (
+            "Wharram",
+            [
+                "They know what you have done there.",
+                "Henry Rogerson takes you when he sees you.",
+                "You answer for it before him.",
+            ],
+        ),
+    };
+    PackRow {
+        name,
+        place: "wanted",
+        amount: kept(written(sum)),
+        notes,
+    }
+}
+
 impl Living {
     pub(super) fn debts(&self) -> Vec<PackRow> {
         let act = |debt: &Debt| {
@@ -45,9 +73,10 @@ impl Living {
                 "It is your mother's debt."
             }
         };
+        let prices = self.parish.bounties().into_iter().map(price);
         let all = self.parish.owed().into_iter();
-        all.map(|(_, it)| row(it, self.parish.now, &self.kinds, act(it).into()))
-            .collect()
+        let all = all.map(|(_, it)| row(it, self.parish.now, &self.kinds, act(it).into()));
+        prices.chain(all).collect()
     }
 
     /// What he owes in this house, with its places in the list.

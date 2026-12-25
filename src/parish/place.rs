@@ -20,8 +20,9 @@ impl Parish {
     /// in the other one.
     pub fn arrives(&mut self, place: Place) {
         if self.place == place {
-            return;
+            return self.arms_the_watch();
         }
+        self.gets_away();
         let there = self.elsewhere.remove(&place).unwrap_or_default();
         let here = std::mem::replace(&mut self.lying, there);
         self.elsewhere.insert(self.place, here);
@@ -34,7 +35,9 @@ impl Parish {
         self.errands.clear();
         self.hidden.clear();
         (self.asked, self.led) = (None, None);
-        (self.place, self.stood) = (place, None);
+        (self.place, self.stood, self.cell) = (place, None, None);
+        self.arms_the_watch();
+        self.is_named(self.now);
     }
 }
 
@@ -51,7 +54,9 @@ fn what_lies_about_in_the_village_waits_there_for_him() {
     assert!(it.stood.is_some());
     it.arrives(Place::York);
     assert!(it.lying.is_empty() && it.stood.is_none());
-    assert_eq!(it.things().count(), all);
+    // The officers there have swords of their own.
+    let keep = super::bounty::officers().count();
+    assert_eq!(it.things().count(), all + keep);
     it.lay(Thing::new("torch"), [2.; 3], 0.);
     let text = serde_json::to_string(&it).unwrap();
     let mut it: Parish = serde_json::from_str(&text).unwrap();

@@ -83,9 +83,20 @@ pub struct Site {
     pub waters: Vec<crate::pond::Basin>,
     #[serde(default)]
     pub deep: Vec<[f32; 4]>,
+    /// The fronts of the streets that have names.
+    #[serde(default)]
+    pub streets: Vec<Street>,
     /// The water that he can wade into, if anybody can.
     #[serde(skip)]
     pub pond: Option<std::sync::Arc<crate::pond::Waters>>,
+}
+
+/// One side of a street, along its houses.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Street {
+    pub name: String,
+    pub line: Vec<[f32; 2]>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -581,6 +592,7 @@ mod tests {
             seats: vec![],
             waters: vec![],
             deep: vec![],
+            streets: vec![],
             pond: None,
         };
         assert!(s.validate().is_ok());

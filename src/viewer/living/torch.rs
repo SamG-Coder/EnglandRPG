@@ -225,9 +225,9 @@ fn put_away(man: &mut Man) {
 }
 
 /// Whether he keeps watch and has a lantern for it. The neighbours have one from
-/// when they set out until they go home. The lord's men, who watch by day too,
-/// take one up in the dark, and as long as it is neither dark nor light only
-/// where nobody sees it.
+/// when they set out until they go home. The lord's men and the officers of
+/// York, who watch by day too, take one up in the dark, and as long as it is
+/// neither dark nor light only where nobody sees it.
 fn watches(parish: &Parish, who: &str, had: bool, unseen: bool) -> bool {
     let all = Rounds::at(parish.place);
     let goes = parish.folk.get(who).and_then(|it| all.place(&it.place));
@@ -236,7 +236,8 @@ fn watches(parish: &Parish, who: &str, had: bool, unseen: bool) -> bool {
         let [needs, now] = parish.needs_light();
         if now || unseen { needs } else { had }
     };
-    watches && (!parish::GUARDS.contains(&who) || needs())
+    let by_day = parish::GUARDS.contains(&who) || parish::is_officer(who);
+    watches && (!by_day || needs())
 }
 
 /// So many seconds have gone by at once while nobody looked.

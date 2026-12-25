@@ -23,6 +23,7 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rings
 import tresses
 from cape import shares
 from unsewn import unsewn
@@ -63,6 +64,13 @@ MAPPED = -3
 # as it is, the ball with the iris, and the rims of the lids with what lies
 # behind the iris. From afar the clear front is thinner than a pixel.
 EYES = {"near": {-2: 10_000, -3: 7000, -1: 3000}, "far": {-3: 900, -1: 500}}
+# The padding under mail keeps so many metres within it. Both are drawn in under
+# the girdle and thinned, each in its own way, and it came through at the waist.
+WITHIN = 0.02
+# and its sleeves so far, and what of it shows between them.
+CUFF, GAPS = 0.012, (0.0, 0.030, 0.029, 0.028)
+# The armpit of a mail shirt and the end of its sleeve, above the ground.
+ARMPIT, ELBOW = 1.22, 1.035
 GOLDEN = np.pi * (3 - 5**0.5)
 
 
@@ -414,6 +422,14 @@ def surfaces(folder, man, stature):
             elif layer == "eyes":
                 for mark in np.unique(v[t[:, 0], 14]):
                     eyes.append((binding, int(mark), *compact(v, t[v[t[:, 0], 14] == mark])))
+            elif item.get("fabric") == "mail":
+                v, t = rings.wires(v)
+                v[:, SLEEVE] = 0
+                if slot in COATS:
+                    # Its links do not hang together. They follow the padding.
+                    under = np.concatenate([it[2] for it in solid["aketon"]])
+                    v[:, SLEEVE] = held(*facing(v), under, stature).repeat(2 * rings.CORNERS)
+                solid.setdefault(slot, []).append((item, layer, v, t))
             elif not (item["slot"] == "body" and layer == "cloth"):
                 own, t = compact(v, unsewn(v, t) if hers and slot != "body" else t)
                 if slot == "shirt" or slot in COATS:
@@ -440,6 +456,72 @@ def surfaces(folder, man, stature):
     return solid, hair, eyes
 
 
+def narrower(v):
+    """The padding without its sleeves, drawn in round the upright through him."""
+    trunk = v[:, SLEEVE] <= 0.5
+    middle = np.r_[v[trunk, :2].min(0) + v[trunk, :2].max(0)] / 2
+    off = v[:, :2] - middle
+    size = np.maximum(np.linalg.norm(off, axis=1), 1e-6)
+    less = WITHIN * np.clip(1 - v[:, SLEEVE], 0, 1) / size
+    v = v.copy()
+    v[:, :2] -= off * np.minimum(less, 0.5)[:, None]
+    # It lies on his shoulders, where the mail is above it.
+    v[:, 2] -= 0.5 * WITHIN * np.clip((v[:, 2] - 1.3) / 0.1, 0, 1) * (1 - v[:, SLEEVE])
+    return v
+
+
+def facing(v):
+    """The middle of every link and the way it faces."""
+    link = v.reshape(-1, 2 * rings.CORNERS, 16)
+    a, b, c = link[:, 0, :3], link[:, 2, :3], link[:, 4, :3]
+    out = np.cross(b - a, c - a)
+    return link[..., :3].mean(1), rings.unit(out * np.sign((out * link[:, 0, 4:7]).sum(1))[:, None])
+
+
+def alike(points, ways, others, theirs, count):
+    """The nearest of the others that face the same way, how far each is, and
+    which of them do so. The inside of a sleeve and the flank beside it lie
+    closer together than two links of the same row."""
+    tree = KDTree(len(others))
+    for i, p in enumerate(others):
+        tree.insert(p, i)
+    tree.balance()
+    found = [tree.find_n(p, 8 * count) for p in points]
+    near = np.array([[it[1] for it in own] for own in found])
+    far = np.array([[it[2] for it in own] for own in found])
+    same = (theirs[near] * ways[:, None]).sum(2) > 0.3
+    order = np.argsort(np.where(same, far, far + 1), axis=1, kind="stable")[:, :count]
+    return (np.take_along_axis(it, order, 1) for it in (near, far, same))
+
+
+def held(middle, out, padding, stature):
+    """How far each link follows the arm: as the padding does behind it. Below
+    the armpit it belongs to the sleeve or to the flank, never to both, and
+    below the end of the sleeve to the flank."""
+    near, far, same = alike(middle, out, padding[:, :3], rings.unit(padding[:, 4:7]), 4)
+    weight = np.where(same | ~same.any(1, keepdims=True), 1 / np.maximum(far, 1e-3) ** 2, 0)
+    share = (weight * padding[near, SLEEVE]).sum(1) / weight.sum(1)
+    share = np.where(middle[:, 2] < ARMPIT + stature, share > 0.5, share)
+    return np.where(middle[:, 2] < ELBOW + stature, 0, share)
+
+
+def behind(v, mail, stature):
+    """The padding under the mail: its sleeves a little farther in than the
+    links of theirs, and dark, for it fills the gaps between them."""
+    middle, out = facing(np.concatenate(mail))
+    near, far, same = alike(v[:, :3], rings.unit(v[:, 4:7]), middle, out, 6)
+    n = rings.unit(out[near].mean(1))
+    deep = ((middle[near] - v[:, None, :3]) * n[:, None]).sum(2).mean(1)
+    aside = np.linalg.norm(v[:, :3] + deep[:, None] * n - middle[near[:, 0]], axis=1)
+    under = (far[:, 0] < 0.05) & (aside < 0.008) & same[:, 0]
+    under &= (v[:, SLEEVE] < 0.5) | (v[:, 2] > ELBOW + stature)
+    v = v.copy()
+    arm = under & (v[:, SLEEVE] > 0.5)
+    v[arm, :3] -= (n * np.clip(CUFF - deep, 0, CUFF)[:, None])[arm]
+    v[under, 7:11] = GAPS
+    return v
+
+
 def shown(solid, stature, bare=False):
     """Leave out what his clothes hide, and draw the coat in."""
     flat = [(slot, *it) for slot, every in solid.items() for it in every]
@@ -460,7 +542,23 @@ def shown(solid, stature, bare=False):
             # the arm when that swings, so the arm goes.
             under = (v[t, 0].min(1) > 0.195) & (v[t, 2].max(1) < 1.2 + stature)
             flat[k] = slot, item, layer, *compact(flat[k][3], t[~under])
+        if slot == "aketon" and any(it[0] == "mail" for it in flat):
+            mail = [it[3] for it in flat if it[0] in COATS and it[1].get("fabric") == "mail"]
+            flat[k] = slot, item, layer, behind(narrower(flat[k][3]), mail, stature), flat[k][4]
+        if slot in ("body", "shirt") and any(it[0] == "mail" for it in flat):
+            # One sees through the links as far as the padding, which is drawn in.
+            v, t = flat[k][3:]
+            under = (abs(v[t, 0]).max(1) < 0.2) & (v[t, 2].max(1) < 1.4 + stature)
+            under &= v[t, 2].min(1) > 0.85 + stature
+            flat[k] = slot, item, layer, *compact(v, t[~under])
     free = seen([(v, t) for *_, v, t in flat], [it[0] for it in flat], bare)
+    if any(it[0] == "mail" for it in flat):
+        # The arms hide his flanks and the strap round him only while they hang.
+        aside = [(it[3][it[4], 2].max(1) < ARMPIT + stature) & (it[0] in ("mail", "mail-strap")) for it in flat]
+        free = [f | a for f, a in zip(free, aside)]
+    free = [
+        rings.whole(f) if it[1].get("fabric") == "mail" else f for it, f in zip(flat, free)
+    ]
     flat = [
         (slot, item, layer, *compact(v, t[f]))
         for (slot, item, layer, v, t), f in zip(flat, free)
@@ -487,7 +585,17 @@ def write(out, form, flat, girdle, hair, eyes, high):
         total = sum(len(t) for *_, t in own)
         source = own[0][1]
         parted = source["asset"].startswith("parted")
-        less = [(layer, *thin(v, t, int(budget * len(t) / total), parted)) for _, _, layer, v, t in own]
+        if slot == "helmet" and form == "far":
+            # So few faces do not keep its linen lining inside of the steel.
+            dull = [(v[t, 7].max(1) < 0.05) & (v[t, 8].min(1) > 0.12) for *_, v, t in own]
+            own = [(*it[:3], *compact(it[3], it[4][~d])) for it, d in zip(own, dull)]
+        if source.get("fabric") == "mail":
+            links = rings.plates if form == "far" else lambda v, t: (v, t)
+            less = [(layer, *links(v, t)) for _, _, layer, v, t in own]
+        else:
+            less = [
+                (layer, *thin(v, t, int(budget * len(t) / total), parted)) for _, _, layer, v, t in own
+            ]
         if slot == "body":
             parts = [(layer, None, v, t) for layer, v, t in less]
             every = EYES[form]
@@ -526,6 +634,8 @@ def write(out, form, flat, girdle, hair, eyes, high):
         item["sections"] = sections
         if form == "far":
             item["far"] = True
+        if source.get("fabric") == "mail":
+            item["link"] = 4 if form == "far" else 2 * rings.CORNERS
         for key in ("fabric", "spread"):
             if source.get(key) is not None:
                 item[key] = source[key]

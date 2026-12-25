@@ -10,6 +10,7 @@ import numpy as np
 
 import furniture as made
 import kit
+import signs
 import stock
 import street
 import tackle
@@ -592,6 +593,7 @@ def fit(city, h, p, origin, along, mesh, row):
     s.shell()
     TRADES[trade](s)
     s.done(mesh)
+    signs.hang(city, h, p, origin, along, trade)
     at = s.seller()
     if at is not None:
         out = s.turn@[0., -1.]

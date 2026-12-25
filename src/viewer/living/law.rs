@@ -6,7 +6,7 @@
 //! Whoever has killed somebody is asked nothing any more (`hunt`). If nobody
 //! saw it they find the dead man (`finds`) and think of who it could have been
 //! (`suspects`). No sign on the screen tells him what others know. He sees and
-//! hears it from them.
+//! hears it from them. York has officers and laws of its own (`town`).
 use super::*;
 use crate::{
     footing::EYE,
@@ -19,10 +19,12 @@ use glam::Vec2;
 use legend::kept;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+mod cell;
 mod finds;
 mod hunt;
 mod minds;
 mod suspects;
+mod town;
 mod watch;
 pub(super) mod words;
 
@@ -111,11 +113,22 @@ pub(super) struct Law {
     search: finds::Search,
     suspects: suspects::Suspects,
     watch: watch::Watch,
+    town: town::Town,
+    /// He is in York, where nobody knows his name.
+    york: bool,
     book: Words,
 }
 
 /// People live here, and it is not his own house.
-fn is_village(at: Vec2) -> bool {
+fn is_village(at: Vec2, now: &Now) -> bool {
+    if town::is_york(now) {
+        town::is_city(at)
+    } else {
+        is_lane(at)
+    }
+}
+
+fn is_lane(at: Vec2) -> bool {
     let all = &Rounds::all().places;
     let own = PEOPLE.get(HIM).and_then(|it| it.house.as_deref());
     let his = |house: &Option<String>| house.is_some() && house.as_deref() == own;
@@ -165,14 +178,15 @@ impl System for Law {
             line: "Ask for your sword",
             id: SWORD,
         });
-        offer.into_iter().chain(sword).collect()
+        let cell = self.cell_offers(now);
+        offer.into_iter().chain(sword).chain(cell).collect()
     }
 
     fn take(&mut self, id: usize, now: &mut Now) -> Result<()> {
-        if id == ANSWER {
-            self.answer(true, now);
-        } else {
-            self.asks_back(now);
+        match id {
+            ANSWER => self.answer(true, now),
+            SWORD => self.asks_back(now),
+            _ => self.goes_out(now),
         }
         Ok(())
     }
@@ -188,6 +202,7 @@ impl System for Law {
     }
 
     fn advance(&mut self, now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
+        self.york = town::is_york(now);
         self.lead(now);
         if now.dt == 0. && now.passed == 0. {
             return Ok(());
@@ -205,7 +220,11 @@ impl System for Law {
         self.blade(now);
         self.strikes(now);
         Self::blows(now);
-        self.stays(now);
+        self.paces(now);
+        if !self.york {
+            self.stays(now);
+        }
+        self.sits_there(now);
         self.closes_in(now);
         self.search_goes_on(now);
         self.suspicion_goes_on(now);
@@ -232,10 +251,15 @@ impl System for Law {
 
 impl Law {
     fn say(&mut self, who: &str, to: Option<&str>, line: String, loud: f32) {
-        self.say_as(words::name(who).into(), who, to, line, loud);
+        self.say_as(words::speaker(who, false), who, to, line, loud);
     }
 
     fn say_as(&mut self, name: String, who: &str, to: Option<&str>, line: String, loud: f32) {
+        let line = if self.york {
+            words::in_york(&line)
+        } else {
+            line
+        };
         self.lines.push_back(Said {
             who: who.into(),
             to: to.map(Into::into),
@@ -285,7 +309,7 @@ impl Law {
     fn blade(&mut self, now: &mut Now) {
         let at = now.view.eye - EYE * Vec3::Z;
         let kind = now.parish.man.sword.as_ref().map(|it| it.kind.clone());
-        let out = now.parish.man.drawn && kind.is_some() && is_village(at.truncate());
+        let out = now.parish.man.drawn && kind.is_some() && is_village(at.truncate(), now);
         let open = |it: &Deed| it.what == What::Drew && it.over.is_none();
         let deed = now.parish.deeds.iter().rposition(open);
         if !out {
@@ -360,6 +384,9 @@ impl Law {
                     return;
                 };
                 now.parish.deeds[asked.deed].refused.insert(asked.who);
+                if self.york {
+                    self.by_force(asked.deed, now);
+                }
                 self.lines.clear();
                 (self.speaks, self.again) = (0., BREATH);
             }
@@ -399,7 +426,7 @@ impl Law {
             return;
         };
         let (d, time) = (asked.deed, now.parish.now);
-        if let Wants::Pay(sum) = asked.wants
+        if let Wants::Pay(sum) | Wants::Fine(sum) = asked.wants
             && yes
             && now.parish.man.purse.sum() < sum
         {
@@ -411,6 +438,7 @@ impl Law {
             && match asked.wants {
                 Wants::Back => now.parish.give_back(d),
                 Wants::Pay(sum) => now.parish.pay_back(d, sum),
+                Wants::Fine(sum) => now.parish.man.purse.pay(sum),
                 Wants::Sword => now.parish.hand_over(),
                 Wants::Word | Wants::Come | Wants::Yield | Wants::Account => true,
             };
@@ -425,12 +453,23 @@ impl Law {
             Wants::Word => self.sends(d, &asked.who, done, now),
             Wants::Account => Self::accounts(&asked, done, now),
             Wants::Come if !done && doubted => self.turn_on_him(d, now),
+            Wants::Come if !done && self.york => {
+                deed.refused.insert(asked.who);
+                self.by_force(d, now);
+            }
             Wants::Come => self.arrest(&asked, done, now),
             Wants::Yield => self.yields(now),
             _ if !done => {
                 deed.refused.insert(asked.who);
             }
             Wants::Back | Wants::Pay(_) => deed.settled = Some(time),
+            // It was for all that they knew of him.
+            Wants::Fine(_) => {
+                let known = |it: &&mut Deed| it.is_open() && it.known.values().any(|it| it.who);
+                for it in now.parish.deeds.iter_mut().filter(known) {
+                    (it.over, it.settled) = (it.over.or(Some(time)), Some(time));
+                }
+            }
             // Without a wound that is all.
             Wants::Sword => {
                 for it in &mut now.parish.deeds {
@@ -448,7 +487,8 @@ impl Law {
         let who = Self::serves(now, None);
         let peace = self.led.is_none() && now.parish.asked.is_none() && !now.fights();
         let free = |it: &Deed| !it.is_open() || it.knows(&who).is_none();
-        let ready = now.parish.is_kept() && peace && now.parish.deeds.iter().all(free);
+        let ready =
+            !self.york && now.parish.is_kept() && peace && now.parish.deeds.iter().all(free);
         if !ready || !now.cast.contains(&who) || !minds::up(now, &who) {
             return None;
         }
@@ -477,12 +517,13 @@ impl Law {
     /// of them costs him.
     fn bill(who: &str, d: usize, now: &Now) -> (Vec<usize>, (Sentence, What)) {
         let deeds = &now.parish.deeds;
-        let post = watch::post(&deeds[d]);
+        let york = town::is_york(now);
+        let post = watch::post(&deeds[d]).filter(|_| !york);
         let killed = deeds[d].what == What::Killed;
         let counts = |i: &usize| {
             let it = &deeds[*i];
             let his = post.is_none() || watch::post(it) == post;
-            let known = if killed {
+            let known = if killed || york {
                 it.known.values().any(|it| it.who)
             } else {
                 his && it.knows(who).is_some()
@@ -504,13 +545,14 @@ impl Law {
         let (all, (sentence, what)) = Self::bill(&asked.who, d, now);
         let own = now.parish.deeds[d].what;
         let then = Some(sentence).filter(|it| *it > Sentence::Kept);
-        if !willing || what >= What::Drew || then.is_some() {
+        if !willing || what >= What::Drew || then.is_some() || self.york {
             now.parish.hand_over();
         }
         now.parish.led = match then {
+            _ if self.york => Some(Self::locks_up(what, then, now)),
             Some(_) => Some(Led {
                 until: now.parish.day_of_it(),
-                at: doom::before(sentence).map(Into::into),
+                at: doom::before(now.parish.place, sentence).map(Into::into),
                 line: String::new(),
                 then,
             }),
@@ -552,6 +594,7 @@ impl Law {
                 } else if now.passage.is_none_or(|it| it.dark() >= 1.) {
                     self.led = Some(Kept::Back);
                     *now.moved = Some(at.map(Into::into));
+                    Self::is_out(now);
                     if let Some(sentence) = then {
                         now.parish.bring_to(sentence);
                     }

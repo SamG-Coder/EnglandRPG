@@ -112,6 +112,7 @@ fn village() -> Result<Scene> {
             seats: vec![],
             waters: vec![],
             deep: vec![],
+            streets: vec![],
             pond: None,
         }),
         vertices,

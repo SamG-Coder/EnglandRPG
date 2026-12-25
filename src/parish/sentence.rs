@@ -2,8 +2,9 @@
 //! from one time to the next: they keep him for a night, he is whipped at the
 //! pillory, and then he loses his head. Drawn blood begins with the whip, and
 //! whoever kills dies for it. That order is the author's (C).
+//! In York he sits in a cell twice before they whip him.
 //! docs/history/punishments.md says what is known of each of them.
-use super::{DAY, Known, Moment, Parish, Slot, Thing, What};
+use super::{DAY, Known, Moment, Parish, Place, Slot, Thing, What};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -16,6 +17,9 @@ const WAITS: f64 = 6. * 3600.;
 /// until he no longer feels it. C
 const SORE: f32 = 0.35;
 const HEALS: f64 = 5.;
+
+/// So often they only lock him up in York. C
+const CELLS: usize = 2;
 
 /// The lightest first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -34,6 +38,8 @@ pub struct Judged {
     pub sentence: Sentence,
     pub what: What,
     pub when: Moment,
+    #[serde(default)]
+    pub place: Place,
 }
 
 /// He stands in the pillory or kneels before the block.
@@ -52,11 +58,17 @@ pub struct Doom {
 impl Parish {
     /// What this costs him after all that he has had before.
     pub fn sentence(&self, what: What) -> Sentence {
-        let before = self.judged.iter().map(|it| it.sentence).max();
+        let here: Vec<_> = (self.judged.iter())
+            .filter(|it| it.place == self.place)
+            .map(|it| it.sentence)
+            .collect();
+        let before = here.iter().copied().max();
+        let kept = self.place == Place::York && here.len() < CELLS;
         match (what, before) {
             // Only those who keep watch mind that.
             (What::Roamed | What::Trespassed, _) => Sentence::Kept,
             (What::Killed, _) => Sentence::Beheaded,
+            _ if kept => Sentence::Kept,
             (What::Took | What::Wounded, Some(Sentence::Whipped | Sentence::Beheaded)) => {
                 Sentence::Beheaded
             }
@@ -75,6 +87,7 @@ impl Parish {
                 sentence,
                 what,
                 when: self.now,
+                place: self.place,
             });
         }
     }
@@ -170,7 +183,8 @@ impl Parish {
             let known = it.known.values().any(Known::blames);
             it.is_open() && known && it.what != What::Took && dies(it.what)
         });
-        !lost && self.led.is_none() && self.doom.is_none() && self.asked.is_none()
+        let locked = self.cell.is_some();
+        !lost && !locked && self.led.is_none() && self.doom.is_none() && self.asked.is_none()
     }
 }
 
@@ -220,6 +234,26 @@ mod tests {
         // Nor does the watch count what only they mind.
         assert_eq!(course(&[Roamed, Trespassed, Roamed]), []);
         assert_eq!(course(&[Roamed, Took]), [Kept]);
+    }
+
+    #[test]
+    fn york_locks_him_up_twice_and_knows_nothing_of_the_village() {
+        use What::*;
+        let mut it = parish();
+        it.is_judged(Wounded);
+        it.arrives(Place::York);
+        for (what, gets) in [
+            (Struck, Kept),
+            (Wounded, Kept),
+            (Struck, Whipped),
+            (Wounded, Beheaded),
+            (Killed, Beheaded),
+        ] {
+            assert_eq!(it.sentence(what), gets, "{what:?}");
+            it.is_judged(what);
+        }
+        it.arrives(Place::Wharram);
+        assert_eq!(it.sentence(Struck), Whipped);
     }
 
     #[test]

@@ -227,6 +227,7 @@ impl Beast {
                 let own = &hold[low as usize - start..end as usize - start];
                 actor.pieces.push(Piece {
                     sewn: vec![],
+                    link: 1,
                     range: low..end,
                     wear: part.wear,
                     over: 0,

@@ -114,18 +114,22 @@ impl Law {
             .map(|(_, who)| who.clone())
     }
 
-    /// He is where he should not be now, or he no longer is.
-    pub(super) fn stays(&mut self, now: &mut Now) {
-        let at = now.view.eye - EYE * Vec3::Z;
-        let (here, time) = (at.truncate(), now.parish.now);
+    /// How fast he goes, and where.
+    pub(super) fn paces(&mut self, now: &Now) {
+        let here = now.view.eye.truncate();
         let was = self.watch.stood.replace(here).filter(|_| now.dt > 0.);
         let goes = was.map_or(Vec2::ZERO, |was| (here - was) / now.dt);
         let goes = Some(goes).filter(|it| it.length() <= LEAPS);
         self.watch.goes += (goes.unwrap_or_default() - self.watch.goes) * (now.dt / EVEN).min(1.);
+    }
 
+    /// He is where he should not be now, or he no longer is.
+    pub(super) fn stays(&mut self, now: &mut Now) {
+        let at = now.view.eye - EYE * Vec3::Z;
+        let (here, time) = (at.truncate(), now.parish.now);
         let dark = now.parish.is_dark();
         let lit = now.parish.man.torch.as_ref().is_some_and(|it| it.lit);
-        let hides = dark && (armed(now) || !lit) && is_village(here);
+        let hides = dark && (armed(now) || !lit) && is_village(here, now);
         let is = [
             (What::Roamed, None, hides && !now.parish.is_his_night()),
             (What::Trespassed, Some(LORD), now.parish.is_shut(here)),

@@ -20,6 +20,9 @@ pub struct Somebody {
     pub age: u32,
     /// Where he lives, if he lives here.
     pub house: Option<String>,
+    /// What he has been chosen or paid for besides his work.
+    #[serde(default)]
+    offices: Vec<String>,
     /// Who of the others is what to him.
     pub kin: BTreeMap<String, String>,
 }
@@ -43,6 +46,11 @@ pub static PEOPLE: LazyLock<BTreeMap<String, Somebody>> = LazyLock::new(|| {
 impl Somebody {
     pub fn is_man(&self) -> bool {
         self.sex == "m"
+    }
+
+    /// He keeps the peace in York, by day or by night.
+    pub(super) fn is_officer(&self) -> bool {
+        self.is_stranger() && self.offices.iter().any(|it| it == "serjeant")
     }
 
     /// "He" or "She", at the beginning of a sentence.

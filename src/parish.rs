@@ -4,6 +4,7 @@
 //! keeps all of it.
 mod beat;
 mod body;
+mod bounty;
 mod calendar;
 mod calling;
 mod cast;
@@ -37,6 +38,7 @@ pub mod words;
 mod work;
 mod yard;
 pub use beat::{Beat, Met};
+pub use bounty::{Cell, is_officer};
 pub use calling::{Calling, Never, Service, Task};
 pub use cast::Cast;
 pub use death::Reason;
@@ -226,6 +228,9 @@ pub struct Parish {
     pub judged: Vec<Judged>,
     #[serde(default)]
     pub doom: Option<Doom>,
+    /// He sits in the kidcote of York.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cell: Option<Cell>,
     /// Where he is, and what lies about in the places where he is not.
     #[serde(default)]
     pub place: Place,
@@ -293,6 +298,7 @@ impl Parish {
             led: None,
             judged: vec![],
             doom: None,
+            cell: None,
             place: Place::default(),
             elsewhere: BTreeMap::new(),
             cases: BTreeMap::new(),

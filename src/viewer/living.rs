@@ -42,6 +42,7 @@ pub(super) mod review;
 mod road;
 mod service;
 mod skills;
+mod streets;
 mod swim;
 mod torch;
 mod trade;
@@ -75,6 +76,8 @@ const LIGHT: f32 = 0.2;
 const PORTER: [Vec2; 2] = [Vec2::new(-1.05, -6.76), Vec2::new(0.18, 0.98)];
 /// The same in the clearing of the colliers by the way.
 const COLLIER: [Vec2; 2] = [Vec2::new(-119.5, 138.), Vec2::new(-0.95, 0.31)];
+/// Where they carry him in York.
+const INN: &str = "inn-hall";
 /// He gets up at this hour.
 const MORNING: f64 = 5.;
 /// Seconds until the game is saved again when that has not worked.
@@ -328,9 +331,19 @@ struct Systems {
 /// The systems that need nothing but people, horses and the ground, by their
 /// numbers in `Systems::all`. The others know their places in the village.
 const ANYWHERE: [usize; 12] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 20];
+/// Those that work in York as well: its sellers, its law, and what that does to
+/// him.
+const CITY: [usize; 3] = [11, 13, 19];
 
 fn works_at<S>(place: Place, all: [S; 21]) -> impl Iterator<Item = (usize, S)> {
-    let here = move |who| place == Place::Wharram || ANYWHERE.contains(&who);
+    let here = move |who| {
+        let own = match place {
+            Place::Wharram => true,
+            Place::York => CITY.contains(&who),
+            Place::Way => false,
+        };
+        own || ANYWHERE.contains(&who)
+    };
     (all.into_iter().enumerate()).filter(move |(who, _)| here(*who))
 }
 
@@ -434,6 +447,7 @@ pub(super) struct Living {
     start: Option<scene::Camera>,
     /// The roads that leave this place.
     ways: road::Ways,
+    streets: streets::Streets,
 }
 
 /// The one he means: near enough, and nearest to the middle of his view.
@@ -550,6 +564,7 @@ impl Living {
             sitter: None,
             start: None,
             ways: road::Ways::default(),
+            streets: Default::default(),
         };
         it.systems.place = it.parish.goes_on_in();
         it.comes_to();
@@ -593,6 +608,8 @@ impl Living {
             .as_ref()
             .map_or(Place::Wharram, |site| site.place);
         self.start = Some(scene.camera);
+        let streets = scene.site.as_ref().map_or(&[][..], |it| &it.streets);
+        self.streets = streets::Streets::new(streets);
         self.parish.arrives(self.systems.place);
         self.systems.torch.settle(scene, floor);
         self.objects = Objects::new(scene);
@@ -614,7 +631,9 @@ impl Living {
         if place != Place::Wharram {
             return (self.systems.folk).settle(place, walks, &self.cast, now, floor);
         }
-        self.systems.doom.settle(walks.clone(), floor);
+        self.systems
+            .doom
+            .settle(walks.clone(), self.systems.place, floor);
         self.systems.labour.settle(walks.clone(), floor);
         self.systems.wood.settle(walks.first().cloned(), floor);
         self.systems.watching.settle(walks.clone(), floor);
@@ -636,7 +655,7 @@ impl Living {
     /// Where he goes on: where they hold him, where he last stood, or at home.
     pub fn stands(&self, floor: &Footing) -> scene::Camera {
         if let Some(doom) = self.parish.doom.as_ref().filter(|it| !it.over) {
-            return Self::there(floor, doom::before(doom.sentence));
+            return Self::there(floor, doom::before(self.parish.place, doom.sentence));
         }
         let Some([eye, look]) = self.parish.stood.map(|it| it.map(Vec3::from)) else {
             return self.home(floor);
@@ -865,6 +884,11 @@ impl Living {
             let line = format!("{}: level {level}", skill.about().name);
             self.cue = Some((legend::kept(line), SAID));
         }
+        let quiet = self.cue.is_none() && !fights && self.passage.is_none();
+        let at = view.eye.truncate();
+        if let Some(name) = self.streets.enters(at, dt, quiet) {
+            self.cue = Some((legend::kept(name), SAID));
+        }
         self.parish.fell = if self.is_dead() {
             Some(Fell::Dead)
         } else {
@@ -1026,8 +1050,8 @@ impl Living {
         self.parish.asked.as_ref().is_some_and(called)
     }
 
-    /// He was struck down. Somebody has carried him home, and he wakes in the
-    /// morning.
+    /// He was struck down. Somebody has carried him home, or to the inn if it
+    /// was in York, and he wakes in the morning.
     pub fn carried_home(&mut self) {
         self.pass_unseen(MORNING, true);
         // Whoever is badly hurt cannot get up yet.
@@ -1036,7 +1060,13 @@ impl Living {
         }
         self.parish.man.drawn = false;
         self.parish.fight = Default::default();
-        (self.parish.fell, self.parish.stood) = (None, None);
+        self.parish.fell = None;
+        self.parish.stood = match self.parish.place {
+            // Nobody carries him all the way to the village from there.
+            Place::York => Parish::spot_in_york(INN)
+                .map(|[at, to]| [at.extend(0.), (to - at).extend(0.)].map(Into::into)),
+            _ => None,
+        };
         self.parish.mounted = None;
         self.passage = None;
         self.wakes = FIRST;
@@ -1048,6 +1078,11 @@ impl Living {
         self.systems.doom.is_dead() || self.systems.law.is_slain() || self.has_drowned()
     }
 
+    /// He goes on where he stood last, and not at the beginning of the place.
+    pub fn is_away(&self) -> bool {
+        self.parish.stood.is_some()
+    }
+
     /// What is left to him who lies on the ground.
     pub fn fallen(&self) -> &'static str {
         if self.parish.led.is_some() {
@@ -1057,7 +1092,11 @@ impl Living {
             return if self.parish.is_hunted() {
                 "You fell     /     R   Let them find you"
             } else {
-                "You fell     /     R   Wake up at home"
+                match self.parish.place {
+                    Place::Wharram => "You fell     /     R   Wake up at home",
+                    Place::York => "You fell     /     R   Wake up in the inn",
+                    Place::Way => "You fell     /     R   Wake up beside the road",
+                }
             };
         }
         if self.dark() < 1. {
@@ -1318,6 +1357,10 @@ mod tests {
         it.parish.arrives(Place::York);
         assert_eq!(it.stands(&floor), gate);
         // Each keeps its number, by which an offer finds it again.
+        let numbers: Vec<_> = it.systems.all_mut().map(|(who, _)| who).collect();
+        assert_eq!(numbers.len(), ANYWHERE.len() + CITY.len());
+        assert!(CITY.iter().all(|it| numbers.contains(it)));
+        it.systems.place = Place::Way;
         let numbers: Vec<_> = it.systems.all_mut().map(|(who, _)| who).collect();
         assert_eq!(numbers, ANYWHERE);
         let [porter, smith] = [Place::York, Place::Wharram].map(|place| {

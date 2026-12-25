@@ -240,6 +240,12 @@ impl Opponent {
         }
     }
 
+    /// He lets it be, whatever blows he has taken so far.
+    pub(super) fn relents(&mut self, taken: u32) {
+        self.rouse(false);
+        self.met = taken;
+    }
+
     /// So many wounds he had before some of them healed, or before he had them
     /// again after a restart. That is no reason to fight.
     pub fn heals(&mut self, [before, after]: [u32; 2]) {

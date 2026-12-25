@@ -89,7 +89,10 @@ impl Stage {
         let mut living = Living::new(cast.clone(), &["short-linen".into()], None).unwrap();
         let walk = |i: usize| duel.walk(if duel.can_fight(i) { i } else { i.min(1) });
         let walks: Vec<_> = (0..cast.len()).map(walk).collect();
-        living.systems.doom.settle(walks.clone(), &mut floor);
+        living
+            .systems
+            .doom
+            .settle(walks.clone(), Place::Wharram, &mut floor);
         if rounds.place("smith-stand").is_some() {
             living.systems.labour.settle(walks.clone(), &mut floor);
         }
@@ -275,6 +278,31 @@ impl Stage {
         let man = self.bout.duel.second();
         self.bout.puts(man, eye, first[1], &self.floor);
         (village.others).put(0, second, &mut self.floor).unwrap();
+    }
+
+    /// Each of the others is there at once, and stays unless he is sent away.
+    pub(in crate::viewer::living) fn stays(&mut self, spots: &[Vec2]) {
+        self.draw(1. / 60.);
+        let village = self.living.systems.folk.0.as_mut().unwrap();
+        for (i, at) in spots.iter().enumerate() {
+            let side = (self.view.eye.truncate() - at).normalize_or(Vec2::X);
+            let man = &mut village.all[i];
+            (man.goes, man.left, man.next) = (Goes::Nowhere, 1e9, None);
+            (man.asked, man.way, man.since) = (None, None, None);
+            match &mut village.all[i].feet {
+                Feet::Duel => {
+                    let eye = self.floor.step(at.extend(0.), Vec3::ZERO);
+                    village.stood = Some([self.view.eye.truncate(), *at]);
+                    let man = self.bout.duel.second();
+                    self.bout.puts(man, eye, side, &self.floor);
+                }
+                Feet::Neighbour(n) => {
+                    let there = [*at, side];
+                    (village.others).put(*n, there, &mut self.floor).unwrap();
+                }
+                Feet::Point(there, way) => (*there, *way) = ([*at, side], None),
+            }
+        }
     }
 
     /// The player is there at once.

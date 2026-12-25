@@ -1,12 +1,13 @@
 """Mixes a face for everybody in the crowd from the heads that were fitted.
 
-python tools/people/mix.py LIGHT_FOLDERS
+python tools/people/mix.py LIGHT_FOLDERS [NAME ...]
 
 Several people share one body, and nobody should meet his double. Stretching a
 head makes lips and cheeks that no man has. So whoever shares a head gets a
 mixture of all fitted heads here: the ways in which they differ most, each
 within the range that they have themselves. That is always a face between real
-ones. The result goes to `faces.npz`, and `crowd.py` gives it to them.
+ones. The result goes to `faces.npz`, and `crowd.py` gives it to them. With
+names only those get a face, and all others keep theirs.
 
 `seen.npz` holds for each name what a comparison with pictures of living men
 says about the shape. An image generator made them after portraits from the
@@ -143,7 +144,7 @@ def advised(seen):
     return of
 
 
-def main(lights):
+def main(lights, *names):
     from crowd import PEOPLE
 
     lights, heads, charts = Path(lights), {}, {}
@@ -153,9 +154,12 @@ def main(lights):
     with np.load(SEEN) as seen:
         more = advised(dict(seen))
     faces = {name: by + more(name) for name, by in faces.items()}
+    if names:
+        with np.load(TABLE) as old:
+            faces = dict(old) | {name: faces[name] for name in names}
     np.savez_compressed(TABLE, **{k: v.astype("f2") for k, v in faces.items()})
     print(f"{len(faces)} faces from {len(set(charts.values()))} heads")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:])

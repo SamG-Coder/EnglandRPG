@@ -375,6 +375,28 @@ def inns(book, city):
             raise ValueError('no room in the inn')
 
 
+def law(book, city):
+    """Whoever keeps the peace, and the prison. docs/history/york.md"""
+    f, c, out = book.floor, np.array(plan.CROSS), np.array(plan.OUT)
+    book.several('guard-bar', [(f.around(plan.bar(x, y), .02, 1.), side)
+                               for x, y, side in ((2.75, -7.4, -out), (-3.3, -8.6, -out))],
+                 'watch', 'R, the wards had serjeants in the later fourteenth century. C for the place', 2)
+    ways = [np.array([np.cos(a), np.sin(a)]) for a in np.radians([58., 5.])]
+    book.several('guard-market', [(f.around(c+w*4.4, .10, 1.5), w) for w in ways], 'watch',
+                 'R, the serjeants kept order in the market. C for the place', 2)
+    lane = lambda name: next(q for q in book.lanes if q['name'] == name)['points']
+    line = lane('Goodramgate, west side')
+    west = [line[i] for i in np.linspace(3, len(line)-4, 6).round().astype(int)]
+    line = lane('Goodramgate, east side')
+    east = [line[i] for i in np.linspace(3, len(line)-4, 4).round().astype(int)]
+    book.walk('guard-round', west+[(-160., -300.), plan.field(20., 12.), plan.field(4., 11.), (-160., -302.)]+east[::-1], 5,
+              'watch', 'R, the serjeants went about their wards. C for the way')
+    book.several('cell-door', [(f.around(c+np.array([5.6, -3.2]), .10, 2.), np.array([.67, .74]))], 'rest',
+                 'C, where whoever has sat in the kidcote is let go')
+    for name, at, way in city.cell:
+        book.put(name, at, way, 'rest', 'E for the kidcote, the prison of the city on Ouse Bridge. C for this room')
+
+
 def edges(book):
     """Where a street is shut people leave the scene and come into it."""
     names = ['ogleforth', 'aldwark', 'petergate', 'colliergate', 'kings-court', 'patrick-pool', 'swinegate',
@@ -401,16 +423,23 @@ def check(book, seats=()):
     # The shops are closed boxes to this map, so shops.py has looked after the places of those who sell.
     rows = [(p['id'], q) for p in book.places if not p['id'].startswith('sells-') for q in spots_of(p)]
     rows += [(h['id'], np.array(q)) for h in book.houses for k in ('bed', 'yard') for q, _ in h[k]]
+    # Nobody walks into the cell or out of it, nor to its bench from the street.
+    cell = lambda id_: id_.startswith(('cell', 'kidcote')) and id_ != 'cell-door'
     for id_, q in rows:
         if f.spare(q) < SPARE:
             bad.append(f'{id_} at {np.round(q, 2)} has only {f.spare(q):.2f} m')
-        if f.way(q) != f.main:
+        if f.way(q) != f.main and not cell(id_):
             bad.append(f'no way from the bar to {id_} at {np.round(q, 2)}')
     for s in seats:
-        if f.spare(s['feet']) < SEAT or f.way(s['feet']) != f.main:
+        if f.spare(s['feet']) < SEAT or f.way(s['feet']) != f.main and not cell(s['id']):
             bad.append(f"nobody gets to {s['id']}, which has {f.spare(s['feet']):.2f} m")
     u, v = (np.linspace(0., s, 30) for s in plan.FIELD_SIZE)
+    at = lambda a, b: min(np.hypot(a-q[0], b-q[1]) for q in (plan.PILLORY, plan.BLOCK))
     shut = sum(f.spare(plan.field(a, b)) <= 0. for a in u for b in v)
+    close = [p['id'] for p in book.places for q in spots_of(p)
+             if at(*np.array([(q-plan.FIELD)@plan.FIELD_U, (q-plan.FIELD)@plan.FIELD_V])) < 1.6]
+    if close:
+        bad.append(f'{close} stand too near the pillory')
     if shut:
         bad.append(f'{shut} points of the free field are taken')
     day = [p for p in book.places if p['does'] in ('work', 'rest') and 'every' not in p]
@@ -426,6 +455,7 @@ def write(city):
     market(book, city)
     streets(book, city)
     inns(book, city)
+    law(book, city)
     edges(book)
     bad = check(book, city.seats)
     if bad:

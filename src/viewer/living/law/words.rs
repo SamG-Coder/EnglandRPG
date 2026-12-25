@@ -2,7 +2,7 @@
 //! the words of neighbours. What those on watch say stands in
 //! `assets/life/words.json`.
 use super::*;
-use crate::parish::{How, LORD, Reason, Sentence};
+use crate::parish::{How, LORD, Moment, Reason, Sentence, is_officer};
 
 /// How the others speak of somebody.
 pub(in crate::viewer::living) fn name(id: &str) -> &'static str {
@@ -20,10 +20,10 @@ fn him(id: &str) -> &'static str {
 
 /// Who speaks. Whoever comes in the constable's place says so.
 pub(in crate::viewer::living) fn speaker(id: &str, serves: bool) -> String {
-    if serves && id != constable() {
+    if serves && id != constable() && !is_officer(id) {
         format!("{}, for the constable", name(id))
     } else {
-        name(id).into()
+        begins(name(id))
     }
 }
 
@@ -155,6 +155,17 @@ pub(super) fn asks(asked: &Asked, deed: &Deed, costs: (Sentence, What), kinds: &
             let whose = whose(deed, &asked.who);
             format!("You no longer have {whose} {thing}. Then pay for it.")
         }
+        Wants::Fine(sum) => {
+            let why = match deed.what {
+                _ if deed.fled => "I know you. There is a price on your head.",
+                What::Drew => "Nobody draws a sword in these streets.",
+                What::Struck => "You have broken the king's peace.",
+                _ => "You have shed blood in this city.",
+            };
+            let sum = written(sum);
+            format!("{why} You pay {sum} for it, or you sit in the kidcote.")
+        }
+        Wants::Come if asked.who.starts_with("york-") => locks(costs, deed).into(),
         Wants::Sword if deed.what >= What::Wounded => {
             "Give me the sword. There is blood on it.".into()
         }
@@ -234,6 +245,64 @@ fn comes(deed: &Deed, costs: (Sentence, What)) -> String {
     .into()
 }
 
+/// He has to come along in York.
+fn locks(costs: (Sentence, What), deed: &Deed) -> &'static str {
+    match costs.0 {
+        Sentence::Kept if deed.fled => "There is a price on your head. You come to the kidcote.",
+        Sentence::Kept => "Then you come with me to the kidcote.",
+        Sentence::Whipped => "The kidcote has not taught you anything. You are whipped for it.",
+        Sentence::Beheaded => "The whip has taught you nothing. Now it costs you your head.",
+    }
+}
+
+/// The door has been shut behind him.
+pub(super) fn locked(until: Moment, then: Option<Sentence>) -> String {
+    let day = until.day_name();
+    match then {
+        None => format!("The kidcote. They keep you here until {day}."),
+        Some(Sentence::Beheaded) => format!("The kidcote. {} they take your head.", on(day)),
+        Some(_) => format!("The kidcote. {} they whip you at the pillory.", on(day)),
+    }
+}
+
+fn on(day: String) -> String {
+    format!("On {day}")
+}
+
+/// He is outside again.
+pub(super) fn let_out(armed: bool) -> String {
+    let sword = if armed {
+        " They have given you your sword back."
+    } else {
+        ""
+    };
+    format!("You can go.{sword} Next time it is longer.")
+}
+
+/// The same line from somebody in York, who has never heard his name, has no
+/// constable and lives in no village.
+pub(in crate::viewer::living) fn in_york(line: &str) -> String {
+    const OTHER: [(&str, &str); 15] = [
+        (", Will", ""),
+        ("It was Will.", "It was that man."),
+        ("I saw Will ", "I saw him "),
+        ("Will has", "That man has"),
+        ("Will was", "That man was"),
+        ("Will had", "That man had"),
+        ("Will does", "That man does"),
+        ("Will cut", "That man cut"),
+        ("the constable", "the serjeant"),
+        ("The constable", "The serjeant"),
+        ("in this lane", "in this street"),
+        ("in the village", "in the city"),
+        ("man of this village", "man of this city"),
+        ("Go home. Next", "You can go. Next"),
+        ("Go home now.", "Go now."),
+    ];
+    let change = |line: String, (from, to): &(&str, &str)| line.replace(from, to);
+    OTHER.iter().fold(line.to_owned(), change)
+}
+
 /// What X and the other key do then.
 pub(super) fn answers(asked: &Asked, deed: &Deed) -> String {
     let who = asked.who.as_str();
@@ -247,6 +316,7 @@ pub(super) fn answers(asked: &Asked, deed: &Deed) -> String {
             format!("Pay {} {}", him(who), written(sum)),
             "Refuse".into(),
         ],
+        Wants::Fine(sum) => [format!("Pay {}", written(sum)), "Refuse".into()],
         Wants::Sword => ["Give up the sword", "Keep it"].map(String::from),
         Wants::Come => [format!("Go with {}", him(who)), "Refuse".into()],
         Wants::Account => ["Say that you know nothing", "Say nothing"].map(String::from),
@@ -274,6 +344,7 @@ pub(super) fn replies(asked: &Asked, deed: &Deed, yes: bool) -> Option<String> {
         }
         (Wants::Account, true) => "Then I ask the others. Stay in the village.".into(),
         (Wants::Account, false) => "Then I know what to think of it.".into(),
+        (Wants::Fine(_), true) => "Good. That is the end of it. Keep the peace here.".into(),
         (Wants::Come, true) => "This way.".into(),
         (Wants::Come, false) => "Hold him.".into(),
         (Wants::Word | Wants::Yield, _) | (_, false) => return None,

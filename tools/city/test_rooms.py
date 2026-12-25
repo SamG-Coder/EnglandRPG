@@ -10,6 +10,7 @@ import numpy as np
 import annex
 import carve
 import furniture
+import gaol
 import inn
 import kit
 import mural
@@ -81,6 +82,55 @@ class Inn(unittest.TestCase):
         for s in h.seats:
             far = np.hypot(*np.maximum(np.maximum(low-s['feet'], s['feet']-high), 0.).T).min()
             self.assertGreater(far, .24, s['id'])
+
+
+class Kidcote(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.it = gaol.Gaol(rng())
+
+    def test_nobody_gets_out_and_everybody_has_floor_to_stand_on(self):
+        v, f = self.it.mesh.arrays()
+        self.assertLess(turned_away(self.it.mesh), .004)
+        self.assertLess(len(f), 400_000)
+        names = [name for name, *_ in self.it.stands()]
+        self.assertEqual(names[0], 'cell')
+        self.assertEqual(len(set(names)), 4)
+        low, high = (np.array([q[k] for q in self.it.shut()], float) for k in (0, 1))
+        for name, p, way in self.it.stands():
+            p = np.array(p)
+            far = np.hypot(*np.maximum(np.maximum(low-p, p-high), 0.).T).min()
+            self.assertGreater(far, .24, name)
+            self.assertTrue((p > .27).all() and p[0] < gaol.WIDE-.27 and p[1] < gaol.DEEP-.27, name)
+            # and nobody has his head in the vault
+            self.assertGreater(float(min(gaol.vault(p[1]-.2), gaol.vault(p[1]+.2))), 1.72, name)
+
+    def test_light_comes_in_only_by_the_window(self):
+        v, f = self.it.mesh.arrays()
+        p = v[:, :3].astype(float)
+        o, e = p[f[:, 0]], (p[f[:, 1]]-p[f[:, 0]], p[f[:, 2]]-p[f[:, 0]])
+        eye = np.array([3., 2., 1.2])
+
+        def out(way):
+            h = np.cross(way, e[1])
+            det = (e[0]*h).sum(1)
+            ok = abs(det) > 1e-12
+            inv = np.where(ok, 1./np.where(ok, det, 1.), 0.)
+            s = eye-o
+            a = (s*h).sum(1)*inv
+            q = np.cross(s, e[0])
+            b, t = q@way*inv, (q*e[1]).sum(1)*inv
+            return not (ok & (a >= 0.) & (b >= 0.) & (a+b <= 1.) & (t > 1e-6)).any()
+        chance = rng(5)
+        ways = kit.unit(chance.normal(0., 1., (260, 3)))
+        for way in ways:
+            if out(way):
+                at = eye+way*(gaol.WIDE+.4-eye[0])/way[0]
+                self.assertGreater(way[0], 0.)
+                self.assertLess(abs(at[1]-gaol.WINDOW.at), gaol.WINDOW.half)
+        o1 = gaol.WINDOW
+        clear = kit.unit(np.array([gaol.WIDE+.4, o1.at+.07, .5*(o1.sill+o1.spring)+.10])-eye)
+        self.assertTrue(out(clear))
 
 
 class Paint(unittest.TestCase):

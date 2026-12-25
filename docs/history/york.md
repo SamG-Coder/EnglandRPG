@@ -63,6 +63,15 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 - **E** In London a pole with a sign or leaves before a tavern was called an ale-stake. An order of 1375 let it reach seven feet over the street and no farther (24). **R** The pole of this inn has a bush and reaches less than six feet. We have seen no such order for York.
 - **R** The hall has a hearth on the floor with a kerb of stones, and its roof and the heads of its walls are black with smoke. The chamber behind a wall of studs has three beds. [What stood in the rooms](rooms.md) says which things stand in both and why. Those with less money ate in the hall and shared a bed with other travellers, and the chambers of the George at Norton St Philip, of the late fourteenth century, were large enough for several beds (25). We have no list of the goods of a York hosteler.
 
+## Signs and the names of streets
+
+- **E** What told people from outside where they were was the bush on its pole. London made every alehouse put one out in 1393, after the order of 1375 about its length (24, 27).
+- **Hold** Painted or carved signs of shops in York in the fourteenth century. We have found none, neither in the history of the crafts nor in the accounts of the old inns. The first houses of York known by a sign are the inns of the fifteenth century (23).
+- **C** So the carved and painted pieces over our shops are our own: an ox head for the butcher, a loaf, a boot, three lengths of cloth, shears, a stirrup, a girdle, candles, a jug, a bowl with a ladle, and a knife. They are there so that somebody who does not know the city finds what he wants. Each shows only what is sold below it, no name and no letters, for few could read them.
+- **C** The pole with a sign ends about 1.7 m before the wall of the ground floor, less than London allowed for an ale-stake, and nothing hangs lower than 2.6 m, so that a rider passes below.
+- **C** Which houses without a shop sell ale. They have a bush and stand at least 55 m apart.
+- **E** Goodramgate, Petergate, Girdlergate, Colliergate, Patrick Pool, Swinegate, Feasegate, Davygate, Ogleforth, Aldwark and the Thursday Market are old names. The game says the name when he turns into one of them. The lane that is now called Three Cranes Lane and the one that is now College Street stay without a name, as theirs are later.
+
 ## Churches
 
 - **E** Holy Trinity, Goodramgate, in 1368: a nave of two bays from the twelfth century, a chancel of two bays, a chapel to the south east from the thirteenth and a south aisle of about 1340. The tower, the north aisle and the box pews are later (6).
@@ -100,6 +109,19 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 
 - **C** A cart and hurdles stand across every side street after 20 to 30 m. They are there for the game and not for a reason in history.
 
+## Officers, prison and fines
+
+- **E** In 1365 the mayor had a serjeant who carried his mace, and maces were borne in the city before the charter of 1396, which speaks of six serjeants at first. Every ward had constables from 1321, and there were keepers of the gates (28, 29).
+- **R** The six serjeants in the streets, two at the bar, two at the market and two who go round, and the two watchmen at night. We know neither their number in 1368 nor their hours.
+- **R** Their mail and helmets. The Statute of Winchester of 1285 asked men of some wealth for a mail shirt and an iron cap, and the watch for arms. **Hold** any livery. No source that we have read says what a serjeant of York wore, so they have no badge. **C** that they carry a sword and not a mace.
+- **E** The city's prison, the kidcote, was on Ouse Bridge. It is first clear in 1278 and 1279, people caught out at night were kept there, and by 1398 there were two. There were others: Davy Hall for the forest of Galtres, one of the liberty of St Peter by the Minster yard, the archbishop's, and that of St Mary's abbey (30).
+- **C** Our kidcote stands at the end of Feasegate, because the bridge is not built. **R** The room: a low vault such as bridges and undercrofts of the time have, a door with a hatch, one barred window, a stone bench, straw, a chain, and the tallies of those who counted their days. No description of the room of 1368 was found.
+- **C** The three men who sit there, and what they say they have done.
+- **E** London, by its book of customs: half a mark or fifteen days in prison for drawing a weapon, twenty shillings or forty days for blood, three shillings or eight days for a blow with the fist that draws none (31). We have found no such list for York.
+- **C** Ours are about a quarter of these: 9d. for a blow, 20d. for a blade drawn on somebody or a theft, 5s. for a wound. Nobody can pay for a dead man. It is more each time, and whoever has run from the officers pays half as much again. What he owes is the price on his head in that town, and it waits until he comes back.
+- **C** The first time he sits until the next morning, three days for blood, and two days more each time after that. The third time he is whipped at the pillory in the market, and after that he goes to the block. [Punishments](punishments.md) says what is known of either.
+- **E** The pillory of York stood on the Pavement (9). **C** Ours stands in the Thursday Market until there is a Pavement.
+
 ## Sources
 
 1. City of York Historic Environment Record, MYO4227, Monk Bar. <https://her.york.gov.uk/Monument/MYO4227>
@@ -128,3 +150,8 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 24. *Memorials of London and London Life*, 1375, the ordinance on the alestakes of taverns. <https://www.british-history.ac.uk/node/49345>
 25. S. Thurley, *How the Middle Ages were Built: Coming of Age, 1408-1530*, lecture at Gresham College. Read only as an extract of a search. <https://www.gresham.ac.uk/watch-now/how-middle-ages-were-built-coming-age-1408-1530>
 26. RCHME, *City of York* V, *The Central Area*, 1981, sectional preface, secular architecture, pp. lviii to xcviii. <https://www.british-history.ac.uk/rchme/york/vol5/lviii-xcviii>
+27. J. Larwood and J. C. Hotten, *The History of Signboards*, on the alehouses of 1393. <https://www.gutenberg.org/files/45249/45249-h/45249-h.htm>
+28. *Victoria County History, City of York*, 1961, pp. 69 to 75, the government of the city. <https://www.british-history.ac.uk/vch/yorks/city-of-york/pp69-75>
+29. The same, pp. 544 to 546, insignia and officers. <https://www.british-history.ac.uk/vch/yorks/city-of-york/pp544-546>
+30. The same, pp. 491 to 498, prisons and gallows. <https://www.british-history.ac.uk/vch/yorks/city-of-york/pp491-498>
+31. *Liber Albus*, the ordinances of London on those who draw weapons and strike. <https://the-orb.arlima.net/encyclop/culture/towns/florilegium/government/gvjust09.html>

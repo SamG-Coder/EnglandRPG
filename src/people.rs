@@ -192,6 +192,10 @@ pub(crate) struct Piece {
     pub region: Region,
     /// How much of each corner belongs to a sleeve, for Region::Sewn.
     pub sewn: Vec<f32>,
+    /// So many corners in a row are one ring of mail and stay as they are to
+    /// each other. A ring that followed an arm with one half would be drawn out
+    /// to a thread.
+    pub link: usize,
     pub cloth: Option<cloth::Pattern>,
     /// Points that move with the eyelids or the mouth.
     pub lids: lids::Overrides,

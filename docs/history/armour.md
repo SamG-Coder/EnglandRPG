@@ -10,6 +10,7 @@ What an English man on foot or a mounted archer could wear between Poitiers and 
 - **E** The arrays of Norwich between 1359 and 1375 accept a doublet with plates or an aketon with a short mail shirt, a bascinet with aventail, plated gauntlets, sword and dagger. Most men there own only a staff and a dagger. About 1365 the officers of the array also wear a red coat of arms (3).
 - **E** The statute of 1285 still sets the classes: a mail shirt from ten pounds of land, a padded doublet and an iron hat from a hundred shillings (5).
 - **E** Yorkshire effigies of about 1355 to 1380 show the same helmet and aventail, with plate on the limbs and a close coat over the body: Kirklington, Sutton-on-Hull, Swine, Walton, Sheriff Hutton. All are knights and none is a paid man (6).
+- **R** The serjeants of York wear the same in the game, without the gauntlets. Their mace is documented and their mail is not, see [York](york.md#officers-prison-and-fines).
 - **R** Our man wears an aketon, a mail shirt over it, a bascinet with aventail and no visor, and gauntlets. The pair of plates is a second choice for the body.
 - **C** Two of the lord's men wear it at the barn at harvest. No record puts armed men at Wharram Percy in 1368. Nobody else in the village owns any of it.
 - **Hold** Who paid for such a man here, and whether the lord's men had a common coat.

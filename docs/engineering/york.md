@@ -123,7 +123,21 @@ The scene names three things that the renderer draws by itself. None of them exi
 
 The [road to Wharram](people/horse.md#the-road-to-york) arrives before the bar, and it leaves at the hurdle on the other end of the same road. The horse that he comes with is there, and a rail to tie her up.
 
-Systems that know places in the village rest in York: trades, service, law, herbs, labour, wood, the watch and punishments. People with their days, his horse, fights, hours, weather, waiting, clothes, the torch, food, his pack and things on the ground work as they do at home, and the inn has a hearth, seats and beds for him (`ANYWHERE` in [living.rs](../../src/viewer/living.rs)).
+Systems that know places in the village rest in York: service, herbs, labour, wood and the watch. People with their days, his horse, fights, hours, weather, waiting, clothes, the torch, food, his pack and things on the ground work as they do at home, and the inn has a hearth, seats and beds for him (`ANYWHERE` in [living.rs](../../src/viewer/living.rs)). Buying and selling, the law and the punishments work there too (`CITY`).
+
+### The law of the city
+
+[town.rs](../../src/viewer/living/law/town.rs) is what differs from the village. The officers are the people of York with the office `serjeant` ([bounty.rs](../../src/parish/bounty.rs)). They stand at the bar, on the market and go round, and two watch at night. Whoever sees a deed within about 8 m runs away, others stare, and one of them fetches the nearest officer. As soon as an officer steps in, whoever was fighting with him stops, so that he has the time to answer. The officer names a fine. If he pays (`X`), it is over. If he refuses (`N`), or cannot pay and does not come along, all officers who know of it take him by force, and he can still give himself up.
+
+[cell.rs](../../src/viewer/living/law/cell.rs) is the prison. He sits in the kidcote with three others, can talk to them, and waits until he is let out on the market with his things, his sword included. If he leaves the city while something is open, the sum of the fines and half as much again is the price on his head there. It is counted for each place by itself, stands on the page of his debts, and all officers know him when he comes back.
+
+If he is struck down in York he wakes in the hall of the inn.
+
+`tests/town.rs` plays all of it without a picture. [gaol.py](../../tools/city/gaol.py) builds the room.
+
+### Signs and names
+
+[signs.py](../../tools/city/signs.py) hangs a carved piece of the trade over every open shop, on the post nearest to it that has no other sign within 2.3 m, and a bush over some houses that have no shop. Three of each kind are drawn and copied. `site.streets` holds the names of the streets with the line of their houses, and [streets.rs](../../src/viewer/living/streets.rs) says the name when he has turned into one, not again before he has been away for four minutes, and never while somebody speaks or fights.
 
 He can go at anybody in the streets, with his fists or his sword. The light people have an inside of their own for that ([townsfolk.py](../../tools/combat/townsfolk.py)). They put up their hands, give up, bleed, fall and die, but no wound opens on them.
 

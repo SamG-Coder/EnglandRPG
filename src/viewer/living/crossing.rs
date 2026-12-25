@@ -83,6 +83,13 @@ impl Living {
         (self.dawned, self.passed, self.jumped) = (from.dawned, from.passed, from.jumped);
         self.came = true;
         (self.unsaved, self.trouble) = (from.unsaved.take(), from.trouble.take());
+        // Whoever gets away from the officers knows what it costs him.
+        let prices = self.parish.bounties();
+        if let Some((place, sum)) = prices.into_iter().find(|(place, _)| *place == lock.from) {
+            let sum = parish::money::written(sum);
+            let line = format!("There is a price of {sum} on your head in {}", place.name());
+            self.trouble = self.trouble.or(Some(legend::kept(line)));
+        }
         (self.cue, self.wakes, self.before) = (from.cue.take(), 0., None);
         self.hint = "";
         let men = [&from.systems.horses, &self.systems.horses].map(|it| it.men());

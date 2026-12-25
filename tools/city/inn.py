@@ -10,6 +10,7 @@ import numpy as np
 import house
 import kit
 import rooms
+import signs
 import stone
 from floor import FINER
 from house import Face, X, Y
@@ -196,19 +197,7 @@ class Inn(house.House):
         let such poles reach seven feet over the street, no more."""
         rng = self.rng
         a, b = np.array([ENTRY[0]-.35, .1, 2.62]), np.array([ENTRY[0]-.35, -1.75, 3.02])
-        kit.rods(self.mesh, [a], [b], .032, OAK*1.05, 'bark', 9, tip=.8, rng=rng)
-        c = b-Y*-.06-UP*.10
-        k = 420
-        way = kit.unit(rng.normal(0., 1., (k, 3)))
-        p = c+way*[.23, .23, .27]*rng.uniform(.35, 1., (k, 1))
-        kit.rods(self.mesh, np.repeat(c[None], 70, 0), p[:70], .003, OAK*.8, 'bark', 5, rng=rng)
-        u = kit.unit(np.cross(way, rng.normal(0., 1., (k, 3))))
-        v = kit.unit(np.cross(way, u)+way*.5)
-        s = rng.uniform(.022, .042, (k, 1))
-        leaf = np.stack([p-v*s, p+u*s*.72, p+v*s*1.1, p-u*s*.72], 1)
-        tone = kit.paint([.060, .092, .034], rng, k, .28, .10)
-        kit.flat(self.mesh, leaf, tone, 'plain', .55)
-        kit.flat(self.mesh, leaf[:, ::-1]-way[:, None]*.0008, tone*1.2, 'plain', .6)
+        signs.stake(self.mesh, a, b, rng)
 
     # what the game asks
 

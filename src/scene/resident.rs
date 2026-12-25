@@ -89,10 +89,17 @@ struct Item {
     covers: Option<String>,
     sections: Vec<Section>,
     fabric: Option<cloth::Fabric>,
+    /// So many corners in a row are one ring of the mail of a light form.
+    #[serde(default = "one")]
+    link: usize,
 }
 
 fn worn() -> bool {
     true
+}
+
+fn one() -> usize {
+    1
 }
 
 #[derive(Deserialize)]
@@ -326,6 +333,7 @@ impl Outfit {
                 } else {
                     None
                 };
+            ensure!((1..=16).contains(&item.link), "invalid ring of mail");
             let cloth = item
                 .fabric
                 .filter(|_| !m.light)
@@ -609,6 +617,7 @@ impl Outfit {
                         }
                         a.pieces.push(Piece {
                             sewn,
+                            link: item.link,
                             cloth: cloth.take(),
                             wear: part.wear,
                             over: match &item.slot[..] {

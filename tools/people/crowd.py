@@ -243,6 +243,9 @@ TRADER = (
     "market keeper", "clothier", "toll keeper", "tailor", "barber", "cutler", "saddler",
     "apothecary", "mercer", "craftsman", "spurrier", "girdler", "watchman",
 )
+# Those who keep the peace in York.
+SERJEANT = ("serjeant",)
+WARD = ("watchman", "gate ward")
 AGED = ("hawker", "basket maker", "gardener", "fruit seller", "countryman", "toll keeper")
 RICH = ("merchant", "mercer", "clothier", "apothecary", "market keeper")
 
@@ -607,6 +610,50 @@ PEOPLE = (
         "A lord in crimson silk with a mantle lined with fur",
         30,
         own=True,
+    ),
+    Person(
+        "serjeant", "mail", "craftsman",
+        SERJEANT,
+        "In a mail shirt over a quilted coat, with a steel cap and a collar of mail",
+        41,
+        hair="dark",
+        beard="short",
+        skin="weathered",
+    ),
+    Person(
+        "second-serjeant", "mail", "craftsman",
+        SERJEANT,
+        "The same with a red beard",
+        35,
+        hair="red",
+        skin="weathered",
+    ),
+    Person(
+        "third-serjeant", "mail", "craftsman",
+        SERJEANT,
+        "The same, young and shaved",
+        27,
+        hair="fair",
+        beard="gone",
+        skin="weathered",
+    ),
+    Person(
+        "man-of-the-watch", "quilt", "commoner",
+        WARD,
+        "In a quilted coat, with a steel cap and a collar of mail",
+        38,
+        hair="brown",
+        beard="short",
+        skin="weathered",
+    ),
+    Person(
+        "second-man-of-the-watch", "quilt", "commoner",
+        WARD,
+        "The same, dark and shaved",
+        30,
+        hair="black",
+        beard="gone",
+        skin="weathered",
     ),
 )
 
