@@ -33,6 +33,8 @@ pub(crate) mod preferences;
 pub(crate) mod priority;
 mod review;
 mod road;
+/// Nobody sends for another place yet. The locks on the way will.
+#[cfg_attr(not(test), allow(dead_code))]
 mod stream;
 mod swim;
 mod understudy;

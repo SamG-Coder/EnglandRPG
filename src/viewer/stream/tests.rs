@@ -39,6 +39,8 @@ struct Probe {
     start: Instant,
     rows: Vec<Row>,
     memory: Vec<(&'static str, u64)>,
+    /// The other place, once it has been shown.
+    other: Option<Place>,
 }
 
 fn middle(mut of: Vec<f64>) -> f64 {
@@ -63,17 +65,13 @@ impl Probe {
     }
 
     fn begins(&mut self, part: Part) {
-        println!(
-            "{part:?} at {:.2} s",
-            self.start.elapsed().as_secs_f64()
-        );
+        println!("{part:?} at {:.2} s", self.start.elapsed().as_secs_f64());
         (self.part, self.begun) = (part, self.drawn);
     }
 
     /// The other place as it is before anybody has moved.
     fn shows(&mut self) -> Result<()> {
         let live = self.app.live.as_mut().unwrap();
-        live.finish_live()?;
         let ready = live.stream.take().unwrap().take().unwrap();
         assert!(ready.footing.is_some());
         self.memory.push(("both", Self::bytes(live)));
@@ -86,26 +84,31 @@ impl Probe {
         let before = r.exchange(ready.place)?;
         println!("Changed in {:.2} ms", change.elapsed().as_secs_f64() * 1e3);
         r.set_pose(ready.pose);
-        for _ in 0..64 {
-            r.render(1, true, None)?;
-        }
+        let mut shows = || Ok(r.render(1, true, None)?.iter().sum());
+        let times: Result<Vec<f64>> = (0..64).map(|_| shows()).collect();
+        println!("A picture there takes {:.2} ms of the card", middle(times?));
         let file = self.out.join("other-place.png");
         let _ = std::fs::remove_file(&file);
         let bytes = village_review::rgba(r.preview_bytes()?, &live.chain);
         village_review::write_png(&file, &bytes, live.chain.output())?;
         let other = r.exchange(before)?;
-        let letting = Instant::now();
-        drop(other);
-        println!(
-            "Let go in {:.2} ms",
-            letting.elapsed().as_secs_f64() * 1e3
-        );
-        self.memory.push(("let go", Self::bytes(live)));
+        self.other = Some(other);
         Ok(())
     }
 
     fn goes_on(&mut self, el: &ActiveEventLoop) -> Result<()> {
         self.app.about_to_wait(el);
+        if self.part == Part::Shows {
+            el.set_control_flow(ControlFlow::Poll);
+            let live = self.app.live.as_ref().unwrap();
+            if !live.renderer.q.pending() {
+                self.shows()?;
+                self.last = Instant::now();
+                crate::clock::take();
+                self.begins(Part::Back);
+            }
+            return Ok(());
+        }
         self.app
             .window_event(el, self.window.unwrap(), WindowEvent::RedrawRequested);
         assert!(self.app.err.is_none(), "{:?}", self.app.err);
@@ -132,25 +135,33 @@ impl Probe {
             }
             Part::Before if done == BEFORE => {
                 let mut o = self.app.o.clone();
-                let parish = &live.living.as_ref().unwrap().parish;
-                o.goes_to(parish::Place::York, parish)?;
-                live.stream = Some(Stream::begin(&o)?);
+                let parish = live.living.as_ref().unwrap().parish.clone();
+                live.stream = Some(Stream::begin(move || {
+                    o.goes_to(parish::Place::York, &parish)?;
+                    Ok(o)
+                })?);
                 self.begins(Part::Loads);
             }
             Part::Loads => {
                 let there = live.stream.as_ref().unwrap().is_there();
-                if there.unwrap_or_else(|reason| panic!("{reason:#}")) {
+                if there.map_err(|reason| anyhow::anyhow!("{reason:#}"))? {
                     self.begins(Part::After);
                 }
             }
-            Part::After if done == AFTER => {
-                self.begins(Part::Shows);
-                self.shows()?;
-                self.last = Instant::now();
-                crate::clock::take();
-                self.begins(Part::Back);
+            Part::After if done == AFTER => self.begins(Part::Shows),
+            Part::Back if done == 40 => {
+                // It goes while the game is played on.
+                let other = self.other.take().unwrap();
+                let start = self.start;
+                beside("lets go of the other place", move || {
+                    let from = start.elapsed();
+                    gently(|| drop(other));
+                    println!("Let go from {from:.2?} to {:.2?}", start.elapsed());
+                    Ok(())
+                })?;
             }
-            Part::Back if done == 60 => {
+            Part::Back if done == 220 => {
+                self.memory.push(("let go", Self::bytes(live)));
                 self.begins(Part::Over);
                 self.report();
                 el.exit();
@@ -200,14 +211,17 @@ impl Probe {
                 let more = row.laps.iter().map(|lap| (lap.0, lap.1 - usual(lap.0)));
                 let mut more: Vec<_> = more.filter(|lap| lap.1 > 0.3).collect();
                 more.sort_by(|a, b| b.1.total_cmp(&a.1));
-                let more: Vec<_> = more.iter().map(|it| format!("{} {:.1}", it.0, it.1)).collect();
+                let more: Vec<_> = more
+                    .iter()
+                    .map(|it| format!("{} {:.1}", it.0, it.1))
+                    .collect();
                 println!(
                     "    {:8.3} s  {:6.2} ms, {:5.2} more, card {:5.2}   {}",
                     row.at,
                     row.interval,
                     over(&self.rows, i),
                     row.gpu,
-                    more.join("  ")
+                    more.join("  "),
                 );
             }
         }
@@ -235,7 +249,11 @@ impl ApplicationHandler for Probe {
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         if self.part != Part::Over {
-            self.goes_on(el).unwrap();
+            // The window would go on and wait for the other thread.
+            if let Err(reason) = self.goes_on(el) {
+                eprintln!("{reason:#}");
+                std::process::exit(1);
+            }
         }
     }
 
@@ -264,6 +282,7 @@ fn another_place_comes_to_the_card_while_this_one_is_played() {
     let out = std::env::var("ENGLANDRPG_STREAM_OUT").unwrap_or("out/stream".into());
     std::fs::create_dir_all(&out).unwrap();
     let scene = crate::read_scene(&o).unwrap();
+    priority::goes_first();
     let events = EventLoop::builder().with_any_thread(true).build().unwrap();
     let mut probe = Probe {
         app: App::new(o, scene, None),
@@ -276,6 +295,7 @@ fn another_place_comes_to_the_card_while_this_one_is_played() {
         start: Instant::now(),
         rows: vec![],
         memory: vec![],
+        other: None,
     };
     events.run_app(&mut probe).unwrap();
     assert_eq!(probe.part, Part::Over);

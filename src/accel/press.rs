@@ -14,14 +14,34 @@ const BATCH: u64 = 512 << 20;
 const FIRST: u64 = 500_000;
 const LEAST: u64 = 250_000;
 const MOST: u64 = 4_000_000;
+/// Room for the structures of such a batch and for its scratch.
+const BESIDE: [u64; 2] = [192 << 20, 64 << 20];
+/// Structures that stand still share buffers of this size. A picture waits
+/// each time that the card gives room or takes it back.
+const YARD: u64 = 32 << 20;
+/// Where a structure may begin.
+const ALIGN: u64 = 256;
+
+/// The shape of one that is not built yet.
+struct Shape {
+    part: usize,
+    geometry: Vec<Geometry>,
+    flags: Flags,
+    size: vk::AccelerationStructureBuildSizesInfoKHR<'static>,
+}
 
 pub(super) struct Press {
-    /// Structures with the part that each of them belongs to.
-    waiting: Vec<(usize, Structure)>,
+    waiting: Vec<Shape>,
     scratch: u64,
     held: u64,
     shapes: u64,
     portion: Portion,
+    /// Where each batch is built. The next one takes the same room.
+    wide: Option<Berth>,
+    room: Option<Scratch>,
+    least: [u64; 2],
+    /// The buffer that is filled at present, and how far.
+    yard: Option<Berth>,
     /// Bytes of all structures before they were copied.
     pub loose: u64,
     pub largest_scratch: u64,
@@ -40,6 +60,10 @@ impl Press {
             } else {
                 Portion::whole(u64::MAX / 4)
             },
+            wide: None,
+            room: None,
+            least: if beside { BESIDE } else { [0; 2] },
+            yard: None,
             loose: 0,
             largest_scratch: 0,
             ms: 0.,
@@ -51,20 +75,48 @@ impl Press {
         !self.waiting.is_empty() && self.shapes + more > self.portion.now
     }
 
-    /// Take a structure that can still be recorded in the current commands.
-    /// Returns whether the batch is full with it.
+    /// Take the shape of a part. Returns whether the batch is full with it.
     pub fn add(
         &mut self,
         g: &Arc<Gpu>,
         part: usize,
-        shape: Vec<Geometry>,
+        geometry: Vec<Geometry>,
         flags: Flags,
-    ) -> Result<bool> {
-        self.shapes += count(&shape);
-        let s = Structure::new(g, Level::BOTTOM_LEVEL, shape, flags, &mut self.scratch)?;
-        self.held += s.bytes;
-        self.waiting.push((part, s));
-        Ok(self.held >= BATCH || self.scratch >= BATCH)
+    ) -> bool {
+        self.shapes += count(&geometry);
+        let size = Structure::sizes(g, Level::BOTTOM_LEVEL, &geometry, flags);
+        self.held += size.acceleration_structure_size.next_multiple_of(ALIGN);
+        let scratch = size.build_scratch_size.max(size.update_scratch_size);
+        self.scratch += scratch.next_multiple_of(g.scratch_alignment);
+        self.waiting.push(Shape {
+            part,
+            geometry,
+            flags,
+            size,
+        });
+        self.held >= BATCH || self.scratch >= BATCH
+    }
+
+    /// Room for a copy of the true size.
+    fn berth(&mut self, g: &Arc<Gpu>, flags: Flags, bytes: u64) -> Result<Berth> {
+        // One that moves gets another structure sooner or later. The gap that
+        // a small one leaves is worth less than all the calls.
+        let most = if flags.contains(Flags::ALLOW_UPDATE) {
+            YARD / 64
+        } else {
+            YARD / 4
+        };
+        if bytes > most {
+            return Structure::berth(g, bytes);
+        }
+        let fits = |yard: &Berth| yard.1 + bytes <= YARD;
+        if !self.yard.as_ref().is_some_and(fits) {
+            self.yard = Some(Structure::berth(g, YARD)?);
+        }
+        let yard = self.yard.as_mut().context("a yard")?;
+        let berth = yard.clone();
+        yard.1 = (yard.1 + bytes).next_multiple_of(ALIGN);
+        Ok(berth)
     }
 
     /// Build what waits, then hand over a copy of each with its part. Leaves
@@ -79,32 +131,47 @@ impl Press {
             return Ok(());
         }
         let g = stage.g;
-        let scratch = Scratch::new(g, self.scratch)?;
-        for (_, s) in &self.waiting {
-            s.record(stage.cmd, scratch.address, Mode::BUILD);
+        if self.wide.as_ref().is_none_or(|w| w.0.size < self.held) {
+            // The old room goes before the new one comes.
+            self.wide = None;
+            self.wide = Some(Structure::berth(g, self.held.max(self.least[0]))?);
+        }
+        if self.room.as_ref().is_none_or(|r| r.bytes < self.scratch) {
+            self.room = None;
+            self.room = Some(Scratch::new(g, self.scratch.max(self.least[1]))?);
+        }
+        let wide = &self.wide.as_ref().context("room for a batch")?.0;
+        let scratch = self.room.as_ref().context("scratch for a batch")?.address;
+        let (mut at, mut cursor) = (0, 0);
+        let mut old = Vec::with_capacity(self.waiting.len());
+        for it in self.waiting.drain(..) {
+            let berth = (wide.clone(), at);
+            at += (it.size.acceleration_structure_size).next_multiple_of(ALIGN);
+            let level = Level::BOTTOM_LEVEL;
+            let s = Structure::at(berth, level, it.geometry, it.flags, &it.size, &mut cursor)?;
+            s.record(stage.cmd, scratch, Mode::BUILD);
+            old.push((it.part, s));
         }
         q.barrier(BUILD, BUILD, AS_WRITE, AS_READ);
-        let raws: Vec<_> = self.waiting.iter().map(|(_, s)| s.raw).collect();
+        let raws: Vec<_> = old.iter().map(|(_, s)| s.raw).collect();
         let sizes = Sizes::ask(g, stage.cmd, &raws)?;
         q.stamp();
         let ms = q.finish(None)?.iter().sum::<f64>();
         self.portion.took(self.shapes, ms);
         self.ms += ms;
-        self.loose += self.held;
+        self.loose += old.iter().map(|(_, s)| s.bytes).sum::<u64>();
         self.largest_scratch = self.largest_scratch.max(self.scratch);
         let sizes = sizes.read()?;
-        drop(scratch);
         stage.uploads.clear();
         stage.cmd = q.begin()?;
-        // The old ones go when the copies are done.
-        let mut old = Vec::with_capacity(self.waiting.len());
-        let mut copies = Vec::with_capacity(self.waiting.len());
-        for ((part, mut s), size) in self.waiting.drain(..).zip(sizes) {
-            copies.push((part, s.shrink(stage.cmd, size)?));
-            old.push(s);
+        let mut copies = Vec::with_capacity(old.len());
+        for ((part, s), size) in old.iter_mut().zip(sizes) {
+            let berth = self.berth(g, s.flags, size)?;
+            copies.push((*part, s.shrink(stage.cmd, size, berth)?));
         }
         q.stamp();
         self.ms += q.finish(None)?.iter().sum::<f64>();
+        // The old ones go now that the copies are done.
         drop(old);
         (self.held, self.scratch, self.shapes) = (0, 0, 0);
         for (part, s) in copies {

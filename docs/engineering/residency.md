@@ -29,6 +29,31 @@ With six men, three horses, Ray Reconstruction and Neural Rendering at 2560 × 1
 
 The initial fill prioritizes shared prototypes and then distance to block bounds. The trace pass records demand in a bit set. The scheduler ranks repeated requests over the last eight observations, protects the two most recent uses and limits uploads to 64 blocks (2.25 MiB) per frame. Copy and address updates are ordered against the previous submission. Primary sampling and secondary transport keep their random sequences. See [residency](../../src/renderer/residency.rs), [GPU transfers](../../src/renderer/vertex_cache.rs) and [ray-hit access](../../shaders/vertex_pages.glsl).
 
+## Another place beside the game
+
+`src/viewer/stream.rs` reads a second place and brings it to the card while the first one is played. Nothing in the game asks for it yet. The parts are these.
+
+- One thread of low priority reads the scene. A second one builds it on the card, with six cores of its own pool. The clothes of every picture need the others.
+- The second thread never submits. It hands each command buffer to the window (`src/gpu/slice.rs`), which sends at most one behind each picture. The portions follow the time that the last ones took, with 2.5 ms of the card as the aim.
+- While the driver gives room or takes it back, the picture waits for its own calls, and the card cleans whatever it gives. So the structures are built in one room that is used again and again, the finished ones share yards of 32 MB, and a buffer above 64 MB is joined from pieces of 64 MB by sparse binding on a transfer queue (`src/gpu/gentle.rs`). After each piece the thread rests. The old place goes the same way.
+- `Renderer::exchange` puts the other place in. Both must need the same programs, and it says so if they do not.
+
+Measured on 25 December 2026 on a GeForce RTX 5080 and a Ryzen 7 9800X3D at 2560 × 1440 with DLSS 4.5 Quality, Ray Reconstruction, Neural Rendering and Frame Generation at 6x. The village is played and York comes. Five runs of the same loader, the first as a timing job and the others in the common queue. "Over" counts the pictures that took so much longer than the middle of their 24 neighbours. The 420 pictures before had none to two of them over 4 ms and none over 8 ms.
+
+| Run | York comes in | Pictures | Middle before | Middle meanwhile | Longest | Over 4 ms | Over 8 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 21.7 s | 734 | 28.28 ms | 29.35 ms | 45.26 ms | 9 | 4 |
+| 2 | 21.3 s | 735 | 29.95 ms | 28.60 ms | 34.78 ms | 2 | 0 |
+| 3 | 38.4 s | 984 | 31.16 ms | 33.22 ms | 140.06 ms | 47 | 15 |
+| 4 | 21.8 s | 709 | 29.80 ms | 30.56 ms | 37.11 ms | 2 | 0 |
+| 5 | 20.4 s | 671 | 29.92 ms | 30.18 ms | 42.85 ms | 3 | 1 |
+
+In the third run the card was full. Streamline reported that it had no memory left, Frame Generation stopped until the end, and the pictures took 49 ms even after York was there. What else was on the card then is not known. In runs 4 and 5 the whole card was watched. It has 16,303 MiB, the desktop alone takes about 820, and the highest points were 14,995 and 15,123. So the village and York fit side by side with little more than 1 GiB to spare, and another program can take that. A lighter scene between them avoids it, and whoever sends for a place has to ask the card for its room first.
+
+The program itself holds 9.71 GB with the village alone, 14.66 GB with both, and 9.71 GB again after York has gone. The longest slice of the first run took 4.41 ms of the card.
+
+`ENGLANDRPG_ROAD` holds the options of the game for the test that measures this, `another_place_comes_to_the_card_while_this_one_is_played`.
+
 ## Reproduce the storage comparison
 
 Use a prepared village and the same planting file across all runs. Generate the route as in the [studio guide](studio.md). Choose fresh output directories. Run separate timing passes with `--record timing` to exclude image capture overhead.

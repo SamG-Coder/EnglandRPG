@@ -177,7 +177,8 @@ impl Place {
 
 impl Renderer {
     /// Show another place from now on. It gives back the one before, which the
-    /// card needs no more.
+    /// card needs no more. The locks on the way will call it.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn exchange(&mut self, place: Place) -> Result<Place> {
         ensure!(
             !self.q.pending(),
@@ -204,7 +205,7 @@ impl Renderer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gpu::slice;
+    use crate::gpu::{gentle::gently, slice};
 
     #[test]
     #[ignore = "requires Vulkan ray queries and validation"]
@@ -223,8 +224,6 @@ mod tests {
         };
         picture(&mut r)?;
         let first = picture(&mut r)?;
-        let apart = |a: &[[f32; 4]], b: &[[f32; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
-        println!("{} apart by itself", apart(&picture(&mut r)?, &first));
         assert!(picture(&mut r)? == first, "it never looks the same twice");
         let (hatch, slices) = slice::hatch();
         let place = std::thread::scope(|scope| -> Result<Place> {
@@ -233,7 +232,7 @@ mod tests {
             let (scene, g, settings) = (&scene, r.g.clone(), r.settings);
             let work = scope.spawn(move || -> Result<Place> {
                 let mut q = Queue::beside(&g, hatch)?;
-                Place::new(&g, &mut q, scene, settings)
+                gently(|| Place::new(&g, &mut q, scene, settings))
             });
             let mut sent = 0;
             while !work.is_finished() {

@@ -157,7 +157,8 @@ fn check_village_hearth_volume() -> Result<()> {
     for kind in 1..=2 {
         assert_eq!(
             renderer
-                .place.objects
+                .place
+                .objects
                 .iter()
                 .filter(|item| item.flags.w >> 1 == kind)
                 .count(),
@@ -220,7 +221,8 @@ fn check_village_hearth_volume() -> Result<()> {
     let relit = readback(&mut renderer)?;
     check_paused(&paused, &relit);
     for (source, field) in renderer
-        .place.fires
+        .place
+        .fires
         .iter()
         .zip(relit.chunks_exact(FIRE_WORDS as usize))
     {

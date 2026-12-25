@@ -42,7 +42,10 @@ impl Renderer {
             .ok_or_else(|| anyhow::anyhow!("listener disabled"))?;
         let mut probes = [Vec4::ZERO; 64];
         sensor.read_into(&mut probes)?;
-        Ok(crate::sound::Field::measure(&probes, self.place.pose.weather))
+        Ok(crate::sound::Field::measure(
+            &probes,
+            self.place.pose.weather,
+        ))
     }
 }
 

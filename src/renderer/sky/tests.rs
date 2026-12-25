@@ -33,7 +33,8 @@ fn allocate_all_reachable_passes() {
                 let lit = |index| Programs::needed(index, mode, form(glass, outdoor, true, false));
                 assert!((11..=13).chain([22]).all(|i| !has(i) && lit(i)));
                 assert!((14..=21).all(|i| has(i) == outdoor));
-                let eyes = |lives| Programs::needed(meter::PASS, mode, form(glass, outdoor, true, lives));
+                let eyes =
+                    |lives| Programs::needed(meter::PASS, mode, form(glass, outdoor, true, lives));
                 assert!(eyes(true) && !eyes(false));
                 if mode == Mode::QUALITY {
                     assert!([1, 4, 6, 7].into_iter().all(|i| !has(i)));
@@ -139,14 +140,20 @@ fn check_village_daylight() -> Result<()> {
         r.place.terrain.allocated_bytes()
     );
     let table_bytes = r.place.world.report["ground_table_bytes"].as_u64().unwrap();
-    let omitted = r.place.world.report["terrain_omitted_bytes"].as_u64().unwrap();
+    let omitted = r.place.world.report["terrain_omitted_bytes"]
+        .as_u64()
+        .unwrap();
     assert_eq!(omitted, u64::from(r.place.world.map_bias) * 4);
     assert_eq!(
         r.place.world.maps.size + omitted,
         size_of_val(scene.maps.as_slice()) as u64
-            + r.place.world.report["coverage_table_bytes"].as_u64().unwrap()
+            + r.place.world.report["coverage_table_bytes"]
+                .as_u64()
+                .unwrap()
             + table_bytes
-            + r.place.world.report["surface_table_bytes"].as_u64().unwrap()
+            + r.place.world.report["surface_table_bytes"]
+                .as_u64()
+                .unwrap()
     );
     if r.place.terrain.active() {
         assert_eq!(omitted, 96 * 1024 * 1024);

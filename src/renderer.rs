@@ -67,9 +67,9 @@ fn placement_tags_keep_flags_clear_across_the_sixteen_bit_boundary() {
 }
 
 mod listen;
+mod place;
 mod power;
 mod presentation_check;
-mod place;
 use place::Form;
 pub use place::Place;
 mod rain;
@@ -332,8 +332,8 @@ impl Programs {
             5 => glass,                 // transmission
             6 => reference && !outdoor, // edge support in the test room
             7 => reference && !outdoor && glass,
-            11..=13 | 22 => fire,     // a hearth can be lit in a studio too
-            14..=21 => outdoor,       // atmosphere, meadow, precipitation and listening probes
+            11..=13 | 22 => fire, // a hearth can be lit in a studio too
+            14..=21 => outdoor,   // atmosphere, meadow, precipitation and listening probes
             meter::PASS => living,
             _ => true, // includes replay counters
         }
@@ -1027,7 +1027,8 @@ impl Renderer {
         // the emitter itself must still update the history in source units.
         let fire_scale = self.place.pose.fire_power * trace;
         let power = self
-            .place.fires
+            .place
+            .fires
             .iter()
             .fold(light[3].max(fill[3]).max_element(), |maximum, f| {
                 maximum.max(f.w * fire_scale)
@@ -1066,7 +1067,11 @@ impl Renderer {
         // extend, even if the shutter or emitter stayed outside the view.
         let placed = |fill: Option<[Vec4; 4]>| fill.map(|panel| [panel[0], panel[1], panel[2]]);
         let light_cut = placed(self.place.pose.fill) != placed(self.place.loaded.fill)
-            || self.place.pose.weather.discontinuity(self.place.loaded.weather)
+            || self
+                .place
+                .pose
+                .weather
+                .discontinuity(self.place.loaded.weather)
             || self.place.pose.fire_power != self.place.loaded.fire_power
             || 32. * delta + 1.5 * object_change >= 1.;
         // Eyes that get used to a page or to another place at once have seen
@@ -1146,9 +1151,15 @@ impl Renderer {
             && layers.view == crate::nvidia::layers::View::Beauty
             && !f.legend.is_page();
         // Settle where the last positions are before the frame names it.
-        let reposed = self.place.world.turn_over(&self.place.pose, self.place.loaded.wind);
+        let reposed = self
+            .place
+            .world
+            .turn_over(&self.place.pose, self.place.loaded.wind);
         let (blood, housed) = match &mut self.place.stains {
-            Some(stains) => (stains.collect(self.place.pose.marks.as_ref())?, stains.rooms),
+            Some(stains) => (
+                stains.collect(self.place.pose.marks.as_ref())?,
+                stains.rooms,
+            ),
             None => (UVec4::ZERO, AT_FIRST),
         };
         let mut frame = Frame {
@@ -1235,7 +1246,11 @@ impl Renderer {
                 self.place.world.previous_base(),
                 u32::from(self.count_probes),
             ),
-            page_addresses: self.place.cache.as_ref().map_or(UVec4::ZERO, Cache::pointers),
+            page_addresses: self
+                .place
+                .cache
+                .as_ref()
+                .map_or(UVec4::ZERO, Cache::pointers),
             hair: self.place.world.threads(),
             bodies: self.place.world.bodies(),
             reconstruction: UVec4::new(
@@ -1290,7 +1305,8 @@ impl Renderer {
         self.q.probe("upload");
         clock::lap("frame data");
         let moving = self.place.pose.transforms != self.place.loaded.transforms;
-        let wind_dirty = self.place.pose.wind != self.place.loaded.wind || self.place.old_wind != self.place.loaded.wind;
+        let wind_dirty = self.place.pose.wind != self.place.loaded.wind
+            || self.place.old_wind != self.place.loaded.wind;
         let update = moving || wind_dirty || reposed || self.place.world.busy();
         let dynamic = &mut self.place.objects[..self.place.pose.transforms.len()];
         let settled = (self.place.stains.as_mut()).is_some_and(|stains| stains.settle(dynamic));
@@ -1339,8 +1355,12 @@ impl Renderer {
         clock::lap("instances");
         self.place.world.updates = [0; 2];
         let rest = if update {
-            self.place.world
-                .begin_update(&self.q, &self.place.pose, self.place.loaded.wind, s.rebuild)?
+            self.place.world.begin_update(
+                &self.q,
+                &self.place.pose,
+                self.place.loaded.wind,
+                s.rebuild,
+            )?
         } else {
             None
         };
@@ -1823,8 +1843,12 @@ impl Renderer {
             }
         }
         let mut rgb = rgb.read()?;
-        power::Scale::new(self.settings.power, self.place.loaded.gain, self.dlss.is_some())
-            .resolve(&mut rgb);
+        power::Scale::new(
+            self.settings.power,
+            self.place.loaded.gain,
+            self.dlss.is_some(),
+        )
+        .resolve(&mut rgb);
         Ok(Capture {
             rgb,
             pixels: png.read()?,

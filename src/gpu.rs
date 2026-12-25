@@ -28,8 +28,9 @@ use winit::{
     window::Window,
 };
 
-pub(crate) mod swept;
+pub mod gentle;
 pub mod slice;
+pub(crate) mod swept;
 
 static ERRORS: AtomicUsize = AtomicUsize::new(0);
 
@@ -437,6 +438,8 @@ pub struct Gpu {
     peak: AtomicU64,
     /// Bytes on the card by the line that asked for them.
     ledger: Mutex<BTreeMap<&'static Location<'static>, u64>>,
+    /// Joins large buffers from pieces, where the card can do that.
+    joiner: Option<gentle::Joiner>,
 }
 impl Drop for Gpu {
     fn drop(&mut self) {
@@ -708,9 +711,16 @@ impl Gpu {
             let mut q = vk::PhysicalDeviceRayQueryFeaturesKHR::default().ray_query(true);
             let mut b = vk::PhysicalDeviceBufferDeviceAddressFeatures::default()
                 .buffer_device_address(true);
-            let queue_info = [vk::DeviceQueueCreateInfo::default()
-                .queue_family_index(family)
-                .queue_priorities(&[1.])];
+            let supported = inst.get_physical_device_features(physical);
+            let joins = gentle::Joiner::family(inst, physical)
+                .filter(|_| supported.sparse_binding == vk::TRUE);
+            let queue_info: Vec<_> = (std::iter::once(family).chain(joins))
+                .map(|family| {
+                    vk::DeviceQueueCreateInfo::default()
+                        .queue_family_index(family)
+                        .queue_priorities(&[1.])
+                })
+                .collect();
             let exts = required.iter().map(|s| s.as_ptr()).collect::<Vec<_>>();
             let mut create = vk::DeviceCreateInfo::default()
                 .queue_create_infos(&queue_info)
@@ -718,9 +728,10 @@ impl Gpu {
                 .push_next(&mut a)
                 .push_next(&mut q)
                 .push_next(&mut b);
-            let supported = inst.get_physical_device_features(physical);
             let anisotropic = supported.sampler_anisotropy == vk::TRUE;
-            let features = vk::PhysicalDeviceFeatures::default().sampler_anisotropy(anisotropic);
+            let features = vk::PhysicalDeviceFeatures::default()
+                .sampler_anisotropy(anisotropic)
+                .sparse_binding(joins.is_some());
             #[cfg(ngx)]
             let features = features
                 .shader_storage_image_write_without_format(
@@ -801,6 +812,7 @@ impl Gpu {
                     .into(),
             });
             let queue = dev.get_device_queue(family, 0);
+            let joiner = joins.map(|family| gentle::Joiner::new(&dev, family));
             let accel = accel::Device::new(inst, &dev);
             eprintln!(
                 "{} driver {} | timestamp {} ns | sync validation {}",
@@ -837,6 +849,7 @@ impl Gpu {
                 committed: 0.into(),
                 peak: 0.into(),
                 ledger: Default::default(),
+                joiner,
             }))
         }
     }
@@ -957,6 +970,8 @@ pub struct Buffer {
     pub gpu: Arc<Gpu>,
     pub raw: vk::Buffer,
     memory: vk::DeviceMemory,
+    /// In place of that, for a large one that was made beside a game.
+    pieces: Vec<vk::DeviceMemory>,
     pub size: u64,
     allocated: u64,
     host: bool,
@@ -970,6 +985,13 @@ impl Drop for Buffer {
             self.gpu.dev.destroy_buffer(self.raw, None);
             if self.memory != vk::DeviceMemory::null() {
                 self.gpu.dev.free_memory(self.memory, None);
+            }
+            if self.pieces.is_empty() {
+                gentle::rest(self.allocated);
+            }
+            for piece in self.pieces.drain(..) {
+                self.gpu.dev.free_memory(piece, None);
+                gentle::rest(gentle::PIECE);
             }
             let committed = &self.gpu.committed;
             committed.fetch_sub(self.allocated, Ordering::Relaxed);
@@ -990,8 +1012,16 @@ impl Buffer {
                 size > 0 && (!usage.contains(Usage::STORAGE_BUFFER) || size <= g.max_storage),
                 "unsupported buffer size {size}"
             );
+            let joiner = g.joiner.as_ref().filter(|_| {
+                let alone = host || usage.contains(Usage::ACCELERATION_STRUCTURE_STORAGE_KHR);
+                gentle::is_on() && size > gentle::PIECE && !alone
+            });
+            let flags = joiner.map_or(vk::BufferCreateFlags::empty(), |_| {
+                vk::BufferCreateFlags::SPARSE_BINDING
+            });
             let raw = g.dev.create_buffer(
                 &vk::BufferCreateInfo::default()
+                    .flags(flags)
                     .size(size)
                     .usage(usage)
                     .sharing_mode(vk::SharingMode::EXCLUSIVE),
@@ -1001,6 +1031,7 @@ impl Buffer {
                 gpu: g.clone(),
                 raw,
                 memory: vk::DeviceMemory::null(),
+                pieces: vec![],
                 size,
                 allocated: 0,
                 host,
@@ -1046,14 +1077,21 @@ impl Buffer {
             if usage.contains(Usage::SHADER_DEVICE_ADDRESS) {
                 info = info.push_next(&mut flags);
             }
-            buf.memory = g.dev.allocate_memory(&info, None)?;
+            if let Some(joiner) = joiner {
+                joiner.fill(g, raw, &info, &mut buf.pieces)?;
+            } else {
+                buf.memory = g.dev.allocate_memory(&info, None)?;
+                gentle::rest(req.size);
+            }
             buf.allocated = req.size;
             let before = g.committed.fetch_add(req.size, Ordering::Relaxed);
             g.peak.fetch_max(before + req.size, Ordering::Relaxed);
             if buf.device_local {
                 *g.ledger().entry(owner).or_default() += req.size;
             }
-            g.dev.bind_buffer_memory(raw, buf.memory, 0)?;
+            if joiner.is_none() {
+                g.dev.bind_buffer_memory(raw, buf.memory, 0)?;
+            }
             Ok(buf)
         }
     }

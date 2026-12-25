@@ -215,7 +215,9 @@ fn profile_scene_items() -> Result<()> {
     let mut order: Vec<_> = (0..groups.len()).collect();
     for (i, (g, p)) in groups.iter().zip(&scene.parts).enumerate() {
         let pixels: u32 = g.slots.iter().map(|&k| visible[k + 1]).sum();
-        let blas = r.place.world.bottom[i].as_ref().context("shared structure")?;
+        let blas = r.place.world.bottom[i]
+            .as_ref()
+            .context("shared structure")?;
         let info = json!({"id":i,"item":p.name,"kind":format!("{:?}",p.kind),
             "triangles":p.count,"copies":g.slots.len(),"primary_pixels":pixels,
             "blas_bytes":blas.bytes,"refits_ms":g.refit});

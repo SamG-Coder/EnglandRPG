@@ -195,9 +195,12 @@ fn groups(parts: &[Part], joinable: &[bool], most: u32) -> Vec<usize> {
     groups.into_iter().map(|group| group.0).collect()
 }
 
+/// Where a structure lies. Many that stand still share a buffer.
+type Berth = (Arc<Buffer>, u64);
+
 struct Structure {
     raw: vk::AccelerationStructureKHR,
-    backing: Buffer,
+    backing: Arc<Buffer>,
     geometry: Vec<Geometry>,
     level: Level,
     flags: Flags,
@@ -253,8 +256,22 @@ impl Structure {
         scratch_cursor: &mut u64,
     ) -> Result<Self> {
         let size = Self::sizes(g, level, &geometry, flags);
+        let berth = Self::berth(g, size.acceleration_structure_size)?;
+        Self::at(berth, level, geometry, flags, &size, scratch_cursor)
+    }
+
+    fn at(
+        berth: Berth,
+        level: Level,
+        geometry: Vec<Geometry>,
+        flags: Flags,
+        size: &vk::AccelerationStructureBuildSizesInfoKHR,
+        scratch_cursor: &mut u64,
+    ) -> Result<Self> {
         let bytes = size.acceleration_structure_size;
-        let (backing, raw) = Self::room(g, level, bytes)?;
+        let raw = Self::room(&berth, level, bytes)?;
+        let backing = berth.0;
+        let g = &backing.gpu;
         let scratch_offset = *scratch_cursor;
         let required = size.build_scratch_size.max(size.update_scratch_size);
         let scratch_bytes = required.next_multiple_of(g.scratch_alignment);
@@ -271,31 +288,31 @@ impl Structure {
         })
     }
 
-    /// An empty structure in a buffer of its own.
+    /// A buffer that belongs to one alone, or whose first one it is.
+    fn berth(g: &Arc<Gpu>, bytes: u64) -> Result<Berth> {
+        let usage = Usage::ACCELERATION_STRUCTURE_STORAGE_KHR | Usage::SHADER_DEVICE_ADDRESS;
+        Ok((Arc::new(Buffer::new(g, bytes, usage, false)?), 0))
+    }
+
+    /// An empty structure.
     fn room(
-        g: &Arc<Gpu>,
+        (backing, at): &Berth,
         level: Level,
         bytes: u64,
-    ) -> Result<(Buffer, vk::AccelerationStructureKHR)> {
-        let backing = Buffer::new(
-            g,
-            bytes,
-            Usage::ACCELERATION_STRUCTURE_STORAGE_KHR | Usage::SHADER_DEVICE_ADDRESS,
-            false,
-        )?;
+    ) -> Result<vk::AccelerationStructureKHR> {
         let ci = vk::AccelerationStructureCreateInfoKHR::default()
             .ty(level)
             .buffer(backing.raw)
+            .offset(*at)
             .size(bytes);
-        let raw = unsafe { g.accel.create_acceleration_structure(&ci, None)? };
-        Ok((backing, raw))
+        Ok(unsafe { backing.gpu.accel.create_acceleration_structure(&ci, None)? })
     }
 
     /// Record a copy of the size that the card has named. It takes over the
     /// shape. The old one has to stay until the card is done.
-    fn shrink(&mut self, cmd: vk::CommandBuffer, size: u64) -> Result<Self> {
+    fn shrink(&mut self, cmd: vk::CommandBuffer, size: u64, berth: Berth) -> Result<Self> {
         let g = &self.backing.gpu;
-        let (backing, raw) = Self::room(g, self.level, size)?;
+        let raw = Self::room(&berth, self.level, size)?;
         let info = vk::CopyAccelerationStructureInfoKHR::default()
             .src(self.raw)
             .dst(raw)
@@ -303,7 +320,7 @@ impl Structure {
         unsafe { g.accel.cmd_copy_acceleration_structure(cmd, &info) };
         Ok(Self {
             raw,
-            backing,
+            backing: berth.0,
             geometry: std::mem::take(&mut self.geometry),
             level: self.level,
             flags: self.flags,
@@ -875,7 +892,7 @@ impl World {
             if full {
                 press.flush(q, &mut stage, &mut place)?;
             }
-            if press.add(g, first, shape, flags)? {
+            if press.add(g, first, shape, flags) {
                 press.flush(q, &mut stage, &mut place)?;
             }
         }

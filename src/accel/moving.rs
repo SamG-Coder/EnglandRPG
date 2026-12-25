@@ -190,7 +190,8 @@ impl World {
             };
             self.moving.full.swap_remove(k);
             let old = self.bottom[i].as_mut().context("no structure to shrink")?;
-            let new = old.shrink(q.cmd, size)?;
+            let berth = Structure::berth(&self.vertices.gpu, size)?;
+            let new = old.shrink(q.cmd, size, berth)?;
             self.place(i, new)?;
             shrunk = true;
         }

@@ -6,6 +6,7 @@ use super::{priority::goes_last, *};
 use crate::{
     gpu::{
         Gpu, Queue,
+        gentle::gently,
         slice::{self, Slices},
     },
     renderer::{Place, Settings},
@@ -22,7 +23,6 @@ const HELP: usize = 6;
 /// A place that can be shown at once.
 pub(super) struct Ready {
     pub place: Place,
-    pub rig: motion::Rig,
     pub footing: Option<Footing>,
     /// How it looks before anybody has moved.
     pub pose: motion::Pose,
@@ -64,7 +64,7 @@ fn builds(g: &Arc<Gpu>, scene: Scene, settings: Settings) -> Result<Part> {
     let g = g.clone();
     let work = move || {
         let mut q = Queue::beside(&g, hatch)?;
-        let place = Place::new(&g, &mut q, &scene, settings)?;
+        let place = gently(|| Place::new(&g, &mut q, &scene, settings))?;
         let footing = Footing::new(&scene);
         crate::load_mark("collision");
         let pose = scene.pose(Time::default())?;
@@ -72,18 +72,19 @@ fn builds(g: &Arc<Gpu>, scene: Scene, settings: Settings) -> Result<Part> {
             place,
             footing,
             pose,
-            rig: scene.into_rig(),
         }))
     };
-    Ok(Part::Builds(slices, beside("builds the other place", work)?))
+    Ok(Part::Builds(
+        slices,
+        beside("builds the other place", work)?,
+    ))
 }
 
 impl Stream {
-    /// The options are those of the other place.
-    pub fn begin(o: &Options) -> Result<Self> {
-        let o = o.clone();
+    /// `options` gives those of the other place.
+    pub fn begin(options: impl FnOnce() -> Result<Options> + Send + 'static) -> Result<Self> {
         let reads = beside("reads the other place", move || {
-            crate::read_beside_a_game(&o)
+            crate::read_beside_a_game(&options()?)
         })?;
         Ok(Self {
             part: Some(Part::Reads(reads)),
@@ -100,6 +101,7 @@ impl Stream {
             Part::Builds(slices, work) => {
                 if let Some(slice) = slices.next() {
                     slice.send(&r.g)?;
+                    crate::clock::lap("slice");
                     Ok(Part::Builds(slices, work))
                 } else if work.is_finished() {
                     ends(work).map(Part::There)
