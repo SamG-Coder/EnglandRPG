@@ -66,14 +66,16 @@ class Fair(unittest.TestCase):
             brown_woman(folder)
             _, raw, v, _ = fair.body(folder)[0]
             low = np.flatnonzero(v[:, 14] == -1)
-            v[low, 8:11] = 1.00, 0.45, 0.31
+            # As the skin of the face with far more melanin and blood.
+            v[low, 8:11] = v[0, 8:11] * fair.rgb(np.array([[0.6, 0.5, 0.0]]))
             v[low, 12] = 0.1 + 0.8 * (v[low, 0] + 0.055) / 0.11
             v[low, 13] = 0.66 + 0.25 * (v[low, 2] - v[low, 2].min())
             v[low, 14] = -3
             fair.replaced(folder / "body-near.bin", raw)
             fair.paint(folder, woman.MAID)
-            chest = fair.measured(folder)["chest"]
-        self.assertGreaterEqual(round(fair.typology(chest)), 45)
+            skin = fair.measured(folder)
+        self.assertLess(abs(skin["chest"][0] - skin["brow"][0]), 5)
+        self.assertLess(abs(skin["chest"][1] - skin["brow"][1]), 5)
 
     def test_her_cheeks_are_redder_than_her_brow(self):
         skin = self.painted(woman.MAID)[2]
