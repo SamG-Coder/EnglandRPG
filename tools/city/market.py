@@ -73,7 +73,11 @@ def counter(mesh, at, along, l, r, deep, rng):
             x += 2*size+rng.uniform(.03, .12)
 
 
-def awning(rng, long=2.4):
+# bleached linen, raw hemp, sacking, old sailcloth and cloth steeped in bark
+CLOTHS = np.array([[.50, .45, .34], [.35, .28, .17], [.27, .215, .13], [.36, .335, .28], [.27, .155, .085]])
+
+
+def awning(rng, kind, long=2.4):
     """Coarse cloth tied over four poles. It hangs between them. Each stall has
     one of its own."""
     mesh = kit.Mesh()
@@ -100,9 +104,7 @@ def awning(rng, long=2.4):
     i, j = np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij')
     w = (i*m+j).ravel()
     f = np.concatenate([np.stack([w, w+m, w+m+1], 1), np.stack([w, w+m+1, w+1], 1)])
-    # bleached linen, raw hemp, sacking, old sailcloth and cloth steeped in bark
-    kinds = np.array([[.50, .45, .34], [.35, .28, .17], [.27, .215, .13], [.36, .335, .28], [.27, .155, .085]])
-    tone = kit.paint(kinds[rng.choice(5, p=[.22, .26, .20, .17, .15])], rng, 1, .12, .03)[0]
+    tone = kit.paint(CLOTHS[kind], rng, 1, .12, .03)[0]
     # rain and dust have left their edges on it, and one breadth is newer
     old = .84+.16*np.sin(5.*s+a[0])*np.sin(3.*t+a[1])
     seam = rng.uniform(.15, .55)

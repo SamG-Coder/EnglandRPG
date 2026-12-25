@@ -500,6 +500,7 @@ class City:
         self.part('Market cross', mesh, years=1.2)
         self.taken.append([tuple(c+1.8*np.array([np.cos(a), np.sin(a)])) for a in np.arange(12)*np.pi/6])
         turn = {'u': plan.FIELD_U, '-u': -plan.FIELD_U, 'v': plan.FIELD_V, '-v': -plan.FIELD_V}
+        cloths = []
         for i, (goods, u, v, side) in enumerate(plan.STALLS):
             out = turn[side]
             at, along = np.array(plan.field(u, v)), np.array([-out[1], out[0]])
@@ -507,7 +508,8 @@ class City:
             self.put(name, lambda: market.stall(goods, self.own(name)), at, along, tilt=False, half=plan.STALL)
             own = self.lone('awning', i)
             if goods not in ('roots', 'pots') or own.random() < .5:
-                self.put(f'Awning {i:02}', lambda: market.awning(own), at, along, tilt=False)
+                cloths.append(int(own.choice([k for k in range(len(market.CLOTHS)) if k not in cloths[-2:]])))
+                self.put(f'Awning {i:02}', lambda: market.awning(own, cloths[-1]), at, along, tilt=False)
             self.stalls.append((goods, at, out))
         for (u, v), way in plan.CARTS:
             along = way[0]*plan.FIELD_U+way[1]*plan.FIELD_V
