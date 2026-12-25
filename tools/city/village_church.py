@@ -15,6 +15,7 @@ import numpy as np
 
 import annex
 import carve
+import fresco
 import furniture as made
 import kit
 import mural
@@ -41,10 +42,11 @@ class Church:
         self.village = village
         self.rng = np.random.default_rng([seed, 11, 11])
         self.site = annex.Annex(village)
-        v, self.faces = village.part("St Martin's | Renders and reveals")
-        d = v-ORIGIN
+        v, self.faces = village.part("St Martin's | Renders and reveals", True)
         c, s = cos(TURN), sin(TURN)
-        self.plaster = np.stack([c*d[:, 0]+s*d[:, 1], -s*d[:, 0]+c*d[:, 1], d[:, 2]], 1)
+        here = lambda d: np.stack([c*d[:, 0]+s*d[:, 1], -s*d[:, 0]+c*d[:, 1], d[:, 2]], 1)
+        self.plaster = here(v[:, :3]-ORIGIN)
+        self.looks = np.concatenate([here(v[:, 4:7]), v[:, 12:14]*village.maps['limewash']['metres'], v[:, 8:11]], 1)
         self.along = np.array([c, s])
         self.mesh = Mesh()
 
@@ -70,8 +72,29 @@ class Church:
     def small(self, make, at, turn=0., lift=0., **how):
         self.mesh.join(make(self.rng, **how).placed([*at[:2], FLOOR+lift], (np.cos(turn), np.sin(turn))))
 
+    def painted(self, name, picture, wall):
+        """A painted wall with its chart."""
+        self.site.part(f'Church rooms | Painting, {name}', picture.sheet().placed(ORIGIN, self.along), chart=name)
+        self.site.chart(name, picture.finish(self.village.plaster('limewash', wall, picture.texel)))
+
     def wall(self, origin, along, normal, size, **how):
-        return mural.Wall(self.plaster, self.faces, origin, along, normal, size, **how)
+        return mural.Wall(self.plaster, self.faces, origin, along, normal, size, looks=self.looks, **how)
+
+
+def judgement(c):
+    """The Doom over the arch of the chancel."""
+    wall = c.wall((2.80, 3.54, 0.), -Y, -X, (7.08, 7.))
+    m = fresco.Fresco(wall, c.rng, (-.02, 2.16), (7.10, 6.20), .004, .09)
+    scenes.doom(m, 3.54, 3.31, 1.95, 5.26, (0., 7.08), 2.17, 6.18)
+    return m, wall
+
+
+def ford(c):
+    """Saint Christopher, opposite the south door."""
+    wall = c.wall((-12.2, 3.60, 0.), X, -Y, (15., 6.))
+    m = fresco.Fresco(wall, c.rng, (1.42, .82), (3.42, 4.22), .003, .09)
+    scenes.christopher(m.frame((2.42, .92), .90))
+    return m, wall
 
 
 def paint(c):
@@ -80,25 +103,25 @@ def paint(c):
     church is in use and kept, so little has come off but by the damp floor."""
     m, rng = c.mesh, c.rng
     brush = lambda wall, age, low=0.: mural.Mural(m, wall, rng, age, low)
-    old, new = .36, .17
+    old = .42
 
     # over the arch of the chancel, where all who stand in the nave look
-    arch = c.wall((2.80, 3.54, 0.), -Y, -X, (7.08, 7.))
-    scenes.doom(brush(arch, new), 3.54, 4.72, 5.26, 6.12, 3.40)
-    b = brush(arch, .28, 1.3)
+    picture, wall = judgement(c)
+    c.painted('doom', picture, wall)
+    b = brush(wall, .34, 1.3)
     for x in ((.05, 1.85), (5.24, 7.03)):
         b.scroll(x, 1.92, .21)
         b.stones(x, (.95, 1.90), .44, .235)
 
     # opposite the south door and beside that to the north
-    north = c.wall((-12.2, 3.60, 0.), X, -Y, (15., 6.))
-    scenes.christopher(brush(north, new, 1.1).frame((2.42, .92), .90))
+    picture, north = ford(c)
+    c.painted('christopher', picture, north)
     b = brush(north, old)
-    b.stones((.12, 5.9), (4.46, 5.62), .52, .29, line=.011)
+    b.stones((.12, 5.9), (4.46, 5.62), .52, .29, line=.009)
     b.cross((5.18, 2.35), .125)
     south = c.wall((2.77, -3.60, 0.), -X, Y, (15., 6.))
     b = brush(south, old)
-    b.stones((.05, 14.8), (4.18, 5.60), .52, .29, line=.011)
+    b.stones((.05, 14.8), (4.18, 5.60), .52, .29, line=.009)
     b.scroll((.05, 14.8), 3.92, .20)
     for x in (13.4,):
         b.cross((x, 2.30), .125)
@@ -303,7 +326,7 @@ def altars(c):
     c.small(wares.cup, (12.02, -.66), 0., z, high=.095, r=.026, tone=LEAD*1.5, kind='plain')
     c.small(wares.cup, (12.05, -.75), .4, z, high=.085, r=.026, tone=LEAD*1.4, kind='plain')
     c.small(wares.dish, (12.03, -.70), 0., z-.002, r=.085, tone=LEAD*1.6)
-    kit.boxes(c.mesh, [[11.93, .62, 1.098]], [.055, .10, .009], WHITE*1.02, rng, kind='linen', bevel=.006)
+    kit.boxes(c.mesh, [[11.93, .62, 1.098]], [.055, .10, .009], [.61, .57, .47], rng, kind='linen', bevel=.006)
     kit.boxes(c.mesh, [[11.76, -.50, 1.094]], [.05, .036, .006], LATTEN, rng, kind='latten', bevel=.003, rough=.4)
     c.close('Church rooms | Altars')
 
@@ -399,7 +422,7 @@ def service(c):
     c.put(made.chest(rng, 1.02, .42, .47, 'boarded', 'old oak'), (4.62, 2.90), (0., -1.), half=(.51, .21))
     c.small(censer, (4.30, 2.88), .4, .472)
     c.small(hand_bell, (4.86, 2.84), 0., .472)
-    kit.boxes(m, [[4.62, 2.92, FLOOR+.486]], [.15, .11, .014], WHITE, rng, kind='linen', bevel=.010)
+    kit.boxes(m, [[4.62, 2.92, FLOOR+.486]], [.15, .11, .014], [.60, .555, .455], rng, kind='linen', bevel=.010)
 
     # the banners stand in the corner by the north door till Rogation week
     for at, lean, ground, motif in (([-6.32, 6.92], [-.12, .32], (.215, .060, .036), 'birds'), ([-5.98, 7.02], [.05, .25], (.060, .085, .130), 'stars')):

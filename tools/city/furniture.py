@@ -532,22 +532,26 @@ def ladder(rng, foot, head, wide=.40, tone='grey'):
 
 # beds
 
-def bed(rng, wide=1.0, head=.92, foot=.46, cover=None, state='made', tone=None):
-    """A bed whose head is towards negative x. Who lies in it lies on the line
-    y zero and gets in over the edge at y -.5, whatever its width."""
+def bed(rng, wide=1.0, head=.60, foot=.40, cover=None, state='made', tone=None):
+    """A box of planks between four low posts. Its head is towards negative x.
+    Who lies in it lies on the line y zero and gets in over the edge at y -.5,
+    whatever its width."""
     import wares
     mesh = Mesh()
     colour = wood(tone or str(rng.choice(['oak', 'old oak', 'elm'])), rng)
     x0, x1, y0, y1 = -1.10, .98, -.49, wide-.50
-    post = .075
+    post = .072
     for x, h in ((x0, head), (x1, foot)):
         for y in (y0+.5*post, y1-.5*post):
-            board(mesh, [x, y, 0.], [x, y, h], post, post, colour*rng.uniform(.92, 1.08), rng, up=X*np.sign(x), worn=.3, soft=.009)
-        n = max(1, int((h-.22)/.2))
-        e = np.linspace(.18, h-.05, n+1)
-        for a, b in zip(e[:-1], e[1:]):
-            board(mesh, [x, y0+post, .5*(a+b)], [x, y1-post, .5*(a+b)], b-a-.004, .024, colour*rng.uniform(.9, 1.1), rng,
-                  up=X*np.sign(-x), worn=.35)
+            tall = h+rng.uniform(-.012, .012)
+            board(mesh, [x, y, 0.], [x, y, tall], post, post, colour*rng.uniform(.92, 1.08), rng, up=X*np.sign(x), worn=.6, soft=.013)
+        # one plank, or two where the tree was not wide enough
+        low, top = .17, h-.045
+        cut = [low, top] if top-low < .27 else [low, low+rng.uniform(.17, .22), top]
+        for a, b in zip(cut[:-1], cut[1:]):
+            z = .5*(a+b)
+            board(mesh, [x, y0+post, z+rng.normal(0., .003)], [x, y1-post, z+rng.normal(0., .004)], b-a-.005, .026, colour*rng.uniform(.88, 1.1), rng,
+                  up=X*np.sign(-x), worn=.7, soft=.010)
     for y, out in ((y0+.018, -Y), (y1-.018, Y)):
         board(mesh, [x0+.03, y, .20], [x1-.03, y, .20], .17, .034, colour, rng, up=out, worn=.5)
     ropes = np.linspace(x0+.15, x1-.12, 9)
@@ -559,10 +563,12 @@ def bed(rng, wide=1.0, head=.92, foot=.46, cover=None, state='made', tone=None):
         """The top of the tick with whatever covers it."""
         x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
         p = np.stack([x, y, 0.*x], -1).reshape(-1, 3)+seed
-        lump = .016*(noise(p, .42)-.5)+.007*(noise(p, .13)-.5)
-        z = .366+lump.reshape(x.shape)-.012*np.exp(-((x-.02)/.35)**2-(y/.20)**2)
+        lump = .034*(noise(p, .42)-.5)+.012*(noise(p, .13)-.5)
+        # straw gives way under who lies there every night
+        lain = .026*np.exp(-((x-.02)/.42)**2-(y/.24)**2)+.014*np.exp(-((x+.05)/.95)**2-(y/.27)**2)
+        z = .376+lump.reshape(x.shape)-lain
         side = np.minimum(y-y0, y1-y)
-        z = z-.055*np.clip(1.-side/.085, 0., 1.)**2.2
+        z = z-.060*np.clip(1.-side/.11, 0., 1.)**2.
         return z-.05*np.clip(1.-np.minimum(x-x0-.03, x1-.03-x)/.09, 0., 1.)**2
 
     wares.tick(mesh, level, (x0+.035, x1-.035), (y0+.028, y1-.028), .235, [.44, .37, .25], rng)
@@ -572,7 +578,7 @@ def bed(rng, wide=1.0, head=.92, foot=.46, cover=None, state='made', tone=None):
     heads = [0.] if wide < 1.25 else [0., wide-1.02]
     for k, y in enumerate(heads):
         room = min(.40, (.5*(wide-.06)) if len(heads) == 1 else .36)
-        wares.pillow(mesh, [x0+.26, y+.0, .355], [.185, room, .072], linen*rng.uniform(.95, 1.06), rng, dent=k == 0, top=.485)
+        wares.pillow(mesh, [x0+.26, y+.0, .355], [.195, room, .085], linen*rng.uniform(.95, 1.06), rng, dent=k == 0, top=.488)
     return mesh
 
 

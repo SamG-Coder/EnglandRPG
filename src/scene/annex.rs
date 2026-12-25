@@ -2,13 +2,24 @@
 //! top of the old one, its walls and its rooms. tools/blender/stable.py writes
 //! the yard of the stable in the form of the village and tools/city/annex.py
 //! what was put into its rooms. Only the living village has them. Their
-//! surfaces take the maps of the village by their names.
-use super::{Capacity, Kind, Scene, Vertex, map_address, read_geometry, section::Section};
-use crate::site::{Interior, Placement, Site, drape};
+//! surfaces take the maps of the village by their names and can bring charts
+//! of their own, as a painted wall does.
+use super::{
+    Capacity, Kind, Scene, Vertex, map_address, map_words, next_map, read_geometry, resident,
+    section::Section,
+};
+use crate::{
+    bulk,
+    site::{Interior, Placement, Site, drape},
+};
 use anyhow::{Context, Result, ensure};
 use glam::Vec2;
 use serde::Deserialize;
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+};
 
 /// People have buffers of their own, so what their loader keeps free behind
 /// the village has room for so much.
@@ -25,6 +36,10 @@ struct Header {
     /// Name and digest of each map. A corner has the number in this list where
     /// a corner of the village has the address.
     maps: Vec<(String, String)>,
+    /// Maps that lie beside it as files of these names. Their numbers follow
+    /// those of the village's.
+    #[serde(default)]
+    charts: Vec<String>,
     ground: Field,
     barriers: Vec<[f32; 4]>,
     interiors: Vec<Interior>,
@@ -63,6 +78,10 @@ pub(super) struct Annex {
     header: Header,
     vertices: Vec<Vertex>,
     indices: Vec<u32>,
+    /// Where the village has the maps it takes from there.
+    maps: Vec<f32>,
+    /// Its own with their sizes.
+    charts: Vec<(PathBuf, usize)>,
 }
 
 impl Annex {
@@ -85,7 +104,7 @@ impl Annex {
             indices: 3 * triangles,
             map_words: 0,
         };
-        let (mut corners, indices) =
+        let (corners, indices) =
             read_geometry(&file.with_extension("bin"), vertices, triangles, own)?;
         ensure!(
             indices.iter().all(|&i| (i as usize) < vertices),
@@ -101,15 +120,28 @@ impl Annex {
                 map_address(record.address)
             })
             .collect::<Result<Vec<_>>>()?;
-        for v in corners.iter_mut().filter(|v| v.uv.z >= 0.) {
-            v.uv.z = *maps.get(v.uv.z as usize).context("a map without a name")?;
-        }
+        let charts = (header.charts.iter())
+            .map(|chart| {
+                ensure!(resident::identifier(chart), "invalid chart in {name}");
+                let file = file.with_file_name(format!("{chart}.maps"));
+                let words = map_words(&file)?;
+                capacity.map_words = next_map(capacity.map_words) + words;
+                Ok((file, words))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let known = maps.len() + charts.len();
+        ensure!(
+            corners.iter().all(|v| v.uv.z < known as f32),
+            "a map without a name in {name}"
+        );
         capacity.vertices += vertices;
         capacity.indices += 3 * triangles;
         Ok(Self {
             header,
             vertices: corners,
             indices,
+            maps,
+            charts,
         })
     }
 
@@ -161,6 +193,14 @@ impl Annex {
             );
             face += part.count as usize;
             scene.parts.push(part);
+        }
+        for (file, words) in self.charts {
+            let read = |maps: &mut Vec<u32>| bulk::read(maps, words, &file, 0);
+            let at = resident::place_with(&mut scene.maps, read)?;
+            self.maps.push(map_address(at)?);
+        }
+        for v in self.vertices.iter_mut().filter(|v| v.uv.z >= 0.) {
+            v.uv.z = self.maps[v.uv.z as usize];
         }
         scene.vertices.append(&mut self.vertices);
         (scene.indices).extend(self.indices.iter().map(|i| i + start));
@@ -309,6 +349,24 @@ mod tests {
             yard["patches"] = json!({});
         });
         assert!(annex.unwrap().clear(&mut site).is_err());
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_painted_wall_brings_its_own_chart() {
+        let folder = std::env::temp_dir().join(format!("englandrpg-chart-{}", std::process::id()));
+        let paint = |yard: &mut serde_json::Value| {
+            yard["maps"] = json!([]);
+            yard["charts"] = json!(["paint"]);
+        };
+        assert!(files(&folder, paint).1.is_err(), "there is no such file");
+        let record = [2u32, 1, 0xff00_0001, 0xff00_0002, 3, 4, 0xff00_0500, 0xff00_0600];
+        fs::write(folder.join("paint.maps"), bytemuck::cast_slice(&record)).unwrap();
+        let (mut site, annex) = files(&folder, paint);
+        let mut scene = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
+        annex.unwrap().append(&mut scene, &mut site).unwrap();
+        let at = scene.vertices.last().unwrap().uv.z as usize;
+        assert_eq!(scene.maps[at..], record);
         fs::remove_dir_all(&folder).unwrap();
     }
 

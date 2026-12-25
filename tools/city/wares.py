@@ -77,45 +77,74 @@ def tick(mesh, level, xs, ys, low, tone, rng):
         cloth(mesh, line, np.asarray(tone)*.85, 'linen', .002)
 
 
+def creases(x, y, rng, many, high, long=(.22, .75), lean=1.1):
+    """Ridges that a cloth keeps where it has been pulled, sat upon and
+    folded: narrow, a little bent, with a hollow on one side."""
+    z = np.zeros(x.shape)
+    lo, hi = np.array([x.min(), y.min()]), np.array([x.max(), y.max()])
+    for _ in range(many):
+        at, a = rng.uniform(lo, hi), rng.normal(.5*np.pi, lean)
+        c, s = np.cos(a), np.sin(a)
+        u, v = (x-at[0])*c+(y-at[1])*s, (y-at[1])*c-(x-at[0])*s
+        half, w = .5*rng.uniform(*long), rng.uniform(.011, .022)
+        v = v+rng.normal(0., .35)*u*u+.010*np.sin(9.*u+at[0]*20.)
+        fade = smooth(1.35-abs(u)/half)
+        side = rng.choice([-1., 1.])
+        z += high*rng.uniform(.45, 1.)*fade*(np.exp(-(v/w)**2)-.45*np.exp(-((v-side*2.1*w)/(1.5*w))**2))
+    return z
+
+
 def bedclothes(mesh, level, xs, ys, linen, dye, rng, state='made'):
     """A sheet over the tick, a blanket over that and the sheet turned back
     over its upper end. slept is how a bed looks that somebody has got out of."""
     y0, y1 = ys
     wide = y1-y0
+    same = rng.uniform(0., 6.28, 3)
+    pulled = np.random.default_rng(int(same[0]*1e6))
+    fine = np.meshgrid(np.linspace(xs[0], xs[1], 180), np.linspace(-.35, wide+.35, 180), indexing='ij')
+    kept = creases(*fine, pulled, 26, .017)+creases(*fine, pulled, 34, .008, (.10, .30), 2.)
+
+    def crease(s, run):
+        i = np.clip((s-xs[0])/(xs[1]-xs[0])*179., 0., 178.99)
+        j = np.clip((run+.35)/(wide+.70)*179., 0., 178.99)
+        a, b = i.astype(int), j.astype(int)
+        u, v = i-a, j-b
+        return (kept[a, b]*(1.-u)+kept[a+1, b]*u)*(1.-v)+(kept[a, b+1]*(1.-u)+kept[a+1, b+1]*u)*v
 
     def over(x0, x1, front, back, n, m, lift, tone, kind, wave, seed):
-        """Cloth that hangs over the front by so much, and over the far side."""
+        """Cloth that hangs over the front by so much, and over the far side.
+        Nobody sees it from below, so that side has few points."""
         s = np.linspace(x0, x1, n)
         run = np.linspace(-front, wide+back, m)
         s, run = np.meshgrid(s, run, indexing='ij')
         y = np.clip(run, 0., wide)
         hang = np.maximum(-run, 0.)+np.maximum(run-wide, 0.)
         sign = np.where(run < 0., -1., 1.)
-        fold = smooth(hang/.13)
-        pleat = np.sin(s*23.+seed[0]+1.1*np.sin(s*5.+seed[1]))+.5*np.sin(s*41.+seed[2])
+        fold = smooth(hang/.16)
+        # it falls in folds of unequal width that open towards the hem
+        pleat = np.sin(s*19.+seed[0]+1.5*np.sin(s*4.3+seed[1]))+.45*np.sin(s*37.+seed[2])
         # every layer hangs in the folds of the one below it, further out
-        out = np.where(hang > 0., .012+2.2*lift+.010*fold+.012*fold*pleat, 0.)
+        out = np.where(hang > 0., .014+2.2*lift+.012*fold+.024*fold*np.maximum(pleat, -.75), 0.)
         p = np.stack([s, run, 0*s], -1).reshape(-1, 3)+seed*7.
-        ease = wave*(noise(p*[1., .6, 1.], .17)-.35).reshape(s.shape)+.45*wave*(noise(p*[.5, 1., 1.], .07)-.5).reshape(s.shape)
-        # creases that run askew from where somebody has sat or pulled
-        skew = np.sin(6.*s+4.*run+same[1]+1.4*np.sin(3.*run+same[2]))
-        ease = ease+wave*1.1*np.clip(skew-.45, 0., 1.)*noise(p*[.6, .6, 1.], .3).reshape(s.shape)
-        z = level(s, np.clip(y0+y, y0+.004, y1-.004))+lift+np.maximum(ease, -.3*lift)-hang-.012*fold*np.sin(s*7.+seed[1])
+        slack = .9*wave*(noise(p*[1., .6, 1.], .21)-.4).reshape(s.shape)+(wave/.024)*crease(s, run)*(1.-.6*fold)
+        z = level(s, np.clip(y0+y, y0+.004, y1-.004))+lift+np.maximum(slack, -.5*lift)
+        z = z-hang*(1.+.10*np.sin(s*3.1+seed[2]))-.014*fold*np.sin(s*7.+seed[1])
         # the round of the edge
         near = np.minimum(y, wide-y)
-        z = z+np.where(hang > 0., 0., -.004*np.exp(-near/.03))
+        z = z-np.where(hang > 0., .012, .012*np.exp(-near/.035))
         q = np.stack([s, y0+y+sign*out, z], -1)
-        shade = aged(s.shape, tone, rng, q)*(1.-.12*fold*(.5-.5*pleat/1.5))[..., None]
-        cloth(mesh, q, shade, kind, .004 if kind == 'wool' else .002)
+        shade = aged(s.shape, tone, rng, q)*(1.-.16*fold*(.5-.5*pleat/1.5))[..., None]
+        cloth(mesh, q, shade, kind, .005 if kind == 'wool' else .002, back=4)
 
-    same = rng.uniform(0., 6.28, 3)
     x0, x1 = xs[0]+.035, xs[1]-.035
-    over(x0, x1, .10, .10, 64, 46, .004, linen, 'linen', .005, same)
     if state == 'made':
-        over(-.44, x1-.01, .26, .20, 60, 48, .014, dye, 'wool', .024, same)
+        # below the blanket the sheet does not show
+        over(x0, -.36, .10, .10, 40, 68, .004, linen, 'linen', .010, same)
+        over(-.44, x1-.01, .27, .20, 100, 92, .016, dye, 'wool', .024, same)
         # it takes the creases of the wool below, or that would come through
-        over(-.55, -.33, .20, .16, 12, 48, .026, linen*1.03, 'linen', .024, same)
+        over(-.57, -.33, .21, .16, 18, 92, .029, linen*1.03, 'linen', .024, same)
         return
+    over(x0, x1, .10, .10, 92, 60, .004, linen, 'linen', .013, same)
     # thrown back over the foot and the far side, where nobody lies
     s, t = np.meshgrid(np.linspace(0., 1., 72), np.linspace(0., 1., 52), indexing='ij')
     w = rng.uniform(0., 6.28, 3)
@@ -128,19 +157,21 @@ def bedclothes(mesh, level, xs, ys, linen, dye, rng, state='made'):
     hang = .30*np.clip((t-.62)/.38, 0., 1.)
     z = level(np.clip(x, x0, x1), np.clip(y, y0, y1-.01))+.012+heap-hang
     q = np.stack([x, y+hang*.10*np.sin(17.*s+w[2]), z], -1)
-    cloth(mesh, q, aged(x.shape, dye, rng, q), 'wool', .004)
+    cloth(mesh, q, aged(x.shape, dye, rng, q), 'wool', .004, back=3)
 
 
 def pillow(mesh, at, half, tone, rng, dent=True, top=None, kind='linen'):
     """A sack of chaff or feathers. top is where the head comes to lie."""
-    n, m = 26, 34
+    n, m = 34, 46
     u, v = np.sin(np.linspace(-.5*np.pi, .5*np.pi, n)), np.sin(np.linspace(-.5*np.pi, .5*np.pi, m))
     u, v = np.meshgrid(u, v, indexing='ij')
     full = (np.clip(1.-abs(u)**2.6, 0., 1.)*np.clip(1.-abs(v)**3.4, 0., 1.))**.52
     p = np.stack([u*half[0], v*half[1], 0*u], -1)
     ease = noise(p.reshape(-1, 3)*[1., 2., 1.]+rng.uniform(0., 90., 3), .10).reshape(u.shape)-.5
     hollow = .020*np.exp(-(v/.38)**2-(u/.6)**2) if dent else 0.
-    high = half[2]*full*(1.+.22*ease)-hollow
+    high = half[2]*full*(1.+.30*ease)-hollow
+    # the seams draw it in, and the dent of a head pulls creases towards it
+    high = high+full*creases(p[..., 0], p[..., 1], rng, 11, .009, (.10, .26), .8)
     if top is not None:
         middle = high[n//2, m//2]
         high = high+(top-at[2]-middle)*full**.5

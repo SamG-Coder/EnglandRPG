@@ -1,22 +1,22 @@
-"""Paint on plaster: red and yellow earth, lime white and charcoal, laid as thin
-sheets just in front of the wall, so that an edge stays sharp from near by and
-costs a few corners instead of a map.
+"""Paint on plaster: red and yellow earth, lime white and charcoal.
 
-A Wall knows how the plaster swells, from the mesh of the building. A Mural
-draws on it in metres, right and up from the lower left of the wall as one
-stands before it. Paint is worn: it has flaked off in spots, has faded in
-clouds and has suffered from damp near the floor."""
+A Wall knows how the plaster swells and how its chart lies on it, from the
+mesh of the building. A Mural draws on it in metres, right and up from the
+lower left of the wall as one stands before it, as thin sheets just in front
+of the plaster. That costs a few corners and no map, and it serves for lines
+and patterns that are seen from afar. Scenes that one goes up to are painted
+into a chart instead, see fresco.py. Paint is worn: it has flaked off in
+spots, has faded in clouds and has suffered from damp near the floor."""
 import numpy as np
 from PIL import Image, ImageDraw
 
 from kit import unit
 from weather import noise, smooth
 
-RED, YELLOW = np.array([.265, .070, .036]), np.array([.420, .255, .075])
-WHITE, BLACK = np.array([.600, .555, .455]), np.array([.045, .038, .034])
-PINK, GREY = np.array([.480, .330, .235]), np.array([.190, .180, .165])
-GREEN = np.array([.155, .170, .090])
-PLASTER = np.array([.52, .465, .365])
+RED, YELLOW = np.array([.285, .078, .042]), np.array([.500, .300, .085])
+WHITE, BLACK = np.array([.780, .735, .635]), np.array([.045, .038, .034])
+GREY, GREEN = np.array([.215, .205, .190]), np.array([.180, .195, .105])
+PLASTER = np.array([.710, .652, .539])  # as limewashed in the village
 LIFT = .0016                     # of the paint before the plaster
 
 
@@ -24,9 +24,11 @@ class Wall:
     """The side of a wall that one sees, as heights over a plane.
 
     origin is its lower left corner, along runs to the right and normal comes
-    towards who looks at it. Only what lies within reach of the plane counts."""
+    towards who looks at it. Only what lies within reach of the plane counts.
+    looks has for every corner its normal, its place in the chart in metres of
+    it, and the tint over that."""
 
-    def __init__(self, corners, faces, origin, along, normal, size, reach=.16, step=.02):
+    def __init__(self, corners, faces, origin, along, normal, size, reach=.16, step=.02, looks=None):
         self.origin, self.along, self.normal = (np.asarray(v, float) for v in (origin, along, normal))
         self.up = np.cross(self.normal, self.along)
         self.size, self.step = size, step
@@ -35,6 +37,16 @@ class Wall:
         # a face that lies over the seam of a round wall seems to go all round
         ok = (abs(t[..., 2]) < reach).all(1) & (np.ptp(t[..., 0], axis=1) < 3.) & (t[..., 0].max(1) > 0.) & (t[..., 0].min(1) < size[0])
         ok &= (t[..., 1].max(1) > 0.) & (t[..., 1].min(1) < size[1]) & (abs(flat[:, 2]) > .5*np.linalg.norm(flat, axis=1))
+        self.corners, self.faces, self.looks = np.asarray(corners, float), np.asarray(faces)[ok], looks
+        self.chart, self.tint = None, np.ones(3)
+        if looks is not None:
+            ids = np.unique(self.faces)
+            flat = np.concatenate([self.flat(self.corners[ids])[:, :2], np.ones((len(ids), 1))], 1)
+            fit = np.linalg.lstsq(flat, looks[ids, 3:5], rcond=None)[0]
+            # a curved wall can have its chart in pieces
+            if abs(flat@fit-looks[ids, 3:5]).max() < .01:
+                self.chart = fit
+            self.tint = np.median(looks[ids, 5:8], 0)
         n, m = int(size[0]/step)+1, int(size[1]/step)+1
         self.high = np.full((n, m), -np.inf)
         for a in t[ok]:
@@ -79,6 +91,46 @@ class Wall:
 
     def facing(self, p):
         return np.broadcast_to(self.normal, p.shape[:-1]+(3,))
+
+    def metres(self, p):
+        """Where points of the wall lie in the chart of its plaster."""
+        if self.chart is None:
+            return p
+        return np.concatenate([p, np.ones(p.shape[:-1]+(1,))], -1)@self.chart
+
+    def slopes(self, xy):
+        """Slopes along the axes of the chart, turned along the wall and up."""
+        if self.chart is None:
+            return xy
+        way = np.linalg.inv(self.chart[:2].T)
+        a = unit(way[:, 0])
+        b = np.array([-a[1], a[0]])
+        b = b*np.sign(b@way[:, 1])
+        return xy[..., :1]*a+xy[..., 1:2]*b
+
+    def faces_within(self, lo, hi):
+        """The faces of the wall between two points of it, cut along the
+        borders: corners, their normals and the faces."""
+        rows = np.concatenate([self.corners, self.looks[:, :3]], 1)[self.faces]
+        done = []
+        for t in rows:
+            for axis, border, way in ((0, lo[0], 1.), (0, hi[0], -1.), (1, lo[1], 1.), (1, hi[1], -1.)):
+                if not len(t):
+                    break
+                d = way*(self.flat(t[:, :3])[:, axis]-border)
+                out = []
+                for k in range(len(t)):
+                    j = (k+1) % len(t)
+                    if d[k] >= 0.:
+                        out.append(t[k])
+                    if (d[k] >= 0.) != (d[j] >= 0.):
+                        out.append(t[k]+(t[j]-t[k])*d[k]/(d[k]-d[j]))
+                t = np.array(out).reshape(-1, 6)
+            done += [t[[0, k, k+1]] for k in range(1, len(t)-1)]
+        q, back = np.unique(np.round(np.concatenate(done), 5), axis=0, return_inverse=True)
+        f = back.reshape(-1, 3)
+        f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]
+        return q[:, :3], unit(q[:, 3:]), f
 
     def flat(self, corners):
         """Along the wall, up and out of it."""
@@ -208,7 +260,7 @@ class Mural:
         q = np.concatenate([p, np.zeros(p.shape[:-1]+(1,))], -1).reshape(-1, 3)+self.seed
         a = noise(q, .55, 5).reshape(p.shape[:-1])
         b = noise(q, .16, 6).reshape(p.shape[:-1])
-        mix = np.clip(thin+.30*(self.age-.3)+.70*(a-.45)+.40*(b-.5), 0., .85)[..., None]
+        mix = np.clip(thin+.30*(self.age-.3)+.80*(a-.45)+.60*(b-.5), .04, .93)[..., None]
         return np.asarray(rgb)+(PLASTER-np.asarray(rgb))*mix
 
     def _add(self, p, rgb, thin, line=False):
@@ -222,7 +274,7 @@ class Mural:
         flat = np.round(p.reshape(-1, 2), 5)
         q, back = np.unique(flat, axis=0, return_inverse=True)
         v, n = self.wall.point(q, LIFT+.00016*self.layer), self.wall.facing(q)
-        self.mesh.add(v, n, q, self.tone(q, rgb, thin), 'limewash', back.reshape(-1, 3), .95)
+        self.mesh.add(v, n, self.wall.metres(q), self.tone(q, rgb, thin), 'limewash', back.reshape(-1, 3), .95)
 
     def fill(self, shapes, rgb, thin=.25, cell=.015, age=0., soft=False):
         """An area of one colour within one outline or several. An outline that
@@ -260,7 +312,7 @@ class Mural:
         along = unit(np.gradient(p, axis=0)+1e-12)
         side = np.stack([-along[:, 1], along[:, 0]], 1)
         sway = self.rng.uniform(0., 6.28, 3)
-        half = .5*wide*(1.+.16*np.sin(run*9.+sway[0])+.12*np.sin(run*27.+sway[1])+.08*self.rng.normal(0., 1., len(p)))
+        half = .5*wide*np.clip(1.+.30*np.sin(run*6.+sway[0])+.17*np.sin(run*19.+sway[1])+.10*self.rng.normal(0., 1., len(p)), .4, 1.7)
         if taper:
             half = half*np.clip(np.sin(np.pi*np.linspace(.02, .98, len(p)))*1.6, .15, 1.)
         left = np.clip((.66-self.lost(p)-age)*5., 0., 1.)
@@ -288,33 +340,53 @@ class Mural:
             p = c+.46*r*np.stack([np.cos(b)*1.0, np.sin(b)*.8], 1)
             t = np.stack([np.repeat(c[None], 7, 0), p, np.roll(p, -1, 0)], 1)
             if self.lost(self._place(c)[None])[0] < .62:
-                self._add(self._place(t), rgb, .2, True)
+                self._add(self._place(t), rgb, .42, True)
 
-    def stones(self, x, y, wide=.46, high=.24, roses=True, gap=.030, rgb=RED, line=.010):
+    def ruled(self, a, b, rgb=RED, wide=.010, thin=.45):
+        """A line along a snapped string: straight enough, but the hand gives
+        way, presses unevenly and lifts."""
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        far = np.linalg.norm(b-a)
+        n = max(3, int(far/.055)+1)
+        t = np.linspace(0., 1., n)
+        side = np.array([-(b-a)[1], (b-a)[0]])/far
+        run = t*far
+        u, v, w = self.rng.uniform(0., 6.28, 3)
+        sway = .0042*np.sin(run*2.6+u)+.0024*np.sin(run*8.3+v)+.0010*np.sin(run*21.+w)
+        slip = self.rng.normal(0., .0035, 2)
+        p = a+(b-a)*t[:, None]+side*(sway+slip[0]*(1.-t)+slip[1]*t)[:, None]
+        self.line(p, rgb, wide*self.rng.uniform(.75, 1.25), soft=False, thin=thin+self.rng.uniform(-.10, .16), step=.03)
+
+    def stones(self, x, y, wide=.46, high=.24, roses=True, gap=.030, rgb=RED, line=.008):
         """Lines of red that make a wall look built of squared stones, double
         in the better work, with a flower on every other stone."""
+        rng = self.rng
         rows = int(np.ceil((y[1]-y[0])/high))
         for r in range(rows+1):
             z = y[0]+r*high
             for s in (0., gap):
                 if z+s < y[1]:
-                    self.line([(x[0], z+s), (x[1], z+s)], rgb, line, soft=False, thin=.22, step=.055)
+                    # the string reached so far, then he moved the ladder
+                    ends = np.append(np.arange(x[0], x[1]-1.2, rng.uniform(2.1, 3.1)), x[1])
+                    for q, e in zip(ends[:-1], ends[1:]):
+                        self.ruled((q, z+s), (e+rng.uniform(-.02, .03)*(e < x[1]), z+s), rgb, line)
             if r == rows:
                 break
             first = x[0]+(.5*wide if r % 2 else 0.)
             for c, q in enumerate(np.arange(first, x[1], wide)):
+                q = q+rng.normal(0., .012)
                 for s in (0., gap):
-                    if q > x[0]+.02:
-                        self.line([(q+s, z+gap), (q+s, min(z+high, y[1]))], rgb, line, soft=False, thin=.22, step=.055)
-                if roses and (c+r) % 2 == 0 and q+.75*wide < x[1] and z+high < y[1]:
-                    at = np.array([q+.5*(wide+gap), z+.5*(high+gap)])
-                    self.line([at-[0., .075], at-[.012, .035], at], rgb, .006, thin=.25)
-                    self.rose(at+[0., .028], .034, rgb)
+                    if x[0]+.02 < q < x[1]-.02:
+                        self.ruled((q+s, z+gap+rng.normal(0., .004)), (q+s+rng.normal(0., .004), min(z+high+rng.normal(0., .004), y[1])), rgb, line)
+                if roses and (c+r) % 2 == 0 and q+.75*wide < x[1] and z+high < y[1] and rng.random() < .93:
+                    at = np.array([q+.5*(wide+gap)+rng.normal(0., .012), z+.5*(high+gap)+rng.normal(0., .007)])
+                    self.line([at-[rng.normal(0., .008), .075], at-[.012, .035], at], rgb, .0055, thin=.45)
+                    self.rose(at+[0., .028], rng.uniform(.029, .037), rgb)
 
     def scroll(self, x, y, high=.20, rgb=RED, leaf=YELLOW, wave=.52):
         """A band with a running vine between two lines."""
         for z in (y, y+high):
-            self.line([(x[0], z), (x[1], z)], rgb, .018, soft=False)
+            self.ruled((x[0], z), (x[1], z), rgb, .017, .30)
         s = np.arange(x[0], x[1], wave/16.)
         mid = y+.5*high
         turn = s*2.*np.pi/wave

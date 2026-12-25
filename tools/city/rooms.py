@@ -387,9 +387,9 @@ def chamber(r):
     h, rng, m, z, d = r.h, r.rng, r.mesh, r.floor, r.h.deep
     x0, x1 = h.across+.12, h.wide-.19
     x = x1-1.17
-    r.bed('bed-1', (x0+1.17, d-1.08), (0., -1.), wide=1.38, head=1.18, foot=.58, cover=wares.DYES[1], tone='old oak')
-    r.bed('bed-2', (x, 2.84), (0., 1.), head=.78, foot=.44, cover=wares.DYES[5], tone='elm')
-    r.bed('bed-3', (x, .80), (0., 1.), head=.86, foot=.42, cover=wares.DYES[7], tone='ash', state='slept')
+    r.bed('bed-1', (x0+1.17, d-1.08), (0., -1.), wide=1.38, head=.72, foot=.46, cover=wares.DYES[1], tone='old oak')
+    r.bed('bed-2', (x, 2.84), (0., 1.), head=.60, foot=.40, cover=wares.DYES[5], tone='elm')
+    r.bed('bed-3', (x, .80), (0., 1.), head=.64, foot=.42, cover=wares.DYES[7], tone='ash', state='slept')
     r.put(wares.wall_cloth(rng, 1.42, .92, (.070, .100, .155), 'stars', 6), (x0+.03, d-.92), (1., 0.), 2.12)
     # a chest that serves as a table, with water and a light
     r.put(made.chest(rng, .98, .44, .54, 'clamped'), (x0+.27, .74), (1., 0.), half=(.51, .24))
