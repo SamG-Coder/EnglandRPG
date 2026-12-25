@@ -98,11 +98,15 @@ class City:
         self.smokes, self.lamps, self.fires = [], [], []
         # rooms that one can enter: their floors, their light and their seats
         self.floors, self.interiors, self.seats, self.entries, self.inns = [], [], [], [], []
+        self.decks = []          # floors behind walls, that only have a level
         # and parts that turn, see src/motion.rs
         self.roles, self.motions = {}, {}
-        self.ground = land.Ground(self.rng)
+        self.ground = self.lie()
         # the strip of land with the sunk lane, which the way to the village has too
         self.lane = None
+
+    def lie(self):
+        return land.Ground(self.rng)
 
     def own(self, *words):
         """Random numbers that stay the same when something else changes."""
@@ -174,7 +178,7 @@ class City:
         if half is not None:
             self.taken.append(land.rectangle(at, along, half))
 
-    def roofed(self, strips, origin, along, look, near=True):
+    def roofed(self, strips, origin, along, look, near=True, size=1.):
         """Lay the strips of a roof. The whole city shares them."""
         a = kit.unit(np.asarray(along, float)[:2])
         turn = np.array([[a[0], -a[1]], [a[1], a[0]]])
@@ -188,8 +192,8 @@ class City:
             used[key] = v
             name = it.name(look, v, near)
             rows = self.prototype(name, lambda: it.make(look, self.lone(name), near))
-            at = np.append(turn@it.at[:2], it.at[2])+np.asarray(origin, float)
-            rows.append([*at, yaw+np.pi*it.turned, 1., *(turn@it.rise)])
+            at = np.append(turn@it.at[:2], it.at[2])*size+np.asarray(origin, float)
+            rows.append([*at, yaw+np.pi*it.turned, size, *(turn@it.rise)])
             self.looks.setdefault(name, []).append(look.number())
 
     def stand(self, h, origin, along, mesh, row=''):
@@ -365,11 +369,11 @@ class City:
             self.patches[name] = []
         self.patches[name].append([*at, yaw, 1., 0., 0.])
 
-    def fronts(self, h, at, d):
+    def fronts(self, h, at, d, size=1.):
         """Note the doors of a house and what its boards take of the street."""
         out = np.array([d[1], -d[0]])
-        self.doors += [(at+d*s, out) for s in h.doors]
-        for a, b, deep in h.boards:
+        self.doors += [(at+d*s*size, out) for s in h.doors]
+        for a, b, deep in np.array(h.boards).reshape(-1, 3)*size:
             c = at+d*.5*(a+b)+out*.5*deep
             self.taken.append(land.rectangle(c, d, (.5*(b-a), .5*deep)))
             self.counters.append((c+out*.5*deep, out))
@@ -403,11 +407,14 @@ class City:
             self.fronts(h, a, d)
         self.part('Lady Row', mesh)
 
+    # where it stands, its length, the widths of nave and aisle, and what it takes
+    christ = plan.CHRIST, (21., 6.8, 3.4), (21., 4., 7.4)
+
     def churches(self):
         rng = self.own('churches')
         made = (('Holy Trinity Goodramgate', church.holy_trinity(rng), plan.TRINITY, (22.5, 3.6, 8.6)),
                 ('Saint Sampson', church.parish(rng, 25., 7.4, 3.8), plan.SAMPSON, (25., 4.2, 8.)),
-                ('Christ Church', church.parish(rng, 21., 6.8, 3.4), plan.CHRIST, (21., 4., 7.4)),
+                ('Christ Church', church.parish(rng, *self.christ[1]), *self.christ[::2]),
                 ('Saint Maurice', church.parish(rng, 17., 6., 0.), plan.MAURICE, (17., 3.6, 3.6)))
         for name, c, where, (long, left, right) in made:
             d = np.array(where['along'])/np.hypot(*where['along'])
@@ -440,16 +447,19 @@ class City:
         kit.rods(mesh, [grip+UP*.008], [grip+UP*.86], .008, street.IRON, 'iron', 8, .6)
         self.hang(np.append(plan.bar(*grip[:2]), grip[2]), plan.ALONG)
         self.part('Monk Bar', mesh.placed((0., 0., 0.), plan.ALONG), years=1., soot=soot)
-        mesh = kit.Mesh()
-        gate.curtain(mesh, rng, plan.WALL_NW, plan.OUT)
-        gate.curtain(mesh, rng, plan.WALL_SE, plan.OUT)
-        self.part('City wall', mesh, years=1.45)
+        self.city_wall(rng)
         # low walls hold the bank back from the road inside the bar
         mesh = kit.Mesh()
         for a, b in (((-4.6, -4.4), (-7.2, -9.2)), ((-7.2, -9.2), (-9.6, -13.4)),
                      ((9.4, -13.6), (7.2, -9.2)), ((7.2, -9.2), (4.6, -4.4))):
             self.garth(mesh, plan.bar(*a), plan.bar(*b), 1.15, rng, .42)
         self.part('Bank walls', mesh, years=1.2)
+
+    def city_wall(self, rng):
+        mesh = kit.Mesh()
+        gate.curtain(mesh, rng, plan.WALL_NW, plan.OUT)
+        gate.curtain(mesh, rng, plan.WALL_SE, plan.OUT)
+        self.part('City wall', mesh, years=1.45)
 
     def garth(self, mesh, a, b, high, rng, thick=.4, tone=stone.LIME*.92):
         """A free wall on sloping ground, in steps."""
@@ -609,9 +619,7 @@ class City:
         rng = self.own('furniture')
         things = [('Cask', street.cask, (.33, .33), .5), ('Basket', street.basket, (.25, .25), .8),
                   ('Logs', street.logs, (.47, .5), .6), ('Trough', street.trough, (.95, .34), .5)]
-        for name, line, side, trim, how in plan.ROWS:
-            if name in ('Cranes north', 'Cranes south'):
-                continue
+        for name, line, side in self.furnished():
             line = np.array(line, float)
             for a, b in zip(line[:-1], line[1:]):
                 long = np.linalg.norm(b-a)
@@ -622,10 +630,9 @@ class City:
                     k = int(rng.choice(4, p=[.42, .33, .2, .05]))
                     what, make, half, gap = things[k]
                     p = a+d*s+out*(half[1]+.14)
-                    i, j = self.ground.cell(*p)
                     shut = any(_inside(p, q, .45) for q in self.taken)
                     shut |= any(np.hypot(*(p-q)) < 1.7 for q in self.entries)
-                    if self.ground.open[i, j] and not shut:
+                    if self.ground.at('open', *p) and not shut:
                         kind = f'{what} {int(rng.integers(2))}'
                         yaw = rng.uniform(-.08, .08) if k > 1 else rng.uniform(0., 6.)
                         c, t = np.cos(yaw), np.sin(yaw)
@@ -634,6 +641,9 @@ class City:
                                  rng.uniform(.9, 1.1), half=half)
                         self.foot(p, 1.25*max(half) if k < 2 else 1.6*min(half))
                     s += rng.uniform(7., 19.)
+
+    def furnished(self):
+        return [row[:3] for row in plan.ROWS if row[0] not in ('Cranes north', 'Cranes south')]
 
     def strew(self, name, count, make, x, y, lift=0., scale=(.8, 1.2)):
         """Lay some of a kind of thing on the ground, turned at random."""
@@ -649,41 +659,54 @@ class City:
                 [x[k], y[k], z[k]+lift, rng.uniform(0., 6.28), rng.uniform(*scale), dx[k], dy[k]])
 
     def paving(self):
-        """Cobbles sunk in earth, and what lies on a street."""
-        rng = self.own('paving')
-        g = self.ground
-        period, cell = 6, .5
-        stock = [street.cobbles(period, self.own('cobbles'), cell, dirt) for dirt in (.06, .5, .85)]
-        n = int(round(cell/land.STEP))
-        shape = g.street.shape[0]//n, n, g.street.shape[1]//n, n
-        part = g.street[:shape[0]*n, :shape[2]*n].reshape(shape).mean((1, 3))
+        self.pave(self.ground)
+
+    def pave(self, it, on=None, cell=.5, much=1., kinds=(.06, .5, .85)):
+        """Cobbles sunk in earth, and what lies on a street. it is the map of
+        the streets, on says which part of it is meant, and much how much lies
+        there."""
+        rng = self.own('paving', cell, it.step) if on else self.own('paving')
+        g, lower, step = self.ground, it.lower, it.step
+        lying = it.street
+        if on is not None:
+            i, j = np.where(lying)
+            lying = np.zeros(lying.shape, bool)
+            lying[i, j] = on(lower[0]+(i+.5)*step, lower[1]+(j+.5)*step)
+        period = 6
+        stock = [dirt and street.cobbles(period, self.own('cobbles'), cell, dirt) for dirt in kinds]
+        wide = '' if cell == .5 else f'{cell:.0f} m '
+        n = int(round(cell/step))
+        shape = lying.shape[0]//n, n, lying.shape[1]//n, n
+        part = lying[:shape[0]*n, :shape[2]*n].reshape(shape).mean((1, 3))
         i, j = np.where(part > .3)
-        x, y = land.LOWER[0]+(i+.5)*cell, land.LOWER[1]+(j+.5)*cell
+        x, y = lower[0]+(i+.5)*cell, lower[1]+(j+.5)*cell
         # They follow the ground, less what has come over them.
-        level = lambda x, y: g.height(x, y)+g.look(g.crown, x, y)
+        level = lambda x, y: g.height(x, y)+g.look('crown', x, y)
         e = .19
         z = .25*(level(x-e, y)+level(x+e, y)+level(x, y-e)+level(x, y+e))
         dx = np.clip((level(x+e, y)-level(x-e, y))/(2*e), -.3, .3)
         dy = np.clip((level(x, y+e)-level(x, y-e))/(2*e), -.3, .3)
         seen = z-.25*(g.height(x-e, y)+g.height(x+e, y)+g.height(x, y-e)+g.height(x, y+e)) > -.0225
         m = int(round(period/cell))
-        foul = land.smooth((g.look(g.mud, x, y)-.02)/.30)
+        foul = land.smooth((g.look('mud', x, y)-.02)/.30)
         paving = roof.Look(roof.COBBLES).number()
         for k in np.where(seen)[0]:
             key = int(i[k]) % m, int(j[k]) % m
             # Where much earth lies, some of it is on the stones too.
             old = int(np.clip(4.*foul[k]+rng.random()-.4, 0., 2.))
+            if not stock[old]:
+                old = 2*int(rng.random() < .5)
             if stock[0][key].count:
-                name = f"{('Cobbles', 'Dirty cobbles', 'Muddy cobbles')[old]} {key[0]:02} {key[1]:02}"
+                name = f"{('Cobbles', 'Dirty cobbles', 'Muddy cobbles')[old]} {wide}{key[0]:02} {key[1]:02}"
                 self.prototype(name, lambda: stock[old][key]).append(
                     [x[k], y[k], z[k]-.0135, 0., 1., dx[k], dy[k]])
                 self.looks.setdefault(name, []).append(paving)
         # crumbs and chips where the earth is bare, straw by the walls, dung
-        i, j = np.where(g.street)
-        at = np.stack([land.LOWER[0]+(i+.5)*land.STEP, land.LOWER[1]+(j+.5)*land.STEP], 1)
-        mud, wall = g.mud[i, j], g.rim[i, j]
+        i, j = np.where(lying)
+        at = np.stack([lower[0]+(i+.5)*step, lower[1]+(j+.5)*step], 1)
+        mud, wall = it.mud[i, j], it.rim[i, j]
         _, side = g.wall_side(*at.T)
-        area = land.STEP**2
+        area = much*step**2
         pick = lambda many: at[rng.random(len(at)) < many*area]+rng.uniform(-.06, .06, (1, 2))
         near = side < 45.
         self.strew('Grit', 6, street.grit, *pick(near*(.25+1.5*land.smooth(mud*1.6-.5))).T)
@@ -691,19 +714,19 @@ class City:
         self.strew('Litter', 6, street.litter,
                    *pick(near*(.08+1.2*np.exp(-wall/.45)*heaps+.8*land.smooth((heaps-.62)/.1))).T)
         # what gathers at the foot of the walls
-        dx, dy = np.gradient(ndimage.gaussian_filter(g.near-g.rim, .5))
-        i, j = np.where(g.street & (g.rim < 1.5*land.STEP))
+        dx, dy = np.gradient(ndimage.gaussian_filter(it.near-it.rim, .5))
+        i, j = np.where(lying & (it.rim < 1.5*step))
         way = np.stack([dx[i, j], dy[i, j]], 1)
         sharp = np.hypot(*way.T)
-        feet = np.stack([land.LOWER[0]+(i+.5)*land.STEP, land.LOWER[1]+(j+.5)*land.STEP], 1)
+        feet = np.stack([lower[0]+(i+.5)*step, lower[1]+(j+.5)*step], 1)
         thick = land.noise(np.concatenate([feet, 0.*feet[:, :1]], 1), 3.1, 52)
-        some = (g.wall_side(*feet.T)[1] < 45.) & (sharp > .5*land.STEP)
-        some &= rng.random(len(feet)) < .62*land.STEP*(.35+1.3*thick)
+        some = (g.wall_side(*feet.T)[1] < 45.) & (sharp > .5*step)
+        some &= rng.random(len(feet)) < .62*step*(.35+1.3*thick)*min(1., 1.6*much)
         for q in self.entries:
             some &= np.hypot(*(feet-q).T) > 1.3
         way = way[some]/sharp[some][:, None]
         # the way points to the wall, whose face is where the open ground ends
-        feet = feet[some]+way*g.look(g.rim, *feet[some].T)[:, None]
+        feet = feet[some]+way*g.look('rim', *feet[some].T)[:, None]
         for p, d, h in zip(feet, way, g.height(*feet.T)):
             n = int(rng.integers(8))
             self.prototype(f'Drift {n}', lambda: street.drift(self.own('drift', n))).append(
@@ -920,7 +943,10 @@ class City:
             self.looks.setdefault(name, []).append(0)
         for name, rows in it.loose().items():
             self.prototype(name, lambda: lane.piece(name)).extend((rows-np.array([*it.shift, 0., 0., 0., 0.])).tolist())
-        self.beside('Wolds', it.hills())
+        self.beside('Wolds', it.hills(toe=self.toe))
+
+    # how high the hills beyond the lane are at the most, from where
+    toe = None
 
     def leaves(self, spots, shift=(0., 0., 0.)):
         """Loose leaves on the floor of a wood."""
@@ -936,8 +962,9 @@ class City:
         """The wood round the lane."""
         kinds, x, y, scale, turn, lift = (np.concatenate(both) for both in zip(self.lane.plants(75.), self.lane.behind()))
         # they stand as deep in the ground as in the wood itself
-        z = self.lane.land.height(x, y)+lift-self.lane.shift[2]
+        z = self.lane.land.height(x, y)-self.lane.shift[2]
         x, y = x-self.lane.shift[0], y-self.lane.shift[1]
+        z = (z if self.toe is None else np.minimum(z, self.toe(x, y)))+lift
         return [dict(species=str(k), root=[round(float(q), 3) for q in p], angle=round(float(t), 3), scale=round(float(s), 3))
                 for k, p, t, s in zip(kinds, np.stack([x, y, z], 1), turn, scale)]
 
@@ -1021,6 +1048,11 @@ class City:
             out.write((emitter[1]+np.uint32(start)).astype('<u4').tobytes())
         parts.append(dict(name='Emitter', triangles=2, role='emitter'))
         site, view = self.site()
+        if len(site['height_mm']) > 8_000_000:
+            # So many numbers are quicker to read from a file of their own.
+            high = np.array(site.pop('height_mm'))
+            assert abs(high).max() < 2**15
+            high.astype('<i2').tofile(folder/f'{self.name}.heights')
         roomy(cursor, folder/'trees', {t['species'] for t in site['plants']})
         data = dict(version=1, **view, fov=78., light=light, vertices=vertices,
                     triangles=triangles, parts=parts, maps=True, site=site)
@@ -1046,44 +1078,65 @@ class City:
                 there = [VILLAGE.parent/'trees'/f'{name}.treegen', self.folder.parent/'way'/'trees'/f'{name}.treegen']
                 shutil.copy(next(q for q in there if q.exists()), folder)
 
+    def named(self):
+        return plan.named()
+
+    def places(self):
+        """Where people stand and walk, and where a seller needs room."""
+        return people.write(self)
+
+    def waters(self):
+        """Where he can swim: the shores, and the boxes that keep the others out."""
+        return [], np.empty((0, 4))
+
     def site(self):
         """Where one walks and what stands there, and the first view."""
         g = self.ground
         strip = self.lane.outline(9., 0.)-self.lane.shift[:2]
-        boxes = self.boxes = g.barriers(self.taken, [q for q, _ in self.floors]+[list(map(tuple, strip))])
-        boxes = land.opened(boxes, people.write(self))
+        waters, deep = self.waters()
+        boxes = g.barriers(self.taken, [q for q, _ in self.floors]+[list(map(tuple, strip))])
+        self.boxes = np.concatenate([boxes, deep])
+        boxes = land.opened(boxes, self.places())
         far = wood.stops(self.lane.land, self.lane.plants(), self.lane.stretch, [self.lane.stretch[0]+2.])
-        boxes = np.concatenate([boxes, far-np.tile(self.lane.shift[:2], 2)])
+        boxes = np.concatenate([boxes, far-np.tile(self.lane.shift[:2], 2), deep])
         self.level()
         pitch = .25
-        upper = np.maximum(land.UPPER, np.ceil(strip.max(0))+8.)
-        nx, ny = (np.round((upper-land.LOWER)/pitch)+1).astype(int)
-        y, x = np.meshgrid(land.LOWER[1]+np.arange(ny)*pitch, land.LOWER[0]+np.arange(nx)*pitch,
-                           indexing='ij')
-        crown = np.where((x < land.UPPER[0]) & (y < land.UPPER[1]), np.clip(g.look(g.crown, x, y)+.004, 0., .018), 0.)
-        high = np.rint(1000.*(self.land_height(x, y)+crown)).astype(int)
-        for corners, level in self.floors:
+        upper = np.maximum(g.upper, np.ceil(strip.max(0))+8.)
+        nx, ny = (np.round((upper-g.lower)/pitch)+1).astype(int)
+        high = np.empty((ny, nx), 'i4')
+        xs, ys = g.lower[0]+np.arange(nx)*pitch, g.lower[1]+np.arange(ny)*pitch
+        for j in range(0, ny, 200):
+            y, x = np.meshgrid(ys[j:j+200], xs, indexing='ij')
+            crown = np.where((x < g.upper[0]) & (y < g.upper[1]), np.clip(g.look('crown', x, y)+.004, 0., .018), 0.)
+            high[j:j+200] = np.rint(1000.*(self.land_height(x, y)+crown))
+        for corners, level in self.floors+self.decks:
             c = np.mean(corners, 0)
+            p = np.array(corners, float)
+            if np.sum(p[:, 0]*np.roll(p[:, 1], -1)-np.roll(p[:, 0], -1)*p[:, 1]) < 0.:
+                corners = corners[::-1]
             wide = np.array([c+(np.array(q)-c)*(1.+.2/np.linalg.norm(np.array(q)-c)) for q in corners])
+            i, j = (slice(*np.searchsorted(v, [wide[:, k].min()-1., wide[:, k].max()+1.])) for k, v in enumerate((xs, ys)))
+            y, x = np.meshgrid(ys[j], xs[i], indexing='ij')
             on = np.ones(x.shape, bool)
             for p, q in zip(wide, np.roll(wide, -1, 0)):
                 on &= (q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(x-p[0]) >= 0.
-            high[on] = int(round(1000.*level))
+            high[j, i][on] = np.rint(1000.*(level(x[on], y[on]) if callable(level) else level))
         sx, sy = plan.START
-        i, j = g.cell(sx, sy)
-        assert g.clear[i, j]
+        assert g.at('clear', sx, sy)
         eye = [sx, sy, float(g.height(sx, sy))+1.6]
         trees = wood.sized(self.trees()+self.lane_trees())
         self.planted(trees)
         site = dict(place='york', clay=self.clay, stands=np.round(self.stands, 3).tolist(),
-                    lower=[float(q) for q in land.LOWER], pitch=pitch, shape=[int(nx), int(ny)],
+                    lower=[float(q) for q in g.lower], pitch=pitch, shape=[int(nx), int(ny)],
                     smokes=np.round(self.smokes, 3).tolist(), lamps=np.round(self.lamps, 3).tolist(),
                     fires=np.round(self.fires, 3).tolist(), interiors=self.interiors, seats=rounded(self.seats),
-                    streets=plan.named(),
-                    height_mm=high.ravel().tolist(), barriers=np.round(boxes, 3).tolist(), plants=trees,
+                    streets=self.named(),
+                    height_mm=high.ravel() if high.size > 8_000_000 else high.ravel().tolist(), barriers=np.round(boxes, 3).tolist(), plants=trees,
                     patches={k: np.round(np.array(v, float), 4).tolist()
                              for k, v in sorted(self.patches.items())},
                     looks=dict(sorted(self.looks.items())))
+        if waters:
+            site.update(waters=waters, deep=np.round(deep, 3).tolist())
         return site, dict(eye=eye, aim=[0., 0., 6.])
 
 

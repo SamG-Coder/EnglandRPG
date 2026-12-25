@@ -58,7 +58,7 @@ pub use man::{At, Man};
 pub use people::{PEOPLE, Somebody};
 pub use place::Place;
 pub use road::{Edge, Road};
-pub use rounds::{Days, Due, Rounds};
+pub use rounds::{Days, Due, Rounds, local};
 pub use sentence::{Doom, Judged, Sentence};
 pub use skill::{About, Skill};
 pub use things::{Kind, Kinds, Slot, Sort, Thing};

@@ -23,8 +23,11 @@ BYNAMES = ('Askham Barker Bilton Bower Brand Catton Clerk Cundall Dalby Drax Eas
 TRADES = {
     'bread': (6, 'baker'), 'cheese': (9, 'dairy seller'), 'eggs': (9, 'poulterer'), 'fruit': (8, 'fruit seller'),
     'roots': (8, 'gardener'), 'ale': (10, 'brewer'), 'pots': (4, 'potter'), 'baskets': (4, 'basket maker'),
-    'meat': (1, 'butcher'), 'candles': (4, 'chandler'), 'cloth': (3, 'clothier'),
+    'meat': (1, 'butcher'), 'candles': (4, 'chandler'), 'cloth': (3, 'clothier'), 'fish': (5, 'fishmonger'), 'corn': (2, 'cornmonger'),
 }
+# The quarters besides the first, as wards.py names them.
+WARDS = 'minster', 'ousegate', 'foss', 'micklegate'
+REACH = 110.                     # metres that people of these go from home
 SHOPS = ('girdler', 'cordwainer', 'glover', 'tailor', 'spurrier', 'saddler', 'pewterer', 'barber', 'cutler', 'mercer',
          'apothecary', 'locksmith')
 BUYERS = ('housewife', 'maidservant', 'journeyman', 'widow', 'labourer', 'servant', 'merchant', 'housewife', 'craftsman',
@@ -38,7 +41,7 @@ ONLY_WOMEN = {'housewife', 'maidservant', 'widow', 'countrywoman', 'spinster'}
 class Town:
     def __init__(self, places):
         self.ids = [it['id'] for it in places['places']]
-        self.houses = [it['id'] for it in places['houses']]
+        self.ward, self.every = '', [it['id'] for it in places['houses']]
         self.doors = {it['id']: np.array(it['bed'][0][0]) for it in places['houses']}
         self.at = {it['id']: np.array(it['at']) for it in places['places']}
         self.sells = {it['id']: it['sells'] for it in places['places'] if 'sells' in it}
@@ -46,9 +49,14 @@ class Town:
         self.beds = {it['id']: len(it['bed'])-(it['id'] == 'york-5') for it in places['houses']}
         self.size = {it['id']: self.room(it) for it in places['places']}
         self.people, self.days, self.rounds, self.names = [], [], [], set()
-        self.lodgers, self.strangers = dict.fromkeys(self.houses, 0), 0
+        self.lodgers, self.strangers = dict.fromkeys(self.every, 0), 0
         # How many people ever go to a place. More would not find room there.
         self.used, self.known = dict.fromkeys(self.ids, 0), {}
+
+    @property
+    def houses(self):
+        """Those of the quarter whose people are added now."""
+        return [it for it in self.every if it.startswith(self.ward or 'york-')]
 
     @staticmethod
     def room(place):
@@ -57,7 +65,7 @@ class Town:
     def haunts(self, who, places, some, rng):
         """The places among these where somebody is known, the emptier ones first."""
         known, near = self.known.setdefault(who, set()), sorted(set(places))
-        full = lambda it: self.used[it]/((4 if self.size[it] > 4 else 2)*self.size[it])
+        full = lambda it: self.used[it]/((3 if self.size[it] > 4 else 1 if self.ward and self.size[it] > 1 else 2)*self.size[it])
         by = {it: (it not in known, full(it)+.4*rng.random()) for it in near}
         mine = [it for it in sorted(near, key=by.get) if it in known or full(it) < 1.][:some]
         for it in mine:
@@ -66,7 +74,7 @@ class Town:
         return mine
 
     def of(self, kind):
-        return [it for it in self.ids if it.startswith(kind+'-') or it == kind]
+        return [it for it in self.ids if it.startswith(f'{self.ward}{kind}-') or it == self.ward+kind]
 
     def lodges(self, n, shop=None):
         """Where somebody sleeps. Who keeps a shop lives behind it, and when he
@@ -90,7 +98,7 @@ class Town:
         self.names.add(name)
         home = self.lodges(n, shop)
         bed = 'bed'
-        if outside:
+        if outside and self.of('to'):
             streets = self.of('to')
             bed = streets[self.strangers % len(streets)]
             self.strangers += 1
@@ -102,7 +110,14 @@ class Town:
             house=None, work=[trade], offices=[office] if office else [], reads=trade in ('merchant', 'friar', 'vicar choral'),
             kin={}, basis='C, invented. The trade is one of the city (docs/history/york.md)'))
         whose = dict(who=who, work=who, lodges=home)
-        pick = lambda places, some: self.haunts(who, places, some, rng)
+        def pick(places, some):
+            # In the other quarters one goes no farther than to the next street or two.
+            if self.ward and len(places) > some:
+                far = {it: np.hypot(*(self.at[it]-self.doors[home])) for it in places}
+                near = [it for it in places if far[it] < REACH]
+                if len(near) >= some and len(mine := self.haunts(who, near, some, rng)) == some:
+                    return mine
+            return self.haunts(who, places, some, rng)
         self.day(who, trade, day(rng, bed, pick))
         if rest is not None:
             self.day(who+'-holy', trade, rest(rng, bed, pick))
@@ -152,6 +167,47 @@ def keepers(town, talks, holy):
         town.add(trade, 0, always(place), always(place), ages=(22, 55))
 
 
+def quarter(town, ward):
+    """Whoever lives, works and keeps the peace in one of the quarters that
+    wards.py has laid out. The numbers are C."""
+    town.ward = ward+'-'
+    talks, buys, shops = town.of('talk'), town.of('buy'), town.of('shop')
+    holy = goes((talks, 3), first=(2.5, 5.), last=(9., 11.), stay=(.8, 1.8))
+    shut = lambda rng, bed, pick: [(0., bed), (12., bed)]
+    keeps = dict(ages=(26, 48), office='serjeant')
+    for place in town.of('bar-porter'):
+        for _ in range(2):
+            town.add('gate keeper', 0, stays(place, (-.4, 0.), (12., 12.4)), ages=(35, 60))
+    for place in town.of('guard'):
+        for _ in range(2):
+            town.add("sheriff's man" if 'castle' in place else 'serjeant', 0, stays(place, (-.4, .1), (12., 12.5)), **keeps)
+    for place in town.of('ward-round'):
+        for _ in range(2):
+            town.add('serjeant', 0, stays(place, (-.2, .4), (12., 12.6)), **keeps)
+    for place in town.of('sells'):
+        trade = town.sells[place]
+        town.add(trade, BEHIND.get(trade, 1), stays(place), shut, shop=place)
+    for place in town.of('stall'):
+        women, trade = TRADES[place.split('-')[2]]
+        town.add(trade, women, stays(place), holy, outside=trade in ('gardener', 'potter', 'poulterer', 'cornmonger'))
+    for place in town.of('wagon'):
+        town.add('carter', 0, stays(place, (.5, 1.5), (7., 9.)), outside=True)
+    for kind, trades in (('staith', ('boatman', 'labourer', 'boatman', 'labourer')), ('castle-yard', ('mason', 'labourer', 'mason'))):
+        for place in town.of(kind):
+            for trade in trades[:town.size[place]]:
+                town.add(trade, 0, stays(place, (0., .8), (9.5, 11.)), holy, ages=(20, 50))
+    for kind, trade, women, some in (('street-round', 'hawker', 5, 1), ('water-round', 'water carrier', 4, 2), ('porter-round', 'labourer', 0, 2)):
+        for place in town.of(kind):
+            for _ in range(some):
+                town.add(trade, women, stays(place, (.2, 1.2), (9., 10.5)), holy)
+    for i in range(88):
+        trade = BUYERS[i % len(BUYERS)]
+        walk = town.of('stroll') if i % 3 == 1 else []
+        ages = (45, 68) if trade == 'widow' else (20, 40) if trade in ('maidservant', 'squire', 'journeyman') else (22, 62)
+        kinds = [it for it in ((buys, 2), (talks, 4), (shops, 3), (walk, 2)) if it[0]]
+        town.add(trade, 10 if trade in ONLY_WOMEN else 0, goes(*kinds), holy, ages, outside=trade.startswith('country'))
+
+
 WEEK = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday')
 # What there is to buy of each trade: the coins in the chest in farthings, one or more choices of (kind, how many, wear), on
 # which days new ones come and what one costs, which sorts the trade takes for money and which it repairs. The other trades
@@ -182,8 +238,9 @@ def stock(people, days, rounds):
     """The chests of all who sell at a counter or at a stall."""
     trade, legs = {it['id']: it['work'][0] for it in people}, {it['id']: it['legs'] for it in days}
     seen, houses = {}, []
+    kinds = tuple(ward+kind for ward in ('', *(it+'-' for it in WARDS)) for kind in ('sells-', 'stall-'))
     for it in rounds:
-        sells = any(isinstance(leg['to'], str) and leg['to'].startswith(('sells-', 'stall-')) for leg in legs[it['work']])
+        sells = any(isinstance(leg['to'], str) and leg['to'].startswith(kinds) for leg in legs[it['work']])
         deal = DEALS.get(trade[it['who']]) if sells else None
         if deal is None:
             continue
@@ -237,9 +294,12 @@ def main():
         town.add(trade, women, goes((buys, 5), (talks, 2), (town.of('shop'), 2), (walk, 1)), holy, ages, outside=trade.startswith('country'))
     # They come last, so that all others keep their names.
     for inside, trade in town.sells.items():
-        if not town.used[inside]:
+        if not town.used[inside] and inside.startswith('sells-'):
             town.add(trade, BEHIND.get(trade, 1), stays(inside), shut, shop=inside)
     keepers(town, talks, holy)
+    for ward in WARDS:
+        if any(it.startswith(ward+'-') for it in town.ids):
+            quarter(town, ward)
     town.rounds.sort(key=lambda it: it['who'] != town.people[0]['id'])
 
     def write(name, **what):

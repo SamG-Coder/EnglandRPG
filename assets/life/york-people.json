@@ -848,12 +848,12 @@
   {
    "id": "york-nicholas-askham",
    "name": "Nicholas Askham",
-   "called": "the lorimer",
+   "called": "the turner",
    "sex": "m",
    "age": 22,
    "house": null,
    "work": [
-    "lorimer"
+    "turner"
    ],
    "offices": [],
    "reads": false,
@@ -863,12 +863,12 @@
   {
    "id": "york-peter-sutton",
    "name": "Peter Sutton",
-   "called": "the butcher",
+   "called": "the draper",
    "sex": "m",
    "age": 21,
    "house": null,
    "work": [
-    "butcher"
+    "draper"
    ],
    "offices": [],
    "reads": false,
@@ -878,12 +878,12 @@
   {
    "id": "york-laurence-milner",
    "name": "Laurence Milner",
-   "called": "the lorimer",
+   "called": "the potter",
    "sex": "m",
    "age": 36,
    "house": null,
    "work": [
-    "lorimer"
+    "potter"
    ],
    "offices": [],
    "reads": false,
@@ -908,12 +908,12 @@
   {
    "id": "york-alan-sandal",
    "name": "Alan Sandal",
-   "called": "the cordwainer",
+   "called": "the girdler",
    "sex": "m",
    "age": 49,
    "house": null,
    "work": [
-    "cordwainer"
+    "girdler"
    ],
    "offices": [],
    "reads": false,
@@ -923,12 +923,12 @@
   {
    "id": "york-hugh-hessle",
    "name": "Hugh Hessle",
-   "called": "the draper",
+   "called": "the baker",
    "sex": "m",
    "age": 56,
    "house": null,
    "work": [
-    "draper"
+    "baker"
    ],
    "offices": [],
    "reads": false,
@@ -953,12 +953,12 @@
   {
    "id": "york-roger-newsham",
    "name": "Roger Newsham",
-   "called": "the cutler",
+   "called": "the draper",
    "sex": "m",
    "age": 55,
    "house": null,
    "work": [
-    "cutler"
+    "draper"
    ],
    "offices": [],
    "reads": false,
@@ -983,12 +983,12 @@
   {
    "id": "york-john-kirkby",
    "name": "John Kirkby",
-   "called": "the cutler",
+   "called": "the lorimer",
    "sex": "m",
    "age": 40,
    "house": null,
    "work": [
-    "cutler"
+    "lorimer"
    ],
    "offices": [],
    "reads": false,
@@ -998,12 +998,12 @@
   {
    "id": "york-john-holtby",
    "name": "John Holtby",
-   "called": "the chandler",
+   "called": "the girdler",
    "sex": "m",
    "age": 22,
    "house": null,
    "work": [
-    "chandler"
+    "girdler"
    ],
    "offices": [],
    "reads": false,
@@ -1013,12 +1013,12 @@
   {
    "id": "york-thomas-strensall",
    "name": "Thomas Strensall",
-   "called": "the potter",
+   "called": "the baker",
    "sex": "m",
    "age": 23,
    "house": null,
    "work": [
-    "potter"
+    "baker"
    ],
    "offices": [],
    "reads": false,
@@ -1628,9 +1628,84 @@
   {
    "id": "york-john-ingram",
    "name": "John Ingram",
-   "called": "the lorimer",
+   "called": "the butcher",
    "sex": "m",
    "age": 51,
+   "house": null,
+   "work": [
+    "butcher"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-barker",
+   "name": "Simon Barker",
+   "called": "the tailor",
+   "sex": "m",
+   "age": 52,
+   "house": null,
+   "work": [
+    "tailor"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-dalby",
+   "name": "Peter Dalby",
+   "called": "the cordwainer",
+   "sex": "m",
+   "age": 53,
+   "house": null,
+   "work": [
+    "cordwainer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-whixley",
+   "name": "Richard Whixley",
+   "called": "the draper",
+   "sex": "m",
+   "age": 59,
+   "house": null,
+   "work": [
+    "draper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-philip-lofthouse",
+   "name": "Philip Lofthouse",
+   "called": "the tailor",
+   "sex": "m",
+   "age": 36,
+   "house": null,
+   "work": [
+    "tailor"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-sutton",
+   "name": "Richard Sutton",
+   "called": "the lorimer",
+   "sex": "m",
+   "age": 53,
    "house": null,
    "work": [
     "lorimer"
@@ -1641,14 +1716,14 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-simon-barker",
-   "name": "Simon Barker",
-   "called": "the turner",
+   "id": "york-adam-lockton",
+   "name": "Adam Lockton",
+   "called": "the butcher",
    "sex": "m",
-   "age": 52,
+   "age": 21,
    "house": null,
    "work": [
-    "turner"
+    "butcher"
    ],
    "offices": [],
    "reads": false,
@@ -1656,56 +1731,11 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-peter-dalby",
-   "name": "Peter Dalby",
-   "called": "the potter",
-   "sex": "m",
-   "age": 53,
-   "house": null,
-   "work": [
-    "potter"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-richard-whixley",
-   "name": "Richard Whixley",
-   "called": "the chandler",
-   "sex": "m",
-   "age": 59,
-   "house": null,
-   "work": [
-    "chandler"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-philip-lofthouse",
-   "name": "Philip Lofthouse",
-   "called": "the draper",
-   "sex": "m",
-   "age": 36,
-   "house": null,
-   "work": [
-    "draper"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-richard-sutton",
-   "name": "Richard Sutton",
+   "id": "york-william-clerk",
+   "name": "William Clerk",
    "called": "the cutler",
    "sex": "m",
-   "age": 53,
+   "age": 45,
    "house": null,
    "work": [
     "cutler"
@@ -1716,44 +1746,14 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-adam-lockton",
-   "name": "Adam Lockton",
-   "called": "the girdler",
-   "sex": "m",
-   "age": 21,
-   "house": null,
-   "work": [
-    "girdler"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-william-clerk",
-   "name": "William Clerk",
-   "called": "the draper",
-   "sex": "m",
-   "age": 45,
-   "house": null,
-   "work": [
-    "draper"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
    "id": "york-nicholas-milner",
    "name": "Nicholas Milner",
-   "called": "the baker",
+   "called": "the draper",
    "sex": "m",
    "age": 29,
    "house": null,
    "work": [
-    "baker"
+    "draper"
    ],
    "offices": [],
    "reads": false,
@@ -1778,12 +1778,12 @@
   {
    "id": "york-william-hessle",
    "name": "William Hessle",
-   "called": "the draper",
+   "called": "the tailor",
    "sex": "m",
    "age": 55,
    "house": null,
    "work": [
-    "draper"
+    "tailor"
    ],
    "offices": [],
    "reads": false,
@@ -1793,12 +1793,12 @@
   {
    "id": "york-laurence-thirsk",
    "name": "Laurence Thirsk",
-   "called": "the draper",
+   "called": "the chandler",
    "sex": "m",
    "age": 37,
    "house": null,
    "work": [
-    "draper"
+    "chandler"
    ],
    "offices": [],
    "reads": false,
@@ -1808,12 +1808,12 @@
   {
    "id": "york-philip-skelton",
    "name": "Philip Skelton",
-   "called": "the cordwainer",
+   "called": "the baker",
    "sex": "m",
    "age": 44,
    "house": null,
    "work": [
-    "cordwainer"
+    "baker"
    ],
    "offices": [],
    "reads": false,
@@ -1823,54 +1823,9 @@
   {
    "id": "york-laurence-tollerton",
    "name": "Laurence Tollerton",
-   "called": "the tailor",
-   "sex": "m",
-   "age": 48,
-   "house": null,
-   "work": [
-    "tailor"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-william-holtby",
-   "name": "William Holtby",
-   "called": "the girdler",
-   "sex": "m",
-   "age": 37,
-   "house": null,
-   "work": [
-    "girdler"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-william-easby",
-   "name": "William Easby",
-   "called": "the cutler",
-   "sex": "m",
-   "age": 29,
-   "house": null,
-   "work": [
-    "cutler"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-william-oldstead",
-   "name": "William Oldstead",
    "called": "the cordwainer",
    "sex": "m",
-   "age": 53,
+   "age": 48,
    "house": null,
    "work": [
     "cordwainer"
@@ -1881,14 +1836,14 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-gilbert-garnet",
-   "name": "Gilbert Garnet",
-   "called": "the girdler",
+   "id": "york-william-holtby",
+   "name": "William Holtby",
+   "called": "the cordwainer",
    "sex": "m",
-   "age": 20,
+   "age": 37,
    "house": null,
    "work": [
-    "girdler"
+    "cordwainer"
    ],
    "offices": [],
    "reads": false,
@@ -1896,14 +1851,14 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-philip-thirsk",
-   "name": "Philip Thirsk",
-   "called": "the butcher",
+   "id": "york-william-easby",
+   "name": "William Easby",
+   "called": "the potter",
    "sex": "m",
-   "age": 46,
+   "age": 29,
    "house": null,
    "work": [
-    "butcher"
+    "potter"
    ],
    "offices": [],
    "reads": false,
@@ -1911,56 +1866,11 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-richard-rudby",
-   "name": "Richard Rudby",
-   "called": "the cutler",
-   "sex": "m",
-   "age": 48,
-   "house": null,
-   "work": [
-    "cutler"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-henry-yafforth",
-   "name": "Henry Yafforth",
-   "called": "the lorimer",
-   "sex": "m",
-   "age": 43,
-   "house": null,
-   "work": [
-    "lorimer"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-agnes-rudby",
-   "name": "Agnes Rudby",
-   "called": "the tailor",
-   "sex": "f",
-   "age": 58,
-   "house": null,
-   "work": [
-    "tailor"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-christiana-lofthouse",
-   "name": "Christiana Lofthouse",
+   "id": "york-william-oldstead",
+   "name": "William Oldstead",
    "called": "the chandler",
-   "sex": "f",
-   "age": 40,
+   "sex": "m",
+   "age": 53,
    "house": null,
    "work": [
     "chandler"
@@ -1971,41 +1881,11 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-simon-rudby",
-   "name": "Simon Rudby",
-   "called": "the girdler",
-   "sex": "m",
-   "age": 23,
-   "house": null,
-   "work": [
-    "girdler"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-laurence-wake",
-   "name": "Laurence Wake",
-   "called": "the tailor",
-   "sex": "m",
-   "age": 31,
-   "house": null,
-   "work": [
-    "tailor"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-laurence-marsh",
-   "name": "Laurence Marsh",
+   "id": "york-gilbert-garnet",
+   "name": "Gilbert Garnet",
    "called": "the butcher",
    "sex": "m",
-   "age": 51,
+   "age": 20,
    "house": null,
    "work": [
     "butcher"
@@ -2016,26 +1896,11 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-gilbert-warter",
-   "name": "Gilbert Warter",
-   "called": "the tailor",
-   "sex": "m",
-   "age": 55,
-   "house": null,
-   "work": [
-    "tailor"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-geoffrey-osgodby",
-   "name": "Geoffrey Osgodby",
+   "id": "york-philip-thirsk",
+   "name": "Philip Thirsk",
    "called": "the cordwainer",
    "sex": "m",
-   "age": 30,
+   "age": 46,
    "house": null,
    "work": [
     "cordwainer"
@@ -2046,11 +1911,116 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-adam-yafforth",
-   "name": "Adam Yafforth",
+   "id": "york-richard-rudby",
+   "name": "Richard Rudby",
+   "called": "the baker",
+   "sex": "m",
+   "age": 48,
+   "house": null,
+   "work": [
+    "baker"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-yafforth",
+   "name": "Henry Yafforth",
+   "called": "the baker",
+   "sex": "m",
+   "age": 43,
+   "house": null,
+   "work": [
+    "baker"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-agnes-rudby",
+   "name": "Agnes Rudby",
+   "called": "the girdler",
+   "sex": "f",
+   "age": 58,
+   "house": null,
+   "work": [
+    "girdler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-lofthouse",
+   "name": "Christiana Lofthouse",
+   "called": "the tailor",
+   "sex": "f",
+   "age": 40,
+   "house": null,
+   "work": [
+    "tailor"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-rudby",
+   "name": "Simon Rudby",
+   "called": "the lorimer",
+   "sex": "m",
+   "age": 23,
+   "house": null,
+   "work": [
+    "lorimer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-laurence-wake",
+   "name": "Laurence Wake",
+   "called": "the potter",
+   "sex": "m",
+   "age": 31,
+   "house": null,
+   "work": [
+    "potter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-laurence-marsh",
+   "name": "Laurence Marsh",
+   "called": "the cordwainer",
+   "sex": "m",
+   "age": 51,
+   "house": null,
+   "work": [
+    "cordwainer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-warter",
+   "name": "Gilbert Warter",
    "called": "the draper",
    "sex": "m",
-   "age": 27,
+   "age": 55,
    "house": null,
    "work": [
     "draper"
@@ -2061,11 +2031,56 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
+   "id": "york-geoffrey-osgodby",
+   "name": "Geoffrey Osgodby",
+   "called": "the cutler",
+   "sex": "m",
+   "age": 30,
+   "house": null,
+   "work": [
+    "cutler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-yafforth",
+   "name": "Adam Yafforth",
+   "called": "the tailor",
+   "sex": "m",
+   "age": 27,
+   "house": null,
+   "work": [
+    "tailor"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
    "id": "york-walter-barker",
    "name": "Walter Barker",
-   "called": "the girdler",
+   "called": "the turner",
    "sex": "m",
    "age": 34,
+   "house": null,
+   "work": [
+    "turner"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alice-yafforth",
+   "name": "Alice Yafforth",
+   "called": "the girdler",
+   "sex": "f",
+   "age": 58,
    "house": null,
    "work": [
     "girdler"
@@ -2076,41 +2091,11 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-alice-yafforth",
-   "name": "Alice Yafforth",
-   "called": "the potter",
-   "sex": "f",
-   "age": 58,
-   "house": null,
-   "work": [
-    "potter"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
    "id": "york-geoffrey-askham",
    "name": "Geoffrey Askham",
-   "called": "the lorimer",
-   "sex": "m",
-   "age": 33,
-   "house": null,
-   "work": [
-    "lorimer"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-geoffrey-ingram",
-   "name": "Geoffrey Ingram",
    "called": "the cordwainer",
    "sex": "m",
-   "age": 50,
+   "age": 33,
    "house": null,
    "work": [
     "cordwainer"
@@ -2121,71 +2106,11 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-ralph-rudby",
-   "name": "Ralph Rudby",
-   "called": "the butcher",
-   "sex": "m",
-   "age": 30,
-   "house": null,
-   "work": [
-    "butcher"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-matilda-wheldrake",
-   "name": "Matilda Wheldrake",
-   "called": "the chandler",
-   "sex": "f",
-   "age": 32,
-   "house": null,
-   "work": [
-    "chandler"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-elena-warter",
-   "name": "Elena Warter",
-   "called": "the lorimer",
-   "sex": "f",
-   "age": 29,
-   "house": null,
-   "work": [
-    "lorimer"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-alan-hessle",
-   "name": "Alan Hessle",
-   "called": "the girdler",
-   "sex": "m",
-   "age": 30,
-   "house": null,
-   "work": [
-    "girdler"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
-  },
-  {
-   "id": "york-john-warter",
-   "name": "John Warter",
+   "id": "york-geoffrey-ingram",
+   "name": "Geoffrey Ingram",
    "called": "the potter",
    "sex": "m",
-   "age": 29,
+   "age": 50,
    "house": null,
    "work": [
     "potter"
@@ -2196,14 +2121,89 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
+   "id": "york-ralph-rudby",
+   "name": "Ralph Rudby",
+   "called": "the cutler",
+   "sex": "m",
+   "age": 30,
+   "house": null,
+   "work": [
+    "cutler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-matilda-wheldrake",
+   "name": "Matilda Wheldrake",
+   "called": "the potter",
+   "sex": "f",
+   "age": 32,
+   "house": null,
+   "work": [
+    "potter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-elena-warter",
+   "name": "Elena Warter",
+   "called": "the draper",
+   "sex": "f",
+   "age": 29,
+   "house": null,
+   "work": [
+    "draper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-hessle",
+   "name": "Christiana Hessle",
+   "called": "the chandler",
+   "sex": "f",
+   "age": 30,
+   "house": null,
+   "work": [
+    "chandler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alice-easby",
+   "name": "Alice Easby",
+   "called": "the baker",
+   "sex": "f",
+   "age": 21,
+   "house": null,
+   "work": [
+    "baker"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
    "id": "york-simon-garnet",
    "name": "Simon Garnet",
-   "called": "the baker",
+   "called": "the butcher",
    "sex": "m",
    "age": 44,
    "house": null,
    "work": [
-    "baker"
+    "butcher"
    ],
    "offices": [],
    "reads": false,
@@ -2213,12 +2213,12 @@
   {
    "id": "york-walter-pudsey",
    "name": "Walter Pudsey",
-   "called": "the lorimer",
+   "called": "the potter",
    "sex": "m",
    "age": 52,
    "house": null,
    "work": [
-    "lorimer"
+    "potter"
    ],
    "offices": [],
    "reads": false,
@@ -2228,12 +2228,12 @@
   {
    "id": "york-gilbert-sandal",
    "name": "Gilbert Sandal",
-   "called": "the baker",
+   "called": "the tailor",
    "sex": "m",
    "age": 22,
    "house": null,
    "work": [
-    "baker"
+    "tailor"
    ],
    "offices": [],
    "reads": false,
@@ -2243,12 +2243,12 @@
   {
    "id": "york-emma-wistow",
    "name": "Emma Wistow",
-   "called": "the turner",
+   "called": "the butcher",
    "sex": "f",
    "age": 59,
    "house": null,
    "work": [
-    "turner"
+    "butcher"
    ],
    "offices": [],
    "reads": false,
@@ -2258,12 +2258,12 @@
   {
    "id": "york-elena-stillington",
    "name": "Elena Stillington",
-   "called": "the turner",
+   "called": "the girdler",
    "sex": "f",
    "age": 51,
    "house": null,
    "work": [
-    "turner"
+    "girdler"
    ],
    "offices": [],
    "reads": false,
@@ -2273,12 +2273,12 @@
   {
    "id": "york-philip-milner",
    "name": "Philip Milner",
-   "called": "the lorimer",
+   "called": "the turner",
    "sex": "m",
    "age": 30,
    "house": null,
    "work": [
-    "lorimer"
+    "turner"
    ],
    "offices": [],
    "reads": false,
@@ -2303,12 +2303,12 @@
   {
    "id": "york-alan-bower",
    "name": "Alan Bower",
-   "called": "the butcher",
+   "called": "the potter",
    "sex": "m",
    "age": 35,
    "house": null,
    "work": [
-    "butcher"
+    "potter"
    ],
    "offices": [],
    "reads": false,
@@ -2316,14 +2316,14 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-lucy-fenton",
-   "name": "Lucy Fenton",
-   "called": "the chandler",
-   "sex": "f",
+   "id": "york-laurence-fenton",
+   "name": "Laurence Fenton",
+   "called": "the cordwainer",
+   "sex": "m",
    "age": 40,
    "house": null,
    "work": [
-    "chandler"
+    "cordwainer"
    ],
    "offices": [],
    "reads": false,
@@ -2333,12 +2333,12 @@
   {
    "id": "york-adam-holtby",
    "name": "Adam Holtby",
-   "called": "the turner",
+   "called": "the cutler",
    "sex": "m",
    "age": 26,
    "house": null,
    "work": [
-    "turner"
+    "cutler"
    ],
    "offices": [],
    "reads": false,
@@ -2361,11 +2361,101 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-elena-drax",
-   "name": "Elena Drax",
-   "called": "the chandler",
-   "sex": "f",
+   "id": "york-ralph-drax",
+   "name": "Ralph Drax",
+   "called": "the butcher",
+   "sex": "m",
    "age": 20,
+   "house": null,
+   "work": [
+    "butcher"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-bilton",
+   "name": "Simon Bilton",
+   "called": "the potter",
+   "sex": "m",
+   "age": 53,
+   "house": null,
+   "work": [
+    "potter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-walter-sutton",
+   "name": "Walter Sutton",
+   "called": "the draper",
+   "sex": "m",
+   "age": 53,
+   "house": null,
+   "work": [
+    "draper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-philip-bilton",
+   "name": "Philip Bilton",
+   "called": "the turner",
+   "sex": "m",
+   "age": 40,
+   "house": null,
+   "work": [
+    "turner"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-matilda-hessle",
+   "name": "Matilda Hessle",
+   "called": "the potter",
+   "sex": "f",
+   "age": 42,
+   "house": null,
+   "work": [
+    "potter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-geoffrey-holtby",
+   "name": "Geoffrey Holtby",
+   "called": "the turner",
+   "sex": "m",
+   "age": 59,
+   "house": null,
+   "work": [
+    "turner"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-geoffrey-milner",
+   "name": "Geoffrey Milner",
+   "called": "the chandler",
+   "sex": "m",
+   "age": 22,
    "house": null,
    "work": [
     "chandler"
@@ -2376,11 +2466,116 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-simon-bilton",
-   "name": "Simon Bilton",
+   "id": "york-henry-askham",
+   "name": "Henry Askham",
+   "called": "the tailor",
+   "sex": "m",
+   "age": 31,
+   "house": null,
+   "work": [
+    "tailor"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-dalby",
+   "name": "John Dalby",
+   "called": "the chandler",
+   "sex": "m",
+   "age": 22,
+   "house": null,
+   "work": [
+    "chandler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-catton",
+   "name": "John Catton",
+   "called": "the tailor",
+   "sex": "m",
+   "age": 30,
+   "house": null,
+   "work": [
+    "tailor"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-sutton",
+   "name": "Alan Sutton",
+   "called": "the butcher",
+   "sex": "m",
+   "age": 49,
+   "house": null,
+   "work": [
+    "butcher"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-edith-wykeham",
+   "name": "Edith Wykeham",
+   "called": "the butcher",
+   "sex": "f",
+   "age": 50,
+   "house": null,
+   "work": [
+    "butcher"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-nicholas-marsh",
+   "name": "Nicholas Marsh",
+   "called": "the potter",
+   "sex": "m",
+   "age": 32,
+   "house": null,
+   "work": [
+    "potter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-roger-forester",
+   "name": "Roger Forester",
+   "called": "the butcher",
+   "sex": "m",
+   "age": 41,
+   "house": null,
+   "work": [
+    "butcher"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-stillington",
+   "name": "Simon Stillington",
    "called": "the serjeant",
    "sex": "m",
-   "age": 43,
+   "age": 40,
    "house": null,
    "work": [
     "serjeant"
@@ -2393,11 +2588,11 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-walter-sutton",
-   "name": "Walter Sutton",
+   "id": "york-gilbert-kirkby",
+   "name": "Gilbert Kirkby",
    "called": "the serjeant",
    "sex": "m",
-   "age": 43,
+   "age": 38,
    "house": null,
    "work": [
     "serjeant"
@@ -2410,11 +2605,11 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-philip-bilton",
-   "name": "Philip Bilton",
+   "id": "york-walter-askham",
+   "name": "Walter Askham",
    "called": "the serjeant",
    "sex": "m",
-   "age": 36,
+   "age": 30,
    "house": null,
    "work": [
     "serjeant"
@@ -2422,6 +2617,275 @@
    "offices": [
     "serjeant"
    ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-kirkby",
+   "name": "Adam Kirkby",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 29,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-raskelf",
+   "name": "John Raskelf",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 31,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-wistow",
+   "name": "Alan Wistow",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 32,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-marsh",
+   "name": "Peter Marsh",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 35,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-yafforth",
+   "name": "John Yafforth",
+   "called": "the poor man",
+   "sex": "m",
+   "age": 46,
+   "house": null,
+   "work": [
+    "poor man"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-brand",
+   "name": "Alan Brand",
+   "called": "the servant",
+   "sex": "m",
+   "age": 50,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-dalby",
+   "name": "Simon Dalby",
+   "called": "the gate keeper",
+   "sex": "m",
+   "age": 47,
+   "house": null,
+   "work": [
+    "gate keeper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-barker",
+   "name": "Peter Barker",
+   "called": "the gate keeper",
+   "sex": "m",
+   "age": 54,
+   "house": null,
+   "work": [
+    "gate keeper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-stillington",
+   "name": "Richard Stillington",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 45,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-barker",
+   "name": "Ralph Barker",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 33,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-laurence-newsham",
+   "name": "Laurence Newsham",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 31,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-easby",
+   "name": "Gilbert Easby",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 29,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-nicholas-osgodby",
+   "name": "Nicholas Osgodby",
+   "called": "the cutler",
+   "sex": "m",
+   "age": 31,
+   "house": null,
+   "work": [
+    "cutler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-marsh",
+   "name": "Ralph Marsh",
+   "called": "the lorimer",
+   "sex": "m",
+   "age": 60,
+   "house": null,
+   "work": [
+    "lorimer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-holtby",
+   "name": "Robert Holtby",
+   "called": "the cutler",
+   "sex": "m",
+   "age": 32,
+   "house": null,
+   "work": [
+    "cutler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-plater",
+   "name": "Robert Plater",
+   "called": "the butcher",
+   "sex": "m",
+   "age": 37,
+   "house": null,
+   "work": [
+    "butcher"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-william-skelton",
+   "name": "William Skelton",
+   "called": "the turner",
+   "sex": "m",
+   "age": 23,
+   "house": null,
+   "work": [
+    "turner"
+   ],
+   "offices": [],
    "reads": false,
    "kin": {},
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
@@ -2429,6 +2893,3804 @@
   {
    "id": "york-walter-hessle",
    "name": "Walter Hessle",
+   "called": "the cordwainer",
+   "sex": "m",
+   "age": 37,
+   "house": null,
+   "work": [
+    "cordwainer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-osgodby",
+   "name": "Hugh Osgodby",
+   "called": "the draper",
+   "sex": "m",
+   "age": 20,
+   "house": null,
+   "work": [
+    "draper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alice-rudby",
+   "name": "Alice Rudby",
+   "called": "the tailor",
+   "sex": "f",
+   "age": 59,
+   "house": null,
+   "work": [
+    "tailor"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-nicholas-warter",
+   "name": "Nicholas Warter",
+   "called": "the cutler",
+   "sex": "m",
+   "age": 21,
+   "house": null,
+   "work": [
+    "cutler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-selby",
+   "name": "Ralph Selby",
+   "called": "the chandler",
+   "sex": "m",
+   "age": 28,
+   "house": null,
+   "work": [
+    "chandler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-philip-drax",
+   "name": "Philip Drax",
+   "called": "the cordwainer",
+   "sex": "m",
+   "age": 52,
+   "house": null,
+   "work": [
+    "cordwainer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-garnet",
+   "name": "John Garnet",
+   "called": "the turner",
+   "sex": "m",
+   "age": 22,
+   "house": null,
+   "work": [
+    "turner"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-whixley",
+   "name": "Alan Whixley",
+   "called": "the lorimer",
+   "sex": "m",
+   "age": 32,
+   "house": null,
+   "work": [
+    "lorimer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-stephen-hessle",
+   "name": "Stephen Hessle",
+   "called": "the cordwainer",
+   "sex": "m",
+   "age": 50,
+   "house": null,
+   "work": [
+    "cordwainer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-elena-tollerton",
+   "name": "Elena Tollerton",
+   "called": "the cutler",
+   "sex": "f",
+   "age": 59,
+   "house": null,
+   "work": [
+    "cutler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-stillington",
+   "name": "Gilbert Stillington",
+   "called": "the cutler",
+   "sex": "m",
+   "age": 60,
+   "house": null,
+   "work": [
+    "cutler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-nicholas-dalby",
+   "name": "Nicholas Dalby",
+   "called": "the cordwainer",
+   "sex": "m",
+   "age": 61,
+   "house": null,
+   "work": [
+    "cordwainer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-lofthouse",
+   "name": "Peter Lofthouse",
+   "called": "the baker",
+   "sex": "m",
+   "age": 53,
+   "house": null,
+   "work": [
+    "baker"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-juliana-selby",
+   "name": "Juliana Selby",
+   "called": "the gardener",
+   "sex": "f",
+   "age": 52,
+   "house": null,
+   "work": [
+    "gardener"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-geoffrey-barker",
+   "name": "Geoffrey Barker",
+   "called": "the carter",
+   "sex": "m",
+   "age": 58,
+   "house": null,
+   "work": [
+    "carter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-wistow",
+   "name": "John Wistow",
+   "called": "the hawker",
+   "sex": "m",
+   "age": 26,
+   "house": null,
+   "work": [
+    "hawker"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-edith-kellet",
+   "name": "Edith Kellet",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 36,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-emma-garnet",
+   "name": "Emma Garnet",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 29,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-skelton",
+   "name": "John Skelton",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 20,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-joan-pudsey",
+   "name": "Joan Pudsey",
+   "called": "the widow",
+   "sex": "f",
+   "age": 67,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-walter-tanner",
+   "name": "Walter Tanner",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 50,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-cundall",
+   "name": "Ralph Cundall",
+   "called": "the servant",
+   "sex": "m",
+   "age": 42,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-kellet",
+   "name": "Hugh Kellet",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 27,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-edith-fenton",
+   "name": "Edith Fenton",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 27,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-bilton",
+   "name": "Hugh Bilton",
+   "called": "the craftsman",
+   "sex": "m",
+   "age": 55,
+   "house": null,
+   "work": [
+    "craftsman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-emma-sutton",
+   "name": "Emma Sutton",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 26,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-strensall",
+   "name": "Ralph Strensall",
+   "called": "the friar",
+   "sex": "m",
+   "age": 47,
+   "house": null,
+   "work": [
+    "friar"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-clerk",
+   "name": "Christiana Clerk",
+   "called": "the countrywoman",
+   "sex": "f",
+   "age": 55,
+   "house": null,
+   "work": [
+    "countrywoman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-fenton",
+   "name": "John Fenton",
+   "called": "the vicar choral",
+   "sex": "m",
+   "age": 41,
+   "house": null,
+   "work": [
+    "vicar choral"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-joan-newsham",
+   "name": "Joan Newsham",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 35,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-raskelf",
+   "name": "Robert Raskelf",
+   "called": "the mason",
+   "sex": "m",
+   "age": 53,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-easby",
+   "name": "Richard Easby",
+   "called": "the countryman",
+   "sex": "m",
+   "age": 44,
+   "house": null,
+   "work": [
+    "countryman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-cecily-yafforth",
+   "name": "Cecily Yafforth",
+   "called": "the spinster",
+   "sex": "f",
+   "age": 24,
+   "house": null,
+   "work": [
+    "spinster"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-lockton",
+   "name": "Richard Lockton",
+   "called": "the poor man",
+   "sex": "m",
+   "age": 60,
+   "house": null,
+   "work": [
+    "poor man"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-barker",
+   "name": "Christiana Barker",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 23,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-clerk",
+   "name": "Hugh Clerk",
+   "called": "the squire",
+   "sex": "m",
+   "age": 36,
+   "house": null,
+   "work": [
+    "squire"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-agnes-oldstead",
+   "name": "Agnes Oldstead",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 23,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-emma-fenton",
+   "name": "Emma Fenton",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 35,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-plater",
+   "name": "Adam Plater",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 34,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-emma-yafforth",
+   "name": "Emma Yafforth",
+   "called": "the widow",
+   "sex": "f",
+   "age": 49,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-bilton",
+   "name": "Peter Bilton",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 33,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-philip-wheldrake",
+   "name": "Philip Wheldrake",
+   "called": "the servant",
+   "sex": "m",
+   "age": 45,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-raskelf",
+   "name": "Gilbert Raskelf",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 43,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alice-kirkby",
+   "name": "Alice Kirkby",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 57,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-whixley",
+   "name": "Ralph Whixley",
+   "called": "the craftsman",
+   "sex": "m",
+   "age": 49,
+   "house": null,
+   "work": [
+    "craftsman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-joan-plater",
+   "name": "Joan Plater",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 34,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-selby",
+   "name": "Hugh Selby",
+   "called": "the friar",
+   "sex": "m",
+   "age": 53,
+   "house": null,
+   "work": [
+    "friar"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-isabel-garnet",
+   "name": "Isabel Garnet",
+   "called": "the countrywoman",
+   "sex": "f",
+   "age": 23,
+   "house": null,
+   "work": [
+    "countrywoman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-lockton",
+   "name": "Thomas Lockton",
+   "called": "the vicar choral",
+   "sex": "m",
+   "age": 53,
+   "house": null,
+   "work": [
+    "vicar choral"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margery-askham",
+   "name": "Margery Askham",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 28,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-kellet",
+   "name": "Henry Kellet",
+   "called": "the mason",
+   "sex": "m",
+   "age": 39,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-drax",
+   "name": "Adam Drax",
+   "called": "the countryman",
+   "sex": "m",
+   "age": 41,
+   "house": null,
+   "work": [
+    "countryman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-agnes-bower",
+   "name": "Agnes Bower",
+   "called": "the spinster",
+   "sex": "f",
+   "age": 41,
+   "house": null,
+   "work": [
+    "spinster"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-pudsey",
+   "name": "Peter Pudsey",
+   "called": "the poor man",
+   "sex": "m",
+   "age": 30,
+   "house": null,
+   "work": [
+    "poor man"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-katherine-easby",
+   "name": "Katherine Easby",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 21,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-newsham",
+   "name": "Richard Newsham",
+   "called": "the squire",
+   "sex": "m",
+   "age": 25,
+   "house": null,
+   "work": [
+    "squire"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-katherine-skelton",
+   "name": "Katherine Skelton",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 30,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-isabel-oldstead",
+   "name": "Isabel Oldstead",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 28,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-thirsk",
+   "name": "Gilbert Thirsk",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 35,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-emma-oldstead",
+   "name": "Emma Oldstead",
+   "called": "the widow",
+   "sex": "f",
+   "age": 52,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-lofthouse",
+   "name": "Gilbert Lofthouse",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 25,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-plater",
+   "name": "Simon Plater",
+   "called": "the servant",
+   "sex": "m",
+   "age": 49,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-ingram",
+   "name": "Peter Ingram",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 44,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-elena-easby",
+   "name": "Elena Easby",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 39,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-geoffrey-tanner",
+   "name": "Geoffrey Tanner",
+   "called": "the craftsman",
+   "sex": "m",
+   "age": 25,
+   "house": null,
+   "work": [
+    "craftsman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-elena-ulleskelf",
+   "name": "Elena Ulleskelf",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 29,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-drax",
+   "name": "Henry Drax",
+   "called": "the friar",
+   "sex": "m",
+   "age": 44,
+   "house": null,
+   "work": [
+    "friar"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-matilda-sandal",
+   "name": "Matilda Sandal",
+   "called": "the countrywoman",
+   "sex": "f",
+   "age": 26,
+   "house": null,
+   "work": [
+    "countrywoman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-nicholas-bower",
+   "name": "Nicholas Bower",
+   "called": "the vicar choral",
+   "sex": "m",
+   "age": 31,
+   "house": null,
+   "work": [
+    "vicar choral"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-cecily-garnet",
+   "name": "Cecily Garnet",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 61,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-skelton",
+   "name": "Peter Skelton",
+   "called": "the mason",
+   "sex": "m",
+   "age": 22,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-marsh",
+   "name": "Hugh Marsh",
+   "called": "the countryman",
+   "sex": "m",
+   "age": 53,
+   "house": null,
+   "work": [
+    "countryman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-wheldrake",
+   "name": "Christiana Wheldrake",
+   "called": "the spinster",
+   "sex": "f",
+   "age": 58,
+   "house": null,
+   "work": [
+    "spinster"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-catton",
+   "name": "Thomas Catton",
+   "called": "the poor man",
+   "sex": "m",
+   "age": 56,
+   "house": null,
+   "work": [
+    "poor man"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-juliana-brand",
+   "name": "Juliana Brand",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 23,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-garnet",
+   "name": "Ralph Garnet",
+   "called": "the squire",
+   "sex": "m",
+   "age": 23,
+   "house": null,
+   "work": [
+    "squire"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margery-hessle",
+   "name": "Margery Hessle",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 24,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-elena-bilton",
+   "name": "Elena Bilton",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 33,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-pudsey",
+   "name": "John Pudsey",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 32,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-askham",
+   "name": "Christiana Askham",
+   "called": "the widow",
+   "sex": "f",
+   "age": 59,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-lockton",
+   "name": "Gilbert Lockton",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 40,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-oldstead",
+   "name": "Richard Oldstead",
+   "called": "the servant",
+   "sex": "m",
+   "age": 44,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-selby",
+   "name": "Henry Selby",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 61,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-matilda-osgodby",
+   "name": "Matilda Osgodby",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 55,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-forester",
+   "name": "John Forester",
+   "called": "the craftsman",
+   "sex": "m",
+   "age": 37,
+   "house": null,
+   "work": [
+    "craftsman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-emma-bilton",
+   "name": "Emma Bilton",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 25,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-tollerton",
+   "name": "Alan Tollerton",
+   "called": "the friar",
+   "sex": "m",
+   "age": 55,
+   "house": null,
+   "work": [
+    "friar"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-joan-milner",
+   "name": "Joan Milner",
+   "called": "the countrywoman",
+   "sex": "f",
+   "age": 32,
+   "house": null,
+   "work": [
+    "countrywoman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-roger-easby",
+   "name": "Roger Easby",
+   "called": "the vicar choral",
+   "sex": "m",
+   "age": 54,
+   "house": null,
+   "work": [
+    "vicar choral"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margery-ingram",
+   "name": "Margery Ingram",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 45,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-lockton",
+   "name": "Hugh Lockton",
+   "called": "the mason",
+   "sex": "m",
+   "age": 30,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-yafforth",
+   "name": "Alan Yafforth",
+   "called": "the countryman",
+   "sex": "m",
+   "age": 40,
+   "house": null,
+   "work": [
+    "countryman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-elena-garnet",
+   "name": "Elena Garnet",
+   "called": "the spinster",
+   "sex": "f",
+   "age": 30,
+   "house": null,
+   "work": [
+    "spinster"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-bilton",
+   "name": "Thomas Bilton",
+   "called": "the poor man",
+   "sex": "m",
+   "age": 57,
+   "house": null,
+   "work": [
+    "poor man"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-katherine-catton",
+   "name": "Katherine Catton",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 38,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-kellet",
+   "name": "Simon Kellet",
+   "called": "the squire",
+   "sex": "m",
+   "age": 35,
+   "house": null,
+   "work": [
+    "squire"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-joan-warter",
+   "name": "Joan Warter",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 54,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-joan-strensall",
+   "name": "Joan Strensall",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 20,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-stephen-strensall",
+   "name": "Stephen Strensall",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 31,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-agnes-lofthouse",
+   "name": "Agnes Lofthouse",
+   "called": "the widow",
+   "sex": "f",
+   "age": 61,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-osgodby",
+   "name": "Adam Osgodby",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 53,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-catton",
+   "name": "Alan Catton",
+   "called": "the servant",
+   "sex": "m",
+   "age": 54,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-askham",
+   "name": "Adam Askham",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 54,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-beatrice-oldstead",
+   "name": "Beatrice Oldstead",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 37,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-tanner",
+   "name": "Robert Tanner",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 28,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-stephen-wykeham",
+   "name": "Stephen Wykeham",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 26,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-ingram",
+   "name": "Gilbert Ingram",
+   "called": "the sheriff's man",
+   "sex": "m",
+   "age": 47,
+   "house": null,
+   "work": [
+    "sheriff's man"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-hessle",
+   "name": "Richard Hessle",
+   "called": "the sheriff's man",
+   "sex": "m",
+   "age": 28,
+   "house": null,
+   "work": [
+    "sheriff's man"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-lockton",
+   "name": "Simon Lockton",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 44,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-walter-strensall",
+   "name": "Walter Strensall",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 32,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-skelton",
+   "name": "Gilbert Skelton",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 32,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-newsham",
+   "name": "Alan Newsham",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 41,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-warter",
+   "name": "Simon Warter",
+   "called": "the cutler",
+   "sex": "m",
+   "age": 44,
+   "house": null,
+   "work": [
+    "cutler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-elena-plater",
+   "name": "Elena Plater",
+   "called": "the draper",
+   "sex": "f",
+   "age": 45,
+   "house": null,
+   "work": [
+    "draper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-geoffrey-raskelf",
+   "name": "Geoffrey Raskelf",
+   "called": "the potter",
+   "sex": "m",
+   "age": 44,
+   "house": null,
+   "work": [
+    "potter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-clerk",
+   "name": "Robert Clerk",
+   "called": "the potter",
+   "sex": "m",
+   "age": 26,
+   "house": null,
+   "work": [
+    "potter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-edith-yafforth",
+   "name": "Edith Yafforth",
+   "called": "the girdler",
+   "sex": "f",
+   "age": 55,
+   "house": null,
+   "work": [
+    "girdler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-holtby",
+   "name": "Christiana Holtby",
+   "called": "the draper",
+   "sex": "f",
+   "age": 23,
+   "house": null,
+   "work": [
+    "draper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-newsham",
+   "name": "Adam Newsham",
+   "called": "the draper",
+   "sex": "m",
+   "age": 58,
+   "house": null,
+   "work": [
+    "draper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-lucy-wheldrake",
+   "name": "Lucy Wheldrake",
+   "called": "the cutler",
+   "sex": "f",
+   "age": 33,
+   "house": null,
+   "work": [
+    "cutler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-catton",
+   "name": "Gilbert Catton",
+   "called": "the tailor",
+   "sex": "m",
+   "age": 56,
+   "house": null,
+   "work": [
+    "tailor"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-william-marsh",
+   "name": "William Marsh",
+   "called": "the tailor",
+   "sex": "m",
+   "age": 57,
+   "house": null,
+   "work": [
+    "tailor"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-wake",
+   "name": "Robert Wake",
+   "called": "the cutler",
+   "sex": "m",
+   "age": 41,
+   "house": null,
+   "work": [
+    "cutler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-laurence-catton",
+   "name": "Laurence Catton",
+   "called": "the potter",
+   "sex": "m",
+   "age": 24,
+   "house": null,
+   "work": [
+    "potter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-garnet",
+   "name": "Thomas Garnet",
+   "called": "the butcher",
+   "sex": "m",
+   "age": 24,
+   "house": null,
+   "work": [
+    "butcher"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-naburn",
+   "name": "Adam Naburn",
+   "called": "the cordwainer",
+   "sex": "m",
+   "age": 21,
+   "house": null,
+   "work": [
+    "cordwainer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-hessle",
+   "name": "Thomas Hessle",
+   "called": "the baker",
+   "sex": "m",
+   "age": 48,
+   "house": null,
+   "work": [
+    "baker"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-wykeham",
+   "name": "Alan Wykeham",
+   "called": "the girdler",
+   "sex": "m",
+   "age": 61,
+   "house": null,
+   "work": [
+    "girdler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-naburn",
+   "name": "Henry Naburn",
+   "called": "the tailor",
+   "sex": "m",
+   "age": 48,
+   "house": null,
+   "work": [
+    "tailor"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-kirkby",
+   "name": "Richard Kirkby",
+   "called": "the baker",
+   "sex": "m",
+   "age": 49,
+   "house": null,
+   "work": [
+    "baker"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-rudby",
+   "name": "John Rudby",
+   "called": "the chandler",
+   "sex": "m",
+   "age": 23,
+   "house": null,
+   "work": [
+    "chandler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-yafforth",
+   "name": "Ralph Yafforth",
+   "called": "the potter",
+   "sex": "m",
+   "age": 29,
+   "house": null,
+   "work": [
+    "potter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-stephen-barker",
+   "name": "Stephen Barker",
+   "called": "the clothier",
+   "sex": "m",
+   "age": 30,
+   "house": null,
+   "work": [
+    "clothier"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-brand",
+   "name": "Peter Brand",
+   "called": "the basket maker",
+   "sex": "m",
+   "age": 50,
+   "house": null,
+   "work": [
+    "basket maker"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-emma-tollerton",
+   "name": "Emma Tollerton",
+   "called": "the fruit seller",
+   "sex": "f",
+   "age": 36,
+   "house": null,
+   "work": [
+    "fruit seller"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-elena-wykeham",
+   "name": "Elena Wykeham",
+   "called": "the brewer",
+   "sex": "f",
+   "age": 33,
+   "house": null,
+   "work": [
+    "brewer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-william-rudby",
+   "name": "William Rudby",
+   "called": "the gardener",
+   "sex": "m",
+   "age": 29,
+   "house": null,
+   "work": [
+    "gardener"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-isabel-ingram",
+   "name": "Isabel Ingram",
+   "called": "the poulterer",
+   "sex": "f",
+   "age": 43,
+   "house": null,
+   "work": [
+    "poulterer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-wistow",
+   "name": "Richard Wistow",
+   "called": "the clothier",
+   "sex": "m",
+   "age": 29,
+   "house": null,
+   "work": [
+    "clothier"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-cecily-thirsk",
+   "name": "Cecily Thirsk",
+   "called": "the dairy seller",
+   "sex": "f",
+   "age": 33,
+   "house": null,
+   "work": [
+    "dairy seller"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-roger-bilton",
+   "name": "Roger Bilton",
+   "called": "the butcher",
+   "sex": "m",
+   "age": 36,
+   "house": null,
+   "work": [
+    "butcher"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-roger-holtby",
+   "name": "Roger Holtby",
+   "called": "the baker",
+   "sex": "m",
+   "age": 48,
+   "house": null,
+   "work": [
+    "baker"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-beatrice-holtby",
+   "name": "Beatrice Holtby",
+   "called": "the fishmonger",
+   "sex": "f",
+   "age": 54,
+   "house": null,
+   "work": [
+    "fishmonger"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-easby",
+   "name": "Adam Easby",
+   "called": "the fishmonger",
+   "sex": "m",
+   "age": 49,
+   "house": null,
+   "work": [
+    "fishmonger"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-matilda-sutton",
+   "name": "Matilda Sutton",
+   "called": "the fishmonger",
+   "sex": "f",
+   "age": 31,
+   "house": null,
+   "work": [
+    "fishmonger"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-wheldrake",
+   "name": "Richard Wheldrake",
+   "called": "the carter",
+   "sex": "m",
+   "age": 29,
+   "house": null,
+   "work": [
+    "carter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-ulleskelf",
+   "name": "Adam Ulleskelf",
+   "called": "the boatman",
+   "sex": "m",
+   "age": 37,
+   "house": null,
+   "work": [
+    "boatman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-philip-newsham",
+   "name": "Philip Newsham",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 28,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-laurence-selby",
+   "name": "Laurence Selby",
+   "called": "the boatman",
+   "sex": "m",
+   "age": 30,
+   "house": null,
+   "work": [
+    "boatman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-milner",
+   "name": "Henry Milner",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 45,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-pudsey",
+   "name": "Gilbert Pudsey",
+   "called": "the boatman",
+   "sex": "m",
+   "age": 22,
+   "house": null,
+   "work": [
+    "boatman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-garnet",
+   "name": "Henry Garnet",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 31,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-geoffrey-bower",
+   "name": "Geoffrey Bower",
+   "called": "the boatman",
+   "sex": "m",
+   "age": 31,
+   "house": null,
+   "work": [
+    "boatman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-thirsk",
+   "name": "John Thirsk",
+   "called": "the mason",
+   "sex": "m",
+   "age": 27,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-laurence-kirkby",
+   "name": "Laurence Kirkby",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 25,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-stephen-tanner",
+   "name": "Stephen Tanner",
+   "called": "the mason",
+   "sex": "m",
+   "age": 42,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-lucy-lofthouse",
+   "name": "Lucy Lofthouse",
+   "called": "the hawker",
+   "sex": "f",
+   "age": 24,
+   "house": null,
+   "work": [
+    "hawker"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-edith-lockton",
+   "name": "Edith Lockton",
+   "called": "the water carrier",
+   "sex": "f",
+   "age": 24,
+   "house": null,
+   "work": [
+    "water carrier"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-roger-skelton",
+   "name": "Roger Skelton",
+   "called": "the water carrier",
+   "sex": "m",
+   "age": 59,
+   "house": null,
+   "work": [
+    "water carrier"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-philip-bower",
+   "name": "Philip Bower",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 41,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-stephen-easby",
+   "name": "Stephen Easby",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 25,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-matilda-forester",
+   "name": "Matilda Forester",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 52,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-joan-sutton",
+   "name": "Joan Sutton",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 21,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-skelton",
+   "name": "Ralph Skelton",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 32,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-cundall",
+   "name": "Christiana Cundall",
+   "called": "the widow",
+   "sex": "f",
+   "age": 49,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-rudby",
+   "name": "Peter Rudby",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 24,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-barker",
+   "name": "John Barker",
+   "called": "the servant",
+   "sex": "m",
+   "age": 49,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-sandal",
+   "name": "Adam Sandal",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 49,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-katherine-drax",
+   "name": "Katherine Drax",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 52,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-geoffrey-rudby",
+   "name": "Geoffrey Rudby",
+   "called": "the craftsman",
+   "sex": "m",
+   "age": 46,
+   "house": null,
+   "work": [
+    "craftsman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-cecily-askham",
+   "name": "Cecily Askham",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 31,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-kirkby",
+   "name": "Robert Kirkby",
+   "called": "the friar",
+   "sex": "m",
+   "age": 23,
+   "house": null,
+   "work": [
+    "friar"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-katherine-clerk",
+   "name": "Katherine Clerk",
+   "called": "the countrywoman",
+   "sex": "f",
+   "age": 53,
+   "house": null,
+   "work": [
+    "countrywoman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-naburn",
+   "name": "Gilbert Naburn",
+   "called": "the vicar choral",
+   "sex": "m",
+   "age": 61,
+   "house": null,
+   "work": [
+    "vicar choral"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-newsham",
+   "name": "Christiana Newsham",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 43,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-yafforth",
+   "name": "Simon Yafforth",
+   "called": "the mason",
+   "sex": "m",
+   "age": 33,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-clerk",
+   "name": "Adam Clerk",
+   "called": "the countryman",
+   "sex": "m",
+   "age": 45,
+   "house": null,
+   "work": [
+    "countryman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-juliana-raskelf",
+   "name": "Juliana Raskelf",
+   "called": "the spinster",
+   "sex": "f",
+   "age": 26,
+   "house": null,
+   "work": [
+    "spinster"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-philip-catton",
+   "name": "Philip Catton",
+   "called": "the poor man",
+   "sex": "m",
+   "age": 60,
+   "house": null,
+   "work": [
+    "poor man"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-agnes-garnet",
+   "name": "Agnes Garnet",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 26,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-geoffrey-tollerton",
+   "name": "Geoffrey Tollerton",
+   "called": "the squire",
+   "sex": "m",
+   "age": 24,
+   "house": null,
+   "work": [
+    "squire"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-elena-oldstead",
+   "name": "Elena Oldstead",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 41,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-joan-hessle",
+   "name": "Joan Hessle",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 23,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-sutton",
+   "name": "Hugh Sutton",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 20,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-cecily-raskelf",
+   "name": "Cecily Raskelf",
+   "called": "the widow",
+   "sex": "f",
+   "age": 57,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-dalby",
+   "name": "Henry Dalby",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 46,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-wistow",
+   "name": "Peter Wistow",
+   "called": "the servant",
+   "sex": "m",
+   "age": 30,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-walter-thirsk",
+   "name": "Walter Thirsk",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 60,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-katherine-wistow",
+   "name": "Katherine Wistow",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 25,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-wheldrake",
+   "name": "Thomas Wheldrake",
+   "called": "the craftsman",
+   "sex": "m",
+   "age": 22,
+   "house": null,
+   "work": [
+    "craftsman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-agnes-barker",
+   "name": "Agnes Barker",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 33,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-philip-sandal",
+   "name": "Philip Sandal",
+   "called": "the friar",
+   "sex": "m",
+   "age": 38,
+   "house": null,
+   "work": [
+    "friar"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-katherine-lofthouse",
+   "name": "Katherine Lofthouse",
+   "called": "the countrywoman",
+   "sex": "f",
+   "age": 58,
+   "house": null,
+   "work": [
+    "countrywoman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-raskelf",
+   "name": "Alan Raskelf",
+   "called": "the vicar choral",
+   "sex": "m",
+   "age": 43,
+   "house": null,
+   "work": [
+    "vicar choral"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-juliana-marsh",
+   "name": "Juliana Marsh",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 53,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-roger-clerk",
+   "name": "Roger Clerk",
+   "called": "the mason",
+   "sex": "m",
+   "age": 56,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-stephen-oldstead",
+   "name": "Stephen Oldstead",
+   "called": "the countryman",
+   "sex": "m",
+   "age": 41,
+   "house": null,
+   "work": [
+    "countryman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-katherine-whixley",
+   "name": "Katherine Whixley",
+   "called": "the spinster",
+   "sex": "f",
+   "age": 31,
+   "house": null,
+   "work": [
+    "spinster"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-oldstead",
+   "name": "Peter Oldstead",
+   "called": "the poor man",
+   "sex": "m",
+   "age": 60,
+   "house": null,
+   "work": [
+    "poor man"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-beatrice-pudsey",
+   "name": "Beatrice Pudsey",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 34,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-philip-dalby",
+   "name": "Philip Dalby",
+   "called": "the squire",
+   "sex": "m",
+   "age": 39,
+   "house": null,
+   "work": [
+    "squire"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-edith-osgodby",
+   "name": "Edith Osgodby",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 23,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-isabel-hessle",
+   "name": "Isabel Hessle",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 29,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-geoffrey-fenton",
+   "name": "Geoffrey Fenton",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 39,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-emma-catton",
+   "name": "Emma Catton",
+   "called": "the widow",
+   "sex": "f",
+   "age": 53,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-clerk",
+   "name": "Simon Clerk",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 43,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-william-yafforth",
+   "name": "William Yafforth",
+   "called": "the servant",
+   "sex": "m",
+   "age": 59,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-stephen-ulleskelf",
+   "name": "Stephen Ulleskelf",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 22,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-edith-cundall",
+   "name": "Edith Cundall",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 61,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-dalby",
+   "name": "Adam Dalby",
+   "called": "the craftsman",
+   "sex": "m",
+   "age": 33,
+   "house": null,
+   "work": [
+    "craftsman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-cecily-ulleskelf",
+   "name": "Cecily Ulleskelf",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 39,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-ulleskelf",
+   "name": "Henry Ulleskelf",
+   "called": "the friar",
+   "sex": "m",
+   "age": 32,
+   "house": null,
+   "work": [
+    "friar"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-tollerton",
+   "name": "Christiana Tollerton",
+   "called": "the countrywoman",
+   "sex": "f",
+   "age": 49,
+   "house": null,
+   "work": [
+    "countrywoman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-stephen-clerk",
+   "name": "Stephen Clerk",
+   "called": "the vicar choral",
+   "sex": "m",
+   "age": 30,
+   "house": null,
+   "work": [
+    "vicar choral"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-lucy-oldstead",
+   "name": "Lucy Oldstead",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 58,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-laurence-pudsey",
+   "name": "Laurence Pudsey",
+   "called": "the mason",
+   "sex": "m",
+   "age": 24,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-william-milner",
+   "name": "William Milner",
+   "called": "the countryman",
+   "sex": "m",
+   "age": 59,
+   "house": null,
+   "work": [
+    "countryman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-juliana-strensall",
+   "name": "Juliana Strensall",
+   "called": "the spinster",
+   "sex": "f",
+   "age": 52,
+   "house": null,
+   "work": [
+    "spinster"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-thirsk",
+   "name": "Ralph Thirsk",
+   "called": "the poor man",
+   "sex": "m",
+   "age": 56,
+   "house": null,
+   "work": [
+    "poor man"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-juliana-rudby",
+   "name": "Juliana Rudby",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 25,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-thirsk",
+   "name": "Thomas Thirsk",
+   "called": "the squire",
+   "sex": "m",
+   "age": 24,
+   "house": null,
+   "work": [
+    "squire"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-agnes-catton",
+   "name": "Agnes Catton",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 28,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-beatrice-lofthouse",
+   "name": "Beatrice Lofthouse",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 28,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-ingram",
+   "name": "Alan Ingram",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 35,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-osgodby",
+   "name": "Christiana Osgodby",
+   "called": "the widow",
+   "sex": "f",
+   "age": 52,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-skelton",
+   "name": "Alan Skelton",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 35,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-roger-warter",
+   "name": "Roger Warter",
+   "called": "the servant",
+   "sex": "m",
+   "age": 53,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-laurence-cundall",
+   "name": "Laurence Cundall",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 59,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-lucy-garnet",
+   "name": "Lucy Garnet",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 54,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-william-wistow",
+   "name": "William Wistow",
+   "called": "the craftsman",
+   "sex": "m",
+   "age": 60,
+   "house": null,
+   "work": [
+    "craftsman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-lucy-pudsey",
+   "name": "Lucy Pudsey",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 35,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-brand",
+   "name": "Hugh Brand",
+   "called": "the friar",
+   "sex": "m",
+   "age": 50,
+   "house": null,
+   "work": [
+    "friar"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-emma-plater",
+   "name": "Emma Plater",
+   "called": "the countrywoman",
+   "sex": "f",
+   "age": 55,
+   "house": null,
+   "work": [
+    "countrywoman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-philip-stillington",
+   "name": "Philip Stillington",
+   "called": "the vicar choral",
+   "sex": "m",
+   "age": 50,
+   "house": null,
+   "work": [
+    "vicar choral"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-katherine-milner",
+   "name": "Katherine Milner",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 24,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-wheldrake",
+   "name": "John Wheldrake",
+   "called": "the mason",
+   "sex": "m",
+   "age": 41,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-forester",
+   "name": "Richard Forester",
+   "called": "the countryman",
+   "sex": "m",
+   "age": 47,
+   "house": null,
+   "work": [
+    "countryman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margaret-kellet",
+   "name": "Margaret Kellet",
+   "called": "the spinster",
+   "sex": "f",
+   "age": 46,
+   "house": null,
+   "work": [
+    "spinster"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-roger-rudby",
+   "name": "Roger Rudby",
+   "called": "the poor man",
+   "sex": "m",
+   "age": 59,
+   "house": null,
+   "work": [
+    "poor man"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-isabel-bower",
+   "name": "Isabel Bower",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 38,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-hessle",
+   "name": "Adam Hessle",
+   "called": "the squire",
+   "sex": "m",
+   "age": 25,
+   "house": null,
+   "work": [
+    "squire"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-lucy-sutton",
+   "name": "Lucy Sutton",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 40,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-edith-forester",
+   "name": "Edith Forester",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 32,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-walter-ingram",
+   "name": "Walter Ingram",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 33,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margery-wykeham",
+   "name": "Margery Wykeham",
+   "called": "the widow",
+   "sex": "f",
+   "age": 55,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-naburn",
+   "name": "Alan Naburn",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 53,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-forester",
+   "name": "Henry Forester",
+   "called": "the servant",
+   "sex": "m",
+   "age": 38,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-pudsey",
+   "name": "Ralph Pudsey",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 57,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-matilda-wake",
+   "name": "Matilda Wake",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 43,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-philip-lockton",
+   "name": "Philip Lockton",
+   "called": "the gate keeper",
+   "sex": "m",
+   "age": 51,
+   "house": null,
+   "work": [
+    "gate keeper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-walter-rudby",
+   "name": "Walter Rudby",
+   "called": "the gate keeper",
+   "sex": "m",
+   "age": 57,
+   "house": null,
+   "work": [
+    "gate keeper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-laurence-wistow",
+   "name": "Laurence Wistow",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 38,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-marsh",
+   "name": "Thomas Marsh",
    "called": "the serjeant",
    "sex": "m",
    "age": 37,
@@ -2444,11 +6706,11 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-geoffrey-holtby",
-   "name": "Geoffrey Holtby",
+   "id": "york-simon-naburn",
+   "name": "Simon Naburn",
    "called": "the serjeant",
    "sex": "m",
-   "age": 46,
+   "age": 40,
    "house": null,
    "work": [
     "serjeant"
@@ -2461,28 +6723,373 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-geoffrey-milner",
-   "name": "Geoffrey Milner",
+   "id": "york-philip-sutton",
+   "name": "Philip Sutton",
    "called": "the serjeant",
+   "sex": "m",
+   "age": 32,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-william-thirsk",
+   "name": "William Thirsk",
+   "called": "the turner",
+   "sex": "m",
+   "age": 22,
+   "house": null,
+   "work": [
+    "turner"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-william-brand",
+   "name": "William Brand",
+   "called": "the butcher",
+   "sex": "m",
+   "age": 28,
+   "house": null,
+   "work": [
+    "butcher"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-isabel-osgodby",
+   "name": "Isabel Osgodby",
+   "called": "the potter",
+   "sex": "f",
+   "age": 24,
+   "house": null,
+   "work": [
+    "potter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-wykeham",
+   "name": "Ralph Wykeham",
+   "called": "the draper",
+   "sex": "m",
+   "age": 45,
+   "house": null,
+   "work": [
+    "draper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margaret-barker",
+   "name": "Margaret Barker",
+   "called": "the girdler",
+   "sex": "f",
+   "age": 24,
+   "house": null,
+   "work": [
+    "girdler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-brand",
+   "name": "Robert Brand",
+   "called": "the cordwainer",
+   "sex": "m",
+   "age": 33,
+   "house": null,
+   "work": [
+    "cordwainer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-clerk",
+   "name": "Peter Clerk",
+   "called": "the chandler",
+   "sex": "m",
+   "age": 28,
+   "house": null,
+   "work": [
+    "chandler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-kellet",
+   "name": "Robert Kellet",
+   "called": "the butcher",
+   "sex": "m",
+   "age": 47,
+   "house": null,
+   "work": [
+    "butcher"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-stephen-newsham",
+   "name": "Stephen Newsham",
+   "called": "the tailor",
+   "sex": "m",
+   "age": 53,
+   "house": null,
+   "work": [
+    "tailor"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-tanner",
+   "name": "Ralph Tanner",
+   "called": "the cordwainer",
+   "sex": "m",
+   "age": 59,
+   "house": null,
+   "work": [
+    "cordwainer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-bilton",
+   "name": "Adam Bilton",
+   "called": "the tailor",
+   "sex": "m",
+   "age": 55,
+   "house": null,
+   "work": [
+    "tailor"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-nicholas-tollerton",
+   "name": "Nicholas Tollerton",
+   "called": "the tailor",
+   "sex": "m",
+   "age": 49,
+   "house": null,
+   "work": [
+    "tailor"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-oldstead",
+   "name": "Ralph Oldstead",
+   "called": "the cutler",
+   "sex": "m",
+   "age": 43,
+   "house": null,
+   "work": [
+    "cutler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margery-whixley",
+   "name": "Margery Whixley",
+   "called": "the lorimer",
+   "sex": "f",
+   "age": 34,
+   "house": null,
+   "work": [
+    "lorimer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-walter-kellet",
+   "name": "Walter Kellet",
+   "called": "the girdler",
+   "sex": "m",
+   "age": 21,
+   "house": null,
+   "work": [
+    "girdler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-walter-kirkby",
+   "name": "Walter Kirkby",
+   "called": "the butcher",
    "sex": "m",
    "age": 27,
    "house": null,
    "work": [
-    "serjeant"
+    "butcher"
    ],
-   "offices": [
-    "serjeant"
-   ],
+   "offices": [],
    "reads": false,
    "kin": {},
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-henry-askham",
-   "name": "Henry Askham",
+   "id": "york-william-forester",
+   "name": "William Forester",
+   "called": "the fishmonger",
+   "sex": "m",
+   "age": 58,
+   "house": null,
+   "work": [
+    "fishmonger"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-walter-yafforth",
+   "name": "Walter Yafforth",
+   "called": "the fishmonger",
+   "sex": "m",
+   "age": 44,
+   "house": null,
+   "work": [
+    "fishmonger"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-ulleskelf",
+   "name": "Hugh Ulleskelf",
+   "called": "the fishmonger",
+   "sex": "m",
+   "age": 21,
+   "house": null,
+   "work": [
+    "fishmonger"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-bower",
+   "name": "Robert Bower",
+   "called": "the potter",
+   "sex": "m",
+   "age": 57,
+   "house": null,
+   "work": [
+    "potter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margery-tollerton",
+   "name": "Margery Tollerton",
+   "called": "the gardener",
+   "sex": "f",
+   "age": 45,
+   "house": null,
+   "work": [
+    "gardener"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-tollerton",
+   "name": "Hugh Tollerton",
+   "called": "the carter",
+   "sex": "m",
+   "age": 29,
+   "house": null,
+   "work": [
+    "carter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-walter-cundall",
+   "name": "Walter Cundall",
+   "called": "the boatman",
+   "sex": "m",
+   "age": 30,
+   "house": null,
+   "work": [
+    "boatman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-geoffrey-kellet",
+   "name": "Geoffrey Kellet",
    "called": "the labourer",
    "sex": "m",
-   "age": 31,
+   "age": 22,
    "house": null,
    "work": [
     "labourer"
@@ -2493,11 +7100,326 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-john-dalby",
-   "name": "John Dalby",
+   "id": "york-walter-forester",
+   "name": "Walter Forester",
+   "called": "the boatman",
+   "sex": "m",
+   "age": 34,
+   "house": null,
+   "work": [
+    "boatman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-agnes-askham",
+   "name": "Agnes Askham",
+   "called": "the hawker",
+   "sex": "f",
+   "age": 47,
+   "house": null,
+   "work": [
+    "hawker"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-philip-pudsey",
+   "name": "Philip Pudsey",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 32,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-yafforth",
+   "name": "Peter Yafforth",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 51,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-elena-osgodby",
+   "name": "Elena Osgodby",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 44,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-isabel-ulleskelf",
+   "name": "Isabel Ulleskelf",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 28,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-stephen-wake",
+   "name": "Stephen Wake",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 38,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-joan-bilton",
+   "name": "Joan Bilton",
+   "called": "the widow",
+   "sex": "f",
+   "age": 56,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-laurence-forester",
+   "name": "Laurence Forester",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 61,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-rudby",
+   "name": "Hugh Rudby",
+   "called": "the servant",
+   "sex": "m",
+   "age": 50,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-william-osgodby",
+   "name": "William Osgodby",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 43,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alice-bilton",
+   "name": "Alice Bilton",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 38,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-roger-naburn",
+   "name": "Roger Naburn",
+   "called": "the craftsman",
+   "sex": "m",
+   "age": 52,
+   "house": null,
+   "work": [
+    "craftsman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-lucy-ingram",
+   "name": "Lucy Ingram",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 25,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-stephen-wistow",
+   "name": "Stephen Wistow",
+   "called": "the friar",
+   "sex": "m",
+   "age": 31,
+   "house": null,
+   "work": [
+    "friar"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-beatrice-sandal",
+   "name": "Beatrice Sandal",
+   "called": "the countrywoman",
+   "sex": "f",
+   "age": 48,
+   "house": null,
+   "work": [
+    "countrywoman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-oldstead",
+   "name": "Thomas Oldstead",
+   "called": "the vicar choral",
+   "sex": "m",
+   "age": 61,
+   "house": null,
+   "work": [
+    "vicar choral"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alice-bower",
+   "name": "Alice Bower",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 46,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-nicholas-newsham",
+   "name": "Nicholas Newsham",
+   "called": "the mason",
+   "sex": "m",
+   "age": 45,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-laurence-osgodby",
+   "name": "Laurence Osgodby",
+   "called": "the countryman",
+   "sex": "m",
+   "age": 36,
+   "house": null,
+   "work": [
+    "countryman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-lucy-bilton",
+   "name": "Lucy Bilton",
+   "called": "the spinster",
+   "sex": "f",
+   "age": 25,
+   "house": null,
+   "work": [
+    "spinster"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-walter-stillington",
+   "name": "Walter Stillington",
    "called": "the poor man",
    "sex": "m",
-   "age": 23,
+   "age": 47,
    "house": null,
    "work": [
     "poor man"
@@ -2508,14 +7430,2951 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-john-catton",
-   "name": "John Catton",
+   "id": "york-beatrice-raskelf",
+   "name": "Beatrice Raskelf",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 23,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-easby",
+   "name": "Ralph Easby",
+   "called": "the squire",
+   "sex": "m",
+   "age": 29,
+   "house": null,
+   "work": [
+    "squire"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-emma-skelton",
+   "name": "Emma Skelton",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 43,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-matilda-wykeham",
+   "name": "Matilda Wykeham",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 36,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-geoffrey-cundall",
+   "name": "Geoffrey Cundall",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 33,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-joan-tollerton",
+   "name": "Joan Tollerton",
+   "called": "the widow",
+   "sex": "f",
+   "age": 64,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-thirsk",
+   "name": "Robert Thirsk",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 54,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-wake",
+   "name": "Alan Wake",
+   "called": "the servant",
+   "sex": "m",
+   "age": 36,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-ulleskelf",
+   "name": "Gilbert Ulleskelf",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 28,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-agnes-wykeham",
+   "name": "Agnes Wykeham",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 41,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-lofthouse",
+   "name": "Adam Lofthouse",
+   "called": "the craftsman",
+   "sex": "m",
+   "age": 54,
+   "house": null,
+   "work": [
+    "craftsman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-milner",
+   "name": "Christiana Milner",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 37,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-catton",
+   "name": "Peter Catton",
+   "called": "the friar",
+   "sex": "m",
+   "age": 38,
+   "house": null,
+   "work": [
+    "friar"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margery-holtby",
+   "name": "Margery Holtby",
+   "called": "the countrywoman",
+   "sex": "f",
+   "age": 25,
+   "house": null,
+   "work": [
+    "countrywoman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-sandal",
+   "name": "Henry Sandal",
+   "called": "the vicar choral",
+   "sex": "m",
+   "age": 54,
+   "house": null,
+   "work": [
+    "vicar choral"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-agnes-dalby",
+   "name": "Agnes Dalby",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 52,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-stephen-fenton",
+   "name": "Stephen Fenton",
+   "called": "the mason",
+   "sex": "m",
+   "age": 34,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-easby",
+   "name": "Hugh Easby",
+   "called": "the countryman",
+   "sex": "m",
+   "age": 40,
+   "house": null,
+   "work": [
+    "countryman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-elena-rudby",
+   "name": "Elena Rudby",
+   "called": "the spinster",
+   "sex": "f",
+   "age": 58,
+   "house": null,
+   "work": [
+    "spinster"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-nicholas-tanner",
+   "name": "Nicholas Tanner",
+   "called": "the poor man",
+   "sex": "m",
+   "age": 37,
+   "house": null,
+   "work": [
+    "poor man"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-matilda-holtby",
+   "name": "Matilda Holtby",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 30,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-raskelf",
+   "name": "Henry Raskelf",
+   "called": "the squire",
+   "sex": "m",
+   "age": 20,
+   "house": null,
+   "work": [
+    "squire"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-emma-selby",
+   "name": "Emma Selby",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 42,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-beatrice-easby",
+   "name": "Beatrice Easby",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 20,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-osgodby",
+   "name": "Ralph Osgodby",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 24,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alice-raskelf",
+   "name": "Alice Raskelf",
+   "called": "the widow",
+   "sex": "f",
+   "age": 55,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-geoffrey-dalby",
+   "name": "Geoffrey Dalby",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 57,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-plater",
+   "name": "Henry Plater",
+   "called": "the servant",
+   "sex": "m",
+   "age": 61,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-walter-clerk",
+   "name": "Walter Clerk",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 46,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-beatrice-ingram",
+   "name": "Beatrice Ingram",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 27,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-ulleskelf",
+   "name": "John Ulleskelf",
+   "called": "the craftsman",
+   "sex": "m",
+   "age": 25,
+   "house": null,
+   "work": [
+    "craftsman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-raskelf",
+   "name": "Christiana Raskelf",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 35,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-clerk",
+   "name": "Henry Clerk",
+   "called": "the friar",
+   "sex": "m",
+   "age": 42,
+   "house": null,
+   "work": [
+    "friar"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-lucy-tollerton",
+   "name": "Lucy Tollerton",
+   "called": "the countrywoman",
+   "sex": "f",
+   "age": 54,
+   "house": null,
+   "work": [
+    "countrywoman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-oldstead",
+   "name": "Hugh Oldstead",
+   "called": "the vicar choral",
+   "sex": "m",
+   "age": 51,
+   "house": null,
+   "work": [
+    "vicar choral"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-matilda-marsh",
+   "name": "Matilda Marsh",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 36,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-roger-lockton",
+   "name": "Roger Lockton",
+   "called": "the mason",
+   "sex": "m",
+   "age": 44,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-philip-ulleskelf",
+   "name": "Philip Ulleskelf",
+   "called": "the countryman",
+   "sex": "m",
+   "age": 41,
+   "house": null,
+   "work": [
+    "countryman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-lucy-thirsk",
+   "name": "Lucy Thirsk",
+   "called": "the spinster",
+   "sex": "f",
+   "age": 37,
+   "house": null,
+   "work": [
+    "spinster"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-roger-drax",
+   "name": "Roger Drax",
+   "called": "the poor man",
+   "sex": "m",
+   "age": 26,
+   "house": null,
+   "work": [
+    "poor man"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-garnet",
+   "name": "Christiana Garnet",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 22,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-laurence-kellet",
+   "name": "Laurence Kellet",
+   "called": "the squire",
+   "sex": "m",
+   "age": 25,
+   "house": null,
+   "work": [
+    "squire"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-juliana-sutton",
+   "name": "Juliana Sutton",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 42,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-katherine-warter",
+   "name": "Katherine Warter",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 21,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-geoffrey-strensall",
+   "name": "Geoffrey Strensall",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 38,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-isabel-brand",
+   "name": "Isabel Brand",
+   "called": "the widow",
+   "sex": "f",
+   "age": 58,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-marsh",
+   "name": "Gilbert Marsh",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 45,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-rudby",
+   "name": "Robert Rudby",
    "called": "the servant",
    "sex": "m",
    "age": 29,
    "house": null,
    "work": [
     "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-askham",
+   "name": "Peter Askham",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 60,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-joan-clerk",
+   "name": "Joan Clerk",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 29,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-dalby",
+   "name": "Alan Dalby",
+   "called": "the craftsman",
+   "sex": "m",
+   "age": 57,
+   "house": null,
+   "work": [
+    "craftsman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-matilda-tanner",
+   "name": "Matilda Tanner",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 28,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-roger-askham",
+   "name": "Roger Askham",
+   "called": "the friar",
+   "sex": "m",
+   "age": 28,
+   "house": null,
+   "work": [
+    "friar"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-juliana-ulleskelf",
+   "name": "Juliana Ulleskelf",
+   "called": "the countrywoman",
+   "sex": "f",
+   "age": 44,
+   "house": null,
+   "work": [
+    "countrywoman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-stephen-naburn",
+   "name": "Stephen Naburn",
+   "called": "the vicar choral",
+   "sex": "m",
+   "age": 34,
+   "house": null,
+   "work": [
+    "vicar choral"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margery-cundall",
+   "name": "Margery Cundall",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 30,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-clerk",
+   "name": "Gilbert Clerk",
+   "called": "the mason",
+   "sex": "m",
+   "age": 42,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-catton",
+   "name": "Ralph Catton",
+   "called": "the countryman",
+   "sex": "m",
+   "age": 37,
+   "house": null,
+   "work": [
+    "countryman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-kirkby",
+   "name": "Christiana Kirkby",
+   "called": "the spinster",
+   "sex": "f",
+   "age": 30,
+   "house": null,
+   "work": [
+    "spinster"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-naburn",
+   "name": "Richard Naburn",
+   "called": "the poor man",
+   "sex": "m",
+   "age": 25,
+   "house": null,
+   "work": [
+    "poor man"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-elena-thirsk",
+   "name": "Elena Thirsk",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 38,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-nicholas-rudby",
+   "name": "Nicholas Rudby",
+   "called": "the squire",
+   "sex": "m",
+   "age": 30,
+   "house": null,
+   "work": [
+    "squire"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-lucy-dalby",
+   "name": "Lucy Dalby",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 55,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-agnes-thirsk",
+   "name": "Agnes Thirsk",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 21,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-philip-tanner",
+   "name": "Philip Tanner",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 34,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-isabel-cundall",
+   "name": "Isabel Cundall",
+   "called": "the widow",
+   "sex": "f",
+   "age": 49,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-walter-milner",
+   "name": "Walter Milner",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 35,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-geoffrey-newsham",
+   "name": "Geoffrey Newsham",
+   "called": "the servant",
+   "sex": "m",
+   "age": 52,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-philip-plater",
+   "name": "Philip Plater",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 26,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alice-tanner",
+   "name": "Alice Tanner",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 26,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-roger-ulleskelf",
+   "name": "Roger Ulleskelf",
+   "called": "the gate keeper",
+   "sex": "m",
+   "age": 57,
+   "house": null,
+   "work": [
+    "gate keeper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-sandal",
+   "name": "Peter Sandal",
+   "called": "the gate keeper",
+   "sex": "m",
+   "age": 58,
+   "house": null,
+   "work": [
+    "gate keeper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-yafforth",
+   "name": "Richard Yafforth",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 37,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-stillington",
+   "name": "Peter Stillington",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 34,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-whixley",
+   "name": "Gilbert Whixley",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 38,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-wykeham",
+   "name": "Robert Wykeham",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 34,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-bower",
+   "name": "Adam Bower",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 40,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-william-garnet",
+   "name": "William Garnet",
+   "called": "the serjeant",
+   "sex": "m",
+   "age": 47,
+   "house": null,
+   "work": [
+    "serjeant"
+   ],
+   "offices": [
+    "serjeant"
+   ],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-dalby",
+   "name": "Thomas Dalby",
+   "called": "the potter",
+   "sex": "m",
+   "age": 58,
+   "house": null,
+   "work": [
+    "potter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-joan-sandal",
+   "name": "Joan Sandal",
+   "called": "the cutler",
+   "sex": "f",
+   "age": 61,
+   "house": null,
+   "work": [
+    "cutler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-nicholas-pudsey",
+   "name": "Nicholas Pudsey",
+   "called": "the tailor",
+   "sex": "m",
+   "age": 42,
+   "house": null,
+   "work": [
+    "tailor"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-laurence-stillington",
+   "name": "Laurence Stillington",
+   "called": "the draper",
+   "sex": "m",
+   "age": 23,
+   "house": null,
+   "work": [
+    "draper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-emma-thirsk",
+   "name": "Emma Thirsk",
+   "called": "the cordwainer",
+   "sex": "f",
+   "age": 51,
+   "house": null,
+   "work": [
+    "cordwainer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-roger-wistow",
+   "name": "Roger Wistow",
+   "called": "the butcher",
+   "sex": "m",
+   "age": 37,
+   "house": null,
+   "work": [
+    "butcher"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-cundall",
+   "name": "Gilbert Cundall",
+   "called": "the baker",
+   "sex": "m",
+   "age": 43,
+   "house": null,
+   "work": [
+    "baker"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-naburn",
+   "name": "Ralph Naburn",
+   "called": "the tailor",
+   "sex": "m",
+   "age": 55,
+   "house": null,
+   "work": [
+    "tailor"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-bilton",
+   "name": "Henry Bilton",
+   "called": "the butcher",
+   "sex": "m",
+   "age": 20,
+   "house": null,
+   "work": [
+    "butcher"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-catton",
+   "name": "Simon Catton",
+   "called": "the chandler",
+   "sex": "m",
+   "age": 46,
+   "house": null,
+   "work": [
+    "chandler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-oldstead",
+   "name": "Simon Oldstead",
+   "called": "the draper",
+   "sex": "m",
+   "age": 42,
+   "house": null,
+   "work": [
+    "draper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-brand",
+   "name": "Adam Brand",
+   "called": "the cordwainer",
+   "sex": "m",
+   "age": 34,
+   "house": null,
+   "work": [
+    "cordwainer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-wistow",
+   "name": "Gilbert Wistow",
+   "called": "the draper",
+   "sex": "m",
+   "age": 41,
+   "house": null,
+   "work": [
+    "draper"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-thirsk",
+   "name": "Henry Thirsk",
+   "called": "the chandler",
+   "sex": "m",
+   "age": 44,
+   "house": null,
+   "work": [
+    "chandler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-fenton",
+   "name": "Robert Fenton",
+   "called": "the cutler",
+   "sex": "m",
+   "age": 34,
+   "house": null,
+   "work": [
+    "cutler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-drax",
+   "name": "Simon Drax",
+   "called": "the girdler",
+   "sex": "m",
+   "age": 54,
+   "house": null,
+   "work": [
+    "girdler"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-wake",
+   "name": "Simon Wake",
+   "called": "the cornmonger",
+   "sex": "m",
+   "age": 30,
+   "house": null,
+   "work": [
+    "cornmonger"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-roger-wheldrake",
+   "name": "Roger Wheldrake",
+   "called": "the cornmonger",
+   "sex": "m",
+   "age": 42,
+   "house": null,
+   "work": [
+    "cornmonger"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-drax",
+   "name": "Christiana Drax",
+   "called": "the cornmonger",
+   "sex": "f",
+   "age": 54,
+   "house": null,
+   "work": [
+    "cornmonger"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-barker",
+   "name": "Hugh Barker",
+   "called": "the cornmonger",
+   "sex": "m",
+   "age": 47,
+   "house": null,
+   "work": [
+    "cornmonger"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-rudby",
+   "name": "Gilbert Rudby",
+   "called": "the cornmonger",
+   "sex": "m",
+   "age": 28,
+   "house": null,
+   "work": [
+    "cornmonger"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-tanner",
+   "name": "Henry Tanner",
+   "called": "the baker",
+   "sex": "m",
+   "age": 50,
+   "house": null,
+   "work": [
+    "baker"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-beatrice-marsh",
+   "name": "Beatrice Marsh",
+   "called": "the poulterer",
+   "sex": "f",
+   "age": 45,
+   "house": null,
+   "work": [
+    "poulterer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-sandal",
+   "name": "John Sandal",
+   "called": "the carter",
+   "sex": "m",
+   "age": 53,
+   "house": null,
+   "work": [
+    "carter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-william-tanner",
+   "name": "William Tanner",
+   "called": "the carter",
+   "sex": "m",
+   "age": 45,
+   "house": null,
+   "work": [
+    "carter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-hessle",
+   "name": "John Hessle",
+   "called": "the carter",
+   "sex": "m",
+   "age": 38,
+   "house": null,
+   "work": [
+    "carter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-wykeham",
+   "name": "Gilbert Wykeham",
+   "called": "the carter",
+   "sex": "m",
+   "age": 21,
+   "house": null,
+   "work": [
+    "carter"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alice-sandal",
+   "name": "Alice Sandal",
+   "called": "the hawker",
+   "sex": "f",
+   "age": 42,
+   "house": null,
+   "work": [
+    "hawker"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-joan-yafforth",
+   "name": "Joan Yafforth",
+   "called": "the water carrier",
+   "sex": "f",
+   "age": 42,
+   "house": null,
+   "work": [
+    "water carrier"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-selby",
+   "name": "Gilbert Selby",
+   "called": "the water carrier",
+   "sex": "m",
+   "age": 53,
+   "house": null,
+   "work": [
+    "water carrier"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-bilton",
+   "name": "Christiana Bilton",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 57,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-edith-sandal",
+   "name": "Edith Sandal",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 21,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-catton",
+   "name": "Henry Catton",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 24,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alice-askham",
+   "name": "Alice Askham",
+   "called": "the widow",
+   "sex": "f",
+   "age": 52,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-sandal",
+   "name": "Hugh Sandal",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 49,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-barker",
+   "name": "Gilbert Barker",
+   "called": "the servant",
+   "sex": "m",
+   "age": 49,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-kellet",
+   "name": "Alan Kellet",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 58,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margaret-wake",
+   "name": "Margaret Wake",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 58,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-lofthouse",
+   "name": "Richard Lofthouse",
+   "called": "the craftsman",
+   "sex": "m",
+   "age": 31,
+   "house": null,
+   "work": [
+    "craftsman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margery-bilton",
+   "name": "Margery Bilton",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 36,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-milner",
+   "name": "Ralph Milner",
+   "called": "the friar",
+   "sex": "m",
+   "age": 57,
+   "house": null,
+   "work": [
+    "friar"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-cecily-tollerton",
+   "name": "Cecily Tollerton",
+   "called": "the countrywoman",
+   "sex": "f",
+   "age": 25,
+   "house": null,
+   "work": [
+    "countrywoman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-kellet",
+   "name": "Thomas Kellet",
+   "called": "the vicar choral",
+   "sex": "m",
+   "age": 49,
+   "house": null,
+   "work": [
+    "vicar choral"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-isabel-milner",
+   "name": "Isabel Milner",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 27,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-plater",
+   "name": "Gilbert Plater",
+   "called": "the mason",
+   "sex": "m",
+   "age": 40,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-dalby",
+   "name": "Gilbert Dalby",
+   "called": "the countryman",
+   "sex": "m",
+   "age": 54,
+   "house": null,
+   "work": [
+    "countryman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margery-sutton",
+   "name": "Margery Sutton",
+   "called": "the spinster",
+   "sex": "f",
+   "age": 42,
+   "house": null,
+   "work": [
+    "spinster"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-geoffrey-marsh",
+   "name": "Geoffrey Marsh",
+   "called": "the poor man",
+   "sex": "m",
+   "age": 32,
+   "house": null,
+   "work": [
+    "poor man"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-matilda-newsham",
+   "name": "Matilda Newsham",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 29,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-philip-tollerton",
+   "name": "Philip Tollerton",
+   "called": "the squire",
+   "sex": "m",
+   "age": 34,
+   "house": null,
+   "work": [
+    "squire"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margaret-wykeham",
+   "name": "Margaret Wykeham",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 41,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-katherine-lockton",
+   "name": "Katherine Lockton",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 37,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-bilton",
+   "name": "Gilbert Bilton",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 28,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-beatrice-clerk",
+   "name": "Beatrice Clerk",
+   "called": "the widow",
+   "sex": "f",
+   "age": 52,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-fenton",
+   "name": "Thomas Fenton",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 25,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-marsh",
+   "name": "Alan Marsh",
+   "called": "the servant",
+   "sex": "m",
+   "age": 28,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-plater",
+   "name": "Thomas Plater",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 59,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-joan-marsh",
+   "name": "Joan Marsh",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 49,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-rudby",
+   "name": "Adam Rudby",
+   "called": "the craftsman",
+   "sex": "m",
+   "age": 58,
+   "house": null,
+   "work": [
+    "craftsman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-lucy-bower",
+   "name": "Lucy Bower",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 37,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-osgodby",
+   "name": "Thomas Osgodby",
+   "called": "the friar",
+   "sex": "m",
+   "age": 22,
+   "house": null,
+   "work": [
+    "friar"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-joan-wistow",
+   "name": "Joan Wistow",
+   "called": "the countrywoman",
+   "sex": "f",
+   "age": 61,
+   "house": null,
+   "work": [
+    "countrywoman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-peter-whixley",
+   "name": "Peter Whixley",
+   "called": "the vicar choral",
+   "sex": "m",
+   "age": 42,
+   "house": null,
+   "work": [
+    "vicar choral"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-isabel-yafforth",
+   "name": "Isabel Yafforth",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 54,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-forester",
+   "name": "Robert Forester",
+   "called": "the mason",
+   "sex": "m",
+   "age": 55,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-henry-strensall",
+   "name": "Henry Strensall",
+   "called": "the countryman",
+   "sex": "m",
+   "age": 23,
+   "house": null,
+   "work": [
+    "countryman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-lucy-drax",
+   "name": "Lucy Drax",
+   "called": "the spinster",
+   "sex": "f",
+   "age": 38,
+   "house": null,
+   "work": [
+    "spinster"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-skelton",
+   "name": "Simon Skelton",
+   "called": "the poor man",
+   "sex": "m",
+   "age": 22,
+   "house": null,
+   "work": [
+    "poor man"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margaret-forester",
+   "name": "Margaret Forester",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 24,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-ingram",
+   "name": "Richard Ingram",
+   "called": "the squire",
+   "sex": "m",
+   "age": 32,
+   "house": null,
+   "work": [
+    "squire"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margaret-cundall",
+   "name": "Margaret Cundall",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 29,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-beatrice-kirkby",
+   "name": "Beatrice Kirkby",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 26,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-pudsey",
+   "name": "Robert Pudsey",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 36,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-isabel-newsham",
+   "name": "Isabel Newsham",
+   "called": "the widow",
+   "sex": "f",
+   "age": 58,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-ingram",
+   "name": "Thomas Ingram",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 37,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-oldstead",
+   "name": "Alan Oldstead",
+   "called": "the servant",
+   "sex": "m",
+   "age": 53,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-william-bilton",
+   "name": "William Bilton",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 48,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-christiana-rudby",
+   "name": "Christiana Rudby",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 22,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-oldstead",
+   "name": "Robert Oldstead",
+   "called": "the craftsman",
+   "sex": "m",
+   "age": 23,
+   "house": null,
+   "work": [
+    "craftsman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margery-marsh",
+   "name": "Margery Marsh",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 38,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-richard-tollerton",
+   "name": "Richard Tollerton",
+   "called": "the friar",
+   "sex": "m",
+   "age": 25,
+   "house": null,
+   "work": [
+    "friar"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-lucy-naburn",
+   "name": "Lucy Naburn",
+   "called": "the countrywoman",
+   "sex": "f",
+   "age": 25,
+   "house": null,
+   "work": [
+    "countrywoman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-gilbert-oldstead",
+   "name": "Gilbert Oldstead",
+   "called": "the vicar choral",
+   "sex": "m",
+   "age": 36,
+   "house": null,
+   "work": [
+    "vicar choral"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margaret-holtby",
+   "name": "Margaret Holtby",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 56,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-walter-bilton",
+   "name": "Walter Bilton",
+   "called": "the mason",
+   "sex": "m",
+   "age": 32,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-marsh",
+   "name": "Adam Marsh",
+   "called": "the countryman",
+   "sex": "m",
+   "age": 51,
+   "house": null,
+   "work": [
+    "countryman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alice-cundall",
+   "name": "Alice Cundall",
+   "called": "the spinster",
+   "sex": "f",
+   "age": 39,
+   "house": null,
+   "work": [
+    "spinster"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-adam-stillington",
+   "name": "Adam Stillington",
+   "called": "the poor man",
+   "sex": "m",
+   "age": 38,
+   "house": null,
+   "work": [
+    "poor man"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-juliana-oldstead",
+   "name": "Juliana Oldstead",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 33,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-roger-oldstead",
+   "name": "Roger Oldstead",
+   "called": "the squire",
+   "sex": "m",
+   "age": 21,
+   "house": null,
+   "work": [
+    "squire"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-edith-warter",
+   "name": "Edith Warter",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 42,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-emma-marsh",
+   "name": "Emma Marsh",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 39,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-simon-marsh",
+   "name": "Simon Marsh",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 33,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-katherine-ingram",
+   "name": "Katherine Ingram",
+   "called": "the widow",
+   "sex": "f",
+   "age": 62,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-robert-marsh",
+   "name": "Robert Marsh",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 46,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-hugh-tanner",
+   "name": "Hugh Tanner",
+   "called": "the servant",
+   "sex": "m",
+   "age": 33,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-rudby",
+   "name": "Alan Rudby",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 23,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margery-milner",
+   "name": "Margery Milner",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 48,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-tollerton",
+   "name": "Ralph Tollerton",
+   "called": "the craftsman",
+   "sex": "m",
+   "age": 50,
+   "house": null,
+   "work": [
+    "craftsman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-edith-naburn",
+   "name": "Edith Naburn",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 23,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-sandal",
+   "name": "Ralph Sandal",
+   "called": "the friar",
+   "sex": "m",
+   "age": 32,
+   "house": null,
+   "work": [
+    "friar"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-juliana-whixley",
+   "name": "Juliana Whixley",
+   "called": "the countrywoman",
+   "sex": "f",
+   "age": 31,
+   "house": null,
+   "work": [
+    "countrywoman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-william-kellet",
+   "name": "William Kellet",
+   "called": "the vicar choral",
+   "sex": "m",
+   "age": 55,
+   "house": null,
+   "work": [
+    "vicar choral"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-margery-easby",
+   "name": "Margery Easby",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 30,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-stephen-pudsey",
+   "name": "Stephen Pudsey",
+   "called": "the mason",
+   "sex": "m",
+   "age": 61,
+   "house": null,
+   "work": [
+    "mason"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-selby",
+   "name": "Thomas Selby",
+   "called": "the countryman",
+   "sex": "m",
+   "age": 27,
+   "house": null,
+   "work": [
+    "countryman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-elena-kirkby",
+   "name": "Elena Kirkby",
+   "called": "the spinster",
+   "sex": "f",
+   "age": 44,
+   "house": null,
+   "work": [
+    "spinster"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-sutton",
+   "name": "Thomas Sutton",
+   "called": "the poor man",
+   "sex": "m",
+   "age": 22,
+   "house": null,
+   "work": [
+    "poor man"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-edith-drax",
+   "name": "Edith Drax",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 33,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-thomas-clerk",
+   "name": "Thomas Clerk",
+   "called": "the squire",
+   "sex": "m",
+   "age": 25,
+   "house": null,
+   "work": [
+    "squire"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-matilda-clerk",
+   "name": "Matilda Clerk",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 30,
+   "house": null,
+   "work": [
+    "housewife"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-matilda-garnet",
+   "name": "Matilda Garnet",
+   "called": "the maidservant",
+   "sex": "f",
+   "age": 22,
+   "house": null,
+   "work": [
+    "maidservant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-alan-lockton",
+   "name": "Alan Lockton",
+   "called": "the journeyman",
+   "sex": "m",
+   "age": 37,
+   "house": null,
+   "work": [
+    "journeyman"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-emma-wheldrake",
+   "name": "Emma Wheldrake",
+   "called": "the widow",
+   "sex": "f",
+   "age": 52,
+   "house": null,
+   "work": [
+    "widow"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-ralph-forester",
+   "name": "Ralph Forester",
+   "called": "the labourer",
+   "sex": "m",
+   "age": 34,
+   "house": null,
+   "work": [
+    "labourer"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-walter-catton",
+   "name": "Walter Catton",
+   "called": "the servant",
+   "sex": "m",
+   "age": 57,
+   "house": null,
+   "work": [
+    "servant"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-john-stillington",
+   "name": "John Stillington",
+   "called": "the merchant",
+   "sex": "m",
+   "age": 58,
+   "house": null,
+   "work": [
+    "merchant"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
+  },
+  {
+   "id": "york-cecily-selby",
+   "name": "Cecily Selby",
+   "called": "the housewife",
+   "sex": "f",
+   "age": 43,
+   "house": null,
+   "work": [
+    "housewife"
    ],
    "offices": [],
    "reads": false,

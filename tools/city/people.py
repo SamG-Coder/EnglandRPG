@@ -18,6 +18,7 @@ SPARE = .35                      # metres from a spot to the nearest barrier
 SEAT = .23                       # and from where he stands before he sits down
 RING = .85                       # half the width of a circle of talkers
 CELL, TIGHT = .25, .25           # as src/ways.rs has them
+SEES, SQUARE = 8., 8.            # nobody asks for barriers that are farther away
 
 ABOUT = ('Where people of York are, and the lanes between, in the form of places.json. Made by tools/city/people.py '
          'from the scene, so change it there. Metres east and north of the middle of Monk Bar. Nobody sees the inside '
@@ -36,18 +37,21 @@ GOODS = {
     'baskets': 'C, baskets, bowls and pails',
     'meat': 'E for butchers from outside in this market in the late fifteenth century, R for 1368. C for the place',
     'candles': 'C, tallow candles, rushes and cord',
+    'fish': 'E, sea fish was sold on Foss Bridge in 1253 and river fish at the east end of Ouse Bridge. C for the place',
+    'corn': 'E, there was a corn market in Micklegate in the fourteenth century. C for the place',
     'cloth': 'E for country cloth in this market by an order of 1492, R for 1368. C for the place'}
 
 
 class Floor:
     """The free ground, as the game will see it."""
 
-    def __init__(self, boxes):
-        self.boxes = np.asarray(boxes, float)
-        lo, hi = ground.LOWER, ground.UPPER
+    def __init__(self, boxes, lower=None, upper=None):
+        lo, hi = ground.LOWER if lower is None else lower, ground.UPPER if upper is None else upper
+        boxes = np.asarray(boxes, float)
+        reach = .7
+        self.boxes = boxes[(boxes[:, :2] < hi+reach).all(1) & (boxes[:, 2:] > lo-reach).all(1)]
         nx, ny = ((hi-lo)/CELL).astype(int)
         near = np.full((nx, ny), 9., 'f4')
-        reach = .7
         for x0, y0, x1, y1 in self.boxes:
             i0, j0 = np.maximum(((np.array([x0, y0])-reach-lo)/CELL).astype(int), 0)
             i1, j1 = np.minimum(((np.array([x1, y1])+reach-lo)/CELL).astype(int)+1, [nx, ny])
@@ -59,6 +63,13 @@ class Floor:
         ways, _ = ndimage.label(near >= TIGHT, np.ones((3, 3)))
         self.ways, self.near = np.where(near >= TIGHT, ways, 0), near
         self.main = self.way(plan.START)
+        # which boxes lie within SEES of each square of so many metres
+        self.square = {}
+        for k, (a, b) in enumerate(zip(((self.boxes[:, :2]-SEES)//SQUARE).astype(int), ((self.boxes[:, 2:]+SEES)//SQUARE).astype(int))):
+            for i in range(a[0], b[0]+1):
+                for j in range(a[1], b[1]+1):
+                    self.square.setdefault((i, j), []).append(k)
+        self.square = {at: self.boxes[k] for at, k in self.square.items()}
 
     def way(self, p):
         """The piece of open ground from which one gets to a point."""
@@ -72,13 +83,23 @@ class Floor:
         return best[1]
 
     def spare(self, p):
-        """Metres from a point to the nearest barrier."""
+        """Metres from a point to the nearest barrier, or SEES if none is nearer."""
         p = np.asarray(p, float)
-        d = np.maximum(np.maximum(self.boxes[:, :2]-p, p-self.boxes[:, 2:]), 0.)
-        return float(np.hypot(*d.T).min())
+        boxes = self.square.get(tuple((p//SQUARE).astype(int)))
+        if boxes is None:
+            return SEES
+        d = np.maximum(np.maximum(boxes[:, :2]-p, p-boxes[:, 2:]), 0.)
+        return min(float(np.hypot(*d.T).min()), SEES)
 
     def good(self, p, more=0.):
         return self.spare(p) >= SPARE+more and self.way(p) == self.main
+
+    def near_to(self, p, far):
+        """Whether there is room so near to this point."""
+        i, j = ((np.asarray(p, float)-self.lo)/CELL).astype(int)
+        n = int(far/CELL)
+        a, b = max(i-n, 0), max(j-n, 0)
+        return bool(((self.near[a:i+n, b:j+n] >= SPARE+.2) & (self.ways[a:i+n, b:j+n] == self.main)).any())
 
     def settle(self, p, out, far=.7, more=.03):
         """The first free point from here along a direction."""
@@ -98,10 +119,10 @@ class Floor:
                     return q
         raise ValueError(f'no room near {p}')
 
-    def route(self, a, b, room=.45):
+    def route(self, a, b, room=.45, wide=4.):
         """The shortest way between two points that lie near each other."""
-        lo = np.maximum(((np.minimum(a, b)-4.-self.lo)/CELL).astype(int), 0)
-        hi = ((np.maximum(a, b)+4.-self.lo)/CELL).astype(int)
+        lo = np.maximum(((np.minimum(a, b)-wide-self.lo)/CELL).astype(int), 0)
+        hi = ((np.maximum(a, b)+wide-self.lo)/CELL).astype(int)
         open_ = self.near[lo[0]:hi[0], lo[1]:hi[1]] >= room
         start, end = (tuple(((np.asarray(p)-self.lo)/CELL).astype(int)-lo) for p in (a, b))
         far, back, heap = {start: 0.}, {}, [(0., start)]
@@ -116,6 +137,8 @@ class Floor:
                     far[n], back[n] = d+np.hypot(i, j), c
                     heapq.heappush(heap, (far[n], n))
         if end not in back:
+            if wide < 9.:
+                return self.route(a, b, room, 16.)
             raise ValueError(f'no lane from {a} to {b}')
         cells = [end]
         while cells[-1] in back:
@@ -199,7 +222,15 @@ class Book:
         return True
 
     def ring(self, id_, at, basis, wide=RING):
-        self.put(id_, self.floor.around(at, wide+.02), (0., 1.), 'rest', basis, ring=wide)
+        # Later comers stand farther out (rounds.rs), so there has to be room for them too.
+        for more in (1.32*wide, 1.17*wide, wide+.02):
+            try:
+                at = self.floor.around(at, more)
+                break
+            except ValueError:
+                if more < 1.1*wide:
+                    raise
+        self.put(id_, at, (0., 1.), 'rest', basis, ring=wide)
 
     def walk(self, id_, stops, every, does, basis, near=2.):
         """A round from stop to stop, each with room for two."""
@@ -257,24 +288,35 @@ def lanes(book):
             book.lane(name, line)
 
 
+def stall(book, ward, goods, n, at, out, far=.4, more=.03):
+    """Who sells at a stall, and who stands before it."""
+    f = book.floor
+    along = np.array([-out[1], out[0]])
+    deep = plan.STALL[1]
+    sells = (-.45, .5) if n % 2 else (.1,)
+    back = [(f.settle(at-out*(deep+.42)+along*s, -out, far, more), out) for s in sells]
+    front = [(f.settle(at+out*(deep+.5)+along*s, out, far, more), -out) for s in (-1., -.32, .36, 1.04)]
+    return (book.several(f'{ward}stall-{goods}-{n}', back, 'work', GOODS[goods]) and
+            book.several(f'{ward}buy-{goods}-{n}', front, 'rest', 'R, people who buy or look. C for the place', 3))
+
+
+def wagon(book, id_, at, along):
+    """Who loads and unloads a cart."""
+    f, side = book.floor, np.array([-along[1], along[0]])
+    spots = [(f.settle(at-along*1.7+side*s, -along, 1.), along) for s in (-.5, .5)]
+    spots += [(f.settle(at+side*s, side*s, 1.2), -side*s) for s in (-1., 1.)]
+    return book.several(id_, spots, 'work', 'R, goods came on carts. C for the place', 2)
+
+
 def market(book, city):
     f = book.floor
     count = {}
     for goods, at, out in city.stalls:
         n = count[goods] = count.get(goods, 0)+1
-        along = np.array([-out[1], out[0]])
-        deep = plan.STALL[1]
-        sells = (-.45, .5) if n % 2 else (.1,)
-        back = [(f.settle(at-out*(deep+.42)+along*s, -out, .4), out) for s in sells]
-        front = [(f.settle(at+out*(deep+.5)+along*s, out, .4), -out) for s in (-1., -.32, .36, 1.04)]
-        if not (book.several(f'stall-{goods}-{n}', back, 'work', GOODS[goods]) and
-                book.several(f'buy-{goods}-{n}', front, 'rest', 'R, people who buy or look. C for the place', 3)):
+        if not stall(book, '', goods, n, at, out):
             raise ValueError(f'no room at the stall of {goods} at {at}')
     for i, (at, along) in enumerate(city.carts, 1):
-        side = np.array([-along[1], along[0]])
-        spots = [(f.settle(at-along*1.7+side*s, -along, 1.), along) for s in (-.5, .5)]
-        spots += [(f.settle(at+side*s, side*s, 1.2), -side*s) for s in (-1., 1.)]
-        book.several(f'wagon-{i}', spots, 'work', 'R, goods came on carts. C for the place', 2)
+        wagon(book, f'wagon-{i}', at, along)
     at, half = np.array(plan.field(*plan.PEN[0])), plan.PEN[1]
     book.several('pen', [(f.settle(at+plan.FIELD_V*(half[1]+.5)+plan.FIELD_U*s, plan.FIELD_V, .5), -plan.FIELD_V)
                          for s in (-1.1, -.3, .5, 1.3)], 'work',
@@ -397,15 +439,20 @@ def law(book, city):
         book.put(name, at, way, 'rest', 'E for the kidcote, the prison of the city on Ouse Bridge. C for this room')
 
 
-def edges(book):
-    """Where a street is shut people leave the scene and come into it."""
+def edges(book, doors=()):
+    """Where a street is shut people leave the scene and come into it. Where it
+    is open they go into the houses there, whose doors are given."""
     names = ['ogleforth', 'aldwark', 'petergate', 'colliergate', 'kings-court', 'patrick-pool', 'swinegate',
              'silver-street', 'feasegate', 'davygate', 'finkle-street']
     for name, (mid, d, _) in zip(names, plan.CLOSED):
         mid, d = np.array(mid, float), np.array(d, float)/np.hypot(*d)
         n = np.array([-d[1], d[0]])
         spots = [(mid+n*s*r+d*t, -n*s) for s in (-1., 1.) for r in (1.3, 2.4) for t in (0., .8, -.8)]
-        if not book.several(f'to-{name}', spots, 'away', 'C, here the scene ends. The street goes on'):
+        if len(doors):
+            near = sorted(doors, key=lambda it: np.hypot(*(it[0]-mid)))[:8]
+            spots = [(at+out*r, -out) for at, out in near for r in (.42, .55)]
+        why = 'C, they go into the houses there' if len(doors) else 'C, here the scene ends. The street goes on'
+        if not book.several(f'to-{name}', spots, 'away', why):
             print('nobody can come from', name)
     # The road out to Heworth is open. Its people go no farther than the last houses.
     side, away = np.array([[1., -1.], [1., 1.]])*np.sqrt(.5)
@@ -421,7 +468,7 @@ def check(book, seats=()):
         if tight <= 0.:
             bad.append(f"the lane {row['name']} runs into something ({tight:.2f} m)")
     # The shops are closed boxes to this map, so shops.py has looked after the places of those who sell.
-    rows = [(p['id'], q) for p in book.places if not p['id'].startswith('sells-') for q in spots_of(p)]
+    rows = [(p['id'], q) for p in book.places if 'sells' not in p for q in spots_of(p)]
     rows += [(h['id'], np.array(q)) for h in book.houses for k in ('bed', 'yard') for q, _ in h[k]]
     # Nobody walks into the cell or out of it, nor to its bench from the street.
     cell = lambda id_: id_.startswith(('cell', 'kidcote')) and id_ != 'cell-door'
@@ -448,16 +495,22 @@ def check(book, seats=()):
     return bad
 
 
-def write(city):
-    """Write the file, and give back where somebody sells in a house."""
+def write(city, wards=None):
+    """Write the file, and give back where somebody sells in a house. wards makes
+    the book of the other quarters."""
     book = Book(Floor(city.boxes))
     lanes(book)
     market(book, city)
     streets(book, city)
     inns(book, city)
     law(book, city)
-    edges(book)
+    edges(book, getattr(city, 'further', ()))
     bad = check(book, city.seats)
+    if wards is not None:
+        more = wards()
+        bad += check(more)
+        for key in ('lanes', 'houses', 'places'):
+            getattr(book, key).extend(getattr(more, key))
     if bad:
         raise ValueError('\n'.join(bad))
     text = ['{', '  "about": '+json.dumps(ABOUT)+',']

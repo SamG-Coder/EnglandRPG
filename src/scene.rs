@@ -238,7 +238,9 @@ impl Capacity {
         ensure!(
             self.vertices <= crate::site::VERTEX_BUDGET
                 && self.indices <= 3 * crate::site::TRIANGLE_BUDGET,
-            "site exceeds native geometry budget"
+            "site exceeds native geometry budget: {} vertices, {} triangles",
+            self.vertices,
+            self.indices / 3
         );
         for words in tree.records {
             self.map_words = next_map(self.map_words) + words;
@@ -458,6 +460,9 @@ impl Scene {
         );
         let path = path.with_extension("bin");
         let materials = path.with_extension("maps");
+        if let Some(site) = &mut desc.site {
+            site.level(&path)?;
+        }
         let words = (desc.maps.then(|| map_words(&materials))).transpose()?;
         let mut capacity = Capacity::planned(&desc, &path, words.unwrap_or(0))?;
         let Stable { added, beasts } = stable;

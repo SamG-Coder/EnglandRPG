@@ -4,7 +4,7 @@
 //! or he takes him along to the kidcote (`cell`). Whoever goes on fighting
 //! before his eyes, or does not come with him, is taken by force (`hunt`).
 use super::*;
-use crate::parish::{Act, Errand, HURRY, Place, is_officer};
+use crate::parish::{Act, Errand, HURRY, Place, is_officer, local};
 use hunt::CLOSES;
 use minds::{ARRIVED, GOES, LOOKS, NEXT, RUNS, STANDS, Sights, TALKS, at, go, up};
 
@@ -201,7 +201,7 @@ impl Law {
             // to go.
             let shut = ["sells-", "cell-", "inn-"]
                 .iter()
-                .any(|it| person.place.starts_with(it));
+                .any(|it| local(&person.place).starts_with(it));
             let busy = fights(now, who) || errands.contains_key(who) || is_officer(who);
             if shut || busy || !able(now, who) || self.town.flees.contains_key(who) {
                 continue;

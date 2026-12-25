@@ -559,27 +559,7 @@
    "basis": "C, after the trade"
   },
   {
-   "who": "york-alan-sandal",
-   "coins": 480,
-   "has": [
-    {
-     "kind": "laced-boots",
-     "count": 2
-    }
-   ],
-   "comes": [
-    {
-     "kind": "laced-boots",
-     "on": "wednesday",
-     "up_to": 2,
-     "costs": 252,
-     "basis": "C"
-    }
-   ],
-   "basis": "C, after the trade"
-  },
-  {
-   "who": "york-hugh-hessle",
+   "who": "york-peter-sutton",
    "coins": 480,
    "has": [
     {
@@ -610,47 +590,108 @@
    "basis": "C, after the trade"
   },
   {
-   "who": "york-roger-newsham",
-   "coins": 384,
+   "who": "york-alan-sandal",
+   "coins": 120,
    "has": [
     {
-     "kind": "castile",
-     "count": 1,
-     "worn": 0.1
-    },
-    {
-     "kind": "scabbard",
-     "count": 1
-    },
-    {
-     "kind": "whetstone",
-     "count": 2
+     "kind": "leather-girdle",
+     "count": 4
     }
    ],
    "comes": [
     {
-     "kind": "scabbard",
-     "on": "monday",
-     "up_to": 1,
-     "costs": 12,
-     "basis": "C"
-    },
-    {
-     "kind": "whetstone",
-     "on": "monday",
-     "up_to": 2,
-     "costs": 6,
+     "kind": "leather-girdle",
+     "on": "wednesday",
+     "up_to": 4,
+     "costs": 24,
      "basis": "C"
     }
    ],
-   "buys": [
-    "sword",
-    "scabbard",
-    "tool"
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-hugh-hessle",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "loaf",
+     "count": 14
+    }
    ],
-   "repairs": [
-    "sword",
-    "tool"
+   "comes": [
+    {
+     "kind": "loaf",
+     "on": "monday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "tuesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "wednesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "thursday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "friday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "saturday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-roger-newsham",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "linen-shirt",
+     "count": 2
+    },
+    {
+     "kind": "braies",
+     "count": 3
+    }
+   ],
+   "comes": [
+    {
+     "kind": "linen-shirt",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 72,
+     "basis": "C"
+    },
+    {
+     "kind": "braies",
+     "on": "monday",
+     "up_to": 3,
+     "costs": 36,
+     "basis": "C"
+    }
    ],
    "basis": "C, after the trade"
   },
@@ -710,230 +751,38 @@
    "basis": "C, after the trade"
   },
   {
-   "who": "york-john-kirkby",
-   "coins": 384,
-   "has": [
-    {
-     "kind": "durham",
-     "count": 1,
-     "worn": 0.2
-    },
-    {
-     "kind": "scabbard",
-     "count": 2
-    },
-    {
-     "kind": "whetstone",
-     "count": 1
-    }
-   ],
-   "comes": [
-    {
-     "kind": "scabbard",
-     "on": "monday",
-     "up_to": 2,
-     "costs": 24,
-     "basis": "C"
-    },
-    {
-     "kind": "whetstone",
-     "on": "monday",
-     "up_to": 1,
-     "costs": 3,
-     "basis": "C"
-    }
-   ],
-   "buys": [
-    "sword",
-    "scabbard",
-    "tool"
-   ],
-   "repairs": [
-    "sword",
-    "tool"
-   ],
-   "basis": "C, after the trade"
-  },
-  {
    "who": "york-john-holtby",
-   "coins": 96,
-   "has": [
-    {
-     "kind": "torch",
-     "count": 4
-    },
-    {
-     "kind": "lantern",
-     "count": 1
-    }
-   ],
-   "comes": [
-    {
-     "kind": "torch",
-     "on": "monday",
-     "up_to": 4,
-     "costs": 8,
-     "basis": "C"
-    },
-    {
-     "kind": "lantern",
-     "on": "monday",
-     "up_to": 1,
-     "costs": 9,
-     "basis": "C"
-    }
-   ],
-   "basis": "C, after the trade"
-  },
-  {
-   "who": "york-richard-whixley",
-   "coins": 96,
-   "has": [
-    {
-     "kind": "torch",
-     "count": 6
-    }
-   ],
-   "comes": [
-    {
-     "kind": "torch",
-     "on": "monday",
-     "up_to": 6,
-     "costs": 12,
-     "basis": "C"
-    }
-   ],
-   "basis": "C, after the trade"
-  },
-  {
-   "who": "york-philip-lofthouse",
-   "coins": 480,
-   "has": [
-    {
-     "kind": "linen-shirt",
-     "count": 2
-    },
-    {
-     "kind": "braies",
-     "count": 3
-    }
-   ],
-   "comes": [
-    {
-     "kind": "linen-shirt",
-     "on": "monday",
-     "up_to": 2,
-     "costs": 72,
-     "basis": "C"
-    },
-    {
-     "kind": "braies",
-     "on": "monday",
-     "up_to": 3,
-     "costs": 36,
-     "basis": "C"
-    }
-   ],
-   "basis": "C, after the trade"
-  },
-  {
-   "who": "york-richard-sutton",
-   "coins": 384,
-   "has": [
-    {
-     "kind": "castile",
-     "count": 1,
-     "worn": 0.1
-    },
-    {
-     "kind": "scabbard",
-     "count": 1
-    },
-    {
-     "kind": "whetstone",
-     "count": 2
-    }
-   ],
-   "comes": [
-    {
-     "kind": "scabbard",
-     "on": "monday",
-     "up_to": 1,
-     "costs": 12,
-     "basis": "C"
-    },
-    {
-     "kind": "whetstone",
-     "on": "monday",
-     "up_to": 2,
-     "costs": 6,
-     "basis": "C"
-    }
-   ],
-   "buys": [
-    "sword",
-    "scabbard",
-    "tool"
-   ],
-   "repairs": [
-    "sword",
-    "tool"
-   ],
-   "basis": "C, after the trade"
-  },
-  {
-   "who": "york-adam-lockton",
    "coins": 120,
    "has": [
     {
      "kind": "leather-girdle",
-     "count": 4
+     "count": 3
+    },
+    {
+     "kind": "scabbard",
+     "count": 1
     }
    ],
    "comes": [
     {
      "kind": "leather-girdle",
      "on": "wednesday",
-     "up_to": 4,
-     "costs": 24,
-     "basis": "C"
-    }
-   ],
-   "basis": "C, after the trade"
-  },
-  {
-   "who": "york-william-clerk",
-   "coins": 480,
-   "has": [
-    {
-     "kind": "linen-shirt",
-     "count": 2
-    },
-    {
-     "kind": "braies",
-     "count": 3
-    }
-   ],
-   "comes": [
-    {
-     "kind": "linen-shirt",
-     "on": "monday",
-     "up_to": 2,
-     "costs": 72,
-     "basis": "C"
-    },
-    {
-     "kind": "braies",
-     "on": "monday",
      "up_to": 3,
-     "costs": 36,
+     "costs": 18,
+     "basis": "C"
+    },
+    {
+     "kind": "scabbard",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 12,
      "basis": "C"
     }
    ],
    "basis": "C, after the trade"
   },
   {
-   "who": "york-nicholas-milner",
+   "who": "york-thomas-strensall",
    "coins": 96,
    "has": [
     {
@@ -988,131 +837,7 @@
    "basis": "C, after the trade"
   },
   {
-   "who": "york-geoffrey-selby",
-   "coins": 96,
-   "has": [
-    {
-     "kind": "torch",
-     "count": 4
-    },
-    {
-     "kind": "lantern",
-     "count": 1
-    }
-   ],
-   "comes": [
-    {
-     "kind": "torch",
-     "on": "monday",
-     "up_to": 4,
-     "costs": 8,
-     "basis": "C"
-    },
-    {
-     "kind": "lantern",
-     "on": "monday",
-     "up_to": 1,
-     "costs": 9,
-     "basis": "C"
-    }
-   ],
-   "basis": "C, after the trade"
-  },
-  {
-   "who": "york-william-hessle",
-   "coins": 480,
-   "has": [
-    {
-     "kind": "linen-shirt",
-     "count": 2
-    },
-    {
-     "kind": "braies",
-     "count": 3
-    }
-   ],
-   "comes": [
-    {
-     "kind": "linen-shirt",
-     "on": "monday",
-     "up_to": 2,
-     "costs": 72,
-     "basis": "C"
-    },
-    {
-     "kind": "braies",
-     "on": "monday",
-     "up_to": 3,
-     "costs": 36,
-     "basis": "C"
-    }
-   ],
-   "basis": "C, after the trade"
-  },
-  {
-   "who": "york-laurence-thirsk",
-   "coins": 480,
-   "has": [
-    {
-     "kind": "linen-shirt",
-     "count": 2
-    },
-    {
-     "kind": "braies",
-     "count": 3
-    }
-   ],
-   "comes": [
-    {
-     "kind": "linen-shirt",
-     "on": "monday",
-     "up_to": 2,
-     "costs": 72,
-     "basis": "C"
-    },
-    {
-     "kind": "braies",
-     "on": "monday",
-     "up_to": 3,
-     "costs": 36,
-     "basis": "C"
-    }
-   ],
-   "basis": "C, after the trade"
-  },
-  {
-   "who": "york-philip-skelton",
-   "coins": 480,
-   "has": [
-    {
-     "kind": "waxed-boots",
-     "count": 1
-    },
-    {
-     "kind": "laced-boots",
-     "count": 1
-    }
-   ],
-   "comes": [
-    {
-     "kind": "waxed-boots",
-     "on": "wednesday",
-     "up_to": 1,
-     "costs": 126,
-     "basis": "C"
-    },
-    {
-     "kind": "laced-boots",
-     "on": "wednesday",
-     "up_to": 1,
-     "costs": 126,
-     "basis": "C"
-    }
-   ],
-   "basis": "C, after the trade"
-  },
-  {
-   "who": "york-laurence-tollerton",
+   "who": "york-simon-barker",
    "coins": 480,
    "has": [
     {
@@ -1150,83 +875,7 @@
    "basis": "C, after the trade"
   },
   {
-   "who": "york-william-holtby",
-   "coins": 120,
-   "has": [
-    {
-     "kind": "leather-girdle",
-     "count": 3
-    },
-    {
-     "kind": "scabbard",
-     "count": 1
-    }
-   ],
-   "comes": [
-    {
-     "kind": "leather-girdle",
-     "on": "wednesday",
-     "up_to": 3,
-     "costs": 18,
-     "basis": "C"
-    },
-    {
-     "kind": "scabbard",
-     "on": "wednesday",
-     "up_to": 1,
-     "costs": 12,
-     "basis": "C"
-    }
-   ],
-   "basis": "C, after the trade"
-  },
-  {
-   "who": "york-william-easby",
-   "coins": 384,
-   "has": [
-    {
-     "kind": "durham",
-     "count": 1,
-     "worn": 0.2
-    },
-    {
-     "kind": "scabbard",
-     "count": 2
-    },
-    {
-     "kind": "whetstone",
-     "count": 1
-    }
-   ],
-   "comes": [
-    {
-     "kind": "scabbard",
-     "on": "monday",
-     "up_to": 2,
-     "costs": 24,
-     "basis": "C"
-    },
-    {
-     "kind": "whetstone",
-     "on": "monday",
-     "up_to": 1,
-     "costs": 3,
-     "basis": "C"
-    }
-   ],
-   "buys": [
-    "sword",
-    "scabbard",
-    "tool"
-   ],
-   "repairs": [
-    "sword",
-    "tool"
-   ],
-   "basis": "C, after the trade"
-  },
-  {
-   "who": "york-william-oldstead",
+   "who": "york-peter-dalby",
    "coins": 480,
    "has": [
     {
@@ -1246,27 +895,69 @@
    "basis": "C, after the trade"
   },
   {
-   "who": "york-gilbert-garnet",
-   "coins": 120,
+   "who": "york-richard-whixley",
+   "coins": 480,
    "has": [
     {
-     "kind": "leather-girdle",
-     "count": 4
+     "kind": "linen-shirt",
+     "count": 2
+    },
+    {
+     "kind": "braies",
+     "count": 3
     }
    ],
    "comes": [
     {
-     "kind": "leather-girdle",
-     "on": "wednesday",
-     "up_to": 4,
-     "costs": 24,
+     "kind": "linen-shirt",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 72,
+     "basis": "C"
+    },
+    {
+     "kind": "braies",
+     "on": "monday",
+     "up_to": 3,
+     "costs": 36,
      "basis": "C"
     }
    ],
    "basis": "C, after the trade"
   },
   {
-   "who": "york-richard-rudby",
+   "who": "york-philip-lofthouse",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "blue-cote",
+     "count": 1
+    },
+    {
+     "kind": "madder-hood",
+     "count": 1
+    },
+    {
+     "kind": "grey-hood",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "blue-cote",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 108,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "clothes"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-william-clerk",
    "coins": 384,
    "has": [
     {
@@ -1311,89 +1002,69 @@
    "basis": "C, after the trade"
   },
   {
-   "who": "york-agnes-rudby",
+   "who": "york-nicholas-milner",
    "coins": 480,
    "has": [
     {
-     "kind": "blue-cote",
-     "count": 1
+     "kind": "linen-shirt",
+     "count": 2
     },
     {
-     "kind": "madder-hood",
-     "count": 1
-    },
-    {
-     "kind": "grey-hood",
-     "count": 1
+     "kind": "braies",
+     "count": 3
     }
    ],
    "comes": [
     {
-     "kind": "blue-cote",
-     "on": "wednesday",
-     "up_to": 1,
-     "costs": 108,
+     "kind": "linen-shirt",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 72,
+     "basis": "C"
+    },
+    {
+     "kind": "braies",
+     "on": "monday",
+     "up_to": 3,
+     "costs": 36,
      "basis": "C"
     }
-   ],
-   "buys": [
-    "clothes"
    ],
    "basis": "C, after the trade"
   },
   {
-   "who": "york-christiana-lofthouse",
+   "who": "york-geoffrey-selby",
    "coins": 96,
    "has": [
     {
      "kind": "torch",
-     "count": 6
+     "count": 4
+    },
+    {
+     "kind": "lantern",
+     "count": 1
     }
    ],
    "comes": [
     {
      "kind": "torch",
      "on": "monday",
-     "up_to": 6,
-     "costs": 12,
-     "basis": "C"
-    }
-   ],
-   "basis": "C, after the trade"
-  },
-  {
-   "who": "york-simon-rudby",
-   "coins": 120,
-   "has": [
-    {
-     "kind": "leather-girdle",
-     "count": 3
-    },
-    {
-     "kind": "scabbard",
-     "count": 1
-    }
-   ],
-   "comes": [
-    {
-     "kind": "leather-girdle",
-     "on": "wednesday",
-     "up_to": 3,
-     "costs": 18,
+     "up_to": 4,
+     "costs": 8,
      "basis": "C"
     },
     {
-     "kind": "scabbard",
-     "on": "wednesday",
+     "kind": "lantern",
+     "on": "monday",
      "up_to": 1,
-     "costs": 12,
+     "costs": 9,
      "basis": "C"
     }
    ],
    "basis": "C, after the trade"
   },
   {
-   "who": "york-laurence-wake",
+   "who": "york-william-hessle",
    "coins": 480,
    "has": [
     {
@@ -1431,7 +1102,325 @@
    "basis": "C, after the trade"
   },
   {
-   "who": "york-gilbert-warter",
+   "who": "york-laurence-thirsk",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "torch",
+     "count": 6
+    }
+   ],
+   "comes": [
+    {
+     "kind": "torch",
+     "on": "monday",
+     "up_to": 6,
+     "costs": 12,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-philip-skelton",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "loaf",
+     "count": 14
+    }
+   ],
+   "comes": [
+    {
+     "kind": "loaf",
+     "on": "monday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "tuesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "wednesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "thursday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "friday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "saturday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-laurence-tollerton",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "waxed-boots",
+     "count": 1
+    },
+    {
+     "kind": "laced-boots",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "waxed-boots",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 126,
+     "basis": "C"
+    },
+    {
+     "kind": "laced-boots",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 126,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-william-holtby",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "laced-boots",
+     "count": 2
+    }
+   ],
+   "comes": [
+    {
+     "kind": "laced-boots",
+     "on": "wednesday",
+     "up_to": 2,
+     "costs": 252,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-william-oldstead",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "torch",
+     "count": 4
+    },
+    {
+     "kind": "lantern",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "torch",
+     "on": "monday",
+     "up_to": 4,
+     "costs": 8,
+     "basis": "C"
+    },
+    {
+     "kind": "lantern",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 9,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-philip-thirsk",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "waxed-boots",
+     "count": 1
+    },
+    {
+     "kind": "laced-boots",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "waxed-boots",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 126,
+     "basis": "C"
+    },
+    {
+     "kind": "laced-boots",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 126,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-richard-rudby",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "loaf",
+     "count": 14
+    }
+   ],
+   "comes": [
+    {
+     "kind": "loaf",
+     "on": "monday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "tuesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "wednesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "thursday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "friday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "saturday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-henry-yafforth",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "loaf",
+     "count": 14
+    }
+   ],
+   "comes": [
+    {
+     "kind": "loaf",
+     "on": "monday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "tuesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "wednesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "thursday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "friday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "saturday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-agnes-rudby",
+   "coins": 120,
+   "has": [
+    {
+     "kind": "leather-girdle",
+     "count": 4
+    }
+   ],
+   "comes": [
+    {
+     "kind": "leather-girdle",
+     "on": "wednesday",
+     "up_to": 4,
+     "costs": 24,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-christiana-lofthouse",
    "coins": 480,
    "has": [
     {
@@ -1469,38 +1458,27 @@
    "basis": "C, after the trade"
   },
   {
-   "who": "york-geoffrey-osgodby",
+   "who": "york-laurence-marsh",
    "coins": 480,
    "has": [
     {
-     "kind": "waxed-boots",
-     "count": 1
-    },
-    {
      "kind": "laced-boots",
-     "count": 1
+     "count": 2
     }
    ],
    "comes": [
     {
-     "kind": "waxed-boots",
-     "on": "wednesday",
-     "up_to": 1,
-     "costs": 126,
-     "basis": "C"
-    },
-    {
      "kind": "laced-boots",
      "on": "wednesday",
-     "up_to": 1,
-     "costs": 126,
+     "up_to": 2,
+     "costs": 252,
      "basis": "C"
     }
    ],
    "basis": "C, after the trade"
   },
   {
-   "who": "york-adam-yafforth",
+   "who": "york-gilbert-warter",
    "coins": 480,
    "has": [
     {
@@ -1531,78 +1509,83 @@
    "basis": "C, after the trade"
   },
   {
-   "who": "york-walter-barker",
-   "coins": 120,
+   "who": "york-geoffrey-osgodby",
+   "coins": 384,
    "has": [
     {
-     "kind": "leather-girdle",
-     "count": 4
-    }
-   ],
-   "comes": [
-    {
-     "kind": "leather-girdle",
-     "on": "wednesday",
-     "up_to": 4,
-     "costs": 24,
-     "basis": "C"
-    }
-   ],
-   "basis": "C, after the trade"
-  },
-  {
-   "who": "york-geoffrey-ingram",
-   "coins": 480,
-   "has": [
-    {
-     "kind": "laced-boots",
-     "count": 2
-    }
-   ],
-   "comes": [
-    {
-     "kind": "laced-boots",
-     "on": "wednesday",
-     "up_to": 2,
-     "costs": 252,
-     "basis": "C"
-    }
-   ],
-   "basis": "C, after the trade"
-  },
-  {
-   "who": "york-matilda-wheldrake",
-   "coins": 96,
-   "has": [
-    {
-     "kind": "torch",
-     "count": 4
+     "kind": "durham",
+     "count": 1,
+     "worn": 0.2
     },
     {
-     "kind": "lantern",
+     "kind": "scabbard",
+     "count": 2
+    },
+    {
+     "kind": "whetstone",
      "count": 1
     }
    ],
    "comes": [
     {
-     "kind": "torch",
+     "kind": "scabbard",
      "on": "monday",
-     "up_to": 4,
-     "costs": 8,
+     "up_to": 2,
+     "costs": 24,
      "basis": "C"
     },
     {
-     "kind": "lantern",
+     "kind": "whetstone",
      "on": "monday",
      "up_to": 1,
-     "costs": 9,
+     "costs": 3,
      "basis": "C"
     }
+   ],
+   "buys": [
+    "sword",
+    "scabbard",
+    "tool"
+   ],
+   "repairs": [
+    "sword",
+    "tool"
    ],
    "basis": "C, after the trade"
   },
   {
-   "who": "york-alan-hessle",
+   "who": "york-adam-yafforth",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "blue-cote",
+     "count": 1
+    },
+    {
+     "kind": "madder-hood",
+     "count": 1
+    },
+    {
+     "kind": "grey-hood",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "blue-cote",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 108,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "clothes"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-alice-yafforth",
    "coins": 120,
    "has": [
     {
@@ -1633,7 +1616,134 @@
    "basis": "C, after the trade"
   },
   {
-   "who": "york-simon-garnet",
+   "who": "york-geoffrey-askham",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "waxed-boots",
+     "count": 1
+    },
+    {
+     "kind": "laced-boots",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "waxed-boots",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 126,
+     "basis": "C"
+    },
+    {
+     "kind": "laced-boots",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 126,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-ralph-rudby",
+   "coins": 384,
+   "has": [
+    {
+     "kind": "castile",
+     "count": 1,
+     "worn": 0.1
+    },
+    {
+     "kind": "scabbard",
+     "count": 1
+    },
+    {
+     "kind": "whetstone",
+     "count": 2
+    }
+   ],
+   "comes": [
+    {
+     "kind": "scabbard",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 12,
+     "basis": "C"
+    },
+    {
+     "kind": "whetstone",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 6,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "sword",
+    "scabbard",
+    "tool"
+   ],
+   "repairs": [
+    "sword",
+    "tool"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-elena-warter",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "linen-shirt",
+     "count": 2
+    },
+    {
+     "kind": "braies",
+     "count": 3
+    }
+   ],
+   "comes": [
+    {
+     "kind": "linen-shirt",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 72,
+     "basis": "C"
+    },
+    {
+     "kind": "braies",
+     "on": "monday",
+     "up_to": 3,
+     "costs": 36,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-christiana-hessle",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "torch",
+     "count": 6
+    }
+   ],
+   "comes": [
+    {
+     "kind": "torch",
+     "on": "monday",
+     "up_to": 6,
+     "costs": 12,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-alice-easby",
    "coins": 96,
    "has": [
     {
@@ -1689,6 +1799,776 @@
   },
   {
    "who": "york-gilbert-sandal",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "grey-cote",
+     "count": 1
+    },
+    {
+     "kind": "grey-wool-hose",
+     "count": 2
+    },
+    {
+     "kind": "blue-hood",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "grey-cote",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 108,
+     "basis": "C"
+    },
+    {
+     "kind": "grey-wool-hose",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 48,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "clothes"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-elena-stillington",
+   "coins": 120,
+   "has": [
+    {
+     "kind": "leather-girdle",
+     "count": 4
+    }
+   ],
+   "comes": [
+    {
+     "kind": "leather-girdle",
+     "on": "wednesday",
+     "up_to": 4,
+     "costs": 24,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-nicholas-kellet",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "russet-cote",
+     "count": 1
+    },
+    {
+     "kind": "russet-hood",
+     "count": 2
+    },
+    {
+     "kind": "wool-hose",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "russet-cote",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 108,
+     "basis": "C"
+    },
+    {
+     "kind": "wool-hose",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 24,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "clothes"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-laurence-fenton",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "laced-boots",
+     "count": 2
+    }
+   ],
+   "comes": [
+    {
+     "kind": "laced-boots",
+     "on": "wednesday",
+     "up_to": 2,
+     "costs": 252,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-adam-holtby",
+   "coins": 384,
+   "has": [
+    {
+     "kind": "durham",
+     "count": 1,
+     "worn": 0.2
+    },
+    {
+     "kind": "scabbard",
+     "count": 2
+    },
+    {
+     "kind": "whetstone",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "scabbard",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 24,
+     "basis": "C"
+    },
+    {
+     "kind": "whetstone",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 3,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "sword",
+    "scabbard",
+    "tool"
+   ],
+   "repairs": [
+    "sword",
+    "tool"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-henry-osgodby",
+   "coins": 120,
+   "has": [
+    {
+     "kind": "leather-girdle",
+     "count": 3
+    },
+    {
+     "kind": "scabbard",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "leather-girdle",
+     "on": "wednesday",
+     "up_to": 3,
+     "costs": 18,
+     "basis": "C"
+    },
+    {
+     "kind": "scabbard",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 12,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-walter-sutton",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "linen-shirt",
+     "count": 2
+    },
+    {
+     "kind": "braies",
+     "count": 3
+    }
+   ],
+   "comes": [
+    {
+     "kind": "linen-shirt",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 72,
+     "basis": "C"
+    },
+    {
+     "kind": "braies",
+     "on": "monday",
+     "up_to": 3,
+     "costs": 36,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-geoffrey-milner",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "torch",
+     "count": 4
+    },
+    {
+     "kind": "lantern",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "torch",
+     "on": "monday",
+     "up_to": 4,
+     "costs": 8,
+     "basis": "C"
+    },
+    {
+     "kind": "lantern",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 9,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-henry-askham",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "blue-cote",
+     "count": 1
+    },
+    {
+     "kind": "madder-hood",
+     "count": 1
+    },
+    {
+     "kind": "grey-hood",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "blue-cote",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 108,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "clothes"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-john-dalby",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "torch",
+     "count": 6
+    }
+   ],
+   "comes": [
+    {
+     "kind": "torch",
+     "on": "monday",
+     "up_to": 6,
+     "costs": 12,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-john-catton",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "grey-cote",
+     "count": 1
+    },
+    {
+     "kind": "grey-wool-hose",
+     "count": 2
+    },
+    {
+     "kind": "blue-hood",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "grey-cote",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 108,
+     "basis": "C"
+    },
+    {
+     "kind": "grey-wool-hose",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 48,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "clothes"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-nicholas-osgodby",
+   "coins": 384,
+   "has": [
+    {
+     "kind": "castile",
+     "count": 1,
+     "worn": 0.1
+    },
+    {
+     "kind": "scabbard",
+     "count": 1
+    },
+    {
+     "kind": "whetstone",
+     "count": 2
+    }
+   ],
+   "comes": [
+    {
+     "kind": "scabbard",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 12,
+     "basis": "C"
+    },
+    {
+     "kind": "whetstone",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 6,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "sword",
+    "scabbard",
+    "tool"
+   ],
+   "repairs": [
+    "sword",
+    "tool"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-robert-holtby",
+   "coins": 384,
+   "has": [
+    {
+     "kind": "durham",
+     "count": 1,
+     "worn": 0.2
+    },
+    {
+     "kind": "scabbard",
+     "count": 2
+    },
+    {
+     "kind": "whetstone",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "scabbard",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 24,
+     "basis": "C"
+    },
+    {
+     "kind": "whetstone",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 3,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "sword",
+    "scabbard",
+    "tool"
+   ],
+   "repairs": [
+    "sword",
+    "tool"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-walter-hessle",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "waxed-boots",
+     "count": 1
+    },
+    {
+     "kind": "laced-boots",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "waxed-boots",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 126,
+     "basis": "C"
+    },
+    {
+     "kind": "laced-boots",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 126,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-hugh-osgodby",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "linen-shirt",
+     "count": 2
+    },
+    {
+     "kind": "braies",
+     "count": 3
+    }
+   ],
+   "comes": [
+    {
+     "kind": "linen-shirt",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 72,
+     "basis": "C"
+    },
+    {
+     "kind": "braies",
+     "on": "monday",
+     "up_to": 3,
+     "costs": 36,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-alice-rudby",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "russet-cote",
+     "count": 1
+    },
+    {
+     "kind": "russet-hood",
+     "count": 2
+    },
+    {
+     "kind": "wool-hose",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "russet-cote",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 108,
+     "basis": "C"
+    },
+    {
+     "kind": "wool-hose",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 24,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "clothes"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-nicholas-warter",
+   "coins": 384,
+   "has": [
+    {
+     "kind": "castile",
+     "count": 1,
+     "worn": 0.1
+    },
+    {
+     "kind": "scabbard",
+     "count": 1
+    },
+    {
+     "kind": "whetstone",
+     "count": 2
+    }
+   ],
+   "comes": [
+    {
+     "kind": "scabbard",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 12,
+     "basis": "C"
+    },
+    {
+     "kind": "whetstone",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 6,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "sword",
+    "scabbard",
+    "tool"
+   ],
+   "repairs": [
+    "sword",
+    "tool"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-ralph-selby",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "torch",
+     "count": 4
+    },
+    {
+     "kind": "lantern",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "torch",
+     "on": "monday",
+     "up_to": 4,
+     "costs": 8,
+     "basis": "C"
+    },
+    {
+     "kind": "lantern",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 9,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-philip-drax",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "laced-boots",
+     "count": 2
+    }
+   ],
+   "comes": [
+    {
+     "kind": "laced-boots",
+     "on": "wednesday",
+     "up_to": 2,
+     "costs": 252,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-stephen-hessle",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "waxed-boots",
+     "count": 1
+    },
+    {
+     "kind": "laced-boots",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "waxed-boots",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 126,
+     "basis": "C"
+    },
+    {
+     "kind": "laced-boots",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 126,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-elena-tollerton",
+   "coins": 384,
+   "has": [
+    {
+     "kind": "durham",
+     "count": 1,
+     "worn": 0.2
+    },
+    {
+     "kind": "scabbard",
+     "count": 2
+    },
+    {
+     "kind": "whetstone",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "scabbard",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 24,
+     "basis": "C"
+    },
+    {
+     "kind": "whetstone",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 3,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "sword",
+    "scabbard",
+    "tool"
+   ],
+   "repairs": [
+    "sword",
+    "tool"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-gilbert-stillington",
+   "coins": 384,
+   "has": [
+    {
+     "kind": "castile",
+     "count": 1,
+     "worn": 0.1
+    },
+    {
+     "kind": "scabbard",
+     "count": 1
+    },
+    {
+     "kind": "whetstone",
+     "count": 2
+    }
+   ],
+   "comes": [
+    {
+     "kind": "scabbard",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 12,
+     "basis": "C"
+    },
+    {
+     "kind": "whetstone",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 6,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "sword",
+    "scabbard",
+    "tool"
+   ],
+   "repairs": [
+    "sword",
+    "tool"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-nicholas-dalby",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "laced-boots",
+     "count": 2
+    }
+   ],
+   "comes": [
+    {
+     "kind": "laced-boots",
+     "on": "wednesday",
+     "up_to": 2,
+     "costs": 252,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-peter-lofthouse",
    "coins": 96,
    "has": [
     {
@@ -1743,7 +2623,210 @@
    "basis": "C, after the trade"
   },
   {
-   "who": "york-nicholas-kellet",
+   "who": "york-simon-warter",
+   "coins": 384,
+   "has": [
+    {
+     "kind": "durham",
+     "count": 1,
+     "worn": 0.2
+    },
+    {
+     "kind": "scabbard",
+     "count": 2
+    },
+    {
+     "kind": "whetstone",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "scabbard",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 24,
+     "basis": "C"
+    },
+    {
+     "kind": "whetstone",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 3,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "sword",
+    "scabbard",
+    "tool"
+   ],
+   "repairs": [
+    "sword",
+    "tool"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-elena-plater",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "linen-shirt",
+     "count": 2
+    },
+    {
+     "kind": "braies",
+     "count": 3
+    }
+   ],
+   "comes": [
+    {
+     "kind": "linen-shirt",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 72,
+     "basis": "C"
+    },
+    {
+     "kind": "braies",
+     "on": "monday",
+     "up_to": 3,
+     "costs": 36,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-edith-yafforth",
+   "coins": 120,
+   "has": [
+    {
+     "kind": "leather-girdle",
+     "count": 4
+    }
+   ],
+   "comes": [
+    {
+     "kind": "leather-girdle",
+     "on": "wednesday",
+     "up_to": 4,
+     "costs": 24,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-christiana-holtby",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "linen-shirt",
+     "count": 2
+    },
+    {
+     "kind": "braies",
+     "count": 3
+    }
+   ],
+   "comes": [
+    {
+     "kind": "linen-shirt",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 72,
+     "basis": "C"
+    },
+    {
+     "kind": "braies",
+     "on": "monday",
+     "up_to": 3,
+     "costs": 36,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-adam-newsham",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "linen-shirt",
+     "count": 2
+    },
+    {
+     "kind": "braies",
+     "count": 3
+    }
+   ],
+   "comes": [
+    {
+     "kind": "linen-shirt",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 72,
+     "basis": "C"
+    },
+    {
+     "kind": "braies",
+     "on": "monday",
+     "up_to": 3,
+     "costs": 36,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-lucy-wheldrake",
+   "coins": 384,
+   "has": [
+    {
+     "kind": "castile",
+     "count": 1,
+     "worn": 0.1
+    },
+    {
+     "kind": "scabbard",
+     "count": 1
+    },
+    {
+     "kind": "whetstone",
+     "count": 2
+    }
+   ],
+   "comes": [
+    {
+     "kind": "scabbard",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 12,
+     "basis": "C"
+    },
+    {
+     "kind": "whetstone",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 6,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "sword",
+    "scabbard",
+    "tool"
+   ],
+   "repairs": [
+    "sword",
+    "tool"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-gilbert-catton",
    "coins": 480,
    "has": [
     {
@@ -1774,7 +2857,300 @@
    "basis": "C, after the trade"
   },
   {
-   "who": "york-lucy-fenton",
+   "who": "york-william-marsh",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "grey-cote",
+     "count": 1
+    },
+    {
+     "kind": "grey-wool-hose",
+     "count": 2
+    },
+    {
+     "kind": "blue-hood",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "grey-cote",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 108,
+     "basis": "C"
+    },
+    {
+     "kind": "grey-wool-hose",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 48,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "clothes"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-robert-wake",
+   "coins": 384,
+   "has": [
+    {
+     "kind": "durham",
+     "count": 1,
+     "worn": 0.2
+    },
+    {
+     "kind": "scabbard",
+     "count": 2
+    },
+    {
+     "kind": "whetstone",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "scabbard",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 24,
+     "basis": "C"
+    },
+    {
+     "kind": "whetstone",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 3,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "sword",
+    "scabbard",
+    "tool"
+   ],
+   "repairs": [
+    "sword",
+    "tool"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-adam-naburn",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "waxed-boots",
+     "count": 1
+    },
+    {
+     "kind": "laced-boots",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "waxed-boots",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 126,
+     "basis": "C"
+    },
+    {
+     "kind": "laced-boots",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 126,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-thomas-hessle",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "loaf",
+     "count": 14
+    }
+   ],
+   "comes": [
+    {
+     "kind": "loaf",
+     "on": "monday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "tuesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "wednesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "thursday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "friday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "saturday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-alan-wykeham",
+   "coins": 120,
+   "has": [
+    {
+     "kind": "leather-girdle",
+     "count": 3
+    },
+    {
+     "kind": "scabbard",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "leather-girdle",
+     "on": "wednesday",
+     "up_to": 3,
+     "costs": 18,
+     "basis": "C"
+    },
+    {
+     "kind": "scabbard",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 12,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-henry-naburn",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "russet-cote",
+     "count": 1
+    },
+    {
+     "kind": "russet-hood",
+     "count": 2
+    },
+    {
+     "kind": "wool-hose",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "russet-cote",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 108,
+     "basis": "C"
+    },
+    {
+     "kind": "wool-hose",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 24,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "clothes"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-richard-kirkby",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "loaf",
+     "count": 14
+    }
+   ],
+   "comes": [
+    {
+     "kind": "loaf",
+     "on": "monday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "tuesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "wednesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "thursday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "friday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "saturday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-john-rudby",
    "coins": 96,
    "has": [
     {
@@ -1794,7 +3170,209 @@
    "basis": "C, after the trade"
   },
   {
-   "who": "york-henry-osgodby",
+   "who": "york-stephen-barker",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "linen-shirt",
+     "count": 2
+    },
+    {
+     "kind": "braies",
+     "count": 3
+    }
+   ],
+   "comes": [
+    {
+     "kind": "linen-shirt",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 72,
+     "basis": "C"
+    },
+    {
+     "kind": "braies",
+     "on": "monday",
+     "up_to": 3,
+     "costs": 36,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-elena-wykeham",
+   "coins": 72,
+   "has": [
+    {
+     "kind": "ale-cup",
+     "count": 16
+    }
+   ],
+   "comes": [
+    {
+     "kind": "ale-cup",
+     "on": "tuesday",
+     "up_to": 16,
+     "costs": 12,
+     "basis": "C"
+    },
+    {
+     "kind": "ale-cup",
+     "on": "friday",
+     "up_to": 16,
+     "costs": 12,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-richard-wistow",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "linen-shirt",
+     "count": 2
+    },
+    {
+     "kind": "braies",
+     "count": 3
+    }
+   ],
+   "comes": [
+    {
+     "kind": "linen-shirt",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 72,
+     "basis": "C"
+    },
+    {
+     "kind": "braies",
+     "on": "monday",
+     "up_to": 3,
+     "costs": 36,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-cecily-thirsk",
+   "coins": 48,
+   "has": [
+    {
+     "kind": "cheese",
+     "count": 6
+    }
+   ],
+   "comes": [
+    {
+     "kind": "cheese",
+     "on": "monday",
+     "up_to": 6,
+     "costs": 9,
+     "basis": "C"
+    },
+    {
+     "kind": "cheese",
+     "on": "thursday",
+     "up_to": 6,
+     "costs": 9,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-roger-holtby",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "loaf",
+     "count": 14
+    }
+   ],
+   "comes": [
+    {
+     "kind": "loaf",
+     "on": "monday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "tuesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "wednesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "thursday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "friday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "saturday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-ralph-wykeham",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "linen-shirt",
+     "count": 2
+    },
+    {
+     "kind": "braies",
+     "count": 3
+    }
+   ],
+   "comes": [
+    {
+     "kind": "linen-shirt",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 72,
+     "basis": "C"
+    },
+    {
+     "kind": "braies",
+     "on": "monday",
+     "up_to": 3,
+     "costs": 36,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-margaret-barker",
    "coins": 120,
    "has": [
     {
@@ -1814,7 +3392,27 @@
    "basis": "C, after the trade"
   },
   {
-   "who": "york-elena-drax",
+   "who": "york-robert-brand",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "laced-boots",
+     "count": 2
+    }
+   ],
+   "comes": [
+    {
+     "kind": "laced-boots",
+     "on": "wednesday",
+     "up_to": 2,
+     "costs": 252,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-peter-clerk",
    "coins": 96,
    "has": [
     {
@@ -1839,6 +3437,704 @@
      "on": "monday",
      "up_to": 1,
      "costs": 9,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-stephen-newsham",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "blue-cote",
+     "count": 1
+    },
+    {
+     "kind": "madder-hood",
+     "count": 1
+    },
+    {
+     "kind": "grey-hood",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "blue-cote",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 108,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "clothes"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-ralph-tanner",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "waxed-boots",
+     "count": 1
+    },
+    {
+     "kind": "laced-boots",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "waxed-boots",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 126,
+     "basis": "C"
+    },
+    {
+     "kind": "laced-boots",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 126,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-adam-bilton",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "grey-cote",
+     "count": 1
+    },
+    {
+     "kind": "grey-wool-hose",
+     "count": 2
+    },
+    {
+     "kind": "blue-hood",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "grey-cote",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 108,
+     "basis": "C"
+    },
+    {
+     "kind": "grey-wool-hose",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 48,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "clothes"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-nicholas-tollerton",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "russet-cote",
+     "count": 1
+    },
+    {
+     "kind": "russet-hood",
+     "count": 2
+    },
+    {
+     "kind": "wool-hose",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "russet-cote",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 108,
+     "basis": "C"
+    },
+    {
+     "kind": "wool-hose",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 24,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "clothes"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-ralph-oldstead",
+   "coins": 384,
+   "has": [
+    {
+     "kind": "castile",
+     "count": 1,
+     "worn": 0.1
+    },
+    {
+     "kind": "scabbard",
+     "count": 1
+    },
+    {
+     "kind": "whetstone",
+     "count": 2
+    }
+   ],
+   "comes": [
+    {
+     "kind": "scabbard",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 12,
+     "basis": "C"
+    },
+    {
+     "kind": "whetstone",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 6,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "sword",
+    "scabbard",
+    "tool"
+   ],
+   "repairs": [
+    "sword",
+    "tool"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-walter-kellet",
+   "coins": 120,
+   "has": [
+    {
+     "kind": "leather-girdle",
+     "count": 3
+    },
+    {
+     "kind": "scabbard",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "leather-girdle",
+     "on": "wednesday",
+     "up_to": 3,
+     "costs": 18,
+     "basis": "C"
+    },
+    {
+     "kind": "scabbard",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 12,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-joan-sandal",
+   "coins": 384,
+   "has": [
+    {
+     "kind": "durham",
+     "count": 1,
+     "worn": 0.2
+    },
+    {
+     "kind": "scabbard",
+     "count": 2
+    },
+    {
+     "kind": "whetstone",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "scabbard",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 24,
+     "basis": "C"
+    },
+    {
+     "kind": "whetstone",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 3,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "sword",
+    "scabbard",
+    "tool"
+   ],
+   "repairs": [
+    "sword",
+    "tool"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-nicholas-pudsey",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "blue-cote",
+     "count": 1
+    },
+    {
+     "kind": "madder-hood",
+     "count": 1
+    },
+    {
+     "kind": "grey-hood",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "blue-cote",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 108,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "clothes"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-laurence-stillington",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "linen-shirt",
+     "count": 2
+    },
+    {
+     "kind": "braies",
+     "count": 3
+    }
+   ],
+   "comes": [
+    {
+     "kind": "linen-shirt",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 72,
+     "basis": "C"
+    },
+    {
+     "kind": "braies",
+     "on": "monday",
+     "up_to": 3,
+     "costs": 36,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-emma-thirsk",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "laced-boots",
+     "count": 2
+    }
+   ],
+   "comes": [
+    {
+     "kind": "laced-boots",
+     "on": "wednesday",
+     "up_to": 2,
+     "costs": 252,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-gilbert-cundall",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "loaf",
+     "count": 14
+    }
+   ],
+   "comes": [
+    {
+     "kind": "loaf",
+     "on": "monday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "tuesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "wednesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "thursday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "friday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "saturday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-ralph-naburn",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "grey-cote",
+     "count": 1
+    },
+    {
+     "kind": "grey-wool-hose",
+     "count": 2
+    },
+    {
+     "kind": "blue-hood",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "grey-cote",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 108,
+     "basis": "C"
+    },
+    {
+     "kind": "grey-wool-hose",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 48,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "clothes"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-simon-catton",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "torch",
+     "count": 6
+    }
+   ],
+   "comes": [
+    {
+     "kind": "torch",
+     "on": "monday",
+     "up_to": 6,
+     "costs": 12,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-simon-oldstead",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "linen-shirt",
+     "count": 2
+    },
+    {
+     "kind": "braies",
+     "count": 3
+    }
+   ],
+   "comes": [
+    {
+     "kind": "linen-shirt",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 72,
+     "basis": "C"
+    },
+    {
+     "kind": "braies",
+     "on": "monday",
+     "up_to": 3,
+     "costs": 36,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-adam-brand",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "waxed-boots",
+     "count": 1
+    },
+    {
+     "kind": "laced-boots",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "waxed-boots",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 126,
+     "basis": "C"
+    },
+    {
+     "kind": "laced-boots",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 126,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-gilbert-wistow",
+   "coins": 480,
+   "has": [
+    {
+     "kind": "linen-shirt",
+     "count": 2
+    },
+    {
+     "kind": "braies",
+     "count": 3
+    }
+   ],
+   "comes": [
+    {
+     "kind": "linen-shirt",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 72,
+     "basis": "C"
+    },
+    {
+     "kind": "braies",
+     "on": "monday",
+     "up_to": 3,
+     "costs": 36,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-henry-thirsk",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "torch",
+     "count": 4
+    },
+    {
+     "kind": "lantern",
+     "count": 1
+    }
+   ],
+   "comes": [
+    {
+     "kind": "torch",
+     "on": "monday",
+     "up_to": 4,
+     "costs": 8,
+     "basis": "C"
+    },
+    {
+     "kind": "lantern",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 9,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-robert-fenton",
+   "coins": 384,
+   "has": [
+    {
+     "kind": "castile",
+     "count": 1,
+     "worn": 0.1
+    },
+    {
+     "kind": "scabbard",
+     "count": 1
+    },
+    {
+     "kind": "whetstone",
+     "count": 2
+    }
+   ],
+   "comes": [
+    {
+     "kind": "scabbard",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 12,
+     "basis": "C"
+    },
+    {
+     "kind": "whetstone",
+     "on": "monday",
+     "up_to": 2,
+     "costs": 6,
+     "basis": "C"
+    }
+   ],
+   "buys": [
+    "sword",
+    "scabbard",
+    "tool"
+   ],
+   "repairs": [
+    "sword",
+    "tool"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-simon-drax",
+   "coins": 120,
+   "has": [
+    {
+     "kind": "leather-girdle",
+     "count": 4
+    }
+   ],
+   "comes": [
+    {
+     "kind": "leather-girdle",
+     "on": "wednesday",
+     "up_to": 4,
+     "costs": 24,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-henry-tanner",
+   "coins": 96,
+   "has": [
+    {
+     "kind": "loaf",
+     "count": 14
+    }
+   ],
+   "comes": [
+    {
+     "kind": "loaf",
+     "on": "monday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "tuesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "wednesday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "thursday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "friday",
+     "up_to": 14,
+     "costs": 11,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "saturday",
+     "up_to": 14,
+     "costs": 11,
      "basis": "C"
     }
    ],

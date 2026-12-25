@@ -22,7 +22,7 @@ pub const MAX_INTERIORS: usize = 128;
 
 // Limit each buffer independently. The vertex buffer must stay within
 // a signed 2 GiB storage range, even with all planted meshes loaded.
-pub const VERTEX_BUDGET: usize = 25_500_000;
+pub const VERTEX_BUDGET: usize = 26_000_000;
 pub const TRIANGLE_BUDGET: usize = 40_000_000;
 const _: () = assert!(VERTEX_BUDGET * size_of::<crate::scene::Vertex>() <= i32::MAX as usize);
 const _: () = assert!(TRIANGLE_BUDGET * 3 * size_of::<u32>() <= i32::MAX as usize);
@@ -30,6 +30,10 @@ const _: () = assert!(TRIANGLE_BUDGET * 3 * size_of::<u32>() <= i32::MAX as usiz
 // from the full-detail geometry and texture budgets.
 const PLANT_LIMIT: usize = 131_072;
 const INSTANCE_LIMIT: usize = 524_288;
+/// Points of the height field along one side, and solid boxes. A whole city
+/// with a point every quarter of a metre has room in them.
+const SIDE: usize = 8192;
+const BARRIERS: usize = 65_536;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -40,6 +44,8 @@ pub struct Site {
     pub lower: [f32; 2],
     pub pitch: f32,
     pub shape: [usize; 2],
+    /// Row upon row. A large site has them in a file beside it, see `level`.
+    #[serde(default)]
     pub height_mm: Vec<i32>,
     pub barriers: Vec<[f32; 4]>,
     #[serde(default)]
@@ -363,8 +369,8 @@ impl Site {
             "invalid interior exposure volume"
         );
         ensure!(
-            (2..=4096).contains(&w)
-                && (2..=4096).contains(&h)
+            (2..=SIDE).contains(&w)
+                && (2..=SIDE).contains(&h)
                 && self.height_mm.len() == w * h
                 && self.height_mm.iter().all(|n| n.unsigned_abs() < 500_000)
                 && (0.025..=2.0).contains(&self.pitch)
@@ -377,7 +383,7 @@ impl Site {
             "excessive TreeGen plant count"
         );
         ensure!(
-            self.barriers.len() <= 16384
+            self.barriers.len() <= BARRIERS
                 && self
                     .barriers
                     .iter()
@@ -387,6 +393,24 @@ impl Site {
         for p in &self.plants {
             p.validate()?;
         }
+        Ok(())
+    }
+
+    /// Reads the heights of a site that keeps them in a file of its own, two
+    /// bytes to each.
+    pub fn level(&mut self, mesh: &Path) -> Result<()> {
+        if !self.height_mm.is_empty() {
+            return Ok(());
+        }
+        let path = mesh.with_extension("heights");
+        let bytes = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
+        let [w, h] = self.shape;
+        ensure!(
+            w <= SIDE && h <= SIDE && bytes.len() == 2 * w * h,
+            "the heights do not fit the site"
+        );
+        let high = |b: &[u8]| i32::from(i16::from_le_bytes([b[0], b[1]]));
+        self.height_mm = bytes.chunks_exact(2).map(high).collect();
         Ok(())
     }
 
@@ -604,7 +628,17 @@ mod tests {
         assert!(s.validate().is_ok());
         s.height_mm.pop();
         assert!(s.validate().is_err());
-        s.height_mm.push(1);
+        // Two bytes to each height, in a file beside the site.
+        let mesh = std::env::temp_dir().join(format!("heights-{}.bin", std::process::id()));
+        let kept = mesh.with_extension("heights");
+        s.height_mm.clear();
+        assert!(s.level(&mesh).is_err());
+        std::fs::write(&kept, [0, 0, 1, 0, 255, 255, 0, 1, 0, 255]).unwrap();
+        assert!(s.level(&mesh).is_err());
+        std::fs::write(&kept, [0, 0, 1, 0, 255, 255, 0, 1, 0, 255, 7, 0]).unwrap();
+        s.level(&mesh).unwrap();
+        std::fs::remove_file(kept).unwrap();
+        assert_eq!(s.height_mm, [0, 1, -1, 256, -256, 7]);
         s.plants.push(Plant {
             species: "../unexpected".into(),
             root: [0.; 3],

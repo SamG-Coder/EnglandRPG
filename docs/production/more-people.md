@@ -85,6 +85,16 @@ A full model takes 362 MiB and half a millisecond, a light one with its two form
 
 The light people of this test are the same six men again and again. Others follow.
 
+## One body for several
+
+York has about 690 people and room for 110 light bodies. So a man of the cast can have `doubles`, a list of others who look like him:
+
+~~~json
+{ "who": "york-alan-sandal", "body": "…", "doubles": ["york-hugh-tollerton"] }
+~~~
+
+All of them have their rounds and go on with them. The body belongs to whoever is nearest to the player, and it goes over while nobody sees either of the two, or farther than 130 m away ([bodies.rs](../../src/viewer/living/folk/bodies.rs)). Whoever is hurt, fights, talks or is wanted keeps it. The others are a point that walks. Those who share one should have no place within 60 m of each other, so that the same face is not missed where it should be. Some 600 of the 690 have a body in this way.
+
 ## How far they are
 
 | Piece | State |

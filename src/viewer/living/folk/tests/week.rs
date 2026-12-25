@@ -76,8 +76,8 @@ fn everybody_in_york_finds_room_at_every_hour() {
     let scene = Scene::load(&PathBuf::from(name)).unwrap();
     let rounds = Rounds::at(crate::parish::Place::York);
     let floor = Footing::new(&scene).unwrap();
-    let mut none: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for quarter in 0..14 * 24 * 4 {
+    let quarter = |quarter: i64| {
+        let mut none = vec![];
         let now = on(4 + quarter / 96, (quarter % 96) as f64 / 4.);
         let mut taken = vec![];
         for (who, round) in rounds.rounds.iter().enumerate() {
@@ -85,15 +85,29 @@ fn everybody_in_york_finds_room_at_every_hour() {
             let spot = rounds.spot(who, place)[0];
             match room(&floor, spot, &taken) {
                 Some(at) => taken.push(at),
-                None => (none.entry(format!(
-                    "{} at {} {spot}",
-                    round.who, rounds.places[place].id
-                )))
-                .or_default()
-                .push(format!("{now:?}")),
+                None => none.push((
+                    format!("{} at {} {spot}", round.who, rounds.places[place].id),
+                    format!("{now:?}"),
+                )),
             }
         }
-    }
+        none
+    };
+    let mut none: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    std::thread::scope(|all| {
+        let days: Vec<_> = (0..14)
+            .map(|day| {
+                all.spawn(move || {
+                    (day * 96..(day + 1) * 96)
+                        .flat_map(quarter)
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        for (who, when) in days.into_iter().flat_map(|it| it.join().unwrap()) {
+            none.entry(who).or_default().push(when);
+        }
+    });
     for (who, times) in &none {
         println!("{who}: {} times, first {}", times.len(), times[0]);
     }

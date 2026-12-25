@@ -408,7 +408,9 @@ impl Systems {
 pub(super) struct Living {
     pub parish: Parish,
     kinds: Kinds,
+    /// Who each actor is, and who else has that body at times.
     cast: Vec<String>,
+    doubles: Vec<Vec<String>>,
     systems: Systems,
     objects: Objects,
     /// What X would do now, and which system would do it.
@@ -542,6 +544,7 @@ impl Living {
             dawned: false,
             kinds,
             cast,
+            doubles: vec![],
             systems: Systems::default(),
             objects: Objects::default(),
             before: None,
@@ -574,6 +577,11 @@ impl Living {
     /// The places that this start can show besides this one.
     pub fn may_reach(&mut self, places: Vec<Place>) {
         self.ways.open = places;
+    }
+
+    /// These have the bodies of the cast too, in the same order.
+    pub fn look_alike(&mut self, doubles: Vec<Vec<String>>) {
+        self.doubles = doubles;
     }
 
     /// Whether this start can show that place.
@@ -629,7 +637,8 @@ impl Living {
         let (place, now) = (self.systems.place, self.parish.now);
         self.systems.horses.settle(scene, herd, place, floor)?;
         if place != Place::Wharram {
-            return (self.systems.folk).settle(place, walks, &self.cast, now, floor);
+            let (cast, doubles) = (&self.cast, &self.doubles);
+            return (self.systems.folk).settle(place, walks, cast, doubles, now, floor);
         }
         self.systems
             .doom
@@ -640,7 +649,7 @@ impl Living {
         self.systems.watching.hang(scene);
         self.systems.herbs.settle(walks.clone(), scene, floor);
         self.systems.lying.settle(walks.first().cloned());
-        (self.systems.folk).settle(place, walks, &self.cast, now, floor)
+        (self.systems.folk).settle(place, walks, &self.cast, &[], now, floor)
     }
 
     /// Where he begins: at home, or where the road comes to another place.
@@ -905,6 +914,9 @@ impl Living {
         if std::mem::take(&mut self.came) {
             // Some of them go by another clock from now on.
             frames.iter_mut().for_each(|it| it.again = true);
+        }
+        for (i, who) in self.systems.folk.names() {
+            self.cast[i] = who;
         }
         if self.dawned && self.passage.is_none() && !fights {
             self.parish.dawns();

@@ -18,6 +18,7 @@ use glam::Vec2;
 use manners::Swing;
 use std::{iter, sync::Arc};
 
+mod bodies;
 mod doors;
 mod errands;
 mod eyes;
@@ -45,6 +46,9 @@ const FAST: f32 = 6.;
 /// So many seconds after a night has gone by in one picture nobody has seen
 /// yet where the others are.
 const FRESH: f32 = 0.3;
+/// Farther than anybody goes between two pictures, in metres: the player has been
+/// put somewhere else, and nobody has seen yet who is there.
+const LEAP: f32 = 20.;
 /// In one picture so many people ask at the most where they have to be, and
 /// so many ways are looked for at once for those whom nobody sees.
 const LOOKS: usize = 6;
@@ -88,6 +92,8 @@ struct Villager {
     feet: Feet,
     /// The number of his round. Whoever has none stays where he is.
     round: Option<usize>,
+    /// The number of the body that he shares with others.
+    body: Option<usize>,
     goes: Goes,
     /// The place where he is, or to which he goes, and the one after it.
     place: usize,
@@ -151,6 +157,9 @@ struct Village {
     looks: usize,
     /// Where the player and the second man were in the last picture.
     stood: Option<[Vec2; 2]>,
+    /// Whose body each of those is that have changed in this picture, by the
+    /// number of the actor.
+    names: Vec<(usize, String)>,
     /// Whom a review has just put somewhere, and what he has before him.
     brought: Vec<(String, [Vec2; 2])>,
     words: Words,
@@ -215,11 +224,20 @@ impl Folk {
         place: Place,
         walks: Vec<Arc<Walk>>,
         cast: &[String],
+        doubles: &[Vec<String>],
         now: Moment,
         floor: &mut Footing,
     ) -> Result<()> {
-        self.0 = Some(Village::new(Rounds::at(place), walks, cast, now, floor)?);
+        let mut village = Village::new(Rounds::at(place), walks, cast, now, floor)?;
+        village.look_alike(doubles)?;
+        self.0 = Some(village);
         Ok(())
+    }
+
+    /// Who each actor is from the next picture on, if it is somebody else.
+    pub fn names(&mut self) -> Vec<(usize, String)> {
+        let village = self.0.as_mut();
+        village.map_or(vec![], |it| std::mem::take(&mut it.names))
     }
 
     /// From the next picture on he is there and has this side before him.
@@ -246,6 +264,7 @@ impl Village {
                 who: who.clone(),
                 feet,
                 round,
+                body: None,
                 goes: Goes::Soon,
                 place: 0,
                 next: None,
@@ -307,6 +326,7 @@ impl Village {
             fresh: 0.,
             looks: 0,
             stood: None,
+            names: vec![],
             brought: vec![],
             words: Words::default(),
         })
@@ -889,7 +909,13 @@ impl Village {
             self.put_all(now, frames)?;
         } else {
             self.come_back(now, frames)?;
-            self.fresh += now.dt;
+            let here = now.view.eye.truncate();
+            let leapt = |[was, _]: [Vec2; 2]| was.distance(here) > LEAP;
+            self.fresh = if self.stood.is_some_and(leapt) {
+                0.
+            } else {
+                self.fresh + now.dt
+            };
             if now.dt > 0. && now.passed > 0. {
                 self.clock = now.passed / f64::from(now.dt);
             }
@@ -899,7 +925,12 @@ impl Village {
         }
         for (who, place) in std::mem::take(&mut self.brought) {
             let i = self.all.iter().position(|man| man.who == who);
-            let i = i.with_context(|| format!("who is {who}?"))?;
+            let mut i = i.with_context(|| format!("who is {who}?"))?;
+            if let Some(body) = self.all[i].body.filter(|_| i >= self.bodies)
+                && self.change(body, i, now)?
+            {
+                i = body;
+            }
             let there = self.set_down(i, place, &[], now, frames)?;
             ensure!(there, "there is no room for {who}");
         }
@@ -964,7 +995,7 @@ impl Village {
         self.note(now);
         self.change_over(now);
         self.gather(now);
-        Ok(())
+        self.share(now)
     }
 
     /// The duel has a pose for the player and for everybody whom it moves. Here

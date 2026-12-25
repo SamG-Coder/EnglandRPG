@@ -873,6 +873,82 @@ fn in_york_whoever_is_at_home_is_out_of_sight_and_nobody_sees_him_go() {
     assert_eq!(went, 2);
 }
 
+/// Alan and John Carter look alike. The body is with the one who is near the
+/// player, and it goes from one to the other while he sees neither of them.
+#[test]
+fn whoever_is_near_has_the_body_that_two_share() {
+    let mut stage = Stage::small(Vec2::new(26., -14.));
+    let names = [vec![], vec![], vec!["john-carter".to_owned()]];
+    stage.village().look_alike(&names).unwrap();
+    stage.living.go_on_to(9.);
+    stage.draw(1. / 30.);
+    let places = [
+        Vec2::new(2., -14.),
+        Vec2::new(-24., 14.),
+        Vec2::new(25., 5.),
+    ];
+    let spot = |who: &str| places[usize::from(who == "john-carter") + 1];
+    // Neither goes anywhere, whatever the hour says.
+    let settle = |stage: &mut Stage| {
+        let village = stage.village();
+        for man in &mut village.all[1..] {
+            let place = if man.who == "alan" { "yard" } else { "field" };
+            man.place = village.rounds.place(place).unwrap();
+            man.left = 1e9;
+        }
+    };
+    settle(&mut stage);
+    let mut changes = 0;
+    let views = [
+        // He looks at the one without a body, and then away from him.
+        (Vec2::new(26., -14.), "john-carter", "alan"),
+        (Vec2::new(-26., -4.), "alan", "john-carter"),
+        (Vec2::new(26., -14.), "john-carter", "alan"),
+    ];
+    for (eye, near, far) in views {
+        stage.moves(eye);
+        let looks = (spot(near) - eye).extend(0.);
+        stage.view = chase::control(stage.view.eye, looks);
+        stage.village().fresh = 1.;
+        stage.village().stood = Some([eye; 2]);
+        // Both have the time to get there.
+        stage.run(30., 45.);
+        assert_eq!(stage.living.cast[2], far, "he would see {near} appear");
+        stage.view = chase::control(stage.view.eye, -looks);
+        for _ in 0..3 {
+            stage.draw(1. / 30.);
+        }
+        assert_eq!(stage.living.cast[2], near);
+        assert!(
+            stage.at(2).distance(spot(near)) < 1.5,
+            "{near} is not there"
+        );
+        let folk = &stage.living.parish.folk;
+        assert!(Vec2::from(folk[far].at).distance(spot(far)) < 1.5);
+        changes += 1;
+    }
+    assert_eq!(changes, 3);
+    // Whoever is spoken to keeps it.
+    let until = stage.living.parish.now.after(3600.);
+    let folk = &mut stage.living.parish.folk;
+    folk.get_mut("john-carter").unwrap().called = Some(([20., 0.], until));
+    stage.moves(Vec2::new(-26., -4.));
+    stage.run(30., 1.);
+    assert_eq!(stage.living.cast[2], "john-carter");
+    // And whoever comes there at one blow finds the right one before him.
+    let folk = &mut stage.living.parish.folk;
+    folk.get_mut("john-carter").unwrap().called = None;
+    let eye = Vec2::new(26., -14.);
+    stage.moves(eye);
+    let looks = (spot("alan") - Vec2::new(-26., -4.)).extend(0.);
+    stage.run(30., 1.);
+    assert_eq!(stage.living.cast[2], "john-carter");
+    stage.moves(Vec2::new(-26., -4.));
+    stage.view = chase::control(stage.view.eye, looks);
+    stage.draw(1. / 30.);
+    assert_eq!(stage.living.cast[2], "alan");
+}
+
 /// A shop with a wall on every side but for the opening over its board, which
 /// is too narrow to walk through, and one door farther up the lane.
 const SHOP: [[f32; 4]; 5] = [

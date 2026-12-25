@@ -294,6 +294,71 @@ def eggs(mesh, rng):
     street.pot(mesh, np.array([1.05, .1, TOP]), .09, rng, 'jar', 'buff')
 
 
+def one_fish(mesh, at, way, rng, long, back, belly):
+    """A fish that lies on its side, with its head at the front."""
+    n, m = 12, 12
+    t = np.linspace(0., 1., n)
+    high = long*.115*np.interp(t, [0., .06, .22, .45, .8, .93, 1.], [.12, .55, .95, 1., .42, .28, .30])
+    thick = .52*high
+    thick[-1] = .004*long
+    a = np.linspace(0., 2.*np.pi, m+1)
+    bow = rng.normal(0., .05)
+    x = (t-.5)[:, None]*long+0.*a
+    y = high[:, None]*np.cos(a)+(bow*long*(t-.5)**2*4.)[:, None]
+    z = thick[:, None]*np.sin(a)+thick.max()*.96
+    n_ = kit.unit(np.stack([np.repeat(-np.gradient(high, long/(n-1))[:, None], m+1, 1), np.cos(a)*np.ones((n, 1))*.6,
+                            np.sin(a)*np.ones((n, 1))], -1))
+    d = np.array([np.cos(way), np.sin(way), 0.])
+    e = np.array([-d[1], d[0], 0.])
+    turn = lambda v: v[..., :1]*d+v[..., 1:2]*e+v[..., 2:]*UP
+    s = np.clip(.5+.75*np.cos(a), 0., 1.)[None, :, None]
+    tone = (np.array(belly)*(1.-s)+np.array(back)*s)*np.exp(rng.normal(0., .06, (n, m+1, 1)))
+    eye = (abs(t[:, None]-.09) < .05) & (abs(np.cos(a)-.15) < .3)[None]
+    tone = np.where(eye[..., None], .02, tone)
+    i, j = (v.ravel() for v in np.meshgrid(np.arange(n-1), np.arange(m), indexing='ij'))
+    w = i*(m+1)+j
+    mesh.add((np.asarray(at)+turn(np.stack([x, y, z], -1))).reshape(-1, 3), turn(n_).reshape(-1, 3), np.stack([x, y], -1).reshape(-1, 2),
+             tone.reshape(-1, 3), 'plain', np.concatenate([np.stack([w, w+m+1, w+m+2], 1), np.stack([w, w+m+2, w+1], 1)]), .34)
+    # the tail
+    q = np.array([[.49, .0, 0.], [.60, .075, .002], [.575, 0., .001], [.60, -.075, .002]])*long
+    q[:, 1] += bow*long
+    q[:, 2] += thick.max()*.9
+    p = np.asarray(at)+turn(q)
+    for k in (1, -1):
+        kit.flat(mesh, p[::k], np.array(back)*.8, 'plain', .5)
+
+
+def fish(mesh, rng):
+    """Herring and larger ones on wet rushes. Sea fish was sold on Foss Bridge."""
+    kit.boxes(mesh, [[0., 0., TOP+.006]], [1.14, .36, .004], [.05, .055, .035], rng, bevel=.002, kind='timber', lay=0)
+    for x in np.linspace(-.95, .95, 7):
+        straw(mesh, np.array([x, rng.uniform(-.1, .1), TOP+.012]), rng, .24, 70)
+    silver, blue = [.42, .43, .42], [.055, .075, .085]
+    for x in np.arange(-1.04, -.12, .064):
+        for y in (-.2, .1):
+            one_fish(mesh, [x+rng.normal(0., .008), y+rng.normal(0., .012), TOP+.014], 1.57+rng.normal(0., .10), rng, rng.uniform(.23, .28), blue, silver)
+    for x in np.arange(-1., -.2, .075):
+        one_fish(mesh, [x, -.05+rng.normal(0., .02), TOP+.044], 1.57+rng.normal(0., .3), rng, rng.uniform(.23, .27), blue, silver)
+    for x, y, long in ((.14, 0., .60), (.32, .02, .66), (.52, -.01, .56)):
+        one_fish(mesh, [x, y, TOP+.014], 1.57+rng.normal(0., .07), rng, long, [.13, .11, .06], [.45, .42, .34])
+    for x, y in ((.80, -.18), (.84, -.02), (.80, .15), (.86, .28)):
+        one_fish(mesh, [x, y, TOP+.014], rng.normal(0., .1), rng, rng.uniform(.38, .46), [.07, .08, .035], [.36, .34, .22])
+
+
+def corn(mesh, rng):
+    """Wheat, barley and oats in open bowls to be looked at, a measure, and the
+    sacks from which they come."""
+    for x, tone in ((-.85, [.40, .27, .11]), (-.42, [.44, .34, .17]), (.02, [.42, .37, .24])):
+        o = np.array([x, .02, TOP+.004])
+        kit.turned(mesh, o, [(.09, 0.), (.17, .05), (.195, .10), (.18, .10), (.15, .055)], OAK*1.1, 'timber', 24, .7, rng.uniform(0., 6.), wobble=.02)
+        kit.turned(mesh, o+UP*.06, [(.165, 0.), (.12, .035), (.05, .062), (0., .066)], tone, 'plain', 20, .9, soft=True, wobble=.05)
+    o = np.array([.55, 0., TOP+.004])
+    kit.turned(mesh, o, [(.16, 0.), (.165, .02), (.165, .19), (.15, .19), (.148, .12)], OAK, 'timber', 24, .8)
+    kit.turned(mesh, o+UP*.11, [(.147, 0.), (.08, .03), (0., .038)], [.40, .27, .11], 'plain', 18, .9, soft=True)
+    for x, y in ((-.92, .68), (-.30, .70), (.33, .68), (.98, .66), (.92, -.02)):
+        street.sack(mesh, np.array([x, y, 0. if y > .5 else TOP]), rng, rng.uniform(.25, .30))
+
+
 def straw(mesh, at, rng, wide, count):
     a, r = rng.uniform(0., 6.28, count), wide*np.sqrt(rng.random(count))
     p = at+np.stack([r*np.cos(a), r*np.sin(a), rng.uniform(-.01, .02, count)], 1)

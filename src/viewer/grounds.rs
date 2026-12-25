@@ -78,8 +78,9 @@ impl Grounds {
         let cast = self.o.cast.as_ref().context("nobody lives there")?;
         let bout = self.bout.as_mut().context("nobody to fight with")?;
         let mut floor = floor.clone();
-        let names = cast.men.iter().map(|m| m.who.clone()).collect();
+        let (names, doubles) = cast.names();
         let mut living = Living::comes(parish, names, &scene.worn_by(0), None)?;
+        living.look_alike(doubles);
         let herd: Vec<_> = cast.beasts.iter().map(|it| it.who.clone()).collect();
         living.settle(scene, &herd, &mut floor)?;
         living.may_reach(self.o.reaches());

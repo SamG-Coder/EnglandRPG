@@ -1699,10 +1699,13 @@ mod tests {
             for id in ["loaf", "cheese", "ale-cup", "grey-wool-hose", "hatchet"] {
                 it.man.carry(Thing::new(id));
             }
-            let houses: Vec<_> = traders().collect();
+            // York has most of the houses, and every second visit is in the village.
+            let (york, village): (Vec<_>, Vec<_>) =
+                traders().partition(|it| it.who.starts_with("york-"));
             let (mut sum, mut all) = (coins(&it), count(it.things()));
             let last = it.now.after(100. * super::super::DAY);
             while it.now < last {
+                let houses = [&york, &village][dice.below(2)];
                 let mut visit = Visit::new(houses[dice.below(houses.len())]);
                 for n in 0..1 + dice.below(4) {
                     // Whoever comes to the smith asks him to mend something.

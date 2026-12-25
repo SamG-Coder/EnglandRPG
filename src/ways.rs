@@ -315,7 +315,14 @@ impl Ways {
     /// The best way from here to there, if there is any.
     #[cfg(test)]
     pub fn find(&self, from: Vec2, to: Vec2) -> Option<Way> {
-        self.look([from, to], &mut Slate::default())
+        // In a whole city a new slate would take longer than the search.
+        thread_local!(static SLATE: std::cell::RefCell<Slate> = std::cell::RefCell::default());
+        SLATE.with_borrow_mut(|slate| {
+            if slate.sum.len() != self.dear.len() {
+                *slate = Slate::default();
+            }
+            self.look([from, to], slate)
+        })
     }
 
     /// Does something while nobody can go through these points.

@@ -7,7 +7,7 @@ use super::{law::Law, *};
 use crate::{
     combat::{Trunk, Wood},
     footing::Obstacle,
-    parish::{Errand, Lying, Place, Sentence, What},
+    parish::{Errand, Lying, Place, Sentence, What, local},
     people::{BEFORE, BEHIND, Block, Board, Held, Locomotion, Walk, joint, work::part},
     sound::{Blow, Strike, Swish},
 };
@@ -493,7 +493,7 @@ impl Scene {
             person.is_some_and(|it| {
                 ["cell-", "sells-"]
                     .iter()
-                    .any(|to| it.place.starts_with(to))
+                    .any(|to| local(&it.place).starts_with(to))
             })
         };
         let mut others: Vec<_> = others.collect();

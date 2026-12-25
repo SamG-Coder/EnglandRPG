@@ -370,10 +370,11 @@ class House:
         w, d = self.wide, self.deep
         for o, u, n, length in (((0., -.05, -1.1), X, -Y, w), ((w, -.05, -1.1), Y, X, d),
                                 ((w, d, -1.1), -X, Y, w), ((0., d, -1.1), -Y, -X, d)):
-            if n is not X and n is not Y and not (np.array_equal(n, -Y) or self.fine):
-                continue
-            stone.wall(self.mesh, o, u, n, length, 1.32, rng, start=.45, course=(.16, .26),
-                       block=(.2, .5), tone=stone.LIME*.8, spread=.13, foul=.3)
+            # One comes close to every side, also of a house that is built coarser.
+            # Its fourth side has numbers of its own, so that nothing else changes.
+            own = self.fine or n is X or n is Y or np.array_equal(n, -Y)
+            stone.wall(self.mesh, o, u, n, length, 1.32, rng if own else np.random.default_rng(47), start=.45,
+                       course=(.16, .26), block=(.2, .5), tone=stone.LIME*.8, spread=.13, foul=.3)
         kit.flat(self.mesh, [[0., -.05, .22], [w, -.05, .22], [w, .1, .22], [0., .1, .22]],
                  stone.LIME*.7, 'lime_mortar')
         kit.flat(self.mesh, [[0., 0., .1], [w, 0., .1], [w, d, .1], [0., d, .1]], [.14, .11, .08],

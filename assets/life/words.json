@@ -94,7 +94,37 @@
     "cell-window": ["nowhere", "in the kidcote"],
     "cell-wall": ["nowhere", "in the kidcote"],
     "cell-door": ["to the market", "in the Thursday Market"],
-    "to": ["home", "not in this part of the city"]
+    "to": ["home", "not in this part of the city"],
+    "minster": ["over to the Minster", "in the streets by the Minster"],
+    "ousegate": ["down to Ousegate", "in the streets round Ousegate"],
+    "foss": ["down to the Foss", "in the streets by the Foss"],
+    "micklegate": ["over to Micklegate", "beyond the Ouse, round Micklegate"],
+    "minster-stall": ["back to my stall", "at the stalls in Petergate"],
+    "minster-buy": ["to buy something for the pot", "at the stalls in Petergate"],
+    "ousegate-stall": ["back to my stall", "at the stalls on Pavement"],
+    "ousegate-buy": ["to the stalls on Pavement", "at the stalls on Pavement"],
+    "foss-stall": ["back to my stall", "at the stalls by Foss Bridge"],
+    "foss-buy": ["to the stalls by the bridge", "at the stalls by Foss Bridge"],
+    "micklegate-stall": ["back to my stall", "at the corn stalls in Micklegate"],
+    "micklegate-buy": ["to look at the corn", "at the corn stalls in Micklegate"],
+    "minster-wagon": ["back to my cart", "at the carts in Bootham"],
+    "ousegate-wagon": ["back to my cart", "at the carts on Pavement"],
+    "foss-wagon": ["back to my cart", "at the carts in Walmgate"],
+    "micklegate-wagon": ["back to my cart", "at the carts in Micklegate"],
+    "minster-bar-porter": ["back to the bar", "at Bootham Bar"],
+    "foss-bar-porter": ["back to the bar", "at Walmgate Bar"],
+    "micklegate-bar-porter": ["back to the bar", "at Micklegate Bar"],
+    "minster-guard-bar": ["to Bootham Bar", "on guard at Bootham Bar"],
+    "foss-guard-bar": ["to Walmgate Bar", "on guard at Walmgate Bar"],
+    "micklegate-guard-bar": ["to Micklegate Bar", "on guard at Micklegate Bar"],
+    "micklegate-guard-market": ["to the corn market", "on guard at the corn market"],
+    "ousegate-guard-bridge": ["to Ouse Bridge", "on guard at Ouse Bridge"],
+    "ousegate-guard-castle": ["to the castle", "on guard at the gate of the castle"],
+    "ousegate-guard-market": ["to Pavement", "on guard on Pavement"],
+    "ousegate-staith": ["to the staith", "down on the staith"],
+    "ousegate-staith-carts": ["to the staith", "down on the staith"],
+    "foss-staith": ["to the staith", "at the staith by the Foss"],
+    "ousegate-castle-yard": ["to the castle", "in the yard of the castle"]
   },
   "feasts": {
     "Matthew": "Saint Matthew's day",
@@ -1302,6 +1332,59 @@
     "stroll": { "anybody": [
       "I walk because I like it.",
       "It is a good day for it."
+    ] },
+    "stall-fish": { "anybody": [
+      "Herring, and they still shine. Look at the eye.",
+      "The sea ones came up the river in the night.",
+      "The pike is from the Ouse. He fought."
+    ] },
+    "stall-corn": { "anybody": [
+      "Put your hand in it. It is dry to the bottom.",
+      "This is the new wheat, and that is what is left of the old.",
+      "I fill the bushel and he strikes it level. Nobody is cheated here."
+    ] },
+    "buy-fish": { "anybody": [
+      "It is for Friday. If it lasts until Friday.",
+      "I smell it first. She does not like that."
+    ] },
+    "buy-corn": { "anybody": [
+      "Corn is dearer than at Lammas, and it is not even winter.",
+      "I bite on a grain. Then I know."
+    ] },
+    "talk": { "anybody": [
+      "Have you seen the boats? One came up from Hull this morning.",
+      "I was only going to stand here for a moment.",
+      "My neighbour has a new roof of tiles. Now everybody wants one.",
+      "The gutter needs a good rain."
+    ] },
+    "staith": { "anybody": [
+      "Mind the edge. The water is deeper than it looks.",
+      "That cask weighs more than the two of us.",
+      "The boats wait for the tide, and we wait for the boats."
+    ] },
+    "staith-carts": { "anybody": [
+      "When the cart is full it goes up to the market.",
+      "Up the lane is worse than down."
+    ] },
+    "castle-yard": { "anybody": [
+      "The sheriff sits in there when he is in York.",
+      "The King's tower has a crack in it. The masons have been at it for years."
+    ] },
+    "porter-round": { "anybody": [
+      "Make room. I cannot see my feet.",
+      "Up from the staith and down again, all day."
+    ] },
+    "ward-round": { "anybody": [
+      "It is quiet, and I want it to stay like that.",
+      "I go round until the curfew. Then the night watch has it."
+    ] },
+    "guard-bridge": { "anybody": [
+      "Go on. Do not stand still on the bridge with that load.",
+      "The kidcote is on this bridge. Remember that."
+    ] },
+    "guard-castle": { "anybody": [
+      "You may look at the yard. You may not go into the tower.",
+      "This is the King's ground, not the city's."
     ] }
   }
 }

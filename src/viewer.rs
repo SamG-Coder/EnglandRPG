@@ -444,7 +444,7 @@ impl Live {
                     scene.site.as_ref().is_some_and(whole),
                     "--live needs the Village or another place of the game"
                 );
-                let names = cast.men.iter().map(|m| m.who.clone()).collect();
+                let (names, doubles) = cast.names();
                 let played = interactive && !pacing.reviewing();
                 let file = saved_in(o);
                 if let Some(file) = file.as_deref().filter(|_| played) {
@@ -456,6 +456,7 @@ impl Live {
                     Some(parish) => living::Living::comes(parish, names, &items, file)?,
                     None => living::Living::new(names, &items, file)?,
                 };
+                living.look_alike(doubles);
                 if !played {
                     living.keep_file();
                 }

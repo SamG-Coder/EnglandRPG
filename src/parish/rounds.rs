@@ -81,6 +81,16 @@ enum Crowd {
     Spots(Vec<[Vec2; 2]>),
 }
 
+/// The quarters of York that the name of a place begins with. The first one, by
+/// Monk Bar, has none.
+const QUARTERS: [&str; 4] = ["minster-", "ousegate-", "foss-", "micklegate-"];
+
+/// The name of a place within its quarter.
+pub fn local(id: &str) -> &str {
+    let own = QUARTERS.iter().find_map(|it| id.strip_prefix(it));
+    own.unwrap_or(id)
+}
+
 impl Place {
     /// Where the nth of those who are there stands, and what he has before
     /// him.

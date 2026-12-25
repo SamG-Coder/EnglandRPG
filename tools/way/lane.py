@@ -99,17 +99,21 @@ class Lane:
             seen |= tall & (up > most[k]-.010)
         return seen
 
-    def hills(self, step=9.):
+    def hills(self, step=9., toe=None):
         """The edge of the Wolds as York sees it over the hedges: one cover of
-        turf and crowns, below the trees that stand against the sky."""
+        turf and crowns, below the trees that stand against the sky. toe says how
+        high they are at the most, for a city that reaches to their feet."""
         x, y = np.meshgrid(np.arange(-420., 720., step), np.arange(-820., 820., step), indexing='ij')
         shape = x.shape
         x, y = x.ravel(), y.ravel()
         ground = self.land.height(x, y)
+        if toe is not None:
+            ground = np.minimum(ground, toe(x-self.shift[0], y-self.shift[1])+self.shift[2])
         wood = np.maximum(self.land.wooded(x, y), self.land.groves(x, y))
         p = np.stack([x, y, 0.*x], 1)
         crowns = smooth((ground+46.8)/4.)*wood*(4.+3.*noise(p, 21., 141)+3.*noise(p, 9., 142))
-        z = ground+crowns-1.5*(1.-smooth((ground+46.8)/2.))
+        # Its lowest edge lies in the ground, which is deeper by the city.
+        z = ground+crowns-(1.5*(1.-smooth((ground+46.8)/2.)) if toe is None else 9.*(1.-smooth((ground+46.8)/7.)))
         dx, dy = np.gradient(z.reshape(shape), step)
         n = kit.unit(np.stack([-dx.ravel(), -dy.ravel(), np.ones(len(x))], 1))
         grass, _, _, _ = self.land.cover(x, y)

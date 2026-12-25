@@ -2,16 +2,16 @@
 
 [What stood there and how we know](../history/york.md) · [Visibility, memory and motion](residency.md) · [The village](holding/README.md)
 
-A second place with a scene of its own, from the road outside Monk Bar to the Thursday Market, about 530 m on foot. Everything in it is made from numbers by [`tools/city`](../../tools/city/build.py), except most of the maps, the grass, the five kinds of trees and bushes, some furniture of the inn and the sky, which are the village's own.
+A second place with a scene of its own: the whole city within its walls, 1,480 by 1,336 m, with its rivers, bridges, bars, castle and the first houses outside. Everything in it is made from numbers by [`tools/city`](../../tools/city/build.py), except most of the maps, the grass, the five kinds of trees and bushes, some furniture of the inn and the sky, which are the village's own.
 
 ## Make it again
 
 ~~~powershell
-python tools/city/build.py out/york out/holding/village
+python tools/city/whole.py out/york out/holding/village
 .\out\EnglandRPG.exe --york --live out/people/york.json
 ~~~
 
-The first line needs numpy, a prepared village and about a minute. It writes `york.json`, `york.bin`, `york.maps`, `york.surfaces.json` and a folder `trees`. The cast is a file as in [the living village](../running.md#the-living-village), with two men at least and without `yard` and `beasts`. William is the first. The second stands inside the bar as its porter.
+The first line needs numpy, scipy, a prepared village and about five minutes. It writes `york.json`, `york.bin`, `york.maps`, `york.heights`, `york.surfaces.json` and a folder `trees`. `build.py` in its place makes only the first quarter, from the road outside Monk Bar to the Thursday Market, in about a minute. The cast is a file as in [the living village](../running.md#the-living-village), with two men at least and without `yard` and `beasts`. William is the first. The second stands inside the bar as its porter.
 
 | File | What it makes |
 | --- | --- |
@@ -33,9 +33,29 @@ The first line needs numpy, a prepared village and about a minute. It writes `yo
 | `grain.py` | the maps that only York has: tooled limestone and brushed limewash |
 | `weather.py` | patina, rain streaks, moss, splashed mud and soot on stone |
 | `people.py` | where people can sell, buy, talk, walk and live, for `assets/life/york-places.json` |
-| `build.py` | puts all of it together and writes the scene |
+| `build.py` | puts the first quarter together and writes the scene |
+| `town.py` | the whole city in numbers: streets, rivers, bridges, bars, churches, great houses, staiths, stalls |
+| `plots.py` | the houses along those streets, and what fills the ground behind them |
+| `earth.py` | the ground of the whole city with its banks, ditches and beds of rivers |
+| `bars.py`, `spans.py`, `quay.py`, `landmarks.py` | walls and gates; bridges; staiths and boats; castle, abbey, friaries and hospital |
+| `swims.py` | the slips into the rivers, their shores and the boxes that keep everybody else out |
+| `wards.py` | where people live, sell, talk and keep guard in the four quarters round the first one |
+| `whole.py` | builds on `build.py` and writes the whole city |
 
 The origin is the middle of Monk Bar, x is east and y is north. Metres are true, streets are not shortened.
+
+## From a quarter to a city
+
+`whole.Whole` is `build.City` with more steps. The first quarter keeps its houses, shops and people where they were. All is one scene, so that the law, the guards and the people need to know nothing of districts.
+
+- **Copies.** Some 60 fronts of the first quarter and new ones are used again along the other streets, never twice within 42 m, each with a look of its own for its roof. So 2,500 houses cost few corners more.
+- **Heights.** The grid of 25 cm has 31.6 million points. `york.heights` holds them as whole millimetres in two bytes, and the scene names only its shape ([site.rs](../../src/site.rs)). `decks` are floors that have a height and no way in, such as the rooms of the shops on the bridges.
+- **Ground.** Sheets of 12 cm to 16 m lie inside each other, finest in the streets and on the edge of the staiths. A hem hangs from each edge, so that no gap shows where two of them meet.
+- **Banks.** `Earth.grown` lets grass come and go on them without an edge, and `Whole.sward` sets some 26,000 tufts there.
+- **Rivers.** He can swim in the Ouse from 360 m above Ouse Bridge to 330 m below it, though not under it, and in the Foss from its bridge to the dam. `waters` and `deep` in the scene are the same as on [the road](people/horse.md#the-road-to-york). A long river is cut into charts of 84 m that overlap by 14 m, more than a chart looks round, so none of the cuts counts as a shore.
+- **People.** The quarters have ids that begin with their name, such as `ousegate-stall-fish-1`. `local` in [rounds.rs](../../src/parish/rounds.rs) takes the name off, so whatever holds for a stall, a shop or a cell holds there too. [Bodies for more people than there are bodies](../production/more-people.md#one-body-for-several) says who is seen.
+
+`tools/city/test_town.py` checks it: every street can be walked from Monk Bar, no house stands in a street or in the water, one goes level under every bar, and the first quarter lies as it lay.
 
 ## A house that he can enter
 
@@ -143,6 +163,8 @@ He can go at anybody in the streets, with his fists or his sword. The light peop
 
 ## What closes the streets
 
+Nothing does within the walls. The roads that lead out of the other bars end at a field gate, and the road by Monk Bar goes on to Wharram.
+
 The whole floor is a grid of 0.125 m cells. Free are the polygons of the streets, less whatever stands in them. The cells that are left over are joined into boxes, which are the barriers of the site.
 
 Two names matter to the program. The ground has to be called `Ground |` and something, for only then does the camera know it as terrain and not as a thing to stay out of. And what nobody can touch, such as the Minster and the churches far off, goes in through `beside()` as a part with a single copy, which the camera leaves alone. A first version did neither, and starting it took 33 GB of main memory. We changed both at once and have not tried them one by one.
@@ -153,16 +175,21 @@ The largest free field of the market is 25 by 28 m, with its corners at (-222.4,
 
 ## What it costs
 
-Measured on 25 December 2026 on an RTX 5080 at 2560 x 1440, with two full men and DLSS 5, the middle of three rounds of 120 pictures. Other programs waited for the card but not for the processor.
+Measured on 26 December 2026 on an RTX 5080 at 2560 x 1440 with DLSS 5 and all 110 bodies, once for 180 pictures at each place while a build ran beside it. These are rendered pictures, without Frame Generation.
 
-| Where he stands | Card | Processor |
-| --- | --- | --- |
-| On the road before the bar | 21.8 ms | 6.1 ms |
-| In Goodramgate | 26.0 ms | 5.9 ms |
-| In the market | 23.7 ms | 5.8 ms |
+| Where he stands | Card, middle | Card, 95 of 100 | Processor, middle |
+| --- | --- | --- | --- |
+| By the cross in the market | 29.0 ms | 29.7 ms | 6.3 ms |
+| In Goodramgate | 26.0 ms | 28.2 ms | 6.2 ms |
+| On Pavement | 27.9 ms | 28.5 ms | 6.0 ms |
+| In Stonegate | 20.5 ms | 21.2 ms | 6.1 ms |
+| In Fossgate | 23.8 ms | 26.2 ms | 6.0 ms |
+| In Walmgate | 27.9 ms | 28.6 ms | 6.3 ms |
+| In Micklegate, at the corn market | 26.9 ms | 28.5 ms | 6.2 ms |
+| On King's Staith | 26.0 ms | 27.1 ms | 6.0 ms |
 
-Before the roofs and fronts of their own the card needed 20.0, 24.2 and 22.2 ms.
+The first quarter alone took 27.8 ms by the cross on the same evening. No single picture stood out except where the test itself jumped to the next place.
 
-The scene has 17.7 million triangles and 15.2 million corners in 1,039 parts, and 275 million triangles with every copy counted. It takes 5.1 GiB on the card in play with two men and DLSS 5. Main memory peaks at 9.8 GiB while loading and stands at 6.3 GiB in play.
+The whole city has 27.2 million triangles and 22.1 million corners in 1,835 parts, and 1.7 thousand million triangles with every copy counted. With all its people and DLSS 5 it takes 8.6 GiB on the card at 1600 x 900 and 9.3 GiB at 2560 x 1440.
 
 Houses behind the streets, far churches and the Minster are built coarser: sheets for the courses of tiles, plain arches, stones without a worked rim. Corners go where he can come near.

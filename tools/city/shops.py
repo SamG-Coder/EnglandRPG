@@ -142,7 +142,9 @@ class Shop:
     """One open shop, in the axes of its house: x along the front, y inwards
     from it and z up."""
 
-    def __init__(self, city, h, p, origin, along, trade, rng):
+    def __init__(self, city, h, p, origin, along, trade, rng, size=1.):
+        # The copies of a house may be a little larger or smaller than it.
+        self.size = size
         self.city, self.h, self.p, self.rng = city, h, p, rng
         a = kit.unit(np.asarray(along, float)[:2])
         self.turn = np.array([[a[0], -a[1]], [a[1], a[0]]])
@@ -164,10 +166,10 @@ class Shop:
             k = (k+1) % many
         self.last[name] = k
         lean = np.array(self.h.tilt)*max(z-.2, 0.)
-        at = np.append(self.turn@(np.array([x, y])+lean), z)+self.origin
+        at = np.append(self.turn@(np.array([x, y])+lean), z)*self.size+self.origin
         title = f'Shop {name} {k+1}'
         self.city.prototype(title, lambda: wares.righted(make(self.city.lone(title), k))).append(
-            [*at, self.yaw+turn, scale, *(self.turn@np.array([0., slope]))])
+            [*at, self.yaw+turn, scale*self.size, *(self.turn@np.array([0., slope]))])
 
     def free(self, x, y, half, deep, keep=.02):
         """Whether the floor is still empty there, and if so it is no longer."""
@@ -381,12 +383,14 @@ class Shop:
         self.city.roles[name] = 'lit_room'
         size = max(wide, tall_/share)
         self.city.prototype(name, lambda: back_wall(share, self.city.lone(name))).append(
-            [*(np.append(self.turn@[.5*(a+b), deep+PLASTER], self.top-size*share)+self.origin), self.yaw, size, 0., 0.])
+            [*(np.append(self.turn@[.5*(a+b), deep+PLASTER], self.top-size*share)*self.size+self.origin), self.yaw, size*self.size,
+             0., 0.])
 
     def done(self, mesh):
         """Its own timbers lean as the house does and join its row."""
         v, _ = self.mesh.arrays()
         v[:, :2] += np.maximum(v[:, 2:3]-.2, 0.)*np.array(self.h.tilt)
+        v[:, :3] *= self.size
         mesh.join(self.mesh.placed(self.origin, self.turn[:, 0]))
 
 
@@ -563,8 +567,11 @@ def cutler(s):
 TRADES = {f.__name__: f for f in (butcher, baker, cordwainer, draper, tailor, lorimer, girdler, chandler, potter, turner, cutler)}
 USUAL = dict(butcher=1., baker=1.1, cordwainer=1.2, draper=1., tailor=1.2, lorimer=.7, girdler=.7, chandler=.9, potter=.7, turner=.7, cutler=.8)
 # Girdlers sat in Girdlergate, butchers round the Shambles and the Thursday
-# Market, cutlers in the parish of St Michael, through which Petergate runs.
-STREETS = {'Girdlergate': dict(girdler=8.), 'Market': dict(butcher=5.), 'Petergate': dict(cutler=5.), 'Colliergate': dict(butcher=2.)}
+# Market, cutlers in the parish of St Michael, through which Petergate runs, and
+# in Bootham, lorimers in Ousegate and Castlegate, cordwainers beyond the Ouse.
+STREETS = {'Girdlergate': dict(girdler=8.), 'Market': dict(butcher=5.), 'Petergate': dict(cutler=5.), 'Colliergate': dict(butcher=2.),
+           'Shambles': dict(butcher=40.), 'Bootham': dict(cutler=4.), 'Ousegate': dict(lorimer=5.), 'Castlegate': dict(lorimer=5.),
+           'Micklegate': dict(cordwainer=4.), 'Skeldergate': dict(cordwainer=4.)}
 
 
 def choose(rng, row, near):
@@ -575,28 +582,29 @@ def choose(rng, row, near):
     share = np.array([USUAL[n]*more.get(n, 1.) for n in names])
     for far, trade in near:
         if far < SIGHT:
-            share[names.index(trade)] *= 0. if far < APART else .4
+            # In the street of the butchers one stood beside the other.
+            share[names.index(trade)] *= 1. if more.get(trade, 1.) > 20. else 0. if far < APART else .4
     if not share.any():
         gap = {n: min([far for far, t in near if t == n], default=1e9) for n in names}
         return max(names, key=gap.get)
     return str(rng.choice(names, p=share/share.sum()))
 
 
-def fit(city, h, p, origin, along, mesh, row):
+def fit(city, h, p, origin, along, mesh, row, size=1.):
     """Furnish one open shop of a house. The trade is given back."""
     a = kit.unit(np.asarray(along, float)[:2])
-    here = np.asarray(origin, float)[:2]+a*.5*(p['a']+p['b'])
+    here = np.asarray(origin, float)[:2]+a*.5*(p['a']+p['b'])*size
     rng = city.lone('shop', *np.round(here, 2))
     trade = choose(rng, row, [(np.hypot(*(q-here)), t) for q, t in city.trades])
     city.trades.append((here, trade))
-    s = Shop(city, h, p, origin, along, trade, rng)
+    s = Shop(city, h, p, origin, along, trade, rng, size)
     s.shell()
     TRADES[trade](s)
     s.done(mesh)
-    signs.hang(city, h, p, origin, along, trade)
+    signs.hang(city, h, p, origin, along, trade, size)
     at = s.seller()
     if at is not None:
         out = s.turn@[0., -1.]
         # the middle of his board's outer edge, by which he is found, his place and his trade
-        city.sellers.append((s.origin[:2]+s.turn@[.5*(p['a']+p['b']), 0.], s.origin[:2]+s.turn@at, out, trade))
+        city.sellers.append((s.origin[:2]+s.turn@[.5*(p['a']+p['b'])*size, 0.], s.origin[:2]+s.turn@at*size, out, trade))
     return trade

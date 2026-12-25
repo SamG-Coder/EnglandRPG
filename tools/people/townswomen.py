@@ -46,10 +46,10 @@ WORK = (
     "basket maker", "baker", "chandler", "water carrier", "hawker", "tailor",
 )
 HOUSE = ("housewife", "brewer", "clothier", "chandler", "baker", "poulterer", "draper", "tailor")
-CRAFT = (*HOUSE, "turner", "lorimer", "girdler")
+CRAFT = (*HOUSE, "turner", "lorimer", "girdler", "cutler", "cordwainer")
 STALL = (
     "dairy seller", "poulterer", "brewer", "baker", "gardener", "potter", "basket maker",
-    "countrywoman", "fruit seller", "hawker", "water carrier", "housewife", "chandler",
+    "countrywoman", "fruit seller", "hawker", "water carrier", "housewife", "chandler", "butcher", "fishmonger", "cornmonger",
 )
 
 
@@ -84,7 +84,7 @@ PEOPLE = (
         shade="half", long=0.78,
     ),
     her(
-        "baker", "wife-apron", "craftsman", (*STALL, *CRAFT[-5:], "maidservant"), 32,
+        "baker", "wife-apron", "craftsman", (*STALL, *CRAFT[6:], "maidservant"), 32,
         "In a dull green kirtle with a linen apron, light hair under a kerchief",
         head="goodwife", hair="light", shade="half",
     ),

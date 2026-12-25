@@ -179,7 +179,9 @@ class York(unittest.TestCase):
         ages = {p["id"]: p["age"] for p in people if p["sex"] == "f"}
         self.assertEqual(bodies.keys(), ages.keys())
         self.assertLess(np.mean([abs(ages[k] - b.age) for k, b in bodies.items()]), 6.0)
-        self.assertLessEqual(max(Counter(b.name for b in bodies.values()).values()), 4)
+        # The whole city has many more women than there are bodies, so they are shared out evenly.
+        even = len(ages) / len(townswomen.PEOPLE)
+        self.assertLessEqual(max(Counter(b.name for b in bodies.values()).values()), 1.5 * even)
 
     def test_no_woman_is_tanned_whatever_her_rank(self):
         for p in townswomen.PEOPLE:

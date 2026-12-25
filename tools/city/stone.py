@@ -11,6 +11,21 @@ GLASS = np.array([.018, .026, .026])
 LEAD = np.array([.17, .18, .19])
 
 
+class Coarser:
+    """While this is open walls have larger facets: for what stands behind
+    houses, or in many copies."""
+    by = 1.
+
+    def __init__(self, by):
+        self.new = by
+
+    def __enter__(self):
+        self.old, Coarser.by = Coarser.by, self.new
+
+    def __exit__(self, *_):
+        Coarser.by = self.old
+
+
 class Opening:
     """A hole in a wall. rise is the radius of its arch over the half width:
     one for a round head, two for an equilateral point, none for a flat top."""
@@ -182,6 +197,7 @@ def wall(mesh, origin, along, out, length, high, rng, openings=(), course=(.18, 
     rgb = quarried(tone, rng, k, spread)
     foot = np.maximum(r[:, 2], 0.) if start < 0. else r[:, 2]-start
     rgb = rgb*(1.-foul*np.exp(-foot/.55))[:, None]*[1., .995, .975]
+    cell = cell*Coarser.by
     size = np.where(z0 < (-1e3 if splashed is None else splashed), .5*cell, cell)[:, None]
     cells = np.maximum(np.rint(np.stack([x1-x0, z1-z0], 1)/size), 1).astype(int)
     for nx, nz in np.unique(cells, axis=0):

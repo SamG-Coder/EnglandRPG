@@ -30,7 +30,8 @@ fn cast() -> Vec<&'static str> {
 /// He stands in the market at that hour. The others are so far from him, all
 /// on one side.
 fn york(hour: f64, spots: [Vec2; 4]) -> Stage {
-    let edge = [Vec2::new(-300., -412.), Vec2::new(104., 104.)];
+    // As wide as the whole city, for they lodge everywhere in it.
+    let edge = [Vec2::new(-944., -1096.), Vec2::new(536., 240.)];
     let floor = Footing::level(edge, Vec2::splat(90.)).unwrap();
     let mut it = Stage::of(
         mannequins().0,

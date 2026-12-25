@@ -13,6 +13,10 @@ pub struct Role {
     pub who: String,
     /// His `resident.json`, as seen from the file.
     pub body: PathBuf,
+    /// Others who look like that. The body is with one of them when he is near
+    /// the player and this one is not.
+    #[serde(default)]
+    pub doubles: Vec<String>,
 }
 
 /// The first is the player. The second can fight him.
@@ -36,6 +40,12 @@ pub struct Cast {
 }
 
 impl Cast {
+    /// Everybody with a body, and those who share it with him.
+    pub fn names(&self) -> (Vec<String>, Vec<Vec<String>>) {
+        let men = self.men.iter();
+        men.map(|m| (m.who.clone(), m.doubles.clone())).unzip()
+    }
+
     pub fn read(path: &Path) -> Result<Self> {
         let text = fs::read(path).with_context(|| format!("opening {}", path.display()))?;
         let mut it: Self = serde_json::from_slice(&text)?;
@@ -59,10 +69,12 @@ impl Cast {
             *file = folder.join(&file);
         }
         it.rooms = it.rooms.map(|file| folder.join(file));
-        let mut names: Vec<_> = it.men.iter().map(|m| &m.who).collect();
+        let all = (it.men.iter()).flat_map(|m| std::iter::once(&m.who).chain(&m.doubles));
+        let mut names: Vec<_> = all.collect();
+        let count = names.len();
         names.sort_unstable();
         names.dedup();
-        ensure!(names.len() == it.men.len(), "one man is twice in the cast");
+        ensure!(names.len() == count, "one man is twice in the cast");
         Ok(it)
     }
 }

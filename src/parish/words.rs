@@ -1,7 +1,7 @@
 //! What people say. The lines stand in `assets/life/words.json`, several for
 //! each case. Some people have their own, in their own manner. Nobody says the
 //! same line twice in a row.
-use super::{Act, Moment};
+use super::{Act, Moment, local};
 use serde::Deserialize;
 use std::{collections::BTreeMap, sync::LazyLock};
 
@@ -32,14 +32,24 @@ fn plain(place: &str) -> &str {
 }
 
 /// Where somebody goes who goes to this place, and where he is when he is
-/// there. A room of a house has the words of all such rooms, and so has a
-/// street by which people leave York.
+/// there.
 pub fn place(id: &str) -> Option<[&'static str; 2]> {
-    let id = plain(id);
-    let away = id.starts_with("to-").then_some("to");
-    let room = away.or_else(|| id.rsplit('-').next());
-    let words = (BOOK.places.get(id)).or_else(|| BOOK.places.get(room?))?;
+    let (_, words) = named(id)?;
     Some(words.each_ref().map(String::as_str))
+}
+
+/// The words of a place, and what they stand under. A room of a house has those
+/// of all such rooms, and so has a street by which people leave York. A place
+/// in one of its quarters has those of this kind there, or of the quarter.
+fn named(id: &str) -> Option<(&'static String, &'static [String; 2])> {
+    let id = plain(id);
+    let own = local(id);
+    let away = own.starts_with("to-").then_some("to");
+    let room = away.or_else(|| id.rsplit('-').next());
+    let wider = std::iter::successors(Some(id), |it| Some(it.rsplit_once('-')?.0));
+    let wider = wider.filter(|_| own != id).skip(1);
+    let mut all = [id, room?].into_iter().chain(wider);
+    all.find_map(|it| BOOK.places.get_key_value(it))
 }
 
 /// What people call a day on which nobody works.
@@ -70,7 +80,7 @@ pub(crate) fn all(case: &str, who: &str) -> Vec<&'static str> {
 /// The case for somebody who is at a place: its own one, or that of what is
 /// done there.
 pub fn case(place: &'static str, does: Act, who: &str) -> &'static str {
-    let own = plain(place);
+    let own = plain(local(place));
     if has(own, who) {
         return own;
     }
@@ -231,13 +241,9 @@ mod tests {
         assert_eq!(place("west-5-table"), place("table"));
         assert_eq!(place("manor-round-3"), place("manor-round"));
         for name in BOOK.places.keys() {
-            let known = |it: &super::super::rounds::Place| {
-                plain(&it.id) == name
-                    || it.house.is_some() && it.id.ends_with(name.as_str())
-                    || name == "to" && it.id.starts_with("to-")
-            };
             let mut places = all.into_iter().flatten();
-            assert!(places.any(known), "where is {name}?");
+            let known = places.any(|it| named(&it.id).is_some_and(|(own, _)| own == name));
+            assert!(known, "where is {name}?");
         }
     }
 

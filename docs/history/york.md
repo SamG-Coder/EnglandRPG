@@ -2,7 +2,7 @@
 
 [Evidence key and period](setting.md) · [Page and collection locators](sources.md) · [Place and roads](place.md)
 
-The quarter that the game shows, from the road outside Monk Bar down Goodramgate and Girdlergate to the Thursday Market, and what stood there. **E** is evidence, **R** reconstruction, **C** creative, **Hold** not settled. The numbers in brackets name the sources at the end, all read on 25 December 2026. How the scene is made is in [../engineering/york.md](../engineering/york.md).
+The city that the game shows, and what stood there. The quarter from the road outside Monk Bar down Goodramgate and Girdlergate to the Thursday Market was made first and is described first. [The rest of the city](#the-rest-of-the-city) follows it. **E** is evidence, **R** reconstruction, **C** creative, **Hold** not settled. The numbers in brackets name the sources at the end, all read on 25 December 2026. How the scene is made is in [../engineering/york.md](../engineering/york.md).
 
 ## Why this quarter
 
@@ -99,15 +99,26 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 - **E** Orders on poultry and wild fowl for this market begin late in the fourteenth century, and in 1389 the prices of game were fixed. The market had keepers in the same years (9).
 - **E** Named only later, so shown with less certainty: butter, cheese and eggs in an order of 1500, country cloth in 1492, bakers near the cross in 1554, and salt, oatmeal, herbs, vegetables, hemp and candles in an order of 1519 (9).
 - **R** So there are boards with poultry eggs, cheese, bread, roots and herbs, cloth, candles and meat. Fruit, ale, baskets and pots are not named for this market in what we have read. They stand for what a town of this size sold somewhere.
-- **E** Fish had its own markets: sea fish on Foss Bridge and river fish at Ouse Bridge (9). So no fish is sold here.
+- **E** Fish had its own markets: sea fish on Foss Bridge and river fish at Ouse Bridge (9). So no fish is sold here, but there.
 - **E** Pots of these years in York are Humber ware, orange to brown with a green or brown glaze on the shoulder, and still some of the lighter Brandsby ware (20, 21). The jugs and cooking pots on boards and counters follow them. **R** their exact shapes.
 - **C** Which trade each shop in the street has. [The shops of York](rooms.md#the-shops-of-york) says what stands in them and why.
 - **R** The square is 42 by 45 m with today's corners. No old measure of it is known to us.
 - **C** The cross before that of 1421: three steps, a shaft and a small head. The stalls, and where they stand.
 
-## What closes the side streets
+## The rest of the city
 
-- **C** A cart and hurdles stand across every side street after 20 to 30 m. They are there for the game and not for a reason in history.
+- **E** The lines of the streets, the walls, the two rivers and the parish churches are measured on the present map (11), as in the first quarter. Later than 1368 and left out are Parliament Street, Piccadilly, Clifford Street, The Stonebow, Station Road, Station Avenue, Station Rise, Leeman Road, St Leonard's Place, Duncombe Place, Museum Street and Deangate, and of the gates Victoria Bar and the Red Tower. A lane whose name we do not know to be old enough has none in the game.
+- **C** The houses along them, some 2,500, and which of them stand at a corner, have a shop or a garden wall. **E** The city had about eleven thousand people in 1377 (10).
+- **E** The wall is about 4 m high and 1.8 m wide, with a ditch 18 m wide and 3 m deep and 39 towers (32). **R** The towers stand where the map still has them. **C** the others.
+- **E** Micklegate Bar has four storeys, the lower ones of the twelfth century and the upper ones of the fourteenth. Bootham Bar had its portcullis and barbican in the fourteenth century. Walmgate Bar has its barbican still (32). **R** The three are drawn after what stands today, without what was changed later. **C** the posterns.
+- **E** The King's Tower of the castle was built between 1245 and about 1272 on the mound, with a ground plan like a leaf of four lobes, two storeys, walls of 2.9 m and a gatehouse on its south side. About 1360 one lobe cracked and was mended. The bailey had a curtain with towers, a great gatehouse, a chapel and, from 1344, the mint (33). **C** The size of the bailey, what stands in it besides, and that anybody may walk in by day.
+- **E** Ouse Bridge was rebuilt in stone after 1154 and had a chapel, the city's prison, houses and shops on it, and in 1367 a public privy. It fell in the flood of 1564 (34). **C** Six arches, which houses stand on it, and the look of the chapel of St William.
+- **E** St Mary's Abbey had a church 110 m long, finished by 1294, and a wall of its own, crenellated in 1318, that runs along Bootham (35). St Leonard's Hospital could take 240 sick people (36). The four houses of friars and the priory of Holy Trinity are where the records put them (37, 38). **C** Their buildings, of which hardly a measure is known.
+- **R** The staiths on the Ouse and on the Foss, where goods came up by boat. **C** Their walls of stone, the posts, the casks and the boats. The boats are keels and cobles with planks that overlap.
+- **R** Horses were watered and washing was done at the rivers, so there are slips down to them: at the end of King's Staith, by the staith on the Foss and above Ouse Bridge. **C** where they lie.
+- **E** Markets besides the Thursday Market: the old one on Pavement, where proclamations were made and people punished, sea fish on Foss Bridge, river fish at the east end of Ouse Bridge, and in the fourteenth century corn in Micklegate (9). **C** the stalls and what each sells.
+- **E** Butchers lived round the Shambles, cutlers in Bootham and the parish of St Michael-le-Belfrey, lorimers in Ousegate and Castlegate, cordwainers and saddlers beyond the Ouse (39). So these are the likelier trades there. **C** each shop.
+- **C** At the end of each road that leads out stands a field gate. It is there for the game and not for a reason in history. The road to Wharram by Monk Bar is the one that goes on.
 
 ## Officers, prison and fines
 
@@ -115,12 +126,12 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 - **R** The six serjeants in the streets, two at the bar, two at the market and two who go round, and the two watchmen at night. We know neither their number in 1368 nor their hours.
 - **R** Their mail and helmets. The Statute of Winchester of 1285 asked men of some wealth for a mail shirt and an iron cap, and the watch for arms. **Hold** any livery. No source that we have read says what a serjeant of York wore, so they have no badge. **C** that they carry a sword and not a mace.
 - **E** The city's prison, the kidcote, was on Ouse Bridge. It is first clear in 1278 and 1279, people caught out at night were kept there, and by 1398 there were two. There were others: Davy Hall for the forest of Galtres, one of the liberty of St Peter by the Minster yard, the archbishop's, and that of St Mary's abbey (30).
-- **C** Our kidcote stands at the end of Feasegate, because the bridge is not built. **R** The room: a low vault such as bridges and undercrofts of the time have, a door with a hatch, one barred window, a stone bench, straw, a chain, and the tallies of those who counted their days. No description of the room of 1368 was found.
+- **C** Our kidcote stands at the end of Feasegate, near the market, and not on the bridge. **R** The room: a low vault such as bridges and undercrofts of the time have, a door with a hatch, one barred window, a stone bench, straw, a chain, and the tallies of those who counted their days. No description of the room of 1368 was found.
 - **C** The three men who sit there, and what they say they have done.
 - **E** London, by its book of customs: half a mark or fifteen days in prison for drawing a weapon, twenty shillings or forty days for blood, three shillings or eight days for a blow with the fist that draws none (31). We have found no such list for York.
 - **C** Ours are about a quarter of these: 9d. for a blow, 20d. for a blade drawn on somebody or a theft, 5s. for a wound. Nobody can pay for a dead man. It is more each time, and whoever has run from the officers pays half as much again. What he owes is the price on his head in that town, and it waits until he comes back.
 - **C** The first time he sits until the next morning, three days for blood, and two days more each time after that. The third time he is whipped at the pillory in the market, and after that he goes to the block. [Punishments](punishments.md) says what is known of either.
-- **E** The pillory of York stood on the Pavement (9). **C** Ours stands in the Thursday Market until there is a Pavement.
+- **E** The pillory of York stood on the Pavement (9). **C** Ours stands in the Thursday Market.
 
 ## Sources
 
@@ -155,3 +166,11 @@ The quarter that the game shows, from the road outside Monk Bar down Goodramgate
 29. The same, pp. 544 to 546, insignia and officers. <https://www.british-history.ac.uk/vch/yorks/city-of-york/pp544-546>
 30. The same, pp. 491 to 498, prisons and gallows. <https://www.british-history.ac.uk/vch/yorks/city-of-york/pp491-498>
 31. *Liber Albus*, the ordinances of London on those who draw weapons and strike. <https://the-orb.arlima.net/encyclop/culture/towns/florilegium/government/gvjust09.html>
+32. *York city walls*. <https://en.wikipedia.org/wiki/York_city_walls>
+33. *York Castle*. <https://en.wikipedia.org/wiki/York_Castle>
+34. *Bridges of York*. <https://en.wikipedia.org/wiki/Bridges_of_York>
+35. *St Mary's Abbey, York*. <https://en.wikipedia.org/wiki/St_Mary%27s_Abbey,_York>
+36. *York Museum Gardens*, on the hospital. <https://en.wikipedia.org/wiki/York_Museum_Gardens>
+37. *Victoria County History, York* III, pp. 283 to 296, the friaries. <https://www.british-history.ac.uk/vch/yorks/vol3/pp283-296>
+38. *Holy Trinity Church, Micklegate, York*. <https://en.wikipedia.org/wiki/Holy_Trinity_Church,_Micklegate,_York>
+39. *Victoria County History, City of York*, 1961, pp. 84 to 91, crafts and where they lived. <https://www.british-history.ac.uk/vch/yorks/city-of-york/pp84-91>

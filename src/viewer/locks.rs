@@ -33,7 +33,7 @@ pub(super) const LEFT: u64 = 3 << 29;
 pub(super) fn needs(place: Place) -> u64 {
     let tenths = match place {
         Place::Way => 34,
-        Place::York => 56,
+        Place::York => 63,
         Place::Wharram => 70,
     };
     tenths * (1 << 30) / 10

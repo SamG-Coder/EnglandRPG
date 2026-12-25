@@ -11,7 +11,7 @@ const BESIDE: f32 = 0.5;
 
 /// Whether somebody who stands there is out of the picture, or behind a wall
 /// from side to side.
-fn unseen(at: Vec2, now: &Now) -> bool {
+pub(super) fn unseen(at: Vec2, now: &Now) -> bool {
     let eye = now.lens.eye;
     let aside = (at - eye.truncate()).normalize_or(Vec2::X).perp() * BESIDE;
     let high = |p: Vec2| p.extend(now.floor.ground_height(p) + 1.5);

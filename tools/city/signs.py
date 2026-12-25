@@ -334,7 +334,7 @@ APART = 2.3                      # metres between two signs of one side
 ALE = 55.                        # and between two houses with a bush
 
 
-def hang(city, h, p, origin, along, trade):
+def hang(city, h, p, origin, along, trade, size=1.):
     """Put the sign of a shop on the post beside it that is still free."""
     a = kit.unit(np.asarray(along, float)[:2])
     turn = np.array([[a[0], -a[1]], [a[1], a[0]]])
@@ -342,7 +342,7 @@ def hang(city, h, p, origin, along, trade):
     mid = .5*(p['a']+p['b'])
     for x in sorted(h.posts, key=lambda x: abs(x-mid)):
         x = float(np.clip(x, .17, h.wide-.17))
-        at = turn@(np.array([x, -h.jetty-.015])+np.array(h.tilt)*(z-.2))+np.asarray(origin, float)[:2]
+        at = turn@(np.array([x, -h.jetty-.015])+np.array(h.tilt)*(z-.2))*size+np.asarray(origin, float)[:2]
         if abs(x-mid) > 3.2 or any(np.hypot(*(at-q)) < APART for q, _ in city.signs):
             continue
         used = [n for q, n in city.signs if n.startswith(trade) and np.hypot(*(at-q)) < 60.]
@@ -350,22 +350,22 @@ def hang(city, h, p, origin, along, trade):
         name = f'{trade} {k+1}'
         city.signs.append((at, name))
         city.prototype('Sign '+name, lambda: sign(city.lone('sign', name), trade, k)).append(
-            [*at, float(origin[2])+z, float(np.arctan2(a[1], a[0])), 1., 0., 0.])
+            [*at, float(origin[2])+z*size, float(np.arctan2(a[1], a[0])), 1., 0., 0.])
         return True
     return False
 
 
-def ale(city, h, origin, along):
+def ale(city, h, origin, along, size=1.):
     """A bush over the door of a house without a shop, now and then."""
     if h.shops or not h.doors or h.storeys < 2:
         return
     a = kit.unit(np.asarray(along, float)[:2])
     turn = np.array([[a[0], -a[1]], [a[1], a[0]]])
     x, z = h.doors[0], 2.50
-    at = turn@np.array([x-.62 if x > 1.2 else x+.62, 0.])+np.asarray(origin, float)[:2]
+    at = turn@np.array([x-.62 if x > 1.2 else x+.62, 0.])*size+np.asarray(origin, float)[:2]
     if any(np.hypot(*(at-q)) < ALE for q in city.ales) or any(np.hypot(*(at-q)) < APART for q, _ in city.signs):
         return
     city.ales.append(at)
     k = len(city.ales) % 3+1
     city.prototype(f'Ale-stake {k}', lambda: bush(city.lone('ale', k), k)).append(
-        [*at, float(origin[2])+z, float(np.arctan2(a[1], a[0])), 1., 0., 0.])
+        [*at, float(origin[2])+z*size, float(np.arctan2(a[1], a[0])), 1., 0., 0.])
