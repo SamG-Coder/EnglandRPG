@@ -159,7 +159,9 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
     }
 
     let x = p.x.abs();
-    if z < 0.189 {
+    // The hem of a long gown hangs from the hips and the shins. With the foot
+    // it would tear off from the cloth above it.
+    if z < 0.189 && sleeve.is_none() {
         // The angled instep and laced quarters share a continuous field
         // from the toe break up to the shin, including the ankle folds.
         // Spread the bend over 50 mm around the ball of the foot so that
@@ -320,4 +322,31 @@ fn a_skirt_beside_the_hand_hangs_from_the_hips() {
     let pit = Vec3::new(0.18, 0., 1.10);
     let [none, half, all] = [0., 0.5, 1.].map(|share| arm(pit, share));
     assert!(none < half && half < all);
+}
+
+#[test]
+fn the_hem_of_a_long_gown_does_not_go_with_the_foot() {
+    let walk = super::tests::level(0.);
+    let shares = |x: f32, y: f32, z: f32| {
+        let own = weights(Vec3::new(x, y, z), &walk, Region::Sewn, Some(0.));
+        let left = 65535 - u32::from(own.weight[0]) - u32::from(own.weight[1]);
+        let all = [u32::from(own.weight[0]), u32::from(own.weight[1]), left];
+        let mut each = [0u32; JOINTS];
+        for (j, w) in own.joint.iter().zip(all) {
+            each[usize::from(*j)] += w;
+        }
+        each
+    };
+    for x in [-0.25, -0.1, 0.02, 0.18] {
+        for y in [-0.2, 0., 0.15] {
+            // The cloth just above the ankle and all of it below move as one.
+            let above = shares(x, y, 0.195);
+            for z in [0.03, 0.1, 0.185] {
+                let hem = shares(x, y, z);
+                let k = limb(usize::from(x > 0.));
+                assert_eq!(hem[k + FOOT] + hem[k + TOE], 0, "{x} {y} {z}");
+                assert!(hem.iter().zip(above).all(|(a, b)| a.abs_diff(b) < 700));
+            }
+        }
+    }
 }

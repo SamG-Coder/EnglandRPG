@@ -402,7 +402,7 @@ def surfaces(folder, man, stature):
                 for mark in np.unique(v[t[:, 0], 14]):
                     eyes.append((binding, int(mark), *compact(v, t[v[t[:, 0], 14] == mark])))
             elif not (item["slot"] == "body" and layer == "cloth"):
-                own, t = compact(v, unsewn(v, t) if hers else t)
+                own, t = compact(v, unsewn(v, t) if hers and slot != "body" else t)
                 if slot == "shirt" or slot in COATS:
                     own = sleeves(own, t, stature)
                 if slot == "mantle" or item["asset"].endswith("-gown"):
