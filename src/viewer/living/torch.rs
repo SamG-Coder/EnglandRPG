@@ -269,6 +269,26 @@ impl Torch {
         self.walls = Walls::new(rooms, floor.solids());
     }
 
+    /// Nothing is under way that he does with it where he stands.
+    pub fn may_cross(&self) -> bool {
+        self.deed.is_none()
+    }
+
+    /// He goes on with it in the place of this one, whose measures lie so far
+    /// from those of the other one. Here it is a copy that nobody else has.
+    /// Returns the number that it had there and the one that it has here.
+    pub fn takes_over(&mut self, from: &mut Self, by: Vec3) -> [u64; 2] {
+        self.last = from.last;
+        let (Some(own), Some(his)) = (self.men.first_mut(), from.men.first_mut()) else {
+            return [0; 2];
+        };
+        std::mem::swap(own, his);
+        std::mem::swap(&mut own.copy, &mut his.copy);
+        own.shift(by);
+        his.shift(-by);
+        [his.copy, own.copy]
+    }
+
     /// Where he goes by himself.
     pub fn way(&self) -> Option<Way> {
         let deed = self.deed?;

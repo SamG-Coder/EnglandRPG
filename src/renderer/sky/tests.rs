@@ -5,19 +5,36 @@ use super::*;
 const HORIZON: usize = (AIR[0] * AIR[1]) as usize;
 const PROJECTED: usize = HORIZON + (DOME[0] * DOME[1]) as usize;
 
+fn form(glass: bool, outdoor: bool, fire: bool, living: bool) -> Form {
+    Form {
+        map_bias: 0,
+        threads: false,
+        glass,
+        fill: false,
+        outdoor,
+        fire,
+        free_canopy: false,
+        portal: false,
+        armed: false,
+        living,
+        people: false,
+    }
+}
+
 #[test]
 fn allocate_all_reachable_passes() {
     use crate::dlss::Mode;
     for outdoor in [true, false] {
         for glass in [true, false] {
             for mode in [Mode::QUALITY, Mode::REFERENCE] {
-                let has = |index| Programs::needed(index, mode, glass, outdoor, false, false);
+                let has = |index| Programs::needed(index, mode, form(glass, outdoor, false, false));
                 assert!([0, 2, 3, 8, 9, 10].into_iter().all(has));
                 assert_eq!(has(5), glass);
-                let lit = |index| Programs::needed(index, mode, glass, outdoor, true, false);
+                let lit = |index| Programs::needed(index, mode, form(glass, outdoor, true, false));
                 assert!((11..=13).chain([22]).all(|i| !has(i) && lit(i)));
                 assert!((14..=21).all(|i| has(i) == outdoor));
-                let eyes = |lives| Programs::needed(meter::PASS, mode, glass, outdoor, true, lives);
+                let eyes =
+                    |lives| Programs::needed(meter::PASS, mode, form(glass, outdoor, true, lives));
                 assert!(eyes(true) && !eyes(false));
                 if mode == Mode::QUALITY {
                     assert!([1, 4, 6, 7].into_iter().all(|i| !has(i)));
@@ -119,28 +136,34 @@ fn check_village_daylight() -> Result<()> {
         "missing terrain pair in village export"
     );
     assert_eq!(
-        r.world.report["terrain_image_bytes"],
-        r.terrain.allocated_bytes()
+        r.place.world.report["terrain_image_bytes"],
+        r.place.terrain.allocated_bytes()
     );
-    let table_bytes = r.world.report["ground_table_bytes"].as_u64().unwrap();
-    let omitted = r.world.report["terrain_omitted_bytes"].as_u64().unwrap();
-    assert_eq!(omitted, u64::from(r.world.map_bias) * 4);
+    let table_bytes = r.place.world.report["ground_table_bytes"].as_u64().unwrap();
+    let omitted = r.place.world.report["terrain_omitted_bytes"]
+        .as_u64()
+        .unwrap();
+    assert_eq!(omitted, u64::from(r.place.world.map_bias) * 4);
     assert_eq!(
-        r.world.maps.size + omitted,
+        r.place.world.maps.size + omitted,
         size_of_val(scene.maps.as_slice()) as u64
-            + r.world.report["coverage_table_bytes"].as_u64().unwrap()
+            + r.place.world.report["coverage_table_bytes"]
+                .as_u64()
+                .unwrap()
             + table_bytes
-            + r.world.report["surface_table_bytes"].as_u64().unwrap()
+            + r.place.world.report["surface_table_bytes"]
+                .as_u64()
+                .unwrap()
     );
-    if r.terrain.active() {
+    if r.place.terrain.active() {
         assert_eq!(omitted, 96 * 1024 * 1024);
-        assert_eq!(r.world.ground_source, -1.);
+        assert_eq!(r.place.world.ground_source, -1.);
         assert_eq!(table_bytes, 0, "redundant software ground mip table");
     } else {
         assert_eq!(omitted, 0);
         assert!(table_bytes > 0);
         assert_eq!(
-            r.world.ground_source as usize,
+            r.place.world.ground_source as usize,
             scene.maps.len().next_multiple_of(16),
             "expected the filtered ground after the source maps"
         );

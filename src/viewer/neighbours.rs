@@ -33,6 +33,11 @@ const BEHIND: f32 = 14.;
 /// seconds after the last one until he stands still.
 const STRIDE: f32 = 0.8;
 const REST: f32 = 3.;
+/// When many are seen again at once, only so many of those beyond this
+/// distance get into their step in one picture. The clothes of each of them
+/// take long to settle.
+const FRESH: usize = 4;
+const LATER: f32 = 25.;
 /// Half the depth and the width that he takes up on the ground.
 const HALF: Vec2 = Vec2::new(0.15, 0.24);
 /// The solid of somebody without a place.
@@ -59,6 +64,8 @@ struct Neighbour {
     /// new one since then.
     drawn: Vec3,
     stale: bool,
+    /// He was put here or gets into his step anew.
+    again: bool,
     /// Seconds until he has come to rest after a walk.
     restless: f32,
     /// He has no time to lose and is on his way.
@@ -156,7 +163,7 @@ impl Neighbour {
     /// Nobody saw him for a while. Where he is seen again he is in the middle
     /// of a step.
     fn catch_up(&mut self, floor: &Footing, dt: f32) {
-        self.stale = false;
+        (self.stale, self.again) = (false, true);
         let ground = |p: Vec2| floor.ground_height(p);
         let end = self.place.truncate() - self.velocity * dt;
         let base = self.place.z - ground(self.place.truncate());
@@ -235,6 +242,7 @@ impl Neighbours {
                 along: Vec2::NEG_Y,
                 drawn: Vec3::ZERO,
                 stale: false,
+                again: false,
                 restless: 0.,
                 swift: false,
                 aside: 0.,
@@ -264,7 +272,7 @@ impl Neighbours {
         it.gait.reset(it.place, yaw(it.side));
         [it.aside, it.alone] = [0.; 2];
         it.turned = false;
-        it.frame = None;
+        (it.frame, it.again) = (None, true);
         (it.course, it.velocity, it.along) = (None, Vec2::ZERO, it.side);
         (it.drawn, it.stale, it.restless) = (it.place, false, 0.);
         (it.down, it.buried) = (false, false);
@@ -415,6 +423,7 @@ impl Neighbours {
         dt: f32,
     ) -> Vec<Frame> {
         let eyes = self.eyes(player);
+        let mut fresh = 0;
         let go_on = |it: &mut Neighbour| {
             if let Some(frame) = it.frame.as_ref().filter(|_| it.down) {
                 return frame.clone();
@@ -426,7 +435,9 @@ impl Neighbours {
             // Where he is told to turn round, he has done it when nobody sees
             // him.
             let turns = it.told.is_some() && it.front().dot(side) < TURNED;
-            if let Some(frame) = it.frame.as_mut().filter(|_| !seen) {
+            let late = it.stale && it.place.distance(camera.eye) > LATER;
+            let waits = late && fresh == FRESH;
+            if let Some(frame) = it.frame.as_mut().filter(|_| !seen || waits) {
                 it.stale |= gone != Vec3::ZERO || turns;
                 if it.stale {
                     frame.root += gone;
@@ -434,10 +445,12 @@ impl Neighbours {
                 }
                 return frame.clone();
             }
+            fresh += usize::from(late);
             if it.stale {
                 it.catch_up(floor, dt);
             }
-            let frame = it.advance(eyes, floor, dt);
+            let mut frame = it.advance(eyes, floor, dt);
+            frame.again = std::mem::take(&mut it.again);
             it.frame = Some(frame.clone());
             frame
         };
@@ -587,6 +600,41 @@ mod tests {
             // Before their eyes he takes his time.
             assert!(look(Vec3::NEG_X, Vec2::NEG_Y).y > 0.9, "{hz}");
         }
+    }
+
+    #[test]
+    fn a_crowd_that_comes_into_view_does_not_hold_up_one_picture() {
+        let edge = Vec2::splat(90.);
+        let mut floor = Footing::level([-edge, edge], Vec2::splat(9.)).unwrap();
+        let walk = Arc::new(level(0.02));
+        let at = |i: usize, far: f32| [Vec2::new(i as f32, far), Vec2::NEG_Y];
+        let mut men: Vec<_> = (0..10).map(|i| at(i, 60.)).collect();
+        men.push(at(0, 8.));
+        let men = men.into_iter().map(|at| (walk.clone(), at)).collect();
+        let mut others = Neighbours::new(walk.clone(), men, &mut floor).unwrap();
+        let own = (Locomotion::new(Vec3::ZERO, 0.)).step(&walk, Vec3::ZERO, 0., |_| 0.);
+        let mut look = |way: Vec3, goes: f32| {
+            let eye = Vec3::Z * 1.6;
+            let camera = Camera::new(eye, eye + way, 60.).unwrap();
+            for man in &mut others.all {
+                man.place.x += goes;
+                man.restless = 1.;
+            }
+            others.advance(&own.frame, &camera, &floor, 0.02)
+        };
+        look(Vec3::Y, 0.);
+        let mut before = look(Vec3::NEG_Y, 2.);
+        let mut fresh = vec![];
+        for _ in 0..4 {
+            let now = look(Vec3::Y, 0.);
+            let moves = |(a, b): (&Frame, &Frame)| a.time != b.time;
+            fresh.push(before.iter().zip(&now).filter(|it| moves(*it)).count());
+            // Wherever they have gone, they are there at once.
+            assert!(now.iter().take(10).all(|it| it.root.x > 1.9));
+            before = now;
+        }
+        // Whoever stands near him never waits.
+        assert_eq!(fresh, [5, 9, 11, 11]);
     }
 
     #[test]

@@ -43,7 +43,7 @@ use hair::Hair;
 use mesh_inputs::MeshInputs;
 pub(crate) use mesh_inputs::STREAM_BLOCK_VERTICES;
 use moving::Moving;
-use std::rc::Rc;
+use std::sync::Arc;
 pub(crate) use {
     bodies::{CORNER, Shared},
     corners::{Corner, Kinds},
@@ -66,14 +66,14 @@ fn triangles<'a>(scene: &'a Scene, part: &Part) -> &'a [u32] {
 }
 
 struct Staging<'a> {
-    g: &'a Rc<Gpu>,
+    g: &'a Arc<Gpu>,
     cmd: vk::CommandBuffer,
     uploads: Vec<Buffer>,
     tray: Option<tray::Tray<'a>>,
 }
 
 impl<'a> Staging<'a> {
-    fn new(g: &'a Rc<Gpu>, cmd: vk::CommandBuffer) -> Self {
+    fn new(g: &'a Arc<Gpu>, cmd: vk::CommandBuffer) -> Self {
         Self {
             g,
             cmd,
@@ -176,9 +176,31 @@ fn joinable(s: &Scene, threads: Option<&Tail>) -> Vec<bool> {
     fixed
 }
 
+/// How many parts share each structure, one after the other.
+fn groups(parts: &[Part], joinable: &[bool], most: u32) -> Vec<usize> {
+    let mut groups: Vec<(usize, u32)> = vec![];
+    let mut open = false;
+    for (part, &joins) in parts.iter().zip(joinable) {
+        match groups.last_mut() {
+            Some((parts, triangles))
+                if open && joins && triangles.saturating_add(part.count) <= most =>
+            {
+                *parts += 1;
+                *triangles += part.count;
+            }
+            _ => groups.push((1, part.count)),
+        }
+        open = joins;
+    }
+    groups.into_iter().map(|group| group.0).collect()
+}
+
+/// Where a structure lies. Many that stand still share a buffer.
+type Berth = (Arc<Buffer>, u64);
+
 struct Structure {
     raw: vk::AccelerationStructureKHR,
-    backing: Buffer,
+    backing: Arc<Buffer>,
     geometry: Vec<Geometry>,
     level: Level,
     flags: Flags,
@@ -202,7 +224,7 @@ impl Drop for Structure {
 impl Structure {
     /// How much a structure takes at most, and what it needs meanwhile.
     fn sizes(
-        g: &Rc<Gpu>,
+        g: &Arc<Gpu>,
         level: Level,
         geometry: &[Geometry],
         flags: Flags,
@@ -227,15 +249,29 @@ impl Structure {
     }
 
     fn new(
-        g: &Rc<Gpu>,
+        g: &Arc<Gpu>,
         level: Level,
         geometry: Vec<Geometry>,
         flags: Flags,
         scratch_cursor: &mut u64,
     ) -> Result<Self> {
         let size = Self::sizes(g, level, &geometry, flags);
+        let berth = Self::berth(g, size.acceleration_structure_size)?;
+        Self::at(berth, level, geometry, flags, &size, scratch_cursor)
+    }
+
+    fn at(
+        berth: Berth,
+        level: Level,
+        geometry: Vec<Geometry>,
+        flags: Flags,
+        size: &vk::AccelerationStructureBuildSizesInfoKHR,
+        scratch_cursor: &mut u64,
+    ) -> Result<Self> {
         let bytes = size.acceleration_structure_size;
-        let (backing, raw) = Self::room(g, level, bytes)?;
+        let raw = Self::room(&berth, level, bytes)?;
+        let backing = berth.0;
+        let g = &backing.gpu;
         let scratch_offset = *scratch_cursor;
         let required = size.build_scratch_size.max(size.update_scratch_size);
         let scratch_bytes = required.next_multiple_of(g.scratch_alignment);
@@ -252,31 +288,31 @@ impl Structure {
         })
     }
 
-    /// An empty structure in a buffer of its own.
+    /// A buffer that belongs to one alone, or whose first one it is.
+    fn berth(g: &Arc<Gpu>, bytes: u64) -> Result<Berth> {
+        let usage = Usage::ACCELERATION_STRUCTURE_STORAGE_KHR | Usage::SHADER_DEVICE_ADDRESS;
+        Ok((Arc::new(Buffer::new(g, bytes, usage, false)?), 0))
+    }
+
+    /// An empty structure.
     fn room(
-        g: &Rc<Gpu>,
+        (backing, at): &Berth,
         level: Level,
         bytes: u64,
-    ) -> Result<(Buffer, vk::AccelerationStructureKHR)> {
-        let backing = Buffer::new(
-            g,
-            bytes,
-            Usage::ACCELERATION_STRUCTURE_STORAGE_KHR | Usage::SHADER_DEVICE_ADDRESS,
-            false,
-        )?;
+    ) -> Result<vk::AccelerationStructureKHR> {
         let ci = vk::AccelerationStructureCreateInfoKHR::default()
             .ty(level)
             .buffer(backing.raw)
+            .offset(*at)
             .size(bytes);
-        let raw = unsafe { g.accel.create_acceleration_structure(&ci, None)? };
-        Ok((backing, raw))
+        Ok(unsafe { backing.gpu.accel.create_acceleration_structure(&ci, None)? })
     }
 
     /// Record a copy of the size that the card has named. It takes over the
     /// shape. The old one has to stay until the card is done.
-    fn shrink(&mut self, cmd: vk::CommandBuffer, size: u64) -> Result<Self> {
+    fn shrink(&mut self, cmd: vk::CommandBuffer, size: u64, berth: Berth) -> Result<Self> {
         let g = &self.backing.gpu;
-        let (backing, raw) = Self::room(g, self.level, size)?;
+        let raw = Self::room(&berth, self.level, size)?;
         let info = vk::CopyAccelerationStructureInfoKHR::default()
             .src(self.raw)
             .dst(raw)
@@ -284,7 +320,7 @@ impl Structure {
         unsafe { g.accel.cmd_copy_acceleration_structure(cmd, &info) };
         Ok(Self {
             raw,
-            backing,
+            backing: berth.0,
             geometry: std::mem::take(&mut self.geometry),
             level: self.level,
             flags: self.flags,
@@ -350,7 +386,7 @@ struct Scratch {
 }
 
 impl Scratch {
-    fn new(g: &Rc<Gpu>, bytes: u64) -> Result<Self> {
+    fn new(g: &Arc<Gpu>, bytes: u64) -> Result<Self> {
         // Both the base address and every subrange must be aligned.
         let buffer = Buffer::new(
             g,
@@ -489,6 +525,9 @@ pub struct UploadOptions {
     pub map_bias: u32,
     /// Let fixed outdoor meshes share a structure.
     pub join: bool,
+    /// The most triangles that share one, if there is a limit. The card builds
+    /// a structure in one go, and beside a game that shall not take long.
+    pub most: Option<u32>,
     /// Hair as round threads. The card has to know them.
     pub threads: bool,
 }
@@ -671,7 +710,7 @@ impl World {
         }
     }
 
-    pub fn upload(g: &Rc<Gpu>, q: &mut Queue, s: &Scene, options: UploadOptions) -> Result<Self> {
+    pub fn upload(g: &Arc<Gpu>, q: &mut Queue, s: &Scene, options: UploadOptions) -> Result<Self> {
         let input =
             Usage::SHADER_DEVICE_ADDRESS | Usage::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
         let mut stage = Staging::over_tray(g, q)?;
@@ -769,7 +808,7 @@ impl World {
 
         // The scratch of a build is needed only now, and the structures share
         // it in batches (press.rs). What moves keeps room for its refits.
-        let mut press = press::Press::default();
+        let mut press = press::Press::new(q.is_beside());
         let mut slots = moving::Slots::default();
         let mut idle: Vec<Vec<Geometry>> = vec![];
         let mut top_bytes = 0;
@@ -781,11 +820,14 @@ impl World {
             s.parts[ordinary..].iter().all(|p| p.spare),
             "spare parts belong at the end"
         );
-        for group in joinable(s, threads)[..ordinary].chunk_by(|a, b| options.join && *a && *b) {
+        let mut joins = joinable(s, threads);
+        joins.iter_mut().for_each(|it| *it &= options.join);
+        let most = options.most.unwrap_or(u32::MAX);
+        for group in groups(&s.parts[..ordinary], &joins, most) {
             let first = poses.len();
             let moves = s.parts[first].kind.deforms();
-            let mut shape = Vec::with_capacity(group.len());
-            for (index, part) in s.parts.iter().enumerate().skip(first).take(group.len()) {
+            let mut shape = Vec::with_capacity(group);
+            for (index, part) in s.parts.iter().enumerate().skip(first).take(group) {
                 ensure!(
                     rigid(part.placement)
                         && (moves || part.kind == Kind::Head || part.placement == Mat4::IDENTITY),
@@ -828,7 +870,7 @@ impl World {
             }
             // The first part places the structure. The others keep their
             // slot without one, and each finds its own triangles there.
-            if group.len() > 1 {
+            if group > 1 {
                 poses[first].triangle_and_mask |= 0x00ff_ffff;
             }
             bottom.resize_with(poses.len(), || None);
@@ -842,11 +884,16 @@ impl World {
                     continue;
                 }
             }
-            if press.add(g, first, shape, flags)? {
-                press.flush(q, &mut stage, |part, b| {
-                    poses[part].blas = b.address();
-                    bottom[part] = Some(b);
-                })?;
+            let full = press.is_full_with(press::count(&shape));
+            let mut place = |part: usize, b: Structure| {
+                poses[part].blas = b.address();
+                bottom[part] = Some(b);
+            };
+            if full {
+                press.flush(q, &mut stage, &mut place)?;
+            }
+            if press.add(g, first, shape, flags) {
+                press.flush(q, &mut stage, &mut place)?;
             }
         }
         press.flush(q, &mut stage, |part, b| {
@@ -1008,8 +1055,15 @@ impl World {
         (self.skin.iter().zip(frame.people())).any(|(s, (f, dress))| s.dirty(f, dress))
     }
 
+    /// Whoever goes on in this place comes from another one, whose measures lie
+    /// so far from these. `who` are his numbers there and here.
+    pub fn takes_over(&mut self, from: &mut Self, who: [usize; 2], by: Vec3) -> Result<()> {
+        let [his, own] = who;
+        let own = self.skin.get_mut(own).context("nobody comes here")?;
+        own.takes_over(from.skin.get_mut(his).context("nobody leaves there")?, by)
+    }
+
     /// All steps of an update in one go.
-    #[cfg(test)]
     pub fn update(
         &mut self,
         q: &Queue,
@@ -1066,7 +1120,7 @@ impl World {
             "incomplete instance pose"
         );
         ensure!(
-            [frame.actors.len(), frame.dress.len()] == [self.skin.len(); 2],
+            frame.actors.len() == self.skin.len() && frame.dress.len() <= frame.actors.len(),
             "missing actor pose"
         );
         ensure!(times.iter().all(|t| t.is_finite()), "invalid wind pose");

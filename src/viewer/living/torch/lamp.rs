@@ -30,6 +30,12 @@ pub(super) struct Lamp {
 }
 
 impl Lamp {
+    pub fn shift(&mut self, by: Vec3) {
+        self.last = self.last.map(|(at, speed)| (at + by, speed));
+        self.was = self.was.map(|at| Mat4::from_translation(by) * at);
+        self.seen.iter_mut().for_each(|flame| flame.shift(by));
+    }
+
     /// Where it hangs from this grip after so many seconds. +X is up on it.
     pub fn hang(&mut self, grip: Mat4, dt: f32) -> Mat4 {
         let along = grip.z_axis.truncate().normalize_or(Vec3::NEG_Y);

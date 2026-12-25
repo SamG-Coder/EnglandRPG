@@ -3,6 +3,7 @@
 
 mod accel;
 mod beasts;
+mod beside;
 mod bread;
 mod bulk;
 mod clock;
@@ -15,6 +16,7 @@ mod fibre_test;
 mod footing;
 mod gate;
 mod gpu;
+mod heap;
 mod legend;
 mod menu;
 mod motion;
@@ -58,6 +60,9 @@ use std::{
     path::PathBuf,
     time::Instant,
 };
+
+#[global_allocator]
+static HEAP: heap::Heap = heap::Heap;
 
 const HELP: &str = "EnglandRPG | Wharram Percy
 englandrpg --village [viewer options]  (walk West Row)
@@ -850,7 +855,7 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
         "interior_ev":scene.site.iter().flat_map(|s| &s.interiors)
             .map(|zone|zone.adjustment(camera.eye)).fold(0.,f32::max),
         "max_vertices":o.settings.depth,"preview_filter":o.settings.filter,"warmup":o.warmup,
-        "validation":o.validate,"as":r.world.report,"init_after_device_ms":setup,
+        "validation":o.validate,"as":r.place.world.report,"init_after_device_ms":setup,
         "gpu_trace_ms":stats(&trace),"gpu_resolve_ms":stats(&resolve),"cpu_submit_wait_ms":stats(&cpu),
         "capture_gpu_copy_ms":c.ms,"elapsed_ms":elapsed,"memory":memory,
         "path_rays":c.counts[0],"shadow_rays":c.counts[1],"mean_rgb":sum.map(|v|v/c.rgb.len() as f64)});
@@ -1043,6 +1048,15 @@ fn read_scene(o: &Options) -> Result<Scene> {
         gpu::check(&o.adapter)?;
         load_mark("card");
     }
+    read(o, shown)
+}
+
+/// The same while another place is shown. The card is known by then.
+fn read_beside_a_game(o: &Options) -> Result<Scene> {
+    read(o, true)
+}
+
+fn read(o: &Options, shown: bool) -> Result<Scene> {
     let beasts = o.cast.iter().flat_map(|cast| &cast.beasts);
     let beasts: Vec<_> = beasts.map(|it| it.body.as_path()).collect();
     let added =

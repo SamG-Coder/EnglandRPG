@@ -50,6 +50,14 @@ pub struct Flame {
     pub coals: Option<Coals>,
 }
 
+impl Flame {
+    /// The same flame in a place whose measures lie so far from these.
+    pub fn shift(&mut self, by: Vec3) {
+        self.line.iter_mut().for_each(|p| *p += by.extend(0.));
+        self.was.iter_mut().for_each(|p| *p += by);
+    }
+}
+
 /// Coals of a forge: how wide they are, in metres, and how hot, in kelvin.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Coals {

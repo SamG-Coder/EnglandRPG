@@ -103,7 +103,7 @@ impl Survey {
                 let slot = key - 1;
                 let pixel = [i as u32 % f.w, i as u32 / f.w];
                 // Both ground maps can contribute to a single primary hit.
-                let address = (r.material_layers.0[slot / 4][slot % 4] >> 5) - 1;
+                let address = (r.place.material_layers.0[slot / 4][slot % 4] >> 5) - 1;
                 let fraction = (word >> 5) & 255;
                 if self.turf_address.is_some() && address == 0 && fraction > 0 {
                     turf.add(pixel);
@@ -117,7 +117,7 @@ impl Survey {
             .iter()
             .enumerate()
             .filter(|(_, span)| span.hits > 0)
-            .map(|(i, span)| span.row((r.material_layers.0[i / 4][i % 4] >> 5) - 1))
+            .map(|(i, span)| span.row((r.place.material_layers.0[i / 4][i % 4] >> 5) - 1))
             .collect();
         if let Some(address) = self.turf_address.filter(|_| turf.hits > 0) {
             maps.push(turf.row(address));

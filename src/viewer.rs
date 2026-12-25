@@ -20,7 +20,10 @@ mod experiment;
 mod flesh_review;
 mod input;
 // Not every system uses all of it yet.
+mod grounds;
 mod living;
+mod locks;
+mod lost;
 mod menu_review;
 mod neighbours;
 mod pacing;
@@ -33,6 +36,9 @@ pub(crate) mod preferences;
 pub(crate) mod priority;
 mod review;
 mod road;
+/// Nobody sends for another place yet. The locks on the way will.
+#[cfg_attr(not(test), allow(dead_code))]
+mod stream;
 mod swim;
 mod understudy;
 mod village_review;
@@ -197,6 +203,10 @@ fn live_step(seconds: f32) -> f32 {
 
 struct Live {
     audio: Option<crate::sound::Output>,
+    /// The place that he can come to next. It goes before the card.
+    locks: locks::Locks,
+    /// From this the people of this place can come to live there once more.
+    base: Option<grounds::Base>,
     // Retire the swapchain and any generated presents before releasing guides.
     chain: Chain,
     renderer: Renderer,
@@ -424,6 +434,7 @@ impl Live {
             None
         };
         let mut bout = bout;
+        let mut bare = None;
         let living = match (&o.cast, &mut footing, &mut bout) {
             (Some(cast), Some(floor), Some(bout)) => {
                 let whole = |site: &crate::site::Site| {
@@ -455,6 +466,7 @@ impl Live {
                     living.go_on_to(hour);
                 }
                 let herd: Vec<_> = cast.beasts.iter().map(|it| it.who.clone()).collect();
+                bare = Some(floor.clone());
                 living.settle(scene, &herd, floor)?;
                 // Speed is measured on the walk of the other reviews.
                 if o.bench.is_none() {
@@ -500,8 +512,12 @@ impl Live {
             renderer.q.enable_probes()?;
         }
         let card = given.card.take().context("a card")?;
+        let visits = visits::Visits::new(scene, footing.as_ref());
+        let mut source = source;
+        let rig = source.slims();
         Ok(Self {
             audio,
+            locks: Default::default(),
             renderer,
             chain: card.chain,
             pause: card.pause,
@@ -510,16 +526,16 @@ impl Live {
             grounded: (o.grounded
                 || o.walk
                 || o.third_person
-                || (scene.site.is_some() && o.camera.is_none()))
+                || (source.site.is_some() && o.camera.is_none()))
                 && footing.is_some(),
-            visits: visits::Visits::new(scene, footing.as_ref()),
+            visits,
             player,
             bout,
-            errand: bread::Errand::new(scene),
+            errand: bread::Errand::new(&source),
             work,
             neighbours,
             living,
-            gate: scene.site.as_ref().and_then(|site| site.gate.clone()),
+            gate: source.site.as_ref().and_then(|site| site.gate.clone()),
             footing,
             clock: Instant::now(),
             pacing,
@@ -528,7 +544,7 @@ impl Live {
             // The window can have changed while he was on the road.
             dirty: !first,
             help: false,
-            cue: if first && scene.site.is_some() && o.smoke == 0 && o.check_generation.is_none() {
+            cue: if first && source.site.is_some() && o.smoke == 0 && o.check_generation.is_none() {
                 (
                     "Click to look       WASD   Walk       Shift   Run       Esc   Menu",
                     5.,
@@ -540,7 +556,11 @@ impl Live {
             home,
             replay_hz: 60.,
             close: None,
-            rig: source.into_rig(),
+            rig,
+            base: bare.map(|floor| grounds::Base {
+                scene: source,
+                floor,
+            }),
         })
     }
     fn pointer_look(&mut self, dx: f32, dy: f32) {
@@ -580,7 +600,7 @@ impl Live {
         }
     }
     fn press(&mut self, k: K, o: &Options) {
-        if k == K::F1 && self.renderer.outdoor {
+        if k == K::F1 && self.renderer.outdoor() {
             self.help = !self.help;
             self.cue.1 = 0.;
             return;
@@ -682,6 +702,7 @@ impl Live {
             // Do not let a diagnostic signal bleed into a different view.
             r.cut();
         }
+        let outdoor = r.outdoor();
         let s = &mut r.settings;
         match k {
             K::KeyC if self.footing.is_some() => {
@@ -690,7 +711,7 @@ impl Live {
                 self.grounded = !self.grounded;
                 p.follow = false;
             }
-            K::KeyH => s.curve = s.curve.next(r.outdoor),
+            K::KeyH => s.curve = s.curve.next(outdoor),
             K::F11 => {
                 self.chain.suspend();
                 let fullscreen = self.window.fullscreen().is_none();
@@ -707,7 +728,7 @@ impl Live {
                     p.running = true;
                 }
             }
-            K::KeyJ | K::KeyK if !r.outdoor => p.snap_studio(k),
+            K::KeyJ | K::KeyK if !outdoor => p.snap_studio(k),
             K::KeyU | K::KeyI | K::KeyN | K::KeyM | K::F6 => {
                 if let Some(experiment) = &mut p.experiment {
                     experiment.press(k);
@@ -742,7 +763,7 @@ impl Live {
             K::KeyR => {
                 player::cut(r, &mut self.player, self.home);
                 self.grounded =
-                    (o.grounded || o.walk || o.third_person || (r.outdoor && o.camera.is_none()))
+                    (o.grounded || o.walk || o.third_person || (r.outdoor() && o.camera.is_none()))
                         && self.footing.is_some();
                 *p = Playback::new(o);
             }
@@ -770,15 +791,21 @@ impl Live {
         }
         self.dirty |= !self.chain.present()?;
         let caps = self.chain.available();
-        if self
-            .pause
-            .active
-            .nvidia
-            .presentation
-            .resolve(caps, true)
-            .is_err()
-        {
-            self.pause.resolve_presentation(caps, false)?;
+        let now = Instant::now();
+        let wants = self.pause.active.nvidia.presentation;
+        let g = &self.renderer.g;
+        let room = || g.room().is_none_or(|bytes| bytes >= lost::ROOM);
+        let changed = if wants.resolve(caps, true).is_err() {
+            self.pause.loses_presentation(caps, now)?;
+            true
+        } else {
+            self.pause.tries_presentation(now, room) && {
+                self.chain.recovers();
+                (self.pause).resolve_presentation(self.chain.available(), false)?;
+                true
+            }
+        };
+        if changed {
             self.chain
                 .configure(self.pause.active.nvidia.presentation)?;
             self.dirty = true;
@@ -1085,7 +1112,7 @@ impl Live {
         r.darken(living.map_or(week.map_or(0., Week::dark), living::Living::dark));
         if let Some(panel) = panel {
             r.menu(panel)?;
-        } else if r.outdoor || self.bout.is_some() {
+        } else if r.outdoor() || self.bout.is_some() {
             use crate::legend::Text;
             let free = self.bout.as_ref().is_none_or(|bout| bout.duel.bare());
             let mut hint = self
@@ -1171,6 +1198,7 @@ impl Live {
         if o.smoke == 0 {
             ensure!(r.q.pending(), "live frame did not queue");
             self.pacing.queued(acquire, simulation, present, interval);
+            self.locks.goes_on(&self.renderer)?;
             // Generated pictures follow a frame at once and come first.
             if !self.pause.active.nvidia.presentation.generated() {
                 self.head_start(dt)?;
@@ -1178,6 +1206,7 @@ impl Live {
         } else {
             self.pacing.gpu_ms = Some(times.iter().sum::<f64>() + r.update_ms + r.reconstruct_ms);
             self.present_frame()?;
+            self.locks.goes_on(&self.renderer)?;
             if self.frames == 0 {
                 crate::load_mark("first present");
             }
@@ -1386,7 +1415,7 @@ impl ApplicationHandler for App {
                 }
                 let known =
                     Input::movement_key(k) || (l.living.is_some() && living::Living::takes(k));
-                if l.pause.open() || (l.renderer.outdoor && !known) {
+                if l.pause.open() || (l.renderer.outdoor() && !known) {
                     return;
                 }
                 if !l.input.key(k, event.state, is_synthetic, event.repeat) {

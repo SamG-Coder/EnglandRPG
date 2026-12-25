@@ -159,6 +159,24 @@ impl Dress {
         }
     }
 
+    /// He goes on in the place of this one with all that he has on.
+    pub fn takes_over(&mut self, from: &mut Self) {
+        for (own, his) in self.men.iter_mut().zip(&mut from.men).take(1) {
+            std::mem::swap(own, his);
+        }
+        for (own, his) in [
+            (&mut self.worn, &mut from.worn),
+            (&mut self.seen, &mut from.seen),
+        ] {
+            if let Some((own, his)) = own.first_mut().zip(his.first_mut()) {
+                std::mem::swap(own, his);
+            }
+        }
+        if let Some((own, his)) = self.close.first_mut().zip(from.close.first()) {
+            own.now = his.now;
+        }
+    }
+
     pub fn settle(&mut self, scene: &Scene, cast: &[String], kinds: &Kinds, parish: &Parish) {
         self.men = (cast.iter().zip(&scene.actors))
             .map(|(who, actor)| Fitted::new(who, actor, kinds))

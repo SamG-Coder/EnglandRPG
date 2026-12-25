@@ -832,6 +832,7 @@ fn frames(fit: &Fitting) -> Result<Vec<Frame>> {
                 }),
                 press: None,
                 bath: None,
+                again: false,
             })
         })
         .collect()

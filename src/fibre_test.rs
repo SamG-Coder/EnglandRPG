@@ -18,7 +18,7 @@ use crate::{
 };
 use anyhow::Result;
 use glam::{DVec3, Vec3, Vec4};
-use std::{f64::consts::PI, rc::Rc};
+use std::{f64::consts::PI, sync::Arc};
 
 const SIDE: u32 = 32;
 const P: Vec3 = Vec3::Z;
@@ -300,7 +300,7 @@ fn strand_light_gpu() -> Result<()> {
     Ok(())
 }
 
-fn light_on(device: &Rc<Gpu>, threads: bool) -> Result<()> {
+fn light_on(device: &Arc<Gpu>, threads: bool) -> Result<()> {
     let settings = Settings {
         dlss: crate::dlss::Mode::REFERENCE,
         depth: 1,

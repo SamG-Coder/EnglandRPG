@@ -2,7 +2,7 @@
 //! a place at its edge, and so many hours later he is at the other end of it.
 //! Everything that he has on him comes along, and so does the horse below him
 //! or at his rope.
-use super::{Basis, Fell, Left, Parish, Place};
+use super::{Basis, Fell, Left, Lock, Parish, Place};
 use glam::Vec2;
 use serde::Deserialize;
 use std::sync::LazyLock;
@@ -34,17 +34,18 @@ pub struct Road {
     _basis: Basis,
 }
 
-static ROADS: LazyLock<Vec<Road>> = LazyLock::new(|| {
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct File {
-        #[serde(rename = "about")]
-        _about: String,
-        roads: Vec<Road>,
-    }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct File {
+    #[serde(rename = "about")]
+    _about: String,
+    roads: Vec<Road>,
+    pub locks: Vec<Lock>,
+}
+
+pub(super) static ROADS: LazyLock<File> = LazyLock::new(|| {
     let text = include_str!("../../assets/life/roads.json");
-    let file: File = serde_json::from_str(text).expect("assets/life/roads.json");
-    file.roads
+    serde_json::from_str(text).expect("assets/life/roads.json")
 });
 
 /// How far he is from the edge over which a road goes.
@@ -60,12 +61,12 @@ pub enum Edge {
 
 impl Road {
     pub fn between(from: Place, to: Place) -> Option<&'static Self> {
-        ROADS.iter().find(|it| it.from == from && it.to == to)
+        ROADS.roads.iter().find(|it| it.from == from && it.to == to)
     }
 
     /// Those that leave this place.
     pub fn out_of(place: Place) -> impl Iterator<Item = &'static Self> {
-        ROADS.iter().filter(move |it| it.from == place)
+        ROADS.roads.iter().filter(move |it| it.from == place)
     }
 
     /// Seconds of the whole way.

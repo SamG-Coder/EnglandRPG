@@ -52,6 +52,7 @@ fn player_frame(time: f32, root: Vec3, yaw: f32) -> Frame {
         joints: [Rigid::ID; crate::people::JOINTS],
         press: None,
         bath: None,
+        again: false,
     }
 }
 

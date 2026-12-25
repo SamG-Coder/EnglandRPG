@@ -39,7 +39,7 @@ pub(super) struct Water {
 }
 
 impl Water {
-    pub fn new(g: &Rc<Gpu>) -> Result<Self> {
+    pub fn new(g: &Arc<Gpu>) -> Result<Self> {
         let bytes = 4 * Ripples::WORDS;
         let usage = Usage::STORAGE_BUFFER | Usage::SHADER_DEVICE_ADDRESS;
         let storage = Buffer::new(g, bytes as u64, usage, true)?;

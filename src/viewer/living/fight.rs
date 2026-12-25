@@ -56,6 +56,13 @@ pub(super) struct Fight {
     warded: [u32; 2],
 }
 
+impl Fight {
+    /// He goes on in the place of this one.
+    pub fn takes_over(&mut self, from: &Self) {
+        (self.gave_up, self.warded) = (from.gave_up, from.warded);
+    }
+}
+
 /// Whom he faces out of those who could fight, not farther away than `near`.
 /// The `second` stands against him already.
 fn faces(

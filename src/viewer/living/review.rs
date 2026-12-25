@@ -4,7 +4,7 @@
 //! pipe for what is filmed.
 use super::*;
 use crate::{
-    parish::{Did, Errand, Slot},
+    parish::{Course, Did, Errand, Lock, Place, Slot},
     people::FACE,
     viewer::{input::Act, understudy::Understudy},
 };
@@ -19,6 +19,8 @@ mod times;
 
 /// How near he comes to a place, in metres.
 const NEAR: f32 = 0.08;
+/// So many metres before him he looks on a road.
+const SEES: f32 = 6.;
 
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
@@ -55,6 +57,8 @@ enum Step {
     Bring(String, [f32; 2], [f32; 2]),
     Walk([f32; 2]),
     Run([f32; 2]),
+    /// He goes along a road to its end, through the locks too.
+    Road(Road),
     /// He turns to a point: east, north, up.
     Look([f32; 3]),
     /// He turns to somebody, by his name in the story.
@@ -88,6 +92,9 @@ enum Step {
     Film(f32),
     /// He does nothing until these words can be read on the screen.
     Until(String),
+    /// He does nothing until the place behind the lock that he is near to can
+    /// be shown.
+    Fetched,
     /// Another lens for the pictures that follow, or his own again.
     Lens(Option<Lens>),
     /// The lens goes from where it is to this one in so many seconds, while
@@ -98,6 +105,14 @@ enum Step {
     Pictures(Vec<(String, f32)>),
     /// What the pictures of the next so many seconds cost, for times.json.
     Time(String, f32),
+}
+
+/// A road in the measures of the way to York, and the keys that stay down.
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Road {
+    line: Course,
+    keys: String,
 }
 
 /// What both hands do for so many seconds.
@@ -508,6 +523,17 @@ impl Live {
                 }
                 far <= NEAR
             }
+            Step::Road(road) => {
+                let here = self.living.as_ref().context("no living village")?;
+                let lock = Lock::between(here.parish.place, Place::Way);
+                let by = lock.map_or(Vec2::ZERO, |it| it.shift().truncate());
+                let at = view.eye.truncate() + by;
+                let along = road.line.along(at)[0];
+                let way = road.line.at(along + SEES) - at;
+                Understudy::look(&view, way.normalize().extend(-0.2), dt, &mut acts);
+                held = road.keys.chars().map(key).collect::<Result<_>>()?;
+                along >= road.line.long() - 1.
+            }
             Step::Look(at) => {
                 let way = Vec3::from(*at) - view.eye;
                 Understudy::look(&view, way, dt, &mut acts) < 0.02
@@ -613,6 +639,7 @@ impl Live {
                 let hint = if down { living.fallen() } else { living.hint() };
                 said.unwrap_or(hint).contains(words.as_str())
             }
+            Step::Fetched => self.locks.next().is_some_and(|(_, there)| there),
             Step::Lens(lens) => {
                 self.living.as_mut().context("no living village")?.lens = *lens;
                 self.renderer.cut();
@@ -670,8 +697,15 @@ impl Live {
         while let Some(step) = play.steps.front().cloned() {
             let i = self.frames;
             let seconds = (i - begun) as f32 * dt;
+            // Reading a place takes as long as the disk does, and it is two
+            // kilometres to York.
+            let most = if matches!(step, Step::Fetched | Step::Road(_)) {
+                1800.
+            } else {
+                60.
+            };
             ensure!(
-                seconds < 60.,
+                seconds < most,
                 "stuck at {step:?}, he is at {}",
                 self.renderer.camera.eye
             );
@@ -738,6 +772,7 @@ impl Live {
                 play.steps.pop_front();
                 begun = self.frames;
             }
+            self.passes_locks(o)?;
             if let Some(way) = self.sets_out(o)? {
                 self = self.travels(el, o, way)?;
             }
@@ -745,7 +780,7 @@ impl Live {
         ensure!(due.is_empty(), "the list ends before {due:?}");
         ensure!(self.frames >= rolls, "the list ends before the film");
         let r = &self.renderer;
-        let card = json!({"memory":r.g.memory_stats(),"structures":r.world.report});
+        let card = json!({"memory":r.g.memory_stats(),"structures":r.place.world.report});
         std::fs::write(dir.join("card.json"), card.to_string())?;
         if let Some(tape) = tape {
             tape.save(&dir.join("sound.wav"))?;

@@ -11,7 +11,7 @@ struct Samples {
 
 fn capture(r: &mut Renderer, pose: Pose, source: f32) -> Result<Samples> {
     r.reset_history();
-    r.world.ground_source = source;
+    r.place.world.ground_source = source;
     r.set_pose(pose);
     r.render(1, true, None)?;
     Ok(Samples {
@@ -39,8 +39,8 @@ fn luminance(a: &Samples, i: usize) -> f64 {
 // Keep the same jitter and geometry, then rotate the eye by 1/4 of one
 // display pixel. Measure only hits that stay on the same roof material.
 fn compare_thatch(r: &mut Renderer, scene: &Scene, mut base: Pose) -> Result<()> {
-    let ground = r.world.ground_source;
-    let surfaces = r.world.surface_tail;
+    let ground = r.place.world.ground_source;
+    let surfaces = r.place.world.surface_tail;
     assert!(surfaces > ground.max(0.));
     base.camera = Camera::new(
         Vec3::new(3.394, 7.688, 0.721),
@@ -50,10 +50,10 @@ fn compare_thatch(r: &mut Renderer, scene: &Scene, mut base: Pose) -> Result<()>
     let mut turn = base.clone();
     let angle = 0.5 * (0.5 * base.camera.fov.to_radians()).tan() / r.film.output[0] as f32;
     turn.camera.forward = Quat::from_rotation_z(angle) * base.camera.forward;
-    r.world.surface_tail = 0.;
+    r.place.world.surface_tail = 0.;
     let raw = capture(r, base.clone(), ground)?;
     let raw_step = capture(r, turn.clone(), ground)?;
-    r.world.surface_tail = surfaces;
+    r.place.world.surface_tail = surfaces;
     let filtered = capture(r, base, ground)?;
     let filtered_step = capture(r, turn, ground)?;
     let mut count = 0;
@@ -107,17 +107,17 @@ fn compare_landscape(r: &mut Renderer, scene: &Scene, mut pose: Pose) -> Result<
     let Some(land) = &scene.landscape else {
         return Ok(());
     };
-    let transform = r.terrain.transform;
+    let transform = r.place.terrain.transform;
     assert_eq!(transform, land.transform);
-    let source = r.world.ground_source;
+    let source = r.place.world.ground_source;
     pose.camera = Camera::new(
         Vec3::new(1.219, -15.114, -0.16036),
         Vec3::new(41.08, -53.01, -0.98),
         78.,
     )?;
-    r.terrain.transform = Vec4::ZERO;
+    r.place.terrain.transform = Vec4::ZERO;
     let control = capture(r, pose.clone(), source)?;
-    r.terrain.transform = transform;
+    r.place.terrain.transform = transform;
     let treated = capture(r, pose, source)?;
     let mut changed = 0;
     let mut unchanged = 0;
@@ -143,11 +143,11 @@ fn compare_landscape(r: &mut Renderer, scene: &Scene, mut pose: Pose) -> Result<
 pub(super) fn compare(r: &mut Renderer, scene: &Scene, mut base: Pose) -> Result<()> {
     compare_landscape(r, scene, base.clone())?;
     compare_thatch(r, scene, base.clone())?;
-    let source = r.world.ground_source;
+    let source = r.place.world.ground_source;
     assert!(source == -1. || source > 0.);
     // Hardware renders have no paired source records in the buffer. Force
     // exact base-level taps from the original bytes in the image views.
-    let unfiltered = if r.terrain.active() { -2. } else { 0. };
+    let unfiltered = if r.place.terrain.active() { -2. } else { 0. };
     base.camera = Camera::new(
         Vec3::new(-3.06, 10.23, 0.57),
         Vec3::new(-3.97, 10.50, -0.55),

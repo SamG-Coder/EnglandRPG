@@ -22,11 +22,15 @@ The first line needs a checkout of TreeGen and is needed once. The second writes
 | `land.py` | how high the ground lies after all that, what covers it, and the earth as sheets |
 | `water.py` | river with weir, stream, ponds, puddles and the ditch of lane B |
 | `fence.py` | where his ground ends, dead hedges and the pale of the park |
+| `cliff.py` | the open chalk in the sides of the road, bed by bed, its flints, the turf that hangs over it, and the map of broken chalk |
+| `rubble.py` | broken chalk, field stones, the stones and the froth of the brook, roots and heather, and where each of them lies |
+| `turf.py` | short turf blade by blade beside the road, the tufts at its edge, and water cress |
+| `charts.py` | measures how far a map is drawn out on a piece |
 | `floor.py` | the maps of leaf litter and dark earth, and loose leaves |
 | `wood.py` | where every tree, bush, fern and patch of grass stands, and what stops him |
 | `lane.py` | the two sunk lanes for the two places at the ends |
 | `bridge.py` | the bridge over the Derwent |
-| `trees.mjs` | ash, birch, alder, holly, bracken, fern and bramble from TreeGen |
+| `trees.mjs` | ash, birch, alder, old blackthorn, holly, bracken, fern and bramble from TreeGen |
 
 ## Three places and one road
 
@@ -42,7 +46,7 @@ All three have north at +Y and differ by a shift only. Metres in the way are the
 
 The strip of a lane is 52 m wide. `lane.py` makes it for both places from the same numbers, so its corners are the same but for the shift. Every tree and tuft belongs to a small square of land and takes its random numbers from there. It does not matter which part of the land is made, or in which order.
 
-The village is a prepared scene that nobody builds again for this. Its lane comes as an annex like the yard ([annex.rs](../../src/scene/annex.rs)), which a cast names under `land`. An annex can bring plants, can have an outline within which the old ground goes 4 m down and new heights count, and can make the map of heights larger.
+The village is a prepared scene that nobody builds again for this. Its lane comes as an annex like the yard ([annex.rs](../../src/scene/annex.rs)), which a cast names under `land`. An annex can bring plants and pieces of its own that lie in many places, can have an outline within which the old ground goes 4 m down and new heights count, and can make the map of heights larger.
 
 The two pictures at one spot of a lock are the same but for the grain, because everything that knows where it is knows it in the same metres:
 
@@ -68,13 +72,28 @@ Ten places in each lock, four directions from each, at 1.6 m and 2.6 m, 1280 x 7
 2. `worked`: ridges of the plough, the barrow, the old bank and ditch, ponds, the steps of the sheep, level places for houses.
 3. `carve`, once for every `Track`: the ways beside the road first, the road last. A row of a track says for each side of its own how wide, how steep and how high it is there. `wave` changes that along the line, with other numbers for the left and the right.
 4. `wheels`: each `Strand` is a pair of wheel lines or a path beside the middle of the road, with a use between nought and one. The open top has five and the moor eight. Then the stones of the causeway and the ditch.
-5. `brooks`, `washed`, `stand`: stream, river and puddles. Where the road or the way to the ford goes through the stream (`crossed`), its bed is flat and shallow enough to wade.
+5. `sod`: the turf ends in a ragged step of 3 to 7 cm. `sheets` cuts the cells there three times finer (`ragged`), else the step would be a gentle slope.
+6. `brooks`, `washed`, `stand`: stream, river and puddles. `stepped` works out the brook once, in steps of 5 cm: level, speed, width, bend, depth and the rows of stones. Where wheels go through it (`fords`), its bed is flat and shallow enough to wade.
 
 It gives back not only the height but also what made it so (`bare`, `rut`, `wet`, `plough`, `free` and so on). `cover` takes the colour from that, and `wood.py` takes from it where something may grow. `free` is the distance to the next spot where people go.
 
 `Land.near` says how fine the sheets have to be: metres from the nearest wheel line, path or bank, not from the middle of the road. The finest cells are 12.5 cm.
 
 `fence.Room` says how far he can go on each side and what stops him there: a dead hedge, the pale, thicket or water. The barriers, the thickets and the pieces of the hedges all follow that one line.
+
+## Rock, turf and running water
+
+A steep face takes no map from above. The ground is unrolled from the middle of the road to both sides (`Land.unrolled`), so a metre of the map is a metre along the bank. Every stone and every side of a piece of rock has a chart of its own. `charts.check` measures it at the end of each build: at most 1.5 to 1, or shorter than 5 cm. Soil and turf are drawn 2.3 times finer near the road than in the village, since the blades in that map are up to 9 mm wide at its own size.
+
+The open rock is not made of copies. `cliff.Face` reads the ground behind it and lays beds in front of it at heights in the world, so two faces are never alike. `path.FACES` says from where to where, how high, and how wide the rubble is. Its map `open-chalk` goes to the village with lane A as a chart of the annex.
+
+Running water has its chart along the stream, in units of 2.14 m, and its corners hold the speed in metres a second where other pieces have their roughness. `pondNormal` in [visibility.glsl](../../shaders/visibility.glsl) lets the ripples travel with it. Where that value is nought the water is a pond and goes the old way.
+
+## How the trees stand
+
+An even spread of single trees looks like a park of today, so nearly every pass of `wood.grow` works with groups. `clumps` gives each square of land a chance of one longish group and says how deep a point lies within it. The trees stand where that is deep, and a second pass with bushes covers the rim, from the same numbers. Hedges take their gaps and thick places from a noise along them (salts 121 and 261).
+
+A tree that stands alone or in a hedge has leaves nearly to the ground. The first ash, birch and alder were forms of a closed wood, with a bare stem of 7 m. In the open they looked like umbrellas.
 
 ## For whoever builds Stamford Bridge
 

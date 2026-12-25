@@ -14,6 +14,7 @@ pub(crate) use burden::Burden;
 mod captive;
 pub(crate) use captive::{Posed, Trunk, Wood};
 mod clash;
+mod crossing;
 mod cut;
 mod fists;
 mod flesh;

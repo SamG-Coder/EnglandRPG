@@ -119,7 +119,9 @@ At 30, 60 and 144 pictures a second his head is within 3 mm of the same place. H
 
 `assets/life/roads.json` holds the roads between the places of the game, one entry for each way ([road.rs](../../../src/parish/road.rs)). Where a road goes over the edge of its place he hears where it leads and how long that takes, and when he goes on over the edge the picture gets dark. He can ride, lead a horse by the rope or walk. The [page about the road](../../history/road.md) says how long it is and which way it goes.
 
-The start names the other place with its scene and its cast:
+That is the road without anything between its ends. If the start also has the [way as a scene](../way.md), nobody is taken anywhere: he goes the whole road himself, and at both ends of it he changes over to the next place [between two pictures](../residency.md#another-place-beside-the-game).
+
+The start names the other place with its scene and its cast. The way is named the same, as `--place way`:
 
 ~~~powershell
 .\out\EnglandRPG.exe --village --live out/people/cast.json --place york out/york/york.json out/people/york.json
@@ -127,7 +129,7 @@ The start names the other place with its scene and its cast:
 
 Without `--place` the edge is only an edge. In York the same start leads back. A game that was saved in York goes on there. The horses are named in the cast of the village alone, and those that he has with him come along ([places.rs](../../../src/places.rs)).
 
-What happens then is in [viewer/road.rs](../../../src/viewer/road.rs). Before the picture is dark the game looks whether every file of the other place is there, and saves what he leaves. Then the old scene goes from the card and out of memory, and the other one is read, while window, swapchain and menu stay. The last picture stays on the screen with the line "The road to York". When he is there, the clock has gone on by the hours of the way, and so have hunger, tiredness and a burning torch. The game is saved again. Whoever closes the window on the way is where he set out. If a file is missing he stays and hears so. If the scene cannot be shown he turns back, and it is as late as when he left.
+What happens when the picture gets dark is in [viewer/road.rs](../../../src/viewer/road.rs). Before the picture is dark the game looks whether every file of the other place is there, and saves what he leaves. Then the old scene goes from the card and out of memory, and the other one is read, while window, swapchain and menu stay. The last picture stays on the screen with the line "The road to York". When he is there, the clock has gone on by the hours of the way, and so have hunger, tiredness and a burning torch. The game is saved again. Whoever closes the window on the way is where he set out. If a file is missing he stays and hears so. If the scene cannot be shown he turns back, and it is as late as when he left. The same journey takes him through a lock if the place behind it is not there in time, but then no hours go by.
 
 What he has done in one place the law of the other does not know. A horse of somebody else that he leaves in York is sent home after 72 hours (C). His own waits where he has left it.
 

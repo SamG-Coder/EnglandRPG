@@ -12,14 +12,17 @@ sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'ci
 import floor  # noqa: E402
 import way  # noqa: E402
 from fence import HEDGE, PALE, THICKET, Room  # noqa: E402
-from path import BRIDGE, GAP, INTO_FIELD, MOOR, SPLASH, STREET  # noqa: E402
+from path import BRIDGE, FALLEN, GAP, INTO_FIELD, MOOR, SPLASH, STREET  # noqa: E402
 from land import window  # noqa: E402
 from weather import noise, smooth  # noqa: E402
 
+# So far from the middle of the road turf.py makes the short grass.
+SHORT = 6.5
 # half the thickness of a stem that stops a man, at scale one
 STEMS = {'oak': .34, 'elm': .30, 'elm-young': .19, 'ash': .27, 'ash-young': .13, 'birch': .15, 'alder': .18,
          'holly': .16, 'willow': .24, 'salix': .20, 'sallow': .22, 'rowan': .15, 'hazel': .30, 'thorn': .22,
-         'thorn-open': .16, 'sloe': .18, 'elder': .14, 'thicket': .30}
+         'thorn-open': .16, 'sloe': .18, 'elder': .14, 'thicket': .30, 'scrub': .62, 'ash-fallen': .45, 'ash-wide': .47, 'birch-thin': .10,
+         'oak-old': .42, 'elm-old': .30}
 
 
 def dice(i, j, salt):
@@ -50,6 +53,27 @@ def squares(cell, near, far, salt, stretch=(0., 1e9), jitter=.36, land=None):
     return x[on], y[on], d[on], run[on], i[on], j[on]
 
 
+def clumps(x, y, cell, salt, share, low, high):
+    """How deep a point lies within a group of trees, from none at its edge to
+    all in its middle. Some of the squares of cell metres have one, which
+    reaches between low and high metres."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    i, j = np.floor(x/cell).astype(int), np.floor(y/cell).astype(int)
+    out = np.zeros(len(x))
+    for u in (-1, 0, 1):
+        for v in (-1, 0, 1):
+            a, b = i+u, j+v
+            mx, my = (a+.15+.7*dice(a, b, salt+1))*cell, (b+.15+.7*dice(a, b, salt+2))*cell
+            far = low+(high-low)*dice(a, b, salt+3)
+            # longer one way than the other
+            t = np.pi*dice(a, b, salt+4)
+            dx, dy = x-mx, y-my
+            along, across = dx*np.cos(t)+dy*np.sin(t), dy*np.cos(t)-dx*np.sin(t)
+            deep = 1.-np.hypot(along/1.25, across/.8)/far
+            out = np.maximum(out, np.where(dice(a, b, salt) < share, deep, 0.))
+    return out
+
+
 def choose(shares, r):
     """The name of a kind for each number, by the shares of each spot."""
     names = list(shares)
@@ -71,6 +95,13 @@ def lane(s):
     return np.maximum(smooth((s-6.)/8.)*smooth((A[3]+4.-s)/8.), smooth((s-B[0]-14.)/9.)*smooth((B[3]+12.-s)/9.))
 
 
+# Kinds with a second form, which half of them have. The village does not know
+# these, so none stands where it could be seen from there.
+SECOND = {'ash': 'ash-wide', 'birch': 'birch-thin', 'oak': 'oak-old', 'elm': 'elm-old'}
+# Two of them are the mirror image of the first: how wide, how high, how deep.
+MIRRORED = {'oak-old': ('oak', 1.16, .90, 1.04), 'elm-old': ('elm', .94, 1.10, .90)}
+
+
 class Grown:
     """The plants of the whole land, as arrays."""
 
@@ -78,7 +109,19 @@ class Grown:
         self.rows = []
 
     def add(self, kind, x, y, scale, turn, lift):
-        self.rows.append((np.asarray(kind, object), x, y, scale, turn, np.broadcast_to(lift, np.shape(x))))
+        # Of the trees out of sight of the village half have another form.
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        kind = np.broadcast_to(np.asarray(kind, object), x.shape).copy()
+        other = dice(np.floor(4.*x).astype(int), np.floor(4.*y).astype(int), 83) < .5
+        for one, two in SECOND.items():
+            pick = other & (kind == one)
+            pick[pick] = way.ROAD.near(x[pick], y[pick])[1] > GAP-40.
+            kind[pick] = two
+        # By the end of September most of the bracken on the moor has turned.
+        pick = (kind == 'bracken') & (dice(np.floor(9.*x).astype(int), np.floor(9.*y).astype(int), 89) < .74)
+        pick[pick] = way.ROAD.near(x[pick], y[pick])[1] > MOOR-30.
+        kind[pick] = 'bracken-dry'
+        self.rows.append((kind, x, y, scale, turn, np.broadcast_to(lift, np.shape(x))))
 
     def arrays(self):
         return [np.concatenate([np.asarray(r[k]) for r in self.rows]) for k in range(6)]
@@ -93,7 +136,10 @@ def grow(land, stretch=(0., 1e9)):
     flat = lambda x, y: np.stack([x, y, 0.*x], 1)
 
     def sizes(i, j, salt, low, high):
-        return low+(high-low)*dice(i, j, salt), 2.*np.pi*dice(i, j, salt+7)
+        # Neighbours of one kind have to show him different sides, so each
+        # square of the net is turned far from those round it.
+        turn = (.7549*i+.5698*j+.18*dice(i, j, salt+7)) % 1.
+        return low+(high-low)*dice(i, j, salt), 2.*np.pi*turn
 
     def plant(on, x, y, i, j, salt, shares, low, high, lift):
         """Plants on those spots where on says so."""
@@ -117,8 +163,8 @@ def grow(land, stretch=(0., 1e9)):
         slope = smooth((z+14.)/16.)                          # the chalk slope
         plant(on, x, y, i, j, salt-1,
               {'ash': .44*slope+.10*(1.-slope), 'ash-young': .16*slope+.05, 'elm': .15*slope, 'elm-young': .13*slope,
-               'oak': .10*slope+(1.-slope)*(.20+.55*smooth((sort-.38)/.2)),
-               'birch': (1.-slope)*(.10+.55*smooth((.45-sort)/.2)), 'holly': .05+.06*(1.-slope), 'rowan': .03},
+               'oak': .13*slope+(1.-slope)*(.20+.55*smooth((sort-.38)/.2)),
+               'birch': (1.-slope)*(.10+.55*smooth((.45-sort)/.2)), 'holly': .05+.06*(1.-slope)},
               .74, 1.26, -.12)
 
     # the bushes under them, thick at the edges of the wood
@@ -163,29 +209,65 @@ def grow(land, stretch=(0., 1e9)):
     low = np.where(s > BRIDGE, .78, 1.)
     g.add(kinds, x, y, size*np.where(close, .86, 1.)*low, turn, -.07)
 
-    # Trees that were left to grow in the hedges of the fields, none on the top
-    # where the wind goes over.
+    # Trees that were left to grow in the hedges of the fields, a few together
+    # and then none for a while, and none on the top where the wind goes over.
     x, y, d, s, i, j = squares(7.5, 6., 74., 121, stretch, .45, land)
     inside, kind, _, _ = room.at(x, y)
     river = abs(land.river.near(x, y)[0])
     top = window(s, A[3]-10., GAP+10., 20.)
-    on = (inside < -.8) & (inside > -4.6) & (kind != PALE) & (lane(s) < .3) & (river > 24.) & (dice(i, j, 123) < .42*(1.-.93*top))
+    on = (inside < -.8) & (inside > -4.6) & (kind != PALE) & (lane(s) < .3) & (river > 24.)
+    on &= dice(i, j, 123) < (.03+.66*smooth((noise(flat(x, y), 36., 124)-.53)/.06))*(1.-.93*top)
     slip = window(s, GAP, SPLASH, 20.)
     plant(on, x, y, i, j, 120, {'ash': .5*(1.-top), 'ash-young': .24, 'elm': .16*(1.-slip)*(1.-top), 'oak': .22*(1.-slip)*(1.-top),
-                                'thorn': .3+top, 'elder': .06}, .66, 1.2, -.12)
+                                'thorn': .3+top, 'elder': .06}, .70, 1.28, -.12)
 
-    # Ash and thorn on the steep faces of the slips, where no plough goes and
-    # the sheep leave a seedling here and there.
-    x, y, d, s, i, j = squares(3.4, 0., 190., 111, stretch, .45)
-    slip = window(s, GAP+14., SPLASH-20., 26.)*(1.-land.wooded(x, y))
-    on = np.where(slip > .05)[0]
-    want = np.zeros(len(x))
-    q = flat(x[on], y[on])
-    fall = np.hypot(land.base(x[on]+2., y[on])-land.base(x[on]-2., y[on]), land.base(x[on], y[on]+2.)-land.base(x[on], y[on]-2.))/4.
-    want[on] = slip[on]*(.62*smooth((noise(q, 24., 112)-.56)/.10)*smooth((fall-.22)/.12)+.014)
-    on = dice(i, j, 113) < want
+    # Beside such a fence of dead thorn a living one grows up in places, thick
+    # to the ground, with brambles before it.
+    x, y, d, s, i, j = squares(1.55, 5., 74., 261, stretch, .45, land)
+    inside, kind, _, _ = room.at(x, y)
+    top = window(s, A[3]-10., GAP+10., 20.)
+    deep = -inside
+    on = (deep > .5) & (deep < 4.6) & (kind == HEDGE) & (lane(s) < .3) & (abs(land.river.near(x, y)[0]) > 22.)
+    crowd = noise(flat(x, y), 25., 262)
+    on &= dice(i, j, 263) < .74*smooth((crowd-.47-.09*top)/.07)
+    front = deep < 1.7
+    plant(on, x, y, i, j, 260, {'bramble': .62*front+.06, 'sloe': .30, 'scrub': .12*~front, 'thorn': .14, 'thorn-open': .10,
+                                'hazel': .16*(1.-top)*~front, 'elder': .06*(1.-top)}, .72, 1.24, -.08)
+
+    # Groups of ash, elm and thorn on the steep faces of the slips, where no
+    # plough goes, with scrub round their feet as thick as the sheep allow.
+    # Between them the pasture is bare but for a round bush here and there.
+    def slips(cell, salt):
+        x, y, d, s, i, j = squares(cell, 0., 190., salt, stretch, .45)
+        slip = window(s, GAP+14., SPLASH-20., 26.)*(1.-land.wooded(x, y))
+        x, y, d, i, j, slip = (v[slip > .05] for v in (x, y, d, i, j, slip))
+        rise = [land.base(x+a, y+b) for a, b in ((3., 0.), (-3., 0.), (0., 3.), (0., -3.))]
+        steep = smooth((np.hypot(rise[0]-rise[1], rise[2]-rise[3])/6.-.14)/.12)
+        return x, y, d, i, j, slip, steep, clumps(x, y, 31., 114, .74, 7., 15.)*(.45+.55*steep)
+
+    x, y, d, i, j, slip, steep, deep = slips(6.4, 111)
+    on = dice(i, j, 113) < slip*.72*smooth((deep-.12)/.2)
+    on[on] = land.free(x[on], y[on]) > 3.2
+    plant(on, x, y, i, j, 110, {'ash': .46, 'ash-young': .28, 'elm': .12, 'oak': .10, 'thorn': .10}, .66, 1.12, -.14)
+    x, y, d, i, j, slip, steep, deep = slips(1.9, 241)
+    on = dice(i, j, 243) < slip*.66*smooth((deep-.01)/.14)*smooth((noise(flat(x, y), 6., 244)-.36)/.12)
+    on[on] = land.free(x[on], y[on]) > 2.2
+    rim = deep < .2
+    plant(on, x, y, i, j, 240, {'scrub': .20, 'sloe': .24, 'thorn': .16, 'thorn-open': .10, 'hazel': .10, 'elder': .06,
+                                'bramble': .06+.5*rim}, .55, 1.12, -.10)
+    x, y, d, i, j, slip, steep, deep = slips(9., 251)
+    on = dice(i, j, 253) < slip*.085*(deep <= 0.)
     on[on] = land.free(x[on], y[on]) > 2.6
-    plant(on, x, y, i, j, 110, {'ash': .20, 'ash-young': .26, 'thorn': .30, 'thorn-open': .16, 'sloe': .08}, .60, 1.16, -.10)
+    plant(on, x, y, i, j, 250, {'scrub': .70, 'thorn-open': .30}, .38, .82, -.10)
+
+    # Thorn and ash on the old bank, where the plough has always turned.
+    x, y, d, s, i, j = squares(2.3, 0., 230., 291, stretch, .45)
+    off, run = land.bank.near(x, y)
+    on = (abs(off) < 4.2) & (run > 3.) & (run < land.bank.metres[-1]-3.)
+    on &= dice(i, j, 293) < .70*smooth((noise(flat(x, y), 22., 294)-.49)/.06)
+    on[on] = land.free(x[on], y[on]) > 6.
+    plant(on, x, y, i, j, 290, {'ash': .10, 'ash-young': .10, 'thorn': .26, 'scrub': .16, 'sloe': .22, 'hazel': .10,
+                                'elder': .06}, .62, 1.08, -.12)
 
     # The old way down is grown over at its sides.
     old = land.others[0]
@@ -202,21 +284,51 @@ def grow(land, stretch=(0., 1e9)):
     low = over < 1.1
     plant(on, x, y, i, j, 160, {'bramble': .62+.3*low, 'fern': .20, 'sloe': .26*~low, 'thorn-open': .14*~low, 'thorn': .12*~low,
                                 'elder': .06*~low, 'ash-young': .05*~low}, .60, 1.05, -.06)
+    # An ash has fallen across it where it is deepest.
+    if stretch[1] > 1e8:
+        k = int(np.argmin(abs(old.line.metres-FALLEN[0])))
+        p, d = old.line.points[k], old.line.points[k+1]-old.line.points[k-1]
+        p = p+FALLEN[1]*np.array([-d[1], d[0]])/np.hypot(*d)
+        g.add(['ash-fallen'], p[:1], p[1:], np.array([.9]), np.array([np.arctan2(d[1], d[0])+FALLEN[2]]), -.10)
 
-    # single thorns on the balks of the top, bushes and birches on the moor
+    # single thorns on the balks of the top, and a bush here and there elsewhere
     x, y, d, s, i, j = squares(9.5, 0., 230., 181, stretch, .45)
     top, moor = window(s, A[3]+14., GAP, 20.), window(s, MOOR+4., B[0]+24., 20.)*(abs(d) < 200.)
     vale = smooth((s-SPLASH)/30.)*(1.-moor)*smooth((abs(d)-70.)/30.)
     wood = land.wooded(x, y)
     river = abs(land.river.near(x, y)[0])
     heath = land.heath(x, y)
-    want = (.030*top+moor*(.14+.20*heath)+.022*vale)*(1.-wood)
+    want = (.030*top+moor*(.04+.10*heath)+.004*vale)*(1.-wood)
     on = (dice(i, j, 183) < want) & (river > 22.) & (lane(s) < .2) & (abs(s-BRIDGE) > 24.)
     ids = np.where(on)[0]
     look = land.form(x[ids], y[ids])
     on[ids] = (look['free'] > 1.8) & (look['plough'] < .3) & (look['works'] < .5) & (look['pond'] > 1.2)
-    plant(on, x, y, i, j, 180, {'thorn': .8*top+.10*moor+.2*vale, 'thorn-open': .2*top+.08*moor, 'birch': .48*moor, 'sallow': .20*moor,
-                                'oak': .04*moor+.5*vale, 'ash': .3*vale, 'elm': .2*vale, 'sloe': .08*moor}, .58, 1.16, -.08)
+    plant(on, x, y, i, j, 180, {'thorn': .6*top+.10*moor+.2*vale, 'thorn-open': .4*top+.08*moor, 'birch': .10*moor, 'sallow': .24*moor,
+                                'oak': .04*moor+.5*vale, 'ash': .3*vale, 'elm': .2*vale, 'scrub': .16*moor}, .58, 1.16, -.08)
+
+    # birches on the moor stand a few together, often from one root
+    x, y, d, s, i, j = squares(1.7, 0., 200., 271, stretch, .48)
+    moor = window(s, MOOR+4., B[0]+24., 20.)*(1.-land.wooded(x, y))
+    deep = clumps(x, y, 26., 274, .56, 2.6, 7.5)
+    on = (dice(i, j, 273) < moor*.34*(deep > 0.)) & (abs(land.river.near(x, y)[0]) > 24.) & (lane(s) < .2)
+    ids = np.where(on)[0]
+    look = land.form(x[ids], y[ids])
+    on[ids] = (look['free'] > 1.6) & (look['works'] < .5) & (look['pond'] > .8)
+    plant(on, x, y, i, j, 270, {'birch': .74, 'sallow': .16, 'scrub': .10}, .46, 1.12, -.10)
+
+    # copses and rows of trees far off in the vale, with bushes at their feet
+    for cell, salt, bush in ((7.4, 281, False), (3.1, 301, True)):
+        x, y, d, s, i, j = squares(cell, 62., 230. if not bush else 150., salt, stretch, .45)
+        moor = window(s, MOOR+4., B[0]+24., 20.)*(abs(d) < 200.)
+        vale = smooth((s-SPLASH)/30.)*(1.-moor)*smooth((abs(d)-66.)/20.)*(1.-land.wooded(x, y))
+        deep = clumps(x, y, 74., 284, .58, 9., 24.)
+        on = dice(i, j, salt+2) < vale*(.62 if not bush else .5*(deep < .45))*smooth(deep/.12)
+        on &= abs(land.river.near(x, y)[0]) > 22.
+        ids = np.where(on)[0]
+        look = land.form(x[ids], y[ids])
+        on[ids] = (look['free'] > 3.) & (look['works'] < .5)
+        plant(on, x, y, i, j, salt-1, {'scrub': .3, 'sloe': .3, 'thorn': .2, 'hazel': .2} if bush else
+              {'oak': .46, 'ash': .30, 'elm': .24}, .74, 1.24, -.12)
 
     # alders and willows along the river, thicker on the side of the bar
     x, y, d, s, i, j = squares(6.2, 0., 420., 131, stretch, .45)
@@ -239,11 +351,12 @@ def grow(land, stretch=(0., 1e9)):
     on[on] = land.free(x[on], y[on]) > 2.
     plant(on, x, y, i, j, 140, {'alder': .46, 'salix': .16, 'sallow': .26, 'willow': .12}, .62, 1.12, -.10)
 
-    # old oaks in the park
-    x, y, d, s, i, j = squares(13., 0., 170., 191, stretch, .42)
-    on = (d > 14.) & (s > SPLASH+34.) & (s < STREET+30.) & (dice(i, j, 193) < .52) & (land.wooded(x, y) < .3)
+    # Old oaks in the park, wide ones, some together and some alone.
+    x, y, d, s, i, j = squares(11.5, 0., 170., 191, stretch, .48)
+    on = (d > 14.) & (s > SPLASH+34.) & (s < STREET+30.) & (land.wooded(x, y) < .3)
+    on &= dice(i, j, 193) < .10+.62*smooth((noise(flat(x, y), 34., 194)-.47)/.08)
     on &= room.at(x, y)[0] < -4.
-    plant(on, x, y, i, j, 190, {'oak': 1.}, .72, 1.18, -.14)
+    plant(on, x, y, i, j, 190, {'oak': 1.}, .82, 1.42, -.14)
 
     # ferns and brambles where some light comes in, and bracken on the moor
     x, y, d, s, i, j = squares(1.05, 0., 44., 151, stretch, .45)
@@ -252,7 +365,7 @@ def grow(land, stretch=(0., 1e9)):
     crowd, sort = noise(p, 9., 107), noise(p, 15., 108)
     a = abs(d)
     want = wood*smooth((crowd-.45)/.16)*np.where(a < 26., .75, .4)
-    want = np.maximum(want, .30*heath*smooth((crowd-.40)/.2))
+    want = np.maximum(want, .86*heath*smooth(stand(x, y)/.15))
     on = (dice(i, j, 153) < want) & (lane(s) < .3) & (abs(s-BRIDGE) > 24.)
     ids = np.where(on)[0]
     look = land.form(x[ids], y[ids])
@@ -260,6 +373,11 @@ def grow(land, stretch=(0., 1e9)):
     plant(on, x, y, i, j, 150, {'bracken': .20+1.2*smooth((sort-.45)/.12)+3.*heath, 'fern': .5*smooth((.52-sort)/.12),
                                 'bramble': .30}, .66, 1.2, -.04)
     return g.arrays()
+
+
+def stand(x, y):
+    """Where bracken has taken the moor, from none to all. Heather has the rest."""
+    return clumps(x, y, 23., 154, .58, 3.5, 9.)
 
 
 # what covers open ground: names in the village, how many of each, share, size
@@ -271,7 +389,9 @@ SWARD = {'low': [('Pasture | Close bite', 5, .34, (.8, 1.15)), ('Pasture | Risin
                   ('Wayside | Short edge', 2, .22, (.8, 1.2)), ('Wayside | Ribwort', 2, .10, (.8, 1.1)),
                   ('Wayside | Burnet', 2, .04, (.8, 1.1))],
          'wet': [('Banks | Rush sprays', 3, .34, (.7, 1.1)), ('Banks | Sedge', 3, .36, (.8, 1.2)),
-                 ('Dale | Rush sprays', 2, .14, (.7, 1.1)), ('Dale | Sedge', 3, .16, (.8, 1.2))]}
+                 ('Dale | Rush sprays', 2, .14, (.7, 1.1)), ('Dale | Sedge', 3, .16, (.8, 1.2))],
+         'heath': [('Banks | Spent grass', 3, .46, (.5, .85)), ('Dale | Spent grass', 3, .30, (.6, .95)),
+                   ('Wayside | Bent', 3, .24, (.7, 1.1))]}
 
 
 def sward(land, stretch=(0., 1e9), widest=62.):
@@ -287,9 +407,10 @@ def sward(land, stretch=(0., 1e9), widest=62.):
         tuft = noise(p, 1.9, 109)*.6+noise(p, .6, 110)*.4
         dry = look['z'] > land.water(look['run'])-60.*(abs(look['river']) > 40.)+.02
         # On stubble and on the moor less of it stands up.
-        thin = 1.-.62*look['plough']-.45*land.heath(x, y, s, abs(d), p)
-        on = (dice(i, j, salt+2) < (share*1.25-.12)*thin) & (kind != 1) & dry & (abs(s-BRIDGE) > 13.5) & (look['pond'] > 1.)
-        x, y, s, d, i, j, share, tuft = (v[on] for v in (x, y, s, d, i, j, share, tuft))
+        heath = land.heath(x, y, s, abs(d), p)
+        thin = 1.-.62*look['plough']-.45*heath
+        on = (dice(i, j, salt+2) < (share*1.25-.12)*thin) & ((look['turf'] > .92) | (abs(d) > 13.)) & (kind != 1) & dry & (abs(s-BRIDGE) > 13.5) & (look['pond'] > 1.)
+        x, y, s, d, i, j, share, tuft, heath = (v[on] for v in (x, y, s, d, i, j, share, tuft, heath))
         wet, z, field = damp(land, x, y, look, on), look['z'][on], look['plough'][on] > .4
         dx, dy = land.slope(x, y, .3)
         flat = np.hypot(dx, dy) < 1.3
@@ -299,6 +420,9 @@ def sward(land, stretch=(0., 1e9), widest=62.):
         beside_ = look['free'][on] > 1.
         sort = np.where(wet > .45+.5*tuft, 'wet', np.where((share < .55) | field, 'edge', np.where(
             ((tuft > .55) | beside_ & (lane(s) > .4)) & ~bitten | (r < .06), 'tall', 'low')))
+        sort = np.where((heath > .5) & (sort != 'wet'), 'heath', sort)
+        # Near the road turf.py has the short grass, blade by blade.
+        flat &= (abs(d) > SHORT) | field | (heath > .45) | np.isin(sort, ['tall', 'wet']) & (dice(i, j, salt+10) < .55)
         size, turn, which = dice(i, j, salt+4), 2.*np.pi*dice(i, j, salt+5), dice(i, j, salt+6)
         for key, rows in SWARD.items():
             ids = np.where(flat & (sort == key))[0]
@@ -311,10 +435,32 @@ def sward(land, stretch=(0., 1e9), widest=62.):
                     if len(q):
                         out.append((f'{name} {v+1:02}', np.stack([x[q], y[q], z[q], turn[q], low+(high-low)*size[q], dx[q],
                                                                   dy[q]], 1)))
+    out += reaped(land, stretch, widest)
     found = {}
     for name, rows in out:
         found.setdefault(name, []).append(rows)
     return {name: np.concatenate(rows) for name, rows in found.items()}
+
+
+def reaped(land, stretch, widest):
+    """Stubble in the rows in which the seed was harrowed in, along the ridges,
+    and what has come up on the strips that lie fallow."""
+    x, y, d, s, i, j = squares(1.30, 3., min(widest, 44.), 311, stretch, .16)
+    look = land.form(x, y)
+    stubble = land.reaped(x, y, s)
+    away = 1.-.55*smooth((abs(d)-18.)/16.)
+    on = (look['plough'] > .55) & (dice(i, j, 313) < np.where(stubble, .93, .42)*away)
+    x, y, d, s, i, j, stubble, z = (v[on] for v in (x, y, d, s, i, j, stubble, look['z']))
+    along = way.ROAD.at(s)[1] if len(s) else np.zeros((0, 2))
+    turn = np.where(s < GAP, .5*np.pi+.10, np.arctan2(along[:, 1], along[:, 0])+.5*np.pi)
+    turn += np.pi*(dice(i, j, 314) < .5)+.10*(dice(i, j, 315)-.5)
+    dx, dy = land.slope(x, y, .3)
+    rows = np.stack([x, y, z, turn, .85+.3*dice(i, j, 316), dx, dy], 1)
+    out = []
+    for name, count, own in (('Fields | Cut grain', 3, stubble), ('Fields | Fallow', 2, ~stubble)):
+        which = (dice(i, j, 317)*count).astype(int)
+        out += [(f'{name} {v+1:02}', rows[own & (which == v)]) for v in range(count) if (own & (which == v)).any()]
+    return out
 
 
 def damp(land, x, y, look, on):

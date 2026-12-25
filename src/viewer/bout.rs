@@ -170,6 +170,38 @@ impl Bout {
         self.duel.puts(man, eye, look, floor)
     }
 
+    /// He comes from the place of the other one, whose measures lie so far from
+    /// these, between two pictures. His keys, his clock and all that he does
+    /// go on. The people of each place stay in it.
+    pub fn takes_over(&mut self, from: &mut Self, by: Vec3) {
+        std::mem::swap(self, from);
+        std::mem::swap(&mut self.duel, &mut from.duel);
+        self.duel.takes_over(&mut from.duel, by);
+        let both = self.stages.is_some() && from.stages.is_some();
+        if !both {
+            (self.stages, from.stages) = (None, None);
+        }
+        let own = self.stages.iter_mut().flatten().chain(&mut self.shown);
+        let theirs = from.stages.iter_mut().flatten().chain(&mut from.shown);
+        for (own, theirs) in own.zip(theirs) {
+            std::mem::swap(own, theirs);
+            own.moment.takes_over(&mut theirs.moment, by);
+            std::mem::swap(&mut own.eye, &mut theirs.eye);
+            own.eye += by;
+            theirs.eye -= by;
+        }
+        for (it, by) in [(self, by), (from, -by)] {
+            it.control.eye += by;
+            it.given.iter_mut().for_each(|given| given.eye += by);
+            it.swim.anew();
+        }
+    }
+
+    /// Nothing is under way that only this place could end.
+    pub fn may_cross(&self) -> bool {
+        self.duel.may_cross() && !self.swim.floats() && !self.swim.carries()
+    }
+
     /// Another man stands against him from the next picture on, just where he
     /// is. The one before comes back.
     pub fn face(&mut self, man: usize, stand: Stand) -> Option<Stand> {

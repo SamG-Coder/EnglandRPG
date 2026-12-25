@@ -213,6 +213,19 @@ impl Strider {
         self.now.at
     }
 
+    /// He goes on in a place whose measures lie so far from these.
+    pub(crate) fn shift(&mut self, by: Vec3) {
+        for it in [&mut self.before, &mut self.now] {
+            it.at += by.truncate();
+            it.heights.iter_mut().for_each(|height| *height += by.z);
+            for leg in &mut it.legs {
+                leg.from.toe += by.truncate();
+                leg.to.toe += by.truncate();
+            }
+        }
+        self.landed.iter_mut().for_each(|at| *at += by.truncate());
+    }
+
     /// The ground below his middle in the picture, between his last two steps,
     /// and where he looks there.
     pub(crate) fn place(&self) -> (Vec3, f32) {

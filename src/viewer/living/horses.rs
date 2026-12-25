@@ -12,6 +12,7 @@ use crate::{
     parish::{Horse as Kept, Stands, ties},
     people::{GONE, Walk},
     sound::Blow,
+    ways::Body,
 };
 use glam::Vec2;
 use lead::Lead;
@@ -20,6 +21,7 @@ use rail::Rail;
 use ride::Ride;
 use std::sync::Arc;
 
+mod crossing;
 mod lead;
 mod rail;
 mod ride;
@@ -31,6 +33,9 @@ pub(super) mod tests;
 /// middle lies before that between his hooves, in metres.
 const HALF: Vec2 = Vec2::new(0.915, 0.275);
 const BEFORE: f32 = 0.165;
+/// Her haunches, her belly and her neck, each as wide as a man, in metres
+/// before the point between her hooves.
+const PARTS: [f32; 3] = [-0.55, 0.15, 0.85];
 /// He comes no nearer to a man who stands there. He is solid for everybody but
 /// a man who already stands closer than any step could bring him.
 const KEEPS: f32 = 0.27;
@@ -286,6 +291,11 @@ impl Horses {
             held: None,
         });
         Ok(())
+    }
+
+    /// How many people come before them.
+    pub fn men(&self) -> usize {
+        self.men
     }
 
     /// Let one of them wear these things until he is put somewhere else.
@@ -666,6 +676,16 @@ impl System for Horses {
                 let at = at.extend(now.floor.ground_height(*at));
                 self.trod = Some((Blow::Hoof { hard }, at, loud.min(1.)));
             }
+        }
+        // Nothing of a horse who is led is solid, so people have to mind her.
+        now.led.clear();
+        if let Some(horse) = self.lead.as_ref().map(|lead| &self.all[lead.who]) {
+            let her = &horse.strider;
+            let along = ahead(her.bearing());
+            now.led.extend(PARTS.map(|part| Body {
+                at: her.at() + part * along,
+                velocity: her.speed() * along,
+            }));
         }
         self.holds(now, frames);
         self.sits(now, frames);

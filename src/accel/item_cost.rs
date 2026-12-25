@@ -18,7 +18,7 @@ struct Group {
 // Re-record the exact refit of each deforming BLAS. A timestamp closes each
 // command, so these are stand-alone costs, not shares of a batched dispatch.
 fn refits(r: &mut Renderer, groups: &mut [Group]) -> Result<()> {
-    let world = &r.world;
+    let world = &r.place.world;
     let active: Vec<_> = world
         .kinds
         .iter()
@@ -52,7 +52,7 @@ fn refits(r: &mut Renderer, groups: &mut [Group]) -> Result<()> {
 // Only flip ray visibility, leaving all IDs, object transforms, sampling
 // seeds, history slots, and all other meshes at the same addresses.
 fn show(r: &mut Renderer, instances: &[Instance]) -> Result<()> {
-    let w = &r.world;
+    let w = &r.place.world;
     w.instances.write(instances)?;
     let cmd = r.q.begin()?;
     r.q.barrier(COMPUTE, BUILD, AS_READ, AS_READ | AS_WRITE);
@@ -175,7 +175,7 @@ fn profile_scene_items() -> Result<()> {
     for _ in 0..20 {
         r.render(1, true, None)?;
     }
-    let baseline = r.world.instances.read::<Instance>()?;
+    let baseline = r.place.world.instances.read::<Instance>()?;
     let mut groups: Vec<_> = baseline[..scene.parts.len()]
         .iter()
         .enumerate()
@@ -206,7 +206,7 @@ fn profile_scene_items() -> Result<()> {
         noise.push(trace(&mut r)?);
     }
     let full_rays = r.counter_totals(&counters)?;
-    let meta = json!({"world":r.world.report,"trace_ms":noise,"rays":full_rays,"sky_pixels":visible[0],
+    let meta = json!({"world":r.place.world.report,"trace_ms":noise,"rays":full_rays,"sky_pixels":visible[0],
         "render_size":r.render_size(),"output":[o.width,o.height],"groups":groups.len(),
         "pose_seconds":time.wind,"repeats":repeat,"view":r.camera.eye.to_array()});
     serde_json::to_writer_pretty(File::create_new(out.join("summary.json"))?, &meta)?;
@@ -215,7 +215,9 @@ fn profile_scene_items() -> Result<()> {
     let mut order: Vec<_> = (0..groups.len()).collect();
     for (i, (g, p)) in groups.iter().zip(&scene.parts).enumerate() {
         let pixels: u32 = g.slots.iter().map(|&k| visible[k + 1]).sum();
-        let blas = r.world.bottom[i].as_ref().context("shared structure")?;
+        let blas = r.place.world.bottom[i]
+            .as_ref()
+            .context("shared structure")?;
         let info = json!({"id":i,"item":p.name,"kind":format!("{:?}",p.kind),
             "triangles":p.count,"copies":g.slots.len(),"primary_pixels":pixels,
             "blas_bytes":blas.bytes,"refits_ms":g.refit});
@@ -291,7 +293,7 @@ pub(super) fn compute_cost(
 
 fn deformation(r: &mut Renderer, s: &Scene, output: File) -> Result<()> {
     let mut items = Vec::new();
-    for actor in &mut r.world.skin {
+    for actor in &mut r.place.world.skin {
         items.extend(actor.item_times(&mut r.q)?);
     }
     // Threads come behind the rest of a body, and garments behind both.
@@ -300,13 +302,13 @@ fn deformation(r: &mut Renderer, s: &Scene, output: File) -> Result<()> {
         .collect();
     skinned.sort_by_key(|&i| {
         let part = &s.parts[i];
-        let hair = r.world.hair.is_some() && s.hair.as_ref().is_some_and(|t| t.has(part));
-        (part.actor, r.world.worn[i], hair)
+        let hair = r.place.world.hair.is_some() && s.hair.as_ref().is_some_and(|t| t.has(part));
+        (part.actor, r.place.world.worn[i], hair)
     });
     ensure!(skinned.len() == items.len(), "missing actor");
     let mut skin: std::collections::BTreeMap<_, _> = skinned.into_iter().zip(items).collect();
-    let mut trees = if let Some(d) = &r.world.deform {
-        d.item_times(&r.world, s, &mut r.q, &r.g)?
+    let mut trees = if let Some(d) = &r.place.world.deform {
+        d.item_times(&r.place.world, s, &mut r.q, &r.g)?
     } else {
         vec![]
     }

@@ -57,6 +57,13 @@ pub(crate) struct Rider {
     irons: [(Rigid, f32); 2],
 }
 
+impl Rider {
+    /// They go on in a place whose measures lie so far from these.
+    pub(crate) fn shift(&mut self, by: Vec3) {
+        self.sway.shift(by);
+    }
+}
+
 /// Which way a horse looks, without his ups and downs.
 fn heading(facing: Quat) -> Quat {
     let ahead = facing * Vec3::NEG_Y;

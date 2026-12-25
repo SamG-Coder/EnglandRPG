@@ -121,6 +121,17 @@ fn lane(side: f32, bearing: f32, room: f32) -> f32 {
 }
 
 impl Foot {
+    pub fn shift(&mut self, by: Vec3) {
+        self.pad.centre += by;
+        if let Some(swing) = &mut self.swing {
+            swing.from += by;
+            swing.origin += by.truncate();
+        }
+        if let Some((pad, _)) = &mut self.lands {
+            pad.centre += by;
+        }
+    }
+
     pub(super) fn planted(
         i: usize,
         centre: Vec2,

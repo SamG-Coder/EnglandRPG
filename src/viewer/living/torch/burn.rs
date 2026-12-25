@@ -62,6 +62,13 @@ pub(super) struct Fire {
 }
 
 impl Fire {
+    pub fn shift(&mut self, by: Vec3) {
+        self.plume.shift(by);
+        self.sparks.shift(by);
+        self.last = self.last.map(|at| at + by);
+        self.seen.iter_mut().for_each(|flame| flame.shift(by));
+    }
+
     /// It has burned for a while, and no two of them alike.
     pub fn burning(copy: u64) -> Self {
         Self {

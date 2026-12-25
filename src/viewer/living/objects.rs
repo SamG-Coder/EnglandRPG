@@ -182,6 +182,45 @@ impl Objects {
         }
     }
 
+    /// Whatever goes with him into the place of these is seen here where it was
+    /// there. Then the first picture knows how it moves. `last` is the last
+    /// picture of the other place, and `first` the same in this one. `goes`
+    /// says how far the one has to be moved for the other, and `number` who
+    /// holds it here.
+    pub fn takes_over(
+        &mut self,
+        from: &Self,
+        last: &Pose,
+        first: &mut Pose,
+        goes: impl Fn(Vec3) -> Option<Vec3>,
+        number: impl Fn(Holder) -> Holder,
+    ) {
+        for copy in &from.0 {
+            let at = last.transforms[copy.parts.start];
+            let by = goes(at.w_axis.truncate());
+            let Some((holder, by)) = copy.holder.map(&number).zip(by) else {
+                continue;
+            };
+            let of = |held: Option<Holder>| {
+                let mut copies = self.0.iter();
+                copies.position(|c| c.name == copy.name && c.holder == held)
+            };
+            let Some(i) = of(Some(holder)).or_else(|| of(None)) else {
+                continue;
+            };
+            let own = &mut self.0[i];
+            own.holder = Some(holder);
+            for (to, from) in own.parts.clone().zip(copy.parts.clone()) {
+                let at = last.transforms[from];
+                first.transforms[to] = if at == AWAY {
+                    at
+                } else {
+                    Mat4::from_translation(by) * at
+                };
+            }
+        }
+    }
+
     /// The picture is complete.
     pub fn show(&mut self, pose: &mut Pose) {
         for copy in &mut self.0 {

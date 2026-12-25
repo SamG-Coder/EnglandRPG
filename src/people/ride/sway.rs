@@ -61,6 +61,12 @@ pub(super) struct Sway {
     left_over: f32,
 }
 
+impl Sway {
+    pub fn shift(&mut self, by: Vec3) {
+        self.last = self.last.map(|(at, turn)| (at + by, turn));
+    }
+}
+
 impl State {
     /// One step, in which the saddle goes so far.
     fn step(&mut self, by: Vec3, turn: Quat) {

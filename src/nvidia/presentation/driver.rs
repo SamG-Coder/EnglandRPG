@@ -105,6 +105,8 @@ pub(crate) struct Session {
     handle: Handle,
     entry: vk::PFN_vkGetInstanceProcAddr,
     caps: Cell<Capabilities>,
+    /// What it could do before anything failed, and whether it was ready.
+    at_first: (Capabilities, bool),
     min_side: u32,
     ready: Cell<bool>,
     loaded: Cell<bool>,
@@ -191,6 +193,7 @@ impl Session {
             handle,
             entry: entry.context("missing Streamline Vulkan entry")?,
             caps: Default::default(),
+            at_first: Default::default(),
             min_side: 0,
             ready: Cell::new(false),
             loaded: Cell::new(false),
@@ -233,6 +236,7 @@ impl Session {
             // Dynamic MFG and synchronized generation are D3D12 only in 2.14.
             ..Default::default()
         });
+        self.at_first = (self.caps.get(), self.ready.get());
         println!(
             "Streamline Vulkan    Reflex {}    Frame Generation up to {}x    minimum side {}",
             self.caps.get().reflex,
@@ -309,6 +313,19 @@ impl Session {
         }
         self.caps.set(caps);
         eprintln!("Streamline runtime failed. Returning to rendered frames only.");
+    }
+
+    /// After a failure it can do again whatever it could at first, unless that
+    /// fails once more. False if nothing has failed.
+    pub fn recovers(&self) -> bool {
+        let (caps, ready) = self.at_first;
+        self.ready.set(ready);
+        self.caps.replace(caps) != caps
+    }
+
+    #[cfg(test)]
+    pub fn fails(&self) {
+        self.failed(false);
     }
 
     pub fn suspend(&self) {

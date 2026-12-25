@@ -85,9 +85,17 @@ pub(crate) struct Frame {
     pub press: Option<Press>,
     /// The height of the water that he is in, over his root.
     pub bath: Option<f32>,
+    /// Nobody has seen him for a while, or he was put here unseen. His clothes
+    /// come along with him.
+    pub again: bool,
 }
 
 impl Frame {
+    /// The same pose in a place whose measures lie so far from these.
+    pub(crate) fn shift(&mut self, by: Vec3) {
+        self.root += by;
+    }
+
     /// What a display shows between two successive poses.
     pub(crate) fn between(&self, end: &Self, t: f32) -> Self {
         Self {
@@ -101,6 +109,7 @@ impl Frame {
             joints: std::array::from_fn(|i| self.joints[i].between(end.joints[i], t)),
             press: end.press,
             bath: end.bath,
+            again: false,
         }
     }
 
@@ -474,6 +483,7 @@ impl Walk {
             joints: j,
             press: None,
             bath: None,
+            again: false,
         }
     }
 }

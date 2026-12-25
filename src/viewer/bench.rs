@@ -110,7 +110,7 @@ impl Bench {
             "presentation":live.pause.active.nvidia.presentation,
             "warm":WARM, "round":ROUND, "frames":timed.len(), "step_hz":60,
             "actors":live.rig.actors(), "fight":live.bout.as_ref().map(|b| b.duel.report()),
-            "memory":r.g.memory_stats(), "structures":r.world.report,
+            "memory":r.g.memory_stats(), "structures":r.place.world.report,
             "picture":digest(picture), "pictures":self.pictures.map(|p| p.digests),
             "gpu":timed.iter().map(|f| f.gpu).collect::<Vec<_>>(),
             "flight":timed.iter().map(|f| f.flight).collect::<Vec<_>>(),

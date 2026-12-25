@@ -107,6 +107,10 @@ impl Chase {
         self.previous = None;
     }
 
+    pub(super) fn shift(&mut self, by: Vec3) {
+        self.previous = self.previous.map(|at| at + by);
+    }
+
     /// Positive wheel travel moves closer, keeping perspective unchanged.
     pub(super) fn zoom(&mut self, steps: f32) {
         if steps.is_finite() {

@@ -174,6 +174,11 @@ impl Gird {
         }
     }
 
+    pub fn shift(&mut self, by: Vec3) {
+        let all = self.place.iter_mut().chain([&mut self.palm]);
+        all.for_each(|it| it.offset += by);
+    }
+
     pub fn wanted(&self) -> bool {
         self.drawn
     }

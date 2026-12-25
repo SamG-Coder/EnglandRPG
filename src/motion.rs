@@ -268,7 +268,7 @@ pub struct Pose {
 }
 
 impl Pose {
-    /// Everybody with what he wears.
+    /// Those who have something on by now. The others keep their shape.
     pub(crate) fn people(&self) -> impl Iterator<Item = (&crate::people::Frame, u32)> {
         self.actors.iter().zip(self.dress.iter().copied())
     }
@@ -307,7 +307,7 @@ pub struct Rig<P = Vec<Part>> {
 }
 
 impl Scene {
-    fn rig_with<P>(&self, parts: P) -> Rig<P> {
+    pub(crate) fn rig_with<P>(&self, parts: P) -> Rig<P> {
         Rig {
             parts,
             walks: self.men().iter().map(|a| a.walk.clone()).collect(),
@@ -330,24 +330,21 @@ impl Scene {
     }
 
     pub fn into_rig(mut self) -> Rig {
-        let parts = std::mem::take(&mut self.parts);
-        let retained = self.rig_with(parts);
-        let bytes = size_of_val(self.vertices.as_slice())
-            + size_of_val(self.indices.as_slice())
-            + size_of_val(self.maps.as_slice())
-            + size_of_val(self.wind.as_slice());
-        // Nobody has to wait until Windows has taken all of it back.
-        rayon_core::spawn(move || {
-            drop(self);
-            crate::load_mark(format_args!(
-                "released {bytes} CPU geometry, map and wind bytes"
-            ));
-        });
-        retained
+        self.slims()
     }
 
     pub fn pose(&self, time: Time) -> Result<Pose> {
         self.rig().pose(time)
+    }
+}
+
+/// Where a part of a body is.
+fn stands(part: &Part, frame: &crate::people::Frame) -> Mat4 {
+    let root = frame.placement(part.kind == Kind::Head);
+    if frame.facing.is_some() {
+        root
+    } else {
+        part.placement * root
     }
 }
 
@@ -374,6 +371,15 @@ impl<P: AsRef<[Part]>> Rig<P> {
             self.aim.lerp(self.track.aim_end.into(), phase),
             self.camera.fov,
         )
+    }
+
+    /// The parts of this body go where it stands in the pose.
+    pub(crate) fn follow(&self, pose: &mut Pose, actor: usize) {
+        for (part, at) in self.parts.as_ref().iter().zip(&mut pose.transforms) {
+            if matches!(part.kind, Kind::Head | Kind::Skinned) && part.actor == actor {
+                *at = stands(part, &pose.actors[actor]);
+            }
+        }
     }
 
     /// Live input and recorded playback share a single transform pass.
@@ -407,15 +413,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             .iter()
             .map(|part| match part.kind {
                 Kind::Emitter => Mat4::from_translation(delta),
-                Kind::Head | Kind::Skinned => {
-                    let frame = &actors[part.actor];
-                    let root = frame.placement(part.kind == Kind::Head);
-                    if frame.facing.is_some() {
-                        root
-                    } else {
-                        part.placement * root
-                    }
-                }
+                Kind::Head | Kind::Skinned => stands(part, &actors[part.actor]),
                 Kind::Rigid => {
                     let movement = part.motion.expect("validated rigid part");
                     movement.at(time, prop)

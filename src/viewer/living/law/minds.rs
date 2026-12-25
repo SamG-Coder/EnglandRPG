@@ -4,7 +4,7 @@
 //! Nobody knows where the player is without having seen him.
 use super::*;
 use crate::parish::{
-    DAY, Errand, GUARDS, HURRY, How, Known, LORD, Post, Sort, Witness, has_to_come,
+    DAY, Errand, GUARDS, HURRY, How, Known, LORD, Lock, Post, Sort, Witness, has_to_come,
 };
 use hunt::is_after;
 use std::cmp::Reverse;
@@ -165,6 +165,7 @@ impl Law {
     /// Everybody sees, tells, goes and asks.
     pub(super) fn think(&mut self, now: &mut Now) {
         let (time, deeds) = (now.parish.now, now.parish.deeds.len());
+        self.away = Lock::is_away(now.parish.place, now.view.eye.truncate());
         let lives = |d: &usize| {
             let deed = &now.parish.deeds[*d];
             deed.is_open() || is_late(deed, time)
@@ -222,6 +223,15 @@ impl Law {
                 errands.entry(who).or_insert(errand);
             }
         }
+        if self.away {
+            // They stand and look after him.
+            for (who, errand) in &mut errands {
+                let far = at(now, who).map_or(0., |at| at.distance(errand.to.into()));
+                if sights.contains_key(who) && him.distance(errand.to.into()) < TALKS {
+                    errand.near = errand.near.max(far);
+                }
+            }
+        }
         now.parish.errands = errands;
         if !hunted {
             self.ask(&open, &sights, now);
@@ -271,7 +281,9 @@ impl Law {
             let follows = |it: &Known| it.is_sure() || asks(who);
             let same = |it: &&mut Known| follows(it) && seen.knows || post.is_some() && shown;
             if let Some(known) = known.filter(same) {
-                (known.there, known.lost) = (him.to_array(), None);
+                known.there = him.to_array();
+                // Whoever sees him leave gives up.
+                known.lost = known.lost.or(Some(time)).filter(|_| self.away);
             }
         }
         for owner in owners.iter().filter(|_| what == What::Took) {

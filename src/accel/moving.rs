@@ -41,7 +41,7 @@ pub(super) struct Slots {
 }
 
 impl Slots {
-    pub fn add(&mut self, g: &Rc<Gpu>, part: usize, shape: &[Geometry]) {
+    pub fn add(&mut self, g: &Arc<Gpu>, part: usize, shape: &[Geometry]) {
         let sizes = Structure::sizes(g, Level::BOTTOM_LEVEL, shape, flags(shape));
         self.at.resize(part + 1, 0);
         self.at[part] = self.bytes;
@@ -65,7 +65,7 @@ pub(super) fn flags(shape: &[Geometry]) -> Flags {
 impl Moving {
     /// `top` is what the scene structure needs. It takes its turn in the same
     /// room as the refits.
-    pub fn new(g: &Rc<Gpu>, slots: Slots, idle: Vec<Vec<Geometry>>, top: u64) -> Result<Self> {
+    pub fn new(g: &Arc<Gpu>, slots: Slots, idle: Vec<Vec<Geometry>>, top: u64) -> Result<Self> {
         Ok(Self {
             refits: Scratch::new(g, slots.bytes.max(top))?,
             slots,
@@ -190,7 +190,8 @@ impl World {
             };
             self.moving.full.swap_remove(k);
             let old = self.bottom[i].as_mut().context("no structure to shrink")?;
-            let new = old.shrink(q.cmd, size)?;
+            let berth = Structure::berth(&self.vertices.gpu, size)?;
+            let new = old.shrink(q.cmd, size, berth)?;
             self.place(i, new)?;
             shrunk = true;
         }

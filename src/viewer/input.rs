@@ -18,6 +18,9 @@ const LOAD_SPEED: f32 = 1.25;
 
 /// At peace he walks briskly. Any faster and people begin to run.
 const EASY_SPEED: f32 = 1.6;
+/// The ground under him can lie this much higher or lower than it did, as in the
+/// next place, and he has not come down from anywhere.
+const LANDS: f32 = 0.03;
 /// How much speed a walk and a run gain in a second, and how much he loses
 /// when he brakes.
 const GAINS: [f32; 2] = [4.5, 4.];
@@ -185,7 +188,7 @@ impl CameraKeys {
         mut body: Option<Body>,
     ) -> (Vec3, bool) {
         let mut eye = floor.step(camera.eye, Vec3::ZERO);
-        let landed = eye != camera.eye;
+        let landed = !eye.abs_diff_eq(camera.eye, LANDS);
         let rests = (body.as_ref()).is_none_or(|body| *body.velocity == Vec3::ZERO);
         let still = self.axes == Vec3::ZERO && rests;
         if eye.truncate() != camera.eye.truncate() || still || dt == 0. {

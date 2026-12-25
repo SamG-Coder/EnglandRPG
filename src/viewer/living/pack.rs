@@ -1042,6 +1042,7 @@ mod tests {
             joints: [Rigid::ID; crate::people::JOINTS],
             press: None,
             bath: None,
+            again: false,
         };
         Figure::of(&frame)
     }

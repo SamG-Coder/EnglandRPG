@@ -20,6 +20,7 @@ use glam::Vec2;
 use objects::Objects;
 use std::path::PathBuf;
 
+pub(super) mod crossing;
 mod debt;
 mod doom;
 mod dress;
@@ -133,6 +134,8 @@ pub(super) struct Now<'a> {
     /// Where he is from the next picture on, and what he looks at there. Only
     /// for the dark.
     moved: &'a mut Option<[Vec2; 2]>,
+    /// The horse that he leads, for whoever comes their way.
+    led: &'a mut Vec<crate::ways::Body>,
 }
 
 impl Now<'_> {
@@ -238,6 +241,8 @@ impl Bound {
         }
     }
 }
+
+pub(super) use hours::PACE;
 
 trait System {
     /// Everything he could do from where he stands.
@@ -405,6 +410,9 @@ pub(super) struct Living {
     passed: f64,
     jumped: bool,
     moved: Option<[Vec2; 2]>,
+    led: Vec<crate::ways::Body>,
+    /// He has just come over a lock.
+    came: bool,
     /// A morning has come since the one that is kept for him (`Parish`).
     dawned: bool,
     /// Where it is kept. A review keeps nothing.
@@ -472,6 +480,7 @@ macro_rules! now {
             cue: &mut $it.cue,
             passage: &mut $it.passage,
             moved: &mut $it.moved,
+            led: &mut $it.led,
         }
     };
 }
@@ -529,6 +538,8 @@ impl Living {
             passed: 0.,
             jumped: false,
             moved: None,
+            led: vec![],
+            came: false,
             file,
             unsaved: None,
             trouble: None,
@@ -548,6 +559,11 @@ impl Living {
     /// The places that this start can show besides this one.
     pub fn may_reach(&mut self, places: Vec<Place>) {
         self.ways.open = places;
+    }
+
+    /// Whether this start can show that place.
+    pub fn reaches(&self, place: Place) -> bool {
+        self.ways.open.contains(&place)
     }
 
     /// He lay on the ground when it was saved. What he was waiting for there has
@@ -861,6 +877,10 @@ impl Living {
             lens = own.camera(frames).context("nobody to look at")?;
             self.stood = Some(lens);
             self.sitter = own.sitter(frames);
+        }
+        if std::mem::take(&mut self.came) {
+            // Some of them go by another clock from now on.
+            frames.iter_mut().for_each(|it| it.again = true);
         }
         if self.dawned && self.passage.is_none() && !fights {
             self.parish.dawns();

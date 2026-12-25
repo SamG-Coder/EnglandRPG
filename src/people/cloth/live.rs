@@ -11,6 +11,9 @@ use crate::people::{JOINTS, Press, skeleton::carrier};
 
 /// Hanging cloth meets the skin afresh at least once in so many steps.
 const STRIDE: usize = 3;
+/// Steps from one pose to the next for whoever is seen again. To let a gown
+/// come to rest anew takes six times as long, and the picture waits for it.
+const AGAIN: f32 = 6.;
 
 impl Rigid {
     /// The first part of the turn about its own axis, with its slide.
@@ -103,10 +106,19 @@ impl Simulation {
             water: frame.bath.unwrap_or(super::DRY),
             ticks: 1.,
         };
-        let previous = self.previous.as_ref().filter(|last| {
+        let follows = |last: &Frame| {
             let dt = frame.time - last.time;
             (0.0..=0.15).contains(&dt) && last.root.distance_squared(frame.root) < 0.81
-        });
+        };
+        if let Some(last) = self
+            .previous
+            .as_mut()
+            .filter(|it| frame.again && !follows(it))
+        {
+            (last.root, last.facing) = (frame.root, frame.facing);
+            last.time = frame.time - AGAIN / RATE;
+        }
+        let previous = self.previous.as_ref().filter(|last| follows(last));
         self.substeps.clear();
         let mut transport = None;
         let mut still = false;
@@ -148,6 +160,7 @@ impl Simulation {
                         .zip(past)
                         .map(|(now, was)| Press::Saddle(was.between(now, t))),
                     bath: None,
+                    again: false,
                 });
             }
         }

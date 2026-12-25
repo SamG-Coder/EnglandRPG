@@ -31,8 +31,8 @@ fn heat_flags_are_independent_of_motion() {
 }
 
 fn readback(r: &mut Renderer) -> Result<Vec<[u32; 4]>> {
-    let mut data = read_field(&r.g, &mut r.q, &r.fire_field)?;
-    data.truncate(r.fires.len() * FIRE_WORDS as usize);
+    let mut data = read_field(&r.g, &mut r.q, &r.place.fire_field)?;
+    data.truncate(r.place.fires.len() * FIRE_WORDS as usize);
     Ok(data)
 }
 
@@ -153,10 +153,11 @@ fn check_village_hearth_volume() -> Result<()> {
     let gpu = Gpu::new(None, true, &o.adapter)?;
     let mut renderer = Renderer::new(&gpu, &scene, 960, 540, o.settings)?;
     assert_eq!(renderer.mode(), crate::dlss::Mode::QUALITY);
-    assert_eq!(renderer.fires.len(), 2);
+    assert_eq!(renderer.place.fires.len(), 2);
     for kind in 1..=2 {
         assert_eq!(
             renderer
+                .place
                 .objects
                 .iter()
                 .filter(|item| item.flags.w >> 1 == kind)
@@ -175,7 +176,7 @@ fn check_village_hearth_volume() -> Result<()> {
         let data = readback(&mut renderer)?;
         for (j, field) in data.chunks_exact(FIRE_WORDS as usize).enumerate() {
             print!("{t}s hearth {j} ");
-            let result = check_field(field, renderer.fires[j]);
+            let result = check_field(field, renderer.place.fires[j]);
             if j == 0 {
                 if let Some(last) = prior {
                     different |= result != last;
@@ -220,6 +221,7 @@ fn check_village_hearth_volume() -> Result<()> {
     let relit = readback(&mut renderer)?;
     check_paused(&paused, &relit);
     for (source, field) in renderer
+        .place
         .fires
         .iter()
         .zip(relit.chunks_exact(FIRE_WORDS as usize))

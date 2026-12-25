@@ -46,6 +46,7 @@ impl Recorded {
             joints,
             press: None,
             bath: None,
+            again: false,
         })
     }
 }
@@ -86,6 +87,7 @@ mod tests {
             }),
             press: None,
             bath: None,
+            again: false,
         };
         let text = serde_json::to_string(&Recorded::from(&frame)).unwrap();
         let mut back: Recorded = serde_json::from_str(&text).unwrap();

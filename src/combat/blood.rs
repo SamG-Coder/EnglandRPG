@@ -110,7 +110,17 @@ impl Effects {
     pub fn prepare(paths: &[Option<&Path>], walks: Vec<Arc<Walk>>, makes: &'static [Make]) -> Self {
         let paths: Vec<_> = paths.iter().map(|it| it.map(Path::to_path_buf)).collect();
         let copy = walks.clone();
-        let line = Line::open(move || read(&paths, &walks, makes), skin(copy))
+        // Nobody bleeds in a place that is only being fetched.
+        let beside = crate::beside::is_on();
+        let read = move || read(&paths, &walks, makes);
+        let read = move || {
+            if beside {
+                crate::beside::alone(read)?
+            } else {
+                read()
+            }
+        };
+        let line = Line::open(read, skin(copy))
             .inspect_err(|e| eprintln!("No blood without a thread to move it: {e}"));
         Self {
             line: line.ok().map(RefCell::new),

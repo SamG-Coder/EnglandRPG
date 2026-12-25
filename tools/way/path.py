@@ -198,6 +198,17 @@ def broken(s):
     return np.maximum(gone, 1.-smooth((s-a)/7.)*smooth((b-s)/7.))
 
 
+def rock(s, left):
+    """How much of a side is open rock, how high that may be, and how wide its
+    rubble. left says on which side of the road each point lies."""
+    share, high, wide = np.zeros(len(s)), np.full(len(s), 1.5), np.full(len(s), .5)
+    for a, b, side, most, foot in FACES:
+        w = smooth((s-a)/1.6+.5)*smooth((b-s)/1.6+.5)*(left == (side > 0))
+        on = w > share
+        share[on], high[on], wide[on] = w[on], most, foot
+    return share, high, wide
+
+
 def puddles():
     """Where water stands after rain: metres along the road, metres to the left,
     half its length and width, and how deep."""
@@ -233,6 +244,16 @@ POOL = (-388., 141., 9., .55)               # on the moor
 HOMES = [(-229.5, 58.5, 11., 7., (-.55, -.83)), (-240.5, 34.5, 10., 6.5, (.35, .94)), (-238., 80., 12., 6.5, (-.95, -.30)),
          (-240., 101., 12., 6.5, (-.97, -.22)), (-271.5, 86., 11., 6.5, (.97, .24)), (-265.5, 63., 9., 6., (.88, .48)),
          (-243., 126., 11., 6.5, (-1., 0.))]
+# The ash that lies across the old way: metres along it and to its left, and how
+# far its trunk is turned out of its direction.
+FALLEN = (44., 2.6, -1.25)
+# Where a side is cut into the chalk so steeply that the rock stands open: from
+# where to where, to the left (1) or to the right (-1), how high the face may
+# get, and how wide the slope of its rubble is. Between them the banks are earth.
+FACES = [(21., 33., 1, 1.5, .55), (45.5, 58., 1, 1.8, .45), (72., 88., 1, 2.0, .60), (99., 108., 1, 1.5, .5),
+         (64., 71.5, -1, 1.1, .45), (GAP+1., GAP+15., -1, 1.3, .5), (SLIP+16., SLIP+34., -1, 1.7, .60),
+         (SLIP+47., SLIP+60., -1, 1.6, .75), (SLIP+79., SLIP+90., -1, 1.2, .5), (SLIP+138., SLIP+151., 1, 1.2, .5),
+         (SLIP+188., SLIP+204., 1, 1.7, .6), (SLIP+196., SLIP+214., -1, 1.8, .55)]
 # The gap in the left hedge by which carts go into the field, shut with two
 # hurdles: metres along the road and to the left of it, half its width.
 INTO_FIELD = (149., 4.3, 1.85)

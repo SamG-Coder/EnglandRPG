@@ -638,6 +638,49 @@ fn there_is_a_rail_outside_the_bar_and_only_there() {
 }
 
 #[test]
+fn nobody_walks_through_a_horse_that_is_led() {
+    for hz in [30f32, 60., 144.] {
+        // She stands across the way of the smith, or he leads her along it.
+        for leads in [false, true] {
+            let mut it = stage("brown", Vec2::ZERO, [Vec2::new(0., 2.2), -Vec2::Y]);
+            looks(&mut it, Vec2::Y);
+            it.draw(1. / hz);
+            assert!(it.press(K::KeyX));
+            let [from, to] = if leads {
+                [Vec2::new(0.4, -14.), Vec2::new(0., 13.)]
+            } else {
+                [Vec2::new(-4., 2.2), Vec2::new(12., 2.4)]
+            };
+            let errand = crate::parish::Errand {
+                to: to.into(),
+                near: 1.,
+                pace: 1.25,
+                post: None,
+            };
+            it.living.systems.folk.bring("nicholas", [from, to - from]);
+            if leads {
+                looks(&mut it, -Vec2::Y);
+                holds(&mut it, K::KeyW, true);
+            }
+            let mut near = f32::MAX;
+            for k in 0..(22. * hz) as u32 {
+                // He does not mind whose horse it is.
+                (it.living.parish.errands).insert("nicholas".into(), errand);
+                it.draw(1. / hz);
+                let her = body(horse(&it).at(), horse(&it).strider.bearing());
+                near = near.min(her.distance(it.at(1)));
+                if k as f32 > 9. * hz {
+                    holds(&mut it, K::KeyW, false);
+                }
+            }
+            println!("{hz} {leads} {near} {}", it.at(1));
+            assert!((0.1..1.5).contains(&near), "{hz} {leads} {near}");
+            assert!(it.at(1).distance(to) < 1.6, "{hz} {leads} {}", it.at(1));
+        }
+    }
+}
+
+#[test]
 fn she_never_goes_through_people() {
     for (hz, fast) in [(30., false), (60., true), (144., true)] {
         let mut it = mounted(hz);
@@ -662,4 +705,50 @@ fn she_never_goes_through_people() {
         println!("{hz} {fast} {near} {} {}", horse(&it).at(), it.at(1));
         assert!((0.15..6.).contains(&near), "{hz} {fast} {near}");
     }
+}
+
+/// The toll keeper in the passage of Monk Bar. On one side of him there is no
+/// more than a gap between him and the wall.
+#[test]
+fn she_passes_whoever_stands_by_a_wall_on_the_other_side() {
+    let rides = |hz: f32, gap: f32, beside: f32, open: f32| {
+        let mut it = mounted(hz);
+        let man = horse(&it).at().x + beside * open;
+        let walls = [man - gap * open, man + 2.8 * open];
+        let walls = walls.map(|x| [x - 0.1, 9., x + 0.1, 20.]);
+        it.floor = it.floor.with_solids(&walls);
+        let errand = crate::parish::Errand {
+            to: [man, 14.],
+            near: 1.,
+            pace: 1.25,
+            post: None,
+        };
+        it.living.parish.errands.insert("nicholas".into(), errand);
+        let stands = [Vec2::new(man, 14.), -Vec2::Y];
+        it.living.systems.folk.bring("nicholas", stands);
+        looks(&mut it, Vec2::Y);
+        holds(&mut it, K::KeyW, true);
+        goes(&mut it, hz, 14.);
+        horse(&it).at()
+    };
+    std::thread::scope(|scope| {
+        for gap in [0.9, 1.05, 1.2, 1.35, 1.5, 1.65, 1.8, 2.] {
+            scope.spawn(move || {
+                let mut stuck = vec![];
+                for i in -5..=5 {
+                    let beside = i as f32 * 0.12;
+                    // Nearer than that to a wall she cannot turn at all.
+                    if beside > gap - 0.75 {
+                        continue;
+                    }
+                    let (hz, open) = [(30., 1.), (144., -1.), (60., 1.)][(i + 5) as usize % 3];
+                    let at = rides(hz, gap, beside, open);
+                    if at.y < 17. {
+                        stuck.push((hz, beside, at));
+                    }
+                }
+                assert!(stuck.is_empty(), "{gap}: {stuck:?}");
+            });
+        }
+    });
 }

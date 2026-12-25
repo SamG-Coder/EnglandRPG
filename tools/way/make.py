@@ -7,17 +7,20 @@ VILLAGE is the prepared village without the ending of its file. FOLDER/trees
 already holds what tools/way/trees.mjs writes. Everything is made from numbers,
 from the survey of the real slope and from what the village lends."""
 
+import json
 import shutil
 import sys
 import time
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent/'city')]
 import build as city_build  # noqa: E402  the builder of York
 import bridge  # noqa: E402
+import charts  # noqa: E402
 import fence  # noqa: E402
 import floor  # noqa: E402, F401
 import kit  # noqa: E402
@@ -82,20 +85,46 @@ class Way(city_build.City):
             pass
         self.beside('Far woods', self.land_woods())
 
-    def land_woods(self, step=10.):
-        """The woods beyond the fields: one cover of crowns for each."""
+    def land_woods(self, step=3.2, cell=8.):
+        """The woods beyond the fields: one cover of round crowns for each."""
         lo, hi = np.array([-1300., -1000.]), np.array([700., 1100.])
         x, y = np.meshgrid(np.arange(lo[0], hi[0], step), np.arange(lo[1], hi[1], step), indexing='ij')
         shape = x.shape
         x, y = x.ravel(), y.ravel()
-        x, y = x+.6*step*(wood.dice(x, y, 7)-.5), y+.6*step*(wood.dice(x, y, 8)-.5)
-        wooded = self.land.groves(x, y)
-        ground = self.land.height(x, y)
+        near = self.land.groves(x, y) > .02
+        near = ndimage.binary_dilation(near.reshape(shape), iterations=4).ravel()
         p = np.stack([x, y, 0.*x], 1)
-        z = ground-2.+smooth(wooded/.5)*(8.+5.*noise(p, 26., 151)+5.*wood.dice(x, y, 9))
+        high, tint = np.full(len(x), -9.), np.zeros(len(x))
+
+        def crowned(k, m):
+            return self.land.groves((k+.5+.7*(wood.dice(k, m, 7)-.5))*cell, (m+.5+.7*(wood.dice(k, m, 8)-.5))*cell) > .12+.5*wood.dice(k, m, 10)
+
+        # One crown by itself is a tree without a trunk, so only woods have them.
+        k, m = np.meshgrid(np.arange(np.floor(lo[0]/cell)-3, np.ceil(hi[0]/cell)+3).astype(int),
+                           np.arange(np.floor(lo[1]/cell)-3, np.ceil(hi[1]/cell)+3).astype(int), indexing='ij')
+        some = crowned(k.ravel(), m.ravel()).reshape(k.shape)
+        some &= ndimage.uniform_filter(some.astype(float), 3)*9. > 4.5
+        k0, m0 = k[0, 0], m[0, 0]
+        # The crown of a tree in each square: the tallest one is seen.
+        i, j = np.floor(x/cell).astype(int), np.floor(y/cell).astype(int)
+        for u in (-1, 0, 1):
+            for v in (-1, 0, 1):
+                k, m = i+u, j+v
+                cx, cy = (k+.5+.7*(wood.dice(k, m, 7)-.5))*cell, (m+.5+.7*(wood.dice(k, m, 8)-.5))*cell
+                stands = near.copy()
+                stands[near] = some[k[near]-k0, m[near]-m0]
+                r = cell*(.55+.42*wood.dice(k, m, 9))
+                far = np.hypot(x-cx, y-cy)/r
+                top = (7.+7.*wood.dice(k, m, 11))*np.sqrt(np.clip(1.-far**2.6, 0., 1.))+1.2*(noise(p, 2.6, 151)-.5)
+                own = stands & (far < 1.) & (top > high)
+                high[own], tint[own] = top[own], wood.dice(k, m, 12)[own]
+        wooded = 1.*(high > 0.)
+        ground = np.zeros(len(x))
+        ground[near] = self.land.height(x[near], y[near])
+        z = ground+np.where(wooded > 0., high, -1.5)
         dx, dy = np.gradient(z.reshape(shape), step)
         n = kit.unit(np.stack([-dx.ravel(), -dy.ravel(), np.ones(len(x))], 1))
-        tone = np.array([.040, .052, .020])*np.exp(.7*(noise(p, 9., 152)-.5)+.6*(noise(p, 70., 153)-.5))[:, None]
+        tone = np.array([.040, .052, .020])*np.exp(.9*(tint-.5)+.6*(noise(p, 70., 153)-.5))[:, None]
         ids = np.arange(len(x)).reshape(shape)
         a, b, c, d = ids[:-1, :-1].ravel(), ids[1:, :-1].ravel(), ids[1:, 1:].ravel(), ids[:-1, 1:].ravel()
         on = wooded[np.stack([a, b, c, d])].max(0) > .02
@@ -133,6 +162,13 @@ class Way(city_build.City):
 
     def settled(self):
         stamford.build(self)
+
+    def loose(self):
+        """The open rock, loose stones, roots, heather and short turf."""
+        for name, mesh, _ in lane.faces(self.land):
+            self.part(name, mesh)
+        for name, rows in lane.loose(self.land).items():
+            self.prototype(name, lambda: lane.piece(name)).extend(rows.tolist())
 
     def growth(self):
         self.grown = wood.grow(self.land)
@@ -173,18 +209,71 @@ class Way(city_build.City):
         folder = self.folder/'trees'
         folder.mkdir(exist_ok=True)
         for name in sorted({t['species'] for t in trees}):
-            there = city_build.VILLAGE.parent/'trees'/f'{name}.treegen'
-            if not (folder/f'{name}.treegen').exists():
-                shutil.copy(there, folder)
+            there, here = city_build.VILLAGE.parent/'trees', folder/f'{name}.treegen'
+            if here.exists():
+                continue
+            if name == 'bracken-dry':
+                turned(folder/'bracken.treegen', here)
+            elif name in wood.MIRRORED:
+                mirrored(there/f'{wood.MIRRORED[name][0]}.treegen', here, *wood.MIRRORED[name][1:])
+            else:
+                shutil.copy(there/f'{name}.treegen', folder)
+
+
+def turned(old, new):
+    """The same plant after the first cold nights: its leaves are brown, some of
+    them still half green."""
+    b = bytearray(old.read_bytes())
+    end = 8+int.from_bytes(b[4:8], 'little')
+    at = end
+    for m in json.loads(b[8:end])['materials']:
+        for k, t in enumerate(m['maps']):
+            n = t['width']*t['height']
+            if m['name'] == 'leaf' and k == 0:
+                rgba = np.frombuffer(b, 'u1', 4*n, at).reshape(-1, 4)
+                rgb = rgba[:, :3].astype(float)
+                light = rgb@[.3, .6, .1]
+                light = light/np.average(light, weights=rgba[:, 3]+1e-3)
+                u, v = np.arange(n) % t['width'], np.arange(n)//t['width']
+                brown = np.clip(.86+.5*(noise(np.stack([u, v, 0*u], 1), 70., 77)-.5), 0., 1.)[:, None]
+                rgba[:, :3] = np.clip(rgb*(1.-brown)+brown*light[:, None]*[146., 97., 52.], 0, 255).astype('u1')
+            at += 4*n
+    new.write_bytes(b)
+
+
+def mirrored(old, new, wide, high, deep):
+    """Another tree out of one: its mirror image, wider and lower."""
+    b = bytearray(old.read_bytes())
+    end = 8+int.from_bytes(b[4:8], 'little')
+    head = json.loads(b[8:end])
+    at = end+sum(4*t['width']*t['height'] for m in head['materials'] for t in m['maps'])
+    size, low, top = np.array([-wide, high, deep], 'f4'), np.inf, -np.inf
+    for part in head['levels'][0]['parts']:
+        n, i = part['n'], part['i']
+        p, normal = (np.frombuffer(b, '<f4', 3*n, at+12*n*k).reshape(-1, 3) for k in (0, 1))
+        p *= size
+        normal /= size
+        normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
+        # seen in a mirror the corners go round the other way
+        f = np.frombuffer(b, '<u4', i, at+48*n).reshape(-1, 3)
+        f[:, 1:] = f[:, :0:-1].copy()
+        low, top = min(low, p[:, 1].min()), max(top, p[:, 1].max())
+        at += 48*n+4*i
+    head['height'] = float(top)-float(low)
+    text = json.dumps(head).encode()
+    new.write_bytes(b[:4]+len(text).to_bytes(4, 'little')+text+b[end:])
 
 
 def main():
     clock = time.time()
     scene = Way(sys.argv[1] if len(sys.argv) > 1 else 'out/way')
-    for step in ('earth', 'water', 'crossing', 'built', 'settled', 'growth'):
+    for step in ('earth', 'water', 'crossing', 'built', 'settled', 'loose', 'growth'):
         getattr(scene, step)()
         print(f'{step:10} {time.time()-clock:6.1f} s', sum(len(p[1][1]) for p in scene.parts), flush=True)
     scene.write()
+    maps = [k for name, k in kit.KIND.items() if name not in ('plain', 'blades')]
+    charts.check(scene.parts, maps, lambda at: abs(way.ROAD.near(*at.T)[0]) < 9.)
+    charts.check([(name, mesh.arrays()) for name, mesh in scene.stock.items()], maps)
     lane.annex(scene.lanes[0], scene.tones, scene.folder, VILLAGE_FIELD)
     print(f'done {time.time()-clock:.1f} s')
     return scene

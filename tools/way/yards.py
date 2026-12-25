@@ -124,7 +124,7 @@ class Land(land.Land):
         x, y = np.asarray(x, float).ravel(), np.asarray(y, float).ravel()
         z = look['z']
         look['raw'] = z.copy()
-        look['garden'] = np.zeros(len(x))
+        look['garden'], look['floor'] = np.zeros(len(x)), np.zeros(len(x))
         for it in self.spots:
             it(self, x, y, look)
         for f in self.frames:
@@ -135,6 +135,7 @@ class Land(land.Land):
                 z[on] += w*(f.z-.06-z[on])
                 look['free'][on] = np.minimum(look['free'][on], np.maximum(out, 0.))
                 look['works'][on] = np.maximum(look['works'][on], out < .4)
+                look['floor'][on] = np.maximum(look['floor'][on], out < .4)
                 # rain that drips from the thatch keeps a line of earth bare
                 look['bare'][on] = np.maximum(look['bare'][on], .9*smooth((.62-abs(out-.45))/.35)*(out < 1.2))
                 look['bare'][on] = np.maximum(look['bare'][on], w*(out < .05))
@@ -159,6 +160,10 @@ class Land(land.Land):
             look['free'][on] = np.minimum(look['free'][on], np.maximum(far-p.half, 0.))
         if self.pit:
             self.pit(self, x, y, look)
+        # Where people live the turf ends as raggedly as beside the road.
+        on = np.where((look['bare'] > .02) & (abs(look['far']) < 80.))[0]
+        look['turf'][on] = np.minimum(look['turf'][on], self.left(np.stack([x[on], y[on], 0.*on], 1), 1.-.97*look['bare'][on]))
+        look['turf'][look['floor'] > .5] = 0.
         return look
 
     def near(self, x, y):

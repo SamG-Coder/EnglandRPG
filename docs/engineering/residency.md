@@ -29,6 +29,22 @@ With six men, three horses, Ray Reconstruction and Neural Rendering at 2560 × 1
 
 The initial fill prioritizes shared prototypes and then distance to block bounds. The trace pass records demand in a bit set. The scheduler ranks repeated requests over the last eight observations, protects the two most recent uses and limits uploads to 64 blocks (2.25 MiB) per frame. Copy and address updates are ordered against the previous submission. Primary sampling and secondary transport keep their random sequences. See [residency](../../src/renderer/residency.rs), [GPU transfers](../../src/renderer/vertex_cache.rs) and [ray-hit access](../../shaders/vertex_pages.glsl).
 
+## Another place beside the game
+
+The village, the road and York are three scenes, each with its own zero. The road lies between the other two, and at both of its ends it goes through a lock, a stretch that both scenes show alike. 250 m before a lock [locks.rs](../../src/viewer/locks.rs) fetches the place behind it, and in the lock he goes over between two pictures. 400 m behind it the place before goes again. The parts are these.
+
+- [stream.rs](../../src/viewer/stream.rs) reads the place on one thread and builds it on the card on a second one. Both have low priority and a pool of six cores ([beside.rs](../../src/beside.rs)). The clothes of every picture are worked out in the common pool and would wait there behind whatever takes long. A thread that is started by one of these has to ask for a pool as well, as the one that reads the skins for the blood does.
+- The second thread never submits. It hands each command buffer to the window (`src/gpu/slice.rs`), which sends at most one behind each picture. The portions follow the time that the last ones took, with 2.5 ms of the card as the aim. The people of the place get into their pose three at a time.
+- While the driver gives room or takes it back, the picture waits for its own calls, and the card cleans whatever it gives. So the structures are built in one room that is used again and again, the finished ones share yards of 32 MB, and a buffer above 64 MB is joined from pieces of 64 MB by sparse binding on a transfer queue (`src/gpu/gentle.rs`). After each piece the thread rests. The old place goes the same way.
+- As soon as the card has the scene, the loading thread lets go of what lies in main memory, 8 MB at a time with rests in between (`src/heap.rs`). Windows takes memory back under a lock that all threads want.
+- [grounds.rs](../../src/viewer/grounds.rs) holds what the game needs of a place besides the card, and `Renderer::goes_over` puts the other place in. The camera, he himself, his horse and whatever lies near him move by the shift of the lock from `assets/life/roads.json`, with their clothes, their blood and their last picture. So the next picture has a true one before it, and neither DLSS nor Frame Generation begins anew.
+- Nobody may vanish or appear before his eyes. As long as he could see somebody of either place he goes on in the lock, at the most until 6 m before its end. Whoever is after him gives up 36 m before the lock and looks after him ([hunt.rs](../../src/viewer/living/law/hunt.rs)).
+
+The card is asked for its free room before a place is fetched. There has to be enough for the place and 1.5 GiB more. If not, it is tried again every two seconds, and if he comes through the lock before that, he goes over in the dark like on every other road. If the card runs short although there was enough, the fetched place goes again and he stays.
+
+@@TABLE@@
+`ENGLANDRPG_ROAD` holds the options of the game for the test that measures this, `he_goes_from_place_to_place_without_a_dark_picture`, and `ENGLANDRPG_WAYS` the places one after the other.
+
 ## Reproduce the storage comparison
 
 Use a prepared village and the same planting file across all runs. Generate the route as in the [studio guide](studio.md). Choose fresh output directories. Run separate timing passes with `--record timing` to exclude image capture overhead.

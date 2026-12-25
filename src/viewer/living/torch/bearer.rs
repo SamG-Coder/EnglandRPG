@@ -103,6 +103,17 @@ impl Bearer {
         }
     }
 
+    /// He goes on with it in a place whose measures lie so far from these.
+    pub fn shift(&mut self, by: Vec3) {
+        let moved = |at: Mat4| Mat4::from_translation(by) * at;
+        self.from = self.from.map(moved);
+        self.stood = self.stood.map(|at| at + by);
+        self.throat = self.throat.map(|at| at + by);
+        self.shaft = self.shaft.map(|it| it.map(moved));
+        self.fire.shift(by);
+        self.lamp.shift(by);
+    }
+
     /// One picture goes by. `should` be in his hand is this, and `act` is
     /// what he does with that hand if it is more than carrying it.
     pub fn go(

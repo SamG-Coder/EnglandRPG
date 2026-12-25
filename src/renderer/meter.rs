@@ -31,7 +31,7 @@ pub(super) struct Meter {
 }
 
 impl Meter {
-    pub fn new(g: &Rc<Gpu>) -> Result<Self> {
+    pub fn new(g: &Arc<Gpu>) -> Result<Self> {
         let size = (4 * STEPS * size_of::<u32>()) as u64;
         Ok(Self {
             amounts: Buffer::new(g, size, Usage::SHADER_DEVICE_ADDRESS, true)?,

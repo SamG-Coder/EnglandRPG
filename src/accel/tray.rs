@@ -1,18 +1,24 @@
 //! While a scene loads, all of it passes over one tray on its way to the
 //! card. It never lies in main memory a second time.
 use super::{Buffer, Gpu, Queue, Staging, Usage};
-use crate::bulk;
+use crate::{bulk, gpu::slice::Portion};
 use anyhow::Result;
 use ash::vk;
 use bytemuck::Pod;
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// More room than this makes loading no faster.
 const ROOM: u64 = 128 << 20;
+/// Beside a game it goes to the card in portions. The first and the least of
+/// them, and the room for the largest.
+const FIRST: u64 = 8 << 20;
+const LEAST: u64 = 2 << 20;
+const BESIDE: u64 = 64 << 20;
 
 pub(super) struct Tray<'a> {
     q: &'a mut Queue,
     room: Buffer,
+    portion: Portion,
     used: u64,
     ms: f64,
 }
@@ -28,11 +34,11 @@ impl Tray<'_> {
         for piece in pieces {
             let mut rest = *piece;
             while !rest.is_empty() {
-                if self.used == self.room.size {
+                if self.used >= self.portion.now {
                     self.send()?;
                     self.q.begin()?;
                 }
-                let free = (self.room.size - self.used) as usize;
+                let free = (self.portion.now - self.used) as usize;
                 let (now, later) = rest.split_at(rest.len().min(free));
                 self.room.patch(|write| write(self.used as usize, now))?;
                 let region = vk::BufferCopy::default()
@@ -52,18 +58,27 @@ impl Tray<'_> {
     /// What lies on the tray has arrived when this returns.
     fn send(&mut self) -> Result<()> {
         self.q.stamp();
-        self.ms += self.q.finish(None)?.iter().sum::<f64>();
+        let ms = self.q.finish(None)?.iter().sum::<f64>();
+        self.portion.took(self.used, ms);
+        self.ms += ms;
         self.used = 0;
         Ok(())
     }
 }
 
 impl<'a> Staging<'a> {
-    pub(super) fn over_tray(g: &'a Rc<Gpu>, q: &'a mut Queue) -> Result<Self> {
+    pub(super) fn over_tray(g: &'a Arc<Gpu>, q: &'a mut Queue) -> Result<Self> {
         let mut stage = Staging::new(g, q.begin()?);
+        let portion = if q.is_beside() {
+            Portion::new(FIRST, LEAST, BESIDE)
+        } else {
+            Portion::whole(ROOM)
+        };
+        let room = if q.is_beside() { BESIDE } else { ROOM };
         stage.tray = Some(Tray {
             q,
-            room: Buffer::new(g, ROOM, Usage::TRANSFER_SRC, true)?,
+            room: Buffer::new(g, room, Usage::TRANSFER_SRC, true)?,
+            portion,
             used: 0,
             ms: 0.,
         });

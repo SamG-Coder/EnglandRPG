@@ -76,6 +76,12 @@ pub(super) struct Arm {
     pub strength: [f32; 7],
 }
 
+impl Arm {
+    pub fn shift(&mut self, by: Vec3) {
+        self.base.iter_mut().for_each(|base| base.position += by);
+    }
+}
+
 pub(super) fn muscle_names() -> [&'static str; 25] {
     muscle::names()
 }

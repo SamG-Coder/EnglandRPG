@@ -9,7 +9,7 @@ use crate::{
     parish::{Parish, Place},
 };
 use std::{
-    rc::Rc,
+    sync::Arc,
     thread::{self, JoinHandle},
     time::Duration,
 };
@@ -31,7 +31,7 @@ pub(super) struct Given {
 
 pub(super) struct Card {
     pub chain: Chain,
-    pub g: Rc<Gpu>,
+    pub g: Arc<Gpu>,
     pub pause: pause::Pause,
     pub settings: Settings,
 }
@@ -248,6 +248,9 @@ impl App {
         let Some(live) = &mut self.live else {
             return Ok(());
         };
+        if !live.renderer.q.pending() {
+            live.passes_locks(&mut self.o)?;
+        }
         let Some((from, parish)) = live.sets_out(&mut self.o)? else {
             return Ok(());
         };

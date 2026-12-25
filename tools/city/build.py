@@ -887,6 +887,8 @@ class City:
         # Those of the old causeway keep the colours that they have in the way.
         for name in lane.pave(self, it.land, it.shift):
             self.looks.setdefault(name, []).append(0)
+        for name, rows in it.loose().items():
+            self.prototype(name, lambda: lane.piece(name)).extend((rows-np.array([*it.shift, 0., 0., 0., 0.])).tolist())
         self.beside('Wolds', it.hills())
 
     def leaves(self, spots, shift=(0., 0., 0.)):
@@ -932,7 +934,7 @@ class City:
         self.tones = mean, dull, metres
         cursor = 0
         # The earth and its grass come first, as the engine wants them.
-        order = ['ground', 'sward']+sorted((set(kit.KINDS[k] for k in used)-{'plain', 'ground'}) | borrowed)
+        order = ['ground', 'sward']+sorted((set(kit.KINDS[k] for k in used)-{'plain', 'ground', 'blades'}) | borrowed)
         with (folder/f'{self.name}.maps').open('wb') as out:
             for name in order:
                 if name in grain.OWN:
@@ -1062,6 +1064,8 @@ def dressed(v, address, mean, dull, metres, clayed=None):
     full[:, 14] = -1.
     kinds = v[:, 12].astype(int)
     for k in np.unique(kinds):
+        if kit.KINDS[k] == 'blades':                         # these let light through
+            full[kinds == k, 15] = v[kinds == k, 13]
         if k not in address:
             continue
         ids = kinds == k

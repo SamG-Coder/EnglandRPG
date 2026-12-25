@@ -52,6 +52,8 @@ pub(super) struct Pause {
     /// What this start has made of it, with this card, these libraries and
     /// the words on the line.
     given: crate::nvidia::Nvidia,
+    /// What Streamline could not go on with.
+    lost: Option<lost::Lost>,
     edit: Preferences,
     page: Option<Page>,
     delivery: Delivery,
@@ -110,6 +112,40 @@ impl Pause {
         self.active.nvidia.presentation = active;
         self.edit.nvidia.presentation = active;
         Ok(())
+    }
+    /// Streamline has failed, and the pictures go on without what it did.
+    pub(super) fn loses_presentation(
+        &mut self,
+        caps: crate::nvidia::Capabilities,
+        now: Instant,
+    ) -> Result<()> {
+        let had = self.active.nvidia.presentation;
+        self.resolve_presentation(caps, false)?;
+        let left = self.active.nvidia.presentation;
+        self.lost = Some(lost::Lost::after(self.lost, had, left, now));
+        Ok(())
+    }
+    /// It has not come back since.
+    pub(super) fn has_lost_presentation(&self) -> bool {
+        self.lost
+            .is_some_and(|it| it.is_lost(self.active.nvidia.presentation))
+    }
+    /// He gets it back if it is time for that. Nothing changes behind a menu.
+    pub(super) fn tries_presentation(&mut self, now: Instant, room: impl FnOnce() -> bool) -> bool {
+        let active = self.active.nvidia.presentation;
+        self.lost = self.lost.filter(|it| !it.is_over(active, now));
+        let Some(lost) = self.lost.as_mut().filter(|_| self.page.is_none()) else {
+            return false;
+        };
+        let Some(had) = lost.tries(active, now, room) else {
+            return false;
+        };
+        if self.given.presentation == active {
+            self.given.presentation = had;
+        }
+        self.active.nvidia.presentation = had;
+        self.edit.nvidia.presentation = had;
+        true
     }
     pub(super) fn audio_levels(&self) -> Option<crate::sound::Levels> {
         match self.page {
@@ -173,6 +209,7 @@ impl Pause {
             active,
             said,
             given: active.nvidia,
+            lost: None,
             edit: active,
             page: None,
             delivery: Delivery::Waiting,
@@ -329,7 +366,7 @@ impl Live {
                 neural: crate::nvidia::runtime::neural_rendering(),
                 ..self.chain.available()
             },
-            village: self.renderer.outdoor,
+            village: self.renderer.outdoor(),
             living: self.living.is_some(),
             titled: std::env::var_os(crate::title::CALLED).is_some(),
             audio: self.audio.is_some(),

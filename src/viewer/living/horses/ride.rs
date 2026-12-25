@@ -41,7 +41,7 @@ const AHEAD: f32 = 0.9;
 /// What she can do instead: how fast she goes, so far off the way that he
 /// wants, and how she turns about where there is no room ahead.
 const SPEEDS: [f32; 4] = [4.8, 3., 1.5, 0.7];
-const ASIDE: [f32; 7] = [0., 0.3, -0.3, 0.65, -0.65, 1.1, -1.1];
+const ASIDE: [f32; 9] = [0., 0.3, -0.3, 0.65, -0.65, 1.1, -1.1, 0.12, -0.12];
 const ABOUT: [Want; 5] = [
     Want {
         speed: 0.,
@@ -72,6 +72,18 @@ const RADIAN: f32 = 0.5;
 const WORTH: f32 = 0.1;
 /// She steps back by herself only if he wants her to go so far off.
 const AWRY: f32 = 0.6;
+/// Past something in her way she looks for a lane beside her that is free for
+/// so many metres, in so long steps ahead and to the side, and no farther aside
+/// than the last.
+/// It has to be so much longer than the way before her, and counts for so many
+/// metres more than the other side. A gap in which she would have to go just
+/// so counts for that much less.
+const LANE: f32 = 4.;
+const STEPS: [f32; 2] = [0.5, 0.25];
+const BESIDE: f32 = 2.4;
+const LONGER: f32 = 0.7;
+const EASIER: f32 = 0.6;
+const TIGHT: f32 = 2.;
 
 /// The fastest that somebody rides there, by its number in `PACES`. Between the
 /// houses of a city it is a walk, and on the road before its gate a trot. C
@@ -178,6 +190,8 @@ pub(super) struct Ride {
     warm: f32,
     stood: f32,
     side: f32,
+    /// The side of her on which there is room to pass something.
+    lane: f32,
     wide: f32,
     /// Where his eyes were in the last picture, and how far his body is from
     /// where he would stand.
@@ -191,7 +205,52 @@ fn slows(off: f32) -> f32 {
     PACES[2] + (ROUND - PACES[2]) * bend
 }
 
+/// On which side of her something can be passed, one for the left and minus one
+/// for the right, or nothing if the way before her is free. Beside somebody at a
+/// wall there is often no more than a gap in which she would get stuck. `last`
+/// is the side that she has begun with.
+fn lane(at: Vec2, way: Vec2, last: f32, room: impl Fn(Vec2, f32) -> bool) -> f32 {
+    let runs = |aside: f32| {
+        let from = at + aside * way.perp();
+        let feelers = (1..=(LANE / STEPS[0]) as u32).map(|i| i as f32 * STEPS[0]);
+        let free = feelers.take_while(|far| room(from + *far * way, bearing(way)));
+        free.count() as f32 * STEPS[0]
+    };
+    let before = runs(0.) + LONGER;
+    if before > LANE {
+        return 0.;
+    }
+    let [left, right] = [1., -1.].map(|side| {
+        let beside = |i: u32| (i as f32 * STEPS[1], runs(side * i as f32 * STEPS[1]));
+        // Two more, to see how wide the last ones are.
+        let lanes: Vec<_> = (1..=(BESIDE / STEPS[1]) as u32 + 2).map(beside).collect();
+        let same = LONGER * f32::from(side == last);
+        let worth = lanes.windows(3).filter(|it| it[0].1 > before).map(|it| {
+            let tight = it[1..].iter().any(|next| next.1 < it[0].1);
+            it[0].1 - it[0].0 + same - TIGHT * f32::from(tight)
+        });
+        worth.fold(f32::MIN, f32::max)
+    });
+    if left.max(right) == f32::MIN {
+        0.
+    } else {
+        f32::from(left >= right) * 2. - 1.
+    }
+}
+
 impl Ride {
+    pub fn shift(&mut self, by: Vec3) {
+        self.from += by;
+        self.eye = self.eye.map(|at| at + by);
+        self.rider.shift(by);
+        self.sword.belt = self.sword.belt.map(|[at, speed]| [at + by, speed]);
+    }
+
+    /// He sits up there, and nothing else is on its way.
+    pub fn is_steady(&self) -> bool {
+        matches!(self.part, Part::Rides)
+    }
+
     fn new(who: usize, from: Vec3, told: bool, part: Part) -> Self {
         let up = if matches!(part, Part::Rides) { 1. } else { 0. };
         Self {
@@ -211,6 +270,7 @@ impl Ride {
             warm: 0.,
             stood: 0.,
             side: 0.,
+            lane: 0.,
             wide: HALF.y,
             eye: None,
             aside: Vec3::ZERO,
@@ -295,14 +355,15 @@ impl Ride {
                 }
             }
         };
-        if horse
-            .fits_by(toward(wish.speed, 0.), AHEAD, &room)
-            .is_some()
-        {
+        let fits = horse.fits_by(toward(wish.speed, 0.), AHEAD, &room);
+        let (at, bearing) = (horse.at(), horse.bearing());
+        // She sees it long before she would have to stop. Close to a wall she
+        // could not turn away from it any more.
+        self.lane = lane(at, way, self.lane, &room);
+        if fits.is_some() && self.lane == 0. {
             self.round = None;
             return wish;
         }
-        let (at, bearing) = (horse.at(), horse.bearing());
         let off = |bearing| ahead(bearing).angle_to(way).abs();
         // How much better than here that would be.
         let gains =
@@ -322,7 +383,12 @@ impl Ride {
             Some((100 + i, *want, gains(end)))
         });
         let about = about.filter(|_| off(bearing) > AWRY);
-        let worth = |it: &(usize, Want, f32)| it.2 + SAME * f32::from(self.round == Some(it.0));
+        let free = |i: usize| ASIDE.get(i % ASIDE.len()).filter(|_| i < 100);
+        let free = |i| free(i).is_some_and(|aside| aside * self.lane > 0.);
+        let worth = |it: &(usize, Want, f32)| {
+            let same = SAME * f32::from(self.round == Some(it.0));
+            it.2 + same + EASIER * f32::from(free(it.0))
+        };
         let best = ahead.chain(about).filter(|it| worth(it) > WORTH);
         let best = best.max_by(|a, b| worth(a).total_cmp(&worth(b)));
         self.round = best.map(|it| it.0);
