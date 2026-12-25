@@ -155,7 +155,9 @@ python tools/people/prepare.py out/women/ellen.hge out/women/ellen --walk --wear
 stand in its table. `cover.py` puts linen in the place of her skin from below
 the neck to the knee, and `plaits.py` grows her hair. A woman is always fitted
 in smock and kirtle, and the files hold no skin below the linen. `cover.py`
-needs scikit-image. Where the numbers come from stands in
+needs scikit-image. `fair.py` gives her the skin of the town at the end, and
+`python tools/people/fair.py FOLDER` does it again for a finished one, full or
+light, and prints the tones. Where the numbers come from stands in
 [The women](../../docs/engineering/people/women.md).
 
 ### A nobleman and other ranks
@@ -464,9 +466,35 @@ Some sheets of the generator are far darker than the men of the village. `comple
 
 Whoever shares a body would have the same face. The generator maps the skin of every head in the same way, so a place in the map is the same place on every face. `mix.py LIGHT_FOLDERS` uses that: it mixes a head for each name from all the heads that were fitted, within the range that they have themselves, both sides alike, and writes how far each place lies from the fitted head to `faces.npz`. `face.py` moves the skin by that table. Hair, beard, coif, hat and hood follow the skin nearest to them. The eyes stay in their place, because the game turns them about a fixed point, and the lower lids slide up by a millimetre, which the generator leaves too low. `seen.npz` holds what a comparison with generated photographs of the same men said about their shape. It is a second opinion and no evidence, and `mix.py` counts it in. `stoop` bends the back of an old man. It takes chest and shoulders back, and the head stays where the game has it.
 
-`tuck.py` comes last. It puts the shirt under the gown where the coarser cloth of a light man lets it through, and the front of a hood below the chin. The skin under a hood was left away, so a hooded man gets the neck of the light man `apprentice`, laid to his own.
+`tuck.py` comes last. It puts the shirt under the gown where the coarser cloth of a light man lets it through, and the front of a hood below the chin. The skin under a hood was left away, so a hooded man gets the neck of the light man `apprentice`, laid to his own. A woman's gown also loses the turned strips at its hem and cuffs, and her cuffs of linen are drawn in below the sleeve.
+
+`light.py` leaves the stitches out of a woman's clothes, see `unsewn.py`. They took a quarter of the faces of her gown. Hair as long as a plait keeps its points where it bends, see `tresses.py`, and `hairdo.py` gives the scalp under it the colour of the hair.
 
 The generator paints the lips over only 60 percent of the mouth. `lips.py LIGHT_FOLDER` paints them anew from corner to corner, with a dark line between them, once for each light body and before `crowd.py`. A full man or a woman gets the shape of the mouth from `mouth.py`.
+
+`townswomen.py` does the same for the women of York. It says which clothes each light woman was fitted in, and gives its people `"sex": "f"`. The second set of clothes for a body comes from `attire.py`, before `light.py`. A light woman with a cloth on her head is made with `bare` at the end of the command, which leaves the skin below the linen whole.
+
+```powershell
+& $env:BLENDER --background --python tools/people/light.py -- out/women/fit/goodwife out/women/bare/goodwife bare
+python tools/people/townswomen.py out/women/bare out/women/york
+```
+
+This takes one to three minutes for a woman, most of it for her linen. For each it does three things: `heads.py` gives her the shape of a head from `casts.py`, `linen.py` lays veil, wimple or kerchief over it, and `heads.py` finishes skin, brows, hair and colours. `out/women/york-cast.json` says which woman of `york-people.json` has which body. Alone, `python tools/people/heads.py FOLDER NAME` changes a fitted woman in place, light or full. Do it once for each folder, and on a copy.
+
+After a change to a head in `casts.py`, make the tables `heads.npz` and `heads-skin.jpg` anew and see that nobody has become the sister of another:
+
+```powershell
+python tools/people/makehuman.py DATA SKINS out/women/light/maid-bare
+python tools/people/apart.py out/women/york/maid out/women/york/wife
+```
+
+DATA is the folder `data` of the add-on MPFB for Blender or of MakeHuman, SKINS the folder of its skins. `skull.npz` is the bald head on which linen lies where hair would make it uneven, the largest of seven fitted women.
+
+The generator knows adult men only. The heads of the women take their shape from the adult female targets of [MakeHuman](https://github.com/makehumancommunity/makehuman), its base mesh and its female skins. Never its shapes of children or men, and never its body.
+
+| Material | Terms |
+|---|---|
+| Base mesh, targets and skins of MakeHuman | [License](https://raw.githubusercontent.com/makehumancommunity/makehuman/master/LICENSE.md), read on 25 December 2026. It lists the base mesh, "Targets and modifiers" and textures as assets, "released under CC0 1.0 Universal". The [questions page](https://static.makehumancommunity.org/oldsite/faq/what_changed_regarding_the_license_in_2020.html) dates that to September 2020. The program itself is under the AGPL, and nothing of it is used here. |
 
 ### Covered strands
 

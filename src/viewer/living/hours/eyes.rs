@@ -45,7 +45,7 @@ const LAND: f32 = 0.15;
 /// By day they open by up to so many stops in the shade, as in a narrow
 /// street or a wood, until it looks as bright as a room does. Land under the
 /// open sky is brighter than that and keeps its light. C
-const NARROW: f32 = 0.8;
+const NARROW: f32 = 1.5;
 /// Whoever is on a page looks at least so bright. They open further for him
 /// than for the place around him, though by no more stops than this. C
 const CLEAR: f32 = 0.27;
@@ -614,7 +614,9 @@ pub(super) mod tests {
                 &place,
             );
             let more = eyes.page.unwrap();
-            assert!((least..FURTHER).contains(&more), "{hour} {more}");
+            // His eyes may have opened for the shade already.
+            let whole = more + before.shade;
+            assert!(more < FURTHER && whole >= least, "{hour} {more} {whole}");
             let bright = shown((dark + eyes.open.unwrap() + more).exp2());
             assert!((0.2..0.7).contains(&bright), "{hour} {bright}");
             // The village keeps its light for when the page is closed again.

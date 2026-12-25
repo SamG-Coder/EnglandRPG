@@ -56,7 +56,8 @@ def clothe(man, dest, wear):
         items = base(man, folder, resident)
         skin = dress.naked(folder, items[0])[0]
         done = len(items)
-        dress.fit(folder, items, skin, resident["motion"]["stature"] * 1000.0, wear)
+        inset = [1000.0 * k for k in resident["motion"].get("inset", (0.0, 0.0))]
+        dress.fit(folder, items, skin, resident["motion"]["stature"] * 1000.0, wear, inset)
         coverage.fit(folder, [items[0], *items[done:]])
         resident["items"] = items
         (folder / "resident.json").write_text(json.dumps(resident, indent=2) + "\n", newline="\n")

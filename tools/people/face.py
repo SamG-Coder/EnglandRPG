@@ -34,11 +34,14 @@ THROAT = 1.440, 1.482  # metres over the sole of the first resident
 BEHIND = -0.095  # the middle of the eyes, metres behind the front
 LID = 0.0010  # metres that a lower lid goes up
 NEAR = 24  # corners of the skin that carry whatever lies on it
+WORN = "body", "coif", "hat", "hood", "veil", "wimple"
 
 
 def field(table):
-    """Millimetres at any row and column, between the places of the grid."""
-    own = [RectBivariateSpline(ROWS, COLUMNS, table[..., i], kx=3, ky=3) for i in range(3)]
+    """Millimetres at any row and column, between the places of the grid. A table
+    may have more places than the grid, as far from each other everywhere."""
+    rows, columns = (np.linspace(k[0], k[-1], n) for k, n in zip((ROWS, COLUMNS), table.shape, strict=False))
+    own = [RectBivariateSpline(rows, columns, table[..., i], kx=3, ky=3) for i in range(3)]
 
     def at(r, c):
         r, c = np.clip(r, ROWS[0], ROWS[-1]), np.clip(c, COLUMNS[0], COLUMNS[-1])
@@ -134,12 +137,13 @@ def joined(p, move, sure):
     return mean[who]
 
 
-def change(folder, table):
-    """Move the head of the man in this folder, near and far."""
+def change(folder, table, higher=True):
+    """Move the head of the man in this folder, near and far, and his lower lids
+    if they are to be `higher`."""
     folder = Path(folder)
     man = json.loads((folder / "resident.json").read_text())
     stature = man["motion"].get("stature", 0.0)
-    items = [item for item in man["items"] if item["slot"] in ("body", "coif", "hat", "hood")]
+    items = [item for item in man["items"] if item["slot"] in WORN]
     body = next(item for item in items if item["asset"] == "body-near")
     _, v, t = corners(folder, body)
     p, move = skin_shift(v, on_map(v, body, t), stature, table)
@@ -157,7 +161,8 @@ def change(folder, table):
             here = own[rows]
             _, exact = skin_shift(v, own, stature, table)
             by[here] = exact[np.searchsorted(np.flatnonzero(own), rows[here])]
-            by += lids(at) * (~eyes(v, item, t)[rows])[:, None]
+            if higher:
+                by += lids(at) * (~eyes(v, item, t)[rows])[:, None]
         by = joined(at, by, here)
         solid = sum(q["triangles"] for q in item["sections"] if q["layer"] != "hair")
         before = v[:, :3].astype("f8")

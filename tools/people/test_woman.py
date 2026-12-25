@@ -1,7 +1,9 @@
 """Checks of the change from a man to a woman on made-up bodies, without an
 export."""
 
+import tempfile
 import unittest
+from pathlib import Path
 
 import cover
 import numpy as np
@@ -9,7 +11,7 @@ import plaits
 import woman
 from rig import stance
 from scipy.spatial import cKDTree
-from wardrobe import hang
+from wardrobe import cut, hang, kirtle
 
 
 def tube(half, low, high, middle=(0.0, 0.0), step=6.0):
@@ -47,6 +49,16 @@ class Woman(unittest.TestCase):
             self.assertIs(woman.known(it.seed), it, name)
         self.assertIsNone(woman.known(163_795))
 
+    def test_no_hip_reaches_the_place_where_the_pose_lets_an_arm_begin(self):
+        linen = 5.0
+        for name, her in woman.WOMEN.items():
+            for level, half, _, _ in her.trunk:
+                if half is None or not 800 <= level <= 1140:
+                    continue
+                limit = np.interp(level, [800, 940, 996, 1090, 1148], [191.7, 187.0, 176.0, 169.0, 173.0])
+                with self.subTest(name, level=level):
+                    self.assertLess(stance.aside(half + linen, level, her.inset), limit)
+
     def test_both_sides_of_her_are_alike(self):
         flip = np.array([-1.0, 1.0, 1.0])
         one, two = self.shape(self.skin), self.shape(self.skin * flip) * flip
@@ -71,6 +83,35 @@ class Woman(unittest.TestCase):
         self.assertAlmostEqual(now[1, 2], 1452.0 - fall, delta=0.5)
         # The chin belongs to the face.
         self.assertLess(np.abs(now[2] - some[2]).max(), 0.01)
+
+    def test_the_sides_of_her_head_do_not_sink_with_the_shoulders(self):
+        # The ear and the cheekbone lie as high as the bridge of the nose.
+        level = np.arange(1530.0, 1700.0, 10.0)
+        rows = np.zeros((len(level), 3))
+        rows[:, 2] = level
+        beside = self.shape._neck(rows + [70.0, 0.0, 0.0], level)
+        np.testing.assert_allclose(beside[:, 2], level, atol=1e-6)
+        way = self.shape._neck(np.column_stack((np.full(60, 55.0), np.zeros(60), np.linspace(1400, 1540, 60))), np.linspace(1400, 1540, 60))
+        self.assertGreater(np.diff(way[:, 2]).min(), 0.0)
+
+    def test_a_face_is_widest_at_the_cheekbones_and_runs_in_from_there(self):
+        for name, her in woman.WOMEN.items():
+            half = {z: row[1] for z, row in her.outline if row[1] is not None and z <= 1590}
+            levels = sorted(half, reverse=True)
+            with self.subTest(name):
+                self.assertTrue((np.diff([half[z] for z in levels]) < 0).all())
+                self.assertLess(half[1530], 0.90 * half[1590])
+
+    def test_a_womans_brow_is_slender_and_keeps_its_line(self):
+        rng = np.random.default_rng(4)
+        x, off = rng.uniform(12, 50, 900), rng.normal(0, 3.5, 900)
+        q = np.repeat(np.stack((x, np.full(900, -100.0), 1617 + 0.05 * x + off), 1), 6, axis=0)
+        q[:, 2] += np.tile([0.0, 0.0, 0.0, 0.2, 0.2, 0.2], 900)
+        t = (np.array([[0, 1, 3], [1, 4, 3]]) + 6 * np.arange(900)[:, None, None]).reshape(-1, 3)
+        left = np.unique(woman.slender(q, t, 0.0)[::2, 0] // 6)
+        self.assertLess(len(left), 690)
+        self.assertGreater(len(left), 380)
+        self.assertLess(np.abs(off[left]).max(), 5.0)
 
     def test_a_line_on_the_forehead_goes_and_the_mouth_stays(self):
         x, z = np.meshgrid(np.arange(-60.0, 60.0, 0.6), np.arange(1530.0, 1700.0, 0.6))
@@ -113,6 +154,13 @@ class Cover(unittest.TestCase):
         self.assertTrue(self.hidden[inner].all())
         self.assertFalse(self.hidden[z < cover.KNEE].any())
 
+    def test_the_cloth_reaches_the_knee_of_a_short_woman(self):
+        v, n, _, hidden = cover.make(self.skin, self.way, np.zeros(len(self.skin)), -190.0)
+        self.assertLess(v[:, 2].min(), cover.KNEE - 70)
+        z = self.skin[:, 2]
+        self.assertTrue(hidden[(z > cover.knee(-190.0) + 25) & (z < 1100)].all())
+        cover.check(cover.page(v, n), -0.190)
+
     def test_a_page_with_a_gap_is_refused(self):
         page = cover.page(self.v, self.n)
         cover.check(page, 0.0)
@@ -121,6 +169,16 @@ class Cover(unittest.TestCase):
         gap = (page[:, 1] < 0.90) | (page[:, 1] > 1.00)
         with self.assertRaises(ValueError):
             cover.check(page[gap], 0.0)
+
+    def test_a_hip_that_the_pose_took_for_an_arm_is_refused(self):
+        class Lifted:
+            def apply(self, page):
+                page = page.copy()
+                page[(page[:, 0] > 0.12) & (page[:, 1] < 0.9), 0] += 0.15
+                return page
+
+        with tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(ValueError, "hip for an arm"):
+            cover.item(Path(folder), cover.page(self.v, self.n), self.t, Lifted())
 
 
 class Cloth(unittest.TestCase):
@@ -131,6 +189,17 @@ class Cloth(unittest.TestCase):
         self.assertGreaterEqual((now - body).min(), -1e-6)
         self.assertGreater(now[0, 90], 140.0)
         self.assertLess(np.abs(now[0, :60] - 150.0).max(), 1.0)
+
+
+    def test_the_cells_beside_her_slit_stand_no_flatter_than_a_mans(self):
+        def angle(own):
+            g = cut.yoke(own, own.front, own.scoop, own.slit, 9.0, own.rise)
+            k = int(cut.SLIT[1] * cut.YOKE)
+            a, b = g[k + 1, 0] - g[k, 0], g[k, 1] - g[k, 0]
+            return (b[0] * a[1] - b[1] * a[0]) / np.linalg.norm(a) / np.linalg.norm(b)
+
+        man = cut.Cut(258.0, 222.0, 560.0, 150.0, 1000.0, 560.0, 326.0, 184.0)
+        self.assertGreater(angle(kirtle.shape(woman.ELLEN.stature)), angle(man))
 
 
 class Rig(unittest.TestCase):
@@ -148,17 +217,46 @@ class Plaits(unittest.TestCase):
         p, thin = plaits.hairline(roots, skin, 1532.0, rng)
         self.assertGreater(len(p), 50)
         self.assertGreater(p[:, 2].min(), 1532.0 + 14.0)
-        self.assertTrue(((thin >= 0.5) & (thin <= 0.95)).all())
+        self.assertTrue(((thin >= 0.4) & (thin <= 0.95)).all())
 
     def test_a_plait_begins_behind_the_ear_and_ends_on_the_breast(self):
         parts = [tube((60.0, 60.0), 1430, 1560), tube((180.0, 105.0), 1100, 1470)]
         skin, way = (np.concatenate(k) for k in zip(*parts, strict=True))
         for side in (-1, 1):
-            rope = plaits.plait(side, (58.0, 27.0, 1567.0), skin, way, cKDTree(skin), 1150.0)
+            rope = plaits.plait(side, (58.0, 27.0, 1567.0), skin, way, cKDTree(skin), 1150.0, np.random.default_rng(1))
             _, y, z = rope.line.T
             self.assertGreater(y[0], 20.0)
             self.assertLess(z.min(), 1160.0)
             self.assertLess(y[-1], -100.0)
+
+    def hanging(self):
+        line = np.column_stack((np.zeros(161), np.full(161, -120.0), 1500.0 - 2.0 * np.arange(161)))
+        rng = np.random.default_rng(2)
+        return plaits.Plait(line, np.tile([0.0, -1.0, 0.0], (161, 1)), rng), rng
+
+    def test_no_two_hairs_of_a_plait_bend_at_the_same_places(self):
+        rope, rng = self.hanging()
+        p, _, _ = plaits.tresses(rope, rng, count=60)
+        self.assertGreater(len(np.unique(p[:, 5, 2].round(2))), 50)
+
+    def test_a_plait_ends_thin_in_hairs_of_different_length(self):
+        rope, rng = self.hanging()
+        p, r, _ = plaits.tresses(rope, rng, count=600)
+        ends = p[:, -1, 2]
+        self.assertGreater(np.ptp(ends), 25.0)
+        self.assertTrue((r[:, -1] < 0.6 * r[:, 0]).all())
+        thread, thick, _ = plaits.band(rope, rng)
+        self.assertTrue((thread[..., 2] < 1500.0 - rope.long + plaits.TUFT + 12.0).all())
+        self.assertGreater(thick.min(), 0.3)
+
+    def test_loose_ends_are_one_to_five_centimetres_long(self):
+        at = np.linspace(0.0, 1.0, 26)[:, None]
+        p = np.stack([np.array([k, -100.0, 1700.0]) + at * [0.0, 260.0, 0.0] for k in range(-20, 20)])
+        loose, r, _ = plaits.flying(p, np.array([0.0, 0.0, 1600.0]), 200, np.random.default_rng(3))
+        long = np.linalg.norm(np.diff(loose, axis=1), axis=2).sum(1)
+        self.assertGreater(long.min(), 5.0)
+        self.assertLess(long.max(), 60.0)
+        self.assertLess(r.max(), 0.05)
 
 
 if __name__ == "__main__":

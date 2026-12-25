@@ -17,6 +17,7 @@ VILLAGE = Path(sys.argv.pop()) if sys.argv[-1].endswith('village') else Path('ou
 SPARE, STEP = .25, .125          # as src/ways.rs has them, on a finer grid
 
 
+@unittest.skipUnless(VILLAGE.with_suffix('.surfaces.json').is_file(), 'requires the prepared village')
 class Stamford(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

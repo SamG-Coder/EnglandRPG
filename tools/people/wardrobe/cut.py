@@ -39,6 +39,7 @@ class Cut:
     scoop: float = 78.0
     nape: float = 20.0
     slit: float = 92.0
+    rise: float = 0.0  # how far a deep neck climbs at once beside the slit
 
 
 class Pieces:
@@ -225,7 +226,7 @@ def trunk(cut, gores):
     return np.stack((x, drop), -1)
 
 
-def yoke(cut, top, scoop, slit, hollow):
+def yoke(cut, top, scoop, slit, hollow, rise=0.0):
     """One half above the armpit, columns from the centre to the armhole."""
     end = np.array([cut.shoulder, top - cut.slope])
     pit = np.array([cut.chest, 0.0])
@@ -242,7 +243,7 @@ def yoke(cut, top, scoop, slit, hollow):
     point = np.array([cut.neck, top])
     ring = curve(
         base,
-        np.array([0.6 * cut.neck, top - scoop]),
+        np.array([0.6 * cut.neck, top - scoop + rise]),
         np.array([cut.neck - 0.05 * scoop, top - 0.5 * scoop]),
         point,
         YOKE - high,
@@ -291,7 +292,7 @@ def sleeve(cut, first, second):
 
 
 def pieces(cut):
-    front = yoke(cut, cut.front, cut.scoop, cut.slit, 9.0)
+    front = yoke(cut, cut.front, cut.scoop, cut.slit, 9.0, cut.rise)
     back = yoke(cut, cut.back, cut.nape, 0.0, 1.0)
     mirror = np.array([-1.0, 1.0])
     # Seen from outside, rows run upwards and columns to the right. The

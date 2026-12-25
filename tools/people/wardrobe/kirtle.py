@@ -7,8 +7,9 @@ narrow sleeves. The smock shows at the wrists, the neck and in the slit.
 
 import numpy as np
 from mesh import write_item
+from scipy.spatial import ConvexHull
 
-from . import cote, cut, hang, shirt, textile, wear
+from . import cote, cut, girdle, hang, shirt, textile, wear
 from .fit import studio
 from .motion import Motion
 from .sewn import Surface
@@ -16,6 +17,9 @@ from .sewn import Surface
 CLOTHS = cote.CLOTHS
 HEM = 92.0  # over the bare sole, so that it clears her ankle bones
 SMOCK = "linen-smock"
+#: Room at the breast and at the waist, on each half of a panel.
+ROOM = (22.0, 30.0)
+WIDE = 560.0  # half a panel at the hem
 
 
 def waist(h):
@@ -27,13 +31,32 @@ def pit(h):
     return 1183.0 + 0.75 * h
 
 
-def shape(h):
+def girth(man, level):
+    """How far it is round her at a height, over the hollows."""
+    ring = man.trunk[np.abs(man.trunk[:, 2] - level) < 8.0, :2]
+    return ConvexHull(ring).area if len(ring) > 2 else 0.0
+
+
+def size(man):
+    """Half a panel at the armpit and at the waist, so that the flare also goes
+    round her hips. Nobody has less cloth than the slender Ellen."""
+    top = waist(man.h)
+    narrow = [222.0, 0.25 * girth(man, top) + ROOM[1]]
+    for down in (30.0, 60.0, 100.0, 150.0, 200.0):
+        share = down / (top - HEM)
+        around = 0.25 * girth(man, top - down) + 0.5 * ROOM[1]
+        narrow.append((around - WIDE * share) / (1.0 - share))
+    chest = 0.25 * girth(man, pit(man.h) - 12.0) + ROOM[0]
+    return max(258.0, chest), max(narrow)
+
+
+def shape(h, chest=258.0, narrow=222.0):
     """Cut for a woman whose shoulders lie nearer together than a man's."""
     drop = pit(h) - waist(h)
     return cut.Cut(
-        chest=258.0,
-        waist=222.0,
-        hem=560.0,
+        chest=chest,
+        waist=narrow,
+        hem=WIDE + 0.7 * (narrow - 222.0),
         flare=drop,
         length=pit(h) - HEM,
         arm=603.0 + 0.48 * h,
@@ -47,10 +70,11 @@ def shape(h):
         scoop=146.0,
         nape=28.0,
         slit=70.0,
+        rise=26.0,
     )
 
 
-def fit(man):
+def fit(man, belted=False):
     wool = hang.Wear(
         cloth=hang.WOOL,
         gap=6.0,
@@ -69,14 +93,20 @@ def fit(man):
             (0.30, (0.0, 0.0, 0.0, 0.0), 4.0),
         ),
         rest=((0.55, 2.5), (0.45, 8.0)),
+        # The flare of a girt skirt would fold up at one side.
+        keep=0.12 if belted else 0.0,
     )
-    folds = hang.Folds(man, waist(man.h), wool.gap, wool.seed)
-    fine, drape = hang.hang(shape(man.h), man, wool, pit(man.h), folds)
+    if belted:
+        folds = hang.Belt(man, waist(man.h), 0.5 * girdle.WIDTH, wool.gap, wool.seed)
+    else:
+        folds = hang.Folds(man, waist(man.h), wool.gap, wool.seed)
+    fine, drape = hang.hang(shape(man.h, *size(man)), man, wool, pit(man.h), folds)
     return Surface(fine, drape.grids()), wool
 
 
-def looseness(surface, man):
-    """How far it may hang away, in millimetres. The long skirt swings most."""
+def looseness(surface, man, belted=False):
+    """How far it may hang away, in millimetres. The long skirt swings most, and
+    a girdle holds it at the waist."""
     sag = {}
     h = man.h
     levels = [HEM, 541.0 + 0.2 * h, 700.0 + 0.5 * h, 860.0 + 0.6 * h, 1000.0 + 0.67 * h]
@@ -88,6 +118,9 @@ def looseness(surface, man):
             sag[name] = np.interp(d, [0.0, 60.0, 190.0, 330.0, 560.0, 640.0], [4.0, 7.0, 12.0, 15.0, 13.0, 9.0])
         else:
             sag[name] = np.interp(p[..., 2], levels, far)
+            if belted:
+                off = (p[..., 2] - waist(h)) / 45.0
+                sag[name] = sag[name] * (1.0 - 0.8 * np.exp(-off * off))
     return sag
 
 
@@ -118,12 +151,13 @@ def wool(pieces, h, tint):
         yield from shirt.worn(piece(panel), panel.name, h, mark)
 
 
-def make(folder, man, cloth):
-    """The smock and the kirtle over it."""
-    surface, worn = fit(man)
+def make(folder, man, cloth, belted=False):
+    """The smock and the kirtle over it. Then its outside, the moving nodes and
+    the cloth that lies under a girdle, for whatever is worn on it."""
+    surface, worn = fit(man, belted)
     surface.ease(cote.stack)
     height, depth, shown = cote.layers(surface)
-    motion = Motion(surface, man, looseness(surface, man), worn.gap + 1.0)
+    motion = Motion(surface, man, looseness(surface, man, belted), worn.gap + 1.0)
     motion.make_room()
     lining = surface.within(height, depth, shown)
 
@@ -141,4 +175,6 @@ def make(folder, man, cloth):
     motion.write(path, item["vertices"], cloth=worn.cloth, slit=worn.slit, rides=True)
     textile.wool(folder / f"{cloth}-twill.maps", seed=1368, coarse=True, dye=tint)
     items.append(dict(item, fabric="wool", swatch=f"{cloth}-twill"))
-    return items
+    outside = [surface.list(k) for k in (cote.stack(surface)[0][0], surface.normal)]
+    ring = cote.gathers(surface, waist(man.h)) if belted else None
+    return items, outside, motion, ring

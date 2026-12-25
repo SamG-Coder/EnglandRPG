@@ -289,7 +289,7 @@ impl Drive {
 
 impl Walk {
     /// Only a woman has her shoulders nearer to the middle.
-    fn is_woman(&self) -> bool {
+    pub(super) fn is_woman(&self) -> bool {
         self.inset[0] > 0.
     }
 

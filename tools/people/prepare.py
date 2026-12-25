@@ -12,6 +12,7 @@ import cover
 import numpy as np
 import review
 import skin as living
+import fair
 import woman
 from exterior import SKIN, detail_map, exterior, read, village
 from mesh import write_item
@@ -63,7 +64,10 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False, wear=(), age=A
     # Prepare the short garment directly on the opaque lining. The longer
     # Studio cover remains available as a separate, protected fitting mode.
     name = f"english-{seed}"
-    years = float(np.clip((age - AGES[0]) / (AGES[1] - AGES[0]), 0, 1))
+    years = float(np.clip(((who.age if who else age) - AGES[0]) / (AGES[1] - AGES[0]), 0, 1))
+    if who:
+        # Hers show later: hardly at 35 and clearly from 55 on.
+        years **= 1.3
     paint = living.repaint(path, years, who.clear if who else 0.0)
     body = write_item(folder, "body", name, exterior(path, stance=pose, paint=paint))
     detail_map(paint.texels, folder / (name + ".maps"))
@@ -94,6 +98,8 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False, wear=(), age=A
         review.walking(folder, resident, delta)
     review.write(folder, resident, delta)
     (folder / "resident.json").write_text(json.dumps(resident, indent=2) + "\n")
+    if who:
+        fair.paint(folder, who)
     shutil.copyfile(Path(__file__).with_name("MODEL-CREDIT.txt"), folder / "MODEL-CREDIT.txt")
     return resident, gaps
 
