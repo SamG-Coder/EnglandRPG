@@ -25,6 +25,14 @@ FITTED = {
     "matron-wimple": ("boots", "madder-kirtle", "girdle", "wimple", "veil"),
     "widow": ("boots", "grey-kirtle", "veil", "wimple"),
     "widow-apron": ("boots", "russet-kirtle", "linen-apron", "kerchief"),
+    "lass": ("boots", "green-kirtle", "linen-girdle"),
+    "lass-apron": ("boots", "blue-kirtle", "linen-apron", "kerchief"),
+    "goodwife": ("boots", "madder-kirtle", "linen-apron", "kerchief"),
+    "goodwife-veil": ("boots", "green-kirtle", "girdle", "veil"),
+    "alewife": ("boots", "grey-kirtle", "linen-apron", "veil"),
+    "alewife-wimple": ("boots", "blue-kirtle", "girdle", "wimple", "veil"),
+    "crone": ("boots", "russet-kirtle", "wimple", "veil"),
+    "crone-apron": ("boots", "grey-kirtle", "linen-apron", "kerchief"),
 }
 # What a woman can be in York by her clothes, in the words of
 # assets/life/york-people.json. An apron is for work, a veil that falls to the
@@ -109,6 +117,46 @@ PEOPLE = (
         "old-widow", "widow", "commoner", ("widow", "basket maker"), 70,
         "White and bent, in brown with a wimple and a veil",
         "brown", "white", stoop=0.045,
+    ),
+    her(
+        "lass", "lass", "commoner", (*WORK, "spinster", "countrywoman"), 24,
+        "Tall, in a green kirtle with a linen girdle, freckled, with two red plaits and no cloth on her head",
+        own=True,
+    ),
+    her(
+        "water-woman", "lass-apron", "commoner", (*WORK, "spinster"), 26,
+        "Tall, in blue with a linen apron, brown hair under a kerchief",
+        hair="brown",
+    ),
+    her(
+        "goodwife", "goodwife", "craftsman", (*HOUSE, "maidservant", "dairy seller"), 33,
+        "Small and sturdy, in a madder kirtle with a linen apron, dark hair under a kerchief",
+        own=True,
+    ),
+    her(
+        "draper-wife", "goodwife-veil", "merchant", HOUSE, 30,
+        "Small, in a dark green kirtle with a leather girdle and a white veil over fair hair",
+        "dark-green", "fair",
+    ),
+    her(
+        "alewife", "alewife", "commoner", (*STALL, "housewife"), 46,
+        "Tall and strong, in a grey kirtle with a linen apron and a veil",
+        own=True,
+    ),
+    her(
+        "goldsmith-wife", "alewife-wimple", "merchant", HOUSE, 43,
+        "Tall, in a woad blue kirtle with a leather girdle, a wimple and a veil",
+        hair="dark", skin="pale",
+    ),
+    her(
+        "crone", "crone", "commoner", ("widow", "clothier"), 71,
+        "Small, thin and bent, in a russet kirtle with a wimple and a veil over white hair",
+        own=True, stoop=0.050,
+    ),
+    her(
+        "basket-woman", "crone-apron", "commoner", ("widow", "basket maker", "countrywoman", "hawker"), 67,
+        "Small and thin, in the undyed wool of brown sheep with a linen apron and a kerchief",
+        "undyed", skin="weathered", stoop=0.030,
     ),
 )
 

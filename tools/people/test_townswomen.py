@@ -180,11 +180,11 @@ class York(unittest.TestCase):
                     self.assertTrue({"hawker", "countrywoman"}.intersection(p.can))
 
     def test_one_woman_of_each_body_has_her_own_face_and_the_heads_are_dressed_in_several_ways(self):
-        for body in ("maid", "wife", "matron", "widow"):
+        for body in woman.WOMEN.keys() - {"ellen"}:
             self.assertEqual(sum(p.own for p in townswomen.PEOPLE if p.face == body), 1)
         cloths = [frozenset({"kerchief", "veil", "wimple"}.intersection(townswomen.FITTED[p.body])) for p in townswomen.PEOPLE]
         self.assertGreaterEqual(len(set(cloths)), 4)
-        self.assertLessEqual(sum("linen-apron" in townswomen.FITTED[p.body] for p in townswomen.PEOPLE), 7)
+        self.assertLess(sum("linen-apron" in townswomen.FITTED[p.body] for p in townswomen.PEOPLE), 0.6 * len(cloths))
 
     def test_a_face_only_changes_at_places_that_it_has(self):
         moved = woman.other(woman.ELLEN.face, {(0, 0, 1567): (0, 1.0, 0)})

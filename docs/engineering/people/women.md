@@ -86,7 +86,7 @@ A deep neck that starts level beside the slit leaves the cloth there almost no h
 
 ## Women of York
 
-The city needs women whom nobody has seen in the village. Four more stand in the table of [woman.py](../../../tools/people/woman.py), each with a skull of her own. **C** All of them, and *estimate* for every number that sets them apart from Ellen. `soft` says how far brow, nose, mouth and chin come from the depth they have on the man to the depth of her face, and every chin ends where hers does.
+The city needs women whom nobody has seen in the village. Eight more stand in the table of [woman.py](../../../tools/people/woman.py), each with a skull of her own. **C** All of them, and *estimate* for every number that sets them apart from Ellen. `soft` says how far brow, nose, mouth and chin come from the depth they have on the man to the depth of her face, and every chin ends where hers does.
 
 | | Age | Stature | Made from | What differs |
 |---|---:|---:|---|---|
@@ -94,12 +94,16 @@ The city needs women whom nobody has seen in the village. Four more stand in the
 | wife | 36 | 1.66 m | seed 320029 | fuller at waist and hips, a round face, wide mouth, brown hair |
 | matron | 50 | 1.64 m | seed 23752, who is also Edmund | stout, a square face, lines, thicker arms and neck |
 | widow | 64 | 1.61 m | seed 187175 | thin arms, a long narrow face, thin lips, long nose, grey hair |
+| lass | 24 | 1.70 m | seed 320029 | slender and tall, long face, wide mouth, red hair, freckles |
+| goodwife | 33 | 1.55 m | the man of Ellen | small and sturdy, short round nose, small chin, dark hair, brown eyes |
+| alewife | 46 | 1.68 m | seed 187175 | tall and strong, high bridge of the nose, wide mouth, greying hair |
+| crone | 71 | 1.54 m | seed 23752 | small and thin, sunken mouth and cheeks, drooping nose, white hair |
 
 From the age of 30 on `skin.py` presses the folds of the years into a face. On a woman they come later: hardly any at 36, clear ones at 64, and only a third of them between the brows, or she would scowl. `calm` says how much of the lines of her source is smoothed away. The kirtle grows with the girth of its wearer at chest, waist and hips, and Ellen keeps hers.
 
 The pose of the men tells an arm from a hip by how far out it lies, so there is a limit to the breadth of her hips. Weight goes to the front and the back instead, and a source has to have a clear gap beside his own hips. Of the men at hand those with the seeds 320029, 322055, 187175 and 23752 have one. The others, broader at the hip, do not. `cover.py` stops when a hip was taken for an arm.
 
-[townswomen.py](../../../tools/people/townswomen.py) makes twelve people from these four, 21 to 70 years old, and says what each can be in York. Each body has two sets of clothes. Whoever is not the first of her body gets a small change of skull by her name, half as strong as with the men, and the oldest has a bent back. All trades that women have in `york-people.json` are covered. *Estimate*: three women of one body can still be taken for sisters, so they should not stand beside each other.
+[townswomen.py](../../../tools/people/townswomen.py) makes twenty people from these eight, 21 to 71 years old, and says what each can be in York. Each body has two sets of clothes. Whoever is not the first of her body gets a small change of skull by her name, half as strong as with the men, and the oldest has a bent back. All trades that women have in `york-people.json` are covered. *Estimate*: women of one body can still be taken for sisters, so they should not stand beside each other.
 
 ### What they wear on their heads
 
