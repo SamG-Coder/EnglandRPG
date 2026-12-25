@@ -37,8 +37,13 @@ WHEEL, WIDE, WHEEL_AT = 2.02, .92, .5*DEEP+.68
 GEAR, GEAR_AT = .88, 2.30
 STONES = np.array([SHAFT, GEAR_AT-.27])
 GATE = 3.05                      # the sluice, along the race
+ABOVE, BELOW = 5.7, -3.2         # where the wall between race and river begins and ends
 RACE = .5*DEEP+.10, .5*DEEP+1.32
 DOOR, LIGHT, END_LIGHT = (-2.75, -1.65), (1.75, 2.55), (-.45, .45)
+# the wall that holds the bank above the mill: from where to where away from the
+# mill, and then along it with the height of its head
+BANK = .5*DEEP-.36, .5*DEEP+.04
+BANKED = (4.20, 6.05, -1.12), (6.05, 8.30, -1.66)
 PIT_LIGHT = 1.30, 1.86, -1.42, -.70      # from where to where along the end wall, and up
 HATCH = (-1.55, -.42), (1.42, 2.66)       # the hole in the floor beside the stones
 
@@ -249,13 +254,15 @@ def shell(rng, low):
             stone.pierced(m, np.append(a, 0.)+unit(d)*l, d, out, r-l, .30, rng, holes, start=start, **cut)
         # its inner face, which one sees through the hatch
         i = np.append(a, 0.)-out*.36
-        q = np.array([i+UP*start, i+d+UP*start, i+d+UP*.0, i+UP*.0])
+        e, end = unit(d), np.hypot(*(b-a))
+        # as far as the walls beside it, else its edges come out through them
+        q = np.array([i+e*.3+UP*start, i+e*(end-.3)+UP*start, i+e*(end-.3), i+e*.3])
         if not holes:
             kit.flat(m, q[::-1], ROCK*.55, 'limestone', .95)
         else:
-            o, e = holes[0], unit(d)
+            o = holes[0]
             l, r = o.at-o.half, o.at+o.half
-            for s0, s1, z0, z1 in ((0., l, start, 0.), (r, spans[0][1], start, 0.), (l, r, start, o.sill), (l, r, o.spring, 0.)):
+            for s0, s1, z0, z1 in ((.3, l, start, 0.), (r, end-.3, start, 0.), (l, r, start, o.sill), (l, r, o.spring, 0.)):
                 kit.flat(m, np.array([i+e*s0+UP*z0, i+e*s1+UP*z0, i+e*s1+UP*z1, i+e*s0+UP*z1])[::-1], ROCK*.55, 'limestone', .95)
         top = np.append(a, .30)
         for l, r in spans:
@@ -450,7 +457,7 @@ def race(rng, low, pond):
     m = Mesh()
     y0, y1 = RACE[1], RACE[1]+.62
     cut = dict(course=(.20, .34), block=(.3, .75), tone=ROCK*.92, spread=.16, joint=(.006, .014), cell=.35)
-    a, b, step = 5.7, -3.2, -1.55
+    a, b, step = ABOVE, BELOW, -1.55
     for x0, x1, top in ((step, a, pond+.30), (b, step, low+.62)):
         long = x1-x0
         stone.wall(m, (x0, y0, 0.), X, -Y, long, top, rng, start=low-1.3, **cut)
@@ -459,6 +466,12 @@ def race(rng, low, pond):
     for x, n, top in ((a, X, pond+.30), (b, -X, low+.62), (step, -X, pond+.30)):
         o = (x, y0, 0.) if n[0] > 0. else (x, y1, 0.)
         stone.wall(m, o, Y if n[0] > 0. else -Y, n, y1-y0, top, rng, start=low-1.5, **cut)
+    # The bank above the mill is held by a wall as well, lower where it falls.
+    y0, y1 = BANK
+    for x0, x1, top in BANKED:
+        stone.wall(m, (x1, y1, 0.), -X, Y, x1-x0, top, rng, start=low-1.3, **cut)
+        stone.wall(m, (x1, y0, 0.), Y, X, y1-y0, top, rng, start=low-1.3, **cut)
+        stone.coping(m, (x0, .5*(y0+y1), top), (x1, .5*(y0+y1), top), y1-y0+.06, .15, rng, ROCK, .62)
     # the block under the outer end of the shaft
     z = pond+.46
     kit.beams(m, [[SHAFT-.55, .5*(y0+y1)+.02, z+.02]], [[SHAFT+.55, .5*(y0+y1)+.02, z+.02]], .30, .20, WET*1.6, rng, cuts=4, hewn=.008)
@@ -491,9 +504,10 @@ def race(rng, low, pond):
 
 
 def weir(rng, crest, face, floor, pond, low):
-    """Stakes with brushwood between them and stones thrown on it, right through
-    the river. crest gives the points of its line for shares from the mill to the
-    other bank, face a point so far below the line, floor the ground at a point."""
+    """Stakes right through the river with brushwood between them. The stones on
+    it come from thrown. crest gives the points of its line for shares from the
+    mill to the other bank, face a point so far below the line, floor the ground
+    at a point."""
     m = Mesh()
     # two rows of stakes
     long = float(np.hypot(*np.diff(crest(np.linspace(0., 1., 60)), axis=0).T).sum())
@@ -525,12 +539,15 @@ def weir(rng, crest, face, floor, pond, low):
     b = face(np.clip(t+rng.normal(0., .5, k)/long, 0., 1.), off+rng.uniform(.6, 1.5, k))
     za, zb = (floor(*q.T)+rng.uniform(.02, .16, k) for q in (a, b))
     kit.rods(m, np.column_stack([a, za]), np.column_stack([b, zb]), rng.uniform(.006, .016, k), kit.paint(WET*1.2, rng, k, .3, .05), 'bark', 4, .7, tip=.4, rng=rng)
-    # and the stones, the largest at the foot where the water falls on them
+    return m
+
+
+def thrown(rng, crest, face, floor):
+    """Where the stones lie on the brushwood of the weir and how large they are,
+    the largest at the foot where the water falls on them."""
+    long = float(np.hypot(*np.diff(crest(np.linspace(0., 1., 60)), axis=0).T).sum())
     k = int(48*long)
     t, off = rng.random(k), rng.uniform(-.3, 3.9, k)
     size = np.exp(rng.normal(np.log(.135+.035*np.clip(off, 0., 3.)), .38, k)).clip(.05, .44)
     p = face(t, off)
-    z = floor(*p.T)+.30*size
-    tone = kit.paint(ROCK*.70, rng, k, .22, .03)*np.where(rng.random((k, 1)) < .25, [[.62, .78, .48]], 1.)
-    street.lumps(m, np.column_stack([p, z]), size, tone, rng, .68, 'limestone', .72)
-    return m
+    return np.column_stack([p, floor(*p.T)+.22*size]), size

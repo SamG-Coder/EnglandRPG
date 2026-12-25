@@ -13,6 +13,7 @@ import numpy as np
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city')]
+import boulders  # noqa: E402
 import chapel  # noqa: E402
 import doorsteps  # noqa: E402
 import fence  # noqa: E402
@@ -128,16 +129,27 @@ def ground(york):
              patch(f['Oven'].there([0., -2.6]), (2.6, 1.5), f['Oven'].along, .95, 0., 581),
              patch(f['Ale house'].there([-1.2, -5.1]), (4.6, 1.9), f['Ale house'].along, .95, .15, 591),
              patch((-279.5, 135.), (2.4, 5.), (1., 0.), .7, .3, 601)]
+    at, along = drawn_up(river, bridge)
+    spots.append(yards.cleared(at, (2.45, .62), along))
+    dug = []
     for k, name in enumerate((*CLOSED, 'Ale house', 'Franklin')):
         g = f[name]
         if name != 'Ale house':
             spots.append(patch(g.there([.6*(-1)**k, -.5*g.deep-1.5]), (2.8, 1.5), g.along, .85, .05*k, 611+10*k))
         at, half = GARDENS[name]
         spots.append(beds(g.there(at), half, g.along, 701+10*k))
+        dug.append(Frame(name, g.there(at), g.front, 2.*half[0], 2.*half[1]))
     out = yards.Land(york, f.values(), paths, spots, lambda land, x, y, look: pit(m, x, y, look))
-    out.place = f
+    out.place, out.dug = f, dug
     out.yards = [(m.there([1.0, -5.0]), m.along, (13.5, 10.)), ((-243., 118.), (0., 1.), (22., 11.))]
     return out
+
+
+def drawn_up(river, bridge):
+    """Where the boat lies on the bank, and which way."""
+    p, d = river.at(bridge-13.5)
+    n = np.array([-d[1], d[0]])
+    return p+n*14.6, unit(n*.75-d*.66)
 
 
 # the garden behind each house: its middle by the house, and half its length and width
@@ -152,10 +164,15 @@ def pit(m, x, y, look):
         return
     u, v = m.own(x[on], y[on])
     z = look['z'][on]
-    within = (abs(u) < .5*m.long-.12) & (abs(v) < .5*m.deep-.12)
+    # It ends within the walls, so that no gap shows outside at their foot.
+    within = (abs(u) < .5*m.long-.30) & (abs(v) < .5*m.deep-.30)
     deep = smooth((v+.7)/.9)*smooth((2.3-u)/.8)
     z = np.where(within, m.z-.42-3.55*deep, z)
     # from the wall of the mill to the wall in the river, and below the sluice
+    # Earth lies level behind the wall that holds the bank.
+    for a, b, top in mill.BANKED:
+        behind = smooth((u-a+.05)/.1)*smooth((b+.35-u)/.4)*smooth((v-.5*m.deep+1.6)/.7)*(v < mill.BANK[1]-.08)
+        z = z+behind*np.maximum(m.z+top-.10-z, 0.)
     race = smooth((v-.5*m.deep+.18)/.12)*smooth((mill.RACE[1]+.55-v)/.12)*smooth((9.5-u)/2.5)*smooth((u+11.)/3.)
     bed = np.where(u > mill.GATE, -3.30, -4.05)+m.z
     z = z+race*~within*(np.minimum(z, bed)-z)
@@ -179,10 +196,14 @@ def river(land):
     low = land.water(land.bridge-130.)
     high = land.water(land.bridge-170.)
     shot = np.interp(u, [-6., -2., 0., 1.2, mill.GATE-.03, mill.GATE+.01], [low, low+.03, low+.10, low+.20, low+.34, high])
-    z = np.where((off > 11.59) & (abs(u-7.) < 16.), shot, z)
+    race = (off > 11.59) & (u > mill.BELOW)
+    z = np.where(race & (u < mill.GATE+.005), shot, z)
+    # Before and behind the wall its speed changes little by little to the side,
+    # else one would see lines where the race begins and ends.
     speed, chart = water.flow(land, along, off)
-    race = (off > 11.59) & (abs(u-6.) < 9.)
-    return water.beside(land.river, along, off), z, water.grid(len(s), len(t)), water.RIVER, np.where(race, 1.3, speed), chart
+    walled = (u > mill.BELOW) & (u < mill.ABOVE)
+    drawn = 1.3*smooth((9.-u)/5.)*smooth((u+9.)/5.)*np.where(walled, race, smooth((off-9.6)/2.6))
+    return water.beside(land.river, along, off), z, water.grid(len(s), len(t)), water.RIVER, np.maximum(speed, drawn), chart
 
 
 # what stands on the ground
@@ -204,27 +225,85 @@ def bare_stall(rng):
 def midden(rng):
     """The dung of the green, heaped for the fields, straw in it."""
     m = Mesh()
-    n = 41
-    g = np.linspace(-1.35, 1.35, n)
+    n = 61
+    g = np.linspace(-1.5, 1.5, n)
     x, y = np.meshgrid(g, g, indexing='ij')
     p = np.stack([x.ravel(), y.ravel(), 0.*x.ravel()], 1)
     r = np.hypot(x/1.15, y/.95)+.25*(noise(p+5., .7).reshape(x.shape)-.5)
-    z = .72*smooth((1.05-r)/.95)+.10*(noise(p+9., .30).reshape(x.shape)-.5)*(r < 1.05)+.05*(noise(p+2., .11).reshape(x.shape)-.5)*(r < 1.)-.06
+    # thrown there by the forkful
+    inside = smooth((1.12-r)/.2)
+    z = .72*smooth((1.05-r)/.95)+inside*(.17*(noise(p+9., .30)-.5)+.09*(noise(p+2., .11)-.5)).reshape(x.shape)-.05-.7*np.clip(r-1.05, 0., 1.)
     q = np.stack([x, y, z], -1)
     tone = np.array([.115, .078, .046])*np.exp(.9*(noise(p+3., .4)-.5)+.5*(noise(p+1., .1)-.5)).reshape(x.shape)[..., None]
     i, j = (v.ravel() for v in np.meshgrid(np.arange(n-1), np.arange(n-1), indexing='ij'))
     a = i*n+j
     m.add(q, unit(np.cross(np.gradient(q, axis=0), np.gradient(q, axis=1))), q[..., :2], tone, 'earth',
           np.concatenate([np.stack([a, a+n, a+n+1], 1), np.stack([a, a+n+1, a+1], 1)]), .9)
-    k = 420
-    s = rng.uniform(-1.1, 1.1, (k, 2))
-    on = np.hypot(s[:, 0]/1.15, s[:, 1]/.95) < 1.
+    clod, f = boulders.ball(2)
+    for k in range(110):
+        s = rng.normal(0., .5, 2)*[1.15, .95]
+        i, j = np.clip(((s+1.5)/3.*(n-1)).round().astype(int), 0, n-1)
+        size = float(min(np.exp(rng.normal(np.log(.030), .45)), .065))
+        c = clod*[size, size*rng.uniform(.6, 1.), size*rng.uniform(.4, .7)]*(1.+1.1*(noise(clod+k, .6)-.5)+.8*(noise(clod+k, .3)-.5))[:, None]
+        m.add(c+[*s, z[i, j]-.1*size], unit(clod+.35*(noise(clod+k, .2)-.5)[:, None]), c[:, :2]+c[:, 2:], np.array([.115, .078, .046])*rng.uniform(.6, 1.5), 'earth', f, .9)
+    k = 3000
+    s = rng.uniform(-1.3, 1.3, (k, 2))
+    on = (np.hypot(s[:, 0]/1.15, s[:, 1]/.95) < 1.1) & (noise(np.column_stack([s, 0.*s[:, 0]]), .35, 9) > .34+.12*rng.random(k))
     s = s[on]
-    i, j = (np.clip(((s+1.35)/2.7*(n-1)).round().astype(int), 0, n-1)).T
+    i, j = (np.clip(((s+1.5)/3.*(n-1)).round().astype(int), 0, n-1)).T
     turn, long = rng.uniform(0., 6.28, len(s)), rng.uniform(.06, .19, len(s))
-    a = np.column_stack([s, z[i, j]+.012])
-    d = np.stack([np.cos(turn), np.sin(turn), rng.normal(0., .25, len(s))], 1)*long[:, None]
+    a = np.column_stack([s, z[i, j]+.008])
+    # each lies along the side of the heap
+    dz = np.stack(np.gradient(z, g, g), -1)[i, j]
+    d = np.stack([np.cos(turn), np.sin(turn)], 1)
+    d = np.column_stack([d, (d*dz).sum(1)+rng.normal(0., .12, len(s))])*.5*long[:, None]
     kit.rods(m, a-d, a+d, .0028, kit.paint([.30, .235, .125], rng, len(s), .25, .05), 'straw', 3, .9)
+    return m
+
+
+def trough(rng):
+    """A trough hollowed out of one block of stone, worn by beasts and ropes."""
+    m = Mesh()
+    n = 88
+    a = np.arange(n)*2.*np.pi/n
+
+    def ring(long, wide, power=7.):
+        # a box with round corners seen from above
+        c, s = np.cos(a), np.sin(a)
+        r = (abs(c)**power+abs(s)**power)**(-1./power)
+        return np.stack([long*c*r, wide*s*r], 1)
+    turn = [(1.00, .355, -.12), (1.00, .355, .10), (.99, .350, .30), (.985, .345, .46), (.965, .330, .515), (.93, .30, .535), (.89, .262, .53),
+            (.865, .240, .505), (.85, .228, .44), (.835, .218, .36)]
+    # finer from ring to ring
+    t = np.linspace(0., len(turn)-1., 34)
+    long, wide, z = (np.interp(t, np.arange(len(turn)), q) for q in np.array(turn).T)
+    p = np.stack([np.column_stack([ring(l, w), np.full(n, h)]) for l, w, h in zip(long, wide, z)])
+    out = unit(p*[.3, 1., 0.])
+    q = p.reshape(-1, 3)
+    rough = (.030*(noise(q, .32, 41)-.5)+.014*(noise(q, .07, 42)-.5)+.005*(noise(q, .022, 43)-.5)).reshape(p.shape[:2])
+    p = p+out*rough[..., None]
+    # the long sides have sunk where most of them drink
+    top = smooth((p[..., 2]-.40)/.1)
+    p[..., 2] -= top*(.030*np.exp(-((p[..., 0]-.35)/.22)**2)+.018*np.exp(-((p[..., 0]+.45)/.18)**2)+.4*rough)
+    p[0, :, 2] = -.12
+    q = np.concatenate([p, p[:, :1]], 1)
+    normal = np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0))
+    normal[:, 0] = normal[:, -1] = normal[:, 0]+normal[:, -1]
+    normal = unit(normal)
+    round_ = np.concatenate([[0.], np.cumsum(np.linalg.norm(np.diff(q[3], axis=0), axis=1))])
+    up = np.concatenate([[0.], np.cumsum(np.linalg.norm(np.diff(q[:, 5], axis=0), axis=1))])
+    uv = np.stack(np.broadcast_arrays(round_[None], up[:, None]), -1)
+    r = q.reshape(-1, 3)
+    tone = np.array([.285, .262, .205])*np.exp(.5*(noise(r, .16, 44)-.5)+.4*(noise(r, .03, 45)-.5))[:, None]
+    low = smooth((.22-r[:, 2]+.12*(noise(r, .1, 46)-.5))/.22)*np.repeat(t < 5., n+1)
+    slime = np.repeat(smooth((t-6.)/2.), n+1)*.75
+    tone = tone*(1.-.45*low-slime*.55)[:, None]+np.array([.030, .042, .012])*(.5*low+slime)[:, None]
+    i, j = (v.ravel() for v in np.meshgrid(np.arange(len(t)-1), np.arange(n), indexing='ij'))
+    k = i*(n+1)+j
+    m.add(q, normal, uv, tone, 'limestone', np.concatenate([np.stack([k, k+1, k+n+2], 1), np.stack([k, k+n+2, k+n+1], 1)]), .85)
+    u = np.column_stack([ring(.86, .236), np.full(n, .435)])
+    v = np.concatenate([u, [[0., 0., .435]]])
+    m.add(v, np.broadcast_to(UP, v.shape), v[:, :2], [.02, .025, .022], 'plain', np.stack([np.arange(n), (np.arange(n)+1) % n, np.full(n, n)], 1), .06)
     return m
 
 
@@ -253,7 +332,7 @@ def boat(rng):
             normal = np.array([0., s*(-1. if flip else 1.), .15])
             if np.dot(np.cross(v[1]-v[0], v[n+1]-v[0]), normal) < 0.:
                 f = f[:, ::-1]
-            m.add(v, np.broadcast_to(unit(normal), v.shape), np.stack([np.tile(x, 2), np.repeat([0., .24], n)], 1), c*(.7 if flip else 1.), 'timber', f, .85)
+            m.add(v, np.broadcast_to(unit(normal), v.shape), np.stack([np.repeat([0., .24], n), np.tile(x, 2)], 1), c*(.7 if flip else 1.), 'timber', f, .85)
     # its flat bottom of three boards, seen from both sides
     for k in range(3):
         y0, y1 = -1.+2.*k/3., -1.+2.*(k+1)/3.
@@ -262,7 +341,7 @@ def boat(rng):
             v = np.concatenate([np.stack([x, .84*half*y0, keel+lift], 1), np.stack([x, .84*half*(y1-.01), keel+lift], 1)])
             i = np.arange(n-1)
             f = np.concatenate([np.stack([i, i+1, i+n+1], 1), np.stack([i, i+n+1, i+n], 1)])
-            m.add(v, np.broadcast_to(UP*(-1. if flip else 1.), v.shape), np.stack([np.tile(x, 2), np.repeat([0., .28], n)], 1), c, 'timber', f[:, ::-1] if flip else f, .85)
+            m.add(v, np.broadcast_to(UP*(-1. if flip else 1.), v.shape), np.stack([np.repeat([0., .28], n), np.tile(x, 2)], 1), c, 'timber', f[:, ::-1] if flip else f, .85)
     for k in (3, 7, 11):
         kit.beams(m, [[x[k], -.84*half[k], keel[k]+.05]], [[x[k], .84*half[k], keel[k]+.05]], .07, .05, tone*.9, rng)
         for s in (-1., 1.):
@@ -401,9 +480,26 @@ def build(city):
     f = land.place
     city.under = Mesh()
     city.work = []
-    for step in (cottages, ale, tall, oven, the_mill, the_chapel, green, landing, gardens, crofts, steps):
+    for step in (cottages, ale, tall, oven, the_mill, the_chapel, green, landing, gardens, crofts, steps, waterside):
         step(city, f)
     city.part('Ground | floors', city.under)
+
+
+def cornered(city, g):
+    """Larger stones, one on the other, at the corners of a house, where the small
+    ones of its footing would not hold."""
+    rng, out = city.own('corner stones', *np.round(g.at, 1)), .075
+    front = float(np.arctan2(g.along[1], g.along[0]))
+    for x, y in ((-1., -1.), (1., -1.), (1., 1.), (-1., 1.)):
+        for k, z in enumerate((-.085, .062, .205, .335)):
+            # by turns along the one wall and along the other
+            long = (k % 2 == 0) == (x*y > 0.)
+            half = boulders.QUOIN[[0, 1] if long else [1, 0]]
+            q = g.there(np.array([x, y])*(np.array([.5*g.long, .5*g.deep])+out+rng.uniform(-.012, .012, 2)-half))
+            n = int(rng.integers(8))
+            turn = front+(0. if long else .5*np.pi)+rng.normal(0., .03)+np.pi*rng.integers(2)
+            city.prototype(f'Corner stone {n}', lambda n=n: boulders.quoin(city.own('quoin', n), n)).append(
+                [*q, g.z+z+rng.normal(0., .004), turn, 1., 0., 0.])
 
 
 def cottages(city, f):
@@ -412,6 +508,7 @@ def cottages(city, f):
         mesh, _ = homes.closed(name)
         city.part(f'{name} house', mesh.placed((*g.at, g.z), g.along))
         city.taken.append(yards_rect(g.at, g.along, (.5*g.long+.12, .5*g.deep+.12)))
+        cornered(city, g)
         for side, rows in spec.holes.items():
             for _, a, b, lo, hi in rows:
                 if lo == 0. and side in 'SN':
@@ -424,6 +521,7 @@ def ale(city, f):
     g = f['Ale house']
     mesh, boxes = homes.ale_shell()
     city.part('Ale house', mesh.placed((*g.at, g.z), g.along))
+    cornered(city, g)
     site = Site(city, g)
     h = site.house('Ale house', 4110)
     homes.ale_house(h)
@@ -494,6 +592,7 @@ def the_mill(city, f):
     h.done()
     site.done()
     x, d = .5*g.long, .5*g.deep
+    walls(city, g, [((a, mill.BANK[0]), (b, mill.BANK[1])) for a, b, _ in mill.BANKED])
     walls(city, g, [((-x-.10, -d-.10), (mill.DOOR[0], -d+.30)), ((mill.DOOR[1], -d-.10), (x+.10, -d+.30)), ((x-.30, -d), (x+.10, d)), ((-x-.10, -d), (-x+.30, d)),
                     ((-x-.1, d-.35), (x+.1, mill.RACE[1]+.8)), ((x, d-.2), (6.0, mill.RACE[1]+.8)), ((mill.DOOR[0]-.06, -d), (mill.DOOR[0]+.05, -d+1.22))])
     level(city, g, (-x+.28, -d+.25), (x-.28, d-.32), holes=[mill.HATCH])
@@ -515,11 +614,20 @@ def the_mill(city, f):
     city.part('Mill | At the door', at(m))
     walls(city, g, [((-1.25, -4.30), (-.12, -3.2)), ((-4.08, -4.16), (-3.02, -3.1))])
 
+    # stones against the river, below the mill and where the wall of the bank ends
+    k = 60
+    u = np.concatenate([rng.uniform(-8.0, -4.4, 42), rng.uniform(8.2, 10.4, 18)])
+    v = np.where(u < 0., rng.uniform(.9, 3.6, k), rng.uniform(2.0, 3.4, k))
+    q = g.there(np.stack([u, v], 1))
+    size = np.exp(rng.normal(np.log(.19), .40, k)).clip(.07, .42)
+    boulders.lay(city, np.column_stack([q, land.height(*q.T)+.16*size]), size, np.clip(np.stack(land.slope(*q.T), 1), -.6, .6))
+
     # the weir, in the metres of the land
     crest = lambda t: water.beside(land.river, land.bridge-way.WEIR-yards.SLANT*(yards.MILL_SIDE-(11.15-23.9*np.asarray(t))), 11.15-23.9*np.asarray(t))
     def face(t, off):
         far = 11.15-23.9*np.asarray(t, float)
         return water.beside(land.river, land.bridge-way.WEIR-yards.SLANT*(yards.MILL_SIDE-far)+off, far)
+    boulders.lay(city, *mill.thrown(city.own('weir stones'), crest, face, land.height))
     city.part('Weir', mill.weir(city.own('weir'), crest, face, land.height, float(land.water(land.bridge-170.)), float(land.water(land.bridge-130.))))
 
 
@@ -568,7 +676,7 @@ def green(city, f):
     city.put('Well', lambda: market.well(city.own('well')), at, (.6, .8), tilt=False)
     city.taken.append([tuple(at+.92*np.array([np.cos(a), np.sin(a)])) for a in np.arange(12)*np.pi/6])
     city.work.append(('Well', at+[.2, -1.5], np.array([-.1, 1.])))
-    city.put('Trough 0', lambda: street.trough(city.own('Trough 0')), (-253.0, 100.6), (.9, .45), half=(.95, .34))
+    city.put('Hewn trough', lambda: trough(city.own('Trough 0')), (-253.0, 100.6), (.9, .45), half=(.95, .34))
     city.put('Midden', lambda: midden(city.own('midden')), (-246.6, 109.5), (.3, .95), half=(1.05, .9))
     for k, (kind, at, make, half) in enumerate((('Cask', (-247.6, 105.9), street.cask, (.33, .33)), ('Basket', (-249.4, 105.2), street.basket, (.25, .25)),
                                                 ('Logs', (-236.4, 119.6), street.logs, (.47, .5)))):
@@ -594,8 +702,7 @@ def landing(city, f):
     land, rng = city.land, city.own('landing')
     p, d = land.river.at(land.bridge-13.5)
     n = np.array([-d[1], d[0]])
-    at = p+n*14.6
-    along = unit(n*.75-d*.66)
+    at, along = drawn_up(land.river, land.bridge)
     z = [float(land.height(*(at+along*s))) for s in (-1.4, 1.4)]
     tilt = (z[1]-z[0])/2.8
     city.prototype('Boat', lambda: boat(city.own('boat'))).append([*at, .5*sum(z)+.05, float(np.arctan2(along[1], along[0])), 1., tilt*along[0], tilt*along[1]])
@@ -612,10 +719,54 @@ def landing(city, f):
     k = 46
     off = np.linspace(-12.5, 11.5, k)+rng.normal(0., .16, k)
     q = p+n*off[:, None]+d*(6.6+.5*np.sin(off/3.)+rng.normal(0., .28, k))[:, None]
-    m = Mesh()
     size = np.exp(rng.normal(np.log(.26), .28, k)).clip(.14, .5)
-    street.lumps(m, np.column_stack([q, land.height(*q.T)+.22*size]), size, kit.paint(mill.ROCK*.62, rng, k, .2, .03), rng, .62, 'limestone', .75)
-    city.part('Ford | stones', m)
+    boulders.lay(city, np.column_stack([q, land.height(*q.T)+.18*size]), size)
+
+
+# What grows by the water: patches of the village, how many shapes of each, and
+# how large they stand here.
+WATERSIDE = ('Banks | Sedge', 3, .85, 1.35), ('Banks | Rush sprays', 3, .8, 1.25), ('Dale | Sedge', 3, .9, 1.4), ('Dale | Rush sprays', 2, .8, 1.2)
+BANKSIDE = ('Dale | Rough chalk', 4, .75, 1.15), ('Wayside | Bent', 3, .75, 1.1), ('Dale | Sedge', 3, .8, 1.2), ('Banks | Spent grass', 3, .5, .8)
+
+
+def waterside(city, f):
+    """Sedge and rushes at the edge of the river and long grass on its banks, from
+    the bridge to above the weir. They stand thick and leave gaps where people
+    and cattle go down."""
+    land, rng = city.land, city.own('waterside')
+    run = np.arange(land.bridge-196., land.bridge+44., .16)
+    out = np.arange(6., 24., .12)
+    gone = [(land.bridge, 6.), (land.bridge-13.5, 4.), (land.bridge-way.WEIR+9., 5.)]
+    for side in (-1., 1.):
+        q = water.beside(land.river, np.repeat(run, len(out)), side*np.tile(out, len(run)))
+        z = land.height(*q.T).reshape(len(run), -1)
+        level = land.stands_at(side*np.tile(out, len(run)), np.repeat(run, len(out))).reshape(z.shape)
+        dry = z > level+.01
+        edge = out[dry.argmax(1)]
+        much = smooth((noise(np.column_stack([run, 0.*run+90.*side, 0.*run]), 7., 811)-.30)/.25)
+        for at, half in gone:
+            much *= abs(run-at) > half
+        if side > 0.:
+            # by the mill the bank is stone
+            much *= abs(run-land.bridge+MILL_UP) > 10.5
+
+        def plant(kinds, share, thick, low, high):
+            on = dry.any(1) & (rng.random(len(run)) < thick*much)
+            far = edge[on]+rng.uniform(low, high, on.sum())
+            p = water.beside(land.river, run[on]+rng.normal(0., .1, on.sum()), side*far)
+            h, slope = land.height(*p.T), np.stack(land.slope(*p.T, .3), 1)
+            # On the steepest places it stands less slanting than the ground.
+            slope *= np.minimum(1., 1.05/np.maximum(np.hypot(*slope.T), 1e-6))[:, None]
+            keep = (h > land.stands_at(side*far, run[on])-.16) & (land.free(*p.T) > .15)
+            for (x, y), c, (a, b) in zip(p[keep], h[keep], slope[keep]):
+                name, count, small, large = kinds[int(rng.choice(len(kinds), p=share))]
+                city.borrow(f'{name} {rng.integers(count)+1:02}').append([x, y, c-.02, rng.uniform(0., 2.*np.pi), rng.uniform(small, large), a, b])
+
+        for _ in range(4):
+            plant(WATERSIDE, [.36, .22, .28, .14], .46, -.35, .65)
+        # The rest of the bank is as green as it is along the Derwent today.
+        for low in np.arange(.3, 2.9, .22):
+            plant(BANKSIDE, [.46, .22, .22, .10], .40, low, low+.3)
 
 
 def gardens(city, f):
@@ -624,6 +775,14 @@ def gardens(city, f):
     for k, name in enumerate(GARDENS):
         g, (at, half) = f[name], GARDENS[name]
         fenced(city, g, at, (half[0]+.55, half[1]+.6), rng, k % 2)
+        # what the spade has turned up lies about on it
+        n = int(34*half[0]*half[1])
+        p = g.there(np.array(at)+rng.uniform(-1., 1., (n, 2))*(np.array(half)-.12))
+        size = np.exp(rng.normal(-.45, .42, n))
+        for q, h, s in zip(p, city.land.height(*p.T), np.minimum(size, 1.6)):
+            v = int(rng.integers(5))
+            city.prototype(f'Clod {v}', lambda v=v: boulders.clod(city.own('clod', v), v)).append(
+                [*q, h+.012*s, rng.uniform(0., 6.28), s, *rng.normal(0., .25, 2)])
         rows = 4
         for i in range(rows):
             kind = str(rng.choice(['Kale', 'Kale', 'Leeks', 'bare'] if i else ['Leeks', 'Kale']))

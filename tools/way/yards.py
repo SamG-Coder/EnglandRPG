@@ -81,6 +81,8 @@ class Land(land.Land):
 
     def __init__(self, york, frames, paths, spots, pit=None):
         self.frames, self.paths, self.spots, self.pit = [], [], [], None
+        # the gardens, as frames without a house
+        self.dug = []
         # where he can go besides the road: middle, the way of its long side, and
         # half of both. A hedge goes round it.
         self.yards = []
@@ -166,6 +168,20 @@ class Land(land.Land):
         look['turf'][look['floor'] > .5] = 0.
         return look
 
+    def cover(self, x, y, falls=None, look=None):
+        """The beds are dark dug earth that has had dung for years."""
+        if look is None:
+            look = self.form(x, y)
+        tone, share, rough, kind = super().cover(x, y, falls, look)
+        dug = look['garden']
+        on = np.where(dug > .02)[0]
+        q = np.stack([x[on], y[on], 0.*x[on]], 1)
+        earth = np.array([.150, .112, .076])*np.exp(.5*(noise(q, .7, 741)-.5)+.6*(noise(q, .16, 742)-.5))[:, None]
+        tone[on] += (earth-tone[on])*dug[on, None]
+        share[on] *= 1.-dug[on]
+        kind[on] = np.where(dug[on] > .38, 2, kind[on])
+        return tone, share, rough, kind
+
     def near(self, x, y):
         d = super().near(x, y)
         x, y = np.asarray(x, float).ravel(), np.asarray(y, float).ravel()
@@ -173,6 +189,10 @@ class Land(land.Land):
             on = f.near(x, y, 8.)
             if len(on):
                 d[on] = np.minimum(d[on], (3.7 if f.back > 1e8 else 2.6)+np.maximum(f.outside(x[on], y[on]), 0.))
+        for f in self.dug:
+            on = f.near(x, y, 8.)
+            if len(on):
+                d[on] = np.minimum(d[on], 2.9+np.maximum(f.outside(x[on], y[on]), 0.))
         return d
 
 
@@ -196,6 +216,17 @@ def patch(at, half, along=(1., 0.), much=.8, wet=0., seed=551):
     return work
 
 
+def cleared(at, half, along):
+    """Where something heavy lies on the grass, so that no blade comes through it."""
+    a = np.asarray(along, float)/np.hypot(*along)
+
+    def work(self, x, y, look):
+        u, v = (x-at[0])*a[0]+(y-at[1])*a[1], -(x-at[0])*a[1]+(y-at[1])*a[0]
+        on = (abs(u) < half[0]) & (abs(v) < half[1])
+        look['bare'][on], look['works'][on], look['free'][on] = 1., 1., 0.
+    return work
+
+
 def beds(at, half, along, seed, many=4):
     """A garden: beds dug with the spade, and trodden ways between them."""
     a = np.asarray(along, float)/np.hypot(*along)
@@ -206,12 +237,14 @@ def beds(at, half, along, seed, many=4):
         if not len(on):
             return
         u, v = (x[on]-at[0])*a[0]+(y[on]-at[1])*a[1], -(x[on]-at[0])*a[1]+(y[on]-at[1])*a[0]
-        w = smooth((half[0]-abs(u))/.3)*smooth((half[1]-abs(v))/.3)
         q = np.stack([x[on], y[on], 0.*u], 1)
+        # the spade does not cut along a line
+        wild = .30*(noise(q, .9, seed+2)-.5)+.16*(noise(q, .3, seed+3)-.5)
+        w = smooth((half[0]-abs(u)+wild)/.3)*smooth((half[1]-abs(v)+wild)/.3)
         turn = np.cos(2.*np.pi*(v+half[1])/(2.*half[1]/many))
-        look['z'][on] += w*(-.10*smooth((turn-.55)/.4)+.05+.05*(noise(q, .28, seed)-.5))
+        look['z'][on] += w*(-.055*smooth((turn+.3)/1.3)+.04+.06*(noise(q, .42, seed)-.5)+.03*(noise(q, .24, seed+1)-.5))
         look['bare'][on] = np.maximum(look['bare'][on], w)
-        look['garden'][on] = np.maximum(look['garden'][on], w*(1.-smooth((turn-.45)/.4)))
+        look['garden'][on] = np.maximum(look['garden'][on], w*(1.-.45*smooth((turn-.45)/.4)))
         look['free'][on] = np.minimum(look['free'][on], np.maximum(np.maximum(abs(u)-half[0], abs(v)-half[1]), 0.))
     return work
 

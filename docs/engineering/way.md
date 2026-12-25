@@ -30,6 +30,7 @@ The first line needs a checkout of TreeGen and is needed once. The second writes
 | `wood.py` | where every tree, bush, fern and patch of grass stands, and what stops him |
 | `lane.py` | the two sunk lanes for the two places at the ends |
 | `bridge.py` | the bridge over the Derwent |
+| `stamford.py` and six more | the village at the river, its mill and weir: [Stamford Bridge](stamford.md) |
 | `trees.mjs` | ash, birch, alder, old blackthorn, holly, bracken, fern and bramble from TreeGen |
 
 ## Three places and one road
