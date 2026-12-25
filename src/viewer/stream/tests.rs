@@ -238,7 +238,8 @@ impl Probe {
         assert!(dark < 1. || self.lock == 0 || self.dark.is_some());
         match self.part {
             Part::Waits if done == 1 => {
-                if !std::mem::take(&mut self.goes_on) {
+                let stays = std::mem::take(&mut self.goes_on);
+                if !stays || self.dark == Some(Dark::Late) {
                     self.puts();
                 }
             }
