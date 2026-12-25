@@ -5,12 +5,16 @@ use super::*;
 use crate::{
     footing::EYE,
     parish::{Kind, Lying, Slot, Sort, Thing},
+    people::{Rigid, Walk, joint},
 };
 use glam::Vec2;
 use legend::kept;
 use objects::Spot;
 use pack::whose;
-use std::f32::consts::FRAC_PI_4;
+use std::{f32::consts::FRAC_PI_4, sync::Arc};
+use takes::{Held, Job};
+
+mod takes;
 
 /// Metres before his feet at which he puts something down. If there is
 /// something already it goes farther away by this much, or to the side.
@@ -44,7 +48,79 @@ struct Seen {
 }
 
 #[derive(Default)]
-pub(super) struct Things(Vec<Seen>);
+pub(super) struct Things {
+    seen: Vec<Seen>,
+    walk: Option<Arc<Walk>>,
+    /// He sits, lies or has something else to do. Then what he takes is his at
+    /// once.
+    pub kept: bool,
+    /// He takes something up.
+    job: Option<Job>,
+    held: Option<Held>,
+    /// How far his hand is from where it should be.
+    missed: f32,
+    aside: Vec3,
+}
+
+/// The same place is the same thing in the next picture.
+fn number(it: &Lying) -> u64 {
+    let [x, y, z] = it.at.map(|v| u64::from(v.to_bits()));
+    x ^ y.rotate_left(21) ^ z.rotate_left(42)
+}
+
+/// A sword that he has taken up goes to his side if none is there and he has a
+/// girdle on.
+fn girds(now: &mut Now) {
+    let man = &mut now.parish.man;
+    if man.sword.is_none() && man.worn.contains_key(&Slot::Girdle) {
+        let sword = |it: &Thing| {
+            now.kinds
+                .of(it)
+                .is_some_and(|kind| kind.sort == Sort::Sword)
+        };
+        man.sword = man.held.take_if(|it| sword(it));
+    }
+}
+
+impl Things {
+    pub fn settle(&mut self, walk: Option<Arc<Walk>>) {
+        self.walk = walk;
+    }
+
+    /// He goes to where he can reach it.
+    pub fn way(&self) -> Option<Way> {
+        self.job.as_ref().map(Job::way)
+    }
+
+    pub fn aside(&self) -> Vec3 {
+        self.aside
+    }
+
+    /// One picture of how he takes something up.
+    fn goes(&mut self, now: &mut Now, frame: &Frame) {
+        let Some(job) = &mut self.job else {
+            return;
+        };
+        let bare = now.bout.as_ref().is_none_or(|bout| bout.duel.bare());
+        let dark = now.passage.is_some_and(|it| it.dark() >= 1.);
+        let which = job.which(&now.parish.lying);
+        let lost = !job.has_it() && which.is_none();
+        let ends = now.fights() || !bare || dark || now.parish.is_held() || lost;
+        match job.goes(now, frame).filter(|_| !ends) {
+            Some(true) => {
+                // Whoever sees it says something.
+                which.and_then(|i| now.parish.take(i));
+            }
+            Some(false) => {}
+            None => {
+                if job.has_it() {
+                    girds(now);
+                }
+                self.job = None;
+            }
+        }
+    }
+}
 
 /// What something covers as seen from above: everything so near to a line.
 #[derive(Clone, Copy, Debug)]
@@ -146,7 +222,7 @@ impl Living {
 
 impl System for Things {
     fn offers(&self, now: &Now) -> Vec<Offer> {
-        if now.loaded() || now.fights() {
+        if now.loaded() || now.fights() || self.job.is_some() {
             return vec![];
         }
         let line = |(id, it): (usize, &Lying)| {
@@ -187,22 +263,44 @@ impl System for Things {
     }
 
     fn take(&mut self, id: usize, now: &mut Now) -> Result<()> {
-        // Whoever sees it says something.
-        now.parish.take(id);
-        // A sword goes to his side if none is there and he has a girdle on.
-        let man = &mut now.parish.man;
-        if man.sword.is_none() && man.worn.contains_key(&Slot::Girdle) {
-            let sword = |it: &Thing| {
-                now.kinds
-                    .of(it)
-                    .is_some_and(|kind| kind.sort == Sort::Sword)
-            };
-            man.sword = man.held.take_if(|it| sword(it));
+        let free = self.walk.is_some() && !self.kept && now.at_peace();
+        let empty = now.parish.man.held.is_none() && !now.parish.is_held();
+        if free && empty {
+            let it = &now.parish.lying[id];
+            let how = self.seen.iter().find(|seen| seen.id == number(it));
+            self.job = how.and_then(|how| Job::of(it, how, now));
+        }
+        if self.job.is_none() {
+            // Whoever sees it says something.
+            now.parish.take(id);
+            girds(now);
         }
         Ok(())
     }
 
-    fn advance(&mut self, now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
+    /// Whoever wants to walk somewhere else does.
+    fn press(&mut self, key: K, _now: &mut Now) -> Result<bool> {
+        if matches!(key, K::KeyW | K::KeyA | K::KeyS | K::KeyD) {
+            self.job.take_if(|it| !it.is_there());
+        }
+        Ok(false)
+    }
+
+    fn keeps_him(&self) -> bool {
+        self.job.as_ref().is_some_and(Job::is_there)
+    }
+
+    fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
+        (self.held, self.missed, self.aside) = (None, 0., Vec3::ZERO);
+        if let (Some(walk), Some(frame)) = (self.walk.clone(), frames.first_mut()) {
+            self.goes(now, frame);
+            if let Some(job) = &self.job {
+                let waist = Vec3::Z * (0.965 + 0.69 * walk.stature);
+                let stood = frame.joint(joint::WAIST).point(waist);
+                (self.held, self.missed) = job.shows(&walk, frame);
+                self.aside = frame.joint(joint::WAIST).point(waist) - stood;
+            }
+        }
         let far = |it: &Lying| now.lens.eye.distance(it.at.into());
         let bared = doom::bared(now.parish, now.floor);
         let mut all: Vec<_> = (now.parish.lying.iter().chain(&bared))
@@ -210,7 +308,7 @@ impl System for Things {
             .filter(|(far, _)| *far < SIGHT)
             .collect();
         all.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let before = std::mem::take(&mut self.0);
+        let before = std::mem::take(&mut self.seen);
         for (_, it) in all {
             let kind = now.kinds.of(&it.thing);
             // A torch is still seen by its own light, and wood.rs shows its own.
@@ -221,9 +319,7 @@ impl System for Things {
             let Some(model) = model(now.objects, kind) else {
                 continue;
             };
-            // The same place is the same thing in the next picture.
-            let [x, y, z] = it.at.map(|v| u64::from(v.to_bits()));
-            let id = x ^ y.rotate_left(21) ^ z.rotate_left(42);
+            let id = number(it);
             let upright = upright(kind);
             // It does not move, so the ground below it is felt once.
             let known = before.iter().find(|seen| seen.id == id);
@@ -234,7 +330,7 @@ impl System for Things {
                 },
                 |seen| seen.spot,
             );
-            self.0.push(Seen {
+            self.seen.push(Seen {
                 model,
                 id,
                 spot,
@@ -246,9 +342,12 @@ impl System for Things {
     }
 
     fn show(&self, _parish: &Parish, objects: &mut Objects, _pose: &mut Pose) {
+        if let Some((job, held)) = self.job.as_ref().zip(self.held) {
+            job.put(held, objects);
+        }
         // The nearest come first, and nobody misses the others.
         let mut left = std::collections::BTreeMap::new();
-        for it in &self.0 {
+        for it in &self.seen {
             let left = (left.entry(it.model)).or_insert_with(|| objects.count(it.model));
             if *left > 0 {
                 *left -= 1;
@@ -303,6 +402,133 @@ fn bed(height: impl Fn(Vec2) -> f32, turn: f32, half: Vec2) -> (f32, Vec3) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        footing::Obstacle,
+        people::stroke::search::{bends, turns},
+        viewer::living::folk::tests::Stage,
+    };
+
+    /// He has a table before him that is as high as this, or nothing. The thing
+    /// lies so far in from its edge.
+    fn stage(
+        scene: &scene::Scene,
+        (high, deep): (Option<f32>, f32),
+        kind: &str,
+        turn: f32,
+    ) -> Stage {
+        let mut it = Stage::with("alan", Vec2::new(10., 0.));
+        it.living.objects = Objects::new(scene);
+        if high.is_some() {
+            it.floor.put(Obstacle {
+                centre: Vec2::new(11.1, 0.),
+                along: Vec2::X,
+                half: Vec2::new(0.4, 0.8),
+            });
+        }
+        it.living.systems.lying.settle(Some(it.bout.duel.walk(0)));
+        it.living.parish.lying.clear();
+        let at = [10.7 + deep, 0.1, high.unwrap_or(0.)];
+        it.living.parish.lay(Thing::new(kind), at, turn);
+        it.view = chase::control(it.view.eye, (Vec3::from(at) - it.view.eye).normalize());
+        it.draw(0.);
+        it
+    }
+
+    #[test]
+    fn his_hand_goes_to_what_he_takes_and_it_never_hurts() {
+        let models = crate::scene::objects::list().unwrap();
+        let room = "fixtures/room/room.json".as_ref();
+        let scene = scene::Scene::load_for_view(room, None, None, &[], &[], &models).unwrap();
+        let all = [
+            ("loaf", "loaf"),
+            ("cheese", "cheese"),
+            ("ale-cup", "ale-cup"),
+            ("whetstone", "whetstone"),
+            ("hatchet", "hatchet"),
+            ("linen-shirt", "folded-linen"),
+            ("forfeit", "forfeit"),
+        ];
+        let scene = &scene;
+        std::thread::scope(|threads| {
+            for (kind, model) in all {
+                threads.spawn(move || takes_it(scene, kind, model));
+            }
+        });
+    }
+
+    /// He takes it from everywhere where it may lie.
+    fn takes_it(scene: &scene::Scene, kind: &str, model: &str) {
+        for (high, deep, turn, hz) in [
+            (None, 0.2, 0.2, 30.),
+            (None, 0.2, 1.9, 60.),
+            (Some(0.45), 0.2, -0.4, 60.),
+            (Some(0.78), 0.2, 0.1, 60.),
+            (Some(0.78), 0.2, 2.8, 144.),
+            (Some(0.80), 0.4, 0.4, 60.),
+            (Some(0.80), 0.48, -0.3, 60.),
+            (Some(1.05), 0.2, 0.5, 30.),
+        ] {
+            let name = format!("{kind} at {high:?}, {deep} in, turned by {turn} at {hz} Hz");
+            let mut it = stage(scene, (high, deep), kind, turn);
+            (it.living.parish.man.sword, it.living.parish.man.held) = (None, None);
+            it.draw(1. / hz);
+            assert!(it.press(K::KeyX), "{name}: {}", it.living.hint());
+            assert!(it.living.systems.lying.job.is_some(), "{name}: at once");
+            let (mut missed, mut worst, mut fast, mut stood) = (0f32, [0f32; 6], 0f32, 0.);
+            let (mut last, mut when) = (None, [0f32; 7]);
+            let mut pose = scene.pose(crate::motion::Time::default()).unwrap();
+            for _ in 0..(12. * hz) as usize {
+                it.draw(1. / hz);
+                let things = &it.living.systems.lying;
+                let Some(job) = &things.job else {
+                    break;
+                };
+                let time = job.time();
+                if things.keeps_him() {
+                    stood += 1. / hz;
+                }
+                if things.keeps_him() {
+                    // All the way there and back, not only where he holds it.
+                    let walk = it.bout.duel.walk(0);
+                    let now = bends(&walk, &it.frames[0], 0).map(f32::abs);
+                    let [out, across] = turns(&walk, &it.frames[0], 0);
+                    let now = [now[0], now[1], now[2], out, -out, across];
+                    if std::env::var("TRACE").is_ok_and(|it| name.contains(&it)) {
+                        println!("{name} {time:.2}: {now:4.0?}");
+                    }
+                    for k in 0..6 {
+                        if now[k] > worst[k] {
+                            (worst[k], when[k]) = (now[k], time);
+                        }
+                    }
+                }
+                if job.hand_is_there() {
+                    missed = missed.max(things.missed);
+                }
+                let objects = &mut it.living.objects;
+                for (_, system) in it.living.systems.all() {
+                    system.show(&it.living.parish, objects, &mut pose);
+                }
+                let at = objects.anywhere(model);
+                if let (Some(a), Some(b)) = (last, at) {
+                    let speed = Vec3::distance(a, b) * hz;
+                    if speed > fast {
+                        (fast, when[6]) = (speed, time);
+                    }
+                }
+                last = at;
+                objects.show(&mut pose);
+            }
+            println!(
+                "{name:>50}: {stood:.1} s, {:3.0} mm, {worst:3.0?}, {fast:.1} m/s, at {when:.2?}",
+                1e3 * missed
+            );
+            assert!(it.living.systems.lying.job.is_none(), "{name}");
+            assert!(missed < 0.01 && fast < 5., "{name}");
+            let most = [40., 78., 136., 30., 80., 20.];
+            assert!(worst.iter().zip(most).all(|(a, b)| *a < b), "{name}");
+        }
+    }
 
     fn level() -> Footing {
         Footing::level([Vec2::splat(-4.), Vec2::splat(4.)], Vec2::ZERO).unwrap()
