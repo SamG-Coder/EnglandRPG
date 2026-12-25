@@ -139,6 +139,8 @@ In York only maids and girls show their plaits. Wives, widows and older women co
 
 What hangs past the jaw follows the shoulder and not the chin ([binding.rs](../../../src/people/binding.rs)). For the men nothing changed.
 
+The gowns of the light women do not know where the legs are, so a stride pushed a shin through the wool. [tuck.py](../../../tools/people/tuck.py) lets shins and boots grow thin above the hem and end there.
+
 ## Walk
 
 | At a pace they choose | Women | Men | |
