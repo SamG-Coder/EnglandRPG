@@ -26,7 +26,8 @@ The first line needs numpy, a prepared village and about a minute. It writes `yo
 | `furniture.py`, `wares.py` | the library: furniture, and the small things on it, over it and on the pegs |
 | `carve.py` | carved and painted figures, cut out of a distance field |
 | `mural.py`, `scenes.py` | paint on plaster as thin sheets with worn edges, and what the painters drew |
-| `annex.py`, `village_church.py` | rooms for the finished village, and what stands in St Martin's |
+| `annex.py`, `village_church.py`, `village_rooms.py` | rooms for the finished village: what stands in St Martin's, in a house and in the barn |
+| `tackle.py` | what a village owns: yoke, flail, distaff, beds of straw, bow and arrows |
 | `street.py`, `market.py` | cobbles, grit, straw, carts, casks, stalls and what lies on them |
 | `grain.py` | the maps that only York has: tooled limestone, brushed limewash, and earth without chalk |
 | `weather.py` | patina, rain streaks, moss, splashed mud and soot on stone |

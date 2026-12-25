@@ -2,7 +2,7 @@
 
 [Evidence key and period](setting.md) · [York](york.md) · [Page and collection locators](sources.md) · [St Martin's as a building](../engineering/holding/church.md)
 
-What the game puts into the inn in Goodramgate and into St Martin's at Wharram Percy, and why. **E** is evidence, **R** reconstruction, **C** creative, **Hold** not settled. The numbers in brackets name the sources at the end, all read on 25 December 2026.
+What the game puts into the inn in Goodramgate, into St Martin's, a house and a barn at Wharram Percy, and why. **E** is evidence, **R** reconstruction, **C** creative, **Hold** not settled. The numbers in brackets name the sources at the end, all read on 25 December 2026.
 
 ## Lists of the time
 
@@ -78,6 +78,25 @@ We looked at photographs of surviving walls on their pages, by eye and without k
 - **C** Thin old rushes in the corners, chalk and straw from boots at the doors, drops of wax below the lights.
 - **Hold** Any list of the goods of Wharram itself. We have not found one.
 
+## The house of Margaret Wedow
+
+- **C** The house, the people and their story are ours ([residents](../story/residents.md)): Margaret 49 with two oxgangs and a rent that is behind, William 23 who came home from the war, and Cecily 13. Hearth, table, chest, bread board and the first bed belong to the village and stay where they were.
+- **E** Few lists of the goods of peasants are left. Most were made when a lord took the goods of felons or of people who had run away, and they leave things out. They show far fewer household goods than later ones, for what people had went into beasts and corn (14). The page names William Lene of Walsham in Suffolk, 1329, as a wealthy peasant with a wide variety of gear and goods, but not which. The later records of escheators name chests, beds and tables (15).
+- **E** Lists favour what was worth money, above all metal pots, and pass over wood and cheap small things (15).
+- **R** So the room is not empty but has nothing of value beyond the chest: a shelf with a jug, three turned bowls, two cups, a dish and a jar, no two of one make. One pricket with a stump of tallow is the only light besides the fire.
+- **R** What two oxgangs need hangs on the walls: a yoke for two, a flail, a spade shod with iron, a sickle. **C** One bow of the yoke is missing and it hangs idle, because in the story the second ox is sold.
+- **R** The women spin. A distaff with wool leans at the bench, the spindle lies where Cecily left it. A goose wing for the hearth and a basket of down speak of the geese on the stubble. Eggs, bacon, onions and herbs.
+- **R** William has a low bed of boards behind the door, over it a cloak, a scrip, a bow without its string and a few arrows. **C** that he kept them. Cecily shares her mother's bed.
+- **C** A small cross of straw over the wall where they pray.
+
+## The lord's men in the barn
+
+- **C** That men of the lord live in the south bay of the northern manor's barn during the harvest is our story. **Hold** We know of no record of armed men lodged at Wharram, and of none that a barn there was slept in. The barn itself is [a reconstruction](../engineering/holding/buildings.md).
+- **R** Two men sleep there, Philip Spynk and Edmund Tuke ([outsiders](../../assets/life/outsiders.json)), so there are two beds: straw between two poles on the floor with a sheet of coarse linen and a blanket. **C** One is made and one is not. The straw for a third man whom the steward promised is still bound.
+- **R** They have what a man can carry and what the barn has: a spear, a bill, a buckler, a pole on which a mail shirt is hung, a cask of sand in which mail is rolled to clean it. Mail was cleaned like that later. For 1368 we know it only from memory.
+- **R** A board on trestles, three blocks sawn from a trunk and a plank for a bench. Bread, cheese, a jug, a basket of food on a cord out of the reach of rats. **C** Nine men's morris scratched into the board, and knots in a cord by the door for each cart that came in.
+- **R** There is no fire and no open flame near the sheaves, only a lantern of horn by the door, which burns from dusk to dawn.
+
 ## Sources
 
 1. *Calendar of the Plea and Memoranda Rolls of the City of London*, Roll A 33, membranes 2b to 3, goods of Richard Toky, 26 October 1391. <https://www.british-history.ac.uk/node/29806>
@@ -93,3 +112,5 @@ We looked at photographs of surviving walls on their pages, by eye and without k
 11. *The Parish Church Illuminated*, Courtauld Institute. Search result.
 12. The John Moore Museum, Tewkesbury, "Time for bed". <https://www.johnmooremuseum.org/time-for-bed/>
 13. Barley Hall, York. <https://www.barleyhall.co.uk/about/>
+14. C. Briggs, "Manorial court roll inventories as evidence for English peasant consumption and living standards, c.1270 to c.1420". A summary of it, not the article. <https://www.medievalists.net/2011/02/manorial-court-roll-inventories-as-evidence-for-english-peasant-consumption-and-living-standards-c-1270-c-1420/>
+15. "Living Standards and Material Culture in English Rural Households 1300 to 1600", *Internet Archaeology* 56. <https://intarch.ac.uk/journal/issue56/14/full-text.html>

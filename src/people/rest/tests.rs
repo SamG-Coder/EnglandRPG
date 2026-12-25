@@ -838,8 +838,17 @@ fn comes(ground: &crate::footing::Footing, seat: &Seat) -> bool {
 #[ignore = "requires a prepared York"]
 fn he_can_get_to_every_seat_and_bed_in_york() {
     let name = std::env::var_os("ENGLANDRPG_YORK").expect("name the scene of York");
-    let scene = crate::scene::Scene::load(&PathBuf::from(name)).unwrap();
-    let ground = crate::footing::Footing::new(&scene).unwrap();
+    gets_to_all(&crate::scene::Scene::load(&PathBuf::from(name)).unwrap());
+}
+
+#[test]
+#[ignore = "requires the prepared village and its rooms"]
+fn he_can_get_to_every_seat_and_bed_of_the_added_rooms() {
+    gets_to_all(&crate::footing::yard_tests::scene());
+}
+
+fn gets_to_all(scene: &crate::scene::Scene) {
+    let ground = crate::footing::Footing::new(scene).unwrap();
     let all = &scene.site.as_ref().unwrap().seats;
     for sort in [seats::Sort::Stool, seats::Sort::Bed] {
         assert!(all.iter().any(|seat| seat.sort == sort));
