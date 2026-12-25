@@ -39,13 +39,14 @@ FITTED = {
     "crone-apron": ("boots", "grey-kirtle", "linen-apron", "kerchief"),
 }
 # What a woman can be in York by her clothes, in the words of
-# assets/life/york-people.json and york-places.json. An apron is for work, a veil that falls to the
-# shoulders is not.
+# assets/life/york-people.json and york-places.json. An apron is for work, a
+# veil that falls to the shoulders is not.
 WORK = (
     "maidservant", "dairy seller", "poulterer", "fruit seller", "gardener", "potter",
     "basket maker", "baker", "chandler", "water carrier", "hawker", "tailor",
 )
 HOUSE = ("housewife", "brewer", "clothier", "chandler", "baker", "poulterer", "draper", "tailor")
+CRAFT = (*HOUSE, "turner", "lorimer", "girdler")
 STALL = (
     "dairy seller", "poulterer", "brewer", "baker", "gardener", "potter", "basket maker",
     "countrywoman", "fruit seller", "hawker", "water carrier", "housewife", "chandler",
@@ -78,47 +79,49 @@ PEOPLE = (
         "green",
     ),
     her(
-        "wife", "wife", "craftsman", HOUSE, 36,
-        "In a woad blue kirtle with a leather girdle and a white veil over brown hair",
+        "wife", "wife", "craftsman", CRAFT, 36,
+        "In a woad blue kirtle with a leather girdle and a short veil over brown hair",
+        shade="half", long=0.78,
     ),
     her(
-        "baker", "wife-apron", "craftsman", (*STALL, "housewife", "maidservant"), 32,
+        "baker", "wife-apron", "craftsman", (*STALL, *CRAFT[-5:], "maidservant"), 32,
         "In a dull green kirtle with a linen apron, light hair under a kerchief",
-        head="goodwife", hair="light",
+        head="goodwife", hair="light", shade="half",
     ),
     her(
         "merchant-wife", "wife", "merchant", HOUSE, 39,
         "In murrey with a leather girdle and a white veil over black hair",
-        "murrey",
+        "murrey", long=1.15, seed=5,
     ),
     her(
         "matron", "matron", "commoner", (*STALL, "spinster"), 50,
         "Stout and fifty, in a russet kirtle with a linen apron and a kerchief, reddened by the market",
+        shade="grey",
     ),
     her(
-        "innkeeper", "matron-wimple", "craftsman", HOUSE, 47,
+        "innkeeper", "matron-wimple", "craftsman", CRAFT, 47,
         "Stout, in a madder kirtle with a leather girdle, a wimple below her chin and a veil over it",
-        skin="pale",
+        skin="pale", shade="half", seed=2,
     ),
     her(
         "poulterer", "matron", "commoner", (*STALL, "spinster", "widow"), 55,
         "Stout, in the undyed wool of brown sheep with a linen apron, grey hair under a kerchief",
-        "undyed",
+        "undyed", shade="cream",
     ),
     her(
-        "widow", "widow", "craftsman", ("widow", "spinster", *HOUSE), 64,
+        "widow", "widow", "craftsman", ("widow", "spinster", *CRAFT), 64,
         "Lean and past sixty, in dark grey with a wimple below her chin and a veil over it",
         "dark-grey",
     ),
     her(
         "herb-seller", "widow-apron", "commoner", ("widow", *STALL), 61,
         "Lean, in a russet kirtle with a linen apron and a kerchief over grey hair",
-        skin="weathered",
+        skin="weathered", shade="flax",
     ),
     her(
-        "old-widow", "widow", "commoner", ("widow", "basket maker"), 70,
-        "White and bent, in brown with a wimple and a veil",
-        "brown", stoop=0.045,
+        "old-widow", "widow", "commoner", ("widow", "basket maker", "turner", "tailor"), 70,
+        "White and bent, in brown with a wimple and a short veil",
+        "brown", stoop=0.045, shade="grey", long=0.85, seed=3,
     ),
     her(
         "lass", "lass", "commoner", (*WORK, "spinster", "countrywoman"), 24,
@@ -127,10 +130,12 @@ PEOPLE = (
     her(
         "water-woman", "lass-apron", "commoner", (*WORK, "spinster"), 26,
         "Tall, in blue with a linen apron, brown hair under a kerchief",
+        shade="half",
     ),
     her(
-        "goodwife", "goodwife", "craftsman", (*HOUSE, "maidservant", "dairy seller"), 33,
+        "goodwife", "goodwife", "craftsman", (*CRAFT, "maidservant", "dairy seller"), 33,
         "Small and sturdy, in a madder kirtle with a linen apron, dark hair under a kerchief",
+        shade="cream",
     ),
     her(
         "draper-wife", "goodwife-veil", "merchant", HOUSE, 30,
@@ -139,12 +144,13 @@ PEOPLE = (
     ),
     her(
         "alewife", "alewife", "commoner", (*STALL, "housewife"), 46,
-        "Tall and strong, in a grey kirtle with a linen apron and a veil",
+        "Tall and strong, in a grey kirtle with a linen apron and a short veil",
+        shade="flax", long=0.74,
     ),
     her(
         "goldsmith-wife", "alewife-wimple", "merchant", HOUSE, 43,
-        "Tall, in a woad blue kirtle with a leather girdle, a wimple and a veil",
-        skin="pale",
+        "Tall, in a woad blue kirtle with a leather girdle, a wimple and a long veil",
+        skin="pale", long=1.12,
     ),
     her(
         "crone", "crone", "commoner", ("widow", "clothier"), 71,

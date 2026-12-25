@@ -22,7 +22,7 @@ import skin as men
 from complexion import TONES
 from PIL import Image
 from scipy.interpolate import LinearNDInterpolator
-from scipy.ndimage import gaussian_filter, zoom
+from scipy.ndimage import gaussian_filter, gaussian_filter1d, zoom
 from skull import ramp
 
 N = fair.NEUTRAL
@@ -41,8 +41,9 @@ ACROSS = (
     (((-230, 168), (-110, 150), (0, 144), (120, 152), (240, 172)), 0.34, 1.2),
     (((-220, 104), (-100, 90), (0, 86), (104, 92), (214, 108)), 0.28, 1.2),
 )
-#: The folds of skin.py without the one that would lie below a cloth.
-FOLDS = tuple(f for f in men.FOLDS if f[0][0][0] != 172)
+#: The folds of skin.py without the one that would lie below a cloth, and
+#: without the two between the brows, which make a box with a line across.
+FOLDS = tuple(f for f in men.FOLDS if f[0][0][0] not in (15, 172))
 
 
 def even(d, w, wide):
@@ -81,6 +82,8 @@ def lined(years):
     _, middle, old = skins()
     d = density((1 - years) * middle + years * old).mean(1).reshape(512, 512, 1)
     d = 0.5 * d + 0.5 * d[:, ::-1]
+    # Every other row of the sheet is a little darker.
+    d = gaussian_filter1d(d, 0.8, axis=0)
     whole = np.ones((512, 512))
     thin = gaussian_filter((d - even(d, whole, 5))[..., 0], 0.6)
     thin = np.sign(thin) * np.maximum(abs(thin) - 0.03, 0)

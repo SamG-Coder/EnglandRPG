@@ -23,6 +23,7 @@ import numpy as np
 from mesh import unit
 from scipy.interpolate import CubicSpline, PchipInterpolator
 from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter
+from scipy.spatial import cKDTree
 from wardrobe import cut, hang
 from wardrobe.headwear import MIDDLE, Shell, way
 from wardrobe.panels import ramp
@@ -35,8 +36,16 @@ GAP = 2.6  # from the skin or the wool to the middle of the cloth
 THICK = 0.55
 HEM = 5.5  # width of the narrow fold along the edges
 WEAVE = 0.0205  # of the chart of threads for a millimetre
-#: Linen bleached on the grass, and what is worn for work.
-WHITE, PLAIN = np.array([0.72, 0.665, 0.575]), np.array([0.60, 0.52, 0.41])
+#: Linen bleached on the grass, bleached less long, and as it came from the loom.
+SHADES = {
+    "white": (0.72, 0.665, 0.575),
+    "cream": (0.70, 0.62, 0.49),
+    "plain": (0.60, 0.52, 0.41),
+    "half": (0.58, 0.525, 0.44),
+    "flax": (0.47, 0.39, 0.285),
+    "grey": (0.41, 0.375, 0.32),
+}
+WHITE, PLAIN = (np.array(SHADES[k]) for k in ("white", "plain"))
 #: Turned from the middle of the brow round to the nape, and how far down from
 #: the crown her hair begins there, in degrees.
 HAIR = ((0.0, 28.0, 48.0, 62.0, 76.0, 92.0, 125.0, 180.0), (65.0, 67.0, 75.0, 87.0, 99.0, 112.0, 133.0, 134.0))
@@ -614,21 +623,46 @@ def finished(grids, chart, dye, seed):
     return p, c, n, tint
 
 
-def lay(folder, seed=1, kerchief=False):
+def beneath(p, over, least=3.0, reach=16.0, rim=4):
+    """Press a cloth under the one that lies over it, where its corners come
+    through. Beside the edge of the upper one it keeps its place."""
+    q, m = over[0].reshape(-1, 3), over[2].reshape(-1, 3)
+    rows, columns = over[0].shape[:2]
+    for _ in range(4):
+        far, near = cKDTree(q).query(p.reshape(-1, 3))
+        i, j = np.divmod(near, columns)
+        inner = (i >= rim) & (i < rows - rim) & (j >= rim) & (j < columns - rim)
+        out = ((p.reshape(-1, 3) - q[near]) * m[near]).sum(1)
+        deep = np.where((far < reach) & inner & (out > 0), out + least, 0.0).reshape(p.shape[:2])
+        if not deep.any():
+            break
+        share = np.maximum(deep, 0.9 * gaussian_filter(deep, 2.0))
+        p = p - share[..., None] * m[near].reshape(p.shape)
+    return p, smooth(p)
+
+
+def lay(folder, seed=1, kerchief=False, shade="", long=1.0):
+    """Lay what she wears anew: a wimple first and a veil over it, longer or
+    shorter, or only a kerchief."""
+    dye = np.array(SHADES[shade or ("plain" if kerchief else "white")])
     her = Woman(folder)
     worn = {i["slot"] for i in her.man["items"]}
     pieces, under = [], ()
     if "wimple" in worn:
         chart, grids = bound(her, seed)
-        pieces.append(("wimple", finished(grids, chart, WHITE, seed)))
+        pieces.append(("wimple", finished(grids, chart, 0.5 * (WHITE + dye), seed)))
         p, _, n, _ = pieces[0][1]
         under = [(p[::2, ::2].reshape(-1, 3), n[::2, ::2].reshape(-1, 3))]
     if "veil" in worn and not kerchief:
-        chart, grids = fallen(her, seed, under)
-        pieces.append(("veil", finished(grids, chart, WHITE, seed)))
+        chart, grids = fallen(her, seed, under, long)
+        pieces.append(("veil", finished(grids, chart, dye, seed)))
     elif "veil" in worn:
         chart, grids, _ = tied(her, seed)
-        pieces.append(("veil", finished(grids, chart, PLAIN, seed)))
+        pieces.append(("veil", finished(grids, chart, dye, seed)))
+    if len(pieces) == 2:
+        slot, (p, c, n, tint) = pieces[0]
+        p, n = beneath(p, pieces[1][1])
+        pieces[0] = slot, (p, c, n, tint)
     for slot, (p, c, n, tint) in pieces:
         for far in (False, True):
             written(her, slot, [cloth(p, c, n, tint, 4 if far else 1)], far)

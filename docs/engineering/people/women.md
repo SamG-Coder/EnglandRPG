@@ -105,7 +105,7 @@ From the age of 30 on `skin.py` presses the folds of the years into a face. On a
 
 The pose of the men tells an arm from a hip by how far out it lies, so there is a limit to the breadth of her hips. Weight goes to the front and the back instead, and a source has to have a clear gap beside his own hips. Of the men at hand those with the seeds 320029, 322055, 187175 and 23752 have one. The others, broader at the hip, do not. `cover.py` stops when a hip was taken for an arm.
 
-[townswomen.py](../../../tools/people/townswomen.py) makes twenty people from these eight, 21 to 71 years old, and says what each can be in York. Each body has two sets of clothes. The oldest has a bent back. The two of the crone wait for a fitting of their own. All trades that women have in `york-people.json` are covered, and each of the 41 women there gets a body of about her age.
+[townswomen.py](../../../tools/people/townswomen.py) makes twenty people from these eight, 21 to 71 years old, and says what each can be in York. Each body has two sets of clothes. The oldest has a bent back. The two of the crone wait for a fitting of their own. All trades that women have in `york-people.json` are covered, and each woman there gets a body of about her age.
 
 ### Their heads
 
@@ -134,6 +134,10 @@ A light woman without a cloth over her hair cannot have as many strands as cover
 [kerchief.py](../../../tools/people/wardrobe/kerchief.py) lays all three over a full woman. They are not simulated: the upper part follows the head and the lower part the shoulders.
 
 On a light woman [linen.py](../../../tools/people/linen.py) lays them anew with the solver of the coats. A veil is a flat cloth of 744 by 505 mm that is pinned at the brow and the temples and falls from there, a kerchief is held at the nape by its knot, and a wimple goes below the chin first. The cloth lies on the head, falls beside the cheeks and rests on the shoulders, with other folds for each woman. *Estimate*: the weight of the linen, 0.14 kg/m², and the size of the cuts.
+
+In York only maids and girls show their plaits. Wives, widows and older women cover their hair in one of four ways: a kerchief tied at the nape, a short veil, a long one, or a veil over a wimple. The linen has six shades between bleached and as it came from the loom. *Estimate*: who wears which.
+
+What hangs past the jaw follows the shoulder and not the chin ([binding.rs](../../../src/people/binding.rs)). For the men nothing changed.
 
 ## Walk
 

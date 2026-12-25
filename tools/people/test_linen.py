@@ -23,6 +23,17 @@ class Linen(unittest.TestCase):
         self.assertFalse(linen.sharp(q).any())
         np.testing.assert_allclose(q[:, 40:], p[:, 40:], atol=1e-6)
 
+    def test_a_wimple_does_not_come_through_the_veil_above_it(self):
+        veil, _ = cloth()
+        low = cloth(20, 30)[0] + (60.0, 3.0, -60.0)
+        n = linen.smooth(veil)
+        # The veil looks to one side, and a corner of the wimple stands out there.
+        low[:, :, 1] = -8.0 * n[0, 0, 1]
+        low[12:, 20:, 1] = 9.0 * n[0, 0, 1]
+        p, _ = linen.beneath(low, (veil, None, n))
+        self.assertLessEqual((p[..., 1] * n[0, 0, 1]).max(), -2.9)
+        np.testing.assert_allclose(p[:6, :10], low[:6, :10], atol=0.01)
+
     def test_cloth_that_falls_in_soft_folds_is_left_as_it_is(self):
         p, _ = cloth()
         p[..., 1] = 12 * np.sin(p[..., 0] / 30)

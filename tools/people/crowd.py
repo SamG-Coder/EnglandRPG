@@ -103,6 +103,9 @@ class Person:
     head: str = ""
     seed: int = 1
     kerchief: bool = False
+    #: One of the shades of linen.py, and how long her veil is.
+    shade: str = ""
+    long: float = 1.0
 
 
 def dyed(v, old, new):
@@ -213,7 +216,7 @@ def make(source, out, person):
     if person.woman:
         heads.give(out, person.head)
         if worn & {"veil", "wimple"}:
-            linen.lay(out, person.seed, person.kerchief)
+            linen.lay(out, person.seed, person.kerchief, person.shade, person.long)
         heads.finish(out, person.head, person.skin, HAIR.get(person.hair, ()))
         tuck.main(out, hers=True)
     else:

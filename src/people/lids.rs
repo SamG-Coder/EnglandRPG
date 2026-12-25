@@ -217,7 +217,10 @@ impl Walk {
         }
         let deep = front + BALL - self.bridge().y;
         [self.deep, self.wide] = if (DEEP..0.015).contains(&deep) {
-            [deep, (0.5 * (left[0] + left[1]) - 0.0317).clamp(-0.004, 0.004)]
+            [
+                deep,
+                (0.5 * (left[0] + left[1]) - 0.0317).clamp(-0.004, 0.004),
+            ]
         } else {
             [0.; 2]
         };

@@ -210,7 +210,13 @@ fn chin(p: Vec3, walk: &Walk) -> f32 {
     let front = 1. - ramp(-0.060, -0.015, p.y);
     // Below the bone it ends before the collar begins.
     let side = ramp(0.028, 0.046, p.x.abs()) * (1. - ramp(1.481, 1.500, p.z));
-    under * front * (1. - side)
+    // Farther out than her jaw reaches, a veil falls past it to the shoulder.
+    let past = if walk.is_woman() {
+        ramp(0.055, 0.080, p.x.abs())
+    } else {
+        0.
+    };
+    under * front * (1. - side) * (1. - past)
 }
 
 /// Between chest and head, for whatever the jaw does not take along.
@@ -226,6 +232,13 @@ pub(super) fn throat(p: Vec3, walk: &Walk) -> Weights {
         let collar = ramp(1.279, 1.410, shoulder);
         let neck = ramp(1.377, 1.480, shoulder);
         if chin > 0. {
+            // Three bones at most. A veil would tear if the greater of two
+            // shares ended where the chin begins.
+            let clavicle = collar * lateral * (1. - chin);
+            let chest = (1. - neck * (1. - lateral)) * (1. - chin) - clavicle;
+            if walk.is_woman() && clavicle > chest {
+                return Weights::blend(NECK, k + CLAVICLE, HEAD, clavicle, chin);
+            }
             return Weights::blend(CHEST, NECK, HEAD, neck * (1. - chin), chin);
         }
         return Weights::blend(
@@ -248,10 +261,10 @@ impl Walk {
     /// a woman are nearer to the middle, and her hands are not.
     pub(super) fn aside(&self, p: Vec3) -> f32 {
         let x = p.x.abs();
-        let [shoulder, elbow] = self.inset;
-        if shoulder == 0. && elbow == 0. {
+        if !self.is_woman() {
             return x;
         }
+        let [shoulder, elbow] = self.inset;
         let h = self.stature;
         let joint = [0.854 + 0.478 * h, 1.111 + 0.674 * h, 1.409 + 0.956 * h];
         let part = |a: usize| ((p.z - joint[a]) / (joint[a + 1] - joint[a])).clamp(0., 1.);
@@ -349,4 +362,39 @@ fn the_hem_of_a_long_gown_does_not_go_with_the_foot() {
             }
         }
     }
+}
+
+#[test]
+fn a_veil_that_falls_past_her_jaw_does_not_tear() {
+    let mut walk = super::tests::level(0.);
+    walk.stature = -0.126;
+    let shares = |p: Vec3, walk: &Walk| {
+        let own = throat(p, walk);
+        let [a, b] = own.weight.map(|w| f32::from(w) / 65535.);
+        let mut each = [0f32; JOINTS];
+        for (j, w) in own.joint.into_iter().zip([a, b, 1. - a - b]) {
+            each[usize::from(j)] += w;
+        }
+        each
+    };
+    let worst = |walk: &Walk| {
+        let mut most = 0f32;
+        for i in 0..60 {
+            for (j, y) in (0..80).flat_map(|j| [-0.09, -0.07, -0.05].map(|y| (j, y))) {
+                let p = Vec3::new(0.060 + 0.002 * i as f32, y, 1.304 + 0.002 * j as f32);
+                let here = shares(p, walk);
+                for step in [Vec3::X, Vec3::Z] {
+                    let there = shares(p + 0.002 * step, walk);
+                    let apart = here.iter().zip(there).map(|(a, b)| (a - b).abs());
+                    most = most.max(apart.sum());
+                }
+            }
+        }
+        most
+    };
+    // The coifs of the men are fitted to what they have always followed.
+    assert!(worst(&walk) > 1.);
+    walk.inset = [0.037, 0.029];
+    let most = worst(&walk);
+    assert!(most < 0.45, "{most}");
 }
