@@ -44,16 +44,17 @@ The village is a prepared scene that nobody builds again for this. Its lane come
 The two pictures at one spot of a lock are the same but for the grain, because everything that knows where it is knows it in the same metres:
 
 - `site.stands` is where the zero of a place lies, seen from that of the village. Clouds, their shade and the gusts of wind add it to every position ([cloud_layer.glsl](../../shaders/cloud_layer.glsl), [breeze.comp](../../shaders/breeze.comp)). Whoever exchanges two places has to exchange it with them.
-- `Lane.behind` gives York and the village the trees that look over the hedges from beyond their strip, and `Lane.hills` gives York the wooded edge of the Wolds as one cover of crowns.
+- `Lane.behind` gives York and the village the trees that look over the hedges from beyond their strip. For York that includes those of the Wolds that stand against the sky (`Lane.skyline`), and `Lane.hills` puts one cover of crowns below them.
 - The maps `litter` and `loam` say `"layer": "soil"` in `way.surfaces.json`. Without it the picture takes them for something else, and in the shade they turn grey beside the real soil.
 
 Ten places in each lock, four directions from each, at 1.6 m and 2.6 m, 1280 x 720 with DLSS 5. Mean difference of a pixel in steps of 255, and the largest one of a field of 16 x 16 pixels:
 
 | | Mean | Largest field |
 | --- | --- | --- |
-| Two takes of the way, a few pictures apart | 1.85 | 56 |
-| Lock A, the way and the village | 1.92 | 25 |
-| Lock B, the way and York | LOCKB |
+| Lock A, two takes of the way, a few pictures apart | 1.85 | 56 |
+| Lock B, the same | 1.56 | 31 |
+| Lock A, the way and the village | 1.91 | 25 |
+| Lock B, the way and York | 1.13 | 35 |
 
 ## What carries him over the bridge
 
