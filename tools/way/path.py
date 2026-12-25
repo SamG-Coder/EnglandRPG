@@ -246,9 +246,11 @@ def puddles():
 # on the side of the plain.
 BANK = [(62., -330.), (101., -274.), (146., -198.), (188., -123.), (211., -78.), (222., -30.), (214., 30.), (222., 90.), (246., 180.)]
 BARROW = (290., -138.5, 8.6, 1.35)          # where, how far it reaches, how high
-POND = (352., -169.5, 7.6, .75)             # where, how far, how deep
-SPRING = (-52.9, -112.1, 5.2, .7)
-POOL = (-388., 141., 9., .55)               # on the moor
+# Where, how far, how deep. A dew pond is no deeper than a man's hip in truth;
+# these two are deep enough to swim (C).
+POND = (352., -169.5, 7.6, 1.95)
+SPRING = (-52.9, -112.1, 5.2, .95)
+POOL = (-388., 141., 9., 1.95)               # on the moor
 # Level places for the houses of the street: middle, width along the street,
 # depth, and the direction that the front looks.
 HOMES = [(-229.5, 58.5, 11., 7., (-.55, -.83)), (-240.5, 34.5, 10., 6.5, (.35, .94)), (-238., 80., 12., 6.5, (-.95, -.30)),

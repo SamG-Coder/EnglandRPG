@@ -9,7 +9,7 @@
 use super::*;
 use crate::{
     combat::{MOST, Make, Trained, Whereabouts},
-    parish::{Did, HIM, News, Skill},
+    parish::{Did, HIM, News, PEOPLE, Skill},
     sound::{Blow, Strike, Swish},
     viewer::neighbours,
 };
@@ -209,8 +209,9 @@ impl Fight {
         if begins {
             now.parish.man.drawn = false;
             now.say("You give up");
-        } else if now.parish.fight.news.iter().any(other) {
-            now.say("He gives up");
+        } else if let Some(it) = now.parish.fight.news.iter().find(|it| other(it)) {
+            let woman = PEOPLE.get(&it.by).is_some_and(|who| !who.is_man());
+            now.say(if woman { "She gives up" } else { "He gives up" });
         }
     }
 

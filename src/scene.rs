@@ -502,14 +502,21 @@ impl Scene {
         // Of those who only live there he can fight whoever has an anatomy.
         let armed = residents.len() == FIGHTERS;
         let files = residents.iter().chain(neighbours).enumerate();
-        let flesh = files.map(|(i, file)| armed && (i < FIGHTERS || spare::has_flesh(file)));
-        let flesh: Vec<bool> = flesh.collect();
-        let men = flesh.iter().filter(|it| **it).count();
+        let able = files.map(|(i, file)| {
+            let has = |is: fn(&Path) -> bool| armed && (i < FIGHTERS || is(file));
+            [has(spare::has_body), has(spare::has_flesh)]
+        });
+        let able: Vec<[bool; 2]> = able.collect();
+        // One of a crowd has a sword only if he was made to have one.
+        let swords: Vec<usize> = (outfits.iter().zip(&able).enumerate())
+            .filter(|(_, (it, [fights, flesh]))| *flesh || *fights && it.armed)
+            .map(|(i, _)| i)
+            .collect();
         // Only the living village lets him change his sword.
         let rack = armed
-            .then(|| arms::Rack::open(!objects.is_empty(), men, &mut capacity))
+            .then(|| arms::Rack::open(!objects.is_empty(), swords.len(), &mut capacity))
             .transpose()?;
-        let rooms = men.min(ROOMS);
+        let rooms = able.iter().filter(|it| it[0]).count().min(ROOMS);
         spare::reserve(&mut capacity, rooms);
         let (vertices, indices) = if matches!(input, mesh_merge::Input::Stream(_)) {
             (Vec::new(), Vec::new())
@@ -597,12 +604,17 @@ impl Scene {
             for annex in &mut added {
                 annex.clear(&mut site)?;
             }
-            // Other places have no pond.
+            crate::pond::Basin::check(&site.waters)?;
             if change && site.place == crate::parish::Place::Wharram {
                 let pond = crate::pond::Pond::read()?;
                 pond.dig(&mut scene, &mut site);
-                site.pond = Some(pond.into());
+                site.pond = Some(crate::pond::Waters::Mill(pond).into());
+            } else if change && !site.waters.is_empty() {
+                let waters = std::mem::take(&mut site.waters);
+                site.pond = Some(crate::pond::Waters::new(waters, &site.deep).into());
             }
+            let deep = std::mem::take(&mut site.deep);
+            site.barriers.extend(deep);
             site.place(&mut scene, &path)?;
             let leaves = if added.is_empty() { &[][..] } else { &LEAVES };
             for annex in added {
@@ -617,9 +629,7 @@ impl Scene {
             crate::load_mark("trees planted");
         }
         if let Some(rack) = rack {
-            let fights = flesh.iter().enumerate().filter(|(_, it)| **it);
-            let fights: Vec<usize> = fights.map(|(man, _)| man).collect();
-            rack.append(&mut scene, &fights)?;
+            rack.append(&mut scene, &swords)?;
         }
         shelf.append(&mut scene)?;
         if scene.site.as_ref().is_some_and(|site| site.pond.is_some()) {
@@ -627,9 +637,9 @@ impl Scene {
         }
         // The card keeps people in a form of their own, so nothing else may
         // come after the first of them.
-        for (k, (outfit, flesh)) in outfits.into_iter().zip(flesh).enumerate() {
+        for (k, (outfit, able)) in outfits.into_iter().zip(able).enumerate() {
             let manner = (k + 1).saturating_sub(residents.len());
-            outfit.append(&mut scene, manner as u32, flesh)?;
+            outfit.append(&mut scene, manner as u32, able)?;
             crate::load_mark(format_args!("man {k}"));
         }
         for (k, beast) in herd.into_iter().enumerate() {

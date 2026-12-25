@@ -158,7 +158,10 @@ impl Line {
         }
         let events = std::mem::take(&mut self.events);
         let ticks = events.iter().filter(|e| matches!(e, Event::Tick(_)));
-        self.out = Some(ticks.count());
+        // One of a crowd may have to be read first, and no picture waits for
+        // that.
+        let reads = events.iter().any(|e| matches!(e, Event::Enter(..)));
+        self.out = Some(ticks.count() + if reads { PATIENCE + 1 } else { 0 });
         let mail = std::mem::take(&mut self.spare);
         self.gone = self
             .orders

@@ -125,6 +125,8 @@ The [road to Wharram](people/horse.md#the-road-to-york) arrives before the bar, 
 
 Systems that know places in the village rest in York: trades, service, law, herbs, labour, wood, the watch and punishments. People with their days, his horse, fights, hours, weather, waiting, clothes, the torch, food, his pack and things on the ground work as they do at home, and the inn has a hearth, seats and beds for him (`ANYWHERE` in [living.rs](../../src/viewer/living.rs)).
 
+He can go at anybody in the streets, with his fists or his sword. The light people have an inside of their own for that ([townsfolk.py](../../tools/combat/townsfolk.py)). They put up their hands, give up, bleed, fall and die, but no wound opens on them.
+
 ## What closes the streets
 
 The whole floor is a grid of 0.125 m cells. Free are the polygons of the streets, less whatever stands in them. The cells that are left over are joined into boxes, which are the barriers of the site.

@@ -50,6 +50,12 @@ SHARES = {
     "veil": 0.08,
     "wimple": 0.08,
     "ends": 0.01,
+    "aketon": 0.09,
+    "mail": 0.26,
+    "aventail": 0.09,
+    "helmet": 0.09,
+    "mail-strap": 0.02,
+    "mail-buckle": 0.01,
 }
 # The mark of cloth that has a map of threads. The hairs of a fur have none.
 MAPPED = -3
@@ -153,7 +159,9 @@ def thin(v, t, faces, parted=False):
 COATS = ("cote", "aketon", "mail")
 # What hangs over the coat and has no sleeves, and what sits on his head.
 OVER = ("mantle", "apron", "ends")
-WORN = ("coif", "hat")
+WORN = ("coif", "hat", "helmet")
+# What lies over the ends of his hair and moves with his shoulders.
+HANGS = ("aventail",)
 # The linen on a woman's head goes with her head above and her shoulders below.
 LINEN = ("veil", "wimple")
 
@@ -381,7 +389,7 @@ def uncovered(folder, man, t):
     """The hair that nothing on the head hides, by the lists of the fitting."""
     gone = np.zeros(t.max() + 1, bool)
     for item in man["items"]:
-        if item["slot"] in (*WORN, *LINEN) and item.get("covers"):
+        if item["slot"] in (*WORN, *HANGS, *LINEN) and item.get("covers"):
             for a, b in np.fromfile(folder / (item["asset"] + ".cover"), "<u4").reshape(-1, 2):
                 gone[a:b] = True
     # Linen can hide the rest of a strand. A piece of it goes as a whole.
@@ -502,7 +510,7 @@ def write(out, form, flat, girdle, hair, eyes, high):
             if girdle and slot in COATS:
                 v = drawn(v, girdle[0])
             binding = "head" if slot in WORN else None
-            if slot in ("shirt", "hood", *OVER, *COATS):
+            if slot in ("shirt", "hood", *HANGS, *OVER, *COATS):
                 binding = "sewn"
             parts = [(less[0][0], binding, v, t)]
         name = f"{slot}-{form}"

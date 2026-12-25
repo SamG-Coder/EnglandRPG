@@ -336,7 +336,7 @@ fn a_hand_meets_the_slope_itself_and_not_the_block_around_it() {
 #[test]
 fn the_lens_slides_over_the_pond_and_never_dips_into_it() {
     let floor = Footing::basin();
-    let level = floor.water_level().unwrap();
+    let level = floor.water_level(Vec2::new(-54., -300.)).unwrap();
     let him = Vec3::new(-54., -300., level + 0.2);
     let low = him + Vec3::new(-2.5, 0., -0.9);
     assert_eq!(floor.over_water(low), low.with_z(level + LENS));

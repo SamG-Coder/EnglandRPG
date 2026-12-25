@@ -7,7 +7,7 @@ use super::{Footing, input::CameraKeys, player::Player};
 use crate::{
     footing::EYE,
     people::{Frame, Swims},
-    pond::Pond,
+    pond::Waters,
 };
 use glam::{Vec2, Vec3};
 use std::f32::consts::{PI, TAU};
@@ -329,7 +329,7 @@ impl Swimmer {
     /// Whoever cannot swim now does not go on where it gets too deep, and
     /// nobody where the rushes are too thick.
     pub fn stays_dry(&self, floor: &Footing, [from, to]: [Vec3; 2]) -> Vec3 {
-        let stops = |it: &Pond| it.stops(from.truncate(), to.truncate());
+        let stops = |it: &Waters| it.stops(from.truncate(), to.truncate());
         let to = floor.pond().map_or(to, |it| stops(it).extend(to.z));
         let [was, now] = [from, to].map(|p| floor.depth(p.truncate()));
         let deepest = self.means.deepest;
@@ -355,7 +355,7 @@ impl Swimmer {
         let bed = eye.z - EYE;
         let depth = floor.depth(eye.truncate());
         self.how.depth = depth;
-        self.how.level = floor.water_level().unwrap_or(bed);
+        self.how.level = floor.water_level(eye.truncate()).unwrap_or(bed);
         let gone = self.has_drowned();
         let load = self.means.weight;
         let floats = match self.floats {

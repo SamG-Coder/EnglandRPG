@@ -210,7 +210,11 @@ pub(crate) struct Actor {
     pub beast: Option<std::sync::Arc<crate::beasts::Build>>,
     pub pieces: Vec<Piece>,
     pub rotation: Quat,
-    /// A blade can open him. `Scene::rooms` has the place for what it bares.
+    /// A blow meets the inside of him (`combat::anatomy`), so he can fight.
+    pub fights: bool,
+    /// A blade can open him as well. `Scene::rooms` has the place for what it
+    /// bares. The light people of a crowd bleed, but nothing shows below their
+    /// skin.
     pub flesh: bool,
     /// His fitted items by name, and which of them he wears at the start.
     pub items: Vec<String>,

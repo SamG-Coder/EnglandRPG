@@ -285,6 +285,7 @@ mod tests {
             beast: None,
             pieces: vec![],
             rotation: Quat::IDENTITY,
+            fights: false,
             flesh: false,
             items: items.to_vec(),
             dress,

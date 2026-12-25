@@ -19,7 +19,7 @@ from mesh import write_item
 from rig.plant import Plant
 from rig.stance import Stance
 from rig.steps import schedule
-from wardrobe import braies, coverage, dress
+from wardrobe import braies, coverage, dress, loose
 
 from footing import contact
 
@@ -76,7 +76,7 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False, wear=(), age=A
     if who:
         items.append(cover.item(folder, liner, faces, pose))
     elif len(liner) == braies.TOP + 5:
-        items.append(braies.make(folder, liner, dynamic=walk))
+        items.append(braies.make(folder, liner, dynamic=walk, loose=loose.FITS["braies"]))
     resident = dict(version=1, origin=origin, yaw=yaw, items=items)
     if walk:
         if pose is None:

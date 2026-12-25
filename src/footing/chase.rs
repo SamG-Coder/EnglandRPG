@@ -12,7 +12,7 @@ use super::{CLEARANCE, EYE, Floor, Footing, Kind, Rect, Scene};
 use crate::{
     nvidia::layers::Layer,
     people::{Ground, Wall},
-    pond::Pond,
+    pond::Waters,
 };
 use glam::{IVec2, Mat4, Vec2, Vec3};
 use leaves::Leaves;
@@ -51,13 +51,13 @@ pub(super) struct Geometry {
 /// The pond, and the solids without the boxes that keep others out of it.
 /// Sectors without such a box are left out.
 pub(super) struct Water {
-    pond: Arc<Pond>,
+    pond: Arc<Waters>,
     blocks: Vec<Rect>,
     sectors: HashMap<IVec2, Vec<Rect>>,
 }
 
 impl Water {
-    fn new(pond: &Arc<Pond>, blocks: &[Rect], sectors: &HashMap<IVec2, Vec<Rect>>) -> Self {
+    fn new(pond: &Arc<Waters>, blocks: &[Rect], sectors: &HashMap<IVec2, Vec<Rect>>) -> Self {
         let keeps = |r: &Rect| pond.keeps_out([r.lo.x, r.lo.y, r.hi.x, r.hi.y]);
         let free = |all: &[Rect]| all.iter().copied().filter(|r| !keeps(r)).collect();
         let shores = sectors.iter().filter(|(_, all)| all.iter().any(keeps));
@@ -228,7 +228,7 @@ impl Geometry {
 impl Footing {
     /// The west of the pond with its bank, and the boxes in its shallows.
     pub(crate) fn basin() -> Self {
-        let pond = Arc::new(Pond::read().unwrap());
+        let pond = crate::pond::Pond::read().unwrap();
         let lo = Vec2::new(-66., -312.);
         let (pitch, cols, rows) = (0.125, 145, 129);
         let at = |i: usize| lo + pitch * Vec2::new((i % cols) as f32, (i / cols) as f32);
@@ -252,7 +252,11 @@ impl Footing {
         let blocks: Vec<_> = boxes.collect();
         Self {
             floor,
-            water: Some(Arc::new(Water::new(&pond, &blocks, &HashMap::new()))),
+            water: Some(Arc::new(Water::new(
+                &Arc::new(Waters::Mill(pond)),
+                &blocks,
+                &HashMap::new(),
+            ))),
             blocks,
             added: 0,
             moving: vec![],
@@ -321,8 +325,8 @@ impl Footing {
         water.pond.depth(p, self.floor.support(p))
     }
 
-    /// The pond, where there is one.
-    pub(crate) fn pond(&self) -> Option<&Pond> {
+    /// The pond or whatever other water there is.
+    pub(crate) fn pond(&self) -> Option<&Waters> {
         self.water.as_ref().map(|water| &*water.pond)
     }
 
@@ -331,15 +335,20 @@ impl Footing {
         self.pond().map_or(0., |it| it.reeds(p))
     }
 
-    /// The height of the water of the pond, where there is one.
-    pub(crate) fn water_level(&self) -> Option<f32> {
-        self.water.as_ref().map(|water| water.pond.level)
+    /// How high the water stands there, if there is any round about.
+    pub(crate) fn water_level(&self, p: Vec2) -> Option<f32> {
+        self.water.as_ref().and_then(|water| water.pond.level(p))
     }
 
     /// The lens slides along over the pond and never dips into it.
     pub fn over_water(&self, lens: Vec3) -> Vec3 {
-        let wet = |water: &&Arc<Water>| water.pond.shore(lens.truncate()) > 0.;
-        let level = self.water.as_ref().filter(wet).map(|it| it.pond.level);
+        let p = lens.truncate();
+        let wet = |water: &&Arc<Water>| water.pond.shore(p) > 0.;
+        let level = self
+            .water
+            .as_ref()
+            .filter(wet)
+            .and_then(|it| it.pond.level(p));
         level.map_or(lens, |level| lens.with_z(lens.z.max(level + LENS)))
     }
 

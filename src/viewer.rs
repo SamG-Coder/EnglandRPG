@@ -387,7 +387,7 @@ impl Live {
             let files = [o.resident.as_ref(), Some(opponent)].into_iter().flatten();
             let files = files.chain(&o.neighbours).zip(&scene.actors);
             let files: Vec<_> = files
-                .map(|(file, man)| man.flesh.then_some(file.as_path()))
+                .map(|(file, man)| man.fights.then_some(file.as_path()))
                 .collect();
             let duel = Box::new(crate::combat::Duel::new(
                 scene,

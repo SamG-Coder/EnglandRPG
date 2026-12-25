@@ -54,6 +54,12 @@ pub(super) struct Man {
     pub reach: Vec<(Vec3, f32)>,
 }
 
+/// Reads one of a crowd, by his number.
+type Later = Box<dyn Fn(usize) -> Option<Man> + Send>;
+/// So many cells at the most have the skin, the linen, the wool and the leather
+/// of one of them. A lady in the widest gown of York has two thirds of it.
+const CROWD: [usize; 4] = [420_000, 220_000, 560_000, 300_000];
+
 /// What lies on a man while he has no room, his skin first and his sword last.
 /// Nothing flows meanwhile.
 #[derive(Default)]
@@ -139,6 +145,7 @@ pub(super) struct Stage {
     rack: Vec<Arc<Sheet>>,
     /// Everybody who can bleed, and what lies on those who have no room.
     men: Vec<Option<Man>>,
+    later: Later,
     away: Vec<Away>,
     /// Whose blood is followed. In all that follows a man is his room.
     pub rooms: Rooms,
@@ -183,11 +190,12 @@ impl Stage {
             for (k, kind) in kinds.into_iter().enumerate() {
                 let own = men.iter().enumerate().filter(|(man, _)| can(*man));
                 let mut own = own.flat_map(|(_, man)| man).map(|man| &man.sheets[k]);
-                sheets.push((largest(&mut own).unwrap_or_default(), kind));
+                let most = if room == 0 { 0 } else { CROWD[k] };
+                sheets.push((largest(&mut own).unwrap_or_default(), kind, most));
             }
         }
         let longest = largest(&mut rack.iter()).unwrap_or_default();
-        sheets.extend([0; ROOMS].map(|_| (longest.clone(), Stuff::Steel)));
+        sheets.extend([0; ROOMS].map(|_| (longest.clone(), Stuff::Steel, 0)));
         let list = sheets.iter().map(|s| s.0.clone()).collect();
         let field = Field::new(sheets);
         let cells = field.liquid.len();
@@ -198,6 +206,7 @@ impl Stage {
             sheets: list,
             away: men.iter().map(|_| Away::default()).collect(),
             men,
+            later: Box::new(|_| None),
             rooms: [None; ROOMS],
             lost: Default::default(),
             runs: Runs::default(),
@@ -222,6 +231,12 @@ impl Stage {
             stage.enter(room, man);
         }
         stage
+    }
+
+    /// Those who are not there yet are read by this.
+    pub fn with(mut self, later: Later) -> Self {
+        self.later = later;
+        self
     }
 
     /// This man has the room from now on, or nobody. All that lies on the one
@@ -260,6 +275,15 @@ impl Stage {
         self.swings[room] = Swing::default();
         let away = man.map(|man| std::mem::take(&mut self.away[man]));
         let away = away.unwrap_or_default();
+        if let Some(who) = man.filter(|who| self.men[*who].is_none()) {
+            let fits = |it: &Man| {
+                it.sheets
+                    .iter()
+                    .zip(CROWD)
+                    .all(|(it, most)| it.len() <= most)
+            };
+            self.men[who] = (self.later)(who).filter(fits);
+        }
         let own = man.and_then(|man| self.men[man].as_ref());
         for (k, coat) in coats.into_iter().enumerate() {
             let sheet = match own {

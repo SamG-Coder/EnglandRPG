@@ -81,7 +81,7 @@ fn skin(walks: Vec<Arc<Walk>>) -> impl Fn(usize, Vec3) -> Weights {
 }
 
 fn read(paths: &[Option<PathBuf>], walks: &[Arc<Walk>], makes: &'static [Make]) -> Result<Stage> {
-    let man = |(path, walk): (&PathBuf, &Walk)| -> Result<Man> {
+    let man = |(path, walk): (&PathBuf, &Arc<Walk>)| -> Result<Man> {
         let sheets = load::resident(path)?;
         let joint = |p| weights(p, walk, Region::Body, None).dominant();
         let reach = load::reach(&sheets[0], joint);
@@ -90,18 +90,42 @@ fn read(paths: &[Option<PathBuf>], walks: &[Arc<Walk>], makes: &'static [Make]) 
             reach,
         })
     };
-    let mut men: Vec<_> = paths.iter().map(|_| None).collect();
-    rayon_core::scope(|scope| {
+    // The light people of a crowd are read when somebody comes at them.
+    let light = |path: &PathBuf| -> Result<bool> {
+        let text: serde_json::Value = serde_json::from_slice(&std::fs::read(path)?)?;
+        Ok(text["light"] == true)
+    };
+    let mut men: Vec<_> = paths.iter().map(|_| Ok(None)).collect();
+    let mut crowd = vec![];
+    rayon_core::scope(|scope| -> Result<()> {
         for ((slot, path), walk) in men.iter_mut().zip(paths).zip(walks) {
-            let Some(path) = path else { continue };
-            scope.spawn(move |_| *slot = Some(man((path, walk))));
+            let own = path
+                .as_ref()
+                .map(|path| Ok::<_, anyhow::Error>((path, light(path)?)));
+            crowd.push(None);
+            match own.transpose()? {
+                Some((path, true)) => {
+                    let (path, walk) = (path.clone(), walk.clone());
+                    *crowd.last_mut().unwrap() = Some((path, walk));
+                }
+                Some((path, false)) => {
+                    scope.spawn(move |_| *slot = man((path, walk)).map(Some));
+                }
+                None => {}
+            }
         }
-    });
-    let men = men.into_iter().map(Option::transpose);
-    let men = men.collect::<Result<_>>()?;
+        Ok(())
+    })?;
+    let men = men.into_iter().collect::<Result<Vec<Option<Man>>>>()?;
+    let later = move |who: usize| {
+        let (path, walk) = crowd.get(who)?.as_ref()?;
+        let read = man((path, walk));
+        read.inspect_err(|e| eprintln!("Nobody sees him bleed: {e:#}"))
+            .ok()
+    };
     let blade = |make: &Make| Ok(Arc::new(load::sword(make)?));
     let rack = makes.iter().map(blade).collect::<Result<_>>()?;
-    Ok(Stage::new(men, rack))
+    Ok(Stage::new(men, rack).with(Box::new(later)))
 }
 
 impl Effects {
@@ -308,4 +332,9 @@ impl Effects {
             "thread_ms":{"mean":work*each,"worst":worst},
             "waited_ms":{"mean":wait*each,"worst":longest}})
     }
+}
+
+#[cfg(test)]
+pub(super) fn cells(path: &Path) -> Result<[[usize; 2]; 4]> {
+    Ok(load::resident(path)?.map(|sheet| [sheet.len(), sheet.bricks()]))
 }

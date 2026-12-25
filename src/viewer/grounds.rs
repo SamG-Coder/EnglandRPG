@@ -43,7 +43,7 @@ impl Grounds {
         crate::load_mark("collision");
         let men = [&o.resident, &o.opponent].into_iter().flatten();
         let men: Vec<_> = (men.chain(&o.neighbours).zip(&scene.actors))
-            .map(|(file, man)| man.flesh.then_some(file.as_path()))
+            .map(|(file, man)| man.fights.then_some(file.as_path()))
             .collect();
         let (eye, forward) = (home.eye, home.forward);
         let duel = crate::combat::Duel::new(&scene, &men, &footing, eye, forward, o.combat)?;

@@ -77,9 +77,15 @@ pub struct Site {
     /// Where one can sit and lie here. The village has a list of its own.
     #[serde(default)]
     pub(crate) seats: Vec<crate::people::Seat>,
-    /// The water that he can wade into. Only the living village has any.
+    /// The shores of ponds and rivers, for the living game, and the boxes that
+    /// keep everybody else out of them.
+    #[serde(default)]
+    pub waters: Vec<crate::pond::Basin>,
+    #[serde(default)]
+    pub deep: Vec<[f32; 4]>,
+    /// The water that he can wade into, if anybody can.
     #[serde(skip)]
-    pub pond: Option<std::sync::Arc<crate::pond::Pond>>,
+    pub pond: Option<std::sync::Arc<crate::pond::Waters>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -573,6 +579,8 @@ mod tests {
             stands: [0.; 3],
             lamps: vec![],
             seats: vec![],
+            waters: vec![],
+            deep: vec![],
             pond: None,
         };
         assert!(s.validate().is_ok());

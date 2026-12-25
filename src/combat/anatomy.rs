@@ -13,7 +13,7 @@ use crate::people::{JOINTS, Region, Walk, weights};
 use anyhow::{Context, Result, ensure};
 use glam::{IVec3, Vec2, Vec3};
 use sha2::{Digest, Sha256};
-use std::{fs::File, io::Read, path::Path};
+use std::{fs::File, io::Read, path::Path, sync::Arc};
 
 const STEP: f32 = 0.008;
 const SIZE: [usize; 3] = [128, 80, 256];
@@ -85,18 +85,21 @@ impl Share<'_> {
     }
 }
 
+/// Many of a crowd share one body. What a blade does to one of them is his
+/// alone, and only then does he get cells of his own.
+#[derive(Clone)]
 pub(super) struct Anatomy {
     // Low byte = layer mask, high byte = dominant joint.
-    voxels: Box<[u16]>,
+    voxels: Arc<Vec<u16>>,
     bounds: Vec<Bounds>,
     opened: Vec<u32>,
     /// Cells of the parts that have come off, and what they were.
     gone: Vec<(u32, u16)>,
     /// The pieces of armour in or over each cell, if he owns any.
-    armour: Vec<Cover>,
+    armour: Arc<Vec<Cover>>,
     /// Every cell in which something that he owns lies when he wears it, with
     /// one bit for each of those items.
-    clothes: Vec<[u32; 2]>,
+    clothes: Arc<Vec<[u32; 2]>>,
     pub suit: Suit,
     /// Height of the hip joints.
     pub hip: f32,
@@ -185,9 +188,9 @@ impl Anatomy {
         let mut anatomy = Self::build(field(manifest, walk, "anatomy.hga", b"HGA1")?, walk)?;
         anatomy.suit = Suit::read(manifest)?;
         if anatomy.suit.any() {
-            anatomy.armour = field(manifest, walk, "armour.hga", b"HGW1")?;
+            anatomy.armour = field(manifest, walk, "armour.hga", b"HGW1")?.into();
         }
-        anatomy.clothes = clothes(manifest, walk, anatomy.suit.items.len())?;
+        anatomy.clothes = clothes(manifest, walk, anatomy.suit.items.len())?.into();
         anatomy.clothe();
         Ok(anatomy)
     }
@@ -204,17 +207,26 @@ impl Anatomy {
     /// stops no blade.
     fn clothe(&mut self) {
         let gone = std::mem::take(&mut self.gone);
+        let worn = |old: u16, items: u32| {
+            let on = items & self.suit.dress != 0;
+            old & !u16::from(CLOTH) | if on { u16::from(CLOTH) } else { 0 }
+        };
+        let is = |[i, items]: &[u32; 2]| {
+            let old = self.voxels[*i as usize];
+            old == worn(old, *items)
+        };
+        if gone.is_empty() && self.clothes.iter().all(is) {
+            return;
+        }
+        let voxels = Arc::make_mut(&mut self.voxels);
         for &(i, old) in &gone {
-            self.voxels[i as usize] = old;
+            voxels[i as usize] = old;
         }
-        for &[i, items] in &self.clothes {
-            let cell = &mut self.voxels[i as usize];
-            *cell &= !u16::from(CLOTH);
-            if items & self.suit.dress != 0 {
-                *cell |= u16::from(CLOTH);
-            }
+        for &[i, items] in self.clothes.iter() {
+            let cell = &mut voxels[i as usize];
+            *cell = worn(*cell, items);
         }
-        let lost = |(i, _)| (i, std::mem::take(&mut self.voxels[i as usize]));
+        let lost = |(i, _)| (i, std::mem::take(&mut voxels[i as usize]));
         self.gone = gone.into_iter().map(lost).collect();
     }
 
@@ -230,7 +242,7 @@ impl Anatomy {
             hi: Vec3::NEG_INFINITY,
             bone: [f32::MAX, f32::MIN],
         });
-        let mut voxels = vec![0; COUNT].into_boxed_slice();
+        let mut voxels = vec![0; COUNT];
         for (i, &(mut mask)) in bytes.iter().enumerate() {
             if mask == 0 {
                 continue;
@@ -251,12 +263,12 @@ impl Anatomy {
             voxels[i] = mask as u16 | ((j as u16) << 8);
         }
         Ok(Self {
-            voxels,
+            voxels: voxels.into(),
             bounds: bounds.into_iter().filter(|b| b.lo.is_finite()).collect(),
             opened: Vec::new(),
             gone: Vec::new(),
-            armour: Vec::new(),
-            clothes: Vec::new(),
+            armour: Default::default(),
+            clothes: Default::default(),
             suit: Suit::default(),
             hip: 0.876 + 0.696 * walk.stature,
         })
@@ -314,7 +326,7 @@ impl Anatomy {
     pub fn part(&mut self, cell: usize) {
         let layers = self.voxels[cell] as u8;
         if layers != 0 && layers & CUT == 0 {
-            self.voxels[cell] |= CUT as u16;
+            Arc::make_mut(&mut self.voxels)[cell] |= CUT as u16;
             self.opened.push(cell as u32);
         }
     }
@@ -325,6 +337,7 @@ impl Anatomy {
         let all = self.bounds.iter().map(|b| b.joint);
         let joints: Vec<usize> = all.filter(|&j| lost.moves(j)).collect();
         let [first, last] = self.around(&[&joints]);
+        let mut gone = vec![];
         for z in first.z..=last.z {
             for y in first.y..=last.y {
                 for x in first.x..=last.x {
@@ -333,21 +346,27 @@ impl Anatomy {
                     let middle = (p.as_vec3() + ORIGIN + 0.5) * STEP;
                     if old as u8 != 0 && lost.holds(middle, || usize::from(old >> 8)) {
                         let i = (p.z * LIMIT.y + p.y) * LIMIT.x + p.x;
-                        self.gone.push((i as u32, old));
-                        self.voxels[i as usize] = 0;
+                        gone.push((i as u32, old));
                     }
                 }
             }
         }
+        let voxels = Arc::make_mut(&mut self.voxels);
+        gone.iter().for_each(|&(i, _)| voxels[i as usize] = 0);
+        self.gone.append(&mut gone);
     }
 
     /// Whole again, with every part back in its place.
     pub fn heal(&mut self) {
+        if self.gone.is_empty() && self.opened.is_empty() {
+            return;
+        }
+        let voxels = Arc::make_mut(&mut self.voxels);
         for (i, old) in self.gone.drain(..) {
-            self.voxels[i as usize] = old;
+            voxels[i as usize] = old;
         }
         for i in self.opened.drain(..) {
-            self.voxels[i as usize] &= !(CUT as u16);
+            voxels[i as usize] &= !(CUT as u16);
         }
     }
 
@@ -546,7 +565,10 @@ pub(super) mod tests {
             }
         }
         let mut anatomy = Anatomy::build(bytes, walk).unwrap();
-        anatomy.armour = (0..COUNT).map(|i| over(centre(i))).collect();
+        anatomy.armour = (0..COUNT)
+            .map(|i| over(centre(i)))
+            .collect::<Vec<_>>()
+            .into();
         // Every piece is an item of its own here.
         anatomy.suit.items = (0..Cover::BITS).map(|i| 1 << i).collect();
         anatomy.suit.put_on(u32::MAX);
@@ -565,7 +587,8 @@ pub(super) mod tests {
         let all: Vec<usize> = (0..COUNT).filter(|&i| cloth(whole[i])).collect();
         man.clothes = (all.iter())
             .map(|&i| [i as u32, u32::from(shirt(i)) << 1 | u32::from(hose(i)) << 2])
-            .collect();
+            .collect::<Vec<_>>()
+            .into();
         man.put_on(0b111);
         assert!(man.voxels == whole);
         let check = |man: &Anatomy, worn: &dyn Fn(usize) -> bool| {

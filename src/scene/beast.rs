@@ -153,6 +153,7 @@ impl Beast {
             beast: Some(Arc::new(beasts::Build::pony(self.size)?)),
             pieces: vec![],
             rotation: Quat::IDENTITY,
+            fights: false,
             flesh: false,
             items: self.items.iter().map(|it| it.asset.clone()).collect(),
             dress: (self.items.iter().enumerate())

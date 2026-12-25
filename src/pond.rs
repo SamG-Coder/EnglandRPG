@@ -7,7 +7,11 @@ use crate::{motion::Kind, scene::Scene, site::Site};
 use anyhow::{Context, Result, ensure};
 use glam::{Vec2, Vec3, Vec4Swizzles};
 use serde::Deserialize;
-use std::f32::consts::TAU;
+use std::{collections::HashSet, f32::consts::TAU};
+
+mod basin;
+pub use basin::Basin;
+use basin::Chart;
 
 const FILE: &str = include_str!("../assets/life/pond.json");
 /// The boxes in the shallows are all as wide from south to north, in metres.
@@ -29,6 +33,95 @@ const CLUMPS: f32 = 0.56;
 const TALL: [f32; 2] = [1.5, 2.4];
 /// No water lies on ground that is higher than this below its level.
 const DRY: f32 = 0.004;
+/// Beside the shore of any other water a hollow may still be full of it, so
+/// many metres away. Where there is none round about, it is so far away.
+const SEEPS: f32 = 0.3;
+const FAR: f32 = -100.;
+
+/// All the water of a place into which he can go.
+#[derive(Clone, Debug)]
+pub enum Waters {
+    /// The mill pond of the village.
+    Mill(Pond),
+    /// What a scene brings with it, and the boxes that keep others out of it.
+    Basins(Vec<Chart>, HashSet<[i32; 4]>),
+}
+
+/// The box to the nearest centimetre.
+fn rounded(sides: [f32; 4]) -> [i32; 4] {
+    sides.map(|it| (100. * it).round() as i32)
+}
+
+impl Waters {
+    pub fn new(basins: Vec<Basin>, boxes: &[[f32; 4]]) -> Self {
+        let charts = basins.into_iter().map(Chart::from).collect();
+        Self::Basins(charts, boxes.iter().copied().map(rounded).collect())
+    }
+
+    /// The one in which this point lies, or the nearest one of those round
+    /// about, and how far away its shore is.
+    fn basin(all: &[Chart], p: Vec2) -> Option<(f32, &Chart)> {
+        all.iter()
+            .filter_map(|it| Some((it.shore(p)?, it)))
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
+    /// Metres from the shore to this point in the water, and less than nothing
+    /// outside of it.
+    pub fn shore(&self, p: Vec2) -> f32 {
+        match self {
+            Self::Mill(it) => it.shore(p),
+            Self::Basins(all, _) => Self::basin(all, p).map_or(FAR, |it| it.0),
+        }
+    }
+
+    /// How high the water stands there, if there is any round about.
+    pub fn level(&self, p: Vec2) -> Option<f32> {
+        match self {
+            Self::Mill(it) => Some(it.level),
+            Self::Basins(all, _) => Self::basin(all, p).map(|it| it.1.level(p)),
+        }
+    }
+
+    /// Metres of water over ground of this height.
+    pub fn depth(&self, p: Vec2, ground: f32) -> f32 {
+        match self {
+            Self::Mill(it) => it.depth(p, ground),
+            Self::Basins(all, _) => {
+                let deep = |(shore, it): (f32, &Chart)| match shore > -SEEPS {
+                    true => it.level(p) - ground,
+                    false => 0.,
+                };
+                let deep = Self::basin(all, p).map_or(0., deep);
+                if deep > DRY { deep } else { 0. }
+            }
+        }
+    }
+
+    /// How thick the rushes stand in the water there, up to one.
+    pub fn reeds(&self, p: Vec2) -> f32 {
+        match self {
+            Self::Mill(it) => it.reeds(p),
+            Self::Basins(..) => 0.,
+        }
+    }
+
+    /// Nobody goes on where they are thickest, only along them.
+    pub fn stops(&self, from: Vec2, to: Vec2) -> Vec2 {
+        match self {
+            Self::Mill(it) => it.stops(from, to),
+            Self::Basins(..) => to,
+        }
+    }
+
+    /// One of the boxes that keep everybody on the bank.
+    pub fn keeps_out(&self, sides: [f32; 4]) -> bool {
+        match self {
+            Self::Mill(it) => it.keeps_out(sides),
+            Self::Basins(_, boxes) => boxes.contains(&rounded(sides)),
+        }
+    }
+}
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]

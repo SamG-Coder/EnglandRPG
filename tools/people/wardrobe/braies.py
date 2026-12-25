@@ -64,8 +64,9 @@ def cut(liner):
     return pattern.sew()
 
 
-def _ease(pattern):
-    """Seed irregular gathers, then release under gravity and panel constraints."""
+def _ease(pattern, loose=1.0):
+    """Seed irregular gathers, then release under gravity and panel constraints.
+    How loose they sit: 1 hangs freely, 0 lies as close as the cloth can."""
     x, y, z = pattern.base.T
     angle = np.arctan2(x, z)
     top = np.zeros_like(y)
@@ -91,7 +92,9 @@ def _ease(pattern):
     cuff = lower_edge - 2.4
     drag = bias_creases(x, y - cuff + 712.0, z)
     pleats = (9.2 * gather + 6.6 * tuck) * (0.8 + 0.2 * face)
-    seed = 9.3 + 3.6 * face + pleats + 3.3 * drag
+    # Close linen has only the gathers of its waist, and those are shallow.
+    free = 0.10 + 0.90 * loose
+    seed = 9.3 * (0.22 + 0.78 * loose) + (3.6 * face + pleats + 3.3 * drag) * free
     amplitude = seed * (1 - bound) + bound * (5.6 + 3.1 * gather + 0.95 * tuck)
     amplitude *= 1 - 0.27 * outer
     # Keep the paired inner returns apart without pulling their shared seam open.
@@ -107,10 +110,10 @@ def _ease(pattern):
         direction = unit(2 * direction + accumulate(i, direction[j], len(y)))
     q = pattern.base + allowance[:, None] * direction
     lift = ramp(hem, 1.4, 0.0)
-    q[:, 1] -= lift * (7.2 + 23 * outer + 2.2 * np.sin(8 * angle))
-    q[:, 1] -= (1 - bound) * (4.4 + 1.6 * np.sin(6 * angle - below))
-    q[:, 1] += ramp(hem, 0.92, 0.0) * (cuff - y + 29 * outer) * 0.67 * ease
-    q[:, 2] += face * (1 - ramp(hem, 1.0, 3.9)) * (1 - outer) * 3.8 * ease
+    q[:, 1] -= lift * (7.2 + 23 * outer + 2.2 * np.sin(8 * angle)) * free
+    q[:, 1] -= (1 - bound) * (4.4 + 1.6 * np.sin(6 * angle - below)) * free
+    q[:, 1] += ramp(hem, 0.92, 0.0) * (cuff - y + 29 * outer * free) * 0.67 * ease
+    q[:, 2] += face * (1 - ramp(hem, 1.0, 3.9)) * (1 - outer) * 3.8 * ease * free
     q[:, 1] += (5.8 + 1.8 * np.sin(6 * angle) + np.cos(13 * angle)) * bound
     q[:, 1] -= 4 * bound * np.exp(-((angle / 0.34) ** 2))
     # The narrow seam along the shared inner return must remain on its side.
@@ -128,12 +131,12 @@ def _ease(pattern):
         gap = ramp(hem[k], 1.0, 0.72) * ramp(abs(x[k]), 4.0, 1.0) * 0.45
         q[k, 0] += sign * gap
     mass = (1 - ramp(top, 0.86, 0.97)) * (1 - inner) * ease
-    slack = (0.095 + 0.086 * top) * ease
+    slack = (0.095 + 0.086 * top) * ease * loose
     return q, slack, mass, shell, top, hem
 
 
-def drape(pattern, steps=18):
-    q, slack, mass, shell, top, hem = _ease(pattern)
+def drape(pattern, steps=18, loose=1.0):
+    q, slack, mass, shell, top, hem = _ease(pattern, loose)
     points = settle(pattern, q, slack, mass, shell, steps)
     return points
 
@@ -323,23 +326,23 @@ def _fabric(piece, points, n):
         )
 
 
-def pieces(liner, subdivisions=3):
+def pieces(liner, subdivisions=3, loose=1.0):
     pattern = cut(liner)
-    points = drape(pattern)
+    points = drape(pattern, loose=loose)
     for piece in pattern.cloth:
         for draw, _ in _fabric(piece, points, subdivisions):
             yield draw
     yield from tie(pattern, points)
 
 
-def simulated(pattern, points, subdivisions):
+def simulated(pattern, points, subdivisions, loose=1.0):
     from .weave import Weave
 
-    _, _, mass, _, _, hem = _ease(pattern)
+    _, _, mass, _, _, hem = _ease(pattern, loose)
     # Keep the hip seam and the inner return registered. Give the outer
     # panel extra freedom toward the bottom edge of the garment.
     contact = np.sum((points - pattern.base) * pattern.normal, axis=1)
-    travel = mass * (7 + 18 * (1 - ramp(hem, 0.0, 3.5)))
+    travel = mass * (7 + 18 * (1 - ramp(hem, 0.0, 3.5))) * (0.35 + 0.65 * loose)
     clearance = np.minimum(travel, np.maximum(0.0, contact - 4.4) * 0.28)
     weave = Weave(pattern, points, travel, clearance, joins=(RISE,))
 
@@ -351,19 +354,19 @@ def simulated(pattern, points, subdivisions):
     return weave, layers()
 
 
-def make(folder, liner, name="short-linen", *, dynamic=False):
+def make(folder, liner, name="short-linen", *, dynamic=False, loose=1.0):
     from mesh import write_item
 
     from .textile import linen
 
     if dynamic:
         pattern = cut(liner)
-        weave, layers = simulated(pattern, drape(pattern), 3)
+        weave, layers = simulated(pattern, drape(pattern, loose=loose), 3, loose)
         item = write_item(folder, "braies", name, layers)
         weave.write(folder / (name + ".cloth"), item["vertices"])
         item["fabric"] = "linen"
     else:
-        item = write_item(folder, "braies", name, pieces(liner))
+        item = write_item(folder, "braies", name, pieces(liner, loose=loose))
     linen(folder / (name + ".maps"))
     item["surface"] = True
     return item

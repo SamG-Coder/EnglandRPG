@@ -147,7 +147,7 @@ fn the_pond_puts_out_his_torch_spoils_his_bread_and_teaches_him() {
     assert!(it.swim().ripples.is_some());
     // He is well out in it, and his head over it.
     assert!((-54. ..-51.).contains(&it.view.eye.x), "{}", it.view.eye);
-    let over = it.eyes - it.floor.water_level().unwrap();
+    let over = it.eyes - it.floor.water_level(it.view.eye.truncate()).unwrap();
     assert!((0.05..0.18).contains(&over), "{over}");
     it.turns(Vec3::NEG_X);
     it.goes(24.);

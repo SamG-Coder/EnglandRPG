@@ -27,6 +27,7 @@ import kit  # noqa: E402
 import land  # noqa: E402
 import lane  # noqa: E402
 import path  # noqa: E402
+import shores  # noqa: E402
 import stamford  # noqa: E402
 import street  # noqa: E402
 import water  # noqa: E402
@@ -197,6 +198,7 @@ class Way(city_build.City):
         self.planted(trees)
         site = dict(place='way', stands=np.round(self.stands, 3).tolist(), lower=lo.tolist(), pitch=PITCH, shape=[int(nx), int(ny)],
                     height_mm=np.rint(1000.*z).astype(int).ravel().tolist(), barriers=np.round(boxes, 3).tolist(),
+                    waters=shores.basins(self.land, lo, hi), deep=np.round(shores.drowned(self.land), 3).tolist(),
                     **stamford.living(self), plants=trees, patches={k: np.round(np.array(v, float), 4).tolist()
                                            for k, v in sorted(self.patches.items())})
         at, d = way.ROAD.at(62.)

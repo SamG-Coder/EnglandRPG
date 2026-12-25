@@ -116,7 +116,7 @@ pub(super) fn sounds(cover: Cover) -> Blow {
 }
 
 /// What somebody owns of all this.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Suit {
     /// The piece that each of his items is, in the order of his manifest.
     /// Clothes are none.

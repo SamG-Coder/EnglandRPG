@@ -195,6 +195,19 @@ These pieces dress the men of York. They go with `hose` and `boots`, or without 
 
 `hood-up` with any hood leaves it on his head. That is for light forms alone. There the cloth follows the joints, and in the full model the hood would stay behind when he turns his head.
 
+### Closer hose and braies for a finished man
+
+```powershell
+python tools/people/refit.py out/people/first-belted out/people/first-close --loose hose=0.1 braies=0.1
+```
+
+`wardrobe/loose.py` says how loose each garment sits: 0 is as close as its cloth
+can lie, 1 hangs as the first fittings did. `refit.py` cuts the braies and the
+hose of a finished man anew by that and links the rest of him, which takes about
+six seconds. Close hose go up over the seat and are tied to the girdle in front
+and behind. The braies are cut over the lining in his body file, so nothing else
+is needed. Light people made from him want `light.py` again.
+
 ### New shirts for a finished man
 
 ```powershell

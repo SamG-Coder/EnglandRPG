@@ -46,6 +46,10 @@ Whether a Yorkshire countryman could swim, how he would have done it, and what w
 - **R** To the south, where the stream comes in and leaves its mud, the bed comes up to less than a metre and club-rush closes the pond. Common club-rush grows up to three metres tall (15) at the edges of still and slow water, mostly where that is 0.3 to 1.5 metres deep (16). We do not know that it grew in this pond.
 - **Hold** The true depth of the pond in 1368.
 
+## The waters on the way to York
+
+- **C** The pond on the wold and the one on the moor go down to about 1.95 metres, so that he can swim in them. The river is as deep in its middle.
+
 ## Sources
 
 1. S. Gunn and T. Gromelski, project on everyday life and fatal hazard in sixteenth-century England, University of Oxford. Read as summaries of their results.

@@ -12,6 +12,8 @@ The tested bake used uncompressed Full pages. For compressed pages the optional 
 
 4. Run `python tools/combat/flesh.py BAKED_FOLDER RESIDENT_JSON...` on the same pages for opened wounds. It writes `flesh.hgf` beside each manifest, about 170 MB and four minutes per man. The game reads the few bricks around a wound, only after somebody is cut. Without the file a hit still marks the surface.
 
+The light people of a crowd (`tools/people/light.py`) have no inside of their own. `python tools/combat/townsfolk.py BAKED_FOLDER RESIDENT_JSON...` gives each of them that of the same Full pages, moved to his height and the way his arms hang, with the same three files beside his manifest, in about a second and a half per body. Then a blow meets him and he can fight, bleed, fall and die. Nothing opens below his skin. Run it again whenever his manifest changes. With `"armed": true` in his `resident.json` he can hold a sword.
+
 ## Play
 
 ~~~powershell

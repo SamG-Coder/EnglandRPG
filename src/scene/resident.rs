@@ -57,6 +57,9 @@ struct Manifest {
     /// his joints, and he neither blinks nor chews.
     #[serde(default)]
     light: bool,
+    /// He is one of them and can have a sword in his hand all the same.
+    #[serde(default)]
+    armed: bool,
     items: Vec<Item>,
 }
 
@@ -216,6 +219,7 @@ pub(super) struct Outfit {
     hidden: Vec<u32>,
     change: bool,
     pub light: bool,
+    pub armed: bool,
     pub vertices: usize,
     maps: Vec<(PathBuf, usize)>,
 }
@@ -368,14 +372,20 @@ impl Outfit {
             items,
             change,
             light: m.light,
+            armed: m.armed,
             vertices,
             maps,
         })
     }
 
-    /// The `manner` sets him apart from others who are just as tall. With
-    /// `flesh` a blade can open him.
-    pub(super) fn append(self, scene: &mut Scene, manner: u32, flesh: bool) -> Result<()> {
+    /// The `manner` sets him apart from others who are just as tall. He may be
+    /// able to fight, and a blade to open him.
+    pub(super) fn append(
+        self,
+        scene: &mut Scene,
+        manner: u32,
+        [fights, flesh]: [bool; 2],
+    ) -> Result<()> {
         let placement = Mat4::from_rotation_translation(self.rotation, self.origin);
         let items = self.items.iter().enumerate();
         let two = self.items.iter().any(|a| a.item.far);
@@ -390,6 +400,7 @@ impl Outfit {
                 beast: None,
                 pieces: vec![],
                 rotation: self.rotation,
+                fights,
                 flesh,
                 items: items.clone().map(|(_, a)| a.item.asset.clone()).collect(),
                 dress: which(&|item| item.worn && item.far == two),

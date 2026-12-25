@@ -27,6 +27,7 @@ from . import (
     last,
     links,
     mail,
+    loose,
     mantle,
     purse,
     robe,
@@ -217,11 +218,11 @@ def fit(folder, items, skin, delta, wear, inset=(0.0, 0.0)):
     grey = "grey-hose" in wear
     for side, sign in SIDES.items():
         if grey or "hose" in wear or f"hose-{side}" in wear:
-            items.append(hose.make(folder, skin, linen, sign, delta, grey=grey))
+            items.append(hose.make(folder, skin, linen, sign, delta, grey=grey, loose=loose.FITS["hose"]))
             leg[side] = items[-1]
         elif "parted-hose" in wear:
             dye = hose.SCARLET if side == "right" else hose.AZURE
-            items.append(hose.make(folder, skin, linen, sign, delta, dye, fine=True))
+            items.append(hose.make(folder, skin, linen, sign, delta, dye, fine=True, loose=loose.FITS["hose"]))
             leg[side] = items[-1]
     footwear = None
     if {"boots", "waxed-boots", "pointed-shoes"}.intersection(wear):

@@ -229,16 +229,15 @@ impl Swim {
 
     /// The surface answers whatever of him moves near it.
     fn stirs(&mut self, now: &Now, swimmer: &Swimmer, frame: &Frame) {
-        let Some(level) = now.floor.water_level() else {
-            return;
-        };
+        let how = *swimmer.how();
+        self.wet = how.depth > 0.12;
         let (Some(man), Some(pond)) = (&self.man, now.floor.pond()) else {
             return;
         };
+        // Far below him if there is no water round about.
+        let level = pond.level(now.view.eye.truncate()).unwrap_or(f32::MIN);
         let parts = man.parts(frame);
-        let how = *swimmer.how();
         let near = now.view.eye.z - level < 3. && pond.shore(now.view.eye.truncate()) > -4.;
-        self.wet = how.depth > 0.12;
         let last = std::mem::replace(&mut self.parts, parts);
         let still = now.dt <= 0. || last.len() != self.parts.len() || !near;
         if !still {
@@ -299,7 +298,7 @@ impl Swim {
         let met = self
             .drops
             .advance(now.dt, |p| match pond.shore(p.truncate()) > 0. {
-                true => level,
+                true => pond.level(p.truncate()).unwrap_or(level),
                 false => now.floor.ground_height(p.truncate()),
             });
         met.iter().for_each(|at| self.waves.drop(*at));

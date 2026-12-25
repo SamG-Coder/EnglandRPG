@@ -494,8 +494,9 @@ def fallen(land, stretch=(0., 1e9), widest=15.):
 
 
 def stops(land, plants, stretch=(0., 1e9), closed=(), limit=16000):
-    """What stops him: thickets, hedges, pales, deep water, slopes that are too
-    steep, and stems. Upright boxes. The road itself ends where closed says so."""
+    """What stops him: thickets, hedges, pales, slopes that are too steep, and
+    stems. Upright boxes. The road itself ends where closed says so, and
+    shores.py keeps others out of deep water."""
     boxes = []
     room = Room(land)
     whole = stretch[1] > 1e8
@@ -516,11 +517,6 @@ def stops(land, plants, stretch=(0., 1e9), closed=(), limit=16000):
         # At the village's end the hedges begin a little later.
         deep = np.where(narrow, 2.5, np.where(kind == HEDGE, 1.6, 5.))
         shut = (inside < 0.) & (inside > -deep) & (run > 7.)
-        some = np.where(river < 19.)[0]
-        look = land.form(x[some], y[some])
-        drowned = land.water(look['run'])-look['z'] > .5
-        deck = (abs(run[some]-BRIDGE) < 17.) & (a[some] < 1.85)
-        shut[some] |= drowned & ~deck
         near = abs(run-BRIDGE) < 17.
         shut |= near & (a > 1.8) & (a < 5.) & (river < 18.)
         some = np.where(~shut & (inside > 0.) & (a < 30.))[0]

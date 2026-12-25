@@ -4,7 +4,7 @@
 //! Tessendorf, Interactive water surfaces, 2004). Whatever moves near the
 //! surface takes water away where it goes and leaves it where it was. What beats
 //! air into the water leaves foam, which is gone after some seconds.
-use crate::{pond::Pond, renderer::Ripples};
+use crate::{pond::Waters, renderer::Ripples};
 use glam::Vec2;
 use std::{f32::consts::TAU, sync::Arc};
 
@@ -89,8 +89,11 @@ impl Default for Waves {
 impl Waves {
     /// The time of one picture passes. `parts` are those of him that may be in
     /// the water.
-    pub fn advance(&mut self, pond: &Pond, parts: Vec<Part>, dt: f32) {
-        let wet = |all: &[Part]| all.iter().any(|(at, r)| at.z - r < pond.level);
+    pub fn advance(&mut self, pond: &Waters, parts: Vec<Part>, dt: f32) {
+        let his = parts.first().or(self.parts.first());
+        let level = his.and_then(|(at, _)| pond.level(at.truncate()));
+        let level = level.unwrap_or(f32::MIN);
+        let wet = |all: &[Part]| all.iter().any(|(at, r)| at.z - r < level);
         let [was, is] = [&self.parts, &parts].map(|all| wet(all));
         if is {
             self.awake = LASTS;
@@ -127,8 +130,8 @@ impl Waves {
                 let old: Vec<_> = (self.parts.iter().zip(&parts))
                     .map(|(a, b)| (a.0.lerp(b.0, last(i)), b.1))
                     .collect();
-                old.iter().for_each(|it| self.stir(pond.level, it, -1.));
-                next.iter().for_each(|it| self.stir(pond.level, it, 1.));
+                old.iter().for_each(|it| self.stir(level, it, -1.));
+                next.iter().for_each(|it| self.stir(level, it, 1.));
             }
             self.step();
             self.left -= STEP;
@@ -159,7 +162,7 @@ impl Waves {
     }
 
     /// The net goes with him.
-    fn follow(&mut self, pond: &Pond, middle: Vec2) {
+    fn follow(&mut self, pond: &Waters, middle: Vec2) {
         let cell = (middle / CELL).floor().as_ivec2() - N as i32 / 2;
         let goal = [cell.x, cell.y].map(|it| it.div_euclid(BLOCK) * BLOCK);
         let fresh = self.now.is_empty();
@@ -307,15 +310,19 @@ impl Waves {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pond::Pond;
     use glam::Vec3;
 
-    fn pond() -> Pond {
-        Pond::read().unwrap()
+    /// How high it stands, wherever one asks.
+    const SOMEWHERE: Vec2 = Vec2::ZERO;
+
+    fn pond() -> Waters {
+        Waters::Mill(Pond::read().unwrap())
     }
 
     /// In the middle of the water, at its surface.
-    fn there(pond: &Pond) -> Vec3 {
-        Vec2::new(-54., -300.).extend(pond.level)
+    fn there(pond: &Waters) -> Vec3 {
+        Vec2::new(-54., -300.).extend(pond.level(SOMEWHERE).unwrap())
     }
 
     impl Waves {
@@ -425,7 +432,7 @@ mod tests {
         let mut it = Waves::default();
         for i in 0..90 {
             let x = -58. - 0.05 * i as f32;
-            let at = Vec3::new(x, -300., pond.level - 0.1);
+            let at = Vec3::new(x, -300., pond.level(SOMEWHERE).unwrap() - 0.1);
             it.advance(&pond, vec![(at, 0.15)], STEP);
         }
         for i in 0..N * N {
@@ -436,7 +443,7 @@ mod tests {
         }
         assert!(it.show().is_some());
         for _ in 0..(LASTS / STEP) as usize + 2 {
-            let at = Vec3::new(-66., -300., pond.level + 2.);
+            let at = Vec3::new(-66., -300., pond.level(SOMEWHERE).unwrap() + 2.);
             it.advance(&pond, vec![(at, 0.15)], STEP);
         }
         assert!(it.show().is_none());
@@ -449,7 +456,7 @@ mod tests {
             let mut it = Waves::default();
             for i in 0..=2 * hz {
                 let x = -56. + 0.6 * i as f32 / hz as f32;
-                let at = Vec3::new(x, -300., pond.level - 0.05);
+                let at = Vec3::new(x, -300., pond.level(SOMEWHERE).unwrap() - 0.05);
                 it.advance(&pond, vec![(at, 0.1)], 1. / hz as f32);
             }
             [0.3, 0.8, 1.4].map(|back| it.at(Vec2::new(-54.8 - back, -299.9)))

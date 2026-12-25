@@ -354,7 +354,7 @@ fn nothing_hurts_and_no_foot_drags_along_the_bed() {
         let now = man.parts(&frame);
         if let (true, Some(last)) = (afloat > 0. && afloat < 1., &last) {
             changes += 1;
-            let level = it.floor.water_level().unwrap();
+            let level = it.floor.water_level(it.control.eye.truncate()).unwrap();
             for i in [9, 16] {
                 let over = now[i].0.z - (level - it.floor.depth(now[i].0.truncate()));
                 low = low.min(over);

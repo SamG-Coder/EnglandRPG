@@ -612,6 +612,8 @@ impl Duel {
 
     /// The sword that one of the others owns. He draws it when he has to.
     pub(crate) fn arm(&mut self, man: usize, make: Option<&'static Make>) {
+        // Nothing can be drawn of a sword for which the scene has no parts.
+        let make = make.filter(|_| self.slots.get(man).is_none_or(|own| !own.is_empty()));
         if let Some(man) = self.man_mut(man) {
             let drawn = man.gird.as_ref().is_some_and(|gird| gird.drawn);
             man.wear(make, drawn);

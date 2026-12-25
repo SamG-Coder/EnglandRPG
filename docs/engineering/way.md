@@ -21,6 +21,7 @@ The first line needs a checkout of TreeGen and is needed once. The second writes
 | `relief.py`, `far.json` | heights from the survey, and rougher ones for the country beyond 4 km |
 | `land.py` | how high the ground lies after all that, what covers it, and the earth as sheets |
 | `water.py` | river with weir, stream, ponds, puddles and the ditch of lane B |
+| `shores.py` | where he can wade and swim: the shore and the level of each water, and the boxes that keep all others out of it |
 | `fence.py` | where his ground ends, dead hedges and the pale of the park |
 | `chalk.py` | the map of broken chalk, for the loose stones |
 | `rubble.py` | broken chalk, field stones, the stones and the froth of the brook, roots and heather, and where each of them lies |
@@ -109,6 +110,8 @@ Along the stretches in `land.SUNK` `Land.sloped` lays the banks back before that
 In the end `Land.eased` draws the ground within 1.75 m of the middle of the road together where it is steeper than 22 degrees, so that man and beast can go there everywhere. `test_road.py` walks the middle and the lines 0.75 m beside it, and looks across the road from 1.6 m on one side to 1.6 m on the other: nothing is steeper than 25 degrees on the finest cells of 12.5 cm. No barrier of `wood.stops` stands within 1.4 m of the middle either. Up to 8 m beside the road nothing is steeper than 52 degrees over half a metre, but for the river and the houses. The bridge has a deck of its own and is left out.
 
 `test_brook.py` checks the brook along its whole length: no water beside its bed that stands higher than what flows next to it, no bank steeper than about 45 degrees, no map drawn into stripes, no stone that hangs over the ground, no rim of the water in sight. Loose stones lie only where the ground is flatter than 25 degrees. `rubble.pebble` makes the stones of brook and field from a ball of even triangles, whose light goes on over all its corners. `rubble.sunk` lowers each piece until none of its stones hangs over a hollow.
+
+He can go into every water beside the road. `shores.basins` writes the shore of the two ponds, the spring, the stream and the river into the site (`waters`), each as a ring of corners with points that say how high the water stands there. [basin.rs](../../src/pond/basin.rs) makes a chart from each, in cells of 25 cm, that says how far it is to the shore, and [pond.rs](../../src/pond.rs) asks those charts what it asks the pond of the village: how deep it is, where waves end, whether his clothes get wet. The pond on the wold, the one on the moor and the river are deep enough to swim in, up to 1.95 m. `shores.drowned` covers what is deeper than half a metre with boxes (`deep`) that stop everybody but him. Beside the bridge the barriers of the road stay as they are.
 
 Still water goes the same way through the shaders as before, but its pictures are not the same to the last bit. Four pictures of the village's pond, 1600 x 900, by day, close up, at night and in rain: the old program twice gave no different pixel. Between the old and the new one 16 to 72 percent of the pixels differ, by 0.06 to 0.47 of 255 on average and by at most 1.0 over a patch, with no shift in colour or brightness.
 

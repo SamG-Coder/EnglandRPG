@@ -17,6 +17,7 @@ from .weave import Weave
 RINGS = 100
 COLUMNS = 96
 POINT = 51
+BEHIND = 92  # where a second point holds the seat
 DYE = [0.163, 0.101, 0.064]
 GREY = [0.089, 0.081, 0.070]
 #: The two legs of a nobleman: scarlet dyed with kermes, and a deep blue.
@@ -25,7 +26,7 @@ AZURE = [0.034, 0.080, 0.215]
 FINE = "fine-twill"  # one swatch for all fine wool on a man
 
 
-def leg_section(skin, linen, levels, theta, h):
+def leg_section(skin, linen, levels, theta, h, loose=1.0):
     centre = np.column_stack(
         (
             np.interp(levels, [80, 160, 320, 490, 650, 900], [86, 92, 94, 84, 96, 94]),
@@ -36,23 +37,26 @@ def leg_section(skin, linen, levels, theta, h):
     # cuff. Carry the ease down the thigh so there is no abrupt ridge.
     knee = 482.0 + 0.414 * h
     cuff = linen[:, 2].min()
-    gap = 5.3 + 3.15 * ramp(levels, cuff - 95.0, cuff - 18.0)
+    free = 0.2 + 0.8 * loose
+    gap = 2.6 + 2.7 * loose + 3.15 * free * ramp(levels, cuff - 95.0, cuff - 18.0)
     gap += 2.9 * np.exp(-(((levels - 167.0 - 0.13 * h) / 65.0) ** 2))
-    gap += 3.6 * np.exp(-(((levels - knee) / 58.0) ** 2))
+    gap += 3.6 * np.exp(-(((levels - knee) / 58.0) ** 2)) * (0.6 + 0.4 * loose)
     direction = np.column_stack((-np.sin(theta), np.cos(theta)))
     cloud = np.vstack([skin, linen])
     field = fit.ring_field(cloud, levels, centre, direction, gap)
     delta = field - centre[:, None]
     radius = np.linalg.norm(delta, axis=-1)
     # Spread a small amount of the extra circumference over the transition.
+    # Close cloth is stretched over the edge below it and falls in sooner.
     for _ in range(25):
-        wider = np.vstack([radius[1:], radius[-1:]]) - 1.95
+        wider = np.vstack([radius[1:], radius[-1:]]) - (1.95 + 1.2 * (1.0 - loose))
         radius = np.maximum(wider, radius)
-    radius = fit.soften(radius, 8)
+    # Never within the thigh itself, where it grows wider all at once.
+    radius = np.maximum(fit.soften(radius, 8), np.linalg.norm(delta, axis=-1) - 1.2)
     return centre[:, None] + radius[..., None] * direction
 
 
-def cut(skin, linen, sign, h, *, full=False, high=False):
+def cut(skin, linen, sign, h, *, full=False, high=False, loose=1.0):
     skin = skin[
         (skin[:, 0] * sign > 0)
         & (skin[:, 0] * sign < 191)
@@ -71,9 +75,11 @@ def cut(skin, linen, sign, h, *, full=False, high=False):
     if high:
         # A short coat leaves the thigh bare to the hip, so the hose go up there.
         top = 798.0 + 0.55 * h - 24.0 * ramp(np.sin(a), 0.32, 1.0) + 92.0 * np.exp(-5.7 * d)
+    # The back goes up over the seat, else its edge stands off below it.
+    top += (140.0 if not high else 78.0) * np.exp(-1.7 * (1.0 - np.cos(a - a[BEHIND])))
     z = base + t * (615.0 + 0.5 * h - base) + (top - 615.0 - 0.5 * h) * t**3
     levels = np.arange(z.min() - 4.0, z.max() + 8.0, 4.0)
-    rings = leg_section(skin, linen, levels, a, h)
+    rings = leg_section(skin, linen, levels, a, h, loose)
     xy = fit.interpolate(rings, levels, z)
     # Small folds follow the ankle and hollow behind the knee. The seam
     # is a low physical welt along the back, not an albedo stripe.
@@ -89,6 +95,7 @@ def cut(skin, linen, sign, h, *, full=False, high=False):
         0.83 * np.sin(bias) + 0.55 * np.sin(0.62 * bias + np.sin(2 * a))
     )
     fold += creases.hose(a, z, sign, h)
+    fold *= 0.45 + 0.55 * loose
     if full:
         # Spare lengths of bias-cut wool gather above the lacing and
         # below the kneecap. Keep the inner thigh clear of the other leg.
@@ -122,8 +129,11 @@ def cut(skin, linen, sign, h, *, full=False, high=False):
     return pattern.sew()
 
 
-def points_to_girdle(p, linen, sign, weave):
-    """Tied points from the head of each hose to the breech girdle."""
+def points_to_girdle(p, linen, sign, weave, face=1.0):
+    """Tied points from the head of each hose to the breech girdle, in front or
+    (`face` -1) behind."""
+    linen = linen * [1.0, face, 1.0]
+    p = p * [1.0, 1.0, face]
     edge = linen[(linen[:, 1] < -80) & (abs(linen[:, 0] - p[0]) < 6.0)]
     height = edge[:, 2].max() - 7.0
 
@@ -131,13 +141,17 @@ def points_to_girdle(p, linen, sign, weave):
         patch = linen[(abs(linen[:, 0] - x) < 10) & (abs(linen[:, 2] - z) < 7)]
         return -patch[:, 1].min()
 
+    def there(route):
+        return np.asarray(route, float) * [1.0, 1.0, face]
+
     tint = np.array([0.361, 0.265, 0.146])
     for j in [-1, 1]:
         x = p[0] + j * 4.1
         route = [p + [j * 4.0, -7.0, -0.6], p + [j * 4.5, -4.0, 2.5]]
         for z in np.linspace(p[1] + 3.0, height, 10):
             route.append([x + sign * (z - p[1]) * 0.029, z, front(x, z) + 5.8])
-        yield weave.lace(line(route, 1.35, tint), route, [0.36 * sign, 0.0, 1.0], 1.35)
+        route = there(route)
+        yield weave.lace(line(route, 1.35, tint), route, [0.36 * sign, 0.0, face], 1.35)
     phi = np.linspace(0, 2 * np.pi, 18)
     for z, y in [(p[1] - 6.0, p[2] + 1.0), (height, front(p[0], height) + 5.8)]:
         loop = np.column_stack(
@@ -147,24 +161,26 @@ def points_to_girdle(p, linen, sign, weave):
                 y + 0.78 * np.sin(2 * phi),
             )
         )
-        yield from weave.fixed([line(loop, 1.0, tint * 1.23, False)])
+        yield from weave.fixed([line(there(loop), 1.0, tint * 1.23, False)])
 
 
-def make(folder, skin, linen, sign, h, dye=DYE, *, grey=False, fine=False):
-    """`fine` hose are longer, of a better cloth, and brushed by a servant."""
-    pattern = cut(skin, linen, sign, h, full=grey, high=fine)
+def make(folder, skin, linen, sign, h, dye=DYE, *, grey=False, fine=False, loose=1.0):
+    """`fine` hose are longer, of a better cloth, and brushed by a servant. How
+    loose they sit: 1 as wool that has been worn for long, 0 like a second skin."""
+    pattern = cut(skin, linen, sign, h, full=grey, high=fine, loose=loose)
     piece = pattern.cloth[0]
     points = pattern.base
     height = points[:, 1]
     # Allow ease over the kneecap but keep the back seam close. The two
     # sides of the hollow approach one another as the shin swings back.
     joint = height - 485.0 - h * 0.414
-    travel = 3.6 + 1.7 * np.exp(-((joint / 61.0) ** 2))
+    travel = (3.6 + 1.7 * np.exp(-((joint / 61.0) ** 2))) * (0.6 + 0.4 * loose)
     rear = ramp(-points[:, 2], 9.0, 43.0) * ramp(abs(joint), 120.0, 48.0)
     travel *= 1.0 - 0.79 * rear
     travel *= ramp(abs(points[:, 0]), 2.8, 16.0)
     travel[piece.nodes[0]] = 0.0
-    travel[piece.nodes[-2:, POINT - 3 : POINT + 4]] = 0.0
+    for held in (POINT, BEHIND):
+        travel[piece.nodes[-2:, held - 3 : held + 4]] = 0.0
     clearance = np.minimum(travel * 0.27, 1.6)
     weave = Weave(pattern, points, travel, clearance, row_step=4, col_step=4)
 
@@ -173,6 +189,7 @@ def make(folder, skin, linen, sign, h, dye=DYE, *, grey=False, fine=False):
             0, closed_panel(piece, points, 3, GREY if grey else dye), 3
         )
         yield from points_to_girdle(points[piece.nodes[-1, POINT]], linen, sign, weave)
+        yield from points_to_girdle(points[piece.nodes[-1, BEHIND]], linen, sign, weave, -1.0)
 
     slot = "hose-left" if sign > 0 else "hose-right"
     name = ("grey-wool-" if grey else "fine-" if fine else "wool-") + slot

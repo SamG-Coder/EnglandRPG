@@ -81,6 +81,8 @@ pub(super) struct Coat {
     pub stuff: Stuff,
     /// Number of the first cell of this sheet in the shared arrays.
     pub base: u32,
+    /// So many cells belong to it, whatever sheet lies there.
+    most: usize,
     pages: Vec<u16>,
     lo: Vec3,
     hi: Vec3,
@@ -105,21 +107,24 @@ pub(super) struct Field {
 }
 
 impl Field {
-    pub fn new(sheets: Vec<(Arc<Sheet>, Stuff)>) -> Self {
+    /// Each surface, what it is of, and how many cells the largest has that
+    /// ever comes in its place.
+    pub fn new(sheets: Vec<(Arc<Sheet>, Stuff, usize)>) -> Self {
         assert!(sheets.len() < RECEIVERS);
         let mut base = 0;
         let coats = sheets
             .into_iter()
-            .map(|(sheet, stuff)| {
+            .map(|(sheet, stuff, most)| {
                 let coat = Coat {
                     base,
                     pages: vec![UNOPENED; sheet.bricks()],
                     lo: Vec3::INFINITY,
                     hi: Vec3::NEG_INFINITY,
                     stuff,
+                    most: most.max(sheet.len()),
                     sheet,
                 };
-                base += coat.sheet.len() as u32;
+                base += coat.most as u32;
                 coat
             })
             .collect();
@@ -220,6 +225,7 @@ impl Field {
             self.atlas.close(page);
         }
         let coat = &mut self.coats[coat];
+        assert!(sheet.len() <= coat.most, "no room for so large a surface");
         coat.pages = vec![UNOPENED; sheet.bricks()];
         coat.sheet = sheet;
     }

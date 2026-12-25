@@ -250,3 +250,36 @@ fn let_go((duel, floor): &mut (Duel, Footing), degrees: f32, grip: u8) -> [bool;
     let clear = hit.is_none() && duel.fighters[0].response.wounds == 0;
     [true, hit.is_some(), cut, clear]
 }
+
+/// What it costs that everybody in a town can be struck.
+///
+/// `ENGLANDRPG_BODIES` holds manifests of light people, one in each line.
+#[test]
+#[ignore = "needs the people of a town"]
+fn a_crowd_of_bodies() {
+    let list = env::var("ENGLANDRPG_BODIES").unwrap();
+    let list = std::fs::read_to_string(list).unwrap();
+    let start = std::time::Instant::now();
+    let mut cells = [0; 4];
+    let mut largest = [0; 4];
+    for line in list.lines() {
+        let path = PathBuf::from(line);
+        let v: serde_json::Value = serde_json::from_reader(File::open(&path).unwrap()).unwrap();
+        let walk: Walk = serde_json::from_value(v["motion"].clone()).unwrap();
+        let before = start.elapsed();
+        let man = Fighter::load(Arc::new(walk), &path).unwrap();
+        let after = start.elapsed();
+        let sheets = blood::cells(&path).unwrap();
+        println!(
+            "{line}: {:?} {:?} {sheets:?} {}",
+            after - before,
+            start.elapsed() - after,
+            man.anatomy.bounds().len()
+        );
+        for i in 0..4 {
+            cells[i] += sheets[i][0];
+            largest[i] = largest[i].max(sheets[i][0]);
+        }
+    }
+    println!("{cells:?} {largest:?}");
+}

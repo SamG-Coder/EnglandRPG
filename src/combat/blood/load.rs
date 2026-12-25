@@ -73,6 +73,10 @@ pub(super) fn resident(manifest: &Path) -> Result<[Sheet; 4]> {
     let mut meshes: [Vec<Mesh>; 4] = Default::default();
     let number = |v: &serde_json::Value| v.as_u64().context("resident counts").map(|n| n as usize);
     for item in m["items"].as_array().context("resident items")? {
+        // Nobody sees a drop on somebody who is that far away.
+        if item["far"] == true {
+            continue;
+        }
         let name = item["asset"].as_str().context("resident asset")?;
         let path = manifest.with_file_name(format!("{name}.bin"));
         let vertices = number(&item["vertices"])?;

@@ -57,7 +57,7 @@ use anatomy::Anatomy;
 use anyhow::{Context, Result, ensure};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use response::{Response, State};
-use std::{path::Path, sync::Arc};
+use std::{collections::BTreeMap, path::Path, sync::Arc};
 use stroke::{Reached, Sample, Stroke};
 
 pub(crate) const DROPS: usize = 40;
@@ -237,6 +237,7 @@ impl Fighter {
         (self.reached.angle, self.reached.rate) = (angle, rate);
     }
 
+    #[cfg(test)]
     fn load(walk: Arc<Walk>, path: &Path) -> Result<Self> {
         let anatomy = Anatomy::load(path, &walk)?;
         Ok(Self::new(walk, anatomy))
@@ -682,24 +683,41 @@ impl Duel {
                 _ => {}
             }
         }
+        // Most of a crowd never have a sword.
         let count = slots[0].len();
         let all = |(his, path): (&Vec<usize>, &Option<&Path>)| {
-            his.len() == if path.is_some() { count } else { 0 }
+            his.is_empty() || his.len() == count && path.is_some()
         };
         ensure!(
-            count.is_multiple_of(2) && slots.iter().zip(paths).all(all) && !drops.contains(&0),
+            count > 0
+                && count.is_multiple_of(2)
+                && slots.iter().zip(paths).all(all)
+                && !drops.contains(&0),
             "incomplete sword rig"
         );
         let makes = &Make::all()[..count / 2];
         let walks: Vec<_> = scene.men().iter().map(|a| a.walk.clone()).collect();
-        let mut men: Vec<_> = paths.iter().map(|_| Ok(None)).collect();
+        // Several of a crowd share a body, which is read once.
+        let mut bodies = BTreeMap::new();
+        for (path, walk) in paths.iter().zip(&walks) {
+            if let Some(path) = path {
+                bodies
+                    .entry(*path)
+                    .or_insert_with(|| (walk.clone(), Ok(None)));
+            }
+        }
         rayon_core::scope(|scope| {
-            for ((slot, path), walk) in men.iter_mut().zip(paths).zip(&walks) {
-                let Some(path) = *path else { continue };
-                scope.spawn(move |_| *slot = Fighter::load(walk.clone(), path).map(Some));
+            for (path, (walk, slot)) in &mut bodies {
+                scope.spawn(move |_| *slot = Anatomy::load(path, walk).map(Some));
             }
         });
-        let mut bench = men.into_iter().collect::<Result<Vec<Option<Fighter>>>>()?;
+        let bodies = bodies.into_iter().map(|(path, (_, it))| Ok((path, it?)));
+        let bodies = bodies.collect::<Result<BTreeMap<&Path, Option<Anatomy>>>>()?;
+        let man = |(path, walk): (&Option<&Path>, &Arc<Walk>)| {
+            let anatomy = bodies.get((*path)?)?.clone()?;
+            Some(Fighter::new(walk.clone(), anatomy))
+        };
+        let mut bench: Vec<Option<Fighter>> = paths.iter().zip(&walks).map(man).collect();
         for (man, actor) in bench.iter_mut().zip(&scene.actors) {
             if let Some(man) = man {
                 man.straps = hang::straps(scene, actor);

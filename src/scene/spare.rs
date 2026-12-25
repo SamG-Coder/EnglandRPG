@@ -26,9 +26,14 @@ const FACES: usize = {
     sum
 };
 
-/// The two files that a man needs before a blade can open him.
+/// The file that somebody needs before a blow can meet him.
+pub(crate) fn has_body(manifest: &Path) -> bool {
+    manifest.with_file_name("anatomy.hga").is_file()
+}
+
+/// The two that he needs before a blade can open him.
 pub(crate) fn has_flesh(manifest: &Path) -> bool {
-    ["anatomy.hga", "flesh.hgf"].map(|name| manifest.with_file_name(name).is_file()) == [true; 2]
+    has_body(manifest) && manifest.with_file_name("flesh.hgf").is_file()
 }
 
 pub(super) fn reserve(capacity: &mut Capacity, rooms: usize) {
