@@ -23,7 +23,12 @@ pub(super) struct Lost {
 
 impl Lost {
     /// It has failed, again if there was something before.
-    pub fn after(before: Option<Self>, had: Presentation, left: Presentation, now: Instant) -> Self {
+    pub fn after(
+        before: Option<Self>,
+        had: Presentation,
+        left: Presentation,
+        now: Instant,
+    ) -> Self {
         let waits = before.map_or(SOON, |it| (2 * it.waits).min(LATE));
         Self {
             had,
@@ -37,6 +42,11 @@ impl Lost {
     /// nobody has to think of it any more.
     pub fn is_over(&self, active: Presentation, now: Instant) -> bool {
         (active != self.left && active != self.had) || (active == self.had && now >= self.then)
+    }
+
+    /// He still has to do without some of it.
+    pub fn is_lost(&self, active: Presentation) -> bool {
+        active == self.left && self.left != self.had
     }
 
     /// What it is to do again now, if it is time and the card has room.

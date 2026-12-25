@@ -45,6 +45,13 @@ pub(super) struct Rise {
     takes: Option<(Rigid, f32)>,
 }
 
+impl Rise {
+    pub fn shift(&mut self, by: Vec3) {
+        let takes = self.takes.iter_mut();
+        takes.for_each(|(place, _)| place.offset += by);
+    }
+}
+
 /// The sword on top of the ground. Its handle stays where it is as far as
 /// possible, and a blade that would go into the ground lies down on it.
 fn above(make: &Make, mut place: Rigid, ground: &impl Ground) -> Rigid {

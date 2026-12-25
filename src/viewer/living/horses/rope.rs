@@ -106,6 +106,11 @@ impl Rope {
         }
     }
 
+    pub fn shift(&mut self, by: Vec3) {
+        let all = self.now.iter_mut().chain(&mut self.was);
+        all.chain(&mut self.ends).for_each(|p| *p += by);
+    }
+
     /// How many of its points are to be seen. The rest is in his hand.
     fn seen(&self) -> usize {
         (((self.held + TAIL) / PIECE).ceil() as usize + 1).min(POINTS)

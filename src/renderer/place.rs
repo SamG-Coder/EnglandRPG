@@ -159,9 +159,8 @@ impl Place {
                 site.smokes.iter().copied().map(Vec4::from).collect()
             }),
             clay: (s.site.as_ref()).map_or(Vec4::ZERO, |site| site.clay.into()),
-            stands: (s.site.as_ref()).map_or(Vec4::ZERO, |site| {
-                glam::Vec3::from(site.stands).extend(0.)
-            }),
+            stands: (s.site.as_ref())
+                .map_or(Vec4::ZERO, |site| glam::Vec3::from(site.stands).extend(0.)),
             fires: s.hearths().iter().copied().map(Vec4::from).collect(),
             fire_places,
             fire_field,
@@ -182,11 +181,79 @@ impl Place {
     }
 }
 
+/// He goes from one place into the next between two pictures.
+pub struct Over {
+    /// What has to be added to a place there for the same place here.
+    pub by: glam::Vec3,
+    /// Whoever goes on here: his numbers there and here.
+    pub who: Vec<[usize; 2]>,
+}
+
+impl Place {
+    /// How it looks now.
+    pub fn pose(&self) -> &Pose {
+        &self.pose
+    }
+
+    /// Everybody is in this pose from now on, and his clothes hang still. Then
+    /// little is left to do in the first picture that shows them.
+    pub fn poses(&mut self, q: &mut Queue, pose: Pose) -> Result<()> {
+        // The past of a pose is a place of its own.
+        for _ in 0..2 {
+            self.world.start_clothing(&pose)?;
+            q.begin()?;
+            self.world.update(q, &pose, pose.wind, false)?;
+            q.finish(None)?;
+        }
+        self.stand(&pose)?;
+        self.loaded.clone_from(&pose);
+        self.pose = pose;
+        Ok(())
+    }
+
+    /// Nothing has moved to get there.
+    fn stand(&mut self, pose: &Pose) -> Result<()> {
+        let dynamic = &mut self.objects[..pose.transforms.len()];
+        for (p, &mat) in dynamic.iter_mut().zip(&pose.transforms) {
+            (p.previous, p.current) = (mat, mat);
+        }
+        self.transforms.write_prefix(dynamic)
+    }
+}
+
 impl Renderer {
-    /// Show another place from now on. It gives back the one before, which the
-    /// card needs no more. The locks on the way will call it.
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub fn exchange(&mut self, place: Place) -> Result<Place> {
+    /// What the last picture has shown.
+    pub fn shown(&self) -> &Pose {
+        &self.place.loaded
+    }
+
+    /// He goes on in another place from the next picture on. `first` is the
+    /// last picture as it would have been there, so that the next one follows
+    /// it like any other one. The place before comes back.
+    pub fn goes_over(&mut self, place: &mut Place, mut first: Pose, over: &Over) -> Result<()> {
+        let mut eye = self.camera;
+        eye.eye += over.by;
+        self.exchange(place)?;
+        let before = place;
+        for who in &over.who {
+            let there = &mut before.world;
+            self.place.world.takes_over(there, *who, over.by)?;
+        }
+        let last = &before.loaded;
+        first.camera = last.camera;
+        first.camera.eye += over.by;
+        // The light and the weather are those of the same world.
+        (first.light, first.fill, first.hour) = (last.light, last.fill, last.hour);
+        (first.weather, first.wind) = (last.weather, last.wind);
+        (first.gain, first.fire_power) = (last.gain, last.fire_power);
+        self.place.poses(&mut self.q, first)?;
+        self.place.old_wind = f32::NAN;
+        self.camera = eye;
+        Ok(())
+    }
+
+    /// Show another place from now on. The one before comes back.
+    fn exchange(&mut self, place: &mut Place) -> Result<()> {
         ensure!(
             !self.q.pending(),
             "the card still works on the place before"
@@ -197,11 +264,9 @@ impl Renderer {
             place.form,
             self.place.form
         );
-        let before = std::mem::replace(&mut self.place, place);
-        self.camera = self.place.pose.camera;
+        std::mem::swap(&mut self.place, place);
         self.bind();
-        self.cut();
-        Ok(before)
+        Ok(())
     }
 
     pub(super) fn bind(&self) {
@@ -233,7 +298,7 @@ mod tests {
         let first = picture(&mut r)?;
         assert!(picture(&mut r)? == first, "it never looks the same twice");
         let (hatch, slices) = slice::hatch();
-        let place = std::thread::scope(|scope| -> Result<Place> {
+        let mut place = std::thread::scope(|scope| -> Result<Place> {
             // It goes with this closure, so that nobody waits for a failed one.
             let slices = slices;
             let (scene, g, settings) = (&scene, r.g.clone(), r.settings);
@@ -252,14 +317,14 @@ mod tests {
             assert!(sent > 2, "{sent} slices");
             work.join().unwrap()
         })?;
-        let old = r.exchange(place)?;
-        assert!(picture(&mut r)? == first);
-        let new = r.exchange(old)?;
-        assert!(picture(&mut r)? == first);
-        drop(new);
+        for _ in 0..2 {
+            r.exchange(&mut place)?;
+            assert!(picture(&mut r)? == first);
+        }
+        drop(place);
         r.place.form.glass ^= true;
-        let other = Place::new(&g, &mut r.q, &scene, o.settings)?;
-        assert!(r.exchange(other).is_err());
+        let mut other = Place::new(&g, &mut r.q, &scene, o.settings)?;
+        assert!(r.exchange(&mut other).is_err());
         Ok(())
     }
 }

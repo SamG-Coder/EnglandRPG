@@ -2,7 +2,7 @@
 //! when he goes on the picture gets dark. The world stands still then, until
 //! the viewer has read the place at the other end (`viewer::road`).
 use super::*;
-use crate::parish::{Edge, Road};
+use crate::parish::{Edge, Lock, Road};
 
 /// Seconds for which the line about the road can be read before the other
 /// place is read, in which the picture stands still.
@@ -22,8 +22,9 @@ pub(super) struct Ways {
 /// He is on his way to another place.
 pub(super) struct Trip {
     to: Place,
-    /// Without one he wakes up there.
+    /// Without one he wakes up there, or has only come out of a lock.
     road: Option<&'static Road>,
+    lock: Option<&'static Lock>,
     /// The state with which he wakes up.
     wakes: Option<Box<Parish>>,
     age: f32,
@@ -89,7 +90,9 @@ impl Ways {
             return;
         }
         let at = now.view.eye.truncate();
-        let open = |road: &&Road| self.open.contains(&road.to);
+        // Where he can go all the way himself nobody takes him there.
+        let whole = self.open.contains(&Place::Way);
+        let open = |road: &&Road| self.open.contains(&road.to) && !whole;
         let near = Road::out_of(now.parish.place)
             .filter(open)
             .map(|road| (road, road.edge(at)))
@@ -114,6 +117,7 @@ impl Ways {
             self.trip = Some(Trip {
                 to: road.to,
                 road: Some(road),
+                lock: None,
                 wakes: None,
                 age: 0.,
                 line: legend::kept(format!("The road to {}", road.to.name())),
@@ -128,6 +132,7 @@ impl Ways {
         self.trip = Some(Trip {
             to: parish.place,
             road: None,
+            lock: None,
             wakes: Some(Box::new(parish)),
             age: FADE + READS,
             line: "",
@@ -137,6 +142,24 @@ impl Ways {
 }
 
 impl Living {
+    /// The place behind this lock was not there in time. The picture is dark
+    /// until it is, and no time goes by.
+    pub fn goes_over_in_the_dark(&mut self, lock: &'static Lock) {
+        let held = self.parish.is_held() || self.parish.doom.is_some();
+        if held || self.passage.is_some() || self.ways.trip.is_some() {
+            return;
+        }
+        self.ways.trip = Some(Trip {
+            to: lock.to,
+            road: None,
+            lock: Some(lock),
+            wakes: None,
+            age: 0.,
+            line: legend::kept(lock.to.name().into()),
+            ready: false,
+        });
+    }
+
     /// He sets out for this place, and somebody has to see whether it can be
     /// shown.
     pub fn asks_way(&self) -> Option<Place> {
@@ -179,6 +202,9 @@ impl Living {
             return Some((trip.to, Parish::clone(wakes)));
         }
         let mut parish = self.parish.clone();
+        if let Some(lock) = trip.lock {
+            parish.crosses(lock, &mut self.waits_behind(lock));
+        }
         if let Some(road) = trip.road {
             let dawn = parish.now.next(MORNING);
             let seconds = road.lasts(parish.mounted.is_some());

@@ -20,6 +20,7 @@ use glam::Vec2;
 use objects::Objects;
 use std::path::PathBuf;
 
+pub(super) mod crossing;
 mod debt;
 mod doom;
 mod dress;
@@ -238,6 +239,8 @@ impl Bound {
         }
     }
 }
+
+pub(super) use hours::PACE;
 
 trait System {
     /// Everything he could do from where he stands.
@@ -548,6 +551,11 @@ impl Living {
     /// The places that this start can show besides this one.
     pub fn may_reach(&mut self, places: Vec<Place>) {
         self.ways.open = places;
+    }
+
+    /// Whether this start can show that place.
+    pub fn reaches(&self, place: Place) -> bool {
+        self.ways.open.contains(&place)
     }
 
     /// He lay on the ground when it was saved. What he was waiting for there has

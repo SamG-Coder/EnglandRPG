@@ -127,6 +127,17 @@ fn bearing(way: Vec2) -> f32 {
 }
 
 impl Locomotion {
+    /// He goes on in a place whose measures lie so far from these.
+    pub(crate) fn shift(&mut self, by: Vec3) {
+        self.drawn += by;
+        let body = &mut self.body;
+        body.centre += by;
+        body.height += by.z;
+        body.level += by.z;
+        (body.feet.iter_mut().flatten()).for_each(|foot| foot.shift(by));
+        body.heed = None;
+    }
+
     /// Ground position under the pelvis, world yaw about Z. Forward is -Y.
     pub(crate) fn new(feet: Vec3, yaw: f32) -> Self {
         Self {

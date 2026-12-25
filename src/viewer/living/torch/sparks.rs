@@ -67,6 +67,10 @@ pub(in crate::viewer::living) struct Sparks {
 }
 
 impl Sparks {
+    pub fn shift(&mut self, by: Vec3) {
+        self.all.iter_mut().for_each(|crumb| crumb.from += by);
+    }
+
     /// The next number between nothing and one.
     fn draw(&mut self) -> f32 {
         self.count = self.count.wrapping_add(1);

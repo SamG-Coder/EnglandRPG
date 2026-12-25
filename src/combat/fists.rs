@@ -170,6 +170,14 @@ pub(super) struct Fists {
     met: Option<Vec3>,
 }
 
+impl Fists {
+    pub fn shift(&mut self, by: Vec3) {
+        self.aim = self.aim.map(|at| at + by);
+        self.met = self.met.map(|at| at + by);
+        self.bare.iter_mut().for_each(|frame| frame.shift(by));
+    }
+}
+
 impl Default for Fists {
     fn default() -> Self {
         Self {

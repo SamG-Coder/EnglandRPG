@@ -217,6 +217,12 @@ impl Sword {
         };
     }
 
+    /// It goes on in a place whose measures lie so far from these.
+    pub fn shift(&mut self, by: Vec3) {
+        self.body.iter_mut().for_each(|body| body.position += by);
+        self.last.iter_mut().for_each(|palm| palm.centre += by);
+    }
+
     pub fn placement(&self) -> Rigid {
         self.body.as_ref().map_or(STOWED, Body::placement)
     }

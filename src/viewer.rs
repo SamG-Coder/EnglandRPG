@@ -20,7 +20,9 @@ mod experiment;
 mod flesh_review;
 mod input;
 // Not every system uses all of it yet.
+mod grounds;
 mod living;
+mod locks;
 mod lost;
 mod menu_review;
 mod neighbours;
@@ -189,7 +191,9 @@ fn live_step(seconds: f32) -> f32 {
 struct Live {
     audio: Option<crate::sound::Output>,
     /// The place that he can come to next. It goes before the card.
-    stream: Option<stream::Stream>,
+    locks: locks::Locks,
+    /// From this the people of this place can come to live there once more.
+    base: Option<grounds::Base>,
     // Retire the swapchain and any generated presents before releasing guides.
     chain: Chain,
     renderer: Renderer,
@@ -417,6 +421,7 @@ impl Live {
             None
         };
         let mut bout = bout;
+        let mut bare = None;
         let living = match (&o.cast, &mut footing, &mut bout) {
             (Some(cast), Some(floor), Some(bout)) => {
                 let whole = |site: &crate::site::Site| {
@@ -448,6 +453,7 @@ impl Live {
                     living.go_on_to(hour);
                 }
                 let herd: Vec<_> = cast.beasts.iter().map(|it| it.who.clone()).collect();
+                bare = Some(floor.clone());
                 living.settle(scene, &herd, floor)?;
                 // Speed is measured on the walk of the other reviews.
                 if o.bench.is_none() {
@@ -493,9 +499,12 @@ impl Live {
             renderer.q.enable_probes()?;
         }
         let card = given.card.take().context("a card")?;
+        let visits = visits::Visits::new(scene, footing.as_ref());
+        let mut source = source;
+        let rig = source.slims();
         Ok(Self {
             audio,
-            stream: None,
+            locks: Default::default(),
             renderer,
             chain: card.chain,
             pause: card.pause,
@@ -504,16 +513,16 @@ impl Live {
             grounded: (o.grounded
                 || o.walk
                 || o.third_person
-                || (scene.site.is_some() && o.camera.is_none()))
+                || (source.site.is_some() && o.camera.is_none()))
                 && footing.is_some(),
-            visits: visits::Visits::new(scene, footing.as_ref()),
+            visits,
             player,
             bout,
-            errand: bread::Errand::new(scene),
+            errand: bread::Errand::new(&source),
             work,
             neighbours,
             living,
-            gate: scene.site.as_ref().and_then(|site| site.gate.clone()),
+            gate: source.site.as_ref().and_then(|site| site.gate.clone()),
             footing,
             clock: Instant::now(),
             pacing,
@@ -522,7 +531,7 @@ impl Live {
             // The window can have changed while he was on the road.
             dirty: !first,
             help: false,
-            cue: if first && scene.site.is_some() && o.smoke == 0 && o.check_generation.is_none() {
+            cue: if first && source.site.is_some() && o.smoke == 0 && o.check_generation.is_none() {
                 (
                     "Click to look       WASD   Walk       Shift   Run       Esc   Menu",
                     5.,
@@ -534,7 +543,11 @@ impl Live {
             home,
             replay_hz: 60.,
             close: None,
-            rig: source.into_rig(),
+            rig,
+            base: bare.map(|floor| grounds::Base {
+                scene: source,
+                floor,
+            }),
         })
     }
     fn pointer_look(&mut self, dx: f32, dy: f32) {
@@ -1170,9 +1183,7 @@ impl Live {
         if o.smoke == 0 {
             ensure!(r.q.pending(), "live frame did not queue");
             self.pacing.queued(acquire, simulation, present, interval);
-            if let Some(stream) = &mut self.stream {
-                stream.goes_on(&self.renderer)?;
-            }
+            self.locks.goes_on(&self.renderer)?;
             // Generated pictures follow a frame at once and come first.
             if !self.pause.active.nvidia.presentation.generated() {
                 self.head_start(dt)?;
@@ -1180,6 +1191,7 @@ impl Live {
         } else {
             self.pacing.gpu_ms = Some(times.iter().sum::<f64>() + r.update_ms + r.reconstruct_ms);
             self.present_frame()?;
+            self.locks.goes_on(&self.renderer)?;
             if self.frames == 0 {
                 crate::load_mark("first present");
             }

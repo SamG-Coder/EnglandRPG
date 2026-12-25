@@ -71,6 +71,12 @@ pub(super) struct Lead {
 }
 
 impl Lead {
+    pub fn shift(&mut self, by: Vec3) {
+        self.from += by;
+        self.man += by.truncate();
+        self.rope.iter_mut().for_each(|rope| rope.shift(by));
+    }
+
     pub fn new(who: usize, from: Vec3, [man, way]: [Vec2; 2], saddled: bool) -> Self {
         Self {
             who,

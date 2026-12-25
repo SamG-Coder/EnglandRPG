@@ -79,15 +79,22 @@ impl Options {
     /// From now on these are the options for that place, and this one is among
     /// the others. The horses that are there come from the cast that has them.
     pub fn goes_to(&mut self, place: Place, parish: &Parish) -> Result<()> {
+        self.turns_to(place)?;
+        let cast = self.cast.as_mut().context("nobody lives here")?;
+        if place != Place::Wharram {
+            cast.beasts.retain(|it| parish.is_there(&it.who, place));
+        }
+        Ok(())
+    }
+
+    /// The same with all horses. He can still come with any of them.
+    pub fn turns_to(&mut self, place: Place) -> Result<()> {
         let mut cast = self.site(place)?.opens()?;
         let old = self.cast.as_ref().context("nobody lives here")?;
         for beast in &old.beasts {
             if cast.beasts.iter().all(|it| it.who != beast.who) {
                 cast.beasts.push(beast.clone());
             }
-        }
-        if place != Place::Wharram {
-            cast.beasts.retain(|it| parish.is_there(&it.who, place));
         }
         let here = self.here();
         let at = self.places.iter().position(|it| it.place == place);

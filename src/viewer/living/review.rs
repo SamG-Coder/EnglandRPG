@@ -88,6 +88,9 @@ enum Step {
     Film(f32),
     /// He does nothing until these words can be read on the screen.
     Until(String),
+    /// He does nothing until the place behind the lock that he is near to can
+    /// be shown.
+    Fetched,
     /// Another lens for the pictures that follow, or his own again.
     Lens(Option<Lens>),
     /// The lens goes from where it is to this one in so many seconds, while
@@ -613,6 +616,7 @@ impl Live {
                 let hint = if down { living.fallen() } else { living.hint() };
                 said.unwrap_or(hint).contains(words.as_str())
             }
+            Step::Fetched => self.locks.next().is_some_and(|(_, there)| there),
             Step::Lens(lens) => {
                 self.living.as_mut().context("no living village")?.lens = *lens;
                 self.renderer.cut();
@@ -670,8 +674,14 @@ impl Live {
         while let Some(step) = play.steps.front().cloned() {
             let i = self.frames;
             let seconds = (i - begun) as f32 * dt;
+            // Reading a place takes as long as the disk does.
+            let most = if matches!(step, Step::Fetched) {
+                600.
+            } else {
+                60.
+            };
             ensure!(
-                seconds < 60.,
+                seconds < most,
                 "stuck at {step:?}, he is at {}",
                 self.renderer.camera.eye
             );
@@ -738,6 +748,7 @@ impl Live {
                 play.steps.pop_front();
                 begun = self.frames;
             }
+            self.passes_locks(o)?;
             if let Some(way) = self.sets_out(o)? {
                 self = self.travels(el, o, way)?;
             }

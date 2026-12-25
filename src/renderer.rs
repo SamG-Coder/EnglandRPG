@@ -71,7 +71,7 @@ mod place;
 mod power;
 mod presentation_check;
 use place::Form;
-pub use place::Place;
+pub use place::{Over, Place};
 mod rain;
 mod sky;
 mod stains;
@@ -1344,9 +1344,18 @@ impl Renderer {
                 self.g
                     .dev
                     .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[18]);
-                self.g
-                    .dev
-                    .cmd_dispatch(cmd, self.place.world.stem_count().div_ceil(64), 1, 1);
+                let groups = self.place.world.stem_count().div_ceil(64);
+                // What the grass did in a place that nobody saw is no past.
+                if self.place.old_wind.is_nan() {
+                    self.g.dev.cmd_dispatch(cmd, groups, 1, 1);
+                    self.q.barrier(
+                        compute,
+                        compute,
+                        Access::SHADER_WRITE,
+                        Access::SHADER_READ | Access::SHADER_WRITE,
+                    );
+                }
+                self.g.dev.cmd_dispatch(cmd, groups, 1, 1);
             }
             self.q.barrier(
                 compute,

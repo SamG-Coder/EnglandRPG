@@ -137,6 +137,12 @@ impl Hang {
         self.fix(waist, from);
     }
 
+    pub fn shift(&mut self, by: Vec3) {
+        self.off.iter_mut().for_each(|it| it.offset += by);
+        self.belt += by;
+        self.lies[0] += by;
+    }
+
     /// Something else has moved him, so it is at rest after the next step.
     fn stills(&mut self) {
         self.belt = Vec3::INFINITY;

@@ -1,0 +1,117 @@
+//! He goes over a lock from one place into the next, see `parish::lock`. The
+//! people of the other place have waited there since `prepares`. All that
+//! belongs to him comes along between two pictures.
+use super::*;
+use crate::parish::Lock;
+
+/// So near to him things are his, or he has just laid them down.
+const HIS: f32 = 4.;
+
+/// Who and what of a picture belongs to him, by the numbers of the place that
+/// he leaves and of the one into which he comes.
+pub(in crate::viewer) struct Along {
+    /// He himself and his horse.
+    pub who: Vec<[usize; 2]>,
+    /// The torch in his hand.
+    torch: [u64; 2],
+}
+
+impl Living {
+    /// The state in which the people of the other side of a lock wait for him,
+    /// as if he stood in it.
+    pub fn waits_behind(&self, lock: &Lock) -> Parish {
+        let mut parish = self.parish.clone();
+        let middle = 0.5 * lock.long();
+        let [at, on] = [middle, middle + 1.].map(|along| lock.at(along));
+        parish.arrives(lock.to);
+        let eye = at.extend(0.) + lock.shift();
+        parish.stood = Some([eye, (on - at).extend(0.)].map(Into::into));
+        (parish.fell, parish.led) = (None, None);
+        parish
+    }
+
+    /// Nothing is under way that has to end in this place.
+    pub fn may_cross(&self, there: &Self) -> bool {
+        let it = &self.systems;
+        let parish = &self.parish;
+        let waits = self.passage.is_some() || self.ways.trip.is_some() || self.moved.is_some();
+        let held = parish.is_held() || parish.asked.is_some() || parish.doom.is_some();
+        let kept = it.horses.up() <= 0. && self.keeps_him();
+        !waits
+            && !held
+            && !kept
+            && self.way().is_none()
+            && parish.laden.is_none()
+            && !it.hours.asks()
+            && it.torch.may_cross()
+            && it.horses.may_cross(&there.systems.horses)
+    }
+
+    /// He goes on in the place of this one, and `from` is the one that he
+    /// leaves.
+    pub fn takes_over(&mut self, from: &mut Self, lock: &Lock) -> Along {
+        let by = lock.shift();
+        from.parish.crosses(lock, &mut self.parish);
+        std::mem::swap(&mut self.parish, &mut from.parish);
+        let (own, his) = (&mut self.systems, &mut from.systems);
+        own.fight.takes_over(&his.fight);
+        own.hours.takes_over(&mut his.hours, by);
+        own.dress.takes_over(&mut his.dress);
+        std::mem::swap(&mut own.hands, &mut his.hands);
+        own.eat.takes_over(&mut his.eat, by);
+        let torch = own.torch.takes_over(&mut his.torch, by);
+        let horse = own.horses.takes_over(&mut his.horses, by);
+        std::mem::swap(&mut self.file, &mut from.file);
+        std::mem::swap(&mut self.ways.open, &mut from.ways.open);
+        (self.dawned, self.passed) = (from.dawned, from.passed);
+        (self.unsaved, self.trouble) = (from.unsaved.take(), from.trouble.take());
+        (self.cue, self.wakes, self.before) = (from.cue.take(), 0., None);
+        self.hint = "";
+        let men = [&from.systems.horses, &self.systems.horses].map(|it| it.men());
+        let horse = horse.map(|[there, here]| [men[0] + there, men[1] + here]);
+        Along {
+            who: [Some([0, 0]), horse].into_iter().flatten().collect(),
+            torch,
+        }
+    }
+
+    /// The same for what is seen of him: how the last picture would have been
+    /// in this place. `last` is how it was, and `first` has the people of this
+    /// one already.
+    pub fn follows(
+        &mut self,
+        from: &Self,
+        along: &Along,
+        lock: &Lock,
+        last: &Pose,
+        first: &mut Pose,
+    ) {
+        let by = lock.shift();
+        for [there, here] in along.who.iter().copied() {
+            let mut frame = last.actors[there].clone();
+            frame.shift(by);
+            first.actors[here] = frame;
+            first.dress[here] = last.dress[there];
+        }
+        let horse = along.who.get(1).copied();
+        let men = [&from.systems.horses, &self.systems.horses].map(|it| it.men());
+        let number = |(name, id): objects::Holder| match name {
+            "torch" if id == along.torch[0] => (name, along.torch[1]),
+            "horses" if horse.is_some_and(|[there, _]| id / 100 == (there - men[0]) as u64) => {
+                let here = horse.map_or(0, |[_, here]| here - men[1]);
+                (name, 100 * here as u64 + id % 100)
+            }
+            _ => (name, id),
+        };
+        let him = last.actors[0].root;
+        let near = |at: Vec3| at.distance(him) < HIS;
+        (self.objects).takes_over(
+            &from.objects,
+            last,
+            first,
+            |at| near(at).then_some(by),
+            number,
+        );
+        first.soaked = last.soaked;
+    }
+}

@@ -248,6 +248,9 @@ impl App {
         let Some(live) = &mut self.live else {
             return Ok(());
         };
+        if !live.renderer.q.pending() {
+            live.passes_locks(&mut self.o)?;
+        }
         let Some((from, parish)) = live.sets_out(&mut self.o)? else {
             return Ok(());
         };

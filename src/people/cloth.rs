@@ -184,6 +184,17 @@ impl Simulation {
         }
     }
 
+    /// He goes on in the place of this one, whose measures lie so far from
+    /// those of the other one. His clothes hang and swing as they did there,
+    /// and only the ground is that of this place. Both are of the same man.
+    pub fn takes_over(&mut self, from: &mut Self, by: Vec3) {
+        std::mem::swap(self, from);
+        std::mem::swap(&mut self.ground, &mut from.ground);
+        for (it, by) in [(self, by), (from, -by)] {
+            it.previous.iter_mut().for_each(|frame| frame.shift(by));
+        }
+    }
+
     /// Cloth of a man who falls comes to rest on this ground.
     pub fn stand_on(&mut self, height: impl Fn(Vec2) -> f32 + Send + 'static) {
         self.ground = Some(Box::new(height));

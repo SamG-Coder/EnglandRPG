@@ -65,17 +65,16 @@ unsafe impl GlobalAlloc for Heap {
         if old.size() < LARGE || !rests() {
             return unsafe { System.realloc(block, old, bytes) };
         }
-        if bytes <= old.size() {
-            unsafe {
-                empty(block.add(bytes), old.size() - bytes);
-                return System.realloc(block, old, bytes);
-            }
+        // It stays where it is, and only the memory of what is cut off goes.
+        if (old.size() / 2..=old.size()).contains(&bytes) {
+            unsafe { empty(block.add(bytes), old.size() - bytes) };
+            return block;
         }
         // Windows would copy it as well, and give the old one back in one go.
         unsafe {
             let new = System.alloc(Layout::from_size_align_unchecked(bytes, old.align()));
             if !new.is_null() {
-                new.copy_from_nonoverlapping(block, old.size());
+                new.copy_from_nonoverlapping(block, bytes.min(old.size()));
                 self.dealloc(block, old);
             }
             new
@@ -101,6 +100,7 @@ fn large_blocks_of_a_thread_beside_the_game_go_in_pieces() {
         // It grows, moves to a larger block and keeps what is in it.
         all.reserve_exact(3 * words);
         all.extend(0..words as u32);
+        all.shrink_to_fit();
         let kept = all.iter().zip((0..words as u32).cycle());
         assert!(kept.clone().count() == 2 * words && kept.into_iter().all(|(a, b)| *a == b));
         let given = std::time::Instant::now();
@@ -108,6 +108,6 @@ fn large_blocks_of_a_thread_beside_the_game_go_in_pieces() {
         given.elapsed()
     });
     // At least one rest for each piece.
-    let pieces = (4 * LARGE / PIECE) as u32;
+    let pieces = (2 * LARGE / PIECE) as u32;
     assert!(work.join().unwrap() >= REST * pieces);
 }

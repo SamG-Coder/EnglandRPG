@@ -20,6 +20,7 @@ use rail::Rail;
 use ride::Ride;
 use std::sync::Arc;
 
+mod crossing;
 mod lead;
 mod rail;
 mod ride;
@@ -286,6 +287,11 @@ impl Horses {
             held: None,
         });
         Ok(())
+    }
+
+    /// How many people come before them.
+    pub fn men(&self) -> usize {
+        self.men
     }
 
     /// Let one of them wear these things until he is put somewhere else.

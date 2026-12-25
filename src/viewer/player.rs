@@ -97,6 +97,11 @@ impl Player {
         Ok((Self::standing(actor.walk.clone(), control), control))
     }
 
+    /// How he walks, with the measures of his body.
+    pub fn body(&self) -> Arc<Walk> {
+        self.walk.clone()
+    }
+
     pub fn standing(walk: Arc<Walk>, control: Camera) -> Self {
         let f = control.forward;
         Self {
@@ -110,6 +115,13 @@ impl Player {
 
     pub fn eye(&self) -> Vec3 {
         self.eye
+    }
+
+    /// He goes on in a place whose measures lie so far from these.
+    pub fn shift(&mut self, by: Vec3) {
+        self.eye += by;
+        self.gait.shift(by);
+        self.camera.shift(by);
     }
 
     pub fn man(&self) -> &Walk {

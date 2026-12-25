@@ -88,6 +88,11 @@ pub(crate) struct Frame {
 }
 
 impl Frame {
+    /// The same pose in a place whose measures lie so far from these.
+    pub(crate) fn shift(&mut self, by: Vec3) {
+        self.root += by;
+    }
+
     /// What a display shows between two successive poses.
     pub(crate) fn between(&self, end: &Self, t: f32) -> Self {
         Self {

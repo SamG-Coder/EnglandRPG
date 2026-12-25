@@ -29,6 +29,10 @@ pub(in crate::viewer::living) struct Plume {
 }
 
 impl Plume {
+    pub fn shift(&mut self, by: Vec3) {
+        self.past.iter_mut().for_each(|(_, at)| *at += by);
+    }
+
     /// The root is there now, after so many seconds, and burns this well.
     /// Returns points at equal distances along the middle of the flame, with
     /// the age of the gas, and where this gas was so many seconds ago.

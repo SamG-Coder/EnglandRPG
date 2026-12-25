@@ -419,6 +419,23 @@ impl Skinner {
         })
     }
 
+    /// He goes on in the place of this one with the clothes that he has on in
+    /// the other one, see `Simulation::takes_over`. Two that were not made for
+    /// the same man stay as they are.
+    pub fn takes_over(&mut self, from: &mut Self, by: Vec3) -> Result<()> {
+        self.solved()?;
+        from.solved()?;
+        if let (Some(own), Some(his)) = (&mut self.cloth, &mut from.cloth)
+            && own.0.len() == his.0.len()
+            && self.clothes.len() == from.clothes.len()
+        {
+            own.0.takes_over(&mut his.0, by);
+            std::mem::swap(&mut own.1, &mut his.1);
+            std::mem::swap(&mut self.dress.now, &mut from.dress.now);
+        }
+        Ok(())
+    }
+
     pub fn dirty(&self, frame: &Frame, dress: u32) -> bool {
         self.moving(frame, dress) || self.stale
     }

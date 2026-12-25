@@ -286,7 +286,7 @@ pub struct Rig<P = Vec<Part>> {
 }
 
 impl Scene {
-    fn rig_with<P>(&self, parts: P) -> Rig<P> {
+    pub(crate) fn rig_with<P>(&self, parts: P) -> Rig<P> {
         Rig {
             parts,
             walks: self.men().iter().map(|a| a.walk.clone()).collect(),
@@ -309,20 +309,7 @@ impl Scene {
     }
 
     pub fn into_rig(mut self) -> Rig {
-        let parts = std::mem::take(&mut self.parts);
-        let retained = self.rig_with(parts);
-        let bytes = size_of_val(self.vertices.as_slice())
-            + size_of_val(self.indices.as_slice())
-            + size_of_val(self.maps.as_slice())
-            + size_of_val(self.wind.as_slice());
-        // Nobody has to wait until Windows has taken all of it back.
-        rayon_core::spawn(move || {
-            drop(self);
-            crate::load_mark(format_args!(
-                "released {bytes} CPU geometry, map and wind bytes"
-            ));
-        });
-        retained
+        self.slims()
     }
 
     pub fn pose(&self, time: Time) -> Result<Pose> {

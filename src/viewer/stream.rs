@@ -1,14 +1,22 @@
 //! The next place is read and brought to the card while he still goes about in
 //! this one. Two threads of low priority do that, one after the other. The
 //! first one knows nothing of the card. What the second one has for the card
-//! goes there in slices, one behind each picture.
-use super::{priority::goes_last, *};
+//! goes there in slices, one behind each picture. It also lets the people of
+//! that place live there (`Grounds::lives`), and does so once more if too much
+//! time has gone by until he comes.
+use super::{
+    grounds::{Grounds, Sky},
+    priority::goes_last,
+    *,
+};
 use crate::{
     gpu::{
         Gpu, Queue,
         gentle::gently,
         slice::{self, Slices},
     },
+    parish::Parish,
+    people::Walk,
     renderer::{Place, Settings},
 };
 use std::{
@@ -23,13 +31,22 @@ const HELP: usize = 6;
 /// A place that can be shown at once.
 pub(super) struct Ready {
     pub place: Place,
-    pub footing: Option<Footing>,
-    /// How it looks before anybody has moved.
-    pub pose: motion::Pose,
+    pub grounds: Grounds,
 }
 
+/// Who comes there, and how it is then.
+pub(super) struct Comes {
+    pub parish: Parish,
+    pub sky: Sky,
+    /// His body moves on there with all that he has on.
+    pub walk: Arc<Walk>,
+}
+
+/// What there is to say about a scene that has been read.
+type Read = (Options, Scene);
+
 enum Part {
-    Reads(JoinHandle<Result<Scene>>),
+    Reads(JoinHandle<Result<Read>>, Box<Comes>),
     Builds(Slices, JoinHandle<Result<Box<Ready>>>),
     There(Box<Ready>),
     /// It cannot be shown, and why.
@@ -42,7 +59,7 @@ pub(super) struct Stream {
 }
 
 /// Do this beside the game, with a pool of its own.
-fn beside<T: Send + 'static>(
+pub(super) fn beside<T: Send + 'static>(
     name: &str,
     work: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<JoinHandle<Result<T>>> {
@@ -63,20 +80,17 @@ fn ends<T>(work: JoinHandle<Result<T>>) -> Result<T> {
         .unwrap_or_else(|_| bail!("the thread for the other place has stopped"))
 }
 
-fn builds(g: &Arc<Gpu>, scene: Scene, settings: Settings) -> Result<Part> {
+fn builds(g: &Arc<Gpu>, (o, mut scene): Read, comes: Comes, settings: Settings) -> Result<Part> {
     let (hatch, slices) = slice::hatch();
     let g = g.clone();
     let work = move || {
         let mut q = Queue::beside(&g, hatch)?;
-        let place = gently(|| Place::new(&g, &mut q, &scene, settings))?;
-        let footing = Footing::new(&scene);
-        crate::load_mark("collision");
-        let pose = scene.pose(Time::default())?;
-        Ok(Box::new(Ready {
-            place,
-            footing,
-            pose,
-        }))
+        let him = scene.actors.first_mut().context("nobody comes there")?;
+        him.walk = comes.walk;
+        let mut place = gently(|| Place::new(&g, &mut q, &scene, settings))?;
+        let mut grounds = Grounds::new(o, scene)?;
+        gently(|| grounds.lives(comes.parish, comes.sky, &mut place, &mut q))?;
+        Ok(Box::new(Ready { place, grounds }))
     };
     Ok(Part::Builds(
         slices,
@@ -86,22 +100,36 @@ fn builds(g: &Arc<Gpu>, scene: Scene, settings: Settings) -> Result<Part> {
 
 impl Stream {
     /// `options` gives those of the other place.
-    pub fn begin(options: impl FnOnce() -> Result<Options> + Send + 'static) -> Result<Self> {
+    pub fn begin(
+        options: impl FnOnce() -> Result<Options> + Send + 'static,
+        comes: Comes,
+    ) -> Result<Self> {
         let reads = beside("reads the other place", move || {
-            crate::read_beside_a_game(&options()?)
+            let o = options()?;
+            let scene = crate::read_beside_a_game(&o)?;
+            Ok((o, scene))
         })?;
         Ok(Self {
-            part: Some(Part::Reads(reads)),
+            part: Some(Part::Reads(reads, Box::new(comes))),
         })
     }
 
-    /// Behind each picture that has gone to the card.
-    pub fn goes_on(&mut self, r: &Renderer) -> Result<()> {
+    /// He has just come from there.
+    pub fn there(ready: Box<Ready>) -> Self {
+        Self {
+            part: Some(Part::There(ready)),
+        }
+    }
+
+    /// Behind each picture that has gone to the card. `room` says whether the
+    /// card has enough of it for a place that has been read.
+    pub fn goes_on(&mut self, r: &Renderer, room: impl FnOnce() -> bool) -> Result<()> {
         let part = self.part.take().context("a part")?;
         let next = match part {
-            Part::Reads(work) if work.is_finished() => {
-                ends(work).and_then(|scene| builds(&r.g, scene, r.settings))
-            }
+            Part::Reads(work, comes) if work.is_finished() => ends(work).and_then(|read| {
+                ensure!(room(), "the card has no room for the other place");
+                builds(&r.g, read, *comes, r.settings)
+            }),
             Part::Builds(slices, work) => {
                 if let Some(slice) = slices.next() {
                     slice.send(&r.g)?;
@@ -119,19 +147,42 @@ impl Stream {
         Ok(())
     }
 
-    /// Whether the place can be shown, or why it never will.
-    pub fn is_there(&self) -> Result<bool, &anyhow::Error> {
+    /// Everybody there is put where he belongs once more.
+    pub fn renews(&mut self, g: &Arc<Gpu>, parish: Parish, sky: Sky) -> Result<()> {
+        let part = self.part.take().context("a part")?;
+        let Part::There(mut ready) = part else {
+            self.part = Some(part);
+            return Ok(());
+        };
+        let (hatch, slices) = slice::hatch();
+        let g = g.clone();
+        let work = move || {
+            let mut q = Queue::beside(&g, hatch)?;
+            let Ready { place, grounds } = &mut *ready;
+            gently(|| grounds.lives(parish, sky, place, &mut q))?;
+            Ok(ready)
+        };
+        let work = beside("lets time go by in the other place", work)?;
+        self.part = Some(Part::Builds(slices, work));
+        Ok(())
+    }
+
+    /// The place, if it can be shown, or why it never will.
+    pub fn is_there(&self) -> Result<Option<&Ready>, &anyhow::Error> {
         match &self.part {
-            Some(Part::There(_)) => Ok(true),
+            Some(Part::There(ready)) => Ok(Some(ready)),
             Some(Part::Fails(reason)) => Err(reason),
-            _ => Ok(false),
+            _ => Ok(None),
         }
     }
 
     pub fn take(mut self) -> Option<Box<Ready>> {
         match self.part.take() {
             Some(Part::There(ready)) => Some(ready),
-            _ => None,
+            part => {
+                self.part = part;
+                None
+            }
         }
     }
 }

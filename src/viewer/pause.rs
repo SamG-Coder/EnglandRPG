@@ -125,6 +125,11 @@ impl Pause {
         self.lost = Some(lost::Lost::after(self.lost, had, left, now));
         Ok(())
     }
+    /// It has not come back since.
+    pub(super) fn has_lost_presentation(&self) -> bool {
+        self.lost
+            .is_some_and(|it| it.is_lost(self.active.nvidia.presentation))
+    }
     /// He gets it back if it is time for that. Nothing changes behind a menu.
     pub(super) fn tries_presentation(&mut self, now: Instant, room: impl FnOnce() -> bool) -> bool {
         let active = self.active.nvidia.presentation;

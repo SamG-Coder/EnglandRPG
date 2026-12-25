@@ -364,6 +364,15 @@ pub(super) struct Eat {
 }
 
 impl Eat {
+    /// He goes on with his meal in the place of this one, whose measures lie so
+    /// far from those of the other one.
+    pub fn takes_over(&mut self, from: &mut Self, by: Vec3) {
+        std::mem::swap(self, from);
+        for (it, by) in [(self, by), (from, -by)] {
+            it.stood = it.stood.map(|at| at + by);
+        }
+    }
+
     pub fn settle(&mut self, scene: &Scene) {
         self.walk = scene.actors.first().map(|his| his.walk.clone());
     }

@@ -239,6 +239,18 @@ fn lane(at: Vec2, way: Vec2, last: f32, room: impl Fn(Vec2, f32) -> bool) -> f32
 }
 
 impl Ride {
+    pub fn shift(&mut self, by: Vec3) {
+        self.from += by;
+        self.eye = self.eye.map(|at| at + by);
+        self.rider.shift(by);
+        self.sword.belt = self.sword.belt.map(|[at, speed]| [at + by, speed]);
+    }
+
+    /// He sits up there, and nothing else is on its way.
+    pub fn is_steady(&self) -> bool {
+        matches!(self.part, Part::Rides)
+    }
+
     fn new(who: usize, from: Vec3, told: bool, part: Part) -> Self {
         let up = if matches!(part, Part::Rides) { 1. } else { 0. };
         Self {

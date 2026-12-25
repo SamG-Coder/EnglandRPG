@@ -12,7 +12,7 @@ mod eyes;
 mod light;
 
 /// Seconds of the village in one second: an hour takes four minutes.
-pub(super) const PACE: f64 = 15.;
+pub(in crate::viewer) const PACE: f64 = 15.;
 /// Half the width of a man on a page, in metres.
 const HALF: f32 = 0.3;
 /// He may shift his feet so far while he thinks about waiting, in metres.
@@ -90,6 +90,15 @@ pub(super) struct Hours {
 impl Hours {
     pub fn pace(&self, _parish: &Parish) -> f64 {
         PACE
+    }
+
+    /// He goes on in the place of this one, whose measures lie so far from those
+    /// of the other one. His eyes are used to its light by now.
+    pub fn takes_over(&mut self, from: &mut Self, by: Vec3) {
+        std::mem::swap(&mut self.look, &mut from.look);
+        std::mem::swap(&mut self.eyes, &mut from.eyes);
+        self.last = from.last.map(|(then, at)| (then, at + by));
+        (self.waits, from.waits) = (None, None);
     }
 
     /// The question how long he waits stands before his eyes.

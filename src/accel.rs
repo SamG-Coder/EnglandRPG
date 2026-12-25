@@ -1055,8 +1055,15 @@ impl World {
         (self.skin.iter().zip(frame.people())).any(|(s, (f, dress))| s.dirty(f, dress))
     }
 
+    /// Whoever goes on in this place comes from another one, whose measures lie
+    /// so far from these. `who` are his numbers there and here.
+    pub fn takes_over(&mut self, from: &mut Self, who: [usize; 2], by: Vec3) -> Result<()> {
+        let [his, own] = who;
+        let own = self.skin.get_mut(own).context("nobody comes here")?;
+        own.takes_over(from.skin.get_mut(his).context("nobody leaves there")?, by)
+    }
+
     /// All steps of an update in one go.
-    #[cfg(test)]
     pub fn update(
         &mut self,
         q: &Queue,
