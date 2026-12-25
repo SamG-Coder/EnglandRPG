@@ -27,6 +27,8 @@ from skull import ramp
 TABLE = Path(__file__).with_name("heads.npz")
 SHAPE = len(face.ROWS), len(face.COLUMNS), 3
 AT = np.stack(np.meshgrid(face.ROWS, face.COLUMNS, indexing="ij"), axis=-1).astype("f8")
+#: A finer grid for the small shapes of lips and nose.
+FINE = np.stack(np.meshgrid(np.arange(60, 901, 8), np.arange(-480, 481, 8), indexing="ij"), axis=-1).astype("f8")
 PARTS = 10
 #: Shares of each part, in standard deviations, for the young and for the old.
 WIDE = 1.35, 1.8
@@ -34,6 +36,7 @@ WIDE = 1.35, 1.8
 MOST = 6.5, 9.0
 YOUNG, OLD = 32.0, 66.0
 TRIES = 300
+UNDER = 234, 192  # rows of the map between the front of the chin and its underside
 
 
 def mirrored(head):
@@ -46,12 +49,6 @@ def even(head, own=0.0):
     return head + 0.5 * (1.0 - own) * (mirrored(head) - head)
 
 
-def sampled(rows, columns, p):
-    """The head at the places of the grid, and where it has none of its own."""
-    grid = LinearNDInterpolator(np.column_stack((rows, columns)), p)(AT.reshape(-1, 2)).reshape(SHAPE)
-    return grid, np.isnan(grid[..., 0])
-
-
 def filled(change, gone):
     """What is known goes on into the places that a cloth has cut away."""
     if gone.any():
@@ -62,16 +59,37 @@ def filled(change, gone):
     return change
 
 
+def calm(change):
+    """Without small bumps below the edge of the jaw. The skin turns inwards
+    there between two places of the grid, on each head at another row."""
+    soft = np.stack([gaussian_filter(change[..., i], (1.6, 1.4), mode="nearest") for i in range(3)], axis=-1)
+    return change + ramp(*UNDER, face.ROWS)[:, None, None] * (soft - change)
+
+
+def small(grid, fine):
+    """What the fine grid of a head shows beyond the coarse one."""
+    r, c = FINE.reshape(-1, 2).T
+    return fine - face.field(grid)(r, c).reshape(fine.shape)
+
+
+def features():
+    """Where the small shapes count: from the chin to the bridge of the nose."""
+    r, c = FINE[..., 0], np.abs(FINE[..., 1])
+    return (ramp(200, 232, r) * ramp(520, 470, r) * ramp(220, 170, c))[..., None]
+
+
 def fitted(folder):
-    """The head of a light person on the grid, in millimetres over the sole of
-    the first resident."""
+    """The head of a light person on both grids, in millimetres over the sole of
+    the first resident, and where it has no place of its own."""
     folder = Path(folder)
     person = json.loads((folder / "resident.json").read_text())
     item = next(item for item in person["items"] if item["asset"] == "body-near")
     _, v, t = face.corners(folder, item)
     own = face.on_map(v, item, t)
     p = 1000.0 * (v[own, :3].astype("f8") - [0.0, 0.0, person["motion"].get("stature", 0.0)])
-    return sampled(v[own, 13] * face.HEIGHT, v[own, 12] * face.SIDE - face.SIDE // 2, p)
+    at = LinearNDInterpolator(np.column_stack((v[own, 13] * face.HEIGHT, v[own, 12] * face.SIDE - face.SIDE // 2)), p)
+    grid, fine = at(AT), at(FINE)
+    return grid, fine, np.isnan(grid[..., 0])
 
 
 def years(age):
@@ -103,9 +121,15 @@ def mixed(share, age, full=0.0, table=None):
 
 
 def give(folder, head):
-    """Bring the light woman in this folder to that head."""
-    now, gone = fitted(folder)
-    by = face.change(folder, filled(head - now, gone))
+    """Bring the light woman in this folder to that head. The small shapes of
+    lips and nose come from the mean of the real heads."""
+    now, fine, gone = fitted(folder)
+    broad = calm(filled(head - now, gone))
+    r, c = FINE.reshape(-1, 2).T
+    own = features()
+    with np.load(TABLE) as table:
+        less = np.nan_to_num(table["small"] - small(filled(now, gone), fine))
+    by = face.change(folder, face.field(broad)(r, c).reshape(FINE.shape[:2] + (3,)) + own * less)
     return f"the skin moves {by.mean():.1f} mm, at most {by.max():.1f}"
 
 
@@ -118,10 +142,12 @@ def make(men, women, stout):
         chart = next(item["swatch"] for item in person["items"] if item["slot"] == "body")
         if chart not in charts:
             charts[chart] = fitted(folder)
-    middle = np.nanmedian([head for head, _ in charts.values()], axis=0)
+    tiny = [np.nan_to_num(small(filled(head, gone), fine)) for head, fine, gone in charts.values()]
+    middle = np.nanmedian([head for head, _, _ in charts.values()], axis=0)
     middle = filled(middle, np.isnan(middle[..., 0]))
-    heads = np.array([middle + filled(head - middle, gone) for head, gone in charts.values()])
+    heads = np.array([middle + filled(head - middle, gone) for head, _, gone in charts.values()])
     man = even(heads.mean(0))
+    tiny = even(np.mean(tiny, 0)) * features()
     young, old = (even(np.array(women[k]).mean(0)) for k in ("young", "old"))
     apart = even(heads - man, 0.2).reshape(len(heads), -1)
     male = (man - 0.5 * (young + old)).ravel()
@@ -131,7 +157,7 @@ def make(men, women, stout):
     apart -= np.outer(apart @ full, full) / (full @ full)
     _, size, parts = np.linalg.svd(apart - apart.mean(0), full_matrices=False)
     parts = parts[:PARTS] * size[:PARTS, None] / np.sqrt(len(heads) - 1)
-    return dict(young=young, old=old, parts=parts.reshape(-1, *SHAPE), stout=full.reshape(SHAPE))
+    return dict(young=young, old=old, parts=parts.reshape(-1, *SHAPE), stout=full.reshape(SHAPE), small=tiny)
 
 
 def main(folder, name, age, full=0.0):

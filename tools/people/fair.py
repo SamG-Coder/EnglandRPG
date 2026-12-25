@@ -32,7 +32,7 @@ NEUTRAL = 0.503
 # Melanin and blood that each place has beyond the tone of the face. Work out of
 # doors shows as blood in cheeks, nose and hands and hardly as brown.
 BROW, CHEEK, NOSE = (-0.07, -0.02), (0.00, 0.08), (0.03, 0.14)
-JAW, NECK, CHEST = (0.00, 0.00), (-0.02, 0.00), (-0.08, -0.03)
+JAW, NECK, CHEST = (0.00, 0.00), (-0.02, 0.00), (-0.05, -0.015)
 ARM, HAND = (-0.05, -0.02), (0.04, 0.06)
 # The red of a mouth without paint, as it shows.
 LIPS = (0.49, 0.195, 0.165)
@@ -135,7 +135,11 @@ def shifts(s, stature, sheet, tone):
     face = (p[:, 2] > 1.50) & (p[:, 2] < 1.67) & (p[:, 1] < -0.05)
     shade = np.median(d[face, 2])
     mouth = np.where(charted(s), lip_red(s[:, 13] * HEIGHT, s[:, 12] * SIDE), 0)
-    off = wanted(p, tone) - broad(p, d, (1 - mouth) * (d[:, 2] < shade + 0.35))
+    off = wanted(p, tone)
+    # The map ends below the neck, and the skin beyond may have another tone.
+    for part in (charted(s), ~charted(s)):
+        if part.any():
+            off[part] -= broad(p[part], d[part], ((1 - mouth) * (d[:, 2] < shade + 0.35))[part])
     even = np.median(off[face], axis=0)
     off = even + (1 - UNEVEN) * (off - even)
     off = np.column_stack((off, np.full(len(p), tone[2] - shade)))

@@ -34,8 +34,10 @@ WORN = "body", "coif", "hat", "hood", "veil", "wimple"
 
 
 def field(table):
-    """Millimetres at any row and column, between the places of the grid."""
-    own = [RectBivariateSpline(ROWS, COLUMNS, table[..., i], kx=3, ky=3) for i in range(3)]
+    """Millimetres at any row and column, between the places of the grid. A table
+    may have more places than the grid, as far from each other everywhere."""
+    rows, columns = (np.linspace(k[0], k[-1], n) for k, n in zip((ROWS, COLUMNS), table.shape, strict=False))
+    own = [RectBivariateSpline(rows, columns, table[..., i], kx=3, ky=3) for i in range(3)]
 
     def at(r, c):
         r, c = np.clip(r, ROWS[0], ROWS[-1]), np.clip(c, COLUMNS[0], COLUMNS[-1])
