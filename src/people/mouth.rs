@@ -15,6 +15,12 @@ const CHIN: Vec2 = Vec2::new(-0.100, 1.487);
 const ANGLE: Vec2 = Vec2::new(-0.030, 1.520);
 /// Between neck and head. The chin hangs lower than that.
 const THROAT: f32 = 1.481;
+/// How far a place lies below the edge of the jaw, from the chin to the ears.
+pub(super) fn below_jaw(p: Vec3) -> f32 {
+    let edge = (ANGLE - CHIN).normalize();
+    (p.yz() - CHIN).dot(Vec2::new(edge.y, -edge.x))
+}
+
 /// The lips meet about here.
 const LIPS: Vec2 = Vec2::new(-0.119, 1.530);
 /// The corners of the mouth follow this share of the jaw, and so do lips
@@ -198,9 +204,7 @@ impl Mouth {
         let jaw = near + (far - near) * ramp(0., reach, below.abs());
         // It ends where the bone does, below at the throat and behind at the
         // ears.
-        let edge = (ANGLE - CHIN).normalize();
-        let past = (p.yz() - CHIN).dot(Vec2::new(edge.y, -edge.x));
-        let jaw = jaw * (1. - ramp(-0.004, 0.024, past)) * (1. - 0.9 * ramp(-0.050, -0.015, p.y));
+        let jaw = jaw * (1. - ramp(-0.004, 0.024, below_jaw(p))) * (1. - 0.9 * ramp(-0.050, -0.015, p.y));
         let away = Vec3::new(out.max(0.), p.y - line.x, p.z - line.y).length();
         let lip = 1. - ramp(0.25, 1., away / if lower { 0.020 } else { 0.016 });
         Share {

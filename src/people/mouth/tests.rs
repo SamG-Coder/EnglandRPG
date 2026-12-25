@@ -253,3 +253,47 @@ fn a_skin_without_lips_keeps_its_usual_weights() {
     f.triangles.clear();
     assert!(read(&f, &walk).is_none());
 }
+
+/// Passers-by have no mouth that opens. Their chins still have to stay under
+/// their noses when they look aside.
+#[test]
+fn a_chin_without_a_mouth_goes_with_the_head_as_well() {
+    use crate::people::binding::{Region, weights};
+    for h in [-0.09, 0., 0.105] {
+        let walk = level(h);
+        assert!(walk.mouth.is_none());
+        let pose = posed(&walk, Bite::default(), Rigid::ID);
+        let head = turned();
+        let up = Vec3::Z * h;
+        let bound = |p: Vec3| weights(p + up, &walk, Region::Body, None).resolve(&pose);
+        let off = |p: Vec3| bound(p).point(p + up).distance(head.point(p + up));
+        for side in [-1., 1.] {
+            for (x, y, z) in [
+                (0., -0.121, 1.498),
+                (0., -0.112, 1.489),
+                (0.015, -0.115, 1.496),
+                (0.030, -0.100, 1.503),
+                (0.045, -0.070, 1.514),
+                (0.030, -0.112, 1.530),
+            ] {
+                let p = Vec3::new(side * x, y, z);
+                assert!(off(p) < 1.5e-3, "{p} stays behind by {}", off(p));
+            }
+        }
+        // The throat stays, and nothing between them breaks.
+        let low = Vec3::new(0., -0.070, 1.440);
+        assert!(bound(low).point(low + up).distance(low + up) < 1e-4);
+        for x in [0., 0.02, 0.035, 0.044, 0.055] {
+            for y in [-0.115, -0.095, -0.075, -0.050, -0.030, -0.010] {
+                let at = |k: i32| {
+                    let p = Vec3::new(x, y, 1.42 + 0.001 * k as f32) + up;
+                    bound(p).point(p)
+                };
+                for k in 0..140 {
+                    let step = at(k + 1).distance(at(k));
+                    assert!((0.0002..0.0045).contains(&step), "{step} at {x} {y} {k}");
+                }
+            }
+        }
+    }
+}
