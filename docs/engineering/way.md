@@ -56,6 +56,17 @@ Ten places in each lock, four directions from each, at 1.6 m and 2.6 m, 1280 x 7
 | Lock A, the way and the village | 1.91 | 25 |
 | Lock B, the way and York | 1.13 | 35 |
 
+## What it costs
+
+2560 x 1440 with DLSS Quality and DLSS 5, two people, one o'clock, one run beside other work on the machine. Milliseconds on the card for the middle picture of sixty, by station:
+
+| | 62 | 300 | 440 | 690 | 860 | 1040 | 1160 | 1300 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Whole picture | 35.0 | 23.4 | 34.1 | 31.5 | 30.8 | 25.3 | 26.9 | 33.3 |
+| Tracing alone | 19.2 | 7.7 | 18.0 | 15.6 | 14.9 | 9.2 | 11.0 | 17.5 |
+
+That is more than the 22 ms that were the aim. From the village the lane costs the same (35.9 ms at station 62), so it is not the size of the scene but the leaves close to him. Without ferns and brambles, without grass, or without the trees farther than 75 m from the road it became at most 1.5 ms faster. The textures, corners and trees of the way take about 2 GB on the card.
+
 ## What carries him over the bridge
 
 The game asks the parts called `Ground |` how high his feet are. The boards are not among them, so the earth in their joints is a part of its own, 12 mm below their upper side.

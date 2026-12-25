@@ -60,7 +60,7 @@ An experiment in a mode of its own. Day and night pass, the people of the villag
 - [swim in the pond](docs/history/swimming.md), get tired and come out wet
 - fight or give up, and run into trouble with the owner of a stolen thing, the neighbours, the constable and the watch at night, whose [punishments](docs/history/punishments.md) grow harder each time.
 
-A quarter of [York](docs/history/york.md) has a [scene of its own](docs/engineering/york.md), from Monk Bar to the Thursday Market. A hundred and eight invented townspeople have names, trades and days there: they sell, buy, talk, keep the night watch and go home. Whoever has no body yet stays away. The [land between the village and York](docs/history/way.md) is a [third scene](docs/engineering/way.md): a mile of road over the Wolds, down through a wood and over the Derwent.
+A quarter of [York](docs/history/york.md) has a [scene of its own](docs/engineering/york.md), from Monk Bar to the Thursday Market. A hundred and eight invented townspeople have names, trades and days there: they sell, buy, talk, keep the night watch and go home. Whoever has no body yet stays away. The [land between the village and York](docs/history/way.md) is a [third scene](docs/engineering/way.md): nearly a mile of road over the Wolds, down through a wood and over the Derwent.
 
 It needs [fitted characters](tools/people/README.md), who are not part of the repository. [How to start it, and all the keys](docs/running.md#the-living-village) · [Start menu and saved games](docs/running.md#start-menu) · [What works and what is still missing](docs/production/systems.md#how-far-they-are)
 
