@@ -230,32 +230,37 @@ impl Neighbours {
             all: vec![],
             first: floor.moving.len(),
         };
-        for (who, (walk, place)) in people.into_iter().enumerate() {
-            it.all.push(Neighbour {
-                walk,
-                gait: Locomotion::idle(Vec3::ZERO, 0.),
-                place: Vec3::ZERO,
-                side: Vec2::NEG_Y,
-                frame: None,
-                course: None,
-                velocity: Vec2::ZERO,
-                along: Vec2::NEG_Y,
-                drawn: Vec3::ZERO,
-                stale: false,
-                again: false,
-                restless: 0.,
-                swift: false,
-                aside: 0.,
-                alone: 0.,
-                turned: false,
-                told: None,
-                down: false,
-                buried: false,
-            });
-            floor.moving.push(NOWHERE);
-            it.put(who, place, floor)?;
+        for (walk, place) in people {
+            it.add(walk, place, floor);
+            it.put(it.all.len() - 1, place, floor)?;
         }
         Ok(it)
+    }
+
+    /// He belongs there, but nobody meets him until he is put somewhere.
+    pub fn add(&mut self, walk: Arc<Walk>, [at, side]: [Vec2; 2], floor: &mut Footing) {
+        self.all.push(Neighbour {
+            walk,
+            gait: Locomotion::idle(Vec3::ZERO, 0.),
+            place: at.extend(floor.ground_height(at)),
+            side,
+            frame: None,
+            course: None,
+            velocity: Vec2::ZERO,
+            along: Vec2::NEG_Y,
+            drawn: Vec3::ZERO,
+            stale: false,
+            again: false,
+            restless: 0.,
+            swift: false,
+            aside: 0.,
+            alone: 0.,
+            turned: false,
+            told: None,
+            down: false,
+            buried: true,
+        });
+        floor.moving.push(NOWHERE);
     }
 
     /// He stands at the first point from now on, and that side is his front.

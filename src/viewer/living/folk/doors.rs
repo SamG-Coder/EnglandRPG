@@ -26,11 +26,19 @@ impl Village {
     /// leap everybody already is where he belongs. The one who has the place
     /// against the player stays on the doorstep.
     pub(super) fn go_in(&mut self, leap: bool, now: &mut Now) {
+        for man in self.all.iter().filter(|man| man.nowhere) {
+            if !now.parish.hidden.contains(&man.who) {
+                now.parish.hidden.insert(man.who.clone());
+            }
+        }
         if now.parish.place == Place::Wharram {
             return;
         }
         for i in 0..self.bodies {
             let man = &self.all[i];
+            if man.nowhere {
+                continue;
+            }
             let Feet::Neighbour(n) = man.feet else {
                 now.parish.hidden.remove(&man.who);
                 continue;
@@ -110,6 +118,27 @@ impl Village {
             man.goes = Goes::Nowhere;
         }
         Ok(true)
+    }
+
+    /// There was no room for him where he belonged. He is there as soon as he
+    /// belongs to a place with room, while nobody looks at it.
+    pub(super) fn turns_up(
+        &mut self,
+        i: usize,
+        round: usize,
+        now: &mut Now,
+        frames: &mut [Frame],
+    ) -> Result<()> {
+        let spot = self.rounds.spot(round, self.all[i].place);
+        let free = self.fresh < FRESH || unseen(spot[0], now);
+        if !free || !self.set_down(i, spot, &[], now, frames)? {
+            self.all[i].wait = LOOKS_OUT;
+            return Ok(());
+        }
+        let man = &mut self.all[i];
+        (man.nowhere, man.side) = (false, spot[1]);
+        now.parish.hidden.remove(&man.who);
+        Ok(())
     }
 
     /// He stands on the doorstep again, if nobody sees him come out and there

@@ -114,6 +114,8 @@ struct Villager {
     sought: Vec2,
     /// Seconds until he goes on, or asks for a way again.
     wait: f32,
+    /// He is not in this place yet, because there was no room for him.
+    nowhere: bool,
     /// Where somebody is who speaks to him, and the side that he turns to
     /// where he has to stop on his way.
     called: Option<Vec2>,
@@ -165,21 +167,26 @@ const RINGS: usize = 8;
 
 /// Where somebody can stand near this point without touching anybody.
 fn room(floor: &Footing, at: Vec2, taken: &[Vec2]) -> Option<Vec2> {
-    let ring = (0..RINGS * 8).map(|i| {
-        let way = Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4);
-        at + way * (0.6 + 0.4 * (i / 8) as f32)
-    });
     let fits = |p: &Vec2| {
         // Not behind a wall either.
         let reached = || {
             let eye = floor.step(p.extend(0.), Vec3::ZERO);
             floor.step(eye, (at - *p).extend(0.)).truncate()
         };
-        floor.clear(*p)
-            && taken.iter().all(|q| q.distance(*p) > APART)
-            && reached().distance(at) < 0.5
+        is_free(floor, *p, taken) && reached().distance(at) < 0.5
     };
-    iter::once(at).chain(ring).find(fits)
+    iter::once(at).chain(rings(at)).find(fits)
+}
+
+fn rings(at: Vec2) -> impl Iterator<Item = Vec2> {
+    (0..RINGS * 8).map(move |i| {
+        let way = Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4);
+        at + way * (0.6 + 0.4 * (i / 8) as f32)
+    })
+}
+
+fn is_free(floor: &Footing, at: Vec2, taken: &[Vec2]) -> bool {
+    floor.clear(at) && taken.iter().all(|q| q.distance(at) > APART)
 }
 
 /// One of those whom the duel moves has been put somewhere else and stands
@@ -260,6 +267,7 @@ impl Village {
                 errand: None,
                 sought: Vec2::ZERO,
                 wait: 0.,
+                nowhere: false,
                 called: None,
                 halts: None,
                 rail: None,
@@ -287,10 +295,31 @@ impl Village {
                 None => (work::PLACES.get(n))
                     .with_context(|| format!("nobody knows where {} belongs", man.who))?[0],
             };
-            let at = room(floor, place[0], &taken)
-                .with_context(|| format!("there is no room for {}", man.who))?;
-            taken.push(at);
-            others.push((walk.clone(), [at, place[1]]));
+            // A place comes without somebody rather than not at all.
+            let at = room(floor, place[0], &taken).or_else(|| {
+                let beside = rings(place[0]).find(|p| is_free(floor, *p, &taken));
+                let instead = match beside {
+                    Some(at) => format!("stands at {at:.1}"),
+                    None => "is not seen before he goes elsewhere".into(),
+                };
+                eprintln!(
+                    "There is no room for {} at {:.1}, so he {instead}",
+                    man.who, place[0]
+                );
+                beside
+            });
+            taken.extend(at);
+            others.push((walk.clone(), at, place));
+        }
+        for (man, (_, at, _)) in all.iter_mut().skip(1).zip(&others) {
+            man.nowhere = at.is_none();
+        }
+        let mut stands = Neighbours::new(player.clone(), vec![], floor)?;
+        for (n, (walk, at, place)) in others.into_iter().enumerate() {
+            stands.add(walk, place, floor);
+            if let Some(at) = at {
+                stands.put(n, [at, place[1]], floor)?;
+            }
         }
         Ok(Self {
             rounds,
@@ -301,7 +330,7 @@ impl Village {
             second: 0,
             walks: walks.to_vec(),
             all,
-            others: Neighbours::new(player.clone(), others, floor)?,
+            others: stands,
             left: vec![],
             clock: hours::PACE,
             fresh: 0.,
@@ -497,6 +526,9 @@ impl Village {
                 // Later he comes on his own feet from where he is.
                 self.all[i].goes = Goes::Soon;
             } else if i < self.bodies {
+                if std::mem::take(&mut self.all[i].nowhere) {
+                    now.parish.hidden.remove(&self.all[i].who);
+                }
                 taken.extend(self.stand(i, now).map(|(at, ..)| at));
             }
         }
@@ -614,6 +646,9 @@ impl Village {
         let man = &mut self.all[i];
         if !matches!(man.goes, Goes::Soon) || man.wait > 0. || man.called.is_some() {
             return Ok(());
+        }
+        if man.nowhere {
+            return self.turns_up(i, round, now, frames);
         }
         if self.comes_from_inside(i, round, now, frames)? {
             return Ok(());

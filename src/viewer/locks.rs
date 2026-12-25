@@ -21,10 +21,16 @@ const LETS_GO: f32 = 400.;
 /// that has not been done for so many seconds.
 const NEAR: f32 = 60.;
 const OLD: f64 = 45.;
-/// Seconds until it is tried again, and until then if something is wrong with
-/// the place itself.
+/// Until it is tried again. If something is wrong with the place itself it
+/// takes twice as long each time, because reading a place is hard work for the
+/// whole machine.
 const AGAIN: Duration = Duration::from_secs(2);
-const BROKEN: Duration = Duration::from_secs(60);
+const BROKEN: Duration = Duration::from_secs(5);
+const LONGEST: Duration = Duration::from_secs(60);
+
+fn after(fails: u32) -> Duration {
+    LONGEST.min(BROKEN * (1 << fails.min(4)))
+}
 /// So much of the card has to be left when the other place is there. If there
 /// is less than `lost::ROOM`, it goes again.
 pub(super) const LEFT: u64 = 3 << 29;
@@ -45,6 +51,8 @@ pub(super) struct Locks {
     next: Option<(&'static Lock, Stream)>,
     /// When it is tried again.
     waits: Option<Instant>,
+    /// How often in a row a place could not be read.
+    fails: u32,
     /// Places that go. They have to be gone before the card is.
     goes: Vec<JoinHandle<Result<()>>>,
 }
@@ -130,13 +138,15 @@ impl Live {
             Ok(there) => there,
             Err(reason) => {
                 eprintln!("{} was not fetched: {reason:#}", to.to.name());
-                self.locks.waits = Some(Instant::now() + BROKEN);
+                self.locks.waits = Some(Instant::now() + after(self.locks.fails));
+                self.locks.fails += 1;
                 return self.locks.lets_go();
             }
         };
         let Some(ready) = there.filter(|_| to.to == lock.to) else {
             return self.goes_through(lock, at);
         };
+        self.locks.fails = 0;
         // What he sees now comes first.
         let short = (self.renderer.g.room()).is_some_and(|room| room < lost::ROOM);
         if short || self.pause.has_lost_presentation() {
@@ -259,5 +269,16 @@ impl Live {
             living.goes_over_in_the_dark(lock);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_broken_place_is_tried_again_soon_and_then_more_and_more_seldom() {
+        let all = [0, 1, 2, 3, 4, 99].map(|fails| after(fails).as_secs());
+        assert_eq!(all, [5, 10, 20, 40, 60, 60]);
     }
 }

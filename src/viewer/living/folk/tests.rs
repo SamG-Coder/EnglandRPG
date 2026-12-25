@@ -808,6 +808,54 @@ fn the_rain_sends_them_in_and_the_dry_ground_out_again() {
     assert_eq!(stage.state(1), ("bed", Some(Act::Sleep), true));
 }
 
+/// The village with one more wall, which stands where Alan works.
+fn walled_in(half: f32) -> Stage {
+    let edge = Vec2::splat(30.);
+    let floor = Footing::level([-edge, edge], Vec2::splat(-19.)).unwrap();
+    let mut solids = HOUSES.to_vec();
+    solids.push([3. - half, 14. - half, 3. + half, 14. + half]);
+    let mut stage = Stage::elsewhere(
+        &CAST,
+        [PLACES, ROUNDS],
+        floor.with_solids(&solids),
+        FAR_AWAY,
+    );
+    stage.draw(1. / 30.);
+    assert!(stage.floor.clear(stage.at(1)));
+    stage
+}
+
+#[test]
+fn a_village_comes_even_if_somebody_belongs_inside_a_wall() {
+    let stack = Vec2::new(3., 14.);
+    let hidden = |stage: &Stage| stage.living.parish.hidden.contains("alan");
+    // He stands beside a thin one.
+    let stage = walled_in(0.2);
+    assert!(!hidden(&stage) && stage.floor.clear(stage.at(2)));
+    assert!((0.3..3.5).contains(&stage.at(2).distance(stack)));
+    // Out of a thick one he cannot come anywhere. Nobody sees him or meets him
+    // there, until the hour comes at which he goes home.
+    for leaps in [false, true] {
+        let mut stage = walled_in(5.);
+        assert!(hidden(&stage));
+        stage.run(30., 5.);
+        assert!(hidden(&stage));
+        if leaps {
+            stage.living.go_on_to(20.);
+            stage.draw(1. / 30.);
+        } else {
+            stage.haste = 300.;
+            while stage.living.parish.now.hour() < 20. {
+                stage.draw(1. / 30.);
+            }
+            stage.haste = 1.;
+            stage.run(30., 5.);
+        }
+        assert!(!hidden(&stage), "{leaps}");
+        assert_eq!(stage.state(2), ("bunk", Some(Act::Sleep), true));
+    }
+}
+
 mod errands;
 mod talk;
 mod week;
