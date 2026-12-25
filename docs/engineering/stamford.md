@@ -12,7 +12,7 @@ The village at the river stands between stations 938 and 1075 of the road, and i
 | `chapel.py` | the chapel and the hermit's cell |
 | `homes.py` | four closed houses, the ale house with its room, the common oven |
 | `doorsteps.py` | what stands before each house |
-| `boulders.py` | fourteen river stones of about 3,000 corners, which lie as 1,400 copies on the weir, at the ford, against the bank by the mill and at the corners of the houses |
+| `boulders.py` | fourteen river stones of about 3,000 corners for the weir, the ford and the bank by the mill, eight squared pieces of chalk for the corners of the houses, and clods for the beds. All of them lie as copies |
 | `test_stamford.py` | whether he can get everywhere, the limits, no two houses alike, a wheel that touches nothing |
 
 It uses the kits that are there: crucks, daub and straw of the village's houses (`tools/city/cottage.py`), York's fronts, tiles and stones, furniture and goods. It brings no texture of its own.
@@ -41,6 +41,19 @@ Metres of the way, distances up the river from the bridge.
 | Crest | at 150 m by the mill, .62 m farther up for each metre away from it, at 165 m on the other bank |
 | Race | 11.9 to 13.1 m left of the middle, from 144.3 to 153.2 m, sluice at 150.55 m |
 | Wheel | shaft at (-250.3, 262.8), height -47.21, radius 2.02, 0.92 wide, seven turns in a minute |
+
+What grows at the water between the bridge and the weir is in `stamford.waterside`: sedge and rushes at the edge, long grass on the bank, and gaps at the bridge, the landing and the ford.
+
+## Against photographs
+
+One round on 25 December 2026. The pictures on Wikimedia Commons that help most show the mill and the weir at Buttercrambe, farther up the same river, and its banks: [mill and weir](https://commons.wikimedia.org/wiki/File:Mill_and_weir_at_Buttercrambe_-_geograph.org.uk_-_7609773.jpg), [weir](https://commons.wikimedia.org/wiki/File:Buttercrambe_Weir_-_geograph.org.uk_-_7609774.jpg), [bank near Derwent Dale Farm](https://commons.wikimedia.org/wiki/File:Riverbank_near_Derwent_Dale_Farm_-_geograph.org.uk_-_8043031.jpg). Nothing of them is on our sheets.
+
+| Photograph | Ours before | Now |
+| --- | --- | --- |
+| The bank is green down to the water, with reeds and long grass | bare earth for a metre above the water | sedge, rushes and long grass, bare only where people and cattle go down |
+| A wall holds the bank beside the mill, and the mill stands with its foot in the water | bare earth stood upright beside the race | a wall with coping stones |
+| Trees and bushes hang over the river on both sides | single alders and willows on top of the bank | the same. **Open** |
+| Duckweed covers the still pond | open water | the same. Whether a pond had so much of it in 1368 we do not know. **Hold** |
 
 ## For people
 
