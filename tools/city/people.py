@@ -323,6 +323,10 @@ def streets(book, city):
         if book.several(f'shop-{len(shops)+1}', spots, 'rest',
                         'R, shops had boards that fold down. C for this one', 2):
             shops.append(at)
+            # he who sells there, on the floor of the house
+            front, place, look = min(city.sellers, key=lambda q: np.hypot(*(q[0]-at)))
+            if np.hypot(*(front-at)) < 1.2:
+                book.put(f'sells-{len(shops)}', place, look, 'work', 'C, the free floor behind the board')
     for id_, at, why in (
             ('talk-bar', plan.bar(-3.4, -12.5), 'inside the bar'), ('talk-aldwark', (-13.5, -47.), 'at Aldwark'),
             ('talk-close', (-70.5, -91.), 'before the gate of the close'), ('talk-row', (-93., -196.), 'before Lady Row'),
@@ -393,7 +397,8 @@ def check(book, seats=()):
         tight = min(f.spare(p) for p in plan.resample(row['points'], .5))
         if tight <= 0.:
             bad.append(f"the lane {row['name']} runs into something ({tight:.2f} m)")
-    rows = [(p['id'], q) for p in book.places for q in spots_of(p)]
+    # The shops are closed boxes to this map, so shops.py has looked after the places of those who sell.
+    rows = [(p['id'], q) for p in book.places if not p['id'].startswith('sells-') for q in spots_of(p)]
     rows += [(h['id'], np.array(q)) for h in book.houses for k in ('bed', 'yard') for q, _ in h[k]]
     for id_, q in rows:
         if f.spare(q) < SPARE:

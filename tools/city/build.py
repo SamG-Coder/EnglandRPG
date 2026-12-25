@@ -90,7 +90,7 @@ class City:
         self.village = Village()
         self.taken, self.footprints = [], []
         # what people come for: doors, shop boards, stalls and carts
-        self.doors, self.counters, self.stalls, self.carts = [], [], [], []
+        self.doors, self.counters, self.sellers, self.stalls, self.carts = [], [], [], [], []
         # what shines and smokes, and the parts that shine
         self.smokes, self.lamps, self.fires = [], [], []
         # rooms that one can enter: their floors, their light and their seats
