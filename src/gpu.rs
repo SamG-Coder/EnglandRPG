@@ -713,7 +713,8 @@ impl Gpu {
                 .buffer_device_address(true);
             let supported = inst.get_physical_device_features(physical);
             let joins = gentle::Joiner::family(inst, physical)
-                .filter(|_| supported.sparse_binding == vk::TRUE);
+                .filter(|_| supported.sparse_binding == vk::TRUE)
+                .filter(|_| std::env::var_os("ENGLANDRPG_ONE_QUEUE").is_none());
             let queue_info: Vec<_> = (std::iter::once(family).chain(joins))
                 .map(|family| {
                     vk::DeviceQueueCreateInfo::default()
