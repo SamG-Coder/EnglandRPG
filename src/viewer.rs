@@ -73,6 +73,11 @@ struct Playback {
     panel_stop: Option<f32>,
     shutter_stop: Option<f32>,
     breeze: bool,
+    /// Whether the mills grind, how fast their wheels go by now, and for how
+    /// many seconds they have gone.
+    grinds: bool,
+    runs: f32,
+    wheel: f64,
     blackout: bool,
     experiment: Option<Experiment>,
 }
@@ -100,6 +105,9 @@ impl Playback {
             panel_stop: None,
             shutter_stop: None,
             breeze: true,
+            grinds: true,
+            runs: 1.,
+            wheel: time.wheel,
             blackout: false,
             experiment: o.experiment.then(Experiment::default),
         }
@@ -152,6 +160,10 @@ impl Playback {
             }
             if self.breeze {
                 self.wind = self.wind_after(dt);
+                // The gate comes down, and the wheel runs on for some turns.
+                let goal = f32::from(u8::from(self.grinds));
+                self.runs += (goal - self.runs).clamp(-dt / 20., dt / 8.);
+                self.wheel += f64::from(dt * self.runs);
             }
             self.fire = (self.fire + f64::from(dt)) % 86400.;
             self.weather_time = (self.weather_time + f64::from(dt)) % 86400.;
@@ -178,6 +190,7 @@ impl Playback {
             light: self.panel_stop.unwrap_or(light),
             rigid: self.shutter_stop.unwrap_or(rigid),
             wind: self.wind as f32,
+            wheel: self.wheel,
         }
     }
 }
@@ -892,6 +905,8 @@ impl Live {
         if keys.takes_over() {
             self.playback.follow = false;
         }
+        let living = self.living.as_ref();
+        self.playback.grinds = living.is_none_or(|living| living.parish.now.grinds());
         let time = self.playback.advance(dt);
         let extraction = Instant::now();
         crate::clock::lap("take a frame");
@@ -1582,6 +1597,23 @@ mod tests {
                 ..halfway
             }
         );
+    }
+    #[test]
+    fn the_wheel_runs_out_when_the_mill_stops() {
+        let o = Options::parse(["a", "--walk"].map(str::to_string).into_iter()).unwrap();
+        let mut p = Playback::new(&o);
+        p.advance(0.5);
+        assert_eq!(p.wheel, 0.5);
+        p.grinds = false;
+        for _ in 0..400 {
+            p.advance(0.1);
+        }
+        let stands = p.wheel;
+        assert!((8.0..13.0).contains(&stands), "{stands}");
+        assert_eq!(p.advance(0.1).wheel, stands);
+        p.grinds = true;
+        p.advance(0.1);
+        assert!(p.wheel > stands);
     }
     #[test]
     fn only_the_master_pause_stops_burning() {
