@@ -278,12 +278,12 @@ impl Live {
                 let top = u32::from(
                     a.transforms != b.transforms
                         || bottom > 0
-                        || (a.wind != b.wind && r.world.stem_count() > 0),
+                        || (a.wind != b.wind && r.place.world.stem_count() > 0),
                 );
                 ensure!(
-                    r.world.updates == [bottom, top],
+                    r.place.world.updates == [bottom, top],
                     "{stage} expected [{bottom}, {top}] updates, got {:?}",
-                    r.world.updates
+                    r.place.world.updates
                 );
             }
             if tap {
@@ -351,7 +351,7 @@ impl Live {
                 "stage":stage, "frame":end, "samples":r.samples, "mean_y":y, "lit_pixels":lit,
                 "max_display_error":error, "running":p.running, "guided":p.follow,
                 "blackout":p.blackout, "grounded":self.grounded, "wind":p.wind,
-                "phase":p.phase, "channels":channels, "updates":r.world.updates,
+                "phase":p.phase, "channels":channels, "updates":r.place.world.updates,
                 "history":(end > 10).then_some(history), "lamp":b.light[0].to_array(),
                 "eye":r.camera.eye.to_array(),
                 "forward":r.camera.forward.to_array()

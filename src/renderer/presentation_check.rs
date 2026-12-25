@@ -69,7 +69,7 @@ impl Renderer {
             .as_ref()
             .ok_or_else(|| anyhow::anyhow!("missing SR output"))?
             .diagnostic_images()?;
-        let gain = self.loaded.gain;
+        let gain = self.place.loaded.gain;
         let data = self.read_image::<[u16; 4]>(output, self.film.output)?;
         let mut output = Vec::with_capacity(data.len());
         for pixel in data {

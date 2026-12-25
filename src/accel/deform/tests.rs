@@ -336,7 +336,7 @@ impl super::Deformer {
         r: &World,
         s: &Scene,
         q: &mut Queue,
-        g: &std::rc::Rc<Gpu>,
+        g: &std::sync::Arc<Gpu>,
     ) -> Result<Vec<serde_json::Value>> {
         let data = drivers(s)?;
         let mut results = vec![];

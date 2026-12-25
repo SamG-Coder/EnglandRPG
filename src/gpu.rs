@@ -17,8 +17,10 @@ use std::{
     collections::BTreeMap,
     ffi::{CStr, c_void},
     panic::Location,
-    rc::Rc,
-    sync::atomic::{AtomicUsize, Ordering},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, AtomicUsize, Ordering},
+    },
     time::{Duration, Instant},
 };
 use winit::{
@@ -27,6 +29,7 @@ use winit::{
 };
 
 pub(crate) mod swept;
+pub mod slice;
 
 static ERRORS: AtomicUsize = AtomicUsize::new(0);
 
@@ -113,16 +116,63 @@ unsafe extern "system" fn debug(
 }
 struct Instance {
     #[cfg(streamline)]
-    streamline: Option<Session>,
+    streamline: Option<Own<Session>>,
     _entry: ash::Entry,
     raw: ash::Instance,
     debug: Option<(debug_utils::Instance, vk::DebugUtilsMessengerEXT)>,
     surface: Option<(surface::Instance, vk::SurfaceKHR)>,
 }
+/// Something for the thread that has made it, and for no other. The card can be
+/// shared, but the presentation library belongs to the thread with the window.
+#[cfg(streamline)]
+struct Own<T> {
+    it: std::mem::ManuallyDrop<T>,
+    thread: std::thread::ThreadId,
+}
+
+// SAFETY: every way to what is inside asks for the thread first, and another
+// one does not even drop it.
+#[cfg(streamline)]
+unsafe impl<T> Send for Own<T> {}
+#[cfg(streamline)]
+unsafe impl<T> Sync for Own<T> {}
+
+#[cfg(streamline)]
+impl<T> Own<T> {
+    fn new(it: T) -> Self {
+        Self {
+            it: std::mem::ManuallyDrop::new(it),
+            thread: std::thread::current().id(),
+        }
+    }
+
+    fn is_here(&self) -> bool {
+        self.thread == std::thread::current().id()
+    }
+
+    fn get(&self) -> Option<&T> {
+        self.is_here().then_some(&*self.it)
+    }
+
+    fn get_mut(&mut self) -> Option<&mut T> {
+        self.is_here().then_some(&mut *self.it)
+    }
+}
+
+#[cfg(streamline)]
+impl<T> Drop for Own<T> {
+    fn drop(&mut self) {
+        if self.is_here() {
+            // SAFETY: nobody can use it after this.
+            unsafe { std::mem::ManuallyDrop::drop(&mut self.it) }
+        }
+    }
+}
+
 impl Drop for Instance {
     fn drop(&mut self) {
         #[cfg(streamline)]
-        if let Some(sl) = &self.streamline {
+        if let Some(sl) = self.streamline.as_ref().and_then(Own::get) {
             sl.shutdown();
         }
         unsafe {
@@ -210,7 +260,7 @@ impl Instance {
             drop(layer_path);
             let mut inst = Self {
                 #[cfg(streamline)]
-                streamline,
+                streamline: streamline.map(Own::new),
                 _entry: entry,
                 raw,
                 debug: None,
@@ -383,10 +433,10 @@ pub struct Gpu {
     pub bits: u32,
     memory: vk::PhysicalDeviceMemoryProperties,
     budget_ext: bool,
-    committed: std::cell::Cell<u64>,
-    peak: std::cell::Cell<u64>,
+    committed: AtomicU64,
+    peak: AtomicU64,
     /// Bytes on the card by the line that asked for them.
-    ledger: RefCell<BTreeMap<&'static Location<'static>, u64>>,
+    ledger: Mutex<BTreeMap<&'static Location<'static>, u64>>,
 }
 impl Drop for Gpu {
     fn drop(&mut self) {
@@ -401,7 +451,7 @@ impl Drop for Gpu {
     }
 }
 impl Gpu {
-    pub fn new(window: Option<&Window>, validate: bool, filter: &str) -> Result<Rc<Self>> {
+    pub fn new(window: Option<&Window>, validate: bool, filter: &str) -> Result<Arc<Self>> {
         #[cfg(streamline)]
         if window.is_some() {
             let attempt = Session::open().and_then(|session| {
@@ -426,7 +476,7 @@ impl Gpu {
     }
     #[cfg(streamline)]
     pub(crate) fn streamline(&self) -> Option<&Session> {
-        self.instance.streamline.as_ref()
+        self.instance.streamline.as_ref().and_then(Own::get)
     }
     pub(crate) fn mark(&self, marker: Marker) {
         #[cfg(streamline)]
@@ -441,7 +491,7 @@ impl Gpu {
         validate: bool,
         filter: &str,
         #[cfg(streamline)] streamline: Option<Session>,
-    ) -> Result<Rc<Self>> {
+    ) -> Result<Arc<Self>> {
         unsafe {
             let instance = Instance::create(
                 window,
@@ -620,6 +670,7 @@ impl Gpu {
                     if instance
                         .streamline
                         .as_ref()
+                        .and_then(Own::get)
                         .is_some_and(|sl| sl.sync.is_some())
                     {
                         let ext = ash::ext::swapchain_maintenance1::NAME;
@@ -722,7 +773,7 @@ impl Gpu {
             let dev = inst.create_device(physical, &create, None)?;
             crate::load_mark("device created");
             #[cfg(streamline)]
-            if let Some(sl) = &mut instance.streamline {
+            if let Some(sl) = instance.streamline.as_mut().and_then(Own::get_mut) {
                 let immediate = instance.surface.as_ref().is_some_and(|(surface, s)| {
                     let usage = vk::ImageUsageFlags::TRANSFER_SRC
                         | vk::ImageUsageFlags::TRANSFER_DST
@@ -755,7 +806,7 @@ impl Gpu {
                 "{} driver {} | timestamp {} ns | sync validation {}",
                 name, props.driver_version, props.limits.timestamp_period, validate
             );
-            Ok(Rc::new(Self {
+            Ok(Arc::new(Self {
                 instance,
                 physical,
                 dev,
@@ -870,6 +921,11 @@ impl Gpu {
             swapchain::Device::new(&self.instance.raw, &self.dev),
         ))
     }
+    fn ledger(&self) -> std::sync::MutexGuard<'_, BTreeMap<&'static Location<'static>, u64>> {
+        // A number that is off by one buffer harms nobody.
+        let ledger = self.ledger.lock();
+        ledger.unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
     pub fn memory_stats(&self) -> serde_json::Value {
         let mut heaps = vec![];
         if self.budget_ext {
@@ -887,18 +943,18 @@ impl Gpu {
             }
         }
         // Which line of the program holds how many megabytes on the card.
-        let mut ledger: Vec<_> = (self.ledger.borrow().iter())
+        let mut ledger: Vec<_> = (self.ledger().iter())
             .map(|(at, bytes)| (bytes >> 20, format!("{}:{}", at.file(), at.line())))
             .filter(|(megabytes, _)| *megabytes > 0)
             .collect();
         ledger.sort_unstable_by(|a, b| b.cmp(a));
-        serde_json::json!({"buffer_bytes":self.committed.get(),"peak_buffer_bytes":self.peak.get(),"driver_device_local_bytes":heaps,"ledger_megabytes":ledger})
+        serde_json::json!({"buffer_bytes":self.committed.load(Ordering::Relaxed),"peak_buffer_bytes":self.peak.load(Ordering::Relaxed),"driver_device_local_bytes":heaps,"ledger_megabytes":ledger})
     }
 }
 
 pub type Usage = vk::BufferUsageFlags;
 pub struct Buffer {
-    pub gpu: Rc<Gpu>,
+    pub gpu: Arc<Gpu>,
     pub raw: vk::Buffer,
     memory: vk::DeviceMemory,
     pub size: u64,
@@ -915,10 +971,9 @@ impl Drop for Buffer {
             if self.memory != vk::DeviceMemory::null() {
                 self.gpu.dev.free_memory(self.memory, None);
             }
-            self.gpu
-                .committed
-                .set(self.gpu.committed.get() - self.allocated);
-            if let Some(entry) = self.gpu.ledger.borrow_mut().get_mut(self.owner)
+            let committed = &self.gpu.committed;
+            committed.fetch_sub(self.allocated, Ordering::Relaxed);
+            if let Some(entry) = self.gpu.ledger().get_mut(self.owner)
                 && self.device_local
             {
                 *entry -= self.allocated;
@@ -928,7 +983,7 @@ impl Drop for Buffer {
 }
 impl Buffer {
     #[track_caller]
-    pub fn new(g: &Rc<Gpu>, size: u64, usage: Usage, host: bool) -> Result<Self> {
+    pub fn new(g: &Arc<Gpu>, size: u64, usage: Usage, host: bool) -> Result<Self> {
         let owner = Location::caller();
         unsafe {
             ensure!(
@@ -993,10 +1048,10 @@ impl Buffer {
             }
             buf.memory = g.dev.allocate_memory(&info, None)?;
             buf.allocated = req.size;
-            g.committed.set(g.committed.get() + req.size);
-            g.peak.set(g.peak.get().max(g.committed.get()));
+            let before = g.committed.fetch_add(req.size, Ordering::Relaxed);
+            g.peak.fetch_max(before + req.size, Ordering::Relaxed);
             if buf.device_local {
-                *g.ledger.borrow_mut().entry(owner).or_default() += req.size;
+                *g.ledger().entry(owner).or_default() += req.size;
             }
             g.dev.bind_buffer_memory(raw, buf.memory, 0)?;
             Ok(buf)
@@ -1155,7 +1210,7 @@ struct Probes {
 }
 
 pub struct Queue {
-    g: Rc<Gpu>,
+    g: Arc<Gpu>,
     pool: vk::CommandPool,
     /// The part being recorded.
     pub cmd: vk::CommandBuffer,
@@ -1163,6 +1218,8 @@ pub struct Queue {
     fence: vk::Fence,
     stamps: vk::QueryPool,
     probes: Option<Probes>,
+    /// Another thread has the card, and this one hands its work over there.
+    hatch: Option<slice::Hatch>,
     /// They take turns, so one can be recorded while the other still runs.
     early: [Early; 2],
     /// Which one is being recorded, waits for its frame, or belongs to the
@@ -1210,7 +1267,10 @@ impl Drop for Queue {
     fn drop(&mut self) {
         unsafe {
             let d = &self.g.dev;
-            let _ = d.device_wait_idle();
+            // Beside a game nothing is under way that has not been waited for.
+            if self.hatch.is_none() {
+                let _ = d.device_wait_idle();
+            }
             if let Some(probes) = &self.probes {
                 d.destroy_query_pool(probes.pool, None);
             }
@@ -1226,7 +1286,7 @@ impl Drop for Queue {
 }
 
 impl Queue {
-    pub fn new(g: &Rc<Gpu>) -> Result<Self> {
+    pub fn new(g: &Arc<Gpu>) -> Result<Self> {
         unsafe {
             let pool = g.dev.create_command_pool(
                 &vk::CommandPoolCreateInfo::default().queue_family_index(g.family),
@@ -1240,6 +1300,7 @@ impl Queue {
                 fence: vk::Fence::null(),
                 stamps: vk::QueryPool::null(),
                 probes: None,
+                hatch: None,
                 early: [Early::new(g)?, Early::new(g)?],
                 leading: None,
                 waiting: None,
@@ -1270,6 +1331,16 @@ impl Queue {
             )?;
             Ok(q)
         }
+    }
+    /// For a thread beside the game. Whatever it finishes goes in there.
+    pub fn beside(g: &Arc<Gpu>, hatch: slice::Hatch) -> Result<Self> {
+        let mut q = Self::new(g)?;
+        q.hatch = Some(hatch);
+        Ok(q)
+    }
+    /// Whether its work has to come in slices.
+    pub fn is_beside(&self) -> bool {
+        self.hatch.is_some()
     }
     pub fn begin(&mut self) -> Result<vk::CommandBuffer> {
         ensure!(!self.pending, "previous presentation still owns this queue");
@@ -1485,6 +1556,16 @@ impl Queue {
         unsafe {
             let d = &self.g.dev;
             d.end_command_buffer(self.cmd)?;
+            if let Some(hatch) = &self.hatch {
+                let whole = present.is_none() && self.cmd == self.parts[0];
+                ensure!(whole, "only the window shows pictures");
+                d.reset_fences(&[self.fence])?;
+                hatch.hand(self.cmd, self.fence)?;
+                self.sent = Some(Instant::now());
+                d.wait_for_fences(&[self.fence], true, u64::MAX)?;
+                self.landed();
+                return self.timestamps();
+            }
             let commands = [self.cmd];
             let mut info = vk::SubmitInfo::default().command_buffers(&commands);
             let (wait, signal);

@@ -703,7 +703,7 @@ impl Live {
         ensure!(due.is_empty(), "the list ends before {due:?}");
         ensure!(self.frames >= rolls, "the list ends before the film");
         let r = &self.renderer;
-        let card = json!({"memory":r.g.memory_stats(),"structures":r.world.report});
+        let card = json!({"memory":r.g.memory_stats(),"structures":r.place.world.report});
         std::fs::write(dir.join("card.json"), card.to_string())?;
         if let Some(tape) = tape {
             tape.save(&dir.join("sound.wav"))?;

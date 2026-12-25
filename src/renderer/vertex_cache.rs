@@ -14,7 +14,7 @@ use anyhow::{Result, ensure};
 use ash::vk::{self, AccessFlags as Access, PipelineStageFlags as Stage};
 use bytemuck::Zeroable;
 use glam::UVec4;
-use std::rc::Rc;
+use std::sync::Arc;
 
 const MIB: u64 = 1 << 20;
 const FRAME_BUDGET: u64 = 4 * MIB;
@@ -34,7 +34,7 @@ pub(super) struct Cache {
 
 impl Cache {
     pub(super) fn new(
-        g: &Rc<Gpu>,
+        g: &Arc<Gpu>,
         q: &mut Queue,
         scene: &Scene,
         threads: bool,

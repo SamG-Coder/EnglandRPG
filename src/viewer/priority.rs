@@ -16,3 +16,17 @@ pub fn goes_first() {
 
 #[cfg(not(windows))]
 pub fn goes_first() {}
+
+/// The thread that calls this works with what the others leave of the cores.
+#[cfg(windows)]
+pub fn goes_last() {
+    const LOWEST: i32 = -2;
+    unsafe extern "system" {
+        fn GetCurrentThread() -> *mut std::ffi::c_void;
+        fn SetThreadPriority(thread: *mut std::ffi::c_void, priority: i32) -> i32;
+    }
+    unsafe { SetThreadPriority(GetCurrentThread(), LOWEST) };
+}
+
+#[cfg(not(windows))]
+pub fn goes_last() {}

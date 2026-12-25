@@ -33,6 +33,7 @@ pub(crate) mod preferences;
 pub(crate) mod priority;
 mod review;
 mod road;
+mod stream;
 mod swim;
 mod understudy;
 mod village_review;
@@ -184,6 +185,8 @@ fn live_step(seconds: f32) -> f32 {
 
 struct Live {
     audio: Option<crate::sound::Output>,
+    /// The place that he can come to next. It goes before the card.
+    stream: Option<stream::Stream>,
     // Retire the swapchain and any generated presents before releasing guides.
     chain: Chain,
     renderer: Renderer,
@@ -489,6 +492,7 @@ impl Live {
         let card = given.card.take().context("a card")?;
         Ok(Self {
             audio,
+            stream: None,
             renderer,
             chain: card.chain,
             pause: card.pause,
@@ -567,7 +571,7 @@ impl Live {
         }
     }
     fn press(&mut self, k: K, o: &Options) {
-        if k == K::F1 && self.renderer.outdoor {
+        if k == K::F1 && self.renderer.outdoor() {
             self.help = !self.help;
             self.cue.1 = 0.;
             return;
@@ -669,6 +673,7 @@ impl Live {
             // Do not let a diagnostic signal bleed into a different view.
             r.cut();
         }
+        let outdoor = r.outdoor();
         let s = &mut r.settings;
         match k {
             K::KeyC if self.footing.is_some() => {
@@ -677,7 +682,7 @@ impl Live {
                 self.grounded = !self.grounded;
                 p.follow = false;
             }
-            K::KeyH => s.curve = s.curve.next(r.outdoor),
+            K::KeyH => s.curve = s.curve.next(outdoor),
             K::F11 => {
                 self.chain.suspend();
                 let fullscreen = self.window.fullscreen().is_none();
@@ -694,7 +699,7 @@ impl Live {
                     p.running = true;
                 }
             }
-            K::KeyJ | K::KeyK if !r.outdoor => p.snap_studio(k),
+            K::KeyJ | K::KeyK if !outdoor => p.snap_studio(k),
             K::KeyU | K::KeyI | K::KeyN | K::KeyM | K::F6 => {
                 if let Some(experiment) = &mut p.experiment {
                     experiment.press(k);
@@ -729,7 +734,7 @@ impl Live {
             K::KeyR => {
                 player::cut(r, &mut self.player, self.home);
                 self.grounded =
-                    (o.grounded || o.walk || o.third_person || (r.outdoor && o.camera.is_none()))
+                    (o.grounded || o.walk || o.third_person || (r.outdoor() && o.camera.is_none()))
                         && self.footing.is_some();
                 *p = Playback::new(o);
             }
@@ -1070,7 +1075,7 @@ impl Live {
         r.darken(living.map_or(week.map_or(0., Week::dark), living::Living::dark));
         if let Some(panel) = panel {
             r.menu(panel)?;
-        } else if r.outdoor || self.bout.is_some() {
+        } else if r.outdoor() || self.bout.is_some() {
             use crate::legend::Text;
             let free = self.bout.as_ref().is_none_or(|bout| bout.duel.bare());
             let mut hint = self
@@ -1156,6 +1161,9 @@ impl Live {
         if o.smoke == 0 {
             ensure!(r.q.pending(), "live frame did not queue");
             self.pacing.queued(acquire, simulation, present, interval);
+            if let Some(stream) = &mut self.stream {
+                stream.goes_on(&self.renderer)?;
+            }
             // Generated pictures follow a frame at once and come first.
             if !self.pause.active.nvidia.presentation.generated() {
                 self.head_start(dt)?;
@@ -1371,7 +1379,7 @@ impl ApplicationHandler for App {
                 }
                 let known =
                     Input::movement_key(k) || (l.living.is_some() && living::Living::takes(k));
-                if l.pause.open() || (l.renderer.outdoor && !known) {
+                if l.pause.open() || (l.renderer.outdoor() && !known) {
                     return;
                 }
                 if !l.input.key(k, event.state, is_synthetic, event.repeat) {

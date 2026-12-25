@@ -6,10 +6,10 @@ use crate::gpu::Gpu;
 use anyhow::Result;
 use ash::{util::read_spv, vk};
 use bytemuck::Pod;
-use std::{io::Cursor, marker::PhantomData, rc::Rc};
+use std::{io::Cursor, marker::PhantomData, sync::Arc};
 
 pub(super) struct Kernel<T> {
-    gpu: Rc<Gpu>,
+    gpu: Arc<Gpu>,
     constants: PhantomData<T>,
     layout: vk::PipelineLayout,
     pipe: vk::Pipeline,
@@ -33,7 +33,7 @@ impl<T> Drop for Kernel<T> {
 impl<T: Pod> Kernel<T> {
     /// `data` lists the bindings of either turn.
     pub fn new<const N: usize>(
-        g: &Rc<Gpu>,
+        g: &Arc<Gpu>,
         shader: &[u8],
         data: [[vk::DescriptorBufferInfo; N]; 2],
     ) -> Result<Self> {

@@ -10,7 +10,7 @@ use anyhow::{Context, Result, ensure};
 use ash::vk;
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, Vec4};
-use std::{collections::BTreeMap, rc::Rc};
+use std::{collections::BTreeMap, sync::Arc};
 
 #[cfg(test)]
 mod tests;
@@ -427,7 +427,7 @@ pub(super) struct History {
 }
 
 impl History {
-    fn allocate(g: &Rc<Gpu>, ids: &std::ops::Range<u32>) -> Result<Self> {
+    fn allocate(g: &Arc<Gpu>, ids: &std::ops::Range<u32>) -> Result<Self> {
         // Both runs start where any card can start a binding.
         let span = ids.len().next_multiple_of(256 / size_of::<Vec4>());
         let bytes = (2 * span * size_of::<Vec4>()) as u64;
@@ -552,7 +552,7 @@ pub(super) struct Deformer {
 
 impl Deformer {
     pub fn upload(
-        g: &Rc<Gpu>,
+        g: &Arc<Gpu>,
         stage: &mut Staging<'_>,
         s: &Scene,
         vertices: &Buffer,

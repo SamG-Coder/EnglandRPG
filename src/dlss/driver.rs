@@ -11,7 +11,7 @@ use ash::{
 use std::{
     ffi::{CStr, CString, c_char},
     io::Cursor,
-    rc::Rc,
+    sync::Arc,
     sync::atomic::{AtomicBool, Ordering},
 };
 
@@ -113,7 +113,7 @@ fn subresource() -> vk::ImageSubresourceRange {
 
 pub struct Driver {
     pub(super) ray_available: bool,
-    g: Rc<Gpu>,
+    g: Arc<Gpu>,
     images: Vec<(Image, vk::DeviceMemory)>,
     dsl: vk::DescriptorSetLayout,
     pool: vk::DescriptorPool,
@@ -150,7 +150,7 @@ impl Drop for Driver {
 
 impl Driver {
     pub fn new(
-        g: &Rc<Gpu>,
+        g: &Arc<Gpu>,
         q: &mut Queue,
         base: vk::DescriptorSetLayout,
         [w, h]: [u32; 2],
@@ -219,7 +219,7 @@ impl Driver {
         );
         let mut this = Self {
             ray_available: false,
-            g: Rc::clone(g),
+            g: Arc::clone(g),
             images: Vec::with_capacity(total),
             dsl: vk::DescriptorSetLayout::null(),
             pool: vk::DescriptorPool::null(),

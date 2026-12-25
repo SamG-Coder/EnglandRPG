@@ -22,7 +22,7 @@ pub(super) fn address(buffer: &Buffer) -> UVec4 {
 impl Renderer {
     pub fn listen(&mut self) -> Result<()> {
         ensure!(
-            self.outdoor && !self.q.pending(),
+            self.outdoor() && !self.q.pending(),
             "expected an idle outdoor renderer"
         );
         self.listener = Some(Buffer::new(
@@ -42,7 +42,7 @@ impl Renderer {
             .ok_or_else(|| anyhow::anyhow!("listener disabled"))?;
         let mut probes = [Vec4::ZERO; 64];
         sensor.read_into(&mut probes)?;
-        Ok(crate::sound::Field::measure(&probes, self.pose.weather))
+        Ok(crate::sound::Field::measure(&probes, self.place.pose.weather))
     }
 }
 

@@ -329,7 +329,7 @@ impl Live {
                 neural: crate::nvidia::runtime::neural_rendering(),
                 ..self.chain.available()
             },
-            village: self.renderer.outdoor,
+            village: self.renderer.outdoor(),
             living: self.living.is_some(),
             titled: std::env::var_os(crate::title::CALLED).is_some(),
             audio: self.audio.is_some(),

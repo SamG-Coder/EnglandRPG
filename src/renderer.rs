@@ -14,7 +14,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, UVec4, Vec4};
 use std::{
     io::{Cursor, Write},
-    rc::Rc,
+    sync::Arc,
 };
 
 pub const OPAQUE_RESPONSE: &str = "projected_v1";
@@ -69,12 +69,15 @@ fn placement_tags_keep_flags_clear_across_the_sixteen_bit_boundary() {
 mod listen;
 mod power;
 mod presentation_check;
+mod place;
+use place::Form;
+pub use place::Place;
 mod rain;
 mod sky;
 mod stains;
 mod terrain;
 
-fn read_field<T: Pod>(g: &Rc<Gpu>, q: &mut Queue, field: &Buffer) -> Result<Vec<T>> {
+fn read_field<T: Pod>(g: &Arc<Gpu>, q: &mut Queue, field: &Buffer) -> Result<Vec<T>> {
     let dest = Buffer::new(g, field.size, Usage::TRANSFER_DST, true)?;
     let cmd = q.begin()?;
     q.barrier(
@@ -286,7 +289,7 @@ pub struct Settings {
 }
 
 struct Programs {
-    g: Rc<Gpu>,
+    g: Arc<Gpu>,
     dsl: vk::DescriptorSetLayout,
     pool: vk::DescriptorPool,
     // Frame history pair followed by the grass update. Its private
@@ -314,21 +317,21 @@ impl Programs {
     // The reconstruction backend and the geometry class are fixed for
     // this renderer, including across resize. Do not compile a traversal
     // program whose dispatch is unreachable in this configuration.
-    fn needed(
-        i: usize,
-        mode: crate::dlss::Mode,
-        has_glass: bool,
-        outdoor: bool,
-        has_fire: bool,
-        living: bool,
-    ) -> bool {
+    fn needed(i: usize, mode: crate::dlss::Mode, form: Form) -> bool {
         let reference = mode == crate::dlss::Mode::REFERENCE;
+        let Form {
+            glass,
+            outdoor,
+            fire,
+            living,
+            ..
+        } = form;
         match i {
             1 | 4 => reference,         // native resolve and edge samples
-            5 => has_glass,             // transmission
+            5 => glass,                 // transmission
             6 => reference && !outdoor, // edge support in the test room
-            7 => reference && !outdoor && has_glass,
-            11..=13 | 22 => has_fire, // a hearth can be lit in a studio too
+            7 => reference && !outdoor && glass,
+            11..=13 | 22 => fire,     // a hearth can be lit in a studio too
             14..=21 => outdoor,       // atmosphere, meadow, precipitation and listening probes
             meter::PASS => living,
             _ => true, // includes replay counters
@@ -353,18 +356,8 @@ impl Programs {
         }
     }
 
-    fn new(
-        g: &Rc<Gpu>,
-        settings: Settings,
-        has_glass: bool,
-        scene: &Scene,
-        map_bias: u32,
-        threads: bool,
-    ) -> Result<Self> {
-        let has_fill = scene.fill.is_some();
-        let field_edges = scene.site.is_some();
-        let has_fire = fire::places(scene) > 0;
-        let free_canopy = !scene.wind.is_empty() && scene.portal.is_none();
+    fn new(g: &Arc<Gpu>, settings: Settings, form: Form) -> Result<Self> {
+        let field_edges = form.outdoor;
         unsafe {
             let storage = Dt::STORAGE_BUFFER;
             let accel = Dt::ACCELERATION_STRUCTURE_KHR;
@@ -460,32 +453,36 @@ impl Programs {
             .iter()
             .enumerate()
             {
-                // Only the living village has small things, and only there the
-                // sun moves and the eyes get used to the light.
-                let living = !scene.objects.is_empty();
-                if !Self::needed(i, settings.dlss, has_glass, field_edges, has_fire, living) {
+                if !Self::needed(i, settings.dlss, form) {
                     continue;
                 }
                 let profile = match i {
                     0 => {
                         u32::from(settings.temporal)
-                            | (u32::from(has_glass) << 1)
-                            | (u32::from(has_fill) << 2)
-                            | (u32::from(scene.portal.is_some()) << 3)
+                            | (u32::from(form.glass) << 1)
+                            | (u32::from(form.fill) << 2)
+                            | (u32::from(form.portal) << 3)
                     }
                     3 => 0u32,
                     4 if field_edges => u32::MAX,
-                    4 | 6 => u32::from(free_canopy),
+                    4 | 6 => u32::from(form.free_canopy),
                     9 => 1u32,
                     10 => 2u32,
                     _ => u32::MAX,
                 };
-                let duel = u32::from(scene.armed());
+                let duel = u32::from(form.armed);
                 let [across, down] = Self::group(g, i);
-                let forms = [threads, !living, scene.people().is_some()];
+                let forms = [form.threads, !form.living, form.people];
                 let [threads, still, people] = forms.map(u32::from);
                 let constants = [
-                    profile, map_bias, duel, across, down, threads, still, people,
+                    profile,
+                    form.map_bias,
+                    duel,
+                    across,
+                    down,
+                    threads,
+                    still,
+                    people,
                 ];
                 let info = crate::gpu::shader_constants(&constants);
                 if i == 0
@@ -520,15 +517,14 @@ impl Programs {
             Ok(out)
         }
     }
-    fn bind(
-        &self,
-        world: &World,
-        film: &Film,
-        transforms: &Buffer,
-        volume: &Buffer,
-        sky: &sky::Sky,
-        terrain: &terrain::Terrain,
-    ) {
+    fn bind(&self, place: &Place, film: &Film, sky: &sky::Sky) {
+        let Place {
+            world,
+            transforms,
+            fire_field,
+            terrain,
+            ..
+        } = place;
         unsafe {
             let breeze = [
                 (0, Dt::UNIFORM_BUFFER, film.uniform.desc()),
@@ -568,7 +564,7 @@ impl Programs {
                     &film.signal,
                     &film.reflections,
                     &film.label,
-                    volume,
+                    fire_field,
                     &sky.table,
                 ];
                 let layer_info = film.layers.desc();
@@ -662,7 +658,7 @@ struct Past {
     image: Buffer,
 }
 impl Past {
-    fn new(g: &Rc<Gpu>, pixels: u64) -> Result<Self> {
+    fn new(g: &Arc<Gpu>, pixels: u64) -> Result<Self> {
         let room = |k: u64| {
             let usage = Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC;
             Buffer::new(g, k * pixels, usage, false)
@@ -687,7 +683,7 @@ impl Film {
             None => [&self.nothing; 5],
         }
     }
-    fn layer_buffer(g: &Rc<Gpu>, n: u64, active: bool) -> Result<Buffer> {
+    fn layer_buffer(g: &Arc<Gpu>, n: u64, active: bool) -> Result<Buffer> {
         Buffer::new(
             g,
             if active { 4 * n } else { 4 },
@@ -696,7 +692,7 @@ impl Film {
         )
     }
     fn new(
-        g: &Rc<Gpu>,
+        g: &Arc<Gpu>,
         output: [u32; 2],
         temporal: bool,
         sr: Option<&crate::dlss::Dlss>,
@@ -749,52 +745,28 @@ impl Film {
     }
 }
 pub struct Renderer {
-    pub g: Rc<Gpu>,
+    pub g: Arc<Gpu>,
     dlss: Option<crate::dlss::Dlss>,
     pub frame_ms: f32,
     pub q: Queue,
     programs: Programs,
-    pub world: World,
-    cache: Option<Cache>,
+    pub place: Place,
     film: Film,
     pub samples: u32,
     pub camera: Camera,
     /// What the player aims at in a fight.
     pub mark: Option<crate::combat::Mark>,
-    pose: Pose,
-    loaded: Pose,
-    old_wind: f32,
-    transforms: Buffer,
-    objects: Vec<Transform>,
-    material_layers: crate::scene::layer_index::Index,
-    moving_parts: Vec<history::Receiver>,
     pub update_ms: f64,
     pub reconstruct_ms: f64,
     /// Counters replay only. Unused passes take zero time.
     pub filter_ms: Option<[f64; 8]>,
     frame_index: u32,
     valid: bool,
-    has_glass: bool,
     last_power: f32,
-    portal: Option<crate::scene::Portal>,
-    pub outdoor: bool,
-    /// Louvres that smoke.
-    smokes: Vec<Vec4>,
-    /// The hearths, and how many fires the field has room for.
-    fires: Vec<Vec4>,
-    fire_places: usize,
-    fire_field: Buffer,
-    fire_state: fire::State,
-    surveyed: bool,
     count_probes: bool,
     sky: sky::Sky,
     listener: Option<Buffer>,
     meter: Option<meter::Meter>,
-    stains: Option<stains::Stains>,
-    water: Option<ripples::Water>,
-    terrain: terrain::Terrain,
-    interiors: Vec<crate::site::Interior>,
-    reflector: Vec4,
     pub settings: Settings,
 }
 pub struct Capture {
@@ -832,47 +804,19 @@ fn reflector_bounds(s: &Scene) -> Vec4 {
 }
 
 impl Renderer {
-    pub fn new(g: &Rc<Gpu>, s: &Scene, w: u32, h: u32, settings: Settings) -> Result<Self> {
+    pub fn new(g: &Arc<Gpu>, s: &Scene, w: u32, h: u32, settings: Settings) -> Result<Self> {
         crate::load_mark("renderer start");
         let mut q = Queue::new(g)?;
-        let level = settings.micromap.unwrap_or_else(|| {
-            g.opacity
-                .as_ref()
-                .map_or(0, |support| support.max_level.min(5))
-        });
-        let has_glass = s.vertices.iter().any(|v| v.uv.z == -2. || v.uv.w > 1.);
-        let field_edges = s.site.is_some();
-        crate::load_mark("geometry flags");
-        let threads = settings.threads && g.swept && s.hair.is_some();
-        let cache = Cache::new(g, &mut q, s, threads, settings.mesh_cache_mib)?;
-        let stream_prefix = cache.as_ref().map_or(0, Cache::prefix);
-        let ground = terrain::Plan::new(g, s, settings.temporal)?;
-        let mut world = World::upload(
-            g,
-            &mut q,
-            s,
-            crate::accel::UploadOptions {
-                stream_prefix,
-                micromap: level,
-                coverage: settings.temporal
-                    && settings.dlss == crate::dlss::Mode::REFERENCE
-                    && settings.coverage > 0
-                    && !field_edges,
-                filtered_maps: settings.temporal,
-                map_bias: ground.map_bias(),
-                join: settings.join,
-                threads,
-            },
-        )?;
-        crate::load_mark("world uploaded");
-        let programs = Programs::new(g, settings, has_glass, s, world.map_bias, threads)?;
+        let place = Place::new(g, &mut q, s, settings)?;
+        let form = place.form;
+        let programs = Programs::new(g, settings, form)?;
         let dlss = crate::dlss::Dlss::create(
             g,
             &mut q,
             programs.dsl,
             settings.dlss,
             [w, h],
-            world.map_bias,
+            form.map_bias,
         )?;
         let film = Film::new(
             g,
@@ -881,108 +825,41 @@ impl Renderer {
             dlss.as_ref(),
             settings.denoises_itself(false),
         )?;
-        let pose = s.pose(Time::default())?;
-        let mut objects = placed(&s.parts, &world.prefix_offsets, &pose.transforms);
-        if let Some(site) = &s.site {
-            objects.reserve(site.instances.len());
-            for p in &site.instances {
-                // Outdoor edges use actual subpixel rays. The otherwise
-                // unused coverage offset tags a scaled or sloped placement
-                // and carries its base id for half-float reflection keys.
-                let mut flags = objects[p.prototype].flags;
-                flags.y = 0x8000_0000 | (p.prototype as u32 + 1);
-                objects.push(Transform {
-                    current: p.matrix,
-                    previous: p.matrix,
-                    flags,
-                });
-            }
-        }
-        // Only the wind solver's rooted patches share blade irradiance.
-        // The placement bit and the low prototype bits stay unchanged.
-        for slot in world.stem_slots() {
-            objects[slot].flags.y |= 0x4000_0000;
-        }
-        let transforms = Buffer::new(
-            g,
-            (objects.len() * size_of::<Transform>()) as u64,
-            Usage::STORAGE_BUFFER,
-            true,
-        )?;
-        transforms.write(&objects)?;
-        // Same dimensions as fire_grid.glsl. The field is in world space
-        // and never resized with the window.
-        let fire_places = fire::places(s);
-        let fire_field = Buffer::new(
-            g,
-            (fire_places as u64 * (FIRE_WORDS + REACH_WORDS) * 16).max(16),
-            Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC,
-            false,
-        )?;
-        let sky = sky::Sky::new(g, s.site.is_some())?;
-        let terrain = terrain::Terrain::new(g, &mut q, s, ground)?;
-        world.report["terrain_image_bytes"] = terrain.allocated_bytes().into();
-        programs.bind(&world, &film, &transforms, &fire_field, &sky, &terrain);
-        sky.initialize(&mut q, &programs, s.site.is_some())?;
-        crate::load_mark("film and sky");
-        Ok(Self {
+        let sky = sky::Sky::new(g, form.outdoor)?;
+        let mut renderer = Self {
             g: g.clone(),
             dlss,
             frame_ms: 1000. / 60.,
             q,
             programs,
-            world,
-            cache,
+            place,
             film,
             samples: 0,
             camera: s.camera,
             mark: None,
-            loaded: pose.clone(),
-            pose,
-            objects,
-            material_layers: s.layers,
-            transforms,
-            fire_places,
-            fire_field,
-            fire_state: fire::State::default(),
-            surveyed: false,
             count_probes: false,
             listener: None,
-            meter: (!s.objects.is_empty())
-                .then(|| meter::Meter::new(g))
-                .transpose()?,
-            stains: s.armed().then(|| stains::Stains::new(g, s)).transpose()?,
-            water: (s.site.as_ref())
-                .filter(|site| site.pond.is_some())
-                .map(|_| ripples::Water::new(g))
-                .transpose()?,
+            meter: form.living.then(|| meter::Meter::new(g)).transpose()?,
             sky,
-            terrain,
-            old_wind: 0.,
-            moving_parts: history::Receiver::moving_parts(s),
             update_ms: 0.,
             reconstruct_ms: 0.,
             filter_ms: None,
             frame_index: 0,
             valid: false,
-            has_glass,
             last_power: 0.,
-            portal: s.portal,
-            outdoor: s.site.is_some(),
-            smokes: (s.site.as_ref()).map_or(vec![], |site| {
-                site.smokes.iter().copied().map(Vec4::from).collect()
-            }),
-            fires: s.hearths().iter().copied().map(Vec4::from).collect(),
-            interiors: s
-                .site
-                .as_ref()
-                .map_or_else(Vec::new, |site| site.interiors.clone()),
-            reflector: reflector_bounds(s),
             settings,
-        })
+        };
+        renderer.bind();
+        let it = &mut renderer;
+        it.sky.initialize(&mut it.q, &it.programs, form.outdoor)?;
+        crate::load_mark("film and sky");
+        Ok(renderer)
+    }
+    pub fn outdoor(&self) -> bool {
+        self.place.form.outdoor
     }
     pub fn cache_report(&self) -> Option<serde_json::Value> {
-        self.cache.as_ref().map(Cache::report)
+        self.place.cache.as_ref().map(Cache::report)
     }
     pub fn mode(&self) -> crate::dlss::Mode {
         self.dlss
@@ -1033,7 +910,7 @@ impl Renderer {
             self.programs.dsl,
             mode,
             output,
-            self.world.map_bias,
+            self.place.world.map_bias,
         )?;
         let resized_film =
             output != self.film.output || mode.resolution(output) != self.render_size();
@@ -1051,14 +928,7 @@ impl Renderer {
             self.film.layers = Film::layer_buffer(&self.g, n, mode.neural().is_some())?;
         }
         if resized_film || changed_layers {
-            self.programs.bind(
-                &self.world,
-                &self.film,
-                &self.transforms,
-                &self.fire_field,
-                &self.sky,
-                &self.terrain,
-            );
+            self.bind();
         }
         self.dlss = resized;
         self.settings.dlss = mode;
@@ -1073,14 +943,7 @@ impl Renderer {
         }
         let pixels = u64::from(self.film.w) * u64::from(self.film.h);
         self.film.past = remembers.then(|| Past::new(&self.g, pixels)).transpose()?;
-        self.programs.bind(
-            &self.world,
-            &self.film,
-            &self.transforms,
-            &self.fire_field,
-            &self.sky,
-            &self.terrain,
-        );
+        self.bind();
         if remembers {
             self.cut();
         }
@@ -1095,36 +958,36 @@ impl Renderer {
         self.frame_index = 0;
     }
     pub fn set_pose(&mut self, pose: Pose) {
-        if pose.camera != self.pose.camera
-            || self.pose.transforms != pose.transforms
-            || self.pose.dress != pose.dress
-            || self.pose.light != pose.light
-            || self.pose.hour != pose.hour
-            || self.pose.fill != pose.fill
-            || (self.dlss.is_none() && self.pose.gain != pose.gain)
-            || self.pose.weather != pose.weather
-            || self.pose.wind != pose.wind
-            || self.pose.fire != pose.fire
-            || self.pose.fire_power != pose.fire_power
-            || self.pose.flames != pose.flames
-            || self.pose.sparks != pose.sparks
-            || self.pose.iron != pose.iron
-            || self.pose.ripples != pose.ripples
-            || self.pose.soaked != pose.soaked
+        if pose.camera != self.place.pose.camera
+            || self.place.pose.transforms != pose.transforms
+            || self.place.pose.dress != pose.dress
+            || self.place.pose.light != pose.light
+            || self.place.pose.hour != pose.hour
+            || self.place.pose.fill != pose.fill
+            || (self.dlss.is_none() && self.place.pose.gain != pose.gain)
+            || self.place.pose.weather != pose.weather
+            || self.place.pose.wind != pose.wind
+            || self.place.pose.fire != pose.fire
+            || self.place.pose.fire_power != pose.fire_power
+            || self.place.pose.flames != pose.flames
+            || self.place.pose.sparks != pose.sparks
+            || self.place.pose.iron != pose.iron
+            || self.place.pose.ripples != pose.ripples
+            || self.place.pose.soaked != pose.soaked
         {
             self.samples = 0;
         }
         self.camera = pose.camera;
-        self.pose = pose;
+        self.place.pose = pose;
     }
 
     /// Let the card go on with the next frame while the CPU prepares it.
     /// Moving trees need nothing but the likely time on its wind clock.
     pub fn head_start(&mut self, wind: f32) -> Result<()> {
-        if self.pose.wind == wind || self.settings.rebuild {
+        if self.place.pose.wind == wind || self.settings.rebuild {
             return Ok(());
         }
-        self.world.head_start(&mut self.q, wind)
+        self.place.world.head_start(&mut self.q, wind)
     }
 
     pub fn render(
@@ -1138,22 +1001,22 @@ impl Renderer {
             "retire the previous frame before updating GPU state"
         );
         ensure!(
-            self.pose.transforms.len() == self.loaded.transforms.len(),
+            self.place.pose.transforms.len() == self.place.loaded.transforms.len(),
             "incomplete instance pose"
         );
         self.recall()?;
         clock::lap("pose");
-        self.world.start_clothing(&self.pose)?;
+        self.place.world.start_clothing(&self.place.pose)?;
         let f = &self.film;
         let (w, h) = (f.w, f.h);
         let s = self.settings;
-        let source = power::Scale::new(s.power, self.pose.gain, self.dlss.is_some());
+        let source = power::Scale::new(s.power, self.place.pose.gain, self.dlss.is_some());
         // Eyes that open wider see more of every source alike.
-        let hour = self.pose.hour;
+        let hour = self.place.pose.hour;
         let trace = source.trace * hour.map_or(1., |h| h.eyes);
-        let mut light = self.pose.light;
+        let mut light = self.place.pose.light;
         light[3] *= trace;
-        let mut fill = self.pose.fill.unwrap_or_default();
+        let mut fill = self.place.pose.fill.unwrap_or_default();
         fill[3] *= trace;
         ensure!(
             !s.temporal || spp == 1,
@@ -1161,9 +1024,9 @@ impl Renderer {
         );
         // The common switch is factored out of live transport. Changes to
         // the emitter itself must still update the history in source units.
-        let fire_scale = self.pose.fire_power * trace;
+        let fire_scale = self.place.pose.fire_power * trace;
         let power = self
-            .fires
+            .place.fires
             .iter()
             .fold(light[3].max(fill[3]).max_element(), |maximum, f| {
                 maximum.max(f.w * fire_scale)
@@ -1176,34 +1039,34 @@ impl Renderer {
         } else {
             0.
         };
-        let mut travel = match (hour, self.loaded.hour) {
+        let mut travel = match (hour, self.place.loaded.hour) {
             (Some(now), Some(old)) => {
                 let sky = [now.sky, old.sky];
-                history::sun_travel(&self.pose.light, &self.loaded.light, sky)
+                history::sun_travel(&self.place.pose.light, &self.place.loaded.light, sky)
             }
-            _ => history::light_travel(self.camera.eye, &light, self.loaded.light[0]),
+            _ => history::light_travel(self.camera.eye, &light, self.place.loaded.light[0]),
         };
         // Two lamps cannot share one history scale. Shorten the history of
         // a slow fade in proportion and leave the cut below to a switch.
-        if let (Some(fill), Some(old)) = (self.pose.fill, self.loaded.fill) {
-            let key = [self.pose.light[3], self.loaded.light[3]];
+        if let (Some(fill), Some(old)) = (self.place.pose.fill, self.place.loaded.fill) {
+            let key = [self.place.pose.light[3], self.place.loaded.light[3]];
             let faded = history::dimming([key[0], fill[3]], [key[1], old[3]]);
             travel.diffuse += faded;
             travel.direct += faded;
         }
         let delta = travel.diffuse;
         let object_change = history::travel(
-            &self.moving_parts,
-            &self.pose.transforms,
-            &self.loaded.transforms,
+            &self.place.moving_parts,
+            &self.place.pose.transforms,
+            &self.place.loaded.transforms,
         );
         // Mirror the slowest diffuse history in reproject.comp. After a
         // change this large there is no shared lighting history for SR to
         // extend, even if the shutter or emitter stayed outside the view.
         let placed = |fill: Option<[Vec4; 4]>| fill.map(|panel| [panel[0], panel[1], panel[2]]);
-        let light_cut = placed(self.pose.fill) != placed(self.loaded.fill)
-            || self.pose.weather.discontinuity(self.loaded.weather)
-            || self.pose.fire_power != self.loaded.fire_power
+        let light_cut = placed(self.place.pose.fill) != placed(self.place.loaded.fill)
+            || self.place.pose.weather.discontinuity(self.place.loaded.weather)
+            || self.place.pose.fire_power != self.place.loaded.fire_power
             || 32. * delta + 1.5 * object_change >= 1.;
         // Eyes that get used to a page or to another place at once have seen
         // nothing like it before. In play they never move so far.
@@ -1219,49 +1082,49 @@ impl Renderer {
             && !spatial
             && usual.contains(&ratio)
             && !light_cut
-            && history::continuous(self.camera, self.loaded.camera);
+            && history::continuous(self.camera, self.place.loaded.camera);
         let mut portal = Vec4::ZERO;
         let mut proposal = Vec4::new(0., 0., 0., s.nee as f32);
-        if let Some(p) = self.portal.filter(|_| !s.uniform) {
+        if let Some(p) = self.place.portal.filter(|_| !s.uniform) {
             let [x, y, z] = p.center;
             portal = Vec4::new(x, y, z, p.thickness * 0.5);
             proposal.x = p.half_size[0];
             proposal.y = p.half_size[1];
             proposal.z = 0.96;
         }
-        let wind_step = (self.pose.wind - self.loaded.wind).abs();
-        let (indoor, zone) = crate::site::Interior::at_eye(&self.interiors, self.camera.eye);
+        let wind_step = (self.place.pose.wind - self.place.loaded.wind).abs();
+        let (indoor, zone) = crate::site::Interior::at_eye(&self.place.interiors, self.camera.eye);
         let mut rooms = [[Vec4::ZERO; 2]; crate::site::MAX_INTERIORS];
         let room_count = zone.map_or(0, |r| {
-            r.air_space(&self.interiors, self.camera.eye, &mut rooms)
+            r.air_space(&self.place.interiors, self.camera.eye, &mut rooms)
         });
         let mut windows = [Vec4::ZERO; crate::site::WINDOW_WORDS];
         let aperture_zone = zone.filter(|r| !s.uniform && !r.openings.is_empty());
         let openings = aperture_zone.map_or(0, |r| r.apertures(&mut windows));
         let sun_footprint = aperture_zone
-            .filter(|_| self.outdoor)
+            .filter(|_| self.outdoor())
             .map_or([Vec4::ZERO; 3], |r| {
                 r.sun_footprint(light[0].truncate().normalize_or_zero())
             });
         let mut fires = [Vec4::ZERO; fire::FIRES];
-        for (f, &hearth) in fires.iter_mut().zip(&self.fires) {
+        for (f, &hearth) in fires.iter_mut().zip(&self.place.fires) {
             *f = hearth;
             f.w *= fire_scale;
         }
         // What is carried stands behind the hearths.
         let mut torches = [fire::Torch::default(); fire::CARRIED];
-        let mut lit = self.fires.len();
-        for (flame, torch) in self.pose.flames.iter().zip(&mut torches) {
-            if lit < self.fire_places {
-                let before = self.loaded.flames.iter().find(|old| flame.was(old));
+        let mut lit = self.place.fires.len();
+        for (flame, torch) in self.place.pose.flames.iter().zip(&mut torches) {
+            if lit < self.place.fire_places {
+                let before = self.place.loaded.flames.iter().find(|old| flame.was(old));
                 (fires[lit], *torch) = flame.boxed(before, fire_scale);
                 lit += 1;
             }
         }
-        let (plumes, smokes) = smoke::near(&self.smokes, self.camera.eye);
+        let (plumes, smokes) = smoke::near(&self.place.smokes, self.camera.eye);
         let (flying, sparks) =
-            sparks::Sparks::seen(&self.pose.sparks, self.camera, f.output, fire_scale);
-        let (hot, iron) = self.pose.iron.map_or((0, Vec4::ZERO), |it| {
+            sparks::Sparks::seen(&self.place.pose.sparks, self.camera, f.output, fire_scale);
+        let (hot, iron) = self.place.pose.iron.map_or((0, Vec4::ZERO), |it| {
             (it.part as u32 + 1, it.middle.extend(it.kelvin))
         });
         let layers = s
@@ -1269,8 +1132,8 @@ impl Renderer {
             .neural()
             .map(|n| n.layers)
             .unwrap_or(crate::nvidia::layers::Layers::FLAT);
-        let weather = if self.outdoor {
-            self.pose.weather
+        let weather = if self.outdoor() {
+            self.place.pose.weather
         } else {
             Default::default()
         };
@@ -1282,34 +1145,34 @@ impl Renderer {
             && layers.view == crate::nvidia::layers::View::Beauty
             && !f.legend.is_page();
         // Settle where the last positions are before the frame names it.
-        let reposed = self.world.turn_over(&self.pose, self.loaded.wind);
-        let (blood, housed) = match &mut self.stains {
-            Some(stains) => (stains.collect(self.pose.marks.as_ref())?, stains.rooms),
+        let reposed = self.place.world.turn_over(&self.place.pose, self.place.loaded.wind);
+        let (blood, housed) = match &mut self.place.stains {
+            Some(stains) => (stains.collect(self.place.pose.marks.as_ref())?, stains.rooms),
             None => (UVec4::ZERO, AT_FIRST),
         };
         let mut frame = Frame {
-            landscape: self.terrain.transform,
+            landscape: self.place.terrain.transform,
             listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
-            soles: listen::soles(self.pose.actors.first()),
+            soles: listen::soles(self.place.pose.actors.first()),
             carried: UVec4::new(
-                self.fires.len() as u32,
-                self.fire_places as u32,
+                self.place.fires.len() as u32,
+                self.place.fire_places as u32,
                 flying,
                 hot,
             ),
             iron,
-            ripples: match &self.water {
-                Some(water) => water.collect(self.pose.ripples.as_ref())?,
+            ripples: match &self.place.water {
+                Some(water) => water.collect(self.place.pose.ripples.as_ref())?,
                 None => UVec4::ZERO,
             },
-            soaked: self.pose.soaked,
+            soaked: self.place.pose.soaked,
             torches,
             sparks,
             sight: (self.mark).map_or([Vec4::ZERO; 2], |mark| {
                 crate::legend::sight(mark, self.camera, f.output)
             }),
             crowns: housed.map(|who| {
-                let man = who.and_then(|who| self.pose.actors.get(who));
+                let man = who.and_then(|who| self.place.pose.actors.get(who));
                 let up = man.map(crate::people::Frame::crown);
                 up.unwrap_or(glam::Vec3::Z).extend(0.)
             }),
@@ -1337,7 +1200,7 @@ impl Renderer {
                 },
                 s.bounce_nee as f32,
             ),
-            previous: self.loaded.camera.vectors(w, h),
+            previous: self.place.loaded.camera.vectors(w, h),
             mode: UVec4::new(
                 s.temporal as u32,
                 valid as u32,
@@ -1353,27 +1216,27 @@ impl Renderer {
             ),
             portal,
             proposal,
-            reflector: self.reflector,
-            climate: Vec4::new(self.pose.wind, lit as f32, indoor, openings as f32),
+            reflector: self.place.reflector,
+            climate: Vec4::new(self.place.pose.wind, lit as f32, indoor, openings as f32),
             fires,
             windows,
             legend: f.legend.drawn(between),
             weather: Vec4::new(
-                self.pose.fire,
+                self.place.pose.fire,
                 0.,
                 travel.direct,
-                u32::from(self.camera == self.loaded.camera) as f32,
+                u32::from(self.camera == self.place.loaded.camera) as f32,
             ),
             fill,
             streaming: UVec4::new(
-                self.cache.as_ref().map_or(0, Cache::prefix),
+                self.place.cache.as_ref().map_or(0, Cache::prefix),
                 s.sky_coverage,
-                self.world.previous_base(),
+                self.place.world.previous_base(),
                 u32::from(self.count_probes),
             ),
-            page_addresses: self.cache.as_ref().map_or(UVec4::ZERO, Cache::pointers),
-            hair: self.world.threads(),
-            bodies: self.world.bodies(),
+            page_addresses: self.place.cache.as_ref().map_or(UVec4::ZERO, Cache::pointers),
+            hair: self.place.world.threads(),
+            bodies: self.place.world.bodies(),
             reconstruction: UVec4::new(
                 room_count as u32,
                 u32::from(s.dlss.denoises()),
@@ -1384,7 +1247,7 @@ impl Renderer {
                     0
                 },
             ),
-            material_layers: self.material_layers.0,
+            material_layers: self.place.material_layers.0,
             layer_controls: std::array::from_fn(|i| {
                 UVec4::from_array(std::array::from_fn(|j| {
                     layers.mix.get(4 * i + j).map_or(0, |m| m.word())
@@ -1400,11 +1263,11 @@ impl Renderer {
             rooms,
             sun_footprint,
             daylight: Vec4::new(
-                self.world.ground_source,
+                self.place.world.ground_source,
                 f.output[0] as f32,
-                self.world.surface_tail,
+                self.place.world.surface_tail,
                 match hour {
-                    _ if !self.outdoor => 0.,
+                    _ if !self.outdoor() => 0.,
                     Some(hour) => hour.sky * trace,
                     None => light[3].x / 18000.,
                 },
@@ -1416,29 +1279,29 @@ impl Renderer {
         };
         frame.weather.y = self.sky.phase(&frame);
         f.uniform.write(&[frame])?;
-        if let Some(cache) = &mut self.cache {
+        if let Some(cache) = &mut self.place.cache {
             cache.prepare()?;
         }
         let cmd = self.q.begin()?;
-        if let Some(cache) = &self.cache {
+        if let Some(cache) = &self.place.cache {
             cache.upload(&self.q);
         }
         self.q.probe("upload");
         clock::lap("frame data");
-        let moving = self.pose.transforms != self.loaded.transforms;
-        let wind_dirty = self.pose.wind != self.loaded.wind || self.old_wind != self.loaded.wind;
-        let update = moving || wind_dirty || reposed || self.world.busy();
-        let dynamic = &mut self.objects[..self.pose.transforms.len()];
-        let settled = (self.stains.as_mut()).is_some_and(|stains| stains.settle(dynamic));
+        let moving = self.place.pose.transforms != self.place.loaded.transforms;
+        let wind_dirty = self.place.pose.wind != self.place.loaded.wind || self.place.old_wind != self.place.loaded.wind;
+        let update = moving || wind_dirty || reposed || self.place.world.busy();
+        let dynamic = &mut self.place.objects[..self.place.pose.transforms.len()];
+        let settled = (self.place.stains.as_mut()).is_some_and(|stains| stains.settle(dynamic));
         if moving || settled || dynamic.iter().any(|p| p.previous != p.current) {
-            for (p, &mat) in dynamic.iter_mut().zip(&self.pose.transforms) {
+            for (p, &mat) in dynamic.iter_mut().zip(&self.place.pose.transforms) {
                 p.previous = p.current;
                 p.current = mat;
             }
-            self.transforms.write_prefix(dynamic)?;
+            self.place.transforms.write_prefix(dynamic)?;
         }
         let compute = Stage::COMPUTE_SHADER;
-        if wind_dirty && self.world.stem_count() != 0 {
+        if wind_dirty && self.place.world.stem_count() != 0 {
             // Previous frame's fence has retired all reads of the shared
             // transforms. Also publish writes to the previous-motion input.
             let p = &self.programs;
@@ -1462,7 +1325,7 @@ impl Renderer {
                     .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[18]);
                 self.g
                     .dev
-                    .cmd_dispatch(cmd, self.world.stem_count().div_ceil(64), 1, 1);
+                    .cmd_dispatch(cmd, self.place.world.stem_count().div_ceil(64), 1, 1);
             }
             self.q.barrier(
                 compute,
@@ -1473,10 +1336,10 @@ impl Renderer {
             self.q.probe("grass sway");
         }
         clock::lap("instances");
-        self.world.updates = [0; 2];
+        self.place.world.updates = [0; 2];
         let rest = if update {
-            self.world
-                .begin_update(&self.q, &self.pose, self.loaded.wind, s.rebuild)?
+            self.place.world
+                .begin_update(&self.q, &self.place.pose, self.place.loaded.wind, s.rebuild)?
         } else {
             None
         };
@@ -1495,20 +1358,20 @@ impl Renderer {
         // The sky and the hearths need only the clock and the eye. Their
         // passes share the card with moving trees and bodies.
         bind(cmd);
-        if self.outdoor {
+        if self.outdoor() {
             self.sky.shade(&self.q, p, &frame);
             self.q.probe("cloud shadow");
         }
         World::settle(&self.q);
         if let Some(rest) = &rest {
-            self.world.refit_first(&self.q, rest);
+            self.place.world.refit_first(&self.q, rest);
         }
-        if self.outdoor {
+        if self.outdoor() {
             self.sky.update(&self.q, p, &frame);
             self.q.probe("sky");
         }
         let fire = fire::State::new(frame.weather.x, &frame.fires[..lit], frame.torches);
-        fire.record(self.fire_state, &self.q, p);
+        fire.record(self.place.fire_state, &self.q, p);
         self.q.probe("fire");
         // Solving the clothing takes the CPU longer than anything else. The
         // card works on all of the above in the meantime.
@@ -1517,9 +1380,9 @@ impl Renderer {
         }
         let cmd = self.q.cmd;
         if let Some(rest) = rest {
-            self.world.clothe(&self.q, &self.pose, &rest)?;
+            self.place.world.clothe(&self.q, &self.place.pose, &rest)?;
             World::settle(&self.q);
-            self.world.finish_update(&self.q, rest)?;
+            self.place.world.finish_update(&self.q, rest)?;
         }
         if update {
             self.q.stamp();
@@ -1537,7 +1400,7 @@ impl Renderer {
             let [across, down] = Programs::group(&p.g, index);
             d.cmd_dispatch(cmd, w.div_ceil(across), h.div_ceil(down), 1);
         };
-        if self.outdoor {
+        if self.outdoor() {
             rain::catch(&self.q, p, &frame);
             self.q.probe("rain");
             if self.listener.is_some() && display {
@@ -1545,9 +1408,9 @@ impl Renderer {
                 self.q.probe("sound");
             }
         }
-        if !self.surveyed && !self.fires.is_empty() {
-            self.surveyed = true;
-            fire::survey(&self.q, p, self.fires.len() as u32);
+        if !self.place.surveyed && !self.place.fires.is_empty() {
+            self.place.surveyed = true;
+            fire::survey(&self.q, p, self.place.fires.len() as u32);
         }
         if let Some(launch) = &p.launch {
             let set = p.sets[self.frame_index as usize & 1];
@@ -1555,7 +1418,7 @@ impl Renderer {
         } else {
             dispatch(0);
         }
-        if let Some(cache) = &self.cache {
+        if let Some(cache) = &self.place.cache {
             cache.collect(&self.q);
         }
         self.q.stamp();
@@ -1565,6 +1428,7 @@ impl Renderer {
         let mut timed = [false; 8];
         let descriptor = p.sets[self.frame_index as usize & 1];
         if reconstruct {
+            let outdoor = self.outdoor();
             let mut filter = |slot: usize, shader: usize| {
                 self.q.barrier(
                     compute,
@@ -1589,7 +1453,7 @@ impl Renderer {
             // Ray Reconstruction consumes noisy transport directly. Retain a
             // parallel native estimate only for diagnostic layer readbacks.
             if s.denoises_itself(profiling) {
-                if self.has_glass {
+                if self.place.form.glass {
                     filter(0, 5);
                 }
                 filter(1, 2);
@@ -1603,10 +1467,10 @@ impl Renderer {
                     filter(4, 10);
                     if self.dlss.is_none() && s.coverage > 0 {
                         filter(5, 4);
-                        if !self.outdoor {
+                        if !outdoor {
                             filter(6, 6);
                         }
-                        if self.has_glass && !self.outdoor {
+                        if self.place.form.glass && !outdoor {
                             filter(7, 7);
                         }
                     }
@@ -1679,8 +1543,8 @@ impl Renderer {
         };
         clock::lap("encode");
         let mut times = self.q.finish(sem)?;
-        self.fire_state = fire;
-        if let Some(cache) = &mut self.cache {
+        self.place.fire_state = fire;
+        if let Some(cache) = &mut self.place.cache {
             cache.submitted();
         }
         // The interactive viewer collects the live GPU total at retirement.
@@ -1700,9 +1564,9 @@ impl Renderer {
         self.valid = reconstruct;
         self.last_power = power;
         self.frame_index = self.frame_index.wrapping_add(1);
-        self.old_wind = self.loaded.wind;
-        self.loaded.clone_from(&self.pose);
-        self.loaded.camera = self.camera;
+        self.place.old_wind = self.place.loaded.wind;
+        self.place.loaded.clone_from(&self.place.pose);
+        self.place.loaded.camera = self.camera;
         self.samples += spp;
         Ok(times)
     }
@@ -1896,14 +1760,14 @@ impl Renderer {
             "{stage} unexpected history flag {}",
             frame.mode.y
         );
-        let objects = self.transforms.read::<Transform>()?;
+        let objects = self.place.transforms.read::<Transform>()?;
         ensure!(
             current.transforms.len() == previous.transforms.len()
-                && objects.len() == self.objects.len()
+                && objects.len() == self.place.objects.len()
                 && objects.len() >= current.transforms.len()
                 && objects
                     .iter()
-                    .zip(&self.objects)
+                    .zip(&self.place.objects)
                     .all(|(a, b)| a.flags == b.flags)
                 && objects
                     .iter()
@@ -1915,13 +1779,13 @@ impl Renderer {
                     }),
             "{stage} wrong instance motion"
         );
-        self.world.check_instances(
+        self.place.world.check_instances(
             stage,
             current,
             previous,
             objects
                 .iter()
-                .zip(&self.objects)
+                .zip(&self.place.objects)
                 .map(|(a, b)| ([a.current, a.previous], [b.current, b.previous])),
         )
     }
@@ -1958,7 +1822,7 @@ impl Renderer {
             }
         }
         let mut rgb = rgb.read()?;
-        power::Scale::new(self.settings.power, self.loaded.gain, self.dlss.is_some())
+        power::Scale::new(self.settings.power, self.place.loaded.gain, self.dlss.is_some())
             .resolve(&mut rgb);
         Ok(Capture {
             rgb,

@@ -3,7 +3,7 @@ use crate::gpu::Gpu;
 use crate::nvidia::{Capabilities, Presentation, presentation::Marker};
 use anyhow::{Context, Result, ensure};
 use ash::{khr::swapchain, vk};
-use std::rc::Rc;
+use std::sync::Arc;
 use viewport::Viewport;
 
 mod viewport;
@@ -41,7 +41,7 @@ fn presentation(
 /// The viewer retires the previous submission before changing or reusing this
 /// image. Only the swapchain image is still needed by presentation at that point.
 struct TransferImage {
-    g: Rc<Gpu>,
+    g: Arc<Gpu>,
     image: vk::Image,
     memory: vk::DeviceMemory,
 }
@@ -56,7 +56,7 @@ impl Drop for TransferImage {
 }
 
 impl TransferImage {
-    fn new(g: &Rc<Gpu>, format: vk::Format, size: [u32; 2]) -> Result<Self> {
+    fn new(g: &Arc<Gpu>, format: vk::Format, size: [u32; 2]) -> Result<Self> {
         use vk::FormatFeatureFlags as Features;
         let required = Features::TRANSFER_SRC
             | Features::TRANSFER_DST
@@ -109,7 +109,7 @@ fn extent([width, height]: [u32; 2]) -> vk::Extent3D {
 }
 
 pub struct Chain {
-    g: Rc<Gpu>,
+    g: Arc<Gpu>,
     loader: swapchain::Device,
     handle: vk::SwapchainKHR,
     images: Vec<vk::Image>,
@@ -174,7 +174,7 @@ impl Chain {
         (0, 0)
     }
     pub fn new(
-        g: &Rc<Gpu>,
+        g: &Arc<Gpu>,
         width: u32,
         height: u32,
         interactive: bool,
@@ -293,7 +293,7 @@ impl Chain {
         self.viewport.pixel(physical)
     }
     fn create(
-        g: &Rc<Gpu>,
+        g: &Arc<Gpu>,
         width: u32,
         height: u32,
         old: vk::SwapchainKHR,

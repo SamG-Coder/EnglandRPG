@@ -35,7 +35,7 @@ pub(super) struct Stains {
 }
 
 impl Stains {
-    pub fn new(g: &Rc<Gpu>, s: &Scene) -> Result<Self> {
+    pub fn new(g: &Arc<Gpu>, s: &Scene) -> Result<Self> {
         let usage = Usage::STORAGE_BUFFER | Usage::SHADER_DEVICE_ADDRESS;
         let storage = Buffer::new(g, Marks::BYTES as u64, usage, true)?;
         storage.patch(Marks::blank)?;

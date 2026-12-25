@@ -305,7 +305,7 @@ impl Live {
         }
         self.test_click(o, Open(Page::Scene))?;
         self.page_shot(o, Page::Scene, dir, "scene")?;
-        if self.renderer.outdoor {
+        if self.renderer.outdoor() {
             self.test_click(o, Open(Page::Weather))?;
             self.page_shot(o, Page::Weather, dir, "weather")?;
             self.test_click(o, Back)?;
@@ -317,7 +317,7 @@ impl Live {
         self.menu_back();
         self.test_click(o, Open(Page::Options))?;
         self.page_shot(o, Page::Options, dir, "options")?;
-        if self.renderer.outdoor {
+        if self.renderer.outdoor() {
             use crate::menu::Bus;
             self.test_click(o, Open(Page::Audio))?;
             self.test_click(o, Volume(Bus::Rain, -5))?;
@@ -476,7 +476,7 @@ impl Live {
         ensure!(!self.pause.open(), "resume failed");
         self.menu_frames(o, 8)?;
         self.save_presented(dir, "resumed")?;
-        if self.renderer.outdoor {
+        if self.renderer.outdoor() {
             use crate::weather::Weather;
             for (choice, name) in [
                 (Weather::Rain, "rain"),

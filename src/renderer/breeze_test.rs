@@ -4,11 +4,11 @@ use super::*;
 use glam::Vec3;
 
 fn step(r: &mut Renderer, pose: &Pose, history: bool) -> Result<Vec<Transform>> {
-    let previous = r.loaded.clone();
+    let previous = r.place.loaded.clone();
     r.set_pose(pose.clone());
     r.render(1, true, None)?;
     r.check_present("wind across pasture", &previous, pose, history)?;
-    r.transforms.read()
+    r.place.transforms.read()
 }
 
 pub(super) fn compare(r: &mut Renderer, scene: &Scene, mut pose: Pose) -> Result<()> {
@@ -20,7 +20,7 @@ pub(super) fn compare(r: &mut Renderer, scene: &Scene, mut pose: Pose) -> Result
     )?;
     let first = scene.parts.len();
     let bind = step(r, &pose, false)?;
-    assert!(r.world.stem_count() > 0);
+    assert!(r.place.world.stem_count() > 0);
     pose.wind = 1.26;
     let gust = step(r, &pose, true)?;
     let n = gust[first..]
@@ -28,7 +28,7 @@ pub(super) fn compare(r: &mut Renderer, scene: &Scene, mut pose: Pose) -> Result
         .zip(&bind[first..])
         .filter(|(a, b)| a.current != b.current)
         .count();
-    assert_eq!(n, r.world.stem_count() as usize);
+    assert_eq!(n, r.place.world.stem_count() as usize);
     assert!(gust.iter().zip(&bind).all(|(a, b)| a.previous == b.current));
     let tags: Vec<UVec4> = read_field(&r.g, &mut r.q, &r.film.hits)?;
     let mut visible = 0usize;
@@ -54,7 +54,7 @@ pub(super) fn compare(r: &mut Renderer, scene: &Scene, mut pose: Pose) -> Result
             .zip(&gust)
             .all(|(a, b)| a.current == b.current && a.previous == b.current)
     );
-    assert_eq!(r.world.updates, [0, 0]);
+    assert_eq!(r.place.world.updates, [0, 0]);
     let rigid = scene
         .parts
         .iter()
@@ -63,7 +63,7 @@ pub(super) fn compare(r: &mut Renderer, scene: &Scene, mut pose: Pose) -> Result
     let rest = pose.transforms[rigid];
     pose.transforms[rigid] = Mat4::from_translation(Vec3::Y * 0.02) * rest;
     let edited = step(r, &pose, true)?;
-    assert_eq!(r.world.updates, [0, 1]);
+    assert_eq!(r.place.world.updates, [0, 1]);
     assert!(
         edited[first..]
             .iter()
@@ -78,7 +78,7 @@ pub(super) fn compare(r: &mut Renderer, scene: &Scene, mut pose: Pose) -> Result
             .zip(&edited)
             .all(|(a, b)| a.previous == b.current)
     );
-    assert_eq!(r.world.updates[1], 1);
+    assert_eq!(r.place.world.updates[1], 1);
     pose.wind = 0.;
     let rewind = step(r, &pose, true)?;
     assert!(

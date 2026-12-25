@@ -19,7 +19,7 @@ mod tests;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 pub(crate) use opened::{AROUND, Arm, EXTRA, Edit, Follow, Girth, Opened, Runs, Stiff};
-use std::{rc::Rc, sync::mpsc};
+use std::sync::{Arc, mpsc};
 
 fn shader() -> &'static [u8] {
     include_bytes!(concat!(env!("OUT_DIR"), "/articulate.spv"))
@@ -214,7 +214,7 @@ fn rest_words_lead_back_within_a_third_of_a_millimetre() {
 
 impl Skinner {
     pub fn upload(
-        g: &Rc<Gpu>,
+        g: &Arc<Gpu>,
         stage: &mut Staging<'_>,
         s: &Scene,
         actor: &Actor,

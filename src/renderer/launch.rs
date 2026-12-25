@@ -6,7 +6,7 @@ use super::*;
 use crate::gpu::RaySupport;
 
 pub(super) struct Launch {
-    g: Rc<Gpu>,
+    g: Arc<Gpu>,
     pipe: vk::Pipeline,
     _table: Buffer,
     entry: vk::StridedDeviceAddressRegionKHR,
@@ -20,7 +20,7 @@ impl Drop for Launch {
 
 impl Launch {
     pub fn new(
-        g: &Rc<Gpu>,
+        g: &Arc<Gpu>,
         rays: &RaySupport,
         layout: vk::PipelineLayout,
         constants: &vk::SpecializationInfo<'_>,

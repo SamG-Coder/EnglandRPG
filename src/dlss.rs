@@ -7,7 +7,7 @@ use anyhow::Result;
 use anyhow::bail;
 use ash::vk;
 use glam::Vec4;
-use std::rc::Rc;
+use std::sync::Arc;
 
 #[cfg(ngx)]
 mod driver;
@@ -94,7 +94,7 @@ pub struct Dlss {
 
 impl Dlss {
     pub fn create(
-        g: &Rc<Gpu>,
+        g: &Arc<Gpu>,
         q: &mut Queue,
         layout: vk::DescriptorSetLayout,
         mode: Mode,

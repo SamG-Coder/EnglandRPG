@@ -51,6 +51,9 @@ pub(crate) struct Chains {
     end_caps: i32,
 }
 
+// SAFETY: it holds addresses on the card, and `p_next` leads nowhere.
+unsafe impl Send for Chains {}
+
 impl Chains {
     /// Addresses of the points, of a radius in every fourth word, and of the
     /// first point of each segment.

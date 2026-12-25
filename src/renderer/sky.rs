@@ -12,7 +12,7 @@ const DOME: [u32; 2] = [2048, 640];
 const SHADOW: u32 = 512;
 
 pub(super) struct Sky {
-    gpu: Rc<Gpu>,
+    gpu: Arc<Gpu>,
     pub table: Buffer,
     image: vk::Image,
     memory: vk::DeviceMemory,
@@ -47,7 +47,7 @@ impl Drop for Sky {
 }
 
 impl Sky {
-    pub fn new(g: &Rc<Gpu>, outdoor: bool) -> Result<Self> {
+    pub fn new(g: &Arc<Gpu>, outdoor: bool) -> Result<Self> {
         let words = if outdoor {
             // The air comes once more at the end, as the moon lights it.
             2 * AIR[0] * AIR[1] + DOME[0] * DOME[1] + SHADOW * SHADOW + rain::CELLS

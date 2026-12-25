@@ -74,7 +74,7 @@ impl Guides {
             let flags = if id == 0 {
                 0
             } else {
-                r.objects[id as usize - 1].flags.w
+                r.place.objects[id as usize - 1].flags.w
             };
             let group = (flags >> 11) & 7;
             // 2 mm up to 16.382 m. Zero is a miss. Keep the far field

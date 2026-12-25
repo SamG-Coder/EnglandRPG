@@ -293,7 +293,7 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
             let t = r.render(count, r.samples + count == work, None)?;
             cost[7] += r.q.submit_ms;
             cost[8] += r.q.wait_ms;
-            for (n, extra) in updates.iter_mut().zip(r.world.updates) {
+            for (n, extra) in updates.iter_mut().zip(r.place.world.updates) {
                 *n += extra;
             }
             cost[0] += r.update_ms;
@@ -413,7 +413,7 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
         "temporal":play,"display":o.settings.debug_view,"filter":o.settings.filter,"power":o.settings.power,
         "exposure":o.settings.exposure,"rebuild":o.settings.rebuild,
         "warmup":o.warmup,"setup_ms":init_ms,"elapsed_ms_including_io":begin.elapsed().as_secs_f64()*1e3,
-        "as":r.world.report,"memory":g.memory_stats(),
+        "as":r.place.world.report,"memory":g.memory_stats(),
         "reconstruction":r.mode().label(),"render_size":r.render_size(),
         "neural": r.mode().neural(),
         "coverage": if play && r.mode() == crate::dlss::Mode::REFERENCE {o.settings.coverage} else {0},

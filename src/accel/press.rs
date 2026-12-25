@@ -4,17 +4,24 @@
 //! same tree. A few of them wait for their copies at a time, so loading needs
 //! less room as well.
 use super::*;
+use crate::gpu::slice::Portion;
 
 /// The most that waits for its copies, in bytes of structures or of scratch.
 /// A single structure may be larger. It then waits alone.
 const BATCH: u64 = 512 << 20;
+/// Beside a game it goes by the triangles, or round threads, that the card
+/// gets through in a slice: the first batch, the least and the largest.
+const FIRST: u64 = 500_000;
+const LEAST: u64 = 250_000;
+const MOST: u64 = 4_000_000;
 
-#[derive(Default)]
 pub(super) struct Press {
     /// Structures with the part that each of them belongs to.
     waiting: Vec<(usize, Structure)>,
     scratch: u64,
     held: u64,
+    shapes: u64,
+    portion: Portion,
     /// Bytes of all structures before they were copied.
     pub loose: u64,
     pub largest_scratch: u64,
@@ -22,15 +29,38 @@ pub(super) struct Press {
 }
 
 impl Press {
+    pub fn new(beside: bool) -> Self {
+        Self {
+            waiting: vec![],
+            scratch: 0,
+            held: 0,
+            shapes: 0,
+            portion: if beside {
+                Portion::new(FIRST, LEAST, MOST)
+            } else {
+                Portion::whole(u64::MAX / 4)
+            },
+            loose: 0,
+            largest_scratch: 0,
+            ms: 0.,
+        }
+    }
+
+    /// Whether the batch has to go before it can take so many more.
+    pub fn is_full_with(&self, more: u64) -> bool {
+        !self.waiting.is_empty() && self.shapes + more > self.portion.now
+    }
+
     /// Take a structure that can still be recorded in the current commands.
     /// Returns whether the batch is full with it.
     pub fn add(
         &mut self,
-        g: &Rc<Gpu>,
+        g: &Arc<Gpu>,
         part: usize,
         shape: Vec<Geometry>,
         flags: Flags,
     ) -> Result<bool> {
+        self.shapes += count(&shape);
         let s = Structure::new(g, Level::BOTTOM_LEVEL, shape, flags, &mut self.scratch)?;
         self.held += s.bytes;
         self.waiting.push((part, s));
@@ -57,7 +87,9 @@ impl Press {
         let raws: Vec<_> = self.waiting.iter().map(|(_, s)| s.raw).collect();
         let sizes = Sizes::ask(g, stage.cmd, &raws)?;
         q.stamp();
-        self.ms += q.finish(None)?.iter().sum::<f64>();
+        let ms = q.finish(None)?.iter().sum::<f64>();
+        self.portion.took(self.shapes, ms);
+        self.ms += ms;
         self.loose += self.held;
         self.largest_scratch = self.largest_scratch.max(self.scratch);
         let sizes = sizes.read()?;
@@ -74,7 +106,7 @@ impl Press {
         q.stamp();
         self.ms += q.finish(None)?.iter().sum::<f64>();
         drop(old);
-        (self.held, self.scratch) = (0, 0);
+        (self.held, self.scratch, self.shapes) = (0, 0, 0);
         for (part, s) in copies {
             place(part, s);
         }
@@ -83,9 +115,13 @@ impl Press {
     }
 }
 
+pub(super) fn count(shape: &[Geometry]) -> u64 {
+    shape.iter().map(|it| u64::from(it.count)).sum()
+}
+
 /// The question how much the structures take, on its way to the card.
 pub(super) struct Sizes {
-    g: Rc<Gpu>,
+    g: Arc<Gpu>,
     pool: vk::QueryPool,
     count: usize,
 }
@@ -98,7 +134,7 @@ impl Drop for Sizes {
 
 impl Sizes {
     pub fn ask(
-        g: &Rc<Gpu>,
+        g: &Arc<Gpu>,
         cmd: vk::CommandBuffer,
         raws: &[vk::AccelerationStructureKHR],
     ) -> Result<Self> {

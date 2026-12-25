@@ -1,7 +1,7 @@
 //! Hardware-filtered V01 ground pair. Both arrays have soil in layer zero
 //! and turf in layer one. The base level also exposes the original codes
 //! for close-range filtering without a second copy in the material buffer.
-use super::{Access, Buffer, Gpu, Queue, Rc, Result, Scene, Stage, Usage, ensure, vk};
+use super::{Access, Arc, Buffer, Gpu, Queue, Result, Scene, Stage, Usage, ensure, vk};
 use crate::scene::Vertex;
 use anyhow::Context;
 use vk::{FormatFeatureFlags as Features, ImageLayout as Layout};
@@ -47,7 +47,7 @@ impl Texture {
 }
 
 pub(super) struct Terrain {
-    gpu: Rc<Gpu>,
+    gpu: Arc<Gpu>,
     maps: [Texture; 2],
     raw_pigment: vk::ImageView,
     sampler: vk::Sampler,
@@ -202,7 +202,7 @@ impl Plan {
 }
 
 impl Terrain {
-    pub fn new(g: &Rc<Gpu>, q: &mut Queue, scene: &Scene, plan: Plan) -> Result<Self> {
+    pub fn new(g: &Arc<Gpu>, q: &mut Queue, scene: &Scene, plan: Plan) -> Result<Self> {
         let active = plan.map_bias() != 0;
         let side = if active { SIDE } else { 1 };
         let levels = side.ilog2() + 1;

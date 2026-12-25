@@ -1,0 +1,254 @@
+//! What the card holds of one place. All else belongs to the window and stays
+//! when he comes from one place into the next. A place can be made beside a
+//! game that is played in another one.
+use super::*;
+
+/// What the programs are made for. Places of the same form take turns with
+/// them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Form {
+    pub map_bias: u32,
+    pub threads: bool,
+    pub glass: bool,
+    pub fill: bool,
+    pub outdoor: bool,
+    pub fire: bool,
+    pub free_canopy: bool,
+    pub portal: bool,
+    pub armed: bool,
+    /// Only the living village has small things, and only there the sun moves
+    /// and the eyes get used to the light.
+    pub living: bool,
+    pub people: bool,
+}
+
+pub struct Place {
+    pub form: Form,
+    pub world: World,
+    pub(super) cache: Option<Cache>,
+    pub(super) pose: Pose,
+    pub(super) loaded: Pose,
+    pub(super) old_wind: f32,
+    pub(super) transforms: Buffer,
+    pub(super) objects: Vec<Transform>,
+    pub(super) material_layers: crate::scene::layer_index::Index,
+    pub(super) moving_parts: Vec<history::Receiver>,
+    pub(super) portal: Option<crate::scene::Portal>,
+    /// Louvres that smoke.
+    pub(super) smokes: Vec<Vec4>,
+    /// The hearths, and how many fires the field has room for.
+    pub(super) fires: Vec<Vec4>,
+    pub(super) fire_places: usize,
+    pub(super) fire_field: Buffer,
+    pub(super) fire_state: fire::State,
+    pub(super) surveyed: bool,
+    pub(super) stains: Option<stains::Stains>,
+    pub(super) water: Option<ripples::Water>,
+    pub(super) terrain: terrain::Terrain,
+    pub(super) interiors: Vec<crate::site::Interior>,
+    pub(super) reflector: Vec4,
+}
+
+/// The most triangles that share a structure which is built beside a game.
+const SHARE: u32 = 1_500_000;
+
+impl Place {
+    /// The queue says whether this happens beside a game.
+    pub fn new(g: &Arc<Gpu>, q: &mut Queue, s: &Scene, settings: Settings) -> Result<Self> {
+        let level = settings.micromap.unwrap_or_else(|| {
+            g.opacity
+                .as_ref()
+                .map_or(0, |support| support.max_level.min(5))
+        });
+        let glass = s.vertices.iter().any(|v| v.uv.z == -2. || v.uv.w > 1.);
+        let field_edges = s.site.is_some();
+        crate::load_mark("geometry flags");
+        let threads = settings.threads && g.swept && s.hair.is_some();
+        let cache = Cache::new(g, q, s, threads, settings.mesh_cache_mib)?;
+        let stream_prefix = cache.as_ref().map_or(0, Cache::prefix);
+        let ground = terrain::Plan::new(g, s, settings.temporal)?;
+        let mut world = World::upload(
+            g,
+            q,
+            s,
+            crate::accel::UploadOptions {
+                stream_prefix,
+                micromap: level,
+                coverage: settings.temporal
+                    && settings.dlss == crate::dlss::Mode::REFERENCE
+                    && settings.coverage > 0
+                    && !field_edges,
+                filtered_maps: settings.temporal,
+                map_bias: ground.map_bias(),
+                join: settings.join,
+                most: q.is_beside().then_some(SHARE),
+                threads,
+            },
+        )?;
+        crate::load_mark("world uploaded");
+        let pose = s.pose(Time::default())?;
+        let mut objects = placed(&s.parts, &world.prefix_offsets, &pose.transforms);
+        if let Some(site) = &s.site {
+            objects.reserve(site.instances.len());
+            for p in &site.instances {
+                // Outdoor edges use actual subpixel rays. The otherwise
+                // unused coverage offset tags a scaled or sloped placement
+                // and carries its base id for half-float reflection keys.
+                let mut flags = objects[p.prototype].flags;
+                flags.y = 0x8000_0000 | (p.prototype as u32 + 1);
+                objects.push(Transform {
+                    current: p.matrix,
+                    previous: p.matrix,
+                    flags,
+                });
+            }
+        }
+        // Only the wind solver's rooted patches share blade irradiance.
+        // The placement bit and the low prototype bits stay unchanged.
+        for slot in world.stem_slots() {
+            objects[slot].flags.y |= 0x4000_0000;
+        }
+        let transforms = Buffer::new(
+            g,
+            (objects.len() * size_of::<Transform>()) as u64,
+            Usage::STORAGE_BUFFER,
+            true,
+        )?;
+        transforms.write(&objects)?;
+        // Same dimensions as fire_grid.glsl. The field is in world space
+        // and never resized with the window.
+        let fire_places = fire::places(s);
+        let fire_field = Buffer::new(
+            g,
+            (fire_places as u64 * (FIRE_WORDS + REACH_WORDS) * 16).max(16),
+            Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC,
+            false,
+        )?;
+        let terrain = terrain::Terrain::new(g, q, s, ground)?;
+        world.report["terrain_image_bytes"] = terrain.allocated_bytes().into();
+        crate::load_mark("ground images");
+        Ok(Self {
+            form: Form {
+                map_bias: world.map_bias,
+                threads,
+                glass,
+                fill: s.fill.is_some(),
+                outdoor: s.site.is_some(),
+                fire: fire_places > 0,
+                free_canopy: !s.wind.is_empty() && s.portal.is_none(),
+                portal: s.portal.is_some(),
+                armed: s.armed(),
+                living: !s.objects.is_empty(),
+                people: s.people().is_some(),
+            },
+            world,
+            cache,
+            loaded: pose.clone(),
+            pose,
+            old_wind: 0.,
+            transforms,
+            objects,
+            material_layers: s.layers,
+            moving_parts: history::Receiver::moving_parts(s),
+            portal: s.portal,
+            smokes: (s.site.as_ref()).map_or(vec![], |site| {
+                site.smokes.iter().copied().map(Vec4::from).collect()
+            }),
+            fires: s.hearths().iter().copied().map(Vec4::from).collect(),
+            fire_places,
+            fire_field,
+            fire_state: fire::State::default(),
+            surveyed: false,
+            stains: s.armed().then(|| stains::Stains::new(g, s)).transpose()?,
+            water: (s.site.as_ref())
+                .filter(|site| site.pond.is_some())
+                .map(|_| ripples::Water::new(g))
+                .transpose()?,
+            terrain,
+            interiors: s
+                .site
+                .as_ref()
+                .map_or_else(Vec::new, |site| site.interiors.clone()),
+            reflector: reflector_bounds(s),
+        })
+    }
+}
+
+impl Renderer {
+    /// Show another place from now on. It gives back the one before, which the
+    /// card needs no more.
+    pub fn exchange(&mut self, place: Place) -> Result<Place> {
+        ensure!(
+            !self.q.pending(),
+            "the card still works on the place before"
+        );
+        ensure!(
+            place.form == self.place.form,
+            "that place needs other programs: {:?} and not {:?}",
+            place.form,
+            self.place.form
+        );
+        let before = std::mem::replace(&mut self.place, place);
+        self.camera = self.place.pose.camera;
+        self.bind();
+        self.cut();
+        Ok(before)
+    }
+
+    pub(super) fn bind(&self) {
+        self.programs.bind(&self.place, &self.film, &self.sky);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gpu::slice;
+
+    #[test]
+    #[ignore = "requires Vulkan ray queries and validation"]
+    fn a_place_that_is_made_beside_a_game_looks_the_same() -> Result<()> {
+        let room = ["fixtures/room/room.json"].map(str::to_owned);
+        let o = crate::Options::parse(room.into_iter())?;
+        let g = Gpu::new(None, true, &o.adapter)?;
+        let scene = Scene::load(&o.path)?;
+        let mut r = Renderer::new(&g, &scene, 320, 240, o.settings)?;
+        let picture = |r: &mut Renderer| -> Result<Vec<u8>> {
+            r.reset_history();
+            for _ in 0..4 {
+                r.render(1, true, None)?;
+            }
+            r.preview_bytes()
+        };
+        let first = picture(&mut r)?;
+        let (hatch, slices) = slice::hatch();
+        let place = std::thread::scope(|scope| -> Result<Place> {
+            // It goes with this closure, so that nobody waits for a failed one.
+            let slices = slices;
+            let (scene, g, settings) = (&scene, r.g.clone(), r.settings);
+            let work = scope.spawn(move || -> Result<Place> {
+                let mut q = Queue::beside(&g, hatch)?;
+                Place::new(&g, &mut q, scene, settings)
+            });
+            let mut sent = 0;
+            while !work.is_finished() {
+                r.render(1, true, None)?;
+                if let Some(slice) = slices.next() {
+                    slice.send(&r.g)?;
+                    sent += 1;
+                }
+            }
+            assert!(sent > 2, "{sent} slices");
+            work.join().unwrap()
+        })?;
+        let old = r.exchange(place)?;
+        assert!(picture(&mut r)? == first);
+        let new = r.exchange(old)?;
+        assert!(picture(&mut r)? == first);
+        drop(new);
+        r.place.form.glass ^= true;
+        let other = Place::new(&g, &mut r.q, &scene, o.settings)?;
+        assert!(r.exchange(other).is_err());
+        Ok(())
+    }
+}
