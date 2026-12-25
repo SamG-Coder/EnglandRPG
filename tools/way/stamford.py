@@ -13,6 +13,7 @@ import numpy as np
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city')]
+import boulders  # noqa: E402
 import chapel  # noqa: E402
 import doorsteps  # noqa: E402
 import fence  # noqa: E402
@@ -518,6 +519,7 @@ def the_mill(city, f):
     def face(t, off):
         far = 11.15-23.9*np.asarray(t, float)
         return water.beside(land.river, land.bridge-way.WEIR-yards.SLANT*(yards.MILL_SIDE-far)+off, far)
+    boulders.lay(city, *mill.thrown(city.own('weir stones'), crest, face, land.height))
     city.part('Weir', mill.weir(city.own('weir'), crest, face, land.height, float(land.water(land.bridge-170.)), float(land.water(land.bridge-130.))))
 
 
@@ -610,10 +612,8 @@ def landing(city, f):
     k = 46
     off = np.linspace(-12.5, 11.5, k)+rng.normal(0., .16, k)
     q = p+n*off[:, None]+d*(6.6+.5*np.sin(off/3.)+rng.normal(0., .28, k))[:, None]
-    m = Mesh()
     size = np.exp(rng.normal(np.log(.26), .28, k)).clip(.14, .5)
-    street.lumps(m, np.column_stack([q, land.height(*q.T)+.22*size]), size, kit.paint(mill.ROCK*.62, rng, k, .2, .03), rng, .62, 'limestone', .75)
-    city.part('Ford | stones', m)
+    boulders.lay(city, np.column_stack([q, land.height(*q.T)+.18*size]), size)
 
 
 def gardens(city, f):

@@ -491,9 +491,10 @@ def race(rng, low, pond):
 
 
 def weir(rng, crest, face, floor, pond, low):
-    """Stakes with brushwood between them and stones thrown on it, right through
-    the river. crest gives the points of its line for shares from the mill to the
-    other bank, face a point so far below the line, floor the ground at a point."""
+    """Stakes right through the river with brushwood between them. The stones on
+    it come from thrown. crest gives the points of its line for shares from the
+    mill to the other bank, face a point so far below the line, floor the ground
+    at a point."""
     m = Mesh()
     # two rows of stakes
     long = float(np.hypot(*np.diff(crest(np.linspace(0., 1., 60)), axis=0).T).sum())
@@ -525,12 +526,15 @@ def weir(rng, crest, face, floor, pond, low):
     b = face(np.clip(t+rng.normal(0., .5, k)/long, 0., 1.), off+rng.uniform(.6, 1.5, k))
     za, zb = (floor(*q.T)+rng.uniform(.02, .16, k) for q in (a, b))
     kit.rods(m, np.column_stack([a, za]), np.column_stack([b, zb]), rng.uniform(.006, .016, k), kit.paint(WET*1.2, rng, k, .3, .05), 'bark', 4, .7, tip=.4, rng=rng)
-    # and the stones, the largest at the foot where the water falls on them
+    return m
+
+
+def thrown(rng, crest, face, floor):
+    """Where the stones lie on the brushwood of the weir and how large they are,
+    the largest at the foot where the water falls on them."""
+    long = float(np.hypot(*np.diff(crest(np.linspace(0., 1., 60)), axis=0).T).sum())
     k = int(48*long)
     t, off = rng.random(k), rng.uniform(-.3, 3.9, k)
     size = np.exp(rng.normal(np.log(.135+.035*np.clip(off, 0., 3.)), .38, k)).clip(.05, .44)
     p = face(t, off)
-    z = floor(*p.T)+.30*size
-    tone = kit.paint(ROCK*.70, rng, k, .22, .03)*np.where(rng.random((k, 1)) < .25, [[.62, .78, .48]], 1.)
-    street.lumps(m, np.column_stack([p, z]), size, tone, rng, .68, 'limestone', .72)
-    return m
+    return np.column_stack([p, floor(*p.T)+.22*size]), size
