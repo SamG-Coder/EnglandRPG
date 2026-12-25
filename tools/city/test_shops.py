@@ -62,6 +62,19 @@ class Goods(unittest.TestCase):
 
 
 class Rooms(unittest.TestCase):
+    def test_who_sells_has_a_free_place_behind_the_board(self):
+        near = 0
+        for trade in shops.TRADES:
+            for seed in range(8):
+                for wide in (1.5, 2.1, 2.6, 3.1):
+                    with self.subTest(trade=trade, seed=seed, wide=wide):
+                        _, s = shop(trade, seed, wide)
+                        x, y = s.seller()
+                        for a in (q for q in s.taken if q is not s.kept):
+                            self.assertFalse((np.array([x, y])-.23 < a[2:]).all() and (a[:2] < np.array([x, y])+.23).all())
+                        near += y < shops.BEHIND+.01
+        self.assertGreater(near, .75*8*4*len(shops.TRADES))
+
     def test_every_trade_has_goods_work_and_a_wall(self):
         for trade in shops.TRADES:
             for seed in range(8):
