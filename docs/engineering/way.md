@@ -85,7 +85,7 @@ It gives back not only the height but also what made it so (`bare`, `rut`, `wet`
 
 A steep face takes no map from above. The ground is unrolled from the middle of the road to both sides (`Land.unrolled`), so a metre of the map is a metre along the bank. Every stone and every side of a piece of rock has a chart of its own. `charts.check` measures it at the end of each build: at most 1.5 to 1, or shorter than 5 cm. Soil and turf are drawn 2.3 times finer near the road than in the village, since the blades in that map are up to 9 mm wide at its own size.
 
-The open rock is not made of copies. `cliff.Face` reads the ground behind it and lays beds in front of it at heights in the world, so two faces are never alike. `path.FACES` says from where to where, how high, and how wide the rubble is. Its map `open_chalk` goes to the village with lane A as a chart of the annex.
+The open rock is not made of copies. `cliff.Face` reads the ground behind it and lays beds in front of it at heights in the world, so two faces are never alike. `path.FACES` says from where to where, how high, and how wide the rubble is. Its map `open-chalk` goes to the village with lane A as a chart of the annex.
 
 Running water has its chart along the stream, in units of 2.14 m, and its corners hold the speed in metres a second where other pieces have their roughness. `pondNormal` in [visibility.glsl](../../shaders/visibility.glsl) lets the ripples travel with it. Where that value is nought the water is a pond and goes the old way.
 

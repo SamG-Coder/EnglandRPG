@@ -47,7 +47,7 @@ def lay_stone(mesh, p, tone, sunk, round_, at=(0., 0., 0.), welded=False):
         # On a small one the faces share their corners.
         used, f = np.unique(f, return_inverse=True)
         v = p[used]
-        mesh.add(v+shift, corner[used], v[:, :2]+.7*v[:, 2:]+at[0], tone*dirty[used], 'open_chalk', f.reshape(-1, 3), .92)
+        mesh.add(v+shift, corner[used], v[:, :2]+.7*v[:, 2:]+at[0], tone*dirty[used], 'open-chalk', f.reshape(-1, 3), .92)
         return
     v = p[f]
     # the grain is laid on each face from its own side, so that it is not drawn out
@@ -55,7 +55,7 @@ def lay_stone(mesh, p, tone, sunk, round_, at=(0., 0., 0.), welded=False):
     w = np.cross(out, u)
     chart = np.stack([(v*u[:, None]).sum(2), (v*w[:, None]).sum(2)], -1)+at[0]
     n = kit.unit(out[:, None]*(1.-round_)+corner[f]*round_)
-    mesh.add(v+shift, n, chart, tone*dirty[f], 'open_chalk', np.arange(3*len(f)).reshape(-1, 3), .92)
+    mesh.add(v+shift, n, chart, tone*dirty[f], 'open-chalk', np.arange(3*len(f)).reshape(-1, 3), .92)
 
 
 def lump(rng, size, thick):
@@ -265,7 +265,7 @@ def heather(rng):
 
 
 # how many forms there are of each, and what makes one
-KINDS = {'Chalk rubble': (12, lambda rng: chips(rng, 340, .36, .0045, .052, 2.7, .022, (.35, .62), .09)),
+KINDS = {'Chalk rubble': (9, lambda rng: chips(rng, 270, .36, .0045, .052, 2.7, .022, (.35, .62), .09)),
          'Chalk spill': (8, lambda rng: chips(rng, 170, .34, .0035, .024, 2.8, .006, (.40, .68), .08, .30)),
          'Track chalk': (10, lambda rng: chips(rng, 90, .36, .0035, .017, 2.4, 0., (.45, .80), .07, .34)),
          'Field stones': (6, lambda rng: scatter(rng, FIELD, [.44, .30, .12, .14], (5, 14), .45, .008, .034, round_=.8)),

@@ -1,7 +1,6 @@
-"""The open chalk in the sides of the road: one face that frost has broken into
-uneven pieces with many sides, some a bit in front of the others, some gone, with
-fields of crumbs between them, washed down earth, flints in a row, loose pieces in
-the soil above and the torn turf over it. path.FACES says where it is."""
+"""The open chalk in the sides of the road: a bank of pale earth in which frost
+has left lenses of broken chalk, one above the other as its beds were, single
+pieces between them, flints in a row and the torn turf over it. path.FACES says where it is."""
 import sys
 from pathlib import Path
 
@@ -10,6 +9,7 @@ from scipy import ndimage
 from scipy.spatial import Voronoi, cKDTree
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'city')]
+import charts  # noqa: E402
 import grain  # noqa: E402
 import kit  # noqa: E402
 import path  # noqa: E402
@@ -62,10 +62,10 @@ def map_():
     return record, dict(row, layer='plaster')
 
 
-if 'open_chalk' not in kit.KIND:
-    kit.KIND['open_chalk'] = len(kit.KINDS)
-    kit.KINDS.append('open_chalk')
-grain.OWN['open_chalk'] = map_
+if 'open-chalk' not in kit.KIND:
+    kit.KIND['open-chalk'] = len(kit.KINDS)
+    kit.KINDS.append('open-chalk')
+grain.OWN['open-chalk'] = map_
 
 
 class Face:
@@ -126,10 +126,10 @@ class Face:
             + .035*(noise(np.stack([s, 0*s, 0*s], 1), .55, 702)-.5)
         rows, q, top = [], self.foot.min()-.6, self.top.max()+.4
         while q < top:
-            t = rng.uniform(.018, .036) if rng.random() < .62 else rng.uniform(.040, .095)
+            t = rng.uniform(.018, .036) if rng.random() < .62 else rng.uniform(.038, .070)
             s = self.s[0]+rng.uniform(0., .3)
             while s < self.s[-1]:
-                long = float(np.clip(t*rng.lognormal(.62, .55), .024, .20))
+                long = float(np.clip(t*rng.lognormal(.50, .45), .024, .13))
                 rows.append((s+long*rng.uniform(.3, .7), q+t*(.5+rng.normal(0., .20)), t))
                 s += long
             q += t
@@ -142,9 +142,9 @@ class Face:
         broken = .7*noise(at, .85, 741)+.3*noise(at, .24, 742) > .53
         split = broken & (p[:, 2] > .030)
         more = [p[~split, :2]]
-        for _ in range(4):
-            more.append(p[split, :2]+rng.normal(0., .46, (int(split.sum()), 2))*p[split, 2:]*[1.25, .8])
-        size = np.concatenate([broken[~split], np.ones(4*int(split.sum()), bool)])
+        for _ in range(3):
+            more.append(p[split, :2]+rng.normal(0., .44, (int(split.sum()), 2))*p[split, 2:]*[1.25, .8])
+        size = np.concatenate([broken[~split], np.ones(3*int(split.sum()), bool)])
         return np.concatenate(more), size
 
     def rock(self, mesh):
@@ -163,17 +163,24 @@ class Face:
         # Pieces stand out and back together, by the joints that go through many of them.
         block = np.floor(s/.23+.9*noise(p, .5, 743)+.35*z)*7.+np.floor(z/.16+.8*noise(p, .4, 744))
         shift = np.modf(abs(np.sin(block*127.1+self.k)*43758.5))[0]
-        out = .006+.060*noise(p, .58, 705)+.034*shift+.020*noise(p, .15, 706)+.024*rng.random(len(s))**2.-.03*loose
-        lean = rng.normal(0., .17, (len(s), 2))*np.where(small | loose, 1.8, 1.)[:, None]
-        keep = (count > 2) & (up > -.16) & (below > .03) & ~gone & (s > self.s[0]+.2) & (s < self.s[-1]-.2)
+        out = -.010+.022*noise(p, .58, 705)+.018*shift+.030*rng.random(len(s))**1.6
+        lean = rng.normal(0., .26, (len(s), 2))
+        # What is left of the beds: long thin lenses, denser in their middle.
+        q = np.stack([s, 0*s, 0*s], 1)
+        bed = noise(np.stack([s*.62, 9.*(z-self.lean(s)), 0.*s], 1), 1., 745)*.72+noise(p, .13, 746)*.28
+        dense = smooth((bed-.50)/.16)*(1.-.55*smooth((noise(q, 2.2, 747)-.55)/.2))
+        gone |= rng.random(len(s)) > .10+.78*dense
+        keep = (count > 2) & (up > -.07) & (below > .03) & ~gone & (s > self.s[0]+.2) & (s < self.s[-1]-.2)
         for k in range(3, count.max()+1):
-            own = np.where(keep & (count == k))[0]
-            if len(own):
-                self.pieces(mesh, cells.vertices[np.array([edges[i] for i in own])], own, z, up, below, small, loose, out, lean)
+            for few in (False, True):
+                own = np.where(keep & (count == k) & (small == few))[0]
+                if len(own):
+                    self.pieces(mesh, cells.vertices[np.array([edges[i] for i in own])], own, z, up, below, few, loose, out, lean)
 
     def pieces(self, mesh, line, own, z, up, below, small, loose, out, lean):
         """Pieces with the same number of sides: a front that is a bit tilted,
-        worn at its rim, and sides that go back into the earth."""
+        worn at its rim, and sides that go back into the earth. On small ones the
+        front itself is round."""
         rng = self.rng
         n, k = line.shape[:2]
         c = line.mean(1, keepdims=True)
@@ -182,12 +189,14 @@ class Face:
         line = np.take_along_axis(line, np.argsort(turn, 1)[..., None], 1)
         d = line-c
         r = np.maximum(np.linalg.norm(d, axis=2, keepdims=True), 1e-5)
-        shrunk = np.where(loose[own], rng.uniform(.62, .95, n), 1.)[:, None, None]
+        shrunk = rng.uniform(.62, 1., n)[:, None, None]
         rim = d*shrunk*(1.-np.minimum(rng.uniform(-.0006, .0016, (n, k, 1)).clip(0.)/r, .3))
-        worn = np.minimum(rng.uniform(.0025, .0095, (n, 1, 1))*rng.uniform(.5, 1.6, (n, k, 1)), .32*r)
+        worn = rng.uniform(.14, .42, (n, 1, 1))*rng.uniform(.6, 1.4, (n, k, 1))*r*shrunk
         inner = rim*(1.-worn/r)
         front = lambda q, back: out[own][:, None]+(q*lean[own][:, None]).sum(2)-back
-        rings = [(inner, front(inner, 0.)), (rim, front(rim, .75*worn[..., 0])), (rim*.96, np.full((n, k), -.055))]
+        rings = [(inner, front(inner, 0.)), (rim, front(rim, .62*worn[..., 0])), (rim*.96, np.full((n, k), -.030))]
+        if small:
+            rings = rings[1:]
         p = []
         for q, o in rings:
             s, h = c[..., 0]+q[..., 0], c[..., 1]+q[..., 1]
@@ -201,49 +210,54 @@ class Face:
         toward = np.stack([x[1::2]-x[::2], y[1::2]-y[::2], np.full(n, .2)], 1)
         flip = (face*toward).sum(1) < 0.
         face[flip] *= -1.
-        side = p[:, 1]-p[:, 1].mean(1, keepdims=True)
+        side = p[:, -2]-p[:, -2].mean(1, keepdims=True)
         side = kit.unit(side-(side*face[:, None]).sum(2, keepdims=True)*face[:, None])
         f0 = np.repeat(face[:, None], k, 1)
-        normal = np.stack([kit.unit(f0+.12*side), kit.unit(f0+.95*side), kit.unit(side+.25*f0)], 1)
+        normal = np.stack([kit.unit(f0+.12*side), kit.unit(f0+(.45 if small else .95)*side), kit.unit(side+.25*f0)][small:], 1)
         i = np.arange(k)
         j = (i+1) % k
         f = np.concatenate([np.stack([0*i[2:], i[1:-1], i[2:]], 1)]+[np.concatenate([
-            np.stack([a+i, a+k+i, a+k+j], 1), np.stack([a+i, a+k+j, a+j], 1)]) for a in (0, k)])
+            np.stack([a+i, a+k+i, a+k+j], 1), np.stack([a+i, a+k+j, a+j], 1)]) for a in range(0, k*(len(rings)-1), k)])
         f = np.repeat(f[None], n, 0)
         # whichever way round they have come, their fronts look at the road
         wind = np.cross(p[:, 0, 1]-p[:, 0, 0], p[:, 0, 2]-p[:, 0, 0])
         turned = (wind*face).sum(1) < 0.
         f[turned] = f[turned][..., ::-1]
-        f = (f+3*k*np.arange(n)[:, None, None]).reshape(-1, 3)
+        f = (f+len(rings)*k*np.arange(n)[:, None, None]).reshape(-1, 3)
         # Its map lies on it from in front, turned another way on each, and goes on over the rim.
         a = rng.uniform(0., 2.*np.pi, n)
         spin = np.stack([np.stack([np.cos(a), np.sin(a)], 1), np.stack([-np.sin(a), np.cos(a)], 1)], 1)
-        deep = (out[own]+.055)[:, None, None]*d/r
-        chart = np.stack([inner, rim*(1.+.3*worn/r), rim+deep], 1)@spin[:, None]+rng.uniform(0., 9., (n, 1, 1, 2))
-        mesh.add(p.reshape(-1, 3), normal.reshape(-1, 3), chart.reshape(-1, 2),
-                 self.tones(p, normal, own, up, below, small, loose).reshape(-1, 3), 'open_chalk', f, .97)
+        u = kit.unit(np.cross([0., 0., 1.], face))
+        axes = np.stack([u, np.cross(face, u)], 2)
+        chart = (p-p[:, :1].mean(2, keepdims=True))@axes[:, None]
+        chart[:, -1] = chart[:, -2]+kit.unit(chart[:, -2])*np.linalg.norm(p[:, -1]-p[:, -2], axis=2, keepdims=True)
+        chart = chart@spin[:, None]+rng.uniform(0., 9., (n, 1, 1, 2))
+        tone = self.tones(p, normal, own, up, below, small, loose)
+        p, normal, tone = (v.reshape(-1, 3) for v in (p, normal, tone))
+        f, same, chart = charts.turned(p, chart.reshape(-1, 2), f, 1.)
+        mesh.add(*(np.concatenate([v, v[same]]) for v in (p, normal)), chart, np.concatenate([tone, tone[same]]), 'open-chalk', f, .97)
 
     def tones(self, p, normal, own, up, below, small, loose):
         """A colour for each corner of each piece."""
         rng = self.rng
-        n, k = len(p), p.shape[2]
+        n, m, k = p.shape[:3]
         q = p.reshape(-1, 3)
         # One field of it is much like itself, so its pieces do not look laid.
-        worn = np.clip(.30+1.3*(noise(q, .75, 711)-.45)+.5*(noise(q, .16, 712)-.5), 0., 1.).reshape(n, 3, k)+rng.uniform(-.16, .16, (n, 1, 1))
+        worn = np.clip(.30+1.3*(noise(q, .75, 711)-.45)+.5*(noise(q, .16, 712)-.5), 0., 1.).reshape(n, m, k)+rng.uniform(-.16, .16, (n, 1, 1))
         out = CHALK[0]+(CHALK[1]-CHALK[0])*np.clip(worn, 0., 1.)[..., None]
         out = out*np.exp(rng.normal(0., .05, (n, 1, 1, 1)))
-        out += (CHALK[2]-out)*(.55*smooth((noise(q, 1.2, 716)-.52)/.2)).reshape(n, 3, k)[..., None]
+        out += (CHALK[2]-out)*(.55*smooth((noise(q, 1.2, 716)-.52)/.2)).reshape(n, m, k)[..., None]
         # Earth has run down from above, and lies on what looks up.
         run = noise(q*[1., 1., .16], .085, 713)*.55+noise(q*[1., 1., .2], .4, 714)*.45
-        wash = (smooth((run-.47)/.16).reshape(n, 3, k)*(.18+.75*np.exp(-below[own]/.5))[:, None, None]
-                + .7*smooth((.22-below[own])/.2)[:, None, None]+.35*np.clip(normal[..., 2]-.35, 0., 1.)+.22*small[own][:, None, None])
+        wash = (smooth((run-.47)/.16).reshape(n, m, k)*(.18+.75*np.exp(-below[own]/.5))[:, None, None]
+                + .7*smooth((.22-below[own])/.2)[:, None, None]+.35*np.clip(normal[..., 2]-.35, 0., 1.)+.22*small)
         wash = np.maximum(wash, .5*loose[own][:, None, None])
-        wash[:, 1] += .14
-        wash[:, 2] = 1.
-        out += (EARTH*[1., 1., 1.]-out)*np.clip(wash, 0., [[.82], [.86], [1.]])[..., None]
-        out[:, 2] *= .55
-        green = (smooth((noise(q, .7, 715)-.40)/.25)).reshape(n, 3, k)*np.exp(-np.maximum(up[own], 0.)/.36)[:, None, None]
-        out += (ALGAE-out)*np.clip(.60*green, 0., 1.)[..., None]*[[[1.]], [[1.]], [[.3]]]
+        wash[:, -2] += .14
+        wash[:, -1] = 1.
+        out += (EARTH*[1., 1., 1.]-out)*np.clip(wash, 0., np.array([[.82], [.86], [1.]])[small:])[..., None]
+        out[:, -1] *= .55
+        green = (smooth((noise(q, .7, 715)-.40)/.25)).reshape(n, m, k)*np.exp(-np.maximum(up[own], 0.)/.36)[:, None, None]
+        out += (ALGAE-out)*np.clip(.60*green, 0., 1.)[..., None]*np.array([[[1.]], [[1.]], [[.3]]])[small:]
         return np.clip(out, .02, .8)
 
     def flints(self, mesh):
@@ -265,7 +279,7 @@ class Face:
                 turn = np.array([[d[0, 0], -d[0, 1], 0.], [d[0, 1], d[0, 0], 0.], [0., 0., 1.]])
                 rind = smooth((noise(v+a, .5, 709)-.38)/.12)[:, None]
                 tone = FLINT*(1.-rind)+RIND*rind
-                mesh.add(p@turn.T+[x[0], y[0], h], n@turn.T, p[:, [0, 2]]+a, tone, 'open_chalk', f, .72)
+                mesh.add(p@turn.T+[x[0], y[0], h], n@turn.T, p[:, [0, 2]]+a, tone, 'open-chalk', f, .72)
 
     def torn(self, s):
         """How far the turf hangs over the face, and how far it has sagged. Its

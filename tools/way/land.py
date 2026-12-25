@@ -574,6 +574,12 @@ class Land:
         damp = smooth((rim-over)/.22)*smooth((level+.34-z[on])/.12)
         track = look['rut'][on]*smooth((7.5-abs(look['s'][on]-SPLASH))/4.5)*(abs(look['far'][on]) < 3.)
         look['wet'][on] = np.maximum(look['wet'][on], np.maximum(damp, .8*track))
+        # The water's edge on the road follows every rut and hoof mark.
+        look['shore'] = np.zeros(len(x))
+        beside = smooth((6.5-self.crossed(x[on], y[on]))/2.)
+        z[on] += beside*smooth((.10-abs(z[on]-level))/.06)*(.030*(noise(p, .11, 535)-.5)+.022*(noise(p, .24, 536)-.5))
+        look['shore'][on] = beside*smooth((.07-abs(z[on]-level))/.03)
+        look['wet'][on] = np.maximum(look['wet'][on], beside*smooth((level+.012+.040*noise(p, .5, 537)-z[on])/.022))
         look['gravel'] = np.zeros(len(x))
         stony = np.maximum(smooth((.16-over)/.2), .9*tongue*smooth((.85-over)/.3))*(1.-.35*cross)
         look['gravel'][on] = stony*smooth((level+.30-z[on])/.1)
@@ -728,9 +734,10 @@ class Land:
         band = .45*steep*smooth((look['under']-.36-.25*(mid-.5))/.10)*(1.-look['rock'])
         ground = np.maximum(smooth((rut-.30+.3*(fine-.5))/.35), smooth((mid*.6+slow*.5-.62)/.12)*bare*.8)
         soil += (white-soil)*(chalk*np.maximum(ground, band))[:, None]
-        # What lies behind and between the open beds is earth. Below them it is
-        # the dust of the rock.
-        dark = np.array([.150, .112, .072])*np.exp(.6*(mid-.5)+.5*(fine-.5))[:, None]
+        # The open bank is earth pale with chalk, in bands as the beds were, darker
+        # below the turf. At its foot lies the dust of the rock.
+        tier = noise(np.stack([x*.5, y*.5, 7.*look['z']], 1), 1., 748)
+        dark = np.array([.305, .268, .205])*np.exp(.5*(mid-.5)+.6*(fine-.5)+1.0*(tier-.5))[:, None]
         soil += (dark-soil)*look['rock'][:, None]
         soil += (.62*white-soil)*(.85*look['scree']*(1.-look['rock']))[:, None]
         # stones and gravel of the river
@@ -917,7 +924,10 @@ class Land:
         gentle slope. Along their rim the finer corners stay on the old edges."""
         x, y, z, n, uv, tone, share, rough, kind = whole
         turf, a = look['turf'][cells], abs(look['far'][cells]).min(0)
-        ids = np.where((turf.min(0) < .80) & (turf.max(0) > .20) & (a < reach) & (kind[cells].max(0) == 0) &
+        edge = (turf.min(0) < .80) & (turf.max(0) > .20)
+        if 'shore' in look:
+            edge |= look['shore'][cells].max(0) > .3
+        ids = np.where(edge & (a < reach) & (kind[cells].max(0) == 0) &
                        (look['stone'][cells].max(0) < .3))[0]
         if not len(ids):
             return f, pick

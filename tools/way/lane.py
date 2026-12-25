@@ -218,10 +218,10 @@ def annex(lane, tones, folder, grid):
         whole.join(mesh)
     v, f = whole.arrays()
     # Two maps of the village, and one that comes along.
-    names, own = ['ground', 'sward'], ['open_chalk']
+    names, own = ['ground', 'sward'], ['open-chalk']
     known = {kit.KIND[name] for name in ('ground', 'blades', *own)}
     assert set(np.unique(v[:, 12]).astype(int)) <= known, 'the village knows nothing of this earth'
-    v = dressed(v, {kit.KIND['ground']: 0, kit.KIND['open_chalk']: 2}, mean, dull, metres)
+    v = dressed(v, {kit.KIND['ground']: 0, kit.KIND['open-chalk']: 2}, mean, dull, metres)
     v[:here, :3] -= shift.astype('f4')
     for chart in own:
         (Path(folder)/f'{chart}.maps').write_bytes(grain.OWN[chart]()[0].tobytes())
