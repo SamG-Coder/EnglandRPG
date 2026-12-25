@@ -940,22 +940,38 @@ impl Gpu {
         let ledger = self.ledger.lock();
         ledger.unwrap_or_else(std::sync::PoisonError::into_inner)
     }
-    pub fn memory_stats(&self) -> serde_json::Value {
-        let mut heaps = vec![];
-        if self.budget_ext {
-            let mut budget = vk::PhysicalDeviceMemoryBudgetPropertiesEXT::default();
-            let mut m = vk::PhysicalDeviceMemoryProperties2::default().push_next(&mut budget);
-            unsafe {
-                self.instance
-                    .raw
-                    .get_physical_device_memory_properties2(self.physical, &mut m)
-            };
-            for (i, h) in self.memory.memory_heaps_as_slice().iter().enumerate() {
-                if h.flags.contains(vk::MemoryHeapFlags::DEVICE_LOCAL) {
-                    heaps.push(serde_json::json!({"usage":budget.heap_usage[i],"budget":budget.heap_budget[i]}));
-                }
-            }
+    /// What this program uses of each heap on the card, and how much of it
+    /// Windows leaves to the program while others want theirs. Nothing if the
+    /// driver does not say.
+    fn budgets(&self) -> Vec<[u64; 2]> {
+        if !self.budget_ext {
+            return vec![];
         }
+        let mut budget = vk::PhysicalDeviceMemoryBudgetPropertiesEXT::default();
+        let mut m = vk::PhysicalDeviceMemoryProperties2::default().push_next(&mut budget);
+        unsafe {
+            self.instance
+                .raw
+                .get_physical_device_memory_properties2(self.physical, &mut m)
+        };
+        let heaps = self.memory.memory_heaps_as_slice().iter().enumerate();
+        heaps
+            .filter(|(_, h)| h.flags.contains(vk::MemoryHeapFlags::DEVICE_LOCAL))
+            .map(|(i, _)| [budget.heap_usage[i], budget.heap_budget[i]])
+            .collect()
+    }
+
+    /// How many bytes of the card this program can still have.
+    pub fn room(&self) -> Option<u64> {
+        let largest = self.budgets().into_iter().max_by_key(|it| it[1]);
+        largest.map(|[used, most]| most.saturating_sub(used))
+    }
+
+    pub fn memory_stats(&self) -> serde_json::Value {
+        let heaps = self.budgets();
+        let heaps: Vec<_> = (heaps.iter())
+            .map(|[usage, budget]| serde_json::json!({"usage":usage,"budget":budget}))
+            .collect();
         // Which line of the program holds how many megabytes on the card.
         let mut ledger: Vec<_> = (self.ledger().iter())
             .map(|(at, bytes)| (bytes >> 20, format!("{}:{}", at.file(), at.line())))

@@ -15,6 +15,7 @@ mod fibre_test;
 mod footing;
 mod gate;
 mod gpu;
+mod heap;
 mod legend;
 mod menu;
 mod motion;
@@ -58,6 +59,9 @@ use std::{
     path::PathBuf,
     time::Instant,
 };
+
+#[global_allocator]
+static HEAP: heap::Heap = heap::Heap;
 
 const HELP: &str = "EnglandRPG | Wharram Percy
 englandrpg --village [viewer options]  (walk West Row)

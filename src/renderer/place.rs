@@ -160,7 +160,7 @@ impl Place {
             }),
             clay: (s.site.as_ref()).map_or(Vec4::ZERO, |site| site.clay.into()),
             stands: (s.site.as_ref()).map_or(Vec4::ZERO, |site| {
-                Vec3::from(site.stands).extend(0.)
+                glam::Vec3::from(site.stands).extend(0.)
             }),
             fires: s.hearths().iter().copied().map(Vec4::from).collect(),
             fire_places,

@@ -166,6 +166,19 @@ impl Chain {
     pub fn available(&self) -> Capabilities {
         Self::capabilities(&self.g)
     }
+    /// Whatever has failed in Streamline can be tried once more. The settings
+    /// for it come with `configure`. False if nothing has failed.
+    pub fn recovers(&self) -> bool {
+        #[cfg(streamline)]
+        if let Some(sl) = self.g.streamline() {
+            return sl.recovers();
+        }
+        false
+    }
+    #[cfg(all(test, streamline))]
+    pub fn fails(&self) {
+        self.g.streamline().expect("Streamline").fails();
+    }
     pub fn generation_counts(&self) -> (u64, u64) {
         #[cfg(streamline)]
         if let Some(sl) = self.g.streamline() {

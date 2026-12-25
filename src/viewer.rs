@@ -21,6 +21,7 @@ mod flesh_review;
 mod input;
 // Not every system uses all of it yet.
 mod living;
+mod lost;
 mod menu_review;
 mod neighbours;
 mod pacing;
@@ -764,15 +765,21 @@ impl Live {
         }
         self.dirty |= !self.chain.present()?;
         let caps = self.chain.available();
-        if self
-            .pause
-            .active
-            .nvidia
-            .presentation
-            .resolve(caps, true)
-            .is_err()
-        {
-            self.pause.resolve_presentation(caps, false)?;
+        let now = Instant::now();
+        let wants = self.pause.active.nvidia.presentation;
+        let g = &self.renderer.g;
+        let room = || g.room().is_none_or(|bytes| bytes >= lost::ROOM);
+        let changed = if wants.resolve(caps, true).is_err() {
+            self.pause.loses_presentation(caps, now)?;
+            true
+        } else {
+            self.pause.tries_presentation(now, room) && {
+                self.chain.recovers();
+                (self.pause).resolve_presentation(self.chain.available(), false)?;
+                true
+            }
+        };
+        if changed {
             self.chain
                 .configure(self.pause.active.nvidia.presentation)?;
             self.dirty = true;

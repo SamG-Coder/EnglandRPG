@@ -46,10 +46,14 @@ fn beside<T: Send + 'static>(
     name: &str,
     work: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<JoinHandle<Result<T>>> {
-    let works = move || {
+    let starts = || {
         goes_last();
+        crate::heap::in_pieces();
+    };
+    let works = move || {
+        starts();
         let pool = rayon_core::ThreadPoolBuilder::new().num_threads(HELP);
-        pool.start_handler(|_| goes_last()).build()?.install(work)
+        pool.start_handler(move |_| starts()).build()?.install(work)
     };
     Ok(thread::Builder::new().name(name.into()).spawn(works)?)
 }
