@@ -77,7 +77,7 @@ class Land:
         self.road = path.Track(way.ROAD, path.ROAD, 401)
         self.others = [path.Track(*path.OLD, 411), path.Track(*path.FOOT, 421, 2.5), path.Track(*path.FORD, 431),
                        path.Track(*path.OVER, 451), path.Track(*path.PITS, 441)]
-        self.pools, self.puddles, self.roll = [], np.zeros((0, 6)), None
+        self.pools, self.puddles, self.roll, self.trod = [], np.zeros((0, 6)), None, None
         # The stream falls all the way, below the land on both sides of it.
         p, d = self.stream.at(self.stream.metres)
         side = np.stack([-d[:, 1], d[:, 0]], 1)
@@ -149,6 +149,7 @@ class Land:
             q = q+np.stack([-d[:, 1], d[:, 0]], 1)*(off+wide*v)[:, None]
             found.append(float(np.percentile(self.form(*q.T)['z'], 30)))
         self.puddles = np.column_stack([rows, found])
+        self.trod = self.eased()
 
     def stepped(self, cross, step=.05, share=.62):
         """The stream as it runs: over each row of stones it drops by a hand, and
@@ -215,6 +216,15 @@ class Land:
     def running(self, run, *names):
         """What stepped() says about places along the stream."""
         return [np.interp(run, self.falls['s'], self.falls[k]) for k in names]
+
+    def surface(self, run, within):
+        """How high the water stands, so far from the middle of its bed. A row of
+        stones lies askew in the bed, but does not go on beside it: there the
+        water already stands as low as the pool below."""
+        half, skew = self.running(run, 'half', 'skew')
+        askew = run+skew*np.clip(within, -half-.2, half+.2)
+        here, below = (np.interp(at, self.falls['s'], self.falls['level']) for at in (askew, askew+.7))
+        return here+(below-here)*smooth((abs(within)-half-.15)/.3)
 
     # the land before anybody walked there
 
@@ -367,7 +377,12 @@ class Land:
         floor = np.interp(s, t.line.metres, t.level)+r['tilt']*np.clip(far, -4., 4.)
         over = np.maximum(abs(far)-half-.25*slow-np.maximum(slip, -.25), 0.)
         # the farther from the road, the steeper, so that no cut goes on for ever
-        up = floor+steep*over*(1.+.5*slow)+.16*np.maximum(over-1.5, 0.)**2
+        up = steep*over*(1.+.5*slow)+.16*np.maximum(over-1.5, 0.)**2
+        if t is self.road:
+            # Its foot is as flat as a beast likes it, 1.6 m to both sides.
+            foot = np.clip(1.75-abs(far)+over, 0., over)
+            up = np.minimum(up, .34*foot+steep*(1.+.5*slow)*(over-foot)+.16*np.maximum(over-1.5, 0.)**2)
+        up = up+floor
         down = floor-.55*over
         cut = np.where(over > 0., least(z, up, .22), np.minimum(z, up))
         cut = -least(-cut, -down, .28)
@@ -382,6 +397,8 @@ class Land:
         fall = np.stack([s+.8*slow, .15*over, 0.*s], 1)
         runs = high*(.8*(noise(fall, 2.9, 83)-.5)+.4*(noise(fall, 1.2, 84)-.5)+.6*slow)
         rough = worn*(.14*mid+.05*fine)*smooth(over/.5)*(1.-inside)+runs*(1.-inside)+inside*(.05*mid+.022*fine+.03*slow)
+        if t is self.road:
+            rough *= 1.-.75*smooth((2.1-abs(far))/.5)
         new = z+w*(cut-z)+w*rough
         if t is self.road:
             # The turf runs down into the cutting, but for a few small scars.
@@ -438,8 +455,31 @@ class Land:
             dam = smooth((4.6-abs(far[on]))/2.4)*(abs(s[on]-BRIDGE) > 14.2)*(abs(s[on]-BRIDGE) < 60.)
             z[on] = low+(z[on]-low)*dam
         self.stand(z, look)
+        if self.trod is not None and (on := np.where(abs(far) < 2.6)[0]).size:
+            q, step = np.clip(far[on], -1.75, 1.75), .125
+            more = ndimage.map_coordinates(self.trod, [s[on]/step, (q+1.75)/step], order=1, mode='nearest')
+            z[on] += more*smooth((2.6-abs(far[on]))/.8)
         look['z'] = z
         return look
+
+    def eased(self, steep=.40, step=.125):
+        """How much the ground has to give near the middle of the road, so that man
+        and beast can go there everywhere. Where it rises faster than steep, it is
+        drawn halfway up from below and halfway down from above. What is flatter
+        stays as it is."""
+        s, far = np.arange(0., way.LENGTH, step), np.arange(-1.75, 1.751, step)
+        p, d = way.ROAD.at(s)
+        q = p[:, None]+far[None, :, None]*np.stack([-d[:, 1], d[:, 0]], 1)[:, None]
+        z = self.form(q[..., 0], q[..., 1])['z'].reshape(q.shape[:2])
+        a, b = np.meshgrid([-1., 0., 1.], [-1., 0., 1.], indexing='ij')
+        reach = steep*step*np.hypot(a, b)
+        low, high = z, z
+        for _ in range(len(far)):
+            low = ndimage.grey_erosion(low, structure=-reach, mode='nearest')
+            high = ndimage.grey_dilation(high, structure=-reach, mode='nearest')
+        # Not on the bridge, nor between the houses beyond it.
+        keep = np.minimum(1.-window(s, *BUILT, 2.), smooth((abs(s-BRIDGE)-17.)/2.))
+        return (.5*(low+high)-z)*keep[:, None]
 
     def sod(self, x, y, z, look):
         """Where the turf ends. It lies on the earth like a thick cloth, so its
@@ -453,9 +493,8 @@ class Land:
         # Between the wheels grows a mane of grass.
         mane = np.exp(-((far-.1)/.42)**2)*smooth((slow-.33)/.2)*(abs(far) < 2.)
         keep = 1.-.97*bare*(1.-.80*mane*(rut < .5))
-        # By the ford grass holds on between the wheel lines too.
-        ford = smooth((17.-abs(s-SPLASH))/5.)*(1.-smooth((rut-.12)/.2))
-        keep = np.maximum(keep, .94*ford*smooth((noise(p, 1.6, 545)-.50)/.10))
+        # The ramps of the ford are trodden bare.
+        keep *= 1.-smooth((path.RAMP+3.-abs(s-SPLASH))/3.)*smooth((bare-.3)/.3)
         chalk = self.chalky(x[on], s)*smooth((s-A[3]-6.)/20.)
         keep *= 1.-.55*smooth((mid*.6+slow*.6-.72)/.12)*(1.-.6*chalk)
         keep *= (1.-.9*look['stone'][on])*(1.-look['scar'][on])
@@ -463,7 +502,7 @@ class Land:
         hold = 1.-window(s, *BUILT, 2.)
         # Under trees there is no turf to be cut.
         hold *= 1.-.75*np.maximum(window(s, B[0]+38., B[3]+20., 12.), window(s, WOODS-6., STREET-14., 8.))
-        thick = .030+.036*noise(p, 2.3, 544)
+        thick = (.030+.036*noise(p, 2.3, 544))*(1.-.55*smooth((1.95-abs(far))/.4))
         z[on] += hold*(.018*turf*(1.-turf)-thick*(1.-turf))
 
     def left(self, p, keep):
@@ -497,12 +536,17 @@ class Land:
             some = np.where(used > .01)[0]
             if not len(some):
                 continue
-            used, q = used[some], far[some]-k.off(s[some])
+            used, cut, q = used[some], k.cut(s[some]), far[some]-k.off(s[some])
             d = abs(abs(q)-k.gauge)
-            line = np.exp(-(d/k.wide)**2)
-            deep = used*k.deep*line*(.55+.9*np.clip(mid[some]+.5, 0., 1.))
+            if k.gauge or k.wide < .2:
+                # A rut is a hand's breadth or two wide, with crumbled sides.
+                line = smooth((.20-d+.10*mid[some]+.10*fine[some]+.05*(noise(p[some], .13, 74)-.5))/.18)
+                deep = .36*cut*k.deep*line*(.70+.4*np.clip(mid[some]+.5, 0., 1.))
+            else:
+                line = np.exp(-(d/k.wide)**2)
+                deep = used*k.deep*line*(.55+.9*np.clip(mid[some]+.5, 0., 1.))
             low[some] = np.maximum(low[some], deep)
-            rut[some] = np.maximum(rut[some], used*line)
+            rut[some] = np.maximum(rut[some], cut*line)
             wide = k.wide*(1.5+.9*mid[some]+.6*fine[some])+.10
             bare[some] = np.maximum(bare[some], smooth(2.2*used-.25)*smooth((wide-d)/.16+.5))
             wheel[some] = np.minimum(wheel[some], d+.8*(1.-used))
@@ -550,7 +594,8 @@ class Land:
             return
         p = np.stack([x[on], y[on], 0.*d], 1)
         cross, half, bend, even, skew = self.running(run, 'through', 'half', 'bend', 'even', 'skew')
-        level, deep = self.running(run+skew*(d-bend), 'level', 'deep')
+        level = self.surface(run, d-bend)
+        deep, = self.running(run+skew*np.clip(d-bend, -half-.2, half+.2), 'deep')
         half = half*(1.+(.10+.65*cross)*(noise(p, 1.9, 522)-.5)+.22*(noise(p, .7, 527)-.5))
         d = d-bend
         over = np.maximum(abs(d)-half, 0.)
@@ -560,11 +605,11 @@ class Land:
         outer = smooth(d*np.sign(bend)*3.+.5)
         curve = smooth(abs(bend)/.45)*(1.-cross)
         tongue = curve*(1.-outer)
-        rise = np.minimum(over, .75)*(.61-.40*tongue)+.63*np.maximum(over-.75, 0.)
+        rise = np.minimum(over, .75)*(.57-.37*tongue)+.60*np.maximum(over-.75, 0.)
         bed = level-deep*smooth(1.-abs(d)/np.maximum(half+.35, .1)*.6)+rise*(1.-.76*np.maximum(smooth((7.-self.crossed(x[on], y[on]))/3.5), cross*smooth((1.5-over)/1.4)))
         bed += (.030*(noise(p, .42, 529)-.5)+.016*(noise(p, .19, 530)-.5))*smooth((.6-over)/.4)*(1.-cross)
-        # Beasts and wheels have made its floor uneven, and the shallow places dry.
-        bed += cross*(.13*(noise(p, 1.3, 525)-.5)+.07*(noise(p, .5, 526)-.5)-.045*look['rut'][on])
+        # Beasts and wheels have made its floor a little uneven.
+        bed += cross*(.034*(noise(p, 2.1, 525)-.5)+.020*(noise(p, .5, 526)-.5))
         z[on] = least(z[on], bed, .10)
         # Stones and earth stay dark as far as it splashes, and the wheels carry
         # some of it along the road.

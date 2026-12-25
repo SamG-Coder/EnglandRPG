@@ -26,6 +26,8 @@ from weather import noise, smooth  # noqa: E402
 CHALK = np.array([[.500, .485, .435], [.360, .325, .255], [.615, .600, .550], [.165, .160, .152]])
 # stones of the clay and the sand further down: sandstone, quartz, ironstone
 FIELD = np.array([[.30, .245, .175], [.24, .205, .16], [.42, .375, .30], [.19, .115, .072]])
+# what water, slime and time make of white chalk
+STAINED = np.array([.72, .70, .60])
 # how many stones to step on lie in the stream, and how far left of the road
 STEPS, STEPS_AT = 8, 2.05
 # the steepest ground on which a loose stone stays, about 25 degrees
@@ -82,35 +84,6 @@ def lump(rng, size, thick):
     return p
 
 
-def broken(rng, size, corners, lean=.22):
-    """The corners of a piece of broken rock. size is half of each side."""
-    if corners:
-        a = np.linspace(0., 2.*np.pi, corners, endpoint=False)+rng.uniform(0., .7, corners)
-        u = np.where(np.arange(corners) % 2, 1., -1.)*rng.uniform(.35, 1., corners)
-        r = rng.uniform(.72, 1.05, corners)
-        p = np.stack([r*np.cos(a), r*np.sin(a), u], 1)*size
-    else:
-        p = np.array([[i, j, k] for i in (-1., 1.) for j in (-1., 1.) for k in (-1., 1.)])*rng.uniform(.5, 1., (8, 3))*size
-    t = rng.uniform(0., 2.*np.pi)
-    p = np.stack([p[:, 0]*np.cos(t)-p[:, 1]*np.sin(t), p[:, 0]*np.sin(t)+p[:, 1]*np.cos(t), p[:, 2]], 1)
-    p[:, 2] += p[:, :2]@rng.normal(0., lean, 2)
-    return p
-
-
-def scatter(rng, tones, shares, many=(26, 44), reach=.40, small=.008, large=.045, sunk=(.3, .6), thin=(.24, .5), lean=.22,
-            round_=.55):
-    """A handful of stones, many small ones to a large one."""
-    mesh = kit.Mesh()
-    for _ in range(rng.integers(*many)):
-        size = small*(large/small)**(rng.random()**2.1)
-        r, a = reach*np.sqrt(rng.random()), rng.uniform(0., 2.*np.pi)
-        tone = tones[rng.choice(len(tones), p=shares)]*np.exp(rng.normal(0., .16))
-        p = broken(rng, size*np.array([1., rng.uniform(.5, .95), rng.uniform(*thin)]), 0 if size < .016 else 10, lean)
-        lay_stone(mesh, p, tone, rng.uniform(*sunk), 1. if size < .016 else round_, (r*np.cos(a), r*np.sin(a), 0.),
-                  size < .016)
-    return mesh
-
-
 def chips(rng, many, reach, small, large, few, heap, sunk, lean, dirt=.25, thin=.5):
     """Broken chalk as it comes to rest: blunt pieces that lie flat, half sunk in
     the crumbs, the many small ones between the larger. heap is how high they lie in
@@ -130,13 +103,62 @@ def chips(rng, many, reach, small, large, few, heap, sunk, lean, dirt=.25, thin=
     return mesh
 
 
-def pebble(rng, size):
-    """The corners of a stone that water has rolled."""
-    a = np.arange(20)
-    z = 1.-2.*(a+.5)/20.
-    t = a*2.39996+rng.uniform(0., 6.)
-    p = np.stack([np.sqrt(1.-z*z)*np.cos(t), np.sqrt(1.-z*z)*np.sin(t), z], 1)
-    return p*(1.+.12*np.sin(2.1*p@rng.normal(0., 1., 3)+rng.uniform(0., 6.)))[:, None]*size
+@functools.cache
+def ball(cuts):
+    """A round ball of even triangles, whose edges are halved so many times."""
+    g = (1.+5.**.5)/2.
+    v = kit.unit(np.array([[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g],
+                           [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]], float))
+    f = np.array([[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+                  [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]])
+    for _ in range(cuts):
+        a, b, c = f.T
+        edge = np.sort(np.concatenate([np.stack([a, b], 1), np.stack([b, c], 1), np.stack([c, a], 1)]), 1)
+        edge, own = np.unique(edge, axis=0, return_inverse=True)
+        ab, bc, ca = own.ravel().reshape(3, -1)+len(v)
+        v = np.concatenate([v, kit.unit(v[edge].sum(1))])
+        f = np.concatenate([np.stack(q, 1) for q in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca))])
+    return v, f
+
+
+def pebble(rng, size, square=.80, cuts=2):
+    """A stone that water has worn, its corners and its triangles. The smaller
+    square, the more it still has of the block that it was."""
+    v, f = ball(cuts)
+    p = np.sign(v)*abs(v)**square
+    p /= (abs(p)**(2./square)).sum(1, keepdims=True)**(square/2.)
+    for wide, high in ((1.3, .13), (2.6, .05)):
+        p = p*(1.+high*np.sin(wide*v@rng.normal(0., 1., 3)+rng.uniform(0., 6.)))[:, None]
+    # Once it broke on one side, and that side is still flatter.
+    side = kit.unit(rng.normal(0., 1., 3)*[1., 1., .6])
+    out = p@side-rng.uniform(.55, .85)
+    p = p-(.75*np.maximum(out, 0.))[:, None]*side
+    t = rng.uniform(0., 2.*np.pi)
+    p = p*size
+    return p@np.array([[np.cos(t), np.sin(t), 0.], [-np.sin(t), np.cos(t), 0.], [0., 0., 1.]]), f
+
+
+def lay_pebble(mesh, p, f, tone, sunk, at=(0., 0., 0.)):
+    """A round stone, sunk so much of its height into the earth. Its light goes
+    on over all its triangles, so that none shows as a flat face."""
+    corner = np.zeros_like(p)
+    out = np.cross(p[f[:, 1]]-p[f[:, 0]], p[f[:, 2]]-p[f[:, 0]])
+    for k in range(3):
+        np.add.at(corner, f[:, k], out)
+    corner = kit.unit(corner)
+    low, high = p[:, 2].min(), p[:, 2].max()
+    # nobody sees what lies in the earth
+    keep = p[f][:, :, 2].max(1) > low+.8*sunk*(high-low)
+    f, axis = f[keep], abs(out[keep]).argmax(1)
+    shift = np.array([*at[:2], at[2]-low-sunk*(high-low)])
+    dirty = (.72+.28*np.clip((p[:, 2]-low)/(high-low)*2.2-2.*sunk, 0., 1.))[:, None]
+    # The grain is laid on it from three sides, so that it is nowhere drawn out.
+    for k in range(3):
+        own = f[axis == k]
+        if len(own):
+            used, own = np.unique(own, return_inverse=True)
+            mesh.add(p[used]+shift, corner[used], np.delete(p[used], k, 1)+[at[0], at[1]+.37*k], tone*dirty[used], 'open-chalk',
+                     own.reshape(-1, 3), .92)
 
 
 def rolled(rng):
@@ -145,22 +167,37 @@ def rolled(rng):
     for _ in range(rng.integers(16, 30)):
         size = .012*(9.**(rng.random()**2.))
         r, a = .46*np.sqrt(rng.random()), rng.uniform(0., 2.*np.pi)
-        tones = CHALK if rng.random() < .35 else FIELD
-        tone = tones[rng.integers(3)]*np.exp(rng.normal(-.1, .18))
-        p = pebble(rng, size*np.array([1., rng.uniform(.65, .95), rng.uniform(.45, .75)]))
-        t = rng.uniform(0., 3.2)
-        p[:, :2] = p[:, :2]@np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]])
-        lay_stone(mesh, p, tone, rng.uniform(.25, .55), 1., (r*np.cos(a), r*np.sin(a), 0.), size < .02)
+        # What lies in water for long is stained, chalk too.
+        tone = (CHALK[rng.integers(3)]*STAINED if rng.random() < .35 else FIELD[rng.integers(3)])*np.exp(rng.normal(-.1, .18))
+        p, f = pebble(rng, size*np.array([1., rng.uniform(.65, .95), rng.uniform(.45, .75)]), cuts=1 if size < .022 else 2)
+        lay_pebble(mesh, p, f, tone, rng.uniform(.28, .55), (r*np.cos(a), r*np.sin(a), 0.))
+    return mesh
+
+
+def ploughed(rng):
+    """Stones of the clay and the sand, blunt but not round."""
+    mesh = kit.Mesh()
+    for _ in range(rng.integers(5, 14)):
+        size = .008*(4.2**(rng.random()**2.1))
+        r, a = .45*np.sqrt(rng.random()), rng.uniform(0., 2.*np.pi)
+        tone = FIELD[rng.choice(4, p=[.44, .30, .12, .14])]*np.exp(rng.normal(0., .16))
+        p, f = pebble(rng, size*np.array([1., rng.uniform(.6, .95), rng.uniform(.35, .6)]), .62, 1 if size < .014 else 2)
+        p[:, 2] += p[:, :2]@rng.normal(0., .15, 2)
+        lay_pebble(mesh, p, f, tone, rng.uniform(.3, .6), (r*np.cos(a), r*np.sin(a), 0.))
     return mesh
 
 
 def step(rng):
     """A flat stone to step on, with its upper side at nought."""
     mesh = kit.Mesh()
-    p = np.concatenate([pebble(rng, 1.), pebble(rng, .97)])*np.array([.30, .23, .15])*rng.uniform(.88, 1.12, 3)
-    p[:, 2] = np.minimum(p[:, 2], .060+.05*p[:, 0]+.04*p[:, 1])
+    p, f = pebble(rng, np.array([.30, .23, .17])*rng.uniform(.88, 1.12, 3), .72, 3)
+    # Feet have worn it flat, and it is as wide at the ground as anywhere.
+    flat = .060+.05*p[:, 0]+.04*p[:, 1]
+    p[:, 2] = flat-.016*np.logaddexp(0., (flat-p[:, 2])/.016)
+    around = np.hypot(*(p[:, :2]/[.30, .23]).T)
+    p[:, :2] *= np.where(p[:, 2] < 0., np.clip(1./np.maximum(around, .05), 1., 1.6), 1.)[:, None]**.7
     p[:, 2] -= p[:, 2].max()
-    lay_stone(mesh, p, FIELD[1]*rng.uniform(.9, 1.2), 0., 1., (0., 0., p[:, 2].min()))
+    lay_pebble(mesh, p, f, FIELD[1]*rng.uniform(.9, 1.2), 0., (0., 0., p[:, 2].min()))
     return mesh
 
 
@@ -171,12 +208,10 @@ def fallen(rng):
     y = -.17
     while y < .17:
         size = rng.uniform(.040, .085)
-        p = np.concatenate([pebble(rng, 1.), pebble(rng, .95)])*np.array([rng.uniform(1., 1.5), 1., rng.uniform(.55, .8)])*size
-        p[:, 2] += p[:, :2]@rng.normal(0., .18, 2)
-        t = rng.uniform(-.5, .5)
-        p[:, :2] = p[:, :2]@np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]])
+        p, f = pebble(rng, np.array([rng.uniform(1., 1.4), 1., rng.uniform(.6, .85)])*size)
+        p[:, 2] += p[:, :2]@rng.normal(0., .12, 2)
         tone = (CHALK[0] if rng.random() < .45 else FIELD[rng.integers(2)])*np.exp(rng.normal(-.45, .22))
-        lay_stone(mesh, p, tone*[.92, 1., .80], 0., .9, (rng.normal(0., .035), y+size, -p[:, 2].max()+p[:, 2].min()+rng.uniform(-.035, .030)))
+        lay_pebble(mesh, p, f, tone*[.92, 1., .80], 0., (rng.normal(0., .035), y+size, -p[:, 2].max()+p[:, 2].min()+rng.uniform(-.035, .030)))
         y += size*rng.uniform(1.5, 1.95)
     return mesh
 
@@ -274,7 +309,7 @@ def heather(rng):
 # how many forms there are of each, and what makes one
 KINDS = {'Chalk spill': (8, lambda rng: chips(rng, 46, .36, .0045, .025, 2.2, 0., (.42, .62), .08, .30, .85)),
          'Track chalk': (10, lambda rng: chips(rng, 90, .36, .0035, .017, 2.4, 0., (.45, .80), .07, .34)),
-         'Field stones': (6, lambda rng: scatter(rng, FIELD, [.44, .30, .12, .14], (5, 14), .45, .008, .034, round_=.8)),
+         'Field stones': (6, ploughed),
          'Rolled stones': (8, rolled), 'Stepping stone': (4, step), 'Brook stones': (8, fallen), 'Froth': (6, froth), 'Roots': (6, roots), 'Heather': (7, heather)}
 
 
@@ -368,6 +403,8 @@ def lie(land, stretch=(0., 1e9), widest=22.):
         # Roots come out below the turf of the steep banks near trees and hedges.
         top = smooth((fall-.42)/.2)*smooth((look['under']-.02)/.05)*smooth((.55-look['under'])/.15)*np.maximum(np.maximum(smooth((trees-.05)/.3), wood.lane(s)), .3*(s < SPLASH))
         r = wood.dice(i, j, salt+3)
+        # They hang free only where the side is bare and steep. Turf covers them.
+        top *= smooth((fall-.85)/.2)*smooth((.6-look['turf'])/.3)
         lay('Roots', r < .42*top, x, y, z, i, j, salt+25, .7, 1.3, [0.*x, 0.*x], down)
     # A loose handful of lumps at the foot of each scar.
     rows = path.scars()
