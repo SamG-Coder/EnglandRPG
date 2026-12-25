@@ -21,8 +21,10 @@ const LETS_GO: f32 = 400.;
 /// that has not been done for so many seconds.
 const NEAR: f32 = 60.;
 const OLD: f64 = 45.;
-/// Seconds until it is tried again.
+/// Seconds until it is tried again, and until then if something is wrong with
+/// the place itself.
 const AGAIN: Duration = Duration::from_secs(2);
+const BROKEN: Duration = Duration::from_secs(60);
 /// So much of the card has to be left when the other place is there. If there
 /// is less than `lost::ROOM`, it goes again.
 pub(super) const LEFT: u64 = 3 << 29;
@@ -128,7 +130,7 @@ impl Live {
             Ok(there) => there,
             Err(reason) => {
                 eprintln!("{} was not fetched: {reason:#}", to.to.name());
-                self.locks.waits = Some(Instant::now() + AGAIN);
+                self.locks.waits = Some(Instant::now() + BROKEN);
                 return self.locks.lets_go();
             }
         };
@@ -250,10 +252,10 @@ impl Live {
         let through = lock.stage(at) == Stage::Through;
         let fights = |bout: &bout::Bout| bout.duel.on_guard() || bout.duel.down();
         let busy = self.bout.as_ref().is_none_or(|bout| fights(bout));
-        if through
-            && !busy
-            && let Some(living) = &mut self.living
-        {
+        let living = self.living.as_mut().context("nobody lives here")?;
+        if !through {
+            living.is_before_the_locks();
+        } else if !busy {
             living.goes_over_in_the_dark(lock);
         }
         Ok(())

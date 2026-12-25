@@ -34,7 +34,7 @@ const PIECE: u64 = 256 << 20;
 enum Dark {
     /// Another program holds so much of the card that there is no room.
     Full,
-    /// He does not wait until it has come.
+    /// He is in the lock already, and does not wait until it has come.
     Late,
 }
 
@@ -120,19 +120,20 @@ impl Probe {
         (self.part, self.begun) = (part, self.drawn);
     }
 
-    /// Another program takes so much that a little is missing.
+    /// Another program takes so much that no other place has room, and as much
+    /// more as becomes free.
     fn fills(&mut self) {
-        let g = &self.app.live.as_ref().unwrap().renderer.g;
-        let to = self.ways[self.lock][1];
-        let missing = PIECE;
-        let most = locks::needs(to) + locks::LEFT - missing;
+        let Some(live) = self.app.live.as_ref() else {
+            return;
+        };
+        let here = live.living.as_ref().unwrap().parish.place;
+        let least = Lock::out_of(here).map(|lock| locks::needs(lock.to)).min();
+        let most = least.unwrap() + locks::LEFT - PIECE;
+        let g = &live.renderer.g;
         while g.room().unwrap() > most {
             let usage = Usage::STORAGE_BUFFER;
-            self.holds
-                .push(Buffer::new(g, PIECE, usage, false).unwrap());
+            self.holds.push(Buffer::new(g, PIECE, usage, false).unwrap());
         }
-        let held = self.holds.len() as u64 * PIECE;
-        println!("Another program holds {} MiB", held >> 20);
     }
 
     /// The saved game has him where he is.
@@ -149,11 +150,15 @@ impl Probe {
         println!("Saved in {} at {at}", place.name());
     }
 
-    /// He stands so many metres before the lock.
+    /// He stands before the lock, or in it if he is to be late.
     fn puts(&mut self) {
         let lock = self.lock();
+        let along = match self.dark {
+            Some(Dark::Late) => 0.5 * lock.long(),
+            _ => -BEFORE,
+        };
         let live = self.app.live.as_mut().unwrap();
-        let [at, on] = [-BEFORE, -BEFORE + 1.].map(|along| lock.at(along));
+        let [at, on] = [along, along + 1.].map(|along| lock.at(along));
         let floor = live.footing.as_ref().unwrap();
         let eye = floor.step(at.extend(0.), Vec3::ZERO);
         live.visit(chase::control(eye, (on - at).extend(0.)));
@@ -189,6 +194,9 @@ impl Probe {
     }
 
     fn goes_on(&mut self, el: &ActiveEventLoop) -> Result<()> {
+        if self.dark == Some(Dark::Full) {
+            self.fills();
+        }
         let (before, stood) = self.at;
         self.app.about_to_wait(el);
         assert!(self.app.err.is_none(), "{:?}", self.app.err);
@@ -230,12 +238,12 @@ impl Probe {
         assert!(dark < 1. || self.lock == 0 || self.dark.is_some());
         match self.part {
             Part::Waits if done == 1 => {
-                if self.dark == Some(Dark::Full) {
-                    self.fills();
-                }
                 if !std::mem::take(&mut self.goes_on) {
                     self.puts();
                 }
+            }
+            Part::Waits if done == 12 && self.dark == Some(Dark::Late) => {
+                self.begins(Part::Goes);
             }
             Part::Waits if done == 60 => self.notes("he comes near"),
             Part::Waits if done == 90 && self.dark.is_some() => self.begins(Part::Goes),
@@ -265,7 +273,7 @@ impl Probe {
                 };
                 assert_eq!(lock.stage(at.truncate()), stage);
                 assert!(at.distance(stood) < far, "{stood} is not {at}");
-                self.holds.clear();
+                println!("Another program holds {} pieces", self.holds.len());
                 self.begins(Part::After);
             }
             Part::After if done == TURNS && self.turns => {

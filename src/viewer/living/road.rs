@@ -16,6 +16,9 @@ pub(super) struct Ways {
     /// where the road leads.
     armed: bool,
     told: bool,
+    /// The place behind a lock could not be shown. He has to go back into the
+    /// lock before it is tried again.
+    turned: bool,
     pub trip: Option<Trip>,
 }
 
@@ -146,7 +149,7 @@ impl Living {
     /// until it is, and no time goes by.
     pub fn goes_over_in_the_dark(&mut self, lock: &'static Lock) {
         let held = self.parish.is_held() || self.parish.doom.is_some();
-        if held || self.passage.is_some() || self.ways.trip.is_some() {
+        if held || self.ways.turned || self.passage.is_some() || self.ways.trip.is_some() {
             return;
         }
         self.ways.trip = Some(Trip {
@@ -158,6 +161,11 @@ impl Living {
             line: legend::kept(lock.to.name().into()),
             ready: false,
         });
+    }
+
+    /// He is not behind a lock any more, so he can come out of it once more.
+    pub fn is_before_the_locks(&mut self) {
+        self.ways.turned = false;
     }
 
     /// He sets out for this place, and somebody has to see whether it can be
@@ -186,6 +194,7 @@ impl Living {
     /// is that morning all the same, though in this place.
     pub fn goes_nowhere(&mut self, why: impl Into<String>) -> bool {
         let trip = self.ways.trip.take();
+        self.ways.turned = true;
         let wakes = trip.filter(|it| it.wakes.is_some());
         if let Some(trip) = &wakes {
             self.ways.open.retain(|it| *it != trip.to);
@@ -330,6 +339,21 @@ mod tests {
         goes(&mut it, -0.5);
         it.run(60., 1.);
         assert!(it.living.asks_way().is_none() && it.living.cue().is_none());
+    }
+
+    #[test]
+    fn whoever_has_turned_back_behind_a_lock_is_not_taken_there_again() {
+        let mut it = on_the_road(20.);
+        let lock = Lock::between(Place::Wharram, Place::Way).unwrap();
+        it.living.goes_over_in_the_dark(lock);
+        assert_eq!(it.living.asks_way(), Some(Place::Way));
+        it.living.goes_nowhere("Way cannot be shown");
+        it.living.goes_over_in_the_dark(lock);
+        assert!(it.living.asks_way().is_none());
+        // He goes back into the lock and comes out of it again.
+        it.living.is_before_the_locks();
+        it.living.goes_over_in_the_dark(lock);
+        assert_eq!(it.living.asks_way(), Some(Place::Way));
     }
 
     #[test]
