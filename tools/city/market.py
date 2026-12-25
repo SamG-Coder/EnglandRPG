@@ -215,13 +215,14 @@ def cabbage(mesh, at, rng, size=.105):
 
 
 def loaf(mesh, at, rng, size, tone):
-    r = size*rng.uniform(.93, 1.07)
-    line = np.array([(0., 0.), (.86, .01), (.99, .14), (1., .32), (.86, .55), (.58, .70), (.28, .76), (0., .77)])
-    line[:, 1] *= rng.uniform(.8, 1.05)
-    top = kit.paint(tone, rng, 1, .16, .05)[0]
-    pale = np.array([.40, .28, .15])
-    kit.turned(mesh, at, line*r, top, 'dough', 18, .85, rng.uniform(0., 6.), soft=True, wobble=rng.uniform(.005, .04),
-               tone=lambda s: top*(.80 if s > 4 else 1.) if s > 1 else .5*(top+pale))
+    """One like those of the bakers in the streets, of about this radius."""
+    import stock                                    # which takes the goods of this file itself
+    white = tone[0] > .3
+    a = rng.uniform(0., 6.)
+    one = stock.loaf(rng, white, int(rng.integers(4))).placed([0., 0., 0.], (np.cos(a), np.sin(a)))
+    v = one.parts[0]
+    v[:, :3] = v[:, :3]*size/(.066 if white else .100)+at
+    mesh.join(one)
 
 
 def bread(mesh, rng):
