@@ -595,6 +595,6 @@ def fit(city, h, p, origin, along, mesh, row):
     at = s.seller()
     if at is not None:
         out = s.turn@[0., -1.]
-        # the middle of his board's outer edge, by which he is found, and his place
-        city.sellers.append((s.origin[:2]+s.turn@[.5*(p['a']+p['b']), 0.], s.origin[:2]+s.turn@at, out))
+        # the middle of his board's outer edge, by which he is found, his place and his trade
+        city.sellers.append((s.origin[:2]+s.turn@[.5*(p['a']+p['b']), 0.], s.origin[:2]+s.turn@at, out, trade))
     return trade
