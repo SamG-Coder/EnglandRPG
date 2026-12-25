@@ -97,6 +97,9 @@ pub(super) struct Law {
     /// The deeds about which somebody has cried out, or has said that his
     /// thing is gone.
     cried: BTreeSet<usize>,
+    /// Those of which one of the others has told him to put it back. In a
+    /// market all of them would say so.
+    chidden: BTreeSet<usize>,
     /// How often he was told to put it away, and seconds until the next time.
     warned: usize,
     pause: f32,

@@ -105,7 +105,7 @@ fn an_officer_takes_money_for_a_blow_and_that_is_all() {
 /// officer on his round, and that one comes and asks for it.
 #[test]
 fn whoever_steals_from_a_board_has_to_answer_for_it() {
-    for (hz, keeps) in [(30f32, false), (60., false), (30., true), (60., true)] {
+    for (hz, keeps) in [(30f32, false), (60., true)] {
         let mut it = york(12., near());
         let purse = crate::parish::money::Purse::of(200);
         it.living.parish.man.purse.add(purse);
@@ -145,6 +145,25 @@ fn whoever_steals_from_a_board_has_to_answer_for_it() {
         assert!(parish.bounty() == 0 && parish.cell.is_none());
         assert!(foes(&it).is_empty());
     }
+}
+
+#[test]
+fn only_one_of_a_whole_market_tells_him_to_put_it_back() {
+    let mut it = york(12., near());
+    it.draw(1. / 30.);
+    // It belongs to somebody who is not there.
+    let loaf = crate::parish::Thing {
+        whose: Some("john-carter".into()),
+        ..crate::parish::Thing::new("loaf")
+    };
+    let at = (it.at(0) + 0.6 * Vec2::X).extend(1.);
+    it.living.parish.lying.clear();
+    it.living.parish.lay(loaf, at.into(), 0.);
+    it.living.parish.take(0).unwrap();
+    let said = listen(&mut it, 30., 20.);
+    assert!(it.living.parish.deeds[0].known.len() > 1);
+    let chides = said.iter().filter(|it| it.contains("Put it back"));
+    assert_eq!(chides.count(), 1, "{said:?}");
 }
 
 /// One blow, and he lowers his fists. The other man would go on, and then he

@@ -381,7 +381,10 @@ impl Law {
                 self.say(who, None, words::cries(deed, who), SHOUT);
                 now.parish.cry(d, who, now.floor);
             }
-        } else if !Self::owners(now, deed).iter().any(|it| it == who) && !close(who, HIM) {
+        } else if !Self::owners(now, deed).iter().any(|it| it == who)
+            && !close(who, HIM)
+            && self.chidden.insert(d)
+        {
             self.say(who, None, words::not_yours(deed, now.kinds), SHOUT);
         }
     }
