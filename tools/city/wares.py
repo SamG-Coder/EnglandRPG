@@ -77,21 +77,25 @@ def tick(mesh, level, xs, ys, low, tone, rng):
         cloth(mesh, line, np.asarray(tone)*.85, 'linen', .002)
 
 
-def creases(x, y, rng, many, high, long=(.22, .75), lean=1.1):
+def creases(x, y, rng, many, high, long=(.22, .75), wide=(.013, .022), lean=1.1):
     """Ridges that a cloth keeps where it has been pulled, sat upon and
-    folded: narrow, a little bent, with a hollow on one side."""
-    z = np.zeros(x.shape)
+    folded: narrow, a little bent, with a hollow on one side. Where they cross
+    they do not pile up."""
+    up, down = np.zeros(x.shape), np.zeros(x.shape)
     lo, hi = np.array([x.min(), y.min()]), np.array([x.max(), y.max()])
     for _ in range(many):
         at, a = rng.uniform(lo, hi), rng.normal(.5*np.pi, lean)
         c, s = np.cos(a), np.sin(a)
         u, v = (x-at[0])*c+(y-at[1])*s, (y-at[1])*c-(x-at[0])*s
-        half, w = .5*rng.uniform(*long), rng.uniform(.011, .022)
-        v = v+rng.normal(0., .35)*u*u+.010*np.sin(9.*u+at[0]*20.)
-        fade = smooth(1.35-abs(u)/half)
-        side = rng.choice([-1., 1.])
-        z += high*rng.uniform(.45, 1.)*fade*(np.exp(-(v/w)**2)-.45*np.exp(-((v-side*2.1*w)/(1.5*w))**2))
-    return z
+        half, w = .5*rng.uniform(*long), rng.uniform(*wide)
+        v = v+rng.normal(0., .35)*u*u+.6*w*np.sin(9.*u+at[0]*20.)
+        # it runs out thin at both ends
+        fade = np.clip(1.-(u/half)**2, 0., 1.)
+        w = w*(.55+.45*fade)
+        side, h = rng.choice([-1., 1.]), high*rng.uniform(.45, 1.)
+        up = np.maximum(up, h*fade*np.exp(-(v/w)**2))
+        down = np.maximum(down, .45*h*fade*np.exp(-((v-side*2.1*w)/(1.5*w))**2))
+    return up-down
 
 
 def bedclothes(mesh, level, xs, ys, linen, dye, rng, state='made'):
@@ -102,7 +106,9 @@ def bedclothes(mesh, level, xs, ys, linen, dye, rng, state='made'):
     same = rng.uniform(0., 6.28, 3)
     pulled = np.random.default_rng(int(same[0]*1e6))
     fine = np.meshgrid(np.linspace(xs[0], xs[1], 180), np.linspace(-.35, wide+.35, 180), indexing='ij')
-    kept = creases(*fine, pulled, 26, .017)+creases(*fine, pulled, 34, .008, (.10, .30), 2.)
+    # a few long folds where it was drawn up, short ones over and between them
+    kept = creases(*fine, pulled, 11, .030, (.55, 1.35), (.028, .052), .75)
+    kept = kept+creases(*fine, pulled, 24, .013)+creases(*fine, pulled, 26, .006, (.10, .30), lean=2.)
 
     def crease(s, run):
         i = np.clip((s-xs[0])/(xs[1]-xs[0])*179., 0., 178.99)
@@ -171,7 +177,7 @@ def pillow(mesh, at, half, tone, rng, dent=True, top=None, kind='linen'):
     hollow = .020*np.exp(-(v/.38)**2-(u/.6)**2) if dent else 0.
     high = half[2]*full*(1.+.30*ease)-hollow
     # the seams draw it in, and the dent of a head pulls creases towards it
-    high = high+full*creases(p[..., 0], p[..., 1], rng, 11, .009, (.10, .26), .8)
+    high = high+full*creases(p[..., 0], p[..., 1], rng, 9, .007, (.12, .30), lean=.8)
     if top is not None:
         middle = high[n//2, m//2]
         high = high+(top-at[2]-middle)*full**.5

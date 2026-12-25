@@ -204,6 +204,7 @@ impl Annex {
         for (file, words) in self.charts {
             let read = |maps: &mut Vec<u32>| bulk::read(maps, words, &file, 0);
             let at = resident::place_with(&mut scene.maps, read)?;
+            scene.layers.paint(at as u32)?;
             self.maps.push(map_address(at)?);
         }
         for v in self.vertices.iter_mut().filter(|v| v.uv.z >= 0.) {
@@ -275,6 +276,7 @@ fn raise(site: &mut Site, field: &Field) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::nvidia::layers::Layer;
     use glam::Vec4;
     use serde_json::json;
 
@@ -378,6 +380,9 @@ mod tests {
         annex.unwrap().append(&mut scene, &mut site).unwrap();
         let at = scene.vertices.last().unwrap().uv.z as usize;
         assert_eq!(scene.maps[at..], record);
+        let mut slots = scene.layers.0.iter().flat_map(|row| row.to_array());
+        let plaster = ((at as u32 + 1) << 5) | Layer::Plaster as u32;
+        assert!(slots.any(|word| word == plaster), "it counts as plaster");
         fs::remove_dir_all(&folder).unwrap();
     }
 
