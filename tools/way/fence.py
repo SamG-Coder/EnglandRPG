@@ -68,6 +68,12 @@ class Room:
         here = np.maximum(here, spring[2]+6.-np.hypot(x-spring[0], y-spring[1]))
         better = here > room
         room[better], kind[better] = here[better], THICKET
+        # the crofts and the close of the mill at Stamford Bridge
+        for at_, along, half in getattr(self.land, 'yards', ()):
+            u, v = (x-at_[0])*along[0]+(y-at_[1])*along[1], (y-at_[1])*along[0]-(x-at_[0])*along[1]
+            here = np.minimum(half[0]-abs(u), half[1]-abs(v))+1.6*(noise(p, 11., 105)-.5)
+            better = here > room
+            room[better], kind[better] = here[better], HEDGE
         # The river ends it wherever it is deep.
         return room, kind, far, s
 
@@ -101,6 +107,7 @@ class Room:
         every = [p+side*reach[0][:, None], p-side*reach[1][:, None]]
         every += [t.line.points+k for t in self.land.others for k in (-14., 14.)]
         every.append(np.array(self.land.pools[2][:2])+[[-14., -14.], [14., 14.]])
+        every += [np.array(at)+np.array([[-1.], [1.]])*(sum(half)+2.) for at, _, half in getattr(self.land, 'yards', ())]
         every = np.concatenate(every)
         return np.floor(every.min(0)-more), np.ceil(every.max(0)+more)
 

@@ -95,7 +95,8 @@ class City:
         self.smokes, self.lamps, self.fires = [], [], []
         # rooms that one can enter: their floors, their light and their seats
         self.floors, self.interiors, self.seats, self.entries, self.inns = [], [], [], [], []
-        self.roles = {}
+        # and parts that turn, see src/motion.rs
+        self.roles, self.motions = {}, {}
         self.ground = land.Ground(self.rng)
         # the strip of land with the sunk lane, which the way to the village has too
         self.lane = None
@@ -973,7 +974,8 @@ class City:
                     continue
                 full = dressed(v, address, mean, dull, metres, self.clayed)
                 out.write(full.tobytes())
-                parts.append(dict(name=name, triangles=len(f), role=self.roles.get(name, 'surface')))
+                turns = {'motion': self.motions[name]} if name in self.motions else {}
+                parts.append(dict(name=name, triangles=len(f), role=self.roles.get(name, 'surface'), **turns))
                 vertices += len(v)
                 triangles += len(f)
             out.write(emitter[0].tobytes())
