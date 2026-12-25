@@ -316,7 +316,10 @@ def locks(v, grown, rng, strands, pieces):
     first, begins, ends, who = grown
     if not len(who):
         return None
-    take = min(len(who), max(200, int(strands * dense(len(who)))))
+    # Brows are few hairs, and gaps show in them from close by.
+    brow = pieces > 3 and len(who) < 2500
+    pieces = min(pieces, 3) if brow else pieces
+    take = min(len(who), max(450 if brow else 200, int(strands * dense(len(who)))))
     wide = max(1.0, COVER * len(who) / take)
     points, faces, count = [], [], 0
     tube = np.array([0, 1, 3, 3, 1, 4, 1, 2, 4, 4, 2, 5, 2, 0, 5, 5, 0, 3])
