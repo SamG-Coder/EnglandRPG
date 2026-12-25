@@ -42,7 +42,8 @@ The village, the road and York are three scenes, each with its own zero. The roa
 
 The card is asked for its free room before a place is fetched. There has to be enough for the place and 1.5 GiB more. If not, it is tried again every two seconds, and if he comes through the lock before that, he goes over in the dark like on every other road. If the card runs short although there was enough, the fetched place goes again and he stays.
 
-@@TABLE@@
+The times at the four locks have not been measured with everybody in the city yet.
+
 `ENGLANDRPG_ROAD` holds the options of the game for the test that measures this, `he_goes_from_place_to_place_without_a_dark_picture`, and `ENGLANDRPG_WAYS` the places one after the other.
 
 ## Reproduce the storage comparison
