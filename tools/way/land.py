@@ -204,7 +204,7 @@ class Land:
         speed = (.36+.22*slow+quick)*(1.-through)+.42*through
         half = (.40+.32*noise(line, 2.9, 521))*(1.-through)+broad*through
         bend = 1.5*(noise(line, 4.6, 527)-.5)*(1.-through)
-        deep = (.15+.11*noise(line, 2.3, 523)-.07*np.exp(-(after/.25)**2))*(1.-through)+.12*through
+        deep = (.15+.11*noise(line, 2.3, 523)-.11*np.exp(-(after/.25)**2))*(1.-through)+.12*through
         # The rows of stones lie askew, now to one side and now to the other. Its
         # banks know nothing of them.
         skew = 1.5*(noise(line, 3.1, 528)-.5)*(1.-through)
@@ -364,20 +364,12 @@ class Land:
         # Earth has slipped from the steep sides here and there, and roots hold
         # it in between.
         slip = worn*(.9*(noise(p, 6.5, 76)-.45)+.5*(noise(p, 2.1, 77)-.5)+.28*(noise(p, .8, 79)-.5))
-        rock, tall, foot = path.rock(s, left) if t is self.road else (np.zeros(len(s)),)*3
-        slip *= 1.-.75*rock
         floor = np.interp(s, t.line.metres, t.level)+r['tilt']*np.clip(far, -4., 4.)
         over = np.maximum(abs(far)-half-.25*slow-np.maximum(slip, -.25), 0.)
         # the farther from the road, the steeper, so that no cut goes on for ever
         up = floor+steep*over*(1.+.5*slow)+.16*np.maximum(over-1.5, 0.)**2
-        # Rock stands steep above the slope of its own rubble. Over it the soil
-        # lies flatter again.
-        foot = foot*(.7+.6*wave(s, 2.6, k+7+20)+.6)
-        edge = over-foot
-        cliff = floor+.60*np.minimum(over, foot)+2.9*np.clip(edge, 0., tall/2.9)+.8*np.maximum(edge-tall/2.9, 0.)
-        up += rock*(cliff-up)
         down = floor-.55*over
-        cut = np.where(over > 0., least(z, up, .22-.16*rock), np.minimum(z, up))
+        cut = np.where(over > 0., least(z, up, .22), np.minimum(z, up))
         cut = -least(-cut, -down, .28)
         # the bank stands on the shoulder
         top = (r['deep']+.35)/np.maximum(steep, .3)+.8
@@ -386,15 +378,18 @@ class Land:
         w = w*r['cut']
         inside = smooth((half+.35-abs(far))/.8)
         # Rain has cut runnels into the highest sides.
-        high = smooth((np.minimum(z, up)-floor-1.3)/2.)*smooth((over-.5)/1.2)*(1.-rock)
+        high = smooth((np.minimum(z, up)-floor-1.3)/2.)*smooth((over-.5)/1.2)
         fall = np.stack([s+.8*slow, .15*over, 0.*s], 1)
         runs = high*(.8*(noise(fall, 2.9, 83)-.5)+.4*(noise(fall, 1.2, 84)-.5)+.6*slow)
-        rough = worn*(.14*mid+.05*fine)*smooth(over/.5)*(1.-inside)*(1.-rock)+runs*(1.-inside)+inside*(.05*mid+.022*fine+.03*slow)
+        rough = worn*(.14*mid+.05*fine)*smooth(over/.5)*(1.-inside)+runs*(1.-inside)+inside*(.05*mid+.022*fine+.03*slow)
         new = z+w*(cut-z)+w*rough
         if t is self.road:
-            # the face itself, and the rubble below it
-            look['rock'] = rock*smooth((edge+.05)/.10)*smooth((z-up)/.10+.5)
-            look['scree'] = rock*smooth((abs(far)-half+.40)/.3)*smooth((foot+.06-over)/.10)*smooth((z-floor-.6*foot-.2)/.3)
+            # The turf runs down into the cutting, but for a few small scars.
+            for s0, hand, out, long, wide in path.scars():
+                on = np.where((abs(s-s0) < 2.*long+.2) & (left == (hand > 0.)) & (over > 0.) & (over < 1.2))[0]
+                q = np.hypot((s[on]-s0)/long, (over[on]-out)/wide)+1.2*fine[on]
+                q += 1.5*(noise(p[on], .15, 87)-.5)+.8*(noise(p[on], .06, 88)-.5)
+                look['scar'][on] = np.maximum(look['scar'][on], smooth((1.36-q)/.80)*smooth((z[on]-floor[on]-.30)/.15))
         # How much of it feet and wheels keep bare.
         trod = r['bare']*smooth((half+.2-abs(far)+.8*mid+.7*slow)/.6)
         look['bare'] = np.maximum(look['bare']*(1.-.8*inside*w), trod)
@@ -412,7 +407,7 @@ class Land:
         n = len(x)
         look.update(bare=np.zeros(n), inside=np.zeros(n), under=np.zeros(n), rut=np.zeros(n), wet=np.zeros(n),
                     free=np.full(n, 99.), half=np.zeros(n), old=z.copy(), wheel=np.full(n, 99.), stone=np.zeros(n),
-                    rock=np.zeros(n), scree=np.zeros(n), turf=np.ones(n))
+                    scar=np.zeros(n), turf=np.ones(n))
         for t in self.others:
             on = beyond(t.line.points, x, y, 13.)
             if len(on):
@@ -427,7 +422,7 @@ class Land:
         far, s = look['far'], look['s']
         on = np.where(abs(far) < 26.)[0]
         if len(on):
-            part = {k: look[k][on] for k in ('bare', 'inside', 'under', 'half', 'free', 'rock', 'scree')}
+            part = {k: look[k][on] for k in ('bare', 'inside', 'under', 'half', 'free', 'scar')}
             z[on] = self.carve(self.road, x[on], y[on], z[on], far[on], s[on], part)
             for k, v in part.items():
                 look[k][on] = v
@@ -458,9 +453,12 @@ class Land:
         # Between the wheels grows a mane of grass.
         mane = np.exp(-((far-.1)/.42)**2)*smooth((slow-.33)/.2)*(abs(far) < 2.)
         keep = 1.-.97*bare*(1.-.80*mane*(rut < .5))
+        # By the ford grass holds on between the wheel lines too.
+        ford = smooth((17.-abs(s-SPLASH))/5.)*(1.-smooth((rut-.12)/.2))
+        keep = np.maximum(keep, .94*ford*smooth((noise(p, 1.6, 545)-.50)/.10))
         chalk = self.chalky(x[on], s)*smooth((s-A[3]-6.)/20.)
         keep *= 1.-.55*smooth((mid*.6+slow*.6-.72)/.12)*(1.-.6*chalk)
-        keep *= 1.-.9*look['stone'][on]
+        keep *= (1.-.9*look['stone'][on])*(1.-look['scar'][on])
         turf = look['turf'][on] = self.left(p, keep)
         hold = 1.-window(s, *BUILT, 2.)
         # Under trees there is no turf to be cut.
@@ -553,18 +551,18 @@ class Land:
         p = np.stack([x[on], y[on], 0.*d], 1)
         cross, half, bend, even, skew = self.running(run, 'through', 'half', 'bend', 'even', 'skew')
         level, deep = self.running(run+skew*(d-bend), 'level', 'deep')
-        half = half*(1.+(.10+.65*cross)*(noise(p, 1.9, 522)-.5)+.35*(noise(p, .7, 527)-.5))
+        half = half*(1.+(.10+.65*cross)*(noise(p, 1.9, 522)-.5)+.22*(noise(p, .7, 527)-.5))
         d = d-bend
         over = np.maximum(abs(d)-half, 0.)
         level = level+(even-level)*smooth(over/.5)
-        # On the outer side of a bend it has cut a steep bank, on the inner one
-        # it leaves a tongue of gravel.
+        # On the outer side of a bend it has cut a bank as steep as turf holds, on
+        # the inner one it leaves a tongue of gravel.
         outer = smooth(d*np.sign(bend)*3.+.5)
         curve = smooth(abs(bend)/.45)*(1.-cross)
         tongue = curve*(1.-outer)
-        rise = np.minimum(over, .75)*(1.05+curve*(1.5*outer-.86*(1.-outer)))+1.05*np.maximum(over-.75, 0.)
+        rise = np.minimum(over, .75)*(.61-.40*tongue)+.63*np.maximum(over-.75, 0.)
         bed = level-deep*smooth(1.-abs(d)/np.maximum(half+.35, .1)*.6)+rise*(1.-.76*np.maximum(smooth((7.-self.crossed(x[on], y[on]))/3.5), cross*smooth((1.5-over)/1.4)))
-        bed += (.05*(noise(p, .42, 529)-.5)+.03*(noise(p, .19, 530)-.5))*smooth((.6-over)/.4)*(1.-cross)
+        bed += (.030*(noise(p, .42, 529)-.5)+.016*(noise(p, .19, 530)-.5))*smooth((.6-over)/.4)*(1.-cross)
         # Beasts and wheels have made its floor uneven, and the shallow places dry.
         bed += cross*(.13*(noise(p, 1.3, 525)-.5)+.07*(noise(p, .5, 526)-.5)-.045*look['rut'][on])
         z[on] = least(z[on], bed, .10)
@@ -577,7 +575,7 @@ class Land:
         # The water's edge on the road follows every rut and hoof mark.
         look['shore'] = np.zeros(len(x))
         beside = smooth((6.5-self.crossed(x[on], y[on]))/2.)
-        z[on] += beside*smooth((.10-abs(z[on]-level))/.06)*(.030*(noise(p, .11, 535)-.5)+.022*(noise(p, .24, 536)-.5))
+        z[on] += beside*smooth((.10-abs(z[on]-level))/.06)*(.014*(noise(p, .11, 535)-.5)+.018*(noise(p, .24, 536)-.5))
         look['shore'][on] = beside*smooth((.07-abs(z[on]-level))/.03)
         look['wet'][on] = np.maximum(look['wet'][on], beside*smooth((level+.012+.040*noise(p, .5, 537)-z[on])/.022))
         look['gravel'] = np.zeros(len(x))
@@ -731,15 +729,14 @@ class Land:
         chalk = self.chalky(x, s)
         white = np.array(CHALK[1])+(np.array(CHALK[0])-CHALK[1])*np.clip(.62+1.1*(mid-.5)+.5*(fine-.5), 0., 1.)[:, None]
         steep = smooth((falls-.62+.4*(mid-.5))/.25)*(look['under'] > .02)
-        band = .45*steep*smooth((look['under']-.36-.25*(mid-.5))/.10)*(1.-look['rock'])
+        # The sides of the old cutting have long grown over. Where they are steepest
+        # the grass is longer and drier.
+        old = smooth((SPLASH-34.-s)/40.)
+        hang = old*steep
+        steep = steep*(1.-old)
         ground = np.maximum(smooth((rut-.30+.3*(fine-.5))/.35), smooth((mid*.6+slow*.5-.62)/.12)*bare*.8)
-        soil += (white-soil)*(chalk*np.maximum(ground, band))[:, None]
-        # The open bank is earth pale with chalk, in bands as the beds were, darker
-        # below the turf. At its foot lies the dust of the rock.
-        tier = noise(np.stack([x*.5, y*.5, 7.*look['z']], 1), 1., 748)
-        dark = np.array([.305, .268, .205])*np.exp(.5*(mid-.5)+.6*(fine-.5)+1.0*(tier-.5))[:, None]
-        soil += (dark-soil)*look['rock'][:, None]
-        soil += (.62*white-soil)*(.85*look['scree']*(1.-look['rock']))[:, None]
+        ground = np.maximum(ground, (.20+.5*fine)*look['scar'])
+        soil += (white-soil)*(chalk*ground)[:, None]
         # stones and gravel of the river
         gravel = look.get('gravel', 0.*s)
         pale = np.array([.36, .315, .24])*np.exp(.7*(mid-.5)+.6*(fine-.5))[:, None]
@@ -756,6 +753,7 @@ class Land:
         # short grey-green turf where sheep go
         turf = chalk*smooth((s-A[3]-6.)/20.)
         grass += (np.array([.140, .152, .066])*np.exp(.35*(mid-.5)+.5*(slow-.5))[:, None]-grass)*(.7*turf)[:, None]
+        grass += (np.array([.176, .160, .070])*np.exp(.5*(mid-.5))[:, None]-grass)*(.45*hang)[:, None]
         heath = self.heath(x, y, s, a, p)
         grass += (np.array([.092, .070, .044])*np.exp(.7*(mid-.5))[:, None]-grass)*(.85*heath)[:, None]
         # The strips of the fields: stubble, fallow, and weeds between.
@@ -764,8 +762,6 @@ class Land:
         gold = np.array([.330, .262, .140])*np.exp(.35*(fine-.5)+.3*(slow-.5))[:, None]
         grass += (gold-grass)*(.85*stubble)[:, None]
         share = 1.-(1.-look['turf'])*(.985-.10*(fine > .72))
-        share *= 1.-look['rock']
-        share *= 1.-look['scree']
         share *= 1.-.92*steep*np.clip(.55+1.3*(slow-.42), .25, 1.)
         share *= 1.-.45*plough*(1.-stubble)-.10*stubble
         share *= 1.-.9*np.clip(1.4*wet, 0., 1.)
@@ -908,7 +904,7 @@ class Land:
             if step < .2:
                 f, pick = self.ragged(meshes, f, pick, back.reshape(4, -1), (x, y, z, n, uv, tone, share, rough, kind), look, step, rng)
             at = np.stack([x, y, z], 1)
-            if step < .5:
+            if step < 1.:
                 f, same, uv = charts.turned(at, uv, f, FINER)
                 at, n, tone, rough, share = (np.concatenate([v, v[same]]) for v in (at, n, tone, rough, share))
             for k, name in enumerate(('ground', 'litter', 'loam')):
