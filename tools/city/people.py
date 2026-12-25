@@ -299,8 +299,8 @@ def streets(book, city):
     doors = sorted((float(np.linalg.norm(near-at, axis=1).min()), tuple(at), tuple(out)) for at, out in city.doors)
     for far, at, out in doors:
         at, out = np.array(at), np.array(out)
-        # Nobody lives in the last houses on the road, which leads out of York.
-        if far > 4. or at.sum() > 112. or any(np.hypot(*(at-q[0])) < 13. for q in chosen):
+        # Nobody lives in the last house on the road, beyond where they walk.
+        if far > 4. or at.sum() > 134. or any(np.hypot(*(at-q[0])) < 13. for q in chosen):
             continue
         along = np.array([-out[1], out[0]])
         spots = [f.settle(at+out*.45+along*s, out, .8) for s in (0., .75, -.75, 1.5, -1.5)]
@@ -373,15 +373,17 @@ def inns(book, city):
 def edges(book):
     """Where a street is shut people leave the scene and come into it."""
     names = ['ogleforth', 'aldwark', 'petergate', 'colliergate', 'kings-court', 'patrick-pool', 'swinegate',
-             'silver-street', 'feasegate', 'davygate', 'finkle-street', 'heworth']
-    # The road out to Heworth is open.
-    for name, (mid, d, _) in zip(names, plan.CLOSED+[((62.4, 72.4), (6.6, -6.6), 9.4)]):
+             'silver-street', 'feasegate', 'davygate', 'finkle-street']
+    for name, (mid, d, _) in zip(names, plan.CLOSED):
         mid, d = np.array(mid, float), np.array(d, float)/np.hypot(*d)
         n = np.array([-d[1], d[0]])
         spots = [(mid+n*s*r+d*t, -n*s) for s in (-1., 1.) for r in (1.3, 2.4) for t in (0., .8, -.8)]
-        goes = 'road' if name == 'heworth' else 'street'
-        if not book.several(f'to-{name}', spots, 'away', f'C, here the scene ends. The {goes} goes on'):
+        if not book.several(f'to-{name}', spots, 'away', 'C, here the scene ends. The street goes on'):
             print('nobody can come from', name)
+    # The road out to Heworth is open. Its people go no farther than the last houses.
+    side, away = np.array([[1., -1.], [1., 1.]])*np.sqrt(.5)
+    book.several('to-heworth', [((60.7, 70.7)+side*t, away) for t in (0., .8, -.8)], 'away',
+                 'C, here the scene ends. The road goes on')
 
 
 def check(book, seats=()):

@@ -41,6 +41,24 @@ The strip of a lane is 52 m wide. `lane.py` makes it for both places from the sa
 
 The village is a prepared scene that nobody builds again for this. Its lane comes as an annex like the yard ([annex.rs](../../src/scene/annex.rs)), which a cast names under `land`. An annex can bring plants, can have an outline within which the old ground goes 4 m down and new heights count, and can make the map of heights larger.
 
+The two pictures at one spot of a lock are the same but for the grain, because everything that knows where it is knows it in the same metres:
+
+- `site.stands` is where the zero of a place lies, seen from that of the village. Clouds, their shade and the gusts of wind add it to every position ([cloud_layer.glsl](../../shaders/cloud_layer.glsl), [breeze.comp](../../shaders/breeze.comp)). Whoever exchanges two places has to exchange it with them.
+- `Lane.behind` gives York and the village the trees that look over the hedges from beyond their strip, and `Lane.hills` gives York the wooded edge of the Wolds as one cover of crowns.
+- The maps `litter` and `loam` say `"layer": "soil"` in `way.surfaces.json`. Without it the picture takes them for something else, and in the shade they turn grey beside the real soil.
+
+Ten places in each lock, four directions from each, at 1.6 m and 2.6 m, 1280 x 720 with DLSS 5. Mean difference of a pixel in steps of 255, and the largest one of a field of 16 x 16 pixels:
+
+| | Mean | Largest field |
+| --- | --- | --- |
+| Two takes of the way, a few pictures apart | 1.85 | 56 |
+| Lock A, the way and the village | 1.92 | 25 |
+| Lock B, the way and York | LOCKB |
+
+## What carries him over the bridge
+
+The game asks the parts called `Ground |` how high his feet are. The boards are not among them, so the earth in their joints is a part of its own, 12 mm below their upper side.
+
 ## Where the wood is not dark
 
 The game does not open the eyes in a wood by day. So the light has to come from gaps in the crowns, which are there by the road for a reason of 1285, and from pale leaves on the ground. `Land.light` says where the gaps are. Trees, bushes, grass and litter all ask it.

@@ -874,6 +874,7 @@ class City:
         for name, rows in it.sward().items():
             self.borrow(name).extend((rows-np.array([*it.shift, 0., 0., 0., 0.])).tolist())
         self.leaves(it.fallen(), it.shift)
+        self.beside('Wolds', it.hills())
 
     def leaves(self, spots, shift=(0., 0., 0.)):
         """Loose leaves on the floor of a wood."""

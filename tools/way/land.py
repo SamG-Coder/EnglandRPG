@@ -132,11 +132,16 @@ class Land:
         near = abs(s-way.BRIDGE)
         earth = smooth((near-15.)/3.)
         ruts = np.zeros(len(x))
-        for side in (-1., 1.):
-            wander = side*.72+.55*slow
-            ruts = np.maximum(ruts, np.exp(-((far-wander)/.13)**2))
-        rough = -(.075+.035*worn)*ruts*(.45+1.1*np.clip(mid+.5, 0., 1.))+.05*mid+.022*fine+.03*slow
-        rough = inside*rough*earth+(1.-inside)*(.05*mid+.012*fine+worn*(.14*mid+.05*fine)*smooth(over/.5))*w
+        for wheel in (-.72, .72):
+            wander = wheel+.55*slow
+            ruts = np.maximum(ruts, np.exp(-((far-wander)/.19)**2))
+        rough = -(.075+.03*worn)*ruts*(.5+.65*np.clip(mid+.5, 0., 1.))+.05*mid+.022*fine+.03*slow
+        # Rain has cut runnels into the highest sides.
+        high = smooth((np.minimum(z, up)-road-2.)/2.5)*smooth((over-.8)/1.5)
+        fall = np.stack([s+.8*slow, .15*over, 0.*s], 1)
+        runs = high*(.9*(noise(fall, 2.9, 83)-.5)+.45*(noise(fall, 1.2, 84)-.5)+.8*slow)
+        side = .05*mid+.012*fine+worn*(.14*mid+.05*fine)*smooth(over/.5)+runs
+        rough = inside*rough*earth+(1.-inside)*side*w
         return z+w*(cut-z)+rough
 
     def washed(self, x, y, z, far):

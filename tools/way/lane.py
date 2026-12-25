@@ -12,8 +12,11 @@ import floor  # noqa: E402, F401
 import kit  # noqa: E402
 import way  # noqa: E402
 import wood  # noqa: E402
+from weather import noise, smooth  # noqa: E402
 
-TALL = ('oak', 'ash', 'elm', 'birch', 'ash-young', 'elm-young', 'alder', 'willow', 'rowan')
+# the trees that look over a hedge, with the height of each model in metres
+TALL = {'oak': 13.5, 'ash': 16.4, 'elm': 12.2, 'birch': 12.6, 'ash-young': 8.6, 'elm-young': 7.5, 'alder': 11.2,
+        'willow': 9.2, 'rowan': 7.3}
 LEVELS = [(.125, 0., 3.5, 0.), (.25, 3.2, 10., .010), (.5, 9.4, 26., .025)]
 
 
@@ -58,8 +61,53 @@ class Lane:
         hedges."""
         a, b = self.stretch
         g = wood.grow(self.land, (b-.5, b+110.) if a <= 0. else (a-150., a+.5))
-        on = np.isin(g[0], TALL) & (abs(way.ROAD.near(g[1], g[2])[0]) < 75.)
-        return [v[on] for v in g]
+        on = np.isin(g[0], list(TALL)) & (abs(way.ROAD.near(g[1], g[2])[0]) < 75.)
+        if a <= 0.:
+            return [v[on] for v in g]
+        far = wood.grow(self.land, (150., a-150.))
+        rim = self.skyline(*far[:4])
+        return [np.concatenate([v[on], w[rim]]) for v, w in zip(g, far)]
+
+    def skyline(self, kinds, x, y, scale):
+        """Which of these trees one sees against the sky from the lock."""
+        tall = np.isin(kinds, list(TALL))
+        top = self.land.height(x, y)+scale*np.array([TALL.get(k, 0.) for k in kinds])
+        seen = np.zeros(len(x), bool)
+        for s in np.arange(self.lock[0]-22., self.lock[1]+22., 8.):
+            eye = way.ROAD.at(s)[0]
+            dx, dy = x-eye[0], y-eye[1]
+            up = np.where(tall, (top-self.land.height(*eye)-2.)/np.hypot(dx, dy), -9.)
+            k = np.round(np.arctan2(dy, dx)/.006).astype(int)
+            k -= k.min()
+            most = np.full(k.max()+1, -9.)
+            np.maximum.at(most, k, up)
+            seen |= tall & (up > most[k]-.010)
+        return seen
+
+    def hills(self, step=9.):
+        """The wooded edge of the Wolds as York sees it over the hedges: one
+        cover of crowns, below the trees that stand against the sky."""
+        x, y = np.meshgrid(np.arange(-420., 720., step), np.arange(-820., 820., step), indexing='ij')
+        shape = x.shape
+        x, y = x.ravel(), y.ravel()
+        ground = self.land.height(x, y)
+        wood = self.land.wooded(x, y)
+        p = np.stack([x, y, 0.*x], 1)
+        crowns = smooth((ground+46.8)/4.)*wood*(4.+3.*noise(p, 21., 141)+3.*noise(p, 9., 142))
+        z = ground+crowns-1.5*(1.-smooth((ground+46.8)/2.))
+        dx, dy = np.gradient(z.reshape(shape), step)
+        n = kit.unit(np.stack([-dx.ravel(), -dy.ravel(), np.ones(len(x))], 1))
+        grass, _, _, _ = self.land.cover(x, y)
+        green = np.array([.030, .046, .018])*np.exp(.8*(noise(p, 9., 143)-.5)+.5*(noise(p, 40., 144)-.5))[:, None]
+        tone = grass+(green-grass)*wood[:, None]
+        ids = np.arange(len(x)).reshape(shape)
+        a, b, c, d = ids[:-1, :-1].ravel(), ids[1:, :-1].ravel(), ids[1:, 1:].ravel(), ids[:-1, 1:].ravel()
+        on = ground[np.stack([a, b, c, d])].max(0) > -46.2
+        f = np.concatenate([np.stack([a, b, c], 1)[on], np.stack([a, c, d], 1)[on]])
+        q, f = np.unique(f, return_inverse=True)
+        mesh = kit.Mesh()
+        mesh.add(np.stack([x, y, z], 1)[q]-self.shift, n[q], p[q, :2], tone[q], 'ground', f.reshape(-1, 3), 1., 1.)
+        return mesh
 
     def sward(self):
         a, b = self.stretch
