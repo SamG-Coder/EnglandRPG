@@ -25,6 +25,7 @@ import numpy as np
 # for who stands in the street and the market. "field" is 25, the skin of the men
 # of the village, for labourers who are out in every weather.
 TONES = {"pale": (1.19, 0.68, 0.51), "weathered": (1.145, 0.60, 0.445), "field": (1.04, 0.44, 0.305)}
+LIPS = 0.335, 0.205  # green and blue of the lips against their red
 RIGHT = 0.05  # so far from the tone nobody is changed
 
 
@@ -48,6 +49,22 @@ def share(v, stature, tone):
     return None if np.abs(times - 1.0).max() < RIGHT else times
 
 
+def lips(v, stature):
+    """The skin with lips of a soft red. A fair tone takes them along, and then
+    they are lilac under the map."""
+    x, y, z = v[:, :3].T
+    face = v[(z > 1.55 + stature) & (z < 1.68 + stature) & (y < -0.06) & (np.abs(x) < 0.09), 8:11]
+    r, g, b = np.median(face, axis=0)
+    red, green, blue = np.maximum(v[:, 8:11], 1e-4).T
+    here = (np.abs(x) < 0.030) & (np.abs(z - 1.532 - stature) < 0.017) & (y < -0.085)
+    # One on the lips, nothing on the skin around them.
+    share = here * np.clip((0.95 - green / red * r / g) / 0.20, 0.0, 1.0)
+    v = v.copy()
+    v[:, 9] = green * (1.0 - share) + share * np.minimum(green, LIPS[0] * red)
+    v[:, 10] = blue * (1.0 - share) + share * np.minimum(blue, LIPS[1] * red)
+    return v
+
+
 def main(folder, tone="weathered"):
     folder = Path(folder)
     man = json.loads((folder / "resident.json").read_text())
@@ -58,15 +75,14 @@ def main(folder, tone="weathered"):
         raw = np.fromfile(path, "<u1")
         v, own = skin(raw, body)
         times = share(v[own], man["motion"]["stature"], tone)
-        if times is None:
-            print(f"{path.stem}: his skin is right")
-            continue
-        v[own, 8:11] = np.minimum(v[own, 8:11] * times, 1.6)
+        if times is not None:
+            v[own, 8:11] = np.minimum(v[own, 8:11] * times, 1.6)
+        v[own] = lips(v[own], man["motion"]["stature"])
         # Another man may share this file.
         fresh = path.with_suffix(".fresh")
         raw.tofile(fresh)
         os.replace(fresh, path)
-        print(f"{path.stem}: skin times {np.round(times, 2)}")
+        print(f"{path.stem}: skin {'right' if times is None else 'times ' + str(np.round(times, 2))}")
 
 
 if __name__ == "__main__":
