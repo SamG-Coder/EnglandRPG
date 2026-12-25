@@ -95,6 +95,7 @@ mod tests {
             light: 0.61,
             rigid: 0.82,
             wind: 1.7,
+            wheel: 1.7,
         };
         let control = original.pose(time)?;
         let n = original.vertices.len();

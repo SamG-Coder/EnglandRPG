@@ -65,6 +65,12 @@ impl Moment {
             .or_else(|| Some(all.closed.iter().find(closed)?[2].as_str()))
             .or((self.weekday() == 6).then_some("Sunday"))
     }
+
+    /// Whether the mills grind now: by daylight, and on no day of rest.
+    pub fn grinds(self) -> bool {
+        let [up, down] = self.daylight();
+        (up..down).contains(&self.hour()) && self.rest_day().is_none()
+    }
 }
 
 #[cfg(test)]
