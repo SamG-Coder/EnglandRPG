@@ -35,6 +35,8 @@ struct Score {
     apart: Vec<f32>,
     took: Vec<f32>,
     left: Vec<f32>,
+    /// How many swords each of them has lost out of a hand that was sound.
+    lost: [u32; 2],
     /// Steps in all, and those in which their trunks were nearer to each
     /// other than 0.95 and 0.75 metres.
     steps: [u32; 3],
@@ -42,8 +44,9 @@ struct Score {
 
 const FIGHTS: usize = 6;
 
-fn fights(novice: &Novice, skill: f32, seconds: f32) -> Score {
+fn fights(novice: &Novice, skill: f32, seconds: f32, make: &'static sword::Make) -> Score {
     let (mut duel, floor) = mannequins();
+    duel.fighters[0].sword.make = make;
     duel.skill(skill);
     let mut score = Score::default();
     for seed in 0..FIGHTS {
@@ -63,6 +66,7 @@ fn fights(novice: &Novice, skill: f32, seconds: f32) -> Score {
         let mut strong = 1.;
         let mut parries = 0;
         let mut over = false;
+        let mut held = [true; 2];
         let first = 40 + 13 * seed;
         for i in 0..(seconds / STEP) as usize {
             let dt = if i == 0 { 0. } else { STEP };
@@ -111,6 +115,13 @@ fn fights(novice: &Novice, skill: f32, seconds: f32) -> Score {
                 score.late.push((i - clicked) as f32 * STEP);
                 score.apart.push((duel.rival.eye - eye).truncate().length());
             }
+            for (k, man) in duel.fighters.iter().enumerate() {
+                let slips = !man.sword.held() && man.plea.is_none() && !man.response.down();
+                if slips && held[k] && man.response.grip() > 0.5 {
+                    score.lost[k] += 1;
+                }
+                held[k] = man.sword.held();
+            }
             let now = other.response.capacity();
             if now < strong - 0.002 {
                 score.took.push(strong - now);
@@ -146,13 +157,17 @@ fn fights(novice: &Novice, skill: f32, seconds: f32) -> Score {
 }
 
 /// All of these at once, a few side by side.
-fn compare(novices: &[(String, Novice, f32)], seconds: f32) -> Vec<Score> {
+fn compare(
+    novices: &[(String, Novice, f32)],
+    seconds: f32,
+    make: &'static sword::Make,
+) -> Vec<Score> {
     let mut scores = vec![];
     for some in novices.chunks(8) {
         std::thread::scope(|s| {
             let runs = some
                 .iter()
-                .map(|(_, novice, skill)| s.spawn(|| fights(novice, *skill, seconds)));
+                .map(|(_, novice, skill)| s.spawn(|| fights(novice, *skill, seconds, make)));
             let runs: Vec<_> = runs.collect();
             scores.extend(runs.into_iter().map(|run| run.join().unwrap()));
         });
@@ -190,7 +205,7 @@ fn easy_score() {
             }
         }
     }
-    let scores = compare(&novices, 14.);
+    let scores = compare(&novices, 14., Default::default());
     for ((name, ..), s) in novices.iter().zip(&scores) {
         let mean = |v: &[f32]| v.iter().sum::<f32>() / v.len().max(1) as f32;
         println!(
@@ -214,5 +229,51 @@ fn easy_score() {
             100. * s.steps[1] as f32 / s.steps[0] as f32,
             100. * s.steps[2] as f32 / s.steps[0] as f32
         );
+    }
+}
+
+#[test]
+#[ignore = "how often a sword is struck out of a sound hand, for changes to the grip"]
+fn who_loses_his_sword() {
+    for id in ["castile", "long"] {
+        let ways = [
+            (Vec2::ZERO, 10, 100, true),
+            (Vec2::new(150., 0.), 20, 100, true),
+            (Vec2::new(-150., 40.), 20, 110, true),
+            (Vec2::new(0., 150.), 20, 100, true),
+            (Vec2::ZERO, 80, 170, true),
+            (Vec2::new(-170., 10.), 75, 230, true),
+            (Vec2::new(0., 190.), 75, 230, true),
+            (Vec2::new(170., 30.), 75, 230, false),
+        ];
+        let novices: Vec<_> = [0.22, 0.6]
+            .into_iter()
+            .flat_map(|skill| ways.map(|way| (skill, way)))
+            .map(|(skill, (pull, hold, every, walks))| {
+                let novice = Novice {
+                    beside: 0.1,
+                    pull,
+                    hold,
+                    every,
+                    walks,
+                };
+                (format!("{skill} {pull} {hold}"), novice, skill)
+            })
+            .collect();
+        let make = sword::Make::of(id).unwrap();
+        let scores = compare(&novices, 14., make);
+        let mut all = [0; 2];
+        for ((name, ..), s) in novices.iter().zip(&scores) {
+            println!(
+                "{id} {name}: {} swings, lost his own {} times, the other man {}, won {}, fell {}",
+                s.swings,
+                s.lost[0],
+                s.lost[1],
+                s.won.len(),
+                s.fell.len()
+            );
+            all = [0, 1].map(|k| all[k] + s.lost[k]);
+        }
+        println!("{id}: {all:?} lost in {} fights", novices.len() * FIGHTS);
     }
 }

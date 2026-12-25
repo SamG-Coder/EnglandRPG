@@ -154,4 +154,4 @@ The game asks the parts called `Ground |` how high his feet are. The boards are 
 
 ## Where the wood is not dark
 
-By day the eyes open by at most 0.8 stops in a wood or a narrow street ([eyes.rs](../../src/viewer/living/hours/eyes.rs)). So most of the light has to come from gaps in the crowns, which are there by the road for a reason of 1285, and from pale leaves on the ground. `Land.light` says where the gaps are. Trees, bushes, grass and litter all ask it.
+By day the eyes open by at most 1.5 stops in a wood or a narrow street ([eyes.rs](../../src/viewer/living/hours/eyes.rs)). So most of the light has to come from gaps in the crowns, which are there by the road for a reason of 1285, and from pale leaves on the ground. `Land.light` says where the gaps are. Trees, bushes, grass and litter all ask it.

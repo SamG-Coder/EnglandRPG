@@ -27,6 +27,9 @@ const G: f32 = 9.80665;
 /// grows fastest at some 130 (White et al. 2008, J Neurophysiol 100, 2738).
 const ALONE: f32 = 0.12;
 const CLINGS: [f32; 3] = [0.35, 0.65, 3.];
+/// How much farther a handle may slip in the first hand while the second one
+/// has it too. Reconstruction: past that the arms are too far apart to hold on.
+const KEEPS: f32 = 1.6;
 
 #[derive(Default, Debug, Clone, Copy, serde::Serialize)]
 pub(super) struct Gauge {
@@ -406,6 +409,7 @@ impl Sword {
             let thumb = drive.as_ref().map_or(1., |d| d.arm.hand.drive[4]);
             1. + (CLINGS[2] - 1.) * turns.clamp(0., 1.) * thumb
         };
+        let mut both = false;
         let mut mounted = None;
         let mut reference = None;
         let mut pads = fixed;
@@ -413,6 +417,7 @@ impl Sword {
             let held = (!self.gauge.released).then_some(self.make);
             let (arm, next) = raise(d, start, t, held, h);
             if let Some(second) = d.helps().filter(|_| held.is_some()) {
+                both = true;
                 // The left hand takes the handle to where he means to have it.
                 let z = body.orientation * Vec3::Z;
                 let at = z * (second.place - self.make.centre);
@@ -490,8 +495,13 @@ impl Sword {
             self.gauge.slip_mm = offset.length() * 1000.;
             self.gauge.angle_deg = tilt.to_degrees();
             // A handle translated beyond the palm, or rolled out of the
-            // finger arc, cannot be caught again without a new grasp.
-            if offset.truncate().length() > 0.026 || offset.z.abs() > 0.063 || tilt > 0.81 {
+            // finger arc, cannot be caught again without a new grasp. While
+            // the other hand has it, this one can close on it again.
+            let far = if both { KEEPS } else { 1. };
+            if offset.truncate().length() > 0.026 * far
+                || offset.z.abs() > 0.063 * far
+                || tilt > 0.81 * far
+            {
                 self.gauge.released = true;
                 self.gauge.pads = 0;
             }
