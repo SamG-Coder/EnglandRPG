@@ -30,6 +30,8 @@ SHOPS = ('girdler', 'cordwainer', 'glover', 'tailor', 'spurrier', 'saddler', 'pe
 BUYERS = ('housewife', 'maidservant', 'journeyman', 'widow', 'labourer', 'servant', 'merchant', 'housewife', 'craftsman',
           'maidservant', 'friar', 'countrywoman', 'vicar choral', 'housewife', 'mason', 'countryman',
           'spinster', 'poor man', 'maidservant', 'squire')
+# How many of ten who sell behind a counter are women. Wives and widows kept such shops too. C
+BEHIND = {'baker': 5, 'chandler': 4, 'draper': 3, 'tailor': 3, 'girdler': 3}
 ONLY_WOMEN = {'housewife', 'maidservant', 'widow', 'countrywoman', 'spinster'}
 
 
@@ -37,6 +39,9 @@ class Town:
     def __init__(self, places):
         self.ids = [it['id'] for it in places['places']]
         self.houses = [it['id'] for it in places['houses']]
+        self.doors = {it['id']: np.array(it['bed'][0][0]) for it in places['houses']}
+        self.at = {it['id']: np.array(it['at']) for it in places['places']}
+        self.sells = {it['id']: it['sells'] for it in places['places'] if 'sells' in it}
         # So many have room on its doorstep.
         self.beds = {it['id']: len(it['bed'])-(it['id'] == 'york-5') for it in places['houses']}
         self.size = {it['id']: self.room(it) for it in places['places']}
@@ -63,7 +68,15 @@ class Town:
     def of(self, kind):
         return [it for it in self.ids if it.startswith(kind+'-') or it == kind]
 
-    def add(self, trade, women, day, rest=None, ages=(20, 62), outside=False):
+    def lodges(self, n, shop=None):
+        """Where somebody sleeps. Who keeps a shop lives behind it, and when he
+        goes out he comes from the nearest door."""
+        if shop:
+            return min(self.houses, key=lambda it: np.hypot(*(self.doors[it]-self.at[shop])))
+        free = [it for it in self.houses if self.lodgers[it] < self.beds[it]]
+        return min(free, key=lambda it: (self.lodgers[it], (self.houses.index(it)*7+n) % len(self.houses)))
+
+    def add(self, trade, women, day, rest=None, ages=(20, 62), outside=False, shop=None):
         """Somebody new. `day` and `rest` get his random numbers and the place
         where he sleeps, and say where he goes. Nobody has told the player his
         name, so he is called by what he does."""
@@ -75,14 +88,14 @@ class Town:
             if name not in self.names:
                 break
         self.names.add(name)
-        home = min((it for it in self.houses if self.lodgers[it] < self.beds[it]), key=lambda it: (self.lodgers[it], (self.houses.index(it)*7+n) % len(self.houses)))
+        home = self.lodges(n, shop)
         bed = 'bed'
         if outside:
             streets = self.of('to')
             bed = streets[self.strangers % len(streets)]
             self.strangers += 1
         # Strangers too have a place on that doorstep, though they never go there.
-        self.lodgers[home] += 1
+        self.lodgers[home] += shop is None
         who = 'york-'+name.lower().replace(' ', '-')
         self.people.append(dict(
             id=who, name=name, called='the '+trade, sex='f' if woman else 'm', age=int(rng.integers(*ages)),
@@ -130,6 +143,8 @@ def main():
     town = Town(places)
     talks, buys = town.of('market-talk')+town.of('talk')+['cross'], town.of('buy')
     holy = goes((talks, 2), first=(2.5, 5.), last=(9., 11.), stay=(.8, 1.8))
+    # On a holy day the shops are shut, and those who sell there stay in.
+    shut = lambda rng, bed, pick: [(0., bed), (12., bed)]
     always = lambda rng, bed, pick: [(0., 'bar-porter'), (12., 'bar-porter')]
     town.add('porter', 0, always, always)
     town.add('toll keeper', 0, stays('bar-toll'), holy)
@@ -149,7 +164,11 @@ def main():
         town.add('watchman', 0, lambda rng, bed, pick: [(1., bed), (6., *pick(talks, 1)), (8., bed), (12.4, 'street-watch')], ages=(25, 50))
     town.add('hawker', 5, stays('street-round', (.8, 1.2), (9.5, 10.5)), holy)
     for shop, trade in zip(town.of('shop')[2::4], SHOPS):
-        town.add(trade, 2, stays(shop), holy)
+        inside = shop.replace('shop', 'sells')
+        if inside in town.sells:
+            town.add(town.sells[inside], 2, stays(inside), shut, shop=inside)
+        else:
+            town.add(trade, 2, stays(shop), holy)
     for i in range(40):
         trade = BUYERS[i % len(BUYERS)]
         # The walk through the quarter has room for two.
@@ -157,6 +176,10 @@ def main():
         women = 10 if trade in ONLY_WOMEN else 0
         ages = (45, 68) if trade == 'widow' else (20, 40) if trade in ('maidservant', 'squire', 'journeyman') else (22, 62)
         town.add(trade, women, goes((buys, 5), (talks, 2), (town.of('shop'), 2), (walk, 1)), holy, ages, outside=trade.startswith('country'))
+    # They come last, so that all others keep their names.
+    for inside, trade in town.sells.items():
+        if not town.used[inside]:
+            town.add(trade, BEHIND.get(trade, 1), stays(inside), shut, shop=inside)
     town.rounds.sort(key=lambda it: it['who'] != town.people[0]['id'])
 
     def write(name, **what):

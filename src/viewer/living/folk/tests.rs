@@ -844,3 +844,82 @@ fn in_york_whoever_is_at_home_is_out_of_sight_and_nobody_sees_him_go() {
     }
     assert_eq!(went, 2);
 }
+
+/// A shop with a wall on every side but for the opening over its board, which
+/// is too narrow to walk through, and one door farther up the lane.
+const SHOP: [[f32; 4]; 5] = [
+    [-8., 2., -5., 2.3],
+    [-8., -2., -5., -1.7],
+    [-8., -2., -7.7, 2.3],
+    [-5.3, 0.4, -5., 2.3],
+    [-5.3, -2., -5., -0.1],
+];
+const TRADES: [&str; 2] = [
+    r#"{ "about": "", "lanes": [{ "name": "lane", "points": [[0, -20], [0, 20]] }],
+    "houses": [{ "id": "house", "bed": [[[-4, 12], [-1, 0]], [[-4, 9], [-1, 0]]], "table": [[[-4, 9], [-1, 0]]],
+        "yard": [[[-4, 9], [1, 0]]], "basis": "C" }],
+    "places": [
+    { "id": "sells", "at": [-5.9, 0.15], "faces": [1, 0], "does": "work", "sells": "baker",
+        "basis": "C" },
+    { "id": "stand", "at": [2, -14], "faces": [-1, 0.5], "does": "work", "basis": "C" }
+] }"#,
+    r#"{ "about": "", "days": [
+    { "id": "shop", "basis": "C", "legs": [
+        { "from": 0.3617, "to": "sells" }, { "from": 5, "to": "stand" }, { "from": 8, "to": "sells" },
+        { "from": 11.6945, "to": "house-bed" }] },
+    { "id": "lane", "basis": "C", "legs": [
+        { "from": 0.3472, "to": "stand" }, { "from": 11.4216, "to": "house-bed" }] }
+], "rounds": [
+    { "who": "nicholas", "work": "lane", "lodges": "house" },
+    { "who": "alan", "work": "shop", "lodges": "house" }
+] }"#,
+];
+
+/// The player stands down the lane and turns round slowly.
+#[test]
+fn who_sells_in_a_shop_comes_to_the_board_from_inside_and_nobody_sees_it() {
+    let edge = Vec2::splat(30.);
+    let floor = Footing::level([-edge, edge], Vec2::splat(-19.)).unwrap();
+    let floor = floor.with_solids(&SHOP);
+    let mut stage = Stage::elsewhere(&CAST, TRADES, floor, Vec2::new(-1., -9.));
+    stage.living.parish.place = crate::parish::Place::York;
+    let [door, board, stand] = [[-4., 9.], [-5.9, 0.15], [2., -14.]].map(Vec2::from);
+    let hidden = |stage: &Stage| stage.living.parish.hidden.contains("alan");
+    let near = |stage: &Stage, to: Vec2| stage.at(2).distance(to) < 1.2;
+    let mut leaps = 0;
+    for (hour, from, to) in [
+        (5.9, door, board),
+        (10.6, board, stand),
+        (13.8, stand, board),
+        (18.1, board, door),
+    ] {
+        stage.living.go_on_to(hour);
+        stage.draw(1. / 30.);
+        assert!(near(&stage, from), "at {hour}: {}", stage.at(2));
+        assert_eq!(hidden(&stage), from == door, "at {hour}");
+        for i in 0..30 * 150 {
+            let away = Vec2::from_angle(i as f32 / 30. * 0.4);
+            stage.view = chase::control(stage.view.eye, away.extend(0.));
+            let (was, gone) = (stage.at(2), hidden(&stage));
+            stage.draw(1. / 30.);
+            let is = stage.at(2);
+            if was.distance(is) < 0.5 {
+                continue;
+            }
+            leaps += 1;
+            assert!(near(&stage, door) || near(&stage, board), "{is}");
+            for (at, there) in [(was, !gone), (is, !hidden(&stage))] {
+                let feet = at.extend(0.);
+                let looks = neighbours::seen(feet, true, &stage.view);
+                let head = feet + 1.5 * Vec3::Z;
+                let plain = looks && stage.floor.in_sight(stage.view.eye, head);
+                assert!(!there || !plain, "at {hour}: from {was} to {is}");
+            }
+        }
+        assert!(near(&stage, to), "after {hour}: {}", stage.at(2));
+        assert_eq!(hidden(&stage), to == door, "after {hour}");
+        assert!(stage.living.parish.at_work("alan") == (to != door));
+    }
+    // From the bed, to the door, in again, and to the bed.
+    assert_eq!(leaps, 4);
+}

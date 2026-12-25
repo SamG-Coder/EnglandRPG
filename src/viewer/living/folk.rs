@@ -478,7 +478,8 @@ impl Village {
                     let ends = [due.before, due.place].map(|place| self.rounds.spot(round, place));
                     let gone = self.rounds.rounds[round].pace * (due.since / self.clock) as f32;
                     (man.place, man.left, man.goes) = (due.place, due.left, Goes::Nowhere);
-                    if gone < WINDING * ends[0][0].distance(ends[1][0]) + ROUND {
+                    let walks = self.rounds.places[due.place].sells.is_none();
+                    if walks && gone < WINDING * ends[0][0].distance(ends[1][0]) + ROUND {
                         man.goes = Goes::Soon;
                         man.since = Some(time.after(-due.since));
                         ends[0]
@@ -541,7 +542,14 @@ impl Village {
         };
         let man = &mut self.all[i];
         man.sought = spot;
-        if at.distance(spot) < 0.3 {
+        // Nothing is in his way behind the board of a shop, and no street
+        // leads out of there.
+        let inside = [at, spot].map(|p| self.rounds.inside(p));
+        if inside[0] != inside[1] {
+            man.wait = AGAIN;
+            return Ok(());
+        }
+        if at.distance(spot) < 0.3 || inside[0] {
             man.way = Some((place, Arc::new(Way::through(vec![at, spot]))));
             return Ok(());
         }
@@ -602,6 +610,10 @@ impl Village {
         if !matches!(man.goes, Goes::Soon) || man.wait > 0. || man.called.is_some() {
             return Ok(());
         }
+        if self.from_inside(i, round, now, frames)? {
+            return Ok(());
+        }
+        let man = &mut self.all[i];
         if now.parish.hidden.contains(&man.who) && !self.comes_out(i, now) {
             return Ok(());
         }

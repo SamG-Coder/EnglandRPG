@@ -37,6 +37,9 @@ const CHILD: f32 = 1.1;
 const OLD: f32 = 0.95;
 const PACE: f32 = 1.3;
 const PACES: f32 = 0.08;
+/// So far round his place somebody is still behind the board of his shop.
+/// Those who buy stand farther away.
+const BOARD: f32 = 0.8;
 /// What a house has: a bed, a table, a hearth and work to do at it, and a
 /// yard.
 const ROLES: [(&str, Act); 5] = [
@@ -55,6 +58,9 @@ pub struct Place {
     pub does: Act,
     /// The house that it belongs to.
     pub house: Option<String>,
+    /// It lies behind the board of a shop of this trade. No street leads
+    /// there. Whoever sells there lives in that house and comes from inside.
+    pub sells: Option<String>,
     pub at: Vec2,
     faces: Vec2,
     crowd: Crowd,
@@ -317,6 +323,17 @@ impl Rounds {
         self.numbers.get(id).copied()
     }
 
+    /// Whether this point lies behind the board of a shop.
+    pub fn inside(&self, at: Vec2) -> bool {
+        let shop = |place: &Place| place.sells.is_some() && place.at.distance(at) < BOARD;
+        self.places.iter().any(shop)
+    }
+
+    /// The place where somebody sleeps.
+    pub fn bed(&self, who: usize) -> Option<usize> {
+        self.place(&format!("{}-bed", self.rounds[who].home))
+    }
+
     /// The number of somebody's round.
     pub fn number(&self, who: &str) -> Option<usize> {
         self.rounds.iter().position(|round| round.who == who)
@@ -530,6 +547,8 @@ mod file {
         ring: Option<f32>,
         /// The house that it belongs to.
         house: Option<String>,
+        /// The trade of the shop behind whose board it lies.
+        sells: Option<String>,
         /// Where it comes from.
         basis: String,
     }
@@ -697,6 +716,7 @@ mod file {
                     id: format!("{}-{role}", house.id),
                     does,
                     house: Some(house.id.clone()),
+                    sells: None,
                     at,
                     faces,
                     crowd,
@@ -739,6 +759,7 @@ mod file {
                     },
                     does: spot.does,
                     house: spot.house.clone(),
+                    sells: spot.sells.clone(),
                     at,
                     faces,
                     crowd,

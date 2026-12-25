@@ -88,6 +88,10 @@ fn walks_everywhere(floor: &Footing, rounds: &Rounds) {
     let mut metres = 0.;
     for [from, to] in &legs {
         let [a, b] = [from, to].map(|i| &rounds.places[*i]);
+        // Nobody walks to the board of a shop.
+        if a.sells.is_some() || b.sells.is_some() {
+            continue;
+        }
         let begun = Instant::now();
         let way = ways.find(a.spot(0)[0], b.spot(0)[0]);
         took.push(begun.elapsed().as_secs_f32() * 1e3);

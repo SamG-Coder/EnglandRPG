@@ -54,6 +54,46 @@ impl Village {
         }
     }
 
+    /// Whoever sells behind the board of a shop lives in that house. He comes
+    /// to the board from inside and goes back the same way, while nobody sees
+    /// that place. If he goes anywhere else he comes out of a door first. Says
+    /// whether he has done one of these or waits for it.
+    pub(super) fn from_inside(
+        &mut self,
+        i: usize,
+        round: usize,
+        now: &mut Now,
+        frames: &mut [Frame],
+    ) -> Result<bool> {
+        let Some((at, ..)) = self.stand(i, now) else {
+            return Ok(false);
+        };
+        let man = &self.all[i];
+        let sells = man.errand.is_none() && self.rounds.places[man.place].sells.is_some();
+        let to = match (sells, self.rounds.inside(at)) {
+            (true, false) => Some(man.place),
+            (false, true) => self.rounds.bed(round),
+            _ => None,
+        };
+        let Some(to) = to else {
+            return Ok(false);
+        };
+        let spot = self.rounds.spot(round, to);
+        let hidden = i >= self.bodies || now.parish.hidden.contains(&man.who);
+        let free = self.fresh < FRESH || (hidden || unseen(at, now)) && unseen(spot[0], now);
+        if !free || !self.set_down(i, spot, &[], now, frames)? {
+            self.all[i].wait = LOOKS_OUT;
+            return Ok(true);
+        }
+        let man = &mut self.all[i];
+        now.parish.hidden.remove(&man.who);
+        (man.side, man.way, man.asked) = (spot[1], None, None);
+        if to == man.place && man.errand.is_none() {
+            man.goes = Goes::Nowhere;
+        }
+        Ok(true)
+    }
+
     /// He stands on the doorstep again, if nobody sees him come out and there
     /// is room for him.
     pub(super) fn comes_out(&mut self, i: usize, now: &mut Now) -> bool {
