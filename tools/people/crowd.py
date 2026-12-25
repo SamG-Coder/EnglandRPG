@@ -20,6 +20,7 @@ from pathlib import Path
 
 import complexion
 import numpy as np
+import heads
 import skull
 from wardrobe import cote, hose, robe
 
@@ -95,10 +96,8 @@ class Person:
     #: How far his shoulders lie back behind a head that reaches forward.
     stoop: float = 0.0
     woman: bool = False
-
-
-#: How much a skull by the name changes the face of a woman.
-HERS = 0.5
+    #: How full her face is, from -1 to 1.
+    full: float = 0.0
 
 
 def dyed(v, old, new):
@@ -170,21 +169,22 @@ def share(source, target):
         shutil.copyfile(source, target)
 
 
-def make(source, out, person):
+def make(source, out, person, head=None):
+    """`head` is the one that a woman gets, as heads.py mixes it."""
     man = json.loads((source / "resident.json").read_text())
     stature = man["motion"]["stature"]
     out.mkdir(parents=True)
     for path in source.glob("*.maps"):
         share(path, out / path.name)
-    # A woman's face is made as she is to look. Hers differ by less.
-    traits = {k: x * (HERS if person.woman else 1.0) for k, x in skull.drawn(person.name).items()}
+    traits = skull.drawn(person.name)
+    kept = person.own or person.woman
     for item in man["items"]:
         path = source / (item["asset"] + ".bin")
         change = person.dyes.get(item["slot"])
         above = item["slot"] in ("body", "hood", "coif", "hat", "veil", "wimple")
         bend = person.stoop and item["slot"] not in ("hose", "boots")
         body = item["slot"] == "body"
-        if not change and not body and not bend and (person.own or not above):
+        if not change and not body and not bend and (kept or not above):
             share(path, out / path.name)
             continue
         raw = path.read_bytes()
@@ -200,7 +200,7 @@ def make(source, out, person):
             faces = sum(s["triangles"] for s in item["sections"] if s["layer"] != "hair")
             v, t = groomed(v, t, faces, person, stature)
             item["sections"][-1]["triangles"] = len(t) - faces
-        if above and not person.own:
+        if above and not kept:
             v = skull.moved(v, stature, lambda p: skull.shift(p, traits), 1.44)
         if bend:
             v = skull.moved(v, stature, lambda p: skull.stooped(p, person.stoop), 1.0)
@@ -209,6 +209,8 @@ def make(source, out, person):
             v.astype("<f4").tofile(f)
             t.astype("<u4").tofile(f)
     (out / "resident.json").write_text(json.dumps(man))
+    if head is not None:
+        heads.give(out, head)
 
 
 # What a man can be in York by his clothes. The words are those of
@@ -602,15 +604,18 @@ def main(lights, out, *names, people=PEOPLE):
     lights, out = Path(lights), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     chosen = [p for p in people if (p.name in names if names else (lights / p.body / "resident.json").exists())]
+    women = [p for p in people if p.woman]
+    hers = heads.shares([(p.name, p.age) for p in women])
     for person in chosen:
+        head = heads.mixed(hers[person.name], person.age, person.full) if person.woman else None
         shutil.rmtree(out / person.name, ignore_errors=True)
-        make(lights / person.body, out / person.name, person)
+        make(lights / person.body, out / person.name, person, head)
         print("CROWD", person.name, person.rank, flush=True)
     there = [p for p in people if (out / p.name / "resident.json").exists()]
     table = [
         dict(
             name=p.name, folder=f"{out.name}/{p.name}", rank=p.rank, age=p.age,
-            can=list(p.can), looks=p.note, body=p.face or p.body, skull="fitted" if p.own else p.name,
+            can=list(p.can), looks=p.note, body=p.face or p.body, skull="fitted" if p.own and not p.woman else p.name,
         )
         | (dict(sex="f") if p.woman else {})
         for p in there

@@ -92,6 +92,8 @@ class Woman:
     tone: str = "pale"
     # Linear colour of the iris in its map, or that of the man.
     iris: tuple = ()
+    # How full the face is that heads.py gives her, from -1 to 1.
+    full: float = 0.0
 
 
 ELLEN = Woman(
@@ -244,62 +246,17 @@ def stouter(trunk, more):
     )
 
 
-def other(face, change):
-    """The same places, some of them moved further than on Ellen."""
-    lost = set(change) - {place for place, _ in face}
-    if lost:
-        raise ValueError(f"No such places in the face: {lost}")
-    return tuple((place, tuple(np.add(way, change.get(place, (0, 0, 0))).tolist())) for place, way in face)
-
-
-def fuller(outline, more):
-    """Cheeks and jaw broader or narrower, by the level."""
-    levels, wide = zip(*sorted(more), strict=True)
-    return tuple(
-        (z, tuple(None if half is None else half + float(np.interp(z, levels, wide)) for half in breadths))
-        for z, breadths in outline
-    )
-
-
-# Four women of York. They come from other men than Ellen, and each has a skull
-# of her own: a heart, a round, a square and a long face. What is not evidence
-# about people of these ages is an estimate. Weight lies in front and behind
-# more than at the side, where the arms hang. Only the matron, who stands in the
-# market, has a skin that sun and wind have reddened.
+# Four women of York. What is not evidence about people of these ages is an
+# estimate. Weight lies in front and behind more than at the side, where the
+# arms hang. Only the matron, who stands in the market, has a skin that sun and
+# wind have reddened. A head of her own comes from heads.py, on the light form.
 MAID = replace(
     ELLEN,
     seed=700_122,
     stature=-112.0,
     trunk=stouter(ELLEN.trunk, ((620, 0, 0, 0), (870, 2, 0, 0), (1090, -2, 0, 0), (1250, -1, 0, 0))),
-    head=(0.915, 0.945, 0.940, 0.950),
     eyes=0.99,
     lid=-0.2,
-    face=other(
-        ELLEN.face,
-        {
-            # Brows that rise a little, and nothing drawn together.
-            (14, 0, 1623): (0, 0.8, 1.4),
-            (30, 0, 1625): (0, 0.4, 2.2),
-            (45, 0, 1624): (0, 0, 2.2),
-            (59, 0, 1615): (0, 0, 0.8),
-            # A short nose that turns up.
-            (0, 0, 1588): (0, 1.6, 0),
-            (0, 0, 1567): (0, 0.8, 2.6),
-            (7, 0, 1567): (0, 0.6, 2.2),
-            (0, 0, 1556): (0, 0.6, 2.0),
-            (17, 0, 1561): (-1.0, 0.6, 1.4),
-            (26, 0, 1558): (-0.8, 0, 0.8),
-            # A small mouth at rest that does not stand out.
-            (28, 0, 1532): (-1.2, 0, 1.2),
-            (36, 0, 1533): (-0.6, 0, 1.2),
-            (0, 0, 1543): (0, 1.0, -0.6),
-            (12, 0, 1541): (-0.3, 0.8, -0.5),
-            (0, 0, 1521): (0, 1.0, 0.8),
-            (12, 0, 1521): (-0.3, 0.8, 0.7),
-            (0, 0, 1502): (0, 0.4, 0.5),
-        },
-    ),
-    outline=fuller(ELLEN.outline, ((1500, -1.5), (1520, -2.0), (1545, -1.5), (1575, 0.3), (1595, 1.0), (1650, 1.0))),
     skin=(0.0, -0.05, -0.03),
     hair=(0.215, 0.105, 0.046),
     age=21,
@@ -314,34 +271,14 @@ WIFE = replace(
     trunk=stouter(ELLEN.trunk, ((480, 3, 2, 2), (800, 5, 6, 10), (930, 4, 14, 10), (980, 6, 17, 9), (1040, 11, 16, 7), (1140, 10, 8, 4), (1300, 0, 5, 3), (1445, 0, 1, 1))),
     arm=(0.85, 0.86, 0.90, 0.87, 0.91, 0.95),
     bust=(83.0, 1238.0, 49.0, 70.0, 100.0, 58.0),
-    head=(0.920, 0.955, 0.945, 0.945),
     eyes=0.95,
     neck=(25.0, 0.16, 0.10),
-    face=other(
-        ELLEN.face,
-        {
-            (14, 0, 1623): (0, 0.4, 1.4),
-            (30, 0, 1625): (0, 0.2, 1.6),
-            (45, 0, 1624): (0, 0, 1.0),
-            # A straight nose with a round tip.
-            (0, 0, 1588): (0, -1.2, 0),
-            (0, 0, 1567): (0, 0.2, 2.6),
-            (7, 0, 1567): (0, 0.2, 2.4),
-            (0, 0, 1556): (0, 0.2, 1.6),
-            (17, 0, 1561): (0.8, -0.2, 1.6),
-            # A wide mouth, its corners up.
-            (28, 0, 1532): (1.8, 0, 1.6),
-            (36, 0, 1533): (1.4, 0, 1.4),
-            (0, 0, 1543): (0, 0.4, -0.4),
-            (0, 0, 1502): (0, 3.4, 0),
-        },
-    ),
-    outline=fuller(ELLEN.outline, ((1500, 2.5), (1520, 3.5), (1550, 3.8), (1575, 2.8), (1595, 1.8), (1650, 0.0))),
     skin=(0.08, 0.0, 0.0),
     hair=(0.098, 0.054, 0.032),
     age=36,
     soft=0.85,
     marks=0.3,
+    full=0.25,
 )
 MATRON = replace(
     ELLEN,
@@ -352,29 +289,8 @@ MATRON = replace(
     inset=(31.0, 12.0),
     arm=(0.93, 0.98, 0.96, 0.92, 0.95, 0.97),
     bust=(88.0, 1222.0, 55.0, 76.0, 104.0, 62.0),
-    head=(0.930, 0.970, 0.955, 0.965),
     lid=0.6,
     neck=(20.0, 0.08, 0.02),
-    face=other(
-        ELLEN.face,
-        {
-            (14, 0, 1623): (0, 0.4, 0.4),
-            (30, 0, 1625): (0, 0, 1.0),
-            # A broad nose and a wide, calm mouth.
-            (0, 0, 1588): (0, 0.6, 0),
-            (0, 0, 1567): (0, -1.6, -0.6),
-            (17, 0, 1561): (2.2, -1.8, 0),
-            (26, 0, 1558): (1.6, -0.6, 0),
-            (0, 0, 1543): (0, 0.8, -0.8),
-            (0, 0, 1521): (0, 0.6, 0.6),
-            (28, 0, 1532): (2.0, 0, 0.8),
-            (36, 0, 1533): (1.6, 0, 0.8),
-            # Fat below the chin.
-            (0, 0, 1502): (0, 3.0, 0),
-            (0, -105, 1491): (0, 1.0, -1.0),
-        },
-    ),
-    outline=fuller(ELLEN.outline, ((1500, 5.0), (1520, 6.0), (1545, 5.0), (1575, 3.5), (1595, 3.2), (1650, 1.5))),
     skin=(0.10, 0.02, 0.02),
     hair=(0.150, 0.100, 0.070),
     clear=0.95,
@@ -384,6 +300,7 @@ MATRON = replace(
     marks=0.4,
     tone="weathered",
     iris=(0.066, 0.058, 0.036),
+    full=0.75,
 )
 WIDOW = replace(
     ELLEN,
@@ -393,28 +310,8 @@ WIDOW = replace(
     inset=(37.0, 29.0),
     arm=(0.78, 0.76, 0.88, 0.82, 0.90, 0.94),
     bust=(82.0, 1216.0, 32.0, 66.0, 100.0, 54.0),
-    head=(0.910, 0.930, 0.945, 0.990),
     lid=1.1,
     neck=(26.0, 0.18, 0.12),
-    face=other(
-        ELLEN.face,
-        {
-            (14, 0, 1623): (0, 0, 0.2),
-            (30, 0, 1625): (0, 0, 1.0),
-            # The nose grows longer and the lips thinner.
-            (0, 0, 1588): (0, -2.4, 0),
-            (0, 0, 1567): (0, -2.6, -2.8),
-            (7, 0, 1567): (0, -2.2, -2.2),
-            (0, 0, 1556): (0, -0.6, -1.6),
-            (0, 0, 1543): (0, 2.0, -1.4),
-            (0, 0, 1521): (0, 1.8, 1.4),
-            (12, 0, 1541): (0, 1.4, -1.0),
-            (12, 0, 1521): (0, 1.4, 1.0),
-            (28, 0, 1532): (0.6, 0.6, 0.4),
-            (0, 0, 1502): (0, 1.6, 0),
-        },
-    ),
-    outline=fuller(ELLEN.outline, ((1500, 0.5), (1520, 0.0), (1545, -2.0), (1565, -3.0), (1585, -1.5), (1605, -0.5), (1650, -2.0))),
     skin=(0.12, 0.03, 0.03),
     hair=(0.420, 0.390, 0.330),
     clear=0.85,
@@ -422,9 +319,10 @@ WIDOW = replace(
     calm=0.75,
     soft=0.45,
     marks=0.45,
+    full=-0.3,
 )
-# Four more, on the same men in another order, so that no two share a skull, a
-# body and a height.
+# Four more, on the same men in another order, so that no two share a body and a
+# height.
 LASS = replace(
     ELLEN,
     seed=700_224,
@@ -432,37 +330,14 @@ LASS = replace(
     trunk=stouter(ELLEN.trunk, ((620, -1, 0, -1), (870, 0, 0, -2), (1040, -3, -2, -2), (1140, -3, -1, -2), (1250, -1, 0, 0))),
     arm=(0.79, 0.77, 0.85, 0.82, 0.87, 0.93),
     bust=(79.0, 1248.0, 40.0, 66.0, 100.0, 55.0),
-    head=(0.910, 0.935, 0.945, 0.985),
     eyes=0.97,
-    face=other(
-        ELLEN.face,
-        {
-            (14, 0, 1623): (0, 0.6, 1.0),
-            (30, 0, 1625): (0, 0.3, 1.4),
-            (45, 0, 1624): (0, 0, 1.0),
-            (59, 0, 1615): (0, 0, 0.4),
-            # A slender straight nose and a wide mouth.
-            (0, 0, 1588): (0, 0.4, 0),
-            (0, 0, 1567): (0, 0.6, 1.0),
-            (7, 0, 1567): (-0.4, 0.4, 0.8),
-            (0, 0, 1556): (0, 0.4, 0.8),
-            (17, 0, 1561): (-0.6, 0.4, 0.6),
-            (28, 0, 1532): (0.8, 0, 1.2),
-            (36, 0, 1533): (0.6, 0, 1.2),
-            (0, 0, 1521): (0, -0.4, -0.3),
-            # Her source has a chin that stands out.
-            (0, 0, 1511): (0, 1.5, 0),
-            (0, 0, 1502): (0, 4.0, 0),
-            (0, -105, 1491): (0, 9.0, 0),
-        },
-    ),
-    outline=fuller(ELLEN.outline, ((1500, 1.5), (1520, 1.0), (1545, -1.0), (1575, -1.5), (1595, -1.5), (1650, -1.0))),
     skin=(-0.02, -0.04, -0.02),
     hair=(0.270, 0.098, 0.036),
     age=24,
     soft=1.0,
     marks=0.45,
     iris=(0.036, 0.056, 0.032),
+    full=-0.3,
 )
 GOODWIFE = replace(
     ELLEN,
@@ -471,37 +346,15 @@ GOODWIFE = replace(
     trunk=stouter(ELLEN.trunk, ((340, 4, 3, 3), (620, 6, 5, 5), (870, 4, 8, 12), (980, 6, 14, 12), (1040, 12, 14, 9), (1140, 11, 8, 6), (1300, 1, 5, 3), (1445, 0, 1, 1))),
     arm=(0.88, 0.90, 0.92, 0.89, 0.92, 0.95),
     bust=(84.0, 1234.0, 52.0, 72.0, 101.0, 59.0),
-    head=(0.925, 0.965, 0.945, 0.940),
     eyes=0.97,
     neck=(23.0, 0.14, 0.08),
-    face=other(
-        ELLEN.face,
-        {
-            (14, 0, 1623): (0, 0.6, 1.6),
-            (30, 0, 1625): (0, 0.3, 2.0),
-            (45, 0, 1624): (0, 0, 1.6),
-            (59, 0, 1615): (0, 0, 0.4),
-            # A short round nose and a small chin.
-            (0, 0, 1588): (0, 1.2, 0),
-            (0, 0, 1567): (0, 1.4, 2.0),
-            (7, 0, 1567): (0.3, 1.2, 1.8),
-            (0, 0, 1556): (0, 1.0, 1.6),
-            (17, 0, 1561): (1.2, 0.4, 1.0),
-            (26, 0, 1558): (0.8, 0, 0.6),
-            (28, 0, 1532): (0, 0, 1.2),
-            (36, 0, 1533): (0, 0, 1.0),
-            (0, 0, 1502): (0, 1.4, 0.4),
-            (0, 0, 1722): (0, 0, 6.0),
-            (55, 0, 1700): (-4.0, 0, 0),
-        },
-    ),
-    outline=fuller(ELLEN.outline, ((1500, 1.0), (1520, 2.0), (1550, 3.0), (1575, 3.0), (1595, 2.5), (1650, 1.0))),
     skin=(0.05, 0.0, 0.0),
     hair=(0.062, 0.034, 0.022),
     age=33,
     soft=0.95,
     marks=0.2,
     iris=(0.044, 0.025, 0.013),
+    full=0.5,
 )
 ALEWIFE = replace(
     ELLEN,
@@ -511,28 +364,9 @@ ALEWIFE = replace(
     inset=(31.0, 12.0),
     arm=(0.93, 0.96, 0.97, 0.93, 0.95, 0.97),
     bust=(87.0, 1226.0, 52.0, 74.0, 103.0, 61.0),
-    head=(0.930, 0.955, 0.960, 0.985),
     eyes=0.94,
     lid=0.5,
     neck=(21.0, 0.10, 0.04),
-    face=other(
-        ELLEN.face,
-        {
-            (30, 0, 1625): (0, 0, 0.6),
-            # A strong nose with a high bridge, thin lips and a wide mouth.
-            (0, 0, 1588): (0, -2.0, 0),
-            (0, 0, 1567): (0, -1.4, -0.8),
-            (7, 0, 1567): (0, -1.2, -0.6),
-            (17, 0, 1561): (1.0, -1.0, 0),
-            (26, 0, 1558): (0.8, -0.4, 0),
-            (28, 0, 1532): (2.2, 0, 0.6),
-            (36, 0, 1533): (1.8, 0, 0.6),
-            (0, 0, 1543): (0, 1.0, -0.6),
-            (0, 0, 1521): (0, 0.8, 0.8),
-            (0, 0, 1502): (0, 2.0, 0),
-        },
-    ),
-    outline=fuller(ELLEN.outline, ((1500, 3.0), (1520, 4.0), (1545, 3.0), (1575, 1.5), (1595, 1.5), (1650, 0.5))),
     skin=(0.09, 0.02, 0.02),
     hair=(0.128, 0.074, 0.044),
     clear=0.95,
@@ -542,6 +376,7 @@ ALEWIFE = replace(
     marks=0.4,
     tone="weathered",
     iris=(0.045, 0.057, 0.066),
+    full=0.4,
 )
 CRONE = replace(
     ELLEN,
@@ -551,29 +386,9 @@ CRONE = replace(
     inset=(37.0, 29.0),
     arm=(0.74, 0.71, 0.86, 0.78, 0.88, 0.93),
     bust=(81.0, 1212.0, 27.0, 64.0, 98.0, 52.0),
-    head=(0.905, 0.925, 0.945, 0.955),
     eyes=0.92,
     lid=1.5,
     neck=(24.0, 0.20, 0.14),
-    face=other(
-        ELLEN.face,
-        {
-            # Without her teeth the mouth sinks in, and nose and chin come
-            # nearer to each other.
-            (0, 0, 1588): (0, -1.6, 0),
-            (0, 0, 1567): (0, -2.2, -3.4),
-            (7, 0, 1567): (0, -2.0, -2.8),
-            (0, 0, 1556): (0, 0, -2.0),
-            (0, 0, 1543): (0, 3.4, -2.0),
-            (12, 0, 1541): (0, 2.6, -1.2),
-            (0, 0, 1532): (0, 3.0, 0),
-            (0, 0, 1521): (0, 3.0, 1.6),
-            (12, 0, 1521): (0, 2.4, 1.2),
-            (0, 0, 1502): (0, 2.0, 1.0),
-            (0, -105, 1491): (0, 1.5, 3.0),
-        },
-    ),
-    outline=fuller(ELLEN.outline, ((1500, 1.5), (1520, 0.0), (1545, -3.5), (1565, -5.0), (1585, -2.5), (1605, -0.5), (1650, -2.5))),
     skin=(0.10, 0.04, 0.03),
     hair=(0.500, 0.470, 0.410),
     clear=0.8,
@@ -581,6 +396,7 @@ CRONE = replace(
     calm=0.6,
     soft=0.4,
     marks=0.5,
+    full=-0.55,
 )
 WOMEN = {
     "ellen": ELLEN, "maid": MAID, "wife": WIFE, "matron": MATRON, "widow": WIDOW,

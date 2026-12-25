@@ -54,14 +54,15 @@ def her(name, body, rank, can, age, note, dye="", hair="", skin="", **more):
     skin = skin or woman.WOMEN[body.split("-")[0]].tone
     wool = next(k.split("-")[0] for k in FITTED[body] if k.endswith("-kirtle"))
     dyes = {"cote": (wool, dye)} if dye else {}
-    return Person(name, body, rank, can, note, age, dyes, hair, face=body.split("-")[0], skin=skin, woman=True, **more)
+    who = body.split("-")[0]
+    more = dict(full=woman.WOMEN[who].full) | more
+    return Person(name, body, rank, can, note, age, dyes, hair, face=who, skin=skin, woman=True, **more)
 
 
 PEOPLE = (
     her(
         "maid", "maid", "servant", (*WORK, "spinster"), 21,
         "Slender and just over twenty, in a grey kirtle with a linen apron, light brown hair under a kerchief",
-        own=True,
     ),
     her(
         "spinster", "maid-bare", "commoner", (*WORK, "spinster", "countrywoman"), 24,
@@ -76,7 +77,6 @@ PEOPLE = (
     her(
         "wife", "wife", "craftsman", HOUSE, 36,
         "In a woad blue kirtle with a leather girdle and a white veil over brown hair",
-        own=True,
     ),
     her(
         "baker", "wife-apron", "craftsman", (*STALL, "housewife", "maidservant"), 32,
@@ -91,7 +91,6 @@ PEOPLE = (
     her(
         "matron", "matron", "commoner", STALL, 50,
         "Stout and fifty, in a russet kirtle with a linen apron and a kerchief, reddened by the market",
-        own=True,
     ),
     her(
         "innkeeper", "matron-wimple", "craftsman", (*HOUSE, "clothier"), 47,
@@ -121,7 +120,6 @@ PEOPLE = (
     her(
         "lass", "lass", "commoner", (*WORK, "spinster", "countrywoman"), 24,
         "Tall, in a green kirtle with a linen girdle, freckled, with two red plaits and no cloth on her head",
-        own=True,
     ),
     her(
         "water-woman", "lass-apron", "commoner", (*WORK, "spinster"), 26,
@@ -131,7 +129,6 @@ PEOPLE = (
     her(
         "goodwife", "goodwife", "craftsman", (*HOUSE, "maidservant", "dairy seller"), 33,
         "Small and sturdy, in a madder kirtle with a linen apron, dark hair under a kerchief",
-        own=True,
     ),
     her(
         "draper-wife", "goodwife-veil", "merchant", HOUSE, 30,
@@ -141,7 +138,6 @@ PEOPLE = (
     her(
         "alewife", "alewife", "commoner", (*STALL, "housewife"), 46,
         "Tall and strong, in a grey kirtle with a linen apron and a veil",
-        own=True,
     ),
     her(
         "goldsmith-wife", "alewife-wimple", "merchant", HOUSE, 43,
@@ -151,7 +147,7 @@ PEOPLE = (
     her(
         "crone", "crone", "commoner", ("widow", "clothier"), 71,
         "Small, thin and bent, in a russet kirtle with a wimple and a veil over white hair",
-        own=True, stoop=0.050,
+        stoop=0.050,
     ),
     her(
         "basket-woman", "crone-apron", "commoner", ("widow", "basket maker", "countrywoman", "hawker"), 67,
