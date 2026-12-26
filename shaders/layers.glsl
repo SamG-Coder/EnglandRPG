@@ -7,10 +7,11 @@ layout(std430,set=0,binding=29) buffer LayerHits { uint layerHits[]; };
 
 const uint SKY_LAYER=1u, EARTH_LAYER=2u, GRASS_LAYER=3u, LEAVES_LAYER=4u;
 const uint GLASS_LAYER=12u, LIGHT_LAYER=13u;
-const uint BARK_LAYER=14u, WATER_LAYER=15u;
+const uint BARK_LAYER=14u;
 
 bool layered() { return (frame.reconstruction.w&1u)!=0u; }
-uint layerView() { return frame.reconstruction.w>>1u; }
+uint layerView() { return (frame.reconstruction.w>>1u)&0xffu; }
+bool softColours() { return (frame.reconstruction.w>>31u)!=0u; }
 
 uint control(uint k) { return frame.layerControls[k/4u][k%4u]; }
 

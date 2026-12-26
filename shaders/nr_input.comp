@@ -19,6 +19,7 @@ void main() {
         Response top=blend(controlsAt(base),controlsAt(base+ivec2(1,0)),f.x);
         Response bottom=blend(controlsAt(base+ivec2(0,1)),controlsAt(base+ivec2(1)),f.x);
         value=blend(top,bottom,f.y);
+        if(softColours())value.colour=wideColours(pixel);
     }
     writeNeural(p,srgb,value);
 }

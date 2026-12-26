@@ -77,6 +77,13 @@ pub struct Site {
     /// clouds and the wind go over all places alike.
     #[serde(default)]
     pub stands: [f32; 3],
+    /// How much of the haze and dust of a summer's day the air here is free of,
+    /// from nought to almost one after a frost.
+    #[serde(default)]
+    pub clear: f32,
+    /// How much a lens that looks into the sun scatters, against a human eye.
+    #[serde(default)]
+    pub glare: f32,
     /// Lanterns that hang outside all night: the grip, and which way it goes.
     #[serde(default)]
     pub lamps: Vec<[f32; 4]>,
@@ -342,8 +349,10 @@ impl Site {
                     .all(|v| v.iter().all(|v| v.is_finite() && v.abs() < 10000.))
                 && self.smokes.iter().all(|v| (0.0..=1.).contains(&v[3]))
                 && (self.clay.iter().chain(&self.stands)).all(|v| v.is_finite())
+                && (0.0..=0.95).contains(&self.clear)
+                && (0.0..=1.).contains(&self.glare)
                 && (self.clay == [0.; 4] || self.clay[2] < self.clay[3]),
-            "invalid smoke, lantern or clay"
+            "invalid smoke, lantern, air or clay"
         );
         ensure!(
             (self.looks.iter())
@@ -612,6 +621,8 @@ mod tests {
             smokes: vec![],
             clay: [0.; 4],
             stands: [0.; 3],
+            clear: 0.,
+            glare: 0.,
             lamps: vec![],
             seats: vec![],
             waters: vec![],
@@ -664,6 +675,13 @@ mod tests {
         s.clay = [1., 0., 20., 10.];
         assert!(s.validate().is_err());
         s.clay[3] = 30.;
+        assert!(s.validate().is_ok());
+        s.clear = 1.;
+        assert!(s.validate().is_err());
+        s.clear = 0.8;
+        s.glare = -1.;
+        assert!(s.validate().is_err());
+        s.glare = 0.2;
         assert!(s.validate().is_ok());
         s.fires = vec![[0., 1., 2., 1.]; 9];
         assert!(s.validate().is_err());

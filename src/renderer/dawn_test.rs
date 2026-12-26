@@ -108,6 +108,8 @@ fn village() -> Result<Scene> {
             smokes: vec![],
             clay: [0.; 4],
             stands: [0.; 3],
+            clear: 0.,
+            glare: 0.,
             lamps: vec![],
             seats: vec![],
             waters: vec![],

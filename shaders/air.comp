@@ -98,7 +98,7 @@ void main(){
         t0=t1;
         float alt=sqrt(t*t+2.*R*h*t+R*R)-R;
         vec3 air=rayleigh*exp(-alt/8.);
-        float dust=aerosol*exp(-alt/1.2);
+        float dust=aerosol*(1.-frame.stands.w)*exp(-alt/1.2);
         float solarHeight=clamp((R*sn+mu*t)/(R+alt),.02,1.);
         vec3 solar=exp(-(8.*air+1.2*dust)/solarHeight);
         vec3 extinction=air+dust;
