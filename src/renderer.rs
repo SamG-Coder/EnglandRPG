@@ -476,12 +476,7 @@ impl Programs {
                 };
                 let duel = u32::from(form.armed);
                 let [across, down] = Self::group(g, i);
-                let forms = [
-                    form.threads,
-                    !form.living,
-                    form.people,
-                    form.broad_water,
-                ];
+                let forms = [form.threads, !form.living, form.people, form.broad_water];
                 let [threads, still, people, broad] = forms.map(u32::from);
                 let constants = [
                     profile,

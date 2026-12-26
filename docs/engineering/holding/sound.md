@@ -27,7 +27,7 @@ A scene can bring recordings that belong to it alone. `NAME.sounds.json` lies be
 | `floor` | Two packs of eight footsteps and a chart that says how much of the second one lies where |
 | `floor.twigs` | What some steps on the first floor break |
 
-Steps on boards and in water stay those of the game. The volume for the place follows **Rain** in the audio options, and its floor follows **Footsteps**. The winter wood uses this, see [tools/bluff](../../../tools/bluff/README.md).
+Steps on boards and in water stay those of the game. The volume for the place follows **Rain** in the audio options, and its floor follows **Footsteps**. The winter wood on the [branch of that name](https://github.com/SamG-Coder/EnglandRPG/tree/winter-wood/tools/bluff) uses this.
 
 ## Reproduce the listening test
 

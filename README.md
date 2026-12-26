@@ -87,6 +87,7 @@ The [lighting tests](docs/engineering/studio.md) compare moving frames with inde
 | Engine | [Architecture](docs/engineering/engine.md) · [Light transport](docs/engineering/transport.md) · [Motion tests](docs/engineering/motion/README.md) · [Village walks](docs/engineering/holding/walk-review.md) |
 | Landscape and weather | [Chalk grassland](docs/engineering/holding/flora.md) · [Trees and shrubs](docs/engineering/holding/dale.md) · [Rain and shelter](docs/engineering/holding/weather.md) · [Rain and footstep audio](docs/engineering/holding/sound.md) |
 | Living village | [Its systems](docs/production/systems.md) · [More people at once](docs/production/more-people.md) · [Fights](tools/combat/README.md) · [Fitted characters](tools/people/README.md) |
+| Tools for any place | [Compare with a photograph](tools/photo/README.md) · [Film a walk](tools/film/README.md) |
 | Production | [Original brief](docs/brief.md) · [Asset standard](docs/production/assets.md) · [Asset register](assets/registry.json) · [Release checks](tools/assets.py) |
 
 ## License

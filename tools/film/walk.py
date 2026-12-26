@@ -64,11 +64,15 @@ def drift(n, seconds, seed):
 
 def ground(scene):
     """How high the ground lies, as those who walk on it feel it."""
-    site = json.loads(Path(scene).read_text(encoding='utf8')).get('site')
-    if not site or 'height_mm' not in site:
+    scene = Path(scene)
+    site = json.loads(scene.read_text(encoding='utf8')).get('site') or {}
+    # A large place keeps the millimetres in a file of its own, see src/site.rs.
+    aside = scene.with_suffix('.heights')
+    high = site.get('height_mm') or (np.fromfile(aside, '<i2') if aside.exists() else [])
+    if 'shape' not in site or len(high) != site['shape'][0]*site['shape'][1]:
         sys.exit(f'{scene} has no ground to walk on')
     cols, rows = site['shape']
-    z = .001*np.asarray(site['height_mm'], float).reshape(rows, cols)
+    z = .001*np.asarray(high, float).reshape(rows, cols)
     low, pitch = np.asarray(site['lower'], float), float(site['pitch'])
 
     def height(x, y):

@@ -1,6 +1,6 @@
 # Filming a walk
 
-`walk.py` films a walk as a small camera on somebody's chest sees it: with a wide lens, a step every 0.7 seconds, looks ahead, to the feet and to the side. The camera is lowest where a foot comes down, and there the engine lets one hear the step. It works in every scene that has a ground to walk on.
+`walk.py` films a walk as a small camera on somebody's chest sees it: with a wide lens, a step every 0.55 to 0.7 seconds, looks ahead, to the feet and to the side. The camera is lowest where a foot comes down, and there the engine lets one hear the step. It works in every scene that has a ground to walk on.
 
 `WAY.json` holds the points of the way on the map, in metres, and what there is to see. Only `points` is needed:
 
