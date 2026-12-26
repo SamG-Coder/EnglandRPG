@@ -64,6 +64,12 @@ An experiment in a mode of its own. Day and night pass, the people of the villag
 
 It needs [fitted characters](tools/people/README.md), who are not part of the repository. [How to start it, and all the keys](docs/running.md#the-living-village) · [Start menu and saved games](docs/running.md#start-menu) · [What works and what is still missing](docs/production/systems.md#how-far-they-are)
 
+## A winter wood above a river
+
+[![Bare trees with long shadows on a spur above a wide river, seen from the photograph's place](tools/bluff/winter-wood.webp)](tools/bluff/README.md)
+
+A place apart from the village, [made after one photograph](tools/bluff/README.md): a bare wood on a spur, a trodden way down the slope, a gravel shore, and a river to swim in.
+
 ## Lighting studio
 
 [![Two light panels illuminate a glazed jug and a row of roughness samples beside the fireplace](docs/images/lighting-studio.webp)](docs/images/lighting-studio.webp)

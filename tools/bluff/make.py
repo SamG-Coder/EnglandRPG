@@ -56,6 +56,37 @@ def sun():
     return [c.tolist(), u.tolist(), v.tolist(), list(GLARE)], full, f.astype('<u4')
 
 
+def yielding(mesh, rows, small, wide=.62, tall=2.25):
+    """Turns each tree beside the way until its limbs leave whoever walks there
+    alone. What still hangs over it is as little as the tree allows. A small bush
+    that would still be in the way has not been let grow there."""
+    from scipy.spatial import cKDTree
+    line = spur.WAY.points
+    line = np.concatenate([a+(b-a)*np.linspace(0., 1., 6, endpoint=False)[:, None] for a, b in zip(line[:-1], line[1:])])
+    middle = cKDTree(line[:, :2])
+    p = np.concatenate([q[:, :3] for q in mesh.parts]).astype(float)
+    reach = np.hypot(p[:, 0], p[:, 1]).max()
+    rows = np.array(rows, float)
+    stays = np.ones(len(rows), bool)
+    for k in np.flatnonzero(middle.query(rows[:, :2])[0] < reach*rows[:, 4]+wide):
+        x, y, z, first, size = rows[k, :5]
+        q = p[p[:, 2]*size+z < line[middle.query([x, y])[1], 2]+9.]*size
+        best = None
+        for turn in np.arange(24)*np.pi/12.:
+            c, s = np.cos(first+turn), np.sin(first+turn)
+            far, at = middle.query(np.column_stack([x+c*q[:, 0]-s*q[:, 1], y+s*q[:, 0]+c*q[:, 1]]), distance_upper_bound=wide)
+            near = np.isfinite(far)
+            high = z+q[near, 2]-line[at[near], 2]
+            much = int(((high > .25) & (high < tall)).sum())
+            if best is None or much < best[0]:
+                best = much, (first+turn) % (2.*np.pi)
+            if not much:
+                break
+        rows[k, 3] = best[1]
+        stays[k] = not (small and best[0])
+    return rows[stays]
+
+
 class Scene:
     def __init__(self, folder):
         self.folder = Path(folder)
@@ -138,7 +169,7 @@ class Scene:
         for name, many in rows.items():
             many = np.concatenate(many)
             mesh = limbs.far_tree(self.forms, int(name[4:])) if name in old else trunks.lone(folder, name, {**trunks.YOUNG, **trunks.BRUSH}[name][0], .9)
-            self.copies('Tree '+name, mesh, many)
+            self.copies('Tree '+name, mesh, yielding(mesh, many, name in brush))
         # Junipers on the slope beside the way, where the photograph has something dark and green.
         self.plants = []
         for k, (px, deep, size) in enumerate(((555, 11.5, .75), (1132, 12.5, .8), (1285, 11., .7), (300, 14., .8), (1500, 17.6, .9))):

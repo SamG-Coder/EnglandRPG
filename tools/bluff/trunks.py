@@ -130,12 +130,12 @@ def crooked(p, much, seed):
     return p+(d*np.asarray(much).reshape(-1, 1)).reshape(p.shape)
 
 
-def finer(p, r, step):
+def finer(p, r, step, most=40):
     """The same lines through more points, on smooth curves."""
     from scipy.interpolate import CubicSpline
     k = p.shape[1]
     long = np.linalg.norm(np.diff(p, axis=1), axis=2).sum(1)
-    many = int(np.clip(np.ceil(np.percentile(long, 80)/step), k, 40))
+    many = int(np.clip(np.ceil(np.percentile(long, 80)/step), k, most))
     t, q = np.linspace(0., 1., k), np.linspace(0., 1., many)
     return CubicSpline(t, p, axis=1)(q), CubicSpline(t, r, axis=1)(q).clip(1e-4)
 
@@ -216,7 +216,7 @@ def spread_over(line, thin, tree):
     return go, k
 
 
-def grown(mesh, tree, kind, line=None, thin=None, trunk=True, turn=0., wide=1., seed=0, dark=1., crook=1., slim=.62, share=1., limbs=1.):
+def grown(mesh, tree, kind, line=None, thin=None, trunk=True, turn=0., wide=1., seed=0, dark=1., crook=1., slim=.62, share=1., limbs=1., fine=1.):
     """Puts a tree of TreeGen into the mesh, along a line if there is one. Its
     branches are made anew, thinner and crooked. Of its limbs and of its twigs
     only a share may stay. Returns the tips."""
@@ -246,7 +246,7 @@ def grown(mesh, tree, kind, line=None, thin=None, trunk=True, turn=0., wide=1., 
         p, r = p[on], r[on]
         if not len(p):
             continue
-        p, r = finer(p, r, .075/k if heavy else .055/k)
+        p, r = finer(p, r, (.075 if heavy else .055)*fine/k, int(40/fine))
         q, d = go(p, turn, wide)
         q = crooked(q, np.minimum(d*k/.5, 1.).ravel()*crook, seed)
         r = np.maximum(r*k*(slim if heavy else slim+.10), .0009)
@@ -386,7 +386,7 @@ def lone(folder, name, sp, dark=1.):
     mesh = kit.Mesh()
     tree = Tree(folder/f'{name}.treegen')
     small = tree.high < 4.
-    grown(mesh, tree, BARK.get(sp, 'bark maple'), seed=zlib.crc32(name.encode()) % 997, dark=dark, crook=.5 if small else .9, share=.50 if small else .45)
+    grown(mesh, tree, BARK.get(sp, 'bark maple'), seed=zlib.crc32(name.encode()) % 997, dark=dark, crook=.5 if small else .9, share=.50 if small else .45, fine=.5)
     v = mesh.parts
     for part in v:
         part[:, 2] -= .06
