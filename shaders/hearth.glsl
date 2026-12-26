@@ -25,14 +25,14 @@ vec3 lamplight(vec3 pos,uint kind,uint object) {
                             dot(at.xy,vec2(73.156,52.235))))*43758.5453);
     if(kind==5u)return hornShine(p.z,atan(p.y,p.x),t+9.*own.x)*frame.town.y*(1.-smoothstep(-.09,-.04,high));
     bool morning=frame.sunSky.x>0.;
-    if(own.z>.5)return vec3(0.);
-    float bed=-.13-.42*own.x;
+    if(own.z>.7)return vec3(0.);
+    float bed=-.20-.36*own.x;
     float on=morning?step(.62,own.y)*smoothstep(-.23,-.20,high)*(1.-smoothstep(-.02,.02,high)):
                      smoothstep(bed-.004,bed,high)*(1.-smoothstep(-.03,.02,high));
     // The light stands low and to one side of the wall.
     vec2 off=(p.xz-vec2(1.6*own.y-.8,-.5))/1.15;
     float flicker=1.+.09*sin(5.1*t+40.*own.x)+.06*sin(8.7*t+70.*own.y)+.04*sin(13.3*t);
-    return vec3(1.,.40,.060)*(.00035*frame.town.y*on*flicker*(.45+.9*own.y)/(1.+dot(off,off)));
+    return vec3(1.,.40,.060)*(.0007*frame.town.y*on*flicker*(.45+.9*own.y)/(1.+dot(off,off)));
 }
 // Incandescence belongs to physical chips and torn edges of the billets.
 // A skin of dark ash survives on cooler parts of their surfaces. object is

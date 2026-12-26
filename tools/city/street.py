@@ -109,7 +109,10 @@ def cobbles(period, rng, cell=.5, dirt=0.):
     return out
 
 
-def drift(rng, long=1.1):
+DRIFT = 1.1                              # metres of wall that a drift lies against
+
+
+def drift(rng, long=DRIFT):
     """Earth, grit and straw that wind, rain and feet have left against a wall.
     The wall stands along x at y nought and the street lies at negative y."""
     mesh = kit.Mesh()

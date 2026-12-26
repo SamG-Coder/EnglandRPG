@@ -244,6 +244,8 @@ pub struct Pose {
     pub actors: Vec<crate::people::Frame>,
     /// What each of them wears, one bit for each fitted item.
     pub dress: Vec<u32>,
+    /// Those whom the lens does not see, though everything else does.
+    pub unseen: Vec<usize>,
     pub camera: Camera,
     pub light: [Vec4; 4],
     pub hour: Option<Hour>,
@@ -432,6 +434,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             flesh: None,
             actors,
             dress: self.dress.clone(),
+            unseen: vec![],
             camera,
             light,
             hour: None,

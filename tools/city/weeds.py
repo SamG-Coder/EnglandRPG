@@ -86,6 +86,45 @@ def leaf(mesh, root, along, long, wide, tone, droop=.3, form=EGG, fold=.16, wave
     _add(mesh, q, normal, tone*rib*(.86+.26*far), f, rough)
 
 
+def shield(mesh, rng, root, along, long, wide, tone, droop, pairs=6):
+    """Leaves as large as a hand or a shield, one by one: a rib, side veins that
+    run forward to the rim, the leaf puckered up between them, a rim in waves.
+    Of leaves that size one sees all that, and a plain one looks cut from paper.
+    Every fourth row of corners is a pair of veins."""
+    v = np.array([-1., -.80, -.55, -.30, -.075, 0., .075, .30, .55, .80, 1.])
+    part = np.concatenate([(np.arange(pairs)[:, None]+[0., .17, .50, .83]).ravel(), [pairs]])
+    side = abs(v)
+    vein = np.where(part % 1. == 0., 1., 0.)[:, None]*(1.-.35*side)
+    vein[[0, -1]] = 0.
+    rib = np.where(v == 0., 1., 0.)*(1.-.45*part[:, None]/pairs)
+    for k in range(len(root)):
+        d = kit.unit(np.asarray(along[k], float))
+        e = kit.unit(np.cross(UP, d)+1e-6)
+        n = np.cross(d, e)
+        s = part[:, None]/pairs
+        s = s+.62*side*s*(1.-s)
+        half = .5*wide[k]*np.interp(s, [0., .06, .22, .45, .70, .88, 1.], [.34, .80, 1., .93, .66, .34, 0.])
+        half = half*(1.+.05*np.sin(TAU*(part[:, None]+rng.random()))+rng.normal(0., .010, (len(part), 1)))
+        # The lobes at the stalk reach back past it.
+        ahead = s*(1.-.22*droop[k]*s)-.17*side**1.5*np.clip(1.-s/.30, 0., 1.)
+        rim = np.clip((side-.5)/.5, 0., 1.)**2*np.clip((1.-s)/.2, 0., 1.)
+        pucker = np.sin(np.pi*(part[:, None] % 1.))*np.sin(np.pi*side**.8)
+        wave = np.sin(TAU*(s*2.4+rng.random())+1.3*np.sign(v))*rim
+        up = .30*half*side+wide[k]*(.030*pucker+.060*wave-.050*rim*(.4+s))+rng.normal(0., .030, half.shape)*half*rim
+        p = root[k]+d*(long[k]*ahead)[..., None]-UP*(droop[k]*long[k]*s**2)[..., None]+e*(half*v)[..., None]+n*up[..., None]
+        q = kit.unit(np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1))+1e-9)
+        q = q*np.where(q@n < 0., -1., 1.)[..., None]
+        q[-1] = kit.unit(q[-2].mean(0))
+        # Pale veins, a darker blade between them, and rims that dry in September.
+        dry = np.clip(1.5*np.clip((side-.6)/.4, 0., 1.)**2*(rng.random(half.shape)+.5*rng.random())-.75, 0., .75)
+        rgb = tone[k]*np.exp(.55*np.maximum(vein, rib)-.16+.12*pucker+rng.normal(0., .04, half.shape))[..., None]
+        rgb = rgb*(1.-dry[..., None])+np.array([.165, .112, .052])*dry[..., None]
+        i, j = (x.ravel() for x in np.meshgrid(np.arange(len(part)-1), np.arange(len(v)-1), indexing='ij'))
+        c, m = i*len(v)+j, len(v)
+        f = np.concatenate([np.stack([c, c+m, c+m+1], 1), np.stack([c, c+m+1, c+1], 1)])
+        _add(mesh, p.reshape(1, -1, 3), q.reshape(1, -1, 3), rgb.reshape(1, -1, 3), f, .84)
+
+
 def leaflets(mesh, root, along, long, wide, tone, droop=.25, rough=.88):
     """Small leaves of two halves that are folded a little along the middle."""
     k = len(root)
@@ -483,7 +522,7 @@ def burdock(rng):
     a, tone = d*[.02, .02, 0.], shade(rng, [.098, .132, .050], k)
     b = a+kit.unit(d)*(long*.42)[:, None]
     stalks(m, a, b, .0055, [.150, .120, .070], taper=.8)
-    leaf(m, b, d*[1., 1., .35], long, long*.80, tone, rng.uniform(.35, .7, k), HEART, .08, .035, 6, rng=rng)
+    shield(m, rng, b, d*[1., 1., .35], long, long*.82, tone, rng.uniform(.35, .7, k))
     h = rng.uniform(.85, 1.25)
     line = bent(rng, np.zeros(3), h, rng.uniform(.02, .12), rng.uniform(0., TAU), 5)
     stem = np.array([.130, .070, .045])
@@ -493,7 +532,8 @@ def burdock(rng):
         p = on(line, [min(s0, .99)])[0]
         q = p+np.array([np.cos(a)*.95, np.sin(a)*.95, .75])*h*(1.08-s0)*.45
         stalks(m, p, q, .0036, stem)
-        leaflets(m, p[None], np.array([[np.cos(a), np.sin(a), .1]]), .15*(1.2-s0), .10*(1.2-s0), [.098, .130, .050], .3)
+        size = np.array([.24*(1.15-s0)])
+        shield(m, rng, p[None], np.array([[np.cos(a), np.sin(a), .35]]), size, size*.62, np.array([[.098, .130, .050]]), np.array([.55]), 3)
         for b in p+(q-p)*np.array([.55, .80, 1.])[:, None]:
             n = 10
             d = kit.unit(rng.normal(0., 1., (n, 3))+[0., 0., .25])

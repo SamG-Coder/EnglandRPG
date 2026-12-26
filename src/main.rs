@@ -990,9 +990,11 @@ fn load_mark(stage: impl std::fmt::Display) {
     if let Some(t) =
         START.get_or_init(|| env::var_os("ENGLANDRPG_LOAD_TIMINGS").map(|_| Instant::now()))
     {
+        // How much Windows can still promise shows what each step takes.
         eprintln!(
-            "load {:10.3} ms  {stage}",
-            t.elapsed().as_secs_f64() * 1000.
+            "load {:10.3} ms {:6} MiB left  {stage}",
+            t.elapsed().as_secs_f64() * 1000.,
+            heap::left().unwrap_or(0) >> 20
         );
     }
 }

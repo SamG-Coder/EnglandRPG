@@ -37,6 +37,9 @@ const MOON: f32 = 0.418;
 const GONE: f32 = -3.2;
 /// Eyes open by so many stops at the most. C
 const WIDE: f32 = 6.;
+/// The night itself is seen as a loss of fewer stops than this, however little
+/// light there is. He has to find his way without a torch. C
+const DEEP: f32 = 3.5;
 
 /// What the clear sky of shaders/air.comp gives to level ground under a lamp
 /// this many degrees high: powers of two, against the lamp at `OLD_HIGH`.
@@ -159,7 +162,8 @@ fn opened(less: f32) -> [f32; 2] {
     if less <= 0. {
         return [less, 0.];
     }
-    let seen = 1.3 * less / (less + 1.3) + (less / 12.17).powf(1.81);
+    let night = DEEP * (1. - (-(less / 12.17).powf(1.81) / DEEP).exp());
+    let seen = 1.3 * less / (less + 1.3) + night;
     let all = less - seen;
     let eyes = WIDE * (1. - (-all / WIDE).exp());
     [eyes, (all - eyes).max(0.)]
@@ -405,10 +409,18 @@ mod tests {
             (light.words[2].w * light.sky).log2() + light.open
         });
         assert!(rain.is_sorted_by(|a, b| a > b), "{rain:?}");
-        assert!((-4. ..-2.5).contains(&rain[5]) && rain[8] < -5.5);
-        // The full moon is enough to walk by, and stars alone hardly are.
+        let wet = [rain[5], rain[8]];
+        assert!(
+            (-4. ..-2.5).contains(&wet[0]) && (-5. ..-3.5).contains(&wet[1]),
+            "{wet:?}"
+        );
+        // The full moon is enough to walk by. Without it he still sees the way,
+        // a stop and a half better than such a night is in truth.
         let ground = [seen[5][1], seen[8][1]];
-        assert!((-3.6..-2.4).contains(&ground[0]) && (-6.5..-4.5).contains(&ground[1]));
+        assert!(
+            (-3.6..-2.4).contains(&ground[0]) && (-4.5..-3.2).contains(&ground[1]),
+            "{ground:?}"
+        );
         // Real light falls by far more than that.
         assert!(lux(38.) / (STARS + lux(-20.)) > 1e8);
     }

@@ -292,17 +292,20 @@ int triangleBase(int custom,int part) {
                               rayQueryGetIntersectionGeometryIndexEXT(q,committed))
 // Different placements share a BLAS and therefore the same triangle IDs.
 ivec2 hitKey(Hit hit) { return ivec2(hit.objectID,hit.tri); }
+// What the next rays can meet. Only those of the lens leave something out:
+// whoever stands right before it (UNSEEN in accel.rs).
+uint beheld=0xffu;
 bool query(vec3 o,vec3 d,float nearT,float farT,bool shadow,ivec2 skip,out Hit hit){
     if(shadow)rays.y++;else rays.x++;
     rayQueryEXT q;
     uint flags=shadow?gl_RayFlagsTerminateOnFirstHitEXT:gl_RayFlagsNoneEXT;
     if(skip.x>=0)flags|=gl_RayFlagsNoOpaqueEXT;
 #ifdef LISTENER_PROBE
-    uint instanceMask=frame.soles[0].w>0.?0x7fu:0xffu;
+    uint instanceMask=frame.soles[0].w>0.?0x5fu:0xffu;
 #elif defined(FIXED_ONLY)
     const uint instanceMask=0x40u;
 #else
-    const uint instanceMask=0xffu;
+    uint instanceMask=beheld;
 #endif
     rayQueryInitializeEXT(q,world,flags,instanceMask,o,nearT,d,farT);
     while(rayQueryProceedEXT(q)){

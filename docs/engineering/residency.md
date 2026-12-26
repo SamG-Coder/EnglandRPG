@@ -19,7 +19,9 @@ Six forms of the same data take less room and give the same picture.
 - **Everything else that has a surface** takes 36 bytes a corner instead of 64 ([corners.rs](../../src/accel/corners.rs)). Its place and its position on the maps stay exact. Its normal is a point on an unfolded octahedron, the colour has half precision, and map, blending and lamp are one number in a short list, because the village has only 147 different sets of them. Sixty-four faces that follow each other name their lowest corner and count from there in one, two or four bytes. Faces of people stay whole numbers, because wounds change them and their structures are refitted from them. In the Village with six men and three horses that leaves 1,492 MiB of 2,657.
 - **What our own denoiser remembers** is on the card only while it runs. Ray Reconstruction keeps a past of its own and never looks at ours, so with it on there is no room for ours. At 2560 × 1440 with DLSS Quality that is 425 MiB. A view of single layers brings it back.
 
-While a scene loads, all of it passes over one tray of 128 MiB on its way to the card ([tray.rs](../../src/accel/tray.rs)). Main memory never holds a second copy. With three men that is 7.2 GiB at the highest point instead of 10.8. Once the first picture is up, the program lets go of the source and keeps less than 3 GiB.
+While a scene loads, all of it passes over one tray of 128 MiB on its way to the card ([tray.rs](../../src/accel/tray.rs)). What the card has is let go of on the way: first the maps, then the corners, then the faces ([slim.rs](../../src/scene/slim.rs)). Whatever still asks for the whole scene has to be made before that, so a game works out its ground, its fight and its doors first. Blocks of 32 MiB and more have pages of their own ([heap.rs](../../src/heap.rs)), and Windows has them back at once.
+
+What Windows had promised to York at its worst was 19.3 GB before and is 15.1 GB now, with 110 people (27 December 2026). A replay in the studio keeps its source until the first picture.
 
 `memory.ledger_megabytes` in a timing report, and in the `card.json` of a played list, names the line of the program behind every large buffer on the card.
 
@@ -31,7 +33,7 @@ The initial fill prioritizes shared prototypes and then distance to block bounds
 
 ## Another place beside the game
 
-The village, the road and York are three scenes, each with its own zero. The road lies between the other two, and at both of its ends it goes through a lock, a stretch that both scenes show alike. 250 m before a lock [locks.rs](../../src/viewer/locks.rs) fetches the place behind it, and in the lock he goes over between two pictures. 400 m behind it the place before goes again. The parts are these.
+The village, the road and York are three scenes, each with its own zero. The road lies between the other two, and at both of its ends it goes through a lock, a stretch that both scenes show alike. 350 m before a lock, or 250 m if the way lies behind it, [locks.rs](../../src/viewer/locks.rs) fetches that place, and in the lock he goes over between two pictures. 400 m behind it the place before goes again. The parts are these.
 
 - [stream.rs](../../src/viewer/stream.rs) reads the place on one thread and builds it on the card on a second one. Both have low priority and a pool of six cores ([beside.rs](../../src/beside.rs)). The clothes of every picture are worked out in the common pool and would wait there behind whatever takes long. A thread that is started by one of these has to ask for a pool as well, as the one that reads the skins for the blood does.
 - The second thread never submits. It hands each command buffer to the window (`src/gpu/slice.rs`), which sends at most one behind each picture. The portions follow the time that the last ones took, with 2.5 ms of the card as the aim. The people of the place get into their pose three at a time.
@@ -40,9 +42,20 @@ The village, the road and York are three scenes, each with its own zero. The roa
 - [grounds.rs](../../src/viewer/grounds.rs) holds what the game needs of a place besides the card, and `Renderer::goes_over` puts the other place in. The camera, he himself, his horse and whatever lies near him move by the shift of the lock from `assets/life/roads.json`, with their clothes, their blood and their last picture. So the next picture has a true one before it, and neither DLSS nor Frame Generation begins anew.
 - Nobody may vanish or appear before his eyes. As long as he could see somebody of either place he goes on in the lock, at the most until 6 m before its end. Whoever is after him gives up 36 m before the lock and looks after him ([hunt.rs](../../src/viewer/living/law/hunt.rs)).
 
-The card is asked for its free room before a place is fetched. There has to be enough for the place and 1.5 GiB more. If not, it is tried again every two seconds, and if he comes through the lock before that, he goes over in the dark like on every other road. If the card runs short although there was enough, the fetched place goes again and he stays.
+A place is fetched in two steps, and `takes` in [locks.rs](../../src/viewer/locks.rs) says what each of them needs. The numbers are a little above what was measured.
 
-Main memory is asked as well, and `has_memory` in [locks.rs](../../src/viewer/locks.rs) says how much there has to be: the part of the card, what the place takes until the card has it, and 2 GiB for all other programs. It is strict because other programs fail as well once nothing is left. What counts is what Windows can still promise, with its file on the disk, and whatever lies on the card counts too. When all of it is promised, Windows makes that file larger and refuses everything meanwhile. Rust ends a program whose block is refused, so `src/heap.rs` asks for up to 20 seconds again. Reading York with 110 people took 11.6 GB at its worst and takes 8.0 GB since the maps are folded where they lie and people who share a cloth or a skin share the room that is planned for it.
+| | Card | Memory to read it | Memory at the most, with the card |
+| --- | --- | --- | --- |
+| The way | 4.2 GiB | 4.6 GiB | 7.0 GiB |
+| York | 8.2 GiB | 8.6 GiB | 11.5 GiB |
+| The village | 7.2 GiB | 9.8 GiB | 11.5 GiB |
+
+1. It is read if the memory has room for that and 2 GiB more for all other programs. Only one place is read at a time, even if nobody needs the one before any more.
+2. It is built if the card has room for the place and 1.5 GiB more, the memory has room for the rest, and he is still so far from the lock that it will be there before him: 30 seconds at his pace, and 60 m at least. What is not ready when he comes is of no use, and the place would have to be read again. Until then it waits. If the card runs short although there was enough, the place goes again and he stays. If the memory has less than 1 GiB left, a place that waits goes as well.
+
+If he comes through the lock before the card has the place, he goes over in the dark like on every other road. Whatever has been read of the place goes with him (`Locks::read_ahead`), and so do the programs, the film, the sky and DLSS (`Renderer::leaves` and `Renderer::with`). So only the way to the card is left. From the way into York at 2560 × 1440 that was 38 s and is 7.5 s. The way and York do not fit on a card of 16 GB together at that size, so this is what usually happens there.
+
+What counts as room in the memory is what Windows can still promise, with its file on the disk, and whatever lies on the card counts too. When all of it is promised, Windows makes that file larger and refuses everything meanwhile. Rust ends a program whose block is refused, so `src/heap.rs` asks for up to 20 seconds again.
 
 The times at the four locks have not been measured with everybody in the city yet.
 

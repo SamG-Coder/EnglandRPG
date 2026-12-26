@@ -5,7 +5,6 @@ use super::{Scratch, Staging, mask};
 use crate::{
     gpu::{Buffer, Usage},
     motion::Part,
-    scene::Scene,
 };
 use anyhow::{Context, Result, ensure};
 use ash::vk::{self, AccessFlags2 as Access, PipelineStageFlags2 as Stage};
@@ -35,15 +34,7 @@ fn addr(b: &Buffer) -> vk::DeviceOrHostAddressConstKHR {
 }
 
 impl Map {
-    pub fn build(
-        stage: &mut Staging<'_>,
-        scene: &Scene,
-        part: &Part,
-        level: u32,
-    ) -> Result<Option<Self>> {
-        let Some(mask) = mask::prepare(scene, part, level)? else {
-            return Ok(None);
-        };
+    pub fn build(stage: &mut Staging<'_>, mask: &mask::Mask, part: &Part) -> Result<Self> {
         let g = stage.g;
         let ext = g
             .opacity
@@ -149,13 +140,13 @@ impl Map {
         stage.uploads.extend([data, tris, scratch._allocation]);
         // Size queries and builds of the attached geometry count triangles
         // *after* index expansion, counted once per original primitive.
-        Ok(Some(Self {
+        Ok(Self {
             raw,
             storage,
             indices,
             usage: usage.count(part.count),
             unique: mask.unique,
-        }))
+        })
     }
 
     pub fn attach(&self) -> vk::AccelerationStructureTrianglesOpacityMicromapEXT<'_> {

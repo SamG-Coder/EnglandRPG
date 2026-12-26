@@ -22,7 +22,7 @@ pub(crate) mod mesh_merge;
 pub(crate) mod objects;
 pub(crate) mod resident;
 mod section;
-mod slim;
+pub(crate) mod slim;
 pub(crate) mod spare;
 mod surface_mips;
 pub(crate) mod surface_table;

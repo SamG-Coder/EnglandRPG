@@ -3,7 +3,8 @@
 //! them up for many milliseconds, and the picture is late. A thread that works
 //! beside the game gives large blocks back in pieces, with rests in between.
 //! Windows also promises no more memory than there is, on the disk included.
-//! Then a block has to wait until there is more of it.
+//! Then a block has to wait until there is more of it. A large block lies in
+//! pages of its own, so its end can go while the rest of it stays in place.
 use std::{
     alloc::{GlobalAlloc, Layout, System},
     cell::Cell,
@@ -18,6 +19,8 @@ const REST: Duration = Duration::from_micros(500);
 const WAITS: Duration = Duration::from_millis(50);
 const TRIES: u32 = 400;
 const MOST: usize = 16 << 30;
+/// Windows puts the pages of a block at a multiple of this.
+const APART: usize = 64 << 10;
 
 thread_local! {
     static RESTS: Cell<bool> = const { Cell::new(false) };
@@ -33,28 +36,66 @@ fn rests() -> bool {
     RESTS.try_with(Cell::get).unwrap_or(false)
 }
 
-/// Whatever lay in this block is lost, and Windows has the memory of it. The
-/// addresses stay, and touching them would bring new memory there.
+/// Pages that Windows gives and takes back without a list of its own.
 #[cfg(windows)]
-unsafe fn empty(block: *mut u8, bytes: usize) {
+mod pages {
+    use super::{PIECE, REST};
+    use std::ffi::c_void;
+
     const PAGE: usize = 4096;
+    const COMMIT_AND_RESERVE: u32 = 0x3000;
+    const DECOMMIT: u32 = 0x4000;
+    const RELEASE: u32 = 0x8000;
+    const READ_AND_WRITE: u32 = 4;
+
     unsafe extern "system" {
-        fn DiscardVirtualMemory(at: *mut std::ffi::c_void, bytes: usize) -> u32;
+        fn VirtualAlloc(at: *mut c_void, bytes: usize, kind: u32, may: u32) -> *mut c_void;
+        fn VirtualFree(at: *mut c_void, bytes: usize, kind: u32) -> i32;
     }
-    let first = block as usize;
-    let end = (first + bytes) & !(PAGE - 1);
-    let mut at = first.next_multiple_of(PAGE);
-    while at < end {
-        let piece = PIECE.min(end - at);
-        // It only prepares what comes next, so nothing hangs on it.
-        unsafe { DiscardVirtualMemory(at as *mut _, piece) };
-        at += piece;
-        std::thread::sleep(REST);
+
+    /// All of it is zero.
+    pub fn take(bytes: usize) -> *mut u8 {
+        let at = std::ptr::null_mut();
+        unsafe { VirtualAlloc(at, bytes, COMMIT_AND_RESERVE, READ_AND_WRITE) }.cast()
+    }
+
+    /// Whatever lies in the whole pages between two places of a block is lost,
+    /// and Windows can promise them to somebody else. Nobody may touch them
+    /// again.
+    pub unsafe fn empty(block: *mut u8, bytes: usize, rests: bool) {
+        let first = block as usize;
+        // The last page of a block belongs to it as a whole.
+        let end = (first + bytes).next_multiple_of(PAGE);
+        let mut at = first.next_multiple_of(PAGE);
+        while at < end {
+            let piece = if rests { PIECE.min(end - at) } else { end - at };
+            unsafe { VirtualFree(at as *mut _, piece, DECOMMIT) };
+            at += piece;
+            if rests {
+                std::thread::sleep(REST);
+            }
+        }
+    }
+
+    pub unsafe fn give(block: *mut u8) {
+        unsafe { VirtualFree(block.cast(), 0, RELEASE) };
     }
 }
 
 #[cfg(not(windows))]
-unsafe fn empty(_: *mut u8, _: usize) {}
+mod pages {
+    pub fn take(_: usize) -> *mut u8 {
+        unreachable!()
+    }
+    pub unsafe fn empty(_: *mut u8, _: usize, _: bool) {}
+    pub unsafe fn give(_: *mut u8) {}
+}
+
+/// Whether a block of this form lies in pages of its own. Only its form says
+/// so, for one thread can take it and another one give it back.
+fn alone(layout: Layout) -> bool {
+    cfg!(windows) && layout.size() >= LARGE && layout.align() <= APART
+}
 
 /// Bytes that Windows can promise now without a larger file on the disk. What
 /// lies on the card counts as well. Without an answer there is nothing to go by.
@@ -111,40 +152,47 @@ pub struct Heap;
 
 unsafe impl GlobalAlloc for Heap {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        if alone(layout) {
+            return again(layout.size(), || pages::take(layout.size()));
+        }
         again(layout.size(), || unsafe { System.alloc(layout) })
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        if alone(layout) {
+            return unsafe { self.alloc(layout) };
+        }
         again(layout.size(), || unsafe { System.alloc_zeroed(layout) })
     }
 
     unsafe fn realloc(&self, block: *mut u8, old: Layout, bytes: usize) -> *mut u8 {
-        if old.size() < LARGE || !rests() {
-            return again(bytes, || unsafe { System.realloc(block, old, bytes) });
-        }
-        // It stays where it is, and only the memory of what is cut off goes.
-        if (old.size() / 2..=old.size()).contains(&bytes) {
-            unsafe { empty(block.add(bytes), old.size() - bytes) };
-            return block;
-        }
-        // Windows would copy it as well, and give the old one back in one go.
-        unsafe {
-            let new = self.alloc(Layout::from_size_align_unchecked(bytes, old.align()));
-            if !new.is_null() {
-                new.copy_from_nonoverlapping(block, bytes.min(old.size()));
-                self.dealloc(block, old);
+        let new = unsafe { Layout::from_size_align_unchecked(bytes, old.align()) };
+        match [old, new].map(alone) {
+            [false, false] => again(bytes, || unsafe { System.realloc(block, old, bytes) }),
+            // It stays where it is, and only what is cut off goes.
+            [true, true] if bytes <= old.size() => {
+                unsafe { pages::empty(block.add(bytes), old.size() - bytes, rests()) };
+                block
             }
-            new
+            _ => unsafe {
+                let to = self.alloc(new);
+                if !to.is_null() {
+                    to.copy_from_nonoverlapping(block, bytes.min(old.size()));
+                    self.dealloc(block, old);
+                }
+                to
+            },
         }
     }
 
     unsafe fn dealloc(&self, block: *mut u8, layout: Layout) {
-        unsafe {
-            if layout.size() >= LARGE && rests() {
-                empty(block, layout.size());
-            }
-            System.dealloc(block, layout);
+        if !alone(layout) {
+            return unsafe { System.dealloc(block, layout) };
         }
+        if rests() {
+            unsafe { pages::empty(block, layout.size(), true) };
+        }
+        unsafe { pages::give(block) };
     }
 }
 
@@ -193,4 +241,49 @@ fn large_blocks_of_a_thread_beside_the_game_go_in_pieces() {
     // At least one rest for each piece.
     let pieces = (2 * LARGE / PIECE) as u32;
     assert!(work.join().unwrap() >= REST * pieces);
+}
+
+#[test]
+#[cfg(windows)]
+fn the_end_of_a_large_block_goes_while_the_rest_stays_in_place() {
+    /// What Windows knows of a page.
+    #[repr(C)]
+    #[derive(Default)]
+    struct Page {
+        first: [usize; 2],
+        guard: [u32; 2],
+        bytes: usize,
+        state: u32,
+        others: [u32; 3],
+    }
+    unsafe extern "system" {
+        fn VirtualQuery(at: *const u32, page: *mut Page, bytes: usize) -> usize;
+    }
+    const PROMISED: u32 = 0x1000;
+    const ONLY_ADDRESSES: u32 = 0x2000;
+    let state = |at: *const u32| {
+        let mut page = Page::default();
+        assert!(unsafe { VirtualQuery(at, &mut page, size_of::<Page>()) } > 0);
+        page.state
+    };
+    let words = LARGE;
+    let mut all: Vec<u32> = (0..words as u32).collect();
+    all.shrink_to_fit();
+    let place = all.as_ptr();
+    let last = place.wrapping_add(words - 1);
+    assert_eq!(state(last), PROMISED);
+    // A length that ends within a page.
+    let keeps = words / 3 + 1000;
+    all.truncate(keeps);
+    all.shrink_to_fit();
+    let kept = |all: &[u32]| (all.iter().zip(0..)).all(|(&it, i)| it == i);
+    assert!(all.as_ptr() == place && all.len() == keeps && kept(&all));
+    assert_eq!(state(place.wrapping_add(keeps - 1)), PROMISED);
+    assert_eq!(state(place.wrapping_add(keeps + 1024)), ONLY_ADDRESSES);
+    assert_eq!(state(last), ONLY_ADDRESSES);
+    // It can become small and large again.
+    all.truncate(1000);
+    all.shrink_to_fit();
+    all.extend(1000..words as u32);
+    assert!(kept(&all) && all.len() == words);
 }

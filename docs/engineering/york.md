@@ -150,7 +150,7 @@ Timber is squared by `kit.beams` with `hewn` and `checks`: the edges wander, the
 
 ### Grass and weeds
 
-`weeds.py` makes the plants: nettles, docks, thistles, fat hen, mugwort, mayweed, plantain, henbane, burdock, mallow, clover, and mats of short, rough and dry grass. Leaves are of the kind `blades`: they need no map, and the last number of their corner is the share of light that passes. `growth.py` sets them out as the last step of the city, for it asks for every wall, stone and tree that stands there already.
+`weeds.py` makes the plants: nettles, docks, thistles, fat hen, mugwort, mayweed, plantain, henbane, burdock, mallow, clover, and mats of short, rough and dry grass. Leaves are of the kind `blades`: they need no map, and the last number of their corner is the share of light that passes. The large leaves of burdock have ribs, puckers between them and dry rims (`shield`), because one flat shape of that size looks like cut paper. `growth.py` sets them out as the last step of the city, for it asks for every wall, stone and tree that stands there already.
 
 - **Beside trodden ground** the numbers are those of the village. [verge.py](../../tools/way/verge.py) holds them, counted round its cartway: about three tufts on a square metre at the edge, 1.7 at four metres and less than one beyond eight. The road to York uses the same table. Numbers alone were not enough: the ground under the tufts was paler than in the village, and the same grass looked thin on it. So the tones of the turf are the village's now as well.
 - **Where he can walk** no meadow falls below a fixed amount, however far it is from a path.
@@ -179,7 +179,7 @@ To add a trade, write a function that takes a `Shop`, and name it in `TRADES` an
 The scene names three things that the renderer draws by itself. None of them exists in a scene that does not have them.
 
 - `site.smokes`: louvres that smoke, each with how thick the smoke is. The eight nearest are drawn over the finished picture, before the enlargement ([smoke.glsl](../../shaders/smoke.glsl)). A plume that takes the place of another fades in with the way he walks ([smoke.rs](../../src/renderer/smoke.rs)).
-- Parts with the role `lit_room`: the far wall of the room behind a window. After dark half of them shine, each until its own hour (`lamplight` in [hearth.glsl](../../shaders/hearth.glsl)). They have no lamp of their own. What falls through the window comes from paths that meet the wall by chance, which is enough for something so dim.
+- Parts with the role `lit_room`: the far wall of the room behind a window. After dark seven in ten of them shine, each until its own hour (`lamplight` in [hearth.glsl](../../shaders/hearth.glsl)). They have no lamp of their own. What falls through the window comes from paths that meet the wall by chance, which is enough for something so dim.
 - `site.lamps` and the role `lamp_horn`: a lantern that hangs outside and burns from dusk to dawn. When it is among the four nearest flames it lights what is round it like the lantern of the watch.
 
 ## Which parts of the game work there

@@ -35,24 +35,52 @@ pub(super) struct Grounds {
     pub home: scene::Camera,
 }
 
-impl Grounds {
-    /// Nobody lives there yet. The card has the scene already.
-    pub fn new(o: Options, mut scene: Scene) -> Result<Self> {
-        let mut footing = Footing::new(&scene).context("nobody can stand at the start")?;
-        let (_, home) = player::Player::prepare(&scene, &mut footing)?;
+/// What there is to know of a scene before the card has it. All of it takes two
+/// seconds, so whoever reads the scene beside a game does that as well.
+pub(super) struct Plan {
+    pub o: Options,
+    pub footing: Footing,
+    pub home: scene::Camera,
+    pub duel: Box<crate::combat::Duel>,
+    pub visits: visits::Visits,
+}
+
+impl Plan {
+    pub fn new(o: Options, scene: &Scene) -> Result<Self> {
+        let mut footing = Footing::new(scene).context("nobody can stand at the start")?;
+        let (_, home) = player::Player::prepare(scene, &mut footing)?;
         crate::load_mark("collision");
         let men = [&o.resident, &o.opponent].into_iter().flatten();
         let men: Vec<_> = (men.chain(&o.neighbours).zip(&scene.actors))
             .map(|(file, man)| man.fights.then_some(file.as_path()))
             .collect();
         let (eye, forward) = (home.eye, home.forward);
-        let duel = crate::combat::Duel::new(&scene, &men, &footing, eye, forward, o.combat)?;
-        let visits = visits::Visits::new(&scene, Some(&footing));
-        let rig = scene.slims();
+        let duel = crate::combat::Duel::new(scene, &men, &footing, eye, forward, o.combat)?;
+        let duel = Box::new(duel);
+        let visits = visits::Visits::new(scene, Some(&footing));
         Ok(Self {
             o,
+            footing,
+            home,
+            duel,
+            visits,
+        })
+    }
+
+    /// The card has the scene. Nobody lives there yet.
+    pub fn goes_on(self, mut scene: Scene) -> Grounds {
+        let Self {
+            o,
+            footing,
+            home,
+            duel,
+            visits,
+        } = self;
+        let rig = scene.slims();
+        Grounds {
+            o,
             rig,
-            bout: Some(Box::new(bout::Bout::new(Box::new(duel), home))),
+            bout: Some(Box::new(bout::Bout::new(duel, home))),
             visits,
             errand: bread::Errand::new(&scene),
             gate: scene.site.as_ref().and_then(|site| site.gate.clone()),
@@ -63,9 +91,11 @@ impl Grounds {
                 scene,
                 floor: footing,
             }),
-        })
+        }
     }
+}
 
+impl Grounds {
     /// Everybody goes about there as this state has it, and the card shows it.
     pub fn lives(
         &mut self,

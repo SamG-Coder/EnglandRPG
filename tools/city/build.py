@@ -756,11 +756,20 @@ class City:
         # the way points to the wall, whose face is where the open ground ends
         feet = feet[some]+way*g.look('rim', *feet[some].T)[:, None]
         for p, d, h in zip(feet, way, g.height(*feet.T)):
-            n = int(rng.integers(8))
-            self.prototype(f'Drift {n}', lambda: street.drift(self.own('drift', n))).append(
-                [*p, h, np.arctan2(-d[0], d[1]), rng.uniform(.75, 1.35), 0., 0.])
+            n, size = int(rng.integers(8)), rng.uniform(.75, 1.35)
+            made = self.prototype(f'Drift {n}', lambda: street.drift(self.own('drift', n)))
+            if self.leans(it, p, d, .5*street.DRIFT*size):
+                made.append([*p, h, np.arctan2(-d[0], d[1]), size, 0., 0.])
         self.strew('Dung', 4, street.dung, *pick(.016*near*(wall > .8)).T)
         self.strew('Trodden dung', 4, lambda own: street.dung(own, False), *pick(.035*near*(wall > .6)).T)
+
+    @staticmethod
+    def leans(it, foot, way, half):
+        """Whether a wall stands behind all of a drift. It has no back: past the
+        end of a fence one would look into it as into a hole."""
+        along = np.linspace(-.85, .85, 9)[:, None]*half*np.array([-way[1], way[0]])
+        behind = np.asarray(foot)+along+.16*np.asarray(way)
+        return not it.open[it.cell(*behind.T)].any()
 
     def borrow(self, name):
         """A plant of the village with its own materials."""

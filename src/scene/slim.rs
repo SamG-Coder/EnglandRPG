@@ -1,9 +1,67 @@
 //! What is left of a scene once the card has it. The game still needs its
 //! people, its site and how large the things in it are, so that somebody can
 //! live there anew at any time. All else would take gigabytes.
-use super::{Scene, Vertex};
+use super::{Scene, Vertex, hair::People};
 use crate::motion::{Kind, Part, Rig};
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, ops::Deref};
+
+/// A scene on its way to the card. If nobody needs it as a whole any more, it
+/// lets go of each piece as soon as the card has it. Otherwise the memory would
+/// have to hold everything twice at the end, for what lies on the card counts.
+pub enum Source<'a> {
+    Stays(&'a Scene),
+    Goes(&'a mut Scene),
+}
+
+impl<'a> From<&'a Scene> for Source<'a> {
+    fn from(scene: &'a Scene) -> Self {
+        Self::Stays(scene)
+    }
+}
+
+impl Deref for Source<'_> {
+    type Target = Scene;
+    fn deref(&self) -> &Scene {
+        match self {
+            Self::Stays(scene) => scene,
+            Self::Goes(scene) => scene,
+        }
+    }
+}
+
+impl Source<'_> {
+    pub fn again(&mut self) -> Source<'_> {
+        match self {
+            Self::Stays(scene) => Source::Stays(scene),
+            Self::Goes(scene) => Source::Goes(scene),
+        }
+    }
+
+    /// The card has all images.
+    pub(crate) fn drops_maps(&mut self) {
+        if let Self::Goes(scene) = self {
+            scene.maps = vec![];
+        }
+    }
+
+    /// The card has the corners of everybody, and nothing else follows them.
+    pub(crate) fn drops_corners(&mut self, of: Option<People>) {
+        if let (Self::Goes(scene), Some(of)) = (self, of) {
+            scene.vertices.truncate(of.vertex as usize);
+            scene.vertices.shrink_to_fit();
+            scene.wind.truncate(of.vertex as usize);
+            scene.wind.shrink_to_fit();
+        }
+    }
+
+    /// The card has their faces as well.
+    pub(crate) fn drops_faces(&mut self, of: Option<People>) {
+        if let (Self::Goes(scene), Some(of)) = (self, of) {
+            scene.indices.truncate(3 * of.triangle as usize);
+            scene.indices.shrink_to_fit();
+        }
+    }
+}
 
 impl Scene {
     /// The corners of each kind of small thing, and the highest triangle of

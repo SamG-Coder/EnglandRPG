@@ -1,8 +1,8 @@
 //! Eyes that get used to what they see. The card says how bright the last
 //! picture was, and in houses they open until it looks as it should. In the
-//! open they do so for the shade, mostly at dawn and dusk, and by night for
-//! what a fire lights. The night itself keeps the look it has without a fire, and is
-//! a little darker to eyes that live by one.
+//! open they do so for the shade, and by night for what a fire lights as well.
+//! The night itself keeps the look it has without a fire, and is a little
+//! darker to eyes that live by one.
 use super::light::Light;
 use crate::renderer::Seen;
 use glam::{Mat3, Vec3, Vec4};
@@ -36,7 +36,7 @@ const FAINT: f32 = 0.1;
 /// from a fire: more than the first share of it, and wholly from the second.
 const NEARLY: [f32; 2] = [0.4, 0.8];
 /// The night is darker by so many stops to eyes that live by a fire. C
-const DIM: f32 = 2.5;
+const DIM: f32 = 1.5;
 /// At dawn and dusk they open by up to so many stops further under a roof, or
 /// when he looks to the ground, until it is as bright as the land usually is
 /// at that hour: so much of white in the light of the old day. C
@@ -46,6 +46,10 @@ const LAND: f32 = 0.15;
 /// street or a wood, until it looks as bright as a room does. Land under the
 /// open sky is brighter than that and keeps its light. C
 const NARROW: f32 = 1.5;
+/// By night they do so by up to so many stops, until it looks as bright as open
+/// land under the same sky. A street between high houses sees little of that
+/// sky, and he still has to find his way there. C
+const NIGHT: f32 = 1.6;
 /// Whoever is on a page looks at least so bright. They open further for him
 /// than for the place around him, though by no more stops than this. C
 const CLEAR: f32 = 0.27;
@@ -196,10 +200,10 @@ impl Eyes {
     /// bright it has to look for them not to.
     fn in_shade(light: &Light) -> [f32; 2] {
         let day = (1. - light.dark - light.dusk).max(0.);
-        let dusk = light.dusk / (light.dusk + day).max(1e-6);
+        let dusk = 1. - day / (light.dusk + light.dark + day).max(1e-6);
         let land = shown(LAND * light.seen);
         [
-            SHADE * light.dusk + NARROW * day,
+            SHADE * light.dusk + NARROW * day + NIGHT * light.dark,
             BRIGHT + (land - BRIGHT) * dusk,
         ]
     }
@@ -486,8 +490,8 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn at_dawn_and_dusk_they_open_for_the_shade_and_not_for_the_open_land() {
-        for (hour, most) in [(6.2, 1.5), (17.8, 1.5), (12., NARROW), (0., 0.)] {
+    fn they_open_for_the_shade_at_every_hour_and_not_for_the_open_land() {
+        for (hour, most) in [(6.2, 1.5), (17.8, 1.5), (12., NARROW), (0., NIGHT)] {
             let light = on(14, hour);
             let [further, bright] = Eyes::in_shade(&light);
             assert!((most..=SHADE).contains(&further), "{hour} {light:?}");
@@ -495,9 +499,7 @@ pub(super) mod tests {
             let usual = enough(-12., 2., |stops| shown(stops.exp2()) < bright) - light.open;
             let shade = |less: f32| used(&[(1., usual - less, false)], &outside(light)).shade;
             assert_eq!(shade(-0.1), 0.);
-            if most > 0. {
-                assert!((shade(0.5) - 0.5).abs() < 0.05, "{hour} {}", shade(0.5));
-            }
+            assert!((shade(0.5) - 0.5).abs() < 0.05, "{hour} {}", shade(0.5));
             assert!((shade(4.) - further).abs() < 0.05, "{hour} {}", shade(4.));
         }
         // The village under the sun looks brighter than that, and the shade of

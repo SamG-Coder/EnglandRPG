@@ -24,7 +24,7 @@ use crate::{
     gpu::{Buffer, Gpu, Queue, Usage, swept},
     motion::{Kind, Part},
     people::Crew,
-    scene::{Scene, Vertex, hair::Tail},
+    scene::{Scene, Vertex, hair::Tail, slim::Source},
 };
 use anyhow::{Context, Result, ensure};
 pub(crate) use articulate::{
@@ -60,6 +60,9 @@ const FIXED: u32 = 0x4000_0000;
 /// People, and what is carried or put somewhere. A footstep probe must reach
 /// the ground through the boot. All camera and light rays include this bit.
 const LOOSE: u32 = 0x8000_0000;
+/// The same for somebody past whom the lens looks. Its rays leave this bit out
+/// (`trace.comp`), and all others meet him as before.
+const UNSEEN: u32 = 0x2000_0000;
 
 fn triangles<'a>(scene: &'a Scene, part: &Part) -> &'a [u32] {
     &scene.indices[part.first as usize * 3..(part.first + part.count) as usize * 3]
@@ -481,11 +484,22 @@ pub(crate) fn stands(kind: Kind, m: Mat4) -> bool {
     rigid(m) || soft && m.is_finite() && m.determinant() > 0.
 }
 
+/// Whether a ray can go through holes in the image of a part. Avoid visiting
+/// every bark triangle in the alpha candidate loop.
+fn cutout(s: &Scene, part: &Part) -> bool {
+    s.maps.len() > 1
+        && triangles(s, part).iter().any(|&id| {
+            let uv = s.vertices[id as usize].uv;
+            uv.z >= 0. && uv.w > 0. && uv.w <= 1.
+        })
+}
+
 fn bottom_geometry(
     mesh: &MeshInputs,
     bodies: Option<&Bodies>,
     s: &Scene,
     part: usize,
+    cutout: bool,
 ) -> Result<vk::AccelerationStructureGeometryKHR<'static>> {
     let p = &s.parts[part];
     let tris = match bodies {
@@ -495,12 +509,6 @@ fn bottom_geometry(
         }
         None => mesh.triangles(part, p)?,
     };
-    // Avoid visiting every bark triangle in the alpha candidate loop.
-    let cutout = s.maps.len() > 1
-        && triangles(s, p).iter().any(|&id| {
-            let uv = s.vertices[id as usize].uv;
-            uv.z >= 0. && uv.w > 0. && uv.w <= 1.
-        });
     let flags = if cutout {
         vk::GeometryFlagsKHR::empty()
     } else {
@@ -710,20 +718,40 @@ impl World {
         }
     }
 
-    pub fn upload(g: &Arc<Gpu>, q: &mut Queue, s: &Scene, options: UploadOptions) -> Result<Self> {
+    pub fn upload<'s>(
+        g: &Arc<Gpu>,
+        q: &mut Queue,
+        s: impl Into<Source<'s>>,
+        options: UploadOptions,
+    ) -> Result<Self> {
+        Self::take(g, q, s.into(), options)
+    }
+
+    fn take(
+        g: &Arc<Gpu>,
+        q: &mut Queue,
+        mut s: Source<'_>,
+        options: UploadOptions,
+    ) -> Result<Self> {
         let input =
             Usage::SHADER_DEVICE_ADDRESS | Usage::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
         let mut stage = Staging::over_tray(g, q)?;
-        let threads = s.hair.as_ref().filter(|_| options.threads);
-        let mesh = MeshInputs::upload(&mut stage, s, options.stream_prefix, threads)?;
-        let hair = threads.map(|tail| Hair::upload(&mut stage, s, tail));
-        let hair = hair.transpose()?;
-        let end = threads.map_or(s.vertices.len(), |t| t.vertex as usize);
-        let bodies = s
-            .people()
-            .map(|from| Bodies::upload(&mut stage, s, from, end));
-        let bodies = bodies.transpose()?;
-        let (prefix_offsets, mut tables) = mask::prefixes(s, options.coverage)?;
+        let threads = s.hair.clone().filter(|_| options.threads);
+        let threads = threads.as_ref();
+        let people = s.people();
+        let [corner_count, face_count] = [s.vertices.len(), s.indices.len() / 3];
+        let ordinary = s.parts.iter().position(|p| p.spare);
+        let ordinary = ordinary.unwrap_or(s.parts.len());
+        // The images go first, and with them all that asks what is on them.
+        let in_threads = |p: &Part| threads.is_some_and(|t| t.has(p));
+        let shown = s.parts[..ordinary].iter();
+        let cutouts: Vec<_> = (shown.clone())
+            .map(|p| !in_threads(p) && cutout(&s, p))
+            .collect();
+        let masks = shown
+            .map(|p| mask::prepare(&s, p, options.micromap))
+            .collect::<Result<Vec<_>>>()?;
+        let (prefix_offsets, mut tables) = mask::prefixes(&s, options.coverage)?;
         let prefix_bytes = size_of_val(tables.as_slice());
         let map_bias = options.map_bias;
         let ground_source = if map_bias != 0 {
@@ -745,7 +773,7 @@ impl World {
         };
         let ground_bytes = size_of_val(tables.as_slice()) - prefix_bytes;
         let (surface_tail, filtered_surfaces, surface_bytes) = if options.filtered_maps {
-            let surface = crate::scene::surface_table::append(s, &mut tables, map_bias as usize)?;
+            let surface = crate::scene::surface_table::append(&s, &mut tables, map_bias as usize)?;
             crate::load_mark("filtered surface maps");
             surface
         } else {
@@ -755,14 +783,16 @@ impl World {
         // All GPU reads subtract the same specialization constant.
         let maps = stage.upload_pair(&s.maps[map_bias as usize..], &tables, Usage::empty())?;
         drop(tables);
-        let stems = meadow::stems(s);
-        let empty = [meadow::Stem::zeroed()];
-        let meadow = stage.upload(
-            if stems.is_empty() { &empty } else { &stems[..] },
-            Usage::empty(),
-        )?;
-        let trees = Deformer::upload(g, &mut stage, s, &mesh.vertices, options.stream_prefix)?;
-        let (deform, history) = trees.unzip();
+        s.drops_maps();
+        crate::load_mark("images sent");
+        // Nearly all else belongs to the people, so they come next.
+        let hair = threads.map(|tail| Hair::upload(&mut stage, &s, tail));
+        let hair = hair.transpose()?;
+        let end = threads.map_or(corner_count, |t| t.vertex as usize);
+        let bodies = people.map(|from| Bodies::upload(&mut stage, &s, from, end));
+        let bodies = bodies.transpose()?;
+        crate::load_mark("bodies sent");
+        let ground = articulate::Ground::default();
         let skin = s
             .actors
             .iter()
@@ -771,9 +801,23 @@ impl World {
                     bodies: bodies.as_ref().context("people without a place")?,
                     hair: hair.as_ref(),
                 };
-                articulate::Skinner::upload(g, &mut stage, s, a, places)
+                articulate::Skinner::upload(g, &mut stage, &s, a, places, &ground)
             })
             .collect::<Result<Vec<_>>>()?;
+        s.drops_corners(people);
+        crate::load_mark("skins sent");
+        let mesh = MeshInputs::upload(&mut stage, &s, options.stream_prefix, threads)?;
+        let stems = meadow::stems(&s);
+        let empty = [meadow::Stem::zeroed()];
+        let meadow = stage.upload(
+            if stems.is_empty() { &empty } else { &stems[..] },
+            Usage::empty(),
+        )?;
+        let trees = Deformer::upload(g, &mut stage, &s, &mesh.vertices, options.stream_prefix)?;
+        // The trees were the last to ask for all faces.
+        s.drops_faces(people);
+        crate::load_mark("land and trees sent");
+        let (deform, history) = trees.unzip();
         let owners = s.parts.iter().map(|p| p.actor).collect();
         let bare = s.actors.iter().map(|a| articulate::bare(a.pieces.iter()));
         let mut bare: Vec<_> = bare.collect();
@@ -814,13 +858,11 @@ impl World {
         let mut top_bytes = 0;
         let mut bottom: Vec<Option<Structure>> = Vec::with_capacity(s.parts.len());
         let mut poses: Vec<Instance> = Vec::with_capacity(s.parts.len());
-        let ordinary = s.parts.iter().position(|p| p.spare);
-        let ordinary = ordinary.unwrap_or(s.parts.len());
         ensure!(
             s.parts[ordinary..].iter().all(|p| p.spare),
             "spare parts belong at the end"
         );
-        let mut joins = joinable(s, threads);
+        let mut joins = joinable(&s, threads);
         joins.iter_mut().for_each(|it| *it &= options.join);
         let most = options.most.unwrap_or(u32::MAX);
         for group in groups(&s.parts[..ordinary], &joins, most) {
@@ -838,8 +880,10 @@ impl World {
                 shape.push(match &hair {
                     Some(hair) if threads.is_some_and(|t| t.has(part)) => hair.geometry(part),
                     _ => Geometry {
-                        raw: bottom_geometry(&mesh, own, s, index)?,
-                        mask: opacity::Map::build(&mut stage, s, part, options.micromap)?,
+                        raw: bottom_geometry(&mesh, own, &s, index, cutouts[index])?,
+                        mask: (masks[index].as_ref())
+                            .map(|mask| opacity::Map::build(&mut stage, mask, part))
+                            .transpose()?,
                         threads: None,
                         body: own.is_some(),
                         count: part.count,
@@ -879,7 +923,7 @@ impl World {
             if moves {
                 slots.add(g, first, &shape);
                 flags = moving::flags(&shape);
-                if !dress::shows(s, first) {
+                if !dress::shows(&s, first) {
                     idle[first] = shape;
                     continue;
                 }
@@ -908,8 +952,8 @@ impl World {
             sbt_and_flags: 0,
             blas: 0,
         }));
-        let mut placed_triangles = (s.indices.len() / 3) as u64;
-        placed_triangles -= dress::set_aside(&mut poses, s);
+        let mut placed_triangles = face_count as u64;
+        placed_triangles -= dress::set_aside(&mut poses, &s);
         let mut hidden = 0;
         if let Some(site) = &s.site {
             poses.reserve(site.instances.len());
@@ -999,7 +1043,7 @@ impl World {
             "position_bytes":history.as_ref().map_or(0, |d| d.positions.size),
             "people_bytes":bodies.as_ref().map_or(0, Bodies::bytes),
             "thread_bytes":hair.as_ref().map_or(0, Hair::bytes),
-            "triangles":s.indices.len()/3,"vertices":s.vertices.len()
+            "triangles":face_count,"vertices":corner_count
         });
         Ok(Self {
             top,
@@ -1162,11 +1206,12 @@ impl World {
         });
         let trees = self.deform.as_ref().map_or(Sway::Still, |d| d.plan(times));
         let sway = !self.stems.is_empty() && times[0] != times[1];
-        let still = !moved && !sway && trees == Sway::Still && !skin;
+        let veiled = self.veil(&frame.unseen);
+        let still = !moved && !veiled && !sway && trees == Sway::Still && !skin;
         if still && !self.moving.busy() {
             return Ok(None);
         }
-        if moved {
+        if moved || veiled {
             for (pose, m) in self.poses.iter_mut().zip(transforms) {
                 pose.rows = rows(*m);
             }

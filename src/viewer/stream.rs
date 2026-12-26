@@ -5,7 +5,7 @@
 //! that place live there (`Grounds::lives`), and does so once more if too much
 //! time has gone by until he comes.
 use super::{
-    grounds::{Grounds, Sky},
+    grounds::{self, Grounds, Sky},
     *,
 };
 use crate::{
@@ -17,9 +17,10 @@ use crate::{
     parish::Parish,
     people::Walk,
     renderer::{Place, Settings},
+    scene::slim::Source,
 };
 use std::{
-    sync::Arc,
+    sync::{Arc, Mutex, PoisonError, TryLockError},
     thread::{self, JoinHandle},
 };
 
@@ -33,15 +34,17 @@ pub(super) struct Ready {
 pub(super) struct Comes {
     pub parish: Parish,
     pub sky: Sky,
-    /// His body moves on there with all that he has on.
-    pub walk: Arc<Walk>,
 }
 
 /// What there is to say about a scene that has been read.
-type Read = (Options, Scene);
+pub(super) type Read = (Box<grounds::Plan>, Scene);
+/// The thread that reads it.
+pub(super) type Reads = JoinHandle<Result<Read>>;
 
 enum Part {
-    Reads(JoinHandle<Result<Read>>, Box<Comes>),
+    Reads(Reads, Box<Comes>),
+    /// The card has no room for it beside this place.
+    Waits(Box<Read>, Box<Comes>),
     Builds(Slices, JoinHandle<Result<Box<Ready>>>),
     There(Box<Ready>),
     /// It cannot be shown, and why.
@@ -67,15 +70,44 @@ fn ends<T>(work: JoinHandle<Result<T>>) -> Result<T> {
         .unwrap_or_else(|_| bail!("the thread for the other place has stopped"))
 }
 
-fn builds(g: &Arc<Gpu>, (o, mut scene): Read, comes: Comes, settings: Settings) -> Result<Part> {
+/// Reads a place and gets ready whatever asks for the whole of it, for on its way
+/// to the card the scene lets go of the most. He has this body there.
+pub(super) fn reads(
+    o: Options,
+    walk: Arc<Walk>,
+    read: impl FnOnce(&Options) -> Result<Scene>,
+) -> Result<Read> {
+    let _one = READS.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut scene = read(&o)?;
+    let him = scene.actors.first_mut().context("nobody comes there")?;
+    him.walk = walk;
+    Ok((Box::new(grounds::Plan::new(o, &scene)?), scene))
+}
+
+/// Somebody reads a place, or still reads one that nobody needs any more. Two
+/// of them at once are more than the memory has room for.
+static READS: Mutex<()> = Mutex::new(());
+
+pub(super) fn is_reading() -> bool {
+    matches!(READS.try_lock(), Err(TryLockError::WouldBlock))
+}
+
+fn builds(g: &Arc<Gpu>, (plan, mut scene): Read, comes: Comes, settings: Settings) -> Result<Part> {
     let (hatch, slices) = slice::hatch();
     let g = g.clone();
     let work = move || {
         let mut q = Queue::beside(&g, hatch)?;
-        let him = scene.actors.first_mut().context("nobody comes there")?;
-        him.walk = comes.walk;
-        let mut place = gently(|| Place::new(&g, &mut q, &scene, settings))?;
-        let mut grounds = Grounds::new(o, scene)?;
+        let card = |when: &str| {
+            let room = g.room().unwrap_or(0) >> 20;
+            crate::load_mark(format_args!(
+                "{room} MiB of the card left {when} the other place"
+            ));
+        };
+        card("before");
+        let source = Source::Goes(&mut scene);
+        let mut place = gently(|| Place::new(&g, &mut q, source, settings))?;
+        card("beside");
+        let mut grounds = plan.goes_on(scene);
         gently(|| grounds.lives(comes.parish, comes.sky, &mut place, &mut q))?;
         Ok(Box::new(Ready { place, grounds }))
     };
@@ -89,12 +121,11 @@ impl Stream {
     /// `options` gives those of the other place.
     pub fn begin(
         options: impl FnOnce() -> Result<Options> + Send + 'static,
+        walk: Arc<Walk>,
         comes: Comes,
     ) -> Result<Self> {
         let reads = beside("reads the other place", move || {
-            let o = options()?;
-            let scene = crate::read_beside_a_game(&o)?;
-            Ok((o, scene))
+            reads(options()?, walk, crate::read_beside_a_game)
         })?;
         Ok(Self {
             part: Some(Part::Reads(reads, Box::new(comes))),
@@ -113,10 +144,10 @@ impl Stream {
     pub fn goes_on(&mut self, r: &Renderer, room: impl FnOnce() -> bool) -> Result<()> {
         let part = self.part.take().context("a part")?;
         let next = match part {
-            Part::Reads(work, comes) if work.is_finished() => ends(work).and_then(|read| {
-                ensure!(room(), "the card has no room for the other place");
-                builds(&r.g, read, *comes, r.settings)
-            }),
+            Part::Reads(work, comes) if work.is_finished() => {
+                ends(work).map(|read| Part::Waits(Box::new(read), comes))
+            }
+            Part::Waits(read, comes) if room() => builds(&r.g, *read, *comes, r.settings),
             Part::Builds(slices, work) => {
                 if let Some(slice) = slices.next() {
                     slice.send(&r.g)?;
@@ -152,6 +183,23 @@ impl Stream {
         let work = beside("lets time go by in the other place", work)?;
         self.part = Some(Part::Builds(slices, work));
         Ok(())
+    }
+
+    /// It has been read, and the card has no room for it.
+    pub fn waits(&self) -> bool {
+        matches!(self.part, Some(Part::Waits(..)))
+    }
+
+    /// What has been read or is being read, if none of it is on the card yet.
+    pub fn read_ahead(mut self) -> Option<Reads> {
+        match self.part.take() {
+            Some(Part::Reads(work, _)) => Some(work),
+            Some(Part::Waits(read, _)) => thread::Builder::new().spawn(move || Ok(*read)).ok(),
+            part => {
+                self.part = part;
+                None
+            }
+        }
     }
 
     /// The place, if it can be shown, or why it never will.

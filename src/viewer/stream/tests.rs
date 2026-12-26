@@ -392,7 +392,8 @@ impl ApplicationHandler for Probe {
         self.window = Some(window.id());
         self.app.given.window = Some(window);
         let scene = self.app.scene.take().unwrap();
-        self.app.live = Some(Live::create(el, &self.app.o, scene, &mut self.app.given).unwrap());
+        self.app.live =
+            Some(Live::create(el, &self.app.o, scene, None, &mut self.app.given).unwrap());
         crate::clock::start();
         (self.last, self.start) = (Instant::now(), Instant::now());
         crate::load_mark("the clock of the pictures");

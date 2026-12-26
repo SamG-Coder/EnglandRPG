@@ -57,6 +57,8 @@ The village is a prepared scene that nobody builds again for this. Its lane come
 
 `trods.py` writes a second annex for the village, `trods.json`. Three of its tracks ended in the grass as if cut off. Two go on now, over the hill to the north and along the floor of the dale, until the grass has taken them, and at the pond the beasts have a way down to the water. A footpath leads from the gate of the churchyard down to the lane. Each piece takes height, colour and turf from the old ground under every one of its corners and lies a finger above it.
 
+Two more things in it mend what the prepared scene shows. `joined` covers the line on which the strip of the way begins. The meadow and the road went over it with a straight edge, brown on one side and chalk on the other. Now there are 19 m on which one turns into the other. `colonies` puts rough grass round the quaking grass and the harebells of the meadow, which stood alone on a smooth lawn. `test_trods.py` checks both.
+
 The two pictures at one spot of a lock are the same but for the grain, because everything that knows where it is knows it in the same metres:
 
 - `site.stands` is where the zero of a place lies, seen from that of the village. Clouds, their shade and the gusts of wind add it to every position ([cloud_layer.glsl](../../shaders/cloud_layer.glsl), [breeze.comp](../../shaders/breeze.comp)). Whoever exchanges two places has to exchange it with them.

@@ -64,6 +64,25 @@ impl World {
         Ok(())
     }
 
+    /// The lens looks past these people. Whatever comes back to them meanwhile
+    /// follows in the next picture. Returns whether anything has changed.
+    pub(super) fn veil(&mut self, unseen: &[usize]) -> bool {
+        const RAYS: u32 = 0xff00_0000;
+        const BOTH: u32 = LOOSE | UNSEEN;
+        let mut changed = false;
+        for (pose, owner) in self.poses.iter_mut().zip(&self.owners) {
+            // What is away has none of the bits and stays away.
+            let to = match (pose.triangle_and_mask & RAYS, unseen.contains(owner)) {
+                (LOOSE | BOTH, true) => UNSEEN,
+                (UNSEEN | BOTH, false) => LOOSE,
+                _ => continue,
+            };
+            pose.triangle_and_mask = pose.triangle_and_mask & !RAYS | to;
+            changed = true;
+        }
+        changed
+    }
+
     /// Show what everybody has on in the pose that was handed over. Returns
     /// whether anything came or went. The scene structure cannot be refitted
     /// after that, and what came has to be built.

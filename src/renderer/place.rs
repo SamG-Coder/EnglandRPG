@@ -2,7 +2,7 @@
 //! when he comes from one place into the next. A place can be made beside a
 //! game that is played in another one.
 use super::*;
-use crate::gpu::gentle;
+use crate::{gpu::gentle, scene::slim::Source};
 
 /// So many people get into their pose behind one picture of another place.
 const FEW: usize = 3;
@@ -66,7 +66,16 @@ const SHARE: u32 = 1_500_000;
 
 impl Place {
     /// The queue says whether this happens beside a game.
-    pub fn new(g: &Arc<Gpu>, q: &mut Queue, s: &Scene, settings: Settings) -> Result<Self> {
+    pub fn new<'s>(
+        g: &Arc<Gpu>,
+        q: &mut Queue,
+        s: impl Into<Source<'s>>,
+        settings: Settings,
+    ) -> Result<Self> {
+        Self::take(g, q, s.into(), settings)
+    }
+
+    fn take(g: &Arc<Gpu>, q: &mut Queue, mut s: Source<'_>, settings: Settings) -> Result<Self> {
         let level = settings.micromap.unwrap_or_else(|| {
             g.opacity
                 .as_ref()
@@ -76,13 +85,18 @@ impl Place {
         let field_edges = s.site.is_some();
         crate::load_mark("geometry flags");
         let threads = settings.threads && g.swept && s.hair.is_some();
-        let cache = Cache::new(g, q, s, threads, settings.mesh_cache_mib)?;
+        let people = s.people().is_some();
+        let cache = Cache::new(g, q, &s, threads, settings.mesh_cache_mib)?;
         let stream_prefix = cache.as_ref().map_or(0, Cache::prefix);
-        let ground = terrain::Plan::new(g, s, settings.temporal)?;
+        let ground = terrain::Plan::new(g, &s, settings.temporal)?;
+        let map_bias = ground.map_bias();
+        // Its images go with all the others as soon as the card has them.
+        let terrain = terrain::Terrain::new(g, q, &s, ground)?;
+        crate::load_mark("ground images");
         let mut world = World::upload(
             g,
             q,
-            s,
+            s.again(),
             crate::accel::UploadOptions {
                 stream_prefix,
                 micromap: level,
@@ -91,13 +105,14 @@ impl Place {
                     && settings.coverage > 0
                     && !field_edges,
                 filtered_maps: settings.temporal,
-                map_bias: ground.map_bias(),
+                map_bias,
                 join: settings.join,
                 most: q.is_beside().then_some(SHARE),
                 threads,
             },
         )?;
         crate::load_mark("world uploaded");
+        let s: &Scene = &s;
         let pose = s.pose(Time::default())?;
         let mut objects = placed(&s.parts, &world.prefix_offsets, &pose.transforms);
         if let Some(site) = &s.site {
@@ -137,9 +152,7 @@ impl Place {
             Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC,
             false,
         )?;
-        let terrain = terrain::Terrain::new(g, q, s, ground)?;
         world.report["terrain_image_bytes"] = terrain.allocated_bytes().into();
-        crate::load_mark("ground images");
         Ok(Self {
             form: Form {
                 map_bias: world.map_bias,
@@ -152,7 +165,7 @@ impl Place {
                 portal: s.portal.is_some(),
                 armed: s.armed(),
                 living: s.lives(),
-                people: s.people().is_some(),
+                people,
                 broad_water: (s.parts.iter())
                     .any(|p| p.layer == Some(crate::nvidia::layers::Layer::Water)),
             },

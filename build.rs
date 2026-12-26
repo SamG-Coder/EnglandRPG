@@ -12,6 +12,11 @@ use std::{
 mod generation_sync;
 
 fn main() {
+    // Windows gives the first thread one megabyte, and Live::create with the
+    // whole renderer below it takes nearly all of that.
+    if std::env::var("CARGO_CFG_TARGET_ENV").is_ok_and(|env| env == "msvc") {
+        println!("cargo:rustc-link-arg-bins=/STACK:8388608");
+    }
     build_ngx();
     build_shaders();
 }

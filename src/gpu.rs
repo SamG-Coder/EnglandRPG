@@ -1466,7 +1466,10 @@ impl Queue {
     }
     /// Split every later batch by pass.
     pub fn enable_probes(&mut self) -> Result<()> {
-        ensure!(!self.pending && self.probes.is_none(), "probes already on");
+        ensure!(!self.pending, "a picture is on its way");
+        if self.probes.is_some() {
+            return Ok(());
+        }
         let info = vk::QueryPoolCreateInfo::default()
             .query_type(vk::QueryType::TIMESTAMP)
             .query_count(MAX_PROBES);

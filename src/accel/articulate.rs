@@ -19,7 +19,10 @@ mod tests;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 pub(crate) use opened::{AROUND, Arm, EXTRA, Edit, Follow, Girth, Opened, Runs, Stiff};
-use std::sync::{Arc, mpsc};
+use std::{
+    cell::OnceCell,
+    sync::{Arc, mpsc},
+};
 
 fn shader() -> &'static [u8] {
     include_bytes!(concat!(env!("OUT_DIR"), "/articulate.spv"))
@@ -141,6 +144,18 @@ pub(super) struct Places<'a> {
     pub hair: Option<&'a Hair>,
 }
 
+/// The ground for whoever has clothes that can reach it. All of them share one,
+/// for that of a city is 126 MB.
+#[derive(Default)]
+pub(super) struct Ground(OnceCell<Option<Arc<Footing>>>);
+
+impl Ground {
+    fn of(&self, s: &Scene) -> Option<Arc<Footing>> {
+        let made = || Footing::new(s).map(Arc::new);
+        self.0.get_or_init(made).clone()
+    }
+}
+
 /// Garments with their latest surface.
 type Worn = (cloth::Simulation, Vec<cloth::Correction>);
 
@@ -244,6 +259,7 @@ impl Skinner {
         s: &Scene,
         actor: &Actor,
         places: Places<'_>,
+        ground: &Ground,
     ) -> Result<Self> {
         let Places { bodies, hair } = places;
         let rings = |piece: &Piece| hair.and_then(|h| h.rings(piece));
@@ -351,7 +367,7 @@ impl Skinner {
         if actor.bare.is_some() {
             cloth.hold_necks();
         }
-        if let Some(floor) = cloth.hangs().then(|| Footing::new(s)).flatten() {
+        if let Some(floor) = cloth.hangs().then(|| ground.of(s)).flatten() {
             cloth.stand_on(move |p| floor.ground_height(p));
         }
         if attachments.is_empty() {

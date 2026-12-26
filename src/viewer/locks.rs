@@ -2,10 +2,11 @@
 //! behind it comes to the card, and in the lock he goes over between two
 //! pictures. The place before stays until he is far away. If the card or the
 //! memory has no room for both, he goes over in the dark like on every other
-//! road.
+//! road. Even then the place has been read by the time he comes to the lock, if
+//! the memory can hold that much, and the dark is short.
 use super::{
     grounds::Sky,
-    stream::{Comes, Ready, Stream, beside},
+    stream::{Comes, Reads, Ready, Stream, beside, is_reading},
     *,
 };
 use crate::{
@@ -15,10 +16,13 @@ use crate::{
 };
 use std::{thread::JoinHandle, time::Duration};
 
-/// He is so near to a lock when the place behind it is fetched, and so far from
-/// it when that goes again, in metres.
-const FETCHES: f32 = 250.;
+/// He is so far from a lock when the place behind it goes again, in metres.
 const LETS_GO: f32 = 400.;
+/// Seconds that a place needs to come to the card beside a game, on a computer
+/// that has much else to do.
+const BUILDS: f32 = 30.;
+/// He goes no faster than that, a little more than the canter of his horse.
+const FASTEST: f32 = 5.5;
 /// So near to it the people behind it are put where they belong by then, if
 /// that has not been done for so many seconds.
 const NEAR: f32 = 60.;
@@ -33,37 +37,93 @@ const SHORT: Duration = Duration::from_secs(30);
 /// is less than `lost::ROOM`, it goes again.
 pub(super) const LEFT: u64 = 3 << 29;
 
-/// What a place needs of the card, a little more than was measured.
-pub(super) fn needs(place: Place) -> u64 {
-    let tenths = match place {
-        Place::Way => 34,
-        Place::York => 63,
-        Place::Wharram => 70,
-    };
-    tenths * (1 << 30) / 10
+/// What a place takes, each a little more than was measured on 27 December 2026.
+struct Takes {
+    /// Of the card.
+    card: u64,
+    /// Of the memory when it has been read.
+    read: u64,
+    /// Of the memory while it goes to the card, at the most. What lies on the
+    /// card counts too.
+    whole: u64,
 }
 
-/// What a place takes of the memory until the card has it, again a little more
-/// than was measured.
-fn reads(place: Place) -> u64 {
-    match place {
-        Place::Way => 4 << 30,
-        Place::York | Place::Wharram => 8 << 30,
+const fn takes(place: Place) -> Takes {
+    let [card, read, whole] = match place {
+        Place::Way => [42, 46, 70],
+        Place::York => [82, 86, 115],
+        Place::Wharram => [72, 98, 115],
+    };
+    const TENTH: u64 = (1 << 30) / 10;
+    Takes {
+        card: card * TENTH,
+        read: read * TENTH,
+        whole: whole * TENTH,
     }
+}
+
+pub(super) fn needs(place: Place) -> u64 {
+    takes(place).card
 }
 
 /// So much has to be left of the memory for him and all other programs.
 const OTHERS: u64 = 2 << 30;
+/// If less than that is left, a place that has only been read goes again.
+const SCARCE: u64 = 1 << 30;
 
-/// The memory can take that place as well. What lies on the card counts too.
-fn has_memory(place: Place, left: Option<u64>) -> bool {
-    left.is_none_or(|left| left >= needs(place) + reads(place) + OTHERS)
+/// The memory can take that place until it has been read.
+fn may_read(place: Place, left: Option<u64>) -> bool {
+    left.is_none_or(|left| left >= takes(place).read + OTHERS)
+}
+
+/// It has been read, and the memory can take the rest.
+fn may_build(place: Place, left: Option<u64>) -> bool {
+    let Takes { read, whole, .. } = takes(place);
+    left.is_none_or(|left| left >= whole - read + OTHERS)
+}
+
+/// He is so near to a lock when the place behind it is fetched, in metres. The
+/// way is small, and the village would hardly ever be without it if it were
+/// fetched from as far as the other two.
+fn fetches_from(place: Place) -> f32 {
+    match place {
+        Place::Way => 250.,
+        Place::York | Place::Wharram => 350.,
+    }
+}
+
+/// How fast he comes nearer to a lock.
+#[derive(Default)]
+struct Nears {
+    last: Option<(Instant, f32)>,
+    pace: Option<f32>,
+}
+
+impl Nears {
+    /// He is so far from it now.
+    fn is(&mut self, far: f32, now: Instant) {
+        let (then, before) = *self.last.get_or_insert((now, far));
+        let time = now.duration_since(then).as_secs_f32();
+        if time >= 1. {
+            let pace = ((before - far) / time).clamp(0., FASTEST);
+            self.pace = Some(self.pace.map_or(pace, |old| 0.5 * (old + pace)));
+            self.last = Some((now, far));
+        }
+    }
+
+    /// A place that begins to come now is there before he is. Until his pace is
+    /// known he counts as a rider.
+    fn is_in_time(&self) -> bool {
+        let far = self.last.map_or(0., |(_, far)| far);
+        far > NEAR.max(BUILDS * self.pace.unwrap_or(FASTEST))
+    }
 }
 
 #[derive(Default)]
 pub(super) struct Locks {
     /// The place behind a lock, on its way or there.
     next: Option<(&'static Lock, Stream)>,
+    nears: Nears,
     /// When it is tried again.
     waits: Option<Instant>,
     /// Places that go. They have to be gone before the card is.
@@ -96,8 +156,20 @@ impl Locks {
         let Some((lock, stream)) = &mut self.next else {
             return Ok(());
         };
-        let room = || has_room(r, lock.to);
+        // If it begins too late, it is not there when he comes through the
+        // lock, and nothing of it is of any use.
+        let far = lock.far(r.camera.eye.truncate());
+        self.nears.is(far, Instant::now());
+        let in_time = self.nears.is_in_time();
+        let room = || in_time && has_room(r, lock.to) && may_build(lock.to, heap::left());
         stream.goes_on(r, room)
+    }
+
+    /// He goes there in the dark. This is what has been read of it, or is being
+    /// read.
+    pub fn read_ahead(&mut self, to: Place) -> Option<Reads> {
+        let (lock, stream) = self.next.take()?;
+        (lock.to == to).then(|| stream.read_ahead()).flatten()
     }
 
     /// The place behind a lock that has come or is about to, and whether it is
@@ -139,12 +211,12 @@ impl Live {
         };
         let away = far(&lock);
         let Some((to, stream)) = &self.locks.next else {
-            if away < FETCHES {
+            if away < fetches_from(lock.to) {
                 self.fetches(o, lock)?;
             }
             return self.goes_through(lock, at);
         };
-        if to.to != lock.to && away < FETCHES || to.to == lock.to && away > LETS_GO {
+        if to.to != lock.to && away < fetches_from(lock.to) || to.to == lock.to && away > LETS_GO {
             return self.locks.lets_go();
         }
         let there = match stream.is_there() {
@@ -155,6 +227,15 @@ impl Live {
                 return self.locks.lets_go();
             }
         };
+        let scarce = || heap::left().is_some_and(|left| left < SCARCE);
+        if stream.waits() && scarce() {
+            eprintln!(
+                "The memory is short of room, so {} goes again",
+                to.to.name()
+            );
+            self.locks.waits = Some(Instant::now() + SHORT);
+            return self.locks.lets_go();
+        }
         let Some(ready) = there.filter(|_| to.to == lock.to) else {
             return self.goes_through(lock, at);
         };
@@ -187,14 +268,14 @@ impl Live {
         self.goes_through(lock, at)
     }
 
-    /// The place behind this lock is read, if the card has room for it.
+    /// The place behind this lock is read, if the memory has room for it.
     fn fetches(&mut self, o: &Options, lock: &'static Lock) -> Result<()> {
         let now = Instant::now();
         if self.locks.waits.is_some_and(|then| now < then) {
             return Ok(());
         }
         self.locks.waits = Some(now + AGAIN);
-        if !has_room(&self.renderer, lock.to) || !has_memory(lock.to, heap::left()) {
+        if is_reading() || !may_read(lock.to, heap::left()) {
             return Ok(());
         }
         let sky = self.sky();
@@ -203,15 +284,16 @@ impl Live {
         let comes = Comes {
             parish: living.waits_behind(lock),
             sky,
-            walk: player.body(),
         };
+        let walk = player.body();
         let (mut o, body) = (o.clone(), o.resident.clone());
         let options = move || {
             o.turns_to(lock.to)?;
             ensure!(o.resident == body, "he has another body there");
             Ok(o)
         };
-        self.locks.next = Some((lock, Stream::begin(options, comes)?));
+        self.locks.nears = Nears::default();
+        self.locks.next = Some((lock, Stream::begin(options, walk, comes)?));
         Ok(())
     }
 
@@ -284,9 +366,34 @@ impl Live {
 }
 
 #[test]
+fn a_place_begins_to_come_only_if_it_is_there_before_him() {
+    let begins = |far: f32, pace: f32| {
+        let (now, mut nears) = (Instant::now(), Nears::default());
+        for k in 0..40 {
+            let time = 0.25 * k as f32;
+            let then = now + Duration::from_secs_f32(time);
+            nears.is(far + pace * (9.75 - time), then);
+        }
+        nears.is_in_time()
+    };
+    // A rider needs more room than somebody who walks, stands or goes away.
+    assert!(begins(200., 5.2) && !begins(120., 5.2));
+    assert!(begins(120., 1.5) && !begins(50., 1.5));
+    assert!(begins(70., 0.) && begins(70., -2.) && !begins(50., -2.));
+    // Nobody knows yet how fast he is.
+    let mut nears = Nears::default();
+    nears.is(120., Instant::now());
+    assert!(!nears.is_in_time());
+}
+
+#[test]
 fn a_place_is_fetched_only_if_the_memory_has_room_for_it() {
     for place in [Place::Wharram, Place::Way, Place::York] {
-        assert!(has_memory(place, None) && has_memory(place, Some(20 << 30)));
-        assert!(!has_memory(place, Some(needs(place) + OTHERS)));
+        let Takes { read, whole, card } = takes(place);
+        assert!(card < whole && read < whole);
+        assert!(may_read(place, None) && may_build(place, None));
+        assert!(may_read(place, Some(read + OTHERS)) && !may_read(place, Some(read)));
+        assert!(may_build(place, Some(whole - read + OTHERS)));
+        assert!(!may_build(place, Some(whole - read)));
     }
 }

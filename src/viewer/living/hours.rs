@@ -302,7 +302,10 @@ mod tests {
         for hz in [30., 60., 144.] {
             let [dark, lit] = [false, true].map(|lit| shows(23., lit, hz));
             let [night, less] = [dark, lit].map(|it| it.eyes * it.sky);
-            assert!((0.1..0.25).contains(&(less / night)), "{hz} {night} {less}");
+            assert!(
+                (0.25..0.45).contains(&(less / night)),
+                "{hz} {night} {less}"
+            );
             // His torch turns from orange to cream.
             assert!(lit.words[6].w > 0.95 && dark.words[6].w == 0.);
             let [without, with] = [false, true].map(|lit| {

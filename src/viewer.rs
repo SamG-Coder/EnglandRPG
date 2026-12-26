@@ -1,5 +1,6 @@
 use super::*;
 use crate::nvidia::presentation::Marker;
+use crate::scene::slim::Source;
 use footing::Footing;
 use glam::Vec3;
 use motion::Time;
@@ -41,6 +42,7 @@ mod road;
 mod stream;
 mod swim;
 mod understudy;
+mod veil;
 mod village_review;
 mod wade;
 mod work;
@@ -224,6 +226,7 @@ struct Live {
     /// The week in which he earns his sword.
     work: Option<work::Work>,
     neighbours: Option<neighbours::Neighbours>,
+    veil: veil::Veil,
     /// The village that lives by the clock, instead of the week.
     living: Option<Box<living::Living>>,
     /// Whoever walks about alone may go into the water here.
@@ -313,12 +316,20 @@ impl Live {
             g,
             pause,
             settings: o.settings,
+            kept: None,
         })
     }
 
     /// What is given stays there until all of it works, so that he can go on
     /// somewhere else if this scene cannot be shown.
-    fn create(el: &ActiveEventLoop, o: &Options, source: Scene, given: &mut Given) -> Result<Self> {
+    /// The plan belongs to the scene, if somebody has made one already.
+    fn create(
+        el: &ActiveEventLoop,
+        o: &Options,
+        source: Scene,
+        plan: Option<Box<grounds::Plan>>,
+        given: &mut Given,
+    ) -> Result<Self> {
         let scene = &source;
         let interactive = o.smoke == 0;
         let pacing = Pacing::new(o);
@@ -332,16 +343,18 @@ impl Live {
             g,
             pause,
             settings,
+            kept,
         } = given.card.as_mut().context("a card")?;
         let video = pause.active;
         chain.set_output([video.width, video.height])?;
         let [width, height] = chain.output();
         let mut settings = *settings;
         settings.dlss = video.upscaler.mode(video.nvidia.reconstruction);
-        let mut renderer = Renderer::new(g, scene, width, height, settings)?;
-        renderer.settings.bgra = chain.bgra;
-        println!("Display  {width} × {height}  {}", renderer.mode().label());
-        let mut footing = Footing::new(scene);
+        let (footing, planned) = match plan {
+            Some(it) => (Some(it.footing), Some((it.home, it.duel, it.visits))),
+            None => (Footing::new(scene), None),
+        };
+        let mut footing = footing;
         crate::load_mark("collision");
         ensure!(
             scene.site.is_none() || footing.is_some(),
@@ -382,12 +395,19 @@ impl Live {
             let floor = footing
                 .as_mut()
                 .context("player requires a walkable scene")?;
-            let (player, control) = player::Player::prepare(scene, floor)?;
+            let (player, control) = match &planned {
+                Some((home, ..)) => {
+                    let walk = scene.actors[0].walk.clone();
+                    (player::Player::standing(walk, *home), *home)
+                }
+                None => player::Player::prepare(scene, floor)?,
+            };
             pose.camera = control;
             Some(player)
         } else {
             None
         };
+        let (planned, visits) = planned.map(|(_, duel, visits)| (duel, visits)).unzip();
         let mut input = Input::new(window.has_focus());
         let bout = if let Some(opponent) = &o.opponent {
             // Of those who only live there some can fight.
@@ -396,14 +416,17 @@ impl Live {
             let files: Vec<_> = files
                 .map(|(file, man)| man.fights.then_some(file.as_path()))
                 .collect();
-            let duel = Box::new(crate::combat::Duel::new(
-                scene,
-                &files,
-                footing.as_ref().unwrap(),
-                pose.camera.eye,
-                pose.camera.forward,
-                o.combat,
-            )?);
+            let duel = match planned {
+                Some(duel) => duel,
+                None => Box::new(crate::combat::Duel::new(
+                    scene,
+                    &files,
+                    footing.as_ref().unwrap(),
+                    pose.camera.eye,
+                    pose.camera.forward,
+                    o.combat,
+                )?),
+            };
             input.keep_journal();
             let mut bout = Box::new(bout::Bout::new(duel, pose.camera));
             if !interactive || o.bench.is_some() || o.review_live.is_some() {
@@ -414,6 +437,13 @@ impl Live {
         } else {
             None
         };
+        // Nothing below asks for the shapes of the people any more.
+        let mut source = source;
+        let whole = Source::Goes(&mut source);
+        let mut renderer = Renderer::with(kept.take(), g, whole, [width, height], settings)?;
+        renderer.settings.bgra = chain.bgra;
+        println!("Display  {width} × {height}  {}", renderer.mode().label());
+        let scene = &source;
         let alone = o.neighbours.is_empty() || o.cast.is_some();
         let neighbours = match footing.as_mut().filter(|_| !alone) {
             Some(floor) => {
@@ -523,8 +553,7 @@ impl Live {
             renderer.q.enable_probes()?;
         }
         let card = given.card.take().context("a card")?;
-        let visits = visits::Visits::new(scene, footing.as_ref());
-        let mut source = source;
+        let visits = visits.unwrap_or_else(|| visits::Visits::new(scene, footing.as_ref()));
         let rig = source.slims();
         Ok(Self {
             audio,
@@ -545,6 +574,7 @@ impl Live {
             errand: bread::Errand::new(&source),
             work,
             neighbours,
+            veil: veil::Veil::default(),
             living,
             wader: wader.map(Box::new),
             gate: source.site.as_ref().and_then(|site| site.gate.clone()),
@@ -1058,6 +1088,8 @@ impl Live {
                 wader.anew();
             }
         }
+        // Only this lens goes along behind him, and only it can be covered.
+        let follows = (self.grounded && self.player.is_some()).then_some(camera);
         if let (Some(close), Some(bout)) = (self.close, &self.bout) {
             camera = bout.close(close).unwrap_or(camera);
         }
@@ -1083,9 +1115,16 @@ impl Live {
             camera = living.advance(dt, around, frames)?;
             self.cue = living.cue().unwrap_or(self.cue);
         }
+        let fights =
+            (self.bout.as_ref()).is_some_and(|bout| bout.duel.on_guard() || bout.duel.down());
+        let kept = (self.living.as_ref()).is_some_and(|living| living.keeps_him());
+        let unseen = (frames.as_deref())
+            .filter(|_| follows == Some(camera))
+            .map(|frames| (self.veil).looks_past(camera.eye, frames, !fights && !kept));
         let mut pose = self
             .rig
             .compose(time, prop, self.playback.fire as f32, camera, frames)?;
+        pose.unseen = unseen.unwrap_or_default();
         crate::clock::lap("gait and fight");
         pose.weather = self.playback.conditions();
         if self.rig.has_fires {
@@ -1334,7 +1373,7 @@ pub(crate) struct App {
 impl ApplicationHandler for App {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if let Some(scene) = self.scene.take() {
-            match Live::create(el, &self.o, scene, &mut self.given) {
+            match Live::create(el, &self.o, scene, None, &mut self.given) {
                 Ok(live) if self.o.smoke_village.is_some() && live.living.is_some() => {
                     self.err = live.check_living(el, &mut self.o).err();
                     el.exit();

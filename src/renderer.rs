@@ -3,7 +3,7 @@ use crate::{
     clock,
     gpu::{Buffer, Gpu, Queue, Usage},
     motion::{Kind, Part, Pose, Time},
-    scene::{AT_FIRST, Camera, ROOMS, Scene},
+    scene::{AT_FIRST, Camera, ROOMS, Scene, slim::Source},
 };
 use anyhow::{Context, Result, ensure};
 use ash::{
@@ -774,6 +774,23 @@ pub struct Renderer {
     meter: Option<meter::Meter>,
     pub settings: Settings,
 }
+/// What a renderer has beside the place that it shows. Another place can take
+/// all of it over, for making it anew takes seconds.
+pub struct Kept {
+    q: Queue,
+    shell: Shell,
+    /// The picture for which it was made.
+    output: [u32; 2],
+    mode: crate::dlss::Mode,
+}
+struct Shell {
+    dlss: Option<crate::dlss::Dlss>,
+    programs: Programs,
+    film: Film,
+    sky: sky::Sky,
+    meter: Option<meter::Meter>,
+    form: Form,
+}
 pub struct Capture {
     pub rgb: Vec<[f32; 4]>,
     pub pixels: Vec<[u8; 4]>,
@@ -808,29 +825,99 @@ fn reflector_bounds(s: &Scene) -> Vec4 {
     }
 }
 
-impl Renderer {
-    pub fn new(g: &Arc<Gpu>, s: &Scene, w: u32, h: u32, settings: Settings) -> Result<Self> {
-        crate::load_mark("renderer start");
-        let mut q = Queue::new(g)?;
-        let place = Place::new(g, &mut q, s, settings)?;
-        let form = place.form;
+impl Shell {
+    fn new(
+        g: &Arc<Gpu>,
+        q: &mut Queue,
+        form: Form,
+        output: [u32; 2],
+        settings: Settings,
+    ) -> Result<Self> {
         let programs = Programs::new(g, settings, form)?;
-        let dlss = crate::dlss::Dlss::create(
-            g,
-            &mut q,
-            programs.dsl,
-            settings.dlss,
-            [w, h],
-            form.map_bias,
-        )?;
+        let (dsl, mode) = (programs.dsl, settings.dlss);
+        let dlss = crate::dlss::Dlss::create(g, q, dsl, mode, output, form.map_bias)?;
         let film = Film::new(
             g,
-            [w, h],
+            output,
             settings.temporal,
             dlss.as_ref(),
             settings.denoises_itself(false),
         )?;
-        let sky = sky::Sky::new(g, form.outdoor)?;
+        Ok(Self {
+            dlss,
+            programs,
+            film,
+            sky: sky::Sky::new(g, form.outdoor)?,
+            meter: form.living.then(|| meter::Meter::new(g)).transpose()?,
+            form,
+        })
+    }
+}
+
+impl Renderer {
+    pub fn new<'a>(
+        g: &Arc<Gpu>,
+        s: impl Into<Source<'a>>,
+        w: u32,
+        h: u32,
+        settings: Settings,
+    ) -> Result<Self> {
+        Self::with(None, g, s, [w, h], settings)
+    }
+
+    /// The place goes from the card, and the rest can show another one.
+    pub fn leaves(self) -> Kept {
+        let output = self.film.output;
+        Kept {
+            output,
+            mode: self.settings.dlss,
+            q: self.q,
+            shell: Shell {
+                dlss: self.dlss,
+                programs: self.programs,
+                film: self.film,
+                sky: self.sky,
+                meter: self.meter,
+                form: self.place.form,
+            },
+        }
+    }
+
+    /// Shows this scene with what is left of another renderer, if that has the
+    /// same settings but for the picture and DLSS.
+    pub fn with<'a>(
+        kept: Option<Box<Kept>>,
+        g: &Arc<Gpu>,
+        s: impl Into<Source<'a>>,
+        output: [u32; 2],
+        settings: Settings,
+    ) -> Result<Self> {
+        crate::load_mark("renderer start");
+        let mut s = s.into();
+        let same = |it: &Kept| it.output == output && it.mode == settings.dlss;
+        let (mut q, shell) = match kept.filter(|it| same(it)) {
+            Some(it) => {
+                let Kept { q, shell, .. } = *it;
+                (q, Some(shell))
+            }
+            None => (Queue::new(g)?, None),
+        };
+        let place = Place::new(g, &mut q, s.again(), settings)?;
+        let camera = s.camera;
+        let fits = shell.filter(|it| it.form == place.form);
+        let fresh = fits.is_none();
+        let shell = match fits {
+            Some(shell) => shell,
+            None => Shell::new(g, &mut q, place.form, output, settings)?,
+        };
+        let Shell {
+            dlss,
+            programs,
+            film,
+            sky,
+            meter,
+            form,
+        } = shell;
         let mut renderer = Self {
             g: g.clone(),
             dlss,
@@ -840,11 +927,11 @@ impl Renderer {
             place,
             film,
             samples: 0,
-            camera: s.camera,
+            camera,
             mark: None,
             count_probes: false,
             listener: None,
-            meter: form.living.then(|| meter::Meter::new(g)).transpose()?,
+            meter,
             sky,
             update_ms: 0.,
             reconstruct_ms: 0.,
@@ -855,8 +942,10 @@ impl Renderer {
             settings,
         };
         renderer.bind();
-        let it = &mut renderer;
-        it.sky.initialize(&mut it.q, &it.programs, form.outdoor)?;
+        if fresh {
+            let it = &mut renderer;
+            it.sky.initialize(&mut it.q, &it.programs, form.outdoor)?;
+        }
         crate::load_mark("film and sky");
         Ok(renderer)
     }

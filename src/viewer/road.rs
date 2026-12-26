@@ -7,12 +7,10 @@ use super::*;
 use crate::{
     gpu::Gpu,
     parish::{Parish, Place},
+    people::Walk,
 };
-use std::{
-    sync::Arc,
-    thread::{self, JoinHandle},
-    time::Duration,
-};
+use std::{sync::Arc, thread, time::Duration};
+use stream::Reads;
 use winit::event_loop::ControlFlow;
 
 /// How often he looks whether the other place has been read.
@@ -34,12 +32,16 @@ pub(super) struct Card {
     pub g: Arc<Gpu>,
     pub pause: pause::Pause,
     pub settings: Settings,
+    /// What was left of the renderer when he set out.
+    pub kept: Option<Box<renderer::Kept>>,
 }
 
 /// He is on his way.
 pub(super) struct Journey {
     given: Given,
-    reads: JoinHandle<Result<Scene>>,
+    reads: Reads,
+    /// He has the same body everywhere.
+    walk: Arc<Walk>,
     /// Where he comes from. Without it he is on his way back already, and this
     /// is why.
     back: Option<Box<(Place, Parish)>>,
@@ -50,12 +52,12 @@ pub(super) struct Journey {
 }
 
 /// Reads it while the window goes on to answer.
-fn read(o: &Options) -> Result<JoinHandle<Result<Scene>>> {
+fn read(o: &Options, walk: Arc<Walk>) -> Result<Reads> {
     let o = o.clone();
     let name = "the other place".to_owned();
     Ok(thread::Builder::new()
         .name(name)
-        .spawn(move || crate::read_scene(&o))?)
+        .spawn(move || stream::reads(o, walk, crate::read_scene))?)
 }
 
 impl Live {
@@ -109,12 +111,14 @@ impl Live {
             ..
         } = self;
         let (g, settings) = (renderer.g.clone(), renderer.settings);
+        let kept = Some(Box::new(renderer.leaves()));
         Given {
             card: Some(Card {
                 chain,
                 g,
                 pause,
                 settings,
+                kept,
             }),
             window: Some(window),
             parish: None,
@@ -154,7 +158,10 @@ impl Journey {
         // Reading takes a while, and Windows shall not call that dead.
         #[cfg(windows)]
         crate::title::screen::never_ghost();
+        crate::load_mark("he sets out in the dark");
         live.finish_live()?;
+        let ahead = live.locks.read_ahead(o.here());
+        let walk = live.player.as_ref().context("nobody goes anywhere")?.body();
         let captured = live.input.captured;
         live.input.grab_window(&live.window, false);
         live.window.set_cursor_visible(!captured);
@@ -165,7 +172,8 @@ impl Journey {
         given.parish = Some(parish);
         Ok(Self {
             given,
-            reads: read(o)?,
+            reads: ahead.map_or_else(|| read(o, walk.clone()), Ok)?,
+            walk,
             back: Some(back),
             why: String::new(),
             captured,
@@ -183,8 +191,10 @@ impl Journey {
     fn ends(mut self, el: &ActiveEventLoop, o: &mut Options) -> Result<Result<Live, Self>> {
         let scene = self.reads.join();
         let scene = scene.unwrap_or_else(|_| bail!("reading the place has stopped"));
-        let live = scene.and_then(|scene| {
-            let mut live = Live::create(el, o, scene, &mut self.given)?;
+        let live = scene.and_then(|(plan, scene)| {
+            // Whatever was read ahead has all horses, and so have its options.
+            o.clone_from(&plan.o);
+            let mut live = Live::create(el, o, scene, Some(plan), &mut self.given)?;
             // Some of what can go wrong shows in the first picture only.
             if let Err(reason) = live.draw(o) {
                 let _ = live.finish_live();
@@ -222,7 +232,7 @@ impl Journey {
         o.goes_to(place, &parish)?;
         self.given.parish = Some(parish);
         Ok(Err(Self {
-            reads: read(o)?,
+            reads: read(o, self.walk.clone())?,
             why: format!("{name} cannot be shown, so you have turned back"),
             back: None,
             ..self
@@ -383,7 +393,7 @@ mod tests {
             let app = self.app.as_mut().unwrap();
             app.given.window = Some(window);
             let scene = app.scene.take().unwrap();
-            app.live = Some(Live::create(el, &app.o, scene, &mut app.given).unwrap());
+            app.live = Some(Live::create(el, &app.o, scene, None, &mut app.given).unwrap());
         }
 
         fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, _: WindowEvent) {}
