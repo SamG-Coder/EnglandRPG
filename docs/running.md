@@ -257,7 +257,7 @@ Go to **Esc → Options → Graphics → Neural Rendering → Surface layers**. 
 .\Bank.cmd --nr-view layers
 ```
 
-`--nr-layer` takes intensity, tone and structure percentages followed by paths per camera hit. Use 0 for automatic, 1, 2 or 4. Water always follows at least two directions. `--nr-colour` takes signed lightness, warmth, saturation and optional contrast. `--nr-soft-colour on` blends these colours over a few pixels, so that thin twigs before a bright sky do not turn into beads when wood and sky are set very differently. `--nr-view` accepts `beauty`, `layers`, `samples`, `intensity`, `tone` or `structure`. For bounded replay reports, `--record surfaces` summarizes visible parts and materials without writing a sequence of images.
+`--nr-layer` takes intensity, tone and structure percentages followed by paths per camera hit. Use 0 for automatic, 1, 2 or 4. Water always follows at least two directions. `--nr-colour` takes signed lightness, warmth, saturation and optional contrast. `--nr-soft-colour on` blends these colours over a few pixels, so that thin twigs before a bright sky do not turn into beads when wood and sky are set very differently. `--nr-view` accepts `beauty`, `layers`, `samples`, `intensity`, `tone`, `structure` or `depth`. The depth view is black at a quarter of a metre, every doubling is as much lighter as the last up to four kilometres, and the sky is white. [Two tools](../tools/photo/README.md) use it and the layers to compare a picture with a photograph. For bounded replay reports, `--record surfaces` summarizes visible parts and materials without writing a sequence of images.
 
 ### Speed figures
 

@@ -476,8 +476,13 @@ impl Programs {
                 };
                 let duel = u32::from(form.armed);
                 let [across, down] = Self::group(g, i);
-                let forms = [form.threads, !form.living, form.people];
-                let [threads, still, people] = forms.map(u32::from);
+                let forms = [
+                    form.threads,
+                    !form.living,
+                    form.people,
+                    form.broad_water,
+                ];
+                let [threads, still, people, broad] = forms.map(u32::from);
                 let constants = [
                     profile,
                     form.map_bias,
@@ -487,6 +492,7 @@ impl Programs {
                     threads,
                     still,
                     people,
+                    broad,
                 ];
                 let info = crate::gpu::shader_constants(&constants);
                 if i == 0

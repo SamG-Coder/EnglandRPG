@@ -18,6 +18,7 @@ fn form(glass: bool, outdoor: bool, fire: bool, living: bool) -> Form {
         armed: false,
         living,
         people: false,
+        broad_water: false,
     }
 }
 

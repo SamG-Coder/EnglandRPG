@@ -24,6 +24,8 @@ pub struct Form {
     /// and the eyes get used to the light.
     pub living: bool,
     pub people: bool,
+    /// A lake or a wide river lies here, see `Role::Water` in section.rs.
+    pub broad_water: bool,
 }
 
 pub struct Place {
@@ -151,6 +153,8 @@ impl Place {
                 armed: s.armed(),
                 living: s.lives(),
                 people: s.people().is_some(),
+                broad_water: (s.parts.iter())
+                    .any(|p| p.layer == Some(crate::nvidia::layers::Layer::Water)),
             },
             world,
             cache,

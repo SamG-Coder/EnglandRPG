@@ -183,7 +183,9 @@ const vec2 BROAD_AXIS[3]=vec2[3](vec2(1.,0.),vec2(.9336,-.3584),vec2(.9211,.3894
 const float BROAD_RATE[3]=float[3](1.,1.379,.613);
 const vec2 BROAD_GOING[3]=vec2[3](vec2(.0207,-.0358),vec2(.0262,-.0410),vec2(.0150,-.0292));
 const vec3 BROAD_SHARE=vec3(.60,.50,.6245);
-bool isBroad(int part) { return materialLayer(objects[part].flags)==WATER_LAYER; }
+// Only where there is one do the programs hold any of this.
+layout(constant_id=8) const uint wideWater=0u;
+bool isBroad(int part) { return wideWater!=0u && materialLayer(objects[part].flags)==WATER_LAYER; }
 // Their slopes where one can look into the water, and small ripples on them
 // that are finer than the map.
 vec2 broadSlopes(vec2 uv,float plane) {
@@ -203,6 +205,7 @@ vec2 broadSlopes(vec2 uv,float plane) {
 // farther away, so that no line is seen. From here on the corners of such a
 // speck are those of that surface.
 void sheetFromAfar(Hit h,inout Vertex a,inout Vertex b,inout Vertex c,vec3 d) {
+    if(wideWater==0u)return;
     if(!isPond(a) || !isBroad(h.objectID) || dot(cross(b.p.xyz-a.p.xyz,c.p.xyz-a.p.xyz),d)>=0.)return;
     vec3 p=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;
     float column=dot(h.b,vec3(a.n.w,b.n.w,c.n.w));
