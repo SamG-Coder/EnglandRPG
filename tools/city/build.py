@@ -16,6 +16,7 @@ from scipy import ndimage
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'way')]
 import church  # noqa: E402
+import fabric  # noqa: E402
 import floor  # noqa: E402
 import front  # noqa: E402
 import gaol  # noqa: E402
@@ -29,6 +30,8 @@ import land as way_land  # noqa: E402
 import lane  # noqa: E402
 import water as lane_water  # noqa: E402
 import market  # noqa: E402
+import minster  # noqa: E402
+import minster_goods  # noqa: E402
 import people  # noqa: E402
 import plan  # noqa: E402
 import roof  # noqa: E402
@@ -427,10 +430,28 @@ class City:
             mid = o+d*.5*long+b*.5*(left-right)
             self.taken.append(land.rectangle(mid, d, (.5*long+.35, .5*(left+right)+.1)))
             self.footprints.append((*mid, d[0], d[1], .5*long, .5*(left+right)))
-        c = church.minster(self.own('Minster'))
-        self.beside('Minster', c.mesh.placed((*plan.MINSTER, 2.), (1., 0.)))
+        self.minster()
         self.footprints.append((plan.MINSTER[0], plan.MINSTER[1], 1., 0., 86., 22.))
-        self.footprints.append((plan.MINSTER[0], plan.MINSTER[1]+14., 1., 0., 32., 56.))
+        self.footprints.append((plan.MINSTER[0], plan.MINSTER[1]-4., 1., 0., 32., 38.))
+        self.footprints.append((plan.MINSTER[0]+17., plan.MINSTER[1]+50., 1., 0., 15., 17.5))     # the chapter house
+
+    def minster(self):
+        """The cathedral. Its nave and its transepts are open."""
+        origin = np.array([*plan.MINSTER, 2.])
+        self.part('Minster', fabric.minster(self.own('Minster')).mesh.placed(origin, (1., 0.)))
+        inside = minster.Inside(self, origin)
+        inside.shell()
+        inside.paving()
+        inside.rooms()
+        shut = minster_goods.piers()+minster_goods.furnish(inside)
+        # Stone in the middle of its walls and piers, which nobody sees, keeps the
+        # lens out of them.
+        self.part('Minster core', minster.core().placed(origin, (1., 0.)))
+        there = lambda corners: [tuple(origin[:2]+q) for q in np.asarray(corners, float)]
+        self.floors += [(there(q), float(origin[2]+minster.FLOOR)) for q in minster_goods.floors()]
+        self.floors.append((there(minster.sill()), float(origin[2]+minster.FLOOR+minster.LIP)))
+        self.taken += [there(q) for q in shut]
+        self.entries.append(origin[:2]+[0., -minster.END-1.])
 
     def walls(self):
         rng = self.own('Monk Bar')
@@ -999,7 +1020,7 @@ class City:
         self.tones = mean, dull, metres
         cursor = 0
         # The earth and its grass come first, as the engine wants them.
-        order = ['ground', 'sward']+sorted((set(kit.KINDS[k] for k in used)-{'plain', 'ground', 'blades'}) | borrowed)
+        order = ['ground', 'sward']+sorted((set(kit.KINDS[k] for k in used)-{'plain', 'ground', 'blades', 'pane'}) | borrowed)
         with (folder/f'{self.name}.maps').open('wb') as out:
             for name in order:
                 if name in grain.OWN:
@@ -1026,6 +1047,9 @@ class City:
         (folder/f'{self.name}.surfaces.json').write_text(json.dumps(dict(maps=registry, parts={}), indent=1))
         light, emitter = self.village.light, self.village.part(None, 2)
         jobs = self.parts+[(name, mesh.arrays()) for name, mesh in sorted(self.stock.items())]+sorted(self.lent.items())
+        before = sum(len(v) for _, (v, _) in jobs)
+        jobs = [(name, kit.once(*it)) for name, it in jobs]
+        print('corners that were there twice', before-sum(len(v) for _, (v, _) in jobs))
         parts, vertices, triangles = [], 0, 0
         with (folder/f'{self.name}.bin').open('wb') as out:
             for name, (v, f) in jobs:
@@ -1082,7 +1106,7 @@ class City:
         folder.mkdir(exist_ok=True)
         for name in {t['species'] for t in trees}:
             if not (folder/f'{name}.treegen').exists():
-                there = [VILLAGE.parent/'trees'/f'{name}.treegen', self.folder.parent/'way'/'trees'/f'{name}.treegen']
+                there = [VILLAGE.parent/'trees'/f'{name}.treegen', *sorted(self.folder.parent.glob(f'way*/trees/{name}.treegen'), reverse=True)]
                 shutil.copy(next(q for q in there if q.exists()), folder)
 
     def named(self):
@@ -1175,7 +1199,7 @@ def dressed(v, address, mean, dull, metres, clayed=None):
     full[:, 14] = -1.
     kinds = v[:, 12].astype(int)
     for k in np.unique(kinds):
-        if kit.KINDS[k] == 'blades':                         # these let light through
+        if kit.KINDS[k] in ('blades', 'pane'):               # these let light through
             full[kinds == k, 15] = v[kinds == k, 13]
         if k not in address:
             continue

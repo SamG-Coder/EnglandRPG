@@ -7,6 +7,8 @@ from scipy import ndimage
 from scipy.interpolate import RBFInterpolator
 
 import backs
+import growth
+import close
 import country
 import ground as land
 import plan
@@ -84,7 +86,7 @@ class Part(land.Ground):
                 near = np.maximum(far-.5*wide, 0.)
                 new = (near < best) & (near < 1.)
                 best[new], more[new] = near[new], much
-        for name, much in (('Castle Green', 1.5), ('Staith by the Foss', .5), ('King Staith', .1)):
+        for name, much in (('Castle Green', 1.5), ('Staith by the Foss', .5), ('King Staith', .1), ('Minster Yard', .22)):
             more[inside(town.PLACES[name], x, y)] = much
         return more
 
@@ -284,7 +286,7 @@ class Earth(land.Ground):
             bed = np.maximum(bed, z-.9*gap)
         z = np.where(kept, z, np.minimum(z, bed))
         z = swims.cut(self._head, x, y, z)
-        z += self.look('dip', x, y)
+        z += self.look('dip', x, y)+close.mounds(x, y)-close.hollow(x, y)
         return z.reshape(shape)
 
     # what the two maps say
@@ -428,18 +430,82 @@ class Earth(land.Ground):
         if self.plan is not None:
             tone, cover = self.tilled(p, tone.copy(), np.array(cover))
             loose = 1.6*(land.noise(p, 6., 467)-.5)
-            on = np.maximum(1.-smooth((self.road(x, y)+loose-2.1)/1.5), .8*(1.-smooth((self.lap(x, y)+loose-.9)/1.3)))
+            on = np.maximum(self.worn(p, 1.-smooth((self.road(x, y)+loose-2.1)/1.5)), .8*(1.-smooth((self.lap(x, y)+loose-.9)/1.3)))
             on = on*(self.away(x, y) > .3)*(self.use == 0)*(self.over(x, y) > 1.5)
+            tone, cover = self.edged(p, tone, cover, on)
             dirt = land.DRY*np.exp(.4*(land.noise(p, 4., 468)-.5))[:, None]
             tone, cover = tone+(dirt-tone)*on[:, None], cover*(1.-.94*on)
         # Nothing grows below the water, and little on the foreshore.
         wet = smooth((1.1+.7*(land.noise(np.stack([x, y, 0.*x], 1), 2.3, 75)-.5)-self.over(x, y))/.9)
         return tone*(1.-wet[:, None])+land.DAMP*wet[:, None], cover*(1.-wet)
 
+    def outset(self, x, y):
+        """The first stretch of the roads outside of the bars, which he sees from
+        the last house: it has cells small enough for two wheel tracks."""
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        first = np.min([np.hypot(x-a, y-b) for (a, b), *_ in town.ROADS], 0)
+        return np.where(first < 190., np.where(self.road(x, y) < 4.6, first, 1e3), 1e3)
+
+    def worn(self, p, plain):
+        """How bare a road is: the wheels keep two tracks open, and between them
+        and beside them grass comes back in patches, as on the lanes of the
+        village. Farther out, where nobody comes, it is plain."""
+        x, y = p[:, 0], p[:, 1]
+        near = 1.-smooth((self.outset(x, y)-140.)/24.)
+        at = np.flatnonzero(near > 0.)
+        q = p[at]
+        d = self.road(q[:, 0], q[:, 1])+.7*(land.noise(q, 9., 475)-.5)
+        some, fine = land.noise(q, 3.2, 476), land.noise(q, 1.2, 477)
+        patch = smooth((.6*some+.4*fine-.36)/.24)
+        track = 1.-smooth((abs(d-.85)-.24-.34*fine)/.36)
+        beside = (1.-smooth((d-1.30-1.1*some)/.7))*np.where(d < .85, .15+.80*patch, .30+.70*patch)
+        out = plain.copy()
+        out[at] += (np.maximum(track, beside)-out[at])*near[at]
+        return out
+
+    def edged(self, p, tone, cover, trodden):
+        """Turf on both sides of the roads and of the track round the city, where
+        no plough comes, and in all turf the patches that growth.py plants."""
+        x, y = p[:, 0], p[:, 1]
+        out = self.use == 0
+        loose = 2.2*(land.noise(p, 8., 474)-.5)
+        green = np.maximum(1.-smooth((self.road(x, y)+loose-6.6)/2.4), .9*(1.-smooth((self.lap(x, y)+loose-3.6)/2.)))
+        green = green*out*(self.over(x, y) > 1.5)
+        some, fine = backs.loose(p, 6.5, 461), backs.loose(p, 1.9, 462)
+        grass = land.GRASS+(land.SPENT-land.GRASS)*np.clip(.25+.9*(some-.5)+.5*(fine-.5), 0., 1.)[:, None]
+        tone, cover = tone+(grass-tone)*(.9*green)[:, None], np.maximum(cover, (.80+.20*smooth((.6*some+.4*fine-.32)/.2))*green)
+        turf = np.isin(self.use, backs.GREEN)*1.+.6*(self.use == backs.COURT)
+        at = np.flatnonzero(out)
+        f = country.furlongs(x[at]+way.YORK[0], y[at]+way.YORK[1])
+        turf[at] = np.maximum.reduce([1.*(country.lies(f)[0] == 4), self.meadow(x[at], y[at]), 1.*(self.wall_side(x[at], y[at])[1] < 44.), green[at]])
+        return growth.tinted(tone, x, y, turf*smooth((cover-.45)/.3)*(1.-trodden)), cover
+
     def over(self, x, y):
         """Metres above the water of a river that has cut the land here."""
         bed = self.deep(x, y)
         return np.where(bed < 6., bed-self.beds(self.water, x, y), 40.)
+
+    def finer(self, x, y):
+        """Where a sheet with cells of 1.6 m lies on that of 4 m."""
+        out = (self.away(x, y) < 8.6) | (abs(self.wall_side(x, y)[1]) < 24.) | (self.deep(x, y) < 6.)
+        if self.plan is not None:
+            out |= self.plan.fine(x, y) | (self.road(x, y) < 6.5) | (self.lap(x, y) < 3.4)
+        return out
+
+    def drawn(self, x, y):
+        """The height of the ground as one sees it: each of its sheets lies a
+        little below the finer one."""
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        near = self.away(x, y)
+        deep = np.where((near < 2.9) | (self.outset(x, y) < 160.), .012, np.where(self.finer(x, y), .045, .08))
+        (a, b), (c, d) = town.LOWER, town.UPPER
+        out = (x < a) | (x > c) | (y < b) | (y > d)
+        if out.any():
+            a, b, c, d = self.BEFORE
+            road = self.road(x, y)
+            fine = (x > a) & (x < b) & (y > c) & (y < d) & (road < 8.6)
+            deep = np.where(out, np.where(fine, .012, np.where((road < 11.) | (self.deep(x, y) < 6.), self.sunk(x, y), self.OUTER)), deep)
+        return self.height(x, y)-deep
 
     def levels(self):
         old = lambda x, y: np.where(self.within(x, y), self.first.away(x, y), 1e3)
@@ -451,15 +517,14 @@ class Earth(land.Ground):
         shore = lambda x, y: self.deep(x, y) < 6.
         # A sheet begins so far inside of the finer one that no cell of it
         # leaves a gap: half the diagonals of both cells.
-        beds = lambda x, y: self.plan is not None and self.plan.fine(x, y) | (self.road(x, y) < 6.5) | (self.lap(x, y) < 3.4)
-        rough = lambda x, y: (near(x, y) < 8.6) | (wall(x, y) < 24.) | shore(x, y) | beds(x, y)
+        rough = self.finer
         kerb = lambda x, y: np.min([beside(line, x, y) for line in town.QUAYS.values()], 0)
         ends = lambda x, y: np.min([np.hypot(x-a, y-b) for line in town.QUAYS.values() for a, b in line], 0)
         # Where a slip is cut into a bank no coarser sheet may lie, for it would
         # come through the finer one.
         slip = swims.by
         return [(a, c, b, d, .125, lambda x, y: old(x, y) < .95, 0.),
-                (e, g, f, h, .5, lambda x, y: (old(x, y) >= .45) & ((near(x, y) < 2.9) | (slip(x, y) < 3.4) | (kerb(x, y) < 4.8)) & (kerb(x, y) > 1.1), .012),
+                (e, g, f, h, .5, lambda x, y: (old(x, y) >= .45) & ((near(x, y) < 2.9) | (self.outset(x, y) < 160.) | (slip(x, y) < 3.4) | (kerb(x, y) < 4.8)) & (kerb(x, y) > 1.1), .012),
                 *((round(min(a[0], b[0]))-5., round(max(a[0], b[0]))+5., round(min(a[1], b[1]))-5., round(max(a[1], b[1]))+5., .125,
                    lambda x, y: (kerb(x, y) < 2.3) | (ends(x, y) < 4.4), .006) for a, b in town.QUAYS.values()),
                 (-110., 112., -126., 122., .5, lambda x, y: (near(x, y) >= .9) & ((wall(x, y) < 27.) | (near(x, y) < 9.)), .03),
@@ -467,8 +532,21 @@ class Earth(land.Ground):
                  ~((x > -108.) & (x < 110.) & (y > -124.) & (y < 120.) & ((wall(x, y) < 25.) | (near(x, y) < 7.))), .045),
                 (e, g, f, h, 4., lambda x, y: ~((near(x, y) < .3) | (wall(x, y) < 20.) | (self.deep(x, y) < 0.) | (slip(x, y) < -1.6)), .08),
                 (-1504., 1096., -1696., 904., 4., lambda x, y: ((x < e+4.) | (x > g-4.) | (y < f+4.) | (y > h-4.)) & (
-                    (self.road(x, y) < 11.) | (self.deep(x, y) < 6.)), .06),
-                (-1504., 1096., -1696., 904., 16., lambda x, y: ((x < e+8.) | (x > g-8.) | (y < f+8.) | (y > h-8.)) & (self.deep(x, y) > 0.), .45)]
+                    (self.road(x, y) < 11.) | (self.deep(x, y) < 6.)), self.sunk),
+                (*self.BEFORE, .5, lambda x, y: self.road(x, y) < 9., .012),
+                (-1504., 1096., -1696., 904., 16., lambda x, y: ((x < e+8.) | (x > g-8.) | (y < f+8.) | (y > h-8.)) & (self.deep(x, y) > 0.), self.OUTER)]
+
+    # Walmgate Bar stands thirty metres from the edge of the map: the stretch of
+    # its road beyond, from where to where in x and in y.
+    BEFORE = 535., 607., -920., -840.
+    # so much deeper than the land lies the coarse sheet outside. Its cells of
+    # sixteen metres would come through the finer one by seven centimetres.
+    OUTER = .14
+
+    def sunk(self, x, y):
+        """The same for the finer one along the roads: its rim goes down to the
+        coarse one, else one would see steps all along them."""
+        return .06+(self.OUTER-.06)*smooth((self.road(x, y)-5.)/3.)*(self.deep(x, y) > 9.)
 
     def horizon(self, mesh):
         """From the edge of the last sheet, which is a square, to the horizon."""
@@ -476,7 +554,7 @@ class Earth(land.Ground):
         round_ = smooth((r-1330.)/1500.)
         r = r*(round_+(1.-round_)/np.maximum(abs(np.cos(a)), abs(np.sin(a))))
         x, y = -204.+r*np.cos(a), -396.+r*np.sin(a)
-        z = self.fields(x.ravel(), y.ravel()).reshape(x.shape)-.75
+        z = self.fields(x.ravel(), y.ravel()).reshape(x.shape)-self.OUTER-.30
         z = z+(-2.4+9.*smooth((r-1500.)/3000.)-z)*round_
         n, m = x.shape
         i, j = (q.ravel() for q in np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij'))

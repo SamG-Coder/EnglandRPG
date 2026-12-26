@@ -122,6 +122,23 @@ Still water goes the same way through the shaders as before, but its pictures ar
 
 Within 12 m of the road the sheet of the brook is fine enough to have waves of its own. `water.breaking` looks for the stones that stand out of the water, and `water.wakes` puts a small bow wave before each and two lines behind it that open like a V. In the pictures from the ford no clear V can be seen yet: the waves are at most 12 mm high, and the ripples of the map are stronger.
 
+### Grass beside the road
+
+The grass beside the road follows the village. `verge.py` holds what was counted round the cartway of the prepared village: how many tufts stand on a square metre at each distance from trodden ground, and which kinds in which band. `wood.beside_the_way` plants to that table as far as 13 m from the road, a third less where sheep bite and a quarter of it on ploughland. That is 53,000 more tufts. York's streets, yards and country roads use the same table ([york.md](york.md#grass-and-weeds)).
+
+The same number of tufts looked thinner here, because the turf under them was paler and greyer than at home. The tones of the ground are now those of the village. Whoever compares two places should look at both, the standing blades and the ground between them.
+
+### The open land behind the verges
+
+The verges end about 60 m from the road. Behind them the fields used to be a flat sheet with a tone. `wide.py` plants them as far as he can walk and 60 m farther, with the mats of turf and the weeds that were made for York ([york.md](york.md#grass-and-weeds)):
+
+- Strips that were cut carry stubble in rows along the strip. Near the road `land.reaped` says which strips those are, from 185 m on `country.lies`.
+- Fallow strips have tufts, fat hen, mayweed and thistles, ploughed ones stay bare.
+- Pasture has short and rough mats, patches that have run to seed, and colonies of nettle, dock and thistle. The noise behind them is that of York's fields, in York's own metres, so the patches between both places agree.
+- The moor has heather as far as one can go.
+
+Sheets of the ground far from the road have cells of 4 m and lie 0.22 m below the land. `wide.Drawn` therefore asks the finished sheets for their height, or everything would hover. `tools/city/bare.py` measures what is left.
+
 ## How the trees stand
 
 An even spread of single trees looks like a park of today, so nearly every pass of `wood.grow` works with groups. `clumps` gives each square of land a chance of one longish group and says how deep a point lies within it. The trees stand where that is deep, and a second pass with bushes covers the rim, from the same numbers. Hedges take their gaps and thick places from a noise along them (salts 121 and 261).

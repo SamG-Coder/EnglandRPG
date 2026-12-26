@@ -32,6 +32,7 @@ PEAT = np.array([.052, .040, .031])
 BUILT = 938., 1075.
 # Where the road lies between banks, and how far from its middle they are laid back.
 SUNK, LAID = ((0., 168.), (392., SPLASH-18.), (B[0]+20., B[3]+34.)), 9.
+INGS = 44.               # so wide is the meadow on both sides of the river
 
 
 def least(a, b, k):
@@ -876,11 +877,13 @@ class Land:
         # wet earth is darker
         soil *= (1.-.56*np.clip(wet, 0., 1.)*(1.-.5*gravel))[:, None]
         spent = np.clip(.36+.9*(slow-.5)+.7*(mid-.5)+.8*(broad-.5), 0., 1.)[:, None]
-        grass = np.array([.112, .122, .040])*(1.-spent)+np.array([.205, .172, .080])*spent
+        # The same green as the turf of Wharram Percy, which is .105, .105, .029 in
+        # the mean: paler ground makes the same grass look thin.
+        grass = np.array([.086, .102, .025])*(1.-spent)+np.array([.142, .121, .040])*spent
         # short grey-green turf where sheep go
         turf = chalk*smooth((s-A[3]-6.)/20.)
-        grass += (np.array([.140, .152, .066])*np.exp(.35*(mid-.5)+.5*(slow-.5))[:, None]-grass)*(.7*turf)[:, None]
-        grass += (np.array([.176, .160, .070])*np.exp(.5*(mid-.5))[:, None]-grass)*(.45*hang)[:, None]
+        grass += (np.array([.110, .121, .038])*np.exp(.35*(mid-.5)+.5*(slow-.5))[:, None]-grass)*(.7*turf)[:, None]
+        grass += (np.array([.146, .136, .050])*np.exp(.5*(mid-.5))[:, None]-grass)*(.45*hang)[:, None]
         heath = self.heath(x, y, s, a, p)
         grass += (np.array([.092, .070, .044])*np.exp(.7*(mid-.5))[:, None]-grass)*(.85*heath)[:, None]
         # The strips of the fields: stubble, fallow, and weeds between.
@@ -907,6 +910,8 @@ class Land:
         grass += (np.array([.060, .058, .026])-grass)*dark[:, None]
         # far fields, each with a tone of its own
         away = smooth((a-150.-26.*(broad-.5))/60.)*(1.-wood)*(1.-dark)
+        # Nobody ploughs the ings along a river: they are mown for hay.
+        away *= smooth((abs(look['river'])-INGS-24.*(slow-.5))/14.)
         off = np.where(away > 0.)[0]
         # Beyond 500 m the cells of the ground are wider than a strip.
         grass[off] += (country.tone(x[off], y[off], smooth((505.-a[off])/50.), 4.)-grass[off])*away[off, None]
@@ -1039,7 +1044,7 @@ class Land:
                 z = z+rng.normal(0., .0025, len(z))
                 dx, dy = dx+rng.normal(0., .025, len(z)), dy+rng.normal(0., .025, len(z))
             rim = np.bincount(back, minlength=len(ids)) < 4
-            z = z-drop-rim*{.125: .03, .25: .05, .5: .10, 1.: .18}.get(step, .05*step)
+            z = z-drop-rim*{.125: .03, .25: .05, .5: .10, 1.: .45}.get(step, .05*step)
             n = kit.unit(np.stack([-dx, -dy, np.ones_like(dx)], 1))
             tone, share, rough, kind = self.cover(x, y, falls, look)
             tone = tone*np.exp(rng.normal(0., .05, (len(x), 1)))

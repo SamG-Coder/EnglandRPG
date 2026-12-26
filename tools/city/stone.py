@@ -399,17 +399,14 @@ def frame(mesh, origin, along, out, o, rng, tone=LIME, step=.27, orders=1, foot=
               axes, .0005, taper=wedge)
 
 
-def tracery(mesh, origin, along, out, o, rng, tone=LIME, quarry=.14, glass=GLASS, bar=.055):
-    """Mullions that branch into arcs of the arch, and leaded quarries between."""
+def bars(mesh, origin, along, out, o, rng, tone=LIME, bar=.055, deep=0., fine=(26, 9)):
+    """Mullions that branch into arcs of the arch."""
     origin, along, out = np.asarray(origin, float), unit(along), unit(out)
-    deep = -.6*o.reveal
-    top = o.top
 
     def at(x, z, d):
         return origin+along*(o.at+np.asarray(x))[..., None]+UP*np.asarray(z)[..., None]+out*d
 
-    n = max(1, o.lights)
-    fine, soft = (26, 9), 1.
+    n, soft = max(1, o.lights), 1.
     if mesh.coarse:
         fine, soft = (8, 4), 0.
     if o.lights:
@@ -440,6 +437,18 @@ def tracery(mesh, origin, along, out, o, rng, tone=LIME, quarry=.14, glass=GLASS
                     q = at(px, pz, deep)
                     kit.beams(mesh, q[:-1], q[1:], bar*.9, bar*1.8, tone, rng, up=out, cuts=1,
                               edge=.014*soft, wander=0., kind='limestone', caps=False)
+
+
+def tracery(mesh, origin, along, out, o, rng, tone=LIME, quarry=.14, glass=GLASS, bar=.055):
+    """The bars of a window, and leaded quarries between them."""
+    origin, along, out = np.asarray(origin, float), unit(along), unit(out)
+    deep = -.6*o.reveal
+    top = o.top
+
+    def at(x, z, d):
+        return origin+along*(o.at+np.asarray(x))[..., None]+UP*np.asarray(z)[..., None]+out*d
+
+    bars(mesh, origin, along, out, o, rng, tone, bar, deep)
     nx, nz = max(1, int(2*o.half/quarry)), max(1, int((top-o.sill)/(quarry*1.35)))
     gx, gz = 2*o.half/nx, (top-o.sill)/nz
     i, j = np.meshgrid(np.arange(nx), np.arange(nz), indexing='ij')

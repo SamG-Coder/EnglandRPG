@@ -32,6 +32,7 @@ import stamford  # noqa: E402
 import street  # noqa: E402
 import water  # noqa: E402
 import way  # noqa: E402
+import wide  # noqa: E402
 import wood  # noqa: E402
 from weather import noise, smooth  # noqa: E402
 
@@ -187,6 +188,7 @@ class Way(city_build.City):
         for name, rows in wood.sward(self.land).items():
             self.borrow(name).extend(rows.tolist())
         self.leaves(wood.fallen(self.land))
+        wide.grow(self, *self.room.box(8.))
 
     def trees(self):
         kinds, x, y, scale, turn, lift = (np.concatenate(q) for q in zip(self.grown, self.brims))
@@ -224,6 +226,11 @@ class Way(city_build.City):
         for name in sorted({t['species'] for t in trees}):
             there, here = city_build.VILLAGE.parent/'trees', folder/f'{name}.treegen'
             if here.exists():
+                continue
+            # A tree that was made for an earlier road is taken from there.
+            made = [q for q in sorted(self.folder.parent.glob(f'way*/trees/{name}.treegen'), reverse=True) if q.parent != folder]
+            if made:
+                shutil.copy(made[0], here)
                 continue
             if name == 'bracken-dry':
                 turned(folder/'bracken.treegen', here)

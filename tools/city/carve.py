@@ -37,6 +37,9 @@ def egg(p, c, r):
     return k*(k-1.)/np.maximum(np.linalg.norm(q/r**2, axis=1), 1e-9)
 
 
+coarse = [1.]                    # larger where a figure is only seen from far away
+
+
 class Block:
     """What has been cut so far at a cloud of points, and its colours."""
 
@@ -154,6 +157,7 @@ def finish(rng, cut, lo, hi, cell, high, worn=.40, gloss=.60):
     """Takes the figure from the block: cut gives distance and colour at some
     points. high is its height in metres."""
     from skimage.measure import marching_cubes
+    cell = cell*coarse[0]
     n = np.ceil((np.subtract(hi, lo))/cell).astype(int)+1
     axes = [lo[k]+cell*np.arange(n[k]) for k in range(3)]
     p = np.stack(np.meshgrid(*axes, indexing='ij'), -1).reshape(-1, 3)

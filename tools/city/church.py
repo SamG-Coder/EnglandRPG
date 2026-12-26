@@ -19,7 +19,8 @@ HEMP = np.array([.27, .215, .135])
 
 class Church:
     def __init__(self, rng, course=(.18, .34), block=(.26, .66), tone=LIME, quarry=.15, cell=.2):
-        self.mesh, self.rng, self.tiles = kit.Mesh(cell > 2.), rng, []
+        self.near = cell <= 2.                    # whether one comes close to it
+        self.mesh, self.rng, self.tiles = kit.Mesh(not self.near), rng, []
         self.look = roof.Look(2, 5, 2, 1, 1+int(rng.integers(63)))
         self.cut = dict(course=course, block=block, tone=tone, cell=cell, spread=.15, joint=(.005, .011))
         self.quarry = quarry
@@ -81,7 +82,12 @@ class Church:
         hi = (j+1-.5*(i % 2))*reach+.10
         some = np.maximum(high(edge[i]), high(edge[i+1])) > lo+.02
         i, lo, hi = i[some], lo[some], hi[some]
+        # corners across and up a sheet, and how dark it is there
         across, up = np.array([0., .15, .5, .85, 1.]), np.array([0., .06, .5, 1.])
+        side, foot = np.array([.34, 1., 1.05, 1., .34]), np.array([.84, 1., 1.05, .99])
+        if not self.near:
+            across, up, side, foot = across[[0, 1, 3, 4]], up[[0, 3]], side[[0, 1, 3, 4]], np.array([.86, 1.04])
+        n0, n1 = len(across), len(up)
         at = edge[i][:, None, None]+(edge[i+1]-edge[i])[:, None, None]*across[None, None]
         w = np.minimum(lo[:, None, None]+(hi-lo)[:, None, None]*up[None, :, None], high(at))
         at = np.broadcast_to(at, w.shape)
@@ -89,19 +95,18 @@ class Church:
         off = .003+.013*(1.-up)[None, :, None]+sag
         # a pale bloom with darker runs from the laps and beside the rolls
         tone = (kit.paint(LEAD, rng, k, .06, .02)[i]*np.exp(rng.normal(0., .045, (len(i), 1))))[:, None, None]
-        old = np.array([.84, 1., 1.05, .99])[None, :, None, None]*np.array([.34, 1., 1.05, 1., .34])[:, None]
-        q = np.arange(3)[:, None]*5+np.arange(4)
-        q = q.ravel()
-        quad = np.concatenate([np.stack([q, q+1, q+6], 1), np.stack([q, q+6, q+5], 1)])
+        old = foot[None, :, None, None]*side[:, None]
+        q = (np.arange(n1-1)[:, None]*n0+np.arange(n0-1)).ravel()
+        quad = np.concatenate([np.stack([q, q+1, q+n0+1], 1), np.stack([q, q+n0+1, q+n0], 1)])
         tone = np.broadcast_to(tone*old*np.exp(rng.normal(0., .05, w.shape))[..., None], (*w.shape, 3))
         self.mesh.add(on(at, w, off), np.broadcast_to(n, (*w.shape, 3)), np.stack([at, w], -1), tone, 'plain',
-                      quad[None]+np.arange(len(i))[:, None, None]*20, .52)
+                      quad[None]+np.arange(len(i))[:, None, None]*n0*n1, .52)
         e = edge[1:-1] if hips else edge
         top = high(e)
         e, top = e[top > .15], top[top > .15]
         zero = np.zeros(len(e))
         kit.rods(self.mesh, on(e, zero, zero+.016), on(e, top, zero+.016), .037,
-                 kit.paint(LEAD*1.25, rng, len(e), .08, .02), 'plain', 8, .5)
+                 kit.paint(LEAD*1.25, rng, len(e), .08, .02), 'plain', 8 if self.near else 5, .5)
         if hips:
             for a, b in ((c[0], c[2]), (c[1], c[2])):
                 kit.rods(self.mesh, [a+n*.01], [b+n*.01], .055, LEAD*1.05, 'plain', 8, .5)
@@ -267,205 +272,3 @@ def pinnacle(c, x, y, low, high, size=.9):
         c.wall(p[i], p[(i+1) % 4], foot, low=low)
         a, b = p[i], p[(i+1) % 4]
         kit.flat(m, [[*a, foot], [*b, foot], [x, y, high]], LIME, 'limestone')
-
-
-def minster(rng):
-    """The Minster in September 1368. x runs east from the crossing.
-
-    The nave stands without its western towers, the thirteenth century
-    transepts and lantern as they were built, archbishop Roger's low choir is
-    still in use, and round the new east end the scaffolds are up."""
-    c = Church(rng, (.42, .62), (.8, 1.7), LIME*1.12, .42, 4.)
-    big = dict(ring=.45, reveal=.8)
-    west, east = -81., 77.
-    # nave
-    n0, n1 = west, -8.5
-    long = n1-n0
-    for s in (-1., 1.):
-        y = s*17.3
-        ends = ((n0, y), (n1, y)) if s < 0. else ((n1, y), (n0, y))
-        c.wall(*ends, 15.4, windows(long, 8, 3.4, 2., 9.2, 3, 2., 0., **big))
-        y = s*7.8
-        ends = ((n0, y), (n1, y)) if s < 0. else ((n1, y), (n0, y))
-        c.wall(*ends, 30.5, windows(long, 8, 19.6, 2.8, 25., 5, 2., 0., **big), low=14.)
-        for i in range(9):
-            x = n0+long*i/8
-            c.buttress(x, s*17.3, (0, s), 14., 1.5, 2.3)
-            pinnacle(c, x, s*18.6, 14., 24., 1.3)
-            pinnacle(c, x, s*8.1, 30., 33.5, .8)
-        a, b = (n0, s*17.3), (n1, s*17.3)
-        stone.battlement(c.mesh, *((a, b) if s < 0. else (b, a)), rng, Y*s, 15.4, breast=.9, merlon=.8,
-                         wide=1.6, gap=.8, thick=.5)
-        q = np.array([[n0, s*16.9, 15.5], [n1, s*16.9, 15.5], [n1, s*7.8, 18.6], [n0, s*7.8, 18.6]])
-        c.leaded(q if s < 0. else q[[1, 0, 3, 2]], .68)
-        q = np.array([[n0, s*7.8, 30.6], [n1, s*7.8, 30.6], [n1, 0., 39.], [n0, 0., 39.]])
-        c.leaded(q if s < 0. else q[[1, 0, 3, 2]], .68)
-    c.wall((n0, 17.3), (n0, -17.3), 39., [Opening(17.3, 9., 4.4, 18., 1.9, .8, 1.2, 'glass', 8),
-                                          Opening(17.3, 0., 1.9, 4.4, 1.8, .6, 1.2, 'door'),
-                                          Opening(5., 3.4, 1.9, 9.2, 2., .45, .8, 'glass', 3),
-                                          Opening(29.6, 3.4, 1.9, 9.2, 2., .45, .8, 'glass', 3)],
-           top=lambda s: np.where(abs(s-17.3) < 7.9, 39.-abs(s-17.3)*1.06, 18.8-(abs(s-17.3)-7.8)*.341))
-    # transepts
-    for s in (-1., 1.):
-        y0, y1 = 8.5, 35.
-        for x, e in ((15.6, 1.), (-15.6, -1.)):
-            a, b = (x, s*y0), (x, s*y1)
-            forward = (s*e) > 0.
-            c.wall(*((a, b) if forward else (b, a)), 13.5,
-                   windows(y1-y0, 6, 3.6, .75, 8.6, 1, 2., .6, **big))
-            a, b = (e*7.8, s*y0), (e*7.8, s*y1)
-            c.wall(*((a, b) if forward else (b, a)), 27.5,
-                   windows(y1-y0, 9, 18.6, .7, 22.6, 1, 2., .6, **big), low=13.)
-            q = np.array([[x, s*y0, 13.6], [x, s*y1, 13.6], [e*7.8, s*y1, 17.6], [e*7.8, s*y0, 17.6]])
-            c.leaded(q if forward else q[[1, 0, 3, 2]], .68)
-            q = np.array([[e*7.9, s*y0, 27.6], [e*7.9, s*y1, 27.6], [0., s*y1, 37.], [0., s*y0, 37.]])
-            c.leaded(q if forward else q[[1, 0, 3, 2]], .68)
-            for y in np.linspace(y0+1.5, y1-.6, 5):
-                c.buttress(x, s*y, (e, 0), 12.5, 1.2, 1.2)
-            pinnacle(c, e*8., s*(y1-.4), 27., 36., 2.2)
-            pinnacle(c, e*15., s*(y1-.4), 13., 20., 1.8)
-        ends = ((-15.6, -y1), (15.6, -y1)) if s < 0. else ((15.6, y1), (-15.6, y1))
-        if s > 0.:
-            holes = [Opening(15.6+q*3.05, 4.6, .82, 19.2, 1.6, .4, .8, 'glass', 1) for q in range(-2, 3)]
-            holes += [Opening(15.6+q*1.9, 24.8, .6, 26.2+2.4*(2-abs(q)), 1.6, .3, .6, 'glass', 1)
-                      for q in range(-2, 3)]
-        else:
-            holes = [Opening(15.6, 0., 1.7, 4., 1.6, .6, 1., 'door')]
-            holes += [Opening(15.6+q*3.9, 9.4, 1., 16., 1.7, .45, .8, 'glass', 2) for q in (-1, 0, 1)]
-            holes += [Opening(15.6, 23.4, 3.2, 26.6, 1., .8, .8, 'glass', 6)]
-        # Beside the gable it goes up with the roofs of the aisles.
-        c.wall(*ends, 37., holes, top=lambda s: np.where(abs(s-15.6) < 8., 37.-abs(s-15.6)*1.2, 17.8-(abs(s-15.6)-7.8)*.526))
-    # the lantern of the thirteenth century
-    t = 8.9
-    for a, b in (((-t, -t), (t, -t)), ((t, -t), (t, t)), ((t, t), (-t, t)), ((-t, t), (-t, -t))):
-        c.wall(a, b, 47., [Opening(t+q*4.8, 38.6, 1.25, 43., 1.8, .45, .8, 'dark') for q in (-1, 0, 1)],
-               low=26.)
-        q = np.array([[*a, 47.], [*b, 47.], [0., 0., 58.]])
-        c.leaded(q*[1.02, 1.02, 1.], .66, True)
-    for x in (-t, t):
-        for y in (-t, t):
-            pinnacle(c, x, y, 26., 52., 2.4)
-    # the choir of archbishop Roger
-    c0, c1 = 8.5, 45.
-    for s in (-1., 1.):
-        ends = ((c0, s*13.), (c1, s*13.))
-        c.wall(*(ends if s < 0. else ends[::-1]), 9.4, windows(c1-c0, 7, 3., .8, 6., 1, 1., 1., **big))
-        ends = ((c0, s*6.6), (c1, s*6.6))
-        c.wall(*(ends if s < 0. else ends[::-1]), 19.5,
-               windows(c1-c0, 7, 13., .8, 16., 1, 1., 1., **big), low=9.)
-        q = np.array([[c0, s*13.3, 9.4], [c1, s*13.3, 9.4], [c1, s*6.6, 12.4], [c0, s*6.6, 12.4]])
-        c.leaded(q if s < 0. else q[[1, 0, 3, 2]], .68)
-        q = np.array([[c0, s*6.9, 19.5], [c1, s*6.9, 19.5], [c1, 0., 27.], [c0, 0., 27.]])
-        c.leaded(q if s < 0. else q[[1, 0, 3, 2]], .68)
-    c.wall((c1, -6.6), (c1, 6.6), 27., [Opening(6.6+q*3.6, 12.5, .9, 16.5, 1., 1., 1., 'glass', 1)
-                                        for q in (-1, 0, 1)], low=0.,
-           top=lambda s: 27.-abs(s-6.6)*1.13)
-    for a, b, low, high in (((c1, -13.), (c1, -6.6), 9.4, 12.4), ((c1, 6.6), (c1, 13.), 12.4, 9.4)):
-        c.wall(a, b, 12.4, top=lambda s, low=low, high=high: low+(high-low)*s/6.4)
-    # the new east end, half way up
-    w = 17.2
-    head = 14.5
-    great = Opening(w, 4.2, 4.7, 21., None, .9, 1.4, head=False)
-    c.wall((east, -w), (east, w), 21., [great, Opening(w-11.3, 3.4, 1.9, 9., 2., .5, .8),
-                                        Opening(w+11.3, 3.4, 1.9, 9., 2., .5, .8)],
-           top=lambda s: np.where(abs(s-w) < 8.6, 21.-(abs(s-w) > 6.6)*2.5, head-1.))
-    for q in range(-4, 5):
-        kit.beams(c.mesh, [[east-.7, q*1.04, 4.2]], [[east-.7, q*1.04, 17.5+(q % 3)*1.1]], .3, .5, LIME*1.1,
-                  rng, up=X, cuts=1, wander=0., edge=.08, kind='limestone')
-    for s in (-1., 1.):
-        x0, x1 = 44., east
-        ends = ((x0, s*w), (x1, s*w))
-        o = windows(x1-x0, 4, 3.4, 2.1, 9.2, 3, 2., .8, **big)
-        for q in o:
-            q.kind = None
-        c.wall(*(ends if s < 0. else ends[::-1]), head, o,
-               top=(lambda s: 11.+3.5*np.clip(s/14., 0., 1.)) if s < 0. else
-               (lambda s: 11.+3.5*np.clip((33.-s)/14., 0., 1.)))
-        ends = ((x0+12., s*7.8), (x1, s*7.8))
-        c.wall(*(ends if s < 0. else ends[::-1]), 19., (), low=0.,
-               top=(lambda s: 12.+7.*np.clip(s/20., 0., 1.)) if s < 0. else
-               (lambda s: 12.+7.*np.clip((21.-s)/20., 0., 1.)))
-        for i in range(5):
-            c.buttress(x0+(x1-x0)*i/4, s*w, (0, s), 9.+.9*i, 1.6, 2.4)
-        c.buttress(east, s*w*.98, (1, 0), 13., 1.8, 2.4)
-        c.buttress(east, s*7.6, (1, 0), 17., 1.6, 2.2)
-    kit.flat(c.mesh, [[44., -w, .3], [east, -w, .3], [east, w, .3], [44., w, .3]], [.3, .27, .21], 'loam', scale=FINER)
-    scaffold(c, rng, east, w)
-    # chapter house and its passage
-    m = np.array([17., 52.])
-    a = np.pi/8+np.arange(9)*np.pi/4
-    p = m+10.6*np.stack([np.cos(a), np.sin(a)], 1)
-    side = np.linalg.norm(p[1]-p[0])
-    for i in range(8):
-        c.wall(p[i], p[i+1], 21., [Opening(.5*side, 5.4, 2.7, 12.6, 1.9, .5, .9, 'glass', 5)])
-        c.leaded([[*p[i], 21.], [*p[i+1], 21.], [*m, 42.]], .66, True)
-        out = p[i]-m
-        c.buttress(*p[i], out/np.linalg.norm(out), 19., 1.4, 2.6)
-        pinnacle(c, *(p[i]+out/np.linalg.norm(out)*1.4), 19., 26., 1.2)
-    return c
-
-
-def scaffold(c, rng, east, w):
-    """Alder poles lashed together, with hurdles to walk on."""
-    m = c.mesh
-    pole = np.array([.135, .104, .073])
-
-    def bank(a, b, out, top, lifts=1.9):
-        a, b = np.asarray(a, float), np.asarray(b, float)
-        out = np.append(np.asarray(out, float), 0.)
-        long = np.linalg.norm(b-a)
-        d = np.append((b-a)/long, 0.)
-        n = int(long/2.3)+1
-        s = np.linspace(0., long, n)
-        foot = np.append(a, 0.)+s[:, None]*d+out*1.7
-        high = np.array([top(q/long) for q in s])+rng.uniform(.4, 1.6, n)
-        kit.rods(m, foot-UP*.5, foot+UP*high[:, None]+rng.normal(0., .06, (n, 3)), .088, pole, 'bark', 7,
-                 tip=.6, rng=rng)
-        z = lifts
-        while z < high.max():
-            on = np.where(high > z+.2)[0]
-            if len(on) > 1:
-                lo, hi = foot[on[0]]+UP*z-d*.5, foot[on[-1]]+UP*z+d*.5
-                kit.rods(m, [lo+out*.09], [hi+out*.09], .070, pole, 'bark', 7, rng=rng)
-                kit.rods(m, [lo+out*.09+UP*.95], [hi+out*.09+UP*.95], .055, pole, 'bark', 7, rng=rng)
-                q = foot[on]+UP*(z+.06)
-                kit.rods(m, q+out*.35, q-out*1.7, .058, pole, 'bark', 7, rng=rng)
-                turn = kit.unit(d+UP*rng.uniform(.5, 1.1, (len(on), 1)))
-                kit.rods(m, q+out*.03-turn*.10-UP*.05, q+out*.03+turn*.10-UP*.05, .115, HEMP, 'cord', 8, rng=rng)
-                count = max(1, int(np.linalg.norm(hi-lo)/2.4))
-                t = (np.arange(count)+.5)/count
-                p = lo+(hi-lo)*t[:, None]-out*.85+UP*.13
-                kit.boxes(m, p, [.5*np.linalg.norm(hi-lo)/count-.03, .62, .02],
-                          kit.paint([.28, .22, .14], rng, count, .12, .02), rng,
-                          np.stack([d, np.cross(UP, d), UP], 1), .006, 'osier', .9)
-            z += lifts
-        i = np.arange(0, n-1, 3)
-        kit.rods(m, foot[i]+out*.12+UP*.2, foot[i+1]+out*.12+UP*np.minimum(high[i+1], 7.5)[:, None], .045,
-                 pole, 'bark', 7, rng=rng)
-
-    bank((east+2.6, -w), (east+2.6, w), (1., 0.), lambda t: 22. if .22 < t < .78 else 14.5)
-    for s in (-1., 1.):
-        bank((44., s*(w+2.6)), (east, s*(w+2.6)), (0., s), lambda t: 11.5+4.*t)
-        bank((56., s*7.6), (east, s*7.6), (0., s), lambda t: 13.+7.*t)
-    # the great wheel that lifts the stone stands on the finished bays
-    o = np.array([east-9., 0., 19.5])
-    for x in (-1.2, 1.2):
-        for y in (-1., 1.):
-            kit.beams(m, [o+[x*1.6, y*3., 0.]], [o+[x, 0., 5.6]], .26, .26, OAK, rng, cuts=1)
-    for x in (-3., 3.):
-        kit.beams(m, [o+[x, -7., -.1]], [o+[x, 7., -.1]], .34, .34, OAK, rng, cuts=1)
-    ring = np.linspace(0., 2*np.pi, 33)
-    r = 2.3
-    for x in (-.65, .65):
-        p = o+np.stack([np.full(33, x), r*np.cos(ring), 3.+r*np.sin(ring)], 1)
-        kit.beams(m, p[:-1], p[1:], .12, .16, OAK, rng, up=X, cuts=1, wander=0., caps=False)
-        kit.beams(m, p[:16:4], p[16:32:4], .1, .1, OAK, rng, up=X, cuts=1)
-    p = o+np.stack([np.zeros(33), r*np.cos(ring), 3.+r*np.sin(ring)], 1)
-    kit.boxes(m, p[:32], [.62, .2, .02], OAK, rng,
-              np.stack([np.tile(X, (32, 1)), np.stack([0*ring[:32], -np.sin(ring[:32]),
-                                                       np.cos(ring[:32])], 1),
-                        np.stack([0*ring[:32], np.cos(ring[:32]), np.sin(ring[:32])], 1)], 2), .005,
-              'timber')
-    kit.beams(m, [o+[-1., 0., 4.4]], [o+[11.5, 0., 9.5]], .32, .36, OAK, rng, cuts=3)
-    kit.rods(m, [o+[11.4, 0., 9.4]], [o+[11.4, 0., -9.]], .03, [.3, .24, .15], 'cord', 7)
-    kit.boxes(m, [o+[11.4, 0., -9.4]], [.5, .35, .3], LIME*1.15, rng, bevel=.02)

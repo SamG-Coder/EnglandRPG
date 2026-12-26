@@ -88,12 +88,43 @@ The city that the game shows, and what stood there. The quarter from the road ou
 - **R** Its roofs are of cast lead in sheets, with rolls about 65 cm apart. That is how great churches were roofed. We have not looked for the York accounts of it.
 - **E** The close had a wall 12 ft high by a licence of 1285 (8).
 - **R** The wall crosses the mouth of College Street, with a gate that is shut. **Hold** the place and form of this gate.
+- **R** The colour of its stone. It is limestone from the land south-west of York, cream when it is new. The nave had stood for up to eighty years and the choir for two hundred, in the smoke of a city, so streaks, a dark crust under the ledges and green on the north side are what such stone shows. How dark it was in 1368 nobody has recorded.
+
+### Inside it
+
+He enters by the south door. Nave, aisles, crossing and both transepts are open. The choir behind the screen is shut, as it was to most people.
+
+- **E** The nave has eight bays and is about 80 m long and 30 m wide. Its vault is of timber painted like stone and was finished about 1360. The aisles have vaults of stone (42, 43).
+- **E** Dark Purbeck marble stands in the shafts of the transepts. The five lancets of the north transept are 16.3 m high and have grey glass with patterns from about 1250 to 1260 (42, 44).
+- **E** The west window was glazed in 1338 and 1339. Its bars meet in the shape of a heart (42).
+- **E** St William had a tomb with a shrine of about 1330 in the last bay of the nave towards the east. The coffin of stone lay sunk in the floor, and hands have worn it. Another shrine stood behind the high altar (45).
+- **E** Archbishop Walter de Gray had founded a chantry in the south transept by 1241 and lies there under a canopy on slender shafts (42, 8).
+- **R** What the panes show: saints under canopies, leaves on clear glass, round pictures in the older windows. The kinds are of the time, the pictures are our own.
+- **R** The screen of stone with painted figures before the choir, the cross with Mary and John over it, the font with a cover, side altars with cloths and painted panels, candles, hoops of light, a few forms, and crutches and wax left at the shrine by those who were healed. Great churches had such things. We have found no list of what stood here in 1368.
+- **C** The arms on the shields belong to nobody. The nave has carved shields of real families, which we did not copy. Where the altars stand, the slabs of the dead, and the wear of the floor are ours as well.
+- **E** Later than 1368 and left out: the western towers, the present central tower, the great east window, the screen with the kings, the organ, the floor of patterned marble and the glass in the rose of the south transept.
+
+### The churchyard
+
+- **E** The deanery touched the churchyard near its south-east corner in 1302. St Michael-le-Belfrey had its own churchyard inside the close. The archbishop's palace lay north of the nave (8).
+- **E** In 1736 the close had four gates. The chief one was where Minster Gates now opens, opposite Stonegate (8).
+- **R** So the gate opposite Stonegate already stands there, with rooms over the arch. One house of the row makes way for it. From it a paved way leads to the south door. **Hold** its form in 1368.
+- **R** Houses of the canons stand on the west side, the deanery in the south-east, and the wall of the palace in the north-west.
+- **C** The graves. Mounds in loose rows with their feet to the east, a few flat slabs with crosses, crosses of wood, a cross on steps, new graves with the earth still bare. Lay people were buried round such churches, but we have found nothing on this yard in that year, nor on its trees and trodden ways.
 
 ## The fields outside
 
 - **C** Hedges of blackthorn and hazel with elms in them, behind the gardens of Monkgate and between the fields. They are the hedges of the village. We have no plan of the fields here in 1368.
 - **R** Open fields in furlongs with narrow strips, as in the villages round about, and meadows by the rivers. In the middle of September most of them carry stubble, on some the last sheaves still dry, others lie fallow or are ploughed. **C** where each of them lies, and that weeds stay green in the furrows between the strips.
 - **C** The roads into the country beyond the last houses, the track round the city outside of its ditch, and the lower and upper course of the two rivers beyond the present survey.
+
+## What grows where nobody treads
+
+- **E** Seeds from digs in the city name some of the plants. At 118 to 26 Walmgate they were mostly weeds of waste and ploughed land, with very many stinging nettles (46). At 36 Aldwark there were henbane, nightshade, goosefoots, oraches, nettles and stinking mayweed among others (47). In a pit of the middle of the 13th century at the Bedern most were weeds, and fat hen was the only one in more than traces (48). We know these three reports only from the summaries that a search gave, not in full.
+- **E** Bramble is common in the deposits of the city and points to neglected corners, elder and sloe are common too (49).
+- **R** Nettles, fat hen, mayweed and henbane therefore grow in our yards, along walls and by the dung. Nettles stand thickest where the ground is rich, by dung, privies and the feet of walls.
+- **C** Curled dock, creeping thistle, mugwort, burdock, mallow, greater plantain and white clover. They are old plants of trodden and rich ground in England, but we have found no report from York that names them for these years.
+- **C** How much grows, and where. No source that we have read says how a churchyard, a back plot or the edge of a street looked in 1368. The grass is short where feet and beasts come, and long by walls, fences and graves. Beside roads and paths it stands as thick as beside the cartway of our Wharram.
 
 ## The market
 
@@ -182,3 +213,11 @@ The city that the game shows, and what stood there. The quarter from the road ou
 39. *Victoria County History, City of York*, 1961, pp. 84 to 91, crafts and where they lived. <https://www.british-history.ac.uk/vch/yorks/city-of-york/pp84-91>
 40. The same, pp. 506 to 510, mills and fishponds. <https://www.british-history.ac.uk/vch/yorks/city-of-york/pp506-510>
 41. The same, pp. 510 to 520, city walls, bars, posterns and bridges. <https://www.british-history.ac.uk/vch/yorks/city-of-york/pp510-520>
+42. *York Minster*. <https://en.wikipedia.org/wiki/York_Minster>
+43. Historic England, list entry 1257222, the cathedral church of St Peter. <https://historicengland.org.uk/listing/the-list/list-entry/1257222>
+44. *Five Sisters window*. <https://en.wikipedia.org/wiki/Five_Sisters_window>
+45. *William of York*. <https://en.wikipedia.org/wiki/William_of_York>
+46. Historic England, research report 3871, *Plant Remains from 118-26 Walmgate, York*. Read only as an extract of a search. <https://historicengland.org.uk/research/results/reports/3871/PLANTREMAINSFROM118-26WALMGATEYORK>
+47. Historic England, research report 3869, *Plant Remains from 36 Aldwark, York*. Read only as an extract of a search. <https://historicengland.org.uk/research/results/reports/3869/PLANTREMAINSFROM36ALDWARK(POLICEGARAGE)YORK>
+48. Historic England, research report 4352, remains of plants and small beasts from Area IV of the Bedern, York. Read only as an extract of a search. <https://historicengland.org.uk/research/results/reports/4352/MEDIEVALANDPOST-MEDIEVALPLANTINVERTEBRATEREMAINSFROMAREAIVTHEBEDERN(NORTH-EAST)YORK>
+49. P. Tomlinson and A. R. Hall, on plant remains, *Internet Archaeology* 1, 1996. <https://www.intarch.ac.uk/journal/issue1/tomlinson/part2.html>

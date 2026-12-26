@@ -2,7 +2,7 @@
 
 A Mesh collects corners as rows of fourteen numbers: place, normal, colour,
 roughness, two metres on the surface, the kind of material and how much grass
-grows on the earth. Every maker takes arrays of pieces, so that a street of
+grows on the earth, or how much light a pane or a blade lets through. Every maker takes arrays of pieces, so that a street of
 houses is a matter of seconds.
 """
 import numpy as np
@@ -10,7 +10,7 @@ import numpy as np
 KINDS = ['plain', 'plaster', 'timber', 'ashlar', 'limewash', 'flagstone', 'chalk', 'lime_mortar',
          'clay', 'earth', 'slate', 'endgrain', 'iron', 'straw', 'osier', 'linen', 'hide', 'bark',
          'cord', 'limestone', 'ground', 'render', 'glaze',
-         'dough', 'fruit', 'wool', 'flax', 'meal', 'latten', 'stubble']
+         'dough', 'fruit', 'wool', 'flax', 'meal', 'latten', 'stubble', 'pane']
 STONES = [KINDS.index(k) for k in ('ashlar', 'limestone', 'lime_mortar', 'flagstone')]
 KIND = {name: i for i, name in enumerate(KINDS)}
 UP = np.array([0., 0., 1.])
@@ -19,6 +19,25 @@ OAK = np.array([.205, .158, .112])
 # themselves, see looks.glsl. METRES says how far a map goes, by its name.
 LOOKS, CELL = 1000., 1.37
 METRES = {}
+
+
+def once(v, f):
+    """The same corners and faces with every corner written a single time."""
+    if not len(v):
+        return v, f
+    words = np.ascontiguousarray(v, '<f4').view('<u4').reshape(len(v), -1).astype('u8')
+    odd = np.random.default_rng(1).integers(1, 2**63, words.shape[1], dtype='u8') | np.uint64(1)
+    mark = (words*odd).sum(1, dtype='u8')
+    mark ^= mark >> np.uint64(29)
+    _, first, there = np.unique(mark, return_index=True, return_inverse=True)
+    if len(first) == len(v):
+        return v, f
+    if (words[first[there]] != words).any():
+        raise ValueError('two corners with one mark')
+    order = np.argsort(first)                    # they stay in the order they came in
+    place = np.empty(len(first), '<u4')
+    place[order] = np.arange(len(first), dtype='<u4')
+    return v[first[order]], place[there.reshape(-1)][f]
 
 
 def cells(kind, i, j):

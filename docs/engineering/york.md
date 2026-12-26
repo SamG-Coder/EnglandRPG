@@ -21,7 +21,12 @@ The first line needs numpy, scipy, a prepared village and about five minutes. It
 | `shops.py`, `stock.py` | the room behind each open shop and its trade; the goods, the tools and the work in hand |
 | `roof.py`, `front.py` | the look, the strips and the ridge of a roof; the order of doors, shops and windows of a front |
 | `stone.py` | walls of blocks, arches, tracery, battlements |
-| `gate.py`, `church.py` | the bar with its barbican, the churches, the Minster |
+| `gate.py`, `church.py` | the bar with its barbican, the churches |
+| `fabric.py` | the Minster from outside, and what weather and smoke have done to it |
+| `minster.py`, `gothic.py` | the Minster from inside: piers, arches, vaults, windows, floor; mouldings drawn along a path |
+| `glazing.py` | stained glass: painted panes that light passes, held in lead |
+| `minster_goods.py` | what stands in the church, and what of it shuts the ground |
+| `close.py` | the churchyard: its wall and gate, ways, graves, trees and houses |
 | `inn.py` | an inn that he can enter: its walls, floor and hearth, and what the game has to know of it |
 | `rooms.py` | what stands in it, where each thing stands and the traces of those who use it |
 | `furniture.py`, `wares.py` | the library: furniture, and the small things on it, over it and on the pegs |
@@ -53,7 +58,7 @@ The origin is the middle of Monk Bar, x is east and y is north. Metres are true,
 
 - **Copies.** Some 60 fronts of the first quarter and new ones are used again along the other streets, never twice within 42 m, each with a look of its own for its roof. So 2,500 houses cost few corners more.
 - **Heights.** The grid of 25 cm has 31.6 million points. `york.heights` holds them as whole millimetres in two bytes, and the scene names only its shape ([site.rs](../../src/site.rs)). `decks` are floors that have a height and no way in, such as the rooms of the shops on the bridges.
-- **Ground.** Sheets of 12 cm to 16 m lie inside each other, finest in the streets and on the edge of the staiths. A hem hangs from each edge, and two sheets lie over each other for more than a cell of the coarser one, because the rim of each dips under the other. Otherwise the finer one seems to float.
+- **Ground.** Sheets of 12 cm to 16 m lie inside each other, finest in the streets and on the edge of the staiths. A hem hangs from each edge, and two sheets lie over each other for more than a cell of the coarser one, because the rim of each dips under the other. Otherwise the finer one seems to float. Outside of the map the coarse sheet lies only 14 cm deep (`Earth.OUTER`), and the finer one along the roads goes down to it at its rim (`Earth.sunk`). It was 45 cm once, and one saw a row of dark steps from Walmgate Bar.
 - **Banks.** `Earth.grown` lets grass come and go on them without an edge, and `York.sward` sets some 26,000 tufts there. Where the wall of a staith ends, earth slopes down round it into the water. The slips are dug into the bank and filled up where they run beside the water (`swims.cut`).
 - **Rivers.** He can swim in the Ouse from 360 m above Ouse Bridge to 330 m below it, though not under it, and in the Foss from its bridge to the dam. `waters` and `deep` in the scene are the same as on [the road](people/horse.md#the-road-to-york). A long river is cut into charts of 84 m that overlap by 14 m, more than a chart looks round, so none of the cuts counts as a shore.
 - **People.** The quarters have ids that begin with their name, such as `ousegate-stall-fish-1`. `local` in [rounds.rs](../../src/parish/rounds.rs) takes the name off, so whatever holds for a stall, a shop or a cell holds there too. [Bodies for more people than there are bodies](../production/more-people.md#one-body-for-several) says who is seen.
@@ -83,7 +88,7 @@ The colour of the fields comes from [`country.py`](../../tools/way/country.py), 
 
 The hearth is the village's own, corner for corner, and stands here as a copy (`City.lend`).
 
-### What stands in it
+### What stands in the inn
 
 [What stood in the rooms](../history/rooms.md) has the lists of goods behind it. `rooms.inn` puts pieces from the library into the house, in its own axes. Each maker takes random numbers for its length, wear, tint and stains, so no two of a kind are alike. A `Room` notes on the way what the game asks:
 
@@ -94,6 +99,17 @@ The hearth is the village's own, corner for corner, and stands here as a copy (`
 `build.py` stops with a list when a seat or a spot for people cannot be reached from the bar. The game counts ways on squares of 25 cm, so a passage needs about 60 cm to be one.
 
 The floor is a mesh of its own that is trodden down along `Inn.ways` and rises by the walls. Rushes, chaff and ash lie by the same ways. `rooms.use` darkens walls and posts where backs, hands and feet have been.
+
+### The Minster
+
+The church has two skins. `fabric.py` makes the outer one as a single part. `minster.Inside` sets up the inner one from about 120 kinds of pieces with copies, bay by bay, for eight bays of a nave differ in nothing but their glass. A bay is one wall with its arch, passage and window, and turned round it serves the other side.
+
+- **Panes** have a kind of their own, `pane`. They have no map, and the last number of their corner is the share of light that they let through. The path tracer needs no more to make them glow inside and look dark from the yard.
+- **Four boxes** of `site.interiors` make the room, since the church is a cross. All four carry the same list of openings, and then they are one room to the game.
+- **The lens** keeps out of things that stand once and passes through copies. The inner walls and piers are copies. So `minster.core` puts plain blocks inside them, which nobody sees.
+- **The south door** stands open. Between its leaves lies a sill of slabs, 7 cm above the floor, so that no turf comes through it, and `sill` gives feet its height. Under the floor itself the ground lies 14 cm lower (`close.hollow`), for its sheets reach into the walls.
+- **Fifteen people** go there (`crowd.cathedral`): one vicar choral at an altar, for the game has only two bodies in such a robe and no double should meet its like, and others who pray, talk, dig a grave or beg at the gate. They are written after everybody else.
+- **Shared corners** are written once (`kit.once`). That saved 313,000 corners in the whole city, about a quarter of what the church takes.
 
 ## What is shared
 
@@ -131,6 +147,18 @@ The earth of the streets and fields is the village's own ground with its grass, 
 The stones of a wall are cut one by one with worn edges. Every string course, corbel and coping registers itself as a ledge, and `weather.age` draws the streaks below it, the mud at the foot and the green above that in the place where the stone stands. A different age is one number.
 
 Timber is squared by `kit.beams` with `hewn` and `checks`: the edges wander, the faces are cut in facets and drying cracks run along them. `kit.panels` lays plaster by hand, with waves over the whole wall and cracks beside the timbers. `weather.soil` does for wood and plaster what `age` does for stone. `street.drift` is a length of earth, grit and straw, eight of them, and lies along every wall that stands in a street. What stands on trestles gets a `skirt` of earth round its foot.
+
+### Grass and weeds
+
+`weeds.py` makes the plants: nettles, docks, thistles, fat hen, mugwort, mayweed, plantain, henbane, burdock, mallow, clover, and mats of short, rough and dry grass. Leaves are of the kind `blades`: they need no map, and the last number of their corner is the share of light that passes. `growth.py` sets them out as the last step of the city, for it asks for every wall, stone and tree that stands there already.
+
+- **Beside trodden ground** the numbers are those of the village. [verge.py](../../tools/way/verge.py) holds them, counted round its cartway: about three tufts on a square metre at the edge, 1.7 at four metres and less than one beyond eight. The road to York uses the same table. Numbers alone were not enough: the ground under the tufts was paler than in the village, and the same grass looked thin on it. So the tones of the turf are the village's now as well.
+- **Where he can walk** no meadow falls below a fixed amount, however far it is from a path.
+- **Rich ground** gets darker grass, nettles and docks, dry ground gets straw. One pair of functions, `rank` and `faded`, says so for the turf, the mats and the weeds, so that they agree.
+- **Where the map ends or another one lies on top** the city's own ground does not say what one sees. On the strip of the road to the village `Growth.cover` asks the lane, else docks would stand in its ruts. And `Growth.beyond` goes on with the verge outside of Walmgate Bar, which stands thirty metres from the edge of the map.
+- **`bare.py`** looks for what is left. It draws a map of the distance from every spot of open ground to the nearest thing that stands on it, red where there is nothing for more than five metres, and lists the largest empty places by name of the ground.
+
+Copies cost little. Memory for corners is what runs out, so all plants together take fewer than 100,000 corners. The program allows 1,048,576 copies in one place (`INSTANCE_LIMIT` in [site.rs](../../src/site.rs)).
 
 ## The shops
 
@@ -184,7 +212,11 @@ Nothing does within the walls. The roads that lead out of the other bars end at 
 
 The whole floor is a grid of 0.125 m cells. Free are the polygons of the streets, less whatever stands in them. The cells that are left over are joined into boxes, which are the barriers of the site.
 
-Two names matter to the program. The ground has to be called `Ground |` and something, for only then does the camera know it as terrain and not as a thing to stay out of. And what nobody can touch, such as the Minster and the churches far off, goes in through `beside()` as a part with a single copy, which the camera leaves alone. A first version did neither, and starting it took 33 GB of main memory. We changed both at once and have not tried them one by one.
+Two names matter to the program. The ground has to be called `Ground |` and something, for only then does the camera know it as terrain and not as a thing to stay out of. And what nobody can touch, such as the churches far off, goes in through `beside()` as a part with a single copy, which the camera leaves alone. A first version did neither, and starting it took 33 GB of main memory. We changed both at once and have not tried them one by one.
+
+## Who stays where
+
+`people.py` and `wards.py` choose houses, shops and rounds evenly out of all that there are. One house more or less in some street would shift every choice behind it, and half of the city would get other homes and trades. A player's deeds are kept under these names. So `people.stay` reads the file as it was: everybody keeps his place, whoever now stands in a wall or a barrel steps aside to the nearest free spot, and what is new comes behind all others. Set `forget` on the city to choose afresh.
 
 ## Room for people
 
@@ -192,21 +224,21 @@ The largest free field of the market is 25 by 28 m, with its corners at (-222.4,
 
 ## What it costs
 
-Measured on 26 December 2026 on an RTX 5080 at 2560 x 1440 with DLSS 5 and all 110 bodies, once for 180 pictures at each place while a build ran beside it. These are rendered pictures, without Frame Generation.
+Measured on 26 December 2026 on an RTX 5080 at 2560 x 1440 with DLSS 5 and all 110 bodies, once for 180 pictures at each place. These are rendered pictures, without Frame Generation. The left column is the city of that morning, before grass and weeds were set out and before the list of copies lay on the card.
 
-| Where he stands | Card, middle | Card, 95 of 100 | Processor, middle |
-| --- | --- | --- | --- |
-| By the cross in the market | 29.0 ms | 29.7 ms | 6.3 ms |
-| In Goodramgate | 26.0 ms | 28.2 ms | 6.2 ms |
-| On Pavement | 27.9 ms | 28.5 ms | 6.0 ms |
-| In Stonegate | 20.5 ms | 21.2 ms | 6.1 ms |
-| In Fossgate | 23.8 ms | 26.2 ms | 6.0 ms |
-| In Walmgate | 27.9 ms | 28.6 ms | 6.3 ms |
-| In Micklegate, at the corn market | 26.9 ms | 28.5 ms | 6.2 ms |
-| On King's Staith | 26.0 ms | 27.1 ms | 6.0 ms |
+| Where he stands | Card before, middle | Card, middle | Card, 95 of 100 | Processor, middle |
+| --- | --- | --- | --- | --- |
+| By the cross in the market | 27.2 ms | 25.4 ms | 26.5 ms | 5.6 ms |
+| In Goodramgate | 25.1 ms | 23.4 ms | 25.1 ms | 4.8 ms |
+| On Pavement | 26.0 ms | 24.5 ms | 25.3 ms | 4.0 ms |
+| In Stonegate | 20.1 ms | 20.2 ms | 26.0 ms | 3.9 ms |
+| In Fossgate | 23.8 ms | 22.4 ms | 23.9 ms | 4.1 ms |
+| In Walmgate | 26.1 ms | 24.8 ms | 25.9 ms | 4.0 ms |
+| In Micklegate, at the corn market | 25.6 ms | 24.1 ms | 25.7 ms | 4.1 ms |
+| On King's Staith | 24.9 ms | 23.4 ms | 24.6 ms | 3.9 ms |
+| In the yard of the Minster | | 25.8 ms | 27.2 ms | 3.9 ms |
+| In the Minster | | 22.9 ms | 23.6 ms | 3.8 ms |
 
-The first quarter alone took 27.8 ms by the cross on the same evening. No single picture stood out except where the test itself jumped to the next place.
+The whole city has 28.4 million triangles and 22.9 million corners in 2,142 parts, and 907,154 copies, which come to 4.2 thousand million triangles. With all its people and DLSS 5 it takes 9.6 GiB on the card at 2560 x 1440.
 
-The whole city has 27.3 million triangles and 22.1 million corners in 1,835 parts, and 1.7 thousand million triangles with every copy counted. With all its people and DLSS 5 it takes 8.6 GiB on the card at 1600 x 900 and 9.3 GiB at 2560 x 1440.
-
-Houses behind the streets, far churches and the Minster are built coarser: sheets for the courses of tiles, plain arches, stones without a worked rim. Corners go where he can come near.
+Houses behind the streets and far churches are built coarser: sheets for the courses of tiles, plain arches, stones without a worked rim. Corners go where he can come near.

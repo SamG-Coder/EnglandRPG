@@ -10,6 +10,7 @@ import numpy as np
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'city')]
 import floor  # noqa: E402
+import verge  # noqa: E402
 import way  # noqa: E402
 from fence import HEDGE, PALE, THICKET, Room  # noqa: E402
 from path import BRIDGE, FALLEN, GAP, INTO_FIELD, MOOR, SPLASH, STREET, dice  # noqa: E402
@@ -435,10 +436,38 @@ def sward(land, stretch=(0., 1e9), widest=62.):
                         out.append((f'{name} {v+1:02}', np.stack([x[q], y[q], z[q], turn[q], low+(high-low)*size[q], dx[q],
                                                                   dy[q]], 1)))
     out += reaped(land, stretch, widest)
+    out += beside_the_way(land, stretch, widest)
     found = {}
     for name, rows in out:
         found.setdefault(name, []).append(rows)
     return {name: np.concatenate(rows) for name, rows in found.items()}
+
+
+def beside_the_way(land, stretch, widest):
+    """The grass at the edge of trodden ground, as thick as in the village, see
+    verge.py. Where sheep or shade keep it down there is less."""
+    x, y, d, s, i, j = squares(.5, 0., min(13., widest), 331, stretch, .46, land)
+    if not len(x):
+        return []
+    line = lambda a, b: abs(way.ROAD.near(a, b)[0])
+    near = lambda a, b: np.min([line(a, b)]+[abs(t.line.near(a, b)[0]) for t in land.others], 0) < 11.
+    ground = verge.Trodden((x.min()-10., y.min()-10.), (x.max()+10., y.max()+10.), near, lambda a, b: land.form(a, b)['turf'] < .5)
+    far = ground.at(x, y)
+    look = land.form(x, y)
+    _, share, _, kind = land.cover(x, y, None, look)
+    dry = look['z'] > land.water(look['run'])-60.*(abs(look['river']) > 40.)+.05
+    p = np.stack([x, y, 0.*x], 1)
+    loose = .62+.76*smooth((noise(p, 6., 332)*.6+noise(p, 1.6, 333)*.4-.30)/.36)
+    bitten = window(s, way.A[3]+4., SPLASH-20., 14.)
+    on = dice(i, j, 334) < .25*verge.much(far)*loose*np.clip(share*1.3-.10, 0., 1.)*(1.-.30*bitten)*(1.-.75*look['plough'])
+    on &= (look['turf'] > .35) & (kind != 1) & dry & (abs(s-BRIDGE) > 13.5) & (look['pond'] > 1.)
+    x, y, i, j, far, z = (v[on] for v in (x, y, i, j, far, look['z']))
+    dx, dy = land.slope(x, y, .3)
+    flat = np.hypot(dx, dy) < 1.3
+    names = verge.pick(far, dice(i, j, 335), dice(i, j, 336))
+    low, high = verge.SIZE
+    rows = np.stack([x, y, z-.004, 2.*np.pi*dice(i, j, 337), low+(high-low)*dice(i, j, 338), dx, dy], 1)
+    return [(name, rows[flat & (names == name)]) for name in sorted(set(names[flat]))]
 
 
 def reaped(land, stretch, widest):

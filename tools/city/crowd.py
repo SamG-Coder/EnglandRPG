@@ -208,6 +208,25 @@ def quarter(town, ward):
         town.add(trade, 10 if trade in ONLY_WOMEN else 0, goes(*kinds), holy, ages, outside=trade.startswith('country'))
 
 
+def cathedral(town):
+    """Whoever is in the Minster and in its yard. They come after everybody else,
+    so that all the others stay who they were."""
+    town.ward = 'minster-'
+    inside = town.of('church-altar')+town.of('church-shrine')+['minster-church-shrine', 'minster-church-rood']
+    about = town.of('church-talk')+town.of('yard-talk')+['minster-yard-door']
+    altars = town.of('church-altar')
+    say = lambda altar: lambda rng, bed, pick: [(rng.uniform(0., .3), altar), (rng.uniform(3., 3.6), 'minster-church-talk-2'), (rng.uniform(4.6, 5.2), 'minster-church-walk'),
+                                                (rng.uniform(6.4, 7.), altar), (rng.uniform(9.4, 10.4), bed)]
+    for altar in altars[:1]:             # more robes than one there are not yet, and two would meet their doubles
+        town.add('vicar choral', 0, say(altar), say(altar), ages=(28, 60))
+    for _ in range(2):
+        town.add('labourer', 0, stays('minster-yard-grave', (.4, 1.2), (9., 10.)), goes((inside, 2), (about, 1), stay=(.8, 1.8)), ages=(24, 55))
+        town.add('poor man', 0, stays('minster-yard-gate', (.6, 1.6), (9.4, 10.8)), stays('minster-yard-gate', (.3, 1.), (9.4, 10.8)), ages=(40, 66))
+    prays = goes((['minster-church-shrine', 'minster-church-rood'], 2), (about, 2), first=(.2, 2.), last=(8.6, 10.8), stay=(.6, 1.7))
+    for trade in ('widow', 'countrywoman', 'housewife', 'merchant', 'countryman', 'maidservant', 'friar', 'widow', 'mason', 'housewife'):
+        town.add(trade, 10 if trade in ONLY_WOMEN else 0, prays, prays, (45, 66) if trade == 'widow' else (22, 60))
+
+
 WEEK = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday')
 # What there is to buy of each trade: the coins in the chest in farthings, one or more choices of (kind, how many, wear), on
 # which days new ones come and what one costs, which sorts the trade takes for money and which it repairs. The other trades
@@ -300,6 +319,8 @@ def main():
     for ward in WARDS:
         if any(it.startswith(ward+'-') for it in town.ids):
             quarter(town, ward)
+    if 'minster-church-walk' in town.ids:
+        cathedral(town)
     town.rounds.sort(key=lambda it: it['who'] != town.people[0]['id'])
 
     def write(name, **what):

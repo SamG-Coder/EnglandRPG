@@ -63,6 +63,8 @@ class Streets(unittest.TestCase):
             wide = it['wide']*it['scale']
             u, v = np.meshgrid(np.linspace(.4, wide-.4, 5), np.linspace(1.4, 5., 4))
             p = it['at']+u.reshape(-1, 1)*d+v.reshape(-1, 1)*back
+            if any(earth.inside(town.passage(name), *(it['at']+.5*wide*d+2.*back)) for name in town.GATEWAYS):
+                continue                 # the gate of a close is built in its stead
             # The map has cells of half a metre, so the corner of a house may touch one.
             self.assertLess(self.open[cells(p)].mean(), .16, it)
             self.assertFalse(any(shut.at(q) for q in p), it)

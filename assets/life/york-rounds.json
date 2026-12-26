@@ -57204,6 +57204,1243 @@
      "to": "bed"
     }
    ]
+  },
+  {
+   "id": "york-nicholas-sandal",
+   "basis": "C, the day of a vicar choral",
+   "legs": [
+    {
+     "from": 0.22,
+     "to": "minster-church-altar-1"
+    },
+    {
+     "from": 3.49,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 5.05,
+     "to": "minster-church-walk"
+    },
+    {
+     "from": 6.83,
+     "to": "minster-church-altar-1"
+    },
+    {
+     "from": 9.51,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-nicholas-sandal-holy",
+   "basis": "C, the day of a vicar choral",
+   "legs": [
+    {
+     "from": 0.18,
+     "to": "minster-church-altar-1"
+    },
+    {
+     "from": 3.35,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 5.02,
+     "to": "minster-church-walk"
+    },
+    {
+     "from": 6.83,
+     "to": "minster-church-altar-1"
+    },
+    {
+     "from": 9.88,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-simon-bower",
+   "basis": "C, the day of a labourer",
+   "legs": [
+    {
+     "from": 0.99,
+     "to": "minster-yard-grave"
+    },
+    {
+     "from": 9.56,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-simon-bower-holy",
+   "basis": "C, the day of a labourer",
+   "legs": [
+    {
+     "from": 1.1,
+     "to": [
+      "minster-yard-door",
+      "minster-yard-door"
+     ]
+    },
+    {
+     "from": 2.62,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 3.8,
+     "to": "minster-yard-door"
+    },
+    {
+     "from": 5.49,
+     "to": [
+      "minster-church-shrine",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 6.89,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 8.5,
+     "to": "minster-yard-door"
+    },
+    {
+     "from": 9.43,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-nicholas-lockton",
+   "basis": "C, the day of a poor man",
+   "legs": [
+    {
+     "from": 1.49,
+     "to": "minster-yard-gate"
+    },
+    {
+     "from": 10.02,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-nicholas-lockton-holy",
+   "basis": "C, the day of a poor man",
+   "legs": [
+    {
+     "from": 0.67,
+     "to": "minster-yard-gate"
+    },
+    {
+     "from": 10.41,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-adam-skelton",
+   "basis": "C, the day of a labourer",
+   "legs": [
+    {
+     "from": 0.49,
+     "to": "minster-yard-grave"
+    },
+    {
+     "from": 9.02,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-adam-skelton-holy",
+   "basis": "C, the day of a labourer",
+   "legs": [
+    {
+     "from": 0.83,
+     "to": [
+      "minster-church-altar-1",
+      "minster-church-altar-2"
+     ]
+    },
+    {
+     "from": 2.36,
+     "to": "minster-yard-talk-1"
+    },
+    {
+     "from": 3.63,
+     "to": "minster-church-altar-2"
+    },
+    {
+     "from": 4.56,
+     "to": [
+      "minster-church-altar-1",
+      "minster-yard-talk-1"
+     ]
+    },
+    {
+     "from": 5.42,
+     "to": "minster-church-altar-2"
+    },
+    {
+     "from": 7.13,
+     "to": "minster-church-altar-1"
+    },
+    {
+     "from": 8.46,
+     "to": [
+      "minster-church-altar-2",
+      "minster-church-altar-2"
+     ]
+    },
+    {
+     "from": 9.69,
+     "to": "minster-church-altar-1"
+    },
+    {
+     "from": 10.53,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-ralph-bower",
+   "basis": "C, the day of a poor man",
+   "legs": [
+    {
+     "from": 0.62,
+     "to": "minster-yard-gate"
+    },
+    {
+     "from": 9.93,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-ralph-bower-holy",
+   "basis": "C, the day of a poor man",
+   "legs": [
+    {
+     "from": 0.43,
+     "to": "minster-yard-gate"
+    },
+    {
+     "from": 10.28,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-cecily-milner",
+   "basis": "C, the day of a widow",
+   "legs": [
+    {
+     "from": 1.45,
+     "to": [
+      "minster-church-shrine",
+      "minster-church-talk-2"
+     ]
+    },
+    {
+     "from": 2.52,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 3.92,
+     "to": "minster-church-shrine"
+    },
+    {
+     "from": 5.29,
+     "to": [
+      "minster-church-talk-2",
+      "minster-church-talk-2"
+     ]
+    },
+    {
+     "from": 6.79,
+     "to": "minster-church-shrine"
+    },
+    {
+     "from": 8.34,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 9.32,
+     "to": [
+      "minster-church-rood",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 10.64,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 11.98,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-cecily-milner-holy",
+   "basis": "C, the day of a widow",
+   "legs": [
+    {
+     "from": 0.73,
+     "to": [
+      "minster-church-rood",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 1.86,
+     "to": "minster-church-shrine"
+    },
+    {
+     "from": 2.78,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 4.3,
+     "to": [
+      "minster-church-rood",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 5.09,
+     "to": "minster-church-shrine"
+    },
+    {
+     "from": 5.78,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 7.24,
+     "to": [
+      "minster-church-shrine",
+      "minster-church-shrine"
+     ]
+    },
+    {
+     "from": 8.77,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 10.03,
+     "to": "minster-church-shrine"
+    },
+    {
+     "from": 11.43,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-katherine-kellet",
+   "basis": "C, the day of a countrywoman",
+   "legs": [
+    {
+     "from": 0.4,
+     "to": [
+      "minster-church-talk-1",
+      "minster-church-talk-1"
+     ]
+    },
+    {
+     "from": 1.12,
+     "to": "minster-church-shrine"
+    },
+    {
+     "from": 2.24,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 3.88,
+     "to": [
+      "minster-church-shrine",
+      "minster-church-talk-1"
+     ]
+    },
+    {
+     "from": 5.22,
+     "to": "minster-church-talk-1"
+    },
+    {
+     "from": 6.54,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 7.88,
+     "to": [
+      "minster-church-shrine",
+      "minster-church-talk-1"
+     ]
+    },
+    {
+     "from": 9.41,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 10.09,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-katherine-kellet-holy",
+   "basis": "C, the day of a countrywoman",
+   "legs": [
+    {
+     "from": 1.9,
+     "to": [
+      "minster-church-rood",
+      "minster-church-shrine"
+     ]
+    },
+    {
+     "from": 3.21,
+     "to": "minster-church-shrine"
+    },
+    {
+     "from": 4.6,
+     "to": "minster-church-talk-1"
+    },
+    {
+     "from": 6.29,
+     "to": [
+      "minster-church-rood",
+      "minster-yard-talk-2"
+     ]
+    },
+    {
+     "from": 7.07,
+     "to": "minster-church-talk-1"
+    },
+    {
+     "from": 8.18,
+     "to": "minster-church-shrine"
+    },
+    {
+     "from": 9.41,
+     "to": [
+      "minster-church-talk-1",
+      "minster-yard-talk-2"
+     ]
+    },
+    {
+     "from": 10.48,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-christiana-catton",
+   "basis": "C, the day of a housewife",
+   "legs": [
+    {
+     "from": 1.35,
+     "to": [
+      "minster-yard-talk-1",
+      "minster-church-talk-1"
+     ]
+    },
+    {
+     "from": 2.37,
+     "to": "minster-church-talk-1"
+    },
+    {
+     "from": 3.35,
+     "to": "minster-yard-talk-1"
+    },
+    {
+     "from": 4.84,
+     "to": [
+      "minster-church-talk-1",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 6.32,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 7.23,
+     "to": "minster-yard-talk-1"
+    },
+    {
+     "from": 8.24,
+     "to": [
+      "minster-church-shrine",
+      "minster-church-talk-1"
+     ]
+    },
+    {
+     "from": 9.41,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-christiana-catton-holy",
+   "basis": "C, the day of a housewife",
+   "legs": [
+    {
+     "from": 1.9,
+     "to": [
+      "minster-church-talk-1",
+      "minster-church-talk-1"
+     ]
+    },
+    {
+     "from": 3.55,
+     "to": "minster-yard-talk-1"
+    },
+    {
+     "from": 5.15,
+     "to": "minster-church-shrine"
+    },
+    {
+     "from": 5.98,
+     "to": [
+      "minster-yard-talk-1",
+      "minster-church-talk-1"
+     ]
+    },
+    {
+     "from": 6.97,
+     "to": "minster-church-shrine"
+    },
+    {
+     "from": 7.97,
+     "to": "minster-yard-talk-1"
+    },
+    {
+     "from": 8.96,
+     "to": [
+      "minster-church-shrine",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 9.81,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-simon-osgodby",
+   "basis": "C, the day of a merchant",
+   "legs": [
+    {
+     "from": 1.8,
+     "to": [
+      "minster-church-rood",
+      "minster-yard-talk-1"
+     ]
+    },
+    {
+     "from": 2.85,
+     "to": "minster-yard-talk-1"
+    },
+    {
+     "from": 4.39,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 5.46,
+     "to": [
+      "minster-yard-talk-1",
+      "minster-church-talk-2"
+     ]
+    },
+    {
+     "from": 6.53,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 8.01,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 9.51,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-simon-osgodby-holy",
+   "basis": "C, the day of a merchant",
+   "legs": [
+    {
+     "from": 1.99,
+     "to": [
+      "minster-church-talk-2",
+      "minster-church-talk-2"
+     ]
+    },
+    {
+     "from": 3.57,
+     "to": "minster-yard-talk-1"
+    },
+    {
+     "from": 4.95,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 6.65,
+     "to": [
+      "minster-church-rood",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 8.2,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 9.39,
+     "to": "minster-yard-talk-1"
+    },
+    {
+     "from": 10.3,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-richard-holtby",
+   "basis": "C, the day of a countryman",
+   "legs": [
+    {
+     "from": 1.8,
+     "to": [
+      "minster-yard-talk-2",
+      "minster-church-talk-2"
+     ]
+    },
+    {
+     "from": 3.03,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 3.91,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 4.52,
+     "to": [
+      "minster-yard-talk-2",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 6.02,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 6.66,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 7.52,
+     "to": [
+      "minster-church-rood",
+      "minster-church-talk-2"
+     ]
+    },
+    {
+     "from": 8.14,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 8.98,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-richard-holtby-holy",
+   "basis": "C, the day of a countryman",
+   "legs": [
+    {
+     "from": 0.98,
+     "to": [
+      "minster-church-talk-2",
+      "minster-church-talk-2"
+     ]
+    },
+    {
+     "from": 1.59,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 2.2,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 3.83,
+     "to": [
+      "minster-yard-talk-2",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 5.26,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 6.23,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 7.84,
+     "to": [
+      "minster-church-talk-2",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 8.89,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 10.11,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 11.8,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-joan-lofthouse",
+   "basis": "C, the day of a maidservant",
+   "legs": [
+    {
+     "from": 1.53,
+     "to": [
+      "minster-church-rood",
+      "minster-yard-talk-2"
+     ]
+    },
+    {
+     "from": 2.9,
+     "to": "minster-church-talk-1"
+    },
+    {
+     "from": 4.21,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 4.89,
+     "to": [
+      "minster-yard-talk-2",
+      "minster-church-talk-1"
+     ]
+    },
+    {
+     "from": 6.22,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 7.23,
+     "to": "minster-church-talk-1"
+    },
+    {
+     "from": 8.05,
+     "to": [
+      "minster-church-rood",
+      "minster-yard-talk-2"
+     ]
+    },
+    {
+     "from": 8.71,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 10.08,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-joan-lofthouse-holy",
+   "basis": "C, the day of a maidservant",
+   "legs": [
+    {
+     "from": 1.21,
+     "to": [
+      "minster-church-rood",
+      "minster-church-talk-1"
+     ]
+    },
+    {
+     "from": 2.12,
+     "to": "minster-church-talk-1"
+    },
+    {
+     "from": 3.57,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 4.42,
+     "to": [
+      "minster-church-talk-1",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 5.11,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 6.5,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 7.25,
+     "to": [
+      "minster-church-rood",
+      "minster-church-talk-1"
+     ]
+    },
+    {
+     "from": 8.6,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 9.25,
+     "to": "minster-church-talk-1"
+    },
+    {
+     "from": 10.49,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-stephen-thirsk",
+   "basis": "C, the day of a friar",
+   "legs": [
+    {
+     "from": 0.5,
+     "to": [
+      "minster-church-talk-2",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 1.22,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 1.85,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 3.4,
+     "to": [
+      "minster-yard-talk-2",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 4.18,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 4.94,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 5.7,
+     "to": [
+      "minster-church-talk-2",
+      "minster-church-talk-2"
+     ]
+    },
+    {
+     "from": 7.03,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 8.38,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 9.59,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-stephen-thirsk-holy",
+   "basis": "C, the day of a friar",
+   "legs": [
+    {
+     "from": 0.42,
+     "to": [
+      "minster-church-rood",
+      "minster-church-talk-2"
+     ]
+    },
+    {
+     "from": 1.55,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 2.49,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 3.41,
+     "to": [
+      "minster-yard-talk-2",
+      "minster-yard-talk-2"
+     ]
+    },
+    {
+     "from": 4.08,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 5.07,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 5.99,
+     "to": [
+      "minster-church-rood",
+      "minster-church-talk-2"
+     ]
+    },
+    {
+     "from": 7.31,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 8.64,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 9.38,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-elena-sandal",
+   "basis": "C, the day of a widow",
+   "legs": [
+    {
+     "from": 1.27,
+     "to": [
+      "minster-yard-talk-1",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 2.75,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 3.43,
+     "to": "minster-yard-talk-1"
+    },
+    {
+     "from": 5.06,
+     "to": [
+      "minster-church-talk-1",
+      "minster-church-talk-1"
+     ]
+    },
+    {
+     "from": 6.4,
+     "to": "minster-yard-talk-1"
+    },
+    {
+     "from": 7.12,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 7.86,
+     "to": [
+      "minster-yard-talk-1",
+      "minster-yard-talk-1"
+     ]
+    },
+    {
+     "from": 9.34,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 10.37,
+     "to": "minster-yard-talk-1"
+    },
+    {
+     "from": 11.83,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-elena-sandal-holy",
+   "basis": "C, the day of a widow",
+   "legs": [
+    {
+     "from": 0.37,
+     "to": [
+      "minster-church-rood",
+      "minster-yard-talk-1"
+     ]
+    },
+    {
+     "from": 1.35,
+     "to": "minster-yard-talk-1"
+    },
+    {
+     "from": 2.9,
+     "to": "minster-church-talk-1"
+    },
+    {
+     "from": 4.22,
+     "to": [
+      "minster-church-rood",
+      "minster-yard-talk-1"
+     ]
+    },
+    {
+     "from": 5.68,
+     "to": "minster-church-talk-1"
+    },
+    {
+     "from": 6.37,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 7.48,
+     "to": [
+      "minster-yard-talk-1",
+      "minster-yard-talk-1"
+     ]
+    },
+    {
+     "from": 8.49,
+     "to": "minster-church-talk-1"
+    },
+    {
+     "from": 9.74,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-roger-raskelf",
+   "basis": "C, the day of a mason",
+   "legs": [
+    {
+     "from": 1.54,
+     "to": [
+      "minster-church-talk-1",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 2.29,
+     "to": "minster-yard-talk-1"
+    },
+    {
+     "from": 3.09,
+     "to": "minster-church-talk-1"
+    },
+    {
+     "from": 4.57,
+     "to": [
+      "minster-yard-talk-1",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 5.85,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 6.58,
+     "to": "minster-church-talk-1"
+    },
+    {
+     "from": 7.92,
+     "to": [
+      "minster-yard-talk-1",
+      "minster-yard-talk-1"
+     ]
+    },
+    {
+     "from": 9.24,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 10.03,
+     "to": "minster-church-talk-1"
+    },
+    {
+     "from": 10.98,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-roger-raskelf-holy",
+   "basis": "C, the day of a mason",
+   "legs": [
+    {
+     "from": 0.87,
+     "to": [
+      "minster-church-talk-1",
+      "minster-church-talk-1"
+     ]
+    },
+    {
+     "from": 1.54,
+     "to": "minster-yard-talk-1"
+    },
+    {
+     "from": 2.82,
+     "to": "minster-church-talk-1"
+    },
+    {
+     "from": 4.2,
+     "to": [
+      "minster-church-rood",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 5.62,
+     "to": "minster-yard-talk-1"
+    },
+    {
+     "from": 7.26,
+     "to": "minster-church-talk-1"
+    },
+    {
+     "from": 8.78,
+     "to": [
+      "minster-yard-talk-1",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 10.41,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-alice-lockton",
+   "basis": "C, the day of a housewife",
+   "legs": [
+    {
+     "from": 0.79,
+     "to": [
+      "minster-church-rood",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 1.97,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 3.64,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 4.76,
+     "to": [
+      "minster-yard-talk-2",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 5.62,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 6.8,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 8.14,
+     "to": [
+      "minster-yard-talk-2",
+      "minster-church-rood"
+     ]
+    },
+    {
+     "from": 9.56,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 10.71,
+     "to": "bed"
+    }
+   ]
+  },
+  {
+   "id": "york-alice-lockton-holy",
+   "basis": "C, the day of a housewife",
+   "legs": [
+    {
+     "from": 1.5,
+     "to": [
+      "minster-yard-talk-2",
+      "minster-yard-talk-2"
+     ]
+    },
+    {
+     "from": 2.25,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 3.9,
+     "to": "minster-yard-talk-2"
+    },
+    {
+     "from": 4.91,
+     "to": [
+      "minster-church-rood",
+      "minster-church-talk-2"
+     ]
+    },
+    {
+     "from": 6.12,
+     "to": "minster-church-talk-2"
+    },
+    {
+     "from": 7.07,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 7.82,
+     "to": [
+      "minster-yard-talk-2",
+      "minster-church-talk-2"
+     ]
+    },
+    {
+     "from": 8.76,
+     "to": "minster-church-rood"
+    },
+    {
+     "from": 9.49,
+     "to": "bed"
+    }
+   ]
   }
  ],
  "rounds": [
@@ -61285,6 +62522,96 @@
    "work": "york-cecily-selby",
    "lodges": "micklegate-16",
    "rest": "york-cecily-selby-holy"
+  },
+  {
+   "who": "york-nicholas-sandal",
+   "work": "york-nicholas-sandal",
+   "lodges": "minster-9",
+   "rest": "york-nicholas-sandal-holy"
+  },
+  {
+   "who": "york-simon-bower",
+   "work": "york-simon-bower",
+   "lodges": "minster-4",
+   "rest": "york-simon-bower-holy"
+  },
+  {
+   "who": "york-nicholas-lockton",
+   "work": "york-nicholas-lockton",
+   "lodges": "minster-35",
+   "rest": "york-nicholas-lockton-holy"
+  },
+  {
+   "who": "york-adam-skelton",
+   "work": "york-adam-skelton",
+   "lodges": "minster-36",
+   "rest": "york-adam-skelton-holy"
+  },
+  {
+   "who": "york-ralph-bower",
+   "work": "york-ralph-bower",
+   "lodges": "minster-5",
+   "rest": "york-ralph-bower-holy"
+  },
+  {
+   "who": "york-cecily-milner",
+   "work": "york-cecily-milner",
+   "lodges": "minster-10",
+   "rest": "york-cecily-milner-holy"
+  },
+  {
+   "who": "york-katherine-kellet",
+   "work": "york-katherine-kellet",
+   "lodges": "minster-15",
+   "rest": "york-katherine-kellet-holy"
+  },
+  {
+   "who": "york-christiana-catton",
+   "work": "york-christiana-catton",
+   "lodges": "minster-20",
+   "rest": "york-christiana-catton-holy"
+  },
+  {
+   "who": "york-simon-osgodby",
+   "work": "york-simon-osgodby",
+   "lodges": "minster-25",
+   "rest": "york-simon-osgodby-holy"
+  },
+  {
+   "who": "york-richard-holtby",
+   "work": "york-richard-holtby",
+   "lodges": "minster-30",
+   "rest": "york-richard-holtby-holy"
+  },
+  {
+   "who": "york-joan-lofthouse",
+   "work": "york-joan-lofthouse",
+   "lodges": "minster-35",
+   "rest": "york-joan-lofthouse-holy"
+  },
+  {
+   "who": "york-stephen-thirsk",
+   "work": "york-stephen-thirsk",
+   "lodges": "minster-4",
+   "rest": "york-stephen-thirsk-holy"
+  },
+  {
+   "who": "york-elena-sandal",
+   "work": "york-elena-sandal",
+   "lodges": "minster-9",
+   "rest": "york-elena-sandal-holy"
+  },
+  {
+   "who": "york-roger-raskelf",
+   "work": "york-roger-raskelf",
+   "lodges": "minster-14",
+   "rest": "york-roger-raskelf-holy"
+  },
+  {
+   "who": "york-alice-lockton",
+   "work": "york-alice-lockton",
+   "lodges": "minster-30",
+   "rest": "york-alice-lockton-holy"
   }
  ]
 }

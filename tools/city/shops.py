@@ -590,13 +590,20 @@ def choose(rng, row, near):
     return str(rng.choice(names, p=share/share.sum()))
 
 
-def fit(city, h, p, origin, along, mesh, row, size=1.):
-    """Furnish one open shop of a house. The trade is given back."""
+def settle(city, p, origin, along, row, size=1.):
+    """What is sold in an open shop of a house, with the numbers that go on from
+    there."""
     a = kit.unit(np.asarray(along, float)[:2])
     here = np.asarray(origin, float)[:2]+a*.5*(p['a']+p['b'])*size
     rng = city.lone('shop', *np.round(here, 2))
     trade = choose(rng, row, [(np.hypot(*(q-here)), t) for q, t in city.trades])
     city.trades.append((here, trade))
+    return trade, rng
+
+
+def fit(city, h, p, origin, along, mesh, row, size=1.):
+    """Furnish one open shop of a house. The trade is given back."""
+    trade, rng = settle(city, p, origin, along, row, size)
     s = Shop(city, h, p, origin, along, trade, rng, size)
     s.shell()
     TRADES[trade](s)

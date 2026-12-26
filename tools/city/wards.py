@@ -7,6 +7,9 @@ game (docs/production/more-people.md) are ever in sight at once. The name of
 every place begins with that of its quarter."""
 import numpy as np
 
+import close
+import minster
+import minster_goods
 import people
 import plan
 import town
@@ -213,6 +216,46 @@ def rounds(book, ward, lines, own):
             book.walk(f'{ward}-stroll-{chr(96+n)}', up+down, 5, 'rest', 'C, somebody who goes about in the street')
 
 
+def cathedral(book):
+    """Who prays, reads and walks about in the Minster, and who is in its yard.
+    They come after all others, so that nobody else's places change."""
+    f = book.floor
+    at = lambda x, y: np.array([x, y], float)+plan.MINSTER
+    north = [at(*q) for q in ((0., -30.), (0., -13.), (-1., 0.), (0., 14.), (0., 28.))]
+    book.lane('From Petergate to the south door', [(-255., -144.6), (-248., -137.6), *close.MAIN[1][:-1], (-229., -89.5), north[0]])
+    book.lane('Through the transepts', north)
+    book.lane('The nave', [north[2], *(at(x, 2.2) for x in (-12., -26., -44., -62.))])
+    for name, (_, line) in zip(('Across the churchyard to the west', 'To the palace', 'To the masons'), close.WAYS):
+        book.lane(name, line)
+    where = 'C for the place'
+    x, y = minster_goods.SHRINE
+    spots = [(f.around(at(x+a, y+s*1.75), .03, 1.6), (0., -s)) for a, s in ((-1.2, -1.), (.9, -1.), (1.3, 1.), (-1.4, 1.))]
+    book.several('minster-church-shrine', spots, 'pray', f'E, people came to the tomb of St William. {where}', 3)
+    spots = [(f.around(at(*q), .03, 1.), (1., 0.)) for q in ((2.2, -1.), (1.2, .4), (2.4, 1.6), (.2, -1.9), (-.6, 1.5))]
+    book.several('minster-church-rood', spots, 'pray', f'R, the laity prayed before the screen. {where}', 4)
+    for k, (s, i) in enumerate(((1., 1), (-1., 0)), 1):
+        y = s*(minster.FIRST+(i+.5)*minster.STEP)
+        book.several(f'minster-church-altar-{k}', [(f.around(at(minster.SIDE-2.1, y), .03, 1.), (1., 0.)), (f.around(at(minster.SIDE-3.0, y-1.0), .03, 1.), (1., 0.))],
+                     'pray', f'R, chantry priests said Mass at the side altars. {where}')
+    book.ring('minster-church-talk-1', at(-41., -1.4), 'C, people met and talked in the nave of a great church')
+    book.ring('minster-church-talk-2', at(-1., 17.), 'C, people met and talked in the nave of a great church')
+    book.walk('minster-church-walk', [at(*q) for q in ((-20., 3.), (-38., 3.4), (-56., 3.), (-66.5, 2.6), (-66.5, -2.6), (-49., -12.), (-24., -12.), (-2., -14.), (1., 6.), (.5, 25.))],
+              4, 'rest', 'C, somebody who looks at the windows', near=3.)
+    # in the yard
+    g = close.graves()
+    new = g[close.dug(g)]
+    p = min(new, key=lambda it: np.hypot(it[0]+215., it[1]+104.))
+    d = np.array([np.cos(p[2]), np.sin(p[2])])
+    side = np.array([-d[1], d[0]])
+    book.several('minster-yard-grave', [(f.around(p[:2]+side*s*1.15+d*a, .03, 1.2), -s*side) for s, a in ((1., .4), (-1., -.3))], 'work', f'R, somebody dug the graves. {where}')
+    book.ring('minster-yard-talk-1', np.array(close.CROSS)+(3.6, -2.4), 'C, people talked in the churchyard')
+    book.ring('minster-yard-talk-2', (-311., -69.), 'C, people talked in the churchyard')
+    book.several('minster-yard-gate', [(f.around((-240.2, -128.6), .03, 2.), (-1., .15)), (f.around((-244.8, -124.6), .03, 2.), (.9, -.4))], 'rest',
+                 f'R, the poor asked for alms where many people went by. {where}')
+    book.several('minster-yard-door', [(f.around((-232.8, -90.8), .03, 1.5), (.8, .5)), (f.around((-225.2, -90.9), .03, 1.5), (-.8, .5))], 'rest',
+                 f'C, somebody who waits by the south door. {where}')
+
+
 def make(city, doors, counters, sellers):
     """The book of the four quarters: the places in it, the houses and the lanes."""
     class New:
@@ -264,6 +307,8 @@ def make(city, doors, counters, sellers):
             spots = [(f.around(np.array(at, float)+side*s, .05, 5.), np.array(way)) for s in (0., 1.1, -1.1, 2.2)]
             book.several(f'{ward}-to-{name}', spots, 'away', 'C, here the scene ends. The road goes on', 2)
         rounds(book, ward, lines, [title for title, its in of.items() if its == ward])
+    cathedral(book)
+    book.wards, book.doors, book.sellers = tuple(WARDS), doors, sellers
     return book
 
 

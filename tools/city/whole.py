@@ -19,6 +19,7 @@ import backs  # noqa: E402
 import bars  # noqa: E402
 import build  # noqa: E402
 import church  # noqa: E402
+import close  # noqa: E402
 import country  # noqa: E402
 import dam  # noqa: E402
 import earth  # noqa: E402
@@ -27,6 +28,7 @@ import front  # noqa: E402
 import garden  # noqa: E402
 import gate  # noqa: E402
 import ground as land  # noqa: E402
+import growth  # noqa: E402
 import house  # noqa: E402
 import kit  # noqa: E402
 import landmarks  # noqa: E402
@@ -158,16 +160,29 @@ class York(build.City):
             d, size = it['along'], it['scale']
             wide = float(it['wide'])
             here = it['at']+d*.5*wide*size
+            back = np.array([-d[1], d[0]])
             rng, how = self.lone('house', *np.round(here, 2)), town.KINDS[it['kind']]
             low = {'edge': .55, 'lane': .16}.get(it['kind'], 0.)
             storeys = 3 if rng.random() < how['three'] else 1 if rng.random() < low else 2
             key, h = self.choose(here, wide, storeys, how['trade'])
             name = it['name'] or 'Lane'
+            if any(earth.inside(town.passage(gate), *(here+2.*back)) for gate in town.GATEWAYS):
+                # The others choose their fronts and trades as if it stood there.
+                # Else one gate would change shops at the other end of the city.
+                for p in h.shops:
+                    shops.settle(self, p, it['at'], d, name, size)
+                print('gives way to a gate:', it['name'], np.round(it['at'], 2))
+                continue
             self.copy(key, h, it['at'], d, size, meshes.setdefault((it['row'], name), kit.Mesh()), name)
         for (row, name), mesh in meshes.items():
             self.part(f'Shops of {name} {row}', mesh)
         near = np.array(self.gaps_of_copies)
         print('houses', len(rows), 'of', len(self.kinds), 'kinds; nearest copy', np.quantile(near, [0., .01, .05, .5]).round(1))
+
+    def close(self):
+        """The churchyard of the Minster, see close.py."""
+        self.yard = close.Yard(self)
+        self.yard.build()
 
     def gardens(self):
         """Fences of boards where a street has no houses."""
@@ -559,9 +574,11 @@ class York(build.City):
         self.pave(g.fine, old)
         # The stones of the other streets lie in larger pieces.
         two = .06, None, .85
-        self.pave(g.fine, lambda x, y: ~old(x, y) & g.within(x, y, 0.), 1., .45, two)
+        # Of the churchyard only the way to the door is paved.
+        green = lambda x, y: close.inside(x, y) & ~g.plan.stones(x, y)
+        self.pave(g.fine, lambda x, y: ~old(x, y) & g.within(x, y, 0.) & ~green(x, y), 1., .45, two)
         bare = [np.array(q, float) for q in (*(town.PLACES[name] for name in town.BARE), *swims.places(1.1).values())]
-        self.pave(g.wide, lambda x, y: ~g.within(x, y, 0.) & ~self.on_bridge(x, y) & ~np.any([earth.inside(q, x, y) for q in bare], 0),
+        self.pave(g.wide, lambda x, y: ~g.within(x, y, 0.) & ~self.on_bridge(x, y) & ~green(x, y) & ~np.any([earth.inside(q, x, y) for q in bare], 0),
                   1., .45, two)
 
     def furnished(self):
@@ -606,6 +623,7 @@ class York(build.City):
                 [x[k], y[k], z[k], rng.uniform(0., 6.28), rng.uniform(*size), dx[k], dy[k]])
             made += 1
         print('tufts on the banks', made)
+        self.yard.sward()
 
     def many(self, name, make, at, along, scale=1., lift=0., tilt=True):
         """Set copies of a thing on the ground, all at once."""
@@ -692,8 +710,13 @@ class York(build.City):
     def fewer(trees):
         """Each of these pairs has one shape. Two copies of it would only take
         room on the card."""
-        same = {'oak': 'oak-old', 'elm': 'elm-old', 'scrub': 'sloe'}
-        return [dict(it, species=same.get(it['species'], it['species'])) for it in trees]
+        same = {'oak': 'oak-old', 'elm': 'elm-old', 'scrub': 'sloe', 'holly': 'elder', 'bramble': 'sloe',
+                'birch-thin': 'birch', 'ash-wide': 'ash'}
+        return [dict(it, species=same.get(it['species'], it['species']), scale=it['scale']*(.5 if it['species'] == 'bramble' else 1.)) for it in trees]
+
+    def growth(self):
+        """Grass and weeds wherever nothing else stands, last of all."""
+        growth.grow(self)
 
     def lane_trees(self):
         return self.fewer(super().lane_trees())
@@ -713,6 +736,7 @@ class York(build.City):
             out.append(dict(species=names[min(int(np.searchsorted(np.cumsum(share), r[0])), len(names)-1)],
                             root=[round(float(x), 3), round(float(y), 3), round(float(z[i])-.05, 3)],
                             angle=round(6.28*r[1]-3.14, 3), scale=round(least+(most-least)*r[2], 3)))
+        out += self.yard.trees()
         print('trees', len(out), 'in the plots', len(it.trees), 'by the rivers and roads', len(rows)-len(it.trees))
         return out
 
@@ -979,8 +1003,8 @@ def paling(rng, long):
     return mesh
 
 
-STEPS = ('rows', 'lady_row', 'churches', 'walls', 'precincts', 'market', 'well', 'kidcote', 'parishes', 'streets', 'gardens',
-         'field_gates', 'great_houses', 'circuit', 'bridges', 'rivers', 'quays', 'markets', 'furniture', 'masons', 'backs', 'paving', 'sward', 'country', 'fields')
+STEPS = ('rows', 'lady_row', 'churches', 'walls', 'precincts', 'market', 'well', 'kidcote', 'parishes', 'streets', 'close', 'gardens',
+         'field_gates', 'great_houses', 'circuit', 'bridges', 'rivers', 'quays', 'markets', 'furniture', 'masons', 'backs', 'paving', 'sward', 'country', 'fields', 'growth')
 
 
 def main():

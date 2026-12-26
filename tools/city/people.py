@@ -240,10 +240,15 @@ class Book:
             to = good[(i+1) % len(good)]-p
             n = np.array([-to[1], to[0]])/max(np.hypot(*to), 1e-6)
             line.append([p, n if (mid-p)@n < 0. else -n])
-        steps = [np.array([np.cos(a), np.sin(a)])*.75 for a in np.arange(16)*np.pi/8]
-        beside = next((v for v in steps if all(self.floor.good(p+v, .01) for p in good)), None)
+        beside = self.beside(good)
         more = {} if beside is None else dict(next=beside)
         self.put(id_, *line[0], does, basis, every=every, then=line[1:], **more)
+
+
+    def beside(self, stops):
+        """Where a second one walks, with room at every stop."""
+        steps = [np.array([np.cos(a), np.sin(a)])*.75 for a in np.arange(16)*np.pi/8]
+        return next((v for v in steps if all(self.floor.good(p+v, .01) for p in stops)), None)
 
 
 def lanes(book):
@@ -495,9 +500,87 @@ def check(book, seats=()):
     return bad
 
 
+FIXED = 'cell', 'kidcote', 'inn', 'seat'  # these go with what is built there
+
+
+def stay(book, old, doors=None, sellers=None):
+    """Whoever is known in York stays where he is known. old holds the houses and
+    places of the file as it was. A new wall or a barrel in some street would else
+    give half of the city other houses and trades, and what a player has done to
+    them would be told of strangers. Only who stands in something now steps aside,
+    and what is new comes behind all others."""
+    f, moved, lost = book.floor, [], []
+    fresh = {row['id']: row for row in book.places}
+
+    def aside(q, more=0.):
+        q = np.array(q, float)
+        if f.good(q, more):
+            return q
+        moved.append(q)
+        return f.around(q, more+.03, 6.)
+
+    def same(row):
+        id_ = row['id']
+        if id_.startswith(FIXED):
+            return fresh.get(id_)
+        if 'sells' in row:
+            # He stands behind his board, which is a closed box to this map.
+            if sellers is None:
+                return row
+            it = min(sellers, key=lambda q: np.hypot(*(np.array(q[1])-row['at'])))
+            return dict(row, sells=it[3]) if np.hypot(*(np.array(it[1])-row['at'])) < .8 else fresh.get(id_)
+        if all(f.good(q) for q in spots_of(row)):
+            return row
+        if 'next' in row and 'then' in row:      # a round for two
+            stops = [aside(q, .09) for q in (row['at'], *(q for q, _ in row['then']))]
+            two = book.beside(stops)
+            out = {k: v for k, v in row.items() if k != 'next'} | dict(at=stops[0], then=[[q, way] for q, (_, way) in zip(stops[1:], row['then'])])
+            return clean(out if two is None else out | dict(next=two))
+        if 'next' in row:
+            return fresh.get(id_)
+        out = dict(row, at=aside(row['at'], row['ring']+.02 if 'ring' in row else 0.))
+        for key in ('then', 'others'):
+            if key in row:
+                out[key] = [[aside(q), *rest] for q, *rest in row[key]]
+        return clean(out)
+
+    places = []
+    for row in old['places']:
+        try:
+            it = same(row)
+        except ValueError:
+            it = fresh.get(row['id'])
+        if it is None:
+            lost.append(row['id'])
+        else:
+            places.append(it)
+    known = {row['id'] for row in old['places']}
+    book.places = places+[row for row in book.places if row['id'] not in known]
+
+    left, houses = list(book.houses), []
+    for row in old['houses']:
+        at = np.array(row['bed'][0][0], float)
+        door = doors is None or min(np.hypot(*(np.array(q[0])-at)) for q in doors) < 1.7
+        if not (door and all(f.good(q) for k in ('bed', 'yard') for q, _ in row[k])):
+            if not left:
+                lost.append(row['id'])
+                continue
+            # the next house that nobody has
+            free = [q for q in left if all(np.hypot(*(np.array(q['bed'][0][0])-o['bed'][0][0])) > 3. for o in old['houses'] if o is not row)] or left
+            near = min(free, key=lambda q: np.hypot(*(np.array(q['bed'][0][0])-at)))
+            left.remove(near)
+            row = dict(near, id=row['id'])
+            moved.append(at)
+        houses.append(row)
+    known = {row['id'] for row in old['houses']}
+    book.houses = houses+[row for row in book.houses if row['id'] not in known]
+    print('of', len(old['places'])+len(old['houses']), 'known places', len(moved), 'spots step aside, gone', lost)
+
+
 def write(city, wards=None):
     """Write the file, and give back where somebody sells in a house. wards makes
     the book of the other quarters."""
+    known = json.loads(FILE.read_text(encoding='utf8')) if FILE.exists() and not getattr(city, 'forget', False) else None
     book = Book(Floor(city.boxes))
     lanes(book)
     market(book, city)
@@ -505,9 +588,15 @@ def write(city, wards=None):
     inns(book, city)
     law(book, city)
     edges(book, getattr(city, 'further', ()))
+    more = wards() if wards is not None else None
+    if known is not None and more is not None:
+        # The ids of the other quarters begin with their names.
+        out = tuple(f'{name}-' for name in more.wards)
+        for it, own in ((book, False), (more, True)):
+            old = {key: [row for row in known[key] if row['id'].startswith(out) == own] for key in ('places', 'houses')}
+            stay(it, old, *((more.doors, more.sellers) if own else (None, None)))
     bad = check(book, city.seats)
-    if wards is not None:
-        more = wards()
+    if more is not None:
         bad += check(more)
         for key in ('lanes', 'houses', 'places'):
             getattr(book, key).extend(getattr(more, key))

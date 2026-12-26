@@ -65,6 +65,7 @@ class Plan:
         self.owner = np.zeros(self.size, 'i4')
         self.fences, self.beds, self.things, self.sheds, self.trees = [], [], [], [], []
         self.marked = np.zeros(self.size, bool)
+        self.paved = np.zeros(self.size, bool)
         self.kinds = [np.asarray(q, float).reshape(-1, 2) for q in kinds]
         self.used = [np.zeros(len(q), int) for q in self.kinds]
         self.built = self.drawn([_box(q[:2], q[2:4], q[4:6]) for q in self.houses]+[q for q in taken if len(q) > 2])
@@ -83,6 +84,9 @@ class Plan:
         self.between(every)
         for name, inside in self.closes.items():
             self.court(name, inside, np.asarray((gates or {}).get(name, ())).reshape(-1, 2))
+        if 'Minster' in self.closes:
+            import close             # which asks this file what there is
+            close.ground(self)
         # What stands on the ground does not change it below its edges.
         far, near = ndimage.distance_transform_edt(self.use == 0, return_indices=True)
         rim = self.built & (self.use == 0) & (far*STEP < 1.8)
@@ -134,6 +138,10 @@ class Plan:
     def parcels(self, p):
         """The number of the plot in which a point lies."""
         return self._there(self.owner, p[:, :2])
+
+    def stones(self, x, y):
+        """Where the ways of the churchyard are paved."""
+        return self._there(self.paved, np.stack([x, y], -1)) > 0
 
     def fine(self, x, y, reach=1.6):
         """Where the ground needs a finer sheet than under grass."""

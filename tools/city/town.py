@@ -111,10 +111,20 @@ PLACES = {
     'Gate of the castle': [(-44.8, -749.7), (-41.5, -748.9), (-37.2, -766.5), (-40.5, -767.3)],
     'Castle': [(-57, -770), (-24, -762), (-6, -801), (-3, -887), (-53, -892), (-133, -867), (-145, -809), (-121, -797), (-108, -802),
                (-92, -804), (-72, -797), (-61, -785)],
+    # The churchyard west and south of the Minster. Its corners run clockwise,
+    # and close.py says what stands along each side of it.
+    'Minster Yard': [(-247.87, -133.8), (-259.95, -126.47), (-266.2, -122.7), (-271.4, -119.3), (-265., -109.8), (-291.8, -91.2),
+                     (-293.3, -91.9), (-329., -62.9), (-335.4, -56.3), (-331.8, -40.3), (-312.2, -35.3), (-310.5, -35.3), (-310.5, -70.8),
+                     (-245.1, -70.8), (-245.1, -88.5), (-212.9, -88.5), (-212.9, -66.5), (-186.3, -66.5), (-186.3, -75.5), (-192., -104.),
+                     (-208.5, -133.2), (-226.2, -146.8), (-243.66, -136.33)],
     'Staith by the Foss': [(9, -570.9), (24.5, -556.6), (27.5, -549.5), (24, -546.5), (19.8, -551.4), (4.3, -565.7)],
 }
 # No stones lie in these.
 BARE = 'Castle', 'Way to the castle', 'Staith by the Foss'
+# Gates between the houses of a street, and the passages behind them: the front
+# corner on the left of one who comes in, the way along the street, how wide
+# and how deep. The house that would stand there gives way.
+GATEWAYS = {'Minster Gates': ((-252.29, -141.17), (.857, -.514), 4.915, 9.2)}
 # Stalls besides those of the Thursday Market: what is sold, along which street,
 # how far along it and to which side of its middle, where 1 is the left. The
 # seller has the houses behind him. Pavement was the oldest market of the city.
@@ -445,8 +455,17 @@ def joints():
             p.DAVY_N[1:]+p.DAVY_S[:0:-1], p.FINKLE_W[2:]+p.FINKLE_E[:1:-1]]
 
 
-def strips():
-    """The ground of the streets of this plan."""
+def passage(name, wide=0., front=.8):
+    """The corners of the ground of a gate, wider by so much on both sides."""
+    at, d, long, deep = GATEWAYS[name]
+    d = np.array(d)/np.hypot(*d)
+    back = np.array([-d[1], d[0]])
+    return [tuple(np.array(at)+d*s+back*t) for s, t in ((-wide, -front), (long+wide, -front), (long+wide, deep), (-wide, deep))]
+
+
+def strips(gates=True):
+    """The ground of the streets of this plan, with or without that of the gates
+    between their houses."""
     import swims             # which asks this plan where the rivers are
     out = joints()
     for _, _, wide, line in STREETS:
@@ -455,7 +474,8 @@ def strips():
         for p in line:
             a = np.arange(12)*np.pi/6
             out.append([(p[0]+.49*wide*np.cos(q), p[1]+.49*wide*np.sin(q)) for q in a])
-    return out+passages()+[band(line, half) for line, half, _, _ in BRIDGES.values()]+list(PLACES.values())+list(swims.places().values())
+    return out+passages()+[band(line, half) for line, half, _, _ in BRIDGES.values()]+list(PLACES.values())+list(
+        swims.places().values())+[passage(name, -.12) for name in GATEWAYS if gates]
 
 
 def church(row):
@@ -467,6 +487,6 @@ def church(row):
     return [tuple(c+a*s*.5*long+b*t*.5*wide) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
 
 
-def walk():
+def walk(gates=True):
     """Everything that is open to the feet of a man, this plan and the other."""
-    return plan.free()+strips()
+    return plan.free()+strips(gates)

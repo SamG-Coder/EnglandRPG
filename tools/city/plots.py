@@ -75,7 +75,7 @@ def shut():
     bank behind the wall, and the water."""
     own = [np.asarray(q) for q in town.WALLS.values()]
     known = [np.asarray(plan.WALL_NW), np.asarray(plan.WALL_SE)]
-    sheet = Sheet(town.walk())
+    sheet = Sheet(town.walk(gates=False))
     sheet.draw([town.church(row) for row in town.CHURCHES]+list(town.CLOSES.values()))
     sheet.draw([town.band(line, town.BANK) for line in own+known])
     # Their ditch is broader than the bank.

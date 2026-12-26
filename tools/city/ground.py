@@ -10,7 +10,8 @@ from weather import noise, smooth
 
 # colours of the earth: dry and trodden, damp, and of what grows on it
 DRY, DAMP = np.array([.196, .150, .102]), np.array([.098, .073, .049])
-GRASS, SPENT = np.array([.125, .128, .042]), np.array([.215, .180, .082])
+# The turf of Wharram Percy is .105, .105, .029 in the mean, and this is the same.
+GRASS, SPENT = np.array([.086, .102, .025]), np.array([.146, .124, .042])
 
 LOWER, UPPER = np.array([-300., -412.]), np.array([104., 120.])
 STEP = .125                      # metres to a cell of the walkable map
@@ -361,7 +362,8 @@ class Ground:
             near = self.away(x, y)
             # The rim of each sheet dips under, so that no gap opens to the next.
             rim = np.bincount(back, minlength=len(ids)) < 4
-            z = z-drop*(1. if step < 4. else 1.+(near < 6.)*4.)-rim*{.125: .03, .25: .05, .5: .11, 1.6: self.RIM}.get(step, 0.)
+            fall = drop(x, y) if callable(drop) else drop
+            z = z-fall*(1. if step < 4. else 1.+(near < 6.)*4.)-rim*{.125: .03, .25: .05, .5: .11, 1.6: self.RIM}.get(step, 0.)
             n = kit.unit(np.stack([-dx, -dy, np.ones_like(dx)], 1))
             tone, cover = self.colour(x, y)
             tone = tone*np.exp(rng.normal(0., .04, (len(x), 1)))

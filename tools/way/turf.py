@@ -12,8 +12,8 @@ import wood  # noqa: E402
 from path import BRIDGE  # noqa: E402
 from weather import noise, smooth  # noqa: E402
 
-GREEN = np.array([[.105, .138, .040], [.088, .116, .036], [.125, .146, .052], [.140, .142, .056]])
-DRY = np.array([[.265, .215, .112], [.215, .165, .085], [.170, .118, .062], [.300, .255, .150]])
+GREEN = np.array([[.097, .128, .030], [.082, .108, .027], [.114, .134, .037], [.126, .130, .040]])
+DRY = np.array([[.225, .184, .082], [.183, .142, .063], [.145, .101, .047], [.255, .217, .110]])
 
 # Leaves that let light through, without a map: cover holds how much.
 if 'blades' not in kit.KIND:
