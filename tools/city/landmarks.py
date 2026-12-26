@@ -17,6 +17,8 @@ from church import X, Y, Church, windows
 from kit import OAK, UP
 from stone import LEAD, LIME, Opening
 
+# where the water lies against the towers of the rivers, below the land beside them
+WATERLINE = -9.
 FAR = dict(course=(.30, .46), block=(.55, 1.15), cell=1.2)
 
 
@@ -172,12 +174,12 @@ def keep(rng):
     sank and split about 1358 and was mended in the years after it."""
     mesh = kit.Mesh()
     reach, r, high = 5.75, 6.3, 10.2
-    for i in range(4):
+    lobes = [np.array([reach*np.cos(a), reach*np.sin(a), 0.]) for a in np.pi/4+np.arange(4)*np.pi/2]
+    for i, c in enumerate(lobes):
         a = np.pi/4+i*np.pi/2
-        c = np.array([reach*np.cos(a), reach*np.sin(a), 0.])
         new = i == 0
         gate.drum(mesh, c, r, -1.4, high, rng, LIME*(1.16 if new else .96), **FAR)
-        gate.crown(mesh, c, r, high, 1.5, 17, rng, .7)
+        gate.crown(mesh, c, r, high, 1.5, 17, rng, .7, [(o, r-.2) for o in lobes if o is not c])
         # stepped foot
         gate.drum(mesh, c, r+.35, -1.6, .9, rng, LIME*(1.1 if new else .92), **FAR)
         for z, much in ((3., 3), (7.2, 3)):
@@ -203,7 +205,7 @@ def keep(rng):
     for s in (-1., 1.):
         a = np.array([s*w, front if s > 0. else 0., 0.])
         stone.wall(mesh, np.array([s*w, 0. if s > 0. else front, 0.]), Y*s, X*s, front, high-.4, rng, **cut)
-        stone.battlement(mesh, (s*w, 2.), (s*w, front), rng, X*s, high-.4, thick=.5, breast=.8, merlon=.7, wide=1.2, gap=.7,
+        stone.battlement(mesh, (s*w, front-1.5), (s*w, front), rng, X*s, high-.4, thick=.5, breast=.8, merlon=.7, wide=1.2, gap=.7,
                          course=(.3, .44), cell=1.2)
         del a
     stone.battlement(mesh, (-w, front), (w, front), rng, Y, high-.4, thick=.5, breast=.8, merlon=.7, wide=1.2, gap=.7,
@@ -248,8 +250,40 @@ def high_wall(rng, long, high, thick, parapet=True):
     return mesh
 
 
-def round_tower(rng, radius, high, merlons=11):
+def corner(rng, high, thick, parapet=True):
+    """What fills the outside where two pieces of a wall meet at an angle."""
     mesh = kit.Mesh()
+    radius = .5*thick+.004
+    gate.drum(mesh, np.zeros(3), radius, -1.2, high+(1.7 if parapet else .06), rng, course=(.2, .36), block=(.25, .5), cell=.3)
+    a = np.linspace(0., 2.*np.pi, 17)
+    top = high+(1.7 if parapet else .16)
+    ring = np.stack([(radius+.06)*np.cos(a), (radius+.06)*np.sin(a), np.full(17, top)], 1)
+    for p, q in zip(ring[:-1], ring[1:]):
+        kit.flat(mesh, [p, q, [0., 0., top+.12]], LIME*.85, 'flagstone')
+        kit.flat(mesh, [p-UP*.14, q-UP*.14, q, p], LIME*.9, 'limestone')
+    return mesh
+
+
+def pier(rng, high, thick):
+    """A square pillar round the open end of a wall, which goes on along x."""
+    mesh = kit.Mesh()
+    a, b, top = .45, .5*thick+.09, high+1.75
+    cut = dict(start=-1.2, course=(.2, .36), block=(.25, .55), cell=.3)
+    for o, u, n, long in (((a, b), -gate.X, gate.Y, 2.*a), ((-a, b), -gate.Y, -gate.X, 2.*b), ((-a, -b), gate.X, -gate.Y, 2.*a), ((a, -b), gate.Y, gate.X, 2.*b)):
+        stone.wall(mesh, np.array([*o, 0.]), u, n, long, top, rng, **cut)
+    c = [np.array([s*(a+.07), t*(b+.07), top]) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    for p, q in zip(c, c[1:]+c[:1]):
+        kit.flat(mesh, [p, q, [0., 0., top+.34]], LIME*.85, 'flagstone')
+        kit.flat(mesh, [p-UP*.14, q-UP*.14, q, p], LIME*.9, 'limestone')
+    kit.flat(mesh, [p-UP*.14 for p in c[::-1]], LIME*.7, 'limestone')
+    return mesh
+
+
+def round_tower(rng, radius, high, merlons=11, low=-1.6):
+    mesh = kit.Mesh()
+    if low < -1.6:
+        # its foot, of larger stones
+        gate.drum(mesh, np.zeros(3), radius+.03, low, -1.6, rng, course=(.5, .75), block=(.9, 1.6), cell=1.2)
     gate.drum(mesh, np.zeros(3), radius, -1.6, high, rng, course=(.22, .38), block=(.35, .85), cell=.6)
     gate.crown(mesh, np.zeros(3), radius, high, 1.05, merlons, rng, .45)
     for k in range(4):
@@ -375,10 +409,20 @@ def build(city):
                 city.prototype(key, lambda: city.settled(make(city.own(key)))).append(
                     [*p, .5*(z[j]+z[j+1]), turn(d), size, *(d*(z[j+1]-z[j])/(size*long))])
 
-    def one(name, make, p, d, up=0.):
+    def corners(points, name, high, thick, parapet=True, closed=False, towers=()):
+        points = [np.array(q, float) for q in points]
+        rows = zip(points[-2:-1]+points[:-1] if closed else points[:-2], points[:-1] if closed else points[1:-1], points[1:] if closed else points[2:])
+        for a, b, c in rows:
+            d, e = (b-a)/np.hypot(*(b-a)), (c-b)/np.hypot(*(c-b))
+            if d@e > .9995 or any(np.hypot(*(b-q)) < 1. for q in towers) or g.away(*b) < .6:
+                continue
+            k = f'{name} corner'
+            one(k, lambda rng: corner(rng, high, thick, parapet), b, d)
+
+    def one(name, make, p, d, up=0., size=1., floor=0.):
         p = np.asarray(p, float)
-        city.prototype(name, lambda: city.settled(make(city.own(name)))).append(
-            [*p, float(g.fields(*p[:, None])[0])+up, turn(np.asarray(d, float)), 1., 0., 0.])
+        city.prototype(name, lambda: city.settled(make(city.own(name)), floor)).append(
+            [*p, float(g.fields(*p[:, None])[0])+up, turn(np.asarray(d, float)), size, 0., 0.])
 
     # the castle
     out = np.array(PORCH)/np.hypot(*PORCH)
@@ -395,15 +439,23 @@ def build(city):
     for p, q, r in zip(BAILEY[:-2], BAILEY[1:-1], BAILEY[2:]):
         d = (np.array(r, float)-q)/np.hypot(*(np.array(r)-q))+(np.array(q, float)-p)/np.hypot(*(np.array(q)-p))
         one('Castle tower', lambda rng: round_tower(rng, 4.2, 10.4), q, d)
+    corners([(-79.5, -767.5), *BAILEY, (-106.5, -774.)], 'Castle wall', 7.4, 1.7, towers=BAILEY[1:-1])
     # the abbey
+    corners(ABBEY, 'Abbey wall', 4.1, 1.1, towers=ABBEY[2:-4])
     line(ABBEY, 'Abbey wall', 6., lambda rng: high_wall(rng, 6., 4.1, 1.1))
+    for p, q in ((ABBEY[0], ABBEY[1]), (ABBEY[-1], ABBEY[-2])):
+        # and what closes it where it ends
+        one('Abbey wall end', lambda rng: pier(rng, 4.1, 1.1), p, np.subtract(q, p)/np.hypot(*np.subtract(q, p)))
     for q in ABBEY[2:-4]+[(-511, 54), (-479, 29)]:
         one('Abbey tower', lambda rng: round_tower(rng, 2.7, 6.6, 8), q, (-1., -1.))
-    # the towers on both banks from which a chain closed the river
-    for p in ((-564, -262), (-588, -303)):
-        one('River tower', lambda rng: round_tower(rng, 4.4, 9.6), p, (.8, .6))
+    # the towers on both banks from which a chain closed the river, with their feet in it
+    from town import CLOSES, END_TOWERS, RIVER_TOWERS
+    for p in RIVER_TOWERS:
+        one('River tower', lambda rng: round_tower(rng, 4.4, 9.6, low=WATERLINE-2.), p, (.8, .6), floor=WATERLINE)
+    # and smaller ones like them where a wall ends
+    for p in END_TOWERS:
+        one('River tower', None, p, (.8, .6), .7, .74)
     # the other precincts
-    from town import CLOSES
     spots = np.array([q[:2] for q in city.footprints])
     half = np.array([q[5] for q in city.footprints])
     for name in CLOSED:
@@ -420,6 +472,7 @@ def build(city):
                 if best is None or near < best[0]:
                     best = near, p, (b-a)/far
         _, p, d = best
+        city.gates[name] = [p]
         key = 'Precinct gate'
         if key not in city.lithe:
             city.lithe[key] = gatehouse(city.own(key))
@@ -429,3 +482,4 @@ def build(city):
         city.roofed(c.tiles, (*p, z), d, c.look, True)
         print(name, 'gate', p.round(1), 'to the street', round(best[0], 1))
         line(q, 'Precinct wall', 5., lambda rng: high_wall(rng, 5., 2.7, .55, False), [(p, 3.4)])
+        corners(q, 'Precinct wall', 2.7, .55, False, True)

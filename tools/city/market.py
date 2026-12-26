@@ -76,8 +76,11 @@ def awning(rng, kind, long=2.4):
 def spread(mesh, rng, long=2.4, wide=.8):
     """A linen cloth over the board that hangs down in front."""
     n, m = 113, 26
-    s, t = np.meshgrid(np.linspace(-.47, .47, n), np.linspace(0., 1., m), indexing='ij')
-    run = t*(wide+.34)
+    # Where it goes over the edge its points are close together, or else the
+    # corner of the board would come through.
+    over = np.concatenate([np.linspace(0., wide-.02, m-11), wide+np.array([.004, .016, .028]), np.linspace(wide+.05, wide+.34, 8)])
+    s, run = np.meshgrid(np.linspace(-.47, .47, n), over, indexing='ij')
+    t = run/(wide+.34)
     flat = np.minimum(run, wide+.012)
     drop = np.maximum(run-wide-.012, 0.)
     a = rng.uniform(0., 6., 5)
@@ -86,7 +89,7 @@ def spread(mesh, rng, long=2.4, wide=.8):
     pleat = np.tanh(1.6*np.sin(33.*way+a[0]))+.45*np.sin(59.*way+a[1])+.2*np.sin(104.*way+a[4])
     x = s*long*(1.-.015*fold*np.sin(8.*s+a[3]))
     y = .5*wide-flat-fold*(.030+.021*pleat)
-    z = TOP+.005-drop-.01*fold*np.sin(6.*s+a[2])+.0025*np.sin(31.*s+3.*t+a[4])*(drop <= 0.)
+    z = TOP+.0085-drop-.01*fold*np.sin(6.*s+a[2])+.0025*np.sin(31.*s+3.*t+a[4])*(drop <= 0.)
     q = np.stack([x, y, z], -1)
     normal = unit(np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0)))
     normal = normal*np.where(normal[..., 2:]-normal[..., 1:2] < 0., -1., 1.)

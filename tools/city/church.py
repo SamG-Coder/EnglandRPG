@@ -304,7 +304,7 @@ def minster(rng):
                                           Opening(17.3, 0., 1.9, 4.4, 1.8, .6, 1.2, 'door'),
                                           Opening(5., 3.4, 1.9, 9.2, 2., .45, .8, 'glass', 3),
                                           Opening(29.6, 3.4, 1.9, 9.2, 2., .45, .8, 'glass', 3)],
-           top=lambda s: np.where(abs(s-17.3) < 7.9, 39.-abs(s-17.3)*1.06, 15.4))
+           top=lambda s: np.where(abs(s-17.3) < 7.9, 39.-abs(s-17.3)*1.06, 18.8-(abs(s-17.3)-7.8)*.341))
     # transepts
     for s in (-1., 1.):
         y0, y1 = 8.5, 35.
@@ -333,7 +333,8 @@ def minster(rng):
             holes = [Opening(15.6, 0., 1.7, 4., 1.6, .6, 1., 'door')]
             holes += [Opening(15.6+q*3.9, 9.4, 1., 16., 1.7, .45, .8, 'glass', 2) for q in (-1, 0, 1)]
             holes += [Opening(15.6, 23.4, 3.2, 26.6, 1., .8, .8, 'glass', 6)]
-        c.wall(*ends, 37., holes, top=lambda s: np.where(abs(s-15.6) < 8., 37.-abs(s-15.6)*1.2, 13.5))
+        # Beside the gable it goes up with the roofs of the aisles.
+        c.wall(*ends, 37., holes, top=lambda s: np.where(abs(s-15.6) < 8., 37.-abs(s-15.6)*1.2, 17.8-(abs(s-15.6)-7.8)*.526))
     # the lantern of the thirteenth century
     t = 8.9
     for a, b in (((-t, -t), (t, -t)), ((t, -t), (t, t)), ((t, t), (-t, t)), ((-t, t), (-t, -t))):

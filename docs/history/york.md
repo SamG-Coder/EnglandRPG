@@ -83,7 +83,7 @@ The city that the game shows, and what stood there. The quarter from the road ou
 ## The Minster
 
 - **E** In 1368 the nave of 1291 to 1354 was roofed. It had no western towers yet: they were begun about 1432 and 1456. The transepts, the central tower and the chapter house of the thirteenth century stood. The low choir of archbishop Roger was still used. Archbishop Thoresby's new east end had been begun outside it in 1361, and its first four bays were probably done by 1373 (8). The city's own record dates the western towers a century earlier. We follow the Victoria County History.
-- **R** So from College Street he sees scaffolds, a treadwheel crane and walls at different heights. Poles, hurdles and the great wheel are after pictures of building sites of the time. How far the work was in that very year is not recorded.
+- **R** So from College Street he sees scaffolds, a treadwheel crane and walls at different heights. Poles, hurdles and the great wheel are after pictures of building sites of the time. How far the work was in that very year is not recorded. **C** The masons' yard east of it, with lodges of boards, benches, stacks of worked stone, oak and lime.
 - **R** The height and the roof of the old central tower. It was taken down after its fall in 1407.
 - **R** Its roofs are of cast lead in sheets, with rolls about 65 cm apart. That is how great churches were roofed. We have not looked for the York accounts of it.
 - **E** The close had a wall 12 ft high by a licence of 1285 (8).
@@ -92,6 +92,8 @@ The city that the game shows, and what stood there. The quarter from the road ou
 ## The fields outside
 
 - **C** Hedges of blackthorn and hazel with elms in them, behind the gardens of Monkgate and between the fields. They are the hedges of the village. We have no plan of the fields here in 1368.
+- **R** Open fields in furlongs with narrow strips, as in the villages round about, and meadows by the rivers. In the middle of September most of them carry stubble, on some the last sheaves still dry, others lie fallow or are ploughed. **C** where each of them lies, and that weeds stay green in the furrows between the strips.
+- **C** The roads into the country beyond the last houses, the track round the city outside of its ditch, and the lower and upper course of the two rivers beyond the present survey.
 
 ## The market
 
@@ -109,9 +111,13 @@ The city that the game shows, and what stood there. The quarter from the road ou
 
 - **E** The lines of the streets, the walls, the two rivers and the parish churches are measured on the present map (11), as in the first quarter. Later than 1368 and left out are Parliament Street, Piccadilly, Clifford Street, The Stonebow, Station Road, Station Avenue, Station Rise, Leeman Road, St Leonard's Place, Duncombe Place, Museum Street and Deangate, and of the gates Victoria Bar and the Red Tower. A lane whose name we do not know to be old enough has none in the game.
 - **C** The houses along them, some 2,500, and which of them stand at a corner, have a shop or a garden wall. **E** The city had about eleven thousand people in 1377 (10).
+- **R** Behind each house a long narrow plot with a yard, sheds, a garden and fruit trees, as was usual in English towns. **C** the edges of each plot, what grows there and which sheds stand on it. We know of no plan of them from this time.
+- **C** Gardens, orchards, barns and lodgings within the walls of the abbey, the friaries and the hospital, and the size of the churchyards.
 - **E** The wall is about 4 m high and 1.8 m wide, with a ditch 18 m wide and 3 m deep and 39 towers (32). **R** The towers stand where the map still has them. **C** the others.
-- **E** Micklegate Bar has four storeys, the lower ones of the twelfth century and the upper ones of the fourteenth. Bootham Bar had its portcullis and barbican in the fourteenth century. Walmgate Bar has its barbican still (32). **R** The three are drawn after what stands today, without what was changed later. **C** the posterns.
-- **E** The King's Tower of the castle was built between 1245 and about 1272 on the mound, with a ground plan like a leaf of four lobes, two storeys, walls of 2.9 m and a gatehouse on its south side. About 1360 one lobe cracked and was mended. The bailey had a curtain with towers, a great gatehouse, a chapel and, from 1344, the mint (33). **C** The size of the bailey, what stands in it besides, and that anybody may walk in by day.
+- **E** Micklegate Bar has four storeys, the lower ones of the twelfth century and the upper ones of the fourteenth. Bootham Bar had its portcullis and barbican in the fourteenth century. Walmgate Bar has its barbican still (32). **R** The three are drawn after what stands today, without what was changed later. **C** how the posterns look.
+- **E** Skeldergate Postern lay where a line of wall ran down to a tower at the river. Towers stood on both banks of the Ouse at the ends of the walls, and chains or booms between them could close it (41). **C** the shape of the towers and the height of that wall.
+- **E** William I dammed the Foss just below the castle. The king's pool above the dam reached beyond Layerthorpe and often fell into disrepair. The Castle Mills by the dam are known from the early twelfth century on (40). **C** where exactly the dam stands here and how it is made: boards on piles, clay and stones between them, and an opening for the water that nobody needs. The sources say nothing about it. The mills themselves are not there yet.
+- **E** The King's Tower of the castle was built between 1245 and about 1272 on the mound, with a ground plan like a leaf of four lobes, two storeys, walls of 2.9 m and a gatehouse on its south side. About 1360 one lobe cracked and was mended. The bailey had a curtain with towers, a great gatehouse, a chapel and, from 1344, the mint (33). **C** The size of the bailey, what stands in it besides, that masons still have a yard there in 1368, and that anybody may walk in by day.
 - **E** Ouse Bridge was rebuilt in stone after 1154 and had a chapel, the city's prison, houses and shops on it, and in 1367 a public privy. It fell in the flood of 1564 (34). **C** Six arches, which houses stand on it, and the look of the chapel of St William.
 - **E** St Mary's Abbey had a church 110 m long, finished by 1294, and a wall of its own, crenellated in 1318, that runs along Bootham (35). St Leonard's Hospital could take 240 sick people (36). The four houses of friars and the priory of Holy Trinity are where the records put them (37, 38). **C** Their buildings, of which hardly a measure is known.
 - **R** The staiths on the Ouse and on the Foss, where goods came up by boat. **C** Their walls of stone, the posts, the casks and the boats. The boats are keels and cobles with planks that overlap.
@@ -174,3 +180,5 @@ The city that the game shows, and what stood there. The quarter from the road ou
 37. *Victoria County History, York* III, pp. 283 to 296, the friaries. <https://www.british-history.ac.uk/vch/yorks/vol3/pp283-296>
 38. *Holy Trinity Church, Micklegate, York*. <https://en.wikipedia.org/wiki/Holy_Trinity_Church,_Micklegate,_York>
 39. *Victoria County History, City of York*, 1961, pp. 84 to 91, crafts and where they lived. <https://www.british-history.ac.uk/vch/yorks/city-of-york/pp84-91>
+40. The same, pp. 506 to 510, mills and fishponds. <https://www.british-history.ac.uk/vch/yorks/city-of-york/pp506-510>
+41. The same, pp. 510 to 520, city walls, bars, posterns and bridges. <https://www.british-history.ac.uk/vch/yorks/city-of-york/pp510-520>

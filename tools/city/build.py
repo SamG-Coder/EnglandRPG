@@ -91,7 +91,7 @@ class City:
         self.trades = []
         self.signs, self.ales = [], []
         self.village = Village()
-        self.taken, self.footprints = [], []
+        self.taken, self.footprints, self.gates = [], [], {}
         # what people come for: doors, shop boards, stalls and carts
         self.doors, self.counters, self.sellers, self.stalls, self.carts = [], [], [], [], []
         # what shines and smokes, and the parts that shine
@@ -949,10 +949,11 @@ class City:
             self.looks.setdefault(name, []).append(0)
         for name, rows in it.loose().items():
             self.prototype(name, lambda: lane.piece(name)).extend((rows-np.array([*it.shift, 0., 0., 0., 0.])).tolist())
-        self.beside('Wolds', it.hills(toe=self.toe))
+        self.beside('Wolds', it.hills(toe=self.toe, foot=self.lowland))
 
-    # how high the hills beyond the lane are at the most, from where
-    toe = None
+    # how high the hills beyond the lane are at the most, from where, and the land
+    # at their feet
+    toe = lowland = None
 
     def leaves(self, spots, shift=(0., 0., 0.)):
         """Loose leaves on the floor of a wood."""

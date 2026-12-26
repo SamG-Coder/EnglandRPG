@@ -152,5 +152,37 @@ class Land(unittest.TestCase):
                 self.assertGreater(self.new.over(*q.T).min(), .5)
 
 
+class Walls(unittest.TestCase):
+    def test_the_stones_reach_the_gates(self):
+        ends = np.array([q[k] for q in town.masonry().values() for k in (0, -1)], float)
+        for name, (at, way) in town.BARS.items():
+            far = np.sort(np.hypot(*(ends-at).T))[:2]
+            self.assertLess(far.max(), 4.6, name)
+        for name, (at, way) in town.POSTERNS.items():
+            far = np.sort(np.hypot(*(ends-at).T))[:2]
+            # On one side of it may stand a tower, 5.6 m from its middle.
+            tower = np.hypot(*(np.array(town.RIVER_TOWERS)-at).T).min()
+            self.assertLess(far[0], 5.3, name)
+            self.assertTrue(far[1] < 5.3 or tower < 5.6+4.4, name)
+
+    def test_pieces_of_unlike_size_meet_at_a_bend(self):
+        for name, line in town.masonry().items():
+            pieces = town.pieces(line)
+            for (a, d, n, size), (b, e, _, other) in zip(pieces[:-1], pieces[1:]):
+                turn = d[0]*e[1]-d[1]*e[0]
+                if np.hypot(turn, d@e-1.) < .16:
+                    self.assertLess(abs(size-other)*.605, .16, name)
+                    continue
+                out = -np.sign(turn)*.605
+                p = a+d*n*size*8.+np.array([-d[1], d[0]])*out*size
+                q = b+np.array([-e[1], e[0]])*out*other
+                self.assertLess(np.hypot(*(p-q)), .03, name)
+
+    def test_towers_on_the_ouse_stand_at_its_banks(self):
+        for p in town.RIVER_TOWERS:
+            far = min(np.hypot(*(np.clip(((np.array(p)-a)@(b-a))/((b-a)@(b-a)), 0., 1.)*(b-a)+a-p)) for a, b in zip(town.OUSE[:-1], town.OUSE[1:]))
+            self.assertLess(abs(far-town.OUSE_HALF.mean()), 5.)
+
+
 if __name__ == '__main__':
     unittest.main()

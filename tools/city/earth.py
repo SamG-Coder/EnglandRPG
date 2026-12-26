@@ -6,16 +6,19 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 from scipy.interpolate import RBFInterpolator
 
+import backs
+import country
 import ground as land
 import plan
 import swims
 import town
+import way
 from weather import smooth
 
 # The map of the hills reaches far beyond the walls, where they end.
 FAR = np.array([-1500., -1700.]), np.array([1100., 900.])
 COARSE = 4.
-BEDS = np.array([-1300, -1290]), np.array([620, 300])
+BEDS = np.array([-1510, -1710]), np.array([620, 340])
 # The mounds of the two castles: the middle, half the width of the top and of
 # the foot, and the height.
 MOUNDS = ((-93., -771.), 14.4, 29.5, 9.6), ((-325., -980.), 6., 26., 9.)
@@ -155,7 +158,12 @@ class Earth(land.Ground):
         x, y = np.meshgrid(*(np.arange(lo, hi)+.5 for lo, hi in zip(*BEDS)), indexing='ij')
         ouse, level = self.channel(town.OUSE, town.OUSE_HALF, x, y), np.full(x.shape, town.OUSE_WATER, 'f4')
         foss, other = self.channel(town.FOSS, town.FOSS_HALF, x, y), self.pent
-        self.bed, self.water = np.minimum(ouse, foss).astype('f4'), np.where(ouse < foss, level, other).astype('f4')
+        bed, level = np.minimum(ouse, foss), np.where(ouse < foss, level, other)
+        for line, half, big in town.FURTHER:
+            more = self.channel(line, half, x, y, town.OUSE_WATER if big else town.POOL_WATER if line[0][1] > -500 else town.FOSS_WATER)
+            level = np.where(more < bed, self.pent, level)
+            bed = np.minimum(bed, more)
+        self.bed, self.water = bed.astype('f4'), level.astype('f4')
 
     def deep(self, x, y):
         """The bed of the nearest river, and high above the land elsewhere."""
@@ -165,15 +173,30 @@ class Earth(land.Ground):
         at = [np.ravel(q)-lo-.5 for q, lo in zip((x, y), BEDS[0])]
         return ndimage.map_coordinates(grid, at, order=1, mode='nearest').reshape(np.shape(x))
 
-    def channel(self, line, half, x, y):
+    def ragged(self, x, y):
+        """How far the bank of a river comes into the water at a point, for no
+        river has cut its banks along a ruler. Where people have built on them
+        they stay as they are."""
+        if not hasattr(self, 'built'):
+            self.built = ndimage.distance_transform_edt(~self.coarse(town.walk()+[town.band(line, 3.) for line in town.QUAYS.values()]))*COARSE
+        p = np.stack([np.ravel(x), np.ravel(y), 0.*np.ravel(x)], 1)
+        out = 5.2*smooth((land.noise(p, 41., 76)-.42)/.34)+1.5*(land.noise(p, 11., 77)-.2)
+        far = np.minimum(self.there(self.built, *p.T[:2]), swims.by(*p.T[:2]))
+        return (np.maximum(out, 0.)*smooth((far-13.)/16.)).reshape(np.shape(x))
+
+    def channel(self, line, half, x, y, level=None):
         """How deep a river has cut there. Beyond its banks this is higher than
         the land."""
         far, run = land.beside([line], x, y, 130.)
         off = far-np.interp(run, along(line), half)
-        level = town.OUSE_WATER
-        if line is town.FOSS:
-            level = self.pent = np.where(run < town.DAM, town.POOL_WATER, town.FOSS_WATER)
-        return np.where(far < 125., level+np.where(off < 0., np.maximum(.5*off, -2.9), 1.7*off), 50.)
+        near = abs(off) < 12.
+        off[near] += np.minimum(self.ragged(x[near], y[near]), .34*np.interp(run[near], along(line), half))
+        if level is None:
+            level = town.OUSE_WATER
+            if line is town.FOSS:
+                level = np.where(run < town.DAM, town.POOL_WATER, town.FOSS_WATER)
+        self.pent = level
+        return np.where(far < 125., level+np.where(off < 0., np.maximum(.5*off, -2.9), 1.7*off), 300.)
 
     def fields(self, x, y):
         z = super().fields(x, y)
@@ -241,8 +264,9 @@ class Earth(land.Ground):
             across, out = abs(q@np.array([way[1], -way[0]])), q@way
             near = (across < 40.) & (abs(out) < 32.)
             within = np.where(across > 5.2+.55*np.maximum(-out-4.5, 0.), np.clip((across-5.2)/5.5, .2, 1.), 0.)
-            beyond = np.where(out < 17.6, np.clip((across-3.5)/.4, 0., 1.), smooth((across-3.6)/2.2)) if bar else smooth(
-                (across-3.4)/1.6)
+            # Without a barbican the bank comes down to the gate as it does inside.
+            beyond = np.where(out < 17.6, np.clip((across-3.5)/.4, 0., 1.), smooth((across-3.6)/2.2)) if bar else np.where(
+                across > 5.2, np.clip((across-5.2)/5.5, .2, 1.), 0.)
             share[near] *= np.where(inner, within, beyond)[near]
         # Where a wall ends its bank and its ditch run out.
         for at, way in ENDS:
@@ -330,8 +354,84 @@ class Earth(land.Ground):
             cover[some] = cover[some]*(1.-on)+grass*on
         return cover
 
+    # What lies behind the houses, a backs.Plan, as soon as they stand.
+    plan = None
+
+    def wild(self, x, y):
+        if self.plan is None:
+            return super().wild(x, y)
+        p = np.stack([x, y, 0.*x], 1)
+        # Bare ground runs out into the grass by and by.
+        much = .62*land.noise(p, 7., 463)+.25*land.noise(p, 2.1, 464)+.13*land.noise(p, .6, 467)
+        return np.where(self.use == 0, .25+.75*smooth((much-.36)/.17), np.isin(self.use, backs.GREEN))
+
+    def meadow(self, x, y):
+        """How much of the ground is meadow by a river and no field."""
+        p = np.stack([x, y, 0.*x], 1)
+        far = (self.deep(x, y)-self.beds(self.water, x, y))/1.7-34.-40.*land.noise(p, 60., 464)
+        return 1.-smooth((far+9.*(land.noise(p, 9., 471)-.5)+4.*(land.noise(p, 2.4, 472)-.5)+4.)/17.)
+
+    def crops(self, x, y):
+        """Meadows by the rivers, open fields elsewhere."""
+        # The coarse sheet outside cannot hold the strips. They fade before it.
+        inner = np.minimum(np.minimum(x-self.lower[0], self.upper[0]-x), np.minimum(y-self.lower[1], self.upper[1]-y))
+        fields = country.tone(np.asarray(x)+way.YORK[0], np.asarray(y)+way.YORK[1], smooth((inner-8.)/110.), 4.)
+        p = np.stack([x, y, 0.*x], 1)
+        wet = self.meadow(x, y)
+        lush = np.array([.092, .114, .042])*np.exp(.5*(land.noise(p, 21., 465)-.5)+.25*(land.noise(p, 5., 466)-.5))[:, None]
+        fields = fields+(lush-fields)*wet[:, None]
+        # Beasts graze the slopes of the ditch, and the fields begin beyond.
+        _, side = self.wall_side(x, y)
+        rough = land.GRASS+(land.SPENT-land.GRASS)*np.clip(.38+.9*(land.noise(p, 5.2, 41)-.5)+.8*(land.noise(p, .8, 42)-.5), 0., 1.)[:, None]
+        begin = np.where(self.outer(x, y), 1., smooth((side-46.-16.*(land.noise(p, 23., 469)-.5))/9.))
+        return rough+(fields-rough)*begin[:, None]
+
+    def lap(self, x, y):
+        """Metres from the track that goes round the city outside of its ditch."""
+        _, side = self.wall_side(x, y)
+        p = np.stack([np.ravel(x), np.ravel(y), 0.*np.ravel(x)], 1)
+        return abs(side-31.5-5.*(land.noise(p, 38., 470).reshape(np.shape(x))-.5))
+
+    def road(self, x, y):
+        """Metres from the middle of a road into the country."""
+        return land.beside(town.ROADS, x, y, 14.)[0]
+
+    def tilled(self, p, tone, cover):
+        """The ground of the plots: trodden yards, dug beds, paths and grass."""
+        use = self.use
+        some, fine = backs.loose(p, 6.5, 461), backs.loose(p, 1.9, 462)
+        soil = land.DRY+(land.DAMP-land.DRY)*np.clip(.30+.9*(some-.5)+.5*(fine-.5), 0., 1.)[:, None]
+        # Neighbours mow and water at different times.
+        own = backs.dice(self.plan.parcels(p), 465)
+        grass = land.GRASS+(land.SPENT-land.GRASS)*np.clip(.55*own+.7*(some-.45)+.4*(fine-.5), 0., 1.)[:, None]
+        grass = grass*np.exp(.30*(own*7. % 1.-.5))[:, None]
+        weeds = {backs.YARD: .8*smooth((.55*some+.45*fine-.60)/.08), backs.BED: .30*smooth((fine-.55)/.12),
+                 backs.PATH: .25*smooth((fine-.60)/.10), backs.COURT: .75*smooth((.7*some+.3*fine-.52)/.10),
+                 backs.CHIPS: .22*smooth((fine-.62)/.10)}
+        dug = np.array([.126, .094, .064])*np.exp(.5*(fine-.5))[:, None]
+        chips = soil+(np.array([.36, .335, .28])-soil)*(.25+.60*smooth((.6*some+.4*fine-.36)/.24))[:, None]
+        for kind in range(1, len(backs.NAMES)):
+            on = use == kind
+            if not on.any():
+                continue
+            much = weeds[kind][on] if kind in weeds else 1.-.5*smooth((.4*some[on]+.6*fine[on]-.66)/.08)
+            bare = {backs.BED: dug[on], backs.PATH: soil[on]*1.12, backs.COURT: soil[on]*1.06, backs.CHIPS: chips[on]}.get(kind, soil[on])
+            tone[on] = bare+(grass[on]-bare)*much[:, None]
+            cover[on] = much
+        return tone, cover
+
     def colour(self, x, y):
+        p = np.stack([x, y, 0.*x], 1)
+        if self.plan is not None:
+            self.use = self.plan.at(x, y)
         tone, cover = super().colour(x, y)
+        if self.plan is not None:
+            tone, cover = self.tilled(p, tone.copy(), np.array(cover))
+            loose = 1.6*(land.noise(p, 6., 467)-.5)
+            on = np.maximum(1.-smooth((self.road(x, y)+loose-2.1)/1.5), .8*(1.-smooth((self.lap(x, y)+loose-.9)/1.3)))
+            on = on*(self.away(x, y) > .3)*(self.use == 0)*(self.over(x, y) > 1.5)
+            dirt = land.DRY*np.exp(.4*(land.noise(p, 4., 468)-.5))[:, None]
+            tone, cover = tone+(dirt-tone)*on[:, None], cover*(1.-.94*on)
         # Nothing grows below the water, and little on the foreshore.
         wet = smooth((1.1+.7*(land.noise(np.stack([x, y, 0.*x], 1), 2.3, 75)-.5)-self.over(x, y))/.9)
         return tone*(1.-wet[:, None])+land.DAMP*wet[:, None], cover*(1.-wet)
@@ -351,21 +451,42 @@ class Earth(land.Ground):
         shore = lambda x, y: self.deep(x, y) < 6.
         # A sheet begins so far inside of the finer one that no cell of it
         # leaves a gap: half the diagonals of both cells.
-        rough = lambda x, y: (near(x, y) < 8.6) | (wall(x, y) < 24.) | shore(x, y)
+        beds = lambda x, y: self.plan is not None and self.plan.fine(x, y) | (self.road(x, y) < 6.5) | (self.lap(x, y) < 3.4)
+        rough = lambda x, y: (near(x, y) < 8.6) | (wall(x, y) < 24.) | shore(x, y) | beds(x, y)
         kerb = lambda x, y: np.min([beside(line, x, y) for line in town.QUAYS.values()], 0)
         ends = lambda x, y: np.min([np.hypot(x-a, y-b) for line in town.QUAYS.values() for a, b in line], 0)
         # Where a slip is cut into a bank no coarser sheet may lie, for it would
         # come through the finer one.
         slip = swims.by
         return [(a, c, b, d, .125, lambda x, y: old(x, y) < .95, 0.),
-                (e, g, f, h, .5, lambda x, y: (old(x, y) >= .45) & ((near(x, y) < 3.6) | (slip(x, y) < 3.4)) & (kerb(x, y) > 1.1), .012),
+                (e, g, f, h, .5, lambda x, y: (old(x, y) >= .45) & ((near(x, y) < 2.9) | (slip(x, y) < 3.4) | (kerb(x, y) < 4.8)) & (kerb(x, y) > 1.1), .012),
                 *((round(min(a[0], b[0]))-5., round(max(a[0], b[0]))+5., round(min(a[1], b[1]))-5., round(max(a[1], b[1]))+5., .125,
                    lambda x, y: (kerb(x, y) < 2.3) | (ends(x, y) < 4.4), .006) for a, b in town.QUAYS.values()),
                 (-110., 112., -126., 122., .5, lambda x, y: (near(x, y) >= .9) & ((wall(x, y) < 27.) | (near(x, y) < 9.)), .03),
                 (e, g, f, h, 1.6, lambda x, y: (near(x, y) >= .4) & rough(x, y) & (kerb(x, y) > 3.) & (slip(x, y) > .2) &
                  ~((x > -108.) & (x < 110.) & (y > -124.) & (y < 120.) & ((wall(x, y) < 25.) | (near(x, y) < 7.))), .045),
                 (e, g, f, h, 4., lambda x, y: ~((near(x, y) < .3) | (wall(x, y) < 20.) | (self.deep(x, y) < 0.) | (slip(x, y) < -1.6)), .08),
-                (-1504., 1096., -1696., 904., 16., lambda x, y: (x < e+8.) | (x > g-8.) | (y < f+8.) | (y > h-8.), .3)]
+                (-1504., 1096., -1696., 904., 4., lambda x, y: ((x < e+4.) | (x > g-4.) | (y < f+4.) | (y > h-4.)) & (
+                    (self.road(x, y) < 11.) | (self.deep(x, y) < 6.)), .06),
+                (-1504., 1096., -1696., 904., 16., lambda x, y: ((x < e+8.) | (x > g-8.) | (y < f+8.) | (y > h-8.)) & (self.deep(x, y) > 0.), .45)]
+
+    def horizon(self, mesh):
+        """From the edge of the last sheet, which is a square, to the horizon."""
+        a, r = np.meshgrid(np.linspace(0., 2.*np.pi, 385), [1284., 1330., 1480., 1800., 2500., 3600., 5200.], indexing='ij')
+        round_ = smooth((r-1330.)/1500.)
+        r = r*(round_+(1.-round_)/np.maximum(abs(np.cos(a)), abs(np.sin(a))))
+        x, y = -204.+r*np.cos(a), -396.+r*np.sin(a)
+        z = self.fields(x.ravel(), y.ravel()).reshape(x.shape)-.75
+        z = z+(-2.4+9.*smooth((r-1500.)/3000.)-z)*round_
+        n, m = x.shape
+        i, j = (q.ravel() for q in np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij'))
+        q = i*m+j
+        f = np.concatenate([np.stack([q, q+1, q+m+1], 1), np.stack([q, q+m+1, q+m], 1)])
+        # seen from above
+        f = f[:, ::-1] if np.cross(np.array([*(np.array([x[0, 1]-x[0, 0], y[0, 1]-y[0, 0]])), 0.]),
+                                   np.array([x[1, 1]-x[0, 0], y[1, 1]-y[0, 0], 0.]))[2] < 0. else f
+        mesh.add(np.stack([x, y, z], -1).reshape(-1, 3), np.broadcast_to([0., 0., 1.], (n*m, 3)), np.stack([x, y], -1).reshape(-1, 2),
+                 self.crops(x.ravel(), y.ravel()), 'ground', f, 1., 1.)
 
     @property
     def first(self):

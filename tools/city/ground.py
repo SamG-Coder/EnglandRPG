@@ -266,7 +266,7 @@ class Ground:
         bumps = (noise(p, .5, 31)*.6+noise(p, .14, 32)*.4).reshape(np.shape(x))
         patch = noise(p, 3.4, 33).reshape(np.shape(x))
         path = smooth((.62-far+.5*(bumps-.5))/.36)
-        return np.clip(np.maximum(.95*path, smooth((patch*.55+bumps*.6-.72)/.12)*.9), 0., 1.)
+        return np.clip(np.maximum(.95*path, smooth((patch*.55+bumps*.6-.735)/.17)*.75), 0., 1.)
 
     def colour(self, x, y):
         """The tone of the ground and how much grass grows there."""
@@ -280,9 +280,7 @@ class Ground:
         grass = GRASS+(SPENT-GRASS)*spent
         yard, street, rim = self.under(x, y)
         green = (side > -13.) & (near > .02)
-        # Gardens and grass in the yards that are only seen from above.
-        green |= (near > 6.) & (np.sin(x/6.1+np.sin(y/9.)*1.7)+np.sin(y/7.3+np.sin(x/11.)*1.4) > .1)
-        cover = np.where(green | yard, 1., 0.)
+        cover = np.where(green | yard, 1., np.where(near > 6., self.wild(x, y), 0.))
         # The edge of what is trodden is nowhere sharp.
         edge = smooth((near-.05-1.0*mid*slow*2.)/.75)
         cover = np.where(yard, .95-.5*smooth((mid-.62)/.15), cover*edge)
@@ -292,11 +290,18 @@ class Ground:
             cover[verge] = .9*smooth((.9*mid[verge]+.5-rim[verge])/.5)
         cover = self.grown(p, cover, near)
         far = (side > 40.) & (near > 5.) | self.outer(x, y)
+        grass = np.where(far[:, None], self.crops(x, y), grass)
+        return soil*(1.-cover[:, None])+grass*cover[:, None], np.where(far, np.maximum(cover, .8), cover)
+
+    def wild(self, x, y):
+        """Gardens and grass in the yards that are only seen from above."""
+        return np.sin(x/6.1+np.sin(y/9.)*1.7)+np.sin(y/7.3+np.sin(x/11.)*1.4) > .1
+
+    def crops(self, x, y):
+        """The colour of the fields outside."""
         band = np.floor((x*.83-y*.56)/70.)+np.floor((x*.5+y*.86)/160.)*3.
         tone = np.stack([np.sin(band*1.7), np.sin(band*2.9), np.sin(band*4.1)], -1)*.18+1.
-        fields = np.array([.135, .118, .055])*tone
-        grass = np.where(far[:, None], fields, grass)
-        return soil*(1.-cover[:, None])+grass*cover[:, None], np.where(far, np.maximum(cover, .8), cover)
+        return np.array([.135, .118, .055])*tone
 
     def grown(self, p, cover, near):
         """How much grass grows there after all."""
@@ -375,7 +380,11 @@ class Ground:
                 mesh.add(np.concatenate([p, p-[0., 0., self.HEM*step]]), some(n), np.concatenate([p[:, :2], p[:, :2]+.7*self.HEM*step]),
                          some(tone), 'ground', np.concatenate([np.stack([t[:, 0], t[:, 0]+m, t[:, 1]+m], 1),
                                                                np.stack([t[:, 0], t[:, 1]+m, t[:, 1]], 1)]), some(.8+.2*cover), some(cover))
-        # the country beyond, to the horizon
+        self.horizon(mesh)
+        return mesh
+
+    def horizon(self, mesh):
+        """The country beyond."""
         angle = np.linspace(0., 2*np.pi, 97)
         ring = np.array([330., 420., 560., 800., 1200., 1900., 3000., 5200.])
         a, r = np.meshgrid(angle, ring, indexing='ij')
@@ -388,7 +397,6 @@ class Ground:
         f = np.concatenate([np.stack([q, q+1, q+m+1], 1), np.stack([q, q+m+1, q+m], 1)])
         mesh.add(np.stack([x, y, z], -1), n, np.stack([x, y], -1),
                  np.broadcast_to([.105, .100, .050], x.shape+(3,)), 'ground', f, 1., 1.)
-        return mesh
 
     def barriers(self, taken, rooms=(), limit=16384, less=None):
         """Everything that is not open ground or the floor of a room, as upright

@@ -177,6 +177,25 @@ WALLS = {
     'Lendal': [(-561, -259), (-554, -247), (-537, -220), (-516, -191), (-562, -155), (-543, -136), (-503, -89), (-443, -22),
                (-435, -13)],
 }
+# The stones do not end where the bank does. Some reach into the water: which
+# point of a line lies elsewhere for them. By the North Street Postern the tower
+# itself stands there. And at the great gates they reach into the tower, whose
+# side is 4.6 m from its middle.
+INTO_BAR = 4.4
+INTO_POSTERN = 5.2
+STONES = {
+    'Layerthorpe': {-1: (261.7, -167.2)},
+}
+# And walls without a bank, down to the rivers.
+LOW = {
+    'Lendal Tower': [(-577, -278), (-561, -259)],
+    'Skeldergate Postern east': [(-209, -963.8), (-255.4, -972.6)],
+    'Skeldergate Postern west': [(-266.6, -974.6), (-281, -977)],
+}
+# Towers where a wall ends: on the banks of the Ouse, from which a chain closed
+# the river, and smaller ones.
+RIVER_TOWERS = [(-579.5, -281), (-606.1, -323.7)]
+END_TOWERS = [(-207.5, -963.6), (262.5, -167.8), (467, -543), (114, -934)]
 # The great gates besides Monk Bar: the middle of each and the way out of it.
 # All had a barbican like that one.
 BARS = {
@@ -195,7 +214,40 @@ FOSS = [(293, -38), (271, -85), (268, -125), (300, -200), (366, -272), (400, -35
         (158, -532), (66, -546), (33, -558), (8, -588), (-12, -628), (-19, -663), (-6, -699), (24, -752), (46, -803),
         (52, -858), (40, -940), (30, -985), (-1, -1040), (-3, -1100), (13, -1196)]
 FOSS_HALF = [7, 8, 11, 34, 52, 58, 50, 38, 26, 15, 9, 8, 13, 15, 15, 16, 18, 18, 17, 9, 9, 9, 10, 10]
-
+# How they go on where only the eye follows them: a line, half its width at each
+# of its points, and whether it is the Ouse. The Foss comes out of wet woodland
+# and falls into the Ouse below the castle.
+FURTHER = [
+    ([(-1274, 63), (-1352, 168), (-1448, 262), (-1530, 318)], [27, 27, 26, 26], True),
+    ([(-3, -1292), (66, -1420), (148, -1556), (196, -1720)], [27, 28, 28, 29], True),
+    ([(293, -38), (317, 20), (351, 78), (365, 146), (352, 214)], [7, 4.6, 3.4, 2.4, 1.3], False),
+    ([(13, -1196), (10, -1240), (-14, -1290)], [10, 11, 12], False),
+]
+# The roads from the bars into the country, as cart tracks. No one can go there.
+ROADS = [
+    [(-552, 106), (-628, 176), (-716, 262), (-842, 356), (-1010, 520), (-1160, 742), (-1230, 900)],         # Bootham, to the north
+    [(-369, 141), (-318, 222), (-262, 330), (-232, 478), (-160, 690), (-128, 900)],                         # Gillygate
+    [(-874, -845), (-938, -938), (-1024, -1042), (-1130, -1204), (-1290, -1390), (-1500, -1580)],           # Blossom Street, to Tadcaster
+    [(524, -858), (604, -906), (716, -938), (846, -932), (984, -964), (1094, -958)],                        # Walmgate, to Hull
+    [(217, -986), (231, -1050), (226, -1140), (262, -1270), (268, -1430), (318, -1690)],                    # Fishergate, along the Ouse
+    [(-262, -962), (-260.9, -974), (-253, -989), (-238, -1012), (-206, -1086), (-150, -1190), (-84, -1330), (-10, -1480), (40, -1690)],   # the bank below Skeldergate
+]
+# Where people go on from the end of a street: to a gate, to the water, to the
+# next street. Half the width comes first.
+TRODDEN = [
+    (1.5, [(-497, -234), (-506, -249), (-517, -268), (-529, -285), (-534, -301)]),        # Coney Street, to the Ouse
+    (1.4, [(178, -451), (187, -462), (191, -474), (196, -489)]),                          # Hungate, to the Foss
+    (1.3, [(98, -729), (88, -734), (70, -737), (46, -745)]),
+    (1.7, [(215, -957), (214.6, -974.5), (217, -987)]),                                   # through Fishergate Bar
+    (1.7, [(-262, -957), (-260.9, -974)]),                                                # through Skeldergate Postern
+    (1.2, [(-597, -347), (-604, -341), (-613, -330.5), (-620, -321)]),                    # through North Street Postern
+    (1.2, [(338, -657), (340, -640), (351, -622), (354, -598), (345, -566), (335, -535), (332, -511)]),
+    (1.4, [(-633, -832), (-645, -842), (-665, -836), (-700, -812), (-735, -789), (-770, -764), (-792, -749)]),  # below the wall to Micklegate
+    (1.4, [(118, -389), (128, -383)]),
+    (1.6, [(256, -189), (260, -184), (266, -183)]),
+    (1.3, [(-62, -716), (-45, -701), (-37, -683), (-33, -664), (-29.5, -643)]),          # from the castle to the dam of its mills
+    (1.2, [(1, -647), (14, -651), (31, -665), (47, -691), (61, -715), (88, -734)]),       # and from there to Fishergate
+]
 
 
 def bent(line, half, turns=3):
@@ -250,6 +302,7 @@ CLOSES = {
 POSTERNS = {
     'Fishergate Bar': ((214.5, -974.5), (.05, -1.)),
     'North Street Postern': ((-613., -330.5), (-.67, .74)),
+    'Skeldergate Postern': ((-261., -973.6), (.17, -.985)),
 }
 
 # Height of the ground in metres above the paving of Monk Bar.
@@ -307,6 +360,51 @@ def passages():
                   ((-1.72, 16.), (1.72, 16.), (1.72, 18.4), (-1.72, 18.4)), ((-4.4, -4.5), (4.4, -4.5), (5.6, -9.4), (-5.6, -9.4))):
             out.append([tuple(np.array(p)@turn+at) for p in q])
     return out
+
+
+def masonry():
+    """Where walls of stone stand round the city, without those by Monk Bar."""
+    out = {}
+    for name, line in WALLS.items():
+        line = list(line)
+        for k, p in STONES.get(name, {}).items():
+            line[k] = p
+        out[name] = line
+    del out['North Street']
+    out |= {k: list(line) for k, line in LOW.items()}
+    for gates, reach, into in ((BARS, 12., INTO_BAR), (POSTERNS, 8.5, INTO_POSTERN)):
+        for at, way in gates.values():
+            at, side = np.array(at, float), np.array([way[1], -way[0]])/np.hypot(*way)
+            for line in out.values():
+                for k in (0, -1):
+                    if np.hypot(*(np.array(line[k])-at)) < reach:
+                        line[k] = tuple(at+side*np.copysign(into, (np.array(line[k])-at)@side))
+    return out
+
+
+def pieces(line, long=8., thick=.605):
+    """Where the pieces of a wall lie: for each stretch of its line the
+    beginning, the way along it, their number and their size.
+
+    A piece that is made to fit is also thicker or thinner. At a bend both run on
+    until their outer faces meet, as thick as each is there."""
+    line = np.asarray(line, float)
+    u = np.diff(line, axis=0)
+    u /= np.hypot(*u.T)[:, None]
+    turn = np.arccos(np.clip((u[1:]*u[:-1]).sum(1), -1., 1.))
+    more = np.zeros((len(u), 2))
+    for _ in range(16):
+        far = np.hypot(*np.diff(line, axis=0).T)+more.sum(1)
+        n = np.maximum(1, np.floor(far/long)).astype(int)
+        n += far*far > n*(n+1.)*long*long  # as near to its own size as can be
+        size = far/n/long
+        for i, a in enumerate(turn):
+            h, g = thick*size[i], thick*size[i+1]
+            if a > .16:
+                more[i, 1], more[i+1, 0] = (g-h*np.cos(a))/np.sin(a), (h-g*np.cos(a))/np.sin(a)
+            else:
+                more[i, 1] = more[i+1, 0] = thick*np.tan(.5*a)
+    return [(line[i]-u[i]*more[i, 0], u[i], int(n[i]), float(size[i])) for i in range(len(u))]
 
 
 def outline():

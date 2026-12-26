@@ -49,8 +49,9 @@ def corbel(mesh, centre, radii, low, rise, rng):
     mesh.ledges += [(a, b, .5, .8) for a, b in zip(q[:-1], q[1:])]
 
 
-def crown(mesh, centre, radius, low, high, count, rng, thick=.24):
-    """Merlons round the head of a turret, each of some stones that follow it."""
+def crown(mesh, centre, radius, low, high, count, rng, thick=.24, within=()):
+    """Merlons round the head of a turret, each of some stones that follow it, but
+    none where one of the other towers stands (within: middle and radius)."""
     c = np.asarray(centre, float)
     at, half, axes = [], [], []
     for i in range(count):
@@ -58,8 +59,10 @@ def crown(mesh, centre, radius, low, high, count, rng, thick=.24):
             k = 3 if z0 == low else 2
             a = 2*np.pi*(i+.62*((np.arange(k)+.5)/k-.5))/count+.3
             r = np.stack([np.cos(a), np.sin(a), 0.*a], 1)
+            for o, far in within:
+                r = r[np.linalg.norm((c+radius*r-o)[:, :2], axis=1) > far]
             at.append(c+r*(radius-.5*thick)+UP*.5*(z0+z1))
-            half.append(np.tile([.62*np.pi/count/k*radius*1.02-.002+grow/k, .5*thick+grow, .5*(z1-z0)-.002], (k, 1)))
+            half.append(np.tile([.62*np.pi/count/k*radius*1.02-.002+grow/k, .5*thick+grow, .5*(z1-z0)-.002], (len(r), 1)))
             axes.append(np.stack([np.cross(UP, r), r, np.broadcast_to(UP, r.shape)], 2))
     at, half, axes = (np.concatenate(q) for q in (at, half, axes))
     kit.boxes(mesh, at, half, stone.quarried(LIME, rng, len(at)), rng, axes, .015)
@@ -238,12 +241,16 @@ def barbican(mesh, rng):
         crown(mesh, c, .9, 5., .65, 5, rng)
 
 
-def curtain(mesh, rng, line, ground, thick=1.2):
+def curtain(mesh, rng, line, ground, thick=1.2, low=(2.2, 2.8)):
     """The city wall along a line of points, from the bar outwards.
 
-    ground(x, y) gives the height of the bank."""
+    ground(x, y) gives the height of the bank. low is where its stones begin,
+    outside and inside."""
     line = np.asarray(line, float)
     rough = dict(course=(.14, .30), block=(.16, .52), spread=.13, joint=(.004, .012), bevel=.016, wear=2.)
+    cell = .16
+    if low[0] < 2.:
+        rough, cell = dict(rough, course=(.26, .42), block=(.4, .95)), .4
     for a, b in zip(line[:-1], line[1:]):
         d = unit(np.append(b-a, 0.))
         out = np.cross(d, UP)*-1.
@@ -259,8 +266,8 @@ def curtain(mesh, rng, line, ground, thick=1.2):
         p, q = np.append(a, 0.), np.append(b, 0.)
         lo, hi = (p, q) if side is d else (q, p)
         front = lo+out*.5*thick
-        stone.wall(mesh, front, side, out, long, WALK, rng, start=2.2, cell=.16, **rough)
-        stone.wall(mesh, hi-out*.5*thick, -side, -out, long, WALK, rng, start=2.8, cell=.16, **rough)
+        stone.wall(mesh, front, side, out, long, WALK, rng, start=low[0], cell=cell, **rough)
+        stone.wall(mesh, hi-out*.5*thick, -side, -out, long, WALK, rng, start=low[1], cell=cell, **rough)
         stone.battlement(mesh, (lo+out*.5*thick)[:2], (hi+out*.5*thick)[:2], rng, out, WALK, thick=.38,
                          breast=.95, merlon=.8, wide=1.7, gap=.65, **rough)
         q = [lo-out*.5*thick, hi-out*.5*thick, hi+out*.5*thick, lo+out*.5*thick]

@@ -36,8 +36,11 @@ The first line needs numpy, scipy, a prepared village and about five minutes. It
 | `build.py` | puts the first quarter together and writes the scene |
 | `town.py` | the whole city in numbers: streets, rivers, bridges, bars, churches, great houses, staiths, stalls |
 | `plots.py` | the houses along those streets, and what fills the ground behind them |
-| `earth.py` | the ground of the whole city with its banks, ditches and beds of rivers |
-| `bars.py`, `spans.py`, `quay.py`, `landmarks.py` | walls and gates; bridges; staiths and boats; castle, abbey, friaries and hospital |
+| `backs.py` | who owns the ground behind the houses: yard, beds, orchard and path of each plot, its fences, sheds and trees, the gardens of the great houses and the churchyards |
+| `garden.py` | what stands on it: beds of vegetables, tenter frames, sheds, lean-tos, washing, haystacks, and stooks for the fields |
+| `masons.py` | the masons' yards at the Minster and in the castle, and what stands by the castle's stable |
+| `earth.py` | the ground of the whole city with its banks, ditches and beds of rivers, and the fields, roads and rivers outside |
+| `bars.py`, `spans.py`, `quay.py`, `dam.py`, `landmarks.py` | walls and gates; bridges; staiths and boats; what holds the pool of the Foss; castle, abbey, friaries and hospital |
 | `swims.py` | the slips into the rivers, their shores and the boxes that keep everybody else out |
 | `wards.py` | where people live, sell, talk and keep guard in the four quarters round the first one |
 | `whole.py` | builds on `build.py` and writes the whole city |
@@ -56,6 +59,18 @@ The origin is the middle of Monk Bar, x is east and y is north. Metres are true,
 - **People.** The quarters have ids that begin with their name, such as `ousegate-stall-fish-1`. `local` in [rounds.rs](../../src/parish/rounds.rs) takes the name off, so whatever holds for a stall, a shop or a cell holds there too. [Bodies for more people than there are bodies](../production/more-people.md#one-body-for-several) says who is seen.
 
 `tools/city/test_town.py` checks it: every street can be walked from Monk Bar, no house stands in a street or in the water, one goes level under every bar, a slip leads down into every water where he can swim, the ground goes on without a step round the ends of the staiths, and the first quarter lies as it lay.
+
+### Behind the houses
+
+`backs.Plan` knows the owner and the use of every half metre inside and outside the walls. Each front gets a strip back to where the plot of the next street begins. Near the house lies the yard, with a cask, a wood pile, a midden or a shed. Then come beds, grass or fruit trees, and a path along one side. Ground that no front reaches is divided into closes. The walls of great houses get barns and lodgings along their inside. `whole.py` stands copies of a few pieces on it, some 55,000 in all, because the scene has no room for that many corners of its own.
+
+Where a street ends, `town.TRODDEN` says where people go on: to a gate, to the water or to the next street. Nothing stands on those ways, and fences leave a gap for them.
+
+`town.WALLS` are the lines of the bank and the ditch, and no house may stand near them. So a changed line moves houses, and with them the places of the people. `town.STONES` and `town.LOW` let only the stones go further, down to a river without a bank, and `town.masonry` leads every line that ends near a gate into its tower. At a bend both pieces run on until their outer faces meet: `town.pieces` works that out with the size of each, because a piece that is made to fit is also thicker or thinner. Where the bank goes down to a gate, a piece with a deeper foot takes the place of the usual one.
+
+The colour of the fields comes from [`country.py`](../../tools/way/country.py), which the way uses too, in the same metres. So the furlongs go on from one place into the other. A colour lies on the corners of the ground, and those are 4 m apart out there. Each corner carries the mean of what lies round it, else the edge of every strip looks like a saw.
+
+[`holes.py`](../../tools/holes.py) looks straight down on a finished scene and lists every spot without ground. [`check_scene.py`](../../tools/check_scene.py) judges every corner by the program's own rules and names the part that breaks them; the program refuses the whole scene for a single one.
 
 ## A house that he can enter
 

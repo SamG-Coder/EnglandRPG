@@ -135,10 +135,11 @@ class Lane:
             seen |= tall & (up > most[k]-.010)
         return seen
 
-    def hills(self, step=9., toe=None):
+    def hills(self, step=9., toe=None, foot=None):
         """The edge of the Wolds as York sees it over the hedges: one cover of
         turf and crowns, below the trees that stand against the sky. toe says how
-        high they are at the most, for a city that reaches to their feet."""
+        high they are at the most, for a city that reaches to their feet, and foot
+        the height and the colour of its own land where they rise from it."""
         x, y = np.meshgrid(np.arange(-420., 720., step), np.arange(-820., 820., step), indexing='ij')
         shape = x.shape
         x, y = x.ravel(), y.ravel()
@@ -155,6 +156,10 @@ class Lane:
         grass, _, _, _ = self.land.cover(x, y)
         green = np.array([.030, .046, .018])*np.exp(.8*(noise(p, 9., 143)-.5)+.5*(noise(p, 40., 144)-.5))[:, None]
         tone = grass+(green-grass)*wood[:, None]
+        if foot is not None:
+            low, own = foot(x-self.shift[0], y-self.shift[1])
+            share = 1.-smooth((z-low-self.shift[2]-3.)/9.)
+            tone = tone+(own-tone)*share[:, None]
         ids = np.arange(len(x)).reshape(shape)
         a, b, c, d = ids[:-1, :-1].ravel(), ids[1:, :-1].ravel(), ids[1:, 1:].ravel(), ids[:-1, 1:].ravel()
         on = ground[np.stack([a, b, c, d])].max(0) > -46.2
