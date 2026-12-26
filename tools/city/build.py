@@ -353,6 +353,7 @@ class City:
         self.hang(there((.30, 1.05, 1.90)), d)
         self.floors += [(box(*q), high) for q in h.free()]
         self.taken += [box(*q) for q in h.shut()]
+        self.prison = [tuple(p) for p in corners]
         for s in h.seats():
             self.seats.append(dict(s, at=there(s['at']), front=level(s['front']), feet=flat(s['feet']).tolist(),
                                    sword=[flat(p).tolist() for p in s['sword']]))

@@ -196,6 +196,8 @@ Systems that know places in the village rest in York: service, herbs, labour, wo
 
 [cell.rs](../../src/viewer/living/law/cell.rs) is the prison. He sits in the kidcote with three others, can talk to them, and waits until he is let out on the market with his things, his sword included. If he leaves the city while something is open, the sum of the fines and half as much again is the price on his head there. It is counted for each place by itself, stands on the page of his debts, and all officers know him when he comes back.
 
+The room of the kidcote lies behind the houses of the market, where back yards would grow. `build.py` keeps its floor as `self.prison`, and the plan of the back yards leaves it free. The three other prisoners need a body in the cast like anybody else: whoever is neither named there nor listed as a double of somebody is never seen.
+
 If he is struck down in York he wakes in the hall of the inn.
 
 `tests/town.rs` plays all of it without a picture. [gaol.py](../../tools/city/gaol.py) builds the room.

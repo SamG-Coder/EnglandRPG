@@ -82,6 +82,15 @@ class Plots(unittest.TestCase):
             off = q[j, :2]-q[i, :2]
             self.assertTrue(abs(off@e[i]) > .46*(wide[i]+wide[j]) or abs(off@d[i]) > .46*(long[i]+long[j]))
 
+    def test_a_room_behind_the_houses_stays_free(self):
+        middle, half = town.LOWER+np.array([60., 66.]), np.array([4., 3.1])
+        room = [tuple(middle+half*q) for q in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        inside = lambda plan: [q for q in [f[:2] for f in plan.fences]+[b[:2] for b in plan.beds]+[s['at'] for s in plan.sheds]
+                               if (abs(np.asarray(q, float)-middle) < half).all()]
+        self.assertTrue(inside(self.plan))
+        plan = backs.Plan(self.rows, self.away, self.side, self.over, taken=[room], kinds=KINDS)
+        self.assertFalse(inside(plan))
+
     def test_people_go_on_where_a_street_ends(self):
         free = np.argwhere((self.away > 6.) & (self.over > 3.) & (abs(self.side) > 25.) & ~self.plan.built)
         a = self.plan.lower+(free[len(free)//3]+.5)*backs.STEP

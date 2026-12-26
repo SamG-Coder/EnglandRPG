@@ -657,7 +657,7 @@ class York(build.City):
         walls = [(line, 1.6) for line in (landmarks.ABBEY, landmarks.BAILEY+landmarks.BAILEY[:1])]
         walls += [(town.CLOSES[k]+town.CLOSES[k][:1], .8) for k in landmarks.CLOSED]
         walls += [(line, 1.6) for line in town.LOW.values()]
-        it = backs.Plan(self.footprints, *backs.maps(g), town.CLOSES, gates, self.taken, walls, [[(q[0], q[1]) for q in rows] for rows in (sheds, halls)],
+        it = backs.Plan(self.footprints, *backs.maps(g), town.CLOSES, gates, self.taken+[self.prison], walls, [[(q[0], q[1]) for q in rows] for rows in (sheds, halls)],
                         town.TRODDEN)
         g.plan = it
         for k, (_, _, h) in enumerate(sheds):

@@ -1139,6 +1139,7 @@ impl Live {
         r.set_pose(pose);
         r.mark = (self.bout.as_ref())
             .filter(|_| self.grounded && panel.is_none() && self.close.is_none())
+            .filter(|_| self.living.as_ref().is_none_or(|it| it.lens.is_none()))
             .and_then(|bout| bout.mark());
         let week = self.work.as_ref().map(|work| &work.week);
         let living = self.living.as_deref();
