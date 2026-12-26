@@ -12,6 +12,7 @@ fn field() -> Field {
 fn travel(x: f32, dt: f32) -> Travel {
     Travel {
         eye: Vec3::new(x, 0., 1.6),
+        ahead: Vec3::Y,
         seconds: dt,
         grounded: true,
         loaded: false,
@@ -142,10 +143,11 @@ fn bags_have_eight_real_attacks_and_rain_has_no_silent_seam() {
 
 #[test]
 fn smooth_weather_controls_remain_bounded_and_reach_silence() {
-    let mut mixer = mix::Mixer::new(44100).unwrap();
+    let mut mixer = mix::Mixer::new(44100, None).unwrap();
     let mut f = field();
     let mut update = Update {
         field: f,
+        ear: Ear::default(),
         levels: Levels::FULL,
         step: None,
         flame: Flame::default(),

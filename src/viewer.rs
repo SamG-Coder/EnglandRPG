@@ -42,6 +42,7 @@ mod stream;
 mod swim;
 mod understudy;
 mod village_review;
+mod wade;
 mod work;
 
 // Times the live loop. It is not a part of the game.
@@ -225,6 +226,8 @@ struct Live {
     neighbours: Option<neighbours::Neighbours>,
     /// The village that lives by the clock, instead of the week.
     living: Option<Box<living::Living>>,
+    /// Whoever walks about alone may go into the water here.
+    wader: Option<Box<wade::Wader>>,
     grounded: bool,
     clock: Instant,
     pacing: Pacing,
@@ -344,6 +347,10 @@ impl Live {
             scene.site.is_none() || footing.is_some(),
             "outdoor start obstructed or outside the walkable terrain"
         );
+        let alone = !o.third_person && o.cast.is_none();
+        let wader = (footing.as_mut())
+            .filter(|_| alone)
+            .and_then(|floor| wade::Wader::new(scene, floor));
         ensure!(
             !o.tour || (footing.is_some() && scene.site.is_none()),
             "--tour requires the aperture or grain room"
@@ -493,10 +500,13 @@ impl Live {
             renderer.listen()?;
             Some(crate::sound::Output::monitor())
         } else if interactive {
-            match crate::sound::Output::open().and_then(|output| {
-                renderer.listen()?;
-                Ok(output)
-            }) {
+            let place = crate::sound::Place::beside(&o.path);
+            match place
+                .and_then(crate::sound::Output::open)
+                .and_then(|output| {
+                    renderer.listen()?;
+                    Ok(output)
+                }) {
                 Ok(output) => Some(output),
                 Err(reason) => {
                     eprintln!("Continuing without audio: {reason:#}");
@@ -536,6 +546,7 @@ impl Live {
             work,
             neighbours,
             living,
+            wader: wader.map(Box::new),
             gate: source.site.as_ref().and_then(|site| site.gate.clone()),
             footing,
             clock: Instant::now(),
@@ -1002,6 +1013,10 @@ impl Live {
                 (Some(floor), Some(player)) if self.grounded => {
                     player.walk(&keys, floor, control, dt)
                 }
+                (Some(floor), None) if self.grounded && self.wader.is_some() => {
+                    let wader = self.wader.as_mut().expect("it was there");
+                    wader.goes(&mut keys, floor, control, dt)
+                }
                 (Some(floor), _) if self.grounded => keys.walk(floor, control, dt),
                 _ => (old_eye + keys.flight(before_arrows, dt), false),
             };
@@ -1033,6 +1048,15 @@ impl Live {
                 frames = Some(vec![motion.frame]);
             }
             timing = crate::sound::Timing::Contact(landing);
+        }
+        if let (Some(wader), Some(floor)) = (&mut self.wader, &self.footing) {
+            if self.grounded && !self.playback.follow {
+                let (lens, word) = wader.stirs(floor, control, dt);
+                camera = lens;
+                self.cue = word.map_or(self.cue, |word| (word, 5.));
+            } else {
+                wader.anew();
+            }
         }
         if let (Some(close), Some(bout)) = (self.close, &self.bout) {
             camera = bout.close(close).unwrap_or(camera);
@@ -1084,14 +1108,19 @@ impl Live {
         if let Some(living) = &mut self.living {
             living.show(&mut pose);
         }
+        if let Some(wader) = &mut self.wader {
+            wader.show(&mut pose);
+        }
         if let Some(audio) = &mut self.audio {
             audio.motion = crate::sound::Travel {
                 eye: control.eye,
+                ahead: control.forward,
                 seconds: dt,
                 grounded: self.grounded
                     && !swinging
                     && panel.is_none()
-                    && !self.living.as_ref().is_some_and(|living| living.wades()),
+                    && !self.living.as_ref().is_some_and(|living| living.wades())
+                    && !self.wader.as_ref().is_some_and(|wader| wader.wades()),
                 loaded: keys.loaded,
                 timing,
             };
@@ -1099,6 +1128,9 @@ impl Live {
                 audio.flame = living.heard(control);
                 let (swish, blow) = living.strikes(control);
                 (audio.swish, audio.blow) = (swish, blow.or(audio.blow));
+            }
+            if let Some(wader) = &mut self.wader {
+                audio.blow = wader.heard(control).or(audio.blow);
             }
         }
         if let Some(experiment) = &self.playback.experiment {

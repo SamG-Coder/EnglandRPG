@@ -12,7 +12,7 @@ if 'blades' not in kit.KIND:
     kit.KIND['blades'] = len(kit.KINDS)
     kit.KINDS.append('blades')
 
-LEAVES, STONES, TWIGS, GRASS, CRUMBS = 30, 20, 14, 8, 8
+LEAVES, STONES, TWIGS, GRASS, CRUMBS, COBBLES, DAMP = 30, 20, 14, 8, 8, 24, 10
 BROWNS = np.array([(.185, .101, .070), (.225, .137, .098), (.150, .080, .058), (.270, .182, .136), (.200, .092, .062), (.112, .066, .050), (.340, .250, .192), (.165, .066, .046)])
 GREYS = np.array([(.285, .248, .205), (.225, .194, .160), (.345, .305, .252), (.250, .204, .156), (.175, .150, .124), (.440, .400, .345), (.290, .228, .168)])
 
@@ -122,7 +122,7 @@ def sphere(cuts):
     return np.array(s.vertices), np.array(s.faces)
 
 
-BALLS = {c: sphere(c) for c in (1, 2, 3)}
+BALLS = {c: sphere(c) for c in (1, 2, 3, 4)}
 
 
 def chip(rng, size, cuts):
@@ -148,7 +148,7 @@ def chip(rng, size, cuts):
     return p, kit.unit(n), f
 
 
-def stones(k):
+def stones(k, wet=False):
     """Small stones side by side, a few larger ones among them, half in the
     ground."""
     rng = np.random.default_rng([4712, k])
@@ -173,8 +173,73 @@ def stones(k):
         rgb = tone*speck*(1.-.55*foot)+np.array([.075, .060, .046])*.45*foot
         p = p+[*at, float(-p[:, 2].min())*.55-.0015]
         chart = np.column_stack([p[:, 0]+.37*p[:, 2], p[:, 1]+.53*p[:, 2]])+.0137*m
-        mesh.add(p, n, chart, np.clip(rgb, .01, .8), 'chip', f, .82)
+        mesh.add(p, n, chart, np.clip(rgb*(.50 if wet else 1.), .008, .8), 'chip', f, .36 if wet else .82)
     return mesh
+
+
+def cobble(k, wet=False):
+    """One stone that the river has rolled, a hand long. It is laid in other
+    sizes, see rolled."""
+    rng = np.random.default_rng([4716, k])
+    mesh = kit.Mesh()
+    v, f = BALLS[4]
+    seed = int(rng.integers(1 << 20))
+    # Rolled round, but none of them quite even. Here and there a chip has gone,
+    # and its edge is worn as well.
+    p = v*(1.+.34*(noise(v, 1.05, seed)-.5)+.10*(noise(v, .42, seed+1)-.5)+.018*(noise(v, .09, seed+2)-.5))[:, None]
+    for _ in range(int(rng.integers(0, 3))):
+        d = kit.unit(rng.normal(size=3))
+        out = p@d-rng.uniform(.68, .86)
+        p = p-np.where(out > 0., out-.10*np.tanh(out/.10), 0.)[:, None]*d
+    p = p*[1., rng.uniform(.62, .94), rng.uniform(.36, .66)]
+    p = p*.05/abs(p[:, 0]).max()
+    n = np.zeros_like(p)
+    face = np.cross(p[f[:, 1]]-p[f[:, 0]], p[f[:, 2]]-p[f[:, 0]])
+    for c in range(3):
+        np.add.at(n, f[:, c], face)
+    p, n = turned(p, kit.unit(n), rng.uniform(0., 2.*np.pi), rng.normal(0., .16), rng.normal(0., .16))
+    tone = GREYS[k % len(GREYS)]*np.array([1., .74, .88, 1.12, .62, .8, 1.])[k*3 % 7]*np.exp(rng.normal(-.10, .12))
+    grain = np.exp(.45*(noise(p, .008, 97+k)-.5)+.50*(noise(p, .035, 98+k)-.5))[:, None]
+    if k % 4 == 1:                                   # a vein of quartz goes through some of them
+        d = kit.unit(rng.normal(size=3))
+        vein = np.exp(-((p@d-.008+.006*(noise(p, .02, seed+3)-.5))/.0016)**2)[:, None]
+        grain = grain*(1.+1.1*vein)
+    foot = smooth((-.004-p[:, 2])/.012)[:, None]
+    p = p-[0., 0., float(p[:, 2].min())*(1.-rng.uniform(.18, .42))]
+    rgb = tone*grain*(1.-.35*foot)
+    chart = np.column_stack([p[:, 0]+.37*p[:, 2], p[:, 1]+.53*p[:, 2]])+.0137*k
+    # Water fills its pores, so it is darker and shines.
+    mesh.add(p, n, chart, np.clip(rgb*(.50 if wet else 1.), .008, .8), 'chip', f, .34 if wet else .80)
+    return mesh
+
+
+def rolled():
+    """Where the rolled stones lie: the large ones first, and none in another."""
+    from scipy.spatial import cKDTree
+    rng = np.random.default_rng(4718)
+    n = 60000
+    x, y = rng.uniform(-44., 44., n), rng.uniform(24., 62., n)
+    up = spur.height(x, y)-spur.LEVEL
+    p = np.stack([x, y, 0.*x], 1)
+    lies = spur.shingle(x, y, up+spur.LEVEL)*(up > -.85)*np.clip(2.*noise(p, 2.4, 994)+.7*noise(p, .8, 993)-.75, 0., 1.)
+    on = rng.random(n) < lies
+    x, y, up = x[on], y[on], up[on]
+    size = np.clip(.072*np.exp(rng.normal(0., .52, len(x))), .034, .30)
+    order = np.argsort(-size)
+    x, y, up, size = x[order], y[order], up[order], size[order]
+    at = np.stack([x, y], 1)
+    keep = np.ones(len(x), bool)
+    pairs = cKDTree(at).query_pairs(.30, output_type='ndarray')
+    pairs = pairs[np.lexsort((pairs[:, 1], pairs[:, 0]))]
+    close = np.hypot(*(at[pairs[:, 0]]-at[pairs[:, 1]]).T) < .44*(size[pairs[:, 0]]+size[pairs[:, 1]])
+    for a, b in pairs[close]:
+        if keep[a]:
+            keep[b] = False
+    x, y, up, size = x[keep], y[keep], up[keep], size[keep]
+    dx, dy = spur.slope(x, y, .10)
+    rows = np.stack([x, y, spur.height(x, y)-.004, rng.uniform(0., 2.*np.pi, len(x)), size/.1, dx, dy], 1)
+    which, damp = rng.integers(COBBLES, size=len(x)), up < .075+.03*rng.normal(size=len(x))
+    return {f'{name} {k+1:02}': rows[(which == k) & own] for name, own in (('Cobble', ~damp), ('Washed', damp)) for k in range(COBBLES)}
 
 
 def tube(mesh, line, thin, rgb, rng, kind='crust', around=8, rough=.88, knots=.12, cover=0.):
@@ -287,6 +352,39 @@ def branch(mesh):
         tube(mesh, q, w, np.array([.42, .36, .29]), rng, 'crust', 7, .86)
 
 
+def driftwood(mesh):
+    """What the river has left on its shore when it stood higher: two trunks
+    without bark and some boughs, grey and washed smooth."""
+    rng = np.random.default_rng(4717)
+    for x, along, long, thick, lift in ((3.4, .16, 5.6, .15, .62), (-9.5, -.22, 3.7, .095, .50), (15.6, .35, 2.6, .055, .34), (.6, -.5, 1.9, .036, .22),
+                                        (-3.9, .7, 1.4, .030, .30), (19.8, -.1, 4.4, .12, .66), (-17.5, .25, 5.1, .13, .58), (8.2, .9, 1.1, .024, .20)):
+        # So high above the water it came to lie.
+        y = np.arange(30., 60., .02)
+        at = np.array([x, y[np.argmax(spur.height(x+0.*y, y) < spur.LEVEL+lift)]])
+        m = int(40+12*long)
+        s = np.linspace(-.5, .5, m)
+        bend = along+.22*np.sin(3.1*s+x)+.10*np.sin(9.*s+2.*x)
+        line = np.cumsum(np.stack([np.cos(bend), np.sin(bend)], 1), 0)*long/m
+        line = line-line.mean(0)+at
+        r = thick*(1.-.45*(s+.5))*(1.+.20*(noise(np.stack([6.*s, 0.*s+x, 0.*s], 1), .8, 991)-.5))
+        r[-6:] *= np.linspace(1., .35, 6)
+        # A trunk is stiff. It lies on the two places that carry it, and a little sunk in.
+        under = spur.height(*line.T)
+        a = np.polyfit(s, under, 1)
+        flat = np.polyval(a, s)
+        z = flat+(under-flat).max()*.55+.72*r if thick > .05 else under+.8*r
+        rot = noise(np.stack([20.*s, 0.*s+x, 0.*s], 1), 1.3, 992)
+        tone = np.array([.215, .188, .158])*np.exp(1.1*(rot-.5)+.5*(noise(np.stack([90.*s, 0.*s+x, 0.*s], 1), 1.1, 993)-.5))[:, None]
+        tube(mesh, np.column_stack([line, z]), r, tone, rng, 'crust', 22 if thick > .05 else 12, .88, .07)
+        for _ in range(int(rng.integers(1, 4))):
+            j = int(rng.integers(m//5, m*4//5))
+            q, w = twig(rng, rng.uniform(3., 8.)*r[j], r[j]*rng.uniform(.25, .5))
+            up = np.array([*(rng.normal(0., .5)*(line[j+1]-line[j-1])/np.hypot(*(line[j+1]-line[j-1]))), .8])+[*(.6*rng.choice([-1., 1.])*np.array([-np.sin(bend[j]), np.cos(bend[j])])), 0.]
+            up = up/np.linalg.norm(up)
+            stub = np.array([*line[j], z[j]])+np.linalg.norm(q-q[0], axis=1)[:, None]*up
+            tube(mesh, stub, w, tone[j], rng, 'crust', 8, .88)
+
+
 def spots(cell, box, salt, want):
     """One spot in every cell where want says so: x, y and its numbers."""
     x0, x1, y0, y1 = box
@@ -309,7 +407,7 @@ def covered(x, y):
     """How thick the leaves lie, from nought to one."""
     p = np.stack([x, y, 0.*x], 1)
     drift = noise(p, 1.5, 961)
-    on = spur.path(x, y)
+    on = np.maximum(np.maximum(spur.path(x, y), .88*spur.trodden(x, y)), .985*spur.shingle(x, y))
     return np.clip((1.-on)*(.80+.60*(drift-.35)), 0., 1.)
 
 
@@ -347,10 +445,56 @@ def all_of_it():
     x, y, i, j = spots(.26, (-8., 8., -9., 9.), 5600,
                        lambda x, y: .55*np.exp(-((spur.path(x, y)-.45)/.30)**2)*(noise(np.stack([x, y, 0.*x], 1), .7, 963) > .56))
     add(lay('Grass', GRASS, x, y, i, j, 5610, .22, .50, -.004))
+    # Along the way down to the river the ground is as close to the eye.
+    lo, hi = spur.WAY.box
+    band = (lo[0]-3.5, hi[0]+3.5, 5., 53.)
+
+    def beside(x, y):
+        p = spur.WAY.points[::2, :2]
+        return np.concatenate([np.hypot(x[k:k+20000, None]-p[:, 0], y[k:k+20000, None]-p[:, 1]).min(1) for k in range(0, max(len(x), 1), 20000)])
+    first = lambda x, y, r: np.hypot(x, y-2.5) >= r
+    x, y, i, j = spots(.34, band, 5700, lambda x, y: np.where((beside(x, y) < 4.6) & first(x, y, 7.5), .9*covered(x, y), 0.))
+    add(lay('Leaves', LEAVES-6, x, y, i, j, 5710, .72, 1.02, .002))
+    x, y, i, j = spots(.62, (-40., 40., 5., 56.), 5750, lambda x, y: np.where(first(x, y, 34.) | (abs(x) > 34.), .85*covered(x, y), 0.))
+    add(lay('Leaves', LEAVES-6, x, y, i, j, 5760, .9, 1.2, .002))
+    way = lambda x, y: spur.trodden(x, y)*(1.-spur.shingle(x, y))
+    x, y, i, j = spots(.22, band, 5800, lambda x, y: .85*way(x, y))
+    add(lay('Crumbs', CRUMBS, x, y, i, j, 5810, .85, 1.25, .001))
+    x, y, i, j = spots(.40, band, 5850, lambda x, y: .42*way(x, y))
+    add(lay('Leaves', 6, x, y, i, j, 5860, .62, .9, .003, LEAVES-6))
+    x, y, i, j = spots(.42, band, 5900, lambda x, y: .34*way(x, y))
+    add(lay('Stones', STONES, x, y, i, j, 5910, .8, 1.15, -.003))
+    x, y, i, j = spots(.8, band, 5950, lambda x, y: .4*(beside(x, y) < 4.)*(1.-.7*way(x, y)))
+    add(lay('Twigs', TWIGS, x, y, i, j, 5960, .8, 1.3, .008))
+
+    # The shore: washed gravel, rolled stones on it and under the first water, and
+    # a line of leaves and sticks where the waves have left them.
+    def beach(x, y, deep):
+        up = spur.height(x, y)-spur.LEVEL
+        return spur.shingle(x, y, up+spur.LEVEL)*(up > -deep)
+    for name, forms, low, high in (('Stones', STONES, .07, 9.), ('Damp', DAMP, -9., .07)):
+        level = lambda x, y: spur.height(x, y)-spur.LEVEL
+        dry = lambda x, y: (level(x, y) >= low) & (level(x, y) < high)
+        x, y, i, j = spots(.25, (-14., 24., 40., 60.), 6000, lambda x, y: .92*dry(x, y)*beach(x, y, .75))
+        add(lay(name, forms, x, y, i, j, 6010, .95, 1.6, -.002))
+        x, y, i, j = spots(.42, (-44., 44., 24., 60.), 6050, lambda x, y: .8*((x < -14.) | (x > 24.))*dry(x, y)*beach(x, y, .5))
+        add(lay(name, forms, x, y, i, j, 6060, 1.3, 2.1, -.002))
+    add(rolled())
+
+    def strand(x, y):
+        up = spur.height(x, y)-spur.LEVEL-.10*(noise(np.stack([x, y, 0.*x], 1), 2.2, 995)-.5)
+        return np.exp(-((up-.27)/.055)**2)+.7*np.exp(-((up-.62)/.09)**2)
+    x, y, i, j = spots(.30, (-44., 44., 24., 58.), 6150, lambda x, y: .62*strand(x, y))
+    add(lay('Leaves', LEAVES, x, y, i, j, 6160, .6, .9, .004))
+    x, y, i, j = spots(.42, (-44., 44., 24., 58.), 6200, lambda x, y: .75*strand(x, y))
+    add(lay('Twigs', TWIGS, x, y, i, j, 6210, .8, 1.4, .010))
+    x, y, i, j = spots(.45, (-44., 44., 24., 58.), 6250, lambda x, y: .5*np.exp(-((spur.height(x, y)-spur.LEVEL-1.0)/.22)**2)*(noise(np.stack([x, y, 0.*x], 1), 1.6, 996) > .45))
+    add(lay('Grass', GRASS, x, y, i, j, 6260, .6, 1.5, -.006))
     return {k: np.concatenate(v) for k, v in out.items()}
 
 
-MAKE = {'Leaves': (leaves, LEAVES), 'Stones': (stones, STONES), 'Twigs': (twigs, TWIGS), 'Grass': (grass, GRASS), 'Crumbs': (crumbs, CRUMBS)}
+MAKE = {'Leaves': (leaves, LEAVES), 'Stones': (stones, STONES), 'Twigs': (twigs, TWIGS), 'Grass': (grass, GRASS), 'Crumbs': (crumbs, CRUMBS), 'Cobble': (cobble, COBBLES),
+        'Damp': (lambda k: stones(k, True), DAMP), 'Washed': (lambda k: cobble(k, True), COBBLES)}
 
 
 def form(name):

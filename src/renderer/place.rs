@@ -149,7 +149,7 @@ impl Place {
                 free_canopy: !s.wind.is_empty() && s.portal.is_none(),
                 portal: s.portal.is_some(),
                 armed: s.armed(),
-                living: !s.objects.is_empty(),
+                living: s.lives(),
                 people: s.people().is_some(),
             },
             world,

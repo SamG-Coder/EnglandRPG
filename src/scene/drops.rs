@@ -16,6 +16,11 @@ const BALLS: usize = 18;
 /// How much water bends light.
 const BENDS: f32 = 1.333;
 
+/// Whether that is what flies in the air here, and no thing of anybody's.
+pub(crate) fn flies(name: &str) -> bool {
+    [DROP.0, SPLASH.0].contains(&name)
+}
+
 /// Which way each ball of a splash flies, and its radius.
 pub(crate) fn splash() -> impl Iterator<Item = (Vec3, f32)> {
     (0..BALLS).map(|i| {

@@ -96,6 +96,9 @@ pub struct Site {
     pub waters: Vec<crate::pond::Basin>,
     #[serde(default)]
     pub deep: Vec<[f32; 4]>,
+    /// Whoever walks about here alone may go into them as well.
+    #[serde(default)]
+    pub open: bool,
     /// The fronts of the streets that have names.
     #[serde(default)]
     pub streets: Vec<Street>,
@@ -627,6 +630,7 @@ mod tests {
             seats: vec![],
             waters: vec![],
             deep: vec![],
+            open: false,
             streets: vec![],
             pond: None,
         };

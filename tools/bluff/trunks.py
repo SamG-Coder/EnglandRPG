@@ -140,12 +140,28 @@ def finer(p, r, step):
     return CubicSpline(t, p, axis=1)(q), CubicSpline(t, r, axis=1)(q).clip(1e-4)
 
 
-def along(p, r, step=.02):
-    """Points close by each other on many lines, and how thick they are there."""
+def calm(p, much=.085):
+    """The limbs of the generator fold to and fro. These keep where they begin
+    and end and their large bends."""
+    from scipy.ndimage import gaussian_filter1d
+    k = p.shape[1]
+    straight = p[:, :1]+(p[:, -1:]-p[:, :1])*np.linspace(0., 1., k)[None, :, None]
+    off = p-straight
+    # Turned over at both ends, so that what is smoothed is nothing there.
+    odd = np.concatenate([-off[:, :0:-1], off, -off[:, -2::-1]], 1)
+    return straight+gaussian_filter1d(odd, much*k, axis=1)[:, k-1:2*k-1]
+
+
+def along(p, r, step=.02, also=None):
+    """Points close by each other on many lines, and how thick they are there, or
+    what else is known of the points of the lines."""
     a, b, u, v = p[:, :-1].reshape(-1, 3), p[:, 1:].reshape(-1, 3), r[:, :-1].ravel(), r[:, 1:].ravel()
     many = np.maximum(np.ceil(np.linalg.norm(b-a, axis=1)/step).astype(int), 1)
     i = np.repeat(np.arange(len(a)), many)
     t = ((np.arange(len(i))-np.repeat(np.cumsum(many)-many, many)+.5)/many[i])[:, None]
+    if also is not None:
+        c, d = also[:, :-1].reshape(-1, 3), also[:, 1:].reshape(-1, 3)
+        return c[i]+(d-c)[i]*t
     return a[i]+(b-a)[i]*t, u[i]+(v-u)[i]*t[:, 0]
 
 
@@ -220,7 +236,9 @@ def grown(mesh, tree, kind, line=None, thin=None, trunk=True, turn=0., wide=1., 
     from scipy.spatial import cKDTree
     # Points on everything that stays. What grew from a lost limb goes too.
     # What is left has to begin on the middle of what carries it.
+    # The last three say how far it has moved from where the generator had it.
     held = [np.column_stack(along(q, r))] if trunk else [np.column_stack(along(np.asarray(line)[None], np.asarray(thin)[None]))]
+    held[0] = np.column_stack([held[0], 0.*held[0][:, :3]])
     for p, r in sorted(tree.lines, key=lambda it: -it[0].shape[1]):
         heavy = p.shape[1] >= 10
         some = limbs if heavy else share
@@ -242,7 +260,13 @@ def grown(mesh, tree, kind, line=None, thin=None, trunk=True, turn=0., wide=1., 
         fade = np.exp(-4.*np.linspace(0., 1., q.shape[1]))
         q = q+(old[which, :3]-q[:, 0])[:, None]*fade[None, :, None]
         r = np.minimum(r, np.maximum(old[which, 3], .0009)[:, None])
-        held.append(np.column_stack(along(q, r)))
+        # It goes with what carries it, and becomes calmer itself.
+        now = calm(q+old[which, None, 4:], .085 if heavy else .13)
+        free = np.minimum(np.linspace(0., 4., q.shape[1]), 1.)
+        now = crooked(now, np.tile(free, len(now))*crook*.35, seed)
+        place, stout = along(q, r)
+        held.append(np.column_stack([place, stout, along(q, r, also=now-q)]))
+        q = now
         tubes(mesh, q, r, tone, kind, 8 if heavy else 5 if p.shape[1] >= 7 and r.max() > .004 else 3, seed+p.shape[1])
         tips.append(q[:, -1])
     return np.concatenate(tips)

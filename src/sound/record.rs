@@ -1,10 +1,10 @@
 //! Render exactly 800 stereo frames per 60 Hz route pose, independent of
 //! GPU pacing. The same event and mixing code runs on the live device.
-use super::{Field, Footfall, Gait, Levels, Travel, Update, bank::RATE, mix::Mixer};
+use super::{Field, Footfall, Gait, Levels, Place, Travel, Update, bank::RATE, mix::Mixer};
+use crate::scene::Camera;
 use anyhow::{Result, ensure};
-use glam::Vec3;
 use hound::{SampleFormat, WavSpec, WavWriter};
-use std::{fs::File, io::BufWriter, path::Path};
+use std::{fs::File, io::BufWriter, path::Path, sync::Arc};
 
 /// What a device would have played with the pictures of a list, whatever time
 /// they take to make.
@@ -22,7 +22,7 @@ impl Tape {
             "no even sound at {hz} pictures a second"
         );
         Ok(Self {
-            mixer: Mixer::new(RATE)?,
+            mixer: Mixer::new(RATE, None)?,
             sound: vec![],
             each: RATE / hz,
         })
@@ -51,22 +51,23 @@ pub struct Recorder {
 }
 
 impl Recorder {
-    pub fn new(writer: BufWriter<File>) -> Result<Self> {
+    pub fn new(writer: BufWriter<File>, place: Option<Arc<Place>>) -> Result<Self> {
         Ok(Self {
             file: WavWriter::new(writer, SPEC)?,
-            mixer: Mixer::new(RATE)?,
+            mixer: Mixer::new(RATE, place)?,
             gait: Gait::default(),
         })
     }
 
-    pub fn frame(&mut self, field: Field, eye: Vec3, cut: bool) -> Result<Option<Footfall>> {
+    pub fn frame(&mut self, field: Field, of: Camera, cut: bool) -> Result<Option<Footfall>> {
         if cut {
             self.gait = Gait::default();
         }
         self.moving_frame(
             field,
             Travel {
-                eye,
+                eye: of.eye,
+                ahead: of.forward,
                 seconds: 1. / 60.,
                 grounded: true,
                 loaded: false,
@@ -79,6 +80,7 @@ impl Recorder {
         let step = self.gait.advance(motion, field);
         self.mixer.update(Update {
             field,
+            ear: motion.ear(),
             step,
             levels: Levels::FULL,
             flame: Default::default(),

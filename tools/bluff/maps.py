@@ -62,7 +62,7 @@ WAVES = (46., 2048)
 
 
 def ruffle():
-    """A broad river under a fresh wind: short steep waves that run one way, with
+    """A broad river under a fresh wind: short steep waves that run to the shore, with
     smaller ones on them. The slopes are those of real water; what a point of
     the picture cannot show is in its roughness."""
     metres, side = WAVES
@@ -73,7 +73,7 @@ def ruffle():
     r[0, 0] = 1.
     # A young wind sea of waves two and a half metres long.
     peak = 2.*np.pi/2.6
-    wind = np.array([.94, -.34])
+    wind = np.array([.50, -.866])
     toward = np.clip((kx*wind[0]+ky*wind[1])/r, 0., 1.)
     amp = np.sqrt(np.exp(-1.25*(peak/r)**2)*r**-4.*(toward**2.5+.03))*(r < np.pi*side/metres*.8)
     field = np.fft.fft2(rng.normal(size=(side, side)))*amp
@@ -86,7 +86,7 @@ def ruffle():
     crest /= crest.std()
     tone = np.array([.42, .40, .37])*np.exp(.10*crest)[..., None]
     # Up to two hands wide the ripples are drawn. This is for what is finer.
-    record, row = grain.packed(tone, n, np.full((side, side), .40), metres)
+    record, row = grain.packed(tone, n, np.full((side, side), .50), metres)
     return record, dict(row, layer='water')
 
 

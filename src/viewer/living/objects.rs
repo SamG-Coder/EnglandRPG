@@ -8,7 +8,7 @@ use glam::{Mat4, Quat, Vec2, Vec3};
 use std::{f32::consts::FRAC_PI_2, ops::Range};
 
 /// Who shows something: the name of the system and a number of its choice.
-pub(super) type Holder = (&'static str, u64);
+pub(in crate::viewer) type Holder = (&'static str, u64);
 
 struct Copy {
     name: String,
@@ -44,7 +44,7 @@ impl Copy {
 
 /// Where something lies.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Spot {
+pub(in crate::viewer) struct Spot {
     pub at: Vec3,
     /// Its long side lies across this direction, in radians from east.
     pub turn: f32,
@@ -53,7 +53,7 @@ pub(super) struct Spot {
 }
 
 #[derive(Default)]
-pub(super) struct Objects(Vec<Copy>);
+pub(in crate::viewer) struct Objects(Vec<Copy>);
 
 impl Objects {
     pub fn new(scene: &Scene) -> Self {

@@ -1,0 +1,147 @@
+{
+ "place": "The place: a small wooded bluff about 30 metres above a wide river, on a dry, clear winter afternoon with a low sun, a light breeze and wind-ruffled water. All trees are bare broadleaves, mostly oaks, a few brown leaves still hang. A path of small loose grey stones, dry brown oak leaves thick on both sides, dry twigs. Nobody else is there. No road, no boat, no aircraft, no machines, no voices, no music.",
+ "heard": "Most of the time there is a low, airy sound of the breeze passing through the fine bare branches overhead, with a little papery stirring among the few leaves still hanging on the oaks. The river is broad and visibly ruffled but a long way down, so that at the lip of the bluff one can barely distinguish a soft, continuous wash below the sound of the wind. Close by, a loose leaf occasionally scrapes across the stones or a branch gives a small dry creak, and one's own shoes crunching on the gravel or pressing into the deep litter are by far the clearest sounds.",
+ "never": [
+  "Other people, voices, distant conversation, extra footsteps or signs of habitation.",
+  "Road traffic, engines, boats, aircraft, machinery, electrical hum or music.",
+  "A lush continuous rustle of green foliage, a coniferous hiss, palm-like flapping or a whole canopy of rattling dry leaves.",
+  "Loose sheets of bark peeling, flapping or falling. The visible oak trunks have deeply ridged, largely attached bark.",
+  "Constant movement of the thick ground litter, heavy branches breaking, frequent falling debris or dramatic tree groans.",
+  "Strong wind, hollow howling, sustained whistles, microphone buffeting or cinematic low-frequency rumble.",
+  "Close shoreline lapping, distinct breaking waves, ocean surf, rushing rapids, a babbling stream or conspicuous splashes from the river below.",
+  "A busy bird chorus, incessant calls, conspicuous flocks of waterbirds, summer insects, frogs or other continuous animal activity.",
+  "Rain, dripping water, wet squelching ground, snow or ice crunch.",
+  "Cavernous echoes, artificial reverberation, ominous drones or added sounds intended to fill the quiet."
+ ],
+ "beds": [
+  {
+   "name": "air",
+   "caption": "A steady light breeze passing through an open winter wood of widely spaced bare trunks, a soft broad hush of moving air that fills the whole stereo picture and gently rises and eases over several seconds. Natural outdoor field recording, seamless loop. Recorded close, clear and strong, at a full healthy recording level. No low rumble, no microphone buffeting, whistling, howling, distinct leaves, water, birds, footsteps or human activity.",
+   "seconds": 40,
+   "where": "around",
+   "gusts": 0.65,
+   "level_db": -29
+  },
+  {
+   "name": "branches",
+   "caption": "Wind blowing through the bare crowns of tall winter oaks: the fine, grainy, airy rushing of thousands of thin leafless twigs, swelling and easing in soft waves, with now and then a light papery flutter of a few dry leaves that still hang. Seamless loop. Recorded close, clear and strong, at a full healthy recording level. No full leafy canopy, pine needles, creaks, knocks, clicks, howling, low rumble, water, birds or people.",
+   "seconds": 38,
+   "where": "crowns above",
+   "gusts": 0.95,
+   "level_db": -25
+  },
+  {
+   "name": "river",
+   "caption": "The shore of a broad river on a breezy day: very many small wind waves running along a long stony bank, all heard together as one continuous soft watery wash with a gentle uneven lapping in it, clearly water and not wind. Seamless loop. Recorded close, clear and strong, at a full healthy recording level. No single loud splashes, no surf or breakers, no rushing rapids, no babbling stream, no clicks, boats, birds or people.",
+   "seconds": 40,
+   "where": "river below the edge",
+   "gusts": 0.2,
+   "level_db": -36
+  },
+  {
+   "name": "lap",
+   "caption": "Standing at the very edge of a broad calm river with small round stones under foot: little wind waves only a few centimetres high arrive one after another, lap softly against the pebbles, trickle back between them and gurgle a little around the larger stones. Close, clear, delicate wet sounds in an irregular natural rhythm. Seamless loop. Recorded close and strong, at a full healthy recording level. No surf, no breakers, no big splashes, no rushing current, no wind noise, no boats, birds or people.",
+   "seconds": 40,
+   "where": "at the shore",
+   "gusts": 0.3,
+   "level_db": -24
+  }
+ ],
+ "calls": [
+  {
+   "name": "flutter",
+   "caption": "One clip containing 5 different isolated takes of a small cluster of stiff, curled, dry brown oak leaves on a twig, stirred by a puff of air. Each take is a short irregular papery rattle and flutter of a few leaves against one another that then settles, varying in length and strength. Leave 1.5 seconds of silence between takes. Recorded close, clear and strong, at a full healthy recording level. No wind bed, no low rumble, no lush foliage, no footsteps, birds or other sounds.",
+   "seconds": 15,
+   "where": "near trunk",
+   "metres": [
+    3,
+    12
+   ],
+   "every_seconds": [
+    24,
+    85
+   ],
+   "level_db": -19
+  },
+  {
+   "name": "skitter",
+   "caption": "One clip containing 5 different isolated takes of one or two loose, curled, bone-dry brown oak leaves lifted at the edge of a path by a little breeze, scraping, turning over and coming to rest on small hard gravel stones. Short delicate scratchy ticks and papery scrapes of different lengths, heard looking down from standing height, close and dry. Leave exactly 1.5 seconds of silence between takes. No footsteps, sustained rustling, large movement of leaf litter, wind noise or other sounds.",
+   "seconds": 14,
+   "where": "ground near",
+   "metres": [
+    1,
+    6
+   ],
+   "every_seconds": [
+    35,
+    125
+   ],
+   "level_db": -17
+  },
+  {
+   "name": "creak",
+   "caption": "One clip containing 4 different isolated takes of a living mature oak's heavy branch shifting very slightly at a fork under a light breeze. A restrained short wooden friction sound, low and dry with a little grain, each take a different subtle pressure and release, heard through open woodland from several metres away. Leave exactly 1.5 seconds of silence between takes. No prolonged groaning, squealing hinges, timber breaking, falling branches, loose bark rattling, wind bed, animals or people.",
+   "seconds": 13,
+   "where": "near trunk",
+   "metres": [
+    5,
+    16
+   ],
+   "every_seconds": [
+    85,
+    260
+   ],
+   "level_db": -23
+  },
+  {
+   "name": "tick",
+   "caption": "One clip containing 5 different isolated takes of two thin bare hardwood branch tips brushing past and lightly tapping each other as they move in a breeze. A small dry woody tick or a quick uneven pair of ticks, occasionally with a trace of fine scraping, each take naturally different. Heard at standing height from a little way inside sparse winter woods. Leave exactly 1.5 seconds of silence between takes. No snapping wood, heavy knocks, rhythmic woodpecker tapping, leaf canopy, wind bed or other sounds.",
+   "seconds": 11,
+   "where": "in the wood behind",
+   "metres": [
+    7,
+    22
+   ],
+   "every_seconds": [
+    50,
+    175
+   ],
+   "level_db": -26
+  },
+  {
+   "name": "bird",
+   "caption": "One clip containing 5 different isolated takes of a single tit, a small woodland bird, giving its short plain winter contact call: one to three thin, high, slightly scratchy natural notes in each take, with small differences in pitch and spacing. Leave 1.5 seconds of silence between takes. Recorded close, clear and strong, at a full healthy recording level. No song, no melody, no second bird, no flock, no wingbeats, no wind, no hiss, no other sounds.",
+   "seconds": 12,
+   "where": "in the wood behind",
+   "metres": [
+    25,
+    65
+   ],
+   "every_seconds": [
+    110,
+    320
+   ],
+   "level_db": -25
+  }
+ ],
+ "steps": [
+  {
+   "name": "leaves",
+   "caption": "A single person in soft leather shoes walking at an even unhurried pace through a thick layer of loose, crisp, curled dry brown oak leaves over firm dry woodland earth. Exactly 16 clearly separate consecutive footsteps, alternating left and right, about 0.6 seconds apart. Each footfall has a soft weight underneath a broad brittle papery crunch, followed by individual leaves shifting and releasing as the shoe lifts. Natural small variations between steps, very close dry recording at shoe level, each step distinct and fully audible. No stick snaps, gravel, exaggerated stomping, dragging, clothing, breathing, voices, ambience, wind, reverb or any other sound.",
+   "seconds": 11,
+   "level_db": 0
+  },
+  {
+   "name": "gravel",
+   "caption": "A single person in soft leather shoes walking at an even unhurried pace along a dry woodland path of small loose angular grey gravel and stone chips scattered over a firm compacted gritty base. Exactly 16 clearly separate consecutive footsteps, alternating left and right, about 0.6 seconds apart. A muted shoe landing followed by a short granular crunch and a few small stones grinding and clicking sideways under the rolling sole, naturally different on every step. Very close dry recording at shoe level. No hard heels, heavy boots, large rocks, deep shingle, leaf crunches, twig snaps, sustained scuffing, clothing, breathing, ambience, reverb or any other sound.",
+   "seconds": 11,
+   "level_db": -2
+  },
+  {
+   "name": "twig",
+   "caption": "A single person in soft leather shoes stepping on 10 separate small dry fallen hardwood twigs on firm dry woodland ground, one twig per shoe press. Exactly 10 clearly separated individual snaps in sequence, each with a tiny sound of pressure and then a short crisp brittle wooden break, varying slightly in thickness, pitch and force. Leave a clear quiet gap after each snap. Very close dry recording at shoe level, suitable for layering over a walking footfall. Keep the shoe contact extremely subdued. No full footstep crunches, leaf rustling, gravel, large branches breaking, exaggerated cracks, clothing, breathing, ambience, reverb or any other sound.",
+   "seconds": 15,
+   "level_db": 2
+  }
+ ]
+}

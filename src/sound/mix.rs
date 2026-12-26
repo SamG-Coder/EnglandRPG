@@ -1,9 +1,10 @@
 //! Sample-rate independent mix shared by the device and route recorder.
 //! Changes in the world slew on the sample clock, including abrupt weather
 //! switches and doorways. No tap, clip or delay allocates during playback.
-use super::{Footfall, Layer, Update, bank::*, blow, flame, room::Room};
+use super::{Footfall, Layer, Place, Update, bank::*, blow, flame, place, room::Room};
 use anyhow::{Result, ensure};
 use glam::Vec2;
+use std::sync::Arc;
 
 const SCALE: f32 = 1. / 32768.;
 // Two overlapping steps at a run, including all mixed terrain layers.
@@ -13,7 +14,7 @@ pub(super) fn smoothing(rate: u32, seconds: f32) -> f32 {
     -(-1. / (rate as f32 * seconds)).exp_m1()
 }
 
-fn pan(side: f32) -> Vec2 {
+pub(super) fn pan(side: f32) -> Vec2 {
     let x = side.clamp(-1., 1.);
     Vec2::new((1. - x).sqrt(), (1. + x).sqrt())
 }
@@ -73,7 +74,7 @@ impl Scene {
 }
 
 #[inline]
-fn pcm(data: &[i16], t: f32) -> f32 {
+pub(super) fn pcm(data: &[i16], t: f32) -> f32 {
     let i = t as usize;
     let a = data[i] as f32;
     a + (t - i as f32) * (data[i + 1] as f32 - a)
@@ -81,13 +82,13 @@ fn pcm(data: &[i16], t: f32) -> f32 {
 
 // Separate positions in a take for the central and diffuse sound. No
 // inverted channels, so the same mix also folds down cleanly to mono.
-struct Bed {
+pub(super) struct Bed {
     head: [f64; 3],
     stride: [f64; 3],
 }
 
 impl Bed {
-    fn new(len: usize, rate: u32) -> Self {
+    pub fn new(len: usize, rate: u32) -> Self {
         Self {
             head: [0., 0.31, 0.78].map(|x| x * len as f64),
             stride: [1., 0.983, 1.013].map(|x| x * RATE as f64 / rate as f64),
@@ -95,7 +96,7 @@ impl Bed {
     }
 
     #[inline]
-    fn sample(&mut self, data: &[i16]) -> Vec2 {
+    pub fn sample(&mut self, data: &[i16]) -> Vec2 {
         let samples: [f32; 3] = std::array::from_fn(|i| {
             let t = self.head[i];
             self.head[i] += self.stride[i];
@@ -180,6 +181,8 @@ pub(super) struct Mixer {
     reflections: Room,
     flame: flame::Voice,
     blow: blow::Voice,
+    /// Where there are sounds that belong to the place.
+    place: Option<place::Voice>,
     current: Scene,
     target: Scene,
     dull: Vec2,
@@ -190,7 +193,7 @@ pub(super) struct Mixer {
 }
 
 impl Mixer {
-    pub fn new(rate: u32) -> Result<Self> {
+    pub fn new(rate: u32, place: Option<Arc<Place>>) -> Result<Self> {
         ensure!(
             (16_000..=384_000).contains(&rate),
             "unsupported audio device rate {rate}"
@@ -205,6 +208,7 @@ impl Mixer {
             reflections: Room::new(rate),
             flame: flame::Voice::new(rate),
             blow: blow::Voice::new(rate),
+            place: place.map(|place| place::Voice::new(rate, place)),
             current: Scene::default(),
             target: Scene::default(),
             dull: Vec2::ZERO,
@@ -225,6 +229,11 @@ impl Mixer {
         let strength = mass * (0.93 + 0.22 * run + self.picker.signed() * 0.075);
         let pitch = 0.99 + run * 0.09 + self.picker.signed() * 0.054;
         let stereo = pan(if hit.right { 0.14 } else { -0.14 }) * strength * SCALE;
+        if let Some(place) = &mut self.place
+            && place.tread(ground.material, stereo, pitch)
+        {
+            return;
+        }
         let mut add = |pack: Pack, level: f32| {
             if level < 0.035 || self.count == VOICES {
                 return;
@@ -289,6 +298,9 @@ impl Mixer {
         self.target = Scene::target(update);
         self.flame.update(update.flame);
         self.blow.update(update.swish, update.blow);
+        if let Some(place) = &mut self.place {
+            place.update(update.ear);
+        }
         if let Some(hit) = update.step {
             self.strike(hit);
         }
@@ -341,12 +353,14 @@ impl Mixer {
                 roof += layer;
             }
         }
+        let [around, floor] = (self.place.as_mut()).map_or([Vec2::ZERO; 2], place::Voice::sample);
+        outside += around;
         self.dull += (outside - self.dull) * self.lowpass;
         if self.dull.abs().max_element() < 1e-10 {
             self.dull = Vec2::ZERO;
         }
         let rain = outside.lerp(self.dull, c.cover * 0.93) + roof;
-        let steps = self.steps();
+        let steps = self.steps() + floor;
         let others = self.flame.sample() + self.blow.sample();
         let c = &self.current;
         let space = self.reflections.reflect(steps, c.room, c.stone);

@@ -1,5 +1,6 @@
 @echo off
 rem The winter wood above the river. WASD walks, Shift runs, the mouse looks, Esc has the menu.
+rem A way goes down to the shore, and in the river one can swim: W swims, S stays on the spot.
 rem It has settings of its own, taken over from the game when it is opened for the first time.
 setlocal
 set "PLACE=%~dp0out\bluff\play"

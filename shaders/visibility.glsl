@@ -176,6 +176,50 @@ vec2 flowSlopes(vec2 p,float speed,float column,float plane,float t) {
     vec2 stand=1.2*crests(sway,vec2(1.45,.62),.38,1u,plane)+1.3*crests(sway,vec2(.92,.40),-.31,2u,plane);
     return ride+shallow*stand;
 }
+// A lake or a wide river is one sheet that goes out of sight. Three copies of
+// its map of waves go different ways, so that no pattern comes again. Longer
+// waves go faster: parts of the map in a second.
+const vec2 BROAD_AXIS[3]=vec2[3](vec2(1.,0.),vec2(.9336,-.3584),vec2(.9211,.3894));
+const float BROAD_RATE[3]=float[3](1.,1.379,.613);
+const vec2 BROAD_GOING[3]=vec2[3](vec2(.0207,-.0358),vec2(.0262,-.0410),vec2(.0150,-.0292));
+const vec3 BROAD_SHARE=vec3(.60,.50,.6245);
+bool isBroad(int part) { return materialLayer(objects[part].flags)==WATER_LAYER; }
+// Their slopes where one can look into the water, and small ripples on them
+// that are finer than the map.
+vec2 broadSlopes(vec2 uv,float plane) {
+    vec2 steep=vec2(0.);
+    for(uint k=0u;k<3u;k++) {
+        mat2 turn=mat2(BROAD_AXIS[k],vec2(-BROAD_AXIS[k].y,BROAD_AXIS[k].x));
+        vec2 at=BROAD_RATE[k]*(uv*turn)-frame.climate.x*BROAD_GOING[k]+.37*float(k);
+        steep+=BROAD_SHARE[k]*(turn*(samplePlane(footprint(vec4(at,plane,0.)),1u,false).rg*2.-1.));
+    }
+    const mat2 aside=mat2(.8829,.4695,-.4695,.8829);
+    vec2 fine=5.3*(uv*aside)-frame.climate.x*vec2(.036,-.062);
+    return steep+.42*(aside*(samplePlane(footprint(vec4(fine,plane,0.)),1u,false).rg*2.-1.));
+}
+// Out there nobody looks into it any more, and what throws back the sky is a
+// surface like any other, with the smaller waves in its roughness. More and
+// more specks of the water belong to it, and over the shallows they begin
+// farther away, so that no line is seen. From here on the corners of such a
+// speck are those of that surface.
+void sheetFromAfar(Hit h,inout Vertex a,inout Vertex b,inout Vertex c,vec3 d) {
+    if(!isPond(a) || !isBroad(h.objectID) || dot(cross(b.p.xyz-a.p.xyz,c.p.xyz-a.p.xyz),d)>=0.)return;
+    vec3 p=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;
+    float column=dot(h.b,vec3(a.n.w,b.n.w,c.n.w));
+    float reach=mix(13.,34.,smoothstep(0.,.45,column));
+    uvec2 speck=uvec2(ivec2(floor(p.xy/.045)));
+    uint pick=speck.x*0x9e3779b9u^speck.y*0x85ebca6bu;
+    pick=(pick^(pick>>15))*0x2c1b3c6du;
+    pick=(pick^(pick>>12))*0x297a2d39u;
+    if(smoothstep(reach,3.4*reach,distance(p,frame.eye.xyz))<=float(pick>>8)/16777216.)return;
+    // Deep water gives back hardly any light of its own. The bed still shows
+    // through the shallows.
+    vec3 bed=vec3(.36,.30,.235)*exp(-2.2*a.tint.rgb*max(0.,bedDepth(column)))*smoothstep(0.,.4,column);
+    vec3 own=vec3(.050,.049,.044)+bed;
+    a.tint=b.tint=c.tint=vec4(own,0.);
+    a.n.w=b.n.w=c.n.w=.02;
+    a.tex.w=b.tex.w=c.tex.w=0.;
+}
 // Three travelling slope bands. Pull the sampled gradients back through
 // each chart rotation and the long-wave distortion. These keep the waves
 // attached to the world without a common repeat direction or grid.
@@ -189,10 +233,13 @@ vec3 pondNormal(Hit h,Vertex a,Vertex b,Vertex c,vec3 n,vec3 ng,vec3 d) {
     vec2 phase=vec2(dot(p,dx),dot(p,dy))-vec2(.36,.27)*t;
     vec2 q=p+.11*sin(phase);
     vec2 steep=vec2(0.);
+    bool broad=isBroad(h.objectID);
     // The roughness that no water has says how fast it runs, 1 for 2.5 m/s.
-    float flow=2.5*dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
+    // That of a broad sheet is for those who see it from afar.
+    float flow=broad?0.:2.5*dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
     float column=bedDepth(dot(h.b,vec3(a.n.w,b.n.w,c.n.w)));
-    if(flow>0.) {
+    if(broad)steep=broadSlopes(p,a.tex.z);
+    else if(flow>0.) {
         vec2 u=b.tex.xy-a.tex.xy,v=c.tex.xy-a.tex.xy;
         vec2 along=((b.p.xy-a.p.xy)*v.y-(c.p.xy-a.p.xy)*u.y)*sign(u.x*v.y-v.x*u.y);
         along/=max(length(along),1.e-9);
@@ -203,7 +250,7 @@ vec3 pondNormal(Hit h,Vertex a,Vertex b,Vertex c,vec3 n,vec3 ng,vec3 d) {
         vec4 field=samplePlane(footprint(vec4(coord,a.tex.z,0.)),k,false);
         steep+=.125*((field.rg*2.-1.)*chart);
     }
-    if(flow<=0.) {
+    if(flow<=0. && !broad) {
         vec2 bend=.11*cos(phase)*steep;
         steep+=bend.x*dx+bend.y*dy;
     }
@@ -222,6 +269,13 @@ vec3 pondNormal(Hit h,Vertex a,Vertex b,Vertex c,vec3 n,vec3 ng,vec3 d) {
         lean-=n.z*waterSlopes((objects[h.objectID].current*vec4(local,1.)).xy);
     }
     vec3 w=normalize(n+vec3(lean,0.));
+    if(broad) {
+        // One looks across a wide water so flat that many a wave would throw
+        // the light down. The next one throws it up again.
+        vec3 up=reflect(d,w);
+        float low=dot(up,ng);
+        return low>.004?w:normalize(up+(max(-low,.004)-low)*ng-d);
+    }
     // Do not reflect across the wrong side of the actual interface.
     float clear=dot(reflect(d,w),ng);
     return normalize(mix(ng,w,smoothstep(.0,.06,clear)));

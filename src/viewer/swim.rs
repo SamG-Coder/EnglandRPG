@@ -108,6 +108,27 @@ fn towards(now: f32, goal: f32, most: f32) -> f32 {
     now + (goal - now).clamp(-most, most)
 }
 
+/// Whoever the water can carry: somebody with a body to look at, or somebody
+/// who looks out of his own eyes (`wade`).
+pub(super) trait Floats {
+    fn facing(&self) -> Vec2;
+    fn velocity(&self) -> Vec3;
+    /// It carries him on at this speed. Returns where he is then.
+    fn drifts(&mut self, floor: &Footing, eye: Vec3, by: Vec3, facing: Vec2, dt: f32) -> Vec3;
+}
+
+impl Floats for Player {
+    fn facing(&self) -> Vec2 {
+        self.facing()
+    }
+    fn velocity(&self) -> Vec3 {
+        self.velocity()
+    }
+    fn drifts(&mut self, floor: &Footing, eye: Vec3, by: Vec3, facing: Vec2, dt: f32) -> Vec3 {
+        self.drifts(floor, eye, by, facing, dt)
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Swimmer {
     pub means: Means,
@@ -253,7 +274,7 @@ impl Swimmer {
     /// would be if he stood there.
     pub fn goes(
         &mut self,
-        player: &mut Player,
+        player: &mut impl Floats,
         keys: &CameraKeys,
         floor: &Footing,
         [eye, forward]: [Vec3; 2],
@@ -319,7 +340,7 @@ impl Swimmer {
         next
     }
 
-    fn takes_up(&mut self, player: &Player) {
+    fn takes_up(&mut self, player: &impl Floats) {
         let facing = player.facing();
         self.how.yaw = facing.x.atan2(-facing.y);
         self.velocity = player.velocity().truncate();
@@ -351,7 +372,7 @@ impl Swimmer {
 
     /// What the water does with him where he is now. His eyes are those of
     /// somebody who stands on the bed.
-    pub fn step(&mut self, floor: &Footing, player: &Player, eye: Vec3, dt: f32) {
+    pub fn step(&mut self, floor: &Footing, player: &impl Floats, eye: Vec3, dt: f32) {
         let bed = eye.z - EYE;
         let depth = floor.depth(eye.truncate());
         self.how.depth = depth;

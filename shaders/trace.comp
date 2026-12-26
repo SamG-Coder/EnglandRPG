@@ -379,6 +379,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         }
         Vertex a,b,c;
         loadTriangle(h,a,b,c);
+        sheetFromAfar(h,a,b,c,d);
         bool entering;
         float roughness,turf;
         vec2 primaryUV;

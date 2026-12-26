@@ -18,6 +18,7 @@ import kit  # noqa: E402
 import limbs  # noqa: E402
 import spur  # noqa: E402
 import loose  # noqa: E402
+import shores  # noqa: E402
 import maps  # noqa: E402
 import trunks  # noqa: E402
 import view  # noqa: E402
@@ -34,7 +35,8 @@ STANDS = (-8480., 2000., 0.)
 CLEAR = .90
 # A telephone's lens scatters less than an eye.
 LENS = .24
-WALK = (-38., 38., -58., 9.)
+# How far he comes, on the land and in the river.
+WALK = (-38., 38., -58., 118.)
 
 
 def sun():
@@ -73,6 +75,7 @@ class Scene:
         for k in range(len(spur.SHEETS)):
             self.part(f'Floor | {k}', spur.floor_mesh(k))
         self.part('River', spur.river_mesh())
+        self.part('River bed', spur.bed_mesh())
         self.part('Far wood', spur.ridge_mesh())
 
     def trees(self):
@@ -107,33 +110,38 @@ class Scene:
                 rows.setdefault(name, []).append(np.stack([x, y, z, 2.*np.pi*dice(i, j, salt+7), size, 0.*x, 0.*x], 1)[on])
             return x, y, size
 
-        dry = lambda x, y: spur.height(x, y) > spur.LEVEL+.5
+        dry = lambda x, y: spur.height(x, y) > spur.LEVEL+1.1
+        aside = lambda x, y, r: spur.WAY.lies(x, y)[2] > r
         clear = lambda x, y: ((spur.path(x, y) < .02) & (np.hypot(x, y) > 2.6) & ~shown(x, y)
                               & (np.hypot(x[:, None]-around[:, 0], y[:, None]-around[:, 1]).min(1) > 1.5))
         young, brush, old = list(trunks.YOUNG), list(trunks.BRUSH), [f'oak-{k:02}' for k in range(12)]
 
         def slope(x, y):
             d = spur.beyond(x, y)
-            return np.where((d > .9) & dry(x, y) & (abs(x) < 190.) & ~hides(x, y, 8.), np.where(d < 6., .50, .66), 0.)
-        plant(young, 2.3, (-190., 190., -120., 66.), 6100, slope, .62, 1.05)
-        plant(brush, .80, (-40., 40., -30., 26.), 6200, lambda x, y: np.where((spur.beyond(x, y) > .7) & dry(x, y), .36-.18*np.exp(-((x-.2)/(1.2+.12*abs(y)))**2)*(y > 4.), 0.), .7, 1.5)
-        plant(old, 7.5, (-280., 280., -200., 66.), 6300,
-              lambda x, y: np.where((spur.beyond(x, y) > 11.) & dry(x, y) & ~hides(x, y, 13.), .55, 0.), .7, 1.)
+            return np.where((d > .9) & dry(x, y) & (abs(x) < 190.) & ~hides(x, y, 8.) & aside(x, y, 1.1), np.where(d < 6., .50, .66), 0.)
+
+        def solid(x, y, size, thick):
+            self.stops += [(a, b, thick*s) for a, b, s in zip(x, y, size) if WALK[0]-2. < a < WALK[1]+2. and b > WALK[2]-2.]
+        x, y, size = plant(young, 2.3, (-190., 190., -120., 66.), 6100, slope, .62, 1.05)
+        solid(x, y, size, .07)
+        plant(brush, .80, (-40., 40., -30., 52.), 6200, lambda x, y: np.where((spur.beyond(x, y) > .7) & dry(x, y) & aside(x, y, .95), .36-.18*np.exp(-((x-.2)/(1.2+.12*abs(y)))**2)*(y > 4.), 0.), .7, 1.5)
+        x, y, size = plant(old, 7.5, (-280., 280., -200., 66.), 6300,
+              lambda x, y: np.where((spur.beyond(x, y) > 11.) & dry(x, y) & ~hides(x, y, 13.) & aside(x, y, 1.7), .55, 0.), .7, 1.)
+        solid(x, y, size, .26)
 
         def crown(x, y):
             return np.where((spur.beyond(x, y) < -.8) & clear(x, y), 1., 0.)
         for names, cell, salt, much, low, high in ((old, 5.6, 6400, .62, .8, 1.1), (young, 3.4, 6500, .5, .7, 1.15), (brush, 2.6, 6600, .42, .7, 1.4)):
             x, y, size = plant(names, cell, (-280., 280., -230., 6.) if names is old else (-90., 90., -110., 6.), salt, lambda x, y: much*crown(x, y), low, high)
-            thick = .26 if names is old else .09
             if names is not brush:
-                self.stops += [(a, b, thick*s) for a, b, s in zip(x, y, size) if WALK[0]-2. < a < WALK[1]+2. and b > WALK[2]-2.]
+                solid(x, y, size, .26 if names is old else .09)
         for name, many in rows.items():
             many = np.concatenate(many)
             mesh = limbs.far_tree(self.forms, int(name[4:])) if name in old else trunks.lone(folder, name, {**trunks.YOUNG, **trunks.BRUSH}[name][0], .9)
             self.copies('Tree '+name, mesh, many)
-        # Junipers on the slope, where the photograph has something dark and green.
+        # Junipers on the slope beside the way, where the photograph has something dark and green.
         self.plants = []
-        for k, (px, deep, size) in enumerate(((555, 11.5, .75), (1132, 12.5, .8), (1285, 11., .7), (300, 14., .8), (1500, 15., .9))):
+        for k, (px, deep, size) in enumerate(((555, 11.5, .75), (1132, 12.5, .8), (1285, 11., .7), (300, 14., .8), (1500, 17.6, .9))):
             x = float(view.rays(px, 800.)[0]*deep)
             self.plants.append(dict(species=f'cedar-{k % 2}', root=[round(x, 3), deep, round(float(spur.height(x, deep))-.05, 3)], angle=round(1.7*k % 6.2-3.1, 3), scale=size))
         print('trees', {k: len(np.concatenate(v)) for k, v in rows.items()})
@@ -144,6 +152,9 @@ class Scene:
         mesh = kit.Mesh()
         loose.branch(mesh)
         self.part('Fallen branch', mesh)
+        mesh = kit.Mesh()
+        loose.driftwood(mesh)
+        self.part('Driftwood', mesh)
         # A few leaves have not let go.
         rng = np.random.default_rng(4720)
         mesh = kit.Mesh()
@@ -167,19 +178,22 @@ class Scene:
         self.part('Last leaves', mesh)
 
     def barriers(self):
-        """He may walk about on the crown, and is stopped where it falls away, by
-        stems, and in the wood behind before he has walked out of it."""
+        """Stems stop him, and four long boxes all round before he has walked out
+        of the wood or swum out of the near water."""
         x0, x1, y0, y1 = WALK
-        cell = .4
-        x, y = (q.ravel() for q in np.meshgrid(np.arange(x0-2., x1+2., cell), np.arange(y0-2., y1+2., cell), indexing='ij'))
-        d = spur.beyond(x+.5*cell, y+.5*cell)
-        out = (x < x0) | (x > x1) | (y < y0)
-        on = ((d > .9) & (d < 2.4)) | (out & (d < 2.4))
-        boxes = [np.stack([x, y, x+cell, y+cell], 1)[on]]
+        boxes = [np.array([(x0-3., y0-3., x0, y1+3.), (x1, y0-3., x1+3., y1+3.), (x0, y0-3., x1, y0), (x0, y1, x1, y1+3.)])]
         s = np.array(self.stops)
         if len(s):
             boxes.append(np.stack([s[:, 0]-.8*s[:, 2], s[:, 1]-.8*s[:, 2], s[:, 0]+.8*s[:, 2], s[:, 1]+.8*s[:, 2]], 1))
         return np.concatenate(boxes)
+
+    def waters(self):
+        """The shore of the river as far as anybody can come, and its level."""
+        lo = np.array([WALK[0]-14., 24.])
+        x, y, n = shores.spread(lo, [WALK[1]+14., WALK[3]+14.], .25)
+        wet = (spur.height(x, y) < spur.LEVEL).reshape(n)
+        ring = shores.outline(wet, lo, .25, (0., 90.))
+        return [dict(outline=np.round(ring, 3).tolist(), levels=[[0., 90., spur.LEVEL]])]
 
     def write(self):
         table = json.loads(city.VILLAGE.with_suffix('.surfaces.json').read_text())['maps']
@@ -220,6 +234,8 @@ class Scene:
                 on = kinds == kit.KIND['ruffle']
                 full[kinds == kit.KIND['gravel'], 7] = .020
                 full[kinds == kit.KIND['blades'], 7] = .035
+                # One looks into the water: what it takes, how deep it is, how much it bends.
+                full[on, 8:11], full[on, 7], full[on, 15] = v[on, 6:9], v[on, 13], spur.BENDS
                 out.write(full.tobytes())
                 parts.append(dict(name=name, triangles=len(f), role='water' if on.any() else 'surface'))
                 vertices += len(v)
@@ -239,7 +255,7 @@ class Scene:
         high = np.rint(1000.*(spur.height(x, y)+.006)).astype(int)
         boxes = self.barriers()
         site = dict(lower=[x0, y0], pitch=pitch, shape=[nx, ny], height_mm=high.ravel().tolist(), barriers=np.round(boxes, 3).tolist(),
-                    stands=list(STANDS), clear=CLEAR, glare=LENS, plants=self.plants,
+                    stands=list(STANDS), clear=CLEAR, glare=LENS, plants=self.plants, waters=self.waters(), open=True,
                     patches={k: np.round(v, 4).tolist() for k, v in sorted(self.patches.items())})
         (self.folder/'trees').mkdir(exist_ok=True)
         for name in {p['species'] for p in self.plants}:

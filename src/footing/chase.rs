@@ -313,6 +313,14 @@ impl Footing {
         self.camera = Some(Arc::new(geometry));
     }
 
+    /// Whoever looks out of his own eyes has no lens behind him that something
+    /// could stop. All that he needs to know is where the water is.
+    pub fn prepare_water(&mut self, scene: &Scene) {
+        let pond = scene.site.as_ref().and_then(|site| site.pond.as_ref());
+        let none = HashMap::new();
+        self.water = pond.map(|it| Arc::new(Water::new(it, &self.blocks, &none)));
+    }
+
     /// Metres of water over the bed, where anybody can wade.
     pub(crate) fn depth(&self, p: Vec2) -> f32 {
         let bounds = self.floor.bounds;

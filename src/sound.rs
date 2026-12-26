@@ -1,6 +1,6 @@
 //! Listener state from the same geometry and surface palette as the path tracer.
 use crate::{nvidia::layers::Layer, weather::Sample};
-use glam::{Vec3, Vec4};
+use glam::{Vec2, Vec3, Vec4};
 use serde::{Deserialize, Serialize};
 
 mod bank;
@@ -8,6 +8,7 @@ mod blow;
 mod flame;
 mod mix;
 mod output;
+mod place;
 mod record;
 mod room;
 #[cfg(test)]
@@ -15,6 +16,7 @@ mod tests;
 pub use blow::{Blow, Strike, Swish};
 pub use flame::Flame;
 pub use output::Output;
+pub use place::Place;
 pub use record::{Recorder, Tape};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -155,10 +157,28 @@ impl Field {
 #[derive(Clone, Copy, Default)]
 pub struct Travel {
     pub eye: Vec3,
+    /// Which way he looks.
+    pub ahead: Vec3,
     pub seconds: f32,
     pub grounded: bool,
     pub loaded: bool,
     pub timing: Timing,
+}
+
+impl Travel {
+    fn ear(self) -> Ear {
+        Ear {
+            at: self.eye,
+            right: Vec2::new(self.ahead.y, -self.ahead.x).normalize_or_zero(),
+        }
+    }
+}
+
+/// Where he listens, and what lies to his right.
+#[derive(Clone, Copy, Default)]
+struct Ear {
+    at: Vec3,
+    right: Vec2,
 }
 
 /// Animated players use the actual landing. The camera-only walkthrough
@@ -194,6 +214,7 @@ impl Gait {
             grounded,
             loaded,
             timing,
+            ..
         } = motion;
         let last = self.last.replace(eye);
         let distance = eye.truncate().distance(last.unwrap_or(eye).truncate());
@@ -248,6 +269,7 @@ impl Gait {
 #[derive(Clone, Copy)]
 struct Update {
     field: Field,
+    ear: Ear,
     step: Option<Footfall>,
     levels: Levels,
     flame: Flame,

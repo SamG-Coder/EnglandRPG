@@ -16,6 +16,19 @@ The [mixer](../../../src/sound/mix.rs) places pond and canopy sounds relative to
 
 The device receives bounded updates through a small queue. It resamples from the decoded bank at the system output rate and mixes in stereo, with a mono fold-down when necessary. The callback uses preallocated storage. If the default device cannot be opened, rendering continues silently. Use `--mute` to skip the live stream and the listener work.
 
+## A place with sounds of its own
+
+A scene can bring recordings that belong to it alone. `NAME.sounds.json` lies beside `NAME.json` and names 48 kHz mono Ogg Vorbis files in the folder `sounds` next to it. Without that file a place sounds as before. [place.rs](../../../src/sound/place.rs) reads four kinds:
+
+| In the file | What it is |
+| --- | --- |
+| `beds` | Something steady that loops. `gusts` lets it swell with the wind. With a line in `from` it comes from the nearest point of that line, as loud as it gets within `near` metres |
+| `calls` | Single sounds that come now and then, each time another take, from one of the places in `from` that lies between the two distances in `metres` |
+| `floor` | Two packs of eight footsteps and a chart that says how much of the second one lies where |
+| `floor.twigs` | What some steps on the first floor break |
+
+Steps on boards and in water stay those of the game. The volume for the place follows **Rain** in the audio options, and its floor follows **Footsteps**. The winter wood uses this, see [tools/bluff](../../../tools/bluff/README.md).
+
 ## Reproduce the listening test
 
 From the root of a prepared Village, use a fresh route name and recording directory. The timing run writes the audio and report without saving a movie.

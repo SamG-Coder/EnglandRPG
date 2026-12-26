@@ -40,7 +40,10 @@ uint layerRecord(Hit h,Vertex a,bool glass,float grass,float spec) {
     uint group=0u;
     uvec4 flags=objects[h.objectID].flags;
     if(a.tint.w>.5 || thermalKind(flags)!=0u)return LIGHT_LAYER;
-    if(materialLayer(flags)!=0u)return materialLayer(flags);
+    if(materialLayer(flags)!=0u) {
+        uint bed=isPond(a)?uint((1.-openWater(spec))*255.+.5):0u;
+        return materialLayer(flags)|(bed<<21u);
+    }
     if(flags.x!=0u)return a.tex.w>0.?LEAVES_LAYER:BARK_LAYER;
     if(a.tex.z>=0.)group=surfaceLayer(uint(a.tex.z));
     if(isPond(a)) {

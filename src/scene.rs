@@ -105,7 +105,7 @@ pub struct Scene {
     pub maps: Vec<u32>,
     pub landscape: Option<landscape::Landscape>,
     pub layers: layer_index::Index,
-    /// Small things that somebody can put anywhere.
+    /// Small things that somebody can put anywhere, and drops of water.
     pub objects: Vec<objects::Object>,
     /// Room for what a blade lays bare. See `ROOMS`.
     pub rooms: Vec<crate::people::Spare>,
@@ -502,7 +502,8 @@ impl Scene {
             .map(|file| beast::Beast::open(file, &mut capacity))
             .collect::<Result<Vec<_>>>()?;
         let shelf = objects::Shelf::open(objects, &mut capacity)?;
-        if change {
+        let wet = change || desc.site.as_ref().is_some_and(|site| site.open);
+        if wet {
             drops::reserve(&mut capacity);
         }
         // Of those who only live there he can fight whoever has an anatomy.
@@ -615,7 +616,7 @@ impl Scene {
                 let pond = crate::pond::Pond::read()?;
                 pond.dig(&mut scene, &mut site);
                 site.pond = Some(crate::pond::Waters::Mill(pond).into());
-            } else if change && !site.waters.is_empty() {
+            } else if wet && !site.waters.is_empty() {
                 let waters = std::mem::take(&mut site.waters);
                 site.pond = Some(crate::pond::Waters::new(waters, &site.deep).into());
             }
@@ -702,6 +703,11 @@ impl Scene {
     /// comes after them only lives there.
     pub fn armed(&self) -> bool {
         self.parts.iter().any(|p| p.kind == Kind::Equipment)
+    }
+
+    /// People live here by the clock, among small things of their own.
+    pub fn lives(&self) -> bool {
+        self.objects.iter().any(|it| !drops::flies(&it.name))
     }
 
     pub fn hearths(&self) -> &[[f32; 4]] {

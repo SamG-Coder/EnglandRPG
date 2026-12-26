@@ -10,6 +10,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import kit  # noqa: E402
 import view  # noqa: E402
 from weather import noise, smooth  # noqa: E402
+import descent  # noqa: E402
 
 LEVEL = view.LEVEL
 # Round the spur as the photograph shows it, and on to both sides where it does not.
@@ -24,6 +25,10 @@ PATH = np.array([(.80, 6.3, 1.80), (.85, 5., 1.68), (.45, 4., 1.34), (.05, 3., .
 # the far shore as columns of the photograph and how deep in the picture it lies
 FAR = np.array([(-3000., 190.), (-900., 230.), (-300., 285.), (0., 318.), (150., 360.), (300., 470.), (450., 545.), (700., 566.), (1100., 560.), (1360., 566.),
                 (1500., 640.), (1650., 830.), (1800., 960.), (2100., 980.), (2600., 900.), (4500., 700.)])
+# how the bank runs out into the river: metres outside the rim, and up from the water
+BANK = np.array([(28., 2.4), (36., 1.45), (41.5, .52), (44.6, .06), (46.5, -.30), (50., -1.05), (55., -2.05), (64., -3.1), (82., -4.1), (130., -5.)])
+# how much light each metre of its water takes, and how much it bends it
+TAKES, BENDS = (1.35, 1.15, 1.75), 1.333
 BACK = 300.                     # metres from the far shore up to the top of the ridge
 
 
@@ -82,7 +87,8 @@ def ridge(x, y):
     return np.where(t < 0., LEVEL+np.maximum(t*BACK*.25, -4.), up)
 
 
-def height(x, y):
+def hill(x, y):
+    """The spur, its slope and the bed of the river, as nobody has trodden it."""
     x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
     p = np.stack([x.ravel(), y.ravel(), 0.*x.ravel()], 1)
     n = lambda size, salt: (noise(p, size, salt)-.5).reshape(x.shape)
@@ -100,10 +106,35 @@ def height(x, y):
     z = z-.022*path(x, y)
     z = z-fall
     # Below, the bank runs out flat into the river.
-    foot = LEVEL-3.2+3.8*np.exp(-np.maximum(d-37., 0.)/9.)
+    e = d+2.6*n(15., 926)+.8*n(4., 927)
+    foot = LEVEL+(np.interp(e-1.2, *BANK.T)+np.interp(e, *BANK.T)+np.interp(e+1.2, *BANK.T))/3.+.05*n(1.1, 928)
     z = np.maximum(z, foot)+.25*np.exp(-abs(z-foot)/.5)
     deep = y > 150.
     return np.where(deep, ridge(x, np.maximum(y, 150.)), z)
+
+
+WAY = descent.Way(hill, LEVEL)
+
+
+def height(x, y):
+    z = hill(x, y)
+    share, high, _ = WAY.lies(x, y)
+    return z+(high-z)*share
+
+
+def trodden(x, y):
+    """How much of the floor is bare on the way down to the river."""
+    share, _, far = WAY.lies(x, y)
+    p = np.stack([np.ravel(x), np.ravel(y), 0.*np.ravel(x)], 1).astype(float)
+    return np.where(share > 0., smooth((.50+.45*(noise(p, .7, 971)-.5).reshape(np.shape(x))-far)/.30), 0.)
+
+
+def shingle(x, y, z=None):
+    """How much of the ground is the washed stones of the shore."""
+    z = height(x, y) if z is None else z
+    p = np.stack([np.ravel(x), np.ravel(y), 0.*np.ravel(x)], 1).astype(float)
+    ragged = .5*(noise(p, 2.2, 972)-.5).reshape(np.shape(x))+.3*(noise(p, .6, 973)-.5).reshape(np.shape(x))
+    return np.where(np.asarray(y) < 150., smooth((LEVEL+.75+ragged-z)/.35), 0.)
 
 
 def slope(x, y, step=.12):
@@ -122,8 +153,10 @@ def foot(px, py):
 
 
 # sheets of ground, each finer than the one round it: cell, and the box it fills
-SHEETS = [(.05, (-5.6, 5.6, -2.4, 9.2)), (.10, (-13., 13., -13., 16.)), (.25, (-32., 32., -40., 36.)), (1., (-96., 96., -130., 72.)),
+SHEETS = [(.05, (-5.6, 5.6, -2.4, 9.2)), (.10, (-13., 13., -13., 62.)), (.25, (-44., 44., -40., 78.)), (1., (-96., 96., -130., 102.)),
           (4., (-320., 320., -360., 132.)), (16., (-1504., 1504., -1216., 144.))]
+# The way and the stones of the shore are drawn where the ground is so fine.
+FINE = .3
 
 
 def sheet(level):
@@ -155,12 +188,14 @@ def sheet(level):
 
 
 def floor_mesh(level):
-    """The ground of one sheet: loam and stones on the path, dead leaves beside
-    it. What lies loose on it comes from litter.py."""
+    """The ground of one sheet: loam and stones on the path, on the way down and
+    on the shore, dead leaves beside them. What lies loose on it comes from loose.py."""
     p, n, f = sheet(level)
     cell = SHEETS[level][0]
     mid = p[f].mean(1)
-    on = path(mid[:, 0], mid[:, 1]) > .42 if cell < .3 else np.zeros(len(f), bool)
+    on = shingle(*mid.T) > .5 if cell < 3. else np.zeros(len(f), bool)
+    if cell < FINE:
+        on |= (path(mid[:, 0], mid[:, 1]) > .42) | (trodden(mid[:, 0], mid[:, 1]) > .5)
     q = p*[1., 1., 0.]
     slow, small = noise(q, 5., 931), noise(q, .7, 932)
     # Far off nobody walks. There the wood is a carpet of crowns, like the ridge.
@@ -172,6 +207,17 @@ def floor_mesh(level):
     leaf = leaf*(1.-.55*wet[:, None])
     leaf = leaf*(1.-away[:, None])+away[:, None]*np.array([.030, .0225, .0215])*np.exp(.8*(small-.5))[:, None]
     grit = np.array([.135, .116, .094])*np.exp(.35*(slow-.5)+.4*(small-.5))[:, None]
+    if cell < 3.:
+        # On the way down it is mostly earth. By the river the stones are washed,
+        # dark as far as the waves reach, and brown with weed below them.
+        bare = trodden(p[:, 0], p[:, 1])[:, None]
+        grit = grit*(1.-.38*bare*[.8, 1., 1.1])
+        up = p[:, 2]-LEVEL
+        washed = shingle(*p.T)[:, None]
+        damp = smooth((.16+.10*(noise(q, 1.7, 934)-.5)-up)/.14)[:, None]
+        weed = smooth((-.05-up)/.5)[:, None]
+        stone = grit*[1.22, 1.24, 1.26]*(1.-.52*damp)*(1.-.35*weed*[.7, .75, 1.3])
+        grit = grit*(1.-washed)+stone*washed
     dim = .75*smooth((np.hypot(p[:, 0], p[:, 1])-45.)/45.)*(1.-away)
     leaf = leaf*(1.-dim[:, None])+dim[:, None]*[.034, .026, .024]
     for own, kind, tone in ((~on, 'litter', leaf), (on, 'gravel', grit)):
@@ -183,9 +229,10 @@ def floor_mesh(level):
 
 def river_mesh():
     """The water, wide enough to go out of sight on both sides. The wind lies on
-    it in streaks, so that some of it is rough and some nearly smooth."""
+    it in streaks, so that some of it is rough and some nearly smooth. One can look
+    into it from near by, so it says how deep it is and how much light it takes."""
     angle = np.radians(np.linspace(-108., 108., 865))
-    far = np.concatenate([np.arange(18., 90., 4.), np.arange(90., 480., 2.2), np.geomspace(480., 2600., 90)])
+    far = np.concatenate([np.arange(18., 34., 4.), np.arange(34., 66., .5), np.arange(66., 90., 2.), np.arange(90., 480., 2.2), np.geomspace(480., 2600., 90)])
     a, r = np.meshgrid(angle, far, indexing='ij')
     x, y = (r*np.sin(a)).ravel(), (r*np.cos(a)).ravel()
     i, j = np.meshgrid(np.arange(len(angle)-1), np.arange(len(far)-1), indexing='ij')
@@ -205,8 +252,21 @@ def river_mesh():
     a, b, c = (p[f[:, k]] for k in range(3))
     turn = np.cross(b-a, c-a)[:, 2] < 0.
     f[turn] = f[turn][:, ::-1]
-    tone = np.array([.050, .046, .041])*(.9+.25*gust)[:, None]
-    mesh.add(p, sway, p[:, :2], tone, 'ruffle', f, .40*np.clip(.72+.40*gust+.22*fleck, .45, 1.3))
+    deep = np.full(len(x), 9.)
+    near = (y < 90.) & (abs(x) < 400.)
+    deep[near] = LEVEL-height(x[near], y[near])
+    # Nobody sees what lies in the hill.
+    f = f[(deep[f] > -1.2).any(1)]
+    mesh.add(p, sway, p[:, :2], np.tile(TAKES, (len(p), 1)), 'ruffle', f, .40*np.clip(.62+.95*(gust-.5)+.20*fleck, .30, 1.2), np.clip((.30-deep)/.40, 0., 1.))
+    return mesh
+
+
+def bed_mesh():
+    """The bottom of the river farther out than the ground goes, so that nobody
+    who swims looks through it."""
+    p = np.array([(-420., 138., LEVEL-5.2), (420., 138., LEVEL-5.2), (420., 262., LEVEL-5.2), (-420., 262., LEVEL-5.2)])
+    mesh = kit.Mesh()
+    mesh.add(p, np.tile([0., 0., 1.], (4, 1)), p[:, :2], np.tile([.07, .06, .045], (4, 1)), 'plain', np.array([[0, 1, 2], [0, 2, 3]]), 1.)
     return mesh
 
 

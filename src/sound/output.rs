@@ -1,6 +1,6 @@
 //! Only small, copyable updates cross from the presentation thread.
 //! No locks, files, decoding or GPU handles in the mix callback.
-use super::{Field, Gait, Levels, Travel, Update, mix::Mixer};
+use super::{Field, Gait, Levels, Place, Travel, Update, mix::Mixer};
 use anyhow::{Context, Result, bail};
 use cpal::{
     Device, DeviceId, FromSample, SampleFormat, SizedSample, Stream, StreamConfig, StreamError,
@@ -23,6 +23,7 @@ const LOOK: Duration = Duration::from_secs(1);
 struct Controls {
     queue: ArrayQueue<Update>,
     muted: AtomicBool,
+    place: Option<Arc<Place>>,
     #[cfg(test)]
     callbacks: std::sync::atomic::AtomicUsize,
 }
@@ -139,8 +140,8 @@ pub struct Output {
 }
 
 impl Output {
-    pub fn open() -> Result<Self> {
-        let mut output = Self::monitor();
+    pub fn open(place: Option<Arc<Place>>) -> Result<Self> {
+        let mut output = Self::with(place);
         let controls = output.controls.clone();
         let (player, game) = mpsc::channel();
         let (answer, began) = mpsc::channel();
@@ -155,11 +156,16 @@ impl Output {
     // The hidden menu test drives the same listener and control queue
     // without ever opening the player's device.
     pub fn monitor() -> Self {
+        Self::with(None)
+    }
+
+    fn with(place: Option<Arc<Place>>) -> Self {
         Self {
             player: None,
             controls: Arc::new(Controls {
                 queue: ArrayQueue::new(16),
                 muted: AtomicBool::new(true),
+                place,
                 #[cfg(test)]
                 callbacks: Default::default(),
             }),
@@ -226,6 +232,7 @@ impl Output {
         };
         self.controls.queue.force_push(Update {
             field,
+            ear: self.motion.ear(),
             step,
             levels,
             flame: self.flame,
@@ -241,7 +248,7 @@ fn build<T: SizedSample + FromSample<f32>>(
     config: &StreamConfig,
     (controls, lost): (Arc<Controls>, Arc<AtomicBool>),
 ) -> Result<Stream> {
-    let mut mixer = Mixer::new(config.sample_rate)?;
+    let mut mixer = Mixer::new(config.sample_rate, controls.place.clone())?;
     let channels = config.channels as usize;
     let stream = device.build_output_stream(
         config,
@@ -303,7 +310,7 @@ fn the_sound_goes_on_where_windows_sends_it() -> Result<()> {
 #[test]
 #[ignore = "opens the default output device with silence"]
 fn audio_device_stream_runs() {
-    let output = Output::open().unwrap();
+    let output = Output::open(None).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(400));
     assert!(output.controls.callbacks.load(Ordering::Relaxed) >= 2);
 }

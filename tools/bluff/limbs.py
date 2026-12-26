@@ -177,19 +177,24 @@ class Wood:
 
     def mesh(self, mesh, coarse=1., carried=(), ground=lambda x, y: 0.*x):
         """All of it that hangs on something, lines with as many points together."""
-        counts = np.array([2, 3, 4, 5, 6, 8, 11, 15, 21, 30, 44, 64])
+        counts = np.array([2, 3, 4, 5, 6, 8, 11, 15, 21, 30, 44, 64, 90, 128])
         groups, ready = {}, []
         for p, r, sp in self.lines:
             s = np.r_[0., np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
             if s[-1] < .004:
                 continue
-            step = np.clip(3.2*float(np.mean(r)), .03, .16)*coarse
+            # One can come so near to any tree that its limbs must not have corners.
+            stout = coarse > 1.2 and float(r[0]) > .011
+            step = np.clip(3.2*float(np.mean(r)), .03, .16)*(.62 if stout else coarse)
             n = int(counts[min(np.searchsorted(counts, s[-1]/step+1.), len(counts)-1)])
             q = np.linspace(0., s[-1], n)
             thick = float(r[0])
             around = 14 if thick > .06 else 10 if thick > .025 else 7 if thick > .010 else 5 if thick > .004 else 3
-            if coarse > 1.2:
+            if coarse > 1.2 and not stout:
                 around = max(3, around-3)
+            if stout and len(p) > 8:
+                soft = gaussian_filter1d(p, 3., axis=0, mode='nearest')
+                p = p+(soft-p)*np.minimum(1., np.minimum(s, s[-1]-s)/.3)[:, None]
             ready.append(((trunks.BARK[sp], n, around), np.column_stack([np.interp(q, s, p[:, k]) for k in range(3)]+[np.interp(q, s, r)])))
         gone = set(loose([(a[:, :3], a[:, 3]) for _, a in ready]+list(carried), ground))
         for k, (kind, a) in enumerate(ready):
@@ -200,7 +205,7 @@ class Wood:
             trunks.tubes(mesh, a[..., :3], a[..., 3], np.array(trunks.TONE[kind])*.92, kind, around, 11+number)
 
 
-def free(wood, lines, root, start, m, scale, rng, sp, stout=1., spread=.75, first=True):
+def free(wood, lines, root, start, m, scale, rng, sp, stout=1., spread=.75, first=True, hangs=1.):
     """A line of the sheet with all that grows from it, set down in the open.
     m takes the two directions of the sheet to those of the scene."""
     q = lines[root]
@@ -213,6 +218,10 @@ def free(wood, lines, root, start, m, scale, rng, sp, stout=1., spread=.75, firs
     long = float(np.linalg.norm(np.diff(p, axis=0), axis=1).sum())
     out = np.cross(m[:, 0], m[:, 1])
     p = p+out*(np.sin(s*rng.uniform(2., 5.))*rng.normal(0., .05)*long*s)[:, None]
+    if hangs < 1.:
+        # Turned to the side, what stood upright on the sheet would hang down.
+        fall = np.diff(p[:, 2])
+        p[1:, 2] = p[0, 2]+np.cumsum(np.where(fall < 0., hangs*fall, fall))
     r[-max(len(r)//4, 1):] *= np.linspace(1., .5, max(len(r)//4, 1))
     done = [(p, r, first)]
     for c in q['of']:
@@ -220,7 +229,7 @@ def free(wood, lines, root, start, m, scale, rng, sp, stout=1., spread=.75, firs
         a, b = max(at-6, 0), min(at+6, len(p)-1)
         axis = kit.unit(p[b]-p[a]+1e-12)
         angle = rng.uniform(0., 2.*np.pi) if first else rng.normal(0., spread)
-        grown = free(wood, lines, c, p[at], turned(m, axis, angle), scale, rng, sp, stout, spread, False)
+        grown = free(wood, lines, c, p[at], turned(m, axis, angle), scale, rng, sp, stout, spread, False, hangs)
         q_, r_, _ = grown[0]
         if r_[0] > .3*r[at]:                        # a stout one swells out of the wood below
             low = max(at-int(3.*r_[0]/max(float(np.linalg.norm(axis))*scale, 1e-6)), 0)
@@ -244,7 +253,7 @@ class Forms:
             q['of'] = [c for c in q['of'] if q['p'][0, 0]-self.lines[c]['p'][:, 0].min() > 120. and (len(self.lines[c]['p']) > 130 or self.lines[c]['of'])]
         self.limbs = [c for k in self.roots for c in self.lines[k]['of'] if len(self.lines[c]['p']) > 150 and self.lines[c]['w'][0] > 5.]
 
-    def tree(self, wood, k, place, high, thick, seed, sp):
+    def tree(self, wood, k, place, high, thick, seed, sp, hangs=1.):
         """Returns its trunk; the rest is in the wood."""
         rng = np.random.default_rng(seed)
         root = self.roots[k]
@@ -253,7 +262,7 @@ class Forms:
         a = rng.uniform(0., 2.*np.pi)
         m = np.array([[np.cos(a), 0.], [np.sin(a), 0.], [0., 1.]])
         own = float(np.median(q['w'][:80]))*scale
-        p, r, _ = free(wood, self.lines, root, np.asarray(place, float), m, scale, rng, sp, thick/own)[0]
+        p, r, _ = free(wood, self.lines, root, np.asarray(place, float), m, scale, rng, sp, thick/own, hangs=hangs)[0]
         return p, r
 
     def graft(self, wood, at, toward, r, rng, sp, most=5.):
@@ -416,7 +425,7 @@ def everything(file):
             feet.append(bark(trunk, s, line, thin, sp, 500+k if s is None else s.seed))
         else:
             wood.add(line, thin, sp)
-        if thin[1] > .03 and spur.beyond(line[0, 0], line[0, 1]) < 2.6 and line[0, 2] < 1.:
+        if thin[1] > .03 and line[0, 2] < spur.height(line[0, 0], line[0, 1])+.5:
             stops.append((line[0, 0], line[0, 1], float(thin[1])+.02))
     for k, (x, y, thick, form, high, sp) in enumerate(AROUND):
         line, thin = rooted(*forms.tree(wood, form, (x, y, float(spur.height(x, y))), high, thick, 900+k, sp))
@@ -432,7 +441,7 @@ def far_tree(forms, k):
     wood, mesh, rng = Wood(), kit.Mesh(), np.random.default_rng(3100+k)
     sp = ('Chestnut Oak', 'Northern Red Oak', 'White Oak', 'Black Oak')[k % 4]
     high = rng.uniform(14.5, 19.)
-    line, thin = forms.tree(wood, k % 6, (0., 0., 0.), high, high*rng.uniform(.017, .025), 3200+k, sp)
+    line, thin = forms.tree(wood, k % 6, (0., 0., 0.), high, high*rng.uniform(.017, .025), 3200+k, sp, .3)
     line, thin = np.vstack([[0., 0., -.35], line]), np.r_[thin[0], thin]
     foot = 1.+.75*np.exp(-np.maximum(line[:, 2], 0.)/.28)
     wood.add(line, thin*foot, sp)
