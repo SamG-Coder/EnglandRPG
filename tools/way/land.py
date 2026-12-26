@@ -310,8 +310,11 @@ class Land:
         on = t < 1.35
         z[on] += path.BARROW[3]*np.clip(1.-t[on]**2, 0., 1.)**1.4-.16*np.exp(-((t[on]-1.12)/.12)**2)
         out['works'] = np.maximum(out['works'], smooth((1.2-t)/.3))
+        # The noise lies on a grid. Turned, it leaves no shore along x or y.
+        turned = p@np.array([[.83, .56, 0.], [-.56, .83, 0.], [0., 0., 1.]])
         for k, (px, py, reach, deep, level) in enumerate(self.pools):
-            t = np.hypot(x-px, y-py)/(reach*path.shore(k, x-px, y-py)*(1.+.34*(noise(p, 5.5, 507+k)-.5)))
+            loose = .72*noise(turned, 5.5, 507+k)+.28*noise(turned, 1.9, 517+k)
+            t = np.hypot(x-px, y-py)/(reach*path.shore(k, x-px, y-py)*(1.+.40*(loose-.5)))
             on = np.where(t < 2.2)[0]
             q = t[on]
             bowl = level+np.where(q < 1., -deep*(1.-q*q), .16*reach*(q-1.)+.5*reach*np.maximum(q-1.5, 0.))
@@ -717,7 +720,9 @@ class Land:
         crest = way.WATER+way.DAMMED-.05-np.where(sill < 0., .42*np.maximum(-sill-.2, 0.), .75*np.maximum(sill-.7, 0.))
         out = np.where((abs(sill) < 7.) & (abs(far) < 18.), np.maximum(level+bed, crest+.10*mid), level+bed)
         dry = smooth((bed-.10)/.25)*smooth((bar-.40)/.20)
-        gravel = smooth((1.1-bed)/.5)*smooth((bed+.8)/.5)*np.where(far > 0., .5, 1.-.90*dry*np.clip(.6+1.6*slow, 0., 1.))
+        # Grass comes down to the flat side as far as floods leave it alone.
+        top = np.where(far > 0., 1.1, .34+.62*smooth((bar-.38)/.24)+.5*slow)
+        gravel = smooth((top-bed)/.4)*smooth((bed+.8)/.5)*np.where(far > 0., .5, 1.-.90*dry*np.clip(.6+1.6*slow, 0., 1.))
         look.setdefault('gravel', np.zeros(len(look['s'])))
         look['gravel'][on] = np.maximum(gravel, np.maximum(shelf, smooth((4.-abs(sill))/2.))*(abs(far) < 15.))
         look['wet'][on] = np.maximum(look['wet'][on], smooth((level+.06-out)/.10))
@@ -850,10 +855,13 @@ class Land:
         steep = steep*(1.-old)
         ground = np.maximum(smooth((rut-.30+.3*(fine-.5))/.35), smooth((mid*.6+slow*.5-.62)/.12)*bare*.8)
         ground = np.maximum(ground, (.20+.5*fine)*look['scar'])
-        soil += (white-soil)*(chalk*ground)[:, None]
+        soil += (white-soil)*(.82*chalk*ground)[:, None]
         # stones and gravel of the river
         gravel = look.get('gravel', 0.*s)
         pale = np.array([.36, .315, .24])*np.exp(.7*(mid-.5)+.6*(fine-.5))[:, None]
+        # Slack water leaves silt on them.
+        silt = smooth((.45*slow+.35*noise(p, 3.3, 536)+.20*mid-.40)/.16)
+        pale += (np.array([.150, .118, .080])*np.exp(.5*(fine-.5))[:, None]-pale)*(.25+.65*silt)[:, None]
         soil += (pale-soil)*gravel[:, None]
         # black peat between the sand of the moor
         peat = self.peat(p, s, a)
@@ -861,6 +869,10 @@ class Land:
         # black and only grows darker.
         soil += (PEAT-soil)*(.88*peat*(1.-.62*rut))[:, None]
         wet = np.maximum(wet, .6*peat*(1.-.5*rut)*smooth((noise(p, 3.1, 534)-.46)/.24))
+        # In a rut lies what is damp and trodden fine, and it looks up at less sky.
+        # But not everywhere, and none where the road comes to its end.
+        here = smooth((.55*noise(p, 9., 537)+.45*noise(p, 2.7, 538)-.44)/.2)*window(s, 6., way.ROAD.metres[-1]-6., 10.)
+        soil *= (1.-(.24-.14*chalk)*rut*here)[:, None]
         # wet earth is darker
         soil *= (1.-.56*np.clip(wet, 0., 1.)*(1.-.5*gravel))[:, None]
         spent = np.clip(.36+.9*(slow-.5)+.7*(mid-.5)+.8*(broad-.5), 0., 1.)[:, None]
