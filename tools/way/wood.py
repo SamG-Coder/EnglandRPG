@@ -12,7 +12,7 @@ sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'ci
 import floor  # noqa: E402
 import way  # noqa: E402
 from fence import HEDGE, PALE, THICKET, Room  # noqa: E402
-from path import BRIDGE, FALLEN, GAP, INTO_FIELD, MOOR, SPLASH, STREET  # noqa: E402
+from path import BRIDGE, FALLEN, GAP, INTO_FIELD, MOOR, SPLASH, STREET, dice  # noqa: E402
 from land import window  # noqa: E402
 from weather import noise, smooth  # noqa: E402
 
@@ -23,14 +23,6 @@ STEMS = {'oak': .34, 'elm': .30, 'elm-young': .19, 'ash': .27, 'ash-young': .13,
          'holly': .16, 'willow': .24, 'salix': .20, 'sallow': .22, 'rowan': .15, 'hazel': .30, 'thorn': .22,
          'thorn-open': .16, 'sloe': .18, 'elder': .14, 'thicket': .30, 'scrub': .62, 'ash-fallen': .45, 'ash-wide': .47, 'birch-thin': .10,
          'oak-old': .42, 'elm-old': .30}
-
-
-def dice(i, j, salt):
-    """A number from zero to one that belongs to a square."""
-    h = (np.asarray(i, 'i8')*374761393+np.asarray(j, 'i8')*668265263+salt*1274126177) & 0xffffffff
-    h = ((h ^ (h >> 13))*1274126177) & 0xffffffff
-    h = ((h ^ (h >> 16))*2246822519) & 0xffffffff
-    return ((h ^ (h >> 13)) & 0xffffff)/16777216.
 
 
 def squares(cell, near, far, salt, stretch=(0., 1e9), jitter=.36, land=None):
@@ -331,11 +323,16 @@ def grow(land, stretch=(0., 1e9)):
               {'oak': .46, 'ash': .30, 'elm': .24}, .74, 1.24, -.12)
 
     # alders and willows along the river, thicker on the side of the bar
-    x, y, d, s, i, j = squares(6.2, 0., 420., 131, stretch, .45)
+    x, y, d, s, i, j = squares(4.6, 0., 420., 131, stretch, .48)
     river, run = land.river.near(x, y)
     a = abs(river)
     sill = land.bridge-run-way.WEIR
-    on = np.where(river > 0., (a > 15.2) & (a < 21.), (a > 21.) & (a < 31.)) & (dice(i, j, 133) < np.where(river > 0., .30, .40))
+    # They stand in clumps with open bank between them, here close to the water
+    # and there further back, never as a row.
+    crowd = noise(flat(x, y), 26., 134)*.7+noise(flat(x, y), 8., 135)*.3
+    back = 9.*noise(flat(x, y), 17., 136)
+    on = np.where(river > 0., (a > 15.2) & (a < 18.+back), (a > 21.) & (a < 25.+1.3*back))
+    on &= dice(i, j, 133) < .04+.52*smooth((crowd-.46)/.12)
     on &= (abs(d) > 11.) & (abs(sill+8.) > 15.)
     on[on] = land.free(x[on], y[on]) > 2.
     plant(on, x, y, i, j, 130, {'alder': .46, 'willow': .22, 'salix': .20, 'sallow': .12}, .74, 1.22, -.12)
@@ -409,6 +406,8 @@ def sward(land, stretch=(0., 1e9), widest=62.):
         # On stubble and on the moor less of it stands up.
         heath = land.heath(x, y, s, abs(d), p)
         thin = 1.-.62*look['plough']-.45*heath
+        if near >= 11.:
+            thin = thin*(.35+.85*smooth((noise(p, 7.5, 111)*.65+noise(p, 23., 112)*.35-.36)/.26))
         on = (dice(i, j, salt+2) < (share*1.25-.12)*thin) & ((look['turf'] > .92) | (abs(d) > 13.)) & (kind != 1) & dry & (abs(s-BRIDGE) > 13.5) & (look['pond'] > 1.)
         x, y, s, d, i, j, share, tuft, heath = (v[on] for v in (x, y, s, d, i, j, share, tuft, heath))
         wet, z, field = damp(land, x, y, look, on), look['z'][on], look['plough'][on] > .4

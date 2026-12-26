@@ -187,6 +187,29 @@ float clayHere(vec2 at) {
     return line.w==0. && line.z==0.?0.:1.-smoothstep(line.z,line.w,dot(at,line.xy));
 }
 
+// The maps of the ground are six metres wide. From a wall or a hill one sees
+// dozens of them beside each other, and whatever is a little lighter in them
+// stands there in rows. So far away every patch takes another part of the same
+// maps, and where two patches meet they are mixed along an uneven line.
+vec4 patchDice(ivec2 p) {
+    uint h=uint(p.x)*0x9e3779b9u^uint(p.y)*0x85ebca6bu;
+    h=(h^(h>>15u))*0x2c1b3c6du;
+    h=(h^(h>>12u))*0x297a2d39u;
+    h^=h>>15u;
+    return unpackUnorm4x8(h);
+}
+Coating terrainFar(vec2 uv,float cover,vec2 dx,vec2 dy) {
+    vec2 p=uv*1.7;
+    ivec2 i=ivec2(floor(p));
+    vec2 f=smoothstep(0.,1.,fract(p));
+    float k=8.*mix(mix(patchDice(i).x,patchDice(i+ivec2(1,0)).x,f.x),
+                   mix(patchDice(i+ivec2(0,1)).x,patchDice(i+1).x,f.x),f.y);
+    int own=int(floor(k));
+    Coating a=terrainPair(uv+patchDice(ivec2(own,771)).yz,cover,dx,dy);
+    Coating b=terrainPair(uv+patchDice(ivec2(own+1,771)).yz,cover,dx,dy);
+    return blendLayers(a,b,smoothstep(.25,.75,fract(k)));
+}
+
 Coating terrainAt(vec2 uv,float cover,vec3 d,float t,vec3 du,vec3 dv,float det) {
     // Ray queries have no screen derivatives. Invert [du dv d] on the
     // hit triangle, including the common chart scale carried by du,dv.
@@ -200,7 +223,14 @@ Coating terrainAt(vec2 uv,float cover,vec3 d,float t,vec3 du,vec3 dv,float det) 
     vec3 down=-scale*frame.up.xyz*float(frame.film.x)/float(frame.film.y);
     vec2 dx=vec2(dot(right,u),dot(right,v));
     vec2 dy=vec2(dot(down,u),dot(down,v));
+    // The short side of the pixel on the ground, in texels. As long as single
+    // blades can be told apart nothing changes.
+    float wide=max(length(dx),length(dy));
+    float texels=2048.*abs(dx.x*dy.y-dx.y*dy.x)/max(wide,1.e-9);
+    float many=smoothstep(4.,10.,texels);
+    if(many>=1.)return terrainFar(uv,cover,dx,dy);
     Coating tile=terrainPair(uv,cover,dx,dy);
+    if(many>0.)tile=blendLayers(tile,terrainFar(uv,cover,dx,dy),many);
     if(t<5.5)tile=blendLayers(terrainSource(uv,cover),
                               tile,smoothstep(4.,5.5,t));
     return tile;

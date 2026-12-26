@@ -124,18 +124,31 @@ def wave(s, size, seed):
 RAMP = 5.
 
 
+def dice(i, j, salt):
+    """A number from zero to one that belongs to a square."""
+    h = (np.asarray(i, 'i8')*374761393+np.asarray(j, 'i8')*668265263+salt*1274126177) & 0xffffffff
+    h = ((h ^ (h >> 13))*1274126177) & 0xffffffff
+    h = ((h ^ (h >> 16))*2246822519) & 0xffffffff
+    return ((h ^ (h >> 13)) & 0xffffff)/16777216.
+
+
 class Strand:
     """Wheel lines or a path beside the middle of the road: metres along it,
     metres to the left, and how much they are used. A gauge of nought is a path.
-    No rut comes near the water of the ford: there everybody goes where he likes."""
+    No rut comes near the water of the ford: there everybody goes where he likes.
+    lapse is how much of it is left to the grass, roam how far it leaves its line."""
 
-    def __init__(self, rows, gauge=.72, wide=.19, deep=.10, stray=.5, seed=0):
+    def __init__(self, rows, gauge=.72, wide=.19, deep=.10, stray=.5, seed=0, lapse=0., roam=0.):
         self.rows, self.gauge, self.wide, self.deep = np.array(rows, float), gauge, wide, deep
-        self.stray, self.seed = stray, seed
+        self.stray, self.seed, self.lapse, self.roam = stray, seed, lapse, roam
 
     def off(self, s):
         r = self.rows
-        return np.interp(s, r[:, 0], r[:, 1])+self.stray*(wave(s, 13., self.seed)+.4*wave(s, 4., self.seed+1))
+        off = np.interp(s, r[:, 0], r[:, 1])+self.stray*(wave(s, 13., self.seed)+.4*wave(s, 4., self.seed+1))
+        if self.roam:
+            # so that two of them run together in places and part again
+            off = off+self.roam*wave(s, 31., self.seed+2)*np.clip(np.interp(s, r[:, 0], r[:, 2], 0., 0.)/.6, 0., 1.)
+        return off
 
     def used(self, s):
         r = self.rows
@@ -160,12 +173,12 @@ STRANDS = [
             (WOODS, 0., 1.), (STREET, 0., .7), (BRIDGE-22., 0., .5), (BRIDGE-17., 0., 0.)], deep=.115, seed=301),
     # 2. More of them over the top
     Strand([(A[3]+6., 0., 0.), (A[3]+20., 1.2, .7), (222., 3.4, .9), (270., 4.6, .8), (318., 3.0, .9), (350., 1.2, .8),
-            (GAP-14., .2, 0.)], deep=.085, seed=303),
+            (GAP-14., .2, 0.)], deep=.085, seed=303, lapse=.46, roam=1.5),
     Strand([(186., -.4, 0.), (204., -2.4, .8), (238., -4.4, .8), (276., -5.6, .9), (306., -4.8, .8), (338., -2.2, .7),
-            (GAP-22., -.3, 0.)], deep=.09, seed=305),
+            (GAP-22., -.3, 0.)], deep=.09, seed=305, lapse=.42, roam=1.6),
     Strand([(196., 4.2, 0.), (214., 6.8, .4), (262., 8.2, .35), (300., 7.2, .4), (330., 4.4, .3), (344., 3., 0.)],
-           wide=.24, deep=.07, seed=307),
-    Strand([(176., -2.6, 0.), (196., -6.2, .35), (232., -7.8, .4), (262., -7.0, .3), (276., -6., 0.)], wide=.24, deep=.07, seed=309),
+           wide=.24, deep=.07, seed=307, lapse=.54, roam=2.2),
+    Strand([(176., -2.6, 0.), (196., -6.2, .35), (232., -7.8, .4), (262., -7.0, .3), (276., -6., 0.)], wide=.24, deep=.07, seed=309, lapse=.52, roam=2.),
     # 4. What the rain has cut between the wheels
     Strand([(GAP+20., .1, 0.), (SLIP, .1, .6), (SLIP+30., -.2, 1.), (SLIP+70., .3, .7), (SLIP+100., 0., .2),
             (SLIP+150., .2, .8), (SLIP+215., -.1, 1.), (SPLASH-40., .2, .5), (SPLASH-26., 0., 0.)], 0., .17, .10, .7, 311),
@@ -182,13 +195,13 @@ STRANDS = [
            deep=.08, seed=319),
     # 8. The moor
     fan(M0, M1, .8, 1., deep=.10, stray=1.6, seed=321),
-    fan(M0+4., M1-12., 6.4, .7, deep=.08, stray=2.2, seed=323),
-    fan(M0+8., M1-4., -5.6, .8, deep=.08, stray=2., seed=325),
-    fan(M0+2., M1-24., 11.5, .8, gauge=0., wide=.32, deep=.08, stray=2.6, seed=327),
-    fan(M0+14., M1-8., 16.5, .55, gauge=0., wide=.28, deep=.07, stray=3., seed=329),
-    fan(M0+6., M1-18., -10.8, .8, gauge=0., wide=.30, deep=.08, stray=2.6, seed=331),
-    fan(M0+18., M1-2., -15.4, .6, gauge=0., wide=.28, deep=.07, stray=3., seed=333),
-    fan(M0+30., M1-34., -20.5, .5, gauge=0., wide=.26, deep=.06, stray=3., seed=335),
+    fan(M0+4., M1-12., 6.4, .7, deep=.08, stray=2.2, seed=323, lapse=.50),
+    fan(M0+8., M1-4., -5.6, .8, deep=.08, stray=2., seed=325, lapse=.47),
+    fan(M0+2., M1-24., 11.5, .8, gauge=0., wide=.32, deep=.08, stray=2.6, seed=327, lapse=.44),
+    fan(M0+14., M1-8., 16.5, .55, gauge=0., wide=.28, deep=.07, stray=3., seed=329, lapse=.53),
+    fan(M0+6., M1-18., -10.8, .8, gauge=0., wide=.30, deep=.08, stray=2.6, seed=331, lapse=.48),
+    fan(M0+18., M1-2., -15.4, .6, gauge=0., wide=.28, deep=.07, stray=3., seed=333, lapse=.55),
+    fan(M0+30., M1-34., -20.5, .5, gauge=0., wide=.26, deep=.06, stray=3., seed=335, lapse=.56),
     # 9. Carts go beside the stones
     Strand([(M1-6., 0., 0.), (B[0]+44., -1.6, .9), (B[1], -2.0, 1.), (B[2]+20., -1.9, 1.), (B[3], -1.7, 1.), (B[3]+22., 0., 1.),
             (B[4], 0., .8)], deep=.11, seed=337)]
@@ -251,6 +264,18 @@ BARROW = (290., -138.5, 8.6, 1.35)          # where, how far it reaches, how hig
 POND = (352., -169.5, 7.6, 1.95)
 SPRING = (-52.9, -112.1, 5.2, .95)
 POOL = (-388., 141., 9., 1.95)               # on the moor
+# How the shore of each goes in and out: for one, two and three bays round it, how
+# much of its reach, and in which direction.
+BAYS = (((.10, 2.3), (.17, .5), (.08, 1.2)), ((.12, .4), (.20, 2.0), (.10, 2.6)), ((0., 0.), (.06, .8), (0., 0.)))
+
+
+def shore(k, x, y):
+    """How far a pond reaches in the direction of a point beside its middle, as a
+    share of its reach. Beasts come down to it on one side."""
+    turn = np.arctan2(y, x)
+    return 1.+sum(much*np.cos((n+1)*(turn-at)) for n, (much, at) in enumerate(BAYS[k]))
+
+
 # Level places for the houses of the street: middle, width along the street,
 # depth, and the direction that the front looks.
 HOMES = [(-229.5, 58.5, 11., 7., (-.55, -.83)), (-240.5, 34.5, 10., 6.5, (.35, .94)), (-238., 80., 12., 6.5, (-.95, -.30)),

@@ -33,9 +33,9 @@ def spread(lo, hi, step):
 def pool(land, k):
     """One of the ponds, or the spring."""
     px, py, reach, _, level = land.pools[k]
-    lo = np.array([px, py])-1.5*reach
-    x, y, n = spread(lo, lo+3.*reach, FINE)
-    wet = (land.height(x, y) < level) & (np.hypot(x-px, y-py) < 1.35*reach)
+    lo = np.array([px, py])-2.*reach
+    x, y, n = spread(lo, lo+4.*reach, FINE)
+    wet = (land.height(x, y) < level) & (np.hypot(x-px, y-py) < 1.35*reach*path.shore(k, x-px, y-py))
     ring = outline(wet.reshape(n), lo, FINE, (px, py))
     return dict(outline=ring, levels=np.array([[px, py, level]]))
 
@@ -92,8 +92,8 @@ def drowned(land, cell=.5):
     deep[on] = land.stands_at(far[on], run[on])-land.form(x[on], y[on])['z'] > DEEP
     off, along = way.ROAD.near(x[on], y[on])
     deep[on] &= ~((abs(along-way.BRIDGE) < 17.) & (abs(off) < 1.85))
-    for px, py, reach, _, level in land.pools:
-        on = np.where(np.hypot(x-px, y-py) < 1.4*reach)[0]
+    for k, (px, py, reach, _, level) in enumerate(land.pools):
+        on = np.where(np.hypot(x-px, y-py) < 1.4*reach*path.shore(k, x-px, y-py))[0]
         deep[on] |= level-land.height(x[on], y[on]) > DEEP
     boxes += wood.merged(i[deep], j[deep], cell)
     return np.array(boxes)

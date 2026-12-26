@@ -15,6 +15,7 @@ import path  # noqa: E402
 import rubble  # noqa: E402
 import street  # noqa: E402
 import turf  # noqa: E402
+import trods  # noqa: E402
 import water  # noqa: E402
 import way  # noqa: E402
 import wood  # noqa: E402
@@ -41,12 +42,29 @@ class Lane:
         a, b = self.stretch
         return (abs(far) < half) & (s > a+less) & (s < b-less)
 
-    def outline(self, half, less):
-        """A closed line round it, in the way's own metres."""
-        s = np.linspace(self.stretch[0]+less, self.stretch[1]-less, 60)
+    def outline(self, half, less, end=0.):
+        """A closed line round it, in the way's own metres, so much shorter at both
+        ends and at the last one by end more."""
+        s = np.linspace(self.stretch[0]+less, self.stretch[1]-less-end, 60)
         p, d = way.ROAD.at(s)
         side = np.stack([-d[:, 1], d[:, 0]], 1)*half
-        return np.concatenate([p+side, (p-side)[::-1]])
+        line = np.concatenate([p+side, (p-side)[::-1]])
+        # In a narrow bend the inner side would cross itself.
+        line = line[abs(way.ROAD.near(*line.T)[0]) > half-.1]
+        # And none of it reaches back over ground that the strip does not cover.
+        ahead, out = self.ahead(*line.T)-1.4, []
+        for a, b, u, v in zip(line, np.roll(line, -1, 0), ahead, np.roll(ahead, -1)):
+            if u >= 0.:
+                out.append(a)
+            if (u >= 0.) != (v >= 0.):
+                out.append(a+(b-a)*u/(u-v))
+        return np.array(out)
+
+    @staticmethod
+    def ahead(x, y):
+        """How far in front of the first point of the road a place lies."""
+        p, d = way.ROAD.points[0], way.ROAD.way[0]
+        return (x-p[0])*d[0]+(y-p[1])*d[1]
 
     def mesh(self):
         p = way.ROAD.points
@@ -55,8 +73,26 @@ class Lane:
 
         def keep(x, y):
             s = way.ROAD.near(x, y)[1]
-            return (s >= a) & (s <= b)
+            # Everything before the start of the road is as near to its first
+            # point. There the village has a track of its own.
+            return (s >= a) & (s <= b) & ((s > .01) | (self.ahead(x, y) > -.4))
         return self.land.sheets(LEVELS, (lo[0], hi[0], lo[1], hi[1]), keep, np.random.default_rng([1368, ord(self.name)]))
+
+    def settled(self, x, y, z, old, under=0.):
+        """The heights z of the strip, eased at its start and along its sides onto
+        the older ground there, of which they differ by up to a hand. Else he
+        sees below its edge. Where the older ground is still in place the strip
+        lies so far under it."""
+        far, s = way.ROAD.near(x, y)
+        far, z = abs(far), np.array(z, float)
+        start = np.where(s < 8., 1.6-self.ahead(x, y), -9.)
+        side = np.where(s < self.lock[0]-10., far-(self.INNER-.2), -9.)
+        on = np.flatnonzero((np.maximum(start, side) > -3.) & (far < self.HALF+1.) & (s < self.stretch[1]))
+        there = old.at(np.stack([x[on], y[on]], 1)-self.shift[:2], some=True)[:, 2]+self.shift[2]
+        on, there = on[np.isfinite(there)], there[np.isfinite(there)]
+        edge = np.maximum(start, side)[on]
+        z[on] += (there-z[on])*smooth((edge+3.)/3.)-under*smooth((edge+.05)/.3)
+        return z
 
     def loose(self):
         """The stones, roots and tufts that lie and stand on it."""
@@ -213,6 +249,9 @@ def annex(lane, tones, folder, grid):
     known = {kit.KIND[name] for name in ('ground', 'blades', *own)}
     assert set(np.unique(v[:, 12]).astype(int)) <= known, 'the village knows nothing of this earth'
     v = dressed(v, {kit.KIND['ground']: 0, kit.KIND['open-chalk']: 2}, mean, dull, metres)
+    lo, hi = lane.outline(lane.HALF, 0.).min(0)-shift[:2]-6., lane.outline(lane.HALF, 0.).max(0)-shift[:2]+6.
+    old = trods.Old(VILLAGE, [(lo, hi)])
+    v[:here, 2] = lane.settled(*v[:here, :3].T.astype(float), old, .025)
     v[:here, :3] -= shift.astype('f4')
     for chart in own:
         (Path(folder)/f'{chart}.maps').write_bytes(grain.OWN[chart]()[0].tobytes())
@@ -230,14 +269,16 @@ def annex(lane, tones, folder, grid):
     # Beside the lane his ground ends where it always did.
     west, foot, (_, tall) = grid[0][0], grid[0][1], grid[2]
     boxes = np.concatenate([boxes, [[west-.5, foot, west, 115.5], [west-.5, 128.5, west, foot+grid[1]*tall]]])
-    sunk, bare = lane.outline(lane.INNER, 1.5)-shift[:2], lane.outline(lane.HALF-.5, .5)-shift[:2]
+    # Far out the cells of the older ground are wide.
+    sunk, bare = lane.outline(lane.INNER, 1.5, 6.)-shift[:2], lane.outline(lane.HALF-.5, .5)-shift[:2]
     lower, pitch = np.array(grid[0]), grid[1]
     lo = np.floor((bare.min(0)-lower)/pitch)*pitch+lower
     # so far the field of the village can grow
     lo[0] = max(lo[0], lower[0]-pitch*(4096-grid[2][0]))
     nx, ny = np.ceil((bare.max(0)-lo)/pitch).astype(int)+1
     gy, gx = np.meshgrid(lo[1]+np.arange(ny)*pitch, lo[0]+np.arange(nx)*pitch, indexing='ij')
-    high = lane.land.height(gx+shift[0], gy+shift[1])-shift[2]
+    x, y = (gx+shift[0]).ravel(), (gy+shift[1]).ravel()
+    high = lane.settled(x, y, lane.land.height(x, y), old).reshape(gx.shape)-shift[2]
     away, s = way.ROAD.near(gx+shift[0], gy+shift[1])
     # beside the strip the village keeps its own ground
     high[(abs(away) > lane.INNER) | (s < 1.) & (abs(away) > 6.)] = -400.

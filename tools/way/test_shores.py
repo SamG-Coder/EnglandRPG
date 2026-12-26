@@ -60,7 +60,8 @@ class Shores(unittest.TestCase):
             t = np.linspace(0., 2.*np.pi, 24, endpoint=False)
             p = np.stack([px+.35*reach*np.cos(t), py+.35*reach*np.sin(t)], 1)
             p = p[level-self.land.height(*p.T) > shores.DEEP+.1]
-            held = (p[:, None] > boxes[None, :, :2]) & (p[:, None] < boxes[None, :, 2:])
+            # A point on the line between two boxes is held by both.
+            held = (p[:, None] >= boxes[None, :, :2]) & (p[:, None] <= boxes[None, :, 2:])
             self.assertTrue(held.all(2).any(1).all())
 
 

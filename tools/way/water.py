@@ -168,9 +168,10 @@ def wakes(land, along, off, speed):
 
 def pools(land):
     out = []
-    for (px, py, reach, _, level), tint in zip(land.pools, (MUDDY, PEATY, BROOK)):
-        u, v, f = disc(28)
-        # the shore goes in and out by a sixth
+    for k, ((px, py, reach, _, level), tint) in enumerate(zip(land.pools, (MUDDY, PEATY, BROOK))):
+        u, v, f = disc(48)
+        # the shore goes in and out by a sixth more than its bays do
+        reach = reach*path.shore(k, u, v)
         out.append((np.stack([px+1.08*reach*u, py+1.08*reach*v], 1), np.full(len(u), level), f, tint))
     return out
 

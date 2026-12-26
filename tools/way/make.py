@@ -63,9 +63,9 @@ class Way(city_build.City):
         for it in self.lanes:
             self.part(f'Ground | lane {it.name}', it.mesh())
         for level in levels:
-            self.part(f'Ground | way {level[0]}', self.land.sheets([level], box, beside, rng))
+            self.part(f'Ground | way {level[0]}', self.land.sheets([level], box, beside, rng, True))
         far = -2304., 2304., -2304., 2304.
-        self.part('Ground | way 16', self.land.sheets([(16., 500., 5000., .7)], far, everywhere, rng))
+        self.part('Ground | way 16', self.land.sheets([(16., 500., 5000., .7)], far, everywhere, rng, True))
         self.beside('Horizon', self.land.horizon())
 
     def water(self):
@@ -87,7 +87,8 @@ class Way(city_build.City):
         self.beside('Far woods', self.land_woods())
 
     def land_woods(self, step=3.2, cell=8.):
-        """The woods beyond the fields: one cover of round crowns for each."""
+        """The woods beyond the fields: one cover of round crowns for each, and
+        round it real trees, for its edge is what one sees of a wood."""
         lo, hi = np.array([-1300., -1000.]), np.array([700., 1100.])
         x, y = np.meshgrid(np.arange(lo[0], hi[0], step), np.arange(lo[1], hi[1], step), indexing='ij')
         shape = x.shape
@@ -106,6 +107,18 @@ class Way(city_build.City):
         some = crowned(k.ravel(), m.ravel()).reshape(k.shape)
         some &= ndimage.uniform_filter(some.astype(float), 3)*9. > 4.5
         k0, m0 = k[0, 0], m[0, 0]
+        edge = some & ~ndimage.binary_erosion(some, np.ones((3, 3)))
+        a, b = k[edge], m[edge]
+        px, py = (a+.5+.7*(wood.dice(a, b, 7)-.5))*cell, (b+.5+.7*(wood.dice(a, b, 8)-.5))*cell
+        kinds = wood.choose({'oak': .34, 'ash': .26, 'elm': .12, 'ash-young': .10, 'birch': .08, 'thorn': .10}, wood.dice(a, b, 13))
+        # and bushes before them, on the side of the fields
+        u, v = 2.*np.pi*wood.dice(a, b, 14), 3.+3.5*wood.dice(a, b, 15)
+        bush = wood.choose({'hazel': .4, 'thorn': .3, 'sloe': .3}, wood.dice(a, b, 16))
+        self.brims = [np.concatenate(q) for q in (
+            (kinds, bush), (px, px+v*np.cos(u)), (py, py+v*np.sin(u)),
+            (.80+.45*wood.dice(a, b, 17), .75+.45*wood.dice(a, b, 18)), (2.*np.pi*wood.dice(a, b, 19), u), (0.*px-.12, 0.*px-.12))]
+        print('trees round the far woods', len(self.brims[0]))
+        some = some & ~edge
         # The crown of a tree in each square: the tallest one is seen.
         i, j = np.floor(x/cell).astype(int), np.floor(y/cell).astype(int)
         for u in (-1, 0, 1):
@@ -176,7 +189,7 @@ class Way(city_build.City):
         self.leaves(wood.fallen(self.land))
 
     def trees(self):
-        kinds, x, y, scale, turn, lift = self.grown
+        kinds, x, y, scale, turn, lift = (np.concatenate(q) for q in zip(self.grown, self.brims))
         z = self.land.height(x, y)+lift
         rows = [dict(species=str(k), root=[round(float(a), 3), round(float(b), 3), round(float(c), 3)],
                      angle=round(float(t), 3), scale=round(float(s), 3))

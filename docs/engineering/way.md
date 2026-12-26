@@ -9,16 +9,19 @@ The land between the village and York, 1,476 m of road with 1,300 m of them in n
 ~~~powershell
 node tools/way/trees.mjs D:/TreeGen out/way/trees
 python tools/way/make.py out/way out/holding/village
+python tools/way/trods.py out/way out/holding/village
 python tools/city/build.py out/york out/holding/village
 ~~~
 
-The first line needs a checkout of TreeGen and is needed once. The second writes `way.json` with its payload, and `lane-a.json` with `lane-a.bin` for the village. The third gives York its end of the way, and wants the trees of the first.
+The first line needs a checkout of TreeGen and is needed once. The second writes `way.json` with its payload, and `lane-a.json` with `lane-a.bin` for the village. The third writes `trods.json` for the village. The fourth gives York its end of the way, and wants the trees of the first.
 
 | File | What it makes |
 | --- | --- |
 | `way.py` | the line of the road, its stations, the river, the stream, and how the three places lie to each other |
 | `path.py` | what the road is at each of its nine places: width, depth, sides, wheel lines, puddles, the ways beside it, and the works of older people |
 | `relief.py`, `far.json` | heights from the survey, and rougher ones for the country beyond 4 km |
+| `country.py` | the open fields far from the road, the same for York: furlongs, their strips, and what each of them carries |
+| `trods.py` | how the tracks of the village go on where the prepared scene ends them |
 | `land.py` | how high the ground lies after all that, what covers it, and the earth as sheets |
 | `water.py` | river with weir, stream, ponds, puddles and the ditch of lane B |
 | `shores.py` | where he can wade and swim: the shore and the level of each water, and the boxes that keep all others out of it |
@@ -50,7 +53,9 @@ All three have north at +Y and differ by a shift only. Metres in the way are the
 
 The strip of a lane is 52 m wide. `lane.py` makes it for both places from the same numbers, so its corners are the same but for the shift. Every tree and tuft belongs to a small square of land and takes its random numbers from there. It does not matter which part of the land is made, or in which order.
 
-The village is a prepared scene that nobody builds again for this. Its lane comes as an annex like the yard ([annex.rs](../../src/scene/annex.rs)), which a cast names under `land`. An annex can bring plants and pieces of its own that lie in many places, can have an outline within which the old ground goes 4 m down and new heights count, and can make the map of heights larger.
+The village is a prepared scene that nobody builds again for this. Its lane comes as an annex like the yard ([annex.rs](../../src/scene/annex.rs)), which a cast names under `land`. An annex can bring plants and pieces of its own that lie in many places, can have an outline within which the old ground goes 4 m down and new heights count, and can make the map of heights larger. That outline has to stay a cell of the old ground inside of the strip, or one looks through a slit under the land. `Lane.settled` eases its start and its sides onto the old ground, where the two differ by up to a hand. `test_lane.py` checks it.
+
+`trods.py` writes a second annex for the village, `trods.json`. Three of its tracks ended in the grass as if cut off. Two go on now, over the hill to the north and along the floor of the dale, until the grass has taken them, and at the pond the beasts have a way down to the water. A footpath leads from the gate of the churchyard down to the lane. Each piece takes height, colour and turf from the old ground under every one of its corners and lies a finger above it.
 
 The two pictures at one spot of a lock are the same but for the grain, because everything that knows where it is knows it in the same metres:
 
