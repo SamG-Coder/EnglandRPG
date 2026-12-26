@@ -19,7 +19,7 @@ for %%D in ("%~dp0..\..\..\out" "%~dp0out") do (
 set "LIGHT=--exposure 0.75 --filmic --weather fair --nr-profile natural"
 set "COLOUR=--nr-layer sky=1,0,0,0 --nr-colour leaves=20,8,-16,50 --nr-colour stone=11,18,-16,25 --nr-colour sky=-50,-11,10,-11 --nr-colour bark=0,1,6,46 --nr-colour other=-5,5,0,20 --nr-colour water=14,10,-2,50 --nr-colour soil=12,13,-16,38 --nr-soft-colour on"
 pushd "%PLACE%"
-start "" "%PLACE%\EnglandRPG.exe" scene\bluff.json --view --grounded --camera 0,0,1.65 0,9.9477,0.6290 105.530 --leaf-normals surface --micromap auto --nee 2 --bounce-nee 1 --depth 8 --coverage 4 %LIGHT% %COLOUR% %*
+start "" "%PLACE%\EnglandRPG.exe" scene\bluff.json --view --grounded --animate --camera 0,0,1.65 0,9.9477,0.6290 105.530 --leaf-normals surface --micromap auto --nee 2 --bounce-nee 1 --depth 8 --coverage 4 %LIGHT% %COLOUR% %*
 popd
 exit /b 0
 :missing
