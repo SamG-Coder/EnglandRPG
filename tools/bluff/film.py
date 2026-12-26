@@ -309,7 +309,7 @@ def cut(folder, out):
     n = len(np.load(folder/'route.npz')['t'])
     tags = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709']
     to = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pixel_format', 'bgr24', '-video_size', f'{WIDE}x{HIGH}', '-framerate', str(FPS), '-i', '-',
-                           '-ss', f'{SETTLES/FPS}', '-i', str(folder/'heard'/'sound.wav'), '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-af', f'volume=8dB,alimiter=limit=0.8:attack=2:release=60:level=0,afade=t=in:d=.25,afade=t=out:st={(n-SETTLES)/FPS-.7:.3f}:d=.7',
+                           '-ss', f'{SETTLES/FPS}', '-i', str(folder/'heard'/'sound.wav'), '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-af', f'volume=8dB,alimiter=limit=0.8:attack=2:release=60:level=0,afade=t=in:d=0.25,afade=t=out:st={(n-SETTLES)/FPS-.7:.3f}:d=0.7',
                            '-ar', '48000', '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', '17', '-maxrate', '24M', '-bufsize', '36M', '-g', '120', *tags,
                            '-c:a', 'aac', '-b:a', '256k', '-shortest', '-map_metadata', '-1', '-movflags', '+faststart', str(out)], stdin=subprocess.PIPE)
     tail = []
