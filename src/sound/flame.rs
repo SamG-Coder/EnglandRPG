@@ -30,13 +30,13 @@ const CRACKS: f32 = 2.6;
 
 /// A random line that bends from one value to the next at its own pace.
 #[derive(Default)]
-struct Wander {
+pub(super) struct Wander {
     ends: [f32; 2],
     at: f32,
 }
 
 impl Wander {
-    fn next(&mut self, step: f32, noise: f32) -> f32 {
+    pub fn next(&mut self, step: f32, noise: f32) -> f32 {
         self.at += step;
         if self.at >= 1. {
             self.at -= 1.;

@@ -48,7 +48,7 @@ pub(crate) fn append(
     let resident = &data[omitted..];
     // Keep the Village and its filtered mip levels on the same budget.
     // Only an appended outfit can draw on the separately capped allowance.
-    let limit = if s.parts.iter().any(|p| p.layer.is_some()) {
+    let limit = if (s.parts.iter()).any(|p| p.layer.is_some_and(|l| l != Layer::Water)) {
         MAX_WORDS
     } else {
         LIMIT
@@ -65,10 +65,14 @@ pub(crate) fn append(
             leaves.insert(uv.z as usize);
         }
     }
-    // Each garment refers to one swatch. Its stitches may have none.
+    // Each garment refers to one swatch. Its stitches may have none. Waves on
+    // broad water that are too far away to be seen still spread the light.
     let mut woven = BTreeSet::new();
     for p in &s.parts {
-        if matches!(p.layer, Some(Layer::Linen | Layer::Wool | Layer::Leather)) {
+        if matches!(
+            p.layer,
+            Some(Layer::Linen | Layer::Wool | Layer::Leather | Layer::Water)
+        ) {
             let corners = &s.indices[3 * p.first as usize..][..3 * p.count as usize];
             let mut addresses = corners.iter().map(|&i| s.vertices[i as usize].uv.z);
             woven.extend(addresses.find(|&z| z >= 0.).map(|z| z as usize));

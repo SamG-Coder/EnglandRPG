@@ -111,7 +111,8 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --nr-profile uniform|natural  --nr-layer NAME=INTENSITY,TONE,STRUCTURE,PATHS
                  PATHS is 0 for Auto, or 1, 2 or 4 paths at the visible hit
   --nr-colour NAME=LIGHTNESS,WARMTH,SATURATION[,CONTRAST]  (-50..50 each)
-  --nr-view beauty|layers|samples|intensity|tone|structure
+  --nr-soft-colour off|on  blend these colours over a few pixels, for thin twigs before a sky
+  --nr-view beauty|layers|samples|intensity|tone|structure|depth
   --fullscreen  fit the selected output resolution to the desktop without cropping
   --keyframes 0,4,58   retain movie PNGs, display layers or analysis at zero-based indices
   --display final|raw|spatial|age|motion|direct|indirect|glossy --animate --walk --tour
@@ -369,6 +370,7 @@ impl Options {
                 | "--nr-profile"
                 | "--nr-layer"
                 | "--nr-colour"
+                | "--nr-soft-colour"
                 | "--nr-view"
                 | "--reflex"
                 | "--frame-generation"

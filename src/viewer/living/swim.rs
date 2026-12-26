@@ -46,6 +46,8 @@ const BREAKS: f32 = 0.75;
 const FOAMS: f32 = 0.6;
 const AIRY: f32 = 0.2;
 const FROTHS: f32 = 4.8;
+/// In so much water, in metres, his feet make no sound on the ground.
+const WET: f32 = 0.12;
 /// A foot that is as fast as this under water is on its way.
 const STEPS: f32 = 0.55;
 
@@ -69,20 +71,11 @@ struct Told {
 pub(super) struct Swim {
     man: Option<Arc<Walk>>,
     hearths: Vec<Vec3>,
-    waves: Waves,
-    drops: Drops,
     chance: Chance,
-    ripples: Option<Ripples>,
-    parts: Vec<Part>,
+    surface: Surface,
     told: Told,
-    /// He was in the water in the last picture, and as deep in it that he
-    /// swam. Where he was in his stroke, and which of his feet were on their
-    /// way.
-    wet: bool,
+    /// He was so deep in the water in the last picture that he swam.
     swam: bool,
-    stroke: f32,
-    treads: f32,
-    steps: [bool; 2],
     /// Seconds since he has come out, and the next drop from him.
     out: f32,
     drip: f32,
@@ -90,6 +83,22 @@ pub(super) struct Swim {
     gone: f32,
     /// He is to begin anew with all his breath.
     anew: bool,
+}
+
+/// How the water answers whoever is in it: with waves and foam, with what flies
+/// up from it, and with sounds.
+#[derive(Default)]
+pub(in crate::viewer) struct Surface {
+    waves: Waves,
+    drops: Drops,
+    pub ripples: Option<Ripples>,
+    parts: Vec<Part>,
+    /// He was in it in the last picture. Where he was in his stroke, and which
+    /// of his feet were on their way.
+    pub wet: bool,
+    stroke: f32,
+    treads: f32,
+    steps: [bool; 2],
     struck: Option<(Blow, Vec3, f32)>,
 }
 
@@ -128,21 +137,11 @@ impl Swim {
 
     /// His feet make no sound on the ground.
     pub fn wades(&self) -> bool {
-        self.wet
+        self.surface.wet
     }
 
     pub fn heard(&mut self, ears: scene::Camera) -> Option<Strike> {
-        let (blow, at, loud) = self.struck.take()?;
-        let (near, side) = labour::from(at, ears);
-        let near = near * loud;
-        Some(Strike { blow, near, side })
-    }
-
-    /// Of two sounds in one picture he hears the louder one.
-    fn sounds(&mut self, blow: Blow, at: Vec3, loud: f32) {
-        if self.struck.is_none_or(|it| it.2 < loud) {
-            self.struck = Some((blow, at, loud.min(1.2)));
-        }
+        self.surface.heard(ears)
     }
 
     /// What the water has to know of him.
@@ -229,33 +228,102 @@ impl Swim {
 
     /// The surface answers whatever of him moves near it.
     fn stirs(&mut self, now: &Now, swimmer: &Swimmer, frame: &Frame) {
-        let how = *swimmer.how();
-        self.wet = how.depth > 0.12;
-        let (Some(man), Some(pond)) = (&self.man, now.floor.pond()) else {
+        let Some(man) = &self.man else {
+            self.surface.wet = swimmer.how().depth > WET;
             return;
         };
-        // Far below him if there is no water round about.
-        let level = pond.level(now.view.eye.truncate()).unwrap_or(f32::MIN);
         let parts = man.parts(frame);
-        let near = now.view.eye.z - level < 3. && pond.shore(now.view.eye.truncate()) > -4.;
+        let (eye, dt) = (now.view.eye, now.dt);
+        let Some(level) = self.surface.stirs(now.floor, eye, parts, swimmer, dt) else {
+            return;
+        };
+        self.runs_off(now, level);
+        self.surface.settles(now.floor, eye, level, dt);
+    }
+
+    /// Water runs down from whatever of him is out of it.
+    fn runs_off(&mut self, now: &Now, level: f32) {
+        let wet = now.parish.man.wet;
+        self.out = if self.surface.wet {
+            0.
+        } else {
+            self.out + now.dt
+        };
+        let Some(wet) = wet.filter(|_| self.out < 6. * DRIPS) else {
+            return;
+        };
+        let much = (wet.to / NECK).min(1.) * (-self.out / DRIPS).exp();
+        self.drip += much * POURS * now.dt;
+        while self.drip >= 1. {
+            self.drip -= 1.;
+            let [which, aside, along] = std::array::from_fn(|_| self.chance.next());
+            let which = (which * self.surface.parts.len() as f32) as usize;
+            let Some((at, r)) = self.surface.parts.get(which).copied() else {
+                return;
+            };
+            let from = at + Vec3::new((aside - 0.5) * r, (along - 0.5) * r, -0.9 * r);
+            let feet = now.view.eye.z - 1.6;
+            if from.z > level + 0.03 && from.z - feet < wet.to {
+                self.surface.drops.drip(from);
+                if aside < 0.3 {
+                    self.surface
+                        .sounds(Blow::Drip, from, 0.10 + 0.2 * along * much);
+                }
+            }
+        }
+    }
+}
+
+impl Surface {
+    pub fn heard(&mut self, ears: scene::Camera) -> Option<Strike> {
+        let (blow, at, loud) = self.struck.take()?;
+        let (near, side) = labour::from(at, ears);
+        let near = near * loud;
+        Some(Strike { blow, near, side })
+    }
+
+    /// Of two sounds in one picture he hears the louder one.
+    fn sounds(&mut self, blow: Blow, at: Vec3, loud: f32) {
+        if self.struck.is_none_or(|it| it.2 < loud) {
+            self.struck = Some((blow, at, loud.min(1.2)));
+        }
+    }
+
+    /// It answers whatever of him moves near it. `parts` are those of him in
+    /// the order of `Walk::parts`. Returns how high the water stands, if there
+    /// is any in this place.
+    pub fn stirs(
+        &mut self,
+        floor: &Footing,
+        eye: Vec3,
+        parts: Vec<Part>,
+        swimmer: &Swimmer,
+        dt: f32,
+    ) -> Option<f32> {
+        let how = *swimmer.how();
+        self.wet = how.depth > WET;
+        let pond = floor.pond()?;
+        // Far below him if there is no water round about.
+        let level = pond.level(eye.truncate()).unwrap_or(f32::MIN);
+        let near = Self::near(floor, eye, level);
         let last = std::mem::replace(&mut self.parts, parts);
-        let still = now.dt <= 0. || last.len() != self.parts.len() || !near;
+        let still = dt <= 0. || last.len() != self.parts.len() || !near;
         if !still {
             let both = last.iter().zip(&self.parts);
             let works = how.afloat * swimmer.haste().max(how.struggles);
             let moved: Vec<_> = both.map(|(was, is)| (was.0, is.0, is.1)).collect();
             for (was, is, r) in moved {
-                let speed = (is - was) / now.dt;
+                let speed = (is - was) / dt;
                 let hard = speed.length();
                 let near = (1. - (level - is.z - r).max(0.) / AIRY).max(0.);
                 if works * near > 0. && is.z - r < level && hard > FOAMS {
                     let much = works * near * ((hard - FOAMS) / 1.1).min(1.);
-                    let more = FROTHS * much * now.dt;
+                    let more = FROTHS * much * dt;
                     self.waves.froths(is.truncate(), 0.9 * r + 0.02, more);
                 }
                 let [from, to] = [was, is].map(|it| it.z - level);
                 let breaks = (from - 0.4 * r) * (to - 0.4 * r) < 0.;
-                let dry = now.floor.depth(is.truncate()) <= 0.;
+                let dry = floor.depth(is.truncate()) <= 0.;
                 if !breaks || dry || !(BREAKS..8.).contains(&hard) {
                     continue;
                 }
@@ -266,7 +334,7 @@ impl Swim {
             }
             // A leg that goes through the shallows.
             for (i, foot) in [9, 16].into_iter().enumerate() {
-                let pace = (self.parts[foot].0 - last[foot].0).truncate().length() / now.dt;
+                let pace = (self.parts[foot].0 - last[foot].0).truncate().length() / dt;
                 let goes = pace > STEPS && self.parts[foot].0.z < level && how.afloat < 0.5;
                 if goes && !std::mem::replace(&mut self.steps[i], goes) {
                     let deep = (how.depth / 0.8).min(1.);
@@ -293,45 +361,35 @@ impl Swim {
             }
         }
         (self.stroke, self.treads) = (how.stroke, how.treads);
-        self.runs_off(now, level);
-        let pond = now.floor.pond().expect("it was there");
+        Some(level)
+    }
+
+    /// He is so near to the water that something of him can stir it.
+    fn near(floor: &Footing, eye: Vec3, level: f32) -> bool {
+        let shore = floor.pond().map(|it| it.shore(eye.truncate()));
+        eye.z - level < 3. && shore.is_some_and(|it| it > -4.)
+    }
+
+    /// What has flown up falls back, and the waves go on.
+    pub fn settles(&mut self, floor: &Footing, eye: Vec3, level: f32, dt: f32) {
+        let Some(pond) = floor.pond() else {
+            return;
+        };
         let met = self
             .drops
-            .advance(now.dt, |p| match pond.shore(p.truncate()) > 0. {
+            .advance(dt, |p| match pond.shore(p.truncate()) > 0. {
                 true => pond.level(p.truncate()).unwrap_or(level),
-                false => now.floor.ground_height(p.truncate()),
+                false => floor.ground_height(p.truncate()),
             });
         met.iter().for_each(|at| self.waves.drop(*at));
+        let near = Self::near(floor, eye, level);
         let parts = if near { self.parts.clone() } else { vec![] };
-        self.waves.advance(pond, parts, now.dt);
+        self.waves.advance(pond, parts, dt);
         self.ripples = self.waves.show();
     }
 
-    /// Water runs down from whatever of him is out of it.
-    fn runs_off(&mut self, now: &Now, level: f32) {
-        let wet = now.parish.man.wet;
-        self.out = if self.wet { 0. } else { self.out + now.dt };
-        let Some(wet) = wet.filter(|_| self.out < 6. * DRIPS) else {
-            return;
-        };
-        let much = (wet.to / NECK).min(1.) * (-self.out / DRIPS).exp();
-        self.drip += much * POURS * now.dt;
-        while self.drip >= 1. {
-            self.drip -= 1.;
-            let [which, aside, along] = std::array::from_fn(|_| self.chance.next());
-            let which = (which * self.parts.len() as f32) as usize;
-            let Some((at, r)) = self.parts.get(which).copied() else {
-                return;
-            };
-            let from = at + Vec3::new((aside - 0.5) * r, (along - 0.5) * r, -0.9 * r);
-            let feet = now.view.eye.z - 1.6;
-            if from.z > level + 0.03 && from.z - feet < wet.to {
-                self.drops.drip(from);
-                if aside < 0.3 {
-                    self.sounds(Blow::Drip, from, 0.10 + 0.2 * along * much);
-                }
-            }
-        }
+    pub fn show(&self, objects: &mut Objects) {
+        self.drops.show(objects);
     }
 }
 
@@ -359,9 +417,9 @@ impl System for Swim {
     }
 
     fn show(&self, parish: &Parish, objects: &mut Objects, pose: &mut Pose) {
-        pose.ripples.clone_from(&self.ripples);
+        pose.ripples.clone_from(&self.surface.ripples);
         pose.soaked = (parish.man.wet).map_or(Vec4::ZERO, |it| Vec4::new(it.to, it.share, 0., 0.));
-        self.drops.show(objects);
+        self.surface.show(objects);
     }
 }
 

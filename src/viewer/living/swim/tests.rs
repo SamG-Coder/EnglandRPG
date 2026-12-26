@@ -144,7 +144,7 @@ fn the_pond_puts_out_his_torch_spoils_his_bread_and_teaches_him() {
     let wet = man.wet.unwrap();
     assert_eq!((wet.to, wet.share), (NECK, 1.));
     assert!(man.skills.way(Skill::Swimming) > 0.);
-    assert!(it.swim().ripples.is_some());
+    assert!(it.swim().surface.ripples.is_some());
     // He is well out in it, and his head over it.
     assert!((-54. ..-51.).contains(&it.view.eye.x), "{}", it.view.eye);
     let over = it.eyes - it.floor.water_level(it.view.eye.truncate()).unwrap();
@@ -161,13 +161,13 @@ fn the_waves_and_drops_come_and_go_at_every_frame_rate() {
     for hz in [30., 60., 144.] {
         let mut it = Pool::new(hz);
         it.goes(4.);
-        assert!(it.swim().ripples.is_some(), "{hz}");
+        assert!(it.swim().surface.ripples.is_some(), "{hz}");
         let far = it.view.eye.x;
         assert!((-59.4..-58.7).contains(&far), "{hz}: {far}");
         it.turns(Vec3::NEG_X);
         it.goes(6.);
         it.waits(90.);
-        assert!(it.swim().ripples.is_none(), "{hz}");
+        assert!(it.swim().surface.ripples.is_none(), "{hz}");
     }
 }
 

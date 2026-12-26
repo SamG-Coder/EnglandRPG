@@ -131,7 +131,7 @@ impl Flame {
 /// Places for fires in the scene. Flames are carried where small things are.
 pub(super) fn places(scene: &Scene) -> usize {
     let hearths = scene.hearths().len();
-    let carried = if scene.objects.is_empty() { 0 } else { CARRIED };
+    let carried = if scene.lives() { CARRIED } else { 0 };
     (hearths + carried).min(FIRES)
 }
 

@@ -95,7 +95,8 @@ layout(std140,set=0,binding=0) uniform Frame {
     uvec4 ripples;  // device address of the slopes of the water, corner of the first cell as floats
     vec4 soaked;    // the player is wet so many metres up from his soles, and so much
     vec4 clay;      // the soil is clay up to a line: a direction, where it begins to end and has ended
-    vec4 stands;    // where the zero of this place lies, seen from the village
+    vec4 stands;    // where the zero of this place lies, seen from the village, and how clear the air is
+    vec4 lens;      // how much it scatters when it looks into the sun, reserved
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };
@@ -110,7 +111,7 @@ layout(std430,set=0,binding=20) buffer ReflectionBuffer { uvec4 reflection[]; };
 float luma(vec3 x){return dot(x,vec3(.2126,.7152,.0722));}
 uint indexOf(uvec2 p){return p.y*frame.film.x+p.x;}
 bool inBounds(ivec2 p){return all(greaterThanEqual(p,ivec2(0)))&&all(lessThan(p,ivec2(frame.film.xy)));}
-const uint SKIN_LAYER=16u, HAIR_LAYER=17u, EYES_LAYER=18u, FLESH_LAYER=22u;
+const uint WATER_LAYER=15u, SKIN_LAYER=16u, HAIR_LAYER=17u, EYES_LAYER=18u, FLESH_LAYER=22u;
 uint materialLayer(uvec4 flags) { return (flags.w>>3u)&0xffu; }
 uint thermalKind(uvec4 flags) { return ((flags.w>>1u)&3u)|((flags.w>>12u)&4u); }
 bool live(){return frame.mode.x!=0u;}

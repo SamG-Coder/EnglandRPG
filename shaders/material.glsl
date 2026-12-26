@@ -129,6 +129,36 @@ vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out vec3 glossyTerm) {
 #include "ground.glsl"
 #include "looks.glsl"
 
+// A lake or a wide river, seen from so far that nobody looks into it, see
+// sheetFromAfar. What is too small for the picture lies in the roughness of
+// the filtered levels.
+Coating broadWater(vec4 uv,vec3 d,float t,vec3 du,vec3 dv,float det,bool filtered) {
+    Coating sum=Coating(vec3(0.),vec3(0.),0.,0.,0.,0.);
+    vec2 steep=vec2(0.);
+    float lost=0.;
+    for(uint k=0u;k<3u;k++) {
+        vec2 axis=BROAD_AXIS[k];
+        float rate=BROAD_RATE[k];
+        mat2 turn=mat2(axis,vec2(-axis.y,axis.x));
+        vec4 at=vec4(rate*(uv.xy*turn)-frame.climate.x*BROAD_GOING[k]+.37*float(k),uv.zw);
+        // The same way across the water in the turned chart.
+        vec3 x=rate*(axis.x*du+axis.y*dv),y=rate*(axis.x*dv-axis.y*du);
+        Coating one=filtered?surfaceAt(at,d,t,x,y,rate*rate*det):layerAt(footprint(at),0.);
+        steep+=BROAD_SHARE[k]*(turn*(one.normal.xy/max(one.normal.z,.2)));
+        lost+=sq(BROAD_SHARE[k]*sq(one.roughness));
+        sum.colour+=one.colour/3.;
+    }
+    sum.normal=normalize(vec3(steep,1.));
+    sum.roughness=sqrt(sqrt(lost));
+    return sum;
+}
+// What waves throw back at this angle, on the average of all their slopes.
+// Bruneton, Neyret and Holzschuch 2010, equation 18.
+float waterMirror(float up,float roughness) {
+    float sigma=.7071*sq(roughness);
+    return .02+.98*pow(1.-clamp(up,0.,1.),5.*exp(-2.69*sigma))/(1.+22.7*pow(sigma,1.5));
+}
+
 // TreeGen stores four independent cells. Clamp to the current cell's
 // texel centres and use its filtered coverage only as a material weight.
 // Opacity queries still see the original atlas at its original cutoff.
@@ -205,6 +235,7 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
     float metal=0.;
     float transmit=max(0.,a.tex.w);
     uint fabric=sloped?fabricLayer(objects[h.objectID].flags):0u;
+    bool broad=sloped && a.tex.z>=0. && a.tex.w==0. && isBroad(h.objectID);
     roughness=dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
     if(isPond(a)) {
         n=pondNormal(h,a,b,c,n,ng,d);
@@ -247,6 +278,8 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
             tile=groundAt(uv,cover,groundSpan(d,h.t,du,dv,det));
         } else if(eyeRay && groove && sheet && frame.daylight.z>0.)
             tile=leafAt(uv,d,h.t,du,dv,det);
+        else if(broad)
+            tile=broadWater(uv,d,h.t,du,dv,det,eyeRay && frame.daylight.z>0.);
         else if(eyeRay && !groove && uv.w==0. && frame.daylight.z>0.)
             tile=surfaceAt(uv,d,h.t,du,dv,det);
         else tile=layerAt(footprint(uv),cover);
@@ -297,6 +330,7 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
         n=normalize(n+ng*lift);
     }
     float spec=a.n.w*h.b.x+b.n.w*h.b.y+c.n.w*h.b.z,dry=roughness;
+    if(broad)spec=waterMirror(dot(n,-d),roughness);
     if(fabric!=0u && spec>GILT_COAT) {
         fabric=0u;
         metal=1.;

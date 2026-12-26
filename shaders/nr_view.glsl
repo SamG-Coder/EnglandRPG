@@ -1,8 +1,14 @@
 vec3 diagnostic(ivec2 p,ivec2 size,uint mode,vec3 weights) {
-    if(mode>=3u)return vec3(weights[mode-3u]);
+    if(mode>=3u && mode<=5u)return vec3(weights[mode-3u]);
     vec2 pixel=(vec2(p)+.5)*vec2(frame.film.xy)/vec2(size)-frame.jitter.xy;
     ivec2 at=clamp(ivec2(floor(pixel+.5)),ivec2(0),ivec2(frame.film.xy)-1);
     uint record=layerHits[indexOf(uvec2(at))];
+    // How far the first surface is: black at a quarter of a metre, and every
+    // doubling as much lighter as the last, up to four kilometres. The sky is white.
+    if(mode==6u) {
+        if(hitInfo[indexOf(uvec2(at))].z==0u)return vec3(1.);
+        return vec3(clamp((log2(max(guide[indexOf(uvec2(at))].w,.25))+2.)/14.,0.,.98));
+    }
     if(mode==2u) {
         uint paths=record>>29u;
         if(paths==0u)return vec3(.07);

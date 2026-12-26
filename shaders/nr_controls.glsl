@@ -33,6 +33,23 @@ Response controlsAt(ivec2 p) {
     return result;
 }
 
+// A twig thinner than a pixel is hit only now and then. Where the balance of
+// wood and sky differs much, that would leave a row of beads. Read the colour
+// trims alone from a wider footprint, and leave intensity and tone sharp.
+vec4 wideColours(vec2 pixel) {
+    ivec2 centre=ivec2(round(pixel));
+    vec4 sum=vec4(0.);
+    float weight=0.;
+    for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++) {
+        ivec2 q=centre+ivec2(x,y);
+        vec2 d=vec2(q)-pixel;
+        float w=exp(-.42*dot(d,d));
+        sum+=w*controlsAt(q).colour;
+        weight+=w;
+    }
+    return sum/weight;
+}
+
 // Apply the artist's colour balance once in the display transform.
 // The shoulder vanishes at black and white. Light transport, motion,
 // albedo guides and the ungraded film stay in scene-linear units.

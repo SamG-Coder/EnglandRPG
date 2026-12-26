@@ -40,10 +40,11 @@ static ERRORS: AtomicUsize = AtomicUsize::new(0);
 /// Constants 3 and 4 shape the groups of a pass that leaves them open.
 /// Constant 5 stands for hair as round threads, and 6 leaves out the hours
 /// where the sun stands still. Constant 7 says that somebody is in the scene,
-/// whose corners lie elsewhere (accel/bodies.rs).
+/// whose corners lie elsewhere (accel/bodies.rs), and 8 that a lake or a wide
+/// river is.
 /// Vulkan ignores specialization entries absent from a particular module.
 pub(crate) fn shader_constants<const N: usize>(values: &[u32; N]) -> vk::SpecializationInfo<'_> {
-    const ENTRIES: [vk::SpecializationMapEntry; 8] = [
+    const ENTRIES: [vk::SpecializationMapEntry; 9] = [
         vk::SpecializationMapEntry {
             constant_id: 0,
             offset: 0,
@@ -82,6 +83,11 @@ pub(crate) fn shader_constants<const N: usize>(values: &[u32; N]) -> vk::Special
         vk::SpecializationMapEntry {
             constant_id: 7,
             offset: 28,
+            size: 4,
+        },
+        vk::SpecializationMapEntry {
+            constant_id: 8,
+            offset: 32,
             size: 4,
         },
     ];

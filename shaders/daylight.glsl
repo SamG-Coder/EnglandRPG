@@ -117,7 +117,7 @@ vec3 airlight(vec3 surface,vec3 d,float distanceM) {
     distanceM=outdoorRange(d,distanceM);
     if(distanceM<=18.)return surface;
     vec3 horizon=clearSky(d,.0)*frame.daylight.w;
-    vec3 transmittance=exp(-.001*(distanceM-18.)*vec3(.086,.105,.143));
+    vec3 transmittance=exp(-.001*(1.-frame.stands.w)*(distanceM-18.)*vec3(.086,.105,.143));
     if(frame.storm.x>0.) {
         // In a shower the scattering colour must come from the same
         // overcast hemisphere that illuminates and reflects in the ground.

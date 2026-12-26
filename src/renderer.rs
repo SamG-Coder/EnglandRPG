@@ -157,6 +157,7 @@ struct Frame {
     soaked: Vec4,
     clay: Vec4,
     stands: Vec4,
+    lens: Vec4,
 }
 
 #[repr(C)]
@@ -475,8 +476,13 @@ impl Programs {
                 };
                 let duel = u32::from(form.armed);
                 let [across, down] = Self::group(g, i);
-                let forms = [form.threads, !form.living, form.people];
-                let [threads, still, people] = forms.map(u32::from);
+                let forms = [
+                    form.threads,
+                    !form.living,
+                    form.people,
+                    form.broad_water,
+                ];
+                let [threads, still, people, broad] = forms.map(u32::from);
                 let constants = [
                     profile,
                     form.map_bias,
@@ -486,6 +492,7 @@ impl Programs {
                     threads,
                     still,
                     people,
+                    broad,
                 ];
                 let info = crate::gpu::shader_constants(&constants);
                 if i == 0
@@ -1182,6 +1189,7 @@ impl Renderer {
             soaked: self.place.pose.soaked,
             clay: self.place.clay,
             stands: self.place.stands,
+            lens: self.place.lens,
             torches,
             sparks,
             sight: (self.mark).map_or([Vec4::ZERO; 2], |mark| {
@@ -1262,7 +1270,7 @@ impl Renderer {
                 u32::from(s.dlss.denoises()),
                 s.dlss.mask() as u32,
                 if layers.enabled {
-                    1 | ((layers.view as u32) << 1)
+                    1 | ((layers.view as u32) << 1) | (u32::from(layers.soft_colour) << 31)
                 } else {
                     0
                 },

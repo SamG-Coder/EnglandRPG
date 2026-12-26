@@ -558,7 +558,10 @@ impl Bout {
                 Some(way) => (player.go(way, floor, control.eye, dt), false),
                 None if self.swim.floats() => {
                     let sight = [control.eye, control.forward];
-                    (self.swim.goes(player, &keys, floor, sight, dt), false)
+                    (
+                        self.swim.goes(&mut **player, &keys, floor, sight, dt),
+                        false,
+                    )
                 }
                 None => {
                     let here = control.eye.truncate();
@@ -589,7 +592,7 @@ impl Bout {
                 held
             });
             control.eye = self.swim.stays_dry(floor, [from, control.eye]);
-            self.swim.step(floor, player, control.eye, dt);
+            self.swim.step(floor, &**player, control.eye, dt);
             self.duel.floats(self.swim.carries());
             floor.wades = false;
             if self.duel.down() {

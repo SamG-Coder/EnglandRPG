@@ -204,3 +204,54 @@ fn walk_all_holding_approaches_in_both_directions() {
         scene.indices.len() / 3
     );
 }
+
+/// Whoever walks about in a place that somebody has built stays on its ground
+/// and inside its bounds, and does not get stuck where he begins.
+#[test]
+#[ignore = "needs ENGLANDRPG_PLACE, a scene with a site"]
+fn a_wanderer_stays_on_the_ground_of_a_place() {
+    let name = std::env::var_os("ENGLANDRPG_PLACE").expect("ENGLANDRPG_PLACE");
+    let scene = Scene::load(&PathBuf::from(name)).unwrap();
+    let floor = Footing::new(&scene).unwrap();
+    let from = scene.camera.eye;
+    let start = floor.step(from, Vec3::ZERO);
+    let tall = start.z - floor.floor.sample(start.truncate());
+    let [low, high] = floor.bounds();
+    let (mut far, mut steepest, mut least) = (0f32, 0f32, f32::INFINITY);
+    let mut reached = Vec::new();
+    for walk in 0..360 {
+        let mut heading = (walk as f32).to_radians();
+        let mut eye = start;
+        // A minute at a run, and a little to one side all the time.
+        for step in 0..3600 {
+            let before = eye;
+            heading += 0.006 * (step as f32 * 0.011 + walk as f32).sin();
+            eye = floor.step(
+                eye,
+                Vec3::new(heading.cos(), heading.sin(), 0.) * (3.6 / 60.),
+            );
+            let at = eye.truncate();
+            assert!(eye.is_finite(), "walk {walk} is lost after {step} steps");
+            assert!(
+                at.cmpge(low - 0.01).all() && at.cmple(high + 0.01).all(),
+                "walk {walk} leaves the place at {at}"
+            );
+            let stands = eye.z - floor.floor.sample(at);
+            assert!(
+                (stands - tall).abs() < 0.12,
+                "walk {walk}: {stands} m over {at}"
+            );
+            steepest = steepest.max((eye.z - before.z).abs() / 0.06);
+            least = least.min(eye.z);
+        }
+        far = far.max(eye.distance(start));
+        reached.push(eye.truncate());
+    }
+    let free = reached
+        .iter()
+        .filter(|p| p.distance(start.truncate()) > 3.)
+        .count();
+    println!("eye {tall:.2} m high, {far:.1} m away at most, {free} of 360 get away");
+    println!("lowest eye {least:.2} m, steepest step {steepest:.2}, bounds {low} {high}");
+    assert!(free > 300, "too many get stuck: {free}");
+}

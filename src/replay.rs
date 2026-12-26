@@ -229,7 +229,11 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
     let mut r = Renderer::new(&g, &scene, o.width, o.height, o.settings)?;
     let mut audio = if o.soundtrack {
         r.listen()?;
-        Some(crate::sound::Recorder::new(new_file(dir, "sound.wav")?)?)
+        let place = crate::sound::Place::beside(&o.path)?;
+        Some(crate::sound::Recorder::new(
+            new_file(dir, "sound.wav")?,
+            place,
+        )?)
     } else {
         None
     };
@@ -389,7 +393,7 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
         if let Some(recorder) = &mut audio {
             let field = r.sound_field()?;
             frame["sound"] = json!(field);
-            if let Some(hit) = recorder.frame(field, r.camera.eye, step.cut)? {
+            if let Some(hit) = recorder.frame(field, r.camera, step.cut)? {
                 frame["footfall"] = json!(hit);
             }
         }

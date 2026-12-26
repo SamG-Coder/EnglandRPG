@@ -1,5 +1,8 @@
 //! Decode section metadata before building motion, transport or streamed geometry.
-use crate::motion::{Kind, Motion, Part, Thermal};
+use crate::{
+    motion::{Kind, Motion, Part, Thermal},
+    nvidia::layers::Layer,
+};
 use serde::{Deserialize, Deserializer, de::IntoDeserializer};
 
 #[derive(Deserialize)]
@@ -30,6 +33,8 @@ enum Role {
     HeatFissure,
     LitRoom,
     LampHorn,
+    /// A lake or river that is only seen from afar, as one ruffled sheet.
+    Water,
 }
 
 // Only an omitted key selects migration. Reject null and Serde's alternate
@@ -73,6 +78,7 @@ impl Section {
         };
         let mut part = Part::new(&self.name, first, self.triangles, kind);
         part.motion = self.motion;
+        part.layer = matches!(role, Role::Water).then_some(Layer::Water);
         part.thermal = match role {
             Role::EmberCore => Thermal::EmberCore,
             Role::HeatFissure => Thermal::HeatFissure,
@@ -141,7 +147,10 @@ mod tests {
             let part = read(json!({"name":"Alternate", "triangles":2, "role":role}));
             assert_eq!((part.first, part.count), (11, 2));
             assert_eq!((part.kind, part.thermal), (kind, thermal));
+            assert!(part.layer.is_none());
         }
+        let lake = read(json!({"name":"Lake", "triangles":2, "role":"water"}));
+        assert_eq!((lake.kind, lake.layer), (Kind::Static, Some(Layer::Water)));
         let part = read(json!({
             "name":"Emitter", "triangles":3, "role":"ember_core",
             "motion":{"pivot":[0,0,0], "axis":[0,0,1], "degrees":90, "translation":[0,0,0]}

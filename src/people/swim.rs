@@ -260,6 +260,75 @@ impl Swims {
         }
     }
 
+    /// How far his eyes go up and down with each stroke, from the place where
+    /// the water would hold them at rest.
+    pub(crate) fn rises(&self) -> f32 {
+        self.afloat * (self.shape().rise - 0.10)
+    }
+
+    /// Round parts of somebody who looks out of his own eyes and has no body to
+    /// see, in the order of `Walk::parts`. Over the ground he goes by paces:
+    /// where he is in them, and how much of a stride he makes.
+    pub(crate) fn outline(
+        &self,
+        eye: Vec3,
+        look: Vec3,
+        [paces, goes]: [f32; 2],
+    ) -> Vec<(Vec3, f32)> {
+        let shape = self.shape();
+        let [hips, chest, _] = shape.trunk.to_array();
+        let up = |lean: f32| Vec3::new(lean.sin(), 0., lean.cos());
+        let neck = Vec3::new(-0.09, 0., -0.12);
+        let shoulders = neck - 0.10 * up(chest);
+        let pelvis = neck - 0.30 * up(chest) - 0.28 * up(hips);
+        // Each is given as it swims and as it walks: ahead, away from the
+        // middle and up from his eyes.
+        let deep = (self.depth - 0.75).clamp(0., 0.35);
+        let trunk = [
+            (shoulders - 0.08 * up(chest), Vec3::new(-0.04, 0., -0.32)),
+            (pelvis, Vec3::new(-0.04, 0., -0.68)),
+            (Vec3::new(-0.08, 0., 0.03), Vec3::new(-0.08, 0., 0.03)),
+        ];
+        let sides = (0..2).flat_map(|i| {
+            let shoulder = shoulders + 0.18 * Vec3::Y;
+            let hip = pelvis + 0.09 * Vec3::Y;
+            let ([wrist, elbow, ..], [ankle, knee, _]) = (shape.hands[i], shape.feet[i]);
+            let bent = 0.5 * wrist + 0.10 * elbow;
+            let (sin, cos) = (TAU * (0.5 * paces + 0.5 * i as f32)).sin_cos();
+            let foot = Vec3::new(0.30 * sin, 0., 0.09 * cos.max(0.)) * goes;
+            let sole = Vec3::new(0.05, 0.10, -1.54) + foot;
+            let thigh = Vec3::new(-0.02, 0.09, -0.92) + 0.3 * foot;
+            let shin = Vec3::new(0.02, 0.10, -1.24) + 0.65 * foot;
+            let arm = Vec3::new(0.05 - 0.12 * sin * goes, 0.24, -0.78 + deep);
+            let held = Vec3::new(-0.05, 0.24, -0.40);
+            [
+                (shoulder + 1.1 * wrist, arm),
+                (shoulder + 0.5 * (wrist + bent), 0.6 * arm + 0.4 * held),
+                (shoulder + bent, 0.2 * arm + 0.8 * held),
+                (shoulder + 0.5 * bent, held + 0.1 * Vec3::Z),
+                (hip + 0.25 * ankle + 0.06 * knee, thigh),
+                (hip + 0.65 * ankle + 0.06 * knee, shin),
+                (hip + ankle, sole),
+            ]
+        });
+        let turned = |yaw: f32| {
+            let ahead = Vec3::new(yaw.sin(), -yaw.cos(), 0.);
+            [ahead, ahead.cross(Vec3::Z)]
+        };
+        let [swims, walks] = [self.yaw, look.x.atan2(-look.y)].map(turned);
+        let all = trunk.into_iter().chain(sides).zip(PARTS).enumerate();
+        all.map(|(n, ((afloat, stands), r))| {
+            // The right side comes first.
+            let aside = if n < 10 { 1. } else { -1. };
+            let place = |v: Vec3, [ahead, right]: [Vec3; 2]| {
+                ahead * v.x + right * (aside * v.y) + Vec3::Z * v.z
+            };
+            let at = place(stands, walks).lerp(place(afloat, swims), self.afloat);
+            (eye + at, r)
+        })
+        .collect()
+    }
+
     fn shape(&self) -> Shape {
         let swims = self.stays().between(self.strokes(), self.ahead);
         let fights = swims.between(self.drowns(), self.struggles);

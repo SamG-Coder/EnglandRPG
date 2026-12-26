@@ -12,6 +12,10 @@ The interface uses a visible-light index of 1.333, a single-value approximation 
 
 The live view follows both primary directions. Over the first 115 mm of water depth, a smooth coverage term transfers some of the Fresnel reflection weight to the refracted bed. Wave slopes also reduce towards shore. The Natural profile interpolates the soil and water controls over the same footprint. Colour grading stays separate from light transport.
 
+A river that goes out of sight is one sheet with the material role `water`. Its waves come from one large map in three moving copies, with a fourth of small ripples close by. Within some 13 metres it is an interface like the pond, with its bed below it. Farther out more and more specks of 45 millimetres are drawn as a closed surface that keeps the smaller waves in its roughness, and beyond 45 metres all of them are. Over the shallows both distances are longer. `sheetFromAfar` in [visibility.glsl](../../../shaders/visibility.glsl) decides this for every pass from the place on the water and the eye alone. The pond and the waters of the way and of York do not have the role and look as before. The programs hold this part only where a place has such a sheet, so it costs nothing elsewhere.
+
+A site with `"open": true` lets whoever walks about there alone wade and swim in its `waters`, without the people and things of the living village.
+
 The exporter measures the water column at each surface vertex. It packs the interval from 100 mm above the still interface to 300 mm below it in the spare specular field of mapped water. This preserves the zero crossing on a slope. Old exports read as deep water and need rebuilding to show this transition.
 
 The moving preview integrates sunlight through a level exit interface with occlusion tests on both sides. It keeps that contribution and reflected sky out of the noisy history. This approximation omits sharp moving caustics and can underestimate local wave focusing. The offline integrator keeps the stochastic dielectric and its original Fresnel weights.

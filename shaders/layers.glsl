@@ -7,10 +7,11 @@ layout(std430,set=0,binding=29) buffer LayerHits { uint layerHits[]; };
 
 const uint SKY_LAYER=1u, EARTH_LAYER=2u, GRASS_LAYER=3u, LEAVES_LAYER=4u;
 const uint GLASS_LAYER=12u, LIGHT_LAYER=13u;
-const uint BARK_LAYER=14u, WATER_LAYER=15u;
+const uint BARK_LAYER=14u;
 
 bool layered() { return (frame.reconstruction.w&1u)!=0u; }
-uint layerView() { return frame.reconstruction.w>>1u; }
+uint layerView() { return (frame.reconstruction.w>>1u)&0xffu; }
+bool softColours() { return (frame.reconstruction.w>>31u)!=0u; }
 
 uint control(uint k) { return frame.layerControls[k/4u][k%4u]; }
 
@@ -39,7 +40,10 @@ uint layerRecord(Hit h,Vertex a,bool glass,float grass,float spec) {
     uint group=0u;
     uvec4 flags=objects[h.objectID].flags;
     if(a.tint.w>.5 || thermalKind(flags)!=0u)return LIGHT_LAYER;
-    if(materialLayer(flags)!=0u)return materialLayer(flags);
+    if(materialLayer(flags)!=0u) {
+        uint bed=wideWater!=0u && isPond(a)?uint((1.-openWater(spec))*255.+.5):0u;
+        return materialLayer(flags)|(bed<<21u);
+    }
     if(flags.x!=0u)return a.tex.w>0.?LEAVES_LAYER:BARK_LAYER;
     if(a.tex.z>=0.)group=surfaceLayer(uint(a.tex.z));
     if(isPond(a)) {

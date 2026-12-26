@@ -52,7 +52,7 @@ const PUSH: [[f32; REACH + 1]; REACH + 1] = [
 ];
 
 /// Something round that is in the water, or was.
-pub(super) type Part = (glam::Vec3, f32);
+pub(in crate::viewer) type Part = (glam::Vec3, f32);
 
 pub(super) struct Waves {
     /// The first cell of the net, counted from the middle of the village.

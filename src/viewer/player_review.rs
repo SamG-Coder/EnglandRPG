@@ -29,9 +29,8 @@ impl Live {
             .audio
             .as_ref()
             .map(|_| {
-                crate::sound::Recorder::new(BufWriter::new(File::create_new(
-                    dir.join("sound.wav"),
-                )?))
+                let file = File::create_new(dir.join("sound.wav"))?;
+                crate::sound::Recorder::new(BufWriter::new(file), None)
             })
             .transpose()?;
         let mut footfalls = Vec::new();

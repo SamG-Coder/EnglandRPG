@@ -109,16 +109,18 @@ pub enum View {
     Intensity,
     Tone,
     Structure,
+    Depth,
 }
 
 impl View {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Beauty,
         Self::Layers,
         Self::Samples,
         Self::Intensity,
         Self::Tone,
         Self::Structure,
+        Self::Depth,
     ];
     pub fn label(self) -> &'static str {
         match self {
@@ -128,6 +130,7 @@ impl View {
             Self::Intensity => "Intensity",
             Self::Tone => "Tone",
             Self::Structure => "Structure",
+            Self::Depth => "Depth",
         }
     }
 }
@@ -235,6 +238,10 @@ impl Mix {
 pub struct Layers {
     pub enabled: bool,
     pub view: View,
+    /// Blend the colour trims over a few pixels. Earlier builds do not know
+    /// this line, so it only stands where it says something.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub soft_colour: bool,
     #[serde(deserialize_with = "read_mix")]
     pub mix: [Mix; COUNT],
 }
@@ -261,6 +268,7 @@ impl Layers {
     pub const FLAT: Self = Self {
         enabled: false,
         view: View::Beauty,
+        soft_colour: false,
         mix: [Mix::FULL; COUNT],
     };
 
@@ -295,6 +303,7 @@ impl Layers {
         Self {
             enabled: true,
             view: View::Beauty,
+            soft_colour: false,
             mix,
         }
     };
@@ -317,6 +326,7 @@ impl Default for Layers {
 pub(super) struct Adjust {
     profile: Option<Profile>,
     view: Option<View>,
+    soft_colour: Option<bool>,
     mix: [Option<Mix>; COUNT],
     colour: [Option<Colour>; COUNT],
 }
@@ -333,6 +343,13 @@ impl Adjust {
         match flag {
             "--nr-profile" => self.profile = Some(super::choice(flag, s)?),
             "--nr-view" => self.view = Some(super::choice(flag, s)?),
+            "--nr-soft-colour" => {
+                self.soft_colour = Some(match s {
+                    "on" => true,
+                    "off" => false,
+                    _ => bail!("{flag} is on or off"),
+                });
+            }
             "--nr-layer" | "--nr-colour" => {
                 let (key, values) = s
                     .split_once('=')
@@ -377,6 +394,9 @@ impl Adjust {
         if let Some(view) = self.view {
             set.view = view;
             set.enabled |= view != View::Beauty;
+        }
+        if let Some(soft) = self.soft_colour {
+            set.soft_colour = soft;
         }
         for (i, dst) in set.mix.iter_mut().enumerate() {
             if let Some(v) = self.mix[i] {
@@ -436,6 +456,19 @@ mod tests {
             current.mix[Layer::Leather as usize],
             previous.mix[Layer::Leather as usize]
         );
+    }
+
+    #[test]
+    fn soft_colours_are_off_and_unwritten_until_someone_asks() {
+        let mut layers = Layers::NATURAL;
+        assert!(!serde_json::to_string(&layers).unwrap().contains("soft"));
+        let mut cli = Adjust::default();
+        cli.set("--nr-soft-colour", "on").unwrap();
+        assert!(cli.set("--nr-soft-colour", "wide").is_err());
+        cli.apply(&mut layers);
+        assert!(layers.soft_colour);
+        let data = serde_json::to_value(layers).unwrap();
+        assert_eq!(serde_json::from_value::<Layers>(data).unwrap(), layers);
     }
 
     #[test]
