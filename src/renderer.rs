@@ -56,7 +56,7 @@ fn object_number(tag: u32) -> u32 {
 
 #[test]
 fn placement_tags_keep_flags_clear_across_the_sixteen_bit_boundary() {
-    for index in [1_u32, 65535, 65536, 65537, 88900, 524288] {
+    for index in [1_u32, 65535, 65536, 65537, 88900, 524288, 1048576] {
         let tag = (index & 0xffff) | ((index & 0x0fff_0000) << 4);
         assert_eq!(tag & 0xf_0000, 0);
         assert_ne!(tag, 0);

@@ -29,7 +29,9 @@ const _: () = assert!(TRIANGLE_BUDGET * 3 * size_of::<u32>() <= i32::MAX as usiz
 // Each tree reuses two local BLASes. Limit the transform array separately
 // from the full-detail geometry and texture budgets.
 const PLANT_LIMIT: usize = 131_072;
-const INSTANCE_LIMIT: usize = 524_288;
+// The top level structure numbers its instances with 24 bits and the film tag
+// holds 28, so this is a bound on work and memory rather than on numbers.
+const INSTANCE_LIMIT: usize = 1_048_576;
 /// Points of the height field along one side, and solid boxes. A whole city
 /// with a point every quarter of a metre has room in them.
 const SIDE: usize = 8192;

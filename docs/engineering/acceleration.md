@@ -26,6 +26,21 @@ The [Vulkan build and update rules](https://docs.vulkan.org/spec/latest/chapters
 4. Upload geometry and maps first, in steps over one tray. Then build the structures in batches that wait together for their true sizes and are copied to places of just that size ([What fills the card](residency.md#what-fills-the-card)). Each batch shares a scratch arena, which goes after the build. The report's `initial_scratch_bytes` counts the largest of these and `scratch_bytes` counts the retained arena. Both omit base-address alignment slack.
 5. A structure of its true size can be refitted but not built again. When a part comes into view or a wound changes its faces, `World::update` therefore gives it a full one, built in the same frame. The size it could have is asked for at the end of an update once it has rested for 60 of them, and read at the start of the next one, after the fence. No update waits for the card on its own account.
 
+### Where the instance list lies
+
+The list of instances and the table of object transforms are written by the processor and read by the card in every frame. They belong in the card's own memory. Up to 26 December 2026 only tables of at most 16 MiB went there, a measure for cards with a mapped window of 256 MiB. In a village that was enough. York has 700,000 copies, and its two tables of 45 and 100 MiB lay in main memory, so each frame fetched them over the bus. `Gpu::wide_open` now asks whether the window covers the whole card, and if so tables of any size go there. Without such a window the old limit holds.
+
+Milliseconds on the card at 2560 x 1440 with DLSS 5 in Stonegate and by the market cross, split with `--passes`, one run each:
+
+| | Grass sway | Scene structure | Whole picture |
+| --- | --- | --- | --- |
+| 363,000 copies, main memory | 0.8 and 0.8 | 1.6 and 1.7 | 20.2 and 27.5 |
+| 363,000 copies, on the card | 0.0 and 0.0 | 0.3 and 0.3 | 18.1 and 25.1 |
+| 698,000 copies, main memory | 5.0 and 4.1 | 3.9 and 3.1 | 32.6 and 31.8 |
+| 698,000 copies, on the card | 0.2 and 0.2 | 0.6 and 0.7 | 19.5 and 25.4 |
+
+The third row in Stonegate was disturbed by something else on the machine, for its other steps took longer too.
+
 This relies on the [serial queue](../../src/gpu.rs). Overlapping submissions would require separate in-flight resources or an explicit wait before overwriting each shared resource.
 
 ## Elder wind

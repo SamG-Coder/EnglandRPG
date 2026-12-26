@@ -967,6 +967,19 @@ impl Gpu {
             .collect()
     }
 
+    /// Whether the processor can write to all of the card's memory. Without
+    /// a resizable window that part is a small heap of its own.
+    fn wide_open(&self) -> bool {
+        use vk::MemoryPropertyFlags as F;
+        let heap = |flags| {
+            let mut types = self.memory.memory_types_as_slice().iter();
+            let first = types.find(|m| m.property_flags.contains(flags));
+            first.map(|m| m.heap_index)
+        };
+        let open = heap(F::DEVICE_LOCAL | F::HOST_VISIBLE | F::HOST_COHERENT);
+        open.is_some() && open == heap(F::DEVICE_LOCAL)
+    }
+
     /// How many bytes of the card this program can still have.
     pub fn room(&self) -> Option<u64> {
         let largest = self.budgets().into_iter().max_by_key(|it| it[1]);
@@ -1067,9 +1080,11 @@ impl Buffer {
             } else {
                 vk::MemoryPropertyFlags::DEVICE_LOCAL
             };
-            // Only small, directly mapped storage (transforms and instance
-            // records) is both CPU-written and GPU read/write every frame.
-            // Prefer the graphics heap for those when a mapped window exists.
+            // Only directly mapped storage (transforms and instance records)
+            // is both CPU-written and GPU read/write every frame. Prefer the
+            // graphics heap for those when a mapped window exists. A narrow
+            // window has room for small ones alone. In a city these tables
+            // are large, and every frame would fetch them over the bus.
             // Upload staging, readback and uniforms retain their old policy.
             let find = |flags| {
                 g.memory
@@ -1080,7 +1095,8 @@ impl Buffer {
                         req.memory_type_bits & (1 << i) != 0 && m.property_flags.contains(flags)
                     })
             };
-            let preferred = if host && usage.contains(Usage::STORAGE_BUFFER) && size <= 16 << 20 {
+            let fits = size <= 16 << 20 || g.wide_open();
+            let preferred = if host && usage.contains(Usage::STORAGE_BUFFER) && fits {
                 wanted | vk::MemoryPropertyFlags::DEVICE_LOCAL
             } else {
                 wanted
