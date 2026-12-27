@@ -13,6 +13,7 @@ thin        the limb between it and the other side has lost its thickness
 swollen     or has far more of it than before
 folded      it is bent in itself, as at a sharp crease or a ledge
 inside out  it faces the other way than the bones below it
+sags        in the middle of a limb it is not where the bone there would hold it
 jumps       it leaves the place on its bones from one picture to the next
 
 Fingers, eyes and mouth are too small for that and are left out, and so is what
@@ -51,13 +52,14 @@ LIMITS = {
     'swollen': (1.8, None),
     'folded': (.60, None),
     'inside out': (110., None),
+    'sags': (.08, None),
     'jumps': (2.4, 4.),
 }
 LOW = ('squeezed', 'thin')
 UNITS = {
     'stretched': '{:.2f} times as long', 'squeezed': '{:.2f} of its breadth', 'thin': '{:.2f} of its thickness',
     'swollen': '{:.2f} times as thick', 'folded': 'bent in itself by {:.0%} of its size',
-    'inside out': 'turned by {:.0f} degrees against its bones', 'jumps': '{:.1f} m/s beside its bones',
+    'inside out': 'turned by {:.0f} degrees against its bones', 'sags': '{:.2f} m beside its bone', 'jumps': '{:.1f} m/s beside its bones',
 }
 # The edge of a hem is a patch too, one or two millimetres wide. How much
 # broader such a strip becomes says nothing about the cloth. In metres.
@@ -79,6 +81,14 @@ SPOTS = {
     'the point of an elbow': ((.18, .32), (.25, .37), 3.6),
     'the front of a shoulder': ((.10, .26), (-.07, .08), 3.6),
 }
+# Between two joints a limb goes with its bone. How high the upper and the lower
+# end of each one are on a man of whom the shoulder joint is where the last line
+# says, and what that grows by when he is so much taller. In metres.
+BONES = {'upper arm': ((1.409, .956), (1.111, .674)), 'forearm': ((1.111, .674), (.854, .478)),
+         'thigh': ((.876, .696), (.486, .414)), 'shin': ((.486, .414), (.090, .060))}
+SHOULDER = BONES['upper arm'][0]
+# That part of the way from the upper end to the lower one is its middle.
+MIDDLE = (.58, .80)
 JOINTS = ['hips', 'waist', 'chest', 'neck', 'head']
 LIMB = ['shoulder', 'upper arm', 'forearm', 'hand', 'thigh', 'shin', 'foot', 'toes']
 BODY = [*JOINTS, *(f'right {n}' for n in LIMB), *(f'left {n}' for n in LIMB)]
@@ -195,6 +205,17 @@ class Patches:
         (a, b), (c, d), _ = spot
         return (aside > a) & (aside < b) & (below > c) & (below < d)
 
+    def between(self, shoulder):
+        """Which of them lie on the middle of a limb."""
+        taller = (shoulder-SHOULDER[0])/SHOULDER[1]
+        out = np.zeros(self.count, bool)
+        for name, ends in BONES.items():
+            top, low = (a+b*taller for a, b in ends)
+            down = (top-self.middle[:, 2])/(top-low)
+            own = np.isin(self.joint, [BODY.index(f'{side} {name}') for side in ('right', 'left')])
+            out |= own & (down > MIDDLE[0]) & (down < MIDDLE[1])
+        return out
+
     def under(self):
         """Which other piece lies over a patch, one row for each of them."""
         out = np.zeros((self.piece.max()+1, self.count), bool)
@@ -230,7 +251,7 @@ class Patches:
         has = self.other >= 0
         thick[has] = np.linalg.norm(middle[self.other[has]]-middle[has], axis=1)/self.thick[has]
         return dict(middle=middle, normal=normal, stretched=long, squeezed=short, thin=thick, swollen=thick,
-                    folded=folded, beside=off, **{'inside out': against})
+                    folded=folded, beside=off, sags=np.linalg.norm(off, axis=1), **{'inside out': against})
 
 
 class Figure:
@@ -331,6 +352,7 @@ def look(folder, who=0):
     ball = np.array(['balls' in p['name'] for p in figure.pieces])[patches.piece]
     counts = ~ball & ~patches.small
     under = patches.under()
+    between = patches.between(figure.shoulder)
     spots = {name: (patches.within(figure.shoulder, spot), spot[2]) for name, spot in SPOTS.items()}
     kept = set(head['pictures'].values())
     acts = act_spans(head)
@@ -361,6 +383,8 @@ def look(folder, who=0):
                 much[across] = 0.
             if kind in ('stretched', 'squeezed', 'folded'):
                 much[patches.strip] = 0.
+            if kind == 'sags':
+                much[~between] = 0.
             much[~shown] = 0.
             for name, (own, most) in spots.items():
                 much[own] = now[kind][own]/most*(shown & ~patches.strip)[own] if kind == 'stretched' else 0.

@@ -156,8 +156,17 @@ class Strain(unittest.TestCase):
 
     def test_a_jump_beside_the_bones_is_told_and_only_what_shows_counts(self):
         off = self.rest+[0., .10, 0.]
-        self.assertEqual({w['kind'] for w in self.found(self.rest, off)}, {'jumps'})
+        self.assertEqual({w['kind'] for w in self.found(self.rest, off)}, {'jumps', 'sags'})
         self.assertEqual(self.found(self.rest, off, wears=0), [])
+
+    def test_a_thigh_that_hangs_through_between_hip_and_knee_sags(self):
+        # As deep as that of a man who ran uphill, and evenly, so that nothing
+        # about its skin is strange.
+        def bent(deep):
+            along = np.clip((self.rest[:, 2:]-.30)/.40, 0., 1.)
+            return self.rest+np.array([[0., deep, 0.]])*np.sin(np.pi*along)
+        self.assertEqual({w['kind'] for w in self.found(bent(.11))}, {'sags'})
+        self.assertEqual(self.found(bent(.02)), [])
 
 
 if __name__ == '__main__':

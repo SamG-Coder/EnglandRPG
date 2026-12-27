@@ -38,6 +38,7 @@ A list with `"bodies": 4` writes the whole surface of the people in every fourth
 | thin, swollen | is less than 0.55 or more than 1.8 times as far from the other side of the limb |
 | folded | has bent in itself by more than 60 % of its size |
 | inside out | is turned by more than 110° against the bones it hangs on |
+| sags | lies in the middle of an arm or a leg and is more than 8 cm beside the place where the bone there would hold it |
 | jumps | goes more than 2.4 m/s beside its bones |
 
 At least three patches side by side have to agree. Clothes that hang loose have wider limits or none. What another piece covers is left out, and so are fingers, eyes and the inside of the mouth. The edge of a hem is a strip of a millimetre or two and is left out as well, because its breadth says nothing about the cloth. For each act it marks the spots on the picture that has most of them.
@@ -58,12 +59,15 @@ At least three patches side by side have to agree. Clothes that hang loose have 
 | When a man gave up, the view was torn over to the next one | 197° in a second | about 100° in a second |
 | The officer who arrests him stopped a metre beside him, and nothing was seen of it | | he goes round him, ties his hands on his back and leads him off |
 | The inside of a raised thigh was pulled into a thin web | 3.6 times as long, 0.27 of its thickness | about 2.2 times, a full leg |
+| The raised thigh hung through between hip and knee | 15 cm beside its bone, down to 0.63 of its thickness | 0.92 of it or more, and the lap of a sitting man is level |
 | Round the waist lay a sharp fold when the trunk turned | 146 cm² of skin more than 1.5 times as long | none |
 | When he drew his sword the elbow broke open for a moment, like a ball in its socket | 4.8 times as long, with a gap that one could look into | 3.4 times at the point of the elbow, and it is whole |
 
 Most of these numbers come from the gait and the balance of the game without its renderer, where hundreds of walks take seconds. The studio showed what to look for: that nobody fell on the stair any more had passed for good until its pictures showed how he went. Thigh and waist are measured on the recorded poses with the binding of before and of now, the elbow on what the card wrote.
 
 The web at the thigh was in the whole game, on bare skin, hose and breeches alike, but a coat covers it. The skin between the legs had belonged to the pelvis alone, right up to a sharp border on the thigh. Now it goes along with either thigh by up to 47 %, and the transition is as long as the thigh allows ([binding.rs](../../src/people/binding.rs)). The numbers of it were found by a search over the recorded poses, with the condition that the thigh stays stiff along its bone.
+
+That repair had left the larger fault in place, and the check had been silent about it. It took an eye on a picture to notice it: a raised leg like a bent rope. Hip and knee were each bent over 40 cm of the leg, and the bend of the hip had its middle 13 cm below the joint, so everything between turned about the wrong place. Now the thigh goes with its bone from the knee up to the groin. In front it folds there, behind the seat reaches round the joint, and the hollow of the knee gives way over less than before. A skirt follows the thigh in front, where it lies on it, and hangs from the hips behind. The check had compared each patch with its neighbours, and a leg that hangs through evenly passes that. So it has a new measure, `sags`: where the bone would hold the middle of the limb, and how far from there it is. On the old recording it warns at once, with more than 30 patches side by side. The numbers come from the recorded poses of running, stairs and blows and from a sitting one that was made for it. In a deep squat, with the hips bent by 115°, a third of the thickness is still missing where thigh and belly press on each other.
 
 The elbow was a fault of the card's own sum and not of the pose, which never bent it by more than 105°. A place on the body goes with up to three joints, and a turn can be written in two ways, so each one has to be brought to the same side first. The card compared them with the first joint. That is the chest at an elbow, where it has no share at all, and as soon as the raised forearm was turned by more than half a circle against the chest the skin went the long way round. Now each one is compared with what is there so far, as the cloth already did ([joints.glsl](../../shaders/joints.glsl)). It was so on bare skin and in every sleeve.
 

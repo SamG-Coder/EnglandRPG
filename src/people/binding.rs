@@ -175,29 +175,25 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
     }
     let knee = z - 0.414 * h;
     let hip = z - 0.696 * h;
-    // What the trunk turns against the pelvis spreads over the loins. On the
-    // breadth of a belt it would lay a sharp fold round him.
-    let loins = ramp(LOINS, 1.004, hip);
-    if hip < 0.951 {
-        // Keep a short arc on the kneecap. Deep flexion compresses the
-        // sides as well as the back, so let both spread into calf and thigh.
-        let central = 1. - ramp(0.033, 0.068, (x - 0.087).abs());
-        let front = 1. - ramp(-0.081, 0.005, p.y);
-        let hollow = 0.150 * (1. - central * front);
-        let calf = 1. - ramp(0.421 - hollow, 0.550 + hollow, knee);
+    if hip < 1.004 {
+        // What the trunk turns against the pelvis spreads over the loins. On the
+        // breadth of a belt it would lay a sharp fold round him.
+        let loins = ramp(LOINS, 1.004, hip);
+        let thigh = groin(p.y, hip);
+        let calf = hollow(p.y, knee);
         if sleeve.is_none() {
-            return thigh(x, hip, calf, loins, [k, limb(1 - i)]);
+            return leg(x, hip, thigh, calf, loins, [k, limb(1 - i)]);
         }
         // A single skirt spans both thighs below the crotch, where close hose
         // has its two inner sides. It tapers to the middle.
-        let bend = across(x) * (1. - ramp(0.549, 0.934, hip));
+        // In front it lies on the lap. Behind it hangs from the seat, and if it
+        // went along there, its hem would climb up over him when he squats.
+        let hangs = 1. - ramp(0.549, 0.934, hip);
+        let bend = across(x) * (thigh + (hangs - thigh) * behind(p.y));
         if loins > 0. {
             return Weights::blend(PELVIS, k + THIGH, WAIST, bend, (1. - bend) * loins);
         }
         return Weights::blend(PELVIS, k + THIGH, k + SHIN, bend * (1. - calf), bend * calf);
-    }
-    if hip < 1.004 {
-        return Weights::pair(PELVIS, WAIST, loins);
     }
     trunk(p, walk)
 }
@@ -211,37 +207,66 @@ fn across(x: f32) -> f32 {
     u * (1.5 - 0.5 * u * u)
 }
 
-/// What moves a place on his thigh, so far from the middle of him and so high,
-/// of which the shin has this share. When the thigh goes up, all that lies
-/// between the hip and the knee has to give way evenly. If the inner side
-/// stayed with the pelvis, the thigh would become a sail from crotch to knee.
-/// So the middle, where the gusset is, goes halfway along with either thigh.
-fn thigh(x: f32, hip: f32, calf: f32, loins: f32, [own, other]: [usize; 2]) -> Weights {
-    // Partly straight, which draws nothing out as far as a round ramp does.
-    let even = |a: f32, b: f32| {
-        let t = ((hip - a) / (b - a)).clamp(0., 1.);
-        0.4 * t + 0.6 * t * t * (3. - 2. * t)
-    };
+/// Partly straight, which draws nothing out as far as a round ramp does.
+fn even(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0., 1.);
+    0.4 * t + 0.6 * t * t * (3. - 2. * t)
+}
+
+/// From the front of his thigh to the back of it.
+fn behind(y: f32) -> f32 {
+    ramp(-0.07, 0.09, y)
+}
+
+/// How much of a place so far behind his hip joint and so high goes with the
+/// thigh. The joint lies at 0.876, and he bends there and nowhere below it. If
+/// the bend ran down the thigh, the lap of a sitting man would hang through
+/// like a rope. In front it folds in the groin. Behind, the seat has to reach
+/// round the joint and gives way over a longer piece.
+fn groin(y: f32, hip: f32) -> f32 {
+    let back = behind(y);
+    1. - even(0.74 - 0.08 * back, 0.95 + 0.05 * back, hip)
+}
+
+/// How much of a place at this height goes with the shin. The kneecap keeps a
+/// short arc, and deep flexion compresses the back, so that spreads farther
+/// into calf and thigh. Much farther, and both would lose their thickness.
+fn hollow(y: f32, knee: f32) -> f32 {
+    let reach = 0.095 + 0.050 * ramp(-0.07, 0.03, y);
+    1. - ramp(0.486 - reach, 0.486 + reach, knee)
+}
+
+/// What moves a place on his leg, so far from the middle of him and so high, of
+/// which his own thigh and shin would have these shares. Between crotch and
+/// knee the inner side has to give way evenly. If it stayed with the pelvis,
+/// the thigh would become a sail. So the middle, where the gusset is, goes
+/// halfway along with either thigh.
+fn leg(x: f32, hip: f32, thigh: f32, calf: f32, loins: f32, [own, other]: [usize; 2]) -> Weights {
     const ASIDE: f32 = 0.115;
-    const FORK: f32 = 0.725;
+    const FORK: f32 = 0.78;
     // Below the fork nothing holds the two inner sides together.
-    let apart = even(0.45, FORK);
-    let middle = 0.47 * (1. - ramp(0.677, LOINS, hip));
+    let apart = even(0.52, FORK, hip);
+    let middle = 0.47 * (1. - ramp(0.76, LOINS, hip));
     let beyond = middle * (1. - ramp(0., ASIDE, x));
     let side = (middle + (1. - middle) * across(x)).min(1. - beyond);
     let near = 1. - (1. - side) * apart;
-    let far = (beyond * even(0.660, FORK)).min(1. - near);
-    let bend = 1. - even(0.530, 0.950);
+    let far = (beyond * even(0.660, FORK, hip)).min(1. - near);
     if loins > 0. {
-        let bend = near * bend;
+        let bend = near * thigh;
         return Weights::blend(PELVIS, own + THIGH, WAIST, bend, (1. - bend) * loins);
     }
-    if far * bend > 0. {
-        return Weights::blend(PELVIS, own + THIGH, other + THIGH, near * bend, far * bend);
+    if far * thigh > 0. {
+        return Weights::blend(
+            PELVIS,
+            own + THIGH,
+            other + THIGH,
+            near * thigh,
+            far * thigh,
+        );
     }
     // Three bones at most: the calf ends where the other thigh begins.
     let room = 1. - ramp(0.560, 0.660, hip) * (1. - ramp(ASIDE, ASIDE + 0.04, x));
-    let [bend, calf] = [near * bend, calf * room];
+    let [bend, calf] = [near * thigh, calf * room];
     Weights::blend(
         PELVIS,
         own + THIGH,
@@ -361,6 +386,31 @@ pub(super) fn trunk(p: Vec3, walk: &Walk) -> Weights {
     let breath = 0.3 * front * level;
     let chest = ramp(1.004, 1.099, hip) * (1. - breath);
     Weights::blend(WAIST, CHEST, BREATH, chest, breath)
+}
+
+#[test]
+fn a_raised_thigh_goes_with_its_bone_between_hip_and_knee() {
+    let mut walk = super::tests::level(0.);
+    for h in [0., -0.126] {
+        walk.stature = h;
+        for (x, y) in [(0.12, -0.08), (0.12, 0.08), (0.06, -0.08)] {
+            // Halfway down it hardly anything may stay with the hips.
+            for hip in [0.58, 0.62, 0.65] {
+                let p = Vec3::new(x, y, hip + 0.696 * h);
+                let own = weights(p, &walk, Region::Lower, None);
+                assert_eq!(usize::from(own.joint[0]), PELVIS);
+                assert!(own.weight[0] < 10_500, "{p} {:?}", own.weight);
+            }
+        }
+        // A little above the joint the belly does not go along any more.
+        let belly = weights(
+            Vec3::new(0.1, -0.1, 0.96 + 0.696 * h),
+            &walk,
+            Region::Lower,
+            None,
+        );
+        assert!(belly.dominant() < limb(0));
+    }
 }
 
 #[test]

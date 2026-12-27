@@ -29,6 +29,7 @@ from mesh import unit, vertex, write_item  # noqa: E402
 BLACK, WHITE = (.013, .013, .015), (.86, .86, .84)
 BALL = .0085
 NECK, SHAFT = (1.470, .981), .13   # metres, and the share of his height above the usual one
+COLLAR = .13                       # so far to each side reaches what belongs to the hood
 STAND = .0025
 HEM = .018, .0045                  # over so much of its breadth it goes so deep under what lies beside it
 CELL, BRIDGES = .0025, .016        # of the hood and the feet, and the gaps that they pass over
@@ -329,7 +330,10 @@ def make(source, dest, inside=None):
 
     # Trunk and limbs. Of whoever has linen that hides the skin below it, the
     # linen is taken instead.
-    p, t = compact(v[:, :3], skin[(v[skin, 2] < neck).all(1) & (v[skin, 2] > SHAFT-.03).all(1)])
+    # Broad shoulders are higher beside the hood than its lower edge.
+    side = np.abs(v[:, 0]) > COLLAR-.03
+    trunk = (v[:, 2] < neck+.06*side) & (v[:, 2] > SHAFT-.03)
+    p, t = compact(v[:, :3], skin[trunk[skin].all(1)])
     if items['braies']['asset'] == 'linen-cover':
         u, (f,) = read(source, items['braies'])
         linen.append((u[:, :3], f))
@@ -340,9 +344,10 @@ def make(source, dest, inside=None):
         p, t = np.concatenate([p, u]), np.concatenate([t, f+len(p)])
     wrist = at['wrist'][2]
     cloth = [suit(p.astype(float), t.astype(np.int64), lambda q: (q[:, 2] < wrist+.02) & (np.abs(q[:, 0]) > .17))]
-    head = skin[(v[skin, 2] > neck-.08).all(1) & (np.abs(v[skin, 0]) < .13).all(1)]
+    head = skin[(v[skin, 2] > neck-.08).all(1) & (np.abs(v[skin, 0]) < COLLAR+.03).all(1)]
     # The hood has room for hair, but not at the throat.
-    q, n, f = shell(*compact(v[:, :3].astype(float), head), SCALP, lambda q: ~face.within(q) & (q[:, 2] > neck-.035), 0)
+    q, n, f = shell(*compact(v[:, :3].astype(float), head), SCALP,
+                    lambda q: ~face.within(q) & (q[:, 2] > neck-.035) & (np.abs(q[:, 0]) < COLLAR), 0)
     q -= n*np.interp(q[:, 2], [neck, neck+.11], [SCALP-STAND, 0.])[:, None]
     cloth.append((q, n, f))
     for sign in (-1., 1.):

@@ -408,9 +408,11 @@ fn cloth_pushed_up_over_itself_comes_down_again() {
 fn a_hem_lets_him_squat_and_comes_down_again() {
     let walk = crate::people::tests::level(0.);
     let (mut sim, p) = dress(&skirt());
-    let hem: Vec<usize> = (0..p.nodes.len())
+    // In front it lies on his lap, high above the place between his thighs that
+    // it has while he stands. That is no climbing, so it has a limit of its own.
+    let (lap, hips): (Vec<usize>, Vec<usize>) = (0..p.nodes.len())
         .filter(|node| node % (ROWS * COLUMNS) < COLUMNS)
-        .collect();
+        .partition(|&node| p.nodes[node].point.y < -0.07);
     let mut climbs = vec![];
     for frame in super::super::audit::stoops(&walk) {
         sim.pose(&frame, Sample::default());
@@ -420,11 +422,19 @@ fn a_hem_lets_him_squat_and_comes_down_again() {
             let [at, goal] = [0, 5].map(|i| Vec3::from_slice(&nodes[k][i..]));
             (at - goal).dot(up)
         };
-        climbs.push(hem.iter().map(climb).sum::<f32>() / hem.len() as f32);
+        climbs.push([&lap, &hips].map(|own| own.iter().map(climb).sum::<f32>() / own.len() as f32));
     }
     let [deep, stands] = [105, 210].map(|n| climbs[n]);
-    assert!(deep < 0.13, "it has crept up {deep} m over his hips");
-    assert!(stands < 0.01, "it stays {stands} m too high");
+    assert!(deep[0] < 0.30, "it lies {} m up on his lap", deep[0]);
+    assert!(
+        deep[1] < 0.09,
+        "it has crept up {} m over his hips",
+        deep[1]
+    );
+    assert!(
+        stands.iter().all(|it| *it < 0.01),
+        "it stays {stands:?} m too high"
+    );
 }
 
 const WRIST: Vec3 = Vec3::new(0.246, -0.041, 0.854);
