@@ -17,7 +17,7 @@ The historical plates are visual references. The village exporter uses its own m
 
 ## Sound design
 
-[Rain and footstep recordings](assets/audio/README.md) were generated for this project with [OpenMOSS MOSS-SoundEffect v2.0](https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0) using the [MOSS-TTS pipeline](https://github.com/OpenMOSS/MOSS-TTS/tree/6d24d68d3cb785c9ce8b627e18e1ae83c162c7f0/moss_soundeffect_v2). The repository contains selected, edited sound effects and their generation recipe. The external model and its inference software are separate authoring tools.
+[Footsteps, rain, blows and flames](assets/audio/README.md) were generated for this project, 35 with [Sound by OpenAI](https://help.openai.com/en/articles/20001764-generating-sound-in-chatgpt-and-codex) and 13 with [OpenMOSS MOSS-SoundEffect v2.0](https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0) using the [MOSS-TTS pipeline](https://github.com/OpenMOSS/MOSS-TTS/tree/6d24d68d3cb785c9ce8b627e18e1ae83c162c7f0/moss_soundeffect_v2). The repository contains selected, edited sound effects and their generation recipe. The external models and their software are separate authoring tools.
 
 ## Build dependencies
 

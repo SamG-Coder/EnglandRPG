@@ -4,15 +4,13 @@
 //! lie beside the scene. A place without them sounds as it always has.
 use super::{
     Ear, Layer, Noise, bank,
-    flame::Wander,
-    mix::{Bed, pan, pcm, smoothing},
+    mix::{Bed, SCALE, pan, pcm, smoothing},
 };
 use anyhow::{Context, Result, ensure};
 use glam::{Vec2, Vec3};
 use serde::Deserialize;
 use std::{ops::Range, path::Path, sync::Arc};
 
-const SCALE: f32 = 1. / 32768.;
 /// Single sounds and steps that may be heard over each other.
 const CLIPS: usize = 12;
 /// Samples from one look at the wind and the clock to the next.
@@ -212,6 +210,25 @@ fn nearest(line: &[[f32; 3]], to: Vec3) -> Vec3 {
         .unwrap_or(to)
 }
 
+/// A random line that bends from one value to the next at its own pace.
+#[derive(Default)]
+struct Wander {
+    ends: [f32; 2],
+    at: f32,
+}
+
+impl Wander {
+    fn next(&mut self, step: f32, noise: f32) -> f32 {
+        self.at += step;
+        if self.at >= 1. {
+            self.at -= 1.;
+            self.ends = [self.ends[1], noise.abs()];
+        }
+        let t = self.at * self.at * (3. - 2. * self.at);
+        self.ends[0] + (self.ends[1] - self.ends[0]) * t
+    }
+}
+
 #[derive(Clone, Copy)]
 enum Shelf {
     Call(usize),
@@ -297,7 +314,7 @@ impl Voice {
         let second = floor.second(self.ear.at.truncate());
         for (k, share) in [1. - second, second].into_iter().enumerate() {
             if share > 0.04 {
-                let take = other(&mut self.noise, &mut self.foot[k], bank::VARIANTS);
+                let take = self.noise.other(&mut self.foot[k], bank::VARIANTS);
                 let base = take * bank::SLOT;
                 let span = base..base + bank::SLOT;
                 let level = floor.levels[k] * share.sqrt();
@@ -307,7 +324,7 @@ impl Voice {
         if let Some(twigs) = &floor.twigs {
             let finds = self.noise.next().abs() * 100. < twigs.hundred * (1. - second);
             if on == Layer::Bark || finds {
-                let take = other(&mut self.noise, &mut self.foot[2], twigs.takes.len());
+                let take = self.noise.other(&mut self.foot[2], twigs.takes.len());
                 let [a, b] = twigs.takes[take];
                 let gain = gain * twigs.level * (0.75 + 0.35 * self.noise.next());
                 self.begin(Shelf::Twigs, a..b, pitch, gain);
@@ -376,7 +393,7 @@ impl Voice {
             let [soon, late] = call.every;
             self.waits[k] = soon + (late - soon) * self.noise.next().abs();
             if let Some(at) = self.somewhere(call) {
-                let take = other(&mut self.noise, &mut self.last[k], call.takes.len());
+                let take = self.noise.other(&mut self.last[k], call.takes.len());
                 let [a, b] = call.takes[take];
                 let pitch = 1. + 0.04 * self.noise.next();
                 let own = 0.8 + 0.25 * self.noise.next();
@@ -442,17 +459,6 @@ impl Voice {
 fn loud(call: &Single, ear: Ear, at: Vec3) -> Vec2 {
     let (near, side) = hears(ear, at, call.metres[0]);
     pan(side * WIDE) * near * call.level * SCALE
-}
-
-/// Any of so many, but not the last one again.
-fn other(noise: &mut Noise, last: &mut usize, of: usize) -> usize {
-    let by = |n: usize, noise: &mut Noise| ((noise.next().abs() * n as f32) as usize).min(n - 1);
-    *last = if *last >= of || of < 2 {
-        by(of, noise)
-    } else {
-        (*last + 1 + by(of - 1, noise)) % of
-    };
-    *last
 }
 
 #[cfg(test)]

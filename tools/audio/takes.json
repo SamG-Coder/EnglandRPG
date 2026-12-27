@@ -1,202 +1,541 @@
 {
-  "model": "OpenMOSS-Team/MOSS-SoundEffect-v2.0",
-  "revision": "517659da401f2702565ddafda9379efc7ccfc6ab",
-  "upstream": "6d24d68d3cb785c9ce8b627e18e1ae83c162c7f0",
-  "sample_rate": 48000,
-  "steps": 100,
-  "sigma_shift": 5,
-  "sources": {
-    "sole": {
-      "prompt": "Soft leather shoes, walking on packed dirt, distinct footsteps with a short scrape of the sole. Studio foley.",
-      "seed": 88401,
-      "seconds": 11,
-      "cfg": 3.2,
-      "band_hz": [74, 9900],
-      "contacts_ms": [730, 1920, 2310, 3910, 4400, 6630, 8070, 8600]
-    },
-    "earth": {
-      "prompt": "Footsteps walking slowly on dry dirt, close microphone.",
-      "seed": 936851,
-      "seconds": 9,
-      "cfg": 4,
-      "band_hz": [77, 12000],
-      "contacts_ms": [590, 1610, 2090, 2930, 3700, 5120, 6320, 8290]
-    },
-    "grass": {
-      "prompt": "Footsteps, walking on damp grass, soft crunching sound with every step. Close field recording.",
-      "seed": 38001,
-      "seconds": 10,
-      "cfg": 3.2,
-      "band_hz": [142, 14600],
-      "contacts_ms": [910, 2150, 2700, 3310, 4600, 5690, 6910, 9440]
-    },
-    "grit": {
-      "prompt": "Someone walks on a path covered in loose dirt and gravel. Steady footsteps crunching with fine gritty scuffs.",
-      "seed": 206624,
-      "seconds": 10,
-      "cfg": 4,
-      "band_hz": [120, 13000],
-      "contacts_ms": [280, 910, 1520, 2150, 3400, 5190, 6480, 9010]
-    },
-    "mud": {
-      "prompt": "Shoes steadily walking on a wet dirt path, close up moist footfalls in soft soil, gritty and slightly squelchy.",
-      "seed": 937132,
-      "seconds": 10,
-      "cfg": 3.45,
-      "band_hz": [105, 12500],
-      "contacts_ms": [610, 1100, 1830, 2970, 4080, 5660, 7500, 8170]
-    },
-    "wet": {
-      "prompt": "Footsteps walking on wet pavement after the rain. Close shoe slaps on wet stones, little splashes as each foot lifts.",
-      "seed": 638101,
-      "seconds": 9,
-      "cfg": 3.8,
-      "band_hz": [85, 14900],
-      "contacts_ms": [320, 940, 1630, 2280, 3580, 4870, 6250, 7630]
-    },
-    "stone": {
-      "prompt": "One person walking on a cobbled street in soft shoes. Clear close footsteps at walking pace in a quiet space.",
-      "seed": 60380,
-      "seconds": 10,
-      "cfg": 3.2,
-      "band_hz": [74, 10900],
-      "contacts_ms": [1260, 1870, 2510, 3180, 5320, 6590, 7230, 9070]
-    },
-    "boards": {
-      "prompt": "Footsteps walking on a wooden floor, soft shoes, creaky old floorboards. Quiet room.",
-      "seed": 75390,
-      "seconds": 9,
-      "cfg": 4,
-      "band_hz": [63, 9200],
-      "contacts_ms": [1430, 2000, 2590, 3810, 4410, 5070, 5680, 6850]
-    },
-    "straw": {
-      "prompt": "Slow footsteps crunching on straw, each step rustling and crackling in a quiet barn.",
-      "seed": 587211,
-      "seconds": 9,
-      "cfg": 4,
-      "band_hz": [95, 12600],
-      "contacts_ms": [1000, 1610, 3000, 3860, 4390, 5090, 6530, 7970]
-    },
-    "wade": {
-      "prompt": "Footsteps splashing through shallow water as someone walks through puddles, close up.",
-      "seed": 5404,
-      "seconds": 9,
-      "cfg": 4,
-      "band_hz": [106, 13700],
-      "contacts_ms": [150, 1150, 2090, 3080, 4090, 5130, 6140, 7290]
-    },
-    "drizzle": {
-      "prompt": "A gentle drizzle of light rain with sparse soft droplets quietly pattering on grass in the countryside. A faint delicate rainfall ambience.",
-      "seed": 20193,
-      "seconds": 22,
-      "cfg": 3.2,
-      "band_hz": [102, 11300],
-      "range_ms": [850, 20850]
-    },
-    "rain": {
-      "prompt": "Rain falling steadily on a dirt road in an open field. Many distinct tiny splats of raindrops close to the microphone with a continuous smooth wide soft distant rainfall rumble. Quiet natural outdoor rain ambience.",
-      "seed": 1370213,
-      "seconds": 26,
-      "cfg": 4,
-      "band_hz": [89, 16300],
-      "range_ms": [520, 19170]
-    },
-    "squall": {
-      "prompt": "Constant heavy rain falling on a grass field. Realistic strong rain pattering and splashing, a deep steady wash with many tiny droplets.",
-      "seed": 927681,
-      "seconds": 26,
-      "cfg": 3.4,
-      "band_hz": [55, 16400],
-      "range_ms": [830, 24980]
-    },
-    "distant": {
-      "prompt": "Heavy downpour in open countryside, a constant broad rushing sound of torrential rainfall pounding the ground and splashing against the wet earth. Strong natural rain wash and distinct nearby drops, continuous field recording.",
-      "seed": 1370210,
-      "seconds": 25,
-      "cfg": 4,
-      "band_hz": [55, 2650],
-      "range_ms": [570, 15720]
-    },
-    "leaves": {
-      "prompt": "Raindrops landing on large leaves, irregular taps and little ticks on top of a soft constant rainfall in the distance, natural continuous forest rain.",
-      "seed": 720901,
-      "seconds": 21,
-      "cfg": 3.2,
-      "band_hz": [150, 12400],
-      "range_ms": [1350, 20030]
-    },
-    "pond": {
-      "prompt": "Rain on water. Natural even pattering of rain on an open pond, a bed of gentle rain hiss with many delicate high droplets plinking on the surface.",
-      "seed": 38822,
-      "seconds": 21,
-      "cfg": 4.15,
-      "band_hz": [108, 14700],
-      "range_ms": [430, 20400]
-    },
-    "roof": {
-      "prompt": "Rain falls steadily on a thick thatch roof. The soft muted thumps of falling drops on dry straw, heard from just inside an open door. Quiet rain patter in the distance.",
-      "seed": 15371,
-      "seconds": 24,
-      "cfg": 3.65,
-      "band_hz": [170, 7000],
-      "range_ms": [1090, 22470]
-    },
-    "eaves": {
-      "prompt": "Inside a quiet little timber room under a thick thatched roof. Steady rain drumming softly on the straw roof overhead, a dense muted irregular patter with a few slightly heavier drops. Continuous pure rain sound.",
-      "seed": 1368104,
-      "seconds": 22,
-      "cfg": 4,
-      "band_hz": [164, 11800],
-      "range_ms": [380, 19820]
-    },
-    "turf": {
-      "prompt": "The sound of someone walking steadily through short soft grass. Soft thuds with a quiet swishing sound underfoot. Clean studio foley.",
-      "seed": 16842,
-      "seconds": 11,
-      "cfg": 3.3,
-      "band_hz": [111, 10500],
-      "contacts_ms": [590, 1280, 1950, 3390, 4140, 4900, 5620, 6360]
-    },
-    "brush": {
-      "prompt": "Walking on fresh springy green grass, soft cushioned footsteps with a gentle swish of grass blades, isolated foley, close microphone.",
-      "seed": 583162,
-      "seconds": 11,
-      "cfg": 3.5,
-      "band_hz": [260, 10600],
-      "contacts_ms": [570, 1460, 2480, 3390, 4810, 5550, 6640, 8560]
-    },
-    "floor": {
-      "prompt": "Close recording of slow footsteps on ancient stone slabs in soft shoes, small scuffs of leather soles and deep firm impacts, dry professional foley.",
-      "seed": 747330,
-      "seconds": 12,
-      "cfg": 3.75,
-      "band_hz": [86, 10800],
-      "contacts_ms": [270, 1110, 2790, 3780, 4740, 5800, 8540, 9550]
-    },
-    "paving": {
-      "prompt": "A natural rain shower on wet cobblestones in a quiet garden. Soft tinkling impacts of scattered rain drops. High quality close recording.",
-      "seed": 87215,
-      "seconds": 23,
-      "cfg": 4,
-      "band_hz": [180, 14200],
-      "range_ms": [530, 22170]
-    },
-    "planks": {
-      "prompt": "Rain drops hitting a wooden fence and dripping from its edge, a gentle spring shower. Detailed airy natural sound with many small separate impacts.",
-      "seed": 52226,
-      "seconds": 21,
-      "cfg": 3.65,
-      "band_hz": [143, 13000],
-      "range_ms": [510, 19850]
-    },
-    "verge": {
-      "prompt": "Numerous tiny droplets of rain land on grass. Delicate soft pattering of a light rain shower, soft deep background hiss. Natural ambience.",
-      "seed": 432115,
-      "seconds": 22,
-      "cfg": 3.65,
-      "band_hz": [190, 13000],
-      "range_ms": [515, 12870]
+  "moss": {
+    "model": "OpenMOSS-Team/MOSS-SoundEffect-v2.0",
+    "revision": "517659da401f2702565ddafda9379efc7ccfc6ab",
+    "upstream": "6d24d68d3cb785c9ce8b627e18e1ae83c162c7f0",
+    "sample_rate": 48000,
+    "steps": 100,
+    "sigma_shift": 5,
+    "sources": {
+      "sole": {
+        "prompt": "Soft leather shoes, walking on packed dirt, distinct footsteps with a short scrape of the sole. Studio foley.",
+        "seed": 88401,
+        "seconds": 11,
+        "cfg": 3.2,
+        "band_hz": [74, 9900],
+        "contacts_ms": [730, 1920, 2310, 3910, 4400, 6630, 8070, 8600]
+      },
+      "floor": {
+        "prompt": "Close recording of slow footsteps on ancient stone slabs in soft shoes, small scuffs of leather soles and deep firm impacts, dry professional foley.",
+        "seed": 747330,
+        "seconds": 12,
+        "cfg": 3.75,
+        "band_hz": [86, 10800],
+        "contacts_ms": [270, 1110, 2790, 3780, 4740, 5800, 8540, 9550]
+      },
+      "grit": {
+        "prompt": "Someone walks on a path covered in loose dirt and gravel. Steady footsteps crunching with fine gritty scuffs.",
+        "seed": 206624,
+        "seconds": 10,
+        "cfg": 4,
+        "band_hz": [120, 13000],
+        "contacts_ms": [280, 910, 1520, 2150, 3400, 5190, 6480, 9010]
+      },
+      "turf": {
+        "prompt": "The sound of someone walking steadily through short soft grass. Soft thuds with a quiet swishing sound underfoot. Clean studio foley.",
+        "seed": 16842,
+        "seconds": 11,
+        "cfg": 3.3,
+        "band_hz": [111, 10500],
+        "contacts_ms": [590, 1280, 1950, 3390, 4140, 4900, 5620, 6360]
+      },
+      "mud": {
+        "prompt": "Shoes steadily walking on a wet dirt path, close up moist footfalls in soft soil, gritty and slightly squelchy.",
+        "seed": 937132,
+        "seconds": 10,
+        "cfg": 3.45,
+        "band_hz": [105, 12500],
+        "contacts_ms": [610, 1100, 1830, 2970, 4080, 5660, 7500, 8170]
+      },
+      "stone": {
+        "prompt": "One person walking on a cobbled street in soft shoes. Clear close footsteps at walking pace in a quiet space.",
+        "seed": 60380,
+        "seconds": 10,
+        "cfg": 3.2,
+        "band_hz": [74, 10900],
+        "contacts_ms": [1260, 1870, 2510, 3180, 5320, 6590, 7230, 9070]
+      },
+      "drizzle": {
+        "prompt": "A gentle drizzle of light rain with sparse soft droplets quietly pattering on grass in the countryside. A faint delicate rainfall ambience.",
+        "seed": 20193,
+        "seconds": 22,
+        "cfg": 3.2,
+        "band_hz": [102, 11300],
+        "range_ms": [850, 20850]
+      },
+      "rain": {
+        "prompt": "Rain falling steadily on a dirt road in an open field. Many distinct tiny splats of raindrops close to the microphone with a continuous smooth wide soft distant rainfall rumble. Quiet natural outdoor rain ambience.",
+        "seed": 1370213,
+        "seconds": 26,
+        "cfg": 4,
+        "band_hz": [89, 16300],
+        "range_ms": [520, 19170]
+      },
+      "squall": {
+        "prompt": "Constant heavy rain falling on a grass field. Realistic strong rain pattering and splashing, a deep steady wash with many tiny droplets.",
+        "seed": 927681,
+        "seconds": 26,
+        "cfg": 3.4,
+        "band_hz": [55, 16400],
+        "range_ms": [830, 24980]
+      },
+      "pond": {
+        "prompt": "Rain on water. Natural even pattering of rain on an open pond, a bed of gentle rain hiss with many delicate high droplets plinking on the surface.",
+        "seed": 38822,
+        "seconds": 21,
+        "cfg": 4.15,
+        "band_hz": [108, 14700],
+        "range_ms": [430, 20400]
+      },
+      "paving": {
+        "prompt": "A natural rain shower on wet cobblestones in a quiet garden. Soft tinkling impacts of scattered rain drops. High quality close recording.",
+        "seed": 87215,
+        "seconds": 23,
+        "cfg": 4,
+        "band_hz": [180, 14200],
+        "range_ms": [530, 22170]
+      },
+      "planks": {
+        "prompt": "Rain drops hitting a wooden fence and dripping from its edge, a gentle spring shower. Detailed airy natural sound with many small separate impacts.",
+        "seed": 52226,
+        "seconds": 21,
+        "cfg": 3.65,
+        "band_hz": [143, 13000],
+        "range_ms": [510, 19850]
+      },
+      "roof": {
+        "prompt": "Rain falls steadily on a thick thatch roof. The soft muted thumps of falling drops on dry straw, heard from just inside an open door. Quiet rain patter in the distance.",
+        "seed": 15371,
+        "seconds": 24,
+        "cfg": 3.65,
+        "band_hz": [170, 7000],
+        "range_ms": [1090, 22470]
+      }
+    }
+  },
+  "sound": {
+    "model": "OpenAI Sound, plugin 1.0.25 for ChatGPT and Codex",
+    "sources": {
+      "earth": {
+        "description": "Foley of one person walking slowly and evenly, about one step every 1.2 seconds, in soft flexible medieval leather turnshoes with thin soles and no heels, so the foot rolls down softly from heel to toe and never clicks. The ground is a dry dirt path. Soft low thuds with fine dry soil moving under the sole. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "seed": 136803,
+        "seconds": 16,
+        "band_hz": [55, 17000],
+        "contacts_ms": [2685, 4175, 6480, 10470, 11245, 12800, 14355, 15175]
+      },
+      "grass": {
+        "description": "Foley of one person walking slowly and evenly, about one step every 1.2 seconds, in soft flexible medieval leather turnshoes with thin soles and no heels, so the foot rolls down softly from heel to toe and never clicks. The ground is ankle high damp grass. Each step presses the blades down with a soft fine swish and hardly any thump. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "seed": 136806,
+        "seconds": 16,
+        "band_hz": [55, 17000],
+        "contacts_ms": [1190, 3430, 4120, 4890, 7365, 8135, 8940, 12040]
+      },
+      "straw": {
+        "description": "Foley of one person walking slowly and evenly, about one step every 1.2 seconds, in soft flexible medieval leather turnshoes with thin soles and no heels, so the foot rolls down softly from heel to toe and never clicks. The ground is loose dry straw on a barn floor. Soft crisp rustle and small crackles with each step. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "seed": 136812,
+        "seconds": 16,
+        "band_hz": [55, 17000],
+        "contacts_ms": [160, 1950, 2680, 3835, 5270, 9575, 11235, 12150]
+      },
+      "distant": {
+        "description": "Heavy rain over the whole countryside heard from far away. A soft, low, wide rushing without any single drops. Continuous and even from the first to the last second, no fade in, no fade out, no thunder, no wind gusts, no birds, no voices, no music.",
+        "seed": 136824,
+        "seconds": 32,
+        "band_hz": [45, 17000],
+        "range_ms": [600, 31400],
+        "even_s": 1.2
+      },
+      "leaves": {
+        "description": "Rain on the leaves of a large broadleaved tree right above the listener. Soft irregular taps of drops on leaves and heavier drips that fall from them. Continuous and even from the first to the last second, no fade in, no fade out, no thunder, no wind gusts, no birds, no voices, no music.",
+        "seed": 136825,
+        "seconds": 32,
+        "band_hz": [45, 17000],
+        "range_ms": [600, 31400],
+        "even_s": 1.2
+      },
+      "verge": {
+        "description": "Rain falling on tall grass and weeds right beside the listener. Soft dull patter of drops on blades and stalks. Continuous and even from the first to the last second, no fade in, no fade out, no thunder, no wind gusts, no birds, no voices, no music.",
+        "seed": 136829,
+        "seconds": 32,
+        "band_hz": [45, 17000],
+        "range_ms": [600, 31400],
+        "even_s": 1.2
+      },
+      "eaves": {
+        "description": "Water dripping from the edge of a thatched roof in the rain, heard from the doorway. Irregular single drops falling into small puddles on earth. Continuous and even from the first to the last second, no fade in, no fade out, no thunder, no wind gusts, no birds, no voices, no music.",
+        "seed": 136831,
+        "seconds": 32,
+        "band_hz": [45, 17000],
+        "range_ms": [600, 31400],
+        "even_s": 1.2
+      },
+      "torch": {
+        "description": "Right beside a burning torch of pitch and rags on a still night. A soft, low, uneven flutter of the flame with small dry crackles now and then. Continuous and even from the first to the last second, no fade in, no fade out, no thunder, no wind gusts, no birds, no voices, no music.",
+        "seed": 136871,
+        "seconds": 32,
+        "band_hz": [130, 17000],
+        "range_ms": [600, 31400],
+        "even_s": 1.2
+      },
+      "torch-moving": {
+        "description": "Right beside a burning pitch torch that is carried through the air at a run. The big flame flaps and roars in the rushing air, deep, fast, uneven, soft-edged bursts one after the other. Continuous and even from the first to the last second, no fade in, no fade out, no thunder, no wind gusts, no birds, no voices, no music.",
+        "seed": 136872,
+        "seconds": 32,
+        "band_hz": [130, 17000],
+        "range_ms": [600, 31400],
+        "even_s": 1.2
+      },
+      "torch-rain": {
+        "description": "Single drops of water fall on a hot flame and hot pitch, right beside the ear. Small, short, soft sizzles and hisses, irregular, several each second. The rain itself is not heard. Continuous and even from the first to the last second, no fade in, no fade out, no thunder, no wind gusts, no birds, no voices, no music.",
+        "seed": 136873,
+        "seconds": 32,
+        "band_hz": [130, 17000],
+        "range_ms": [600, 31400],
+        "even_s": 1.2
+      },
+      "cords": {
+        "description": "Foley of a small whip of three thin knotted leather cords slapping hard on a thick wet hide. Each stroke is one sharp, dry, fleshy slap in which the cords land almost together. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One sharp slap of three leather cords, then silence",
+          "first": 0.5,
+          "every": 1.5,
+          "count": 8
+        },
+        "seed": 136841,
+        "seconds": 12.9,
+        "band_hz": [55, 17000],
+        "slot_ms": 350,
+        "begins_ms": [455, 2105, 5095, 8120, 9565, 11045],
+        "loudness": 0.1227
+      },
+      "axe": {
+        "description": "Foley of a heavy broad axe that bites deep into a big oak chopping block standing on grass. Each blow is one deep, short, woody thunk with the weight of the block in it. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One deep woody thunk of a heavy axe in an oak block, then silence",
+          "first": 0.5,
+          "every": 2.0,
+          "count": 6
+        },
+        "seed": 136842,
+        "seconds": 12.9,
+        "band_hz": [55, 17000],
+        "slot_ms": 700,
+        "begins_ms": [340, 2530, 4520, 6515, 8515, 10530],
+        "loudness": 0.1081
+      },
+      "hatchet": {
+        "description": "Foley of a small sharp hatchet cutting through a green hazel rod, thick as a thumb, on a wooden block. Each cut is one crisp moist chop with a light knock of the block. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One crisp light chop through a green rod, then silence",
+          "first": 0.5,
+          "every": 1.4,
+          "count": 8
+        },
+        "seed": 136843,
+        "seconds": 12.1,
+        "band_hz": [55, 17000],
+        "slot_ms": 350,
+        "begins_ms": [1950, 3335, 6145, 7565, 8905, 10330],
+        "loudness": 0.0363
+      },
+      "tap": {
+        "description": "A blacksmith's hand hammer strikes a thick bar of glowing hot iron lying on an anvil. The soft hot iron swallows the ring: each blow is a short, dull, solid clank. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One dull hammer blow on hot iron on the anvil, then silence",
+          "first": 0.5,
+          "every": 1.5,
+          "count": 8
+        },
+        "seed": 136844,
+        "seconds": 12.9,
+        "band_hz": [55, 17000],
+        "slot_ms": 500,
+        "begins_ms": [355, 2080, 6550, 8050, 9540, 11040],
+        "loudness": 0.0638
+      },
+      "pound": {
+        "description": "A smith's heavy two-handed sledge hammer strikes thick glowing hot iron on an anvil on a wooden block. Each blow is one deep, heavy, dull iron thud with a short low clang. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One heavy sledge hammer blow on hot iron, then silence",
+          "first": 0.5,
+          "every": 1.7,
+          "count": 8
+        },
+        "seed": 136845,
+        "seconds": 14.5,
+        "band_hz": [55, 17000],
+        "slot_ms": 700,
+        "begins_ms": [2185, 5630, 7330, 9050, 10705, 12395],
+        "loudness": 0.1312
+      },
+      "anvil": {
+        "description": "A blacksmith taps the bare face of a small old iron anvil lightly with his hammer. Each tap is one clear, bright, high ring that fades within about a second. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One light clear ringing tap on a bare anvil, then silence",
+          "first": 0.5,
+          "every": 2.0,
+          "count": 7
+        },
+        "seed": 136846,
+        "seconds": 14.9,
+        "band_hz": [55, 17000],
+        "slot_ms": 1300,
+        "begins_ms": [2560, 4530, 6555, 8495, 10545, 12485],
+        "loudness": 0.0816
+      },
+      "quench": {
+        "description": "A red hot iron bar is plunged into a wooden tub of water. A sudden loud hiss of steam and violent bubbling, which calms down and dies away over about four seconds. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "Hot iron plunges into water, loud hiss and bubbling that dies away, then silence",
+          "first": 0.5,
+          "every": 6.0,
+          "count": 4
+        },
+        "seed": 136847,
+        "seconds": 24.9,
+        "band_hz": [55, 17000],
+        "slot_ms": 4500,
+        "begins_ms": [6625, 12595, 18660],
+        "loudness": 0.1491
+      },
+      "coal": {
+        "description": "A shovelful of charcoal is tipped onto a heap of charcoal in a forge. Light, dry, brittle, almost glassy lumps tumble and rattle for about a second. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One shovelful of light charcoal tumbles down, then silence",
+          "first": 0.5,
+          "every": 2.6,
+          "count": 6
+        },
+        "seed": 136848,
+        "seconds": 16.5,
+        "band_hz": [55, 17000],
+        "slot_ms": 1400,
+        "begins_ms": [3175, 5790, 8645, 10915, 14195],
+        "loudness": 0.0876
+      },
+      "staff": {
+        "description": "The foot of a long ash wood walking staff is set down on hard trodden earth. Each time one short, small, dull tock with a little of the wood in it. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One short dull tock of a wooden staff on earth, then silence",
+          "first": 0.5,
+          "every": 1.3,
+          "count": 8
+        },
+        "seed": 136849,
+        "seconds": 11.3,
+        "band_hz": [55, 17000],
+        "slot_ms": 350,
+        "begins_ms": [205, 1825, 3130, 5680, 8285, 10755],
+        "loudness": 0.0182
+      },
+      "hoof": {
+        "description": "One hoof of a heavy horse comes down on firm grassy earth at a walk. Each step is one deep, soft, heavy thud with a little soil and grass in it. Only one hoof at a time. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One deep soft hoof step on earth, then silence",
+          "first": 0.5,
+          "every": 1.4,
+          "count": 9
+        },
+        "seed": 136850,
+        "seconds": 13.5,
+        "band_hz": [55, 17000],
+        "slot_ms": 400,
+        "begins_ms": [240, 1960, 4730, 7530, 10350, 11720],
+        "loudness": 0.0832
+      },
+      "clop": {
+        "description": "One iron-shod hoof of a horse comes down on old stone paving at a walk. Each step is one hollow, rounded clop with a small touch of iron on stone. Only one hoof at a time. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One hollow clop of a hoof on stone, then silence",
+          "first": 0.5,
+          "every": 1.4,
+          "count": 9
+        },
+        "seed": 136851,
+        "seconds": 13.5,
+        "band_hz": [55, 17000],
+        "slot_ms": 400,
+        "begins_ms": [90, 4750, 8925, 10355, 11715, 13025],
+        "loudness": 0.0468
+      },
+      "door": {
+        "description": "Somebody strikes a heavy closed oak plank door once with the side of the fist. The broad planks boom low and the wooden bar behind it rattles briefly in its holders. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One single heavy blow against a barred plank door, then silence",
+          "first": 0.5,
+          "every": 2.0,
+          "count": 7
+        },
+        "seed": 136852,
+        "seconds": 14.9,
+        "band_hz": [55, 17000],
+        "slot_ms": 900,
+        "begins_ms": [535, 2600, 4570, 6540, 8535, 10550],
+        "loudness": 0.1684
+      },
+      "fist": {
+        "description": "Foley of a fist landing on a body through a woollen tunic. Realistic, not like in a film: one short, dull, soft thump with a slight slap, quiet and heavy. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One short dull body punch, then silence",
+          "first": 0.5,
+          "every": 1.4,
+          "count": 8
+        },
+        "seed": 136853,
+        "seconds": 12.1,
+        "band_hz": [55, 17000],
+        "slot_ms": 400,
+        "begins_ms": [1990, 3355, 6185, 7535, 8995, 10420],
+        "loudness": 0.0461
+      },
+      "draw": {
+        "description": "A steel sword is drawn slowly out of a scabbard of wood and leather. Realistic, not like in a film: a soft, dry, smooth slide of steel along wood and leather for about half a second with a faint hum of the blade at the end. No bright metallic zing. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One sword slides softly out of a wooden scabbard, then silence",
+          "first": 0.5,
+          "every": 2.4,
+          "count": 6
+        },
+        "seed": 136854,
+        "seconds": 15.3,
+        "band_hz": [55, 17000],
+        "slot_ms": 1000,
+        "begins_ms": [400, 3265, 5615, 10275, 12730],
+        "loudness": 0.0318
+      },
+      "blades": {
+        "description": "Two real steel longswords strike each other edge to edge, held firmly in the hands. Each time one hard, bright, short steel clack with a brief ring that the hands stop within a third of a second. Realistic, not like in a film. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One hard short clash of two steel swords, then silence",
+          "first": 0.5,
+          "every": 1.8,
+          "count": 8
+        },
+        "seed": 136855,
+        "seconds": 15.3,
+        "band_hz": [55, 17000],
+        "slot_ms": 800,
+        "begins_ms": [525, 2325, 4130, 5930, 7730, 11330],
+        "loudness": 0.1104
+      },
+      "mail": {
+        "description": "A sword strikes a shirt of iron mail worn over a thick quilted linen coat. Each time a dull padded thump together with a short, dense jingle of hundreds of small iron rings. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One padded thump with a short jingle of mail, then silence",
+          "first": 0.5,
+          "every": 1.6,
+          "count": 8
+        },
+        "seed": 136857,
+        "seconds": 13.7,
+        "band_hz": [55, 17000],
+        "slot_ms": 600,
+        "begins_ms": [555, 3755, 5345, 8530, 10145, 11790],
+        "loudness": 0.1309
+      },
+      "plate": {
+        "description": "A sword strikes a thin iron helmet with a padded lining on a head. Each time one short, hard, damped iron clank, a little hollow, without a long ring. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One short damped clank on an iron helmet, then silence",
+          "first": 0.5,
+          "every": 1.6,
+          "count": 8
+        },
+        "seed": 136858,
+        "seconds": 13.7,
+        "band_hz": [55, 17000],
+        "slot_ms": 500,
+        "begins_ms": [550, 2155, 3735, 6930, 10145, 11805],
+        "loudness": 0.0654
+      },
+      "splash": {
+        "description": "A grown man drops from the bank into a deep pond. Each time one full round splash, water closes over him, then drops patter back onto the surface for about a second. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One person drops into deep water, then the surface becomes silent",
+          "first": 0.5,
+          "every": 3.2,
+          "count": 5
+        },
+        "seed": 136859,
+        "seconds": 16.9,
+        "band_hz": [55, 17000],
+        "slot_ms": 1800,
+        "begins_ms": [670, 3730, 10135, 13405],
+        "loudness": 0.0737
+      },
+      "stroke": {
+        "description": "A swimmer does calm breaststroke in a quiet pond, heard from his own head. Each stroke is one soft, round swirl and gurgle of water pushed aside by the arms, hardly any splash. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One soft swimming stroke swirls the water, then silence",
+          "first": 0.5,
+          "every": 2.2,
+          "count": 7
+        },
+        "seed": 136860,
+        "seconds": 16.3,
+        "band_hz": [55, 17000],
+        "slot_ms": 1500,
+        "begins_ms": [585, 2840, 5000, 7120, 11615, 13870],
+        "loudness": 0.0304
+      },
+      "legs": {
+        "description": "A leg wades slowly through water up to the thigh. Each time one soft, slow slosh with small bubbles and a few drops. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One leg pushes through deep water, then silence",
+          "first": 0.5,
+          "every": 2.0,
+          "count": 7
+        },
+        "seed": 136861,
+        "seconds": 14.9,
+        "band_hz": [55, 17000],
+        "slot_ms": 1400,
+        "begins_ms": [2890, 4650, 6735, 8830, 10785, 12985],
+        "loudness": 0.0301
+      },
+      "drip": {
+        "description": "Single drops of water fall from wet clothes into still water. Each is one tiny clear round plip. Dry close recording at a strong, healthy level with natural low noise and natural decay, no hiss, no reverb, no voices, no birds, no music.",
+        "hits": {
+          "text": "One tiny drop falls into still water, then silence",
+          "first": 0.5,
+          "every": 1.0,
+          "count": 10
+        },
+        "seed": 136862,
+        "seconds": 10.9,
+        "band_hz": [55, 17000],
+        "slot_ms": 300,
+        "begins_ms": [1615, 3590, 5585, 7590, 9585],
+        "loudness": 0.0049
+      },
+      "brush": {
+        "description": "Somebody wades slowly through tall dry meadow grass up to the knee. Long soft sweeping swishes of stalks against cloth, one for each stride. The feet themselves are not heard. Natural field recording heard from standing height, quiet place, slow even walk with one step a little more than every second. Only the footsteps.",
+        "seed": 136905,
+        "seconds": 16,
+        "band_hz": [55, 17000],
+        "contacts_ms": [5275, 6265, 8035, 8995, 9905, 12505, 14360, 15080]
+      },
+      "wet": {
+        "description": "Steps through shallow puddles on a wet dirt track. Soft heavy steps with small watery splashes. Natural field recording heard from standing height, quiet place, slow even walk with one step a little more than every second. Only the footsteps.",
+        "seed": 136907,
+        "seconds": 16,
+        "band_hz": [55, 17000],
+        "contacts_ms": [145, 1210, 2330, 4490, 6765, 8860, 11085, 12065]
+      },
+      "boards": {
+        "description": "Soft steps in leather moccasins on a solid old wooden floor with a hollow space below. Dull, warm, hollow thumps, nothing loose, a rare quiet creak. Natural field recording heard from standing height, quiet place, slow even walk with one step a little more than every second. Only the footsteps.",
+        "seed": 136909,
+        "seconds": 16,
+        "band_hz": [55, 17000],
+        "contacts_ms": [345, 2765, 6755, 7655, 10030, 11815, 12665, 14370]
+      },
+      "wade": {
+        "description": "Somebody wades slowly through a shallow stream, the water above the ankles. Full soft sloshes of water pushed aside with every step and trailing droplets. Natural field recording heard from standing height, quiet place, slow even walk with one step a little more than every second. Only the footsteps.",
+        "seed": 136910,
+        "seconds": 16,
+        "band_hz": [55, 17000],
+        "contacts_ms": [740, 3445, 7445, 8420, 10350, 10995, 12510, 13545]
+      }
     }
   }
 }

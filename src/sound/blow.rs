@@ -1,8 +1,13 @@
 //! What cuts the air beside him, and what comes down: the cords of a whip on
 //! bare skin, an axe that goes into oak, hammers on hot iron, what goes with
-//! them at a forge, and swords. All of it is made here, sample by sample, as the
-//! flames are.
-use super::{Noise, mix::smoothing};
+//! them at a forge, and swords. There are several recordings of everything that
+//! comes down. The air is made here, sample by sample, as its note follows
+//! the speed of the blade.
+use super::{
+    Noise,
+    bank::{BLOWS, Bank, RATE, Sort, Takes},
+    mix::{SCALE, pcm, smoothing},
+};
 use glam::Vec2;
 use std::f32::consts::TAU;
 
@@ -87,292 +92,65 @@ const SINGS: f32 = 0.09;
 /// different speeds.
 const BROAD: f32 = 0.36;
 
-/// One sound that is made once. A note has its pitch in Hz, how loud it is and
-/// how many seconds it takes to fade to a third. The two noises have the last
-/// two of these: a bright one, and a dull one. They may come in grains: so
-/// many in a second, the seconds in which each fades, and how much of the
-/// noise that is. It begins and is over in so many seconds.
-struct Sort {
-    notes: [[f32; 3]; 4],
-    bright: [f32; 2],
-    dull: [f32; 2],
-    grains: [f32; 3],
-    begins: f32,
-    over: f32,
-    /// Hardly anything of the noise of water is above `SOFT`.
-    soft: bool,
-    /// How far apart the pitches of two of them lie, as a share.
-    apart: f32,
-}
-
-const NONE: [f32; 3] = [0., 0., 1.];
-/// What all of them have that say nothing else.
-const SHORT: Sort = Sort {
-    notes: [NONE; 4],
-    bright: [0., 1.],
-    dull: [0., 1.],
-    grains: [0., 1., 0.],
-    begins: 0.0005,
-    over: 0.5,
-    soft: false,
-    apart: 0.04,
-};
-/// Three cords on a back, which gives a little under them.
-const SLAP: Sort = Sort {
-    notes: [[190., 0.10, 0.028], NONE, NONE, NONE],
-    bright: [0.62, 0.0065],
-    dull: [0.50, 0.022],
-    ..SHORT
-};
-/// A block of oak on turf.
-const KNOCK: Sort = Sort {
-    notes: [
-        [178., 0.26, 0.055],
-        [312., 0.20, 0.038],
-        [523., 0.11, 0.024],
-        NONE,
-    ],
-    bright: [0.42, 0.0036],
-    dull: [0.95, 0.046],
-    ..SHORT
-};
-/// A rod as thick as a thumb, which is wet and gives way. It sounds higher
-/// than oak and is over sooner.
-const CHOPS: Sort = Sort {
-    notes: [
-        [410., 0.13, 0.020],
-        [735., 0.09, 0.013],
-        [1240., 0.04, 0.008],
-        NONE,
-    ],
-    bright: [0.30, 0.0042],
-    dull: [0.44, 0.017],
-    over: 0.25,
-    ..SHORT
-};
-/// A small anvil on its block. It rings high, as it is so short, and the wood
-/// knocks under it. Hot iron between them takes most of the ring away.
-const RINGS: Sort = Sort {
-    notes: [
-        [2350., 0.15, 0.17],
-        [3870., 0.10, 0.11],
-        [5900., 0.05, 0.05],
-        [142., 0.10, 0.030],
-    ],
-    bright: [0.26, 0.0016],
-    dull: [0.28, 0.010],
-    over: 0.9,
-    ..SHORT
-};
-const TAPS: Sort = Sort {
-    notes: [
-        [2350., 0.060, 0.060],
-        [3870., 0.030, 0.034],
-        [142., 0.24, 0.035],
-        NONE,
-    ],
-    bright: [0.28, 0.0040],
-    dull: [0.60, 0.018],
-    ..SHORT
-};
-const POUNDS: Sort = Sort {
-    notes: [
-        [2350., 0.085, 0.075],
-        [3870., 0.040, 0.040],
-        [112., 0.42, 0.052],
-        [205., 0.14, 0.030],
-    ],
-    bright: [0.38, 0.0050],
-    dull: [0.92, 0.030],
-    ..SHORT
-};
-/// It boils round the iron until that is cold.
-const HISSES: Sort = Sort {
-    bright: [0.34, 0.80],
-    dull: [0.24, 0.50],
-    grains: [210., 0.010, 0.65],
-    begins: 0.05,
-    over: 4.,
-    ..SHORT
-};
-/// Lumps as light as glass, one after the other.
-const RATTLES: Sort = Sort {
-    bright: [0.42, 0.20],
-    dull: [0.42, 0.15],
-    grains: [120., 0.0035, 1.],
-    begins: 0.08,
-    over: 1.1,
-    ..SHORT
-};
-/// Ash on earth, which takes nearly all of it.
-const THUDS: Sort = Sort {
-    notes: [[92., 0.075, 0.030], [236., 0.022, 0.016], NONE, NONE],
-    bright: [0.012, 0.0030],
-    dull: [0.13, 0.018],
-    over: 0.25,
-    ..SHORT
-};
-/// Two hundred kilograms on horn and trodden earth or turf, and the same on
-/// stone, where the hollow of the hoof sounds too. C
-const TREADS: Sort = Sort {
-    notes: [
-        [68., 0.30, 0.040],
-        [127., 0.16, 0.024],
-        [286., 0.04, 0.012],
-        NONE,
-    ],
-    bright: [0.035, 0.0060],
-    dull: [0.52, 0.026],
-    begins: 0.002,
-    over: 0.3,
-    ..SHORT
-};
-const CLOPS: Sort = Sort {
-    notes: [
-        [640., 0.15, 0.022],
-        [1130., 0.10, 0.013],
-        [2050., 0.04, 0.007],
-        [118., 0.16, 0.026],
-    ],
-    bright: [0.24, 0.0026],
-    dull: [0.42, 0.015],
-    over: 0.3,
-    ..SHORT
-};
-/// Flesh over bone gives a little and hardly sounds, with a short slap of
-/// skin on it.
-const PUNCH: Sort = Sort {
-    notes: [[104., 0.16, 0.030], [187., 0.06, 0.018], NONE, NONE],
-    bright: [0.16, 0.0032],
-    dull: [0.62, 0.021],
-    over: 0.25,
-    ..SHORT
-};
-/// Steel slides over wood and leather, and the blade hums a little with it.
-const SLIDES: Sort = Sort {
-    notes: [[2870., 0.010, 0.13], NONE, NONE, NONE],
-    bright: [0.13, 0.17],
-    dull: [0.05, 0.12],
-    begins: 0.07,
-    over: 0.9,
-    ..SHORT
-};
-/// Two blades ring at once, but a hand on each hilt soon stills them.
-const CLASHES: Sort = Sort {
-    notes: [
-        [1460., 0.15, 0.09],
-        [2790., 0.16, 0.14],
-        [4530., 0.11, 0.08],
-        [6200., 0.04, 0.05],
-    ],
-    bright: [0.42, 0.0022],
-    dull: [0.30, 0.007],
-    over: 0.7,
-    ..SHORT
-};
-/// The edge goes through cloth into flesh, which hardly rings at all.
-const CUTS: Sort = Sort {
-    notes: [[92., 0.13, 0.032], NONE, NONE, NONE],
-    bright: [0.12, 0.009],
-    dull: [0.62, 0.034],
-    over: 0.3,
-    ..SHORT
-};
-/// Hundreds of small rings strike each other over the quilting, which takes
-/// the blow.
-const JINGLES: Sort = Sort {
-    notes: [[118., 0.15, 0.030], [3350., 0.035, 0.040], NONE, NONE],
-    bright: [0.55, 0.045],
-    dull: [0.62, 0.028],
-    grains: [620., 0.0022, 0.6],
-    over: 0.4,
-    ..SHORT
-};
-/// A thin bowl of iron with a head in it.
-const CLANKS: Sort = Sort {
-    notes: [
-        [890., 0.16, 0.050],
-        [1730., 0.13, 0.042],
-        [3080., 0.07, 0.030],
-        [155., 0.12, 0.028],
-    ],
-    bright: [0.36, 0.0026],
-    dull: [0.40, 0.014],
-    ..SHORT
-};
-/// Water closes over a hole, and what has flown up falls back as a patter.
-const SPLASHES: Sort = Sort {
-    notes: [[240., 0.05, 0.05], [410., 0.03, 0.035], NONE, NONE],
-    bright: [0.30, 0.16],
-    dull: [0.52, 0.15],
-    grains: [150., 0.008, 0.62],
-    begins: 0.010,
-    over: 1.1,
-    soft: true,
-    apart: 0.5,
-};
-/// It swirls and gurgles, and hardly anything of it is bright.
-const SWIRLS: Sort = Sort {
-    notes: [[205., 0.030, 0.09], [330., 0.024, 0.06], NONE, NONE],
-    bright: [0.060, 0.17],
-    dull: [0.40, 0.19],
-    grains: [42., 0.022, 0.66],
-    begins: 0.06,
-    over: 1.1,
-    soft: true,
-    apart: 0.6,
-};
-const WADES: Sort = Sort {
-    notes: [[270., 0.012, 0.05], NONE, NONE, NONE],
-    bright: [0.085, 0.12],
-    dull: [0.30, 0.14],
-    grains: [80., 0.012, 0.66],
-    begins: 0.035,
-    over: 0.9,
-    soft: true,
-    apart: 0.5,
-};
-/// The bubble under a drop sings for a moment (M. Minnaert, 1933).
-const DRIPS: Sort = Sort {
-    notes: [[1310., 0.030, 0.016], [2050., 0.012, 0.009], NONE, NONE],
-    bright: [0.020, 0.0020],
-    over: 0.2,
-    apart: 0.7,
-    ..SHORT
-};
-/// Broad planks sound low, and the bar behind them rattles after it.
-const SHAKES: Sort = Sort {
-    notes: [
-        [74., 0.42, 0.095],
-        [131., 0.24, 0.060],
-        [207., 0.12, 0.040],
-        [418., 0.05, 0.022],
-    ],
-    bright: [0.07, 0.030],
-    dull: [0.62, 0.050],
-    grains: [46., 0.012, 0.55],
-    begins: 0.002,
-    over: 0.7,
-    ..SHORT
-};
-/// Where the bright noise begins and where the dull one ends, in Hz.
-const PARTS: [f32; 2] = [1100., 800.];
-/// Seconds between two cords.
-const BETWEEN: [f32; 2] = [0.005, 0.014];
-const SOFT: f32 = 3800.;
-/// The air takes more of what is bright from a sound that comes from afar.
+/// Blows that may be heard over each other.
+const HITS: usize = 8;
+/// How far apart the pitches and the loudness of two of a kind lie, as shares.
+const APART: f32 = 0.05;
+const SOFTER: f32 = 0.25;
+/// The air takes more of what lies above `BRIGHT` Hz from a sound that comes
+/// from afar.
+const BRIGHT: f32 = 1100.;
 const DULLS: f32 = 0.35;
 
+impl Blow {
+    /// Which recordings belong to it.
+    fn sort(self) -> Sort {
+        match self {
+            Blow::Cords(_) => Sort::Cords,
+            Blow::Axe => Sort::Axe,
+            Blow::Hatchet => Sort::Hatchet,
+            Blow::Iron { long: false } => Sort::Tap,
+            Blow::Iron { long: true } => Sort::Pound,
+            Blow::Anvil => Sort::Anvil,
+            Blow::Quench => Sort::Quench,
+            Blow::Coal => Sort::Coal,
+            Blow::Staff => Sort::Staff,
+            Blow::Hoof { hard: false } => Sort::Hoof,
+            Blow::Hoof { hard: true } => Sort::Clop,
+            Blow::Door => Sort::Door,
+            Blow::Fist => Sort::Fist,
+            Blow::Draw => Sort::Draw,
+            Blow::Blades => Sort::Blades,
+            Blow::Cut => Sort::Cut,
+            Blow::Mail => Sort::Mail,
+            Blow::Plate => Sort::Plate,
+            Blow::Splash => Sort::Splash,
+            Blow::Stroke => Sort::Stroke,
+            Blow::Wade => Sort::Legs,
+            Blow::Drip => Sort::Drip,
+        }
+    }
+
+    /// Three cords are the whole whip, and fewer are softer.
+    fn loud(self) -> f32 {
+        match self {
+            Blow::Cords(count) => (f32::from(count) / 3.).sqrt().min(1.2),
+            _ => 1.,
+        }
+    }
+}
+
+/// One take that is heard now.
 #[derive(Clone, Copy)]
 struct Hit {
-    sort: &'static Sort,
-    /// How loud all of it is on each side, and its bright noise beside that.
+    sort: Sort,
+    take: usize,
+    at: f32,
+    pace: f32,
+    /// How loud it is on each side, and what is bright in it beside that.
     gain: Vec2,
     clear: f32,
-    pitch: f32,
-    /// Seconds since it began. Below nothing it has yet to come.
-    age: f32,
-    grain: f32,
+    dull: f32,
 }
 
 /// The same from both sides, or more from one.
@@ -388,16 +166,14 @@ pub(super) struct Voice {
     goal: Swish,
     response: f32,
     band: [f32; 2],
-    hits: [Option<Hit>; 6],
-    low: [f32; 2],
-    edges: [f32; 2],
-    /// The same for water, whose noise is softened twice.
-    soft: [f32; 2],
-    smooth: f32,
+    recorded: &'static [Takes; BLOWS],
+    last: [usize; BLOWS],
+    hits: [Option<Hit>; HITS],
+    edge: f32,
 }
 
 impl Voice {
-    pub fn new(rate: u32) -> Self {
+    pub fn new(rate: u32, bank: &'static Bank) -> Self {
         Self {
             rate: rate as f32,
             noise: Noise(0x2545_f491),
@@ -405,11 +181,10 @@ impl Voice {
             goal: Swish::default(),
             response: smoothing(rate, 0.006),
             band: [0.; 2],
-            hits: [None; 6],
-            low: [0.; 2],
-            edges: PARTS.map(|hz| smoothing(rate, 1. / (TAU * hz))),
-            soft: [0.; 2],
-            smooth: smoothing(rate, 1. / (TAU * SOFT)),
+            recorded: &bank.blows,
+            last: [usize::MAX; BLOWS],
+            hits: [None; HITS],
+            edge: smoothing(rate, 1. / (TAU * BRIGHT)),
         }
     }
 
@@ -418,47 +193,22 @@ impl Voice {
         let Some(Strike { blow, near, side }) = strike else {
             return;
         };
-        let (sort, count) = match blow {
-            Blow::Cords(count) => (&SLAP, count),
-            Blow::Axe => (&KNOCK, 1),
-            Blow::Hatchet => (&CHOPS, 1),
-            Blow::Iron { long: false } => (&TAPS, 1),
-            Blow::Iron { long: true } => (&POUNDS, 1),
-            Blow::Anvil => (&RINGS, 1),
-            Blow::Quench => (&HISSES, 1),
-            Blow::Coal => (&RATTLES, 1),
-            Blow::Staff => (&THUDS, 1),
-            Blow::Hoof { hard: false } => (&TREADS, 1),
-            Blow::Hoof { hard: true } => (&CLOPS, 1),
-            Blow::Door => (&SHAKES, 1),
-            Blow::Fist => (&PUNCH, 1),
-            Blow::Draw => (&SLIDES, 1),
-            Blow::Blades => (&CLASHES, 1),
-            Blow::Cut => (&CUTS, 1),
-            Blow::Mail => (&JINGLES, 1),
-            Blow::Plate => (&CLANKS, 1),
-            Blow::Splash => (&SPLASHES, 1),
-            Blow::Stroke => (&SWIRLS, 1),
-            Blow::Wade => (&WADES, 1),
-            Blow::Drip => (&DRIPS, 1),
+        let Some(free) = self.hits.iter_mut().find(|hit| hit.is_none()) else {
+            return;
         };
-        let mut age = 0.;
-        for _ in 0..count {
-            let [first, second] = std::array::from_fn(|_| self.noise.next().abs());
-            let free = self.hits.iter_mut().find(|hit| hit.is_none());
-            let Some(free) = free else {
-                return;
-            };
-            *free = Some(Hit {
-                sort,
-                gain: sides(side) * near * (1. - 0.35 * first),
-                clear: near.powf(DULLS),
-                pitch: 1. + sort.apart * (second - 0.5),
-                age,
-                grain: 0.,
-            });
-            age -= BETWEEN[0] + (BETWEEN[1] - BETWEEN[0]) * second;
-        }
+        let sort = blow.sort();
+        let count = self.recorded[sort as usize].count();
+        let take = self.noise.other(&mut self.last[sort as usize], count);
+        let [softer, higher] = std::array::from_fn(|_| self.noise.next());
+        *free = Some(Hit {
+            sort,
+            take,
+            at: 0.,
+            pace: (1. + 0.5 * APART * higher) * RATE as f32 / self.rate,
+            gain: sides(side) * (near * blow.loud() * (1. - SOFTER * softer.abs()) * SCALE),
+            clear: near.min(1.).powf(DULLS),
+            dull: 0.,
+        });
     }
 
     /// The air that is torn past it, round the note that it sings.
@@ -495,44 +245,17 @@ impl Voice {
     }
 
     fn strikes(&mut self) -> Vec2 {
-        if self.hits.iter().all(Option::is_none) {
-            return Vec2::ZERO;
-        }
-        let noise = self.noise.next();
-        for (low, edge) in self.low.iter_mut().zip(self.edges) {
-            *low += (noise - *low) * edge;
-        }
-        let [bright, dull] = [noise - self.low[0], self.low[1]];
-        self.soft[0] += (bright - self.soft[0]) * self.smooth;
-        self.soft[1] += (self.soft[0] - self.soft[1]) * self.smooth;
         let mut all = Vec2::ZERO;
         for free in &mut self.hits {
             let Some(hit) = free else {
                 continue;
             };
-            hit.age += 1. / self.rate;
-            if hit.age <= 0. {
-                continue;
-            }
-            let sort = hit.sort;
-            let [often, long, share] = sort.grains;
-            if share > 0. {
-                hit.grain *= 1. - (1. / (self.rate * long)).min(1.);
-                let [falls, big] = std::array::from_fn(|_| self.noise.next().abs());
-                if falls * self.rate < often {
-                    hit.grain += (0.4 + 1.2 * big) / (often * long).max(1.);
-                }
-            }
-            let age = hit.age;
-            let fades = |[loud, long]: [f32; 2]| loud * (-age / long).exp();
-            let bright = if sort.soft { self.soft[1] } else { bright };
-            let noise = fades(sort.bright) * hit.clear * bright + fades(sort.dull) * dull;
-            let mut sum = noise * (1. - share + share * hit.grain);
-            for &[hz, loud, long] in &sort.notes {
-                sum += fades([loud, long]) * (TAU * hz * hit.pitch * age).sin();
-            }
-            all += hit.gain * (age / sort.begins).min(1.) * sum;
-            if age > sort.over {
+            let data = self.recorded[hit.sort as usize].take(hit.take);
+            let x = pcm(data, hit.at);
+            hit.dull += (x - hit.dull) * self.edge;
+            all += hit.gain * (hit.dull + (x - hit.dull) * hit.clear);
+            hit.at += hit.pace;
+            if hit.at >= (data.len() - 1) as f32 {
                 *free = None;
             }
         }
@@ -574,7 +297,7 @@ mod tests {
         };
         for rate in [44_100, 48_000, 96_000] {
             let sound = |swish: Swish| {
-                let mut voice = Voice::new(rate);
+                let mut voice = Voice::new(rate, Bank::shared().unwrap());
                 voice.update(swish, None);
                 listen(&mut voice, 0.1);
                 listen(&mut voice, 1.)
@@ -594,22 +317,37 @@ mod tests {
         Some(Strike { blow, near, side })
     }
 
+    /// How it is in one part after the other.
+    fn heard<const N: usize>(rate: u32, blow: Blow, parts: [f32; N]) -> [[f32; 3]; N] {
+        let mut voice = Voice::new(rate, Bank::shared().unwrap());
+        voice.update(Swish::default(), here(blow));
+        parts.map(|part| listen(&mut voice, part))
+    }
+
+    #[test]
+    fn every_blow_has_takes_that_begin_at_once_and_end_in_silence() {
+        for (i, sort) in Bank::shared().unwrap().blows.iter().enumerate() {
+            assert!(sort.count() >= 3, "{i}");
+            for take in (0..sort.count()).map(|take| sort.take(take)) {
+                let most = |part: &[i16]| part.iter().map(|x| x.unsigned_abs()).max().unwrap();
+                let begins = take.len().min(RATE as usize / 4);
+                assert!(most(&take[..begins]) > 400, "{i}");
+                assert!(most(&take[take.len() - 240..]) < 60, "{i}");
+            }
+        }
+    }
+
     #[test]
     fn a_blow_is_short_and_an_axe_lower_than_cords() {
         for rate in [44_100, 48_000, 96_000] {
-            let sound = |blow: Blow| {
-                let mut voice = Voice::new(rate);
-                voice.update(Swish::default(), here(blow));
-                let first = listen(&mut voice, 0.05);
-                listen(&mut voice, 0.6);
-                assert_eq!(listen(&mut voice, 0.1), [0.; 3]);
-                first
-            };
-            let [one, cords, axe] = [Blow::Cords(1), Blow::Cords(3), Blow::Axe].map(sound);
-            println!("{rate}: one {one:.3?}, three {cords:.3?}, axe {axe:.3?}");
+            let all = [Blow::Cords(1), Blow::Cords(3), Blow::Axe];
+            let all = all.map(|blow| heard(rate, blow, [0.05, 0.7, 0.1]));
+            println!("{rate}: {all:.3?}");
+            let [one, cords, axe] = all.map(|it| it[0]);
             assert!(cords[0] > 1.1 * one[0] && axe[2] < 0.7 * cords[2]);
+            assert!(all.iter().all(|it| it[2] == [0.; 3]));
             for it in [cords, axe] {
-                assert!((0.35..1.1).contains(&it[1]), "{it:?}");
+                assert!((0.2..1.1).contains(&it[1]), "{it:?}");
             }
         }
     }
@@ -617,98 +355,72 @@ mod tests {
     #[test]
     fn hot_iron_is_duller_than_the_anvil_and_a_quench_takes_its_time() {
         for rate in [44_100, 48_000, 96_000] {
-            let heard = |blow: Blow, parts: &[f32]| {
-                let mut voice = Voice::new(rate);
-                voice.update(Swish::default(), here(blow));
-                Vec::from_iter(parts.iter().map(|part| listen(&mut voice, *part)))
-            };
             let blows = [
                 Blow::Anvil,
                 Blow::Iron { long: false },
                 Blow::Iron { long: true },
             ];
-            let [bare, tap, long] = blows.map(|blow| heard(blow, &[0.05, 0.15, 0.8, 0.2]));
-            println!("{rate}: bare {bare:.3?}, hot {tap:.3?}, long {long:.3?}");
-            // The bare one goes on ringing, and what is left in the end is high.
-            assert!(bare[1][0] > 3. * tap[1][0] && bare[2][0] > 5. * tap[2][0]);
-            assert!(bare[2][2] > 1.5 * tap[2][2]);
-            assert!(long[0][0] > 1.3 * tap[0][0]);
-            for it in [&bare, &tap, &long] {
-                assert!(
-                    (0.25..1.2).contains(&it[0][1]) && it[3] == [0.; 3],
-                    "{it:?}"
-                );
+            let all = blows.map(|blow| heard(rate, blow, [0.05, 0.15, 1.2, 0.2]));
+            println!("{rate}: {all:.4?}");
+            let [bare, tap, long] = all;
+            // The bare one is brighter and goes on ringing.
+            assert!(bare[0][2] > 1.3 * tap[0][2] && bare[2][0] > 1.5 * tap[2][0]);
+            assert!(long[1][0] > 1.5 * tap[1][0]);
+            for it in all {
+                assert!((0.2..1.2).contains(&it[0][1]) && it[3] == [0.; 3]);
             }
-            let hiss = heard(Blow::Quench, &[0.3, 1., 1., 2., 0.2]);
-            let coal = heard(Blow::Coal, &[0.3, 0.4, 0.5, 0.2]);
+            let hiss = heard(rate, Blow::Quench, [0.3, 1., 1., 2.4, 0.2]);
+            let coal = heard(rate, Blow::Coal, [0.3, 0.4, 0.8, 0.2]);
             println!("{rate}: water {hiss:.3?}, coal {coal:.3?}");
-            assert!(hiss[..3].is_sorted_by(|a, b| a[0] > b[0]) && hiss[1][0] > 0.02);
-            assert!(hiss[4] == [0.; 3] && coal[3] == [0.; 3] && coal[0][0] > 0.02);
+            assert!(hiss[..3].is_sorted_by(|a, b| a[0] > b[0]) && hiss[1][0] > 0.01);
+            assert!(hiss[4] == [0.; 3] && coal[3] == [0.; 3] && coal[0][0] > 0.015);
         }
     }
 
     #[test]
     fn a_door_that_shakes_is_louder_and_longer_than_the_foot_of_a_staff() {
         for rate in [44_100, 48_000, 96_000] {
-            let heard = |blow: Blow| {
-                let mut voice = Voice::new(rate);
-                voice.update(Swish::default(), here(blow));
-                [0.05, 0.2, 0.5, 0.2].map(|part| listen(&mut voice, part))
-            };
-            let [staff, door, fist] = [Blow::Staff, Blow::Door, Blow::Fist].map(heard);
-            println!("{rate}: staff {staff:.3?}, door {door:.3?}, fist {fist:.3?}");
-            assert!(fist[0][0] > 2. * staff[0][0] && fist[1][0] < door[1][0]);
-            assert!(fist[0][1] < 1.1 && fist[3] == [0.; 3]);
+            let all = [Blow::Staff, Blow::Door, Blow::Fist];
+            let all = all.map(|blow| heard(rate, blow, [0.05, 0.2, 0.7, 0.2]));
+            println!("{rate}: {all:.3?}");
+            let [staff, door, fist] = all;
+            assert!(fist[0][0] > 1.3 * staff[0][0] && fist[1][0] < door[1][0]);
             assert!(door[0][0] > 3. * staff[0][0] && door[1][0] > 5. * staff[1][0]);
-            assert!(staff[0][1] > 0.02 && door[0][1] < 1.2);
-            assert!(staff[3] == [0.; 3] && door[3] == [0.; 3]);
+            assert!(staff[0][1] > 0.02 && all.iter().all(|it| it[3] == [0.; 3]));
         }
     }
 
     #[test]
-    fn a_splash_is_louder_and_brighter_than_a_stroke_and_a_drop_is_over_at_once() {
+    fn a_splash_is_louder_than_a_stroke_and_a_drop_is_over_at_once() {
         for rate in [44_100, 48_000, 96_000] {
-            let heard = |blow: Blow| {
-                let mut voice = Voice::new(rate);
-                voice.update(Swish::default(), here(blow));
-                [0.05, 0.2, 1.1, 0.2].map(|part| listen(&mut voice, part))
-            };
-            let all = [Blow::Splash, Blow::Stroke, Blow::Wade, Blow::Drip].map(heard);
+            let all = [Blow::Splash, Blow::Stroke, Blow::Wade, Blow::Drip];
+            let all = all.map(|blow| heard(rate, blow, [0.35, 1.6, 0.2]));
             println!("{rate}: {all:.3?}");
-            let [splash, stroke, wade, drip] = all;
-            assert!(splash[0][0] > 2. * stroke[0][0] && splash[1][2] > stroke[1][2]);
-            assert!(splash[1][0] > wade[1][0] && stroke[1][0] > 0.01);
-            assert!(drip[0][0] > 0.001 && drip[0][0] < 0.3 * splash[0][0]);
-            assert!(drip[2] == [0.; 3] && all.iter().all(|it| it[3] == [0.; 3]));
-            assert!(all.iter().all(|it| it[0][1] < 1.1));
+            let [splash, stroke, wade, drip] = all.map(|it| it[0][0]);
+            assert!(splash > 1.3 * stroke && splash > 1.3 * wade);
+            assert!(drip > 0.001 && drip < 0.3 * stroke);
+            assert!(all[3][1] == [0.; 3] && all.iter().all(|it| it[2] == [0.; 3]));
         }
     }
 
     #[test]
-    fn swords_ring_and_what_they_cut_does_not() {
+    fn a_sword_leaves_its_scabbard_softly_and_no_blow_lasts() {
         for rate in [44_100, 48_000, 96_000] {
-            let heard = |blow: Blow| {
-                let mut voice = Voice::new(rate);
-                voice.update(Swish::default(), here(blow));
-                [0.05, 0.15, 0.7, 0.2].map(|part| listen(&mut voice, part))
-            };
-            let all = [Blow::Blades, Blow::Plate, Blow::Mail, Blow::Cut, Blow::Draw].map(heard);
+            let all = [Blow::Blades, Blow::Plate, Blow::Mail, Blow::Cut, Blow::Draw];
+            let all = all.map(|blow| heard(rate, blow, [0.05, 0.15, 0.9, 0.2]));
             println!("{rate}: {all:.3?}");
-            let [blades, plate, mail, cut, draw] = all;
-            assert!(blades[1][0] > 2. * plate[1][0] && plate[1][0] > 2. * cut[1][0]);
-            assert!(blades[2][0] > 10. * cut[2][0] && mail[0][2] > 1.5 * cut[0][2]);
+            let [blades, _, mail, cut, draw] = all;
+            assert!(blades[0][0] > cut[0][0] && mail[0][0] > 1.5 * cut[0][0]);
             // It slides on for a while, and is softer than any blow.
-            assert!(draw[1][0] > draw[2][0] && draw[1][1] < 0.6 * blades[0][1]);
-            for it in all {
-                assert!(it[0][1] < 1.2 && it[3][1] < 0.001, "{it:?}");
-            }
+            assert!(draw[1][0] > draw[0][0] && draw[1][1] < 0.6 * blades[0][1]);
+            assert!(all.iter().all(|it| it[3] == [0.; 3]));
         }
     }
 
     #[test]
     fn what_is_far_away_is_quiet_and_comes_from_there() {
         let heard = |near: f32, side: f32| {
-            let mut voice = Voice::new(48_000);
+            let mut voice = Voice::new(48_000, Bank::shared().unwrap());
             let blow = Blow::Iron { long: true };
             voice.update(Swish::default(), Some(Strike { blow, near, side }));
             let all = (0..9600).map(|_| voice.sample()).map(|it| it * it);

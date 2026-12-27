@@ -16,6 +16,14 @@ The [mixer](../../../src/sound/mix.rs) places pond and canopy sounds relative to
 
 The device receives bounded updates through a small queue. It resamples from the decoded bank at the system output rate and mixes in stereo, with a mono fold-down when necessary. The callback uses preallocated storage. If the default device cannot be opened, rendering continues silently. Use `--mute` to skip the live stream and the listener work.
 
+## Blows and flames
+
+Everything that comes down has [three to six takes](../../../src/sound/blow.rs), from the cords of a whip to a drop from wet clothes. Each time it is another one than before, and a little higher or lower. What comes from afar loses its bright part first. The recordings carry their own loudness, so that a staff on the ground stays far below a sword on a sword. Up to eight can be heard over each other.
+
+[A torch](../../../src/sound/flame.rs) has a recording for the flame that is held still, one for the roar when it is swung or carried at a run, and one for drops that hiss on it. They go over into each other with its speed through the air.
+
+The air past a blade, a whip or an axe is the one sound that is still computed. Its note follows the speed of the mouse from sample to sample. A recording that was sped up and slowed down lost against it twice.
+
 ## A place with sounds of its own
 
 A scene can bring recordings that belong to it alone. `NAME.sounds.json` lies beside `NAME.json` and names 48 kHz mono Ogg Vorbis files in the folder `sounds` next to it. Without that file a place sounds as before. [place.rs](../../../src/sound/place.rs) reads four kinds:

@@ -122,8 +122,8 @@ fn rain_contacts_and_openings_come_from_the_world() {
 
 #[test]
 fn bags_have_eight_real_attacks_and_rain_has_no_silent_seam() {
-    let bank = bank::Bank::load().unwrap();
-    for pack in bank.steps {
+    let bank = bank::Bank::shared().unwrap();
+    for pack in &bank.steps {
         for clip in pack.chunks_exact(bank::SLOT) {
             assert!(clip[..9600].iter().any(|x| x.unsigned_abs() > 1500));
             assert!(
@@ -133,7 +133,7 @@ fn bags_have_eight_real_attacks_and_rain_has_no_silent_seam() {
             );
         }
     }
-    for bed in bank.beds {
+    for bed in &bank.beds {
         assert!(bed.iter().all(|x| x.unsigned_abs() < 32767));
         for end in [&bed[..2400], &bed[bed.len() - 2400..]] {
             assert!(end.iter().any(|x| x.unsigned_abs() > 150));

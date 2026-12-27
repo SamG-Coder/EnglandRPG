@@ -6,7 +6,7 @@ use anyhow::{Result, ensure};
 use glam::Vec2;
 use std::sync::Arc;
 
-const SCALE: f32 = 1. / 32768.;
+pub(super) const SCALE: f32 = 1. / 32768.;
 // Two overlapping steps at a run, including all mixed terrain layers.
 const VOICES: usize = 24;
 
@@ -80,35 +80,48 @@ pub(super) fn pcm(data: &[i16], t: f32) -> f32 {
     a + (t - i as f32) * (data[i + 1] as f32 - a)
 }
 
-// Separate positions in a take for the central and diffuse sound. No
-// inverted channels, so the same mix also folds down cleanly to mono.
-pub(super) struct Bed {
-    head: [f64; 3],
-    stride: [f64; 3],
+/// A place in something that goes on for ever.
+pub(super) struct Head {
+    at: f64,
+    stride: f64,
 }
 
-impl Bed {
-    pub fn new(len: usize, rate: u32) -> Self {
+impl Head {
+    /// It begins after such a share of it, and runs so much faster or slower.
+    pub fn new(len: usize, rate: u32, share: f64, pace: f64) -> Self {
         Self {
-            head: [0., 0.31, 0.78].map(|x| x * len as f64),
-            stride: [1., 0.983, 1.013].map(|x| x * RATE as f64 / rate as f64),
+            at: share * len as f64,
+            stride: pace * RATE as f64 / rate as f64,
         }
     }
 
     #[inline]
+    pub fn read(&mut self, data: &[i16]) -> f32 {
+        let t = self.at;
+        self.at += self.stride;
+        if self.at >= data.len() as f64 {
+            self.at -= data.len() as f64;
+        }
+        let j = t as usize;
+        let a = data[j] as f32;
+        let b = data[if j + 1 == data.len() { 0 } else { j + 1 }] as f32;
+        a + (t - j as f64) as f32 * (b - a)
+    }
+}
+
+// Separate positions in a take for the central and diffuse sound. No
+// inverted channels, so the same mix also folds down cleanly to mono.
+pub(super) struct Bed([Head; 3]);
+
+impl Bed {
+    pub fn new(len: usize, rate: u32) -> Self {
+        let heads = [(0., 1.), (0.31, 0.983), (0.78, 1.013)];
+        Self(heads.map(|(share, pace)| Head::new(len, rate, share, pace)))
+    }
+
+    #[inline]
     pub fn sample(&mut self, data: &[i16]) -> Vec2 {
-        let samples: [f32; 3] = std::array::from_fn(|i| {
-            let t = self.head[i];
-            self.head[i] += self.stride[i];
-            if self.head[i] >= data.len() as f64 {
-                self.head[i] -= data.len() as f64;
-            }
-            let j = t as usize;
-            let a = data[j] as f32;
-            let b = data[if j + 1 == data.len() { 0 } else { j + 1 }] as f32;
-            a + (t - j as f64) as f32 * (b - a)
-        });
-        let [middle, left, right] = samples;
+        let [middle, left, right] = self.0.each_mut().map(|head| head.read(data));
         (Vec2::splat(middle * 0.70) + Vec2::new(left, right) * 0.71) * SCALE
     }
 }
@@ -173,7 +186,7 @@ impl Picker {
 }
 
 pub(super) struct Mixer {
-    bank: Bank,
+    bank: &'static Bank,
     bed: [Bed; BEDS],
     voices: [Voice; VOICES],
     count: usize,
@@ -198,7 +211,7 @@ impl Mixer {
             (16_000..=384_000).contains(&rate),
             "unsupported audio device rate {rate}"
         );
-        let bank = Bank::load()?;
+        let bank = Bank::shared()?;
         Ok(Self {
             bed: std::array::from_fn(|i| Bed::new(bank.beds[i].len(), rate)),
             bank,
@@ -206,8 +219,8 @@ impl Mixer {
             count: 0,
             picker: Picker::new(),
             reflections: Room::new(rate),
-            flame: flame::Voice::new(rate),
-            blow: blow::Voice::new(rate),
+            flame: flame::Voice::new(rate, bank),
+            blow: blow::Voice::new(rate, bank),
             place: place.map(|place| place::Voice::new(rate, place)),
             current: Scene::default(),
             target: Scene::default(),
@@ -403,13 +416,13 @@ mod tests {
         let pcm = [100, -100, 20, 40];
         for rate in [16_000, 44_100, 48_000, 96_000] {
             let mut bed = Bed::new(4, rate);
-            bed.head = [3.5; 3];
+            bed.0.iter_mut().for_each(|head| head.at = 3.5);
             let sample = bed.sample(&pcm);
             assert!((sample.x - 70. * 1.41 * SCALE).abs() < 1e-6);
             assert_eq!(sample.x, sample.y);
             for _ in 0..10000 {
                 assert!(bed.sample(&pcm).is_finite());
-                assert!(bed.head.iter().all(|v| (0.0..4.0).contains(v)));
+                assert!(bed.0.iter().all(|head| (0.0..4.0).contains(&head.at)));
             }
         }
     }

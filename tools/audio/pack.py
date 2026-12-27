@@ -1,5 +1,6 @@
-"""Prepare the selected mono 48 kHz recordings. Requires NumPy, SciPy,
-soundfile and FFmpeg with libvorbis. There is no Python dependency at runtime.
+"""Prepare the selected mono 48 kHz recordings: footsteps in equal slots, blows
+in slots of their own length and steady sounds as loops. Requires NumPy, SciPy
+and FFmpeg with libvorbis. There is no Python dependency at runtime.
 """
 
 import argparse
@@ -8,7 +9,6 @@ from pathlib import Path
 import subprocess
 
 import numpy as np
-import soundfile as sf
 from scipy.signal import butter, sosfiltfilt
 
 RATE = 48000
@@ -17,8 +17,30 @@ SLOT = RATE // 2
 COUNT = 8
 
 
+def decode(path, channels):
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-ac', str(channels), '-ar', str(RATE),
+                          '-f', 'f32le', '-'], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, '<f4').reshape(-1, channels).astype(float)
+    if not len(x) or not np.isfinite(x).all():
+        raise ValueError(f'Expected a finite recording in {path}')
+    return x.T
+
+
+def read(path):
+    """One channel. Where the two of a take differ much, their sum would be hollow."""
+    left, right = decode(path, 2)
+    alike = np.corrcoef(left, right)[0, 1] if left.std() and right.std() else 1.
+    return (left + right) / 2 if alike > .6 else left
+
+
 def level(x):
     return np.sqrt(np.mean(x * x))
+
+
+def loudest(x, ms=125):
+    """The level of the loudest eighth of a second, as an ear takes a blow."""
+    n = min(ms * MS, len(x))
+    return np.sqrt(np.convolve(x * x, np.full(n, 1 / n), 'valid').max())
 
 
 def prepare(x, band):
@@ -26,23 +48,27 @@ def prepare(x, band):
     return sosfiltfilt(butter(3, band, 'bandpass', fs=RATE, output='sos'), x)
 
 
-def match(x, target):
+def knee(y, start, top):
     # Only the highest peaks reach the soft knee. Leave headroom for the
     # transform codec and keep the body of the recording linear.
-    y = x * (target / max(1.e-9, level(x)))
     a = np.abs(y)
-    return np.where(a < .39, y, np.sign(y) * (.39 + .41 * np.tanh((a - .39) / .41)))
+    return np.where(a < start, y, np.sign(y) * (start + (top - start) * np.tanh((a - start) / (top - start))))
+
+
+def match(x, target):
+    return knee(x * (target / max(1.e-9, level(x))), .39, .80)
 
 
 def contact(x, peak_ms):
     # Find the beginning of the marked contact, retaining the light initial
     # scuff even when the sole's main impact lands several frames later.
-    segment = x[(peak_ms - 125) * MS:(peak_ms + 30) * MS]
+    first = max(0, peak_ms - 125)
+    segment = x[first * MS:(peak_ms + 30) * MS]
     power = np.mean(segment.reshape(-1, MS) ** 2, axis=1)
     onset, = np.where(np.convolve(power, np.full(7, 1 / 7), 'same') > power.max() * .012)
     if len(onset) == 0:
         raise ValueError(f'No contact at {peak_ms} ms')
-    start = peak_ms - 125 + int(onset[0]) - 16
+    start = max(0, first + int(onset[0]) - 16)
     y = x[start * MS:start * MS + SLOT].copy()
     if len(y) != SLOT:
         raise ValueError(f'Short contact at {peak_ms} ms')
@@ -53,48 +79,79 @@ def contact(x, peak_ms):
     return match(y, .029)
 
 
-def loop(x, bounds):
-    start, end = bounds
+def blows(x, take):
+    """Slots that begin right before each blow. They keep how they differ."""
+    slot, lead = take['slot_ms'] * MS, 3 * MS
+    out = []
+    for begins in take['begins_ms']:
+        start = max(0, begins * MS - lead)
+        y = np.zeros(slot)
+        heard = x[start:start + slot]
+        y[:len(heard)] = heard
+        y[:lead] *= np.linspace(0, 1, lead)
+        tail = int(slot * .35)
+        y[-tail:] *= np.cos(np.linspace(0, np.pi / 2, tail)) ** 2
+        out.append(y)
+    middle = np.median([loudest(y) for y in out])
+    # No take is more than 3 dB away from the middle one.
+    out = [y * np.clip(loudest(y) / middle, .71, 1.41) / loudest(y) for y in out]
+    return knee(np.concatenate(out) * take['loudness'], .62, .92)
+
+
+def even(y, seconds):
+    """Take out how it slowly swells and fades, and keep how it flutters. The
+    end leads into the beginning."""
+    hz = np.fft.rfftfreq(len(y), 1 / RATE)
+    slow = np.exp(-2 * (np.pi * hz * seconds) ** 2)
+    power = np.fft.irfft(np.fft.rfft(y * y) * slow, len(y))
+    return y * np.sqrt(np.mean(y * y) / np.maximum(power, 1.e-3 * power.max()))
+
+
+def loop(x, take):
+    start, end = take['range_ms']
     y = x[start * MS:end * MS].copy()
     # Join the ends with equal power. The last sample leads into the
     # sample after the original head, with no repeated frame.
     n = 1840 * MS
     phase = np.linspace(0, np.pi / 2, n)
     y[-n:] = y[-n:] * np.cos(phase) + y[:n] * np.sin(phase)
-    return match(y[n:], .034)
+    y = y[n:]
+    return match(even(y, take['even_s']) if 'even_s' in take else y, .034)
 
 
-def build(folder, output):
-    sources = json.loads(Path(__file__).with_name('takes.json').read_text())['sources']
+def cut(x, take):
+    x = prepare(x, take['band_hz'])
+    if 'contacts_ms' in take:
+        if len(take['contacts_ms']) != COUNT:
+            raise ValueError(f'Expected {COUNT} contacts')
+        return np.concatenate([contact(x, t) for t in take['contacts_ms']])
+    return blows(x, take) if 'begins_ms' in take else loop(x, take)
+
+
+def write(data, dest):
+    subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y',
+                    '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-',
+                    '-map_metadata', '-1', '-c:a', 'libvorbis', '-q:a', '8',
+                    '-fflags', '+bitexact', '-flags:a', '+bitexact', str(dest)],
+                   input=data.astype('<f4').tobytes(), check=True)
+    decoded, = decode(dest, 1)
+    if abs(len(decoded) - len(data)) > 1024 or np.max(np.abs(decoded)) >= .999:
+        raise ValueError(f'Check length or clipping in {dest}')
+    print(f'{dest.stem:13} {len(decoded) / RATE:6.2f} s, peak {np.max(np.abs(decoded)):.3f}')
+
+
+def build(folder, output, only):
+    makers = json.loads(Path(__file__).with_name('takes.json').read_text(encoding='utf-8'))
+    sources = {name: take for maker in makers.values() for name, take in maker['sources'].items()}
     output.mkdir(parents=True, exist_ok=True)
-    for name, take in sources.items():
-        wave, rate = sf.read(folder / (name + '.wav'))
-        if rate != RATE or wave.ndim != 1 or not np.isfinite(wave).all():
-            raise ValueError(f'Expected a finite mono {RATE} Hz recording for {name}')
-        wave = prepare(wave, take['band_hz'])
-        if 'contacts_ms' in take:
-            if len(take['contacts_ms']) != COUNT:
-                raise ValueError(f'Expected {COUNT} contacts for {name}')
-            data = np.concatenate([contact(wave, t) for t in take['contacts_ms']])
-        else:
-            data = loop(wave, take['range_ms'])
-        if level(data) < .018:
-            raise ValueError(f'Quiet recording for {name}')
-        dest = output / (name + '.ogg')
-        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y',
-                        '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-',
-                        '-map_metadata', '-1', '-c:a', 'libvorbis', '-q:a', '8',
-                        '-fflags', '+bitexact', '-flags:a', '+bitexact', str(dest)],
-                       input=data.astype('<f4').tobytes(), check=True)
-        decoded, rate = sf.read(dest)
-        if len(decoded) != len(data) or rate != RATE or np.max(np.abs(decoded)) >= .999:
-            raise ValueError(f'Check length or clipping in {dest}')
-        print(f'{name:10} {len(decoded) / RATE:6.2f} s, peak {np.max(np.abs(decoded)):.3f}')
+    for name in only or sources:
+        write(cut(read(folder / (name + '.wav')), sources[name]), output / (name + '.ogg'))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('input', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--only', nargs='+')
     args = parser.parse_args()
-    build(args.input, args.output)
+    build(args.input, args.output, args.only)

@@ -1,9 +1,11 @@
-//! A flame that is carried about: a low flutter that swells when it goes
-//! through the air, a crackle now and then, and drops that hiss on it. All of
-//! it is made here, sample by sample.
-use super::{Noise, mix::smoothing};
+//! A flame that is carried about: a low flutter with a crackle now and then, the
+//! roar of it when it goes through the air, and drops that hiss on it. There is
+//! a recording of each, and they go over into each other.
+use super::{
+    bank::Bank,
+    mix::{Head, SCALE, smoothing},
+};
 use glam::Vec2;
-use std::f32::consts::TAU;
 
 /// How it is with the flames near his ears. Copied into every update.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -18,65 +20,49 @@ pub struct Flame {
     pub side: f32,
 }
 
-/// A torch puffs so often in a second when it stands still, about one and a
-/// half times the inverse root of the width of its head in metres.
-const PUFFS: f32 = 6.4;
-/// Loudness of each part.
-const FLUTTER: f32 = 0.34;
-const HISS: f32 = 0.075;
-const CRACK: f32 = 0.10;
-/// Crackles in a second.
-const CRACKS: f32 = 2.6;
+/// How loud a torch is that is held still, how much louder with every metre a
+/// second, and how loud the drops are.
+const STILL: f32 = 0.135;
+const FASTER: f32 = 0.33;
+const HISS: f32 = 0.375;
+/// So fast through the air it only roars.
+const ROARS: f32 = 2.2;
 
-/// A random line that bends from one value to the next at its own pace.
-#[derive(Default)]
-pub(super) struct Wander {
-    ends: [f32; 2],
-    at: f32,
+/// One of its recordings, and where he is in it.
+struct Ring {
+    data: &'static [i16],
+    head: Head,
 }
 
-impl Wander {
-    pub fn next(&mut self, step: f32, noise: f32) -> f32 {
-        self.at += step;
-        if self.at >= 1. {
-            self.at -= 1.;
-            self.ends = [self.ends[1], noise.abs()];
-        }
-        let t = self.at * self.at * (3. - 2. * self.at);
-        self.ends[0] + (self.ends[1] - self.ends[0]) * t
+impl Ring {
+    #[inline]
+    fn sample(&mut self) -> f32 {
+        self.head.read(self.data) * SCALE
     }
 }
 
 pub(super) struct Voice {
-    rate: f32,
-    noise: Noise,
+    still: Ring,
+    roar: Ring,
+    drops: Ring,
     now: Flame,
     goal: Flame,
     response: f32,
-    puffs: Wander,
-    drops: Wander,
-    low: [f32; 3],
-    high: f32,
-    sharp: f32,
-    crack: f32,
-    fades: f32,
 }
 
 impl Voice {
-    pub fn new(rate: u32) -> Self {
+    pub fn new(rate: u32, bank: &'static Bank) -> Self {
+        let [still, roar, drops] = bank.flames.each_ref().map(|data| Ring {
+            data,
+            head: Head::new(data.len(), rate, 0., 1.),
+        });
         Self {
-            rate: rate as f32,
-            noise: Noise(0x9e37_79b9),
+            still,
+            roar,
+            drops,
             now: Flame::default(),
             goal: Flame::default(),
             response: smoothing(rate, 0.05),
-            puffs: Wander::default(),
-            drops: Wander::default(),
-            low: [0.; 3],
-            high: 0.,
-            sharp: smoothing(rate, 1. / (TAU * 2600.)),
-            crack: 0.,
-            fades: 1. - smoothing(rate, 0.0016),
         }
     }
 
@@ -105,30 +91,10 @@ impl Voice {
             side,
         } = self.now;
         let air = air.clamp(0., 8.);
-        let [a, b, c] = std::array::from_fn(|_| self.noise.next());
-
-        // Air that is torn along by the flame. The faster it passes, the
-        // brighter and the more restless it sounds.
-        let puff = self.puffs.next((PUFFS + 1.7 * air) / self.rate, b);
-        let bend = (TAU * (150. + 95. * air) / self.rate).min(0.5);
-        self.low[0] += (a - self.low[0]) * bend;
-        self.low[1] += (self.low[0] - self.low[1]) * bend;
-        self.low[2] += (self.low[1] - self.low[2]) * (TAU * 55. / self.rate);
-        let rush = (self.low[1] - self.low[2]) / bend.sqrt();
-        let flutter = FLUTTER * rush * (0.16 + puff * puff) * (0.20 + 0.23 * air);
-
-        if self.noise.next().abs() < CRACKS * burns / self.rate {
-            self.crack = 0.25 + 0.75 * c * c;
-        }
-        self.crack *= self.fades;
-        let crack = CRACK * self.crack * a;
-
-        // Each drop is a short breath of steam.
-        self.high += (b - self.high) * self.sharp;
-        let drops = self.drops.next(38. / self.rate, c);
-        let steam = HISS * (b - self.high) * (0.25 + drops * drops) * hiss;
-
-        let all = burns * (flutter + crack) + steam;
+        let fast = (air / ROARS).min(1.);
+        let fast = fast * fast * (3. - 2. * fast);
+        let fire = self.still.sample() * (1. - fast).sqrt() + self.roar.sample() * fast.sqrt();
+        let all = burns * (STILL + FASTER * air) * fire + HISS * hiss * self.drops.sample();
         let side = side.clamp(-1., 1.);
         all * Vec2::new((1. - 0.6 * side).sqrt(), (1. + 0.6 * side).sqrt())
     }
@@ -137,10 +103,11 @@ impl Voice {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::f32::consts::TAU;
 
     /// How loud one second of it is, all of it and what is above 3 kHz.
     fn loud(flame: Flame, rate: u32) -> [f32; 2] {
-        let mut voice = Voice::new(rate);
+        let mut voice = Voice::new(rate, Bank::shared().unwrap());
         voice.update(flame);
         let sharp = smoothing(rate, 1. / (TAU * 3000.));
         let (mut all, mut high, mut low) = (0., 0., 0.);

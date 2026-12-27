@@ -288,4 +288,15 @@ impl Noise {
         self.0 ^= self.0 << 5;
         self.0 as f32 * (2. / u32::MAX as f32) - 1.
     }
+
+    /// Any of so many, but not the last one again.
+    fn other(&mut self, last: &mut usize, of: usize) -> usize {
+        let mut by = |n: usize| ((self.next().abs() * n as f32) as usize).min(n - 1);
+        *last = if *last >= of || of < 2 {
+            by(of)
+        } else {
+            (*last + 1 + by(of - 1)) % of
+        };
+        *last
+    }
 }

@@ -59,7 +59,7 @@ def generate(model, output, recipe, names):
 
 
 if __name__ == "__main__":
-    config = json.loads(Path(__file__).with_name("takes.json").read_text(encoding="utf-8"))
+    config = json.loads(Path(__file__).with_name("takes.json").read_text(encoding="utf-8"))["moss"]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", type=Path)
     parser.add_argument("output", type=Path)
