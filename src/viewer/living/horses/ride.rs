@@ -318,6 +318,7 @@ impl Ride {
             _ => PACES[2],
         };
         let pace = pace.min(slows(off)).min(most);
+        let pace = pace.min(reins.limit.unwrap_or(f32::MAX));
         // She falls back into a slower gait as she comes to a stand.
         let least = self.asked.min(speed) - (EASES + SOONER * speed.max(0.)) * dt;
         self.asked = pace.max(least);

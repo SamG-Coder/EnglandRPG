@@ -69,6 +69,9 @@ pub struct Part {
     pub placement: Mat4,
     /// Room for an opened body (scene/spare.rs). Empty until it is needed.
     pub spare: bool,
+    /// Its surface comes from a file when somebody is near (scene/crowd.rs).
+    /// The scene has none of its corners and faces.
+    pub lent: bool,
     /// The clothes with which it shows. Everything else always does.
     pub(crate) wear: crate::people::Wear,
 }
@@ -86,6 +89,7 @@ impl Part {
             motion: None,
             placement: Mat4::IDENTITY,
             spare: false,
+            lent: false,
             wear: Default::default(),
         }
     }

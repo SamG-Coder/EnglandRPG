@@ -22,6 +22,13 @@ fn whatever_shows_has_a_structure_and_nothing_else() -> Result<()> {
         ..Default::default()
     };
     let mut world = World::upload(&g, &mut q, &scene, options)?;
+    // Whoever is away at first has none before he comes, and all of it then.
+    let options = UploadOptions {
+        threads: g.swept,
+        absent: vec![0],
+        ..Default::default()
+    };
+    let mut late = World::upload(&g, &mut q, &scene, options)?;
     let rig = scene.into_rig();
     let worn: Vec<_> = (0..32).filter(|bit| all >> bit & 1 != 0).collect();
     let mut steps: Vec<_> = worn.iter().map(|bit| (all & !(1 << bit), 0, 9)).collect();
@@ -83,7 +90,25 @@ fn whatever_shows_has_a_structure_and_nothing_else() -> Result<()> {
             assert!(world.moving.builds.is_none());
         }
     }
-    drop((world, q, g));
+    for (dress, updates) in [(GONE, 3), (all, 4 * BARE)] {
+        let here = dress != GONE;
+        for _ in 0..updates {
+            time += 0.02;
+            let mut pose = rig.pose_at(Time::default(), 0., time)?;
+            pose.dress[0] = dress;
+            q.begin()?;
+            late.update(&q, &pose, 0., false)?;
+            q.stamp();
+            q.finish(None)?;
+        }
+        for i in (0..late.bottom.len()).filter(|&i| late.kinds[i].deforms()) {
+            assert_eq!(late.bottom[i].is_some(), late.wear[i].shows(dress));
+        }
+        let mine = stands(&late);
+        assert!(mine.iter().all(|it| (it.0 != 0) == here));
+        assert!(!here || mine.iter().zip(&before).all(|(a, b)| a.1 == b.1));
+    }
+    drop((world, late, q, g));
     assert_eq!(gpu::validation_errors(), 0);
     Ok(())
 }

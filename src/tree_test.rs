@@ -71,6 +71,7 @@ fn plane(texel: [u8; 4], leaf: bool, backlit: bool) -> Result<Scene> {
         rooms: vec![],
         landscape: None,
         hair: None,
+        crowd: None,
         camera,
         aim: P,
         track: Track::inspection(camera, P, light),

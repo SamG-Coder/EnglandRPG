@@ -2,12 +2,16 @@
 //! headers. Individual levels can lie beyond exact f32 integer range.
 //! Keep all of their offsets in u32 words on both sides of the interface.
 use super::{
-    Kind, Scene, fold, map_address, map_entries, next_map,
+    Kind, Scene, fold, map_address, map_entries, next_map, next_record,
     surface_mips::{self, Chain},
 };
-use crate::{bulk, nvidia::layers::Layer};
-use anyhow::{Result, ensure};
-use std::{collections::BTreeSet, mem::size_of_val};
+use crate::{
+    bulk,
+    crowd::{GRAIN, Sheet},
+    nvidia::layers::Layer,
+};
+use anyhow::{Context, Result, ensure};
+use std::{collections::BTreeSet, mem::size_of_val, ops::Range};
 
 const SLOTS: usize = 1024;
 const STRIDE: usize = 16;
@@ -22,6 +26,12 @@ fn slot(base: usize) -> usize {
     ((base as u32 >> 4).wrapping_mul(0x9e37_79b9) >> 22) as usize
 }
 
+/// The slot in which the shader finds this map, if it has room for it.
+fn free(table: &[u32], base: usize) -> Option<usize> {
+    let slots = (0..8).map(|k| (slot(base) + k) % SLOTS);
+    slots.into_iter().find(|id| table[id * STRIDE] == 0)
+}
+
 fn all(texels: &[u32], test: impl Fn(u32) -> bool + Sync) -> bool {
     let pass = |_, piece: &[u32]| {
         ensure!(piece.iter().all(|&p| test(p)), "another kind of surface");
@@ -30,13 +40,21 @@ fn all(texels: &[u32], test: impl Fn(u32) -> bool + Sync) -> bool {
     bulk::check(texels, pass).is_ok()
 }
 
-pub(crate) fn append(
-    s: &Scene,
-    tables: &mut Vec<u32>,
-    omitted: usize,
-) -> Result<(f32, usize, usize)> {
+/// The smaller maps that `append` has made.
+#[derive(Default)]
+pub(crate) struct Smaller {
+    /// Where the list of them lies, or 0 without one.
+    pub address: f32,
+    /// How many maps have some, and the bytes of all with the list.
+    pub count: usize,
+    pub bytes: usize,
+    /// Where those of each map lie.
+    pub chains: Vec<Range<usize>>,
+}
+
+pub(crate) fn append(s: &Scene, tables: &mut Vec<u32>, omitted: usize) -> Result<Smaller> {
     if s.maps == [0] {
-        return Ok((0., 0, 0));
+        return Ok(Smaller::default());
     }
     let data = &s.maps;
     ensure!(
@@ -68,7 +86,7 @@ pub(crate) fn append(
     // Each garment refers to one swatch. Its stitches may have none. Waves on
     // broad water that are too far away to be seen still spread the light.
     let mut woven = BTreeSet::new();
-    for p in &s.parts {
+    for p in s.parts.iter().filter(|p| !p.lent) {
         if matches!(
             p.layer,
             Some(Layer::Linen | Layer::Wool | Layer::Leather | Layer::Water)
@@ -112,7 +130,8 @@ pub(crate) fn append(
             continue;
         };
         ensure!(base >= omitted, "filtered source omitted from map buffer");
-        let next = total.next_multiple_of(16) + surface_mips::words(w, h, chain)?;
+        let words = surface_mips::words(w, h, chain)?;
+        let next = omitted + next_record(total - omitted, words) + words;
         if next - omitted > limit {
             // Omit optional levels if a valid source pack leaves no space
             // in the addressable tail. Its original maps remain available.
@@ -122,7 +141,7 @@ pub(crate) fn append(
         maps.push((base, w, h, chain));
     }
     if maps.is_empty() {
-        return Ok((0., 0, 0));
+        return Ok(Smaller::default());
     }
 
     tables.try_reserve_exact(total - start)?;
@@ -133,16 +152,11 @@ pub(crate) fn append(
         .map(|&(base, _, _, chain)| (base - omitted, chain))
         .collect();
     let places = surface_mips::append(resident, &wanted, tables)?;
+    let mut chains = Vec::with_capacity(maps.len());
     for (&(base, w, h, chain), place) in maps.iter().zip(places) {
         // Match surfaceRecord in ground.glsl. A zero key is an empty slot.
         // [address + 1, last level, 1/2 (absent on leaves), 1/4, ...].
-        let mut id = slot(base);
-        let mut probes = 0;
-        while tables[prefix + id * STRIDE] != 0 {
-            probes += 1;
-            ensure!(probes < 8, "excessive collisions in mip table");
-            id = (id + 1) % SLOTS;
-        }
+        let id = free(&tables[prefix..], base).context("excessive collisions in mip table")?;
         let head = prefix + id * STRIDE;
         tables[head] = base as u32 + 1;
         let last = chain.last(w, h);
@@ -155,12 +169,80 @@ pub(crate) fn append(
             at += 2 + chain.planes() * (w >> level).max(1) * (h >> level).max(1);
         }
         ensure!(at == end, "wrong filtered record length");
+        chains.push(omitted + place..end);
     }
     ensure!(
         data.len() + tables.len() == total && size_of_val(tables.as_slice()) > before,
         "invalid material tail"
     );
-    Ok((map_address(addr)?, maps.len(), (total - start) * 4))
+    Ok(Smaller {
+        address: map_address(addr)?,
+        count: maps.len(),
+        bytes: (total - start) * 4,
+        chains,
+    })
+}
+
+/// The list that `append` has put there.
+pub(crate) fn list<'a>(s: &Scene, address: f32, tables: &'a mut [u32]) -> &'a mut [u32] {
+    &mut tables[address as usize - s.maps.len()..][..SLOTS * STRIDE]
+}
+
+/// A map of people with all smaller ones behind it, as `lend` wants them, and
+/// where each of those begins. Nothing for one that says more than colour,
+/// slope and roughness.
+pub(crate) fn ready(record: &[u32], woven: bool) -> Result<Option<(Vec<u32>, Vec<u32>)>> {
+    let Some(mut words) = fold::folded(record) else {
+        return Ok(None);
+    };
+    let chain = if woven {
+        Chain::Woven
+    } else {
+        Chain::OpaquePair
+    };
+    let (w, h, _) = fold::shape(&words);
+    let mut smaller = vec![];
+    let mut at = surface_mips::append(&words, &[(0, chain)], &mut smaller)?[0];
+    words.append(&mut smaller);
+    let mut levels = vec![];
+    for level in 1..=chain.last(w, h) {
+        levels.push(u32::try_from(at)?);
+        at += 2 + chain.planes() * (w >> level).max(1) * (h >> level).max(1);
+    }
+    ensure!(at == words.len(), "wrong filtered record length");
+    Ok(Some((words, levels)))
+}
+
+/// Tell the shader where a map with smaller ones will be when it is there.
+/// `end` is where the last one ends, and `table` where the list lies among the
+/// words. The card does without the first `bias` words. Returns where this one
+/// begins.
+pub(crate) fn lend(
+    sheet: &Sheet,
+    end: usize,
+    bias: usize,
+    table: Option<&mut [u32]>,
+) -> Result<usize> {
+    let grain = GRAIN as usize;
+    let mut base = bias + (end - bias).next_multiple_of(grain);
+    if let Some(table) = table {
+        let id = loop {
+            if let Some(id) = free(table, base) {
+                break id;
+            }
+            base += grain;
+        };
+        let own = &mut table[id * STRIDE..][..STRIDE];
+        ensure!(sheet.levels.len() + 2 <= STRIDE, "too many smaller maps");
+        (own[0], own[1]) = (base as u32 + 1, sheet.levels.len() as u32);
+        let flags = if sheet.planes == 2 { PAIR } else { 0 };
+        for (word, level) in own[2..].iter_mut().zip(&sheet.levels) {
+            *word = (base as u32 + level) | flags;
+        }
+    }
+    map_address(base)?;
+    ensure!(base + sheet.words < PAIR as usize, "too many maps");
+    Ok(base)
 }
 
 #[test]
@@ -171,7 +253,8 @@ fn the_first_room_material_can_start_at_zero() {
     s.maps.extend([0xffff_8080; 4]);
     s.maps.extend([0xff40_a0ff; 4]);
     let mut tables = vec![42; 3];
-    let (address, count, bytes) = append(&s, &mut tables, 0).unwrap();
+    let made = append(&s, &mut tables, 0).unwrap();
+    let (address, count, bytes) = (made.address, made.count, made.bytes);
     assert_eq!(count, 1);
     assert_eq!(bytes, 4 * (tables.len() - 3));
     assert_eq!(&tables[..3], &[42; 3]);
@@ -184,7 +267,7 @@ fn the_first_room_material_can_start_at_zero() {
     // Without the metallic fraction the two-plane version is exact.
     s.maps[10..].fill(0xff00_a0ff);
     let mut two = vec![42; 3];
-    let (_, count, bytes) = append(&s, &mut two, 0).unwrap();
+    let Smaller { count, bytes, .. } = append(&s, &mut two, 0).unwrap();
     assert_eq!(count, 1);
     assert_eq!(bytes + 4, 4 * (tables.len() - 3));
     assert_eq!(two[head + 2], tables[head + 2] | PAIR);

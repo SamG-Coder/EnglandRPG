@@ -10,12 +10,16 @@
 //! together. Each such group names its lowest corner, and the others count
 //! from there in as few bytes as their distance needs.
 use super::{Buffer, Staging, Usage, bodies::direction};
-use crate::{bulk, scene::Vertex};
+use crate::{
+    bulk,
+    crowd::GRAIN,
+    scene::{Vertex, crowd::GROUP as FACES},
+};
 use anyhow::{Context, Result, ensure};
 use bytemuck::{Pod, Zeroable};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    sync::Mutex,
+    sync::{Arc, Mutex},
 };
 
 /// See packed.glsl.
@@ -114,7 +118,7 @@ impl Kinds {
 }
 
 /// Faces in a group.
-const GROUP: usize = 64;
+const GROUP: usize = FACES as usize;
 /// What the two highest bits of a group say: the corners of its faces take
 /// one, two or four bytes each.
 const BYTE: u32 = 0;
@@ -179,15 +183,19 @@ impl Groups {
 
 /// What the shaders read of every face, behind the list of kinds.
 pub(super) struct Faces {
-    pub buffer: Buffer,
+    pub buffer: Arc<Buffer>,
     /// The first of those that wounds can change and that structures read
     /// again and again. They lie there as whole numbers.
     first: u32,
     /// The byte where that one begins.
     from: u64,
+    /// Faces that come and go: the first one, how many there are and the byte
+    /// where they begin.
+    near: Vec<(u32, u32, u64)>,
 }
 
 impl Faces {
+    /// `near` are the first face and the number of those that come and go.
     /// `theirs` are the faces of people behind `still`. Their corners count
     /// from the first one that people have.
     pub fn upload(
@@ -196,6 +204,7 @@ impl Faces {
         still: &[u32],
         theirs: &[u32],
         corner: u32,
+        near: &[(u32, u32)],
     ) -> Result<Self> {
         ensure!(
             theirs.iter().all(|&id| id >= corner),
@@ -217,14 +226,33 @@ impl Faces {
             groups.heads.push([WHOLE, u32::try_from(at)?]);
         }
         let mut head = kinds.words();
-        let begin = head.len() + 2 * groups.heads.len();
+        let last = near
+            .last()
+            .map_or(0, |(first, count)| (first + count) as usize);
+        let begin = head.len() + 2 * groups.heads.len().max(last.div_ceil(GROUP));
         for [low, at] in &groups.heads {
             head.extend([*low, u32::try_from(begin + *at as usize)?]);
         }
         let words = begin + start + count;
+        // Between them lie the numbers of hair, which has no faces here.
+        let (mut all, mut far) = (words, vec![]);
+        for &(first, count) in near {
+            ensure!(
+                first.is_multiple_of(FACES) && 2 * first as usize / GROUP + 3 * KINDS >= head.len(),
+                "faces out of order"
+            );
+            head.resize(3 * KINDS + 2 * first as usize / GROUP, 0);
+            all = all.next_multiple_of(GRAIN as usize);
+            for group in 0..count.div_ceil(FACES) as usize {
+                head.extend([WHOLE, u32::try_from(all + 3 * GROUP * group)?]);
+            }
+            far.push((first, count, 4 * all as u64));
+            all += 3 * count as usize;
+        }
+        head.resize(begin, 0);
         let usage =
             Usage::SHADER_DEVICE_ADDRESS | Usage::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
-        let buffer = stage.room::<u32>(words, usage)?;
+        let buffer = stage.open_room::<u32>(words, all, usage)?;
         let bytes = |words: usize| 4 * words as u64;
         stage.place(&head, &buffer, 0)?;
         if start != 0 {
@@ -244,11 +272,19 @@ impl Faces {
             buffer,
             first: u32::try_from(open / 3)?,
             from,
+            near: far,
         })
     }
 
     /// Where in the buffer a face of somebody lies.
     pub fn place(&self, face: u32) -> Result<u64> {
+        let far = self
+            .near
+            .iter()
+            .find(|it| (it.0..it.0 + it.1).contains(&face));
+        if let Some((first, _, from)) = far {
+            return Ok(from + 12 * u64::from(face - first));
+        }
         let after = face.checked_sub(self.first);
         let after = after.context("a face that never changes")?;
         Ok(self.from + 12 * u64::from(after))

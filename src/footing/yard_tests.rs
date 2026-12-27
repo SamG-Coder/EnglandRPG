@@ -67,7 +67,7 @@ pub(crate) fn scene() -> Scene {
     let added: Vec<_> = [&yard].into_iter().chain(&rooms).map(|p| &**p).collect();
     let stable = crate::scene::Stable {
         added: &added,
-        beasts: &[],
+        ..Default::default()
     };
     Scene::load_with_stable(&village, None, None, &[], &[], &[], stable).unwrap()
 }

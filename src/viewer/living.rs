@@ -41,6 +41,7 @@ mod rest;
 pub(super) mod review;
 mod road;
 mod service;
+mod sight;
 mod skills;
 mod streets;
 pub(super) mod swim;
@@ -450,6 +451,7 @@ pub(super) struct Living {
     /// The roads that leave this place.
     ways: road::Ways,
     streets: streets::Streets,
+    sight: sight::Sight,
 }
 
 /// The one he means: near enough, and nearest to the middle of his view.
@@ -568,6 +570,7 @@ impl Living {
             start: None,
             ways: road::Ways::default(),
             streets: Default::default(),
+            sight: Default::default(),
         };
         it.systems.place = it.parish.goes_on_in();
         it.comes_to();
@@ -626,6 +629,7 @@ impl Living {
         self.systems.eat.settle(scene);
         self.systems.swim.settle(scene);
         (self.systems.dress).settle(scene, &self.cast, &self.kinds, &self.parish);
+        self.sight.settle(scene);
         if let Some(player) = scene.actors.first() {
             self.parish.lend(&self.kinds, &player.items);
             if let Some(morning) = &mut self.parish.morning {
@@ -861,6 +865,13 @@ impl Living {
             .flat_map(|(who, s)| s.offers(&now).into_iter().map(move |offer| (who, offer)))
             .collect::<Vec<_>>();
         let (view, mut lens, fights) = (now.view, now.lens, now.fights());
+        if let Some(own) = self.lens {
+            lens = own.camera(frames).context("nobody to look at")?;
+            self.stood = Some(lens);
+            self.sitter = own.sitter(frames);
+        }
+        let men: Vec<_> = frames.iter().map(|it| it.root).collect();
+        self.sight.advance(dt, &lens, now.floor, &men);
         let duel = now.bout.as_ref().map(|bout| &bout.duel);
         let lies = duel.is_some_and(|duel| duel.down());
         let stays = duel.is_some_and(|duel| duel.helpless());
@@ -906,11 +917,6 @@ impl Living {
         if !lies && !self.keeps_him() {
             self.parish.stood = Some([view.eye, view.forward].map(Into::into));
         }
-        if let Some(own) = self.lens {
-            lens = own.camera(frames).context("nobody to look at")?;
-            self.stood = Some(lens);
-            self.sitter = own.sitter(frames);
-        }
         if std::mem::take(&mut self.came) {
             // Some of them go by another clock from now on.
             frames.iter_mut().for_each(|it| it.again = true);
@@ -939,6 +945,7 @@ impl Living {
             system.show(&self.parish, &mut self.objects, pose);
         }
         self.systems.dress.look(pose);
+        self.sight.show(pose);
         if let Some(him) = self.systems.pack.looks_at(pose)
             && !self.systems.hours.show_him(him, pose)
         {

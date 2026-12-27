@@ -89,13 +89,13 @@ fn threads_run_through_the_middle_of_their_tubes() -> Result<()> {
         );
         let hair = threads.hair.as_ref().unwrap();
         let turn = threads.turn;
-        let from = &tubes.bodies.as_ref().unwrap().places[tubes.turn];
+        let from = &tubes.bodies.as_ref().unwrap().places.both[tubes.turn];
         let region = vk::BufferCopy::default()
             .src_offset(size_of::<Vec4>() as u64 * u64::from(start))
             .size(corners.size);
         unsafe { g.dev.cmd_copy_buffer(cmd, from.raw, corners.raw, &[region]) };
         for (to, turn) in middles.iter().zip([turn, turn ^ 1]) {
-            hair.middles[turn].copy_to(cmd, to);
+            hair.middles.both[turn].copy_to(cmd, to);
         }
         q.barrier(
             Stage::TRANSFER,

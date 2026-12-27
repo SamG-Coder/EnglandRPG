@@ -1,5 +1,6 @@
 use crate::{
     bulk,
+    crowd::GRAIN,
     motion::{Kind, Part, Thermal, Track},
 };
 use anyhow::{Context, Result, ensure};
@@ -11,6 +12,7 @@ use std::{collections::BTreeSet, fs, path::Path, sync::LazyLock};
 mod annex;
 mod arms;
 mod beast;
+pub(crate) mod crowd;
 pub(crate) mod drops;
 pub(crate) use beast::HERD;
 pub(crate) mod fold;
@@ -111,6 +113,8 @@ pub struct Scene {
     pub rooms: Vec<crate::people::Spare>,
     /// Where the hair begins, which lies behind all other surfaces.
     pub hair: Option<hair::Tail>,
+    /// Those whose near form lies in a file of its own.
+    pub crowd: Option<crowd::Crowd>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -129,6 +133,12 @@ impl Camera {
         );
         Ok(Self { eye, forward, fov })
     }
+    /// How far away this is, as it looks in a picture that is 60 degrees wide.
+    pub fn away(&self, at: Vec3) -> f32 {
+        let film = (0.5 * self.fov.to_radians()).tan() / 30f32.to_radians().tan();
+        at.distance(self.eye) * film
+    }
+
     pub fn vectors(&self, w: u32, h: u32) -> [Vec4; 4] {
         let d = (0.5 * self.fov.to_radians()).tan();
         let right = self.forward.cross(Vec3::Z).normalize();
@@ -177,6 +187,19 @@ fn next_map(words: usize) -> usize {
     words.next_multiple_of(1 << digits.saturating_sub(f32::MANTISSA_DIGITS).max(4))
 }
 
+/// A record of so many words is large. It begins with a page of the card, so
+/// two places that have the same one can share it (accel/common.rs).
+pub(crate) const LARGE: usize = 1 << 18;
+
+/// Where a record of `long` words begins after so many others.
+fn next_record(words: usize, long: usize) -> usize {
+    if long < LARGE {
+        next_map(words)
+    } else {
+        words.next_multiple_of(GRAIN as usize)
+    }
+}
+
 /// V01 stores three adjacent RGBA8 planes after two size words. The same
 /// format can accompany a Blender export. Offsets are exact integer word
 /// addresses, not material numbers or byte indices.
@@ -188,11 +211,13 @@ fn map_entries(data: &[u32]) -> Result<BTreeSet<usize>> {
     let mut i: usize = 0;
     while i < data.len() {
         // Older exports pack records tightly. A larger site can align the
-        // next header to keep its address exact in a float.
-        let end = next_map(i);
-        if data[i] == 0 && end > i {
+        // next header to keep its address exact in a float, and a large record
+        // begins with a page.
+        let gap = data[i..].iter().take_while(|&&v| v == 0).count();
+        if gap > 0 {
+            let end = i + gap;
             ensure!(
-                end + 2 <= data.len() && data[i..end].iter().all(|&v| v == 0),
+                end + 2 <= data.len() && [next_map(i), next_record(i, LARGE)].contains(&end),
                 "invalid material padding"
             );
             i = end;
@@ -223,7 +248,7 @@ fn map_words(path: &Path) -> Result<usize> {
     Ok(len as usize / 4)
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 struct Capacity {
     vertices: usize,
     indices: usize,
@@ -315,6 +340,9 @@ pub struct Stable<'a> {
     /// The yard, the rooms, and land beyond the village, each like the others.
     pub added: &'a [&'a Path],
     pub beasts: &'a [&'a Path],
+    /// The near forms of a crowd (src/crowd.rs), for a card that can bring
+    /// them while he plays.
+    pub crowd: Option<&'a Path>,
 }
 
 /// The prepared village, for the tests that need the real one.
@@ -325,6 +353,38 @@ pub fn prepared_village() -> std::path::PathBuf {
 }
 
 impl Scene {
+    /// Nothing at all, for whoever adds something.
+    pub(crate) fn empty() -> Self {
+        let camera = Camera {
+            eye: Vec3::ZERO,
+            forward: Vec3::Y,
+            fov: 60.,
+        };
+        let light = [Vec4::ZERO; 4];
+        Self {
+            actors: vec![],
+            camera,
+            aim: Vec3::Y,
+            track: Track::inspection(camera, Vec3::Y, light),
+            parts: vec![],
+            wind: vec![],
+            light,
+            fill: None,
+            fires: vec![],
+            portal: None,
+            site: None,
+            vertices: vec![],
+            indices: vec![],
+            maps: vec![0],
+            landscape: None,
+            layers: Default::default(),
+            objects: vec![],
+            rooms: vec![],
+            hair: None,
+            crowd: None,
+        }
+    }
+
     pub fn load(path: &Path) -> Result<Self> {
         Self::load_geometry(
             path,
@@ -388,6 +448,13 @@ impl Scene {
     pub(crate) fn men(&self) -> &[crate::people::Actor] {
         let men = self.actors.iter().take_while(|a| a.beast.is_none());
         &self.actors[..men.count()]
+    }
+
+    /// Everybody but the player of whom the card has much to hold while he is
+    /// there: men and beasts without a light form.
+    pub(crate) fn heavy(&self) -> Vec<usize> {
+        let heavy = |&i: &usize| self.actors[i].near == 0;
+        (1..self.actors.len()).filter(heavy).collect()
     }
 
     /// The names of the fitted items that somebody wears.
@@ -465,7 +532,13 @@ impl Scene {
         }
         let words = (desc.maps.then(|| map_words(&materials))).transpose()?;
         let mut capacity = Capacity::planned(&desc, &path, words.unwrap_or(0))?;
-        let Stable { added, beasts } = stable;
+        let Stable {
+            added,
+            beasts,
+            crowd,
+        } = stable;
+        let book = (crowd.map(|file| crate::crowd::Book::open(file).map(std::sync::Arc::new)))
+            .transpose()?;
         let mut added = (added.iter())
             .map(|file| annex::Annex::open(file, &path, &mut capacity))
             .collect::<Result<Vec<_>>>()?;
@@ -481,7 +554,7 @@ impl Scene {
                     desc.site.is_some() || desc.parts.iter().any(|p| p.is_level_deck()),
                     "resident requires a site or a level studio deck"
                 );
-                resident::Outfit::open(file, change, &mut capacity)
+                resident::Outfit::open(file, change, &mut capacity, book.as_deref())
             })
             .collect::<Result<Vec<_>>>()?;
         resident::reserve(&outfits, &mut capacity)?;
@@ -525,6 +598,14 @@ impl Scene {
             .transpose()?;
         let rooms = able.iter().filter(|it| it[0]).count().min(ROOMS);
         spare::reserve(&mut capacity, rooms);
+        capacity.map_words += fold::MOVES;
+        let mib = |count: usize, each: usize| (count * each) >> 20;
+        crate::load_mark(format_args!(
+            "room for {} MiB of corners, {} of faces and {} of maps",
+            mib(capacity.vertices, size_of::<Vertex>() + 4),
+            mib(capacity.indices, 4),
+            mib(capacity.map_words, 4),
+        ));
         let (vertices, indices) = if matches!(input, mesh_merge::Input::Stream(_)) {
             (Vec::new(), Vec::new())
         } else {
@@ -588,6 +669,7 @@ impl Scene {
             objects: Vec::new(),
             rooms: Vec::new(),
             hair: None,
+            crowd: book.map(crowd::Crowd::new),
         };
         // Pack the original Blender slabs. Interactive bindings, TreeGen
         // wind recipes and repeated placements stay on the shared path.
@@ -662,8 +744,18 @@ impl Scene {
         crate::load_mark("small things");
         hair::gather(&mut scene);
         crate::load_mark("hair gathered");
+        crowd::number(&mut scene)?;
         scene.validate()?;
         Ok(scene)
+    }
+
+    /// The corners of all faces of a part. What comes from a file when somebody
+    /// is near has none of them here.
+    pub(crate) fn corners(&self, part: &Part) -> &[u32] {
+        if part.lent {
+            return &[];
+        }
+        &self.indices[3 * part.first as usize..][..3 * part.count as usize]
     }
 
     // The Blender packer consumes the temporary sward flag to build the
@@ -672,8 +764,9 @@ impl Scene {
     pub fn paired_ground(&self) -> bool {
         self.maps.starts_with(&[2048, 2048])
             && self.parts.iter().any(|p| {
-                let v = self.vertices[self.indices[p.first as usize * 3] as usize];
-                v.uv.z == 0. && v.uv.w < 0.
+                let uv = |&id: &u32| self.vertices[id as usize].uv;
+                let first = self.corners(p).first().map(uv);
+                first.is_some_and(|uv| uv.z == 0. && uv.w < 0.)
             })
     }
 
@@ -763,7 +856,7 @@ impl Scene {
         let faces = self.indices.len() / 3;
         let tail = (self.hair.as_ref()).map_or(faces, |h| h.triangle as usize);
         let mut runs = [(0, tail), (tail, faces)];
-        for p in &self.parts {
+        for p in self.parts.iter().filter(|p| !p.lent) {
             let count = p.count as usize;
             let (first, end) = &mut runs[usize::from(p.first as usize >= tail)];
             ensure!(

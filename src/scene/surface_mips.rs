@@ -1,7 +1,7 @@
 //! V01 materials. Each independent chain starts at an aligned combined
 //! word address. Headers and integer offsets inside the chain have no padding.
 
-use super::{SRGB_TO_LINEAR, fold, linear_to_srgb};
+use super::{SRGB_TO_LINEAR, fold, linear_to_srgb, next_record};
 use anyhow::{Context, Result, ensure};
 
 use super::surface_table::MAX_WORDS as LIMIT;
@@ -109,7 +109,7 @@ fn start(prefix: usize, len: usize) -> Result<usize> {
         prefix <= LIMIT,
         "surface mip prefix exceeds material budget"
     );
-    let first = prefix.next_multiple_of(16);
+    let first = next_record(prefix, len);
     ensure!(
         len <= LIMIT - first,
         "surface mip tail exceeds material budget"
@@ -573,8 +573,8 @@ mod tests {
         assert!(words(8193, 2, Opaque(1)).is_err());
         assert!(words(1, 1, Opaque(1)).is_err());
         assert!(words(4, 4, Opaque(3)).is_err());
-        assert_eq!(start(LIMIT - 16, 16).unwrap(), LIMIT - 16);
-        assert!(start(LIMIT - 15, 1).is_err());
+        assert_eq!(start(LIMIT - 64, 64).unwrap(), LIMIT - 64);
+        assert!(start(LIMIT - 63, 1).is_err());
         assert!(start(usize::MAX, usize::MAX).is_err());
         let mut data = image(4, 8);
         let mut tables = vec![11, 21];

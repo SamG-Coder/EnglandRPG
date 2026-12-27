@@ -1,9 +1,11 @@
 //! The locks on the road (`parish::lock`). When he comes near to one, the place
 //! behind it comes to the card, and in the lock he goes over between two
-//! pictures. The place before stays until he is far away. If the card or the
-//! memory has no room for both, he goes over in the dark like on every other
-//! road. Even then the place has been read by the time he comes to the lock, if
-//! the memory can hold that much, and the dark is short.
+//! pictures. The place before stays until he is far away. If he is in the lock
+//! before the other place is ready, he falls into a walk there, which gives it
+//! some time. Only if the card or the memory has no room for both he goes over
+//! in the dark like on every other road. Even then the place has been read by
+//! the time he comes to the lock, if the memory can hold that much, and the dark
+//! is short.
 use super::{
     grounds::Sky,
     stream::{Comes, Reads, Ready, Stream, beside, is_reading},
@@ -16,13 +18,13 @@ use crate::{
 };
 use std::{thread::JoinHandle, time::Duration};
 
-/// He is so far from a lock when the place behind it goes again, in metres.
-const LETS_GO: f32 = 400.;
-/// Seconds that a place needs to come to the card beside a game, on a computer
-/// that has much else to do.
-const BUILDS: f32 = 30.;
-/// He goes no faster than that, a little more than the canter of his horse.
-const FASTEST: f32 = 5.5;
+/// While the place behind a lock is on its way he goes no faster than that in
+/// it, a walk in metres a second.
+const WALKS: f32 = 1.4;
+/// Whatever is left of the lock then takes him so many seconds, so he comes to
+/// a stand little by little, so many metres before its end.
+const LASTS: f32 = 6.;
+const STANDS: f32 = 2.;
 /// So near to it the people behind it are put where they belong by then, if
 /// that has not been done for so many seconds.
 const NEAR: f32 = 60.;
@@ -33,13 +35,16 @@ const AGAIN: Duration = Duration::from_secs(2);
 const BROKEN: Duration = Duration::from_secs(60);
 /// Somebody else has filled the card meanwhile. It takes him a while.
 const SHORT: Duration = Duration::from_secs(30);
-/// So much of the card has to be left when the other place is there. If there
-/// is less than `lost::ROOM`, it goes again.
-pub(super) const LEFT: u64 = 3 << 29;
+/// So much of the card has to be left when the other place is there.
+pub(super) const LEFT: u64 = 5 << 28;
+/// If other programs leave no more than this, a place that he comes to goes
+/// again.
+const TIGHT: u64 = 1 << 29;
 
 /// What a place takes, each a little more than was measured on 27 December 2026.
 struct Takes {
-    /// Of the card.
+    /// Of the card. Windows gives the game about 1.2 GiB less once it holds two
+    /// places, and that is in here.
     card: u64,
     /// Of the memory when it has been read.
     read: u64,
@@ -51,8 +56,8 @@ struct Takes {
 const fn takes(place: Place) -> Takes {
     let [card, read, whole] = match place {
         Place::Way => [42, 46, 70],
-        Place::York => [82, 86, 115],
-        Place::Wharram => [72, 98, 115],
+        Place::York => [61, 76, 110],
+        Place::Wharram => [63, 88, 105],
     };
     const TENTH: u64 = (1 << 30) / 10;
     Takes {
@@ -66,9 +71,11 @@ pub(super) fn needs(place: Place) -> u64 {
     takes(place).card
 }
 
-/// So much has to be left of the memory for him and all other programs.
+/// So much has to be left of the memory for him and all other programs when a
+/// place has been read.
 const OTHERS: u64 = 2 << 30;
-/// If less than that is left, a place that has only been read goes again.
+/// And so much while it goes to the card, which soon gives back more than it
+/// takes. If less is left, a place that has only been read goes again.
 const SCARCE: u64 = 1 << 30;
 
 /// The memory can take that place until it has been read.
@@ -79,51 +86,53 @@ fn may_read(place: Place, left: Option<u64>) -> bool {
 /// It has been read, and the memory can take the rest.
 fn may_build(place: Place, left: Option<u64>) -> bool {
     let Takes { read, whole, .. } = takes(place);
-    left.is_none_or(|left| left >= whole - read + OTHERS)
+    left.is_none_or(|left| left >= whole - read + SCARCE)
 }
 
-/// He is so near to a lock when the place behind it is fetched, in metres. The
-/// way is small, and the village would hardly ever be without it if it were
-/// fetched from as far as the other two.
-fn fetches_from(place: Place) -> f32 {
+/// A place that is there may stay. The one that he comes to can cost him the
+/// pictures of Streamline for a while, for otherwise he would go there in the
+/// dark. The one behind him goes first.
+fn may_stay(behind: bool, room: Option<u64>, lost: bool) -> bool {
+    let least = if behind { lost::ROOM } else { TIGHT };
+    room.is_none_or(|room| room >= least) && !(behind && lost)
+}
+
+/// He is so near to a lock when the place behind it is fetched, in metres, and
+/// so far from it when it goes again. A rider at a canter leaves more than a
+/// minute for the two large ones. On the way one of them has room to go before
+/// the other one comes, about half way between them. The way itself takes a
+/// quarter of that time. It comes when he has left the people of the village
+/// behind him, and the card has most of what they took (`living/sight.rs`).
+const fn reach(place: Place) -> [f32; 2] {
     match place {
-        Place::Way => 250.,
-        Place::York | Place::Wharram => 350.,
+        Place::Way => [240., 300.],
+        Place::York | Place::Wharram => [480., 520.],
     }
 }
 
-/// How fast he comes nearer to a lock.
-#[derive(Default)]
-struct Nears {
-    last: Option<(Instant, f32)>,
-    pace: Option<f32>,
+fn fetches_from(place: Place) -> f32 {
+    reach(place)[0]
 }
 
-impl Nears {
-    /// He is so far from it now.
-    fn is(&mut self, far: f32, now: Instant) {
-        let (then, before) = *self.last.get_or_insert((now, far));
-        let time = now.duration_since(then).as_secs_f32();
-        if time >= 1. {
-            let pace = ((before - far) / time).clamp(0., FASTEST);
-            self.pace = Some(self.pace.map_or(pace, |old| 0.5 * (old + pace)));
-            self.last = Some((now, far));
-        }
-    }
+/// The card and the memory can take a place that has been read.
+fn may_come(r: &Renderer, place: Place) -> bool {
+    has_room(r, place) && may_build(place, heap::left())
+}
 
-    /// A place that begins to come now is there before he is. Until his pace is
-    /// known he counts as a rider.
-    fn is_in_time(&self) -> bool {
-        let far = self.last.map_or(0., |(_, far)| far);
-        far > NEAR.max(BUILDS * self.pace.unwrap_or(FASTEST))
-    }
+/// How fast he goes with so many metres of the lock before him, if the other
+/// place is still on its way.
+fn waits(left: f32) -> f32 {
+    ((left - STANDS) / LASTS).clamp(0., WALKS)
 }
 
 #[derive(Default)]
 pub(super) struct Locks {
     /// The place behind a lock, on its way or there.
     next: Option<(&'static Lock, Stream)>,
-    nears: Nears,
+    /// He has come from there.
+    behind: bool,
+    /// He goes no faster than that, so that it is there when he is.
+    limit: Option<f32>,
     /// When it is tried again.
     waits: Option<Instant>,
     /// Places that go. They have to be gone before the card is.
@@ -156,13 +165,22 @@ impl Locks {
         let Some((lock, stream)) = &mut self.next else {
             return Ok(());
         };
-        // If it begins too late, it is not there when he comes through the
-        // lock, and nothing of it is of any use.
-        let far = lock.far(r.camera.eye.truncate());
-        self.nears.is(far, Instant::now());
-        let in_time = self.nears.is_in_time();
-        let room = || in_time && has_room(r, lock.to) && may_build(lock.to, heap::left());
-        stream.goes_on(r, room)
+        stream.goes_on(r, || may_come(r, lock.to))
+    }
+
+    /// He goes no faster than that now, on foot or on a horse.
+    pub fn limit(&self) -> Option<f32> {
+        self.limit
+    }
+
+    /// The place behind that lock is not there yet, but it will be soon.
+    fn comes(&self, r: &Renderer, to: Place) -> bool {
+        let next = self.next.as_ref().filter(|it| it.0.to == to);
+        let room = || may_come(r, to) || !self.goes.iter().all(JoinHandle::is_finished);
+        next.is_some_and(|(_, stream)| match stream.is_there() {
+            Ok(there) => there.is_none() && (stream.builds() || room()),
+            Err(_) => false,
+        })
     }
 
     /// He goes there in the dark. This is what has been read of it, or is being
@@ -197,6 +215,7 @@ impl Live {
     /// Between two pictures: he comes near to a lock, goes over it or away
     /// from it.
     pub(super) fn passes_locks(&mut self, o: &mut Options) -> Result<()> {
+        self.locks.limit = None;
         let Some(living) = &self.living else {
             return Ok(());
         };
@@ -216,7 +235,9 @@ impl Live {
             }
             return self.goes_through(lock, at);
         };
-        if to.to != lock.to && away < fetches_from(lock.to) || to.to == lock.to && away > LETS_GO {
+        if to.to != lock.to && away < fetches_from(lock.to)
+            || to.to == lock.to && away > reach(to.to)[1]
+        {
             return self.locks.lets_go();
         }
         let there = match stream.is_there() {
@@ -239,9 +260,8 @@ impl Live {
         let Some(ready) = there.filter(|_| to.to == lock.to) else {
             return self.goes_through(lock, at);
         };
-        // What he sees now comes first.
-        let short = (self.renderer.g.room()).is_some_and(|room| room < lost::ROOM);
-        if short || self.pause.has_lost_presentation() {
+        let lost = self.pause.has_lost_presentation();
+        if !may_stay(self.locks.behind, self.renderer.g.room(), lost) {
             eprintln!(
                 "The card is short of room, so {} goes again",
                 lock.to.name()
@@ -292,8 +312,8 @@ impl Live {
             ensure!(o.resident == body, "he has another body there");
             Ok(o)
         };
-        self.locks.nears = Nears::default();
         self.locks.next = Some((lock, Stream::begin(options, walk, comes)?));
+        self.locks.behind = false;
         Ok(())
     }
 
@@ -344,14 +364,20 @@ impl Live {
         self.renderer.goes_over(place, first, &over)?;
         let back = Lock::between(lock.to, lock.from).context("no lock leads back")?;
         self.locks.next = Some((back, Stream::there(ready)));
+        self.locks.behind = true;
         crate::clock::lap("crossing");
         crate::load_mark(format!("he is over in {}", lock.to.name()));
         Ok(())
     }
 
-    /// He has come out of the lock on the other side, and is still here. Then
-    /// he goes over in the dark.
+    /// He is in the lock before the other place is there. If he has come out of
+    /// it on the other side, he goes over in the dark.
     fn goes_through(&mut self, lock: &'static Lock, at: glam::Vec2) -> Result<()> {
+        if let Some(left) = lock.left(at)
+            && self.locks.comes(&self.renderer, lock.to)
+        {
+            self.locks.limit = Some(waits(left));
+        }
         let through = lock.stage(at) == Stage::Through;
         let fights = |bout: &bout::Bout| bout.duel.on_guard() || bout.duel.down();
         let busy = self.bout.as_ref().is_none_or(|bout| fights(bout));
@@ -366,24 +392,19 @@ impl Live {
 }
 
 #[test]
-fn a_place_begins_to_come_only_if_it_is_there_before_him() {
-    let begins = |far: f32, pace: f32| {
-        let (now, mut nears) = (Instant::now(), Nears::default());
-        for k in 0..40 {
-            let time = 0.25 * k as f32;
-            let then = now + Duration::from_secs_f32(time);
-            nears.is(far + pace * (9.75 - time), then);
-        }
-        nears.is_in_time()
-    };
-    // A rider needs more room than somebody who walks, stands or goes away.
-    assert!(begins(200., 5.2) && !begins(120., 5.2));
-    assert!(begins(120., 1.5) && !begins(50., 1.5));
-    assert!(begins(70., 0.) && begins(70., -2.) && !begins(50., -2.));
-    // Nobody knows yet how fast he is.
-    let mut nears = Nears::default();
-    nears.is(120., Instant::now());
-    assert!(!nears.is_in_time());
+fn he_never_leaves_a_lock_before_the_other_place_is_there() {
+    const STEP: f32 = 1. / 60.;
+    let (mut left, mut time) = (Lock::out_of(Place::Way).next().unwrap().long(), 0.);
+    let whole = left;
+    while time < 120. {
+        let pace = waits(left);
+        assert!((0. ..=WALKS).contains(&pace));
+        // Until then he goes on, and it does not look as if he were stuck.
+        assert!(time > 30. || pace > 0.5 * WALKS, "{time} s, {left} m");
+        left -= pace * STEP;
+        time += STEP;
+    }
+    assert!(left >= STANDS && left < 0.1 * whole);
 }
 
 #[test]
@@ -393,7 +414,45 @@ fn a_place_is_fetched_only_if_the_memory_has_room_for_it() {
         assert!(card < whole && read < whole);
         assert!(may_read(place, None) && may_build(place, None));
         assert!(may_read(place, Some(read + OTHERS)) && !may_read(place, Some(read)));
-        assert!(may_build(place, Some(whole - read + OTHERS)));
+        assert!(may_build(place, Some(whole - read + SCARCE)));
         assert!(!may_build(place, Some(whole - read)));
     }
+}
+
+#[test]
+fn a_full_card_never_makes_it_dark_before_him() {
+    for (room, lost, [comes, behind]) in [
+        (lost::ROOM, false, [true, true]),
+        (lost::ROOM, true, [true, false]),
+        (lost::ROOM - 1, false, [true, false]),
+        (TIGHT, true, [true, false]),
+        (TIGHT - 1, false, [false, false]),
+    ] {
+        assert_eq!(may_stay(false, Some(room), lost), comes);
+        assert_eq!(may_stay(true, Some(room), lost), behind);
+    }
+    assert!(may_stay(false, None, true) && may_stay(true, None, false));
+}
+
+#[test]
+fn whoever_rides_on_never_gets_ahead_of_the_places() {
+    /// A little more than the canter of his horse.
+    const FASTEST: f32 = 5.5;
+    /// So long each of them took to be read and to come to the card, on a
+    /// computer that had much else to do.
+    const COMES: [(Place, f32); 3] = [(Place::Wharram, 55.), (Place::Way, 30.), (Place::York, 55.)];
+    for (place, seconds) in COMES {
+        let [comes, goes] = reach(place);
+        assert!(comes > FASTEST * seconds + NEAR && goes > comes);
+    }
+    // Half way between two places the way never needs both of them.
+    let locks: Vec<_> = Lock::out_of(Place::Way).collect();
+    let apart = |lock: &&Lock| {
+        let others = locks.iter().filter(|it| it.to != lock.to);
+        let points = (0..=lock.long() as u32).map(|k| lock.at(k as f32));
+        let far = points.map(|at| others.clone().map(|it| it.far(at)).fold(f32::MAX, f32::min));
+        far.fold(f32::MAX, f32::min)
+    };
+    let least = locks.iter().map(apart).fold(f32::MAX, f32::min);
+    assert!(least > 2. * 480., "{least}");
 }

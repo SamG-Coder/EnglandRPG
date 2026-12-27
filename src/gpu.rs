@@ -18,7 +18,7 @@ use std::{
     ffi::{CStr, c_void},
     panic::Location,
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, OnceLock,
         atomic::{AtomicU64, AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
@@ -29,6 +29,8 @@ use winit::{
 };
 
 pub mod gentle;
+pub mod pages;
+pub mod shelf;
 pub mod slice;
 pub(crate) mod swept;
 
@@ -367,20 +369,24 @@ unsafe fn suits(
 /// All cards of this computer, and whether the game can be played on them. It
 /// needs DLSS, and with that a card of NVIDIA.
 fn cards() -> Result<Vec<(String, bool)>> {
+    with_cards(|inst, card| {
+        let (name, props) = named(inst, card);
+        let required = [&RAYS[..], &[swapchain::NAME]].concat();
+        let fits = props.vendor_id == 0x10de && unsafe { suits(inst, card, &required)? };
+        Ok((name, fits))
+    })
+}
+
+/// Ask something of all cards before anything is open.
+fn with_cards<T>(look: impl Fn(&ash::Instance, vk::PhysicalDevice) -> Result<T>) -> Result<Vec<T>> {
     unsafe {
         // The driver stays loaded, for the game needs it in a moment.
         let entry = std::mem::ManuallyDrop::new(ash::Entry::load()?);
         let app = vk::ApplicationInfo::default().api_version(vk::API_VERSION_1_2);
         let info = vk::InstanceCreateInfo::default().application_info(&app);
         let inst = entry.create_instance(&info, None)?;
-        let look = |card| {
-            let (name, props) = named(&inst, card);
-            let required = [&RAYS[..], &[swapchain::NAME]].concat();
-            let fits = props.vendor_id == 0x10de && suits(&inst, card, &required)?;
-            Ok((name, fits))
-        };
         let all = inst.enumerate_physical_devices().map_err(Into::into);
-        let all = all.and_then(|all| all.into_iter().map(look).collect());
+        let all = all.and_then(|all| all.into_iter().map(|card| look(&inst, card)).collect());
         inst.destroy_instance(None);
         all
     }
@@ -416,6 +422,90 @@ fn judge(cards: Result<Vec<(String, bool)>>, filter: &str) -> Result<()> {
     bail!("{NEEDS}. This computer has: {}", names.join(", "))
 }
 
+/// What a card needs to go over rays in another order.
+const REGROUP: [&CStr; 2] = [
+    ray_pipeline::NAME,
+    ash::nv::ray_tracing_invocation_reorder::NAME,
+];
+
+/// How its groups of shaders are laid out, if this card does that.
+fn regroups(
+    inst: &ash::Instance,
+    card: vk::PhysicalDevice,
+) -> Result<Option<vk::PhysicalDeviceRayTracingPipelinePropertiesKHR<'static>>> {
+    if !has(inst, card, &REGROUP)? {
+        return Ok(None);
+    }
+    let mut groups = vk::PhysicalDeviceRayTracingPipelinePropertiesKHR::default();
+    let mut launch = vk::PhysicalDeviceRayTracingPipelineFeaturesKHR::default();
+    let mut reorder = vk::PhysicalDeviceRayTracingInvocationReorderFeaturesNV::default();
+    let mut order = vk::PhysicalDeviceRayTracingInvocationReorderPropertiesNV::default();
+    unsafe {
+        inst.get_physical_device_features2(
+            card,
+            &mut vk::PhysicalDeviceFeatures2::default()
+                .push_next(&mut launch)
+                .push_next(&mut reorder),
+        );
+        inst.get_physical_device_properties2(
+            card,
+            &mut vk::PhysicalDeviceProperties2::default()
+                .push_next(&mut groups)
+                .push_next(&mut order),
+        );
+    }
+    // Older cards accept the call and move nothing. They have not been measured
+    // here and keep the compute shader.
+    let does = launch.ray_tracing_pipeline != 0
+        && reorder.ray_tracing_invocation_reorder != 0
+        && order.ray_tracing_invocation_reorder_reordering_hint
+            == vk::RayTracingInvocationReorderModeNV::REORDER;
+    groups.p_next = std::ptr::null_mut();
+    Ok(does.then_some(groups))
+}
+
+/// Whether rays can meet a hair as a chain of spheres. That builds on ray
+/// tracing pipelines.
+fn sweeps(inst: &ash::Instance, card: vk::PhysicalDevice) -> Result<bool> {
+    if !has(inst, card, &[swept::NAME])? {
+        return Ok(false);
+    }
+    let mut hairs = swept::Features::new(false);
+    let mut all = vk::PhysicalDeviceFeatures2::default().push_next(&mut hairs);
+    unsafe { inst.get_physical_device_features2(card, &mut all) };
+    Ok(hairs.linear != 0)
+}
+
+fn has(inst: &ash::Instance, card: vk::PhysicalDevice, names: &[&CStr]) -> Result<bool> {
+    let all = unsafe { inst.enumerate_device_extension_properties(card)? };
+    let known = |name: &&CStr| all.iter().any(|x| x.extension_name_as_c_str() == Ok(*name));
+    Ok(names.iter().all(known))
+}
+
+/// Whether the people of a crowd can come and go on this card (accel/crowd.rs).
+/// A place is read before anybody has opened it.
+pub fn brings_crowds(filter: &str) -> bool {
+    static KNOWN: OnceLock<bool> = OnceLock::new();
+    let look = || -> Result<bool> {
+        let filter = filter.to_lowercase();
+        let all = with_cards(|inst, card| {
+            let (name, props) = named(inst, card);
+            if !name.to_lowercase().contains(&filter) || !unsafe { suits(inst, card, &RAYS)? } {
+                return Ok(None);
+            }
+            let brings = gentle::Joiner::family(inst, card).is_some()
+                && regroups(inst, card)?.is_some()
+                && sweeps(inst, card)?;
+            // The game takes this one rather than one inside the processor.
+            let discrete = props.device_type == vk::PhysicalDeviceType::DISCRETE_GPU;
+            Ok(Some((discrete, brings)))
+        })?;
+        let mine = all.into_iter().flatten().max_by_key(|card| card.0);
+        Ok(mine.is_some_and(|card| card.1))
+    };
+    *KNOWN.get_or_init(|| look().unwrap_or(false))
+}
+
 pub struct Gpu {
     instance: Instance,
     physical: vk::PhysicalDevice,
@@ -446,6 +536,8 @@ pub struct Gpu {
     ledger: Mutex<BTreeMap<&'static Location<'static>, u64>>,
     /// Joins large buffers from pieces, where the card can do that.
     joiner: Option<gentle::Joiner>,
+    /// What another place can use as well.
+    pub shelf: shelf::Shelf,
 }
 impl Drop for Gpu {
     fn drop(&mut self) {
@@ -600,59 +692,13 @@ impl Gpu {
                     ash::khr::synchronization2::NAME,
                 ]);
             }
-            let regroup = [
-                ray_pipeline::NAME,
-                ash::nv::ray_tracing_invocation_reorder::NAME,
-            ];
-            let mut groups = vk::PhysicalDeviceRayTracingPipelinePropertiesKHR::default();
-            let mut can_regroup = {
-                let available = inst.enumerate_device_extension_properties(physical)?;
-                regroup.iter().all(|name| {
-                    available
-                        .iter()
-                        .any(|x| x.extension_name_as_c_str() == Ok(name))
-                })
-            };
+            let regroups = regroups(inst, physical)?;
+            let can_regroup = regroups.is_some();
+            let groups = regroups.unwrap_or_default();
             if can_regroup {
-                let mut launch = vk::PhysicalDeviceRayTracingPipelineFeaturesKHR::default();
-                let mut reorder =
-                    vk::PhysicalDeviceRayTracingInvocationReorderFeaturesNV::default();
-                inst.get_physical_device_features2(
-                    physical,
-                    &mut vk::PhysicalDeviceFeatures2::default()
-                        .push_next(&mut launch)
-                        .push_next(&mut reorder),
-                );
-                let mut order =
-                    vk::PhysicalDeviceRayTracingInvocationReorderPropertiesNV::default();
-                inst.get_physical_device_properties2(
-                    physical,
-                    &mut vk::PhysicalDeviceProperties2::default()
-                        .push_next(&mut groups)
-                        .push_next(&mut order),
-                );
-                // Older cards accept the call and move nothing. They have not
-                // been measured here and keep the compute shader.
-                can_regroup = launch.ray_tracing_pipeline != 0
-                    && reorder.ray_tracing_invocation_reorder != 0
-                    && order.ray_tracing_invocation_reorder_reordering_hint
-                        == vk::RayTracingInvocationReorderModeNV::REORDER;
+                required.extend(REGROUP);
             }
-            if can_regroup {
-                required.extend(regroup);
-            }
-            // The extension builds on ray tracing pipelines.
-            let mut hairs = swept::Features::new(false);
-            if can_regroup {
-                let available = inst.enumerate_device_extension_properties(physical)?;
-                if (available.iter()).any(|x| x.extension_name_as_c_str() == Ok(swept::NAME)) {
-                    inst.get_physical_device_features2(
-                        physical,
-                        &mut vk::PhysicalDeviceFeatures2::default().push_next(&mut hairs),
-                    );
-                }
-            }
-            let can_sweep = hairs.linear != 0;
+            let can_sweep = can_regroup && sweeps(inst, physical)?;
             if can_sweep {
                 required.push(swept::NAME);
             }
@@ -718,9 +764,7 @@ impl Gpu {
             let mut b = vk::PhysicalDeviceBufferDeviceAddressFeatures::default()
                 .buffer_device_address(true);
             let supported = inst.get_physical_device_features(physical);
-            let joins = gentle::Joiner::family(inst, physical)
-                .filter(|_| supported.sparse_binding == vk::TRUE)
-                .filter(|_| std::env::var_os("ENGLANDRPG_ONE_QUEUE").is_none());
+            let joins = gentle::Joiner::family(inst, physical);
             let queue_info: Vec<_> = (std::iter::once(family).chain(joins))
                 .map(|family| {
                     vk::DeviceQueueCreateInfo::default()
@@ -738,7 +782,9 @@ impl Gpu {
             let anisotropic = supported.sampler_anisotropy == vk::TRUE;
             let features = vk::PhysicalDeviceFeatures::default()
                 .sampler_anisotropy(anisotropic)
-                .sparse_binding(joins.is_some());
+                .sparse_binding(joins.is_some())
+                .sparse_residency_buffer(joins.is_some())
+                .sparse_residency_aliased(joins.is_some());
             #[cfg(ngx)]
             let features = features
                 .shader_storage_image_write_without_format(
@@ -857,6 +903,7 @@ impl Gpu {
                 peak: 0.into(),
                 ledger: Default::default(),
                 joiner,
+                shelf: Default::default(),
             }))
         }
     }
@@ -980,6 +1027,17 @@ impl Gpu {
         open.is_some() && open == heap(F::DEVICE_LOCAL)
     }
 
+    /// Whether memory can come and go under a buffer, see pages.rs.
+    pub fn has_pages(&self) -> bool {
+        self.joiner.is_some()
+    }
+
+    /// How many bytes all buffers have at present.
+    #[cfg(test)]
+    pub fn committed_bytes(&self) -> u64 {
+        self.committed.load(Ordering::Relaxed)
+    }
+
     /// How many bytes of the card this program can still have.
     pub fn room(&self) -> Option<u64> {
         let largest = self.budgets().into_iter().max_by_key(|it| it[1]);
@@ -1006,8 +1064,10 @@ pub struct Buffer {
     pub gpu: Arc<Gpu>,
     pub raw: vk::Buffer,
     memory: vk::DeviceMemory,
-    /// In place of that, for a large one that was made beside a game.
+    /// In place of that, for a large one that was made beside a game, and for
+    /// one in which memory comes and goes.
     pieces: Vec<vk::DeviceMemory>,
+    paged: bool,
     pub size: u64,
     allocated: u64,
     host: bool,
@@ -1042,7 +1102,25 @@ impl Drop for Buffer {
 impl Buffer {
     #[track_caller]
     pub fn new(g: &Arc<Gpu>, size: u64, usage: Usage, host: bool) -> Result<Self> {
-        let owner = Location::caller();
+        Self::make(g, size, None, usage, host, Location::caller())
+    }
+
+    /// One in which memory comes and goes, see pages.rs. Only its first bytes
+    /// always have some of their own.
+    #[track_caller]
+    pub fn paged(g: &Arc<Gpu>, size: u64, stays: u64, usage: Usage) -> Result<Self> {
+        ensure!(stays <= size && g.has_pages(), "no pages for this buffer");
+        Self::make(g, size, Some(stays), usage, false, Location::caller())
+    }
+
+    fn make(
+        g: &Arc<Gpu>,
+        size: u64,
+        stays: Option<u64>,
+        usage: Usage,
+        host: bool,
+        owner: &'static Location<'static>,
+    ) -> Result<Self> {
         unsafe {
             ensure!(
                 size > 0 && (!usage.contains(Usage::STORAGE_BUFFER) || size <= g.max_storage),
@@ -1050,31 +1128,41 @@ impl Buffer {
             );
             let joiner = g.joiner.as_ref().filter(|_| {
                 let alone = host || usage.contains(Usage::ACCELERATION_STRUCTURE_STORAGE_KHR);
-                gentle::is_on() && size > gentle::PIECE && !alone
+                stays.is_some() || gentle::is_on() && size > gentle::PIECE && !alone
             });
-            let flags = joiner.map_or(vk::BufferCreateFlags::empty(), |_| {
-                vk::BufferCreateFlags::SPARSE_BINDING
-            });
-            let raw = g.dev.create_buffer(
-                &vk::BufferCreateInfo::default()
-                    .flags(flags)
-                    .size(size)
-                    .usage(usage)
-                    .sharing_mode(vk::SharingMode::EXCLUSIVE),
-                None,
-            )?;
+            let mut info = vk::BufferCreateInfo::default().size(size).usage(usage);
+            let families;
+            if let Some(joiner) = joiner {
+                info = info.flags(vk::BufferCreateFlags::SPARSE_BINDING);
+                if stays.is_some() {
+                    // What lies under it may lie under another one as well.
+                    let shared = vk::BufferCreateFlags::SPARSE_ALIASED;
+                    // Another queue fills it while this one draws.
+                    families = [g.family, joiner.family];
+                    info = info
+                        .flags(info.flags | vk::BufferCreateFlags::SPARSE_RESIDENCY | shared)
+                        .sharing_mode(vk::SharingMode::CONCURRENT)
+                        .queue_family_indices(&families);
+                }
+            }
+            let raw = g.dev.create_buffer(&info, None)?;
             let mut buf = Self {
                 gpu: g.clone(),
                 raw,
                 memory: vk::DeviceMemory::null(),
                 pieces: vec![],
+                paged: stays.is_some(),
                 size,
                 allocated: 0,
                 host,
                 device_local: false,
                 owner,
             };
-            let req = g.dev.get_buffer_memory_requirements(raw);
+            let mut req = g.dev.get_buffer_memory_requirements(raw);
+            if let Some(stays) = stays {
+                ensure!(pages::PAGE.is_multiple_of(req.alignment), "larger pages");
+                req.size = stays.next_multiple_of(pages::PAGE);
+            }
             let wanted = if host {
                 vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT
             } else {

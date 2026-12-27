@@ -7,7 +7,7 @@ use super::{Gpu, vk};
 use anyhow::{Context, Result};
 use std::{
     cell::Cell,
-    sync::{Mutex, PoisonError},
+    sync::{Mutex, MutexGuard, PoisonError},
     thread,
     time::Duration,
 };
@@ -46,13 +46,23 @@ pub(super) fn rest(bytes: u64) {
 
 /// A queue of its own that lays the pieces side by side.
 pub(super) struct Joiner {
+    pub family: u32,
     queue: vk::Queue,
     turn: Mutex<()>,
 }
 
 impl Joiner {
     /// Only one that shows no pictures, for others want something from those.
+    /// The card has to do without some of the memory of a buffer.
     pub fn family(inst: &ash::Instance, card: vk::PhysicalDevice) -> Option<u32> {
+        let does = unsafe { inst.get_physical_device_features(card) };
+        if does.sparse_binding == 0
+            || does.sparse_residency_buffer == 0
+            || does.sparse_residency_aliased == 0
+            || std::env::var_os("ENGLANDRPG_ONE_QUEUE").is_some()
+        {
+            return None;
+        }
         let families = unsafe { inst.get_physical_device_queue_family_properties(card) };
         let fits = |flags: vk::QueueFlags| {
             flags.contains(vk::QueueFlags::SPARSE_BINDING | vk::QueueFlags::TRANSFER)
@@ -63,13 +73,53 @@ impl Joiner {
 
     pub fn new(dev: &ash::Device, family: u32) -> Self {
         Self {
+            family,
             queue: unsafe { dev.get_device_queue(family, 0) },
             turn: Mutex::new(()),
         }
     }
 
-    /// Give the buffer all the room it needs. What `pieces` holds in the end
-    /// belongs to the buffer, even if something has gone wrong.
+    fn turn(&self) -> MutexGuard<'_, ()> {
+        self.turn.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Put these stretches of memory under these places. Returns once that is
+    /// so. What had been there before goes.
+    pub fn join(&self, g: &Gpu, binds: &[(vk::Buffer, vk::SparseMemoryBind)]) -> Result<()> {
+        let buffers = binds.iter().map(|(buffer, bind)| {
+            vk::SparseBufferMemoryBindInfo::default()
+                .buffer(*buffer)
+                .binds(std::slice::from_ref(bind))
+        });
+        let buffers: Vec<_> = buffers.collect();
+        let all = [vk::BindSparseInfo::default().buffer_binds(&buffers)];
+        let _turn = self.turn();
+        unsafe {
+            let fence = g.dev.create_fence(&Default::default(), None)?;
+            let sent = g.dev.queue_bind_sparse(self.queue, &all, fence);
+            let done = sent.and_then(|()| g.dev.wait_for_fences(&[fence], true, u64::MAX));
+            g.dev.destroy_fence(fence, None);
+            Ok(done?)
+        }
+    }
+
+    /// Returns once the card has done this.
+    pub fn send(&self, g: &Gpu, cmd: vk::CommandBuffer, fence: vk::Fence) -> Result<()> {
+        let one = [cmd];
+        let info = [vk::SubmitInfo::default().command_buffers(&one)];
+        let turn = self.turn();
+        unsafe { g.dev.queue_submit(self.queue, &info, fence)? };
+        drop(turn);
+        unsafe {
+            g.dev.wait_for_fences(&[fence], true, u64::MAX)?;
+            g.dev.reset_fences(&[fence])?;
+        }
+        Ok(())
+    }
+
+    /// Give a buffer the memory for this many bytes from its beginning. What
+    /// `pieces` holds in the end belongs to it, even if something has gone
+    /// wrong.
     pub fn fill(
         &self,
         g: &Gpu,
@@ -77,32 +127,29 @@ impl Joiner {
         info: &vk::MemoryAllocateInfo<'_>,
         pieces: &mut Vec<vk::DeviceMemory>,
     ) -> Result<()> {
-        let _turn = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
         let whole = info.allocation_size;
-        let fence = unsafe { g.dev.create_fence(&Default::default(), None)? };
         let mut lays = |at: u64| -> Result<()> {
             let size = PIECE.min(whole - at);
-            unsafe {
-                let memory = g.dev.allocate_memory(&info.allocation_size(size), None)?;
-                pieces.push(memory);
-                let binds = [vk::SparseMemoryBind::default()
-                    .resource_offset(at)
-                    .size(size)
-                    .memory(memory)];
-                let buffer = [vk::SparseBufferMemoryBindInfo::default()
-                    .buffer(raw)
-                    .binds(&binds)];
-                let all = [vk::BindSparseInfo::default().buffer_binds(&buffer)];
-                g.dev.queue_bind_sparse(self.queue, &all, fence)?;
-                g.dev.wait_for_fences(&[fence], true, u64::MAX)?;
-                g.dev.reset_fences(&[fence])?;
-            }
+            let memory = unsafe { g.dev.allocate_memory(&info.allocation_size(size), None)? };
+            pieces.push(memory);
+            let bind = vk::SparseMemoryBind::default()
+                .resource_offset(at)
+                .size(size)
+                .memory(memory);
+            self.join(g, &[(raw, bind)])?;
             rest(size);
             Ok(())
         };
         let done = (0..whole).step_by(PIECE as usize).try_for_each(&mut lays);
-        unsafe { g.dev.destroy_fence(fence, None) };
         done.context("no room in pieces")
+    }
+}
+
+impl Gpu {
+    /// See `Joiner::join`.
+    pub(super) fn joins(&self, binds: &[(vk::Buffer, vk::SparseMemoryBind)]) -> Result<()> {
+        let joiner = self.joiner.as_ref().context("no queue for pages")?;
+        joiner.join(self, binds)
     }
 }
 

@@ -5,6 +5,8 @@
 use super::{
     Buffer, Geometry, Part, Scene, Staging, Usage, Vertex,
     articulate::{Binding, Runs},
+    away::{self, Turns},
+    crowd,
     opened::Region,
 };
 use crate::{
@@ -16,7 +18,7 @@ use anyhow::{Result, ensure};
 use ash::vk::DescriptorBufferInfo;
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, Vec4};
-use std::ops::Range;
+use std::{ops::Range, sync::Arc};
 
 /// Half the width of a tube, taken over all sides, if its corners lie at a
 /// distance of one from its axis. A thread is as wide as the tube that it
@@ -24,18 +26,18 @@ use std::ops::Range;
 const WIDTH: f32 = 0.827;
 
 /// The middle of a ring and the radius of the thread there.
-fn middle(ring: [Vec3; RING]) -> Vec4 {
+pub(super) fn middle(ring: [Vec3; RING]) -> Vec4 {
     let middle = ring.iter().sum::<Vec3>() / RING as f32;
     let far = ring.iter().map(|p| p.distance(middle)).sum::<f32>() / RING as f32;
     middle.extend(WIDTH * far)
 }
 
-fn corners(ring: &[Vertex; RING]) -> [Vec3; RING] {
+pub(super) fn corners(ring: &[Vertex; RING]) -> [Vec3; RING] {
     ring.map(|v| v.position.truncate())
 }
 
 /// Colour and roughness of a ring. Square roots keep dark shades apart.
-fn look(ring: &[Vertex; RING]) -> [u8; 4] {
+pub(super) fn look(ring: &[Vertex; RING]) -> [u8; 4] {
     let v = &ring[0];
     let [r, g, b, _] = v.color.to_array().map(f32::sqrt);
     [r, g, b, v.position.w].map(|x| (255. * x.min(1.)).round() as u8)
@@ -52,6 +54,9 @@ pub struct Threads {
     before: u64,
     first: u32,
     specular: f32,
+    /// One more than the last face.
+    end: u32,
+    _pad: [u32; 3],
 }
 
 /// All hair of a scene. The rings and the pieces between them keep the order
@@ -59,23 +64,38 @@ pub struct Threads {
 pub(super) struct Hair {
     first: u32,
     face: u32,
+    end: u32,
     specular: f32,
     /// The middles before anything moved, with the radius.
-    rest: Buffer,
-    binding: Buffer,
+    pub rest: Arc<Buffer>,
+    pub binding: Arc<Buffer>,
     /// The first ring of each piece on skin that can be bare, and how much
     /// farther on in `binding` lies what moves it then.
     bare: Vec<[u32; 2]>,
-    looks: Buffer,
+    pub looks: Arc<Buffer>,
     /// The middles in this frame and in the last one. They take turns like
     /// the positions of everything else that moves.
-    middles: [Buffer; 2],
+    pub middles: Turns,
     /// The ring that each piece begins with. The next one ends it.
-    pieces: Buffer,
+    pub pieces: Arc<Buffer>,
+    /// The first ring of everybody whose near form comes and goes.
+    pub near: Vec<u32>,
+}
+
+/// The rings of a piece, if it is hair. `first` is the first corner of all hair.
+fn rings_of(first: u32, piece: &Piece) -> Option<Range<u32>> {
+    let first = piece.range.start.checked_sub(first)? / RING as u32;
+    Some(first..first + piece.range.len() as u32 / RING as u32)
 }
 
 impl Hair {
-    pub fn upload(stage: &mut Staging<'_>, s: &Scene, tail: &Tail) -> Result<Self> {
+    /// `absent` are not there at first.
+    pub fn upload(
+        stage: &mut Staging<'_>,
+        s: &Scene,
+        tail: &Tail,
+        absent: &[usize],
+    ) -> Result<Self> {
         let rings = s.vertices[tail.vertex as usize..].as_chunks::<RING>().0;
         let faces = &s.indices[3 * tail.triangle as usize..];
         let pieces = faces.as_chunks::<{ 3 * SIDES }>().0;
@@ -93,28 +113,35 @@ impl Hair {
         }
         let input =
             Usage::SHADER_DEVICE_ADDRESS | Usage::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
+        let (near, open) = crowd::rings(s.crowd.as_ref(), binding.len())?;
+        let open = open as usize;
+        let all = s.crowd.as_ref().and_then(|it| it.pieces()).unwrap_or(0) as usize;
         let place = |ring: &_| middle(corners(ring)).truncate();
         let moving = input | Usage::TRANSFER_SRC;
+        let owners = away::owners(s, absent, |piece| rings_of(tail.vertex, piece));
         Ok(Self {
             first: tail.vertex,
             face: tail.triangle,
+            end: tail.end,
             specular: tail.specular,
-            rest: stage.upload_each(rings, |ring| middle(corners(ring)), input)?,
-            binding: stage.upload(&binding, Usage::empty())?,
+            rest: stage.upload_open(rings, open, |ring| middle(corners(ring)), input)?,
+            binding: stage.upload_open(&binding, open, |own| *own, Usage::empty())?,
             bare,
-            looks: stage.upload_each(rings, look, Usage::SHADER_DEVICE_ADDRESS)?,
-            middles: [
-                stage.upload_each(rings, place, moving)?,
-                stage.upload_each(rings, place, moving)?,
-            ],
-            pieces: stage.upload_each(pieces, |p| (p[0] - tail.vertex) / RING as u32, input)?,
+            looks: stage.upload_open(rings, open, look, Usage::SHADER_DEVICE_ADDRESS)?,
+            middles: Turns::upload(stage, (rings, open), &owners, place, moving)?,
+            pieces: stage.upload_open(
+                pieces,
+                all,
+                |p| (p[0] - tail.vertex) / RING as u32,
+                input,
+            )?,
+            near,
         })
     }
 
     /// The rings of a piece of somebody, if it is hair.
     pub fn rings(&self, piece: &Piece) -> Option<Range<u32>> {
-        let first = piece.range.start.checked_sub(self.first)? / RING as u32;
-        Some(first..first + piece.range.len() as u32 / RING as u32)
+        rings_of(self.first, piece)
     }
 
     /// How much farther on lies what moves this piece while his skin is bare,
@@ -127,6 +154,7 @@ impl Hair {
     /// What strands.comp reads and writes in either turn.
     pub fn bound(&self, palette: &Buffer) -> [[DescriptorBufferInfo; 4]; 2] {
         self.middles
+            .both
             .each_ref()
             .map(|new| [&self.rest, palette, &self.binding, new].map(|b| b.desc()[0]))
     }
@@ -137,7 +165,7 @@ impl Hair {
             raw: Default::default(),
             mask: None,
             threads: Some(Chains::new(
-                self.middles[0].address(),
+                self.middles.both[0].address(),
                 self.rest.address() + size_of::<Vec3>() as u64,
                 self.pieces.address() + u64::from(first) * size_of::<u32>() as u64,
             )),
@@ -148,7 +176,7 @@ impl Hair {
 
     /// Where the structures find the middles of this turn.
     pub fn points(&self, turn: usize) -> u64 {
-        self.middles[turn].address()
+        self.middles.both[turn].address()
     }
 
     pub fn threads(&self, turn: usize) -> Threads {
@@ -160,11 +188,13 @@ impl Hair {
             before: self.points(turn ^ 1),
             first: self.face,
             specular: self.specular,
+            end: self.end,
+            _pad: [0; 3],
         }
     }
 
     pub fn bytes(&self) -> u64 {
-        let [a, b] = &self.middles;
+        let [a, b] = &self.middles.both;
         let all = [&self.rest, &self.binding, &self.looks, a, b, &self.pieces];
         all.iter().map(|b| b.size).sum()
     }

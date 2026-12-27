@@ -354,10 +354,7 @@ impl Footing {
         if scene.parts[shutter].kind != Kind::Rigid {
             return None;
         }
-        let indices = |i: usize| {
-            let part = &scene.parts[i];
-            &scene.indices[part.first as usize * 3..(part.first + part.count) as usize * 3]
-        };
+        let indices = |i: usize| scene.corners(&scene.parts[i]);
         let floor = Floor::read(scene, indices(floor_id))?;
         let point = |id: u32| scene.vertices[id as usize].position.truncate();
         let mut blocks = Vec::new();

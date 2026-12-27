@@ -10,6 +10,7 @@ mod clock;
 mod combat;
 mod combined;
 mod crash;
+mod crowd;
 mod dlss;
 #[cfg(test)]
 mod fibre_test;
@@ -57,7 +58,7 @@ use std::{
     env,
     fs::{self, File},
     io::{BufWriter, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     time::Instant,
 };
 
@@ -79,6 +80,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --frames 120 --route FILE --record timing|counters|movie|layers|surfaces|analysis|reference --temporal
   --passes           also time each GPU pass and CPU section of a timing replay, --bench or list
   --mesh-merge DIR  compile the supplied scene into path-traced geometry pages and exit
+  --pack-crowd      put the near forms of the people in the supplied cast into one file beside it and exit
   --mesh-stream DIR  load those pages in place of the source vertex/index file
   --mesh-cache-mib N  limit immutable shading vertices in device memory, 0 keeps all resident
   --plantings FILE   append transforms for a site's existing TreeGen species
@@ -1066,6 +1068,11 @@ fn read(o: &Options, shown: bool) -> Result<Scene> {
     let added =
         (o.cast.iter()).flat_map(|cast| (cast.yard.iter().chain(&cast.rooms)).chain(&cast.land));
     let added: Vec<_> = added.map(PathBuf::as_path).collect();
+    // Pictures of the studio show everybody in the form that he is made for.
+    let crowd = (o.cast_file.as_ref()).map(|cast| cast.with_extension(crowd::EXTENSION));
+    let crowd = crowd.filter(|file| {
+        shown && o.settings.threads && file.is_file() && gpu::brings_crowds(&o.adapter)
+    });
     let mut scene = Scene::load_with_stable(
         &o.path,
         o.mesh_stream.as_deref(),
@@ -1080,6 +1087,7 @@ fn read(o: &Options, shown: bool) -> Result<Scene> {
         scene::Stable {
             added: &added,
             beasts: &beasts,
+            crowd: crowd.as_deref(),
         },
     )?;
     if let Some(path) = &o.elder {
@@ -1143,6 +1151,14 @@ fn play(mut args: Vec<String>) -> Result<()> {
     {
         Scene::pack_mesh(scene.as_ref(), directory.as_ref())?;
         return Ok(());
+    }
+    if let [cast, action] = args.as_slice()
+        && action == "--pack-crowd"
+    {
+        let cast = Path::new(cast);
+        let men = parish::Cast::read(cast)?.men;
+        let bodies: Vec<_> = men.into_iter().map(|man| man.body).collect();
+        return crowd::pack::pack(&bodies, &cast.with_extension(crowd::EXTENSION));
     }
     let mut o = Options::parse(args.into_iter())?;
     o.go_on_where_saved()?;

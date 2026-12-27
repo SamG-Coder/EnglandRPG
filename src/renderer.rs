@@ -1099,6 +1099,7 @@ impl Renderer {
             "incomplete instance pose"
         );
         self.recall()?;
+        self.place.world.gathers(&mut self.place.pose)?;
         clock::lap("pose");
         self.place.world.start_clothing(&self.place.pose)?;
         let f = &self.film;

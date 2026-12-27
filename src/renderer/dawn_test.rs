@@ -77,6 +77,7 @@ fn village() -> Result<Scene> {
         rooms: vec![],
         landscape: None,
         hair: None,
+        crowd: None,
         camera,
         aim: Vec3::ZERO,
         track: Track::inspection(camera, Vec3::ZERO, light),

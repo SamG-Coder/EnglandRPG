@@ -73,6 +73,8 @@ pub(super) struct Reins {
     pub way: Option<Vec2>,
     pub fast: bool,
     pub back: bool,
+    /// Nobody goes faster than that now, if it is there.
+    pub limit: Option<f32>,
 }
 
 #[derive(Default)]
@@ -86,6 +88,8 @@ pub(super) struct CameraKeys {
     pub(super) loaded: bool,
     /// What water takes from his pace, up to one.
     held: f32,
+    /// He goes no faster than that now.
+    limit: Option<f32>,
 }
 impl CameraKeys {
     /// He wants to go as fast as he can.
@@ -138,7 +142,7 @@ impl CameraKeys {
             WALK_SPEED
         };
         // Normalization limits diagonals. Restore the short tap fraction.
-        let speed = speed * (1. - self.held);
+        let speed = speed.min(self.limit.unwrap_or(f32::MAX)) * (1. - self.held);
         movement.normalize_or_zero() * dt * self.axes.abs().max_element() * speed
     }
     // Mouse turns are already visible here. Arrow turns follow in draw().
@@ -276,6 +280,8 @@ pub(super) struct Input {
     run_tap: bool,
     pointer_yaw: f32,
     pitch_before_pointer: Option<f32>,
+    /// Nobody goes faster than that now, whatever the keys say.
+    pub(super) limit: Option<f32>,
 }
 impl Input {
     pub(super) fn new(focused: bool) -> Self {
@@ -434,6 +440,7 @@ impl Input {
                 || (self.run_tap && !self.held.iter().copied().any(Self::translation)),
             loaded: false,
             held: 0.,
+            limit: self.limit,
         };
         self.clear_pending();
         keys
@@ -454,6 +461,7 @@ impl Input {
             way: way.try_normalize().filter(|_| ahead >= 0.),
             fast: self.shift(),
             back: ahead < 0.,
+            limit: self.limit,
         }
     }
     // The hidden presentation check has no OS focus and injects no tap events.

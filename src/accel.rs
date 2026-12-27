@@ -2,8 +2,12 @@
 //! Wind changes only the foliage BLASes and the TLAS bounds. The renderer
 //! owns submission and retires the previous frame before recording again.
 mod articulate;
+mod away;
 mod bodies;
+mod clerk;
+mod common;
 mod corners;
+pub(crate) mod crowd;
 mod deform;
 mod dress;
 mod hair;
@@ -21,10 +25,11 @@ mod tray;
 
 use crate::{
     clock,
-    gpu::{Buffer, Gpu, Queue, Usage, swept},
+    gpu::{Buffer, Gpu, Queue, Usage, pages::Land, shelf::Mark, swept},
     motion::{Kind, Part},
     people::Crew,
-    scene::{Scene, Vertex, hair::Tail, slim::Source},
+    people::GONE,
+    scene::{Scene, Vertex, hair::Tail, slim::Source, surface_table},
 };
 use anyhow::{Context, Result, ensure};
 pub(crate) use articulate::{
@@ -35,6 +40,7 @@ use ash::vk::{
     BuildAccelerationStructureFlagsKHR as Flags, BuildAccelerationStructureModeKHR as Mode,
     PipelineStageFlags as Stage,
 };
+use away::Away;
 use bodies::Bodies;
 use bytemuck::{Pod, Zeroable};
 use deform::{Deformer, Sway};
@@ -65,7 +71,7 @@ const LOOSE: u32 = 0x8000_0000;
 const UNSEEN: u32 = 0x2000_0000;
 
 fn triangles<'a>(scene: &'a Scene, part: &Part) -> &'a [u32] {
-    &scene.indices[part.first as usize * 3..(part.first + part.count) as usize * 3]
+    scene.corners(part)
 }
 
 struct Staging<'a> {
@@ -73,6 +79,8 @@ struct Staging<'a> {
     cmd: vk::CommandBuffer,
     uploads: Vec<Buffer>,
     tray: Option<tray::Tray<'a>>,
+    /// What another place can use once it has arrived.
+    fresh: Vec<(Mark, Arc<Land>)>,
 }
 
 impl<'a> Staging<'a> {
@@ -82,6 +90,7 @@ impl<'a> Staging<'a> {
             cmd,
             uploads: vec![],
             tray: None,
+            fresh: vec![],
         }
     }
 
@@ -177,6 +186,33 @@ fn joinable(s: &Scene, threads: Option<&Tail>) -> Vec<bool> {
         fixed[planted.prototype] = false;
     }
     fixed
+}
+
+/// The surfaces of somebody that come and go, as they lie on the card.
+fn near(s: &Scene, actor: usize, hair: Option<&Hair>) -> Vec<articulate::Near> {
+    let (Some(cast), Some(hair)) = (&s.crowd, hair) else {
+        return vec![];
+    };
+    let guests = cast.guests.iter().zip(&hair.near);
+    let own = guests.filter(|(guest, _)| guest.actor == actor);
+    let all = own.flat_map(|(guest, ring)| {
+        let shapes = cast.book.form(guest.form).parts.iter();
+        shapes.zip(&guest.parts).map(move |(shape, &part)| {
+            let first = if shape.hair {
+                *ring
+            } else {
+                guest.first.corner
+            };
+            articulate::Near {
+                first: first + shape.points[0],
+                count: shape.points[1],
+                wear: s.parts[part].wear,
+                over: shape.over,
+                hair: shape.hair,
+            }
+        })
+    });
+    all.collect()
 }
 
 /// How many parts share each structure, one after the other.
@@ -538,9 +574,15 @@ pub struct UploadOptions {
     pub most: Option<u32>,
     /// Hair as round threads. The card has to know them.
     pub threads: bool,
+    /// These people are away until a pose has them.
+    pub absent: Vec<usize>,
 }
 
 pub struct World {
+    /// Whoever has a near form that comes and goes.
+    crowd: Option<crowd::Crowd>,
+    /// Whoever gives back the memory for his places while nobody sees him.
+    away: Option<Away>,
     top: Structure,
     /// One entry for each part. A part that shares the structure of an
     /// earlier one has none of its own.
@@ -573,7 +615,9 @@ pub struct World {
     openings: opened::Openings,
     pub vertices: Buffer,
     faces: corners::Faces,
-    pub maps: Buffer,
+    pub maps: Arc<Buffer>,
+    /// The memory under them. Another place can use some of it as well.
+    _lands: Vec<Arc<Land>>,
     /// Virtual address of the first material word uploaded to the buffer.
     pub map_bias: u32,
     /// Zero reads source records, -1 uses filtered images and -2 forces
@@ -700,6 +744,21 @@ impl World {
         work
     }
 
+    /// How many bytes the structures of the fixed things, the trees and the
+    /// people take.
+    #[cfg(test)]
+    pub fn holds(&self) -> [u64; 3] {
+        let mut all = [0; 3];
+        for (own, kind) in self.bottom.iter().zip(&self.kinds) {
+            let of = match kind {
+                Kind::Skinned => 2,
+                kind => usize::from(kind.deforms()),
+            };
+            all[of] += own.as_ref().map_or(0, |b| b.bytes);
+        }
+        all
+    }
+
     /// Whether an update has work to do although nothing moves.
     pub fn busy(&self) -> bool {
         self.moving.busy()
@@ -739,6 +798,10 @@ impl World {
         let threads = s.hair.clone().filter(|_| options.threads);
         let threads = threads.as_ref();
         let people = s.people();
+        ensure!(
+            s.crowd.is_none() || threads.is_some() && g.has_pages(),
+            "this card cannot bring a crowd"
+        );
         let [corner_count, face_count] = [s.vertices.len(), s.indices.len() / 3];
         let ordinary = s.parts.iter().position(|p| p.spare);
         let ordinary = ordinary.unwrap_or(s.parts.len());
@@ -772,38 +835,69 @@ impl World {
             0.
         };
         let ground_bytes = size_of_val(tables.as_slice()) - prefix_bytes;
-        let (surface_tail, filtered_surfaces, surface_bytes) = if options.filtered_maps {
-            let surface = crate::scene::surface_table::append(&s, &mut tables, map_bias as usize)?;
+        let smaller = if options.filtered_maps {
+            let made = surface_table::append(&s, &mut tables, map_bias as usize)?;
             crate::load_mark("filtered surface maps");
-            surface
+            made
         } else {
-            (0., 0, 0)
+            surface_table::Smaller::default()
         };
+        let surface_tail = smaller.address;
         // Keep CPU, vertex-cache and table addresses in the original space.
         // All GPU reads subtract the same specialization constant.
-        let maps = stage.upload_pair(&s.maps[map_bias as usize..], &tables, Usage::empty())?;
+        let bias = map_bias as usize;
+        let words = s.maps.len() + tables.len();
+        let table =
+            (surface_tail != 0.).then(|| surface_table::list(&s, surface_tail, &mut tables));
+        let sheets = crowd::Sheets::plan(s.crowd.as_ref(), words, bias, table)?;
+        let records = s.map_records()?.into_iter().chain(smaller.chains);
+        let records = records.filter(|it| it.start >= bias);
+        let records: Vec<_> = records.map(|it| it.start - bias..it.end - bias).collect();
+        let maps = [&s.maps[bias..], &tables[..]];
+        let common::Maps {
+            buffer: maps,
+            lands,
+            found,
+        } = common::Maps::upload(
+            &mut stage,
+            maps,
+            &records,
+            sheets.end - bias,
+            Usage::empty(),
+        )?;
         drop(tables);
         s.drops_maps();
         crate::load_mark("images sent");
         // Nearly all else belongs to the people, so they come next.
-        let hair = threads.map(|tail| Hair::upload(&mut stage, &s, tail));
-        let hair = hair.transpose()?;
+        let absent = &options.absent;
+        let hair = threads.map(|tail| Hair::upload(&mut stage, &s, tail, absent));
+        let mut hair = hair.transpose()?;
         let end = threads.map_or(corner_count, |t| t.vertex as usize);
-        let bodies = people.map(|from| Bodies::upload(&mut stage, &s, from, end));
-        let bodies = bodies.transpose()?;
+        let open = s.crowd.as_ref().and_then(|it| it.corners()).unwrap_or(0) as usize;
+        let bodies = people.map(|_| Bodies::upload(&mut stage, &s, [end, open], absent));
+        let mut bodies = bodies.transpose()?;
+        let places = bodies.as_mut().map(|it| &mut it.places);
+        let middles = hair.as_mut().map(|it| &mut it.middles);
+        let away = Away::new(g, places.into_iter().chain(middles).collect())?;
         crate::load_mark("bodies sent");
         let ground = articulate::Ground::default();
-        let skin = s
+        let mut skin = s
             .actors
             .iter()
-            .map(|a| {
+            .enumerate()
+            .map(|(i, a)| {
                 let places = articulate::Places {
                     bodies: bodies.as_ref().context("people without a place")?,
                     hair: hair.as_ref(),
                 };
-                articulate::Skinner::upload(g, &mut stage, &s, a, places, &ground)
+                let near = near(&s, i, hair.as_ref());
+                articulate::Skinner::upload(g, &mut stage, &s, a, places, &ground, &near)
             })
             .collect::<Result<Vec<_>>>()?;
+        for &who in &options.absent {
+            skin[who].puts_on(GONE)?;
+        }
+        let first = dress::First::new(&s, &options.absent);
         s.drops_corners(people);
         crate::load_mark("skins sent");
         let mesh = MeshInputs::upload(&mut stage, &s, options.stream_prefix, threads)?;
@@ -823,8 +917,8 @@ impl World {
         let mut bare: Vec<_> = bare.collect();
         let skinned = |p: &Part| p.kind == Kind::Skinned;
         let worn = s.parts.iter().map(|p| {
-            let worn = skinned(p) && bare[p.actor] == 0;
-            if skinned(p) && !worn {
+            let worn = skinned(p) && !p.lent && bare[p.actor] == 0;
+            if skinned(p) && !p.lent && !worn {
                 bare[p.actor] -= 1;
             }
             worn
@@ -866,10 +960,10 @@ impl World {
         joins.iter_mut().for_each(|it| *it &= options.join);
         let most = options.most.unwrap_or(u32::MAX);
         for group in groups(&s.parts[..ordinary], &joins, most) {
-            let first = poses.len();
-            let moves = s.parts[first].kind.deforms();
+            let at = poses.len();
+            let moves = s.parts[at].kind.deforms();
             let mut shape = Vec::with_capacity(group);
-            for (index, part) in s.parts.iter().enumerate().skip(first).take(group) {
+            for (index, part) in s.parts.iter().enumerate().skip(at).take(group) {
                 ensure!(
                     rigid(part.placement)
                         && (moves || part.kind == Kind::Head || part.placement == Mat4::IDENTITY),
@@ -915,16 +1009,16 @@ impl World {
             // The first part places the structure. The others keep their
             // slot without one, and each finds its own triangles there.
             if group > 1 {
-                poses[first].triangle_and_mask |= 0x00ff_ffff;
+                poses[at].triangle_and_mask |= 0x00ff_ffff;
             }
             bottom.resize_with(poses.len(), || None);
             idle.resize_with(poses.len(), Vec::new);
             let mut flags = Flags::PREFER_FAST_TRACE | Flags::ALLOW_COMPACTION;
             if moves {
-                slots.add(g, first, &shape);
+                slots.add(g, at, &shape);
                 flags = moving::flags(&shape);
-                if !dress::shows(&s, first) {
-                    idle[first] = shape;
+                if !first.shows(&s.parts[at]) {
+                    idle[at] = shape;
                     continue;
                 }
             }
@@ -936,7 +1030,7 @@ impl World {
             if full {
                 press.flush(q, &mut stage, &mut place)?;
             }
-            if press.add(g, first, shape, flags) {
+            if press.add(g, at, shape, flags) {
                 press.flush(q, &mut stage, &mut place)?;
             }
         }
@@ -953,7 +1047,8 @@ impl World {
             blas: 0,
         }));
         let mut placed_triangles = face_count as u64;
-        placed_triangles -= dress::set_aside(&mut poses, &s);
+        let aside = first.set_aside(&mut poses, &s);
+        placed_triangles -= aside.count;
         let mut hidden = 0;
         if let Some(site) = &s.site {
             poses.reserve(site.instances.len());
@@ -1009,7 +1104,21 @@ impl World {
             Flags::PREFER_FAST_TRACE | Flags::ALLOW_UPDATE,
             &mut top_bytes,
         )?;
-        let moving = Moving::new(g, slots, idle, top_bytes)?;
+        let mut moving = Moving::new(g, slots, idle, top_bytes)?;
+        moving.away = aside.away;
+        let crowd = match (&bodies, &hair) {
+            (Some(bodies), Some(hair)) => {
+                let lands = crowd::hand::Lands {
+                    bodies,
+                    hair,
+                    faces: &mesh.faces,
+                    maps: &maps,
+                    sheets: &sheets,
+                };
+                crowd::Crowd::new(g, &s, bias, lands)?
+            }
+            _ => None,
+        };
         let kinds: Vec<_> = s.parts.iter().map(|p| p.kind).collect();
         q.stamp();
         Self::record_top(q, cmd, &top, &moving, Mode::BUILD);
@@ -1025,7 +1134,7 @@ impl World {
             "coverage_table_bytes":prefix_bytes,
             "ground_table_bytes":ground_bytes,
             "terrain_omitted_bytes":u64::from(map_bias)*4,
-            "surface_table_bytes":surface_bytes,"filtered_surfaces":filtered_surfaces,
+            "found_map_bytes":found,"surface_table_bytes":smaller.bytes,"filtered_surfaces":smaller.count,
             "opacity_bytes":masks.iter().map(|m|m.bytes()).sum::<u64>(),
             "upload_ms":upload_ms,"blas_ms":press.ms+times[0],"tlas_ms":times[1],
             "blas_bytes":blas().map(|b|b.bytes).sum::<u64>(),"tlas_bytes":top.bytes,
@@ -1046,6 +1155,8 @@ impl World {
             "triangles":face_count,"vertices":corner_count
         });
         Ok(Self {
+            crowd,
+            away,
             top,
             bottom,
             moving,
@@ -1078,6 +1189,7 @@ impl World {
             vertices: mesh.vertices,
             faces: mesh.faces,
             maps,
+            _lands: lands,
             map_bias,
             ground_source,
             surface_tail,
@@ -1105,6 +1217,21 @@ impl World {
         let [his, own] = who;
         let own = self.skin.get_mut(own).context("nobody comes here")?;
         own.takes_over(from.skin.get_mut(his).context("nobody leaves there")?, by)
+    }
+
+    /// Before each picture, once the last one is done: near forms come and go
+    /// with the lens. Whoever has none yet is shown in the far one, and whoever
+    /// comes back into sight has to have room for his places first. Returns
+    /// whether somebody is on his way.
+    pub fn gathers(&mut self, frame: &mut crate::motion::Pose) -> Result<bool> {
+        let crowd = self.crowd.as_mut().map(|it| it.turn(frame));
+        let away = self.away.as_mut().map(|it| it.turn(frame));
+        Ok(crowd.transpose()?.unwrap_or(false) | away.transpose()?.unwrap_or(false))
+    }
+
+    /// No picture shows this place any more.
+    pub fn is_left(&mut self) -> Result<()> {
+        self.crowd.as_mut().map_or(Ok(()), crowd::Crowd::leave)
     }
 
     /// All steps of an update in one go.
@@ -1219,6 +1346,15 @@ impl World {
                 .write_prefix(&self.poses[..transforms.len()])?;
         }
         let mode = if rebuild { Mode::BUILD } else { Mode::UPDATE };
+        if self.crowd.as_mut().is_some_and(crowd::Crowd::arrived) {
+            // Another queue has brought it.
+            q.barrier(
+                Stage::TRANSFER,
+                Stage::ALL_COMMANDS,
+                Access::TRANSFER_WRITE,
+                Access::MEMORY_READ | Access::MEMORY_WRITE,
+            );
+        }
         q.barrier(
             BUILD | COMPUTE,
             BUILD | COMPUTE,

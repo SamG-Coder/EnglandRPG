@@ -119,9 +119,7 @@ impl Geometry {
                 }
             }
         }
-        let indices = |part: &crate::motion::Part| {
-            &scene.indices[3 * part.first as usize..3 * (part.first + part.count) as usize]
-        };
+        let indices = |part: &crate::motion::Part| scene.corners(part);
         let point = |id: u32| scene.vertices[id as usize].position.truncate();
         let terrain = |part: &crate::motion::Part| {
             part.kind == Kind::Static

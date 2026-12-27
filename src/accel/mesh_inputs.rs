@@ -8,6 +8,7 @@ use super::{
     corners::{Corner, Faces, Kinds},
     triangles,
 };
+use crate::scene::crowd::Guest;
 use anyhow::{Context, Result, ensure};
 use ash::vk;
 use bytemuck::Zeroable;
@@ -103,7 +104,12 @@ impl MeshInputs {
         let theirs = people.map_or(faces, |p| 3 * p.triangle as usize);
         let first = people.map_or(0, |p| p.vertex);
         let (rest, theirs) = scene.indices[..faces].split_at(theirs);
-        let faces = Faces::upload(stage, &kinds, rest, theirs, first)?;
+        let near = scene.crowd.iter().flat_map(|crowd| {
+            let own = |guest: &Guest| (guest.first.face, crowd.book.form(guest.form).sizes.faces);
+            crowd.guests.iter().map(own)
+        });
+        let near: Vec<_> = near.collect();
+        let faces = Faces::upload(stage, &kinds, rest, theirs, first, &near)?;
         let still = if rest.is_empty() {
             None
         } else {

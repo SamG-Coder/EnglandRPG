@@ -2,13 +2,18 @@
 //! good is packed and stored once. Only its place and its normal lie on the
 //! card twice, for this frame and for the last one. Hair has a form of its
 //! own (hair.rs) on cards that know round threads.
-use super::{Buffer, Scene, Staging, Usage, Vertex, articulate::Binding, opened::Region};
-use crate::scene::hair::People;
-use anyhow::{Result, ensure};
+use super::{
+    Buffer, Scene, Staging, Usage, Vertex,
+    articulate::Binding,
+    away::{self, Turns},
+    opened::Region,
+};
+use crate::{crowd, people::Piece, scene::hair::People};
+use anyhow::{Context, Result, ensure};
 use ash::vk::{self, DescriptorBufferInfo};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
-use std::ops::Range;
+use std::{ops::Range, sync::Arc};
 
 /// Steps to a metre for a place in the bind pose. The first step lies one
 /// metre to the right, in front of and below the origin.
@@ -57,12 +62,12 @@ pub(super) fn direction(n: Vec3) -> u32 {
 /// roughness and its specular weight. Square roots keep dark shades apart.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
-struct Look {
+pub(super) struct Look {
     uv: [f32; 4],
     shade: [u32; 2],
 }
 
-fn look(v: &Vertex) -> Look {
+pub(super) fn look(v: &Vertex) -> Look {
     let share = |x: f32, all: f32| (x.clamp(0., 1.) * all).round() as u32;
     let [r, g, b, _] = (v.color.to_array()).map(|c| share((c / 2.).sqrt(), 4095.));
     let [rough, specular] = [v.position.w, v.normal.w].map(|x| share(x, 16383.));
@@ -73,13 +78,23 @@ fn look(v: &Vertex) -> Look {
 }
 
 /// Place and normal, as articulate.comp writes them in every frame.
-type Place = [u32; 4];
+pub(super) type Place = [u32; 4];
 
 /// The most bytes that one of these buffers keeps for a corner.
 pub(crate) const CORNER: usize = size_of::<Look>();
 const _: () = assert!(size_of::<Bound>() <= CORNER && size_of::<Place>() <= CORNER);
+const _: () = assert!(
+    size_of::<Look>() == crowd::LOOK
+        && size_of::<Bound>() == crowd::BOUND
+        && size_of::<Place>() == crowd::PLACE
+);
 
-fn place(v: &Vertex) -> Place {
+/// Nobody shines, and nobody is brighter than snow.
+pub(super) fn plain(v: &Vertex) -> bool {
+    v.color.w == 0. && v.color.max_element() <= 2.
+}
+
+pub(super) fn place(v: &Vertex) -> Place {
     let [x, y, z, _] = v.position.to_array().map(f32::to_bits);
     [x, y, z, direction(v.normal.truncate())]
 }
@@ -99,10 +114,10 @@ pub struct Shared {
 pub(super) struct Bodies {
     /// Where they begin in the scene.
     from: People,
-    looks: Buffer,
-    bindings: Buffer,
+    pub looks: Arc<Buffer>,
+    pub bindings: Arc<Buffer>,
     /// The places in this frame and in the last one. They take turns.
-    pub places: [Buffer; 2],
+    pub places: Turns,
 }
 
 fn bytes<T>(count: u32) -> u64 {
@@ -111,23 +126,31 @@ fn bytes<T>(count: u32) -> u64 {
 
 impl Bodies {
     /// Everybody in the bind pose. What moves each corner follows with `bind`.
-    pub fn upload(stage: &mut Staging<'_>, s: &Scene, from: People, end: usize) -> Result<Self> {
+    /// There is room for `open` corners, of which some come and go. `absent`
+    /// are not there at first.
+    pub fn upload(
+        stage: &mut Staging<'_>,
+        s: &Scene,
+        [end, open]: [usize; 2],
+        absent: &[usize],
+    ) -> Result<Self> {
+        let from = s.people().context("nobody is here")?;
         let all = &s.vertices[from.vertex as usize..end];
-        let plain = |v: &Vertex| v.color.w == 0. && v.color.max_element() <= 2.;
         ensure!(all.iter().all(plain), "somebody shines like a lamp");
-        let count = all.len() as u32;
         let read = Usage::SHADER_DEVICE_ADDRESS;
         let build = read | Usage::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
         let moves = build | Usage::TRANSFER_SRC;
         let written = read | Usage::STORAGE_BUFFER | Usage::TRANSFER_DST;
+        let own = |piece: &Piece| {
+            let [start, end] = [piece.range.start, piece.range.end].map(|id| id - from.vertex);
+            (end as usize <= all.len()).then_some(start..end)
+        };
+        let owners = away::owners(s, absent, own);
         Ok(Self {
             from,
-            looks: stage.upload_each(all, look, read)?,
-            bindings: Buffer::new(stage.g, bytes::<Bound>(count), written, false)?,
-            places: [
-                stage.upload_each(all, place, moves)?,
-                stage.upload_each(all, place, moves)?,
-            ],
+            looks: stage.upload_open(all, open, look, read)?,
+            bindings: stage.open_room::<Bound>(all.len(), open, written)?,
+            places: Turns::upload(stage, (all, open), &owners, place, moves)?,
         })
     }
 
@@ -179,7 +202,7 @@ impl Bodies {
         with: [&Buffer; 4],
     ) -> ([[DescriptorBufferInfo; 6]; 2], u32) {
         let [palette, ties, motion, ways] = with.map(|b| b.desc()[0]);
-        let runs = (self.places.each_ref()).map(|b| b.run::<Place>(own.clone()));
+        let runs = (self.places.both.each_ref()).map(|b| b.run::<Place>(own.clone()));
         let lead = runs[0].1;
         let bindings = self.bindings.desc()[0];
         (
@@ -199,18 +222,18 @@ impl Bodies {
             .vertex_format(vk::Format::R32G32B32_SFLOAT)
             .vertex_data(address(self.points(0)))
             .vertex_stride(stride)
-            .max_vertex((self.places[0].size / stride - 1) as u32)
+            .max_vertex((self.places.both[0].size / stride - 1) as u32)
             .index_type(vk::IndexType::UINT32)
             .index_data(address(faces))
     }
 
     /// Where the structures find the places of this turn.
     pub fn points(&self, turn: usize) -> u64 {
-        self.places[turn].address()
+        self.places.both[turn].address()
     }
 
     pub fn bytes(&self) -> u64 {
-        let [now, before] = &self.places;
+        let [now, before] = &self.places.both;
         [&self.looks, &self.bindings, now, before]
             .map(|b| b.size)
             .iter()

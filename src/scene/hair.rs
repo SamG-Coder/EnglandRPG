@@ -22,6 +22,9 @@ pub struct Tail {
     /// Its first point and its first face.
     pub vertex: u32,
     pub triangle: u32,
+    /// One more than the last face. Behind those of the scene follow the ones
+    /// that only come when somebody is near (crowd.rs).
+    pub end: u32,
     /// The parts it belongs to, each with its points. They follow each other.
     pub locks: Vec<(usize, Range<u32>)>,
     /// What all hair has in common.
@@ -39,7 +42,7 @@ pub(crate) struct People {
 impl Tail {
     /// Whether this part belongs to it.
     pub(crate) fn has(&self, part: &Part) -> bool {
-        part.first >= self.triangle
+        (self.triangle..self.end).contains(&part.first)
     }
 }
 
@@ -54,7 +57,7 @@ impl Scene {
 
     /// Where the people begin, if there are any.
     pub(crate) fn people(&self) -> Option<People> {
-        let own = |p: &&Part| matches!(p.kind, Kind::Head | Kind::Skinned);
+        let own = |p: &&Part| matches!(p.kind, Kind::Head | Kind::Skinned) && !p.lent;
         let part = self.parts.iter().filter(own).min_by_key(|p| p.first)?;
         let ids = &self.indices[3 * part.first as usize..][..3 * part.count as usize];
         Some(People {
@@ -139,7 +142,7 @@ pub(crate) fn gather(scene: &mut Scene) {
     let mut hair: Vec<(usize, Range<u32>)> = vec![];
     let mut specular = 0.;
     for (i, part) in scene.parts.iter().enumerate() {
-        if part.layer != Some(Layer::Hair) || part.spare {
+        if part.layer != Some(Layer::Hair) || part.spare || part.lent {
             continue;
         }
         let ids = &scene.indices[3 * part.first as usize..][..3 * part.count as usize];
@@ -180,7 +183,7 @@ pub(crate) fn gather(scene: &mut Scene) {
         points.apply(&mut scene.wind);
     }
     faces.apply(scene.indices.as_chunks_mut::<3>().0);
-    for part in &mut scene.parts {
+    for part in scene.parts.iter_mut().filter(|p| !p.lent) {
         part.first = faces.place(part.first);
     }
     let shift = |range: &mut Range<u32>| {
@@ -211,6 +214,7 @@ pub(crate) fn gather(scene: &mut Scene) {
     scene.hair = Some(Tail {
         vertex: points.tail,
         triangle: faces.tail,
+        end: (scene.indices.len() / 3) as u32,
         locks: hair,
         specular,
     });

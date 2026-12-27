@@ -13,7 +13,7 @@ use std::sync::Arc;
 const EASE: f32 = 0.18;
 
 /// So many metres away somebody in a crowd gets the form for a closer look, and
-/// so many he keeps it, as he looks in a picture 60 degrees wide.
+/// so many he keeps it, as `Camera::away` counts them.
 const CLOSE: [f32; 2] = [7., 8.];
 
 /// Somebody with everything that was fitted to him.
@@ -152,10 +152,9 @@ impl Close {
 impl Dress {
     /// Show whoever is one of a crowd in the form for his distance.
     pub fn look(&mut self, pose: &mut Pose) {
-        let film = (0.5 * pose.camera.fov.to_radians()).tan() / 30f32.to_radians().tan();
         let people = pose.actors.iter().zip(&mut pose.dress);
         for (close, (frame, dress)) in self.close.iter_mut().zip(people) {
-            *dress = close.form(*dress, frame.root.distance(pose.camera.eye) * film);
+            *dress = close.form(*dress, pose.camera.away(frame.root));
         }
     }
 

@@ -33,6 +33,7 @@ struct Hair {
     uvec2 pieces, looks, rest, now, before; // device addresses
     uint first;     // its first face
     float specular; // of all hair
+    uint end;       // one more than the last face
 };
 // Everything else of people, see bodies.glsl.
 struct Bodies {

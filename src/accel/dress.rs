@@ -2,29 +2,53 @@
 //! on the card. One that does not show stays out of the scene structure. It
 //! has none of its own, and nothing is done for it until it comes back.
 use super::*;
+use crate::people::GONE;
 
 /// How many updates hair stays away after the garment above it. The skin has
 /// settled in the picture by then, so single hairs do not stand out as specks.
 pub(super) const BARE: u32 = 6;
 
-/// Whether a part shows with what its owner wears at the start.
-pub(super) fn shows(s: &Scene, part: usize) -> bool {
-    let part = &s.parts[part];
-    let dress = s.actors.get(part.actor).map_or(0, |a| a.dress);
-    part.wear.shows(dress)
+/// What everybody wears at the start.
+pub(super) struct First(Vec<u32>);
+
+/// What does not show at the start.
+#[derive(Default)]
+pub(super) struct Aside {
+    /// Triangles of it.
+    pub count: u64,
+    /// What never comes off those who are away, and how it stands otherwise.
+    pub away: Vec<(usize, Instance)>,
 }
 
-/// Take out what nobody wears at the start. Returns how many triangles that
-/// leaves aside.
-pub(super) fn set_aside(poses: &mut [Instance], s: &Scene) -> u64 {
-    let mut aside = 0;
-    for (i, (pose, part)) in poses.iter_mut().zip(&s.parts).enumerate() {
-        if !shows(s, i) {
-            pose.leave();
-            aside += u64::from(part.count);
-        }
+impl First {
+    /// `absent` are away until a pose has them.
+    pub fn new(s: &Scene, absent: &[usize]) -> Self {
+        let mut all: Vec<_> = s.actors.iter().map(|a| a.dress).collect();
+        absent.iter().for_each(|&actor| all[actor] = GONE);
+        Self(all)
     }
-    aside
+
+    pub fn shows(&self, part: &Part) -> bool {
+        let dress = self.0.get(part.actor);
+        part.wear.shows(dress.copied().unwrap_or(0))
+    }
+
+    /// Take out what does not show.
+    pub fn set_aside(&self, poses: &mut [Instance], s: &Scene) -> Aside {
+        let mut aside = Aside::default();
+        for (i, (pose, part)) in poses.iter_mut().zip(&s.parts).enumerate() {
+            if self.shows(part) {
+                continue;
+            }
+            if part.wear == Default::default() && !part.spare {
+                aside.away.push((i, *pose));
+            }
+            pose.leave();
+            // Those of a file are in no list of faces.
+            aside.count += if part.lent { 0 } else { u64::from(part.count) };
+        }
+        aside
+    }
 }
 
 impl Instance {

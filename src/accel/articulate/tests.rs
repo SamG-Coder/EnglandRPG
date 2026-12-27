@@ -150,7 +150,7 @@ fn posed_surface_history() -> Result<()> {
         for (to, turn) in drawn.iter().zip([world.turn, world.turn ^ 1]) {
             unsafe {
                 g.dev
-                    .cmd_copy_buffer(cmd, places[turn].raw, to.raw, &regions)
+                    .cmd_copy_buffer(cmd, places.both[turn].raw, to.raw, &regions)
             };
         }
         queue.barrier(

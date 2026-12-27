@@ -1,7 +1,9 @@
 //! An optional fitted exterior for Village lighting and wardrobe reviews.
 //! Append after planting so existing primitive and map addresses are stable.
+use super::crowd::{First, Guest};
 use super::{Capacity, Scene, Vertex, map_address, map_entries, map_words};
 use crate::bulk;
+use crate::crowd::{Book, Map};
 use crate::motion::{Kind, Part};
 use crate::nvidia::layers::Layer;
 use crate::people::{
@@ -14,7 +16,7 @@ use glam::{Mat4, Quat, Vec3};
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs::{self, File},
+    fs,
     path::{Path, PathBuf},
 };
 
@@ -136,14 +138,44 @@ pub(super) fn reserve(all: &[Outfit], capacity: &mut Capacity) -> Result<()> {
     Ok(())
 }
 
-/// The words of these files behind so many others, with equal ones only once.
-fn room<'a>(maps: impl Iterator<Item = &'a (PathBuf, usize)>, mut taken: usize) -> Result<usize> {
-    let (mut seen, mut most) = (BTreeSet::new(), 0);
-    for (file, words) in maps {
-        if seen.insert((words, bulk::glance(file)?)) {
-            taken = super::next_map(taken) + words;
+/// One of his maps.
+struct Swatch {
+    file: PathBuf,
+    /// The number of the sheet from which he gets a smaller copy.
+    small: Option<usize>,
+    words: usize,
+}
+
+impl Swatch {
+    fn name(&self) -> &str {
+        let name = self.file.file_name().and_then(|name| name.to_str());
+        name.unwrap_or_default()
+    }
+
+    /// Tells it from others of its length.
+    fn glance(&self) -> Result<Vec<u8>> {
+        match self.small {
+            Some(sheet) => Ok(sheet.to_le_bytes().to_vec()),
+            None => bulk::glance(&self.file),
         }
-        most = most.max(*words);
+    }
+
+    fn read(&self, book: Option<&Book>, maps: &mut Vec<u32>) -> Result<()> {
+        match self.small {
+            Some(sheet) => book.context("no file to read")?.read_small(sheet, maps),
+            None => bulk::read(maps, self.words, &self.file, 0),
+        }
+    }
+}
+
+/// The words of these files behind so many others, with equal ones only once.
+fn room<'a>(maps: impl Iterator<Item = &'a Swatch>, mut taken: usize) -> Result<usize> {
+    let (mut seen, mut most) = (BTreeSet::new(), 0);
+    for map in maps {
+        if seen.insert((map.words, map.glance()?)) {
+            taken = super::next_map(taken) + map.words;
+        }
+        most = most.max(map.words);
     }
     // Each is read behind the others before it is known to be there already.
     Ok(super::next_map(taken) + most)
@@ -189,6 +221,11 @@ pub(super) fn place_with(
 }
 
 impl Item {
+    /// The name of the map on it.
+    fn map(&self) -> Option<&String> {
+        (self.swatch.as_ref()).or(self.surface.then_some(&self.asset))
+    }
+
     fn validate_sections(&self) -> Result<()> {
         let mut left = self.triangles;
         for s in &self.sections {
@@ -238,6 +275,8 @@ struct Asset {
     mesh: PathBuf,
     cloth: Option<cloth::Pattern>,
     surface: Option<usize>,
+    /// It comes from the file of the crowd when somebody is near.
+    lent: bool,
 }
 
 pub(super) struct Outfit {
@@ -250,7 +289,27 @@ pub(super) struct Outfit {
     pub light: bool,
     pub armed: bool,
     pub vertices: usize,
-    maps: Vec<(PathBuf, usize)>,
+    maps: Vec<Swatch>,
+    /// The number of his near form in the file of the crowd.
+    form: Option<usize>,
+    /// All that this form is made of.
+    near: Vec<String>,
+}
+
+/// The files behind the near form of one of a crowd, in the order of their
+/// names. Nobody else has any.
+fn near_files(m: &Manifest) -> Vec<String> {
+    if !m.light || !m.items.iter().any(|item| item.far) {
+        return vec![];
+    }
+    let near = m.items.iter().filter(|item| item.worn && !item.far);
+    let maps = m.items.iter().filter(|item| item.worn);
+    let maps = maps.filter_map(|item| item.map().map(|key| format!("{key}.maps")));
+    let files: BTreeSet<_> = near
+        .map(|item| format!("{}.bin", item.asset))
+        .chain(maps)
+        .collect();
+    files.into_iter().collect()
 }
 
 pub(super) fn identifier(value: &str) -> bool {
@@ -287,13 +346,15 @@ fn check_names(items: &[Item]) -> Result<()> {
 impl Outfit {
     /// Whoever can `change` brings everything that he owns and all of his
     /// hair. Nobody else brings more than what shows.
-    pub(super) fn open(path: &Path, change: bool, capacity: &mut Capacity) -> Result<Self> {
-        let file = File::open(path).context("opening resident manifest")?;
-        ensure!(
-            file.metadata()?.len() <= 65536,
-            "resident manifest too large"
-        );
-        let m: Manifest = serde_json::from_reader(file)?;
+    pub(super) fn open(
+        path: &Path,
+        change: bool,
+        capacity: &mut Capacity,
+        book: Option<&Book>,
+    ) -> Result<Self> {
+        let text = fs::read(path).context("opening resident manifest")?;
+        ensure!(text.len() <= 65536, "resident manifest too large");
+        let m: Manifest = serde_json::from_slice(&text)?;
         let root = path.parent().context("resident directory")?;
         let origin = Vec3::from(m.origin);
         ensure!(
@@ -312,6 +373,22 @@ impl Outfit {
             "only one of a crowd has another form"
         );
         let change = change && m.motion.is_some() && !m.light;
+        let near = near_files(&m);
+        let form = match book {
+            Some(book) if !near.is_empty() => book.find(root, &text, &near)?,
+            _ => None,
+        };
+        let small = |name: &str| {
+            let own = (book.zip(form)).map(|(book, form)| (book, &book.form(form).maps));
+            own.and_then(|(book, maps)| {
+                maps.iter().find_map(|map| match map {
+                    Map::Lent { name: own, sheet } if own == name => {
+                        Some((*sheet, book.sheet(*sheet).small_words()))
+                    }
+                    _ => None,
+                })
+            })
+        };
         let mut items = Vec::with_capacity(m.items.len());
         let mut maps = Vec::new();
         let mut atlas = BTreeMap::new();
@@ -325,35 +402,44 @@ impl Outfit {
             );
             item.validate_sections()?;
             let asset = root.join(format!("{}.bin", item.asset));
-            let f = fs::metadata(&asset);
-            let f = f.with_context(|| format!("opening {}", asset.display()))?;
-            let bytes = item.vertices * size_of::<Vertex>() + 12 * item.triangles;
-            ensure!(f.len() == bytes as u64, "wrong size for {}", item.asset);
-            vertices += item.vertices;
-            triangles += item.triangles;
+            let lent = form.is_some() && !item.far;
+            if !lent {
+                let f = fs::metadata(&asset);
+                let f = f.with_context(|| format!("opening {}", asset.display()))?;
+                let bytes = item.vertices * size_of::<Vertex>() + 12 * item.triangles;
+                ensure!(f.len() == bytes as u64, "wrong size for {}", item.asset);
+                vertices += item.vertices;
+                triangles += item.triangles;
+            }
             ensure!(
                 !(item.surface && item.swatch.is_some()),
                 "ambiguous garment map"
             );
-            let surface =
-                if let Some(key) = item.swatch.as_ref().or(item.surface.then_some(&item.asset)) {
-                    ensure!(identifier(key), "invalid item map name");
-                    let index = if let Some(&index) = atlas.get(key) {
-                        index
-                    } else {
-                        let map = root.join(format!("{key}.maps"));
-                        let words = map_words(&map)?;
-                        ensure!((words - 2).is_multiple_of(3), "bad item surface size");
-                        texels += (words - 2) / 3;
-                        ensure!(texels <= TEXELS, "resident material budget exceeded");
-                        atlas.insert(key.clone(), maps.len());
-                        maps.push((map, words));
-                        maps.len() - 1
-                    };
-                    Some(index)
+            let surface = if let Some(key) = item.map() {
+                ensure!(identifier(key), "invalid item map name");
+                let index = if let Some(&index) = atlas.get(key) {
+                    index
                 } else {
-                    None
+                    let name = format!("{key}.maps");
+                    let file = root.join(&name);
+                    let small = small(&name);
+                    let words = small.map_or_else(|| map_words(&file), |(_, n)| Ok(n))?;
+                    let planes = if small.is_some() { 1 } else { 3 };
+                    ensure!((words - 2).is_multiple_of(planes), "bad item surface size");
+                    texels += (words - 2) / planes;
+                    ensure!(texels <= TEXELS, "resident material budget exceeded");
+                    atlas.insert(key.clone(), maps.len());
+                    maps.push(Swatch {
+                        file,
+                        small: small.map(|(sheet, _)| sheet),
+                        words,
+                    });
+                    maps.len() - 1
                 };
+                Some(index)
+            } else {
+                None
+            };
             ensure!((1..=16).contains(&item.link), "invalid ring of mail");
             let cloth = item
                 .fabric
@@ -379,6 +465,7 @@ impl Outfit {
                 item,
                 mesh: asset,
                 surface,
+                lent,
             });
         }
         let over = covers(&items.iter().map(|a| &a.item).collect::<Vec<_>>());
@@ -404,6 +491,8 @@ impl Outfit {
             armed: m.armed,
             vertices,
             maps,
+            form,
+            near,
         })
     }
 
@@ -414,7 +503,7 @@ impl Outfit {
         scene: &mut Scene,
         manner: u32,
         [fights, flesh]: [bool; 2],
-    ) -> Result<()> {
+    ) -> Result<Vec<usize>> {
         let placement = Mat4::from_rotation_translation(self.rotation, self.origin);
         let items = self.items.iter().enumerate();
         let two = self.items.iter().any(|a| a.item.far);
@@ -440,10 +529,31 @@ impl Outfit {
             }
         });
         let mut addresses = Vec::with_capacity(self.maps.len());
-        for (file, words) in self.maps {
-            let read = |maps: &mut Vec<u32>| bulk::read(maps, words, &file, 0);
-            addresses.push(map_address(place_with(&mut scene.maps, read)?)?);
+        let book = scene.crowd.as_ref().map(|crowd| crowd.book.clone());
+        for map in &self.maps {
+            let read = |maps: &mut Vec<u32>| map.read(book.as_deref(), maps);
+            addresses.push(place_with(&mut scene.maps, read)?);
         }
+        let mut guest = match (self.form, &book) {
+            (Some(form), Some(book)) => {
+                let stays = |map: &Map| match map {
+                    Map::Stays(name) => {
+                        let own = self.maps.iter().position(|map| map.name() == name);
+                        Ok(Some(addresses[own.context("a map got lost")?]))
+                    }
+                    Map::Lent { .. } => Ok(None),
+                };
+                let maps = book.form(form).maps.iter().map(stays);
+                Some(Guest {
+                    actor: scene.actors.len(),
+                    form,
+                    parts: vec![],
+                    maps: maps.collect::<Result<_>>()?,
+                    first: First::default(),
+                })
+            }
+            _ => None,
+        };
         // A girdle was fitted over one of these.
         let thick = |a: &Asset| matches!(&a.item.slot[..], "cote" | "aketon" | "mail");
         let below = self.items.iter().enumerate().filter(|(_, a)| thick(a));
@@ -477,8 +587,31 @@ impl Outfit {
                 mesh,
                 mut cloth,
                 surface,
+                lent,
             } = asset;
-            let base = surface.map(|index| addresses[index]);
+            if lent {
+                let (Some(a), Some(guest), Some(book)) = (&mut actor, &mut guest, &book) else {
+                    anyhow::bail!("a form without anybody");
+                };
+                a.wide.push(0.);
+                let form = book.form(guest.form);
+                for shape in form.parts.iter().filter(|s| s.item == bit as u32) {
+                    guest.parts.push(scene.parts.len());
+                    let mut part = Part::new(&shape.name, 0, 0, Kind::Skinned);
+                    part.layer = Some(shape.layer);
+                    part.lent = true;
+                    part.wear = Wear {
+                        item: 1 << bit,
+                        under: 0,
+                    };
+                    part.placement = placement;
+                    part.actor = guest.actor;
+                    scene.parts.push(part);
+                }
+                continue;
+            }
+            let base = surface.map(|index| map_address(addresses[index]));
+            let base = base.transpose()?;
             if let Some(a) = &mut actor {
                 let opened = item.opened(&a.walk);
                 let sleeved = cloth.as_ref().is_some_and(cloth::Pattern::sleeved);
@@ -675,17 +808,54 @@ impl Outfit {
             a.walk.make_room(a.room(a.dress));
             scene.actors.push(a);
         }
+        if let (Some(guest), Some(crowd)) = (guest, &mut scene.crowd) {
+            ensure!(
+                guest.parts.len() == crowd.book.form(guest.form).parts.len(),
+                "a form with other items"
+            );
+            crowd.guests.push(guest);
+        }
         if !scene.wind.is_empty() {
             scene.wind.resize(scene.vertices.len(), 0);
         }
-        Ok(())
+        Ok(addresses)
     }
+}
+
+/// One of a crowd in a scene of his own, for the file of near forms.
+pub(crate) struct Alone {
+    pub scene: Scene,
+    /// The name of each of his maps, and where it lies.
+    pub maps: Vec<(String, usize)>,
+    /// What his near form is made of.
+    pub files: Vec<String>,
+}
+
+/// Nobody if he has only one form, or hairs that something hides.
+pub(crate) fn alone(manifest: &Path) -> Result<Option<Alone>> {
+    let mut capacity = Capacity::default();
+    let outfit = Outfit::open(manifest, false, &mut capacity, None)?;
+    if outfit.near.is_empty() || !outfit.hidden.is_empty() {
+        return Ok(None);
+    }
+    let names: Vec<_> = (outfit.maps.iter())
+        .map(|map| map.name().to_owned())
+        .collect();
+    let files = outfit.near.clone();
+    let mut scene = Scene::empty();
+    let addresses = outfit.append(&mut scene, 0, [false; 2])?;
+    super::hair::gather(&mut scene);
+    Ok(Some(Alone {
+        scene,
+        maps: names.into_iter().zip(addresses).collect(),
+        files,
+    }))
 }
 
 /// Where he keeps his hairs if he cannot change, without a scene.
 #[cfg(test)]
 pub(crate) fn strands(manifest: &Path) -> Result<Vec<crate::people::Stretch>> {
-    let m: Manifest = serde_json::from_reader(File::open(manifest)?)?;
+    let m: Manifest = serde_json::from_slice(&fs::read(manifest)?)?;
     let folder = manifest.parent().context("resident directory")?;
     let worn = m.items.iter().filter(|item| item.worn);
     Ok(coverage::left(&coverage::read(folder, worn)?))
@@ -792,7 +962,11 @@ fn there_is_just_enough_room_for_what_they_share() {
         let record: Vec<u32> = [side, side].into_iter().chain(texels).collect();
         let path = folder.join(name);
         fs::write(&path, bytemuck::cast_slice(&record)).unwrap();
-        (path, record.len())
+        Swatch {
+            file: path,
+            small: None,
+            words: record.len(),
+        }
     };
     // The largest one comes twice, and once more at the end.
     let all = [
@@ -807,8 +981,8 @@ fn there_is_just_enough_room_for_what_they_share() {
     let words = room(all.iter(), maps.len()).unwrap();
     maps.reserve_exact(words - maps.len());
     let had = maps.capacity();
-    for (path, words) in &all {
-        place_with(&mut maps, |maps| bulk::read(maps, *words, path, 0)).unwrap();
+    for map in &all {
+        place_with(&mut maps, |maps| map.read(None, maps)).unwrap();
     }
     assert!(maps.capacity() == had && maps.len() + 3 * 40 * 40 + 34 > had);
     assert_eq!(map_entries(&maps).unwrap().len(), 4);

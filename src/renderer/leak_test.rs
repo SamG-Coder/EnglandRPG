@@ -55,6 +55,7 @@ fn chamber(center: Vec3) -> Result<Scene> {
         rooms: vec![],
         landscape: None,
         hair: None,
+        crowd: None,
         camera,
         aim,
         track: Track::inspection(camera, aim, light),

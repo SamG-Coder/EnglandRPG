@@ -93,6 +93,8 @@ impl Place {
         // Its images go with all the others as soon as the card has them.
         let terrain = terrain::Terrain::new(g, q, &s, ground)?;
         crate::load_mark("ground images");
+        // Nobody sees them before he comes, and then only a few at a time.
+        let absent = if q.is_beside() { s.heavy() } else { vec![] };
         let mut world = World::upload(
             g,
             q,
@@ -109,6 +111,7 @@ impl Place {
                 join: settings.join,
                 most: q.is_beside().then_some(SHARE),
                 threads,
+                absent,
             },
         )?;
         crate::load_mark("world uploaded");
@@ -223,7 +226,8 @@ impl Place {
 
     /// Everybody is in this pose from now on, and his clothes hang still. Then
     /// little is left to do in the first picture that shows them.
-    pub fn poses(&mut self, q: &mut Queue, pose: Pose) -> Result<()> {
+    pub fn poses(&mut self, q: &mut Queue, mut pose: Pose) -> Result<()> {
+        self.world.gathers(&mut pose)?;
         // Beside a game the card takes only a few people behind each picture.
         let all = pose.actors.len();
         let few = if gentle::is_on() { FEW } else { all.max(1) };
@@ -279,6 +283,7 @@ impl Renderer {
         (first.light, first.fill, first.hour) = (last.light, last.fill, last.hour);
         (first.weather, first.wind) = (last.weather, last.wind);
         (first.gain, first.fire_power) = (last.gain, last.fire_power);
+        before.world.is_left()?;
         self.place.poses(&mut self.q, first)?;
         self.place.old_wind = f32::NAN;
         self.camera = eye;

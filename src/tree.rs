@@ -363,6 +363,7 @@ pub fn studio(tree: Tree) -> Result<Scene> {
         layers: Default::default(),
         landscape: None,
         hair: None,
+        crowd: None,
         camera,
         aim,
         light,

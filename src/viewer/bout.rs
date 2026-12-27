@@ -362,6 +362,11 @@ impl Bout {
         }
     }
 
+    /// He goes no faster than that, on foot or on a horse.
+    pub fn limits(&mut self, pace: Option<f32>) {
+        self.input.limit = pace;
+    }
+
     /// What the keys ask of the horse below him.
     pub fn reins(&self) -> Reins {
         self.input.reins(self.control.forward)

@@ -67,6 +67,12 @@ impl Lock {
         self.line.along(at)[0] > self.long() - LAST
     }
 
+    /// Metres until he comes out of it on the other side, if he is in it.
+    pub fn left(&self, at: Vec2) -> Option<f32> {
+        let within = matches!(self.stage(at), Stage::Before | Stage::Open);
+        within.then(|| self.long() - self.line.along(at)[0])
+    }
+
     /// What has to be added to a place here for the same place there.
     pub fn shift(&self) -> Vec3 {
         self.shift.into()

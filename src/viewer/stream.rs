@@ -185,6 +185,11 @@ impl Stream {
         Ok(())
     }
 
+    /// It is on its way to the card.
+    pub fn builds(&self) -> bool {
+        matches!(self.part, Some(Part::Builds(..)))
+    }
+
     /// It has been read, and the card has no room for it.
     pub fn waits(&self) -> bool {
         matches!(self.part, Some(Part::Waits(..)))

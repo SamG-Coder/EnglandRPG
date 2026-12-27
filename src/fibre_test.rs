@@ -198,6 +198,7 @@ fn strand(
         rooms: vec![],
         landscape: None,
         hair: None,
+        crowd: None,
         camera,
         aim: P,
         track: Track::inspection(camera, P, light),

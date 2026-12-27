@@ -3,12 +3,19 @@
 //! folded form keeps the roughness in the alpha byte of the colour and leaves
 //! the third plane out, as the smaller copies do (surface_mips.rs). A ray
 //! still reads the same bytes.
-use super::{Scene, map_address, map_entries, next_map};
+use super::{Scene, map_address, map_entries, next_record};
 use anyhow::{Result, ensure};
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    ops::Range,
+};
 
 /// The highest bit in the width of a record marks a folded one.
 pub(crate) const FOLDED: u32 = 1 << 31;
+
+/// Room for the large ones to begin with a page each, before what has been
+/// folded leaves more than that.
+pub(super) const MOVES: usize = 64 * crate::crowd::GRAIN as usize;
 
 /// Width, height and planes from the first two words of a record.
 pub(crate) fn shape(header: &[u32]) -> (usize, usize, usize) {
@@ -24,7 +31,33 @@ fn plain(texels: &[u32]) -> bool {
     colour.iter().all(|c| c >> 24 == 255) && orm.iter().all(|v| v >> 16 == 0xff00)
 }
 
+/// The folded form of a record that allows it.
+pub(super) fn folded(record: &[u32]) -> Option<Vec<u32>> {
+    let (w, h, planes) = shape(record);
+    let texels = &record[2..];
+    if planes == 2 {
+        return Some(record.to_vec());
+    }
+    if !plain(texels) {
+        return None;
+    }
+    let n = w * h;
+    let colour = (0..n).map(|i| (texels[i] & 0x00ff_ffff) | ((texels[2 * n + i] & 0xff00) << 16));
+    let head = [w as u32 | FOLDED, h as u32];
+    let words = head.into_iter().chain(colour);
+    Some(words.chain(texels[n..2 * n].iter().copied()).collect())
+}
+
 impl Scene {
+    /// Where each map lies.
+    pub(crate) fn map_records(&self) -> Result<Vec<Range<usize>>> {
+        let long = |at: usize| {
+            let (w, h, planes) = shape(&self.maps[at..]);
+            at..at + 2 + planes * w * h
+        };
+        Ok(map_entries(&self.maps)?.into_iter().map(long).collect())
+    }
+
     /// Fold every record that allows it and send its surfaces to the new
     /// place. Returns how many words that saves. Nothing that looks up a map
     /// by its old address may run after this.
@@ -52,6 +85,14 @@ impl Scene {
             }
         }
         kept.extend(&second);
+        // The near form of a crowd needs some of them as well.
+        let lent = |scene: &mut Self, f: &mut dyn FnMut(&mut usize)| {
+            let guests = scene.crowd.iter_mut().flat_map(|it| &mut it.guests);
+            guests.for_each(|guest| guest.maps.iter_mut().flatten().for_each(&mut *f));
+        };
+        lent(self, &mut |at| {
+            used.insert(*at);
+        });
         // Where each of them goes, and whether it is folded there. Tight ones
         // of an older export may need room between them that they do not have.
         let (mut moves, mut end, mut late) = (Vec::with_capacity(entries.len()), 0, 0);
@@ -59,15 +100,16 @@ impl Scene {
             let (w, h, planes) = shape(&self.maps[at..]);
             let texels = &self.maps[at + 2..at + 2 + planes * w * h];
             let folds = planes == 3 && used.contains(&at) && !kept.contains(&at) && plain(texels);
+            let words = 2 + if folds { 2 * w * h } else { texels.len() };
             // The second layer of the ground follows the first without a gap.
             let to = if second.contains(&at) {
                 end
             } else {
-                next_map(end)
+                next_record(end, words)
             };
             moves.push((at, to, folds));
             late = late.max(to.saturating_sub(at));
-            end = to + 2 + if folds { 2 * w * h } else { texels.len() };
+            end = to + words;
         }
         // A whole city has gigabytes of them, so nothing is copied. From front
         // to back none is written over before it has been read.
@@ -109,6 +151,7 @@ impl Scene {
                 v.uv.z = last[1];
             }
         }
+        lent(self, &mut |at| *at = moved[at]);
         self.layers = self.layers.moved(|at| moved.get(&at).copied())?;
         ensure!(
             map_entries(&self.maps)?.into_iter().eq(moved.into_values()),
@@ -121,6 +164,10 @@ impl Scene {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        crowd::GRAIN,
+        scene::{LARGE, next_map},
+    };
     use std::path::Path;
 
     /// One record. A plain one holds nothing but colour, slope and roughness.
@@ -199,11 +246,19 @@ mod tests {
     }
 
     /// An older export has no room between its maps. If some of them get
-    /// shorter, the next ones still have to begin where they may.
+    /// shorter, the next ones still have to begin where they may. Large ones
+    /// begin with a page of the card.
     #[test]
     fn tight_maps_find_room_as_well() {
         let mut s = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
-        let kinds = [(5, 3, false), (3, 3, true), (8, 8, true), (2, 7, false)];
+        let kinds = [
+            (5, 3, false),
+            (3, 3, true),
+            (512, 300, true),
+            (8, 8, true),
+            (512, 300, false),
+            (2, 7, false),
+        ];
         let mut old = vec![];
         s.maps.clear();
         for (seed, (w, h, plain)) in (1..).zip(kinds) {
@@ -222,6 +277,8 @@ mod tests {
             let b = v.uv.z as usize;
             assert_eq!(b, next_map(b));
             let planes = if plain { 2 } else { 3 };
+            let large = 2 + planes * (w * h) as usize >= LARGE;
+            assert!(!large || b.is_multiple_of(GRAIN as usize));
             assert_eq!(shape(&s.maps[b..]), (w as usize, h as usize, planes));
             for i in 0..(w * h) as usize {
                 assert_eq!(texel(&before, a, i), texel(&s.maps, b, i));

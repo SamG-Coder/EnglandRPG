@@ -18,7 +18,9 @@ layout(buffer_reference,std430,buffer_reference_align=16) readonly buffer HairRe
 // Marks the number of a corner. The rest counts three to a piece.
 const uint THREAD=0x80000000u;
 
-bool isThread(int face) { return roundHair!=0u && uint(face)>=frame.hair.first; }
+bool isThread(int face) {
+    return roundHair!=0u && uint(face)-frame.hair.first<frame.hair.end-frame.hair.first;
+}
 // The face that a hit primitive is, or the first one it stands for.
 int hitFace(int base,int primitive) { return base+primitive*(isThread(base)?6:1); }
 uint threadPiece(int face) { return (uint(face)-frame.hair.first)/6u; }

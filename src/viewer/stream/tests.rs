@@ -29,15 +29,6 @@ const TURNS: u32 = 10;
 /// The size of one piece of what another program holds on the card.
 const PIECE: u64 = 256 << 20;
 
-/// Why the place behind a lock is not there when he comes through.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Dark {
-    /// Another program holds so much of the card that there is no room.
-    Full,
-    /// He is in the lock already, and does not wait until it has come.
-    Late,
-}
-
 /// What one picture has cost.
 struct Row {
     lock: usize,
@@ -64,7 +55,6 @@ struct Probe {
     start: Instant,
     rows: Vec<Row>,
     /// What the card holds, and what is left of it.
-    memory: Vec<(String, u64, u64)>,
     /// How he goes: he runs if it is true.
     runs: bool,
     /// Streamline fails once while both places are there.
@@ -73,7 +63,12 @@ struct Probe {
     turns: bool,
     /// He begins where the saved game has him.
     goes_on: bool,
-    dark: Option<Dark>,
+    /// Another program holds so much of the card that no place behind a lock has
+    /// room, so it gets dark.
+    full: bool,
+    /// He begins in the lock and goes on at once, before the other place has
+    /// come. It does not get dark for all that.
+    soon: bool,
     /// What the other program holds.
     holds: Vec<Buffer>,
     /// Where he was in the last picture, and in which place.
@@ -98,17 +93,22 @@ impl Probe {
         Lock::between(from, to).unwrap()
     }
 
-    fn notes(&mut self, what: &str) {
-        let live = self.app.live.as_ref().unwrap();
-        let stats = live.renderer.g.memory_stats();
-        let usage = &stats["driver_device_local_bytes"];
-        let used = usage.as_array().map_or(0, |heaps| {
-            heaps.iter().filter_map(|it| it["usage"].as_u64()).sum()
-        });
+    /// What the card holds now, and which lines of the program hold most of it.
+    fn notes(&self, what: &str) {
+        let r = &self.app.live.as_ref().unwrap().renderer;
+        let g = &r.g;
+        let stats = g.memory_stats();
         let [from, to] = self.ways[self.lock].map(|it| it.name());
-        let what = format!("{from} to {to}, {what}");
-        let left = live.renderer.g.room().unwrap_or(0);
-        self.memory.push((what, used, left));
+        let mib = |bytes: &serde_json::Value| bytes.as_u64().unwrap_or(0) >> 20;
+        println!(
+            "{from} to {to}, {what}: {} MiB in buffers, {} MiB left",
+            mib(&stats["buffer_bytes"]),
+            g.room().unwrap_or(0) >> 20
+        );
+        let lines = stats["ledger_megabytes"].as_array().unwrap().iter();
+        lines.take(16).for_each(|line| println!("    {line}"));
+        let holds = r.place.world.holds().map(|it| it >> 20);
+        println!("    fixed, trees and people of this place: {holds:?} MiB of structures");
     }
 
     fn begins(&mut self, part: Part) {
@@ -151,13 +151,10 @@ impl Probe {
         println!("Saved in {} at {at}", place.name());
     }
 
-    /// He stands before the lock, or in it if he is to be late.
+    /// He stands before the lock, or in it if he is to be there too soon.
     fn puts(&mut self) {
         let lock = self.lock();
-        let along = match self.dark {
-            Some(Dark::Late) => 0.5 * lock.long(),
-            _ => -BEFORE,
-        };
+        let along = if self.soon { 1. } else { -BEFORE };
         let live = self.app.live.as_mut().unwrap();
         let [at, on] = [along, along + 1.].map(|along| lock.at(along));
         let floor = live.footing.as_ref().unwrap();
@@ -195,14 +192,14 @@ impl Probe {
     }
 
     fn goes_on(&mut self, el: &ActiveEventLoop) -> Result<()> {
-        if self.dark == Some(Dark::Full) {
+        if self.full {
             self.fills();
         }
         let (before, stood) = self.at;
         self.app.about_to_wait(el);
         assert!(self.app.err.is_none(), "{:?}", self.app.err);
         let Some(live) = &self.app.live else {
-            assert!(self.dark.is_some(), "it got dark");
+            assert!(self.full, "it got dark");
             return Ok(());
         };
         let place = live.living.as_ref().unwrap().parish.place;
@@ -236,19 +233,19 @@ impl Probe {
         let done = self.drawn - self.begun;
         let there = live.locks.next().is_some_and(|it| it == (lock.to, true));
         let dark = live.living.as_ref().unwrap().dark();
-        assert!(dark < 1. || self.lock == 0 || self.dark.is_some());
+        assert!(dark < 1. || self.lock == 0 || self.full);
         match self.part {
             Part::Waits if done == 1 => {
                 let goes_on = std::mem::take(&mut self.goes_on);
-                if !goes_on || self.dark == Some(Dark::Late) {
+                if !goes_on || self.soon {
                     self.puts();
                 }
             }
-            Part::Waits if done == 12 && self.dark == Some(Dark::Late) => {
+            Part::Waits if done == 12 && self.soon => {
                 self.begins(Part::Goes);
             }
             Part::Waits if done == 60 => self.notes("he comes near"),
-            Part::Waits if done == 90 && self.dark.is_some() => self.begins(Part::Goes),
+            Part::Waits if done == 90 && self.full => self.begins(Part::Goes),
             Part::Waits if done > 60 && there => {
                 self.notes("both are there");
                 self.begins(Part::Stands);
@@ -260,18 +257,20 @@ impl Probe {
                 self.begins(Part::Waits);
             }
             Part::Stands if done == STANDS => {
-                // Whatever has failed works again by now.
-                assert!(!live.pause.has_lost_presentation());
+                // Whatever has failed works again by now, if there is room.
+                let room = live.renderer.g.room().unwrap();
+                assert!(room < lost::ROOM || !live.pause.has_lost_presentation());
                 self.begins(Part::Goes);
             }
-            Part::Goes if self.dark == Some(Dark::Full) && !went => {
+            Part::Goes if self.full && !went => {
                 assert!(live.locks.next().is_none(), "there is no room for it");
             }
             Part::Goes if went => {
                 let at = eye - lock.shift();
-                let (stage, far) = match self.dark {
-                    None => (Stage::Open, 1.),
-                    Some(_) => (Stage::Through, 3.),
+                let (stage, far) = if self.full {
+                    (Stage::Through, 3.)
+                } else {
+                    (Stage::Open, 1.)
                 };
                 assert_eq!(lock.stage(at.truncate()), stage);
                 assert!(at.distance(stood) < far, "{stood} is not {at}");
@@ -312,10 +311,6 @@ impl Probe {
 
     /// What this lock has cost. The program may be stopped at the next one.
     fn report(&mut self) {
-        for (name, bytes, left) in self.memory.drain(..) {
-            let [bytes, left] = [bytes, left].map(|it| it as f64 / f64::from(1 << 30));
-            println!("{name}: {bytes:.2} GiB on the card, {left:.2} GiB left");
-        }
         let lock = self.lock;
         for part in [Part::Waits, Part::Stands, Part::Goes, Part::After] {
             self.tells(lock, part);
@@ -383,9 +378,7 @@ impl Probe {
 
 impl ApplicationHandler for Probe {
     fn resumed(&mut self, el: &ActiveEventLoop) {
-        let size = std::env::var("ENGLANDRPG_STREAM_SIZE").unwrap_or("2560x1440".into());
-        let (w, h) = size.split_once('x').unwrap();
-        let size = PhysicalSize::new(w.parse::<u32>().unwrap(), h.parse().unwrap());
+        let size = PhysicalSize::new(self.app.o.width, self.app.o.height);
         let look = Window::default_attributes().with_visible(false);
         let look = look.with_inner_size(size).with_decorations(false);
         let window = el.create_window(look.with_active(false)).unwrap();
@@ -417,13 +410,13 @@ impl ApplicationHandler for Probe {
 }
 
 /// He goes through one lock after the other in a hidden window.
-/// ENGLANDRPG_ROAD holds the options of the game as a list, with a --place for
-/// the way and one for York, and ENGLANDRPG_WAYS the places one after the
+/// ENGLANDRPG_ROAD holds the options of the game as a list, with its size and
+/// a --place for the way and one for York, and ENGLANDRPG_WAYS the places one after the
 /// other, such as "wharram way york way wharram". With ENGLANDRPG_RUNS he runs,
 /// and with ENGLANDRPG_FAILS Frame Generation fails once. With ENGLANDRPG_BACK
 /// he turns round behind each change. ENGLANDRPG_KEEPS is a saved game, and if
-/// there is one he goes on from it. ENGLANDRPG_DARK says why the other place is
-/// not there in time: the card is "full", or he is too fast and it is "late".
+/// there is one he goes on from it. With ENGLANDRPG_FULL another program fills
+/// the card, and with ENGLANDRPG_SOON he goes into the lock at once.
 #[test]
 #[ignore = "makes a hidden window and needs all three places"]
 fn he_goes_from_place_to_place_without_a_dark_picture() {
@@ -440,7 +433,12 @@ fn he_goes_from_place_to_place_without_a_dark_picture() {
         file.display().to_string(),
     ]);
     let mut o = Options::parse(args.into_iter()).unwrap();
-    o.menu = Some(Preferences::new(2560, 1440, false, Default::default()));
+    o.menu = Some(Preferences::new(
+        o.width,
+        o.height,
+        false,
+        Default::default(),
+    ));
     let ways = std::env::var("ENGLANDRPG_WAYS").unwrap_or("wharram way".into());
     let ways: Vec<_> = ways
         .split_whitespace()
@@ -462,16 +460,12 @@ fn he_goes_from_place_to_place_without_a_dark_picture() {
         last: Instant::now(),
         start: Instant::now(),
         rows: vec![],
-        memory: vec![],
         runs: std::env::var_os("ENGLANDRPG_RUNS").is_some(),
         fails: std::env::var_os("ENGLANDRPG_FAILS").is_some(),
         turns: std::env::var_os("ENGLANDRPG_BACK").is_some(),
         goes_on,
-        dark: (std::env::var("ENGLANDRPG_DARK").ok()).map(|it| match it.as_str() {
-            "full" => Dark::Full,
-            "late" => Dark::Late,
-            it => panic!("the way does not get dark because it is {it}"),
-        }),
+        full: std::env::var_os("ENGLANDRPG_FULL").is_some(),
+        soon: std::env::var_os("ENGLANDRPG_SOON").is_some(),
         holds: vec![],
         at: (ways[0], Vec3::ZERO),
     };
