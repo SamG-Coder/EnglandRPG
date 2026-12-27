@@ -205,6 +205,7 @@ impl Labour {
                 faces: side.into(),
                 looks: self.sight.spot.into(),
                 busy,
+                touches: false,
             }),
         };
         now.parish.errands.insert(MASTER.into(), errand);

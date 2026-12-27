@@ -148,6 +148,8 @@ pub struct Course {
     /// He has hold of something. He leaves this way for nobody, and goes it
     /// backwards if this is true.
     holds: Option<bool>,
+    /// He goes right up to somebody who stands at the end of it.
+    touches: bool,
 }
 
 impl<K: Send + 'static> Finder<K> {
@@ -555,6 +557,7 @@ impl Course {
             stuck: 0.,
             waits: None,
             holds: None,
+            touches: false,
         };
         if gone > 0. {
             it.velocity = it.place()[1] * pace;
@@ -578,6 +581,12 @@ impl Course {
             holds: Some(back),
             ..self
         }
+    }
+
+    /// He does something to somebody at the end of it, or only stops beside
+    /// him.
+    pub fn touching(self, touches: bool) -> Self {
+        Self { touches, ..self }
     }
 
     /// He stands still and turns to this side, until there is none again.
@@ -673,7 +682,8 @@ impl Course {
         // side of the place that one is on.
         let there = |o: &&Body| o.at.distance(end) < 0.8 * WIDE && o.velocity.length() < 0.3;
         let beside = |o: &&Body| there(o) && at.distance(end).min(at.distance(o.at)) < 1.3 * WIDE;
-        let taken = self.holds.is_none() && near.iter().any(beside);
+        let alone = self.holds.is_none() && !self.touches;
+        let taken = alone && near.iter().any(beside);
         if left == 0. || taken || at.distance(end) < THERE {
             return None;
         }

@@ -4,6 +4,7 @@ mod chase;
 
 use crate::{
     motion::{Kind, Time},
+    people::treads,
     scene::Scene,
 };
 use glam::{Vec2, Vec3};
@@ -16,6 +17,13 @@ pub const EYE: f32 = 1.60;
 /// rings round him in which he looks for a place grow by this factor.
 const ASIDE: f32 = 3.;
 const RINGS: [f32; 2] = [0.02, 1.1];
+/// How fast one takes the steps of a stair, up and down, at a walk and at a
+/// run, in metres a second along the ground.
+const STAIRS: [[f32; 2]; 2] = [[0.72, 0.85], [1.05, 1.25]];
+/// And no more than so many steps in a second.
+const QUICK: f32 = 4.2;
+/// Whoever is faster than this runs, in metres a second.
+const RUNS: f32 = 2.5;
 
 #[derive(Clone, Copy)]
 struct Rect {
@@ -311,6 +319,25 @@ impl Footing {
         self
     }
 
+    /// The same level floor with six steps, each so high and so long, that
+    /// go up to the south from its middle to a landing of three metres, and
+    /// down again.
+    #[cfg(test)]
+    pub(crate) fn stepped(mut self, high: f32, long: f32) -> Self {
+        const CELL: f32 = 0.0625;
+        let Rect { lo, hi } = self.floor.bounds;
+        let rows = ((hi.y - lo.y) / CELL) as usize + 1;
+        let whole = 12. * long + 3.;
+        let height = |row: usize| {
+            let far = -(lo.y + row as f32 * CELL);
+            let step = (far.min(whole - far) / long + 1e-3).floor() + 1.;
+            high * step.clamp(0., 6.)
+        };
+        self.floor.scale = Vec2::new((hi.x - lo.x).recip(), CELL.recip());
+        self.floor.heights = (0..2 * rows).map(|i| height(i / 2)).collect();
+        self
+    }
+
     pub fn new(scene: &Scene) -> Option<Self> {
         if scene.site.is_none()
             && let Some(bounds) = scene.level_deck()
@@ -479,6 +506,30 @@ impl Footing {
         let Rect { lo, hi } = self.floor.bounds;
         let z = |d: Vec2| self.floor.sample((p + d).clamp(lo, hi - 0.01));
         Vec2::AXES.map(|d| z(0.5 * d) - z(-0.5 * d)).into()
+    }
+
+    /// How much of his speed one keeps who goes this way from here, up or down
+    /// a slope. Whoever runs loses more of it uphill.
+    pub(crate) fn climbs(&self, at: Vec2, way: Vec2, runs: bool) -> f32 {
+        let rise = self.rise(at).dot(way).clamp(-0.5, 0.5);
+        1. - if runs { 1.1 } else { 0.6 } * rise.max(0.) - 0.3 * (-rise).max(0.)
+    }
+
+    /// How fast one goes at most this way from here, if there are steps.
+    pub(crate) fn stair(&self, at: Vec2, way: Vec2, runs: bool) -> Option<f32> {
+        if way == Vec2::ZERO {
+            return None;
+        }
+        let [long, rise] = treads(at, way, &|p| self.ground_height(p))?;
+        Some(STAIRS[usize::from(runs)][usize::from(rise < 0.)].min(QUICK * long))
+    }
+
+    /// How fast somebody goes here who would go like this on level ground.
+    pub(crate) fn goes(&self, at: Vec2, wish: Vec2) -> Vec2 {
+        let (way, speed) = (wish.normalize_or_zero(), wish.length());
+        let runs = speed > RUNS;
+        let most = self.stair(at, way, runs).unwrap_or(f32::MAX);
+        way * (speed * self.climbs(at, way, runs)).min(most)
     }
 
     pub fn clear(&self, p: Vec2) -> bool {

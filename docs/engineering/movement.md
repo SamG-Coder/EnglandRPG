@@ -2,7 +2,7 @@
 
 On 24 December 2026 the owner asked for movement that rests on science, so that it does not look wonky. The movements that he sees all the time were filmed, each was laid beside what others measured on people, and the worst were corrected first. This page has the figures of people, of the old movement and of the new one.
 
-Other pages have the rest: [walking and running](gait.md), [lying down and getting up from the bed](lying-down.md), [fists](fists.md), and the sword in [tools/combat](../../tools/combat/README.md).
+Other pages have the rest: [walking and running](gait.md), [the studio where every movement is looked at](motion-studio.md), [lying down and getting up from the bed](lying-down.md), [fists](fists.md), and the sword in [tools/combat](../../tools/combat/README.md).
 
 **E** was measured by the source. **R** is derived from it here. **C** is chosen. Nobody measured a man of 1368. The figures come from healthy adults of today, mostly young ones, in shoes or barefoot on a level floor. They say how a movement is put together, not that he is anatomically right.
 

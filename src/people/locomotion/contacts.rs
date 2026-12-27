@@ -23,8 +23,22 @@ impl Patch {
         let c = sample(-0.04, -0.16);
         let d = sample(0.04, -0.16);
         let dx = ((b + d - a - c) / 0.16).clamp(-0.55, 0.55);
-        let dy = ((a + b - c - d) / 0.40).clamp(-0.60, 0.60);
-        let normal = Vec3::new(-dx, -dy, 1.).normalize();
+        // Across an edge it lies as flat as the ground to either side of it.
+        let along = [0.04, -0.01, -0.06, -0.11, -0.16].map(|dy| sample(0., dy));
+        let falls = [0, 1, 2, 3].map(|i| along[i] - along[i + 1]);
+        let flat = falls.into_iter().min_by(|a, b| a.abs().total_cmp(&b.abs()));
+        let fall = if falls.iter().any(|f| f.abs() > 0.04) {
+            4. * flat.unwrap()
+        } else {
+            0.5 * (a + b - c - d)
+        };
+        let dy = (fall / 0.20).clamp(-0.60, 0.60);
+        Self::on(xy, yaw, Vec3::new(-dx, -dy, 1.).normalize(), ground)
+    }
+
+    /// The boot lies with its sole across `normal`, as he sees it who faces
+    /// the way of its toes, on the highest ground below it.
+    fn on(xy: Vec2, yaw: f32, normal: Vec3, ground: &impl Fn(Vec2) -> f32) -> Self {
         let rotation = Quat::from_rotation_z(yaw) * Quat::from_rotation_arc(Vec3::Z, normal);
         let crown = rotation * Vec3::new(0., -0.145, 0.);
         let mut height = ground(xy + crown.truncate()) - crown.z;
@@ -46,11 +60,152 @@ impl Patch {
             yaw,
         }
     }
+
+    /// Which way its sole looks up, in the world.
+    fn normal(&self) -> Vec3 {
+        self.rotation * Vec3::Z
+    }
+
+    /// The boot in the air at this place. Its sole turns from the ground that
+    /// it left to the one where it will stand, whatever lies between, and it
+    /// rises before an edge and sinks behind one no steeper than `RISES`. An
+    /// edge that it does not come to within what is `left` of its way is none,
+    /// and only a `share` of that counts, or it would jump as it leaves the
+    /// ground and as it lands.
+    fn over(
+        xy: Vec2,
+        yaw: f32,
+        up: Vec3,
+        way: Vec2,
+        [left, share]: [f32; 2],
+        ground: &impl Fn(Vec2) -> f32,
+    ) -> Self {
+        let up = Quat::from_rotation_z(-yaw) * up;
+        let mut it = Self::on(xy, yaw, up, ground);
+        let mut high = it.centre.z;
+        for i in 1..=EDGES {
+            let far = i as f32 * EDGE / EDGES as f32;
+            for by in [far.min(left), -far] {
+                let edge = Self::on(xy + by * way, yaw, up, ground).centre.z;
+                high = high.max(edge - RISES * far);
+            }
+        }
+        it.centre.z += share * (high - it.centre.z);
+        it
+    }
+}
+
+/// How long the steps of a stair along his way are and how much each one
+/// rises, in metres, below zero if it leads down. One edge alone makes none,
+/// and neither does a steep bank.
+pub(crate) fn treads(centre: Vec2, way: Vec2, ground: &impl Fn(Vec2) -> f32) -> Option<[f32; 2]> {
+    const APART: f32 = 0.08;
+    let at = |i: i32| ground(centre + i as f32 * APART * way);
+    let (mut last, mut edges) = (at(-7), [0f32; 2]);
+    let (mut rises, mut count) = (0f32, 0);
+    let mut within = [0f32; 2];
+    for i in -6..=10 {
+        let z = at(i);
+        let rise = z - last;
+        last = z;
+        if rise.abs() > 0.03 && rise * within[0] >= 0. {
+            within = [within[0] + rise, within[1] + rise * (i as f32 - 0.5)];
+            continue;
+        }
+        let [high, place] = std::mem::take(&mut within);
+        if high.abs() > 0.08 {
+            if high.abs() > 0.30 || high * rises < 0. {
+                return None;
+            }
+            edges = [
+                if count == 0 { place / high } else { edges[0] },
+                place / high,
+            ];
+            (rises, count) = (high, count + 1);
+        }
+    }
+    let long = APART * (edges[1] - edges[0]) / (count - 1).max(1) as f32;
+    (count > 1 && (0.2..0.5).contains(&long)).then_some([long, rises])
+}
+
+/// How far along his `way` a boot comes down from where the stride alone would
+/// put it, so that its ball stands on a step and nothing of it on the next. On
+/// a stair that is the step at the height `next`, if he can get there.
+fn onto(xy: Vec2, yaw: f32, way: Vec2, next: Option<f32>, ground: &impl Fn(Vec2) -> f32) -> f32 {
+    let toes = -Vec2::from_angle(yaw).perp();
+    let off = |by: f32| {
+        let at = |far: f32| ground(xy + by * way + far * toes);
+        let [heel, ball, tip] = [-0.1, 0.12, 0.235].map(at);
+        let top = heel.max(ball).max(tip).max(at(0.04));
+        let wrong = next.map_or(0., |z| ((z - ball).abs() - 0.03).max(0.));
+        (top - ball) + 0.3 * (top - heel) + 1.2 * wrong
+    };
+    let here = off(0.);
+    if here < 0.03 {
+        return 0.;
+    }
+    let near = (1..=7).flat_map(|i| [0.035 * i as f32, -0.035 * i as f32]);
+    let best = near.map(|by| (off(by) + 0.1 * by.abs(), by));
+    best.min_by(|a, b| a.0.total_cmp(&b.0))
+        .filter(|it| it.0 < here - 0.03)
+        .map_or(0., |it| it.1)
+}
+
+/// So far before and behind a boot in the air an edge counts, in metres, at so
+/// many places, and so steeply it passes over.
+const EDGE: f32 = 0.18;
+const EDGES: usize = 4;
+const RISES: f32 = 1.;
+
+/// The stair on his way. What he does there was fitted in a search over many
+/// ways up and down steps of 12 to 20 cm, for the angles of the knee that
+/// docs/engineering/gait.md names, hips that rise and sink evenly, and boots
+/// that take the steps one by one.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Stair {
+    /// How much he goes by its steps, up to one.
+    pub share: f32,
+    /// How long each one is and how much it rises, below zero downstairs.
+    long: f32,
+    rise: f32,
+}
+
+impl Stair {
+    fn up(&self) -> f32 {
+        if self.rise > 0. { self.share } else { 0. }
+    }
+
+    fn down(&self) -> f32 {
+        self.share - self.up()
+    }
+
+    /// How much higher his hips are than on a bank as steep. The leg below him
+    /// pushes him up until it is almost straight, and downstairs it gives way
+    /// until the other boot is there.
+    pub fn raises(&self) -> f32 {
+        self.rise.abs() * (0.44 * self.up() - 0.30 * self.down())
+    }
+
+    /// Where a boot comes down, as a share of a step before his hips. The hips
+    /// go over it sooner than on a bank.
+    fn lead(&self, free: f32) -> f32 {
+        free + (0.45 - free) * self.up() + (0.10 - free) * self.down()
+    }
+
+    /// How much the ground around him lies higher than at `centre`. Over two
+    /// whole steps the edges do not show in it.
+    fn evens(&self, centre: Vec2, way: Vec2, ground: &impl Fn(Vec2) -> f32) -> f32 {
+        let far = |i: u8| (f32::from(i) - 7.5) / 8. * self.long;
+        let all = (0..16).map(|i| ground(centre + far(i) * way));
+        all.sum::<f32>() / 16. - ground(centre)
+    }
 }
 
 #[derive(Clone, Copy)]
 struct Swing {
     from: Vec3,
+    /// Which way the ground there looks up.
+    up: Vec3,
     origin: Vec2,
     bearing: f32,
     progress: f32,
@@ -62,6 +217,8 @@ struct Swing {
     tip: f32,
     /// No two steps come down quite alike.
     stray: Vec2,
+    /// How far ahead he puts it to stand on a step and not across its edge.
+    onto: f32,
     stride: bool,
 }
 
@@ -99,14 +256,20 @@ const GUARD_YAW: [f32; 2] = [-0.105, 0.442];
 /// and how far away from him it may be at any slow pace.
 const BEHIND: f32 = 0.17;
 const FAR: f32 = 0.50;
+/// From his hip to his sole, in metres.
+const LEG: f32 = 0.87;
 /// How far his toes bend up against the foot, in radians.
 const TOES: f32 = 1.;
 
+/// He puts no boot farther ahead of the other one than this before he goes.
+const AHEAD: f32 = 0.30;
+
 /// The boot that goes first. He means to begin with the `near` one, but the
-/// other must not be far behind him while it carries him alone.
+/// other must not be far behind him while it carries him alone, and the near
+/// one not already a step ahead.
 fn starts(near: usize, behind: [f32; 2]) -> usize {
     let stays = 1 - near;
-    if behind[stays] > BEHIND.max(behind[near] + 0.08) {
+    if behind[stays] > BEHIND.max(behind[near] + 0.08) || behind[stays] > behind[near] + AHEAD {
         stays
     } else {
         near
@@ -192,7 +355,8 @@ impl Foot {
         let limit = if self.roll < 0. {
             0.
         } else {
-            0.6 * ramp(0.01, 0.09, behind)
+            // Uphill he pushes himself off with the whole foot.
+            (0.6 + 1.2 * pace.climb.max(0.)) * ramp(0.01, 0.09, behind)
         };
         // Raising the heel by a radian lifts this ankle about 15 cm.
         let want = (self.rise + short / 0.15).clamp(0., limit);
@@ -224,11 +388,15 @@ impl Foot {
         self.swing.is_some()
     }
 
+    fn ball(&self) -> Vec2 {
+        let ball = Vec2::from_angle(self.pad.yaw).rotate(Vec2::new(0., -0.135));
+        self.pad.centre.truncate() + ball
+    }
+
     /// Where its ball stands, if it does. He may swivel on that.
     #[cfg(test)]
     pub(super) fn stands(&self) -> Option<Vec2> {
-        let ball = Vec2::from_angle(self.pad.yaw).rotate(Vec2::new(0., -0.135));
-        (!self.is_up()).then(|| self.pad.centre.truncate() + ball)
+        (!self.is_up()).then(|| self.ball())
     }
 
     /// The boot in the air as it will stand, and in how many seconds.
@@ -288,6 +456,7 @@ impl Foot {
         self.toe = self.roll.max(0.);
         self.swing = Some(Swing {
             from: self.pad.centre,
+            up: self.pad.normal(),
             origin: travel.local(self.pad.centre.truncate()),
             bearing: wrap(self.pad.yaw - travel.yaw),
             progress: 0.,
@@ -296,6 +465,7 @@ impl Foot {
             bend: self.roll,
             tip: self.tip,
             stray,
+            onto: 0.,
             stride,
         });
     }
@@ -314,7 +484,11 @@ impl Foot {
         // The leg has drawn it along, and there it stays.
         let drawn = std::mem::take(&mut self.tether).truncate();
         if drawn != Vec2::ZERO {
-            self.pad = Patch::at(self.pad.centre.truncate() + drawn, self.pad.yaw, ground);
+            let drawn = Patch::at(self.pad.centre.truncate() + drawn, self.pad.yaw, ground);
+            // Not over an edge, or he would stand on another step at once.
+            if (drawn.centre.z - self.pad.centre.z).abs() < 0.05 {
+                self.pad = drawn;
+            }
         }
         self.swivel(travel, pace, dt, ground);
         // Only a run takes both boots off the ground, one after the other.
@@ -351,6 +525,9 @@ impl Foot {
         } else {
             [0.; 2]
         };
+        // On a stair the whole foot carries him until his leg is straight, or
+        // until the other one has taken over.
+        let push = push * (1. - 0.90 * pace.stair.share);
         // The heel has to be off the ground for that.
         let push = push.max(0.16 * self.swivel);
 
@@ -398,6 +575,7 @@ impl Foot {
         pace: &Pace,
         travel: &Travel,
         hurry: f32,
+        next: Option<f32>,
         ground: &impl Fn(Vec2) -> f32,
     ) -> bool {
         let swing = self.swing.as_mut().unwrap();
@@ -450,6 +628,9 @@ impl Foot {
         let still = pace.either(1. - ramp(0., 0.35, pace.amount), 0.);
         let goal = Vec2::new(s * width, lead) + bias + swing.stray;
         let goal = Vec2::from_angle(still * round).rotate(goal);
+        // As he sees it, that is where he goes.
+        let course = velocity.normalize_or_zero();
+        let goal = goal + swing.onto * course;
         let drift = (transfer - t) * (1. - 3.25 * t * (1. - t));
         let drift = drift * (1. - 0.65 * run * (1. - ramp(0.79, 1., t)));
         let drift = pace.either(curves::drift(t, run), drift);
@@ -496,7 +677,23 @@ impl Foot {
             s * (s * goal.x).clamp(lands, 0.25),
             goal.y.clamp(-before, after),
         );
-        let mut spot = Patch::at(travel.world(spot) + goes, travel.yaw + there, ground);
+        let spot = travel.world(spot) + goes;
+        if !pace.guard {
+            let way = travel.axis.rotate(course);
+            let by = onto(
+                spot - swing.onto * way,
+                travel.yaw + there,
+                way,
+                next,
+                ground,
+            );
+            let most = dt;
+            let swing = self.swing.as_mut().unwrap();
+            swing.onto += (by - swing.onto).clamp(-most, most);
+        }
+        let mut spot = Patch::at(spot, travel.yaw + there, ground);
+        let [stood, stands] = [swing.from, spot.centre].map(Vec3::truncate);
+        let up = [swing.up, spot.normal()];
         spot.centre -= goes.extend(climbs);
         self.lands = Some((spot, left));
         let heading = travel.yaw + bearing;
@@ -504,15 +701,33 @@ impl Foot {
         let last = self.pad.centre.truncate();
         let reach = dt * pace.either(7. + 5. * run, 5.2 + 4.3 * run);
         let target = last + (travel.world(xy) - last).clamp_length_max(reach);
-        self.pad = Patch::at(target, heading, ground);
+        self.pad = if t < 1. {
+            // By the share of its way that it has come.
+            let [gone, left] = [stood, stands].map(|end| end.distance(target));
+            let up = up[0]
+                .lerp(up[1], gone / (gone + left).max(1e-3))
+                .normalize();
+            let way = (stands - stood).normalize_or_zero();
+            let left = way.dot(stands - target).max(0.);
+            let share = ramp(0., 0.2, t) * (1. - ramp(0.8, 1., t));
+            Patch::over(target, heading, up, way, [left, share], ground)
+        } else {
+            Patch::at(target, heading, ground)
+        };
 
-        self.strike = -pace.either(0.36 - 0.03 * run, 0.17 - 0.088 * run) * pace.amount;
+        // Uphill the boot comes down flat.
+        let flat = (1. - 1.3 * pace.climb.max(0.)).max(0.);
+        let free = (0.36 - 0.03 * run) * flat;
+        self.strike = -pace.either(free, 0.17 - 0.088 * run) * pace.amount;
+        // Downstairs the ball of the foot comes first.
+        self.strike += (0.10 - self.strike) * pace.stair.down();
         let release = swing.bend + swing.tip;
         let flex = (0.14 + 0.29 * run) * (TAU * t).sin() * arch;
         let guarded = release + (self.strike - release) * transfer + flex;
         // A heel that he has not pushed off with comes up in the air.
         let spare = if swing.stride {
-            (0.62 * pace.amount - release).max(0.) * ramp(0., 0.25, t) * (1. - ramp(0.3, 0.75, t))
+            let comes = 0.62 * (1. - 0.85 * pace.stair.down());
+            (comes * pace.amount - release).max(0.) * ramp(0., 0.25, t) * (1. - ramp(0.3, 0.75, t))
         } else {
             0.
         };
@@ -616,6 +831,15 @@ pub(super) struct Pace {
     pub swing: f32,
     /// Lower the centre of mass sooner when stepping downhill.
     pub grade: f32,
+    /// Metres that he climbs on a metre of his way, below zero downhill.
+    pub climb: f32,
+    /// How much higher the ground is on each metre to his left.
+    pub aside: f32,
+    /// How much higher the ground around him lies than the spot below him, on
+    /// the way that he goes or went last.
+    pub evens: f32,
+    way: Vec2,
+    pub stair: Stair,
     pub shift: f32,
     /// Metres from one footfall to the next, and what they do to the height
     /// of the hips.
@@ -745,23 +969,57 @@ impl Pace {
         let speed = velocity.length();
         let moving = speed > 0.01;
         let effort = ramp(0., 1.48, speed).sqrt();
-        let run = self.either(ramp(2.0, 3.0, speed), ramp(2.0, 3.75, speed));
-        let direction = velocity.normalize_or_zero() * 0.32;
-        let slope = if moving {
-            let most = self.either(0.55, 0.32);
-            ((ground(centre + direction) - ground(centre - direction)) / 0.64).clamp(-most, most)
-        } else {
-            0.
+        // How the ground rises that way, over so many metres to either end.
+        let rises = |way: Vec2, far: f32, most: f32| {
+            let rise = ground(centre + far * way) - ground(centre - far * way);
+            (rise / (2. * far)).clamp(-most, most)
         };
+        let ahead = if moving { velocity / speed } else { Vec2::ZERO };
+        let slope = rises(ahead, 0.32, self.either(0.55, 0.32));
         let grade = slope.abs();
         self.grade += (grade - 0.40 * slope - self.grade) * gain(dt, 20.);
-        let free = curves::Stride::at(speed, grade, self.run);
+        // What is shorter than a stride does not change his stride.
+        self.climb += (rises(ahead, 0.55, 0.55) - self.climb) * gain(dt, 12.);
+        let beside = if moving {
+            Vec2::from_angle(yaw)
+        } else {
+            Vec2::ZERO
+        };
+        self.aside += (rises(beside, 0.25, 0.55) - self.aside) * gain(dt, 8.);
+        // Where he stops he still stands along his last way.
+        if moving {
+            self.way = ahead;
+        }
+        let along = [-0.5, -0.25, 0., 0.25, 0.5].map(|far| ground(centre + far * self.way));
+        self.evens = along.iter().sum::<f32>() / 5. - along[2];
+        // Uphill he breaks into a run sooner.
+        let tries = speed * (1. + 1.2 * self.climb.max(0.));
+        let run = self.either(ramp(2.0, 3.0, tries), ramp(2.0, 3.75, speed));
+        let straight = ramp(0.5, 0.95, -Vec2::from_angle(yaw).perp_dot(ahead));
+        let free = curves::Stride::at(speed, self.climb, straight, self.run);
         if dt > 0. {
             self.turning += (turned / dt - self.turning) * gain(dt, 16.);
         }
+        let steps = treads(centre, self.way, ground).filter(|_| moving && !self.guard);
+        let stair = &mut self.stair;
+        [stair.long, stair.rise] = steps.unwrap_or([stair.long, stair.rise]);
+        stair.share += (f32::from(u8::from(steps.is_some())) - stair.share) * gain(dt, 9.);
+        // He takes them one by one, however fast he goes.
+        let single = speed / stair.long.max(0.2);
+        // A boot that has to come down farther on takes longer, until each
+        // one meets its step.
+        let farther = feet.iter().find_map(|f| f.swing).map_or(0., |s| s.onto);
+        let keeps = (1. - 0.6 * farther / stair.long.max(0.2)).clamp(0.6, 1.4);
+        let paced = (single * keeps).max(1.4);
+        let stair = self.stair;
+        let paced = free.rate + (paced - free.rate) * stair.share;
+        if stair.share > 0.01 {
+            let evens = stair.evens(centre, self.way, ground);
+            self.evens += (evens - self.evens) * stair.share;
+        }
         let cadence = self.either(
             // Quick short steps take him round.
-            (free.rate * (1. + 0.035 * self.nature.bias(CADENCE, 0)) * (1. + self.quick))
+            (paced * (1. + 0.035 * self.nature.bias(CADENCE, 0)) * (1. + self.quick))
                 .max(0.55 * self.turning.abs()),
             (1.55 + 0.53 * speed - 0.185 * (speed - 2.).max(0.)) * (1. + 0.68 * grade),
         );
@@ -813,7 +1071,12 @@ impl Pace {
         // ahead by as much.
         self.late -= self.late * gain(dt, 7.);
         let angle = PI * (self.beat() + self.either(self.rate / 32., 0.));
-        let bob = curves::bob(self.phase + self.rate / 60., self.step, self.run);
+        let bob = curves::bob(
+            self.phase + self.rate / 60.,
+            self.step,
+            self.run,
+            self.climb,
+        );
         self.bob += (bob - self.bob) * gain(dt, 60.);
         self.swing += (self.amount * angle.cos() - self.swing) * gain(dt, 32.);
         let carries = self.carries(feet);
@@ -822,7 +1085,7 @@ impl Pace {
         // During a walk there is a short double support. At a run, the
         // supporting toe leaves before the opposite foot reaches the ground.
         let support = self.either(
-            free.support,
+            free.support * (1. - 0.05 * stair.down()),
             ((0.749 - 0.435 * grade - 0.063 * self.run) * cadence / speed.max(0.2))
                 .clamp(0.578, 1.12),
         );
@@ -851,7 +1114,7 @@ impl Pace {
                 curves::clearance(speed, self.amount, self.run),
                 0.032 + 0.037 * effort + 0.074 * self.run,
             ),
-            lead: free.lead,
+            lead: stair.lead(free.lead),
             stray: Vec2::new(
                 0.008 * self.nature.bias(STRAY, self.steps),
                 0.014 * self.nature.bias(STRAY + 1, self.steps),
@@ -866,7 +1129,9 @@ impl Pace {
     fn hurry(&self, up: &Swing, past: Vec2, velocity: Vec2, lead: f32) -> f32 {
         let left = (1. - up.progress) * up.beats / self.rate;
         let speed = velocity.length_squared().max(1e-4);
-        let far = ((1. - lead) * speed.sqrt() / self.rate).max(FAR);
+        // Uphill it is left below him as well.
+        let below = LEG * self.climb.max(0.);
+        let far = ((1. - lead) * speed.sqrt() / self.rate).max(below.hypot(FAR) - below);
         let (along, over) = (past.dot(velocity), past.length_squared() - far * far);
         let lasts = ((along * along - speed * over).max(0.).sqrt() - along) / speed;
         (left / lasts.max(1e-3) - 0.10).clamp(1., 3.)
@@ -885,18 +1150,19 @@ impl Pace {
         let yaw = heading[0];
         let travel = self.track(feet, centre, heading, velocity, dt, ground);
         let slow = self.guard || velocity.length() < 0.6;
+        // How far he has left either boot behind.
+        let way = velocity.normalize_or_zero();
+        let left = feet.each_ref().map(|f| {
+            let s = side(f.i);
+            let guard = self.on_guard(f.i).0 * (1. - self.amount * 0.81);
+            let beside = Vec2::X * (s * 0.087) + guard;
+            let beside = if self.guard { beside } else { Vec2::ZERO };
+            let home = centre + Vec2::from_angle(yaw).rotate(beside);
+            way.dot(home - f.pad.centre.truncate())
+        });
         if self.moving && slow && feet.iter().all(|f| f.swing.is_none()) {
             // He may turn back at any time. The boot that he has left
             // furthest behind goes first.
-            let way = velocity.normalize_or_zero();
-            let left = feet.each_ref().map(|f| {
-                let s = side(f.i);
-                let guard = self.on_guard(f.i).0 * (1. - self.amount * 0.81);
-                let beside = Vec2::X * (s * 0.087) + guard;
-                let beside = if self.guard { beside } else { Vec2::ZERO };
-                let home = centre + Vec2::from_angle(yaw).rotate(beside);
-                way.dot(home - f.pad.centre.truncate())
-            });
             let next = usize::from((self.phase + 1.) % 2. > self.phase);
             let other = (self.phase + 1.) % 2.;
             if self.guard {
@@ -947,10 +1213,16 @@ impl Pace {
             _ => 1.,
         });
         let mut landing = None;
-        let ages = feet.each_ref().map(|f| f.age);
+        let older = usize::from(feet[1].age > feet[0].age);
+        let first = if self.guard {
+            older
+        } else {
+            starts(older, left)
+        };
         for i in 0..2 {
             let alone = self.laden && feet[1 - i].swing.is_some();
-            let next = ages[i] >= ages[1 - i];
+            let next = i == first;
+            let ball = feet[1 - i].ball();
             let f = &mut feet[i];
             if f.swing.is_none() {
                 let state = [settling == Some(i), alone, next];
@@ -960,7 +1232,10 @@ impl Pace {
                     self.change_step(2. - beats - i as f32);
                 }
             } else {
-                if f.swing(dt, self, &travel, hurry[i], ground) {
+                // The step after the one that the other boot stands on.
+                let stair = &self.stair;
+                let next = (stair.share > 0.5).then(|| ground(ball) + stair.rise);
+                if f.swing(dt, self, &travel, hurry[i], next, ground) {
                     landing = Some(i);
                 }
                 let early = 2. - (self.phase + i as f32) % 2.;

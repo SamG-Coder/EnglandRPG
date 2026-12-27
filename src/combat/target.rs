@@ -87,19 +87,32 @@ const STEPS: f32 = 2.4;
 const LETS_GO: f32 = 1.66;
 /// So near he comes on foot, and no nearer.
 const MEASURE: f32 = 1.26;
-/// How far the choice moves for each radian that the view would have turned.
+/// How far the choice moves for each radian that the view would have turned,
+/// and how far the view goes along with each metre of it, in radians.
 const PICK: f32 = 1.15;
+const LEANS: f32 = 0.35;
+/// The share of the way each second in which his aim goes over to a man who
+/// comes into his view, or back to the line of his sight.
+const TAKES: f32 = 7.;
 /// Arm and blade, with the shoulder that goes along, in metres.
 const REACH: f32 = 1.32;
 
 #[derive(Default)]
 pub(super) struct Target {
+    /// He locks on to whoever he fights.
     pub locked: bool,
+    /// He has asked for it himself, and keeps his front to a man at peace too.
+    asked: bool,
+    /// He has a man now. A fight that begins with a stroke turns his view only
+    /// after it.
+    holds: bool,
     pick: Vec2,
     pub zone: Zone,
     /// Which way he looks, where the player steers him.
     pub look: Option<Vec3>,
     spot: Option<Vec3>,
+    /// How far his aim has gone over from the line of his sight to the man.
+    taken: Option<f32>,
     near: f32,
 }
 
@@ -158,24 +171,43 @@ impl Duel {
     /// Whether he locks on to a man he fights.
     pub(crate) fn lock(&mut self, on: bool) {
         self.target.locked = on;
+        self.target.asked &= on;
     }
 
-    /// Lock on or let go. At peace he also goes on guard, if there is a man
-    /// before him.
+    /// Whether he locks on to whoever he fights.
+    pub(crate) fn locks(&self) -> bool {
+        self.target.locked
+    }
+
+    /// Lock on to the man before him, or let go of the one he has. At peace he
+    /// also goes on guard.
     pub(crate) fn switch(&mut self) {
         // In the village his sword may be at his side.
         if self.truce.is_some() && !self.armed() && !self.boxes() {
             return;
         }
-        if self.alert.on {
-            self.target.locked = !self.target.locked;
+        if self.foe().is_some() {
+            self.lock(false);
         } else if let (Some(look), Some(man)) = (self.target.look, &self.fighters[0].last) {
             let [far, off] = self.bearing(man.root, look);
             if far < LOSE && off < 1.2 && !self.meant().0.response.down() {
-                self.target.locked = true;
+                (self.target.locked, self.target.asked) = (true, true);
+                self.target.holds = true;
                 self.alert.rise();
             }
         }
+    }
+
+    /// Whether he has a man to lock on to in this step.
+    pub(super) fn holds(&mut self) {
+        let man = &self.fighters[0];
+        let strikes = man.stroke.in_use() || man.fists.busy();
+        self.target.asked &= self.alert.on;
+        self.target.holds = self.may_lock() && (self.target.holds || !strikes);
+    }
+
+    fn may_lock(&self) -> bool {
+        self.alert.on && self.target.locked && (self.target.asked || !self.at_truce())
     }
 
     /// The man he keeps his front to.
@@ -183,8 +215,8 @@ impl Duel {
         let (man, (other, at)) = (&self.fighters[0], self.meant());
         let apart = man.last.as_ref()?.root.truncate().distance(at.truncate());
         let up = !man.response.down() && !other.response.down();
-        let fights = self.alert.on && !self.at_truce();
-        (fights && self.target.locked && up && apart < LOSE).then_some(at)
+        let holds = self.target.holds && self.may_lock();
+        (holds && up && apart < LOSE).then_some(at)
     }
 
     /// The way to the man he means and how far it is, if there is one.
@@ -282,9 +314,10 @@ impl Duel {
         past
     }
 
-    /// How far the view is held off him, to the right.
-    pub(crate) fn aside(&self) -> f32 {
-        self.alert.push
+    /// How far the view is held off him, to the right and up, in radians. It
+    /// goes along with the choice, so that it answers the mouse at once.
+    pub(crate) fn aside(&self) -> Vec2 {
+        LEANS * self.target.pick + Vec2::X * self.alert.push
     }
 
     /// Which way he looks. Without a lock he aims along it.
@@ -295,6 +328,7 @@ impl Duel {
     /// Where he aims at the start of this step, for the player's own cut.
     pub(super) fn take_aim(&mut self, player: &crate::people::Frame, eye: Vec3, dt: f32) {
         let (man, (other, him)) = (&self.fighters[0], self.meant());
+        let mut taken = None;
         let goal = if man.response.down() || !man.sword.held() || !self.alert.on {
             None
         } else if self.foe().is_some() {
@@ -307,13 +341,16 @@ impl Duel {
                 let along = far.dot(flat) / flat.length_squared().max(1e-4);
                 let aside = far.distance(flat * along);
                 let there = !other.response.down() && aside < 0.75 && along > 0.4 && along < 3.4;
-                if !there && self.means(eye).is_none() {
-                    return eye + look * ((1.3 + man.farther()) / flat.length().max(0.3));
-                }
+                let goal = f32::from(u8::from(there || self.means(eye).is_some()));
+                let now = self.target.taken.unwrap_or(goal);
+                let now = now + (goal - now).clamp(-TAKES * dt, TAKES * dt);
+                taken = Some(now);
+                let ahead = eye + look * ((1.3 + man.farther()) / flat.length().max(0.3));
                 let spot = eye + look * along.max(0.4);
                 let beside = (spot - him).truncate().clamp_length_max(WIDE);
                 let [low, high] = TALL.map(|z| him.z - crate::footing::EYE + z);
-                (him.truncate() + beside).extend(spot.z.clamp(low, high))
+                let on_him = (him.truncate() + beside).extend(spot.z.clamp(low, high));
+                ahead.lerp(on_him, now * now * (3. - 2. * now))
             })
         };
         let locked = self.foe().is_some();
@@ -324,6 +361,7 @@ impl Duel {
             }
             (_, goal) => goal,
         };
+        self.target.taken = taken;
         self.target.spot = spot;
         let facing = player.facing.unwrap_or(Quat::IDENTITY);
         let h = man.walk.stature;

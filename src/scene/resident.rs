@@ -734,6 +734,9 @@ impl Outfit {
                             }
                         }
                     }
+                    if section.binding == Some(Region::Skin) {
+                        a.bare = Bare::read(&a.walk, ids, point);
+                    }
                     let mut lids = match (&openings, section.layer) {
                         (Some(l), Layer::Skin) => l.surface(range.clone(), point),
                         (Some(l), Layer::Eyes) if section.binding.is_none() => {

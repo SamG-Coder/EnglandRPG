@@ -93,6 +93,7 @@ impl Stage {
             .systems
             .doom
             .settle(walks.clone(), Place::Wharram, &mut floor);
+        living.systems.law.settle(walks.clone());
         if rounds.place("smith-stand").is_some() {
             living.systems.labour.settle(walks.clone(), &mut floor);
         }

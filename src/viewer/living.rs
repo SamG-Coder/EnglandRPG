@@ -230,7 +230,7 @@ enum Bound {
 
 impl Bound {
     fn of(now: &Now) -> Self {
-        if now.parish.is_held() {
+        if now.parish.is_held() || now.parish.led.is_some() {
             Self::Law
         } else if now.parish.laden.is_some() {
             Self::Load
@@ -446,6 +446,8 @@ pub(super) struct Living {
     stood: Option<scene::Camera>,
     /// The head of the man before the lens of a review.
     sitter: Option<Rigid>,
+    /// What a review keeps of everybody's movements.
+    trace: Option<review::Trace>,
     /// Where the scene begins.
     start: Option<scene::Camera>,
     /// The roads that leave this place.
@@ -567,6 +569,7 @@ impl Living {
             lens: None,
             stood: None,
             sitter: None,
+            trace: None,
             start: None,
             ways: road::Ways::default(),
             streets: Default::default(),
@@ -609,6 +612,15 @@ impl Living {
 
     /// Everybody finds his place in the scene.
     pub fn settle(&mut self, scene: &Scene, herd: &[String], floor: &mut Footing) -> Result<()> {
+        self.furnish(scene, herd, floor)?;
+        // Wherever people judge him they can also do what they say.
+        let place = self.systems.place;
+        let ready = place == Place::Way || self.systems.doom.is_ready();
+        ensure!(ready, "nobody can be punished in {place:?}");
+        Ok(())
+    }
+
+    fn furnish(&mut self, scene: &Scene, herd: &[String], floor: &mut Footing) -> Result<()> {
         ensure!(
             scene.men().len() == self.cast.len(),
             "everybody in a cast has to be fitted with --walk"
@@ -640,19 +652,19 @@ impl Living {
         self.systems.pack.walks.clone_from(&walks);
         let (place, now) = (self.systems.place, self.parish.now);
         self.systems.horses.settle(scene, herd, place, floor)?;
+        self.systems.doom.settle(walks.clone(), place, floor);
+        self.systems.law.settle(walks.clone());
+        self.systems.lying.settle(walks.first().cloned());
         if place != Place::Wharram {
             let (cast, doubles) = (&self.cast, &self.doubles);
             return (self.systems.folk).settle(place, walks, cast, doubles, now, floor);
         }
-        self.systems
-            .doom
-            .settle(walks.clone(), self.systems.place, floor);
+        // The work and the herbs of the village are nowhere else.
         self.systems.labour.settle(walks.clone(), floor);
         self.systems.wood.settle(walks.first().cloned(), floor);
         self.systems.watching.settle(walks.clone(), floor);
         self.systems.watching.hang(scene);
         self.systems.herbs.settle(walks.clone(), scene, floor);
-        self.systems.lying.settle(walks.first().cloned());
         (self.systems.folk).settle(place, walks, &self.cast, &[], now, floor)
     }
 
@@ -870,6 +882,9 @@ impl Living {
             self.stood = Some(lens);
             self.sitter = own.sitter(frames);
         }
+        if let Some(trace) = &mut self.trace {
+            trace.take(&lens, frames);
+        }
         let men: Vec<_> = frames.iter().map(|it| it.root).collect();
         self.sight.advance(dt, &lens, now.floor, &men);
         let duel = now.bout.as_ref().map(|bout| &bout.duel);
@@ -1018,7 +1033,8 @@ impl Living {
     /// Where he goes by himself.
     pub fn way(&self) -> Option<Way> {
         let it = &self.systems;
-        let own = it.torch.way().or(it.rest.way()).or(it.labour.way());
+        let own = it.law.way().or(it.torch.way());
+        let own = own.or(it.rest.way()).or(it.labour.way());
         let own = own.or(it.wood.way()).or(it.watching.way());
         let own = own.or(it.herbs.way()).or(it.lying.way());
         own.or(it.horses.way())

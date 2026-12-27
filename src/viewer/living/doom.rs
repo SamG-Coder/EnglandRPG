@@ -18,7 +18,8 @@ mod acts;
 mod cords;
 #[cfg(test)]
 mod tests;
-use cords::{Cords, Near, bonds};
+pub(super) use cords::bonds;
+use cords::{Cords, Near};
 
 /// Steps a second.
 const RATE: f32 = 120.;
@@ -65,6 +66,8 @@ const OPENS: f32 = -1.66;
 /// Half of what stops a walker there. He stands close behind it when they let
 /// him out, so it is less deep than the posts are.
 const COVERS: Vec2 = Vec2::new(0.78, 0.025);
+/// The same of the block, before which he kneels.
+const STANDS: Vec2 = Vec2::new(0.23, 0.18);
 /// The middle of his back in the boards: behind his neck, and above the
 /// ground.
 const BACK: [f32; 2] = [0.20, 1.24];
@@ -524,6 +527,16 @@ impl Doom {
             along: yard.looks.perp(),
             half: COVERS,
         });
+        floor.put(Obstacle {
+            centre: yard.block - AHEAD * yard.looks,
+            along: yard.looks.perp(),
+            half: STANDS,
+        });
+    }
+
+    /// Both sentences can be carried out here.
+    pub fn is_ready(&self) -> bool {
+        !self.walks.is_empty()
     }
 
     /// It stands in the other place from now on.
@@ -913,7 +926,7 @@ impl System for Doom {
         Ok(())
     }
 
-    fn show(&self, parish: &Parish, objects: &mut Objects, _pose: &mut Pose) {
+    fn show(&self, _parish: &Parish, objects: &mut Objects, _pose: &mut Pose) {
         let [pillory, block] = self.places;
         let holder = ("doom", 0);
         if self.walks.is_empty() || !objects.put("pillory", holder, pillory) {
@@ -925,11 +938,9 @@ impl System for Doom {
         for board in [2, 3] {
             objects.part("pillory", holder, board, pillory * hinge);
         }
-        let axe = (self.scene.as_ref()).is_some_and(|it| it.sentence == Sentence::Beheaded);
-        if axe && parish.is_held() {
-            let block = block * Mat4::from_translation(Vec3::NEG_Y * AHEAD);
-            objects.put("block", holder, block);
-        }
+        // It stands there all the time, so that everybody knows of it. C
+        let block = block * Mat4::from_translation(Vec3::NEG_Y * AHEAD);
+        objects.put("block", holder, block);
         if let Some((name, at)) = self.thing {
             objects.put(name, holder, at);
         }

@@ -372,7 +372,8 @@ impl Fighter {
     }
 
     /// How much higher than under his feet the ground is where he carries the
-    /// point of his sword, or will once he has turned the way he goes.
+    /// point of his sword, or will once he has turned the way he goes. If he
+    /// goes with his hips low, the point is so much closer to it.
     fn rise(&self, frame: &Frame, floor: &Footing) -> f32 {
         let feet = frame.root.truncate();
         let longer = self.sword.make.steel[1] - <&Make>::default().steel[1];
@@ -386,7 +387,7 @@ impl Fighter {
         } else {
             now
         };
-        now.max(soon) - floor.ground_height(feet)
+        now.max(soon) - floor.ground_height(feet).min(frame.root.z)
     }
 
     fn travel(&mut self, floor: &Footing, from: Vec3, goal: Vec2, dt: f32) -> Vec3 {
@@ -1134,6 +1135,7 @@ impl Duel {
         self.cue.1 = (self.cue.1 - dt).max(0.);
         self.begins();
         self.consider(eye, dt);
+        self.holds();
         self.mercy(eye, dt);
         self.teach();
         self.fighters[0].stroke.lower(!self.alert.on, dt);

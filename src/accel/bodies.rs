@@ -227,6 +227,22 @@ impl Bodies {
             .index_data(address(faces))
     }
 
+    /// The places of these corners of the scene, one run behind the other, for
+    /// a copy.
+    pub fn runs(&self, turn: usize, of: &[Range<u32>]) -> (&Buffer, Vec<vk::BufferCopy>) {
+        let mut to = 0;
+        let runs = of.iter().map(|ids| {
+            let own = self.own(ids);
+            let size = bytes::<Place>(own.len() as u32);
+            let from = bytes::<Place>(own.start);
+            let run = vk::BufferCopy::default().src_offset(from).dst_offset(to);
+            to += size;
+            run.size(size)
+        });
+        let runs = runs.collect();
+        (&self.places.both[turn], runs)
+    }
+
     /// Where the structures find the places of this turn.
     pub fn points(&self, turn: usize) -> u64 {
         self.places.both[turn].address()

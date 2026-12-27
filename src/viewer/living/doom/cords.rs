@@ -305,7 +305,7 @@ const ROUND: usize = 16;
 const WRIST: [f32; 2] = [0.034, 0.029];
 
 /// The cord that binds his hands behind his back, and the knot on it.
-pub(super) fn bonds(walk: &Walk, frame: &Frame) -> [Vec<Mat4>; 2] {
+pub(in crate::viewer::living) fn bonds(walk: &Walk, frame: &Frame) -> [Vec<Mat4>; 2] {
     let [_, elbow, wrist] = walk.right_arm();
     let arm = |i: usize| {
         let side = Vec3::new(if i == 1 { -1. } else { 1. }, 1., 1.);

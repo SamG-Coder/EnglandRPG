@@ -205,6 +205,12 @@ impl CameraKeys {
         let h = dt / steps as f32;
         let end = camera.forward.x.atan2(camera.forward.y);
         let turn = self.yaw * h * look_gain(camera.fov) + self.pointer_yaw / steps as f32;
+        // Nobody takes a stair as fast as level ground.
+        let goes = self.travel(Vec3::new(end.sin(), end.cos(), 0.), 1.);
+        let goes = goes.truncate().normalize_or_zero();
+        let stair = body
+            .as_ref()
+            .and_then(|_| floor.stair(eye.truncate(), goes, self.running));
         for i in (0..steps).rev() {
             let (sin, cos) = (end - (i as f32 + 0.5) * turn).sin_cos();
             let forward = Vec3::new(sin, cos, 0.);
@@ -214,6 +220,9 @@ impl CameraKeys {
             }) = &mut body
             {
                 let target = self.travel(forward, 1.);
+                let way = target.truncate().normalize_or_zero();
+                let target = target * floor.climbs(eye.truncate(), way, self.running);
+                let target = target.clamp_length_max(stair.unwrap_or(f32::MAX));
                 let next = if let Some(facing) = *facing {
                     let easy = if self.running || self.loaded {
                         1.
@@ -523,7 +532,7 @@ pub(super) fn wheel_fov(fov: f32, delta: MouseScrollDelta) -> Option<f32> {
 }
 
 const PITCH_LIMIT: f32 = 1.53;
-fn elevation(forward: Vec3) -> f32 {
+pub(super) fn elevation(forward: Vec3) -> f32 {
     forward.z.clamp(-1., 1.).asin()
 }
 

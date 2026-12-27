@@ -222,7 +222,7 @@ fn roam(duel: &mut Duel, floor: &Footing, home: Vec2, seed: u32) -> Result<f32, 
             let far = back.length() > 4.;
             goal = Vec2::from_angle(if far { back.to_angle() } else { turn }) * speed;
         }
-        v = v.move_towards(goal, 28. * dt);
+        v = v.move_towards(floor.goes(eye.truncate(), goal), 28. * dt);
         eye = duel.constrain(floor, eye, eye + (v * dt).extend(0.), dt);
         let walk = duel.fighters[0].walk.clone();
         let feet = eye - Vec3::Z * EYE;
@@ -251,7 +251,8 @@ fn roams(stage: fn() -> (Duel, Footing)) {
     for seed in 0..50u32 {
         let grade = [0., 0.14, 0.28, 0.39, 0.5][seed as usize % 5];
         floor = floor.rising(Vec2::from_angle(seed as f32 * 2.4) * grade);
-        let sank = roam(&mut duel, &floor, Vec2::ZERO, seed).unwrap();
+        let sank = roam(&mut duel, &floor, Vec2::ZERO, seed);
+        let sank = sank.unwrap_or_else(|end| panic!("walk {seed} over {grade}: {end}"));
         if sank > worst {
             println!("on walk {seed}, over a slope of {grade}, his hips sank {sank:.2} m");
             worst = sank;
@@ -311,6 +312,55 @@ fn combat_a_run_is_no_fall() {
         });
         println!("{speed} m/s: {aloft:.3} s in the air, his knees give {deep:.3} m");
         assert!(aloft > 0.04 && deep < 0.02);
+    }
+}
+
+/// He takes the steps of a stair one by one, up and down again, from wherever
+/// he comes to them, and stands on them and not across their edges.
+#[test]
+fn combat_a_stair_fells_nobody() {
+    let (mut duel, floor) = mannequins();
+    for (high, long, up, down) in [(0.17, 0.32, 0.72, 0.85), (0.12, 0.34, 0.72, 0.85)] {
+        let floor = floor.clone().stepped(high, long);
+        let ground = |p| floor.ground_height(p);
+        for start in 0..12 {
+            let mut eye = Vec3::new(0., 1. + 0.03 * start as f32, EYE);
+            duel.reset(eye, Vec3::NEG_Y, &floor).unwrap();
+            duel.begin(false);
+            duel.rival.eye = Vec3::new(-7., 7., EYE);
+            let mut gait = Locomotion::new(eye - Vec3::Z * EYE, 0.);
+            let (mut v, mut sank, mut landed) = (0f32, 0f32, vec![]);
+            for i in 0..(14. / STEP) as usize {
+                let dt = if i == 0 { 0. } else { STEP };
+                let (far, half) = (-eye.y, 6. * long);
+                let goal = match far {
+                    f if f < -0.5 => 1.4,
+                    f if f < half => up,
+                    f if f < half + 2.5 => 1.4,
+                    f if f < 2. * half + 3. => down,
+                    _ => break,
+                };
+                v += (goal - v).clamp(-5. * dt, 5. * dt);
+                gait.regard(None);
+                eye = duel.constrain(&floor, eye, eye - Vec3::Y * v * dt, dt);
+                let walk = duel.fighters[0].walk.clone();
+                let step = gait.step(&walk, eye - Vec3::Z * EYE, dt, ground);
+                duel.step(&floor, step.frame, eye, dt);
+                if step.landing.is_some() && (0. ..half).contains(&far) {
+                    landed.push(far / long);
+                }
+                let man = &duel.fighters[0];
+                sank = sank.max(man.support.gauge.sinking_m);
+                let at = format!("from {start}, {far:.2} m on, over steps of {high}");
+                assert!(
+                    !man.response.down() && man.response.wounds == 0,
+                    "he fell {at}"
+                );
+            }
+            println!("steps of {high}, start {start}: he sank {sank:.3} m, {landed:.1?}");
+            assert!(-eye.y > 12. * long + 2.5 && sank < 0.12);
+            assert!((4..=8).contains(&landed.len()), "{landed:?}");
+        }
     }
 }
 

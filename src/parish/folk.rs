@@ -68,6 +68,10 @@ pub struct Stand {
     pub looks: [f32; 3],
     /// He has his hands full, and turns round to nobody.
     pub busy: bool,
+    /// He does something to somebody there, and comes as near to him as that
+    /// takes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub touches: bool,
 }
 
 impl Person {

@@ -14,14 +14,19 @@ use crate::{
         Asked, At, CALL, Deed, Did, HIM, Led, Moment, News, PEOPLE, Rounds, SHOUT, Sentence, TALK,
         Wants, What, close, constable, money::written, words::Words,
     },
+    people::Walk,
 };
 use glam::Vec2;
 use legend::kept;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::{
+    collections::{BTreeMap, BTreeSet, VecDeque},
+    sync::Arc,
+};
 
 mod cell;
 mod finds;
 mod hunt;
+mod led;
 mod minds;
 mod suspects;
 mod town;
@@ -112,6 +117,7 @@ pub(super) struct Law {
     /// Seconds until the last line is over.
     speaks: f32,
     led: Option<Kept>,
+    escort: led::Escort,
     hunt: hunt::Hunt,
     search: finds::Search,
     suspects: suspects::Suspects,
@@ -204,9 +210,10 @@ impl System for Law {
         Ok(true)
     }
 
-    fn advance(&mut self, now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
+    fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
         self.york = town::is_york(now);
         self.lead(now);
+        self.escort.goes_on(now, frames);
         if now.dt == 0. && now.passed == 0. {
             return Ok(());
         }
@@ -247,12 +254,25 @@ impl System for Law {
         Ok(())
     }
 
+    fn show(&self, _parish: &Parish, objects: &mut Objects, _pose: &mut Pose) {
+        self.escort.show(objects);
+    }
+
     fn keeps_him(&self) -> bool {
         self.led.is_some()
     }
 }
 
 impl Law {
+    pub fn settle(&mut self, walks: Vec<Arc<Walk>>) {
+        self.escort.settle(walks);
+    }
+
+    /// Where he goes with whoever has taken him.
+    pub fn way(&self) -> Option<Way> {
+        self.escort.way()
+    }
+
     fn say(&mut self, who: &str, to: Option<&str>, line: String, loud: f32) {
         self.say_as(words::speaker(who, false), who, to, line, loud);
     }
@@ -548,7 +568,8 @@ impl Law {
         let (all, (sentence, what)) = Self::bill(&asked.who, d, now);
         let own = now.parish.deeds[d].what;
         let then = Some(sentence).filter(|it| *it > Sentence::Kept);
-        if !willing || what >= What::Drew || then.is_some() || self.york {
+        let bound = !willing || what >= What::Drew || then.is_some() || self.york;
+        if bound {
             now.parish.hand_over();
         }
         now.parish.led = match then {
@@ -574,7 +595,17 @@ impl Law {
             now.parish.deeds[i].settled = Some(time);
             now.parish.give_back(i);
         }
-        self.led = Some(Kept::Soon(LINE + BREATH));
+        let goal = now.parish.led.as_ref().map_or([0.; 2], |it| it.at[0]);
+        let said = self
+            .lines
+            .iter()
+            .map(|it| it.line.chars().count())
+            .sum::<usize>();
+        let said = LINE + LETTER * said as f32 + BREATH;
+        let soon = self
+            .escort
+            .begins(&asked.who, goal.into(), bound, said, now);
+        self.led = Some(Kept::Soon(soon));
     }
 
     /// It goes dark while they keep him, and when it is light again he can go.
@@ -584,10 +615,12 @@ impl Law {
         }) = now.parish.led.as_ref()
         else {
             self.led = None;
+            self.escort.ends(now);
             return;
         };
         // Whoever was kept when the village was saved still is.
         match self.led.get_or_insert(Kept::Soon(0.)) {
+            Kept::Soon(_) if self.escort.waits() => {}
             Kept::Soon(left) if *left > now.dt => *left -= now.dt,
             Kept::Soon(left) => {
                 *left = 0.;
@@ -596,6 +629,7 @@ impl Law {
                     now.let_pass(left, left > LONG);
                 } else if now.passage.is_none_or(|it| it.dark() >= 1.) {
                     self.led = Some(Kept::Back);
+                    self.escort.ends(now);
                     *now.moved = Some(at.map(Into::into));
                     Self::is_out(now);
                     if let Some(sentence) = then {

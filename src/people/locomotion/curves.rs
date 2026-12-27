@@ -168,8 +168,11 @@ pub(super) fn drift(t: f32, run: f32) -> f32 {
 }
 
 /// Height of the hips against standing, for steps of this length. Walking he
-/// is lowest on both legs and highest over one.
-pub(super) fn bob(beat: f32, step: f32, run: f32) -> f32 {
+/// is lowest on both legs and highest over one. Climbing he is highest late,
+/// when the leg below him is straight.
+pub(super) fn bob(beat: f32, step: f32, run: f32, climb: f32) -> f32 {
+    let walk = bank(climb, 0.5, 0.);
+    let beat = beat - walk - (bank(climb, 0.36, -0.5) - walk) * run;
     let beat = beat.rem_euclid(1.);
     let low = 0.5 + 0.5 * (std::f32::consts::TAU * (beat - 0.013)).cos();
     let walk = -(0.018 + 0.050 * low) * step * step;
@@ -191,6 +194,12 @@ pub(super) fn settle(beats: f32) -> f32 {
     (1. - x).powi(2) * (1. + x)
 }
 
+/// Something that a bank changes: by `up` for each metre that he climbs on a
+/// metre of his way, or by `down` for each that he comes down.
+pub(super) fn bank(climb: f32, up: f32, down: f32) -> f32 {
+    up * climb.max(0.) + down * (-climb).max(0.)
+}
+
 /// What a stride is made of at one speed.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Stride {
@@ -203,16 +212,26 @@ pub(super) struct Stride {
 }
 
 impl Stride {
-    pub fn at(speed: f32, grade: f32, run: f32) -> Self {
+    /// He goes `straight` ahead, or with nought to a side or backwards.
+    pub fn at(speed: f32, bank: f32, straight: f32, run: f32) -> Self {
         let mix = |walk: f32, fast: f32| walk + (fast - walk) * run;
+        // Only whoever faces the bank can push himself off with his toes.
+        // Any other way he climbs it with quick short steps.
+        let climb = bank * straight;
+        let quick = (bank - climb).abs();
+        let at = self::bank;
         let rate = mix((0.2 + 2.44 * speed).sqrt(), 2.4 + 0.125 * speed);
         let walk = (0.615 + 0.06 * (1.3 - speed)).clamp(0.57, 0.67);
-        let fast = (0.302 + 0.05 * (4. - speed) + 0.15 * grade).clamp(0.27, 0.46);
+        let fast = (0.302 + 0.05 * (4. - speed) + at(climb, 0., -0.13)).clamp(0.27, 0.46);
         Self {
-            // Uphill and downhill the steps are shorter.
-            rate: rate * (1. + grade),
+            // On a bank the steps are shorter, more so on the way down.
+            rate: rate * (1. + mix(at(climb, 0.22, 0.6), at(climb, 0.19, 0.22)) + quick),
             support: 2. * mix(walk, fast),
-            lead: 0.46 - 0.02 * ramp(1.2, 1.9, speed) - 0.25 * run,
+            // Uphill he steps farther ahead of himself, so that the boot
+            // behind him is not left too far below. Downhill he catches
+            // himself nearer to his weight.
+            lead: 0.46 - 0.02 * ramp(1.2, 1.9, speed) - 0.25 * run
+                + mix(at(climb, 0.76, -0.8), at(climb, 0.21, -0.47)),
         }
     }
 }

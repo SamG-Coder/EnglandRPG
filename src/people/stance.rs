@@ -69,18 +69,20 @@ impl Walk {
     }
 
     /// Vertical response to a stance load. Keep both soles on their
-    /// assigned ground patches and solve both link lengths again.
-    pub fn compress(&self, frame: &mut Frame, amount: f32) {
+    /// assigned ground patches, or so much `lower`, and solve both link
+    /// lengths again.
+    pub fn compress(&self, frame: &mut Frame, amount: f32, lower: [f32; 2]) {
         if amount.abs() < 0.00001 {
             return;
         }
         let dz = Vec3::Z * amount;
         frame.root += dz;
         let pelvis = frame.joints[PELVIS];
-        for i in 0..2 {
+        for (i, lower) in lower.into_iter().enumerate() {
             let leg = &mut frame.joints[limb(i)..];
-            leg[FOOT].offset -= dz;
-            leg[TOE].offset -= dz;
+            let back = dz + Vec3::Z * lower;
+            leg[FOOT].offset -= back;
+            leg[TOE].offset -= back;
             Leg::new(side(i), self.stature).solve(pelvis, leg);
         }
     }

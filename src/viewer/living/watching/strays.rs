@@ -223,6 +223,7 @@ impl Strays {
                 faces: it.faces.into(),
                 looks: looks.extend(now.floor.ground_height(looks) + 1.3).into(),
                 busy: false,
+                touches: false,
             }),
         };
         now.parish.errands.insert(it.who.into(), errand);

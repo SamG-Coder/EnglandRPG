@@ -3,7 +3,8 @@
 //! drag takes effect on the first step after it happened. A display can
 //! then look at any moment, at any rate, without changing the fight.
 use super::{
-    Footing, chase,
+    Footing,
+    chase::{self, Gaze},
     input::{Act, Input, Reins, turn},
     player::{Carried, Player, Tether, Way},
     swim::Swimmer,
@@ -108,6 +109,10 @@ pub(super) struct Bout {
     aim: Vec3,
     /// What the viewer was last given. Any other viewpoint is a cut.
     given: Option<Camera>,
+    /// How the view turns while he is locked on to a man.
+    gaze: Gaze,
+    /// Whether he locked on to a man before he mounted.
+    locked: Option<bool>,
     /// The lens is away from the man.
     away: bool,
     /// The left button is down.
@@ -131,6 +136,8 @@ impl Bout {
             control,
             aim: control.forward,
             given: None,
+            gaze: Gaze::default(),
+            locked: None,
             away: false,
             pulls: false,
             stages: None,
@@ -519,6 +526,11 @@ impl Bout {
         }
         keys.axes.z = 0.;
         self.aim = self.control.forward;
+        if carried.is_none()
+            && let Some(locked) = self.locked.take()
+        {
+            self.duel.lock(locked);
+        }
         let control = &mut self.control;
         // His way is found on the ground, and on the bed of the pond.
         control.eye = self.swim.lowers(control.eye);
@@ -537,6 +549,7 @@ impl Bout {
             self.swim.anew();
         } else if let Some(at) = carried.filter(|_| lead == Lead::Player) {
             // He looks round freely, whoever is after him.
+            self.locked.get_or_insert(self.duel.locks());
             self.duel.lock(false);
             self.duel.carried();
             self.swim.anew();
@@ -552,8 +565,9 @@ impl Bout {
             );
         } else if lead == Lead::Player {
             if let Some(foe) = self.duel.foe() {
-                chase::keep_to(control, foe, self.duel.aside(), dt);
+                self.gaze.keep_to(control, foe, self.duel.aside(), dt);
             } else {
+                self.gaze.rest();
                 turn(control, keys.yaw * dt, keys.tilt * dt);
                 chase::limit_pitch(control);
             }

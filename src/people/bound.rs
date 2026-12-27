@@ -416,18 +416,30 @@ impl Walk {
             j[k + TOE] = j[k + FOOT];
         }
 
-        let waist = j[WAIST];
-        let hands = [0, 1].map(|i| {
+        let off = OFF[0] + (OFF[1] - OFF[0]) * t;
+        self.arms(j, &own, self.tied(j[WAIST], off), LIMP, 1.);
+    }
+
+    /// He stands or walks, and his hands are taken behind his back and tied
+    /// there, at one.
+    pub(crate) fn tie(&self, frame: &mut Frame, share: f32) {
+        let j = &mut frame.joints;
+        let own: [Rigid; JOINTS] =
+            std::array::from_fn(|i| carrier(i).map_or(j[i], |by| j[by].undo().then(j[i])));
+        self.arms(j, &own, self.tied(j[WAIST], OFF[0]), LIMP, share);
+    }
+
+    /// Both hands behind his back, so far off it, each as `arms` wants it.
+    fn tied(&self, waist: Rigid, off: f32) -> [(Rigid, Vec3); 2] {
+        [0, 1].map(|i| {
             let see = |v: Vec3| if i == 1 { flipped(v) } else { v };
             let back = seen(i, waist);
             let [at, along, palm] = TIED[i];
-            let off = OFF[0] + (OFF[1] - OFF[0]) * t;
-            let at = back.point(at + Vec3::new(0., off, 0.70 * h));
+            let at = back.point(at + Vec3::new(0., off, 0.70 * self.stature));
             let [along, palm] = [along, palm].map(|v| back.rotation * v.normalize());
             let hand = self.hand_with(at, along, palm);
             (hand, see(waist.rotation * see(TIED_ELBOW)))
-        });
-        self.arms(j, &own, hands, LIMP, 1.);
+        })
     }
 }
 

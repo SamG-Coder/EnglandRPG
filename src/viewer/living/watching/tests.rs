@@ -219,6 +219,10 @@ impl Night {
                 return;
             }
             let now = [watching.missed, bend, roll.abs(), elbow];
+            if bend > 40. {
+                let low = self.it.floor.ground_height(root.truncate()) - root.z;
+                println!("wrist {bend:.0}, elbow {elbow:.0} at {root:.2}, {low:.3} low");
+            }
             let worst = self.pains.entry(doing).or_default();
             *worst = std::array::from_fn(|k| worst[k].max(now[k]));
         }
@@ -240,12 +244,13 @@ impl Night {
         for _ in 0..(200. * self.hz) as usize {
             let at = self.it.view.eye.truncate();
             let calls = self.it.living.hint().contains("Who goes there");
-            if at.distance(to) < 0.03 || calls {
+            if at.distance(to) < 0.03 || calls && self.velocity.length() < 0.1 {
                 self.velocity = Vec2::ZERO;
                 return;
             }
             self.looks(to);
-            let goal = (3. * (to - at)).clamp_length(0.1, 1.6);
+            let fast = if calls { 0_f32 } else { 1.6 };
+            let goal = (3. * (to - at)).clamp_length(fast.min(0.1), fast);
             self.velocity += (goal - self.velocity).clamp_length_max(9. / self.hz);
             self.it.moves(at + self.velocity / self.hz);
             self.draw();

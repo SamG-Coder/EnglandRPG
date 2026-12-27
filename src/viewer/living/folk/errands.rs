@@ -5,9 +5,11 @@ use super::*;
 
 /// The number of no place: where an errand leads.
 pub(super) const ERRAND: usize = usize::MAX;
-/// He looks for another way once the other one has moved so many metres, and
-/// sets out again when that one is so much farther off than he wants him.
+/// He looks for another way once the other one has moved so many metres, or
+/// the point where he has something to do, and sets out again when that one is
+/// so much farther off than he wants him.
 const MOVED: f32 = 0.6;
+const SHIFTED: f32 = 0.25;
 const LEAVES: f32 = 0.8;
 /// Whoever works somewhere goes back to that point from so far.
 const POST: f32 = 0.12;
@@ -108,6 +110,7 @@ impl Village {
             return Ok(());
         };
         let side = man.side;
+        let moved = errand.post.map_or(MOVED, |_| SHIFTED);
         if let Some((_, way)) = man.way.take() {
             let fits = way.at(0.).distance(at) < START;
             let old = self.course(i, now).filter(|_| fits);
@@ -116,7 +119,7 @@ impl Village {
             }
         } else if man.asked.is_none()
             && man.wait <= 0.
-            && man.sought.distance(errand.to.into()) > MOVED
+            && man.sought.distance(errand.to.into()) > moved
         {
             self.ask(i, ERRAND, None, now)?;
         }

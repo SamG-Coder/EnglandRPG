@@ -244,6 +244,10 @@ pub(super) struct Drive {
     /// How hard he gathers speed, brakes or turns, as a share of his weight.
     /// To his left and to his back.
     pub thrust: Vec2,
+    /// Metres that he climbs on a metre of his way, below zero downhill.
+    pub climb: f32,
+    /// How much higher the ground is on each metre to his left.
+    pub aside: f32,
     pub steering: f32,
     pub vital: Vital,
     /// Up to one behind a weapon. The breath then comes with the fight.
@@ -273,6 +277,11 @@ impl Drive {
         guarded * self.guard + free * (1. - self.guard)
     }
 
+    /// How far a bank bends him forward from the hips up, or back downhill.
+    fn braces(&self) -> f32 {
+        self.either(0.6 * self.climb.max(0.) + 0.15 * self.climb.min(0.), 0.)
+    }
+
     /// How far he turns his hips with each step, how far the free one drops,
     /// and how far he bends forward in them. On his way the hip goes ahead
     /// with its own leg, at a run before it.
@@ -281,7 +290,7 @@ impl Drive {
         let most = 0.118 * self.step.min(0.95) * (1. - run) + 0.11 * run;
         [
             most * self.wave(-0.75 * run),
-            0.066 * self.wave(0.88),
+            0.066 * self.wave(0.88) - 0.35 * self.aside,
             0.060 * run * self.amount + 0.012 * self.twice(0.9),
         ]
     }
@@ -320,7 +329,7 @@ impl Walk {
             Vec3::Z * (0.876 + 0.696 * h),
             Quat::from_rotation_z(turn)
                 * Quat::from_rotation_y(tilt)
-                * Quat::from_rotation_x(d.either(bow, 0.) - 0.014 * easy),
+                * Quat::from_rotation_x(d.either(bow, 0.) + 0.3 * d.braces() - 0.014 * easy),
         );
         let still = 1. - d.amount.clamp(0., 1.);
         let sway = Vec2::new(
@@ -411,7 +420,8 @@ impl Walk {
         let nod = d.either(d.twice(0.7), d.amount * (2. * d.beat - 0.7).cos());
         // He leans to where his weight has to go.
         let lean = d.amount * d.either(0.042 + 0.088 * d.run, 0.042 + 0.109 * d.run)
-            + d.either(-0.20 * d.thrust.y, 0.);
+            + d.either(-0.20 * d.thrust.y, 0.)
+            + 0.7 * d.braces();
         let bank = d.either(
             0.32 * d.thrust.x,
             d.steering * (0.04 + 0.09 * d.run) * d.amount,

@@ -52,7 +52,11 @@ Share of a stride from the moment that the right heel comes down, in per cent, a
 - **The boot in the air.** Three curves say how far it has gone beside the body, how high the ball is and how far the sole is turned. Together with the hips they decide the knee. The curves were fitted by a small search so that thigh, knee and sole come close to the tables, the leg never runs out, the toe clears the ground and nothing jolts. The boot also measures its own lowest point and keeps that a centimetre above the ground.
 - **Which foot goes first.** The one on the side to which he goes or turns, unless the other would then carry him from far behind. A boot that is still in the air when he sets off again leads. If he turns back at a slow walk, the feet change their order.
 - **When the leg runs out.** At every moment he reckons how long the standing leg still reaches the ground and how long the other boot stays in the air. If the boot would come too late it comes down faster, up to three times, and the next beat begins with it. At an even pace this never happens.
-- **On a bank** he takes shorter and quicker steps and carries his hips lower. A runner stays longer on each boot. As long as his weight still carries him somewhere at a run he faces there, whatever the keys say, and turns away once he has slowed down.
+- **On a bank.** Uphill he steps farther ahead of himself, puts the boot down flat, leans into the slope and pushes himself off until the leg is nearly straight. Downhill he takes shorter and quicker steps, stays upright and gives in the knee that carries him. Whoever does not face the bank yet, because he turns round on it or goes sideways, climbs it with quick short steps. A runner stays longer on each boot. As long as his weight still carries him somewhere at a run he faces there, whatever the keys say, and turns away once he has slowed down.
+- **Across a bank and over rough ground** each boot lies on the ground as it is there. In the air it turns from the ground that it left to the one where it will stand, and rises before an edge. What is shorter than a stride does not change the stride.
+- **How fast** he goes depends on the slope (`Footing::climbs`): at 27° uphill he keeps 70 per cent of a walk and 45 per cent of a run, and 85 per cent downhill. Whoever fights or hunts him is slowed down in the same way. The shares are chosen.
+- **What carries him** ([support.rs](../../src/combat/support.rs)). If a wall stops him while both boots are in the air, they go down with him until they meet the ground. Downhill the ground itself drives him on, so he may be farther ahead of his boots before that counts as a stumble. Where he goes with his hips low, he lifts the point of his sword by as much.
+- **On a stair** (`treads`) he takes the steps one by one. The beat follows the length of the steps, and each boot comes down where its ball stands on the step after the one that the other boot is on, and nothing of it on the next (`onto`). His hips go over the slope of the stair and not over its edges. Upstairs the whole foot carries him until the leg below him is almost straight; downstairs that leg gives way until the ball of the other foot is there (`Stair`). He goes at 0.72 m/s up and 0.85 m/s down, at a run at 1.05 and 1.25, and never at more than 4.2 steps a second (`Footing::stair`, all chosen). The balance knows the edge below his sole as well: half a boot on a step carries him, and what hangs over the next one does not.
 - **The hips.** Walking they are lowest when both feet stand and highest over one leg. In the flight of a run they rise and fall as anything that is thrown does.
 - **Trunk and arms** follow the length of the step and not the speed alone. He leans into a start, back when he brakes and into a curve.
 - **Turning.** He turns before he goes. The foot on the side of the turn opens it and comes down already turned. The boot that stands swivels on the ball before he could twist his knee. In a sharp turn he takes quicker and shorter steps. How he turns on the spot, starts, stops and sits down is in [movement.md](movement.md).
@@ -84,7 +88,42 @@ Difference from the tables over a whole stride, root of the mean square in degre
 | 1.6 m/s | 123 | 3.0 | 3.3 | 4.5 | 17 mm |
 | 4 m/s | 176 | 2.8 | 6.5 | 3.9 | 35 mm |
 
-What still differs: running he lands on a knee bent by about 30° instead of 14°, because his hips must not fly higher than the push allows. At 0.8 m/s he turns the foot more than people do who stroll. Between 2 and 3 m/s the two movements are mixed, and no table was at hand for a slow jog.
+### Slopes
+
+One paper with angles on slopes could be read, [Pickle and others 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC5167499): ten people on a treadmill at 1.25 m/s. Late in the time that a leg carries them its knee is bent by 32° (give or take 8°) at 9° downhill and by 8° (5°) at 9° uphill, and the trunk leans 1° (6°) and 9° (6°) forward. [Dewolf and others 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6842866) found that the time of a stride hardly changes between 3 and 9° up or down, and [Breloff and others 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6401559) is about walking across a slope. The angles at more than 9°, those of the knee as a boot lands on a slope and all of those for running are estimates (C).
+
+At 1.4 m/s on the level, and slower uphill:
+
+| Slope | Steps a minute | Step | Knee as he lands | Knee at its straightest | Chest leans |
+|---|---|---|---|---|---|
+| Level | 111 | 76 cm | 9° | 8° | 2° |
+| 10° up | 109 | 69 cm | 32° | 10° | 8° |
+| 20° up | 106 | 62 cm | 51° | 16° | 13° |
+| 20° down | 134 | 56 cm | 11° | 11° | −1° |
+| 20° to the side | 111 | 76 cm | 10° | 6° | 2° |
+
+Until 27 December 2026 he went up 20° at 134 steps a minute with a knee bent by 63° as he landed, and hardly leaned (2°).
+
+### Stairs
+
+The first stair walk of 27 December 2026 never fell and took the steps one by one, and it still looked wrong in [the studio](motion-studio.md): he went up crouched. So the knee is measured there as well now, over 80 ways each on steps of 17 by 30 cm:
+
+| | People | Before | Now |
+|---|---|---|---|
+| Up: knee at its straightest while the leg carries him | 9 to 11° | 61° | 21° |
+| Up: knee at its most bent | 95° | 104° | 87° |
+| Up: steps on which both boots stood, or that he left out | none | 25 of 341 | 1 of 362 |
+| Up: hardest jolt of a knee, half of the ways, in thousand °/s² | | 247 | 199 |
+| Down: knee at its straightest while the leg carries him | 3 to 15° | | 27° |
+| Down: knee at its most bent | 93° | | 104° |
+| Down: steps on which both boots stood, or that he left out | none | 105 of 419 | 2 of 402 |
+| Down: hardest jolt of a knee, half of the ways | | 373 | 220 |
+
+The angles of people are those that a search result quoted from a [table in a comparison of studies](https://pmc.ncbi.nlm.nih.gov/articles/PMC7160724/table/tab7) for steps of 17 by 28 and 17 by 29 cm. The page itself could not be opened, so they are not checked against it (C). He still goes a little lower than people do. On steps as steep as 20 by 25 cm he leaves out the last one on the way down in every second try.
+
+### What still differs
+
+Running he lands on a knee bent by about 30° instead of 14°, because his hips must not fly higher than the push allows. At 0.8 m/s he turns the foot more than people do who stroll. Between 2 and 3 m/s the two movements are mixed, and no table was at hand for a slow jog.
 
 Straight strides are the easy part. The same men, on the balance that the fight uses, also went through this without a fall and without a boot in the ground:
 
@@ -92,7 +131,9 @@ Straight strides are the easy part. The same men, on the balance that the fight 
 |---|---|---|
 | Two men in and out of a house, meeting in its door | 5,296 ways in three hours | 17 cm |
 | Keys pressed at random on level ground | half an hour | 17 cm |
-| The same on banks of 8°, 16°, 21° and 27° | half an hour each | 16, 26, 32 and 41 cm |
+| Ten seconds each of walking, running, stopping and turning about, on the level and on banks of 8°, 16°, 21° and 27° | 180 ways each | 35, 34, 29, 28 and 30 cm (before 27 December 2026: 39, 41, 51, 49 and 46 cm, and he went as fast uphill as on the level) |
+| Six steps of 17 cm and of 12 cm, up and down | 24 ways | he never falls (`combat_a_stair_fells_nobody`), nor in 5,760 other ways with other steps, speeds and starts without the renderer |
+| The ways of ten seconds above with the sword in his hand, and with the edge of the ground as a wall | 2,000 ways | nobody falls, and once he loses the sword (28 times one of the two before boots, sword and speed were made to fit the slope) |
 
 Out of balance he was for at most 0.22 seconds, on the steepest banks. He falls after 0.26. Random keys still make a knee jolt about once a minute. His toes bend by 57° at most. Until that limit was set, a run up a bank folded the toe box of his boot into itself.
 

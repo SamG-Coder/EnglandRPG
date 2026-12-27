@@ -16,7 +16,10 @@ void blend(uint joint,uint weight,out vec4 q,out vec3 translation){
     for(uint k=1u;k<3u;++k){
         if(w[k]==0.)continue;
         Bone b=joints[(joint>>(k*8u))&255u];
-        float t=dot(a.q,b.q)<0.?-w[k]:w[k];
+        // Against what is there so far and not against the first joint. That is
+        // the chest at an elbow and has no share there, but a raised forearm
+        // is turned by more than half a circle against it.
+        float t=dot(q,b.q)<0.?-w[k]:w[k];
         q+=b.q*t;
         d+=b.d*t;
     }

@@ -267,3 +267,28 @@ fn prepared_village_lens() {
     }
     println!("Checked {frames} Village lens positions.");
 }
+
+/// The man he is locked on to gives up, and the next one is another. The view
+/// goes over to him as gently as it came to the first.
+#[test]
+fn the_view_goes_over_to_the_next_man_gently() {
+    let mut camera = control(Vec3::Z * 1.6, Vec3::NEG_Y);
+    let mut gaze = Gaze::default();
+    let dt = 1. / 120.;
+    let men = [0f32, 0.75].map(|off| Vec3::new(off.sin(), -off.cos(), 0.) * 2.4 + Vec3::Z * 1.3);
+    let mut seen = vec![];
+    for i in 0..360 {
+        gaze.keep_to(&mut camera, men[usize::from(i >= 180)], Vec2::ZERO, dt);
+        seen.push(Vec2::NEG_Y.angle_to(camera.forward.truncate()));
+    }
+    let turn = |w: &[f32]| (w[1] - w[0]) / dt;
+    let speeds: Vec<f32> = seen.windows(2).map(turn).collect();
+    let most = speeds.iter().fold(0f32, |m, v| m.max(v.abs()));
+    let push = speeds
+        .windows(2)
+        .map(turn)
+        .fold(0f32, |m, v| m.max(v.abs()));
+    println!("{most:.2} rad/s, pushed {push:.0} rad/s2");
+    assert!((seen[359] - 0.75).abs() < 0.03);
+    assert!(most < 3.2 && push < 20.);
+}

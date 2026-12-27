@@ -9,6 +9,11 @@ use glam::{Vec2, Vec3};
 
 const G: f32 = 9.80665;
 pub(super) const MASS: f32 = 74.0;
+/// No ground under a boot is steeper than this, in metres on a metre.
+const STEEPEST: f32 = 0.7;
+/// Whoever stands across an edge is carried by the part of his sole that lies
+/// on it as if at least so much of it did.
+const EDGE: f32 = 0.7;
 /// Metres per second squared that a man asks of his boots.
 const PUSH: f32 = 6.5;
 
@@ -36,6 +41,8 @@ struct Patch {
     normal: Vec3,
     pads: u8,
     radius: f32,
+    /// How far the lowest part of the sole is above the ground.
+    gap: f32,
 }
 
 impl Patch {
@@ -47,10 +54,9 @@ impl Patch {
             sole.toe[0],
             sole.toe[1],
         ];
-        let load = |p: Vec3| {
-            let gap = p.z - floor.ground_height(p.truncate());
-            ((0.014 - gap) / 0.011).clamp(0., 1.)
-        };
+        let above = |p: Vec3| p.z - floor.ground_height(p.truncate());
+        let gap = points.map(above).into_iter().fold(f32::MAX, f32::min);
+        let load = |p: Vec3| ((0.014 - above(p)) / 0.011).clamp(0., 1.);
         let mut weight = 0.;
         let mut centre = Vec2::ZERO;
         let mut pads = 0;
@@ -74,16 +80,38 @@ impl Patch {
             weight += load;
         }
         if weight < 0.04 || strength <= 0. {
-            return Self::default();
+            return Self {
+                gap,
+                ..Default::default()
+            };
         }
         centre /= weight;
-        let grade = |d| floor.ground_height(centre - d) - floor.ground_height(centre + d);
-        let normal = Vec3::new(grade(Vec2::X * 0.047), grade(Vec2::Y * 0.047), 0.094).normalize();
+        // The edge of a step beside the boot is no slope. What counts is the
+        // flatter side of it.
+        let here = floor.ground_height(centre);
+        let falls = |d: Vec2| {
+            let after = here - floor.ground_height(centre + d);
+            let before = floor.ground_height(centre - d) - here;
+            let flat = if after.abs() < before.abs() {
+                after
+            } else {
+                before
+            };
+            let most = STEEPEST * d.length();
+            if after * before > 0. {
+                flat.clamp(-most, most)
+            } else {
+                0.
+            }
+        };
+        let normal = Vec3::new(falls(Vec2::X * 0.09), falls(Vec2::Y * 0.09), 0.09).normalize();
         // A fully folded leg loses the leverage needed to carry the
         // pelvis. A heel or single toe still supports a limited impulse.
         let length = ((sole.reach - 0.42) / 0.33).clamp(0., 1.);
         let flex = (0.47 * sole.knee).cos().max(0.);
-        let contact = weight.min(1.);
+        let contact = weight
+            .min(1.)
+            .max(if Self::crosses(sole, floor) { EDGE } else { 0. });
         let capacity = strength * length * flex * contact * normal.z * (1.72 + 0.17 * weight);
         let radius = points
             .iter()
@@ -95,8 +123,18 @@ impl Patch {
             normal,
             pads,
             radius,
-            height: floor.ground_height(centre),
+            gap,
+            height: here,
         }
+    }
+
+    /// The ground makes a step below the sole. No slope is so steep.
+    fn crosses(sole: Sole, floor: &Footing) -> bool {
+        const PARTS: usize = 5;
+        let [heel, toe] = [sole.heel, sole.toe].map(|[a, b]| 0.5 * (a + b).truncate());
+        let most = STEEPEST * heel.distance(toe) / PARTS as f32;
+        let at = |i: usize| floor.ground_height(heel.lerp(toe, i as f32 / PARTS as f32));
+        (0..PARTS).any(|i| (at(i + 1) - at(i)).abs() > most)
     }
 }
 
@@ -121,6 +159,9 @@ pub(super) struct Balance {
     /// it lets them fall, in metres per second squared.
     hips: [Option<f32>; 2],
     falls: f32,
+    /// How far each boot has gone down with him, below where the stride holds
+    /// it, since nothing carried him.
+    lower: [f32; 2],
     /// Water carries him, and his feet are nowhere.
     pub floats: bool,
 }
@@ -164,7 +205,7 @@ impl Balance {
             };
             self.hips = [Some(z), self.hips[0]];
         }
-        walk.compress(frame, -self.gauge.sinking_m);
+        walk.compress(frame, -self.gauge.sinking_m, self.lower);
     }
 
     /// Net ground impulse in the tangent plane. Holding a movement key
@@ -207,6 +248,7 @@ impl Balance {
         self.recoil = Vec2::ZERO;
         let n = (dt * 120. - 0.0001).ceil().clamp(1., 16.) as usize;
         let h = dt / n as f32;
+        let sunk = self.gauge.sinking_m;
         for _ in 0..n {
             self.step(com + (p - from), feet, goal, grip, mass, h);
             let proposed = self.velocity * h;
@@ -221,6 +263,17 @@ impl Balance {
             p = next;
         }
         self.gauge.velocity = self.velocity.to_array();
+        // Whoever falls takes his boots along until they meet the ground. If a
+        // wall stops him between two strides, his stride does not land him.
+        let fell = if self.gauge.airborne_s > 0. {
+            (self.gauge.sinking_m - sunk).max(0.)
+        } else {
+            0.
+        };
+        for (lower, foot) in self.lower.iter_mut().zip(feet) {
+            let most = (foot.gap + *lower).min(self.gauge.sinking_m).max(0.);
+            *lower = (*lower + fell).min(most);
+        }
         p
     }
 
@@ -307,7 +360,10 @@ impl Balance {
         };
         g.slip_m = (g.slip_m + slip - dt * if slipping { 0. } else { 0.93 }).max(0.);
         self.speed += (self.velocity.length() - self.speed) * (dt * 16.).min(1.);
-        let reach = 0.22 + 0.30 * self.speed;
+        // Downhill the ground itself drives him on, and he is as far ahead of
+        // his boots as that takes.
+        let ahead = slope.dot(self.velocity.normalize_or_zero()).max(0.) * (height / G);
+        let reach = 0.22 + 0.30 * self.speed + ahead;
         let unstable = (max_load > 0. && margin < -reach) || g.slip_m > 0.82;
         g.overbalance_s = (g.overbalance_s + dt * if unstable { 1. } else { -1.3 }).max(0.);
     }

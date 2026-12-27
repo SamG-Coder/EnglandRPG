@@ -210,6 +210,8 @@ struct Live {
     locks: locks::Locks,
     /// From this the people of this place can come to live there once more.
     base: Option<grounds::Base>,
+    /// The bodies of those whom a review looks at closely.
+    figures: Option<living::review::Figures>,
     // Retire the swapchain and any generated presents before releasing guides.
     chain: Chain,
     renderer: Renderer,
@@ -437,6 +439,7 @@ impl Live {
         } else {
             None
         };
+        let figures = living::review::Figures::wanted(scene);
         // Nothing below asks for the shapes of the people any more.
         let mut source = source;
         let whole = Source::Goes(&mut source);
@@ -597,6 +600,7 @@ impl Live {
             playback,
             home,
             replay_hz: 60.,
+            figures,
             close: None,
             rig,
             base: bare.map(|floor| grounds::Base {

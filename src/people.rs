@@ -21,6 +21,7 @@ mod fists;
 pub(crate) use fall::{Cause, Fall, Ground, Wall};
 pub(crate) use fists::{Boxing, Swing};
 mod gaze;
+pub(crate) mod landmarks;
 pub(crate) mod lids;
 mod life;
 mod locomotion;
@@ -46,7 +47,7 @@ pub(crate) mod under;
 pub(crate) mod work;
 
 pub(crate) use binding::{Region, Weights, weights};
-pub(crate) use locomotion::{Locomotion, Motion};
+pub(crate) use locomotion::{Locomotion, Motion, treads};
 pub(crate) use skeleton::{FACE, Frame, JOINTS};
 /// One bit for everybody in a scene, people and horses.
 pub(crate) type Crew = u128;
@@ -202,9 +203,10 @@ pub(crate) struct Piece {
 }
 
 impl Piece {
-    /// It is the skin of his body, over which he can wear something.
+    /// It is the skin of his body, over which he can wear something, or as
+    /// close as that.
     pub fn has_skin(&self) -> bool {
-        self.cloth.is_none() && self.beneath != 0
+        self.cloth.is_none() && (self.beneath != 0 || self.region == Region::Skin)
     }
 }
 

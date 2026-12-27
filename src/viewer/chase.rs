@@ -1,5 +1,6 @@
 //! The player owns the heading. Only the lens follows with inertia, so
 //! rounding a corner or brushing a wall can never steer the next step.
+use super::input::elevation;
 use crate::{footing::EYE, scene::Camera};
 use glam::{Vec2, Vec3};
 
@@ -39,21 +40,73 @@ pub(super) fn limit_pitch(camera: &mut Camera) {
     }
 }
 
-/// Keep the front to another man, or this far to the right of him. The view
-/// turns with him, quickly but not at once, and comes back to its usual
-/// height.
-pub(super) fn keep_to(camera: &mut Camera, other: Vec3, aside: f32, dt: f32) {
-    let away = (other - camera.eye).truncate();
-    if away.length_squared() < 0.01 {
-        return;
+/// How the view turns with the man he is locked on to. It has a weight of its
+/// own, so that it neither starts nor stops at once.
+#[derive(Default)]
+pub(super) struct Gaze {
+    /// Radians a second to the left and up.
+    turn: f32,
+    tilt: f32,
+    /// Seconds for which he has had this man, and where that one was last.
+    held: f32,
+    last: Option<Vec3>,
+}
+
+/// So fast the view comes round to him as he takes him and once he has had
+/// him for this long, and to his height, in 1/s and seconds.
+const COMES: [f32; 2] = [5., 14.];
+const TAKES: f32 = 0.6;
+/// Whoever is suddenly farther than this from where he was is another man, in
+/// metres.
+const LEAPS: f32 = 0.5;
+const RISES: f32 = 7.;
+/// So fast the lens goes round the shoulder as two men come together, in 1/s.
+const FRAMES: f32 = 8.;
+/// Farther than this off him, in radians, it turns no faster.
+const FAR: f32 = 0.45;
+/// The share of his height above or below that the view follows, and how far.
+const SLOPE: f32 = 0.6;
+const STEEP: f32 = 0.3;
+
+/// One step of a weight on a spring that does not swing past its goal.
+fn springs(speed: &mut f32, left: f32, stiff: f32, dt: f32) -> f32 {
+    *speed += (stiff * left - 2. * *speed) * stiff * dt;
+    *speed * dt
+}
+
+impl Gaze {
+    /// Nobody holds it.
+    pub fn rest(&mut self) {
+        *self = Self::default();
     }
-    let away = Vec2::from_angle(-aside).rotate(away);
-    let ahead = heading(camera.forward).truncate();
-    let turn = ahead.angle_to(away) * -(-11. * dt).exp_m1();
-    let ahead = Vec2::from_angle(turn.clamp(-6.5 * dt, 6.5 * dt)).rotate(ahead);
-    let level = control(camera.eye, camera.forward).forward.z;
-    let z = camera.forward.z + (level - camera.forward.z) * -(-4. * dt).exp_m1();
-    camera.forward = ahead.extend(0.) * (1. - z * z).sqrt() + Vec3::Z * z;
+
+    /// Keep the front to another man, or this far to the right of him and up,
+    /// in radians. The view comes back to its usual height.
+    pub fn keep_to(&mut self, camera: &mut Camera, other: Vec3, lean: Vec2, dt: f32) {
+        let away = other - camera.eye;
+        let far = away.truncate().length();
+        if far < 0.1 {
+            return;
+        }
+        let ahead = heading(camera.forward).truncate();
+        let left = ahead.angle_to(Vec2::from_angle(-lean.x).rotate(away.truncate()));
+        // Nobody moves so far in one step. It is another man, and the view goes
+        // over to him as gently as it came to the first one.
+        let another = |last: Vec3| last.distance(other) > LEAPS;
+        if self.last.replace(other).is_some_and(another) {
+            self.held = 0.;
+        }
+        self.held += dt;
+        let comes = COMES[0] + (COMES[1] - COMES[0]) * ramp(0., TAKES, self.held);
+        let turn = springs(&mut self.turn, left.clamp(-FAR, FAR), comes, dt);
+        let ahead = Vec2::from_angle(turn).rotate(ahead);
+        let level = elevation(control(camera.eye, camera.forward).forward);
+        let slope = (SLOPE * away.z.atan2(far)).clamp(-STEEP, STEEP);
+        let now = elevation(camera.forward);
+        let up = now + springs(&mut self.tilt, level + slope + lean.y - now, RISES, dt);
+        camera.forward = ahead.extend(0.) * up.cos() + Vec3::Z * up.sin();
+        limit_pitch(camera);
+    }
 }
 
 pub(super) struct Chase {
@@ -65,6 +118,8 @@ pub(super) struct Chase {
     /// The share of the arm that leaves keep free. None after a cut.
     leaves: Option<f32>,
     framing: f32,
+    /// How fast that changes, in 1/s.
+    shifts: f32,
     rate: f32,
     /// How far he is up on a horse, up to one.
     pub(super) rides: f32,
@@ -80,6 +135,7 @@ impl Default for Chase {
             compression: 0.,
             leaves: None,
             framing: 0.,
+            shifts: 0.,
             rate: 0.,
             rides: 0.,
         }
@@ -95,12 +151,13 @@ impl Chase {
     /// Ease round the sword shoulder as the two actors come together.
     /// The control bearing remains independent of the camera correction.
     pub(super) fn frame_pair(&mut self, proximity: f32, dt: f32) {
-        let weight = if self.previous.is_none() {
-            1.
-        } else {
-            -(-dt * 5.3).exp_m1()
-        };
-        self.framing += (proximity - self.framing) * weight;
+        if self.previous.is_none() {
+            (self.framing, self.shifts) = (proximity, 0.);
+            return;
+        }
+        // Another man may be the nearest from one step to the next.
+        let left = proximity - self.framing;
+        self.framing += springs(&mut self.shifts, left, FRAMES, dt.min(0.05));
     }
 
     pub(super) fn cut(&mut self) {

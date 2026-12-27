@@ -246,6 +246,53 @@ fn whoever_cannot_pay_sits_in_the_kidcote_and_is_let_out_with_his_sword() {
     assert_eq!(parish.judged.last().unwrap().place, Place::York);
 }
 
+/// Everybody can see it before it gets dark: the officer takes hold of his
+/// wrists behind his back, ties them, and leads him off.
+#[test]
+fn an_officer_ties_his_hands_and_leads_him_off() {
+    for hz in [30f32, 60., 144.] {
+        let mut it = york(12., near());
+        let purse = it.living.parish.man.purse.sum();
+        assert!(it.living.parish.man.purse.pay(purse));
+        does(&mut it, What::Struck);
+        waits(&mut it, hz, |it| it.living.parish.asked.is_some());
+        listen(&mut it, hz, 2.);
+        let who = it.living.parish.asked.clone().unwrap().who;
+        let i = it.living.cast.iter().position(|it| *it == who).unwrap();
+        assert!(it.press(K::KeyX));
+        let from = it.at(0);
+        let walks = [0, i].map(|i| it.bout.duel.walk(i.min(1)));
+        let (mut held, mut behind, mut far) = (0., f32::MAX, 0f32);
+        let (mut lasts, mut nearest) = (0., f32::MAX);
+        while it.living.dark() <= 0. {
+            it.draw(1. / hz);
+            lasts += 1. / hz;
+            assert!(lasts < 20., "it never gets dark");
+            let [his, other] = [0, i].map(|i| &it.frames[i]);
+            let palms = |walk: &Walk, frame| [0, 1].map(|i| walk.palm(frame, i)[0]);
+            let (tied, ties) = (palms(&walks[0], his), palms(&walks[1], other));
+            let front = (his.facing.unwrap() * Vec3::NEG_Y).truncate();
+            let back = tied.map(|p| front.dot(p.truncate() - his.root.truncate()));
+            let middle = 0.5 * (tied[0] + tied[1]);
+            let off = ties.map(|p| p.distance(middle));
+            nearest = nearest.min(off[0].max(off[1]));
+            if off.iter().all(|off| *off < 0.25) {
+                held += 1. / hz;
+            }
+            if lasts > 6. {
+                behind = behind.min(-back[0].max(back[1]));
+            }
+            far = far.max(it.at(0).distance(from));
+        }
+        println!(
+            "{lasts:.1} s, {nearest:.2} m from them, held for {held:.1} s, {behind:.2} m behind him, {far:.1} m"
+        );
+        assert!(held > 1. && behind > 0.05 && far > 4.);
+        waits(&mut it, hz, |it| it.living.parish.led.is_none());
+        assert!(it.living.parish.cell.is_some());
+    }
+}
+
 #[test]
 fn whoever_does_not_come_along_is_taken_by_force() {
     let hz = 60.;

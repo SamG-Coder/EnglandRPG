@@ -355,6 +355,10 @@ fn stands(part: &Part, frame: &crate::people::Frame) -> Mat4 {
 }
 
 impl<P: AsRef<[Part]>> Rig<P> {
+    /// How each of the people walks, with the measures of his body.
+    pub(crate) fn walks(&self) -> &[std::sync::Arc<crate::people::Walk>] {
+        &self.walks
+    }
     pub(crate) fn actors(&self) -> usize {
         self.walks.len() + self.beasts.len()
     }

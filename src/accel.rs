@@ -731,6 +731,11 @@ impl World {
         bodies.map_or(Shared::zeroed(), |b| b.shared(self.turn))
     }
 
+    /// Where these corners of people are in this picture, for a copy.
+    pub fn corners(&self, of: &[std::ops::Range<u32>]) -> Option<(&Buffer, Vec<vk::BufferCopy>)> {
+        Some(self.bodies.as_ref()?.runs(self.turn, of))
+    }
+
     /// Before each frame. What stands in the scene becomes its past, if any
     /// of it is about to move or to come to rest. Trees that set out early
     /// have seen to that already.

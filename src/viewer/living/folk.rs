@@ -362,6 +362,8 @@ impl Village {
     fn send(&mut self, i: usize, course: Course, side: Vec2, now: &mut Now) {
         let man = &mut self.all[i];
         man.side = side;
+        let post = man.errand.and_then(|errand| errand.post);
+        let course = course.touching(post.is_some_and(|post| post.touches));
         match &mut man.feet {
             Feet::Duel => {
                 if let Some(bout) = &mut now.bout {

@@ -46,9 +46,7 @@ const CELL: f32 = 0.012;
 
 pub(crate) struct Bare {
     cells: HashMap<IVec3, Vec<(Vec3, Weights)>>,
-    /// The first corner of his skin in the scene, and two others for each of
-    /// them, counted from there.
-    first: u32,
+    /// Two others for each corner of his skin, all counted from its first one.
     beside: Vec<[u32; 2]>,
     /// How tall he is.
     stature: f32,
@@ -198,19 +196,18 @@ impl Bare {
         let first = *ids.iter().min()?;
         Some(Self {
             cells,
-            first,
             beside: beside(ids, first, point),
             stature: h,
             joint: walk.right_arm()[0].z,
         })
     }
 
-    /// What the card has to know of this corner of the scene, which is at `p`:
+    /// What the card has to know of this corner of his skin, which is at `p`:
     /// what moves it, and then two others and how far they count. See
     /// shaders/articulate.comp.
-    pub fn corner(&self, id: u32, p: Vec3) -> Option<[u32; 4]> {
+    pub fn corner(&self, i: usize, p: Vec3) -> Option<[u32; 4]> {
         let own = self.at(p)?;
-        let [a, b] = *self.beside.get(id.checked_sub(self.first)? as usize)?;
+        let [a, b] = *self.beside.get(i)?;
         let [elbow, shoulder] = [0.674, 0.956].map(|k| p.z - k * self.stature);
         let rises = ramp(WAIST, WAIST + 0.03, elbow);
         let ends = 1. - ramp(HIGH - 0.07, HIGH - 0.01, shoulder);

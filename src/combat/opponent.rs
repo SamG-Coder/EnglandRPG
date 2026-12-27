@@ -388,6 +388,7 @@ impl Opponent {
         } else {
             self.makes_room(velocity, eye.truncate(), dt)
         };
+        let velocity = floor.goes(self.eye.truncate(), velocity);
         // He does not go on walking against a wall.
         let admitted = floor.step(self.eye, (velocity * 0.1).extend(0.));
         let most = velocity.length();

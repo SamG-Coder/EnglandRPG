@@ -97,14 +97,17 @@ fn combat_a_look_aside_ends_a_fight_without_a_lock() {
     assert!(!seen[90].guard && !seen[179].guard);
 }
 
-/// A short push past the side of the man only leans the view away.
+/// A short push past the side of the man only leans the view away. It comes
+/// back to the arm that the mouse has picked, which is a little beside him.
 #[test]
 fn combat_a_short_push_comes_back() {
     let mut rig = Rig::new(mannequins());
     let seen = play(&mut rig, sweep(0.5, 0.5).collect(), 4);
     let most = seen.iter().fold(0f32, |m, s| m.max(s.off));
     assert!(seen.iter().all(|s| s.guard) && most > 6., "{most:.0}");
-    assert!(seen.last().unwrap().off < 2.);
+    let last = seen.last().unwrap().off;
+    println!("{most:.1} degrees off him, and {last:.1} in the end");
+    assert!(last < 9. && last < 0.6 * most);
 }
 
 /// An enemy in front of him has him on guard again. One who is behind him

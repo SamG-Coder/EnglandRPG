@@ -461,7 +461,7 @@ impl Stroke {
     /// The ground under the point is so much higher than under his feet. He
     /// bends his elbow to carry it clear, and at `dt` zero has done so.
     pub fn climb(&mut self, rise: f32, dt: f32) {
-        let goal = (1.3 * rise - 0.04).clamp(0., 0.6);
+        let goal = (1.3 * rise - 0.04).clamp(0., 0.8);
         let step = if dt == 0. { 1. } else { 2.4 * dt };
         self.climb += (goal - self.climb).clamp(-step, step);
     }

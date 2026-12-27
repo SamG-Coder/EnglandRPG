@@ -355,6 +355,7 @@ impl Watching {
                 faces: side.into(),
                 looks: looks.into(),
                 busy: false,
+                touches: false,
             }),
         };
         now.parish.errands.insert(MASTER.into(), errand);

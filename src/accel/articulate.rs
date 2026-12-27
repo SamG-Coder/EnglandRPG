@@ -371,10 +371,10 @@ impl Skinner {
                     let [joint, weight] = bytemuck::cast(own);
                     [joint, weight, 0, 0]
                 };
-                let own = corners(piece).iter().zip(piece.range.clone());
-                ways.extend(own.flat_map(|(v, id)| {
+                let own = corners(piece).iter().enumerate();
+                ways.extend(own.flat_map(|(i, v)| {
                     let at = v.position.truncate();
-                    skin.corner(id, at)
+                    skin.corner(i, at)
                         .unwrap_or_else(|| as_ever(weights(at, &actor.walk, piece.region, None)))
                 }));
                 // The lids and the lips go on by themselves.

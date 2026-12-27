@@ -106,6 +106,19 @@ On a GeForce RTX 5080 with 16 GB any two neighbours fit on the card together at 
 
 The browser tests of another project came and went on the same card meanwhile and took up to 2.5 GiB of it. The village had to go again once because of that. It came back in time after half a minute. These tests also slowed the pictures, so they say nothing about the speed. On a quieter card the rendered pictures from the village into the way took 33 ms, and the longest one 43 ms.
 
+**How fast it can go.** A step `fly` of a [list](motion-studio.md) sends the view along the road at a set speed, and `flight.json` says when each place was there and how long the view had to wait for it. From 48 m before the first lock through York and back to the village are 2,870 m. At 2560 × 1440 with DLSS Quality and Neural Rendering, without Frame Generation (27 December 2026):
+
+| | 20 m/s | 40 m/s |
+| --- | --- | --- |
+| The way, York and the village were there after | 11.0, 28.7 and 31.7 s | York after 33.2 s, the village not before the end |
+| It waited for them | 14.2 s in all, 8.6 of them at the first lock, where it sets out so near | 30.0 s |
+| Longest picture | 141 ms | 156 ms |
+| Dark pictures | none | none |
+
+So 480 m are enough up to about 15 m/s. The fastest horse goes 5.2 m/s and leaves three times as long as York needs.
+
+Speed is not what brings the darkness, memory is. In two other flights at 10 m/s other programs had taken 3.5 GiB more. The way had no room beside the village then, and the first lock was dark for 8 seconds.
+
 `ENGLANDRPG_ROAD` holds the options of the game for the test that measures this, `he_goes_from_place_to_place_without_a_dark_picture`, and `ENGLANDRPG_WAYS` the places one after the other.
 
 ## Reproduce the storage comparison

@@ -75,6 +75,9 @@ impl Weights {
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Region {
     Body,
+    /// So close that it goes with his arms as his bare skin does, like the
+    /// suit of the motion studio.
+    Skin,
     Lower,
     Gaze,
     /// Stiff and worn on the head, like a helmet.
@@ -172,31 +175,80 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
     }
     let knee = z - 0.414 * h;
     let hip = z - 0.696 * h;
+    // What the trunk turns against the pelvis spreads over the loins. On the
+    // breadth of a belt it would lay a sharp fold round him.
+    let loins = ramp(LOINS, 1.004, hip);
     if hip < 0.951 {
-        // Share the bend over the full adductor, tapering to the centre
-        // seam of the gusset. Short ramps here tear fine linen stitches.
-        let u = (x / 0.191).min(1.);
-        let across = u * (1.5 - 0.5 * u * u);
-        // A single skirt spans both thighs below the crotch. Do not
-        // inherit the independent inside-leg split of the close hose.
-        let inner = if sleeve.is_some() {
-            across
-        } else {
-            1. - (1. - across) * ramp(0.484, 0.677, hip)
-        };
-        let bend = inner * (1. - ramp(0.549, 0.934, hip));
         // Keep a short arc on the kneecap. Deep flexion compresses the
         // sides as well as the back, so let both spread into calf and thigh.
         let central = 1. - ramp(0.033, 0.068, (x - 0.087).abs());
         let front = 1. - ramp(-0.081, 0.005, p.y);
         let hollow = 0.150 * (1. - central * front);
         let calf = 1. - ramp(0.421 - hollow, 0.550 + hollow, knee);
+        if sleeve.is_none() {
+            return thigh(x, hip, calf, loins, [k, limb(1 - i)]);
+        }
+        // A single skirt spans both thighs below the crotch, where close hose
+        // has its two inner sides. It tapers to the middle.
+        let bend = across(x) * (1. - ramp(0.549, 0.934, hip));
+        if loins > 0. {
+            return Weights::blend(PELVIS, k + THIGH, WAIST, bend, (1. - bend) * loins);
+        }
         return Weights::blend(PELVIS, k + THIGH, k + SHIN, bend * (1. - calf), bend * calf);
     }
     if hip < 1.004 {
-        return Weights::pair(PELVIS, WAIST, ramp(0.953, 1.004, hip));
+        return Weights::pair(PELVIS, WAIST, loins);
     }
     trunk(p, walk)
+}
+
+/// Above that the trunk has a share, counted like `hip`.
+const LOINS: f32 = 0.900;
+
+/// From the middle of him out to the side of his thigh.
+fn across(x: f32) -> f32 {
+    let u = (x / 0.191).min(1.);
+    u * (1.5 - 0.5 * u * u)
+}
+
+/// What moves a place on his thigh, so far from the middle of him and so high,
+/// of which the shin has this share. When the thigh goes up, all that lies
+/// between the hip and the knee has to give way evenly. If the inner side
+/// stayed with the pelvis, the thigh would become a sail from crotch to knee.
+/// So the middle, where the gusset is, goes halfway along with either thigh.
+fn thigh(x: f32, hip: f32, calf: f32, loins: f32, [own, other]: [usize; 2]) -> Weights {
+    // Partly straight, which draws nothing out as far as a round ramp does.
+    let even = |a: f32, b: f32| {
+        let t = ((hip - a) / (b - a)).clamp(0., 1.);
+        0.4 * t + 0.6 * t * t * (3. - 2. * t)
+    };
+    const ASIDE: f32 = 0.115;
+    const FORK: f32 = 0.725;
+    // Below the fork nothing holds the two inner sides together.
+    let apart = even(0.45, FORK);
+    let middle = 0.47 * (1. - ramp(0.677, LOINS, hip));
+    let beyond = middle * (1. - ramp(0., ASIDE, x));
+    let side = (middle + (1. - middle) * across(x)).min(1. - beyond);
+    let near = 1. - (1. - side) * apart;
+    let far = (beyond * even(0.660, FORK)).min(1. - near);
+    let bend = 1. - even(0.530, 0.950);
+    if loins > 0. {
+        let bend = near * bend;
+        return Weights::blend(PELVIS, own + THIGH, WAIST, bend, (1. - bend) * loins);
+    }
+    if far * bend > 0. {
+        return Weights::blend(PELVIS, own + THIGH, other + THIGH, near * bend, far * bend);
+    }
+    // Three bones at most: the calf ends where the other thigh begins.
+    let room = 1. - ramp(0.560, 0.660, hip) * (1. - ramp(ASIDE, ASIDE + 0.04, x));
+    let [bend, calf] = [near * bend, calf * room];
+    Weights::blend(
+        PELVIS,
+        own + THIGH,
+        own + SHIN,
+        bend * (1. - calf),
+        bend * calf,
+    )
 }
 
 /// How much of a place goes with the chin of a man whose mouth stays shut.
@@ -397,4 +449,21 @@ fn a_veil_that_falls_past_her_jaw_does_not_tear() {
     walk.inset = [0.037, 0.029];
     let most = worst(&walk);
     assert!(most < 0.45, "{most}");
+}
+
+/// A raised forearm is turned by more than half a circle against the chest,
+/// which is the first joint at an elbow and has no share there. If a turn were
+/// compared with that one, the elbow would bend the long way round, as it did
+/// in shaders/joints.glsl until the motion studio showed it.
+#[test]
+fn an_elbow_bends_the_short_way_however_high_the_arm_is() {
+    let turned = |degrees: f32| Quat::from_rotation_x(degrees.to_radians());
+    let mut palette = vec![[[0., 0., 0., 1.], [0.; 4]]; JOINTS];
+    let k = limb(0);
+    palette[k + ARM][0] = turned(100.).to_array();
+    palette[k + FOREARM][0] = turned(200.).to_array();
+    let middle = Weights::blend(CHEST, k + ARM, k + FOREARM, 0.5, 0.5);
+    let bent = middle.resolve(&palette).rotation;
+    let off = bent.angle_between(turned(150.));
+    assert!(off < 0.01, "{off}");
 }

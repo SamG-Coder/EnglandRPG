@@ -1775,6 +1775,32 @@ impl Renderer {
         read_field(&self.g, &mut self.q, &self.film.encoded)
     }
 
+    /// Where these corners of people were in the last picture, for a review.
+    pub fn corners(&mut self, of: &[std::ops::Range<u32>]) -> Result<Vec<glam::Vec3>> {
+        let (places, runs) = self.place.world.corners(of).context("nobody is here")?;
+        let size = runs.iter().map(|run| run.size).sum();
+        let read = Buffer::new(&self.g, size, Usage::TRANSFER_DST, true)?;
+        let cmd = self.q.begin()?;
+        self.q.barrier(
+            Stage::COMPUTE_SHADER,
+            Stage::TRANSFER,
+            Access::SHADER_WRITE,
+            Access::TRANSFER_READ,
+        );
+        unsafe {
+            (self.g.dev).cmd_copy_buffer(cmd, places.raw, read.raw, &runs);
+        }
+        self.q.barrier(
+            Stage::TRANSFER,
+            Stage::HOST,
+            Access::TRANSFER_WRITE,
+            Access::HOST_READ,
+        );
+        self.q.finish(None)?;
+        let all = read.read::<Vec4>()?;
+        Ok(all.into_iter().map(Vec4::truncate).collect())
+    }
+
     /// Inspect an actual presentation frame after its fence. Copy one plane
     /// at a time to bound staging space, with no changes to the live shaders.
     pub fn write_layers(&mut self, writer: &mut impl Write) -> Result<serde_json::Value> {

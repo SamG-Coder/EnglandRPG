@@ -57,8 +57,8 @@ impl Spot {
 }
 
 /// What moves a corner of his bare skin, and how far it goes straight.
-fn moved_by(bare: &Bare, id: u32, p: Vec3, walk: &Walk) -> (Weights, f32) {
-    match bare.corner(id, p) {
+fn moved_by(bare: &Bare, i: usize, p: Vec3, walk: &Walk) -> (Weights, f32) {
+    match bare.corner(i, p) {
         Some([joint, weight, _, more]) => {
             (bytemuck::cast([joint, weight]), (more >> 24) as f32 / 255.)
         }
@@ -89,13 +89,14 @@ fn skin(root: &Path, item: &Item, walk: &Walk) -> Result<(Vec<Spot>, [usize; 2])
     let ids = own.context("a body without skin")?;
     let point = |i: u32| Vec3::from_slice(&raw[i as usize * 16..]);
     let bare = Bare::read(walk, ids, point).context("no armpits")?;
+    let first = *ids.iter().min().context("a skin without faces")?;
     let mut all = HashMap::new();
     for &id in ids {
         let rest = point(id);
         if rest.z < LEGS {
             continue;
         }
-        let (own, sinks) = moved_by(&bare, id, rest, walk);
+        let (own, sinks) = moved_by(&bare, (id - first) as usize, rest, walk);
         let k = limb(usize::from(rest.x > 0.));
         let with = |j: usize| [ARM, FOREARM, HAND].contains(&j.wrapping_sub(k));
         let arm = shares(own).filter(|s| with(s.0)).map(|s| s.1).sum::<f32>();

@@ -16,6 +16,7 @@ use super::{
     skeleton::*,
     stride::side,
 };
+pub(crate) use contacts::treads;
 use contacts::{Foot, Pace};
 use glam::{Quat, Vec2, Vec3};
 use std::f32::consts::{PI, TAU};
@@ -384,6 +385,9 @@ impl Body {
         let way = if self.fights { 3.6 } else { -2.4 };
         self.ready = (self.ready + way * dt).clamp(0., 1.);
         let impact = g.advance(feet, centre.truncate(), heading, velocity, dt, ground);
+        // His own height goes over the edge of a step more softly than the
+        // ground does.
+        g.evens += g.stair.share * (ground(centre.truncate()) - centre.z);
         // He starts out in the fitted stance and comes to rest in his own.
         g.stagger += (Nature::of(rig).stagger() - g.stagger) * gain(dt, 3. * g.amount);
         let work = g.amount * (0.10 + 0.86 * g.run);
@@ -509,6 +513,8 @@ impl Body {
             shift: g.shift,
             step: g.step,
             thrust: Vec2::from_angle(-self.yaw).rotate(g.thrust),
+            climb: g.climb * g.amount,
+            aside: g.aside * g.amount,
             steering: self.steering(),
             vital: self.vital,
             guard: ramp(0., 1., self.ready),
@@ -535,12 +541,16 @@ impl Body {
         let angle = PI * g.phase;
         let walk = -0.002 - 0.030 * (angle + 0.04).cos().powi(2);
         let run = -0.022 - 0.062 * (angle + 1.24).sin().powi(2);
-        let standing = centre.z - rig.sole_z;
+        // His hips do not go into every rut and up every step.
+        let standing = centre.z + g.either(g.amount, 0.) * g.evens - rig.sole_z;
         // On guard the knees stay bent. As he goes and his feet pass each
         // other he rises, or he would creep.
         let flex = ramp(0., 1., g.alert) * (0.061 - 0.049 * g.amount);
         let guarded = g.amount * (walk + g.run * (run - walk) - 0.244 * g.grade);
-        let free = g.bob - 0.244 * g.amount * g.grade;
+        // Walking down a bank he gives a little in his knees, and along one
+        // as well, for the sake of the lower leg.
+        let gives = (1. - g.run) * curves::bank(g.climb, 0., 0.08) + 0.05 * g.aside.abs();
+        let free = g.bob + g.amount * (g.stair.raises() - gives);
         let target = standing - flex + g.either(free, guarded);
         let bob = g.either(g.bob, 0.);
         let inverse = Quat::from_rotation_z(-self.yaw);
@@ -550,7 +560,9 @@ impl Body {
             let reach = |foot: &Foot| {
                 centre.z + leg.limit(pelvis, foot.local(centre, inverse, rig.sole_z).foot)
             };
-            let spare = self.gait.either(0.002, 0.009) * self.gait.amount;
+            // Uphill the heel waits until his leg is almost straight.
+            let g = &self.gait;
+            let spare = g.either(0.002 - 0.06 * g.climb.clamp(0., 0.2), 0.009) * g.amount;
             let short = target.max(self.height) + spare - reach(foot);
             foot.relieve(short, centre, inverse, &self.gait, dt);
             limit = limit.min(reach(foot) + foot.slack());

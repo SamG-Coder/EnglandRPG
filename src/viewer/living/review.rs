@@ -15,7 +15,12 @@ use std::{
     io::Write,
     path::Path,
 };
+mod figure;
+mod flight;
 mod times;
+mod trace;
+pub(in crate::viewer) use figure::Figures;
+pub(super) use trace::Trace;
 
 /// How near he comes to a place, in metres.
 const NEAR: f32 = 0.08;
@@ -107,6 +112,8 @@ enum Step {
     Pictures(Vec<(String, f32)>),
     /// What the pictures of the next so many seconds cost, for times.json.
     Time(String, f32),
+    /// He is taken along a road, however fast, for flight.json.
+    Fly(flight::Fly),
 }
 
 /// A road in the measures of the way to York, and the keys that stay down.
@@ -313,6 +320,13 @@ struct Play {
     /// that is kept.
     #[serde(default)]
     sound: bool,
+    /// Keeps how so many of the people move, from the player on.
+    #[serde(default)]
+    trace: usize,
+    /// And their whole bodies in one of so many pictures, as long as others
+    /// are about to be kept.
+    #[serde(default)]
+    bodies: u32,
     steps: VecDeque<Step>,
 }
 
@@ -648,6 +662,7 @@ impl Live {
                 true
             }
             Step::Glide(..)
+            | Step::Fly(_)
             | Step::Picture(_)
             | Step::Pictures(_)
             | Step::Film(_)
@@ -684,11 +699,20 @@ impl Live {
         let mut due: Vec<(String, u32)> = vec![];
         let mut glide: Option<Glide> = None;
         let mut times = times::Times::default();
+        let mut flight = flight::Flight::default();
         let mut tape = None;
         if play.sound {
             self.renderer.listen()?;
             self.audio = Some(crate::sound::Output::monitor());
             tape = Some(crate::sound::Tape::new(play.hz)?);
+        }
+        ensure!(
+            play.bodies == 0 || self.figures.is_some(),
+            "bodies are kept for those of a trace"
+        );
+        if play.trace > 0 {
+            let trace = Trace::new(self.rig.walks().iter().take(play.trace));
+            self.living.as_mut().context("no living village")?.trace = Some(trace);
         }
         let first = self.frames;
         let mut taken = BTreeMap::new();
@@ -703,7 +727,7 @@ impl Live {
             let seconds = (i - begun) as f32 * dt;
             // Reading a place takes as long as the disk does, and it is two
             // kilometres to York.
-            let most = if matches!(step, Step::Fetched | Step::Road(_)) {
+            let most = if matches!(step, Step::Fetched | Step::Road(_) | Step::Fly(_)) {
                 1800.
             } else {
                 60.
@@ -719,7 +743,10 @@ impl Live {
             }
             let stands = (i - came.1) as f32 * dt;
             ensure!(stands < STUCK, "stuck on the road at {eye}");
-            let done = self.play(&step, seconds, dt, o)?;
+            let mut done = self.play(&step, seconds, dt, o)?;
+            if let Step::Fly(fly) = &step {
+                done = self.flies(fly, &mut flight)?;
+            }
             let living = self.living.as_mut().context("no living village")?;
             match (&step, living.lens) {
                 (Step::Lens(_), _) => glide = None,
@@ -763,9 +790,17 @@ impl Live {
                 }
                 _ => {}
             }
+            if let Some(figures) = self.figures.as_mut().filter(|_| !due.is_empty()) {
+                let kept = due.iter().any(|(_, at)| *at <= i);
+                figures.take(&mut self.renderer, &dir, i - first, kept)?;
+            }
             for (name, _) in due.extract_if(.., |(_, at)| *at <= i) {
                 self.save_presented(&dir, &name)?;
                 self.save_sitter(&dir, &name)?;
+                let living = self.living.as_mut();
+                if let Some(trace) = living.and_then(|it| it.trace.as_mut()) {
+                    trace.name(&name);
+                }
                 taken.insert(name.clone(), i - first);
                 let at = self
                     .living
@@ -800,8 +835,15 @@ impl Live {
         if let Some(times) = times.report() {
             std::fs::write(dir.join("times.json"), times.to_string())?;
         }
+        if let Some(flight) = flight.report() {
+            std::fs::write(dir.join("flight.json"), flight.to_string())?;
+        }
         let living = self.living.as_ref().context("no living village")?;
-        living.parish.save(&dir.join("parish.json"))
+        if let Some(trace) = &living.trace {
+            trace.save(&dir, play.hz)?;
+        }
+        living.parish.save(&dir.join("parish.json"))?;
+        self.figures.take().map_or(Ok(()), |it| it.save(&dir))
     }
 }
 

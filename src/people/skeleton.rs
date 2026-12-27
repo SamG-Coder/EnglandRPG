@@ -419,6 +419,8 @@ impl Walk {
             shift: phase.sin() * amount,
             step: 0.66 * amount,
             thrust: Vec2::ZERO,
+            climb: 0.,
+            aside: 0.,
             steering: 0.,
             vital: Vital::recorded(f64::from(time), self.at_ease(time)),
             guard: 0.,
