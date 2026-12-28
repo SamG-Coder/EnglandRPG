@@ -36,18 +36,32 @@ const LEGS: f32 = 0.9;
 const CELL: f32 = 0.008;
 
 /// One place on his bare skin.
-struct Spot {
-    rest: Vec3,
-    own: Weights,
+pub(super) struct Spot {
+    pub rest: Vec3,
+    pub own: Weights,
     /// How far it goes straight from the arm to the trunk, not on an arc.
-    sinks: f32,
+    pub sinks: f32,
     /// How much of it goes with an arm.
     arm: f32,
 }
 
 impl Spot {
+    /// That corner of the skin, counted from its first one.
+    pub fn of(bare: &Bare, i: usize, rest: Vec3, walk: &Walk) -> Self {
+        let (own, sinks) = moved_by(bare, i, rest, walk);
+        let k = limb(usize::from(rest.x > 0.));
+        let with = |j: usize| [ARM, FOREARM, HAND].contains(&j.wrapping_sub(k));
+        let arm = shares(own).filter(|s| with(s.0)).map(|s| s.1).sum();
+        Self {
+            rest,
+            own,
+            sinks,
+            arm,
+        }
+    }
+
     /// The same as articulate.comp.
-    fn place(&self, bones: &[[[f32; 4]; 2]; JOINTS], joints: &[Rigid; JOINTS]) -> Vec3 {
+    pub fn place(&self, bones: &[[[f32; 4]; 2]; JOINTS], joints: &[Rigid; JOINTS]) -> Vec3 {
         let arc = self.own.resolve(bones).point(self.rest);
         let straight: Vec3 = shares(self.own)
             .map(|(j, w)| w * joints[j].point(self.rest))
@@ -96,17 +110,9 @@ fn skin(root: &Path, item: &Item, walk: &Walk) -> Result<(Vec<Spot>, [usize; 2])
         if rest.z < LEGS {
             continue;
         }
-        let (own, sinks) = moved_by(&bare, (id - first) as usize, rest, walk);
-        let k = limb(usize::from(rest.x > 0.));
-        let with = |j: usize| [ARM, FOREARM, HAND].contains(&j.wrapping_sub(k));
-        let arm = shares(own).filter(|s| with(s.0)).map(|s| s.1).sum::<f32>();
+        let spot = Spot::of(&bare, (id - first) as usize, rest, walk);
         let cell = (rest / CELL).floor().as_ivec3();
-        all.entry((cell.to_array(), arm > 0.5)).or_insert(Spot {
-            rest,
-            own,
-            sinks,
-            arm,
-        });
+        all.entry((cell.to_array(), spot.arm > 0.5)).or_insert(spot);
     }
     let all: Vec<_> = all.into_values().collect();
     let pit = |left: bool| {

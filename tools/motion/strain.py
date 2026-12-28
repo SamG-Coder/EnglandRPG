@@ -15,6 +15,9 @@ folded      it is bent in itself, as at a sharp crease or a ledge
 inside out  it faces the other way than the bones below it
 sags        in the middle of a limb it is not where the bone there would hold it
 jumps       it leaves the place on its bones from one picture to the next
+comes out   another part of his skin lies in the same place and faces the same
+            way, so that it comes through from inside, as at a pinched pit
+turned over single faces of the skin show their inner side, as at a sharp ledge
 
 Fingers, eyes and mouth are too small for that and are left out, and so is what
 something else covers. It prints a warning for each place with the act, the time
@@ -54,13 +57,22 @@ LIMITS = {
     'inside out': (110., None),
     'sags': (.08, None),
     'jumps': (2.4, 4.),
+    'comes out': (.12, None),
+    'turned over': (.12, None),
 }
 LOW = ('squeezed', 'thin')
 UNITS = {
     'stretched': '{:.2f} times as long', 'squeezed': '{:.2f} of its breadth', 'thin': '{:.2f} of its thickness',
     'swollen': '{:.2f} times as thick', 'folded': 'bent in itself by {:.0%} of its size',
     'inside out': 'turned by {:.0f} degrees against its bones', 'sags': '{:.2f} m beside its bone', 'jumps': '{:.1f} m/s beside its bones',
+    'comes out': 'another skin in {:.0%} of it', 'turned over': '{:.0%} of its faces show their inner side',
 }
+# Two places of the skin that are so far apart on the fitted man and so near to
+# each other now lie in the same place. Skin that only touches faces the other way.
+APART = .035
+THROUGH = .003
+ALIKE = .35
+
 # The edge of a hem is a patch too, one or two millimetres wide. How much
 # broader such a strip becomes says nothing about the cloth. In metres.
 STRIP = .0018
@@ -254,6 +266,49 @@ class Patches:
                     folded=folded, beside=off, sags=np.linalg.norm(off, axis=1), **{'inside out': against})
 
 
+class Skin:
+    """All his corners, for what a patch is too coarse for."""
+
+    def __init__(self, figure, patches):
+        kinds = np.concatenate([np.full(p['corners'], not p['cloth'] and 'balls' not in p['name']) for p in figure.pieces])
+        self.rest, self.count = figure.rest, patches.count
+        self.faces = figure.faces[kinds[figure.faces].all(1)]
+        self.joints = figure.joints
+        # The patch next to each corner and to each face.
+        tree = cKDTree(patches.middle)
+        self.own = np.where(kinds, tree.query(self.rest)[1], -1)
+        self.skin = np.flatnonzero(kinds)
+        self.of_face = self.own[self.faces[:, 0]]
+        self.has = np.maximum(np.bincount(self.own[self.skin], minlength=self.count), 1)
+        self.shows = np.maximum(np.bincount(self.of_face, minlength=self.count), 1)
+        # Ears and toes are finer than a patch and always have a little of it.
+        self.stood = np.zeros((2, self.count))
+        self.stood = np.stack(self.posed(self.rest))
+
+    def across(self, p):
+        a, b, c = (p[self.faces[:, k]] for k in range(3))
+        return np.cross(b-a, c-a)
+
+    def posed(self, corners):
+        """How much more of each patch than on the fitted man another skin lies in, and which share of its
+        faces is turned over against the patch that it lies in."""
+        flat = self.across(corners)
+        normal = np.zeros_like(self.rest)
+        for k in range(3):
+            normal += np.stack([np.bincount(self.faces[:, k], flat[:, x], len(self.rest)) for x in range(3)], 1)
+        normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
+        near = cKDTree(corners[self.skin]).query_pairs(THROUGH, output_type='ndarray')
+        a, b = self.skin[near[:, 0]], self.skin[near[:, 1]]
+        apart = np.linalg.norm(self.rest[a]-self.rest[b], axis=1) > APART
+        alike = (normal[a]*normal[b]).sum(1) > ALIKE
+        both = np.unique(np.concatenate([a[apart & alike], b[apart & alike]]))
+        mean = total(self.of_face, flat, self.count)
+        turned_over = (flat*mean[self.of_face]).sum(1) < 0.
+        now = (np.bincount(self.own[both], minlength=self.count)/self.has,
+               np.bincount(self.of_face[turned_over], minlength=self.count)/self.shows)
+        return [np.maximum(a-b, 0.) for a, b in zip(now, self.stood)]
+
+
 class Figure:
     """The bodies that a list has kept."""
 
@@ -347,6 +402,7 @@ def look(folder, who=0):
     head = json.loads((folder/'trace.json').read_text())
     figure = Figure(folder, who)
     patches = Patches(figure.rest, figure.faces, figure.joints, figure.pieces)
+    skin = Skin(figure, patches)
     cloth = np.array([p['cloth'] for p in figure.pieces])[patches.piece]
     # The balls are stuck on, and what is small moves by itself.
     ball = np.array(['balls' in p['name'] for p in figure.pieces])[patches.piece]
@@ -376,6 +432,7 @@ def look(folder, who=0):
         if before is not None and act == before[2] and k-before[0] <= .2*head['hz']:
             now['jumps'] = np.linalg.norm(off-before[1], axis=1)*head['hz']/max(k-before[0], 1)
         before = k, off, act
+        now['comes out'], now['turned over'] = skin.posed(figure.corners(i))
         for kind, (close, loose) in LIMITS.items():
             limit = np.where(cloth, np.nan if loose is None else loose, close)
             much = np.nan_to_num(beyond(kind, now[kind], limit))

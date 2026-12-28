@@ -28,6 +28,7 @@
 //! CLOTH_TRACE and CLOTH_BODY write the nodes and the places on the skin.
 //! CLOTH_NECK holds the neckline as on the player of the living village.
 mod armpit;
+mod studio;
 
 use super::*;
 use crate::people::{

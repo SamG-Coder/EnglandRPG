@@ -27,6 +27,18 @@ python tools/motion/test_motion.py
 - **Sheets.** `sheet.py` draws the bones of a chosen part over the pictures (`legs`, `right-leg`, `arms`, `trunk`, `head`, `all` …), the way each joint has gone and will go, and curves of the angles beside the bands of [the level walk](gait.md). It also prints them: footfalls a minute, the length of a step, the knee as he lands and at its straightest, the hardest jolt, how deep a boot goes into the ground.
 - **Warnings.** `strain.py` looks at the body itself and says where it deforms strangely, with the act, the time and the part of the body. It ends with an error if there is anything to say.
 
+## The bench: without a stage, a window or a card
+
+A movement that is still being made can be judged from its poses alone. A test writes them (`CLOTH_POSES`, one `Recorded` frame a line, as [record.rs](../../src/people/record.rs) and the tests of eating do), and another one works out the bare skin of a fitted man in them, the same way as the card does. It takes seconds, needs no picture of the game and disturbs nobody at the computer.
+
+```
+CLOTH_FIT=RESIDENT.json CLOTH_POSES=POSES.ndjson STUDIO=OUT/run cargo test keeps_him_for_the_studio -- --ignored
+python tools/motion/bench.py OUT/run "takes:0-4.4,bites:4.4-10.3" --at right-wrist,head --from 25 --things THINGS.json
+python tools/motion/strain.py OUT/run --keep
+```
+
+`bench.py` draws him from any side, with the inner side of his skin in red, and `strain.py` then warns as it does on the stage. `--things` names the boxes and jars that stand around him, and the bench says of each how near his skin comes to it, when, and with which part. **What he holds, touches or passes belongs in that list.** The bench shows bare skin only. Cloth is judged on the stage and in the game.
+
 ## How it notices a strange body
 
 A list with `"bodies": 4` writes the whole surface of the people in every fourth picture, as the card has put it there (`src/viewer/living/review/figure.rs`). So the check sees what the player sees, whatever has moved the corner: the joints, the correction at an arm or the cloth. `strain.py` lays patches of about 2.6 cm on the body as it was fitted and compares each one with itself.
@@ -40,6 +52,10 @@ A list with `"bodies": 4` writes the whole surface of the people in every fourth
 | inside out | is turned by more than 110° against the bones it hangs on |
 | sags | lies in the middle of an arm or a leg and is more than 8 cm beside the place where the bone there would hold it |
 | jumps | goes more than 2.4 m/s beside its bones |
+| comes out | has another skin in more than 12 % of it that lies in the same place and faces the same way. An arm goes through the trunk there, a finger through the face, or the pit of an arm comes through the arm from inside |
+| turned over | shows the inner side of more than 12 % of its faces, as at a ledge that is too sharp for them |
+
+Skin that only touches skin faces the other way and is not told. Toes and ears always have a little of the last two, so what the fitted man has as he stands is taken off.
 
 At least three patches side by side have to agree. Clothes that hang loose have wider limits or none. What another piece covers is left out, and so are fingers, eyes and the inside of the mouth. The edge of a hem is a strip of a millimetre or two and is left out as well, because its breadth says nothing about the cloth. For each act it marks the spots on the picture that has most of them.
 
@@ -70,6 +86,8 @@ The web at the thigh was in the whole game, on bare skin, hose and breeches alik
 That repair had left the larger fault in place, and the check had been silent about it. It took an eye on a picture to notice it: a raised leg like a bent rope. Hip and knee were each bent over 40 cm of the leg, and the bend of the hip had its middle 13 cm below the joint, so everything between turned about the wrong place. Now the thigh goes with its bone from the knee up to the groin. In front it folds there, behind the seat reaches round the joint, and the hollow of the knee gives way over less than before. A skirt follows the thigh in front, where it lies on it, and hangs from the hips behind. The check had compared each patch with its neighbours, and a leg that hangs through evenly passes that. So it has a new measure, `sags`: where the bone would hold the middle of the limb, and how far from there it is. On the old recording it warns at once, with more than 30 patches side by side. The numbers come from the recorded poses of running, stairs and blows and from a sitting one that was made for it. In a deep squat, with the hips bent by 115°, a third of the thickness is still missing where thigh and belly press on each other.
 
 The elbow was a fault of the card's own sum and not of the pose, which never bent it by more than 105°. A place on the body goes with up to three joints, and a turn can be written in two ways, so each one has to be brought to the same side first. The card compared them with the first joint. That is the chest at an elbow, where it has no share at all, and as soon as the raised forearm was turned by more than half a circle against the chest the skin went the long way round. Now each one is compared with what is there so far, as the cloth already did ([joints.glsl](../../shaders/joints.glsl)). It was so on bare skin and in every sleeve.
+
+The bench has found what no picture had shown, in a movement of stooping, reaching and eating: fingers that went through the nose with the last bite of something small (27 mm), an arm that went through the other one, and a hand that passed through a bottle beside the place where it laid something down (33 mm). A second grip for the last bites and another way of the arm mended them. Two things it also found are left as they are. The front of a shoulder is drawn out up to 4.2 times when an arm reaches down and across, and single faces on top of it turn over, because the binding of collarbone, trunk and arm changes too abruptly there.
 
 One act still gives warnings, `pool`. Whoever swims lies flat with his head bent back and his arms stretched out before him. Then the skin folds at the nape and beside the collar (up to 129°), and the pit of the arm is drawn out 14 times. It cannot be seen in the pictures, the limits were left as they are, and the fault of the pit is the one named above.
 

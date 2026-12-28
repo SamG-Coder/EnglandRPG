@@ -14,6 +14,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import acts  # noqa: E402
+import bench  # noqa: E402
 import sheet  # noqa: E402
 import stage  # noqa: E402
 import strain  # noqa: E402
@@ -159,6 +160,24 @@ class Strain(unittest.TestCase):
         self.assertEqual({w['kind'] for w in self.found(self.rest, off)}, {'jumps', 'sags'})
         self.assertEqual(self.found(self.rest, off, wears=0), [])
 
+    def test_skin_that_comes_through_another_skin_is_told(self):
+        front = (self.rest[:, 0] > -.05) & (np.abs(self.rest[:, 2]-.50) < .021)
+        up = self.rest.copy()
+        up[front, 2] += .05
+        self.assertIn('comes out', {it['kind'] for it in self.found(up)})
+        # The two sides of a flat leg touch, but they face each other.
+        flat = self.rest.copy()
+        flat[:, 0] = -.09+(flat[:, 0]+.09)*.01
+        self.assertNotIn('comes out', {it['kind'] for it in self.found(flat)})
+
+    def test_faces_that_show_their_inner_side_are_told(self):
+        # Rings of the skin change places, as at a ledge that is too sharp.
+        mixed = self.rest.copy()
+        front = (mixed[:, 0] > -.05) & (np.abs(mixed[:, 2]-.50) < .03)
+        ring = np.rint(mixed[:, 2]/.005).astype(int)
+        mixed[front, 2] += np.array([0., .007, 0., 0.])[ring[front] % 4]
+        self.assertIn('turned over', {it['kind'] for it in self.found(mixed)})
+
     def test_a_thigh_that_hangs_through_between_hip_and_knee_sags(self):
         # As deep as that of a man who ran uphill, and evenly, so that nothing
         # about its skin is strange.
@@ -167,6 +186,15 @@ class Strain(unittest.TestCase):
             return self.rest+np.array([[0., deep, 0.]])*np.sin(np.pi*along)
         self.assertEqual({w['kind'] for w in self.found(bent(.11))}, {'sags'})
         self.assertEqual(self.found(bent(.02)), [])
+
+
+class Bench(unittest.TestCase):
+    def test_how_far_a_place_is_from_a_thing(self):
+        p = np.array([[.5, .5, .5], [1.3, 1.4, .5], [.5, .5, 1.2]])
+        box = bench.Thing('box', [[0., 0., 0.], [1., 1., 1.]])
+        self.assertTrue(np.allclose(box.off(p), [-.5, .5, .2]))
+        jar = bench.Thing('jar', {'round': [.5, .5], 'wide': .4, 'from': 0., 'to': 1.})
+        self.assertTrue(np.allclose(jar.off(p[[0, 2]]), [-.4, .2]))
 
 
 if __name__ == '__main__':
