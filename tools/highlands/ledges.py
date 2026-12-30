@@ -20,9 +20,10 @@ def settle(rock, mesh):
     cell = np.floor((v[:, :2]-rock.LOWER)/step).astype(int)
     high = np.full(shape, -99., 'f4')
     np.maximum.at(high, tuple(cell.T), v[:, 2])
-    on = high > -90.
     x, y = np.meshgrid(*(lo+(np.arange(k)+.5)*step for lo, k in zip(rock.LOWER, shape)), indexing='ij')
     base = rock.at('z', x, y)
+    # Rock that lies deep under the smooth land is no rock for it, or the land would sink onto it.
+    on = high > np.maximum(base-.55-.55*rock.at('steep', x, y), -90.)
     near = ndimage.distance_transform_edt(~on, return_indices=True)[1]
     whole = high[tuple(near)]
     # a stone that sticks out of a ledge is not the ledge

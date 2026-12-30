@@ -259,7 +259,8 @@ class Cliff:
         where the land is bare no more the rock goes down below it, steeply."""
         d = self.bare.query(p[:, :2], distance_upper_bound=1.8)[0]
         far, _ = self.smooth_land(p)
-        return far-np.interp(d, [.40, 1.40], [2.2, -1.9])
+        # as a true distance, or the search for the skin would step over it
+        return (far-np.interp(d, [.40, 1.40], [2.2, -1.9]))/4.2
 
     def carved(self, p):
         f, g, _, _, q = self.ribs(p)

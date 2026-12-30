@@ -68,6 +68,17 @@ class Numbers(unittest.TestCase):
         near = crags.reach(self.land.rock, at[e[:, 0]]) < .9
         self.assertLess(np.percentile(long[near], 98), .045)
 
+    def test_the_last_ribs_go_down_into_the_earth(self):
+        """At the rim of the bare rock, and by the landing, one looks into no hole."""
+        for at in ((38.4, -35.3), (9.9, -75.4)):
+            lo, hi = np.array(at)-3., np.array(at)+3.
+            v, f = crags.sheet(self.land, (lo, hi), 1).arrays()
+            _, one, own = np.unique(np.round(v[:, :3].astype(float)*2e4).astype('i8'), axis=0, return_index=True, return_inverse=True)
+            rim = v[one, :3].astype(float)[nets.rims(own.ravel()[f])[0]].mean(1)
+            rim = rim[(abs(rim[:, :2]-at) < 1.7).all(1)]
+            over = crags.Cliff(self.land.rock, (lo, hi)).smooth_land(rim)[0]
+            self.assertFalse((over > -.6).any())
+
     def test_a_skin_of_several_sizes_has_no_seam(self):
         ball = lambda p: np.linalg.norm(p-[.1, .2, .3], axis=1)-1.3
         at = np.array([(i, j, k) for i in range(-3, 4) for j in range(-3, 4) for k in range(-3, 4)])

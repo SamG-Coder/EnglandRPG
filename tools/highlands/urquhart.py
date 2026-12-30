@@ -145,7 +145,8 @@ class Place(city_build.City):
     def kept(self, name, sources, make):
         """A mesh that takes long to make is kept beside the scene until one of
         the files that say what it is has changed."""
-        mark = hashlib.sha256(b''.join((HERE/f'{q}.py').read_bytes() for q in sources)+repr((name, strone.WINTER)).encode()).hexdigest()[:16]
+        # The bare rock is the same all the year.
+        mark = hashlib.sha256(b''.join((HERE/f'{q}.py').read_bytes() for q in sources)+repr((name, strone.WINTER and name[0] != 'rock')).encode()).hexdigest()[:16]
         file = self.folder/'kept'/f'{name[0]}-{mark}.npz'
         if file.exists():
             it = np.load(file)
