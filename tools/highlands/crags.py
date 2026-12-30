@@ -27,7 +27,7 @@ CLOSE = ((24., -37.), 24.), ((-12., 88.), 26.), ((-48., 14.), 15.), ((8., -28.),
 BED, ONE = np.array([.34, -.20, .92]), np.array([.80, .60, -.10])
 # how large the blocks are, how far they stand out and how soft their edges have become
 BLOCKS = ((np.array([2.4, 1.6, 2.9]), .74, .075, 911), (np.array([.95, .62, .50]), .28, .10, 912), (np.array([.36, .26, .18]), .11, .13, 913))
-OUT, IN = 1.15, -.95                     # so far from the smooth land it can stand out and go in
+OUT, IN = 1.70, -1.35                     # so far from the smooth land it can stand out and go in
 
 
 def frame():
@@ -102,7 +102,7 @@ def piece(rock, lower, columns, zlo, zhi, cell):
     flat = 1./np.sqrt(1.+steep*steep)
     high = zlo+np.arange(m)*cell
     far = (high[None]-z[:, None])*flat[:, None]                      # from the smooth land
-    field = far+.75
+    field = np.clip(far, -.5, .5)
     on = columns(x.ravel(), y.ravel())[:, None] & (far < OUT) & (far > IN)
     i, k = np.where(on)
     if len(i):

@@ -178,8 +178,8 @@ class Burn:
         p = np.stack([x[on], y[on], 0.*off], 1)
         half = self.half*(1.+1.1*(blots(p, 2.6, self.seed)-.5))
         out = abs(off)-half
-        bed = self.level[k]-.13+.10*(noise(p, .5, self.seed+1)-.5)+.05*(noise(p, .16, self.seed+2)-.5)
-        bank = bed+1.15*np.maximum(out, 0.)+.10*smooth(out/.2)
+        bed = self.level[k]-.21+.10*(noise(p, .5, self.seed+1)-.5)+.05*(noise(p, .16, self.seed+2)-.5)
+        bank = bed+.92*np.maximum(out, 0.)+.07*smooth(out/.25)
         new = np.minimum(z[on], bank+.12*(noise(p, .8, self.seed+3)-.5)*smooth(out/.4))
         z[on] = new
         look['stream'][on] = np.maximum(look['stream'][on], smooth((.35-out)/.4))
@@ -207,7 +207,7 @@ def water(mesh, burns, takes):
         turned = np.cross(p[f[:, 1]]-p[f[:, 0]], p[f[:, 2]]-p[f[:, 0]])[:, 2] < 0.
         f[turned] = f[turned][:, ::-1]
         keep = burn.level[f[:, 0]//9] > .02
-        mesh.add(p, kit.unit(normal), p[:, :2]*3., np.tile(takes, (len(p), 1)), 'ruffle', f[keep], .35, .8)
+        mesh.add(p, kit.unit(normal), p[:, :2]*3., np.tile(4.*np.asarray(takes), (len(p), 1)), 'ruffle', f[keep], .35, .8)
 
 
 def stones_of(place, burns):

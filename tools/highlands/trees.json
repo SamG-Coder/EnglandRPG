@@ -272,7 +272,7 @@
   }
  ],
  "hazel-bare": [
-  "Common Hazel",
+  "Grey Willow",
   {
    "organ": "none",
    "organDensity": 0,
@@ -281,17 +281,14 @@
    "leafCurl": 0.068,
    "leafFold": 0.1,
    "leafCup": 0.038,
-   "seed": 9087,
-   "height": 3.65,
-   "radius": 0.078,
+   "seed": 14009,
+   "height": 3.5,
+   "radius": 0.075,
    "start": 0.05,
    "spread": 0.42,
    "branches": 16,
    "forks": 6,
-   "density": 0.03,
-   "autumn": 1.0,
-   "leaf": "#6a4a2a",
-   "tips": "#7d5a34"
+   "density": 0
   }
  ],
  "oak-bare": [

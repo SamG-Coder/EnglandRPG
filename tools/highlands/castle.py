@@ -84,11 +84,12 @@ class Castle:
         rubble.face(mesh, shape, long, low, high, rng, holes, top, floor, near, **more)
 
     def curtain(self, name, outer, thick, walk, fine=False, ends=(False, False), holes={}, batter=.045, close=(False, True),
-                links=(None, None), open_=()):
+                links=(None, None), open_=(), beside=()):
         """A free wall with a walk on its head, by the line of its outer face. walk is
         the height of the walk over each piece. ends says which ends stand free, close
         whether somebody can stand before it, outside and inside, links what lies
-        before and after it, open_ over which pieces one can walk."""
+        before and after it, open_ over which pieces one can walk,
+        beside which ones rise next to such a walk."""
         rng, mesh = self.dice('curtain', name), self.own(name)
         outer, closed = np.asarray(outer, float), False
         inner, line = offset(outer, -thick, links=links), outer
@@ -98,7 +99,7 @@ class Castle:
             j = (i+1) % len(line)
             level = float(walk[i])
             a, b, c, e = outer[i], outer[j], inner[j], inner[i]
-            self.side(mesh, a, b, -9., level, rng, holes.get(i, ()), batter=batter, **FAR[not close[0]])
+            self.side(mesh, a, b, -9., level, rng, holes.get(i, ()), batter=batter, **(dict(near=9.5) if i in beside else FAR[not close[0]]))
             self.side(mesh, c, e, -9., level, rng, [turned(o, np.linalg.norm(b-a), a, b, c, e) for o in holes.get(i, ())], **FAR[not close[1]])
             self.solid.append([a, b, c, e])
             if i in open_:
@@ -206,8 +207,8 @@ class Castle:
         # The west wall runs a little into the tower of the gate, the north one ends at the block beside it.
         self.curtain('West curtain', [into(s.WEST[0], s.WEST[1], 1.1), *s.WEST[1:]], 1.9, [19.6, 23.2], True, close=(True, True), links=(None, s.MOTTE[4]), open_=(1, ))
         # The old wall of the mound is the thickest, and open towards the court.
-        self.curtain('Motte east', s.MOTTE[:4], 1.9, [29.6, 30.4, 30.4], ends=(True, False), close=(True, True), links=(None, s.MOTTE[4]))
-        self.curtain('Motte west', s.MOTTE[3:9], 2.4, [30.4, 30.4, 32.2, 32.6, 32.8], batter=.03, links=(s.MOTTE[2], s.MOTTE[9]))
+        self.curtain('Motte east', s.MOTTE[:4], 1.9, [29.6, 30.4, 30.4], ends=(True, False), close=(True, True), links=(None, s.MOTTE[4]), beside=(1, 2))
+        self.curtain('Motte west', s.MOTTE[3:9], 2.4, [30.4, 30.4, 32.2, 32.6, 32.8], batter=.03, links=(s.MOTTE[2], s.MOTTE[9]), beside=(0, 1))
         self.curtain('Motte south', s.MOTTE[8:], 1.9, [32.2, 31.8, 31.8, 31., 30.6, 30.2, 29.8, 29.6], ends=(False, True), links=(s.MOTTE[7], None))
         self.curtain('South curtain', [into(s.SOUTH[0], s.SOUTH[1], .9), *s.SOUTH[1:]], 1.9, [24.6, 22.4, 21.8, 21.4, 20.8, 20.4], links=(None, s.LODGING[1]))
         self.curtain('Lodging curtain', s.LODGING, 2.0, [19.8, 19.8, 19.8, 19.4, 19.4], links=(s.SOUTH[-2], s.WATER[1]))

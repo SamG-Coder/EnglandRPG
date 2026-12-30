@@ -315,7 +315,10 @@ def canopy(land, eye=(-20., 32., 28.), first=REAL):
 
 def rows(land, plants):
     kinds, x, y, size, turn, lift = plants
-    z = land.height(x, y)+lift
+    # On a slope the foot of a stem goes deeper into the earth.
+    dx, dy = land.slope(x, y, .5)
+    foot = 1.15*np.asarray(size, float)*np.array([STEMS.get(str(k), 0.) for k in kinds])
+    z = land.height(x, y)+lift-foot*np.minimum(np.hypot(dx, dy), 1.4)
     return [dict(species=str(k), root=[round(float(a), 3), round(float(b), 3), round(float(c), 3)], angle=round(float((t+np.pi) % (2.*np.pi)-np.pi), 3),
                  scale=round(float(np.clip(s, .26, 2.9)), 3)) for k, a, b, c, t, s in zip(kinds, x, y, z, turn, size)]
 
