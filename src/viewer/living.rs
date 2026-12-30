@@ -160,7 +160,7 @@ impl Now<'_> {
     /// seconds.
     pub fn tell(&mut self, who: &str, line: &str) -> f32 {
         let name = parish::PEOPLE.get(who).map_or("Somebody", |it| it.known());
-        let line = format!("{name}: {line}");
+        let line = format!("{}: {line}", law::words::begins(name));
         let lasts = LINE + LETTER * line.chars().count() as f32;
         let (him, seconds) = (self.view.eye.truncate(), f64::from(lasts) * hours::PACE);
         self.parish.call(who, him, seconds);

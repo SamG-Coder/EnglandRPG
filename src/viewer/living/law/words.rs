@@ -86,7 +86,7 @@ pub(super) fn cries(deed: &Deed, who: &str) -> String {
     }
 }
 
-fn begins(text: &str) -> String {
+pub(in crate::viewer::living) fn begins(text: &str) -> String {
     let mut letters = text.chars();
     let first = letters.next().map(|c| c.to_uppercase().to_string());
     format!("{}{}", first.unwrap_or_default(), letters.as_str())
