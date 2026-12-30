@@ -337,9 +337,12 @@ class Way:
                 bed -= deep*rut-.25*deep*np.exp(-((abs(line)-.95)/.10)**2)
                 look['wet'][on] = np.maximum(look['wet'][on], rut*much*smooth((blots(p, 4.1, self.seed+9)-.42)/.2)*(out < 0.))
         w = smooth(1.-out/np.maximum(2.2+.8*abs(z[on]-level), .5))*end*(1.-court)
+        # Where a burn crosses it the way goes down into the water and up again.
+        ford = look['stream'][on] if 'stream' in look else 0.
+        w = w*(1.-.94*ford)
         z = z.copy()
         z[on] += w*(bed+.55*np.maximum(out, 0.)*np.sign(z[on]-bed)*smooth(abs(z[on]-bed)/.3)-z[on])*(out < 6.)
-        worn = smooth((.35-out+.5*(noise(p, .6, self.seed+4)-.5)+.3*(noise(p, .2, self.seed+5)-.5))/.5)*self.used
+        worn = (1.-ford)*smooth((.35-out+.5*(noise(p, .6, self.seed+4)-.5)+.3*(noise(p, .2, self.seed+5)-.5))/.5)*self.used
         look['bare'][on] = np.maximum(look['bare'][on], worn*np.maximum(end, court))
         look['way'][on] = np.minimum(look['way'][on], out)
         # Water stands in it where it is trodden deepest.

@@ -222,7 +222,8 @@ def face(mesh, shape, length, low, high, rng, openings=(), top=None, floor=None,
         # He can come close to the lowest, and see the rim of those over them.
         how = np.where(high_ < near, 2, np.where(high_ < near+rims, 1, 0))
         how = np.minimum(how, 1) if box is small else how
-        for k in (2, 1, 0):
+        # The wedges of a wall that is only seen from afar are not seen at all.
+        for k in (2, 1) if box is small else (2, 1, 0):
             stones(mesh, shape, box[above & (how == k)], rng, seed, k, proud=proud, gap=(.003, .011) if box is big else (.000, .003), **more)
     bedding(mesh, shape, length, low, high, rng, seed, openings, top, floor, .17 if near > 0. else .30)
     if isinstance(shape, stone.Flat):

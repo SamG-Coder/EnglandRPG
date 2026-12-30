@@ -209,6 +209,10 @@ class Drumochter(Stretch):
         look['wet'] = np.maximum(look['wet'], hag*smooth((blots(p, 5., 100)-.55)/.1))
         # Snow lies where the wind has left it, thicker higher up.
         drift = .55*blots(p, 24., 101)+.30*blots(p, 6.5, 102)+.15*blots(p, 1.5, 103)
+        # Far away only the large fields of it are seen, in the lee of the ridges.
+        r = np.hypot(x, y)
+        broad = .52*blots(p, 310., 109)+.30*blots(p, 120., 110)+.18*blots(p*[1., 2.4, 0.], 46., 111)
+        drift += (broad-drift)*smooth((r-160.)/260.)
         look['snow'] = smooth((drift-.76+.34*smooth((z-60.)/260.))/.035)*np.where(np.hypot(x, y) < 5200., 1., .6)*off
         look['rock'] = smooth((blots(p, 19., 104)*.6+blots(p, 5., 105)*.4-.70)/.05)*(1.-hag)*off
         return z+.05*look['snow']

@@ -87,8 +87,8 @@ class House:
 
     def wall(self, ground):
         """Sods laid on edge, one course leaning this way and the next that way."""
-        a, s = self.turns(int(self.long*2.6)*8+1)
-        low = np.array([min(ground(*q), 0.) for q in self.outline(a[::8])]).min()-.35
+        a, s = self.turns(int(self.long*2.6)*6+1)
+        low = np.array([min(ground(*q), 0.) for q in self.outline(a[::6])]).min()-.35
         z = np.concatenate([np.linspace(low, 0., 4)[:-1], np.linspace(0., self.high+.12, 31)])
         zz, aa = np.meshgrid(z, a, indexing='ij')
         ss = np.broadcast_to(s, zz.shape)
@@ -130,8 +130,8 @@ class House:
 
     def roof(self):
         rng = self.rng
-        a, s = self.turns(int(self.long*2.6)*6+1)
-        t = np.linspace(0., 1., 46)
+        a, s = self.turns(int(self.long*2.6)*5+1)
+        t = np.linspace(0., 1., 42)
         tt, aa = np.meshgrid(t, a, indexing='ij')
         ss = np.broadcast_to(s, tt.shape)
         p = self.surface(aa, tt)

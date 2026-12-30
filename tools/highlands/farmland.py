@@ -207,7 +207,7 @@ def water(mesh, burns, takes):
         turned = np.cross(p[f[:, 1]]-p[f[:, 0]], p[f[:, 2]]-p[f[:, 0]])[:, 2] < 0.
         f[turned] = f[turned][:, ::-1]
         keep = burn.level[f[:, 0]//9] > .02
-        mesh.add(p, kit.unit(normal), p[:, :2]*3., np.tile(4.*np.asarray(takes), (len(p), 1)), 'ruffle', f[keep], .35, .8)
+        mesh.add(p, kit.unit(normal), p[:, :2]*3., np.tile(2.2*np.asarray(takes), (len(p), 1)), 'ruffle', f[keep], .35, .8)
 
 
 def stones_of(place, burns):
