@@ -373,7 +373,9 @@ fn every_stool_has_its_models_and_room_around_it() {
     let models = crate::scene::objects::list().unwrap();
     for name in ["hazel-stool", "hazel-rods"] {
         let model = models.iter().find(|it| it.name == name).unwrap();
-        assert!(model.copies >= own.spots.len(), "{name}");
+        for place in [Place::Wharram, Place::Urquhart] {
+            assert!(model.copies >= wood::stools(place).len(), "{name}");
+        }
     }
     let free = |a: Vec2, b: Vec2| rest::free(&it.floor, it.view.eye.z, [a, b]);
     for spot in &own.spots {

@@ -169,6 +169,7 @@ pub struct Found {
 }
 
 impl Found {
+    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         self.money == 0 && self.armour.is_empty()
     }
