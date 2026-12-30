@@ -18,6 +18,9 @@ On 30 December 2026 we put a grid of 25 m over the city. It has 688 spots that o
 | Micklegate at (-816, -778) and three more gates | The bed of a gutter hung over the ditch outside, up to 1.8 m high. We found it by numbers, not in a picture | The bed followed the land as it is without the ditch | Yes. It never lies higher than the ground, `mire.stretch` |
 | The castle yard at (-119, -855) and some yards behind houses | Two hay stacks as smooth as stones | A turned shape with some wisps on it | Yes. Their skin is 7,800 stalks now, `garden.stack` |
 | The castle green, the way to the castle, Monkgate outside the bar | One was stopped in the open by nothing | The map of the streets ends there | Yes. [`bounds.py`](../../tools/city/bounds.py) sets a fence wherever the check of the borders finds nothing |
+| Water Lanes at (-230, -697), and 31 more copies of churches, friaries, walls and sheds | The lower corner of the friars' church stood 60 cm above the ground, and one looked under it. Of a wall by the river 5 m were in the air | A copy has a level foot, and the ground falls away under it | Yes. [`footing.py`](../../tools/city/footing.py) builds the wall on down. It leaves out hurdles that hung over a bank, 58 pieces |
+| Castlegate at (-104, -709), Water Lanes at (-274, -704), Toft Green | A single panel of fence stood in a meadow | Our first check of the borders took nettles for a reason to stop | Yes. What grows on the ground and beasts no longer count, so the fence goes on |
+| Micklegate at (-634, -620) and two more shops | Two traders stood on one spot, or a trader far from those who bought from him | The front of a shop had been built anew, and only one of them was moved | Yes. `people.shops_again` moves both |
 | The far end of the lane to the village at (239, 190) | A slab of turf with a black gap under it | The ground of the city and that of the lane differ by a hand there | No. He goes over to the road long before he gets there |
 | Bishophill at (-546, -760) | A straight line down the middle of the street, dark on one side | None. It is the shade of a roof in the morning sun | Not a fault |
 
@@ -30,6 +33,8 @@ We walked it in steps of 25 m, 64 spots with four pictures each. Ground, ford, b
 | Where | What was wrong | Cause | Mended |
 | --- | --- | --- | --- |
 | At the end of the first lane, at (425, -150), and in seven bends | One could leave the road through gaps in what stops him and walk to the end of the map | The boxes came from two grids of different size, and in a narrow bend the room beside the road falls to nothing at one line | Yes. `wood.stops` follows the ground that he can reach, and `test_road.py` walks it. 83,000 m² are within reach now, not 594,000 |
+
+| By the river at (-336, 94), on the heath at (-447, 204), on the slope at (-63, -116), and smaller gaps | Grass went on between two bushes, and there he was stopped by nothing | Nothing had been planted in the gap | Yes. [`gaps.py`](../../tools/way/gaps.py) closes them with dead hedges of cut thorns, as was done then |
 
 ## The village
 

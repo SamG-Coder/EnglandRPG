@@ -31,6 +31,7 @@ The first line needs numpy, scipy, a prepared village and about five minutes. It
 | `glazing.py` | stained glass: painted panes that light passes, held in lead |
 | `minster_goods.py` | what stands in the church, and what of it shuts the ground |
 | `close.py` | the churchyard: its wall and gate, ways, graves, trees and houses |
+| `footing.py`, `bounds.py` | walls that go down to the ground on a slope, and fences where a street would end at nothing |
 | `inn.py` | an inn that he can enter: its walls, floor and hearth, and what the game has to know of it |
 | `rooms.py` | what stands in it, where each thing stands and the traces of those who use it |
 | `furniture.py`, `wares.py` | the library: furniture, and the small things on it, over it and on the pegs |
@@ -63,6 +64,7 @@ The origin is the middle of Monk Bar, x is east and y is north. Metres are true,
 `whole.York` is `build.City` with more steps. The first quarter keeps its houses, shops and people where they were. All is one scene, so that the law, the guards and the people need to know nothing of districts.
 
 - **Copies.** Some 60 fronts of the first quarter and new ones are used again along the other streets, never twice within 42 m, each with a look of its own for its roof. So 2,500 houses cost few corners more.
+- **Footings.** Copies have a level foot. [`footing.py`](../../tools/city/footing.py) looks under every church, wall and shed and builds the stones on down where the ground falls away.
 - **Borders.** The last step, [`bounds.py`](../../tools/city/bounds.py), walks over all that he can reach and sets a wattle fence wherever that ends at nothing one sees. [What that check asks](york-walk.md#the-check-of-the-borders).
 - **Heights.** The grid of 25 cm has 31.6 million points. `york.heights` holds them as whole millimetres in two bytes, and the scene names only its shape ([site.rs](../../src/site.rs)). `decks` are floors that have a height and no way in, such as the rooms of the shops on the bridges.
 - **Ground.** Sheets of 12 cm to 16 m lie inside each other, finest in the streets and on the edge of the staiths. A hem hangs from each edge, and two sheets lie over each other for more than a cell of the coarser one, because the rim of each dips under the other. Otherwise the finer one seems to float. Outside of the map the coarse sheet lies only 14 cm deep (`Earth.OUTER`), and the finer one along the roads goes down to it at its rim (`Earth.sunk`). It was 45 cm once, and one saw a row of dark steps from Walmgate Bar.
