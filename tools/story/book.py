@@ -97,11 +97,18 @@ class Book:
         for key in ("called", "place", "weather"):
             if row[key]:
                 bits.append(row[key])
+        hours = json.loads(row["hours"] or "null")
+        if street and hours:
+            clock = lambda h: f"{int(h % 24)}:{int(h % 1 * 60):02}"
+            bits.insert(0, "at any hour" if hours == [0, 24] else f"from {clock(hours[0])} to {clock(hours[1])}")
         text = [". ".join(b[:1].upper() + b[1:] for b in bits) + "."]
         text += [row[key] for key in ("before", "past") if row[key]]
         for who, it in json.loads(row["who"]).items():
-            name = self.names.get(who, who)
-            text.append(f"{name} {it.get('does', '')}. {it.get('since', '').capitalize()}. {', '.join(it.get('state', ())).capitalize()}. Wants {it.get('wants', '-')}. Does not say {it.get('keeps', '-')}.")
+            name = "Whoever speaks" if who == "speaker" else self.names.get(who, who)
+            bits = [f"{name} {it.get('does', '')}", it.get("since", ""), ", ".join(it.get("state", ()))]
+            bits += [f"wants {it['wants']}"] if "wants" in it else []
+            bits += [f"does not say {it['keeps']}"] if "keeps" in it else []
+            text.append(". ".join(b[:1].upper() + b[1:] for b in bits if b) + ".")
         if row["hears"]:
             text.append(f"In hearing: {row['hears']}.")
         if row["rhythm"]:

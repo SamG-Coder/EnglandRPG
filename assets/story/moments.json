@@ -681,5 +681,2016 @@
    "hears": "the horse and the dog"
   }
  },
- "street": {}
+ "street": {
+  "way": {
+   "hours": [
+    5.0,
+    20.0
+   ],
+   "place": "on a lane of the village, any day",
+   "who": {
+    "speaker": {
+     "does": "walks, with something in the hand or nothing",
+     "state": [
+      "on the way from one work to the next, in no mood to stand long"
+     ]
+    }
+   }
+  },
+  "soon": {
+   "hours": [
+    8.0,
+    19.0
+   ],
+   "place": "where he works",
+   "who": {
+    "speaker": {
+     "does": "finishes what he has in his hands",
+     "state": [
+      "nearly done, already thinks of the next thing"
+     ]
+    }
+   }
+  },
+  "work": {
+   "hours": [
+    6.0,
+    18.5
+   ],
+   "place": "at a place of work in the village",
+   "who": {
+    "speaker": {
+     "does": "works and does not stop for a talk",
+     "state": [
+      "the third or the ninth hour of the same movement"
+     ]
+    }
+   }
+  },
+  "corn-stack": {
+   "hours": [
+    6.0,
+    18.5
+   ],
+   "place": "at the corn stack, in the harvest of September",
+   "who": {
+    "speaker": {
+     "does": "stacks sheaves, his arms over his head",
+     "state": [
+      "hot, chaff in the neck, looks at the sky"
+     ]
+    }
+   }
+  },
+  "strips": {
+   "hours": [
+    5.7,
+    18.5
+   ],
+   "place": "on the strips above the crofts, in the harvest",
+   "who": {
+    "speaker": {
+     "does": "reaps or binds, bent over",
+     "state": [
+      "sweating, back and hands sore, glad of a word and of nothing longer"
+     ]
+    }
+   }
+  },
+  "cart": {
+   "hours": [
+    6.0,
+    18.5
+   ],
+   "place": "beside the cart in the lane",
+   "who": {
+    "speaker": {
+     "does": "loads or unloads",
+     "state": [
+      "in a hurry because the horse waits"
+     ]
+    }
+   }
+  },
+  "barn-door": {
+   "hours": [
+    13.0,
+    18.5
+   ],
+   "place": "at the door of the barn in the yard",
+   "who": {
+    "speaker": {
+     "does": "sees to a cart in the shade",
+     "state": [
+      "out of the sun, talkative"
+     ]
+    }
+   }
+  },
+  "tithe-barn": {
+   "hours": [
+    7.0,
+    18.5
+   ],
+   "place": "at the tithe barn while the tenth sheaf comes in",
+   "who": {
+    "speaker": {
+     "does": "counts sheaves and cuts a stick",
+     "state": [
+      "careful, must not lose count"
+     ]
+    }
+   }
+  },
+  "eat": {
+   "hours": [
+    7.0,
+    19.5
+   ],
+   "place": "on the ground or at a table, at breakfast, at noon or at supper",
+   "who": {
+    "speaker": {
+     "does": "eats with a knife and bread",
+     "state": [
+      "hungry, says little until half of it is gone"
+     ]
+    }
+   }
+  },
+  "rest": {
+   "hours": [
+    11.5,
+    21.0
+   ],
+   "place": "on a bench or in the grass",
+   "who": {
+    "speaker": {
+     "does": "has sat down and stretches the legs",
+     "state": [
+      "tired, has time"
+     ]
+    }
+   }
+  },
+  "alehouse": {
+   "hours": [
+    16.0,
+    21.5
+   ],
+   "place": "in Joan's house with the ale stake over the door",
+   "who": {
+    "speaker": {
+     "does": "holds a cup",
+     "state": [
+      "warm, louder than by day, comes back to what he has said"
+     ]
+    }
+   }
+  },
+  "churchyard": {
+   "hours": [
+    9.0,
+    12.0
+   ],
+   "place": "before the church after Mass, on Sundays and feasts",
+   "who": {
+    "speaker": {
+     "does": "stands about in better clothes",
+     "state": [
+      "has time, minds the voice near the door"
+     ]
+    }
+   }
+  },
+  "green": {
+   "hours": [
+    10.0,
+    20.0
+   ],
+   "place": "on the green on a day of rest",
+   "who": {
+    "speaker": {
+     "does": "stands and looks",
+     "state": [
+      "idle and a little bored"
+     ]
+    }
+   }
+  },
+  "butts": {
+   "hours": [
+    12.0,
+    18.0
+   ],
+   "place": "at the butts on Sunday after noon",
+   "who": {
+    "speaker": {
+     "does": "shoots or waits for his turn",
+     "state": [
+      "cheerful, keeps an eye on the arrows"
+     ]
+    }
+   }
+  },
+  "watch": {
+   "hours": [
+    19.0,
+    29.5
+   ],
+   "place": "in the lane at night, from Ascension to Michaelmas",
+   "who": {
+    "speaker": {
+     "does": "stands with staff and lantern",
+     "state": [
+      "cold towards morning, sleepy, speaks low"
+     ]
+    }
+   }
+  },
+  "manor-door": {
+   "hours": [
+    6.0,
+    20.0
+   ],
+   "place": "at the door of the barn of the North Manor",
+   "who": {
+    "speaker": {
+     "does": "stands guard for the lord",
+     "state": [
+      "stiff from standing, bored in the first hours and short in the last"
+     ]
+    }
+   }
+  },
+  "manor-porch": {
+   "hours": [
+    6.0,
+    20.0
+   ],
+   "place": "under the porch of the North Manor",
+   "who": {
+    "speaker": {
+     "does": "stands out of the rain or the sun",
+     "state": [
+      "glad of the roof"
+     ]
+    }
+   }
+  },
+  "manor-round": {
+   "hours": [
+    6.0,
+    20.0
+   ],
+   "place": "round the barn of the North Manor",
+   "who": {
+    "speaker": {
+     "does": "walks his round",
+     "state": [
+      "counts the steps"
+     ]
+    }
+   }
+  },
+  "pray": {
+   "hours": [
+    8.0,
+    11.0
+   ],
+   "place": "in the church during Mass",
+   "who": {
+    "speaker": {
+     "does": "kneels or stands with a hood in the hand",
+     "state": [
+      "whispers, wants to be left alone"
+     ]
+    }
+   }
+  },
+  "early": {
+   "hours": [
+    4.0,
+    6.0
+   ],
+   "place": "at the door or in the lane before the sun",
+   "who": {
+    "speaker": {
+     "does": "goes to the first work of the day",
+     "state": [
+      "cold, half awake, short"
+     ]
+    }
+   }
+  },
+  "late": {
+   "hours": [
+    20.5,
+    28.0
+   ],
+   "place": "in the lane after dark",
+   "who": {
+    "speaker": {
+     "does": "goes home or stands at his door",
+     "state": [
+      "tired, wonders who is still out"
+     ]
+    }
+   }
+  },
+  "feast": {
+   "hours": [
+    9.0,
+    20.0
+   ],
+   "place": "anywhere in the village on a feast",
+   "who": {
+    "speaker": {
+     "does": "does nothing and is glad of it",
+     "state": [
+      "washed, rested"
+     ]
+    }
+   }
+  },
+  "rain": {
+   "hours": [
+    6.0,
+    20.0
+   ],
+   "place": "under a roof or an awning",
+   "who": {
+    "speaker": {
+     "does": "waits for the rain to stop",
+     "state": [
+      "damp, annoyed because of the corn"
+     ]
+    }
+   }
+  },
+  "sword": {
+   "hours": [
+    6.0,
+    19.0
+   ],
+   "place": "at the smithy",
+   "who": {
+    "speaker": {
+     "does": "looks at what hangs at the other's side",
+     "state": [
+      "curious, knows its price"
+     ]
+    }
+   }
+  },
+  "long for sale": {
+   "hours": [
+    6.0,
+    20.0
+   ],
+   "place": "at the smithy or beside the cart",
+   "who": {
+    "speaker": {
+     "does": "has a long sword to sell or has seen it",
+     "state": [
+      "a little proud, a little afraid of the law"
+     ]
+    }
+   }
+  },
+  "long at his side": {
+   "hours": [
+    6.0,
+    22.0
+   ],
+   "place": "in the lane, the constable meets him with it",
+   "who": {
+    "speaker": {
+     "does": "looks at the sword before the face",
+     "state": [
+      "on duty at once"
+     ]
+    }
+   }
+  },
+  "where": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "anywhere in the village, when asked for somebody",
+   "who": {
+    "speaker": {
+     "does": "points with whatever is in the hand",
+     "state": [
+      "helpful, in passing"
+     ]
+    }
+   }
+  },
+  "in the way": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on a lane or a doorstep",
+   "who": {
+    "speaker": {
+     "does": "wants to get through with a load",
+     "state": [
+      "impatient, both hands full"
+     ]
+    }
+   }
+  },
+  "who goes there": {
+   "hours": [
+    19.5,
+    29.0
+   ],
+   "place": "in the lane or at the barn in the dark",
+   "who": {
+    "speaker": {
+     "does": "lifts the lantern and stops",
+     "state": [
+      "startled, hides it behind a loud voice"
+     ]
+    }
+   }
+  },
+  "steps in the dark": {
+   "hours": [
+    19.5,
+    29.0
+   ],
+   "place": "in the dark, before anybody is to be seen",
+   "who": {
+    "speaker": {
+     "does": "stands still and listens",
+     "state": [
+      "tense, whispers"
+     ]
+    }
+   }
+  },
+  "out without a light": {
+   "hours": [
+    19.5,
+    29.0
+   ],
+   "place": "in the lane at night",
+   "who": {
+    "speaker": {
+     "does": "holds the lantern to the other's face",
+     "state": [
+      "tired, wants a simple answer"
+     ]
+    }
+   }
+  },
+  "out with a sword": {
+   "hours": [
+    19.5,
+    29.0
+   ],
+   "place": "in the lane at night",
+   "who": {
+    "speaker": {
+     "does": "holds the lantern to the other's belt",
+     "state": [
+      "wary, one hand on the staff"
+     ]
+    }
+   }
+  },
+  "no answer": {
+   "hours": [
+    19.5,
+    29.0
+   ],
+   "place": "in the lane at night",
+   "who": {
+    "speaker": {
+     "does": "lowers the staff",
+     "state": [
+      "afraid of what comes next"
+     ]
+    }
+   }
+  },
+  "stand still": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "in a street, to somebody who walks off",
+   "who": {
+    "speaker": {
+     "does": "steps in the way",
+     "state": [
+      "short, out of breath"
+     ]
+    }
+   }
+  },
+  "go home": {
+   "hours": [
+    19.5,
+    29.0
+   ],
+   "place": "in the lane at night",
+   "who": {
+    "speaker": {
+     "does": "has decided to let him go",
+     "state": [
+      "relieved"
+     ]
+    }
+   }
+  },
+  "take the sword home": {
+   "hours": [
+    19.5,
+    29.0
+   ],
+   "place": "in the lane at night",
+   "who": {
+    "speaker": {
+     "does": "points up the lane with the lantern",
+     "state": [
+      "stern, but knows him"
+     ]
+    }
+   }
+  },
+  "kept without an answer": {
+   "hours": [
+    19.5,
+    29.0
+   ],
+   "place": "in the lane at night",
+   "who": {
+    "speaker": {
+     "does": "takes him by the arm",
+     "state": [
+      "has no choice, and is sorry for it"
+     ]
+    }
+   }
+  },
+  "kept after a warning": {
+   "hours": [
+    19.5,
+    29.0
+   ],
+   "place": "in the lane at night",
+   "who": {
+    "speaker": {
+     "does": "takes him by the arm",
+     "state": [
+      "angry because of the trouble"
+     ]
+    }
+   }
+  },
+  "good night": {
+   "hours": [
+    19.5,
+    29.0
+   ],
+   "place": "in the lane at night",
+   "who": {
+    "speaker": {
+     "does": "steps aside",
+     "state": [
+      "glad that it is only a neighbour"
+     ]
+    }
+   }
+  },
+  "your night": {
+   "hours": [
+    19.5,
+    24.0
+   ],
+   "place": "in the lane when the watch begins",
+   "who": {
+    "speaker": {
+     "does": "hands over staff or lantern",
+     "state": [
+      "yawns, goes to bed soon"
+     ]
+    }
+   }
+  },
+  "answers the watch": {
+   "hours": [
+    19.5,
+    29.0
+   ],
+   "place": "in the lane at night, stopped by the watch",
+   "who": {
+    "speaker": {
+     "does": "shields the eyes from the light",
+     "state": [
+      "caught, harmless"
+     ]
+    }
+   }
+  },
+  "sent home by the watch": {
+   "hours": [
+    19.5,
+    29.0
+   ],
+   "place": "in the lane at night",
+   "who": {
+    "speaker": {
+     "does": "turns round",
+     "state": [
+      "sulky"
+     ]
+    }
+   }
+  },
+  "let through by the watch": {
+   "hours": [
+    19.5,
+    29.0
+   ],
+   "place": "in the lane at night",
+   "who": {
+    "speaker": {
+     "does": "goes on",
+     "state": [
+      "relieved"
+     ]
+    }
+   }
+  },
+  "barn by day": {
+   "hours": [
+    6.0,
+    20.0
+   ],
+   "place": "at the barn of the North Manor",
+   "who": {
+    "speaker": {
+     "does": "stands in the way",
+     "state": [
+      "civil, has said it often"
+     ]
+    }
+   }
+  },
+  "not in there": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "at the barn, to somebody who is already inside",
+   "who": {
+    "speaker": {
+     "does": "comes after him",
+     "state": [
+      "loud"
+     ]
+    }
+   }
+  },
+  "barn at night": {
+   "hours": [
+    20.0,
+    29.5
+   ],
+   "place": "at the barn in the dark",
+   "who": {
+    "speaker": {
+     "does": "holds up the lantern",
+     "state": [
+      "tense, alone out there"
+     ]
+    }
+   }
+  },
+  "away from the barn": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "at the barn",
+   "who": {
+    "speaker": {
+     "does": "points down the path",
+     "state": [
+      "firm"
+     ]
+    }
+   }
+  },
+  "he goes": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "at the barn, behind somebody who leaves",
+   "who": {
+    "speaker": {
+     "does": "watches him go",
+     "state": [
+      "half satisfied"
+     ]
+    }
+   }
+  },
+  "kept at the barn by day": {
+   "hours": [
+    6.0,
+    20.0
+   ],
+   "place": "at the barn",
+   "who": {
+    "speaker": {
+     "does": "holds him by the sleeve",
+     "state": [
+      "has sent for the constable"
+     ]
+    }
+   }
+  },
+  "kept at the barn at night": {
+   "hours": [
+    20.0,
+    29.5
+   ],
+   "place": "at the barn",
+   "who": {
+    "speaker": {
+     "does": "holds him by the sleeve",
+     "state": [
+      "would rather sleep"
+     ]
+    }
+   }
+  },
+  "blade at the barn": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "at the barn, before a drawn sword",
+   "who": {
+    "speaker": {
+     "does": "has the spear in both hands",
+     "state": [
+      "frightened, sure of his right"
+     ]
+    }
+   }
+  },
+  "blade put away": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "at the barn, after it",
+   "who": {
+    "speaker": {
+     "does": "leans the spear on the wall",
+     "state": [
+      "breathes again"
+     ]
+    }
+   }
+  },
+  "sword at the barn": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "at the barn",
+   "who": {
+    "speaker": {
+     "does": "holds out a hand",
+     "state": [
+      "does not want to use the spear"
+     ]
+    }
+   }
+  },
+  "a thing of the lord": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "at the barn",
+   "who": {
+    "speaker": {
+     "does": "points at what the other carries",
+     "state": [
+      "patient for the last time"
+     ]
+    }
+   }
+  },
+  "a thing of the lord is gone": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "at the barn",
+   "who": {
+    "speaker": {
+     "does": "looks for it",
+     "state": [
+      "worried for his wages"
+     ]
+    }
+   }
+  },
+  "murder": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "where somebody has just been killed",
+   "who": {
+    "speaker": {
+     "does": "cries out",
+     "state": [
+      "terror, the first words that come"
+     ]
+    }
+   }
+  },
+  "murder far away": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "out of sight of it, after the cry",
+   "who": {
+    "speaker": {
+     "does": "calls it on to the next house",
+     "state": [
+      "breathless"
+     ]
+    }
+   }
+  },
+  "he has killed": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "on the run after somebody",
+   "who": {
+    "speaker": {
+     "does": "calls for help",
+     "state": [
+      "out of breath"
+     ]
+    }
+   }
+  },
+  "give yourself up": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "round somebody who has killed",
+   "who": {
+    "speaker": {
+     "does": "has whatever was at hand, a fork or a staff",
+     "state": [
+      "afraid and many"
+     ]
+    }
+   }
+  },
+  "lets him go": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "at the last house",
+   "who": {
+    "speaker": {
+     "does": "stops running",
+     "state": [
+      "spent"
+     ]
+    }
+   }
+  },
+  "hold him": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "round somebody who fights back",
+   "who": {
+    "speaker": {
+     "does": "throws himself on an arm",
+     "state": [
+      "no breath for more"
+     ]
+    }
+   }
+  },
+  "a dead man": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "beside a body that nobody has expected",
+   "who": {
+    "speaker": {
+     "does": "has put down what he carried",
+     "state": [
+      "quiet, then loud"
+     ]
+    }
+   }
+  },
+  "he lies there": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "beside the body, when others come",
+   "who": {
+    "speaker": {
+     "does": "stands back",
+     "state": [
+      "shaken"
+     ]
+    }
+   }
+  },
+  "where is he": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "where somebody should be and is not",
+   "who": {
+    "speaker": {
+     "does": "calls into a house or a field",
+     "state": [
+      "uneasy"
+     ]
+    }
+   }
+  },
+  "there he is": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "in sight of the one they look for",
+   "who": {
+    "speaker": {
+     "does": "points",
+     "state": [
+      "out of breath"
+     ]
+    }
+   }
+  },
+  "knows that he has killed": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "before somebody who has killed, alone",
+   "who": {
+    "speaker": {
+     "does": "steps back",
+     "state": [
+      "afraid"
+     ]
+    }
+   }
+  },
+  "thinks that he has killed": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "before somebody of whom one says it",
+   "who": {
+    "speaker": {
+     "does": "keeps the distance",
+     "state": [
+      "cold"
+     ]
+    }
+   }
+  },
+  "stop fighting": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "in a street of York, between two who fight",
+   "who": {
+    "speaker": {
+     "does": "comes with two others and a staff",
+     "state": [
+      "on duty"
+     ]
+    }
+   }
+  },
+  "there he goes": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "in a street of York",
+   "who": {
+    "speaker": {
+     "does": "points after somebody",
+     "state": [
+      "on the run"
+     ]
+    }
+   }
+  },
+  "stall-bread": {
+   "hours": [
+    7.0,
+    18.0
+   ],
+   "place": "at a board in the Thursday Market at York",
+   "who": {
+    "speaker": {
+     "does": "turns loaves so that the good side shows",
+     "state": [
+      "has baked since midnight"
+     ]
+    }
+   }
+  },
+  "stall-cheese": {
+   "hours": [
+    7.0,
+    18.0
+   ],
+   "place": "at a board in the Thursday Market",
+   "who": {
+    "speaker": {
+     "does": "cuts a thin piece to taste",
+     "state": [
+      "calls the same for hours"
+     ]
+    }
+   }
+  },
+  "stall-eggs": {
+   "hours": [
+    7.0,
+    17.0
+   ],
+   "place": "on the ground of the Thursday Market with a basket",
+   "who": {
+    "speaker": {
+     "does": "holds an egg against the light",
+     "state": [
+      "has walked in from a village before the gates opened"
+     ]
+    }
+   }
+  },
+  "stall-fruit": {
+   "hours": [
+    7.0,
+    18.0
+   ],
+   "place": "at a board in the Thursday Market, in September",
+   "who": {
+    "speaker": {
+     "does": "rubs apples on the apron",
+     "state": [
+      "wasps, patience"
+     ]
+    }
+   }
+  },
+  "stall-roots": {
+   "hours": [
+    7.0,
+    17.0
+   ],
+   "place": "at a board in the Thursday Market",
+   "who": {
+    "speaker": {
+     "does": "knocks the earth off",
+     "state": [
+      "earth under the nails, cheerful"
+     ]
+    }
+   }
+  },
+  "stall-ale": {
+   "hours": [
+    9.0,
+    20.0
+   ],
+   "place": "at a barrel in the Thursday Market",
+   "who": {
+    "speaker": {
+     "does": "rinses a cup",
+     "state": [
+      "talkative"
+     ]
+    }
+   }
+  },
+  "stall-pots": {
+   "hours": [
+    8.0,
+    18.0
+   ],
+   "place": "on straw in the Thursday Market",
+   "who": {
+    "speaker": {
+     "does": "knocks on a jug",
+     "state": [
+      "proud of it"
+     ]
+    }
+   }
+  },
+  "stall-baskets": {
+   "hours": [
+    8.0,
+    18.0
+   ],
+   "place": "on the ground of the Thursday Market",
+   "who": {
+    "speaker": {
+     "does": "works on the next one while he sells",
+     "state": [
+      "calm"
+     ]
+    }
+   }
+  },
+  "stall-meat": {
+   "hours": [
+    7.0,
+    14.0
+   ],
+   "place": "at the shambles, in the morning",
+   "who": {
+    "speaker": {
+     "does": "wipes the block",
+     "state": [
+      "in a hurry, for meat does not wait"
+     ]
+    }
+   }
+  },
+  "stall-candles": {
+   "hours": [
+    8.0,
+    18.0
+   ],
+   "place": "at a board out of the sun",
+   "who": {
+    "speaker": {
+     "does": "keeps the cloth over them",
+     "state": [
+      "smells of tallow and knows it"
+     ]
+    }
+   }
+  },
+  "stall-cloth": {
+   "hours": [
+    8.0,
+    18.0
+   ],
+   "place": "before the door of a shop, in daylight",
+   "who": {
+    "speaker": {
+     "does": "lays the cloth over an arm",
+     "state": [
+      "polite, watches the hands of the buyer"
+     ]
+    }
+   }
+  },
+  "stall-fish": {
+   "hours": [
+    7.0,
+    14.0
+   ],
+   "place": "at the fish board near Foss Bridge, in the morning",
+   "who": {
+    "speaker": {
+     "does": "throws water over them",
+     "state": [
+      "wet, loud"
+     ]
+    }
+   }
+  },
+  "stall-corn": {
+   "hours": [
+    8.0,
+    17.0
+   ],
+   "place": "beside open sacks in the market",
+   "who": {
+    "speaker": {
+     "does": "lets it run through the fingers",
+     "state": [
+      "says nothing about last year"
+     ]
+    }
+   }
+  },
+  "buy-bread": {
+   "hours": [
+    7.0,
+    18.0
+   ],
+   "place": "before the bread board",
+   "who": {
+    "speaker": {
+     "does": "weighs a loaf in the hand",
+     "state": [
+      "counts farthings"
+     ]
+    }
+   }
+  },
+  "buy-cheese": {
+   "hours": [
+    7.0,
+    18.0
+   ],
+   "place": "before the cheese board",
+   "who": {
+    "speaker": {
+     "does": "smells at it",
+     "state": [
+      "wary"
+     ]
+    }
+   }
+  },
+  "buy-eggs": {
+   "hours": [
+    7.0,
+    17.0
+   ],
+   "place": "before a basket of eggs",
+   "who": {
+    "speaker": {
+     "does": "shakes one at the ear",
+     "state": [
+      "wary"
+     ]
+    }
+   }
+  },
+  "buy-fruit": {
+   "hours": [
+    7.0,
+    18.0
+   ],
+   "place": "before the apples",
+   "who": {
+    "speaker": {
+     "does": "picks the last good ones",
+     "state": [
+      "thinks of the children"
+     ]
+    }
+   }
+  },
+  "buy-roots": {
+   "hours": [
+    7.0,
+    17.0
+   ],
+   "place": "before the onions and leeks",
+   "who": {
+    "speaker": {
+     "does": "fills an apron",
+     "state": [
+      "resigned"
+     ]
+    }
+   }
+  },
+  "buy-ale": {
+   "hours": [
+    9.0,
+    20.0
+   ],
+   "place": "beside the barrel",
+   "who": {
+    "speaker": {
+     "does": "drinks it off standing",
+     "state": [
+      "thirsty, a short break"
+     ]
+    }
+   }
+  },
+  "buy-pots": {
+   "hours": [
+    8.0,
+    18.0
+   ],
+   "place": "before the pots",
+   "who": {
+    "speaker": {
+     "does": "turns one over",
+     "state": [
+      "annoyed about the old one"
+     ]
+    }
+   }
+  },
+  "buy-baskets": {
+   "hours": [
+    8.0,
+    18.0
+   ],
+   "place": "before the baskets",
+   "who": {
+    "speaker": {
+     "does": "pulls at a handle",
+     "state": [
+      "thrifty"
+     ]
+    }
+   }
+  },
+  "buy-meat": {
+   "hours": [
+    7.0,
+    14.0
+   ],
+   "place": "at the shambles",
+   "who": {
+    "speaker": {
+     "does": "looks at the price first",
+     "state": [
+      "careful, a feast is near"
+     ]
+    }
+   }
+  },
+  "buy-candles": {
+   "hours": [
+    8.0,
+    18.0
+   ],
+   "place": "before the candles",
+   "who": {
+    "speaker": {
+     "does": "counts them into a cloth",
+     "state": [
+      "thinks of the winter"
+     ]
+    }
+   }
+  },
+  "buy-cloth": {
+   "hours": [
+    8.0,
+    18.0
+   ],
+   "place": "before the cloth",
+   "who": {
+    "speaker": {
+     "does": "holds it against the light",
+     "state": [
+      "takes time"
+     ]
+    }
+   }
+  },
+  "buy-fish": {
+   "hours": [
+    7.0,
+    14.0
+   ],
+   "place": "before the fish board",
+   "who": {
+    "speaker": {
+     "does": "thinks of Friday",
+     "state": [
+      "holds the breath"
+     ]
+    }
+   }
+  },
+  "buy-corn": {
+   "hours": [
+    8.0,
+    17.0
+   ],
+   "place": "before the sacks",
+   "who": {
+    "speaker": {
+     "does": "does the sum twice",
+     "state": [
+      "worried"
+     ]
+    }
+   }
+  },
+  "wagon": {
+   "hours": [
+    6.0,
+    14.0
+   ],
+   "place": "beside a cart in the market, unharnessed",
+   "who": {
+    "speaker": {
+     "does": "sits on the shaft",
+     "state": [
+      "waits for the way home"
+     ]
+    }
+   }
+  },
+  "pen": {
+   "hours": [
+    8.0,
+    14.0
+   ],
+   "place": "at the pens of the beast market",
+   "who": {
+    "speaker": {
+     "does": "leans on a hurdle",
+     "state": [
+      "waits"
+     ]
+    }
+   }
+  },
+  "cross": {
+   "hours": [
+    7.0,
+    18.0
+   ],
+   "place": "at the market cross",
+   "who": {
+    "speaker": {
+     "does": "waits for somebody",
+     "state": [
+      "has looked round for the tenth time"
+     ]
+    }
+   }
+  },
+  "market-talk": {
+   "hours": [
+    8.0,
+    18.0
+   ],
+   "place": "between the boards",
+   "who": {
+    "speaker": {
+     "does": "has stopped with a full basket",
+     "state": [
+      "in no hurry"
+     ]
+    }
+   }
+  },
+  "talk-bar": {
+   "hours": [
+    6.0,
+    20.0
+   ],
+   "place": "before Monk Bar",
+   "who": {
+    "speaker": {
+     "does": "looks up at the gate",
+     "state": [
+      "knows it since childhood"
+     ]
+    }
+   }
+  },
+  "talk-aldwark": {
+   "hours": [
+    6.0,
+    20.0
+   ],
+   "place": "in Aldwark",
+   "who": {
+    "speaker": {
+     "does": "stands in a doorway",
+     "state": [
+      "quiet"
+     ]
+    }
+   }
+  },
+  "talk-close": {
+   "hours": [
+    7.0,
+    19.0
+   ],
+   "place": "in the Minster close, beside the masons' lodge",
+   "who": {
+    "speaker": {
+     "does": "looks up at the scaffold",
+     "state": [
+      "a little solemn"
+     ]
+    }
+   }
+  },
+  "talk-row": {
+   "hours": [
+    7.0,
+    19.0
+   ],
+   "place": "before Lady Row in Goodramgate",
+   "who": {
+    "speaker": {
+     "does": "leans at a shutter",
+     "state": [
+      "knows every rent"
+     ]
+    }
+   }
+  },
+  "talk-trinity": {
+   "hours": [
+    7.0,
+    19.0
+   ],
+   "place": "at the gate of Holy Trinity",
+   "who": {
+    "speaker": {
+     "does": "comes out of the churchyard",
+     "state": [
+      "cooled off"
+     ]
+    }
+   }
+  },
+  "talk-kings": {
+   "hours": [
+    7.0,
+    19.0
+   ],
+   "place": "in King's Square",
+   "who": {
+    "speaker": {
+     "does": "shows the way with the chin",
+     "state": [
+      "used to strangers"
+     ]
+    }
+   }
+  },
+  "talk-petergate": {
+   "hours": [
+    7.0,
+    19.0
+   ],
+   "place": "in Petergate",
+   "who": {
+    "speaker": {
+     "does": "shows the way",
+     "state": [
+      "in passing"
+     ]
+    }
+   }
+  },
+  "talk-swinegate": {
+   "hours": [
+    7.0,
+    19.0
+   ],
+   "place": "in Swinegate",
+   "who": {
+    "speaker": {
+     "does": "squeezes past",
+     "state": [
+      "in passing"
+     ]
+    }
+   }
+  },
+  "talk-road": {
+   "hours": [
+    6.0,
+    19.0
+   ],
+   "place": "on the road before Monk Bar",
+   "who": {
+    "speaker": {
+     "does": "rests a load",
+     "state": [
+      "has not paid the toll yet"
+     ]
+    }
+   }
+  },
+  "sells": {
+   "hours": [
+    8.0,
+    18.0
+   ],
+   "place": "behind the board of a shop at York",
+   "who": {
+    "speaker": {
+     "does": "leans out over the board",
+     "state": [
+      "sees at once who has money"
+     ]
+    }
+   }
+  },
+  "shop": {
+   "hours": [
+    8.0,
+    18.0
+   ],
+   "place": "before the board of a shop",
+   "who": {
+    "speaker": {
+     "does": "looks and does not buy",
+     "state": [
+      "wistful"
+     ]
+    }
+   }
+  },
+  "well": {
+   "hours": [
+    6.0,
+    20.0
+   ],
+   "place": "at a well in the city",
+   "who": {
+    "speaker": {
+     "does": "waits with two buckets",
+     "state": [
+      "has time and news"
+     ]
+    }
+   }
+  },
+  "bar-porter": {
+   "hours": [
+    5.5,
+    20.0
+   ],
+   "place": "in the gate of Monk Bar",
+   "who": {
+    "speaker": {
+     "does": "has a hand on the wicket",
+     "state": [
+      "has asked the same for years"
+     ]
+    }
+   }
+  },
+  "bar-toll": {
+   "hours": [
+    5.5,
+    20.0
+   ],
+   "place": "in the gate, at the toll box",
+   "who": {
+    "speaker": {
+     "does": "looks under the cloth of a cart",
+     "state": [
+      "bored and exact"
+     ]
+    }
+   }
+  },
+  "market-keeper": {
+   "hours": [
+    8.0,
+    18.0
+   ],
+   "place": "in the market with a rod and scales",
+   "who": {
+    "speaker": {
+     "does": "goes from board to board",
+     "state": [
+      "feared a little, enjoys it"
+     ]
+    }
+   }
+  },
+  "street-round": {
+   "hours": [
+    8.0,
+    19.0
+   ],
+   "place": "in the streets with a tray on the head",
+   "who": {
+    "speaker": {
+     "does": "cries what there is",
+     "state": [
+      "hoarse"
+     ]
+    }
+   }
+  },
+  "street-watch": {
+   "hours": [
+    20.0,
+    29.0
+   ],
+   "place": "in the streets of York after curfew",
+   "who": {
+    "speaker": {
+     "does": "goes in twos with a lantern",
+     "state": [
+      "cold, ready for trouble"
+     ]
+    }
+   }
+  },
+  "water-round": {
+   "hours": [
+    6.0,
+    19.0
+   ],
+   "place": "in the streets with a yoke and two buckets",
+   "who": {
+    "speaker": {
+     "does": "sets them down for a moment",
+     "state": [
+      "sore shoulders"
+     ]
+    }
+   }
+  },
+  "guard-bar": {
+   "hours": [
+    5.5,
+    20.0
+   ],
+   "place": "beside the gate with a spear",
+   "who": {
+    "speaker": {
+     "does": "stands",
+     "state": [
+      "measured, does not smile"
+     ]
+    }
+   }
+  },
+  "guard-market": {
+   "hours": [
+    8.0,
+    18.0
+   ],
+   "place": "at the edge of the market",
+   "who": {
+    "speaker": {
+     "does": "watches hands and purses",
+     "state": [
+      "awake, enjoys knowing the trade"
+     ]
+    }
+   }
+  },
+  "guard-round": {
+   "hours": [
+    8.0,
+    20.0
+   ],
+   "place": "in Goodramgate and round about",
+   "who": {
+    "speaker": {
+     "does": "walks slowly",
+     "state": [
+      "content if nothing happens"
+     ]
+    }
+   }
+  },
+  "guard-bridge": {
+   "hours": [
+    5.5,
+    20.0
+   ],
+   "place": "on Ouse Bridge",
+   "who": {
+    "speaker": {
+     "does": "keeps the carts moving",
+     "state": [
+      "deaf from the wheels"
+     ]
+    }
+   }
+  },
+  "guard-castle": {
+   "hours": [
+    6.0,
+    20.0
+   ],
+   "place": "at the gate of the castle",
+   "who": {
+    "speaker": {
+     "does": "stands with a spear",
+     "state": [
+      "on the sheriff's honour"
+     ]
+    }
+   }
+  },
+  "cell-bench": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "in the kidcote on Ouse Bridge",
+   "who": {
+    "speaker": {
+     "does": "sits on the bench",
+     "state": [
+      "has told it to everybody"
+     ]
+    }
+   }
+  },
+  "cell-window": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "in the kidcote, at the window over the water",
+   "who": {
+    "speaker": {
+     "does": "holds the bars",
+     "state": [
+      "cold, listens to the river"
+     ]
+    }
+   }
+  },
+  "cell-wall": {
+   "hours": [
+    0.0,
+    24.0
+   ],
+   "place": "in the kidcote, against the wall",
+   "who": {
+    "speaker": {
+     "does": "has drawn up the knees",
+     "state": [
+      "bitter"
+     ]
+    }
+   }
+  },
+  "talk": {
+   "hours": [
+    7.0,
+    19.0
+   ],
+   "place": "in any street of York",
+   "who": {
+    "speaker": {
+     "does": "has met somebody",
+     "state": [
+      "has news and wants some"
+     ]
+    }
+   }
+  },
+  "staith": {
+   "hours": [
+    6.0,
+    19.0
+   ],
+   "place": "at the King's Staith beside the Ouse",
+   "who": {
+    "speaker": {
+     "does": "carries or waits for a boat",
+     "state": [
+      "shouts over the water"
+     ]
+    }
+   }
+  },
+  "staith-carts": {
+   "hours": [
+    6.0,
+    18.0
+   ],
+   "place": "at the King's Staith beside a cart",
+   "who": {
+    "speaker": {
+     "does": "loads barrels",
+     "state": [
+      "in the way of others"
+     ]
+    }
+   }
+  },
+  "castle-yard": {
+   "hours": [
+    8.0,
+    18.0
+   ],
+   "place": "before the castle",
+   "who": {
+    "speaker": {
+     "does": "waits for somebody inside",
+     "state": [
+      "speaks low"
+     ]
+    }
+   }
+  },
+  "porter-round": {
+   "hours": [
+    7.0,
+    19.0
+   ],
+   "place": "in the streets under a load",
+   "who": {
+    "speaker": {
+     "does": "carries more than he sees",
+     "state": [
+      "panting"
+     ]
+    }
+   }
+  },
+  "ward-round": {
+   "hours": [
+    8.0,
+    20.0
+   ],
+   "place": "in the streets of the ward",
+   "who": {
+    "speaker": {
+     "does": "makes the round of an officer",
+     "state": [
+      "slow and important"
+     ]
+    }
+   }
+  },
+  "stroll": {
+   "hours": [
+    9.0,
+    19.0
+   ],
+   "place": "in the streets, on a free hour",
+   "who": {
+    "speaker": {
+     "does": "walks for no reason",
+     "state": [
+      "a little proud of it"
+     ]
+    }
+   }
+  },
+  "work smith": {
+   "hours": [
+    7.0,
+    19.0
+   ],
+   "place": "at the forge up the lane",
+   "who": {
+    "speaker": {
+     "does": "blows, heats, strikes",
+     "state": [
+      "hot, deaf in one ear, few words between two blows"
+     ]
+    }
+   }
+  },
+  "work watch": {
+   "hours": [
+    19.0,
+    28.5
+   ],
+   "place": "in the lane, from the south end to the north end",
+   "who": {
+    "speaker": {
+     "does": "walks with lantern and staff",
+     "state": [
+      "sleepier with every round"
+     ]
+    }
+   }
+  }
+ }
 }
