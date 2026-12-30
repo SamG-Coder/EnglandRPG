@@ -105,7 +105,7 @@ class Castle:
                 d = unit(b-a)
                 self.floors.append(([a-right(d)*.50, b-right(d)*.50, c+right(unit(e-c))*-.02, e+right(unit(e-c))*-.02], level+.09, level+.09))
             rubble.heads(mesh, .5*(a+e), .5*(b+c), thick-.02, level-.02, rng)
-            self.parapet(mesh, a, b, level+.02, rng, fine)
+            self.parapet(mesh, a, b, level+.02, rng, fine and i in open_)
             # Where the walk steps from one height to the next its side shows.
             for k, (p, q) in ((i-1, (e, a)), (i+1, (b, c))):
                 if not closed and not 0 <= k < n:
@@ -126,7 +126,7 @@ class Castle:
             return
         d = (b-a)/long
         out = right(d)
-        near, rims = (9., 9.) if fine else (-9., 9.)
+        near, rims = (2.2, 9.) if fine else (-9., 9.)
         self.side(mesh, a, b, level, level+breast, rng, near=-9., rims=9., floor=level)
         self.side(mesh, b-out*thick, a-out*thick, level, level+breast, rng, near=near, rims=rims, floor=level)
         count = max(1, int(round((long+GAP)/(WIDE+GAP))))
@@ -134,7 +134,7 @@ class Castle:
         for i in range(count):
             p, q = a+d*i*pitch, a+d*(i*pitch+pitch-GAP)
             z = level+breast
-            how = dict(near=-9., rims=9., floor=z)
+            how = dict(near=2.2 if fine else -9., rims=9., floor=z)
             self.side(mesh, p, q, z, z+merlon, rng, near=-9., rims=9., floor=z)
             self.side(mesh, q-out*thick, p-out*thick, z, z+merlon, rng, **how)
             self.side(mesh, p-out*thick, p, z, z+merlon, rng, **how)
@@ -536,7 +536,7 @@ class Castle:
             # the outer part stands in the ditch and has a wall on both sides
             side = right(d)*k
             u, v = u+side*(half+thick*.8), v+side*(half+thick*.8)
-            self.side(mesh, u, v, -9., strone.DECK+1.05, rng)
+            self.side(mesh, u, v, -9., strone.DECK+1.05, rng, near=.9)
             self.side(mesh, v-side*thick*.8, u-side*thick*.8, strone.DECK-.9, strone.DECK+1.05, rng, floor=strone.DECK-.4)
             # both of its ends
             for p0, p1 in ((v, v-side*thick*.8), (u-side*thick*.8, u)):
@@ -555,10 +555,10 @@ class Castle:
                 q0, q1, r0, r1 = face[i], face[i+1], back[i], back[i+1]
                 top = max(strone.DECK, float(self.ground(*(.5*(q0+q1)))))+3.3
                 if k > 0.:
-                    self.side(mesh, r0, r1, -9., top, rng)
+                    self.side(mesh, r0, r1, -9., top, rng, near=.9)
                     self.side(mesh, q1, q0, -9., top, rng)
                 else:
-                    self.side(mesh, r1, r0, -9., top, rng)
+                    self.side(mesh, r1, r0, -9., top, rng, near=.9)
                     self.side(mesh, q0, q1, -9., top, rng)
                 rubble.heads(mesh, .5*(q0+r0), .5*(q1+r1), 1.24, top-.02, rng)
                 self.solid.append([q0, q1, r1, r0])

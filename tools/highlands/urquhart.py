@@ -1,7 +1,7 @@
 """Build Castle Urquhart and its land: FOLDER/urquhart.json with its payload.
 
     node tools/way/trees.mjs TREEGEN FOLDER/../trees tools/highlands/trees.json
-    python tools/highlands/urquhart.py FOLDER VILLAGE [STEPS] [FURTHER TREES]
+    python tools/highlands/urquhart.py FOLDER VILLAGE [STEPS] [FURTHER TREES] [--winter]
 
 VILLAGE is the prepared village without the ending of its file, which lends its
 maps, its grass and its sky. Everything else is made from numbers and from the
@@ -34,6 +34,8 @@ import weather  # noqa: E402
 import wildwood  # noqa: E402
 import wood  # noqa: E402
 
+if strone.WINTER:
+    sys.argv.remove('--winter')
 # folders with trees that were made for another place, such as those of the way
 TREES = [Path(q) for q in sys.argv[4:]]
 PITCH = .25                                   # metres to a cell of the walkable map
@@ -56,8 +58,8 @@ class Place(city_build.City):
         self.solid = []
         # floors that lie over the earth: a polygon, and its height at both of its ends
         self.levels = []
-        for way in self.land.ways:
-            way.settle(self.land.height)
+        for line in [*getattr(self.land, 'burns', ()), *self.land.ways]:
+            line.settle(self.land.height)
         self.castle = castle.Castle(self.low, self.own('castle')) if self.name == 'urquhart' else None
 
     def dressed(self, v, *maps):
@@ -105,7 +107,7 @@ class Place(city_build.City):
     def kept(self, name, sources, make):
         """A mesh that takes long to make is kept beside the scene until one of
         the files that say what it is has changed."""
-        mark = hashlib.sha256(b''.join((HERE/f'{q}.py').read_bytes() for q in sources)+repr(name).encode()).hexdigest()[:16]
+        mark = hashlib.sha256(b''.join((HERE/f'{q}.py').read_bytes() for q in sources)+repr((name, strone.WINTER)).encode()).hexdigest()[:16]
         file = self.folder/'kept'/f'{name[0]}-{mark}.npz'
         if file.exists():
             it = np.load(file)
@@ -124,8 +126,8 @@ class Place(city_build.City):
 
     def earth(self):
         box = -2304., 2304., -2304., 2304.
-        levels = [(.125, 0., .7, 0.), (.25, .5, 6., .008), (.5, 5.4, 26., .02), (1., 25., 80., .06), (4., 76., 560., .20), (16., 540., 9e9, .7)]
-        land = ('glen', 'strone', 'heights', 'quick')
+        levels = [(.125, 0., .7, 0.), (.25, .5, 6., .008), (.5, 5.4, 26., .02), (1., 25., 62., .06), (4., 58., 560., .20), (16., 540., 9e9, .7)]
+        land = ('glen', 'strone', 'heights', 'quick', 'farmland')
         self.nearness()
         jobs = [(f'Ground | {level[0]}', (f'ground {level[0]}', level), lambda level=level: self.land.sheets([level], box, self.near, self.own('earth', *level)))
                 for level in levels]
@@ -143,7 +145,7 @@ class Place(city_build.City):
 
     def water(self):
         self.roles['Loch'] = 'water'
-        self.beside('Loch', self.kept(('loch', ), ('loch', 'glen', 'strone', 'heights', 'quick'), lambda: loch.sheet(self.land)))
+        self.beside('Loch', self.kept(('loch', ), ('loch', 'glen', 'strone', 'heights', 'quick', 'farmland'), lambda: loch.sheet(self.land)))
 
     def walls(self):
         """The castle. Its walls take long to lay, so they are kept like the land."""
@@ -208,7 +210,7 @@ class Place(city_build.City):
             part = lambda j: self.land.height(*np.meshgrid(lo[0]+np.arange(nx)*PITCH, lo[1]+j*PITCH)).astype('f4')
             with ThreadPoolExecutor(4) as pool:
                 return np.concatenate(list(pool.map(part, rows)))
-        mark = hashlib.sha256(b''.join((HERE/f'{q}.py').read_bytes() for q in ('glen', 'strone', 'heights', 'quick'))+repr((WALK, PITCH)).encode()).hexdigest()[:16]
+        mark = hashlib.sha256(b''.join((HERE/f'{q}.py').read_bytes() for q in ('glen', 'strone', 'heights', 'quick', 'farmland'))+repr((WALK, PITCH, strone.WINTER)).encode()).hexdigest()[:16]
         file = self.folder/'kept'/f'level-{mark}.npy'
         if not file.exists():
             for old in file.parent.glob('level-*.npy'):

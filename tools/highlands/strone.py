@@ -18,6 +18,9 @@ sys.path[:0] = [str(HERE.parent/'city'), str(HERE.parent/'way')]
 from quick import blots, noise  # noqa: E402
 from weather import smooth  # noqa: E402
 
+# Whether it is winter: bare trees, brown bracken and snow on the hills. Early
+# autumn otherwise.
+WINTER = '--winter' in sys.argv
 LOWERED = 2.0                    # so much lower the loch stood before the canal
 GATE = 13.0                      # the paving of the gate passage
 DECK = 11.2                      # the boards of the drawbridge
@@ -157,6 +160,9 @@ class Rock:
         # On the motte and at the foot of the walls more grass has held on.
         worn *= 1.-.75*smooth((own-16.)/3.)
         worn[indoors] = 1.
+        for at, way, long, deep in SHEDS:
+            u, v = (a-at[0])*way[0]+(b-at[1])*way[1], (b-at[1])*way[0]-(a-at[0])*way[1]
+            worn = np.maximum(worn, smooth(1.3-np.maximum(abs(u)-long, abs(v)-deep)/.8+.8*(noise(p, .7, 45)-.5)))
         look['bare'][on] = np.maximum(look['bare'][on], w*worn)
         # The causeway is of stone, and its sides stand as walls, see castle.py.
         run, off, level = causeway(a, b)
@@ -236,12 +242,25 @@ HOMES = [((-121., 136.), 11.4, 5.5, 1), ((-146., 112.), 9.6, 5.2, 2), ((-172., 1
          ((-151., 28.), 12.6, 5.7, 6), ((-133., -22.), 19.0, 6.8, 7)]
 # The small house in the upper court: its middle, the way it runs, the height of
 # its floor, length, depth and a seed.
+# The sheds in the upper court, whose floor is trodden bare: middle, way, half length and half depth.
+SHEDS = [((2.9, -40.6), (.311, -.950), 2.6, 2.2), ((-14.0, -69.7), (-.994, .108), 4.9, 2.4)]
 HUT = (-12.6, -58.4), (.12, .99), 14.45, 9.8, 5.5, 8
 # Who lives in them, by their numbers, and which ones one can enter: the boatman
 # by the bay, Ewen near the road to the gate, the herdsman up the slope, and
 # Adam within the walls. The smith has the long house.
 WHO = {0: 'boatman', 4: 'ewen', 5: 'herds', 6: 'smith', 7: 'adam', 2: 'ponies'}
 ENTER = 0, 4, 5, 7
+
+# The fields: middle, half their length and width, which way the ridges run, a seed.
+FIELDS = [((-80., 141.), (15., 10.), (1., -.28), 311), ((-92., 206.), (19., 11.5), (1., -.22), 321), ((-152., 214.), (15., 9.5), (1., -.12), 331), ((-184., 160.), (15., 9.), (.97, .05), 341)]
+# The burns: points down to the loch, half their width, how deep they have cut themselves, a seed.
+BURNS = [([(-476., 140.), (-457., 184.), (-445., 218.), (-436., 252.), (-432., 288.), (-423., 323.), (-419., 359.), (-424., 394.), (-423., 430.), (-419., 466.), (-415., 500.), (-409., 516.)], 1.0, .72, 351),
+         ([(-292., 226.), (-262., 219.), (-240., 215.), (-213., 209.), (-186., 200.), (-159., 192.), (-132., 185.), (-105., 178.), (-79., 169.5), (-65., 167.), (-52., 164.)], .72, .56, 361)]
+# The dyke round the land of the castle, from the loch in the south to that in the
+# north, and where the road goes through it.
+MARCH = [(-119., -221.), (-150., -216.), (-196., -220.), (-250., -214.), (-306., -219.), (-362., -213.), (-414., -218.), (-452., -209.), (-467., -176.), (-463., -120.), (-470., -58.), (-464., 8.), (-469., 72.),
+         (-463., 138.), (-468., 204.), (-464., 266.), (-468., 326.), (-466., 384.6), (-469., 436.), (-463., 478.), (-452., 503.), (-440., 517.)]
+MARCH_GATE = (-466., 384.8)
 
 # The ways: points, half their width, how much they are used, and a seed. The
 # first is the road from the glen to the gate, the second goes to the bay where the

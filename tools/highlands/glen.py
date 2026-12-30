@@ -10,6 +10,7 @@ from scipy import ndimage
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import charts  # noqa: E402
+import farmland  # noqa: E402
 import kit  # noqa: E402
 import heights  # noqa: E402
 import strone  # noqa: E402
@@ -32,6 +33,13 @@ def least(a, b, k):
     return b+(a-b)*t-k*t*(1.-t)
 
 
+def snow(p, z, steep, rock):
+    """How much of the ground is white: patches from 150 m up, and nearly all above 330,
+    but not on rock and steep banks."""
+    drift = .5*blots(p, 170., 71)+.3*blots(p, 46., 72)+.2*blots(p, 13., 73)
+    return smooth((drift-.80+.62*smooth((z-120.)/260.))/.10)*(1.-.85*rock)*(1.-smooth((steep-.75)/.4))
+
+
 def most(a, b, k):
     return -least(-a, -b, k)
 
@@ -45,6 +53,7 @@ class Glen:
         self.shore()
         self.rock = strone.Rock()
         self.ways = [strone.Way(*row) for row in strone.WAYS]
+        self.burns = [farmland.Burn(*row) for row in strone.BURNS]
         self.homes = []
         self.homes = [self.home(*row) for row in strone.HOMES]
         at, along, *more = strone.HUT
@@ -157,10 +166,13 @@ class Glen:
         """The height, and what one has to know of the place to cover it."""
         x, y = (np.asarray(v, float).ravel() for v in np.broadcast_arrays(x, y))
         look = dict(bare=np.zeros(len(x)), rock=np.zeros(len(x)), way=np.full(len(x), 99.), wet=np.zeros(len(x)),
-                    court=np.zeros(len(x)), plough=np.zeros(len(x)))
+                    court=np.zeros(len(x)), plough=np.zeros(len(x)), stream=np.zeros(len(x)))
         z = self.base(x, y)
         z = self.rock.shape(x, y, z, look)
         z = self.levelled(x, y, z, look)
+        z = farmland.tilled(x, y, z, look)
+        for burn in self.burns:
+            z = burn.cut(x, y, z, look)
         for way in self.ways:
             z = way.cut(x, y, z, look)
         r = np.hypot(x, y)
@@ -186,12 +198,14 @@ class Glen:
         broad, wide = blots(p, 38., 86), blots(p, 140., 87)
         far = np.hypot(x, y)
         damp = np.clip(.45+.8*(slow-.5)+.5*(mid-.5)+.6*look['wet'], 0., 1.)[:, None]
+        if strone.WINTER:
+            damp = np.clip(damp+.22, 0., 1.)
         soil = np.array([.205, .150, .108])*(1.-damp)+np.array([.088, .064, .046])*damp
         spent = np.clip(.62+.9*(slow-.5)+.6*(mid-.5)+.9*(broad-.5), 0., 1.)[:, None]
-        grass = np.array([.088, .100, .028])*(1.-spent)+np.array([.158, .124, .046])*spent
+        grass = (np.array([.102, .092, .038])*(1.-spent)+np.array([.176, .142, .074])*spent) if strone.WINTER else (np.array([.088, .100, .028])*(1.-spent)+np.array([.158, .124, .046])*spent)
         # Bracken has turned on the slopes, heather and moor grass above them.
         fern = self.bracken(x, y, z)[:, None]
-        grass += (np.array([.150, .078, .034])*np.exp(.6*(mid-.5))[:, None]-grass)*(.8*fern)
+        grass += (np.array([.150, .078, .034])*np.exp(.6*(mid-.5))[:, None]-grass)*((.92 if strone.WINTER else .45)*fern)
         moor = smooth((z-190.-90.*(broad-.5))/120.)[:, None]
         ling = smooth((.6*broad+.4*slow-.42)/.18)[:, None]
         heath = np.array([.088, .058, .040])*ling+np.array([.170, .126, .060])*(1.-ling)
@@ -214,11 +228,26 @@ class Glen:
         crag = np.maximum(crag, smooth((z-420.-170.*(wide-.5))/160.)*smooth((steep-.50)/.3)*.8)
         grey = np.array([.215, .180, .152])*np.exp(.9*(noise(p*[1., 1., 0.]+[0., 0., 7.], 2.3, 88)-.5)+.7*(mid-.5))[:, None]
         share = share*(1.-beach)*(1.-crag)
-        share *= 1.-.55*look['plough']
+        # stubble in rows, with weeds between them
+        straw = look['plough']*smooth((.70+.9*(fine-.5)+.6*(mid-.5)+.5*(slow-.5)-.42)/.3)
+        soil = soil+(np.array([.300, .235, .125])*np.exp(.5*(fine-.5))[:, None]-soil)*(.78*straw)[:, None]
+        share *= 1.-.74*look['plough']
+        bed = np.clip(look['stream'], 0., 1.)
+        share *= 1.-bed
+        # fallen leaves and needles under the trees, with moss between them
+        fallen = np.array([.132, .084, .046])*np.exp(.9*(mid-.5)+.7*(fine-.5))[:, None]
+        under = (wood[:, 0]*smooth((slow+.5*mid-.52)/.2))[:, None]
+        share = share*(1.-.62*under[:, 0])
         tone = soil*(1.-share[:, None])+grass*share[:, None]
+        tone += (fallen-tone)*(.80*under)
         tone += (grey-tone)*crag[:, None]
         tone += (stones-tone)*beach[:, None]
-        kind = np.where(beach > .5, 1, 0)
+        tone += (stones*np.array([.72, .66, .56])-tone)*(.85*bed)[:, None]
+        if strone.WINTER:
+            white = snow(np.column_stack([x, y, 0.*x]), z, steep, crag)[:, None]
+            tone += (np.array([.76, .78, .81])*np.exp(.10*(mid-.5))[:, None]-tone)*white
+            share = share*(1.-white[:, 0])
+        kind = np.where((beach > .5) | (bed > .55), 1, 0)
         rough = (.8+.2*share)*(1.-.4*smooth((.08-z)/.08)*beach)
         return tone, np.where(kind == 1, 0., share), rough, kind
 
@@ -325,7 +354,9 @@ class Glen:
         tone += (np.array([.062, .068, .028])-tone)*(.72*wet)
         rock = np.maximum(smooth((z-430.-150.*(big-.5))/170.)*smooth((steep-.35)/.3), smooth((steep-.62+.35*(fine-.5))/.16))
         tone += (np.array([.170, .155, .140])*np.exp(.6*(fine-.5))[:, None]-tone)*(.72*rock)[:, None]
-        tone += (np.array([.040, .042, .020])-tone)*wood[:, None]
+        if strone.WINTER:
+            tone += (np.array([.74, .765, .80])-tone)*snow(q, z, steep, rock)[:, None]
+        tone += ((np.array([.060, .046, .038]) if strone.WINTER else np.array([.040, .042, .020]))-tone)*wood[:, None]
         tone = tone*np.exp(.40*(mid-.5)+.35*(fine-.5)+.30*(noise(q, 15., 30)-.5))[:, None]
         # Only what is seen from somewhere on the land or on the walls is kept.
         m, k = a.shape

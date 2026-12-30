@@ -12,10 +12,10 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
-import croft  # noqa: E402
 import glen  # noqa: E402
 import strone  # noqa: E402
 
@@ -74,6 +74,24 @@ REST = {
     'houses': [(.4, 'yard'), (2., 'chapel-people'), (3.6, 'nether-talk'), (5.6, 'table'), (8., 'well-talk'), (10.4, 'yard'), (11.6, 'table'), (13.6, 'bed')],
 }
 CASTLE = 'garrison', 'kitchen-loft'
+WEEK = 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'
+
+
+def comes(kind, days, up_to, costs):
+    return [dict(kind=kind, on=day, up_to=up_to, costs=costs, basis='C') for day in days]
+
+
+# What they sell for coins, and what they burn. Coins were rare there, so nobody has many (R).
+STOCK = [
+    dict(who='north-mariota', coins=60, has=[dict(kind='loaf', count=8), dict(kind='salt-beef', count=4), dict(kind='ale-cup', count=8)], comes=comes('loaf', WEEK, 8, 7)+comes('salt-beef', ('monday', 'thursday'), 4, 8)+comes('ale-cup', ('tuesday', 'friday'), 8, 6),
+         fuel=dict(room=8, burns=3, on=['monday', 'wednesday', 'friday'], basis='R, the kitchen of a castle takes fuel. C how much'), basis='C, she sells what the household does not eat'),
+    dict(who='north-muriel', coins=16, has=[dict(kind='cheese', count=4)], comes=comes('cheese', ('tuesday', 'saturday'), 4, 6), basis='R, cattle and their milk were what the glen lived on'),
+    dict(who='north-affrica', coins=24, has=[dict(kind='ale-cup', count=8), dict(kind='loaf', count=3)], comes=comes('ale-cup', ('wednesday', 'saturday'), 8, 6)+comes('loaf', ('monday', 'thursday'), 3, 3), basis='R, wives brewed'),
+    dict(who='north-gilbert', coins=48, buys=['sword', 'scabbard', 'tool'], repairs=['sword', 'tool'], has=[dict(kind='hatchet', count=1), dict(kind='whetstone', count=2)], comes=comes('whetstone', ('saturday', ), 2, 2), basis='C, a smith repairs what iron there is'),
+    dict(who='north-derbail', coins=12, buys=['clothes'], basis='C'),
+]
+# where hazel is cut for rods, about: the next free spot is taken
+HAZEL = [(-183., 116.), (-206., 128.), (-172., 74.), (-226., 78.), (-150., -52.), (-60., 178.), (-128., 236.), (-196., 236.)]
 
 
 class Scene:
@@ -83,6 +101,24 @@ class Scene:
         site = json.loads(Path(path).read_text())['site']
         self.seats = {s['id']: s for s in site['seats']}
         self.land = glen.Glen()
+        lo, self.pitch = np.array(site['lower']), site['pitch']
+        self.lower, nx, ny = lo, *site['shape']
+        self.z = np.array(site['height_mm'], float).reshape(ny, nx).T/1000.
+        shut = np.zeros((nx, ny), bool)
+        for a, b, c, d in np.array(site['barriers']+site.get('deep', []), float):
+            i, j = np.maximum(np.floor((np.array([a, b])-lo)/self.pitch).astype(int), 0), np.ceil((np.array([c, d])-lo)/self.pitch).astype(int)
+            shut[i[0]:j[0]+1, i[1]:j[1]+1] = True
+        self.free = ndimage.distance_transform_edt(~shut)*self.pitch
+        gx, gy = np.gradient(ndimage.gaussian_filter(self.z, 2.), self.pitch)
+        self.fall = gx, gy
+
+    def spot(self, x, y, room=1.7, most=.34):
+        """The next place to a point that is free all round and not steep, and the way uphill."""
+        i, j = np.where((self.free > room) & (np.hypot(*self.fall) < most))
+        k = np.argmin(np.hypot(self.lower[0]+i*self.pitch-x, self.lower[1]+j*self.pitch-y))
+        i, j = i[k], j[k]
+        up = np.array([self.fall[0][i, j], self.fall[1][i, j]])
+        return [self.flat(self.lower+np.array([i, j])*self.pitch), self.flat(up/max(np.hypot(*up), 1e-6))]
 
     def seat(self, *names):
         """Where one stands before these seats, and the side he looks to there."""
@@ -98,12 +134,6 @@ class Scene:
         s = np.array([-d[1], d[0]])
         way = look[0]*d+look[1]*s
         return [self.flat(at+u*d+v*s), self.flat(way/np.hypot(*way))]
-
-    def door(self, k):
-        at, d, level, long, deep, seed = self.land.homes[k]
-        rng = np.random.default_rng(0)
-        del rng
-        return self.doors[k]
 
 
 def door_of(k, long):
@@ -184,6 +214,15 @@ def main(path):
         dict(id='ponies-by-road', at=x(-128., 176.), faces=x(1., .1), does='work', others=[[x(-130.4, 180.2), x(1., -.2)]], basis='C'),
         dict(id='herbs', at=x(-206., 104.), faces=x(-.8, .6), does='work', basis='C'),
     ]
+    for place in places:
+        if 'house' in place or place['id'].startswith(('hall', 'guard', 'chapel', 'kitchen', 'smithy', 'north-walk', 'west-walk')):
+            continue
+        for row in [place, *place.get('others', []), *place.get('then', [])]:
+            at = row['at'] if isinstance(row, dict) else row[0]
+            new = scene.spot(*at, room=.45, most=.9)[0]
+            if np.hypot(*(np.array(new)-at)) > .6:
+                print('moved', place['id'], at, new)
+            at[:] = new
     simple = lambda way: [[round(float(a), 2), round(float(b), 2)] for a, b in np.asarray(way, float)[:, :2]]
     lanes = [('The road from the glen', simple(strone.WAYS[0][0])), ('Over the bridge into the nether court', simple(np.concatenate([gate, [[0., 0.], [3.5, -2.6], [9., -6.]]]))),
              ('Down to the bay', simple(strone.WAYS[1][0])), ('To the water gate', simple(np.concatenate([[[9., -6.], [4., -13.]], np.array(strone.WAYS[2][0])]))),
@@ -207,6 +246,10 @@ def main(path):
     write('places', about='Where people of Urquhart are, and the lanes between, in the form of places.json. Made by tools/highlands/people.py from the scene, so change it there. Metres east and north of the middle of the gate passage. '
           'The basis says R for reconstruction and C for something we decided. docs/history/highlands.md has the sources.', lanes=[dict(name=a, points=b) for a, b in lanes], houses=houses, places=places)
     write('rounds', about='The days of the people of Urquhart, in the form of rounds.json. Made by tools/highlands/people.py, so change it there. No list of anybody\'s hours has come down to us.', days=days, rounds=rounds)
+    write('stock', about='What people of Urquhart sell and buy, in the form of the houses in stock.json. Made by tools/highlands/people.py, so change it there. The prices are those of the kinds (things/). How much each of them has is a guess.', houses=STOCK)
+    stools = [scene.spot(*q) for q in HAZEL]
+    write('wood', about='Hazel that he may cut on the slope of Urquhart, in the form of wood.json. Made by tools/highlands/people.py, so change it there.',
+          stools=[dict(id=f'glen-{k+1}', at=at, faces=way, basis='C, hazel stood on the lower slopes (R), and the castle burnt a great deal of wood') for k, (at, way) in enumerate(stools)])
     print(len(people), 'people', len(places), 'places', len(houses), 'houses')
     return places, houses
 

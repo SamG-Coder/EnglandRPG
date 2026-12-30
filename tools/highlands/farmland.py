@@ -1,0 +1,231 @@
+"""What the tenants have made of the slope: a dyke of stones and turf round all of
+it with a gate on the road, small fields in ridges, and the burns between them."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).parent
+sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
+import boulders  # noqa: E402
+import garden  # noqa: E402
+import ground as city_ground  # noqa: E402
+import kit  # noqa: E402
+import rubblework as rubble  # noqa: E402
+import street  # noqa: E402
+import strone  # noqa: E402
+import weeds  # noqa: E402
+from quick import blots, noise  # noqa: E402
+from weather import smooth  # noqa: E402
+
+LONG, KINDS = 2.3, 6                    # metres of a piece of the dyke, and how many there are
+
+
+def dyke(rng, k):
+    """A piece of the dyke: rough stones without lime, laid as they came, with sods
+    on the top and grass on those. x runs along it."""
+    m = kit.Mesh()
+    d, f = boulders.ball(3)
+    half, high = .52, 1.02
+    rows = 5
+    for side in (-1., 1.):
+        z = -.12
+        for row in range(rows):
+            rise = (high+.12)/rows*rng.uniform(.9, 1.1)
+            x = -.5*LONG-rng.uniform(0., .2)
+            while x < .5*LONG-.05:
+                w = rng.uniform(.26, .62)*(1.15-.08*row)
+                r = np.array([.5*w, rng.uniform(.17, .26), .5*rise])*rng.uniform(1.02, 1.14)
+                v = np.sign(d)*abs(d)**.62*r*(1.+.42*(noise(d+7.*k+row+x, .7, 1501)-.5)+.16*(noise(d+3.*x, .25, 1502)-.5))[:, None]
+                a = rng.normal(0., .12, 2)
+                v[:, 2] += v[:, 0]*a[0]
+                v[:, 1] += v[:, 0]*a[1]
+                v += [x+.5*w, side*(half-.06*row-.10), z+.5*rise]
+                out = side*v[:, 1] > .10
+                own = f[out[f].any(1)]
+                use, own = np.unique(own, return_inverse=True)
+                p, n, uv, own = boulders.skin(v[use], own.reshape(-1, 3), rng, 1.)
+                tone = rubble.TONES[rng.choice(len(rubble.TONES), p=rubble.SHARE)]*np.exp(rng.normal(0., .14))*np.exp(.5*(noise(p, .09, 1503)-.5))[:, None]
+                tone = tone+(np.array([.30, .29, .25])-tone)*(.45*smooth((noise(p, .14, 1504)-.62)/.1))[:, None]
+                moss = smooth((n[:, 2]-.1+.9*(noise(p, .2, 1505)-.5))/.5)[:, None]
+                m.add(p, n, uv, tone+(np.array([.066, .078, .026])-tone)*(.7*moss), 'crag', own, .9)
+                x += w-.02
+            z += rise
+    # sods over it, with their grass
+    nx, ny = 24, 13
+    x, t = np.meshgrid(np.linspace(-.5*LONG-.04, .5*LONG+.04, nx), np.linspace(-1., 1., ny), indexing='ij')
+    q = np.stack([x.ravel(), .6*t.ravel(), 0.*x.ravel()+3.*k], 1)
+    z = high+.34*(1.-abs(t)**2.6)-.10+(.13*(noise(q, .5, 1506)-.5)+.05*(noise(q, .15, 1507)-.5)).reshape(x.shape)
+    p = np.stack([x, .47*t*(1.+.2*(noise(q, .4, 1508)-.5)).reshape(x.shape), z], -1)
+    n = kit.unit(np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1)))
+    i = np.add.outer(np.arange(nx-1)*ny, np.arange(ny-1)).ravel()
+    m.add(p, n, np.stack([x, .6*t], -1), np.array([.110, .104, .040])*np.exp(.6*(noise(q, .3, 1509)-.5))[:, None], 'ground',
+          np.concatenate([np.stack([i, i+ny, i+ny+1], 1), np.stack([i, i+ny+1, i+1], 1)]), .95, .85)
+    count = 420
+    at = np.stack([rng.uniform(-.5*LONG, .5*LONG, count), rng.normal(0., .20, count).clip(-.44, .44)], 1)
+    level = high+.34*(1.-abs(at[:, 1]/.47)**2.6)-.10
+    dry = rng.random(count)[:, None]
+    tone = np.array([.105, .125, .034])*(1.-dry)+np.array([.23, .185, .085])*dry
+    weeds.blades(m, np.column_stack([at, level]), rng.uniform(0., 6.28, count), rng.uniform(.10, .30, count), rng.uniform(.0025, .005, count), rng.uniform(.3, 1., count), tone*.8, tone*1.15)
+    return m
+
+
+def line(points, step):
+    """Points at even distances along a bent line, and which way it runs there."""
+    p = np.asarray(points, float)
+    from scipy.interpolate import CubicSpline
+    s = np.concatenate([[0.], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+    fine = CubicSpline(s, p)(np.linspace(0., s[-1], 40*len(p)))
+    s = np.concatenate([[0.], np.cumsum(np.linalg.norm(np.diff(fine, axis=0), axis=1))])
+    at = np.arange(.5*step, s[-1], step)
+    q = np.stack([np.interp(at, s, fine[:, k]) for k in (0, 1)], 1)
+    return q, kit.unit(np.gradient(q, axis=0))
+
+
+def march(place):
+    """The dyke from the loch in the south to the mouth of the glen, and its gate."""
+    rng = place.lone('march')
+    at, way = line(strone.MARCH, LONG-.12)
+    gate = np.asarray(strone.MARCH_GATE)
+    last = -1
+    for q, d in zip(at, way):
+        if np.hypot(*(q-gate)) < 2.1 or place.land.height(*q) < .15:
+            continue
+        k = int(rng.choice([v for v in range(KINDS) if v != last]))
+        last = k
+        dx, dy = place.land.slope(*q, .8)
+        yaw = float(np.arctan2(d[1], d[0]))+np.pi*int(rng.integers(2))
+        place.prototype(f'Dyke {k}', lambda k=k: dyke(place.own('dyke', k), k)).append(
+            [*q, float(place.land.height(*q))-.06, yaw, rng.uniform(.95, 1.08), float(np.clip(dx, -1.35, 1.35)), float(np.clip(dy, -1.35, 1.35))])
+        place.solid.append(city_ground.rectangle(q, d, (.5*LONG+.1, .42)))
+    # two hurdles tied between posts shut the road at night and when beasts are about
+    k = int(np.argmin(np.hypot(*(at-gate).T)))
+    d = way[k]
+    for s in (-1., 1.):
+        q = gate+d*s*.98
+        place.put(f'Hurdle {int(s > 0.)}', lambda s=s: street.hurdle(place.own('hurdle', int(s > 0.))), q, d, 1.05)
+        place.solid.append(city_ground.rectangle(q, d, (1.05, .12)))
+
+
+def fields(place):
+    """Stooks on the ridges that are cut already."""
+    if strone.WINTER:
+        return
+    rng = place.lone('stooks')
+    for n, (at, half, way, _) in enumerate(strone.FIELDS):
+        if n % 2:
+            continue
+        d = np.asarray(way, float)/np.hypot(*way)
+        side = np.array([-d[1], d[0]])
+        rows = np.arange(-half[1]+2.3, half[1]-1., 4.6)
+        for v in rows:
+            for u in np.arange(-half[0]+2., half[0]-1., 5.4):
+                if rng.random() < .18:
+                    continue
+                q = np.asarray(at)+d*(u+rng.normal(0., .5))+side*(v+rng.normal(0., .25))
+                k = int(rng.integers(3))
+                place.put(f'Stook {k}', lambda k=k: garden.stook(place.own('stook', k), 3), q, (1., rng.normal(0., .3)), rng.uniform(.82, .96))
+                place.solid.append(city_ground.rectangle(q, (1., 0.), (.6, .45)))
+
+
+def tilled(x, y, z, look):
+    """The ridges of the fields: soil that was turned to their middles for years."""
+    for at, half, way, seed in strone.FIELDS:
+        d = np.asarray(way, float)/np.hypot(*way)
+        u, v = (x-at[0])*d[0]+(y-at[1])*d[1], (y-at[1])*d[0]-(x-at[0])*d[1]
+        on = np.where((abs(u) < half[0]+3.) & (abs(v) < half[1]+3.))[0]
+        if not len(on):
+            continue
+        p = np.stack([x[on], y[on], 0.*on], 1)
+        inner = np.minimum(half[0]-abs(u[on]), half[1]-abs(v[on]))+1.6*(blots(p, 5., seed)-.5)
+        w = smooth(inner/1.1)
+        ridge = np.cos(2.*np.pi*(v[on]+.25*np.sin(u[on]/7.+seed))/4.6)
+        z[on] += w*(.17*ridge+.05*(noise(p, .5, seed+1)-.5)+.03*(noise(p, .17, seed+2)-.5))
+        look['plough'][on] = np.maximum(look['plough'][on], w)
+        look['wet'][on] = np.maximum(look['wet'][on], w*smooth((-ridge-.55)/.4)*.7)
+    return z
+
+
+class Burn:
+    """A small stream: its course, and how low it has cut itself."""
+
+    def __init__(self, points, half, deep, seed):
+        self.at, self.way = line(points, .5)
+        from scipy.spatial import cKDTree
+        self.tree = cKDTree(self.at)
+        self.half, self.deep, self.seed = half, deep, seed
+        self.level = None
+
+    def near(self, x, y, reach):
+        far, k = self.tree.query(np.stack([x, y], 1), distance_upper_bound=reach)
+        on = np.where(np.isfinite(far))[0]
+        k = k[on]
+        d = np.stack([x[on], y[on]], 1)-self.at[k]
+        return on, d[:, 1]*self.way[k, 0]-d[:, 0]*self.way[k, 1], k
+
+    def settle(self, height):
+        """The water always goes down, in small steps and pools."""
+        from scipy import ndimage
+        z = ndimage.gaussian_filter1d(height(*self.at.T), 3., mode='nearest')-self.deep
+        self.level = np.maximum(np.minimum.accumulate(z), .0)
+
+    def cut(self, x, y, z, look):
+        if self.level is None:
+            return z
+        on, off, k = self.near(x, y, 4.5)
+        if not len(on):
+            return z
+        p = np.stack([x[on], y[on], 0.*off], 1)
+        half = self.half*(1.+1.1*(blots(p, 2.6, self.seed)-.5))
+        out = abs(off)-half
+        bed = self.level[k]-.13+.10*(noise(p, .5, self.seed+1)-.5)+.05*(noise(p, .16, self.seed+2)-.5)
+        bank = bed+1.15*np.maximum(out, 0.)+.10*smooth(out/.2)
+        new = np.minimum(z[on], bank+.12*(noise(p, .8, self.seed+3)-.5)*smooth(out/.4))
+        z[on] = new
+        look['stream'][on] = np.maximum(look['stream'][on], smooth((.35-out)/.4))
+        look['wet'][on] = np.maximum(look['wet'][on], smooth((1.2-out)/1.))
+        return z
+
+
+def water(mesh, burns, takes):
+    """The water of the burns, for the mesh of the loch."""
+    for burn in burns:
+        n = len(burn.at)
+        u = np.linspace(-1., 1., 9)
+        side = np.stack([-burn.way[:, 1], burn.way[:, 0]], 1)
+        wide = 1.9*burn.half
+        x = burn.at[:, None, 0]+side[:, None, 0]*u*wide
+        y = burn.at[:, None, 1]+side[:, None, 1]*u*wide
+        z = np.broadcast_to(burn.level[:, None]-.015, x.shape)
+        fall = np.gradient(burn.level, .5)
+        q = np.stack([x.ravel(), y.ravel(), 0.*x.ravel()], 1)
+        wave = np.stack([.30*(noise(q, .42, burn.seed+5)-.5), .30*(noise(q, .42, burn.seed+6)-.5)], 1)
+        normal = np.column_stack([-(burn.way[:, None, 0]*fall[:, None]*np.ones(9)).ravel()*.8+wave[:, 0], -(burn.way[:, None, 1]*fall[:, None]*np.ones(9)).ravel()*.8+wave[:, 1], np.ones(x.size)])
+        i = np.add.outer(np.arange(n-1)*9, np.arange(8)).ravel()
+        f = np.concatenate([np.stack([i, i+9, i+10], 1), np.stack([i, i+10, i+1], 1)])
+        p = np.stack([x, y, z], -1).reshape(-1, 3)
+        turned = np.cross(p[f[:, 1]]-p[f[:, 0]], p[f[:, 2]]-p[f[:, 0]])[:, 2] < 0.
+        f[turned] = f[turned][:, ::-1]
+        keep = burn.level[f[:, 0]//9] > .02
+        mesh.add(p, kit.unit(normal), p[:, :2]*3., np.tile(takes, (len(p), 1)), 'ruffle', f[keep], .35, .8)
+
+
+def stones_of(place, burns):
+    """Stones in the beds of the burns and beside them."""
+    import stones
+    rng = place.lone('burn stones')
+    for burn in burns:
+        k = int(len(burn.at)*2.6)
+        i = rng.integers(0, len(burn.at), k)
+        off = rng.normal(0., burn.half*1.25, k)
+        side = np.stack([-burn.way[i, 1], burn.way[i, 0]], 1)
+        q = burn.at[i]+side*off[:, None]+rng.normal(0., .2, (k, 2))
+        r = .045*(.32/.045)**(rng.random(k)**2.3)
+        free = np.ones(k, bool)
+        for way in place.land.ways:
+            on, near, _ = way.near(*q.T, 3.)
+            free[on[(abs(near) < way.half+.2) & (r[on] > .09)]] = False
+        stones.lay(place, np.column_stack([q, r, rng.random((k, 2))])[free], .30)
+        for a, s in zip(q[free], r[free]):
+            if s > .22:
+                place.solid.append(city_ground.rectangle(a, (1., 0.), (.75*s, .65*s)))

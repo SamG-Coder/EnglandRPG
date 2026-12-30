@@ -28,6 +28,16 @@ SLOPE = {'oak': .27, 'birch-gold': .25, 'birch-low': .13, 'hazel': .17, 'rowan-r
 HIGH = {'pine': .43, 'birch-low': .23, 'birch-gold': .16, 'pine-young': .12, 'juniper': .05, 'rowan-red': .01}
 
 
+# what stands for each of them in winter
+BARE = {'birch-gold': 'birch-bare', 'birch-low': 'birch-low-bare', 'rowan-red': 'rowan-bare', 'hazel': 'hazel-bare', 'oak': 'oak-bare', 'alder': 'alder-bare', 'bracken': 'bracken-dry'}
+if strone.WINTER:
+    STEMS.update({b: STEMS[a] for a, b in BARE.items() if a in STEMS})
+
+
+def bare(kinds):
+    return np.array([BARE.get(k, k) for k in kinds], object) if strone.WINTER else kinds
+
+
 def spots(cell, box, salt, jitter=.42):
     """One place in each square of a box, away from its middle."""
     x0, x1, y0, y1 = box
@@ -98,7 +108,7 @@ def trees(land):
     for a, b in cKDTree(np.stack([x, y], 1)).query_pairs(2.4, output_type='ndarray'):
         if keep[min(a, b)]:
             keep[max(a, b)] = False
-    return tuple(v[keep] for v in (kinds, x, y, size, turn, lift))
+    return tuple(v[keep] for v in (bare(kinds), x, y, size, turn, lift))
 
 
 def clear(land, x, y):
@@ -107,6 +117,13 @@ def clear(land, x, y):
     for way in land.ways:
         on, off, _ = way.near(x, y, 12.)
         out[on] = np.minimum(out[on], abs(off)-way.half)
+    for burn in getattr(land, 'burns', ()):
+        on, off, _ = burn.near(x, y, 6.)
+        out[on] = np.minimum(out[on], abs(off)-burn.half-.6)
+    for at, half, way, _ in strone.FIELDS if land.homes else ():
+        a = np.asarray(way, float)/np.hypot(*way)
+        u, v = (x-at[0])*a[0]+(y-at[1])*a[1], (y-at[1])*a[0]-(x-at[0])*a[1]
+        out = np.minimum(out, np.maximum(abs(u)-half[0], abs(v)-half[1])-2.)
     for at, d, _, long, deep, _ in land.homes:
         u, v = (x-at[0])*d[0]+(y-at[1])*d[1], (y-at[1])*d[0]-(x-at[0])*d[1]
         out = np.minimum(out, np.maximum(abs(u)-.5*long, abs(v)-.5*deep)-5.)
@@ -142,10 +159,19 @@ def low(land):
     # brambles and ferns in the clefts of the rock and at the edge of the woods
     cleft = smooth((land.rock.at('steep', x, y)-.5)/.2)*(land.rock.at('share', x, y) > .6)*(np.hypot(x-5., y+15.) < 130.)
     fern = (look['z'] > 1.6) & ~on & ~on2 & (look['way'] > .5) & (look['bare'] < .3)
-    out.append(('fern', fern & (r < .34*cleft*smooth((blots(p, 5., 754)-.40)/.12)), .55, 1.2))
+    # On the floor of the woods stand ferns, bracken where light comes in, and young growth.
+    shade = fern & (edge > .35)
+    out.append(('fern', shade & (r < .105*smooth((blots(p, 7., 755)-.40)/.12)), .5, 1.15))
+    out.append(('bracken', shade & (r > .105) & (r < .105+.20*smooth((blots(p, 12., 756)-.48)/.08)), .6, 1.15))
+    out.append(('hazel', shade & (r > .988), .16, .34))
+    out.append(('fern', fern & (edge <= .35) & (r < .34*cleft*smooth((blots(p, 5., 754)-.40)/.12)), .55, 1.2))
     out.append(('bramble', fern & (r > 1.-.09*np.maximum(cleft, .5*edge*(edge < .8))*near), .6, 1.1))
     rows = [(np.full(q.sum(), name, object), x[q], y[q], a+(b-a)*dice(i, j, 749)[q], 2.*np.pi*dice(i, j, 750)[q], np.full(q.sum(), -.03)) for name, q, a, b in out]
-    return tuple(np.concatenate(q) for q in zip(*rows))
+    if strone.WINTER:
+        # ferns and brambles have died down
+        rows = [row for row in rows if len(row[0]) and row[0][0] not in ('fern', 'bramble')]
+    kinds, *rest = (np.concatenate(q) for q in zip(*rows))
+    return (bare(kinds), *rest)
 
 
 # grass of the village: names, how many of each, share and size
@@ -155,8 +181,15 @@ SWARD = {'bitten': [('Pasture | Close bite', 5, .34, (.8, 1.15)), ('Pasture | Ri
                   ('Banks | Spent grass', 3, .22, (.45, .85))],
          'edge': [('Bank turf | Tread fringe', 2, .30, (.8, 1.2)), ('Pasture | Stubble', 4, .34, (.8, 1.3)), ('Wayside | Short edge', 2, .24, (.8, 1.2)),
                   ('Wayside | Ribwort', 2, .12, (.8, 1.1))],
+         'field': [('Pasture | Stubble', 4, .8, (.8, 1.4)), ('Wayside | Short edge', 2, .2, (.7, 1.1))],
          'wet': [('Banks | Rush sprays', 3, .34, (.7, 1.1)), ('Banks | Sedge', 3, .36, (.8, 1.2)), ('Dale | Rush sprays', 2, .14, (.7, 1.1)),
                  ('Dale | Sedge', 3, .16, (.8, 1.2))]}
+
+
+if strone.WINTER:
+    # Nothing is green but what stands low.
+    SWARD['bitten'] = [('Banks | Spent grass', 3, .40, (.30, .55)), ('Pasture | Stubble', 4, .34, (.7, 1.1)), ('Pasture | Close bite', 5, .14, (.7, 1.)), ('Wayside | Bent', 3, .12, (.5, .8))]
+    SWARD['long'] = [('Banks | Spent grass', 3, .62, (.5, .95)), ('Wayside | Bent', 3, .38, (.7, 1.1))]
 
 
 def sward(land, near, walk):
@@ -173,7 +206,7 @@ def sward(land, near, walk):
         p = np.stack([x, y, 0.*x], 1)
         tuft = noise(p, 2.1, 772)*.6+noise(p, .65, 773)*.4
         # by the loch none grows where the waves reach
-        much = (1.-look['bare'])*(1.-.55*look['rock'])*(smooth((z-.95)/.4) if land.wet else 1.)*(1.-.75*land.wooded(x, y, z))
+        much = (1.-look['bare'])*(1.-.55*look['rock'])*(smooth((z-.95)/.4) if land.wet else 1.)*(1.-.45*land.wooded(x, y, z))
         much *= .45+.75*smooth((blots(p, 6.5, 774)*.6+blots(p, 1.7, 775)*.4-.30)/.36)
         on = dice(i, j, salt+2) < much*1.15-.08
         x, y, z, i, j, tuft = (v[on] for v in (x, y, z, i, j, tuft))
@@ -184,7 +217,8 @@ def sward(land, near, walk):
         rank = blots(q, 19., 776)*.5+blots(q, 5., 777)*.5
         damp = smooth((blots(q, 14., 746)*.6+blots(q, 4., 747)*.4-.55)/.06)
         r = dice(i, j, salt+3)
-        sort = np.where(damp > .5, 'wet', np.where((way < .7) | (bare > .3), 'edge', np.where((rank+.35*(tuft-.5) > .53) | (r < .08), 'long', 'bitten')))
+        field = look['plough'][on] > .4
+        sort = np.where(field, 'field', np.where(damp > .5, 'wet', np.where((way < .7) | (bare > .3), 'edge', np.where((rank+.35*(tuft-.5) > .53) | (r < .08), 'long', 'bitten'))))
         for key, table in SWARD.items():
             ids = np.where(flat & (sort == key))[0]
             share = np.cumsum([row[2] for row in table])
@@ -209,7 +243,7 @@ def land_near(x, y):
 def canopy(land, eye=(-20., 32., 28.), first=REAL):
     """The woods beyond, as far as one sees single crowns in them: a cover of domes
     on rays from the castle, and only what does not lie behind a hill."""
-    turn = np.arange(0., 2.*np.pi, .0021)
+    turn = np.arange(0., 2.*np.pi, .0025)
     out = [first-60.]
     while out[-1] < 7000.:
         out.append(out[-1]+max(2.6, .0030*out[-1]))
@@ -269,6 +303,9 @@ def canopy(land, eye=(-20., 32., 28.), first=REAL):
     kinds = np.array([[.030, .040, .020], [.105, .080, .026], [.066, .058, .022], [.092, .054, .024]])
     pine, gold, olive = .20+.34*up, .34, .32-.14*up
     pick = np.where(tint < pine, 0, np.where(tint < pine+gold, 1, np.where(tint < pine+gold+olive, 2, 3)))
+    if strone.WINTER:
+        # twigs, violet on birches and grey on oaks
+        kinds = np.array([[.028, .038, .020], [.078, .050, .046], [.070, .058, .046], [.062, .050, .040]])
     tone = kinds[pick]*np.exp(.7*(tall-.5)+.7*(noise(p3, 2.4, 769)-.5))[:, None]
     use, f = np.unique(f, return_inverse=True)
     mesh = kit.Mesh()

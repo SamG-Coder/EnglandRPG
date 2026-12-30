@@ -12,6 +12,7 @@ import boulders  # noqa: E402
 import castle  # noqa: E402
 import croft  # noqa: E402
 import doorsteps  # noqa: E402
+import farmland  # noqa: E402
 import furniture as made  # noqa: E402
 import garden  # noqa: E402
 import ground as city_ground  # noqa: E402
@@ -25,6 +26,7 @@ import strone  # noqa: E402
 import tackle  # noqa: E402
 import wares  # noqa: E402
 from kit import OAK, unit  # noqa: E402
+from quick import noise  # noqa: E402
 from rooms import Room, spear  # noqa: E402
 from weather import smooth  # noqa: E402
 
@@ -43,6 +45,9 @@ def settle(place):
     stable(place)
     stones.shore(place)
     paths(place)
+    farmland.march(place)
+    farmland.fields(place)
+    farmland.stones_of(place, place.land.burns)
 
 
 def house(place, k, at, d, level, long, deep, seed):
@@ -77,6 +82,10 @@ def house(place, k, at, d, level, long, deep, seed):
         q, way = there(u, v), way[0]*d+way[1]*side
         place.put(name, make, q, way)
         place.solid.append(city_ground.rectangle(q, way, half))
+    if k in (0, 2, 5, 6):
+        q = there(door-4.6 if long < 15. else door-5.4, front-2.6)
+        place.put('Midden small', lambda: midden(place.own('Midden small'), 1.0, .42), q, d)
+        place.solid.append(city_ground.rectangle(q, d, (1.1, .9)))
     if long > 15.:
         workshop(place, there(-.5*long-3.6, -.6), d)
     # a plot with kale behind a dead hedge, where the ground lies easy
@@ -184,10 +193,12 @@ def stable(place):
             kit.beams(m, [[x0, y, h]], [[x1, y, h]], .07, .07, OAK*.6, rng, cuts=4, hewn=.005)
         x = np.arange(x0+.1, x1, .17)
         kit.rods(m, np.stack([x, 0.*x+1.72, 0.*x+1.2], 1), np.stack([x, 0.*x+1.30, 0.*x+1.72], 1), .013, OAK*.7, 'timber', 6, .85)
-        k = int(420*(x1-x0))
+        for s in np.arange(x0+.55, x1-.3, .82):
+            r.small(tackle.truss, (s, 1.60), rng.normal(0., .1), 1.30)
+        k = int(900*(x1-x0))
         p = np.stack([rng.uniform(x0, x1, k), rng.uniform(1.42, 1.78, k), rng.uniform(1.25, 1.72, k)], 1)
         way = unit(np.stack([rng.normal(0., .7, k), rng.normal(-.2, .5, k), rng.normal(-.1, .6, k)], 1))
-        kit.rods(m, p, p+way*rng.uniform(.10, .26, (k, 1)), .0022, np.array([.27, .235, .115])*np.exp(rng.normal(0., .2, (k, 1))), 'straw', 3, .9)
+        kit.rods(m, p, p+way*rng.uniform(.12, .30, (k, 1)), .0030, np.array([.27, .235, .115])*np.exp(rng.normal(0., .2, (k, 1))), 'straw', 3, .9)
         for a, b, w in (((x0, 1.05, .52), (x1, 1.05, .52), .34), ((x0, 1.6, .52), (x1, 1.6, .52), .30)):
             made.board(m, a, b, w, .035, made.WOODS['grey'], rng, up=np.array([0., -1. if a[1] < 1.3 else 1., .25]))
         made.board(m, (x0, 1.33, .38), (x1, 1.33, .38), .55, .03, made.WOODS['grey'], rng)
@@ -243,20 +254,60 @@ def boats(place):
         place.solid.append(city_ground.rectangle(at, way, (.5*long, .5*wide)))
 
 
+def midden(rng, wide=1.5, high=.62):
+    """Dung and old straw, thrown up beside a stable or a house."""
+    m = kit.Mesh()
+    a, t = np.meshgrid(np.linspace(0., 2.*np.pi, 65), np.linspace(0., 1., 26), indexing='ij')
+    q = np.stack([np.cos(a).ravel()*t.ravel()*wide*1.2, np.sin(a).ravel()*t.ravel()*wide, np.full(a.size, float(rng.uniform(0., 40.)))], 1)
+    edge = 1.+.30*(noise(np.stack([np.cos(a).ravel(), np.sin(a).ravel(), q[:, 2]], 1), .7, 881)-.5)
+    x, y = q[:, 0]*edge, q[:, 1]*edge
+    lump = noise(q, .55, 882)-.5, noise(q, .17, 883)-.5, noise(q, .06, 884)-.5
+    z = high*(1.-t.ravel()**2)*(1.+.9*lump[0])+.12*lump[1]+.05*lump[2]-.10*smooth((t.ravel()-.8)/.2)
+    p = np.stack([x, y, z], 1)
+    grid = p.reshape(*a.shape, 3)
+    n = unit(np.cross(np.gradient(grid, axis=1), np.gradient(grid, axis=0)))
+    n = np.where(n[..., 2:] < 0., -n, n)
+    i = np.add.outer(np.arange(64)*26, np.arange(25)).ravel()
+    old = smooth((noise(q, .4, 885)-.40)/.25)[:, None]
+    tone = np.array([.052, .038, .026])*(1.-old)+np.array([.155, .118, .062])*old
+    m.add(p, n, p[:, :2], tone*np.exp(.7*lump[2])[:, None], 'ground', np.concatenate([np.stack([i, i+26, i+27], 1), np.stack([i, i+27, i+1], 1)])[:, ::-1], .9, 0.)
+    k = 2200
+    r, b = np.sqrt(rng.uniform(0., 1., k)), rng.uniform(0., 2.*np.pi, k)
+    foot = np.stack([1.2*wide*r*np.cos(b), wide*r*np.sin(b), high*(1.-r*r)*.98+rng.normal(0., .03, k)], 1)
+    way = unit(np.stack([rng.normal(0., 1., k), rng.normal(0., 1., k), rng.normal(.05, .22, k)], 1))
+    kit.rods(m, foot, foot+way*rng.uniform(.06, .22, (k, 1)), .0022, np.array([.25, .195, .10])*np.exp(rng.normal(-.2, .35, (k, 1))), 'straw', 3, .9)
+    return m
+
+
 def courts(place):
     """Casks, wood, a cart, hurdles and heaps in the lee of the walls."""
     rng = place.own('courts')
+    peat = lambda: croft.peats(place.own('peats'))
     rows = [('Logs', street.logs, (10.6, -21.6), (1., .05), (.5, .5)), ('Logs', street.logs, (11.7, -21.5), (1., .05), (.5, .5)), ('Cask', street.cask, (26.5, -10.6), (1., 0.), (.33, .33)),
             ('Cask', street.cask, (27.3, -10.7), (.5, 1.), (.33, .33)), ('Cask', street.cask, (31.2, -9.4), (.5, 1.), (.33, .33)), ('Basket', street.basket, (25.6, -10.7), (1., .3), (.25, .25)),
             ('Trough', street.trough, (-12.4, -14.8), (.6, .8), (.95, .34)), ('Cart', street.cart, (-7.4, -18.6), (.62, .78), (1.9, .85)), ('Logs', street.logs, (3.2, -52.6), (.67, .74), (.5, .5)),
-            ('Logs', street.logs, (4.0, -51.8), (.67, .74), (.5, .5)), ('Cask', street.cask, (6.6, -54.0), (.67, .74), (.33, .33))]
+            ('Logs', street.logs, (4.0, -51.8), (.67, .74), (.5, .5)), ('Cask', street.cask, (6.6, -54.0), (.67, .74), (.33, .33)),
+            ('Midden', midden, (-21.6, -66.4), (.9, .4), (1.7, 1.3)), ('Midden small', lambda r: midden(r, 1.0, .42), (-7.6, -54.2), (.4, .9), (1.1, .9)),
+            ('Hay', garden.stack, (-5.6, -69.2), (1., 0.), (1.25, 1.25)), ('Trough', street.trough, (-9.4, -64.6), (.95, -.2), (.95, .34)),
+            ('Peat stack', lambda r: peat(), (17.6, -9.5), (.99, .13), (1.25, .5)), ('Peat stack', lambda r: peat(), (-15.4, -51.6), (.15, .98), (1.25, .5)),
+            ('Logs', street.logs, (36.6, 19.4), (.05, 1.), (.5, .5)), ('Cask', street.cask, (37.0, -1.2), (.3, 1.), (.33, .33)), ('Basket', street.basket, (-5.4, -68.0), (1., .3), (.25, .25)),
+            ('Logs', street.logs, (30.6, 33.6), (.86, .5), (.5, .5)), ('Cask', street.cask, (-1.6, -36.6), (.3, .9), (.33, .33))]
     for name, make, at, way, half in rows:
         place.put(name, lambda: make(place.own(name)), np.asarray(at, float), way)
         place.solid.append(city_ground.rectangle(at, way, half))
-    for k in range(5):
-        at = np.array([-16.8+1.1*k, -40.+1.52*k])+rng.normal(0., .04, 2)
-        place.put(f'Hurdle {k % 2}', lambda k=k: street.hurdle(place.own('hurdle', k % 2)), at, (.58, .81))
-        place.solid.append(city_ground.rectangle(at, (.58, .81), (.92, .09)))
+    # a pen of hurdles where the beasts of the castle stand at night, open to the east
+    corners = np.array([(-20.6, -44.6), (-12.4, -42.2), (-13.6, -36.4), (-20.2, -36.6)])
+    for a, b in zip(corners[[1, 2, 3]], corners[[2, 3, 0]]):
+        n = max(1, int(round(np.linalg.norm(b-a)/1.85)))
+        for k in range(n):
+            q, d = a+(b-a)*(k+.5)/n+rng.normal(0., .03, 2), (b-a)/np.linalg.norm(b-a)
+            place.put(f'Hurdle {k % 2}', lambda k=k: street.hurdle(place.own('hurdle', k % 2)), q, d, np.linalg.norm(b-a)/n/1.85)
+            place.solid.append(city_ground.rectangle(q, d, (.92, .09)))
+    # stones laid ready for the masons, who have not come for years
+    for k in range(34):
+        q = np.array([-2.6, -9.4])+rng.normal(0., 1., 2)*[1.1, .7]
+        stones.lay(place, np.array([[*q, rng.uniform(.10, .24), *rng.random(2)]]), .12)
+    place.solid.append(city_ground.rectangle((-2.6, -9.4), (1., 0.), (1.3, .9)))
 
 
 def paths(place):

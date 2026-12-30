@@ -80,7 +80,7 @@ class Stretch(glen.Glen):
 
     def form(self, x, y):
         x, y = (np.asarray(v, float).ravel() for v in np.broadcast_arrays(x, y))
-        look = {k: np.zeros(len(x)) for k in ('bare', 'rock', 'wet', 'court', 'plough', 'peat', 'snow')}
+        look = {k: np.zeros(len(x)) for k in ('bare', 'rock', 'wet', 'court', 'plough', 'stream', 'peat', 'snow')}
         look['way'] = np.full(len(x), 99.)
         z = self.shaped(x, y, self.base(x, y), look)
         for way in self.ways:

@@ -1,0 +1,101 @@
+{
+ "about": "Hazel that he may cut on the slope of Urquhart, in the form of wood.json. Made by tools/highlands/people.py, so change it there.",
+ "stools": [
+  {
+   "id": "glen-1",
+   "at": [
+    -183.25,
+    116.0
+   ],
+   "faces": [
+    -0.99,
+    0.16
+   ],
+   "basis": "C, hazel stood on the lower slopes (R), and the castle burnt a great deal of wood"
+  },
+  {
+   "id": "glen-2",
+   "at": [
+    -200.25,
+    129.0
+   ],
+   "faces": [
+    -1.0,
+    -0.01
+   ],
+   "basis": "C, hazel stood on the lower slopes (R), and the castle burnt a great deal of wood"
+  },
+  {
+   "id": "glen-3",
+   "at": [
+    -172.0,
+    74.0
+   ],
+   "faces": [
+    -0.98,
+    -0.2
+   ],
+   "basis": "C, hazel stood on the lower slopes (R), and the castle burnt a great deal of wood"
+  },
+  {
+   "id": "glen-4",
+   "at": [
+    -226.0,
+    78.0
+   ],
+   "faces": [
+    -0.99,
+    0.1
+   ],
+   "basis": "C, hazel stood on the lower slopes (R), and the castle burnt a great deal of wood"
+  },
+  {
+   "id": "glen-5",
+   "at": [
+    -150.0,
+    -52.0
+   ],
+   "faces": [
+    -0.99,
+    -0.12
+   ],
+   "basis": "C, hazel stood on the lower slopes (R), and the castle burnt a great deal of wood"
+  },
+  {
+   "id": "glen-6",
+   "at": [
+    -60.0,
+    178.0
+   ],
+   "faces": [
+    -0.98,
+    0.2
+   ],
+   "basis": "C, hazel stood on the lower slopes (R), and the castle burnt a great deal of wood"
+  },
+  {
+   "id": "glen-7",
+   "at": [
+    -128.0,
+    236.0
+   ],
+   "faces": [
+    -0.99,
+    0.13
+   ],
+   "basis": "C, hazel stood on the lower slopes (R), and the castle burnt a great deal of wood"
+  },
+  {
+   "id": "glen-8",
+   "at": [
+    -196.0,
+    229.75
+   ],
+   "faces": [
+    -0.99,
+    0.17
+   ],
+   "basis": "C, hazel stood on the lower slopes (R), and the castle burnt a great deal of wood"
+  }
+ ]
+}

@@ -17,12 +17,16 @@ from path import dice  # noqa: E402
 from quick import blots, noise  # noqa: E402
 from weather import smooth  # noqa: E402
 
-CELL, CHUNK = .14, 14.                   # metres to a side of the cubes it is cut from, and of a piece
+# Metres to a side of the cubes it is cut from, where one can come close and
+# elsewhere, and metres to a side of a piece.
+FINE, CELL, CHUNK = .07, .175, 7.
+# where one can: middle and reach
+CLOSE = ((24., -37.), 24.), ((-12., 88.), 26.), ((-48., 14.), 15.), ((8., -28.), 12.)
 # The way the rock splits: along its beds, which dip to the loch, and along two
 # sets of joints that stand upright.
 BED, ONE = np.array([.34, -.20, .92]), np.array([.80, .60, -.10])
 # how large the blocks are, how far they stand out and how soft their edges have become
-BLOCKS = ((np.array([2.4, 1.6, 2.9]), .74, .055, 911), (np.array([.95, .62, .50]), .30, .075, 912), (np.array([.36, .26, .18]), .10, .10, 913))
+BLOCKS = ((np.array([2.4, 1.6, 2.9]), .74, .075, 911), (np.array([.95, .62, .50]), .28, .10, 912), (np.array([.36, .26, .18]), .11, .13, 913))
 OUT, IN = 1.15, -.95                     # so far from the smooth land it can stand out and go in
 
 
@@ -80,20 +84,23 @@ def carved(rock, p):
     # Weather has eaten into the faces: hollows, small ledges along the beds, and grain.
     q = p@frame().T
     ledge = .6*noise(q*[.16, .16, 1.], .21, 953)+.4*noise(q*[.22, .22, 1.], .085, 954)
-    out += .20*(noise(p, .70, 951)-.5)+.11*(noise(p, .27, 952)-.5)+.13*(ledge-.5)
+    out += .20*(noise(p, .70, 951)-.5)+.12*(noise(p, .27, 952)-.5)+.055*(noise(p, .115, 955)-.5)+.15*(ledge-.5)
     return (p[:, 2]-z)*flat-(-.70+(.70+.16+out)*smooth(show*1.25)), crack
 
 
-def piece(rock, lower, columns, zlo, zhi):
+def piece(rock, lower, columns, zlo, zhi, cell):
     """The rock over a square of the map, cut out of cubes."""
     from skimage.measure import marching_cubes
-    n = int(round(CHUNK/CELL))+1
-    m = int(np.ceil((zhi-zlo)/CELL))+1
-    x, y = np.meshgrid(lower[0]+np.arange(n)*CELL, lower[1]+np.arange(n)*CELL, indexing='ij')
+    # A fine piece goes on a little under its neighbours, which may be coarser.
+    more = 2 if cell < CELL else 0
+    n = int(round(CHUNK/cell))+1+2*more
+    m = int(np.ceil((zhi-zlo)/cell))+1
+    lower = np.asarray(lower)-more*cell
+    x, y = np.meshgrid(lower[0]+np.arange(n)*cell, lower[1]+np.arange(n)*cell, indexing='ij')
     z = rock.at('z', x.ravel(), y.ravel())
     steep = rock.at('steep', x.ravel(), y.ravel())
     flat = 1./np.sqrt(1.+steep*steep)
-    high = zlo+np.arange(m)*CELL
+    high = zlo+np.arange(m)*cell
     far = (high[None]-z[:, None])*flat[:, None]                      # from the smooth land
     field = far+.75
     on = columns(x.ravel(), y.ravel())[:, None] & (far < OUT) & (far > IN)
@@ -104,7 +111,7 @@ def piece(rock, lower, columns, zlo, zhi):
     field = field.reshape(n, n, m)
     if not (field.min() < 0. < field.max()):
         return None
-    v, f, _, _ = marching_cubes(field, 0., spacing=(CELL, )*3, gradient_direction='ascent')
+    v, f, _, _ = marching_cubes(field, 0., spacing=(cell, )*3, gradient_direction='ascent')
     return v+[lower[0], lower[1], zlo], f
 
 
@@ -130,7 +137,8 @@ def sheet(land):
             own = (x >= a-.6) & (x < a+step+.6) & (y >= b-.6) & (y < b+step+.6) & on.ravel()
             if own.any():
                 foot = -5.+np.floor((z[own].min()-2.2+5.)/CELL)*CELL
-                jobs.append(((a, b), foot, float(z[own].max())+3.2))
+                close = any(np.hypot(a+.5*step-q[0], b+.5*step-q[1]) < reach for q, reach in CLOSE)
+                jobs.append(((a, b), foot, float(z[own].max())+3.2, FINE if close else CELL))
     with ThreadPoolExecutor(4) as pool:
         made = [q for q in pool.map(lambda job: piece(rock, job[0], columns, *job[1:]), jobs) if q is not None]
     count = np.cumsum([0]+[len(v) for v, _ in made])

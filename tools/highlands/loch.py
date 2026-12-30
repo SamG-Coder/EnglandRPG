@@ -6,6 +6,7 @@ import numpy as np
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
+import farmland  # noqa: E402
 import kit  # noqa: E402
 import heights  # noqa: E402
 import surfaces  # noqa: E402, F401
@@ -20,7 +21,7 @@ def sheet(land, middle=(0., 0.)):
     """One sheet on rings round the castle, that bends down with the earth. It
     says how deep it is and how much light it takes, for near the shore one
     looks into it."""
-    turn = np.linspace(0., 2.*np.pi, 1441)
+    turn = np.linspace(0., 2.*np.pi, 1201)
     out = np.concatenate([np.arange(4., 180., 1.6), np.arange(180., 700., 5.), np.geomspace(700., 33000., 150)])
     a, r = np.meshgrid(turn, out, indexing='ij')
     x, y = (middle[0]+r*np.sin(a)).ravel(), (middle[1]+r*np.cos(a)).ravel()
@@ -49,6 +50,7 @@ def sheet(land, middle=(0., 0.)):
     mesh = kit.Mesh()
     mesh.add(p[use], sway[use], p[use, :2], np.tile(TAKES, (len(use), 1)), 'ruffle', f.reshape(-1, 3),
              .40*np.clip(.55+1.15*(gust[use]-.5), .22, 1.15), np.clip((.30-deep[use])/.40, 0., 1.))
+    farmland.water(mesh, getattr(land, 'burns', ()), TAKES)
     return mesh
 
 

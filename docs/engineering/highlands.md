@@ -13,7 +13,7 @@ python tools/highlands/people.py out/highlands/urquhart/urquhart.json
 python tools/highlands/ride.py out/highlands/legs out/holding/village
 ~~~
 
-They need numpy, scipy, scikit-image and a prepared village, which lends its maps, its grass and its sky. The castle takes about three minutes the first time. What does not change is kept in the folder `kept` beside the scene, by a mark that is made from the files that say what it is, so that a second build takes one minute. `STEPS` as a third argument names the steps to make, for a quick look at one of them.
+They need numpy, scipy, scikit-image and a prepared village, which lends its maps, its grass and its sky. The castle takes about three minutes the first time. What does not change is kept in the folder `kept` beside the scene, by a mark that is made from the files that say what it is, so that a second build takes one minute. `STEPS` as a third argument names the steps to make, for a quick look at one of them. `--winter` at the end makes the look of December to March: bare trees, brown bracken, snow on the hills.
 
 | File | What it makes |
 | --- | --- |
@@ -28,6 +28,7 @@ They need numpy, scipy, scikit-image and a prepared village, which lends its map
 | `croft.py` | the turf houses with their crucks, from outside and from inside |
 | `indoors.py` | what stands in all rooms, from the library of York |
 | `steading.py` | houses, sheds, boats and the things in the courts |
+| `farmland.py` | the dyke round the land with its gate, the fields in ridges with their stooks, the burns |
 | `stones.py` | loose stones, shingle, what fell from the cliffs, and cobbles |
 | `wildwood.py`, `trees.json` | trees, bushes, bracken, heather and grass; the woods beyond as one cover of crowns |
 | `surfaces.py` | the maps that only these places have: ruffled water, gravel, the face of a stone |
@@ -46,9 +47,13 @@ The game knows one height for every spot of a place, on a net of 25 cm. A walk o
 
 `castle.py` notes all of this while it builds: `solid` has what one cannot walk through, `floors` the polygons that lie over the earth with their heights at both ends, `rooms` the insides. `strone.ROOMS` takes the earth away under the floors, and `strone.APRONS` brings it up to them before the doors.
 
+## Where one cannot go on
+
+Nobody meets an edge that he cannot see. In the south, the west and the north a dyke of stones and turf goes round the land from shore to shore, with a gate of hurdles on the road, and in the east there is the loch. He can swim in it as far as the map goes, 40 m and more from the shore. For everybody else what is deeper than half a metre is shut by the boxes in `deep`.
+
 ## Rock
 
-A map of heights cannot carry a cliff: seen from above a cell of ten centimetres is half a metre long on the rock. `crags.py` therefore asks at every corner of a net of cubes how far the surface is, and takes the surface out of them with marching cubes, in pieces of 14 m side by side. The numbers of a block come from its place, so the pieces fit. Where the rock is not bare its surface lies below the earth.
+A map of heights cannot carry a cliff: seen from above a cell of ten centimetres is half a metre long on the rock. `crags.py` therefore asks at every corner of a net of cubes how far the surface is, and takes the surface out of them with marching cubes, in pieces of 7 m side by side: with cubes of 7 cm where he can come close, and of 17 cm elsewhere. The numbers of a block come from its place, so the pieces fit. Where the rock is not bare its surface lies below the earth.
 
 ## Water
 
