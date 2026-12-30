@@ -25,6 +25,7 @@ import country  # noqa: E402
 import dam  # noqa: E402
 import earth  # noqa: E402
 import fence  # noqa: E402
+import footing  # noqa: E402
 import front  # noqa: E402
 import garden  # noqa: E402
 import gate  # noqa: E402
@@ -279,6 +280,14 @@ class York(build.City):
                 count += 1
                 print('gate', row[0], p)
         print('streets that end at a gate', count)
+
+    def footings(self):
+        """What stands on a slope reaches the ground."""
+        mesh = kit.Mesh()
+        with stone.Coarser(2.5):
+            built, gone = footing.lay(self, mesh)
+        self.part('Footings', mesh, years=1.2)
+        print('built on down', len(built), sorted(built, key=lambda q: -q[3])[:8], 'left out over a bank', len(gone))
 
     def bounds(self):
         """Fences where the open ground ends at nothing."""
@@ -1066,7 +1075,7 @@ def paling(rng, long):
 
 
 STEPS = ('rows', 'lady_row', 'churches', 'walls', 'precincts', 'market', 'well', 'kidcote', 'parishes', 'streets', 'close', 'gardens',
-         'field_gates', 'great_houses', 'circuit', 'bridges', 'rooms', 'rivers', 'quays', 'markets', 'furniture', 'masons', 'backs', 'paving', 'sward', 'country', 'fields', 'growth', 'bounds')
+         'field_gates', 'great_houses', 'circuit', 'bridges', 'rooms', 'rivers', 'quays', 'markets', 'furniture', 'masons', 'backs', 'paving', 'sward', 'country', 'fields', 'growth', 'footings', 'bounds')
 
 
 def main():

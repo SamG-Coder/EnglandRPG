@@ -18,7 +18,14 @@ LOW, HIGH = .30, 1.60            # what lies lower one steps over, what hangs hi
 REACH = .80                      # so far from where he is stopped the reason may stand
 WALL, FAR = 3.0, 3.6             # and so far if it is higher than that, for one sees a wall sooner
 STEEP = .60                      # the ground itself is a reason where it rises or falls so much on a metre
+# Nobody is stopped by what grows on the ground, or by a beast.
+SOFT = ('Weeds', 'Wayside', 'Pasture', 'Sward', 'Grazing', 'Cartway', 'Dale', 'Fields', 'Furrow', 'Heather', 'Kale', 'Leeks', 'Bed ', 'Water cress', 'Cow', 'Ewe')
 BUSHES = {'sloe': 1.0, 'thorn': 1.2, 'thorn-open': 1.1, 'hazel': 1.1, 'thicket': 1.2, 'elder': 1.0, 'elder-old': 1.0, 'sallow': 1.0}
+
+
+def stops(name):
+    """Whether the name of a piece is that of something that stands in the way."""
+    return not name.removeprefix('Wharram | ').startswith(SOFT)
 
 
 class Place:
@@ -98,7 +105,7 @@ class Place:
                     continue
                 p = np.asarray(v[own.min():own.max()+1, :3], float)
                 if name in patches:
-                    if np.ptp(p[:, 2]) < LOW:
+                    if np.ptp(p[:, 2]) < LOW or not stops(name):
                         continue
                     self.copies(out, p, own-own.min(), np.array(patches[name], float).reshape(-1, 7))
                 else:

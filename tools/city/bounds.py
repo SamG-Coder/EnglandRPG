@@ -46,7 +46,7 @@ class Built(edges.Place):
         for name, mesh in self.city.stock.items():
             v, f = mesh.arrays()
             rows = np.array(self.city.patches[name], float).reshape(-1, 7)
-            if len(v) and len(rows) and np.ptp(v[:, 2]) > edges.LOW:
+            if edges.stops(name) and len(v) and len(rows) and np.ptp(v[:, 2]) > edges.LOW:
                 self.copies(out, v[:, :3].astype(float), f, rows)
         return out, out & self.tall
 
@@ -101,8 +101,8 @@ def close(city, boxes, wet, paling, hedge):
     count = 0
     for at, d, long in pieces(place, bare, on):
         _, side = city.ground.wall_side(*at[:, None])
-        # Nothing is set into the way of the lane to the village, or into a wall.
-        if getattr(city, 'lane', None) is not None and city.lane.holds(*(at+city.lane.shift[:2])[:, None], 30., -40.)[0]:
+        # The lane to the village has hedges of its own.
+        if getattr(city, 'lane', None) is not None and city.lane.holds(*(at+city.lane.shift[:2])[:, None], 30., 1.)[0]:
             continue
         (hedge if side[0] > 24. else paling)(at, d, long)
         count += 1

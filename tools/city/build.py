@@ -1279,6 +1279,12 @@ class City:
               sum(m[1][1].shape[0] for m in self.parts)+sum((self.stock[k].triangles() if k in self.stock else len(self.lent[k][1]))*n
                                                               for k, n in placed.items()))
 
+    def leave_out(self, name, which):
+        """Take some of the copies of a piece away again."""
+        for all_ in (self.patches, self.looks):
+            if name in all_:
+                all_[name][:] = [r for r, q in zip(all_[name], which) if not q]
+
     def level(self):
         """No thing lies on so steep a place that it would be drawn apart. A basket or
         two that has come to stand on a bank is taken away. The program takes no copy
@@ -1294,9 +1300,7 @@ class City:
             if name in self.solids or leans.sum() > 6 or leans.all() or any(q['leaf'] == name for q in self.hung):
                 raise ValueError(f'too steep a place for {name} at {[r[:2] for r, q in zip(rows, leans) if q][:4]}')
             gone += [(name, np.round(r[:2], 1).tolist()) for r, q in zip(rows, leans) if q]
-            rows[:] = [r for r, q in zip(rows, leans) if not q]
-            if name in self.looks:
-                self.looks[name] = [r for r, q in zip(self.looks[name], leans) if not q]
+            self.leave_out(name, leans)
         if gone:
             print('taken away from a steep place', gone)
 
