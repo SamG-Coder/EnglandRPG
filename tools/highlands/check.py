@@ -13,6 +13,7 @@ from scipy import ndimage
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
+import nets  # noqa: E402
 import strone  # noqa: E402
 
 RADIUS = .22
@@ -34,6 +35,38 @@ def solid(site, z):
         i1, j1 = np.floor((np.array([c, d])+RADIUS-lo)/pitch).astype(int)
         out[max(j0, 0):j1+1, max(i0, 0):i1+1] = True
     return out
+
+
+def gaps(path):
+    """Where the skin of the rock ends over the earth, so that one looks into it."""
+    head = json.loads(Path(path).read_text())
+    many, file = head['vertices'], Path(path).with_suffix('.bin')
+    corners = np.memmap(file, '<f4', 'r', shape=(many, 16))
+    faces = np.memmap(file, '<u4', 'r', offset=64*many, shape=(head['triangles'], 3))
+    first, own = 0, {}
+    for part in head['parts']:
+        if part['name'] == 'Rock' or part['name'].startswith('Ground'):
+            f = np.asarray(faces[first:first+part['triangles']]).astype('i8')
+            own[part['name']] = np.asarray(corners[f.min():f.max()+1, :3]).astype(float), f-f.min()
+        first += part['triangles']
+    if 'Rock' not in own:
+        return np.zeros((0, 3))
+    v, f = own.pop('Rock')
+    _, one, same = np.unique(np.round(v*2e4).astype('i8'), axis=0, return_index=True, return_inverse=True)
+    v, f = v[one], same.ravel()[f]
+    rim = v[nets.rims(f)[0]].mean(1)
+    # the highest earth within a hand or two of each place
+    step, lo = .15, v[:, :2].min(0)-1.
+    shape = np.ceil((v[:, :2].max(0)+1.-lo)/step).astype(int)
+    high = np.full(shape, -99.)
+    for q, g in own.values():
+        for p in (q, q[g].mean(1)):
+            i = np.floor((p[:, :2]-lo)/step).astype(int)
+            on = ((i >= 0) & (i < shape)).all(1)
+            np.maximum.at(high, tuple(i[on].T), p[on, 2])
+    high = ndimage.maximum_filter(high, 3)
+    i = np.floor((rim[:, :2]-lo)/step).astype(int)
+    return rim[rim[:, 2] > high[tuple(i.T)]+.03]
 
 
 def main(path):
@@ -90,6 +123,10 @@ def main(path):
             at = near(*spot, 2)
             if at is None or not walk[at]:
                 wrong.append(f'place {name} at {spot}: nobody can stand there')
+    open_ = gaps(path)
+    if len(open_):
+        groups, count = ndimage.label(np.histogramdd(open_, bins=np.maximum(np.ptp(open_, axis=0)/.5, 1).astype(int))[0])
+        wrong.append(f'the rock is open over the earth at {count} places, one of them {open_[len(open_)//2].round(2).tolist()}')
     print(f'{walk.sum()*pitch**2:.0f} m2 can be walked on, {(free & ~walk).sum()*pitch**2:.0f} m2 more are free and shut off')
     for row in wrong:
         print('NOT', row)

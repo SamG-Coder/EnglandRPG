@@ -119,3 +119,11 @@ No list of the goods in the castle is known from these years. The first is of 15
 **E** Hazel, birch, alder, oak and pine are in the pollen of the region. **R** Hazel is cut for rods, and the kitchen of the castle pays for them.
 
 **What is not shown:** cattle, sheep and goats, for the game has only horses yet; the mill of the glen; the kiln in the ditch.
+
+## When somebody breaks the peace
+
+No record of a court or a prison at Urquhart in these years is known to us.
+
+- **R** A lord could hang a thief only if his charter gave him [pit and gallows](https://scotsbarons.org/jurisdiction.htm), and murder, robbery, rape and fire-raising were kept for the king's own courts.
+- **R** Prison was where one waited for the court, and [not a punishment](https://tudortimes.co.uk/politics-economy/james-v-the-gudeman-of-ballengeich/criminal-cases). Whoever had killed paid the kin of the dead. That page speaks of the 1530s, and payment to the kin is much older.
+- **C** In the game the porter and the garrison take hold of him and lock him into the gatehouse, for a night, or for forty days if he has killed, and then all the money he has goes to the kin. There is no pillory here and no block, because we know of none.
