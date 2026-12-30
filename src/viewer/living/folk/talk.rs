@@ -2,7 +2,7 @@
 //! they are about, and now and then where somebody else is to be found. The
 //! lines stand in `assets/life/words.json`.
 use super::*;
-use crate::parish::{PEOPLE, traders, words};
+use crate::parish::{PEOPLE, story::Talk, traders, words};
 
 /// He speaks with somebody who is so near, in metres, and whom he has before
 /// him: the cosine of how far to the side that one can be.
@@ -21,6 +21,9 @@ const ASKS: f64 = 300.;
 const LOOSE: f32 = 0.3;
 /// Metres above his feet at which one looks when one speaks to him.
 const FACE: f32 = 1.5;
+
+/// So many questions he can ask somebody at the most.
+const ASKED: usize = 3;
 
 /// Something that he could speak of, and the words for the holes in the line.
 type Subject = (&'static str, Vec<(&'static str, &'static str)>);
@@ -82,6 +85,11 @@ impl Village {
             now.tell(&self.all[i].who, &line);
             return;
         }
+        if let Some(talk) = now.parish.talk_with(&self.all[i].who) {
+            let talk = Arc::new(talk.clone());
+            *now.opens = Some(speech::Opens { talk, small: false });
+            return;
+        }
         let subjects = self.subjects(i, now);
         let man = &mut self.all[i];
         if man.said[0] != man.place {
@@ -89,13 +97,32 @@ impl Village {
         }
         let n = man.said[1];
         man.said[1] += 1;
-        let line = (0..subjects.len()).find_map(|k| {
+        let (time, who) = (now.parish.now, man.who.clone());
+        let mut said = vec![];
+        for k in 0..subjects.len() {
             let (case, holes) = &subjects[(n + k) % subjects.len()];
-            (self.words).say(case, &man.who, now.parish.now, holes)
-        });
-        if let Some(line) = line {
-            now.tell(&man.who, &line);
+            if said.len() > ASKED {
+                break;
+            }
+            let asks = words::asks(case, holes);
+            let old = |(ask, _): &(Option<String>, String)| *ask == asks;
+            if said.iter().skip(1).any(old) {
+                continue;
+            }
+            if let Some(line) = self.words.say(case, &who, time, holes) {
+                said.push((asks, line));
+            }
         }
+        let mut said = said.into_iter();
+        let Some((_, first)) = said.next() else {
+            return;
+        };
+        let asks = said.filter_map(|(ask, line)| Some([ask?, line])).collect();
+        let talk = Talk::small(&who, first, asks, words::ends());
+        *now.opens = Some(speech::Opens {
+            talk: Arc::new(talk),
+            small: true,
+        });
     }
 
     /// The player stands in his only way. He says so and waits for a moment.

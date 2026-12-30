@@ -27,6 +27,7 @@ mod road;
 mod rounds;
 mod sentence;
 mod skill;
+pub mod story;
 mod things;
 mod time;
 mod trade;
@@ -95,7 +96,7 @@ const UNSEEN: f64 = 180.;
 
 /// What something in the data rests on: evidence, reconstruction or the
 /// author's choice. Whoever writes it there has to say so.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(try_from = "String")]
 struct Basis;
 
@@ -234,6 +235,9 @@ pub struct Parish {
     /// Where he is, and what lies about in the places where he is not.
     #[serde(default)]
     pub place: Place,
+    /// What he has decided in the story, and with whom he has spoken of it.
+    #[serde(default)]
+    pub story: story::Story,
     #[serde(default)]
     pub elsewhere: BTreeMap<Place, Vec<Lying>>,
     /// What he has done in the places where he is not.
@@ -300,6 +304,7 @@ impl Parish {
             doom: None,
             cell: None,
             place: Place::default(),
+            story: story::Story::default(),
             elsewhere: BTreeMap::new(),
             cases: BTreeMap::new(),
             morning: None,

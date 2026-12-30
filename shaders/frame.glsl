@@ -97,7 +97,7 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 soaked;    // the player is wet so many metres up from his soles, and so much
     vec4 clay;      // the soil is clay up to a line: a direction, where it begins to end and has ended
     vec4 stands;    // where the zero of this place lies, seen from the village, and how clear the air is
-    vec4 lens;      // how much it scatters when it looks into the sun, reserved
+    vec4 lens;      // how much it scatters when it looks into the sun, radius of its opening, metres to what is sharp, whether the rays go through the opening
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };

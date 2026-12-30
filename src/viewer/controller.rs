@@ -180,6 +180,25 @@ impl Live {
         Ok(false)
     }
 
+    /// While they speak the pad goes on, goes through the answers or breaks off.
+    fn speech_button(&mut self, change: Change, o: &Options) {
+        const PUSHED: f32 = 0.5;
+        let goes = |up: f32| {
+            let [was, now] = [change.was, change.now].map(|it| up * it.left.y > PUSHED);
+            now && !was
+        };
+        for (hit, key) in [
+            (change.pressed(UP) || goes(1.), K::ArrowUp),
+            (change.pressed(DOWN) || goes(-1.), K::ArrowDown),
+            (change.pressed(A | X), K::KeyX),
+            (change.pressed(B), K::KeyN),
+        ] {
+            if hit {
+                self.press(key, o);
+            }
+        }
+    }
+
     fn play_button(&mut self, mut change: Change, o: &Options) -> Result<()> {
         if change.pressed(u16::MAX) && !self.input.captured {
             self.mouse_look(true);
@@ -189,6 +208,10 @@ impl Live {
         }
         if change.pressed(START) {
             self.show_menu();
+            return Ok(());
+        }
+        if self.living.as_ref().is_some_and(|it| it.speaks()) {
+            self.speech_button(change, o);
             return Ok(());
         }
         if change.pressed(LEFT) && self.bout.is_some() {

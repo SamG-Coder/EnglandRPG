@@ -141,7 +141,17 @@ pub(super) fn width(font: &Font, line: &[Part], size: f32) -> f32 {
 
 impl Strip {
     pub(super) fn line(&mut self, font: &Font, line: &[Part], size: f32, y: f32, gold: bool) {
-        let mut x = (self.w as f32 - width(font, line, size)) * 0.5;
+        let x = (self.w as f32 - width(font, line, size)) * 0.5;
+        self.set(font, line, size, Vec2::new(x, y), gold);
+    }
+
+    /// The same from this place on.
+    pub(super) fn parts(&mut self, font: &Font, line: &[Part], size: f32, at: Vec2) {
+        self.set(font, line, size, at, false);
+    }
+
+    fn set(&mut self, font: &Font, line: &[Part], size: f32, at: Vec2, gold: bool) {
+        let [mut x, y] = at.to_array();
         for &part in line {
             let w = part.width(font, size);
             let centre = Vec2::new(x + 0.5 * w, y - 0.34 * size);

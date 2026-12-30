@@ -355,6 +355,11 @@ fn key(letter: char) -> Result<K> {
         '↓' => K::ArrowDown,
         '←' => K::ArrowLeft,
         '→' => K::ArrowRight,
+        '1' => K::Digit1,
+        '2' => K::Digit2,
+        '3' => K::Digit3,
+        '4' => K::Digit4,
+        '5' => K::Digit5,
         _ => bail!("no key {letter:?} in a review"),
     })
 }
@@ -653,7 +658,8 @@ impl Live {
                 let said = Some(self.cue.0).filter(|_| self.cue.1 > 0.);
                 let down = self.bout.as_ref().is_some_and(|bout| bout.duel.down());
                 let hint = if down { living.fallen() } else { living.hint() };
-                said.unwrap_or(hint).contains(words.as_str())
+                let spoken = living.spoken().map(|(page, _)| page);
+                spoken.or(said).unwrap_or(hint).contains(words.as_str())
             }
             Step::Fetched => self.locks.next().is_some_and(|(_, there)| there),
             Step::Lens(lens) => {

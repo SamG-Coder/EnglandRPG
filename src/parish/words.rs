@@ -17,6 +17,8 @@ struct Book {
     places: BTreeMap<String, [String; 2]>,
     /// How they name a feast, where the calendar has only the saint.
     feasts: BTreeMap<String, String>,
+    /// What the player asks, by the case that answers it, and how he ends.
+    asks: BTreeMap<String, String>,
     /// The lines of each case, by who says them.
     lines: BTreeMap<String, BTreeMap<String, Vec<String>>>,
 }
@@ -55,6 +57,17 @@ fn named(id: &str) -> Option<(&'static String, &'static [String; 2])> {
 /// What people call a day on which nobody works.
 pub fn feast(name: &'static str) -> &'static str {
     BOOK.feasts.get(name).map_or(name, String::as_str)
+}
+
+/// What the player says to hear of this, or of what is done at a place.
+pub fn asks(case: &str, holes: &[(&str, &str)]) -> Option<String> {
+    let own = BOOK.asks.get(case).or_else(|| BOOK.asks.get("work"))?;
+    fill(own, holes)
+}
+
+/// With what the player ends it.
+pub fn ends() -> &'static str {
+    BOOK.asks.get("ends").map_or("God keep you.", String::as_str)
 }
 
 /// Whether there are lines for this case that he would say.

@@ -35,6 +35,7 @@ pub(crate) mod ride;
 mod shoulders;
 pub(crate) use shoulders::{NUMBER_ROWS, Rule, Shoulders};
 mod skeleton;
+pub(crate) mod speech;
 mod stance;
 mod stride;
 pub(crate) mod stroke;

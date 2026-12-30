@@ -1,0 +1,51 @@
+{
+ "id": "home-table",
+ "arc": "home",
+ "basis": "C",
+ "with": "margaret",
+ "after": "home-margaret",
+ "days": ["1368-09-04", "1368-09-09"],
+ "comes": 4.5,
+ "stands": {"margaret": [[-9.3, 15.7], [-6.2, 15.6]]},
+ "parts": {
+  "start": [
+   {"who": "margaret", "say": "Sit. Eat something.", "shot": "both"},
+   {"who": "william", "say": "Those are Walter's sheaves on our strips."},
+   {"who": "margaret", "say": "He ploughed and he sowed, and we get the half of it. It was that or thistles.", "hand": "open"},
+   {"wait": 1.2, "who": "margaret", "shot": "hands"},
+   {"who": "margaret", "say": "Where did you leave your brother?", "shot": "close"},
+   {"ask": [
+    {"say": "He died in a bed. There was a priest.", "sets": {"home": "bed"}, "then": "bed"},
+    {"say": "He was sick when we marched.", "sets": {"home": "sick"}, "then": "sick"},
+    {"say": "I don't know where he is.", "sets": {"home": "unknown"}, "then": "unknown"}
+   ]}
+  ],
+  "bed": [
+   {"who": "margaret", "say": "What was he called, the priest?"},
+   {"who": "william", "say": "Pedro.", "shot": "close"},
+   {"who": "margaret", "say": "Pedro.", "shot": "close"},
+   {"wait": 1.6, "who": "margaret", "looks": "down"},
+   {"who": "margaret", "say": "Sir Thomas can pray for him as well, then."},
+   {"go": "bowl"}
+  ],
+  "sick": [
+   {"who": "margaret", "say": "Sick how?"},
+   {"who": "william", "say": "Hot."},
+   {"who": "margaret", "say": "Did he know you?"},
+   {"who": "william", "say": "Yes.", "shot": "close"},
+   {"who": "margaret", "say": "Then he'll know the way."},
+   {"go": "bowl"}
+  ],
+  "unknown": [
+   {"who": "margaret", "say": "On the road, then."},
+   {"who": "william", "say": "I don't know."},
+   {"who": "margaret", "say": "He never could say when he was coming."},
+   {"go": "bowl"}
+  ],
+  "bowl": [
+   {"wait": 1.5, "who": "margaret", "shot": "hands"},
+   {"who": "william", "say": "There's one too many on the table."},
+   {"who": "margaret", "say": "No, there isn't.", "shot": "close"}
+  ]
+ }
+}

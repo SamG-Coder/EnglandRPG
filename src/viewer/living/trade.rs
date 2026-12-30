@@ -632,6 +632,7 @@ mod tests {
             passage: &mut it.passage,
             moved: &mut it.moved,
             led: &mut it.led,
+            opens: &mut it.opens,
         };
         let trade = &mut it.systems.trade;
         trade.advance(&mut now, frames).unwrap();

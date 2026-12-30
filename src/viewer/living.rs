@@ -45,6 +45,7 @@ mod sight;
 mod skills;
 #[cfg(test)]
 mod soles;
+mod speech;
 mod streets;
 pub(super) mod swim;
 mod torch;
@@ -142,6 +143,8 @@ pub(super) struct Now<'a> {
     moved: &'a mut Option<[Vec2; 2]>,
     /// The horse that he leads, for whoever comes their way.
     led: &'a mut Vec<crate::ways::Body>,
+    /// Somebody has something to say to him, or he to somebody.
+    opens: &'a mut Option<speech::Opens>,
 }
 
 impl Now<'_> {
@@ -333,16 +336,17 @@ struct Systems {
     watching: watching::Watching,
     doom: doom::Doom,
     swim: swim::Swim,
+    speech: speech::Speech,
 }
 
 /// The systems that need nothing but people, horses and the ground, by their
 /// numbers in `Systems::all`. The others know their places in the village.
-const ANYWHERE: [usize; 12] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 20];
+const ANYWHERE: [usize; 13] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 20, 21];
 /// Those that work in York as well: its sellers, its law, and what that does to
 /// him.
 const CITY: [usize; 3] = [11, 13, 19];
 
-fn works_at<S>(place: Place, all: [S; 21]) -> impl Iterator<Item = (usize, S)> {
+fn works_at<S>(place: Place, all: [S; 22]) -> impl Iterator<Item = (usize, S)> {
     let here = move |who| {
         let own = match place {
             Place::Wharram => true,
@@ -357,7 +361,7 @@ fn works_at<S>(place: Place, all: [S; 21]) -> impl Iterator<Item = (usize, S)> {
 impl Systems {
     /// Those that work here, each with its number.
     fn all(&self) -> impl Iterator<Item = (usize, &dyn System)> {
-        let all: [&dyn System; 21] = [
+        let all: [&dyn System; 22] = [
             &self.folk,
             &self.fight,
             &self.hours,
@@ -379,13 +383,14 @@ impl Systems {
             &self.watching,
             &self.doom,
             &self.swim,
+            &self.speech,
         ];
         works_at(self.place, all)
     }
 
     fn all_mut(&mut self) -> impl Iterator<Item = (usize, &mut dyn System)> {
         let place = self.place;
-        let all: [&mut dyn System; 21] = [
+        let all: [&mut dyn System; 22] = [
             &mut self.folk,
             &mut self.fight,
             &mut self.hours,
@@ -407,6 +412,7 @@ impl Systems {
             &mut self.watching,
             &mut self.doom,
             &mut self.swim,
+            &mut self.speech,
         ];
         works_at(place, all)
     }
@@ -433,6 +439,9 @@ pub(super) struct Living {
     jumped: bool,
     moved: Option<[Vec2; 2]>,
     led: Vec<crate::ways::Body>,
+    opens: Option<speech::Opens>,
+    /// Nothing of this game has been played yet.
+    fresh: bool,
     /// He has just come over a lock.
     came: bool,
     /// A morning has come since the one that is kept for him (`Parish`).
@@ -507,6 +516,7 @@ macro_rules! now {
             passage: &mut $it.passage,
             moved: &mut $it.moved,
             led: &mut $it.led,
+            opens: &mut $it.opens,
         }
     };
 }
@@ -522,8 +532,11 @@ impl Living {
             Parish::load(path, &kinds).with_context(what)
         });
         let parish = saved.transpose()?.flatten();
+        let fresh = parish.is_none() && file.is_some();
         let parish = parish.unwrap_or_else(|| Parish::begin(&kinds, items));
-        Ok(Self::with(parish, cast, items, file, kinds))
+        let mut it = Self::with(parish, cast, items, file, kinds);
+        it.fresh = fresh;
+        Ok(it)
     }
 
     /// He comes from another place, and everything is as he brings it.
@@ -566,6 +579,8 @@ impl Living {
             jumped: false,
             moved: None,
             led: vec![],
+            opens: None,
+            fresh: false,
             came: false,
             file,
             unsaved: None,
@@ -618,6 +633,12 @@ impl Living {
 
     /// Everybody finds his place in the scene.
     pub fn settle(&mut self, scene: &Scene, herd: &[String], floor: &mut Footing) -> Result<()> {
+        // The story begins on the evening before, if those are here who meet him
+        // then.
+        let homely = scene.site.as_ref().map_or(Place::Wharram, |it| it.place) == Place::Wharram;
+        if std::mem::take(&mut self.fresh) && homely && self.parish.can_come_home(&self.cast) {
+            self.parish.comes_home();
+        }
         self.furnish(scene, herd, floor)?;
         // Wherever people judge him they can also do what they say.
         let place = self.systems.place;
@@ -660,6 +681,7 @@ impl Living {
         self.systems.horses.settle(scene, herd, place, floor)?;
         self.systems.doom.settle(walks.clone(), place, floor);
         self.systems.law.settle(walks.clone());
+        self.systems.speech.settle(walks.clone());
         self.systems.lying.settle(walks.first().cloned());
         if place != Place::Wharram {
             let (cast, doubles) = (&self.cast, &self.doubles);
@@ -814,6 +836,9 @@ impl Living {
 
     fn answer(&mut self, k: K, around: Around) -> Result<bool> {
         let mut now = now!(self, around, 0.);
+        if self.systems.speech.is_on() {
+            return self.systems.speech.press(k, &mut now);
+        }
         if k == K::KeyX {
             let Some((who, offer)) = self.before.take() else {
                 return Ok(false);
@@ -903,7 +928,8 @@ impl Living {
         let wait = answered && !self.keeps_him() && !asks;
         self.before = choose(&view, offers.into_iter()).filter(|(_, offer)| {
             let feet = (offer.at - view.eye).truncate().length() < FEET;
-            self.passage.is_none() && self.ways.trip.is_none() && !(wait && feet)
+            !self.systems.speech.is_on()
+                && self.passage.is_none() && self.ways.trip.is_none() && !(wait && feet)
         });
         // Whatever X does on a seat, he can get up, and at his work he can let
         // go of it.
@@ -920,12 +946,12 @@ impl Living {
             legend::kept(format!("X   {line}{up}"))
         });
         // What he has learnt can wait until he has lowered his guard.
-        let quiet = self.cue.is_none() && !fights;
+        let quiet = self.cue.is_none() && !fights && !self.systems.speech.is_on();
         if let Some((skill, level)) = self.parish.grown.pop_if(|_| quiet) {
             let line = format!("{}: level {level}", skill.about().name);
             self.cue = Some((legend::kept(line), SAID));
         }
-        let quiet = self.cue.is_none() && !fights && self.passage.is_none();
+        let quiet = quiet && self.cue.is_none() && self.passage.is_none();
         let at = view.eye.truncate();
         if let Some(name) = self.streets.enters(at, dt, quiet) {
             self.cue = Some((legend::kept(name), SAID));
@@ -1043,7 +1069,28 @@ impl Living {
         let own = own.or(it.rest.way()).or(it.labour.way());
         let own = own.or(it.wood.way()).or(it.watching.way());
         let own = own.or(it.herbs.way()).or(it.lying.way());
-        own.or(it.horses.way())
+        own.or(it.horses.way()).or(it.speech.way())
+    }
+
+    /// They speak with each other, and the lens is on whoever speaks.
+    pub fn speaks(&self) -> bool {
+        self.systems.speech.is_on()
+    }
+
+    /// Whether this key means something while they speak.
+    pub fn answers(&self, k: K) -> bool {
+        self.speaks() && speech::Speech::answers(k)
+    }
+
+    /// The line that is spoken now, or what he could say, and which of it he
+    /// has before him.
+    pub fn spoken(&self) -> Option<(&'static str, u8)> {
+        self.systems.speech.page()
+    }
+
+    /// The lens has gone to another place at once. Asks only once.
+    pub fn cuts(&mut self) -> bool {
+        self.systems.speech.cut()
     }
 
     /// How far his body is from where he would stand. The lens goes with it.
@@ -1233,7 +1280,8 @@ impl Live {
             return false;
         };
         // He goes where he has to on his own feet.
-        if self.visits.at(k).is_some() || matches!(k, K::KeyC | K::KeyP | K::KeyR | K::F8) {
+        let elsewhere = !living.answers(k) && self.visits.at(k).is_some();
+        if elsewhere || matches!(k, K::KeyC | K::KeyP | K::KeyR | K::F8) {
             return true;
         }
         let Some(floor) = self.footing.as_mut().filter(|_| self.grounded) else {
@@ -1445,7 +1493,7 @@ mod tests {
     fn in_york_he_begins_at_the_gate_and_the_village_rests() {
         let floor = Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
         let mut it = Living::new(vec!["william".into()], &shirt(), None).unwrap();
-        assert_eq!(it.systems.all().count(), 21);
+        assert_eq!(it.systems.all().count(), 22);
         let gate = chase::control(floor.step(Vec3::new(3., -2., 0.), Vec3::ZERO), Vec3::Y);
         it.start = Some(gate);
         assert_eq!(it.stands(&floor), work::Work::home(&floor));

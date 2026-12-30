@@ -1130,6 +1130,7 @@ impl Renderer {
     }
     pub fn set_pose(&mut self, pose: Pose) {
         if pose.camera != self.place.pose.camera
+            || self.place.pose.focus != pose.focus
             || self.place.pose.transforms != pose.transforms
             || self.place.pose.dress != pose.dress
             || self.place.pose.light != pose.light
@@ -1351,7 +1352,10 @@ impl Renderer {
             soaked: self.place.pose.soaked,
             clay: self.place.clay,
             stands: self.place.stands,
-            lens: self.place.lens,
+            lens: match self.place.pose.focus {
+                Some([opening, far, through]) => Vec4::new(self.place.lens.x, opening, far, through),
+                None => self.place.lens,
+            },
             torches,
             sparks,
             sight: crate::legend::sight(self.mark, self.dot, self.camera, f.output),

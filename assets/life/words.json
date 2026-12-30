@@ -1,5 +1,5 @@
 {
-  "about": "What people say when somebody speaks to them or is in their way. Each case has lines for anybody, and some people have their own in their own manner, as assets/story/residents.json tells it. A hole in braces is filled when the line is said, and a line whose hole stays empty is left out. {who} is somebody else, {he} and {him} stand for that one, {at} is where he is and {until} for how long. {to} is where the speaker goes himself. A capital letter in a hole gives one in the line. A place has two names: where somebody goes, and where he is. A case has the name of a place, of what is done there or of what has happened. One about a thing begins with its kind and goes on with where it is, such as long for sale. All of it is C.",
+  "about": "What people say when somebody speaks to them or is in their way. Each case has lines for anybody, and some people have their own in their own manner, as assets/story/residents.json tells it. A hole in braces is filled when the line is said, and a line whose hole stays empty is left out. {who} is somebody else, {he} and {him} stand for that one, {at} is where he is and {until} for how long. {to} is where the speaker goes himself. A capital letter in a hole gives one in the line. A place has two names: where somebody goes, and where he is. A case has the name of a place, of what is done there or of what has happened. One about a thing begins with its kind and goes on with where it is, such as long for sale. What the player asks is by the case that answers it. All of it is C.",
   "places": {
     "bed": ["home to bed", "at home in bed"],
     "table": ["home to eat", "at home, eating"],
@@ -148,7 +148,24 @@
     "Our Lady in August": "a day of Our Lady",
     "Bartholomew": "Saint Bartholomew's day"
   },
-  "lines": {
+  "asks": {
+  "work": "How is the work?",
+  "soon": "Are you nearly done?",
+  "way": "Where are you going?",
+  "eat": "Is it good?",
+  "rest": "Is there anything new?",
+  "watch": "Is it quiet?",
+  "early": "You are up early.",
+  "late": "Is it that late?",
+  "feast": "What day is it?",
+  "rain": "Will it stop?",
+  "where": "Where is {who}?",
+  "sword": "What do you hear?",
+  "long for sale": "What came with you from Malton?",
+  "long at his side": "What about my sword?",
+  "ends": "God keep you."
+ },
+ "lines": {
     "way": {
       "anybody": [
         "I am going {to}.",

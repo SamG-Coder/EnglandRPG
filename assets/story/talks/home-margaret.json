@@ -1,0 +1,33 @@
+{
+ "id": "home-margaret",
+ "arc": "home",
+ "basis": "C",
+ "with": "margaret",
+ "after": "home-richard",
+ "days": ["1368-09-04", "1368-09-09"],
+ "comes": 10,
+ "stands": {"margaret": [[-4.6, 9.4], [2.4, 4]]},
+ "parts": {
+  "start": [
+   {"who": "margaret", "say": "Is Adam seeing to the horse?", "shot": "over"},
+   {"ask": [
+    {"say": "There is no horse.", "then": "road"},
+    {"say": "He isn't with me.", "then": "road"},
+    {"say": "(Take one of the pails.)", "then": "pail"}
+   ]}
+  ],
+  "road": [
+   {"wait": 2.4, "who": "margaret", "shot": "close", "looks": "away"},
+   {"who": "margaret", "say": "Take that one, then. Mind, it leaks.", "hand": "open"},
+   {"go": "in"}
+  ],
+  "pail": [
+   {"who": "margaret", "say": "Mind. That one leaks."},
+   {"wait": 2.0, "who": "margaret", "shot": "close", "looks": "away"},
+   {"go": "in"}
+  ],
+  "in": [
+   {"who": "margaret", "say": "You've got thin. Come in out of the dew."}
+  ]
+ }
+}
