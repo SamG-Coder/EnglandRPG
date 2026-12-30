@@ -7,6 +7,7 @@ from weather import noise
 
 LIME = np.array([.585, .510, .392])       # Tadcaster magnesian limestone after some decades
 GRIT = np.array([.30, .25, .19])
+SEEN = 5.5                       # metres up to which one looks at single stones
 MORTAR = np.array([.44, .395, .315])
 GLASS = np.array([.018, .026, .026])
 LEAD = np.array([.17, .18, .19])
@@ -581,7 +582,7 @@ def coping(mesh, a, b, wide, high, rng, tone=LIME, step=.7, drip=.6):
     mid = .5*(cut[1:]+cut[:-1])
     half = np.stack([.5*np.diff(cut)-.003, np.full(count, .5*wide), np.full(count, .5*high)], 1)
     at, own = a+mid[:, None]*d+up*.5*high+up*rng.normal(0., .003, (count, 1)), quarried(tone, rng, count, .12)
-    if Coarser.by > 1.2:
+    if Coarser.by > 1.2 or min(a[2], b[2]) > SEEN:                       # nobody comes near those
         kit.boxes(mesh, at, half, own, rng, np.stack([d, side, up], 1), .02)
     else:
         half[:, 1] += rng.normal(0., .007, count)

@@ -338,6 +338,20 @@ def market(book, city):
               'E, the market had keepers in the late fourteenth century. C for the way')
 
 
+def found(boxes, a, b, cell=.25, tight=.25):
+    """Whether the game's own search finds a way between two points a few steps apart: from cell
+    to cell, as far as the middle of each keeps clear of everything, see src/ways.rs."""
+    a, b, boxes = np.asarray(a, float), np.asarray(b, float), np.asarray(boxes, float)
+    lo, hi = np.floor(np.minimum(a, b)-6.), np.ceil(np.maximum(a, b)+6.)
+    x, y = np.meshgrid(np.arange(lo[0], hi[0], cell)+.5*cell, np.arange(lo[1], hi[1], cell)+.5*cell, indexing='ij')
+    free = np.ones(x.shape, bool)
+    for x0, y0, x1, y1 in boxes[(boxes[:, 0] < hi[0]+1.) & (boxes[:, 2] > lo[0]-1.) & (boxes[:, 1] < hi[1]+1.) & (boxes[:, 3] > lo[1]-1.)]:
+        free &= np.hypot(np.maximum(np.maximum(x0-x, x-x1), 0.), np.maximum(np.maximum(y0-y, y-y1), 0.)) >= tight
+    ways, _ = ndimage.label(free)
+    near = [set(ways[(np.hypot(x-p[0], y-p[1]) < .45) & free].tolist()) for p in (a, b)]
+    return bool(near[0] & near[1])
+
+
 MOST = 12                        # so many spots are named in one hall
 
 
@@ -348,7 +362,7 @@ def indoors(book, city, at, least=2):
         if min(np.hypot(*(q-at)) for q in doors) < 1.2:
             # Nobody sleeps so close to another that they touch.
             rows = [[p, way] for p, way in home.places(.92, .34) if book.floor.good(p, .03)][:MOST]
-            if len(rows) < least:
+            if len(rows) < least or not found(city.boxes, rows[0][0], home.there((.5*(home.plan.doors[0]['a']+home.plan.doors[0]['b']), -.9))):
                 return None
             return clean(rows)
     return None
@@ -637,6 +651,9 @@ def stay(book, old, doors=None, sellers=None, city=None, counters=()):
         if hall:
             hall = and_before_the_door(f, hall, row['yard'])
             row = dict(row, bed=hall, table=hall)
+        elif city is not None and np.hypot(*np.subtract(row['bed'][0][0], row['yard'][0][0])) > .05:
+            step = and_before_the_door(f, [], row['yard'])
+            row = dict(row, bed=step, table=step)
         door = doors is None or min(np.hypot(*(np.array(q[0])-at)) for q in doors) < 1.7
         if not (door and all(f.good(q) for k in ('bed', 'yard') for q, _ in row[k])):
             if not left:
