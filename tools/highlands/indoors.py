@@ -89,7 +89,7 @@ class Dwelling:
         for at, front in self.lamps:
             place.hang([*self.there(at), at[2]+z], self.turned(front))
         for x, y, r, one, two in self.ring:
-            stones.cobble(place, *self.there((x, y)), z-.38*r, r, one, two)
+            stones.cobble(place, *self.there((x, y)), z+.18*r, r, one, two)
         for x, y, h, size in self.fires:
             place.fires.append([*self.there((x, y)), h+z, size])
         turn = float(np.arctan2(self.along[1], self.along[0]))

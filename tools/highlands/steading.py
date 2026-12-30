@@ -208,7 +208,6 @@ def smithy(place):
     d.shut.append(((-1.65, .5), (-.15, 1.75)))
     r.done()
     d.done(place, 'Smithy goods')
-    place.smokes.append([*there(-.9, 1.4), z+3.3, .2])
 
 
 def stable(place):
