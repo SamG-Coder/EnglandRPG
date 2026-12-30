@@ -275,6 +275,6 @@ Measured on 26 December 2026 on an RTX 5080 at 2560 x 1440 with DLSS 5 and all 1
 | In the yard of the Minster | | 25.8 ms | 27.2 ms | 3.9 ms |
 | In the Minster | | 22.9 ms | 23.6 ms | 3.8 ms |
 
-The whole city has 28.4 million triangles and 22.9 million corners in 2,142 parts, and 907,154 copies, which come to 4.2 thousand million triangles. With all its people and DLSS 5 it takes 9.6 GiB on the card at 2560 x 1440.
+The whole city has 37.3 million triangles and 29.0 million corners in 2,385 parts, and 1,408,332 copies, which come to 5.5 thousand million triangles. The halls and chambers of 2,804 houses are among them. With all its people and DLSS 5, but without Frame Generation, it takes 8.0 GiB on the card at 2560 x 1440. That is 0.4 GiB more than when the houses were closed.
 
 Houses behind the streets and far churches are built coarser: sheets for the courses of tiles, plain arches, stones without a worked rim. Corners go where he can come near.
