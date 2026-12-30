@@ -359,9 +359,9 @@ pub(super) struct Wood {
 }
 
 impl Wood {
-    pub fn settle(&mut self, walk: Option<Arc<Walk>>, floor: &mut Footing) {
+    pub fn settle(&mut self, walk: Option<Arc<Walk>>, place: Place, floor: &mut Footing) {
         self.walk = walk;
-        self.spots = (wood::stools().iter())
+        self.spots = (wood::stools(place).iter())
             .map(|it| Spot::new(it, floor))
             .collect();
         for it in &self.spots {

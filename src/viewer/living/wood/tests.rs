@@ -29,7 +29,10 @@ fn stage(hour: f64) -> Stage {
     let floor = Footing::level(ends, eye).unwrap();
     let mut it = Stage::elsewhere(&["william", "alan"], [PLACES, ROUNDS], floor, eye);
     let walk = it.bout.duel.walk(0);
-    it.living.systems.wood.settle(Some(walk), &mut it.floor);
+    it.living
+        .systems
+        .wood
+        .settle(Some(walk), Place::Wharram, &mut it.floor);
     let (year, month, day) = (1368, 9, 6);
     it.living.parish.now = Moment::at(Date { year, month, day }, hour);
     it.living.parish.man.sword = None;
@@ -166,7 +169,10 @@ fn hold_down(it: &mut Stage, down: bool) {
 }
 
 fn cut(it: &Stage) -> usize {
-    it.living.parish.stool(&wood::stools()[0].id).cut
+    it.living
+        .parish
+        .stool(&wood::stools(Place::Wharram)[0].id)
+        .cut
 }
 
 #[test]
@@ -362,7 +368,7 @@ fn he_cuts_a_stool_binds_the_rods_and_sells_them_to_the_brewer() {
 fn every_stool_has_its_models_and_room_around_it() {
     let it = stage(9.);
     let own = wood(&it);
-    assert_eq!(own.spots.len(), wood::stools().len());
+    assert_eq!(own.spots.len(), wood::stools(Place::Wharram).len());
     assert_eq!(own.sight.stools.len(), own.spots.len());
     let models = crate::scene::objects::list().unwrap();
     for name in ["hazel-stool", "hazel-rods"] {
