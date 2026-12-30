@@ -169,7 +169,7 @@ class Burn:
         from scipy.spatial import cKDTree
         self.tree = cKDTree(self.at)
         self.half, self.deep, self.seed = half, deep, seed
-        self.level = None
+        self.level, self.ways = None, ()
 
     def near(self, x, y, reach):
         far, k = self.tree.query(np.stack([x, y], 1), distance_upper_bound=reach)
@@ -182,7 +182,15 @@ class Burn:
         """The water always goes down, in small steps and pools."""
         from scipy import ndimage
         z = ndimage.gaussian_filter1d(height(*self.at.T), 3., mode='nearest')-self.deep
-        self.level = np.maximum(np.minimum.accumulate(z), .0)
+        level = np.minimum.accumulate(z)
+        # Where a road goes through it wheels have made it level, with a small fall
+        # above the ford and one below it.
+        for way in self.ways:
+            on = way.tree.query(self.at)[0] < way.half+.5
+            if on.any():
+                level[on] = np.median(level[on])
+        level = np.minimum.accumulate(ndimage.gaussian_filter1d(level, .9, mode='nearest'))
+        self.level = np.maximum(level, .0)
 
     def cut(self, x, y, z, look):
         if self.level is None:

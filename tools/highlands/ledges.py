@@ -32,8 +32,10 @@ def settle(rock, mesh):
     p = np.stack([x.ravel(), y.ravel(), 0.*x.ravel()], 1)
     lies = smooth((lies.ravel()+.7*(noise(p, .8, 995)-.5)-.62)/.16).reshape(shape)
     # Between the ribs the land goes down behind them. Where the rock itself lies deep it does not.
-    under = ndimage.minimum_filter(whole, 3)
-    low = base+(np.minimum(base, under-.34)-base)*smooth((under-base+.95)/.5)
+    # On a slope the upper side of a rib lies deeper under the smooth land.
+    here = ndimage.maximum_filter(whole, 3)
+    buried = smooth((base-here-.75-.75*rock.at('steep', x, y))/.3)
+    low = base+(np.minimum(base, ndimage.minimum_filter(whole, 3)-.34)-base)*(1.-buried)
     rock.high = np.where(on, high, -99.).astype('f4')
     rock.soil = (low+(level+.035-low)*lies).astype('f4')
     rock.lies = lies.astype('f4')

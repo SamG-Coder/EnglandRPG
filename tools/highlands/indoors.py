@@ -353,7 +353,12 @@ def hall(place, room):
     rng, r = d.rng, Room(d, 'hall', 0., 'Hall')
     m, w, deep = r.mesh, room.wide, room.deep
     mid = .5*deep
-    d.hearth((.44*w, mid), .34, .95)
+    # The fire burns on a block of masonry that comes up through the boards.
+    fire = np.array([.44*w, mid])
+    for k in range(4):
+        y = fire[1]+(k-1.5)*.62
+        rubble.heads(m, [fire[0]-1.24, y], [fire[0]+1.24, y], .61, -.062, rng, thick=(.07, .085), size=(.38, .78))
+    d.hearth(fire, .34, .95)
     # the dais
     x0 = w-3.1
     made_n = int(deep/.24)

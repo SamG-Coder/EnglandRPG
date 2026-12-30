@@ -32,7 +32,8 @@ They need numpy, scipy, scikit-image and a prepared village, which lends its map
 | `croft.py` | the turf houses with their crucks, from outside and from inside |
 | `indoors.py` | what stands in all rooms, from the library of York |
 | `steading.py` | houses, sheds, boats and the things in the courts |
-| `farmland.py` | the dyke round the land with its gate, the fields in ridges with their stooks, the burns |
+| `farmland.py` | the dyke round the land with its gate, the fields in ridges with their stubble and stooks, the burns |
+| `yard.py` | stooks, stubble, firewood, hay, peat, and the hearth block of the kitchen |
 | `stones.py` | loose stones, shingle, what fell from the cliffs, and cobbles |
 | `underwood.py` | the floor of a wood: leaves, twigs, boughs, logs, stumps, roots, moss, ferns and young growth; and the short turf beside a road, up to the trodden earth |
 | `wildwood.py`, `trees.json` | trees, bushes, bracken, heather and grass; the woods beyond as one cover of crowns |

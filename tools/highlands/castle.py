@@ -787,6 +787,7 @@ class Room:
     on the floor, as the pieces of furniture want it."""
 
     PLASTER = 'Hall', 'Chapel'            # whose walls have a coat of lime
+    BOARDS = 'Hall',                      # under whose floor there is a cellar
 
     def __init__(self, castle, name, outer, thick, holes, level, eaves, ridge, flat=None):
         self.castle, self.name, self.level, self.eaves, self.ridge, self.thick = castle, name, level, eaves, ridge, thick
@@ -811,7 +812,7 @@ class Room:
             else:
                 castle.side(mesh, q[j], q[i], level-.10, ridge if top else high, rng, own, top=top, floor=level, near=2.6)
             self.openings(mesh, i, holes[i], rng)
-        self.ground(mesh, rng)
+        (self.boards if name in self.BOARDS else self.ground)(mesh, rng)
         (self.timbers if flat is None else lambda *_: self.ceiling(mesh, rng, flat))(mesh, rng)
 
     def plaster(self, mesh, a, b, low, high, rng, holes, top):
@@ -899,6 +900,29 @@ class Room:
                 kit.beams(mesh, [p], [q], .07, .020, kit.paint(OAK*.75, rng, 1, .1, .01), rng, up=np.append(out, 0.), cuts=4, hewn=.002, edge=.004)
                 p, q = (np.append(flat(first+side*v, deep+.034), o.sill+.03+t*high) for v in (-.03, .62*wide))
                 kit.beams(mesh, [p], [q], .032, .005, IRON*.6, rng, up=np.append(out, 0.), cuts=3, kind='iron', edge=.002)
+
+    def boards(self, mesh, rng):
+        """A floor of oak on beams, that run across: broad boards, worn hollow and grey
+        with dirt, no longer than the tree was."""
+        q = self.inner
+        at = lambda u, v: (q[0]*(1.-u)+q[1]*u)*(1.-v)+(q[3]*(1.-u)+q[2]*u)*v
+        kit.flat(mesh, np.column_stack([q, np.full(4, self.level-.052)]), OAK*.08, 'plain')
+        n = int(round(self.deep/.27))
+        cut = np.concatenate([[-.01], (np.arange(1, n)+rng.uniform(-.17, .17, n-1))/n, [1.01]])
+        a, b, wide = [], [], []
+        for v0, v1 in zip(cut[:-1], cut[1:]):
+            u = -.01
+            while u < 1.:
+                end = u+rng.uniform(2.3, 3.9)/self.wide
+                end = 1.01 if end > 1.-1.1/self.wide else end
+                z = self.level-.024-rng.uniform(0., .005)
+                a.append(np.append(at(u+.0022/self.wide, .5*(v0+v1)), z))
+                b.append(np.append(at(end-.0022/self.wide, .5*(v0+v1)), z))
+                wide.append((v1-v0)*self.deep-.005)
+                u = end
+        for p, r, w in zip(a, b, wide):
+            kit.beams(mesh, [p], [r], w, .045, kit.paint(OAK*.50, rng, 1, .15, .015), rng, cuts=11, hewn=.0035, checks=1.6, edge=.007)
+        self.castle.floors.append(([*q], self.level, self.level))
 
     def ground(self, mesh, rng):
         """A floor of beaten clay, worn hollow where people go."""

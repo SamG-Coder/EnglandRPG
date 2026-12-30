@@ -131,9 +131,9 @@ def pave(place, lines, half):
         for ring, _ in strone.ROOMS[:1]+strone.ROOMS[1:2]+strone.ROOMS[3:]:
             on &= strone.signed(ring, x, y) < -.12
         x, y, i, j, rim, p = (v[on] for v in (x, y, i, j, rim, p))
-        sunk = .050*smooth((.22-rim)/.50)+.022*smooth((blots(p, 1.7, 1412)-.62)/.14)
+        sunk = .050*smooth((.22-rim)/.50)+.010*smooth((blots(p, 1.7, 1412)-.66)/.14)
         z, dx, dy, over = seat(place.land, x, y, .42)
-        for a, b, c, d, e, f, g, h in zip(x, y, z, sunk+.6*over, i, j, dx, dy):
+        for a, b, c, d, e, f, g, h in zip(x, y, z, sunk+.25*over, i, j, dx, dy):
             if (int(e), int(f)) in done:
                 continue
             done.add((int(e), int(f)))

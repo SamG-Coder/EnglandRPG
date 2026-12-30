@@ -139,7 +139,11 @@ class Rock:
         crag = smooth((steep-.62+.5*(blots(p, 6., 31)-.5))/.45)*smooth((-within-.2)/1.4)
         rough = crag*(.50*(noise(p, 3.1, 33)-.5)+.24*(noise(p, 1.05, 34)-.5)+.08*(noise(p, .4, 35)-.5))
         court = smooth((within-.1)/1.2)
-        rough += court*(.10*(noise(p, 5., 36)-.5)+.05*(noise(p, 1.3, 37)-.5)+.02*(noise(p, .4, 38)-.5))
+        go = np.full(len(a), 99.)
+        for way in COURT_WAYS:
+            go = np.minimum(go, abs(way.near(a, b)[1]))
+        # even where people walk
+        rough += court*(.10*(noise(p, 5., 36)-.5)+(.05*(noise(p, 1.3, 37)-.5)+.02*(noise(p, .4, 38)-.5))*(.25+.75*smooth((go-1.)/1.)))
         # waves have made the shore even
         dry = .16+.84*smooth((own-.7)/1.6)
         rough += (1.-court)*(1.-crag)*(.35*(noise(p, 5.5, 39)-.5)+.10*(noise(p, 1.4, 40)-.5))*dry
@@ -169,9 +173,6 @@ class Rock:
         look['rock'][on] = np.maximum(look['rock'][on], w*crag)
         look['court'][on] = np.maximum(look['court'][on], w*court)
         # The grass is gone where people go, and has held on elsewhere.
-        go = np.full(len(a), 99.)
-        for way in COURT_WAYS:
-            go = np.minimum(go, abs(way.near(a, b)[1]))
         trod = .27+.46*np.exp(-(go/3.4)**2)
         worn = court*smooth((trod+.9*(blots(p, 3.8, 41)-.5)+.5*(blots(p, 1.1, 42)-.5)+.25*(noise(p, .4, 43)-.5)-.42)/.2)
         # On the motte and at the foot of the walls more grass has held on.

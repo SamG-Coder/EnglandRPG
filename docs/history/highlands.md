@@ -82,11 +82,11 @@ No list of the goods in the castle is known from these years. The first is of 15
 
 | Room | What stands there | How sure |
 | --- | --- | --- |
-| Hall | an open hearth in the middle, a high table on a dais at the north end, two trestle tables with benches, iron candle holders, chests, arms on the wall. The walls have a coat of lime | **E** the hearth on its block of stone, the candle holders. **R** the rest |
-| Kitchen | a broad hearth with a cauldron and a smaller pot on chains, a quern, casks, a brine tub, meal, dried cod in the smoke | **E** a leg of a cauldron, querns, bones of cod and halibut. **R** the rest |
+| Hall | a floor of oak boards over a cellar, an open hearth in the middle on a block of masonry that comes up through it, wooden shutters, a high table on a dais at the north end, two trestle tables with benches, iron candle holders, chests, arms on the wall. The walls have a coat of lime | **E** the wooden floor, the hearth on its block of stone, the candle holders. **R** the rest |
+| Kitchen | a broad hearth on a block as high as a table, with a cauldron and a smaller pot on chains, a quern, casks, a brine tub, meal, dried cod in the smoke | **E** a leg of a cauldron, querns, bones of cod and halibut. **R** the rest, and the block of the hearth after that of the hall |
 | Guard room | a rack for thirty spears with thirteen in it, two bucklers, a table with a merels board | **E** arrowheads and a spearhead in the castle. **C** the rack and its numbers |
 | Chapel | an altar of rubble with a cloth, a cross, two lights, a bench | **C** |
-| House in the south-east corner | five beds for the men of the castle | **C** |
+| House in the south-east corner | eight beds for the men of the castle | **C** |
 | Smithy, stable, a small house of turf with a fire, a pen, hay | in the upper court | **R** timber workshops stood there. **C** which and where |
 | Cobbles | through the gate, to the hall and to the kitchen | **R** |
 

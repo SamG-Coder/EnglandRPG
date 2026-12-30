@@ -59,6 +59,8 @@ class Glen:
         self.burns = [farmland.Burn(*row) for row in strone.BURNS]
         for way in self.ways:
             way.burns = self.burns
+        for burn in self.burns:
+            burn.ways = self.ways
         self.homes = []
         self.homes = [self.home(*row) for row in strone.HOMES]
         for at, long, deep, seed in strone.HUTS:
@@ -229,7 +231,7 @@ class Glen:
         # bare rock where it is too steep for soil
         crag = smooth((steep-1.05+.5*(slow-.5)+.4*(mid-.5))/.35)*(far < 2600.)
         # Round the castle the rock itself stands out, see crags.py, and in its clefts is dark earth.
-        crag *= 1.-smooth(look['rock']*3.)
+        crag *= (1.-smooth(look['rock']*3.))*(1.-.85*look['court'])
         cleft = look['rock'][:, None]
         soil = soil*(1.-.45*cleft)
         share = share*(1.-.45*look['rock']*smooth((.62-mid)/.2))
