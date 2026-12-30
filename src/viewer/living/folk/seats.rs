@@ -96,3 +96,60 @@ impl Village {
         self.walks[i].rest(frame, seat, man.body_rests.posture());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::viewer::living::folk::tests::Stage;
+
+    #[test]
+    fn whoever_has_a_bed_lies_in_it_and_gets_up_before_he_goes() {
+        let mut it = Stage::small(Vec2::new(12., 12.));
+        // It is night, and he is where he sleeps.
+        it.living.parish.now = it.living.parish.now.next(23.5);
+        it.run(60., 0.2);
+        it.living.parish.folk.clear();
+        it.run(60., 0.2);
+        let village = it.living.systems.folk.0.as_mut().unwrap();
+        let alan = village
+            .all
+            .iter()
+            .position(|man| man.who == "alan")
+            .unwrap();
+        let round = village.all[alan].round.unwrap();
+        let own = village.all[alan].place;
+        assert_eq!(village.rounds.places[own].does, Act::Sleep);
+        let [feet, front] = village.rounds.spot(round, own);
+        let [x, y] = feet.to_array();
+        let at = feet - 0.36 * front;
+        let hips = at - 0.36 * front;
+        let seat = serde_json::json!({
+            "id": "bed", "house": "a", "part": "Bed", "sort": "bed",
+            "at": [at.x, at.y, 0.42], "front": front.to_array(), "edge": 0.13, "feet": [x, y],
+            "sword": [[x + 0.6, y], [x + 1.4, y]],
+            "bed": { "hips": [hips.x, hips.y, 0.40], "head": front.perp().to_array(),
+                     "pillow": 0.52, "heels": [0.42, 0.42] }
+        });
+        village.has_seats(&[serde_json::from_value(seat).unwrap()]);
+        it.living.parish.folk.clear();
+        it.run(60., 0.5);
+        let head = |it: &Stage| {
+            let frame = &it.frames[alan + 1];
+            frame
+                .joint(crate::people::joint::HEAD)
+                .point(1.6 * Vec3::Z)
+                .z
+        };
+        let village = it.living.systems.folk.0.as_ref().unwrap();
+        assert!(village.sits(alan) && !it.living.parish.hidden.contains("alan"));
+        assert!(head(&it) < 1., "{}", head(&it));
+        // In the morning he gets up in his own time, and then he goes.
+        it.living.parish.now = it.living.parish.now.next(8.);
+        it.living.systems.folk.0.as_mut().unwrap().all[alan].left = 0.;
+        it.run(60., 1.);
+        let first = it.frames[alan + 1].root;
+        assert!(first.truncate().distance(feet) < 0.05);
+        it.run(60., 14.);
+        assert!(head(&it) > 1.4, "{}", head(&it));
+    }
+}
