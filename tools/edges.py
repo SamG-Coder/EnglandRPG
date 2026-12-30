@@ -13,6 +13,8 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage
 
+import together
+
 BODY = .22                       # half the width of him
 LOW, HIGH = .30, 1.60            # what lies lower one steps over, what hangs higher one passes
 REACH = .80                      # so far from where he is stopped the reason may stand
@@ -59,8 +61,8 @@ class Place:
     def lay(self, field):
         """Added ground, as far as it lies on this map."""
         i, j = np.rint((np.array(field['lower'])-self.lower)/self.pitch).astype(int)
-        w, h = field['shape']
-        new = np.array(field['height_mm'], float).reshape(h, w)/1000.
+        new = together.full(field)/1000.
+        h, w = new.shape
         a, b, c, d = max(i, 0), max(j, 0), min(i+w, self.z.shape[1]), min(j+h, self.z.shape[0])
         if c > a and d > b:
             part = new[b-j:d-j, a-i:c-i]

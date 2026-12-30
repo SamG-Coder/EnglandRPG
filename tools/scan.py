@@ -9,6 +9,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 import json
 import os
+import re
 from pathlib import Path
 import sys
 import time
@@ -138,6 +139,10 @@ class Hit:
         x, y = self.point[:2]
         z = f', {self.point[2]:.2f}' if len(self.point) > 2 else ''
         return f'{self.what}  ({x:.2f}, {y:.2f}{z})  {self.name}  {self.detail}'
+
+    def pixels(self):
+        found = re.search(r'([\d.]+) px', self.detail)
+        return float(found[1]) if found else 0.
 
 
 def groups(keys):
@@ -760,6 +765,10 @@ class Scan:
     def lists(self):
         for key in COLOURS:
             items = [h for h in self.hits if h.what == key]
+            if key == 'Coarse':
+                # One cliff counts for more than its number: the largest first,
+                # then again by how much of it there is.
+                yield 'Coarse, the largest', sorted(items, key=Hit.pixels, reverse=True)[:12]
             if key != 'Repeats':
                 yield key, items
             else:

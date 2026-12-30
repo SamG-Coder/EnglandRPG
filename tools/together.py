@@ -43,10 +43,24 @@ def inside(q, p):
     return (over & left).sum(1) % 2 == 1
 
 
+def full(field):
+    """Heights of a field at every point of the village's own, though it names only some."""
+    step, (w, h) = field.get('step', 1), field['shape']
+    z = np.array(field['height_mm'], float).reshape(h, w)
+    if step > 1:
+        i, j = np.arange((w-1)*step+1), np.arange((h-1)*step+1)
+        a, b, u, v = i//step, j//step, (i % step)/step, ((j % step)/step)[:, None]
+        c, d = np.minimum(a+1, w-1), np.minimum(b+1, h-1)
+        four = [z[np.ix_(q, p)] for q in (b, d) for p in (a, c)]
+        none = np.min([np.where(k > 0., q, 0.) for q, k in zip(four, ((1-u)*(1-v), u*(1-v), (1-u)*v, u*v))], 0) < -3e5
+        z = np.where(none, -4e5, (four[0]*(1-u)+four[1]*u)*(1-v)+(four[2]*(1-u)+four[3]*u)*v)
+    return np.rint(z).astype(int)
+
+
 def widened(site, field):
     """The heights of the site on a grid in which the field lies. Its edge goes on level."""
     at = np.rint((np.array(field['lower'])-site['lower'])/site['pitch']).astype(int)
-    low, high = np.minimum(at, 0), np.maximum(at+field['shape'], site['shape'])
+    low, high = np.minimum(at, 0), np.maximum(at+(np.array(field['shape'])-1)*field.get('step', 1)+1, site['shape'])
     if (high-low != site['shape']).any():
         n = high-low
         i, j = (np.clip(np.arange(n[k])+low[k], 0, site['shape'][k]-1) for k in (0, 1))
@@ -56,11 +70,12 @@ def widened(site, field):
 
 def raised(site, field, sunk):
     i, j = np.rint((np.array(field['lower'])-site['lower'])/site['pitch']).astype(int)
-    w, h = field['shape']
-    new = np.array(field['height_mm'], int).reshape(h, w)
+    new = full(field)
+    h, w = new.shape
     old = site['height_mm'][j:j+h, i:i+w]
     x, y = np.meshgrid(field['lower'][0]+np.arange(w)*site['pitch'], field['lower'][1]+np.arange(h)*site['pitch'])
     only = sunk.hold(np.stack([x.ravel(), y.ravel()], 1)).reshape(h, w)
+    only &= (field.get('step', 1) == 1) | (new > -3e5)
     old[:] = np.where(only, new, np.maximum(new, old))
 
 
