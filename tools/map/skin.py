@@ -1,0 +1,205 @@
+"""The skin, and how ink and paint look on it.
+
+Two skins are sewn together, as in the Gough Map. The side of the hair shows its
+follicles, thin places are darker, folds have gathered dirt, and paint has come
+off where the sheet was folded."""
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy.ndimage import gaussian_filter, map_coordinates
+
+from pen import P, S, drift, smooth
+
+BASE = np.array([.910, .880, .806])
+# What each ink takes from the light, in red, green and blue
+INK = {'brown': (1.02, 1.42, 1.95), 'red': (.22, 1.75, 2.35), 'blue': (1.75, 1.10, .42), 'lead': (.42, .42, .40)}
+# The colour of a thick coat of each paint, and how well it covers
+PAINT = {'green': ((.430, .535, .310), 1.15), 'red': ((.770, .200, .110), 2.6), 'blue': ((.235, .355, .580), 2.0),
+         'white': ((.955, .940, .900), 1.5), 'ochre': ((.800, .640, .360), .85), 'umber': ((.560, .450, .330), .75),
+         'grey': ((.600, .600, .580), .85), 'pink': ((.800, .560, .500), 1.1), 'lime': ((.660, .690, .420), .85)}
+
+
+def noise(shape, scale, seed, octaves=1):
+    """Soft hills about nothing, one in about `scale` pixels."""
+    out, high, much = np.zeros(shape, 'f4'), 0., 1.
+    for k in range(octaves):
+        cell = max(scale/2**k, 1.)
+        rng = np.random.default_rng([seed, k])
+        small = rng.normal(size=(int(shape[0]/cell)+5, int(shape[1]/cell)+5)).astype('f4')
+        big = Image.fromarray(small).resize((int(small.shape[1]*cell), int(small.shape[0]*cell)), Image.BICUBIC)
+        i, j = rng.integers(0, max(1, int(cell)), 2)
+        out += much*np.asarray(big)[i:i+shape[0], j:j+shape[1]]
+        high += much**2
+        much *= .55
+    return out/np.sqrt(high)
+
+
+def step(v, lo, hi):
+    t = np.clip((v-lo)/(hi-lo), 0., 1.)
+    return t*t*(3-2*t)
+
+
+def follicles(shape, seed, lean):
+    """The marks of the hair: small rows of dots that turn with the grain."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros(shape, 'f4')
+    row, gap = 5.6, 4.1
+    y, x = np.mgrid[-shape[1]*.6:shape[0]+shape[1]*.6:row, -shape[0]*.6:shape[1]+shape[0]*.6:gap]
+    x = x+(np.arange(len(x)) % 3)[:, None]*gap/3+rng.normal(size=x.shape)*.9
+    y = y+rng.normal(size=y.shape)*.9
+    c, s = np.cos(lean), np.sin(lean)
+    u, v = x*c-y*s, x*s+y*c
+    bend = noise((shape[0]//20+2, shape[1]//20+2), 18., seed+1)
+    i = np.clip(v/20, 0, bend.shape[0]-1).astype(int)
+    j = np.clip(u/20, 0, bend.shape[1]-1).astype(int)
+    u, v = u+9.*bend[i, j], v+7.*bend[::-1, ::-1][i, j]
+    ok = (u > 1) & (u < shape[1]-2) & (v > 1) & (v < shape[0]-2) & (rng.random(u.shape) < .8)
+    np.add.at(out, (v[ok].astype(int), u[ok].astype(int)), (.5+.5*rng.random(int(ok.sum()))).astype('f4'))
+    return gaussian_filter(out, .62)*2.4
+
+
+def marks(shape, lines, soft=.6):
+    """Thin lines as a map: each is (points, width, how much)."""
+    img = Image.new('L', (shape[1]*2, shape[0]*2))
+    draw = ImageDraw.Draw(img)
+    for p, wide, much in lines:
+        much = np.broadcast_to(much, len(p))
+        for a, b, m in zip(p[:-1], p[1:], much):
+            draw.line([*(a*2), *(b*2)], fill=int(255*m), width=max(1, int(round(wide*2))))
+    return gaussian_filter(np.asarray(img.reduce(2), 'f4')/255., soft)
+
+
+def vellum(size, seed, seam=None, folds=()):
+    """The bare skin, and how much whatever lies on it has worn. `seam` is where
+    two skins are sewn together, `folds` where the sheet was folded: ('x', 1000)."""
+    wide, high = size
+    shape = high, wide
+    rng = np.random.default_rng(seed+9)
+    y, x = np.mgrid[:high, :wide].astype('f4')
+    # thick and thin places, clouds, and the grain that one feels with the finger
+    tone = 1.+.030*noise(shape, 520., seed, 3)+.017*noise(shape, 90., seed+1, 3)
+    tone += .012*noise(shape, 7., seed+2, 2)+.011*noise(shape, 1.6, seed+3)
+    warm = .5+.35*noise(shape, 640., seed+4, 2)
+    hair = step(noise(shape, 330., seed+5, 2), -.25, 1.3)
+    dots = follicles(shape, seed+6, .35)
+    wear, dirt = np.zeros(shape, 'f4'), np.zeros(shape, 'f4')
+    if seam is not None:
+        line = seam+np.interp(np.arange(high), np.linspace(0, high, 12), 3.*rng.normal(size=12)).astype('f4')[:, None]
+        far = x-line
+        right = far > 0
+        dots = np.where(right, follicles(shape, seed+7, -.55), dots)
+        hair = np.where(right, step(noise(shape, 380., seed+8, 2), .3, 1.6), hair)
+        tone += np.where(right, .022, -.006)
+        warm += np.where(right, -.32, .06)
+        # the edge of the upper skin, and that of the lower one seen through it
+        dirt += .30*np.exp(-(far/2.6)**2)*~right+.10*np.exp(-((far-27.)/2.6)**2)
+        tone += .05*np.exp(-((far-1.6)/1.3)**2)
+        wear += .5*np.exp(-(far/3.)**2)
+        thread, at = [], 12.
+        while at < high-24:
+            c = float(line[int(at), 0])
+            a = np.array([c-7.+rng.normal(), at])
+            b = np.array([c+12.+1.4*rng.normal(), at+8.+1.5*rng.normal()])
+            thread.append((smooth([a, .5*(a+b)+rng.normal(size=2)*.8, b], 2.), 1.6, .8+.2*rng.random()))
+            at += 23.+3.*rng.normal()
+        thread = marks(shape, thread)
+        tone += .10*thread
+        warm += .5*thread
+        dirt += .55*np.clip(np.roll(thread, (1, 1), (0, 1))-thread, 0., 1.)
+    tone -= .085*dots*(.18+.82*hair)+.020*hair
+    # small cracks of a skin that was rolled and folded
+    cracks = []
+    for k in range(6):
+        n = 200
+        turn = rng.random()*2*np.pi+np.cumsum(drift(rng, n, 9.))*.045
+        p = rng.random(2)*size+np.cumsum(np.stack([np.cos(turn), np.sin(turn)], 1)*(1.+2.*rng.random()), axis=0)
+        cracks.append((p, .8, .55*np.sin(np.linspace(0., np.pi, n))))
+    dirt += .55*marks(shape, cracks, .8)
+    for axis, at in folds:
+        along, off = (y, x) if axis == 'x' else (x, y)
+        far = off-at-np.interp(along, np.linspace(0, max(size), 9), 4.*rng.normal(size=9)).astype('f4')
+        rough = noise(shape, 26., seed+20+int(at), 3)
+        near = np.exp(-(far/(16.+9.*np.abs(rough)))**2)
+        dirt += .30*np.exp(-(far/1.3)**2)*(.55+.45*step(rough, -.8, .8))+.16*near*step(rough, -.5, 1.4)
+        dirt += .11*np.exp(-(far/75.)**2)*step(noise(shape, 70., seed+31+int(at), 3), -.3, 1.5)
+        wear += .75*np.exp(-(far/2.4)**2)*step(rough, -1.1, .6)+.35*near*step(rough, .1, 1.5)
+        tone += .013*np.tanh(far/5.)*np.exp(-(far/42.)**2)
+    # hands have held the edges
+    edge = np.minimum(np.minimum(x, wide-1-x), np.minimum(y, high-1-y))
+    dirt += .17*np.exp(-edge/34.)*np.clip(.6+.4*noise(shape, 60., seed+40, 3), 0., 2.)
+    # a few old stains, two of them with a rim where water dried
+    for k in range(6):
+        c, r = rng.random(2)*size, 26.+80.*rng.random()
+        q = np.hypot(x-c[0], (y-c[1])*1.15)/r+.20*noise(shape, 60., seed+50+k, 3)
+        if k < 2:
+            dirt += .055*step(1.-q, 0., .5)+.10*np.exp(-((q-1.)/.045)**2)
+        else:
+            dirt += (.05+.07*rng.random())*step(1.-q, -.1, .9)
+    disc = (np.mgrid[-4:5, -4:5]**2).sum(0)
+    for a, b, c in rng.random((70, 3)):
+        i, j = int(b*(high-14))+6, int(a*(wide-14))+6
+        dirt[i-4:i+5, j-4:j+5] += (.2+.5*c)*np.exp(-disc/(.6+4.*c**4))
+    dirt = np.clip(dirt, 0., 1.)[..., None]
+    skin = BASE*tone[..., None]*(1.-np.clip(warm, -.3, 1.6)[..., None]*np.array([.004, .020, .062]))
+    skin = skin*np.exp(-dirt*np.array([.62, .80, 1.10]))
+    return np.clip(skin, 0., 1.).astype('f4'), np.clip(wear, 0., 1.).astype('f4')
+
+
+def coat(layer, wear, seed):
+    """How thick a paint lies: uneven, in the strokes of the brush, thicker at its
+    edge where it dried last, and gone in small flakes."""
+    m = np.asarray(layer.reduce(P), 'f4')/255.
+    if not m.any():
+        return None
+    shape = m.shape
+    m = gaussian_filter(m, .55)
+    pool = np.clip(m-gaussian_filter(m, 2.6), 0., 1.)
+    brush = gaussian_filter(np.random.default_rng(seed).normal(size=shape).astype('f4'), (1.1, 7.))*4.2
+    body = 1.+.20*noise(shape, 34., seed+1, 3)+.10*brush+.07*noise(shape, 2.2, seed+2)
+    m = m*np.clip(body, .25, 1.7)+1.05*pool
+    flake = step(noise(shape, 5., seed+3, 2)+.55*noise(shape, 120., seed+4, 2), 1.9, 2.5)
+    return m*(1.-.75*flake)*(1.-.8*wear)
+
+
+def finish(sheet, seed, seam=None, folds=()):
+    """The sheet as it looks: skin, then paint, then ink."""
+    wide, high = sheet.size
+    shape = high, wide
+    out, wear = vellum(sheet.size, seed, seam, folds)
+    for k, (name, (colour, hides)) in enumerate(PAINT.items()):
+        m = coat(sheet.paint[name], wear, seed+100+10*k)
+        if m is None:
+            continue
+        thick = m[..., None]
+        # a thin coat only tints the skin, a thick one hides it
+        cover = 1.-np.exp(-hides*thick)
+        tint = np.clip(np.array(colour)*(1.-.10*(thick-.8)), 0., 1.)
+        out = out*(1.-cover)+cover*(tint*(.35+.65*out/BASE) if hides < 2. else tint*(.80+.20*out/BASE))
+    # the skin is not smooth, so no edge of a stroke is
+    y, x = np.mgrid[:high, :wide].astype('f4')
+    x += .28*noise(shape, 2.2, seed+301)+.25*noise(shape, 9., seed+302)
+    y += .28*noise(shape, 2.2, seed+303)+.25*noise(shape, 9., seed+304)
+    tooth = noise(shape, 1.7, seed+305)*.6+noise(shape, 4.5, seed+306)*.6
+    old = np.clip(1.+.16*noise(shape, 260., seed+307, 2), .6, 1.3)
+    for name, takes in INK.items():
+        m = np.asarray(sheet.ink[name].reduce(S), 'f4')/255.
+        if not m.any():
+            continue
+        m = map_coordinates(m, [y, x], order=1, mode='nearest')
+        # it creeps a little into the skin and is darkest at the rim of the stroke
+        soft = gaussian_filter(m, .75)
+        rim = np.clip(m-gaussian_filter(m, 1.5), 0., 1.)
+        m = .80*m+.20*soft+.55*rim
+        m *= 1.-.42*step(tooth, .35, 1.7)*(1.-.6*step(m, .55, 1.))
+        flake = step(noise(shape, 3.2, seed+310)+.5*noise(shape, 150., seed+311, 2), 2.0, 2.6)
+        m *= old*(1.-.62*wear)*(1.-.7*flake)
+        out = out*np.exp(-m[..., None]*np.array(takes))
+    return np.clip(out, 0., 1.)
+
+
+def save(picture, path, colours=256):
+    """As a small PNG: few colours, chosen from the picture itself."""
+    img = Image.fromarray((picture*255+.5).astype('u1'))
+    if colours:
+        img = img.quantize(colours, method=Image.Quantize.MEDIANCUT, kmeans=1, dither=Image.Dither.NONE)
+    img.save(path, optimize=True)
+    return img
