@@ -131,6 +131,28 @@ class Within(unittest.TestCase):
                 rooms += 1
         self.assertGreater(rooms, 20)
 
+    def test_no_wall_ends_in_the_open_floor_of_a_chamber(self):
+        plaster = [kit.KIND[k] for k in ('render', 'plaster', 'limewash') if k in kit.KIND]
+        for n, h in enumerate(self.houses):
+            p = h.plan
+            if not p.stairs:
+                continue
+            with self.subTest(house=n):
+                v, _ = h.mesh.arrays()
+                a, b, c, d = p.chamber()
+                # What is plastered between the knee and the head of who stands there.
+                on = np.isin(v[:, 12].astype(int), plaster) & (v[:, 2] > p.level+.4) & (v[:, 2] < p.level+1.7)
+                on &= (v[:, 0] > a+.10) & (v[:, 0] < c-.10) & (v[:, 1] > b+.10) & (v[:, 1] < d-.10)
+                q = p.shaft()
+                if q:
+                    # Only the shaft of the hood stands there, and that against its wall.
+                    on &= ~((v[:, 0] > q[0]-.08) & (v[:, 0] < q[2]+.08) & (v[:, 1] > q[1]-.08) & (v[:, 1] < q[3]+.08))
+                    self.assertTrue(q[0] < a+.05 or q[2] > c-.05)
+                self.assertEqual(int(on.sum()), 0)
+                # nor does the card that shines behind a window lie in the room
+                if h.shines:
+                    self.assertGreater(h.shines[0][1], d-.05)
+
     def test_every_leaf_fits_its_opening(self):
         for n, h in enumerate(self.houses):
             city = City()

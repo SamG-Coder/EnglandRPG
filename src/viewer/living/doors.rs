@@ -259,11 +259,11 @@ impl Doors {
 
     /// He goes up and down the stairs of a house. From the first step on the
     /// floor under him is that of the stairs or of the room above.
-    fn climbs(&mut self, now: &mut Now, went: Vec2) {
-        let at = now.view.eye.truncate();
-        if let Some(aloft) = now.floor.aloft.take() {
-            now.floor.aloft = aloft.goes_on(at);
-            if now.floor.aloft.is_some() {
+    fn rises(&self, floor: &mut Footing, eye: Vec3, went: Vec2) {
+        let at = eye.truncate();
+        if let Some(aloft) = floor.aloft.take() {
+            floor.aloft = aloft.goes_on(at);
+            if floor.aloft.is_some() {
                 return;
             }
         }
@@ -275,9 +275,9 @@ impl Doors {
             .map(|&i| &self.lofts[i]);
         for loft in near {
             if loft.comes(at, went) {
-                now.floor.aloft = Some(loft.takes(at, On::Stairs));
-            } else if loft.holds(now.view.eye) {
-                now.floor.aloft = Some(loft.takes(at, On::Boards));
+                floor.aloft = Some(loft.takes(at, On::Stairs));
+            } else if loft.holds(eye) {
+                floor.aloft = Some(loft.takes(at, On::Boards));
             } else {
                 continue;
             }
@@ -326,7 +326,7 @@ impl System for Doors {
         let at = now.view.eye.truncate();
         let went = self.last.replace(at).map_or(Vec2::ZERO, |last| at - last);
         self.rests = (self.rests - now.dt).max(0.);
-        self.climbs(now, went);
+        self.rises(now.floor, now.view.eye, went);
         // Whoever walks straight at a door pushes it open.
         let walks = now.dt > 0. && went.length() < 1. && went.length() > WALKS * now.dt;
         if walks && self.rests == 0. {
@@ -472,5 +472,66 @@ mod tests {
         let mut never = leaf(3);
         never.door.barred = true;
         assert_eq!(never.holds(hall, &at(6, 11.)), Some(NEVER));
+    }
+
+    /// He walks towards a point for so long, with the floor of the stairs if he
+    /// comes onto them.
+    fn walks(doors: &mut Doors, floor: &mut Footing, eye: Vec3, to: Vec2, seconds: f32) -> Vec3 {
+        (0..(60. * seconds) as usize).fold(eye, |eye, _| {
+            let way = (to - eye.truncate()).clamp_length_max(1.2 / 60.);
+            let next = floor.step(eye, way.extend(0.));
+            doors.rises(floor, next, next.truncate() - eye.truncate());
+            next
+        })
+    }
+
+    #[test]
+    #[ignore = "requires a prepared York"]
+    fn he_comes_through_the_doors_of_york_and_up_the_stairs() {
+        let name = std::env::var_os("ENGLANDRPG_YORK").expect("name the scene of York");
+        let scene = Scene::load(&std::path::PathBuf::from(name)).unwrap();
+        let mut floor = Footing::new(&scene).unwrap();
+        let mut doors = Doors::default();
+        doors.settle(&scene);
+        let mut shut = vec![];
+        for i in 0..doors.all.len() {
+            let it = &doors.all[i];
+            if it.door.barred {
+                continue;
+            }
+            let [out, within] = [-1.2, 0.95].map(|far| it.middle() + far * it.inward);
+            let start = floor.step(out.extend(0.), Vec3::ZERO);
+            let end = walks(&mut doors, &mut floor, start, within, 4.);
+            if end.truncate().distance(within) > 0.1 {
+                shut.push((doors.all[i].door.house, start, end));
+            }
+            floor.aloft = None;
+        }
+        println!(
+            "{} doors, he does not come through {shut:?}",
+            doors.all.len()
+        );
+        let mut below = vec![];
+        for loft in doors.lofts.clone() {
+            let [foot, top, aside] = loft.way();
+            floor.aloft = None;
+            let start = floor.step(foot.extend(0.), Vec3::ZERO);
+            let up = walks(&mut doors, &mut floor, start, top, 6.);
+            let on = walks(&mut doors, &mut floor, up, aside, 2.);
+            let down = walks(&mut doors, &mut floor, on, top, 2.);
+            let down = walks(&mut doors, &mut floor, down, foot, 6.);
+            let high = |eye: Vec3| eye.z - crate::footing::EYE;
+            if start.truncate().distance(foot) > 0.02
+                || (high(up) - loft.level).abs() > 0.03
+                || (high(on) - loft.level).abs() > 0.03
+                || on.truncate().distance(aside) > 0.3
+                || down.truncate().distance(foot) > 0.1
+                || (high(down) - loft.foot).abs() > 0.05
+            {
+                below.push((loft.at, start, up, on, down));
+            }
+        }
+        println!("{} stairs, he does not climb {below:?}", doors.lofts.len());
+        assert!(shut.is_empty() && below.is_empty());
     }
 }

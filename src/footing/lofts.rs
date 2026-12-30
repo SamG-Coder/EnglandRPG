@@ -182,6 +182,22 @@ impl Loft {
         inside && (eye.z - EYE - self.level).abs() < 0.4
     }
 
+    /// Before the first step, on the landing, and beside it in the room.
+    #[cfg(test)]
+    pub fn way(&self) -> [Vec2; 3] {
+        let [x0, y0, x1, y1] = self.stairs;
+        let (foot, up) = if self.east { (x0, 1.) } else { (x1, -1.) };
+        let there = |s: f32, y: f32| {
+            Vec2::from(self.at) + Vec2::from_angle(self.yaw).rotate(Vec2::new(foot + up * s, y))
+        };
+        let (middle, top) = (0.5 * (y0 + y1), self.long() - 0.5 * self.landing);
+        [
+            there(-0.75, middle),
+            there(top, middle),
+            there(top, y0 - 0.45),
+        ]
+    }
+
     pub fn takes(self: &Arc<Self>, at: Vec2, on: On) -> Aloft {
         Aloft {
             solids: Arc::new(self.stops()),
