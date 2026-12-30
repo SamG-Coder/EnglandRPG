@@ -23,12 +23,19 @@ const UPPER: f32 = 0.9;
 const LIGHT: f32 = 0.4;
 /// How fast the blade may close on his own body for each metre between.
 const SHY: f32 = 12.;
+/// So far away from where he wants it, in radians over all joints, for so
+/// many seconds, the blade has caught somewhere on him, as under his free arm
+/// while he draws it. Then nothing holds it back until it is there.
+const CAUGHT: [f32; 2] = [0.6, 0.35];
+const THERE: f32 = 0.3;
 
 #[derive(Default)]
 pub(in super::super) struct Bid {
     goal: Option<Angles>,
     angle: Angles,
     rate: Angles,
+    /// Seconds for which it has been far from its goal.
+    caught: f32,
 }
 
 /// The sword in his hand, and the share of a whole grip that he has on it.
@@ -102,6 +109,11 @@ impl Bid {
         };
         let gap = map(|i| goal[i] - self.angle[i]);
         let far = dot(gap, gap).sqrt();
+        if far < THERE {
+            self.caught = 0.;
+        } else if far > CAUGHT[0] {
+            self.caught += h;
+        }
         if far > 1e-5 {
             // As fast as he can still stop from, here or once he is there.
             let way = gap.map(|v| v / far);
@@ -136,7 +148,9 @@ impl Bid {
             push = map(|i| push[i] + (lag[i] - push[i]) * whole);
         }
         self.rate = map(|i| self.rate[i] + push[i] * h);
-        self.shy(command, &links);
+        if self.caught < CAUGHT[1] {
+            self.shy(command, &links);
+        }
         self.angle = map(|i| (self.angle[i] + self.rate[i] * h).clamp(MIN[i], MAX[i]));
         command.angle = self.angle;
     }

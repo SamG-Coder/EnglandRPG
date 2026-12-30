@@ -22,6 +22,10 @@ pub(in super::super) const FARTHER: f32 = 0.14;
 /// How much farther he turns to his right with both hands on the sword, to
 /// bring it back for a cut that rises from there, in radians.
 const LOW: f32 = 0.42;
+/// How much of the turn, the lean and the way of the hips in a full swing a
+/// quick cut with one hand has. With both hands on the sword it would push a
+/// cut that rises off its line.
+const TRUNK: f32 = 0.45;
 
 fn place(both: bool) -> Vec3 {
     PLACE - Vec3::Y * if both { FARTHER } else { 0. }
@@ -276,6 +280,8 @@ impl Form {
     /// steps out. The hips lead.
     pub fn body(&self, line: Line, t: f32) -> Guard {
         let Line { dir, wind, .. } = line;
+        // Even a quick cut comes out of his whole body.
+        let wind = mix(if line.both { 0. } else { TRUNK }, 1., wind);
         let axis = Vec3::new(-dir.x, 0., dir.y);
         let turned = smooth(t / self.lead);
         let swing = 2. * turned - 1.;
@@ -294,7 +300,11 @@ impl Form {
             lean: mix(lean[0], lean[1], ease(t / 0.70)),
             bank: mix(1., 1.6, wind) * (0.106 * axis.x * swing - 0.035 * axis.z.abs()),
             brace: mix(0.76 + 0.96 * arm * (1. - arm), 1., wind),
-            drive: wind,
+            drive: if line.both {
+                wind
+            } else {
+                wind.max(super::BODY)
+            },
             hips: Vec3::new(
                 mix(0.025, 0.05, wind) * axis.x * swing,
                 mix(0.19, 0.27, wind) * (0.3 - weight),

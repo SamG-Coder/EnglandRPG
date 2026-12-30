@@ -63,6 +63,8 @@ pub(super) struct Ring {
     /// he keeps to that one wherever he looks.
     means: Option<usize>,
     turns: f32,
+    /// He has asked for a stroke, and who it is meant for is not settled yet.
+    pub asks: bool,
     /// Others are after him because he has killed somebody.
     pub hunted: bool,
     /// Who of them are, and who is to stand round him from the next picture on.
@@ -79,6 +81,7 @@ impl Default for Ring {
             begun: [WITHIN; 2],
             means: None,
             turns: 0.,
+            asks: false,
             hunted: false,
             foes: vec![],
             calls: vec![],
@@ -465,6 +468,12 @@ impl Duel {
     /// Before he strikes with his sword whoever he faces has the place, if a
     /// wound could be shown on him and no blade is on its way.
     pub(super) fn picks(&mut self) {
+        // His own blade has to come out of the last one first.
+        let [man, other] = &self.fighters;
+        if man.touch[1].engaged() || other.touch[0].engaged() {
+            return;
+        }
+        self.ring.asks = false;
         let free = !self.ring.men.is_empty() && !self.fighters[1].stroke.attacking();
         if let Some(man) = self.faced(FIT).filter(|man| free && self.housed(*man)) {
             self.trades(man);

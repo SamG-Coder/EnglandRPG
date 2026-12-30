@@ -1,4 +1,5 @@
 mod armour;
+mod beats;
 mod blows;
 mod burden;
 mod calibration;
@@ -53,8 +54,9 @@ fn crowd(men: Vec<Fighter>) -> (Duel, Footing) {
         history: Default::default(),
         news: vec![],
         rang: None,
+        shock: None,
         held: 0.,
-        early: false,
+        early: None,
         truce: None,
         wood: None,
     };

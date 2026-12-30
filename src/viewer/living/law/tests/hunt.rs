@@ -177,6 +177,8 @@ fn whoever_is_after_him_turns_back_where_the_road_leaves_the_place() {
             if lock.stage(at) == Way::Open {
                 break;
             }
+            // He looks where he runs.
+            it.view.forward = way(at).extend(0.);
             it.moves(at + way(at) * 3.2 * (k as f32 / hz).min(1.) / hz);
             said.extend(listen(&mut it, hz, 1. / hz));
             if Lock::is_away(Place::Wharram, it.view.eye.truncate()) {

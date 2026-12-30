@@ -6,7 +6,9 @@ Usage: python tools/motion/acts.py LAYOUT.json ACT [ACT ...] > LIST.json
 An act is a name with what it needs, like `slope-20-up`, `slope-20-down-run`,
 `level`, `level-run`, `across-20`, `broken`, `steps-up`, `steps-down`, `pool`,
 `turn`, `about-20-down`, `stop`, `start`, `back`, `strafe-left`, `draw`,
-`guard`, `parry`, `swing-right`, `swing-left`, `swing-over`, `swing-under`, `fists`, `fall`.
+`guard`, `parry`, `swing-right`, `swing-left`, `swing-over`, `swing-under`, `click`, `fists`, `fall`.
+`hit-right` and the like is the swing at a man who stands near enough, and
+`combo:24` four clicks one after the other at him.
 Everything is done with the keys and the mouse of the player. Whatever comes
 after a colon is the number of pictures in the sheet, as in `level:12`.
 """
@@ -24,7 +26,9 @@ SWORD = dict(kind='castile', count=1, worn=.6)
 # The whole bodies are kept in one of so many pictures, for strain.py.
 BODIES = 4
 # How far the mouse goes in counts, right and up, and in how many seconds.
-SWINGS = dict(right=([260, 40], .35), left=([-160, 30], .3), over=([30, 420], .55), under=([40, -240], .4))
+SWINGS = dict(right=([260, 40], .35), left=([-160, 30], .3), over=([30, 420], .55), under=([40, -240], .4), click=([4, -6], .06))
+# When he clicks in a row of them, in seconds.
+ROW = [.1, .55, 1., 1.45]
 
 
 class Stage:
@@ -110,7 +114,7 @@ class Stage:
             self.steps += [{'stand': [[0., 0.], [100., 0.]]}, {'lens': SIDE}, {'look': [-100., 1., 1.5]}, {'wait': .3}]
             self.shots(name, count, 1.2)
             self.steps += [{'hold': ['W', 1.2]}, {'wait': .5}]
-        elif kind in ('draw', 'guard', 'parry', 'swing', 'fists', 'fall'):
+        elif kind in ('draw', 'guard', 'parry', 'swing', 'click', 'hit', 'combo', 'fists', 'fall'):
             self.fight(name, kind, rest, count)
         else:
             raise SystemExit(f'no act {name!r}')
@@ -118,8 +122,11 @@ class Stage:
     def fight(self, name, kind, rest, count):
         """He stands before the other man, sword in hand or with his fists."""
         armed = kind != 'fists'
+        near = 1.5 if kind in ('hit', 'combo') else 2.4
+        if kind == 'click':
+            rest = ['click']
         self.steps += [{'state': {'man': {'sword': SWORD if armed else None, 'drawn': False}}},
-                       {'stand': [[0., 0.], [3., 0.]]}, {'bring': [OTHER, [2.4, 0.], [0., 0.]]},
+                       {'stand': [[0., 0.], [3., 0.]]}, {'bring': [OTHER, [near, 0.], [0., 0.]]},
                        {'lens': dict(SIDE, **{'from': [-4.6, .6, 1.2]}, fov=42.)}, {'wait': .6}]
         if kind == 'draw':
             self.shots(name, count, 1.8)
@@ -133,6 +140,9 @@ class Stage:
             elif kind == 'parry':
                 self.shots(name, count, 1.4)
                 self.steps += [{'play': dict(seconds=1., guard=True)}, {'wait': .6}]
+            elif kind == 'combo':
+                self.shots(name, count, 2.4)
+                self.steps += [{'play': dict(seconds=2.2, strokes=[[at, .06, [4., -6.]] for at in ROW])}, {'wait': .8}]
             elif kind == 'fall':
                 # It is the other one who falls, and gets up again: `--who 1`.
                 # He may turn as he falls, so the lens keeps its place.

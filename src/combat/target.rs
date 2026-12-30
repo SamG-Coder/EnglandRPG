@@ -83,14 +83,14 @@ const TALL: [f32; 2] = [0.45, 1.70];
 /// With a stroke he comes this near from as far as that, and so fast. The
 /// blade needs so much room. He lets go once he stands nearer than `LETS_GO`.
 const COMES: [f32; 2] = [1.30, 3.4];
-const STEPS: f32 = 2.4;
-const LETS_GO: f32 = 1.66;
+const STEPS: f32 = 3.6;
+const LETS_GO: f32 = 1.76;
 /// So near he comes on foot, and no nearer.
 const MEASURE: f32 = 1.26;
 /// How far the choice moves for each radian that the view would have turned,
 /// and how far the view goes along with each metre of it, in radians.
 const PICK: f32 = 1.15;
-const LEANS: f32 = 0.35;
+const LEANS: f32 = 0.6;
 /// The share of the way each second in which his aim goes over to a man who
 /// comes into his view, or back to the line of his sight.
 const TAKES: f32 = 7.;
@@ -217,6 +217,15 @@ impl Duel {
         let up = !man.response.down() && !other.response.down();
         let holds = self.target.holds && self.may_lock();
         (holds && up && apart < LOSE).then_some(at)
+    }
+
+    /// The man before him in a fight, whom his view goes along with when he has
+    /// not locked on to him.
+    pub(crate) fn minds(&self) -> Option<Vec3> {
+        let (man, (other, at)) = (&self.fighters[0], self.meant());
+        let apart = man.last.as_ref()?.root.truncate().distance(at.truncate());
+        let up = !man.response.down() && !other.response.down() && other.plea.is_none();
+        (self.alert.on && up && apart < LOSE).then_some(at)
     }
 
     /// The way to the man he means and how far it is, if there is one.

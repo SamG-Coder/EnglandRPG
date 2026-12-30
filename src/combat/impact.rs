@@ -8,6 +8,7 @@ use super::{
     armour, clash,
     cut::{self, Contact},
     flesh::Flesh,
+    news::Shock,
     response::Site,
     sword::Span,
     wound::{self, Hit, Wound},
@@ -28,6 +29,10 @@ pub(super) struct Bind {
 /// A blow stopped by the other blade takes at least this much momentum.
 const PARRY: f32 = 0.9;
 
+/// With so much momentum two blades meet as hard as they can, and with so many
+/// joules a blow does.
+const HARD: f32 = 4.;
+const HEAVY: f32 = 40.;
 /// Joules that put a man off his own stroke.
 const UNSETTLE: f32 = 4.;
 
@@ -199,12 +204,25 @@ impl Duel {
             }
             let Bind { impulse, point, .. } = self.bind;
             self.rang = Some((Ring::Blades, point));
+            // The nearer blade says which way the other one came.
+            let from = usize::from(attack[0]);
+            let way = self.fighters[1 - from].sword.blade().tip - old[1 - from].tip;
+            self.shakes(Shock {
+                way: way.normalize_or_zero(),
+                force: (impulse / HARD).min(1.) * 0.7,
+                got: attack[1],
+                steel: true,
+            });
             self.record(json!({"kind":"parry","time":self.time(),"impulse":impulse,"point":point.to_array()}));
         }
         for i in 0..2 {
             for (k, frame) in frames.iter().enumerate() {
                 let hits = self.fighters[i].touch[k].finish();
                 self.strike(i, k, &hits, intents, frame);
+            }
+            let target = self.fighters[i].stuck.as_ref().map(|stuck| stuck.target);
+            if let Some(target) = target {
+                self.fighters[i].frees_the_blade(&frames[target], intents[i].sample.pose);
             }
         }
     }
@@ -251,8 +269,16 @@ impl Duel {
             };
             self.tell(by, to, did);
         }
+        if owner == 0 || target == 0 {
+            self.shakes(Shock {
+                way: worst.velocity.normalize_or_zero(),
+                force: (0.25 + joules / HEAVY).min(1.),
+                got: target == 0,
+                steel: false,
+            });
+        }
         let f = &mut self.fighters[target];
-        f.response.jolt(worst.velocity, joules);
+        f.gives(worst.velocity, joules);
         if !f.response.down() && joules > UNSETTLE {
             f.stop(intents[target].sample.pose, f.response.stagger + 0.10);
         }
@@ -261,20 +287,17 @@ impl Duel {
         let a = &mut self.fighters[owner];
         let loose = !a.sword.held();
         a.contacts += 1;
-        // An edge that came out the other side follows through, and so does
-        // one with nothing left before it.
-        if !loose
-            && !off
-            && a.touch[target].engaged()
-            && let Some(last) = &a.last
-        {
-            let held = a
-                .walk
-                .guard(last, a.sword.placement(), intents[owner].sample.pose);
-            let turn = last.facing.unwrap_or(Quat::IDENTITY).conjugate();
-            a.stroke
-                .withdraw(held, turn * out * (worst.depth + 0.03), 0.42);
-            a.goes_on_from_here();
+        // He follows through. Only a blade that will not go on is drawn out.
+        if !loose && !off && a.touch[target].engaged() {
+            a.stroke.slices();
+            let bone = frame.joint(worst.joint).rotation.conjugate();
+            a.stuck = Some(Stuck {
+                target,
+                joint: worst.joint,
+                out: bone * out * (worst.depth + 0.03),
+                still: 0.,
+                tip: None,
+            });
         }
         self.record(json!({"time":time, "kind":"contact", "by":owner,"target":target,
             "loose":loose,"cut":worst.cuts(),"point":worst.point.to_array(),"velocity":worst.velocity.to_array(),
@@ -372,7 +395,53 @@ impl Duel {
     }
 }
 
+/// A blade in somebody that is slower than this for so long will not come
+/// through, in metres and seconds. Then he draws it out in this time.
+const STICKS: (f32, f32) = (1.6, 0.05);
+const DRAWS_OUT: f32 = 0.30;
+
+/// A blade in somebody. The way out of the wound and the place of the point
+/// go along with the joint that it is in.
+pub(super) struct Stuck {
+    target: usize,
+    joint: usize,
+    out: Vec3,
+    /// Seconds for which it has hardly moved in there.
+    still: f32,
+    tip: Option<Vec3>,
+}
+
 impl Fighter {
+    /// Draw the blade out of somebody if it does not go on through him.
+    fn frees_the_blade(&mut self, other: &Frame, pose: crate::people::Guard) {
+        let Some(stuck) = &mut self.stuck else {
+            return;
+        };
+        if !self.touch[stuck.target].engaged() || !self.sword.held() {
+            self.stuck = None;
+            return;
+        }
+        let bone = other.joint(stuck.joint);
+        let tip = bone.rotation.conjugate() * (self.sword.blade().tip - bone.offset);
+        let last = stuck.tip.replace(tip);
+        if last.is_some_and(|last| tip.distance(last) < STICKS.0 * super::STEP) {
+            stuck.still += super::STEP;
+        } else {
+            stuck.still = 0.;
+        }
+        if stuck.still < STICKS.1 {
+            return;
+        }
+        let out = bone.rotation * stuck.out;
+        self.stuck = None;
+        if let Some(last) = &self.last {
+            let held = self.walk.guard(last, self.sword.placement(), pose);
+            let turn = last.facing.unwrap_or(Quat::IDENTITY).conjugate();
+            self.stroke.withdraw(held, turn * out, DRAWS_OUT);
+            self.goes_on_from_here();
+        }
+    }
+
     /// Keep what struck his sword arm until the arm next moves.
     fn feel(&mut self, point: Vec3, impulse: Vec3, joint: usize) {
         let joints = match joint {

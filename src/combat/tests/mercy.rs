@@ -257,8 +257,9 @@ fn combat_a_man_without_a_sword_gives_up() {
     }
 }
 
-/// Whenever he makes up his mind, no cut lands on him after that. Until then
-/// the other man goes on as before.
+/// Whenever he makes up his mind, no cut lands on him after that. A blade that
+/// is in him already still comes out at the other side. Until then the other
+/// man goes on as before.
 #[test]
 fn combat_nobody_strikes_a_man_who_gives_up() {
     let (mut swings, mut gave_up) = (0, 0);
@@ -273,7 +274,7 @@ fn combat_nobody_strikes_a_man_who_gives_up() {
             it.duel.gird(Some(Default::default()), t < 0.);
             it.duel.hold_key((0. ..0.8).contains(&t), STEP);
             it.step(0.);
-            if it.duel.gives_up(0) {
+            if it.duel.gives_up(0) && !it.man(1).touch[0].engaged() {
                 before.get_or_insert([it.man(0).contacts, it.man(0).response.wounds]);
             }
         }

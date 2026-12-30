@@ -298,19 +298,26 @@ fn look(x: f32, y: f32) -> Act {
 #[test]
 fn combat_a_held_button_never_turns_the_view() {
     let mut rig = Rig::new(mannequins());
-    rig.bout.duel.lock(false);
     let mut acts = vec![];
     for start in [0.1, 0.6] {
         acts.push((start, Act::Strike(true)));
         acts.extend((1..=14).map(|i| (start + 0.01 * f64::from(i), look(0.02, 0.004))));
     }
     acts.insert(15, (0.35, Act::Strike(false)));
-    let before = rig.view.forward;
     let mut left = acts.iter();
+    // Between the two the view may go along with the other man.
+    let mut before = None;
     for i in 1..=120 {
-        rig.draw(f64::from(i) / 60., &mut left);
-        assert!(rig.view.forward == before, "turned at {i}");
+        let t = f64::from(i) / 60.;
+        rig.draw(t, &mut left);
+        if (0.12..0.35).contains(&t) || (0.62..2.).contains(&t) {
+            let first = *before.get_or_insert(rig.view.forward);
+            assert!(rig.view.forward == first, "turned at {i}");
+        } else {
+            before = None;
+        }
     }
+    let before = rig.view.forward;
     let last = [(2.001, Act::Strike(false)), (2.4, look(0.1, 0.))];
     let mut left = last.iter();
     for i in 121..=180 {
@@ -325,6 +332,8 @@ fn combat_a_held_button_never_turns_the_view() {
 #[test]
 fn combat_locks_on_and_lets_go() {
     let mut rig = Rig::new(mannequins());
+    assert!(!rig.bout.duel.locks(), "nobody asked for a lock");
+    rig.bout.duel.lock(true);
     let acts = [
         (0.2, Act::Key(K::KeyD, true)),
         (1.6, Act::Key(K::KeyD, false)),
@@ -354,6 +363,37 @@ fn combat_locks_on_and_lets_go() {
     let turned = before.angle_to(rig.view.forward.truncate()).abs();
     assert!(turned > 0.3, "still locked on: {turned}");
     assert!(!rig.bout.mark().unwrap().locked);
+}
+
+/// Without a lock the man before him stays where he is in the picture as he
+/// goes round him, but the view stands still while he holds the button.
+#[test]
+fn combat_the_view_goes_with_the_man_before_him() {
+    for strikes in [false, true] {
+        let mut rig = Rig::new(mannequins());
+        let mut acts = vec![
+            (0.2, Act::Key(K::KeyD, true)),
+            (1.4, Act::Key(K::KeyD, false)),
+        ];
+        if strikes {
+            acts.insert(0, (0.1, Act::Strike(true)));
+        }
+        let (mut acts, before) = (acts.iter(), rig.view.forward);
+        let mut off = 0f32;
+        for i in 1..=90 {
+            let shown = rig.draw(f64::from(i) / 60., &mut acts);
+            let [man, other] = [0, 1].map(|k| shown.frames[k].root.truncate());
+            let ahead = shown.control.forward.truncate();
+            off = off.max(ahead.angle_to(other - man).abs());
+        }
+        let turned = before.angle_between(rig.view.forward);
+        println!("strikes {strikes}: turned {turned:.2}, {off:.2} off him");
+        assert!(if strikes {
+            turned == 0.
+        } else {
+            turned > 0.25 && off < 0.2
+        });
+    }
 }
 
 /// Set down somewhere else in the middle of a fight, both men begin again
@@ -423,7 +463,6 @@ fn combat_hears_short_acts_between_two_draws() {
 #[test]
 fn combat_shows_motion_evenly_and_the_view_at_once() {
     let mut rig = Rig::new(mannequins());
-    rig.bout.duel.lock(false);
     // Aside, for he slows down before he walks into the other man.
     let acts = [(0.1, Act::Key(K::KeyD, true))];
     let mut acts = acts.iter();
@@ -455,8 +494,9 @@ fn combat_shows_motion_evenly_and_the_view_at_once() {
     let turned = rig.draw(1.0004, &mut acts).control.forward;
     let angle = before.truncate().angle_to(turned.truncate()).abs();
     assert!((0.12..0.14).contains(&angle), "{angle}");
+    // The view goes a little along with the man he walks round.
     let later = rig.draw(1.03, &mut acts).control.forward;
-    assert!(later.distance(turned) < 1e-5);
+    assert!(later.distance(turned) < 0.03, "{}", later.distance(turned));
     // Paused draws show the very same moment.
     let held = rig.draw(1.03, &mut acts);
     let again = rig.draw(1.03, &mut acts);

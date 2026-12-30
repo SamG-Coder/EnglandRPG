@@ -54,6 +54,7 @@ def main():
     p.add_argument("--neural", action="store_true", help="add Neural Rendering at 50%%")
     p.add_argument("--full", action="store_true", help="four swings with all he has, 8 seconds")
     p.add_argument("--roam", action="store_true", help="walk off, run back with a swing, leave")
+    p.add_argument("--script", type=Path, help="a fight of your own, see the README")
     p.add_argument("--poses", action="store_true", help="also write poses.ndjson")
     p.add_argument("--guides", action="store_true", help="also write trace guides, about 1 GB")
     p.add_argument("--settle", action="store_true", help="three more seconds after the last swing")
@@ -72,6 +73,9 @@ def main():
         if getattr(args, name.lower()):
             env[f"ENGLANDRPG_COMBAT_{name}"] = "1"
     env["ENGLANDRPG_COMBAT_HZ"] = str(args.hz)
+    env.pop("ENGLANDRPG_COMBAT_SCRIPT", None)
+    if args.script:
+        env["ENGLANDRPG_COMBAT_SCRIPT"] = str(args.script.resolve())
     env.pop("ENGLANDRPG_COMBAT_CLOSE", None)
     if args.close:
         env["ENGLANDRPG_COMBAT_CLOSE"] = json.dumps(CLOSE[args.close])

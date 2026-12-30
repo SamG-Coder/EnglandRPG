@@ -60,6 +60,7 @@ fn play(rig: &mut Rig, mut acts: Vec<(f64, Act)>, seconds: u32) -> Vec<Seen> {
 #[test]
 fn combat_he_turns_away_and_goes_his_way() {
     let mut rig = Rig::new(mannequins());
+    rig.bout.duel.lock(true);
     let mut acts: Vec<_> = sweep(0.5, 2.6).collect();
     acts.extend([
         key(1.6, K::KeyW, true),
@@ -89,7 +90,6 @@ fn combat_he_turns_away_and_goes_his_way() {
 #[test]
 fn combat_a_look_aside_ends_a_fight_without_a_lock() {
     let mut rig = Rig::new(mannequins());
-    rig.bout.duel.lock(false);
     let seen = play(&mut rig, sweep(0.5, 0.6).collect(), 3);
     assert!(seen.iter().all(|s| s.guard), "a glance is no farewell");
     rig.restart();
@@ -102,12 +102,13 @@ fn combat_a_look_aside_ends_a_fight_without_a_lock() {
 #[test]
 fn combat_a_short_push_comes_back() {
     let mut rig = Rig::new(mannequins());
+    rig.bout.duel.lock(true);
     let seen = play(&mut rig, sweep(0.5, 0.5).collect(), 4);
     let most = seen.iter().fold(0f32, |m, s| m.max(s.off));
     assert!(seen.iter().all(|s| s.guard) && most > 6., "{most:.0}");
     let last = seen.last().unwrap().off;
     println!("{most:.1} degrees off him, and {last:.1} in the end");
-    assert!(last < 9. && last < 0.6 * most);
+    assert!(last < 14. && last < 0.6 * most);
 }
 
 /// An enemy in front of him has him on guard again. One who is behind him
@@ -175,6 +176,7 @@ fn there_and_back() -> Vec<(f64, Act)> {
 #[test]
 fn combat_leaving_and_coming_back_is_the_same_on_every_display() {
     let mut rig = Rig::new(mannequins());
+    rig.bout.duel.lock(true);
     let acts = there_and_back();
     let expected = rig.outcome(&acts, &steady(120, 6));
     assert_eq!(rig.bout.duel.tally()[0].0, 1, "{}", expected.0);

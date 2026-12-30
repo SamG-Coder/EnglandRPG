@@ -211,7 +211,9 @@ impl Arm {
         }
         self.base = Some(target.base);
         self.desired = target.angle;
-        self.angle = target.angle;
+        // His trunk can be bent so far that the command asks for more
+        // than his joints have.
+        self.angle = std::array::from_fn(|i| target.angle[i].clamp(MIN[i], MAX[i]));
         target.base
     }
 
@@ -340,10 +342,7 @@ impl Arm {
     /// How fast joint `i` may go in the next `h` seconds, back and forth.
     fn room(&self, i: usize, drive: f32, h: f32) -> [f32; 2] {
         let limit = RATE[i] * (1.75 + drive);
-        [
-            ((MIN[i] - self.angle[i]) / h).max(-limit),
-            ((MAX[i] - self.angle[i]) / h).min(limit),
-        ]
+        [MIN, MAX].map(|end| ((end[i] - self.angle[i]) / h).clamp(-limit, limit))
     }
 
     pub fn finish(

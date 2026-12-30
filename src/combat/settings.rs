@@ -265,8 +265,13 @@ mod tests {
         let mut pair = <[Settings; 2]>::default();
         pair[1].fingers[4] = 5;
         b.duel.configure(pair);
-        // The handle takes two thirds of a second to tip out of the hand.
-        b.run(100);
+        // The handle takes about a second to tip out of the hand.
+        let drops = (0..180).find(|_| {
+            b.run(1);
+            b.duel.dropped() != [false; 2]
+        });
+        println!("it falls after {drops:?} steps");
+        assert!(drops.is_some());
         assert_eq!(b.duel.dropped(), [false, true]);
     }
 

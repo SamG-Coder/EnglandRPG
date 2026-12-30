@@ -42,7 +42,7 @@ impl Duel {
         for it in [self, from] {
             it.target.reset();
             it.bind = Default::default();
-            (it.held, it.early, it.rang) = (0., false, None);
+            (it.held, it.early, it.rang, it.shock) = (0., None, None, None);
         }
     }
 }

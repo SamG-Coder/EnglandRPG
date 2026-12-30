@@ -187,7 +187,8 @@ fn easy_score() {
         ("holds", Vec2::ZERO, 90, 170, false),
     ];
     let mut novices = vec![];
-    for skill in [0.22] {
+    let skills = env::var("SKILL").unwrap_or("0.22".into());
+    for skill in skills.split(',').map(|skill| skill.parse().unwrap()) {
         for beside in [0., 0.35] {
             for (name, pull, hold, every, walks) in ways {
                 let novice = Novice {

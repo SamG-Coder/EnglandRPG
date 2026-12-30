@@ -3,11 +3,37 @@ use super::{Did, Duel, State};
 use crate::sound::Blow;
 use glam::Vec3;
 
+/// A blow that the player feels in his own hands, or on his own body.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Shock {
+    /// The way it went in the world, no longer than one.
+    pub way: Vec3,
+    /// How hard it was, up to one.
+    pub force: f32,
+    /// It has met him.
+    pub got: bool,
+    /// Two blades have met.
+    pub steel: bool,
+}
+
 impl Duel {
+    /// The player feels the hardest of several blows at once.
+    pub(super) fn shakes(&mut self, shock: Shock) {
+        if self.shock.is_none_or(|last| last.force < shock.force) {
+            self.shock = Some(shock);
+        }
+    }
+
     /// What has happened since somebody last asked: who did it to whom, by
     /// their numbers in the scene.
     pub(crate) fn news(&mut self) -> Vec<([usize; 2], Did)> {
         std::mem::take(&mut self.news)
+    }
+
+    /// The hardest blow since the last time that the player gave or got, the
+    /// way it went and how hard it was, up to one.
+    pub(crate) fn shock(&mut self) -> Option<Shock> {
+        self.shock.take()
     }
 
     /// What a sword has met since the last time that this was asked, and where.

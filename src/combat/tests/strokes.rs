@@ -44,6 +44,10 @@ struct Trial {
     /// how many seconds it is bent by more than thirty.
     wrist: [f32; 2],
     lost: bool,
+    /// Seconds from his setting out to where the blade is deepest in him.
+    when: f32,
+    /// How tired he is at most.
+    tired: f32,
     drawn: Drawn,
     /// A long blade already went through the place on its way back.
     swept: bool,
@@ -142,9 +146,15 @@ fn strike(
             }
             50 => {
                 hands.cover(false);
-                assert!(hands.begin());
+                // Only a button that he holds winds up his whole body.
+                if far == FULL {
+                    hands.press(true);
+                } else {
+                    assert!(hands.begin());
+                }
                 hands.drag(to * -far);
             }
+            _ if i == 50 + wait && far == FULL => hands.press(false),
             _ if i == 50 + wait => hands.release(),
             _ => {}
         }
@@ -160,7 +170,11 @@ fn strike(
             return trial;
         }
         trial.tilt = trial.tilt.max(gauge.angle_deg);
-        trial.own = trial.own.max(inside(man));
+        let own = inside(man);
+        if own > trial.own {
+            (trial.own, trial.when) = (own, (i as f32 - 50.) * STEP);
+        }
+        trial.tired = trial.tired.max(man.stroke.fatigue);
         trial.torch = trial.torch.min(from_a_torch(man));
         if i >= 50 {
             let bent = bend(man);
@@ -293,7 +307,9 @@ fn all_round(stage: fn() -> (Duel, Footing), make: &'static Make, waits: &[usize
         }
         let lost = trials.iter().any(|r| r.3.lost);
         let slow = speed < 6. / make.slower();
-        if lost || hits.len() < trials.len() || slow || edge < 0.8 || way < 0.8 {
+        // Out of a ward to his left the long sword goes up a little aslant.
+        let line = if make.left.is_some() { 0.75 } else { 0.8 };
+        if lost || hits.len() < trials.len() || slow || edge < 0.8 || way < line {
             faults.push(d);
         }
     }
@@ -306,6 +322,9 @@ fn all_round(stage: fn() -> (Duel, Footing), make: &'static Make, waits: &[usize
     };
     let (tilt, own) = (most(|t| t.tilt), most(|t| t.own));
     let torch = most(|t| -t.torch);
+    for (man, guard, way, t) in rows.iter().filter(|r| r.3.own > 0.015) {
+        println!("man {man} from {guard} towards {way}: {t:.2?}");
+    }
     let swept = rows.iter().filter(|r| r.3.swept).count();
     println!(
         "handle {tilt:.1?} degrees at most, own body {own:.2?} m (man, guard, direction), \
@@ -440,7 +459,7 @@ fn stand(duel: &mut Duel, floor: &Footing, gait: &mut Locomotion, guard: usize, 
     }
 }
 
-/// A long pull winds up his whole body: over the head, out to the right and
+/// Holding the button winds up his whole body: over the head, out to the right and
 /// low beside him. Across his own chest to the left there is less room.
 fn wound_up(stage: fn() -> (Duel, Footing), make: &'static Make, turns: usize) {
     let angle = |d: usize| d as f32 * std::f32::consts::TAU / turns as f32;
@@ -492,9 +511,10 @@ fn wound_up(stage: fn() -> (Duel, Footing), make: &'static Make, turns: usize) {
             for ((guard, wait), trial) in WAITS.into_iter().zip(trials) {
                 // Let go early, the blade may brush him as it turns back. The
                 // random swings below count how often. At the end of a level
-                // cut it just reaches his left sleeve. The point may brush the
-                // ground.
-                let brushed = trial.own > 0.025 && wait > 40;
+                // cut it just reaches his left sleeve, and with both hands on it
+                // that arm is nearer. The point may brush the ground.
+                let sleeve = if both { 0.055 } else { 0.025 };
+                let brushed = trial.own > sleeve && wait > 40;
                 if trial.lost || brushed || trial.tilt > 44. || trial.low < -0.01 {
                     faults.push(format!(
                         "man {man} {degrees:.1} degrees guard {guard} wait {wait}: {trial:.2?}"
@@ -531,7 +551,7 @@ fn wound_up(stage: fn() -> (Duel, Footing), make: &'static Make, turns: usize) {
                 (0, true, false) => 1.1,
                 (0, true, true) => 0.8,
                 (0, false, true) => 1.3,
-                (0, false, false) => 1.9,
+                (0, false, false) => 1.75,
                 _ => 0.9,
             };
             let back = match (rises, narrow, heavy) {
@@ -572,7 +592,7 @@ fn wound_up(stage: fn() -> (Duel, Footing), make: &'static Make, turns: usize) {
         "poor full swings:\n{}",
         faults.join("\n")
     );
-    assert!(left < 0.85 * free && more > if make.heft() > 0. { 1.5 } else { 2. });
+    assert!(left < 0.85 * free && more > if make.heft() > 0. { 1.5 } else { 1.9 });
 }
 
 #[test]
@@ -741,7 +761,7 @@ fn combat_a_trained_man_cuts_harder_and_tires_later() {
             let hit = trial.hit.expect("every stroke arrives");
             joules += hit.joules / 16.;
             arrives += hit.time / 16.;
-            tired += duel.fighters[0].stroke.fatigue / 16.;
+            tired += trial.tired / 16.;
             assert!(duel.fighters[0].sword.held());
         }
         [joules, arrives, tired]

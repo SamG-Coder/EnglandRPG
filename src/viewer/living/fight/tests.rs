@@ -450,4 +450,18 @@ fn a_button_held_since_he_began_to_draw_begins_a_stroke() {
             assert_eq!(stage.bout.duel.tally()[0].0, u32::from(holds), "{early} s");
         }
     }
+    // Just out of the scabbard it still points behind him. A click then is
+    // a cut as soon as it has come to the front.
+    let mut stage = stage();
+    looks(&mut stage, LEFT);
+    stage.run(60., 0.5);
+    draws(&mut stage, true);
+    while !stage.bout.duel.armed() {
+        stage.run(60., 1. / 60.);
+    }
+    stage.bout.hear(Act::Strike(true), Duration::ZERO, 0.);
+    stage.run(60., 0.05);
+    stage.bout.hear(Act::Strike(false), Duration::ZERO, 0.);
+    stage.run(60., 1.5);
+    assert_eq!(stage.bout.duel.tally()[0].0, 1);
 }

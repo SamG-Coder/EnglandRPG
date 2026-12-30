@@ -1,8 +1,9 @@
 //! Mouse intent is continuous. No nearest compass point, scripted target
 //! contact, or minimum damage on a click. While the button is held the sword
-//! follows the mouse, and it cuts back the other way once he lets go. A
-//! longer pull or a longer wait winds up his whole body. A plain click is a
-//! quick cut the way that comes easiest. Angles use screen right and up.
+//! follows the mouse, and it cuts back the other way once he lets go or the
+//! hand itself whips back. How far the mouse goes only says from which side.
+//! Holding the button winds up his whole body. A plain click is a quick cut
+//! the way that comes easiest. Angles use screen right and up.
 mod form;
 mod holds;
 
@@ -21,23 +22,33 @@ pub(super) fn ease(x: f32) -> f32 {
     t * t * (3. - 2. * t)
 }
 
-/// Counts of the mouse that draw the arm back for a quick cut. Between the
-/// other two he winds up for a swing with all he has.
+/// The farthest that the mouse draws the sword to a side, in counts. More
+/// changes nothing, so that the way back is never long.
 const DRAWN: f32 = 133.;
-const WOUND: [f32; 2] = [180., 420.];
+/// The hand whips back once it goes so far against the pull within so many
+/// seconds. Then the drawn blade goes along with it at once.
+const WHIPS: f32 = 60.;
+const WITHIN: f32 = 0.07;
+const SLOW: f32 = 20.;
+/// After a whip a button that is still down means nothing until he has rested
+/// for so long and moves the mouse again.
+const SPENT: f32 = 0.15;
 /// A shorter pull than this does not say which way he means to strike. Then
 /// he draws the sword over his right shoulder, to his left and over his head,
 /// one stroke after the other, and begins again after a rest of some seconds.
-const SLIGHT: f32 = 40.;
+const SLIGHT: f32 = 16.;
+/// What the mouse did just before the button went down says it too, if it
+/// went this fast, in counts within the same time as a whip.
+const BEFORE: f32 = 60.;
 const EASY: [Vec2; 3] = [
     Vec2::new(0.77, 0.64),
     Vec2::new(-0.95, 0.31),
     Vec2::new(0., 1.),
 ];
 const REST: f32 = 1.6;
-/// He also winds up without any pull, while he holds the button from the
-/// first of these times to the second.
-const HELD: [f32; 2] = [0.22, 0.80];
+/// He winds up while he holds the button from the first of these times to the
+/// second.
+const HELD: [f32; 2] = [0.17, 0.55];
 /// Seconds for which he keeps a stroke in mind that was asked for too early.
 const MINDS: f32 = 0.55;
 /// Seconds that he walks on with his arm drawn when the man he means stands
@@ -45,9 +56,16 @@ const MINDS: f32 = 0.55;
 const COMES: f32 = 0.85;
 /// Seconds that he takes to bring the sword home after a cut that nothing
 /// stopped, and how much more after one with all his strength.
-const HOME: [f32; 2] = [0.68, 0.20];
+const HOME: [f32; 2] = [0.42, 0.14];
 /// What he spends in a full swing beyond the effort of a quick cut.
 pub(super) const ALL: f32 = 0.25;
+/// The share of his whole body that even a quick cut comes out of.
+const BODY: f32 = 0.7;
+/// How long a cut takes against the times that the search for its form began
+/// with. Any shorter, and the blade no longer keeps to the way of the arm.
+const TIME: f32 = 0.9;
+/// So much longer a full swing from his left takes.
+const NARROW: f32 = 0.16;
 /// How much of that he winds up each second with the first sword, how much
 /// faster he may do it after another second, and how he comes to rest.
 const WINDING: f32 = 3.;
@@ -60,16 +78,25 @@ const EARLY: f32 = 0.3;
 pub(super) const SHOULDER: Vec3 = Vec3::new(-0.204, 0.019, 1.409);
 
 /// How far he has drawn his arm back, and for how many seconds, before a cut
-/// sets off. His hips go first, while the hand still goes back.
-const DRAWS: f32 = 0.62;
-const READS: f32 = 0.10;
+/// sets off. His hips go first, while the hand still goes back. The first of
+/// two values like these is for a light sword out of his guard, with somebody
+/// close before him. The other one is for a cut out of a ward or from far off,
+/// and for heavier swords: there the point has a longer way round, and in haste
+/// it goes through him or through the other man.
+const DRAWS: [f32; 2] = [0.55, 0.62];
+const READS: f32 = 0.02;
 /// Radians that no joint may still be away from the drawn arm then.
-const NEARLY: f32 = 0.36;
+const NEARLY: [f32; 2] = [0.50, 0.20];
+/// How far to the right a cut goes that has to be drawn with care, from the
+/// first of these to the second.
+const LEFT: [f32; 2] = [-0.2, 0.2];
 /// Seconds after which he strikes with an arm that something held up.
 const WAITS: f32 = 0.60;
 /// Seconds that the arm takes for a way of one radian as he draws it back,
 /// and as he brings it home. Four times as far takes twice as long.
-const SWIFT: f32 = 0.37;
+const SWIFT: [f32; 2] = [0.20, 0.30];
+/// He never draws it back in less than this.
+const LEAST: [f32; 2] = [0.12, 0.18];
 const CALM: f32 = 0.50;
 /// Radians a second by which the drawn arm may turn with the mouse before he
 /// sets out for it anew.
@@ -81,7 +108,7 @@ const LATE: [f32; 2] = [0.10, 0.60];
 /// off, and over how much more he comes to stop.
 const TWISTS: [f32; 2] = [0.60, 0.25];
 /// From this part of a stroke on the next one may begin.
-const RUNS_OUT: f32 = 0.92;
+const RUNS_OUT: f32 = 0.80;
 /// Metres that he sets his right foot farther ahead with a quick cut and
 /// with a full swing, what is left of that while he draws the next one, and
 /// for how many seconds the foot stays there afterwards.
@@ -91,6 +118,12 @@ const STAYS: f32 = 0.16;
 /// His guard never moves farther than this within a step, in radians, unless
 /// it is another one.
 const LEAPS: f32 = 0.15;
+/// How far each joint draws the hand in behind a blade that has met somebody,
+/// and in how many seconds.
+const SLICE: Angles = [-0.30, 0., 0., 0.55, 0., 0., 0.];
+const SLICES: f32 = 0.12;
+/// From this part of a stroke on the blade goes the way he means.
+const BRUSHES: f32 = 0.2;
 /// With both hands on the sword his chest turns this much of the way to a
 /// mark that lies to one side.
 const ROUND: f32 = 0.8;
@@ -102,11 +135,22 @@ pub(super) struct Stroke {
     slow: f32,
     /// He strikes and guards with both hands.
     both: bool,
-    /// The button is down, and this is all that the mouse has pulled since.
-    /// He may still have been busy, or something stopped him.
+    /// The button is down, and this is where the mouse has pulled since. He
+    /// may still have been busy, or something stopped him.
     asked: Option<Vec2>,
+    /// The mouse in the last moment, in counts, and where it had pulled the
+    /// sword before it began to go back.
+    hand: Vec2,
+    pulled: Vec2,
+    /// A whip has struck already, and the button is only still down. For how
+    /// long he has done nothing since.
+    spent: Option<f32>,
     /// Where the mouse has pulled the sword since he began to draw it.
     drag: Option<Vec2>,
+    /// How careful he has to be with this stroke, from nought to one, and
+    /// whether his sword is one that always asks for it.
+    care: f32,
+    heavy: bool,
     queued: Option<Vec2>,
     /// A stroke that he does as soon as he can, and how long he thinks of it.
     minds: Option<(Vec2, f32)>,
@@ -234,6 +278,8 @@ struct Cut {
     goes: bool,
     /// What he aimed at in that moment.
     aim: Option<Vec3>,
+    /// Seconds since the blade has met somebody.
+    bitten: Option<f32>,
 }
 
 /// How much longer a weaker man takes over the same arc. A quarter of the
@@ -271,6 +317,8 @@ fn turns(a: Angles, b: Angles, t: f32) -> Angles {
     std::array::from_fn(|k| mix(a[k], b[k], t))
 }
 
+/// How fast he raises his guard before a cut, each second.
+const COVERS: f32 = 7.;
 /// How fast it sinks to that and comes up again, each second.
 const SINK: f32 = 1.9;
 const RAISE: f32 = 4.5;
@@ -311,8 +359,15 @@ impl Stroke {
         if !self.ready() {
             return false;
         }
-        self.drag = Some(Vec2::ZERO);
+        let pull = self.asked.unwrap_or_default();
+        (self.drag, self.pulled) = (Some(pull), pull);
         self.held = 0.;
+        self.care = match self.does {
+            _ if self.heavy => 1.,
+            Does::Covers => 1.,
+            Does::Rests => 1. - ease(self.close),
+            Does::Strikes => 0.,
+        };
         true
     }
 
@@ -321,10 +376,14 @@ impl Stroke {
     /// begin before it went up he does it a little later.
     pub fn press(&mut self, down: bool) {
         if down {
-            self.asked = Some(Vec2::ZERO);
+            let flick = Some(self.hand).filter(|hand| hand.length() > BEFORE);
+            self.asked = Some(flick.unwrap_or_default().clamp_length_max(DRAWN));
+            (self.hand, self.spent) = (Vec2::ZERO, None);
             self.begin();
         } else if let Some(pull) = self.asked.take() {
-            if self.drag.is_some() {
+            if self.spent.is_some() {
+                self.drag = None;
+            } else if self.drag.is_some() {
                 self.release();
             } else {
                 self.minds = Some((pull, MINDS));
@@ -348,9 +407,20 @@ impl Stroke {
     pub fn drag(&mut self, movement: Vec2) -> bool {
         let taken = self.asked.is_some() || self.drag.is_some();
         if movement.is_finite() {
+            let side = self.asked.filter(|_| self.spent.is_some());
+            self.hand += movement;
             for pull in [&mut self.asked, &mut self.drag].into_iter().flatten() {
-                *pull = (*pull + movement).clamp_length_max(900.);
+                *pull = (*pull + movement).clamp_length_max(DRAWN);
             }
+            // Whoever slashes back again means the next stroke as well.
+            if let Some(side) = side
+                && self.hand.dot(-side.normalize_or_zero()) > WHIPS
+            {
+                self.minds = Some((side, MINDS));
+                self.asked = Some(-side.normalize() * DRAWN);
+                self.hand = Vec2::ZERO;
+            }
+            self.whips();
         }
         taken
     }
@@ -378,6 +448,26 @@ impl Stroke {
         self.comes = 0.;
     }
 
+    /// The hand whips back and takes the blade along as soon as the arm is
+    /// drawn. The button may stay down. Then he goes on from the other side.
+    fn whips(&mut self) {
+        let Some(pull) = self.drag.filter(|_| self.asked.is_some()) else {
+            return;
+        };
+        // A hand that goes slowly only leads the sword to another side.
+        if self.hand.length() < SLOW || self.hand.dot(self.pulled) >= 0. {
+            self.pulled = pull;
+        }
+        let back = -self.pulled.normalize_or_zero();
+        if self.pulled.length() >= SLIGHT && self.hand.dot(back) > WHIPS {
+            let way = self.hand.normalize();
+            self.drag = Some(-way * DRAWN);
+            self.release();
+            (self.asked, self.spent) = (Some(way * DRAWN), Some(0.));
+            self.hand = Vec2::ZERO;
+        }
+    }
+
     /// He cannot reach the man he means from here.
     pub fn too_far(&mut self, far: bool) {
         self.far = far;
@@ -389,6 +479,7 @@ impl Stroke {
             (self.drag, self.queued, self.minds) = (None, None, None);
             // The button that is still down means nothing any more.
             self.asked = None;
+            self.hand = Vec2::ZERO;
         }
     }
 
@@ -505,8 +596,9 @@ impl Stroke {
     /// hurries to strike and to cover himself.
     pub fn haste(&self) -> f32 {
         let strikes = self.action.is_some() || self.drag.is_some() || self.queued.is_some();
+        let body = BODY * if strikes { 1. - self.care } else { 1. };
         if strikes || self.guard {
-            1. + ALL * self.action.as_ref().map_or(0., |cut| cut.wind)
+            1. + ALL * self.action.as_ref().map_or(body, |cut| cut.wind.max(body))
         } else {
             0.65
         }
@@ -541,6 +633,17 @@ impl Stroke {
     }
     pub fn interrupt(&mut self, from: Guard, seconds: f32) {
         self.give_up(from, Vec3::ZERO, seconds);
+    }
+
+    /// His blade has met somebody. He draws the hand in as the stroke goes on,
+    /// and the edge slices on through and out at the side. A blade that still
+    /// goes back has only brushed him.
+    pub fn slices(&mut self) {
+        if let Some(cut) = &mut self.action
+            && cut.phase() > BRUSHES
+        {
+            cut.bitten.get_or_insert(0.);
+        }
     }
 
     /// Give up the stroke and move the grip along `out` before recovering.
@@ -584,6 +687,14 @@ impl Stroke {
         (1. - (late - LATE[0]).max(0.) / LATE[1]).max(0.25) * (1. - twists)
     }
 
+    /// A value between the one for haste and the one for care. For a cut from
+    /// his left the blade goes back across the other man and his own chest.
+    /// In haste it would hit both of them on its way.
+    fn careful(&self, [hasty, careful]: [f32; 2]) -> f32 {
+        let left = (self.last_angle.cos() - LEFT[0]) / (LEFT[1] - LEFT[0]);
+        mix(hasty, careful, self.care.max(left.clamp(0., 1.)))
+    }
+
     /// Where the arm goes on from, and how it moves.
     fn at(&self, arm: Reached) -> Motion {
         (self.place.filter(|own| way(own.place, arm.angle) < 0.4)).unwrap_or(Motion {
@@ -601,6 +712,7 @@ impl Stroke {
             self.both = arm.both;
         }
         self.slow = make.slow(self.both);
+        self.heavy = make.heft() > 0.;
         // One stroke ends where the next begins. Nobody brings the sword home
         // between them, or before he covers himself.
         if self.asked.is_some() || self.minds.is_some() || self.guard {
@@ -614,19 +726,26 @@ impl Stroke {
                 self.does = Does::Rests;
             }
         }
-        if self.drag.is_none()
-            && let Some(pull) = self.asked
-            && self.begin()
-        {
-            self.drag = Some(pull);
+        let idle = !self.busy() && self.minds.is_none();
+        if let Some(rests) = self.spent.as_mut().filter(|_| idle) {
+            *rests += dt;
+            // He still holds it, and means to strike once more.
+            if *rests > SPENT && self.hand.length() > SLOW {
+                self.spent = None;
+            }
         }
+        if self.drag.is_none() && self.asked.is_some() && self.spent.is_none() {
+            self.begin();
+        }
+        self.whips();
+        self.hand *= (-dt / WITHIN).exp();
         self.rested += dt;
         if self.rested > REST {
             self.easy = 0;
         }
         if let Some((pull, left)) = self.minds {
             self.minds = (left > dt).then_some((pull, left - dt));
-            if self.asked.is_none() && self.begin() {
+            if (self.asked.is_none() || self.spent.is_some()) && self.begin() {
                 (self.drag, self.minds) = (Some(pull), None);
                 self.release();
             }
@@ -646,7 +765,7 @@ impl Stroke {
             self.wind = 0.;
         }
         self.cover =
-            (self.cover + dt * if self.guard && !strikes { 4.6 } else { -4.6 }).clamp(0., 1.);
+            (self.cover + dt * if self.guard && !strikes { COVERS } else { -4.6 }).clamp(0., 1.);
         let holds = self.holds();
         let ward = if self.sure > 0. {
             between(holds.cover, ward(holds, self.side), ease(self.sure))
@@ -707,7 +826,15 @@ impl Stroke {
         // The shoulder rises with the hand.
         trunk.grip = arm.pose.grip;
         let turn = Some((form.arm(phase), by, trunk.turn));
-        let joints = self.go(Does::Strikes, form.drawn, turn, dt, arm);
+        let mut joints = self.go(Does::Strikes, form.drawn, turn, dt, arm);
+        let slices = (self.action.as_mut()).and_then(|cut| cut.bitten.as_mut());
+        if let Some(t) = slices {
+            *t += dt;
+            let far = ease(*t / SLICES);
+            for (joint, by) in joints.iter_mut().zip(SLICE) {
+                *joint += by * far;
+            }
+        }
         sample.pose = Guard {
             joints: Some(joints),
             ..trunk
@@ -796,10 +923,11 @@ impl Stroke {
             let from = self.at(arm);
             let far = way(from.place, goal);
             let slow = self.slow;
+            let [swift, least] = [SWIFT, LEAST].map(|it| self.careful(it));
             // To cover himself he is as fast as he can be.
             self.glide = match does {
                 Does::Covers => None,
-                Does::Strikes => Some(slow * (SWIFT * far.sqrt()).clamp(0.12, 0.60)),
+                Does::Strikes => Some(slow * (swift * far.sqrt()).clamp(least, 0.60)),
                 Does::Rests => {
                     let own = self.recovery.as_ref().map_or(0., |home| home.duration);
                     Some((slow * (CALM * far.sqrt()).clamp(0.25, 0.9)).max(own))
@@ -843,11 +971,8 @@ impl Stroke {
             self.last_angle + delta.clamp(-dt * 15., dt * 15.)
         };
         if self.drag.is_some() && self.load > 0.4 {
-            let share = |x: f32, [from, to]: [f32; 2]| (x - from) / (to - from);
-            let mut far = share(offset.length(), WOUND);
-            if self.asked.is_some() {
-                far = far.max(share(self.held, HELD));
-            }
+            let held = if self.asked.is_some() { self.held } else { 0. };
+            let far = (held - HELD[0]) / (HELD[1] - HELD[0]);
             let goal = far.clamp(0., room(self.present(make)));
             let able = (self.slow * if self.both { BOTH } else { 1. }).recip();
             let most = WINDING * able;
@@ -892,20 +1017,28 @@ impl Stroke {
         line.dir = settle(line);
         self.wind = line.wind;
         let form = form(line);
-        let draw = (offset.length() / DRAWN).min(1.);
-        let strength = 0.49 + 0.30 * draw + 0.21 * ease(self.held / 0.34);
+        let strength = 0.79 + 0.21 * ease(self.held / 0.34);
         let able = able * (1. - 0.38 * self.fatigue);
         self.fatigue = (self.fatigue + strength * (0.16 + 0.20 * line.wind)).min(1.);
+        // Across his own chest he has less room to put his body into it. With
+        // both hands the form itself already comes back less far.
+        let left = ((line.dir.x - 0.7) / 0.2).clamp(0., 1.);
+        let slower = if self.both {
+            1.
+        } else {
+            1. + NARROW * left * line.wind
+        };
         self.action = Some(Cut {
             waited: 0.,
             elapsed: 0.,
-            duration: form.time * longer(able),
+            duration: TIME * form.time * longer(able) * slower,
             effort: strength * (1. + 0.6 * line.wind) * able,
             direction: line.dir,
             wind: line.wind,
             form,
             goes: false,
             aim: None,
+            bitten: None,
         });
     }
 
@@ -922,10 +1055,11 @@ impl Stroke {
         let done = 1. - left / far.max(0.05);
         self.load = self.load.max(done.min(self.load + dt * 6.));
         let read = self.held >= READS;
+        let [draws, nearly] = [DRAWS, NEARLY].map(|it| self.careful(it));
         if let Some(cut) = self.action.as_mut() {
             self.held += dt;
             cut.waited += dt;
-            if self.load > DRAWS && left < NEARLY && read || cut.waited > WAITS * self.slow {
+            if self.load > draws && left < nearly && read || cut.waited > WAITS * self.slow {
                 (cut.goes, cut.aim) = (true, self.aim);
             }
         }
@@ -1054,6 +1188,64 @@ mod tests {
         assert!(way.y < -0.9 && wind > 0.9);
     }
 
+    /// The hand whips back while he still holds the button, and the blade goes
+    /// with it. Slashed back once more it cuts the other way.
+    #[test]
+    fn the_blade_goes_along_with_a_hand_that_whips_back() {
+        let mut man = Man::default();
+        man.stroke.press(true);
+        let mut goes = vec![];
+        for i in 0..260 {
+            man.stroke.drag(match i {
+                0..8 => Vec2::new(12., 0.),
+                50..58 | 110..118 => Vec2::new(if i < 60 { -20. } else { 20. }, 0.),
+                _ => Vec2::ZERO,
+            });
+            let before = man.ways.len();
+            man.step();
+            if man.ways.len() > before {
+                goes.push((i, man.ways[before]));
+            }
+        }
+        let [(first, left), (second, right)] = goes[..] else {
+            panic!("{goes:?}")
+        };
+        assert!((50..75).contains(&first) && left.x < -0.9, "{goes:?}");
+        assert!((110..170).contains(&second) && right.x > 0.9, "{goes:?}");
+        // The button that is still down means nothing after that.
+        man.stroke.press(false);
+        man.clicks(&[], 120);
+        assert_eq!(man.ways.len(), 2);
+    }
+
+    /// Slowly led round to the other side, the sword only follows.
+    #[test]
+    fn a_slow_hand_does_not_strike() {
+        let mut man = Man::default();
+        man.stroke.press(true);
+        man.stroke.drag(Vec2::new(120., 0.));
+        for _ in 0..240 {
+            man.stroke.drag(Vec2::new(-1., 0.));
+            man.step();
+        }
+        assert!(man.ways.is_empty() && man.stroke.last_angle.cos() > 0.9);
+    }
+
+    /// Whoever flicks the mouse aside and clicks means that side.
+    #[test]
+    fn a_flick_just_before_the_click_says_the_way() {
+        for (rests, sideways) in [(2, true), (60, false)] {
+            let mut man = Man::default();
+            for _ in 0..4 {
+                man.stroke.drag(Vec2::new(-35., 0.));
+                man.step();
+            }
+            man.clicks(&[], rests);
+            man.clicks(&[0], 90);
+            assert_eq!(man.ways[0].x > 0.95, sideways, "{:?}", man.ways);
+        }
+    }
+
     #[test]
     fn short_gestures_survive_one_refresh() {
         let mut man = Man::default();
@@ -1160,6 +1352,7 @@ mod tests {
         // later if it cannot come at all.
         let [_, mut man] = Man::both();
         man.arm.waits = true;
+        man.step();
         man.clicks(&[0], 60);
         assert!(man.ways.is_empty());
         man.clicks(&[], 160);

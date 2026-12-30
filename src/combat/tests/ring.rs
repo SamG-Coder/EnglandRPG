@@ -298,10 +298,16 @@ fn the_constable_has_the_place_until_a_cut_is_meant_for_somebody_else() {
     assert!(it.duel.armed());
     rooms(&mut it, man);
     assert_eq!(it.duel.second(), constable);
+    // What they have done to him so far does not matter here.
+    it.duel.fighters[0].response = Default::default();
     let mut took = false;
     for i in 0..240 {
         it.look = it.at(man).normalize();
         if i % 80 == 10 {
+            // Nobody loses the place while his blade is on its way.
+            while it.duel.fighters[1].stroke.attacking() {
+                it.step(Vec2::ZERO);
+            }
             it.duel.press(true);
             assert_eq!(
                 it.duel.second(),
@@ -312,8 +318,11 @@ fn the_constable_has_the_place_until_a_cut_is_meant_for_somebody_else() {
         if i % 80 == 40 {
             it.duel.press(false);
         }
-        took |= it.duel.man(man).unwrap().response.wounds > 0;
         it.step(Vec2::ZERO);
+        took |= it.duel.man(man).unwrap().response.wounds > 0;
+        if took {
+            break;
+        }
     }
     assert!(took, "the cut went past him");
     for _ in 0..240 {
@@ -486,5 +495,35 @@ fn what_they_cost() {
             1e6 * mean,
             1e6 * longest
         );
+    }
+}
+
+/// They are at him while he draws. The blade must not stay caught between his
+/// free arm and his side, whichever way he turns and whoever hits him.
+#[test]
+fn a_sword_drawn_among_them_comes_up_into_his_guard() {
+    let makes = Make::one_handed();
+    for (count, turns, wait) in [(1, 1, 2.5), (2, 1, 2.3), (3, 1, 2.5), (4, 2, 2.7)] {
+        let mut it = Yard::new(count, 2.4);
+        it.duel.gird(Some(&makes[0]), false);
+        it.duel.arm(count, Some(&makes[1]));
+        while it.time() < wait {
+            it.look = it.at(count).normalize();
+            it.step(Vec2::ZERO);
+        }
+        it.duel.gird(Some(&makes[0]), true);
+        let (mut free, mut up) = (None, None);
+        while up.is_none() && it.time() < wait + 4.5 && !it.duel.down() {
+            it.look = it.at(turns).normalize();
+            it.step(Vec2::ZERO);
+            let him = &it.duel.fighters[0];
+            let blade = him.sword.blade();
+            if him.sword.held() {
+                let since = it.time() - *free.get_or_insert(it.time());
+                up = ((blade.tip - blade.base).z > 0.35).then_some(since);
+            }
+        }
+        println!("{count} round him, he turns to {turns}: up after {up:.2?} s");
+        assert!(it.duel.down() || up.is_some_and(|up| up < 1.5));
     }
 }

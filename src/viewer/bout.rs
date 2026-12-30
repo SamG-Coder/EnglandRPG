@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     bread::{Errand, Load},
-    combat::{Duel, Mark, Moment, RATE, STEP, Stand},
+    combat::{Duel, Mark, Moment, RATE, STEP, Shock, Stand},
     gate::Gate,
     motion::Pose,
     people::{Frame, Rigid},
@@ -30,6 +30,60 @@ mod tests;
 
 /// Rounding left over from summing display intervals, in steps.
 const SLACK: f64 = 1e-3;
+/// As a blow lands the fight all but stops for a moment, so that he sees and
+/// feels it: seconds for the lightest and for the hardest one, how much of that
+/// where blade meets blade, and how fast it goes on meanwhile.
+const STOPS: [f32; 2] = [0.035, 0.095];
+const STEEL: f32 = 0.7;
+const CRAWLS: f64 = 0.08;
+
+/// The time of the fight against that of the wall. A blow holds it up from the
+/// end of the step in which it lands, so every display shows the same fight.
+#[derive(Clone, Copy, Default)]
+struct Clock {
+    /// Seconds on the wall since he began.
+    real: f64,
+    /// A moment on the wall and in the fight from which on they are known.
+    since: [f64; 2],
+    /// From when to when on the wall the last blow holds the fight up.
+    halt: [f64; 2],
+}
+
+impl Clock {
+    /// How far the fight is at this moment on the wall.
+    fn fight(&self, real: f64) -> f64 {
+        let [from, until] = self.halt;
+        let slow = (real.min(until) - from).max(0.);
+        self.since[1] + real - self.since[0] - slow * (1. - CRAWLS)
+    }
+
+    /// When on the wall the fight comes to this moment, at the earliest where
+    /// the times are known from.
+    fn real(&self, fight: f64) -> f64 {
+        let [from, until] = self.halt;
+        let left = fight - self.since[1];
+        let free = from - self.since[0];
+        let slow = (until - from) * CRAWLS;
+        if left <= free {
+            self.since[0] + left
+        } else if left <= free + slow {
+            from + (left - free) / CRAWLS
+        } else {
+            until + left - free - slow
+        }
+    }
+
+    /// A blow lands at this moment of the fight and holds it up for so long.
+    fn holds_up(&mut self, fight: f64, long: f64) {
+        let from = self.real(fight);
+        if from < self.halt[1] {
+            self.halt[1] = self.halt[1].max(from + long);
+        } else {
+            self.since = [from, fight];
+            self.halt = [from, from + long];
+        }
+    }
+}
 
 /// Who moves the viewpoint during this draw.
 #[derive(Clone, Copy, PartialEq)]
@@ -103,6 +157,9 @@ pub(super) struct Bout {
     /// step ends at that time or less than one step after it.
     now: f64,
     steps: u64,
+    clock: Clock,
+    /// The last blow, until the lens has had it.
+    shock: Option<Shock>,
     /// The player's viewpoint after the last step, and how it was aimed at
     /// the start of that step.
     control: Camera,
@@ -122,9 +179,9 @@ pub(super) struct Bout {
 }
 
 impl Bout {
-    /// He locks on to a man he fights until the player lets go.
+    /// The view stays the player's. He locks on to a man when he asks for it.
     pub fn new(mut duel: Box<Duel>, control: Camera) -> Self {
-        duel.lock(true);
+        duel.lock(false);
         duel.begin(false);
         Self {
             duel,
@@ -133,6 +190,8 @@ impl Bout {
             acts: VecDeque::new(),
             now: 0.,
             steps: 0,
+            clock: Clock::default(),
+            shock: None,
             control,
             aim: control.forward,
             given: None,
@@ -159,6 +218,7 @@ impl Bout {
         self.input.clear_pending();
         self.now = 0.;
         self.steps = 0;
+        (self.clock, self.shock) = (Clock::default(), None);
         self.given = None;
         self.away = false;
         self.stages = None;
@@ -248,9 +308,13 @@ impl Bout {
     /// Place acts on this clock, `age` before the end of the coming draw.
     /// One that is older than the draw, as after a stall, counts at once.
     pub fn hear(&mut self, act: Act, age: Duration, dt: f32) {
-        let end = self.now + f64::from(dt);
-        let at = (end - age.as_secs_f64()).max(self.now);
-        self.acts.push_back((at, act));
+        let since = (f64::from(dt) - age.as_secs_f64()).max(0.);
+        self.acts.push_back((self.clock.real + since, act));
+    }
+
+    /// The blow that he has felt since the last picture.
+    pub fn shock(&mut self) -> Option<Shock> {
+        self.shock.take()
     }
 
     /// While the picture is dark only the keys go on. What the hand does with
@@ -304,10 +368,13 @@ impl Bout {
             let stage = self.step(&mut world, lead, view, 0.).0;
             self.stages = Some([stage.clone(), stage]);
         }
-        self.now += f64::from(dt);
-        let reached = self.now * f64::from(RATE);
-        let due = (reached - SLACK).ceil().max(0.) as u64;
-        while self.steps < due {
+        self.clock.real += f64::from(dt);
+        loop {
+            self.now = self.clock.fight(self.clock.real);
+            let due = (self.now * f64::from(RATE) - SLACK).ceil().max(0.) as u64;
+            if self.steps >= due {
+                break;
+            }
             // Spread a route's travel over all the steps of this draw.
             let mut goal = view;
             let share = 1. / (due - self.steps) as f32;
@@ -319,7 +386,14 @@ impl Bout {
             cut |= landed;
             let [_, last] = self.stages.take().unwrap();
             self.stages = Some([last, stage]);
+            if let Some(shock) = self.duel.shock() {
+                let long = STOPS[0] + (STOPS[1] - STOPS[0]) * shock.force;
+                let long = f64::from(long * if shock.steel { STEEL } else { 1. });
+                (self.clock).holds_up(self.steps as f64 / f64::from(RATE), long);
+                self.shock = Some(shock);
+            }
         }
+        let reached = self.now * f64::from(RATE);
         let ahead = (self.steps as f64 - reached).clamp(0., 1.) as f32;
         let [from, to] = self.stages.as_ref().unwrap();
         let ahead = if f64::from(ahead) <= SLACK { 0. } else { ahead };
@@ -420,7 +494,13 @@ impl Bout {
     pub fn aiming(&self) -> bool {
         self.acts
             .iter()
-            .fold(self.duel.aiming(), |on, (_, act)| self.aims(on, act))
+            .fold(self.holds(), |on, (_, act)| self.aims(on, act))
+    }
+
+    /// While he holds the button the mouse belongs to the sword, even if he
+    /// has covered himself since or his stroke is over.
+    fn holds(&self) -> bool {
+        self.duel.aiming() || self.pulls && self.duel.armed()
     }
 
     fn aims(&self, on: bool, act: &Act) -> bool {
@@ -438,7 +518,7 @@ impl Bout {
         if self.aim != self.control.forward && t < 1. {
             view.forward = self.aim.lerp(self.control.forward, t).normalize();
         }
-        let mut aiming = self.duel.aiming();
+        let mut aiming = self.holds();
         let mut locked = self.duel.foe().is_some();
         for (_, act) in &self.acts {
             aiming = self.aims(aiming, act);
@@ -466,7 +546,8 @@ impl Bout {
                 self.input.key(k, state, false, false);
             }
             Act::Point { motion, turn: by } => {
-                if self.duel.drag(motion) || lead != Lead::Player {
+                let holds = self.holds();
+                if self.duel.drag(motion) || holds || lead != Lead::Player {
                     return;
                 }
                 let by = if self.duel.foe().is_some() {
@@ -504,7 +585,7 @@ impl Bout {
     ) -> (Stage, Option<usize>, bool) {
         let start = self.steps as f64 + SLACK;
         while let Some(&(at, act)) = self.acts.front()
-            && at * f64::from(RATE) <= start
+            && self.clock.fight(at) * f64::from(RATE) <= start
         {
             self.acts.pop_front();
             self.take(act, lead);
@@ -530,6 +611,7 @@ impl Bout {
         }
         keys.axes.z = 0.;
         self.aim = self.control.forward;
+        let holds = self.holds();
         if carried.is_none()
             && let Some(locked) = self.locked.take()
         {
@@ -571,8 +653,11 @@ impl Bout {
             if let Some(foe) = self.duel.foe() {
                 self.gaze.keep_to(control, foe, self.duel.aside(), dt);
             } else {
-                self.gaze.rest();
                 turn(control, keys.yaw * dt, keys.tilt * dt);
+                match self.duel.minds() {
+                    Some(foe) if !holds => self.gaze.goes_with(control, foe, dt),
+                    _ => self.gaze.rest(),
+                }
                 chase::limit_pitch(control);
             }
             let way = way.filter(|_| !self.duel.on_guard() && !self.duel.down());

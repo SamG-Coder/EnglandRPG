@@ -345,9 +345,15 @@ impl Fighter {
         }
     }
 
-    /// He draws his sword, and it is not his to use yet.
+    /// He draws his sword, and it is not his to use yet. Out of the scabbard
+    /// it still points behind him. A stroke from there would have to go
+    /// through him.
     pub(super) fn draws(&self) -> bool {
-        let soon = |gird: &Gird| gird.wanted() && !gird.free();
+        let front = self.last.as_ref().and_then(|frame| frame.facing);
+        let front = front.unwrap_or(Quat::IDENTITY) * Vec3::NEG_Y;
+        let blade = self.sword.blade();
+        let behind = (blade.tip - blade.base).dot(front) < 0.;
+        let soon = |gird: &Gird| gird.wanted() && (!gird.free() || gird.at < OUT && behind);
         !self.response.down() && self.gird.as_ref().is_some_and(soon)
     }
 

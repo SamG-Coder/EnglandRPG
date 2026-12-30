@@ -158,6 +158,11 @@ impl Player {
         self.camera.zoom(steps);
     }
 
+    /// A blow throws the lens round a little.
+    pub fn throw(&mut self, way: Vec3, looks: Vec3, force: f32) {
+        self.camera.throw(way, looks, force);
+    }
+
     /// Fit an opponent into the view beside the man himself.
     pub fn frame_pair(&mut self, proximity: f32, dt: f32) {
         self.camera.frame_pair(proximity, dt);

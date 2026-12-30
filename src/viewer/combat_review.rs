@@ -10,6 +10,9 @@ pub(super) struct Script {
     /// he holds the button.
     swings: &'static [(u32, Vec2)],
     pull: u32,
+    /// Strokes that differ in how long he holds the button: when he presses
+    /// it, for how long, and how far the mouse goes in all meanwhile.
+    clicks: &'static [(u32, u32, Vec2)],
     steps: &'static [(K, u32, u32)],
     /// He raises his guard and lowers it again.
     guard: &'static [(u32, bool)],
@@ -32,6 +35,7 @@ pub(super) const QUICK: Script = Script {
         (299, Vec2::new(7.0, 5.0)),
     ],
     pull: 20,
+    clicks: &[],
     steps: &[
         (K::KeyW, 99, 114),
         (K::KeyS, 130, 158),
@@ -62,6 +66,7 @@ pub(super) const FULL: Script = Script {
         (340, Vec2::new(-13.0, 2.0)),
     ],
     pull: 42,
+    clicks: &[],
     steps: &[
         (K::KeyW, 23, 34),
         (K::KeyS, 77, 99),
@@ -87,6 +92,7 @@ const ROAM: Script = Script {
     length: 760,
     swings: &[(476, Vec2::new(4.0, 12.0))],
     pull: 42,
+    clicks: &[],
     steps: &[
         (K::KeyW, 78, 306),
         (K::ShiftLeft, 180, 306),
@@ -107,7 +113,62 @@ const ROAM: Script = Script {
     ],
 };
 
+/// A script from a file, as somebody writes it to try something out.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Written {
+    length: u32,
+    #[serde(default)]
+    clicks: Vec<(u32, u32, [f32; 2])>,
+    /// Keys by their letter, `^` for Shift.
+    #[serde(default)]
+    steps: Vec<(char, u32, u32)>,
+    #[serde(default)]
+    guard: Vec<(u32, bool)>,
+    #[serde(default)]
+    looks: Vec<(u32, u32, f32)>,
+    pictures: Vec<u32>,
+}
+
 impl Script {
+    /// It is read once and stays until the program ends.
+    fn read(path: &std::ffi::OsStr) -> Result<&'static Self> {
+        fn keep<T>(all: Vec<T>) -> &'static [T] {
+            Box::leak(all.into_boxed_slice())
+        }
+        let text = fs::read(path).context("script of a fight")?;
+        let it: Written = serde_json::from_slice(&text)?;
+        let key = |name: char| {
+            Ok(match name {
+                'W' => K::KeyW,
+                'A' => K::KeyA,
+                'S' => K::KeyS,
+                'D' => K::KeyD,
+                'Q' => K::KeyQ,
+                '^' => K::ShiftLeft,
+                _ => bail!("no key {name} in a fight"),
+            })
+        };
+        let steps = it.steps.into_iter();
+        let steps = steps.map(|(name, from, to)| Ok((key(name)?, from, to)));
+        let clicks = it.clicks.into_iter();
+        Ok(Box::leak(Box::new(Self {
+            length: it.length,
+            swings: &[],
+            pull: 0,
+            clicks: keep(
+                clicks
+                    .map(|(at, held, way)| (at, held, way.into()))
+                    .collect(),
+            ),
+            steps: keep(steps.collect::<Result<_>>()?),
+            guard: keep(it.guard),
+            looks: keep(it.looks),
+            peace: false,
+            pictures: keep(it.pictures),
+        })))
+    }
+
     /// What the player does at one of these moments.
     pub(super) fn acts(&self, moment: u32) -> Vec<Act> {
         let mut acts = vec![];
@@ -123,6 +184,16 @@ impl Script {
             }
             if (start..end).contains(&moment) {
                 let turn = Vec2::ZERO;
+                acts.push(Act::Point { motion, turn });
+            }
+        }
+        for &(start, held, way) in self.clicks {
+            let end = start + held;
+            if moment == start || moment == end {
+                acts.push(Act::Strike(moment == start));
+            }
+            if (start..end).contains(&moment) {
+                let (motion, turn) = (way / held as f32, Vec2::ZERO);
                 acts.push(Act::Point { motion, turn });
             }
         }
@@ -223,7 +294,9 @@ impl Live {
             self.close = Some((man, offset.into()));
         }
         let image = |moment: u32| (moment * hz).div_ceil(60);
-        let script = if std::env::var_os("ENGLANDRPG_COMBAT_FULL").is_some() {
+        let script = if let Some(path) = std::env::var_os("ENGLANDRPG_COMBAT_SCRIPT") {
+            Script::read(&path)?
+        } else if std::env::var_os("ENGLANDRPG_COMBAT_FULL").is_some() {
             &FULL
         } else if std::env::var_os("ENGLANDRPG_COMBAT_ROAM").is_some() {
             &ROAM

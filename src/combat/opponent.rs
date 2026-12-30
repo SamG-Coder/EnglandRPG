@@ -504,7 +504,7 @@ impl Opponent {
             self.last = choice;
             rival.stroke.drag(STROKES[choice % STROKES.len()]);
             (self.winding, self.begins) = (true, true);
-            self.wait = 0.26 + 0.22 * self.chance();
+            self.wait = 0.38 + 0.24 * self.chance();
         }
     }
 

@@ -24,7 +24,6 @@ fn push(seen: &[[f32; 2]]) -> f32 {
 #[test]
 fn combat_the_view_comes_round_to_him_softly() {
     let mut rig = Rig::new(mannequins());
-    rig.bout.duel.lock(false);
     turns(&mut rig, vec![(0.1, look(0.6, 0.))], 30);
     rig.bout.duel.lock(true);
     let seen = turns(&mut rig, vec![], 60);
@@ -66,6 +65,7 @@ fn combat_the_key_locks_on_to_a_man_at_peace() {
 #[test]
 fn combat_the_view_stands_still_during_the_first_stroke() {
     let mut rig = Rig::at_peace(mannequins());
+    rig.bout.duel.lock(true);
     let before = *turns(&mut rig, vec![(0.1, look(0.7, 0.))], 40)
         .last()
         .unwrap();
@@ -86,6 +86,7 @@ fn combat_the_view_stands_still_during_the_first_stroke() {
 #[test]
 fn combat_the_view_follows_him_round_without_a_jerk() {
     let mut rig = Rig::new(mannequins());
+    rig.bout.duel.lock(true);
     let keys = [(K::KeyD, 0.5, 1.6), (K::KeyA, 1.6, 2.7), (K::KeyW, 2.7, 3.)];
     let mut acts: Vec<(f64, Act)> = vec![];
     for (key, from, to) in keys {
@@ -101,6 +102,7 @@ fn combat_the_view_follows_him_round_without_a_jerk() {
 #[test]
 fn combat_the_view_answers_the_mouse_while_he_is_locked_on() {
     let mut rig = Rig::new(mannequins());
+    rig.bout.duel.lock(true);
     let still = *turns(&mut rig, vec![], 40).last().unwrap();
     let at = rig.time;
     let sweep = |i: usize| (at + 0.01 + i as f64 / 60., look(0.015, 0.008));

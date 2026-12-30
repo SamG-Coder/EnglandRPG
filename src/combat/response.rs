@@ -79,7 +79,9 @@ impl Response {
         let energy = (joules / 30.).min(1.2);
         self.stagger = (0.10 + energy * 0.33).min(0.46);
         self.onset = 0.;
-        self.impact = velocity.normalize_or_zero() * energy;
+        // Even a light cut makes him start. A heavy one cannot throw him much
+        // farther than that.
+        self.impact = velocity.normalize_or_zero() * energy.sqrt();
     }
 
     /// Be run into and pushed to this speed.
@@ -234,9 +236,13 @@ impl Response {
         if let Some(arm) = &mut pose.joints {
             arm[0] -= 1.8 * sag;
         }
-        pose.turn -= 0.41 * v.x;
-        pose.bank += 0.24 * v.x;
-        pose.lean += -0.25 * v.y + 0.19 * weak;
+        // His trunk is thrown the way of the blow, faster than he would move
+        // it himself. His hips go after it, and his knees give.
+        pose.drive = pose.drive.max(jolt);
+        pose.turn -= 0.62 * v.x;
+        pose.bank += 0.40 * v.x;
+        pose.lean += -0.45 * v.y + 0.19 * weak;
+        pose.hips += Vec3::new(0.09 * v.x, 0.10 * v.y, -0.05 * jolt);
     }
 }
 

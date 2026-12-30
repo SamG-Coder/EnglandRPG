@@ -14,6 +14,10 @@ const RADIUS: f32 = 0.13;
 const TIGHT_RADIUS: f32 = 0.045;
 /// So much farther back it is behind somebody on a horse.
 const RIDES: f32 = 1.25;
+/// So far a hard blow throws the lens round, in radians, and how fast it comes
+/// to rest, in 1/s.
+const THROWS: f32 = 0.017;
+const SETTLES: f32 = 17.;
 /// Seconds in which the lens glides before leaves, and back when they are gone.
 const GLIDE: [f32; 2] = [0.16, 0.4];
 
@@ -50,6 +54,8 @@ pub(super) struct Gaze {
     /// Seconds for which he has had this man, and where that one was last.
     held: f32,
     last: Option<Vec3>,
+    /// The way to him in the last step.
+    way: Option<Vec2>,
 }
 
 /// So fast the view comes round to him as he takes him and once he has had
@@ -68,6 +74,12 @@ const FAR: f32 = 0.45;
 const SLOPE: f32 = 0.6;
 const STEEP: f32 = 0.3;
 
+/// So fast the view takes up the way in which the man before him moves, in 1/s.
+/// It goes all the way with one in the middle and lets go of one so far beside
+/// it, in radians.
+const GOES: f32 = 16.;
+const SIDES: [f32; 2] = [0.45, 0.95];
+
 /// One step of a weight on a spring that does not swing past its goal.
 fn springs(speed: &mut f32, left: f32, stiff: f32, dt: f32) -> f32 {
     *speed += (stiff * left - 2. * *speed) * stiff * dt;
@@ -78,6 +90,25 @@ impl Gaze {
     /// Nobody holds it.
     pub fn rest(&mut self) {
         *self = Self::default();
+    }
+
+    /// The view stays the player's, wherever he turns it. It only goes round
+    /// with a man as that one or he himself moves to the side, so that he has
+    /// him in the same place of the picture.
+    pub fn goes_with(&mut self, camera: &mut Camera, other: Vec3, dt: f32) {
+        let way = (other - camera.eye).truncate();
+        let last = self.last.replace(other).zip(self.way.replace(way));
+        let near = |last: Vec3| last.distance(other) < LEAPS;
+        let by = last
+            .filter(|(last, _)| near(*last) && dt > 0.)
+            .map_or(0., |(_, last)| last.angle_to(way) / dt);
+        let ahead = heading(camera.forward).truncate();
+        let share = 1. - ramp(SIDES[0], SIDES[1], ahead.angle_to(way).abs());
+        let share = if way.length() < 0.5 { 0. } else { share };
+        self.turn += (share * by - self.turn) * -(-GOES * dt).exp_m1();
+        let turn = glam::Quat::from_rotation_z(self.turn * dt);
+        camera.forward = turn * camera.forward;
+        (self.tilt, self.held) = (0., 0.);
     }
 
     /// Keep the front to another man, or this far to the right of him and up,
@@ -92,6 +123,7 @@ impl Gaze {
         let left = ahead.angle_to(Vec2::from_angle(-lean.x).rotate(away.truncate()));
         // Nobody moves so far in one step. It is another man, and the view goes
         // over to him as gently as it came to the first one.
+        self.way = None;
         let another = |last: Vec3| last.distance(other) > LEAPS;
         if self.last.replace(other).is_some_and(another) {
             self.held = 0.;
@@ -121,6 +153,9 @@ pub(super) struct Chase {
     /// How fast that changes, in 1/s.
     shifts: f32,
     rate: f32,
+    /// How far a blow has thrown the lens round, to the left and up in
+    /// radians, and how fast it goes.
+    thrown: [Vec2; 2],
     /// How far he is up on a horse, up to one.
     pub(super) rides: f32,
 }
@@ -137,6 +172,7 @@ impl Default for Chase {
             framing: 0.,
             shifts: 0.,
             rate: 0.,
+            thrown: [Vec2::ZERO; 2],
             rides: 0.,
         }
     }
@@ -162,6 +198,26 @@ impl Chase {
 
     pub(super) fn cut(&mut self) {
         self.previous = None;
+    }
+
+    /// A blow goes that way in the world. The lens gives a little with it and
+    /// comes back. This moves no aim.
+    pub(super) fn throw(&mut self, way: Vec3, looks: Vec3, force: f32) {
+        let right = looks.cross(Vec3::Z).normalize_or(Vec3::X);
+        let way = Vec2::new(-way.dot(right), way.z).clamp_length_max(1.);
+        self.thrown[1] += way * force * THROWS * SETTLES * std::f32::consts::E;
+    }
+
+    /// How far the lens is thrown round now.
+    fn settles(&mut self, dt: f32) -> Vec2 {
+        let [at, speed] = &mut self.thrown;
+        // The exact way of a weight that comes to rest without swinging.
+        let run = *speed + SETTLES * *at;
+        let decay = (-SETTLES * dt).exp();
+        let next = (*at + run * dt) * decay;
+        *speed = (*speed - SETTLES * run * dt) * decay;
+        *at = next;
+        next
     }
 
     pub(super) fn shift(&mut self, by: Vec3) {
@@ -268,17 +324,20 @@ impl Chase {
         let mid = heading(player.forward) * 0.59 - Vec3::Z * 0.059;
         let desired = (mid - lens).normalize_or(player.forward);
         let frame = self.framing * ramp(0.53, 1.42, lens.length());
+        let forward = if frame > 0. {
+            player
+                .forward
+                .lerp(desired, frame)
+                .normalize_or(player.forward)
+        } else {
+            player.forward
+        };
+        let by = self.settles(dt);
+        let thrown = glam::Quat::from_rotation_z(by.x) * glam::Quat::from_axis_angle(right, by.y);
         Camera {
             eye: pivot + lens,
             fov: (2. * tan_half.atan()).to_degrees().clamp(25., 115.),
-            forward: if frame > 0. {
-                player
-                    .forward
-                    .lerp(desired, frame)
-                    .normalize_or(player.forward)
-            } else {
-                player.forward
-            },
+            forward: (thrown * forward).normalize(),
         }
     }
 }

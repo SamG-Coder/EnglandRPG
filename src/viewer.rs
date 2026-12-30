@@ -1049,6 +1049,17 @@ impl Live {
             frames = Some(shown.frames);
             if self.grounded {
                 player.frame_pair(bout.duel.framing(control.eye, control.forward), dt);
+                if let Some(shock) = bout.shock() {
+                    // One that meets him throws him more than one that he gives.
+                    let force = shock.force * if shock.got { 1.5 } else { 0.8 };
+                    player.throw(shock.way, control.forward, force);
+                    if pad::hints() {
+                        // Flesh is dull, and steel rings in the hand.
+                        let [low, high] = if shock.steel { [0.3, 0.9] } else { [0.8, 0.4] };
+                        let force = force.min(1.);
+                        pad::shake(low * force, high * force, 0.09 + 0.12 * force);
+                    }
+                }
             }
         } else if swinging {
             if let (Some(gate), Some(floor)) = (&mut self.gate, &mut self.footing) {
