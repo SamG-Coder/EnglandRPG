@@ -2,7 +2,7 @@
 //! sword hang. On guard he keeps his front to where he looks, on bent knees
 //! with the blade between himself and the other man. He goes on guard when he
 //! means to use the sword or when an enemy stands before him, and he leaves
-//! it by turning his view away.
+//! it by turning his view away. While he is locked on to a man he stays.
 use super::Duel;
 use glam::{Vec2, Vec3};
 
@@ -14,10 +14,9 @@ const MEET: f32 = 4.;
 /// him, and an enemy within this has his attention. Radians.
 pub(super) const AWAY: f32 = 1.05;
 const BEFORE: f32 = 0.42;
-/// How far he has to push the view off a man he is locked on to, and how
-/// fast it comes back when he stops. Radians, and radians each second.
-pub(super) const PUSH: f32 = 0.35;
-const BACK: f32 = 0.4;
+/// He keeps his eyes on a man he is locked on to until that one is so far away.
+/// Metres.
+pub(super) const KEEPS: f32 = 14.;
 /// Seconds in which he turns to where he looks after he has left a fight.
 const TURNS: f32 = 1.2;
 
@@ -32,9 +31,6 @@ pub(super) struct Alert {
     /// Seconds left in which no enemy draws him back into a fight that he
     /// has just turned away from.
     free: f32,
-    /// How far the view is pushed off the man he is locked on to, to the
-    /// right.
-    pub push: f32,
     /// Seconds for which he still turns away from a fight that he has left.
     turns: f32,
 }
@@ -58,7 +54,7 @@ impl Lesson {
         (*told <= 2).then_some(if on {
             (
                 "Left click to strike, hold it to strike hard     /     Right mouse to guard     /     \
-                 Q   Lock on or off     /     Look away to leave",
+                 Q   Lock on, and again to let go     /     Look away to leave",
                 6.,
             )
         } else {
@@ -81,7 +77,6 @@ impl Alert {
             lost: 0.,
             met: 0.,
             free: 0.,
-            push: 0.,
             turns: 0.,
         }
     }
@@ -109,15 +104,6 @@ impl Alert {
     /// Leave the guard, if he is on it.
     pub fn sink(&mut self) {
         if self.on {
-            self.turn(false);
-        }
-    }
-
-    /// The mouse goes on past the edge of the man he is locked on to. A
-    /// short push only leans the view away from him. A longer one lets go.
-    pub fn lean(&mut self, by: f32) {
-        self.push += by;
-        if self.push.abs() > PUSH {
             self.turn(false);
         }
     }
@@ -172,6 +158,7 @@ impl Duel {
             return;
         };
         let [far, off] = self.bearing(eye, look);
+        let holds = self.locked_on().is_some();
         let (man, (other, _)) = (&self.fighters[0], self.meant());
         // Nobody stays on guard before empty hands. Whoever lies there and
         // gets up again goes on with it.
@@ -181,7 +168,6 @@ impl Duel {
         let armed = self.armed() || self.boxes();
         let hostile = self.hostile() && !self.at_truce();
         let a = &mut self.alert;
-        a.push -= a.push.clamp(-BACK * dt, BACK * dt);
         a.free = (a.free - dt).max(0.);
         a.turns = (a.turns - dt).max(0.);
         if off > AWAY {
@@ -189,7 +175,7 @@ impl Duel {
         }
         if a.on {
             let near = fights_on && far < LOSE;
-            a.lost = if busy || near && off < AWAY {
+            a.lost = if holds || busy || near && off < AWAY {
                 0.
             } else {
                 a.lost + dt

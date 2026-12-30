@@ -154,7 +154,7 @@ void fleshBlood(Hit h,vec3 d,vec3 n,inout vec3 rho,inout float roughness,inout f
     vec3 p=h.b.x*motionRest(corner(h.tri,0))
           +h.b.y*motionRest(corner(h.tri,1))
           +h.b.z*motionRest(corner(h.tri,2));
-    vec2 film=woundFilm((objects[h.objectID].flags.w>>11u)&7u,p);
+    vec2 film=woundFilm(objects[h.objectID].flags,p);
     rho=bloodTint(rho,2.*film.x,film.y,bloodDeep(film.x,film.y));
     bloodSheen(smoothstep(.02,.1,film.x)*(1.-film.y),.24,n,d,roughness,spec,metal);
 }

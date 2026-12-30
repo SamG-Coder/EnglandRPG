@@ -22,6 +22,15 @@ pub(super) fn ease(x: f32) -> f32 {
     t * t * (3. - 2. * t)
 }
 
+/// An arm with a sword in its hand goes by a clock that is so much faster than
+/// that of his feet. Every cut and every guard keeps the shape, the way of the
+/// blade and the force that it was tuned for, and takes less time. All seconds
+/// from here on are those of that clock, unless they are his own. A blade that
+/// is twice as hard to turn as a light one is slower, and at peace nobody
+/// hurries.
+pub(super) fn pace(make: &Make) -> f32 {
+    mix(1.6, 1.3, ((make.transverse - 0.032) / 0.028).clamp(0., 1.))
+}
 /// The farthest that the mouse draws the sword to a side, in counts. More
 /// changes nothing, so that the way back is never long.
 const DRAWN: f32 = 133.;
@@ -544,6 +553,11 @@ impl Stroke {
         self.peace
     }
 
+    /// How far he has it up, from nothing at peace to one.
+    pub fn alert(&self) -> f32 {
+        1. - self.sunk
+    }
+
     /// The sword hangs as at peace.
     pub fn sunk(&self) -> bool {
         self.sunk >= 1.
@@ -738,7 +752,8 @@ impl Stroke {
             self.begin();
         }
         self.whips();
-        self.hand *= (-dt / WITHIN).exp();
+        // The mouse goes by his own time.
+        self.hand *= (-dt / (WITHIN * pace(make))).exp();
         self.rested += dt;
         if self.rested > REST {
             self.easy = 0;

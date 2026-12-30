@@ -6,7 +6,7 @@ use super::{
     bleed::{Cut, TURN, Wound},
     carry::{Bodies, G, Swing},
     droplet::{Drop, Landing},
-    field::{Field, Kept, Stuff},
+    field::{Field, Kept, Stuff, first_of},
     floor::Floor,
     ground::{self, Below, Ground},
     run::{Bead, DT, Known, Left, Local, Runs, Swell},
@@ -24,11 +24,11 @@ use std::sync::Arc;
 pub(super) const DROPS: usize = crate::combat::DROPS;
 /// Drops that shoot out of a cut neck in one turn.
 const JETS: usize = 6;
-/// Wounds that bleed at once. A new one replaces the slightest.
+/// Wounds of one man that bleed at once. A new one replaces the slightest.
 const WOUNDS: usize = CUTS;
 /// First blade in the list of surfaces, after four for the body in each room.
 pub(super) const BLADES: usize = 4 * ROOMS;
-const HEMS: usize = 48;
+const HEMS: usize = 96;
 /// Microlitres that hang from a wet hem before a drop falls.
 const DRIP: f32 = 38.;
 /// Ticks after which a sore place gives a little more, and what share of all
@@ -56,10 +56,6 @@ pub(super) struct Man {
 
 /// Reads one of a crowd, by his number.
 type Later = Box<dyn Fn(usize) -> Option<Man> + Send>;
-/// So many cells at the most have the skin, the linen, the wool and the leather
-/// of one of them. A lady in the widest gown of York has two thirds of it.
-const CROWD: [usize; 4] = [420_000, 220_000, 560_000, 300_000];
-
 /// What lies on a man while he has no room, his skin first and his sword last.
 /// Nothing flows meanwhile.
 #[derive(Default)]
@@ -80,6 +76,27 @@ pub(super) struct Around<'a> {
     pub below: Below<'a>,
     /// Share of the first blood pressure that is left in each body.
     pub pressure: [f32; ROOMS],
+}
+
+/// Somebody whom a drop can meet: a ball round the skin of each joint, and
+/// one round all of those.
+struct Target {
+    room: usize,
+    all: (Vec3, f32),
+    balls: Vec<(Vec3, f32)>,
+}
+
+impl Target {
+    fn new(room: usize, balls: Vec<(Vec3, f32)>) -> Self {
+        let own = || balls.iter().filter(|ball| ball.1 >= 0.);
+        let middle = own().map(|ball| ball.0).sum::<Vec3>() / own().count().max(1) as f32;
+        let far = own().map(|ball| ball.0.distance(middle) + ball.1);
+        Self {
+            room,
+            all: (middle, far.fold(0., f32::max)),
+            balls,
+        }
+    }
 }
 
 /// The stroke that made a cut, in the world and along the blade.
@@ -178,31 +195,17 @@ impl Stage {
     /// two have their rooms at the start, and the first sword of the rack.
     pub fn new(men: Vec<Option<Man>>, rack: Vec<Arc<Sheet>>) -> Self {
         let kinds = [Stuff::Skin, Stuff::Linen, Stuff::Wool, Stuff::Leather];
-        let largest = |all: &mut dyn Iterator<Item = &Arc<Sheet>>| {
-            all.max_by_key(|sheet| sheet.len()).cloned()
-        };
-        // The first room is always the player's. There is room for the largest
-        // of the others in all that somebody else could have.
-        let others = men.iter().skip(1).flatten().count();
-        let mut sheets = vec![];
-        for room in 0..ROOMS {
-            let can = |man: usize| (man == 0) == (room == 0) && others >= room;
-            for (k, kind) in kinds.into_iter().enumerate() {
-                let own = men.iter().enumerate().filter(|(man, _)| can(*man));
-                let mut own = own.flat_map(|(_, man)| man).map(|man| &man.sheets[k]);
-                let most = if room == 0 { 0 } else { CROWD[k] };
-                sheets.push((largest(&mut own).unwrap_or_default(), kind, most));
-            }
-        }
-        let longest = largest(&mut rack.iter()).unwrap_or_default();
-        sheets.extend([0; ROOMS].map(|_| (longest.clone(), Stuff::Steel, 0)));
-        let list = sheets.iter().map(|s| s.0.clone()).collect();
-        let field = Field::new(sheets);
-        let cells = field.liquid.len();
+        // Everybody brings his own when he enters.
+        let bodies = (0..ROOMS).flat_map(|_| kinds);
+        let blades = (0..ROOMS).map(|_| Stuff::Steel);
+        let nothing = Arc::<Sheet>::default();
+        let sheets = bodies.chain(blades).map(|kind| (nothing.clone(), kind));
+        let sheets: Vec<_> = sheets.collect();
+        let list: Vec<_> = sheets.iter().map(|s| s.0.clone()).collect();
         let mut stage = Self {
             rack,
-            seep: Seep::new(cells, field.coats.iter().map(|c| c.sheet.bricks())),
-            field,
+            seep: Seep::new(&list),
+            field: Field::new(sheets),
             sheets: list,
             away: men.iter().map(|_| Away::default()).collect(),
             men,
@@ -211,7 +214,7 @@ impl Stage {
             lost: Default::default(),
             runs: Runs::default(),
             ground: Ground::default(),
-            wounds: Vec::with_capacity(WOUNDS),
+            wounds: vec![],
             drops: [None; DROPS],
             swings: Default::default(),
             hems: Vec::with_capacity(HEMS),
@@ -276,13 +279,7 @@ impl Stage {
         let away = man.map(|man| std::mem::take(&mut self.away[man]));
         let away = away.unwrap_or_default();
         if let Some(who) = man.filter(|who| self.men[*who].is_none()) {
-            let fits = |it: &Man| {
-                it.sheets
-                    .iter()
-                    .zip(CROWD)
-                    .all(|(it, most)| it.len() <= most)
-            };
-            self.men[who] = (self.later)(who).filter(fits);
+            self.men[who] = (self.later)(who);
         }
         let own = man.and_then(|man| self.men[man].as_ref());
         for (k, coat) in coats.into_iter().enumerate() {
@@ -292,7 +289,7 @@ impl Stage {
             };
             let sheet = sheet.unwrap_or_default();
             self.field.change(coat, sheet.clone());
-            self.seep.change(coat, sheet.bricks());
+            self.seep.change(coat, &sheet);
             self.sheets[coat] = sheet;
         }
         // What lies under a garment is told apart by all of them.
@@ -301,7 +298,7 @@ impl Stage {
         }
         self.book(&away, -1.);
         self.lost[room] = away.lost;
-        for mut w in away.wounds.into_iter().take(WOUNDS - self.wounds.len()) {
+        for mut w in away.wounds {
             w.cut.actor = room;
             self.wounds.push(w);
         }
@@ -451,13 +448,12 @@ impl Stage {
             self.wounds[i].deepen(cut, &self.field);
             i
         } else {
-            if self.wounds.len() == WOUNDS {
-                let least = (0..WOUNDS)
-                    .min_by(|&a, &b| {
-                        let rate = |i: usize| self.wounds[i].flow(1.);
-                        rate(a).total_cmp(&rate(b))
-                    })
-                    .unwrap();
+            let own = (0..self.wounds.len()).filter(|&i| self.wounds[i].cut.actor == cut.actor);
+            let own: Vec<_> = own.collect();
+            if own.len() >= WOUNDS {
+                let rate = |i: usize| self.wounds[i].flow(1.);
+                let least = own.into_iter().min_by(|&a, &b| rate(a).total_cmp(&rate(b)));
+                let least = least.expect("he has some");
                 let old = self.wounds.remove(least);
                 self.books.shed += old.spent;
                 self.books.unplaced += f64::from(old.held());
@@ -890,7 +886,6 @@ impl Stage {
         let mut runs = std::mem::take(&mut self.runs);
         let (seep, swings) = (&self.seep, &self.swings);
         let sheets = &self.sheets;
-        let base: [u32; BLADES] = std::array::from_fn(|i| self.field.coats[i].base);
         let local = |b: &mut Bead| {
             if b.coat >= BLADES {
                 let swing = &swings[b.coat - BLADES];
@@ -909,7 +904,7 @@ impl Stage {
                     let k = Known {
                         at: b.at,
                         weights: (around.skin)(actor, b.at),
-                        cover: cover.map(|(coat, id, firm)| (coat, base[coat] + id, firm)),
+                        cover: cover.map(|(coat, id, firm)| (coat, first_of(coat) + id, firm)),
                     };
                     b.known = Some(k);
                     k
@@ -1118,8 +1113,7 @@ impl Stage {
             skin: around.skin,
             lost: &self.lost,
         };
-        // Every body takes its turn in every other tick, the third together
-        // with the first.
+        // Every body takes its turn in every other tick, half of them in each.
         for room in (tick & 1..ROOMS).step_by(2) {
             self.seep.step(
                 &mut self.field,
@@ -1213,16 +1207,17 @@ impl Stage {
             return;
         }
         // Where the skin of every joint is now, as balls in the world.
-        let balls: [Vec<(Vec3, f32)>; ROOMS] = std::array::from_fn(|room| {
-            let man = self.rooms[room].and_then(|man| self.men[man].as_ref());
-            let reach = man.map_or(&[][..], |man| &man.reach);
-            let palettes = &around.bodies.palettes[room];
+        let men = self.rooms.iter().enumerate();
+        let men = men.filter_map(|(room, man)| Some((room, self.men[(*man)?].as_ref()?)));
+        let targets = men.filter_map(|(room, man)| {
+            let palettes = around.bodies.palettes.get(room)?;
             let root = around.bodies.roots[room];
-            let balls = reach.iter().zip(palettes);
-            balls
-                .map(|(&(centre, r), palette)| (root.point(rigid(palette).point(centre)), r))
-                .collect()
+            let balls = man.reach.iter().zip(palettes);
+            let balls =
+                balls.map(|(&(centre, r), palette)| (root.point(rigid(palette).point(centre)), r));
+            Some(Target::new(room, balls.collect()))
         });
+        let targets: Vec<_> = targets.collect();
         for i in 0..DROPS {
             let Some(mut drop) = self.drops[i] else {
                 continue;
@@ -1232,7 +1227,7 @@ impl Stage {
             let to = landing.map_or(drop.position, |l| l.point);
             self.drops[i] = None;
             if drop.age > 0.03
-                && let Some((coat, p, n)) = self.meets(from, to, &balls, around)
+                && let Some((coat, p, n)) = self.meets(from, to, &targets, around)
             {
                 self.books.landed += 1;
                 self.stain(coat, p, n, drop.volume, around);
@@ -1286,10 +1281,14 @@ impl Stage {
         &self,
         from: Vec3,
         to: Vec3,
-        balls: &[Vec<(Vec3, f32)>; ROOMS],
+        targets: &[Target],
         around: &Around,
     ) -> Option<(usize, Vec3, Vec3)> {
-        for (room, balls) in balls.iter().enumerate() {
+        for Target { room, all, balls } in targets {
+            let room = *room;
+            if all.0.distance_squared(to) > all.1 * all.1 {
+                continue;
+            }
             let root = around.bodies.roots[room];
             for (joint, &(centre, r)) in balls.iter().enumerate() {
                 if r < 0. || centre.distance_squared(to) > r * r {
@@ -1380,8 +1379,11 @@ impl Stage {
             return;
         }
         let mut head = self.field.head(self.ground.head());
-        for (row, w) in head.cuts.iter_mut().zip(&self.wounds) {
-            *row = w.row(self.pressure[w.cut.actor]);
+        let mut rows = [0; ROOMS];
+        for w in &self.wounds {
+            let room = w.cut.actor;
+            head.cuts[CUTS * room + rows[room]] = w.row(self.pressure[room]);
+            rows[room] += 1;
         }
         let now = self.field.now;
         let coats = &self.field.coats;

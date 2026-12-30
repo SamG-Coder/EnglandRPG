@@ -8,7 +8,7 @@ use super::{review::Event, *};
 use crate::{
     accel::Binding,
     people::{Spare, Wear, cloth::Budget},
-    scene::ROOMS,
+    scene::spare,
 };
 use std::io::Write;
 
@@ -145,29 +145,35 @@ fn alone(manifest: &Path) -> Result<Source> {
     })
 }
 
-/// One of the scene's rooms, far behind all else.
-fn empty(which: usize) -> Room {
-    let first = 10_000_000 + 520_000 * which as u32;
-    let parts = 20 + 5 * which;
-    let spare = Spare {
-        vertices: first..first + 520_000,
-        parts: parts..parts + 5,
-    };
-    let layers = crate::scene::spare::LAYERS.iter();
-    let stock = layers.map(|l| Stock::new(l.0, l.1 as u32));
-    Room::new(which, spare, stock.collect())
+/// Room for each of so many, as a scene would have it.
+fn empty(men: usize) -> impl Iterator<Item = Place> {
+    let [corners, faces] = spare::store(men).map(|n| n as u32);
+    let store = Store::new(corners, faces);
+    (0..men).map(move |which| {
+        let first = spare::LATER + (spare::VERTICES * which) as u32;
+        let parts = 20 + 5 * which;
+        Place {
+            which,
+            spare: Spare {
+                vertices: first..first + spare::VERTICES as u32,
+                parts: parts..parts + 5,
+            },
+            store: store.clone(),
+        }
+    })
 }
 
 /// All of them with all that their wounds need, for a fight without a picture.
 pub(in crate::combat) fn unseen(manifests: &[&Path]) -> Flesh {
     let sources = manifests.iter().map(|m| Some(Arc::new(alone(m).unwrap())));
     let dress = vec![ALL; manifests.len()];
-    Flesh::of(sources.collect(), (0..ROOMS).map(empty).collect(), dress)
+    let places = empty(manifests.len()).map(Some);
+    Flesh::of(sources.collect(), places.collect(), dress)
 }
 
 /// So many men who cannot be opened.
 pub(in crate::combat) fn closed(men: usize) -> Flesh {
-    Flesh::of(blank(men), vec![], vec![0; men])
+    Flesh::of(blank(men), blank(men), vec![0; men])
 }
 
 impl Flesh {
@@ -430,9 +436,10 @@ fn flesh_storm() -> Result<()> {
         .filter(|&i| cells.insert((skin.rest(i) / 0.025).floor().as_ivec3()))
         .collect();
     let mut failed = 0;
-    let spare = empty(0).spare;
+    let place = empty(2).next().unwrap();
+    let spare = place.spare.clone();
     for round in start..start + 6 {
-        let mut body = Body::load(source.clone(), 0, empty(0), ALL)?;
+        let mut body = Body::load(source.clone(), 0, Room::new(place.clone()), ALL)?;
         let mut drawn = Drawn::default();
         let mut sound = true;
         let mut step = 0;
@@ -528,7 +535,8 @@ fn flesh_lab() -> Result<()> {
     std::fs::create_dir_all(&case.folder)?;
     let source = Arc::new(alone(&case.resident)?);
     let walk = source.walk.clone();
-    let mut body = Body::load(source.clone(), 0, empty(0), ALL)?;
+    let place = empty(2).next().unwrap();
+    let mut body = Body::load(source.clone(), 0, Room::new(place.clone()), ALL)?;
     let mut near = vec![];
     let mut bends = vec![];
     let mut lying = vec![];

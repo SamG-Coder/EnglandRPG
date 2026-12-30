@@ -9,20 +9,25 @@ use crate::{
 
 /// Contact group of a surface that blood cannot stay on.
 const CLEAN: u32 = 7;
-const GROUPS: u32 = 7 << 11;
+/// The bits of a group and of a room.
+const GROUPS: u32 = 7 << 11 | (ROOMS as u32 - 1) << 15;
 
-/// Contact group of a part, as contact.glsl reads it: the bodies of those who
-/// have a room for their blood, then their blades, and zero for the ground
-/// and all that stands on it.
-pub(super) fn group(kind: Kind, actor: usize, rooms: Rooms) -> u32 {
-    let first = match kind {
-        Kind::Skinned | Kind::Head => 1,
-        Kind::Equipment => 1 + ROOMS as u32,
-        Kind::Droplet => return CLEAN,
-        _ => return 0,
+/// Contact group of a part, as contact.glsl reads it: the player himself,
+/// somebody else, a blade, and zero for the ground and all that stands on it.
+/// Above it is the room of whoever has one for his blood.
+pub(super) fn group(kind: Kind, actor: usize, rooms: &Rooms) -> u32 {
+    let own = match kind {
+        Kind::Skinned | Kind::Head if actor == 0 => 1,
+        Kind::Skinned | Kind::Head => 2,
+        Kind::Equipment => 3,
+        Kind::Droplet => CLEAN,
+        _ => 0,
     };
     let room = rooms.iter().position(|who| *who == Some(actor));
-    room.map_or(CLEAN, |room| first + room as u32)
+    match own {
+        1..=3 => room.map_or(CLEAN << 11, |room| own << 11 | (room as u32) << 15),
+        _ => own << 11,
+    }
 }
 
 pub(super) struct Stains {
@@ -39,8 +44,7 @@ impl Stains {
         let usage = Usage::STORAGE_BUFFER | Usage::SHADER_DEVICE_ADDRESS;
         let storage = Buffer::new(g, Marks::BYTES as u64, usage, true)?;
         storage.patch(Marks::blank)?;
-        let own =
-            |p: &Part| matches!(p.kind, Kind::Skinned | Kind::Head | Kind::Equipment) && !p.spare;
+        let own = |p: &Part| matches!(p.kind, Kind::Skinned | Kind::Head | Kind::Equipment);
         let parts = s.parts.iter().enumerate().filter(|(_, p)| own(p));
         Ok(Self {
             storage,
@@ -50,8 +54,9 @@ impl Stains {
         })
     }
 
-    /// The row of the frame that leads a shader here: the address, one bit
-    /// for every stained surface, and the time. Zero while nobody has bled.
+    /// The row of the frame that leads a shader here: the address, a bit for
+    /// stained people and one for the ground, and the time. Zero while nobody
+    /// has bled.
     pub fn collect(&mut self, marks: Option<&Marks>) -> Result<UVec4> {
         let Some(marks) = marks else {
             return Ok(UVec4::ZERO);
@@ -77,7 +82,7 @@ impl Stains {
         if moved {
             for &(i, kind, actor) in &self.parts {
                 let flags = &mut objects[i].flags.w;
-                *flags = *flags & !GROUPS | group(kind, actor, self.rooms) << 11;
+                *flags = *flags & !GROUPS | group(kind, actor, &self.rooms);
             }
         }
         moved

@@ -1,7 +1,7 @@
 //! Fixed pool of small bricks shared by bodies, blades and ground, found on
 //! the graphics card through one open-addressed table. Only bricks that
 //! changed cross the bus, and only so many of them per picture.
-use crate::scene::{AT_FIRST, Rooms};
+use crate::scene::{AT_FIRST, ROOMS, Rooms};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec4;
 use std::{
@@ -11,20 +11,22 @@ use std::{
 };
 
 /// Bricks for bodies, blades and ground. A full class stops growing. It can
-/// never take the space of another class.
-pub(super) const BODIES: usize = 4608;
-pub(super) const BLADES: usize = 1280;
+/// never take the space of another class. Somebody with three or four deep
+/// wounds takes 500 to 1600 of them.
+pub(super) const BODIES: usize = 16384;
+pub(super) const BLADES: usize = 2048;
 pub(super) const GROUND: usize = 1280;
 pub(super) const PAGES: usize = BODIES + BLADES + GROUND;
 /// Words per brick. Eight voxels a side, or two words on 16 by 16 ground.
 pub(super) const WORDS: usize = 512;
 /// Table slots. Under half full even when every brick is taken.
-pub(super) const SLOTS: usize = 16384;
+pub(super) const SLOTS: usize = 65536;
 /// Longest walk through the table. contact.glsl gives up at the same length.
 const REACH: usize = 24;
-pub(super) const RECEIVERS: usize = 16;
-/// Open wounds that the shaders can read.
-pub(super) const CUTS: usize = 16;
+/// Surfaces that blood can lie on. The last one is the ground.
+pub(super) const RECEIVERS: usize = 256;
+/// Open wounds of one body that the shaders can read.
+pub(super) const CUTS: usize = 8;
 /// Seconds after which the clock of the picture starts again. Every page is
 /// sent again long before a stain could look younger than it is.
 pub(super) const ROUND: f32 = 1024.;
@@ -43,17 +45,19 @@ const NONE: u16 = u16::MAX;
 pub(super) struct Head {
     /// Lower corner and voxels per metre, then upper corner and capacity.
     pub receivers: [[Vec4; 2]; RECEIVERS],
-    /// Entry and body from one, zero for an unused row. Direction and length
-    /// of the opening. Direction inward and depth. Last, how full of blood it
-    /// is from zero to one, its age, and microlitres per second.
-    pub cuts: [[Vec4; 4]; CUTS],
+    /// So many rows for the body in each room, those in use first. Entry, and
+    /// one, or zero for an unused row. Direction and length of the opening.
+    /// Direction inward and depth. Last, how full of blood it is from zero to
+    /// one, its age, and microlitres per second.
+    pub cuts: [[Vec4; 4]; CUTS * ROOMS],
 }
 
 impl Head {
+    /// One for anybody or his blade, and two for the ground.
     fn stained(&self) -> u32 {
-        let used = |[lo, hi]: &[Vec4; 2]| u32::from(lo.x <= hi.x);
-        let bits = self.receivers.iter().enumerate();
-        bits.fold(0, |all, (i, r)| all | used(r) << i)
+        let used = |[lo, hi]: &[Vec4; 2]| lo.x <= hi.x;
+        let (ground, others) = self.receivers.split_last().expect("there is a ground");
+        u32::from(others.iter().any(used)) | u32::from(used(ground)) << 1
     }
 }
 
@@ -61,7 +65,7 @@ impl Default for Head {
     fn default() -> Self {
         Self {
             receivers: [[Vec4::splat(1e9), Vec4::splat(-1e9)]; RECEIVERS],
-            cuts: [[Vec4::ZERO; 4]; CUTS],
+            cuts: [[Vec4::ZERO; 4]; CUTS * ROOMS],
         }
     }
 }
@@ -75,8 +79,11 @@ pub(super) struct Mail {
     /// Seconds of the encounter within one round of the clock.
     pub now: f32,
     pub entries: Vec<(u32, [u32; 2])>,
-    pub pages: Vec<(u32, [u32; WORDS])>,
+    pub pages: Vec<Page>,
 }
+
+/// The number of a brick, the note on it, and its words.
+pub(super) type Page = (u32, u32, [u32; WORDS]);
 
 impl Default for Mail {
     fn default() -> Self {
@@ -104,10 +111,10 @@ impl Mail {
         if self.pages.is_empty() {
             std::mem::swap(&mut self.pages, &mut new.pages);
         }
-        for (page, words) in new.pages.drain(..) {
-            match self.pages.iter_mut().find(|p| p.0 == page) {
-                Some(old) => old.1 = words,
-                None => self.pages.push((page, words)),
+        for page in new.pages.drain(..) {
+            match self.pages.iter_mut().find(|p| p.0 == page.0) {
+                Some(old) => *old = page,
+                None => self.pages.push(page),
             }
         }
         self.entries.append(&mut new.entries);
@@ -126,10 +133,11 @@ impl Mail {
 pub(crate) struct Marks(Arc<Mutex<Mail>>);
 
 const TABLE_AT: usize = size_of::<Head>();
-const PAGES_AT: usize = TABLE_AT + SLOTS * 8;
+const NOTES_AT: usize = TABLE_AT + SLOTS * 8;
+const PAGES_AT: usize = NOTES_AT + PAGES * 4;
 
 impl Marks {
-    /// Bounds, table and pages, one after the other as in contact.glsl.
+    /// Bounds, table, notes and pages, one after the other as in contact.glsl.
     pub(crate) const BYTES: usize = PAGES_AT + PAGES * WORDS * 4;
 
     pub(super) fn with<T>(&self, f: impl FnOnce(&mut Mail) -> T) -> T {
@@ -148,16 +156,17 @@ impl Marks {
     }
 
     /// Pass on every change as bytes for an offset in the storage. Returns
-    /// one bit for every surface that carries blood, the time, and who has
-    /// which room.
+    /// what carries blood, as `Head::stained`, the time, and who has which
+    /// room.
     pub(crate) fn deliver(&self, write: &mut dyn FnMut(usize, &[u8])) -> (u32, f32, Rooms) {
         self.with(|m| {
             if std::mem::take(&mut m.clear) {
                 write(TABLE_AT, &[0; SLOTS * 8]);
             }
-            for (page, words) in m.pages.drain(..) {
-                let at = PAGES_AT + page as usize * WORDS * 4;
-                write(at, bytemuck::cast_slice(&words));
+            for (page, note, words) in m.pages.drain(..) {
+                let page = page as usize;
+                write(PAGES_AT + page * WORDS * 4, bytemuck::cast_slice(&words));
+                write(NOTES_AT + page * 4, bytemuck::bytes_of(&note));
             }
             for (slot, row) in m.entries.drain(..) {
                 write(TABLE_AT + slot as usize * 8, bytemuck::cast_slice(&row));
@@ -196,8 +205,6 @@ struct Queue {
     listed: Vec<Listed>,
     /// Pages that nobody can see. Their changes are never urgent.
     hidden: Vec<bool>,
-    /// What the table tells of a brick beside its page. See `Field::write`.
-    notes: Vec<u32>,
     entries: Vec<u32>,
     clear: bool,
 }
@@ -235,9 +242,14 @@ impl Queue {
     }
 }
 
+/// The surface above 28 bits for the place on it.
+pub(super) type Key = u64;
+
 pub(super) struct Atlas {
+    /// The lower half of a key, then the page and above it the upper half.
     table: Vec<[u32; 2]>,
-    owners: Vec<Option<(u32, Owner)>>,
+    /// Which brick has a page, and what is noted of it from the start.
+    owners: Vec<Option<(Key, Owner, u32)>>,
     /// Next unused page and the end, for bodies, blades and ground.
     ranges: [[usize; 2]; 3],
     free: [Vec<u16>; 3],
@@ -246,8 +258,15 @@ pub(super) struct Atlas {
     due: (usize, f32),
 }
 
-fn slot(key: u32) -> usize {
-    key.wrapping_mul(0x9e37_79b1) as usize >> 18
+fn slot(key: Key) -> usize {
+    let [low, high] = [key as u32, (key >> 32) as u32];
+    let mixed = low.wrapping_mul(0x9e37_79b1);
+    mixed.wrapping_add(high.wrapping_mul(0x85eb_ca6b)) as usize >> 16
+}
+
+/// The key of a row, which has none if it is empty.
+fn key([low, high]: [u32; 2]) -> Key {
+    u64::from(high >> 16) << 32 | u64::from(low)
 }
 
 impl Atlas {
@@ -263,7 +282,6 @@ impl Atlas {
         let q = a.queue.get_mut();
         q.listed = vec![Listed::No; PAGES];
         q.hidden = vec![false; PAGES];
-        q.notes = vec![0; PAGES];
         a.clear();
         a
     }
@@ -283,13 +301,13 @@ impl Atlas {
         q.slow.clear();
         q.listed.fill(Listed::No);
         q.hidden.fill(false);
-        q.notes.fill(0);
         q.entries.clear();
         q.clear = true;
     }
 
-    /// A page for this key, or nothing when its class or the table is full.
-    pub fn open(&mut self, class: usize, key: u32, value: u32, owner: Owner) -> Option<u16> {
+    /// A page for this key, or nothing when its class or the table is full. The
+    /// shaders find `value` in its note.
+    pub fn open(&mut self, class: usize, key: Key, value: u32, owner: Owner) -> Option<u16> {
         self.open_under(class, key, value, owner, false)
     }
 
@@ -297,7 +315,7 @@ impl Atlas {
     pub fn open_under(
         &mut self,
         class: usize,
-        key: u32,
+        key: Key,
         value: u32,
         owner: Owner,
         hidden: bool,
@@ -313,8 +331,8 @@ impl Atlas {
             *next += 1;
             (*next - 1) as u16
         };
-        self.table[entry] = [key, u32::from(page) | value << 13];
-        self.owners[page as usize] = Some((key, owner));
+        self.table[entry] = [key as u32, u32::from(page) | (key >> 32 << 16) as u32];
+        self.owners[page as usize] = Some((key, owner, value));
         let q = self.queue.get_mut();
         q.hidden[page as usize] = hidden;
         q.entries.push(entry as u32);
@@ -323,7 +341,7 @@ impl Atlas {
     }
 
     /// Where the table would keep this key, if its class has a page left.
-    pub fn room(&self, class: usize, key: u32) -> Option<usize> {
+    pub fn room(&self, class: usize, key: Key) -> Option<usize> {
         let [next, end] = self.ranges[class];
         if self.free[class].is_empty() && next == end {
             return None;
@@ -335,9 +353,9 @@ impl Atlas {
     }
 
     /// Where the table keeps a key that it holds.
-    fn entry(&self, key: u32) -> usize {
+    fn entry(&self, key: Key) -> usize {
         let mut i = slot(key);
-        while self.table[i][0] != key {
+        while self::key(self.table[i]) != key {
             i = (i + 1) % SLOTS;
         }
         i
@@ -345,7 +363,7 @@ impl Atlas {
 
     /// Return a page to its class. Later keys on the same walk close the gap.
     pub fn close(&mut self, page: u16) {
-        let Some((key, _)) = self.owners[page as usize].take() else {
+        let Some((key, ..)) = self.owners[page as usize].take() else {
             return;
         };
         let mut hole = self.entry(key);
@@ -355,15 +373,15 @@ impl Atlas {
             self.table[hole] = [0; 2];
             loop {
                 next = (next + 1) % SLOTS;
-                let other = self.table[next][0];
-                if other == 0 {
+                let other = self.table[next];
+                if other[0] == 0 {
                     let class =
                         [BODIES, BODIES + BLADES].partition_point(|&end| end <= page as usize);
                     self.free[class].push(page);
                     return;
                 }
                 // Move it only if its own walk passes the hole.
-                let home = slot(other);
+                let home = slot(self::key(other));
                 if (next + SLOTS - home) % SLOTS >= (next + SLOTS - hole) % SLOTS {
                     self.table[hole] = self.table[next];
                     hole = next;
@@ -413,7 +431,7 @@ impl Atlas {
     }
 
     /// Put the oldest changes in an empty box. `fill` writes the words of one
-    /// page and returns the note for the table, zero for the ground.
+    /// page and returns what is to be noted of it now.
     pub fn send(
         &self,
         mail: &mut Mail,
@@ -433,23 +451,19 @@ impl Atlas {
             let Some(page) = next else {
                 break;
             };
-            let Some((key, owner)) = self.owners[page as usize] else {
+            let Some((_, owner, value)) = self.owners[page as usize] else {
                 continue;
             };
             let mut words = [0; WORDS];
-            let note = fill(owner, &mut words);
-            mail.pages.push((u32::from(page), words));
-            if note != std::mem::replace(&mut q.notes[page as usize], note) {
-                q.entries.push(self.entry(key) as u32);
-            }
+            let note = value | fill(owner, &mut words);
+            mail.pages.push((u32::from(page), note, words));
         }
         // A page must be in place before the table can lead a ray to it. The
         // entry of a new page waits until its words have been sent.
         let mut later = Vec::new();
         for i in q.entries.drain(..) {
-            let mut row = self.table[i as usize];
-            let page = (row[1] & 8191) as usize;
-            row[1] |= q.notes[page] << 13;
+            let row = self.table[i as usize];
+            let page = (row[1] & 0xffff) as usize;
             if row[0] != 0 && q.listed[page] != Listed::No {
                 later.push(i);
             } else {
@@ -461,11 +475,11 @@ impl Atlas {
 
     /// The lookup in contact.glsl, for tests.
     #[cfg(test)]
-    pub fn find(&self, key: u32) -> Option<u32> {
+    pub fn find(&self, key: Key) -> Option<u32> {
         for i in 0..REACH {
             let row = self.table[(slot(key) + i) % SLOTS];
-            if row[0] == key {
-                return Some(row[1]);
+            if self::key(row) == key {
+                return Some(row[1] & 0xffff);
             }
             if row[0] == 0 {
                 return None;
@@ -497,7 +511,9 @@ pub(in crate::combat::blood) mod tests {
     #[test]
     fn every_page_of_a_full_pool_is_found_and_ground_can_be_reused() {
         let mut a = Atlas::new();
-        let key = |i: u32| 0x1000_0000 + i * 77 + (i % 13) * 262_144;
+        let key = |i: u32| {
+            u64::from(i % 5) << 32 | u64::from(0x1000_0000 + i / 5 * 77 + (i % 13) * 262_144)
+        };
         let mut open = Vec::new();
         for i in 0..PAGES as u32 {
             let class = if (i as usize) < BODIES {
@@ -515,7 +531,7 @@ pub(in crate::combat::blood) mod tests {
         assert!(a.open(0, 0xf000_0001, 0, Owner::Tile(0)).is_none());
         let mut seen = vec![false; PAGES];
         for &(key, page) in &open {
-            assert_eq!(a.find(key).unwrap() & 8191, u32::from(page));
+            assert_eq!(a.find(key), Some(u32::from(page)));
             assert!(!std::mem::replace(&mut seen[page as usize], true));
         }
         // Remove every third ground page. All others must stay reachable.
@@ -558,7 +574,7 @@ pub(in crate::combat::blood) mod tests {
             assert!(m.pages.len() <= SEND);
             ready.extend(m.pages.iter().map(|p| p.0));
             for (_, row) in m.entries {
-                assert!(row[0] != 0 && ready.contains(&(row[1] & 8191)));
+                assert!(row[0] != 0 && ready.contains(&(row[1] & 0xffff)));
             }
         }
         assert_eq!(ready.len(), 600);
@@ -587,7 +603,7 @@ pub(in crate::combat::blood) mod tests {
     fn a_box_that_nobody_empties_keeps_the_last_of_each_page() {
         let marks = Marks::default();
         for turn in 0..900 {
-            let page = |i: u32| ((turn * 7 + i) % 300, [turn; WORDS]);
+            let page = |i: u32| ((turn * 7 + i) % 300, i, [turn; WORDS]);
             let mut mail = Mail {
                 entries: (0..32).map(|i| (page(i).0, [turn, i])).collect(),
                 pages: (0..32).map(page).collect(),
@@ -601,7 +617,7 @@ pub(in crate::combat::blood) mod tests {
         marks.with(|m| {
             assert!(m.entries.len() <= SLOTS + 32);
             assert_eq!((m.pages.len(), m.now), (300, 899.));
-            assert!(m.pages.iter().all(|p| p.1[0] > 840));
+            assert!(m.pages.iter().all(|p| p.2[0] > 840));
             last = m.entries.last().unwrap().1[0];
             pages = m.pages.len();
         });

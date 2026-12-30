@@ -31,13 +31,17 @@ pub(crate) mod surface_table;
 
 /// The player and the man he can fight.
 pub(crate) const FIGHTERS: usize = 2;
-/// Whoever is hurt has room on the card for his wounds and his blood: the
-/// player, and two others at most.
-pub(crate) const ROOMS: usize = 3;
+/// So many people can show their blood at the same time. Whoever has none on
+/// him needs no room, and if a whole town bleeds the nearest have them.
+pub(crate) const ROOMS: usize = 32;
 /// Who has which room.
 pub(crate) type Rooms = [Option<usize>; ROOMS];
 /// The two who fight have the first ones from the start.
-pub(crate) const AT_FIRST: Rooms = [Some(0), Some(1), None];
+pub(crate) const AT_FIRST: Rooms = {
+    let mut rooms = [None; ROOMS];
+    (rooms[0], rooms[1]) = (Some(0), Some(1));
+    rooms
+};
 /// A picture remembers what a surface mirrored by the number of that part.
 /// mirrorKey() in shaders/frame.glsl can tell 7167 of them apart. A crowd of a
 /// hundred has about 3500, and a city 1400.
@@ -109,8 +113,10 @@ pub struct Scene {
     pub layers: layer_index::Index,
     /// Small things that somebody can put anywhere, and drops of water.
     pub objects: Vec<objects::Object>,
-    /// Room for what a blade lays bare. See `ROOMS`.
+    /// The parts for what a blade lays bare, for each whom it can open, and
+    /// the corners that all of them share (spare.rs).
     pub rooms: Vec<crate::people::Spare>,
+    pub store: std::ops::Range<u32>,
     /// Where the hair begins, which lies behind all other surfaces.
     pub hair: Option<hair::Tail>,
     /// Those whose near form lies in a file of its own.
@@ -380,6 +386,7 @@ impl Scene {
             layers: Default::default(),
             objects: vec![],
             rooms: vec![],
+            store: 0..0,
             hair: None,
             crowd: None,
         }
@@ -596,8 +603,9 @@ impl Scene {
         let rack = armed
             .then(|| arms::Rack::open(!objects.is_empty(), swords.len(), &mut capacity))
             .transpose()?;
-        let rooms = able.iter().filter(|it| it[0]).count().min(ROOMS);
-        spare::reserve(&mut capacity, rooms);
+        let opened = able.iter().enumerate().filter(|(_, it)| it[1]);
+        let opened: Vec<usize> = opened.map(|(man, _)| man).collect();
+        spare::reserve(&mut capacity, opened.len());
         capacity.map_words += fold::MOVES;
         let mib = |count: usize, each: usize| (count * each) >> 20;
         crate::load_mark(format_args!(
@@ -668,6 +676,7 @@ impl Scene {
             maps,
             objects: Vec::new(),
             rooms: Vec::new(),
+            store: 0..0,
             hair: None,
             crowd: book.map(crowd::Crowd::new),
         };
@@ -740,7 +749,7 @@ impl Scene {
             !armed || scene.men().len() >= FIGHTERS,
             "combat requires two animated fittings"
         );
-        spare::append(&mut scene, rooms);
+        spare::append(&mut scene, &opened);
         crate::load_mark("small things");
         hair::gather(&mut scene);
         crate::load_mark("hair gathered");

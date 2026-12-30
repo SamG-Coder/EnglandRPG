@@ -1,12 +1,16 @@
 //! How much blood every surface cell holds. Skin, garments and blades share
 //! one numbering, so blood can pass between them without being lost. The
-//! arrays cover every cell but only the stained ones are ever touched.
+//! lists cover every cell but only the stained ones are ever touched.
 use super::{
-    atlas::{Atlas, BLADES, BODIES, Head, Owner, RECEIVERS, WORDS, dryness, pack},
+    atlas::{Atlas, BLADES, BODIES, Head, Key, Owner, RECEIVERS, WORDS, dryness, pack},
     sheet::{Cell, Sheet},
 };
 use glam::Vec3;
-use std::{cell::RefCell, sync::Arc};
+use std::{
+    cell::RefCell,
+    ops::{Index, IndexMut, Range},
+    sync::Arc,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Stuff {
@@ -70,6 +74,72 @@ impl Fibre {
 }
 
 const UNOPENED: u16 = u16::MAX;
+/// The number of a cell has that of its surface above so many bits.
+const CELLS: u32 = 24;
+
+/// The surface to which a cell belongs.
+pub(super) fn coat_of(cell: u32) -> usize {
+    (cell >> CELLS) as usize
+}
+
+/// The number of the first cell on a surface.
+pub(super) fn first_of(coat: usize) -> u32 {
+    (coat as u32) << CELLS
+}
+
+/// One value for every cell. A surface has none of its own before the first
+/// is written, and the system only backs those pages of it that are.
+pub(super) struct Lane<T>(Vec<(usize, Vec<T>)>);
+
+impl<T: Copy + Default> Lane<T> {
+    pub fn new(sizes: impl Iterator<Item = usize>) -> Self {
+        Self(sizes.map(|size| (size, vec![])).collect())
+    }
+
+    /// Another surface of this size comes in the place of this one.
+    pub fn change(&mut self, coat: usize, size: usize) {
+        self.0[coat] = (size, vec![]);
+    }
+
+    /// Forget what was written to some cells of one surface.
+    fn wipe(&mut self, cells: Range<usize>) {
+        let (coat, cells) = split(cells);
+        if let Some(some) = self.0[coat].1.get_mut(cells) {
+            some.fill(T::default());
+        }
+    }
+}
+
+fn split(cells: Range<usize>) -> (usize, Range<usize>) {
+    let first = cells.start >> CELLS << CELLS;
+    let own = cells.start - first..cells.end - first;
+    (first >> CELLS, own)
+}
+
+macro_rules! lane {
+    ($of:ty, $zero:expr) => {
+        impl Index<usize> for Lane<$of> {
+            type Output = $of;
+
+            fn index(&self, cell: usize) -> &$of {
+                let own = cell & ((1 << CELLS) - 1);
+                self.0[cell >> CELLS].1.get(own).unwrap_or(&$zero)
+            }
+        }
+
+        impl IndexMut<usize> for Lane<$of> {
+            fn index_mut(&mut self, cell: usize) -> &mut $of {
+                let (size, own) = &mut self.0[cell >> CELLS];
+                if own.is_empty() {
+                    *own = vec![$zero; *size];
+                }
+                &mut own[cell & ((1 << CELLS) - 1)]
+            }
+        }
+    };
+}
+lane!(f32, 0.);
+lane!(u32, 0);
 
 /// What lay on one surface, brick by brick: the millimetres in each of its
 /// cells, since when, and how far the yarns have taken the wet.
@@ -79,10 +149,8 @@ pub(super) struct Kept(Vec<(u32, Vec<[f32; 3]>)>);
 pub(super) struct Coat {
     pub sheet: Arc<Sheet>,
     pub stuff: Stuff,
-    /// Number of the first cell of this sheet in the shared arrays.
+    /// Number of the first cell of this sheet among all.
     pub base: u32,
-    /// So many cells belong to it, whatever sheet lies there.
-    most: usize,
     pages: Vec<u16>,
     lo: Vec3,
     hi: Vec3,
@@ -91,14 +159,14 @@ pub(super) struct Coat {
 pub(super) struct Field {
     pub coats: Vec<Coat>,
     /// Millimetres still able to move and millimetres that have set.
-    pub liquid: Vec<f32>,
-    pub solid: Vec<f32>,
+    pub liquid: Lane<f32>,
+    pub solid: Lane<f32>,
     /// Second in which the blood of a cell left the body, on average.
-    born: Vec<f32>,
+    born: Lane<f32>,
     /// How far slow yarns have accepted the wet.
-    pub prime: Vec<f32>,
+    pub prime: Lane<f32>,
     /// What the picture shows, as the sum of `look`.
-    shown: RefCell<Vec<f32>>,
+    shown: RefCell<Lane<f32>>,
     /// `Sheet::shares` of each smooth brick that was shown, by its page.
     shares: RefCell<Vec<Box<[u32]>>>,
     pub atlas: Atlas,
@@ -107,31 +175,23 @@ pub(super) struct Field {
 }
 
 impl Field {
-    /// Each surface, what it is of, and how many cells the largest has that
-    /// ever comes in its place.
-    pub fn new(sheets: Vec<(Arc<Sheet>, Stuff, usize)>) -> Self {
+    /// Each surface, and what it is of.
+    pub fn new(sheets: Vec<(Arc<Sheet>, Stuff)>) -> Self {
         assert!(sheets.len() < RECEIVERS);
-        let mut base = 0;
-        let coats = sheets
-            .into_iter()
-            .map(|(sheet, stuff, most)| {
-                let coat = Coat {
-                    base,
-                    pages: vec![UNOPENED; sheet.bricks()],
-                    lo: Vec3::INFINITY,
-                    hi: Vec3::NEG_INFINITY,
-                    stuff,
-                    most: most.max(sheet.len()),
-                    sheet,
-                };
-                base += coat.most as u32;
-                coat
-            })
-            .collect();
-        // Zeroed pages are only backed by memory once they are written.
-        let blank = || vec![0f32; base as usize];
+        let sizes: Vec<_> = sheets.iter().map(|it| it.0.len()).collect();
+        assert!(sizes.iter().all(|&size| size < 1 << CELLS));
+        let coats = sheets.into_iter().enumerate();
+        let coats = coats.map(|(coat, (sheet, stuff))| Coat {
+            base: first_of(coat),
+            pages: vec![UNOPENED; sheet.bricks()],
+            lo: Vec3::INFINITY,
+            hi: Vec3::NEG_INFINITY,
+            stuff,
+            sheet,
+        });
+        let blank = || Lane::new(sizes.iter().copied());
         Self {
-            coats,
+            coats: coats.collect(),
             liquid: blank(),
             solid: blank(),
             born: blank(),
@@ -173,14 +233,14 @@ impl Field {
             had.push(std::mem::replace(page, UNOPENED));
             let r = coat.sheet.range(brick as u32);
             let r = r.start + coat.base as usize..r.end + coat.base as usize;
-            for part in [
+            for lane in [
                 &mut self.liquid,
                 &mut self.solid,
                 &mut self.born,
                 &mut self.prime,
                 self.shown.get_mut(),
             ] {
-                part[r.clone()].fill(0.);
+                lane.wipe(r.clone());
             }
         }
         coat.lo = Vec3::INFINITY;
@@ -217,15 +277,23 @@ impl Field {
         }
     }
 
-    /// A clean surface comes in the place of this one. It has to be no larger
-    /// than the one that was there at the beginning.
+    /// A clean surface comes in the place of this one.
     pub fn change(&mut self, coat: usize, sheet: Arc<Sheet>) {
         for page in self.clean(coat) {
             self.shares.get_mut()[page as usize] = Box::default();
             self.atlas.close(page);
         }
+        assert!(sheet.len() < 1 << CELLS, "too large a surface");
+        for lane in [
+            &mut self.liquid,
+            &mut self.solid,
+            &mut self.born,
+            &mut self.prime,
+            self.shown.get_mut(),
+        ] {
+            lane.change(coat, sheet.len());
+        }
         let coat = &mut self.coats[coat];
-        assert!(sheet.len() <= coat.most, "no room for so large a surface");
         coat.pages = vec![UNOPENED; sheet.bricks()];
         coat.sheet = sheet;
     }
@@ -248,10 +316,10 @@ impl Field {
             return true;
         }
         let at = c.sheet.origin(brick);
-        let key = (coat as u32) << 28
-            | ((at.z + 64) as u32 & 1023) << 18
+        let place = ((at.z + 64) as u32 & 1023) << 18
             | ((at.y + 256) as u32 & 511) << 9
             | ((at.x + 256) as u32 & 511);
+        let key = (coat as Key) << 28 | Key::from(place);
         let owner = Owner::Brick {
             coat: coat as u8,
             brick,

@@ -409,7 +409,7 @@ impl Wound {
         // It fills to the lips while it bleeds and stays clotted afterwards.
         let fill = (0.12 + 0.05 * self.age + 0.0006 * self.flow(pressure)).min(1.);
         [
-            self.cut.entry.extend(1. + self.cut.actor as f32),
+            self.cut.entry.extend(1.),
             self.cut.along.extend(self.cut.length),
             self.cut.inward.extend(self.cut.depth),
             Vec4::new(fill, self.age, self.flow(pressure), 0.),

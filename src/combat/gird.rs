@@ -247,6 +247,11 @@ impl Gird {
         self.taken_up = (self.taken_up + step).clamp(0., 1.);
     }
 
+    /// How far his arm goes where the stroke asks.
+    pub fn follows(&self) -> f32 {
+        ease(self.taken_up)
+    }
+
     /// How far his arm is no longer that of the walk.
     pub fn share(&self) -> f32 {
         self.since([0., OVER])

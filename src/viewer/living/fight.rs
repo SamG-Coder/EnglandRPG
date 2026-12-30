@@ -242,9 +242,11 @@ impl Fight {
         } else {
             (duel.boxes() && duel.on_guard()).then_some(FISTS)
         };
+        // Locked on to somebody he means nobody else.
+        let held = duel.locked_on();
         let faced = near.and_then(|near| {
             let all = (1..now.cast.len()).filter(up).map(|i| (i, frames[i].root));
-            faces(&now.view, all, duel.second(), near)
+            held.or_else(|| faces(&now.view, all, duel.second(), near))
         });
         let idle = duel.idle();
         let next = wanted.or(faced.filter(|_| idle));
@@ -260,6 +262,9 @@ impl Fight {
         round.sort_by(|a, b| all[*a].far.total_cmp(&all[*b].far));
         round.truncate(MOST);
         round.extend(beside);
+        round.extend(held);
+        round.sort_unstable();
+        round.dedup();
         for &man in round
             .iter()
             .filter(|i| foes.contains(i) && all[**i].far < BEGINS)

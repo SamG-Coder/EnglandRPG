@@ -15,7 +15,8 @@ const vec3 FIRED=vec3(.325,.134,.067),SAWN=vec3(.205,.158,.112);
 const vec3 STONES[5]=vec3[5](vec3(1.,1.,.96),vec3(1.16,1.,.78),vec3(1.14,.92,.80),vec3(.82,.98,1.14),
                              vec3(.96,.88,.78));
 
-uint lookOf(uvec4 flags) { return (flags.w>>15u)&0xffffu; }
+// These bits tell of a body where its blood lies.
+uint lookOf(uvec4 flags) { return (flags.w>>11u&7u)!=0u?0u:flags.w>>15u&0xffffu; }
 uint lookHash(uint n) {
     n=(n^(n>>16u))*0x7feb352du;
     n=(n^(n>>15u))*0x846ca68bu;

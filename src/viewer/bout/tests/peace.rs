@@ -55,14 +55,15 @@ fn play(rig: &mut Rig, mut acts: Vec<(f64, Act)>, seconds: u32) -> Vec<Seen> {
         .collect()
 }
 
-/// Locked on in a fight, he turns the view away. He leaves the fight at
-/// once, lowers the sword, and walks and runs where he looks.
+/// He lets go of a man he is locked on to and turns the view away. He leaves
+/// the fight at once, lowers the sword, and walks and runs where he looks.
 #[test]
 fn combat_he_turns_away_and_goes_his_way() {
     let mut rig = Rig::new(mannequins());
     rig.bout.duel.lock(true);
     let mut acts: Vec<_> = sweep(0.5, 2.6).collect();
     acts.extend([
+        (0.47, Act::Lock),
         key(1.6, K::KeyW, true),
         key(3., K::ShiftLeft, true),
         key(4.6, K::ShiftLeft, false),
@@ -97,18 +98,19 @@ fn combat_a_look_aside_ends_a_fight_without_a_lock() {
     assert!(!seen[90].guard && !seen[179].guard);
 }
 
-/// A short push past the side of the man only leans the view away. It comes
-/// back to the arm that the mouse has picked, which is a little beside him.
+/// However far he pushes the mouse, the view stays with the man he is locked on
+/// to. It only goes to the arm that the mouse has picked, a little beside him.
 #[test]
-fn combat_a_short_push_comes_back() {
-    let mut rig = Rig::new(mannequins());
-    rig.bout.duel.lock(true);
-    let seen = play(&mut rig, sweep(0.5, 0.5).collect(), 4);
-    let most = seen.iter().fold(0f32, |m, s| m.max(s.off));
-    assert!(seen.iter().all(|s| s.guard) && most > 6., "{most:.0}");
-    let last = seen.last().unwrap().off;
-    println!("{most:.1} degrees off him, and {last:.1} in the end");
-    assert!(last < 14. && last < 0.6 * most);
+fn combat_no_push_lets_go_of_him() {
+    for angle in [0.5, 2.6, -2.6] {
+        let mut rig = Rig::new(mannequins());
+        rig.bout.duel.lock(true);
+        let seen = play(&mut rig, sweep(0.5, angle).collect(), 4);
+        let most = seen.iter().fold(0f32, |m, s| m.max(s.off));
+        println!("pushed by {angle}, the view is {most:.1} degrees off him");
+        assert!(seen.iter().all(|s| s.guard) && most < 16., "{most:.0}");
+        assert!(rig.bout.duel.foe().is_some());
+    }
 }
 
 /// An enemy in front of him has him on guard again. One who is behind him
@@ -161,6 +163,7 @@ fn combat_a_cut_begins_a_fight() {
 fn there_and_back() -> Vec<(f64, Act)> {
     let mut acts: Vec<_> = sweep(0.4, 2.2).chain(sweep(2.6, -2.2)).collect();
     acts.extend([
+        (0.35, Act::Lock),
         key(0.9, K::KeyW, true),
         key(1.4, K::ShiftLeft, true),
         (2.9, Act::Strike(true)),
@@ -176,11 +179,13 @@ fn there_and_back() -> Vec<(f64, Act)> {
 #[test]
 fn combat_leaving_and_coming_back_is_the_same_on_every_display() {
     let mut rig = Rig::new(mannequins());
-    rig.bout.duel.lock(true);
     let acts = there_and_back();
+    // He lets go of him each time, so he has to begin with a lock.
+    rig.bout.duel.lock(true);
     let expected = rig.outcome(&acts, &steady(120, 6));
     assert_eq!(rig.bout.duel.tally()[0].0, 1, "{}", expected.0);
     for times in [steady(30, 6), steady(75, 6), steady(144, 6), uneven(5, 6.)] {
+        rig.bout.duel.lock(true);
         assert!(rig.outcome(&acts, &times) == expected);
     }
 }

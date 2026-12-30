@@ -550,11 +550,10 @@ impl Bout {
                 if self.duel.drag(motion) || holds || lead != Lead::Player {
                     return;
                 }
-                let by = if self.duel.foe().is_some() {
-                    Vec2::new(self.duel.pick(by), 0.)
-                } else {
-                    by
-                };
+                if self.duel.foe().is_some() {
+                    self.duel.pick(by);
+                    return;
+                }
                 self.input.begin_pointer_turn(self.control, by.x);
                 turn(&mut self.control, by.x, by.y);
                 chase::limit_pitch(&mut self.control);

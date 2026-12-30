@@ -51,7 +51,6 @@ impl Yard {
             free: true,
         }));
         duel.reset(eye, Vec3::NEG_Y, &floor).unwrap();
-        duel.lock(true);
         let all: Vec<usize> = (1..=count).collect();
         duel.calls(all.clone(), all.clone());
         for man in duel.missing() {
@@ -457,22 +456,130 @@ fn he_stays_on_guard_while_the_man_before_him_gets_up() {
     assert!(!it.duel.on_guard());
 }
 
+/// Whatever the mouse does and wherever he goes, he stays with the man he has
+/// locked on to, until he lets go himself. Then he can take another one.
 #[test]
-fn with_a_push_of_the_mouse_he_goes_over_to_the_next_one() {
-    let mut it = Yard::new(3, 1.5);
+fn he_stays_locked_on_until_he_lets_go() {
+    let mut it = Yard::new(4, 1.6);
     for _ in 0..90 {
+        it.look = it.at(2).normalize();
+        it.step(Vec2::ZERO);
+    }
+    assert!(it.duel.foe().is_none(), "nobody asked for a lock");
+    it.duel.switch();
+    assert_eq!(it.duel.locked_on(), Some(2));
+    let mut far = 0f32;
+    for i in 0..960 {
+        // The view goes along with him, as it does in the picture.
+        it.look = it.at(2).normalize();
+        it.duel
+            .pick(Vec2::new(if i % 240 < 120 { 0.12 } else { -0.12 }, 0.));
+        if i % 200 == 50 {
+            it.duel.press(true);
+            it.duel.press(false);
+        }
+        // He runs away from all of them for a while.
+        it.step(if i > 480 { -4.5 * it.look } else { Vec2::ZERO });
+        it.duel.fighters[0].response = Default::default();
+        far = far.max(it.at(2).length());
+        assert_eq!(it.duel.locked_on(), Some(2), "after {i} steps");
+        assert!(it.duel.on_guard() && it.duel.foe().is_some());
+    }
+    println!("{far:.1} m away from him at the most");
+    // The same key lets go of him, and takes hold of whoever he looks at then.
+    it.duel.switch();
+    assert!(it.duel.foe().is_none() && it.duel.locked_on().is_none());
+    for _ in 0..60 {
+        it.look = it.at(4).normalize();
+        it.step(Vec2::ZERO);
+    }
+    it.duel.switch();
+    assert_eq!(it.duel.locked_on(), Some(4));
+    // Once that one lies there he goes on to the next.
+    it.duel.fells(4, 0, Did::Killed);
+    for _ in 0..30 {
+        it.step(Vec2::ZERO);
+    }
+    let next = it.duel.locked_on();
+    assert!(next.is_some() && next != Some(4), "{next:?}");
+}
+
+/// He cuts one after the other, all of whom stand round him, and nobody is
+/// spared because others bleed already. `swords` of them have one too.
+fn cuts_them_all(count: usize, swords: usize) -> [usize; 3] {
+    let makes = Make::one_handed();
+    let mut it = Yard::new(count, 1.7);
+    it.duel.gird(Some(&makes[0]), true);
+    for man in 1..=swords {
+        it.duel.arm(man, Some(&makes[1]));
+    }
+    while it.time() < 2.5 {
         it.look = it.at(1).normalize();
         it.step(Vec2::ZERO);
+        it.duel.fighters[0].response.heals();
     }
-    let before = it.duel.foe().expect("he is locked on to somebody");
-    for _ in 0..16 {
-        it.duel.pick(Vec2::new(0.12, 0.));
-        it.step(Vec2::ZERO);
+    assert!(it.duel.armed());
+    let (mut found, mut tried) = (0, 0);
+    for turn in 0..3 {
+        for man in 1..=count {
+            if it.duel.lies(man) || it.duel.gives_up(man) {
+                continue;
+            }
+            let before = it.duel.man(man).unwrap().response.wounds;
+            // He goes up to him, and then he strikes.
+            for _ in 0..240 {
+                it.look = it.at(man).normalize();
+                let far = it.at(man).length();
+                it.step(if far > 1.35 {
+                    1.6 * it.look
+                } else {
+                    Vec2::ZERO
+                });
+                it.duel.fighters[0].response.heals();
+                if far < 1.4 {
+                    break;
+                }
+            }
+            tried += 1;
+            for i in 0..110 {
+                it.look = it.at(man).normalize();
+                if i == 6 {
+                    it.duel.press(true);
+                } else if i == 9 {
+                    it.duel.press(false);
+                }
+                it.step(Vec2::ZERO);
+                // What they do to him does not matter here.
+                it.duel.fighters[0].response.heals();
+                it.duel.fighters[0].stroke.fatigue = 0.;
+            }
+            let him = it.duel.man(man).unwrap();
+            let met = him.response.wounds > before;
+            found += usize::from(met);
+            println!(
+                "  {turn}: {man} bleeds from {} wounds, met {met}",
+                him.response.wounds
+            );
+            assert!(!met || it.duel.housed(man), "his blood has no room");
+        }
     }
-    let after = it.duel.foe().expect("he has let go");
-    let [a, b] = [before, after].map(|at| (at - it.eye).truncate());
-    println!("{:.2} rad to the right", -a.angle_to(b));
-    assert!(it.duel.on_guard() && -a.angle_to(b) > 0.3);
+    let wounded = (1..=count).filter(|man| it.duel.man(*man).unwrap().response.wounds > 0);
+    let wounded = wounded.count();
+    let down = (1..=count).filter(|man| it.duel.lies(*man)).count();
+    println!(
+        "{count}, {swords} with swords: {found} of {tried} strokes met whom they were meant for, \
+         {wounded} bleed, {down} lie"
+    );
+    [found, tried, wounded]
+}
+
+#[test]
+fn he_can_cut_as_many_as_there_are() {
+    for (count, swords) in [(4, 0), (7, 0), (4, 4)] {
+        let [found, tried, wounded] = cuts_them_all(count, swords);
+        assert_eq!(wounded, count, "somebody was spared");
+        assert!(10 * found > 7 * tried, "{found} of {tried}");
+    }
 }
 
 /// Microseconds for one step with so many of them. For the queue, when nobody

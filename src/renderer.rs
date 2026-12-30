@@ -182,8 +182,8 @@ impl Transform {
     fn from_part(p: &Part, prefix: u32) -> Self {
         // flags.w holds motion in bit 0, thermal class in bits 1..2 and 14,
         // material override in bits 3..10, contact group in bits 11..13,
-        // look of a copy in bits 15..30 and skinned history in bit 31. See
-        // frame.glsl and looks.glsl.
+        // look of a copy or the room of a body from bit 15 on and skinned
+        // history in bit 31. See frame.glsl and looks.glsl.
         let moving = matches!(
             p.kind,
             Kind::Rigid
@@ -195,11 +195,7 @@ impl Transform {
                 | Kind::Head
         ) as u32;
         let skin = (p.kind == Kind::Skinned) as u32;
-        // What a blade has laid bare always belongs to the same room.
-        let group = match p.spare {
-            true => 1 + p.actor as u32,
-            false => stains::group(p.kind, p.actor, AT_FIRST),
-        };
+        let group = stains::group(p.kind, p.actor, &AT_FIRST);
         Self {
             current: p.placement,
             previous: p.placement,
@@ -211,7 +207,7 @@ impl Transform {
                     | ((p.thermal as u32 & 3) << 1)
                     | ((p.thermal as u32 >> 2) << 14)
                     | moving
-                    | (group << 11)
+                    | group
                     | (skin << 31),
             ),
         }
@@ -1549,6 +1545,16 @@ impl Renderer {
         } else {
             None
         };
+        // The faces of a wound that has grown may lie elsewhere now.
+        let moved = self.place.world.moved();
+        if !moved.is_empty() {
+            for (part, first) in moved {
+                self.place.objects[part].flags.z = first << 1;
+            }
+            let parts = self.place.pose.transforms.len();
+            let objects = &self.place.objects[..parts];
+            self.place.transforms.write_prefix(objects)?;
+        }
         let p = &self.programs;
         let d = &self.g.dev;
         let bind = |cmd| unsafe {

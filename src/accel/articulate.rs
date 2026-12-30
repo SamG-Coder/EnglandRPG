@@ -5,6 +5,7 @@ use super::{
     bodies::{Bodies, Bound},
     hair::Hair,
     kernel::Kernel,
+    opened::Numbers,
 };
 use crate::{
     footing::Footing,
@@ -21,6 +22,7 @@ mod opened;
 mod tests;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
+pub(super) use opened::Ties;
 pub(crate) use opened::{AROUND, Arm, EXTRA, Edit, Follow, Girth, Opened, Runs, Stiff};
 use std::{
     cell::OnceCell,
@@ -170,6 +172,9 @@ pub(super) struct Places<'a> {
     pub bodies: &'a Bodies,
     /// Hair, if the card has it as round threads.
     pub hair: Option<&'a Hair>,
+    /// The new corners of his wounds, and what ties those of all men to cloth.
+    pub numbers: &'a Numbers<'a>,
+    pub ties: &'a Arc<Ties>,
 }
 
 /// The ground for whoever has clothes that can reach it. All of them share one,
@@ -345,11 +350,10 @@ impl Skinner {
         stage: &mut Staging<'_>,
         s: &Scene,
         actor: &Actor,
-        places: Places<'_>,
+        (bodies, hair): (&Bodies, Option<&Hair>),
         ground: &Ground,
         near: &[Near],
     ) -> Result<Self> {
-        let Places { bodies, hair } = places;
         let rings = |piece: &Piece| hair.and_then(|h| h.rings(piece));
         let pieces: Vec<_> = (actor.pieces.iter())
             .filter(|p| rings(p).is_none())

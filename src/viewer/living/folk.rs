@@ -845,7 +845,7 @@ impl Village {
         let Feet::Neighbour(n) = self.all[next].feet else {
             return;
         };
-        if !bout.duel.idle() || !bout.duel.housed(next + 1) {
+        if !bout.duel.idle() {
             return;
         }
         let Some(last) = (self.others.leave(n)).and_then(|stand| bout.face(next + 1, stand)) else {

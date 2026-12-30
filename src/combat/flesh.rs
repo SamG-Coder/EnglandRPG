@@ -13,10 +13,8 @@
 //! thread and reaches the renderer a few frames after the blow. A man without
 //! `flesh.hgf` beside his manifest keeps the stains only.
 //!
-//! What a blade bares needs room on the card, and there is less of it than
-//! there are men. [`Flesh::enter`] gives a room to somebody else. Whoever
-//! leaves one keeps a list of all that was done to him, and it is done again
-//! when he has another.
+//! What a blade bares needs room on the card. Everybody has some of his own,
+//! and it grows with his wounds out of one store for all (scene/spare.rs).
 mod cut;
 mod ends;
 mod field;
@@ -39,11 +37,11 @@ use crate::{
     motion::{Kind, Pose},
     nvidia::layers::Layer,
     people::{
-        Crew, Frame, JOINTS, Region, Rigid, Weights,
+        Crew, Frame, JOINTS, Region, Rigid, Spare, Weights,
         cloth::{Bend, Order, Pattern, bent},
         joint, weights,
     },
-    scene::{AT_FIRST, Rooms, Scene},
+    scene::Scene,
 };
 use anyhow::{Context, Result, ensure};
 use cut::Cut;
@@ -54,7 +52,7 @@ use patch::{Kind as Cover, Patch};
 use rig::{Chain, Hold, Rig};
 pub(super) use sever::Lost;
 use sever::{Fill, Sever};
-use shell::{Fur, Origin, Room, Sheet, Source, Stock, Work};
+use shell::{Fur, Origin, Place, Room, Sheet, Source, Store, Work};
 use std::{
     panic::{AssertUnwindSafe, catch_unwind},
     path::Path,
@@ -88,9 +86,8 @@ enum Job {
         turn: Quat,
         through: bool,
     },
-    /// This room belongs to this man from now on. All that was done to him
-    /// before is laid out in it.
-    Enter(usize, usize, Vec<Job>),
+    /// Nothing is open on him any more.
+    Close(usize),
     Reset,
 }
 
@@ -98,8 +95,6 @@ enum Job {
 #[derive(Default)]
 struct Done {
     edits: Vec<Edit>,
-    /// It happened long ago, and is only shown again.
-    again: bool,
     /// It has not happened yet.
     ahead: bool,
     cast: Option<Cast>,
@@ -245,9 +240,8 @@ impl Worker {
 #[derive(Default)]
 pub(super) struct Flesh {
     sources: Vec<Option<Arc<Source>>>,
-    /// The rooms as they are while nothing is in them, and who has which.
-    places: Vec<Room>,
-    rooms: Rooms,
+    /// Everybody's room as it is while nothing is in it.
+    places: Vec<Option<Place>>,
     /// What they wear, as the worker has been told.
     dress: Vec<u32>,
     edits: Arc<Mutex<Vec<Edit>>>,
@@ -261,8 +255,6 @@ pub(super) struct Flesh {
     through: Vec<Vec<Through>>,
     fallen: Vec<Vec<Fallen>>,
     bends: Vec<Vec<(Bend, u8)>>,
-    /// What was done to them so far, in its order.
-    past: Vec<Vec<Job>>,
     /// Joints of the step before, for the speed of a part that comes off.
     last: Vec<Option<(Mat4, [Rigid; JOINTS])>>,
     /// How each sword lay in its hand, and whether that hand is about to come
@@ -391,20 +383,26 @@ impl Flesh {
             Ok(found.flatten().map(Arc::new))
         };
         let sources = paths.iter().enumerate().map(load);
-        let places = scene.rooms.iter().enumerate().map(|(which, spare)| {
+        let faces = |spare: &Spare| -> u32 {
             let parts = scene.parts[spare.parts.clone()].iter();
-            let stock = parts.map(|p| Stock::new(p.layer.unwrap(), p.count));
-            Room::new(which, spare.clone(), stock.collect())
-        });
+            parts.map(|p| p.count).sum()
+        };
+        let faces = scene.rooms.iter().map(faces).sum();
+        let store = Store::new(scene.store.len() as u32, faces);
+        let mut places = blank(scene.actors.len());
+        for (which, spare) in scene.rooms.iter().enumerate() {
+            let man = scene.parts[spare.parts.start].actor;
+            places[man] = Some(Place {
+                which,
+                spare: spare.clone(),
+                store: store.clone(),
+            });
+        }
         let dress = scene.actors.iter().map(|a| a.dress).collect();
-        Ok(Self::of(
-            sources.collect::<Result<_>>()?,
-            places.collect(),
-            dress,
-        ))
+        Ok(Self::of(sources.collect::<Result<_>>()?, places, dress))
     }
 
-    fn of(sources: Vec<Option<Arc<Source>>>, places: Vec<Room>, dress: Vec<u32>) -> Self {
+    fn of(sources: Vec<Option<Arc<Source>>>, places: Vec<Option<Place>>, dress: Vec<u32>) -> Self {
         let mut flesh = Self {
             sources,
             places,
@@ -415,16 +413,14 @@ impl Flesh {
         flesh
     }
 
-    /// Everybody is sound, and the first two have the first rooms.
+    /// Everybody is sound.
     fn begin(&mut self) {
         let men = self.sources.len();
-        self.rooms = AT_FIRST;
         self.ready = blank(men);
         self.seen = blank(men);
         self.through = blank(men);
         self.fallen = blank(men);
         self.bends = blank(men);
-        self.past = blank(men);
         self.last = blank(men);
         self.grips = blank(men);
         self.parting = blank(men);
@@ -437,25 +433,10 @@ impl Flesh {
         for (man, &now) in dress.iter().enumerate().take(self.dress.len()) {
             if self.dress[man] != now {
                 self.dress[man] = now;
-                if !self.past[man].is_empty() {
-                    self.past[man].push(Job::Dress(man, now));
-                }
                 if self.worker.is_some() {
                     self.send(Job::Dress(man, now));
                 }
             }
-        }
-    }
-
-    /// The room belongs to this man from now on, who has none yet. Whatever
-    /// was open on the one before is closed until he has a room again.
-    pub fn enter(&mut self, room: usize, man: usize) {
-        if let Some(last) = self.rooms[room] {
-            self.ready[last] = false;
-        }
-        self.rooms[room] = Some(man);
-        if self.worker.is_some() {
-            self.send(Job::Enter(room, man, self.past[man].clone()));
         }
     }
 
@@ -466,21 +447,8 @@ impl Flesh {
         self.through[man].clear();
         self.fallen[man].clear();
         self.bends[man].clear();
-        self.past[man].clear();
-        if let Some(room) = self.rooms.iter().position(|who| *who == Some(man)) {
-            self.enter(room, man);
-        }
-    }
-
-    /// Do this to him now, or as soon as he has a room.
-    fn inflict(&mut self, man: usize, job: Job) {
-        let past = &mut self.past[man];
-        if past.is_empty() {
-            past.push(Job::Dress(man, self.dress[man]));
-        }
-        past.push(job.clone());
-        if self.rooms.contains(&Some(man)) {
-            self.send(job);
+        if self.worker.is_some() {
+            self.send(Job::Close(man));
         }
     }
 
@@ -489,7 +457,6 @@ impl Flesh {
             Worker::start(Bodies {
                 sources: self.sources.clone(),
                 places: self.places.clone(),
-                rooms: self.rooms,
                 dress: self.dress.clone(),
                 open: blank(self.sources.len()),
             })
@@ -521,7 +488,7 @@ impl Flesh {
     /// it. The section takes shape now and shows as soon as the blow comes,
     /// which is told with the same words to [`Self::sever`].
     pub fn foresee(&mut self, man: usize, joint: usize, [point, normal]: [Vec3; 2], push: Vec3) {
-        if self.sources[man].is_none() || !self.rooms.contains(&Some(man)) || self.ahead.is_some() {
+        if self.sources[man].is_none() || self.ahead.is_some() {
             return;
         }
         self.ahead = Some(Ahead {
@@ -574,9 +541,8 @@ impl Flesh {
         match &mut self.ahead {
             Some(ahead) if ahead.man == man && !ahead.due => {
                 ahead.due = true;
-                self.past[man].extend([Job::Dress(man, self.dress[man]), job]);
             }
-            _ => self.inflict(man, job),
+            _ => self.send(job),
         }
         Some(lost)
     }
@@ -600,7 +566,7 @@ impl Flesh {
                 turn,
                 through,
             };
-            self.inflict(man, job);
+            self.send(job);
         }
     }
 
@@ -660,7 +626,7 @@ impl Flesh {
                 }
             }
             for wound in ready {
-                self.inflict(man, Job::Open(man, wound));
+                self.send(Job::Open(man, wound));
             }
         }
         while self.waiting != 0 {
@@ -702,8 +668,8 @@ impl Flesh {
                 }
             }
         }
-        for man in self.rooms.into_iter().flatten() {
-            let Some(fighter) = men.get(man).copied().flatten() else {
+        for (man, fighter) in men.iter().enumerate().take(self.sources.len()) {
+            let Some(fighter) = fighter.filter(|_| self.sources[man].is_some()) else {
                 continue;
             };
             if let Some(frame) = &fighter.last {
@@ -723,7 +689,7 @@ impl Flesh {
         // Skin and cloth give way together.
         let last = |man: usize| men[man].and_then(|f| f.last.as_ref());
         let now = |man: usize| last(man).map_or(0., |frame| frame.time);
-        for edit in done.edits.iter_mut().filter(|_| !done.again) {
+        for edit in &mut done.edits {
             for bend in &mut edit.bends {
                 bend.since = now(edit.actor);
             }
@@ -945,8 +911,8 @@ impl Flesh {
             falling: falling.fold(0, |all, (man, falls)| all | falls << man),
         });
         // What a room holds stands where its owner stands.
-        for (place, who) in self.places.iter().zip(self.rooms) {
-            if let Some(source) = who.and_then(|who| self.sources[who].as_ref()) {
+        for (place, source) in self.places.iter().zip(&self.sources) {
+            if let (Some(place), Some(source)) = (place, source) {
                 let his = pose.transforms[source.skin.part];
                 pose.transforms[place.spare.parts.clone()].fill(his);
             }
@@ -996,8 +962,7 @@ fn rigid(m: Mat4) -> Rigid {
 /// What the thread that shapes the wounds has before it.
 struct Bodies {
     sources: Vec<Option<Arc<Source>>>,
-    places: Vec<Room>,
-    rooms: Rooms,
+    places: Vec<Option<Place>>,
     dress: Vec<u32>,
     open: Vec<Option<Body>>,
 }
@@ -1033,24 +998,14 @@ impl Bodies {
                 turn,
                 through,
             } => self.of(man)?.fracture(joint, point, turn, through),
-            Job::Enter(room, man, past) => {
-                let mut done = Done {
-                    again: true,
+            Job::Close(man) => {
+                let body = self.open[man].take();
+                Ok(Done {
+                    edits: body.map(Body::close).transpose()?.into_iter().collect(),
                     ..Default::default()
-                };
-                let last = self.rooms[room].replace(man);
-                if let Some(body) = last.and_then(|last| self.open[last].take()) {
-                    done.edits.push(body.close()?);
-                }
-                for job in past {
-                    // Whatever found no shape then finds none now.
-                    let shown = self.work(job).unwrap_or_default();
-                    done.edits.extend(shown.edits);
-                }
-                Ok(done)
+                })
             }
             Job::Reset => {
-                self.rooms = AT_FIRST;
                 let mut done = Done::default();
                 for body in self.open.iter_mut().filter_map(Option::take) {
                     done.edits.push(body.close()?);
@@ -1064,10 +1019,14 @@ impl Bodies {
     fn of(&mut self, man: usize) -> Result<&mut Body> {
         if self.open[man].is_none() {
             let source = self.sources[man].as_ref().context("no anatomy")?;
-            let room = self.rooms.iter().position(|who| *who == Some(man));
-            let room = room.and_then(|room| self.places.get(room));
-            let room = room.context("no room for his wounds")?.clone();
-            self.open[man] = Some(Body::load(source.clone(), man, room, self.dress[man])?);
+            let room = self.places[man].clone();
+            let room = room.context("no room for his wounds")?;
+            self.open[man] = Some(Body::load(
+                source.clone(),
+                man,
+                Room::new(room),
+                self.dress[man],
+            )?);
         }
         let body = self.open[man].as_mut().context("no anatomy")?;
         ensure!(!body.midway, "an earlier wound stopped halfway");
@@ -1142,7 +1101,7 @@ impl Body {
     fn edit(&self) -> Edit {
         Edit {
             actor: self.man,
-            room: self.room.which,
+            room: self.room.place.which,
             first: self.room.vertices,
             ..Default::default()
         }
@@ -1199,7 +1158,7 @@ impl Body {
     fn close(mut self) -> Result<Edit> {
         let mut edit = Edit {
             actor: self.man,
-            room: self.room.which,
+            room: self.room.place.which,
             reset: true,
             ..Default::default()
         };
@@ -1217,7 +1176,7 @@ impl Body {
             return;
         }
         let faces = |flesh: bool| -> usize {
-            let tissue = self.room.spare.parts.start;
+            let tissue = self.room.place.spare.parts.start;
             let these = edit.faces.iter().filter(|f| (f.0 == tissue) == flesh);
             these.map(|f| f.2.len()).sum()
         };

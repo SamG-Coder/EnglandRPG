@@ -3,7 +3,7 @@
 //! gathers along a hem. Every exchange leaves one cell and enters another.
 use super::{
     carry::{Bodies, down},
-    field::Field,
+    field::{Field, Lane, coat_of},
     sheet::{Cell, Sheet},
 };
 use crate::{
@@ -18,7 +18,7 @@ use std::sync::Arc;
 pub(super) const RATE: f32 = 15.;
 /// The work of one turn is shared between this many ticks.
 pub(super) const SLICES: usize = 4;
-/// Wet cells followed at once. More blood stays where it is.
+/// Wet cells followed at once on one body. More blood stays where it is.
 const NODES: usize = 24576;
 /// Cells that take their turn together.
 const BLOCK: usize = 64;
@@ -87,10 +87,14 @@ pub(super) struct Press {
     pub volume: f32,
 }
 
+#[derive(Default)]
 struct Half {
     nodes: Vec<Node>,
     links: Vec<Link>,
     places: Vec<Place>,
+    /// Slices in a row in which nothing has moved. After all of them there is
+    /// nothing to do here until more blood comes.
+    quiet: usize,
 }
 
 pub(super) struct Seep {
@@ -99,8 +103,8 @@ pub(super) struct Seep {
     /// Number of the place of each brick, for each garment.
     known: Vec<Vec<u16>>,
     /// Node number plus one for each cell, and how full each cell is.
-    node: Vec<u32>,
-    full: Vec<f32>,
+    node: Lane<u32>,
+    full: Lane<f32>,
     moves: Vec<(u32, f32)>,
     losses: Vec<(u32, f32)>,
     wetted: Vec<u32>,
@@ -164,17 +168,14 @@ pub(super) fn press(p: Vec3, per: f32) -> f32 {
 }
 
 impl Seep {
-    pub fn new(cells: usize, bricks: impl Iterator<Item = usize>) -> Self {
-        let half = |_| Half {
-            nodes: Vec::with_capacity(NODES),
-            links: Vec::with_capacity(LINKS),
-            places: Vec::with_capacity(2048),
-        };
+    pub fn new(sheets: &[Arc<Sheet>]) -> Self {
+        let sizes = || sheets.iter().map(|sheet| sheet.len());
+        let known = sheets.iter().map(|sheet| vec![UNKNOWN; sheet.bricks()]);
         Self {
-            halves: std::array::from_fn(half),
-            known: bricks.map(|n| vec![UNKNOWN; n]).collect(),
-            node: vec![0; cells],
-            full: vec![0.; cells],
+            halves: Default::default(),
+            known: known.collect(),
+            node: Lane::new(sizes()),
+            full: Lane::new(sizes()),
             moves: Vec::with_capacity(4096),
             losses: Vec::with_capacity(4096),
             wetted: Vec::with_capacity(256),
@@ -208,8 +209,10 @@ impl Seep {
     }
 
     /// Another garment is in the place of this one, and nothing moves in it.
-    pub fn change(&mut self, coat: usize, bricks: usize) {
-        self.known[coat] = vec![UNKNOWN; bricks];
+    pub fn change(&mut self, coat: usize, sheet: &Sheet) {
+        self.known[coat] = vec![UNKNOWN; sheet.bricks()];
+        self.node.change(coat, sheet.len());
+        self.full.change(coat, sheet.len());
     }
 
     /// A limb of this body has come off. The garments now end where `off`
@@ -246,6 +249,7 @@ impl Seep {
     fn wake(&mut self, field: &mut Field, coat: usize, cell: u32, hang: Hang) -> bool {
         let half = coat / 4;
         let known = self.node[cell as usize];
+        self.halves[half].quiet = 0;
         if known != 0 {
             self.halves[half].nodes[known as usize - 1].awake = true;
             return true;
@@ -428,12 +432,17 @@ impl Seep {
         self.moves.clear();
         self.losses.clear();
         let half = &mut self.halves[actor];
+        if half.quiet >= SLICES {
+            return;
+        }
+        half.quiet += 1;
         let count = half.nodes.len();
         let blocks = (slice * BLOCK..count).step_by(SLICES * BLOCK);
         for i in blocks.flat_map(|b| b..(b + BLOCK).min(count)) {
             if !half.nodes[i].awake || half.nodes[i].off {
                 continue;
             }
+            half.quiet = 0;
             let node = &mut half.nodes[i];
             let place = &mut half.places[node.place as usize];
             if place.turn != turn {
@@ -539,18 +548,16 @@ impl Seep {
             let i = to as usize;
             field.add(i, depth);
             let known = self.node[i];
-            let coat = if known != 0 {
-                let node = &mut self.halves[actor].nodes[known as usize - 1];
-                node.awake = true;
-                node.coat as usize
+            let coat = coat_of(to);
+            if known != 0 {
+                self.halves[actor].quiet = 0;
+                self.halves[actor].nodes[known as usize - 1].awake = true;
             } else {
-                let coat = field.coats.iter().rposition(|c| c.base <= to).unwrap();
                 if field.liquid[i] < 0.008 || !self.wake(field, coat, to, hang) {
                     let c = &field.coats[coat];
                     field.follow(coat, c.sheet.owner(to - c.base), i);
                 }
-                coat
-            };
+            }
             self.fill(field, i, coat);
         }
         self.moves = moves;

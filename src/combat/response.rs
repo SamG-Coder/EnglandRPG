@@ -84,6 +84,17 @@ impl Response {
         self.impact = velocity.normalize_or_zero() * energy.sqrt();
     }
 
+    /// Everything is as before a fight, and only what throws him goes on.
+    #[cfg(test)]
+    pub fn heals(&mut self) {
+        *self = Self {
+            impact: self.impact,
+            stagger: self.stagger,
+            onset: self.onset,
+            ..Self::default()
+        };
+    }
+
     /// Be run into and pushed to this speed.
     pub fn shoved(&mut self, speed: Vec2) {
         self.stagger = self.stagger.max((0.10 + 0.14 * speed.length()).min(0.46));

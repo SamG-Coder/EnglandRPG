@@ -50,7 +50,7 @@ use crate::{
     motion::{Kind, Pose},
     parish::{Did, Hurt},
     people::{Fall, Frame, Hold, JOINTS, Rigid, Walk, WeaponArm, sword::ArmCommand},
-    scene::{AT_FIRST, Rooms, Scene},
+    scene::{AT_FIRST, ROOMS, Rooms, Scene},
     sound::Blow,
     ways::Course,
 };
@@ -61,7 +61,7 @@ use response::{Response, State};
 use std::{collections::BTreeMap, path::Path, sync::Arc};
 use stroke::{Reached, Sample, Stroke};
 
-pub(crate) const DROPS: usize = 40;
+pub(crate) const DROPS: usize = 96;
 /// Steps per second for both men. The blade divides each one further.
 pub(crate) const RATE: u32 = 120;
 pub(crate) const STEP: f32 = 1. / RATE as f32;
@@ -439,6 +439,17 @@ impl Fighter {
 
     /// Stand, move and reach as far as this body allows. The sword arm is
     /// posed where it is heading. Contact decides where it arrives.
+    /// What a step is worth to his arm. See `stroke::pace`. He draws the sword
+    /// and puts it away in his own time.
+    fn clock(&self, dt: f32) -> f32 {
+        if !self.sword.held() {
+            return dt;
+        }
+        let up = self.gird.as_ref().map_or(1., gird::Gird::follows);
+        let hurry = up * self.stroke.alert();
+        dt * (1. + (stroke::pace(self.sword.make) - 1.) * hurry)
+    }
+
     fn intend(
         &mut self,
         frame: &mut Frame,
@@ -456,7 +467,8 @@ impl Fighter {
         let make = self.sword.make;
         let rested = self.stroke.fatigue;
         let second = self.joins();
-        let mut sample = self.stroke.advance(dt, able, make, self.reached);
+        let quick = self.clock(dt);
+        let mut sample = self.stroke.advance(quick, able, make, self.reached);
         let spent = self.burden.tire(rested, self.stroke.fatigue);
         self.stroke.fatigue = spent - SPARES * self.trained.sword * (spent - rested).max(0.);
         if sample.started {
@@ -524,10 +536,14 @@ impl Fighter {
             let hold = self.grip * strength * self.response.grip();
             let grasps = self.sword.held() || gird.is_some_and(gird::Gird::grasps);
             let demand = if grasps { hold } else { 0. };
-            self.muscles.hand.advance(demand, dt);
-            let mut command =
-                self.walk
-                    .prepare_weapon(frame, pose, &mut self.arm, dt, self.muscles.hand.closure);
+            self.muscles.hand.advance(demand, quick);
+            let mut command = self.walk.prepare_weapon(
+                frame,
+                pose,
+                &mut self.arm,
+                quick,
+                self.muscles.hand.closure,
+            );
             let held = arm::Held {
                 make: self.sword.make,
                 firm: if self.sword.held() { hold } else { 1. },
@@ -535,7 +551,7 @@ impl Fighter {
             };
             let left = self.response.arm().map(|s| s * strength);
             let haste = self.stroke.haste();
-            (self.bid).follow(&mut command, &self.muscles, held, left, haste, dt);
+            (self.bid).follow(&mut command, &self.muscles, held, left, haste, quick);
             let hilt = command.links(command.base, command.angle).hilt;
             let hilt = Rigid {
                 rotation: Quat::from_mat4(&hilt),
@@ -554,7 +570,7 @@ impl Fighter {
             };
             self.muscles.mount(&command);
             self.walk
-                .finish_weapon(frame, &command, self.muscles.ahead(dt));
+                .finish_weapon(frame, &command, self.muscles.ahead(quick));
             self.show(frame, 0..2);
             Some(command)
         };
@@ -756,9 +772,9 @@ impl Duel {
             fighters,
             who: [0, 1],
             marked: vec![false; bench.len()],
+            spaces: bench.len().min(ROOMS),
             bench,
             rooms: AT_FIRST,
-            spaces: scene.rooms.len(),
             swung: [0; 2],
             settings,
             rival: opponent::Opponent::new(eye, forward, floor)?,

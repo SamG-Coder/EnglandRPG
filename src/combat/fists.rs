@@ -102,6 +102,9 @@ const COVERS: f32 = 0.11;
 /// Joules in his head or his trunk that make him let go of a blow which he
 /// still holds back. One on its way goes on. C
 const SHAKES: f32 = 40.;
+/// The share of a fist's joules that turns a man who is in the middle of a cut
+/// with all his weight behind it. C
+const FIRM: f32 = 0.06;
 
 /// What the keys do, told when he goes on guard with his fists.
 pub(super) const LESSON: (&str, f32) = (
@@ -737,7 +740,10 @@ impl Duel {
         other.struck_by = Some(by);
         other.fists.taken += 1;
         other.fists.met = Some(touch.at);
-        other.response.jolt(touch.velocity, 0.35 * felt);
+        // With all his weight behind a cut a fist hardly turns him.
+        let cuts = !other.bare && (other.stroke.attacking() || other.stroke.aiming());
+        let firm = if cuts { FIRM } else { 1. };
+        other.response.jolt(touch.velocity, 0.35 * felt * firm);
         other.response.punched(touch.joint, felt, seen);
         other.fists.felled += i32::from(other.response.down());
         other.support.knock(push, other.burden);
@@ -745,10 +751,13 @@ impl Duel {
         if !other.response.down() {
             let limb = !matches!(region(touch.joint), 0 | HEAD) && touch.joint != NECK;
             other.fists.stopped += u32::from(other.fists.covers && is_arm(touch.joint));
-            if other.fists.draws() && felt > SHAKES && !limb {
+            let shaken = felt > SHAKES && !limb;
+            if other.fists.draws() && shaken {
                 other.fists.cancel();
             }
-            if !other.bare {
+            // The same goes for a sword. If every fist stopped his cut a man
+            // with three others round him could never bring one to its end.
+            if !other.bare && shaken && !other.stroke.attacking() {
                 let pose = other.reached.pose;
                 other.stop(pose, other.response.stagger + 0.10);
             }

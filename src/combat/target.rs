@@ -4,7 +4,7 @@
 //! meets whatever comes in its way.
 use super::{
     Duel, Fighter, Moment,
-    alert::{AWAY, LOSE},
+    alert::{AWAY, KEEPS, LOSE},
 };
 use crate::people::joint;
 use glam::{Quat, Vec2, Vec3};
@@ -77,9 +77,10 @@ impl Zone {
 const MEANS: f32 = 0.62;
 const NEAR: f32 = 3.5;
 /// He aims at most so far from the middle of him, and at this part of his
-/// height.
+/// height. Whoever looks him in the face means his neck: a cut at the height of
+/// his eyes would pass beside the head as often as not.
 const WIDE: f32 = 0.12;
-const TALL: [f32; 2] = [0.45, 1.70];
+const TALL: [f32; 2] = [0.45, 1.46];
 /// With a stroke he comes this near from as far as that, and so fast. The
 /// blade needs so much room. He lets go once he stands nearer than `LETS_GO`.
 const COMES: [f32; 2] = [1.30, 3.4];
@@ -101,6 +102,9 @@ const REACH: f32 = 1.32;
 pub(super) struct Target {
     /// He locks on to whoever he fights.
     pub locked: bool,
+    /// The one whom he has. That stays the same until he lets go himself or
+    /// has nobody there any more.
+    man: Option<usize>,
     /// He has asked for it himself, and keeps his front to a man at peace too.
     asked: bool,
     /// He has a man now. A fight that begins with a stroke turns his view only
@@ -148,13 +152,11 @@ impl Target {
         };
     }
 
-    /// Move the choice over the other man. Returns what goes on past the
-    /// side of him, as the turn of the view that it would have been.
-    fn choose(&mut self, by: Vec2) -> f32 {
+    /// Move the choice over the other man, up to the edge of him.
+    fn choose(&mut self, by: Vec2) {
         let low = Vec2::new(-0.36, -0.68);
         let high = Vec2::new(0.36, 0.36);
-        let pick = self.pick + PICK * by;
-        self.pick = pick.clamp(low, high);
+        self.pick = (self.pick + PICK * by).clamp(low, high);
         // A little closer is not enough. Between two parts it would flicker.
         let far = |zone: Zone| zone.chart().distance(self.pick);
         let next = (Zone::ALL.into_iter())
@@ -163,7 +165,6 @@ impl Target {
         if far(next) + 0.03 < far(self.zone) {
             self.zone = next;
         }
-        (pick.x - self.pick.x) / PICK
     }
 }
 
@@ -172,6 +173,7 @@ impl Duel {
     pub(crate) fn lock(&mut self, on: bool) {
         self.target.locked = on;
         self.target.asked &= on;
+        self.target.man = None;
     }
 
     /// Whether he locks on to whoever he fights.
@@ -179,8 +181,8 @@ impl Duel {
         self.target.locked
     }
 
-    /// Lock on to the man before him, or let go of the one he has. At peace he
-    /// also goes on guard.
+    /// Lock on to the man before him, or let go of the one he has. Nothing else
+    /// does that. At peace he also goes on guard.
     pub(crate) fn switch(&mut self) {
         // In the village his sword may be at his side.
         if self.truce.is_some() && !self.armed() && !self.boxes() {
@@ -193,6 +195,7 @@ impl Duel {
             if far < LOSE && off < 1.2 && !self.meant().0.response.down() {
                 (self.target.locked, self.target.asked) = (true, true);
                 self.target.holds = true;
+                self.target.man = Some(self.means_whom());
                 self.alert.rise();
             }
         }
@@ -204,6 +207,25 @@ impl Duel {
         let strikes = man.stroke.in_use() || man.fists.busy();
         self.target.asked &= self.alert.on;
         self.target.holds = self.may_lock() && (self.target.holds || !strikes);
+        self.target.man = if self.target.holds {
+            Some(self.locked_on().unwrap_or(self.means_whom()))
+        } else {
+            None
+        };
+    }
+
+    /// The one whom he is locked on to, as long as that one stands there.
+    /// Wherever the mouse goes, and whoever else comes, it is him.
+    pub(crate) fn locked_on(&self) -> Option<usize> {
+        let from = self.fighters[0].last.as_ref()?.root;
+        let there = |man: &usize| {
+            let Some((it, at)) = self.stands_there(*man) else {
+                return false;
+            };
+            let up = !it.response.down() && it.plea.is_none();
+            up && (at - from).truncate().length() < KEEPS
+        };
+        (self.target.man.filter(there)).filter(|_| self.target.holds && self.may_lock())
     }
 
     fn may_lock(&self) -> bool {
@@ -216,7 +238,8 @@ impl Duel {
         let apart = man.last.as_ref()?.root.truncate().distance(at.truncate());
         let up = !man.response.down() && !other.response.down();
         let holds = self.target.holds && self.may_lock();
-        (holds && up && apart < LOSE).then_some(at)
+        let near = apart < LOSE || self.locked_on().is_some();
+        (holds && up && near).then_some(at)
     }
 
     /// The man before him in a fight, whom his view goes along with when he has
@@ -305,28 +328,16 @@ impl Duel {
         step - way * (step.dot(way) - most).max(0.)
     }
 
-    /// The mouse moves over him, in radians of view, right and up. What it
-    /// moves past the side of him turns the view away, and in the end he
-    /// leaves the fight. Returns that turn.
-    pub(crate) fn pick(&mut self, by: Vec2) -> f32 {
-        let away = self.alert.push;
-        // On the way back the view returns first.
-        let home = if away * by.x < 0. {
-            by.x.clamp(-away.abs(), away.abs())
-        } else {
-            0.
-        };
-        let past = home + self.target.choose(Vec2::new(by.x - home, by.y));
-        if !self.goes_over(self.alert.push + past) {
-            self.alert.lean(past);
-        }
-        past
+    /// The mouse moves over him, in radians of view, right and up. It only
+    /// picks a part of him. However far it goes, the view stays with him.
+    pub(crate) fn pick(&mut self, by: Vec2) {
+        self.target.choose(by);
     }
 
     /// How far the view is held off him, to the right and up, in radians. It
     /// goes along with the choice, so that it answers the mouse at once.
     pub(crate) fn aside(&self) -> Vec2 {
-        LEANS * self.target.pick + Vec2::X * self.alert.push
+        LEANS * self.target.pick
     }
 
     /// Which way he looks. Without a lock he aims along it.

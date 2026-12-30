@@ -69,6 +69,7 @@ fn plane(texel: [u8; 4], leaf: bool, backlit: bool) -> Result<Scene> {
         layers: Default::default(),
         objects: vec![],
         rooms: vec![],
+        store: 0..0,
         landscape: None,
         hair: None,
         crowd: None,

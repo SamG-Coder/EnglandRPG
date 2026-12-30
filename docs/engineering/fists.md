@@ -44,6 +44,7 @@ Nothing measured was found about several men against one. So all of this is C, a
 - They wait 1.3 m away, about a metre from each other, and nobody strikes when somebody else stands in the way of his fist. Whoever has not got at him after 1.2 s leaves it to another one.
 - Nobody comes nearer to another one than 0.58 m, and nobody steps on a man who lies there.
 - They run after him at 3.4 m/s. He runs faster than that.
+- A fist does not stop a cut that is on its way, and hardly turns the man behind it. Before that only a heavy one in the head or the trunk makes him lose it. When every fist stopped it, a man with three others round him brought hardly half of his cuts to their end.
 - Whoever has been felled by a fist bears half as much as before, and gives up when he has had enough of it.
 
 `src/combat/tests/ring.rs` lets one, two, three and five of them fight somebody who only strikes at whoever is nearest, and prints who wins, after what time and with how many blows. On 24 December 2026 he won all four fights against one man, within 2.5 to 5.8 s and with 6 to 8 blows, one of four against two, and none against three or five. Against three nobody had won after 40 s. Five of them had him on the ground after 5 to 38 s. One step of the fight cost 32 µs with one man and 122 µs with seven, while others used the same processor (`what_they_cost`).

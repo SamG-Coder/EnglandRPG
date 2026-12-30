@@ -75,6 +75,7 @@ fn village() -> Result<Scene> {
             parts: 1..2,
         }],
         rooms: vec![],
+        store: 0..0,
         landscape: None,
         hair: None,
         crowd: None,

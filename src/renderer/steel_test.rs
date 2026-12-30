@@ -42,6 +42,7 @@ fn plate() -> Result<Scene> {
         layers: Default::default(),
         objects: vec![],
         rooms: vec![],
+        store: 0..0,
         landscape: None,
         hair: None,
         crowd: None,

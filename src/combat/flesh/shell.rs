@@ -14,7 +14,11 @@ use crate::{
         cloth::{Attachment, Budget, Fabric, Pattern},
         weights,
     },
-    scene::{Vertex, resident::layers},
+    scene::{
+        Vertex,
+        resident::layers,
+        spare::{LAYERS, PAGE, VERTICES},
+    },
 };
 use anyhow::{Context, Result, ensure};
 use glam::{Vec3, Vec4};
@@ -22,7 +26,10 @@ use std::{
     fs::File,
     io::{Read, Seek, SeekFrom},
     path::PathBuf,
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicU32, Ordering},
+    },
 };
 
 /// Where one skin or garment comes from, and where its faces are drawn.
@@ -51,20 +58,31 @@ pub(super) struct Origin {
     pub layer: Layer,
 }
 
-/// What is left of one of the scene's rooms.
+/// Corners and faces that nobody has yet of the store that all wounds share
+/// (scene/spare.rs).
+pub(super) struct Store([AtomicU32; 2]);
+
+/// Where the surfaces of one man's wounds go. Nothing is in it yet.
 #[derive(Clone)]
-pub(super) struct Room {
-    /// Its number.
+pub(super) struct Place {
+    /// Its number in the scene.
     pub which: usize,
     pub spare: Spare,
+    pub store: Arc<Store>,
+}
+
+/// What he has of it, until it is dropped.
+pub(super) struct Room {
+    pub place: Place,
     /// One for each spare part.
-    pub stock: Vec<Stock>,
+    stock: Vec<Stock>,
     pub vertices: u32,
+    /// Corners and faces that the store counts as his.
+    held: [u32; 2],
 }
 
 /// Faces of one material in the spare range.
-#[derive(Clone)]
-pub(super) struct Stock {
+struct Stock {
     layer: Layer,
     used: u32,
     most: u32,
@@ -72,13 +90,20 @@ pub(super) struct Stock {
     idle: Vec<u32>,
 }
 
-impl Stock {
-    pub fn new(layer: Layer, most: u32) -> Self {
-        Self {
-            layer,
-            used: 0,
-            most,
-            idle: vec![],
+impl Store {
+    pub fn new(corners: u32, faces: u32) -> Arc<Self> {
+        Arc::new(Self([corners, faces].map(AtomicU32::new)))
+    }
+
+    fn free(&self) -> [u32; 2] {
+        self.0.each_ref().map(|left| left.load(Ordering::Relaxed))
+    }
+}
+
+impl Drop for Room {
+    fn drop(&mut self) {
+        for (left, held) in self.place.store.0.iter().zip(self.held) {
+            left.fetch_add(held, Ordering::Relaxed);
         }
     }
 }
@@ -101,13 +126,18 @@ impl Origin {
 }
 
 impl Room {
-    /// Nothing is in it yet.
-    pub fn new(which: usize, spare: Spare, stock: Vec<Stock>) -> Self {
+    pub fn new(place: Place) -> Self {
+        let stock = LAYERS.map(|(layer, most)| Stock {
+            layer,
+            used: 0,
+            most: most as u32,
+            idle: vec![],
+        });
         Self {
-            which,
-            spare,
-            stock,
+            place,
+            stock: stock.into(),
             vertices: 0,
+            held: [0; 2],
         }
     }
 
@@ -118,10 +148,29 @@ impl Room {
             .context("no spare part for this material")
     }
 
-    /// Share of the room that earlier wounds have taken.
+    /// Corners and faces that the store still has for him.
+    fn left(&self) -> [u32; 2] {
+        let [corners, faces] = self.place.store.free();
+        [corners + self.held[0] - self.vertices, faces]
+    }
+
+    /// Take from the store what the last wound has used, in whole pages.
+    fn settle(&mut self) {
+        let faces = self.stock.iter().map(|s| s.used).sum();
+        let now = [self.vertices.next_multiple_of(PAGE), faces];
+        for ((left, held), now) in (self.place.store.0.iter().zip(&mut self.held)).zip(now) {
+            left.fetch_sub(now - *held, Ordering::Relaxed);
+            *held = now;
+        }
+    }
+
+    /// Share of all that he can have which earlier wounds have taken.
     pub fn full(&self) -> f32 {
-        let points = self.vertices as f32 / self.spare.vertices.len() as f32;
-        let used = |s: &Stock| (s.used - s.idle.len() as u32) as f32 / s.most as f32;
+        let [corners, faces] = self.left();
+        let share =
+            |used: u32, most: u32, left: u32| used as f32 / most.min(used + left).max(1) as f32;
+        let points = share(self.vertices, VERTICES as u32, corners);
+        let used = |s: &Stock| share(s.used - s.idle.len() as u32, s.most, faces);
         self.stock.iter().map(used).fold(points, f32::max)
     }
 
@@ -144,18 +193,20 @@ impl Room {
     pub fn check(&self, pieces: &[(&Sheet, &Patch)]) -> Result<()> {
         let new = |p: &Patch| p.nodes.iter().filter(|n| n.old == NEW).count();
         let points: usize = pieces.iter().map(|p| new(p.1)).sum();
-        let points = self.vertices as usize + points;
-        let room = self.spare.vertices.len();
+        let [corners, mut left] = self.left().map(|n| n as usize);
+        let room = corners.min(VERTICES - self.vertices as usize);
         ensure!(points <= room, "{points} new points and room for {room}");
         for stock in &self.stock {
             let these = pieces.iter().filter(|p| p.0.layer == stock.layer);
             let more: usize = these.map(|(sheet, patch)| sheet.need(patch)).sum();
-            let faces = stock.used as usize + more.saturating_sub(stock.idle.len());
-            let (name, most) = (stock.layer.name(), stock.most);
+            let more = more.saturating_sub(stock.idle.len());
+            let (name, most) = (stock.layer.name(), (stock.most - stock.used) as usize);
             ensure!(
-                faces <= most as usize,
-                "{faces} faces of {name} and room for {most}"
+                more <= most.min(left),
+                "{more} new faces of {name} and room for {}",
+                most.min(left)
             );
+            left -= more;
         }
         Ok(())
     }
@@ -179,6 +230,7 @@ impl Work<'_> {
         for (slot, face) in self.idle {
             self.room.stock[slot].idle.push(face);
         }
+        self.room.settle();
         self.edit
     }
 }
@@ -339,8 +391,8 @@ impl Sheet {
 
     /// Show the added faces, or leave them out while he wears it not.
     pub fn show(&self, on: bool, room: &Room, edit: &mut Edit) -> Result<()> {
-        let part = room.spare.parts.start + room.slot(self.layer)?;
-        let blank = [room.spare.vertices.start; 3];
+        let part = room.place.spare.parts.start + room.slot(self.layer)?;
+        let blank = [room.place.spare.vertices.start; 3];
         let faces = self
             .laid()
             .map(|(at, ids)| (part, at, if on { ids } else { blank }));
@@ -469,7 +521,7 @@ impl Sheet {
             for i in these {
                 let node = &patch.nodes[i];
                 map[i] = self.vertices.len() as u32;
-                let id = work.room.spare.vertices.start + work.room.vertices;
+                let id = work.room.place.spare.vertices.start + work.room.vertices;
                 work.room.vertices += 1;
                 count += 1;
                 let vertex = |p: Vec3| Vertex {
@@ -526,11 +578,11 @@ impl Sheet {
         places.extend(used..used + more);
         stock.used += more;
         ensure!(
-            work.room.vertices <= work.room.spare.vertices.len() as u32 && stock.used <= most,
+            work.room.vertices <= VERTICES as u32 && stock.used <= most,
             "no room left for another opening"
         );
-        let part = work.room.spare.parts.start + slot;
-        let blank = [work.room.spare.vertices.start; 3];
+        let part = work.room.place.spare.parts.start + slot;
+        let blank = [work.room.place.spare.vertices.start; 3];
         for place in left {
             work.edit.replaced.push((part, place, blank));
             work.idle.push((slot, place));
@@ -553,14 +605,14 @@ impl Sheet {
         let (part, face) = match (i as usize).checked_sub(self.own[1]) {
             Some(k) => {
                 work.idle.push((slot, self.slots[k]));
-                (work.room.spare.parts.start + slot, self.slots[k])
+                (work.room.place.spare.parts.start + slot, self.slots[k])
             }
             None => {
                 self.hidden.push((i, self.faces[i as usize]));
                 (self.part, i)
             }
         };
-        let blank = [work.room.spare.vertices.start; 3];
+        let blank = [work.room.place.spare.vertices.start; 3];
         work.edit.replaced.push((part, face, blank));
         self.faces[i as usize] = GONE;
     }
@@ -588,7 +640,7 @@ impl Sheet {
         work: &mut Work<'_>,
     ) -> Result<()> {
         let sewn = self.sewn();
-        let new = work.room.spare.vertices.start + work.edit.first;
+        let new = work.room.place.spare.vertices.start + work.edit.first;
         // Whether each point goes, and whether anything else moves it now.
         let mut fate = vec![(false, false); self.vertices.len()];
         spread(&mut fate, 0, &|i| {

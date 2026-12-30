@@ -8,15 +8,16 @@ layout(constant_id=2) const uint contactMarks=0u;
 
 // Matches combat::blood::atlas.
 layout(buffer_reference,std430,buffer_reference_align=16) readonly buffer Stains {
-    vec4 bounds[32];    // corner and cells per metre, then corner and capacity
-    vec4 cuts[64];      // four for each open wound, see woundAt
-    uvec2 table[16384]; // key, then page in 13 bits and a note above it
+    vec4 bounds[512];   // corner and cells per metre, then corner and capacity
+    vec4 cuts[1024];    // eight for each room, of four rows, see woundFilm
+    uvec2 table[65536]; // key, then page and above 16 bits the rest of the key
+    uint notes[19712];  // one for each page
     uint words[];       // 512 for each page
 };
-// Skin, linen, wool and leather in each of three rooms, a blade for each of
+// Skin, linen, wool and leather in each of 32 rooms, a blade for each of
 // them, and the ground. Whose they are is in the instance flags.
-const uint STAIN_BLADES=12u;
-const uint STAIN_GROUND=15u;
+const uint STAIN_BLADES=128u;
+const uint STAIN_GROUND=255u;
 const uint STAIN_NONE=0xffffffffu;
 const float STAIN_DEEPEST=4.;
 const float TILE_STEP=.002;
@@ -27,23 +28,25 @@ vec3 motionRest(uint id){
     return bodyRest(id);
 }
 
-uint stainPage(uint key,out uint note){
+// Who has blood, as stains.rs numbers them: 0 the ground and all that stands
+// on it, 1 the player, 2 somebody else, 3 a blade, 7 nothing that it stays on.
+uint stainGroup(uvec4 flags){ return flags.w>>11u&7u; }
+uint stainRoom(uvec4 flags){ return flags.w>>15u&31u; }
+
+uint stainPage(uint coat,uint at){
     Stains s=Stains(frame.blood.xy);
-    uint slot=key*0x9e3779b1u>>18u;
-    note=0u;
+    uint low=coat<<28u|at,high=coat>>4u;
+    uint slot=(low*0x9e3779b1u+high*0x85ebca6bu)>>16u;
     for(uint i=0u;i<24u;i++){
-        uvec2 row=s.table[(slot+i)&16383u];
-        if(row.x==key){
-            note=row.y>>13u;
-            return row.y&8191u;
-        }
+        uvec2 row=s.table[(slot+i)&65535u];
+        if(row.x==low && row.y>>16u==high)return row.y&65535u;
         if(row.x==0u)break;
     }
     return STAIN_NONE;
 }
-uint stainBrick(uint coat,ivec3 b,out uint note){
+uint stainBrick(uint coat,ivec3 b){
     uvec3 at=uvec3(b+ivec3(256,256,64));
-    return stainPage(coat<<28u|(at.z&1023u)<<18u|(at.y&511u)<<9u|(at.x&511u),note);
+    return stainPage(coat,(at.z&1023u)<<18u|(at.y&511u)<<9u|(at.x&511u));
 }
 float stainAge(uint second){
     return mod(uintBitsToFloat(frame.blood.w)-float(second&1023u),1024.);
@@ -99,8 +102,7 @@ bool stainAt(uint coat,vec3 p,bool fine,out Stain stain){
         ivec3 step=ivec3(k&1u,k>>1u&1u,k>>2u);
         page[k]=STAIN_NONE;
         if(any(greaterThan(from+step,to)))continue;
-        uint unused;
-        page[k]=stainBrick(coat,from+step,unused);
+        page[k]=stainBrick(coat,from+step);
         any_page=any_page || page[k]!=STAIN_NONE;
     }
     if(!any_page)return false;
@@ -137,7 +139,7 @@ bool stainAt(uint coat,vec3 p,bool fine,out Stain stain){
 }
 
 // How much of the skin within a few millimetres of this place is wet, and how
-// dry that blood is. The table tells it for each eighth of a brick, so that
+// dry that blood is. The note tells it for each eighth of a brick, so that
 // hair, which stands beside the cells and not in them, needs no other read.
 vec2 stainNear(uint coat,vec3 p){
     Stains s=Stains(frame.blood.xy);
@@ -148,8 +150,10 @@ vec2 stainNear(uint coat,vec3 p){
     vec2 near=vec2(0.);
     for(uint k=0u;k<8u;k++){
         ivec3 b=from+ivec3(k&1u,k>>1u&1u,k>>2u);
-        uint note=0u;
-        if(any(greaterThan(b,to)) || stainBrick(coat,b,note)==STAIN_NONE)continue;
+        if(any(greaterThan(b,to)))continue;
+        uint page=stainBrick(coat,b);
+        if(page==STAIN_NONE)continue;
+        uint note=s.notes[page];
         for(uint i=0u;i<8u && note!=0u;i++){
             ivec3 at=2*b+ivec3(i&1u,i>>1u&1u,i>>2u)-first;
             if((note>>i&1u)==0u || any(lessThan(at,ivec3(0))) || any(greaterThan(at,ivec3(1))))continue;
@@ -178,16 +182,17 @@ vec2 stainWander(vec2 p){
 }
 
 // Blood on the walls of an opening, for surfaces that lie inside a body and
-// have no cells of their own. `group` is 1 to 3 as in the instance flags and
-// p a point of the bind pose. Returns millimetres and dryness. It fills the
+// have no cells of their own. `flags` are those of the instance and p a point
+// of the bind pose. Returns millimetres and dryness. It fills the
 // cut from its floor to its lips, and what stands clear keeps a thin film.
-vec2 woundFilm(uint group,vec3 p){
+vec2 woundFilm(uvec4 flags,vec3 p){
     if(frame.blood.z==0u)return vec2(0.);
     Stains s=Stains(frame.blood.xy);
     vec2 most=vec2(0.);
-    for(uint i=0u;i<16u;i++){
+    uint first=8u*stainRoom(flags);
+    for(uint i=first;i<first+8u;i++){
         vec4 entry=s.cuts[4u*i];
-        if(uint(entry.w)!=group)continue;
+        if(entry.w==0.)break;
         vec4 along=s.cuts[4u*i+1u],inward=s.cuts[4u*i+2u],state=s.cuts[4u*i+3u];
         vec3 r=p-entry.xyz;
         float x=abs(dot(r,along.xyz))/(.5*along.w+.005);
@@ -279,9 +284,8 @@ void groundStain(vec3 p,bool standing,bool eyeRay,float near,float turf,vec3 d,i
         ivec2 t=c>>4;
         if(any(notEqual(t,last))){
             last=t;
-            uint note;
-            page=stainPage(STAIN_GROUND<<28u|uint(t.x+8192)<<14u|uint(t.y+8192),note);
-            level=float(note)/256.-1024.;
+            page=stainPage(STAIN_GROUND,uint(t.x+8192)<<14u|uint(t.y+8192));
+            level=page==STAIN_NONE?0.:float(s.notes[page])/256.-1024.;
         }
         if(page==STAIN_NONE)continue;
         // Stay on the surface that was hit, not on a shelf or a floor below.
@@ -382,12 +386,12 @@ void applyMarks(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,float turf,v
                 inout float metal){
     if(frame.blood.z==0u)return;
     uvec4 flags=objects[h.objectID].flags;
-    uint group=(flags.w>>11u)&7u;
+    uint group=stainGroup(flags);
     if(group==7u)return;
     mat4x3 place=mat4x3(objects[h.objectID].current);
     float pixel=2.*h.t*length(frame.right.xyz)/float(frame.film.x);
     if(group==0u){
-        if((frame.blood.z>>STAIN_GROUND&1u)==0u)return;
+        if((frame.blood.z&2u)==0u)return;
         vec3 local=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;
         vec3 p=place*vec4(local,1.);
         // A clump leans in the wind by a shear that is zero at its root.
@@ -399,15 +403,16 @@ void applyMarks(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,float turf,v
     }
     // Skin, linen, wool and leather of one man, or his blade.
     uint layer=materialLayer(flags);
-    uint coat=STAIN_BLADES+group-4u;
+    uint coat=STAIN_BLADES+stainRoom(flags);
     bool hair=layer==HAIR_LAYER,eye=layer==18u;
-    if(group<=3u){
+    if(group<3u){
         if(layer==16u || hair || eye)coat=0u;
         else if(layer>=19u && layer<=21u)coat=layer-18u;
         else return;
-        coat+=4u*(group-1u);
+        coat+=4u*stainRoom(flags);
     }
-    if((frame.blood.z>>coat&1u)==0u)return;
+    // A clean surface has no bounds.
+    if(Stains(frame.blood.xy).bounds[2u*coat].x>1.e8)return;
     vec3 ra=a.p.xyz,rb=b.p.xyz,rc=c.p.xyz;
     if((flags.w&0x80000000u)!=0u){
         ra=motionRest(corner(h.tri,0));

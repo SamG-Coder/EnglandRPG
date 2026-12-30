@@ -1,14 +1,19 @@
 //! Structures of opened bodies. The first wound of a layer builds one, each
 //! further wound replaces it, and a frame without either costs nothing.
 use super::*;
-use crate::people::Spare;
-use articulate::{Edit, Places};
+use crate::{people::Spare, scene::spare::PAGE};
+use articulate::{Edit, Places, Ties};
+use std::ops::Range;
 
 #[derive(Default)]
 struct Slot {
     /// Corners as the shared list numbers them. Hidden faces stay as zeros,
     /// because a primitive's number is its place in that list.
     words: Vec<u32>,
+    /// The same with the hidden ones, as they lie in that list.
+    whole: Vec<u32>,
+    /// Bytes of it that are not there yet.
+    fresh: Vec<Range<usize>>,
     input: Option<Buffer>,
     built: Option<Structure>,
 }
@@ -24,6 +29,43 @@ pub(super) struct Openings {
     /// that is still falling.
     pub cut: Vec<usize>,
     falling: Crew,
+    ties: Option<Arc<Ties>>,
+    /// Parts whose faces begin elsewhere now.
+    moved: Vec<(usize, u32)>,
+}
+
+impl Slot {
+    fn clear(&mut self) {
+        self.words.clear();
+        self.whole.clear();
+        self.fresh.clear();
+    }
+
+    fn put(&mut self, face: u32, new: &[u32]) {
+        let at = 3 * face as usize..3 * face as usize + new.len();
+        for list in [&mut self.words, &mut self.whole] {
+            list.resize(list.len().max(at.end), 0);
+            list[at.clone()].copy_from_slice(new);
+        }
+        self.fresh.push(at);
+    }
+
+    /// What the shared list lacks, or all of it after a move, each word once.
+    fn waits(&mut self, moved: bool) -> Vec<Range<usize>> {
+        let mut fresh = std::mem::take(&mut self.fresh);
+        if moved {
+            return std::iter::once(0..self.whole.len()).collect();
+        }
+        fresh.sort_unstable_by_key(|run| run.start);
+        let mut runs: Vec<Range<usize>> = vec![];
+        for run in fresh {
+            match runs.last_mut() {
+                Some(last) if run.start <= last.end => last.end = last.end.max(run.end),
+                _ => runs.push(run),
+            }
+        }
+        runs
+    }
 }
 
 impl Openings {
@@ -39,13 +81,170 @@ impl Openings {
     }
 }
 
-/// Where the faces of each part begin, and who has room for wounds.
+/// Where the faces of each part begin, and who has what of the common store
+/// for wounds (scene/spare.rs).
 pub(super) struct Layout {
-    pub rooms: Vec<Spare>,
-    pub first: Vec<u32>,
+    rooms: Vec<Spare>,
+    first: Vec<u32>,
+    /// Its corners as people count theirs, the pages of them that are free,
+    /// and everybody's own ones.
+    corners: Range<u32>,
+    free: Vec<u32>,
+    pages: Vec<Vec<u32>>,
+    /// Its faces, and how many of them each part has.
+    faces: Range<u32>,
+    space: Vec<u32>,
+}
+
+/// How corners are counted here that a wound of one man names.
+pub(super) struct Numbers<'a> {
+    bodies: &'a Bodies,
+    /// What he calls the new ones, and where those lie.
+    room: Range<u32>,
+    pages: &'a [u32],
+    pub corners: Range<u32>,
+}
+
+impl Numbers<'_> {
+    fn one(&self, id: u32) -> u32 {
+        let Some(new) = id.checked_sub(self.room.start) else {
+            return self.bodies.own(&(id..id)).start;
+        };
+        let page = self.pages.get((new / PAGE) as usize);
+        page.map_or(self.corners.start, |page| page + new % PAGE)
+    }
+
+    /// Corners that follow each other may lie on several pages.
+    pub fn runs(&self, first: u32, count: u32) -> Vec<(u32, u32)> {
+        if first < self.room.start {
+            return vec![(self.one(first), count)];
+        }
+        let mut runs: Vec<(u32, u32)> = vec![];
+        let (mut id, end) = (first, first + count);
+        while id < end {
+            let left = PAGE - (id - self.room.start) % PAGE;
+            let count = left.min(end - id);
+            let at = self.one(id);
+            match runs.last_mut() {
+                Some(run) if run.0 + run.1 == at => run.1 += count,
+                _ => runs.push((at, count)),
+            }
+            id += count;
+        }
+        runs
+    }
+
+    /// The new ones of a wound, by their place among all that he has.
+    pub fn latest(&self, first: u32, count: u32) -> Vec<(u32, u32)> {
+        self.runs(self.room.start + first, count)
+    }
 }
 
 impl Layout {
+    pub fn new(s: &Scene, bodies: Option<&Bodies>) -> Self {
+        let corners = bodies.map_or(0..0, |b| b.own(&s.store));
+        let base = s.parts.iter().position(|p| p.spare);
+        let spare = &s.parts[base.unwrap_or(s.parts.len())..];
+        let faces = match (spare.first(), spare.last()) {
+            (Some(a), Some(b)) => a.first..b.first + b.count,
+            _ => 0..0,
+        };
+        let pages = corners.len() as u32 / PAGE;
+        Self {
+            rooms: s.rooms.clone(),
+            first: s.parts.iter().map(|p| p.first).collect(),
+            free: (0..pages).rev().map(|k| corners.start + k * PAGE).collect(),
+            corners,
+            pages: vec![vec![]; s.rooms.len()],
+            faces,
+            space: vec![0; spare.len()],
+        }
+    }
+
+    /// He has so many new corners now, or none any more.
+    fn hold(&mut self, room: usize, count: u32) -> Result<()> {
+        let pages = &mut self.pages[room];
+        if count == 0 {
+            self.free.append(pages);
+            self.free.sort_unstable_by(|a, b| b.cmp(a));
+        }
+        while (pages.len() as u32) < count.div_ceil(PAGE) {
+            let page = self.free.pop();
+            pages.push(page.context("no corners left for wounds")?);
+        }
+        Ok(())
+    }
+
+    fn numbers<'a>(&'a self, room: usize, bodies: &'a Bodies) -> Numbers<'a> {
+        Numbers {
+            bodies,
+            room: self.rooms[room].vertices.clone(),
+            pages: &self.pages[room],
+            corners: self.corners.clone(),
+        }
+    }
+
+    /// The first place in the store with so many faces free.
+    fn gap(&self, want: u32) -> Option<u32> {
+        let begins = &self.first[self.first.len() - self.space.len()..];
+        let taken = begins.iter().zip(&self.space).filter(|it| *it.1 != 0);
+        let mut taken: Vec<_> = taken.map(|(a, n)| (*a, a + n)).collect();
+        taken.sort_unstable();
+        taken.push((self.faces.end, self.faces.end));
+        let mut at = self.faces.start;
+        for (start, end) in taken {
+            if start - at >= want {
+                return Some(at);
+            }
+            at = end;
+        }
+        None
+    }
+
+    /// Make room for so many faces of each spare part. Returns the parts that
+    /// lie elsewhere now, by their place among these.
+    fn make_room(&mut self, need: &[u32]) -> Result<Vec<usize>> {
+        let base = self.first.len() - self.space.len();
+        for (space, need) in self.space.iter_mut().zip(need) {
+            *space *= u32::from(*need != 0);
+        }
+        let mut moved = vec![];
+        for (i, &need) in need.iter().enumerate() {
+            if need <= self.space[i] {
+                continue;
+            }
+            self.space[i] = 0;
+            // The next wound shall find room as well.
+            let more = (need + need / 2).next_multiple_of(PAGE);
+            let found = [more, need].into_iter();
+            let found = found
+                .filter_map(|want| Some((self.gap(want)?, want)))
+                .next();
+            let Some((first, space)) = found else {
+                moved.clear();
+                break;
+            };
+            (self.first[base + i], self.space[i]) = (first, space);
+            moved.push(i);
+        }
+        let fits = |(need, space): (&u32, &u32)| need <= space;
+        if need.iter().zip(&self.space).all(fits) {
+            return Ok(moved);
+        }
+        // There are only small gaps left, so everything moves together.
+        let sum = need.iter().sum::<u32>();
+        let spare = self.faces.len() as u32;
+        let spare = spare.checked_sub(sum).context("no faces left for wounds")?;
+        let some: Vec<_> = (0..need.len()).filter(|&i| need[i] != 0).collect();
+        let mut at = self.faces.start;
+        for &i in &some {
+            self.first[base + i] = at;
+            self.space[i] = need[i] + spare / some.len() as u32;
+            at += self.space[i];
+        }
+        Ok(some)
+    }
+
     /// Whoever wounds him counts all faces of a surface from its first part
     /// on. Those that lie deep under his clothes are in the next one.
     fn holds(&self, part: usize, place: u32) -> usize {
@@ -143,10 +342,13 @@ impl World {
         let mut stage = Staging::new(&g, q.cmd);
         let base = self.bottom.len();
         let bodies = self.bodies.as_ref().context("nobody to open")?;
-        let number = |ids: &[u32; 3]| ids.map(|id| bodies.own(&(id..id)).start);
-        self.openings
-            .slots
-            .resize_with(self.kinds.len() - base, Slot::default);
+        let slots = &mut self.openings.slots;
+        slots.resize_with(self.kinds.len() - base, Slot::default);
+        if self.openings.ties.is_none() {
+            let ties = Ties::new(&g, self.layout.corners.len() as u32)?;
+            self.openings.ties = Some(Arc::new(ties));
+        }
+        let ties = self.openings.ties.as_ref().expect("made above");
         // Later writes to one place must land after earlier ones.
         let order = |q: &Queue| {
             let write = Access::TRANSFER_WRITE;
@@ -159,47 +361,41 @@ impl World {
             }
             let spare = self.layout.rooms.get(edit.room);
             let spare = spare.context("no room to open this body")?;
-            // Whoever had the room before has left nothing in it.
-            let last = self.owners[spare.parts.start];
-            if last != edit.actor {
-                self.skin[last].leave(edit.room);
-                self.owners[spare.parts.clone()].fill(edit.actor);
-            }
+            let parts = spare.parts.clone();
             changes.actors |= 1 << edit.actor;
             if edit.reset {
-                for part in spare.parts.clone() {
-                    self.openings.slots[part - base].words.clear();
+                self.layout.hold(edit.room, 0)?;
+                for part in parts.clone() {
+                    slots[part - base].clear();
                     touched.push(part);
                 }
             }
+            if !edit.vertices.is_empty() {
+                let count = edit.first + edit.vertices.len() as u32;
+                self.layout.hold(edit.room, count)?;
+            }
+            let numbers = self.layout.numbers(edit.room, bodies);
             let places = Places {
                 bodies,
                 hair: self.hair.as_ref(),
+                numbers: &numbers,
+                ties,
             };
-            self.skin[edit.actor].open(&mut stage, spare, places, edit)?;
-            let mut whole = vec![];
-            let mut runs = vec![];
+            self.skin[edit.actor].open(&mut stage, places, edit)?;
+            let number = |ids: &[u32; 3]| ids.map(|id| numbers.one(id));
             for (part, first, faces) in &edit.faces {
-                ensure!(spare.parts.contains(part), "opened surface without a part");
-                let words = &mut self.openings.slots[part - base].words;
-                let start = 3 * *first as usize;
-                words.resize(words.len().max(start + 3 * faces.len()), 0);
-                let at = self.faces.place(self.layout.first[*part] + first)?;
-                runs.push((12 * whole.len() as u64, at, 12 * faces.len() as u64));
-                let from = whole.len();
-                whole.extend(faces.iter().map(number));
-                let new = whole[from..].as_flattened();
-                words[start..start + new.len()].copy_from_slice(new);
+                ensure!(parts.contains(part), "opened surface without a part");
+                let faces: Vec<_> = faces.iter().map(number).collect();
+                slots[part - base].put(*first, faces.as_flattened());
                 touched.push(*part);
             }
-            stage.scatter_runs(&whole, &runs, &self.faces.buffer)?;
             let mut own = vec![];
             let mut offsets = vec![];
             let mut torn = 0;
             for (part, face, ids) in &edit.replaced {
                 let (part, face, ids) = (*part, *face, number(ids));
                 if part >= base {
-                    let words = &mut self.openings.slots[part - base].words;
+                    let words = &mut slots[part - base].words;
                     words[3 * face as usize..][..3].copy_from_slice(&ids);
                     touched.push(part);
                 } else {
@@ -225,6 +421,26 @@ impl World {
         self.openings.cut.dedup();
         touched.sort_unstable();
         touched.dedup();
+        let need: Vec<_> = slots.iter().map(|s| s.whole.len() as u32 / 3).collect();
+        let moved = self.layout.make_room(&need)?;
+        for &i in &moved {
+            let first = self.layout.first[base + i];
+            let word = &mut self.poses[base + i].triangle_and_mask;
+            *word = *word & 0xff00_0000 | first.min(0x00ff_ffff);
+            self.openings.moved.push((base + i, first));
+        }
+        for (i, slot) in slots.iter_mut().enumerate() {
+            let runs = slot.waits(moved.contains(&i));
+            let runs = runs.iter().filter(|run| !run.is_empty()).map(|run| {
+                let face = self.layout.first[base + i] + run.start as u32 / 3;
+                let size = 4 * run.len() as u64;
+                Ok((4 * run.start as u64, self.faces.place(face)?, size))
+            });
+            let runs = runs.collect::<Result<Vec<_>>>()?;
+            if !runs.is_empty() {
+                stage.scatter_runs(&slot.whole, &runs, &self.faces.buffer)?;
+            }
+        }
         let mut bytes = 0;
         for part in touched {
             let slot = &mut self.openings.slots[part - base];
@@ -285,6 +501,12 @@ impl World {
         self.instances
             .write_prefix(&self.poses[..self.kinds.len()])?;
         Ok(changes)
+    }
+
+    /// Parts whose faces begin elsewhere since this was asked last, each with
+    /// its first face.
+    pub fn moved(&mut self) -> Vec<(usize, u32)> {
+        std::mem::take(&mut self.openings.moved)
     }
 
     /// Refit the new surfaces of every wearer that moved, or build them.

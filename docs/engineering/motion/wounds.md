@@ -55,7 +55,7 @@ All of this sits behind the same specialisation constant as the blood stains. Wi
 
 Measured on an RTX 5080 with both men in one showroom view at 2560 by 1440, rendered frames only. The median frame took 13.5 ms without a wound, 13.4 with one, 13.5 with eight, and 15.9 once an arm and a leg had come off. A second round, with another program on the card, gave 15.8, 15.7, 13.6 and 14.4 ms. Open wounds cost nothing that these runs can show, loose parts 1 to 2.5 ms, and the one frame in which a wound arrives 1 to 5 ms.
 
-A thread of its own shapes each wound in 12 to 320 ms, 822 ms at worst. Until then only the blood shows. The room for new points and faces takes 113 MB for two armed men.
+A thread of its own shapes each wound in 12 to 320 ms, 822 ms at worst. Until then only the blood shows. New points and faces lie in one store for everybody. It has 320,000 points and 600,000 faces, and 160,000 points and 300,000 faces more for each man. That is 131 MB for the six of the Village and 66 MB for two.
 
 With the constant of the fight off, 28 of the 31 shader modules are the same program as before. One differs by moves that do nothing, and two small ones for the neural renderer hold a longer table of layers. The timing of the ordinary Village settles nothing: 21.8 and 21.9 ms before, 24.4 and 23.0 ms after, while one and the same build differs by up to 15 percent between runs.
 
@@ -76,7 +76,7 @@ python tools/combat/wounds.py target/release/EnglandRPG.exe out/combat/limbs-01 
 - It is stiff, a whole arm or leg too. Of its clothing only a sleeve below the elbow still sinks onto the arm.
 - A bone that lies deep in muscle, like that of the thigh, bends inside the limb and does not come through the skin, also when `through` asks for it.
 - A wound that grows again after it has opened keeps its first size.
-- Each man has room for 520,000 new points. In 252 random blows one arm stayed on for lack of room, after the second man had lost a leg at the thigh and a booted foot. The console then says that a wound stays closed.
+- One man can take up to 520,000 new points, as long as the store has them. After many severed limbs a wound can stay closed for lack of them, and the console then says so.
 - A cut that starts within 12 mm of an earlier one does not open.
 - The hair of the head does not part above a wound.
 - The bodies have no skin below the braies, from the hips to the groin. A blow there opens nothing and leaves only the blood marks.

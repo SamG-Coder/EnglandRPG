@@ -379,6 +379,7 @@ pub fn studio(tree: Tree) -> Result<Scene> {
         maps,
         objects: Vec::new(),
         rooms: Vec::new(),
+        store: 0..0,
     };
     let floor = Vec3::new(0.32, 0.315, 0.30);
     let mut y = -1.8;

@@ -64,6 +64,10 @@ fn blade() -> Arc<Sheet> {
 }
 
 fn stage(clothed: bool) -> Stage {
+    crowd(3, clothed)
+}
+
+fn crowd(count: usize, clothed: bool) -> Stage {
     static SKIN: LazyLock<Arc<Sheet>> = LazyLock::new(|| column(0.07, 0.00125, false));
     static LINEN: LazyLock<Arc<Sheet>> = LazyLock::new(|| column(0.073, 0.003, true));
     static WOOL: LazyLock<Arc<Sheet>> = LazyLock::new(|| column(0.079, 0.0035, true));
@@ -77,7 +81,7 @@ fn stage(clothed: bool) -> Stage {
         reach: vec![(Vec3::new(0., 0., 1.08), 0.32)],
     };
     // One for every sword there is.
-    let men = (0..3).map(|_| Some(man())).collect();
+    let men = (0..count).map(|_| Some(man())).collect();
     Stage::new(men, Make::one_handed().iter().map(|_| blade()).collect())
 }
 
@@ -103,6 +107,7 @@ fn deep(actor: usize, angle: f32, z: f32, vessels: f32) -> Cut {
 /// The second man stands two metres beside the first.
 fn bodies() -> Bodies {
     let mut b = Bodies::default();
+    b.reach(1);
     b.roots[1].offset = Vec3::X * 2.;
     b
 }
@@ -257,11 +262,12 @@ fn the_table_tells_hair_which_skin_is_wet() {
         room.pass(&mut s, 1. / 60.);
         let mut mail = Mail::default();
         s.show(&mut mail);
-        pages.extend(mail.pages);
+        let some = mail.pages.into_iter();
+        pages.extend(some.map(|(page, note, words)| (page, (note, words))));
         rows.extend(mail.entries);
         // Skin of the first man is coat zero.
         for [_, value] in rows.values().filter(|r| r[0] != 0 && r[0] >> 28 == 0) {
-            let words: &[u32; 512] = &pages[&(value & 8191)];
+            let (own, words): &(u32, [u32; 512]) = &pages[&(value & 0xffff)];
             let bits = |least: f32| {
                 let mut cells = [0; 8];
                 for (v, word) in words.iter().enumerate() {
@@ -271,12 +277,12 @@ fn the_table_tells_hair_which_skin_is_wet() {
                 }
                 (0..8).fold(0, |all, i| all | u32::from(cells[i] >= 4) << i)
             };
-            let note = value >> 13 & 255;
+            let note = own & 255;
             assert_eq!(note & bits(0.022), bits(0.022));
             assert_eq!(note & !bits(0.018), 0);
             if note != 0 {
                 wet += 1;
-                assert!((value >> 21) as f32 <= picture as f32 / 60.);
+                assert!((own >> 8) as f32 <= picture as f32 / 60.);
             }
         }
     }
@@ -346,7 +352,9 @@ fn another_sword_is_clean_and_the_books_still_agree() {
     let stained = s.balance();
     assert!(stained.steel > 0.);
     for make in [other, first] {
-        room.wield(&mut s, [first, make, first], 1. / 60.);
+        let mut makes = [first; ROOMS];
+        makes[1] = make;
+        room.wield(&mut s, makes, 1. / 60.);
         let b = s.balance();
         assert!(b.steel == 0. && b.unplaced >= stained.steel, "{b:?}");
         assert!(b.error.abs() < 1e-5 * b.shed + 0.01, "{b:?}");
@@ -577,7 +585,7 @@ fn a_restart_keeps_both_clocks_together() {
             })
         };
         for tick in 0..40 {
-            blood.advance([0, 1, 2].map(man), DT, &room.floor.ground);
+            blood.advance(std::array::from_fn(man), DT, &room.floor.ground);
             if tick % 15 == 14 && tick / 15 < turns {
                 blood.line.as_mut().unwrap().get_mut().turn(true, false);
             }
@@ -606,7 +614,7 @@ fn a_long_fight_stays_inside_its_fixed_storage() {
             worst = worst.max(start.elapsed());
         }
         let [wounds, beads, _, pages, tiles, _] = s.gauge();
-        assert!(wounds <= super::atlas::CUTS && beads <= super::run::BEADS);
+        assert!(wounds <= 2 * super::atlas::CUTS && beads <= super::run::BEADS);
         assert!(pages <= super::atlas::PAGES && tiles <= super::atlas::GROUND);
     }
     let b = s.balance();
@@ -646,11 +654,77 @@ fn the_shader_reads_the_same_storage() {
     let code = include_str!("../../../shaders/contact.glsl");
     for line in [
         format!("vec4 bounds[{}];", 2 * RECEIVERS),
-        format!("vec4 cuts[{}];", 4 * CUTS),
+        format!("vec4 cuts[{}];", 4 * CUTS * ROOMS),
         format!("uvec2 table[{SLOTS}];"),
+        format!("uint notes[{PAGES}];"),
+        format!("&{}u];", SLOTS - 1),
+        format!("uint first={CUTS}u*stainRoom(flags);"),
+        format!("STAIN_BLADES={}u;", 4 * ROOMS),
+        format!("STAIN_GROUND={}u;", RECEIVERS - 1),
         format!("words[id*{WORDS}u+"),
     ] {
         assert!(code.contains(&line), "{line}");
     }
-    assert!(PAGES <= 8192 && SLOTS.is_power_of_two());
+    assert!(PAGES < 0xffff && SLOTS.is_power_of_two() && ROOMS == 32);
+}
+
+/// Everybody who has a room bleeds from three wounds at the same time. Nobody's
+/// blood is lost for want of room, every wound can be seen, and none of them
+/// costs more than the one before.
+#[test]
+fn as_many_bleed_as_he_cuts() {
+    let mut last = std::time::Duration::ZERO;
+    for count in [1, 4, ROOMS - 1] {
+        let mut room = Room::new(0.);
+        let mut s = crowd(ROOMS, true);
+        for man in 1..=count {
+            room.bodies.reach(man);
+            room.bodies.roots[man].offset = Vec3::new(1.2 * (man % 6) as f32, 0.2 * man as f32, 0.);
+            s.enter(man, Some(man));
+        }
+        let (mut worst, mut all) = (std::time::Duration::ZERO, std::time::Duration::ZERO);
+        for turn in 0..3 {
+            for man in 1..=count {
+                let mut cut = deep(
+                    1,
+                    turn as f32 * 2.1 + man as f32,
+                    1.1,
+                    0.012 * (turn % 2) as f32,
+                );
+                let blow = room.blow(&cut);
+                cut.actor = man;
+                s.strike(cut, &blow, &room.bodies, &Room::skin);
+            }
+            for _ in 0..90 {
+                let start = std::time::Instant::now();
+                room.pass(&mut s, 1. / 60.);
+                shown(&s);
+                worst = worst.max(start.elapsed());
+                all += start.elapsed();
+            }
+        }
+        let b = s.balance();
+        let [wounds, _, _, pages, ..] = s.gauge();
+        println!(
+            "{count} bleed: {:?} a picture, {worst:?} at the most, {pages} bricks, {b:?}",
+            all / 270
+        );
+        assert_eq!(wounds, 3 * count);
+        assert!(
+            b.error.abs() < 1e-4 * b.shed + 0.01 && b.unplaced < 0.05 * b.shed,
+            "{b:?}"
+        );
+        assert!(pages < super::atlas::BODIES);
+        for man in 1..=count {
+            let coats = 4 * man..4 * man + 4;
+            let head = s.field.head([glam::Vec4::ZERO; 2]);
+            let stained = |coat: usize| head.receivers[coat][0].x <= head.receivers[coat][1].x;
+            assert!(coats.into_iter().any(stained), "{man} is clean");
+        }
+        // The limit is loose, for other work goes on beside the tests.
+        assert!(last.is_zero() || all < last * 40, "{all:?} after {last:?}");
+        if last.is_zero() {
+            last = all;
+        }
+    }
 }

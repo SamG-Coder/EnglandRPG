@@ -48,13 +48,13 @@ fn combat_wounds_stay_with_the_man_who_has_them() {
     duel.agree(Some(truce));
     assert!(duel.fighters[1].response.wounds > 0 && duel.marked[1]);
     let whole = of(duel.man(2).unwrap());
-    assert_eq!(duel.rooms, [Some(0), Some(1), None]);
+    assert_eq!(duel.rooms[..3], [Some(0), Some(1), None]);
 
     // The third is the next one. He gets the empty room before he comes.
     let far = |far, hidden| Whereabouts { far, hidden };
     let all = [far(0., false), far(2., false), far(5., false)];
     duel.house(Some(2), &all);
-    assert_eq!(duel.rooms, [Some(0), Some(1), Some(2)]);
+    assert_eq!(duel.rooms[..3], [Some(0), Some(1), Some(2)]);
     let before = of(&duel.fighters[1]);
     let stand = stands(&duel, &floor, 2, Vec2::new(1., -3.));
     let at = duel.other().0;
@@ -93,10 +93,11 @@ fn combat_wounds_stay_with_the_man_who_has_them() {
     assert_eq!(duel.rooms[1], Some(1));
 }
 
-/// With fewer rooms than men who need one the nearest have them. Nobody who
-/// is marked loses his while somebody can see him.
+/// Everybody whom he strikes has a room. With fewer rooms than men who need
+/// one the farthest gives his, out of sight before anybody else, and nobody is
+/// spared for want of one.
 #[test]
-fn combat_the_nearest_have_the_rooms() {
+fn combat_whoever_is_struck_has_a_room() {
     let (mut duel, _) = shells(&[0.; 5]);
     let far = |far, hidden| Whereabouts { far, hidden };
     let mut all = [0., 2., 3., 4., 5.].map(|metres| far(metres, false));
@@ -105,7 +106,15 @@ fn combat_the_nearest_have_the_rooms() {
         others.sort();
         others
     };
-    assert_eq!(duel.spaces, 3);
+    assert_eq!(duel.spaces, 5);
+    duel.marked[1..].fill(true);
+    duel.house(None, &all);
+    assert_eq!(others(&duel), [1, 2, 3, 4]);
+
+    duel.spaces = 3;
+    duel.rooms[3..].fill(None);
+    duel.marked[1..].fill(false);
+    duel.rooms[2] = None;
     duel.house(None, &all);
     assert_eq!(others(&duel), [1]);
     duel.marked[1] = true;
@@ -114,15 +123,15 @@ fn combat_the_nearest_have_the_rooms() {
     // The third was never touched. Whoever is next has his room.
     duel.house(Some(4), &all);
     assert_eq!(others(&duel), [1, 4]);
-    // Now both have something to show, and the next one has to wait until one
-    // of them is out of sight.
+    // Now both have something to show, and the next one still gets a room.
     duel.marked[4] = true;
     duel.who[1] = 4;
     duel.house(Some(2), &all);
-    assert_eq!(others(&duel), [1, 4]);
-    all[1] = far(30., true);
-    duel.house(Some(2), &all);
     assert_eq!(others(&duel), [2, 4]);
+    (duel.marked[2], duel.marked[3]) = (true, true);
+    all[2] = far(30., true);
+    duel.house(None, &all);
+    assert_eq!(others(&duel), [3, 4]);
 }
 
 /// Cuts from all sides until one of them has drawn blood.

@@ -150,12 +150,21 @@ impl Effects {
             line: line.ok().map(RefCell::new),
             ..Default::default()
         }
+        .begun()
+    }
+
+    /// The first two have their rooms.
+    fn begun(mut self) -> Self {
+        self.bodies = Bodies::default();
+        self.bodies.reach(1);
+        self
     }
 
     /// The room belongs to this man from now on. What lies on him and what
     /// lay on the one before is kept for each of them.
     pub fn enter(&mut self, room: usize, man: usize) {
         self.peak[room] = 0.;
+        self.bodies.reach(room);
         self.entered = true;
         if let Some(line) = &mut self.line {
             line.get_mut().tell(Event::Enter(room, man));

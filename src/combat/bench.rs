@@ -1,8 +1,9 @@
 //! Who stands against the player. There is one place for that, and everybody
 //! who has an anatomy can have it. Whoever leaves it takes along what is his:
-//! his strength, his wounds and limbs, his sword and how he goes. The card has
-//! room for the wounds and the blood of a few, and that goes to those who need
-//! it and are the nearest.
+//! his strength, his wounds and limbs, his sword and how he goes. His wounds
+//! have a place of their own from the start. The blood has 32 rooms, and those
+//! go to whoever needs one. If there are more people than that the nearest have
+//! them, but nobody is spared for it.
 use super::*;
 use crate::people::Locomotion;
 
@@ -91,14 +92,13 @@ impl Duel {
         self.rooms.iter().position(his).unwrap_or(place)
     }
 
-    /// What a blade could do to him has room to be shown.
+    /// The blood that he loses has room to be shown.
     pub(crate) fn housed(&self, man: usize) -> bool {
         self.rooms.contains(&Some(man))
     }
 
     /// Everybody whom a fight has marked, the man in the place and the one who
     /// is to have it need a room. If there are too few the nearest have them.
-    /// Nobody loses his wounds or his stains before anybody's eyes.
     pub(crate) fn house(&mut self, next: Option<usize>, all: &[Whereabouts]) {
         let first = |man: usize| man == self.who[1] || Some(man) == next;
         let needs = |man: &usize| self.can_fight(*man) && (self.marked[*man] || first(*man));
@@ -108,28 +108,54 @@ impl Duel {
             far(a).total_cmp(&far(b))
         });
         order.truncate(self.spaces - 1);
-        for &man in &order {
-            if self.housed(man) {
-                continue;
+        for man in order.iter().copied() {
+            self.takes_room(man, |owner| match order.contains(&owner) {
+                true => None,
+                false => Some((!all[owner].hidden, all[owner].far)),
+            });
+        }
+    }
+
+    /// He has a room from now on, at the latest when a blade goes at him.
+    pub(super) fn gives_room(&mut self, man: usize) {
+        let at = |man: usize| Some(self.man(man)?.last.as_ref()?.root);
+        let far = |man: usize| Some((at(man)? - at(0)?).truncate().length());
+        let far: Vec<_> = (0..self.bench.len()).map(far).collect();
+        let second = self.who[1];
+        self.takes_room(man, |owner| {
+            (owner != second).then_some((true, far[owner].unwrap_or(f32::INFINITY)))
+        });
+    }
+
+    /// An empty room, or else that of somebody who has nothing to show, or else
+    /// that of whoever `gives` it, which says whether he can be seen and how
+    /// far away he is. What lies on that one is kept for him.
+    fn takes_room(&mut self, man: usize, gives: impl Fn(usize) -> Option<(bool, f32)>) {
+        if self.housed(man) {
+            return;
+        }
+        let cost = |room: usize| match self.rooms[room] {
+            None => Some((0, 0.)),
+            Some(owner) => {
+                let (seen, far) = gives(owner)?;
+                let cost = if self.marked[owner] {
+                    2 + u8::from(seen)
+                } else {
+                    1
+                };
+                Some((cost, -far))
             }
-            // An empty one, or else that of somebody who has nothing to show.
-            let cost = |room: usize| match self.rooms[room] {
-                None => Some(0),
-                Some(owner) if order.contains(&owner) => None,
-                Some(owner) if !self.marked[owner] => Some(1),
-                Some(owner) => all[owner].hidden.then_some(2),
-            };
-            let free = (1..self.spaces).filter_map(|room| Some((cost(room)?, room)));
-            if let Some((_, room)) = free.min() {
-                self.enter(room, man);
-            }
+        };
+        let free = (1..self.spaces).filter_map(|room| Some((cost(room)?, room)));
+        let least = free.min_by(|(a, _), (b, _)| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        if let Some((_, room)) = least {
+            self.enter(room, man);
         }
     }
 
     pub(super) fn enter(&mut self, room: usize, man: usize) {
         self.rooms[room] = Some(man);
         self.effects.enter(room, man);
-        self.flesh.enter(room, man);
     }
 
     /// He stands against the player from now on, just as he stood before. The

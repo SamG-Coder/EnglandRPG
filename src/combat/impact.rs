@@ -62,7 +62,8 @@ impl Duel {
         dt: f32,
     ) {
         let now = self.fighters.each_ref().map(|f| f.sword.blade());
-        let ahead = self.fighters.each_ref().map(|f| f.sword.ahead(dt));
+        let quick = self.fighters.each_ref().map(|f| f.clock(dt));
+        let ahead: [Blade; 2] = std::array::from_fn(|i| self.fighters[i].sword.ahead(quick[i]));
         let mut near = std::mem::take(&mut self.near);
         let mut travel = 0f32;
         for (i, bodies) in near.iter_mut().enumerate() {
@@ -89,8 +90,8 @@ impl Duel {
         let parts = cut::parts(travel);
         let [a, b] = &mut self.fighters;
         let spans: [Option<Span>; 2] = [
-            open(a, &intents[0], dt, parts),
-            open(b, &intents[1], dt, parts),
+            open(a, &intents[0], quick[0], parts),
+            open(b, &intents[1], quick[1], parts),
         ];
         let mut shoves = [Shove::default(); 2];
         for part in 0..parts {
@@ -127,6 +128,7 @@ impl Duel {
             }
             let t = (part + 1) as f32 / parts as f32;
             for (i, bodies) in near.iter().enumerate() {
+                let (dt, h) = (quick[i], quick[i] / parts as f32);
                 for (k, near) in bodies.iter().enumerate() {
                     if near.is_empty() && !self.fighters[i].touch[k].engaged() {
                         self.fighters[i].touch[k].clear(h);
@@ -245,7 +247,8 @@ impl Duel {
         }
         let joules: f32 = hits.iter().map(|h| h.joules).sum();
         let parts: Vec<_> = hits.iter().map(|h| (h.joint, h.joules)).collect();
-        let time = (self.time() - worst.age).max(0.);
+        let quick = self.fighters[owner].clock(1.);
+        let time = (self.time() - worst.age / quick).max(0.);
         if worst.again {
             self.record(
                 json!({"time":time,"kind":"deeper","by":owner,"target":target,
@@ -414,6 +417,8 @@ pub(super) struct Stuck {
 impl Fighter {
     /// Draw the blade out of somebody if it does not go on through him.
     fn frees_the_blade(&mut self, other: &Frame, pose: crate::people::Guard) {
+        // He holds it, so it goes by the clock of his arm.
+        let step = self.clock(super::STEP);
         let Some(stuck) = &mut self.stuck else {
             return;
         };
@@ -424,8 +429,8 @@ impl Fighter {
         let bone = other.joint(stuck.joint);
         let tip = bone.rotation.conjugate() * (self.sword.blade().tip - bone.offset);
         let last = stuck.tip.replace(tip);
-        if last.is_some_and(|last| tip.distance(last) < STICKS.0 * super::STEP) {
-            stuck.still += super::STEP;
+        if last.is_some_and(|last| tip.distance(last) < STICKS.0 * step) {
+            stuck.still += step;
         } else {
             stuck.still = 0.;
         }
@@ -478,7 +483,7 @@ impl Fighter {
     /// One step of a sword that can meet nothing but the ground.
     pub(super) fn swings_alone(&mut self, intent: &Intent, floor: &Footing, dt: f32) {
         let parts = cut::parts(0.);
-        let Some(span) = open(self, intent, dt, parts) else {
+        let Some(span) = open(self, intent, self.clock(dt), parts) else {
             return;
         };
         for part in 0..parts {

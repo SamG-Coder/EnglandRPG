@@ -1,13 +1,13 @@
 //! The GPU half of an opened body. The fight sends complete new surfaces.
-//! They join the wearer's spare range and follow the same joints and cloth as
+//! They get a place in the common store and follow the same joints and cloth as
 //! the skin around them. The faces they replace collapse to nothing in the
 //! structure's own copy of the indices, so every other reader is unaffected.
 use super::{Binding, Dispatch, Places, Skinner, shader};
 use crate::{
-    accel::{Staging, World, bodies::Bodies, kernel::Kernel, opened::Region},
-    gpu::{Buffer, Queue, Usage},
+    accel::{Staging, World, kernel::Kernel, opened::Region},
+    gpu::{Buffer, Gpu, Queue, Usage},
     people::{
-        Rigid, Spare, Weights,
+        Rigid, Weights,
         cloth::{Attachment, Bend, Correction},
     },
     scene::Vertex,
@@ -157,11 +157,20 @@ impl std::fmt::Debug for Opened {
     }
 }
 
+/// What ties the corners of all wounds to cloth, one for each of the store.
+pub(in crate::accel) struct Ties(Buffer);
+
+impl Ties {
+    pub fn new(g: &Arc<Gpu>, corners: u32) -> Result<Self> {
+        let usage = Usage::STORAGE_BUFFER | Usage::TRANSFER_DST;
+        Buffer::new(g, ties(corners), usage, false).map(Self)
+    }
+}
+
 pub(super) struct Extra {
-    room: usize,
     kernel: Kernel<Dispatch>,
-    ties: Buffer,
-    /// Where the spare range begins in the bound run of places.
+    ties: Arc<Ties>,
+    /// Where the store begins in the bound run of places.
     lead: u32,
     runs: Vec<Dispatch>,
     /// Runs that have no position of the previous frame yet.
@@ -205,13 +214,12 @@ fn copies(
 }
 
 impl Extra {
-    fn new(s: &Skinner, bodies: &Bodies, room: usize, spare: Range<u32>) -> Result<Self> {
-        let usage = Usage::STORAGE_BUFFER | Usage::TRANSFER_DST;
-        let g = &s.palette.gpu;
-        let ties = Buffer::new(g, ties(spare.len() as u32), usage, false)?;
-        let (bound, lead) = bodies.bound(spare, [&s.palette, &ties, &s.motion, &s.ways]);
+    fn new(s: &Skinner, places: &Places<'_>) -> Result<Self> {
+        let (g, ties) = (&s.palette.gpu, places.ties.clone());
+        let store = places.numbers.corners.clone();
+        let with = [&s.palette, &ties.0, &s.motion, &s.ways];
+        let (bound, lead) = places.bodies.bound(store, with);
         Ok(Self {
-            room,
             kernel: Kernel::new(g, shader(), bound)?,
             ties,
             lead,
@@ -240,27 +248,21 @@ impl Extra {
 }
 
 impl Skinner {
-    /// Somebody else has the room from now on. The last frame has retired.
-    pub fn leave(&mut self, room: usize) {
-        self.extra.take_if(|extra| extra.room == room);
-    }
-
     /// Lay a wound in. Loose cloth keeps the shape of the last frame, so the
     /// next pose must not have begun.
-    pub fn open(
-        &mut self,
-        stage: &mut Staging<'_>,
-        spare: &Spare,
-        places: Places<'_>,
-        edit: &Edit,
-    ) -> Result<()> {
-        let Places { bodies, hair } = places;
-        let room = bodies.own(&spare.vertices);
+    pub fn open(&mut self, stage: &mut Staging<'_>, places: Places<'_>, edit: &Edit) -> Result<()> {
+        let Places {
+            bodies,
+            hair,
+            numbers,
+            ..
+        } = places;
+        let store = &numbers.corners;
         self.solved()?;
         self.wounded = true;
         self.whole = edit.reset && edit.vertices.is_empty();
-        if self.extra.as_ref().is_none_or(|it| it.room != edit.room) {
-            self.extra = Some(Extra::new(self, bodies, edit.room, room.clone())?);
+        if self.extra.is_none() {
+            self.extra = Some(Extra::new(self, &places)?);
         }
         let extra = self.extra.as_mut().unwrap();
         let (cloth, _) = self.cloth.as_mut().context("the clothing is away")?;
@@ -279,15 +281,12 @@ impl Skinner {
         let arm = arm.and_then(|arm| Some((arm, self.shape.girth(arm)?)));
         let loosen = |b: Binding| arm.as_ref().map_or(b, |(arm, girth)| arm.loosen(girth, b));
         ensure!(
-            edit.first + count <= room.len() as u32
-                && edit.bindings.len() == edit.vertices.len()
+            edit.bindings.len() == edit.vertices.len()
                 && edit.ties.len() == edit.vertices.len()
                 && edit.runs.iter().map(|r| r.0).sum::<u32>() == count,
             "invalid opened surface"
         );
         if count != 0 {
-            let first = room.start + edit.first;
-            bodies.paint(stage, first, &edit.vertices)?;
             let mut bindings = Cow::Borrowed(&edit.bindings);
             let mut start = 0;
             for &(count, follow) in &edit.runs {
@@ -301,22 +300,33 @@ impl Skinner {
                 }
                 start = end;
             }
-            bodies.rebind(stage, [(first, count)], &bindings)?;
-            stage.place(&edit.ties, &extra.ties, ties(edit.first))?;
+            let runs = numbers.latest(edit.first, count);
+            let mut from = 0;
+            for &(first, count) in &runs {
+                let these = from..from + count as usize;
+                bodies.paint(stage, first, &edit.vertices[these.clone()])?;
+                let at = ties(first - store.start);
+                stage.place(&edit.ties[these], &extra.ties.0, at)?;
+                from += count as usize;
+            }
+            bodies.rebind(stage, runs, &bindings)?;
             let mut at = edit.first;
             for &(count, follow) in edit.runs.iter().filter(|r| r.0 != 0) {
-                extra.runs.push(Dispatch {
-                    first: room.start + at,
-                    place: extra.lead + at,
-                    count,
-                    cloth: if follow == Follow::Cloth {
-                        at
-                    } else {
-                        u32::MAX
-                    },
-                    ..Dispatch::zeroed()
-                });
-                extra.fresh += 1;
+                for (first, count) in numbers.latest(at, count) {
+                    let own = first - store.start;
+                    extra.runs.push(Dispatch {
+                        first,
+                        place: extra.lead + own,
+                        count,
+                        cloth: if follow == Follow::Cloth {
+                            own
+                        } else {
+                            u32::MAX
+                        },
+                        ..Dispatch::zeroed()
+                    });
+                    extra.fresh += 1;
+                }
                 at += count;
             }
         }
@@ -327,9 +337,7 @@ impl Skinner {
         // The numbers of a wound count all corners of the scene.
         let own = |spans: &[(u32, u32)]| -> Vec<_> {
             let spans = spans.iter();
-            spans
-                .map(|&(id, n)| (bodies.own(&(id..id + n)).start, n))
-                .collect()
+            spans.flat_map(|&(id, n)| numbers.runs(id, n)).collect()
         };
         bodies.rebind(stage, own(&edit.rebound.spans), &edit.rebound.items)?;
         match hair {
@@ -345,8 +353,8 @@ impl Skinner {
             bodies.rebind(stage, own(&points.spans), &fixed)?;
         }
         let mut retie = |spans: &[(u32, u32)], values: &[Attachment]| {
-            let [own, new] = copies(own(spans).into_iter(), &self.parts, &room)?;
-            stage.share(values, [(&own, &self.mapping), (&new, &extra.ties)])
+            let [own, new] = copies(own(spans).into_iter(), &self.parts, store)?;
+            stage.share(values, [(&own, &self.mapping), (&new, &extra.ties.0)])
         };
         let ties = edit.retied.items.iter().map(|t| t.unwrap_or(still));
         retie(&edit.retied.spans, &ties.collect::<Vec<_>>())?;

@@ -253,9 +253,10 @@ pub(crate) fn room(wide: &[f32], dress: u32) -> f32 {
     worn.map(|(_, wide)| *wide).fold(0., f32::max)
 }
 
-/// Room in the shared buffers for the surfaces that a wound adds.
+/// Room in the shared buffers for the surfaces that his wounds add.
 #[derive(Clone, Debug)]
 pub(crate) struct Spare {
+    /// Numbers for new corners. See `scene::spare::LATER`.
     pub vertices: std::ops::Range<u32>,
     pub parts: std::ops::Range<usize>,
 }

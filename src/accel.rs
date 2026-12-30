@@ -891,10 +891,8 @@ impl World {
             .iter()
             .enumerate()
             .map(|(i, a)| {
-                let places = articulate::Places {
-                    bodies: bodies.as_ref().context("people without a place")?,
-                    hair: hair.as_ref(),
-                };
+                let bodies = bodies.as_ref().context("people without a place")?;
+                let places = (bodies, hair.as_ref());
                 let near = near(&s, i, hair.as_ref());
                 articulate::Skinner::upload(g, &mut stage, &s, a, places, &ground, &near)
             })
@@ -1159,6 +1157,7 @@ impl World {
             "thread_bytes":hair.as_ref().map_or(0, Hair::bytes),
             "triangles":face_count,"vertices":corner_count
         });
+        let layout = opened::Layout::new(&s, bodies.as_ref());
         Ok(Self {
             crowd,
             away,
@@ -1186,10 +1185,7 @@ impl World {
             bodies,
             hair,
             _wind_indices: mesh.wind_indices,
-            layout: opened::Layout {
-                rooms: s.rooms.clone(),
-                first: s.parts.iter().map(|p| p.first).collect(),
-            },
+            layout,
             openings: Default::default(),
             vertices: mesh.vertices,
             faces: mesh.faces,

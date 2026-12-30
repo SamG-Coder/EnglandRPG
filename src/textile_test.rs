@@ -62,6 +62,7 @@ fn cloth(layer: Layer, rough: f32, lamp: f32) -> Result<Scene> {
         layers: Default::default(),
         objects: vec![],
         rooms: vec![],
+        store: 0..0,
         landscape: None,
         hair: None,
         crowd: None,

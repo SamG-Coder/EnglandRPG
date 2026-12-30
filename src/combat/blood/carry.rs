@@ -1,31 +1,27 @@
 //! Where a patch of a body or a blade is now, and how that place moves.
-use crate::{
-    people::{Frame, JOINTS, Rigid, Weights},
-    scene::ROOMS,
-};
+use crate::people::{Frame, JOINTS, Rigid, Weights};
 use glam::{Mat4, Quat, Vec3};
 
 pub(super) const G: Vec3 = Vec3::new(0., 0., -9.80665);
 
 /// The body in each room at one instant, blended in the same way as the
-/// picture.
-#[derive(Clone)]
+/// picture, up to the last room that anybody has had.
+#[derive(Clone, Default)]
 pub(super) struct Bodies {
-    pub palettes: [[[[f32; 4]; 2]; JOINTS]; ROOMS],
-    pub roots: [Rigid; ROOMS],
-}
-
-impl Default for Bodies {
-    fn default() -> Self {
-        Self {
-            palettes: [[Rigid::ID.dual(); JOINTS]; ROOMS],
-            roots: [Rigid::ID; ROOMS],
-        }
-    }
+    pub palettes: Vec<[[[f32; 4]; 2]; JOINTS]>,
+    pub roots: Vec<Rigid>,
 }
 
 impl Bodies {
+    /// Whoever has this room may be asked for from now on.
+    pub fn reach(&mut self, room: usize) {
+        let count = self.roots.len().max(room + 1);
+        self.palettes.resize(count, [Rigid::ID.dual(); JOINTS]);
+        self.roots.resize(count, Rigid::ID);
+    }
+
     pub fn set(&mut self, actor: usize, frame: &Frame) {
+        self.reach(actor);
         self.palettes[actor] = frame.joints.map(Rigid::dual);
         let root = frame.placement(false);
         self.roots[actor] = Rigid {

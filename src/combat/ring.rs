@@ -7,11 +7,8 @@
 //! only there. Each goes on by the same steps as the two of the duel, so his
 //! feet, his fists and what they meet do not depend on the pictures.
 use super::{
-    Did, Duel, Fighter, Footing, Frame, Intent, Rigid, Stand, State,
-    alert::{LOSE, PUSH},
-    captive,
-    mercy::Plea,
-    opponent::Opponent,
+    Did, Duel, Fighter, Footing, Frame, Intent, Rigid, Stand, State, alert::LOSE, captive,
+    mercy::Plea, opponent::Opponent,
 };
 use crate::{
     people::joint::{CHEST, HEAD, PELVIS, THIGH, limb},
@@ -44,10 +41,6 @@ const FIT: f32 = 3.6;
 const BESIDE: f32 = 1.05;
 const TURN: f32 = 2.;
 const KEEPS: f32 = 0.75;
-/// Seconds in which his view goes over to the next one when he pushes it off
-/// the man he is locked on to, and how far round it goes at the most.
-const OVER: f32 = 0.7;
-const ROUND: f32 = 2.4;
 
 /// Somebody who stands round him.
 pub(super) struct Stander {
@@ -59,10 +52,8 @@ pub(super) struct Ring {
     pub men: Vec<Stander>,
     /// Seconds since the last two blows at the player began, the latest first.
     begun: [f32; 2],
-    /// Whom the player means, if somebody stands round him, and for how long
-    /// he keeps to that one wherever he looks.
+    /// Whom the player means, if somebody stands round him.
     means: Option<usize>,
-    turns: f32,
     /// He has asked for a stroke, and who it is meant for is not settled yet.
     pub asks: bool,
     /// Others are after him because he has killed somebody.
@@ -80,7 +71,6 @@ impl Default for Ring {
             men: vec![],
             begun: [WITHIN; 2],
             means: None,
-            turns: 0.,
             asks: false,
             hunted: false,
             foes: vec![],
@@ -186,12 +176,22 @@ impl Duel {
 
     /// The man whom the player means, and where his eyes are.
     pub(super) fn meant(&self) -> (&Fighter, Vec3) {
-        let his = |man: usize| Some((self.man(man)?, self.mind(man)?.eye));
+        let his = |man| self.stands_there(man);
         (self.ring.means.and_then(his)).unwrap_or((&self.fighters[1], self.rival.eye))
     }
 
+    /// Somebody whom the duel moves, and his eyes.
+    pub(super) fn stands_there(&self, man: usize) -> Option<(&Fighter, Vec3)> {
+        Some((self.man(man)?, self.mind(man)?.eye))
+    }
+
+    /// Who that is.
+    pub(super) fn means_whom(&self) -> usize {
+        self.ring.means.unwrap_or(self.who[1])
+    }
+
     pub(super) fn is_meant(&self, man: usize) -> bool {
-        self.ring.means.unwrap_or(self.who[1]) == man
+        self.means_whom() == man
     }
 
     /// Somebody means to fight him.
@@ -397,41 +397,9 @@ impl Duel {
             .map(|(_, man)| man)
     }
 
-    /// He pushes the view so far off the man he is locked on to that he lets
-    /// go of him. If another one goes at him on that side he takes that one.
-    pub(super) fn goes_over(&mut self, push: f32) -> bool {
-        let Some(from) = self.fighters[0].last.as_ref().map(|it| it.root) else {
-            return false;
-        };
-        // One at a time, however fast the mouse is.
-        if self.ring.turns > 0. {
-            return true;
-        }
-        if push.abs() <= PUSH || self.ring.men.is_empty() {
-            return false;
-        }
-        let now = (self.meant().1 - from).truncate();
-        let off = |man: usize| {
-            let (it, mind) = (self.man(man)?, self.mind(man)?);
-            let way = (mind.eye - from).truncate();
-            let off = -now.angle_to(way) * push.signum();
-            let up = !it.response.down() && it.plea.is_none() && mind.hostile();
-            let fits = up && way.length() < LOSE && (0.1..ROUND).contains(&off);
-            fits.then_some((off, man))
-        };
-        let others = self.led().filter(|man| !self.is_meant(*man));
-        let next = (others.filter_map(off)).min_by(|a, b| a.0.total_cmp(&b.0));
-        let Some((_, man)) = next else {
-            return false;
-        };
-        (self.ring.means, self.ring.turns) = (Some(man), OVER);
-        self.alert.push = 0.;
-        true
-    }
-
-    /// Whom he means from here on. While he strikes that does not change.
-    fn picks_out(&mut self, dt: f32) {
-        self.ring.turns = (self.ring.turns - dt).max(0.);
+    /// Whom he means from here on. While he strikes or is locked on to somebody
+    /// that does not change.
+    fn picks_out(&mut self) {
         if self.ring.men.is_empty() {
             self.ring.means = None;
             return;
@@ -439,12 +407,9 @@ impl Duel {
         let man = &self.fighters[0];
         let strikes = man.fists.busy() || man.stroke.aiming() || man.stroke.attacking();
         let same = self.ring.means.filter(|man| self.mind(*man).is_some());
-        let stays = same.is_some_and(|man| !self.lies(man)) && (strikes || self.ring.turns > 0.);
-        self.ring.means = if stays {
-            same
-        } else {
-            self.faced(LOSE).or(same)
-        };
+        let stays = same.filter(|man| strikes && !self.lies(*man));
+        let next = || self.faced(LOSE).or(same);
+        self.ring.means = (self.locked_on().or(stays)).or_else(next);
     }
 
     /// One of those round him takes the place at once. The one who had it goes
@@ -456,6 +421,8 @@ impl Duel {
         let Some(next) = self.bench[man].take() else {
             return;
         };
+        // Somebody who bleeds has to have a room for it.
+        self.gives_room(man);
         self.rival.halts();
         self.fighters[1].stroke.cancel_input();
         let mut last = std::mem::replace(&mut self.fighters[1], next);
@@ -465,17 +432,19 @@ impl Duel {
         self.ring.men[k].who = std::mem::replace(&mut self.who[1], man);
     }
 
-    /// Before he strikes with his sword whoever he faces has the place, if a
-    /// wound could be shown on him and no blade is on its way.
+    /// Before his sword comes down whoever he faces has the place, or whoever he
+    /// is locked on to. If the blow of the one who has it is on its way that
+    /// one strikes first, unless the player's own is.
     pub(super) fn picks(&mut self) {
         // His own blade has to come out of the last one first.
         let [man, other] = &self.fighters;
-        if man.touch[1].engaged() || other.touch[0].engaged() {
+        let waits = other.stroke.phase().is_some() && !man.stroke.attacking();
+        if man.touch[1].engaged() || other.touch[0].engaged() || waits {
             return;
         }
         self.ring.asks = false;
-        let free = !self.ring.men.is_empty() && !self.fighters[1].stroke.attacking();
-        if let Some(man) = self.faced(FIT).filter(|man| free && self.housed(*man)) {
+        let next = self.locked_on().or_else(|| self.faced(FIT));
+        if let Some(man) = next.filter(|_| !self.ring.men.is_empty()) {
             self.trades(man);
             self.ring.means = Some(man);
         }
@@ -548,7 +517,7 @@ impl Duel {
     /// Before the man in the place goes on.
     pub(super) fn gather(&mut self, eye: Vec3, dt: f32) {
         if dt > 0. {
-            self.picks_out(dt);
+            self.picks_out();
             self.give_place(eye);
         }
         self.take_turns(eye, dt);
