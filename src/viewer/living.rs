@@ -902,7 +902,11 @@ impl Living {
         if let Some(bout) = now.bout.as_ref().filter(|_| self.systems.horses.up() > 0.) {
             self.systems.hands.astride(bout);
         }
-        let brings = [self.systems.doom.brings(), self.systems.watching.brings()];
+        let brings = [
+            self.systems.doom.brings(),
+            self.systems.watching.brings(),
+            self.systems.horses.calls_out(),
+        ];
         for (who, place) in brings.into_iter().flatten() {
             self.systems.folk.bring(&who, place);
         }

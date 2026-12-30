@@ -562,6 +562,11 @@ impl Horses {
         self.carrier.as_ref().is_some_and(Carrier::has_him)
     }
 
+    /// Who has to be where from the next picture on, once.
+    pub fn calls_out(&mut self) -> Vec<(String, [Vec2; 2])> {
+        (self.carrier.as_mut()).map_or_else(Vec::new, Carrier::calls_out)
+    }
+
     pub fn ends_leg(&self) -> bool {
         let ponies = self.ponies.as_ref().is_some_and(Ponies::ends_leg);
         let steady = self.ride.as_ref().is_none_or(Ride::is_steady);

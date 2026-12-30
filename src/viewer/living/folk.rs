@@ -966,6 +966,8 @@ impl Village {
             }
             let there = self.set_down(i, place, &[], now, frames)?;
             ensure!(there, "there is no room for {who}");
+            // Whoever has been out of sight until now is there as well.
+            now.parish.hidden.remove(&who);
         }
         self.are_carried(now, frames)?;
         self.heed(now);

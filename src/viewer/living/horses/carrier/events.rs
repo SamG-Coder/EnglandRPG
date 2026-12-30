@@ -17,6 +17,12 @@ const PATIENCE: f32 = 40.;
 const TIRED: f32 = 45.;
 /// After so many blows that he has not answered they take what they want.
 const ENOUGH: u32 = 10;
+/// So far beside the road the wood is thick, in metres, and so much room
+/// somebody needs there to each side.
+const WOOD: [f32; 4] = [-17., 17., -20., 20.];
+const ROOM: f32 = 0.45;
+/// Seconds until whoever has not come out of it tries it somewhere else.
+const LOOKS: f32 = 2.5;
 /// How fast they walk and how fast they run away.
 const WALKS: f32 = 1.35;
 const RUNS: f32 = 2.6;
@@ -58,6 +64,10 @@ pub(super) struct Happens {
     alone: bool,
     /// Blows of theirs since his last one.
     blows: u32,
+    /// Seconds until those who are still in the wood look for another way out.
+    looks: f32,
+    /// Who has to be where from the next picture on, once.
+    brings: Vec<(String, [Vec2; 2])>,
 }
 
 /// How somebody stands there.
@@ -83,6 +93,8 @@ impl Happens {
             lifts: None,
             alone: false,
             blows: 0,
+            looks: 0.,
+            brings: vec![],
         }
     }
 
@@ -270,6 +282,43 @@ impl Carrier {
         false
     }
 
+    /// They come out of the wood where he does not look just now. Whoever is out
+    /// already goes on.
+    fn leaves_the_wood(&self, it: &mut Happens, to: [Vec2; 2], now: &Now) {
+        let (middle, way) = (self.what.solids()[0].centre, self.what.way());
+        let mut free: Vec<Vec2> = (WOOD.iter())
+            .flat_map(|aside| (-5..=5).map(move |k| (*aside, 4. * k as f32)))
+            .map(|(aside, on)| middle + on * way + aside * way.perp())
+            .filter(|at| {
+                let feet = at.extend(now.floor.ground_height(*at));
+                let body = Obstacle {
+                    centre: *at,
+                    along: way,
+                    half: Vec2::splat(ROOM),
+                };
+                now.floor.holds(body) && !neighbours::seen(feet, true, &now.lens)
+            })
+            .collect();
+        for (who, to) in it.who.iter().zip(to) {
+            if !now.parish.hidden.contains(who) {
+                continue;
+            }
+            let near = (0..free.len())
+                .min_by(|a, b| free[*a].distance(to).total_cmp(&free[*b].distance(to)));
+            if let Some(near) = near {
+                let at = free.swap_remove(near);
+                it.brings
+                    .push((who.clone(), [at, (to - at).normalize_or(way)]));
+            }
+        }
+    }
+
+    /// Who has to be where from the next picture on, once.
+    pub fn calls_out(&mut self) -> Vec<(String, [Vec2; 2])> {
+        let happens = self.happens.as_mut();
+        happens.map_or_else(Vec::new, |it| std::mem::take(&mut it.brings))
+    }
+
     fn robbers(
         &mut self,
         it: &mut Happens,
@@ -282,6 +331,11 @@ impl Carrier {
         };
         match it.part {
             Part::Comes => {
+                it.looks -= now.dt;
+                if it.looks <= 0. {
+                    it.looks = LOOKS;
+                    self.leaves_the_wood(it, [him.to, before.to], now);
+                }
                 it.sends(0, him, RUNS, now);
                 it.sends(1, before, RUNS, now);
                 if it.far(0, him.to, now, frames) < THERE {

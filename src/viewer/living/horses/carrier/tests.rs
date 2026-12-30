@@ -7,7 +7,8 @@ const PLACES: &str = r#"{ "about": "", "lanes": [{ "name": "road", "points": [[4
     "places": [
         { "id": "road-seat", "at": [-3, -60], "faces": [1, 0], "does": "work", "basis": "C" },
         { "id": "road-toll", "at": [12, 30], "faces": [-1, 0], "does": "watch", "basis": "C" },
-        { "id": "road-wood", "at": [24, -6], "faces": [-1, 0], "does": "watch", "basis": "C" }
+        { "id": "road-wood", "at": [24, -6], "faces": [-1, 0], "does": "watch", "basis": "C" },
+        { "id": "road-hides", "at": [18, 22], "faces": [-1, 0], "does": "away", "basis": "C" }
     ] }"#;
 const ROUNDS: &str = r#"{ "about": "", "days": [
         { "id": "drives", "basis": "C", "legs": [
@@ -15,10 +16,13 @@ const ROUNDS: &str = r#"{ "about": "", "days": [
         { "id": "toll", "basis": "C", "legs": [
             { "from": 0, "to": "road-toll" }, { "from": 12, "to": "road-toll" }] },
         { "id": "robs", "basis": "C", "legs": [
-            { "from": 0, "to": "road-wood" }, { "from": 12, "to": "road-wood" }] }
+            { "from": 0, "to": "road-wood" }, { "from": 12, "to": "road-wood" }] },
+        { "id": "hides", "basis": "C", "legs": [
+            { "from": 0, "to": "road-hides" }, { "from": 12, "to": "road-hides" }] }
     ], "rounds": [
         { "who": "road-forester", "pace": 1.25, "work": "toll", "rest": "toll", "lodges": "road" },
         { "who": "road-robber-1", "pace": 1.25, "work": "robs", "rest": "robs", "lodges": "road" },
+        { "who": "road-robber-2", "pace": 1.25, "work": "hides", "rest": "hides", "lodges": "road" },
         { "who": "road-watch-1", "pace": 1.25, "work": "toll", "rest": "toll", "lodges": "road" },
         { "who": "bethoc", "pace": 1.25, "work": "drives", "rest": "drives", "lodges": "road" },
         { "who": "gillecrist", "pace": 1.25, "work": "drives", "rest": "drives", "lodges": "road" },
@@ -36,7 +40,8 @@ fn along(place: Place, who: &str, up: bool, (what, home): (Option<Event>, bool))
     let floor = Footing::level(ends, ends[0] + 0.3 * edge).unwrap();
     let [at, way] = leg.at(3., false);
     let eye = at - 4. * way.perp();
-    let cast = ["william", who, &leg.guide];
+    let mut cast = vec!["william", who, &leg.guide];
+    cast.extend((what == Some(Event::Robbers)).then_some("road-robber-2"));
     // Their places are those of the forest, moved to where this leg begins.
     let by = at - Vec2::new(0., -73.);
     let mut places: serde_json::Value = serde_json::from_str(PLACES).unwrap();
@@ -350,6 +355,19 @@ fn whoever_gives_robbers_nothing_is_not_kept_either() {
     let mut it = on(Place::Galtres, "road-robber-1", true, Some(Event::Robbers));
     it.living.parish.man.purse = parish::Purse::of(400);
     is_asked(&mut it);
+    // The other one has come out of the wood as well, though his own place in it
+    // lies before the eyes of whoever looks along the road.
+    let ahead = carrier(&it).what.way().extend(-0.1);
+    let hides = Vec2::new(18., 22.).extend(0.);
+    assert!(neighbours::seen(
+        hides,
+        true,
+        &chase::control(it.view.eye, ahead)
+    ));
+    it.run(60., 4.);
+    assert!(!it.living.parish.hidden.contains("road-robber-2"));
+    let near = it.at(3).distance(it.view.eye.truncate());
+    assert!(near < 9., "{near}");
     assert!(it.press(K::KeyN));
     it.run(60., 5.);
     // The cart stands, and he is on his own feet.
