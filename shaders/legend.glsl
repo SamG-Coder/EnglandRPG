@@ -20,6 +20,11 @@ vec4 sightAt(vec2 p,vec4 image) {
     float R=at.z;
     if(at.w<=0. || any(greaterThan(abs(d),vec2(3.2*R))))return image;
     float r=length(d);
+    // Only a dot on the thing he can use.
+    if(cut.w<0.) {
+        image=painted(image,vec3(0.),.42*at.w*inkAt((r-1.7*R)*.5));
+        return painted(image,vec3(1.),.94*at.w*inkAt(r-R));
+    }
     bool locked=cut.w>.5;
     float w=max(.9,R*(locked?.050:.034));
     float apart=locked?max(0.,abs(atan(abs(d.y),abs(d.x))-.7854)-.44)*R:0.;

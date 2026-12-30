@@ -11,6 +11,11 @@ use std::{
     sync::{Mutex, OnceLock, PoisonError},
 };
 
+mod keys;
+#[cfg(test)]
+mod pictures;
+pub(crate) use keys::prompt;
+
 const WIDTH: usize = 1536;
 const HEIGHT: usize = 320;
 pub const BYTES: u64 = crate::menu::BYTES;
@@ -92,8 +97,8 @@ impl Strip {
             *cell = (*cell).max((strength * 255.).round() as u8);
         }
     }
-    fn line(&mut self, font: &Font, row: &str, size: f32, y: f32, gold: bool) {
-        let mut x = (self.w as f32 - length(font, row, size)) * 0.5;
+    fn letters(&mut self, font: &Font, row: &str, size: f32, at: Vec2, gold: bool) {
+        let [mut x, y] = at.to_array();
         let mut prior = None;
         for c in row.chars() {
             if let Some(p) = prior {
@@ -140,7 +145,11 @@ fn compose(font: &Font, text: Text, [width, height]: [u32; 2]) -> Option<Strip> 
             &alone
         }
     };
-    let maximum = rows.iter().map(|s| length(font, s, 1.)).fold(0., f32::max);
+    let lines: Vec<_> = rows.iter().map(|row| keys::parts(row)).collect();
+    let maximum = lines
+        .iter()
+        .map(|s| keys::width(font, s, 1.))
+        .fold(0., f32::max);
     let labels = rows.len() as f32;
     let full = (height as f32 / 38.).clamp(18., 38.);
     let size = full
@@ -170,7 +179,7 @@ fn compose(font: &Font, text: Text, [width, height]: [u32; 2]) -> Option<Strip> 
     }
     let body = font.horizontal_line_metrics(size)?;
     let baseline = (h as f32 - (labels - 1.) * size * 1.36 + body.ascent + body.descent) * 0.5;
-    for (index, line) in rows.iter().enumerate() {
+    for (index, line) in lines.iter().enumerate() {
         let accent = text == Text::Help && index == 0;
         strip.line(
             font,
@@ -187,19 +196,28 @@ fn compose(font: &Font, text: Text, [width, height]: [u32; 2]) -> Option<Strip> 
 /// and radius in pixels and its strength, then the way of the drawn blade
 /// on the screen, how far he has wound up and whether he is locked on.
 pub fn sight(
-    mark: crate::combat::Mark,
+    mark: Option<crate::combat::Mark>,
+    dot: Option<(glam::Vec3, f32)>,
     camera: crate::scene::Camera,
     [width, height]: [u32; 2],
 ) -> [Vec4; 2] {
+    let (point, near, share) = match (mark, dot) {
+        (Some(mark), _) => (mark.at, 0.2, 0.),
+        (None, Some((at, share))) if share > 0. => (at, 0.1, share.min(1.)),
+        _ => return [Vec4::ZERO; 2],
+    };
     let [eye, forward, right, up] = camera.vectors(width, height);
-    let away = mark.at.extend(1.) - eye;
+    let away = point.extend(1.) - eye;
     let depth = away.dot(forward);
-    if depth < 0.2 {
+    if depth < near {
         return [Vec4::ZERO; 2];
     }
     let half = 0.5 * Vec2::new(width as f32, height as f32);
     let across = |axis: Vec4| away.dot(axis) / (depth * axis.length_squared());
     let at = half + half * Vec2::new(across(right), -across(up));
+    let Some(mark) = mark else {
+        return [at.extend(0.0046 * half.y).extend(share), Vec4::NEG_W];
+    };
     // As wide as a fist on him, but never lost or in the way.
     let radius = 0.085 * half.x / (depth * right.length());
     let radius = radius.clamp(0.018 * half.y, 0.07 * half.y);
@@ -274,6 +292,31 @@ impl Legend {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_dot_follows_the_view_and_gives_way_to_the_blade() {
+        use glam::Vec3;
+        let view = crate::scene::Camera::new(Vec3::ZERO, Vec3::Y, 90.).unwrap();
+        let output = [2560, 1440];
+        let dot = Some((Vec3::new(1., 2., 0.5), 0.6));
+        let [at, cut] = sight(None, dot, view, output);
+        assert!(at.abs_diff_eq(Vec4::new(1920., 400., 3.312, 0.6), 0.001));
+        assert_eq!(cut, Vec4::NEG_W);
+        for hidden in [(-Vec3::Y, 1.), (Vec3::Y, 0.)] {
+            assert_eq!(sight(None, Some(hidden), view, output), [Vec4::ZERO; 2]);
+        }
+        let mark = Some(crate::combat::Mark {
+            at: Vec3::Y,
+            locked: true,
+            near: 1.,
+            line: Vec2::X,
+            wind: 0.5,
+        });
+        let blade = sight(mark, dot, view, output);
+        assert_eq!(blade, sight(mark, None, view, output));
+        assert_eq!(blade[1].w, 1.);
+    }
+
     #[test]
     fn cues_fit_changed_display_extents() {
         let Some(font) = face() else { return };

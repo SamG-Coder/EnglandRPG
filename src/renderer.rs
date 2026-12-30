@@ -839,6 +839,8 @@ pub struct Renderer {
     pub camera: Camera,
     /// What the player aims at in a fight.
     pub mark: Option<crate::combat::Mark>,
+    /// What he can use, and how far the dot has faded in.
+    pub dot: Option<(glam::Vec3, f32)>,
     pub update_ms: f64,
     pub reconstruct_ms: f64,
     /// Counters replay only. Unused passes take zero time.
@@ -1007,6 +1009,7 @@ impl Renderer {
             samples: 0,
             camera,
             mark: None,
+            dot: None,
             count_probes: false,
             listener: None,
             meter,
@@ -1355,9 +1358,7 @@ impl Renderer {
             lens: self.place.lens,
             torches,
             sparks,
-            sight: (self.mark).map_or([Vec4::ZERO; 2], |mark| {
-                crate::legend::sight(mark, self.camera, f.output)
-            }),
+            sight: crate::legend::sight(self.mark, self.dot, self.camera, f.output),
             crowns: housed.map(|who| {
                 let man = who.and_then(|who| self.place.pose.actors.get(who));
                 let up = man.map(crate::people::Frame::crown);

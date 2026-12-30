@@ -674,6 +674,11 @@ fn grown(bushes: Vec<Bush>, sway: Sway, floor: &Footing) -> Vec<Spot> {
 }
 
 impl System for Herbs {
+    fn has_target(&self, id: usize) -> bool {
+        // Until he hangs it up, the place below the peg is empty.
+        !(HANG..FETCH).contains(&id)
+    }
+
     fn offers(&self, now: &Now) -> Vec<Offer> {
         if self.job.is_some() || !now.at_peace() {
             return vec![];

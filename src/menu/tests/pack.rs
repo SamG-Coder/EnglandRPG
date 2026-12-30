@@ -157,6 +157,25 @@ fn a_menu_without_the_pack_has_no_sign_of_it() {
 }
 
 #[test]
+fn the_pack_shows_a_cap_for_each_action() -> anyhow::Result<()> {
+    let mut p = pack(1, PackView::START);
+    p.hover = Some(Action::Use(0));
+    for output in [[2560, 1440], [3840, 2160]] {
+        let (pixels, rect) = raster(p, output)?;
+        let scale = Geometry::new(output).scale;
+        for y in [514., 535.] {
+            // The top and bottom rules lie beyond the letters.
+            for edge in [y - 9., y + 9.] {
+                let row = (edge * scale).round() as usize;
+                let x = (34. * scale).round() as usize;
+                assert!((row - 1..=row + 1).any(|j| pixels[j * rect.x as usize + x][0] > 100));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn a_heavy_purse_and_a_long_list_stay_inside_the_page() -> anyhow::Result<()> {
     let coins = "seven nobles, seven half nobles, seven quarter nobles, seven groats, \
                  seven halfgroats, seven pennies, seven halfpennies and seven farthings";

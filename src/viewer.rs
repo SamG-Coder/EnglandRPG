@@ -1181,12 +1181,18 @@ impl Live {
             experiment.apply(&mut pose)?;
         }
         r.set_pose(pose);
+        let clear = self.grounded && panel.is_none() && self.close.is_none();
         r.mark = (self.bout.as_ref())
-            .filter(|_| self.grounded && panel.is_none() && self.close.is_none())
+            .filter(|_| clear)
             .filter(|_| self.living.as_ref().is_none_or(|it| it.lens.is_none()))
             .and_then(|bout| bout.mark());
         let week = self.work.as_ref().map(|work| &work.week);
         let living = self.living.as_deref();
+        let playing = o.smoke == 0 && !self.pacing.reviewing() && o.check_generation.is_none();
+        r.dot = living
+            .filter(|_| clear && playing && !fights)
+            .filter(|_| !self.playback.blackout && r.settings.debug_view == 0)
+            .and_then(|it| it.dot(control.eye, r.dot, whole));
         r.darken(living.map_or(week.map_or(0., Week::dark), living::Living::dark));
         if let Some(panel) = panel {
             r.menu(panel)?;

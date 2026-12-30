@@ -472,6 +472,15 @@ impl Canvas {
         }
     }
 
+    fn prompt(&mut self, text: &str, anchor: [i32; 2], size: f32) -> bool {
+        let scale = self.area.scale;
+        let [x, y] = anchor.map(|v| (v as f32 * scale).round() as i32);
+        crate::legend::prompt(self.sans, text, size * scale, |i, j, ink, shade| {
+            self.mark(x + i, y + j, INK, 0.38 * shade);
+            self.mark(x + i, y + j, PAPER, ink);
+        })
+    }
+
     /// What stands round the list of his things.
     fn belongings(&mut self, view: PackView, stock: Stock, hover: Option<Action>) {
         if stock.count == 0 {
@@ -489,8 +498,10 @@ impl Canvas {
         self.text(stock.load, [498, 463], 17., PAPER, Align::Right);
         for (i, note) in view.notes(stock, hover).into_iter().enumerate() {
             // Lines that begin with a key say what it does.
-            let tint = if note.contains("   ") { GOLD } else { SOFT };
-            self.text(note, [24, 493 + 21 * i as i32], 17., tint, Align::Left);
+            let at = [24, 493 + 21 * i as i32];
+            if !note.contains("   ") || !self.prompt(note, at, 17.) {
+                self.text(note, at, 17., SOFT, Align::Left);
+            }
         }
         self.rule(13, 551, 507);
         // Many coins of every kind need three lines, and those have to be small.
@@ -576,7 +587,9 @@ impl Canvas {
                     self.caption(group.name, 20, y);
                     for [key, does] in group.keys {
                         y += keys::LINE;
-                        self.text(key, [22, y], keys::SIZE, GOLD, Align::Left);
+                        if !self.prompt(key, [22, y], keys::SIZE * 0.90) {
+                            self.text(key, [22, y], keys::SIZE, GOLD, Align::Left);
+                        }
                         self.text(does, [150, y], keys::SIZE, PAPER, Align::Left);
                     }
                     y += keys::NEXT;

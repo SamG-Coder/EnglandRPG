@@ -253,6 +253,10 @@ trait System {
     fn offers(&self, _now: &Now) -> Vec<Offer> {
         vec![]
     }
+    /// Is there something to mark at the offered place?
+    fn has_target(&self, _id: usize) -> bool {
+        true
+    }
     /// Whether that has to wait as long as he is bound to this.
     fn waits(&self, bound: Bound) -> bool {
         bound != Bound::Nothing
@@ -1053,6 +1057,29 @@ impl Living {
         self.hint
     }
 
+    pub fn dot(&self, eye: Vec3, last: Option<(Vec3, f32)>, dt: f32) -> Option<(Vec3, f32)> {
+        if self.systems.rest.keeps_him() || self.lens.is_some() || self.dark() > 0. {
+            return None;
+        }
+        let step = dt / 0.15;
+        if let Some((who, offer)) = self.before {
+            // An action he can do facing any way is put at his feet or
+            // within two centimetres of his eyes.
+            let at = offer.at;
+            let (_, system) = self.systems.all().find(|(i, _)| *i == who)?;
+            if at.truncate() == eye.truncate()
+                || at.distance(eye) < 0.03
+                || !system.has_target(offer.id)
+            {
+                return None;
+            }
+            let share = last.map_or(0., |(_, share)| share);
+            return Some((at, (share + step).min(1.)));
+        }
+        let (at, share) = last?;
+        (share > step).then_some((at, share - step))
+    }
+
     /// Something that has just been said, once.
     pub fn cue(&mut self) -> Option<(&'static str, f32)> {
         self.cue.take()
@@ -1270,6 +1297,38 @@ mod tests {
             );
         }
         assert!(crate::menu::named("X") && !crate::menu::named("Y"));
+    }
+
+    #[test]
+    fn the_dot_fades_at_the_chosen_thing_and_never_marks_his_own_position() {
+        let mut it = Living::new(vec![], &shirt(), None).unwrap();
+        let eye = Vec3::Z * 1.6;
+        let mut at = Vec3::Y;
+        it.before = Some(offer(at.to_array(), 2., 0));
+        it.wakes = FIRST;
+        assert_eq!(it.dot(eye, None, 0.15), None);
+        it.sees(None, FIRST);
+        let half = it.dot(eye, None, 0.075);
+        assert_eq!(half, Some((at, 0.5)));
+        at.x += 0.1;
+        it.before = Some(offer(at.to_array(), 2., 0));
+        let full = it.dot(eye, half, 0.075);
+        assert_eq!(full, Some((at, 1.)));
+        it.lens = Some(review::Lens::Place {
+            eye: eye.to_array(),
+            to: at.to_array(),
+            fov: 60.,
+        });
+        assert_eq!(it.dot(eye, full, 0.01), None);
+        it.lens = None;
+        it.before = None;
+        let fading = it.dot(eye, full, 0.075);
+        assert_eq!(fading, Some((at, 0.5)));
+        assert_eq!(it.dot(eye, fading, 0.075), None);
+        for place in [eye, eye + Vec3::Y * 0.02, Vec3::ZERO] {
+            it.before = Some(offer(place.to_array(), 1., 0));
+            assert_eq!(it.dot(eye, full, 0.01), None);
+        }
     }
 
     #[test]
