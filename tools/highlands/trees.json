@@ -1,0 +1,192 @@
+{
+ "pine": [
+  "Scots Pine",
+  {
+   "organ": "none",
+   "organDensity": 0,
+   "trunkNoise": 0.125,
+   "leafTwist": 0.19,
+   "leafCurl": 0.068,
+   "leafFold": 0.1,
+   "leafCup": 0.038,
+   "seed": 4411,
+   "height": 15.5,
+   "radius": 0.3,
+   "start": 0.46,
+   "spread": 0.42,
+   "lift": 0.1,
+   "branches": 20,
+   "forks": 7
+  }
+ ],
+ "pine-old": [
+  "Scots Pine",
+  {
+   "organ": "none",
+   "organDensity": 0,
+   "trunkNoise": 0.125,
+   "leafTwist": 0.19,
+   "leafCurl": 0.068,
+   "leafFold": 0.1,
+   "leafCup": 0.038,
+   "seed": 9203,
+   "height": 13.0,
+   "radius": 0.42,
+   "start": 0.34,
+   "spread": 0.58,
+   "lift": 0.02,
+   "bend": 0.42,
+   "branches": 17,
+   "forks": 8
+  }
+ ],
+ "pine-young": [
+  "Scots Pine",
+  {
+   "organ": "none",
+   "organDensity": 0,
+   "trunkNoise": 0.125,
+   "leafTwist": 0.19,
+   "leafCurl": 0.068,
+   "leafFold": 0.1,
+   "leafCup": 0.038,
+   "seed": 377,
+   "height": 5.6,
+   "radius": 0.085,
+   "start": 0.1,
+   "spread": 0.33,
+   "lift": 0.34,
+   "branches": 22,
+   "forks": 5
+  }
+ ],
+ "birch-gold": [
+  "Downy Birch",
+  {
+   "organ": "none",
+   "organDensity": 0,
+   "trunkNoise": 0.125,
+   "leafTwist": 0.19,
+   "leafCurl": 0.068,
+   "leafFold": 0.1,
+   "leafCup": 0.038,
+   "seed": 5151,
+   "height": 9.6,
+   "radius": 0.13,
+   "start": 0.17,
+   "spread": 0.33,
+   "branches": 20,
+   "forks": 6,
+   "autumn": 0.62
+  }
+ ],
+ "birch-low": [
+  "Downy Birch",
+  {
+   "organ": "none",
+   "organDensity": 0,
+   "trunkNoise": 0.125,
+   "leafTwist": 0.19,
+   "leafCurl": 0.068,
+   "leafFold": 0.1,
+   "leafCup": 0.038,
+   "seed": 8120,
+   "height": 6.2,
+   "radius": 0.1,
+   "start": 0.12,
+   "spread": 0.46,
+   "lift": 0.52,
+   "bend": 0.5,
+   "branches": 17,
+   "forks": 6,
+   "autumn": 0.45
+  }
+ ],
+ "rowan-red": [
+  "European Rowan",
+  {
+   "organ": "none",
+   "organDensity": 0,
+   "trunkNoise": 0.125,
+   "leafTwist": 0.19,
+   "leafCurl": 0.068,
+   "leafFold": 0.1,
+   "leafCup": 0.038,
+   "seed": 605,
+   "height": 5.8,
+   "radius": 0.09,
+   "start": 0.16,
+   "spread": 0.38,
+   "branches": 14,
+   "forks": 5,
+   "autumn": 0.7
+  }
+ ],
+ "juniper": [
+  "Common Juniper",
+  {
+   "organ": "none",
+   "organDensity": 0,
+   "trunkNoise": 0.125,
+   "leafTwist": 0.19,
+   "leafCurl": 0.068,
+   "leafFold": 0.1,
+   "leafCup": 0.038,
+   "seed": 7311,
+   "height": 1.9,
+   "radius": 0.045,
+   "start": 0.1,
+   "spread": 0.36,
+   "lift": 0.62,
+   "branches": 34,
+   "forks": 5,
+   "droop": 0.0
+  }
+ ],
+ "heather": [
+  "Common Heather",
+  {
+   "seed": 32104,
+   "height": 0.42,
+   "spread": 0.8,
+   "leaf": "#3f4524",
+   "tips": "#7d5a4c"
+  }
+ ],
+ "heather-wide": [
+  "Common Heather",
+  {
+   "seed": 711,
+   "height": 0.34,
+   "spread": 0.95,
+   "leaf": "#454a28",
+   "tips": "#8a6350"
+  }
+ ],
+ "moor-grass": [
+  "Purple Moor Grass",
+  {
+   "seed": 47856,
+   "height": 0.74,
+   "spread": 0.5,
+   "leaf": "#a08a48",
+   "tips": "#b98f56"
+  }
+ ],
+ "rush": [
+  "Soft Rush",
+  {
+   "seed": 331874,
+   "height": 0.72,
+   "leaf": "#4d6a36",
+   "tips": "#8c6236"
+  }
+ ],
+ "deer-fern": [
+  "Deer Fern",
+  {
+   "seed": 84193,
+   "height": 0.42
+  }
+ ]
+}
