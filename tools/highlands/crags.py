@@ -154,6 +154,7 @@ class Cliff:
         z, steep, inside = (rock.at(k, x, y) for k in ('z', 'steep', 'inside'))
         on = (bare(rock, x, y, z, steep) > .02) & (inside < -.7) & (rock.at('share', x, y) > .6) & (z > -1.25)
         self.x, self.y, self.z = x[on], y[on], z[on]
+        self.bare = cKDTree(np.column_stack([self.x, self.y]))
         self.turn = frame()
         spread = np.concatenate([np.column_stack([self.x, self.y, self.z+h]) for h in np.arange(-3.5, 3.6, .7)])@self.turn.T
         self.large, self.middle, self.small = (Ribs(size, seed, spread[:, :2], spare) for size, seed, spare in ((LARGE, 911, .22), (MIDDLE, 912, .12), (SMALL, 913, .05)))
@@ -253,11 +254,18 @@ class Cliff:
             out[own] = self.carved(p[own])
         return out
 
+    def edge(self, p):
+        """The last ribs have none beside them and would go on for ever. So from
+        where the land is bare no more the rock goes down below it, steeply."""
+        d = self.bare.query(p[:, :2], distance_upper_bound=1.8)[0]
+        far, _ = self.smooth_land(p)
+        return far-np.interp(d, [.40, 1.20], [2.2, -.75])
+
     def carved(self, p):
         f, g, _, _, q = self.ribs(p)
         washed = smooth((1.1-p[:, 2])/1.1)
         round_ = .003+.25*self.grain(p)+.014*smooth((noise(p, .5, 937)-.45)/.3)+.040*washed
-        f = soft(f, g, round_)
+        f = soft(soft(f, g, round_), self.edge(p), round_)
         near = np.where(abs(f) < .20)[0]
         if len(near):
             # They are thin and break out no deeper than a hand is wide.
@@ -337,14 +345,13 @@ def sheet(land, box=None, many=HANDS):
     far, _ = cliff.smooth_land(at)
     blocks = np.unique(np.floor(at[abs(far) < 2.4]/BLOCK).astype(int), axis=0)
     # and all round them, for a rib may reach over the edge of what is bare
-    beside = np.stack(np.meshgrid(np.arange(-4, 5), np.arange(-4, 5), np.arange(-2, 3), indexing='ij'), -1).reshape(-1, 3)
-    beside = beside[np.hypot(beside[:, 0], beside[:, 1]) < 4.2]
+    beside = np.stack(np.meshgrid(*[(-2, -1, 0, 1, 2)]*3, indexing='ij'), -1).reshape(-1, 3)
     blocks = np.unique((blocks[:, None]+beside).reshape(-1, 3), axis=0)
     # What lies a metre deep and more is never seen.
     middle = (blocks+.5)*BLOCK
     far = cliff.smooth_land(middle)[0]
     # A rib whose foot is bare reaches into the next blocks, and without them it would stand open.
-    show = np.max([cliff.smooth_land(middle+BLOCK*np.array([a, b, 0.]))[1] for a in (-4., -2., -1., 0., 1., 2., 4.) for b in (-4., -2., -1., 0., 1., 2., 4.)], 0)
+    show = np.max([cliff.smooth_land(middle+BLOCK*np.array([a, b, 0.]))[1] for a in (-2., -1., 0., 1., 2.) for b in (-2., -1., 0., 1., 2.)], 0)
     blocks = blocks[(far > -1.55) & (far < 2.4) & (show > .02)]
     middle = (blocks+.5)*BLOCK
     seen = np.min([reach(rock, middle+BLOCK*.3*np.array(q)) for q in ((0, 0, 0), (1, 1, 1), (1, -1, -1), (-1, 1, -1), (-1, -1, 1))], 0)
