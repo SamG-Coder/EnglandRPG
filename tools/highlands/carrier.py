@@ -1,10 +1,10 @@
-"""The carrier's cart for the game: its body, its wheels and its load, as things
-that src/viewer/living/cart.rs can put anywhere.
+"""The carrier's cart for the game, its body, its wheels and its load, and the boat
+for the loch, as things that src/viewer/living/horses/carrier.rs can put anywhere.
 
     python tools/highlands/carrier.py VILLAGE HORSE
 
-writes cart.bin, cart-wheel.bin, cart-load.bin and cart-harness.bin into
-fixtures/life. VILLAGE is the prepared village without the ending of its file and
+writes cart.bin, cart-wheel.bin, cart-load.bin, cart-harness.bin, cart-rein.bin,
+ferry.bin and ferry-oar.bin into fixtures/life. VILLAGE is the prepared village without the ending of its file and
 lends the maps. HORSE is the folder of a horse as tools/beasts fills it, for the
 harness has to fit him. Sizes are those of docs/history/highland-road.md. x goes
 to the horse, z is up from the road, and nought lies below the axle. The harness
@@ -22,6 +22,7 @@ HERE = Path(__file__).parent
 ROOT = HERE.parent.parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import furniture  # noqa: E402
+import quay  # noqa: E402
 import kit  # noqa: E402
 import street  # noqa: E402
 import wares  # noqa: E402
@@ -120,14 +121,64 @@ def body():
             timber([[-.5*LONG-.06, s*(half+off), FLOOR+z]], [[.5*LONG+.02, s*(half+off), FLOOR+z]], .045, .060, cuts=10)
     # the front board, on which the carter sits when he does not walk, and the tail
     timber([[.5*LONG-.17, -half-.06, FLOOR+.43]], [[.5*LONG-.17, half+.06, FLOOR+.43]], .27, .042, OAK*.95)
-    timber([[.5*LONG+.17, -half+.10, FLOOR-.045]], [[.5*LONG+.17, half-.10, FLOOR-.045]], .22, .030, OAK*.85)
+    timber([[.5*LONG+.20, -half+.07, FLOOR-.045]], [[.5*LONG+.20, half-.07, FLOOR-.045]], .30, .032, OAK*.85)
     for z in (.12, .29):
         timber([[.5*LONG, -half+.02, FLOOR+z]], [[.5*LONG, half-.02, FLOOR+z]], .026, .150)
         timber([[-.5*LONG-.01, -half+.02, FLOOR+z]], [[-.5*LONG-.01, half-.02, FLOOR+z]], .026, .150)
+    # on each side a tread that hangs from the sill, for those who climb up
+    for s in (-1., 1.):
+        timber([[1.23, s*.71, .405]], [[1.49, s*.71, .405]], .125, .030, OAK*.8, cuts=3)
+        for x in (1.27, 1.45):
+            kit.beams(m, [[x, s*(half-.045), FLOOR-.06], [x, s*(half+.055), .62]], [[x, s*(half+.055), .62], [x, s*.71, .392]], .030, .008, street.IRON, rng, cuts=1, wander=0., caps=False, kind='iron', edge=.002, rough=.6)
     # a chain for the tail, a bucket of grease under the axle and a prop
     kit.rods(m, [[-.42, -.34, FLOOR-.10]], [[-.42, -.34, RADIUS-.12]], .005, [.14, .11, .08], 'cord', 5, .9)
     kit.turned(m, (-.42, -.34, RADIUS-.34), [(0., 0.), (.075, 0.), (.088, .17), (.080, .17), (.068, .02), (0., .02)], OAK*.45, 'timber', 16, .8)
     timber([[-.9, .30, FLOOR-.13]], [[.25, .34, FLOOR-.13]], .05, .05)
+    return m
+
+
+def rein():
+    """A quarter of a metre of a rein, along z."""
+    m = kit.Mesh()
+    z = np.linspace(0., .25, 4)
+    tape(m, np.stack([0.*z, 0.*z, z], 1), np.tile([1., 0., 0.], (4, 1)), .019, .0042, np.array([.085, .054, .033]), across=np.array([0., 1., 0.]))
+    return m
+
+
+def ferry():
+    """The boat in which somebody is rowed over the loch."""
+    return quay.boat(np.random.default_rng(1415), 6.2, 1.85, .72, 6)
+
+
+def oar():
+    """An oar that turns about its zero: the blade is out along x."""
+    m, rng = kit.Mesh(), np.random.default_rng(1416)
+    ash = np.array([.36, .27, .165])
+    kit.rods(m, [[-.80, 0., 0.]], [[-.66, 0., 0.]], .0175, ash*.9, 'timber', 12, .7)
+    x = np.array([-.66, -.62, -.2, .3, 1., 1.52])
+    r = np.array([.0175, .029, .030, .0275, .024, .021])
+    a = np.linspace(0., 2.*np.pi, 15)
+    p = np.stack([np.repeat(x, 15), np.outer(r, np.cos(a)).ravel(), np.outer(r, np.sin(a)).ravel()], 1)
+    normal = np.tile(np.stack([0.*a, np.cos(a), np.sin(a)], 1), (len(x), 1))
+    i, j = np.meshgrid(np.arange(len(x)-1), np.arange(14), indexing='ij')
+    k = (i*15+j).ravel()
+    f = np.concatenate([np.stack([k, k+15, k+16], 1), np.stack([k, k+16, k+1], 1)])
+    away = (np.cross(p[f[:, 1]]-p[f[:, 0]], p[f[:, 2]]-p[f[:, 0]])*normal[f[:, 0]]).sum(1) < 0.
+    f[away] = f[away][:, ::-1]
+    m.add(p, normal, np.stack([np.tile(a*.028, len(x)), np.repeat(x, 15)], 1), ash, 'timber', f, .75)
+    # a leather round it where it lies on the rim
+    kit.rods(m, [[-.11, 0., 0.]], [[.11, 0., 0.]], .0325, [.080, .050, .030], 'hide', 14, .8)
+    # the blade, upright in the water, thin at its edges
+    n = 12
+    u = np.linspace(0., 1., n)
+    half = .022+.040*np.sin(np.minimum(u*1.35, 1.)*np.pi/2.)
+    half[-1] *= .80
+    x = 1.44+.70*u
+    for s in (-1., 1.):
+        ridge, low, high = (np.stack([x, 0.*x+y, z], 1) for y, z in ((s*(.019-.012*u), 0.*x), (s*.003, -half), (s*.003, half)))
+        for p0, p1 in ((low, ridge), (ridge, high)):
+            q = np.stack([p0[:-1], p0[1:], p1[1:], p1[:-1]], 1)
+            kit.flat(m, q if s < 0. else q[:, ::-1], ash*.95, 'timber', .75)
     return m
 
 
@@ -342,7 +393,7 @@ def main():
     table = json.loads(village.with_suffix('.surfaces.json').read_text())['maps']
     maps = np.memmap(village.with_suffix('.maps'), '<u4', 'r')
     kit.METRES.update({name: row['metres'] for name, row in table.items()})
-    for name, make in (('cart', body), ('cart-wheel', wheel), ('cart-load', load), ('cart-harness', lambda: harness(horse))):
+    for name, make in (('cart', body), ('cart-wheel', wheel), ('cart-load', load), ('cart-harness', lambda: harness(horse)), ('cart-rein', rein), ('ferry', ferry), ('ferry-oar', oar)):
         mesh = make()
         v, f = mesh.arrays()
         file = ROOT/'fixtures'/'life'/f'{name}.bin'

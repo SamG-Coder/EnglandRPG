@@ -16,9 +16,9 @@ use std::{
 };
 
 const LIST: &str = include_str!("../../assets/life/objects.json");
-/// No thing reaches further than this from its origin, in metres. The roof over
-/// the forge needs the most.
-const REACH: f32 = 2.6;
+/// No thing reaches further than this from its origin, in metres. The shafts of a
+/// cart need the most.
+const REACH: f32 = 3.8;
 /// Bread falls into its bites, and each of them is a surface.
 const PIECES: usize = 24;
 /// Bytes of one unpacked file.
