@@ -242,7 +242,7 @@ pub(super) fn ends_at_the_block(it: &mut Stage, hz: f32, dead: &str) {
     until(
         it,
         hz,
-        &format!("He has killed {dead}. It costs him his head."),
+        &format!("This man has killed {dead}, and he is to lose his head for it."),
     );
     let parish = &it.living.parish;
     let doom = parish.doom.as_ref().unwrap();
@@ -524,7 +524,7 @@ fn whoever_cuts_a_man_down_has_those_near_against_him_until_he_puts_it_away() {
         listen(&mut it, hz, 1.);
         assert!(!it.living.parish.man.drawn && foes(&it).is_empty());
         // The constable sees to the rest.
-        until(&mut it, hz, "Give me the sword. There is blood on it.");
+        until(&mut it, hz, "Give me that sword. There's blood on it.");
         assert!(foes(&it).is_empty() && !it.living.keeps_him());
         assert!(!it.living.parish.is_hunted());
     }

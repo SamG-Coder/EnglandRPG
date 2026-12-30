@@ -85,6 +85,9 @@ pub(crate) enum Region {
     /// A garment without a pattern. Every corner says itself how much of it
     /// belongs to a sleeve.
     Sewn,
+    /// It lies on the head and falls onto the shoulders, and no part of it goes
+    /// with the arms.
+    Veil,
 }
 
 pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>) -> Weights {
@@ -95,6 +98,10 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
     }
     if region == Region::Head {
         return Weights::pair(HEAD, HEAD, 0.);
+    }
+    if region == Region::Veil {
+        let share = ramp(1.375, 1.565, p.z - walk.stature);
+        return Weights::pair(CHEST, HEAD, share);
     }
     let k = limb(i);
     let x = walk.aside(p);

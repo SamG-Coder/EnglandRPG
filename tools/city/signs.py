@@ -8,6 +8,7 @@ passes below it."""
 import numpy as np
 
 import kit
+import weeds
 import stock
 import street
 from furniture import X, Y
@@ -311,17 +312,16 @@ def stake(mesh, a, b, rng):
     """A pole with a bush of leaves at its end: here is ale."""
     kit.rods(mesh, [a], [b], .032, OAK*1.05, 'bark', 9, tip=.8, rng=rng)
     c = b-Y*-.06-UP*.10
-    k = 420
+    k = 640
     way = kit.unit(rng.normal(0., 1., (k, 3)))
-    p = c+way*[.23, .23, .27]*rng.uniform(.35, 1., (k, 1))
-    kit.rods(mesh, np.repeat(c[None], 70, 0), p[:70], .003, OAK*.8, 'bark', 5, rng=rng)
-    u = kit.unit(np.cross(way, rng.normal(0., 1., (k, 3))))
-    v = kit.unit(np.cross(way, u)+way*.5)
-    s = rng.uniform(.022, .042, (k, 1))
-    leaf = np.stack([p-v*s, p+u*s*.72, p+v*s*1.1, p-u*s*.72], 1)
-    tone = kit.paint([.060, .092, .034], rng, k, .28, .10)
-    kit.flat(mesh, leaf, tone, 'plain', .55)
-    kit.flat(mesh, leaf[:, ::-1]-way[:, None]*.0008, tone*1.2, 'plain', .6)
+    p = c+way*[.23, .23, .27]*rng.uniform(.30, 1., (k, 1))
+    kit.rods(mesh, np.repeat(c[None], 90, 0), p[:90]+way[:90]*.03, .003, OAK*.8, 'bark', 5, rng=rng)
+    # Cut a week ago: the leaves hang, and some have begun to turn.
+    tone = kit.paint([.052, .080, .028], rng, k, .28, .10)
+    dry = rng.random(k) < .16
+    tone[dry] = kit.paint([.115, .092, .034], rng, int(dry.sum()), .25, .06)
+    along = kit.unit(way+.55*rng.normal(0., 1., (k, 3))-.45*UP)
+    weeds.leaf(mesh, p, along, rng.uniform(.045, .082, k), rng.uniform(.030, .054, k), tone, rng.uniform(.25, .8, k), fold=.14, wave=.10, rows=4, rng=rng)
 
 
 def bush(rng, k):

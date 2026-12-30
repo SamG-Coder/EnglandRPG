@@ -90,9 +90,9 @@ fn he_is_whipped_stands_until_noon_and_goes_home() {
         assert!(it.living.systems.doom.open > 0.99);
         let lines: Vec<_> = said.iter().map(|(_, line)| *line).collect();
         let all = [
-            "He took what was not his, and he was let off once. Eight strokes.",
-            "He stands here until noon.",
-            "Go home. Next time it costs you your head.",
+            "He took what was not his, and he had been let off once before. He is to have eight strokes.",
+            "He is to stand here until noon.",
+            "Go home. Next time it'll cost you your head.",
         ];
         let all = all.map(|line| format!("Alan, for the constable: {line}"));
         assert_eq!(lines, all, "{hz} Hz");
@@ -188,7 +188,7 @@ fn who_shuts_his_eyes_gets_all_of_it_the_same() {
     let said = course(&mut it, 60., |it| part_of(it) == Some(Part::Whipped));
     assert_eq!(
         said[0].1,
-        "Alan, for the constable: He has shed a neighbour's blood. Eight strokes."
+        "Alan, for the constable: He has shed a neighbour's blood, and he is to have eight strokes for it."
     );
     it.run(60., 3.);
     assert!(it.press(K::KeyX));
@@ -214,7 +214,7 @@ fn he_lays_his_head_down_or_is_pushed_and_it_is_over() {
         for willing in [true, false] {
             let mut it = stage(Sentence::Beheaded, What::Took);
             let said = course(&mut it, hz, |it| part_of(it) == Some(Part::Kneels));
-            let line = "He was whipped, and he has not changed. It costs him his head.";
+            let line = "He was whipped once, and he has not changed, so he is to lose his head.";
             assert_eq!(said[0].1, format!("Alan, for the constable: {line}"));
             assert_eq!(
                 wears(&it),

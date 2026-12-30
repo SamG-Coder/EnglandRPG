@@ -107,7 +107,15 @@ impl Road {
 }
 
 impl Place {
-    pub const ALL: [Self; 3] = [Self::Wharram, Self::York, Self::Way];
+    pub const ALL: [Self; 7] = [
+        Self::Wharram,
+        Self::York,
+        Self::Way,
+        Self::Urquhart,
+        Self::Galtres,
+        Self::Border,
+        Self::Drumochter,
+    ];
 
     pub fn of(name: &str) -> Option<Self> {
         let is = |it: &Self| it.name().eq_ignore_ascii_case(name);
@@ -119,6 +127,10 @@ impl Place {
             Self::Wharram => "Wharram",
             Self::York => "York",
             Self::Way => "Way",
+            Self::Urquhart => "Urquhart",
+            Self::Galtres => "Galtres",
+            Self::Border => "Border",
+            Self::Drumochter => "Drumochter",
         }
     }
 }

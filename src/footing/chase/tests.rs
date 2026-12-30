@@ -16,6 +16,8 @@ fn flat() -> Footing {
         blocks: vec![],
         added: 0,
         later: vec![],
+        doors: vec![],
+        aloft: None,
         moving: vec![],
         leaves: vec![],
         home: Vec2::splat(2.),

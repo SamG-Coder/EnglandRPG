@@ -1,0 +1,40 @@
+{
+ "id": "hired",
+ "arc": "shut",
+ "basis": "C",
+ "by": "martin",
+ "with": "peter",
+ "days": ["1368-09-02", "1368-09-04"],
+ "comes": 8,
+ "parts": {
+  "start": [
+   {"who": "peter", "say": "Is this the place where they write letters?", "shot": "wide"},
+   {"who": "martin", "say": "It was until yesterday. We buried Master Bernard at noon."},
+   {"who": "peter", "say": "I'm sorry for that. They tell me that you've been doing the writing this year, and he only put his seal to it."},
+   {"wait": 1.0, "who": "martin", "shot": "close"},
+   {"who": "martin", "say": "Who told you that?"},
+   {"who": "peter", "say": "All three of those over there, and I hadn't even asked them."},
+   {"who": "peter", "say": "I count the corn for the king's officer. I need somebody to write for me at a barn on the wolds, from Michaelmas on."},
+   {"who": "peter", "say": "It's twopence a day, and nobody up there will ask you whose hand it is.", "hand": "open"},
+   {"ask": [{"say": "What is there to write in a barn?", "then": "barn"}, {"say": "I'd want threepence for that.", "then": "three"}, {"say": "I've got to clear the shelf first.", "then": "shelf"}]}
+  ],
+  "barn": [
+   {"who": "peter", "say": "How many sheaves have come in, mostly. It all gets written out twice, and it's got to be the same both times."},
+   {"go": "shelf"}
+  ],
+  "three": [
+   {"who": "peter", "say": "I've only got twopence to give. But you'd eat with the priest, so you could keep nearly all of it."},
+   {"go": "shelf"}
+  ],
+  "shelf": [
+   {"who": "peter", "say": "Is that his book of forms? I should think those three would give a good deal to have it."},
+   {"ask": [{"say": "(Put the book into your bag.)", "then": "end", "sets": {"book": "taken"}}, {"say": "(Cut out the last leaf.)", "then": "end", "sets": {"book": "leaf"}}, {"say": "It doesn't belong to me.", "then": "left", "sets": {"book": "left"}}]}
+  ],
+  "left": [
+   {"who": "peter", "say": "That's honest of you. Then leave it where it is, and let them sort it out between them."}
+  ],
+  "end": [
+   {"who": "peter", "say": "I was looking down the street just now, so I haven't seen anything. Be ready for me at Michaelmas.", "shot": "close"}
+  ]
+ }
+}

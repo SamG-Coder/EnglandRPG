@@ -359,9 +359,9 @@ pub(super) struct Wood {
 }
 
 impl Wood {
-    pub fn settle(&mut self, walk: Option<Arc<Walk>>, floor: &mut Footing) {
+    pub fn settle(&mut self, walk: Option<Arc<Walk>>, place: Place, floor: &mut Footing) {
         self.walk = walk;
-        self.spots = (wood::stools().iter())
+        self.spots = (wood::stools(place).iter())
             .map(|it| Spot::new(it, floor))
             .collect();
         for it in &self.spots {
@@ -802,7 +802,10 @@ impl System for Wood {
                 return Ok(());
             }
             if (CUT..BIND).contains(&id) && man.hatchet().is_none() {
-                now.say("You need a hatchet. Your mother has one at the chopping block.");
+                now.say(match now.parish.place {
+                    Place::Urquhart => "You need a hatchet. The smith in the castle sells one.",
+                    _ => "You need a hatchet. Your mother has one at the chopping block.",
+                });
                 return Ok(());
             }
             man.put_away();

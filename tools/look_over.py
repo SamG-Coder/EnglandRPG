@@ -1,6 +1,6 @@
 """Every search over a finished scene in one go, and one page of what it found.
 
-    python tools/look_over.py SCENE.json FOLDER
+    python tools/look_over.py SCENE.json FOLDER [--with ADDITION.json ...]
 
 check_scene.py counts it against the limits of the program. bare.py looks for
 ground with nothing on it, repeats.py for maps that come again and again, and
@@ -9,6 +9,9 @@ their like and maps that are pulled. FOLDER gets what each of them wrote, the
 pictures and FOUND.md. The last line says how many of the measures below are
 missed, and so does the exit code. What may stay as it is, for a ploughed field
 is bare, stands with its reason in FOLDER/kept.json: {"bare": "...", ...}.
+
+--with lays additions over a prepared village first, as the game does, and searches what
+comes of it (together.py).
 """
 import json
 import os
@@ -17,6 +20,8 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import together
 
 HERE = Path(__file__).resolve().parent
 # Of all land so much may lie farther than two metres from the next thing, in
@@ -59,6 +64,8 @@ def again(text):
 def main():
     scene, folder = Path(sys.argv[1]), Path(sys.argv[2])
     folder.mkdir(parents=True, exist_ok=True)
+    if sys.argv[3:4] == ['--with']:
+        scene = together.joined(scene, folder/f'{scene.stem}.json', sys.argv[4:])
     kept = json.loads((folder/'kept.json').read_text(encoding='utf8')) if (folder/'kept.json').exists() else {}
     jobs = {'limits': (HERE/'check_scene.py', scene), 'bare': (HERE/'city/bare.py', scene, folder/'bare.png'),
             'again': (HERE/'way/repeats.py', scene), 'scan': (HERE/'scan.py', scene, '--out', folder/'scan')}

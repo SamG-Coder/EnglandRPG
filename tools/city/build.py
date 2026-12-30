@@ -13,9 +13,11 @@ from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
+from scipy.spatial import cKDTree
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'way')]
 import church  # noqa: E402
+import doors  # noqa: E402
 import fabric  # noqa: E402
 import floor  # noqa: E402
 import front  # noqa: E402
@@ -24,6 +26,7 @@ import gate  # noqa: E402
 import grain  # noqa: E402
 import ground as land  # noqa: E402
 import house  # noqa: E402
+import household  # noqa: E402
 import inn  # noqa: E402
 import kit  # noqa: E402
 import land as way_land  # noqa: E402
@@ -36,6 +39,7 @@ import mire  # noqa: E402
 import people  # noqa: E402
 import plan  # noqa: E402
 import roof  # noqa: E402
+import solids  # noqa: E402
 import shops  # noqa: E402
 import signs  # noqa: E402
 import stone  # noqa: E402
@@ -43,6 +47,7 @@ import setts  # noqa: E402
 import street  # noqa: E402
 import way  # noqa: E402
 import weather  # noqa: E402
+import within  # noqa: E402
 import wood  # noqa: E402
 from kit import UP  # noqa: E402
 
@@ -77,6 +82,7 @@ class Village:
 
 
 SIGHT = 95.                      # how far one compares two fronts
+MOUTH = 'mouth'                  # why a house is gone
 
 
 class City:
@@ -92,12 +98,18 @@ class City:
         kit.METRES.update({name: row['metres'] for name, row in table.items()})
         # how the copies look, and the roofs and fronts that stand already
         self.looks, self.tops, self.faces, self.gaps = {}, [], [], []
+        # where the walls of those pieces are that have copies
+        self.solids = {}
         self.ends_book = house.Ends()
         # where each open shop is and what is made there
         self.trades = []
         self.signs, self.ales = [], []
         self.village = Village()
         self.taken, self.footprints, self.gates = [], [], {}
+        # the ground of houses that nobody can enter, where a street runs under one
+        self.closed = []
+        # the leaves of the doors that one can go through, and who lives behind them
+        self.hung, self.homes, self.lofts, self.entered = [], [], [], []
         # what people come for: doors, shop boards, stalls and carts
         self.doors, self.counters, self.sellers, self.stalls, self.carts = [], [], [], [], []
         # what shines and smokes, and the parts that shine
@@ -108,6 +120,7 @@ class City:
         # and parts that turn, see src/motion.rs
         self.roles, self.motions = {}, {}
         self.ground = self.lie()
+        self.ground.hung, self.ground.homes = self.hung, self.homes
         # the strip of land with the sunk lane, which the way to the village has too
         self.lane = None
 
@@ -204,10 +217,96 @@ class City:
 
     def stand(self, h, origin, along, mesh, row=''):
         mesh.join(h.mesh.placed(origin, along))
-        for p in h.shops:
-            shops.fit(self, h, p, origin, along, mesh, row)
+        trades = [shops.fit(self, h, p, origin, along, mesh, row) for p in h.shops]
+        self.enter(h, origin, along, row, trades)
         self.roofed(h.tiles, origin, along, h.look, h.fine)
         self.lived_in(h, origin, along)
+
+    def opens(self, row, at):
+        """Whether the doors of the houses there open."""
+        return True
+
+    def enter(self, h, origin, along, row, trades=(), size=1.):
+        """Note a house with rooms. It is furnished when all houses stand, for some of
+        them reach into each other where a row bends."""
+        d = kit.unit(np.asarray(along, float)[:2])
+        back = np.array([-d[1], d[0]])
+        o = np.asarray(origin, float)
+        mid = o[:2]+d*.5*h.wide*size+back*.5*h.deep*size
+        ground = land.rectangle(mid, d, (.5*h.wide*size, .5*h.deep*size))
+        ale = not h.shops and any(np.hypot(*(q-o[:2]-d*.5*h.wide*size)) < .5*h.wide*size+.4 for q in self.ales)
+        goes = h.plan is not None and self.opens(row, mid)
+        self.entered.append((h, o, d, trades[0] if trades else None, size, ground, ale, goes))
+
+    def rooms(self):
+        """Furnish every house that one can go into: its doors, its floors, what stands
+        there and how its light falls."""
+        box = [np.array(land.rectangle(f[:2], f[2:4], f[4:6])) for f in self.footprints]
+        tree = cKDTree(np.array([q.mean(0) for q in box]))
+        walls, why = kit.Mesh(), {}
+        for h, o, d, trade, size, ground, ale, goes in self.entered:
+            it = None
+            if goes:
+                ground_ = np.array(ground)
+                mid = ground_.mean(0)
+                turn = np.stack([d, [-d[1], d[0]]])
+                lost = []
+                for k in tree.query_ball_point(mid, 11.):
+                    both = household.common(ground_, box[k])
+                    if both is None or np.abs(box[k].mean(0)-mid).max() < .02:
+                        continue
+                    q = (both-o[:2])@turn.T/size
+                    # They all lean on each other by the width of a hand.
+                    if np.ptp(q, 0).min() > .16:
+                        lost.append(q)
+                it = household.Home(self, h, o, d, size, lost)
+                if not it.whole() and it.why != 'stairs' and it.plan.fire:
+                    it.cold()
+                if not it.whole() and it.plan.stairs:
+                    it.box()
+                if not it.whole() and it.plan.fire:
+                    it.cold()
+                    it.box()
+                if not it.whole():
+                    why[it.why] = why.get(it.why, 0)+1
+                    it = None
+            tended = ale or bool(h.shops)
+            if h.plan:
+                doors.hang(self, h, o, d, size, len(self.homes)+1 if it else 0, it is None, tended)
+            if it is None:
+                self.closed.append(ground)
+                continue
+            for q in it.lost:
+                within.party(walls, h, h.plan, q, it.rng, it.there)
+            if it.nook is not None:
+                within.party(walls, h, h.plan, it.nook, it.rng, it.there, above=False)
+            if it.boxed:
+                within.boarded(walls, h, h.plan, it.rng, it.there)
+            self.furnish(it, trade, ale)
+        self.part('Party walls', walls)
+        print('houses with rooms', len(self.homes), 'cut off by a neighbour', why, 'shut in all', len(self.closed))
+
+    def furnish(self, it, trade, ale):
+        p, h, high = it.plan, it.h, float(it.origin[2])+within.FLOOR*it.size
+        level = self.ground.height
+        self.floors += [(q, level) for q in it.shapes((q['a']+.025, -.70, q['b']-.025, 0.) for q in p.doors)]
+        self.floors += [(q, high) for q in it.shapes(p.free())]
+        w, e = h.wide, h.deep
+        walls = [(-.05, 0., within.INNER, e), (p.x1, 0., w+.05, e), (0., p.y1, w, e+.05)]
+        edge = [0., *(x for q in p.doors for x in (q['a']+.025, q['b']-.025)), w]
+        walls += [(a, -.03, b, within.INNER) for a, b in zip(edge[::2], edge[1::2])]
+        self.taken += it.shapes(walls+p.shut())
+        for q in it.lost:
+            self.taken += it.shapes(household.steps(q, (0., 0., w, e)))
+        it.furnish(trade, ale)
+        self.taken += it.shapes(it.shut)
+        self.interiors.append(it.interior())
+        self.homes.append(it)
+        if p.stairs and not it.boxed:
+            up = household.Chamber(it)
+            up.furnish(it.kind)
+            self.interiors.append(up.interior())
+            self.lofts.append(up.loft())
 
     def lived_in(self, h, origin, along, size=1.):
         """The rooms behind its windows, and the smoke of its hearth."""
@@ -220,9 +319,25 @@ class City:
             n = turn@n
             self.prototype(name, lambda: house.wall_of_a_room(tall_)).append(
                 [*(turn@at*size+origin), float(np.arctan2(n[0], -n[1])), size*max(half, tall/tall_), 0., 0.])
+        if h.shines:
+            # The wall of a chamber is limed, and like the cards it shines in some
+            # houses after dark.
+            at, half, tall = h.shines
+            k = int(self.lone('chamber', *np.round(origin, 1)).integers(2))
+            # A copy is drawn at most four times as large, so a wide wall takes several.
+            many = int(np.ceil(size*max(half, tall)/4.))
+            for i in range(many):
+                self.shining(turn@(at+np.array([(2*i+1-many)*half/many, 0., 0.]))*size+origin, a, half/many, tall, k, size)
         rng = self.own('smoke', *np.round(origin, 1))
         if h.smoke and rng.random() < .6:
             self.smokes.append([*(turn@np.array(h.smoke)*size+origin), rng.uniform(.45, 1.)])
+
+    def shining(self, at, along, half, tall, k, size):
+        share = float(np.ceil(tall/half*10.)/10.)
+        name = f'Chamber wall {share:.1f} {k+1}'
+        self.roles[name] = 'lit_room'
+        self.prototype(name, lambda: shops.back_wall(share, self.lone(name), .74)).append(
+            [*at, float(np.arctan2(along[1], along[0])), size*max(half, tall/share), 0., 0.])
 
     def hang(self, at, along=(1., 0.)):
         """A lantern whose grip is there. It burns from dusk to dawn."""
@@ -257,21 +372,42 @@ class City:
                     wide *= room/wide.sum()
                 s = start
                 first, last = plan.INNS.get((name, i), (0, 0))
+                stands = start+np.append(0., np.cumsum(wide))
+                gone = [False, *(self.yields(a+d*q, d, w) for q, w in zip(stands, wide)), False]
                 for k, w in enumerate(wide):
                     ends = (i == 0 and k == 0, i == len(legs)-1 and k == n-1)
+                    # beside the mouth of a street one sees their end walls
+                    self.bare = gone[k], gone[k+2]
                     if k == first < last:
                         self.inn(a+d*s, d, wide[first:last].sum())
                     # The houses after it stay as they are.
-                    self.house(mesh, a+d*s, d, w, rng, ends, how, name, first <= k < last)
+                    self.house(mesh, a+d*s, d, w, rng, ends, how, name, first <= k < last or MOUTH if gone[k+1] else first <= k < last)
                     s += w
+                self.bare = False, False
             self.part(name, mesh)
+
+    # so much of the ground of a house may lie in a street
+    MOUTH = .2
+    # whether another street begins to the left or to the right of the house
+    bare = False, False
+
+    def yields(self, at, d, wide, deep=5.):
+        """Whether a house would close the mouth of another street. The rows of the
+        first quarter are older than some of the streets behind them."""
+        back = np.array([-d[1], d[0]])
+        x, y = np.meshgrid(np.linspace(.3, wide-.3, 20), np.linspace(.4, deep-.4, 16))
+        p = at+x.reshape(-1, 1)*d+y.reshape(-1, 1)*back
+        shut = float(np.mean(self.ground.at('open', *p.T))) > self.MOUTH
+        if shut:
+            print('gives way to a street:', np.round(at, 1))
+        return shut
 
     def house(self, mesh, at, d, wide, rng, sides, how, row, gone=False):
         back = np.array([-d[1], d[0]])
         mid = at+d*.5*wide-back*.4
         z = float(self.ground.height(*mid))-.16
         storeys = 3 if rng.random() < how.get('three', .12) and wide > 4.2 else 2
-        if gone:
+        if gone and gone != MOUTH:
             return
         near = float(self.ground.away(*(mid+back*.4))) < 1.5
         here = at+d*.5*wide
@@ -284,13 +420,23 @@ class City:
         h = house.House(wide, rng, storeys, int(own.choice(roof.COURSES)), f.coat,
                         jetty=how.get('jetty', own.uniform(.36, .58)), ground=f.heights[0], upper=f.heights[1:],
                         brace=f.brace, every=f.every, fine=near, stone_foot=storeys == 2 and own.random() < .07,
-                        louvre=own.random() < .3, sides=sides, parts=f.rows, posts=f.posts, look=self.look(here),
-                        ends_book=self.ends_book, here=here)
-        self.stand(h, (*at, z), d, mesh, row)
+                        louvre=own.random() < .3, sides=tuple(np.logical_or(sides, self.bare).tolist()), parts=f.rows, posts=f.posts, look=self.look(here),
+                        ends_book=self.ends_book, here=here, enter=True)
+        if gone:
+            self.forgone(h, (*at, z), d, row)
+            return
         signs.ale(self, h, (*at, z), d)
+        self.stand(h, (*at, z), d, mesh, row)
         c = at+d*.5*wide+back*.5*h.deep
         self.footprints.append((*c, d[0], d[1], .5*wide, .5*h.deep))
         self.fronts(h, at, d)
+
+    def forgone(self, h, origin, along, row, size=1.):
+        """A house that gives way to a street. All others choose their fronts and
+        their trades as if it stood there. Else one street would change shops and
+        homes at the other end of the city."""
+        for p in h.shops:
+            shops.settle(self, p, origin, along, row, size)
 
     def inn(self, at, d, wide):
         """A house that one can go into."""
@@ -409,7 +555,7 @@ class City:
                                  shut=rng.choice(['closed', 'inside', 'open'])))
             h = house.House(w, rng, 2, 57, 'white', .48, 2.35, 2.25, n, 'both', .66,
                             sides=(i == 0, i == len(legs)-1), parts=[low, high], look=look,
-                            ends_book=self.ends_book, here=.5*(a+b))
+                            ends_book=self.ends_book, here=.5*(a+b), enter=True)
             z = float(self.ground.height(*(a+d*.5*w-back*.4)))-.12
             self.stand(h, (*a, z), d, mesh, 'Lady Row')
             self.footprints.append((*(a+d*.5*w+back*.5*h.deep), d[0], d[1], .5*w, .5*h.deep))
@@ -646,6 +792,8 @@ class City:
         rng = self.own('furniture')
         things = [('Cask', street.cask, (.33, .33), .5), ('Basket', street.basket, (.25, .25), .8),
                   ('Logs', street.logs, (.47, .5), .6), ('Trough', street.trough, (.95, .34), .5)]
+        # nothing stands before a door that somebody uses
+        doors = np.array([np.array(q['at'][:2])+.5*q['wide']*np.array([np.cos(q['yaw']), np.sin(q['yaw'])]) for q in self.hung if not q['barred']]).reshape(-1, 2)
         for name, line, side in self.furnished():
             line = np.array(line, float)
             for a, b in zip(line[:-1], line[1:]):
@@ -659,6 +807,7 @@ class City:
                     p = a+d*s+out*(half[1]+.14)
                     shut = any(_inside(p, q, .45) for q in self.taken)
                     shut |= any(np.hypot(*(p-q)) < 1.7 for q in self.entries)
+                    shut |= bool((np.hypot(*(doors-p).T) < .75+max(half)).any())
                     if self.ground.at('open', *p) and not shut:
                         kind = f'{what} {int(rng.integers(2))}'
                         yaw = rng.uniform(-.08, .08) if k > 1 else rng.uniform(0., 6.)
@@ -865,6 +1014,7 @@ class City:
             it.joined(h.mesh, look, rng, right if it.turned else left)
             left += it.count*(not it.turned)
         self.prototype(f'House {k:02}', lambda: h.mesh)
+        self.solids[f'House {k:02}'] = h.solid()
         return wide, h.deep, h
 
     def beyond(self):
@@ -994,17 +1144,36 @@ class City:
         mesh = it.mesh()
         for v in mesh.parts:
             v[:, :3] -= it.shift.astype('f4')
+            v[:, 2] += self.eased(v[:, 0], v[:, 1], under=.05)
         self.part('Ground | lane B', mesh)
+
+        def here(rows):
+            rows = rows-np.array([*it.shift, 0., 0., 0., 0.])
+            rows[:, 2] += self.eased(rows[:, 0], rows[:, 1])
+            return rows.tolist()
         for name, rows in it.sward().items():
-            self.borrow(name).extend((rows-np.array([*it.shift, 0., 0., 0., 0.])).tolist())
+            self.borrow(name).extend(here(rows))
         self.leaves(it.fallen(), it.shift)
         lane_water.lend(self, it.land, 'Ditch', it.ditch(), it.shift)
         # Those of the old causeway keep the colours that they have in the way.
         for name in lane.pave(self, it.land, it.shift):
             self.looks.setdefault(name, []).append(0)
         for name, rows in it.loose().items():
-            self.prototype(name, lambda: lane.piece(name)).extend((rows-np.array([*it.shift, 0., 0., 0., 0.])).tolist())
+            self.prototype(name, lambda: lane.piece(name)).extend(here(rows))
         self.beside('Wolds', it.hills(toe=self.toe, foot=self.lowland))
+
+    def eased(self, x, y, under=0., reach=7.):
+        """By how much the strip rises or falls over its last metres before the city, whose
+        ground lies up to a hand higher or lower there. Its edge goes so far under that."""
+        it, x, y = self.lane, np.asarray(x, float), np.asarray(y, float)
+        s = way.ROAD.near(x+it.shift[0], y+it.shift[1])[1]
+        left = it.stretch[1]-s
+        out, on = np.zeros(len(x)), np.flatnonzero(left < reach)
+        if len(on):
+            x, y, left = x[on], y[on], left[on]
+            own = it.land.height(x+it.shift[0], y+it.shift[1])-it.shift[2]
+            out[on] = (self.ground.height(x, y)+.012-own)*weather.smooth((reach-left)/(reach-1.6))-under*weather.smooth((1.1-left)/.9)
+        return out
 
     # how high the hills beyond the lane are at the most, from where, and the land
     # at their feet
@@ -1036,9 +1205,18 @@ class City:
         if self.lane is not None:
             on = self.covered(x, y, 0.)
             z[on] = self.lane.land.height(x[on]+self.lane.shift[0], y[on]+self.lane.shift[1])-self.lane.shift[2]
+            z[on] += self.eased(x[on], y[on])
         return z
 
+    def dressed(self, v, *maps):
+        """Its corners as the game reads them."""
+        return dressed(v, *maps, self.clayed)
+
     def write(self):
+        # what was made for a house that gave way
+        for name in [k for k, v in self.patches.items() if not v]:
+            for of in (self.patches, self.stock, self.solids, self.looks):
+                of.pop(name, None)
         folder = self.folder
         folder.mkdir(parents=True, exist_ok=True)
         table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text())['maps']
@@ -1079,6 +1257,7 @@ class City:
                 cursor += len(record)
         assert registry['ground']['address'] == 0 and registry['sward']['address'] == 2+3*2048**2
         (folder/f'{self.name}.surfaces.json').write_text(json.dumps(dict(maps=registry, parts={}), indent=1))
+        doors.moving(self)
         light, emitter = self.village.light, self.village.part(None, 2)
         jobs = self.parts+[(name, mesh.arrays()) for name, mesh in sorted(self.stock.items())]+sorted(self.lent.items())
         before = sum(len(v) for _, (v, _) in jobs)
@@ -1097,7 +1276,7 @@ class City:
                     vertices += len(v)
                     triangles += len(f)
                     continue
-                full = dressed(v, address, mean, dull, metres, self.clayed)
+                full = self.dressed(v, address, mean, dull, metres)
                 out.write(full.tobytes())
                 turns = {'motion': self.motions[name]} if name in self.motions else {}
                 parts.append(dict(name=name, triangles=len(f), role=self.roles.get(name, 'surface'), **turns))
@@ -1128,11 +1307,30 @@ class City:
               sum(m[1][1].shape[0] for m in self.parts)+sum((self.stock[k].triangles() if k in self.stock else len(self.lent[k][1]))*n
                                                               for k, n in placed.items()))
 
+    def leave_out(self, name, which):
+        """Take some of the copies of a piece away again."""
+        for all_ in (self.patches, self.looks):
+            if name in all_:
+                all_[name][:] = [r for r, q in zip(all_[name], which) if not q]
+
     def level(self):
-        """No thing lies on so steep a place that it would be drawn apart."""
-        steep = [k for k, v in self.patches.items() if np.abs(np.array(v, float)[:, 5:]).max(initial=0.) > 1.4]
-        if steep:
-            raise ValueError(f'too steep a place for {steep}')
+        """No thing lies on so steep a place that it would be drawn apart. A basket or
+        two that has come to stand on a bank is taken away. The program takes no copy
+        that is ten times smaller or more than four times larger than its piece."""
+        gone = []
+        for name, rows in self.patches.items():
+            size = np.array(rows, float).reshape(-1, 7)[:, 4]
+            if len(size) and not (size.min() >= .1 and size.max() <= 4.):
+                raise ValueError(f'{name} is drawn {size.min():.2f} to {size.max():.2f} times as large')
+            leans = np.abs(np.array(rows, float).reshape(-1, 7)[:, 5:]).max(1) > 1.4
+            if not leans.any():
+                continue
+            if name in self.solids or leans.sum() > 6 or leans.all() or any(q['leaf'] == name for q in self.hung):
+                raise ValueError(f'too steep a place for {name} at {[r[:2] for r, q in zip(rows, leans) if q][:4]}')
+            gone += [(name, np.round(r[:2], 1).tolist()) for r, q in zip(rows, leans) if q]
+            self.leave_out(name, leans)
+        if gone:
+            print('taken away from a steep place', gone)
 
     def planted(self, trees):
         """Bring the files of what grows here."""
@@ -1154,12 +1352,42 @@ class City:
         """Where he can swim: the shores, and the boxes that keep the others out."""
         return [], np.empty((0, 4))
 
+    def passable(self, boxes):
+        """What is solid, after something has been carried out of each house where it
+        stood in the way on the finished map."""
+        for _ in range(5):
+            it = boxes()
+            bad = household.out_of_reach(self.homes, it)
+            print('houses that one can enter', len(self.homes), 'with something out of reach', bad)
+            if not any([self.homes[n].clears(miss[0]) for n, miss in bad]):
+                break
+        # Where something stands before the street door itself nobody goes in.
+        blocked = {n+1 for n, miss in bad if 0 in miss}
+        for q in self.hung:
+            q['barred'] |= q['house'] in blocked
+        return it
+
+    def stamp(self, high, xs, ys):
+        """The floors of rooms in the map of heights, a hand wider than they are."""
+        for corners, level in self.floors+self.decks:
+            c = np.mean(corners, 0)
+            p = np.array(corners, float)
+            if np.sum(p[:, 0]*np.roll(p[:, 1], -1)-np.roll(p[:, 0], -1)*p[:, 1]) < 0.:
+                corners = corners[::-1]
+            wide = np.array([c+(np.array(q)-c)*(1.+.2/np.linalg.norm(np.array(q)-c)) for q in corners])
+            i, j = (slice(*np.searchsorted(v, [wide[:, k].min()-1., wide[:, k].max()+1.])) for k, v in enumerate((xs, ys)))
+            y, x = np.meshgrid(ys[j], xs[i], indexing='ij')
+            on = np.ones(x.shape, bool)
+            for p, q in zip(wide, np.roll(wide, -1, 0)):
+                on &= (q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(x-p[0]) >= 0.
+            high[j, i][on] = np.rint(1000.*(level(x[on], y[on]) if callable(level) else level))
+
     def site(self):
         """Where one walks and what stands there, and the first view."""
         g = self.ground
         strip = self.lane.outline(9., 0.)-self.lane.shift[:2]
         waters, deep = self.waters()
-        boxes = g.barriers(self.taken, [q for q, _ in self.floors]+[list(map(tuple, strip))])
+        boxes = self.passable(lambda: g.barriers(self.closed+self.taken, [q for q, _ in self.floors]+[list(map(tuple, strip))]))
         self.boxes = np.concatenate([boxes, deep])
         boxes = land.opened(boxes, self.places())
         far = wood.stops(self.lane.land, self.lane.plants(), self.lane.stretch, [self.lane.stretch[0]+2.])
@@ -1174,18 +1402,7 @@ class City:
             y, x = np.meshgrid(ys[j:j+200], xs, indexing='ij')
             crown = np.where((x < g.upper[0]) & (y < g.upper[1]), np.clip(g.look('crown', x, y)+.004, 0., .018), 0.)
             high[j:j+200] = np.rint(1000.*(self.land_height(x, y)+crown))
-        for corners, level in self.floors+self.decks:
-            c = np.mean(corners, 0)
-            p = np.array(corners, float)
-            if np.sum(p[:, 0]*np.roll(p[:, 1], -1)-np.roll(p[:, 0], -1)*p[:, 1]) < 0.:
-                corners = corners[::-1]
-            wide = np.array([c+(np.array(q)-c)*(1.+.2/np.linalg.norm(np.array(q)-c)) for q in corners])
-            i, j = (slice(*np.searchsorted(v, [wide[:, k].min()-1., wide[:, k].max()+1.])) for k, v in enumerate((xs, ys)))
-            y, x = np.meshgrid(ys[j], xs[i], indexing='ij')
-            on = np.ones(x.shape, bool)
-            for p, q in zip(wide, np.roll(wide, -1, 0)):
-                on &= (q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(x-p[0]) >= 0.
-            high[j, i][on] = np.rint(1000.*(level(x[on], y[on]) if callable(level) else level))
+        self.stamp(high, xs, ys)
         sx, sy = plan.START
         assert g.at('clear', sx, sy)
         eye = [sx, sy, float(g.height(sx, sy))+1.6]
@@ -1199,7 +1416,7 @@ class City:
                     height_mm=high.ravel() if high.size > 8_000_000 else high.ravel().tolist(), barriers=np.round(boxes, 3).tolist(), plants=trees,
                     patches={k: np.round(np.array(v, float), 4).tolist()
                              for k, v in sorted(self.patches.items())},
-                    looks=dict(sorted(self.looks.items())))
+                    looks=dict(sorted(self.looks.items())), solids=solids.of(self), doors=self.hung, lofts=self.lofts)
         if waters:
             site.update(waters=waters, deep=np.round(deep, 3).tolist())
         return site, dict(eye=eye, aim=[0., 0., 6.])
@@ -1283,7 +1500,7 @@ def _face(mesh, rng, origin, u, n, length):
 def main():
     clock = time.time()
     city = City(sys.argv[1] if len(sys.argv) > 1 else 'out/york')
-    for step in ('rows', 'lady_row', 'churches', 'walls', 'precincts', 'market', 'well', 'kidcote', 'closings', 'furniture',
+    for step in ('rows', 'lady_row', 'churches', 'rooms', 'walls', 'precincts', 'market', 'well', 'kidcote', 'closings', 'furniture',
                  'paving', 'sward', 'beyond', 'country'):
         getattr(city, step)()
         print(f'{step:10} {time.time()-clock:6.1f} s', sum(len(p[1][1]) for p in city.parts), flush=True)

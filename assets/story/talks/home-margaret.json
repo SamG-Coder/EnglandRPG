@@ -1,0 +1,31 @@
+{
+ "id": "home-margaret",
+ "arc": "home",
+ "basis": "C",
+ "with": "margaret",
+ "after": "home-richard",
+ "days": ["1368-09-04", "1368-09-09"],
+ "comes": 10,
+ "stands": {"margaret": [[-4.6, 9.4], [2.4, 4]]},
+ "parts": {
+  "start": [
+   {"who": "margaret", "say": "Is Adam seeing to the horse?", "shot": "over"},
+   {"ask": [{"say": "There is no horse, Mother.", "then": "road"}, {"say": "He isn't with me.", "then": "road"}, {"say": "(Take one of the pails.)", "then": "pail"}]}
+  ],
+  "road": [
+   {"wait": 2.4, "who": "margaret", "shot": "close", "looks": "away"},
+   {"who": "margaret", "say": "I saw two of you come over the hill, but it must have been your shadow, with the sun so low."},
+   {"who": "margaret", "say": "Take this pail, then, and mind your feet. It leaks, and I've had nobody to mend it.", "hand": "open"},
+   {"go": "in"}
+  ],
+  "pail": [
+   {"who": "margaret", "say": "Mind your feet with that one. It leaks, and I've had nobody to mend it."},
+   {"wait": 2.0, "who": "margaret", "shot": "close", "looks": "away"},
+   {"who": "margaret", "say": "I saw two of you come over the hill, but it must have been your shadow, with the sun so low."},
+   {"go": "in"}
+  ],
+  "in": [
+   {"who": "margaret", "say": "You've got thin. Come in before the dew is on everything, and we'll talk when you've eaten something."}
+  ]
+ }
+}

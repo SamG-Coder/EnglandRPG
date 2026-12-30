@@ -497,8 +497,9 @@ def turned(mesh, base, profile, rgb, kind='limestone', around=24, rough=.85, sta
                  colour, kind, quad, rough)
 
 
-def rods(mesh, a, b, radius, rgb, kind='plain', around=6, rough=.8, tip=1., rng=None):
-    """Thin round pieces: withies, pegs, bars and cords."""
+def rods(mesh, a, b, radius, rgb, kind='plain', around=6, rough=.8, tip=1., rng=None, blind=False):
+    """Thin round pieces: withies, pegs, bars and cords. The first end of a blind
+    one is in the wood and has no face."""
     a = np.atleast_2d(np.asarray(a, float))
     k = len(a)
     if not k:
@@ -528,7 +529,7 @@ def rods(mesh, a, b, radius, rgb, kind='plain', around=6, rough=.8, tip=1., rng=
              np.broadcast_to(rows(rgb, k)[:, None], p.shape), kind,
              quad[None]+np.arange(k)[:, None, None]*2*m, rough)
     fan = np.stack([np.zeros(around-2, int), np.arange(1, around-1), np.arange(2, around)], 1)
-    for q, sign, order in ((hi, 1., fan), (lo, -1., fan[:, ::-1])):
+    for q, sign, order in ((hi, 1., fan), (lo, -1., fan[:, ::-1]))[:2-blind]:
         q = q[:, :around]
         mesh.add(q, np.broadcast_to(sign*along[:, None], q.shape), q[..., :2],
                  np.broadcast_to(rows(rgb, k)[:, None], q.shape), kind,

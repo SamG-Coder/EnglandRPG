@@ -29,6 +29,22 @@ That is the **C** sight-line brief. The landform is testable. Whether the church
 
 **Hold** untidy historical shortcuts. Around 30 occupied houses in the dated interpretation (W3) cannot be read straight off about 40 earthwork traces. Twelve cottagers are recorded in 1368, apparently dispersed by then (W1 p. 324). Assign no neighbourhood wholesale to a class. Carry a per-plot occupation interval and confidence, including merged, vacant, repaired and repurposed. An empty yard can store a neighbour’s straw if an agreement permits it.
 
+### The rows as they are built
+
+- **E** About thirty houses were lived in (W3), a developed toft is some 40 × 20 m, frontages in the north of West Row measure about 18.5 m, and those of the East Row 16 to 22 m (W1 pp. 33–38, 314–316).
+- **C** The [list of residents](../../assets/story/residents.json) has thirty-four houses in West, North and East Row, at the south end and by the church. It says who lives in each, how much land and which beasts go with it, and which of them stand empty.
+- **R** All but one of them stand now, each in its row and on its lane. The tofts keep to the banks of the old crofts that the survey still shows. In West Row the houses stand with an end to the lane, in North and East Row with a long side. **C** which way each of them looks, its size, and its barn or byre. The sizes go by the land: three oxgangs have a barn, two a byre, a cottage has neither.
+- **C** Not built is the half-width plot at the north end of West Row, for the land that one can walk on ends before it. South of the church path the shepherd's cottage stands on the level ground by the lane and not on the bank where the list had it, and the two houses by the church stand a little farther north.
+- **R** Five houses have fallen in: two of the empty ones of the list, and three on the ground of the older manor, which went out of use in the thirteenth century. What is left of a house are its foot of chalk, stumps of daub, a few rafters that nobody took, and the straw of the roof. **C** where those three stand. Three more are empty, but sound.
+- **R** The hearth lies open in the middle of the room, as it does in the houses that were dug. The doors stand opposite each other.
+- **R** A bank with a dead hedge on it shuts the village's land off from the fields after the harvest. Such hedges are common in the records of manors, but none is known here. **C** its line. It is where the survey ends that one can walk on.
+- **E** Wheat, barley and oats grew in open strips on the high ground (W1 pp. 318–325), and crofts ran on behind the tofts, some of them once ploughed in ridges. **R** So the strips of the western field begin behind the crofts of West Row, 6 to 7 m wide with a balk of old grass between two, and lie as they do after the harvest: stubble, idle ground, or grass. **C** which strip and which croft lies how.
+- **E** Of what grew in September we have the names for York only ([herbs of the city](york.md)). **R** Greens and the sides of the dale were grazed. So the turf there is bitten short but for thistles, docks, ragwort and the rank grass round old dung, with molehills, and the steep sides carry long dry grass on old ant hills. The [photographs of the dales](plates/README.md) show such turf today on the same chalk. **C** ragwort, clover and plantain by name.
+- **R** Ground that nobody used for nineteen years after the pestilence stands high with grass, nettles and mugwort, and elder and nettles grow within the walls of the fallen houses.
+- **E** The churchyard was in use, and hundreds of graves were dug there (Wharram, vol. XI), heads to the west. **R** Low mounds in broken rows, without stones, a quarter of them those of children. **C** their number, 133, and the place of each.
+- **R** Rushes and sedge by the water. Chips of chalk in the lanes, for the ground is chalk.
+- **Hold** Sheep on the stubble, the hedges on the far fields and the farmsteads on the hills are there so that the land is not empty. We have no source for one of them in its place.
+
 ## Work one holding before building a row
 
 **R · layout study H01.** These dimensions stress-test a feasible ordinary holding within the archaeological envelope. They are budgeted choices, with no attribution to a particular excavated building. Local x runs west uphill from the lane, y north along the frontage. Do not confuse these axes with the world coordinate frame.

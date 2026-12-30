@@ -592,6 +592,8 @@ pub struct World {
     pub meadow: Buffer,
     stems: Vec<meadow::Stem>,
     poses: Vec<Instance>,
+    /// Copies that no ray meets now, by their number among all copies.
+    hidden: Vec<usize>,
     anchor: Anchor,
     kinds: Vec<Kind>,
     deform: Option<Deformer>,
@@ -1167,6 +1169,7 @@ impl World {
             instances,
             anchor: Anchor::new(&poses[..kinds.len()]),
             poses,
+            hidden: vec![],
             meadow,
             stems,
             kinds,
@@ -1298,7 +1301,8 @@ impl World {
         ensure!(times.iter().all(|t| t.is_finite()), "invalid wind pose");
         self.moving.clear();
         let mut moved = false;
-        for ((m, kind), pose) in transforms.iter().zip(&self.kinds).zip(&self.poses) {
+        let all = transforms.iter().zip(&self.kinds).zip(&self.poses);
+        for (i, ((m, kind), pose)) in all.enumerate() {
             if matches!(
                 kind,
                 Kind::Emitter
@@ -1313,7 +1317,7 @@ impl World {
             ) {
                 ensure!(
                     stands(*kind, *m),
-                    "expected a proper rigid instance transform"
+                    "part {i}, a {kind:?}, is not whole any more: {m}"
                 );
                 moved |= rows(*m) != pose.rows;
             } else {
@@ -1334,7 +1338,7 @@ impl World {
         });
         let trees = self.deform.as_ref().map_or(Sway::Still, |d| d.plan(times));
         let sway = !self.stems.is_empty() && times[0] != times[1];
-        let veiled = self.veil(&frame.unseen);
+        let veiled = self.veil(&frame.unseen) | self.hide(&frame.hidden)?;
         let still = !moved && !veiled && !sway && trees == Sway::Still && !skin;
         if still && !self.moving.busy() {
             return Ok(None);

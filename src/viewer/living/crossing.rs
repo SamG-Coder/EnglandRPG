@@ -2,7 +2,11 @@
 //! people of the other place have waited there since `prepares`. All that
 //! belongs to him comes along between two pictures.
 use super::*;
-use crate::{footing::EYE, parish::Lock, scene::Camera};
+use crate::{
+    footing::EYE,
+    parish::{Lock, Travels},
+    scene::Camera,
+};
 
 /// So near to him things are his, or he has just laid them down.
 const HIS: f32 = 4.;
@@ -65,24 +69,75 @@ impl Living {
         })
     }
 
-    /// He goes on in the place of this one, and `from` is the one that he
-    /// leaves.
-    pub fn takes_over(&mut self, from: &mut Self, lock: &Lock) -> Along {
-        let by = lock.shift();
-        from.parish.crosses(lock, &mut self.parish);
-        std::mem::swap(&mut self.parish, &mut from.parish);
+    /// He has seen enough of this leg of his journey, and nothing is under way
+    /// that keeps him in it.
+    pub fn may_change(&self) -> bool {
+        let parish = &self.parish;
+        let waits = self.passage.is_some() || self.ways.trip.is_some();
+        let bound = parish.is_held() || parish.asked.is_some() || parish.laden.is_some();
+        !waits && !bound && !self.systems.hours.asks() && self.systems.horses.ends_leg()
+    }
+
+    /// They stand at the end of a leg, and have done so for a while.
+    pub fn has_waited(&self) -> bool {
+        self.systems.horses.has_waited()
+    }
+
+    /// Where his eyes are while something carries him.
+    pub fn seat(&self) -> Option<Vec3> {
+        self.systems.horses.seat()
+    }
+
+    /// Days have gone by, and he goes on in the place of this one, which was
+    /// made ready for him. `from` is the one that he leaves.
+    pub fn goes_on_from(&mut self, from: &mut Self, next: Travels, by: Vec3) {
+        let there = self.parish.clone();
+        let mut parish = from.parish.clone();
+        let (then, dawn) = (parish.now, parish.now.next(MORNING));
+        parish.goes_on_to(next);
+        parish.arrives(next.here().place);
+        parish.stands_at(next);
+        let seconds = parish.now.since(then);
+        torch::burn_down(&mut parish, seconds, &self.kinds);
+        if dawn.since(parish.now) <= 0. {
+            parish.dawns();
+        }
+        // Those who live there have been put where they belong already.
+        (parish.folk, parish.errands) = (there.folk, there.errands);
+        (parish.hidden, parish.lights) = (there.hidden, there.lights);
+        self.parish = parish;
+        self.brings(from, by);
+        (self.dawned, self.passed, self.jumped) = (false, 0., false);
+        (self.cue, self.wakes, self.before) = (None, 0., None);
+        self.came = true;
+        self.hint = "";
+    }
+
+    /// What he wears, what he has in his hands and how his eyes and his body are
+    /// used to it. Returns the numbers of his torch there and here.
+    fn brings(&mut self, from: &mut Self, by: Vec3) -> [u64; 2] {
         let (own, his) = (&mut self.systems, &mut from.systems);
         own.fight.takes_over(&his.fight);
         own.hours.takes_over(&mut his.hours, by);
         own.dress.takes_over(&mut his.dress);
         std::mem::swap(&mut own.hands, &mut his.hands);
         own.eat.takes_over(&mut his.eat, by);
-        let torch = own.torch.takes_over(&mut his.torch, by);
-        let horse = own.horses.takes_over(&mut his.horses, by);
         std::mem::swap(&mut self.file, &mut from.file);
+        (self.unsaved, self.trouble) = (from.unsaved.take(), from.trouble.take());
+        own.torch.takes_over(&mut his.torch, by)
+    }
+
+    /// He goes on in the place of this one, and `from` is the one that he
+    /// leaves.
+    pub fn takes_over(&mut self, from: &mut Self, lock: &Lock) -> Along {
+        let by = lock.shift();
+        from.parish.crosses(lock, &mut self.parish);
+        std::mem::swap(&mut self.parish, &mut from.parish);
+        let torch = self.brings(from, by);
+        let (own, his) = (&mut self.systems.horses, &mut from.systems.horses);
+        let horse = own.takes_over(his, by);
         (self.dawned, self.passed, self.jumped) = (from.dawned, from.passed, from.jumped);
         self.came = true;
-        (self.unsaved, self.trouble) = (from.unsaved.take(), from.trouble.take());
         // Whoever gets away from the officers knows what it costs him.
         let prices = self.parish.bounties();
         if let Some((place, sum)) = prices.into_iter().find(|(place, _)| *place == lock.from) {

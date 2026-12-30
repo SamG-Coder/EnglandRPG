@@ -87,6 +87,10 @@ impl Stage {
     ) -> Self {
         let cast: Vec<String> = cast.iter().map(|who| (*who).to_owned()).collect();
         let mut living = Living::new(cast.clone(), &["short-linen".into()], None).unwrap();
+        // Nobody has anything to say to him that belongs to the story.
+        for talk in crate::parish::story::talks() {
+            living.parish.has_had(&talk.id);
+        }
         let walk = |i: usize| duel.walk(if duel.can_fight(i) { i } else { i.min(1) });
         let walks: Vec<_> = (0..cast.len()).map(walk).collect();
         living

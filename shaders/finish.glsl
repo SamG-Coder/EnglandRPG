@@ -5,6 +5,7 @@ layout(set=1,binding=12,r8) writeonly uniform image2D coveredShare;
 
 // The HUD is drawn exactly once after every optional image transform.
 void putDisplay(ivec2 p, ivec2 size, vec3 srgb) {
+    srgb=overlaid(uint(p.y*size.x+p.x),srgb);
     vec4 shown=legendAt(uvec2(p),uint(size.x),srgb);
     if((frame.legend.w&0x40000000u)!=0u) {
         imageStore(sceneBelow,p,vec4(srgb*lightLeft(),1.));

@@ -167,6 +167,11 @@ impl Lead {
         }
     }
 
+    /// How fast the man goes.
+    pub fn speed(&self) -> f32 {
+        self.speed
+    }
+
     /// Whether the rope lets the horse come to a place with a bearing. The man
     /// holds the other end, so once it is tight his head goes no farther away.
     pub fn holds(&self, horse: &Strider) -> impl Fn(Vec2, f32) -> bool + use<> {

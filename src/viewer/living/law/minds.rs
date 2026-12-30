@@ -138,7 +138,7 @@ impl Law {
     /// and after his death, another neighbour comes in his place, but nobody in
     /// his own matter.
     pub(in crate::viewer::living) fn serves(now: &Now, wronged: Option<&str>) -> String {
-        if town::is_york(now) {
+        if town::has_officers(now) {
             return Self::serjeant(now, None);
         }
         let own = constable();
@@ -155,7 +155,7 @@ impl Law {
     /// Who sees to it: one of those who keep watch there, and everywhere else
     /// the constable.
     pub(super) fn officer(now: &Now, d: usize) -> Option<String> {
-        if town::is_york(now) {
+        if town::has_officers(now) {
             return Some(Self::serjeant(now, Some(d)));
         }
         let deed = &now.parish.deeds[d];
@@ -212,7 +212,7 @@ impl Law {
         for &d in &open {
             self.look(d, &sights, flame, now);
             self.finds(d, now);
-            if !self.york {
+            if !self.city {
                 self.misses(d, now);
             }
         }
@@ -223,7 +223,7 @@ impl Law {
             }
         }
         self.points_out(&sights, now);
-        if self.york {
+        if self.city {
             self.city_breaks_up(&sights, now);
         }
         let hunted = self.hunts(&sights, now);
@@ -249,7 +249,7 @@ impl Law {
                 errands.entry(who).or_insert(errand);
             }
         }
-        if self.york {
+        if self.city {
             self.city_flees(&sights, &mut errands, now);
         }
         if self.away {
@@ -486,7 +486,7 @@ impl Law {
         if deed.what.is_stay() {
             return Self::minds(d, now);
         }
-        if deed.what != What::Took && self.york {
+        if deed.what != What::Took && self.city {
             return self.city_wants(d, now);
         }
         if deed.what != What::Took {
@@ -522,7 +522,7 @@ impl Law {
     /// him, or tries again some hours later. Whoever keeps watch does not leave
     /// it for that.
     pub(super) fn seek(d: usize, who: &str, sights: &Sights, now: &mut Now) -> Option<Vec2> {
-        if town::is_york(now) {
+        if town::has_officers(now) {
             return Self::city_seek(d, who, sights.contains_key(who), now);
         }
         let (time, at, home) = (now.parish.now, at(now, who)?, yard()[0]);
@@ -574,7 +574,7 @@ impl Law {
     fn errands(&mut self, d: usize, sights: &Sights, now: &mut Now) -> Vec<(String, Errand)> {
         let deed = now.parish.deeds[d].clone();
         let open = deed.is_open();
-        if self.york && deed.what != What::Took {
+        if self.city && deed.what != What::Took {
             return self.city_errands(d, sights, now);
         }
         if deed.what == What::Killed && open {
@@ -740,7 +740,7 @@ impl Law {
             }
             return self.turn_on_him(asked.deed, now);
         }
-        if self.york && matches!(asked.wants, Wants::Fine(_) | Wants::Come) {
+        if self.city && matches!(asked.wants, Wants::Fine(_) | Wants::Come) {
             if asked.wants == Wants::Come {
                 self.by_force(asked.deed, now);
                 self.says("hold him", &asked.who, now);

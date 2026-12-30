@@ -40,6 +40,33 @@
       "night": { "at": "south", "wears": ["halter"] },
       "out": ["halter", "bridle", "reins", "blanket", "saddle"],
       "basis": "C. Henry Rogerson has three horses and one of them to spare, a grey mare (assets/story/residents.json). That she grazes at le Stable is ours."
+    },
+    {
+      "id": "carrier",
+      "whose": "simon-tait",
+      "keeper": "simon-tait",
+      "him": "her",
+      "told": "Eleven, sure of foot.",
+      "out": ["halter", "bridle"],
+      "basis": "C. R a cart of this size went behind one horse on a dry road. She draws the cart to Perth (docs/history/highland-road.md)."
+    },
+    {
+      "id": "bethocs",
+      "whose": "bethoc",
+      "keeper": "bethoc",
+      "him": "him",
+      "told": "He likes to go first.",
+      "out": ["halter", "bridle", "reins", "blanket", "saddle"],
+      "basis": "C. R small horses carried people and loads over the hills (docs/history/highland-road.md)."
+    },
+    {
+      "id": "garron",
+      "whose": "bethoc",
+      "keeper": "bethoc",
+      "him": "her",
+      "told": "She never puts a foot wrong.",
+      "out": ["halter", "bridle", "reins", "blanket", "saddle"],
+      "basis": "C, the one that he gets for the hills."
     }
   ]
 }

@@ -30,6 +30,7 @@ pub use fire::{CARRIED, Coals, FLAME_POINTS, Flame, Iron};
 mod ground_test;
 #[cfg(test)]
 mod hearth_test;
+mod held;
 mod history;
 mod launch;
 #[cfg(test)]
@@ -80,8 +81,7 @@ mod listen;
 mod place;
 mod power;
 mod presentation_check;
-use place::Form;
-pub use place::{Over, Place};
+pub use place::{Form, Over, Place};
 mod rain;
 mod sky;
 mod stains;
@@ -168,6 +168,8 @@ struct Frame {
     clay: Vec4,
     stands: Vec4,
     lens: Vec4,
+    held: UVec4,
+    compass: crate::legend::compass::Words,
 }
 
 #[repr(C)]
@@ -848,6 +850,8 @@ pub struct Renderer {
     sky: sky::Sky,
     listener: Option<Buffer>,
     meter: Option<meter::Meter>,
+    /// The last picture of the place before, while it fades.
+    held: Option<held::Held>,
     pub settings: Settings,
 }
 /// What a renderer has beside the place that it shows. Another place can take
@@ -1016,6 +1020,7 @@ impl Renderer {
             frame_index: 0,
             valid: false,
             last_power: 0.,
+            held: None,
             settings,
         };
         renderer.bind();
@@ -1051,6 +1056,13 @@ impl Renderer {
     /// Take the light out of the displayed picture, up to one for all of it.
     pub fn darken(&mut self, dark: f32) {
         self.film.legend.dark = dark;
+    }
+
+    /// The points of the compass at the top, and what waits for him. It is gone
+    /// again unless every picture asks for it.
+    pub fn points(&mut self, compass: Option<&crate::legend::compass::Compass>) -> Result<()> {
+        let f = &mut self.film;
+        f.legend.points(compass, f.output, &f.label)
     }
 
     pub fn notice(&mut self, text: crate::legend::Text, alpha: f32) -> Result<()> {
@@ -1130,6 +1142,7 @@ impl Renderer {
     }
     pub fn set_pose(&mut self, pose: Pose) {
         if pose.camera != self.place.pose.camera
+            || self.place.pose.focus != pose.focus
             || self.place.pose.transforms != pose.transforms
             || self.place.pose.dress != pose.dress
             || self.place.pose.light != pose.light
@@ -1351,7 +1364,14 @@ impl Renderer {
             soaked: self.place.pose.soaked,
             clay: self.place.clay,
             stands: self.place.stands,
-            lens: self.place.lens,
+            lens: match self.place.pose.focus {
+                Some([opening, far, through]) => {
+                    Vec4::new(self.place.lens.x, opening, far, through)
+                }
+                None => self.place.lens,
+            },
+            held: held::Held::frame(self.held.as_ref()),
+            compass: f.legend.compass(),
             torches,
             sparks,
             sight: crate::legend::sight(self.mark, self.dot, self.camera, f.output),
@@ -1713,7 +1733,8 @@ impl Renderer {
             rain::expose(&self.q, p, &frame, &f.encoded);
         }
         if let Some(sr) = self.dlss.as_ref().filter(|_| display) {
-            sr.display(&self.q, descriptor);
+            let soft = frame.lens.y > 0. && frame.lens.w == 0.;
+            sr.display(&self.q, descriptor, soft);
             self.q.stamp();
             self.q.probe("display");
         } else if display {

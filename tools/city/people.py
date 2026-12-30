@@ -338,6 +338,48 @@ def market(book, city):
               'E, the market had keepers in the late fourteenth century. C for the way')
 
 
+def found(boxes, a, b, cell=.25, tight=.25):
+    """Whether the game's own search finds a way between two points a few steps apart: from cell
+    to cell, as far as the middle of each keeps clear of everything, see src/ways.rs."""
+    a, b, boxes = np.asarray(a, float), np.asarray(b, float), np.asarray(boxes, float)
+    lo, hi = np.floor(np.minimum(a, b)-6.), np.ceil(np.maximum(a, b)+6.)
+    x, y = np.meshgrid(np.arange(lo[0], hi[0], cell)+.5*cell, np.arange(lo[1], hi[1], cell)+.5*cell, indexing='ij')
+    free = np.ones(x.shape, bool)
+    for x0, y0, x1, y1 in boxes[(boxes[:, 0] < hi[0]+1.) & (boxes[:, 2] > lo[0]-1.) & (boxes[:, 1] < hi[1]+1.) & (boxes[:, 3] > lo[1]-1.)]:
+        free &= np.hypot(np.maximum(np.maximum(x0-x, x-x1), 0.), np.maximum(np.maximum(y0-y, y-y1), 0.)) >= tight
+    ways, _ = ndimage.label(free)
+    near = [set(ways[(np.hypot(x-p[0], y-p[1]) < .45) & free].tolist()) for p in (a, b)]
+    return bool(near[0] & near[1])
+
+
+MOST = 12                        # so many spots are named in one hall
+
+
+def indoors(book, city, at, least=2):
+    """The spots in the hall of the house whose door is there, if one can go in."""
+    for home in getattr(city, 'homes', ()):
+        doors = [home.there((.5*(p['a']+p['b']), 0.)) for p in home.plan.doors]
+        if min(np.hypot(*(q-at)) for q in doors) < 1.2:
+            # Nobody sleeps so close to another that they touch.
+            rows = [[p, way] for p, way in home.places(.92, .34) if book.floor.good(p, .03)][:MOST]
+            if len(rows) < least or not found(city.boxes, rows[0][0], home.there((.5*(home.plan.doors[0]['a']+home.plan.doors[0]['b']), -.9))):
+                return None
+            return clean(rows)
+    return None
+
+
+def and_before_the_door(floor, hall, yard):
+    """The spots of a hall, and for whoever finds it full those on the doorstep, in rows into
+    the street."""
+    out = list(hall)
+    for row in range(3):
+        for p, way in yard:
+            q = np.asarray(p, float)+.95*row*np.asarray(way, float)
+            if len(out) < MOST and floor.good(q, .02) and all(np.hypot(*(q-o)) > .9 for o, _ in out[len(hall):]):
+                out.append(clean([q, [-way[0], -way[1]]]))
+    return out
+
+
 def streets(book, city):
     f = book.floor
     lines = [np.array(q['points']) for q in book.lanes if q['name'] not in ('Ogleforth', 'Aldwark')]
@@ -358,9 +400,10 @@ def streets(book, city):
     if len(chosen) > 24:
         chosen = [chosen[i] for i in np.linspace(0, len(chosen)-1, 24).round().astype(int)]
     for i, (at, out, spots) in enumerate(chosen, 1):
-        rows = [[p, -out] for p in spots]
+        hall, step = indoors(book, city, at), [[p, out] for p in spots]
+        rows = and_before_the_door(f, hall, step) if hall else [[p, -out] for p in spots]
         book.houses.append(clean(dict(id=f'york-{i}', bed=rows, table=rows, yard=[[p, out] for p in spots],
-                                      basis='C, one of the doors. The spots are on its doorstep')))
+                                      basis='C, one of the doors. Its yard is the doorstep, and so are the bed and the table where nobody can go in')))
     shops = []
     for at, out in city.counters:
         if np.linalg.norm(near-at, axis=1).min() > 4. or any(np.hypot(*(at-q)) < 6. for q in shops):
@@ -400,7 +443,7 @@ def streets(book, city):
               'C, a hawker who goes down the street and up again')
     book.walk('street-watch', [plan.bar(0., -8.)]+pick(west, 6)+[(-150., -290.)]+pick(east, 5)[::-1], 7, 'watch',
               'R, a watch went through the city at night. C for the way')
-    homes = [np.array(h['bed'][0][0]) for h in book.houses]
+    homes = [np.array(h['yard'][0][0]) for h in book.houses]
     homes = sorted((q for q in homes if np.hypot(*(q-c)) > 12.), key=lambda q: np.hypot(*(q-c)))[:4]
     book.walk('water-round', [c+ways[2]*1.9]+homes, 9, 'work',
               'R, water was carried to the houses. C for the way')
@@ -494,6 +537,8 @@ def check(book, seats=()):
         bad.append(f'{close} stand too near the pillory')
     if shut:
         bad.append(f'{shut} points of the free field are taken')
+    behind = [p for p in book.places if 'sells' in p]
+    bad += [f"{p['id']} and {q['id']} sell in one place" for i, p in enumerate(behind) for q in behind[:i] if np.hypot(*np.subtract(p['at'], q['at'])) < .5]
     day = [p for p in book.places if p['does'] in ('work', 'rest') and 'every' not in p]
     print('places', len(book.places), 'houses', len(book.houses), 'lanes', len(book.lanes), 'spots by day',
           sum(len(spots_of(p)) for p in day), 'least room', round(min(f.spare(q) for _, q in rows), 2))
@@ -501,9 +546,50 @@ def check(book, seats=()):
 
 
 FIXED = 'cell', 'kidcote', 'inn', 'seat'  # these go with what is built there
+APART = 9.                       # metres between two shops at which somebody buys
 
 
-def stay(book, old, doors=None, sellers=None):
+def before(floor, at, out):
+    """Where people stand before the board of a shop, and what they have before them."""
+    side = np.array([-out[1], out[0]])
+    return [(floor.settle(at+out*.4+side*s, out, .4), -out) for s in (-.4, .4, 1.15)]
+
+
+def shops_again(floor, places, sellers, counters):
+    """The rows of all who sell and of those who buy from them, when the fronts have been
+    built anew. A step farther on behind the same board is the same shop. If the shop is
+    gone, both rows go to the nearest one where nobody buys yet."""
+    rows = {row['id']: row for row in places}
+    fronts, places_, looks = (np.array([it[k] for it in sellers], float) for k in range(3))
+    new, used, gone = {}, [], []
+    for row in places:
+        if 'sells' in row:
+            far = np.hypot(*(places_-row['at']).T)
+            k = int(far.argmin())
+            if far[k] < .8:
+                new[row['id']] = dict(row, sells=sellers[k][3])
+            elif far[k] < 2.:
+                new[row['id']] = clean(dict(row, at=places_[k], faces=looks[k], sells=sellers[k][3]))
+            else:
+                gone.append(row)
+                continue
+            used.append(fronts[k])
+    for row in gone:
+        for k in np.argsort(np.hypot(*(places_-row['at']).T)):
+            if all(np.hypot(*(fronts[k]-q)) > APART for q in used):
+                edge = min(counters, key=lambda c: np.hypot(*(np.array(c[0])-fronts[k])))
+                spots = [q for q in before(floor, *edge) if q[0] is not None and floor.good(q[0], .01)]
+                if len(spots) > 1:
+                    new[row['id']] = clean(dict(row, at=places_[k], faces=looks[k], sells=sellers[k][3]))
+                    buys = row['id'].replace('sells', 'shop')
+                    if buys in rows:
+                        new[buys] = clean(dict(rows[buys], at=spots[0][0], faces=spots[0][1], others=[list(q) for q in spots[1:]]))
+                    used.append(fronts[k])
+                    break
+    return new
+
+
+def stay(book, old, doors=None, sellers=None, city=None, counters=()):
     """Whoever is known in York stays where he is known. old holds the houses and
     places of the file as it was. A new wall or a barrel in some street would else
     give half of the city other houses and trades, and what a player has done to
@@ -511,6 +597,7 @@ def stay(book, old, doors=None, sellers=None):
     and what is new comes behind all others."""
     f, moved, lost = book.floor, [], []
     fresh = {row['id']: row for row in book.places}
+    again = shops_again(f, old['places'], sellers, counters) if sellers else {}
 
     def aside(q, more=0.):
         q = np.array(q, float)
@@ -523,12 +610,11 @@ def stay(book, old, doors=None, sellers=None):
         id_ = row['id']
         if id_.startswith(FIXED):
             return fresh.get(id_)
+        if id_ in again:
+            return again[id_]
         if 'sells' in row:
             # He stands behind his board, which is a closed box to this map.
-            if sellers is None:
-                return row
-            it = min(sellers, key=lambda q: np.hypot(*(np.array(q[1])-row['at'])))
-            return dict(row, sells=it[3]) if np.hypot(*(np.array(it[1])-row['at'])) < .8 else fresh.get(id_)
+            return row if sellers is None else fresh.get(id_)
         if all(f.good(q) for q in spots_of(row)):
             return row
         if 'next' in row and 'then' in row:      # a round for two
@@ -559,15 +645,23 @@ def stay(book, old, doors=None, sellers=None):
 
     left, houses = list(book.houses), []
     for row in old['houses']:
-        at = np.array(row['bed'][0][0], float)
+        # A house is known by its doorstep.
+        at = np.array(row['yard'][0][0], float)
+        hall = indoors(book, city, at) if city is not None else None
+        if hall:
+            hall = and_before_the_door(f, hall, row['yard'])
+            row = dict(row, bed=hall, table=hall)
+        elif city is not None and np.hypot(*np.subtract(row['bed'][0][0], row['yard'][0][0])) > .05:
+            step = and_before_the_door(f, [], row['yard'])
+            row = dict(row, bed=step, table=step)
         door = doors is None or min(np.hypot(*(np.array(q[0])-at)) for q in doors) < 1.7
         if not (door and all(f.good(q) for k in ('bed', 'yard') for q, _ in row[k])):
             if not left:
                 lost.append(row['id'])
                 continue
             # the next house that nobody has
-            free = [q for q in left if all(np.hypot(*(np.array(q['bed'][0][0])-o['bed'][0][0])) > 3. for o in old['houses'] if o is not row)] or left
-            near = min(free, key=lambda q: np.hypot(*(np.array(q['bed'][0][0])-at)))
+            free = [q for q in left if all(np.hypot(*(np.array(q['yard'][0][0])-o['yard'][0][0])) > 3. for o in old['houses'] if o is not row)] or left
+            near = min(free, key=lambda q: np.hypot(*(np.array(q['yard'][0][0])-at)))
             left.remove(near)
             row = dict(near, id=row['id'])
             moved.append(at)
@@ -594,7 +688,7 @@ def write(city, wards=None):
         out = tuple(f'{name}-' for name in more.wards)
         for it, own in ((book, False), (more, True)):
             old = {key: [row for row in known[key] if row['id'].startswith(out) == own] for key in ('places', 'houses')}
-            stay(it, old, *((more.doors, more.sellers) if own else (None, None)))
+            stay(it, old, *((more.doors, more.sellers, city, more.counters) if own else (None, None, city)))
     bad = check(book, city.seats)
     if more is not None:
         bad += check(more)

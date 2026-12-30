@@ -584,11 +584,70 @@ class Earth(land.Ground):
             out[i[0]:i[1], j[0]:j[1]] = True
         return out
 
-    def barriers(self, taken, rooms=(), limit=65536, less=None):
+    def barriers(self, taken, rooms=(), limit=131072, less=None):
         g = self.wide
         x, y = (lo+(np.arange(n)+.5)*g.step for lo, n in zip(g.lower, g.open.shape))
         inner = self.within(x[:, None], y[None], 0.)
         # Open water has boxes of its own.
         inner = inner | self.water_at(x, y)
-        both = [self.fine.barriers(taken, rooms, limit), g.barriers(taken, rooms, limit, inner)]
+        houses = self.entered(x, y) & ~inner
+        both = [self.fine.barriers(taken, rooms, limit), g.barriers(taken, rooms, limit, inner | houses), self.indoors(taken, rooms, houses)]
         return np.concatenate(both)
+
+    # the doors that people go through, as doors.py hangs them, and the halls behind them
+    hung, homes, NEAR, PARTS, TILE = (), (), 1.45, 2, 32
+
+    def entered(self, x, y):
+        """The cells of the wide map in the houses and before their doors. A doorway or a
+        passage that lies askew is narrower than somebody's shoulders on squares of a
+        quarter of a metre."""
+        on = np.zeros((len(x), len(y)), bool)
+        for h in self.homes:
+            q = np.array(h.shapes([(0., 0., h.plan.wide, h.plan.deep)])[0])
+            mid, along, back = q.mean(0), q[1]-q[0], q[3]-q[0]
+            i, j = (slice(*np.searchsorted(v, [a-.2, b+.2])) for v, a, b in zip((x, y), q.min(0), q.max(0)))
+            u, v = x[i, None]-mid[0], y[None, j]-mid[1]
+            inside = [abs(u*d[0]+v*d[1]) < .5*(d@d)+.2*np.hypot(*d) for d in (along, back)]
+            on[i, j] |= inside[0] & inside[1]
+        for q in self.hung:
+            if q['barred']:
+                continue
+            mid = np.array(q['at'][:2])+.5*q['wide']*np.array([np.cos(q['yaw']), np.sin(q['yaw'])])
+            i, j = (slice(*np.searchsorted(v, [m-self.NEAR, m+self.NEAR])) for v, m in zip((x, y), mid))
+            on[i, j] |= np.hypot(x[i, None]-mid[0], y[None, j]-mid[1]) < self.NEAR
+        return on
+
+    def indoors(self, taken, rooms, cells):
+        """What is solid within some cells of the wide map, on squares of half their size."""
+        g, size = self.wide, self.TILE
+        side, step = size*self.PARTS, g.step/self.PARTS
+        found = np.argwhere(cells)
+        if not len(found):
+            return np.zeros((0, 4))
+        lists = []
+        for polygons in (rooms, taken):
+            books = {}
+            for k, q in enumerate(polygons):
+                q = (np.asarray(q, float)-g.lower)/(g.step*size)
+                (a, b), (c, d) = np.floor(q.min(0)).astype(int), np.floor(q.max(0)).astype(int)
+                for i in range(a, c+1):
+                    for j in range(b, d+1):
+                        books.setdefault((i, j), []).append(polygons[k])
+            lists.append(books)
+        out = []
+        for i, j in sorted(set(map(tuple, (found//size).tolist()))):
+            here = slice(i*size, (i+1)*size), slice(j*size, (j+1)*size)
+            lower = np.asarray(g.lower, float)+np.array([i, j])*size*g.step
+            some, free = (np.zeros((size, size), 'u1') for _ in range(2))
+            for own, whole in ((some, cells), (free, g.open)):
+                part = whole[here]
+                own[:part.shape[0], :part.shape[1]] = part
+            some, free = (np.kron(q, np.ones((self.PARTS, self.PARTS), 'u1')) for q in (some, free))
+            image = Image.fromarray(free.T.copy())
+            for value, books in zip((1, 0), lists):
+                image = land.drawn(books.get((i, j), ()), value, image, lower, lower+side*step, step)
+            shut = (np.asarray(image).T == 0) & (some > 0)
+            out.append(land.boxes(shut)*step+np.tile(lower, 2))
+        out = np.concatenate(out)
+        print('barriers in the houses', len(out))
+        return out

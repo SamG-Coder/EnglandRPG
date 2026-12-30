@@ -1,19 +1,22 @@
 {
   "title": "The Tenth Sheaf",
   "from": "1367-07-29",
-  "to": "1369-11-11",
+  "to": "1370-04-14",
   "parts": [
     "The turn",
     "The count",
     "The levy",
-    "The tenth"
+    "The tenth",
+    "The long water"
   ],
   "outside": {
     "war": "The Prince of Wales takes an army to Castile in 1367. The war with France begins again in 1369.",
     "suit": "King and priory are at law over the church.",
     "custom": "Offices go by turn and servants are hired by the year.",
     "sickness": "Pestilence from June 1369.",
-    "rain": "A wet harvest in 1369."
+    "rain": "A wet harvest in 1369.",
+    "truce": "In June 1369 the truce between England and Scotland was renewed for fourteen years.",
+    "submission": "On 15 November 1369 John of Islay, Lord of the Isles, submitted to King David at Inverness."
   },
   "facts": {
     "adam_left": {
@@ -63,7 +66,8 @@
       "text": "Stephen killed Robert Dobson, and the king has forgiven it.",
       "from": "1365-10-25",
       "known": [
-        "stephen"
+        "stephen",
+        "martin"
       ],
       "signs": [
         [
@@ -93,7 +97,7 @@
         ],
         [
           "box",
-          "The belt was last year's"
+          "last year it was the belt"
         ],
         [
           "levy",
@@ -225,6 +229,73 @@
           "a man in a blue coat at Malton"
         ]
       ]
+    },
+    "adam_lives": {
+      "text": "Adam lives, and is one of the few who keep the castle of Urquhart in Scotland.",
+      "from": "1367-08-02",
+      "known": [
+        "adam",
+        "ewen",
+        "muriel",
+        "maurice",
+        "duncan",
+        "bethoc"
+      ],
+      "signs": [
+        [
+          "inn",
+          "He was tying it when I looked back"
+        ],
+        [
+          "levy",
+          "a folded letter with a thumb of brown wax"
+        ]
+      ]
+    },
+    "letter_kept": {
+      "text": "Stephen had a letter from the north for Wharram since April 1369 and told nobody, because he could only frighten William as long as Adam was dead.",
+      "from": "1369-04-12",
+      "known": [
+        "stephen"
+      ],
+      "signs": [
+        [
+          "levy",
+          "It is for somebody who cannot read either"
+        ],
+        [
+          "price",
+          "his mother might like to hear about ten shillings"
+        ]
+      ]
+    },
+    "short_watch": {
+      "text": "The roll of Urquhart has thirty men, and thirteen are there.",
+      "from": "1368-10-01",
+      "known": [
+        "adam",
+        "duncan",
+        "maurice"
+      ],
+      "signs": [
+        [
+          "ponies",
+          "enough for a dozen men, and the king has paid it for thirty"
+        ]
+      ]
+    },
+    "false_load": {
+      "text": "Under the cloth on Simon's cart lie six thousand arrowheads for Scotland, which the king has forbidden.",
+      "from": "1369-11-14",
+      "known": [
+        "simon-tait"
+      ],
+      "signs": [
+        [
+          "carrier",
+          "too heavy for cloth"
+        ]
+      ]
     }
   },
   "promises": {
@@ -280,7 +351,7 @@
         "stephen",
         "john-dune"
       ],
-      "what": "Twenty archers from the Yorkshire Wolds lie in a village outside Valladolid and wait for their wages. Half of them are sick. In the evening a clerk sits down under an awning and pays ten shillings a man, the only money that they will ever see. Adam Wedowson and his younger brother William go at each other with wooden blades until it is dark, and Adam wins. In the morning Adam is hot and cannot get up. He has one shoe on and feels about for the other. The horn goes. There is no cart for the sick. Somebody will have his money before noon, says Stephen of Duggleby, who leads the twenty, so it had better be his brother.",
+      "what": "Twenty archers from the Yorkshire Wolds lie in a village outside Valladolid and wait for their wages. Half of them are sick by now. In the evening a clerk sits down under an awning and pays ten shillings a man, the only money that they will ever see. Adam Wedowson and his younger brother William go at each other with wooden blades until it is dark, and Adam wins. In the morning Adam is hot and cannot get up. He has one shoe on and feels about for the other. The horn goes, and there is no cart for the sick. In the town they are leaving a king behind as well, says somebody, the one of Majorca, who cannot sit on a horse either, but he has a bed. Somebody is going to have Adam's money before noon, says Stephen of Duggleby, who leads the twenty, and he would sooner that it was his brother.",
       "play": "Learn from Adam how to stand, cut and guard. In the morning look for the shoe, fetch water, or try to carry him. Whoever tries gets as far as the last house. Then the player has to put out his own hand and take the purse, because the game goes on in no other way. Is there a cart, asks Adam. What he hears is up to the player.",
       "choice": {
         "id": "cart",
@@ -302,7 +373,7 @@
           },
           {
             "id": "bottle",
-            "text": "Put the water bottle into his hand.",
+            "text": "Say nothing, and put the water bottle into his hand.",
             "sets": {
               "cart_said": "bottle"
             }
@@ -314,8 +385,8 @@
         "arms": "wooden blades",
         "lost": "Adam has always won. He shows William why, and they go again."
       },
-      "basis": "C",
-      "source": "the army of 1367, unpaid and sick in Castile: DNB, Edward the Black Prince. The day is ours. They were back at Bordeaux early in September"
+      "basis": "R",
+      "source": "the army of 1367, unpaid and sick in Castile: Chandos Herald (Pope pp. 45-46), Knighton ii p. 122. The king of Majorca was left at Valladolid because he could not ride: Froissart (Johnes 1848, i, p. 379). The day is ours. They were back at Bordeaux early in September"
     },
     {
       "id": "home",
@@ -331,7 +402,7 @@
         "margaret",
         "cecily"
       ],
-      "what": "Thirteen months later William comes up the Beverley road at dusk, with a sword rolled in a sack and ninepence in his purse. The company broke up unpaid. His own ten shillings and Adam's went at Bordeaux, where he loaded ships for a winter to earn the crossing to Hull. Everybody he meets looks past him for his brother. Only Richard Dobson gets up from his wall and wants to hear about Hull. If William landed there, he must have seen Robert. It's a big place, says William. His mother is coming from the pond with two pails and asks whether Adam is seeing to the horse. There is no horse. On her strips stand Walter Colynson's sheaves. She had no son to plough for her, so Walter sowed them for half of the corn.",
+      "what": "Thirteen months later William comes up the Beverley road at dusk, with a sword at his hip and ninepence in his purse. The company broke up unpaid. His own ten shillings and Adam's went at Bordeaux, where he loaded ships for a winter to earn the crossing to Hull. Everybody he meets looks past him for his brother. Only Richard Dobson gets up from his wall and wants to hear about Hull. If William landed there, he must have seen Robert. It's a big place, says William. His mother is coming from the pond with two pails and asks whether Adam is seeing to the horse. There is no horse. On her strips stand Walter Colynson's sheaves. She had no son to plough for her, so Walter sowed them for half of the corn.",
       "play": "Walk in, find the house, carry the second pail. At table Margaret asks where he left his brother.",
       "choice": {
         "id": "home",
@@ -386,9 +457,11 @@
         "nicholas",
         "hugh",
         "alan",
-        "isabel-joandoghter"
+        "isabel-joandoghter",
+        "henry-rogerson",
+        "john-carter"
       ],
-      "what": "The harvest pays fourpence a day and food. Walter hires William, and Walter's ploughman Robert Perysman binds behind him, a mild man who answers a moment late. Agnes reaps further than the men, wants her money every evening and sleeps in a house that is said to stand empty. Nicholas the smith weighs William's sword in his hand, twists the grip until it gives and names a price. On Sundays the young men shoot at the butts. William shows them what he learned in Spain, and before long Alan Magotson is better at it than he is. Isabel brings up the ale with a small boy on her hip. The boy is Robert Dobson's, who went to Hull three years ago. Alan misses when she is looking.",
+      "what": "The harvest pays fourpence a day and food. Walter hires William, and Walter's ploughman Robert Perysman binds behind him, a mild man who answers a moment late. Agnes reaps further than the men, wants her money every evening and sleeps in a house that is said to stand empty. Nicholas the smith weighs William's sword in his hand, twists the grip until it gives and names a price. Henry Rogerson, who is constable this year, wants it left at home after dark. John Carter has a horse that has to go to the pond. On Sundays the young men shoot at the butts. William shows them what he learned in Spain, and before long Alan Magotson is better at it than he is. Isabel brings up the ale with a small boy on her hip. The boy is Robert Dobson's, who went to Hull three years ago. Alan misses when she is looking.",
       "play": "Reap, bind, carry dough to the oven and shut the gate behind the pigs. When it rains, thresh in the tithe barn. After work Nicholas teaches sword and buckler. At the butts the player shoots, and then moves Alan's feet and elbow until his arrows go where they should.",
       "choice": {
         "id": "sword",
@@ -431,7 +504,7 @@
         "william-palmer",
         "stephen"
       ],
-      "what": "John Carter takes two of Margaret's sheep to Pocklington market, and William and Agnes ride along. He tells his horses what he thinks of the two of them. Blades stay under the straw, because the law forbids them there. Between the pens stands William Palmer of Fimber with his brother-in-law. Agnes was hired to him until Martinmas, and two acres of his barley have shed while he looked for hands. She points at William. I'm his cousin, she says, from Settrington. When the constable of the market comes with a chain to lock all of them up, a man in a blue coat unrolls a sheet with the king's seal on it and says that these people are with him. The constable looks at the wax and lets them go. The man is Stephen of Duggleby. William has known that sheet since Bordeaux and has never asked what it says.",
+      "what": "John Carter takes two of Margaret's sheep to Pocklington market, and William and Agnes ride along. He tells his horses what he thinks of the two of them. Blades stay under the straw, because the law forbids them there. Between the pens stands William Palmer of Fimber with his brother-in-law. Agnes was hired to him until Martinmas, and two acres of his barley have shed while he looked for hands. She points at William. I'm his cousin, she says, from Settrington. When the constable of the market comes with a chain to lock all of them up, a man in a blue coat unrolls a sheet with the king's seal on it and says that these people are with him. The constable looks at the wax and lets them go. The man is Stephen of Duggleby. William has known that sheet since Bordeaux and has never asked what it says. In August a writer at York has read three lines of it to Stephen.",
       "play": "Sell the sheep, keep the price up, get Agnes out from between the pens. Stephen rides home with them as far as the turning for Duggleby. Whoever asks about the sheet hears that the king thinks well of him, and that the clerk wanted fourpence for reading him the rest. He asks after people himself. Does old Dobson ever hear from his boy? He is at Hull, says William, and John Carter gets down to look at a horse's foot.",
       "choice": {
         "id": "market",
@@ -506,7 +579,7 @@
         "thomas",
         "magota"
       ],
-      "what": "Margaret owes thirty-six shillings, two years of rent, and a new lord can take land back for less than that. After Michaelmas twelve jurors will be asked whether she should keep it. So the neighbours come to William one after another and say what a good word would cost him. The same court chooses the new grave. That is the man who collects the lord's rent and answers for it with his own goods. The office goes from holding to holding, and this year it has come to Margaret's. Richard Dobson has done it nine years running, because the others paid him to take their turn. He wants five shillings for it, and the lord forty pence. Margaret has eight shillings under a hearth-slab, and Richard is the last man she could show them to, because he collects her rent. Every promise is a notched hazel stick, split down the middle, with one half for each of the two.",
+      "what": "Margaret is two years behind with her rent. A new lord can take land back for less than that. After Michaelmas twelve jurors are to be asked about it. So the neighbours come to William one after another and say what a good word would cost him. The same court chooses the new grave, who collects the lord's rent and answers for it with his own goods. The office goes by turn. This year it is Margaret's. Richard Dobson has done it for nine years, because the others paid him to take their turn, and he would do it for a tenth. He wants five shillings for it, and the lord forty pence. Margaret has eight shillings under a hearth-slab. She cannot show them to Richard, because he collects her rent. Every promise is a notched hazel stick that is split down the middle.",
       "play": "Seven people ask. He can promise as much or as little as he likes. Every yes is a voice for his mother's land, and another stick on the beam.",
       "choice": {
         "id": "promises",
@@ -588,7 +661,7 @@
         "peter",
         "giles"
       ],
-      "what": "On the Tuesday after Michaelmas Master Gilbert holds court for the new lord. Thomas Hudson, who speaks for the twelve, looks at Richard before he answers. Margaret always paid before, he says, and she has a son again. Then Gilbert sets his terms. The son takes the office for her. If the year comes in whole, her thirty-six shillings are struck off. If it does not, the land goes to Walter Colynson, who has asked for it. Richard hands William a bundle of tallies and says that this is all the lord's. He has a second bundle under his arm.\nIn the afternoon three strangers meet at the tithe barn. The king says that the manor and its church changed hands without his leave. The prior of Haltemprice says that he has paid for the church. Until a judge has spoken, no one can say whose the tithe is. So the king's clerk seals the door, the archbishop's man puts a second seal below the first, and the prior's bailiff drives two empty wains home. Both make Sir Thomas swear not to open it for the other. The tenth sheaf of five townships lies in there, worth twice what the lord has from the whole manor in a year.",
+      "what": "On the Tuesday after Michaelmas Master Gilbert holds court for the new lord. Thomas Hudson looks at Richard before he answers for the twelve. He says that Margaret always paid before, and that she has a son again. Then Gilbert sets his terms. The son is to take the office for her, and if the year comes in whole, her thirty-six shillings are struck off. If it does not, Walter Colynson gets the land. Richard hands William a bundle of tallies and says that this is all the lord's. He has a second bundle under his arm.\nIn the afternoon three strangers meet at the tithe barn. The king says that the manor and its church changed hands without his leave. The prior of Haltemprice says that he has paid for the church. No one can say yet whose the tithe is. So the king's clerk seals the door, and the archbishop's man puts a second seal below the first. The prior's bailiff drives two empty wains home. Both make Sir Thomas swear not to open it for the other. The tenth sheaf of five townships lies in there, worth twice what the lord has from the whole manor in a year.",
       "play": "Speak for Margaret before the jurors. How kind they are depends on how many have his word. Later both men want the grave's seal under a list of what is in the barn. William has none and can borrow Walter's. Both lists leave out sixteen sacks that stand threshed on the floor. William knows, because he threshed them.",
       "choice": {
         "id": "mark",
@@ -636,7 +709,7 @@
         "walter",
         "thomas-hudson"
       ],
-      "what": "Sir Thomas reads him the roll. He is a chaplain and does the work of a vicar who lives elsewhere. Since April there have been two rolls, because the old lord's widow has a third of the village for her life. Together they make thirty houses, and all thirty pay. Four of the tenants are people whom William helped to bury. At first light he stands above the church and counts the smoke. Twenty-four. Then he asks from door to door and finds that everybody else has known it for years. Richard ploughs the cold land and does well out of it, people suppose. In summer he and the jurors swore to the new lord that every tenant was there. If the lord hears of six empty houses, he will load their rent on the others. John Carter knows a village in Durham where that was done.",
+      "what": "Sir Thomas reads him the roll. He is a chaplain and does the work of a vicar who lives elsewhere. Since April there have been two rolls, because the old lord's widow has a third of the village for her life. Together they make thirty houses, and all thirty pay. Four of the tenants are people whom William helped to bury. At first light he stands above the church and counts the smoke. Twenty-four. Then he asks from door to door and finds that everybody else has known it for years. Richard ploughs the cold land and does well out of it, people suppose. In summer he and the jurors swore to the new lord that every tenant was there. If the lord hears of six empty houses, he will load their rent on the others. John Carter knows a village in Durham where that was done. I thought you knew, says Margaret.",
       "play": "Count the smoke, then go and look at the six cold hearths. Somebody sleeps beside one of them and lights no fire.",
       "choice": {
         "id": "empty",
@@ -647,7 +720,8 @@
             "text": "Go to Richard with it.",
             "sets": {
               "empty": "asked"
-            }
+            },
+            "then": "Richard says that he will see to it. William should wait until Martinmas."
           },
           {
             "id": "write",
@@ -702,7 +776,7 @@
         "richard",
         "ellen"
       ],
-      "what": "On the eve of Martinmas William has counted the rent twice, and it is thirty shillings short. That is the half-year of the six cold houses, and Richard has not said a word about it. Rain has come through Richard's wall, and Ellen wants somebody to shift the corn bins before the wet gets at them. Behind them hangs a cloth. If there are thirty shillings anywhere in the village, they are there.",
+      "what": "On the eve of Martinmas William has counted the rent twice, and it is thirty shillings short. That is the half-year of the six cold houses, and Richard has said nothing since but that it will be there. Rain has come through Richard's wall, and Ellen wants somebody to shift the corn bins before the wet gets at them. Behind them hangs a cloth. If there are thirty shillings anywhere in the village, they are there.",
       "play": "Shift the bins with Ellen. She holds the light and says that her father will be back when he has eaten.",
       "choice": {
         "id": "bins",
@@ -766,7 +840,7 @@
         "maud",
         "agnes"
       ],
-      "what": "At Martinmas Richard puts the second bundle on the table. There is a stick for each of the six houses, with what grew on its land, what the lord had of it and what was left over. It is not much, and he has put it by. He has kept that count for seven years. The village takes him for a rich man. He has let it, because he would rather be envied than asked. One more stick is for his son Robert, who went to Hull three years ago. Richard pays the lord sixpence a year for him, so that he may stay away. If the land stays with him, he will find the thirty shillings as he always has. Then Walter is at the door with money in his hand, and Maud behind him. Agnes has come as well. She holds out eighteen pence for the house in the north row, if she may light a fire in it.",
+      "what": "At Martinmas Richard puts the second bundle on the table. There is a stick for each of the six houses, with what grew on its land, what the lord had of it and what was left over. It is not much, and he has put it by. He has kept that count for seven years. The village takes him for a rich man. He has let it, because he would rather be envied than asked. One more stick is for his son Robert, who went to Hull three years ago. Richard pays the lord sixpence a year for him, so that he may stay away. If the land stays with him, he will find the thirty shillings as he always has. Then Walter is at the door with money in his hand, and Maud behind him. If Agnes has not been fetched she has come as well. She holds out eighteen pence for the house in the north row, if she may light a fire in it.",
       "play": "Find thirty shillings by Monday. Whoever was promised the empty land, or a debt struck off, now hears what becomes of it.",
       "choice": {
         "id": "gap",
@@ -791,7 +865,7 @@
           },
           {
             "id": "plots",
-            "text": "Let the cottagers in, and Agnes with them. They find twenty-four shillings between them, and William finds six.",
+            "text": "Let the cottagers in, and whoever else needs a hearth. They find twenty-four shillings between them, and William finds six.",
             "sets": {
               "gap": "cottagers"
             },
@@ -978,7 +1052,7 @@
       "if": [
         "market!=told"
       ],
-      "what": "After Plough Monday two men ride in from the king's justices at Kilham. Their list came in October, and Henry Rogerson, the constable, laid it in his meal chest, because in his house nobody can read. Agnes is on it. A servant who has left before her time goes to prison for forty days, and whoever hired her pays forty pence. Half the village hired her, and Henry gave her the best wage of all. He would be glad if William went out to them and said that she has gone. Agnes has tied up her bundle. She says that she is not going to run twice, and what does he mean to do.",
+      "what": "After Plough Monday two men ride in from the king's justices at Kilham. Their list came in October, and Henry Rogerson, the constable, laid it in his meal chest, because in his house nobody can read. Agnes is on it. A servant who has left before her time goes to prison for forty days, and whoever hired her pays forty pence. Half the village hired her, and Henry gave her the best wage of all. He would be glad if William went out to them and said that she has gone. Agnes has tied up her bundle. She is not going to run twice, she says, and she would like to know what he means to do.",
       "play": "There is an hour before they have asked at every door.",
       "otherwise": "Somebody from Fimber fetched her in October. If William had given her his word, its other half hangs on his door the next morning.",
       "choice": {
@@ -1006,7 +1080,7 @@
           },
           {
             "id": "force",
-            "text": "Stop them at the ford.",
+            "text": "Stop the two of them at the ford.",
             "sets": {
               "agnes": "free",
               "wanted": "yes"
@@ -1014,7 +1088,7 @@
           },
           {
             "id": "hand",
-            "text": "Show them the house.",
+            "text": "Show them the house where she sleeps.",
             "sets": {
               "agnes": "taken"
             }
@@ -1052,7 +1126,7 @@
         "william",
         "john-carter"
       ],
-      "what": "An axle breaks on the way from Driffield. Under the seat of the cart John Carter has a box with a belt, two pairs of hose and a knife. Every Michaelmas Richard gives him something to take to Robert at Hull. The belt was last year's. The old one will be worn through by now, Richard said. John has never delivered any of it. In the autumn of 1365 he heard at Beverley that a Robert of Wharram had been killed there in a quarrel. He could not bring himself to say so, and he could not bring the presents back. He has told the horses. Isabel at the alehouse asks him as well, whenever the cart comes in.",
+      "what": "An axle breaks on the way from Driffield. Under the seat of the cart John Carter has a box with a belt, two pairs of hose and a knife. Every Michaelmas Richard gives him something to take to Robert at Hull, and last year it was the belt, because the old one would be worn through by then. John has never delivered any of it. In the autumn of 1365 he heard at Beverley that a Robert of Wharram had been killed there in a quarrel. He could not bring himself to say so, and he could not bring the presents back. He has told the horses. Isabel at the alehouse asks him as well, whenever the cart comes in.",
       "play": "Mend the axle in the sleet. Decide who has to hear it, and from whom.",
       "choice": {
         "id": "box",
@@ -1060,7 +1134,7 @@
         "options": [
           {
             "id": "richard",
-            "text": "Tell Richard.",
+            "text": "Tell Richard what John has heard.",
             "sets": {
               "robert": "richard"
             },
@@ -1074,7 +1148,7 @@
           },
           {
             "id": "isabel",
-            "text": "Tell Isabel.",
+            "text": "Tell Isabel, who has been waiting.",
             "sets": {
               "robert": "isabel"
             },
@@ -1123,7 +1197,7 @@
         "magota",
         "henry-rogerson"
       ],
-      "what": "The king wants two hundred archers from Yorkshire for Aquitaine. That is fewer than one from each village, and Stephen of Duggleby has asked for Wharram because he knows it. He rides in with the constable behind him, puts his arms round William in front of everybody and pays for the ale. One man by Sunday, he says. Then he has two wooden blades brought out, because he wants to see what a winter behind the plough has made of his archer. Richard asks whether he knows Hull, and whether he has met a Robert Dobson there. I knew him, says Stephen. Is he well? He was well when I saw him. Isabel is filling a jug, and it runs over.",
+      "what": "The king wants two hundred archers from Yorkshire for Aquitaine. That is fewer than one from each village, and Stephen of Duggleby has asked for Wharram because he knows it. He rides in with the constable behind him, puts his arms round William in front of everybody and pays for the ale. One man by Sunday, he says. Then he has two wooden blades brought out, because he wants to see what a winter behind the plough has made of his archer. Richard asks whether he knows Hull, and whether he has met a Robert Dobson there. I knew him, says Stephen. Is he well? He was well when I saw him. Isabel is filling a jug, and it runs over. When he pays, a folded letter with a thumb of brown wax comes out of his coat with the purse. He puts it back. It is for somebody who cannot read either, he says. A letter is always worth something to somebody.",
       "play": "Fight him with wooden blades in front of the alehouse. He is better. Afterwards drink with him. Those who know what is in John Carter's box can watch his hands. Those who look closely see that his belt was made for a broader man.",
       "lesson": {
         "with": "Stephen",
@@ -1149,7 +1223,7 @@
         "stephen"
       ],
       "what": "Stephen walks round the village with William. At the back of the tithe barn one board is loose. He has his arm in up to the shoulder, comes out with an ear of wheat and bites on a grain. Last year's, he says, and dry. If William talked at Malton, he adds: Sixteen, you said. Whoever has seen the box under the cart can ask him about Robert Dobson. He's dead, says Stephen. I was there. I hadn't the face to tell the old man. He takes money from men who would rather not go to the war, and wants William to look elsewhere. He has not forgotten Pocklington. And if William minds, his mother might like to hear about ten shillings.",
-      "play": "Walk with him and ask him things. He has an answer to everything.",
+      "play": "Walk with him and ask him things. He has an answer to everything. Whoever goes to Richard afterwards and says what he has heard finds him at the wheel of a cart. A Robert, says Richard. There are a hundred of them. He does not look up.",
       "choice": {
         "id": "price",
         "asks": "stephen",
@@ -1212,7 +1286,7 @@
         "robert-perysman",
         "thomas"
       ],
-      "what": "After mass William has to say who goes. Alan is the best bow in the village, and William made him that. He is also the only child of a widow. Magota screams across the churchyard at Stephen that she carried him on her hip at Duggleby and that he can go to France himself. Walter offers his ploughman. He talks about it without stopping, what the lad eats, what good legs he has and how dry the summers are over there, and Robert Perysman stands beside him with his hood in his hands. For twelve shillings a man from Malton would go. A careful man has put by thirteen since the autumn, and ten of them were meant for his mother, because they were Adam's.",
+      "what": "After mass William has to say who goes. Alan is the best bow in the village, because William made him that, and he is also the only child of a widow. Magota screams across the churchyard at Stephen that she carried him on her hip at Duggleby and that he can go to France himself. Walter offers his ploughman and talks about it without stopping, what the lad eats, what good legs he has and how dry the summers are over there, and Robert Perysman stands beside him with his hood in his hands. For twelve shillings a man from Malton would go. A careful man has put by thirteen since the autumn, and ten of them were meant for his mother, because they were Adam's.",
       "play": "Say a name in front of everybody.",
       "choice": {
         "id": "levy",
@@ -1220,28 +1294,28 @@
         "options": [
           {
             "id": "alan",
-            "text": "Alan.",
+            "text": "Alan goes.",
             "sets": {
               "levy": "alan"
             }
           },
           {
             "id": "servant",
-            "text": "Robert Perysman.",
+            "text": "Walter's ploughman goes.",
             "sets": {
               "levy": "servant"
             }
           },
           {
             "id": "self",
-            "text": "Himself.",
+            "text": "He goes himself.",
             "sets": {
               "levy": "self"
             }
           },
           {
             "id": "buy",
-            "text": "No one from here. Pay for the man from Malton.",
+            "text": "Send no one from here, and pay for the man from Malton.",
             "sets": {
               "levy": "bought"
             },
@@ -1267,7 +1341,7 @@
         "margaret",
         "stephen"
       ],
-      "what": "That evening there is one bowl too many on the table, as always. If William has crossed Stephen, he looks in at the door before he rides, to say goodbye to Adam's mother. Margaret asks whether it was raining when they left Adam.",
+      "what": "That evening there is one bowl too many on the table, as always. If William has crossed Stephen, he looks in at the door before he rides, to take leave of Adam's mother. Margaret asks whether it was raining when they left Adam.",
       "play": "Say it before Stephen does, or let the evening pass.",
       "choice": {
         "id": "truth",
@@ -1320,7 +1394,31 @@
                 "margaret"
               ]
             ],
-            "then": "Margaret says that Magota has only the one. Then she fills Adam's bowl and pushes it across the table to William."
+            "then": "Magota has only the one, says Margaret after a long while, and she would never have forgiven him for taking that one away as well. Then she fills Adam's bowl and pushes it across the table to William."
+          },
+          {
+            "id": "bare",
+            "text": "Tell her all of it. There is no money.",
+            "needs": [
+              "levy!=bought"
+            ],
+            "sets": {
+              "truth": "told",
+              "money": "owed"
+            },
+            "tells": [
+              [
+                "adam_left",
+                "william",
+                "margaret"
+              ],
+              [
+                "ten_shillings",
+                "william",
+                "margaret"
+              ]
+            ],
+            "then": "Margaret says that he still owes it, and she does not say to whom. Then she fills Adam's bowl and pushes it across the table to William."
           },
           {
             "id": "part",
@@ -1362,7 +1460,7 @@
         "nicholas",
         "henry-rogerson"
       ],
-      "what": "From Ascension Day four men watch the village at night. On Wednesdays and Fridays Sir Thomas leads the people round the fields and prays against the pestilence, which is said to be in the south again. Shortly before Whitsun two men come up from the mill without a light, pushing a handcart, and go straight to the loose board at the back of the tithe barn. One of them can be made to talk. They had it from a man in a blue coat at Malton, he says, last Monday. By last Monday Stephen should have been on the way to the ships with his archers. A week later a man and a woman stand at the gate with a child in a barrow and ask for an empty house.",
+      "what": "From Ascension Day four men watch the village at night. On Wednesdays and Fridays Sir Thomas leads the people round the fields and prays against the pestilence, which is said to be in the south again. Shortly before Whitsun two men come up from the mill without a light, pushing a barrow, and go straight to the loose board at the back of the tithe barn. One of them can be made to talk. They had it from a man in a blue coat at Malton, he says, last Monday. By last Monday Stephen should have been on the way to the ships with his archers. A week later a man and a woman stand at the gate with a child in a barrow and ask for an empty house.",
       "play": "Stand watch, hear who is on the road, meet the two in the dark. Then decide who comes in.",
       "choice": {
         "id": "watch",
@@ -1392,7 +1490,7 @@
         ]
       },
       "fight": {
-        "with": "two men with a handcart",
+        "with": "two men with a barrow",
         "arms": "staves and a knife",
         "avoid": "Shout. Dogs and neighbours do the rest.",
         "lost": {
@@ -1460,7 +1558,7 @@
         "cecily",
         "hugh"
       ],
-      "what": "Sir Thomas has buried six people in a fortnight. In the evening Cecily is hot and asks for water. William has the jug in his hand when Hugh knocks. Sir Thomas has the swelling under his arm. There is no other priest to be had, and he asks for William, now, because he will not last until morning.",
+      "what": "Sir Thomas has buried six people in a fortnight. In the evening Cecily is hot and asks for water. William has the jug in his hand when Hugh knocks at the door, out of breath. Sir Thomas has the swelling under his arm. There is no other priest to be had for miles, and he asks for William to come at once, because he will not last until morning.",
       "play": "Fill the jug. Then stay with Cecily, or go with Hugh.",
       "choice": {
         "id": "call",
@@ -1560,7 +1658,7 @@
         "margaret",
         "beatrice-carter"
       ],
-      "what": "From Lammas it rains. There are hands for half of the corn, and the sheaves stand in wet stooks and begin to grow where they stand. Walter pays sixpence a day and gets the reapers. The sick houses have none. Beatrice, John Carter's widow, is up before she is well and wants to know where her sickle is.",
+      "what": "It has rained since Lammas. There are hands for half of the corn, and the sheaves stand in wet stooks and begin to grow where they stand. Walter pays sixpence a day and gets the reapers, and the houses with the sick in them have none. Beatrice, John Carter's widow, is up before she is well and wants to know where her sickle is.",
       "play": "Share out the hands. Reap in the dry hours. If Agnes is still here, she sets the pace and the others try to keep up.",
       "choice": {
         "id": "hands",
@@ -1575,7 +1673,7 @@
           },
           {
             "id": "sick",
-            "text": "The sick houses first.",
+            "text": "Send them to the sick houses first.",
             "sets": {
               "hands": "sick"
             }
@@ -1613,7 +1711,7 @@
         "hugh",
         "henry-rogerson"
       ],
-      "what": "Richard has laid ten grains of this year's wheat on a wet cloth, and ten from under the barn door. Two of the new have sprouted, and nine of the old. Then he takes everybody to his bins and pulls the cloth down himself. There is seed for a quarter of the fields. In the tithe barn there is enough for all of them six times over. Whoever breaks a seal of the Church is shut out of it, and yesterday they buried William Nikson. They have brought their halves of the sticks.",
+      "what": "Richard has laid ten grains of this year's wheat on a wet cloth, and ten from under the barn door. Two of the new have sprouted, and nine of the old. Then he takes everybody to his bins and pulls the cloth down himself. There is seed for a quarter of the fields, and for less if some of it was sold at Malton. In the tithe barn there is enough for all of them six times over. Whoever breaks a seal of the Church is shut out of it, and yesterday they buried William Nikson. They have brought their halves of the sticks.",
       "play": "Everybody wants what he was promised, all at once. Decide whether the barn is opened, and in whose name. If it is, everybody who can stand threshes for a week.",
       "choice": {
         "id": "barn",
@@ -1680,7 +1778,7 @@
         "margaret",
         "henry-rogerson"
       ],
-      "what": "On Sunday Stephen drives in with two carts and five men. At the first house he asks whether the priest is still living. Then he holds up a sheet with a seal on it as big as a small loaf, lets Walter feel the king on his horse and says that he is to fetch corn for the king. The sacks that stand threshed on the barn floor fill both carts. Henry Rogerson, the constable, says that four neighbours ought to set the price first. Then the first cart rolls, with Richard leading the horse.\nWilliam takes the horse by the head and calls for Hugh. Stephen has never learned to read. Find my name, lad, he says. Third line, that's as far as I paid for. Hugh finds it. Then he finds the next one. Robert, son of Richard Dobson of Wharram. That's no order, says one of the five. My brother has one. His was for a tanner. Hugh reads on with his finger under the words. The king forgives Stephen of Duggleby that death, if he keeps the peace, and if he answers in court when anyone speaks against him. Everybody looks at Richard. Richard ties the horse to the ring in the wall before he turns round. The king forgave him Robert as long as he kept the peace, says the constable, and now he's stolen corn he can hang for both.",
+      "what": "On Sunday Stephen drives in with two carts and five men. At the first house he asks whether the priest is still living. Then he holds up a sheet with a seal on it as big as a small loaf and says that he is to fetch corn for the king. The sacks that stand threshed on the barn floor fill both carts. The constable says that four neighbours ought to set the price first. Then the first cart rolls, with Richard leading the horse.\nWilliam takes the horse by the head and calls for Hugh. Stephen has never learned to read. He tells the lad to find his name in the third line, because that is as far as he paid for. Hugh finds it, and then he finds the next one, which is that of Robert, the son of Richard Dobson of Wharram. One of the five looks over his shoulder. That is no order for corn, he says, because his brother has one of those, and he got it for a tanner. Hugh reads on with his finger under the words. The king forgives Stephen of Duggleby that death as long as he keeps the peace. Everybody looks at Richard. Richard ties the horse to the ring in the wall before he turns round. The king let him off for Robert as long as he kept the peace, says the constable, and now he can hang for the two of them.",
       "play": "Stop the horse, or let the cart roll and hear it from Hugh all the same. Fight at the barn with whoever stands by him. Then Stephen runs for the churchyard, three hundred paces, and William is the nearest to him.",
       "choice": {
         "id": "door",
@@ -1766,7 +1864,7 @@
         "magota",
         "thomas-hudson"
       ],
-      "what": "On the Tuesday after Michaelmas Master Gilbert sits on a stool upwind in the churchyard and will not come nearer. Hugh reads out what William has taken in, what he has laid out and what he still owes. Then people put their halves of the sticks on the table, one after another. For the dead somebody else brings them. After that Gilbert settles Margaret's land by the terms that he set a year ago. He has the sheet with the seal held up for him on a hayfork. The clerks had Robert's name from the coroner at Beverley, he says. A coroner writes down where a dead man came from. He is not paid to tell the father. The office now goes to the next holding. That is William Nikson's, and he was buried three weeks ago. The lad knows the tallies by now, says Thomas Hudson.",
+      "what": "On the Tuesday after Michaelmas Master Gilbert sits on a stool upwind in the churchyard and will not come nearer. Hugh reads out what William has taken in, what he has laid out and what he still owes. Then people put their halves of the sticks on the table, one after another. For the dead somebody else brings them. After that Gilbert settles Margaret's land by the terms that he set a year ago. He has the sheet with the seal held up for him on a hayfork. The clerks had Robert's name from the coroner at Beverley, he says. A coroner writes down where a dead man came from. He is not paid to tell the father. What a felon leaves belongs to the king, so Henry Rogerson has locked Stephen's blue coat in his meal chest until somebody asks for it. The office now goes to the next holding. That is William Nikson's, and he was buried three weeks ago. The lad knows the tallies by now, says Thomas Hudson.",
       "play": "Answer for the year, stick by stick. What else came of it he sees on the way home and at Martinmas.",
       "choice": {
         "id": "office",
@@ -1811,7 +1909,7 @@
       "if": [
         "stephen=church"
       ],
-      "what": "A man in a church has forty days. The four nearest villages have to guard him and share out the nights, and somebody has to feed him. The king has twice ordered another coroner. None has been chosen, and the old one stays away, so Stephen cannot swear himself out of the country. He plays dice with the guards and by the second week has won two hens and a hood. Richard carries the bowl to the church himself every evening and asks one question. What was it about? At first Stephen makes a joke. Later he lies. Then one evening he nods at William. Ask that one what he did with his brother, he says. On the way home Richard stops at Margaret's fire and asks her whether it is better to know.",
+      "what": "A man in a church has forty days. The four nearest villages have to guard him and share out the nights, and somebody has to feed him. The king has twice ordered another coroner. None has been chosen, and the old one stays away, so Stephen cannot swear himself out of the country. He plays dice with the guards and by the second week has won two hens and a hood. Richard carries the bowl to the church himself every evening and asks him what it was about. At first Stephen makes fun of it, and later he lies. Then one evening he nods at William and says that Richard should ask that one what he did with his brother. On the way home Richard stops at Margaret's fire and asks her whether it is better to know.",
       "play": "Sow, take his turn at the watch, go along with Richard on some of the evenings. Whoever has been shut out of the church hears it from the threshold. What Margaret answers depends on what William has told her. The sheet with the seal lies in William's chest. At Birdsall nobody can read either, and one look at it would get him four oxen for a week.",
       "otherwise": "Stephen lies in the churchyard, or he sits in the castle at York. Richard comes to William's door every evening instead and asks whether Stephen said anything.",
       "choice": {
@@ -1827,7 +1925,7 @@
           },
           {
             "id": "chest",
-            "text": "Leave it in the chest.",
+            "text": "Leave it in the chest, and say nothing.",
             "sets": {
               "paper": "kept"
             }
@@ -1882,7 +1980,7 @@
       "if": [
         "stephen=church"
       ],
-      "what": "On All Souls' Day the forty days are over, and from now on whoever feeds Stephen breaks the law. The evening before, he told Richard what it was about. They had played dice for a belt, and Robert lost. He wanted it back, because his father had made it. Stephen has worn it ever since. Now it lies on the bench with Richard's three notches on the inside. Ellen has come too, who cooked for Stephen for forty days. No, she says, before anybody has asked her. Then Richard wants to hear from William what Margaret did when he told her about Adam.",
+      "what": "On All Souls' Day the forty days are over, and from now on whoever feeds Stephen breaks the law. The evening before, he told Richard what it was about. They had played dice for a belt, and Robert lost it and wanted it back, because his father had made it. Stephen has worn it ever since. Now it lies on the bench with Richard's three notches on the inside. Richard has known it since the first evening, but he wanted to hear it said. Ellen has come too, who cooked for Stephen for forty days. No, she says, before anybody has asked her. Then Richard wants to hear from William what Margaret did when he told her about Adam.",
       "play": "Open the church door. In law Richard has nothing to decide. But the village can call the constable or keep quiet, and tonight it will do what Richard says. What he says depends on William, and on whether William has an answer.",
       "otherwise": "Richard walks to Beverley to ask where they put the strangers in 1365. William can go with him.",
       "choice": {
@@ -1915,7 +2013,7 @@
             "sets": {
               "end": "plough"
             },
-            "then": "Richard looks at the belt for a long time. He can have the boy's bed, he says. He can lie awake in it."
+            "then": "Richard looks at the belt for a long time, and then he says that Stephen can have the boy's bed and lie awake in it."
           },
           {
             "id": "away",
@@ -1959,6 +2057,674 @@
       "what": "At Martinmas William stands above the church at first light and counts the smoke. On the sown strips the wheat is through. He walks down past every house that he had something to do with in this year. In the evening a man comes up the Beverley road with a sack on his shoulder, a stranger who asks for work. William catches himself looking past him, down the road.",
       "play": "Count. Then walk down, and home.",
       "basis": "C"
+    },
+    {
+      "id": "letter",
+      "part": 5,
+      "date": "1369-11-12",
+      "because": [
+        "camp",
+        "levy",
+        "seal",
+        "truth",
+        "green"
+      ],
+      "place": "his mother's house",
+      "people": [
+        "william",
+        "margaret",
+        "cecily",
+        "hugh"
+      ],
+      "finds": [
+        [
+          "adam_lives",
+          "hugh"
+        ],
+        [
+          "letter_kept",
+          "william"
+        ]
+      ],
+      "tells": [
+        [
+          "adam_lives",
+          "hugh",
+          "margaret"
+        ],
+        [
+          "adam_lives",
+          "hugh",
+          "william"
+        ]
+      ],
+      "what": "Nobody has asked for the goods of the felon, and Henry Rogerson's wife needs her meal chest. So Stephen's blue coat comes to Margaret, who is to cut it down for whoever is cold. Whoever sewed that lining was no tailor, she says, and pulls the thread. Between cloth and lining lies a folded letter with a thumb of brown wax on it. The outside says Wharram, Hugh reads, on the Wolds. It is for Margaret the widow. A chaplain has written it for somebody who cannot write, in a castle on a long water in the north of Scotland, on the Friday after Candlemas. Her son Adam greets her. He is alive. Two days after the others had gone a carter lifted him up, because his cart was going that way. Friars had him until winter. Then Scots came by from Saint James, who had been there with the earl of Mar, and one of them, a burgess of Inverness, paid what he had cost. With the ship it makes forty shillings, and until they are served he may not leave. Then Hugh stops, because the last line is not Latin. Tell Will, it says. It is dated three months before Stephen came for his archer. He had it in his coat when he paid for the ale and asked for one man by Sunday.",
+      "play": "Hold the light for Hugh. The last line is as this player deserves it. If he said in Spain that a cart was coming, it says that the cart came. If he said that there was none, it says that there was one after all. If he gave him the bottle, it says that Adam still has the bottle. Whoever has kept silent until now has to say something, because Margaret asks what cart. If Stephen is alive and near he can be asked. You'd have stopped being afraid of me, he says. Then Margaret takes the stone up beside the hearth. The tallies, if William still has them, hang on Richard's peg until Whitsun, for five shillings, as in other years.",
+      "choice": {
+        "id": "north",
+        "asks": "margaret",
+        "options": [
+          {
+            "id": "silver",
+            "text": "Take her eight shillings from under the stone.",
+            "sets": {
+              "north": "silver"
+            },
+            "pence": 96
+          },
+          {
+            "id": "sword",
+            "text": "Leave them where they are and take the sword. Somebody always pays a man with a sword.",
+            "sets": {
+              "north": "sword"
+            }
+          },
+          {
+            "id": "bread",
+            "text": "Take bread, the blue coat and nothing else.",
+            "sets": {
+              "north": "coat"
+            }
+          }
+        ]
+      },
+      "basis": "C",
+      "source": "C on ground that is E and R. Sick men and unpaid wages in Castile: Froissart (Johnes 1848, i, p. 379), Knighton ii p. 122. Scots to Saint James in the winter of 1367 to 1368: safe-conduct for Thomas, Earl of Mar, 20 September 1367, Rotuli Scotiae i p. 915. A letter in a chaplain's Latin, folded and closed with wax: R"
+    },
+    {
+      "id": "carrier",
+      "part": 5,
+      "date": "1369-11-15",
+      "because": [
+        "letter"
+      ],
+      "place": "the carriers' yard at York",
+      "people": [
+        "william",
+        "simon-tait",
+        "martin"
+      ],
+      "what": "In a yard behind Walmgate stands a cart with cloth, two horses before it and nobody beside it. In Stonegate a young writer called Martin has read the letter to William once more and wanted nothing for it. He had seen the outside of it before, he said. A burgess of Perth has hired Simon Tait of Berwick to bring him this one load. He has lost his man at Martinmas, when the year of a servant is over, and he does not want to go alone. He asks three things. Whether William can use that, whether he sings, and what sort of man the brother is for whom he goes so far. The seat has room for two. He pays nothing and wants nothing, and William sleeps under the cart with the dog. The cart stands low on its axles. It is too heavy for cloth, but William has only loaded sheaves until now.",
+      "play": "Find the yard, look at the horses' feet, load. Whoever has the prisoner in the castle may see him first: Stephen sits behind a grating and wants to know who has his coat. Then they go out by the north gate. What the player says of Adam here reaches the castle before him, because Simon tells Bethoc, and Bethoc tells everybody.",
+      "choice": {
+        "id": "like",
+        "asks": "simon-tait",
+        "options": [
+          {
+            "id": "better",
+            "text": "Better than me at everything.",
+            "sets": {
+              "like": "better"
+            }
+          },
+          {
+            "id": "slow",
+            "text": "Slow to get up in the morning.",
+            "sets": {
+              "like": "slow"
+            }
+          },
+          {
+            "id": "silent",
+            "text": "I left him behind.",
+            "sets": {
+              "like": "told"
+            }
+          }
+        ]
+      },
+      "basis": "C",
+      "source": "servants hired at Martinmas in the north: Goldberg. No regular carrier is proved for these years (Sharpe pp. 11, 19), so he is a man hired for one load"
+    },
+    {
+      "id": "cross",
+      "part": 5,
+      "date": "1369-11-20",
+      "because": [
+        "carrier"
+      ],
+      "place": "the hill above Durham",
+      "people": [
+        "william",
+        "simon-tait"
+      ],
+      "what": "Above Durham the road goes by a stone cross. On this hill the men of the north took the king of Scots, three and twenty years ago, with two arrows in him and still biting. Simon's father held horses there and sold the story for the rest of his life. The Scots have been paying for their king ever since, he says, so many marks each midsummer, and every one of them that Simon meets pays a little of it. He finds it funny that a man goes north now to buy one back. The horses rest, and rain comes up the valley.",
+      "play": "Sit beside him while it goes on, and talk. The wheels cut deep into the road, and by now William has loaded and unloaded that cloth five times.",
+      "choice": {
+        "id": "load",
+        "asks": "simon-tait",
+        "options": [
+          {
+            "id": "asked",
+            "text": "Ask him what else is under the cloth.",
+            "sets": {
+              "load": "asked"
+            },
+            "tells": [
+              [
+                "false_load",
+                "simon-tait",
+                "william"
+              ]
+            ],
+            "then": "Simon looks at the ears of his horses. They are arrowheads, he says, six thousand of them and no shafts, and he has never asked what they want them for up there."
+          },
+          {
+            "id": "unasked",
+            "text": "Say nothing of it, and climb up.",
+            "sets": {
+              "load": "unasked"
+            }
+          }
+        ]
+      },
+      "basis": "R",
+      "source": "battle by Durham, 17 October 1346. The ransom: 56,000 marks left in June 1369, 4,000 a year, Bain iv no. 154"
+    },
+    {
+      "id": "tweed",
+      "part": 5,
+      "date": "1369-11-27",
+      "because": [
+        "cross",
+        "truce"
+      ],
+      "place": "the Tweed below Berwick",
+      "people": [
+        "william",
+        "simon-tait",
+        "john-horsley"
+      ],
+      "what": "Berwick is the king of England's, and beyond the river everything is the king of Scots'. There has been no bridge as long as Simon can remember, so carts go over on a flat boat. Before the landing stands John Horsley with two men, who look under covers for the wardens of the march. Cloth may go over in a truce. Corn, horses, English silver, bows and arrows may not. He puts his hand flat on the load and pushes.",
+      "play": "Speak for the cart, or stand back from it. A lie has to fit what Simon has said before. Whoever has asked him on the road knows what he is lying about. And whoever carries his mother's silver had better have it in his shoe.",
+      "choice": {
+        "id": "tweed",
+        "asks": "john-horsley",
+        "options": [
+          {
+            "id": "swear",
+            "text": "Swear that it is cloth down to the boards.",
+            "sets": {
+              "tweed": "sworn"
+            }
+          },
+          {
+            "id": "show",
+            "text": "Lift the cover for him.",
+            "sets": {
+              "tweed": "shown"
+            },
+            "needs": [
+              "load=asked"
+            ]
+          },
+          {
+            "id": "pay",
+            "text": "Put a groat on the wheel, and look at the river.",
+            "sets": {
+              "tweed": "paid"
+            },
+            "pence": -4
+          }
+        ]
+      },
+      "basis": "C",
+      "source": "a ferry over the Tweed at Berwick, November 1369: Bain iv no. 157. No corn, horses, bows, arrows or armour to Scotland: Close Rolls xii p. 382, Rotuli Scotiae i p. 931. That the bridge was gone is R"
+    },
+    {
+      "id": "ponies",
+      "part": 5,
+      "date": "1369-12-04",
+      "because": [
+        "tweed"
+      ],
+      "place": "a yard by the Tay at Perth",
+      "people": [
+        "william",
+        "bethoc"
+      ],
+      "what": "Beyond Perth no cart goes on. A woman called Bethoc lets ponies for the hills and goes with them herself. She has four languages, and she does not say much in any of them. King David has just been at Inverness with half of the kingdom, she says, and the Lord of the Isles came in to him and bent his knee. At Christmas he has to send three boys of his house for it. Everybody who had a pony to let has made money of it. She has carried flour to Urquhart all summer, enough for a dozen men, and the king has paid it for thirty. Now nobody goes that way until the spring. She looks at William's shoes. Simon pays for the ponies if his load has come through. Otherwise William has to pay for his own, or he works it off on the way.",
+      "play": "Bargain with her, help with the packs, learn to walk behind a pony. She will leave at first light.",
+      "basis": "R",
+      "source": "John of Islay submits at Inverness, 15 November 1369, with three hostages to be given at Christmas: Invernessiana pp. 69-70, Penman pp. 30-31. The king was back at Aberdeen on 4 December"
+    },
+    {
+      "id": "pass",
+      "part": 5,
+      "date": "1369-12-08",
+      "because": [
+        "camp",
+        "ponies"
+      ],
+      "place": "the hill road over the Mounth",
+      "people": [
+        "william",
+        "bethoc"
+      ],
+      "what": "On the second day in the hills it begins to snow, and by noon they cannot see the last pony from the first. An old man with a pack of combs has walked behind them since Dunkeld. Now he sits down beside the track and says that he will come after them presently. Bethoc turns round without a word, takes the load off the last pony and sets it in the snow. He is lifted up. The packs she fetches the next day, alone. At night in the stone house on the pass she asks why William looked at her like that. They had no cart, he says. You had backs, says Bethoc.",
+      "play": "Lift the old man. The game lets the player lift him with the same keys as Adam in Spain, and this time his knees hold. Then sit by a fire of heather stalks and answer her, or do not.",
+      "choice": {
+        "id": "pass",
+        "asks": "bethoc",
+        "options": [
+          {
+            "id": "told",
+            "text": "Tell her how it was in Spain.",
+            "sets": {
+              "pass": "told"
+            }
+          },
+          {
+            "id": "work",
+            "text": "Go out and see to the ponies.",
+            "sets": {
+              "pass": "silent"
+            }
+          }
+        ]
+      },
+      "basis": "C",
+      "source": "Comyn's Road from Blair to Ruthven. Officers of Inverness came to Perth in mid-January, so the hills were crossed in winter: Exchequer Rolls ii pp. 248, 278, 320. Where they slept is not known"
+    },
+    {
+      "id": "gate",
+      "part": 5,
+      "date": "1369-12-15",
+      "because": [
+        "letter",
+        "pass",
+        "submission"
+      ],
+      "place": "the gatehouse at Urquhart",
+      "people": [
+        "william",
+        "bethoc",
+        "duncan",
+        "adam"
+      ],
+      "tells": [
+        [
+          "short_watch",
+          "duncan",
+          "william"
+        ]
+      ],
+      "what": "From Inverness one goes by boat, half a day against the wind. Then the castle stands on its rock in the grey, with water on three sides, and it looks as if a hundred men lived there. They land below it and walk round to the gate. The bridge is down and nobody is on it. Thirteen spears lean in a rack that was made for thirty. Duncan of the Aird, who keeps the place for its constable and has seen none of the king's forty pounds since Lammas, wants to know what an Englishman sells in December. From the wall above somebody says in broad Yorkshire that this one never could sell anything. Adam is thinner, and he comes down the stair with one hand on the wall, one step after the other, as people do who have lost their toes. He looks at William for a long time and tells him that he is late.",
+      "play": "Take an oar. Land in the bay, go round over the bridge and into the gate. What does one say first? Whoever has brought his mother's silver can put it into his hand.",
+      "choice": {
+        "id": "purse",
+        "asks": "adam",
+        "options": [
+          {
+            "id": "pay",
+            "text": "Put Mother's silver into his hand.",
+            "sets": {
+              "purse": "back"
+            },
+            "needs": [
+              "north=silver"
+            ],
+            "pence": -96,
+            "then": "Adam counts it and finds that it is eight, when it used to be ten."
+          },
+          {
+            "id": "sorry",
+            "text": "I've told Mother about it.",
+            "sets": {
+              "purse": "told"
+            },
+            "needs": [
+              "truth=told|part"
+            ]
+          },
+          {
+            "id": "shoe",
+            "text": "Did you find the other shoe?",
+            "sets": {
+              "purse": "shoe"
+            },
+            "then": "Adam begins to laugh and cannot stop, and has to sit down on the stair."
+          },
+          {
+            "id": "nothing",
+            "text": "Say nothing, and take his arm on the stair.",
+            "sets": {
+              "purse": "arm"
+            }
+          }
+        ]
+      },
+      "basis": "C",
+      "source": "Robert Chisholm as keeper, 40 pounds a year at the king's will: Exchequer Rolls ii pp. 143, 187; Mackay pp. 33-37. How many men were there is not known"
+    },
+    {
+      "id": "hut",
+      "part": 5,
+      "date": "1369-12-15",
+      "because": [
+        "home",
+        "gate"
+      ],
+      "place": "Adam's house at Urquhart",
+      "people": [
+        "william",
+        "adam",
+        "muriel",
+        "ewen"
+      ],
+      "what": "Adam lives against the inner wall in a house of turf and wattle, with a fire in the middle. The woman who sits at it is called Muriel, and her father has cattle in the glen. She understands more than she says. Muriel's brother Ewen sits by the fire. It was he who carried the letter as far as York, and he has just heard to whom he gave it. Behind the wattle a girl of seven months is asleep. She is called Margaret. Before he knew that she was coming he had not known what to write. The burgess has sold his forty shillings to Duncan, and Duncan takes something off for every winter that Adam stands on the wall. Muriel puts out four bowls, though only three of them can eat. Adam says that the fourth is for whoever comes, because that is how it is done here. The one thing for which he has never forgiven the village is the smell of Walter's pigs. Then he wants to hear who is dead. When William comes to the six cold houses, Adam is surprised that he did not know, because everybody knew.",
+      "play": "Eat, name the dead, hold the child. If William has come in the blue coat Ewen stands up when he sees it. Adam asks one question. What did she say, when you came home without me?",
+      "choice": {
+        "id": "hut",
+        "asks": "adam",
+        "options": [
+          {
+            "id": "truth",
+            "text": "Tell him what he told her that evening.",
+            "sets": {
+              "hut": "truth"
+            }
+          },
+          {
+            "id": "kind",
+            "text": "She puts out a bowl for you every evening.",
+            "sets": {
+              "hut": "bowl"
+            },
+            "needs": [
+              "truth!=told"
+            ]
+          },
+          {
+            "id": "ate",
+            "text": "She filled your bowl, and I ate it.",
+            "sets": {
+              "hut": "bowl"
+            },
+            "needs": [
+              "truth=told"
+            ]
+          },
+          {
+            "id": "later",
+            "text": "Ask him when he is coming home.",
+            "sets": {
+              "hut": "when"
+            }
+          }
+        ]
+      },
+      "basis": "C",
+      "source": "timber buildings of the thirteenth to the fifteenth century outside the ditch: Historic Environment Scotland, statement of significance pp. 1-3. The house and those in it are ours"
+    },
+    {
+      "id": "roll",
+      "part": 5,
+      "date": "1369-12-20",
+      "because": [
+        "smoke",
+        "gap",
+        "hut"
+      ],
+      "place": "the hall at Urquhart",
+      "people": [
+        "william",
+        "adam",
+        "duncan",
+        "maurice",
+        "muriel",
+        "mor"
+      ],
+      "what": "In January the accounts of the north are heard at Perth, and before that a clerk of the king's chamberlain rides round to see what the king pays for. The roll of Urquhart has thirty men. The wages of seventeen who are not there have gone into the roof, says Duncan, and some of them into Duncan. If it comes out the castle gets another keeper, and Adam's forty shillings are owed to a stranger. Maurice the chaplain has written the roll and has not slept. Adam has thought of something. He has it from home, he says. It works with houses.",
+      "play": "Go round the bay and find seventeen people who can stand on a wall for a morning: the miller and his sons, Muriel's father, herdsmen, two women with their hair under a helmet. Old Mor comes as well. She was a child when Moray came in the night and did not get in, and when King Robert came up the glen at the start of a winter and nobody was there to fight him. This is Drostan's glen, she says, and kings only pass through it. Or go to the clerk before he comes.",
+      "choice": {
+        "id": "wall",
+        "asks": "duncan",
+        "options": [
+          {
+            "id": "fill",
+            "text": "Fill the wall.",
+            "sets": {
+              "wall": "full"
+            }
+          },
+          {
+            "id": "few",
+            "text": "Let the thirteen stand where he can see them, and tell him about the roof.",
+            "sets": {
+              "wall": "true"
+            }
+          },
+          {
+            "id": "stand",
+            "text": "Fill the wall, and stand on it himself as Alan of the Wolds.",
+            "sets": {
+              "wall": "stood"
+            },
+            "needs": [
+              "north=sword"
+            ]
+          }
+        ]
+      },
+      "basis": "C",
+      "source": "castles of the king to be inspected, June 1368: Records of the Parliaments of Scotland 1368/6/15. A keeper of Roxburgh under inquiry for unfit men instead of a garrison, 1362: Bain iv no. 64. One man shown at several musters: French ordinance of 30 April 1351. The case at Urquhart is ours"
+    },
+    {
+      "id": "count",
+      "part": 5,
+      "date": "1369-12-21",
+      "because": [
+        "roll"
+      ],
+      "place": "the wall at Urquhart",
+      "people": [
+        "william",
+        "adam",
+        "duncan",
+        "bethoc",
+        "muriel",
+        "mor",
+        "andrew-dyke"
+      ],
+      "what": "On Saint Thomas's day, when there are not seven hours of light, Master Andrew of Dyke rides up to the ditch with two men and a pair of tables for his ink. He counts from the saddle, because it is cold. Then he counts again. The fourth from the left is Old Mor. It takes as long as it takes, and nobody on the wall may cough.",
+      "play": "Go along the wall behind the merlons and give a hood here and a spear there. When the clerk rides round to the water side, those who have been counted run through the yard and stand there as well. If the wall was left as it is, stand beside Duncan while he explains the roof.",
+      "basis": "C",
+      "source": "castles of the king to be inspected, June 1368: Records of the Parliaments of Scotland 1368/6/15. A keeper of Roxburgh under inquiry for unfit men instead of a garrison, 1362: Bain iv no. 64. One man shown at several musters: French ordinance of 30 April 1351. The case at Urquhart is ours"
+    },
+    {
+      "id": "water",
+      "part": 5,
+      "date": "1370-01-06",
+      "because": [
+        "camp",
+        "count",
+        "submission"
+      ],
+      "place": "the water gate at Urquhart",
+      "people": [
+        "william",
+        "adam",
+        "duncan",
+        "muriel"
+      ],
+      "what": "Whoever has counted a garrison talks about it, and so does whoever has stood on the wall for a penny. On the night of Epiphany two boats come over the loch without a light. Fourteen men from the west side want the ponies in the yard, and they know how few there are to stop them. The king's peace has been sworn at Inverness for seven weeks. Adam is on the stair above the water gate, because he does not sleep much. When it is over he lies at the foot of the stair with a leg that points the wrong way.",
+      "play": "Hear the oars. Wake whoever there is, and hold the stair, which is as wide as one man. Or open the stable and let the ponies out into the dark, so that nobody has anything to fight for.",
+      "choice": {
+        "id": "night",
+        "asks": "duncan",
+        "options": [
+          {
+            "id": "stair",
+            "text": "Hold the stair.",
+            "sets": {
+              "ponies": "kept"
+            }
+          },
+          {
+            "id": "ponies",
+            "text": "Open the stable and drive the ponies out.",
+            "sets": {
+              "ponies": "out"
+            }
+          }
+        ]
+      },
+      "fight": {
+        "with": "four men on the stair, one after the other",
+        "arms": "axes, a sword, knives",
+        "avoid": "Open the stable and drive the ponies out into the dark.",
+        "by": [
+          "stair"
+        ],
+        "lost": {
+          "text": "They step over William on the stair, and seven ponies swim after their boats across the loch. Somebody has put a coat under his head.",
+          "sets": {
+            "ponies": "lost"
+          }
+        }
+      },
+      "basis": "C",
+      "source": "raids in the north in these years: Registrum Moraviense pp. 164-165 (1364), Cameron p. 13. None on Loch Ness is recorded"
+    },
+    {
+      "id": "boat",
+      "part": 5,
+      "date": "1370-01-06",
+      "because": [
+        "camp",
+        "pass",
+        "water"
+      ],
+      "place": "the landing at Urquhart",
+      "people": [
+        "william",
+        "adam",
+        "muriel",
+        "bethoc"
+      ],
+      "what": "Maurice can bless a leg, but he cannot set one. The friars at Inverness can, and they are fifteen miles off at the other end of the water. It is hours until light, the wind has gone round to the north, and Adam is very hot by now. He has one shoe on. He looks up at the men who stand round him with the torch until he finds William among them, and then he asks him whether there is a cart.",
+      "play": "Lift him. He is as heavy as he was in Spain. It is forty steps down to the water, and the player has to go all of them.",
+      "choice": {
+        "id": "boat",
+        "asks": "adam",
+        "options": [
+          {
+            "id": "now",
+            "text": "There's a boat. Take him out now, in the dark.",
+            "sets": {
+              "boat": "now"
+            }
+          },
+          {
+            "id": "light",
+            "text": "Wait for daylight, and sit with him.",
+            "sets": {
+              "boat": "light"
+            }
+          }
+        ]
+      },
+      "basis": "C",
+      "source": "the Dominicans of Inverness, 10 pounds a year from the king: Exchequer Rolls ii p. 329. Parliament at Perth, 18 February 1370, on wrongs of royal officers since 1357: Records of the Parliaments of Scotland 1370/2/11-13. That they set bones is R"
+    },
+    {
+      "id": "friars",
+      "part": 5,
+      "date": "1370-03-10",
+      "because": [
+        "gate",
+        "count",
+        "boat"
+      ],
+      "place": "the friars' house at Inverness",
+      "people": [
+        "william",
+        "adam",
+        "muriel",
+        "maurice"
+      ],
+      "what": "In March Adam stands up between two friars. It is more than two years and a half since he lay in that village. Eight of the forty shillings are still open, and Duncan has sent Maurice with the paper. From Perth comes news that the parliament sends judges into every shire to ask what the king's officers have done in the last twelve years. Duncan has become very friendly. The passes are open again. Margaret is trying to stand as well and does it better than her father. Bethoc has a pony that is too old for the hills, and wants nothing for it. He has a house here now, and there are people who have only ever known him with a stick. And yet he has not seen the sea of corn below the church in five years. He would like somebody to tell him what to do, but William has done enough of that.",
+      "play": "Sit in the sun by the wall and settle it. Whoever takes over what Adam still owes has to serve it himself, on the wall at Urquhart, until Whitsun.",
+      "choice": {
+        "id": "adam",
+        "asks": "adam",
+        "options": [
+          {
+            "id": "home",
+            "text": "Put eight shillings on the bench, and take them all home.",
+            "sets": {
+              "adam": "home",
+              "paid": "silver"
+            },
+            "needs": [
+              "north=silver",
+              "purse!=back"
+            ],
+            "pence": -96
+          },
+          {
+            "id": "own",
+            "text": "Let Adam lay his own eight on the bench, and take them all home.",
+            "sets": {
+              "adam": "home",
+              "paid": "silver"
+            },
+            "needs": [
+              "purse=back"
+            ]
+          },
+          {
+            "id": "wages",
+            "text": "Remind Maurice of what the wall was worth to Duncan.",
+            "sets": {
+              "adam": "home",
+              "paid": "duncan"
+            },
+            "needs": [
+              "wall=full|stood"
+            ]
+          },
+          {
+            "id": "stays",
+            "text": "Stay here, then, and I'll tell her.",
+            "sets": {
+              "adam": "stays"
+            }
+          },
+          {
+            "id": "instead",
+            "text": "Go home, and I'll serve what is left.",
+            "sets": {
+              "adam": "instead"
+            }
+          }
+        ]
+      },
+      "basis": "C",
+      "source": "the Dominicans of Inverness, 10 pounds a year from the king: Exchequer Rolls ii p. 329. Parliament at Perth, 18 February 1370, on wrongs of royal officers since 1357: Records of the Parliaments of Scotland 1370/2/11-13. That they set bones is R"
+    },
+    {
+      "id": "again",
+      "part": 5,
+      "date": "1370-04-14",
+      "because": [
+        "home",
+        "letter",
+        "friars"
+      ],
+      "place": "west row",
+      "people": [
+        "william",
+        "adam",
+        "margaret",
+        "cecily",
+        "richard"
+      ],
+      "what": "On Easter Day towards evening somebody comes up the Beverley road. Two people at a gate look at him, and then nobody looks past him. Richard Dobson gets up from his wall. Margaret is coming from the pond with two pails, and she puts one of them down. Is Adam seeing to the horse? she asks.",
+      "play": "Walk up through the village once more. What there is to answer depends on who has come. If Adam is with him, there is a horse, and he is. If he has stayed, William has a lock of a child's hair in a cloth. If William serves for him, it is Adam who comes on the old pony, with Muriel and the child behind him, and she asks him the same question about Will.",
+      "basis": "C",
+      "source": "Easter Sunday of 1370 was 14 April"
     }
   ],
   "derived": [
@@ -2088,7 +2854,7 @@
         "p4=made",
         "rent=lost"
       ],
-      "text": "Margaret's half stays in her apron. She is looking at Walter.",
+      "text": "Margaret keeps her half in her apron and looks at Walter.",
       "promise": "p4",
       "kept": false
     },
@@ -2188,6 +2954,15 @@
         "money=spent"
       ],
       "text": "There are three bowls on Margaret's table, and William eats out of Adam's. Magota has not been told whose ten shillings went to the man from Malton."
+    },
+    {
+      "id": "bowl-owed",
+      "at": "walk",
+      "if": [
+        "truth=told",
+        "money=owed"
+      ],
+      "text": "There are three bowls on Margaret's table, and William eats out of Adam's. He lays a penny beside it whenever he has one."
     },
     {
       "id": "bowl-out",
@@ -2358,7 +3133,7 @@
         "rent=saved",
         "gap=truth"
       ],
-      "text": "The year came in short. Margaret keeps her two oxgangs and still owes thirty-six shillings."
+      "text": "The year came in short. Master Gilbert left Margaret her two oxgangs, because Walter wanted the cold land with them for nothing, and she still owes thirty-six shillings."
     },
     {
       "id": "rent-lost",
@@ -2472,7 +3247,7 @@
       "if": [
         "gap=truth"
       ],
-      "text": "The roll says twenty-four, for the first time since the second pestilence. The rent of the six cold houses is shared out among the others. The Nelsons left by night rather than pay their part.",
+      "text": "The roll says twenty-four, for the first time since the second pestilence. The rent of the six cold houses is shared out among the others, and each of the twelve who swore has paid forty pence. The Nelsons left by night rather than pay their part.",
       "counts": {
         "stand": -2,
         "smoke": -1
@@ -2484,7 +3259,7 @@
       "if": [
         "gap=seed"
       ],
-      "text": "Nine sacks of Richard's seed paid the rent at Martinmas. He has not ploughed the cold land since.",
+      "text": "Nine sacks of Richard's seed paid the rent at Martinmas. He has not ploughed the cold land since, and at Whitsun he sold two oxen for the other half.",
       "counts": {
         "seed": -5,
         "stand": -1
@@ -2637,7 +3412,7 @@
       "if": [
         "agnes=taken"
       ],
-      "text": "The best reaper in the parish worked at Fimber this harvest."
+      "text": "The best reaper in the parish worked at Fimber this harvest, and at Wharram they looked over the hill and counted what it had cost them."
     },
     {
       "id": "hundred",
@@ -2683,7 +3458,7 @@
         "robert!=isabel",
         "alan=home"
       ],
-      "text": "Isabel has her answer about Robert now. Alan has asked her again."
+      "text": "Isabel has her answer about Robert now, and Alan has asked her again."
     },
     {
       "id": "isabel-late",
@@ -2700,7 +3475,7 @@
       "if": [
         "price=paid"
       ],
-      "text": "Six men gave Stephen twenty pence each to be forgotten, and William looked elsewhere.",
+      "text": "Six men gave Stephen twenty pence each so that he would forget their names, and William, who stood beside him the whole time, looked elsewhere.",
       "counts": {
         "stand": -1
       }
@@ -2730,7 +3505,7 @@
       "if": [
         "levy=alan"
       ],
-      "text": "Alan went to Calais with the others. The army is not back.",
+      "text": "Alan went to Calais with the others. The army is not back yet, and his mother goes up to the road every evening to look.",
       "counts": {
         "sown": -2,
         "stand": -1
@@ -2801,7 +3576,7 @@
       "if": [
         "board!=robbed"
       ],
-      "text": "The two who came for the loose board in May left a handcart behind. Maud uses it for the oven wood."
+      "text": "The two who came for the loose board in May left a barrow behind. Maud uses it for the oven wood."
     },
     {
       "id": "barrow-in",
@@ -2830,7 +3605,7 @@
       "if": [
         "watch=sent"
       ],
-      "text": "In August somebody found a barrow at Burdale."
+      "text": "In August somebody found a barrow at Burdale with the wheel gone, and nobody could say whose it was."
     },
     {
       "id": "forsworn",
@@ -2974,7 +3749,7 @@
         "barn!=shut",
         "call=stayed"
       ],
-      "text": "When the barn was counted, thirty-one sheaves were missing. William had the key and could not say where they were."
+      "text": "When the barn was counted, thirty-one sheaves were missing. William had the key for all that time, and he could not tell the man who counted them where they were."
     },
     {
       "id": "henry-hurt",
@@ -3001,7 +3776,7 @@
       "if": [
         "cart=gone"
       ],
-      "text": "One of Stephen's two carts got away with eight sacks.",
+      "text": "One cart got away.",
       "counts": {
         "seed": -5
       }
@@ -3012,7 +3787,7 @@
       "if": [
         "stephen=dead"
       ],
-      "text": "Stephen lies on the north side of the church. Richard took a belt off him that he had made himself, and will never know more than that."
+      "text": "Stephen lies on the north side of the church. Nobody has asked yet who killed a man whom the king had forgiven, and Henry Rogerson has written to nobody, because he cannot write. Richard took a belt off him that he had made himself."
     },
     {
       "id": "held",
@@ -3020,7 +3795,7 @@
       "if": [
         "stephen=held"
       ],
-      "text": "Stephen sat one night in Henry Rogerson's stocks. Richard sat beside him and asked what it had been about, and got a joke. In the morning the constable took Stephen to York."
+      "text": "Stephen sat one night in Henry Rogerson's stocks. Richard sat beside him and asked what it had been about, and got a jest. In the morning the constable took Stephen to York."
     },
     {
       "id": "peg",
@@ -3028,7 +3803,7 @@
       "if": [
         "stephen=church"
       ],
-      "text": "Robert's belt hangs on its peg in Richard's house."
+      "text": "Robert's belt hangs on its peg in Richard's house, and nobody has worn it since Stephen took it off."
     },
     {
       "id": "oxen",
@@ -3170,6 +3945,282 @@
         "barn=shut"
       ],
       "text": "1371. The king loses his suit for the church. The prior's man opens the barn. The rats have had three years."
+    },
+    {
+      "id": "stone-empty",
+      "at": "north",
+      "if": [
+        "north=silver"
+      ],
+      "text": "The stone beside Margaret's hearth lies loose. There is nothing under it any more."
+    },
+    {
+      "id": "stone-full",
+      "at": "north",
+      "if": [
+        "north=sword"
+      ],
+      "text": "Margaret still has eight shillings under the stone beside her hearth, and Richard still does not know."
+    },
+    {
+      "id": "coat-north",
+      "at": "north",
+      "if": [
+        "north=coat"
+      ],
+      "text": "Stephen's blue coat has been over the hills to Urquhart. It has kept out the snow better than it ever kept a secret."
+    },
+    {
+      "id": "heads-sworn",
+      "at": "north",
+      "if": [
+        "load=asked",
+        "tweed=sworn"
+      ],
+      "text": "William swore at the Tweed that six thousand arrowheads were cloth. They were at Perth a week later."
+    },
+    {
+      "id": "cloth-sworn",
+      "at": "north",
+      "if": [
+        "load=unasked",
+        "tweed=sworn"
+      ],
+      "text": "William swore at the Tweed that Simon's load was cloth down to the boards. He believed it."
+    },
+    {
+      "id": "heads-lost",
+      "at": "north",
+      "if": [
+        "tweed=shown"
+      ],
+      "text": "John Horsley kept six thousand arrowheads at the Tweed, and the better of the two horses. Simon Tait has not sung since."
+    },
+    {
+      "id": "groat",
+      "at": "north",
+      "if": [
+        "tweed=paid"
+      ],
+      "text": "John Horsley, who looks under covers at the Tweed, has a groat that he did not have before."
+    },
+    {
+      "id": "like-better",
+      "at": "north",
+      "if": [
+        "like=better"
+      ],
+      "text": "Bethoc has told Adam that he is better than William at everything. Adam has asked her who found that out."
+    },
+    {
+      "id": "like-slow",
+      "at": "north",
+      "if": [
+        "like=slow"
+      ],
+      "text": "Bethoc calls Adam the slow one. He knows from whom she has it."
+    },
+    {
+      "id": "like-told",
+      "at": "north",
+      "if": [
+        "like=told"
+      ],
+      "text": "Simon Tait knew about Valladolid, and so Bethoc knew, and so the castle knew before William was in the gate."
+    },
+    {
+      "id": "hill-told",
+      "at": "north",
+      "if": [
+        "pass=told"
+      ],
+      "text": "Bethoc has walked over from the glen three times to see how Adam's leg does. She has never said why."
+    },
+    {
+      "id": "hill-silent",
+      "at": "north",
+      "if": [
+        "pass=silent"
+      ],
+      "text": "Bethoc still thinks that the Englishman does not like old men."
+    },
+    {
+      "id": "eight-of-ten",
+      "at": "north",
+      "if": [
+        "purse=back"
+      ],
+      "text": "Adam got eight shillings of his mother's at the gate of Urquhart, and said that two were missing."
+    },
+    {
+      "id": "mother-knows",
+      "at": "north",
+      "if": [
+        "purse=told",
+        "truth=told"
+      ],
+      "text": "Adam knows that Margaret has heard about the ten shillings. He has asked twice how she looked."
+    },
+    {
+      "id": "mother-half",
+      "at": "north",
+      "if": [
+        "purse=told",
+        "truth=part"
+      ],
+      "text": "Adam knows that Margaret was told he had been alive when they marched. He asked whether that was all of it."
+    },
+    {
+      "id": "other-shoe",
+      "at": "north",
+      "if": [
+        "purse=shoe"
+      ],
+      "text": "The other shoe had been under the straw all the time. Adam has told everybody at Urquhart about it."
+    },
+    {
+      "id": "no-word",
+      "at": "north",
+      "if": [
+        "purse=arm"
+      ],
+      "text": "Neither of the brothers has said anything about ten shillings. Both know how many there were."
+    },
+    {
+      "id": "hut-truth",
+      "at": "north",
+      "if": [
+        "hut=truth"
+      ],
+      "text": "Adam knows word for word what William said at home on the first evening."
+    },
+    {
+      "id": "hut-bowl",
+      "at": "north",
+      "if": [
+        "hut=bowl"
+      ],
+      "text": "Muriel puts out one bowl too many every evening now. She thinks that it is an English custom."
+    },
+    {
+      "id": "hut-when",
+      "at": "north",
+      "if": [
+        "hut=when"
+      ],
+      "text": "William has asked Adam once when he is coming home. Adam has gone on asking himself."
+    },
+    {
+      "id": "roll-full",
+      "at": "north",
+      "if": [
+        "wall=full"
+      ],
+      "text": "The king's clerk has written down thirty men at Urquhart. Nine of them were women, and one had a beard of sheep's wool."
+    },
+    {
+      "id": "roll-true",
+      "at": "north",
+      "if": [
+        "wall=true"
+      ],
+      "text": "Duncan of the Aird will lose his place at Urquhart at Whitsun. The roof over it is the best one on the loch."
+    },
+    {
+      "id": "roll-stood",
+      "at": "north",
+      "if": [
+        "wall=stood"
+      ],
+      "text": "On the king's roll of Urquhart stands an archer called Alan of the Wolds. Two shillings of wages wait for him."
+    },
+    {
+      "id": "ponies-kept",
+      "at": "north",
+      "if": [
+        "ponies=kept"
+      ],
+      "text": "Urquhart has all its ponies, and two axes that nobody has asked for since."
+    },
+    {
+      "id": "ponies-out",
+      "at": "north",
+      "if": [
+        "ponies=out"
+      ],
+      "text": "Duncan's men needed three days to find the ponies of Urquhart in the snow, and the last of them stood in the chapel."
+    },
+    {
+      "id": "ponies-lost",
+      "at": "north",
+      "if": [
+        "ponies=lost"
+      ],
+      "text": "Seven ponies from Urquhart are on the west side of the loch, and Muriel's father can name every one of them."
+    },
+    {
+      "id": "leg-kept",
+      "at": "north",
+      "if": [
+        "boat=now"
+      ],
+      "text": "Adam walks with a stick."
+    },
+    {
+      "id": "leg-lost",
+      "at": "north",
+      "if": [
+        "boat=light"
+      ],
+      "text": "Adam has lost one leg below the knee. He says that he saves a shoe by it."
+    },
+    {
+      "id": "duncan-paid",
+      "at": "north",
+      "if": [
+        "paid=duncan"
+      ],
+      "text": "Duncan of the Aird paid the last eight shillings for Adam and tells people that he was robbed in his own hall."
+    },
+    {
+      "id": "silver-paid",
+      "at": "north",
+      "if": [
+        "paid=silver"
+      ],
+      "text": "The eight shillings from under Margaret's stone went to a pilgrim at Inverness who had stopped asking for them."
+    },
+    {
+      "id": "five-bowls",
+      "at": "north",
+      "if": [
+        "adam=home"
+      ],
+      "text": "There are five bowls on Margaret's table now, and none of them is clean."
+    },
+    {
+      "id": "lock-of-hair",
+      "at": "north",
+      "if": [
+        "adam=stays"
+      ],
+      "text": "Margaret keeps a lock of a child's hair in the fourth bowl. He has one of his own, she says."
+    },
+    {
+      "id": "counts-again",
+      "at": "north",
+      "if": [
+        "adam=instead"
+      ],
+      "text": "William counts the smoke over the glen of Urquhart from the wall. Eight. He is free at Whitsun."
+    },
+    {
+      "id": "asks-for-coat",
+      "at": "north",
+      "if": [
+        "end=coast|away"
+      ],
+      "text": "At Perth a man in a borrowed coat asked Simon Tait whether anybody at Wharram had found a letter."
     }
   ],
   "village": {

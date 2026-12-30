@@ -605,7 +605,7 @@ pub(crate) struct Moment {
 
 impl Moment {
     /// The pose of this man, by his number in the scene, and his sword.
-    fn of(&self, man: usize) -> Option<(&Frame, Rigid)> {
+    pub(crate) fn of(&self, man: usize) -> Option<(&Frame, Rigid)> {
         let place = self.who.iter().position(|who| *who == man);
         let round = || self.round.iter().find(|it| it.0 == man);
         match place {

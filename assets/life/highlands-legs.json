@@ -1,0 +1,340 @@
+{
+ "about": "The journey from York to Castle Urquhart and home again, leg by leg northward. 'line' is the way of the axle of the cart, of the pony or of the boat, in the metres of the place, and 'levels' how high the ground or the water lies at its two ends. 'days' and 'kilometres' lie between the leg before and this one. 'hours' are those of the clock when he sees it, on the way north and on the way home. Made by tools/highlands/carriage.py, so change it there. docs/history/highland-road.md has the sources; E is evidence, R reconstruction and C something we decided.",
+ "legs": [
+  {
+   "place": "york",
+   "guide": "simon-tait",
+   "horse": "carrier",
+   "by": "cart",
+   "fare": 36,
+   "days": 0.0,
+   "kilometres": 0.0,
+   "hours": [7.2, 14.6],
+   "pace": 1.25,
+   "said": [
+    {
+     "after": 14.0,
+     "north": "Hold on to the rail. Bootham has more holes than houses.",
+     "home": "There she is. You can smell the Ouse from here."
+    },
+    {
+     "after": 62.0,
+     "north": "By tonight we are in Easingwold, if the forest lets us through."
+    }
+   ],
+   "basis": "C. R A carter with a cart of his own, for a common carrier with a fixed road is not proved before about 1420",
+   "line": [
+    [-449.52, 20.64],
+    [-459.44, 30.62],
+    [-468.76, 38.04],
+    [-479.28, 45.94],
+    [-490.44, 57.42],
+    [-507.35, 69.56],
+    [-523.61, 82.66],
+    [-534.96, 93.42],
+    [-544.38, 102.5],
+    [-551.44, 108.32]
+   ],
+   "levels": [1.337, 1.117]
+  },
+  {
+   "place": "galtres",
+   "guide": "simon-tait",
+   "horse": "carrier",
+   "by": "cart",
+   "fare": 36,
+   "weather": "overcast",
+   "days": 0.35,
+   "kilometres": 18.0,
+   "hours": [14.2, 9.6],
+   "pace": 1.15,
+   "said": [
+    {
+     "after": 14.0,
+     "north": "The forest of Galtres. Keep your purse under your shirt.",
+     "home": "Galtres again. Half a day, and you sleep in your own bed."
+    },
+    {
+     "after": 54.0,
+     "north": "A knight robbed people here. The king pardoned him for it."
+    },
+    {
+     "after": 118.0,
+     "north": "It gets drier behind Thirsk."
+    }
+   ],
+   "events": [
+    {
+     "what": "toll",
+     "after": [57.0, 92.0],
+     "odds": 0.34,
+     "who": [
+      "road-forester"
+     ]
+    },
+    {
+     "what": "robbers",
+     "after": [72.0, 74.0],
+     "odds": 0.22,
+     "who": [
+      "road-robber-1",
+      "road-robber-2"
+     ]
+    },
+    {
+     "what": "wheel",
+     "after": [100.0, 40.0],
+     "odds": 0.25,
+     "who": []
+    }
+   ],
+   "basis": "E Sir Thomas Ughtred was pardoned in October 1366 for robberies here. R a cart paid for its way through a forest. C the words",
+   "line": [
+    [0.0, -76.0],
+    [0.24, -69.3],
+    [0.64, -62.61],
+    [1.19, -55.91],
+    [1.93, -49.22],
+    [2.81, -42.52],
+    [3.75, -35.83],
+    [4.66, -29.13],
+    [5.44, -22.43],
+    [6.05, -15.74],
+    [6.45, -9.04],
+    [6.62, -2.35],
+    [6.53, 4.35],
+    [6.19, 11.04],
+    [5.63, 17.74],
+    [4.88, 24.43],
+    [3.99, 31.13],
+    [3.05, 37.83],
+    [2.13, 44.52],
+    [1.33, 51.22],
+    [0.69, 57.91],
+    [0.26, 64.61],
+    [0.06, 71.3],
+    [0.0, 78.0]
+   ],
+   "levels": [-0.352, -1.147]
+  },
+  {
+   "place": "border",
+   "guide": "simon-tait",
+   "horse": "carrier",
+   "by": "cart",
+   "fare": 36,
+   "weather": "clearing",
+   "days": 10.0,
+   "kilometres": 225.0,
+   "hours": [10.4, 16.2],
+   "pace": 1.25,
+   "said": [
+    {
+     "after": 12.0,
+     "north": "That is the sea. Berwick lies behind the next hill.",
+     "home": "England. The beer gets better from here."
+    },
+    {
+     "after": 56.0,
+     "north": "The warden's men look for bows, corn, armour and English money."
+    },
+    {
+     "after": 122.0,
+     "north": "The bridge at Berwick has been down all my life. We take the ferry."
+    }
+   ],
+   "events": [
+    {
+     "what": "search",
+     "after": [95.0, null],
+     "odds": 1.0,
+     "who": [
+      "road-watch-1",
+      "road-watch-2"
+     ]
+    },
+    {
+     "what": "wheel",
+     "after": [null, 88.0],
+     "odds": 0.25,
+     "who": []
+    }
+   ],
+   "basis": "E The order of January 1368 against taking coin, corn, bows and armour to Scotland, and the broken bridge. R the watch on the road",
+   "line": [
+    [-0.0, -76.0],
+    [-0.17, -69.3],
+    [-0.45, -62.61],
+    [-0.88, -55.91],
+    [-1.46, -49.22],
+    [-2.2, -42.52],
+    [-3.02, -35.83],
+    [-3.86, -29.13],
+    [-4.64, -22.43],
+    [-5.33, -15.74],
+    [-5.89, -9.04],
+    [-6.28, -2.35],
+    [-6.48, 4.35],
+    [-6.45, 11.04],
+    [-6.16, 17.74],
+    [-5.6, 24.43],
+    [-4.81, 31.13],
+    [-3.89, 37.83],
+    [-2.93, 44.52],
+    [-2.01, 51.22],
+    [-1.21, 57.91],
+    [-0.58, 64.61],
+    [-0.19, 71.3],
+    [-0.0, 78.0]
+   ],
+   "levels": [2.853, -2.399]
+  },
+  {
+   "place": "drumochter",
+   "guide": "bethoc",
+   "horse": "bethocs",
+   "his": "garron",
+   "by": "pony",
+   "fare": 12,
+   "weather": "fair",
+   "days": 13.0,
+   "kilometres": 265.0,
+   "hours": [11.8, 13.2],
+   "pace": 1.05,
+   "said": [
+    {
+     "after": 8.0,
+     "north": "The cart stays in Perth. From there it is ponies."
+    },
+    {
+     "after": 70.0,
+     "north": "Drumochter. No house for two days.",
+     "home": "Down there it is warmer."
+    }
+   ],
+   "basis": "R Carts went as far as Perth. E Parliament called the men of Atholl and Badenoch rebels in 1366. C the words",
+   "line": [
+    [-0.0, -76.0],
+    [-0.11, -74.05],
+    [-0.23, -72.1],
+    [-0.35, -70.15],
+    [-0.48, -68.2],
+    [-0.62, -66.25],
+    [-0.76, -64.3],
+    [-0.92, -62.35],
+    [-1.08, -60.41],
+    [-1.26, -58.46],
+    [-1.44, -56.51],
+    [-1.63, -54.56],
+    [-1.83, -52.61],
+    [-2.04, -50.66],
+    [-2.25, -48.71],
+    [-2.47, -46.76],
+    [-2.69, -44.81],
+    [-2.9, -42.86],
+    [-3.12, -40.91],
+    [-3.33, -38.96],
+    [-3.53, -37.01],
+    [-3.72, -35.06],
+    [-3.9, -33.11],
+    [-4.06, -31.16],
+    [-4.2, -29.22],
+    [-4.33, -27.27],
+    [-4.43, -25.32],
+    [-4.51, -23.37],
+    [-4.56, -21.42],
+    [-4.59, -19.47],
+    [-4.59, -17.52],
+    [-4.56, -15.57],
+    [-4.5, -13.62],
+    [-4.41, -11.67],
+    [-4.29, -9.72],
+    [-4.14, -7.77],
+    [-3.95, -5.82],
+    [-3.74, -3.87],
+    [-3.49, -1.92],
+    [-3.21, 0.03],
+    [-2.92, 1.97],
+    [-2.59, 3.92],
+    [-2.25, 5.87],
+    [-1.9, 7.82],
+    [-1.54, 9.77],
+    [-1.17, 11.72],
+    [-0.79, 13.67],
+    [-0.42, 15.62],
+    [-0.06, 17.57],
+    [0.29, 19.52],
+    [0.63, 21.47],
+    [0.95, 23.42],
+    [1.26, 25.37],
+    [1.53, 27.32],
+    [1.79, 29.27],
+    [2.01, 31.22],
+    [2.2, 33.16],
+    [2.36, 35.11],
+    [2.49, 37.06],
+    [2.57, 39.01],
+    [2.62, 40.96],
+    [2.62, 42.91],
+    [2.59, 44.86],
+    [2.52, 46.81],
+    [2.41, 48.76],
+    [2.27, 50.71],
+    [2.1, 52.66],
+    [1.92, 54.61],
+    [1.72, 56.56],
+    [1.52, 58.51],
+    [1.31, 60.46],
+    [1.11, 62.41],
+    [0.93, 64.35],
+    [0.76, 66.3],
+    [0.6, 68.25],
+    [0.46, 70.2],
+    [0.33, 72.15],
+    [0.21, 74.1],
+    [0.1, 76.05],
+    [0.0, 78.0]
+   ],
+   "levels": [-6.343, 6.381]
+  },
+  {
+   "place": "urquhart",
+   "guide": "gillecrist",
+   "by": "boat",
+   "fare": 4,
+   "days": 4.0,
+   "kilometres": 122.0,
+   "hours": [13.6, 8.4],
+   "pace": 1.5,
+   "said": [
+    {
+     "after": 20.0,
+     "north": "The wind is behind us. Half a day from Inverness.",
+     "home": "Sit still in the middle."
+    },
+    {
+     "after": 190.0,
+     "north": "There is the castle. It looks as if a hundred men lived there."
+    }
+   ],
+   "basis": "R No record of a boat on the loch in that century has been found, but heavy goods came to a castle on the water by water",
+   "line": [
+    [80.0, 330.0],
+    [72.0, 296.0],
+    [63.0, 262.0],
+    [52.0, 228.0],
+    [38.0, 196.0],
+    [21.0, 166.0],
+    [5.0, 142.0],
+    [-9.0, 123.0],
+    [-16.0, 113.5],
+    [-20.3, 108.3],
+    [-21.4, 106.2],
+    [-20.9, 104.5],
+    [-19.6, 102.9],
+    [-17.85, 100.7]
+   ],
+   "levels": [0.0, 0.0]
+  }
+ ]
+}

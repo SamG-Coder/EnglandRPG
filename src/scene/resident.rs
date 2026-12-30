@@ -290,6 +290,8 @@ pub(super) struct Outfit {
     hidden: Vec<u32>,
     change: bool,
     pub light: bool,
+    /// What lies below his skin was worked out for its corners as they are.
+    tissue: bool,
     pub armed: bool,
     pub vertices: usize,
     maps: Vec<Swatch>,
@@ -444,9 +446,13 @@ impl Outfit {
                 None
             };
             ensure!((1..=16).contains(&item.link), "invalid ring of mail");
+            // A hat or a coif sits on his head and does not hang, so it can do
+            // without.
+            let sits = ["hat", "coif"].contains(&item.slot.as_str());
+            let stiff = m.light || sits && !asset.with_extension("cloth").is_file();
             let cloth = item
                 .fabric
-                .filter(|_| !m.light)
+                .filter(|_| !stiff)
                 .map(|fabric| {
                     ensure!(
                         m.motion.is_some()
@@ -496,6 +502,7 @@ impl Outfit {
             items,
             change,
             light: m.light,
+            tissue: path.with_file_name("anatomy.hga").is_file() && !m.light,
             armed: m.armed,
             vertices,
             maps,
@@ -675,12 +682,42 @@ impl Outfit {
                 } else {
                     coverage::sort(&mut item, &self.hidden, self.change, vertices, indices)?
                 };
+                scene.vertices.truncate(start + item.vertices);
+                scene.indices.truncate(first + 3 * item.triangles);
+                // Some points can belong to both lips, most of all in a form with
+                // fewer faces.
+                let free = !self.tissue && shoulders.is_none();
+                let whole = item.sections.first().filter(|s| s.layer == Layer::Skin);
+                if free && let (Some(a), Some(skin)) = (&actor, whole) {
+                    let (skin, rest) = scene.indices[first..].split_at_mut(3 * skin.triangles);
+                    let next = skin.iter().max().map_or(0, |k| k + 1);
+                    let own = &scene.vertices[start..];
+                    let point = |k: u32| own[k as usize].position.truncate();
+                    let both = mouth::part(a.walk.stature, skin, point);
+                    for k in rest.iter_mut().filter(|k| **k >= next) {
+                        *k += both.len() as u32;
+                    }
+                    let copies = Vec::from_iter(both.iter().map(|&k| own[k as usize]));
+                    let at = start + next as usize;
+                    scene.vertices.splice(at..at, copies);
+                    item.vertices += both.len();
+                    // Everything behind the skin lies so much further on.
+                    let halves = |s: Stretch| {
+                        let cut = next.saturating_sub(s.to).min(s.count);
+                        let behind = Stretch {
+                            from: s.from + cut,
+                            to: s.to + cut + both.len() as u32,
+                            count: s.count - cut,
+                        };
+                        [Stretch { count: cut, ..s }, behind]
+                    };
+                    strands = strands.into_iter().flat_map(halves).collect();
+                    strands.retain(|s| s.count > 0);
+                }
                 strands.iter_mut().for_each(|s| s.to += start as u32);
                 if let Some(a) = &mut actor {
                     a.strands = strands;
                 }
-                scene.vertices.truncate(start + item.vertices);
-                scene.indices.truncate(first + 3 * item.triangles);
             }
             bulk::each(&mut scene.indices[first..], |_, piece| {
                 for i in piece {
@@ -747,6 +784,18 @@ impl Outfit {
                                 walk.context("a shared walk")?.mouth = Some(mouth);
                                 lips = own;
                             }
+                        }
+                    }
+                    // The light form from near by has kept the line between the lips
+                    // and the rims of the lids, so its people can speak too.
+                    if section.layer == Layer::Skin && light && a.walk.mouth.is_none() {
+                        openings = Lids::read(&a.walk, point, ids);
+                        let lining = |k: u32| scene.vertices[k as usize].uv.z == -1.;
+                        if let Some((mouth, own)) = Mouth::read(&a.walk, ids, point, lining)
+                            && let Some(walk) = std::sync::Arc::get_mut(&mut a.walk)
+                        {
+                            walk.mouth = Some(mouth);
+                            lips = own;
                         }
                     }
                     if section.binding == Some(Region::Skin) {
@@ -828,6 +877,9 @@ impl Outfit {
         if let Some(mut a) = actor {
             ensure!(!a.pieces.is_empty(), "missing animated skin");
             layers::split(scene, &mut a, &own);
+            if light && let Some(walk) = std::sync::Arc::get_mut(&mut a.walk) {
+                walk.light = true;
+            }
             a.walk.make_room(a.room(a.dress));
             scene.actors.push(a);
         }

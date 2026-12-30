@@ -1,6 +1,7 @@
 //! Swept walking and eye height on the room mesh and exported site surfaces.
 
 mod chase;
+pub(crate) mod lofts;
 
 use crate::{
     motion::{Kind, Time},
@@ -256,6 +257,13 @@ fn root(parent: &mut [usize], mut i: usize) -> usize {
     i
 }
 
+/// A leaf that hangs in its frame, and how far down and up it reaches.
+#[derive(Clone, Copy, Debug)]
+pub struct Shut {
+    pub solid: Obstacle,
+    pub heights: [f32; 2],
+}
+
 /// A copy shares the large part, which never changes once it is prepared.
 #[derive(Clone)]
 pub struct Footing {
@@ -267,6 +275,10 @@ pub struct Footing {
     /// Whoever moves can make `moving` anew.
     later: Vec<Obstacle>,
     pub moving: Vec<Obstacle>,
+    /// The leaves near the player that are shut (src/viewer/living/doors.rs).
+    pub doors: Vec<Shut>,
+    /// The stairs or the upper room where the player is.
+    pub aloft: Option<lofts::Aloft>,
     /// The two corners of each leaf of the gate where it stands open.
     leaves: Vec<[Vec2; 2]>,
     home: Vec2,
@@ -292,6 +304,8 @@ impl Footing {
             blocks: vec![],
             added: 0,
             later: vec![],
+            doors: vec![],
+            aloft: None,
             moving: vec![],
             leaves: vec![],
             home,
@@ -377,6 +391,8 @@ impl Footing {
                 home: scene.camera.eye.truncate(),
                 added: 0,
                 later: vec![],
+                doors: vec![],
+                aloft: None,
             };
             return ground.clear(ground.home).then_some(ground);
         }
@@ -472,6 +488,8 @@ impl Footing {
             blocks,
             added: 0,
             later: Vec::new(),
+            doors: Vec::new(),
+            aloft: None,
             moving: Vec::new(),
             leaves: Vec::new(),
             home: scene.camera.eye.truncate(),
@@ -491,7 +509,8 @@ impl Footing {
     }
 
     fn others(&self) -> impl Iterator<Item = &Obstacle> {
-        self.moving.iter().chain(&self.later)
+        let doors = self.doors.iter().map(|it| &it.solid);
+        self.moving.iter().chain(&self.later).chain(doors)
     }
 
     /// The two corners of the ground.
@@ -513,7 +532,10 @@ impl Footing {
     /// How far the ground rises towards the east and the north on one metre.
     pub(crate) fn rise(&self, p: Vec2) -> Vec2 {
         let Rect { lo, hi } = self.floor.bounds;
-        let z = |d: Vec2| self.floor.sample((p + d).clamp(lo, hi - 0.01));
+        let z = |d: Vec2| {
+            let ground = || self.floor.sample((p + d).clamp(lo, hi - 0.01));
+            self.aloft(p + d, true).unwrap_or_else(ground)
+        };
         Vec2::AXES.map(|d| z(0.5 * d) - z(-0.5 * d)).into()
     }
 
@@ -542,6 +564,9 @@ impl Footing {
     }
 
     pub fn clear(&self, p: Vec2) -> bool {
+        if let Some(clear) = self.clear_above(p) {
+            return clear;
+        }
         let area = self.floor.bounds;
         p.cmpge(area.lo + RADIUS).all()
             && p.cmple(area.hi - RADIUS).all()
@@ -692,11 +717,15 @@ impl Footing {
                 fraction: 1.,
                 normal: Vec2::ZERO,
             };
-            for b in self.barriers(p, v) {
-                b.sweep(p, v, &mut hit);
-            }
-            for b in self.others() {
-                b.sweep(p, v, &mut hit);
+            if let Some(above) = self.above(p) {
+                above.iter().for_each(|b| b.sweep(p, v, &mut hit));
+            } else {
+                for b in self.barriers(p, v) {
+                    b.sweep(p, v, &mut hit);
+                }
+                for b in self.others() {
+                    b.sweep(p, v, &mut hit);
+                }
             }
             let next = p + v * hit.fraction;
             if !self.clear(next) {
@@ -710,7 +739,8 @@ impl Footing {
             let tangent = hit.normal.perp();
             v = tangent * v.dot(tangent);
         }
-        p.extend(EYE + self.floor.support(p))
+        let ground = || self.floor.support(p);
+        p.extend(EYE + self.aloft(p, true).unwrap_or_else(ground))
     }
 }
 

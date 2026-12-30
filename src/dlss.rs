@@ -198,11 +198,11 @@ impl Dlss {
         self.driver.presentation_images()
     }
 
-    pub fn display(&self, q: &Queue, set: vk::DescriptorSet) {
+    pub fn display(&self, q: &Queue, set: vk::DescriptorSet, soft: bool) {
         #[cfg(ngx)]
-        self.driver.display(q, set);
+        self.driver.display(q, set, soft);
         #[cfg(not(ngx))]
-        let _ = (q, set);
+        let _ = (q, set, soft);
     }
 }
 

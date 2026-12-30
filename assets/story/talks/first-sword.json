@@ -1,0 +1,26 @@
+{
+ "id": "first-sword",
+ "arc": "work",
+ "basis": "C",
+ "with": "nicholas",
+ "days": ["1368-09-05", "1368-09-14"],
+ "hours": [6, 19],
+ "hint": "Z   Draw your sword and put it away again",
+ "parts": {
+  "start": [
+   {"who": "nicholas", "say": "That's twice you've gone past me this morning, and that grip of yours rattles like a loose shutter. Let me look at it.", "shot": "both"},
+   {"who": "william", "say": "It was all right when I left Bordeaux. Then it got wet on the ship."},
+   {"who": "nicholas", "say": "It would. Hold it up for me, will you? I've got soot all over my hands.", "hand": "open"},
+   {"wait": 1.0, "who": "nicholas", "shot": "hands"},
+   {"who": "nicholas", "say": "I'd give you tenpence for it the way it is. Or you give me fourpence, and I'll see that it stays on when you swing it."},
+   {"ask": [{"say": "I'll think about it.", "then": "think"}, {"say": "Who'd want to buy a sword here?", "then": "who"}]}
+  ],
+  "think": [
+   {"who": "nicholas", "say": "There's no hurry, I've still got three scythes to do. But put it away now, because Henry's coming up the lane."}
+  ],
+  "who": [
+   {"who": "nicholas", "say": "In Wharram? Nobody. I'd have to take it to Malton with me and wait until some lord's man comes by who's lost his."},
+   {"who": "nicholas", "say": "Put it away again now. Henry's coming up the lane, and he worries."}
+  ]
+ }
+}

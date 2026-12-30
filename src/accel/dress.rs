@@ -107,6 +107,32 @@ impl World {
         changed
     }
 
+    /// Copies whose place something else has taken, such as a door that turns.
+    /// Returns whether anything has changed.
+    pub(super) fn hide(&mut self, hidden: &[usize]) -> Result<bool> {
+        const RAYS: u32 = 0xff00_0000;
+        if self.hidden == hidden {
+            return Ok(false);
+        }
+        let before = std::mem::replace(&mut self.hidden, hidden.to_vec());
+        let mut rows = vec![];
+        for &i in before.iter().chain(hidden) {
+            let slot = self.kinds.len() + i;
+            let pose = self.poses.get_mut(slot).context("no such copy")?;
+            pose.triangle_and_mask &= !RAYS;
+            if !self.hidden.contains(&i) {
+                pose.triangle_and_mask |= RAYS & !FIXED;
+            }
+            rows.push((slot * size_of::<Instance>(), *pose));
+        }
+        self.instances.patch(|put| {
+            for (at, row) in &rows {
+                put(*at, bytemuck::bytes_of(row));
+            }
+        })?;
+        Ok(true)
+    }
+
     /// Show what everybody has on in the pose that was handed over. Returns
     /// whether anything came or went. The scene structure cannot be refitted
     /// after that, and what came has to be built.
