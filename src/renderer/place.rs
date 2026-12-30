@@ -30,6 +30,9 @@ pub struct Form {
 
 pub struct Place {
     pub form: Form,
+    /// Those that it needs, if the place before it was made for others. After
+    /// that they are those of that place.
+    pub(super) programs: Option<Programs>,
     pub world: World,
     pub(super) cache: Option<Cache>,
     pub(super) pose: Pose,
@@ -172,6 +175,7 @@ impl Place {
                 broad_water: (s.parts.iter())
                     .any(|p| p.layer == Some(crate::nvidia::layers::Layer::Water)),
             },
+            programs: None,
             world,
             cache,
             loaded: pose.clone(),
@@ -219,6 +223,14 @@ pub struct Over {
 }
 
 impl Place {
+    /// It can take the place of one with that form from now on.
+    pub fn suits(&mut self, g: &Arc<Gpu>, settings: Settings, before: Form) -> Result<()> {
+        if self.form != before {
+            self.programs = Some(Programs::new(g, settings, self.form)?);
+        }
+        Ok(())
+    }
+
     /// How it looks now.
     pub fn pose(&self) -> &Pose {
         &self.pose
@@ -296,13 +308,15 @@ impl Renderer {
             !self.q.pending(),
             "the card still works on the place before"
         );
-        ensure!(
-            place.form == self.place.form,
-            "that place needs other programs: {:?} and not {:?}",
-            place.form,
-            self.place.form
-        );
+        let own = (place.form != self.place.form).then(|| {
+            let forms = [place.form, self.place.form];
+            let why = || format!("that place needs other programs: {forms:?}");
+            place.programs.take().with_context(why)
+        });
+        let own = own.transpose()?;
         std::mem::swap(&mut self.place, place);
+        // What he leaves keeps those that it needs, for he can come back.
+        place.programs = own.map(|own| std::mem::replace(&mut self.programs, own));
         self.bind();
         Ok(())
     }

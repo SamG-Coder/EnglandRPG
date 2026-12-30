@@ -30,6 +30,7 @@ pub use fire::{CARRIED, Coals, FLAME_POINTS, Flame, Iron};
 mod ground_test;
 #[cfg(test)]
 mod hearth_test;
+mod held;
 mod history;
 mod launch;
 #[cfg(test)]
@@ -80,8 +81,7 @@ mod listen;
 mod place;
 mod power;
 mod presentation_check;
-use place::Form;
-pub use place::{Over, Place};
+pub use place::{Form, Over, Place};
 mod rain;
 mod sky;
 mod stains;
@@ -168,6 +168,7 @@ struct Frame {
     clay: Vec4,
     stands: Vec4,
     lens: Vec4,
+    held: UVec4,
 }
 
 #[repr(C)]
@@ -848,6 +849,8 @@ pub struct Renderer {
     sky: sky::Sky,
     listener: Option<Buffer>,
     meter: Option<meter::Meter>,
+    /// The last picture of the place before, while it fades.
+    held: Option<held::Held>,
     pub settings: Settings,
 }
 /// What a renderer has beside the place that it shows. Another place can take
@@ -1016,6 +1019,7 @@ impl Renderer {
             frame_index: 0,
             valid: false,
             last_power: 0.,
+            held: None,
             settings,
         };
         renderer.bind();
@@ -1352,6 +1356,7 @@ impl Renderer {
             clay: self.place.clay,
             stands: self.place.stands,
             lens: self.place.lens,
+            held: held::Held::frame(self.held.as_ref()),
             torches,
             sparks,
             sight: crate::legend::sight(self.mark, self.dot, self.camera, f.output),
