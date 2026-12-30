@@ -44,6 +44,8 @@ const FITS: [f32; 2] = [0.95, 1.85];
 /// Whoever wants to speak to him stops there, and begins when he is so near.
 const COMES: f32 = 1.3;
 const BEGINS: f32 = 2.2;
+/// Seconds after which somebody speaks from elsewhere too.
+const WAITS: f32 = 6.;
 const PACE: f32 = 1.25;
 /// So near to the one with whom he speaks all others have to be.
 pub(super) const NEAR: f32 = 3.2;
@@ -177,6 +179,9 @@ pub(super) struct Speech {
     sent: Vec<String>,
     /// Seconds until somebody may begin by himself.
     rests: f32,
+    /// For how long he has been near somebody who is still on the way to the
+    /// place from which that one speaks, in seconds.
+    waited: f32,
     /// The lens has just gone to another place.
     cut: bool,
     /// Those who stand before the lens and have nothing to do with it.
@@ -854,7 +859,14 @@ impl Speech {
             // Whoever speaks from a place has to be there first.
             let place = talk.stands.get(&talk.with).filter(|_| talk.calls.is_some());
             let there = place.is_none_or(|[it, _]| at.distance(Vec2::from(*it)) < 0.4);
-            if far < talk.calls.unwrap_or(BEGINS) && there && talk.cast().all(all) {
+            // In a small house he can be in the way himself.
+            let near = far < talk.calls.unwrap_or(BEGINS);
+            self.waited = if near && !there {
+                self.waited + now.dt
+            } else {
+                0.
+            };
+            if near && (there || self.waited > WAITS) && talk.cast().all(all) {
                 begins = Some(Arc::new(talk.clone()));
                 break;
             }

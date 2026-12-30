@@ -18,12 +18,13 @@ const float LEAST=-20.;
 // light is, and how much of all belongs to the player.
 shared uint counted[4u*STEPS];
 
-// Whose body or clothes are here: 1 the player, 2 other people, else 0.
+// Whose body or clothes are here: 1 the player, 2 other people, else 0. Those
+// on whom no blood stays, because they have no room for it, are in group 7.
 // See Transform::from_part in src/renderer.rs.
 uint whose(uint i) {
     uint tag=objectNumber(hitInfo[i].z);
     uint group=tag==0u?0u:(objects[tag-1u].flags.w>>11u)&7u;
-    return group<3u?group:0u;
+    return group==7u?2u:group<3u?group:0u;
 }
 
 // Ray Reconstruction takes the raw light of single paths, and nothing smooths

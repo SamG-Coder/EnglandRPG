@@ -339,6 +339,13 @@ fn she_calls_from_where_she_stands() {
             it.step(1. / 30.);
         }
         assert_eq!(it.living.speaks(), begins, "{aside} {far}");
+        if aside > 0. {
+            // He stands in her way, so she does not wait for ever.
+            for _ in 0..120 {
+                it.step(1. / 30.);
+            }
+            assert!(it.living.speaks());
+        }
         let errand = it.living.parish.errands.get("margaret");
         assert!(errand.is_none_or(|it| it.post.is_some()), "{errand:?}");
     }
