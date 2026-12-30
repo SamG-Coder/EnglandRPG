@@ -1,0 +1,406 @@
+{
+ "about": "Where people of the story stand who do not live in the village or in York, in the form of assets/life/rounds.json. They come on top of the others there. The basis says E for evidence, R for reconstruction, C for something we decided.",
+ "village": {
+  "places": [],
+  "days": [
+   {
+    "id": "gilbert",
+    "basis": "C, he comes for the court and goes round the manor",
+    "legs": [
+     {
+      "from": 1,
+      "to": "manor-porch"
+     },
+     {
+      "from": 5,
+      "to": "green"
+     },
+     {
+      "from": 7,
+      "to": "manor-door"
+     },
+     {
+      "from": 11,
+      "to": "manor-porch"
+     },
+     {
+      "from": 13.5,
+      "to": "bed"
+     }
+    ]
+   }
+  ],
+  "rounds": [
+   {
+    "who": "gilbert",
+    "work": "gilbert",
+    "rest": "gilbert",
+    "lodges": "north-manor",
+    "days": [
+     "10-02",
+     "10-05"
+    ],
+    "away": "malton"
+   }
+  ]
+ },
+ "york": {
+  "places": [
+   {
+    "id": "carriers-yard",
+    "at": [
+     187.2,
+     -658.23
+    ],
+    "faces": [
+     0.44,
+     0.9
+    ],
+    "does": "work",
+    "basis": "C, the cart behind Walmgate that waits for a load"
+   }
+  ],
+  "days": [
+   {
+    "id": "simon-tait",
+    "basis": "C, a carrier between two journeys",
+    "legs": [
+     {
+      "from": 0.3,
+      "to": "carriers-yard"
+     },
+     {
+      "from": 12.2,
+      "to": "bed"
+     }
+    ]
+   },
+   {
+    "id": "stephen",
+    "basis": "C, he stands about in the streets where somebody could use him",
+    "legs": [
+     {
+      "from": 1,
+      "to": "to-petergate"
+     },
+     {
+      "from": 12.2,
+      "to": "bed"
+     }
+    ]
+   }
+  ],
+  "rounds": [
+   {
+    "who": "simon-tait",
+    "work": "simon-tait",
+    "rest": "simon-tait",
+    "lodges": "foss-35"
+   },
+   {
+    "who": "stephen",
+    "work": "stephen",
+    "rest": "stephen",
+    "lodges": "york-1",
+    "days": [
+     "08-14",
+     "08-22"
+    ],
+    "away": "to-petergate"
+   }
+  ]
+ },
+ "urquhart": {
+  "places": [],
+  "days": [
+   {
+    "id": "ruari",
+    "basis": "C",
+    "legs": [
+     {
+      "from": -0.6,
+      "to": "yard"
+     },
+     {
+      "from": 0.4,
+      "to": "cattle-high"
+     },
+     {
+      "from": 5.8,
+      "to": "cattle-rest"
+     },
+     {
+      "from": 6.8,
+      "to": "cattle-low"
+     },
+     {
+      "from": 10.8,
+      "to": "yard"
+     },
+     {
+      "from": 11.8,
+      "to": "table"
+     },
+     {
+      "from": 13.4,
+      "to": "bed"
+     }
+    ]
+   },
+   {
+    "id": "mor",
+    "basis": "C",
+    "legs": [
+     {
+      "from": 1.2,
+      "to": "table"
+     },
+     {
+      "from": 3.0,
+      "to": "yard"
+     },
+     {
+      "from": 5.6,
+      "to": "table"
+     },
+     {
+      "from": 8.0,
+      "to": [
+       "well-talk",
+       "yard"
+      ]
+     },
+     {
+      "from": 9.6,
+      "to": "table"
+     },
+     {
+      "from": 12.6,
+      "to": "bed"
+     }
+    ]
+   },
+   {
+    "id": "ewen",
+    "basis": "C",
+    "legs": [
+     {
+      "from": -0.4,
+      "to": "cattle-low"
+     },
+     {
+      "from": 5.8,
+      "to": "cattle-rest"
+     },
+     {
+      "from": 6.8,
+      "to": "ponies-by-road"
+     },
+     {
+      "from": 10.0,
+      "to": "yard"
+     },
+     {
+      "from": 11.8,
+      "to": "table"
+     },
+     {
+      "from": 13.6,
+      "to": "bed"
+     }
+    ]
+   },
+   {
+    "id": "adam",
+    "basis": "C",
+    "legs": [
+     {
+      "from": 0.2,
+      "to": "west-walk"
+     },
+     {
+      "from": 3.4,
+      "to": "yard"
+     },
+     {
+      "from": 5.8,
+      "to": "hall-low"
+     },
+     {
+      "from": 7.0,
+      "to": "north-walk"
+     },
+     {
+      "from": 10.6,
+      "to": "yard"
+     },
+     {
+      "from": 11.6,
+      "to": "table"
+     },
+     {
+      "from": 13.8,
+      "to": "bed"
+     }
+    ]
+   },
+   {
+    "id": "muriel",
+    "basis": "C",
+    "legs": [
+     {
+      "from": -0.2,
+      "to": "yard"
+     },
+     {
+      "from": 1.4,
+      "to": "stable-door"
+     },
+     {
+      "from": 3.0,
+      "to": "table"
+     },
+     {
+      "from": 5.0,
+      "to": "landing-water"
+     },
+     {
+      "from": 6.4,
+      "to": "table"
+     },
+     {
+      "from": 8.6,
+      "to": [
+       "kitchen-door",
+       "yard"
+      ]
+     },
+     {
+      "from": 10.6,
+      "to": "table"
+     },
+     {
+      "from": 13.4,
+      "to": "bed"
+     }
+    ]
+   },
+   {
+    "id": "duncan",
+    "basis": "C",
+    "legs": [
+     {
+      "from": 0.8,
+      "to": "hall-roll"
+     },
+     {
+      "from": 3.0,
+      "to": "nether-talk"
+     },
+     {
+      "from": 4.4,
+      "to": "gate-porter"
+     },
+     {
+      "from": 5.8,
+      "to": "hall-low"
+     },
+     {
+      "from": 7.0,
+      "to": "hall-roll"
+     },
+     {
+      "from": 10.0,
+      "to": "nether-talk"
+     },
+     {
+      "from": 12.0,
+      "to": "hall-low"
+     },
+     {
+      "from": 13.6,
+      "to": "bed"
+     }
+    ]
+   },
+   {
+    "id": "maurice",
+    "basis": "C",
+    "legs": [
+     {
+      "from": -0.2,
+      "to": "chapel-altar"
+     },
+     {
+      "from": 1.2,
+      "to": "hall-roll"
+     },
+     {
+      "from": 5.6,
+      "to": "hall-low"
+     },
+     {
+      "from": 6.6,
+      "to": "hall-roll"
+     },
+     {
+      "from": 10.2,
+      "to": "chapel-altar"
+     },
+     {
+      "from": 11.6,
+      "to": "hall-low"
+     },
+     {
+      "from": 13.0,
+      "to": "bed"
+     }
+    ]
+   }
+  ],
+  "rounds": [
+   {
+    "who": "ruari",
+    "work": "ruari",
+    "rest": "ruari",
+    "lodges": "ewen"
+   },
+   {
+    "who": "mor",
+    "work": "mor",
+    "rest": "mor",
+    "lodges": "ewen"
+   },
+   {
+    "who": "ewen",
+    "work": "ewen",
+    "rest": "ewen",
+    "lodges": "ewen"
+   },
+   {
+    "who": "adam",
+    "work": "adam",
+    "rest": "adam",
+    "lodges": "adam"
+   },
+   {
+    "who": "muriel",
+    "work": "muriel",
+    "rest": "muriel",
+    "lodges": "adam"
+   },
+   {
+    "who": "duncan",
+    "work": "duncan",
+    "rest": "duncan",
+    "lodges": "garrison"
+   },
+   {
+    "who": "maurice",
+    "work": "maurice",
+    "rest": "maurice",
+    "lodges": "garrison"
+   }
+  ]
+ }
+}

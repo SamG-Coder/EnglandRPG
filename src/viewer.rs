@@ -652,6 +652,10 @@ impl Live {
         }
     }
     fn press(&mut self, k: K, o: &Options) {
+        if self.living.as_ref().is_some_and(|it| it.answers(k)) {
+            self.press_living(k);
+            return;
+        }
         if k == K::F1 && self.renderer.outdoor() {
             self.help = !self.help;
             self.cue.1 = 0.;
@@ -1141,6 +1145,9 @@ impl Live {
             };
             living.sees(r.seen()?, looks);
             camera = living.advance(dt, around, frames)?;
+            if living.cuts() {
+                r.cut();
+            }
             self.cue = living.cue().unwrap_or(self.cue);
         }
         let fights =
@@ -1285,6 +1292,10 @@ impl Live {
                 (week.and_then(Week::line)).or(living.and_then(living::Living::line))
             {
                 (Text::Line(line), alpha)
+            } else if let Some((page, chosen)) = living.and_then(living::Living::spoken) {
+                (Text::Speech(page, chosen), 1.)
+            } else if living.is_some_and(living::Living::speaks) {
+                (Text::Hidden, 0.)
             } else if self.help {
                 (Text::Help, 1.)
             } else if self.cue.1 > 0. {
@@ -1532,8 +1543,10 @@ impl ApplicationHandler for App {
                     }
                     return;
                 }
-                let known =
-                    Input::movement_key(k) || (l.living.is_some() && living::Living::takes(k));
+                let answers = (l.living.as_ref()).is_some_and(|it| it.answers(k));
+                let known = Input::movement_key(k)
+                    || (l.living.is_some() && living::Living::takes(k))
+                    || answers;
                 if l.pause.open() || (l.renderer.outdoor() && !known) {
                     return;
                 }

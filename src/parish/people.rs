@@ -125,7 +125,7 @@ mod tests {
             );
         }
         let more = [&life, &road, &north, &york].map(|it| it.outsiders.len());
-        let all = 95 + 18 + more.iter().sum::<usize>();
+        let all = 95 + 30 + more.iter().sum::<usize>();
         assert_eq!(PEOPLE.len(), all);
         assert!(PEOPLE["joan"].him() == "her" && PEOPLE["alan"].he() == "He");
     }

@@ -14,6 +14,7 @@ use std::{
 mod keys;
 #[cfg(test)]
 mod pictures;
+mod speech;
 pub(crate) use keys::prompt;
 
 const WIDTH: usize = 1536;
@@ -33,6 +34,9 @@ pub enum Text {
     Message(&'static str),
     /// Alone in the middle of a dark picture.
     Line(&'static str),
+    /// Who speaks, what he says and what one can answer, each on a line of its
+    /// own, and the number of the answer that is chosen (speech.rs).
+    Speech(&'static str, u8),
     Help,
 }
 
@@ -99,6 +103,21 @@ struct Strip {
     h: usize,
 }
 impl Strip {
+    /// Something dark below the letters that ends softly on all sides.
+    fn shade(&mut self, size: f32, most: f32) {
+        let (w, h) = (self.w, self.h);
+        let fade = |x: f32| {
+            let t = x.clamp(0., 1.);
+            t * t * (3. - 2. * t)
+        };
+        for y in 0..h {
+            let fy = fade(y.min(h - 1 - y) as f32 / (size * 1.12));
+            for x in 0..w {
+                let fx = fade(x.min(w - 1 - x) as f32 / (size * 3.32));
+                self.pixels[y * w + x][2] = (fy * fx * most) as u8;
+            }
+        }
+    }
     fn add(&mut self, x: i32, y: i32, channel: usize, strength: f32) {
         if (0..self.w as i32).contains(&x) && (0..self.h as i32).contains(&y) {
             let cell = &mut self.pixels[x as usize + self.w * y as usize][channel];
@@ -145,11 +164,14 @@ fn compose(font: &Font, text: Text, [width, height]: [u32; 2]) -> Option<Strip> 
         return None;
     }
     let alone;
+    if let Text::Speech(page, chosen) = text {
+        return speech::compose(font, page, chosen, [width, height]);
+    }
     let rows = match text {
         Text::Hidden | Text::Message("") | Text::Line("") => return None,
         Text::Help if crate::pad::hints() => PAD_HELP,
         Text::Help => HELP,
-        Text::Message(row) | Text::Line(row) => {
+        Text::Speech(row, _) | Text::Message(row) | Text::Line(row) => {
             alone = [row];
             &alone
         }
@@ -175,17 +197,7 @@ fn compose(font: &Font, text: Text, [width, height]: [u32; 2]) -> Option<Strip> 
         w,
         h,
     };
-    let fade = |x: f32| {
-        let t = x.clamp(0., 1.);
-        t * t * (3. - 2. * t)
-    };
-    for y in 0..h {
-        let fy = fade(y.min(h - 1 - y) as f32 / (size * 1.12));
-        for x in 0..w {
-            let fx = fade(x.min(w - 1 - x) as f32 / (size * 3.32));
-            strip.pixels[y * w + x][2] = (fy * fx * 190.) as u8;
-        }
-    }
+    strip.shade(size, 190.);
     let body = font.horizontal_line_metrics(size)?;
     let baseline = (h as f32 - (labels - 1.) * size * 1.36 + body.ascent + body.descent) * 0.5;
     for (index, line) in lines.iter().enumerate() {

@@ -1,44 +1,6 @@
 {
- "about": "People on the way from York to Loch Ness, see highlands-legs.json. They have the same fields as those in assets/story/residents.json. The basis says E for evidence, R for reconstruction and C for something we decided. None of them stands in a document.",
+ "about": "People on the way from York to Loch Ness, see highlands-legs.json. Simon Tait and Bethoc of Moulin belong to the story and stand in residents.json. They have the same fields as those in assets/story/residents.json. The basis says E for evidence, R for reconstruction and C for something we decided. None of them stands in a document.",
  "outsiders": [
-  {
-   "id": "simon-tait",
-   "name": "Simon Tait of Berwick",
-   "called": "Simon",
-   "sex": "m",
-   "age": 41,
-   "from": "Berwick",
-   "house": null,
-   "work": [
-    "carries cloth and wax to Perth, and hides and wool back"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "wants": "a man beside him on the seat who does not ask what the load weighs",
-   "knows": "Every ford between York and the Tay, and what each toll man drinks.",
-   "speaks": "sings when he is afraid, and he sings a good deal",
-   "basis": "C. No carrier with a road of his own is proved before about 1420"
-  },
-  {
-   "id": "bethoc",
-   "name": "Bethoc of Moulin",
-   "called": "Bethoc",
-   "sex": "f",
-   "age": 45,
-   "from": "Moulin, above Dunkeld",
-   "house": null,
-   "work": [
-    "lets ponies and goes over the hills with them"
-   ],
-   "offices": [],
-   "reads": false,
-   "kin": {},
-   "wants": "to be over the Mounth and back before the snow closes it",
-   "knows": "Her husband sat down beside the same track nine winters ago and said that he would come after them presently.",
-   "speaks": "short, in four languages",
-   "basis": "C. R ponies carried what went over the hills"
-  },
   {
    "id": "gillecrist",
    "name": "Gillecrist of Abriachan",

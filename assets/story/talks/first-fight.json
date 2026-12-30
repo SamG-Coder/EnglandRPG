@@ -1,0 +1,24 @@
+{
+ "id": "first-fight",
+ "arc": "work",
+ "basis": "C",
+ "with": "alan",
+ "after": "first-work",
+ "days": ["1368-09-05", "1368-09-14"],
+ "hours": [14, 20],
+ "parts": {
+  "start": [
+   {"who": "alan", "say": "I've cut us two sticks. You said you'd show me something once the last load was in.", "shot": "both"},
+   {"who": "william", "say": "I said that I might, but my arms are about to drop off."},
+   {"who": "alan", "say": "So are mine, and that makes it fair. Come on, before my mother's back from the pond and finds me something to do."},
+   {"who": "alan", "say": "The first one on his back pays for the ale."},
+   {"ask": [{"say": "All right, but give me the longer one.", "then": "yes"}, {"say": "Not tonight, Alan. I've had enough of it.", "then": "no"}]}
+  ],
+  "yes": [
+   {"who": "alan", "say": "And do it properly, will you? I don't want you to go easy on me.", "shot": "close"}
+  ],
+  "no": [
+   {"who": "alan", "say": "I'll ask you again on Sunday after mass, then, and I'll keep the sticks here so that nobody burns them."}
+  ]
+ }
+}

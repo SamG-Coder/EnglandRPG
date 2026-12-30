@@ -1,16 +1,16 @@
 # The Tenth Sheaf
 
-The story of the game, in short. Working title. The scenes, the choices and what each of them leads to are data in [`assets/story/arc.json`](../../assets/story/arc.json), and `python tools/story/check.py` tests them. Five scenes are written out in [scenes.md](scenes.md). Who lives in the village is in [residents.md](residents.md), what people earn and what things cost in [work.md](work.md).
+The story of the game, in short. Working title. The scenes, the choices and what each of them leads to are data in [`assets/story/arc.json`](../../assets/story/arc.json), and `python tools/story/check.py` tests them. Eight scenes are written out in [scenes.md](scenes.md), and those that can be played stand in [`assets/story/talks`](../../assets/story/talks). One can also begin as somebody else, at York or at Loch Ness, as [beginnings.md](beginnings.md) tells it. Who lives in the village is in [residents.md](residents.md), what people earn and what things cost in [work.md](work.md).
 
 **E** is evidence, **R** a reasonable reconstruction, **C** our own invention. **HOLD** marks what a historian should look at. The story is C on ground that is as much E and R as we could make it.
 
 ## In one paragraph
 
-Wharram Percy, September 1368. William Wedowson comes home from a war in Spain with a cheap sword and without his brother. Adam was too sick to march. William took ten shillings out of his purse and left him behind, and he has told no one. His mother owes two years of rent. The lord's steward sets terms: William collects the rent of the whole village for a year. If it comes in whole, her debt is struck off. If it does not, she loses the land. He finds out that the village has been deceiving its lord for seven years to protect itself, and that the man whom everybody takes for the one who profits has kept nothing. He makes promises to get through the winter. In spring the war wants a man from him. In summer the pestilence comes back. In September enough good seed corn lies only in a barn that the king and the archbishop have both sealed. Then his old leader Stephen, the best company he ever had, drives in with two carts to take it, and a boy reads aloud what is written on Stephen's famous sheet.
+Wharram Percy, September 1368. William Wedowson comes home from a war in Spain with a cheap sword and without his brother. Adam was too sick to march. William took ten shillings out of his purse and left him behind, and he has told no one. His mother owes two years of rent. The lord's steward sets terms: William collects the rent of the whole village for a year. If it comes in whole, her debt is struck off. If it does not, she loses the land. He finds out that the village has been deceiving its lord for seven years to protect itself, and that the man whom everybody takes for the one who profits has kept nothing. He makes promises to get through the winter. In spring the war wants a man from him. In summer the pestilence comes back. In September enough good seed corn lies only in a barn that the king and the archbishop have both sealed. Then his old leader Stephen, the best company he ever had, drives in with two carts to take it, and a boy reads aloud what is written on Stephen's famous sheet. In November they find a second sheet in the lining of his coat. It is a letter. Adam lives, in a castle on Loch Ness, and Stephen has known since April that there was a letter. William climbs on a cart and goes to fetch him.
 
 ## What it is about
 
-Whether it is better to know. William left a sick man behind and keeps quiet about it. The village has agreed to keep quiet about six houses, and the lord's man would rather not ask. Stephen has told a father that his son was well when he last saw him. In the end the father asks William's mother that question, and what she answers depends on what William has told her.
+Whether it is better to know. William left a sick man behind and keeps quiet about it. The village has agreed to keep quiet about six houses, and the lord's man would rather not ask. Stephen has told a father that his son was well when he last saw him. In the end the father asks William's mother that question, and what she answers depends on what William has told her. In the north it is Adam who asks.
 
 It is also about who keeps the count. Everybody who has a right to the corn has it in writing and is a long way off when it rains. The title is the tithe, one sheaf in ten for the church. In our village the sickness of 1369 takes about one person in ten as well (**C**). For the parish clergy of the diocese, whose deaths were written down, that is roughly right.
 
@@ -28,7 +28,15 @@ Then Stephen drives in with two carts and five men and says that he is fetching 
 
 William can cut him down, bring him down alive if enough people stand beside him, or let him reach the churchyard. There he is safe for forty days, and the village has to feed him. Richard carries the bowl himself and asks one question every evening. After Michaelmas the steward settles Margaret's land by his terms, and everybody puts his half of the stick on the table. The steward has seen the six cold houses every time he rode in, he tells William. They were paid for, so he never had to know about them. On All Souls' Day the forty days are over. In law Richard has nothing to decide. But the village will do what he says, and he asks William what Margaret did when he told her about Adam. At Martinmas William counts the smoke again.
 
-What became of Adam is never told. Robert died over a belt that his father had made and that he had lost at dice.
+Robert died over a belt that his father had made and that he had lost at dice.
+
+**5. The long water. November 1369 to Easter 1370.** Stephen's blue coat has hung in the barn since the day of the two carts. When Margaret cuts it down for her daughter a letter falls out of the lining. A chaplain has written it for Adam. Two days after the others had marched off a carter lifted him up, because his cart was going that way. In winter Scots came by who had been at Saint James, and one of them paid what he had cost. He has to serve forty shillings on the wall of Urquhart Castle before he may go home. The last line is for William, and it depends on what the player told Adam in Spain. If he said that a cart was coming, it says that the cart came. Stephen never had the letter read to him. He kept it because he could only frighten William as long as Adam was dead.
+
+William goes north beside Simon Tait, a man who has been hired for one load and does not want to go alone. It sits too low for cloth. By Durham they pass the hill where men of the north took the king of Scots, for whom his people have been paying ever since. At the ferry over the Tweed somebody puts his hand on the load. From Perth on there are only ponies, and a woman called Bethoc who leaves nobody behind on a hill. They had no cart in Spain, says William. You had backs, says Bethoc.
+
+Thirteen men keep the castle, and the roll says thirty. When a clerk of the king comes to count them the player has to find seventeen people who can stand on a wall for a morning. It was Adam's idea. He has it from home, where it works with houses. You did not know? he asks. Everybody knew. On the night of Epiphany somebody comes over the water who has heard how few they are. Afterwards Adam lies at the foot of the stair, very hot, with one shoe on, and asks whether there is a cart. The player lifts him with the same keys as in Spain. This time there is a boat.
+
+In March the brothers settle who goes home. On Easter Day somebody comes up the Beverley road, and Margaret puts down one of her two pails. Is Adam seeing to the horse? she asks, as on the first evening. What William can answer is what the player has done.
 
 ## Promises
 
@@ -56,13 +64,17 @@ He can give all seven his word. He cannot keep all seven, because Walter and Mau
 | Sir Thomas passes sheaves out of the sealed barn to the poorest houses | The loose board, 4 May | 19 July, if William goes to him |
 | Stephen did not go to France with his archers | A thief speaks of a man in a blue coat at Malton, May | July |
 | Stephen killed Robert | "He was well when I saw him." | 23 September |
+| Stephen has a letter for Wharram and keeps it | It comes out of his coat with the purse. "It is for somebody who cannot read either." 3 May | 12 November |
+| Adam lives | "He was tying it when I looked back." | 12 November |
+| Thirteen men stand on a roll of thirty | Bethoc brings the castle flour for a dozen, and the king pays for thirty | 15 December |
+| Arrowheads lie under the cloth | The cart sits too low | On the road, if William asks |
 | It was about a belt | Stephen plays for everything else at Malton. "It was hard to come by." | 1 November, if he is alive and in the church |
 
 ## How it plays
 
 The day is work, and work is how William gets to know people and earns money. Between the scenes he walks, reaps, carries, trades, shoots and trains. Winter is short days, few jobs and a smaller purse.
 
-Adam gives the first lesson with wooden blades, and Stephen the last one, in May. Five fights belong to the story. Every one of them can be avoided, and the story goes on after a defeat:
+Adam gives the first lesson with wooden blades, and Stephen the last one, in May. Six fights belong to the story. Every one of them can be avoided, and the story goes on after a defeat:
 
 | Where | Against | Without a fight | If he loses |
 |---|---|---|---|
@@ -71,6 +83,7 @@ Adam gives the first lesson with wooden blades, and Stephen the last one, in May
 | The ford in January | The justices' men, staves | Hide Agnes, pay her master, or give her up | They take Agnes |
 | The tithe barn at night, in May | Two men with a handcart | Shout, and let the dogs do it | Eight sheaves and a lantern are gone |
 | The tithe barn in September | Stephen and five men, swords and bills | Ask with the constable for the four neighbours, the price and the money that the law wants. Two of the five walk away | A cart gets away with eight sacks |
+| The stair at Urquhart, by night | Four men, one after the other | Open the stable and drive the ponies out, so that there is nothing to fight for | Seven ponies are gone |
 
 After the barn comes a run to the churchyard wall, which is what running with a sword in his hand is for.
 
@@ -86,11 +99,31 @@ Selling the sword on the second day pays for bread until the new corn is threshe
 
 No magic. People believe in saints, in a blessing over the fields and in the power of a seal. The game shows what they believe and what happens, and does not explain either.
 
+## What was changed in December, and why
+
+The first four parts stand as they were, but for a few lines that give a sign of what comes later. This is new.
+
+- **The end.** The old version left open what became of Adam. That is a good end for a book. In a game the player has taken his purse with his own hand and wants to stand before him once. So there is a fifth part, and the last scene asks the first question again.
+- **Why he goes north.** It was proposed that Stephen swears himself out of the country and goes to Scotland, and that William goes after him. Only a coroner could take that oath, and there was none in the East Riding that autumn. Yorkshire people were nearly always sent to Dover or Hull, and only a few to Berwick. A letter needs nothing of that, works whether Stephen is dead, in prison or behind a plough, and tells something about him: he keeps back the last line, as he always did.
+- **What fits the rest.** The castle hides that it has too few, as the village hides that it has. In both places a clerk comes to count. And the question for the cart gets its answer.
+- **Three beginnings.** One can also play the writer who read three lines aloud and kept the fourth to himself, or the herdsman's son who gave the letter to the wrong man.
+- **Wrong before.** The register said that William had Adam's money from Stephen, and the story that he took it out of Adam's purse. The second is right. In the first draft of the new part the way from the pass to the castle was too fast, a man told something in a place where he was not, the roll of the castle and the load of the cart came out without a sign, two choices ended alike, and one paid ten shillings out of eight. The script found the first four and the last one was found by hand. Then a reader who was only asked for gaps found twenty-five more. The worst were that Ewen told Margaret in August what only comes out in November, that Stephen gave his sheet to a writer who had just asked him about the dead man, that the letter hung in a coat that anybody could have looked into, that eight shillings were paid twice, and that nobody could tell his mother the truth without money. All of them are mended. The coat is a felon's and therefore the king's, so it lies in the constable's meal chest until Martinmas.
+
 ## How it was tested
 
-**By script.** `python tools/story/check.py` walks the story 4000 times with random decisions and random luck in the fights. It looks for days that do not fit the calendar of 1367 to 1369, roads that take longer than the day, dead people who speak, people who know what nobody told them, secrets without an earlier sign, choices that change nothing and lost fights that end the game. With `--mutate` it builds in 28 mistakes, one after another, and has to find every one. `people.py` does the same for the villagers and `ledger.py` for work and money. At the moment it has nothing to complain about. A player meets 27 to 44 of the 124 outcomes. In the last scene 19 to 25 fires burn, up to 16 people have stood beside him at the barn, and between 8 and 34 of 35 oxgangs are sown.
+**By script.** `python tools/story/check.py` walks the story 4000 times with random decisions and random luck in the fights. It looks for days that do not fit the calendar of 1367 to 1370, roads that take longer than the day, dead people who speak, people who know what nobody told them, secrets without an earlier sign, choices that change nothing and lost fights that end the game. With `--mutate` it builds in 34 mistakes, one after another, and has to find every one. `people.py` does the same for the villagers and `ledger.py` for work and money. At the moment it has nothing to complain about. A player meets 37 to 56 of the 159 outcomes. In the last scene 19 to 25 fires burn, up to 16 people have stood beside him at the barn, and between 8 and 34 of 35 oxgangs are sown.
 
-The script also shows a weakness. Only 7 of the 25 choices open or close something in a later scene. The others change what people say, who stands by him and how it ends.
+`starts.py` does the same for the three beginnings, with 15 mistakes of its own.
+
+**As a whole, against one database.** The files in `assets/story` and `assets/life` are the source of everything. `python tools/story/review.py FOLDER CHECKER` builds one database from them (`database.py`) with the people, places, days, events, things and their owners, debts, offices, secrets and who knows them since when, what we claim about the time with its sources ([claims.json](../../assets/story/claims.json)), and every line that the game can say or show, those in the program too (`lines.py`). Sunrise and sunset are worked out for the latitude of each place. Out of the database it writes the story as a book, as plain text and as a page with contents (`book.py`). Beside each line stands whether somebody says it in the game, whether it is on the screen, or whether it is written for a scene to come, a plan or a note for whoever builds it. The run fails if a line or a single word is missing in the book. Then it looks at three things in this order.
+
+1. **How it sounds.** A checker of prose, which is no part of this repository, gets only what is said or told, each way through a talk as a text of its own. From its report the script reads how regular the change of long and short sentences is in every stretch of 15, and how many sentences have three parts. Beside that it counts the words in a sentence, the share of short and of long ones, and how many short ones follow each other. It fails a text that does not sound right, unless its circumstances say why it is so and somebody has read it aloud. A cry, a whisper in church and a call into the dark are short on purpose, and the report lists them with the reason. `manner.py` looks at each speaker by himself: full forms where people run words together, “one” for “you”, and turns of phrase that come back in too many lines. It also says which talks join a third of their sentences by the same word, because that can turn into the next pattern.
+2. **Whether it contradicts itself.** The same checker lays each part of the story against a sheet of all that holds by then. The script looks for what such a sheet cannot tell: a wrong age, somebody in two places on one day, somebody who speaks after his death or gives away what he cannot know yet, a sum that does not come out, a thing with two owners, an office that he does not hold, a wrong weekday or feast, a sentence that comes back on one way through a talk, a place where he has never been (`places.py`), a longest day or a full moon that the sky does not have, and words that do not fit the hour or the season. Every talk needs its circumstances in [moments.json](../../assets/story/moments.json), written before its words: the day and the hour, the weather, what has just happened, what each of them has done since he got up, what he wants and what he does not say.
+3. **Whether it fits the years 1368 to 1370.** Sums and words are laid against the claims. A word that is too young is a fault. A claim counts only for the years in which it holds. Whatever has no source is listed as open and does not count as passed.
+
+`--planted` breaks the story once in each of these ways and fails if one of the faults is not found. What no program can judge is read by somebody who has not written it: whether one would say this at such a moment, whether a joke is one, and whether a source says what we make of it.
+
+The script also shows a weakness. Only 10 of the 36 choices open or close something in a later scene. The others change what people say, who stands by him and how it ends.
 
 **By readers.** Six readers got three outlines of about the same length, in changing order, and were not told which was ours. One pointed out that it could see the name of the project and the titles of recent commits, though nothing that gave an outline away. The other two were written for the test. One is a revenge story with a burned manor and a secret father, the other a quiet one about a debt of wool. They gave one to ten points on ten questions, where 5 is an average published game and 8 as good as Kingdom Come, Final Fantasy XII or Fable III at their best.
 
@@ -100,7 +133,7 @@ The script also shows a weakness. Only 7 of the 25 choices open or close somethi
 | The debt of wool | 61, 55, 57 | 55, 59, 56 |
 | The revenge story | 40, 37, 37 | 43, 39, 35 |
 
-All six put this story first. The best marks went to the choices, the period and the originality, 7 to 9 points. The lowest went to the question whether it would be fun to play, 5 or 6. After the first round the story got its beginning in Spain, a reason why the pardon can still hang Stephen, the link between what William tells his mother and what Richard decides, and an answer to every lost fight. The total did not rise. After the second round Richard asks for Robert on the first evening, the player chooses what Adam is told, and Stephen has a reason to let the boy read. Nobody has judged that last version.
+All six put this story first. The best marks went to the choices, the period and the originality, 7 to 9 points. The lowest went to the question whether it would be fun to play, 5 or 6. After the first round the story got its beginning in Spain, a reason why the pardon can still hang Stephen, the link between what William tells his mother and what Richard decides, and an answer to every lost fight. The total did not rise. After the second round Richard asks for Robert on the first evening, the player chooses what Adam is told, and Stephen has a reason to let the boy read. Nobody has judged that last version, nor the fifth part.
 
 A story editor, a language editor and a historian read the long version as well. The historian found several mistakes, which are corrected. The worst was a coroner who died in the summer of 1369. His name is known, and he lived.
 
@@ -125,7 +158,17 @@ A story editor, a language editor and a historian read the long version as well.
 | Shut out of the church | That was the penalty for taking a church's goods while they were in the archbishop's keeping ([York, 1311](https://archive.org/stream/williamgreenfieldregister01/williamgreenfieldregister01_djvu.txt)). | **E** |
 | The sickness and the rain | Pestilence from June to November 1369 ([Thompson](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-1132-1/dissemination/pdf/071/071_097_154.pdf)), a wet harvest, dear corn. | **E** |
 
-Nobody real acts in the story. King Edward, Henry Percy, the prior and the archbishop are only talked about, as they would be by people who never met them.
+| A king left behind | James of Majorca was too sick to ride, and the army left him in Valladolid that summer ([Froissart, Johnes 1848, i, p. 379](https://archive.org/details/chroniclesofenglandjohnes1/page/n436)). | **E** |
+| Scots who come from Saint James | The Earl of Mar had leave to go there with twenty horsemen from September 1367 until Easter ([Rotuli Scotiae i, p. 915](https://archive.org/details/RotuliScotiaeVolume1/page/n975)). The way of the pilgrims ran some 75 km north of Valladolid. | **E**. That one of them paid for an Englishman is **C** |
+| The Lord of the Isles | John of Islay came in to King David at Inverness on 15 November 1369 and had to give three hostages, at Christmas or by Candlemas ([Invernessiana, pp. 69-70](https://archive.org/details/invernessianacon00fras); [Penman, pp. 30-31](https://storre.stir.ac.uk/bitstream/1893/20883/1/The%20MacDonald%20Lordship%20of%20the%20Isles%20and%20the%20Bruce%20Dynasty.pdf)). On 4 December the king was back at Aberdeen. | **E** |
+| Truce and ransom | In June 1369 there were 56,000 marks left to pay for David II, 4,000 a year, and the truce was to go on for fourteen years after February 1370 ([Bain iv, no. 154](https://archive.org/details/calendarofdocume04edin)). | **E** |
+| The Tweed | A ferry crossed it at Berwick in November 1369 ([Bain iv, no. 157](https://archive.org/details/calendarofdocume04edin)). Corn, horses, bows and arrows might not go to Scotland ([Close Rolls xii, p. 382](https://archive.org/details/calendarofcloser12grea)). | **E**. That there was no bridge is **R** |
+| Too few men | In 1362 the king of England had it looked into whether the keeper of Roxburgh had grooms and unfit men there instead of a garrison ([Bain iv, no. 64](https://archive.org/details/calendarofdocume04edin)). A French ordinance of 1351 says that one man was shown at several musters. In June 1368 the Scottish parliament wanted all castles of the king to be inspected ([1368/6/15](https://www.rps.ac.uk)). | **E** there, **C** at Urquhart |
+| Officers who are asked | The parliament at Perth in February 1370 sent the justiciars to try royal officers in every shire for whatever they had done since 1357 ([1370/2/11-13](https://www.rps.ac.uk)). | **E** |
+| Hands for the harvest | The statute of 1351 let people of the marches of Scotland, of Craven and some other parts go into other counties to work in August, as they were used to ([chapter 2](https://www.umsl.edu/~gradyf/medieval/statute.htm)). English people of the border are meant. | **E**. That a herdsman from Loch Ness goes along with them is **C** |
+| What Old Mor tells | Andrew Moray came by night in 1297 and did not get in, and the constable's son was killed ([Mackay, pp. 20-21](https://clangrant.org.uk/library/UGM/UGM_02.htm)). King Robert came at the end of 1307, and nobody seems to have held the castle against him. Drostan was the saint of the glen. | **E** |
+
+Nobody real acts in the story. King Edward, King David, the Lord of the Isles, Henry Percy, the prior and the archbishop are only talked about, as they would be by people who never met them.
 
 ## What we could not find out (HOLD)
 
@@ -133,6 +176,12 @@ Nobody real acts in the story. King Edward, Henry Percy, the prior and the archb
 - Whether a lord's rent was ever collected at an inn.
 - Whether the Yorkshire archers went on to Calais when the voyage was given up. In the story people say so.
 - Any pardon given for service in Spain, or a pardoned man who collected archers.
+- An English archer in the service of a Scot in these years. An Englishman held the rents of Banff in 1370, and an English harper was paid by the king, but that is not the same.
+- How many men were in Urquhart, who kept it in 1369, and what it looked like then. Robert Chisholm was paid for it until 1366. A raid on Loch Ness in these years is not recorded either.
+- Whether anybody carried goods from York to Scotland for a living. Simon Tait is a man who was hired for one load.
+- Where the writers of York sat and what they took. That one could be made free of the city for it is recorded for 1365 and 1369. Stonegate and fourpence are ours.
+- Whether David II was ever at Urquhart, as guides have it. The siege of 1303 with Sir Alexander Forbes is a tale of the sixteenth century, and Alexander Stewart was called the Wolf only after 1440. Nobody in the story says any of it, and nobody there has met Wallace.
+- A letter home from a common soldier. That a chaplain wrote one in Latin and closed it with wax is **R**.
 - What a man paid for somebody to go to war in his place. Twelve shillings is ours. In a satire of about 1330 ten or twelve buy a strong man off.
 - How much land an oxgang was at Wharram. The twenty-seven quarters of seed that the village needs are an estimate.
 - Whether nine deaths and more in one village are too many. In the deanery around Wharram only one parish priest is known to have died that year.
