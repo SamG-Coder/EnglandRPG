@@ -154,6 +154,26 @@ class Shop:
         self.top = SILL+h.high[0]-.02
         self.mesh, self.trade, self.last = kit.Mesh(), trade, {}
         self.taken, self.sells = [], None
+        mid = .5*(self.left+self.right)
+        door = min(getattr(h, 'doors', ()), default=mid, key=lambda x: abs(x-mid))
+        self.side = int(np.sign(door-mid))
+        self.start = .40 if self.side else self.left+.12
+        self.stop = self.start+.82
+        self.back = self.left+.12 if self.side else self.stop+.09
+        self.display = False
+        # Two open boards can be only a stud apart. Allow for the plaster
+        # of the next room behind the reveal without moving either board.
+        self.partition = self.left if self.side < 0 else self.right
+        self.space = .73
+        if self.side:
+            for other in getattr(h, 'shops', ()):
+                gap = other['a']-self.partition if self.side > 0 else self.partition-other['b']
+                if gap > 0.:
+                    self.space = min(self.space, gap-.13)
+            if self.space < .09:
+                self.partition -= self.side*(.09-self.space)
+                self.space = .09
+        self.joiner = np.random.Generator(rng.bit_generator.jumped())
 
     # places
 
@@ -165,6 +185,9 @@ class Shop:
         if many > 1 and k == self.last.get(name):
             k = (k+1) % many
         self.last[name] = k
+        if self.display:
+            # In a narrow room with a rear door the goods turn onto the right wall.
+            x, y, turn = self.right+y-self.deep, self.deep-x, turn-.5*np.pi
         lean = np.array(self.h.tilt)*max(z-.2, 0.)
         at = np.append(self.turn@(np.array([x, y])+lean), z)*self.size+self.origin
         title = f'Shop {name} {k+1}'
@@ -173,7 +196,14 @@ class Shop:
 
     def free(self, x, y, half, deep, keep=.02):
         """Whether the floor is still empty there, and if so it is no longer."""
+        if self.display:
+            x, y, half, deep = self.right+y-self.deep, self.deep-x, deep, half
         box = np.array([x-half, y-deep, x+half, y+deep])
+        if self.sells is not None and self.blocks(box):
+            return False
+        return self.reserve(box, keep)
+
+    def reserve(self, box, keep=.02):
         if box[0] < self.left+.02 or box[2] > self.right-.02 or box[1] < .03 or box[3] > self.deep:
             return False
         for q in self.taken:
@@ -181,6 +211,13 @@ class Shop:
                 return False
         self.taken.append(box)
         return True
+
+    def blocks(self, box):
+        """Would a loose piece shut the door?"""
+        if self.side:
+            by = box[0] < self.partition+.22 if self.side < 0 else box[2] > self.partition-.22
+            return by and box[1] < self.stop and box[3] > self.start
+        return box[3] > self.deep-.24 and box[0] < self.stop
 
     def seller(self, side=.25):
         """Where he stands who sells: behind the board and as near to its middle
@@ -209,7 +246,16 @@ class Shop:
                 x = self.left+deep+.04 if side < 0. else self.right-deep-.04
                 y, turn = rng.uniform(.75, max(.76, self.deep-half)), -side*.5*np.pi
                 room = deep, half
-            if self.free(x, y, *room):
+            # Only the potter's crate is allotted before his bench. Reserve
+            # its original place even if the threshold must be left empty.
+            w, d = room
+            box = np.array([x-w, y-d, x+w, y+d])
+            blocked = self.blocks(box)
+            if blocked and name != 'crate':
+                continue
+            if self.reserve(box):
+                if blocked:
+                    return False
                 self.put(name, x, y, FLOOR, turn+(rng.uniform(-.25, .25) if loose else 0.))
                 return True
         return False
@@ -269,6 +315,10 @@ class Shop:
         """Something on a side wall. The side is given back."""
         rng, half = self.rng, STOCK[name][1]
         side = side or (-1. if rng.random() < .5 else 1.)
+        if self.side:
+            side = -self.side
+        elif self.right-self.back < 1.6:
+            side = -1.
         y = y if y is not None else rng.uniform(min(.55+half, self.deep-half-.1), self.deep-half-.08)
         self.put(name, self.left+HANGS if side < 0. else self.right-HANGS, y, FLOOR+z, -side*.5*np.pi)
         return side
@@ -291,6 +341,8 @@ class Shop:
         if way == 'side':
             side = -1. if rng.random() < .5 else 1.
             x, y, turn = self.left+deep+.05 if side < 0. else self.right-deep-.05, .5*self.deep-.1, -side*.5*np.pi
+            if side == self.side:
+                x, turn = self.left+self.right-x, -turn
             self.free(x, y, deep, half)
         else:
             q, turn = rng.uniform(-slack, slack), 0.
@@ -329,7 +381,8 @@ class Shop:
         rng = self.rng
         wood = made.wood('oak', rng)
         kit.rods(self.mesh, [[self.left-.02, y, z]], [[self.right+.02, y, z+rng.uniform(-.012, .012)]], .017, wood, 'bark', 9, rng=rng)
-        x, mid, deck, last = self.left+.06, .5*(self.left+self.right), [], ''
+        x = self.back if not self.side and y > .5 else self.left+.06
+        mid, deck, last = .5*(self.left+self.right), [], ''
         while True:
             # each thing once before one comes again, and never beside its like
             deck = deck or [names[k] for k in rng.permutation(len(names))]
@@ -352,19 +405,36 @@ class Shop:
         lime = LIME*rng.uniform(.95, 1.02)*[1., rng.uniform(.98, 1.), rng.uniform(.94, 1.)]
         cut = .5*deep+rng.uniform(-.15, .15)
         for x, turned in ((a, False), (b, True)):
+            opening = self.side == (1 if turned else -1)
+            if opening:
+                x = self.partition
             for q0, q1 in ((0., cut), (cut, deep)):
                 o = [x, q1 if turned else q0, FLOOR]
+                first = len(m.parts)
                 kit.panels(m, [o], -Y if turned else Y, UP, q1-q0, high, lime*rng.uniform(.97, 1.02), rng, h.waves, size=.36)
+                if opening:
+                    # Keep the draws for both panels: the trade uses the same
+                    # stream. Gather each panel and its cracks to its jamb.
+                    l, r = (0., self.start) if not q0 else (self.stop, deep)
+                    for v in m.parts[first:]:
+                        v[:, 1] = l+(v[:, 1]-q0)*(r-l)/(q1-q0)
         # posts, a rail and the beams under the floor above
         oak = lambda k: h.oak(k)*.9
         n = max(2, int(round((b-a)/1.15))+1)
         x = np.linspace(a+.05, b-.05, n)+np.append(np.append(0., rng.normal(0., .05, n-2)), 0.)
         # hardly thicker than the plaster, so that nothing hung on them is cut
-        rows = [[q, deep+.012, .5*(FLOOR+self.top)] for q in x]+[[q, cut, .5*(FLOOR+self.top)] for q in (a-.008, b+.008)]
+        if not self.side:
+            x = np.linspace(self.stop, b-.05, n)
+        rows = [[q, deep+.012, .5*(FLOOR+self.top)] for q in x]
+        for side, q in ((-1, a-.008), (1, b+.008)):
+            # In the pierced wall this upright doubles the near jamb.
+            rows.append([self.partition if self.side == side else q, self.start if self.side == side else cut,
+                         .5*(FLOOR+self.top)])
         half = [[.055, .035, .5*high]]*n+[[.030, .055, .5*high]]*2
         kit.boxes(m, rows, half, oak(n+2), rng, bevel=.006, kind='timber', lay=2)
         z = FLOOR+rng.uniform(.88, 1.02)
-        kit.boxes(m, [[.5*(a+b), deep+.018, z]], [[.5*(b-a), .030, .045]], oak(1), rng, bevel=.005, kind='timber', lay=0)
+        edge = a if self.side else self.stop
+        kit.boxes(m, [[.5*(edge+b), deep+.018, z]], [[.5*(b-edge), .030, .045]], oak(1), rng, bevel=.005, kind='timber', lay=0)
         k = max(2, int(round((b-a)/.62)))
         x = a+(b-a)*(np.arange(k)+.5)/k
         # The front is all the light there is, so the ceiling is limed as well,
@@ -375,20 +445,70 @@ class Shop:
         low = SILL+self.p['hi']+.16
         if z-low > .05:
             kit.flat(m, [[b, .15, low], [a, .15, low], [a, .15, z], [b, .15, z]], lime*.95, 'render')
+        self.doorway(lime)
+        if not self.side:
+            kit.panels(m, [[a, deep+PLASTER, FLOOR]], X, UP, self.start-a, high, lime, self.joiner, h.waves)
+            a = self.stop
+        # A pole and its hanging goods stay level below the settling ceiling.
+        self.shell_count = m.count
         # what shines by its fire after dark is the back wall. See house.lamplight
         tall_, wide = .5*high, .5*(b-a)
-        share = float(np.clip(np.round(tall_/wide*5.)/5., .4, 2.))
+        share = (float(np.clip(np.round(tall_/wide*5.)/5., .4, 2.)) if self.side else
+                 np.ceil(tall_/wide*5.)/5.)
         v = int(rng.integers(2))
         name = f'Shop wall {share:.1f} {v+1}'
         self.city.roles[name] = 'lit_room'
         size = max(wide, tall_/share)
+        centre = np.array([.5*(a+b), deep+PLASTER])+np.array(h.tilt)*(self.top-size*share-.2)
         self.city.prototype(name, lambda: back_wall(share, self.city.lone(name))).append(
-            [*(np.append(self.turn@[.5*(a+b), deep+PLASTER], self.top-size*share)*self.size+self.origin), self.yaw, size*self.size,
+            [*(np.append(self.turn@centre, self.top-size*share)*self.size+self.origin), self.yaw, size*self.size,
              0., 0.])
+
+    def doorway(self, lime):
+        """A low threshold, two jambs and a ledged door into the passage.
+        Work in the plane of the partition with the shop in front of it."""
+        m, rng = self.mesh, self.joiner
+        l, r = self.start, self.stop
+        if self.side:
+            o, u, n = self.partition*X+l*Y, Y, -self.side*X
+        else:
+            o, u, n = l*X+(self.deep+PLASTER)*Y, X, -Y
+        wide, head = r-l, FLOOR+1.86
+        at = lambda s, z, d=0.: o+s*u+z*UP+d*n
+        axes = np.stack([u, n, UP], 1)
+        oak = getattr(self.h, 'tone', OAK)
+        kit.boxes(m, [at(x, .5*(self.top+FLOOR)) for x in (0., wide)],
+                  [.06, .072, .5*(self.top-FLOOR)], kit.paint(oak, rng, 2), rng, axes, .009, 'timber', lay=2)
+        kit.boxes(m, [at(wide*.5, head+.068), at(wide*.5, FLOOR+.026)],
+                  [[wide*.5, .081, .072], [wide*.5, .10, .034]], kit.paint(oak, rng, 2), rng, axes, .008, 'timber', lay=0)
+        lintel = [at(0., head+.08), at(wide, head+.08), at(wide, self.top), at(0., self.top)]
+        kit.flat(m, lintel[::-1] if self.side > 0 else lintel, lime*.84, 'render')
+        # Another board can share this partition. In that case the leaf
+        # opens into this room and one sees only the dark reveal behind it.
+        space = self.space
+        for s in (0., wide):
+            q = [at(s, FLOOR), at(s, FLOOR, -space), at(s, head, -space), at(s, head)]
+            kit.flat(m, q if (s == 0.) != (self.side > 0) else q[::-1], lime*.043, 'render')
+        q = [at(0., FLOOR, -space), at(wide, FLOOR, -space), at(wide, head, -space), at(0., head, -space)]
+        kit.flat(m, q[::-1] if self.side > 0 else q, [.016, .012, .009], 'timber')
+        ceiling = [at(0., head), at(wide, head), q[2], q[3]]
+        kit.flat(m, ceiling if self.side > 0 else ceiling[::-1], oak*.5, 'timber')
+        # Swing from the near jamb. Leave a clear view past the latch edge.
+        angle = .98 if not self.side else rng.uniform(.28, .40) if space > .65 else -.22
+        along = np.cos(angle)*u-np.sin(angle)*n
+        face = np.sin(angle)*u+np.cos(angle)*n
+        hinge = at(.055, 0., -.008)
+        axes = np.stack([along, face, UP], 1)
+        step = (wide-.12)/4.
+        kit.boxes(m, [hinge+(i+.5)*step*along+UP*(FLOOR+.967) for i in range(4)],
+                  [.5*step-.002, .018, .894], kit.paint([.24, .13, .06], rng, 4, .16), rng, axes, .003, 'timber', lay=2)
+        kit.boxes(m, [hinge+along*.295+face*.022+UP*z for z in (.47, 1.59)],
+                  [.295, .005, .023], [.064, .056, .049], rng, axes, .002, 'iron')
 
     def done(self, mesh):
         """Its own timbers lean as the house does and join its row."""
         v, _ = self.mesh.arrays()
+        self.h.sink(v[:self.shell_count])
         v[:, :2] += np.maximum(v[:, 2:3]-.2, 0.)*np.array(self.h.tilt)
         v[:, :3] *= self.size
         mesh.join(self.mesh.placed(self.origin, self.turn[:, 0]))
@@ -409,7 +529,10 @@ def spread(s, *units):
     """Units for the back wall side by side: how wide each is, and what draws it
     round a middle. Those for which there is no room are left out."""
     rng = s.rng
-    left, right = s.left+.12, s.right-.12
+    left, right = s.back, s.right-.12
+    turn = not s.side and right-left < 1.45
+    if turn:
+        left, right = .04, s.deep-.08
     units = [units[i] for i in rng.permutation(len(units))]
     use, wide = [], 0.
     for w, draw in units:
@@ -421,7 +544,9 @@ def spread(s, *units):
     slack = (right-left-wide)/(len(use)+1)
     x = left+slack
     for w, draw in use:
+        s.display = turn
         draw(x+.5*w+rng.uniform(-.4, .4)*slack)
+        s.display = False
         x += w+slack
 
 

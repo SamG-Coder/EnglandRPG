@@ -39,6 +39,24 @@ class Strip(unittest.TestCase):
             self.assertLess(s.max(), self.lane.stretch[1])
             self.assertTrue(((s > .01) | (self.lane.ahead(u, v) > -.4)).all())
 
+    def test_the_old_ground_goes_wherever_the_strip_lies(self):
+        """Half of a bend once stayed in the middle of the road as a brown wall."""
+        for half, less, end in ((self.lane.INNER, 1.5, 6.), (self.lane.HALF-.5, .5, 0.)):
+            line = self.lane.outline(half, less, end)
+            s, across = np.meshgrid(np.arange(4., self.lane.stretch[1], 1.), np.arange(-half, half+.1, 1.))
+            p, d = way.ROAD.at(s.ravel())
+            x, y = (p+np.stack([-d[:, 1], d[:, 0]], 1)*across.reshape(-1, 1)).T
+            far, run = way.ROAD.near(x, y)
+            on = (abs(far) < half-.8) & (run > less+3.) & (run < self.lane.stretch[1]-less-end-.8)
+            on &= self.lane.ahead(x, y) > 3.
+            self.assertGreater(on.sum(), 2000)
+            self.assertTrue(inside(line, x[on], y[on]).all())
+            # The road has turned by then, and nothing is before its start.
+            on = (abs(far) < half-.8) & (run > 70.) & (run < self.lane.stretch[1]-less-end-.8)
+            self.assertGreater(on.sum(), 2000)
+            self.assertTrue(inside(line, x[on], y[on]).all())
+            self.assertLess(len(line), 90)
+
     def test_its_line_does_not_cross_itself(self):
         line = self.lane.outline(self.lane.INNER, 1.5, 6.)
         a, b = line, np.roll(line, -1, 0)

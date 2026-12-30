@@ -194,13 +194,14 @@ def lend(city, land, name, sheets, shift=(0., 0., 0.)):
     vertices, faces, start = [], [], 0
     for at, z, f, tint, *flow in sheets:
         z = np.asarray(z, float)
-        deep = np.clip(z-land.height(*at.T), 0., .3)
+        # Who knows its bed better than the map of the land says so.
+        deep = flow[2] if len(flow) > 2 else np.clip(z-land.height(*at.T), 0., .3)
         v = np.zeros((len(at), 16), '<f4')
         v[:, :2], v[:, 2], v[:, 6] = at-shift[:2], z-shift[2], 1.
         v[:, 7] = (.30-deep)/.40
         v[:, 8:11] = tint
         v[:, 12:14] = at/2.14
-        if flow:
+        if flow and flow[0] is not None:
             # Where it runs the chart lies along it, and the roughness that no
             # water has says how fast: see flowSlopes in visibility.glsl.
             v[:, 3], v[:, 12:14] = np.clip(flow[0]/2.5, 0., 1.), np.stack(flow[1], 1)/2.14

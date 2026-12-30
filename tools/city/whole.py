@@ -93,7 +93,8 @@ class York(build.City):
             f, _ = front.choose(own, [q for (w, *_), (_, q) in self.kinds.items() if w == wide], wide, storeys, trade=trade)
             h = house.House(wide, own, storeys, int(own.choice(roof.COURSES)), f.coat, jetty=own.uniform(.36, .58),
                             ground=f.heights[0], upper=f.heights[1:], brace=f.brace, every=f.every, fine=True,
-                            louvre=own.random() < .3, sides=(ends, ends), parts=f.rows, posts=f.posts)
+                            louvre=own.random() < .3, sides=(ends, ends), parts=f.rows, posts=f.posts,
+                            ends_book=self.ends_book)
             self.kinds[key] = h, f
             self.prototype(self.title(key), lambda: h.mesh)
         return self.kinds[key][0]

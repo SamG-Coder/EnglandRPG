@@ -228,48 +228,76 @@ def cathedral(town):
 
 
 WEEK = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday')
-# What there is to buy of each trade: the coins in the chest in farthings, one or more choices of (kind, how many, wear), on
-# which days new ones come and what one costs, which sorts the trade takes for money and which it repairs. The other trades
-# sell what nobody in the game can carry yet.
-DEALS = {
-    'baker': (96, [[('loaf', 14, 0)]], {'loaf': (WEEK, .75)}, [], []),
-    'dairy seller': (48, [[('cheese', 6, 0)]], {'cheese': (('monday', 'thursday'), 1.5)}, [], []),
-    'brewer': (72, [[('ale-cup', 16, 0)]], {'ale-cup': (('tuesday', 'friday'), .7)}, [], []),
-    'chandler': (96, [[('torch', 4, 0), ('lantern', 1, 0)], [('torch', 6, 0)]], {'torch': (('monday',), 2), 'lantern': (('monday',), 9)}, [], []),
-    'girdler': (120, [[('leather-girdle', 4, 0)], [('leather-girdle', 3, 0), ('scabbard', 1, 0)]],
-                {'leather-girdle': (('wednesday',), 6), 'scabbard': (('wednesday',), 12)}, [], []),
-    'cordwainer': (480, [[('laced-boots', 2, 0)], [('waxed-boots', 1, 0), ('laced-boots', 1, 0)]],
-                   {'laced-boots': (('wednesday',), 126), 'waxed-boots': (('wednesday',), 126)}, [], []),
-    'tailor': (480, [[('russet-cote', 1, 0), ('russet-hood', 2, 0), ('wool-hose', 1, 0)], [('blue-cote', 1, 0), ('madder-hood', 1, 0), ('grey-hood', 1, 0)],
-                     [('grey-cote', 1, 0), ('grey-wool-hose', 2, 0), ('blue-hood', 1, 0)]],
-               {'russet-cote': (('wednesday',), 108), 'blue-cote': (('wednesday',), 108), 'grey-cote': (('wednesday',), 108),
-                'wool-hose': (('monday',), 24), 'grey-wool-hose': (('monday',), 24)}, ['clothes'], []),
-    'draper': (480, [[('linen-shirt', 2, 0), ('braies', 3, 0)]], {'linen-shirt': (('monday',), 36), 'braies': (('monday',), 12)}, [], []),
-    'cutler': (384, [[('castile', 1, .1), ('scabbard', 1, 0), ('whetstone', 2, 0)], [('durham', 1, .2), ('scabbard', 2, 0), ('whetstone', 1, 0)]],
-               {'scabbard': (('monday',), 12), 'whetstone': (('monday',), 3)}, ['sword', 'scabbard', 'tool'], ['sword', 'tool']),
+# At a stall, keep the old lots and days of delivery.
+STALLS = {
+    'baker': (96, [[('loaf', 14)]], {'loaf': (WEEK, .75)}),
+    'dairy seller': (48, [[('cheese', 6)]], {'cheese': (('monday', 'thursday'), 1.5)}),
+    'brewer': (72, [[('ale-cup', 16)]], {'ale-cup': (('tuesday', 'friday'), .7)}),
+    'chandler': (96, [[('torch', 4), ('lantern', 1)], [('torch', 6)]],
+                 {'torch': (('monday',), 2), 'lantern': (('monday',), 9)}),
+    'clothier': (480, [[('linen-shirt', 2), ('braies', 3)]],
+                 {'linen-shirt': (('monday',), 36), 'braies': (('monday',), 12)}),
 }
 
-
-DEALS['clothier'] = DEALS['draper']
+# Farthings in the chest, what he buys, what he mends, then lots of (kind, count, cost to him, days).
+# Keep the old turn of the tailors. A second piece of some lots lies on a board.
+MON, WED = ('monday',), ('wednesday',)
+DEALS = {
+    'baker': (96, ['food'], [], [[('loaf', 14, .75, WEEK), ('white-loaf', 6, 1.5, WEEK)]]),
+    'butcher': (96, ['food'], [], [[('bacon', 5, 1.5, WED), ('salt-beef', 6, 1, MON)]]),
+    'chandler': (96, ['fire', 'goods'], [], [[('torch', 4, 2, MON), ('lantern', 1, 9, MON), ('tallow-candle', 6, 1, MON)]]),
+    'girdler': (120, ['clothes', 'scabbard', 'goods'], ['clothes', 'scabbard', 'goods'],
+                [[('leather-girdle', 4, 6, WED), ('leather-pouch', 2, 9, WED), ('scabbard', 2, 12, WED)]]),
+    'cordwainer': (480, ['clothes'], ['clothes'],
+                   [[('shoes', 3, 18, WED), ('waxed-boots', 1, 126, WED), ('laced-boots', 2, 126, WED)]]),
+    'tailor': (480, ['clothes'], ['clothes'],
+               [[('russet-cote', 1, 108, WED), ('russet-hood', 2, 27, WED), ('wool-hose', 1, 24, MON)],
+                [('blue-cote', 1, 108, WED), ('madder-hood', 1, 27, WED), ('grey-hood', 1, 27, WED), ('wool-hose', 1, 24, MON)],
+                [('grey-cote', 1, 108, WED), ('grey-wool-hose', 2, 24, MON), ('blue-hood', 1, 27, WED)]]),
+    'draper': (480, ['clothes'], [], [[('linen-shirt', 2, 36, MON), ('braies', 3, 12, MON)]]),
+    'cutler': (384, ['sword', 'scabbard', 'tool'], ['sword'],
+               [[('castile', 1, 30, MON), ('durham', 1, 15, MON), ('scabbard', 2, 12, MON), ('whetstone', 2, 3, MON)]]),
+    'potter': (72, ['goods'], [], [[('clay-pot', 4, 1, MON), ('clay-jar', 2, 3, WED)]]),
+    'turner': (72, ['goods'], [], [[('ash-bowl', 4, 2, MON), ('ash-box', 2, 4, WED)]]),
+    'lorimer': (192, ['goods'], ['goods'], [[('bit', 2, 9, WED), ('stirrups', 2, 6, WED)]]),
+}
 
 
 def stock(people, days, rounds):
     """The chests of all who sell at a counter or at a stall."""
     trade, legs = {it['id']: it['work'][0] for it in people}, {it['id']: it['legs'] for it in days}
     seen, houses = {}, []
-    kinds = tuple(ward+kind for ward in ('', *(it+'-' for it in WARDS)) for kind in ('sells-', 'stall-'))
+    wards = ('', *(it+'-' for it in WARDS))
+    shops, stalls = [tuple(ward+kind for ward in wards) for kind in ('sells-', 'stall-')]
     for it in rounds:
-        sells = any(isinstance(leg['to'], str) and leg['to'].startswith(kinds) for leg in legs[it['work']])
-        deal = DEALS.get(trade[it['who']]) if sells else None
-        if deal is None:
+        places = [leg['to'] for leg in legs[it['work']] if isinstance(leg['to'], str)]
+        shop = next((p for p in places if p.startswith(shops)), None)
+        who = it['who']
+        craft = trade[who]
+        if not shop and not (craft in STALLS and any(p.startswith(stalls) for p in places)):
             continue
-        coins, choices, comes, buys, repairs = deal
-        n = seen[trade[it['who']]] = seen.get(trade[it['who']], -1)+1
-        has = choices[n % len(choices)]
-        new = [dict(kind=kind, on=day, up_to=count, costs=int(np.ceil(comes[kind][1]*count)), basis='C')
-               for kind, count, _ in has if kind in comes for day in comes[kind][0]]
-        house = dict(who=it['who'], coins=coins, has=[dict(kind=k, count=c, **(dict(worn=w) if w else {})) for k, c, w in has], comes=new)
-        houses.append(house | ({'buys': buys} if buys else {}) | ({'repairs': repairs} if repairs else {}) | dict(basis='C, after the trade'))
+        n = seen[craft] = seen.get(craft, -1)+1
+        if shop:
+            coins, buys, repairs, lots = DEALS[craft]
+            lot = lots[n % len(lots)]
+        else:
+            coins, lots, comes = STALLS[craft]
+            lot = [(k, c, comes[k][1], comes[k][0]) for k, c in lots[n % len(lots)]]
+        has, new = [], []
+        for k, c, cost, days_in in lot:
+            ware = dict(kind=k, count=c)
+            if shop and craft not in ('baker', 'butcher', 'potter', 'turner') and k not in ('tallow-candle', 'whetstone'):
+                # Each seller has his own draw. Nobody's house or day depends on it.
+                rng = np.random.default_rng(list((who+'/'+k).encode()))
+                ware['worn'] = int(rng.integers(1, 6)) / 20
+            has.append(ware)
+            new.extend(dict(kind=k, on=day, up_to=c, costs=int(np.ceil(cost*c)), basis='C') for day in days_in)
+        house = dict(who=who, coins=coins, has=has, comes=new)
+        if shop:
+            house.update(shop=shop, buys=buys)
+            if repairs:
+                house['repairs'] = repairs
+        houses.append(house | dict(basis='C, after the trade'))
     return houses
 
 

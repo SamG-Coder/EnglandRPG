@@ -53,7 +53,9 @@ def soil(mesh, rng, low=0.):
     rgb *= (1.-damp*np.where(wood, .50, .22))[:, None]
     splash = smooth(1.3-high/(.20+.72*rise))
     drops = smooth((noise(p, .055, 86)-.55)/.14)*smooth(1.35-high/.85)
-    rgb += np.clip(.74*splash+.36*drops, 0., .86)[:, None]*(MUD*1.15-rgb)
+    # Mud dries pale at the top of a splash. The foot stays wet.
+    dirt = MUD*(1.14-.67*damp[:, None])
+    rgb += np.clip(.86*splash+.58*drops, 0., .93)[:, None]*(dirt-rgb)
     v[ids, 6:9] = np.clip(rgb, .004, .95)
 
 

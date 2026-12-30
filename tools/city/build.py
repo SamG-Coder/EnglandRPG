@@ -32,12 +32,14 @@ import water as lane_water  # noqa: E402
 import market  # noqa: E402
 import minster  # noqa: E402
 import minster_goods  # noqa: E402
+import mire  # noqa: E402
 import people  # noqa: E402
 import plan  # noqa: E402
 import roof  # noqa: E402
 import shops  # noqa: E402
 import signs  # noqa: E402
 import stone  # noqa: E402
+import setts  # noqa: E402
 import street  # noqa: E402
 import way  # noqa: E402
 import weather  # noqa: E402
@@ -90,6 +92,7 @@ class City:
         kit.METRES.update({name: row['metres'] for name, row in table.items()})
         # how the copies look, and the roofs and fronts that stand already
         self.looks, self.tops, self.faces, self.gaps = {}, [], [], []
+        self.ends_book = house.Ends()
         # where each open shop is and what is made there
         self.trades = []
         self.signs, self.ales = [], []
@@ -281,7 +284,8 @@ class City:
         h = house.House(wide, rng, storeys, int(own.choice(roof.COURSES)), f.coat,
                         jetty=how.get('jetty', own.uniform(.36, .58)), ground=f.heights[0], upper=f.heights[1:],
                         brace=f.brace, every=f.every, fine=near, stone_foot=storeys == 2 and own.random() < .07,
-                        louvre=own.random() < .3, sides=sides, parts=f.rows, posts=f.posts, look=self.look(here))
+                        louvre=own.random() < .3, sides=sides, parts=f.rows, posts=f.posts, look=self.look(here),
+                        ends_book=self.ends_book, here=here)
         self.stand(h, (*at, z), d, mesh, row)
         signs.ale(self, h, (*at, z), d)
         c = at+d*.5*wide+back*.5*h.deep
@@ -404,7 +408,8 @@ class City:
                 high.append(dict(type='window', a=m-.5, b=m+.5, lo=.82, hi=1.7,
                                  shut=rng.choice(['closed', 'inside', 'open'])))
             h = house.House(w, rng, 2, 57, 'white', .48, 2.35, 2.25, n, 'both', .66,
-                            sides=(i == 0, i == len(legs)-1), parts=[low, high], look=look)
+                            sides=(i == 0, i == len(legs)-1), parts=[low, high], look=look,
+                            ends_book=self.ends_book, here=.5*(a+b))
             z = float(self.ground.height(*(a+d*.5*w-back*.4)))-.12
             self.stand(h, (*a, z), d, mesh, 'Lady Row')
             self.footprints.append((*(a+d*.5*w+back*.5*h.deep), d[0], d[1], .5*w, .5*h.deep))
@@ -667,11 +672,15 @@ class City:
     def furnished(self):
         return [row[:3] for row in plan.ROWS if row[0] not in ('Cranes north', 'Cranes south')]
 
-    def strew(self, name, count, make, x, y, lift=0., scale=(.8, 1.2)):
+    def strew(self, name, count, make, x, y, lift=0., scale=(.8, 1.2), stones=None):
         """Lay some of a kind of thing on the ground, turned at random."""
         rng = self.own('strew', name)
         g = self.ground
         z = g.height(x, y)
+        if stones is not None:
+            # Else only pieces of it look out between the tops of the paving.
+            reach = .053 if name in ('Cow', 'Dung', 'Hoof') else .017
+            z = stones.rest(x, y, z, g.look('crown', x, y), reach)
         dx, dy = g.slope(x, y, .2)
         for k in range(len(x)):
             if np.hypot(dx[k], dy[k]) > 1.3:
@@ -694,53 +703,50 @@ class City:
             i, j = np.where(lying)
             lying = np.zeros(lying.shape, bool)
             lying[i, j] = on(lower[0]+(i+.5)*step, lower[1]+(j+.5)*step)
-        period = 6
-        stock = [dirt and street.cobbles(period, self.own('cobbles'), cell, dirt) for dirt in kinds]
-        wide = '' if cell == .5 else f'{cell:.0f} m '
         n = int(round(cell/step))
         shape = lying.shape[0]//n, n, lying.shape[1]//n, n
         part = lying[:shape[0]*n, :shape[2]*n].reshape(shape).mean((1, 3))
         i, j = np.where(part > .3)
         x, y = lower[0]+(i+.5)*cell, lower[1]+(j+.5)*cell
-        # They follow the ground, less what has come over them.
-        level = lambda x, y: g.height(x, y)+g.look('crown', x, y)
-        e = .19
-        z = .25*(level(x-e, y)+level(x+e, y)+level(x, y-e)+level(x, y+e))
-        dx = np.clip((level(x+e, y)-level(x-e, y))/(2*e), -.3, .3)
-        dy = np.clip((level(x, y+e)-level(x, y-e))/(2*e), -.3, .3)
-        seen = z-.25*(g.height(x-e, y)+g.height(x+e, y)+g.height(x, y-e)+g.height(x, y+e)) > -.0225
-        # A large piece would stick out where the ground bends away under it.
-        flat = np.ones(len(x), bool)
-        if cell > .5:
-            q = .46*cell
-            for a, b in ((-q, -q), (-q, q), (q, -q), (q, q)):
-                flat &= (z+a*dx+b*dy-g.height(x+a, y+b) < .13) | g.walled(x+a, y+b)
-        m = int(round(period/cell))
-        foul = land.smooth((g.look('mud', x, y)-.02)/.30)
-        paving = roof.Look(roof.COBBLES).number()
-        for k in np.where(seen)[0]:
-            key = int(i[k]) % m, int(j[k]) % m
-            # Where much earth lies, some of it is on the stones too.
-            old = int(np.clip(4.*foul[k]+rng.random()-.4, 0., 2.))
-            if not stock[old]:
-                old = 2*int(rng.random() < .5)
-            if flat[k] and stock[0][key].count:
-                name = f"{('Cobbles', 'Dirty cobbles', 'Muddy cobbles')[old]} {wide}{key[0]:02} {key[1]:02}"
-                self.prototype(name, lambda: stock[old][key]).append(
-                    [x[k], y[k], z[k]-.0135, 0., 1., dx[k], dy[k]])
-                self.looks.setdefault(name, []).append(paving)
-        # crumbs and chips where the earth is bare, straw by the walls, dung
+
+        def inside(p):
+            return lying[it.cell(*p.T)] & (p >= lower).all(1) & (p < it.upper).all(1)
+
+        mire.runnels(self, it.runnels, inside)
+        frontage = street.Fronts(self)
+        stones = setts.lay(self, x, y, cell, frontage, inside, kinds) if len(x) else setts.Tops()
+        doors = street.doorways(self)
+        street.thresholds(self, inside)
+        street.cuttings(self, inside, doors, stones)
+        mire.lay(self, it, inside, lambda p: doors.query(p)[0])
         i, j = np.where(lying)
         at = np.stack([lower[0]+(i+.5)*step, lower[1]+(j+.5)*step], 1)
         mud, wall = it.mud[i, j], it.rim[i, j]
         _, side = g.wall_side(*at.T)
         area = much*step**2
-        pick = lambda many: at[rng.random(len(at)) < many*area]+rng.uniform(-.06, .06, (1, 2))
-        near = side < 45.
-        self.strew('Grit', 6, street.grit, *pick(near*(.25+1.5*land.smooth(mud*1.6-.5))).T)
+        near = (side < 19.) & (it.gap[i, j] > 58)
+        lane = land.beside(land.lanes(hasattr(it, 'whole')), *at.T, 4.)[0] < 3.4
+        swept = land.kept(*at.T)
+        rate = near*area*(1.+1.15*lane)*np.where(swept, .08, 1.)
+
+        def pick(many, clean=False):
+            p = at[rng.random(len(at)) < many*rate]
+            if clean:
+                _, rich = frontage(p)
+                p = p[(doors.query(p)[0] > 1.) & (~rich | (rng.random(len(p)) < .26))]
+            return p+rng.uniform(-.055, .055, p.shape)
+
+        self.strew('Grit', 6, street.grit, *pick(.21+.70*land.smooth(mud*1.6-.5)).T)
         heaps = land.noise(np.concatenate([at, 0.*at[:, :1]], 1), 2.6, 51)
-        self.strew('Litter', 6, street.litter,
-                   *pick(near*(.08+1.2*np.exp(-wall/.45)*heaps+.8*land.smooth((heaps-.62)/.1))).T)
+        straw = .048+1.5*np.exp(-wall/.53)*heaps+.39*land.smooth((heaps-.62)/.1)
+        self.strew('Litter', 6, street.litter, *pick(straw, True).T, scale=(.62, .93), stones=stones)
+        for name, many in [('Rubble', .31*land.smooth((mud-.4)/.29)*(mud < .91)),
+                           ('Kitchen', .14*(wall < .76)), ('Cow', .011*(wall > .7)),
+                           ('Pig', .016*(wall > .45)), ('Hoof', .040*(wall > .7))]:
+            self.strew(name, 12 if name == 'Kitchen' else 4, lambda own: street.sweepings(own, name),
+                       *pick(many, True).T, stones=None if name == 'Rubble' else stones)
+        self.strew('Dung', 4, street.dung, *pick(.016*(wall > .8), True).T, scale=(.82, 1.), stones=stones)
+        del stones
         # what gathers at the foot of the walls
         dx, dy = np.gradient(ndimage.gaussian_filter(it.near-it.rim, .5))
         i, j = np.where(lying & (it.rim < 1.5*step))
@@ -750,18 +756,36 @@ class City:
         thick = land.noise(np.concatenate([feet, 0.*feet[:, :1]], 1), 3.1, 52)
         some = (g.wall_side(*feet.T)[1] < 45.) & (sharp > .5*step)
         some &= rng.random(len(feet)) < .62*step*(.35+1.3*thick)*min(1., 1.6*much)
-        for q in self.entries:
-            some &= np.hypot(*(feet-q).T) > 1.3
+        some &= (doors.query(feet)[0] > 1.35) & ~land.kept(*feet.T)
         way = way[some]/sharp[some][:, None]
-        # the way points to the wall, whose face is where the open ground ends
+        # The way points to the wall. Keep even the tallest heap below
+        # a step, and against a solid length of wall clear of boards.
         feet = feet[some]+way*g.look('rim', *feet[some].T)[:, None]
-        for p, d, h in zip(feet, way, g.height(*feet.T)):
-            n, size = int(rng.integers(8)), rng.uniform(.75, 1.35)
-            made = self.prototype(f'Drift {n}', lambda: street.drift(self.own('drift', n)))
-            if self.leans(it, p, d, .5*street.DRIFT*size):
-                made.append([*p, h, np.arctan2(-d[0], d[1]), size, 0., 0.])
-        self.strew('Dung', 4, street.dung, *pick(.016*near*(wall > .8)).T)
-        self.strew('Trodden dung', 4, lambda own: street.dung(own, False), *pick(.035*near*(wall > .6)).T)
+        _, rich = frontage(feet)
+        lanes = land.beside(land.lanes(hasattr(it, 'whole')), *feet.T, 4.)[0] < 3.4
+        boards = street.boards(self)
+        heap = (rng.random(len(feet)) < .063+.13*lanes) & ~rich & (boards.query(feet)[0] > 1.38)
+        heap &= it.at('rim', *(feet-way*.69).T) > .49
+        heap &= doors.query(feet-way*.16)[0] > 1.15
+        heights = g.height(*feet.T)
+        # On a slope a level pile must not hang clear at the downhill end.
+        if heap.any():
+            toe = feet[heap]-way[heap]*.22
+            along = np.column_stack([way[heap, 1], -way[heap, 0]])
+            tips = g.height(*(toe+.32*along).T), g.height(*(toe-.32*along).T)
+            heights[heap] = np.minimum(heights[heap], np.minimum(*tips))
+        for p, d, h, full in zip(feet, way, heights, heap):
+            n, size = int(rng.integers(8)), rng.uniform(.78, 1.08)
+            if not self.leans(it, p, d, .5*street.DRIFT*size):
+                continue
+            if full:
+                name = f'Swept heap {n}'
+                made = self.prototype(name, lambda: street.sweepings(self.own(name), 'Heap'))
+                p = p-d*.16
+                size = .92
+            else:
+                made = self.prototype(f'Drift {n}', lambda: street.drift(self.own('drift', n)))
+            made.append([*p, h, np.arctan2(-d[0], d[1]), size, 0., 0.])
 
     @staticmethod
     def leans(it, foot, way, half):

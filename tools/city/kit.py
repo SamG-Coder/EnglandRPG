@@ -274,9 +274,11 @@ def faces(mesh, centre, half, rgb, axes, axis, sign, kind='limestone', rough=.85
 
 
 def boxes(mesh, centre, half, rgb, rng, axes=None, bevel=.008, kind='limestone', rough=.85, lay=None,
-          taper=0.):
+          taper=0., small=False):
     """Blocks with softened edges. axes holds three unit columns for each.
-    taper widens the third side along the first, as the stones of an arch."""
+    taper widens the third side along the first, as the stones of an arch. On
+    small ones with broad arrises the map has to go on round them, else those
+    show a whole stretch of it as streaks."""
     centre = np.atleast_2d(np.asarray(centre, float))
     k = len(centre)
     if not k:
@@ -288,6 +290,8 @@ def boxes(mesh, centre, half, rgb, rng, axes=None, bevel=.008, kind='limestone',
         axes = np.eye(3)
     axes = np.broadcast_to(np.asarray(axes, float), (k, 3, 3))
     shift = rng.uniform(0., 7., (k, 3))
+    if small:
+        shift = shift[:, :1]+0.*shift
     p = np.empty((k, 24, 3))
     n = np.zeros((24, 3))
     uv = np.empty((k, 24, 2))

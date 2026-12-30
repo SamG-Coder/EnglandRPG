@@ -42,23 +42,28 @@ class Lane:
         a, b = self.stretch
         return (abs(far) < half) & (s > a+less) & (s < b-less)
 
-    def outline(self, half, less, end=0.):
-        """A closed line round it, in the way's own metres, so much shorter at both
-        ends and at the last one by end more."""
-        s = np.linspace(self.stretch[0]+less, self.stretch[1]-less-end, 60)
-        p, d = way.ROAD.at(s)
-        side = np.stack([-d[:, 1], d[:, 0]], 1)*half
-        line = np.concatenate([p+side, (p-side)[::-1]])
-        # In a narrow bend the inner side would cross itself.
-        line = line[abs(way.ROAD.near(*line.T)[0]) > half-.1]
-        # And none of it reaches back over ground that the strip does not cover.
-        ahead, out = self.ahead(*line.T)-1.4, []
-        for a, b, u, v in zip(line, np.roll(line, -1, 0), ahead, np.roll(ahead, -1)):
-            if u >= 0.:
-                out.append(a)
-            if (u >= 0.) != (v >= 0.):
-                out.append(a+(b-a)*u/(u-v))
-        return np.array(out)
+    def outline(self, half, less, end=0., pitch=.25):
+        """A closed line round what it covers, in the way's own metres, so much
+        shorter at both ends and at the last one by end more. It goes round the
+        cells of a fine grid, because in a narrow bend a line at one distance
+        from the road would cross itself."""
+        import cv2
+        p = way.ROAD.points
+        a, b = self.stretch
+        p = p[(way.ROAD.metres > a-1.) & (way.ROAD.metres < b+1.)]
+        lo = np.floor(p.min(0)-half-2.)
+        n = np.ceil((p.max(0)+half+2.-lo)/pitch).astype(int)
+        x, y = np.meshgrid(lo[0]+np.arange(n[0])*pitch, lo[1]+np.arange(n[1])*pitch, indexing='ij')
+        far, s = way.ROAD.near(x.ravel(), y.ravel())
+        on = (abs(far) < half) & (s >= a+less) & (s <= b-less-end)
+        # None of it comes near the ground before the start of the road, which
+        # the strip does not cover.
+        before = ((s < .02) & (self.ahead(x.ravel(), y.ravel()) < .1)).reshape(n).astype('u1')
+        near = cv2.dilate(before, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2*int(1.7/pitch)+1,)*2))
+        on = on.reshape(n) & (near == 0)
+        lines, _ = cv2.findContours(on.astype('u1'), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        line = cv2.approxPolyDP(max(lines, key=cv2.contourArea), .8, True)[:, 0, ::-1]
+        return lo+line*pitch
 
     @staticmethod
     def ahead(x, y):
@@ -77,6 +82,19 @@ class Lane:
             # point. There the village has a track of its own.
             return (s >= a) & (s <= b) & ((s > .01) | (self.ahead(x, y) > -.4))
         return self.land.sheets(LEVELS, (lo[0], hi[0], lo[1], hi[1]), keep, np.random.default_rng([1368, ord(self.name)]))
+
+    def beyond(self, reach=95., half=95., over=.12):
+        """The ground past its last end, as coarse as one sees it from there. The
+        village has a bare field in that place, and somebody on a horse looks
+        over the bushes at the end. It lies a little over that field."""
+        p, b = way.ROAD.points, self.stretch[1]
+        p = p[(way.ROAD.metres > b-20.) & (way.ROAD.metres < b+reach+20.)]
+        lo, hi = p.min(0)//16*16.-96., p.max(0)//16*16.+112.
+
+        def keep(x, y):
+            far, s = way.ROAD.near(x, y)
+            return (s > b-.8) & (s < b+reach) & (abs(far) < half)
+        return self.land.sheets([(1., 0., 1e3, -over)], (lo[0], hi[0], lo[1], hi[1]), keep, np.random.default_rng([1368, 1, ord(self.name)]))
 
     def settled(self, x, y, z, old, under=0.):
         """The heights z of the strip, eased at its start and along its sides onto
@@ -242,8 +260,8 @@ def annex(lane, tones, folder, grid):
     # The village knows no such stones and tufts, so it gets one of each with
     # the strip.
     loose = lane.loose()
-    pieces = [(f'Ground | lane {lane.name}', lane.mesh())]
-    here = sum(mesh.count for _, mesh in pieces)
+    pieces = [(f'Ground | lane {lane.name}', lane.mesh()), (f'Ground | beyond lane {lane.name}', lane.beyond())]
+    strip, here = pieces[0][1].count, sum(mesh.count for _, mesh in pieces)
     pieces += [(name, piece(name)) for name in sorted(loose)]
     count, whole = [mesh.triangles() for _, mesh in pieces], kit.Mesh()
     for _, mesh in pieces:
@@ -251,12 +269,14 @@ def annex(lane, tones, folder, grid):
     v, f = whole.arrays()
     # Two maps of the village, and one that comes along.
     names, own = ['ground', 'sward'], ['open-chalk']
+    # Nobody sees from so far away which earth lies there.
+    v[strip:here, 12] = np.where(v[strip:here, 12] == kit.KIND['open-chalk'], v[strip:here, 12], kit.KIND['ground'])
     known = {kit.KIND[name] for name in ('ground', 'blades', *own)}
     assert set(np.unique(v[:, 12]).astype(int)) <= known, 'the village knows nothing of this earth'
     v = dressed(v, {kit.KIND['ground']: 0, kit.KIND['open-chalk']: 2}, mean, dull, metres)
     lo, hi = lane.outline(lane.HALF, 0.).min(0)-shift[:2]-6., lane.outline(lane.HALF, 0.).max(0)-shift[:2]+6.
     old = trods.Old(VILLAGE, [(lo, hi)])
-    v[:here, 2] = lane.settled(*v[:here, :3].T.astype(float), old, .025)
+    v[:strip, 2] = lane.settled(*v[:strip, :3].T.astype(float), old, .025)
     v[:here, :3] -= shift.astype('f4')
     for chart in own:
         (Path(folder)/f'{chart}.maps').write_bytes(grain.OWN[chart]()[0].tobytes())
@@ -274,8 +294,12 @@ def annex(lane, tones, folder, grid):
     # Beside the lane his ground ends where it always did.
     west, foot, (_, tall) = grid[0][0], grid[0][1], grid[2]
     boxes = np.concatenate([boxes, [[west-.5, foot, west, 115.5], [west-.5, 128.5, west, foot+grid[1]*tall]]])
-    # Far out the cells of the older ground are wide.
-    sunk, bare = lane.outline(lane.INNER, 1.5, 6.)-shift[:2], lane.outline(lane.HALF-.5, .5)-shift[:2]
+    # Far out the cells of the older ground are wide. Past the strip it goes
+    # down below the road as well, where it stood up to half a metre too high.
+    end = lane.stretch[1]
+    longer = Lane(lane.land, lane.name, (lane.stretch[0], end+95.), lane.lock, shift)
+    sunk, bare = longer.outline(lane.INNER, 1.5, 8.)-shift[:2], lane.outline(lane.HALF-.5, .5)-shift[:2]
+    past = Lane(lane.land, lane.name, (end, end+95.), lane.lock, shift).outline(94., 0.)-shift[:2]
     lower, pitch = np.array(grid[0]), grid[1]
     lo = np.floor((bare.min(0)-lower)/pitch)*pitch+lower
     # so far the field of the village can grow
@@ -286,13 +310,13 @@ def annex(lane, tones, folder, grid):
     high = lane.settled(x, y, lane.land.height(x, y), old).reshape(gx.shape)-shift[2]
     away, s = way.ROAD.near(gx+shift[0], gy+shift[1])
     # beside the strip the village keeps its own ground
-    high[(abs(away) > lane.INNER) | (s < 1.) & (abs(away) > 6.)] = -400.
+    high[(abs(away) > lane.INNER) & (s < end-1.5) | (s < 1.) & (abs(away) > 6.)] = -400.
     name = f'lane-{lane.name.lower()}'
     head = dict(version=1, vertices=len(v), triangles=len(f), maps=[[n, table[n]['sha256']] for n in names], charts=own,
                 parts=[dict(name=name, triangles=n, role='surface') for (name, _), n in zip(pieces, count)],
                 ground=dict(lower=lo.tolist(), shape=[int(nx), int(ny)],
                             height_mm=np.rint(1000.*high).astype(int).ravel().tolist()),
-                barriers=np.round(boxes, 3).tolist(), interiors=[], bare=[np.round(bare, 3).tolist()],
+                barriers=np.round(boxes, 3).tolist(), interiors=[], bare=[np.round(line, 3).tolist() for line in (bare, past)],
                 sunk=[np.round(sunk, 3).tolist()], plants=rows,
                 patches={k: np.round(r, 4).tolist() for k, r in sorted(patches.items())})
     (Path(folder)/f'{name}.json').write_text(json.dumps(head))

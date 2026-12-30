@@ -144,6 +144,16 @@ def under(mesh, knots, front, back, mid, low, ridge, soffit, beneath=.06):
             kit.flat(mesh, edge if s > 0. else edge[::-1], OAK, 'timber')
 
 
+def verge(mesh, edge, n, mid, run, low, ridge, oak, rng):
+    """The bargeboards close the actual ends of the strips, even when a
+    whole number of tiles leaves rather more overhang on one house."""
+    x = edge-.025*n[0]
+    a = np.array([[x, mid-run, low-.075], [x, mid+run, low-.075]])
+    b = np.array([[x, mid, ridge-.075]]*2)
+    kit.beams(mesh, a, b, .175, .061, oak, rng, up=n, cuts=10, edge=.008,
+              hewn=.004, checks=1.3, wander=.001)
+
+
 def tiling(count, courses, rng, first=False, last=False, sooty=False, boards=False, start=0):
     """A strip on its slope. sooty ones lie below a smoke louvre. start is the
     number of its first cell in the chart."""

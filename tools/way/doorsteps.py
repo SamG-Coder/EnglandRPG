@@ -19,12 +19,22 @@ STRAW = np.array([.33, .245, .125])
 
 
 class Step:
-    """The ground along the front wall of a house: x along it, off away from it."""
+    """The ground along the front wall of a house: x along it, off away from it.
+    ground says how high it lies there, seen from the floor of the house."""
 
-    def __init__(self, deep, rng):
-        self.mesh, self.wall, self.rng, self.shut = Mesh(), -.5*deep-.17, rng, []
+    def __init__(self, deep, rng, ground):
+        self.mesh, self.wall, self.rng, self.shut, self.ground = Mesh(), -.5*deep-.17, rng, [], ground
 
-    def put(self, piece, x, off, along=(1., 0.), z=0., half=None):
+    def low(self, x, off, half=(.06, .06)):
+        """Where something so large stands there without a gap below it."""
+        u, v = (q.ravel() for q in np.meshgrid([-1., 0., 1.], [-1., 0., 1.]))
+        return float(self.ground(x+u*half[0], self.wall-off+v*half[1]).min())-.012
+
+    def put(self, piece, x, off, along=(1., 0.), z=0., half=None, on=None):
+        """on is the height of what it stands on, if that is not the ground."""
+        a = np.abs(along)
+        wide = (.10, .10) if half is None else (half[0]*a[0]+half[1]*a[1], half[0]*a[1]+half[1]*a[0])
+        z += self.low(x, off, wide) if on is None else on
         self.mesh.join(piece.placed([x, self.wall-off, z], along))
         if half is not None:
             a = np.abs([along[0], along[1]])
@@ -33,7 +43,7 @@ class Step:
 
     def lean(self, piece, x, high, off=.32, aside=0.):
         """Its foot stands off the wall and its head rests on it."""
-        self.mesh.join(made.leaning(piece, [x, self.wall-off, 0.], [x+aside, self.wall-.03, high]))
+        self.mesh.join(made.leaning(piece, [x, self.wall-off, self.low(x, off)], [x+aside, self.wall-.03, high]))
 
     def rick(self, x, wide, high, long=.55):
         """Firewood under the drip of the roof."""
@@ -104,7 +114,7 @@ def smith(s):
     s.put(made.tub(rng, .46, .27, .33, water=.36), .10, .42, half=(.33, .33))
     # bars, and an old share that waits for him
     for k in range(4):
-        z = np.array([-5.0+.09*k, s.wall-.24, 0.])
+        z = np.array([-5.0+.09*k, s.wall-.24, s.low(-5.0+.09*k, .24)])
         kit.rods(s.mesh, [z], [z+[.05*k, .20, rng.uniform(1.2, 1.7)]], .011, [.13, .085, .06], 'iron', 5, .8, rng=rng)
 
 
@@ -125,7 +135,7 @@ def ferryman(s):
 
 def reeve(s):
     rng = s.rng
-    s.mesh.join(made.ladder(rng, [4.7, s.wall-.95, 0.], [4.55, s.wall-.22, 2.95], .42))
+    s.mesh.join(made.ladder(rng, [4.7, s.wall-.95, s.low(4.7, .95, (.22, .05))], [4.55, s.wall-.22, 2.95], .42))
     s.shut.append(((4.4, s.wall-1.05), (5.0, s.wall-.6)))
     s.rick(-2.05, 1.5, .85)
     s.put(made.form(rng, 1.7, .43, .30, top='grey'), 1.4, .36, half=(.88, .17))
@@ -140,10 +150,10 @@ def widow(s):
     # two hives on a board, out of the wind
     kit.beams(s.mesh, [[-1.45, s.wall-.42, .42]], [[.55, s.wall-.42, .42]], .40, .045, GREY, rng)
     for x in (-1.2, .3):
-        kit.beams(s.mesh, [[x, s.wall-.42, -.05]], [[x, s.wall-.42, .40]], .28, .09, GREY*.85, rng, up=[1., 0., 0.])
+        kit.beams(s.mesh, [[x, s.wall-.42, s.low(x, .42, (.05, .15))-.04]], [[x, s.wall-.42, .40]], .28, .09, GREY*.85, rng, up=[1., 0., 0.])
     s.shut.append(((-1.5, s.wall-.64), (.6, s.wall-.2)))
     for k, x in enumerate((-1.08, -.42, .22)):
-        s.put(skep(rng, .20+.012*k, .31+.03*(k % 2)), x, .42, z=.44)
+        s.put(skep(rng, .20+.012*k, .31+.03*(k % 2)), x, .42, z=.44, on=0.)
     s.rick(-3.55, 1.0, .5, .5)
     s.put(tackle.block(rng, .38, .16), 2.62, .5, half=(.17, .17))
     s.lean(tackle.distaff(rng), 2.44, 1.0, .20)
@@ -165,14 +175,14 @@ def ale(s):
     s.put(street.cask(rng), 5.2, .55, half=(.34, .34))
     s.put(street.cask(rng, .62, .24), 4.62, .45, half=(.26, .26))
     s.put(made.tub(rng, .30, .24, .30, water=None), -3.2, .45, half=(.31, .31))
-    market.bowl(s.mesh, np.array([1.3, s.wall-.38, .435]), rng, .07)
+    market.bowl(s.mesh, np.array([1.3, s.wall-.38, .435+s.low(1.75, .38, (.97, .16))]), rng, .07)
 
 
 BY = {'Smith': smith, 'Ferryman': ferryman, 'Reeve': reeve, 'Widow': widow, 'Franklin': franklin, 'Ale house': ale}
 
 
-def before(name, deep, rng):
+def before(name, deep, rng, ground):
     """The things before one house as a Mesh, and what of them stops him."""
-    s = Step(deep, rng)
+    s = Step(deep, rng, ground)
     BY[name](s)
     return s.mesh, s.shut

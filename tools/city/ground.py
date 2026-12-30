@@ -6,6 +6,7 @@ from scipy.interpolate import RBFInterpolator, RegularGridInterpolator
 
 import kit
 import plan
+import town
 from weather import noise, smooth
 
 # colours of the earth: dry and trodden, damp, and of what grows on it
@@ -40,6 +41,35 @@ def beside(lines, x, y, reach=3.):
             start += long
         start += 31.7
     return best.reshape(np.shape(x)), run.reshape(np.shape(x))
+
+
+def runnels(whole):
+    """The wider end of Goodramgate drains on both hands until it narrows
+    below the bend. Elsewhere the width belongs to the street plan."""
+    main, *rest = plan.streets()
+    broad = main[main[:, 1] >= -76.]
+    off = plan.across(broad)*np.interp(broad[:, 1], [broad[-1, 1], -61., -50., -20.], [0., 2., 2.18, 3.])[:, None]
+    lines = [broad+off, broad-off, main[len(broad)-1:], *rest]
+    if whole:
+        for _, kind, width, line in town.STREETS:
+            if kind in ('main', 'street', 'lane'):
+                lines.extend(town.sides(line, width-3.6) if width >= 8. else [np.array(line, float)])
+    return lines
+
+
+def lanes(whole):
+    lines = plan.streets()
+    return [lines[i] for i in (2, 9, 10, 11)]+([line for _, kind, _, line in town.STREETS if kind == 'lane'] if whole else [])
+
+
+def kept(x, y):
+    """The passages of the bars are swept."""
+    p = np.column_stack([x, y])
+    clear = np.zeros(len(p), bool)
+    for at, way in [((0., 0.), plan.OUT), *town.BARS.values()]:
+        d = kit.unit(way)
+        clear |= (abs((p-at)@d-4.) < 15.) & (abs((p-at)@[-d[1], d[0]]) < 4.5)
+    return clear
 
 
 def drawn(polygons, value=1, image=None, lower=LOWER, upper=UPPER, step=STEP):
@@ -137,40 +167,48 @@ class Ground:
         road = smooth((side-20.)/5.)
         u = (np.stack([x, y], 1)-plan.FIELD)@np.array([plan.FIELD_U, plan.FIELD_V]).T
         square = smooth((np.minimum(u[:, 0]+24., 28.-u[:, 0]))/2.5)*smooth((np.minimum(u[:, 1]+7., 34.-u[:, 1]))/2.5)
-        far, run = beside(self.middles(), x, y)
-        gutter = np.exp(-(far/.42)**2)*smooth(a/1.1)*(1.-road)*(1.-square)
+        whole = hasattr(self, 'whole')
+        self.runnels = runnels(whole)
+        gap, _ = beside(self.runnels, x, y, 5.)
+        lane = beside(lanes(whole), x, y, 4.)[0] < 3.4
         slow, mid, fine = noise(p, 4.6, 21), noise(p, 1.25, 22), noise(p, .38, 23)
-        far, run = beside(self.tracks(), x+.5*(noise(p, 7., 24)-.5), y+.5*(noise(p, 7., 25)-.5))
-        # A coarser map cannot hold so narrow a rut.
-        rut = np.exp(-((far-.72)/max(.115, .8*STEP))**2)*smooth((noise(p, 2.2, 26)-.28)/.35)*smooth((a-.25)/.4)
+        far, _ = beside(self.tracks(), x+.46*(noise(p, 7., 24)-.5), y+.46*(noise(p, 7., 25)-.5))
+        # Feet pass between the wheels and the doors.
+        rut = np.exp(-((far-.73)/max(.16, .83*STEP))**2)*(.45+.55*mid)*smooth((a-.35)/.5)
+        walk = np.exp(-((a-1.08-.42*slow)/.39)**2)
         churned = np.exp(-(far/1.25)**2)
-        # how much earth lies on the cobbles, from none to all
-        mud = .09+.80*(slow-.5)+.55*(mid-.5)+.46*(fine-.5)
-        mud += .42*np.exp(-a/.38)+.30*gutter+.16*churned*mid+.40*rut
-        bar = np.stack([x, y], 1)@np.array([plan.ALONG, plan.OUT]).T
-        turn = np.exp(-(((bar[:, 0])/4.5)**2+((bar[:, 1]-22.5)/2.6)**2))+np.exp(-((x+121.)**2+(y+270.)**2)/7.**2)
-        # many hands kept the passage of the bar clear
-        kept = (abs(bar[:, 0]) < 3.) & (abs(bar[:, 1]-6.) < 12.)
-        mud = mud+.24*turn-.14*kept
+        clear = kept(x, y)
+        holes = smooth((.52*mid+.28*fine+.20*slow-.64)/.15)
+        mud = .095+.48*(slow-.5)+.37*(mid-.5)+.27*(fine-.5)+.48*holes
+        mud += .53*np.exp(-a/.4)+.08*churned+.69*rut-.06*walk
+        mud += .24*np.exp(-((x+121.)**2+(y+270.)**2)/7.**2)-.21*clear
         bands = np.maximum(smooth((1.6-abs(u[:, 1]-13.))/.8), smooth((1.3-abs(u[:, 0]-23.8))/.8))
-        mud = np.where(square > 0., mud+square*(.20-.38*bands), mud)
-        mud = mud+road*1.6+self.soiled(x, y)
-        grid = np.zeros(self.open.shape, 'f4')
-        grid[i, j] = np.clip(mud, 0., 1.)
-        self.mud = grid
-        deep = .5+.8*np.clip(mud, 0., 1.)
-        level = -.050*gutter-.036*rut*deep*(1.+.5*road)+.011*churned*0.
-        level += .020*(mid-.5)*2.*np.clip(mud, .25, 1.)+.010*(fine-.5)
-        # earth and rubbish gather at the foot of the walls
-        level += (.012+.045*smooth(mid*1.6-.4))*np.exp(-(a/(.10+.16*slow))**2)*(1.-road)
-        self.dip[i, j] += level
-        # wet places are the low ones
-        grid = np.zeros(self.open.shape, 'f4')
-        grid[i, j] = np.clip(.95*gutter+.8*rut+.55*np.exp(-a/.3)+.5*(slow-.45), 0., 1.)
-        self.damp = grid
-        # The cobbles were laid to one level and the earth has come over them.
-        flat = ndimage.gaussian_filter(self.dip, .16/STEP)
-        self.crown = flat-self.dip+np.where(self.street, .0135-.050*smooth((self.mud-.12)/.76), 0.)-1.*(self.mud > .995)
+        mud += square*(.20-.38*bands)+road*1.6+self.soiled(x, y)
+        # Some stretches of the lesser ways have never been pitched.
+        mud += lane*(.12+.87*smooth((noise(p, 9., 27)-.42)/.2))
+        fall = smooth((a-.52)/.75)*(1.-road)*(1.-square)
+        gutter = (1.-smooth((gap-.085)/(.15+.24*STEP)))*fall
+        wet = np.exp(-(gap/.46)**2)*fall
+        mud = np.clip(mud+.46*wet, 0., 1.)
+        self.mud = np.zeros(self.open.shape, 'f4')
+        self.mud[i, j] = mud
+        self.damp = np.zeros_like(self.mud)
+        self.damp[i, j] = np.clip(.12+.94*wet+1.11*rut+.53*np.exp(-a/.36)+.37*holes+.37*(slow-.5), 0., 1.)
+        # A centimetre to a count. The sheets and the stones need to know
+        # where to make room for the dressed sides of the gutter.
+        self.gap = np.full(self.open.shape, 255, 'u1')
+        self.gap[i, j] = np.minimum(255., 100.*gap+255.*(1.-fall))
+        level = -.057*rut*(.77+.44*mud+.32*road)-.018*walk-.022*holes
+        level += .024*(mid-.5)*mud+.014*(fine-.5)
+        level += (.012+.039*smooth(mid*1.6-.4))*np.exp(-(a/(.10+.16*slow))**2)*(1.-road)
+        # Crown the road between two channels. At the lip the two sides
+        # meet the same grade regardless of wheel marks or a side turning.
+        old = self.dip[i, j]
+        grade = -.105+.018*np.minimum(gap, 3.8)
+        bed = old+(grade-old)*fall*smooth((5.-gap)/2.)
+        self.dip[i, j] = bed+level*(1.-fall*smooth((.61-gap)/.32))-.086*gutter
+        self.crown = np.zeros_like(self.mud)
+        self.crown[i, j] = (.014-.026*smooth((mud-.16)/.66)-.005*rut)*(1.-wet)
 
     def look(self, name, x, y):
         """One of the maps, read between its cells."""
@@ -280,6 +318,9 @@ class Ground:
         spent = np.clip(.38+.9*(slow-.5)+.8*(mid-.5), 0., 1.)[:, None]
         grass = GRASS+(SPENT-GRASS)*spent
         yard, street, rim = self.under(x, y)
+        # Earth rammed between stones, darker still where water collects.
+        stain = np.clip(.18+.61*damp+.16*(mid-.5), 0., .86)*street*(side < 19.)
+        soil += stain[:, None]*(np.array([.037, .020, .010])-soil)
         green = (side > -13.) & (near > .02)
         cover = np.where(green | yard, 1., np.where(near > 6., self.wild(x, y), 0.))
         # The edge of what is trodden is nowhere sharp.
@@ -354,6 +395,12 @@ class Ground:
             ids, back = np.unique(corner, return_inverse=True)
             x, y = xs[ids//ny], ys[ids % ny]
             z = self.height(x, y)
+            # Neither sheet may come through the banks of a runnel, which
+            # are a piece of their own as far as .84 m, see mire.py.
+            if step <= .5:
+                gap = self.look('gap', x, y)*.01
+                cut = smooth((.54+.30*step-gap)/(.10+.12*step))
+                z -= cut*(.07+.10*step)
             e = max(.125, .5*step)
             dx, dy = self.slope(x, y, e)
             if step < .5:

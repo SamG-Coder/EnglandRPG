@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 
 import ground
+import kit
 import shops
 import wares
 from test_rooms import turned_away
@@ -27,10 +28,10 @@ class Street:
         return self.patches[name]
 
 
-def shop(trade, seed=1, wide=2.6):
+def shop(trade, seed=1, wide=2.6, doors=()):
     city = Street()
-    h = SimpleNamespace(wide=wide+.9, deep=6., high=[2.5], tilt=(0., 0.), waves=lambda p: 0.*p[:, 0],
-                        oak=lambda k: np.full((k, 3), .15))
+    h = SimpleNamespace(doors=doors, wide=wide+.9, deep=6., high=[2.5], tilt=(0., 0.), waves=lambda p: 0.*p[:, 0],
+                        oak=lambda k: np.full((k, 3), .15), sink=lambda v: None)
     p = dict(a=.45, b=.45+wide, lo=.86, hi=1.95, drop=.5)
     s = shops.Shop(city, h, p, (0., 0., 0.), (1., 0.), trade, np.random.default_rng(seed))
     s.shell()
@@ -63,6 +64,54 @@ class Goods(unittest.TestCase):
 
 
 class Rooms(unittest.TestCase):
+    def test_every_trade_has_a_way_out(self):
+        for trade in shops.TRADES:
+            for side, doors in ((-1, (.1, 5.)), (1, (3.4,)), (0, ())):
+                with self.subTest(trade=trade, side=side):
+                    city, s = shop(trade, doors=doors)
+                    self.assertEqual(side, s.side)
+                    v, f = s.mesh.arrays()
+                    # Look through the free end of the opening at eye height.
+                    # Intersect the actual triangles, including posts and rails.
+                    wall = s.left if side < 0 else s.right if side else s.deep+shops.PLASTER
+                    axis = 0 if side else 1
+                    q = v[f, :3].astype(float)
+                    a, b, c = (q[:, i, [1-axis, 2]] for i in range(3))
+                    p = np.array([s.stop-.115, 1.65])-a
+                    cross = lambda u, v: u[:, 0]*v[:, 1]-u[:, 1]*v[:, 0]
+                    det = cross(b-a, c-a)
+                    ok = abs(det) > 1e-9
+                    r = cross(p, c-a)[ok]/det[ok]
+                    t = cross(b-a, p)[ok]/det[ok]
+                    z = q[ok, :, axis]
+                    hit = (1.-r-t)*z[:, 0]+r*z[:, 1]+t*z[:, 2]
+                    d = (hit[(r >= 0.) & (t >= 0.) & (r+t <= 1.)]-wall)*(side or 1)
+                    self.assertFalse((abs(d) < .06).any())
+                    self.assertTrue((d > .2).any())
+                    oak = v[v[:, 12] == kit.KIND['timber']]
+                    self.assertTrue(((abs(oak[:, axis]-wall) < .11) &
+                                     (abs(oak[:, 2]-shops.FLOOR) < .08)).any())
+                    # The back-wall copies and side hangings leave the opening free.
+                    for name, rows in city.patches.items():
+                        for x, y, z, yaw, size, *_ in rows:
+                            if name.startswith('Shop wall'):
+                                self.assertTrue(side or x-size >= s.stop-.001)
+                            elif z > 1.25 and side:
+                                self.assertFalse(abs(x-wall) < .07 and s.start < y < s.stop)
+
+    def test_a_partition_clears_the_next_board(self):
+        _, s = shop('potter', doors=(3.4,))
+        s.h.shops = [s.p, dict(s.p, a=s.p['b']+.18, b=s.p['b']+1.8)]
+        near = shops.Shop(s.city, s.h, s.p, s.origin, (1., 0.), s.trade, np.random.default_rng(3))
+        near.shell()
+        self.assertLess(near.partition+near.space, s.h.shops[1]['a']-.10)
+        self.assertGreater(near.partition, s.p['b']-.07)
+
+    def test_door_side_does_not_move_the_potter(self):
+        for seed in range(12):
+            a, b = [shop('potter', seed, 2.1, (door,))[1] for door in (0., 2.9)]
+            np.testing.assert_array_equal(a.seller(), b.seller())
+
     def test_who_sells_has_a_free_place_behind_the_board(self):
         near = 0
         for trade in shops.TRADES:

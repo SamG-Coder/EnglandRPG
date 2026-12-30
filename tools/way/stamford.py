@@ -808,7 +808,9 @@ def steps(city, f):
     """What people have put before their doors."""
     for name in doorsteps.BY:
         g = f[name]
-        mesh, shut = doorsteps.before(name, g.deep, city.own('doorstep', name))
+        # The yard lies lower than the floor of the house.
+        ground = lambda x, y, g=g: city.land.height(*g.there(np.stack([x, y], 1)).T)-g.z
+        mesh, shut = doorsteps.before(name, g.deep, city.own('doorstep', name), ground)
         city.part(f'{name} | At the door', mesh.placed((*g.at, g.z), g.along))
         walls(city, g, shut)
 

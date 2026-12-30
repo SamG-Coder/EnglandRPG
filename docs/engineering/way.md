@@ -53,7 +53,7 @@ All three have north at +Y and differ by a shift only. Metres in the way are the
 
 The strip of a lane is 52 m wide. `lane.py` makes it for both places from the same numbers, so its corners are the same but for the shift. Every tree and tuft belongs to a small square of land and takes its random numbers from there. It does not matter which part of the land is made, or in which order.
 
-The village is a prepared scene that nobody builds again for this. Its lane comes as an annex like the yard ([annex.rs](../../src/scene/annex.rs)), which a cast names under `land`. An annex can bring plants and pieces of its own that lie in many places, can have an outline within which the old ground goes 4 m down and new heights count, and can make the map of heights larger. That outline has to stay a cell of the old ground inside of the strip, or one looks through a slit under the land. `Lane.settled` eases its start and its sides onto the old ground, where the two differ by up to a hand. `test_lane.py` checks it.
+The village is a prepared scene that nobody builds again for this. Its lane comes as an annex like the yard ([annex.rs](../../src/scene/annex.rs)), which a cast names under `land`. An annex can bring plants and pieces of its own that lie in many places, can have an outline within which the old ground goes 4 m down and new heights count, and can make the map of heights larger. That outline goes round the cells of a fine grid and has to stay a cell of the old ground inside of the strip, or one looks through a slit under the land. For a while it left out half of the road behind the first bend, where the old field then stood in the way as a brown wall. Past the end of the strip `Lane.beyond` lays the ground that somebody on a horse sees over the bushes. `Lane.settled` eases its start and its sides onto the old ground, where the two differ by up to a hand. `test_lane.py` checks it.
 
 `trods.py` writes a second annex for the village, `trods.json`. Three of its tracks ended in the grass as if cut off. Two go on now, over the hill to the north and along the floor of the dale, until the grass has taken them, and at the pond the beasts have a way down to the water. A footpath leads from the gate of the churchyard down to the lane. Each piece takes height, colour and turf from the old ground under every one of its corners and lies a finger above it.
 
@@ -113,6 +113,10 @@ Along the stretches in `land.SUNK` `Land.sloped` lays the banks back before that
     python tools/way/repeats.py out/way/way.json
 
 `repeats.py` lists the surfaces without a break that go on over several copies of their map. Boards and hewn stones begin anywhere on theirs, so many copies of a map in a wall need not show. Whether they do one has to look at.
+
+[`scan.py`](../../tools/scan.py) looks through any finished scene for four things that give it away: shapes too coarse for the place from which one sees them, fields of copies that end in steps along a grid, the same piece or the same piece of a map again near by, and maps drawn out over a surface. It prints the worst with their places and marks them on a picture from above.
+
+    python tools/scan.py out/york/york.json --near -88,-164,40 --out out/scan
 
 In the end `Land.eased` draws the ground within 1.75 m of the middle of the road together where it is steeper than 22 degrees, so that man and beast can go there everywhere. `test_road.py` walks the middle and the lines 0.75 m beside it, and looks across the road from 1.6 m on one side to 1.6 m on the other: nothing is steeper than 25 degrees on the finest cells of 12.5 cm. No barrier of `wood.stops` stands within 1.4 m of the middle either. Up to 8 m beside the road nothing is steeper than 52 degrees over half a metre, but for the river and the houses. The bridge has a deck of its own and is left out.
 

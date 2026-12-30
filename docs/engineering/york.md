@@ -34,7 +34,9 @@ The first line needs numpy, scipy, a prepared village and about five minutes. It
 | `mural.py`, `scenes.py` | paint on plaster as thin sheets with worn edges, and what the painters drew |
 | `annex.py`, `village_church.py`, `village_rooms.py` | rooms for the finished village: what stands in St Martin's, in a house and in the barn |
 | `tackle.py` | what a village owns: yoke, flail, distaff, beds of straw, bow and arrows |
-| `street.py`, `market.py` | cobbles, grit, straw, carts, casks, stalls and what lies on them |
+| `street.py`, `market.py` | grit, straw, waste, carts, casks, stalls and what lies on them |
+| `setts.py` | the paving: rolled stones rammed on edge, each one its own shape, copied in half-metre pieces and laid one by one where a stretch ends or is worn out |
+| `mire.py` | the runnels as one piece from end to end with the engine's own water in them, and trodden mud with the marks of hooves, shoes and wheels in which rain stands |
 | `grain.py` | the maps that only York has: tooled limestone and brushed limewash |
 | `weather.py` | patina, rain streaks, moss, splashed mud and soot on stone |
 | `people.py` | where people can sell, buy, talk, walk and live, for `assets/life/york-places.json` |
