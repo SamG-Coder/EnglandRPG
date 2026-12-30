@@ -63,6 +63,7 @@ The origin is the middle of Monk Bar, x is east and y is north. Metres are true,
 `whole.York` is `build.City` with more steps. The first quarter keeps its houses, shops and people where they were. All is one scene, so that the law, the guards and the people need to know nothing of districts.
 
 - **Copies.** Some 60 fronts of the first quarter and new ones are used again along the other streets, never twice within 42 m, each with a look of its own for its roof. So 2,500 houses cost few corners more.
+- **Borders.** The last step, [`bounds.py`](../../tools/city/bounds.py), walks over all that he can reach and sets a wattle fence wherever that ends at nothing one sees. [What that check asks](york-walk.md#the-check-of-the-borders).
 - **Heights.** The grid of 25 cm has 31.6 million points. `york.heights` holds them as whole millimetres in two bytes, and the scene names only its shape ([site.rs](../../src/site.rs)). `decks` are floors that have a height and no way in, such as the rooms of the shops on the bridges.
 - **Ground.** Sheets of 12 cm to 16 m lie inside each other, finest in the streets and on the edge of the staiths. A hem hangs from each edge, and two sheets lie over each other for more than a cell of the coarser one, because the rim of each dips under the other. Otherwise the finer one seems to float. Outside of the map the coarse sheet lies only 14 cm deep (`Earth.OUTER`), and the finer one along the roads goes down to it at its rim (`Earth.sunk`). It was 45 cm once, and one saw a row of dark steps from Walmgate Bar.
 - **Banks.** `Earth.grown` lets grass come and go on them without an edge, and `York.sward` sets some 26,000 tufts there. Where the wall of a staith ends, earth slopes down round it into the water. The slips are dug into the bank and filled up where they run beside the water (`swims.cut`).
@@ -110,7 +111,9 @@ An inn is one house. The others have to be entered by the thousand, so what is i
 
 `within.chamber` draws that room into the front, with its boards, its rail and the rafters. `household.Chamber` furnishes it. Behind the windows of the storeys above stand the cards that shine after dark. In the chamber such a card lies on its back wall.
 
-A house with a ground floor of stone is still shut, for its front is made by other means.
+A house with a ground floor of stone has the same rooms. `House.masonry` leaves the doorway and the windows open in its wall, and `within.Plan` lines it from inside.
+
+Where the ground of a neighbour cuts into a house, `within.party` draws a wall along it, up through the chamber if that has one. The tests in `test_within.py` ask that no wall of a chamber ends on open boards, that whoever comes up the stairs can walk to every part of it, and that a hearth stays clear of the stairs. In the game `he_comes_through_the_doors_of_york_and_up_the_stairs` walks through a door of every kind and up every kind of stairs.
 
 ### Walls of copies
 
@@ -186,7 +189,7 @@ Timber is squared by `kit.beams` with `hewn` and `checks`: the edges wander, the
 - **Where the map ends or another one lies on top** the city's own ground does not say what one sees. On the strip of the road to the village `Growth.cover` asks the lane, else docks would stand in its ruts. And `Growth.beyond` goes on with the verge outside of Walmgate Bar, which stands thirty metres from the edge of the map.
 - **`bare.py`** looks for what is left. It draws a map of the distance from every spot of open ground to the nearest thing that stands on it, red where there is nothing for more than five metres, and lists the largest empty places by name of the ground.
 
-Copies cost little. Memory for corners is what runs out, so all plants together take fewer than 100,000 corners. The program allows 1,048,576 copies in one place (`INSTANCE_LIMIT` in [site.rs](../../src/site.rs)).
+Copies cost little. Memory for corners is what runs out, so all plants together take fewer than 100,000 corners. The program allows 1,572,864 copies in one place (`INSTANCE_LIMIT` in [site.rs](../../src/site.rs)).
 
 ## The shops
 

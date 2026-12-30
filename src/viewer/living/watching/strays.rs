@@ -11,13 +11,13 @@ struct Neighbour {
     faces: Vec2,
 }
 
-/// Alan looks for a light at the alehouse, and the carter for his horses at
-/// the south end of the lane.
+/// Alan looks for a light from the gate of the ale-wife, and the carter for his
+/// horses at the south end of the lane.
 const OUT: [Neighbour; 2] = [
     Neighbour {
         who: "alan",
-        to: Vec2::new(-6., -24.5),
-        faces: Vec2::Y,
+        to: Vec2::new(-3., -26.8),
+        faces: Vec2::NEG_X,
     },
     Neighbour {
         who: "john-carter",
