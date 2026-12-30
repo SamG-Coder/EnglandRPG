@@ -275,7 +275,7 @@ class Place(city_build.City):
         for name in sorted({t['species'] for t in plants}):
             here = folder/f'{name}.treegen'
             if not here.exists():
-                places = [self.folder.parent/'trees', city_build.VILLAGE.parent/'trees', *TREES]
+                places = [*(q/'trees' for q in self.folder.parents[:2]), city_build.VILLAGE.parent/'trees', *TREES]
                 it = next(q/here.name for q in places if (q/here.name).exists())
                 turned.shaded(name, it, here) if name in turned.SHADES else shutil.copy(it, here)
 

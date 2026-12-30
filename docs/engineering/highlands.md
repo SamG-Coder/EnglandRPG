@@ -8,12 +8,12 @@ Four scenes made from numbers by [`tools/highlands`](../../tools/highlands): the
 
 ~~~powershell
 node tools/way/trees.mjs TREEGEN out/highlands/trees tools/highlands/trees.json
-python tools/highlands/urquhart.py out/highlands/urquhart out/holding/village
+python tools/highlands/urquhart.py out/highlands/urquhart out/holding/village earth,water,walls,settled,growth out/way/trees
 python tools/highlands/people.py out/highlands/urquhart/urquhart.json
-python tools/highlands/ride.py out/highlands/legs out/holding/village
+python tools/highlands/ride.py out/highlands/legs out/holding/village galtres,border,drumochter out/way/trees
 ~~~
 
-They need numpy, scipy, scikit-image and a prepared village, which lends its maps, its grass and its sky. The castle takes about nine minutes the first time, most of them for the rock, and has 26 million corners, 105,000 plants and half a million tufts and stones. The whole game counts two and a half million corners on top of its own. What does not change is kept in the folder `kept` beside the scene, by a mark that is made from the files that say what it is, so that a second build takes one minute. `STEPS` as a third argument names the steps to make, for a quick look at one of them. `--winter` at the end makes the look of December to March: bare trees, brown bracken, snow on the hills.
+They need numpy, scipy, scikit-image, a prepared village, which lends its maps, its grass and its sky, and the trees of the [way](way.md). The castle takes about nine minutes the first time, most of them for the rock, and has 26 million corners, 105,000 plants and half a million tufts and stones. The whole game counts two and a half million corners on top of its own. What does not change is kept in the folder `kept` beside the scene, by a mark that is made from the files that say what it is, so that a second build takes one minute. The third argument names the steps to make, for a quick look at one of them. `--winter` at the end makes the look of December to March: bare trees, brown bracken, snow on the hills.
 
 | File | What it makes |
 | --- | --- |
