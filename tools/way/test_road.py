@@ -6,8 +6,10 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'city')]
+import fence  # noqa: E402
 import floor  # noqa: E402
 import land  # noqa: E402
 import path  # noqa: E402
@@ -58,6 +60,28 @@ class Road(unittest.TestCase):
             if len(near):
                 away = np.maximum(abs(near-[.5*(x0+x1), .5*(y0+y1)])-[.5*(x1-x0), .5*(y1-y0)], 0.)
                 self.assertGreater(np.hypot(*away.T).min(), 1.4, (x0, y0, x1, y1))
+
+    def test_he_stays_within_the_hedges(self):
+        """Nobody gets from the road to the rim of the map, where the ground ends."""
+        boxes = wood.stops(self.land, ([], *np.zeros((5, 0))), closed=(9., way.LENGTH-9.))
+        lo, hi = fence.Room(self.land).box(8.)
+        cell = .25
+        n = np.ceil((hi-lo)/cell).astype(int)
+        shut = np.zeros(n, bool)
+        for a, b, c, d in boxes:
+            i, j = np.clip(np.floor((np.array([a, b])-lo)/cell).astype(int), 0, n), np.clip(np.ceil((np.array([c, d])-lo)/cell).astype(int), 0, n)
+            shut[i[0]:j[0], i[1]:j[1]] = True
+        # Nor does he wade through the river. shores.py says where it is deep.
+        x, y = np.meshgrid(lo[0]+(np.arange(n[0])+.5)*cell, lo[1]+(np.arange(n[1])+.5)*cell, indexing='ij')
+        shut |= abs(self.land.river.near(x.ravel(), y.ravel())[0]).reshape(x.shape) < 9.
+        # He is 44 cm wide.
+        free = ndimage.distance_transform_edt(~shut)*cell > .24
+        ways, _ = ndimage.label(free)
+        i, j = np.floor((way.ROAD.at(62.)[0]-lo)/cell).astype(int)
+        his = ways == ways[i, j]
+        self.assertGreater(his.sum()*cell**2, 2e4)
+        for side in (his[:2], his[-2:], his[:, :2], his[:, -2:]):
+            self.assertFalse(side.any())
 
     def test_no_side_stands_like_a_wall(self):
         """Up to 8 m beside the middle. Measured over half a metre, so that the

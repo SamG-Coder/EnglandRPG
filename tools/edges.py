@@ -16,6 +16,7 @@ from scipy import ndimage
 BODY = .22                       # half the width of him
 LOW, HIGH = .30, 1.60            # what lies lower one steps over, what hangs higher one passes
 REACH = .80                      # so far from where he is stopped the reason may stand
+WALL, FAR = 3.0, 2.4             # and so far if it is higher than that, for one sees a wall sooner
 BUSHES = {'sloe': 1.0, 'thorn': 1.2, 'thorn-open': 1.1, 'hazel': 1.1, 'thicket': 1.2, 'elder': 1.0, 'elder-old': 1.0, 'sallow': 1.0}
 
 
@@ -80,8 +81,9 @@ class Place:
         return ways == np.bincount(here[here > 0]).argmax()
 
     def seen(self):
-        """The cells in which something stands at the height of a man."""
-        out = np.zeros(self.z.shape, bool)
+        """The cells in which something stands at the height of a man, and those of
+        them where it goes on far over his head."""
+        out, self.tall = np.zeros(self.z.shape, bool), np.zeros(self.z.shape, bool)
         for path, head, patches in self.scenes:
             n, m = head['vertices'], head['triangles']
             v = np.memmap(path.with_suffix('.bin'), '<f4', 'r', 0, (n, 16))
@@ -111,7 +113,7 @@ class Place:
                 j0, i0 = max(j[0]-k, 0), max(i[0]-k, 0)
                 part = out[j0:j[0]+k+1, i0:i[0]+k+1]
                 part |= disc[j0-j[0]+k:j0-j[0]+k+part.shape[0], i0-i[0]+k:i0-i[0]+k+part.shape[1]]
-        return out
+        return out, out & self.tall
 
     def stands(self, out, p):
         i, j, on = self.cells(p[:, :2])
@@ -119,10 +121,13 @@ class Place:
         up = z-self.z[j, i]
         k = (up > LOW) & (up < HIGH)
         out[j[k], i[k]] = True
+        k = (up > WALL) & (up < WALL+2.5)
+        self.tall[j[k], i[k]] = True
 
     def copies(self, out, p, f, rows):
         p = sampled(p, f, self.pitch)
-        p = p[(p[:, 2] > -.5) & (p[:, 2]*rows[:, 4].max() < HIGH+1.5)]
+        # Of a mesh that reaches high only what is as high as he is matters.
+        p = p[(p[:, 2] > -.5) & (p[:, 2]*rows[:, 4].max() < WALL+4.)]
         key = np.unique(np.floor(p/[.8*self.pitch, .8*self.pitch, .4]).astype(int), axis=0, return_index=True)[1]
         p = p[key]
         if not len(p):
@@ -139,12 +144,14 @@ def sampled(p, f, step):
     """The corners, and points on faces that are larger than a cell."""
     a, b, c = (p[f[:, k]] for k in range(3))
     long = np.sqrt(np.maximum(np.maximum(((b-a)**2).sum(1), ((c-b)**2).sum(1)), ((a-c)**2).sum(1)))
-    out = [p]
-    for k in np.flatnonzero(long > 1.5*step):
-        n = min(int(np.ceil(long[k]/step)), 60)
+    out, many = [p], np.minimum(np.ceil(long/step), 60).astype(int)
+    for n in np.unique(many[long > 1.5*step]):
+        k = np.flatnonzero((many == n) & (long > 1.5*step))
         i, j = np.meshgrid(np.arange(n+1), np.arange(n+1))
         on = i+j <= n
-        out.append(a[k]+(b-a)[k]*(i[on]/n)[:, None]+(c-a)[k]*(j[on]/n)[:, None])
+        u, w = (i[on]/n)[None, :, None], (j[on]/n)[None, :, None]
+        for q in np.array_split(k, 1+len(k)*on.sum()//4_000_000):
+            out.append((a[q, None]+(b-a)[q, None]*u+(c-a)[q, None]*w).reshape(-1, 3))
     return np.concatenate(out)
 
 
@@ -153,9 +160,12 @@ def stretches(place, least=1.5):
     length in metres."""
     on = place.reached()
     edge = on & ~ndimage.binary_erosion(on)
-    why = place.seen() | place.shut(place.wet, .3)
+    why, high = place.seen()
+    why |= place.shut(place.wet, .3)
     # He stands half his width before what stops him.
     bare = edge & (ndimage.distance_transform_edt(~why)*place.pitch > REACH)
+    if high.any():
+        bare &= ndimage.distance_transform_edt(~high)*place.pitch > FAR
     ids, n = ndimage.label(bare, np.ones((3, 3)))
     size = ndimage.sum(bare, ids, np.arange(1, n+1))*place.pitch
     middle = np.array(ndimage.center_of_mass(bare, ids, np.arange(1, n+1))).reshape(-1, 2)
