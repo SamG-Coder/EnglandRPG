@@ -36,6 +36,8 @@ const TURNS: f32 = 1.5;
 /// hooves, and so far to each side.
 const BEFORE_HIM: [f32; 2] = [0.9, 3.4];
 const BESIDE_HIM: f32 = 0.85;
+/// Whoever goes so far away from them does not mean to come back, in metres.
+const LEAVES: f32 = 45.;
 /// Seconds after which the driver says so, and until he says it again.
 const SAYS_SO: f32 = 1.2;
 const AGAIN: f32 = 9.;
@@ -755,11 +757,20 @@ impl Carrier {
         if self.has_him() {
             now.parish.stood = Some([now.view.eye, now.view.forward].map(Into::into));
         }
-        // Whoever has come to the end of the way turns round while nobody looks.
-        let begins = JOURNEY.begins(now.parish.place).map(|it| it.home);
-        let turned = begins.is_some_and(|home| home != self.travels.home);
-        let left = now.parish.travels.is_none() && matches!(self.he, Up::Away);
+        // Where he can stay nobody waits for him for ever. Whoever goes away from
+        // there has arrived, or has changed his mind.
+        let place = now.parish.place;
         let middle = self.what.solids()[0].centre;
+        let far = now.view.eye.truncate().distance(middle);
+        if far > LEAVES && matches!(self.he, Up::Away) && !JOURNEY.is_only_seen(place) {
+            now.parish.travels = None;
+        }
+        // Whoever has come to the end of the way turns round while nobody looks,
+        // and whoever has set out alone comes back.
+        let begins = JOURNEY.begins(place).map(|it| it.home);
+        let turned = begins.is_some_and(|home| home != self.travels.home);
+        let turned = turned || self.gone > self.ends()[0] + 1.;
+        let left = now.parish.travels.is_none() && matches!(self.he, Up::Away);
         if turned && left && self.guide_up <= 0. && now.unseen(middle.extend(now.view.eye.z - EYE))
         {
             self.gone = -1.;

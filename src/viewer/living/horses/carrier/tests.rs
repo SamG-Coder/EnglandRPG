@@ -250,6 +250,32 @@ fn he_gets_down_on_the_way_and_they_wait_for_him() {
 }
 
 #[test]
+fn whoever_walks_away_in_york_can_set_out_again() {
+    for home in [true, false] {
+        let mut it = along(Place::York, "road-forester", true, (None, home));
+        it.run(60., 12.);
+        assert!(it.press(K::KeyX));
+        it.run(60., 7.);
+        // He has got down before the end, and could still go on.
+        assert!(!it.living.keeps_him() && it.living.parish.travels.is_some());
+        assert_eq!(it.living.hint(), "X   Climb up");
+        let way = carrier(&it).what.way();
+        let away = it.view.eye.truncate() + 34. * way.perp() - 38. * way;
+        it.moves(away);
+        it.view = chase::control(it.view.eye, (away - it.at(DRIVER)).extend(0.));
+        it.run(60., 8.);
+        assert!(it.living.parish.travels.is_none() && it.living.parish.may_set_out().is_some());
+        // The cart stands before the gate again, and looks to the north.
+        let own = carrier(&it);
+        assert!(
+            !own.travels.home && own.gone <= own.ends()[0] + 0.5,
+            "{}",
+            own.gone
+        );
+    }
+}
+
+#[test]
 fn whoever_shuts_his_eyes_is_soon_on_the_next_leg() {
     let mut it = forest(true);
     it.run(60., 3.);
