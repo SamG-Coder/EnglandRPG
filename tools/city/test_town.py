@@ -204,7 +204,7 @@ class Doorways(unittest.TestCase):
             # as household.out_of_reach asks
             a = np.linspace(-1.2, 1.2, 97)
             out = np.array([-d[1], d[0]])
-            q = mid+a[:, None, None]*out+np.linspace(-.12, .12, 9)[:, None]*d
+            q = mid+a[:, None, None]*out+np.linspace(-.15, .15, 61)[:, None]*d
             far = np.hypot(np.maximum(np.maximum(boxes[:, 0]-q[..., :1], q[..., :1]-boxes[:, 2]), 0.),
                            np.maximum(np.maximum(boxes[:, 1]-q[..., 1:], q[..., 1:]-boxes[:, 3]), 0.)).min(-1)
             self.assertGreater(far.max(1).min(), .2205, k)

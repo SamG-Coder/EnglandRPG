@@ -289,6 +289,23 @@ class York(build.City):
         self.part('Footings', mesh, years=1.2)
         print('built on down', len(built), sorted(built, key=lambda q: -q[3])[:8], 'left out over a bank', len(gone))
 
+    # What is woven rod by rod or thatched stalk by stalk, and stands in few places: one
+    # shape of each has to do.
+    ONCE = 'Stall baskets', 'Stall fruit', 'Stack'
+
+    def thrift(self):
+        """Copies of the second shape of a few costly things become copies of the first."""
+        for kind in self.ONCE:
+            if f'{kind} 0' in self.stock and f'{kind} 1' in self.stock:
+                self.patches[f'{kind} 0'].extend(self.patches.pop(f'{kind} 1'))
+                del self.stock[f'{kind} 1']
+        # The last piece beside a gate across a street may end in the hall of the corner house.
+        halls = [np.array(h.shapes([(.1, .1, h.plan.wide-.1, h.plan.deep-.1)])[0]) for h in self.homes]
+        near = build.cKDTree([q.mean(0) for q in halls])
+        for name, rows in self.patches.items():
+            if name.startswith('Paling'):
+                rows[:] = [r for r in rows if not any(earth.inside(halls[i], *np.array(r[:2])[:, None])[0] for i in near.query_ball_point(r[:2], 7.))]
+
     # every tree and bush, as soon as somebody has asked for them
     stems = None
 
@@ -568,9 +585,7 @@ class York(build.City):
             else:
                 print('no room behind the stall of', goods, 'in', name)
                 continue
-            # Baskets are woven rod by rod, and one such stall is enough to draw.
-            kind = f'Stall {goods} {i % 2 if goods != "baskets" else 0}'
-            self.put(kind, lambda: market.stall(goods, self.own(kind)), at, along, tilt=False,
+            self.put(f'Stall {goods} {i % 2}', lambda: market.stall(goods, self.own(f'Stall {goods} {i % 2}')), at, along, tilt=False,
                      half=plan.STALL)
             cloths = [k for k in self.stock if k.startswith('Awning')]
             if goods not in ('roots', 'pots', 'corn'):
@@ -690,6 +705,8 @@ class York(build.City):
                     name = names[int(rng.integers(len(names)))]
                     row = [x[k], y[k], z[k]-.12*(1.-less[k]), rng.uniform(0., 6.28), rng.uniform(*size), dx[k]*less[k], dy[k]*less[k]]
                     (self.patches[name] if name in self.patches else self.borrow(name)).append(row)
+                    if name in self.looks:                 # as one of those in the streets
+                        self.looks[name].append(self.looks[name][int(rng.integers(len(self.looks[name])))])
                 made += int(on.sum())
             half = swims.HALF
             lay(58., (-half, half), cobbles, (.9, 1.6))
@@ -1130,7 +1147,7 @@ def paling(rng, long):
 
 
 STEPS = ('rows', 'lady_row', 'churches', 'walls', 'precincts', 'market', 'well', 'kidcote', 'parishes', 'streets', 'close', 'gardens',
-         'field_gates', 'great_houses', 'circuit', 'bridges', 'rooms', 'rivers', 'quays', 'markets', 'furniture', 'masons', 'backs', 'paving', 'sward', 'country', 'fields', 'footings', 'bounds', 'growth')
+         'field_gates', 'great_houses', 'circuit', 'bridges', 'rooms', 'rivers', 'quays', 'markets', 'furniture', 'masons', 'backs', 'paving', 'sward', 'country', 'fields', 'footings', 'thrift', 'bounds', 'growth')
 
 
 def main():

@@ -65,7 +65,8 @@ The origin is the middle of Monk Bar, x is east and y is north. Metres are true,
 
 - **Copies.** Some 60 fronts of the first quarter and new ones are used again along the other streets, never twice within 42 m, each with a look of its own for its roof. So 2,500 houses cost few corners more.
 - **Footings.** Copies have a level foot. [`footing.py`](../../tools/city/footing.py) looks under every church, wall and shed and builds the stones on down where the ground falls away.
-- **Borders.** The last step, [`bounds.py`](../../tools/city/bounds.py), walks over all that he can reach and sets a wattle fence wherever that ends at nothing one sees. [What that check asks](york-walk.md#the-check-of-the-borders).
+- **What stops him** is drawn on squares of 12.5 cm in the first quarter and of 25 cm elsewhere. There a doorway of 80 cm in a house that lies askew left only 40 cm, less than the 44 cm that he needs. So the squares are 12.5 cm in every house and before its door (`Earth.indoors`), and [`test_town.py`](../../tools/city/test_town.py) turns a doorway through all directions.
+- **Borders.** [`bounds.py`](../../tools/city/bounds.py) walks over all that he can reach and sets a wattle fence wherever that ends at nothing one sees. A tree is something. Only the weeds come after it. [What that check asks](york-walk.md#the-check-of-the-borders).
 - **Heights.** The grid of 25 cm has 31.6 million points. `york.heights` holds them as whole millimetres in two bytes, and the scene names only its shape ([site.rs](../../src/site.rs)). `decks` are floors that have a height and no way in, such as the rooms of the shops on the bridges.
 - **Ground.** Sheets of 12 cm to 16 m lie inside each other, finest in the streets and on the edge of the staiths. A hem hangs from each edge, and two sheets lie over each other for more than a cell of the coarser one, because the rim of each dips under the other. Otherwise the finer one seems to float. Outside of the map the coarse sheet lies only 14 cm deep (`Earth.OUTER`), and the finer one along the roads goes down to it at its rim (`Earth.sunk`). It was 45 cm once, and one saw a row of dark steps from Walmgate Bar.
 - **Banks.** `Earth.grown` lets grass come and go on them without an edge, and `York.sward` sets some 26,000 tufts there. Where the wall of a staith ends, earth slopes down round it into the water. The slips are dug into the bank and filled up where they run beside the water (`swims.cut`).
@@ -274,6 +275,6 @@ Measured on 26 December 2026 on an RTX 5080 at 2560 x 1440 with DLSS 5 and all 1
 | In the yard of the Minster | | 25.8 ms | 27.2 ms | 3.9 ms |
 | In the Minster | | 22.9 ms | 23.6 ms | 3.8 ms |
 
-The whole city has 28.4 million triangles and 22.9 million corners in 2,142 parts, and 907,154 copies, which come to 4.2 thousand million triangles. With all its people and DLSS 5 it takes 9.6 GiB on the card at 2560 x 1440.
+The whole city has 37.3 million triangles and 29.0 million corners in 2,385 parts, and 1,408,332 copies, which come to 5.5 thousand million triangles. The halls and chambers of 2,804 houses are among them. With all its people and DLSS 5, but without Frame Generation, it takes 8.0 GiB on the card at 2560 x 1440. That is 0.4 GiB more than when the houses were closed.
 
 Houses behind the streets and far churches are built coarser: sheets for the courses of tiles, plain arches, stones without a worked rim. Corners go where he can come near.
