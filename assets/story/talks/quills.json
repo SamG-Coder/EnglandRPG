@@ -5,92 +5,32 @@
  "by": "martin",
  "with": "bernard",
  "after": "bench",
- "days": [
-  "1368-08-18",
-  "1368-08-19"
- ],
+ "days": ["1368-08-18", "1368-08-19"],
  "comes": 9,
  "parts": {
   "start": [
-   {
-    "who": "bernard",
-    "say": "What did he want?",
-    "shot": "both"
-   },
-   {
-    "ask": [
-     {
-      "say": "Three lines.",
-      "then": "three"
-     },
-     {
-      "say": "To hear that he is somebody.",
-      "then": "somebody"
-     },
-     {
-      "say": "There's a dead man in it.",
-      "then": "dead"
-     }
-    ]
-   }
+   {"who": "bernard", "say": "Who was that you had out there this morning? I could hear him laughing through the shutter.", "shot": "both"},
+   {"ask": [{"say": "He wanted three lines read to him.", "then": "three"}, {"say": "A soldier who likes to hear his own name.", "then": "somebody"}, {"say": "It's a pardon, and there's a dead man in it.", "then": "dead"}]}
   ],
   "three": [
-   {
-    "who": "bernard",
-    "say": "They all want three lines. Nobody has ever wanted the end."
-   },
-   {
-    "go": "copy"
-   }
+   {"who": "bernard", "say": "They only ever want the beginning. I don't think that anybody has asked me yet what stands at the end."},
+   {"go": "copy"}
   ],
   "somebody": [
-   {
-    "who": "bernard",
-    "say": "Then you've earned your penny."
-   },
-   {
-    "go": "copy"
-   }
+   {"who": "bernard", "say": "Then he's had what he came for, and you've earned your penny, so don't look so glum about it."},
+   {"go": "copy"}
   ],
   "dead": [
-   {
-    "wait": 1.2,
-    "who": "bernard",
-    "shot": "close"
-   },
-   {
-    "who": "bernard",
-    "say": "There is a dead man in all of them. Else nobody would need one."
-   },
-   {
-    "go": "copy"
-   }
+   {"wait": 1.2, "who": "bernard", "shot": "close"},
+   {"who": "bernard", "say": "There's a dead man in every one of them, Martin, or else nobody would need to ask the king for it."},
+   {"go": "copy"}
   ],
   "copy": [
-   {
-    "who": "bernard",
-    "say": "Copy it tonight. It's a good form.",
-    "shot": "over"
-   },
-   {
-    "who": "martin",
-    "say": "You could copy it yourself."
-   },
-   {
-    "wait": 1.0,
-    "who": "bernard",
-    "shot": "hands",
-    "looks": "down"
-   },
-   {
-    "who": "bernard",
-    "say": "The light is bad."
-   },
-   {
-    "who": "bernard",
-    "say": "Fetch me two quills from the man at the Minster gate. Before the bell.",
-    "hand": "open"
-   }
+   {"who": "bernard", "say": "Copy it out for me tonight, while we still have it here. It's a good form, and there's none like it in the book.", "shot": "over"},
+   {"who": "martin", "say": "You could do it yourself, master. I'd hold the light for you."},
+   {"wait": 1.0, "who": "bernard", "shot": "hands", "looks": "down"},
+   {"who": "bernard", "say": "Not by candle. My eyes are tired."},
+   {"who": "bernard", "say": "Go and get me two quills from the man at the Minster gate, and be quick, or he'll have shut before you're there.", "hand": "open"}
   ]
  }
 }

@@ -102,7 +102,7 @@ MARGARET. Half of them are ours. I'd nobody to plough with both of you away, so 
 >
 > WILLIAM. Pedro, I think. Half of them seemed to be called that.
 >
-> MARGARET. Then Adam shall have a mass on Sunday, and this Pedro can go in with him, if Sir Thomas will do two for a penny.
+> MARGARET. Then Adam shall have a mass on Sunday, and this Pedro can go in with him, if Sir Thomas will take one fourpence for the two.
 
 `>` *He was sick when we marched, and there was no cart for him.*
 

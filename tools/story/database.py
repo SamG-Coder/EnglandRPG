@@ -105,6 +105,7 @@ def fill(db):
     for scene in arc["scenes"]:
         for who in scene.get("dies", ()):
             dies[who] = (scene.get("until", scene["date"]), json.dumps(scene.get("if", [])))
+    dies |= {it["who"]: (it["date"], "[]") for it in facts["deaths"]}
     for who, one in lines.people().items():
         fate = one.get("fate_1369", {})
         died, needs = dies.get(who, (fate.get("date") if fate.get("outcome") == "dies" else None, "[]"))

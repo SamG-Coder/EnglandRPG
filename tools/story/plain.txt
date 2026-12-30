@@ -12,6 +12,7 @@ again
 against
 age
 ago
+ahead
 air
 alive
 all
@@ -19,6 +20,8 @@ alone
 along
 already
 also
+alway
+always
 among
 and
 ankle
@@ -63,9 +66,11 @@ before
 beforehand
 began
 begin
+beginning
 begun
 behind
 being
+believe
 believed
 belly
 belong
@@ -157,9 +162,12 @@ changed
 chase
 cheap
 cheaper
+cheapest
 cheaply
 cheated
 checked
+chew
+chewing
 child
 children
 choose
@@ -189,6 +197,7 @@ corn
 corner
 cost
 cough
+coughing
 could
 couldn't
 count
@@ -196,6 +205,7 @@ counted
 counter
 counting
 country
+county
 cousin
 cover
 crack
@@ -205,6 +215,7 @@ cried
 cross
 crossed
 crossing
+crust
 cup
 cut
 cutting
@@ -247,6 +258,7 @@ drew
 drif
 drink
 drive
+drop
 drove
 drown
 drunk
@@ -264,10 +276,12 @@ early
 earn
 earned
 east
+easy
 eat
 eaten
 eating
 edge
+edward
 eighth
 either
 elbow
@@ -346,6 +360,7 @@ forgif
 forgiven
 forgotten
 form
+fortnight
 fought
 found
 fourpence
@@ -358,6 +373,7 @@ friendly
 from
 front
 full
+fun
 funny
 further
 game
@@ -371,6 +387,8 @@ girl
 give
 given
 glad
+gladly
+glum
 god
 goe
 going
@@ -397,6 +415,7 @@ had
 hadn't
 hair
 half
+half-year
 hall
 hand
 handle
@@ -406,6 +425,7 @@ hard
 hardly
 harvest
 has
+hasn't
 have
 haven't
 having
@@ -469,12 +489,14 @@ iron
 isle
 isn't
 it'
+it'd
 it'll
 itch
 its
 itself
 jame
 january
+jest
 juice
 july
 just
@@ -492,6 +514,7 @@ kitchen
 knee
 knew
 knock
+knocked
 know
 knowing
 known
@@ -509,6 +532,7 @@ last
 late
 later
 laugh
+laughing
 law
 lay
 lead
@@ -536,6 +560,7 @@ lifted
 light
 lightly
 like
+liked
 line
 lining
 list
@@ -560,14 +585,18 @@ lord
 lose
 lost
 lot
+loud
 louder
+loudly
 love
 low
+luck
 lying
 made
 make
 many
 mar
+march
 marched
 may
 meal
@@ -596,6 +625,7 @@ month
 more
 morning
 most
+mostly
 mouth
 move
 much
@@ -612,6 +642,7 @@ nearest
 nearly
 need
 needed
+needn't
 neighbour
 neither
 never
@@ -620,6 +651,7 @@ next
 nice
 nick
 night
+ninepence
 ninth
 nobody
 nod
@@ -635,6 +667,7 @@ now
 nowhere
 number
 nut
+october
 off
 offer
 offered
@@ -691,12 +724,15 @@ plot
 ploughing
 point
 pot
+practise
+practised
 pray
 present
 presently
 price
 promise
 promised
+properly
 pull
 pulled
 pushe
@@ -715,9 +751,12 @@ raining
 ran
 rat
 rather
+rattle
 reach
 read
 reading
+ready
+really
 reason
 red
 remember
@@ -725,6 +764,7 @@ remind
 repair
 report
 rest
+resting
 ricardi
 rich
 ridden
@@ -733,6 +773,7 @@ ridge
 riding
 right
 rind
+ring
 river
 road
 robbed
@@ -788,6 +829,7 @@ served
 set
 settle
 sewed
+shadow
 shaft
 shake
 shaken
@@ -830,8 +872,10 @@ silent
 sill
 since
 sing
+singing
 sister
 sit
+sitting
 sleep
 sleet
 slept
@@ -852,10 +896,13 @@ something
 sometime
 somewhere
 soon
+sooner
+soot
 sore
 sorry
 sort
 souls'
+sound
 south
 sow
 sowed
@@ -908,6 +955,7 @@ sun
 sung
 sunrise
 sunset
+supper
 suppose
 supposed
 sure
@@ -920,6 +968,7 @@ swore
 sworn
 take
 taken
+taking
 talk
 talked
 tall
@@ -933,6 +982,7 @@ term
 than
 thank
 that
+that'll
 their
 them
 then
@@ -940,7 +990,9 @@ there
 there'd
 these
 they
+they'd
 they're
+they've
 thi
 thin
 thing
@@ -953,9 +1005,11 @@ though
 thought
 thousand
 thread
+threepence
 threshold
 through
 throw
+thrown
 thumb
 thursday
 tide
@@ -980,6 +1034,7 @@ top
 touch
 toward
 tower
+town
 track
 trade
 tree
@@ -997,8 +1052,10 @@ turning
 twenty-ninth
 twice
 twist
+twopence
 tying
 under
+underneath
 understand
 understood
 unless
@@ -1032,7 +1089,9 @@ wasn't
 waste
 watching
 way
+we'd
 we'll
+we're
 we've
 wear
 weather
@@ -1089,6 +1148,7 @@ word
 work
 worked
 worn
+worry
 worse
 worth
 would
@@ -1107,6 +1167,7 @@ yellow
 yes
 yesterday
 yet
+yorkshire
 you
 you'd
 you'll

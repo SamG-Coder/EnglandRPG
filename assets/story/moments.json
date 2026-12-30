@@ -10,7 +10,7 @@
    "called": "at sunset, after evensong",
    "place": "on the road at the gap in the yard wall, at the south end of West Row",
    "weather": "dry, the wind has dropped, the light comes from low over the wold",
-   "before": "The reapers have gone in. William has walked from Hull since Saturday morning, three days with a sack on his shoulder and two nights in barns, and this is the first person at home who speaks to him.",
+   "before": "The reapers have gone in. William has walked from Hull since Saturday morning, three days on foot and two nights in barns, and this is the first person at home who speaks to him.",
    "who": {
     "richard": {
      "does": "stands at the wall with his keys at his belt and rests his back",
@@ -23,7 +23,7 @@
      "keeps": "that no word has come for three years and that he has begun to be afraid"
     },
     "william": {
-     "does": "has set down the sack",
+     "does": "has stopped in the road",
      "since": "on the road since sunrise with a piece of bread at noon",
      "state": [
       "tired",
@@ -187,7 +187,7 @@
    "called": "towards noon, while the iron heats",
    "place": "before the smithy, under the light roof",
    "weather": "warm, dry, no wind",
-   "before": "William has passed the smithy twice with the sword in its sack. Nicholas has heard it rattle.",
+   "before": "William has gone past the smithy twice with the sword at his hip. Nicholas has heard the grip rattle.",
    "who": {
     "nicholas": {
      "does": "wipes his hands and leaves the bellows",
@@ -200,7 +200,7 @@
      "keeps": "that the sword is worth more than he offers"
     },
     "william": {
-     "does": "holds the sack so that it does not look like a sword",
+     "does": "keeps his hand on the grip so that it is quiet",
      "since": "bound sheaves until the others sat down to eat",
      "state": [
       "hungry"
@@ -255,7 +255,7 @@
    "called": "at dusk, when the curfew would ring in a town",
    "place": "on the green",
    "weather": "still, the light is going, bats over the pond",
-   "before": "Henry goes his first round. He has seen the sack with the sword in it the whole day and has waited until nobody stands around.",
+   "before": "Henry goes his first round. He has seen the sword at William's hip the whole day and has waited until nobody stands around.",
    "who": {
     "henry-rogerson": {
      "does": "holds an unlit lantern and a staff",
@@ -567,6 +567,7 @@
    "hears": "Sir Thomas, who is deaf when he wants to be"
   },
   "wax": {
+   "rhythm": "Ewen has some twenty words of English, so he says two or three at a time, and he says them again.",
    "day": "1369-04-12",
    "hours": [
     14.0,

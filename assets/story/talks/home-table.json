@@ -29,7 +29,7 @@
    {"who": "margaret", "say": "In a bed? That's more than I thought he'd have, out there."},
    {"who": "margaret", "say": "What was the priest called? I'd like to tell Sir Thomas."},
    {"who": "william", "say": "Pedro, I think. Half of them seemed to be called that.", "shot": "close"},
-   {"who": "margaret", "say": "Then Adam shall have a mass on Sunday, and this Pedro can go in with him, if Sir Thomas will do two for a penny.", "shot": "over"},
+   {"who": "margaret", "say": "Then Adam shall have a mass on Sunday, and this Pedro can go in with him, if Sir Thomas will take one fourpence for the two.", "shot": "over"},
    {"go": "bowl"}
   ],
   "sick": [

@@ -4,106 +4,31 @@
  "basis": "C",
  "by": "martin",
  "with": "richard",
- "days": [
-  "1368-10-02",
-  "1368-10-04"
- ],
+ "days": ["1368-10-02", "1368-10-04"],
  "comes": 7,
  "parts": {
   "start": [
-   {
-    "who": "richard",
-    "say": "They're from this morning.",
-    "shot": "hands"
-   },
-   {
-    "who": "martin",
-    "say": "What for?"
-   },
-   {
-    "who": "richard",
-    "say": "For your trouble. You write at York, they say."
-   },
-   {
-    "who": "richard",
-    "say": "Does anybody there ever write for people at Hull?"
-   },
-   {
-    "who": "martin",
-    "say": "Sometimes."
-   },
-   {
-    "who": "richard",
-    "say": "I've a son at Hull. Robert. Robert, Richard Dobson's son.",
-    "shot": "close"
-   },
-   {
-    "wait": 1.8,
-    "who": "martin",
-    "shot": "close",
-    "looks": "down"
-   },
-   {
-    "ask": [
-     {
-      "say": "There's a Robert of Wharram who is dead.",
-      "sets": {
-       "dobson": "said"
-      },
-      "then": "said"
-     },
-     {
-      "say": "You might ask at Beverley.",
-      "sets": {
-       "dobson": "hinted"
-      },
-      "then": "hinted"
-     },
-     {
-      "say": "No. Nobody from Hull has come to us.",
-      "sets": {
-       "dobson": "silent"
-      },
-      "then": "silent"
-     }
-    ]
-   }
+   {"who": "richard", "say": "I've brought you two eggs from this morning, because I didn't like to come with nothing.", "shot": "hands"},
+   {"who": "martin", "say": "That's kind of you, but what have I done for them?"},
+   {"who": "richard", "say": "Nothing yet. They say you write letters at York, and I wanted to ask you something, if you're not too tired."},
+   {"who": "richard", "say": "Does anybody there ever write for the people at Hull?"},
+   {"who": "martin", "say": "Now and then, when somebody comes up the river with the salt boats."},
+   {"who": "richard", "say": "I've a son down there called Robert, and we haven't had word from him. They'd write him down as Richard Dobson's son.", "shot": "close"},
+   {"wait": 1.8, "who": "martin", "shot": "close", "looks": "down"},
+   {"ask": [{"say": "There's a Robert of Wharram who's dead.", "then": "said", "sets": {"dobson": "said"}}, {"say": "You might ask after him at Beverley.", "then": "hinted", "sets": {"dobson": "hinted"}}, {"say": "No, nobody from Hull has come to us.", "then": "silent", "sets": {"dobson": "silent"}}]}
   ],
   "said": [
-   {
-    "wait": 2.2,
-    "who": "richard",
-    "shot": "close"
-   },
-   {
-    "who": "richard",
-    "say": "There are a hundred Roberts."
-   },
-   {
-    "who": "richard",
-    "say": "Eat them while they're fresh."
-   }
+   {"wait": 2.2, "who": "richard", "shot": "close"},
+   {"who": "richard", "say": "There are a hundred Roberts, so it'll be one of the others."},
+   {"who": "richard", "say": "Eat them while they're fresh, and get those shoes to the fire, or you'll be coughing all winter."}
   ],
   "hinted": [
-   {
-    "who": "richard",
-    "say": "At Beverley. Yes. When the sowing is done."
-   },
-   {
-    "who": "richard",
-    "say": "I say that every year.",
-    "shot": "close"
-   }
+   {"who": "richard", "say": "I was at Beverley for a year myself, so I'd know where to ask. I could go over when the sowing's done."},
+   {"who": "richard", "say": "I meant to go last year as well, only then it was the roof, and after that it was Christmas.", "shot": "close"}
   ],
   "silent": [
-   {
-    "who": "richard",
-    "say": "No. He never was one for writing."
-   },
-   {
-    "who": "richard",
-    "say": "Eat them while they're fresh."
-   }
+   {"who": "richard", "say": "Well, he never was one for writing, and I only thought I'd ask while you were here."},
+   {"who": "richard", "say": "Eat them while they're fresh, and I'll let you get dry."}
   ]
  }
 }

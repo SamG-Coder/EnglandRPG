@@ -4,122 +4,37 @@
  "basis": "C",
  "by": "martin",
  "with": "peter",
- "days": [
-  "1368-09-02",
-  "1368-09-04"
- ],
+ "days": ["1368-09-02", "1368-09-04"],
  "comes": 8,
  "parts": {
   "start": [
-   {
-    "who": "peter",
-    "say": "Is this where one can have something written?",
-    "shot": "wide"
-   },
-   {
-    "who": "martin",
-    "say": "Not any more."
-   },
-   {
-    "who": "peter",
-    "say": "They tell me that you did the writing and he put his seal to it."
-   },
-   {
-    "wait": 1.0,
-    "who": "martin",
-    "shot": "close"
-   },
-   {
-    "who": "martin",
-    "say": "Who tells you that?"
-   },
-   {
-    "who": "peter",
-    "say": "Three writers, before I had asked."
-   },
-   {
-    "who": "peter",
-    "say": "I need somebody at a barn on the wolds, from Michaelmas on. Twopence a day, and nobody there can tell a good hand from a bad one.",
-    "hand": "open"
-   },
-   {
-    "ask": [
-     {
-      "say": "What is there to write at a barn?",
-      "then": "barn"
-     },
-     {
-      "say": "Threepence.",
-      "then": "three"
-     },
-     {
-      "say": "I have to clear the shelf first.",
-      "then": "shelf"
-     }
-    ]
-   }
+   {"who": "peter", "say": "Is this the place where they write letters?", "shot": "wide"},
+   {"who": "martin", "say": "It was until yesterday. We buried Master Bernard at noon."},
+   {"who": "peter", "say": "I'm sorry for that. They tell me that you've been doing the writing this year, and he only put his seal to it."},
+   {"wait": 1.0, "who": "martin", "shot": "close"},
+   {"who": "martin", "say": "Who told you that?"},
+   {"who": "peter", "say": "All three of those over there, and I hadn't even asked them."},
+   {"who": "peter", "say": "I need somebody to write for me at a barn on the wolds, from Michaelmas on."},
+   {"who": "peter", "say": "It's twopence a day, and nobody up there will ask you whose hand it is.", "hand": "open"},
+   {"ask": [{"say": "What is there to write in a barn?", "then": "barn"}, {"say": "I'd want threepence for that.", "then": "three"}, {"say": "I've got to clear the shelf first.", "then": "shelf"}]}
   ],
   "barn": [
-   {
-    "who": "peter",
-    "say": "How many sheaves. Then the same again for the other side, and both sides swear that it is true."
-   },
-   {
-    "go": "shelf"
-   }
+   {"who": "peter", "say": "How many sheaves have come in. You write it out twice, and then both sides swear that it's true."},
+   {"go": "shelf"}
   ],
   "three": [
-   {
-    "who": "peter",
-    "say": "Twopence. And you eat with the priest."
-   },
-   {
-    "go": "shelf"
-   }
+   {"who": "peter", "say": "I've only got twopence to give. But you'd eat with the priest, so you could keep nearly all of it."},
+   {"go": "shelf"}
   ],
   "shelf": [
-   {
-    "who": "peter",
-    "say": "That's his book of forms, is it? The three outside are waiting for it."
-   },
-   {
-    "ask": [
-     {
-      "say": "(Put the book into your bag.)",
-      "sets": {
-       "book": "taken"
-      },
-      "then": "end"
-     },
-     {
-      "say": "(Cut out the last leaf.)",
-      "sets": {
-       "book": "leaf"
-      },
-      "then": "end"
-     },
-     {
-      "say": "It isn't mine.",
-      "sets": {
-       "book": "left"
-      },
-      "then": "left"
-     }
-    ]
-   }
+   {"who": "peter", "say": "Is that his book of forms? I should think those three would give a good deal to have it."},
+   {"ask": [{"say": "(Put the book into your bag.)", "then": "end", "sets": {"book": "taken"}}, {"say": "(Cut out the last leaf.)", "then": "end", "sets": {"book": "leaf"}}, {"say": "It doesn't belong to me.", "then": "left", "sets": {"book": "left"}}]}
   ],
   "left": [
-   {
-    "who": "peter",
-    "say": "An honest writer. Say that to nobody, it costs you a penny a day."
-   }
+   {"who": "peter", "say": "That's honest of you. I wouldn't say it too loudly, though, or you'll never get more than twopence from anybody."}
   ],
   "end": [
-   {
-    "who": "peter",
-    "say": "I haven't seen anything. I only see what is written down.",
-    "shot": "close"
-   }
+   {"who": "peter", "say": "I was looking down the street just now, so I haven't seen anything. Be ready for me at Michaelmas.", "shot": "close"}
   ]
  }
 }

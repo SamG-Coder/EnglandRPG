@@ -960,9 +960,9 @@
    "hold": "Seen only in a search summary of a later document. In docs/story/scenes.md Margaret expects two masses for a penny."
   },
   {
-   "id": "masses-two-for-penny",
+   "id": "mass-one-for-two",
    "topic": "price",
-   "text": "Margaret expects Sir Thomas to say two masses for a penny.",
+   "text": "Sir Thomas takes fourpence for a mass, and Margaret hopes that he names two dead in one.",
    "grade": "C",
    "from": null,
    "to": null,
@@ -974,21 +974,19 @@
     }
    ],
    "covers": [
-    "mass",
-    "two for a penny",
-    "two for a pennies"
+    "fourpence for the two",
+    "two in one mass"
    ],
    "sum": {
     "of": "mass",
     "words": [
-     "mass",
-     "two for a penny"
+     "mass"
     ],
     "unit": "each",
-    "low": 2,
-    "high": 2
+    "low": 16,
+    "high": 16
    },
-   "hold": "docs/story/work.md counts fourpence for a mass."
+   "hold": "The price follows the thirty masses for ten shillings."
   },
   {
    "id": "grave-excuse-fee",

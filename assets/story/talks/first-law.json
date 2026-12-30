@@ -3,85 +3,31 @@
  "arc": "work",
  "basis": "C",
  "with": "henry-rogerson",
- "days": [
-  "1368-09-05",
-  "1368-09-14"
- ],
- "hours": [
-  17,
-  23
- ],
+ "days": ["1368-09-05", "1368-09-14"],
+ "hours": [17, 23],
  "comes": 7,
  "parts": {
   "start": [
-   {
-    "who": "henry-rogerson",
-    "say": "You're Margaret's. The younger one.",
-    "shot": "both"
-   },
-   {
-    "who": "william",
-    "say": "Yes."
-   },
-   {
-    "who": "henry-rogerson",
-    "say": "I'm constable this year. Nobody else wanted it."
-   },
-   {
-    "who": "henry-rogerson",
-    "say": "When it's dark that stays at home. Nobody carries a blade then but the watch.",
-    "hand": "calm"
-   },
-   {
-    "ask": [
-     {
-      "say": "And if somebody comes?",
-      "then": "comes"
-     },
-     {
-      "say": "I'll leave it on its nail.",
-      "then": "nail"
-     },
-     {
-      "say": "Who is the watch?",
-      "then": "watch"
-     }
-    ]
-   }
+   {"who": "henry-rogerson", "say": "Have you got a moment, Will? I didn't want to say it in front of the others.", "shot": "both"},
+   {"who": "william", "say": "Say it, then. I'm only going home to eat."},
+   {"who": "henry-rogerson", "say": "They've made me constable this year, so I've got to tell you that the sword stays at home once it's dark.", "hand": "calm"},
+   {"who": "henry-rogerson", "say": "Only the watch can carry a blade at night, and there's just the four of us."},
+   {"ask": [{"say": "And if somebody comes at me?", "then": "comes"}, {"say": "I'll hang it up when I get in.", "then": "nail"}, {"say": "Who's in the watch?", "then": "watch"}]}
   ],
   "comes": [
-   {
-    "who": "henry-rogerson",
-    "say": "Then you shout. That's the law. Everybody who hears it has to come."
-   },
-   {
-    "go": "light"
-   }
+   {"who": "henry-rogerson", "say": "Then you shout as loud as you can. Everybody who hears it has to get up and come, and that's the law as well."},
+   {"go": "light"}
   ],
   "nail": [
-   {
-    "who": "henry-rogerson",
-    "say": "Good. I'd have to take it, and then I'd have to write it down, and I can't write."
-   },
-   {
-    "go": "light"
-   }
+   {"who": "henry-rogerson", "say": "Thank you. I'd have had to take it off you otherwise, and I wouldn't have liked that at all."},
+   {"go": "light"}
   ],
   "watch": [
-   {
-    "who": "henry-rogerson",
-    "say": "Four of us, by turns. One of these nights it's you."
-   },
-   {
-    "go": "light"
-   }
+   {"who": "henry-rogerson", "say": "Me and those two over there, and Walter when it's his week. We'll be asking you too, now that you're back."},
+   {"go": "light"}
   ],
   "light": [
-   {
-    "who": "henry-rogerson",
-    "say": "And carry a light, so that one sees who you are. I nearly hit the priest last week.",
-    "shot": "over"
-   }
+   {"who": "henry-rogerson", "say": "And take a light with you if you have to go out. I nearly hit Sir Thomas last week, because I couldn't see who he was.", "shot": "over"}
   ]
  }
 }

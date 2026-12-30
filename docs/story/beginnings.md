@@ -126,7 +126,7 @@ William's are the first ones of [the story](README.md).
 - It says that the king thinks well of you.
 - That was three lines.
 
-**Stonegate at York, 1368-09-02.** Master Bernard is found at his bench in the morning, with the pen in his hand. The other writers of the street come to say how sorry they are, and to ask who has written his letters this year. Martin is not free of the city, so he may not. By evening the board is up. He has a pen case, an ink horn and ninepence. On the shelf stands the master's book, into which they have copied every sheet that was worth having again, and the pardon of Stephen of Duggleby is on its last leaf. A clerk of the king puts his head in at the door. He wants somebody who writes for twopence a day, at a barn on the wolds.
+**Stonegate at York, 1368-09-01.** On a Friday morning Master Bernard is found at his bench, with the pen in his hand. The other writers of the street come to say how sorry they are, and to ask who has written his letters this year. Martin is not free of the city, so he may not. On Saturday they bury him, and by evening the board is up. He has a pen case, an ink horn and ninepence. On the shelf stands the master's book, into which they have copied every sheet that was worth having again, and the pardon of Stephen of Duggleby is on its last leaf. A clerk of the king puts his head in at the door. He wants somebody who writes for twopence a day, at a barn on the wolds.
 
 - Take the book.
 - Cut out the last leaf and leave the book.
