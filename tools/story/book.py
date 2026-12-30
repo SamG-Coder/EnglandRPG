@@ -115,7 +115,7 @@ class Book:
             name = "Whoever speaks" if who == "speaker" else self.names.get(who, who)
             bits = [f"{name} {it.get('does', '')}", it.get("since", ""), ", ".join(it.get("state", ()))]
             bits += [f"wants {it['wants']}"] if "wants" in it else []
-            bits += [f"does not say {it['keeps']}"] if "keeps" in it else []
+            bits += [f"keeps back {it['keeps']}"] if "keeps" in it else []
             text.append(". ".join(b[:1].upper() + b[1:] for b in bits if b) + ".")
         if row["hears"]:
             text.append(f"In hearing: {row['hears']}.")

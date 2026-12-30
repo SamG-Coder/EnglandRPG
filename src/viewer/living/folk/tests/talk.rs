@@ -177,7 +177,7 @@ fn some_speak_of_the_sword_that_the_carter_sells() {
                         break;
                     }
                     let line = says(&mut stage).unwrap_or_default();
-                    if line.contains("long sword") || line.contains("sword for war") {
+                    if line.contains("long sword") || line.contains("sword for a war") {
                         said.insert((day, *who, line));
                     }
                 }
@@ -291,7 +291,10 @@ fn who_has_something_to_say_does_not_only_sell() {
     before(&mut stage, nicholas);
     assert_eq!(stage.living.hint, "X   Talk to Nicholas");
     let line = says(&mut stage).unwrap();
-    assert!(line.starts_with("Nicholas: Show it me."), "{line}");
+    assert!(
+        line.starts_with("Nicholas: That's twice you've gone past me"),
+        "{line}"
+    );
 }
 
 /// In the rain too, wherever he goes just then.

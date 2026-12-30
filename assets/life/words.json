@@ -190,7 +190,7 @@
    ],
    "richard": [
     "I'm going {to}, Will. It takes me a bit longer than it used to.",
-    "{To}, once I've got my breath back. That's a steep lane when you've been up since dawn.",
+    "{To}, once I've got my breath back. That lane gets steeper every year.",
     "I'm going {to}. I set out early, so that nobody has to wait for me."
    ],
    "philip-spynk": [
@@ -199,13 +199,13 @@
     "I've got to get {to}, because Edmund's alone up there."
    ],
    "edmund-tuke": [
-    "I'm going {to}. You can't think how good it is to walk after standing at one door all day.",
+    "I'm going {to}. It's so good to walk after standing at one door all day.",
     "{To}. Tell me something on the way, because Philip never says a word.",
     "I'm going {to}, and I can take my time about it, because nobody's waiting for me."
    ],
    "john-carter": [
     "I'm going {to}, so have you got something that wants carrying?",
-    "{To}. If it's about the cart, you'd better ask me tomorrow, because she's promised today."
+    "{To}. If it's about the cart, ask me tomorrow, because she's promised today."
    ]
   },
   "soon": {
@@ -267,7 +267,7 @@
     "The cart's got to be empty before evening, because somebody else wants it tomorrow."
    ],
    "alan": [
-    "John packs it as if every sheaf was an egg, and I'm the one who's got to get them out again.",
+    "John packs it as if it was full of eggs, and I'm the one who's got to get it all out again.",
     "When this load's off, we go back for the next one. There are four more, he says."
    ],
    "john-carter": [
@@ -307,7 +307,7 @@
    ],
    "henry-rogerson": [
     "If anybody's bleeding, tell me. If not, I'd like to finish my dinner.",
-    "You can call the constable when he's eaten. He's been out reaping since it got light."
+    "You can call the constable when he's eaten. He's been out there since it got light."
    ],
    "richard": [
     "Sit down, Will. There's bread, and Ellen's put in more cheese than I can eat.",
@@ -506,7 +506,7 @@
     "If it goes on like this, we'll be up to our knees in the lane by tomorrow."
    ],
    "alan": [
-    "Nobody can stack in the rain, so I'm sitting here. I could get used to it."
+    "Nobody can work in this rain, so I'm sitting here. I could get used to it."
    ],
    "nicholas": [
     "This is no weather for an edge. Wipe yours dry when you get home, and put some fat on it."
@@ -553,7 +553,7 @@
     "You want {who}? Then try {at}."
    ],
    "henry-rogerson": [
-    "{Who} is {at}. I'm glad you asked me something I know, for once.",
+    "{Who} is {at}. For once it's something I know.",
     "{Who} should be {at} {until}."
    ],
    "richard": [
