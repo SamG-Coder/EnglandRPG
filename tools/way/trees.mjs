@@ -1,14 +1,16 @@
 // The trees and ferns that grow by the way and not in the village.
 //   node tools/way/trees.mjs TREEGEN DESTINATION [NAMES]
+// A name that ends in .json is a file with other plants in the form of `entries`.
 // The checkout of TreeGen is only read.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { fitShoots } from '../holding_shoots.mjs'
 
-const [treegen, output, ...names] = process.argv.slice(2)
+const [treegen, output, ...rest] = process.argv.slice(2)
+const file = rest.find(name => name.endsWith('.json')), names = rest.filter(name => name !== file)
 const source = relative => import(pathToFileURL(resolve(treegen, relative)).href)
 const { createTree, presets } = await source('src/index.js')
 const { enginePack } = await source('editor/engine-pack.js')
@@ -88,7 +90,7 @@ function measured(bytes) {
 }
 
 const plants = []
-for (const [id, [species, change]] of Object.entries(entries)) {
+for (const [id, [species, change]] of Object.entries(file ? JSON.parse(readFileSync(file, 'utf8')) : entries)) {
   if (names.length && !names.includes(id)) continue
   const own = presets[species].asset ? {} : { detail: 'closeup', heightMode: 'natural' }
   const recipe = { ...presets[species], species, resolution: 512, ...own, ...change }
@@ -106,4 +108,4 @@ for (const [id, [species, change]] of Object.entries(entries)) {
     tree.dispose?.()
   }
 }
-writeFileSync(join(output, 'way-species.json'), JSON.stringify({ commit, plants }, null, 1) + '\n')
+writeFileSync(join(output, file ? 'species.json' : 'way-species.json'), JSON.stringify({ commit, plants }, null, 1) + '\n')
