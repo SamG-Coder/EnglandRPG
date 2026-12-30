@@ -362,7 +362,7 @@ MARGARET. What cart does he mean?
 
 *The night of Epiphany, 6 January 1370. The water gate of Urquhart. The boats from the other side are gone. Duncan's men count each other with a torch. Adam lies at the foot of the stair. One of his legs points the wrong way.*
 
-MAURICE. I can bless that leg for him, but I can't set it, and he won't be able to stand on it.
+MAURICE. I can bless that leg for him. I can't set it, and he won't be able to stand on it.
 
 BETHOC. Then bless the boat and let somebody else take his feet.
 
@@ -390,7 +390,7 @@ ADAM. Have they got a cart?
 
 *The player lifts him. He is as heavy as in Spain. It is forty steps down to the water. At the twentieth William's knees begin to give, and this time somebody takes the other side. It is Bethoc.*
 
-BETHOC. You've both got good backs, so stop talking and use them before that torch goes out.
+BETHOC. You've both got good backs, so use them before that torch goes out.
 
 ADAM. Wait, Will. I've only got the one shoe on.
 
