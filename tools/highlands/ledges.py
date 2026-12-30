@@ -45,7 +45,7 @@ def settle(rock, mesh):
     x, y = v[:, 0].astype(float), v[:, 1].astype(float)
     ground = base+rock.held*(rock.soil-base)
     ground = ndimage.map_coordinates(ndimage.minimum_filter(ground, 3), [(q-lo)/step-.5 for q, lo in zip((x, y), rock.LOWER)], order=1, mode='nearest')
-    f = f[(v[f, 2] > ground[f]-.30).any(1)]
+    f = f[(v[f, 2] > ground[f]-.24).any(1)]
     use, f = np.unique(f, return_inverse=True)
     out = kit.Mesh()
     out.parts, out.faces, out.count = [v[use]], [f.reshape(-1, 3).astype('u4')], len(use)

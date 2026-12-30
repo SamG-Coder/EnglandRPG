@@ -36,6 +36,27 @@ BOATS = [((-20.9, 88.9), (.75, -.66), 6.2, 1.75, False), ((-15.4, 83.0), (.66, -
          ((27.6, -44.6), (.70, -.71), 5.9, 1.7, False)]
 
 
+def kale(rng, k, long):
+    """A bed of kale as in the village, in earth that a spade has turned."""
+    mesh = garden.bed(rng, 'worts', long)
+    x, y = np.meshgrid(np.linspace(-.5*long-.15, .5*long+.15, int(long/.04)), np.linspace(-.5*garden.WIDE-.15, .5*garden.WIDE+.15, 36), indexing='ij')
+    q = np.stack([x.ravel(), y.ravel(), 0.*x.ravel()+17.*k], 1)
+    lump, clod, crumb = ((noise(q, size, 871+n)-.5).reshape(x.shape) for n, size in enumerate((.30, .12, .05)))
+    edge = np.minimum(.5*long+.15-abs(x), .5*garden.WIDE+.15-abs(y))+.12*lump
+    z = -.09+.15*smooth(edge/.24)+smooth(edge/.2)*(.05*lump+.055*clod+.022*crumb+.06)
+    own = kit.Mesh()
+    garden._grid(own, np.stack([x, y, z], -1)[None], (garden.SOIL*rng.uniform(.85, 1.05)*np.exp(.7*lump+.6*clod+.5*crumb)[..., None])[None], 'ground', .95)
+    # The first piece of the bed is its earth.
+    v, f = own.arrays()
+    v = v.copy()
+    v[:, 10:12] += rng.uniform(0., 9., 2)
+    first = len(mesh.parts[0])
+    plants = np.concatenate(mesh.parts[1:])
+    leaves = np.concatenate(mesh.faces[1:])-first
+    mesh.parts, mesh.faces, mesh.count = [v, plants], [f, leaves+len(v)], len(v)+len(plants)
+    return mesh
+
+
 def settle(place):
     """All of it. place is the builder, see urquhart.py."""
     for k, home in enumerate(place.land.homes):
@@ -100,7 +121,7 @@ def house(place, k, at, d, level, long, deep, seed):
     if k in (0, 2, 3, 5):
         q = there(.5*long+5.4, front-1.2)
         for row in range(4):
-            place.put(f'Kale {row}', lambda row=row: garden.bed(place.own('kale', row), 'kale', 5.4), q+(row*1.25-1.9)*side, d if (k+row) % 2 else -np.asarray(d))
+            place.put(f'Kale {row}', lambda row=row: kale(place.own('kale', row), row, 5.4), q+(row*1.25-1.9)*side, d if (k+row) % 2 else -np.asarray(d))
         plot(place, rng, q, d, side, 4.1, 3.6)
 
 
@@ -187,7 +208,7 @@ def smithy(place):
     d.shut.append(((-1.65, .5), (-.15, 1.75)))
     r.done()
     d.done(place, 'Smithy goods')
-    place.smokes.append([*there(-.9, 1.4), z+3.3, .7])
+    place.smokes.append([*there(-.9, 1.4), z+3.3, .2])
 
 
 def stable(place):

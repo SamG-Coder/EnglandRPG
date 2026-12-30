@@ -48,6 +48,12 @@ def lay(place, rows, sink=.22, most=.9):
             [a, b, c-sink*s, 6.283*w, float(np.clip(s/boulders.SIZE, .11, 3.9)), float(np.clip(gx, -most, most)), float(np.clip(gy, -most, most))])
 
 
+def cobble(place, x, y, z, r, one, two):
+    """One rounded stone, laid by hand on something level."""
+    n = int(one*boulders.MANY)
+    place.prototype(f'Shore stone {n:02}', lambda: red(place.own('shore stone', n), n)).append([x, y, z, 6.283*two, r/boulders.SIZE, 0., 0.])
+
+
 def block(place, x, y, z, s, one, two, dx=0., dy=0.):
     """One of the blocks of fallen.py, half its length being s, as it lies at such a height."""
     # few of them have lain long enough in one place to be white

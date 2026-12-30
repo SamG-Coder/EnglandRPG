@@ -19,6 +19,7 @@ import kit  # noqa: E402
 import market  # noqa: E402
 import rubblework as rubble  # noqa: E402
 import stock  # noqa: E402
+import stones  # noqa: E402
 import street  # noqa: E402
 import tackle  # noqa: E402
 import village_church as church  # noqa: E402
@@ -41,7 +42,7 @@ class Dwelling:
         self.name, self.rng = name, rng
         self.origin, self.along = np.array(origin, float), unit(np.array(along, float)[:2])
         self.mesh = Mesh()
-        self.seats, self.shut, self.lamps, self.fires, self.lent = [], [], [], [], []
+        self.seats, self.shut, self.lamps, self.fires, self.lent, self.ring = [], [], [], [], [], []
 
     def level(self, x, y):
         return np.zeros(np.shape(x))
@@ -54,9 +55,15 @@ class Dwelling:
         return self.turned(np.asarray(p, float)[..., :2])+self.origin[:2]
 
     def hearth(self, at, size=.28, wide=.54, kerb=True, lift=0.):
-        """A fire on the floor within a ring of stones, or on a block as high as lift."""
+        """A fire on the floor within a ring of stones from the field, or of cut ones
+        in the castle, or on a block as high as lift."""
         at, rng = np.asarray(at, float), self.rng
-        if kerb:
+        if kerb is True:
+            n = int(round(2.*np.pi*wide/.27))
+            a = (np.arange(n)+rng.uniform(-.16, .16, n))*2.*np.pi/n
+            far = wide+rng.normal(0., .025, n)
+            self.ring += np.column_stack([at[0]+far*np.cos(a), at[1]+far*np.sin(a), rng.uniform(.10, .16, n), rng.random((n, 2))]).tolist()
+        elif kerb:
             n = int(round(2.*np.pi*wide/.26))
             a = (np.arange(n)+rng.uniform(-.12, .12, n))*2.*np.pi/n
             c = np.stack([at[0]+(wide+rng.normal(0., .02, n))*np.cos(a), at[1]+(wide+rng.normal(0., .02, n))*np.sin(a), np.full(n, .035)], 1)
@@ -81,6 +88,8 @@ class Dwelling:
             place.seats.append(s)
         for at, front in self.lamps:
             place.hang([*self.there(at), at[2]+z], self.turned(front))
+        for x, y, r, one, two in self.ring:
+            stones.cobble(place, *self.there((x, y)), z-.38*r, r, one, two)
         for x, y, h, size in self.fires:
             place.fires.append([*self.there((x, y)), h+z, size])
         turn = float(np.arctan2(self.along[1], self.along[0]))
@@ -358,7 +367,7 @@ def hall(place, room):
     for k in range(4):
         y = fire[1]+(k-1.5)*.62
         rubble.heads(m, [fire[0]-1.24, y], [fire[0]+1.24, y], .61, -.040, rng, thick=(.07, .085), size=(.38, .78))
-    d.hearth(fire, .34, .95)
+    d.hearth(fire, .34, .95, 'cut')
     # the dais
     x0 = w-3.1
     made_n = int(deep/.24)
@@ -595,7 +604,7 @@ def guard(place, room):
     r.bench('bench', made.form(rng, 1.5, top='oak'), (.62*w, .72*deep+1.0), (0., -1.), .43, (-.4, .4))
     r.put(made.stool(rng, .41, 'log', 'elm'), (.62*w, .72*deep-.80), (0., 1.))
     r.place('stool', (.62*w, .72*deep-.80), (0., 1.), .41, edge=.12)
-    d.hearth((.72*w, .20*deep), .30, .48)
+    d.hearth((.72*w, .20*deep), .30, .48, 'cut')
     # a rack that was made for thirty spears, and thirteen stand in it
     y0, long = .30*deep, 2.7
     for z in (.10, 1.35):

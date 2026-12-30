@@ -194,6 +194,50 @@ def pulled(hands, v, size):
     return hands.over(moved, v, size)
 
 
+def folds(v, f):
+    """Edges at which two triangles lie nearly face to face, or more than two meet."""
+    e = np.sort(f[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), 1).astype('i8')
+    _, first, back, count = np.unique(e[:, 0]*len(v)+e[:, 1], return_index=True, return_inverse=True, return_counts=True)
+    n = np.cross(v[f[:, 1]]-v[f[:, 0]], v[f[:, 2]]-v[f[:, 0]])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    # The sum of both is short where they look opposite ways, and four when they lie in one plane.
+    both = np.stack([np.bincount(back.ravel(), np.repeat(n[:, k], 3), len(first)) for k in range(3)], 1)
+    sharp = (count > 2) | ((count == 2) & ((both**2).sum(1) < 1.75))
+    return e[first[sharp]]
+
+
+def eased(v, n, f, times=12):
+    """Where a crack or a lip is thinner than the cells, corners are pulled past
+    each other and stand out like teeth. Those are drawn back between their
+    neighbours until no two triangles fold together."""
+    v, n = v.copy(), n.copy()
+    moved_ = np.zeros(len(v), bool)
+    # Only what lies round such places is looked at again.
+    round_ = np.zeros(len(v), bool)
+    round_[np.unique(folds(v, f))] = True
+    for _ in range(3):
+        round_[f[round_[f].any(1)]] = True
+    f = f[round_[f].any(1)]
+    a, b = f[:, [0, 1, 2]].ravel(), f[:, [1, 2, 0]].ravel()
+    many = np.maximum(np.bincount(a, minlength=len(v))+np.bincount(b, minlength=len(v)), 1)
+    for _ in range(times):
+        bad = np.unique(folds(v, f))
+        if not len(bad):
+            break
+        on = np.zeros(len(v), bool)
+        on[bad] = True
+        on &= round_
+        mean = np.stack([np.bincount(a, v[b, k], len(v))+np.bincount(b, v[a, k], len(v)) for k in range(3)], 1)/many[:, None]
+        v[on] += .6*(mean[on]-v[on])
+        moved_ |= on
+    face = np.cross(v[f[:, 1]]-v[f[:, 0]], v[f[:, 2]]-v[f[:, 0]])
+    round_ = np.stack([sum(np.bincount(f[:, j], face[:, k], len(v)) for j in range(3)) for k in range(3)], 1)
+    long = np.linalg.norm(round_, axis=1)
+    on = moved_ & (long > 1e-12)
+    n[on] = round_[on]/long[on][:, None]
+    return v, n
+
+
 def pieces(count, f):
     """Which piece each corner belongs to, for corners that triangles join."""
     from scipy.sparse import coo_matrix

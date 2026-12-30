@@ -19,6 +19,7 @@ import glen  # noqa: E402
 import kit  # noqa: E402
 import nets  # noqa: E402
 import quick  # noqa: E402
+import seams  # noqa: E402
 import standing  # noqa: E402
 import strone  # noqa: E402
 import underwood  # noqa: E402
@@ -58,6 +59,9 @@ class Numbers(unittest.TestCase):
         low = np.full(count, 9.)
         np.minimum.at(low, piece, over)
         self.assertLess(low.max(), -.45)
+        # Few of its triangles are folded on each other, for those look like teeth.
+        share = len(nets.folds(at, f))/(1.5*len(f))
+        self.assertLess(share, .008)
         # Where one comes near no edge of it is long enough to be seen as one.
         e = f[:, [0, 1]]
         long = np.linalg.norm(at[e[:, 0]]-at[e[:, 1]], axis=1)
@@ -94,6 +98,23 @@ class Numbers(unittest.TestCase):
         for x, y in ((-21., 100.), (-40., 114.), (-55., 128.)):
             z = self.land.height(x-.62*run, y-.78*run)
             self.assertLess(abs(np.diff(z)).max(), .25)
+
+    def test_earth_that_is_parted_has_no_gap(self):
+        x, y = np.meshgrid(np.arange(9.), np.arange(9.), indexing='ij')
+        v = np.stack([x.ravel(), y.ravel(), 0.*x.ravel()], 1)
+        a = (np.arange(8)[:, None]*9+np.arange(8)).ravel()
+        f = np.concatenate([np.stack([a, a+9, a+10], 1), np.stack([a, a+10, a+1], 1)])
+        times = np.random.default_rng(5).choice([1, 2, 4], len(f))
+        w, g = seams.parted(v, f, times, lambda q: q+[0., 0., .3])
+        self.assertTrue((w[:, 2] > 0.).any())
+        p = w[g]
+        up = np.cross(p[:, 1]-p[:, 0], p[:, 2]-p[:, 0])[:, 2]
+        self.assertAlmostEqual(.5*up.sum(), 64., places=6)
+        self.assertGreater(up.min(), 0.)
+        # Each corner that has risen has a whole round of triangles about it.
+        side = np.concatenate([g[:, [0, 1]], g[:, [1, 2]], g[:, [2, 0]]])
+        _, back, count = np.unique(np.sort(side, 1), axis=0, return_inverse=True, return_counts=True)
+        self.assertTrue((count[back.ravel()][(w[side, 2] > 0.).any(1)] == 2).all())
 
     def test_water_stands_level_and_in_hollows_only(self):
         x, y = np.meshgrid(np.linspace(-3., 3., 97), np.linspace(-3., 3., 97), indexing='ij')

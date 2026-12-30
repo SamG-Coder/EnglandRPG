@@ -325,9 +325,7 @@
   {
    "seed": 85267,
    "height": 1.0,
-   "variant": "dry",
-   "leaf": "#52311a",
-   "tips": "#6b4b26"
+   "variant": "dry"
   }
  ],
  "bracken-dead": [
@@ -335,9 +333,7 @@
   {
    "seed": 40961,
    "height": 0.8,
-   "variant": "dry",
-   "leaf": "#4a301d",
-   "tips": "#5c4329"
+   "variant": "dry"
   }
  ],
  "fern": [

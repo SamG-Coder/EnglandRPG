@@ -44,6 +44,8 @@ They need numpy, scipy, scikit-image and a prepared village, which lends its map
 | `people.py` | who lives there and where each of them is at every hour |
 | `stretch.py`, `ride.py` | the three stretches of road: Galtres, the border, Drumochter |
 | `standing.py` | the water in their ruts and ditches |
+| `seams.py` | finer earth where it meets the rock |
+| `turned.py` | the colour of dead bracken |
 | `carrier.py`, `carriage.py` | the cart, its load and its harness; the line that it follows, its stages and what the carrier says |
 
 The zero is the middle of the gate passage, national grid NH 53050 28608. x is east, y is north, and z is metres above the loch as it stood before the canal raised it by two.
@@ -69,6 +71,8 @@ A map of heights cannot carry a cliff: seen from above a cell of ten centimetres
 **Map.** Every rib has a piece of the map of its own, no longer than an arm, turned and moved by chance. Where one piece ends there is a joint.
 
 **Earth.** `ledges.py` looks at the finished rock from above. Where a ledge is wide and level enough the land lies on it, with grass and fern. On the faces the land goes down behind the rock. The heights for the feet take whichever is higher.
+
+**Seam.** Earth lies in cells a hand wide, and where it cuts the rock at a shallow angle its triangles would show as teeth. `seams.py` finds those that cross, parts them into triangles of three centimetres and moves the new corners off the rock, up or down. A side that a parted triangle shares with a whole one stays straight, so there is no gap.
 
 The rock takes some seven minutes to make and is kept, like the land, until one of its files changes.
 

@@ -97,6 +97,7 @@ class Stretch(glen.Glen):
         z = self.shaped(x, y, self.base(x, y), look)
         for way in self.ways:
             z = way.cut(x, y, z, look)
+        z = z+self.churned(flat(x, y), look)
         if self.damp is not None:
             look['wet'] = np.maximum(look['wet'], self.damp.at(x, y))
         r = np.hypot(x, y)
@@ -106,6 +107,10 @@ class Stretch(glen.Glen):
     def shaped(self, x, y, z, look):
         """What men and water have made of it."""
         return z
+
+    def churned(self, p, look):
+        """What hooves have done to the road itself."""
+        return np.zeros(len(p))
 
     def cover(self, x, y, look, steep):
         z = look['z']
@@ -147,7 +152,7 @@ class Galtres(Stretch):
     them, holly and thorn, ditches full of water, and a road that is mostly mud."""
     name, seed = 'galtres', 1
     bends = np.array([0., 0., 0., 0., 1.6, 4.8, 6.6, 5.4, 2.2, .4, 0., 0., 0., 0.])
-    soil = np.array([[.190, .150, .108], [.082, .064, .047]])
+    soil = np.array([[.146, .114, .082], [.066, .051, .037]])
     wheels, half = .13, 2.1
     lush = .60
 
@@ -161,6 +166,18 @@ class Galtres(Stretch):
         look['wet'][on] = np.maximum(look['wet'][on], cut)
         look['bare'][on] = np.maximum(look['bare'][on], .6*cut)
         return z
+
+    def churned(self, p, look):
+        # Clay keeps each print, a hand wide and four fingers deep, and throws up
+        # a clod beside it. Most of them are where it stays wet longest.
+        out = np.zeros(len(p))
+        on = np.where((look['way'] < .4) & (look['bare'] > .2))[0]
+        if len(on):
+            q = p[on]
+            much = look['bare'][on]*(.35+.65*smooth((.6*blots(q, 2.7, 131)+.4*look['wet'][on]-.34)/.2))
+            print_ = smooth((blots(q, .21, 132)-.60)/.10)
+            out[on] = much*(.030*(blots(q, .15, 133)-.5)-.034*print_+.016*smooth((blots(q, .26, 134)-.60)/.12)*(1.-print_))
+        return out
 
     def wooded(self, x, y, z):
         p = flat(x, y)

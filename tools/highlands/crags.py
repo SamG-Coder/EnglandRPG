@@ -1,7 +1,7 @@
 """The bare rock at Strone: red sandstone and conglomerate, cracked upright along
 the Glen, so that it stands in steep ribs. Each rib has broken off at a height of
 its own, thinner ones have broken out of its edges, and nothing hangs. It is
-washed clean and crusted white over the water, and earth lies on its ledges."""
+washed clean and crusted pale over the water, and earth lies on its ledges."""
 import sys
 from pathlib import Path
 
@@ -231,13 +231,16 @@ class Cliff:
         f, joint, lot, _ = self.large.solid(q, r)
         # A few joints stand open for a while, the others are a line.
         # A joint that is narrower than the cells it is seen with would be a row of holes.
-        seen = self.seen(p)
-        close = 1.-smooth((seen-.7)/.8)
-        wide = -.016+(.066-.030*smooth((seen-1.)/2.)*smooth((lot-.75)/.1))*smooth((noise(p*[1., 1., .45], 1.7, 927)+.75*(lot-.5)-.55)/.16)
-        f = np.maximum(f, np.minimum(wide-joint, f+3.4*np.maximum(wide-.006, 0.)))
+        # So it is nowhere narrower than two of them, and it ends at once.
+        cell = self.grain(p)
+        close = cell < 1.02*CELL
+        wide = -.016+(.016+np.maximum(.050-.014*smooth((lot-.75)/.1), 1.05*cell))*smooth((noise(p*[1., 1., .45], 1.7, 927)+.75*(lot-.5)-.60)/.03)
+        # Its rim is worn round like every other edge. A sharp one would come out as teeth.
+        rim = .012+1.1*cell
+        f = soft(f, np.minimum(wide-joint, f+3.4*np.maximum(wide-.006, 0.)), rim)
         g, joint, lot, own = self.middle.solid(q, .7*r)
-        wide = -.016+.040*close*smooth((noise(p, .9, 928)+.55*(lot-.5)-.55)/.22)
-        g = np.maximum(g, np.minimum(wide-joint, f+2.6*np.maximum(wide-.006, 0.)))
+        wide = -.016+.042*close*smooth((noise(p, .9, 928)+.55*(lot-.5)-.62)/.04)
+        g = soft(g, np.minimum(wide-joint, f+2.6*np.maximum(wide-.006, 0.)), .7*rim)
         return f, g, joint, own, q
 
     def __call__(self, p):
@@ -363,7 +366,7 @@ def made(cliff, hands, blocks, level):
     f = f[(far[f] > -1.0).any(1)]
     use, f = np.unique(f, return_inverse=True)
     v, size, f = v[use], size[use], f.reshape(-1, 3)
-    v, n = nets.pulled(hands, v, size)
+    v, n = nets.eased(*nets.pulled(hands, v, size), f)
     print('rock', len(v), 'corners', len(f), 'faces', np.bincount(np.searchsorted([1.5*CELL, 3.*CELL], size)), flush=True)
     return skinned(cliff, hands, v, n, f)
 
@@ -408,7 +411,7 @@ def skinned(cliff, hands, v, n, f):
 
 def coat(v, n, hollow, line, high=None):
     """Its colours: red-brown to buff from bed to bed, grey where it has stood in
-    the weather, a white crust over the water, lichen, moss, rust, and dark where
+    the weather, a pale crust over the water, lichen, moss, rust, and dark where
     the waves keep it wet."""
     q = v@frame().T
     lines = beds(q)
@@ -436,8 +439,8 @@ def coat(v, n, hollow, line, high=None):
     belt = smooth((high-.38)/.5)*smooth((3.3-high)/2.0)
     patch = .40*noise(v, .95, 967)+.30*noise(v, .26, 968)+.18*noise(v, .08, 980)+.12*noise(v, .03, 983)
     crust = smooth((patch-.79+.38*belt+.22*(hollow-.6))/.11)
-    white = np.array([.500, .478, .430])*np.exp(.45*(noise(v, .05, 981)-.5)+.30*(noise(v, .3, 984)-.5))[:, None]
-    tone += (white-tone)*(.78*crust)[:, None]
+    white = np.array([.345, .318, .280])*np.exp(.45*(noise(v, .05, 981)-.5)+.30*(noise(v, .3, 984)-.5))[:, None]
+    tone += (white-tone)*(.64*crust)[:, None]
     # earth and moss in the joints and on what looks up
     recess = 1.-hollow
     tone *= (1.-.66*recess**1.3)[:, None]*(.72+.28*smooth(line/.012))[:, None]

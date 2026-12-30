@@ -29,10 +29,12 @@ import indoors  # noqa: E402
 import kit  # noqa: E402
 import ledges  # noqa: E402
 import loch  # noqa: E402
+import seams  # noqa: E402
 import shores  # noqa: E402
 import steading  # noqa: E402
 import street  # noqa: E402
 import strone  # noqa: E402
+import turned  # noqa: E402
 import underwood  # noqa: E402
 import weather  # noqa: E402
 import wildwood  # noqa: E402
@@ -176,8 +178,10 @@ class Place(city_build.City):
         for (name, *_), mesh in zip(jobs, made):
             if name == 'Mountains':
                 self.beside(name, mesh)
-            else:
-                self.part(name, mesh)
+                continue
+            if self.name == 'urquhart' and name in ('Ground | 0.125', 'Ground | 0.25'):
+                mesh = seams.mended(self.land, next(it[0] for title, it in self.parts if title == 'Rock'), mesh)
+            self.part(name, mesh)
 
     # the files that say how the land lies
     LAND = 'glen', 'strone', 'heights', 'quick', 'farmland', 'crags', 'nets', 'ledges', 'evenly'
@@ -272,7 +276,8 @@ class Place(city_build.City):
             here = folder/f'{name}.treegen'
             if not here.exists():
                 places = [self.folder.parent/'trees', city_build.VILLAGE.parent/'trees', *TREES]
-                shutil.copy(next(q/here.name for q in places if (q/here.name).exists()), here)
+                it = next(q/here.name for q in places if (q/here.name).exists())
+                turned.shaded(name, it, here) if name in turned.SHADES else shutil.copy(it, here)
 
     def level_map(self):
         """The heights on which he walks."""
