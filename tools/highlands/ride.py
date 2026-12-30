@@ -134,7 +134,7 @@ class Leg(urquhart.Place):
         # Rushes stand close to each other where the water stays, and none between.
         damp = lambda x, y: smooth((blots(p(x, y), 11., 1752)-.52)/.07)*smooth((blots(p(x, y), 2.8, 1753)-.40)/.12)
         return [self.stand(3.6, (-300., 300., -300., 300.), 1731, lambda x, y, look: .55*bushes(x, y, look), {'sloe': 1.}, (.30, .74), off=8.),
-                self.stand(.80, (-70., 70., -160., 160.), 1741, lambda x, y, look: .72*self.land.bracken(x, y, look['z']), {'bracken-dry': 1.}, (.5, .95), .03, 1.2),
+                self.stand(.80, (-70., 70., -160., 160.), 1741, lambda x, y, look: .72*self.land.bracken(x, y, look['z']), {'bracken-dry': .78, 'bracken': .22}, (.5, .95), .03, 1.2),
                 self.stand(.40, (-56., 56., -145., 145.), 1751, lambda x, y, look: .66*damp(x, y), {'rush': 1.}, (.26, .60), .02, .8),
                 self.stand(.85, (-56., 56., -145., 145.), 1756, lambda x, y, look: .34*(1.-damp(x, y))*smooth((blots(p(x, y), 7., 1757)-.44)/.12), {'moor-grass': 1.}, (.34, .78), .02, .8)]
 

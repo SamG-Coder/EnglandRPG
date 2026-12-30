@@ -8,7 +8,7 @@ import numpy as np
 import strone
 
 # what the leaves of it give back, in September and in January
-RUST = np.array([.235, .120, .042]) if not strone.WINTER else np.array([.180, .104, .054])
+RUST = np.array([.118, .066, .027]) if not strone.WINTER else np.array([.092, .056, .031])
 # how much the engine brightens leaves of so little green
 LIGHT = 1.6
 
