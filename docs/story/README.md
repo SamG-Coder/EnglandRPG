@@ -1,6 +1,6 @@
 # The Tenth Sheaf
 
-The story of the game, in short. Working title. The scenes, the choices and what each of them leads to are data in [`assets/story/arc.json`](../../assets/story/arc.json), and `python tools/story/check.py` tests them. Five scenes are written out in [scenes.md](scenes.md), and those that can be played stand in [`assets/story/talks`](../../assets/story/talks). One can also begin as somebody else, at York or at Loch Ness, as [beginnings.md](beginnings.md) tells it. Who lives in the village is in [residents.md](residents.md), what people earn and what things cost in [work.md](work.md).
+The story of the game, in short. Working title. The scenes, the choices and what each of them leads to are data in [`assets/story/arc.json`](../../assets/story/arc.json), and `python tools/story/check.py` tests them. Eight scenes are written out in [scenes.md](scenes.md), and those that can be played stand in [`assets/story/talks`](../../assets/story/talks). One can also begin as somebody else, at York or at Loch Ness, as [beginnings.md](beginnings.md) tells it. Who lives in the village is in [residents.md](residents.md), what people earn and what things cost in [work.md](work.md).
 
 **E** is evidence, **R** a reasonable reconstruction, **C** our own invention. **HOLD** marks what a historian should look at. The story is C on ground that is as much E and R as we could make it.
 

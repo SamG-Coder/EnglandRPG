@@ -479,7 +479,8 @@ def check_talks(arc, people):
         for who in there - set(scene["people"]):
             yield f"{name}: {who} is not in the scene {scene['id']}"
         first, last = talk.get("days", (scene["date"], scene["date"]))
-        if first != scene["date"] or last < first or number(last) - number(scene.get("until", scene["date"])) > 7:
+        until = scene.get("until", scene["date"])
+        if not scene["date"] <= first <= until or last < first or number(last) - number(until) > 7:
             yield f"{name}: {first} to {last} are not the days of {scene['id']}"
         if talk.get("after") and talk["after"] not in names and talk["after"] not in arc["_talks"]:
             yield f"{name}: comes after a talk that nobody has"

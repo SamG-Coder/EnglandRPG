@@ -1353,7 +1353,9 @@ impl Renderer {
             clay: self.place.clay,
             stands: self.place.stands,
             lens: match self.place.pose.focus {
-                Some([opening, far, through]) => Vec4::new(self.place.lens.x, opening, far, through),
+                Some([opening, far, through]) => {
+                    Vec4::new(self.place.lens.x, opening, far, through)
+                }
                 None => self.place.lens,
             },
             torches,

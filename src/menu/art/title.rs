@@ -121,7 +121,8 @@ impl View {
     pub fn under(&self, size: [u32; 2], at: [f64; 2]) -> Option<usize> {
         if self.page == Page::Begin {
             let columns = begin::columns(self.lines.len(), self.focus, size[0]);
-            let inside = |[from, to]: &[u32; 2]| (f64::from(*from)..f64::from(*to)).contains(&at[0]);
+            let inside =
+                |[from, to]: &[u32; 2]| (f64::from(*from)..f64::from(*to)).contains(&at[0]);
             return columns.iter().position(inside);
         }
         let at = at.map(|v| v as f32 / scale(size));

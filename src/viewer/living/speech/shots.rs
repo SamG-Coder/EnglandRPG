@@ -401,10 +401,7 @@ impl Follows {
         for ((root, own), (now, face)) in self.0.iter_mut().zip(roots.iter().zip(all)) {
             let moved = *now - *root;
             *root = *now;
-            for (own, now) in [
-                (&mut own.eyes, face.eyes),
-                (&mut own.hands, face.hands),
-            ] {
+            for (own, now) in [(&mut own.eyes, face.eyes), (&mut own.hands, face.hands)] {
                 *own += moved;
                 *own = own.lerp(now, share);
             }

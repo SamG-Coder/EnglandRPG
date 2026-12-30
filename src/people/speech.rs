@@ -2,13 +2,7 @@
 //! from the letters of his line, for nobody has recorded it yet. A recording
 //! can take the place of `Line` later and give the same answers.
 use super::{
-    Frame, Rigid, Walk,
-    carry::seen,
-    digits, gaze,
-    life::Nature,
-    mouth::Bite,
-    ramp,
-    skeleton::*,
+    Frame, Rigid, Walk, carry::seen, digits, gaze, life::Nature, mouth::Bite, ramp, skeleton::*,
 };
 use glam::{Quat, Vec3};
 
@@ -222,8 +216,9 @@ impl Walk {
             let yaw = |v: Vec3| v.x.atan2(-v.y);
             let pitch = |v: Vec3| (-v.z).atan2(v.truncate().length());
             let trunk = yaw(j[CHEST].rotation * Vec3::NEG_Y);
-            let wrap = |a: f32| (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
-                - std::f32::consts::PI;
+            let wrap = |a: f32| {
+                (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
+            };
             let side = trunk + wrap(yaw(way) - trunk).clamp(-NECK_SIDE, NECK_SIDE);
             let up = (0.85 * pitch(way) + 0.02).clamp(-NECK_UP, NECK_UP);
             let share = share * TURNS.max(share);
@@ -305,7 +300,10 @@ mod tests {
                 most = most.max(now.jaw);
                 last = now;
             }
-            assert!((0.05..=WIDE).contains(&most) && opened >= 8, "{opened} times");
+            assert!(
+                (0.05..=WIDE).contains(&most) && opened >= 8,
+                "{opened} times"
+            );
             assert_eq!(last, Bite::default());
         }
         // Lips meet for a B.

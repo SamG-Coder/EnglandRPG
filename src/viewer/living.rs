@@ -917,7 +917,9 @@ impl Living {
         self.before = choose(&view, offers.into_iter()).filter(|(_, offer)| {
             let feet = (offer.at - view.eye).truncate().length() < FEET;
             !self.systems.speech.is_on()
-                && self.passage.is_none() && self.ways.trip.is_none() && !(wait && feet)
+                && self.passage.is_none()
+                && self.ways.trip.is_none()
+                && !(wait && feet)
         });
         // Whatever X does on a seat, he can get up, and at his work he can let
         // go of it.

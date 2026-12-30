@@ -227,7 +227,9 @@ pub fn talks() -> &'static [Talk] {
 /// "a=x|y", "a!=x" and "a>=1" all have to hold, as in tools/story/check.py.
 pub fn meets(terms: &[String], flags: &BTreeMap<String, String>) -> bool {
     terms.iter().all(|term| {
-        let sign = ["!=", ">=", "<", "="].into_iter().find(|it| term.contains(it));
+        let sign = ["!=", ">=", "<", "="]
+            .into_iter()
+            .find(|it| term.contains(it));
         let Some((flag, want)) = sign.and_then(|sign| term.split_once(sign)) else {
             return false;
         };
@@ -263,13 +265,18 @@ impl Talk {
         });
         let after = (self.after.as_ref()).is_none_or(|it| story.had.contains_key(it));
         let his = self.by == story.who;
-        his && days && hours && after && !story.had.contains_key(&self.id) && meets(&self.needs, &story.flags)
+        his && days
+            && hours
+            && after
+            && !story.had.contains_key(&self.id)
+            && meets(&self.needs, &story.flags)
     }
 
     /// The part in which it begins or goes on.
     pub fn begins_in<'a>(&'a self, story: &'a Story) -> &'a str {
         let left = story.left.get(&self.id).map(String::as_str);
-        left.filter(|it| self.parts.contains_key(*it)).unwrap_or(START)
+        left.filter(|it| self.parts.contains_key(*it))
+            .unwrap_or(START)
     }
 
     /// A few words with somebody whom he meets: what that one says first, and
@@ -409,7 +416,11 @@ mod tests {
     #[test]
     fn every_talk_can_be_talked_to_its_end() {
         for talk in talks() {
-            assert!(talk.parts.contains_key(START), "{} has no beginning", talk.id);
+            assert!(
+                talk.parts.contains_key(START),
+                "{} has no beginning",
+                talk.id
+            );
             let there = |who: &str| who == talk.by || talk.cast().any(|it| it == who);
             let mut reached = vec![START];
             let mut k = 0;
@@ -448,7 +459,11 @@ mod tests {
                 }
             }
             for part in talk.parts.keys() {
-                assert!(reached.contains(&part.as_str()), "{}: {part} is lost", talk.id);
+                assert!(
+                    reached.contains(&part.as_str()),
+                    "{}: {part} is lost",
+                    talk.id
+                );
             }
             for who in talk.cast() {
                 assert!(PEOPLE.contains_key(who), "who is {who}?");

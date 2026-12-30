@@ -53,6 +53,7 @@ With [Streamline installed](docs/running.md#reflex-and-frame-generation), suppor
 
 An experiment in a mode of its own. Day and night pass, the people of the village go to work, to church and to bed, and everybody knows only what they have seen or been told. The player can
 
+- [speak with people](docs/engineering/speech.md) in pictures that show whoever speaks, answer them, and play the first evening of [a story](docs/story/README.md) of the years 1367 to 1370
 - take off and put on each garment and a harness of mail, wear a sword in its scabbard and light a torch at the hearth
 - earn a wage, take service with the smith or the constable, cut hazel for the fire and get better at what he does
 - buy, sell and owe money, eat, drink, sit down and sleep

@@ -1207,7 +1207,12 @@ mod tests {
         // Nobody can begin in a place that is not there.
         assert!(begin("atlantis").story().is_none());
         it.open(Page::Begin);
-        let acts = |it: &Pages| it.lines().into_iter().map(|(act, _)| act).collect::<Vec<_>>();
+        let acts = |it: &Pages| {
+            it.lines()
+                .into_iter()
+                .map(|(act, _)| act)
+                .collect::<Vec<_>>()
+        };
         assert_eq!(acts(&it), [Act::Begin(0), Act::Begin(1)]);
         it.step(1);
         assert_eq!(it.focus, 1);
@@ -1221,7 +1226,10 @@ mod tests {
             assert_eq!(view.under(size, [0.1 * w, 0.5 * h]), Some(0));
             assert_eq!(view.under(size, [0.95 * w, 0.1 * h]), Some(1));
             assert_eq!(view.under(size, [0.55 * w, 0.9 * h]), Some(0));
-            assert_eq!(view.paint(size).unwrap().len(), (size[0] * size[1]) as usize);
+            assert_eq!(
+                view.paint(size).unwrap().len(),
+                (size[0] * size[1]) as usize
+            );
         }
     }
 
@@ -1389,7 +1397,7 @@ mod tests {
                 env: BTreeMap::new(),
                 village: vec![],
                 demos: vec![],
-            begins: vec![],
+                begins: vec![],
             },
             folder: PathBuf::new(),
             pages: pages(),

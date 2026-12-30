@@ -175,11 +175,17 @@ fn he_goes_on_faster_goes_through_the_answers_and_breaks_off() {
 
 #[test]
 fn what_he_decides_is_kept_and_a_talk_goes_on_where_it_was_left() {
-    let talk = parish::story::talks().iter().find(|it| it.id == "home-table");
+    let talk = parish::story::talks()
+        .iter()
+        .find(|it| it.id == "home-table");
     let talk = talk.unwrap().clone();
     let who = talk.with.clone();
     let mut it = stage(&who);
-    it.living.parish.story.had.insert("home-margaret".into(), it.living.parish.now);
+    it.living
+        .parish
+        .story
+        .had
+        .insert("home-margaret".into(), it.living.parish.now);
     it.opens(talk.clone(), false);
     let mut steps = 0;
     // He goes on to the question and then away.
@@ -193,7 +199,8 @@ fn what_he_decides_is_kept_and_a_talk_goes_on_where_it_was_left() {
     let story = &it.living.parish.story;
     assert!(story.left.contains_key("home-table") && !story.had.contains_key("home-table"));
     it.opens(talk, false);
-    while it.living.speaks() || steps == 0 || !it.living.parish.story.had.contains_key("home-table") {
+    while it.living.speaks() || steps == 0 || !it.living.parish.story.had.contains_key("home-table")
+    {
         it.step(0.05);
         if it.reads().starts_with("\n\n") {
             it.press(K::Digit2);
@@ -240,7 +247,9 @@ fn nobody_freezes_while_they_speak() {
         if let Some(last) = &last {
             let moved = |k: usize| {
                 let pairs = last[k].joints.iter().zip(&frames[k].joints);
-                pairs.map(|(a, b)| a.rotation.angle_between(b.rotation)).fold(0f32, f32::max)
+                pairs
+                    .map(|(a, b)| a.rotation.angle_between(b.rotation))
+                    .fold(0f32, f32::max)
             };
             assert!(moved(0).max(moved(1)) < 0.25, "somebody leaps");
             mouths += usize::from(moved(1) > 1e-4);

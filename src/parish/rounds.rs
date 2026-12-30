@@ -308,7 +308,8 @@ fn with_story(place: &str, files: [&str; 2]) -> [String; 2] {
         } else {
             &mut rounds
         };
-        if let (Value::Array(all), Value::Array(more)) = (&mut file[name], &mut story[place][name]) {
+        if let (Value::Array(all), Value::Array(more)) = (&mut file[name], &mut story[place][name])
+        {
             all.append(more);
         }
     }

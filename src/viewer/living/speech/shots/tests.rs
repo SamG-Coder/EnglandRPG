@@ -29,9 +29,9 @@ fn on_film(seen: &Seen, at: Vec3) -> Vec2 {
 fn wants() -> impl Iterator<Item = Want> {
     let shots = [Shot::Over, Shot::Close, Shot::Both, Shot::Wide, Shot::Heard];
     let pairs = [(0, 1), (1, 0)];
-    shots.into_iter().flat_map(move |shot| {
-        pairs.map(|(of, with)| Want { shot, of, with })
-    })
+    shots
+        .into_iter()
+        .flat_map(move |shot| pairs.map(|(of, with)| Want { shot, of, with }))
 }
 
 /// A tall man, a child, somebody who sits, and somebody on a horse.
@@ -41,7 +41,10 @@ const HEIGHTS: [f32; 5] = [1.62, 1.78, 1.18, 1.05, 2.45];
 fn a_face_has_its_place_and_room_before_it_whoever_speaks() {
     let floor = ground();
     for up in HEIGHTS {
-        let all = [face([0., 0.], 1.62, [0.3, 1.3]), face([0.3, 1.3], up, [0., 0.])];
+        let all = [
+            face([0., 0.], 1.62, [0.3, 1.3]),
+            face([0.3, 1.3], up, [0., 0.]),
+        ];
         for side in [1., -1.] {
             let set = Set {
                 floor: &floor,
@@ -53,18 +56,34 @@ fn a_face_has_its_place_and_room_before_it_whoever_speaks() {
                 let (take, seen) = set.find(want, None).expect("there is room everywhere");
                 let at = on_film(&seen, all[want.of].eyes);
                 let both = matches!(take.want.shot, Shot::Both | Shot::Wide);
-                let most = if both { 0.8 } else { 0.62 };
-                assert!(at.x.abs() < most && (0. ..0.8).contains(&at.y), "{want:?}: {at}");
+                let (most, least) = if both { (0.8, -0.6) } else { (0.62, 0.) };
+                let high = (least..0.8).contains(&at.y);
+                assert!(at.x.abs() < most && high, "{want:?}: {at}");
+                if both {
+                    0.8
+                } else {
+                    0.62
+                };
+                assert!(
+                    at.x.abs() < most && (0. ..0.8).contains(&at.y),
+                    "{want:?}: {at}"
+                );
                 if both {
                     // Neither of the two is cut off.
                     let other = on_film(&seen, all[want.with].eyes);
-                    assert!(other.x.abs() < 0.8 && other.y.abs() < 0.8, "{want:?}: {other}");
+                    assert!(
+                        other.x.abs() < 0.8 && other.y.abs() < 0.8,
+                        "{want:?}: {other}"
+                    );
                 }
                 if matches!(take.want.shot, Shot::Over | Shot::Close | Shot::Heard) {
                     // The other one is on the side to which he looks.
                     let looks = all[want.with].eyes - all[want.of].eyes;
                     let right = seen.camera.forward.cross(Vec3::Z);
-                    assert!(looks.dot(right) * at.x <= 0., "{want:?} has no room before him");
+                    assert!(
+                        looks.dot(right) * at.x <= 0.,
+                        "{want:?} has no room before him"
+                    );
                 }
                 assert!((seen.focus - all[want.of].eyes.distance(seen.camera.eye)).abs() < 0.01);
             }
@@ -91,7 +110,10 @@ fn the_lens_never_crosses_the_line_between_them() {
             for want in wants() {
                 let (_, seen) = set.find(want, None).unwrap();
                 let from = (seen.camera.eye - all[0].eyes).truncate();
-                assert!(to.perp_dot(from) * side > 0., "{want:?} from the other side");
+                assert!(
+                    to.perp_dot(from) * side > 0.,
+                    "{want:?} from the other side"
+                );
             }
         }
     }
@@ -101,7 +123,10 @@ fn the_lens_never_crosses_the_line_between_them() {
 fn whoever_speaks_is_seen_past_a_wall_a_neighbour_and_in_a_corner() {
     // Two walls close behind the player and to his right.
     let floor = ground().with_solids(&[[-3., -1.1, 3., -0.9], [0.8, -3., 1., 4.]]);
-    let all = [face([0., 0.], 1.62, [0., 1.3]), face([0., 1.3], 1.65, [0., 0.])];
+    let all = [
+        face([0., 0.], 1.62, [0., 1.3]),
+        face([0., 1.3], 1.65, [0., 0.]),
+    ];
     let neighbour = [[Vec3::new(-0.75, -0.2, 1.65), Vec3::new(-0.75, -0.2, 1.)]];
     for others in [&[][..], &neighbour[..]] {
         let side = side(&floor, others, &all, Vec3::new(0., -3., 1.6));
@@ -112,9 +137,14 @@ fn whoever_speaks_is_seen_past_a_wall_a_neighbour_and_in_a_corner() {
             side,
         };
         for want in wants() {
-            let (_, seen) = set.find(want, None).expect("a corner is no reason to be blind");
+            let (_, seen) = set
+                .find(want, None)
+                .expect("a corner is no reason to be blind");
             let eye = seen.camera.eye;
-            assert!(floor.in_sight(eye, all[want.of].eyes), "{want:?} shows a wall");
+            assert!(
+                floor.in_sight(eye, all[want.of].eyes),
+                "{want:?} shows a wall"
+            );
             assert!((-0.9..=0.8).contains(&eye.x) || eye.x < 0., "{eye}");
             for it in others {
                 assert!(passes(eye, all[want.of].eyes, *it) >= HIDES);
@@ -126,14 +156,21 @@ fn whoever_speaks_is_seen_past_a_wall_a_neighbour_and_in_a_corner() {
 #[test]
 fn two_pictures_of_the_same_man_differ() {
     let floor = ground();
-    let all = [face([0., 0.], 1.62, [0., 1.3]), face([0., 1.3], 1.65, [0., 0.])];
+    let all = [
+        face([0., 0.], 1.62, [0., 1.3]),
+        face([0., 1.3], 1.65, [0., 0.]),
+    ];
     let set = Set {
         floor: &floor,
         others: &[],
         all: &all,
         side: 1.,
     };
-    let want = |shot| Want { shot, of: 1, with: 0 };
+    let want = |shot| Want {
+        shot,
+        of: 1,
+        with: 0,
+    };
     for [first, then] in [
         [Shot::Over, Shot::Over],
         [Shot::Over, Shot::Close],
@@ -154,7 +191,10 @@ fn two_pictures_of_the_same_man_differ() {
 fn the_lens_goes_along_on_a_cart_and_does_not_shake_with_a_head() {
     for hz in [30., 60., 144.] {
         let mut follows = Follows::default();
-        let start = [face([0., 0.], 2.3, [0.9, 0.]), face([0.9, 0.], 2.35, [0., 0.])];
+        let start = [
+            face([0., 0.], 2.3, [0.9, 0.]),
+            face([0.9, 0.], 2.35, [0., 0.]),
+        ];
         let (mut last, mut most) = (None::<Vec3>, 0f32);
         for i in 0..(6. * hz) as usize {
             let t = i as f32 / hz;

@@ -27,10 +27,23 @@ If the first place is not free the next one is tried, four or five for each kind
 
 A lens for film is open to about f/2.8. That is 9 to 12 mm from the middle of the glass to its edge, and this is the number that we give it. The one who speaks is sharp from nose to ear, and what stands three metres behind him is drawn out over some twenty pixels at 1440 lines. When both are in the picture the focus goes over to whoever speaks within 0.4 seconds.
 
-There are two ways to do it, and both are built. In the first the rays start from all over the opening. In the second the finished picture is drawn out by the distance of everything in it.
+There are two ways to do it, and both have been tried in the game with DLSS 5.
+
+- **The rays start from all over the opening.** What stands before the sharp plane melts over the rest as in a photograph. But every soft edge stays sandy, on trees and roofs as on the shoulder. The network that clears up the light has guides for each pixel, and here each pixel sees something else in every picture. NVIDIA's own guide says that this blur has to come after the network ([3.1 and 3.5](https://github.com/NVIDIA/DLSS/blob/main/doc/DLSS-RR%20Integration%20Guide.pdf)).
+- **The finished picture is drawn out by how far everything in it is.** That is what the game does. A small picture of the light and of the distances is made first (`soft_field.glsl`), and each pixel of the screen gathers forty points from it (`soft.glsl`). What is near spreads over what is far, and what is far never over a sharp face. A pixel in which hair and background are mixed counts as hair, so hair keeps its edge.
+
+`ENGLANDRPG_LENS=rays` shows the first way and `ENGLANDRPG_LENS=sharp` none, for comparisons.
+
+While somebody is shown alone the eyes of the picture help him out of the shade by half of what he lacks, and by 1.4 stops at the most, as a man with a lamp would beside a lens.
 
 ## Mouths and hands
 
-There are no recorded voices. A line lasts as long as somebody needs to say it, about four and a half syllables a second with a breath at each comma and stop. Lips meet for M, B and P, and the jaw opens for vowels, widest for A. A long word is stressed: head and forearm go with it. Whoever listens looks at the speaker and nods at the end of a long line. Nobody stares, and somebody who has to think first looks past the other one.
+There are no recorded voices. A line lasts as long as somebody needs to say it, about four and a half syllables a second with a breath at each comma and stop. The light bodies of a crowd have kept the line between their lips, so they speak like everybody else. Lips meet for M, B and P, and the jaw opens for vowels, widest for A. A long word is stressed: head and forearm go with it. Whoever listens looks at the speaker and nods at the end of a long line. Nobody stares, and somebody who has to think first looks past the other one.
 
 `people::speech::Line` is the place for a voice. A recording has to give its length, how far the mouth is open at a moment, and where the stress lies.
+
+## With whom, and when
+
+Everybody who is awake can be spoken to. Without anything from the story he says what fits the hour, and there are up to three questions that he can answer. In the story a talk has days and hours, and what has to come before it. Somebody can wait at a place (`stands`), and come up to him by himself (`comes`). Whoever breaks off with N, or is called away, goes on later in the part where it was. X goes on to the next line. On a horse it works too, and she stands still meanwhile.
+
+A key that he has not needed so far shows once after a talk (`hint`).

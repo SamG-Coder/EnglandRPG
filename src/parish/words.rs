@@ -67,7 +67,9 @@ pub fn asks(case: &str, holes: &[(&str, &str)]) -> Option<String> {
 
 /// With what the player ends it.
 pub fn ends() -> &'static str {
-    BOOK.asks.get("ends").map_or("God keep you.", String::as_str)
+    BOOK.asks
+        .get("ends")
+        .map_or("God keep you.", String::as_str)
 }
 
 /// Whether there are lines for this case that he would say.

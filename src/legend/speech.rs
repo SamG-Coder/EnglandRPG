@@ -56,9 +56,8 @@ pub(super) fn compose(
     let key = keys::cap("X");
     let mark = keys::width(font, &key, 1.) + 0.5;
     let title = f32::from(u8::from(!name.is_empty())) * NAME * 1.25;
-    let widest = |rows: &[&str]| {
-        (rows.iter().map(|row| length(font, row, 1.))).fold(0f32, f32::max)
-    };
+    let widest =
+        |rows: &[&str]| (rows.iter().map(|row| length(font, row, 1.))).fold(0f32, f32::max);
     let aside = if answers.is_empty() { 0. } else { mark };
     let wide = widest(&said).max(widest(&answers) + aside);
     let high = title + LEADS * count as f32;
@@ -110,15 +109,21 @@ mod tests {
         assert_eq!(rows("Is Adam seeing to the horse?").len(), 1);
         let line = "Walter has our strips. He ploughed and he sowed, and we get the half of it.";
         let two = rows(line);
-        assert_eq!(two, [
-            "Walter has our strips. He ploughed and he sowed,",
-            "and we get the half of it."
-        ]);
+        assert_eq!(
+            two,
+            [
+                "Walter has our strips. He ploughed and he sowed,",
+                "and we get the half of it."
+            ]
+        );
         let long = "They paid us ten shillings each, the night before. In the morning he could \
                     not get up, and nobody had a cart for him or for anybody else.";
         let all = rows(long);
         assert_eq!(all.join(" "), long);
-        assert!(all.len() == 3 && all.iter().all(|row| row.len() < 62), "{all:?}");
+        assert!(
+            all.len() == 3 && all.iter().all(|row| row.len() < 62),
+            "{all:?}"
+        );
     }
 
     #[test]

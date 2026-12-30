@@ -1,4 +1,4 @@
-# Five scenes, written out
+# Eight scenes, written out
 
 To hear how it should sound. The speech is reconstructed and in modern English on purpose, with short words and nobody explaining their feelings. The few Latin words follow the usual wording of a royal pardon and of the burial service. Names, village and events are ours unless [the story](README.md) says otherwise.
 
@@ -301,3 +301,131 @@ HUGH. Here it says, if he keeps the peace. And here, if anyone will speak agains
 *They have all turned to Richard. He is still holding the horse. He leads it three steps to the wall, puts the rope through the ring, ties it and tugs at the knot. Then he turns round.*
 
 HENRY. The king forgave him Robert as long as he kept the peace. Now he's stolen corn he can hang for both.
+
+## The last line
+
+*Monday 12 November 1369, in the evening. Margaret's house. The blue coat lies on the table with its lining open. Hugh holds the letter to the light. It is Latin, and it takes a while.*
+
+HUGH. To Margaret, widow. At Wharram on the Wolds. Her son Adam greets her.
+
+*Cecily has been putting out the bowls. She stops with the third one in her hand.*
+
+HUGH. *Vivit.* He lives. *He looks up.* That's what it says. Lives.
+
+MARGARET. Go on.
+
+HUGH. A carter took him up. Two days after. Because the cart was going that way. *His finger goes along.* Then friars. Then Scots. He has cost forty shillings, and until they're served he may not leave. It's a castle. There's a long water.
+
+MARGARET. When did he write that?
+
+HUGH. The Friday after Candlemas.
+
+*She looks at the coat.*
+
+MARGARET. He paid for the ale in May. He had that on him, and he paid for the ale.
+
+HUGH. There's one more. It isn't Latin. *He spells it.* Tell Will.
+
+*In Spain this player said that a cart was coming.*
+
+HUGH. Tell Will the cart came.
+
+MARGARET. What cart?
+
+`>` *I told him there was one.*
+
+> MARGARET. Was there?
+>
+> WILLIAM. No.
+>
+> MARGARET. Well. Then there was after all.
+
+`>` *You know how he talks.*
+
+> *Margaret goes to the hearth, kneels down and lifts the stone beside it. She has never done that before anybody. She counts eight shillings into her apron.*
+>
+> MARGARET. Then you can go and ask him what he means.
+
+`>` *Say nothing.*
+
+> MARGARET. You've had a year to think of something, Will. You'll have a few weeks more on the road.
+
+## Is there a cart?
+
+*The night of Epiphany, 6 January 1370. The water gate of Urquhart. The boats from the other side are gone. Duncan's men count each other with a torch. Adam lies at the foot of the stair. One of his legs points the wrong way.*
+
+MAURICE. I can bless it.
+
+BETHOC. Bless the boat.
+
+*William kneels. Adam's face is very hot. He has one shoe on, and with his hand he is feeling about for the other.*
+
+ADAM. Is that rain?
+
+WILLIAM. It's the water.
+
+ADAM. Have they got a cart?
+
+*The torch stands still. Muriel has the child on her arm and looks from one to the other. She knows this. She has heard it at night for two years.*
+
+`>` *There's a boat.*
+
+> ADAM. A boat. *He thinks about it.* That's not what I asked.
+>
+> WILLIAM. No. It's better. You can lie down in it.
+
+`>` *Yes.*
+
+> ADAM. You said that last time.
+>
+> WILLIAM. It came last time.
+
+*The player lifts him. He is as heavy as in Spain. It is forty steps down to the water. At the twentieth William's knees begin to give, and this time somebody takes the other side. It is Bethoc.*
+
+BETHOC. You've got backs. I've told you.
+
+ADAM. Will. The shoe.
+
+*Nobody has seen it. Muriel takes off her own and puts it on him. It does not fit.*
+
+## Two pails
+
+*Easter Day, 14 April 1370, towards evening. West Row. Somebody comes up from the pond track. Two people at a gate look at him, and then they look at what comes behind him. Richard Dobson gets up from his wall.*
+
+RICHARD. You came by York.
+
+WILLIAM. On Friday.
+
+RICHARD. It's a big place. *He looks past William, and then he takes his hood off.* Is that him?
+
+*Margaret is coming from the pond with two pails. She sees William. She puts one of them down.*
+
+MARGARET. Is Adam seeing to the horse?
+
+`>` *Yes.*
+
+> *She stands there for a while with the other pail in her hand. Behind the corner of the barn a man swears at a pony in two languages, and a child laughs at him.*
+>
+> MARGARET. He never could do that quickly. *She gives William the pail.* Take that one, then. Mind, it leaks.
+
+*If Adam has stayed.*
+
+`>` *He's got one of his own.*
+
+> MARGARET. A horse?
+>
+> WILLIAM. A house. And somebody who puts out too many bowls. *He gives her the cloth.* That's called Margaret.
+>
+> *She opens it. It is hair, very light, and not much of it.*
+>
+> MARGARET. She'll want feeding.
+
+*If William serves for him, it is Adam who comes up the road. This is played as well. One walks with a stick.*
+
+MARGARET. Is Will seeing to the horse?
+
+`>` *He's seeing to my eight shillings.*
+
+> *She looks down the road for a while. Then she takes both pails up again, because Adam has a stick, and goes ahead of him.*
+>
+> MARGARET. Come in out of the dew. It's been washed every day.

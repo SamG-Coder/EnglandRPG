@@ -40,7 +40,10 @@ fn picture(path: &Path) -> Option<Arc<Picture>> {
             png::ColorType::Rgba => 4,
             other => anyhow::bail!("{other:?} is no colour"),
         };
-        let data = data.chunks_exact(each).flat_map(|p| [p[0], p[1], p[2]]).collect();
+        let data = data
+            .chunks_exact(each)
+            .flat_map(|p| [p[0], p[1], p[2]])
+            .collect();
         let size = [info.width, info.height].map(|n| n as usize);
         Ok(Picture { size, data })
     };
@@ -127,7 +130,13 @@ pub(super) fn words(view: &View, it: &mut Canvas, [w, h]: [u32; 2]) {
         it.diamond((right - 40) as f32, (y + 42) as f32, 4., GOLD);
         let wide = (right - left - 80) as f32;
         for (k, row) in it.lines(&line.value, 21., wide).iter().enumerate() {
-            it.text(row, [inside, y + 74 + 29 * k as i32], 21., PAPER, Align::Left);
+            it.text(
+                row,
+                [inside, y + 74 + 29 * k as i32],
+                21.,
+                PAPER,
+                Align::Left,
+            );
         }
     }
     it.caption("WHERE IT BEGINS", 34, 44);

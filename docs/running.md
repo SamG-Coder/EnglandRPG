@@ -114,6 +114,8 @@ On Windows the game takes the first XInput controller it finds. It checks one sl
 | Back | Open the pack. |
 | Start | Pause and open the menu. |
 
+While he speaks with somebody, **A** or **X** goes on to the next line and takes an answer, the D-pad or the left stick goes through the answers, and **B** breaks off.
+
 On the title screen and on pages, use the D-pad or left stick to move, **A** to choose and **B** to go back. Left and right change a setting or slider. **LB** and **RB** turn tabs or page through saved games. **Start** also chooses on the title screen and goes back in the pause menu. In the pack, **A** or **X** uses the selected thing, **LT** drops it, the right stick turns the figure and **Back** closes the page.
 
 ### Third-person walk
@@ -162,6 +164,8 @@ The cast names the fitted men, eight at the most. The first is the player, and t
 `"yard": "../yard/yard.json"` beside the men builds [le Stable](engineering/holding/stable.md#make-it-again) at the south of the lane: a cottage and a stable under one roof, a yard, a close and a shelter with a cart. Without that line there is only grass in its place. `"beasts": [ { "who": "bay", "body": "horse/pony/horse.json" } ]` lets horses stand there, three at the most: `bay`, `brown` and `grey`. `grey.json` and `brown.json` in the same folder are the same pony in other coats. `python tools/beasts/make.py out/horse/work body flat paint small hair tack=out/people/player pack` makes all three from the numbers in [`tools/beasts`](../tools/beasts/pony.py) and puts them into `out/horse/pony`. With `BEAST_CARD=1` that takes about two and a half minutes. `tack` borrows leather, linen and wool from a fitted man. By day they stand at the rail and in the close, and at night in their stalls. They breathe and listen, and **X** takes one by the halter to lead it, ties it to a ring of the rail or lets it go. The horses belong to John Carter and Henry Rogerson, and leading one off that he has not bought is a theft. A horse that wears a saddle can be [ridden](engineering/people/horse.md): **X** at the saddle, **Shift** for the trot and the canter. [How they are made](engineering/people/horse.md). `"rooms": "../rooms/wharram.json"` puts [paint, images and gear](engineering/holding/church.md#what-stands-and-hangs-in-it) into St Martin's.
 
 **X** uses what is before him, **I** shows what he has, **Z** draws the sword and puts it away and **L** takes the torch. **X** and **N** are yes and no when somebody asks him something. **T** asks how long to wait, first an hour, then sunrise, noon, sunset or midnight in the order in which they come. **X** waits, and walking away ends it. With the sword in his hand the left button of the mouse strikes and the right one guards, as in a fight. He walks and runs in it as at any other time, and only while he stands do his feet keep the guard. With empty hands a click is a [blow with the fist](engineering/fists.md), one hand after the other. Held down it becomes a heavy one that goes when he lets go, and moving the mouse to one side meanwhile makes a hook from there. The right button brings his forearms before his face. [Whoever he faces](../tools/combat/README.md#in-the-village) stands against him. **Z** held for half a second lays the sword down and shows his empty hands, and then he is not hurt any more. **Esc → Keys** lists them all. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting, and he goes on where he stood. Delete that file to begin on the first morning again. `--live-state FILE` goes on from another file and saves there.
+
+**X** before somebody who has nothing to sell just then begins a talk. The [picture](engineering/speech.md) leaves his back and shows whoever speaks, and what he says stands below. **X** goes on to the next line. When it is his turn the answers stand below each other: the arrows or **W** and **S** go through them, **X** takes one, and so do **1** to **5**. **N** breaks off, and a fight or somebody who is called away ends it at once. Some talks belong to [the story](story/README.md) and are remembered. Some people come up to him with what they have to say.
 
 He has a torch that is not lit. Near a hearth **X** lights it, and **L** puts it out on the ground and away again. It burns for an hour, and a downpour puts it out. In a fight **L** lets it fall, and **X** takes it up from the ground.
 
@@ -322,6 +326,17 @@ Use `.\Rain.cmd --mute` for a silent session. The game also continues silently i
 ### Start menu
 
 `EnglandRPG.exe` opened without arguments shows a start menu if a file `play.json` lies beside it: Continue, New Game, Load Game, Settings and Quit. The menu is painted without the graphics card and is there at once. The village then loads in the same window. **Esc → Main menu** saves the village and goes back. The settings are the ones of the pause menu, and **Settings → Dev → Demo scenes** starts the scenes that `play.json` lists.
+
+**New Game** shows [where the story can begin](story/beginnings.md) if `play.json` names more than one beginning: the places stand beside each other as pictures, with the person whom one plays there and one line. The mouse, the arrows or the stick go from one to the other, and a click, **Enter** or **A** begins. Each beginning has the id that it has in `assets/story/beginnings.json`, a picture, how far to the right in it its person stands, and a command line of its own if it does not begin in the village:
+
+~~~json
+"begins": [
+  { "id": "wharram", "picture": "begin/wharram.png", "middle": 0.4 },
+  { "id": "york", "picture": "begin/york.png", "middle": 0.6 }
+]
+~~~
+
+Without them a new game begins in the village, on the evening on which William comes home.
 
 New games are saved as `saves/001.json` and so on beside the settings and never replace another one. The older `parish.json` stays where it is and is in the list too. The window is maximised at first and later opens as it was left, which `window.json` keeps.
 

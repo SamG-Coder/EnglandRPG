@@ -395,7 +395,10 @@ impl Scene {
             Doing::Asks { open, chosen } => {
                 let count = open.len();
                 let number = [K::Digit1, K::Digit2, K::Digit3, K::Digit4, K::Digit5];
-                let direct = number.iter().position(|it| *it == key).filter(|k| *k < count);
+                let direct = number
+                    .iter()
+                    .position(|it| *it == key)
+                    .filter(|k| *k < count);
                 match key {
                     K::ArrowUp | K::KeyW => *chosen = (*chosen + count - 1) % count.max(1),
                     K::ArrowDown | K::KeyS => *chosen = (*chosen + 1) % count.max(1),
@@ -616,7 +619,10 @@ impl Speech {
             }
             Doing::Asks { open, chosen } => {
                 let all: Vec<_> = open.iter().map(|it| it.say.as_str()).collect();
-                Some((legend::kept(format!("\n\n{}", all.join("\n"))), *chosen as u8))
+                Some((
+                    legend::kept(format!("\n\n{}", all.join("\n"))),
+                    *chosen as u8,
+                ))
             }
             _ => None,
         }
