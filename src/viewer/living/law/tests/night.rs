@@ -255,7 +255,7 @@ fn no_answer_is_one_too() {
         assert!(deed.knows("nicholas").is_some());
         listen(&mut it, hz, 1.);
         assert!(it.press(K::KeyN));
-        until(&mut it, hz, "Nicholas: Hold him.");
+        until(&mut it, hz, "Nicholas: Hold him!");
         until(&mut it, hz, "Now you can go home.");
         assert!(settled(&it));
     }
@@ -316,7 +316,7 @@ fn on_his_own_night_he_may_be_there_with_his_sword() {
     assert!(it.living.parish.deeds.is_empty());
     // A blade in his hand is another matter.
     assert!(it.press(K::KeyZ));
-    until(&mut it, 30., "Out, out. Will has drawn his sword.");
+    until(&mut it, 30., "Out, out! Will has drawn his sword!");
 }
 
 #[test]
@@ -462,7 +462,7 @@ fn what_belongs_to_the_lord_his_men_ask_back() {
         let mut it = takes_the_sickle();
         if gives {
             assert!(it.press(K::KeyX));
-            until(&mut it, 30., "That is the end of it.");
+            until(&mut it, 30., "that's the end of it.");
         } else {
             assert!(it.press(K::KeyN));
             hears(&mut it, 30., &GUARDS, "kept at the barn by day");

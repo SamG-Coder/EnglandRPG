@@ -86,7 +86,7 @@ fn the_owner_asks_for_his_own_and_giving_it_back_is_the_end_of_it() {
         until(
             &mut it,
             hz,
-            "Nicholas: That is my whetstone, Will. Give it back.",
+            "Nicholas: That's my whetstone, Will. Give it back.",
         );
         let asked = it.living.parish.asked.clone().unwrap();
         assert_eq!((asked.who.as_str(), asked.wants), ("nicholas", Wants::Back));
@@ -94,7 +94,7 @@ fn the_owner_asks_for_his_own_and_giving_it_back_is_the_end_of_it() {
         listen(&mut it, hz, 1.);
         assert_eq!(it.living.hint(), "X   Give it back       N   Keep it");
         assert!(it.press(K::KeyX));
-        until(&mut it, hz, "Good. Then we say no more about it.");
+        until(&mut it, hz, "Good. Then we won't say any more about it.");
         let parish = &it.living.parish;
         assert_eq!(parish.lying[0].at, STONE);
         assert!(!parish.deeds[0].is_open() && parish.man.held.is_none());
@@ -116,10 +116,10 @@ fn after_a_no_the_owner_fetches_the_constable_and_he_takes_the_thief_along() {
         until(&mut it, hz, "Give it back.");
         listen(&mut it, hz, 1.);
         assert!(it.press(K::KeyN));
-        until(&mut it, hz, "Nicholas: Then the constable will ask you.");
+        until(&mut it, hz, "Nicholas: Then the constable's going to ask you about it.");
         assert!(it.living.parish.deeds[0].knows("alan").is_none());
         // Nobody with an office has a body here, so that Alan comes for him.
-        let line = "Alan, for the constable: Nicholas wants the whetstone back. Give it to me.";
+        let line = "Alan, for the constable: Nicholas wants the whetstone back, so you'd better give it to me.";
         until(&mut it, hz, line);
         let deed = &it.living.parish.deeds[0];
         let known = deed.knows("alan").unwrap();
@@ -132,7 +132,7 @@ fn after_a_no_the_owner_fetches_the_constable_and_he_takes_the_thief_along() {
         until(
             &mut it,
             hz,
-            "Alan, for the constable: Then you come with me.",
+            "Alan, for the constable: Then you'll have to come with me.",
         );
         listen(&mut it, hz, 1.);
         assert_eq!(it.living.hint(), "X   Go with him       N   Refuse");
@@ -165,7 +165,7 @@ fn whoever_says_nothing_three_times_has_refused_it() {
         let mut it = stage();
         stands(&mut it, BEFORE, STONE.into());
         steals(&mut it, hz);
-        let refuses = "Nicholas: Then the constable will ask you.";
+        let refuses = "Nicholas: Then the constable's going to ask you about it.";
         let said = until(&mut it, hz, refuses);
         assert_eq!(times(&said, "Give it back."), 3, "{hz} Hz: {said:?}");
         let deed = &it.living.parish.deeds[0];
@@ -179,12 +179,12 @@ fn whoever_says_nothing_to_the_constable_is_taken_along_without_a_fight() {
     let mut it = stage();
     stands(&mut it, BEFORE, STONE.into());
     steals(&mut it, 30.);
-    until(&mut it, 30., "Nicholas: Then the constable will ask you.");
-    let line = "Alan, for the constable: Then you come with me.";
+    until(&mut it, 30., "Nicholas: Then the constable's going to ask you about it.");
+    let line = "Alan, for the constable: Then you'll have to come with me.";
     let mut said = until(&mut it, 30., "Give it to me.");
     said.extend(until(&mut it, 30., line));
     assert_eq!(times(&said, "Give it to me."), 3, "{said:?}");
-    let said = until(&mut it, 30., "Alan: Then come along.");
+    let said = until(&mut it, 30., "Alan: Then you'd better come along.");
     assert_eq!(times(&said, line), 2, "{said:?}");
     let parish = &it.living.parish;
     assert!(it.living.keeps_him() && parish.fight.foes.is_empty());
@@ -215,7 +215,7 @@ fn what_nobody_has_seen_nobody_asks_about() {
     };
     let thing = parish.man.unpack(i).unwrap();
     parish.man.hold(thing);
-    until(&mut it, 30., "That is my whetstone, Will. Give it back.");
+    until(&mut it, 30., "That's my whetstone, Will. Give it back.");
 }
 
 #[test]
@@ -228,7 +228,7 @@ fn whoever_works_close_by_hears_him_and_looks_round() {
         until(
             &mut it,
             hz,
-            "Nicholas: That is my whetstone, Will. Give it back.",
+            "Nicholas: That's my whetstone, Will. Give it back.",
         );
     }
 }
@@ -249,7 +249,7 @@ fn who_sees_that_his_thing_is_gone_asks_who_has_it() {
     let said = until(
         &mut it,
         30.,
-        "Nicholas: My whetstone is gone. Who has taken it?",
+        "Nicholas: My whetstone is gone! Who's taken it?",
     );
     assert_eq!(said.len(), 1);
     let deed = &it.living.parish.deeds[0];
@@ -272,7 +272,7 @@ fn a_blade_in_the_lane_brings_everybody_until_he_puts_it_away() {
         listen(&mut it, hz, 1.);
         assert!(it.living.parish.deeds.is_empty());
         assert!(it.press(K::KeyZ));
-        until(&mut it, hz, "Nicholas: Out, out. Will has drawn his sword.");
+        until(&mut it, hz, "Nicholas: Out, out! Will has drawn his sword!");
         let deed = &it.living.parish.deeds[0];
         assert_eq!((deed.what, deed.over), (What::Drew, None));
         let heard = &deed.known["alan"];
@@ -280,7 +280,7 @@ fn a_blade_in_the_lane_brings_everybody_until_he_puts_it_away() {
         until(
             &mut it,
             hz,
-            "Put it away, Will. Nobody here wants to fight you.",
+            "Put it away, Will. There's nobody here who wants to fight you.",
         );
         listen(&mut it, hz, 9.);
         // Both stand round him, and not too near.
@@ -305,14 +305,14 @@ fn whoever_has_heard_a_cry_comes_even_if_it_is_over_by_then() {
         stands(&mut it, Vec2::new(0., -6.), Vec3::new(0., 0., 1.6));
         it.draw(1. / hz);
         assert!(it.press(K::KeyZ));
-        let line = "Nicholas: Out, out. Will has drawn his sword.";
+        let line = "Nicholas: Out, out! Will has drawn his sword!";
         until(&mut it, hz, line);
         // He puts it away before anybody else has seen it.
         assert!(it.press(K::KeyZ));
         until(&mut it, hz, "Leave it at your side in the village.");
         let deed = &it.living.parish.deeds[0];
         assert!(!deed.is_open() && deed.knows("alan").is_none());
-        until(&mut it, hz, "Nicholas: It is over. He has put it away.");
+        until(&mut it, hz, "Nicholas: It's over. He's put it away.");
         let told = crate::parish::How::Told("nicholas".into());
         assert_eq!(it.living.parish.deeds[0].known["alan"].how, told);
         listen(&mut it, hz, 30.);
@@ -337,7 +337,7 @@ fn who_does_not_put_it_away_or_draws_again_gives_up_his_sword() {
             assert!(it.press(K::KeyZ));
         }
         let line =
-            "Alan, for the constable: Give me the sword. I keep it until somebody answers for you.";
+            "Alan, for the constable: Give me the sword. I'll keep it until somebody answers for you.";
         until(&mut it, 30., line);
         assert_eq!(it.living.parish.deeds.len(), 1 + usize::from(again));
         listen(&mut it, 30., 1.);
@@ -346,7 +346,7 @@ fn who_does_not_put_it_away_or_draws_again_gives_up_his_sword() {
         until(
             &mut it,
             30.,
-            "Alan: Good. Come for it when somebody answers for you. Go home now.",
+            "Alan: Good. You can come for it when somebody answers for you. Go home now.",
         );
         let parish = &it.living.parish;
         assert!(parish.man.sword.is_none() && !parish.man.drawn);
@@ -362,7 +362,7 @@ fn who_does_not_put_it_away_or_draws_again_gives_up_his_sword() {
         it.draw(1. / 30.);
         assert_eq!(it.living.hint(), "X   Ask for your sword");
         assert!(it.press(K::KeyX));
-        let line = "Somebody you have worked for has to answer for you first.";
+        let line = "Somebody you've worked for has got to answer for you first.";
         until(&mut it, 30., line);
         let parish = &mut it.living.parish;
         assert!(parish.is_kept() && parish.man.sword.is_none());
@@ -386,7 +386,7 @@ fn he_can_put_it_down_before_the_owner() {
     let parish = &mut it.living.parish;
     let stone = parish.man.give(At::Hand).unwrap();
     parish.lay(stone, [-1.6, -14.4, 0.], 1.);
-    until(&mut it, 30., "Good. Then we say no more about it.");
+    until(&mut it, 30., "Good. Then we won't say any more about it.");
     let parish = &it.living.parish;
     assert!(parish.asked.is_none() && !parish.deeds[0].is_open());
     assert_eq!((parish.lying.len(), parish.lying[0].at), (1, STONE));
@@ -438,11 +438,11 @@ fn for_somebody_without_a_body_the_constable_asks() {
     it.draw(1. / 30.);
     assert!(it.press(K::KeyX));
     let john = words::name("john-carter");
-    let line = format!("Nicholas: That is {john}'s whetstone, Will. Put it back.");
+    let line = format!("Nicholas: That's {john}'s whetstone you've got there, Will. Put it back.");
     until(&mut it, 30., &line);
     // Nicholas goes and tells him, he goes to the constable, and the
     // constable comes. None of that is heard here.
-    let line = format!("Alan, for the constable: {john} wants the whetstone back. Give it to me.");
+    let line = format!("Alan, for the constable: {john} wants the whetstone back, so you'd better give it to me.");
     let said = until(&mut it, 30., &line);
     assert_eq!(said.len(), 1, "{said:?}");
     let known = &it.living.parish.deeds[0].known;
@@ -454,7 +454,7 @@ fn for_somebody_without_a_body_the_constable_asks() {
     until(
         &mut it,
         30.,
-        "Alan: Good. I will take it to him. That is the end of it.",
+        "Alan: Good. I'll take it to him, and that's the end of it.",
     );
     it.moves(AWAY);
     listen(&mut it, 30., 40.);
@@ -494,12 +494,12 @@ fn a_wound_costs_him_his_sword_and_the_skin_of_his_back() {
     let at = BEFORE.extend(0.);
     let parish = &mut it.living.parish;
     parish.did(What::Wounded, Some("nicholas"), Some("durham"), at);
-    until(&mut it, 30., "Nicholas: Out, out. Help me.");
-    let line = "Alan, for the constable: Give me the sword. There is blood on it.";
+    until(&mut it, 30., "Nicholas: Out, out! Help me!");
+    let line = "Alan, for the constable: Give me that sword. There's blood on it.";
     until(&mut it, 30., line);
     listen(&mut it, 30., 1.);
     assert!(it.press(K::KeyX));
-    let line = "You have shed blood. For that you are whipped at the pillory.";
+    let line = "You've shed blood, and you'll be whipped for it at the pillory.";
     until(&mut it, 30., line);
     let begin = it.living.parish.now;
     listen(&mut it, 30., 1.);
@@ -507,7 +507,7 @@ fn a_wound_costs_him_his_sword_and_the_skin_of_his_back() {
     until(
         &mut it,
         30.,
-        "He has shed a neighbour's blood. Eight strokes.",
+        "He has shed a neighbour's blood, and he is to have eight strokes for it.",
     );
     let parish = &it.living.parish;
     // On the next day, before the village goes to work.
@@ -614,7 +614,7 @@ fn it_all_goes_on_after_loading() {
     again.view = view;
     again.draw(1. / 30.);
     assert!(again.at(1).distance(at) < 0.2);
-    let line = "Nicholas wants the whetstone back. Give it to me.";
+    let line = "Nicholas wants the whetstone back, so you'd better give it to me.";
     until(&mut again, 30., line);
     // Whoever stood before him asks again.
     listen(&mut again, 30., 1.);
@@ -670,11 +670,11 @@ fn the_constable_comes_to_the_smithy_and_to_the_lane() {
     costs(&mut it, "the owner asks", Some("Give it back."));
     listen(&mut it, 60., 1.);
     assert!(it.press(K::KeyN));
-    let line = "Henry Rogerson: Nicholas wants the whetstone back. Give it to me.";
+    let line = "Henry Rogerson: Nicholas wants the whetstone back, so you'd better give it to me.";
     costs(&mut it, "the constable asks", Some(line));
     listen(&mut it, 60., 1.);
     assert!(it.press(K::KeyX));
-    costs(&mut it, "it goes back", Some("That is the end of it."));
+    costs(&mut it, "it goes back", Some("that's the end of it."));
     listen(&mut it, 60., 60.);
 
     stands(&mut it, Vec2::new(2.4, 24.), Vec3::new(-11.6, 29., 2.1));
@@ -687,7 +687,7 @@ fn the_constable_comes_to_the_smithy_and_to_the_lane() {
     costs(&mut it, "somebody comes", Some("He has put it away."));
     listen(&mut it, 60., 60.);
     assert!(it.press(K::KeyZ));
-    let line = "Henry Rogerson: Give me the sword. I keep it until somebody answers for you.";
+    let line = "Henry Rogerson: Give me the sword. I'll keep it until somebody answers for you.";
     costs(&mut it, "the constable wants it", Some(line));
     let known = it.living.parish.deeds.iter().map(|deed| deed.known.len());
     println!("so many know of it: {:?}", known.collect::<Vec<_>>());
@@ -703,7 +703,7 @@ fn the_lane_is_the_village_and_his_own_yard_is_not() {
     assert!(!village(-9., 11.) && !village(-12.1, 15.5) && !village(-188., -6.));
 }
 
-/// Every line fits, and none of them shouts or jokes.
+/// Every line fits and begins as a sentence does.
 #[test]
 fn all_lines_are_short_and_plain() {
     let it = Living::new(vec!["william".into()], &[], None).unwrap();
@@ -767,7 +767,7 @@ fn all_lines_are_short_and_plain() {
             "{} {line}",
             line.chars().count()
         );
-        assert!(!line.contains('!') && !line.contains(" - "), "{line}");
+        assert!(!line.contains(" - "), "{line}");
         assert!(line.starts_with(char::is_uppercase), "{line}");
     }
 }

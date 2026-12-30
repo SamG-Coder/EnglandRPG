@@ -332,7 +332,9 @@ ENGINE = re.compile(
 )
 MENU = re.compile(r"src/(menu|legend/keys|title|legend\.rs|visits|weather|settings|preferences)")
 #: Here people speak.
-SPEAKS = {"law/words.rs", "law.rs", "law/watch.rs", "law/hunt.rs", "law/minds.rs", "folk/talk.rs", "watching.rs", "trade.rs", "debt.rs", "doom.rs"}
+#: The files in which somebody speaks. What the others say is a notice beside a key,
+#: such as a price or why something does not work.
+SPEAKS = {"law/words.rs", "law/hunt.rs", "law/minds.rs", "folk/talk.rs", "doom.rs"}
 SENTENCE = re.compile(r"[A-Za-z]{2,}[,.!?]? [A-Za-z{]")
 
 
@@ -347,7 +349,7 @@ def program():
                 continue
             seen.add(text)
             part = "menu" if MENU.match(file) else "program"
-            says = any(file.endswith("living/" + it) for it in SPEAKS) and text[:1].isupper() or text.endswith((".", "?"))
+            says = any(file.endswith("living/" + it) for it in SPEAKS) and text[:1].isupper() and text.endswith((".", "?", "!"))
             name = file.removeprefix("src/").removeprefix("viewer/living/").removesuffix(".rs")
             yield Line(f"code.{slug(name)}.{short(text)}", text, "said" if says and part == "program" else "shown", f"{file}:{number}", part=part, talk=name)
 

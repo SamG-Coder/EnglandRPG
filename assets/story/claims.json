@@ -20456,6 +20456,4023 @@
     "quarter"
    ],
    "hold": "Terms of debts are recorded at Nottingham. For the rent of Wharram the days are ours."
+  },
+  {
+   "id": "prime-six-to-nine",
+   "topic": "hours",
+   "text": "Prime is the first quarter of the day, from about six to nine by our clock, and prime alone can also mean its end at nine.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "W. W. Skeat, notes to The Prioresses Tale etc., p. 162",
+     "link": "https://archive.org/stream/prioressestalesi00chauuoft/prioressestalesi00chauuoft_djvu.txt"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    },
+    {
+     "name": "Calendar of Letter-Books of London, G, folios lxxi b - lxxii b, December 1357",
+     "link": "https://www.british-history.ac.uk/node/26608"
+    }
+   ],
+   "covers": [
+    "prime",
+    "by prime",
+    "before prime",
+    "after prime",
+    "past prime",
+    "half way to prime"
+   ],
+   "hold": "Between six and nine nobody can say from the word alone which minute is meant."
+  },
+  {
+   "id": "high-prime-ploughman",
+   "topic": "hours",
+   "text": "At high prime, in the middle of the morning, Langland has the ploughman leave his plough standing and look over the work.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    }
+   ],
+   "covers": [
+    "high prime",
+    "at high prime",
+    "let the plough stand"
+   ],
+   "hold": "High prime is taken as about nine. The poem gives no clock hour."
+  },
+  {
+   "id": "undern-mid-morning",
+   "topic": "hours",
+   "text": "Undern is the third hour of the day, about nine by our clock, and is an ordinary English word for the middle of the morning.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Undern",
+     "link": "https://www.wehd.com/98/Undern_sb.html"
+    }
+   ],
+   "covers": [
+    "undern",
+    "at undern",
+    "before undern",
+    "past undern",
+    "high undern"
+   ],
+   "hold": "In some texts of about 1300 to 1440 undern already means nearly midday, so it should never carry a plot."
+  },
+  {
+   "id": "undern-husbandman",
+   "topic": "hours",
+   "text": "In a sermon for simple people a farmer goes out at prime, at undern and at midday to hire men, so these are words that a villager knows.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Undern",
+     "link": "https://www.wehd.com/98/Undern_sb.html"
+    }
+   ],
+   "covers": [
+    "prime",
+    "undern",
+    "midday"
+   ],
+   "hold": "Mirk wrote in Shropshire some decades later."
+  },
+  {
+   "id": "tierce-cleric",
+   "topic": "hours",
+   "text": "Tierce is the name of the same hour in the church and in court rolls, while ordinary speech has undern.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Tierce",
+     "link": "https://www.wehd.com/95/Tierce1.html"
+    },
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Undern",
+     "link": "https://www.wehd.com/98/Undern_sb.html"
+    },
+    {
+     "name": "Bedfordshire coroners rolls, Little Barford 1271",
+     "link": "https://bedsarchives.bedford.gov.uk/CommunityHistories/LittleBarford/MedievalDeathInLittleBarford.aspx"
+    }
+   ],
+   "covers": [
+    "tierce",
+    "at tierce"
+   ],
+   "hold": "Known to clerks and monks. A ploughman saying tierce would be odd but not impossible."
+  },
+  {
+   "id": "noon-is-midday-york",
+   "topic": "hours",
+   "text": "In York in 1370 the masons have their meal at noon, and high noon is struck by the clock, so noon there is midday.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXXIII, masons sworn 31 October 1370, pp. 181-183",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    },
+    {
+     "name": "York Ordinances of 1370, modern English translation from Knoop and Jones",
+     "link": "https://www.freemasonryresearchforumqsa.com/york-cathedral-ordinances-1370.php"
+    }
+   ],
+   "covers": [
+    "noon",
+    "at noon",
+    "high noon",
+    "noon meal",
+    "by noon",
+    "before noon",
+    "after noon"
+   ],
+   "hold": "The church office of none is still sung by its Latin name, later in winter days."
+  },
+  {
+   "id": "noon-moved",
+   "topic": "hours",
+   "text": "The word noon moved from the ninth hour, about three in the afternoon, to midday between the 12th and the 14th century.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Wikipedia, Noon, after the Online Etymology Dictionary",
+     "link": "https://en.wikipedia.org/wiki/Noon"
+    },
+    {
+     "name": "Dictionary.com, article on noon",
+     "link": "https://www.dictionary.com/articles/noon"
+    }
+   ],
+   "covers": [
+    "noon"
+   ],
+   "hold": "Two reference works differ on whether the change was complete by the middle of the 13th or only in the 14th century."
+  },
+  {
+   "id": "none-and-midday-1271",
+   "topic": "hours",
+   "text": "A hundred years earlier a country coroner still kept midday and nones apart and wrote soon after nones for the middle of the afternoon.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Bedfordshire coroners rolls, Little Barford 1271",
+     "link": "https://bedsarchives.bedford.gov.uk/CommunityHistories/LittleBarford/MedievalDeathInLittleBarford.aspx"
+    },
+    {
+     "name": "Bedfordshire coroners rolls, Cardington 1270",
+     "link": "https://bedsarchives.bedford.gov.uk/CommunityHistories/Cardington/MedievalSuddenDeath.aspx"
+    }
+   ],
+   "covers": [
+    "midday",
+    "about midday",
+    "nones"
+   ],
+   "hold": "Bedfordshire 1270 and 1271. An old man or a priest could still use nones in this way."
+  },
+  {
+   "id": "none-as-bell-for-work",
+   "topic": "hours",
+   "text": "In York rules none that is rung on the eve of a great feast ends the day of the craftsmen.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), founders about 1390, pp. 93 and 106",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    },
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), bowers 1395, pp. 52-53",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    },
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), spurriers and lorimers 1387, pp. 101-102",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    }
+   ],
+   "covers": [
+    "none",
+    "when none is rung",
+    "the eve of a feast"
+   ],
+   "hold": "The rules are of 1387 to 1395. Whether none was then rung at midday or later is not said."
+  },
+  {
+   "id": "evensong-hour",
+   "topic": "hours",
+   "text": "Evensong names the end of the afternoon and the time shortly before sunset.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Evensong",
+     "link": "https://www.wehd.com/31/Evensong.html"
+    },
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    },
+    {
+     "name": "Sir Gawayne and the Green Knight, ed. Morris",
+     "link": "https://www.gutenberg.org/cache/epub/14568/pg14568-images.html"
+    }
+   ],
+   "covers": [
+    "evensong",
+    "at evensong",
+    "till evensong",
+    "after evensong",
+    "evensong time"
+   ]
+  },
+  {
+   "id": "compline-hour",
+   "topic": "hours",
+   "text": "Compline is the last office and names the time when it grows dark.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Complin",
+     "link": "https://www.wehd.com/18/Complin.html"
+    },
+    {
+     "name": "Calendar of Coroners Rolls of the City of London, ed. Sharpe, inquests of 1322-1324, pp. 56-90",
+     "link": "https://archive.org/stream/calendarofcorone00shariala/calendarofcorone00shariala_djvu.txt"
+    }
+   ],
+   "covers": [
+    "compline",
+    "at compline",
+    "after compline"
+   ],
+   "hold": "A word for clerks, monks and townspeople near a great church. No ploughman was found using it."
+  },
+  {
+   "id": "cock-crow-hour",
+   "topic": "hours",
+   "text": "The night is divided by the crowing of the cock, and first cock, cock-crow and third cock are ordinary ways to name the hours before dawn.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    },
+    {
+     "name": "Sir Gawayne and the Green Knight, ed. Morris",
+     "link": "https://www.gutenberg.org/cache/epub/14568/pg14568-images.html"
+    },
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Cock-crow",
+     "link": "https://www.wehd.com/17/Cock-crow.html"
+    }
+   ],
+   "covers": [
+    "cock-crow",
+    "first cock",
+    "when the cock crew",
+    "the third cock",
+    "before cock-crow"
+   ]
+  },
+  {
+   "id": "by-the-sun",
+   "topic": "hours",
+   "text": "People name the hour by the sun, as at the sun rising, before the sun set, till the sun went to rest, or while one can see.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXXIII, masons sworn 31 October 1370, pp. 181-183",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    },
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    },
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Sunrise",
+     "link": "https://www.wehd.com/91/Sunrise.html"
+    },
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Sunset",
+     "link": "https://www.wehd.com/91/Sunset.html"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    }
+   ],
+   "covers": [
+    "sunrise",
+    "sun rising",
+    "sunset",
+    "by the sun",
+    "the sun is high",
+    "the sun is low",
+    "till the sun goes down",
+    "while we can see",
+    "first light",
+    "daylight"
+   ]
+  },
+  {
+   "id": "mileway",
+   "topic": "hours",
+   "text": "A short time is told by walking, so a pause lasts a mileway, as long as one takes to walk a mile, or half a mileway.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXXIII, masons sworn 31 October 1370, pp. 181-183",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    },
+    {
+     "name": "York Ordinances of 1370, modern English translation from Knoop and Jones",
+     "link": "https://www.freemasonryresearchforumqsa.com/york-cathedral-ordinances-1370.php"
+    }
+   ],
+   "covers": [
+    "a mile-way",
+    "half a mile-way",
+    "as long as it takes to walk a mile",
+    "the time of a mile"
+   ],
+   "hold": "A mileway is reckoned as about twenty minutes. The ordinance itself does not count minutes."
+  },
+  {
+   "id": "morning-even-words",
+   "topic": "hours",
+   "text": "Morn, morrow, even and evening are old and ordinary words for the two ends of the day.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Even",
+     "link": "https://www.wehd.com/31/Even_sb1.html"
+    },
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Evening",
+     "link": "https://www.wehd.com/31/Evening_sb1.html"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    },
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    }
+   ],
+   "covers": [
+    "morn",
+    "morrow",
+    "in the morning",
+    "even",
+    "evening",
+    "at even",
+    "from morn till even",
+    "to-morrow"
+   ]
+  },
+  {
+   "id": "to-morn-north",
+   "topic": "hours",
+   "text": "To-morn is the northern way to say to-morrow.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry To-morn",
+     "link": "https://www.wehd.com/95/To-morn.html"
+    },
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Tierce",
+     "link": "https://www.wehd.com/95/Tierce1.html"
+    }
+   ],
+   "covers": [
+    "to-morn",
+    "to morn"
+   ],
+   "hold": "First quotations are Scottish, of about 1375 and 1475. The word stayed in Yorkshire until modern times."
+  },
+  {
+   "id": "midnight-and-nightfall",
+   "topic": "hours",
+   "text": "In inquests people say at dawn, at midday, at twilight or nightfall, before midnight and about bed-time.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Bedfordshire coroners rolls, Sandy 1271",
+     "link": "https://bedsarchives.bedford.gov.uk/CommunityHistories/Sandy/AccidentalDeathInMedievalSandy.aspx"
+    },
+    {
+     "name": "Bedfordshire coroners rolls, Colmworth 1267-1268",
+     "link": "https://bedsarchives.bedford.gov.uk/CommunityHistories/Colmworth/MedievalAccidentalDeathInColmworth.aspx"
+    },
+    {
+     "name": "Bedfordshire coroners rolls, Roxton 1269-1271",
+     "link": "https://bedsarchives.bedford.gov.uk/CommunityHistories/Roxton/MedievalMurderInRoxton.aspx"
+    },
+    {
+     "name": "Calendar of Coroners Rolls of the City of London, ed. Sharpe, inquests of 1322-1324, pp. 56-90",
+     "link": "https://archive.org/stream/calendarofcorone00shariala/calendarofcorone00shariala_djvu.txt"
+    },
+    {
+     "name": "Select Cases from the Coroners Rolls 1265-1413, ed. Gross (Selden Soc. 9)",
+     "link": "https://archive.org/stream/selectcasesfromc00seldrich/selectcasesfromc00seldrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "dawn",
+    "midday",
+    "nightfall",
+    "midnight",
+    "bed-time",
+    "at night",
+    "dusk"
+   ],
+   "hold": "The rolls are in Latin, the English words are those of the translators."
+  },
+  {
+   "id": "hour-by-shadow",
+   "topic": "hours",
+   "text": "A traveller without a clock reads the hour from the length of shadows and from how high the sun stands.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    }
+   ],
+   "covers": [
+    "shadow",
+    "by the shadow"
+   ],
+   "hold": "Chaucer lets the innkeeper do this about 1390, and then he names it by the clock."
+  },
+  {
+   "id": "no-clock-in-village",
+   "topic": "hours",
+   "text": "Nothing shows a clock in a village of this size, and nobody there can tell a numbered hour.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "village",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Clock",
+     "link": "https://www.wehd.com/17/Clock_sb1.html"
+    },
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), roll of 1371, pp. 9-12",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    },
+    {
+     "name": "Violence Research Centre, Cambridge, London Medieval Murder Map, historical background",
+     "link": "https://www.vrc.crim.cam.ac.uk/vrcresearch/london-medieval-murder-map/historical-background"
+    }
+   ],
+   "covers": [
+    "no clock",
+    "we have no clock"
+   ],
+   "hold": "It is an argument from silence. Village clocks are found in accounts of the 15th century and later."
+  },
+  {
+   "id": "minster-clock-1370",
+   "topic": "hours",
+   "text": "In 1370 there is a clock at York Minster that strikes high noon for the masons.",
+   "grade": "E",
+   "from": "1370-10-31",
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXXIII, masons sworn 31 October 1370, pp. 181-183",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    },
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Clock",
+     "link": "https://www.wehd.com/17/Clock_sb1.html"
+    }
+   ],
+   "covers": [
+    "the clock",
+    "the minster clock",
+    "when the clock strikes noon",
+    "struck by the clock"
+   ],
+   "hold": "The editor of the dictionary warns that clock in the oldest quotations might still mean the bell."
+  },
+  {
+   "id": "minster-clock-older",
+   "topic": "hours",
+   "text": "The Minster roll of 1371 pays for a new clock with its own bell and a yearly fee for its keeper, so an older clock had probably stood there in 1368 and 1369.",
+   "grade": "R",
+   "from": "1368-01-01",
+   "to": "1370-12-31",
+   "where": "York",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), roll of 1371, pp. 9-12",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    },
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXXIII, masons sworn 31 October 1370, pp. 181-183",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "the clock",
+    "the minster clock",
+    "the keeper of the clock"
+   ],
+   "hold": "That there was an older one is a conclusion from the word new. The new one cost 13 pounds 6 shillings 8 pence and is no earlier than 1371."
+  },
+  {
+   "id": "bridge-clock-1389",
+   "topic": "hours",
+   "text": "The bell on Ouse Bridge that strikes the hours for the market is on record in 1389 and later.",
+   "grade": "E",
+   "from": "1389-01-01",
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), market rules, pp. 45-46, with introduction pp. xxi-xxii",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    },
+    {
+     "name": "Victoria County History, City of York, markets and merchants, pp. 97-106",
+     "link": "https://www.british-history.ac.uk/vch/yorks/city-of-york/pp97-106"
+    },
+    {
+     "name": "York Memorandum Book II, ed. Sellers (Surtees Soc. 125, 1915), butchers 12 April 1428, p. 183",
+     "link": "https://archive.org/stream/yorkmemorandum200surtuoft/yorkmemorandum200surtuoft_djvu.txt"
+    }
+   ],
+   "covers": [],
+   "hold": "Nothing opened here shows it in 1368 to 1370. Later pages say only the 1300s."
+  },
+  {
+   "id": "of-the-clock-few",
+   "topic": "hours",
+   "text": "Counting the hours of the clock, as ten of the clock, is found in English from about 1386.",
+   "grade": "E",
+   "from": "1386-01-01",
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Clock",
+     "link": "https://www.wehd.com/17/Clock_sb1.html"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    }
+   ],
+   "covers": [],
+   "hold": "Before that only the striking of noon at York is on record in English. A clerk or merchant might say it, a villager never."
+  },
+  {
+   "id": "no-oclock",
+   "topic": "hours",
+   "text": "Nobody says o-clock, for the short form is found only in the 18th century, and even a clock without of the is first found in 1480.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Clock",
+     "link": "https://www.wehd.com/17/Clock_sb1.html"
+    }
+   ],
+   "covers": [],
+   "too_young": [
+    "o'clock",
+    "a clock",
+    "of clock"
+   ],
+   "attested_from": {
+    "o'clock": 1720,
+    "a clock": 1480,
+    "of clock": 1473
+   }
+  },
+  {
+   "id": "no-twilight-word",
+   "topic": "hours",
+   "text": "The word twilight is found only from the 15th century on, and before that people say between day and night or when the light fades.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Twilight",
+     "link": "https://www.wehd.com/97/Twilight.html"
+    }
+   ],
+   "covers": [],
+   "too_young": [
+    "twilight"
+   ],
+   "attested_from": {
+    "twilight": 1412
+   }
+  },
+  {
+   "id": "no-vespers-english",
+   "topic": "hours",
+   "text": "The English word for the service is evensong, and vespers stands in Latin and French writings but is not found in English before the 17th century.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Vesper",
+     "link": "https://www.wehd.com/100/Vesper.html"
+    },
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Evensong",
+     "link": "https://www.wehd.com/31/Evensong.html"
+    },
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), bowers 1395, pp. 52-53",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    }
+   ],
+   "covers": [],
+   "hold": "The dictionary used is the first edition. A learned priest may of course use the Latin word vesperae.",
+   "too_young": [
+    "vespers",
+    "vesper"
+   ],
+   "attested_from": {
+    "vespers": 1611,
+    "vesper": 1606
+   }
+  },
+  {
+   "id": "no-curfew-number",
+   "topic": "hours",
+   "text": "The dictionary has no English quotation before 1500 that gives curfew a numbered hour, and people say about curfew time or after curfew.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Curfew",
+     "link": "https://www.wehd.com/22/Curfew.html"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    }
+   ],
+   "covers": [
+    "curfew",
+    "curfew time",
+    "about curfew",
+    "after curfew",
+    "before curfew"
+   ]
+  },
+  {
+   "id": "curfew-hour-england",
+   "topic": "hours",
+   "text": "In London curfew was rung about eight in winter and nine in summer.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Violence Research Centre, Cambridge, London Medieval Murder Map, historical background",
+     "link": "https://www.vrc.crim.cam.ac.uk/vrcresearch/london-medieval-murder-map/historical-background"
+    },
+    {
+     "name": "Calendar of Letter-Books of London, G, folios cclix b - cclx, proclamation of 4 December 1370",
+     "link": "https://www.british-history.ac.uk/node/26626"
+    }
+   ],
+   "covers": [
+    "curfew"
+   ],
+   "hold": "For York no hour before the 15th century was found."
+  },
+  {
+   "id": "night-late-word",
+   "topic": "hours",
+   "text": "After curfew, late and night-time are said of the hours when honest people are at home.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Calendar of Coroners Rolls of the City of London, ed. Sharpe, inquests of 1322-1324, pp. 56-90",
+     "link": "https://archive.org/stream/calendarofcorone00shariala/calendarofcorone00shariala_djvu.txt"
+    },
+    {
+     "name": "Bedfordshire coroners rolls, Sandy 1271",
+     "link": "https://bedsarchives.bedford.gov.uk/CommunityHistories/Sandy/AccidentalDeathInMedievalSandy.aspx"
+    },
+    {
+     "name": "Calendar of Letter-Books of London, G, folios cclix b - cclx, proclamation of 4 December 1370",
+     "link": "https://www.british-history.ac.uk/node/26626"
+    }
+   ],
+   "covers": [
+    "late",
+    "it is late",
+    "after dark",
+    "at this hour of the night"
+   ]
+  },
+  {
+   "id": "julian-eight-days",
+   "topic": "calendar",
+   "text": "The calendar of the time is eight days behind ours, so the longest day falls on 13 June and the shortest on 12 or 13 December.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Wikipedia, Julian calendar",
+     "link": "https://en.wikipedia.org/wiki/Julian_calendar"
+    },
+    {
+     "name": "NOAA, solar calculation details, method after Meeus",
+     "link": "https://gml.noaa.gov/grad/solcalc/calcdetails.html"
+    }
+   ],
+   "covers": [
+    "midsummer",
+    "midwinter",
+    "the shortest day",
+    "the longest day"
+   ],
+   "hold": "Computed for York with the method of Meeus. Midsummer Day in the church is 24 June all the same."
+  },
+  {
+   "id": "sun-september",
+   "topic": "calendar",
+   "text": "At York on 1 September the sun rises about 5.25 and sets about 6.35, and on 15 September it rises and sets at about six.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "NOAA, solar calculation details, method after Meeus",
+     "link": "https://gml.noaa.gov/grad/solcalc/calcdetails.html"
+    }
+   ],
+   "covers": [
+    "the days are drawing in",
+    "day and night are even"
+   ],
+   "hold": "Computed local sun time, for a flat horizon. In the deep valley of the village the sun comes later and goes earlier."
+  },
+  {
+   "id": "sun-december",
+   "topic": "calendar",
+   "text": "At York on 1 and 15 December the sun rises about 8.15 and sets about 3.45, so there are only seven and a half hours of day.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "NOAA, solar calculation details, method after Meeus",
+     "link": "https://gml.noaa.gov/grad/solcalc/calcdetails.html"
+    },
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXXIII, masons sworn 31 October 1370, pp. 181-183",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "short days",
+    "the days are short",
+    "dark early",
+    "little light"
+   ],
+   "hold": "Computed local sun time."
+  },
+  {
+   "id": "sun-may",
+   "topic": "calendar",
+   "text": "At York on 1 May the sun rises about 4.10 and sets about 7.50, and by 15 May the night never grows quite dark at midnight in the north.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "NOAA, solar calculation details, method after Meeus",
+     "link": "https://gml.noaa.gov/grad/solcalc/calcdetails.html"
+    }
+   ],
+   "covers": [
+    "long days",
+    "light nights",
+    "light till late"
+   ],
+   "hold": "Computed. The sun is about 14 degrees under the horizon at midnight on 15 May, so a glow in the north lasts until late."
+  },
+  {
+   "id": "feasts-1368",
+   "topic": "calendar",
+   "text": "In 1368 Easter is on 9 April, Ascension on 18 May, Whitsun on 28 May and Corpus Christi on 8 June.",
+   "grade": "R",
+   "from": "1368-01-01",
+   "to": "1368-12-31",
+   "where": "England",
+   "sources": [
+    {
+     "name": "Wikipedia, Julian calendar",
+     "link": "https://en.wikipedia.org/wiki/Julian_calendar"
+    }
+   ],
+   "covers": [
+    "easter",
+    "ascension",
+    "whitsun",
+    "corpus christi"
+   ],
+   "hold": "Computed with the old rule for Easter. The same rule gives the Sunday of 21 September 1371 that a York ordinance names."
+  },
+  {
+   "id": "feasts-1369",
+   "topic": "calendar",
+   "text": "In 1369 Easter is on 1 April, Ascension on 10 May, Whitsun on 20 May and Corpus Christi on 31 May.",
+   "grade": "R",
+   "from": "1369-01-01",
+   "to": "1369-12-31",
+   "where": "England",
+   "sources": [
+    {
+     "name": "Wikipedia, Julian calendar",
+     "link": "https://en.wikipedia.org/wiki/Julian_calendar"
+    }
+   ],
+   "covers": [
+    "easter",
+    "ascension",
+    "whitsun",
+    "corpus christi"
+   ],
+   "hold": "Computed with the old rule for Easter."
+  },
+  {
+   "id": "feasts-1370",
+   "topic": "calendar",
+   "text": "In 1370 Easter is on 14 April, Ascension on 23 May, Whitsun on 2 June and Corpus Christi on 13 June.",
+   "grade": "R",
+   "from": "1370-01-01",
+   "to": "1370-12-31",
+   "where": "England",
+   "sources": [
+    {
+     "name": "Wikipedia, Julian calendar",
+     "link": "https://en.wikipedia.org/wiki/Julian_calendar"
+    }
+   ],
+   "covers": [
+    "easter",
+    "ascension",
+    "whitsun",
+    "corpus christi"
+   ],
+   "hold": "Computed with the old rule for Easter."
+  },
+  {
+   "id": "dates-by-feasts",
+   "topic": "calendar",
+   "text": "People date by feasts, as from Michaelmas to Lent, until Lammas, at Martinmas or the Friday after Corpus Christi, and not by the number of the day.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXXIII, masons sworn 31 October 1370, pp. 181-183",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    },
+    {
+     "name": "Halmota Prioratus Dunelmensis (Surtees Soc. 82), Durham village courts 1365-1375, pp. 39-131",
+     "link": "https://archive.org/stream/halmotaprioratus82surtuoft/halmotaprioratus82surtuoft_djvu.txt"
+    },
+    {
+     "name": "Statute of Labourers 1351",
+     "link": "https://sourcebooks.web.fordham.edu/seth/statute-labourers.asp"
+    },
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    }
+   ],
+   "covers": [
+    "michaelmas",
+    "lammas",
+    "martinmas",
+    "candlemas",
+    "easter",
+    "midsummer",
+    "whitsun",
+    "christmas",
+    "the eve of",
+    "the morrow of",
+    "by lammas",
+    "since michaelmas"
+   ]
+  },
+  {
+   "id": "no-weekend",
+   "topic": "calendar",
+   "text": "There is no week-end, but work stops on Saturday when evensong is rung and on the eves of feasts, and Sunday and holy days are free.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Week-end",
+     "link": "https://www.wehd.com/102/Week-end.html"
+    },
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), bucklermakers, p. 29",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    },
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), bowers 1395, pp. 52-53",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    },
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), founders about 1390, pp. 93 and 106",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    }
+   ],
+   "covers": [
+    "saturday",
+    "sunday",
+    "holy day",
+    "the eve of the feast"
+   ],
+   "too_young": [
+    "week-end",
+    "weekend"
+   ],
+   "attested_from": {
+    "week-end": 1879,
+    "weekend": 1879
+   }
+  },
+  {
+   "id": "sacring-bell",
+   "topic": "church",
+   "text": "At the sacring in the Mass a little bell is rung, and people kneel and hold up both hands.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "The Lay Folks Mass Book, ed. Simmons (EETS 71, 1879), text B, lines 396-412",
+     "link": "https://archive.org/stream/layfolksmassbook00simmuoft/layfolksmassbook00simmuoft_djvu.txt"
+    },
+    {
+     "name": "John Mirk, Instructions for Parish Priests, ed. Peacock (EETS 31), lines 284-310 and 1001-1002",
+     "link": "https://archive.org/stream/instructionsforp00mirk/instructionsforp00mirk_djvu.txt"
+    }
+   ],
+   "covers": [
+    "sacring",
+    "sacring bell",
+    "the little bell",
+    "kneel",
+    "the elevation"
+   ],
+   "hold": "The version used is of about 1375 and was perhaps made in the north of Yorkshire."
+  },
+  {
+   "id": "kneel-for-host",
+   "topic": "church",
+   "text": "Whoever meets a priest with the sacrament on his way to the sick kneels down, whether the road is clean or dirty.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "John Mirk, Instructions for Parish Priests, ed. Peacock (EETS 31), lines 284-310 and 1001-1002",
+     "link": "https://archive.org/stream/instructionsforp00mirk/instructionsforp00mirk_djvu.txt"
+    }
+   ],
+   "covers": [
+    "the sacrament",
+    "kneel",
+    "to the sick"
+   ],
+   "hold": "Written about 1400 in Shropshire. That a bell and a light went before it was not found in the pages opened."
+  },
+  {
+   "id": "three-rings-evensong",
+   "topic": "church",
+   "text": "Evensong is rung three times at the parish churches of York, and people reckon by the first and the third ringing.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), bucklermakers, p. 29",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    },
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXV, about June 1352, pp. 171-173",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "the first bell",
+    "the third bell",
+    "the last bell",
+    "rung for evensong",
+    "ringing to evensong"
+   ]
+  },
+  {
+   "id": "matins-bell-parish",
+   "topic": "church",
+   "text": "The first stroke for matins at the parish churches of York is the sign that a day may begin.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), glovers, pp. 49-50",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    }
+   ],
+   "covers": [
+    "the bell for matins",
+    "matins",
+    "the morning bell",
+    "the first bell"
+   ],
+   "hold": "The rule of the glovers belongs to the last quarter of the century. No hour is given."
+  },
+  {
+   "id": "day-bell-1349",
+   "topic": "church",
+   "text": "A bell called the daybell is rung in the early morning at Newark in 1349, in the diocese of York.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "A. H. Thompson, The Pestilences of the Fourteenth Century in the Diocese of York, Archaeological Journal 71 (1914), account of 1369 about pp. 118-119, lists pp. 143-145",
+     "link": "https://archaeologydataservice.ac.uk/archiveDS/archiveDownload?t=arch-1132-1/dissemination/pdf/071/071_097_154.pdf"
+    }
+   ],
+   "covers": [
+    "day-bell",
+    "the day bell",
+    "at the day-bell"
+   ],
+   "hold": "The town has a great church. For a small village a bell at dawn is likely but not shown."
+  },
+  {
+   "id": "morn-and-even-bell-village",
+   "topic": "church",
+   "text": "A parish clerk on the edge of the Wolds is blamed for not ringing the morn bell and the even bell, so both were his duty.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), appendix of visitations, pp. 242-273",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "morn bell",
+    "even bell",
+    "the clerk rings",
+    "the parish clerk"
+   ],
+   "hold": "The entry about Wighton is of the 15th century or later, and its year is not given."
+  },
+  {
+   "id": "ave-bell-evening",
+   "topic": "church",
+   "text": "An evening bell for the Ave Maria is ordered in the south of England from 1324 on and was rung at Wells shortly before curfew.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Catholic Encyclopedia, Angelus",
+     "link": "https://www.newadvent.org/cathen/01486b.htm"
+    },
+    {
+     "name": "Catholic Encyclopedia, Angelus Bell",
+     "link": "https://www.newadvent.org/cathen/01487a.htm"
+    }
+   ],
+   "covers": [
+    "ave",
+    "say an ave",
+    "the evening bell",
+    "three strokes"
+   ],
+   "hold": "No order for the diocese of York was found. Name it even bell, or say that they ring for our Lady."
+  },
+  {
+   "id": "lady-bell-morning-minster",
+   "topic": "church",
+   "text": "At York Minster about 1352 the bell of the Blessed Virgin tells the workmen in summer that they may stop for the first meal.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXV, about June 1352, pp. 171-173",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "the bell of our lady",
+    "our lady bell"
+   ]
+  },
+  {
+   "id": "langebell-abbey",
+   "topic": "church",
+   "text": "The long bell of St Mary Abbey tells the workmen of the Minster in the evening that the day is over.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXV, about June 1352, pp. 171-173",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "the long bell",
+    "the abbey bell"
+   ],
+   "hold": "Named Langebell in the ordinance of about 1352. It counts only as long as there is daylight."
+  },
+  {
+   "id": "no-angelus-word",
+   "topic": "church",
+   "text": "Nobody speaks of the Angelus, for the name is modern, and no order for a morning bell is known in England before 1399 and none for midday before the 16th century.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Angelus",
+     "link": "https://www.wehd.com/3/Angelus.html"
+    },
+    {
+     "name": "Catholic Encyclopedia, Angelus",
+     "link": "https://www.newadvent.org/cathen/01486b.htm"
+    },
+    {
+     "name": "Catholic Encyclopedia, Angelus Bell",
+     "link": "https://www.newadvent.org/cathen/01487a.htm"
+    }
+   ],
+   "covers": [],
+   "hold": "The date 1727 is for the English word. The prayer with its evening bell is older.",
+   "too_young": [
+    "angelus"
+   ],
+   "attested_from": {
+    "angelus": 1727
+   }
+  },
+  {
+   "id": "passing-bell-late",
+   "topic": "church",
+   "text": "That a bell ought to be rung in York while somebody lies in passing is on record only in 1510.",
+   "grade": "E",
+   "from": "1510-01-01",
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), appendix of visitations, pp. 242-273",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    }
+   ],
+   "covers": [],
+   "hold": "Bells for the dead at Mass and burial are found in York wills of the 1430s. For 1368 let a bell ring for the burial and not for the dying."
+  },
+  {
+   "id": "york-bellman",
+   "topic": "church",
+   "text": "York has a bellman, who pays ten shillings a year for his office in the bridge accounts.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), bridge rents, p. 26, and index under Bellman",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    },
+    {
+     "name": "E. Benson, Life in a Mediaeval City (1920), on York in the 15th century",
+     "link": "https://gutenberg.org/cache/epub/17848/pg17848-images.html"
+    }
+   ],
+   "covers": [
+    "the bellman",
+    "the bellman cries"
+   ],
+   "hold": "The list stands among entries of about 1376 and has no date. That he cried news is from a book of 1920."
+  },
+  {
+   "id": "mass-in-the-morning",
+   "topic": "church",
+   "text": "Mass is heard in the morning before the main meal, and the first meal of the day often waits for it.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    },
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    }
+   ],
+   "covers": [
+    "hear mass",
+    "after mass",
+    "before mass",
+    "at mass"
+   ]
+  },
+  {
+   "id": "holy-day-for-mass",
+   "topic": "church",
+   "text": "On holy days people should hear Mass and the service and leave their work.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "John Mirk, Instructions for Parish Priests, ed. Peacock (EETS 31), lines 284-310 and 1001-1002",
+     "link": "https://archive.org/stream/instructionsforp00mirk/instructionsforp00mirk_djvu.txt"
+    },
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    }
+   ],
+   "covers": [
+    "holy day",
+    "hear mass",
+    "no work today",
+    "matins and mass",
+    "evensong"
+   ]
+  },
+  {
+   "id": "st-michael-curfew-late",
+   "topic": "church",
+   "text": "The curfew bell of St Michael in Spurriergate at eight in the evening is known from 1872 to 1931, and nothing opened here takes it back to the 14th century.",
+   "grade": "E",
+   "from": "1872-01-01",
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "York Historic Environment Record MYO3687, St Michael, Spurriergate",
+     "link": "https://her.york.gov.uk/Monument/MYO3687"
+    },
+    {
+     "name": "E. Benson, Life in a Mediaeval City (1920), on York in the 15th century",
+     "link": "https://gutenberg.org/cache/epub/17848/pg17848-images.html"
+    }
+   ],
+   "covers": [],
+   "hold": "A book of 1920 tells of a bell at St Michael by the bridge that guided late travellers, without any date."
+  },
+  {
+   "id": "evensong-st-michael-prime-minster",
+   "topic": "church",
+   "text": "In York the evening is told by evensong rung at St Michael at the end of Ouse Bridge and the morning by prime struck at the Minster.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), undated English proclamations, pp. 223-224",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    }
+   ],
+   "covers": [
+    "evensong at st michael",
+    "prime at the minster",
+    "when they ring at the bridge"
+   ],
+   "hold": "An undated English proclamation, probably of about 1400 to 1430."
+  },
+  {
+   "id": "bars-shut-by-sun",
+   "topic": "law",
+   "text": "Walled towns shut their gates from sunset to sunrise.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Statute of Winchester 1285, chapter 4",
+     "link": "https://statutes.org.uk/site/the-statutes/thirteenth-century/1285-13-edward-1-the-statute-of-winchester/"
+    }
+   ],
+   "covers": [
+    "the bars are shut",
+    "the gates are shut",
+    "before they shut the bars",
+    "shut at sunset",
+    "open at sunrise",
+    "locked out"
+   ],
+   "hold": "The statute of 1285. For York the keys of the bars are on record in 1380 and 1395 but no hour."
+  },
+  {
+   "id": "york-keys",
+   "topic": "law",
+   "text": "The keys of the four great bars of York are in the hands of the mayor and of chosen citizens.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), constables and keys of the bars 1380 and 1395, pp. 151-155",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    }
+   ],
+   "covers": [
+    "the keys of the bar",
+    "the keeper of the bar",
+    "micklegate bar",
+    "bootham bar",
+    "monk bar",
+    "walmgate bar"
+   ],
+   "hold": "The names are of 1380 and 1395."
+  },
+  {
+   "id": "watch-ascension-michaelmas",
+   "topic": "law",
+   "text": "From Ascension to Michaelmas a watch is kept all night from sunset to sunrise in every town, with four to six men in a village.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Statute of Winchester 1285, chapter 4",
+     "link": "https://statutes.org.uk/site/the-statutes/thirteenth-century/1285-13-edward-1-the-statute-of-winchester/"
+    }
+   ],
+   "covers": [
+    "the watch",
+    "the night watch",
+    "keep watch",
+    "i am on the watch tonight",
+    "the watchmen"
+   ],
+   "hold": "The statute was still the law in 1368. How well a small village kept it is unknown."
+  },
+  {
+   "id": "stranger-held",
+   "topic": "law",
+   "text": "A stranger who comes by night is held until the morning, and if he runs the hue and cry is raised after him.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Statute of Winchester 1285, chapter 4",
+     "link": "https://statutes.org.uk/site/the-statutes/thirteenth-century/1285-13-edward-1-the-statute-of-winchester/"
+    }
+   ],
+   "covers": [
+    "stranger",
+    "who goes there",
+    "held till morning",
+    "raise the hue",
+    "hue and cry"
+   ]
+  },
+  {
+   "id": "strangers-lodging",
+   "topic": "law",
+   "text": "A host answers for the stranger whom he takes in.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Statute of Winchester 1285, chapter 4",
+     "link": "https://statutes.org.uk/site/the-statutes/thirteenth-century/1285-13-edward-1-the-statute-of-winchester/"
+    },
+    {
+     "name": "Calendar of Letter-Books of London, G, folios cclix b - cclx, proclamation of 4 December 1370",
+     "link": "https://www.british-history.ac.uk/node/26626"
+    },
+    {
+     "name": "Beverley Town Documents, ed. Leach (Selden Soc. 14, 1900), customs and yearly proclamation, pp. 11-16",
+     "link": "https://archive.org/stream/beverleytowndocu00leacrich/beverleytowndocu00leacrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "lodging",
+    "i answer for my guest",
+    "you may stay the night",
+    "a bed for the night"
+   ]
+  },
+  {
+   "id": "light-after-curfew",
+   "topic": "law",
+   "text": "Whoever goes about in a town after curfew must carry a light and be known as honest.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Calendar of Letter-Books of London, G, folios cclix b - cclx, proclamation of 4 December 1370",
+     "link": "https://www.british-history.ac.uk/node/26626"
+    },
+    {
+     "name": "Beverley Town Documents, ed. Leach (Selden Soc. 14, 1900), customs and yearly proclamation, pp. 11-16",
+     "link": "https://archive.org/stream/beverleytowndocu00leacrich/beverleytowndocu00leacrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "carry a light",
+    "bring a lantern",
+    "without a light",
+    "torch",
+    "lantern",
+    "out after curfew"
+   ],
+   "hold": "London in December 1370 and Beverley in a proclamation copied about 1408. For York the same is likely."
+  },
+  {
+   "id": "beverley-nine",
+   "topic": "law",
+   "text": "In Beverley nobody walks the streets after nine at night, and no stranger after eight, without a light and a good reason.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "Beverley Town Documents, ed. Leach (Selden Soc. 14, 1900), customs and yearly proclamation, pp. 11-16",
+     "link": "https://archive.org/stream/beverleytowndocu00leacrich/beverleytowndocu00leacrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "after nine",
+    "at nine they clear the streets"
+   ],
+   "hold": "The yearly proclamation has no date and stands in a book written about 1408, so the hours by the stroke may be younger than 1370."
+  },
+  {
+   "id": "alehouse-shut-curfew",
+   "topic": "law",
+   "text": "Taverners and brewers may not keep open house after curfew.",
+   "grade": "E",
+   "from": "1370-12-04",
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Calendar of Letter-Books of London, G, folios cclix b - cclx, proclamation of 4 December 1370",
+     "link": "https://www.british-history.ac.uk/node/26626"
+    },
+    {
+     "name": "Beverley Town Documents, ed. Leach (Selden Soc. 14, 1900), customs and yearly proclamation, pp. 11-16",
+     "link": "https://archive.org/stream/beverleytowndocu00leacrich/beverleytowndocu00leacrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "the ale-house shuts",
+    "drink up",
+    "no more ale tonight",
+    "before curfew",
+    "time to go home"
+   ],
+   "hold": "London in 1370, Beverley somewhat later. In a village no such rule was found, and there the light and the ale set the end."
+  },
+  {
+   "id": "night-walkers-kidcote",
+   "topic": "law",
+   "text": "In York people who walk about at night, men and women, are put in the kidcote on Ouse Bridge until the court of the church hears them.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "Victoria County History, City of York, prisons and gallows",
+     "link": "https://www.british-history.ac.uk/node/29490"
+    }
+   ],
+   "covers": [
+    "night-walker",
+    "night-walkers",
+    "the kidcote",
+    "put in the kidcote"
+   ],
+   "hold": "From the customs of the city in a copy of the 14th century without a year."
+  },
+  {
+   "id": "no-street-lamps",
+   "topic": "law",
+   "text": "There are no lamps in the streets, and light comes from the moon, a lantern, a torch or an open door.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "E. Benson, Life in a Mediaeval City (1920), on York in the 15th century",
+     "link": "https://gutenberg.org/cache/epub/17848/pg17848-images.html"
+    },
+    {
+     "name": "Calendar of Letter-Books of London, G, folios cclix b - cclx, proclamation of 4 December 1370",
+     "link": "https://www.british-history.ac.uk/node/26626"
+    }
+   ],
+   "covers": [
+    "no moon tonight",
+    "dark street",
+    "by moonlight",
+    "lantern"
+   ]
+  },
+  {
+   "id": "pigs-by-night",
+   "topic": "law",
+   "text": "In York pigs found in the streets by day or by night are fined.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), pigs in the streets, pp. 18 and 164",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    }
+   ],
+   "covers": [
+    "pigs in the street",
+    "keep your pigs in"
+   ],
+   "hold": "Rules of about 1371 and of 1398."
+  },
+  {
+   "id": "thieves-at-night",
+   "topic": "law",
+   "text": "Breaking into a house by night is what people fear most, and inquests tell of robbers who come soon after nightfall or about midnight.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Bedfordshire coroners rolls, Roxton 1269-1271",
+     "link": "https://bedsarchives.bedford.gov.uk/CommunityHistories/Roxton/MedievalMurderInRoxton.aspx"
+    },
+    {
+     "name": "Select Cases from the Coroners Rolls 1265-1413, ed. Gross (Selden Soc. 9)",
+     "link": "https://archive.org/stream/selectcasesfromc00seldrich/selectcasesfromc00seldrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "thieves in the night",
+    "bar the door",
+    "robbers",
+    "bolt the door"
+   ],
+   "hold": "Bedfordshire about 1270."
+  },
+  {
+   "id": "evening-violence",
+   "topic": "law",
+   "text": "Most killings in London happen between the early evening and the first hours after curfew, and most of them on a Sunday.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Violence Research Centre, Cambridge, London Medieval Murder Map, historical background",
+     "link": "https://www.vrc.crim.cam.ac.uk/vrcresearch/london-medieval-murder-map/historical-background"
+    }
+   ],
+   "covers": [
+    "sunday quarrels",
+    "a fight in the evening"
+   ],
+   "hold": "142 cases of 1300 to 1340. For York the numbers by hour could not be opened."
+  },
+  {
+   "id": "work-by-daylight",
+   "topic": "work",
+   "text": "A day of work lasts as long as there is light, in winter from the first moment that one can see until one cannot see any more.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXXIII, masons sworn 31 October 1370, pp. 181-183",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    },
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXV, about June 1352, pp. 171-173",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    },
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), tapiters and pinners, pp. 85-87",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    }
+   ],
+   "covers": [
+    "while it is light",
+    "as long as we can see",
+    "till dark",
+    "from first light",
+    "by daylight"
+   ]
+  },
+  {
+   "id": "summer-until-mile-before-sunset",
+   "topic": "work",
+   "text": "From Lent to Michaelmas the masons begin at sunrise and stop a mile walk before sunset.",
+   "grade": "E",
+   "from": "1370-10-31",
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXXIII, masons sworn 31 October 1370, pp. 181-183",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    },
+    {
+     "name": "York Ordinances of 1370, modern English translation from Knoop and Jones",
+     "link": "https://www.freemasonryresearchforumqsa.com/york-cathedral-ordinances-1370.php"
+    }
+   ],
+   "covers": [
+    "at sunrise",
+    "before the sun sets",
+    "a mile before sunset"
+   ]
+  },
+  {
+   "id": "noon-hour-off",
+   "topic": "work",
+   "text": "At the noon meal a man may be away from his work for no more than an hour.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXXIII, masons sworn 31 October 1370, pp. 181-183",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "an hour at noon",
+    "noon meal",
+    "back from dinner"
+   ]
+  },
+  {
+   "id": "afternoon-sleep",
+   "topic": "work",
+   "text": "Only between early May and Lammas may workmen sleep after the noon meal, for the time of a mile walk.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXXIII, masons sworn 31 October 1370, pp. 181-183",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    },
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXV, about June 1352, pp. 171-173",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "sleep after noon",
+    "a nap after dinner",
+    "noon sleep"
+   ],
+   "hold": "The feast named is taken as St Helen in the first days of May. The older rule of 1352 has the Finding of the Cross, 3 May, and the same end."
+  },
+  {
+   "id": "drink-at-evensong-bell",
+   "topic": "work",
+   "text": "In the afternoon the workmen drink in the lodge from the first to the third ringing for evensong and then go on.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXV, about June 1352, pp. 171-173",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    },
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXXIII, masons sworn 31 October 1370, pp. 181-183",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "drinking time",
+    "come and drink",
+    "a drink before evensong",
+    "sit down for a draught"
+   ]
+  },
+  {
+   "id": "no-night-work",
+   "topic": "work",
+   "text": "Most crafts of York forbid work by night and by candle, because the light is bad and the work turns out bad.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), bowers 1395, pp. 52-53",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    },
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), tapiters and pinners, pp. 85-87",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    },
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), spurriers and lorimers 1387, pp. 101-102",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    },
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), founders about 1390, pp. 93 and 106",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    },
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), girdlers 1307 and 1417, pp. 180-184",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    }
+   ],
+   "covers": [
+    "no work by candle",
+    "not by candlelight",
+    "the light is gone",
+    "the shop is shut",
+    "no work at night"
+   ],
+   "hold": "The rules are of 1387 to 1395, one is dated 1307 but copied later. That there were such habits in 1368 is likely."
+  },
+  {
+   "id": "founders-night-exception",
+   "topic": "work",
+   "text": "Founders alone may use candlelight, while their metal melts.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), founders about 1390, pp. 93 and 106",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    }
+   ],
+   "covers": [
+    "the metal is melting"
+   ],
+   "hold": "Of about 1390."
+  },
+  {
+   "id": "saturday-evensong-stop",
+   "topic": "work",
+   "text": "On Saturdays the crafts of York stop when evensong has been rung and do not begin again before Monday morning.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), bucklermakers, p. 29",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    },
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), bowers 1395, pp. 52-53",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    },
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), founders about 1390, pp. 93 and 106",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    }
+   ],
+   "covers": [
+    "it is saturday",
+    "stop at evensong",
+    "no work till monday"
+   ],
+   "hold": "The rule for the makers of bucklers was sworn before the mayor John de Gysburn, who held office in the 1370s, the others follow later."
+  },
+  {
+   "id": "hired-by-day-cross",
+   "topic": "work",
+   "text": "Workmen who want to be hired stand in a public place of the market town with their tools in their hands.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Statute of Labourers 1351",
+     "link": "https://sourcebooks.web.fordham.edu/seth/statute-labourers.asp"
+    }
+   ],
+   "covers": [
+    "hire",
+    "for hire",
+    "tools in hand",
+    "the hiring",
+    "looking for work"
+   ]
+  },
+  {
+   "id": "servants-by-year",
+   "topic": "work",
+   "text": "Ploughmen, carters and shepherds are to serve by the year and not by the day.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Statute of Labourers 1351",
+     "link": "https://sourcebooks.web.fordham.edu/seth/statute-labourers.asp"
+    }
+   ],
+   "covers": [
+    "by the year",
+    "hired for the year",
+    "my year is up",
+    "till martinmas"
+   ],
+   "hold": "Many men broke this law. That the year ends at Martinmas in the East Riding is shown only for 1641."
+  },
+  {
+   "id": "reaper-wage",
+   "topic": "work",
+   "text": "By law a reaper gets two pence a day in the first week of August and three pence afterwards, and no food with it.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Statute of Labourers 1351",
+     "link": "https://sourcebooks.web.fordham.edu/seth/statute-labourers.asp"
+    }
+   ],
+   "covers": [
+    "two pence a day",
+    "three pence a day",
+    "reaping",
+    "what do they pay",
+    "against the statute"
+   ],
+   "hold": "Real pay was higher. Langland complains that labourers would not work for the old wage."
+  },
+  {
+   "id": "mowers-haymakers-wage",
+   "topic": "work",
+   "text": "By law a mower gets five pence a day and those who weed or make hay one penny.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Statute of Labourers 1351",
+     "link": "https://sourcebooks.web.fordham.edu/seth/statute-labourers.asp"
+    }
+   ],
+   "covers": [
+    "five pence a day",
+    "a penny a day",
+    "mowing",
+    "haymaking",
+    "weeding"
+   ]
+  },
+  {
+   "id": "craven-men-august",
+   "topic": "work",
+   "text": "Men of Craven in the west of Yorkshire may go to other counties to work in August.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "Statute of Labourers 1351",
+     "link": "https://sourcebooks.web.fordham.edu/seth/statute-labourers.asp"
+    }
+   ],
+   "covers": [
+    "men from craven",
+    "harvest men",
+    "strangers for the harvest"
+   ]
+  },
+  {
+   "id": "plough-till-noon",
+   "topic": "work",
+   "text": "A plough team goes out in the morning and comes home at noon, so a ploughman has his beasts and other work in the afternoon.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Walter of Henley and the Seneschaucie, ed. Lamond (1890)",
+     "link": "https://archive.org/stream/walterofhenleysh00henluoft/walterofhenleysh00henluoft_djvu.txt"
+    }
+   ],
+   "covers": [
+    "plough",
+    "the oxen are done",
+    "home by noon",
+    "unyoke"
+   ],
+   "hold": "Walter of Henley, about 1280. For him noon may still lie later than midday."
+  },
+  {
+   "id": "langland-harvest-hire",
+   "topic": "work",
+   "text": "Whoever works best at the plough is promised hire when the harvest comes.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    }
+   ],
+   "covers": [
+    "harvest hire",
+    "when harvest comes"
+   ]
+  },
+  {
+   "id": "common-reaper",
+   "topic": "work",
+   "text": "The villages of Durham choose a man for all of them who watches the corn in harvest.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Halmota Prioratus Dunelmensis (Surtees Soc. 82), Durham village courts 1365-1375, pp. 39-131",
+     "link": "https://archive.org/stream/halmotaprioratus82surtuoft/halmotaprioratus82surtuoft_djvu.txt"
+    }
+   ],
+   "covers": [
+    "the reeve",
+    "the hayward",
+    "watch the corn",
+    "keep the beasts out of the corn"
+   ],
+   "hold": "The rolls call him messor. In a Yorkshire village the word would be hayward."
+  },
+  {
+   "id": "beasts-out-of-stubble",
+   "topic": "work",
+   "text": "No beasts may be turned out by night on the stubble before the corn has been carried.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Halmota Prioratus Dunelmensis (Surtees Soc. 82), Durham village courts 1365-1375, pp. 39-131",
+     "link": "https://archive.org/stream/halmotaprioratus82surtuoft/halmotaprioratus82surtuoft_djvu.txt"
+    }
+   ],
+   "covers": [
+    "the corn is not carried",
+    "keep your horses off the stubble",
+    "by night in the stubble"
+   ],
+   "hold": "Durham 1368."
+  },
+  {
+   "id": "minster-long-day-later",
+   "topic": "work",
+   "text": "That work begins at five and ends between seven and eight in summer stands only in statutes of 1495 and 1563.",
+   "grade": "E",
+   "from": "1495-01-01",
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Statute of Artificers 1563, in Bland, Brown and Tawney, English Economic History, p. 327",
+     "link": "https://gutenberg.org/cache/epub/43211/pg43211-images.html"
+    },
+    {
+     "name": "E. Benson, Life in a Mediaeval City (1920), on York in the 15th century",
+     "link": "https://gutenberg.org/cache/epub/17848/pg17848-images.html"
+    }
+   ],
+   "covers": [],
+   "hold": "Only the text of 1563 was opened. The hours by sun in 1352 and 1370 come to about the same length."
+  },
+  {
+   "id": "morsel-in-the-morning",
+   "topic": "food",
+   "text": "Workmen have a first small meal early in the morning when it is not a fast day, for as long as one walks half a league.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXV, about June 1352, pp. 171-173",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "eat a morsel",
+    "bread and ale in the morning",
+    "before we begin",
+    "i have not eaten yet"
+   ],
+   "hold": "The Latin is jantaculum. The scan is unclear in the length of time, usually taken as half an hour."
+  },
+  {
+   "id": "no-breakfast-word",
+   "topic": "food",
+   "text": "The word breakfast is not found before 1463, so nobody should say it.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Breakfast",
+     "link": "https://www.wehd.com/11/Breakfast.html"
+    },
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXV, about June 1352, pp. 171-173",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    }
+   ],
+   "covers": [],
+   "hold": "The meal exists. The Middle English Dictionary could not be opened to check for an older use.",
+   "too_young": [
+    "breakfast"
+   ],
+   "attested_from": {
+    "breakfast": 1463
+   }
+  },
+  {
+   "id": "dinner-main-meal",
+   "topic": "food",
+   "text": "Dinner is the main meal, eaten in the late morning or at noon.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXXIII, masons sworn 31 October 1370, pp. 181-183",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    },
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    }
+   ],
+   "covers": [
+    "dinner",
+    "dine",
+    "at dinner",
+    "have you dined",
+    "come and dine",
+    "noon meal"
+   ],
+   "hold": "In Chaucer a merchant dines soon after prime, in York the masons at noon."
+  },
+  {
+   "id": "noon-drinking-name",
+   "topic": "food",
+   "text": "Bread and ale given to workmen in the afternoon is called nonschenes in accounts.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "J. E. Thorold Rogers, Six Centuries of Work and Wages, pp. 170 and 180-182",
+     "link": "https://archive.org/stream/sixcenturiesofwo00rogeuoft/sixcenturiesofwo00rogeuoft_djvu.txt"
+    }
+   ],
+   "covers": [
+    "noon-drink",
+    "noonshine",
+    "a noon draught",
+    "afternoon drinking"
+   ],
+   "hold": "The pages give no year. The word is known from the 14th century in dictionaries that could not be opened."
+  },
+  {
+   "id": "supper-last-meal",
+   "topic": "food",
+   "text": "Supper is the last meal and is eaten in the evening before dark or by the fire.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Supper",
+     "link": "https://www.wehd.com/91/Supper_sb1.html"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    },
+    {
+     "name": "Sir Gawayne and the Green Knight, ed. Morris",
+     "link": "https://www.gutenberg.org/cache/epub/14568/pg14568-images.html"
+    },
+    {
+     "name": "Calendar of Coroners Rolls of the City of London, ed. Sharpe, inquests of 1322-1324, pp. 56-90",
+     "link": "https://archive.org/stream/calendarofcorone00shariala/calendarofcorone00shariala_djvu.txt"
+    }
+   ],
+   "covers": [
+    "supper",
+    "sup",
+    "come to supper",
+    "have you supped",
+    "after supper"
+   ]
+  },
+  {
+   "id": "no-lunch",
+   "topic": "food",
+   "text": "Nobody eats lunch, a word that is found only from 1591 as a lump of food and from 1829 as a meal.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Lunch",
+     "link": "https://www.wehd.com/55/Lunch_sb2.html"
+    }
+   ],
+   "covers": [],
+   "too_young": [
+    "lunch"
+   ],
+   "attested_from": {
+    "lunch": 1829
+   }
+  },
+  {
+   "id": "harvest-food",
+   "topic": "food",
+   "text": "In harvest the workers get better food than in all the year, and by the late 14th century much of it is meat and ale and less of it bread.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "C. Dyer, Changes in Diet in the Late Middle Ages: the Case of Harvest Workers (1988), summary",
+     "link": "https://www.medievalists.net/2010/10/changes-in-diet-in-the-late-middle-ages-the-case-of-harvest-workers/"
+    },
+    {
+     "name": "J. E. Thorold Rogers, Six Centuries of Work and Wages, pp. 170 and 180-182",
+     "link": "https://archive.org/stream/sixcenturiesofwo00rogeuoft/sixcenturiesofwo00rogeuoft_djvu.txt"
+    }
+   ],
+   "covers": [
+    "harvest dinner",
+    "meat and ale",
+    "harvest ale",
+    "fed in harvest"
+   ],
+   "hold": "The numbers are from manors in the east and south of England."
+  },
+  {
+   "id": "hungry-weeks-before-lammas",
+   "topic": "food",
+   "text": "In the weeks before Lammas the old corn runs out, and poor people live on green cheese, oat cakes, beans, bran and herbs.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    }
+   ],
+   "covers": [
+    "till lammas",
+    "the old corn is gone",
+    "oat cake",
+    "haver cake",
+    "green cheese",
+    "beans and bran",
+    "hungry",
+    "nothing till harvest"
+   ]
+  },
+  {
+   "id": "new-corn-plenty",
+   "topic": "food",
+   "text": "When the new corn comes to market people eat well, and beggars ask for bread of wheat.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    }
+   ],
+   "covers": [
+    "new corn",
+    "the new corn is in",
+    "bread of new corn"
+   ]
+  },
+  {
+   "id": "haver-cake",
+   "topic": "food",
+   "text": "An oat cake is called a haver cake.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    }
+   ],
+   "covers": [
+    "haver cake",
+    "oat cake"
+   ],
+   "hold": "Haver for oats is the northern word."
+  },
+  {
+   "id": "ale-penny-gallon",
+   "topic": "food",
+   "text": "In the villages of Durham in 1365 to 1370 a gallon of good ale costs no more than a penny.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Halmota Prioratus Dunelmensis (Surtees Soc. 82), Durham village courts 1365-1375, pp. 39-131",
+     "link": "https://archive.org/stream/halmotaprioratus82surtuoft/halmotaprioratus82surtuoft_djvu.txt"
+    }
+   ],
+   "covers": [
+    "a penny a gallon",
+    "a gallon of ale",
+    "good ale"
+   ],
+   "hold": "The price is an order of the court, broken often."
+  },
+  {
+   "id": "ale-sold-at-home",
+   "topic": "food",
+   "text": "Women brew and sell ale from their houses, must sell it to neighbours outside the house, and tasters try it.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Halmota Prioratus Dunelmensis (Surtees Soc. 82), Durham village courts 1365-1375, pp. 39-131",
+     "link": "https://archive.org/stream/halmotaprioratus82surtuoft/halmotaprioratus82surtuoft_djvu.txt"
+    },
+    {
+     "name": "Beverley Town Documents, ed. Leach (Selden Soc. 14, 1900), customs and yearly proclamation, pp. 11-16",
+     "link": "https://archive.org/stream/beverleytowndocu00leacrich/beverleytowndocu00leacrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "the ale-wife",
+    "the brewster",
+    "new ale",
+    "the taster",
+    "a sign for ale"
+   ],
+   "hold": "A sign outside is ordered in one Durham village in 1373."
+  },
+  {
+   "id": "ale-house-word",
+   "topic": "food",
+   "text": "Ale-house is an old word and fits in every year.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Ale-house",
+     "link": "https://www.wehd.com/2/Ale-house.html"
+    }
+   ],
+   "covers": [
+    "ale-house",
+    "at the ale"
+   ]
+  },
+  {
+   "id": "fasting-day-no-morsel",
+   "topic": "food",
+   "text": "On fast days there is no meal before noon.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Fabric Rolls of York Minster, ed. Raine (Surtees Soc. 35, 1859), document XXV, about June 1352, pp. 171-173",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt"
+    },
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    }
+   ],
+   "covers": [
+    "it is a fast day",
+    "fasting",
+    "lent",
+    "nothing before noon",
+    "friday"
+   ]
+  },
+  {
+   "id": "asleep-about-curfew",
+   "topic": "custom",
+   "text": "A tired carpenter is fast asleep about curfew time or a little later.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    }
+   ],
+   "covers": [
+    "asleep by curfew",
+    "to bed",
+    "go to bed",
+    "dead asleep"
+   ]
+  },
+  {
+   "id": "bed-after-dark",
+   "topic": "custom",
+   "text": "People go to bed soon after dark, and an inquest can simply say about bed-time.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Bedfordshire coroners rolls, Sandy 1271",
+     "link": "https://bedsarchives.bedford.gov.uk/CommunityHistories/Sandy/AccidentalDeathInMedievalSandy.aspx"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    },
+    {
+     "name": "Violence Research Centre, Cambridge, London Medieval Murder Map, historical background",
+     "link": "https://www.vrc.crim.cam.ac.uk/vrcresearch/london-medieval-murder-map/historical-background"
+    }
+   ],
+   "covers": [
+    "bed-time",
+    "time for bed",
+    "off to bed"
+   ],
+   "hold": "No source gives ordinary people a numbered hour in the 14th century."
+  },
+  {
+   "id": "late-drinking-midnight",
+   "topic": "custom",
+   "text": "With guests and strong ale a miller and his household come to bed only about midnight.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    }
+   ],
+   "covers": [
+    "midnight",
+    "we sat late",
+    "sat up drinking"
+   ]
+  },
+  {
+   "id": "glutton-day",
+   "topic": "custom",
+   "text": "Langland tells of a man who stops at the ale-house on his way to church, drinks until evensong, is carried home and sleeps until the sun sets on Sunday.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    }
+   ],
+   "covers": [
+    "drank till evensong",
+    "slept all sunday",
+    "carried home"
+   ]
+  },
+  {
+   "id": "first-sleep",
+   "topic": "custom",
+   "text": "First sleep is a known name for the first part of the night, after which some people lie awake for a while.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Purves",
+     "link": "https://gutenberg.org/cache/epub/2383/pg2383-images.html"
+    },
+    {
+     "name": "A. R. Ekirch, answer to N. Boyce on segmented sleep, Medical History 68 (2024)",
+     "link": "https://www.cambridge.org/core/journals/medical-history/article/have-we-lost-sleep-a-reconsideration-of-segmented-sleep-in-early-modern-england/85ACD24ADCEEA5725E3CADC63DB58922"
+    }
+   ],
+   "covers": [
+    "first sleep",
+    "after my first sleep",
+    "i woke in the night",
+    "lay awake"
+   ],
+   "hold": "Chaucer has first sleep about 1390. That everybody slept in two parts is contested between Ekirch and Boyce, so let single persons say it and never as a rule."
+  },
+  {
+   "id": "second-sleep-contested",
+   "topic": "custom",
+   "text": "That second sleep was a common term in England at this time has not been shown.",
+   "grade": "C",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "A. R. Ekirch, answer to N. Boyce on segmented sleep, Medical History 68 (2024)",
+     "link": "https://www.cambridge.org/core/journals/medical-history/article/have-we-lost-sleep-a-reconsideration-of-segmented-sleep-in-early-modern-england/85ACD24ADCEEA5725E3CADC63DB58922"
+    },
+    {
+     "name": "A. R. Ekirch, Reflections on Have we lost sleep, abstract",
+     "link": "https://vtechworks.lib.vt.edu/items/ee8389a4-63da-4a59-b3d3-0c366d2fa594/full"
+    }
+   ],
+   "covers": [],
+   "hold": "Contested. Do not use the pair first and second sleep as if everybody knew it."
+  },
+  {
+   "id": "women-up-at-night",
+   "topic": "custom",
+   "text": "Poor women get up in the night to rock the cradle and to comb and card wool.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "A. R. Ekirch, answer to N. Boyce on segmented sleep, Medical History 68 (2024)",
+     "link": "https://www.cambridge.org/core/journals/medical-history/article/have-we-lost-sleep-a-reconsideration-of-segmented-sleep-in-early-modern-england/85ACD24ADCEEA5725E3CADC63DB58922"
+    }
+   ],
+   "covers": [
+    "rock the cradle",
+    "up in the night",
+    "carding wool",
+    "wool by the fire"
+   ],
+   "hold": "From Langland in his last version, of the 1380s, as quoted by Ekirch."
+  },
+  {
+   "id": "cover-the-fire",
+   "topic": "custom",
+   "text": "Curfew is the bell to cover the fire and go to bed.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Violence Research Centre, Cambridge, London Medieval Murder Map, historical background",
+     "link": "https://www.vrc.crim.cam.ac.uk/vrcresearch/london-medieval-murder-map/historical-background"
+    },
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Curfew",
+     "link": "https://www.wehd.com/22/Curfew.html"
+    }
+   ],
+   "covers": [
+    "cover the fire",
+    "rake the fire",
+    "bank the fire",
+    "is the fire covered"
+   ],
+   "hold": "Shown for towns. In a village people cover the fire without a bell."
+  },
+  {
+   "id": "fire-kills",
+   "topic": "custom",
+   "text": "Fires in houses burn quickly and kill children who are alone in the house while their parents are in the field.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Bedfordshire coroners rolls, Great Barford 1265-1276",
+     "link": "https://bedsarchives.bedford.gov.uk/CommunityHistories/GreatBarford/MedievalDeathInGreatBarford.aspx"
+    }
+   ],
+   "covers": [
+    "mind the fire",
+    "do not leave the child by the fire",
+    "the house burned"
+   ],
+   "hold": "Bedfordshire 1267."
+  },
+  {
+   "id": "beggar-at-dusk",
+   "topic": "custom",
+   "text": "Poor people go from door to door for bread by day and look for a lodging towards evensong, and in winter some die on the way.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Bedfordshire coroners rolls, Northill 1274",
+     "link": "https://bedsarchives.bedford.gov.uk/CommunityArchives/Northill/MedievalDeathInNorthill.aspx"
+    },
+    {
+     "name": "Bedfordshire coroners rolls, Colmworth 1267-1268",
+     "link": "https://bedsarchives.bedford.gov.uk/CommunityHistories/Colmworth/MedievalAccidentalDeathInColmworth.aspx"
+    }
+   ],
+   "covers": [
+    "begging bread",
+    "a bed for a poor woman",
+    "cold night",
+    "god help the poor"
+   ],
+   "hold": "Bedfordshire 1267 and 1274."
+  },
+  {
+   "id": "herd-at-dawn",
+   "topic": "custom",
+   "text": "Herdsmen are out with the cattle at dawn.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Bedfordshire coroners rolls, Roxton 1269-1271",
+     "link": "https://bedsarchives.bedford.gov.uk/CommunityHistories/Roxton/MedievalMurderInRoxton.aspx"
+    }
+   ],
+   "covers": [
+    "at dawn with the beasts",
+    "the cows at first light"
+   ]
+  },
+  {
+   "id": "candle-dear",
+   "topic": "custom",
+   "text": "Light costs money, so people do their last work by the fire and go to bed.",
+   "grade": "C",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), founders about 1390, pp. 93 and 106",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    },
+    {
+     "name": "E. Benson, Life in a Mediaeval City (1920), on York in the 15th century",
+     "link": "https://gutenberg.org/cache/epub/17848/pg17848-images.html"
+    }
+   ],
+   "covers": [
+    "save the candle",
+    "by the fire",
+    "do not waste the candle"
+   ],
+   "hold": "Plausible. No source opened here gives the habit for a village."
+  },
+  {
+   "id": "good-morrow",
+   "topic": "address",
+   "text": "Good morrow is what people say in the morning, in the street as well as in a castle.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    },
+    {
+     "name": "Sir Gawayne and the Green Knight, ed. Morris",
+     "link": "https://www.gutenberg.org/cache/epub/14568/pg14568-images.html"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    }
+   ],
+   "covers": [
+    "good morrow",
+    "good morrow to you",
+    "good morrow, neighbour"
+   ],
+   "hold": "Oldest places are of about 1377 to 1400, so it is right for 1368 by a few years."
+  },
+  {
+   "id": "good-day-meeting",
+   "topic": "address",
+   "text": "Good day is said on meeting at any time of the day.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Purves",
+     "link": "https://gutenberg.org/cache/epub/2383/pg2383-images.html"
+    },
+    {
+     "name": "Sir Gawayne and the Green Knight, ed. Morris",
+     "link": "https://www.gutenberg.org/cache/epub/14568/pg14568-images.html"
+    }
+   ],
+   "covers": [
+    "good day",
+    "good day to you"
+   ]
+  },
+  {
+   "id": "have-good-day-parting",
+   "topic": "address",
+   "text": "Farewell, have good day is a usual way to part.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    },
+    {
+     "name": "Sir Gawayne and the Green Knight, ed. Morris",
+     "link": "https://www.gutenberg.org/cache/epub/14568/pg14568-images.html"
+    }
+   ],
+   "covers": [
+    "have good day",
+    "farewell, have good day",
+    "god give you good day"
+   ]
+  },
+  {
+   "id": "god-speed",
+   "topic": "address",
+   "text": "God speed you is said to somebody who sets out on a journey or to work.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    }
+   ],
+   "covers": [
+    "god speed",
+    "god speed you",
+    "god speed the journey"
+   ],
+   "hold": "Chaucer about 1387. God speed the plough was seen only as a later motto."
+  },
+  {
+   "id": "god-save-company",
+   "topic": "address",
+   "text": "Whoever comes into a room or joins a group says God save you all or God save this company.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    },
+    {
+     "name": "Chaucer, Troilus and Criseyde",
+     "link": "https://gutenberg.org/files/257/257-h/257-h.htm"
+    },
+    {
+     "name": "York Plays, ed. Toulmin Smith (1885)",
+     "link": "https://archive.org/stream/yorkplaysplaysp00smitgoog/yorkplaysplaysp00smitgoog_djvu.txt"
+    }
+   ],
+   "covers": [
+    "god save you",
+    "god save all here",
+    "god save this company"
+   ]
+  },
+  {
+   "id": "all-hail-north",
+   "topic": "address",
+   "text": "All hail is the greeting that Chaucer gives to two students from the far north, and York plays have it when somebody enters a house.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    },
+    {
+     "name": "York Plays, ed. Toulmin Smith (1885)",
+     "link": "https://archive.org/stream/yorkplaysplaysp00smitgoog/yorkplaysplaysp00smitgoog_djvu.txt"
+    }
+   ],
+   "covers": [
+    "all hail",
+    "hail",
+    "all hail, neighbour",
+    "god be herein"
+   ]
+  },
+  {
+   "id": "welcome-answer",
+   "topic": "address",
+   "text": "Welcome is the answer to a greeting at the door.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Welcome",
+     "link": "https://www.wehd.com/102/Welcome_sb1.html"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Purves",
+     "link": "https://gutenberg.org/cache/epub/2383/pg2383-images.html"
+    }
+   ],
+   "covers": [
+    "welcome",
+    "you are welcome",
+    "welcome home"
+   ]
+  },
+  {
+   "id": "god-be-with-you",
+   "topic": "address",
+   "text": "God be with you is said on parting.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    }
+   ],
+   "covers": [
+    "god be with you",
+    "god keep you",
+    "god see you"
+   ],
+   "hold": "God be with you and God see you stand in Chaucer. God keep you was not met in the pages opened."
+  },
+  {
+   "id": "farewell",
+   "topic": "address",
+   "text": "Farewell is an ordinary word for parting from 1377 on and earlier as fare well.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Farewell",
+     "link": "https://www.wehd.com/33/Farewell_int.html"
+    },
+    {
+     "name": "York Plays, ed. Toulmin Smith (1885)",
+     "link": "https://archive.org/stream/yorkplaysplaysp00smitgoog/yorkplaysplaysp00smitgoog_djvu.txt"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    }
+   ],
+   "covers": [
+    "farewell",
+    "fare well",
+    "fare you well"
+   ]
+  },
+  {
+   "id": "good-night",
+   "topic": "address",
+   "text": "Have good night is said when people part to sleep.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Troilus and Criseyde",
+     "link": "https://gutenberg.org/files/257/257-h/257-h.htm"
+    }
+   ],
+   "covers": [
+    "good night",
+    "have good night"
+   ],
+   "hold": "Chaucer about 1385. It is only said on parting, not on meeting."
+  },
+  {
+   "id": "no-good-even-yet",
+   "topic": "address",
+   "text": "Good even as a greeting was not found in anything opened here before 1538.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Even",
+     "link": "https://www.wehd.com/31/Even_sb1.html"
+    },
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Evening",
+     "link": "https://www.wehd.com/31/Evening_sb1.html"
+    }
+   ],
+   "covers": [],
+   "hold": "The Middle English Dictionary could not be opened and may have an older one. Until somebody has looked, say God save you or good day in the evening. The date for good evening stands only for the modern use of the word in prints of that time, the greeting itself was not found.",
+   "too_young": [
+    "good even",
+    "good evening"
+   ],
+   "attested_from": {
+    "good even": 1538,
+    "good evening": 1591
+   }
+  },
+  {
+   "id": "no-goodbye",
+   "topic": "address",
+   "text": "Nobody says good-bye or bye-bye.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Bye-bye",
+     "link": "https://www.wehd.com/12/Bye-bye2.html"
+    },
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Farewell",
+     "link": "https://www.wehd.com/33/Farewell_int.html"
+    }
+   ],
+   "covers": [],
+   "hold": "The page opened gives 1709 for bye-bye. The date 1573 for good-bye is from general knowledge and was not opened.",
+   "too_young": [
+    "bye-bye",
+    "good-bye"
+   ],
+   "attested_from": {
+    "bye-bye": 1709,
+    "good-bye": 1573
+   }
+  },
+  {
+   "id": "adieu-courtly",
+   "topic": "address",
+   "text": "Adieu belongs to courtly books from about 1374 on and not to a village.",
+   "grade": "E",
+   "from": "1374-01-01",
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "New English Dictionary (first edition of the Oxford dictionary), entry Adieu",
+     "link": "https://www.wehd.com/1/Adieu.html"
+    }
+   ],
+   "covers": [],
+   "hold": "A lord, a lady or a merchant with French could say it."
+  },
+  {
+   "id": "god-yield-you",
+   "topic": "address",
+   "text": "God yield you is a way to say thank you.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Sir Gawayne and the Green Knight, ed. Morris",
+     "link": "https://www.gutenberg.org/cache/epub/14568/pg14568-images.html"
+    }
+   ],
+   "covers": [
+    "god yield you",
+    "god reward you",
+    "god thank you"
+   ]
+  },
+  {
+   "id": "ye-to-betters",
+   "topic": "address",
+   "text": "One says ye to a better and to strangers of standing, and thou to equals who are close, to children and to those below.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    },
+    {
+     "name": "A. Jucker, Politeness in the History of English (2020), chapter on Middle English, summary",
+     "link": "https://cambridge.org/core/books/politeness-in-the-history-of-english/terms-of-address-in-middle-english/0AC6DD8A9842D1045D59C3AEB71B715B"
+    }
+   ],
+   "covers": [
+    "ye",
+    "thou",
+    "you"
+   ],
+   "hold": "People change from one to the other within a talk when they grow angry or humble."
+  },
+  {
+   "id": "knight-ploughman-pronouns",
+   "topic": "address",
+   "text": "Langland has the knight say thou to the ploughman and the ploughman say ye to the knight.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    }
+   ],
+   "covers": [
+    "ye",
+    "sir knight",
+    "my lord"
+   ]
+  },
+  {
+   "id": "villein-to-steward",
+   "topic": "address",
+   "text": "A tenant speaks to the reeve and the steward with respect, for the court fines anyone who insults the officers of the lord by word or deed.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Halmota Prioratus Dunelmensis (Surtees Soc. 82), Durham village courts 1365-1375, pp. 39-131",
+     "link": "https://archive.org/stream/halmotaprioratus82surtuoft/halmotaprioratus82surtuoft_djvu.txt"
+    },
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    }
+   ],
+   "covers": [
+    "sir",
+    "sir steward",
+    "by your leave",
+    "as it please you",
+    "master reeve"
+   ],
+   "hold": "Durham 1369 has the fine. The words of address are taken from poems."
+  },
+  {
+   "id": "old-man-ye",
+   "topic": "address",
+   "text": "Rude young men say thou to an old man, and he answers them with ye.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    }
+   ],
+   "covers": [
+    "old man",
+    "good sirs"
+   ]
+  },
+  {
+   "id": "sir-for-priest",
+   "topic": "address",
+   "text": "A parish priest is called Sir with his first name, as Sir John or Sir Thomas, and sir priest.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    },
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    }
+   ],
+   "covers": [
+    "sir thomas",
+    "sir john",
+    "sir priest",
+    "sir parson"
+   ]
+  },
+  {
+   "id": "dame-for-wife",
+   "topic": "address",
+   "text": "Dame is a polite word for a married woman of some standing, and the wife of a miller insists on it.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Purves",
+     "link": "https://gutenberg.org/cache/epub/2383/pg2383-images.html"
+    }
+   ],
+   "covers": [
+    "dame",
+    "dame agnes"
+   ],
+   "hold": "Used to a poor woman it is friendly or mocking."
+  },
+  {
+   "id": "master-learned",
+   "topic": "address",
+   "text": "Master is said to a learned man, to a friar with a degree and to the head of a workshop.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Purves",
+     "link": "https://gutenberg.org/cache/epub/2383/pg2383-images.html"
+    },
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), bowers 1395, pp. 52-53",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    }
+   ],
+   "covers": [
+    "master",
+    "master mason",
+    "good master"
+   ]
+  },
+  {
+   "id": "neighbour-village",
+   "topic": "address",
+   "text": "Neighbour is an ordinary word for the people of the same village.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    },
+    {
+     "name": "Halmota Prioratus Dunelmensis (Surtees Soc. 82), Durham village courts 1365-1375, pp. 39-131",
+     "link": "https://archive.org/stream/halmotaprioratus82surtuoft/halmotaprioratus82surtuoft_djvu.txt"
+    }
+   ],
+   "covers": [
+    "neighbour",
+    "neighbours",
+    "good neighbour"
+   ],
+   "hold": "As a form of address it is a small step further than the sources go."
+  },
+  {
+   "id": "brother-fellow",
+   "topic": "address",
+   "text": "Men who drink or travel together call each other brother and good fellow.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    }
+   ],
+   "covers": [
+    "brother",
+    "dear brother",
+    "good fellow",
+    "friend"
+   ]
+  },
+  {
+   "id": "oaths-saints",
+   "topic": "address",
+   "text": "Ordinary talk is full of oaths by saints and by God, as by Saint Paul, by Saint John or by my soul.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Piers Plowman, B text, ed. Wright, vol. 1",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    },
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Purves",
+     "link": "https://gutenberg.org/cache/epub/2383/pg2383-images.html"
+    }
+   ],
+   "covers": [
+    "by saint paul",
+    "by saint john",
+    "by my soul",
+    "in faith",
+    "by god"
+   ],
+   "hold": "Priests blame it, so in front of Sir Thomas people hold back."
+  },
+  {
+   "id": "goodwife-open",
+   "topic": "address",
+   "text": "That a village woman was called goodwife to her face in 1368 is likely but was not found in the pages opened.",
+   "grade": "C",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html"
+    }
+   ],
+   "covers": [
+    "goodwife",
+    "goodman"
+   ],
+   "hold": "The dictionary parts for G could not be opened. Dame, neighbour or the first name are safer."
+  },
+  {
+   "id": "first-pestilence-name",
+   "topic": "sickness",
+   "text": "Village courts of 1368 speak of the first pestilence when they mean that of 1349.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Halmota Prioratus Dunelmensis (Surtees Soc. 82), Durham village courts 1365-1375, pp. 39-131",
+     "link": "https://archive.org/stream/halmotaprioratus82surtuoft/halmotaprioratus82surtuoft_djvu.txt"
+    }
+   ],
+   "covers": [
+    "the first pestilence",
+    "in the first pestilence",
+    "before the first pestilence",
+    "the pestilence"
+   ]
+  },
+  {
+   "id": "second-pestilence-children",
+   "topic": "sickness",
+   "text": "The second pestilence of 1361 is remembered as the pestilence of the children.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "Chronica Monasterii de Melsa (Meaux, East Riding), vol. III, pp. 159 and 170",
+     "link": "https://archive.org/stream/chronicamonaste01thomgoog/chronicamonaste01thomgoog_djvu.txt"
+    },
+    {
+     "name": "C. Creighton, A History of Epidemics in Britain I (1891), pp. 203 and 215-217",
+     "link": "https://gutenberg.org/cache/epub/42686/pg42686-images.html"
+    }
+   ],
+   "covers": [
+    "the second pestilence",
+    "the children died",
+    "the pestilence of children"
+   ]
+  },
+  {
+   "id": "third-pestilence-1369",
+   "topic": "sickness",
+   "text": "The monks of Meaux in the East Riding call that of 1369 the third pestilence.",
+   "grade": "E",
+   "from": "1369-05-01",
+   "to": "1370-03-24",
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "Chronica Monasterii de Melsa (Meaux, East Riding), vol. III, pp. 159 and 170",
+     "link": "https://archive.org/stream/chronicamonaste01thomgoog/chronicamonaste01thomgoog_djvu.txt"
+    },
+    {
+     "name": "Victoria County History, City of York, later middle ages, economy",
+     "link": "https://www.british-history.ac.uk/node/29439"
+    }
+   ],
+   "covers": [
+    "the third pestilence",
+    "the pestilence is back",
+    "a third time"
+   ]
+  },
+  {
+   "id": "may-1369-processions",
+   "topic": "sickness",
+   "text": "In May 1369 Archbishop Thoresby orders processions and prayers on Wednesdays and Fridays, because the pestilence grows in many parts of the kingdom.",
+   "grade": "E",
+   "from": "1369-05-08",
+   "to": "1370-03-24",
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "A. H. Thompson, The Pestilences of the Fourteenth Century in the Diocese of York, Archaeological Journal 71 (1914), account of 1369 about pp. 118-119, lists pp. 143-145",
+     "link": "https://archaeologydataservice.ac.uk/archiveDS/archiveDownload?t=arch-1132-1/dissemination/pdf/071/071_097_154.pdf"
+    }
+   ],
+   "covers": [
+    "processions",
+    "wednesdays and fridays",
+    "the archbishop has ordered prayers",
+    "walk in procession"
+   ],
+   "hold": "The letter lies between entries of 8 May and 5 June."
+  },
+  {
+   "id": "pestilence-months-yorkshire",
+   "topic": "sickness",
+   "text": "In the diocese of York 61 of the 72 parishes that lost their priest by death between March 1369 and March 1370 were filled again from June to November, most of them in October.",
+   "grade": "E",
+   "from": "1369-06-01",
+   "to": "1369-11-30",
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "A. H. Thompson, The Pestilences of the Fourteenth Century in the Diocese of York, Archaeological Journal 71 (1914), account of 1369 about pp. 118-119, lists pp. 143-145",
+     "link": "https://archaeologydataservice.ac.uk/archiveDS/archiveDownload?t=arch-1132-1/dissemination/pdf/071/071_097_154.pdf"
+    }
+   ],
+   "covers": [
+    "it is worst now",
+    "priests are dying",
+    "the parish has no priest"
+   ]
+  },
+  {
+   "id": "south-first-then-north",
+   "topic": "sickness",
+   "text": "It comes from the south, for in July most of the dead priests are in Nottinghamshire and in October most are in the West Riding.",
+   "grade": "E",
+   "from": "1369-07-01",
+   "to": "1369-10-31",
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "A. H. Thompson, The Pestilences of the Fourteenth Century in the Diocese of York, Archaeological Journal 71 (1914), account of 1369 about pp. 118-119, lists pp. 143-145",
+     "link": "https://archaeologydataservice.ac.uk/archiveDS/archiveDownload?t=arch-1132-1/dissemination/pdf/071/071_097_154.pdf"
+    }
+   ],
+   "covers": [
+    "it is in nottingham",
+    "it is coming north",
+    "it has come to doncaster"
+   ]
+  },
+  {
+   "id": "hull-holderness-october",
+   "topic": "sickness",
+   "text": "On 5 October 1369 the pestilence is growing in Hull and Holderness, and the dean of Beverley is told to prove the wills there.",
+   "grade": "E",
+   "from": "1369-09-15",
+   "to": "1369-12-31",
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "A. H. Thompson, The Pestilences of the Fourteenth Century in the Diocese of York, Archaeological Journal 71 (1914), account of 1369 about pp. 118-119, lists pp. 143-145",
+     "link": "https://archaeologydataservice.ac.uk/archiveDS/archiveDownload?t=arch-1132-1/dissemination/pdf/071/071_097_154.pdf"
+    }
+   ],
+   "covers": [
+    "it is in hull",
+    "it is in holderness",
+    "do not go to hull"
+   ]
+  },
+  {
+   "id": "wolds-1369",
+   "topic": "sickness",
+   "text": "On the Wolds priests are replaced after a death at Warter on 1 August, Nafferton on 9 August, Foston on 28 September 1369 and at Thorp Basset near Wharram on 19 January 1370.",
+   "grade": "E",
+   "from": "1369-08-01",
+   "to": "1370-01-31",
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "A. H. Thompson, The Pestilences of the Fourteenth Century in the Diocese of York, Archaeological Journal 71 (1914), account of 1369 about pp. 118-119, lists pp. 143-145",
+     "link": "https://archaeologydataservice.ac.uk/archiveDS/archiveDownload?t=arch-1132-1/dissemination/pdf/071/071_097_154.pdf"
+    }
+   ],
+   "covers": [
+    "the parson of thorp basset is dead",
+    "the vicar of warter is dead",
+    "foston has lost its parson"
+   ],
+   "hold": "The registers name death and not the sickness. The dates are those of the new priest, some weeks after the death."
+  },
+  {
+   "id": "york-city-1369-light",
+   "topic": "sickness",
+   "text": "In the city of York only one parish priest is recorded as dead, at St Martin in Micklegate, replaced on 13 July 1369.",
+   "grade": "E",
+   "from": "1369-07-13",
+   "to": "1369-12-31",
+   "where": "York",
+   "sources": [
+    {
+     "name": "A. H. Thompson, The Pestilences of the Fourteenth Century in the Diocese of York, Archaeological Journal 71 (1914), account of 1369 about pp. 118-119, lists pp. 143-145",
+     "link": "https://archaeologydataservice.ac.uk/archiveDS/archiveDownload?t=arch-1132-1/dissemination/pdf/071/071_097_154.pdf"
+    }
+   ],
+   "covers": [
+    "saint martin has a new priest"
+   ],
+   "hold": "This counts priests with a parish only and not the people."
+  },
+  {
+   "id": "1369-lighter-than-1349",
+   "topic": "sickness",
+   "text": "The pestilence of 1369 is much lighter than the first, for 72 parishes lost their priest against 237 in 1349.",
+   "grade": "E",
+   "from": "1369-06-01",
+   "to": "1370-12-31",
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "A. H. Thompson, The Pestilences of the Fourteenth Century in the Diocese of York, Archaeological Journal 71 (1914), account of 1369 about pp. 118-119, lists pp. 143-145",
+     "link": "https://archaeologydataservice.ac.uk/archiveDS/archiveDownload?t=arch-1132-1/dissemination/pdf/071/071_097_154.pdf"
+    }
+   ],
+   "covers": [
+    "not like the first time",
+    "the first was worse",
+    "god spared us"
+   ]
+  },
+  {
+   "id": "beasts-die-too",
+   "topic": "sickness",
+   "text": "A chronicle tells that great beasts die as well as people.",
+   "grade": "E",
+   "from": "1369-06-01",
+   "to": "1370-12-31",
+   "where": "England",
+   "sources": [
+    {
+     "name": "The Brut or The Chronicles of England, ed. Brie, p. 321",
+     "link": "https://archive.org/stream/30081003315292/30081003315292_djvu.txt"
+    },
+    {
+     "name": "C. Creighton, A History of Epidemics in Britain I (1891), pp. 203 and 215-217",
+     "link": "https://gutenberg.org/cache/epub/42686/pg42686-images.html"
+    }
+   ],
+   "covers": [
+    "the beasts are dying too",
+    "men and beasts"
+   ],
+   "hold": "The Brut counts it under the 44th year of the king, which ran from January 1370. Its years are often one off."
+  },
+  {
+   "id": "no-black-death",
+   "topic": "sickness",
+   "text": "Nobody says Black Death, a name found in English only from 1755.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Wikipedia, Black Death, section on names",
+     "link": "https://en.wikipedia.org/wiki/Black_Death"
+    },
+    {
+     "name": "Halmota Prioratus Dunelmensis (Surtees Soc. 82), Durham village courts 1365-1375, pp. 39-131",
+     "link": "https://archive.org/stream/halmotaprioratus82surtuoft/halmotaprioratus82surtuoft_djvu.txt"
+    }
+   ],
+   "covers": [],
+   "too_young": [
+    "black death"
+   ],
+   "attested_from": {
+    "black death": 1755
+   }
+  },
+  {
+   "id": "cold-wet-1367",
+   "topic": "calendar",
+   "text": "The year 1367 was cold and very wet in England.",
+   "grade": "R",
+   "from": "1367-01-01",
+   "to": "1368-12-31",
+   "where": "England",
+   "sources": [
+    {
+     "name": "K. Pribyl, The Climate of Late Medieval England, lecture report of the Norfolk and Norwich Archaeological Society, 2013",
+     "link": "https://www.nnas.info/wp-content/uploads/2021/11/NNASLecture021113Pribyl.pdf"
+    }
+   ],
+   "covers": [
+    "a wet year",
+    "last year was wet",
+    "rain all summer"
+   ],
+   "hold": "From accounts of Norfolk. No Yorkshire weather was found."
+  },
+  {
+   "id": "wet-harvest-1369",
+   "topic": "calendar",
+   "text": "Great rains and floods spoil much corn at the time of the pestilence of 1369 and 1370.",
+   "grade": "R",
+   "from": "1369-08-01",
+   "to": "1370-10-31",
+   "where": "England",
+   "sources": [
+    {
+     "name": "The Brut or The Chronicles of England, ed. Brie, p. 321",
+     "link": "https://archive.org/stream/30081003315292/30081003315292_djvu.txt"
+    }
+   ],
+   "covers": [
+    "rain on the corn",
+    "the corn is spoiled",
+    "floods",
+    "a wet harvest",
+    "the sheaves are sprouting"
+   ],
+   "hold": "The Brut puts it in the 44th year of the king, 1370, together with the pestilence that belongs to 1369. No Yorkshire source for the weather was found."
+  },
+  {
+   "id": "dear-corn-1370",
+   "topic": "calendar",
+   "text": "In the year after the floods a bushel of wheat is sold for forty pence.",
+   "grade": "E",
+   "from": "1370-06-01",
+   "to": "1371-12-31",
+   "where": "England",
+   "sources": [
+    {
+     "name": "The Brut or The Chronicles of England, ed. Brie, p. 321",
+     "link": "https://archive.org/stream/30081003315292/30081003315292_djvu.txt"
+    },
+    {
+     "name": "C. Creighton, A History of Epidemics in Britain I (1891), pp. 203 and 215-217",
+     "link": "https://gutenberg.org/cache/epub/42686/pg42686-images.html"
+    }
+   ],
+   "covers": [
+    "corn is dear",
+    "dear bread",
+    "forty pence a bushel",
+    "wheat was never so dear"
+   ],
+   "hold": "A chronicler names the highest price that he heard. In Durham a quarter of eight bushels cost about 11 shillings in 1367, that is about 17 pence a bushel."
+  },
+  {
+   "id": "wheat-durham-1367",
+   "topic": "calendar",
+   "text": "At Durham wheat costs about nine shillings a quarter in 1366 and eleven in 1367, against six in 1365.",
+   "grade": "E",
+   "from": "1366-09-01",
+   "to": "1368-08-31",
+   "where": "England",
+   "sources": [
+    {
+     "name": "Gemmill, Dodds and Schofield, Durham grain prices 1278-1515, Archaeologia Aeliana 5th ser. 39 (2010), table 1",
+     "link": "https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-3433-1/dissemination/AAseries5/AA539typeset/archael539-000-000-PDFs/archael539-307-327-gemmill.pdf"
+    }
+   ],
+   "covers": [
+    "corn is dearer than two years ago",
+    "wheat has gone up"
+   ]
+  },
+  {
+   "id": "dry-april-1370",
+   "topic": "calendar",
+   "text": "April 1370 is dry in the south, and bread is short in London.",
+   "grade": "R",
+   "from": "1370-04-01",
+   "to": "1370-06-30",
+   "where": "England",
+   "sources": [
+    {
+     "name": "C. Creighton, A History of Epidemics in Britain I (1891), pp. 203 and 215-217",
+     "link": "https://gutenberg.org/cache/epub/42686/pg42686-images.html"
+    }
+   ],
+   "covers": [
+    "a dry april",
+    "no bread in london"
+   ],
+   "hold": "From lines of Langland that name the year."
+  },
+  {
+   "id": "lambing",
+   "topic": "work",
+   "text": "On the Wolds lambs come from the middle of February to the middle of March.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "Rural Economy in Yorkshire in 1641, farming book of Henry Best of Elmswell on the Wolds (Surtees Soc. 33)",
+     "link": "https://archive.org/stream/ruraleconomyinyo00bestrich/ruraleconomyinyo00bestrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "lambing",
+    "the ewes are lambing",
+    "the first lambs"
+   ],
+   "hold": "Farming book of 1641. Its calendar was ten days behind ours, that of 1368 eight, so add two days."
+  },
+  {
+   "id": "washing-shearing",
+   "topic": "work",
+   "text": "On the Wolds sheep are washed about 10 to 12 June and clipped a few days later.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "Rural Economy in Yorkshire in 1641, farming book of Henry Best of Elmswell on the Wolds (Surtees Soc. 33)",
+     "link": "https://archive.org/stream/ruraleconomyinyo00bestrich/ruraleconomyinyo00bestrich_djvu.txt"
+    },
+    {
+     "name": "Walter of Henley and the Seneschaucie, ed. Lamond (1890)",
+     "link": "https://archive.org/stream/walterofhenleysh00henluoft/walterofhenleysh00henluoft_djvu.txt"
+    }
+   ],
+   "covers": [
+    "sheep-washing",
+    "clipping",
+    "shearing",
+    "the clippers",
+    "wool"
+   ],
+   "hold": "1641."
+  },
+  {
+   "id": "hay",
+   "topic": "work",
+   "text": "On the Wolds the hay is mown in July, and mowers begin before five in the morning.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "Rural Economy in Yorkshire in 1641, farming book of Henry Best of Elmswell on the Wolds (Surtees Soc. 33)",
+     "link": "https://archive.org/stream/ruraleconomyinyo00bestrich/ruraleconomyinyo00bestrich_djvu.txt"
+    },
+    {
+     "name": "Statute of Labourers 1351",
+     "link": "https://sourcebooks.web.fordham.edu/seth/statute-labourers.asp"
+    }
+   ],
+   "covers": [
+    "hay",
+    "mowing",
+    "haymaking",
+    "make hay",
+    "the hay is in"
+   ],
+   "hold": "1641. The statute of 1351 has mowing before August as well."
+  },
+  {
+   "id": "corn-harvest-dates",
+   "topic": "work",
+   "text": "On the Wolds the reaping begins between 10 and 20 August with rye and wheat, oats follow at the end of August, barley and peas in September.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "Rural Economy in Yorkshire in 1641, farming book of Henry Best of Elmswell on the Wolds (Surtees Soc. 33)",
+     "link": "https://archive.org/stream/ruraleconomyinyo00bestrich/ruraleconomyinyo00bestrich_djvu.txt"
+    },
+    {
+     "name": "Statute of Labourers 1351",
+     "link": "https://sourcebooks.web.fordham.edu/seth/statute-labourers.asp"
+    }
+   ],
+   "covers": [
+    "reaping",
+    "harvest",
+    "the wheat is down",
+    "the barley is still out",
+    "binding",
+    "leading",
+    "the last cart"
+   ],
+   "hold": "1641. The law of 1351 counts harvest from the first week of August, after Lammas. In a cold year it all comes one or two weeks later."
+  },
+  {
+   "id": "harvest-hours",
+   "topic": "work",
+   "text": "Reapers on the Wolds begin about seven, when the dew has gone, and work until after sunset.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "Rural Economy in Yorkshire in 1641, farming book of Henry Best of Elmswell on the Wolds (Surtees Soc. 33)",
+     "link": "https://archive.org/stream/ruraleconomyinyo00bestrich/ruraleconomyinyo00bestrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "wait for the dew",
+    "the dew is still on",
+    "till after sunset"
+   ],
+   "hold": "1641."
+  },
+  {
+   "id": "winter-corn-sowing",
+   "topic": "work",
+   "text": "Fallow is ploughed in April and again after midsummer, and winter corn is sown early in autumn so that it roots before the frost.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Walter of Henley and the Seneschaucie, ed. Lamond (1890)",
+     "link": "https://archive.org/stream/walterofhenleysh00henluoft/walterofhenleysh00henluoft_djvu.txt"
+    }
+   ],
+   "covers": [
+    "ploughing",
+    "the fallow",
+    "sowing wheat",
+    "sowing rye",
+    "winter corn"
+   ],
+   "hold": "A book of about 1280, not from Yorkshire."
+  },
+  {
+   "id": "spring-sowing",
+   "topic": "work",
+   "text": "Oats, barley and peas are sown in spring.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Walter of Henley and the Seneschaucie, ed. Lamond (1890)",
+     "link": "https://archive.org/stream/walterofhenleysh00henluoft/walterofhenleysh00henluoft_djvu.txt"
+    },
+    {
+     "name": "Rural Economy in Yorkshire in 1641, farming book of Henry Best of Elmswell on the Wolds (Surtees Soc. 33)",
+     "link": "https://archive.org/stream/ruraleconomyinyo00bestrich/ruraleconomyinyo00bestrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "sowing oats",
+    "sowing barley",
+    "spring corn",
+    "harrowing"
+   ]
+  },
+  {
+   "id": "threshing-winter",
+   "topic": "work",
+   "text": "Corn is threshed from the end of harvest until spring, first the seed for the new sowing.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "Rural Economy in Yorkshire in 1641, farming book of Henry Best of Elmswell on the Wolds (Surtees Soc. 33)",
+     "link": "https://archive.org/stream/ruraleconomyinyo00bestrich/ruraleconomyinyo00bestrich_djvu.txt"
+    },
+    {
+     "name": "Statute of Labourers 1351",
+     "link": "https://sourcebooks.web.fordham.edu/seth/statute-labourers.asp"
+    }
+   ],
+   "covers": [
+    "threshing",
+    "the flail",
+    "the barn",
+    "on the barn floor"
+   ],
+   "hold": "1641 for the months. The law of 1351 gives the price for a quarter of threshed wheat, two and a half pence."
+  },
+  {
+   "id": "beasts-in-stall",
+   "topic": "work",
+   "text": "From the end of October until May the plough beasts stand in the stall and are fed.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Walter of Henley and the Seneschaucie, ed. Lamond (1890)",
+     "link": "https://archive.org/stream/walterofhenleysh00henluoft/walterofhenleysh00henluoft_djvu.txt"
+    }
+   ],
+   "covers": [
+    "in the byre",
+    "fodder",
+    "hay for the oxen",
+    "feed the beasts"
+   ]
+  },
+  {
+   "id": "sheep-in-dew",
+   "topic": "work",
+   "text": "Sheep stay in the fold until the dew has dried, for wet grass makes them sick.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Walter of Henley and the Seneschaucie, ed. Lamond (1890)",
+     "link": "https://archive.org/stream/walterofhenleysh00henluoft/walterofhenleysh00henluoft_djvu.txt"
+    }
+   ],
+   "covers": [
+    "the dew is bad for sheep",
+    "keep them in the fold",
+    "when the dew is off"
+   ]
+  },
+  {
+   "id": "carters-before-dawn",
+   "topic": "work",
+   "text": "Carts for a far market leave long before dawn, so that they arrive in the middle of the morning.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "Rural Economy in Yorkshire in 1641, farming book of Henry Best of Elmswell on the Wolds (Surtees Soc. 33)",
+     "link": "https://archive.org/stream/ruraleconomyinyo00bestrich/ruraleconomyinyo00bestrich_djvu.txt"
+    }
+   ],
+   "covers": [
+    "off to market before light",
+    "we left in the dark",
+    "up at cock-crow for market"
+   ],
+   "hold": "1641, for Beverley and Malton."
+  },
+  {
+   "id": "sunday-shops",
+   "topic": "law",
+   "text": "Glovers in York keep their shops shut on Sundays, except at the Whitsun fair and from Lammas to Michaelmas.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "York Memorandum Book I, ed. Sellers (Surtees Soc. 120, 1912), glovers, pp. 49-50",
+     "link": "https://archive.org/stream/yorkmemdmbk1/yorkmemdmbk1_djvu.txt"
+    }
+   ],
+   "covers": [
+    "shut on sunday",
+    "open on sundays till michaelmas"
+   ],
+   "hold": "Of the last quarter of the 14th century."
   }
  ]
 }

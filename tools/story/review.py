@@ -26,6 +26,7 @@ from pathlib import Path
 import book
 import check
 import database
+import lines
 import rhythm
 
 HEARD = "kind in ('said','chosen','read','told')"
@@ -60,10 +61,11 @@ def judged(row):
 
 def sounds(folder, tool, every=None):
     reasons = {row["talk"]: row["rhythm"] for row in DB.execute("select * from moments where rhythm is not null and read is not null")}
+    manner = {f"{kind} {who}": why for kind in ("street", "program") for who, why in lines.read(lines.STORY / "moments.json")["manner"].items()}
     out = []
     for name, line, wrong in rhythm.measure(folder / "rhythm", tool, every or rhythm.texts()):
         kind, _, rest = name.partition(" ")
-        why = reasons.get(rest.rsplit(" ", 1)[0]) if kind == "talk" else None
+        why = reasons.get(rest.rsplit(" ", 1)[0]) if kind == "talk" else manner.get(name)
         out.append((name, line, wrong, why))
     return out
 

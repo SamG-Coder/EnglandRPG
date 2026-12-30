@@ -8,25 +8,25 @@ To hear how it should sound. The speech is reconstructed and in modern English o
 
 *Thursday 29 July 1367, in the evening. A village outside Valladolid. It has not rained since they came. Under an awning a clerk is putting ten shillings into one hand after another. Adam and William Wedowson have two wooden blades.*
 
-ADAM. Feet first. You want to hit something before you know where you're standing.
+ADAM. Get your feet right first, Will. You always want to hit something before you know where you're standing.
 
 `>` *Cut at him.* He is not there any more.
 
 `>` *Wait for him.* He comes from the right, and William's blade is in the way.
 
-ADAM. There. Now do it when you're tired.
+ADAM. That was better. Now do it again, because on the day you'll have to do it when you can hardly stand up.
 
-STEPHEN. A penny on the tall one.
+STEPHEN. I'll put a penny on the tall one, if anybody wants to hold it against me.
 
-JOHN DUNE. I've had that penny off you twice.
+JOHN DUNE. You did that last night and the night before, and I've had it off you both times.
 
 *They go on until they cannot see the blades.*
 
 *Friday morning. The horn has gone once. Adam lies where he lay down. He has one shoe on and is feeling about for the other.*
 
-ADAM. Is that rain?
+ADAM. Is that rain I can hear?
 
-WILLIAM. It's the horses.
+WILLIAM. No, it's only the horses, they're bringing them up from the river.
 
 `>` *Look for the shoe.* It is not under the blanket and not in the straw.
 
@@ -36,19 +36,19 @@ WILLIAM. It's the horses.
 
 *The horn goes a second time. Stephen of Duggleby has ridden back along the line.*
 
-STEPHEN. Is there a cart, Will?
+STEPHEN. Have you found a cart for him, Will?
 
-WILLIAM. No.
+WILLIAM. I've been all the way down the line, and there isn't one.
 
-STEPHEN. No. I've asked as well. *He looks down at Adam and then along the road.* Somebody will have his money before noon. It had better be you.
+STEPHEN. So have I, and they've got men lying on top of each other as it is. *He looks down at Adam and then along the road.* Somebody's going to have his money before noon, and I'd sooner it was you than the next man who comes by.
 
 *The purse hangs on Adam's belt. The game waits until the player has put out his hand.*
 
 ADAM. Have they got a cart?
 
-`>` *Yes. It's coming.*
+`>` *Yes, they have, and it's on its way.*
 
-`>` *No.*
+`>` *No, Adam, they haven't got one.*
 
 `>` *Put the water bottle into his hand.*
 
@@ -84,7 +84,7 @@ MARGARET. Is Adam seeing to the horse?
 
 *She looks down the road for a while.*
 
-MARGARET. I saw two of you come over the hill. It must have been your shadow, with the sun so low. *She gives him the other pail.* Take this pail, then, and mind your feet. It leaks, and I've had nobody to mend it.
+MARGARET. I saw two of you come over the hill, but it must have been your shadow, with the sun so low. *She gives him the other pail.* Take this pail, then, and mind your feet. It leaks, and I've had nobody to mend it.
 
 MARGARET. You've got thin. Come in before the dew is on everything, and we'll talk when you've eaten something.
 
@@ -132,11 +132,11 @@ MARGARET. I know how many we are. I've done it every evening since you went. I'm
 
 *Saturday 16 September 1368. Pocklington market, between the sheep pens.*
 
-WILLIAM PALMER. That's her. That's my girl.
+WILLIAM PALMER. That's my girl over there, the one with the basket!
 
-AGNES. I'm his cousin. *She points at William.* From Settrington.
+AGNES. I've never seen this man before. I'm his cousin, and I'm from Settrington. *She points at William.*
 
-WILLIAM PALMER. She's from Fimber. She's mine till Martinmas. I've two acres of barley lying on the ground for want of her.
+WILLIAM PALMER. She's from Fimber, and she's hired to me until Martinmas. I've got two acres of barley lying on the ground because she ran off.
 
 `>` *That's right. She's my cousin.*
 
@@ -146,49 +146,49 @@ WILLIAM PALMER. She's from Fimber. She's mine till Martinmas. I've two acres of 
 
 *A little later. A hurdle is down. William Palmer holds a cloth to his mouth, and his brother-in-law is looking for a shoe. John Carter has a ewe under each arm. The constable of the market has brought a chain.*
 
-CONSTABLE. Who began?
+CONSTABLE. Which of you started this?
 
-JOHN CARTER. He fell over a sheep.
+JOHN CARTER. Nobody did, he fell over a sheep that was standing behind him.
 
-CONSTABLE. All of you, then. *He counts them.* And her.
+CONSTABLE. Then I'll have to take all of you, until somebody remembers a bit more. *He counts them.* And she'd better come along as well.
 
 *A man in a blue coat has been leaning on the next pen for a while, eating an apple.*
 
-STEPHEN. Those three are with me.
+STEPHEN. Those three are with me, constable.
 
-CONSTABLE. And who are you with?
+CONSTABLE. And who might you be with?
 
 *Stephen looks for somewhere to put the apple and gives it to Agnes. He takes a roll out of his coat and lets it drop open. A seal hangs from it, as big as a small loaf. The constable looks at the seal. Then he looks at Stephen's boots.*
 
-STEPHEN. You're welcome to read it.
+STEPHEN. You're very welcome to read it, if you've got the time.
 
-CONSTABLE. I can see what it is.
+CONSTABLE. I can see what it is from here, thank you.
 
-STEPHEN. I thought you could.
+STEPHEN. I thought that you would.
 
 *Later, on the road home. Agnes has eaten the apple.*
 
-JOHN CARTER. *To the horses.* Three of them up there now. The sheep paid better.
+JOHN CARTER. *To the horses.* So now you've got three of them to pull. The sheep were lighter, and they paid for it.
 
-STEPHEN. You've got thin, Will. How did your mother take it?
+STEPHEN. You've got thin, Will. How did your mother take it, when you came home without Adam?
 
-`>` *She asks every evening.*
+`>` *She asks about him every evening.*
 
-> STEPHEN. They do. Mine asked after the dog for a year, and I'd seen it drown.
+> STEPHEN. They all do that. My mother asked after the dog for a whole year, and I'd seen it drown.
 
-`>` *Keep your voice down.*
+`>` *Keep your voice down, will you?*
 
-> STEPHEN. *He glances at John Carter's back.* I didn't say anything. Did I say anything?
+> STEPHEN. *He glances at John Carter's back.* I only asked after your mother, and there's no harm in that.
 
-`>` *What does it say, that sheet?*
+`>` *What does it say, that sheet of yours?*
 
-> STEPHEN. That the king thinks well of me. *He rolls it up again.* It's a lot of words for it. The clerk wanted fourpence to read me the rest.
+> STEPHEN. It says that the king thinks well of me. *He rolls it up again.* It takes him a good many words to say so, and the writer at York wanted fourpence for the rest of them. So I've never heard how it ends.
 
 *The turning for Duggleby. Stephen jumps down before the cart has stopped.*
 
-STEPHEN. Does old Dobson ever hear from his boy?
+STEPHEN. Does old Dobson ever hear anything from his boy?
 
-WILLIAM. He's at Hull.
+WILLIAM. Not that I know of. He's at Hull, and that's a long way.
 
 *John Carter gets down on the other side and lifts a horse's foot. There is nothing in it.*
 
@@ -196,69 +196,65 @@ WILLIAM. He's at Hull.
 
 *Sunday 6 May 1369, in the evening. William has told Stephen to put his purse away. Stephen has been at the door to take leave of Adam's mother and has asked her to keep well. He has also said that William will want to tell her about the ten shillings. In Spain this player told Adam that a cart was coming.*
 
-MARGARET. What ten shillings?
+MARGARET. What did he mean when he talked about ten shillings?
 
-`>` *You know how he talks.*
+`>` *You know how he talks, Mother.*
 
-> MARGARET. I do. *She eats. When she has finished she washes two bowls and then the clean one.*
+> MARGARET. I do, yes. *She eats. When she has finished she washes two bowls and then the clean one.*
 
-`>` *Adam's.*
+`>` *They were Adam's.*
 
-> WILLIAM. They paid us ten shillings each, the night before. In the morning he couldn't get up.
+> WILLIAM. They paid us ten shillings each on the night before we marched, and in the morning he couldn't get up.
 >
-> MARGARET. Was it raining?
+> MARGARET. Was he lying out in the rain, then?
 >
-> WILLIAM. No. He thought it was.
+> WILLIAM. No. It never rained the whole time we were there, but he could hear the horses and thought that it did.
 >
-> MARGARET. What did you say to him?
+> MARGARET. And what did you say to him, when you went?
 >
-> WILLIAM. That there was a cart coming.
+> WILLIAM. I told him that there was a cart coming for him.
 >
-> MARGARET. Was there?
+> MARGARET. But there wasn't one, was there?
 >
 > WILLIAM. No.
 >
-> MARGARET. And the money?
+> MARGARET. Then how did you come by his money, if you were in such a hurry?
 >
-> WILLIAM. I took it.
->
-> MARGARET. Out of his hand?
->
-> WILLIAM. Off his belt.
+> WILLIAM. It was on his belt. I took it, because the next man who came by would have done it.
 
 *William counts ten shillings out on the table. It takes a while, because it is all in pennies. Margaret does not touch them. She gets up, sees to the fire and hangs the pot over it again. Then she fills the fourth bowl and pushes it across the table to William.*
 
-MARGARET. Eat that. It was for him.
+MARGARET. You eat that. I'm not going to wash it clean another night.
 
 ## The writing
 
 *Sunday 23 September 1369. Two carts stand before the tithe barn. Stephen has five men with him, and three of them carry billhooks on poles. Richard holds the first horse, because somebody has to.*
 
-STEPHEN. Is your priest still living?
+STEPHEN. Is that priest of yours still living, the one who's a bit deaf?
 
-WALTER. We buried him in July.
+WALTER. No, we buried him in July.
 
-STEPHEN. God rest him. He could have read you this. *He holds the sheet up.* Give me your thumb. That's the king. Now go down a bit. That's his horse.
+STEPHEN. God rest him. He could have read this out to you. *He holds the sheet up.* Give me your thumb a moment. That's the king there, and if you go down a bit, you can feel his horse.
 
-WALTER. It's heavy.
+WALTER. It's heavier than I thought.
 
-STEPHEN. So's he. It says I'm to fetch corn.
+STEPHEN. It's got to be, with him on it. He needs corn for his men at Calais, and it says in here that I'm to fetch it.
 
-`>` *You had that at Pocklington. It was for something else there.*
+`>` *You had that with you at Pocklington, and it was for something else there.*
 
-> STEPHEN. It's a good sheet, Will. It got you out of Pocklington, it got Tom Sledmere his horse back at Doncaster, and at York a canon's man once held the door for it.
+> STEPHEN. It's a good sheet, Will, and it's good for a lot of things. It got you out of Pocklington, didn't it? And Tom Sledmere got his horse back with it at Doncaster.
 
 `>` *Draw.* Nobody has read anything yet, and nobody knows what he is fighting for.
 
 *The sacks go up, eight to a cart. Henry Rogerson, the constable, has taken his hood off and is holding it.*
 
-HENRY. There ought to be four neighbours. When it's for the king. To say what it's worth.
+HENRY. There ought to be four neighbours here, when it's for the king, to say what it's worth.
 
-STEPHEN. Ought there?
+STEPHEN. Nobody's told me that there ought to be.
 
-HENRY. And money. I'm the one who has to answer for it, that's all.
+HENRY. And there ought to be money for it as well. I'm only saying so because I'm the one who's got to answer for it.
 
-`>` *Four neighbours, then. And we'll see the money first.* Two of the five look at each other. One of them leans his billhook on the wall.
+`>` *Then fetch four neighbours, and let us see the money first.* Two of the five look at each other. One of them leans his billhook on the wall.
 
 `>` *Say nothing.*
 
@@ -266,137 +262,137 @@ HENRY. And money. I'm the one who has to answer for it, that's all.
 
 `>` *Take the horse by the head.*
 
-WILLIAM. Hugh. Come and read it.
+WILLIAM. Hugh, come over here and read it to us.
 
-STEPHEN. Can he read, then?
+STEPHEN. Can he read, then, a lad of that size?
 
-HUGH. Slowly.
+HUGH. I can if I go slowly and nobody pushes me.
 
-STEPHEN. We've to be at Driffield by dark. *Then he laughs and holds the sheet down to him, by the top, as he does for everybody.* Go on. Find my name, lad. Third line. That's as far as I paid for.
+STEPHEN. We've got to be in Driffield before it's dark. *Then he laughs and holds the sheet down to him, by the top, as he does for everybody.* Go on, then, and find my name for me. It's in the third line, and that's as far as I paid for.
 
 *Hugh takes hold of the bottom. He puts his finger under the first line. It goes along, stops and goes back.*
 
-HUGH. That's Edward.
+HUGH. This is Edward, and that's the king.
 
-NICHOLAS. What does it say about corn?
+NICHOLAS. And what does it say about the corn?
 
-HUGH. Nothing yet. There'd be *blada*. I know *blada*, it's in the tithe roll. *The finger goes on.* Stephano. De Duggelby.
+HUGH. There's nothing about it yet. It would have to say *blada*, because that's what they put in the tithe roll. *The finger goes on.* Stephano de Duggelby.
 
-STEPHEN. What did I say?
+STEPHEN. There I am, just as I told you.
 
-HUGH. Then it's *morte*.
+HUGH. And after that it says *de morte*, for the death.
 
-WALTER. Is that the price?
+WALTER. Is that what he's paying for it?
 
-HUGH. It's what we sing at the grave. *De morte.* We've had it all summer.
+HUGH. No, it's what we sing at the grave. We've sung it nearly every day this summer.
 
 *One of the five has come round the cart to look over his shoulder.*
 
-HUGH. Roberti. Filii Ricardi.
+HUGH. Roberti filii Ricardi.
 
 *He stops.*
 
-NICHOLAS. Go on, Hugh.
+NICHOLAS. Why have you stopped, Hugh? Doesn't it say what he did?
 
-HUGH. It's ours.
+HUGH. Because it's somebody from here.
 
-NICHOLAS. What's ours?
+NICHOLAS. Who's from here, Hugh?
 
-HUGH. The name. Robert, Richard Dobson's son, of Wharram.
+HUGH. The dead man is. It says Robert, the son of Richard Dobson, of Wharram.
 
-THE MAN BY THE CART. That's no order. My brother has one. *Everybody turns to him.* His was for a tanner.
+THE MAN BY THE CART. That's no order for corn. My brother's got one of those, and he only got it because of a tanner. *Everybody turns to him.*
 
 *Hugh goes on, because he has been told to.*
 
-HUGH. Here it says, if he keeps the peace. And here, if anyone will speak against him.
+HUGH. It says here that he's forgiven if he keeps the peace. And here it says that he's got to answer for it if anybody speaks against him.
 
 *They have all turned to Richard. He is still holding the horse. He leads it three steps to the wall, puts the rope through the ring, ties it and tugs at the knot. Then he turns round.*
 
-HENRY. The king forgave him Robert as long as he kept the peace. Now he's stolen corn he can hang for both.
+HENRY. So the king let him off for Robert as long as he kept the peace. And now he's come here and stolen corn, so he can hang for the two of them.
 
 ## The last line
 
 *Monday 12 November 1369, in the evening. Margaret's house. The blue coat lies on the table with its lining open. Hugh holds the letter to the light. It is Latin, and it takes a while.*
 
-HUGH. To Margaret, widow. At Wharram on the Wolds. Her son Adam greets her.
+HUGH. It's to Margaret, the widow, at Wharram on the Wolds. Her son Adam greets her.
 
 *Cecily has been putting out the bowls. She stops with the third one in her hand.*
 
-HUGH. *Vivit.* He lives. *He looks up.* That's what it says. Lives.
+HUGH. *Vivit.* That means that he lives. *He looks up.* It really does say so, that he's alive.
 
-MARGARET. Go on.
+MARGARET. Read on, Hugh, and tell me what else there is.
 
-HUGH. A carter took him up. Two days after. Because the cart was going that way. *His finger goes along.* Then friars. Then Scots. He has cost forty shillings, and until they're served he may not leave. It's a castle. There's a long water.
+HUGH. A carter picked him up two days afterwards, because he was going that way with an empty cart. *His finger goes along.* Then the friars had him, and after them the Scots. He's cost them forty shillings, and he can't leave until he's worked it off. It's in a castle, and there's a long water beside it.
 
 MARGARET. When did he write that?
 
-HUGH. The Friday after Candlemas.
+HUGH. On the Friday after Candlemas, so it's nearly nine months ago.
 
 *She looks at the coat.*
 
-MARGARET. He paid for the ale in May. He had that on him, and he paid for the ale.
+MARGARET. That man stood in my door in May and told me to keep well, and he had this in his coat.
 
-HUGH. There's one more. It isn't Latin. *He spells it.* Tell Will.
+HUGH. There's one more line, but it isn't in Latin. *He spells it.* It says that somebody should tell Will.
 
 *In Spain this player said that a cart was coming.*
 
 HUGH. Tell Will the cart came.
 
-MARGARET. What cart?
+MARGARET. What cart does he mean?
 
-`>` *I told him there was one.*
+`>` *I told him that there was one coming.*
 
-> MARGARET. Was there?
+> MARGARET. And you knew very well that there wasn't.
 >
-> WILLIAM. No.
+> WILLIAM. Yes, I did.
 >
-> MARGARET. Well. Then there was after all.
+> MARGARET. Well, then it came all the same, and he wants you to know it.
 
-`>` *You know how he talks.*
+`>` *You know how he talks, Mother.*
 
 > *Margaret goes to the hearth, kneels down and lifts the stone beside it. She has never done that before anybody. She counts eight shillings into her apron.*
 >
-> MARGARET. Then you can go and ask him what he means.
+> MARGARET. Then you'd better go up there and ask him what he means by it.
 
 `>` *Say nothing.*
 
-> MARGARET. You've had a year to think of something, Will. You'll have a few weeks more on the road.
+> MARGARET. You've had a whole year to think of something to say, Will. You'll have a few weeks more for it on the road.
 
 ## Is there a cart?
 
 *The night of Epiphany, 6 January 1370. The water gate of Urquhart. The boats from the other side are gone. Duncan's men count each other with a torch. Adam lies at the foot of the stair. One of his legs points the wrong way.*
 
-MAURICE. I can bless it.
+MAURICE. I can bless that leg for him, but I can't set it, and he won't be able to stand on it.
 
-BETHOC. Bless the boat.
+BETHOC. Then bless the boat, Father, and let somebody else take his feet.
 
 *William kneels. Adam's face is very hot. He has one shoe on, and with his hand he is feeling about for the other.*
 
-ADAM. Is that rain?
+ADAM. Is that rain I can hear?
 
-WILLIAM. It's the water.
+WILLIAM. It's only the water, down at the gate where the boats were.
 
 ADAM. Have they got a cart?
 
 *The torch stands still. Muriel has the child on her arm and looks from one to the other. She knows this. She has heard it at night for two years.*
 
-`>` *There's a boat.*
+`>` *There's a boat for you.*
 
-> ADAM. A boat. *He thinks about it.* That's not what I asked.
+> ADAM. That's not what I asked you, Will. *He thinks about it.* A boat.
 >
-> WILLIAM. No. It's better. You can lie down in it.
+> WILLIAM. No, but it's better than a cart, because you can lie down in it the whole way.
 
-`>` *Yes.*
+`>` *Yes, they have.*
 
-> ADAM. You said that last time.
+> ADAM. You told me that the last time as well, and then you were gone.
 >
-> WILLIAM. It came last time.
+> WILLIAM. It did come, though. It only took two days longer than I'd said.
 
 *The player lifts him. He is as heavy as in Spain. It is forty steps down to the water. At the twentieth William's knees begin to give, and this time somebody takes the other side. It is Bethoc.*
 
-BETHOC. You've got backs. I've told you.
+BETHOC. You've both got good backs. I've been telling him that all the way up here, and he never believed me.
 
-ADAM. Will. The shoe.
+ADAM. Wait a moment, Will. I've only got the one shoe on.
 
 *Nobody has seen it. Muriel takes off her own and puts it on him. It does not fit.*
 
@@ -404,40 +400,40 @@ ADAM. Will. The shoe.
 
 *Easter Day, 14 April 1370, towards evening. West Row. Somebody comes up from the pond track. Two people at a gate look at him, and then they look at what comes behind him. Richard Dobson gets up from his wall.*
 
-RICHARD. You came by York.
+RICHARD. You'll have come by way of York, I suppose, with the roads as they are.
 
-WILLIAM. On Friday.
+WILLIAM. We were there on Friday, and it was full of people for the cross.
 
-RICHARD. It's a big place. *He looks past William, and then he takes his hood off.* Is that him?
+RICHARD. It's a big place, York. *He looks past William, and then he takes his hood off.* Is that him, coming up behind you with the stick?
 
 *Margaret is coming from the pond with two pails. She sees William. She puts one of them down.*
 
 MARGARET. Is Adam seeing to the horse?
 
-`>` *Yes.*
+`>` *Yes, he's just coming round the barn.*
 
 > *She stands there for a while with the other pail in her hand. Behind the corner of the barn a man swears at a pony in two languages, and a child laughs at him.*
 >
-> MARGARET. He never could do that quickly. *She gives William the pail.* Take that one, then. Mind, it leaks.
+> MARGARET. He never could do that quickly. *She gives William the pail.* Take this one, then, and mind your feet. It still leaks.
 
 *If Adam has stayed.*
 
-`>` *He's got one of his own.*
+`>` *He's got one of his own now.*
 
-> MARGARET. A horse?
+> MARGARET. What does he want with a horse of his own?
 >
-> WILLIAM. A house. And somebody who puts out too many bowls. *He gives her the cloth.* That's called Margaret.
+> WILLIAM. A house, Mother. And there's somebody in it who puts out too many bowls, the same as you. *He gives her the cloth.* That's from the little one. They've called her Margaret.
 >
 > *She opens it. It is hair, very light, and not much of it.*
 >
-> MARGARET. She'll want feeding.
+> MARGARET. There isn't very much of it yet, so I hope that they're feeding her properly.
 
 *If William serves for him, it is Adam who comes up the road. This is played as well. One walks with a stick.*
 
 MARGARET. Is Will seeing to the horse?
 
-`>` *He's seeing to my eight shillings.*
+`>` *No, he's stayed there, to see to my eight shillings.*
 
 > *She looks down the road for a while. Then she takes both pails up again, because Adam has a stick, and goes ahead of him.*
 >
-> MARGARET. Come in out of the dew. It's been washed every day.
+> MARGARET. Come in out of the dew, then. Your bowl's on the table, where it always is.

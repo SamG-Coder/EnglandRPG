@@ -14,14 +14,14 @@
   ],
   "road": [
    {"wait": 2.4, "who": "margaret", "shot": "close", "looks": "away"},
-   {"who": "margaret", "say": "I saw two of you come over the hill. It must have been your shadow, with the sun so low."},
+   {"who": "margaret", "say": "I saw two of you come over the hill, but it must have been your shadow, with the sun so low."},
    {"who": "margaret", "say": "Take this pail, then, and mind your feet. It leaks, and I've had nobody to mend it.", "hand": "open"},
    {"go": "in"}
   ],
   "pail": [
    {"who": "margaret", "say": "Mind your feet with that one. It leaks, and I've had nobody to mend it."},
    {"wait": 2.0, "who": "margaret", "shot": "close", "looks": "away"},
-   {"who": "margaret", "say": "I saw two of you come over the hill. It must have been your shadow, with the sun so low."},
+   {"who": "margaret", "say": "I saw two of you come over the hill, but it must have been your shadow, with the sun so low."},
    {"go": "in"}
   ],
   "in": [

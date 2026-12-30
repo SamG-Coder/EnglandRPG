@@ -53,36 +53,36 @@ fn whose(deed: &Deed, speaker: &str) -> String {
 /// Somebody has seen him take what is not his.
 pub(super) fn not_yours(deed: &Deed, kinds: &Kinds) -> String {
     let (owner, thing) = (owner(deed), thing(deed, kinds));
-    format!("That is {owner}'s {thing}, {}. Put it back.", will())
+    format!("That's {owner}'s {thing} you've got there, {}. Put it back.", will())
 }
 
 /// Whoever looks after it finds that it is gone.
 pub(super) fn gone(deed: &Deed, who: &str, kinds: &Kinds) -> String {
     let (whose, thing) = (whose(deed, who), thing(deed, kinds));
-    begins(&format!("{whose} {thing} is gone. Who has taken it?"))
+    begins(&format!("{whose} {thing} is gone! Who's taken it?"))
 }
 
 /// Somebody tells him.
 pub(super) fn tells(deed: &Deed, to: &str, kinds: &Kinds) -> String {
     let own = deed.to.as_deref() == Some(to);
     let whose = if own { "your".into() } else { whose(deed, to) };
-    format!("{} has taken {whose} {}.", will(), thing(deed, kinds))
+    format!("{} has taken {whose} {}!", will(), thing(deed, kinds))
 }
 
 /// He goes to the constable with it.
 pub(super) fn complains(deed: &Deed, who: &str, kinds: &Kinds) -> String {
     let (whose, thing) = (whose(deed, who), thing(deed, kinds));
-    format!("{} has {whose} {thing} and does not give it back.", will())
+    format!("{} has got {whose} {thing}, and he won't give it back.", will())
 }
 
 /// Whoever sees a blade cries out, and those who hear it have to come.
 pub(super) fn cries(deed: &Deed, who: &str) -> String {
     let own = deed.to.as_deref() == Some(who);
     match deed.what {
-        What::Struck | What::Wounded if own => "Out, out. Help me.".into(),
-        What::Struck => format!("Out, out. He has struck {}.", owner(deed)),
-        What::Wounded => format!("Out, out. {} is bleeding.", name_of(deed)),
-        _ => format!("Out, out. {} has drawn his sword.", will()),
+        What::Struck | What::Wounded if own => "Out, out! Help me!".into(),
+        What::Struck => format!("Out, out! He's hit {}!", owner(deed)),
+        What::Wounded => format!("Out, out! {} is bleeding!", name_of(deed)),
+        _ => format!("Out, out! {} has drawn his sword!", will()),
     }
 }
 
@@ -99,9 +99,9 @@ fn name_of(deed: &Deed) -> String {
 /// Somebody comes running to a cry, and it is over.
 pub(super) fn over(deed: &Deed) -> String {
     match deed.what {
-        What::Killed | What::Wounded => "It is over. The constable knows of it.",
-        What::Struck if deed.with.is_none() => "It is over. They have let go of each other.",
-        _ => "It is over. He has put it away.",
+        What::Killed | What::Wounded => "It's over, and the constable's been told.",
+        What::Struck if deed.with.is_none() => "It's over. They've let go of each other.",
+        _ => "It's over. He's put it away.",
     }
     .into()
 }
@@ -110,16 +110,16 @@ pub(super) fn over(deed: &Deed) -> String {
 /// words.
 pub(super) fn warns(n: usize) -> String {
     match n % 3 {
-        0 => format!("Put it away, {}. Nobody here wants to fight you.", will()),
-        1 => "There are children in this lane. Put the sword away.".into(),
-        _ => "Put it away, or the constable takes it from you.".into(),
+        0 => format!("Put it away, {}. There's nobody here who wants to fight you.", will()),
+        1 => "There are children in this lane! Put that sword away.".into(),
+        _ => "Put it away now, or the constable's going to take it off you.".into(),
     }
 }
 
-pub(super) const AWAY: &str = "That is better. Leave it at your side in the village.";
+pub(super) const AWAY: &str = "That's better. Leave it at your side while you're in the village.";
 
 /// To somebody who does not answer and does not go away.
-pub(super) const ALONG: &str = "Then come along.";
+pub(super) const ALONG: &str = "Then you'd better come along.";
 
 /// What somebody wants who stands before him. `costs` is what they do to him
 /// otherwise, or now, and for what.
@@ -129,8 +129,8 @@ pub(super) fn asks(asked: &Asked, deed: &Deed, costs: (Sentence, What), kinds: &
     let or = match costs.0 {
         Sentence::Kept => None,
         _ if own => None,
-        Sentence::Whipped => Some("you are whipped this time"),
-        Sentence::Beheaded => Some("this time it costs you your head"),
+        Sentence::Whipped => Some("you'll be whipped this time"),
+        Sentence::Beheaded => Some("it'll cost you your head this time"),
     };
     let told = match deed.knows(&asked.who).map(|it| &it.how) {
         Some(How::Told(by)) => Some(name(by)),
@@ -139,8 +139,8 @@ pub(super) fn asks(asked: &Asked, deed: &Deed, costs: (Sentence, What), kinds: &
     match asked.wants {
         Wants::Word => "Who goes there?".into(),
         Wants::Back if own => match told {
-            Some(by) => format!("{by} says that you have my {thing}. Give it back."),
-            None => format!("That is my {thing}, {}. Give it back.", will()),
+            Some(by) => format!("{by} says that you've got my {thing}. I want it back."),
+            None => format!("That's my {thing}, {}. Give it back.", will()),
         },
         Wants::Back | Wants::Pay(_) if or.is_some() => {
             let gives = match asked.wants {
@@ -150,39 +150,39 @@ pub(super) fn asks(asked: &Asked, deed: &Deed, costs: (Sentence, What), kinds: &
             let whose = whose(deed, &asked.who);
             format!("{gives} {whose} {thing}, or {}.", or.unwrap_or_default())
         }
-        Wants::Back => format!("{} wants the {thing} back. Give it to me.", name_of(deed)),
+        Wants::Back => format!("{} wants the {thing} back, so you'd better give it to me.", name_of(deed)),
         Wants::Pay(_) => {
             let whose = whose(deed, &asked.who);
-            format!("You no longer have {whose} {thing}. Then pay for it.")
+            format!("If you haven't got {whose} {thing} any more, you'll have to pay for it.")
         }
         Wants::Fine(sum) => {
             let why = match deed.what {
-                _ if deed.fled => "I know you. There is a price on your head.",
-                What::Drew => "Nobody draws a sword in these streets.",
-                What::Struck => "You have broken the king's peace.",
-                _ => "You have shed blood in this city.",
+                _ if deed.fled => "I know you. There's a price on your head.",
+                What::Drew => "You can't draw a sword in these streets.",
+                What::Struck => "You've broken the king's peace.",
+                _ => "You've shed blood in this city.",
             };
             let sum = written(sum);
-            format!("{why} You pay {sum} for it, or you sit in the kidcote.")
+            format!("{why} You'll pay {sum} for it, or you'll sit in the kidcote.")
         }
         Wants::Come if asked.who.starts_with("york-") => locks(costs, deed).into(),
         Wants::Sword if deed.what >= What::Wounded => {
-            "Give me the sword. There is blood on it.".into()
+            "Give me that sword. There's blood on it.".into()
         }
-        Wants::Sword => "Give me the sword. I keep it until somebody answers for you.".into(),
+        Wants::Sword => "Give me the sword. I'll keep it until somebody answers for you.".into(),
         Wants::Come | Wants::Account if deed.what == What::Killed && told_of(deed, asked) => {
             let why = deed.known.get(&asked.who).and_then(|it| it.why.first());
             let why = why.map_or(String::new(), |why| format!(" {}", because(deed, *why)));
             let end = match asked.wants {
-                Wants::Account => "What do you know of it?",
+                Wants::Account => "What do you know about it?",
                 _ => "Give me your sword and come with us.",
             };
             format!("{} is dead.{why} {end}", name_of(deed))
         }
         Wants::Come => comes(deed, costs),
-        Wants::Account => "What do you know of it?".into(),
+        Wants::Account => "What do you know about it?".into(),
         // Those who are after him have their own lines for it.
-        Wants::Yield => "Give yourself up.".into(),
+        Wants::Yield => "Give yourself up!".into(),
     }
 }
 
@@ -196,14 +196,14 @@ fn because(deed: &Deed, why: Reason) -> String {
     let to = deed.to.as_deref().unwrap_or_default();
     let him = him(to);
     match why {
-        Reason::Wounded => format!("You cut {him} shortly before."),
-        Reason::Blood => "There is blood on you.".into(),
-        Reason::Things => format!("You have what was {}.", hers(to)),
-        Reason::With => format!("You were with {him} before."),
-        Reason::Near => "You were seen near there.".into(),
+        Reason::Wounded => format!("You cut {him} only a short while before."),
+        Reason::Blood => "There's blood on you.".into(),
+        Reason::Things => format!("You've got what was {}.", hers(to)),
+        Reason::With => format!("You were with {him} before it happened."),
+        Reason::Near => "Somebody saw you near there.".into(),
         Reason::Drew => "You had your sword out that day.".into(),
-        Reason::Quarrel => format!("You had wronged {him} before."),
-        Reason::Silent => "You do not say what you know.".into(),
+        Reason::Quarrel => format!("You'd done {him} wrong before."),
+        Reason::Silent => "You're not telling me what you know.".into(),
     }
 }
 
@@ -211,36 +211,36 @@ fn because(deed: &Deed, why: Reason) -> String {
 pub(super) fn against(deed: &Deed, why: Reason) -> String {
     let (will, dead) = (will(), owner(deed));
     match why {
-        Reason::Wounded => format!("{will} cut {dead} shortly before."),
+        Reason::Wounded => format!("{will} cut {dead} only a short while before."),
         Reason::Blood => format!("{will} has blood on him."),
-        Reason::Things => format!("{will} has what belonged to {dead}."),
-        Reason::With => format!("{will} was with {dead} before."),
+        Reason::Things => format!("{will} has got what belonged to {dead}."),
+        Reason::With => format!("{will} was with {dead} before it happened."),
         Reason::Near => format!("I saw {will} near there."),
         Reason::Drew => format!("{will} had his sword out that day."),
-        Reason::Quarrel => format!("{will} had wronged {dead} before."),
-        Reason::Silent => format!("{will} does not say what he knows."),
+        Reason::Quarrel => format!("{will} had done {dead} wrong before."),
+        Reason::Silent => format!("{will} won't say what he knows."),
     }
 }
 
 /// Somebody tells him why he wants nothing to do with him.
 pub(super) fn shuns(deed: &Deed, why: Reason) -> String {
     let (dead, why) = (name_of(deed), because(deed, why));
-    format!("{dead} is dead. {why} Keep away from me.")
+    format!("{dead} is dead. {why} You keep away from me.")
 }
 
 /// He has to come along, and hears what they do to him.
 fn comes(deed: &Deed, costs: (Sentence, What)) -> String {
     match costs {
-        (Sentence::Kept, What::Took) => "Then you come with me.",
-        (Sentence::Kept, _) => "Come with me now. You stay until somebody answers for you.",
+        (Sentence::Kept, What::Took) => "Then you'll have to come with me.",
+        (Sentence::Kept, _) => "You're coming with me now, and you'll stay until somebody answers for you.",
         (Sentence::Whipped, What::Wounded) => {
-            "You have shed blood. For that you are whipped at the pillory."
+            "You've shed blood, and you'll be whipped for it at the pillory."
         }
-        (Sentence::Whipped, _) => "You were let off once. Now you are whipped at the pillory.",
+        (Sentence::Whipped, _) => "You were let off once. This time you'll be whipped at the pillory.",
         (Sentence::Beheaded, What::Killed) => {
-            return format!("You have killed {}. It costs you your head.", owner(deed));
+            return format!("You've killed {}, and it's going to cost you your head.", owner(deed));
         }
-        (Sentence::Beheaded, _) => "The whip has taught you nothing. Now it costs you your head.",
+        (Sentence::Beheaded, _) => "You've been whipped, and you've learned nothing. Now it'll cost you your head.",
     }
     .into()
 }
@@ -248,10 +248,10 @@ fn comes(deed: &Deed, costs: (Sentence, What)) -> String {
 /// He has to come along in York.
 fn locks(costs: (Sentence, What), deed: &Deed) -> &'static str {
     match costs.0 {
-        Sentence::Kept if deed.fled => "There is a price on your head. You come to the kidcote.",
-        Sentence::Kept => "Then you come with me to the kidcote.",
-        Sentence::Whipped => "The kidcote has not taught you anything. You are whipped for it.",
-        Sentence::Beheaded => "The whip has taught you nothing. Now it costs you your head.",
+        Sentence::Kept if deed.fled => "There's a price on your head, so you're coming to the kidcote.",
+        Sentence::Kept => "Then you'll have to come with me to the kidcote.",
+        Sentence::Whipped => "You've sat in the kidcote before, and it hasn't helped. This time you'll be whipped.",
+        Sentence::Beheaded => "You've been whipped, and you've learned nothing. Now it'll cost you your head.",
     }
 }
 
@@ -272,11 +272,11 @@ fn on(day: String) -> String {
 /// He is outside again.
 pub(super) fn let_out(armed: bool) -> String {
     let sword = if armed {
-        " They have given you your sword back."
+        " Here's your sword."
     } else {
         ""
     };
-    format!("You can go.{sword} Next time it is longer.")
+    format!("You can go.{sword} Next time you'll be in here for longer.")
 }
 
 /// The same line from somebody in York, who has never heard his name, has no
@@ -289,7 +289,7 @@ pub(in crate::viewer::living) fn in_york(line: &str) -> String {
         ("Will has", "That man has"),
         ("Will was", "That man was"),
         ("Will had", "That man had"),
-        ("Will does", "That man does"),
+        ("Will won't", "That man won't"),
         ("Will cut", "That man cut"),
         ("the constable", "the serjeant"),
         ("The constable", "The serjeant"),
@@ -331,22 +331,22 @@ pub(super) fn replies(asked: &Asked, deed: &Deed, yes: bool) -> Option<String> {
     let own = deed.to.as_deref() == Some(asked.who.as_str());
     let to = deed.to.as_deref().map_or("him", him);
     let line = match (asked.wants, yes) {
-        (Wants::Back, true) if own => "Good. Then we say no more about it.".into(),
-        (Wants::Pay(_), true) if own => "Then it is paid. Do not do it again.".into(),
+        (Wants::Back, true) if own => "Good. Then we won't say any more about it.".into(),
+        (Wants::Pay(_), true) if own => "Then it's paid. But don't do it again.".into(),
         (Wants::Back | Wants::Pay(_), true) => {
-            format!("Good. I will take it to {to}. That is the end of it.")
+            format!("Good. I'll take it to {to}, and that's the end of it.")
         }
-        (Wants::Back | Wants::Pay(_), false) if own => "Then the constable will ask you.".into(),
+        (Wants::Back | Wants::Pay(_), false) if own => "Then the constable's going to ask you about it.".into(),
         // He is not done with him.
         (Wants::Sword, true) if deed.what >= What::Wounded => return None,
         (Wants::Sword, true) => {
-            "Good. Come for it when somebody answers for you. Go home now.".into()
+            "Good. You can come for it when somebody answers for you. Go home now.".into()
         }
-        (Wants::Account, true) => "Then I ask the others. Stay in the village.".into(),
-        (Wants::Account, false) => "Then I know what to think of it.".into(),
-        (Wants::Fine(_), true) => "Good. That is the end of it. Keep the peace here.".into(),
+        (Wants::Account, true) => "Then I'll have to ask the others. Stay in the village until I've done that.".into(),
+        (Wants::Account, false) => "Then I know what to think of that.".into(),
+        (Wants::Fine(_), true) => "Good, that's the end of it. Keep the peace while you're here.".into(),
         (Wants::Come, true) => "This way.".into(),
-        (Wants::Come, false) => "Hold him.".into(),
+        (Wants::Come, false) => "Hold him!".into(),
         (Wants::Word | Wants::Yield, _) | (_, false) => return None,
     };
     Some(line)
@@ -357,10 +357,10 @@ pub(super) fn replies(asked: &Asked, deed: &Deed, yes: bool) -> Option<String> {
 pub(super) fn keeps(by: Option<&str>) -> String {
     match by {
         Some(by) => format!(
-            "{} answers for you. Take it, and leave it at your side.",
+            "{} is answering for you. Take it, and leave it at your side.",
             name(by),
         ),
-        None => "Somebody you have worked for has to answer for you first.".into(),
+        None => "Somebody you've worked for has got to answer for you first.".into(),
     }
 }
 
@@ -368,13 +368,13 @@ pub(super) fn keeps(by: Option<&str>) -> String {
 pub(super) fn free(vouched: Option<&str>) -> String {
     let word = match vouched {
         Some(who) => format!(
-            "{} has given {} word for you. You can go.",
+            "{} has given {} word for you, so you can go.",
             name(who),
             his(who)
         ),
-        None => "Nobody has given his word for you. In the morning they let you go.".into(),
+        None => "Nobody's given his word for you, so you're staying. They'll let you go in the morning.".into(),
     };
-    format!("{word} Next time it is the whip.")
+    format!("{word} Next time it's the whip.")
 }
 
 fn his(id: &str) -> &'static str {

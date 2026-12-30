@@ -154,12 +154,22 @@ def group(line):
     return "street the village"
 
 
+def brief():
+    """The cases of the street whose lines are short on purpose, each with the reason:
+    a cry, a whisper, a call into the dark."""
+    street = lines.read(lines.STORY / "moments.json")["street"]
+    return {case: it["rhythm"] for case, it in street.items() if "rhythm" in it}
+
+
 def passers():
     """What somebody says whom he only meets, or for whom he works, and what the
-    program lets people say. No line of these follows another."""
-    all_of = {}
+program lets people say. No line of these follows another. What moments.json calls
+    short on purpose, with a reason, is left out."""
+    all_of, left = {}, brief()
     for line in lines.everything():
         if line.kind == "said" and line.part in ("street", "work", "program") and line.speaker != "william":
+            if line.part == "street" and line.talk in left:
+                continue
             text = re.sub(r"\{\w*\}", "somebody", line.text)
             all_of.setdefault(group(line), []).append(text)
     for name, texts in sorted(all_of.items()):

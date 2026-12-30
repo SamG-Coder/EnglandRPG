@@ -303,19 +303,19 @@ fn why(now: &Now) -> String {
             let killed = deeds.find(|it| it.what == What::Killed);
             let who = killed.and_then(|it| it.to.as_deref());
             let who = who.map_or("a man of this village", law::words::name);
-            format!("He has killed {who}. It costs him his head.")
+            format!("This man has killed {who}, and he is to lose his head for it.")
         }
         (Sentence::Beheaded, _) => {
-            "He was whipped, and he has not changed. It costs him his head.".into()
+            "He was whipped once, and he has not changed, so he is to lose his head.".into()
         }
         (_, What::Wounded) => match now.parish.place {
-            Place::York => "He has shed blood in this city. Eight strokes.".into(),
-            _ => "He has shed a neighbour's blood. Eight strokes.".into(),
+            Place::York => "He has shed blood in this city, and he is to have eight strokes for it.".into(),
+            _ => "He has shed a neighbour's blood, and he is to have eight strokes for it.".into(),
         },
         (_, What::Took) => {
-            "He took what was not his, and he was let off once. Eight strokes.".into()
+            "He took what was not his, and he had been let off once before. He is to have eight strokes.".into()
         }
-        _ => "He has broken the peace again. Eight strokes.".into(),
+        _ => "He has broken the king's peace again, and he is to have eight strokes for it.".into(),
     }
 }
 
@@ -395,11 +395,11 @@ impl Scene {
                 }
             }
             Part::Left if self.is(QUIET) => {
-                return Some(self.says("He stands here until noon."));
+                return Some(self.says("He is to stand here until noon."));
             }
             Part::Left if self.speaks > 0. && self.is(after(self)) => return Some(Turn::Leaves),
             Part::Freed if self.is(UNLOCKS[0]) => {
-                return Some(self.says("Go home. Next time it costs you your head."));
+                return Some(self.says("Go home. Next time it'll cost you your head."));
             }
             Part::Freed if self.is(RISES[1] + 0.1) => return Some(Turn::Frees),
             Part::Kneels if self.is(PATIENCE) => self.goes_to(Part::Lies),

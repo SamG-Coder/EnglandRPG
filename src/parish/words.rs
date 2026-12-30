@@ -233,10 +233,10 @@ mod tests {
                 assert!(!lines.is_empty(), "{who} says nothing: {case}");
                 for line in lines {
                     let plain = line.is_ascii()
-                        && !line.contains(['!', ';'])
+                        && !line.contains(';')
                         && !line.contains("  ")
                         && !line.contains(" - ")
-                        && line.ends_with(['.', '?']);
+                        && line.ends_with(['.', '?', '!']);
                     assert!(plain && line.len() < 100, "{line}");
                     for hole in line.split('{').skip(1) {
                         let name = hole.split('}').next().unwrap().to_lowercase();
