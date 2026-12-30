@@ -94,3 +94,18 @@ def strips(east, north):
     f = country.furlongs(np.ravel(east), np.ravel(north))
     kind, _, own = country.lies(f)
     return {k: np.reshape(v, np.shape(east)) for k, v in dict(name=f['name'], strip=f['strip'], kind=kind, own=own, edge=f['edge']).items()}
+
+
+def castle():
+    """The plan of Castle Urquhart, the land round it as the game has it, and who and
+    what has a place there. Metres from the middle of the gate passage."""
+    sys.path.append(str(ROOT/'tools'/'highlands'))
+    import glen
+    import steading
+    import strone
+    import wildwood
+    d = read('highlands-places.json')
+    it = glen.Glen()
+    kinds, x, y, *_ = wildwood.trees(it)
+    return dict(plan=strone, land=it, spots={p['id']: np.array(p['at'], float) for p in d['places']}, trees=(kinds, np.stack([x, y], 1)),
+                boats=[(np.array(q[0], float), q[4]) for q in steading.BOATS])

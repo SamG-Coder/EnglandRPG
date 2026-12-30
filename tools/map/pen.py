@@ -135,7 +135,3 @@ class Sheet:
 def box_of(points, grow=0.):
     p = np.asarray(points, float).reshape(-1, 2)
     return [*(p.min(0)-grow), *(p.max(0)+grow)]
-
-
-def meets(a, b, gap=0.):
-    return a[0] < b[2]+gap and b[0] < a[2]+gap and a[1] < b[3]+gap and b[1] < a[3]+gap

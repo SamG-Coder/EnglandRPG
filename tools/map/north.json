@@ -15,7 +15,7 @@
     {"id": "blair", "name": "Blare in Athels", "km": 467, "days": 2, "draw": "blair", "basis": "E the earldom of Atholl on the Gough Map"},
     {"id": "drumochter", "name": "The Mounth", "km": 508, "days": 2, "draw": "mounth", "said": "Here is a|passage", "place": "drumochter", "basis": "E the words are those of the Gough Map, put into English"},
     {"id": "ruthven", "name": "Ruthven in Badenagh", "km": 531, "days": 1, "draw": "ruthven", "said": "Here ben|many wolves", "basis": "E Badenoch and the wolves on the Gough Map"},
-    {"id": "inverness", "name": "Invernesse", "km": 604, "days": 3, "draw": "inverness", "basis": "E"},
-    {"id": "urquhart", "name": "The Castel of Urchard", "km": 629, "days": 1, "draw": "lochness", "water": "Logh Nes", "place": "urquhart", "basis": "E the castle, C its look"}
+    {"id": "inverness", "name": "Invernys", "km": 604, "days": 3, "draw": "inverness", "basis": "E"},
+    {"id": "urquhart", "name": "The Castel of Urchard", "km": 629, "days": 1, "draw": "lochness", "water": "Logh Nys", "place": "urquhart", "basis": "E the castle, C its look"}
   ]
 }

@@ -1,6 +1,6 @@
 """Draws the maps of the game anew from its own numbers.
 
-    python tools/map/draw.py OUT_FOLDER [country] [north]
+    python tools/map/draw.py OUT_FOLDER [country] [north] [glen]
 
 For each sheet it writes a picture of the skin, clear where the skin ends, and a
 JSON with its size, a grid for each place that leads from metres to pixels, and the
@@ -25,6 +25,12 @@ def north():
     return c.draw(), c.grids(skin.PAD[:2]), dict(seed=77, folds=(('y', 930), ('x', 1490)))
 
 
+def glen():
+    from sheet_glen import Glen
+    c = Glen()
+    return c.draw(), c.grids(skin.PAD[:2]), dict(seed=211, folds=(('y', 640), ('y', 1270), ('x', 760), ('x', 1510), ('x', 2260)))
+
+
 def table(sheet, grids, pad=skin.PAD):
     """What the game reads."""
     move = (*pad[:2], *pad[:2])
@@ -35,7 +41,7 @@ def table(sheet, grids, pad=skin.PAD):
 def main(folder, *which):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    for name in which or ('country', 'north'):
+    for name in which or ('country', 'north', 'glen'):
         begun = time.time()
         sheet, grids, how = globals()[name]()
         skin.save(skin.finish(sheet, **how), folder/f'{name}.png')

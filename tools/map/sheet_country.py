@@ -9,7 +9,7 @@ import hand
 import known
 import things as T
 from bend import Bend, shaken, slopes
-from pen import Sheet, box_of, even, meets, smooth
+from pen import Sheet, box_of, even, smooth
 
 SIZE = 3000, 1900
 SEED = 1368
@@ -116,7 +116,8 @@ class Country:
         tall = high*(1.75+lines*1.55*(len(rows_)-1))
         c, s_ = np.cos(np.radians(turn)), np.sin(np.radians(turn))
         o = np.array([-long/2 if centre else 0., 0.])
-        ring = [(x+(o[0]+a)*c-b*s_, y-(o[0]+a)*s_-b*c) for a, b in ((-4, -high*.55-(len(rows_)-1)*lines*1.55*high), (long+4, -high*.55-(len(rows_)-1)*lines*1.55*high), (long+4, high*1.75), (-4, high*1.75))]
+        low, top = -high*.55-(len(rows_)-1)*lines*1.55*high, high*1.75
+        ring = [(x+(o[0]+a)*c-b*s_, y-(o[0]+a)*s_-b*c) for a, b in ((-4, low), (long+4, low), (long+4, top), (-4, top))]
         pad = 12 if scroll else 2
         b = box_of(ring, pad)
         if over:
@@ -192,7 +193,6 @@ class Country:
         derwent = np.array(river[:9]+[(-318., 14.), (-318., -50.), (-280., -140.), (-196., -262.), (-116., -400.), (-86., -560.), (-20., -720.), (20., -880.),
                                       (-10., -1060.), (30., -1240.), (70., -1500.)])
         stream = np.array([(-34., -138.)]+known.way.STREAM)
-        from scipy.interpolate import interp1d
         for line, h, waves in ((stream, 3.2, False), (derwent, 15., True), (foss, fhalf, True), (ouse, half, True)):
             h = np.broadcast_to(h, len(line)).astype(float)
             p = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(line, axis=0).T))])
@@ -446,7 +446,8 @@ class Country:
             q = self.at(q0)+{'St Maurice': (46, 4), 'St Michael le Belfrey': (-14, 14)}.get(name, (0, 12))
             b = [q[0]-23, q[1]-(32 if high else 42), q[0]+23, q[1]+2]
             self.taken.box(b)
-            self.put(q[1], lambda q=q, high=high, name=name: T.church(s, q[0], q[1], 34., 'tower' if high else 'spire', 'red' if len(name) % 3 else 'lead', len(name) % 2 == 0, high < 1. or len(name) % 2),
+            how = 'tower' if high else 'spire', 'red' if len(name) % 3 else 'lead', len(name) % 2 == 0, high < 1. or len(name) % 2
+            self.put(q[1], lambda q=q, how=how: T.church(s, q[0], q[1], 34., *how),
                      name.lower().replace(' ', '-'), q0-back, 'york')
         # the market with its cross
         m = self.at(y['market'])
@@ -728,7 +729,6 @@ class Country:
                 if self.taken.free(b, .03, .45) and FRAME+8 < b[0] and b[2] < SIZE[0]-FRAME-8 and b[3] < SIZE[1]-FRAME-8:
                     self.taken.box(b, -k*.08, True)
                     self.put(y, lambda x=x, y=y, k=k: T.hill(s, x, y, k*(1.02+.12*rng.normal()), k*(.74+.10*rng.normal()), 'lime' if rng.random() < .7 else 'green', .50))
-        self.mounds = True
 
     def forest(self):
         """The king's forest of Galtres above the city."""

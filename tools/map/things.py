@@ -68,6 +68,8 @@ def house(sheet, x, y, size=24., roof='red', flip=None, long=1.35, storeys=1, sm
         spot.wash('ochre', f(g, e), f(w, e), f(w-g*.30, h), f(g*.5, h), much=.95, off=1.1)
     elif roof == 'lead':
         spot.wash('grey', f(g, e), f(w, e), f(w-g*.30, h), f(g*.5, h), much=.8, off=.9)
+    elif roof == 'turf':
+        spot.wash('umber', f(g, e), f(w, e), f(w-g*.30, h), f(g*.5, h), much=.62, off=1.1)
     if rng.random() < .55:
         spot.wash('ochre' if rng.random() < .5 else 'umber', f(0, 0), f(0, e), f(g*.5, h*.95), f(g, e), f(g, 0), much=.28, off=1.)
     how = dict(wide=1.35, dark=dark)
@@ -78,7 +80,7 @@ def house(sheet, x, y, size=24., roof='red', flip=None, long=1.35, storeys=1, sm
     for a in (0, g, w):
         spot.line(f(a, e), f(a, 0), **how)
     spot.line(f(-.03, 0), f(w+.04, 0.), **how)
-    if roof == 'thatch':
+    if roof in ('thatch', 'turf'):
         for a in np.linspace(g+.10, w-.14, int(3+4*(w-g))):
             t = .25+.5*rng.random()
             spot.line(f(a, e+.05), f(a-.10*t, e+(h-e)*t), wide=.9, dark=.55)
@@ -792,3 +794,96 @@ def fish(sheet, x, y, size=26., flip=False):
     for a in (-.2, -.06, .08):
         sheet.stroke(f((a, .08), (a-.05, 0), (a, -.07)), wide=.9, dark=.7)
     return box_of(body, 3.)
+
+
+def cow(sheet, x, y, size=30., flip=False, paint='umber'):
+    """A small black or brown cow with long horns, grazing."""
+    m = -1. if flip else 1.
+    spot = Spot(sheet, x, y, size, .008)
+    f = lambda *p: [(m*a, b) for a, b in p]
+    for leg in (-.40, -.28, .20, .32):
+        spot.line(*f((leg, .30), (leg+.01, 0)), wide=1.7)
+    body = f((-.52, .62), (-.30, .70), (.10, .66), (.34, .70), (.48, .56), (.58, .36), (.70, .16), (.78, .06), (.68, .03), (.56, .14), (.42, .28), (.10, .26), (-.30, .26), (-.50, .36))
+    spot.clear(*body)
+    spot.wash(paint, *body, much=.85)
+    spot.line(*body, body[0], round_=True, wide=1.4)
+    spot.line(*f((.58, .36), (.62, .50), (.74, .54)), round_=True, wide=1.4)
+    spot.line(*f((.54, .40), (.50, .56), (.58, .66)), round_=True, wide=1.4)
+    spot.line(*f((-.52, .62), (-.60, .44), (-.58, .18), (-.62, .12)), round_=True, wide=1.3)
+    return spot.box()
+
+
+def pony(sheet, x, y, size=32., flip=False):
+    """A garron, short and sturdy, with a thick mane."""
+    m = -1. if flip else 1.
+    spot = Spot(sheet, x, y, size, .008)
+    f = lambda *p: [(m*a, b) for a, b in p]
+    for leg in ((-.36, .32, -.40), (-.24, .32, -.22), (.18, .32, .16), (.28, .32, .32)):
+        spot.line(*f((leg[0], leg[1]), (leg[2], .16), (leg[2]+.01, 0)), wide=1.7)
+    body = f((-.46, .58), (-.26, .68), (.02, .60), (.20, .68), (.36, .90), (.46, .96), (.56, .90), (.70, .70), (.66, .62), (.54, .68), (.44, .66), (.38, .46), (.24, .30),
+             (-.06, .32), (-.34, .30), (-.46, .42))
+    spot.clear(*body)
+    spot.wash('ochre', *body, much=.95)
+    spot.line(*body, body[0], round_=True, wide=1.4)
+    for k in range(5):
+        a = .20+.05*k
+        spot.line(*f((a, .68+.05*k), (a-.07, .56+.05*k)), wide=1.2)
+    spot.line(*f((-.46, .56), (-.58, .44), (-.56, .16)), round_=True, wide=2.2)
+    spot.line(*f((.44, .96), (.46, 1.04)), wide=1.3)
+    return spot.box()
+
+
+def dyke(sheet, line, wide=8.):
+    """A bank of turf and stones."""
+    rng = sheet.rng
+    p = smooth(line, 1.)
+    d = np.gradient(p, axis=0)
+    d /= np.maximum(np.hypot(*d.T), 1e-6)[:, None]
+    n = np.stack([d[:, 1], -d[:, 0]], 1)*wide/2
+    ring = np.concatenate([p+n, (p-n)[::-1]])
+    sheet.clear(ring)
+    sheet.wash(ring, 'umber', .30, .8)
+    for q in (p+n, p-n):
+        for k in range(0, len(q)-3, 70):
+            sheet.stroke(q[k:k+72:4], wide=1.35, wobble=.9, press=(1.05, .9))
+    for i in np.arange(4., len(p)-4., 6.5):
+        i = int(i+2.*rng.normal())
+        if 0 < i < len(p) and rng.random() < .75:
+            a, b = (.9, -.1) if rng.random() < .5 else (.1, -.9)
+            sheet.stroke([p[i]+n[i]*a, p[i]+n[i]*b+d[i]*2.*rng.normal()], round_=False, wide=1., dark=.7, wobble=0.)
+    return box_of(ring)
+
+
+def peats(sheet, x, y, size=26.):
+    """A stack of cut peat and the black bank that it came from."""
+    spot = Spot(sheet, x, y, size, .02)
+    spot.clear((-.55, 0), (-.42, .52), (.42, .52), (.55, 0))
+    spot.wash('umber', (-.55, 0), (-.42, .52), (.42, .52), (.55, 0), much=1.)
+    spot.line((-.57, 0), (-.42, .53), (.42, .53), (.57, 0), (-.57, 0), wide=1.4)
+    for k, b in enumerate((.13, .26, .39)):
+        w = .54-.10*k
+        spot.line((-w, b), (w, b), wide=1.1)
+        for a in np.arange(-w+.10*(k % 2), w, .20):
+            spot.line((a, b), (a, b-.12), wide=1.)
+    return spot.box()
+
+
+def lumps(sheet, line, size=20., paint='umber', much=.5, inner=None):
+    """Broken rock along a shore: small upright lumps one beside the other."""
+    rng = sheet.rng
+    p = even(line, 1.)
+    at, out = 0., []
+    while at < len(p)-2:
+        k = size*(.65+.75*rng.random())
+        out.append((p[int(at)]+(1.5*rng.normal(), 2.5*rng.normal()), k))
+        at += k*(.55+.25*rng.random())
+    for (x, y), k in sorted(out, key=lambda q: q[0][1]):
+        h = k*(.7+.5*rng.random())
+        q = [(x-k*.5, y+k*.18), (x-k*.44, y-h*.45), (x-k*.12, y-h), (x+k*.26, y-h*.86), (x+k*.50, y-h*.30), (x+k*.52, y+k*.18)]
+        ring = smooth(q, 2.)
+        sheet.clear(ring)
+        sheet.wash(ring, paint, much*(.8+.5*rng.random()), .9)
+        sheet.stroke(q, wide=1.45)
+        for f in (.58, .74):
+            a = ring[int(f*(len(ring)-1))]
+            sheet.stroke([a+(-1, 2), a+(-k*.12, h*.42)], wide=1., dark=.7, press=(1., .5))

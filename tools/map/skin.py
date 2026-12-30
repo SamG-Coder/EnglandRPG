@@ -244,7 +244,20 @@ def save(picture, path, colours=200):
     import struct
     import zlib
     a = (picture*255+.5).astype('u1')
-    few = Image.fromarray(a[..., :3]).quantize(colours, method=Image.Quantize.MEDIANCUT, kmeans=1, dither=Image.Dither.NONE).convert('RGB')
+    # a few letters in blue would lose their colour among so much skin, so what is
+    # not brown has some places of its own
+    rgb = a[..., :3].astype(int)
+    odd = a[..., :3][(rgb.max(2)-rgb.min(2) > 50) & (rgb[..., 1] < rgb[..., [0, 2]].max(2)-6) & ((rgb[..., 2] > rgb[..., 0]) | (rgb[..., 0] > 1.7*rgb[..., 1]))]
+    own = 36 if len(odd) > 400 else 0
+    main = Image.fromarray(a[..., :3]).quantize(colours-own, method=Image.Quantize.MEDIANCUT, kmeans=1)
+    table = main.getpalette()[:3*(colours-own)]
+    if own:
+        blue = odd[odd[:, 2] > odd[:, 0]]
+        for part, n in ((blue, 14), (odd, 22)) if len(blue) else ((odd, 36), ):
+            table += Image.fromarray(part[None]).quantize(n, method=Image.Quantize.MEDIANCUT, kmeans=1).getpalette()[:3*n]
+    guide = Image.new('P', (1, 1))
+    guide.putpalette(table+table[-3:]*(256-len(table)//3))
+    few = Image.fromarray(a[..., :3]).quantize(palette=guide, dither=Image.Dither.NONE).convert('RGB')
     a = np.concatenate([np.asarray(few), a[..., 3:]], 2)
     high, wide = a.shape[:2]
     rows = np.concatenate([np.zeros((high, 1), 'u1'), a.reshape(high, -1)], 1).tobytes()

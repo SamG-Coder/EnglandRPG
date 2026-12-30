@@ -520,7 +520,8 @@ class North:
                 way = None
             great = q['draw'] in ('york', 'lochness')
             y = q['name_y']
-            self.write(q['id'], q['name'], x if q['draw'] != 'york' else x-20, y, 36. if q['draw'] == 'york' else 27. if great else 23., 'red' if great or i % 2 else 'brown', first='blue', place=q.get('place'))
+            high = 36. if q['draw'] == 'york' else 27. if great else 23.
+            self.write(q['id'], q['name'], x if q['draw'] != 'york' else x-20, y, high, 'red' if great or i % 2 else 'brown', first='blue', place=q.get('place'))
             mid = .5*(q['head']+q['foot'])
             if way:
                 self.ways[q['id']] = way
@@ -533,6 +534,6 @@ class North:
             self.at[q['id']] = part[-1]
         self.road.append(part)
         self.bars()
-        words = 'This is the weye fro York into Scotlond, over the Mounth unto Logh Nes.   Rede it upward fro the lifte hond.'
+        words = 'This is the weye fro York into Scotlond, over the Mounth unto Logh Nys.   Rede it upward fro the lifte hond.'
         self.write('words', words, SIZE[0]/2, HEAD-36, 24., 'red', first='blue')
         return s

@@ -14,6 +14,7 @@ import skin
 from bend import place
 from pen import Sheet
 from sheet_country import Country
+from sheet_glen import Glen
 from sheet_north import North
 
 MAPS = known.ROOT/'assets'/'map'
@@ -87,6 +88,35 @@ class North_(unittest.TestCase):
         # he comes to the ferry over the Tweed from below
         p, q = (place(self.grids['border'], (0., n))[0] for n in (-70., 70.))
         self.assertGreater(p[1], q[1])
+
+
+class Glen_(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.map = Glen()
+        cls.sheet = cls.map.draw()
+        cls.grid = cls.map.grids(skin.PAD[:2])['urquhart']
+
+    def test_the_net_never_folds_and_is_the_grid(self):
+        self.assertEqual(self.map.net.folds(), 0)
+        p = np.random.default_rng(4).uniform((-480., -230.), (96., 510.), (300, 2))
+        self.assertLess(abs(place(self.grid, p)-self.map.at(p)-skin.PAD[:2]).max(), .02)
+
+    def test_the_places_lie_on_their_drawings(self):
+        seen = {q['id']: q for q in self.sheet.drawings}
+        self.assertLessEqual({'gate', 'drawbridge', 'great-tower', 'hall', 'chapel', 'kitchen', 'mound', 'water-gate', 'landing', 'bay', 'march-gate', 'shieling', 'peats', 'kale', 'well',
+                              'house-boatman', 'house-smith', 'cattle-low', 'cattle-high', 'ponies-by-road'}, set(seen))
+        for q in seen.values():
+            # beasts, boats and the garden stand beside the point where people do
+            room = 110. if q['id'] in ('landing', 'cattle-high', 'cattle-low', 'ponies-by-road') else 26.
+            self.assertLess(beside(place(self.grid, q['at'])[0]-skin.PAD[:2], q['box'], room), 0., q['id'])
+
+    def test_no_way_goes_through_the_loch(self):
+        wet, step = self.map.wet
+        for points, *_ in self.map.known['plan'].WAYS[:2]:
+            # the second one ends in the water, where the boats go in
+            for x, y in self.map.even(points)[:-1]:
+                self.assertLess(wet[int((y+40.)/step), int((x+40.)/step)], .9)
 
 
 class Files(unittest.TestCase):
