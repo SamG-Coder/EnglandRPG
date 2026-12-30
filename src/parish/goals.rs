@@ -100,6 +100,13 @@ impl Parish {
         all.extend(self.law_waits());
         all.extend(self.bed_waits());
         all.sort_by_key(|it| it.kind);
+        // Somebody may have two things to say. One sign is enough for him.
+        let mut seen = vec![];
+        all.retain(|it| {
+            let new = !seen.contains(&(it.kind, it.aim.clone()));
+            seen.push((it.kind, it.aim.clone()));
+            new
+        });
         all
     }
 
@@ -252,7 +259,8 @@ mod tests {
                 .map(|goal| goal.name))
             .collect()
         };
-        assert_eq!(waits(&it), ["Richard"]);
+        // There is more than one Richard in the village.
+        assert_eq!(waits(&it), ["Richard Dobson"]);
         it.has_had("home-richard");
         assert_eq!(waits(&it), ["Margaret"]);
         it.buried.insert("margaret".into());
