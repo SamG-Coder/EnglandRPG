@@ -36,7 +36,7 @@ const _: () = assert!(TRIANGLE_BUDGET * 3 * size_of::<u32>() <= i32::MAX as usiz
 const PLANT_LIMIT: usize = 131_072;
 // The top level structure numbers its instances with 24 bits and the film tag
 // holds 28, so this is a bound on work and memory rather than on numbers.
-const INSTANCE_LIMIT: usize = 1_310_720;
+const INSTANCE_LIMIT: usize = 1_572_864;
 /// Points of the height field along one side, and solid boxes. A whole city
 /// with a point every quarter of a metre has room in them, and what stands in
 /// its houses.

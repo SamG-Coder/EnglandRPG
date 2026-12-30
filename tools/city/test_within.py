@@ -85,6 +85,28 @@ class Within(unittest.TestCase):
                     self.assertTrue(a >= h.plan.x0-.05 and c <= h.plan.x1+.05 and d <= h.plan.y1+.05)
         self.assertGreater(len(kinds), 4)
 
+    def test_a_neighbour_in_the_hearth_costs_the_fire_and_not_the_house(self):
+        whole = 0
+        for n, h in enumerate(self.houses):
+            p = h.plan
+            if not p.fire:
+                continue
+            with self.subTest(house=n):
+                a, b, c, e = p.fire
+                a, c = (.5*(a+c), h.wide+.3) if p.fire_end > 0 else (-.3, .5*(a+c))
+                city = City()
+                home = household.Home(city, h, (0., 50.*n, 0.), (1., 0.), 1., [[(a, b-.1), (c, b-.1), (c, e+.1), (a, e+.1)]])
+                self.assertFalse(home.whole())
+                self.assertEqual(home.why, 'hearth')
+                home.cold()
+                self.assertIsNotNone(h.plan.fire, 'the other copies of the front keep theirs')
+                if home.whole():
+                    whole += 1
+                    home.furnish(None, False)
+                    self.assertTrue(reached(home))
+                    self.assertFalse(any(k.startswith('Hearth of') for k in city.patches))
+        self.assertGreater(whole, 25)
+
     def test_one_comes_off_the_stairs_and_to_every_window_above(self):
         rooms = 0
         for n, h in enumerate(self.houses):

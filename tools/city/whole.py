@@ -86,10 +86,6 @@ class York(build.City):
 
     # houses
 
-    def opens(self, row, at):
-        """The doors of the first quarter. All others are barred so far."""
-        return not hasattr(self, 'first')
-
     def kind(self, wide, storeys, trade, ends, k):
         """One house of the stock."""
         key = wide, storeys, trade, k

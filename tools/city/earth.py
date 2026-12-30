@@ -584,7 +584,7 @@ class Earth(land.Ground):
             out[i[0]:i[1], j[0]:j[1]] = True
         return out
 
-    def barriers(self, taken, rooms=(), limit=65536, less=None):
+    def barriers(self, taken, rooms=(), limit=131072, less=None):
         g = self.wide
         x, y = (lo+(np.arange(n)+.5)*g.step for lo, n in zip(g.lower, g.open.shape))
         inner = self.within(x[:, None], y[None], 0.)

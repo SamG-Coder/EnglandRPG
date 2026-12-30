@@ -10,6 +10,8 @@ is, a brewster under her bush, people with money, poor ones, or somebody who onl
 stores his goods there. Whatever would leave less than WAY between the street, the
 hearth, the stairs, the shop and the yard is left out. docs/history/rooms.md has
 the inventories behind it."""
+from copy import copy
+
 import numpy as np
 from scipy import ndimage
 
@@ -493,6 +495,7 @@ class Home:
     base = FLOOR                 # what it stands on
     south = 0.                   # where its map of the floor begins
     boxed = False                # whether its stairs are boarded in
+    nook = None                  # the corners of a hearth that a wall hides
 
     def __init__(self, city, h, origin, along, size=1., lost=()):
         self.city, self.h, self.plan, self.size = city, h, h.plan, size
@@ -544,8 +547,19 @@ class Home:
         """Nothing stands where a neighbour's house begins, and nobody walks there."""
         i, j = np.meshgrid(*(np.arange(n) for n in self.shape), indexing='ij')
         at = np.stack([(i+.5)*CELL, (j+.5)*CELL+self.south], -1)
-        for q in self.lost:
+        for q in [*self.lost, *([] if self.nook is None else [self.nook])]:
             self.free &= ~holds(q, at, more)
+
+    def cold(self):
+        """Do without the hearth, for a neighbour's house reaches into it. A wall
+        hides what is left of it."""
+        a, b, c, e = self.plan.fire
+        self.plan = copy(self.plan)
+        self.plan.fire = None
+        box = (a-.08, b-.08, c+.08, min(e+.08, self.plan.deep))
+        self.nook = np.array([(box[0], box[1]), (box[2], box[1]), (box[2], box[3]), (box[0], box[3])])
+        self.map()
+        self.shut.append(box)
 
     def box(self):
         """Board the stairs in, for a neighbour's house reaches into them."""
@@ -570,9 +584,9 @@ class Home:
         self.why = next((k for k, v in parts.items() if any(holds(q, np.array(v), .06).any() for q in self.lost)), None)
         if self.why is None:
             # The door to the yard is barred, so it does not matter if that one is lost.
-            yard = self.must[1]
+            yard = .5*(p.yard['a']+p.yard['b']), p.y1-.35
             if any(holds(q, np.array([yard]), .30).any() for q in self.lost):
-                self.must.pop(1)
+                self.must = [q for q in self.must if q != yard]
             if not self.joined(self.free):
                 self.why = 'narrow'
         return self.why is None
@@ -916,7 +930,7 @@ class Home:
         rows = self.city.patches[title]
         rows[:] = [r for r in rows if r is not row]
         shape = self.shapes([box])[0]
-        self.city.taken[:] = [q for q in self.city.taken if not (len(q) == 4 and np.allclose(q, shape, atol=1e-6))]
+        self.city.taken[:] = [q for q in self.city.taken if not (isinstance(q, list) and q == shape)]
         self.shut = [q for q in self.shut if tuple(q) != tuple(box)]
         return True
 

@@ -400,14 +400,15 @@ def shaft(h, plan):
         sheet(h.mesh, np.array([p(*u, low), p(*v, low), p(*v, high), p(*u, high)]), tone*h.rng.uniform(.95, 1.04), h, 6)
 
 
-def party(mesh, h, plan, corners, rng, there):
+def party(mesh, h, plan, corners, rng, there, above=True):
     """Walls inside a house along the ground that belongs to a neighbour, whose own
-    walls stand behind them. there gives a point of the house in the city."""
+    walls stand behind them. there gives a point of the house in the city, above says
+    whether they go on through the chamber."""
     import house
     x0, x1, y1 = .13, h.wide-.13, h.deep-.13
     top = SILL+h.high[0]-.02
     floors = [(.13, FLOOR-.03, lambda y: 0*y+top)]
-    if plan.stairs:
+    if plan.stairs and above:
         t = np.tan(house.PITCH)
         roof = lambda y: h.low+np.minimum(y+h.out+house.EAVE, h.deep+house.EAVE-y)*t-.20
         over = SILL+h.high[0]+h.high[1]-.02

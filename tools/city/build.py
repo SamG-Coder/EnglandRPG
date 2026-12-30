@@ -259,7 +259,12 @@ class City:
                     if np.ptp(q, 0).min() > .16:
                         lost.append(q)
                 it = household.Home(self, h, o, d, size, lost)
-                if not it.whole() and it.why == 'stairs':
+                if not it.whole() and it.why != 'stairs' and it.plan.fire:
+                    it.cold()
+                if not it.whole() and it.plan.stairs:
+                    it.box()
+                if not it.whole() and it.plan.fire:
+                    it.cold()
                     it.box()
                 if not it.whole():
                     why[it.why] = why.get(it.why, 0)+1
@@ -272,6 +277,8 @@ class City:
                 continue
             for q in it.lost:
                 within.party(walls, h, h.plan, q, it.rng, it.there)
+            if it.nook is not None:
+                within.party(walls, h, h.plan, it.nook, it.rng, it.there, above=False)
             if it.boxed:
                 within.boarded(walls, h, h.plan, it.rng, it.there)
             self.furnish(it, trade, ale)
@@ -1302,6 +1309,10 @@ class City:
             print('houses that one can enter', len(self.homes), 'with something out of reach', bad)
             if not any([self.homes[n].clears(miss[0]) for n, miss in bad]):
                 break
+        # Where something stands before the street door itself nobody goes in.
+        blocked = {n+1 for n, miss in bad if 0 in miss}
+        for q in self.hung:
+            q['barred'] |= q['house'] in blocked
         return it
 
     def stamp(self, high, xs, ys):
