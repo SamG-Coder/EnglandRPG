@@ -247,7 +247,7 @@ def stack(rng):
              np.concatenate([np.stack([w, w+m, w+m+1], 1), np.stack([w, w+m+1, w+1], 1)]), .95)
     kit.rods(mesh, [[0., 0., 2.3]], [[.03, .02, 3.0]], .035, [.2, .16, .12], 'bark', 9, rng=rng)
     # Its skin is made of stalks: most hang down along it, some stick out.
-    k = 7800
+    k = 5200
     u, v = rng.uniform(0., 6.28, k), rng.uniform(0., 1., k)**.85*.97
     root, out, bump = side(u, v)
     down = side(u, np.maximum(v-.035, 0.))[0]-side(u, np.minimum(v+.035, 1.))[0]

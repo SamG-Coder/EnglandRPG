@@ -16,35 +16,78 @@ def cloud(rng, low, high, lean=(1., 1.), side=SIDE):
     return field/field.std()
 
 
+def struck(rng, high, lie, worn, count):
+    """The marks of the mason's axe: short grooves side by side, which turn from one patch
+    to the next as he moved, and are gone where the weather has been at the stone. In
+    millimetres, as is everything here that says how high the surface is."""
+    step = 1000.*METRES/SIDE
+    at = rng.uniform(0., SIDE, (count, 2))
+    i, j = at.astype(int).T
+    turn = lie[i, j]+rng.normal(0., .20, count)
+    long, wide = rng.uniform(9., 30., count)/step, rng.uniform(1.5, 3.3, count)/step
+    deep = rng.uniform(.10, .42, count)*worn[i, j]
+    for (y, x), t, l, w, d in zip(at, turn, long, wide, deep):
+        if d < .03:
+            continue
+        r = int(np.ceil(.5*l+w))+1
+        u, v = np.meshgrid(np.arange(-r, r+1), np.arange(-r, r+1), indexing='ij')
+        u, v = u+int(y)-y, v+int(x)-x
+        along, across = u*np.sin(t)+v*np.cos(t), u*np.cos(t)-v*np.sin(t)
+        cut = d*np.clip(1.-(across/w)**2, 0., 1.)*np.clip(1.-(2.*along/l)**4, 0., 1.)
+        rows, cols = np.ix_((np.arange(-r, r+1)+int(y)) % SIDE, (np.arange(-r, r+1)+int(x)) % SIDE)
+        high[rows, cols] = np.minimum(high[rows, cols], -cut)
+    return high
+
+
+def spots(rng, count, small, large):
+    """Round patches with ragged rims, from none to one, and which of them it is."""
+    step = 1000.*METRES/SIDE
+    cover, which = np.zeros((SIDE, SIDE)), np.zeros((SIDE, SIDE), int)
+    ragged = cloud(rng, 12, 90)
+    for n in range(count):
+        y, x = rng.uniform(0., SIDE, 2)
+        r = small*(large/small)**(rng.random()**1.7)/step
+        k = int(np.ceil(1.5*r))+1
+        rows, cols = np.ix_((np.arange(-k, k+1)+int(y)) % SIDE, (np.arange(-k, k+1)+int(x)) % SIDE)
+        far = np.hypot(np.arange(-k, k+1)[:, None], np.arange(-k, k+1)[None]*rng.uniform(.75, 1.3))/r+.16*ragged[rows, cols]
+        own = np.clip((1.-far)/.22, 0., 1.)
+        more = own > cover[rows, cols]
+        which[rows, cols] = np.where(more, n, which[rows, cols])
+        cover[rows, cols] = np.maximum(cover[rows, cols], own)
+    return cover, which
+
+
 def limestone():
-    """Sawn and tooled magnesian limestone, one row of furrows beside the
-    other, slantwise as the mason sits. Rows are y, columns are x."""
+    """Magnesian limestone, dressed with an axe and then a hundred years in the weather:
+    cream and honey going grey, pitted, flaked here and there, with pale and yellow
+    lichen on it and soot in its hollows. Rows are y, columns are x."""
     rng = np.random.default_rng(1368)
-    y, x = np.meshgrid(np.arange(SIDE)/SIDE, np.arange(SIDE)/SIDE, indexing='ij')
-    warp, slow = cloud(rng, 2, 14), cloud(rng, 1, 5)
-    row = 22*(y-x)+.07*warp
-    number = np.floor(row).astype(int) % 22
-    start, press = rng.uniform(0., 1., 22)[number], rng.uniform(.6, 1.2, 22)[number]
-    furrow = 104*(x+y)+start+.10*cloud(rng, 3, 24)
-    tooth = abs((furrow % 1.)-.5)*2.
-    edge = np.minimum(row % 1., 1.-row % 1.)
-    clear = np.clip(.45+.55*cloud(rng, 3, 12), 0., 1.)*press*np.clip(edge*9., .1, 1.)
-    bed = cloud(rng, 5, 90, (.2, 1.))
-    fine, grit = cloud(rng, 30, 200), cloud(rng, 150, 480)
-    holes = np.clip(cloud(rng, 40, 120)-2.05, 0., 1.)*np.clip(.7+slow, 0., 1.)
-    high = .55*tooth*clear+.09*fine+.045*grit+.11*bed-1.8*holes+.35*warp     # millimetres
+    slow, mid = cloud(rng, 1, 4), cloud(rng, 4, 18)
+    fine, grit = cloud(rng, 26, 170), cloud(rng, 160, 490)
+    worn = np.clip(.42+.62*cloud(rng, 2, 9), 0., 1.)
+    high = struck(rng, np.zeros((SIDE, SIDE)), .8+1.1*cloud(rng, 1, 5), worn, 7000)
+    # Flakes have come off with a sharp edge. Below them the stone is rough.
+    flaked = np.clip((cloud(rng, 2, 16)+.25*cloud(rng, 20, 90)-1.15)/.16, 0., 1.)
+    high = high*(1.-flaked)-flaked*(.9+.30*mid+.24*fine)
+    pitted = np.clip(.35+.55*cloud(rng, 1, 6), 0., 1.)
+    pits = np.clip((cloud(rng, 34, 130)-1.75)/.5, 0., 1.)*pitted
+    hollows = np.clip((cloud(rng, 12, 44)-2.0)/.6, 0., 1.)*pitted
+    high = high+.30*mid*.5+.10*fine+.06*grit-1.5*pits-2.6*hollows
+    lichen, which = spots(rng, 210, 2.5, 26.)
+    kinds = rng.choice(3, 210, p=[.62, .22, .16])[which]
+    high += .16*lichen
     step = 1000.*METRES/SIDE
     dx = (np.roll(high, -1, 1)-np.roll(high, 1, 1))/(2.*step)
     dy = (np.roll(high, -1, 0)-np.roll(high, 1, 0))/(2.*step)
-    n = np.stack([-1.25*dx, -1.25*dy, np.ones_like(dx)], -1)
+    n = np.stack([-1.1*dx, -1.1*dy, np.ones_like(dx)], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
-    tone = np.exp(.065*bed+.045*fine+.04*grit+.05*slow-.13*(1.-tooth)*clear-1.2*holes)*.62
-    warm = .025*cloud(rng, 2, 12)+.018*bed
-    fleck = np.clip(cloud(rng, 60, 200)-2.7, 0., 1.)[..., None]
-    colour = tone[..., None]*(1.+warm[..., None]*np.array([1., .15, -1.3]))
-    colour = colour*(1.-fleck*np.array([.25, .5, .75]))
-    rough = np.clip(.90-.05*fine*.5+.05*holes, .7, 1.)
-
+    low = np.clip(-(high-.30*mid*.5)/1.4, 0., 1.)
+    tone = .58*np.exp(.13*slow+.085*mid+.050*fine+.045*grit-.62*low+.10*flaked)
+    honey = np.clip(.5+.42*cloud(rng, 1, 9), 0., 1.)[..., None]
+    colour = tone[..., None]*(np.array([.985, .985, .945])*(1.-honey)+np.array([1.075, 1.0, .835])*honey)
+    crust = np.array([[.80, .795, .73], [.72, .575, .275], [.235, .23, .205]])[kinds]*np.exp(.10*fine+.05*grit)[..., None]
+    colour += (crust-colour)*(.62*lichen*np.clip(.75+.25*mid, 0., 1.))[..., None]
+    rough = np.clip(.93-.02*fine+.03*low, .8, 1.)
     return packed(colour, n, rough, METRES)
 
 

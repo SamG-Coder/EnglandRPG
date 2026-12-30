@@ -90,7 +90,7 @@ class Face:
             # Keep the arrises of a rebate, but let the bole wander between joints.
             swing = h.hand.uniform(-.025, .025, len(a))*np.minimum(1., np.linalg.norm(span, axis=1)/2.)
             bow = kit.unit(np.cross(self.n, span))*swing[:, None]
-        oak = h.oak(len(a)) if not fresh else kit.paint([.34, .198, .095], h.hand, len(a))
+        oak = h.oak(len(a)) if not fresh else kit.paint([.262, .196, .134], h.hand, len(a))
         kit.beams(h.mesh, a, b, width, deep, oak, h.rng, up=self.n, bow=bow, cuts=cuts,
                   caps=self.fine, taper=taper, wander=.002 if self.fine else .0,
                   edge=.014, hewn=.007 if self.fine else 0., checks=1.8 if self.fine else 0.)
