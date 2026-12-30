@@ -585,6 +585,14 @@ class Home:
                 x, y = np.meshgrid(np.linspace(q[0]+less, q[2]-less, 7), np.linspace(q[1]+less, q[3]-less, 5))
                 parts[name] = list(zip(x.ravel(), y.ravel()))
         self.why = next((k for k, v in parts.items() if any(holds(q, np.array(v), .06).any() for q in self.lost)), None)
+        if self.why is None and p.stairs and not self.boxed:
+            # Above he has to get off the landing with his shoulders, and below he comes
+            # straight to the first step.
+            a, b, c, e = p.stairs
+            head, foot = (c-.5*within.LANDING, a-.40) if p.side > 0 else (a+.5*within.LANDING, c+.40)
+            off = np.array([(head, b-far) for far in (.1, .3, .5, .7)]+[(foot, .5*(b+e))])
+            if any(holds(q, off, .25).any() for q in self.lost):
+                self.why = 'stairs'
         if self.why is None:
             # The door to the yard is barred, so it does not matter if that one is lost.
             yard = .5*(p.yard['a']+p.yard['b']), p.y1-.35
