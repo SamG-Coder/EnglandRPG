@@ -1,7 +1,7 @@
 //! What he has decided in the story, and the talks in which he does so. The
 //! talks stand in `assets/story/talks`, one file for each, with the names of
 //! the choices as `assets/story/arc.json` has them.
-use super::{Date, Moment, Parish, Purse, goals::Kind, money::PENNY};
+use super::{Date, Moment, Parish, Place, Purse, goals::Kind, money::PENNY};
 use crate::people::speech::Gesture;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, sync::LazyLock};
@@ -163,11 +163,16 @@ pub struct Talk {
     /// The talk that has to come before it.
     #[serde(default)]
     pub after: Option<String>,
-    /// The first and the last day, such as "1368-09-04", and the hours.
+    /// The first and the last day, such as "1368-09-04", and the hours. Without
+    /// a last day whoever has something to say waits for him.
     #[serde(default)]
-    pub days: Option<[Day; 2]>,
+    pub days: Option<(Day, Option<Day>)>,
     #[serde(default)]
     pub hours: Option<[f64; 2]>,
+    /// Where they speak, if it goes by the place and not by the day. On a long
+    /// road he comes when he comes.
+    #[serde(default)]
+    pub place: Option<Place>,
     /// What it is on the compass: a step of the story, or a favour.
     pub kind: Kind,
     /// How he knows of it. Without that he has to see whoever waits for him.
@@ -284,11 +289,13 @@ pub fn meets(terms: &[String], flags: &BTreeMap<String, String>) -> bool {
 
 impl Talk {
     /// Whether it could begin at this moment, as far as the story goes.
-    fn is_due(&self, story: &Story, now: Moment) -> bool {
-        let days = self.days.is_none_or(|[first, last]| {
-            let [from, until] = [(first.0, 0.), (last.0, 24.)].map(|(day, h)| Moment::at(day, h));
-            now.since(from) >= 0. && until.since(now) > 0.
+    fn is_due(&self, parish: &Parish) -> bool {
+        let (story, now) = (&parish.story, parish.now);
+        let days = self.days.as_ref().is_none_or(|(first, last)| {
+            let ends = |last: &Day| Moment::at(last.0, 24.).since(now) > 0.;
+            now.since(Moment::at(first.0, 0.)) >= 0. && last.as_ref().is_none_or(ends)
         });
+        let here = self.place.is_none_or(|it| it == parish.place);
         let hour = now.hour();
         let hours = self.hours.is_none_or(|[from, until]| {
             if from <= until {
@@ -300,6 +307,7 @@ impl Talk {
         let after = (self.after.as_ref()).is_none_or(|it| story.had.contains_key(it));
         let his = self.by == story.who;
         his && days
+            && here
             && hours
             && after
             && !story.had.contains_key(&self.id)
@@ -378,6 +386,7 @@ impl Talk {
             after: None,
             days: None,
             hours: None,
+            place: None,
             kind: Kind::Story,
             known: None,
             called: None,
@@ -403,7 +412,7 @@ impl Parish {
 
     /// The talks that could begin now.
     pub fn who_is_due(&self) -> impl Iterator<Item = &'static Talk> + '_ {
-        talks().iter().filter(|it| it.is_due(&self.story, self.now))
+        talks().iter().filter(|it| it.is_due(self))
     }
 
     /// He has said or done this.
@@ -433,7 +442,7 @@ impl Parish {
 
 #[cfg(test)]
 mod tests {
-    use super::super::PEOPLE;
+    use super::super::{Kinds, PEOPLE};
     use super::*;
 
     fn flags(all: &[(&str, &str)]) -> BTreeMap<String, String> {
@@ -448,6 +457,30 @@ mod tests {
         assert!(meets("trust>=2") && !meets("trust>=3") && meets("trust<3"));
         assert!(!meets("levy=self") && meets("levy!=self") && !meets("levy>=1"));
         assert!(super::meets(&[], &have));
+    }
+
+    /// Whoever comes late still finds Simon at his cart, and the talk on the
+    /// seat goes by the place, on whatever day he gets there.
+    #[test]
+    fn the_long_road_waits_for_him() {
+        let mut it = Parish::begin(&Kinds::read().unwrap(), &[]);
+        let due = |it: &Parish, id: &str| it.who_is_due().any(|talk| talk.id == id);
+        let day = |text: &str| Moment::at(Date::read(text), 12.);
+        it.place = Place::York;
+        for (text, waits) in [
+            ("1369-11-14", false),
+            ("1369-11-15", true),
+            ("1370-02-01", true),
+        ] {
+            it.now = day(text);
+            assert_eq!(due(&it, "carrier"), waits, "{text}");
+        }
+        it.story.had.insert("carrier".into(), it.now);
+        assert!(!due(&it, "carrier") && !due(&it, "on-the-seat"));
+        it.place = Place::Border;
+        assert!(due(&it, "on-the-seat"));
+        it.now = day("1370-03-01");
+        assert!(due(&it, "on-the-seat"));
     }
 
     /// Every way through every talk comes to an end, everybody who speaks is

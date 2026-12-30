@@ -63,6 +63,7 @@ def talks(arc):
         talk, file = read(path), f"assets/story/talks/{path.name}"
         him, other = talk.get("by", "william"), talk["with"]
         begins, ends = talk.get("days", dates.get(talk["arc"], ("", "")))
+        ends = ends or dates[talk["arc"]][1]
         needs = [*talk.get("if", ()), *([f"after {talk['after']}"] if talk.get("after") else [])]
         common = dict(file=file, scene=talk["arc"], talk=talk["id"], begins=begins, ends=ends)
         for part, turns in talk["parts"].items():
@@ -260,7 +261,7 @@ def leaves(it, path=()):
 #: In every file of assets/life and assets/story: what nobody reads in the game.
 #: It says where a thing comes from, how the data are to be read, or what belongs
 #: to the program.
-NOTES = {"about", "known", "basis", "hold", "note", "source", "sources", "from", "to", "id", "body", "mesh", "file"}
+NOTES = {"about", "waiting", "known", "basis", "hold", "note", "source", "sources", "from", "to", "id", "body", "mesh", "file"}
 #: The same for one file: the last or the first name on the way to a text.
 QUIET = {
     "assets/story/residents.json": None,  # The register. database.py takes all of it.

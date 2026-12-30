@@ -293,6 +293,7 @@ fn two_on_the_seat_of_a_cart_speak_while_it_goes_on() {
         day: 20,
     };
     it.living.parish.now = parish::Moment::at(day, 11.);
+    it.living.parish.place = parish::Place::Border;
     // His own place is wherever he was last on his feet.
     it.living.parish.folk.get_mut(who).unwrap().at = [80., 0.];
     let ahead = glam::Quat::from_rotation_z(std::f32::consts::PI);
