@@ -21,6 +21,7 @@ pub fn listen() {
     native::falls();
     let usual = panic::take_hook();
     panic::set_hook(Box::new(move |mistake| {
+        crate::pad::stop();
         usual(mistake);
         let who = thread::current();
         let line = format!("{}: {mistake}", who.name().unwrap_or("a thread"));

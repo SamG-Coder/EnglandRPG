@@ -379,6 +379,22 @@ fn combat_begins_again_wherever_he_is_set_down() {
 }
 
 #[test]
+fn controller_walks_on_the_same_clock_as_the_keys() {
+    let mut rig = Rig::new(mannequins());
+    let stick = [
+        (0.021, Act::Stick(Vec2::Y, false)),
+        (0.372, Act::Stick(Vec2::ZERO, false)),
+    ];
+    let keys = [
+        (0.021, Act::Key(K::KeyW, true)),
+        (0.372, Act::Key(K::KeyW, false)),
+    ];
+    let slow = rig.outcome(&stick, &steady(20, 1));
+    assert!(rig.view.eye.y < -0.01);
+    assert!(slow == rig.outcome(&keys, &steady(120, 1)));
+}
+
+#[test]
 fn combat_hears_short_acts_between_two_draws() {
     let mut rig = Rig::new(mannequins());
     // One slow draw covers a whole press, drag and release.

@@ -421,6 +421,7 @@ impl Live {
     }
 
     pub(super) fn show_page(&mut self, page: Page) {
+        self.pad.reset();
         if let Some(audio) = &mut self.audio {
             audio.suspend();
         }
@@ -432,6 +433,7 @@ impl Live {
         self.pause.edit = self.pause.active;
         self.pause.focus = None;
         self.pause.set_page(page);
+        self.pad_focus();
     }
 
     /// Nobody sees the disk while a menu is open.
@@ -458,6 +460,7 @@ impl Live {
     }
 
     fn resume(&mut self, capture: bool) {
+        self.pad.reset();
         self.pause.page = None;
         self.pause.focus = None;
         self.pause.invalidate();
@@ -567,10 +570,94 @@ impl Live {
         }
     }
 
+    fn pad_focus(&mut self) {
+        if pad::hints()
+            && let Some(panel) = self.pause_panel()
+        {
+            self.pause.focus = panel.hover.or_else(|| panel.travel(None, [0, 1]));
+        }
+    }
+
+    pub(super) fn page_button(&mut self, change: pad::Change, o: &Options) -> bool {
+        use pad::*;
+        for (key, side) in [(K::KeyA, -1.), (K::KeyD, 1.)] {
+            let turns = change.now.right.x * side > 0.25;
+            if turns != (change.was.right.x * side > 0.25) {
+                self.pause.turn_key(key, turns);
+            }
+        }
+        if change.pressed(B | START | BACK) {
+            self.menu_back();
+            self.pad_focus();
+            return false;
+        }
+        if let Some(way) = self.pad.direction(change.at) {
+            self.page_direction(way, o);
+        }
+        if !self.pause.ready() || self.dirty {
+            return false;
+        }
+        if change.pressed(LB | RB)
+            && let Some(panel) = self.pause_panel()
+            && let Some(tab) = panel.tab(if change.pressed(RB) { 1 } else { -1 })
+        {
+            self.activate(tab, o);
+            self.pause.focus = None;
+            self.pad_focus();
+        } else if change.pressed(A | X | LT) {
+            self.pad_focus();
+            let key = if change.pressed(LT) {
+                K::KeyQ
+            } else {
+                K::Enter
+            };
+            if self.menu_key(key, false, o) {
+                return true;
+            }
+            self.pad_focus();
+        }
+        false
+    }
+
+    pub(super) fn page_direction(&mut self, way: [i32; 2], o: &Options) {
+        if !self.pause.ready() || self.dirty {
+            return;
+        }
+        let Some(panel) = self.pause_panel() else {
+            return;
+        };
+        let Some(from) = panel.hover else {
+            self.pad_focus();
+            return;
+        };
+        let [dx, dy] = way;
+        if dy != 0 && matches!(panel.page, Page::Pack(_)) {
+            let key = if dy > 0 { K::ArrowDown } else { K::ArrowUp };
+            if self.pack_key(key, false, panel, Some(from), o) {
+                return;
+            }
+        }
+        if dx != 0
+            && let Some(step) = from.step(dx as i8)
+        {
+            if panel.focus(step).is_some() {
+                self.activate(step, o);
+                // At the end of a scale the other button is still there.
+                self.pause.focus = self.pause_panel().and_then(|now| {
+                    now.focus(from)
+                        .or_else(|| now.focus(step))
+                        .or_else(|| from.step(-dx as i8))
+                });
+            }
+            return;
+        }
+        self.pause.focus = panel.neighbour(from, way).or(Some(from));
+    }
+
     /// Arrows choose a control and move a slider, Enter or Space activates.
-    /// Only a loaded fight has this. Returns true to quit.
+    /// Returns true to quit.
     pub(super) fn menu_key(&mut self, key: K, repeat: bool, o: &Options) -> bool {
-        if self.bout.is_none() || !self.pause.ready() || !self.input.focused || self.dirty {
+        if !self.pause.ready() || !self.input.focused || self.dirty {
             return false;
         }
         let Some(panel) = self.pause_panel() else {
@@ -816,6 +903,7 @@ impl Live {
                     deadline: None,
                 });
                 self.pause.set_page(Page::Confirm);
+                self.pad_focus();
             }
             Change::Apply => {
                 let page = self.pause.page;

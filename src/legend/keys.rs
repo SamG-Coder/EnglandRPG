@@ -6,12 +6,40 @@ use super::{Font, Strip, Vec2, length};
 pub(super) enum Part<'a> {
     Words(&'a str),
     Cap(&'a str),
+    Button(&'static str),
+    Stick(&'static str),
+    Shoulder(&'static str),
     Arrow(Vec2),
     Mouse(i8),
 }
 use Part::*;
 
 fn key<'a>(name: &'a str, out: &mut Vec<Part<'a>>) -> bool {
+    if crate::pad::hints() {
+        match name {
+            "WASD" | "W  A  S  D" => out.push(Stick("L")),
+            "W" => out.extend([Stick("L"), Arrow(Vec2::NEG_Y)]),
+            "S" => out.extend([Stick("L"), Arrow(Vec2::Y)]),
+            "Mouse" | "Click" | "  and mouse" => out.push(Stick("R")),
+            "Q" => out.extend([Words("Press "), Stick("R")]),
+            "Shift" => out.extend([Shoulder("LB"), Words(" / press "), Stick("L")]),
+            "L" => out.push(Shoulder("RB")),
+            "Left click" | "Left mouse" | "Left button" => out.push(Shoulder("RT")),
+            "Q or right click" | "Right mouse" | "Right button" => out.push(Shoulder("LT")),
+            "Wheel" => out.extend([Arrow(Vec2::NEG_Y), Arrow(Vec2::Y)]),
+            "R" => out.push(Arrow(Vec2::NEG_X)),
+            "T" => out.push(Arrow(Vec2::X)),
+            "I" => out.push(Cap("Back")),
+            "Esc" | "Tab" => out.push(Cap("Start")),
+            "E" => out.push(Button("A")),
+            "X" => out.extend([Button("A"), Words(" / "), Button("X")]),
+            "N" => out.push(Button("B")),
+            "Z" => out.push(Button("Y")),
+            "Hold Z" => out.extend([Words("Hold "), Button("Y")]),
+            _ => return false,
+        }
+        return true;
+    }
     match name {
         "WASD" | "W  A  S  D" => {
             out.extend([
@@ -49,7 +77,9 @@ pub(super) fn parts(row: &str) -> Vec<Part<'_>> {
         let (word, tail) = rest.split_once("   ").unwrap_or((rest, ""));
         let next = tail.trim_start_matches(' ');
         let end = rest.len() - next.len();
-        if !next.is_empty() && tail == next && key(word, &mut out) {
+        if crate::pad::hints() && word == "X" && next.starts_with("Hold ") {
+            out.extend([Button("X"), Words("  ")]);
+        } else if !next.is_empty() && tail == next && key(word, &mut out) {
             out.push(Words("  "));
         } else if let Some((name @ ("Click" | "Left click" | "Left mouse" | "Right mouse"), _)) =
             word.split_once(" to ")
@@ -69,11 +99,36 @@ pub(super) fn parts(row: &str) -> Vec<Part<'_>> {
 
 const LETTER: f32 = 0.78;
 
+#[test]
+fn controller_hints_use_the_buttons_in_the_help_and_the_strip() {
+    let mut pad = crate::pad::Pad::default();
+    pad.state.buttons = crate::pad::UP;
+    pad.direction(std::time::Instant::now());
+    assert!(matches!(parts("Z   Draw").as_slice(), [Button("Y"), ..]));
+    assert!(matches!(
+        parts("Left mouse to strike").as_slice(),
+        [Shoulder("RT"), ..]
+    ));
+    assert!(matches!(parts("WASD   Walk").as_slice(), [Stick("L"), ..]));
+    assert!(matches!(
+        parts("X   Hold to cut").as_slice(),
+        [Button("X"), ..]
+    ));
+    assert!(matches!(
+        parts("Hold Z   Give up").as_slice(),
+        [Words(_), Button("Y"), ..]
+    ));
+    crate::pad::mouse((8., 0.));
+    assert!(matches!(parts("Z   Draw").as_slice(), [Cap("Z"), ..]));
+}
+
 impl Part<'_> {
     fn width(self, font: &Font, size: f32) -> f32 {
         match self {
             Words(s) => length(font, s, size),
             Cap(s) => (length(font, s, LETTER * size) + 0.46 * size).max(1.14 * size),
+            Button(_) | Stick(_) => 1.12 * size,
+            Shoulder(s) => length(font, s, LETTER * size) + 0.62 * size,
             Arrow(_) => 1.14 * size,
             Mouse(_) => 0.78 * size,
         }
@@ -92,9 +147,13 @@ impl Strip {
             let centre = Vec2::new(x + 0.5 * w, y - 0.34 * size);
             match part {
                 Words(s) => self.letters(font, s, size, Vec2::new(x, y), gold),
-                Cap(s) => {
+                Cap(s) | Button(s) | Shoulder(s) | Stick(s) => {
                     self.cap(centre, w, size, part);
-                    let small = LETTER * size;
+                    let small = if matches!(part, Stick(_)) {
+                        0.60
+                    } else {
+                        LETTER
+                    } * size;
                     let (mut low, mut high) = (0, 0);
                     for c in s.chars() {
                         let m = font.metrics(c, small);
@@ -113,7 +172,7 @@ impl Strip {
 
     fn cap(&mut self, centre: Vec2, w: f32, size: f32, part: Part) {
         let half = Vec2::new(0.5 * w, 0.56 * size);
-        let radius = if matches!(part, Mouse(_)) {
+        let radius = if matches!(part, Mouse(_) | Button(_) | Stick(_)) {
             half.x
         } else {
             0.19 * size
@@ -125,11 +184,17 @@ impl Strip {
             for x in left..right {
                 let p = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - centre;
                 // Distance inside the rounded edge, in display pixels.
-                let q = p.abs() - half + radius;
+                let mut q = p.abs() - half + radius;
+                if matches!(part, Shoulder(_)) {
+                    q.x += 0.16 * (half.y - p.y);
+                }
                 let d = radius - q.max(Vec2::ZERO).length() - q.max_element().min(0.);
                 let inside = (d + 0.5).clamp(0., 1.);
                 let mut ink = (inside - (d - stroke + 0.5).clamp(0., 1.)) * 0.82;
-                if let Mouse(side) = part {
+                if let Stick(_) = part {
+                    let ring = (d - size * 0.15).abs();
+                    ink = ink.max((0.5 + stroke * 0.5 - ring).clamp(0., 1.) * 0.82);
+                } else if let Mouse(side) = part {
                     let split = p.y + 0.09 * size;
                     let seam = split.abs().min(p.x.abs().max(split));
                     let button = if side == 0 {

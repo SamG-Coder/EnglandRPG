@@ -263,6 +263,7 @@ pub(super) fn look_gain(fov: f32) -> f32 {
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Act {
     Key(K, bool),
+    Stick(Vec2, bool),
     /// Raw counts with y up, and the turn of the view they stand for when
     /// no blade is being aimed.
     Point {
@@ -284,6 +285,12 @@ pub(super) struct Input {
     pub(super) focused: bool,
     pub(super) captured: bool,
     journal: Option<Vec<(Instant, Act)>>,
+    pub(super) sampled: Option<Instant>,
+    stick: Vec2,
+    running: bool,
+    buttons: HashSet<K>,
+    /// Whether the left and the right button are down, on the mouse and the pad.
+    pointers: [[bool; 2]; 2],
     held: HashSet<K>,
     pending: HashSet<K>,
     run_tap: bool,
@@ -305,7 +312,14 @@ impl Input {
     }
     pub(super) fn note(&mut self, act: Act) {
         if let Some(journal) = &mut self.journal {
-            journal.push((Instant::now(), act));
+            let at = self.sampled.unwrap_or_else(Instant::now);
+            // A pad edge can predate the last window event.
+            if journal.last().is_some_and(|(last, _)| *last > at) {
+                let i = journal.partition_point(|(time, _)| *time <= at);
+                journal.insert(i, (at, act));
+            } else {
+                journal.push((at, act));
+            }
         }
     }
     pub(super) fn take_acts(&mut self) -> Vec<(Instant, Act)> {
@@ -324,14 +338,34 @@ impl Input {
             return true;
         }
         if self.captured {
-            match button {
-                MouseButton::Left => self.note(Act::Strike(state.is_pressed())),
-                MouseButton::Right => self.note(Act::Guard(state.is_pressed())),
-                MouseButton::Middle if state.is_pressed() && walks => self.note(Act::Lock),
-                _ => {}
-            }
+            self.pointer_button(button, state.is_pressed(), walks, false);
         }
         false
+    }
+    /// A button of the mouse, or the `pad` in its place. Let go on one of them
+    /// it is still down on the other.
+    pub(super) fn pointer_button(
+        &mut self,
+        button: MouseButton,
+        down: bool,
+        walks: bool,
+        pad: bool,
+    ) {
+        let (which, act): (_, fn(bool) -> Act) = match button {
+            MouseButton::Left => (0, Act::Strike),
+            MouseButton::Right => (1, Act::Guard),
+            MouseButton::Middle if down && walks => return self.note(Act::Lock),
+            _ => return,
+        };
+        let both = &mut self.pointers[which];
+        both[usize::from(pad)] = down;
+        if !both[usize::from(!pad)] {
+            self.note(act(down));
+        }
+    }
+    /// Is the mouse or the pad holding one of these buttons?
+    pub(super) fn points(&self, pad: bool) -> bool {
+        self.pointers.iter().any(|both| both[usize::from(pad)])
     }
     pub(super) fn capture_key(&self, key: K) -> Option<bool> {
         match key {
@@ -371,7 +405,23 @@ impl Input {
             .then_some((yaw, pitch))
     }
     fn shift(&self) -> bool {
-        self.held.contains(&K::ShiftLeft) || self.held.contains(&K::ShiftRight)
+        self.running || self.holds(K::ShiftLeft) || self.holds(K::ShiftRight)
+    }
+    pub(super) fn stick(&mut self, way: Vec2, run: bool) {
+        if (self.stick, self.running) != (way, run) {
+            self.stick = way;
+            self.running = run;
+            self.note(Act::Stick(way, run));
+        }
+    }
+    fn stronger(&self, keys: Vec2) -> Vec2 {
+        let amount = self.stick.length().min(1.);
+        if amount > keys.abs().max_element() {
+            // Travel measures key diagonals by their larger component.
+            self.stick * (amount / self.stick.abs().max_element())
+        } else {
+            keys
+        }
     }
     pub(super) fn movement_key(k: K) -> bool {
         Self::translation(k)
@@ -401,6 +451,10 @@ impl Input {
     // A camera change only discards the unconsumed part of the last frame.
     pub(super) fn cancel_motion(&mut self) {
         self.held.clear();
+        self.buttons.clear();
+        self.pointers = Default::default();
+        self.stick = Vec2::ZERO;
+        self.running = false;
         self.clear_pending();
         self.note(Act::Release);
     }
@@ -424,7 +478,7 @@ impl Input {
         // still down always gets just the usual full step.
         let tap = if dt > 1. / 60. { (1. / 60.) / dt } else { 1. };
         let amount = |k| {
-            if self.held.contains(&k) {
+            if self.holds(k) {
                 1.
             } else if self.pending.contains(&k) {
                 tap
@@ -434,11 +488,9 @@ impl Input {
         };
         let axis = |a, b| amount(a) - amount(b);
         let keys = CameraKeys {
-            axes: Vec3::new(
-                axis(K::KeyD, K::KeyA),
-                axis(K::KeyW, K::KeyS),
-                axis(K::KeyE, K::KeyQ),
-            ),
+            axes: self
+                .stronger(Vec2::new(axis(K::KeyD, K::KeyA), axis(K::KeyW, K::KeyS)))
+                .extend(axis(K::KeyE, K::KeyQ)),
             yaw: axis(K::ArrowRight, K::ArrowLeft),
             tilt: axis(K::ArrowUp, K::ArrowDown),
             pointer_yaw: self.pointer_yaw,
@@ -446,7 +498,14 @@ impl Input {
             // Retain a complete Shift+movement tap between draws. A
             // released modifier must never accelerate a held walk.
             running: self.shift()
-                || (self.run_tap && !self.held.iter().copied().any(Self::translation)),
+                || (self.run_tap
+                    && self.stick == Vec2::ZERO
+                    && !self
+                        .held
+                        .iter()
+                        .chain(&self.buttons)
+                        .copied()
+                        .any(Self::translation)),
             loaded: false,
             held: 0.,
             limit: self.limit,
@@ -455,15 +514,21 @@ impl Input {
         keys
     }
     pub(super) fn released(&self) -> bool {
-        !self.captured && self.held.is_empty()
+        !self.captured
+            && self.held.is_empty()
+            && self.buttons.is_empty()
+            && self.stick == Vec2::ZERO
+            && !self.running
     }
     pub(super) fn holds(&self, k: K) -> bool {
-        self.held.contains(&k)
+        self.held.contains(&k) || self.buttons.contains(&k)
     }
     /// What the keys ask of the horse below somebody who looks that way.
     pub(super) fn reins(&self, forward: Vec3) -> Reins {
         let axis = |a, b| f32::from(self.holds(a)) - f32::from(self.holds(b));
-        let [ahead, right] = [axis(K::KeyW, K::KeyS), axis(K::KeyD, K::KeyA)];
+        let [right, ahead] = self
+            .stronger(Vec2::new(axis(K::KeyD, K::KeyA), axis(K::KeyW, K::KeyS)))
+            .to_array();
         let front = forward.truncate().normalize_or_zero();
         let way = front * ahead - front.perp() * right;
         Reins {
@@ -492,15 +557,26 @@ impl Input {
         }
     }
     pub(super) fn key(&mut self, k: K, state: ElementState, synthetic: bool, repeat: bool) -> bool {
+        self.change(k, state, synthetic || repeat, false)
+    }
+    pub(super) fn button(&mut self, k: K, state: ElementState) -> bool {
+        self.change(k, state, false, true)
+    }
+    fn change(&mut self, k: K, state: ElementState, ignore: bool, pad: bool) -> bool {
+        let (own, other) = if pad {
+            (&mut self.buttons, &self.held)
+        } else {
+            (&mut self.held, &self.buttons)
+        };
         if state == ElementState::Released {
-            if self.held.remove(&k) {
+            if own.remove(&k) && !other.contains(&k) {
                 self.note(Act::Key(k, false));
             }
             return false;
         }
         // On focus gain winit synthesizes a press for every key already
         // held. Require a fresh physical press before moving or toggling.
-        if !self.focused || synthetic || repeat || !self.held.insert(k) {
+        if !self.focused || ignore || !own.insert(k) || other.contains(&k) {
             return false;
         }
         self.note(Act::Key(k, true));

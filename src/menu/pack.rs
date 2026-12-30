@@ -263,7 +263,11 @@ impl View {
             match self.shelf {
                 Shelf::Clothes | Shelf::Arms | Shelf::Rest => [
                     "Choose something to put it on or to take it off.",
-                    "A and D or the mouse on the picture turn you round.",
+                    if crate::pad::hints() {
+                        "Mouse   Turn round"
+                    } else {
+                        "A and D or the mouse on the picture turn you round."
+                    },
                     "",
                 ],
                 Shelf::Service => [

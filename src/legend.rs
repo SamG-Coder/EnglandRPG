@@ -50,6 +50,7 @@ pub fn kept(line: String) -> &'static str {
 
 #[derive(Default)]
 pub struct Legend {
+    pad: bool,
     previous: Text,
     menu: Option<crate::menu::Panel>,
     pub rect: UVec4,
@@ -82,6 +83,13 @@ const HELP: &[&str] = &[
     "Wharram Percy",
     "WASD   Walk       Shift   Run       Wheel   Zoom",
     "Click   Look       Tab   Release mouse       X   Interact",
+    "Esc   Options, viewpoints and scene controls",
+];
+
+const PAD_HELP: &[&str] = &[
+    "Wharram Percy",
+    "WASD   Walk       Shift   Run       Wheel   Zoom",
+    "Mouse   Look       X   Interact       Z   Sword",
     "Esc   Options, viewpoints and scene controls",
 ];
 
@@ -139,6 +147,7 @@ fn compose(font: &Font, text: Text, [width, height]: [u32; 2]) -> Option<Strip> 
     let alone;
     let rows = match text {
         Text::Hidden | Text::Message("") | Text::Line("") => return None,
+        Text::Help if crate::pad::hints() => PAD_HELP,
         Text::Help => HELP,
         Text::Message(row) | Text::Line(row) => {
             alone = [row];
@@ -248,11 +257,12 @@ impl Legend {
         output: [u32; 2],
         buffer: &Buffer,
     ) -> Result<()> {
-        if self.menu != Some(panel) {
+        if self.menu != Some(panel) || self.pad != crate::pad::hints() {
             let (pixels, rect) = crate::menu::raster(panel, output)?;
             buffer.write_prefix(&pixels)?;
             self.rect = rect;
             self.menu = Some(panel);
+            self.pad = crate::pad::hints();
         }
         Ok(())
     }
@@ -264,7 +274,8 @@ impl Legend {
         output: [u32; 2],
         buffer: &Buffer,
     ) -> Result<()> {
-        if self.menu.take().is_some() || self.previous != text {
+        if self.menu.take().is_some() || self.previous != text || self.pad != crate::pad::hints() {
+            self.pad = crate::pad::hints();
             self.previous = text;
             self.rect = UVec4::ZERO;
             if text != Text::Hidden

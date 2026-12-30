@@ -13,6 +13,60 @@ use winit::{
     window::WindowId,
 };
 
+#[test]
+fn controller_pace_is_radial_and_keys_can_take_over() {
+    let mut input = Input::new(true);
+    input.keep_journal();
+    for way in [Vec2::Y, Vec2::ONE.normalize()] {
+        for pace in [0.5, 1.] {
+            input.stick(way * pace, false);
+            for _ in 0..2 {
+                let d = input.camera_keys(0.1).travel(Vec3::Y, 0.1);
+                assert!(
+                    d.truncate()
+                        .abs_diff_eq(way * pace * WALK_SPEED * 0.1, 1e-6)
+                );
+            }
+        }
+    }
+    input.stick(Vec2::X * 0.5, true);
+    assert!(input.reins(Vec3::Y).fast);
+    assert_eq!(input.reins(Vec3::Y).way, Some(Vec2::X));
+    input.key(K::KeyW, Pressed, false, false);
+    let keys = input.camera_keys(0.1);
+    assert_eq!(keys.axes, Vec3::Y);
+    assert!(keys.running);
+    input.button(K::KeyZ, Pressed);
+    input.focus(false);
+    assert!(input.released());
+    assert!(!input.camera_keys(0.1).takes_over());
+    let acts = input.take_acts();
+    assert!(matches!(acts[0].1, Act::Stick(_, false)));
+    assert!(matches!(acts.last().unwrap().1, Act::Release));
+}
+
+#[test]
+fn controller_edges_keep_their_time_and_do_not_release_the_keyboard() {
+    let mut input = Input::new(true);
+    input.keep_journal();
+    let at = Instant::now() - std::time::Duration::from_millis(5);
+    input.key(K::KeyZ, Pressed, false, false);
+    input.sampled = Some(at);
+    input.button(K::KeyX, Pressed);
+    input.button(K::KeyX, Released);
+    input.button(K::KeyZ, Pressed);
+    input.button(K::KeyZ, Released);
+    assert!(input.holds(K::KeyZ));
+    assert!(matches!(
+        input.take_acts().as_slice(),
+        [
+            (_, Act::Key(K::KeyX, true)),
+            (_, Act::Key(K::KeyX, false)),
+            (_, Act::Key(K::KeyZ, true))
+        ]
+    ));
+}
+
 fn check_turn(input: &mut Input) {
     let mut view = scene::Camera::new(Vec3::ZERO, Vec3::Y, 62.).unwrap();
     let delta = input.raw_motion((13., -4.)).expect("mouse look detached");

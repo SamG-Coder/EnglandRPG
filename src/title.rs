@@ -4,6 +4,7 @@ use crate::{
     Options, Scene,
     menu::{Line, TitlePage as Page, View},
     nvidia::{Generation, Reflex, ScaleMode},
+    pad,
     parish::{self, Kinds, Moment, Parish, Purse},
     viewer::{
         self,
@@ -347,6 +348,9 @@ impl Pages {
                 format!("A file that cannot be read stays where it is: {}", it.file.display())
             }
             (_, Page::Title, _) => "A new game never replaces one that you have saved.".into(),
+            (_, Page::Settings, _) if pad::hints() => {
+                "Use left and right to change a setting. Start opens more options in the game.".into()
+            }
             (_, Page::Settings, _) => {
                 "Click or use the left and right arrows. More graphics options are in the game's own menu, behind Esc.".into()
             }
@@ -394,6 +398,15 @@ impl Pages {
             }
         }
         self.focus = at as usize;
+    }
+
+    fn turn_page(&mut self, by: i32) {
+        if self.page == Page::Load {
+            self.scroll(by * ROWS as i32);
+            if !self.lines()[self.focus].1.enabled {
+                self.step(by);
+            }
+        }
     }
 
     fn scroll(&mut self, by: i32) {
@@ -542,6 +555,7 @@ struct App {
     play: Play,
     folder: PathBuf,
     pages: Pages,
+    pad: pad::Pad,
     window: Option<Window>,
     pointer: [f64; 2],
     /// The village, while it is read from the disk.
@@ -656,6 +670,43 @@ impl App {
         };
         if let Err(reason) = self.act(*act, by, el) {
             self.pages.grief = Some(format!("That did not work: {reason:#}"));
+        }
+    }
+
+    fn controller(&mut self, el: &ActiveEventLoop) {
+        let mut redraw = false;
+        loop {
+            let change = self.pad.next();
+            let at = change.map_or_else(Instant::now, |c| c.at);
+            if let Some([x, y]) = self.pad.direction(at) {
+                if y != 0 {
+                    self.pages.step(y);
+                } else if matches!(
+                    self.pages.lines().get(self.pages.focus),
+                    Some((Act::Change(_), _))
+                ) {
+                    self.choose(x, el);
+                }
+                redraw = true;
+            }
+            let Some(change) = change else { break };
+            if change.pressed(pad::B) {
+                self.back(el);
+            } else if change.pressed(pad::A | pad::START) {
+                self.choose(1, el);
+            } else if change.pressed(pad::LB | pad::RB) {
+                self.pages
+                    .turn_page(if change.pressed(pad::RB) { 1 } else { -1 });
+            } else {
+                continue;
+            }
+            redraw = true;
+            if self.reads.is_some() || el.exiting() {
+                break;
+            }
+        }
+        if redraw && let Some(window) = &self.window {
+            window.request_redraw();
         }
     }
 
@@ -776,8 +827,10 @@ impl ApplicationHandler for App {
             }
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(_) => {}
+            WindowEvent::Focused(_) => self.pad.reset(),
             _ if busy => return,
             WindowEvent::CursorMoved { position, .. } => {
+                pad::mouse((position.x - self.pointer[0], position.y - self.pointer[1]));
                 self.pointer = [position.x, position.y];
                 let Some(at) = self.under() else { return };
                 if at == self.pages.focus || !self.pages.lines()[at].1.enabled {
@@ -786,6 +839,7 @@ impl ApplicationHandler for App {
                 self.pages.focus = at;
             }
             WindowEvent::MouseWheel { delta, .. } => {
+                pad::keyboard();
                 let up = match delta {
                     MouseScrollDelta::LineDelta(_, y) => y,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32,
@@ -797,6 +851,7 @@ impl ApplicationHandler for App {
                 button,
                 ..
             } => {
+                pad::keyboard();
                 let by = match button {
                     MouseButton::Left => 1,
                     MouseButton::Right => -1,
@@ -810,6 +865,7 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::KeyboardInput { event, .. } if event.state.is_pressed() => {
+                pad::keyboard();
                 let PhysicalKey::Code(key) = event.physical_key else {
                     return;
                 };
@@ -848,6 +904,10 @@ impl ApplicationHandler for App {
                 window.request_redraw();
             }
             ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(60))
+        } else if self.window.as_ref().is_some_and(Window::has_focus) {
+            self.controller(el);
+            let delay = if self.pad.connected { 16 } else { 200 };
+            ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(delay))
         } else {
             ControlFlow::Wait
         };
@@ -876,6 +936,7 @@ pub fn run(play: Play) -> Result<()> {
     let pace = pace.and_then(|text| serde_json::from_slice(&text).ok());
     let mut app = App {
         pages: Pages::new(play.demos.clone(), Saved::all(&folder), settings),
+        pad: pad::Pad::new(),
         play,
         folder,
         window: None,
@@ -1039,6 +1100,18 @@ mod tests {
         assert_eq!(it.lines()[it.focus].0, Act::New);
         assert!(!it.lines()[0].1.enabled);
         assert_eq!(pages().focus, 0);
+    }
+
+    #[test]
+    fn controller_pages_past_a_broken_save() {
+        let mut it = pages();
+        it.saves[3].whole = false;
+        it.open(Page::Load);
+        it.turn_page(1);
+        assert_eq!(it.lines()[it.focus].0, Act::Load(4));
+        it.turn_page(-1);
+        assert_eq!(it.top, 0);
+        assert!(it.lines()[it.focus].1.enabled);
     }
 
     #[test]
@@ -1208,6 +1281,7 @@ mod tests {
             },
             folder: PathBuf::new(),
             pages: pages(),
+            pad: pad::Pad::default(),
             window: None,
             pointer: [0.; 2],
             reads: None,

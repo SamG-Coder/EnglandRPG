@@ -22,6 +22,7 @@ mod legend;
 mod menu;
 mod motion;
 mod nvidia;
+mod pad;
 // The systems of the living village take it up one after the other.
 mod parish;
 mod people;

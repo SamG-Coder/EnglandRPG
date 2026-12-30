@@ -35,6 +35,74 @@ fn panel(studio: bool, page: Page) -> Panel {
     }
 }
 
+#[test]
+fn controller_goes_to_the_nearest_enabled_neighbour() {
+    let p = panel(false, Page::Confirm);
+    assert_eq!(p.neighbour(Revert, [1, 0]), Some(Keep));
+    assert_eq!(p.neighbour(Keep, [-1, 0]), Some(Revert));
+    let mut p = panel(false, Page::Viewpoints);
+    assert_eq!(p.neighbour(Visit(0), [1, 0]), Some(Visit(1)));
+    p.scene.visits &= !2;
+    assert_eq!(p.neighbour(Visit(0), [1, 0]), Some(Visit(3)));
+    let p = fight(true, Page::Fight(Sheet::START));
+    assert!(matches!(
+        p.tab(1),
+        Some(Open(Page::Fight(Sheet {
+            man: Man::Opponent,
+            ..
+        })))
+    ));
+}
+
+#[test]
+fn controller_uses_the_step_of_each_slider() {
+    assert_eq!(Sensitivity(-5).step(1), Some(Sensitivity(5)));
+    assert_eq!(Volume(Bus::Rain, 5).step(-1), Some(Volume(Bus::Rain, -5)));
+    let slider = Fight(FightEdit::Set(Man::Opponent, Part::Grip, 30));
+    assert_eq!(
+        slider.step(-1),
+        Some(Fight(FightEdit::Step(Man::Opponent, Part::Grip, -1)))
+    );
+    assert_eq!(Back.step(1), None);
+}
+
+#[test]
+fn controller_can_reach_the_controls_on_each_page() {
+    for page in [
+        Page::Pause,
+        Page::Options,
+        Page::Audio,
+        Page::Viewpoints,
+        Page::Resolution,
+        Page::Upscaler,
+        Page::Scene,
+        Page::Weather,
+        Page::Fight(Sheet::START),
+        Page::Neural(Editor::Main),
+        Page::Neural(Editor::Advanced),
+        Page::Neural(Editor::Layers),
+    ] {
+        let p = fight(true, page);
+        let mut reached: Vec<_> = p.travel(None, [0, 1]).into_iter().collect();
+        let mut next = 0;
+        while let Some(&from) = reached.get(next) {
+            for way in [[0, 1], [0, -1], [1, 0], [-1, 0]] {
+                if let Some(to) = p.neighbour(from, way)
+                    && !reached.contains(&to)
+                {
+                    reached.push(to);
+                }
+            }
+            next += 1;
+        }
+        for b in p.buttons() {
+            if b.enabled && !matches!(b.action, Fight(FightEdit::Step(..))) {
+                assert!(reached.contains(&b.action), "{:?} on {page:?}", b.action);
+            }
+        }
+    }
+}
+
 fn check_hits(p: Panel) {
     let buttons = p.buttons();
     assert!(!buttons.is_empty());

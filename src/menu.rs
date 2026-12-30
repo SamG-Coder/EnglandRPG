@@ -329,6 +329,21 @@ impl Rows {
 }
 
 impl Action {
+    /// Follow the two step buttons of this row, including their step size.
+    pub fn step(self, side: i8) -> Option<Self> {
+        use Action::*;
+        Some(match self {
+            Fight(edit) => {
+                let (man, part) = edit.part()?;
+                Fight(FightEdit::Step(man, part, side))
+            }
+            Volume(bus, by) => Volume(bus, by.abs() * side),
+            Sensitivity(by) => Sensitivity(by.abs() * i16::from(side)),
+            Neural(NeuralEdit::Step(field, by)) => Neural(NeuralEdit::Step(field, by.abs() * side)),
+            _ => return None,
+        })
+    }
+
     /// A slider stays the same control while its value moves.
     fn same(self, other: Self) -> bool {
         use FightEdit::Set;
@@ -372,6 +387,50 @@ impl Panel {
             .into_iter()
             .find(|b| b.enabled && b.action.same(action))
             .map(|b| b.action)
+    }
+
+    /// Look ahead in a right angle. Use the width of a long row so that
+    /// both buttons below it can be reached.
+    pub fn neighbour(self, from: Action, [dx, dy]: [i32; 2]) -> Option<Action> {
+        let buttons = self.buttons();
+        let start = buttons.iter().find(|b| b.action.same(from))?;
+        let Rect(x, y, w, h) = start.bounds;
+        buttons
+            .iter()
+            .filter_map(|b| {
+                if !b.enabled
+                    || matches!(
+                        b.action,
+                        Action::Fight(FightEdit::Step(..)) | Action::Scroll(_)
+                    )
+                {
+                    return None;
+                }
+                let Rect(l, t, width, height) = b.bounds;
+                let a = l + width / 2 - (x + w / 2);
+                let b_y = t + height / 2 - (y + h / 2);
+                let ahead = a * dx + b_y * dy;
+                let across = if dy == 0 {
+                    b_y.abs()
+                } else {
+                    (a.abs() - (w - width).abs() / 2).max(0)
+                };
+                (ahead > 0 && across <= ahead)
+                    .then_some(((ahead * ahead + across * across, a.abs()), b.action))
+            })
+            .min_by_key(|(distance, _)| *distance)
+            .map(|(_, action)| action)
+    }
+
+    pub fn tab(self, by: i32) -> Option<Action> {
+        let buttons = self.buttons();
+        let tabs: Vec<_> = buttons
+            .iter()
+            .filter(|b| b.kind == Kind::Tab && b.enabled)
+            .collect();
+        let here = tabs.iter().position(|b| b.checked)?;
+        let next = (here as i32 + by).rem_euclid(tabs.len() as i32);
+        Some(tabs[next as usize].action)
     }
 
     /// Nearest enabled control one row up or down, or along the same row.

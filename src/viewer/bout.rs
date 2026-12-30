@@ -149,7 +149,10 @@ impl Bout {
     pub fn restart(&mut self, control: Camera, floor: &Footing) -> Result<()> {
         self.duel.reset(control.eye, control.forward, floor)?;
         for (_, act) in std::mem::take(&mut self.acts) {
-            if matches!(act, Act::Key(..) | Act::Release | Act::Lock) {
+            if matches!(
+                act,
+                Act::Key(..) | Act::Stick(..) | Act::Release | Act::Lock
+            ) {
                 self.take(act, Lead::Nobody);
             }
         }
@@ -254,7 +257,7 @@ impl Bout {
     /// the mouse then is forgotten.
     pub fn listen_in_the_dark(&mut self, input: &mut Input) {
         for (_, act) in input.take_acts() {
-            if matches!(act, Act::Key(..) | Act::Release) {
+            if matches!(act, Act::Key(..) | Act::Stick(..) | Act::Release) {
                 self.hear(act, Duration::ZERO, 0.);
             }
         }
@@ -453,6 +456,7 @@ impl Bout {
 
     fn take(&mut self, act: Act, lead: Lead) {
         match act {
+            Act::Stick(way, run) => self.input.stick(way, run),
             Act::Key(k, down) => {
                 let state = if down {
                     ElementState::Pressed

@@ -92,6 +92,30 @@ Start at the open gate on West Row. The house is on the right. From the lane fol
 
 Press **Esc** to pause and release the mouse. **Options** opens the display, graphics, audio and mouse settings. Esc backs out of a page. **Quit to desktop** asks for confirmation.
 
+### Xbox controller
+
+On Windows the game takes the first XInput controller it finds. It checks one slot every two seconds, so a new connection can take up to eight seconds. The first button in play takes the mouse. If that button is RT, let go and press again to strike. Hints and the Keys page follow the last device used.
+
+| In play | What it does |
+| --- | --- |
+| Left stick | Walk or steer. Push farther to walk faster. Pull back to stop a horse and hold to step back. |
+| Hold LB or click the left stick | Run or ride faster. A click lasts until the stick returns to the centre. |
+| Right stick | Look round. Click to lock on or let go. |
+| RT | Strike or work. Hold for a heavy blow. Move the right stick before or during the pull to choose the side of the blow. |
+| LT | Guard. |
+| A | Use what is before you, say yes, get on or get off. In free flight A rises and B descends. |
+| X | Interact as with the X key. Hold for work. |
+| Y | Draw or put away the sword. Hold to give up. |
+| B | Say no. |
+| RB | Take or put away the torch. |
+| D-pad up and down | Zoom in and out. |
+| D-pad right | Choose how long to wait. A or X confirms. |
+| D-pad left | Get up after a fall, or restart the practice fight or working week. |
+| Back | Open the pack. |
+| Start | Pause and open the menu. |
+
+On the title screen and on pages, use the D-pad or left stick to move, **A** to choose and **B** to go back. Left and right change a setting or slider. **LB** and **RB** turn tabs or page through saved games. **Start** also chooses on the title screen and goes back in the pause menu. In the pack, **A** or **X** uses the selected thing, **LT** drops it, the right stick turns the figure and **Back** closes the page.
+
 ### Third-person walk
 
 Prepare the Village and [fit the resident](../tools/people/README.md#play-in-third-person) once. Run [ThirdPerson.cmd](../ThirdPerson.cmd) for 2560 × 1440 borderless fullscreen, DLSS Quality, Preset M, Ray Reconstruction off and Neural Rendering off. [Reflex and Frame Generation](#reflex-and-frame-generation) use the same defaults and saved choices as the first-person viewer.

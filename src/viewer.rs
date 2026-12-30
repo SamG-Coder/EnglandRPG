@@ -17,6 +17,7 @@ mod blood_review;
 mod bout;
 mod chase;
 mod combat_review;
+mod controller;
 mod experiment;
 mod flesh_review;
 mod input;
@@ -219,6 +220,9 @@ struct Live {
     pause: pause::Pause,
     window: Window,
     input: Input,
+    pad: pad::Pad,
+    /// Where the stick of the pad has drawn the sword to, in counts.
+    drawn: glam::Vec2,
     footing: Option<Footing>,
     player: Option<player::Player>,
     bout: Option<Box<bout::Bout>>,
@@ -565,6 +569,8 @@ impl Live {
             chain: card.chain,
             pause: card.pause,
             input,
+            pad: pad::Pad::new(),
+            drawn: glam::Vec2::ZERO,
             window: given.window.take().context("a window")?,
             grounded: (o.grounded
                 || o.walk
@@ -867,6 +873,9 @@ impl Live {
         // A resize, a host write to the legend or camera, and a command
         // pool reset all require the preceding frame's fence first.
         ensure!(!self.renderer.q.pending(), "live frame still in flight");
+        if self.input.focused && !self.pacing.reviewing() && o.smoke == 0 && self.controller(o)? {
+            return Ok(true);
+        }
         self.apply_changes()?;
         self.arrange_week()?;
         self.go_where_led();
@@ -885,7 +894,6 @@ impl Live {
             self.dirty = false;
         }
         let panel = self.pause_panel();
-        let r = &mut self.renderer;
         let [width, height] = self.chain.output();
         let acquire = Instant::now();
         self.chain.sleep();
@@ -913,6 +921,10 @@ impl Live {
         // Pacing has seen the real interval, as in play, but the scene steps
         // by a fixed one.
         let dt = if o.bench.is_some() { 1. / 60. } else { dt };
+        if panel.is_none() && self.input.focused {
+            self.stick_look(dt);
+        }
+        let r = &mut self.renderer;
         // Between two days the picture is dark and the world stands still.
         let whole = dt;
         // Eyes get used to the light behind a page too.
@@ -1416,12 +1428,12 @@ impl ApplicationHandler for App {
         if let Some(l) = self.live.as_mut()
             && !l.pacing.reviewing()
             && let DeviceEvent::MouseMotion { delta } = event
-            && let Some((dx, dy)) = l.input.raw_motion(delta)
+            && l.input.focused
         {
-            let prefs = l.pause.active;
-            let scale = f32::from(prefs.sensitivity) * 0.01;
-            let look = glam::Vec2::new(dx, if prefs.invert_y { -dy } else { dy }) * scale;
-            l.point(glam::Vec2::new(dx, dy) * 500., look);
+            pad::mouse(delta);
+            if let Some((dx, dy)) = l.input.raw_motion(delta) {
+                l.look_counts(glam::Vec2::new(dx, dy));
+            }
         }
     }
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
@@ -1439,6 +1451,7 @@ impl ApplicationHandler for App {
             // Its draws are driven by the same fence and acquire deadlines.
             _ if l.pacing.reviewing() => {}
             WindowEvent::Focused(focused) => {
+                l.pad.reset();
                 l.pause.clear_pointer();
                 l.input.window_focus(&l.window, focused);
                 if !focused {
@@ -1464,6 +1477,9 @@ impl ApplicationHandler for App {
                 let PhysicalKey::Code(k) = event.physical_key else {
                     return;
                 };
+                if l.input.focused && !is_synthetic && event.state.is_pressed() {
+                    pad::keyboard();
+                }
                 if k == K::Escape {
                     if l.input.focused && !is_synthetic && !event.repeat && event.state.is_pressed()
                     {
@@ -1476,7 +1492,7 @@ impl ApplicationHandler for App {
                     if !event.repeat {
                         l.pause.turn_key(k, pressed);
                     }
-                    if pressed && l.menu_key(k, event.repeat, &self.o) {
+                    if pressed && l.bout.is_some() && l.menu_key(k, event.repeat, &self.o) {
                         el.exit();
                     }
                     return;
@@ -1515,24 +1531,17 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::MouseWheel { delta, .. } if l.input.focused && l.pause.open() => {
+                pad::keyboard();
                 l.menu_wheel(input::wheel_steps(delta));
             }
             WindowEvent::MouseWheel { delta, .. } if l.input.focused && !l.pause.open() => {
-                if l.grounded
-                    && let Some(player) = &mut l.player
-                {
-                    player.zoom(input::wheel_steps(delta));
-                    return;
-                }
-                let Some(fov) = wheel_fov(l.renderer.camera.fov, delta) else {
-                    return;
-                };
-                l.playback.follow = false;
-                let r = &mut l.renderer;
-                r.camera.fov = fov;
-                r.samples = 0;
+                pad::keyboard();
+                l.zoom(delta);
             }
             WindowEvent::MouseInput { button, state, .. } => {
+                if l.input.focused && state.is_pressed() {
+                    pad::keyboard();
+                }
                 if l.pause.open() {
                     if button == MouseButton::Left && l.menu_click(state.is_pressed(), &self.o) {
                         el.exit();
@@ -1573,6 +1582,7 @@ impl ApplicationHandler for App {
         }
     }
     fn exiting(&mut self, _: &ActiveEventLoop) {
+        pad::stop();
         if self.journey.is_some() {
             self.ends_on_the_road();
         }
