@@ -214,8 +214,17 @@ impl Live {
             self.speech_button(change, o);
             return Ok(());
         }
-        if change.pressed(LEFT) && self.bout.is_some() {
-            self.begin_again()?;
+        if change.pressed(LEFT) {
+            let down = self.bout.as_ref().is_some_and(|bout| bout.duel.down());
+            let living = self.living.as_ref();
+            if living.is_some_and(|it| !down && !it.has_drowned()) {
+                // Whoever stands looks at his map.
+                self.press(K::KeyM, o);
+                return Ok(());
+            }
+            if self.bout.is_some() {
+                self.begin_again()?;
+            }
         }
         if change.pressed(UP | DOWN) {
             let lines = if change.pressed(UP) { 1. } else { -1. };

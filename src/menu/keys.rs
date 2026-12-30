@@ -22,6 +22,7 @@ pub(super) const GROUPS: [Group; 4] = [
             ["X", "Use what is in front of you, or say yes"],
             ["N", "Say no"],
             ["I", "Clothes, arms and other things"],
+            ["M", "The map"],
             ["L", "Take or put away the torch"],
             ["T", "Wait"],
         ],
@@ -52,7 +53,7 @@ pub(super) const GROUPS: [Group; 4] = [
 /// of a group to the next group, and how large the letters are. The button
 /// below begins at `END`.
 pub(super) const TOP: i32 = 145;
-pub(super) const LINE: i32 = 17;
+pub(super) const LINE: i32 = 16;
 pub(super) const NEXT: i32 = 25;
 pub(super) const SIZE: f32 = 15.;
 #[cfg(test)]

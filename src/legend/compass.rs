@@ -74,15 +74,15 @@ fn turn(from: f32, to: f32) -> f32 {
     (to - from + 180.).rem_euclid(360.) - 180.
 }
 
-/// Pixels in linear strength before they are packed, colour times share.
-struct Sheet {
-    cells: Vec<Vec4>,
-    w: usize,
-    h: usize,
+/// Pixels before they are packed, colour times share.
+pub(crate) struct Sheet {
+    pub cells: Vec<Vec4>,
+    pub w: usize,
+    pub h: usize,
 }
 
 impl Sheet {
-    fn new(w: usize, h: usize) -> Self {
+    pub fn new(w: usize, h: usize) -> Self {
         Self {
             cells: vec![Vec4::ZERO; w * h],
             w,
@@ -103,7 +103,7 @@ impl Sheet {
 
     /// Letters with something soft and dark behind them, so that they can be
     /// read before snow and before a wood. `at` is the middle of their feet.
-    fn letters(&mut self, font: &Font, row: &str, size: f32, at: Vec2, ink: [f32; 3]) {
+    pub fn letters(&mut self, font: &Font, row: &str, size: f32, at: Vec2, ink: [f32; 3]) {
         let soft = (size * 0.09).max(1.);
         for (shade, ink, share) in [(true, DARK_INK, 0.5), (false, ink, 1.)] {
             let mut x = at.x - 0.5 * length(font, row, size);
@@ -201,7 +201,7 @@ fn ring(font: &Font, unit: f32) -> Sheet {
 }
 
 /// A round sign with its letter, as a seal of wax has one.
-fn seal(font: &Font, unit: f32, kind: Kind) -> Sheet {
+pub(crate) fn seal(font: &Font, unit: f32, kind: Kind) -> Sheet {
     let side = (CELL * unit) as usize;
     let mut sheet = Sheet::new(side, side);
     let middle = 0.5 * side as f32;

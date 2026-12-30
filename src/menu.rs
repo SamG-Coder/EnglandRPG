@@ -11,6 +11,8 @@ pub use graphics::Graphics;
 pub use neural::{Edit as NeuralEdit, Editor, Field};
 pub use pack::{ROWS as PACK_ROWS, Row as PackRow, Shelf, Stock, View as PackView};
 mod art;
+mod chart;
+pub use chart::Chart;
 #[cfg(test)]
 mod tests;
 pub use art::{Line, TitlePage, View, raster};
@@ -34,6 +36,8 @@ pub enum Page {
     Neural(Editor),
     Fight(Sheet),
     Pack(PackView),
+    /// The map, over the whole picture. It has no buttons.
+    Map(Chart),
     Viewpoints,
     Weather,
     Scene,
@@ -762,6 +766,7 @@ impl Panel {
                 }
                 out.push(Button::new(Back, Rect(10, 559, 160, 58), "Back", Secondary));
             }
+            Page::Map(_) => {}
             Page::Pack(view) => {
                 if let Some(stock) = state.stock {
                     view.controls(stock, &mut out);

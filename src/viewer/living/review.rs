@@ -347,6 +347,7 @@ fn key(letter: char) -> Result<K> {
         'E' => K::KeyE,
         'I' => K::KeyI,
         'L' => K::KeyL,
+        'M' => K::KeyM,
         'N' => K::KeyN,
         'Q' => K::KeyQ,
         'R' => K::KeyR,

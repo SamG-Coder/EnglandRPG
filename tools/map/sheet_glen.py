@@ -476,7 +476,7 @@ class Glen:
         N('bay', 'the baye for|the botes', a(-16., 100., 116, -46), 21., at=(-17.5, 93.), over=True)
         N('loch', 'Logh Nys', self.at((330., -60.)), 50., 'red', 'blue', over=True)
         N('town', 'the toun of|the tenauntes', a(-150., 66., 14, -8), 23., 'red', at=(-146., 112.))
-        N('well', 'the welle', a(-104., 101., -52, 26), 19., at=(-104.5, 101.))
+        N('well', 'the welle', a(-104., 101., -56, -8), 19., at=(-104.5, 101.))
         N('kale', 'the kale yerd', a(-176., 46., -92, 44), 19., at=(-148., 40.75))
         N('peats', 'petes', a(-176., 46., -26, -30), 19., at=(-176., 46.))
         N('fields', 'otes and bere', a(-122., 244., -152, -8), 19., at=(-152., 214.))

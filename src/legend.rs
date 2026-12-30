@@ -21,12 +21,20 @@ pub(crate) use keys::prompt;
 const WIDTH: usize = 1536;
 const HEIGHT: usize = 320;
 pub const BYTES: u64 = crate::menu::BYTES;
+/// The marks of a page of the menu, and of the map, which lies in the middle.
+pub(crate) const PAGE: u32 = 1 << 31;
+pub(crate) const SKIN: u32 = 1 << 29;
 const _: () = assert!(BYTES >= (WIDTH * HEIGHT * 4) as u64);
 /// Where the darkness starts in the last word. The text's own strength lies
 /// below it and the mark of the menu in the highest bit.
 const DARK: u32 = 8;
 /// Frame Generation gets the scene and the text apart, see finish.glsl.
 const APART: u32 = 1 << 30;
+
+/// A map can cover the whole picture.
+pub(crate) fn bytes([w, h]: [u32; 2]) -> u64 {
+    BYTES.max(4 * u64::from(w) * u64::from(h))
+}
 
 #[derive(Default, PartialEq, Eq, Copy, Clone)]
 pub enum Text {

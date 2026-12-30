@@ -104,6 +104,10 @@ A strip at the top of the picture shows where he looks and, below its line, what
 | **L**, red | Money that he owes, in the last two weeks |
 | **H**, linen | Home |
 
+### Map
+
+**M** opens the map: the country round York, the land at Loch Ness, and the road between them. Space turns to the next skin, M or Esc closes it. A red arrow shows where he is and where he looks, and the signs of the compass lie where the things are that wait for him. [docs/history/map.md](history/map.md) says after which maps of the time it is drawn, and [tools/map](../tools/map) draws it anew when the land changes.
+
 ### Xbox controller
 
 On Windows the game takes the first XInput controller it finds. It checks one slot every two seconds, so a new connection can take up to eight seconds. The first button in play takes the mouse. If that button is RT, let go and press again to strike. Hints and the Keys page follow the last device used.
@@ -122,7 +126,7 @@ On Windows the game takes the first XInput controller it finds. It checks one sl
 | RB | Take or put away the torch. |
 | D-pad up and down | Zoom in and out. |
 | D-pad right | Choose how long to wait. A or X confirms. |
-| D-pad left | Get up after a fall, or restart the practice fight or working week. |
+| D-pad left | Look at the map. After a fall get up, and in the practice fight or the working week begin again. |
 | Back | Open the pack. |
 | Start | Pause and open the menu. |
 

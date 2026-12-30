@@ -474,6 +474,8 @@ pub(super) struct Living {
     pub lens: Option<review::Lens>,
     /// A film shows the compass too.
     pub shows_points: bool,
+    /// He has asked for his map.
+    looks: bool,
     stood: Option<scene::Camera>,
     /// The head of the man before the lens of a review.
     sitter: Option<Rigid>,
@@ -603,6 +605,7 @@ impl Living {
             review: vec![],
             lens: None,
             shows_points: false,
+            looks: false,
             stood: None,
             sitter: None,
             trace: None,
@@ -858,7 +861,7 @@ impl Living {
 
     /// Whether this key does something here that it does not do elsewhere.
     pub fn takes(k: K) -> bool {
-        matches!(k, K::KeyI | K::KeyL | K::KeyN | K::KeyT | K::KeyZ)
+        matches!(k, K::KeyI | K::KeyL | K::KeyM | K::KeyN | K::KeyT | K::KeyZ)
     }
 
     pub fn press(&mut self, k: K, around: Around) -> bool {
@@ -894,6 +897,19 @@ impl Living {
         }
         if let Some(why) = pack::full(now.parish).filter(|_| matches!(k, K::KeyL | K::KeyT)) {
             now.say(why);
+            return Ok(true);
+        }
+        // Whoever rides or carries something can look at it as well.
+        if k == K::KeyM {
+            let fights = now
+                .bout
+                .as_ref()
+                .is_some_and(|it| it.duel.on_guard() || it.duel.down());
+            if fights {
+                now.say("Not in a fight");
+            } else {
+                self.looks = true;
+            }
             return Ok(true);
         }
         let sits = self.systems.horses.holds_up();
@@ -1179,6 +1195,16 @@ impl Living {
         .collect()
     }
 
+    /// The map that he has asked for, once, with himself and what waits for
+    /// him on it.
+    fn chart(&mut self, view: scene::Camera) -> Option<menu::Chart> {
+        std::mem::take(&mut self.looks).then(|| {
+            let it = &self.parish;
+            let him = (it.place, view.eye.truncate(), view.forward.truncate());
+            menu::Chart::new(him, it.all_there())
+        })
+    }
+
     /// What X does now, for the foot of the picture.
     pub fn hint(&self) -> &'static str {
         self.hint
@@ -1381,13 +1407,14 @@ impl Live {
             weather: self.playback.conditions(),
         };
         let done = living.press(k, around);
-        let page = living.wants_page();
+        let page = living.wants_page().map(menu::Page::Pack);
+        let page = page.or(living.chart(self.renderer.camera).map(menu::Page::Map));
         if done {
             self.playback.follow = false;
             self.input.clear_pending();
         }
-        if let Some(view) = page {
-            self.show_page(menu::Page::Pack(view));
+        if let Some(page) = page {
+            self.show_page(page);
         }
         done
     }

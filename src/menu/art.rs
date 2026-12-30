@@ -237,6 +237,7 @@ impl Canvas {
                 p.scene.stock.map_or("", |stock| stock.who),
                 view.shelf.title(),
             ),
+            Page::Map(_) => ("", ""),
             Page::Viewpoints => ("PAUSED", "Viewpoints"),
             Page::Scene => ("PAUSED", "Scene controls"),
             Page::Weather => ("SCENE CONTROLS", "Weather"),
@@ -764,6 +765,9 @@ impl Canvas {
 }
 
 pub fn raster(panel: Panel, output: [u32; 2]) -> Result<(Vec<[u8; 4]>, UVec4)> {
+    if let Page::Map(chart) = panel.page {
+        return super::chart::raster(chart, output);
+    }
     let area = Geometry::new(output);
     let serif = crate::legend::face()
         .or_else(sans)

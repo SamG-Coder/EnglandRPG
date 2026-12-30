@@ -174,25 +174,35 @@ impl Parish {
         })
     }
 
+    /// All of it for a map, each thing in its own place.
+    pub fn all_there(&self) -> Vec<(Kind, Place, Vec2)> {
+        let there = |goal: Goal| Some((goal.kind, goal.place, self.lies(&goal)?));
+        self.goals().into_iter().filter_map(there).collect()
+    }
+
+    /// The point in its own place, if anybody can tell.
+    fn lies(&self, goal: &Goal) -> Option<Vec2> {
+        let who = match &goal.aim {
+            Aim::At(at) => return Some(*at),
+            Aim::Who(who) if self.is_dead(who) => return None,
+            Aim::Who(who) => who,
+        };
+        let seen = self.folk.get(who).filter(|_| goal.place == self.place);
+        seen.map(|it| Vec2::from(it.at)).or_else(|| {
+            let rounds = Rounds::at(goal.place);
+            let days = Days::around(self.now);
+            let number = rounds.number(who)?;
+            Some(rounds.whereabouts(&days, number, self.now).0)
+        })
+    }
+
     /// Where he has to go for it from here: to the thing itself, or to the road
     /// that leads to its place, and whether it is here at all.
     pub fn leads_to(&self, goal: &Goal) -> Option<(Vec2, bool)> {
         if goal.place != self.place {
             return Some((road(self.place, goal.place)?.at(0.), false));
         }
-        let at = match &goal.aim {
-            Aim::At(at) => *at,
-            Aim::Who(who) if self.is_dead(who) => return None,
-            Aim::Who(who) => match self.folk.get(who) {
-                Some(it) => Vec2::from(it.at),
-                None => {
-                    let rounds = Rounds::at(self.place);
-                    let days = Days::around(self.now);
-                    rounds.whereabouts(&days, rounds.number(who)?, self.now).0
-                }
-            },
-        };
-        Some((at, true))
+        Some((self.lies(goal)?, true))
     }
 
     /// The same with how far it is, for somebody who stands at this point.

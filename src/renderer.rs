@@ -818,7 +818,7 @@ impl Film {
             glossy: live(16)?,
             signal: live(16)?,
             reflections: live(16)?,
-            label: Buffer::new(g, crate::legend::BYTES, Usage::STORAGE_BUFFER, true)?,
+            label: Buffer::new(g, crate::legend::bytes(output), Usage::STORAGE_BUFFER, true)?,
             legend: crate::legend::Legend::default(),
             past: remembers.then(|| Past::new(g, n)).transpose()?,
             nothing: Buffer::new(g, 64, Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC, false)?,
