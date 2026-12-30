@@ -301,7 +301,10 @@ fn he_is_tied_to_a_ring_and_stays_there() {
         walk,
         ..horses
     };
+    // On a Tuesday the bay is before the cart to York, on a Wednesday he is not.
     it.living.go_on_to(13.);
+    it.living.go_on_to(13.);
+    assert!(!it.living.parish.is_hitched("bay"));
     let ring = ties().next().unwrap().truncate();
     // By now the bay is in the close and the brown mare at the second ring.
     let before = ring + Vec2::new(0.2, 1.3);
