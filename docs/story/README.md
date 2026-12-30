@@ -83,7 +83,7 @@ Adam gives the first lesson with wooden blades, and Stephen the last one, in May
 | The ford in January | The justices' men, staves | Hide Agnes, pay her master, or give her up | They take Agnes |
 | The tithe barn at night, in May | Two men with a handcart | Shout, and let the dogs do it | Eight sheaves and a lantern are gone |
 | The tithe barn in September | Stephen and five men, swords and bills | Ask with the constable for the four neighbours, the price and the money that the law wants. Two of the five walk away | A cart gets away with eight sacks |
-| The stair at Urquhart, by night | Four men, one after the other | Open the gate and drive the cattle out, so that there is nothing to fight for | Eleven head of cattle are gone |
+| The stair at Urquhart, by night | Four men, one after the other | Open the stable and drive the ponies out, so that there is nothing to fight for | Seven ponies are gone |
 
 After the barn comes a run to the churchyard wall, which is what running with a sword in his hand is for.
 
@@ -115,7 +115,9 @@ The first four parts stand as they were, but for a few lines that give a sign of
 
 `starts.py` does the same for the three beginnings, with 15 mistakes of its own.
 
-**By a checker of prose.** A program of its own reads a sheet of facts and a text and says where the text goes against the sheet. A story with choices is many texts, so `python tools/story/sheet.py FOLDER` writes some plays of it, all lines that can be played and the scenes that are written out, and beside them the sheet ([`assets/story/world.json`](../../assets/story/world.json)). For everybody who dies there is a sheet of its own for the time after it.
+**By a checker of prose.** A program of its own reads a sheet of facts and a text and says where the text goes against the sheet. A story with choices is many texts, so `python tools/story/sheet.py FOLDER` writes some plays of it, all lines that can be played and the scenes that are written out, and beside them the sheet ([`assets/story/world.json`](../../assets/story/world.json)). For everybody who dies there is a sheet of its own for the time after it. The number of findings that it gives says only that the text does not go against the sheet. It says nothing about how the text sounds.
+
+**By its rhythm.** People do not speak in one short sentence after another, and nobody listens to them if they do. `python tools/story/rhythm.py FOLDER CHECKER` gives the same checker everything that is said or told, without names and directions, and each way through a talk as a text of its own. From its report it reads how regular the change of long and short sentences is in every stretch of 15, and how many sentences have three parts. Beside that it counts the words in a sentence, the share of short and of long ones, and how many short ones follow each other. Unlike the checker it fails a text that does not sound right. Numbers cannot tell a good line, so whoever writes one reads it aloud as well.
 
 The script also shows a weakness. Only 10 of the 36 choices open or close something in a later scene. The others change what people say, who stands by him and how it ends.
 

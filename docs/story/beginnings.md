@@ -26,7 +26,7 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 |---|---|---|---|
 | Will | Up the road to the houses at dusk | There is smoke above the houses and a light in one of them. The road goes there. | Whoever runs is at the wall in half the time. |
 | Martin | Through Stonegate to the Minster, the master | The master wants two quills from the man at the Minster gate, and wants them before the bell. | The street is short, and nobody minds if one runs. |
-| Ewen | Down from the hill, Ruari | The cattle go by themselves, more or less. Somebody has to run round the burn when they do not. | Whoever knows the hill cuts across the shoulder of it. |
+| Ewen | Down from the hill, Ruari | Yesterday the whole herd came down here, and the path is nothing but mud. Whoever is looking for a cow has to go round by the burn in any case. | Whoever knows the hill cuts across the shoulder of it. |
 
 **Speaking with somebody and choosing what to say**
 
@@ -114,7 +114,7 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 |---|---|---|---|
 | Will | On the green after dark, the constable | Leave that at home when it is dark, says the constable. Nobody but the watch carries a blade then. And carry a light, so that one sees who you are. | Whoever has a light and no blade is only wished a good night. |
 | Martin | At Monk Bar | The serjeant at the bar wants to know whose man he is. A master would have answered for him. | The name of the king's clerk is enough. |
-| Ewen | At the gate, Duncan | A man from over the water has a cow with a cut ear, and Ruari says that it is his. Duncan holds court on the bridge. Who saw it, and will he swear? | Whoever has seen nothing has to say nothing. |
+| Ewen | At the gate, Duncan | A man from over the water has a cow at home with a cut ear, and Ruari says that it is his. Duncan holds court on the bridge. Who saw it, and will he swear? | Whoever has seen nothing has to say nothing. |
 
 ## The scenes before the story takes them in
 
@@ -149,7 +149,7 @@ William's are the first ones of [the story](README.md).
 - Write what is called.
 - Write one name so that nobody will ever find him.
 
-**The summer huts above Glen Urquhart, 1368-09-04.** Before the nights get cold the cattle come down from the hill. Ewen and his sister Muriel count them through the gap in the dyke, and one is missing, the red one with the white foot. Behind them walks an Englishman whom the castle has hired since the spring. He has lost four toes in Spain and is supposed to learn which cow is whose. For him they are all brown. From the ridge one sees the castle on the water, and above its kitchen there is more smoke than thirteen men need.
+**The summer huts above Glen Urquhart, 1368-09-04.** Before the nights get cold the herd comes down from the hill. When Ewen's father counted it through the gap in the dyke yesterday, one was missing, the red one with the white foot. So Ewen goes up to the summer huts once more, to look for her and to bring down the butter. His sister Muriel has come along with the pony, and an Englishman whom the castle has hired since the spring. He has lost four toes in Spain, and he is supposed to learn which cow is whose, though for him they are all brown. From the ridge one sees the castle on the water, and above its kitchen there is more smoke than thirteen men need.
 
 - Tell his father where the hide hangs.
 - Say that he has not found her.
@@ -195,7 +195,7 @@ William's are the first ones of [the story](README.md).
 | 1369-12-15. Adam lives against the inner wall in a house of turf and wattle, with a fire in the middle and a woman called Muriel, whose father has cattle in the glen. | He hears that everybody knew about the six houses. | He puts down the name of the child, because nobody has done so yet. | It is his sister's house. He has to say to whom he gave the letter. |
 | 1369-12-20. In January the accounts of the north are heard at Perth, and before that a clerk of the king's chamberlain rides round to see what the king pays for. | He looks for people who can stand on a wall. | He sees at the first look that thirty names are written in one evening. | He knows every one in the glen who can stand still for a morning. |
 | 1369-12-21. On Saint Thomas's day, the shortest of the year, Master Andrew of Dyke rides up to the ditch with two men and a pair of tables for his ink. | He runs behind the wall with hoods and spears. | He finds a name for each of those who stand there. | He is counted twice, once on each side. |
-| 1370-01-06. Whoever has counted a garrison talks about it, and so does whoever has stood on the wall for a penny. | He holds the stair, or opens the gate. | He carries the torch on the stair. | They are his father's cattle, and he knows one of those who come. |
+| 1370-01-06. Whoever has counted a garrison talks about it, and so does whoever has stood on the wall for a penny. | He holds the stair, or opens the gate. | He carries the torch on the stair. | Two of the ponies are his father's, and he knows one of those who come. |
 | 1370-01-06. Maurice can bless a leg and cannot set one. | He is asked whether there is a cart. | He holds the lantern in the bow. | He has the oars, for he knows the water. |
 | 1370-03-10. In March Adam stands up between two friars. | He settles with his brother who goes home. | He reckons what Adam still owes and finds a mistake of eleven pence. | He carries messages between the friars and the glen until Adam can stand. |
 

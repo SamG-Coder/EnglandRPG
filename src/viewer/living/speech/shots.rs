@@ -89,7 +89,8 @@ fn places(shot: Shot, apart: f32) -> Vec<(Vec3, f32, f32)> {
                 (v(back + 0.25, 0.46, 0.08), 30., 0.012),
                 (v(back - 0.18, 0.44, 0.04), 37., 0.010),
                 (v(back + 0.05, 0.56, 0.12), 33., 0.011),
-                (v(apart - 0.10, 0.52, 0.03), 38., 0.010),
+                // Far from each other he would look into the lens.
+                (v(apart - 0.10, (0.28 * apart).max(0.52), 0.03), 38., 0.010),
             ]
         }
         // Before the other one, who is not in the picture.

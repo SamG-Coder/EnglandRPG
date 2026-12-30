@@ -64,6 +64,7 @@ impl Village {
             let sells =
                 traders().any(|house| house.seller() == man.who && now.parish.trades(house));
             let sent = man.errand.is_some_and(|it| it.post.is_none());
+            let sells = sells && speech::waits(now.parish, &man.who).is_none();
             let busy = sells || sent || matches!(man.goes, Goes::Through(_));
             let it = now.parish.folk.get(&man.who)?;
             let hears = it.awake() && it.called.is_none() && !now.parish.hidden.contains(&man.who);
@@ -85,14 +86,7 @@ impl Village {
             now.tell(&self.all[i].who, &line);
             return;
         }
-        let near = |who: &String| {
-            let [there, here] = [who, &self.all[i].who].map(|it| now.parish.folk.get(it));
-            there
-                .zip(here)
-                .is_some_and(|(a, b)| Vec2::from(a.at).distance(b.at.into()) < speech::NEAR)
-        };
-        let talk = now.parish.talk_with(&self.all[i].who);
-        if let Some(talk) = talk.filter(|talk| talk.cast().all(near)) {
+        if let Some(talk) = speech::waits(now.parish, &self.all[i].who) {
             let talk = Arc::new(talk.clone());
             *now.opens = Some(speech::Opens {
                 talk,

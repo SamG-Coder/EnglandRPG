@@ -70,6 +70,19 @@ pub(super) struct Opens {
     pub seated: bool,
 }
 
+/// What somebody has to say in the story now, if all the others who belong to
+/// it stand near him. Until then he sells nothing.
+pub(super) fn waits(parish: &Parish, who: &str) -> Option<&'static Talk> {
+    let at = |who: &String| Some(Vec2::from(parish.folk.get(who)?.at));
+    let near = |talk: &&Talk| {
+        let all = talk
+            .cast()
+            .map(|it| Some(at(it)?.distance(at(&talk.with)?)));
+        talk.with == who && all.into_iter().all(|far| far.is_some_and(|far| far < NEAR))
+    };
+    parish.who_is_due().find(near)
+}
+
 /// What somebody who sits beside him has to say in the story now. Whoever moves
 /// the two puts it into `Now::opens` when it suits him.
 #[allow(dead_code)]
@@ -784,7 +797,9 @@ impl Speech {
     fn sends(&mut self, now: &mut Now) -> Option<Arc<Talk>> {
         self.rests -= now.dt;
         let him = now.view.eye.truncate();
-        let free = now.at_peace() && !now.parish.is_accused() && now.parish.mounted.is_none();
+        // Whom the law needs has no time for this.
+        let calm = now.at_peace() && !now.parish.is_accused();
+        let free = calm && now.parish.mounted.is_none();
         let mut sent = vec![];
         let mut begins = None;
         let due: Vec<_> = now.parish.who_is_due().collect();
@@ -792,7 +807,7 @@ impl Speech {
             if talk.cast().any(|who| !now.cast.contains(who)) {
                 continue;
             }
-            for (who, [at, to]) in &talk.stands {
+            for (who, [at, to]) in talk.stands.iter().filter(|_| calm) {
                 let at = Vec2::from(*at);
                 let looks = Vec2::from(*to);
                 let post = Stand {

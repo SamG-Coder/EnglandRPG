@@ -1,6 +1,6 @@
 # Eight scenes, written out
 
-To hear how it should sound. The speech is reconstructed and in modern English on purpose, with short words and nobody explaining their feelings. The few Latin words follow the usual wording of a royal pardon and of the burial service. Names, village and events are ours unless [the story](README.md) says otherwise.
+To hear how it should sound. The speech is reconstructed and in modern English on purpose, with plain words and nobody explaining their feelings. The few Latin words follow the usual wording of a royal pardon and of the burial service. Names, village and events are ours unless [the story](README.md) says otherwise.
 
 `>` marks what the player can say or do.
 
@@ -54,17 +54,27 @@ ADAM. Have they got a cart?
 
 ## Home
 
-*Monday 4 September 1368, after sunset. West Row. William comes up from the pond track with a sack on his shoulder. Two people at a gate look at him and then past him, down the road. An old man with keys on his belt gets up from a wall.*
+*Monday 4 September 1368, after sunset. William comes up the road from Beverley with a sack on his shoulder. Two people at a gate look at him and then past him, down the road. An old man with keys on his belt gets up from a wall.*
 
-RICHARD. You came in at Hull.
+RICHARD. You're Margaret's Will. I've been watching you come up that road, and I wasn't sure of you until the corner.
 
-WILLIAM. On Friday.
+WILLIAM. I came in at Hull on Friday. I've been walking since.
 
-RICHARD. Did you see our Robert?
+RICHARD. At Hull? Then you came right past the quays. Our Robert has worked down there for three years now. Did you see anything of him?
 
-WILLIAM. It's a big place.
+`>` *It's a big place, Richard. I was only there for one night.*
 
-RICHARD. It is. *He thinks about it.* He'd have been at work.
+> RICHARD. I suppose it is. He'd have been at work when you came by, and you could walk straight past him without knowing.
+
+`>` *I asked for him along the quays, but nobody knew the name.*
+
+> RICHARD. No, they wouldn't. The year I was at Beverley they called me Wharram, because nobody could be bothered to learn the rest.
+
+RICHARD. John Carter takes him something from us every Michaelmas. Last year it was a belt, because he goes through belts like a carthorse. I'd go down myself, but who would see to the corn? *He looks down the road.* And where have you left Adam? Your mother has told everybody who'd listen that there'd be two of you for the ploughing.
+
+WILLIAM. He isn't with me.
+
+RICHARD. No, I can see that. She ought to hear about it before I do. She's gone down to the pond for water. Take the pails off her, and if she starts about the land tonight, let her talk.
 
 *His mother is coming from the pond with two pails. She puts one down.*
 
@@ -76,45 +86,45 @@ MARGARET. Is Adam seeing to the horse?
 
 MARGARET. Take that one, then. Mind, it leaks.
 
-*Indoors. A fire, three stools. Cecily puts out four bowls.*
+*Indoors. A fire, three stools. Cecily has put out four bowls.*
 
-CECILY. Is that a sword?
+MARGARET. Come to the fire and let me look at you. There's pottage left. You can finish the bread too, if you don't mind that it's Thursday's.
 
-MARGARET. Eat. Walter has our strips. He ploughed and he sowed and we get the half of it. It was that or thistles.
+WILLIAM. Are those Walter Colynson's sheaves on our strips?
 
-CECILY. He's got a man who talks to the oxen.
+MARGARET. Half of them are ours. I'd nobody to plough with both of you away, so he did it and keeps the other half. It was that or a field of thistles. But it won't pay what I owe the lord. If nobody works the land he can give it to somebody else, and then your sister and I go out by the day, like Maud. I've been counting on the two of you for Michaelmas. Where did you leave your brother?
 
-MARGARET. Where did you leave your brother?
+`>` *He died in a bed, and there was a priest with him.*
 
-`>` *He died in a bed. There was a priest.*
-
-> MARGARET. What was he called, the priest?
+> MARGARET. In a bed? That's more than I thought he'd have, out there. What was the priest called? I'd like to tell Sir Thomas.
 >
-> WILLIAM. Pedro.
+> WILLIAM. Pedro, I think. Half of them seemed to be called that.
 >
-> MARGARET. Pedro. *She says it twice more, to keep it.* Sir Thomas can pray for him as well, then.
+> MARGARET. Then Adam shall have a mass on Sunday, and this Pedro can go in with him, if Sir Thomas will do two for a penny.
 
-`>` *He was sick when we marched.*
+`>` *He was sick when we marched, and there was no cart for him.*
 
-> MARGARET. Sick how?
+> MARGARET. Sick with what? He's had that cough every winter since he was six.
 >
-> WILLIAM. Hot.
+> WILLIAM. It wasn't the cough. He was burning hot, and in the morning he couldn't find his other shoe.
 >
-> MARGARET. Did he know you?
+> MARGARET. But he knew you, when you went?
 >
-> WILLIAM. Yes.
+> WILLIAM. He knew me. We talked for a while, until the horn blew.
 >
-> MARGARET. Then he'll know the way.
+> MARGARET. Then he'll ask his way home when he's better. He could always get things out of people. You got here, so it can be done.
 
 `>` *I don't know where he is.*
 
-> MARGARET. On the road, then.
+> MARGARET. How can you not know? You went off side by side, and I told you to look after each other.
 >
-> WILLIAM. I don't know.
+> WILLIAM. Half the company was sick. People got left behind all along the road, and I've asked everybody who came back.
 >
-> MARGARET. He never could say when he was coming.
+> MARGARET. Then he's still on the road somewhere. He never could tell me when he'd be home, not even when I'd sent him to Malton for nails.
 
-*Whatever he says, the fourth bowl stays where it is. In the morning it has been washed and put out again.*
+WILLIAM. You've put out four bowls, Mother, and there are only three of us.
+
+MARGARET. I know how many we are. I've done it every evening since you went. I'm not going to stop because one of you has come home.
 
 ## The sheet
 

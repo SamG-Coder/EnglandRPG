@@ -268,3 +268,53 @@ fn who_finds_the_player_in_his_only_way_says_so() {
         assert!(stage.living.cue().is_none());
     }
 }
+
+/// Alan and Nicholas trade while they work. What the story has them say comes
+/// first, and afterwards they trade as before.
+#[test]
+fn who_has_something_to_say_does_not_only_sell() {
+    let corner = Vec2::new(150., 100.);
+    let ground = [Vec2::new(-230., -330.), Vec2::new(200., 150.)];
+    let floor = Footing::level(ground, corner).unwrap();
+    let mut stage = Stage::new(&CAST, Rounds::all(), floor, corner);
+    stage.village().all.truncate(CAST.len() - 1);
+    let (year, month, day) = (1368, 9, 6);
+    let then = Moment::at(Date { year, month, day }, 10.5);
+    let parish = &mut stage.living.parish;
+    parish.pass(then.since(parish.now), false);
+    stage.moves(corner);
+    stage.run(30., 0.5);
+    let nicholas = 1;
+    before(&mut stage, nicholas);
+    assert_eq!(stage.living.hint, "X   Trade with Nicholas Smyth");
+    stage.living.parish.story.had.remove("first-sword");
+    before(&mut stage, nicholas);
+    assert_eq!(stage.living.hint, "X   Talk to Nicholas");
+    let line = says(&mut stage).unwrap();
+    assert!(line.starts_with("Nicholas: Show it me."), "{line}");
+}
+
+/// In the rain too, wherever he goes just then.
+#[test]
+fn alan_can_be_asked_in_the_rain() {
+    let corner = Vec2::new(150., 100.);
+    let ground = [Vec2::new(-230., -330.), Vec2::new(200., 150.)];
+    let floor = Footing::level(ground, corner).unwrap();
+    let mut stage = Stage::new(&CAST, Rounds::all(), floor, corner);
+    stage.village().all.truncate(CAST.len() - 1);
+    let (year, month, day) = (1368, 9, 5);
+    let then = Moment::at(Date { year, month, day }, 15.);
+    let parish = &mut stage.living.parish;
+    parish.pass(then.since(parish.now), false);
+    parish.story.had.remove("first-fight");
+    stage.moves(corner);
+    stage.weather.rate = 0.5;
+    stage.run(2.5, 1. / 30.);
+    let at = [corner + Vec2::new(-0.4, -1.4), corner];
+    stage.living.systems.folk.bring("alan", at);
+    for _ in 0..14 {
+        stage.view = scene::Camera::new(stage.view.eye, at[0].extend(1.55), 60.).unwrap();
+        stage.draw(1. / 30.);
+    }
+    assert_eq!(stage.living.hint, "X   Talk to Alan");
+}

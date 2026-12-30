@@ -8,32 +8,43 @@
  "stands": {"richard": [[0.2, -14.1], [0.9, -26]]},
  "parts": {
   "start": [
-   {"who": "richard", "say": "You came in at Hull.", "shot": "both"},
-   {"who": "william", "say": "On Friday."},
-   {"who": "richard", "say": "Did you see our Robert?"},
+   {"who": "richard", "say": "You're Margaret's Will. I've been watching you come up that road, and I wasn't sure of you until the corner.", "shot": "both"},
+   {"who": "william", "say": "I came in at Hull on Friday. I've been walking since."},
+   {"who": "richard", "say": "At Hull? Then you came right past the quays. Our Robert has worked down there for three years now.", "hand": "open"},
+   {"who": "richard", "say": "Did you see anything of him?"},
    {"ask": [
-    {"say": "It's a big place.", "then": "big"},
-    {"say": "I asked for him. Nobody knew the name.", "then": "asked"},
-    {"say": "(Shake your head.)", "then": "big"}
+    {"say": "It's a big place, Richard. I was only there for one night.", "then": "big"},
+    {"say": "I asked for him along the quays, but nobody knew the name.", "then": "asked"},
+    {"say": "(Shake your head.)", "then": "shook"}
    ]}
   ],
   "big": [
-   {"who": "richard", "say": "It is."},
-   {"wait": 1.6, "who": "richard", "shot": "close", "looks": "away"},
-   {"who": "richard", "say": "He'd have been at work."},
-   {"go": "adam"}
+   {"who": "richard", "say": "I suppose it is. He'd have been at work when you came by, and you could walk straight past him without knowing."},
+   {"wait": 1.4, "who": "richard", "shot": "close", "looks": "away"},
+   {"go": "parcel"}
+  ],
+  "shook": [
+   {"wait": 1.0, "who": "richard", "shot": "close", "looks": "away"},
+   {"who": "richard", "say": "Well, he'd have been at work when you came by. You could walk straight past him without knowing."},
+   {"go": "parcel"}
   ],
   "asked": [
-   {"who": "richard", "say": "No. They'd call him something else down there."},
+   {"who": "richard", "say": "No, they wouldn't. The year I was at Beverley they called me Wharram, because nobody could be bothered to learn the rest."},
    {"wait": 1.4, "who": "richard", "shot": "close", "looks": "down"},
-   {"who": "richard", "say": "They called me Wharram, the year I was at Beverley."},
+   {"go": "parcel"}
+  ],
+  "parcel": [
+   {"who": "richard", "say": "John Carter takes him something from us every Michaelmas."},
+   {"who": "richard", "say": "Last year it was a belt, because he goes through belts like a carthorse."},
+   {"who": "richard", "say": "I'd go down myself, but who would see to the corn?"},
    {"go": "adam"}
   ],
   "adam": [
-   {"who": "richard", "say": "Is your brother behind you?", "hand": "open"},
-   {"who": "william", "say": "No.", "shot": "close"},
+   {"who": "richard", "say": "And where have you left Adam? Your mother has told everybody who'd listen that there'd be two of you for the ploughing.", "hand": "open"},
+   {"who": "william", "say": "He isn't with me.", "shot": "close"},
    {"wait": 1.3, "who": "richard", "shot": "heard"},
-   {"who": "richard", "say": "Go on up, then. Your mother has gone for the water."}
+   {"who": "richard", "say": "No, I can see that. She ought to hear about it before I do."},
+   {"who": "richard", "say": "She's gone down to the pond for water. Take the pails off her, and if she starts about the land tonight, let her talk."}
   ]
  }
 }

@@ -34,7 +34,7 @@ There are two ways to do it, and both have been tried in the game with DLSS 5.
 
 `ENGLANDRPG_LENS=rays` shows the first way and `ENGLANDRPG_LENS=sharp` none, for comparisons.
 
-While somebody is shown alone the eyes of the picture help him out of the shade by two thirds of what he lacks, and by 1.8 stops at the most, as a man with a lamp would beside a lens. Where a torch stands right beside his face they close by up to 1.3 stops.
+While somebody is shown alone the eyes of the picture help him out of the shade by four fifths of what he lacks, and by 2.8 stops at the most, as a man with a lamp would beside a lens. Where a torch stands right beside his face they close by up to 1.3 stops.
 
 ## Mouths and hands
 

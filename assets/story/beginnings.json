@@ -787,8 +787,8 @@
       "adam"
      ],
      "because": [],
-     "what": "Before the nights get cold the cattle come down from the hill. Ewen and his sister Muriel count them through the gap in the dyke, and one is missing, the red one with the white foot. Behind them walks an Englishman whom the castle has hired since the spring. He has lost four toes in Spain and is supposed to learn which cow is whose. For him they are all brown. From the ridge one sees the castle on the water, and above its kitchen there is more smoke than thirteen men need.",
-     "play": "Bring the cattle down along the burn. Look for the red one in the birches and by the water. She is not there. Her hide hangs on the castle wall.",
+     "what": "Before the nights get cold the herd comes down from the hill. When Ewen's father counted it through the gap in the dyke yesterday, one was missing, the red one with the white foot. So Ewen goes up to the summer huts once more, to look for her and to bring down the butter. His sister Muriel has come along with the pony, and an Englishman whom the castle has hired since the spring. He has lost four toes in Spain, and he is supposed to learn which cow is whose, though for him they are all brown. From the ridge one sees the castle on the water, and above its kitchen there is more smoke than thirteen men need.",
+     "play": "Take the pony down along the burn, and look for the red cow in the birches and by the water. She is not there. Her hide hangs on the castle wall.",
      "choice": {
       "id": "cow",
       "asks": "ruari",
@@ -1002,7 +1002,7 @@
      "lesson": "walk",
      "when": "down from the hill",
      "who": "ruari",
-     "what": "The cattle go by themselves, more or less. Somebody has to run round the burn when they do not.",
+     "what": "Yesterday the whole herd came down here, and the path is nothing but mud. Whoever is looking for a cow has to go round by the burn in any case.",
      "quick": "Whoever knows the hill cuts across the shoulder of it."
     },
     {
@@ -1079,7 +1079,7 @@
      "lesson": "law",
      "when": "at the gate",
      "who": "duncan",
-     "what": "A man from over the water has a cow with a cut ear, and Ruari says that it is his. Duncan holds court on the bridge. Who saw it, and will he swear?",
+     "what": "A man from over the water has a cow at home with a cut ear, and Ruari says that it is his. Duncan holds court on the bridge. Who saw it, and will he swear?",
      "quick": "Whoever has seen nothing has to say nothing."
     }
    ],
@@ -1096,7 +1096,7 @@
     "hut": "It is his sister's house. He has to say to whom he gave the letter.",
     "roll": "He knows every one in the glen who can stand still for a morning.",
     "count": "He is counted twice, once on each side.",
-    "water": "They are his father's cattle, and he knows one of those who come.",
+    "water": "Two of the ponies are his father's, and he knows one of those who come.",
     "boat": "He has the oars, for he knows the water.",
     "friars": "He carries messages between the friars and the glen until Adam can stand."
    },

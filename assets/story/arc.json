@@ -2412,7 +2412,7 @@
         "muriel",
         "ewen"
       ],
-      "what": "Adam lives against the inner wall in a house of turf and wattle, with a fire in the middle and a woman called Muriel, whose father has cattle in the glen. She understands more than she says. Muriel's brother Ewen sits by the fire. It was he who carried the letter as far as York, and he has just heard to whom he gave it. In a basket lies a girl of seven months. She is called Margaret. He had not known what to write before he knew that she was coming, says Adam, except something about a cart. And Maurice writes nothing twice for nothing. The burgess has sold his forty shillings to Duncan, and Duncan takes off for bread, for the winter and for four toes. Muriel puts out four bowls, and there are only three of them who can eat. That is for whoever comes, says Adam. It is done here. He has never forgiven the village for one thing, he says, and it is the smell of Walter's pigs. Then he wants to hear everything, who is dead first. When William comes to the six cold houses, Adam stops him. You did not know? Everybody knew.",
+      "what": "Adam lives against the inner wall in a house of turf and wattle, with a fire in the middle and a woman called Muriel, whose father has cattle in the glen. She understands more than she says. Muriel's brother Ewen sits by the fire. It was he who carried the letter as far as York, and he has just heard to whom he gave it. Behind the wattle a girl of seven months is asleep. She is called Margaret. He had not known what to write before he knew that she was coming, says Adam, except something about a cart. And Maurice writes nothing twice for nothing. The burgess has sold his forty shillings to Duncan, and Duncan takes off for bread, for the winter and for four toes. Muriel puts out four bowls, and there are only three of them who can eat. That is for whoever comes, says Adam. It is done here. He has never forgiven the village for one thing, he says, and it is the smell of Walter's pigs. Then he wants to hear everything, who is dead first. When William comes to the six cold houses, Adam stops him. You did not know? Everybody knew.",
       "play": "Eat, name the dead, hold the child. If William has come in the blue coat Ewen stands up when he sees it. Adam asks one question. What did she say, when you came home without me?",
       "choice": {
         "id": "hut",
@@ -2548,8 +2548,8 @@
         "duncan",
         "muriel"
       ],
-      "what": "Whoever has counted a garrison talks about it, and so does whoever has stood on the wall for a penny. On the night of Epiphany two boats come over the loch without a light. Fourteen men from the west side want the cattle in the yard, and they know how few there are to stop them. The king's peace has been sworn at Inverness for seven weeks. Adam is on the stair above the water gate, because he does not sleep much. When it is over he lies at the foot of the stair with a leg that points the wrong way.",
-      "play": "Hear the oars. Wake whoever there is, and hold the stair, which is as wide as one man. Or open the yard gate and let the cattle out into the dark, so that nobody has anything to fight for.",
+      "what": "Whoever has counted a garrison talks about it, and so does whoever has stood on the wall for a penny. On the night of Epiphany two boats come over the loch without a light. Fourteen men from the west side want the ponies in the yard, and they know how few there are to stop them. The king's peace has been sworn at Inverness for seven weeks. Adam is on the stair above the water gate, because he does not sleep much. When it is over he lies at the foot of the stair with a leg that points the wrong way.",
+      "play": "Hear the oars. Wake whoever there is, and hold the stair, which is as wide as one man. Or open the stable and let the ponies out into the dark, so that nobody has anything to fight for.",
       "choice": {
         "id": "night",
         "asks": "duncan",
@@ -2558,14 +2558,14 @@
             "id": "stair",
             "text": "Hold the stair.",
             "sets": {
-              "cattle": "kept"
+              "ponies": "kept"
             }
           },
           {
-            "id": "cattle",
-            "text": "Open the gate and drive the cattle out.",
+            "id": "ponies",
+            "text": "Open the stable and drive the ponies out.",
             "sets": {
-              "cattle": "out"
+              "ponies": "out"
             }
           }
         ]
@@ -2573,14 +2573,14 @@
       "fight": {
         "with": "four men on the stair, one after the other",
         "arms": "axes, a sword, knives",
-        "avoid": "Open the yard gate and drive the cattle out into the dark.",
+        "avoid": "Open the stable and drive the ponies out into the dark.",
         "by": [
           "stair"
         ],
         "lost": {
-          "text": "They step over William on the stair and take eleven head of cattle over the loch. Somebody has put a coat under his head.",
+          "text": "They step over William on the stair, and seven ponies swim after their boats across the loch. Somebody has put a coat under his head.",
           "sets": {
-            "cattle": "lost"
+            "ponies": "lost"
           }
         }
       },
@@ -4135,28 +4135,28 @@
       "text": "On the king's roll of Urquhart stands an archer called Alan of the Wolds. Two shillings of wages wait for him."
     },
     {
-      "id": "cattle-kept",
+      "id": "ponies-kept",
       "at": "north",
       "if": [
-        "cattle=kept"
+        "ponies=kept"
       ],
-      "text": "Urquhart has all its cattle, and two axes that nobody has asked for since."
+      "text": "Urquhart has all its ponies, and two axes that nobody has asked for since."
     },
     {
-      "id": "cattle-out",
+      "id": "ponies-out",
       "at": "north",
       "if": [
-        "cattle=out"
+        "ponies=out"
       ],
-      "text": "Duncan's men needed three days to find the cattle of Urquhart in the snow. One cow stood in the chapel."
+      "text": "Duncan's men needed three days to find the ponies of Urquhart in the snow, and the last of them stood in the chapel."
     },
     {
-      "id": "cattle-lost",
+      "id": "ponies-lost",
       "at": "north",
       "if": [
-        "cattle=lost"
+        "ponies=lost"
       ],
-      "text": "Eleven head of cattle from Urquhart are on the west side of the loch. Muriel's father can name every one of them."
+      "text": "Seven ponies from Urquhart are on the west side of the loch, and Muriel's father can name every one of them."
     },
     {
       "id": "leg-kept",
