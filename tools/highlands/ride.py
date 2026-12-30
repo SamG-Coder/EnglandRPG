@@ -94,6 +94,7 @@ class Leg(urquhart.Place):
         for name, q in copies.items():
             self.borrow(name).extend(q.tolist())
         print('plants', len(self.plants), 'tufts', sum(map(len, copies.values())), flush=True)
+        self.underfoot(lambda x, y: urquhart.trodden(self.land.ways, x, y), (-36., 36., -150., 150.), 11.)
 
     def grow_galtres(self):
         wooded = self.land.wooded

@@ -314,10 +314,14 @@ def courts(place):
     place.solid.append(city_ground.rectangle((-2.6, -9.4), (1., 0.), (1.3, .9)))
 
 
+# The paths in the courts that people use every day, and half their width.
+PAVED = [([[(-3., 2.2), (3.5, -2.6), (9., -6.), (18., -8.6), (27., -5.6), (32.8, -5.2), (35.4, -8.6)], [(18., -8.6), (20.4, -10.6), (21.4, -12.4)], [(32.8, -5.2), (33.2, 6.), (34., 17.), (35.6, 28.5)]], 1.30),
+         ([[(9., -6.), (2., -14.), (-3.6, -23.), (-7.4, -31.), (-9., -38.), (-7.6, -46.), (-4., -54.), (1.2, -59.2), (3.1, -60.4)], [(9., -6.), (10.2, .6), (11.6, 4.6), (13.8, 6.1)]], .92),
+         ([[(-3.6, -23.), (-3.4, -25.6)], [(-9., -38.), (-3., -40.4), (.4, -40.8)], [(-4., -54.), (-7.2, -57.4), (-9.4, -58.6)], [(-7.2, -57.4), (-9.6, -62.6), (-12.6, -66.6)]], .68)]
+
+
 def paths(place):
-    """Cobbles where carts and hooves would otherwise sink: through the gate, to the
-    hall and the kitchen, and down to the water gate."""
-    for line, half, share in (([(-3., 2.2), (3.5, -2.6), (9., -6.), (18., -8.6), (27., -4.5), (31.6, 2.)], 1.35, .85), ([(18., -8.6), (20.4, -11.2)], 1.1, .8),
-                              ([(9., -6.), (4., -13.), (0., -17.), (-2.8, -22.), (-4.2, -25.2)], .95, .55), ([(31.6, 2.), (33.4, 12.), (34.4, 24.)], .9, .5),
-                              ([(1., -36.), (.6, -42.)], 1.2, .7), ([(-10., -66.6), (-18.4, -66.0)], .9, .6)):
-        stones.pave(place, line, half, share)
+    """Stones where carts and hooves would otherwise sink: through the gate to the hall,
+    the kitchen and the tower, and narrower ones to all other doors."""
+    for lines, half in PAVED:
+        stones.pave(place, lines, half)

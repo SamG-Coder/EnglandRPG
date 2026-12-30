@@ -30,6 +30,7 @@ import loch  # noqa: E402
 import shores  # noqa: E402
 import steading  # noqa: E402
 import strone  # noqa: E402
+import underwood  # noqa: E402
 import weather  # noqa: E402
 import wildwood  # noqa: E402
 import wood  # noqa: E402
@@ -41,6 +42,15 @@ TREES = [Path(q) for q in sys.argv[4:]]
 PITCH = .25                                   # metres to a cell of the walkable map
 # how far he comes: west and south, east and north
 WALK = np.array([-480., -232.]), np.array([96., 512.])
+
+
+def trodden(ways, x, y, reach=34.):
+    """Metres to the next trodden earth."""
+    out = np.full(len(x), 99.)
+    for way in ways:
+        on, off, _ = way.near(x, y, reach)
+        out[on] = np.minimum(out[on], abs(off)-way.half)
+    return out
 
 
 class Place(city_build.City):
@@ -187,6 +197,30 @@ class Place(city_build.City):
         for name, rows in copies.items():
             self.borrow(name).extend(rows.tolist())
         print('tufts', sum(map(len, copies.values())), flush=True)
+        ways = self.land.ways[:-3]
+        self.underfoot(lambda x, y: np.where(self.land.rock.court(x, y) > -1., 99., trodden(ways, x, y)), (-478., 94., -230., 510.))
+
+    def underfoot(self, far, box, reach=4.6):
+        """The turf beside the ways and the floor of the woods round them."""
+        underwood.verges(self, far, box, reach)
+        for name, rows in underwood.tufts(self.land, far, box).items():
+            self.borrow(name).extend(rows.tolist())
+        underwood.lie(self, far, box)
+        self.plants = self.plants+wood.sized(wildwood.rows(self.land, underwood.plants(self.land, far, box)))
+        print('with the floor of the woods', len(self.plants), 'plants', flush=True)
+
+    def write(self):
+        # One stone does for all of them, and saves its map,
+        for v in [it[0] for _, it in self.parts]+[mesh.arrays()[0] for mesh in self.stock.values()]:
+            v[v[:, 12] == kit.KIND['limestone'], 12] = kit.KIND['crag']
+            # and one map of the soil under trees, for the leaves that lie on it too
+            v[v[:, 12] == kit.KIND['loam'], 12] = kit.KIND['litter']
+        # and what found no place is left out
+        for name in [k for k, rows in self.patches.items() if not len(rows)]:
+            del self.patches[name]
+            self.stock.pop(name, None)
+            self.lent.pop(name, None)
+        super().write()
 
     def planted(self, plants):
         """Bring the files of what grows here."""

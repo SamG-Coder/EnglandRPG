@@ -15,7 +15,7 @@ from path import dice  # noqa: E402
 from quick import blots, noise  # noqa: E402
 from weather import smooth  # noqa: E402
 
-PATCH, PAVINGS = .55, 5                 # half the width of a piece of paving, and how many there are
+PATCH, PAVINGS = .55, 7                 # half the width of a piece of paving, and how many there are
 
 
 def red(rng, k):
@@ -94,28 +94,37 @@ def paving(rng):
     return m
 
 
-def pave(place, line, half, share=1.):
-    """Paving along a line in the courts, with holes where stones are gone."""
-    line = np.asarray(line, float)
-    d = np.linalg.norm(np.diff(line, axis=0), axis=1)
-    m = np.concatenate([[0.], np.cumsum(d)])
-    rng = place.lone('paving', *np.round(line[0], 1))
-    step = PATCH*1.22
-    for s in np.arange(0., m[-1], step):
-        o = np.array([np.interp(s, m, line[:, k]) for k in (0, 1)])
-        e = np.array([np.interp(min(s+.1, m[-1]), m, line[:, k])-np.interp(min(s+.1, m[-1])-.1, m, line[:, k]) for k in (0, 1)])
-        e /= max(np.hypot(*e), 1e-6)
-        side = np.array([-e[1], e[0]])
-        n = max(1, int(round(2.*half/step)))
-        for k in range(n):
-            q = o+side*((k+.5)*2.*half/n-half)+rng.normal(0., .06, 2)
-            p = np.array([[*q, 0.]])
-            if blots(p, 2.6, 1411)[0]*.6+blots(p, .9, 1412)[0]*.4 > .34+.34*share:
+def pave(place, lines, half):
+    """Paving along the paths of the courts. In the middle it is whole. At its sides
+    the stones sink into the earth, and here and there a few have gone down."""
+    from path import dice as chance
+    step = PATCH*1.10
+    done = getattr(place, 'paved', None)
+    if done is None:
+        done = place.paved = set()
+    for line in lines:
+        line = np.asarray(line, float)
+        # every place on a net of its own gets one piece at the most, so that paths may meet
+        lo, hi = line.min(0)-half-1., line.max(0)+half+1.
+        i, j = (v.ravel() for v in np.meshgrid(np.arange(int(lo[0]//step), int(hi[0]//step)+2), np.arange(int(lo[1]//step), int(hi[1]//step)+2), indexing='ij'))
+        x, y = (i+.5*(j % 2)+.16*(chance(i, j, 1413)-.5))*step, (j+.16*(chance(i, j, 1414)-.5))*step
+        off = abs(strone.Line(line).near(x, y)[1])
+        p = np.stack([x, y, 0.*x], 1)
+        rim = half*(1.+.22*(blots(p, 2.3, 1411)-.5))-off
+        on = (rim > -.30) & (place.land.rock.court(x, y) > .35)
+        for ring, _ in strone.ROOMS[:1]+strone.ROOMS[1:2]+strone.ROOMS[3:]:
+            on &= strone.signed(ring, x, y) < -.12
+        x, y, i, j, rim, p = (v[on] for v in (x, y, i, j, rim, p))
+        sunk = .050*smooth((.22-rim)/.50)+.022*smooth((blots(p, 1.7, 1412)-.62)/.14)
+        z = place.land.height(x, y)
+        dx, dy = place.land.slope(x, y, .5)
+        for a, b, c, d, e, f, g, h in zip(x, y, z, sunk, i, j, dx, dy):
+            if (int(e), int(f)) in done:
                 continue
-            v = int(rng.integers(PAVINGS))
-            z = float(place.land.height(*q))
-            dx, dy = place.land.slope(*q, .5)
-            place.prototype(f'Cobbles {v}', lambda v=v: paving(place.own('cobbles', v))).append([*q, z+.004, rng.uniform(0., 6.28), rng.uniform(.94, 1.1), float(dx), float(dy)])
+            done.add((int(e), int(f)))
+            v = int(chance(e, f, 1415)*PAVINGS)
+            place.prototype(f'Cobbles {v}', lambda v=v: paving(place.own('cobbles', v))).append(
+                [a, b, c+.006-d, 6.2831*float(chance(e, f, 1416)), .96+.12*float(chance(e, f, 1417)), float(np.clip(g, -1.3, 1.3)), float(np.clip(h, -1.3, 1.3))])
 
 
 def shore(place):

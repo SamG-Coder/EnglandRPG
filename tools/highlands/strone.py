@@ -155,7 +155,7 @@ class Rock:
         go = np.full(len(a), 99.)
         for way in COURT_WAYS:
             go = np.minimum(go, abs(way.near(a, b)[1]))
-        trod = .34+.44*np.exp(-(go/4.2)**2)
+        trod = .27+.46*np.exp(-(go/3.4)**2)
         worn = court*smooth((trod+.9*(blots(p, 3.8, 41)-.5)+.5*(blots(p, 1.1, 42)-.5)+.25*(noise(p, .4, 43)-.5)-.42)/.2)
         # On the motte and at the foot of the walls more grass has held on.
         worn *= 1.-.75*smooth((own-16.)/3.)
@@ -322,7 +322,7 @@ class Way:
         if not len(on):
             return z
         p = np.stack([x[on], y[on], 0.*off], 1)
-        half = self.half*(1.+.9*(blots(p, 7., self.seed)-.5)+.5*(blots(p, 1.9, self.seed+1)-.5))
+        half = self.half*(1.+.62*(blots(p, 7., self.seed)-.5)+.26*(blots(p, 1.9, self.seed+1)-.5))
         out = abs(off)-half
         end = smooth(np.minimum(run, self.metres[-1]-run)/3.)
         court = look['court'][on]
@@ -335,18 +335,19 @@ class Way:
                 rut = np.exp(-((abs(line)-.73)/.115)**2)
                 deep = self.wheels*much*(.5+.9*noise(p, 2.6, self.seed+8))
                 bed -= deep*rut-.25*deep*np.exp(-((abs(line)-.95)/.10)**2)
-                look['wet'][on] = np.maximum(look['wet'][on], rut*much*smooth((blots(p, 4.1, self.seed+9)-.42)/.2)*(out < 0.))
+                look['wet'][on] = np.maximum(look['wet'][on], rut*much*smooth((blots(p, 4.1, self.seed+9)-.38)/.34)*smooth(-out/.5))
         w = smooth(1.-out/np.maximum(2.2+.8*abs(z[on]-level), .5))*end*(1.-court)
         # Where a burn crosses it the way goes down into the water and up again.
         ford = look['stream'][on] if 'stream' in look else 0.
         w = w*(1.-.94*ford)
         z = z.copy()
-        z[on] += w*(bed+.55*np.maximum(out, 0.)*np.sign(z[on]-bed)*smooth(abs(z[on]-bed)/.3)-z[on])*(out < 6.)
-        worn = (1.-ford)*smooth((.35-out+.5*(noise(p, .6, self.seed+4)-.5)+.3*(noise(p, .2, self.seed+5)-.5))/.5)*self.used
+        z[on] += w*(bed+.55*np.maximum(out, 0.)*np.sign(z[on]-bed)*smooth(abs(z[on]-bed)/.3)-z[on])*smooth((6.-out)/.5)
+        # From the bare middle it fades through earth that is trodden now and then into the grass.
+        worn = (1.-ford)*smooth((.95-out+1.0*(noise(p, .85, self.seed+4)-.5)+.75*(noise(p, .27, self.seed+5)-.5)+.4*(noise(p, .10, self.seed+10)-.5))/(1.1+.55*self.half))*self.used
         look['bare'][on] = np.maximum(look['bare'][on], worn*np.maximum(end, court))
         look['way'][on] = np.minimum(look['way'][on], out)
         # Water stands in it where it is trodden deepest.
-        look['wet'][on] = np.maximum(look['wet'][on], smooth((blots(p, 3.3, self.seed+6)-.55)/.2)*worn)
+        look['wet'][on] = np.maximum(look['wet'][on], smooth((blots(p, 3.3, self.seed+6)*.75+noise(p, .8, self.seed+11)*.25-.50)/.38)*worn**2)
         return z
 
 

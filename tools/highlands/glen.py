@@ -46,6 +46,7 @@ def most(a, b, k):
 
 class Glen:
     wet = True                      # it has a shore on which waves run up
+    lush = .56                      # how much of the short turf is green
     bed = -6.                       # land that lies lower than this is under the water
     lens = 10.                      # how high whoever looks at the hills stands, about
 
@@ -250,7 +251,7 @@ class Glen:
             white = snow(np.column_stack([x, y, 0.*x]), z, steep, crag)[:, None]
             tone += (np.array([.76, .78, .81])*np.exp(.10*(mid-.5))[:, None]-tone)*white
             share = share*(1.-white[:, 0])
-        kind = np.where((beach > .5) | (bed > .55), 1, 0)
+        kind = np.where((beach > .5) | (bed > .55), 1, np.where((under[:, 0] > .42) & (look['bare'] < .5), 2, 0))
         rough = (.8+.2*share)*(1.-.4*smooth((.08-z)/.08)*beach)
         return tone, np.where(kind == 1, 0., share), rough, kind
 
@@ -302,7 +303,7 @@ class Glen:
             if step < 4.:
                 f, same, uv = charts.turned(at, uv, f, size)
                 at, normal, tone, rough, share = (np.concatenate([v, v[same]]) for v in (at, normal, tone, rough, share))
-            for k, name in enumerate(('ground', 'gravel')):
+            for k, name in enumerate(('ground', 'gravel', 'litter')):
                 own = f[pick == k]
                 if len(own):
                     q, own = np.unique(own, return_inverse=True)

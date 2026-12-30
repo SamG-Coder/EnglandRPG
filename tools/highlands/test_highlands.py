@@ -17,6 +17,7 @@ import farmland  # noqa: E402
 import glen  # noqa: E402
 import quick  # noqa: E402
 import strone  # noqa: E402
+import underwood  # noqa: E402
 import weather  # noqa: E402
 
 LIFE = HERE.parents[1]/'assets/life'
@@ -75,6 +76,19 @@ class Numbers(unittest.TestCase):
             x, y = np.full(20, h.door), np.linspace(-3., -1.2, 20)
             for off in (-.22, .22):
                 self.assertLess(strone.signed(q, x+off, y).max(), 0.)
+
+
+class Underwood(unittest.TestCase):
+    def test_what_lies_there_lies_on_the_ground(self):
+        for kind, make in underwood.MAKES.items():
+            for k in range(underwood.MANY[kind]):
+                v, f = make(np.random.default_rng([7, k])).arrays()
+                self.assertGreater(v[:, 2].min(), -.35, kind)
+                self.assertLess(v[:, 2].min(), .03, kind)
+                p = v[:, :3].astype(float)
+                side = np.cross(p[f[:, 1]]-p[f[:, 0]], p[f[:, 2]]-p[f[:, 0]])
+                # its faces look the way their corners say
+                self.assertLess(((side*v[f][:, :, 3:6].mean(1)).sum(1) < 0.).mean(), .02, kind)
 
 
 class People(unittest.TestCase):

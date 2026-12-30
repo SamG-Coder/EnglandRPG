@@ -41,6 +41,7 @@ class Stretch(glen.Glen):
     stones = 0.
     wet = False
     lens = 2.
+    lush = .50
     bed = -1e9
 
     def __init__(self):
@@ -113,17 +114,20 @@ class Stretch(glen.Glen):
         grass += (brown*np.exp(.7*(slow-.5))[:, None]-grass)*heath
         wood = self.wooded(x, y, z)[:, None]
         # fallen leaves under the trees
-        leaves = np.array([.150, .096, .052])*np.exp(.7*(mid-.5)+.5*(fine-.5))[:, None]
-        grass += (leaves-grass)*(.85*wood*smooth((slow+.3*mid-.36)/.2)[:, None])
+        leaves = np.array([.120, .080, .046])*np.exp(.8*(mid-.5)+.6*(fine-.5))[:, None]
+        under = (wood*smooth((slow*.6+.5*mid+.3*wood[:, 0]-.42)/.2)[:, None])[:, 0]*(1.-look['bare'])
+        # moss and shade between them
+        grass += (np.array([.070, .076, .026])-grass)*(.6*wood)
+        grass += (leaves-grass)*(.85*under)[:, None]
         share = (1.-look['bare'])*(1.-.92*look['peat'])*(1.-.9*look['rock'])
-        share *= 1.-.55*(wood[:, 0])*smooth((mid-.35)/.2)
+        share *= 1.-.62*under
         tone = soil*(1.-share[:, None])+grass*share[:, None]
         grey = np.array([.200, .185, .168])*np.exp(.8*(noise(p, 2.3, 88)-.5)+.6*(mid-.5))[:, None]
         tone += (grey-tone)*look['rock'][:, None]
         snow = look['snow'][:, None]
         tone += (np.array([.78, .80, .83])-tone)*snow
         wet = np.clip(look['wet'], 0., 1.)*(1.-share)
-        return tone*(1.-.35*wet)[:, None], share*(1.-snow[:, 0]), (.8+.2*share)*(1.-.45*wet), np.where(look['rock'] > .55, 1, 0)
+        return tone*(1.-.35*wet)[:, None], share*(1.-snow[:, 0]), (.8+.2*share)*(1.-.45*wet), np.where(look['rock'] > .55, 1, np.where((under > .42) & (look['bare'] < .5), 2, 0))
 
 
 class Galtres(Stretch):
@@ -133,6 +137,7 @@ class Galtres(Stretch):
     bends = np.array([0., 0., 0., 0., 1.6, 4.8, 6.6, 5.4, 2.2, .4, 0., 0., 0., 0.])
     soil = np.array([[.190, .150, .108], [.082, .064, .047]])
     wheels, half = .13, 2.1
+    lush = .60
 
     def shaped(self, x, y, z, look):
         # a ditch on the left, that somebody dug to dry the road
