@@ -62,20 +62,6 @@
   ],
   "days": [
    {
-    "id": "simon-tait",
-    "basis": "C, a carrier between two journeys",
-    "legs": [
-     {
-      "from": 0.3,
-      "to": "carriers-yard"
-     },
-     {
-      "from": 12.2,
-      "to": "bed"
-     }
-    ]
-   },
-   {
     "id": "stephen",
     "basis": "C, he stands about in the streets where somebody could use him",
     "legs": [
@@ -91,12 +77,6 @@
    }
   ],
   "rounds": [
-   {
-    "who": "simon-tait",
-    "work": "simon-tait",
-    "rest": "simon-tait",
-    "lodges": "foss-35"
-   },
    {
     "who": "stephen",
     "work": "stephen",
