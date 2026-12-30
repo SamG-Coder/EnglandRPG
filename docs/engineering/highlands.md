@@ -1,6 +1,6 @@
 # Castle Urquhart and the road to it as scenes
 
-[What stood there and how we know](../history/highlands.md) · [The journey in 1369](../history/highland-road.md) · [York](york.md) · [The way to the village](way.md) · [How a place is held in memory](residency.md)
+[What stood there and how we know](../history/highlands.md) · [The journey in 1369](../history/highland-road.md) · [The ride](highland-ride.md) · [York](york.md) · [The way to the village](way.md) · [How a place is held in memory](residency.md)
 
 Four scenes made from numbers by [`tools/highlands`](../../tools/highlands): the castle with its land, 576 by 744 m that one can walk on, and three stretches of road that are seen from a cart or from a pony. All of them stand on the real heights of the country.
 
