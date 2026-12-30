@@ -51,18 +51,21 @@ function stemmed(raw) {
   const bytes = Buffer.from(raw), end = 8 + bytes.readUInt32LE(4)
   const header = JSON.parse(bytes.toString('utf8', 8, end))
   if (header.materials.length === 2) return bytes
-  const [leaf] = header.materials
-  header.materials.unshift({ ...leaf, name: 'bark', maps: leaf.maps.map(m => ({ ...m, width: 4, height: 4 })) })
-  header.levels[0].parts.unshift({ ...header.levels[0].parts[0], name: 'bark', n: 3, i: 3 })
+  const [own] = header.materials
+  // A tree in winter lacks the other one, its leaves.
+  const bare = own.name === 'bark', name = bare ? 'leaf' : 'bark', put = bare ? 'push' : 'unshift'
+  header.materials[put]({ ...own, name, maps: own.maps.map(m => ({ ...m, width: 4, height: 4 })) })
+  header.levels[0].parts[put]({ ...header.levels[0].parts[0], name, n: 3, i: 3 })
   const floats = [
     0, 0, 0, .004, 0, 0, 0, 0, .004, 0, 1, 0, 0, 1, 0, 0, 1, 0, .1, .1, .1, .1, .1, .1, .1, .1, .1, 0, 0, 0, 0, 0, 0]
   const crumb = Buffer.concat([Buffer.from(new Float32Array(floats).buffer), Buffer.alloc(12),
     Buffer.from(new Uint32Array([0, 1, 2]).buffer)])
   const json = Buffer.from(JSON.stringify(header)), size = Buffer.alloc(4)
   size.writeUInt32LE(json.length)
-  const maps = leaf.maps.reduce((sum, m) => sum + 4 * m.width * m.height, 0)
-  return Buffer.concat([bytes.subarray(0, 4), size, json, Buffer.alloc(3 * 64, 128), bytes.subarray(end, end + maps), crumb,
-    bytes.subarray(end + maps)])
+  const maps = own.maps.reduce((sum, m) => sum + 4 * m.width * m.height, 0)
+  const grey = Buffer.alloc(3 * 64, 128), [drawn, solid] = [bytes.subarray(end, end + maps), bytes.subarray(end + maps)]
+  const rest = bare ? [drawn, grey, solid, crumb] : [grey, drawn, crumb, solid]
+  return Buffer.concat([bytes.subarray(0, 4), size, json, ...rest])
 }
 
 // The height of what is really there. TreeGen counts corners that it does not

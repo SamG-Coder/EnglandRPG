@@ -46,6 +46,7 @@ def most(a, b, k):
 
 class Glen:
     wet = True                      # it has a shore on which waves run up
+    bed = -6.                       # land that lies lower than this is under the water
     lens = 10.                      # how high whoever looks at the hills stands, about
 
     def __init__(self):
@@ -371,7 +372,7 @@ class Glen:
         f = f[seen.ravel()[f].any(1)]
         q = p.reshape(-1, 3)
         # The bed of the loch out there is under its water.
-        f = f[(q[f][:, :, 2]+heights.drop(np.hypot(q[f][:, :, 0], q[f][:, :, 1])) > -6.).any(1)]
+        f = f[(q[f][:, :, 2]+heights.drop(np.hypot(q[f][:, :, 0], q[f][:, :, 1])) > self.bed).any(1)]
         turned = np.cross(q[f[:, 1]]-q[f[:, 0]], q[f[:, 2]]-q[f[:, 0]])[:, 2] < 0.
         f[turned] = f[turned][:, ::-1]
         use, f = np.unique(f, return_inverse=True)

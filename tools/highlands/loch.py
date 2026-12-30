@@ -17,15 +17,17 @@ from quick import noise  # noqa: E402
 TAKES, BENDS = (1.25, 2.05, 4.2), 1.333
 
 
-def sheet(land, middle=(0., 0.)):
+def sheet(land, middle=(0., 0.), level=0., first=None):
     """One sheet on rings round the castle, that bends down with the earth. It
     says how deep it is and how much light it takes, for near the shore one
-    looks into it."""
+    looks into it. level is how high it stands, first how far away it begins."""
     turn = np.linspace(0., 2.*np.pi, 1201)
     out = np.concatenate([np.arange(4., 180., 1.6), np.arange(180., 700., 5.), np.geomspace(700., 33000., 150)])
+    if first is not None:
+        out = np.geomspace(first, 33000., 190)
     a, r = np.meshgrid(turn, out, indexing='ij')
     x, y = (middle[0]+r*np.sin(a)).ravel(), (middle[1]+r*np.cos(a)).ravel()
-    ground = land.height(x, y)
+    ground = land.height(x, y)-level
     far = np.hypot(x, y)
     z = np.where(far > 2500., -heights.drop(far), 0.)
     deep = np.where(far < 1700., z-ground, np.where(ground+heights.drop(far)*(far > 2500.) < .5, 9., -9.))
@@ -35,7 +37,7 @@ def sheet(land, middle=(0., 0.)):
     f = np.concatenate([np.stack([s, s+k, s+k+1], 1), np.stack([s, s+k+1, s+1], 1)])
     # Nobody sees what lies in the hill.
     f = f[(deep[f] > np.where(far[f] < 1700., -.6, -1.)).any(1)]
-    p = np.stack([x, y, z], 1)
+    p = np.stack([x, y, z+level], 1)
     turned = np.cross(p[f[:, 1]]-p[f[:, 0]], p[f[:, 2]]-p[f[:, 0]])[:, 2] < 0.
     f[turned] = f[turned][:, ::-1]
     # Streaks of wind, long as the loch, rough beside smooth.

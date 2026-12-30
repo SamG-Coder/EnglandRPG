@@ -41,6 +41,7 @@ class Stretch(glen.Glen):
     stones = 0.
     wet = False
     lens = 2.
+    bed = -1e9
 
     def __init__(self):
         self.leg = legs.Leg(self.name)
@@ -159,6 +160,10 @@ class Border(Stretch):
     soil = np.array([[.235, .175, .120], [.115, .084, .060]])
     grass = np.array([[.098, .108, .032], [.190, .160, .066]])
     wheels, half = .085, 1.9
+
+    @property
+    def bed(self):
+        return -self.leg.sea-.6
 
     def shaped(self, x, y, z, look):
         p = flat(x, y)

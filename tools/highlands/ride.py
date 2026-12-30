@@ -15,6 +15,7 @@ HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import boulders  # noqa: E402
 import ground as city_ground  # noqa: E402
+import loch  # noqa: E402
 import street  # noqa: E402
 import stretch  # noqa: E402
 import urquhart  # noqa: E402
@@ -57,6 +58,10 @@ class Leg(urquhart.Place):
         jobs = [(f'Ground | {level[0]}', (f'{self.name} ground {level[0]}', level),
                  lambda level=level: self.land.sheets([level], box, self.near, self.own('earth', *level))) for level in levels]
         jobs.append(('Mountains', (f'{self.name} mountains', ), lambda: self.land.mountains(1900., 11200.)))
+        if self.name == 'border':
+            # the sea before Berwick
+            self.roles['Loch'] = 'water'
+            self.beside('Loch', self.kept((f'{self.name} sea', ), (*LAND, 'loch'), lambda: loch.sheet(self.land, level=-self.land.leg.sea, first=600.)))
         for name, key, work in jobs:
             mesh = self.kept(key, LAND, work)
             (self.beside if name == 'Mountains' else self.part)(name, mesh)
