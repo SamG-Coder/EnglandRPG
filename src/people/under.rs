@@ -16,6 +16,9 @@ const ORIGIN: IVec3 = IVec3::new(-64, -40, 104);
 /// How far one looks for the next layer, from his skin straight out and from a
 /// garment to either side. A shirt hangs loose round the body.
 const LOOKS: [f32; 2] = [0.160, 0.060];
+/// Where the directions of all that goes through a cell cancel out to less than
+/// this, two walls of a fold lie against each other in it.
+const FOLD: f32 = 0.5;
 /// Cells from the edge of the upper one to where the lower one begins to draw
 /// in, and to where it does so as far as it can.
 const EDGE: [f32; 2] = [2., 9.];
@@ -251,7 +254,9 @@ impl Covered {
         let all: Vec<_> = (middle.into_iter())
             .map(|(sum, count, across)| {
                 let p = sum / count;
-                (p, covered(p, across.normalize_or_zero()))
+                // Skin on skin covers itself, and no line leads out of there.
+                let fold = !cloth && across.length() < FOLD * count;
+                (p, fold || covered(p, across.normalize_or_zero()))
             })
             .collect();
         let open = own.openings(all.iter().map(|(_, covered)| !covered).collect());
@@ -499,6 +504,30 @@ mod tests {
         // Only one of the garments that he may wear covers it.
         let none = super::ways(&own, &[upper, vec![]], true, &walk);
         assert!(none.iter().all(|way| *way == Vec3::ZERO));
+    }
+
+    #[test]
+    fn skin_that_lies_on_skin_is_no_opening_in_a_shirt() {
+        let walk = crate::people::tests::level(0.);
+        let [shoulder, elbow, _] = walk.right_arm();
+        // His arm, and two walls half a cell apart that run out of it towards
+        // his side. The skin of one has twice as many points.
+        let mut own = sleeve(&walk, 0.036, elbow.z - 0.05, shoulder.z);
+        let arm = own.len();
+        let from = elbow.lerp(shoulder, 0.5) + 0.036 * Vec3::X;
+        for k in 0..40 * 40 {
+            let along = Vec3::new(0.002 * (k % 40) as f32, 0., 0.002 * (k / 40) as f32);
+            let floor = (from.y / STEP).floor() * STEP;
+            for (y, n) in [(0.002, Vec3::Y), (0.003, Vec3::Y), (0.006, Vec3::NEG_Y)] {
+                own.push([(from + along).with_y(floor + y), n]);
+            }
+        }
+        let shirt = sleeve(&walk, 0.048, elbow.z - 0.15, shoulder.z + 0.1);
+        let deep = super::deep(&own, std::slice::from_ref(&shirt), false, &walk);
+        let near = |p: Vec3| p.z > elbow.z && p.distance(neck(&walk)) > NECK[0];
+        let all = own[..arm].iter().zip(&deep).filter(|([p, _], _)| near(*p));
+        assert!(all.clone().count() > 1000);
+        assert!(all.into_iter().all(|(_, deep)| *deep));
     }
 
     #[test]

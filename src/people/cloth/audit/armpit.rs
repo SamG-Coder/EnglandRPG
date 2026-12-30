@@ -41,6 +41,8 @@ pub(super) struct Spot {
     pub own: Weights,
     /// How far it goes straight from the arm to the trunk, not on an arc.
     pub sinks: f32,
+    /// The row in which his shoulders tell more of it, or 0.
+    pub row: u32,
     /// How much of it goes with an arm.
     arm: f32,
 }
@@ -48,7 +50,7 @@ pub(super) struct Spot {
 impl Spot {
     /// That corner of the skin, counted from its first one.
     pub fn of(bare: &Bare, i: usize, rest: Vec3, walk: &Walk) -> Self {
-        let (own, sinks) = moved_by(bare, i, rest, walk);
+        let (own, sinks, row) = moved_by(bare, i, rest, walk);
         let k = limb(usize::from(rest.x > 0.));
         let with = |j: usize| [ARM, FOREARM, HAND].contains(&j.wrapping_sub(k));
         let arm = shares(own).filter(|s| with(s.0)).map(|s| s.1).sum();
@@ -56,11 +58,12 @@ impl Spot {
             rest,
             own,
             sinks,
+            row,
             arm,
         }
     }
 
-    /// The same as articulate.comp.
+    /// The same as articulate.comp, but for what his shoulders do.
     pub fn place(&self, bones: &[[[f32; 4]; 2]; JOINTS], joints: &[Rigid; JOINTS]) -> Vec3 {
         let arc = self.own.resolve(bones).point(self.rest);
         let straight: Vec3 = shares(self.own)
@@ -71,12 +74,14 @@ impl Spot {
 }
 
 /// What moves a corner of his bare skin, and how far it goes straight.
-fn moved_by(bare: &Bare, i: usize, p: Vec3, walk: &Walk) -> (Weights, f32) {
+fn moved_by(bare: &Bare, i: usize, p: Vec3, walk: &Walk) -> (Weights, f32, u32) {
     match bare.corner(i, p) {
-        Some([joint, weight, _, more]) => {
-            (bytemuck::cast([joint, weight]), (more >> 24) as f32 / 255.)
-        }
-        None => (weights(p, walk, Region::Body, None), 0.),
+        Some([joint, weight, _, more, row]) => (
+            bytemuck::cast([joint, weight]),
+            (more >> 24) as f32 / 255.,
+            row,
+        ),
+        None => (weights(p, walk, Region::Body, None), 0., 0),
     }
 }
 

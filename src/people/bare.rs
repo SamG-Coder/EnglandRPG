@@ -8,7 +8,10 @@
 //! Where the skin stretches, the light on it no longer goes by the turn of the
 //! joints alone. So every corner knows two others, by which the card finds how
 //! the skin lies there now.
-use super::{Region, Walk, Weights, binding, ramp, skeleton::*, stride::side, weights};
+use super::{
+    Region, Walk, Weights, binding, ramp, shoulders::Shoulders, skeleton::*, stride::side, weights,
+};
+use anyhow::{Result, ensure};
 use glam::{IVec3, Vec3};
 use std::collections::HashMap;
 
@@ -45,13 +48,24 @@ const BENDS: [f32; 2] = [0.040, 0.075];
 const CELL: f32 = 0.012;
 
 pub(crate) struct Bare {
-    cells: HashMap<IVec3, Vec<(Vec3, Weights)>>,
+    cells: HashMap<IVec3, Vec<Place>>,
     /// Two others for each corner of his skin, all counted from its first one.
     beside: Vec<[u32; 2]>,
     /// How tall he is.
     stature: f32,
-    /// The height of his shoulder joints.
-    joint: f32,
+    /// What was worked out for this very skin, if anything was.
+    pub shoulders: Option<Shoulders>,
+}
+
+/// A place of his skin with what moves it.
+#[derive(Clone, Copy)]
+pub(crate) struct Place {
+    at: Vec3,
+    pub own: Weights,
+    /// How far it goes straight between its joints.
+    pub sinks: f32,
+    /// The row in which his shoulders tell more of it, or 0.
+    pub row: u32,
 }
 
 /// The faces near his arms and between them, with each place only once.
@@ -189,44 +203,88 @@ impl Bare {
                 }
             }
         }
-        let mut cells: HashMap<IVec3, Vec<(Vec3, Weights)>> = HashMap::new();
-        for (p, own) in net.points.iter().zip(own) {
-            cells.entry(cell(*p)).or_default().push((*p, own));
+        let mut cells: HashMap<IVec3, Vec<Place>> = HashMap::new();
+        let joint = walk.right_arm()[0].z;
+        for (at, own) in net.points.iter().copied().zip(own) {
+            let sinks = sinks(at.z - joint, elbow(at));
+            let place = Place {
+                at,
+                own,
+                sinks,
+                row: 0,
+            };
+            cells.entry(cell(at)).or_default().push(place);
         }
         let first = *ids.iter().min()?;
         Some(Self {
             cells,
             beside: beside(ids, first, point),
             stature: h,
-            joint: walk.right_arm()[0].z,
+            shoulders: None,
         })
     }
 
+    /// The same with what was worked out for this very skin. `point` tells where a
+    /// corner is, counted from its first one.
+    pub fn with(
+        mut self,
+        shoulders: Shoulders,
+        walk: &Walk,
+        point: impl Fn(u32) -> Vec3,
+    ) -> Result<Self> {
+        ensure!(
+            shoulders.fits(self.beside.len()),
+            "his shoulders were worked out for another skin"
+        );
+        for it in shoulders.held() {
+            let at = point(it.corner);
+            let here = self.cells.entry(cell(at)).or_default();
+            let k = here.iter().position(|has| has.at == at);
+            // His neck and his flanks go with the joints as ever, but they have
+            // muscles too.
+            let k = k.unwrap_or_else(|| {
+                here.push(Place {
+                    at,
+                    own: weights(at, walk, Region::Body, None),
+                    sinks: 0.,
+                    row: 0,
+                });
+                here.len() - 1
+            });
+            here[k].row = it.row;
+            if let Some((own, sinks)) = it.own {
+                (here[k].own, here[k].sinks) = (own, sinks);
+            }
+        }
+        self.shoulders = Some(shoulders);
+        Ok(self)
+    }
+
     /// What the card has to know of this corner of his skin, which is at `p`:
-    /// what moves it, and then two others and how far they count. See
-    /// shaders/articulate.comp.
-    pub fn corner(&self, i: usize, p: Vec3) -> Option<[u32; 4]> {
-        let own = self.at(p)?;
+    /// what moves it, two others and how far they count, and the row in which his
+    /// shoulders tell more. See shaders/articulate.comp.
+    pub fn corner(&self, i: usize, p: Vec3) -> Option<[u32; 5]> {
+        let own = self.at(p).filter(|it| it.at == p)?;
         let [a, b] = *self.beside.get(i)?;
         let [elbow, shoulder] = [0.674, 0.956].map(|k| p.z - k * self.stature);
         let rises = ramp(WAIST, WAIST + 0.03, elbow);
         let ends = 1. - ramp(HIGH - 0.07, HIGH - 0.01, shoulder);
         let share = (255. * rises * ends).round() as u32;
-        let [joint, weight] = bytemuck::cast(own);
-        let sinks = (255. * sinks(p.z - self.joint, elbow)).round() as u32;
-        Some([joint, weight, a | share << 24, b | sinks << 24])
+        let [joint, weight] = bytemuck::cast(own.own);
+        let sinks = (255. * own.sinks).round() as u32;
+        Some([joint, weight, a | share << 24, b | sinks << 24, own.row])
     }
 
     /// What moves the skin nearest to this place, if there is any here.
-    pub fn at(&self, p: Vec3) -> Option<Weights> {
+    pub fn at(&self, p: Vec3) -> Option<Place> {
         let mut best = (CELL * CELL, None);
         // The cell of this place comes first, for the skin itself is there.
         for k in (13..27).chain(0..13) {
             let at = cell(p) + IVec3::new(k % 3, k / 3 % 3, k / 9) - 1;
-            for (q, own) in self.cells.get(&at).into_iter().flatten() {
-                let far = p.distance_squared(*q);
+            for it in self.cells.get(&at).into_iter().flatten() {
+                let far = p.distance_squared(it.at);
                 if far < best.0 {
-                    best = (far, Some(*own));
+                    best = (far, Some(*it));
                 }
             }
             if best.0 == 0. {
@@ -370,7 +428,10 @@ mod tests {
             ids.extend(b.1.iter().map(|i| i + first));
             let bare = Bare::read(&walk, &ids, |i| points[i as usize]).unwrap();
             for (s, strip) in [(0, &a.0), (a.0.len(), &b.0)] {
-                let shares: Vec<_> = strip.iter().map(|p| arm(bare.at(*p).unwrap())).collect();
+                let shares: Vec<_> = strip
+                    .iter()
+                    .map(|p| arm(bare.at(*p).unwrap().own))
+                    .collect();
                 let row = &shares[5 * a.2..6 * a.2];
                 // His side stays, and his arm goes.
                 assert!(row[..30].iter().all(|w| *w == 0.), "{h} {s}: {row:?}");
@@ -391,7 +452,7 @@ mod tests {
             // A hair goes with the skin that it stands on.
             let root = points[5 * a.2 + 45];
             let own = bare.at(root + Vec3::new(0.002, 0.001, 0.)).unwrap();
-            assert!((arm(own) - arm(bare.at(root).unwrap())).abs() < 0.08);
+            assert!((arm(own.own) - arm(bare.at(root).unwrap().own)).abs() < 0.08);
             assert!(bare.at(Vec3::new(0., 0.5, 1.2)).is_none());
         }
     }

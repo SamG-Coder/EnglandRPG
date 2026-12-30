@@ -20,10 +20,12 @@ const HANDS: usize = 6;
 struct Skin {
     spots: Vec<Spot>,
     faces: Vec<u32>,
+    shoulders: Option<Shoulders>,
 }
 
 impl Skin {
-    fn read(root: &Path, item: &Item, walk: &Walk) -> Result<Self> {
+    fn read(path: &Path, item: &Item, walk: &Walk) -> Result<Self> {
+        let root = path.parent().context("fitting folder")?;
         let mut file = BufReader::new(File::open(mesh(root, item))?);
         let raw = floats(&mut file, item.vertices * 16)?;
         let mut index = vec![0u32; item.triangles * 3];
@@ -32,13 +34,17 @@ impl Skin {
         ensure!(first.layer == "skin", "his skin is not the first of him");
         index.truncate(first.triangles * 3);
         let point = |i: u32| Vec3::from_slice(&raw[i as usize * 16..]);
-        let bare = Bare::read(walk, &index, point).context("no armpits")?;
         let [low, high] = [index.iter().min(), index.iter().max()].map(|it| it.copied());
         let (low, high) = low.zip(high).context("a skin without faces")?;
+        let mut bare = Bare::read(walk, &index, point).context("no armpits")?;
+        if let Some(own) = Shoulders::read(path, walk)? {
+            bare = bare.with(own, walk, |i| point(low + i))?;
+        }
         let spot = |id: u32| Spot::of(&bare, (id - low) as usize, point(id), walk);
         Ok(Self {
             spots: (low..=high).map(spot).collect(),
             faces: index.iter().map(|id| id - low).collect(),
+            shoulders: bare.shoulders,
         })
     }
 
@@ -46,9 +52,15 @@ impl Skin {
     fn stands(&self, frame: &Frame) -> Vec<[i16; 3]> {
         let bones = frame.joints.map(Rigid::dual);
         let near = |at: Vec3| (at * STEPS).round().to_array().map(|v| v as i16);
-        let all = self.spots.iter();
-        all.map(|it| near(it.place(&bones, &frame.joints)))
-            .collect()
+        let shoulders = self.shoulders.as_ref();
+        let much = shoulders.map(|it| (it, it.rule.numbers(&frame.joints)));
+        let place = |it: &Spot| {
+            let beyond = much.as_ref().map_or(Vec3::ZERO, |(shoulders, numbers)| {
+                it.own.resolve(&bones).rotation * shoulders.beyond(it.row, numbers)
+            });
+            near(it.place(&bones, &frame.joints) + beyond)
+        };
+        self.spots.iter().map(place).collect()
     }
 }
 
@@ -60,9 +72,8 @@ fn keeps_him_for_the_studio() -> Result<()> {
     let every = std::env::var("STUDIO_EVERY").map_or(Ok(4), |it| it.parse())?;
     let fit: Fitting = serde_json::from_reader(File::open(&path)?)?;
     let walk = his_walk(&path)?;
-    let root = path.parent().context("fitting folder")?;
-    let skin = Skin::read(root, &fit.items[0], &walk)?;
-    let frames = frames(&fit)?;
+    let skin = Skin::read(&path, &fit.items[0], &walk)?;
+    let frames = girded(&path, &fit)?;
     std::fs::create_dir_all(&out)?;
     let rest: Vec<Vec3> = skin.spots.iter().map(|it| it.rest).collect();
     let joints: Vec<u8> = skin

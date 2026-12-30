@@ -10,8 +10,8 @@ use crate::{
     footing::Footing,
     gpu::{Buffer, Gpu, Usage},
     people::{
-        Actor, Frame, JOINTS, Piece, Press, Region, Rigid, Walk, Wear, Weights, cloth, under,
-        weights,
+        Actor, Frame, JOINTS, NUMBER_ROWS, Piece, Press, Region, Rigid, Rule, Walk, Wear, Weights,
+        cloth, under, weights,
     },
     scene::{Scene, Vertex},
 };
@@ -61,6 +61,10 @@ struct Dispatch {
     /// The same for what moves his skin while it is bare. For hair it is how
     /// much farther on that lies.
     bare: u32,
+    /// One more than the first of the rows of his shoulders, and where in the
+    /// palette it says how much there is of them, or 0 for both.
+    rows: u32,
+    much: u32,
 }
 
 /// A cote is this thick. Measured at the waist of two men.
@@ -93,7 +97,7 @@ impl Group {
     /// something did not show in the last pose, this one stands in for it.
     /// On somebody with a wound nothing draws in and nothing is bare, for its
     /// own surface has to meet the skin and the clothes round it.
-    fn record(&self, q: &Queue, turn: usize, dress: Change, seat: u32, whole: bool) {
+    fn record(&self, q: &Queue, turn: usize, dress: Change, behind: Behind, whole: bool) {
         let pose = |turn, shows: &dyn Fn(Wear) -> bool| {
             let over = self.over.iter().zip(&self.beneath);
             for ((part, wear), (over, beneath)) in self.parts.iter().zip(&self.wear).zip(over) {
@@ -103,7 +107,8 @@ impl Group {
                     let covered = dress.now.on & beneath != 0;
                     let when = |so: bool, it: u32| if whole && so { it } else { 0 };
                     let part = Dispatch {
-                        seat,
+                        seat: behind.seat,
+                        much: behind.much,
                         snug,
                         under: when(covered, part.under),
                         bare: when(!covered, part.bare),
@@ -149,6 +154,14 @@ impl Change {
     fn appears(self, wear: Wear) -> bool {
         self.now.shows(wear) && !self.last.is_some_and(|last| last.shows(wear))
     }
+}
+
+/// The first of the rows that some poses have behind the joints, or 0: for the
+/// seat below him, and for how much there is of the shapes of his shoulders.
+#[derive(Clone, Copy, Default)]
+struct Behind {
+    seat: u32,
+    much: u32,
 }
 
 /// Where everything that moves lies on the card.
@@ -207,8 +220,9 @@ pub(super) struct Skinner {
     wounded: bool,
     /// He has none at all.
     whole: bool,
-    /// The first row of the seat below him, or 0.
-    seat: u32,
+    behind: Behind,
+    /// How his shoulders go with his arms, if that was worked out for him.
+    girdle: Option<(Arc<Walk>, Rule)>,
 }
 
 /// How many parts come before the first garment.
@@ -369,7 +383,7 @@ impl Skinner {
                 bare = ways.len() as u32 + 1;
                 let as_ever = |own: Weights| {
                     let [joint, weight] = bytemuck::cast(own);
-                    [joint, weight, 0, 0]
+                    [joint, weight, 0, 0, 0]
                 };
                 let own = corners(piece).iter().enumerate();
                 ways.extend(own.flat_map(|(i, v)| {
@@ -379,8 +393,8 @@ impl Skinner {
                 }));
                 // The lids and the lips go on by themselves.
                 for (k, lid) in &piece.lids {
-                    let at = bare as usize - 1 + 4 * *k as usize;
-                    ways[at..at + 4].copy_from_slice(&as_ever(*lid));
+                    let at = bare as usize - 1 + 5 * *k as usize;
+                    ways[at..at + 5].copy_from_slice(&as_ever(*lid));
                 }
             }
             if !upper.is_empty() {
@@ -412,6 +426,12 @@ impl Skinner {
             attachments.push(cloth::Attachment::zeroed());
         }
         let mapping = stage.upload(&attachments, Usage::empty())?;
+        let shoulders = actor.bare.as_ref().and_then(|it| it.shoulders.as_ref());
+        let rows = shoulders.map_or(0, |_| ways.len() as u32 + 1);
+        ways.extend(shoulders.into_iter().flat_map(|it| it.words()));
+        for part in parts.iter_mut().filter(|p| p.bare != 0) {
+            part.rows = rows;
+        }
         if ways.is_empty() {
             ways.push(0);
         }
@@ -421,8 +441,10 @@ impl Skinner {
         let motion = Buffer::new(g, bytes as u64, Usage::STORAGE_BUFFER, true)?;
         motion.write(&vec![cloth::Correction::ID; cloth.len() + 1])?;
         let joints = room(actor.flesh);
-        // The last two rows are for a seat.
-        let palette = Buffer::new(g, (32 * (joints + 2)) as u64, Usage::STORAGE_BUFFER, true)?;
+        // The last ones are for a seat and for his shoulders.
+        let behind = 2 + shoulders.map_or(0, |_| NUMBER_ROWS);
+        let bytes = 32 * (joints + behind) as u64;
+        let palette = Buffer::new(g, bytes, Usage::STORAGE_BUFFER, true)?;
         let group = |parts: &[Dispatch], worn: &[(Wear, u32, u32)]| {
             // Hair lies behind everything else, whatever its number is.
             let from = parts.iter().map(|p| p.first).min();
@@ -454,6 +476,7 @@ impl Skinner {
                         first: rings.start,
                         count: rings.len() as u32,
                         bare: hair.bare(rings.start),
+                        rows,
                         ..Dispatch::zeroed()
                     };
                     (wear, part)
@@ -461,7 +484,7 @@ impl Skinner {
                 .unzip();
             let shader = include_bytes!(concat!(env!("OUT_DIR"), "/strands.spv"));
             anyhow::Ok(Group {
-                kernel: Kernel::new(g, shader, hair.bound(&palette))?,
+                kernel: Kernel::new(g, shader, hair.bound(&palette, &ways))?,
                 over: vec![0; parts.len()],
                 // What covers his skin covers the hair on it.
                 beneath: vec![skin; parts.len()],
@@ -523,7 +546,8 @@ impl Skinner {
             shape: Default::default(),
             wounded: false,
             whole: true,
-            seat: 0,
+            behind: Behind::default(),
+            girdle: shoulders.map(|it| (actor.walk.clone(), it.rule.clone())),
         })
     }
 
@@ -591,12 +615,24 @@ impl Skinner {
             return Ok(());
         }
         self.puts_on(dress)?;
+        // His shoulders go along only here, once all that he does is done. His
+        // hands stay where they are, and with them whatever he holds.
+        let mut girded = None;
+        if let Some((walk, _)) = &self.girdle {
+            walk.girds(girded.insert(frame.clone()));
+        }
+        let frame = girded.as_ref().unwrap_or(frame);
         let rows = &mut self.shape.rows;
         lay_out(rows, &frame.joints, opened, self.opens);
-        self.seat = frame.press.and_then(Press::rows).map_or(0, |seat| {
+        self.behind = Behind::default();
+        if let Some(seat) = frame.press.and_then(Press::rows) {
+            self.behind.seat = rows.len() as u32;
             rows.extend(seat);
-            rows.len() as u32 - 2
-        });
+        }
+        if let Some((_, rule)) = &self.girdle {
+            self.behind.much = rows.len() as u32;
+            rows.extend(rule.rows(&frame.joints));
+        }
         self.palette.write_prefix(rows)?;
         self.begun = true;
         if let Some((mut cloth, mut surface)) = self.cloth.take_if(|(cloth, _)| cloth.len() != 0) {
@@ -624,7 +660,7 @@ impl Skinner {
     pub fn pose(&self, q: &Queue, turn: usize) {
         let always = [&self.body, &self.hair].into_iter().flatten();
         for group in always.chain(&self.near) {
-            group.record(q, turn, self.dress, self.seat, self.whole);
+            group.record(q, turn, self.dress, self.behind, self.whole);
         }
     }
 
@@ -643,10 +679,10 @@ impl Skinner {
     pub fn clothe(&mut self, q: &Queue, turn: usize, frame: &Frame, dress: u32) -> Result<()> {
         self.solved()?;
         if let Some(garments) = &self.garments {
-            garments.record(q, turn, self.dress, self.seat, self.whole);
+            garments.record(q, turn, self.dress, self.behind, self.whole);
         }
         if let Some(extra) = &mut self.extra {
-            extra.record(q, turn, self.seat);
+            extra.record(q, turn, self.behind.seat);
         }
         // One more pass when the clock stops. The preceding position is
         // now the same vertex, without another acceleration-structure refit.

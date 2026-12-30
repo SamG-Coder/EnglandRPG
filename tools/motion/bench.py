@@ -9,7 +9,10 @@ ACTS are names with their seconds, as "opens:0-1.5,bites:4.4-10.3". The lens loo
 from so many degrees to the left of the way he faces and from so far above.
 THINGS.json names boxes, {"bottle": [[x, y, z], [x, y, z]]}, or {"round": [x, y],
 "wide": radius, "from": z, "to": z} in the metres of the room, and the bench says
-of each how near his skin comes to it, when and with which part.
+of each how near his skin comes to it, when and with which part. Something that he
+holds is {"wide": radius, "from": x, "to": x, "moves": [FILE, which]}, a cylinder
+along its own X, and FILE has where it is in every recorded picture: a list of
+things, each a matrix of 16 numbers by its columns.
 """
 import argparse
 import json
@@ -77,16 +80,25 @@ def box(pic, trace, k, it):
 
 
 class Thing:
-    def __init__(self, name, form):
+    def __init__(self, name, form, folder=Path()):
         self.name = name
         self.round = isinstance(form, dict)
+        self.moves = None
         if self.round:
-            self.mid, self.wide, self.low, self.high = np.array(form['round']), form['wide'], form['from'], form['to']
+            self.mid, self.wide, self.low, self.high = np.array(form.get('round', [0., 0.])), form['wide'], form['from'], form['to']
+            if 'moves' in form:
+                file, which = form['moves']
+                every = np.array(json.loads((folder/file).read_text()))
+                # Its X is the axis of the cylinder, which is Z here.
+                self.moves = every[:, which].reshape(-1, 4, 4).transpose(0, 2, 1)[:, :3][:, :, [1, 2, 0, 3]]
         else:
             self.a, self.b = np.array(form, float)
 
-    def off(self, p):
-        """How far the points are outside of it, below zero inside."""
+    def off(self, p, k=0):
+        """How far the points are outside of it in recorded picture k, below zero inside."""
+        if self.moves is not None:
+            m = self.moves[k]
+            p = (p-m[:, 3])@m[:, :3]
         if self.round:
             side = np.linalg.norm(p[:, :2]-self.mid, axis=1)-self.wide
             q = np.stack([side, np.maximum(self.low-p[:, 2], p[:, 2]-self.high)], 1)
@@ -94,11 +106,12 @@ class Thing:
             q = np.maximum(self.a-p, p-self.b)
         return np.linalg.norm(np.maximum(q, 0.), axis=1)+np.minimum(q.max(1), 0.)
 
-    def points(self):
+    def points(self, k=0):
         if self.round:
             t = np.linspace(0., 2.*np.pi, 24, endpoint=False)
             ring = self.mid+self.wide*np.stack([np.cos(t), np.sin(t)], 1)
-            return np.concatenate([np.c_[ring, np.full(24, z)] for z in (self.low, self.high)])
+            all_ = np.concatenate([np.c_[ring, np.full(24, z)] for z in (self.low, self.high)])
+            return all_ if self.moves is None else all_@self.moves[k][:, :3].T+self.moves[k][:, 3]
         return np.array([[x, y, z] for x in (self.a[0], self.b[0]) for y in (self.a[1], self.b[1]) for z in (self.a[2], self.b[2])])
 
 
@@ -116,14 +129,13 @@ def main():
     figure, trace = Figure(o.folder, 0), Trace(o.folder)
     head = json.loads((o.folder/'trace.json').read_text())
     rows = np.fromfile(o.folder/'trace.bin', '<f4').reshape(head['count'], -1)
-    things = [Thing(*it) for it in json.loads(o.things.read_text()).items()] if o.things else []
-    shown = [(it.name, it.points().mean(0), it.points()) for it in things]
+    things = [Thing(*it, o.folder) for it in json.loads(o.things.read_text()).items()] if o.things else []
     seconds = np.array([row['picture'] for row in figure.rows])/head['hz']
     pictures, near = {}, {it.name: [] for it in things}
     for i in range(len(figure.rows)):
         world = figure.world(i, figure.corners(i))
         for it in things:
-            off = it.off(world)
+            off = it.off(world, figure.rows[i]['picture'])
             k = int(off.argmin())
             near[it.name].append((off[k], seconds[i], joint_name(figure.joints[k]), int((off < 0.).sum())))
     for part in o.acts.split(','):
@@ -134,6 +146,7 @@ def main():
             k = figure.rows[i]['picture']
             eye, way = lens(figure, trace, i, o)
             rows[k, :7] = trace.lens[k] = [*eye, *way, FOV]
+            shown = [(it.name, it.points(k).mean(0), it.points(k)) for it in things]
             pic = draws(trace, k, figure.world(i, figure.corners(i)), figure.faces, shown)
             cv2.imwrite(str(o.folder/f'{name}~{n:02d}.png'), pic)
             pictures[f'{name}~{n:02d}'] = int(k)

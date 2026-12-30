@@ -7,7 +7,7 @@ use crate::crowd::{Book, Map};
 use crate::motion::{Kind, Part};
 use crate::nvidia::layers::Layer;
 use crate::people::{
-    Actor, Bare, Piece, Region, Stretch, Walk, Wear, cloth,
+    Actor, Bare, Piece, Region, Shoulders, Stretch, Walk, Wear, cloth,
     lids::Lids,
     mouth::{self, Mouth},
 };
@@ -283,6 +283,8 @@ pub(super) struct Outfit {
     origin: Vec3,
     rotation: Quat,
     motion: Option<Walk>,
+    /// What is known of his shoulders, for whoever can undress.
+    shoulders: Option<Shoulders>,
     items: Vec<Asset>,
     hidden: Vec<u32>,
     change: bool,
@@ -480,7 +482,12 @@ impl Outfit {
         );
         capacity.vertices += vertices;
         capacity.indices += 3 * triangles;
+        let shoulders = match &m.motion {
+            Some(walk) if change => Shoulders::read(path, walk)?,
+            _ => None,
+        };
         Ok(Self {
+            shoulders,
             origin,
             rotation: Quat::from_rotation_z(m.yaw),
             motion: m.motion,
@@ -580,6 +587,7 @@ impl Outfit {
             all.map(|(bit, _)| bit).sum()
         };
         let light = self.light;
+        let mut shoulders = self.shoulders;
         let mut own = vec![];
         for (bit, asset) in self.items.into_iter().enumerate() {
             let Asset {
@@ -722,6 +730,10 @@ impl Outfit {
                         // The first one is the player, who can undress.
                         if self.change && scene.actors.is_empty() {
                             a.bare = Bare::read(&a.walk, ids, point);
+                            if let Some(own) = shoulders.take() {
+                                let bare = a.bare.take().context("shoulders without arms")?;
+                                a.bare = Some(bare.with(own, &a.walk, |i| point(first + i))?);
+                            }
                         }
                         // People eat where they live by the clock.
                         if self.change {

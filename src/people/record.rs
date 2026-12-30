@@ -13,6 +13,9 @@ pub struct Recorded {
     facing: [f32; 4],
     /// Rotation, then offset, of every joint from the bind pose.
     joints: Vec<[f32; 7]>,
+    /// The height of the water over his root, if he is in it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bath: Option<f32>,
 }
 
 impl Recorded {
@@ -45,7 +48,7 @@ impl Recorded {
             facing: Some(turn(self.facing)?),
             joints,
             press: None,
-            bath: None,
+            bath: self.bath,
             again: false,
         })
     }
@@ -66,6 +69,7 @@ impl From<&Frame> for Recorded {
                     [x, y, z, w, a, b, c]
                 })
                 .collect(),
+            bath: frame.bath,
         }
     }
 }
@@ -86,13 +90,14 @@ mod tests {
                 offset: Vec3::new(i as f32, 0.25, -1.5),
             }),
             press: None,
-            bath: None,
+            bath: Some(1.2),
             again: false,
         };
         let text = serde_json::to_string(&Recorded::from(&frame)).unwrap();
         let mut back: Recorded = serde_json::from_str(&text).unwrap();
         let got = back.frame().unwrap();
         assert_eq!((got.time, got.root), (frame.time, frame.root));
+        assert_eq!(got.bath, frame.bath);
         assert!(got.facing.unwrap().angle_between(turn(3)) < 1e-3);
         for (a, b) in got.joints.iter().zip(&frame.joints) {
             assert!(a.rotation.angle_between(b.rotation) < 1e-3);

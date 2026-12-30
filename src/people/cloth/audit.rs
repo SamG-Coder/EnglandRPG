@@ -5,7 +5,8 @@
 //! a layer inside out, which is covered on the standing man and has the outside
 //! of its cover close behind it. The rest lies under a further garment or
 //! between two limbs. Skin that the game never draws under a whole shirt
-//! (scene/resident/layers.rs) is left out. CLOTH_DEEP counts it too and moves the
+//! (scene/resident/layers.rs) is left out, and the rest of it draws in as it does
+//! there (people/under.rs). CLOTH_DEEP counts all of it where it is and moves the
 //! cloth as on a man with a wound, where one sees all of it.
 //!
 //!     CLOTH_FIT=.../resident.json cargo test --release audit_layers -- --ignored --nocapture
@@ -19,6 +20,8 @@
 //! CLOTH_EVERY takes one frame in so many.
 //! CLOTH_SWINGS lets him strike twice with a sword instead of walking.
 //! CLOTH_NODES writes what each node of a garment is to that folder.
+//! CLOTH_REACHES lets him lift both arms to the side and over his head, before
+//! him, across his chest and behind him instead.
 //! CLOTH_STOOPS lets him take something from the ground and stand up again, and
 //! trace_outfit says how far each hem has crept up over his hips by then.
 //!
@@ -27,12 +30,13 @@
 //! in play instead, and CLOTH_ON puts everything on him at that picture.
 //! CLOTH_TRACE and CLOTH_BODY write the nodes and the places on the skin.
 //! CLOTH_NECK holds the neckline as on the player of the living village.
+//! CLOTH_FLOOR is the height of a level floor in place of the ground under him.
 mod armpit;
 mod studio;
 
 use super::*;
 use crate::people::{
-    Frame, JOINTS, Locomotion, Rigid, Walk,
+    Frame, JOINTS, Locomotion, Rigid, Shoulders, Walk,
     skeleton::{ARM, FOREARM, HAND, PELVIS, finger, limb},
     under, weights,
 };
@@ -77,6 +81,7 @@ struct Pose {
     root: [f32; 3],
     facing: [f32; 4],
     joints: Vec<[f32; 7]>,
+    bath: Option<f32>,
 }
 
 /// Which tube of the clothing a point belongs to. A sleeve lying against the
@@ -104,6 +109,8 @@ struct Mesh {
     /// 1 where the corners of a face run anticlockwise seen from outside.
     winding: f32,
     skin: Vec<Weights>,
+    /// How far his skin draws in under what he has on, if it does.
+    ways: Vec<Vec3>,
     links: Option<(Vec<Attachment>, bool)>,
 }
 
@@ -299,6 +306,7 @@ fn load(root: &Path, item: &Item, walk: &Walk, pattern: Option<&Pattern>) -> Res
         joined,
         winding,
         skin,
+        ways: vec![],
         links,
     }))
 }
@@ -419,7 +427,8 @@ impl Mesh {
         for i in 0..self.rest.len() {
             let Some((links, fitted)) = &self.links else {
                 let r = self.skin[i].resolve(bones);
-                points.push(r.point(self.rest[i]));
+                let way = self.ways.get(i).copied().unwrap_or_default();
+                points.push(r.point(self.rest[i] + way));
                 normals.push(r.rotation * self.normal[i]);
                 continue;
             };
@@ -782,6 +791,10 @@ fn frames(fit: &Fitting) -> Result<Vec<Frame>> {
     if std::env::var_os("CLOTH_SWINGS").is_some() {
         return Ok(swings(&his_walk(Path::new(&std::env::var("CLOTH_FIT")?))?));
     }
+    if std::env::var_os("CLOTH_REACHES").is_some() {
+        let walk = his_walk(Path::new(&std::env::var("CLOTH_FIT")?))?;
+        return Ok(reaches(&walk));
+    }
     if std::env::var_os("CLOTH_STOOPS").is_some() {
         let walk = his_walk(Path::new(&std::env::var("CLOTH_FIT")?))?;
         return Ok(stoops(&walk));
@@ -832,7 +845,7 @@ fn frames(fit: &Fitting) -> Result<Vec<Frame>> {
                     }
                 }),
                 press: None,
-                bath: None,
+                bath: p.bath,
                 again: false,
             })
         })
@@ -871,6 +884,61 @@ pub(super) fn stoops(walk: &Walk) -> Vec<Frame> {
             frame
         })
         .collect()
+}
+
+/// Both arms go through all that a shoulder can do, two seconds to each place and
+/// back in two seconds after the last one.
+fn reaches(walk: &Walk) -> Vec<Frame> {
+    use crate::people::work::{Grip, Hand, Trunk, part};
+    // Outward, before him, and up from the middle of his shoulders, in metres.
+    let places = [
+        [0.42, 0.10, -0.35],
+        [0.62, 0.02, 0.02],
+        [0.45, 0.02, 0.48],
+        [0.22, 0.10, 0.55],
+        [0.22, 0.42, 0.30],
+        [0.20, 0.50, -0.02],
+        [-0.12, 0.36, -0.04],
+        [0.30, -0.18, -0.38],
+    ]
+    .map(Vec3::from_array);
+    let last = places.len() as f32 * 2.;
+    let mut actor = Locomotion::new(Vec3::ZERO, 0.);
+    (0..(60. * (last + 3.)) as usize)
+        .map(|i| {
+            let t = i as f32 / 60.;
+            let mut frame = actor.step(walk, Vec3::ZERO, 1. / 60., |_| 0.).frame;
+            let turned = frame.facing.unwrap_or(Quat::IDENTITY);
+            let to = (places.windows(2).enumerate()).fold(places[0], |p, (k, two)| {
+                let from = 2. * (k + 1) as f32;
+                p + (two[1] - two[0]) * part(from, from + 1.6, t)
+            });
+            let middle = Vec3::Z * walk.right_arm()[0].z;
+            let hands = [-1f32, 1.].map(|side| {
+                let at = middle + Vec3::new(to.x * side, -to.y, to.z);
+                Some(Hand {
+                    at: frame.root + turned * at,
+                    along: turned * (Vec3::X * -side),
+                    palm: turned * Vec3::NEG_Y,
+                    elbow: Vec3::new(-0.6, 0.4, -0.7),
+                    grip: Grip::Shaft,
+                    share: part(0., 1.6, t) * (1. - part(last, last + 2., t)),
+                })
+            });
+            walk.work(&mut frame, Trunk::default(), hands);
+            frame
+        })
+        .collect()
+}
+
+/// With his shoulders going along with his arms, as he is shown in the game.
+fn girded(path: &Path, fit: &Fitting) -> Result<Vec<Frame>> {
+    let mut frames = frames(fit)?;
+    let walk = his_walk(path)?;
+    if Shoulders::read(path, &walk)?.is_some() {
+        frames.iter_mut().for_each(|it| walk.girds(it));
+    }
+    Ok(frames)
 }
 
 fn his_walk(fitting: &Path) -> Result<Arc<Walk>> {
@@ -949,7 +1017,10 @@ fn dressed(path: &Path, fit: &Fitting) -> Result<Dressed> {
     let mut budget = Budget::default();
     let walk = his_walk(path)?;
     let mut sim = Simulation::new(walk.clone(), Quat::from_rotation_z(fit.yaw));
-    if let Some(ground) = slope()? {
+    if let Ok(height) = std::env::var("CLOTH_FLOOR") {
+        let height: f32 = height.parse()?;
+        sim.stand_on(move |_| height);
+    } else if let Some(ground) = slope()? {
         sim.stand_on(ground);
     }
     let mut meshes = vec![];
@@ -1001,8 +1072,9 @@ fn dressed(path: &Path, fit: &Fitting) -> Result<Dressed> {
     if let Some(shirt) = shirt.filter(|_| !wound) {
         let over = meshes[shirt].places();
         for body in meshes.iter_mut().filter(|m| m.slot == "body") {
-            let deep = under::deep(&body.places(), std::slice::from_ref(&over), false, &walk);
-            body.leave_out(&deep);
+            let (own, over) = (body.places(), std::slice::from_ref(&over));
+            body.leave_out(&under::deep(&own, over, false, &walk));
+            body.ways = under::ways(&own, over, false, &walk);
         }
     }
     Ok(Dressed {
@@ -1025,7 +1097,7 @@ fn audit_layers() -> Result<()> {
         base,
         threads,
     } = dressed(&path, &fit)?;
-    let frames = frames(&fit)?;
+    let frames = girded(&path, &fit)?;
     let every: usize = std::env::var("CLOTH_EVERY")
         .ok()
         .and_then(|s| s.parse().ok())

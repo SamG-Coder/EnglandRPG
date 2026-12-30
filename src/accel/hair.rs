@@ -151,12 +151,13 @@ impl Hair {
         own.map_or(0, |it| it[1])
     }
 
-    /// What strands.comp reads and writes in either turn.
-    pub fn bound(&self, palette: &Buffer) -> [[DescriptorBufferInfo; 4]; 2] {
+    /// What strands.comp reads and writes in either turn. `ways` has the rows of
+    /// his shoulders.
+    pub fn bound(&self, palette: &Buffer, ways: &Buffer) -> [[DescriptorBufferInfo; 5]; 2] {
         self.middles
             .both
             .each_ref()
-            .map(|new| [&self.rest, palette, &self.binding, new].map(|b| b.desc()[0]))
+            .map(|new| [&self.rest, palette, &self.binding, new, ways].map(|b| b.desc()[0]))
     }
 
     pub fn geometry(&self, part: &Part) -> Geometry {
@@ -244,7 +245,9 @@ fn bind(actor: &Actor, tail: &Tail, rings: &[[Vertex; RING]], binding: &mut [Wei
 }
 
 /// What moves the hair of his body while it is bare comes behind all others.
-/// Each hair goes with the skin at its root.
+/// Each hair goes with the skin at its root. Behind that of a piece is what else
+/// the skin does there: the row of it in his shoulders, and how far it goes
+/// straight between its joints, up to 255.
 fn uncover(
     actor: &Actor,
     tail: &Tail,
@@ -262,15 +265,20 @@ fn uncover(
         let shift = binding.len() - from;
         let mut root = None;
         let mut changed = false;
+        let mut more = Vec::with_capacity(to - from);
         for ring in from..to {
             if !follows[ring] {
                 root = skin.at(middle(corners(&rings[ring])).truncate());
             }
-            let own = root.unwrap_or(binding[ring]);
+            let own = root.map_or(binding[ring], |it| it.own);
+            let rest = root.map_or([0; 2], |it| [it.row, (255. * it.sinks).round() as u32]);
             changed |= bytemuck::cast::<_, u64>(own) != bytemuck::cast::<_, u64>(binding[ring]);
+            changed |= rest != [0; 2];
             binding.push(own);
+            more.push(bytemuck::cast::<_, Weights>(rest));
         }
         if changed {
+            binding.extend(more);
             all.push([from as u32, shift as u32]);
         } else {
             binding.truncate(from + shift);
