@@ -176,7 +176,7 @@ class Plan:
     def free(self):
         """The floor, and the way over the thresholds, as rectangles."""
         out = [(self.x0, self.y0, self.x1, self.y1)]
-        out += [(p['a']+.065, -.50, p['b']-.065, self.y0+.05) for p in self.doors]
+        out += [(p['a']+.065, -1.10, p['b']-.065, self.y0+.05) for p in self.doors]
         return out
 
     def shut(self):
@@ -429,13 +429,13 @@ def shaft(h, plan):
         sheet(h.mesh, np.array([p(*u, low), p(*v, low), p(*v, high), p(*u, high)]), tone*h.rng.uniform(.95, 1.04), h, 6)
     # It hangs on a frame: a post at each free corner, and rails between them and the wall.
     rng, dark = np.random.default_rng([1368, 71, int(1e3*(a+b))]), h.oak(1)*.86
-    into = .045*np.sign(wall-out)
-    corner = [(out+into, b+.045), (out+into, e-.045)]
+    into = .018*np.sign(wall-out)
+    corner = [(out+into, b+.018), (out+into, e-.018)]
     foot, head = low+.03, min(high, plan.level+h.high[1]+.6)
     for q in corner:
         kit.beams(h.mesh, [[*q, foot]], [[*q, head]], .105, .105, dark*rng.uniform(.9, 1.1), rng, up=X, cuts=4, edge=.012, hewn=.005, wander=.006)
     for z in (.10, 1.02, 1.94):
-        for u, v in ((corner[0], corner[1]), (corner[0], (wall, b+.045)), (corner[1], (wall, e-.045))):
+        for u, v in ((corner[0], corner[1]), (corner[0], (wall, b+.018)), (corner[1], (wall, e-.018))):
             kit.beams(h.mesh, [[*u, plan.level+z]], [[*v, plan.level+z]], .095, .075, dark*rng.uniform(.88, 1.1), rng, cuts=3, edge=.010, hewn=.004)
 
 

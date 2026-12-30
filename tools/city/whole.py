@@ -299,6 +299,12 @@ class York(build.City):
             if f'{kind} 0' in self.stock and f'{kind} 1' in self.stock:
                 self.patches[f'{kind} 0'].extend(self.patches.pop(f'{kind} 1'))
                 del self.stock[f'{kind} 1']
+        # The last piece beside a gate across a street may end in the hall of the corner house.
+        halls = [np.array(h.shapes([(.1, .1, h.plan.wide-.1, h.plan.deep-.1)])[0]) for h in self.homes]
+        near = build.cKDTree([q.mean(0) for q in halls])
+        for name, rows in self.patches.items():
+            if name.startswith('Paling'):
+                rows[:] = [r for r in rows if not any(earth.inside(halls[i], *np.array(r[:2])[:, None])[0] for i in near.query_ball_point(r[:2], 7.))]
 
     # every tree and bush, as soon as somebody has asked for them
     stems = None
