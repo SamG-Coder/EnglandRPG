@@ -263,6 +263,9 @@ pub struct Footing {
     blocks: Vec<Rect>,
     /// So many of them, the last ones, were put there later (`Footing::put`).
     added: usize,
+    /// These came after the barriers of a short step were gathered.
+    /// Whoever moves can make `moving` anew.
+    later: Vec<Obstacle>,
     pub moving: Vec<Obstacle>,
     /// The two corners of each leaf of the gate where it stands open.
     leaves: Vec<[Vec2; 2]>,
@@ -288,6 +291,7 @@ impl Footing {
             },
             blocks: vec![],
             added: 0,
+            later: vec![],
             moving: vec![],
             leaves: vec![],
             home,
@@ -372,6 +376,7 @@ impl Footing {
                 moving: leaves,
                 home: scene.camera.eye.truncate(),
                 added: 0,
+                later: vec![],
             };
             return ground.clear(ground.home).then_some(ground);
         }
@@ -466,6 +471,7 @@ impl Footing {
             floor,
             blocks,
             added: 0,
+            later: Vec::new(),
             moving: Vec::new(),
             leaves: Vec::new(),
             home: scene.camera.eye.truncate(),
@@ -479,10 +485,13 @@ impl Footing {
         let [lo, hi] = solid.corners();
         self.blocks.push(Rect { lo, hi });
         self.added += 1;
-        // The barriers of a short step were gathered before it was there.
         if self.camera.is_some() {
-            self.moving.push(solid);
+            self.later.push(solid);
         }
+    }
+
+    fn others(&self) -> impl Iterator<Item = &Obstacle> {
+        self.moving.iter().chain(&self.later)
     }
 
     /// The two corners of the ground.
@@ -536,7 +545,7 @@ impl Footing {
         let area = self.floor.bounds;
         p.cmpge(area.lo + RADIUS).all()
             && p.cmple(area.hi - RADIUS).all()
-            && self.moving.iter().all(|b| b.distance(p) >= RADIUS)
+            && self.others().all(|b| b.distance(p) >= RADIUS)
             && self
                 .barriers(p, Vec2::ZERO)
                 .iter()
@@ -596,7 +605,7 @@ impl Footing {
         };
         if (p - span).cmplt(self.floor.bounds.lo).any()
             || (p + span).cmpgt(self.floor.bounds.hi).any()
-            || self.moving.iter().any(|b| b.intersects(load))
+            || self.others().any(|b| b.intersects(load))
         {
             return false;
         }
@@ -631,7 +640,7 @@ impl Footing {
         let area = self.floor.bounds;
         lo.cmpge(area.lo).all()
             && hi.cmple(area.hi).all()
-            && !self.moving.iter().any(|b| b.intersects(body))
+            && !self.others().any(|b| b.intersects(body))
             && !self.within(lo, hi, |b| {
                 b.lo.cmple(hi).all() && b.hi.cmpge(lo).all() && b.solid().intersects(body)
             })
@@ -652,7 +661,7 @@ impl Footing {
                 half: Vec2::new(0.5 * p.distance(*q), 0.),
             };
             let moves = |b: &Obstacle| b.distance(p) > 0. && b.intersects(way);
-            !self.moving.iter().any(moves)
+            !self.others().any(moves)
                 && !self.within(p.min(*q), p.max(*q), |b| {
                     b.separation(p) != Vec2::ZERO && b.solid().intersects(way)
                 })
@@ -686,7 +695,7 @@ impl Footing {
             for b in self.barriers(p, v) {
                 b.sweep(p, v, &mut hit);
             }
-            for b in &self.moving {
+            for b in self.others() {
                 b.sweep(p, v, &mut hit);
             }
             let next = p + v * hit.fraction;

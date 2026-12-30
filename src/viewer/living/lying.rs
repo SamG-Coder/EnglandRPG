@@ -468,11 +468,51 @@ mod tests {
         it
     }
 
-    #[test]
-    fn his_hand_goes_to_what_he_takes_and_it_never_hurts() {
-        let models = crate::scene::objects::list().unwrap();
+    fn with_models(keep: impl Fn(&str) -> bool) -> scene::Scene {
+        let mut models = scene::objects::list().unwrap();
+        models.retain(|m| keep(&m.name));
         let room = "fixtures/room/room.json".as_ref();
         let scene = scene::Scene::load_for_view(room, None, None, &[], &[], &models).unwrap();
+        assert!(!scene.objects.is_empty());
+        scene
+    }
+
+    fn pickup(kind: &str, high: Option<f32>, limits: [[f32; 2]; 2]) {
+        let scene = with_models(|name| name == kind);
+        let mut it = stage(&scene, (high, 0.2), kind, 0.2);
+        it.living.parish.man.sword = None;
+        it.draw(1. / 30.);
+        assert!(it.press(K::KeyX));
+        assert!(it.living.systems.lying.job.is_some());
+        let mut feet = soles::Soles::new(&it, 0);
+        feet.until(&mut it, |s| s.living.systems.lying.job.is_none());
+        assert!(!it.living.parish.lying.iter().any(|x| x.thing.kind == kind));
+        feet.check(&mut it, kind, limits);
+    }
+
+    #[test]
+    fn soles_taking_a_loaf() {
+        pickup("loaf", None, [[1.6, 0.8], [2.6, 0.4]]);
+    }
+
+    #[test]
+    fn soles_taking_a_sword() {
+        pickup("forfeit", None, [[8.4, 58.], [5.4, 3.]]);
+    }
+
+    #[test]
+    fn soles_taking_a_whetstone() {
+        pickup("whetstone", None, [[8.7, 57.], [5.5, 3.]]);
+    }
+
+    #[test]
+    fn soles_taking_a_cup_from_a_table() {
+        pickup("ale-cup", Some(0.78), [[3.0, 2.], [4.2, 0.4]]);
+    }
+
+    #[test]
+    fn his_hand_goes_to_what_he_takes_and_it_never_hurts() {
+        let scene = with_models(|_| true);
         let all = [
             ("loaf", "loaf"),
             ("cheese", "cheese"),

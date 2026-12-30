@@ -581,6 +581,36 @@ mod tests {
     }
 
     #[test]
+    fn soles_with_the_basket() {
+        let mut it = stage(FIRST, HOMES[0] + Vec2::new(0.4, -1.1), 7.5);
+        assert_eq!(
+            it.living.parish.serve(Calling::of("smith").unwrap()),
+            Some(true)
+        );
+        let walks = |s: &Stage| {
+            let load = &s.living.systems.labour.coal.load;
+            matches!(load.as_ref().map(|l| &l.does), Some(Does::Walks))
+        };
+        does(&mut it, HOMES[0].extend(HANDLES), "Take the charcoal");
+        let mut feet = soles::Soles::new(&it, 0);
+        feet.until(&mut it, walks);
+        feet.check(&mut it, "lift coal", [[10.2, 5.], [6.2, 35.]]);
+
+        it.moves(Vec2::new(-12.9, 30.7));
+        does(&mut it, HEARTH.extend(0.9), "Tip it on the fire");
+        let mut feet = soles::Soles::new(&it, 0);
+        feet.until(&mut it, walks);
+        assert_eq!(it.living.parish.done("coal"), 1);
+        feet.check(&mut it, "tip coal", [[1.7, 5.], [1.8, 8.]]);
+
+        it.moves(Vec2::new(-13.4, 31.2));
+        does(&mut it, Vec3::new(-14.2, 34., 1.6), "Set the basket down");
+        let mut feet = soles::Soles::new(&it, 0);
+        feet.until(&mut it, |s| !s.living.systems.labour.coal.is_wanted());
+        feet.check(&mut it, "lower basket", [[0.1, 0.3], [0.1, 0.3]]);
+    }
+
+    #[test]
     fn he_brings_both_baskets_to_the_fire_and_it_never_hurts() {
         for (cast, hz) in [(FIRST, 60.), (LAST, 30.)] {
             let mut it = stage(cast, Vec2::new(-13.4, 31.2), 7.5);

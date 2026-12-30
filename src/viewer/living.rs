@@ -43,6 +43,8 @@ mod road;
 mod service;
 mod sight;
 mod skills;
+#[cfg(test)]
+mod soles;
 mod streets;
 pub(super) mod swim;
 mod torch;

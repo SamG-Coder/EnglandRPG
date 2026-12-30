@@ -82,6 +82,11 @@ fn does(it: &mut Stage, from: Vec2, at: Vec3, line: &str) {
     it.draw(1. / 60.);
     let hint = it.living.hint();
     assert!(hint.contains(line), "{line}: {hint}");
+    if let Some(peg) = (0..PEGS).find(|&i| hung(RAIL_HERE, i).offset == at) {
+        let full = it.living.parish.herbs.hung.contains_key(&peg);
+        let dot = it.living.dot(it.view.eye, None, 0.15);
+        assert_eq!(dot, full.then_some((at, 1.)));
+    }
     assert!(it.press(K::KeyX), "{line}");
 }
 
@@ -124,6 +129,49 @@ fn watch(it: &mut Stage, hz: f32, name: &str) -> [f32; 2] {
         last = at;
     }
     panic!("{name}: it never ends: {:?}", it.living.systems.herbs.job);
+}
+
+#[test]
+fn soles_at_the_plants_and_peg() {
+    let mut it = stage();
+    let spots = it.living.systems.herbs.spots.clone();
+    let limits = [
+        [[8.4, 5.], [2.4, 18.]],
+        [[3.6, 4.], [5.3, 0.8]],
+        [[3.6, 4.], [5.4, 0.7]],
+        [[3.5, 5.], [1.7, 5.]],
+        [[5.7, 37.], [12.8, 6.]],
+        [[4.7, 12.], [7.3, 40.]],
+        [[8.6, 58.], [8.1, 39.]],
+    ];
+    assert_eq!(limits.len(), spots.len());
+    for (i, spot) in spots.iter().enumerate() {
+        let side = if i < 3 { -1.2 } else { 1.2 };
+        let from = spot.at.truncate() + Vec2::new(0.2, side);
+        does(&mut it, from, spot.middle(), "Pick the");
+        let before = has(&it);
+        let mut feet = soles::Soles::new(&it, 0);
+        feet.until(&mut it, |s| s.living.systems.herbs.job.is_none());
+        assert_eq!(has(&it), before + 1);
+        feet.check(&mut it, &format!("{} {i}", spot.plant.id), limits[i]);
+    }
+    let from = RAIL_HERE.truncate() - 1.2 * Vec2::Y;
+    for (line, limits) in [
+        ("to dry", [[4.1, 1.1], [1.5, 10.]]),
+        ("Take down the dry", [[4.4, 0.8], [15.0, 0.5]]),
+    ] {
+        does(&mut it, from, hung(RAIL_HERE, 0).offset, line);
+        let mut feet = soles::Soles::new(&it, 0);
+        feet.until(&mut it, |s| s.living.systems.herbs.job.is_none());
+        assert_eq!(
+            it.living.parish.herbs.hung.contains_key(&0),
+            line == "to dry"
+        );
+        feet.check(&mut it, line, limits);
+        if line == "to dry" {
+            it.living.parish.pass(7. * 86400., false);
+        }
+    }
 }
 
 #[test]

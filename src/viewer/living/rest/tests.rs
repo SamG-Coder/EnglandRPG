@@ -107,10 +107,74 @@ fn bed(seat: &Seat) -> bool {
     seat.bed.is_some()
 }
 
+fn rest_and_rise(lies: bool) {
+    let seat = seats().iter().find(|s| bed(s) == lies).unwrap();
+    let front = Vec2::from(seat.front);
+    let at = Vec2::from(seat.feet) + 0.7 * front + 0.4 * front.perp();
+    let mut it = folk::tests::Stage::small(at);
+    it.living.systems.rest.walk = Some(it.bout.duel.walk(0));
+    it.living.systems.rest.seats = seats().into();
+    it.living.go_on_to(21.);
+    it.view = chase::control(it.view.eye, Vec3::from(seat.at) - it.view.eye);
+    it.run(30., 1.);
+    assert!(it.press(K::KeyX));
+    let mut feet = soles::Soles::new(&it, 0);
+    feet.until(&mut it, |s| s.living.systems.rest.body.down.at == 1.);
+    if lies {
+        feet.until(&mut it, |s| s.living.hint().contains("Sleep"));
+        assert!(it.press(K::KeyX));
+        feet.until(&mut it, |s| s.living.dark() > 0.);
+        let [right, left] = feet.lifted();
+        assert!(right[0] < 1.2 && right[1] < 0.6, "right {right:?}");
+        assert!(left[0] < 1.5 && left[1] < 0.8, "left {left:?}");
+        feet.until(&mut it, |s| s.living.passage.is_none());
+        feet.until(&mut it, |s| s.living.systems.rest.body.asleep.at == 0.);
+    }
+    assert_eq!(it.living.hint(), "X   Get up");
+    if lies {
+        feet.check(&mut it, "bed", [[5.8, 30.], [5.2, 11.]]);
+    } else {
+        feet.check(&mut it, "sit", [[3.3, 18.], [3.2, 18.]]);
+    }
+    assert!(it.press(K::KeyX));
+    let mut feet = soles::Soles::new(&it, 0);
+    feet.until(&mut it, |s| !s.living.keeps_him());
+    if lies {
+        feet.check(&mut it, "rise", [[0.5, 0.4]; 2]);
+    } else {
+        feet.check(&mut it, "stand", [[0.1, 0.3], [0.1, 0.4]]);
+    }
+}
+
+#[test]
+fn soles_at_the_stool() {
+    rest_and_rise(false);
+}
+
+#[test]
+fn soles_at_the_bed() {
+    rest_and_rise(true);
+}
+
+#[test]
+fn he_can_spend_his_patience_again_after_a_corner() {
+    let (mut stage, _) = Stage::new(stool);
+    assert!(stage.press(K::KeyX));
+    let approach = &mut stage.living.systems.rest.approach;
+    approach.corners = vec![stage.control.eye.truncate()];
+    approach.age = PATIENCE;
+    stage.draw(1. / 60.);
+    assert!(stage.rest().way().is_some());
+    assert!(stage.rest().approach.corners.is_empty());
+    assert_eq!(stage.rest().approach.age, 0.);
+}
+
 #[test]
 fn he_goes_to_a_stool_sits_down_and_gets_up_again() {
     let (mut stage, seat) = Stage::new(stool);
     assert_eq!(stage.living.hint(), "X   Sit down");
+    let dot = stage.living.dot(stage.control.eye, None, 0.15);
+    assert_eq!(dot, Some((seat.at.into(), 1.)));
     assert!(stage.press(K::KeyX));
     let going = stage.until(60., |s| s.living.keeps_him());
     assert!((1. ..5.).contains(&going), "{going}");
@@ -120,6 +184,7 @@ fn he_goes_to_a_stool_sits_down_and_gets_up_again() {
     // His sword lies beside him for so long.
     assert!(stage.living.parish.man.aside);
     assert_eq!(stage.living.hint(), "X   Get up");
+    assert_eq!(stage.living.dot(stage.control.eye, dot, 0.01), None);
     assert!(stage.living.aside().z < -0.3);
     assert!(stage.press(K::KeyX));
     stage.until(60., |s| !s.living.keeps_him());

@@ -360,6 +360,23 @@ fn nobody_reaches_a_halter_that_is_far_away() {
     assert!(!it.press(K::KeyX));
 }
 
+#[test]
+fn soles_as_he_gets_on_and_off() {
+    let her = [Vec2::new(5., 0.), Vec2::Y];
+    let mut it = with_saddle("brown", Vec2::new(3.9, 0.3), her, true);
+    looks(&mut it, Vec2::X);
+    it.run(30., 1.);
+    assert!(it.press(K::KeyX));
+    let mut feet = soles::Soles::new(&it, 0);
+    feet.until(&mut it, |s| s.living.hint() == "X   Get off");
+    feet.check(&mut it, "mount", [[5.4, 5.], [0.5, 2.]]);
+    assert!(it.press(K::KeyX));
+    let mut feet = soles::Soles::new(&it, 0);
+    feet.until(&mut it, |s| s.living.systems.horses.ride.is_none());
+    assert!(it.living.parish.mounted.is_none());
+    feet.check(&mut it, "dismount", [[4.2, 0.5], [0.2, 0.3]]);
+}
+
 /// He sits on the brown mare, who looks to the north, after so many seconds at
 /// most.
 fn mounted(hz: f32) -> Stage {

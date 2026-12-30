@@ -142,6 +142,7 @@ impl Approach {
         let eye = now.view.eye.truncate();
         if self.corners.first().is_some_and(|c| c.distance(eye) < 0.05) {
             self.corners.remove(0);
+            self.age = 0.;
         }
         let ahead = frame.facing.map(|q| (q * Vec3::NEG_Y).truncate());
         let there = self.corners.is_empty()

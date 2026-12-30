@@ -257,6 +257,7 @@ impl Footing {
             ))),
             blocks,
             added: 0,
+            later: vec![],
             moving: vec![],
             leaves: vec![],
             home: Vec2::new(-64., -301.),

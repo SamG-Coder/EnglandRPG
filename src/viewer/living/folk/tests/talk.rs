@@ -197,6 +197,23 @@ fn nobody_talks_to_a_drawn_sword() {
 }
 
 #[test]
+fn soles_when_he_turns_to_talk_and_back() {
+    let mut it = stage(FAR_AWAY);
+    it.living.go_on_to(12.);
+    it.put(["stand", "stack"]);
+    it.moves(it.at(2) - Vec2::Y * 1.4);
+    it.view.forward = Vec3::Y;
+    it.run(30., 1.);
+    assert!(says(&mut it).is_some());
+    let mut feet = soles::Soles::new(&it, 2);
+    feet.run(&mut it, 90);
+    assert!((it.frames[2].facing.unwrap() * Vec3::NEG_Y).y < -0.97);
+    feet.run(&mut it, 210);
+    assert!(it.state(2).2);
+    feet.check(&mut it, "talk", [[4.4, 30.], [2.6, 9.]]);
+}
+
+#[test]
 fn who_is_spoken_to_turns_round_and_then_goes_on_with_his_work() {
     for hz in [30., 60., 144.] {
         let mut stage = stage(FAR_AWAY);

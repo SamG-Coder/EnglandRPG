@@ -210,6 +210,51 @@ fn whoever_asks_him_at_the_hazel_gets_his_answer_before_the_work() {
 }
 
 #[test]
+fn soles_as_he_cuts_binds_lifts_and_lowers() {
+    let mut it = stage(9.);
+    let spot = &wood(&it).spots[0];
+    let [stool, heap] = [spot.stool.offset, spot.heap.offset];
+    let [at, front] = spot.stand(0);
+    it.moves(at - 0.8 * front);
+    it.living.parish.man.carry(Thing::new("hatchet"));
+    does(&mut it, stool + 0.6 * Vec3::Z, "Cut the rods");
+    let mut feet = soles::Soles::new(&it, 0);
+    feet.until(&mut it, |s| wood(s).at_work());
+    hold_down(&mut it, true);
+    feet.until(&mut it, |s| wood(s).job.is_none());
+    hold_down(&mut it, false);
+    assert_eq!(cut(&it), RODS);
+    feet.check(&mut it, "cut", [[10.8, 5.], [5.3, 4.]]);
+
+    does(&mut it, heap, "Bind the rods");
+    let mut feet = soles::Soles::new(&it, 0);
+    feet.until(&mut it, |s| wood(s).job.is_none());
+    feet.check(&mut it, "bind", [[7.4, 16.], [6.8, 32.]]);
+
+    let load = it
+        .living
+        .parish
+        .lying
+        .iter()
+        .find(|x| x.thing.kind == FAGGOT)
+        .unwrap();
+    let at = load.at;
+    does(&mut it, at.into(), "Lift the faggot");
+    let mut feet = soles::Soles::new(&it, 0);
+    feet.until(&mut it, |s| wood(s).job.is_none());
+    assert!(it.living.parish.man.shoulder.is_some());
+    feet.check(&mut it, "lift wood", [[1.0, 0.9], [0.3, 0.5]]);
+
+    it.moves(Vec2::new(-26., 12.));
+    let at = it.view.eye + Vec3::new(0.1, 1., -1.6);
+    does(&mut it, at, "Set down the faggot");
+    let mut feet = soles::Soles::new(&it, 0);
+    feet.until(&mut it, |s| wood(s).job.is_none());
+    assert!(it.living.parish.man.shoulder.is_none());
+    feet.check(&mut it, "lower wood", [[0.1, 0.3], [0.1, 0.3]]);
+}
+
+#[test]
 fn he_cuts_a_stool_binds_the_rods_and_sells_them_to_the_brewer() {
     for hz in [60., 30.] {
         let mut it = stage(9.);

@@ -15,6 +15,7 @@ fn flat() -> Footing {
         },
         blocks: vec![],
         added: 0,
+        later: vec![],
         moving: vec![],
         leaves: vec![],
         home: Vec2::splat(2.),
@@ -26,6 +27,35 @@ fn flat() -> Footing {
 
 fn geometry(floor: &mut Footing) -> &mut Geometry {
     Arc::get_mut(floor.camera.as_mut().unwrap()).unwrap()
+}
+
+#[test]
+fn what_was_put_there_stays_when_the_movers_change() {
+    let base = flat();
+    let mut floor = base.clone();
+    let solid = Obstacle {
+        centre: Vec2::splat(2.),
+        along: Vec2::X,
+        half: Vec2::new(0.1, 0.5),
+    };
+    let walk = |floor: &Footing| {
+        let mut eye = Vec3::new(1., 2., 1.);
+        for _ in 0..10 {
+            eye = floor.step(eye, Vec3::X * 0.2);
+        }
+        eye.x
+    };
+    floor.put(solid);
+    floor.moving = Vec::new();
+    assert_eq!(floor.lasting().collect::<Vec<_>>(), [solid.corners()]);
+    assert!(!floor.clear(solid.centre) && !floor.holds(solid));
+    assert!(walk(&floor) < 1.9);
+
+    // The place is settled again from the bare ground.
+    floor = base;
+    assert_eq!(floor.lasting().count(), 0);
+    assert!(floor.clear(solid.centre) && floor.holds(solid));
+    assert!(walk(&floor) > 2.9);
 }
 
 #[test]

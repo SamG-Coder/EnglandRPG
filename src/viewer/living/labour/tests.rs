@@ -136,8 +136,7 @@ fn walk_away(it: &mut Stage) {
     panic!("he does not get away");
 }
 
-/// He goes to this place of work and takes hold there.
-fn take(it: &mut Stage, from: Vec2, post: Post) {
+fn approach(it: &mut Stage, from: Vec2, post: Post) {
     it.moves(from);
     let [to, front] = post.place();
     let away = (to - from).normalize_or(front);
@@ -146,6 +145,11 @@ fn take(it: &mut Stage, from: Vec2, post: Post) {
     it.draw(1. / 60.);
     assert!(it.press(K::KeyX), "nothing to take there");
     assert!(it.living.way().is_some(), "{}", it.living.hint());
+}
+
+/// He goes to this place of work and takes hold there.
+fn take(it: &mut Stage, from: Vec2, post: Post) {
+    approach(it, from, post);
     for _ in 0..1200 {
         it.draw(1. / 60.);
         if it.living.systems.labour.at.as_ref().is_some_and(At::has_it) {
@@ -153,6 +157,45 @@ fn take(it: &mut Stage, from: Vec2, post: Post) {
         }
     }
     panic!("he does not get there: {}", it.living.hint());
+}
+
+#[test]
+fn soles_at_each_post() {
+    let mut it = stage(FIRST, Vec2::new(-15.8, 27.5), 7.5);
+    let calling = Calling::of("smith").unwrap();
+    assert_eq!(it.living.parish.serve(calling), Some(true));
+    for _ in 0..calling.tasks[0].times {
+        it.living.parish.did_task("coal");
+    }
+    for post in Post::ALL {
+        let (from, limits) = match post {
+            Post::Bellows => (Vec2::new(-15.6, 28.), [[4.1, 3.], [6.1, 13.]]),
+            Post::Sledge => (Vec2::new(-9.4, 28.2), [[9.1, 6.], [11.9, 70.]]),
+        };
+        approach(&mut it, from, post);
+        let mut feet = soles::Soles::new(&it, 0);
+        feet.until(&mut it, |s| {
+            s.living
+                .systems
+                .labour
+                .at
+                .as_ref()
+                .is_some_and(|a| a.post == post && a.has_it())
+        });
+        pull(&mut it, true);
+        feet.until(&mut it, |s| {
+            let smithy = &s.living.systems.labour.smithy;
+            match post {
+                Post::Bellows => smithy.iron() >= heat::READY,
+                Post::Sledge => smithy.is_striking(),
+            }
+        });
+        feet.run(&mut it, 45);
+        pull(&mut it, false);
+        it.press(K::KeyW);
+        feet.until(&mut it, |s| s.living.systems.labour.at.is_none());
+        feet.check(&mut it, &format!("{post:?}"), limits);
+    }
 }
 
 #[test]

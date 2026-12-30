@@ -373,6 +373,8 @@ impl Walk {
         let leg = Leg::new(side(i), self.stature);
         let [ankle, knee] = on.body.legs[i];
         let [off, there] = on.body.feet[i];
+        // Clear the floor before the toe drops and the leg swings sideways.
+        let ankle = ankle + Vec3::Z * (0.06 * off * (1. - off));
         let hip = pelvis.point(leg.hip);
         let way = (on.seat.point(ankle) - hip).clamp_length_max(LONG * (leg.a + leg.b));
         let mut simple = [on.planted[i]; 8];
@@ -404,7 +406,10 @@ impl Walk {
             * Quat::from_rotation_z(FRAC_PI_2)
             * Quat::from_rotation_x(LIMP[0] - FRAC_PI_2)
             * Quat::from_rotation_z(LIMP[1] * side(i));
-        let rotation = on.planted[i].rotation.slerp(hangs, off).slerp(limp, there);
+        let rotation = on.planted[i]
+            .rotation
+            .slerp(hangs, off * off)
+            .slerp(limp, there);
         let foot = Rigid {
             rotation,
             offset: shin.point(leg.ankle) - rotation * leg.ankle,
