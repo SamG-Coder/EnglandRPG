@@ -122,6 +122,10 @@ class Plan:
             # nor does it stand before the door of a shop
             clear &= not any(not side and l+.05 < box[2] and l+1.01 > box[0] and box[1] < self.back+.8 for (l, _), side in zip(self.rooms, self.ways))
             over = self.stairs and box[3] > self.stairs[1]-.05 and box[2] > self.stairs[0] and box[0] < self.stairs[2]
+            # nor so near the foot of the stairs that nobody comes between them
+            if self.stairs and end != self.side:
+                foot = self.stairs[0]-box[2] if self.side > 0 else box[0]-self.stairs[2]
+                clear &= np.hypot(max(foot, 0.), max(self.stairs[1]-box[3], 0.)) > PASS+.06
             # nor at the end of the passage from the street
             if self.shops:
                 clear &= not any(p['a']-.35 < box[2] and p['b']+.35 > box[0] for p in self.doors)
@@ -351,14 +355,10 @@ def chamber(h, plan):
     top = plan.level
     cut = np.linspace(-j+.06, d-.08, int((d+j)/.235)+1)
     rows, sizes = [], []
+    # one row is sawn to the edge of the opening
+    cut = np.sort(np.append(cut[abs(cut-b) > .03], b))
     for y0, y1 in zip(cut[:-1], cut[1:]):
-        spans = [(.08, w-.08)]
-        if y1 > b+.01:
-            if y0 < b-.02:
-                y1 = b                           # sawn to the edge of the opening
-            else:
-                spans = [(.08, a), (c, w-.08)]
-        for l, r in spans:
+        for l, r in [(.08, a), (c, w-.08)] if y1 > b+.01 else [(.08, w-.08)]:
             if r-l > .03:
                 rows.append([.5*(l+r), .5*(y0+y1), top-.011])
                 sizes.append([.5*(r-l), .5*(y1-y0)-.0025, .011])
@@ -398,6 +398,84 @@ def shaft(h, plan):
     faces = [[(out, e), (out, b)], [(wall, e), (out, e)], [(out, b), (wall, b)]]
     for u, v in faces if plan.fire_end > 0 else [f[::-1] for f in faces]:
         sheet(h.mesh, np.array([p(*u, low), p(*v, low), p(*v, high), p(*u, high)]), tone*h.rng.uniform(.95, 1.04), h, 6)
+
+
+def party(mesh, h, plan, corners, rng, there):
+    """Walls inside a house along the ground that belongs to a neighbour, whose own
+    walls stand behind them. there gives a point of the house in the city."""
+    import house
+    x0, x1, y1 = .13, h.wide-.13, h.deep-.13
+    top = SILL+h.high[0]-.02
+    floors = [(.13, FLOOR-.03, lambda y: 0*y+top)]
+    if plan.stairs:
+        t = np.tan(house.PITCH)
+        roof = lambda y: h.low+np.minimum(y+h.out+house.EAVE, h.deep+house.EAVE-y)*t-.20
+        over = SILL+h.high[0]+h.high[1]-.02
+        floors.append((.13-plan.jetty, plan.level-.02, roof if h.storeys < 3 else lambda y: 0*y+over))
+    lime = h.coat*[.78, .74, .68]
+    for a, b in zip(corners, np.roll(corners, -1, 0)):
+        d = unit(b-a)
+        n = np.array([d[1], -d[0]])                  # out of the polygon, into the room
+        a, b = a+n*.06-d*.06, b+n*.06+d*.06
+        for y0, low, high in floors:
+            s = np.linspace(0., 1., 161)
+            p = a+(b-a)*s[:, None]
+            on = np.flatnonzero((p[:, 0] > x0) & (p[:, 0] < x1) & (p[:, 1] > y0) & (p[:, 1] < y1))
+            if len(on) < 4 or np.hypot(*(p[on[-1]]-p[on[0]])) < .08:
+                continue
+            u, v = p[on[0]], p[on[-1]]
+            m = max(2, int(np.ceil(np.hypot(*(v-u))/.35))+1)
+            q = u+(v-u)*np.linspace(0., 1., m)[:, None]
+            z = np.maximum(high(q[:, 1]), low+.5)
+            k = 8
+            r = np.linspace(0., 1., k)[None]
+            at = np.stack([np.repeat(q[:, :1], k, 1), np.repeat(q[:, 1:], k, 1), low+(z[:, None]-low)*r], -1)
+            flat = at.reshape(-1, 3)
+            at = at+(h.waves(flat).reshape(m, k)*.6)[..., None]*np.append(n, 0.)
+            tone = lime*np.exp(rng.normal(0., .02, (m, k, 1)))
+            i, j = np.meshgrid(np.arange(m-1), np.arange(k-1), indexing='ij')
+            c = (i*k+j).ravel()
+            long = np.repeat(np.hypot(*(q-u).T)[:, None], k, 1)
+            f = np.concatenate([np.stack([c, c+k, c+k+1], 1), np.stack([c, c+k+1, c+1], 1)])
+            world = np.array([there(w) for w in at.reshape(-1, 3)])
+            way = there(np.append(n, 0.))-there(np.zeros(3))
+            mesh.add(world, np.broadcast_to(kit.unit(way), world.shape), np.stack([long, at[..., 2]], -1), tone, 'render', turned(world, f, way), .9)
+
+
+def boarded(mesh, h, plan, rng, there):
+    """A wall of planks round stairs into which a neighbour's house reaches. The room
+    above is nobody's concern then."""
+    a, b, c, e = plan.stairs
+    top = SILL+h.high[0]-.03
+    foot = a if plan.side > 0 else c
+    out = -1. if plan.side > 0 else 1.
+    oak = np.array(h.tone)*.95
+    for p, q, n in (((a-.04 if plan.side > 0 else a, b-.05), (c+.04 if plan.side < 0 else c, b-.05), (0., -1.)), ((foot+out*.05, b-.05), (foot+out*.05, e), (out, 0.))):
+        p, q, n = (np.array(v, float) for v in (p, q, n))
+        long = float(np.hypot(*(q-p)))
+        cut = np.append(0., np.cumsum(rng.uniform(.8, 1.2, max(2, int(round(long/.21))))))
+        cut *= long/cut[-1]
+        mid = p+(q-p)*(.5*(cut[1:]+cut[:-1])/long)[:, None]
+        k = len(mid)
+        ends = [np.array([there([*w, z]) for w in mid]) for z in (FLOOR-.03, top)]
+        way = there([*n, 0.])-there([0., 0., 0.])
+        kit.beams(mesh, ends[0], ends[1], np.diff(cut)-.003, .028, kit.paint(oak, rng, k, .12, .015), rng, up=way, cuts=4, edge=.004, wander=.001, hewn=.002, checks=.6)
+        for z in (.55, 1.75):
+            x, y = (there([*(v+n*.020), FLOOR+z]) for v in (p, q))
+            kit.beams(mesh, [x], [y], .10, .028, kit.paint(oak, rng, 1), rng, up=way, cuts=3, edge=.006, hewn=.002)
+
+
+def turned(p, faces, way):
+    """The same faces, all looking the same way."""
+    n = np.cross(p[faces[:, 1]]-p[faces[:, 0]], p[faces[:, 2]]-p[faces[:, 0]])
+    wrong = n@way < 0.
+    faces = faces.copy()
+    faces[wrong] = faces[wrong][:, ::-1]
+    return faces
+
+
+def unit(v):
+    return v/max(np.hypot(*v[:2]), 1e-9)
 
 
 def rafters(h, plan):

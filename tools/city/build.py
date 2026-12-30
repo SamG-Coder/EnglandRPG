@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
+from scipy.spatial import cKDTree
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'way')]
 import church  # noqa: E402
@@ -108,7 +109,7 @@ class City:
         # the ground of houses that nobody can enter, where a street runs under one
         self.closed = []
         # the leaves of the doors that one can go through, and who lives behind them
-        self.hung, self.homes, self.lofts = [], [], []
+        self.hung, self.homes, self.lofts, self.entered = [], [], [], []
         # what people come for: doors, shop boards, stalls and carts
         self.doors, self.counters, self.sellers, self.stalls, self.carts = [], [], [], [], []
         # what shines and smokes, and the parts that shine
@@ -225,24 +226,60 @@ class City:
         return True
 
     def enter(self, h, origin, along, row, trades=(), size=1.):
-        """The ground floor of a house for whoever goes in: its doors, its floor,
-        what stands there and how its light falls."""
+        """Note a house with rooms. It is furnished when all houses stand, for some of
+        them reach into each other where a row bends."""
         d = kit.unit(np.asarray(along, float)[:2])
         back = np.array([-d[1], d[0]])
         o = np.asarray(origin, float)
         mid = o[:2]+d*.5*h.wide*size+back*.5*h.deep*size
         ground = land.rectangle(mid, d, (.5*h.wide*size, .5*h.deep*size))
-        if not h.plan:
-            self.closed.append(ground)
-            return
-        goes, number = self.opens(row, mid), len(self.homes)+1
         ale = not h.shops and any(np.hypot(*(q-o[:2]-d*.5*h.wide*size)) < .5*h.wide*size+.4 for q in self.ales)
-        doors.hang(self, h, o, d, size, number if goes else 0, not goes, ale or bool(h.shops))
-        if not goes:
-            self.closed.append(ground)
-            return
-        it = household.Home(self, h, o, d, size)
-        p, high = h.plan, float(o[2])+within.FLOOR*size
+        goes = h.plan is not None and self.opens(row, mid)
+        self.entered.append((h, o, d, trades[0] if trades else None, size, ground, ale, goes))
+
+    def rooms(self):
+        """Furnish every house that one can go into: its doors, its floors, what stands
+        there and how its light falls."""
+        box = [np.array(land.rectangle(f[:2], f[2:4], f[4:6])) for f in self.footprints]
+        tree = cKDTree(np.array([q.mean(0) for q in box]))
+        walls, why = kit.Mesh(), {}
+        for h, o, d, trade, size, ground, ale, goes in self.entered:
+            it = None
+            if goes:
+                ground_ = np.array(ground)
+                mid = ground_.mean(0)
+                turn = np.stack([d, [-d[1], d[0]]])
+                lost = []
+                for k in tree.query_ball_point(mid, 11.):
+                    both = household.common(ground_, box[k])
+                    if both is None or np.abs(box[k].mean(0)-mid).max() < .02:
+                        continue
+                    q = (both-o[:2])@turn.T/size
+                    # They all lean on each other by the width of a hand.
+                    if np.ptp(q, 0).min() > .16:
+                        lost.append(q)
+                it = household.Home(self, h, o, d, size, lost)
+                if not it.whole() and it.why == 'stairs':
+                    it.box()
+                if not it.whole():
+                    why[it.why] = why.get(it.why, 0)+1
+                    it = None
+            tended = ale or bool(h.shops)
+            if h.plan:
+                doors.hang(self, h, o, d, size, len(self.homes)+1 if it else 0, it is None, tended)
+            if it is None:
+                self.closed.append(ground)
+                continue
+            for q in it.lost:
+                within.party(walls, h, h.plan, q, it.rng, it.there)
+            if it.boxed:
+                within.boarded(walls, h, h.plan, it.rng, it.there)
+            self.furnish(it, trade, ale)
+        self.part('Party walls', walls)
+        print('houses with rooms', len(self.homes), 'cut off by a neighbour', why, 'shut in all', len(self.closed))
+
+    def furnish(self, it, trade, ale):
+        p, h, high = it.plan, it.h, float(it.origin[2])+within.FLOOR*it.size
         level = lambda x, y: self.ground.height(x, y)
         self.floors += [(q, level) for q in it.shapes((q['a']+.065, -.70, q['b']-.065, 0.) for q in p.doors)]
         self.floors += [(q, high) for q in it.shapes(p.free())]
@@ -251,11 +288,13 @@ class City:
         edge = [0., *(x for q in p.doors for x in (q['a']+.065, q['b']-.065)), w]
         walls += [(a, -.03, b, within.INNER) for a, b in zip(edge[::2], edge[1::2])]
         self.taken += it.shapes(walls+p.shut())
-        it.furnish(trades[0] if trades else None, ale)
+        for q in it.lost:
+            self.taken += it.shapes(household.steps(q, (0., 0., w, e)))
+        it.furnish(trade, ale)
         self.taken += it.shapes(it.shut)
         self.interiors.append(it.interior())
         self.homes.append(it)
-        if p.stairs:
+        if p.stairs and not it.boxed:
             up = household.Chamber(it)
             up.furnish(it.kind)
             self.interiors.append(up.interior())
@@ -272,6 +311,17 @@ class City:
             n = turn@n
             self.prototype(name, lambda: house.wall_of_a_room(tall_)).append(
                 [*(turn@at*size+origin), float(np.arctan2(n[0], -n[1])), size*max(half, tall/tall_), 0., 0.])
+        if h.shines:
+            # The wall of a chamber is limed, and like the cards it shines in some
+            # houses after dark.
+            at, half, tall = h.shines
+            share = float(np.ceil(tall/half*10.)/10.)
+            k = int(self.lone('chamber', *np.round(origin, 1)).integers(2))
+            name = f'Chamber wall {share:.1f} {k+1}'
+            self.roles[name] = 'lit_room'
+            wide = max(half, tall/share)
+            self.prototype(name, lambda: shops.back_wall(share, self.lone(name), .74)).append(
+                [*(turn@at*size+origin), float(np.arctan2(turn[1, 0], turn[0, 0])), size*wide, 0., 0.])
         rng = self.own('smoke', *np.round(origin, 1))
         if h.smoke and rng.random() < .6:
             self.smokes.append([*(turn@np.array(h.smoke)*size+origin), rng.uniform(.45, 1.)])
@@ -1123,6 +1173,10 @@ class City:
         return z
 
     def write(self):
+        # what was made for a house that gave way
+        for name in [k for k, v in self.patches.items() if not v]:
+            for of in (self.patches, self.stock, self.solids, self.looks):
+                of.pop(name, None)
         folder = self.folder
         folder.mkdir(parents=True, exist_ok=True)
         table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text())['maps']
@@ -1239,6 +1293,17 @@ class City:
         """Where he can swim: the shores, and the boxes that keep the others out."""
         return [], np.empty((0, 4))
 
+    def passable(self, boxes):
+        """What is solid, after something has been carried out of each house where it
+        stood in the way on the finished map."""
+        for _ in range(5):
+            it = boxes()
+            bad = household.out_of_reach(self.homes, it)
+            print('houses that one can enter', len(self.homes), 'with something out of reach', bad)
+            if not any([self.homes[n].clears(miss[0]) for n, miss in bad]):
+                break
+        return it
+
     def stamp(self, high, xs, ys):
         """The floors of rooms in the map of heights, a hand wider than they are."""
         for corners, level in self.floors+self.decks:
@@ -1259,10 +1324,8 @@ class City:
         g = self.ground
         strip = self.lane.outline(9., 0.)-self.lane.shift[:2]
         waters, deep = self.waters()
-        boxes = g.barriers(self.closed+self.taken, [q for q, _ in self.floors]+[list(map(tuple, strip))])
+        boxes = self.passable(lambda: g.barriers(self.closed+self.taken, [q for q, _ in self.floors]+[list(map(tuple, strip))]))
         self.boxes = np.concatenate([boxes, deep])
-        shut = household.out_of_reach(self.homes, boxes)
-        print('houses that one can enter', len(self.homes), 'with something out of reach', len(shut), shut[:12])
         boxes = land.opened(boxes, self.places())
         far = wood.stops(self.lane.land, self.lane.plants(), self.lane.stretch, [self.lane.stretch[0]+2.])
         boxes = np.concatenate([boxes, far-np.tile(self.lane.shift[:2], 2), deep])
@@ -1374,7 +1437,7 @@ def _face(mesh, rng, origin, u, n, length):
 def main():
     clock = time.time()
     city = City(sys.argv[1] if len(sys.argv) > 1 else 'out/york')
-    for step in ('rows', 'lady_row', 'churches', 'walls', 'precincts', 'market', 'well', 'kidcote', 'closings', 'furniture',
+    for step in ('rows', 'lady_row', 'churches', 'rooms', 'walls', 'precincts', 'market', 'well', 'kidcote', 'closings', 'furniture',
                  'paving', 'sward', 'beyond', 'country'):
         getattr(city, step)()
         print(f'{step:10} {time.time()-clock:6.1f} s', sum(len(p[1][1]) for p in city.parts), flush=True)

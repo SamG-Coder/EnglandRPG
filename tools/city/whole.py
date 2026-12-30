@@ -1053,7 +1053,7 @@ def paling(rng, long):
 
 
 STEPS = ('rows', 'lady_row', 'churches', 'walls', 'precincts', 'market', 'well', 'kidcote', 'parishes', 'streets', 'close', 'gardens',
-         'field_gates', 'great_houses', 'circuit', 'bridges', 'rivers', 'quays', 'markets', 'furniture', 'masons', 'backs', 'paving', 'sward', 'country', 'fields', 'growth')
+         'field_gates', 'great_houses', 'circuit', 'bridges', 'rooms', 'rivers', 'quays', 'markets', 'furniture', 'masons', 'backs', 'paving', 'sward', 'country', 'fields', 'growth')
 
 
 def main():

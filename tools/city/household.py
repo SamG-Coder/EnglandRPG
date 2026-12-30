@@ -407,6 +407,48 @@ KEEPS = dict(butcher=('brine tub', 'chopping block', 'tub'), baker=('flour', 'do
              cutler=('grindstone', 'block', 'chest'))
 
 
+def holds(corners, at, more=0.):
+    """Whether points lie in a polygon that goes round against the clock, or so near
+    to it."""
+    on = np.ones(np.shape(at)[:-1], bool)
+    for a, b in zip(corners, np.roll(corners, -1, 0)):
+        d = b-a
+        on &= (d[0]*(at[..., 1]-a[1])-d[1]*(at[..., 0]-a[0]))/max(np.hypot(*d), 1e-9) > -more
+    return on
+
+
+def steps(corners, room, more=.10, size=.16):
+    """Upright boxes that fill such a polygon as far as it lies in a room."""
+    out = []
+    lo, hi = np.maximum(corners.min(0)-more, room[:2]), np.minimum(corners.max(0)+more, room[2:])
+    for y in np.arange(lo[1], hi[1], size):
+        x = np.arange(lo[0], hi[0], .04)
+        if not len(x):
+            continue
+        on = holds(corners, np.stack([x, 0*x+min(y+.5*size, hi[1])], 1), more)
+        if on.any():
+            out.append((float(x[on].min()), float(y), float(x[on].max())+.04, float(min(y+size, hi[1]))))
+    return [q for q in out if q[2]-q[0] > .01 and q[3]-q[1] > .01]
+
+
+def common(a, b):
+    """The ground that two convex polygons share."""
+    out = [np.asarray(p, float) for p in a]
+    for p, q in zip(b, np.roll(b, -1, 0)):
+        d, new = q-p, []
+        side = [d[0]*(v[1]-p[1])-d[1]*(v[0]-p[0]) for v in out]
+        for i, v in enumerate(out):
+            w, s, t = out[i-1], side[i], side[i-1]
+            if s*t < 0.:
+                new.append(w+(v-w)*t/(t-s))
+            if s >= 0.:
+                new.append(v)
+        out = new
+        if len(out) < 3:
+            return None
+    return np.array(out)
+
+
 def out_of_reach(homes, boxes, body=.235, cell=.05):
     """Which parts of which houses somebody of the player's width cannot come to on
     the finished map of what is solid."""
@@ -450,14 +492,17 @@ class Home:
 
     base = FLOOR                 # what it stands on
     south = 0.                   # where its map of the floor begins
+    boxed = False                # whether its stairs are boarded in
 
-    def __init__(self, city, h, origin, along, size=1.):
+    def __init__(self, city, h, origin, along, size=1., lost=()):
         self.city, self.h, self.plan, self.size = city, h, h.plan, size
+        # corners of its ground that belong to the houses beside and behind it
+        self.lost = [np.asarray(q, float) for q in lost]
         a = unit(np.asarray(along, float)[:2])
         self.turn = np.array([[a[0], -a[1]], [a[1], a[0]]])
         self.yaw, self.origin = float(np.arctan2(a[1], a[0])), np.asarray(origin, float)
         self.rng = city.lone(type(self).__name__.lower(), *np.round(self.origin[:2], 2))
-        self.last, self.shut, self.hung = {}, [], []
+        self.last, self.shut, self.hung, self.placed = {}, [], [], []
         self.top = within.SILL+h.high[0]
         self.map()
 
@@ -479,6 +524,7 @@ class Home:
             self.free[self.cells(q)] = False
         for l, r in p.rooms:                    # a shop has goods of its own
             self.free[self.cells((l, 0., r, within.SHOP))] = False
+        self.lose()
         # where the leaves of its doors swing, nothing stands
         self.kept = [(q['a']-.02, 0., q['b'], p.y0+.86) for q in p.doors]+[(p.yard['a'], p.y1-.80, p.yard['b']+.02, p.deep)]
         if p.stairs:
@@ -493,6 +539,43 @@ class Home:
             self.must.append((p.fire[0]-.42 if p.fire_end > 0 else p.fire[2]+.42, .5*(p.fire[1]+p.fire[3])))
         for (l, r), side in zip(p.rooms, p.ways):
             self.must.append((l+.53, p.back+.35) if not side else (r+.35, .81) if side > 0 else (l-.35, .81))
+
+    def lose(self, more=.16):
+        """Nothing stands where a neighbour's house begins, and nobody walks there."""
+        i, j = np.meshgrid(*(np.arange(n) for n in self.shape), indexing='ij')
+        at = np.stack([(i+.5)*CELL, (j+.5)*CELL+self.south], -1)
+        for q in self.lost:
+            self.free &= ~holds(q, at, more)
+
+    def box(self):
+        """Board the stairs in, for a neighbour's house reaches into them."""
+        self.boxed = True
+        p = self.plan
+        a, b, c, e = p.stairs
+        self.map()
+        self.must.pop(2)
+        self.kept.pop()
+        self.free[self.cells((a-.10, b-.10, c+.10, e))] = False
+        self.shut.append((a-.08 if p.side > 0 else a, b-.08, c if p.side > 0 else c+.08, e))
+
+    def whole(self):
+        """Whether the neighbours leave the doors, the stairs and the hearth alone."""
+        p = self.plan
+        # A tread or the kerb may go a little way into the wall.
+        parts = {'door': [((q['a']+q['b'])/2., y) for q in p.doors for y in (.3, .9)], 'way': list(map(tuple, self.must[:1]+self.must[2:]))}
+        for name, q, less in (('stairs', None if self.boxed else p.stairs, .13), ('hearth', p.fire, .20)):
+            if q:
+                x, y = np.meshgrid(np.linspace(q[0]+less, q[2]-less, 7), np.linspace(q[1]+less, q[3]-less, 5))
+                parts[name] = list(zip(x.ravel(), y.ravel()))
+        self.why = next((k for k, v in parts.items() if any(holds(q, np.array(v), .06).any() for q in self.lost)), None)
+        if self.why is None:
+            # The door to the yard is barred, so it does not matter if that one is lost.
+            yard = self.must[1]
+            if any(holds(q, np.array([yard]), .30).any() for q in self.lost):
+                self.must.pop(1)
+            if not self.joined(self.free):
+                self.why = 'narrow'
+        return self.why is None
 
     def cells(self, box, less=0.):
         """The cells that a rectangle touches, or only those of which it takes more
@@ -554,8 +637,9 @@ class Home:
         title = titled(name, k)
         make = PIECES[name][4] if name in PIECES else shops.STOCK[name][3]
         spot = self.there([*at, self.base+z])
-        self.city.prototype(title, lambda: wares.righted(make(self.city.lone(title), k))).append(
-            [*spot, self.yaw+float(np.arctan2(front[0], -front[1]))+turn, scale*self.size, 0., 0.])
+        row = [*spot, self.yaw+float(np.arctan2(front[0], -front[1]))+turn, scale*self.size, 0., 0.]
+        self.city.prototype(title, lambda: wares.righted(make(self.city.lone(title), k))).append(row)
+        return title, row
 
     def sides(self):
         """The walls of the hall, each from its left to its right as one looks at it
@@ -616,7 +700,7 @@ class Home:
             if any(q[0] < box[2] and q[2] > box[0] and q[1] < box[3] and q[3] > box[1] for q in self.hung) and tall > 1.2:
                 continue
             if self.takes(box, block):
-                self.put(name, c if name in LEAN else mid, 0., front)
+                self.placed.append((box, *self.put(name, c if name in LEAN else mid, 0., front)))
                 return mid, front
         return None
 
@@ -633,7 +717,7 @@ class Home:
             c = self.rng.uniform(lo, hi)
             if self.takes((*(c-size), *(c+size))):
                 front = (0., -1.) if flat else (1., 0.)
-                self.put(name, c, 0., front, turn=self.rng.normal(0., .03))
+                self.placed.append(((*(c-size), *(c+size)), *self.put(name, c, 0., front, turn=self.rng.normal(0., .03))))
                 return c, np.array(front)
         return None
 
@@ -819,6 +903,23 @@ class Home:
             self.against(str(name))
         self.strew(3)
 
+    def clears(self, k):
+        """Carry out whatever stands nearest to the way to a part that nobody reaches.
+        Says whether anything was left to carry."""
+        if not self.placed:
+            return False
+        a, b = (np.array(self.must[n], float) for n in (0, k))
+        line = a+(b-a)*np.linspace(0., 1., 25)[:, None]
+        far = [min(np.hypot(np.maximum(np.maximum(q[0]-x, x-q[2]), 0.), np.maximum(np.maximum(q[1]-y, y-q[3]), 0.)) for x, y in line)
+               for q, *_ in self.placed]
+        box, title, row = self.placed.pop(int(np.argmin(far)))
+        rows = self.city.patches[title]
+        rows[:] = [r for r in rows if r is not row]
+        shape = self.shapes([box])[0]
+        self.city.taken[:] = [q for q in self.city.taken if not (len(q) == 4 and np.allclose(q, shape, atol=1e-6))]
+        self.shut = [q for q in self.shut if tuple(q) != tuple(box)]
+        return True
+
     # what the game asks
 
     def places(self, apart=.75):
@@ -858,7 +959,7 @@ class Chamber(Home):
 
     def __init__(self, below):
         self.below, self.base, self.south = below, below.plan.level, -below.plan.jetty
-        super().__init__(below.city, below.h, below.origin, below.turn[:, 0], below.size)
+        super().__init__(below.city, below.h, below.origin, below.turn[:, 0], below.size, below.lost)
         self.top = within.SILL+sum(below.h.high[:2])
 
     def room(self):
@@ -876,6 +977,9 @@ class Chamber(Home):
                 self.free[self.cells(q)] = False
         if shaft:
             self.shut.append(shaft)
+        self.lose()
+        for q in self.lost:
+            self.shut += steps(q, p.chamber())
         # off the landing, and to the windows over the street
         head = c-.5*within.LANDING if p.side > 0 else a+.5*within.LANDING
         self.kept = [(head-.42, b-.72, head+.42, b)]

@@ -427,6 +427,7 @@ class House:
         self.coat *= self.hand.uniform(.82, 1.02)
         self.deep = depth(courses)-jetty*(storeys-1)
         self.jetty, self.tiles, self.smoke, self.rooms = jetty, [], None, []
+        self.shines = None           # the back wall of a chamber, its middle and half its size
         self.out = jetty*(storeys-1)
         bays = bays or max(1, int(round(wide/3.1)))
         self.posts = np.linspace(.11, wide-.11, bays+1) if posts is None else np.asarray(posts, float)
@@ -561,10 +562,11 @@ class House:
             # Only a chamber without another window has an open one here. Else its wall
             # is one that may shine after dark, see lived_in in build.py.
             parts[0]['shut'] = 'none' if self.plan.dark else 'closed'
-            self.opened = self.plan.dark
+            self.opened, others = self.plan.dark, len(self.rooms)
             f.frame(self.posts, parts, 1., None)
+            del self.rooms[others:]
             if not self.plan.dark:
-                self.rooms.append((np.array([.5*w, d-.150, z+.5*high]), -Y, .5*w-.16, .5*high-.02))
+                self.shines = np.array([.5*w, d-.146, z+.5*high]), .5*w-.16, .5*high
             return
         if self.opened:
             # its own posts stand where the doors and the windows of the yard leave room

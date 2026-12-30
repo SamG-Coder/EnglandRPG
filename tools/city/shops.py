@@ -529,12 +529,12 @@ class Shop:
         mesh.join(self.mesh.placed(self.origin, self.turn[:, 0]))
 
 
-def back_wall(tall, rng):
+def back_wall(tall, rng, white=1.):
     """Limewash two metres wide, seen from -y."""
     mesh = kit.Mesh()
     shift = rng.uniform(0., 90., 3)
     waves = lambda p: .012*(stock.noise(p+shift, .55, 71)-.5)+.005*(stock.noise(p+shift, .19, 72)-.5)
-    kit.panels(mesh, [[-1., 0., -tall]], X, UP, 2., 2.*tall, LIME*rng.uniform(.96, 1.01), rng, waves, size=.16)
+    kit.panels(mesh, [[-1., 0., -tall]], X, UP, 2., 2.*tall, LIME*white*rng.uniform(.96, 1.01), rng, waves, size=.16)
     return mesh
 
 
