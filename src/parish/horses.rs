@@ -155,7 +155,8 @@ impl Parish {
     /// is in another place.
     pub fn stands(&self, horse: &'static Horse) -> Option<Stands> {
         let left = self.left.get(&horse.id);
-        if left.map_or(Where::Wharram, |it| it.place) != self.place {
+        let away = left.map_or(Where::Wharram, |it| it.place) != self.place;
+        if away || self.is_hitched(&horse.id) {
             return None;
         }
         left.map_or_else(
@@ -188,6 +189,8 @@ impl Parish {
     pub fn whereabouts(&self, horse: &'static Horse) -> &'static str {
         if self.rope.as_ref() == Some(&horse.id) {
             "with you"
+        } else if self.is_hitched(&horse.id) {
+            "before the cart"
         } else if self.left.get(&horse.id).is_none_or(Left::is_in_yard) {
             "at le Stable"
         } else {

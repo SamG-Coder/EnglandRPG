@@ -328,7 +328,8 @@ impl Travels {
 impl Parish {
     /// He sits on the cart or whatever else takes him along.
     pub fn sits_on_the_way(&self) -> bool {
-        (self.travels).is_some_and(|it| it.up && it.here().place == self.place)
+        let leg = (self.travels).is_some_and(|it| it.up && it.here().place == self.place);
+        leg || self.paid.as_ref().is_some_and(|it| it.up)
     }
 
     /// This one sits up there and waits until he has climbed up again, or got
@@ -337,6 +338,9 @@ impl Parish {
         let ends = |it: &Travels| it.next().is_none() && it.gone > it.here().long() - LAST;
         let own = self.travels.filter(|it| !it.up || ends(it));
         let own = own.map(Travels::here);
+        if self.has_wait(who) {
+            return true;
+        }
         own.is_some_and(|leg| leg.by != By::Pony && leg.guide == who)
     }
 

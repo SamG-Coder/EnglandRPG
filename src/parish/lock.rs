@@ -93,6 +93,11 @@ impl Lock {
         self.line.at(along)
     }
 
+    /// Whoever goes along its middle goes over here.
+    pub fn over(&self) -> Vec2 {
+        self.at(0.5 * self.long() + BEHIND)
+    }
+
     /// The point on its line so many metres after the one where he is.
     #[cfg(test)]
     pub fn after(&self, at: Vec2, metres: f32) -> Vec2 {

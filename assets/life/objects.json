@@ -77,11 +77,11 @@
   { "name": "sloes-1", "file": "fixtures/life/sloes-1.bin", "copies": 8 },
   { "name": "sloes-2", "file": "fixtures/life/sloes-2.bin", "copies": 8 },
   { "name": "herb-rail", "file": "fixtures/life/herb-rail.bin", "copies": 1 },
-  { "name": "cart", "file": "fixtures/life/cart.bin", "copies": 1 },
-  { "name": "cart-wheel", "file": "fixtures/life/cart-wheel.bin", "copies": 2 },
-  { "name": "cart-load", "file": "fixtures/life/cart-load.bin", "copies": 1 },
-  { "name": "cart-harness", "file": "fixtures/life/cart-harness.bin", "copies": 1 },
-  { "name": "cart-rein", "file": "fixtures/life/cart-rein.bin", "copies": 24 },
+  { "name": "cart", "file": "fixtures/life/cart.bin", "copies": 2 },
+  { "name": "cart-wheel", "file": "fixtures/life/cart-wheel.bin", "copies": 4 },
+  { "name": "cart-load", "file": "fixtures/life/cart-load.bin", "copies": 2 },
+  { "name": "cart-harness", "file": "fixtures/life/cart-harness.bin", "copies": 2 },
+  { "name": "cart-rein", "file": "fixtures/life/cart-rein.bin", "copies": 48 },
   { "name": "ferry", "file": "fixtures/life/ferry.bin", "copies": 1 },
   { "name": "ferry-oar", "file": "fixtures/life/ferry-oar.bin", "copies": 2 }
 ]

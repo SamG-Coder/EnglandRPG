@@ -97,7 +97,10 @@ def halts(york, galtres, border):
     q = {k: at(np.asarray(v), m) for k, v, m in (('toll', galtres, 60.), ('wood', galtres, 78.), ('bar', border, 98.))}
     on = lambda k, ahead, left: q[k][0]+q[k][1]*ahead+np.array([-q[k][1][1], q[k][1][0]])*left
     east = lambda k: np.array([-q[k][1][1], q[k][1][0]])
-    return dict(york=dict(places=[place('bootham-cart', *side[0], 'work', 'C, the cart of the carrier before Bootham Bar', every=6., then=side[1:]),
+    # The clearing beside the way from the village to York, in the measures of that scene.
+    burns = dict(places=[place('road-heap', (-119.5, 138.), (-.95, .31), 'work', 'R, the heap of a collier in the wood')],
+                 days=[still('burns', 'road-heap', 'R')], rounds=[whose('road-collier', 'burns')])
+    return dict(way=burns, york=dict(places=[place('bootham-cart', *side[0], 'work', 'C, the cart of the carrier before Bootham Bar', every=6., then=side[1:]),
                                   ],
                           days=[dict(id='carrier', basis='C, he loads by day and sleeps in the next street', legs=[{'from': -1., 'to': 'bootham-cart'}, {'from': 13., 'to': 'bed'}])],
                           rounds=[whose('simon-tait', 'carrier', 'york-HOUSE')]),

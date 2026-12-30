@@ -1,5 +1,5 @@
 {
- "about": "People on the way from York to Loch Ness, see highlands-legs.json. Simon Tait and Bethoc of Moulin belong to the story and stand in residents.json. They have the same fields as those in assets/story/residents.json. The basis says E for evidence, R for reconstruction and C for something we decided. None of them stands in a document.",
+ "about": "People on the way from York to Loch Ness, see highlands-legs.json, and one on the way between Wharram and York. Simon Tait and Bethoc of Moulin belong to the story and stand in residents.json. They have the same fields as those in assets/story/residents.json. The basis says E for evidence, R for reconstruction and C for something we decided. None of them stands in a document.",
  "outsiders": [
   {
    "id": "gillecrist",
@@ -120,6 +120,25 @@
    "knows": "Nothing yet.",
    "speaks": "when he is asked",
    "basis": "C"
+  },
+  {
+   "id": "road-collier",
+   "name": "Robert Colyer",
+   "called": "the collier",
+   "sex": "m",
+   "age": 44,
+   "from": "Birdsall",
+   "house": null,
+   "work": [
+    "burns charcoal in the wood beside the way to York"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "a dry week for his next heap",
+   "knows": "Who has gone by on the road, and with what.",
+   "speaks": "with his back to you and his eyes on the smoke",
+   "basis": "R. Charcoal was burnt in the woods, and somebody had to watch the heap. C the man"
   }
  ]
 }

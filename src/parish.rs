@@ -29,6 +29,7 @@ mod people;
 mod place;
 mod road;
 mod rounds;
+pub mod route;
 mod sentence;
 mod skill;
 pub mod story;
@@ -195,6 +196,12 @@ pub struct Parish {
     /// He is on his way to the north or home again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub travels: Option<Travels>,
+    /// The carriers who are on the road today, and the seat on one of their
+    /// carts for which he has paid.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hauls: Vec<route::Haul>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paid: Option<route::Paid>,
     #[serde(default = "debt::first")]
     pub debts: Vec<Debt>,
     /// When there was last put bread and ale on the table at home.
@@ -298,6 +305,8 @@ impl Parish {
             rope: None,
             mounted: None,
             travels: None,
+            hauls: vec![],
+            paid: None,
             debts: debt::first(),
             laid: None,
             taken_off: BTreeMap::new(),
@@ -338,6 +347,7 @@ impl Parish {
         self.carts(before);
         self.wither(seconds);
         self.serves_on();
+        self.hauls_on();
         if seconds > UNSEEN {
             // He has washed.
             self.man.blood = None;
@@ -388,6 +398,7 @@ impl Parish {
                 && man.skills.is_sound()
                 && self.herbs.is_sound()
                 && self.horses_are_sound(kinds)
+                && self.hauls_are_sound()
                 && self.wood_is_sound()
                 && self.wounds_are_sound()
                 && self.law_is_sound(kinds),

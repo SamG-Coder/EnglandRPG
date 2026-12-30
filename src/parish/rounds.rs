@@ -2,7 +2,11 @@
 //! done. A day leads from place to place, and each person has one for work and
 //! one for rest. Nobody comes to the minute, and some days take him elsewhere.
 //! Places and days are data in `assets/life`.
-use super::{Act, HIM, Moment, PEOPLE, Somebody, place, time::DAY};
+use super::{
+    Act, HIM, Moment, PEOPLE, Somebody, place,
+    route::{ROUTES, Route},
+    time::DAY,
+};
 use anyhow::{Context, Result, ensure};
 use glam::Vec2;
 use serde::Deserialize;
@@ -287,6 +291,11 @@ pub(super) fn chance(seed: u64, day: i64, matter: usize) -> f64 {
     ((x ^ (x >> 31)) >> 11) as f64 / (1u64 << 53) as f64
 }
 
+/// The name of the place where a carrier is out of the way.
+fn away(route: &str) -> String {
+    format!("route-{route}")
+}
+
 impl Round {
     /// How long he walks from one place to another, more or less.
     fn hours(&self, places: &[Place], [from, to]: [usize; 2]) -> f64 {
@@ -323,7 +332,8 @@ impl Rounds {
             let places = include_str!("../../assets/life/places.json");
             let rounds = include_str!("../../assets/life/rounds.json");
             let [places, rounds] = with_story("village", [places, rounds]);
-            Rounds::of(&places, &rounds).expect("the daily rounds of the parish")
+            file::read(Some([&places, &rounds]), Some(place::Place::Wharram))
+                .expect("the daily rounds of the parish")
         });
         &ALL
     }
@@ -368,8 +378,14 @@ impl Rounds {
         }
     }
 
+    #[cfg(test)]
     pub fn of(places: &str, rounds: &str) -> Result<Self> {
         file::read(Some([places, rounds]), None)
+    }
+
+    /// Where the carrier of this route is while he is somewhere else on it.
+    pub fn away(&self, route: &str) -> Option<usize> {
+        self.place(&away(route))
     }
 
     /// The number of a place.
@@ -701,6 +717,57 @@ mod file {
         rounds: Vec<Whose>,
     }
 
+    /// Where a carrier is out of the way as long as he is in none of its
+    /// streets. If he does not live there he is nowhere else.
+    fn on_the_road(place: place::Place, route: &Route, map: &mut Map, year: &mut Year) {
+        let Some([at, faces]) = route.edge(place) else {
+            return;
+        };
+        let id = away(&route.id);
+        map.places.push(Spot {
+            id: id.clone(),
+            at: at.into(),
+            faces: faces.into(),
+            does: Act::Away,
+            others: vec![],
+            then: vec![],
+            every: None,
+            next: None,
+            row: None,
+            back: None,
+            gaps: vec![],
+            ring: None,
+            house: None,
+            sells: None,
+            basis: "C, on the road".into(),
+        });
+        if year.rounds.iter().any(|it| it.who == route.driver) {
+            return;
+        }
+        let leg = |hour| Way {
+            from: Some(hour),
+            by: None,
+            to: Where::One(id.clone()),
+            wet: None,
+        };
+        year.days.push(Day {
+            id: id.clone(),
+            basis: "C, on the road".into(),
+            after: None,
+            legs: vec![leg(0.), leg(12.)],
+        });
+        year.rounds.push(Whose {
+            who: route.driver.clone(),
+            work: Some(id.clone()),
+            rest: Some(id),
+            with: None,
+            lodges: Some("road".into()),
+            pace: None,
+            days: None,
+            away: None,
+        });
+    }
+
     /// From the two files of a place, and what the journey adds to it.
     pub(super) fn read(own: Option<[&str; 2]>, road: Option<place::Place>) -> Result<Rounds> {
         let nothing = [
@@ -717,6 +784,9 @@ mod file {
                 map.places.extend(halt.places);
                 year.days.extend(halt.days);
                 year.rounds.extend(halt.rounds);
+            }
+            for route in ROUTES.iter() {
+                on_the_road(road, route, &mut map, &mut year);
             }
         }
         let mut it = Rounds {
