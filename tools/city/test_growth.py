@@ -190,6 +190,19 @@ class Planting(unittest.TestCase):
         self.assertTrue(((self.rows[:, 4] >= .1) & (self.rows[:, 4] <= 4.)).all())
         self.assertLessEqual(abs(self.rows[:, 5:]).max(), 2.)
 
+    def test_weeds_line_a_fence_in_a_lane(self):
+        # a fence of forty metres in the middle of the way, and a corner of the box that it is copied from
+        box = np.array([[0., -.04, 0.], [40., .04, 1.8]])
+        rows = np.array([[-200., -520., 0., np.pi/2, 1., 0., 0.]])
+        it = growth.Growth(Meadow(), growth.Map(self.shut, (-240., -540.)), np.zeros((0, 2)), np.zeros((0, 2)), np.zeros((0, 2)), fences=growth.faces(box, rows))
+        it.fence_feet()
+        out = np.concatenate([r for rows in it.found.values() for r in rows])
+        off = abs(out[:, 0]+200.)
+        self.assertTrue(((off > .04) & (off < 1.6)).all())
+        self.assertGreater((off < .3).mean(), .6)
+        self.assertTrue(((out[:, 1] > -520.) & (out[:, 1] < -480.)).all())
+        self.assertGreater(len(out), 40)
+
     def test_no_plain_ground_is_left(self):
         full = np.zeros((160, 160), bool)
         c = np.floor((self.rows[:, :2]-[-240., -540.])/.5).astype(int)

@@ -120,6 +120,9 @@ PLACES = {
                      (-208.5, -133.2), (-226.2, -146.8), (-243.66, -136.33)],
     'Staith by the Foss': [(9, -570.9), (24.5, -556.6), (27.5, -549.5), (24, -546.5), (19.8, -551.4), (4.3, -565.7)],
 }
+# Where people really go over the wide ground before the castle: from the end of
+# Castlegate to its gate, and off to the dam of its mills.
+TROD = [[(-103, -704), (-100, -710), (-88, -716), (-68, -722.5), (-52, -732), (-43.5, -742), (-41.5, -752)], [(-66, -723), (-62, -716)]]
 # No stones lie in these.
 BARE = 'Castle', 'Way to the castle', 'Staith by the Foss'
 # Gates between the houses of a street, and the passages behind them: the front
