@@ -346,17 +346,24 @@ def indoors(book, city, at, least=2):
     for home in getattr(city, 'homes', ()):
         doors = [home.there((.5*(p['a']+p['b']), 0.)) for p in home.plan.doors]
         if min(np.hypot(*(q-at)) for q in doors) < 1.2:
-            rows = [[p, way] for p, way in home.places() if book.floor.good(p, .03)]
+            # Nobody sleeps so close to another that they touch.
+            rows = [[p, way] for p, way in home.places(.92, .34) if book.floor.good(p, .03)][:MOST]
             if len(rows) < least:
                 return None
-            # Behind the five best there is room for more who stand closer together, for some
-            # who sell in the street sleep there as well.
-            rows = rows[:5]
-            for p, way in home.places(.5, .28):
-                if len(rows) < MOST and book.floor.good(p, .03) and all(np.hypot(*(p-q)) > .48 for q, _ in rows):
-                    rows.append([p, way])
             return clean(rows)
     return None
+
+
+def and_before_the_door(floor, hall, yard):
+    """The spots of a hall, and for whoever finds it full those on the doorstep, in rows into
+    the street."""
+    out = list(hall)
+    for row in range(3):
+        for p, way in yard:
+            q = np.asarray(p, float)+.95*row*np.asarray(way, float)
+            if len(out) < MOST and floor.good(q, .02) and all(np.hypot(*(q-o)) > .9 for o, _ in out[len(hall):]):
+                out.append(clean([q, [-way[0], -way[1]]]))
+    return out
 
 
 def streets(book, city):
@@ -379,7 +386,8 @@ def streets(book, city):
     if len(chosen) > 24:
         chosen = [chosen[i] for i in np.linspace(0, len(chosen)-1, 24).round().astype(int)]
     for i, (at, out, spots) in enumerate(chosen, 1):
-        rows = indoors(book, city, at) or [[p, -out] for p in spots]
+        hall, step = indoors(book, city, at), [[p, out] for p in spots]
+        rows = and_before_the_door(f, hall, step) if hall else [[p, -out] for p in spots]
         book.houses.append(clean(dict(id=f'york-{i}', bed=rows, table=rows, yard=[[p, out] for p in spots],
                                       basis='C, one of the doors. Its yard is the doorstep, and so are the bed and the table where nobody can go in')))
     shops = []
@@ -627,6 +635,7 @@ def stay(book, old, doors=None, sellers=None, city=None, counters=()):
         at = np.array(row['yard'][0][0], float)
         hall = indoors(book, city, at) if city is not None else None
         if hall:
+            hall = and_before_the_door(f, hall, row['yard'])
             row = dict(row, bed=hall, table=hall)
         door = doors is None or min(np.hypot(*(np.array(q[0])-at)) for q in doors) < 1.7
         if not (door and all(f.good(q) for k in ('bed', 'yard') for q, _ in row[k])):

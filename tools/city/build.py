@@ -288,11 +288,11 @@ class City:
     def furnish(self, it, trade, ale):
         p, h, high = it.plan, it.h, float(it.origin[2])+within.FLOOR*it.size
         level = self.ground.height
-        self.floors += [(q, level) for q in it.shapes((q['a']+.065, -.70, q['b']-.065, 0.) for q in p.doors)]
+        self.floors += [(q, level) for q in it.shapes((q['a']+.025, -.70, q['b']-.025, 0.) for q in p.doors)]
         self.floors += [(q, high) for q in it.shapes(p.free())]
         w, e = h.wide, h.deep
         walls = [(-.05, 0., within.INNER, e), (p.x1, 0., w+.05, e), (0., p.y1, w, e+.05)]
-        edge = [0., *(x for q in p.doors for x in (q['a']+.065, q['b']-.065)), w]
+        edge = [0., *(x for q in p.doors for x in (q['a']+.025, q['b']-.025)), w]
         walls += [(a, -.03, b, within.INNER) for a, b in zip(edge[::2], edge[1::2])]
         self.taken += it.shapes(walls+p.shut())
         for q in it.lost:

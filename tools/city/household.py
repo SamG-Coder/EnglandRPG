@@ -942,7 +942,11 @@ class Home:
         thing is at least."""
         p = self.plan
         far = ndimage.distance_transform_edt(np.pad(self.free, 1))[1:-1, 1:-1]*CELL
-        i, j = np.where(far >= room)
+        # Only where one can walk from the door, with elbow room.
+        ways, _ = ndimage.label(far >= .30, np.ones((3, 3)))
+        near = np.argwhere(ways > 0)
+        door = near[np.hypot(*((near+.5)*CELL-np.array(self.must[0])).T).argmin()]
+        i, j = np.where((far >= room) & (ways == ways[tuple(door)]))
         at = np.stack([(i+.5)*CELL, (j+.5)*CELL], 1)
         at = at[at[:, 1] > p.back+.2]
         doors = np.array(self.must[:2])
