@@ -16,6 +16,8 @@ const DAY: u32 = 3 * money::PENNY;
 const FED: [f32; 2] = [0.35, 0.30];
 const POOR: [f32; 2] = [0.86, 0.70];
 const WORKED: [f32; 2] = [0.45, 0.62];
+/// The last metres of the way, on which nobody begins to talk any more.
+const LAST: f32 = 4.;
 /// Kilometres that a cart does in an hour.
 const CART: f64 = 5.;
 /// So much money nobody asks about at the border, and so much gives the man
@@ -328,10 +330,12 @@ impl Parish {
         (self.travels).is_some_and(|it| it.up && it.here().place == self.place)
     }
 
-    /// This one sits up there and waits until he has climbed up again. They talk
-    /// when he sits beside him.
+    /// This one sits up there and waits until he has climbed up again, or got
+    /// down where the way ends. They talk while they are on it.
     pub fn is_waited_for_by(&self, who: &str) -> bool {
-        let own = self.travels.filter(|it| !it.up).map(Travels::here);
+        let ends = |it: &Travels| it.next().is_none() && it.gone > it.here().long() - LAST;
+        let own = self.travels.filter(|it| !it.up || ends(it));
+        let own = own.map(Travels::here);
         own.is_some_and(|leg| leg.by != By::Pony && leg.guide == who)
     }
 

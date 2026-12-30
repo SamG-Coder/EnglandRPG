@@ -538,6 +538,10 @@ fn the_boat_brings_him_to_the_shore_beside_the_castle() {
     let left = carrier(&it).leg.long() - carrier(&it).gone;
     assert!(left < 0.1 && carrier(&it).speed == 0., "{left}");
     assert!(!it.living.may_change());
+    // Even if he looks at the man who has rowed him.
+    let rows = it.frames[2].root + 0.7 * Vec3::Z;
+    it.view = chase::control(it.view.eye, rows - it.view.eye);
+    it.run(60., 0.3);
     assert_eq!(it.living.hint(), "X   Step ashore");
     assert!(it.press(K::KeyX));
     it.run(60., 6.);
