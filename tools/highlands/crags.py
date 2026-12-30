@@ -19,7 +19,7 @@ from weather import smooth  # noqa: E402
 
 # Metres to a side of the cubes it is cut from, where one can come close and
 # elsewhere, and metres to a side of a piece.
-FINE, CELL, CHUNK = .07, .175, 7.
+FINE, CELL, CHUNK = .07, .20, 7.
 # where one can: middle and reach
 CLOSE = ((24., -37.), 24.), ((-12., 88.), 26.), ((-48., 14.), 15.), ((8., -28.), 12.)
 # The way the rock splits: along its beds, which dip to the loch, and along two

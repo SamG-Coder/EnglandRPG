@@ -56,6 +56,8 @@ class Glen:
         self.burns = [farmland.Burn(*row) for row in strone.BURNS]
         self.homes = []
         self.homes = [self.home(*row) for row in strone.HOMES]
+        for at, long, deep, seed in strone.HUTS:
+            self.homes.append(self.home(at, long, deep, seed))
         at, along, *more = strone.HUT
         self.homes.append((np.asarray(at), np.asarray(along)/np.hypot(*along), *more))
 

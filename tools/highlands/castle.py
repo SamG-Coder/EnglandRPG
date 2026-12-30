@@ -218,6 +218,7 @@ class Castle:
         self.gap()
         self.stairs()
         self.road()
+        self.narrow()
         # On the ends of the walk nobody goes on.
         self.rails += [[(38.8, 39.5), (38.4, 36.6), (39.2, 36.6), (39.6, 39.7)]]
 
@@ -231,6 +232,39 @@ class Castle:
         for k in range(len(s)-1):
             a, b = at[k], at[k+1]
             self.floors.append(([a[:2]-side[k], a[:2]+side[k], b[:2]+side[k+1], b[:2]-side[k+1]], a[2], b[2]))
+
+    def narrow(self):
+        """The way from the water gate up into the court: a stair between two walls, as
+        wide as one man."""
+        rng, mesh = self.dice('narrow'), self.own('Stair water')
+        # from the inner end of the passage up to the slope of the court
+        d = unit(np.array([-.935, .355]))
+        foot = np.array([3.0, -28.35])+d*.15
+        head = foot+d*5.9
+        side = right(d)
+        low, high = (float(self.ground(*q)) for q in (foot-d*.3, head+d*.4))
+        self.flight('Stair water', foot, head, 1.10, low, high, rng)
+        for k in (-1., 1.):
+            a, b = foot+side*k*.56-d*.2, head+side*k*.56+d*.1
+            c, e = b+side*k*.50, a+side*k*.50
+            corners = [a, b, c, e] if k > 0. else [b, a, e, c]
+            # its head goes up with the steps
+            long = np.linalg.norm(b-a)
+            up = lambda s: low+1.05+(high-low)*np.clip(np.asarray(s)/long, 0., 1.)
+            down = lambda s: up(long-np.asarray(s))
+            p, q, r, t = (np.asarray(v) for v in corners)
+            self.side(mesh, q, p, low-1.2, high+1.05, rng, top=down if k > 0. else up)
+            self.side(mesh, t, r, low-1.2, high+1.05, rng, top=up if k > 0. else down)
+            for g, h, z in ((a, e, low), (c, b, high)):
+                g, h = (g, h) if k > 0. else (h, g)
+                self.side(mesh, h, g, z-1.2, z+1.05, rng)
+            n = 14
+            at = np.array([np.append((a+e)/2.+(b-a)*(i+.5)/n, float(up((i+.5)*long/n))+.035) for i in range(n)])
+            slope = np.append(d, (high-low)/long)
+            x = unit(slope)
+            axes = np.tile(np.stack([x, np.append(-side, 0.), np.cross(x, np.append(-side, 0.))], 1), (n, 1, 1))
+            rubble.rough_slabs(mesh, at, np.column_stack([np.full(n, .5*long/n-.004), np.full(n, .27), rng.uniform(.045, .065, n)]), axes, rubble.TONES[rng.integers(len(rubble.TONES), size=n)]*np.exp(rng.normal(0., .12, (n, 1))), rng)
+            self.solid.append([a, b, c, e])
 
     def gap(self):
         """The narrow block between the gatehouse and the north curtain, where a

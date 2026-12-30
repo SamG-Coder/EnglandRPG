@@ -21,7 +21,7 @@ PLACES = {
     'gate passage': (0., 0., 13.0), 'guard room': (4.2, 3.6, 13.0), 'nether court': (14., -8., None), 'hall': (43., -9., 14.0), 'high table': (48.0, -5.6, 14.17), 'kitchen': (21., -18., 13.6),
     'chapel': (19., 7.4, 17.05), 'lodging': (5., -61.5, 12.75), 'upper court': (-6., -50., None), 'mound': (-36., -50., None), 'north walk': (26., 34.3, 20.89),
     'north walk, west end': (10.9, 19.2, 20.69), 'west walk': (-22.5, -25.0, 23.29), 'water gate': (4.6, -28.4, None), 'landing': (31., -40., None), 'smithy': (1.9, -40., None), 'stable': (-14., -68.2, None),
-    'bay': (-15., 99., None), 'road': (-470., 385., None), 'south slope': (-150., -70., None)}
+    'bay': (-15., 99., None), 'road': (-470., 385., None), 'south slope': (-150., -70., None), 'summer huts': (-412., 197., None), 'gate in the dyke': (-463., 386., None), 'stair at the water gate': (-.1, -27.2, None)}
 
 
 def solid(site, z):
@@ -58,8 +58,8 @@ def main(path):
     walk = parts == home
     wrong = []
     spots = dict(PLACES)
-    for k in strone.ENTER:
-        spots[f'house of {strone.WHO[k]}'] = None
+    for name in strone.ENTER:
+        spots[f'house of {name}'] = None
     for name, spot in spots.items():
         if spot is None:
             seat = next((s for s in site.get('seats', []) if s['id'].startswith(name.split()[-1])), None)

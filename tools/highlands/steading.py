@@ -51,11 +51,13 @@ def settle(place):
 
 
 def house(place, k, at, d, level, long, deep, seed):
-    rng = place.lone('house', k)
+    hut = len(strone.HOMES) <= k < len(strone.HOMES)+len(strone.HUTS)
+    who = strone.WHO.get(k) if k < len(strone.HOMES) else (None if hut else 'adam')
+    rng = place.lone('house', k if k < 7 else (f'hut {k}' if hut else 'adam'))
     side = np.array([-d[1], d[0]])
     there = lambda u, v: at+u*d+v*side
-    high = rng.uniform(1.36, 1.52)
-    h = croft.House(rng, long, deep, high, (4.3 if long < 10. else 4.6) if long < 15. else 5.3, rng.uniform(-.17, -.04)*long, seed, k in strone.ENTER)
+    high = rng.uniform(1.36, 1.52)*(.9 if hut else 1.)
+    h = croft.House(rng, long, deep, high, (3.5 if hut else 4.3 if long < 10. else 4.6) if long < 15. else 5.3, rng.uniform(-.17, -.04)*long, seed, who in strone.ENTER)
     low = lambda u, v: float(place.land.height(*there(u, v)))-level
     mesh = h.build(low)
     place.part(f'House {k+1}', mesh.placed((*at, level), d))
@@ -63,10 +65,10 @@ def house(place, k, at, d, level, long, deep, seed):
     for x, y, z, turn, size in h.stones:
         n = int(rng.integers(boulders.MANY))
         place.prototype(f'Shore stone {n:02}', lambda n=n: stones.red(place.own('shore stone', n), n)).append([*there(x, y), level+z, yaw+turn, size, 0., 0.])
-    place.smokes.append([*there(*h.smoke[:2]), level+float(h.smoke[2]), float(rng.uniform(.35, .8))])
+    if not hut:
+        place.smokes.append([*there(*h.smoke[:2]), level+float(h.smoke[2]), float(rng.uniform(.35, .8))])
     if h.enter:
         place.solid += [[tuple(there(*q)) for q in row] for row in h.solid()]
-        who = strone.WHO[k]
         indoors.croft_room(place, h, who, f'{who.capitalize()} | goods', (*at, level), d, {'ewen': 'herds', 'adam': None}.get(who, who))
     else:
         place.solid.append([tuple(there(*q)) for q in h.outline(np.linspace(0., 2.*np.pi, 40), .06)])
@@ -82,6 +84,8 @@ def house(place, k, at, d, level, long, deep, seed):
         q, way = there(u, v), way[0]*d+way[1]*side
         place.put(name, make, q, way)
         place.solid.append(city_ground.rectangle(q, way, half))
+    if hut:
+        return
     if k in (0, 2, 5, 6):
         q = there(door-4.6 if long < 15. else door-5.4, front-2.6)
         place.put('Midden small', lambda: midden(place.own('Midden small'), 1.0, .42), q, d)
@@ -89,7 +93,7 @@ def house(place, k, at, d, level, long, deep, seed):
     if long > 15.:
         workshop(place, there(-.5*long-3.6, -.6), d)
     # a plot with kale behind a dead hedge, where the ground lies easy
-    if k in (0, 2, 4, 5):
+    if k in (0, 2, 3, 5):
         q = there(.5*long+5.4, front-1.2)
         for row in range(4):
             place.put(f'Kale {row % 2}', lambda row=row: garden.bed(place.own('kale', row % 2), 'kale', 5.4), q+(row*1.25-1.9)*side, d)
@@ -195,7 +199,7 @@ def stable(place):
         kit.rods(m, np.stack([x, 0.*x+1.72, 0.*x+1.2], 1), np.stack([x, 0.*x+1.30, 0.*x+1.72], 1), .013, OAK*.7, 'timber', 6, .85)
         for s in np.arange(x0+.55, x1-.3, .82):
             r.small(tackle.truss, (s, 1.60), rng.normal(0., .1), 1.30)
-        k = int(900*(x1-x0))
+        k = int(330*(x1-x0))
         p = np.stack([rng.uniform(x0, x1, k), rng.uniform(1.42, 1.78, k), rng.uniform(1.25, 1.72, k)], 1)
         way = unit(np.stack([rng.normal(0., .7, k), rng.normal(-.2, .5, k), rng.normal(-.1, .6, k)], 1))
         kit.rods(m, p, p+way*rng.uniform(.12, .30, (k, 1)), .0030, np.array([.27, .235, .115])*np.exp(rng.normal(0., .2, (k, 1))), 'straw', 3, .9)
@@ -203,7 +207,7 @@ def stable(place):
             made.board(m, a, b, w, .035, made.WOODS['grey'], rng, up=np.array([0., -1. if a[1] < 1.3 else 1., .25]))
         made.board(m, (x0, 1.33, .38), (x1, 1.33, .38), .55, .03, made.WOODS['grey'], rng)
     d.shut.append(((-4.6, .85), (4.6, 1.9)))
-    k = 9000
+    k = 3800
     p = np.stack([rng.uniform(-4.6, 4.6, k), rng.uniform(-2.2, 1.7, k)], 1)
     p = p[rng.random(k) < smooth((p[:, 1]+2.4)/1.4)]
     wares.rushes(m, p, rng, d.level, long=(.12, .38), fresh=0.)
@@ -314,6 +318,6 @@ def paths(place):
     """Cobbles where carts and hooves would otherwise sink: through the gate, to the
     hall and the kitchen, and down to the water gate."""
     for line, half, share in (([(-3., 2.2), (3.5, -2.6), (9., -6.), (18., -8.6), (27., -4.5), (31.6, 2.)], 1.35, .85), ([(18., -8.6), (20.4, -11.2)], 1.1, .8),
-                              ([(9., -6.), (4., -13.), (1., -20.), (2.4, -25.6)], .95, .55), ([(31.6, 2.), (33.4, 12.), (34.4, 24.)], .9, .5),
+                              ([(9., -6.), (4., -13.), (0., -17.), (-2.8, -22.), (-4.2, -25.2)], .95, .55), ([(31.6, 2.), (33.4, 12.), (34.4, 24.)], .9, .5),
                               ([(1., -36.), (.6, -42.)], 1.2, .7), ([(-10., -66.6), (-18.4, -66.0)], .9, .6)):
         stones.pave(place, line, half, share)

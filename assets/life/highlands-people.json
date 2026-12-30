@@ -50,8 +50,8 @@
    "basis": "C, invented. No list of the people of the castle in 1369 is known"
   },
   {
-   "id": "north-duncan",
-   "name": "Duncan of Cluanie",
+   "id": "north-angus",
+   "name": "Angus of Cluanie",
    "called": "the guard on the wall",
    "sex": "m",
    "age": 35,
@@ -78,22 +78,6 @@
    ],
    "offices": [],
    "reads": false,
-   "kin": {},
-   "basis": "C, invented. No list of the people of the castle in 1369 is known"
-  },
-  {
-   "id": "north-maurice",
-   "name": "Maurice of Kilmore",
-   "called": "the chaplain",
-   "sex": "m",
-   "age": 52,
-   "from": "Glen Urquhart",
-   "house": "garrison",
-   "work": [
-    "says mass in the chapel and writes for the keeper"
-   ],
-   "offices": [],
-   "reads": true,
    "kin": {},
    "basis": "C, invented. No list of the people of the castle in 1369 is known"
   },
@@ -210,8 +194,8 @@
    "basis": "C, invented. No list of the people of the castle in 1369 is known"
   },
   {
-   "id": "north-muriel",
-   "name": "Muriel",
+   "id": "north-eva",
+   "name": "Eva",
    "called": "the herdsman's wife",
    "sex": "f",
    "age": 37,

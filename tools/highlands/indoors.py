@@ -268,7 +268,7 @@ def byre(d, r, h, rng, inner, end, who):
     r.small(tackle.truss, (-end+.62, .32), .5*np.pi+.2, .16)
     m.join(made.leaning(tackle.spade(rng), [x-.25, inner-.35, 0.], [x-.12, inner-.10, 1.1]))
     # litter, deep and brown
-    k = 2600
+    k = 1300
     p = np.stack([rng.uniform(-end, x-.1, k), rng.uniform(-inner, inner, k)], 1)
     wares.rushes(m, p, rng, d.level, fresh=0.)
 
@@ -582,10 +582,18 @@ def guard(place, room):
     r.put(made.stool(rng, .41, 'log', 'elm'), (.62*w, .72*deep-.80), (0., 1.))
     r.place('stool', (.62*w, .72*deep-.80), (0., 1.), .41, edge=.12)
     d.hearth((.72*w, .20*deep), .30, .48)
-    for k in range(6):
-        m.join(made.leaning(spear(rng, 2.25+.1*rng.random(), 'spear' if k % 3 else 'bill'), [w-.30, .10*deep+.14*k, 0.], [w-.05, .10*deep+.15*k, 2.1]))
+    # a rack that was made for thirty spears, and thirteen stand in it
+    y0, long = .30*deep, 2.7
+    for z in (.10, 1.35):
+        made.board(m, [w-.20 if z < 1. else w-.10, y0, z], [w-.20 if z < 1. else w-.10, y0+long, z], .14, .05, made.WOODS['old oak'], rng)
+    for k in range(31):
+        made.leg(m, [w-.17, y0+k*long/30., 1.37], [w-.24, y0+k*long/30., 1.40], .010, made.WOODS['ash'], rng, around=6)
+    for k in (0, 1, 2, 3, 5, 6, 9, 10, 11, 14, 15, 21, 22):
+        y = y0+(k+.5)*long/30.
+        m.join(made.leaning(spear(rng, 2.25+.1*rng.random(), 'spear' if k % 5 else 'bill'), [w-.21, y, .12], [w-.13, y+rng.normal(0., .01), 1.36]))
+    d.shut.append(((w-.32, y0), (w, y0+long)))
     for k in range(2):
-        r.put(buckler(rng, .19), (w-.05, .60*deep+.5*k), (-1., 0.), 1.6)
+        r.put(buckler(rng, .19), (w-.05, .92*deep-.42*k), (-1., 0.), 1.72)
     hang_up(r, made.pegs(rng, 1.1, 4, 'grey'), (.5*w, deep-.03), (0., -1.), 1.65, (wares.cloak(rng, 1.05, .44, PLAID[1]), None, wares.scrip(rng), wares.cloak(rng, .98, .40, PLAID[3], hood=False)))
     strew(r, d, w, deep, [(.72*w, .20*deep)], [((0., .45*deep), (.5*w, .5*deep))], 900)
     r.done()
