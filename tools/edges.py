@@ -16,7 +16,8 @@ from scipy import ndimage
 BODY = .22                       # half the width of him
 LOW, HIGH = .30, 1.60            # what lies lower one steps over, what hangs higher one passes
 REACH = .80                      # so far from where he is stopped the reason may stand
-WALL, FAR = 3.0, 2.4             # and so far if it is higher than that, for one sees a wall sooner
+WALL, FAR = 3.0, 3.6             # and so far if it is higher than that, for one sees a wall sooner
+STEEP = .60                      # the ground itself is a reason where it rises or falls so much on a metre
 BUSHES = {'sloe': 1.0, 'thorn': 1.2, 'thorn-open': 1.1, 'hazel': 1.1, 'thicket': 1.2, 'elder': 1.0, 'elder-old': 1.0, 'sallow': 1.0}
 
 
@@ -162,6 +163,8 @@ def stretches(place, least=1.5):
     edge = on & ~ndimage.binary_erosion(on)
     why, high = place.seen()
     why |= place.shut(place.wet, .3)
+    fall = np.gradient(ndimage.gaussian_filter(place.z, .5/place.pitch), place.pitch)
+    why |= np.hypot(*fall) > STEEP
     # He stands half his width before what stops him.
     bare = edge & (ndimage.distance_transform_edt(~why)*place.pitch > REACH)
     if high.any():

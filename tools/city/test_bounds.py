@@ -36,8 +36,9 @@ class Bounds(unittest.TestCase):
         place = Yard()
         on, bare, all_ = edges.stretches(place)
         self.assertAlmostEqual(on.sum()*place.pitch**2, 20.*12., delta=22.)
-        # The kerb is no reason to stop, so three sides are open: 20 m and twice 12 m.
-        self.assertAlmostEqual(sum(long for _, long in all_), 43., delta=6.)
+        # The kerb is no reason to stop, so three sides are open: 20 m and twice 12 m, but
+        # for the last metres before the wall.
+        self.assertAlmostEqual(sum(long for _, long in all_), 37., delta=5.)
         pieces = bounds.pieces(place, bare, on)
         self.assertLess(len(pieces), 34)
         for at, _, _ in pieces:

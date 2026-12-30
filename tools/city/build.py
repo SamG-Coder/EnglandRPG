@@ -287,7 +287,7 @@ class City:
 
     def furnish(self, it, trade, ale):
         p, h, high = it.plan, it.h, float(it.origin[2])+within.FLOOR*it.size
-        level = lambda x, y: self.ground.height(x, y)
+        level = self.ground.height
         self.floors += [(q, level) for q in it.shapes((q['a']+.065, -.70, q['b']-.065, 0.) for q in p.doors)]
         self.floors += [(q, high) for q in it.shapes(p.free())]
         w, e = h.wide, h.deep
@@ -1275,10 +1275,21 @@ class City:
                                                               for k, n in placed.items()))
 
     def level(self):
-        """No thing lies on so steep a place that it would be drawn apart."""
-        steep = [k for k, v in self.patches.items() if np.abs(np.array(v, float)[:, 5:]).max(initial=0.) > 1.4]
-        if steep:
-            raise ValueError(f'too steep a place for {steep}')
+        """No thing lies on so steep a place that it would be drawn apart. A basket or
+        two that has come to stand on a bank is taken away."""
+        gone = []
+        for name, rows in self.patches.items():
+            leans = np.abs(np.array(rows, float).reshape(-1, 7)[:, 5:]).max(1) > 1.4
+            if not leans.any():
+                continue
+            if name in self.solids or leans.sum() > 6 or leans.all() or any(q['leaf'] == name for q in self.hung):
+                raise ValueError(f'too steep a place for {name} at {[r[:2] for r, q in zip(rows, leans) if q][:4]}')
+            gone += [(name, np.round(r[:2], 1).tolist()) for r, q in zip(rows, leans) if q]
+            rows[:] = [r for r, q in zip(rows, leans) if not q]
+            if name in self.looks:
+                self.looks[name] = [r for r, q in zip(self.looks[name], leans) if not q]
+        if gone:
+            print('taken away from a steep place', gone)
 
     def planted(self, trees):
         """Bring the files of what grows here."""

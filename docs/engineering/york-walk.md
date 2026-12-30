@@ -41,4 +41,4 @@ We walked it in steps of 25 m, 64 spots with four pictures each. Ground, ford, b
 
 ## The check of the borders
 
-`python tools/edges.py SCENE.json [ADDITION.json ...]` walks over all that one can reach in a finished scene. Where that ends there has to be something at the height of a man within 80 cm, or something three metres high within 2.4 m, or water. It lists every stretch where nothing is.
+`python tools/edges.py SCENE.json [ADDITION.json ...]` walks over all that one can reach in a finished scene. Where that ends there has to be something at the height of a man within 80 cm, or a wall three metres high within 3.6 m, or water, or a slope too steep to climb. It lists every stretch where nothing is.
