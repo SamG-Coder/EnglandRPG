@@ -17,6 +17,7 @@ import heights  # noqa: E402
 import strone  # noqa: E402
 import surfaces  # noqa: E402, F401
 from floor import FINER  # noqa: E402
+from path import dice  # noqa: E402
 from quick import blots, noise  # noqa: E402
 from weather import smooth  # noqa: E402
 
@@ -62,12 +63,12 @@ class Glen:
             way.burns = self.burns
         for burn in self.burns:
             burn.ways = self.ways
-        self.homes = []
-        self.homes = [self.home(*row) for row in strone.HOMES]
+        self.steads = []
+        self.steads = [self.home(*row) for row in strone.HOMES]
         for at, long, deep, seed in strone.HUTS:
-            self.homes.append(self.home(at, long, deep, seed))
+            self.steads.append(self.home(at, long, deep, seed))
         at, along, *more = strone.HUT
-        self.homes.append((np.asarray(at), np.asarray(along)/np.hypot(*along), *more))
+        self.steads.append((np.asarray(at), np.asarray(along)/np.hypot(*along), *more))
 
     wooded, bracken = staticmethod(strone.wooded), staticmethod(strone.bracken)
 
@@ -155,7 +156,7 @@ class Glen:
     def levelled(self, x, y, z, look):
         """Level ground for the houses, dug into the slope behind and thrown up in
         front of them, and worn before the door."""
-        for at, d, level, long, deep, seed in self.homes:
+        for at, d, level, long, deep, seed in self.steads:
             u, v = (x-at[0])*d[0]+(y-at[1])*d[1], (y-at[1])*d[0]-(x-at[0])*d[1]
             on = np.where((abs(u) < .5*long+7.) & (abs(v) < .5*deep+7.))[0]
             if not len(on):
@@ -274,7 +275,7 @@ class Glen:
 
     # the earth as a mesh
 
-    def sheets(self, levels, box, fine, rng):
+    def sheets(self, levels, box, fine):
         """Sheets of earth, finer where fine() says that somebody comes near. A
         level is the length of a cell, from where to where in the measure of
         fine(), and how far the sheet lies under the finer one."""
@@ -311,7 +312,7 @@ class Glen:
                     more = self.cover(x+u*step, y+w*step, self.form(x+u*step, y+w*step), np.hypot(dx, dy))
                     tone, share, rough, kind = (p+q for p, q in zip((tone, share, rough, kind), more))
                 tone, share, rough, kind = (q/5. for q in (tone, share, rough, kind))
-            tone = tone*np.exp(rng.normal(0., .05, (len(x), 1)))
+            tone = tone*np.exp(.17*(dice(*(np.rint(v/step).astype('i8') for v in (x, y)), 92)-.5))[:, None]
             # The rim of each sheet dips under the next one.
             rim = count < 4
             z = z-drop-rim*{.0625: .04, .125: .07, .25: .17, .5: .34, 1.: .5}.get(step, .05*step)

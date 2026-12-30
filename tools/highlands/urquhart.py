@@ -48,7 +48,9 @@ if strone.WINTER:
 TREES = [Path(q) for q in sys.argv[4:]]
 PITCH = .25                                   # metres to a cell of the walkable map
 # how far he comes: west and south, east and north
-WALK = np.array([-480., -232.]), np.array([96., 512.])
+WALK = np.array([-704., -232.]), np.array([96., 512.])
+# West of the dyke he only comes along the road, which goes on in the wood there.
+DYKE, WOOD = -480., 60.
 
 
 def trodden(ways, x, y, reach=34.):
@@ -117,7 +119,17 @@ class Place(city_build.City):
         # So is the earth on the ledges of the rock.
         if getattr(self.land.rock, 'held', None) is not None:
             out = np.where((self.land.rock.at('held', x, y) > .02) & (self.land.rock.court(x, y) > -90.), np.minimum(out, .45), out)
-        self.fine = lo, step, np.clip(np.minimum(out, 24.+.12*out), 0., None).reshape(shape).astype('f4')
+        out = np.minimum(out, 24.+.12*out)
+        out += .7*np.maximum(self.off_road(x, y)-WOOD+20., 0.)
+        self.fine = lo, step, np.clip(out, 0., None).reshape(shape).astype('f4')
+
+    def off_road(self, x, y):
+        """West of the dyke: how far the road is, up to 200 metres. Nought elsewhere."""
+        out = np.zeros(len(x))
+        west = np.where(x < DYKE)[0]
+        far = self.land.ways[0].tree.query(np.stack([x[west], y[west]], 1), distance_upper_bound=200.)[0]
+        out[west] = np.minimum(far, 200.)
+        return out
 
     def pile(self, what, at, way):
         """The next stack of wood or of peat. There are five of each."""
@@ -170,7 +182,7 @@ class Place(city_build.City):
         box = -2304., 2304., -2304., 2304.
         levels = [(.125, 0., .7, 0.), (.25, .5, 6., .008), (.5, 5.4, 26., .02), (1., 25., 62., .06), (4., 58., 560., .20), (16., 540., 9e9, .7)]
         self.nearness()
-        jobs = [(f'Ground | {level[0]}', (f'ground {level[0]}', level), lambda level=level: self.land.sheets([level], box, self.near, self.own('earth', *level)))
+        jobs = [(f'Ground | {level[0]}', (f'ground {level[0]}', level), lambda level=level: self.land.sheets([level], box, self.near))
                 for level in levels]
         jobs.append(('Mountains', ('mountains', ), self.land.mountains))
         land = self.LAND
@@ -241,7 +253,7 @@ class Place(city_build.City):
             self.borrow(name).extend(rows.tolist())
         print('tufts', sum(map(len, copies.values())), flush=True)
         ways = self.land.ways[:-3]
-        self.underfoot(lambda x, y: np.where(self.land.rock.court(x, y) > -1., 99., trodden(ways, x, y)), (-478., 94., -230., 510.))
+        self.underfoot(lambda x, y: np.where(self.land.rock.court(x, y) > -1., 99., trodden(ways, x, y)), (WALK[0][0]+2., 94., -230., 510.))
 
     def underfoot(self, far, box, reach=4.6):
         """The turf beside the ways and the floor of the woods round them."""
@@ -360,6 +372,8 @@ class Place(city_build.City):
         self.stamp(walls, [row[0] for row in self.castle.floors], False)
         self.stamp(walls, self.castle.rails+self.solid)
         shut |= walls
+        i, j = np.where(np.ones((int((DYKE-lo[0])/PITCH), shut.shape[1]), bool))
+        shut[i, j] |= self.off_road(lo[0]+(i+.5)*PITCH, lo[1]+(j+.5)*PITCH) > WOOD
         if self.tall is not None:
             kinds, sx, sy, size = self.tall[:4]
             half = .86*size*np.array([wildwood.STEMS.get(k, .1) for k in kinds])

@@ -52,7 +52,7 @@ class Stretch(glen.Glen):
 
     def __init__(self):
         self.leg = legs.Leg(self.name)
-        self.rock, self.homes = NoRock(), []
+        self.rock, self.steads = NoRock(), []
         road = np.stack([self.bends, ALONG], 1)
         self.ways = [strone.Way(road, self.half, 1., 300+self.seed, self.wheels)]
 

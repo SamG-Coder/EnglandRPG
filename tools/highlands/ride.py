@@ -79,7 +79,7 @@ class Leg(urquhart.Place):
             self.beside('Standing water', pools)
         levels = [(.0625, 0., .12, 0.), (.125, .05, 12., .003), (.25, 11.8, 27., .008), (.5, 26., 38., .02), (1., 37., 90., .06), (4., 86., 760., .20), (8., 740., 1500., .40), (16., 1470., 9e9, .7)]
         jobs = [(f'Ground | {level[0]}', (f'{self.name} ground {level[0]}', level),
-                 lambda level=level: self.land.sheets([level], box, self.near, self.own('earth', *level))) for level in levels]
+                 lambda level=level: self.land.sheets([level], box, self.near)) for level in levels]
         jobs.append(('Mountains', (f'{self.name} mountains', ), lambda: self.land.mountains(1900., 11200.)))
         if self.name == 'border':
             # the sea before Berwick

@@ -16,7 +16,10 @@ sys.path[:0] = [str(HERE)]
 import heights  # noqa: E402
 
 # The national grid at the zero of each leg, on the old road or near it.
-ZEROS = {'galtres': (457200., 461300.), 'border': (405900., 639600.), 'drumochter': (263250., 776300.)}
+ZEROS = {'galtres': (457200., 461300.), 'border': (405900., 639600.), 'drumochter': (263250., 776300.),
+         # for the one road: the Wear below Durham, the Tweed above Berwick, and the
+         # Tay where it comes out of the hills
+         'wear': (428870., 541400.), 'tweed': (399100., 648990.), 'tay': (304620., 743930.)}
 WIDE, PITCH = 24000, 100
 
 
