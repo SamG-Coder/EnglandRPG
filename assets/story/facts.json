@@ -103,6 +103,39 @@
   {"subject": "spears", "property": "number", "value": "thirteen", "alternatives": ["ten", "eleven", "twelve", "twenty"]},
   {"subject": "daughter of Adam", "property": "name", "value": "Margaret", "alternatives": ["Cecily", "Muriel", "Agnes"]}
  ],
+ "latitudes": [
+  {"words": ["valladolid"], "degrees": 41.65},
+  {"words": ["durham"], "degrees": 54.78},
+  {"words": ["tweed", "berwick"], "degrees": 55.77},
+  {"words": ["perth"], "degrees": 56.4},
+  {"words": ["mounth"], "degrees": 56.86},
+  {"words": ["urquhart"], "degrees": 57.32},
+  {"words": ["inverness"], "degrees": 57.48}
+ ],
+ "miles": {
+  "Duggleby": 3, "Birdsall": 4, "Settrington": 5, "Fimber": 5, "Malton": 7, "Kilham": 12, "Driffield": 12, "Pocklington": 13, "Seamer": 17, "York": 18, "Beverley": 23, "Hull": 31, "Northallerton": 42, "Doncaster": 50, "Durham": 72, "Berwick": 145, "Perth": 215, "Dunkeld": 230, "Inverness": 300, "Urquhart": 310, "Bordeaux": 700, "Spain": 850, "Valladolid": 900
+ },
+ "been": [
+  {"who": "william", "at": ["Hull", "Beverley", "Malton", "Bordeaux", "Spain", "Valladolid"]},
+  {"who": "adam", "at": ["Hull", "Malton", "Bordeaux", "Spain", "Valladolid", "Inverness", "Urquhart"]},
+  {"who": "stephen", "at": ["Duggleby", "Malton", "Beverley", "York", "Hull", "Doncaster", "Pocklington", "Bordeaux", "Spain", "Valladolid"]},
+  {"who": "john-dune", "at": ["Malton", "Bordeaux", "Spain", "Valladolid"]},
+  {"who": "john-carter", "at": ["Malton", "Pocklington", "Driffield", "Beverley"], "says": ["Hull"], "why": "Richard believes that he takes a parcel to Hull every Michaelmas. He has heard at Beverley that Robert is dead, and has never gone farther since."},
+  {"who": "richard", "at": ["Malton", "Beverley"]},
+  {"who": "margaret", "at": ["Malton"]},
+  {"who": "alan", "at": ["Malton"]},
+  {"who": "nicholas", "at": ["Malton"]},
+  {"who": "henry-rogerson", "at": ["Malton"]},
+  {"who": "gilbert", "at": ["Malton", "York"]},
+  {"who": "philip-spynk", "at": ["Seamer", "Malton"]},
+  {"who": "edmund-tuke", "at": ["Seamer", "Malton"]},
+  {"who": "martin", "at": ["York"]},
+  {"who": "bernard", "at": ["York"]},
+  {"who": "peter", "at": ["York"]},
+  {"who": "simon-tait", "at": ["York", "Northallerton", "Durham", "Berwick", "Perth"]},
+  {"who": "ewen", "at": ["Urquhart", "Inverness", "Perth", "Berwick", "York"]},
+  {"who": "bethoc", "at": ["Urquhart", "Inverness", "Dunkeld", "Perth", "York"]}
+ ],
  "sums": {
   "ten shillings": "what each of the twenty got at Valladolid, and what was on Adam's belt",
   "eight shillings": "Margaret's silver under the hearthstone, and what is open of Adam's debt",

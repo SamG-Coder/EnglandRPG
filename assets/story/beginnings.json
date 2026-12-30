@@ -190,14 +190,14 @@
      "lesson": "talk",
      "when": "at Richard's wall",
      "who": "richard",
-     "what": "Richard gets up and asks about Hull. What William says is the first thing that he chooses.",
+     "what": "Richard gets up and asks which way he has come. What William says about Robert is the first thing that he chooses.",
      "quick": "X goes on to the next line at any time."
     },
     {
      "lesson": "carry",
      "when": "in the yard",
      "who": "margaret",
-     "what": "Take that one, then. Mind, it leaks. The second pail has to go into the house.",
+     "what": "One of the two pails leaks, and nobody has mended it. His mother puts it into his hand, and it has to go into the house.",
      "quick": "Whoever leaves it standing finds that Margaret has carried both, and hears it at table."
     },
     {
@@ -211,28 +211,28 @@
      "lesson": "light",
      "when": "behind the hearth",
      "who": "margaret",
-     "what": "The blankets are in the chest at the back, where it is dark. Take the light from the fire, she says, and mind the thatch.",
+     "what": "The blankets are in the chest at the back, where it is dark. He has to take a light from the fire before she covers it, and to mind the thatch.",
      "quick": "Whoever has a torch of his own can light that one."
     },
     {
      "lesson": "sleep",
      "when": "beside the hearth",
      "who": "margaret",
-     "what": "Your bed is where it was. Adam's is made up as well.",
+     "what": "His bed is where it was, with clean straw in it, and Adam's is made up as well.",
      "quick": "He can go out again, but the watch asks him where he is going without a light."
     },
     {
      "lesson": "work",
      "when": "at the stack in the morning",
      "who": "walter",
-     "what": "Fourpence and your dinner, says Walter, if you bind as fast as the lad cuts. In the evening he counts it out.",
+     "what": "Alan is at the stack before it is warm. Walter pays fourpence and a dinner, he says, because he is two men short, and in the evening he counts it out.",
      "quick": "Any other work of the village does as well."
     },
     {
      "lesson": "sword",
      "when": "at the smithy after work",
      "who": "nicholas",
-     "what": "Show it me. Nicholas wants the blade in his hand, and then he wants it back in its sheath, because the constable is coming round the corner.",
+     "what": "Nicholas has heard the grip rattle and wants to see the blade. Then it has to go back into its scabbard, because the constable is coming up the lane.",
      "quick": "Whoever has drawn it once hears only what it would bring."
     },
     {
@@ -246,21 +246,21 @@
      "lesson": "fight",
      "when": "behind the smithy",
      "who": "alan",
-     "what": "Alan wants to know what they teach in Spain, with two sticks. He is quick. Whoever lies in the grass is pulled up again and pays for the ale.",
+     "what": "Alan has cut two sticks and wants to be shown something, once the last load is in. He is quick. Whoever lies in the grass is pulled up again and pays for the ale.",
      "quick": "He can say no. Alan asks again on Sunday."
     },
     {
      "lesson": "horse",
      "when": "at the pond",
      "who": "john-carter",
-     "what": "The bay has a stone in her foot, and John has his hands full. She will follow if you do not look at her. Lead her to the pond, and ride her back.",
+     "what": "The bay has had nothing to drink since last night, and John has his hands full. She comes along if nobody turns round to look at her, so William leads her down to the pond and rides her back.",
      "quick": "John pays a farthing for it, or nothing if he does it himself."
     },
     {
      "lesson": "law",
      "when": "on the green after dark",
      "who": "henry-rogerson",
-     "what": "Leave that at home when it is dark, says the constable. Nobody but the watch carries a blade then. And carry a light, so that one sees who you are.",
+     "what": "The sword stays at home once it is dark, says the constable, because only the watch can carry a blade at night. Whoever has to go out takes a light with him, so that they can see who he is.",
      "quick": "Whoever has a light and no blade is only wished a good night."
     }
    ],
@@ -571,7 +571,7 @@
      "when": "through Stonegate to the Minster",
      "who": "bernard",
      "what": "The master wants two quills from the man at the Minster gate, and wants them before the bell.",
-     "quick": "The street is short, and nobody minds if one runs."
+     "quick": "The street is short, and nobody minds if he runs."
     },
     {
      "lesson": "carry",
@@ -1032,7 +1032,7 @@
      "when": "on the path in the birches",
      "who": "ruari",
      "what": "Fir roots burn like candles. His father lights one at the last hut and gives it to him, because it is dark under the trees.",
-     "quick": "On a clear night one can do without."
+     "quick": "On a clear night he can do without."
     },
     {
      "lesson": "eat",

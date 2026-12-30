@@ -25,7 +25,9 @@ create table kin(person text, relation text, other text);
 create table houses(id text primary key, row text, kind text, oxgangs real, rent int, lived_in int, arrears int, beasts text, note text, basis text);
 create table places(id text, name text, town text, x real, y real, does text, basis text);
 create table days(date text primary key, weekday text, feast text, sunrise real, sunset real, moon text);
-create table events(id text primary key, date text, until text, place text, what text, basis text, source text);
+create table events(id text primary key, date text, until text, place text, what text, basis text, source text, latitude real, sunrise real, sunset real);
+create table been(person text, place text, truly int);
+create table miles(place text primary key, from_wharram real);
 create table present(event text, person text);
 create table rounds(person text, day text, hour real, place text, town text);
 create table objects(id text primary key, name text, words text, basis text);
@@ -37,7 +39,7 @@ create table secrets(id text primary key, text text, words text);
 create table knows(secret text, person text, "from" text, needs text);
 create table burials(person text, date text);
 create table claims(id text primary key, topic text, text text, grade text, "from" text, "to" text, place text, hold text, sum text);
-create table sources(claim text, name text, link text);
+create table sources(claim text, name text, link text, at text);
 create table covers(word text, claim text);
 create table too_young(word text, claim text);
 create table moments(talk text primary key, day text, hours text, called text, place text, weather text, before text, past text, hears text, who text, rhythm text, read text, street int);
@@ -62,7 +64,15 @@ def iso(number):
     return f"{d - 4800 + m // 10:04}-{m + 3 - 12 * (m // 10):02}-{e - (153 * m + 2) // 5 + 1:02}"
 
 
-def sun(number, latitude=54.07):
+HOME = 54.07
+
+
+def latitude(place, facts):
+    """How far north a place is, in degrees. Whatever is not listed is in Yorkshire."""
+    return next((it["degrees"] for it in facts["latitudes"] if any(w in place.lower() for w in it["words"])), HOME)
+
+
+def sun(number, latitude=HOME):
     """Rise and set in hours of the sun, with the light bent by the air."""
     n = number - 2451545.0
     g = math.radians((357.528 + 0.9856003 * n) % 360)
@@ -126,14 +136,25 @@ def fill(db):
     for number in range(julian("1365-10-01"), julian("1371-01-01")):
         date, (rise, down) = iso(number), sun(number)
         put("days", date, ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")[number % 7], feast(date, easters, fixed, moving), round(rise, 2), round(down, 2), moon(number))
+    def event(own, scene):
+        north = latitude(scene["place"], facts)
+        light = [round(h, 2) for h in sun(julian(scene["date"]), north)]
+        put("events", own, scene["date"], scene.get("until", scene["date"]), scene["place"], scene["what"], scene.get("basis"), scene.get("source"), north, *light)
+
+    for it in facts["been"]:
+        for truly, all_of in ((1, it["at"]), (0, it.get("says", ()))):
+            for place in all_of:
+                put("been", it["who"], place, truly)
+    for place, far in facts["miles"].items():
+        put("miles", place, far)
     for scene in arc["scenes"]:
-        put("events", scene["id"], scene["date"], scene.get("until", scene["date"]), scene["place"], scene["what"], scene.get("basis"), scene.get("source"))
+        event(scene["id"], scene)
         for who in scene["people"]:
             put("present", scene["id"], who)
     for start in read(lines.STORY / "beginnings.json")["beginnings"]:
         for scene in start["scenes"]:
             own = f"{start['id']}.{scene['id']}"
-            put("events", own, scene["date"], scene.get("until", scene["date"]), scene["place"], scene["what"], scene.get("basis"), scene.get("source"))
+            event(own, scene)
             for who in scene["people"]:
                 put("present", own, who)
     for name, town in (("rounds", "Wharram Percy"), ("york-rounds", "York")):
@@ -173,7 +194,7 @@ def fill(db):
     for it in claims["claims"]:
         put("claims", it["id"], it["topic"], it["text"], it["grade"], it.get("from"), it.get("to"), it.get("where"), it.get("hold"), json.dumps(it["sum"]) if it.get("sum") else None)
         for source in it.get("sources", ()):
-            put("sources", it["id"], source["name"], source.get("link", ""))
+            put("sources", it["id"], source["name"], source.get("link", ""), source.get("at", ""))
         for word in it.get("covers", ()):
             put("covers", word.lower(), it["id"])
         for word in it.get("too_young", ()):

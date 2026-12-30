@@ -25,14 +25,14 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 | | Where, and who asks | What happens | Whoever knows it |
 |---|---|---|---|
 | Will | Up the road to the houses at dusk | There is smoke above the houses and a light in one of them. The road goes there. | Whoever runs is at the wall in half the time. |
-| Martin | Through Stonegate to the Minster, the master | The master wants two quills from the man at the Minster gate, and wants them before the bell. | The street is short, and nobody minds if one runs. |
+| Martin | Through Stonegate to the Minster, the master | The master wants two quills from the man at the Minster gate, and wants them before the bell. | The street is short, and nobody minds if he runs. |
 | Ewen | Down from the hill, Ruari | Yesterday the whole herd came down here, and the path is nothing but mud. Whoever is looking for a cow has to go round by the burn in any case. | Whoever knows the hill cuts across the shoulder of it. |
 
 **Speaking with somebody and choosing what to say**
 
 | | Where, and who asks | What happens | Whoever knows it |
 |---|---|---|---|
-| Will | At Richard's wall, the grave | Richard gets up and asks about Hull. What William says is the first thing that he chooses. | X goes on to the next line at any time. |
+| Will | At Richard's wall, the grave | Richard gets up and asks which way he has come. What William says about Robert is the first thing that he chooses. | X goes on to the next line at any time. |
 | Martin | At the bench, Stephen | A man wants to hear what his sheet says. What Martin leaves out is the first thing that he chooses. | X goes on to the next line at any time. |
 | Ewen | At the gap in the dyke, Ruari | His father wants to know where the red one is. What Ewen says about it is the first thing that he chooses. | X goes on to the next line at any time. |
 
@@ -40,7 +40,7 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 
 | | Where, and who asks | What happens | Whoever knows it |
 |---|---|---|---|
-| Will | In the yard, Margaret | Take that one, then. Mind, it leaks. The second pail has to go into the house. | Whoever leaves it standing finds that Margaret has carried both, and hears it at table. |
+| Will | In the yard, Margaret | One of the two pails leaks, and nobody has mended it. His mother puts it into his hand, and it has to go into the house. | Whoever leaves it standing finds that Margaret has carried both, and hears it at table. |
 | Martin | When the board goes up, the master | Bring the bench in, says the master, because it looks like rain, and nobody knows yet that he will never say anything else to Martin. | Whoever leaves it out finds it wet, and it sells for less. |
 | Ewen | At the huts, Muriel | The butter goes down today. She puts the tub into his arms and laughs when he sets it down after ten steps. | It can go on the pony. |
 
@@ -48,9 +48,9 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 
 | | Where, and who asks | What happens | Whoever knows it |
 |---|---|---|---|
-| Will | Behind the hearth, Margaret | The blankets are in the chest at the back, where it is dark. Take the light from the fire, she says, and mind the thatch. | Whoever has a torch of his own can light that one. |
+| Will | Behind the hearth, Margaret | The blankets are in the chest at the back, where it is dark. He has to take a light from the fire before she covers it, and to mind the thatch. | Whoever has a torch of his own can light that one. |
 | Martin | After the curfew bell | Whoever is out after the bell without a light is asked by the watch. The lantern of the master hangs behind the door. | Whoever stays in needs none. |
-| Ewen | On the path in the birches, Ruari | Fir roots burn like candles. His father lights one at the last hut and gives it to him, because it is dark under the trees. | On a clear night one can do without. |
+| Ewen | On the path in the birches, Ruari | Fir roots burn like candles. His father lights one at the last hut and gives it to him, because it is dark under the trees. | On a clear night he can do without. |
 
 **Eating and drinking**
 
@@ -64,7 +64,7 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 
 | | Where, and who asks | What happens | Whoever knows it |
 |---|---|---|---|
-| Will | Beside the hearth, Margaret | Your bed is where it was. Adam's is made up as well. | He can go out again, but the watch asks him where he is going without a light. |
+| Will | Beside the hearth, Margaret | His bed is where it was, with clean straw in it, and Adam's is made up as well. | He can go out again, but the watch asks him where he is going without a light. |
 | Martin | In the room above the bench | The board is up, but the key to the stair still fits, so he can sleep there for one more night. | The inn has beds for a penny. |
 | Ewen | In the house in the glen, Ruari | Heather, with the tops upwards. The one who sleeps nearest to the door gets up when the dog barks. | Any dry place does. |
 
@@ -72,7 +72,7 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 
 | | Where, and who asks | What happens | Whoever knows it |
 |---|---|---|---|
-| Will | At the stack in the morning, Wat Colynson | Fourpence and your dinner, says Walter, if you bind as fast as the lad cuts. In the evening he counts it out. | Any other work of the village does as well. |
+| Will | At the stack in the morning, Wat Colynson | Alan is at the stack before it is warm. Walter pays fourpence and a dinner, he says, because he is two men short, and in the evening he counts it out. | Any other work of the village does as well. |
 | Martin | At the barn, the king's clerk | Twopence for each day of writing. He counts sheaves until dark and is paid with four small coins. | Threshing pays more, and he may do that too. |
 | Ewen | Below the castle, Duncan | Duncan pays a penny for a day of carrying stones up to the roof. He writes down two. | Cutting wood for the kitchen pays the same. |
 
@@ -88,7 +88,7 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 
 | | Where, and who asks | What happens | Whoever knows it |
 |---|---|---|---|
-| Will | At the pond, Carter | The bay has a stone in her foot, and John has his hands full. She will follow if you do not look at her. Lead her to the pond, and ride her back. | John pays a farthing for it, or nothing if he does it himself. |
+| Will | At the pond, Carter | The bay has had nothing to drink since last night, and John has his hands full. She comes along if nobody turns round to look at her, so William leads her down to the pond and rides her back. | John pays a farthing for it, or nothing if he does it himself. |
 | Martin | On the road, the king's clerk | The clerk has hired two horses, and somebody has to lead the one with the ink. On the hill he gets on. | Whoever has ridden before is at Wharram by noon. |
 | Ewen | At the ford, Muriel | The pony stands still before the water. It does not help to pull her, so he walks ahead with the rope and gets on when they are across. | Whoever has ridden before stays dry. |
 
@@ -96,7 +96,7 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 
 | | Where, and who asks | What happens | Whoever knows it |
 |---|---|---|---|
-| Will | At the smithy after work, Nichol Smyth | Show it me. Nicholas wants the blade in his hand, and then he wants it back in its sheath, because the constable is coming round the corner. | Whoever has drawn it once hears only what it would bring. |
+| Will | At the smithy after work, Nichol Smyth | Nicholas has heard the grip rattle and wants to see the blade. Then it has to go back into its scabbard, because the constable is coming up the lane. | Whoever has drawn it once hears only what it would bring. |
 | Martin | In the village, Nichol Smyth | The master has left an old blade that nobody has drawn for years. The smith puts his foot against the wall and pulls. Now you, he says. | It can stay in the pack until somebody wants it. |
 | Ewen | In the gatehouse, Adam | Thirteen spears and four swords, and none of them has been out of its corner since Easter. Adam lets him hold one, and then it has to go back before Duncan counts them. | Whoever has drawn it once is asked where the dragon is. |
 
@@ -104,7 +104,7 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 
 | | Where, and who asks | What happens | Whoever knows it |
 |---|---|---|---|
-| Will | Behind the smithy, Alan | Alan wants to know what they teach in Spain, with two sticks. He is quick. Whoever lies in the grass is pulled up again and pays for the ale. | He can say no. Alan asks again on Sunday. |
+| Will | Behind the smithy, Alan | Alan has cut two sticks and wants to be shown something, once the last load is in. He is quick. Whoever lies in the grass is pulled up again and pays for the ale. | He can say no. Alan asks again on Sunday. |
 | Martin | Behind the alehouse, Alan | Somebody asks what a writer does when he is hit. Alan hands him a stick and shows him. He falls into the nettles, and everybody is friendlier from then on. | He can laugh about it and buy the ale. |
 | Ewen | In the yard of the castle, Adam | Adam cannot run any more, so he stands still and lets Ewen come. He always says beforehand where he is going to hit, and it still hurts. | He can ask for another lesson, or not. |
 
@@ -112,7 +112,7 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 
 | | Where, and who asks | What happens | Whoever knows it |
 |---|---|---|---|
-| Will | On the green after dark, the constable | Leave that at home when it is dark, says the constable. Nobody but the watch carries a blade then. And carry a light, so that one sees who you are. | Whoever has a light and no blade is only wished a good night. |
+| Will | On the green after dark, the constable | The sword stays at home once it is dark, says the constable, because only the watch can carry a blade at night. Whoever has to go out takes a light with him, so that they can see who he is. | Whoever has a light and no blade is only wished a good night. |
 | Martin | At Monk Bar | The serjeant at the bar wants to know whose man he is, and there is no master now who could answer for him. | The name of the king's clerk is enough. |
 | Ewen | At the gate, Duncan | A man from over the water has a cow at home with a cut ear, and Ruari says that it is his. Duncan holds court on the bridge. Who saw it, and will he swear? | Whoever has seen nothing has to say nothing. |
 
@@ -194,7 +194,7 @@ William's are the first ones of [the story](README.md).
 | 1369-12-15. From Inverness one goes by boat, half a day against the wind. | His brother stands on the wall. | He is the one who can read what the chaplain has written. | He is asked at the gate where he has been so long. |
 | 1369-12-15. Adam lives against the inner wall in a house of turf and wattle, with a fire in the middle. | He hears that everybody knew about the six houses. | He puts down the name of the child, because nobody has done so yet. | It is his sister's house. He has to say to whom he gave the letter. |
 | 1369-12-20. In January the accounts of the north are heard at Perth, and before that a clerk of the king's chamberlain rides round to see what the king pays for. | He looks for people who can stand on a wall. | He sees at the first look that thirty names are written in one evening. | He knows every one in the glen who can stand still for a morning. |
-| 1369-12-21. On Saint Thomas's day, the shortest of the year, Master Andrew of Dyke rides up to the ditch with two men and a pair of tables for his ink. | He runs behind the wall with hoods and spears. | He finds a name for each of those who stand there. | He is counted twice, once on each side. |
+| 1369-12-21. On Saint Thomas's day, when there are barely six and a half hours of light, Master Andrew of Dyke rides up to the ditch with two men and a pair of tables for his ink. | He runs behind the wall with hoods and spears. | He finds a name for each of those who stand there. | He is counted twice, once on each side. |
 | 1370-01-06. Whoever has counted a garrison talks about it, and so does whoever has stood on the wall for a penny. | He holds the stair, or opens the gate. | He carries the torch on the stair. | Two of the ponies are his father's, and he knows one of those who come. |
 | 1370-01-06. Maurice can bless a leg, but he cannot set one. | He is asked whether there is a cart. | He holds the lantern in the bow. | He has the oars, for he knows the water. |
 | 1370-03-10. In March Adam stands up between two friars. | He settles with his brother who goes home. | He reckons what Adam still owes and finds a mistake of eleven pence. | He carries messages between the friars and the glen until Adam can stand. |

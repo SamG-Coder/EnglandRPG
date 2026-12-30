@@ -54,7 +54,7 @@ ADAM. Have they got a cart?
 
 ## Home
 
-*Monday 4 September 1368, after sunset. William comes up the road from Beverley with a sack on his shoulder. Two people at a gate look at him and then past him, down the road. An old man with keys on his belt gets up from a wall.*
+*Monday 4 September 1368, after sunset. William comes up the road from Beverley with a sword at his hip. Two people at a gate look at him and then past him, down the road. An old man with keys on his belt gets up from a wall.*
 
 RICHARD. You're Margaret's Will. I've been watching you come up the road, and I couldn't tell if it was you. Which way have you come?
 
@@ -276,11 +276,11 @@ HUGH. This is Edward, and that's the king.
 
 NICHOLAS. And what does it say about the corn?
 
-HUGH. There's nothing about it yet. It would have to say *blada*, because that's what they put in the tithe roll. *The finger goes on.* Stephano de Duggelby.
+HUGH. There's nothing about it yet. It would have to say _blada_, because that's what they put in the tithe roll. *The finger goes on.* Stephano de Duggelby.
 
 STEPHEN. There I am, just as I told you.
 
-HUGH. And after that it says *de morte*, for the death.
+HUGH. And after that it says _de morte_, for the death.
 
 WALTER. Is that what he's paying for it?
 
@@ -318,7 +318,7 @@ HUGH. It's to Margaret, the widow, at Wharram on the Wolds. Her son Adam greets 
 
 *Cecily has been putting out the bowls. She stops with the third one in her hand.*
 
-HUGH. *Vivit.* That means that he lives. *He looks up.* It really does say so, that he's alive.
+HUGH. _Vivit._ That means that he lives. *He looks up.* It really does say so, that he's alive.
 
 MARGARET. Read on, Hugh, and tell me what else there is.
 

@@ -27,6 +27,8 @@ import book
 import check
 import database
 import lines
+import manner
+import places
 import rhythm
 
 HEARD = "kind in ('said','chosen','read','told')"
@@ -375,12 +377,49 @@ def history(found, limit=None):
     return backed, open_words, open_sums, len(rows)
 
 
-CONTRADICTIONS = (ages, in_two_places, after_death, too_early, adds_up, two_owners, offices, weekdays, moments)
+
+def light(found):
+    places.light(DB, found)
+
+
+def been(found):
+    places.been(DB, found)
+
+
+def voices(found):
+    manner.voices(DB, lines.read(lines.STORY / "moments.json")["manner"], found)
+
+
+def twice(found):
+    talks = ((path.stem, [way for way, _ in rhythm.ways(lines.read(path))]) for path in sorted((lines.STORY / "talks").glob("*.json")))
+    manner.twice(talks, found)
+
+
+CONTRADICTIONS = (ages, in_two_places, after_death, too_early, adds_up, two_owners, offices, weekdays, moments, light, been, twice)
+
+
+def leaning():
+    """Talks in which one kind of joint, such as “..., and”, holds a third of the
+    sentences together. It is no fault yet, but it can turn into a pattern."""
+    for path in sorted((lines.STORY / "talks").glob("*.json")):
+        for way, _ in rhythm.ways(lines.read(path)):
+            n, joined, word, times = manner.joints(way)
+            if times > 3 and times > n / 3:
+                yield path.stem, f"{times} of {n} sentences go on with “, {word}”"
+                break
+
+
+def lost_in_print(folder):
+    """Lines whose words are not all in the book, as text and as a page."""
+    flat = lambda text: " ".join(re.findall(r"[^\W_]+", html.unescape(text)))
+    plain = flat((folder / "book.txt").read_text(encoding="utf-8"))
+    page = flat(re.sub(r"<[^>]+>", " ", re.sub(r"<style>.*?</style>", " ", (folder / "book.html").read_text(encoding="utf-8"), flags=re.S)))
+    return [r["id"] for r in DB.execute("select id, text from lines") if flat(r["text"]) not in plain or flat(r["text"]) not in page]
 
 #: One fault of each kind. The first word is the check that has to find it.
 PLANTED = [
     ("age", "insert into lines values('planted.1','She is a woman of seventy.','said','gilbert','william','chosen','x','x','1368-10-03','1368-10-03','[]',1,'',90001)"),
-    ("two places on one day", "insert into present values('fog','gilbert'),('gate','john-carter'); insert into events values('planted','1368-11-13','1368-11-13','Adam''s house at Urquhart','','C',''); insert into present values('planted','alan')"),
+    ("two places on one day", "insert into present values('fog','gilbert'),('gate','john-carter'); insert into events(id, date, until, place, what, basis, source) values('planted','1368-11-13','1368-11-13','Adam''s house at Urquhart','','C',''); insert into present values('planted','alan')"),
     ("speaks after death", "insert into lines values('planted.3','I am still here.','said','john-carter','william','meeting','x','x','1369-09-09','1369-09-09','[]',1,'',90003)"),
     ("knows it too early", "insert into lines values('planted.4','Adam lives, I heard.','said','margaret','william','home','x','x','1368-09-04','1368-09-04','[]',1,'',90004)"),
     ("a sum", "update houses set rent=900 where id='west-8'"),
@@ -392,6 +431,11 @@ PLANTED = [
     ("the hour", "insert into lines values('planted.11','Good morrow, Will.','said','margaret','william','home','home-table','x','1368-09-04','1368-09-04','[]',1,'',90011)"),
     ("the season", "insert into lines values('planted.12','They are reaping today.','said','walter','william','agnes','x','x','1369-01-17','1369-01-17','[]',1,'',90012)"),
     ("a burial", "insert into lines values('planted.13','He laughs all day.','said','alan','william','first','x','x','1369-07-07','1369-07-07','[]',1,'',90013)"),
+    ("the light", "update events set what='On the longest day of the year he counts.' where id='count'; update lines set text='On the longest day of the year he counts.' where id='scene.count.what'"),
+    ("where he has been", "insert into lines values('planted.16','I was never further than Malton in my life.','said','john-carter','william','work','x','x','1368-09-05','1368-09-05','[]',1,'',90016)"),
+    ("“one” for “you”", "insert into lines values('planted.17','Take a light, so that one sees who you are.','said','alan','william','work','x','x','1368-09-05','1368-09-05','[]',1,'',90017)"),
+    ("stiff", "insert into lines values('planted.18','I am here. I will not go. It is not mine. He does not say so. We are late. They are gone now. There is nothing.','said','cecily','william','work','x','x','1368-09-05','1368-09-05','[]',1,'',90018)"),
+    ("a turn that comes back", "insert into lines values('planted.19a','As constable I ask you to go home.','said','henry-rogerson','william','work','xa','x','1368-09-05','1368-09-05','[]',1,'words.json',90190); insert into lines values('planted.19b','As constable I ask you for a light.','said','henry-rogerson','william','work','xb','x','1368-09-05','1368-09-05','[]',1,'words.json',90191); insert into lines values('planted.19c','As constable I ask you what you want.','said','henry-rogerson','william','work','xc','x','1368-09-05','1368-09-05','[]',1,'words.json',90192); insert into lines values('planted.19d','As constable I ask you to be quiet.','said','henry-rogerson','william','work','xd','x','1368-09-05','1368-09-05','[]',1,'words.json',90193)"),
     ("too young", "insert into claims values('p','hours','Nobody said tomato in 1368.','E',null,null,'England',null,null); insert into too_young values('tomato','p'); insert into lines values('planted.14','Give me a tomato.','said','alan','william','work','x','x','1368-09-05','1368-09-05','[]',1,'',90014)"),
     ("a price or a wage", "insert into claims values('q','price','A loaf cost a farthing.','E',null,null,'England',null,'{\"of\":\"loaf\",\"words\":[\"loaf\"],\"low\":1,\"high\":2}'); insert into lines values('planted.15','A loaf costs ten shillings.','said','alan','william','work','x','x','1368-09-05','1368-09-05','[]',1,'',90015)"),
 ]
@@ -404,15 +448,23 @@ def planted(folder, tool):
         for one in fault.split("; "):
             DB.execute(one)
         found, before = Found(), Found()
-        for test in CONTRADICTIONS:
+        for test in (*CONTRADICTIONS, voices):
             test(found)
         if kind in ("too young", "a price or a wage"):
             history(found)
         DB.execute("rollback to fault")
-        for test in CONTRADICTIONS:
+        for test in (*CONTRADICTIONS, voices):
             test(before)
+        if kind in ("too young", "a price or a wage"):
+            history(before)
         new = [it for it in found.all if it not in before.all and it[0] == kind]
         caught.append((kind, new[0][2] if new else ""))
+    again = Found()
+    manner.twice([("planted", [["Henry is coming round the corner now.", "Then go.", "I said Henry is coming round the corner now."]])], again)
+    caught.append(("said twice", again.all[0][2] if again.all else ""))
+    every = lines.everything()
+    short = [line for line in every if line.id != "written.the-writing.27"]
+    caught.append(("a lost word", " ".join(lines.lost_words(short)[:5])))
     if tool == "-":
         return finish(caught)
     text = ["They came in. He sat down. She stood up. It was cold. Nobody spoke. The fire went out."]
@@ -464,6 +516,11 @@ def report(folder, parts, totals):
         page.append(shown + "\n" + "".join(f"      {html.escape(w)}\n" for w in wrong) + (f"      A reason is given: {html.escape(why)}\n" if why else ""))
         plain += [line, *(f"      {w}" for w in wrong), *([f"      A reason is given: {why}"] if why else [])]
     page.append("</pre>")
+    for kind, own, what in parts["voice"]:
+        row(own, f"{kind}: {what}", texts.get(own, "")[:160])
+    head(3, f"To watch, no fault: {len(parts['joints'])} talks lean on one kind of joint")
+    for own, what in parts["joints"]:
+        row(f"talk.{own}.start.1", f"{own}: {what}")
     head(2, "2. Whether it contradicts itself")
     kinds = defaultdict(list)
     for kind, own, what in parts["against"]:
@@ -508,8 +565,11 @@ def main():
     lost = len(printed.lines) - len(printed.printed)
     missing = list(database.lines.missing(database.lines.everything()))
     alone = tool == "-"
+    words_lost = [*lost_in_print(folder), *lines.lost_words(lines.everything())]
     sound = [] if alone else sounds(folder, tool)
-    against, time = Found(), Found()
+    against, time, voice = Found(), Found(), Found()
+    voices(voice)
+    joints = list(leaning())
     count, sheets = (0, 0) if alone else by_sheet(folder, tool, against)
     for test in CONTRADICTIONS:
         test(against)
@@ -523,14 +583,14 @@ def main():
     words = {"E": "on record", "R": "likely", "C": "made up by us", "sum": "prices that fit", "own": "sums that belong to the story"}
     grades = ", ".join(f"{backed[k]} {word}" for k, word in words.items() if backed[k])
     totals = [
-        f"The book has {len(printed.printed)} of {len(printed.lines)} lines. {lost + len(missing)} texts of the game are missing in it.",
-        f"1. Rhythm: {len(bad)} of {len(sound)} texts do not sound right.",
+        f"The book has {len(printed.printed)} of {len(printed.lines)} lines. {lost + len(missing)} texts of the game and {len(words_lost)} words are missing in it.",
+        f"1. Rhythm: {len(bad)} of {len(sound)} texts do not sound right. {len(voice.all)} findings about how somebody speaks. {len(joints)} talks lean on one kind of joint.",
         f"2. Contradictions: {len(against.all)} findings, {sum(k == 'no circumstances' for k, *_ in against.all)} of them because no circumstances are written down. {count} lines were laid against {sheets} sheets of facts.",
         f"3. The time: {len(time.all)} findings in {looked} lines. Words and sums backed by a claim: {grades or 'none'}. Open: {len(open_words)} words and {len(open_sums)} sums.",
     ]
-    report(folder, {"rhythm": sound, "against": against.all, "time": time.all, "open sums": open_sums, "open words": open_words, "read": fine}, totals)
+    report(folder, {"rhythm": sound, "voice": voice.all, "joints": joints, "against": against.all, "time": time.all, "open sums": open_sums, "open words": open_words, "read": fine}, totals)
     print("\n".join(totals))
-    sys.exit(bool(lost or missing or bad or against.all or time.all))
+    sys.exit(bool(lost or missing or words_lost or bad or voice.all or against.all or time.all))
 
 
 if __name__ == "__main__":

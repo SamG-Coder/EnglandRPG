@@ -14,6 +14,7 @@ import json
 import re
 import sys
 from dataclasses import dataclass, field
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -152,8 +153,14 @@ WRITTEN = {
 }
 
 
+def plain(text):
+    """Without the marks for words in another language."""
+    return re.sub(r"_([^_]+)_", r"\1", text).strip()
+
+
 def written(arc):
-    """The scenes that are written out. A line between stars is a direction."""
+    """The scenes that are written out. What stands between stars is a direction, and
+    between underscores a word in another language, which is said."""
     file, scenes = "docs/story/scenes.md", {s["id"]: s for s in arc["scenes"]}
     text = (ROOT / file).read_text(encoding="utf-8")
     names = {n["called"].upper(): i for i, n in people().items()}
@@ -172,7 +179,7 @@ def written(arc):
             chosen = re.match(r"^`>` (.*)", line)
             if said:
                 who = said[1].strip()
-                yield Line(own, re.sub(r"\s*\*[^*]*\*\s*", " ", said[2]).strip(), "said", speaker=names.get(who, slug(who)), **common)
+                yield Line(own, plain(re.sub(r"\s*\*[^*]*\*\s*", " ", said[2])), "said", speaker=names.get(who, slug(who)), **common)
                 for k, aside in enumerate(re.findall(r"\*([^*]*)\*", said[2]), 1):
                     yield Line(f"{own}.d{k}", aside, "direction", **common)
             elif chosen:
@@ -401,6 +408,17 @@ def missing(lines):
                     continue
                 if text.strip() not in whole:
                     yield f"{file}: {'.'.join(way)}: {text}"
+
+
+def lost_words(lines):
+    """Words of the written scenes that stand in no line. A whole line can be there
+    and lack a word, such as one in another language between marks."""
+    text = (ROOT / "docs/story/scenes.md").read_text(encoding="utf-8").split("\n## ", 1)[1]
+    text = re.sub(r"^(?:> ?)?(?:[A-Z][A-Z ]+\. |`>`)", "", re.sub(r"^(?:## )?[^\n]*\n", "", text, count=1), flags=re.M)
+    text = re.sub(r"^## .*$", "", text, flags=re.M)
+    count = lambda it: Counter(re.findall(r"[a-z']+", it.lower()))
+    have = count(" ".join(line.text for line in lines if line.file.endswith("scenes.md")))
+    return sorted((count(text.replace("_", " ")) - have).elements())
 
 
 def main():

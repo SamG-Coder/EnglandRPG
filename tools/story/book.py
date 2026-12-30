@@ -29,11 +29,29 @@ h3{font-size:21px;margin:42px 0 6px}h4{font-size:17px;margin:26px 0 4px}.when{co
 p.l{margin:3px 0;display:grid;grid-template-columns:1fr 215px;gap:18px}p.l>span:first-child{min-width:0;overflow-wrap:anywhere}
 p.l>a{color:var(--soft);font:11px/1.9 Consolas,monospace;text-align:right;overflow-wrap:anywhere;text-decoration:none}p.l:target{background:var(--panel);outline:2px solid var(--gold)}
 .who{color:var(--gold)}.choice{padding-left:22px}.choice:before{content:""}.told{color:var(--ink)}.direction{font-style:italic;color:var(--soft)}
-.shown{color:var(--soft)}.tag{color:var(--soft);font-size:13px}.part{margin:12px 0 2px;color:var(--soft);font-size:14px}
+.shown{color:var(--soft)}.state{border:1px solid var(--line);border-radius:3px;padding:0 4px}.note>span:first-child{color:var(--soft)}.note .state,.plan .state{color:var(--not)}.tag{color:var(--soft);font-size:13px}.part{margin:12px 0 2px;color:var(--soft);font-size:14px}
 @media(max-width:900px){body{display:block}nav{position:static;height:auto}main{padding:20px}p.l{grid-template-columns:1fr}p.l>a{text-align:left}}
 """
 MONTHS = "January February March April May June July August September October November December".split()
+#: What becomes of a line: heard or seen in the game now, written out for a scene that
+#: is not in the game yet, a plan of what happens, or a note for whoever builds it.
+STATES = {
+    "heard": "somebody says it in the game",
+    "seen": "it stands on the screen in the game",
+    "written": "written out for a scene that is not in the game yet",
+    "plan": "what happens in a scene, in the words of the plan. Nobody sees it so far",
+    "note": "a note for whoever builds it. It never reaches the screen",
+}
+NOTES = ("play", "quick", "when", "otherwise", "with", "arms", "avoid")
 KIND = {"said": "", "chosen": "choice", "told": "told", "direction": "direction", "read": "told", "shown": "shown"}
+
+
+def state(row):
+    if row["in_game"]:
+        return "heard" if row["kind"] in ("said", "chosen") else "seen"
+    if row["file"].endswith("scenes.md"):
+        return "written"
+    return "note" if row["id"].split(".")[-1] in NOTES else "plan"
 
 
 def known(row):
@@ -41,6 +59,7 @@ def known(row):
     words = (row["name"] or row["called"] or row["id"]).split()
     if row["town"] == "York":
         return row["name"]
+    words = [word.rstrip(",") for word in words]
     return " ".join(words[: 2 if words[0] in ("Master", "Sir", "John", "Prior", "Robert") and len(words) > 1 else 1])
 
 
@@ -51,16 +70,16 @@ class Book:
         self.db = db
         self.lines = {row["id"]: row for row in db.execute("select * from lines order by place")}
         self.names = {row["id"]: known(row) for row in db.execute("select id, called, name, town from people")}
-        self.page, self.plain, self.toc, self.printed, self.n = [], [], [], set(), 0
+        self.page, self.plain, self.toc, self.printed, self.n, self.counts = [], [], [], set(), 0, {}
 
-    def day(self, date):
+    def day(self, date, light=None):
         row = self.db.execute("select * from days where date=?", (date,)).fetchone()
         if not row:
             return date or ""
         y, m, d = map(int, date.split("-"))
         clock = lambda h: f"{int(h)}:{int(h % 1 * 60):02}"
         extra = f", {row['feast']}" if row["feast"] else ""
-        return f"{row['weekday']} {d} {MONTHS[m - 1]} {y}{extra}. The sun is up from {clock(row['sunrise'])} to {clock(row['sunset'])}"
+        return f"{row['weekday']} {d} {MONTHS[m - 1]} {y}{extra}. The sun is up from {clock((light or row)['sunrise'])} to {clock((light or row)['sunset'])}"
 
     def head(self, level, text, note="", listed=True):
         self.n += 1
@@ -88,9 +107,11 @@ class Book:
         if row["kind"] == "chosen":
             first = '<span class="who">&#9656;</span> ' + first
         text = html.escape(row["text"]).replace("\n", "<br>")
-        own = html.escape(row["id"])
-        self.page.append(f'<p class="l" id="{own}"><span class="{kind}">{first}{text}{tag}</span><a href="#{own}">{own}</a></p>')
-        self.plain.append(f"  {('> ' if row['kind'] == 'chosen' else '') + (who + ': ' if who and name else '')}{row['text']}   [{row['id']}]")
+        own, what = html.escape(row["id"]), state(row)
+        self.counts[what] = self.counts.get(what, 0) + 1
+        mark = f'<span class="state {what}">{what}</span> ' if what not in ("heard", "seen") else ""
+        self.page.append(f'<p class="l {what}" id="{own}"><span class="{kind}">{first}{text}{tag}</span><a href="#{own}">{mark}{own}</a></p>')
+        self.plain.append(f"  {('> ' if row['kind'] == 'chosen' else '') + (who + ': ' if who and name else '')}{row['text']}   [{'' if what in ('heard', 'seen') else what + ' '}{row['id']}]")
 
     def moment(self, own, street=False):
         row = self.db.execute("select * from moments where talk=? and street=?", (own, int(street))).fetchone()
@@ -156,7 +177,7 @@ def scene(book, own, talks):
     event = db.execute("select * from events where id=?", (own,)).fetchone()
     there = [book.names.get(r["person"], r["person"]) for r in db.execute("select person from present where event=?", (own,))]
     until = f" until {event['until']}" if event["until"] != event["date"] else ""
-    book.head(3, f"{own.split('.')[-1].replace('-', ' ').capitalize()} · {event['place']}", f"{book.day(event['date'])}{until}. {', '.join(there)}. Grade {event['basis'] or '-'}")
+    book.head(3, f"{own.split('.')[-1].replace('-', ' ').capitalize()} · {event['place']}", f"{book.day(event['date'], event)}{until}. {', '.join(there)}. Grade {event['basis'] or '-'}")
     rows = book.some("scene=? and talk='' and file not like '%scenes.md' and part=''", own)
     for row in rows:
         book.put(row)
@@ -178,6 +199,8 @@ def write(folder):
     for path in sorted((lines.STORY / "talks").glob("*.json"), key=lambda p: (lines.read(p).get("days", [""])[0], p.name)):
         talks.setdefault(lines.read(path)["arc"], []).append(path.stem)
     book.head(1, "The Tenth Sheaf", "Everything that the game says or shows, and everything that is written for it. Sentences in the middle, ids at the side.", False)
+    for what, means in STATES.items():
+        book.part(f"{what}: {means}")
     book.head(2, "Three beginnings")
     for start in starts:
         who, own = book.names.get(start["who"], start["who"]), f"begin.{start['id']}"
@@ -211,7 +234,7 @@ def write(folder):
     book.head(3, "Afterwards")
     for row in book.some("part='afterwards'"):
         book.put(row)
-    book.head(2, "In the street", "What people say when one speaks to them or meets them")
+    book.head(2, "In the street", "What people say when somebody speaks to them or meets them")
     case = None
     for row in book.some("part='street' order by talk, place" if False else "part='street'"):
         if row["talk"] != case:
@@ -246,7 +269,7 @@ def write(folder):
             where = name
             book.head(3, name)
         book.put(row)
-    book.head(2, "The people of York", "Their names are shown when one speaks to them")
+    book.head(2, "The people of York", "Their names are shown when somebody speaks to them")
     for row in book.some("part='york-people'"):
         book.put(row)
     rest = [row for own, row in book.lines.items() if own not in book.printed]
@@ -260,11 +283,14 @@ def write(folder):
         if row["topic"] != topic:
             topic = row["topic"]
             book.head(3, topic.capitalize())
-        links = []
+        links, names = [], []
         for source in db.execute("select * from sources where claim=?", (row["id"],)):
             name = html.escape(source["name"])
-            links.append(f'<a href="{html.escape(source["link"])}">{name}</a>' if source["link"] else name)
+            at = f", {html.escape(source['at'])}" if source["at"] else ""
+            links.append((f'<a href="{html.escape(source["link"])}">{name}</a>' if source["link"] else name) + at)
+            names.append(f"{source['name']}{', ' + source['at'] if source['at'] else ''} <{source['link']}>")
         book.page.append(f'<p class="l" id="claim.{row["id"]}"><span><b>{row["grade"]}</b> {html.escape(row["text"])} <span class="tag">{"; ".join(links)}</span></span><a href="#claim.{row["id"]}">{row["id"]}</a></p>')
+        book.plain.append(f"  {row['grade']} {row['text']} ({'; '.join(names)})   [{row['id']}]")
     toc = "".join(f"<b>{html.escape(t)}</b>" if level == 2 and False else f'<a href="#{own}" style="padding-left:{(level - 2) * 12}px{";color:var(--gold);margin-top:10px" if level == 2 else ""}">{html.escape(t)}</a>' for level, own, t in book.toc if level < 4)
     page = f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The Tenth Sheaf</title><style>{STYLE}</style><nav>{toc}</nav><main>{"".join(book.page)}</main></html>'
     (folder / "book.html").write_text(page, encoding="utf-8")

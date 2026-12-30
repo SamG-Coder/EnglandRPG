@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 import check
-import lines
+import lines as source
 
 ROOT = Path(__file__).resolve().parents[2]
 SHORT, LONG, PASSAGE = 5, 12, 15
@@ -94,16 +94,16 @@ def scenes():
     text = (ROOT / "docs/story/scenes.md").read_text(encoding="utf-8")
     for part in text.split("\n## ")[1:]:
         name, body = part.split("\n", 1)
-        lines = []
+        heard = []
         for line in re.sub(r"^>\s?", "", body, flags=re.M).split("\n"):
             said = re.match(r"^[A-Z][A-Z ]+\. (.*)", line)
             chosen = re.match(r"^`>` \*(.*?)\*", line)
             if said:
-                lines.append(re.sub(r"\*[^*]*\*", "", said[1]).strip())
+                heard.append(source.plain(re.sub(r"\*[^*]*\*", "", said[1])))
             elif chosen:
-                lines.append(chosen[1])
-        if lines:
-            yield f"scene {name.strip()}", lines, SPOKEN, set()
+                heard.append(chosen[1])
+        if heard:
+            yield f"scene {name.strip()}", heard, SPOKEN, set()
 
 
 def told():
@@ -157,7 +157,7 @@ def group(line):
 def brief():
     """The cases of the street whose lines are short on purpose, each with the reason:
     a cry, a whisper, a call into the dark."""
-    street = lines.read(lines.STORY / "moments.json")["street"]
+    street = source.read(source.STORY / "moments.json")["street"]
     return {case: it["rhythm"] for case, it in street.items() if "rhythm" in it}
 
 
@@ -166,7 +166,7 @@ def passers():
 program lets people say. No line of these follows another. What moments.json calls
     short on purpose, with a reason, is left out."""
     all_of, left = {}, brief()
-    for line in lines.everything():
+    for line in source.everything():
         if line.kind == "said" and line.part in ("street", "work", "program") and line.speaker != "william":
             if line.part == "street" and line.talk in left:
                 continue
