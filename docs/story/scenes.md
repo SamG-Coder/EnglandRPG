@@ -6,7 +6,7 @@ To hear how it should sound. The speech is reconstructed and in modern English o
 
 ## The other shoe
 
-*Thursday 29 July 1367, in the evening. A village outside Valladolid. It has not rained since they came. Under an awning a clerk is putting ten shillings into one hand after another. Adam and William Wedowson have two wooden blades.*
+*Thursday 29 July 1367, in the evening. A village outside Valladolid. It has not rained since they came. Under a cloth on four poles a clerk is putting ten shillings into one hand after another. Adam and William Wedowson have two wooden blades.*
 
 ADAM. Get your feet right first, Will. You always want to hit something before you know where you're standing.
 

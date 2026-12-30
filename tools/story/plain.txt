@@ -166,6 +166,7 @@ carried
 carry
 carrying
 case
+castle
 cat
 catch
 cattle
@@ -253,6 +254,7 @@ delivered
 delivery
 depend
 deserf
+deserve
 dew
 did
 didn't
@@ -303,6 +305,7 @@ edward
 eighth
 either
 elbow
+elevenpence
 else
 elsewhere
 empty
@@ -346,11 +349,13 @@ feel
 feet
 fell
 felt
+ferry
 fetch
 fetched
 few
 fewer
 field
+fifth
 fight
 fighting
 filii
@@ -388,6 +393,7 @@ fought
 found
 fourpence
 fourth
+fox
 free
 fresh
 friday
@@ -510,6 +516,7 @@ i'd
 i'll
 i'm
 i've
+ill
 inner
 inside
 instead
@@ -630,6 +637,7 @@ made
 make
 making
 managing
+mane
 many
 mar
 march
@@ -707,6 +715,7 @@ now
 nowhere
 number
 nut
+oar
 october
 off
 offer
@@ -731,6 +740,8 @@ over
 overnight
 owe
 owed
+owing
+owl
 own
 pace
 pack
@@ -767,6 +778,8 @@ pleased
 plot
 ploughing
 point
+pole
+poles
 pot
 practise
 practised
@@ -858,6 +871,7 @@ saying
 scratch
 scream
 sea
+sealing
 search
 seat
 second
@@ -943,6 +957,7 @@ slowly
 small
 smaller
 smell
+snail
 snow
 so'
 softer
@@ -961,6 +976,7 @@ sorry
 sort
 souls'
 sound
+sounded
 south
 sow
 sowed
@@ -987,6 +1003,7 @@ stayed
 staying
 steal
 steep
+steeper
 step
 stephano
 stick

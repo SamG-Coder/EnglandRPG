@@ -534,7 +534,7 @@
       "levy",
       "wharram-asks"
      ],
-     "what": "Two hundred archers of Yorkshire are to be written down in the castle yard, each with his village and his father. Martin has the villages of the wolds. The captains call out the names, and nobody but he sees what stands on the sheet. A man who is written down under a wrong village is never found.",
+     "what": "Two hundred archers of Yorkshire are to be written down in the castle yard, each with his village and his father. Martin has the villages of the wolds. The king's clerk calls out the names, and nobody but he sees what stands on the sheet. A man who is written down under a wrong village is never found.",
      "play": "Write as they call. Some of them look at the pen as if it were a knife.",
      "choice": {
       "id": "muster",
@@ -663,7 +663,7 @@
    },
    "ways": {
     "wharram": "Out at Monk Bar and over the wolds, a day on foot.",
-    "loch-ness": "Beside Simon Tait, who can use somebody who can read what the searchers write."
+    "loch-ness": "Beside Simon Tait, who can use somebody who reads what the king's men write at the ferry."
    },
    "ends": [
     {
@@ -1067,7 +1067,7 @@
      "when": "in the gatehouse",
      "who": "adam",
      "what": "Thirteen spears and four swords, and none of them has been out of its corner since Easter. Adam lets him hold one, and then it has to go back before Duncan counts them.",
-     "quick": "Whoever has drawn it once is asked where the dragon is."
+     "quick": "Whoever has drawn it once is asked whom he means to kill with it."
     },
     {
      "lesson": "fight",

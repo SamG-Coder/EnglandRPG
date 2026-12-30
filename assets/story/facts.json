@@ -136,6 +136,42 @@
   {"who": "ewen", "at": ["Urquhart", "Inverness", "Perth", "Berwick", "York"]},
   {"who": "bethoc", "at": ["Urquhart", "Inverness", "Dunkeld", "Perth", "York"]}
  ],
+ "names": {
+  "Doncaster": "the town on the great road south, fifty miles from Wharram",
+  "Sledmere": "the village east of Fimber, for a man who comes from there",
+  "Dunkeld": "the town on the Tay above Perth",
+  "Moray": "the earldom and the bishopric round Inverness",
+  "Drostan": "the saint of the glen of Urquhart, for a man who is called after him",
+  "Gemelyng": "Adam Gemelyng, vicar of Wharram Percy, on record in 1370",
+  "Scots": "the people of the north"
+ },
+ "own_sums": {
+  "code.week.6c731b": "What he has in his purse that evening: ninepence, and twopence more for each day. A test adds it up from work.json.",
+  "code.week.be1252": "What he has in his purse that evening: ninepence, and twopence more for each day. A test adds it up from work.json.",
+  "code.week.0e88c9": "What he has in his purse that evening: ninepence, and twopence more for each day. A test adds it up from work.json.",
+  "code.week.23a94a": "What he has in his purse that evening: ninepence, and twopence more for each day. A test adds it up from work.json.",
+  "code.week.b1317c": "What he has in his purse that evening: ninepence, and twopence more for each day. A test adds it up from work.json.",
+  "code.week.0f2e2d": "What he has in his purse that evening: ninepence, and twopence more for each day. A test adds it up from work.json.",
+  "code.week.4321ee": "The wage of a day of carrying, eight farthings in work.json.",
+  "code.week.133f4a": "What the smith asks for the sword from Castile, 56 farthings in work.json.",
+  "begin.york.shut.what": "What Martin has left, and what Peter pays a writer. Ours, laid beside the day of a labourer.",
+  "begin.loch-ness.blue-coat.choice.pay": "What Adam has given Ewen for the way. Ours.",
+  "begin.loch-ness.hour.buy.what": "What Ewen has in his hand. Ours.",
+  "scene.gap.what": "What was left over from the land of the cold houses. Ours, worked out from their rent.",
+  "scene.water.what": "A night on the wall, as much as a day of carrying stones there. Ours.",
+  "end.bowl-owed": "What William pays back each time. Ours.",
+  "end.roll-stood": "What is still open of an archer's pay. Ours.",
+  "talk.first-cart.yes.3": "A bet. Ours.",
+  "talk.first-cart.john.1": "A bet. Ours.",
+  "talk.first-sword.start.5": "What a smith gives for a worn sword with a loose grip. Between the sixpence and the twelve pence that juries put on an old one.",
+  "talk.hired.start.8": "What Peter pays a writer with board. Ours, laid beside the day of a labourer.",
+  "talk.hired.start.9.a2": "What the king pays Peter for him. Ours.",
+  "talk.hired.three.1": "What Peter pays a writer with board. Ours, laid beside the day of a labourer.",
+  "written.the-other-shoe.6": "A bet. Ours.",
+  "street.buy-bread.anybody.1": "The farthing loaf, whose weight goes by the price of wheat.",
+  "work.smith.terms": "What a helper gets with board. Ours, no helper of a village smith is recorded at a wage.",
+  "work.watch.terms": "What a village pays for a night. Ours, beside the penny to three halfpence for a night on another man's watch."
+ },
  "sums": {
   "ten shillings": "what each of the twenty got at Valladolid, and what was on Adam's belt",
   "eight shillings": "Margaret's silver under the hearthstone, and what is open of Adam's debt",
@@ -152,6 +188,7 @@
   "three shillings": "what sets Agnes free"
  },
  "read": [
+  {"line": "code.week.f44720", "kind": "a price or a wage", "why": "The penny is what is left in his purse, and the food costs it. The sword had cost fourteen."},
   {"line": "talk.terms.tallies.1", "kind": "knows it too early", "why": "He says that he has no empty house. He does not know of the six, and that is the point."},
   {"line": "talk.terms.has.1", "kind": "the season", "why": "He speaks of a whole year, from one harvest to the next."},
   {"line": "talk.terms.terms.2", "kind": "the season", "why": "The harvest is over, and William says so."},
