@@ -10,7 +10,8 @@ use super::{
 };
 use crate::{
     combat::Truce,
-    legend, menu,
+    legend::{self, compass::Sign},
+    menu,
     motion::Pose,
     parish::{self, Fell, Kinds, Parish, Place},
     people::{Frame, Rigid},
@@ -471,6 +472,8 @@ pub(super) struct Living {
     review: Vec<(String, glam::Mat4)>,
     /// A review's own lens, and where it was in the last picture.
     pub lens: Option<review::Lens>,
+    /// A film shows the compass too.
+    pub shows_points: bool,
     stood: Option<scene::Camera>,
     /// The head of the man before the lens of a review.
     sitter: Option<Rigid>,
@@ -599,6 +602,7 @@ impl Living {
             failed: None,
             review: vec![],
             lens: None,
+            shows_points: false,
             stood: None,
             sitter: None,
             trace: None,
@@ -1160,6 +1164,21 @@ impl Living {
         it.rest.aside() + work + it.doom.aside() + it.horses.aside()
     }
 
+    /// What waits for him, as the compass shows it to somebody who is here.
+    pub fn signs(&self, eye: Vec3) -> Vec<Sign> {
+        let here = eye.truncate();
+        let all = self.parish.signs(here).into_iter();
+        all.map(|(goal, at)| {
+            let way = at - here;
+            Sign {
+                kind: goal.kind,
+                bearing: way.x.atan2(way.y).to_degrees().rem_euclid(360.),
+                name: goal.name,
+            }
+        })
+        .collect()
+    }
+
     /// What X does now, for the foot of the picture.
     pub fn hint(&self) -> &'static str {
         self.hint
@@ -1558,7 +1577,7 @@ mod tests {
     fn in_york_he_begins_at_the_gate_and_the_village_rests() {
         let floor = Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
         let mut it = Living::new(vec!["william".into()], &shirt(), None).unwrap();
-        assert_eq!(it.systems.all().count(), 22);
+        assert_eq!(it.systems.all().count(), 23);
         let gate = chase::control(floor.step(Vec3::new(3., -2., 0.), Vec3::ZERO), Vec3::Y);
         it.start = Some(gate);
         assert_eq!(it.stands(&floor), work::Work::home(&floor));

@@ -90,6 +90,8 @@ enum Step {
     /// The mouse goes so far, right and up in counts, in so many seconds
     /// with its left button down. Then he lets go.
     Strike([f32; 2], f32),
+    /// Whether the compass is seen from here on.
+    Compass(bool),
     /// Several of these at once, as in a fight.
     Play(Hands),
     /// Seconds in which he does nothing.
@@ -576,6 +578,11 @@ impl Live {
                 let at = Vec2::from(him.with_context(|| format!("where is {who}?"))?.at);
                 let breast = at.extend(floor.ground_height(at) + 1.3);
                 Understudy::look(&view, breast - view.eye, dt, &mut acts) < 0.02
+            }
+            Step::Compass(shown) => {
+                let living = self.living.as_mut().context("no living village")?;
+                living.shows_points = *shown;
+                true
             }
             Step::Gate(shut) => {
                 let floor = self.footing.as_mut().context("no ground")?;

@@ -92,6 +92,18 @@ Start at the open gate on West Row. The house is on the right. From the lane fol
 
 Press **Esc** to pause and release the mouse. **Options** opens the display, graphics, audio and mouse settings. Esc backs out of a page. **Quit to desktop** asks for confirmation.
 
+### Compass
+
+A strip at the top of the picture shows where he looks and, below its line, what waits for him. Whoever looks towards a sign reads its name and how far it is. If the thing is in another place, the sign shows the road there. Something behind him waits at the edge, on the side of the shorter way round. The strip goes in a fight and while somebody speaks.
+
+| Sign | What it is |
+| --- | --- |
+| **M**, gold | The story goes on there |
+| **F**, blue | Somebody has asked him for something |
+| **J**, green | The work that he has taken on, from three hours before it begins |
+| **L**, red | Money that he owes, in the last two weeks |
+| **H**, linen | Home |
+
 ### Xbox controller
 
 On Windows the game takes the first XInput controller it finds. It checks one slot every two seconds, so a new connection can take up to eight seconds. The first button in play takes the mouse. If that button is RT, let go and press again to strike. Hints and the Keys page follow the last device used.

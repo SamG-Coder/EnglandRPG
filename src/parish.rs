@@ -15,6 +15,7 @@ mod debt;
 mod deeds;
 mod fight;
 mod folk;
+pub mod goals;
 mod healing;
 mod herbs;
 mod horses;

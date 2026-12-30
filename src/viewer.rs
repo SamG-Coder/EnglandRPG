@@ -244,6 +244,8 @@ struct Live {
     timing: Vec<[f64; 14]>,
     dirty: bool,
     help: bool,
+    /// The compass, and what is on it.
+    points: crate::legend::compass::Compass,
     cue: (&'static str, f32),
     playback: Playback,
     home: scene::Camera,
@@ -595,6 +597,7 @@ impl Live {
             // The window can have changed while he was on the road.
             dirty: !first,
             help: false,
+            points: Default::default(),
             cue: if first && source.site.is_some() && o.smoke == 0 && o.check_generation.is_none() {
                 (
                     "Click to look       WASD   Walk       Shift   Run       Esc   Menu",
@@ -1226,6 +1229,21 @@ impl Live {
             .filter(|_| clear && playing && !fights)
             .filter(|_| !self.playback.blackout && r.settings.debug_view == 0)
             .and_then(|it| it.dot(control.eye, r.dot, whole));
+        // It goes in a fight, in a talk and while somebody is asleep.
+        let points = living
+            .filter(|it| clear && !fights && (playing || it.shows_points))
+            .filter(|_| !self.playback.blackout && r.settings.debug_view == 0)
+            .filter(|it| it.lens.is_none() && !it.speaks() && it.dark() == 0. && !it.is_dead());
+        let step = whole / 0.3;
+        self.points.share = match points {
+            Some(it) => {
+                self.points.signs = it.signs(control.eye);
+                (self.points.share + step).min(1.)
+            }
+            None => (self.points.share - step).max(0.),
+        };
+        self.points.heading = control.heading();
+        r.points(Some(&self.points))?;
         r.fades(whole);
         r.darken(living.map_or(week.map_or(0., Week::dark), living::Living::dark));
         if let Some(panel) = panel {

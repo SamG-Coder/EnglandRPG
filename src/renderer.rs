@@ -169,6 +169,7 @@ struct Frame {
     stands: Vec4,
     lens: Vec4,
     held: UVec4,
+    compass: crate::legend::compass::Words,
 }
 
 #[repr(C)]
@@ -1057,6 +1058,13 @@ impl Renderer {
         self.film.legend.dark = dark;
     }
 
+    /// The points of the compass at the top, and what waits for him. It is gone
+    /// again unless every picture asks for it.
+    pub fn points(&mut self, compass: Option<&crate::legend::compass::Compass>) -> Result<()> {
+        let f = &mut self.film;
+        f.legend.points(compass, f.output, &f.label)
+    }
+
     pub fn notice(&mut self, text: crate::legend::Text, alpha: f32) -> Result<()> {
         let f = &mut self.film;
         f.legend.update(text, alpha, f.output, &f.label)
@@ -1363,6 +1371,7 @@ impl Renderer {
                 None => self.place.lens,
             },
             held: held::Held::frame(self.held.as_ref()),
+            compass: f.legend.compass(),
             torches,
             sparks,
             sight: crate::legend::sight(self.mark, self.dot, self.camera, f.output),

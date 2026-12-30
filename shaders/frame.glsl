@@ -99,6 +99,11 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 stands;    // where the zero of this place lies, seen from the village, and how clear the air is
     vec4 lens;      // how much it scatters when it looks into the sun, radius of its opening, metres to what is sharp, whether the rays go through the opening
     uvec4 held;     // device address of a picture that goes, how much of it is left as a float, reserved
+    // The compass at the top, see legend/compass.rs and compassAt in legend.glsl.
+    uvec4 ring;     // first word, length of the whole circle, height, top row
+    vec4 turned;    // where the middle lies on it, pixels seen on each side, side of a sign, share
+    vec4 signs[8];  // pixels from the middle, number of the sign, reserved, strength
+    uvec4 named;    // first word of the name below, width, height, top row
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };

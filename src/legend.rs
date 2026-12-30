@@ -11,6 +11,7 @@ use std::{
     sync::{Mutex, OnceLock, PoisonError},
 };
 
+pub mod compass;
 mod keys;
 #[cfg(test)]
 mod pictures;
@@ -60,6 +61,7 @@ pub struct Legend {
     pub rect: UVec4,
     /// How far the picture below has gone dark, up to one.
     pub dark: f32,
+    compass: compass::Painted,
 }
 
 pub(crate) fn face() -> Option<&'static Font> {
@@ -272,11 +274,30 @@ impl Legend {
         if self.menu != Some(panel) || self.pad != crate::pad::hints() {
             let (pixels, rect) = crate::menu::raster(panel, output)?;
             buffer.write_prefix(&pixels)?;
+            self.compass.lost();
             self.rect = rect;
             self.menu = Some(panel);
             self.pad = crate::pad::hints();
         }
         Ok(())
+    }
+
+    /// The strip at the top, or none. Not over a page of the menu.
+    pub fn points(
+        &mut self,
+        compass: Option<&compass::Compass>,
+        output: [u32; 2],
+        buffer: &Buffer,
+    ) -> Result<()> {
+        let compass = compass.filter(|_| !self.is_page());
+        let write = |from: usize, all: &[[u8; 4]]| {
+            buffer.patch(|put| put(4 * from, bytemuck::cast_slice(all)))
+        };
+        self.compass.show(compass, output, write)
+    }
+
+    pub fn compass(&self) -> compass::Words {
+        self.compass.words()
     }
 
     pub fn update(
