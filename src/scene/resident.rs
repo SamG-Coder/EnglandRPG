@@ -444,9 +444,13 @@ impl Outfit {
                 None
             };
             ensure!((1..=16).contains(&item.link), "invalid ring of mail");
+            // A hat or a coif sits on his head and does not hang, so it can do
+            // without.
+            let sits = ["hat", "coif"].contains(&item.slot.as_str());
+            let stiff = m.light || sits && !asset.with_extension("cloth").is_file();
             let cloth = item
                 .fabric
-                .filter(|_| !m.light)
+                .filter(|_| !stiff)
                 .map(|fabric| {
                     ensure!(
                         m.motion.is_some()
