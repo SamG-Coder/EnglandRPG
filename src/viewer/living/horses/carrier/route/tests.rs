@@ -339,6 +339,28 @@ fn whoever_shuts_his_eyes_opens_them_shortly_before_the_end() {
 }
 
 #[test]
+fn whoever_shuts_his_eyes_in_the_last_place_stays_in_it() {
+    let mut it = village(7.3);
+    sets_out(&mut it, 60.);
+    // The same as on a leg that ends here.
+    let to = 100.;
+    let (then, seconds) = it.living.parish.rides_to(to, true).unwrap();
+    assert_eq!(then.place, Place::Wharram);
+    it.living.passage = Some(Passage {
+        seconds,
+        asleep: true,
+        age: 0.,
+        line: "",
+    });
+    it.run(60., 6.);
+    assert!(it.living.passage.is_none() && it.living.asks_way().is_none());
+    assert!(hauler(&it).he.sits() && it.living.parish.sits_with("york"));
+    let gone = here(&it).gone;
+    assert!((to - 1. ..to + 15.).contains(&gone), "{gone}");
+    assert!(it.living.parish.now.since(then.now) < 120.);
+}
+
+#[test]
 fn a_game_that_was_saved_on_the_way_goes_on_there() {
     let mut it = village(7.3);
     sets_out(&mut it, 60.);
