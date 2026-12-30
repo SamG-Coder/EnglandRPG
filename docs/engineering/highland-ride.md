@@ -65,6 +65,10 @@ No event can keep him there. Robbers go when they have the money, when one of th
 
 Castle Urquhart has a garrison, and [`courts.json`](../../assets/life/courts.json) says what a place with officers of its own does: who they are, what they call their prison, where they let him go, and which words of the village they replace. The castle has no pillory, so nobody is whipped or beheaded there. Somebody who has killed lies in the gatehouse for forty days and pays with all that he has. The prison cannot be seen, and the days in it go by in the dark.
 
+## Into the castle
+
+The way from the shingle to the court goes over a ramp and a drawbridge. The walking map has the bridge, and the earth of the ditch is drawn finer below it. `Support` in [`support.rs`](../../src/footing/chase/support.rs) takes the finer earth for his feet, but not where it lies more than a quarter of a metre under the map: there a floor or a bridge covers it.
+
 ## Files
 
 | File | What it says | Made by |
