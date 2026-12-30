@@ -8,6 +8,7 @@ src/scene/annex.rs does when the game starts, and writes what comes of it as a s
 its own, with all its corners. The maps are not copied: OUT.surfaces.json says what they
 are, which is all that the searches ask."""
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -165,6 +166,15 @@ class Whole:
                 chunk.tofile(to)
         out.write_text(json.dumps(self.head), encoding='utf8')
         shutil.copy(self.path.with_suffix('.surfaces.json'), out.with_suffix('.surfaces.json'))
+        # Its trees lie beside it.
+        for tree in (self.path.parent/'trees').glob('*.treegen'):
+            here = out.parent/'trees'/tree.name
+            here.parent.mkdir(exist_ok=True)
+            if not here.exists():
+                try:
+                    os.link(tree, here)
+                except OSError:
+                    shutil.copy(tree, here)
         return out
 
 

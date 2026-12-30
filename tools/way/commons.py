@@ -32,13 +32,13 @@ STEEP = .23                      # from this fall on nobody ploughs or mows
 CROFT = dict(west=62., north=52., east=34., south=26., church=22.)      # how far a croft goes on behind its toft
 RIDGE = 5.2                      # metres from ridge to ridge
 # For each use: metres between mats of turf, and the shares of short, rough and faded ones.
-TURF = {GREEN: (2.3, .66, .30, .26), SLOPE: (2.1, .16, .84, .52), HAY: (2.2, .50, .50, .24), FALLOW: (2.6, .60, .30, .16),
+TURF = {GREEN: (2.5, .80, .20, .16), SLOPE: (2.4, .44, .56, .40), HAY: (2.2, .50, .50, .24), FALLOW: (2.6, .60, .30, .16),
         LEFT: (1.8, .0, 1., .48), WET: (1.9, .10, .90, .12)}
 # Single tufts between the mats on a square metre, a third as many of them long, and clods of earth.
 TUFTS = {GREEN: .55, HAY: .55, FALLOW: 1.1, STUBBLE: .35, SLOPE: .20}
 CLODS = {FALLOW: 1.5, STUBBLE: .8}
 # The close sward itself lies in small mats so many metres apart.
-SWARD = {GREEN: 1.75, HAY: 1.85, SLOPE: 2.0, FALLOW: 2.9, LEFT: 2.0, WET: 2.2, TOFT: 1.8}
+SWARD = {GREEN: 1.45, HAY: 1.55, SLOPE: 1.5, FALLOW: 2.7, LEFT: 1.8, WET: 1.8, TOFT: 1.55}
 STRIP, BALK = 6.6, .8            # metres across a strip of the western field, and of the grass between two
 # And what stands in them on a place of 1.7 m by 1.7 m, one in so many.
 WEEDS = {GREEN: dict(Ragwort=.007, Thistle=.020, Dock=.012, Dung=.010, Clover=.050, Waybread=.018, Mayweed=.004), SLOPE: dict(Ragwort=.010, Thistle=.024, Dock=.004, Clover=.024),
@@ -48,11 +48,16 @@ WEEDS = {GREEN: dict(Ragwort=.007, Thistle=.020, Dock=.012, Dung=.010, Clover=.0
 
 
 # The road to York and the yard of the stable bring ground of their own.
-OTHERS = (-210., 95., -170., 149.), (-6., -86., 12., -59.)
+OTHERS = (-210., 95., -170., 149.), (-6., -86., 17., -58.)
 
 
 def dice(*seeds):
     return np.random.default_rng([1368, 41, *seeds])
+
+
+def grain(p):
+    """What is left of a fine grain when the colours of neighbouring corners flow together."""
+    return .16*(noise(p, 1.05, 658)-.5)
 
 
 class Commons:
@@ -203,7 +208,7 @@ class Commons:
         z = self.over(z.reshape(n, m))
         # The colour of dry September turf: duller and browner than the old lawn, straw where it
         # has run to seed, and earth between the stalks of the crofts.
-        tone = row[:, 8:11].astype(float)*[.80, .76, .86]
+        tone = row[:, 8:11].astype(float)*[.76, .78, .84]
         broad = noise(p, 26., 656)-.5
         tone *= np.exp((.34*broad+.30*fine+.42*few+.30*mid)[:, None]*[1., .92, 1.])
         straw = faded(*self.q.T)*np.where(some(SLOPE, LEFT), 1., .62)
@@ -211,7 +216,7 @@ class Commons:
         dark = np.maximum(nettle, .4*np.maximum(dock, thistle))
         tone *= 1.+(np.array([1.46, 1.24, 1.20])-1.)*straw[:, None]
         tone *= 1.+(np.array([.66, .80, .70])-1.)*(.8*dark)[:, None]
-        tone = np.where(some(SLOPE, LEFT)[:, None], tone*[1.06, .97, .93], tone)
+        tone = np.where(some(SLOPE, LEFT)[:, None], tone*[.97, .97, .92], tone)
         share = np.ones(len(p))
         soil = np.array([.70, .565, .44])*np.exp(.5*few+.45*mid+.2*broad)[:, None]
         open_ = np.where(some(STUBBLE), .80+.35*mid, np.where(some(FALLOW), .52+.9*few+.5*mid, 0.))
@@ -220,7 +225,11 @@ class Commons:
         open_ = np.maximum(open_, np.where(some(GREEN), .85*lying, 0.))
         open_ = np.maximum(open_, np.where(some(SLOPE), .55*smooth((dome-.75)/.2)*(mid > .05), 0.))
         open_ = np.clip(open_, 0., 1.)*smooth(self.rim.ravel()/1.6)
+        # Nothing ends along the edge of a cell.
+        soft = lambda v: ndimage.gaussian_filter(v.reshape(n, m), .75).ravel()
+        open_ = soft(open_)
         tone += (soil-tone)*open_[:, None]
+        tone = np.stack([soft(tone[:, k]) for k in range(3)], 1)*np.exp(grain(p))[:, None]
         share -= open_
         self.bare = open_.reshape(n, m)
         self.z = z
@@ -325,8 +334,9 @@ class Commons:
             on &= ~self.at(self.toft, x, y)
             x, y = x[on], y[on]
             flat = self.strays(x, y) < (.11 if kind in (SLOPE, LEFT, WET) else .08)
-            pick, long = rng.random(len(x)), noise(np.column_stack([x, y, 0.*x]), 8., 661)-.5
-            tall = pick < rough/(short+rough)+.9*long
+            pick, long = rng.random(len(x)), noise(np.column_stack([x, y, 0.*x]), 9., 661)+.35*noise(np.column_stack([x, y, 0.*x]), 26., 660)-.675
+            # Beasts keep some places short and leave others alone.
+            tall = pick < rough/(short+rough)+1.9*long
             for name, some in (('Rough', tall), ('Short', ~tall)):
                 self.put(f'Sward | {name}', x[some & flat], y[some & flat])
                 # Where a mat would hang over a bump two tufts have room.
@@ -399,7 +409,7 @@ class Commons:
             on = (rng.random(n)*most < much[self.at(self.use, x, y)]*heap) & (self.at(self.off, x, y) > .35) & (self.at(self.have, x, y) < 4.)
             x, y = x[on], y[on]
             if table is TUFTS:
-                long = rng.random(len(x)) < .36
+                long = rng.random(len(x)) < np.clip(.20+1.6*(noise(np.column_stack([x, y, 0.*x]), 9., 661)-.5), .04, .7)
                 self.put('Sward | Rough tuft', x[long], y[long])
                 self.put('Sward | Short tuft', x[~long], y[~long])
                 continue
@@ -525,7 +535,7 @@ class Commons:
                 row = self.land.old.at(q)
                 far = np.maximum(abs(u)-.5*long+.16, abs(w)-.5*wide+.16).ravel()
                 f3 = np.column_stack([q, 0.*far])
-                high = (.05+.17*(1.-age)**1.6)*(1.-smooth((far+.04)/.36))*(1.+.7*(noise(f3, .5, 665)-.5))
+                high = (.085+.20*(1.-age)**1.6)*(1.-smooth((far+.04)/.36))*(1.+.7*(noise(f3, .5, 665)-.5))
                 rim = np.zeros(u.shape, bool)
                 rim[[0, -1]] = rim[:, [0, -1]] = True
                 z = row[:, 2]+high+np.where(rim.ravel(), -.03, .010)
