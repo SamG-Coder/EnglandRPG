@@ -12,18 +12,19 @@ import numpy as np
 
 import hand
 import things as T
+from bend import Bend
 from pen import Sheet, box_of, even, smooth
 from sheet_country import SIZE
 
 SEED = 1369
 SIDE, HEAD, FOOT = 78, 116, 62       # the margins, the upper one with a line of writing
 STRIPS = 4
-GAP = 88                             # the least room for the road between two stops
+GAP = 84                             # the least room for the road between two stops
 BAND = 34                            # width of the coloured bars between them
 ROMAN = '', 'j', 'ij', 'iij', 'iiij', 'v', 'vj', 'vij', 'viij', 'ix', 'x'
 # How high each drawing is, and whether the road goes through it
-HIGH = {'york': 400, 'forest': 250, 'small': 112, 'durham': 300, 'newcastle': 330, 'castle': 150, 'berwick': 340, 'edinburgh': 260, 'sea': 200,
-        'perth': 300, 'dunkeld': 190, 'blair': 140, 'mounth': 290, 'ruthven': 160, 'inverness': 185, 'lochness': 545}
+HIGH = {'york': 468, 'forest': 250, 'small': 112, 'durham': 300, 'newcastle': 330, 'castle': 150, 'berwick': 340, 'edinburgh': 260, 'sea': 200,
+        'perth': 300, 'dunkeld': 190, 'blair': 140, 'mounth': 290, 'ruthven': 160, 'inverness': 185, 'lochness': 555}
 THROUGH = 'forest', 'mounth', 'sea'
 
 
@@ -40,11 +41,11 @@ class North:
         self.wide = (w-2*SIDE-(STRIPS+1)*BAND)/STRIPS
         self.left = [SIDE+BAND+k*(self.wide+BAND) for k in range(STRIPS)]
         self.floor, self.top = h-FOOT, HEAD
-        self.road, self.at, self.quiet = [], {}, []
+        self.road, self.at, self.ways = [], {}, {}
 
     def room(self, q):
         """What the name below a drawing needs."""
-        return 70 if q['draw'] == 'york' else 46+38*q['name'].count('|')
+        return 78 if q['draw'] == 'york' else 48+42*q['name'].count('|')
 
     def lay(self):
         """Which stop stands in which strip, and how high."""
@@ -88,12 +89,12 @@ class North:
     def rails(self, x, y0, y1, text):
         """Two red lines as the road, and the days written between them."""
         s = self.s
-        for d in (-15., 15.):
+        for d in (-18., 18.):
             p = even([(x+d, y0), (x+d, y1)], 12.)
             for k in range(0, len(p)-1, 14):
                 s.stroke(p[k:k+15], ink='red', wide=1.35, wobble=.7, press=(1.05, .95))
         if text:
-            high = 15.
+            high = 19.
             long = hand.width(text, high)
             m = .5*(y0+y1)+long/2
             hand.write(s, text, x+high*.5, m, high, 'red', 90.)
@@ -118,7 +119,7 @@ class North:
         p = [(x0+f*(x1-x0), y+tilt*np.sin(f*5.+r.random())+(f-.5)*tilt) for f in np.linspace(0, 1, 7)]
         quiet = []
         if name:
-            high = min(18., half*.78)
+            high = min(20., half*.80)
             long = hand.width(name, high)
             c = x0+(x1-x0)*(.5+.33*side)
             quiet = [[(c-long/2-8, y-half), (c+long/2+8, y-half), (c+long/2+8, y+half), (c-long/2-8, y+half)]]
@@ -173,7 +174,7 @@ class North:
             for xx in np.arange(x-w, x+w, 31.):
                 a = np.array([xx+7*r.normal()+14*(int(yy/21) % 2), yy+4*r.normal()])
                 far = abs(np.interp(a[1]-8, p[::-1, 1], p[::-1, 0])-a[0])
-                if far < 27 or abs(a[0]-x) > w or (a[0] > x+44 and q['foot']-130 < a[1] < q['foot']+2 and a[0] < x+226):
+                if far < 27 or abs(a[0]-x) > w or (a[0] > x+44 and q['foot']-142 < a[1] < q['foot']+2 and a[0] < x+242):
                     continue
                 things.append((a[1], lambda a=a: T.tree(s, *a, 31+4*r.normal())))
         things.append((q['foot']-92, lambda: T.great_tree(s, x-150, q['foot']-92, 104.)))
@@ -181,7 +182,7 @@ class North:
         for _, go in sorted(things, key=lambda t: t[0]):
             go()
         T.deer(s, x+136, y-2, 44., True)
-        self.write('robbers', q['said'], x+136, y-76, 15., 'red')
+        self.write('robbers', q['said'], x+142, y-74, 19., 'red')
         return way
 
     def small(self, q):
@@ -204,8 +205,8 @@ class North:
         T.tower(s, x-112, y-112, 46., 52., 4, slits=2, wash='grey')
         T.tower(s, x-84, y-106, 24., 38., 3, slits=1)
         T.bridge(s, (x-30, y-12), (x+44, y-10), 20., 3, .14)
-        self.write('water-were', q['water'], x-250, y-168, 17., turn=-8.)
-        self.write('cuthbert', q['said'], x+262, y-128, 15., 'red')
+        self.write('water-were', q['water'], x-252, y-170, 20., turn=-8.)
+        self.write('cuthbert', q['said'], x+264, y-126, 19., 'red')
 
     def newcastle(self, q):
         s, x, y = self.s, q['x'], q['foot']
@@ -243,7 +244,7 @@ class North:
         self.town(x, y-108, 440., walls=36., gate=70., rows=3, size=30.)
         T.church(s, x-92, y-218, 78., 'spire', 'red')
         T.tower(s, x+132, y-200, 44., 66., 4, slits=2, wash='grey')
-        self.write('border', q['said'], x+238, y-296, 16., 'red', first='blue')
+        self.write('border', q['said'], x+240, y-256, 20., 'red', first='blue')
 
     def edinburgh(self, q):
         s, x, y = self.s, q['x'], q['foot']
@@ -271,7 +272,7 @@ class North:
         s.wash(ring, 'green', .85, 1.)
         for e in (a, b):
             s.stroke(e, wide=1.9, press=(1., 1.))
-        box = (x-250, y-74, x+10, y-44)
+        box = (x-262, y-78, x+20, y-42)
         for k, f in enumerate(np.linspace(.11, .89, 11)):
             line = [((1-f)*np.array(p)+f*np.array(u))+(0, 5*np.sin(i*1.7+k)) for i, (p, u) in enumerate(zip(a, b))]
             z = smooth(line, 3.)
@@ -280,7 +281,7 @@ class North:
                 m = run[len(run)//2]
                 if len(run) > 8 and not (box[0] < m[0] < box[2] and abs(m[1]-.5*(box[1]+box[3])) < 19):
                     s.stroke(run[::4], wide=1.15 if k % 2 else 1.5, dark=.8)
-        self.write('water-forth', q['water'], x-120, y-52, 18.)
+        self.write('water-forth', q['water'], x-122, y-51, 21.)
         T.boat(s, x+18, y-92, 74., True)
         T.boat(s, x+212, y-122, 52., False, True)
         T.fish(s, x+168, y-58, 40.)
@@ -294,7 +295,7 @@ class North:
         self.across(q, y-34, 24., q['water'], side=-1)
         T.bridge(s, (x-58, y-28), (x+60, y-30), 24., 5, .07)
         T.church(s, x+34, y-40, 34., 'spire', 'red', cell=False)
-        self.write('ponies', q['said'], x+238, y-214, 15., 'red')
+        self.write('ponies', q['said'], x+226, y-222, 19., 'red')
 
     def dunkeld(self, q):
         s, x, y, r = self.s, q['x'], q['foot'], self.rng
@@ -338,7 +339,7 @@ class North:
                 s.wash(cap, 'white', 1., 1.)
         self.path(way, 11.)
         T.deer(s, x+190, y-2, 44., True)
-        self.write('passage', q['said'], x+182, y-80, 16., 'red')
+        self.write('passage', q['said'], x+184, y-80, 20., 'red')
         return way
 
     def ruthven(self, q):
@@ -351,7 +352,7 @@ class North:
         for dx in (-232, -206, -180, -152, 142):
             T.tree(s, x+dx, y-46+5*r.normal(), 38, 'fir')
         T.wolf(s, x+214, y-42, 60., True)
-        self.write('wolves', q['said'], x+218, y-100, 15., 'red')
+        self.write('wolves', q['said'], x+214, y-104, 19., 'red')
         T.bridge(s, (x-26, y-18), (x+28, y-20), 16., 3, .10, 'umber', True)
 
     def inverness(self, q):
@@ -364,44 +365,93 @@ class North:
         T.pale(s, [(x-190, y-8), (x-110, y+4), (x+70, y+6), (x+170, y-6)], 16., 6.)
 
     def lochness(self, q):
+        """The loch as one sees it when one comes from Inverness: long and narrow, and
+        the castle on its right shore, where a bay comes in."""
         s, x, y, r = self.s, q['x'], q['foot'], self.rng
         top = q['head']
         x0, x1 = self.left[q['strip']]+8, self.left[q['strip']]+self.wide-8
-        # hills on both shores
+        middle = np.array([(x-8, y-24), (x-12, y-120), (x-48, y-225), (x-86, y-340), (x-104, y-450), (x-140, top+36)], float)
+        half = [15., 23., 26., 27., 26., 16.]
+        p = smooth(middle, 4.)
+        h = np.interp(np.linspace(0, 1, len(p)), np.linspace(0, 1, 6), half)
+        shore = lambda yy: (np.interp(-yy, -p[:, 1], p[:, 0]), np.interp(-yy, -p[:, 1], h))
         hills = []
-        for yy in np.linspace(top+58, y-30, 11):
-            for side, a, b in ((-1, x0+44, x-6), (1, x+222, x1-24)):
-                for xx in np.arange(a, b, 66.):
-                    c = (xx+24*r.random(), yy+5*r.normal())
-                    if side < 0 and (c[1] > top+196 and c[0] > x-250):
+        for yy in np.linspace(top+84, y-26, 11):
+            c, w = shore(yy-24)
+            for a, b in ((x0+46, c-w-34), (c+w+46, x1-58)):
+                for xx in np.arange(a, b, 72.):
+                    z = (min(xx+26*r.random(), max(b, a)), yy+7*r.normal())
+                    # the castle, its bay and the way to the boats stay open
+                    if z[0] > x-30 and y-420 < z[1] < y-150 or z[0] > x-70 and z[1] > y-120 and z[0] < x+70 or r.random() < .16:
                         continue
-                    hills.append((c[1], c))
-        for _, c in sorted(hills, key=lambda t: t[0]):
-            T.hill(s, *c, 88+9*r.normal(), 64+14*r.random(), 'lime' if r.random() < .6 else 'umber', .5, r.random() < .35)
-        # the loch, from the bottom to the top
-        ring = [(x-20, y-6), (x-46, y-120), (x+34, y-210), (x+56, y-290), (x+40, y-390), (x+62, top+64), (x+122, top+22), (x+178, top+66), (x+210, y-370), (x+204, y-230),
-                (x+150, y-120), (x+70, y-20)]
-        long = hand.width(q['water'], 24.)
-        here = np.array([x+126., y-352.])
-        T.pool(s, np.array(ring, float), gap=15., quiet=[box_of([here-(long/2+12, 34), here+(long/2+12, 16)])])
-        self.write('water-ness', q['water'], *here, 24., 'brown')
-        return [(x, y), (x+20, y-60), (x+64, y-150), (x+92, y-230), (x+78, y-262)]
+                    hills.append((z[1], z))
+        for _, z in sorted(hills, key=lambda t: t[0]):
+            k = 62.+44.*r.random()
+            T.hill(s, *z, k, k*(.62+.16*r.random()), 'lime' if r.random() < .6 else 'umber', .5, r.random() < .3)
+        d = np.gradient(p, axis=0)
+        d /= np.hypot(*d.T)[:, None]
+        n = np.stack([-d[:, 1], d[:, 0]], 1)            # to the right
+        bay = 74.*np.exp(-((p[:, 1]-y+192.)/19.)**2)    # below the castle
+        right, other = p+n*(h+bay)[:, None], p-n*h[:, None]
+        ends = [p[0]-d[0]*12., p[-1]+d[-1]*13.]
+        ring = np.concatenate([[ends[0]], right[1:-1][::4], [ends[1]], other[::-1][1:-1][::4]])
+        k = np.flatnonzero(p[:, 1] < y-272)[0]
+        text = p[k:]+np.array([8., 0.])
+        long = hand.width(q['water'], 23.)
+        T.pool(s, ring, gap=14., quiet=[box_of(p[k:k+int(long/4)+2], 26.)])
+        box = hand.write(s, q['water'], 0, 0, 23., along=text)
+        s.names.append(dict(id='water-ness', text=q['water'], place=None, at=None, box=[int(v) for v in box]))
+        return [(x, y), (x-10, y-40), (x-24, y-116), (x-34, y-176), (x+30, y-206)]
 
     def urquhart(self, q):
-        """The castle on its rock at the water: gatehouse, hall and the old tower."""
+        """The castle on its rock at the water: the old tower, the hall and the gate."""
         s, x, y = self.s, q['x'], q['foot']
-        b, c = y-216, x-92
-        T.rock(s, c, b, 330., 78., 'umber', .55)
-        T.mound(s, c-104, b-62, 112., 36.)
-        T.wall(s, [(c-150, b-72), (c-60, b-64), (c+70, b-64), (c+146, b-72)], 26., 1., 10., 'ochre', 3)
-        T.tower(s, c-104, b-92, 44., 52., 3, slits=2, wash='grey')
-        T.house(s, c+34, b-88, 52., 'lead', False, 1.7, 2)
-        T.tower(s, c+128, b-70, 56., 128., 4, slits=3, wash='grey')
-        T.bar(s, c-34, b-58, 84., banner=True)
-        T.boat(s, x+112, y-196, 58., True)
-        for dx, dy in ((-214, 8), (-196, -10), (-238, -14), (-178, 10), (-222, 26), (-200, 30)):
+        b, c = y-236, x+136
+        T.rock(s, c, b, 330., 72., 'umber', .55)
+        T.mound(s, c+104, b-58, 112., 36.)
+        T.wall(s, [(c-146, b-68), (c-70, b-60), (c+60, b-60), (c+150, b-68)], 26., 1., 10., 'ochre', 3)
+        T.tower(s, c+104, b-88, 44., 52., 3, slits=2, wash='grey')
+        T.house(s, c-34, b-84, 52., 'lead', True, 1.7, 2)
+        T.tower(s, c-126, b-66, 56., 128., 4, slits=3, wash='grey')
+        T.bar(s, c+34, b-54, 84., banner=True)
+        T.boat(s, x-32, y-128, 44., True)
+        for dx, dy in ((158, 34), (176, 52), (138, 50), (120, 66), (160, 72)):
             T.tree(s, c+dx, b+dy, 40, 'fir')
-        return [c-165, b-215, c+165, b+4]
+        self.gate = np.array([c+34., b-54.])
+        return [c-175, b-211, c+185, b+4]
+
+    def grids(self, move):
+        """The way from metres to pixels for each place of the game on this road. Only
+        York and Urquhart have a shape here; elsewhere a mark goes along the road."""
+        out = {}
+        by = {q.get('place'): q for q in self.stops}
+
+        def grid(low, step, count, f):
+            east, north = (low[a]+step[a]*np.arange(count[a], dtype=float) for a in (0, 1))
+            net = np.array([[f(e, n) for e in east] for n in north])+np.array(move)
+            assert Bend(low[0], low[1], 1., net).folds() == 0
+            return dict(lower=list(low), step=list(step), count=list(count), points=[[round(float(v), 2) for v in p] for p in net.reshape(-1, 2)])
+        q = by['york']
+        rise = lambda n: np.interp(n, [-1200., -760., -250., -53., 300.], [6., 40., 130., 230., 440.])
+        out['york'] = grid((-1000., -1200.), (100., 100.), (17, 16), lambda e, n: (q['x']+(e+210.)*.34, q['foot']-rise(n)))
+        for name in ('galtres', 'border', 'drumochter'):
+            q = by[name]
+            if name == 'border':                        # the south bank, before the ferry
+                way = np.array([(q['x'], q['from']), (q['x'], q['foot']-16)], float)
+            else:
+                way = smooth(self.ways[q['id']], 2.)
+            line = lambda n: np.interp((n+80.)/160., np.linspace(0, 1, len(way)), way[:, 0])
+            up = lambda n: way[0, 1]+(way[-1, 1]-way[0, 1])*(n+80.)/160.
+            path = lambda n: np.interp(-up(n), -way[:, 1], way[:, 0])
+            out[name] = grid((-120., -80.), (20., 20.), (13, 9), lambda e, n: (path(n)+e*1.1, up(n)))
+        # one looks to the south west, so that is up, and what is far lies closer together
+        turn = np.sqrt(.5)*np.array([[-1., 1.], [1., 1.]])
+
+        def castle(e, n):
+            v = turn@np.array([e, n])*1.2
+            return self.gate+(0., -20.)+v/(1.+np.hypot(*v)/230.)
+        out['urquhart'] = grid((-480., -480.), (60., 60.), (17, 17), castle)
+        return out
 
     def beside(self, q, floor, top):
         """Smaller places left and right of the road, before the stop."""
@@ -419,7 +469,7 @@ class North:
                 T.house(self.s, x-30, y-3, 26., 'red')
                 T.house(self.s, x+30, y, 26., 'red')
                 T.church(self.s, x, y+2, 42., 'tower', 'lead', cell=False)
-            self.write(b['id'], b['name'], x, y+31, 15.)
+            self.write(b['id'], b['name'], x, y+36, 19.)
 
     # the whole
 
@@ -466,13 +516,14 @@ class North:
             if q['draw'] == 'lochness':
                 box = self.urquhart(q)
             if q['draw'] == 'york':
-                self.write('eboracum', way, x+168, q['name_y']-3, 18.)
+                self.write('eboracum', way, x+172, q['name_y']-3, 20.)
                 way = None
             great = q['draw'] in ('york', 'lochness')
             y = q['name_y']
-            self.write(q['id'], q['name'], x if q['draw'] != 'york' else x-20, y, 34. if q['draw'] == 'york' else 25. if great else 21., 'red' if great or i % 2 else 'brown', first='blue', place=q.get('place'))
+            self.write(q['id'], q['name'], x if q['draw'] != 'york' else x-20, y, 36. if q['draw'] == 'york' else 27. if great else 23., 'red' if great or i % 2 else 'brown', first='blue', place=q.get('place'))
             mid = .5*(q['head']+q['foot'])
             if way:
+                self.ways[q['id']] = way
                 z = np.array(way, float)
                 t = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(z, axis=0).T))])
                 part.append([q['km'], *np.array([np.interp(t[-1]/2, t, z[:, a]) for a in (0, 1)])] if q['draw'] != 'lochness' else [q['km'], *z[-1]])
@@ -483,5 +534,5 @@ class North:
         self.road.append(part)
         self.bars()
         words = 'This is the weye fro York into Scotlond, over the Mounth unto Logh Nes.   Rede it upward fro the lifte hond.'
-        self.write('words', words, SIZE[0]/2, HEAD-34, 22., 'red', first='blue')
+        self.write('words', words, SIZE[0]/2, HEAD-36, 24., 'red', first='blue')
         return s

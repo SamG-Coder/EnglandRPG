@@ -654,28 +654,37 @@ def mound(sheet, x, y, wide, high, paint='green', much=.55):
 
 
 def rock(sheet, x, y, wide, high, paint='umber', much=.45):
-    """The rock below a castle: curls and hollows, as Matthew Paris puts them under
-    Dover, and a flat top."""
+    """The rock below a castle: lumps before lumps with curls in them, as Matthew
+    Paris puts them under Dover, and a flat top."""
     rng = sheet.rng
-    n = max(4, int(wide/34))
-    xs = np.linspace(-wide/2, wide/2, n+1)
-    top = [(x-wide*.47, y-high*.94), (x, y-high), (x+wide*.47, y-high*.94)]
-    ring = np.concatenate([[(x-wide*.54, y)], smooth(top, 4.), [(x+wide*.54, y)]])
+    top = [(x-wide*.48, y-high*.92), (x-wide*.2, y-high), (x+wide*.2, y-high*.98), (x+wide*.48, y-high*.92)]
+    ring = np.concatenate([[(x-wide*.55, y), (x-wide*.52, y-high*.4)], smooth(top, 4.), [(x+wide*.53, y-high*.45), (x+wide*.56, y)]])
     sheet.clear(ring)
     sheet.wash(ring, paint, much, 1.6)
-    sheet.wash([(x+wide*.12, y), (x+wide*.10, y-high*.9), (x+wide*.47, y-high*.92), (x+wide*.54, y)], 'grey', .35, 2.)
-    sheet.stroke([(x-wide*.54, y), (x-wide*.51, y-high*.45), (x-wide*.47, y-high*.94)], wide=1.7)
-    sheet.stroke([(x+wide*.54, y), (x+wide*.50, y-high*.45), (x+wide*.47, y-high*.94)], wide=1.7)
-    for a, b in zip(xs[:-1], xs[1:]):
-        w = b-a
-        for k, (o, h) in enumerate(((.0, .58+.18*rng.random()), (.5, .28+.12*rng.random()))):
-            c = x+a+w*o
-            q = [(c, y-1), (c+w*.10, y-high*h*.75), (c+w*.42, y-high*h), (c+w*.80, y-high*h*.72), (c+w*.86, y-high*h*.36), (c+w*.62, y-high*h*.30), (c+w*.56, y-high*h*.52)]
-            if c+w*.9 < x+wide*.54:
-                sheet.stroke(q, wide=1.4)
-                for f in (.30, .52, .74):
-                    sheet.stroke([(c+w*f, y-high*h*.86), (c+w*(f-.05), y-high*h*.45)], wide=1., dark=.65, press=(1., .5))
-    sheet.stroke([(x-wide*.56, y), (x, y+1), (x+wide*.56, y)], wide=1.6)
+    sheet.wash([(x+wide*.16, y), (x+wide*.10, y-high*.9), (x+wide*.47, y-high*.90), (x+wide*.55, y)], 'grey', .35, 2.)
+    sheet.stroke(top, wide=1.5)
+    # three rows, the lowest last, and no two lumps alike
+    for level, share in ((.44, 1.), (.20, 1.03), (0., 1.08)):
+        c = x-wide*.5*share
+        while c < x+wide*.5*share-high*.2:
+            w = min(high*(.42+.55*rng.random()), x+wide*.5*share-c+4)
+            h = high*(.36+.22*rng.random())
+            f = y-high*level+2.*rng.normal()
+            lean = w*.12*rng.normal()
+            lump = [(c, f), (c+w*.06, f-h*.55), (c+w*.34+lean, f-h), (c+w*.70+lean, f-h*.86), (c+w*.97, f-h*.40), (c+w, f)]
+            line = smooth(lump, 2.)
+            sheet.clear(line, paint=False)
+            sheet.stroke(lump, wide=1.5)
+            n = int(2+3*rng.random())
+            for k in range(n):
+                a = line[int((.52+.38*k/n)*(len(line)-1))]
+                sheet.stroke([a+(-1, 2), a+(-h*.12, h*.28), a+(-h*.26, h*(.38+.2*rng.random()))], wide=1., dark=.65, press=(1., .5))
+            if rng.random() < .45:
+                a, r = np.array([c+w*.36, f-h*.42]), h*.17
+                sheet.stroke([a+(-r, r), a+(-r*1.1, -r*.4), a+(0, -r*1.1), a+(r, -r*.3), a+(r*.5, r*.5), a+(-r*.2, r*.2)], wide=1.1, dark=.8)
+            c += w*(.72+.22*rng.random())
+    sheet.stroke([(x-wide*.55, y-high*.02), (x-wide*.52, y-high*.45), (x-wide*.48, y-high*.92)], wide=1.6)
+    sheet.stroke([(x+wide*.56, y-high*.02), (x+wide*.53, y-high*.45), (x+wide*.48, y-high*.92)], wide=1.6)
     return box_of(ring)
 
 

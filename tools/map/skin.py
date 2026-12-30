@@ -68,9 +68,10 @@ def marks(shape, lines, soft=.6):
     return gaussian_filter(np.asarray(img.reduce(2), 'f4')/255., soft)
 
 
-def vellum(size, seed, seam=None, folds=()):
+def vellum(size, seed, seam=None, folds=(), edge=None):
     """The bare skin, and how much whatever lies on it has worn. `seam` is where
-    two skins are sewn together, `folds` where the sheet was folded: ('x', 1000)."""
+    two skins are sewn together, `folds` where the sheet was folded: ('x', 1000), and
+    `edge` how far each pixel lies from the edge."""
     wide, high = size
     shape = high, wide
     rng = np.random.default_rng(seed+9)
@@ -124,8 +125,11 @@ def vellum(size, seed, seam=None, folds=()):
         wear += .75*np.exp(-(far/2.4)**2)*step(rough, -1.1, .6)+.35*near*step(rough, .1, 1.5)
         tone += .013*np.tanh(far/5.)*np.exp(-(far/42.)**2)
     # hands have held the edges
-    edge = np.minimum(np.minimum(x, wide-1-x), np.minimum(y, high-1-y))
-    dirt += .17*np.exp(-edge/34.)*np.clip(.6+.4*noise(shape, 60., seed+40, 3), 0., 2.)
+    if edge is None:
+        edge = np.minimum(np.minimum(x, wide-1-x), np.minimum(y, high-1-y))
+    dirt += .085*np.exp(-edge/26.)*np.clip(.5+.6*noise(shape, 60., seed+40, 3), 0., 2.)
+    # one sees the thickness of the skin where it was cut
+    tone += .055*np.exp(-((edge-1.2)/1.1)**2)-.05*np.exp(-((edge-4.2)/1.8)**2)
     # a few old stains, two of them with a rim where water dried
     for k in range(6):
         c, r = rng.random(2)*size, 26.+80.*rng.random()
@@ -138,35 +142,71 @@ def vellum(size, seed, seam=None, folds=()):
     for a, b, c in rng.random((70, 3)):
         i, j = int(b*(high-14))+6, int(a*(wide-14))+6
         dirt[i-4:i+5, j-4:j+5] += (.2+.5*c)*np.exp(-disc/(.6+4.*c**4))
-    dirt = np.clip(dirt, 0., 1.)[..., None]
+    # dirt sits in the marks of the hair, not evenly
+    dirt = np.clip(dirt*(.78+.75*dots+.16*noise(shape, 3., seed+41, 2)), 0., 1.)[..., None]
     skin = BASE*tone[..., None]*(1.-np.clip(warm, -.3, 1.6)[..., None]*np.array([.004, .020, .062]))
     skin = skin*np.exp(-dirt*np.array([.62, .80, 1.10]))
     return np.clip(skin, 0., 1.).astype('f4'), np.clip(wear, 0., 1.).astype('f4')
 
 
-def coat(layer, wear, seed):
+def outline(size, pad, seed):
+    """Where the skin was cut: how much of each pixel it covers, and how far from the
+    edge a pixel lies. `pad` is the room round the drawing, left, top, right and
+    bottom. On the left the skin runs out towards the neck of the beast."""
+    rng = np.random.default_rng(seed+500)
+    wide, high = size
+
+    def side(room, long):
+        """How far a side lies inside of the picture: never straight, with nicks."""
+        at = np.arange(long)
+        out = .48*room+.20*room*drift(rng, long, long/3.2)+1.3*drift(rng, long, 130.)+.45*drift(rng, long, 9.)
+        for _ in range(3):
+            out += (2.+4.*rng.random())*np.exp(-((at-long*rng.random())/(4.+9.*rng.random()))**2)
+        return np.clip(out, 3., room*.92).astype('f4')
+    y, x = np.mgrid[:high, :wide].astype('f4')
+    u = (np.arange(high)/high-.50)/.27
+    neck = 7.+pad[0]*.74*(1.-np.exp(-np.abs(u)**3.2))+.04*pad[0]*drift(rng, high, 420.)+1.3*drift(rng, high, 110.)+.45*drift(rng, high, 9.)
+    left = x-np.clip(neck, 3., pad[0]*.92).astype('f4')[:, None]
+    right = wide-1-x-side(pad[2], high)[:, None]
+    top, low = y-side(pad[1], wide)[None], high-1-y-side(pad[3], wide)[None]
+    far = np.minimum(np.minimum(left, right), np.minimum(top, low))
+    # the corners are round, one of them is worn away
+    rough = 1.+.05*noise((high, wide), 40., seed+501, 3)
+    for a, b, r in ((left, top, 40.), (right, top, 26.), (right, low, 84.), (left, low, 30.)):
+        r = r*rough
+        far = np.where((a < r) & (b < r), np.minimum(far, r-np.hypot(np.minimum(a-r, 0.), np.minimum(b-r, 0.))), far)
+    return np.clip(far+.5, 0., 1.), far
+
+
+def coat(layer, wear, seed, room):
     """How thick a paint lies: uneven, in the strokes of the brush, thicker at its
     edge where it dried last, and gone in small flakes."""
-    m = np.asarray(layer.reduce(P), 'f4')/255.
+    m = np.pad(np.asarray(layer.reduce(P), 'f4')/255., room)
     if not m.any():
         return None
     shape = m.shape
     m = gaussian_filter(m, .55)
     pool = np.clip(m-gaussian_filter(m, 2.6), 0., 1.)
     brush = gaussian_filter(np.random.default_rng(seed).normal(size=shape).astype('f4'), (1.1, 7.))*4.2
-    body = 1.+.20*noise(shape, 34., seed+1, 3)+.10*brush+.07*noise(shape, 2.2, seed+2)
+    body = 1.+.25*noise(shape, 34., seed+1, 3)+.17*brush+.08*noise(shape, 2.2, seed+2)
     m = m*np.clip(body, .25, 1.7)+1.05*pool
     flake = step(noise(shape, 5., seed+3, 2)+.55*noise(shape, 120., seed+4, 2), 1.9, 2.5)
     return m*(1.-.75*flake)*(1.-.8*wear)
 
 
-def finish(sheet, seed, seam=None, folds=()):
-    """The sheet as it looks: skin, then paint, then ink."""
-    wide, high = sheet.size
+PAD = 108, 36, 40, 38                # the skin round the drawing: left, top, right, bottom
+
+
+def finish(sheet, seed, seam=None, folds=(), pad=PAD):
+    """The sheet as it looks: skin, then paint, then ink, and nothing where the skin
+    ends. `seam` and `folds` are measured on the drawing."""
+    wide, high = sheet.size[0]+pad[0]+pad[2], sheet.size[1]+pad[1]+pad[3]
     shape = high, wide
-    out, wear = vellum(sheet.size, seed, seam, folds)
+    room = (pad[1], pad[3]), (pad[0], pad[2])
+    kept, edge = outline((wide, high), pad, seed)
+    out, wear = vellum((wide, high), seed, seam and seam+pad[0], [(k, v+pad[k == 'y']) for k, v in folds], edge)
     for k, (name, (colour, hides)) in enumerate(PAINT.items()):
-        m = coat(sheet.paint[name], wear, seed+100+10*k)
+        m = coat(sheet.paint[name], wear, seed+100+10*k, room)
         if m is None:
             continue
         thick = m[..., None]
@@ -181,7 +221,7 @@ def finish(sheet, seed, seam=None, folds=()):
     tooth = noise(shape, 1.7, seed+305)*.6+noise(shape, 4.5, seed+306)*.6
     old = np.clip(1.+.16*noise(shape, 260., seed+307, 2), .6, 1.3)
     for name, takes in INK.items():
-        m = np.asarray(sheet.ink[name].reduce(S), 'f4')/255.
+        m = np.pad(np.asarray(sheet.ink[name].reduce(S), 'f4')/255., room)
         if not m.any():
             continue
         m = map_coordinates(m, [y, x], order=1, mode='nearest')
@@ -193,13 +233,23 @@ def finish(sheet, seed, seam=None, folds=()):
         flake = step(noise(shape, 3.2, seed+310)+.5*noise(shape, 150., seed+311, 2), 2.0, 2.6)
         m *= old*(1.-.62*wear)*(1.-.7*flake)
         out = out*np.exp(-m[..., None]*np.array(takes))
-    return np.clip(out, 0., 1.)
+    # what is cut away keeps the colour of skin, so that no dark line shows at the edge
+    out = np.where(kept[..., None] > 0., out, BASE)
+    return np.concatenate([np.clip(out, 0., 1.), kept[..., None]], 2)
 
 
-def save(picture, path, colours=256):
-    """As a small PNG: few colours, chosen from the picture itself."""
-    img = Image.fromarray((picture*255+.5).astype('u1'))
-    if colours:
-        img = img.quantize(colours, method=Image.Quantize.MEDIANCUT, kmeans=1, dither=Image.Dither.NONE)
-    img.save(path, optimize=True)
-    return img
+def save(picture, path, colours=200):
+    """As a PNG with red, green, blue and cover. It uses few colours, chosen from the
+    picture itself, so that it stays small."""
+    import struct
+    import zlib
+    a = (picture*255+.5).astype('u1')
+    few = Image.fromarray(a[..., :3]).quantize(colours, method=Image.Quantize.MEDIANCUT, kmeans=1, dither=Image.Dither.NONE).convert('RGB')
+    a = np.concatenate([np.asarray(few), a[..., 3:]], 2)
+    high, wide = a.shape[:2]
+    rows = np.concatenate([np.zeros((high, 1), 'u1'), a.reshape(high, -1)], 1).tobytes()
+    with open(path, 'wb') as f:
+        f.write(b'\x89PNG\r\n\x1a\n')
+        for name, data in ((b'IHDR', struct.pack('>IIBBBBB', wide, high, 8, 6, 0, 0, 0)), (b'IDAT', zlib.compress(rows, 9)), (b'IEND', b'')):
+            f.write(struct.pack('>I', len(data))+name+data+struct.pack('>I', zlib.crc32(name+data)))
+    return Image.fromarray(a)

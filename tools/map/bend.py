@@ -52,9 +52,27 @@ class Bend:
         turn = lambda u, v: u[..., 0]*v[..., 1]-u[..., 1]*v[..., 0]
         return int(sum((turn(u, v) >= 0.).sum() for u, v in ((a, b), (a, d), (c, b), (c, d))))
 
-    def data(self):
-        return dict(east0=self.east0, north0=self.north0, step=self.step, wide=self.net.shape[1], high=self.net.shape[0],
-                    net=np.round(self.net, 2).tolist())
+    def grid(self, shift, low, top, move=(0, 0)):
+        """A part of the net in the metres of one place, as the game reads it: rows from
+        the south to the north, each from the west to the east. The points are those
+        of the net itself, so that the game finds exactly what was drawn. `shift` leads
+        from the place to the net and `move` from the drawing to the picture."""
+        o = np.array([self.east0, self.north0])
+        a = np.maximum(np.floor((np.array(low)+shift-o)/self.step), 0).astype(int)
+        b = np.minimum(np.ceil((np.array(top)+shift-o)/self.step), np.array(self.net.shape[1::-1])-1).astype(int)
+        part = self.net[a[1]:b[1]+1, a[0]:b[0]+1]+np.array(move)
+        return dict(lower=[round(float(v), 3) for v in o+a*self.step-shift], step=[self.step, self.step], count=[int(v) for v in b-a+1],
+                    points=[[round(float(v), 2) for v in q] for q in part.reshape(-1, 2)])
+
+
+def place(grid, points):
+    """Where points of a place lie, worked out from its grid alone."""
+    n = np.array(grid['points']).reshape(grid['count'][1], grid['count'][0], 2)
+    p = (np.asarray(points, float).reshape(-1, 2)-grid['lower'])/grid['step']
+    i = np.clip(np.floor(p).astype(int), 0, np.array(grid['count'])-2)
+    f, g = (p-i).T[..., None]
+    i, j = i.T
+    return (n[j, i]*(1-f)+n[j, i+1]*f)*(1-g)+(n[j+1, i]*(1-f)+n[j+1, i+1]*f)*g
 
 
 def slopes(knots, at):

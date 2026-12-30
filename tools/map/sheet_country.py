@@ -101,8 +101,10 @@ class Country:
         self.village, self.york = known.village(), known.york()
         self.quick = quick
 
-    def px(self, place, points):
-        return self.at(known.here(place, points))
+    def grids(self, move):
+        """The way from metres to pixels, for each place of the game."""
+        reach = {'wharram': ((-430., -560.), (300., 420.)), 'way': ((-760., -600.), (780., 640.)), 'york': ((-1240., -1500.), (620., 660.))}
+        return {k: self.at.grid(np.array(known.SHIFT[k]), *v, move) for k, v in reach.items()}
 
     # names
 
@@ -256,7 +258,7 @@ class Country:
         zone = self.open(east, north)
         # what is written or built there already, and a little room that is not even
         self.taken.free([0, 0, 1, 1])
-        busy = (np.asarray(self.taken.imgs[0], 'f4')/255.)[(y/2).astype(int), (x/2).astype(int)]
+        busy = np.maximum(*(np.asarray(q, 'f4')/255. for q in self.taken.imgs))[(y/2).astype(int), (x/2).astype(int)]
         near = gaussian_filter(busy, 1.5)+.05*gaussian_filter(rng.normal(size=x.shape), 1.5)*3.
         zone &= near < .10
         k = known.strips(east, north)
@@ -270,8 +272,11 @@ class Country:
                 continue
             i, j = np.nonzero(m)
             kind, own = int(k['kind'][i[0], j[0]]), float(k['own'][i[0], j[0]])
-            if (own*13.7) % 1. < .16 or kind == 4 and (own*7.3) % 1. < .5:
+            # many are left out, and of some only a part is drawn
+            if (own*13.7) % 1. < (.44 if kind != 4 else .60):
                 continue
+            some = (own*31.3) % 1. < .34
+            bare, line_ = (own*5.9) % 1. < .22, .36+.24*rng.random()
             paint, much = {0: ('ochre', .52), 1: ('ochre', .34), 2: ('lime', .40), 3: ('umber', .40), 4: ('lime', .55)}[kind]
             much *= .8+.4*rng.random()
             strip = k['strip']
@@ -279,6 +284,9 @@ class Country:
             for t in np.unique(strip[m]):
                 lot, many = label(m & (strip == t))
                 bits += [(t, lot == g) for g in range(1, many+1)]
+            if some:
+                cut = sorted(t for t, _ in bits)[len(bits)//2]
+                bits = [q for q in bits if (q[0] <= cut) == (own < .5)]
             for t, bit in bits:
                 q = np.stack([x[bit], y[bit]], 1)
                 if len(q) < 8:
@@ -296,11 +304,11 @@ class Country:
                 back = lambda p0, w: c+u*p0+np.array([-u[1], u[0]])*w
                 low = np.array([back(p0, w.min()-1.5) for p0, w in rows_])
                 top = np.array([back(p0, w.max()+1.5) for p0, w in rows_])
-                if kind != 4 and rng.random() < .8:
+                if not bare and kind != 4 and rng.random() < .8:
                     s.wash(np.concatenate([low, top[::-1]]), paint, much*(.7+.6*rng.random()), 1.)
-                s.stroke(low, wide=1.05, dark=.50, wobble=.7, press=(1., .75))
+                s.stroke(low, wide=1.05, dark=line_, wobble=.7, press=(1., .75))
                 if t == strip[m].max():
-                    s.stroke(top, wide=1.05, dark=.50, wobble=.7, press=(1., .75))
+                    s.stroke(top, wide=1.05, dark=line_, wobble=.7, press=(1., .75))
                 if kind in (0, 1) and rng.random() < .30:      # sheaves that still stand
                     for g in range(int(2+3*rng.random())):
                         p0, w = rows_[int(rng.integers(len(rows_)))]
@@ -461,9 +469,10 @@ class Country:
         ways, widths = self.ways
         for _, kind, wide, line in ways[::-1]:
             size = {'main': 25., 'street': 23., 'lane': 21., 'edge': 20., 'yard': 20.}[kind]
-            share = {'main': 1., 'street': .97, 'lane': .86, 'edge': .50, 'yard': 0.}[kind]
+            share = {'main': 1., 'street': .95, 'lane': .62, 'edge': .22, 'yard': 0.}[kind]
             z = smooth(self.at(line), 3.)
-            for x, y in rows(z, .5*widths[kind], size, rng):
+            # more than once along the street, so that gaps are filled
+            for x, y in [q for _ in range(3) for q in rows(z, .5*widths[kind], size, rng)]:
                 b = [x-size*.62, y-size*.95, x+size*.62, y]
                 low = [b[0], y-size*.62, b[2], y]
                 if rng.random() > share or not self.taken.free(b, .16, .40 if kind == 'main' else .30) or not self.taken.free(low, .10, .14):
@@ -529,22 +538,17 @@ class Country:
             s.stroke(p[i:i+61:3], ink='red', wide=1.3, wobble=.8, press=(1.05, .95))
         # and the ways that go elsewhere
         self.lane(self.within(at(np.array([(540., -92.), (556., 0.), (580., 110.), (566., 240.), (596., 420.), (588., 700.)]))), 9., much=.30, dark=.7, broken=.5)
-        # the edge of the Wold: hills in a row, with room for the road
-        hills = []
-        for e, n in [(e, n) for e in np.arange(20., 214., 25.) for n in np.arange(-330., 330., 38.)]:
-            e0, n0 = e+9*rng.normal()+.10*n, n+9*rng.normal()
-            slope = np.interp(e, [20., 214.], [0., 1.])
-            hills.append((e0, n0, 30.+22.*slope))
-        for e, n, k in hills:
-            q = at((e, n))
-            b = [q[0]-k*.42, q[1]-k*.62, q[0]+k*.42, q[1]]
-            if self.taken.free(b, .06):
-                self.taken.box(b, -k*.18)
-                self.put(q[1], lambda q=q, k=k: T.hill(s, q[0], q[1], k*(1.02+.1*rng.normal()), k*(.72+.08*rng.normal()), 'lime' if rng.random() < .7 else 'green', .50))
+        # the edge of the Wold, a few hills together and bare skin between them
+        spots = []
+        for n in np.arange(-318., 345., 74.):
+            for e, share in ((52., .75), (116., 1.), (184., .85)):
+                if rng.random() < share:
+                    spots.append(at((e+18*rng.normal()+.08*n, n+20*rng.normal())))
+        self.hills(spots)
         b = known.ways.BARROW
         q = at(b[:2])
         self.taken.box([q[0]-20, q[1]-15, q[0]+20, q[1]+3])
-        self.put(q[1], lambda: T.mound(s, q[0], q[1]+3, 36., 17.), 'barrow', b[:2])
+        self.put(q[1], lambda q=q: T.mound(s, q[0], q[1]+3, 36., 17.), 'barrow', b[:2])
         # the park of the lord with its pale
         pale = known.way.ROAD
         a = np.linspace(known.way.SPLASH+16, known.way.WOODS-4, 14)
@@ -705,14 +709,26 @@ class Country:
                     self.put(q[1], lambda q=q: T.tree(s, q[0], q[1], 19.))
                 else:                                   # rows of cabbages and leeks
                     self.put(q[1], lambda q=q: T.grass(s, q[0], q[1], 6., 3))
-        # both sides of the dale
-        for e, n, k in ((-140, -330, 44), (-116, -352, 50), (-92, -376, 46), (-150, -384, 52), (-120, -408, 54), (-10, -392, 44), (14, -408, 52), (44, -388, 50),
-                        (72, -404, 54), (30, -432, 50), (60, -440, 54), (96, -428, 50), (120, -402, 48), (146, -422, 52)):
-            q = f((e+4*rng.normal(), n+4*rng.normal()))[0]
-            b = [q[0]-k*.45, q[1]-k*.6, q[0]+k*.45, q[1]]
-            if self.taken.free(b, .05):
-                self.taken.box(b, -k*.16)
-                self.put(q[1], lambda q=q, k=k: T.hill(s, q[0], q[1], k*(1.02+.1*rng.normal()), k*(.74+.08*rng.normal()), 'lime', .50))
+        # both sides of the dale that goes on to the south
+        self.hills([f((e+12*rng.normal(), n+9*rng.normal()))[0] for e, n in (
+            (-236, -396), (-176, -430), (-146, -376), (-226, -470), (-150, -486), (8, -388), (66, -420), (130, -382), (22, -470), (106, -474), (168, -440))])
+
+    def hills(self, spots):
+        """Groups of hills: a large one, and smaller ones that lean on it."""
+        s, rng = self.s, self.rng
+        for c in spots:
+            big = 58.+30.*rng.random()**1.5
+            group = [(c[0], c[1], big)]
+            for _ in range(int(1+4.2*rng.random())):
+                k = big*(.38+.38*rng.random())
+                a = 1. if rng.random() < .5 else -1.
+                group.append((c[0]+a*(.30+.52*rng.random())*big, c[1]+(.30*rng.random()-.10)*big, k))
+            for x, y, k in group:
+                b = [x-k*.46, y-k*.66, x+k*.46, y]
+                if self.taken.free(b, .03, .45) and FRAME+8 < b[0] and b[2] < SIZE[0]-FRAME-8 and b[3] < SIZE[1]-FRAME-8:
+                    self.taken.box(b, -k*.08, True)
+                    self.put(y, lambda x=x, y=y, k=k: T.hill(s, x, y, k*(1.02+.12*rng.normal()), k*(.74+.10*rng.normal()), 'lime' if rng.random() < .7 else 'green', .50))
+        self.mounds = True
 
     def forest(self):
         """The king's forest of Galtres above the city."""
@@ -723,7 +739,7 @@ class Country:
             self.put(y, lambda x=x, y=y, k=k: T.great_tree(s, x, y, k))
         d = (q[0]-120, q[1]+46)
         self.taken.box([d[0]-42, d[1]-66, d[0]+40, d[1]+2])
-        self.put(d[1], lambda: T.deer(s, d[0], d[1], 44.), 'galtres', (-1130., 520.))
+        self.put(d[1], lambda: T.deer(s, d[0], d[1], 44.), 'galtres', self.at.back(np.array([d[0], d[1]-30.])))
         pts = []
         for y in np.arange(FRAME+34, 560., 17.):
             for x in np.arange(FRAME+18, 1560., 25.):
@@ -761,65 +777,67 @@ class Country:
         N = self.name
         q = self.at(np.array([-1062., 292.]))
         N('york', 'York', q, 50., (-229., -53.), ink='red', first='blue', place='york')
-        N('eboracum', 'Eboracum', (q[0]+12, q[1]+42), 17., (-229., -53.), place='york')
+        N('eboracum', 'Eboracum', (q[0]+14, q[1]+46), 19., (-229., -53.), place='york')
         q = y((-229., -53.))
-        N('minster', 'the Mynster', (q[0]+52, q[1]+56), 17., (-229., -53.), ink='red', place='york')
+        N('minster', 'the Mynster', (q[0]+50, q[1]+60), 20., (-229., -53.), ink='red', place='york')
         q = y((0., 0.))
-        N('monk-bar', 'Monkbarre', (q[0]+96, q[1]+8), 19., (0., 0.), place='york')
+        N('monk-bar', 'Monkbarre', (q[0]+112, q[1]+8), 21., (0., 0.), place='york')
         q = y((-427.5, -5.))
-        N('bootham-bar', 'Bouthum|barre', (q[0]-88, q[1]-14), 17., (-427.5, -5.), place='york')
+        N('bootham-bar', 'Bouthum|barre', (q[0]-104, q[1]-18), 20., (-427.5, -5.), place='york')
         q = y((-809., -762.))
-        N('micklegate-bar', 'Mikelgate|barre', (q[0]-66, q[1]+52), 18., (-809., -762.), place='york')
+        N('micklegate-bar', 'Mikelgate|barre', (q[0]-68, q[1]+58), 21., (-809., -762.), place='york')
         q = y((501., -839.5))
-        N('walmgate-bar', 'Walmegate|barre', (q[0]+92, q[1]-18), 18., (501., -839.5), place='york')
+        N('walmgate-bar', 'Walmegate|barre', (q[0]+112, q[1]-18), 21., (501., -839.5), place='york')
         q = y((-93., -771.))
-        N('castle', 'the Castel', (q[0]+4, q[1]+44), 17., (-93., -771.), ink='red', place='york')
+        N('castle', 'the Castel', (q[0]-2, q[1]+46), 20., (-93., -771.), ink='red', place='york')
         q = y((-347., -591.))
-        N('ouse-bridge', 'Ouse brigge', (q[0]-2, q[1]+45), 15., (-347., -591.), place='york')
+        N('ouse-bridge', 'Ouse brigge', (q[0]-66, q[1]+50), 18., (-347., -591.), place='york')
         q = y((-620., -110.))
-        N('abbey', 'Seynt Marie|abbay', (q[0]-120, q[1]+8), 17., (-600., -80.), place='york')
-        N('ouse', 'the water of Ouse', y((-826., -205.)), 19., (-826., -200.), turn=-24., place='york', over=True)
-        N('foss', 'the Fosse', y((372., -318.)), 20., (380., -300.), turn=-63., place='york', over=True)
+        N('abbey', 'Seynt Marie|abbay', (q[0]-190, q[1]-44), 20., (-600., -80.), place='york')
+        N('ouse', 'the water of Ouse', y((-826., -208.)), 21., (-826., -200.), turn=-24., place='york', over=True)
+        N('foss', 'the Fosse', y((370., -314.)), 23., (380., -300.), turn=-63., place='york', over=True)
         N('galtres', 'The forest of Galtres', self.at(np.array([-1370., 560.])), 27., (-1130., 520.), ink='red', scroll=True)
         # the way
         N('stamford-bridge', 'Staynford brigge', self.at(np.array([-62., 268.])), 23., (-298., 121.), ink='red', first='blue')
-        N('derwent', 'the water of Derwent', self.at(np.array([-128., -300.])), 18., (-298., 121.), turn=-54.)
-        N('moor', 'the More', self.at(np.array([-405., 246.])), 18., (-400., 165.))
-        N('park', 'the lordes|park', self.at(np.array([-150., -70.])), 15., (-150., -30.))
-        N('spring', 'the welle', self.at(np.array([-14., -172.])), 14., (-52.9, -112.1))
+        N('derwent', 'the water of Derwent', self.at(np.array([-124., -300.])), 20., (-298., 121.), turn=-54.)
+        N('moor', 'the More', self.at(np.array([-405., 250.])), 20., (-400., 165.))
+        N('park', 'the lordes|park', self.at(np.array([-168., -78.])), 19., (-150., -30.))
+        N('spring', 'the welle', self.at(np.array([-26., -176.])), 19., (-52.9, -112.1))
         N('wold', 'Yorkwold', self.at(np.array([330., 250.])), 36., (300., -150.), ink='red', scroll=True)
-        N('barrow', 'the howe', self.at(np.array([318., -98.])), 14., (290., -138.5))
+        N('barrow', 'the howe', self.at(np.array([318., -90.])), 19., (290., -138.5))
         N('wharram', 'Wharrom Percy', w((-20., 212.)), 34., (2.5, 9.7), ink='red', first='blue', place='wharram')
         q = w((-46., -222.))
-        N('church', 'the kirke of|Seynt Martyn', (q[0]-150, q[1]+4), 17., (-45.7, -218.6), place='wharram')
+        N('church', 'the kirke of|Seynt Martyn', (q[0]-158, q[1]+4), 20., (-45.7, -218.6), place='wharram')
         q = w((187., 81.5))
-        N('mill', 'the mylne', (q[0]-6, q[1]-46), 16., (187., 81.5), place='wharram')
-        N('pond', 'the mere', w((8., -352.)), 16., (-60., -330.), place='wharram')
-        N('manor', 'the lordes|graunge', w((-116., 152.)), 16., (-47.4, 124.), place='wharram')
-        N('green', 'the grene', w((74., 12.)), 15., (13., 22.), place='wharram')
+        N('mill', 'the mylne', (q[0]-10, q[1]-46), 19., (187., 81.5), place='wharram')
+        N('pond', 'the mere', w((6., -346.)), 19., (-60., -330.), place='wharram')
+        N('manor', 'the lordes|graunge', w((-122., 150.)), 19., (-47.4, 124.), place='wharram')
+        N('green', 'the grene', w((72., 29.)), 18., (13., 22.), place='wharram')
         self.elsewhere()
 
     def elsewhere(self):
         """Where the other roads go."""
         N, a = self.name, self.at
-        N('to-the-north', 'to Thriske|and Scotlond', a(np.array([-1652., 250.])), 16., (-1558., 360.), ink='red')
-        N('to-tadcaster', 'to Tadcastre', a(np.array([-1580., -1130.])), 15., (-1654., -932.), ink='red')
-        N('to-hull', 'to Hull', a(np.array([330., -1010.])), 15., (268., -960.), ink='red')
-        N('to-malton', 'to Malton', a(np.array([596., 330.]))+(66, 0), 16., (538., -95.), ink='red')
-        N('miles', 'xviij', a(np.array([-560., 226.]))+(0, 0), 16., (-560., 185.), ink='red', turn=18.)
+        N('to-the-north', 'to Thriske|and Scotlond', a(np.array([-1640., 246.])), 19., (-1558., 360.), ink='red')
+        N('to-tadcaster', 'to Tadcastre', a(np.array([-1580., -1130.])), 19., (-1654., -932.), ink='red')
+        N('to-hull', 'to Hull', a(np.array([330., -1010.])), 19., (268., -960.), ink='red')
+        N('to-malton', 'to Malton', a(np.array([575., 110.]))+(84, 0), 19., (538., -95.), ink='red')
+        N('miles', 'xviij', a(np.array([-566., 230.])), 19., (-560., 185.), ink='red', turn=18.)
 
     def streets(self):
         """Names along the great streets of York, where there is most room for them."""
+        q = self.at(self.york['market'])
+        self.name('street-thursday-market', 'Thoresday|market', (q[0]-70, q[1]+2), 18., (-236., -349.), place='york')
         for what, text, high, line in (
-                ('petergate', 'Petergate', 14., [(-421, -11), (-379, -50), (-306, -109), (-254, -144)]),
-                ('stonegate', 'Stanegate', 14., [(-377, -267), (-356, -241), (-279, -170), (-254, -144)]),
-                ('coney-street', 'Conyngstrete', 14., [(-456, -268), (-407, -303), (-379, -371), (-347, -428), (-291, -494)]),
-                ('goodramgate', 'Gotheramgate', 14., [(-112, -252), (-88, -180), (-78, -110), (-40, -70), (-12, -34)]),
-                ('micklegate', 'Mikelgate', 15., [(-722, -668), (-622, -607), (-583, -597), (-495, -609), (-417, -607)]),
-                ('walmgate', 'Walmegate', 15., [(60, -587), (158, -646), (325, -730), (475, -825)]),
-                ('fossgate', 'Fossegate', 14., [(-46, -422), (-13, -482), (31, -550)]),
-                ('skeldergate', 'Skeldergate', 14., [(-430, -623), (-366, -747), (-334, -805), (-277, -905)]),
-                ('pavement', 'Pauement', 14., [(-148, -500), (-80, -444), (-50, -424)])):
+                ('petergate', 'Petergate', 18., [(-421, -11), (-379, -50), (-306, -109), (-254, -144)]),
+                ('stonegate', 'Stanegate', 18., [(-377, -267), (-356, -241), (-279, -170), (-254, -144)]),
+                ('coney-street', 'Conyngstrete', 18., [(-496, -235), (-456, -268), (-407, -303), (-379, -371), (-347, -428), (-291, -494)]),
+                ('goodramgate', 'Gotheramgate', 18., [(-112, -252), (-88, -180), (-78, -110), (-40, -70), (-12, -34)]),
+                ('micklegate', 'Mikelgate', 18., [(-722, -668), (-622, -607), (-583, -597), (-495, -609), (-417, -607)]),
+                ('walmgate', 'Walmegate', 18., [(60, -587), (158, -646), (325, -730), (475, -825)]),
+                ('fossgate', 'Fossegate', 18., [(-46, -422), (-13, -482), (31, -550)]),
+                ('skeldergate', 'Skeldergate', 18., [(-430, -623), (-366, -747), (-334, -805), (-277, -905)]),
+                ('pavement', 'Pauement', 18., [(-148, -500), (-80, -444), (-50, -424)])):
             p = even(self.at(known.here('york', line)), 4.)
             long, best = hand.width(text, high), None
             m = int(long/4)
@@ -831,16 +849,16 @@ class Country:
                 d = d/np.hypot(*d)*(1. if d[0] > 0 else -1.)
                 turn = -np.degrees(np.arctan2(d[1], d[0]))
                 down = np.array([-d[1], d[0]])
-                for off in (-13., high+20., -17., high+26.):
+                for off in (-14., high+21., -19., high+27.):
                     q = .5*(a+b)+down*off
                     ring = [q+d*u+down*v for u, v in ((-long/2-3, -high*1.75), (long/2+3, -high*1.75), (long/2+3, high*.55), (-long/2-3, high*.55))]
-                    cost = self.taken.share(ring)+.0004*abs(i-(len(p)-m)/2)+.002*abs(off)
+                    cost = self.taken.share(ring)+.0003*abs(i-(len(p)-m)/2)+.0005*abs(off)
                     if best is None or cost < best[0]:
                         best = cost, q, turn
+            if best[0] > .10:                           # rather no name than one that nobody can read
+                continue
             at = tuple(np.array(line)[len(line)//2].astype(float))
             self.name('street-'+what, text, best[1], high, at, best[2], place='york')
-        q = self.at(self.york['market'])
-        self.name('street-thursday-market', 'Thoresday|market', (q[0]-62, q[1]+4), 14., (-236., -349.), place='york')
 
     def words(self):
         """The block of writing in the free corner."""
