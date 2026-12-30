@@ -10,7 +10,7 @@
  "stands": {"john-carter": [[-3.4, -10.6], [-1.2, -11.0]], "alan": [[-2.7, -12.4], [-1.4, -10.9]]},
  "parts": {
   "start": [
-   {"who": "john-carter", "say": "Well, he's sitting right there, so why don't you ask him yourself?", "to": "alan", "shot": "wide"},
+   {"who": "john-carter", "say": "Well, he's right here, so why don't you ask him yourself?", "to": "alan", "shot": "wide"},
    {"who": "alan", "say": "I will, then. Is it true that they eat snails in Spain?", "to": "william"},
    {"who": "william", "say": "Some of them do, and there's always a woman at the gate who sells them by the bucket.", "to": "alan"},
    {"who": "alan", "say": "And did you ever eat one yourself?", "to": "william"},

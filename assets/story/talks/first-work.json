@@ -11,7 +11,7 @@
    {"who": "alan", "say": "Will! They said at the pond last night that you were back, and I didn't believe a word of it.", "shot": "both"},
    {"who": "alan", "say": "First they'd told us that you were dead, and then that you'd come home rich."},
    {"who": "william", "say": "Which would you rather have?"},
-   {"who": "alan", "say": "I'd rather have you at the other end of this hurdle. My fingers are too cold to hold it on my own."},
+   {"who": "alan", "say": "I'd rather have you here with me at the stack. My fingers are so cold that I can't feel the straw."},
    {"who": "alan", "say": "Walter pays fourpence and your dinner. He's two men short, and he wants it all in while it's dry.", "hand": "open"},
    {"ask": [{"say": "Fourpence will do.", "then": "yes"}, {"say": "What does he pay you?", "then": "you"}, {"say": "I've got to see somebody first.", "then": "no"}]}
   ],

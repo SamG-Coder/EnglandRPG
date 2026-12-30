@@ -7,7 +7,7 @@
  "hours": [7, 17],
  "parts": {
   "start": [
-   {"who": "john-carter", "say": "Will, if you're not doing anything, I've got both hands full, and she hasn't had a drop since last night.", "shot": "both"},
+   {"who": "john-carter", "say": "Will, if you're not doing anything, I've got my hands full here, and she hasn't had a drop since last night.", "shot": "both"},
    {"who": "william", "say": "Is it the bay you mean?"},
    {"who": "john-carter", "say": "That's her. Take her down to the pond for me, or I'll never get to Malton before it's hot."},
    {"who": "william", "say": "Does she kick?"},

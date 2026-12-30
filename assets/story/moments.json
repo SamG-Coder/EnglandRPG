@@ -155,7 +155,7 @@
    "before": "Walter has sent Alan to look for hands. There are eight dry days left if they are lucky, and two men have gone to better pay at Malton.",
    "who": {
     "alan": {
-     "does": "has a fork in one hand and one end of a hurdle in the other",
+     "does": "lays sheaves on the stack and blows on his fingers",
      "since": "up in the dark, has eaten a piece of bread while walking",
      "state": [
       "cold",
@@ -323,7 +323,7 @@
    "called": "at noon, in the shade of the cart",
    "place": "in the lane beside John Carter's cart",
    "weather": "hot, no wind",
-   "before": "They have sat down to eat. The cart has lost a pin and leans to the left.",
+   "before": "They have stopped to eat. The cart has lost a pin and leans to the left.",
    "who": {
     "john-carter": {
      "does": "eats cheese from the point of his knife",
@@ -336,7 +336,7 @@
      "keeps": "that he has bet a penny on the snails"
     },
     "alan": {
-     "does": "lies on his back in the grass",
+     "does": "leans on the wall with a crust in his hand",
      "since": "stacked since sunrise",
      "state": [
       "hungry",
