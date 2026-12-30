@@ -54,9 +54,10 @@ const NIGHT: f32 = 1.6;
 /// than for the place around him, though by no more stops than this. C
 const CLEAR: f32 = 0.27;
 const FURTHER: f32 = 12.;
-/// Where he is brighter than this a lamp stands too near to him, and they close
-/// by so many stops at the most. C
-const GLARES: f32 = 0.46;
+/// Where more than the second share of him is brighter than the first number a
+/// torch stands too near to him, and they close by so many stops at the most. White
+/// linen may be bright. C
+const GLARES: [f32; 2] = [0.82, 0.14];
 const CLOSES: f32 = 1.6;
 /// Seconds in which most of a change is over, when they close and when they
 /// open. The last bit goes slower still, so that they do not follow every
@@ -164,6 +165,18 @@ fn enough(least: f32, most: f32, too_little: impl Fn(f32) -> bool) -> f32 {
     low
 }
 
+/// The share of the picture that is nearly white for eyes that are so far open.
+fn glares(seen: &Seen, open: f32) -> f32 {
+    let (mut all, mut white) = (0., 0.);
+    for (i, [share, ..]) in seen.steps.iter().enumerate() {
+        all += share;
+        if shown((seen.from + 0.5 * i as f32 + open).exp2()) > GLARES[0] {
+            white += share;
+        }
+    }
+    if all > 0. { white / all } else { 0. }
+}
+
 impl Eyes {
     /// How bright the last picture looks to eyes that are so far open and hold
     /// back so much of the night. What no fire lights counts for a part only.
@@ -269,9 +282,7 @@ impl Eyes {
                 });
                 let now = |then| follow(then, goal, look.seconds);
                 self.page = Some(self.page.map_or(goal, now));
-                let less = enough(-CLOSES, 0., |less| {
-                    self.looks(seen, before + less, self.held, 1.) < GLARES
-                });
+                let less = enough(-CLOSES, 0., |less| glares(seen, before + less) < GLARES[1]);
                 let less = if less > -0.02 { 0. } else { less };
                 self.glare = follow(self.glare, less, look.seconds);
                 return;
@@ -644,5 +655,37 @@ pub(super) mod tests {
                 assert_eq!(eyes.page.take(), Some(0.));
             }
         }
+    }
+
+    /// White linen by the hearth may be bright. A face right beside a torch may
+    /// not be burnt out.
+    #[test]
+    fn they_close_for_glare_and_not_for_linen() {
+        let place = outside(on(14, 0.));
+        let before = used(&[(1., -8., true)], &place);
+        let at = |bright: f32| {
+            // The light that looks so bright to him now.
+            let steps = (-200..200).map(|i| 0.1 * i as f32);
+            let open = before.open.unwrap();
+            let mut fits = steps.filter(|x| shown((x + open).exp2()) > bright);
+            fits.next().unwrap()
+        };
+        let after = |places: &[(f32, f32, bool)]| {
+            let mut eyes = before;
+            let seen = Seen {
+                him: true,
+                ..picture(places)
+            };
+            let look = Look {
+                seen: Some(seen),
+                ..look(places, 60.)
+            };
+            eyes.go(&look, &place);
+            eyes.glare
+        };
+        let linen = after(&[(0.5, at(0.65), true), (0.5, at(0.3), true)]);
+        assert_eq!(linen, 0.);
+        let torch = after(&[(0.4, at(0.93), true), (0.6, at(0.4), true)]);
+        assert!((-CLOSES..-0.1).contains(&torch), "{torch}");
     }
 }

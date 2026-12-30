@@ -95,7 +95,7 @@ def main(folder, name, light, dye="dark-grey"):
             # goes with her arms.
             item.pop("fabric", None)
             for section in item["sections"]:
-                section["binding"] = "sewn"
+                section["binding"] = "veil"
     man["items"] = [item for item in man["items"] if not item.get("far")]
     worn = {item["slot"]: item for item in man["items"]}
     combed(folder, worn["body"], worn["veil"], 1000.0 * man["motion"].get("stature", 0.0))

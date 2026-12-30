@@ -10,7 +10,7 @@ struct Stage {
 
 /// The player and Richard stand before each other in the open.
 fn stage(who: &str) -> Stage {
-    let floor = Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
+    let floor = Footing::level([Vec2::splat(-20.), Vec2::splat(20.)], Vec2::ZERO).unwrap();
     let cast = vec!["william".to_owned(), who.to_owned()];
     let mut living = Living::new(cast, &["linen-shirt".into()], None).unwrap();
     let walks = vec![Arc::new(level(0.)), Arc::new(level(0.05))];
@@ -315,22 +315,30 @@ fn two_on_the_seat_of_a_cart_speak_while_it_goes_on() {
     assert!((2..=12).contains(&cuts), "{cuts} pictures");
 }
 
-/// Margaret does not walk round the hearth to him. She speaks over it.
+/// Margaret does not walk round the hearth to him. She speaks over it, once she
+/// stands there.
 #[test]
 fn she_calls_from_where_she_stands() {
-    for (far, begins) in [(2.8, true), (3.6, false)] {
+    let mut talks = parish::story::talks().iter();
+    let table = talks.find(|it| it.id == "home-table").unwrap();
+    let place = Vec2::from(table.stands["margaret"][0]);
+    // At her place, too far away from it, and still on her way there.
+    for (aside, far, begins) in [(0., 2.8, true), (0., 3.6, false), (1., 2., false)] {
         let mut it = stage("margaret");
-        let story = &mut it.living.parish.story;
+        let parish = &mut it.living.parish;
         for talk in ["home-richard", "home-margaret"] {
-            story.had.insert(talk.into(), it.living.parish.now);
+            parish.story.had.insert(talk.into(), parish.now);
         }
-        let folk = &mut it.living.parish.folk;
-        folk.get_mut("margaret").unwrap().at = [0., far];
-        it.frames[1].root = Vec3::Y * far;
+        let her = place + Vec2::Y * aside;
+        parish.folk.get_mut("margaret").unwrap().at = her.into();
+        it.frames[1].root = her.extend(0.);
+        let him = (her + Vec2::X * far).extend(0.);
+        it.frames[0].root = him;
+        it.view = chase::control(it.floor.step(him, Vec3::ZERO), Vec3::NEG_X);
         for _ in 0..90 {
             it.step(1. / 30.);
         }
-        assert_eq!(it.living.speaks(), begins, "{far} metres");
+        assert_eq!(it.living.speaks(), begins, "{aside} {far}");
         let errand = it.living.parish.errands.get("margaret");
         assert!(errand.is_none_or(|it| it.post.is_some()), "{errand:?}");
     }

@@ -851,7 +851,10 @@ impl Speech {
                 let it = now.parish.folk.get(who);
                 it.is_some_and(|it| Vec2::from(it.at).distance(at) < NEAR)
             };
-            if far < talk.calls.unwrap_or(BEGINS) && talk.cast().all(all) {
+            // Whoever speaks from a place has to be there first.
+            let place = talk.stands.get(&talk.with).filter(|_| talk.calls.is_some());
+            let there = place.is_none_or(|[it, _]| at.distance(Vec2::from(*it)) < 0.4);
+            if far < talk.calls.unwrap_or(BEGINS) && there && talk.cast().all(all) {
                 begins = Some(Arc::new(talk.clone()));
                 break;
             }
