@@ -184,7 +184,7 @@
     "I've got to get {to}. What is it you want?"
    ],
    "henry-rogerson": [
-    "I'm on my way {to}. If anything's wrong in the lane, you'd better tell me now.",
+    "I'm on my way {to}. If anything's wrong, you'd better tell me now.",
     "I ought to ask you how things are, as constable, but I've got to get {to}.",
     "I've got to get {to}, and after that I've got to find three men for the watch."
    ],
@@ -201,7 +201,7 @@
    "edmund-tuke": [
     "I'm going {to}. It's so good to walk after standing at one door all day.",
     "{To}. Tell me something on the way, because Philip never says a word.",
-    "I'm going {to}, and I can take my time about it, because nobody's waiting for me."
+    "I'm going {to}, and I can take my time, because nobody's waiting."
    ],
    "john-carter": [
     "I'm going {to}, so have you got something that wants carrying?",
@@ -540,33 +540,33 @@
   },
   "where": {
    "anybody": [
-    "{Who} is {at} {until}, if I'm not wrong.",
-    "If you're looking for {who}, {he} is {at}.",
+    "{Who} is {at} {until}, I think.",
+    "If you want {who}, {he} is {at}.",
     "I think you'll find {who} {at}."
    ],
    "alan": [
-    "{Who} is {at}, if you want {him}. I've just come by there.",
+    "{Who} is {at}, if you want {him}.",
     "{Who}? {At}, where {he} always is at this time."
    ],
    "nicholas": [
-    "{Who} is {at}, and {he} stays there {until}.",
+    "{Who} is {at}, and stays {until}.",
     "You want {who}? Then try {at}."
    ],
    "henry-rogerson": [
-    "{Who} is {at}. For once it's something I know.",
+    "{Who} is {at}. That much I know.",
     "{Who} should be {at} {until}."
    ],
    "richard": [
     "Let me think. {Who} is {at}, I should say.",
-    "You'll find {who} {at}, and {he} stays there {until}."
+    "You'll find {who} {at} {until}."
    ],
    "philip-spynk": [
     "{Who} is {at}.",
     "{Who}? {At}, the last time I looked."
    ],
    "edmund-tuke": [
-    "{Who} is {at}. I can see nearly everybody from this door.",
-    "{Who} is {at} {until}. I wish I was there too."
+    "{Who} is {at}. I see a lot from this door.",
+    "{Who} is {at} {until}. I wish I was too."
    ]
   },
   "in the way": {
