@@ -34,7 +34,7 @@ There are two ways to do it, and both have been tried in the game with DLSS 5.
 
 `ENGLANDRPG_LENS=rays` shows the first way and `ENGLANDRPG_LENS=sharp` none, for comparisons.
 
-While somebody is shown alone the eyes of the picture help him out of the shade by four fifths of what he lacks, and by 2.8 stops at the most, as a man with a lamp would beside a lens. Where a torch burns out a seventh of him or more they close by up to 1.3 stops. White linen by the fire is only bright, and they stay open for it.
+While somebody is shown alone the eyes of the picture help him out of the shade by four fifths of what he lacks, and by 2.8 stops at the most, as a man with a lamp would beside a lens. Where a torch burns out a seventh of him or more, or where all of him is as bright as by day, they close by up to 1.3 stops, for by a fire it is evening.
 
 ## Mouths and hands
 
