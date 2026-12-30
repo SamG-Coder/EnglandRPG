@@ -56,6 +56,7 @@ struct Takes {
 const fn takes(place: Place) -> Takes {
     let [card, read, whole] = match place {
         Place::Way => [42, 46, 70],
+        Place::Urquhart => [55, 60, 95],
         Place::York => [61, 76, 110],
         Place::Wharram => [63, 88, 105],
     };
@@ -106,7 +107,7 @@ fn may_stay(behind: bool, room: Option<u64>, lost: bool) -> bool {
 const fn reach(place: Place) -> [f32; 2] {
     match place {
         Place::Way => [290., 350.],
-        Place::York | Place::Wharram => [480., 520.],
+        Place::York | Place::Wharram | Place::Urquhart => [480., 520.],
     }
 }
 

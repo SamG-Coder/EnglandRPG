@@ -92,7 +92,7 @@ const TIGHT: f32 = 2.;
 /// it is a walk, and on the road before its gate a trot. C
 fn gaits(place: Place, at: Vec2) -> usize {
     match place {
-        Place::Wharram | Place::Way => 3,
+        Place::Wharram | Place::Way | Place::Urquhart => 3,
         Place::York => 1 + usize::from(at.dot(OUT) > OUTSIDE),
     }
 }

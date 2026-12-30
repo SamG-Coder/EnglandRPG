@@ -1,0 +1,5 @@
+{
+ "about": "Where people of Urquhart are, and the lanes between, in the form of places.json. Made by tools/highlands/people.py from the scene, so change it there. docs/history/highlands.md has the sources.",
+ "lanes": [],
+ "places": []
+}

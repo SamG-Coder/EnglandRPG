@@ -515,7 +515,7 @@ impl Scene {
 
 impl Doom {
     pub fn settle(&mut self, walks: Vec<Arc<Walk>>, place: Place, floor: &mut Footing) {
-        if place == Place::Way {
+        if matches!(place, Place::Way | Place::Urquhart) {
             return;
         }
         self.walks = walks;

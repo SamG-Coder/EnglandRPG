@@ -323,10 +323,18 @@ impl Rounds {
             let rounds = r#"{"about":"","days":[],"rounds":[]}"#;
             Rounds::of(places, rounds).expect("a road without people")
         });
+        static URQUHART: LazyLock<Rounds> = LazyLock::new(|| {
+            Rounds::of(
+                include_str!("../../assets/life/highlands-places.json"),
+                include_str!("../../assets/life/highlands-rounds.json"),
+            )
+            .expect("the daily rounds of Urquhart")
+        });
         match place {
             place::Place::Wharram => Self::all(),
             place::Place::York => &YORK,
             place::Place::Way => &WAY,
+            place::Place::Urquhart => &URQUHART,
         }
     }
 

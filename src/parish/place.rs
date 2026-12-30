@@ -11,6 +11,8 @@ pub enum Place {
     York,
     /// The road between them.
     Way,
+    /// The king's castle on Loch Ness, and its land.
+    Urquhart,
 }
 
 impl Parish {

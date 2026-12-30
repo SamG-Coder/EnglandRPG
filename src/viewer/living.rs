@@ -79,6 +79,8 @@ const LIGHT: f32 = 0.2;
 const PORTER: [Vec2; 2] = [Vec2::new(-1.05, -6.76), Vec2::new(0.18, 0.98)];
 /// The same in the clearing of the colliers by the way.
 const COLLIER: [Vec2; 2] = [Vec2::new(-119.5, 138.), Vec2::new(-0.95, 0.31)];
+/// The same before the gate of Castle Urquhart.
+const WARDEN: [Vec2; 2] = [Vec2::new(24.6, 34.4), Vec2::new(0.85, -0.53)];
 /// Where they carry him in York.
 const INN: &str = "inn-hall";
 /// He gets up at this hour.
@@ -347,7 +349,7 @@ fn works_at<S>(place: Place, all: [S; 21]) -> impl Iterator<Item = (usize, S)> {
         let own = match place {
             Place::Wharram => true,
             Place::York => CITY.contains(&who),
-            Place::Way => false,
+            Place::Way | Place::Urquhart => false,
         };
         own || ANYWHERE.contains(&who)
     };
@@ -621,7 +623,7 @@ impl Living {
         self.furnish(scene, herd, floor)?;
         // Wherever people judge him they can also do what they say.
         let place = self.systems.place;
-        let ready = place == Place::Way || self.systems.doom.is_ready();
+        let ready = matches!(place, Place::Way | Place::Urquhart) || self.systems.doom.is_ready();
         ensure!(ready, "nobody can be punished in {place:?}");
         Ok(())
     }
@@ -701,6 +703,7 @@ impl Living {
             Place::Wharram => [work::SMITH, work::TO_THE_GATE],
             Place::York => PORTER,
             Place::Way => COLLIER,
+            Place::Urquhart => WARDEN,
         };
         Truce {
             eye: floor.step(at.extend(0.), Vec3::ZERO),
@@ -1160,6 +1163,7 @@ impl Living {
                     Place::Wharram => "You fell     /     R   Wake up at home",
                     Place::York => "You fell     /     R   Wake up in the inn",
                     Place::Way => "You fell     /     R   Wake up beside the road",
+                    Place::Urquhart => "You fell     /     R   Wake up by the gate",
                 }
             };
         }
