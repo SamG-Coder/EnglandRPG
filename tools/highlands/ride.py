@@ -19,6 +19,7 @@ import loch  # noqa: E402
 import standing  # noqa: E402
 import street  # noqa: E402
 import stretch  # noqa: E402
+import tread  # noqa: E402
 import urquhart  # noqa: E402
 import wildwood  # noqa: E402
 import wood  # noqa: E402
@@ -201,6 +202,7 @@ class Leg(urquhart.Place):
         x, y = np.meshgrid(lo[0]+np.arange(n[0])*urquhart.PITCH, lo[1]+np.arange(n[1])*urquhart.PITCH)
         z = self.land.height(x, y)
         gx, gy = np.gradient(z.T, urquhart.PITCH)
+        z = tread.lifted(self.land, z, lo, urquhart.PITCH)
         shut = (np.hypot(gx, gy) > 1.2)[:-1, :-1]
         shut |= np.asarray(city_ground.drawn(self.solid, 1, None, lo, hi, urquhart.PITCH)).T > 0
         shut[:2], shut[-2:], shut[:, :2], shut[:, -2:] = True, True, True, True

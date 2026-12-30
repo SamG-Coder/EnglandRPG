@@ -220,7 +220,7 @@ class Drumochter(Stretch):
     bends = np.array([0., 0., 0., 0., -1.8, -4.6, -4.2, .6, 3.2, 1.0, 0., 0., 0., 0.])
     soil = np.array([[.150, .124, .096], [.066, .055, .045]])
     grass = np.array([[.120, .104, .044], [.178, .136, .066]])
-    wheels, half, stones = 0., .72, 1.
+    wheels, half, stones = 0., .80, 1.
 
     def lie(self, x, y, z):
         p = flat(x, y)
@@ -280,7 +280,11 @@ class Drumochter(Stretch):
         burns, small = self.gullies(x, y)
         z = z-5.5*burns-1.9*small
         look['burn'] = np.maximum(burns, .7*small)
-        off = smooth((abs(x+1.)-2.4)/2.)
+        # Beside the path the land is even for more than a metre, for ponies walk there in pairs.
+        on, side, _ = self.ways[0].near(x, y, 7.)
+        far = np.full(len(x), 7.)
+        far[on] = abs(side)
+        off = smooth((far-2.3)/1.7)
         # Water has cut runnels into the peat and left banks between them.
         run = 1.-abs(2.*(.6*noise(p*[1., .45, 0.], 7.5, 97)+.4*blots(p, 5.2, 98))-1.)
         hag = smooth((run-.90+.05*(noise(p, 1.1, 105)-.5))/.035)*smooth((blots(p, 31., 106)-.42)/.1)*smooth((45.-z)/40.)*near*off

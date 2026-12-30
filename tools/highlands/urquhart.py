@@ -34,6 +34,7 @@ import shores  # noqa: E402
 import steading  # noqa: E402
 import street  # noqa: E402
 import strone  # noqa: E402
+import tread  # noqa: E402
 import turned  # noqa: E402
 import underwood  # noqa: E402
 import weather  # noqa: E402
@@ -145,7 +146,8 @@ class Place(city_build.City):
     def kept(self, name, sources, make):
         """A mesh that takes long to make is kept beside the scene until one of
         the files that say what it is has changed."""
-        mark = hashlib.sha256(b''.join((HERE/f'{q}.py').read_bytes() for q in sources)+repr((name, strone.WINTER)).encode()).hexdigest()[:16]
+        # The bare rock is the same all the year.
+        mark = hashlib.sha256(b''.join((HERE/f'{q}.py').read_bytes() for q in sources)+repr((name, strone.WINTER and name[0] != 'rock')).encode()).hexdigest()[:16]
         file = self.folder/'kept'/f'{name[0]}-{mark}.npz'
         if file.exists():
             it = np.load(file)
@@ -191,7 +193,7 @@ class Place(city_build.City):
         rock = self.land.rock
         land = hashlib.sha256(b''.join(getattr(rock, k).tobytes() for k in ('z', 'steep', 'inside', 'share'))).hexdigest()
         mesh = self.kept(('rock', land), ('crags', 'nets', 'quick'), lambda: crags.sheet(self.land))
-        mesh = ledges.settle(rock, mesh)
+        mesh = ledges.settle(rock, mesh, self.land.height)
         self.part('Rock', mesh)
 
     def water(self):
@@ -306,7 +308,7 @@ class Place(city_build.City):
 
     def trodden(self):
         """The map of the heights with every floor, step and walk on a wall in it."""
-        z = self.level_map().copy()
+        z = tread.lifted(self.land, self.level_map(), WALK[0], PITCH).copy()
         rock = self.land.rock
         if getattr(rock, 'high', None) is not None:
             # On bare rock he stands on the rock.
