@@ -1086,7 +1086,7 @@ class Land:
                 f, pick = self.ragged(meshes, f, pick, back.reshape(4, -1), (x, y, z, n, uv, tone, share, rough, kind), look, step, rng)
             at = np.stack([x, y, z], 1)
             if step < 1.:
-                f, same, uv = charts.turned(at, uv, f, FINER)
+                f, same, uv = charts.turned(at, uv, f, FINER, spots=not whole)
                 at, n, tone, rough, share = (np.concatenate([v, v[same]]) for v in (at, n, tone, rough, share))
             for k, name in enumerate(('ground', 'litter', 'loam')):
                 own = f[pick == k]

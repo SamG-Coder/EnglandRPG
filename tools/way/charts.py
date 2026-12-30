@@ -1,6 +1,8 @@
 """How much the maps are drawn out on the pieces of the way. A map that lies on
 a steep bank as seen from above shows as stripes from its top to its foot."""
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
 # A map may be so much longer one way than the other, and where it is more than
 # that no stripe may be longer than this, in metres.
@@ -36,15 +38,29 @@ def stretch(v, f):
     return np.where(good, long/short, 1.), reach, np.where(good, area, 0.)
 
 
-def turned(at, chart, f, scale, most=MOST, stripe=.04):
+def alone(f, few=10):
+    """Which triangles hang together with fewer than so many others."""
+    corner, there = np.unique(f, return_inverse=True)
+    there = there.reshape(-1, 3)
+    n = len(f)
+    links = coo_matrix((np.ones(3*n), (np.repeat(np.arange(n), 3), n+there.ravel())), (n+len(corner),)*2)
+    _, part = connected_components(links, False)
+    return np.bincount(part[:n], minlength=part.max()+1)[part[:n]] < few
+
+
+def turned(at, chart, f, scale, most=MOST, stripe=.04, spots=True):
     """Give each triangle on which the map is drawn out a map from its own side.
     at are the corners, chart their places on the map, scale how much of the map
-    goes on a metre. Returns the triangles, which corner each of the added ones
-    is a copy of, and the places of all corners on the map."""
+    goes on a metre. Without spots a few steep triangles by themselves stay as
+    they are. Returns the triangles, which corner each of the added ones is a
+    copy of, and the places of all corners on the map."""
     v = np.zeros((len(at), 12))
     v[:, :3], v[:, 10:12] = at, chart
     by, reach, _ = stretch(v, f)
     bad = np.where((by > most) & (reach > stripe))[0]
+    if len(bad) and not spots:
+        # One or two steep ones among others would look like tiles that somebody has dropped.
+        bad = bad[~(alone(f[bad]) & (by[bad] < 2.2))]
     if not len(bad):
         return f, np.zeros(0, int), chart
     p = at[f[bad]]
