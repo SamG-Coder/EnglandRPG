@@ -8,7 +8,9 @@ covers. Without a box it looks at the whole height field of the site. What is le
 is only ground. The colour says how far it is from there to
 the next thing, from dark blue for nothing to look at within a hand's breadth to
 white for six metres and more of plain ground. Water, roofs and paving count as
-something."""
+something. Turf that is bitten short counts as well, but to the eye it is a lawn:
+the last lines say how far it is to whatever is taller than a hand, and OUT-lawn.png
+shows that."""
 import json
 import sys
 from pathlib import Path
@@ -19,6 +21,8 @@ from scipy import ndimage
 
 STEP = .5
 FAR = 6.                         # metres to the next thing that show as white
+HAND = .12                       # metres that a thing has to stand high to break up a lawn
+STILL = 'Loch', 'Water', 'Brook', 'Pond', 'Burn', 'Ouse', 'Foss', 'River', 'Beck', 'Shingle'     # and what needs no height
 HEAT = np.array([[6, 8, 40], [30, 40, 130], [120, 30, 140], [215, 60, 60], [250, 170, 40], [255, 255, 235]], float)
 
 
@@ -57,6 +61,7 @@ class Scan:
         box = np.array(box if box is not None else [*lower, *(lower+(np.array(site['shape'])-1)*site['pitch'])], float)
         self.lower, self.size = box[:2], np.ceil((box[2:]-box[:2])/STEP).astype(int)
         self.full = np.zeros(self.size, bool)
+        self.high, self.low = np.zeros(self.size, bool), np.zeros(self.size, bool)
         self.soil = np.zeros((*self.size, 3))
         self.land = np.zeros(self.size, bool)
         for f in ground:
@@ -94,48 +99,63 @@ class Scan:
             if role == 'emitter' or name.startswith(('Ground |', 'Horizon', 'Wolds')) or not len(f):
                 continue
             ids, back = np.unique(f, return_inverse=True)
-            p = self.xy[ids]
-            if name not in self.patches:
-                if (p.max(0) < self.lower).any() or (p.min(0) > self.lower+self.size*STEP).any():
-                    continue
-                # Hills go on far beyond the sheet.
-                at = self.upon(p[back.reshape(-1, 3)])
-                if len(at):
-                    self.full[tuple(self.cells(spread(at.reshape(-1, 2), np.arange(3*len(at)).reshape(-1, 3), .4)).T)] = True
-                continue
-            q = np.array(self.patches[name], float)
-            q = q[((q[:, :2] > self.lower-20.) & (q[:, :2] < self.lower+self.size*STEP+20.)).all(1)] if abs(q[:, :2]).sum() else q
-            if not len(q):
-                continue
-            f = back.reshape(-1, 3)
-            if np.ptp(p, 0).max() > 60.:
-                # A stretch of country rather than a thing: only what lies on the sheet.
-                for x, y, _, yaw, size, *_ in q:
-                    turn = size*np.array([[np.cos(yaw), np.sin(yaw)], [-np.sin(yaw), np.cos(yaw)]])
-                    at = self.upon((p@turn+[x, y])[f])
-                    if len(at):
-                        self.full[tuple(self.cells(spread(at.reshape(-1, 2), np.arange(3*len(at)).reshape(-1, 3), .4)).T)] = True
-                continue
-            # one point for every quarter of a metre that a copy covers
-            own = spread(p, f, .3) if np.ptp(p, 0).max() > .6 else p
-            own = np.unique(np.round(own/.25), axis=0)*.25
-            for r in np.array_split(q, max(1, len(q)*len(own)//6_000_000)):
-                cs, sn = np.cos(r[:, 3])*r[:, 4], np.sin(r[:, 3])*r[:, 4]
-                x = r[:, 0, None]+cs[:, None]*own[:, 0]-sn[:, None]*own[:, 1]
-                y = r[:, 1, None]+sn[:, None]*own[:, 0]+cs[:, None]*own[:, 1]
-                self.full[tuple(self.cells(np.stack([x.ravel(), y.ravel()], 1)).T)] = True
+            sheet = np.zeros(self.size, bool)
+            self.draw(sheet, name, self.xy[ids], back.reshape(-1, 3))
+            self.full |= sheet
+            # one long blade does not make a tuft tall
+            z = self.corners[ids, 2]
+            high = np.percentile(z, 95)-z.min() > HAND
+            if high or name.startswith(STILL):
+                self.high |= sheet
+            elif name in self.patches:
+                self.low |= sheet
         ring = np.array([[a*np.cos(t), a*np.sin(t)] for a in (0., .5, 1.) for t in np.arange(8)*np.pi/4.])
         if self.plants:
             at = np.array([t['root'][:2] for t in self.plants])
-            self.full[tuple(self.cells((at[:, None]+ring[None]).reshape(-1, 2)).T)] = True
+            on = tuple(self.cells((at[:, None]+ring[None]).reshape(-1, 2)).T)
+            self.full[on] = self.high[on] = True
+
+    def draw(self, sheet, name, p, f):
+        """Marks where one of them lies."""
+        def lay(at):
+            at = self.upon(at)
+            if len(at):
+                sheet[tuple(self.cells(spread(at.reshape(-1, 2), np.arange(3*len(at)).reshape(-1, 3), .4)).T)] = True
+        if name not in self.patches:
+            if (p.max(0) >= self.lower).all() and (p.min(0) <= self.lower+self.size*STEP).all():
+                lay(p[f])
+            return
+        q = np.array(self.patches[name], float)
+        q = q[((q[:, :2] > self.lower-20.) & (q[:, :2] < self.lower+self.size*STEP+20.)).all(1)] if abs(q[:, :2]).sum() else q
+        if not len(q):
+            return
+        if np.ptp(p, 0).max() > 60.:
+            # A stretch of country rather than a thing: only what lies on the sheet.
+            for x, y, _, yaw, size, *_ in q:
+                lay((p@(size*np.array([[np.cos(yaw), np.sin(yaw)], [-np.sin(yaw), np.cos(yaw)]]))+[x, y])[f])
+            return
+        # one point for every quarter of a metre that a copy covers
+        own = spread(p, f, .3) if np.ptp(p, 0).max() > .6 else p
+        own = np.unique(np.round(own/.25), axis=0)*.25
+        for r in np.array_split(q, max(1, len(q)*len(own)//6_000_000)):
+            cs, sn = np.cos(r[:, 3])*r[:, 4], np.sin(r[:, 3])*r[:, 4]
+            x = r[:, 0, None]+cs[:, None]*own[:, 0]-sn[:, None]*own[:, 1]
+            y = r[:, 1, None]+sn[:, None]*own[:, 0]+cs[:, None]*own[:, 1]
+            sheet[tuple(self.cells(np.stack([x.ravel(), y.ravel()], 1)).T)] = True
+
+    def lawn(self):
+        """How far it is on green ground to anything taller than a hand."""
+        green = (self.tone[..., 1] > self.tone[..., 0]*1.02) | self.low
+        far = ndimage.distance_transform_edt(~self.high)*STEP
+        return np.where(self.near & green, far, 0.)
 
     def bare(self):
         """How far it is to the next thing, in metres. Nothing outside the land."""
         near = ndimage.distance_transform_edt(~self.land, return_indices=True)
         self.tone = self.soil[tuple(near[1])]
-        land = near[0]*STEP < 9.
+        self.near = near[0]*STEP < 9.
         far = ndimage.distance_transform_edt(~self.full)*STEP
-        return np.where(land, far, 0.)
+        return np.where(self.near, far, 0.)
 
     def worst(self, far, count=40, apart=12.):
         """The middles of the largest empty places."""
@@ -157,15 +177,8 @@ def picture(far):
     return Image.fromarray(rgb.astype(np.uint8).transpose(1, 0, 2)[::-1])
 
 
-def main():
-    scan = Scan(sys.argv[1], [float(q) for q in sys.argv[3].split(',')] if len(sys.argv) > 3 else None)
-    far = scan.bare()
-    green = scan.tone[..., 1] > scan.tone[..., 0]*1.02
-    land = far > 0.
-    for name, on in (('grass', green), ('earth', ~green)):
-        some = (scan.bare() > 0.) & on
-        print(f'{name}: {some.sum()*STEP**2/1e4:.1f} ha of plain ground,', ', '.join(f'{(far[some] > d).sum()*STEP**2/1e4:.2f} ha more than {d} m' for d in (.5, 1., 2., 3., 5.)))
-    print('all land', land.sum()*STEP**2/1e4, 'ha')
+def show(scan, far, to):
+    """The map with the worst places numbered, and their list."""
     im = picture(far)
     pen = ImageDraw.Draw(im)
     for n, (x, y, r, tone) in enumerate(scan.worst(far), 1):
@@ -173,7 +186,21 @@ def main():
         pen.ellipse([i-r/STEP, j-r/STEP, i+r/STEP, j+r/STEP], outline=(120, 255, 120))
         pen.text((i+3, j+3), str(n), fill=(120, 255, 120))
         print(f'{n:3d} {x:8.1f} {y:8.1f}  {r:4.1f} m  {"grass" if tone[1] > tone[0]*1.02 else "earth"} {np.round(tone, 3).tolist()}')
-    im.save(sys.argv[2])
+    im.save(to)
+
+
+def main():
+    scan = Scan(sys.argv[1], [float(q) for q in sys.argv[3].split(',')] if len(sys.argv) > 3 else None)
+    far, to = scan.bare(), Path(sys.argv[2])
+    green = scan.tone[..., 1] > scan.tone[..., 0]*1.02
+    for name, on in (('grass', green), ('earth', ~green)):
+        some = (far > 0.) & on
+        print(f'{name}: {some.sum()*STEP**2/1e4:.1f} ha of plain ground,', ', '.join(f'{(far[some] > d).sum()*STEP**2/1e4:.2f} ha more than {d} m' for d in (.5, 1., 2., 3., 5.)))
+    print('all land', scan.near.sum()*STEP**2/1e4, 'ha')
+    show(scan, far, to)
+    lawn = scan.lawn()
+    print('\nlawn:', ', '.join(f'{(lawn > d).sum()*STEP**2/1e4:.2f} ha more than {d} m' for d in (1., 2., 3., 5.)), 'from anything taller than a hand')
+    show(scan, lawn, to.with_name(to.stem+'-lawn.png'))
 
 
 if __name__ == '__main__':

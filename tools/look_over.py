@@ -20,9 +20,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 # Of all land so much may lie farther than two metres from the next thing, in
-# hundredths, and so many square metres of one kind of piece may show a map that
+# hundredths, and so much of it may be a lawn, green and three metres from anything
+# taller than a hand; and so many square metres of one kind of piece may show a map that
 # comes again within a metre.
-BARE, AGAIN, WITHIN = 2., 40., 1.
+BARE, LAWN, AGAIN, WITHIN = 2., 5., 40., 1.
 # Findings of scan.py by the kind, that a scene may have.
 FOUND = {'Coarse': 0, 'Squares': 0, 'Repeats': 0, 'Stretch': 0}
 
@@ -36,9 +37,17 @@ def run(folder, name, *words):
 
 def bare(text):
     """Share of the land that is farther than two metres from anything, and the worst places."""
+    text = text.split('\nlawn:')[0]
     land = float(re.search(r'all land ([\d.]+) ha', text)[1])
     far = sum(float(x) for x in re.findall(r'([\d.]+) ha more than 2\.0 m', text))
     return 100.*far/max(land, 1e-9), re.findall(r'^ *\d+ +(-?[\d.]+) +(-?[\d.]+) +([\d.]+) m', text, re.M)[:12]
+
+
+def lawn(text):
+    """The same for green ground without anything taller than a hand."""
+    land, rest = float(re.search(r'all land ([\d.]+) ha', text)[1]), text.split('\nlawn:')[1]
+    far = float(re.search(r'([\d.]+) ha more than 3\.0 m', rest)[1])
+    return 100.*far/max(land, 1e-9), re.findall(r'^ *\d+ +(-?[\d.]+) +(-?[\d.]+) +([\d.]+) m', rest, re.M)[:8]
 
 
 def again(text):
@@ -71,6 +80,9 @@ def main():
     else:
         share, worst = bare(text)
         tell('bare', share <= BARE, f'{share:.1f} % of the land is farther than 2 m from anything', [f'{x}, {y}: nothing within {r} m' for x, y, r in worst])
+        share, worst = lawn(text)
+        tell('lawn', share <= LAWN, f'{share:.1f} % of the land is green and farther than 3 m from anything taller than a hand',
+             [f'{x}, {y}: nothing taller within {r} m' for x, y, r in worst])
     code, text = said['again']
     rows = again(text)
     tell('again', bool(text) and 'Traceback' not in text and not rows, f'{len(rows)} kinds of piece show a map again within {WITHIN:g} m',

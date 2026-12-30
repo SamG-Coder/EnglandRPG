@@ -53,6 +53,10 @@ class Bare(unittest.TestCase):
         self.assertLess(cell(5., 5.), .6)
         self.assertGreater(cell(8., 30.), 10.)
         self.assertLess(cell(30., 30.), .6, 'the lake is something to look at')
+        # The flat stone breaks up no lawn, and a lake is none.
+        lawn = scan.lawn()
+        self.assertGreater(lawn[int(5./bare.STEP), int(5./bare.STEP)], 10.)
+        self.assertLess(lawn[int(30./bare.STEP), int(30./bare.STEP)], .6)
 
 
 if __name__ == '__main__':
