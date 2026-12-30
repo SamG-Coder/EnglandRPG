@@ -197,7 +197,7 @@
       { "from": 0.1, "to": "strips", "wet": "tithe-barn" },
       { "from": 4, "to": "tithe-barn" },
       { "from": 5.9, "to": "table" },
-      { "from": 6.9, "to": ["strips", "tithe-barn"], "wet": "tithe-barn" },
+      { "from": 6.9, "to": ["strips", "tithe-barn", "fallow"], "wet": "tithe-barn" },
       { "from": 11, "to": "table" },
       { "from": 13.6, "to": "bed" } ] },
     { "id": "alan-later", "basis": "C, he looks after the barn and sees to carts", "legs": [
@@ -216,9 +216,9 @@
       { "from": 13.4, "to": "bed" } ] },
     { "id": "husbandman", "basis": "E, men were hired to thresh, plough, ditch and mow outside the harvest (assets/story/work.json). R that dry days take some out to the fields and leave some in the yard. C for the hours", "legs": [
       { "from": -0.6, "to": "table" },
-      { "from": 0.1, "to": ["stubble", "yard"], "wet": "hall" },
+      { "from": 0.1, "to": ["stubble", "yard", "fallow"], "wet": "hall" },
       { "from": 5.9, "to": "table" },
-      { "from": 6.9, "to": ["yard", "stubble", "hall"], "wet": "hall" },
+      { "from": 6.9, "to": ["yard", "fallow", "stubble", "hall"], "wet": "hall" },
       { "from": 11.4, "to": "table" },
       { "from": 13, "to": ["stay", "stay", "alehouse"] },
       { "from": 13.9, "to": "bed" } ] },

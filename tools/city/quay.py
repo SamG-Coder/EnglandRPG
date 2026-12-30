@@ -159,14 +159,17 @@ def boat(rng, long=6., wide=1.9, deep=.72, planks=6, mast=0., load=False):
     return m
 
 
-def field_gate(rng, wide=3.4):
-    """A gate of five bars between two posts."""
+def field_gate(rng, wide=3.4, swung=0.):
+    """A gate of five bars between two posts, swung open by so much of a turn in radians."""
     m = kit.Mesh()
+    c, s = np.cos(swung), np.sin(swung)
+    hung = lambda x, y, z: [-.5*wide+c*(x+.5*wide)-s*y, s*(x+.5*wide)+c*y, z]
+    face = np.array([-s, c, 0.])
     for s in (-1., 1.):
         kit.beams(m, [[s*(.5*wide+.1), 0., -.6]], [[s*(.5*wide+.1), 0., 1.55]], .2, .2, OAK*.95, rng, cuts=5, edge=.02, up=np.array([0., 1., 0.]))
     for z in (.18, .42, .68, .95, 1.24):
-        kit.beams(m, [[-.5*wide, 0., z]], [[.5*wide, 0., z+rng.normal(0., .01)]], .035, .10, kit.paint(OAK*1.15, rng, 1, .1)[0], rng, cuts=5, edge=.006,
+        kit.beams(m, [hung(-.5*wide, 0., z)], [hung(.5*wide, 0., z+rng.normal(0., .01))], .035, .10, kit.paint(OAK*1.15, rng, 1, .1)[0], rng, cuts=5, edge=.006,
                   up=UP)
     for a, b in (((-.5*wide+.04, .12), (-.5*wide+.04, 1.36)), ((.5*wide-.04, .12), (.5*wide-.04, 1.34)), ((-.5*wide, .15), (.42*wide, 1.26))):
-        kit.beams(m, [[a[0], .035, a[1]]], [[b[0], .035, b[1]]], .10, .035, OAK*1.1, rng, cuts=4, edge=.006, up=np.array([0., 1., 0.]))
+        kit.beams(m, [hung(a[0], .035, a[1])], [hung(b[0], .035, b[1])], .10, .035, OAK*1.1, rng, cuts=4, edge=.006, up=face)
     return m

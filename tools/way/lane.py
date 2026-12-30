@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'city')]
+import fence  # noqa: E402
 import floor  # noqa: E402, F401
 import grain  # noqa: E402
 import kit  # noqa: E402
@@ -26,6 +27,8 @@ TALL = {'oak': 13.5, 'ash': 16.4, 'elm': 12.2, 'birch': 12.6, 'ash-young': 8.6, 
         'willow': 9.2, 'rowan': 7.3, 'ash-wide': 13.8, 'birch-thin': 10.3, 'oak-old': 12.1, 'elm-old': 13.4}
 # the bushes that both the village and the way have
 LOW = ('sloe', 'thorn', 'thorn-open', 'thicket', 'hazel', 'elder', 'elm-young')
+# the pieces of dead hedge near the two locks, which belong to both sides
+LOCKS, PANEL = Path(__file__).with_name('locks.json'), 'Lock hedge'
 LEVELS = [(.125, 0., 3.5, 0.), (.25, 3.2, 10., .010), (.5, 9.4, 26., .025)]
 
 
@@ -123,8 +126,19 @@ class Lane:
         return np.where(np.isfinite(old), z+(old-.6-z)*smooth(rim), z)
 
     def loose(self):
-        """The stones, roots and tufts that lie and stand on it."""
-        return loose(self.land, self.stretch)
+        """The stones, roots and tufts that lie and stand on it, and the cut thorns in its gaps."""
+        return {**loose(self.land, self.stretch), **self.panels()}
+
+    def panels(self):
+        """Those pieces of dead hedge that both places have here."""
+        rows = {}
+        for n, (x, y, turn, long) in enumerate(json.loads(LOCKS.read_text(encoding='utf8'))[self.name]):
+            z = float(self.land.height(np.array([x]), np.array([y]))[0])
+            fall = [float(v[0]) for v in self.land.slope(np.array([x]), np.array([y]), .8)]
+            d = np.array([np.cos(turn), np.sin(turn)])
+            along = float(np.clip(fall@d, -.8, .8))
+            rows.setdefault(f'{PANEL} {n % 4+1}', []).append([x, y, z, turn, long, along*d[0], along*d[1]])
+        return {name: np.array(r) for name, r in rows.items()}
 
     def plants(self, half=HALF):
         """Those rows of wood.grow that stand on it."""
@@ -217,6 +231,8 @@ def loose(land, stretch=(0., 1e9)):
 
 
 def piece(name):
+    if name.startswith(PANEL):
+        return fence.dead_hedge(np.random.default_rng([1368, 61, int(name[-1])]))
     return (turf if name[:-3] in turf.KINDS else rubble).make(name)
 
 
@@ -278,12 +294,12 @@ def annex(lane, tones, folder, grid):
         whole.join(mesh)
     v, f = whole.arrays()
     # Two maps of the village, and one that comes along.
-    names, own = ['ground', 'sward'], ['open-chalk']
+    names, own = ['ground', 'sward', 'bark'], ['open-chalk']
     # Nobody sees from so far away which earth lies there.
     v[strip:here, 12] = np.where(v[strip:here, 12] == kit.KIND['open-chalk'], v[strip:here, 12], kit.KIND['ground'])
-    known = {kit.KIND[name] for name in ('ground', 'blades', *own)}
+    known = {kit.KIND[name] for name in ('ground', 'bark', 'blades', *own)}
     assert set(np.unique(v[:, 12]).astype(int)) <= known, 'the village knows nothing of this earth'
-    v = dressed(v, {kit.KIND['ground']: 0, kit.KIND['open-chalk']: 2}, mean, dull, metres)
+    v = dressed(v, {kit.KIND['ground']: 0, kit.KIND['bark']: 2, kit.KIND['open-chalk']: 3}, mean, dull, metres)
     lo, hi = lane.outline(lane.HALF, 0.).min(0)-shift[:2]-6., lane.outline(lane.HALF, 0.).max(0)-shift[:2]+6.
     old = trods.Old(VILLAGE, [(lo, hi)])
     v[:strip, 2] = lane.settled(*v[:strip, :3].T.astype(float), old, .025)
@@ -302,9 +318,6 @@ def annex(lane, tones, folder, grid):
     rows = [dict(species=str(k), root=np.round(np.array([a, b, c])-shift, 3).tolist(), angle=round(float(t), 3),
                  scale=round(float(s), 3)) for k, a, b, c, t, s in zip(kinds, x, y, z, turn, scale)]
     boxes = wood.stops(lane.land, plants, lane.stretch, [lane.stretch[1]-2.])-np.array([*shift[:2], *shift[:2]])
-    # Beside the lane his ground ends where it always did.
-    west, foot, (_, tall) = grid[0][0], grid[0][1], grid[2]
-    boxes = np.concatenate([boxes, [[west-.5, foot, west, 115.5], [west-.5, 128.5, west, foot+grid[1]*tall]]])
     # Far out the cells of the older ground are wide. Past the strip it goes
     # down below the road as well, where it stood up to half a metre too high.
     end = lane.stretch[1]
