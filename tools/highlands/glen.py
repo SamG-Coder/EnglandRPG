@@ -50,6 +50,7 @@ class Glen:
     lush = .56                      # how much of the short turf is green
     bed = -6.                       # land that lies lower than this is under the water
     lens = 10.                      # how high whoever looks at the hills stands, about
+    close, broad = .86, (11., 24.)  # how close the grass stands, and how far out
 
     def __init__(self):
         self.relief = heights.Relief()
@@ -200,6 +201,12 @@ class Glen:
 
     # what covers it
 
+    def ling(self, x, y, z):
+        """Where heather closes over the ground, for its colour and for the plants."""
+        p = flat(x, y)
+        much = smooth((.6*blots(p, 17., 743)+.4*blots(p, 5., 744)-.555)/.06)*smooth((np.asarray(z)-6.)/6.)
+        return much*(1.-self.bracken(x, y, z))*(1.-.7*self.wooded(x, y, z))
+
     def cover(self, x, y, look, steep):
         """Tone, share of grass and roughness of the ground, and by how much it is
         stones of the water and fallen leaves, less than nought where it is not."""
@@ -218,6 +225,8 @@ class Glen:
         # Bracken has turned on the slopes, heather and moor grass above them.
         fern = self.bracken(x, y, z)[:, None]
         grass += (np.array([.150, .078, .034])*np.exp(.6*(mid-.5))[:, None]-grass)*((.92 if strone.WINTER else .45)*fern)
+        # Under heather the earth is dark, and no grass is seen.
+        grass += (np.array([.056, .046, .031])-grass)*(.88*self.ling(x, y, z))[:, None]
         moor = smooth((z-190.-90.*(broad-.5))/120.)[:, None]
         ling = smooth((.6*broad+.4*slow-.42)/.18)[:, None]
         heath = np.array([.088, .058, .040])*ling+np.array([.170, .126, .060])*(1.-ling)

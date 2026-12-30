@@ -29,7 +29,7 @@ HIGH = {'pine': .43, 'birch-low': .23, 'birch-gold': .16, 'pine-young': .12, 'ju
 
 
 # what stands for each of them in winter
-BARE = {'birch-gold': 'birch-bare', 'birch-low': 'birch-low-bare', 'rowan-red': 'rowan-bare', 'hazel': 'hazel-bare', 'oak': 'oak-bare', 'alder': 'alder-bare', 'bracken': 'bracken-dry'}
+BARE = {'birch-gold': 'birch-bare', 'birch-low': 'birch-low-bare', 'rowan-red': 'rowan-bare', 'hazel': 'hazel-bare', 'oak': 'oak-bare', 'alder': 'alder-bare', 'bracken': 'bracken-dead', 'bracken-dry': 'bracken-dead'}
 if strone.WINTER:
     STEMS.update({b: STEMS[a] for a, b in BARE.items() if a in STEMS})
 
@@ -139,6 +139,8 @@ def clear(land, x, y):
 
 def low(land):
     """Bracken, heather, rushes and moor grass: name of a plant and where it stands."""
+    def loose(x, y, look):
+        return (look['way'] > .5) & (look['z'] > .9) & (look['rock'] < .4) & (look['bare'] < .2) & (clear(land, x, y) > -4.2)
     out = []
     x, y, i, j = spots(1.15, (-390., 105., -268., 512.), 741)
     p = np.stack([x, y, 0.*x], 1)
@@ -146,7 +148,7 @@ def low(land):
     x, y, i, j, p = (v[rough] for v in (x, y, i, j, p))
     look = land.form(x, y)
     z = look['z']
-    free = (look['way'] > .5) & (z > .9) & (look['rock'] < .4) & (look['bare'] < .2) & (clear(land, x, y) > -4.2)
+    free = loose(x, y, look)
     fern = np.maximum(land.bracken(x, y, z), .55*smooth((blots(p, 9., 757)-.54)/.08)*(land.rock.court(x, y) > -OPEN)*(land.rock.at('steep', x, y) > .3))
     r = dice(i, j, 742)
     near = land_near(x, y)
@@ -156,9 +158,6 @@ def low(land):
     out.append(('bracken-dry', on & old, .62, 1.18))
     out.append(('bracken', on & ~old, .62, 1.18))
     edge = land.wooded(x, y, z)
-    heath = smooth((blots(p, 17., 743)*.6+blots(p, 5., 744)*.4-.56)/.07)*smooth((z-6.)/6.)*(1.-fern)*(1.-.7*edge)
-    on = free & ~on & (r < .40*heath*near)
-    out.append(('heather', on, .75, 1.6))
     wet = smooth((blots(p, 14., 746)*.6+blots(p, 4., 747)*.4-.60)/.06)*smooth((-land.rock.court(x, y)-30.)/10.)
     on2 = free & ~on & (r < .30*wet*near*(1.-fern))
     out.append(('rush', on2 & (dice(i, j, 748) < .6), .38, .78))
@@ -176,6 +175,14 @@ def low(land):
     out.append(('fern', fern & (edge <= .35) & (r < .34*cleft*smooth((blots(p, 5., 754)-.40)/.12)), .55, 1.2))
     out.append(('bramble', fern & (r > 1.-.09*np.maximum(cleft, .5*edge*(edge < .8))*near), .6, 1.1))
     rows = [(np.full(q.sum(), name, object), x[q], y[q], a+(b-a)*dice(i, j, 749)[q], 2.*np.pi*dice(i, j, 750)[q], np.full(q.sum(), -.03)) for name, q, a, b in out]
+    # Heather closes over the ground, bush by bush.
+    x, y, i, j = spots(.74, (-390., 105., -268., 512.), 745)
+    on = land.rock.court(x, y) < -1.
+    x, y, i, j = (v[on] for v in (x, y, i, j))
+    look = land.form(x, y)
+    on = loose(x, y, look) & (dice(i, j, 758) < .80*land.ling(x, y, look['z'])*land_near(x, y))
+    x, y, i, j = (v[on] for v in (x, y, i, j))
+    rows.append((np.full(len(x), 'heather', object), x, y, .70+.80*dice(i, j, 759), 2.*np.pi*dice(i, j, 760), np.full(len(x), -.03)))
     if strone.WINTER:
         # ferns and brambles have died down
         rows = [row for row in rows if len(row[0]) and row[0][0] not in ('fern', 'bramble')]

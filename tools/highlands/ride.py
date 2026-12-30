@@ -140,7 +140,7 @@ class Leg(urquhart.Place):
 
     def grow_drumochter(self):
         p = lambda x, y: np.stack([x, y, 0.*x], 1)
-        ling = lambda x, y, look: self.land.ling(p(x, y))*(1.-look['peat'])*(1.-look['rock'])*(1.-smooth(look['wet']))
+        ling = lambda x, y, look: self.land.ling(x, y, look['z'])*(1.-look['peat'])*(1.-look['rock'])*(1.-smooth(look['wet']))
         heather = {'heather': .5, 'heather-wide': .5}
         return [self.stand(.62, (-48., 48., -140., 140.), 1761, lambda x, y, look: .86*ling(x, y, look), heather, (.70, 1.45), .03, .25),
                 self.stand(1.25, (-130., 130., -220., 220.), 1771, lambda x, y, look: .80*((abs(x) > 47.) | (abs(y) > 139.))*ling(x, y, look), heather, (1.2, 2.1), .04, 1.),

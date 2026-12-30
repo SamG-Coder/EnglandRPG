@@ -73,9 +73,9 @@ class Stretch(glen.Glen):
         """How much of the ground heather and moor grass have."""
         return np.zeros(len(p))
 
-    def ling(self, p):
+    def ling(self, x, y, z):
         """Where heather closes over the ground. Yellow grass has the rest."""
-        return np.zeros(len(p))
+        return np.zeros(np.shape(x))
 
     def lie(self, x, y, z):
         """What the survey does not see of this country."""
@@ -121,7 +121,7 @@ class Stretch(glen.Glen):
         fern = self.bracken(x, y, z)[:, None]
         grass += (np.array([.150, .078, .034])*np.exp(.6*(mid-.5))[:, None]-grass)*(.8*fern)
         heath = self.heath(p, z)[:, None]
-        ling = self.ling(p)[:, None]
+        ling = self.ling(x, y, z)[:, None]
         brown = np.array([.056, .046, .031])*ling+np.array([.148, .118, .054])*(1.-ling)
         grass += (brown*np.exp(.7*(slow-.5))[:, None]-grass)*heath
         wood = self.wooded(x, y, z)[:, None]
@@ -215,8 +215,8 @@ class Drumochter(Stretch):
     def heath(self, p, z):
         return .92*smooth((blots(p, 8., 95)*.5+blots(p, 2.4, 96)*.5-.16)/.2)
 
-    def ling(self, p):
-        q = p*[1., 1., 0.]
+    def ling(self, x, y, z):
+        q = flat(x, y)
         return smooth((.50*blots(q, 9., 1762)+.32*blots(q, 3.4, 1763)+.18*blots(q, 27., 1764)-.42)/.07)
 
     def gullies(self, x, y):

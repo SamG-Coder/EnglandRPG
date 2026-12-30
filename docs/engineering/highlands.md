@@ -44,7 +44,6 @@ They need numpy, scipy, scikit-image and a prepared village, which lends its map
 | `people.py` | who lives there and where each of them is at every hour |
 | `stretch.py`, `ride.py` | the three stretches of road: Galtres, the border, Drumochter |
 | `standing.py` | the water in their ruts and ditches |
-| `turned.py` | the colour of dead bracken |
 | `carrier.py`, `carriage.py` | the cart, its load and its harness; the line that it follows, its stages and what the carrier says |
 
 The zero is the middle of the gate passage, national grid NH 53050 28608. x is east, y is north, and z is metres above the loch as it stood before the canal raised it by two.

@@ -33,7 +33,6 @@ import shores  # noqa: E402
 import steading  # noqa: E402
 import street  # noqa: E402
 import strone  # noqa: E402
-import turned  # noqa: E402
 import underwood  # noqa: E402
 import weather  # noqa: E402
 import wildwood  # noqa: E402
@@ -273,8 +272,7 @@ class Place(city_build.City):
             here = folder/f'{name}.treegen'
             if not here.exists():
                 places = [self.folder.parent/'trees', city_build.VILLAGE.parent/'trees', *TREES]
-                it = next(q/here.name for q in places if (q/here.name).exists())
-                (turned.rusty if name == 'bracken-dry' else shutil.copy)(it, here)
+                shutil.copy(next(q/here.name for q in places if (q/here.name).exists()), here)
 
     def level_map(self):
         """The heights on which he walks."""

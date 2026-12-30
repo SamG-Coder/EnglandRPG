@@ -310,5 +310,44 @@
    "forks": 8,
    "density": 0
   }
+ ],
+ "bracken": [
+  "Bracken",
+  {
+   "seed": 85267,
+   "height": 1.02,
+   "density": 0.8,
+   "autumn": 0.62
+  }
+ ],
+ "bracken-dry": [
+  "Bracken",
+  {
+   "seed": 85267,
+   "height": 1.0,
+   "variant": "dry",
+   "leaf": "#52311a",
+   "tips": "#6b4b26"
+  }
+ ],
+ "bracken-dead": [
+  "Bracken",
+  {
+   "seed": 40961,
+   "height": 0.8,
+   "variant": "dry",
+   "leaf": "#4a301d",
+   "tips": "#5c4329"
+  }
+ ],
+ "fern": [
+  "Lady Fern",
+  {
+   "seed": 85088,
+   "height": 0.74,
+   "variant": "dry",
+   "leaf": "#5f7330",
+   "tips": "#8f8a45"
+  }
  ]
 }
