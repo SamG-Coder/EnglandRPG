@@ -7,6 +7,7 @@ mod bank;
 mod blow;
 mod flame;
 mod mix;
+mod music;
 mod output;
 mod place;
 mod record;
@@ -15,6 +16,7 @@ mod room;
 mod tests;
 pub use blow::{Blow, Strike, Swish};
 pub use flame::Flame;
+pub use music::Mood;
 pub use output::Output;
 pub use place::Place;
 pub use record::{Recorder, Tape};
@@ -25,6 +27,13 @@ pub struct Levels {
     pub master: u8,
     pub rain: u8,
     pub steps: u8,
+    /// Settings from before there was any have none of it.
+    #[serde(default = "full")]
+    pub music: u8,
+}
+
+const fn full() -> u8 {
+    100
 }
 
 impl Levels {
@@ -32,6 +41,7 @@ impl Levels {
         master: 100,
         rain: 100,
         steps: 100,
+        music: 100,
     };
 }
 
@@ -64,7 +74,20 @@ pub struct Field {
     pub room: f32,
     pub hard: f32,
     pub opening: f32,
+    /// Hard roofs and straw ones near him, and on which side they are.
+    pub tiles: f32,
+    pub tiles_side: f32,
+    pub thatch: f32,
+    /// What drips from the eaves about him, and how much of it in threads. This
+    /// goes on when the rain is over.
+    pub eaves: f32,
+    pub eaves_side: f32,
+    pub threads: f32,
 }
+
+/// What listen.comp writes: the feet, what the rain strikes about him, how far
+/// it is to the walls, and the eaves.
+pub const SAMPLES: usize = 66;
 
 fn material(id: f32) -> Layer {
     Layer::ALL.get(id as usize).copied().unwrap_or(Layer::Other)
@@ -73,7 +96,7 @@ fn material(id: f32) -> Layer {
 impl Field {
     // Layout matches listen.comp. All directions are sampled in world
     // coordinates. Turning only changes the stereo projection and feet.
-    pub fn measure(hits: &[Vec4; 64], weather: Sample) -> Self {
+    pub fn measure(hits: &[Vec4; SAMPLES], weather: Sample) -> Self {
         use Layer::*;
         let feet = std::array::from_fn(|i| {
             let p = hits[i];
@@ -94,12 +117,23 @@ impl Field {
         let mut stone = 0.;
         let mut near = 0.;
         let mut far = 0.;
+        let [mut tiles, mut tiles_pan, mut thatch] = [0.; 3];
         for p in &hits[2..40] {
             let (m, height, distance, pan) = (material(p.x), p.y, p.z, p.w);
             let local = (1. - distance / 1.8).max(0.);
             let spread = 1. / (1. + distance * 0.5);
             near += local;
             far += spread;
+            if height > 0.5 {
+                match m {
+                    Stone | Ceramic | Wood => {
+                        tiles += spread;
+                        tiles_pan += spread * pan;
+                    }
+                    Straw => thatch += spread,
+                    _ => {}
+                }
+            }
             match m {
                 Water => {
                     pond += spread;
@@ -119,7 +153,7 @@ impl Field {
         let mut walls = 0.;
         let mut hard = 0.;
         let mut opening = 0.;
-        for p in &hits[40..] {
+        for p in &hits[40..64] {
             let m = material(p.x);
             let distance = p.y;
             let occlusion = if matches!(m, Grass | Leaves | Water) {
@@ -134,6 +168,7 @@ impl Field {
             opening += p.z * (1. - occlusion);
         }
         let cover = (roof / near).min(1.);
+        let drips = hits[64];
         Self {
             feet,
             rain: weather.rate,
@@ -148,6 +183,12 @@ impl Field {
             room: cover * (walls / 21.).min(1.),
             hard: hard / walls.max(1.),
             opening: (opening / 5.).clamp(-1., 1.),
+            tiles: (tiles * 2.2 / far).min(1.),
+            tiles_side: tiles_pan / tiles.max(0.001),
+            thatch: (thatch * 2.2 / far).min(1.),
+            eaves: 1. - (-1.1 * drips.x).exp(),
+            eaves_side: (drips.y / drips.x.max(1e-4)).clamp(-1., 1.),
+            threads: (drips.z / drips.x.max(1e-4)).clamp(0., 1.),
         }
     }
 }
@@ -275,6 +316,7 @@ struct Update {
     flame: Flame,
     swish: Swish,
     blow: Option<Strike>,
+    hour: f32,
 }
 
 /// Numbers between minus one and one, without any order.

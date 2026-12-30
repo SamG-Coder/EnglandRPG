@@ -1,0 +1,50 @@
+{
+ "id": "bench",
+ "arc": "bench",
+ "basis": "C",
+ "by": "martin",
+ "with": "stephen",
+ "days": ["1368-08-18", "1368-08-19"],
+ "comes": 8,
+ "stands": {"stephen": [[-169.6, -226.6], [-171.0, -222.0]]},
+ "parts": {
+  "start": [
+   {"who": "stephen", "say": "Do you read things out for people? They told me at the inn that there was an old man.", "shot": "both"},
+   {"who": "martin", "say": "That's my master, and he's resting. It's a penny for three lines and fourpence for the rest."},
+   {"who": "stephen", "say": "Then I'll have three lines. Mind the seal, because it's come a long way with me and it's still whole.", "hand": "open"},
+   {"wait": 1.4, "who": "stephen", "shot": "hands"},
+   {"who": "martin", "say": "Edward, by the grace of God, king of England.", "shot": "over"},
+   {"who": "stephen", "say": "That'll be him on the horse, down there in the wax."},
+   {"who": "martin", "say": "To all his bailiffs and faithful people."},
+   {"who": "stephen", "say": "I've shown it to a good few of those, and they always give it back very quickly.", "shot": "close"},
+   {"who": "martin", "say": "Know that we have pardoned Stephen of Duggleby."},
+   {"who": "stephen", "say": "That's me. I never knew how well it sounded, because nobody's ever read it out to me in the open street."},
+   {"wait": 2.0, "who": "martin", "shot": "close", "looks": "down"},
+   {"who": "stephen", "say": "You've stopped. Is there something wrong with it?", "shot": "close"},
+   {"ask": [{"say": "The rest is fourpence.", "then": "fourpence", "sets": {"fourth": "fourpence"}}, {"say": "It says that the king thinks well of you.", "then": "well", "sets": {"fourth": "well"}}, {"say": "That was your three lines.", "then": "short", "sets": {"fourth": "short"}}]}
+  ],
+  "fourpence": [
+   {"who": "stephen", "say": "You did say so. But I can have a whole mass for that."},
+   {"who": "stephen", "say": "I've paid for three lines, and I'll make do with them."},
+   {"go": "end"}
+  ],
+  "well": [
+   {"who": "stephen", "say": "I've always said that he did. And what about the rest of it?"},
+   {"who": "martin", "say": "That would be fourpence."},
+   {"who": "stephen", "say": "Then I already know as much as I need to."},
+   {"go": "end"}
+  ],
+  "end": [
+   {"wait": 0.9, "who": "martin", "shot": "heard"},
+   {"who": "stephen", "say": "Keep it here for me until tomorrow, will you, because I'm going somewhere where people spill their ale.", "shot": "over"},
+   {"who": "stephen", "say": "And look in on your master when you can. I've heard him coughing behind that shutter the whole time."}
+  ],
+  "short": [
+   {"wait": 1.4, "who": "stephen", "shot": "close"},
+   {"who": "stephen", "say": "So it was. And what would you want for the rest?"},
+   {"who": "martin", "say": "Fourpence for all of it."},
+   {"who": "stephen", "say": "I can have a whole mass said for that."},
+   {"go": "end"}
+  ]
+ }
+}

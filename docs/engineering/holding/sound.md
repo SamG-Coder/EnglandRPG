@@ -16,6 +16,14 @@ The [mixer](../../../src/sound/mix.rs) places pond and canopy sounds relative to
 
 The device receives bounded updates through a small queue. It resamples from the decoded bank at the system output rate and mixes in stereo, with a mono fold-down when necessary. The callback uses preallocated storage. If the default device cannot be opened, rendering continues silently. Use `--mute` to skip the live stream and the listener work.
 
+## Roofs in the rain
+
+[eaves.glsl](../../../shaders/eaves.glsl) finds where a roof ends above open ground in the grid of first contacts, and a few rays from above find its very edge. No scene has to mark anything. What has come together on the way down the roof says how much drips there: single drops that swell, let go and burst below, or threads in a downpour. The same places are drawn by [rain_fall.comp](../../../shaders/rain_fall.comp), wet the ground and put rings on water, and are heard on the side where they are. They go on for a while after the rain. Tiles, thatch, threads, drops and a running gutter have recordings of their own.
+
+## Music
+
+[music.rs](../../../src/sound/music.rs) picks a piece for the place, the hour and a fight, plays it to its end and leaves some minutes of quiet. It is read beside the game, one at a time. **Music** in the audio options says how loud it is. What is known of the music of the time is in [music.md](../../history/music.md).
+
 ## Blows and flames
 
 Everything that comes down has [three to six takes](../../../src/sound/blow.rs), from the cords of a whip to a drop from wet clothes. Each time it is another one than before, and a little higher or lower. What comes from afar loses its bright part first. The recordings carry their own loudness, so that a staff on the ground stays far below a sword on a sword. Up to eight can be heard over each other.
@@ -32,8 +40,12 @@ A scene can bring recordings that belong to it alone. `NAME.sounds.json` lies be
 | --- | --- |
 | `beds` | Something steady that loops. `gusts` lets it swell with the wind. With a line in `from` it comes from the nearest point of that line, as loud as it gets within `near` metres |
 | `calls` | Single sounds that come now and then, each time another take, from one of the places in `from` that lies between the two distances in `metres` |
+| `hours`, `rain` | For both of these: from which hour to which they are heard, and how much of them is left in the rain |
+| `tolls` | A bell: at which hours it strikes and how often. The nearest one in `from` is heard |
 | `floor` | Two packs of eight footsteps and a chart that says how much of the second one lies where |
 | `floor.twigs` | What some steps on the first floor break |
+
+The village, the road and York have such plans inside the game, written by [places.py](../../../tools/audio/places.py). When he goes over from one place into the next, one fades and the other rises.
 
 Steps on boards and in water stay those of the game. The volume for the place follows **Rain** in the audio options, and its floor follows **Footsteps**. The winter wood on the [branch of that name](https://github.com/SamG-Coder/EnglandRPG/tree/winter-wood/tools/bluff) uses this.
 

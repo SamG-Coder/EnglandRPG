@@ -180,6 +180,25 @@ impl Live {
         Ok(false)
     }
 
+    /// While they speak the pad goes on, goes through the answers or breaks off.
+    fn speech_button(&mut self, change: Change, o: &Options) {
+        const PUSHED: f32 = 0.5;
+        let goes = |up: f32| {
+            let [was, now] = [change.was, change.now].map(|it| up * it.left.y > PUSHED);
+            now && !was
+        };
+        for (hit, key) in [
+            (change.pressed(UP) || goes(1.), K::ArrowUp),
+            (change.pressed(DOWN) || goes(-1.), K::ArrowDown),
+            (change.pressed(A | X), K::KeyX),
+            (change.pressed(B), K::KeyN),
+        ] {
+            if hit {
+                self.press(key, o);
+            }
+        }
+    }
+
     fn play_button(&mut self, mut change: Change, o: &Options) -> Result<()> {
         if change.pressed(u16::MAX) && !self.input.captured {
             self.mouse_look(true);
@@ -191,8 +210,21 @@ impl Live {
             self.show_menu();
             return Ok(());
         }
-        if change.pressed(LEFT) && self.bout.is_some() {
-            self.begin_again()?;
+        if self.living.as_ref().is_some_and(|it| it.speaks()) {
+            self.speech_button(change, o);
+            return Ok(());
+        }
+        if change.pressed(LEFT) {
+            let down = self.bout.as_ref().is_some_and(|bout| bout.duel.down());
+            let living = self.living.as_ref();
+            if living.is_some_and(|it| !down && !it.has_drowned()) {
+                // Whoever stands looks at his map.
+                self.press(K::KeyM, o);
+                return Ok(());
+            }
+            if self.bout.is_some() {
+                self.begin_again()?;
+            }
         }
         if change.pressed(UP | DOWN) {
             let lines = if change.pressed(UP) { 1. } else { -1. };

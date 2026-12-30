@@ -145,6 +145,12 @@ impl Camera {
         at.distance(self.eye) * film
     }
 
+    /// Where it looks, in degrees from north to the right.
+    pub fn heading(&self) -> f32 {
+        let way = self.forward;
+        way.x.atan2(way.y).to_degrees().rem_euclid(360.)
+    }
+
     pub fn vectors(&self, w: u32, h: u32) -> [Vec4; 4] {
         let d = (0.5 * self.fov.to_radians()).tan();
         let right = self.forward.cross(Vec3::Z).normalize();

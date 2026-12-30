@@ -1,0 +1,1217 @@
+{
+ "about": "Where one can begin. Each beginning has a person of its own, who has done one small wrong with two sheets of writing, and who learns in the first hour whatever one has to know to play. From the seals on the barn on all three are drawn into the same events. How it ends depends on what one has done, and on who one is. Everything here is invented (C) on the ground that docs/story/README.md describes.",
+ "lessons": {
+  "walk": "walking and running, and looking round",
+  "talk": "speaking with somebody and choosing what to say",
+  "carry": "taking something up and setting it down",
+  "light": "a light at night",
+  "eat": "eating and drinking",
+  "sleep": "sleeping until morning",
+  "work": "a day of work and its wages",
+  "buy": "buying and selling",
+  "horse": "leading a horse or a pony and riding it",
+  "sword": "drawing a blade and putting it away",
+  "fight": "a fight that he may lose without dying",
+  "law": "what the law sees and does"
+ },
+ "events": [
+  "chosen",
+  "levy",
+  "first",
+  "hands",
+  "seal",
+  "letter",
+  "ponies",
+  "pass",
+  "gate",
+  "hut",
+  "roll",
+  "count",
+  "water",
+  "boat",
+  "friars"
+ ],
+ "usual": {
+  "camp": [
+   "coming"
+  ],
+  "home": [
+   "sick"
+  ],
+  "work": [
+   "keep"
+  ],
+  "market": [
+   "silent"
+  ],
+  "asking": [
+   "p1",
+   "p4",
+   "p5"
+  ],
+  "chosen": [
+   "none"
+  ],
+  "smoke": [
+   "ask"
+  ],
+  "bins": [
+   "show"
+  ],
+  "gap": [
+   "richard"
+  ],
+  "fog": [
+   "name"
+  ],
+  "inn": [
+   "adam"
+  ],
+  "agnes": [
+   "hide"
+  ],
+  "box": [
+   "leave"
+  ],
+  "price": [
+   "refuse"
+  ],
+  "name": [
+   "self"
+  ],
+  "truth": [
+   "part"
+  ],
+  "watch": [
+   "bread"
+  ],
+  "call": [
+   "go"
+  ],
+  "key": [
+   "take"
+  ],
+  "hands": [
+   "sick"
+  ],
+  "meeting": [
+   "loan"
+  ],
+  "seal": [
+   "let"
+  ],
+  "account": [
+   "stay"
+  ],
+  "forty": [
+   "chest"
+  ],
+  "souls": [
+   "away"
+  ],
+  "letter": [
+   "silver"
+  ],
+  "carrier": [
+   "slow"
+  ],
+  "cross": [
+   "asked"
+  ],
+  "tweed": [
+   "swear"
+  ],
+  "pass": [
+   "told"
+  ],
+  "gate": [
+   "shoe"
+  ],
+  "hut": [
+   "kind"
+  ],
+  "roll": [
+   "fill"
+  ],
+  "water": [
+   "stair"
+  ],
+  "boat": [
+   "now"
+  ],
+  "friars": [
+   "home"
+  ]
+ },
+ "beginnings": [
+  {
+   "id": "wharram",
+   "who": "william",
+   "town": "Wharram Percy",
+   "date": "1368-09-04",
+   "hour": 18.2,
+   "line": "He left his brother behind in Spain, and nobody at home knows it.",
+   "first": {
+    "place": "wharram",
+    "at": [
+     [
+      -1.4,
+      -52.0
+     ],
+     [
+      -2.0,
+      -40.0
+     ]
+    ],
+    "pence": 9,
+    "wears": [
+     "braies",
+     "wool-hose",
+     "laced-boots",
+     "linen-shirt"
+    ],
+    "pack": [
+     "torch"
+    ],
+    "sword": "castile"
+   },
+   "wrong": "He took ten shillings out of a sick man's purse and told him that a cart was coming.",
+   "why": "His mother's debt, and then the letter.",
+   "scenes": [],
+   "teaches": [
+    {
+     "lesson": "walk",
+     "when": "up the road to the houses at dusk",
+     "who": "nobody",
+     "what": "There is smoke above the houses and a light in one of them. The road goes there.",
+     "quick": "Whoever runs is at the wall in half the time."
+    },
+    {
+     "lesson": "talk",
+     "when": "at Richard's wall",
+     "who": "richard",
+     "what": "Richard gets up and asks which way he has come. What William says about Robert is the first thing that he chooses.",
+     "quick": "X goes on to the next line at any time."
+    },
+    {
+     "lesson": "carry",
+     "when": "in the yard",
+     "who": "margaret",
+     "what": "One of the two pails leaks, and nobody has mended it. His mother puts it into his hand, and it has to go into the house.",
+     "quick": "Whoever leaves it standing finds that Margaret has carried both, and hears it at table."
+    },
+    {
+     "lesson": "eat",
+     "when": "at his mother's table",
+     "who": "margaret",
+     "what": "There is bread, and ale in the jug. She does not ask about Adam again until he has eaten something.",
+     "quick": "He can eat later or not at all. Then he is hungry in the morning."
+    },
+    {
+     "lesson": "light",
+     "when": "behind the hearth",
+     "who": "margaret",
+     "what": "The blankets are in the chest at the back, where it is dark. He has to take a light from the fire before she covers it, and to mind the thatch.",
+     "quick": "Whoever has a torch of his own can light that one."
+    },
+    {
+     "lesson": "sleep",
+     "when": "beside the hearth",
+     "who": "margaret",
+     "what": "His bed is where it was, with clean straw in it, and Adam's is made up as well.",
+     "quick": "He can go out again, but the watch asks him where he is going without a light."
+    },
+    {
+     "lesson": "work",
+     "when": "at the stack in the morning",
+     "who": "walter",
+     "what": "Alan is at the stack before it is warm. Walter pays fourpence and a dinner, he says, because he is two men short, and in the evening he counts it out.",
+     "quick": "Any other work of the village does as well."
+    },
+    {
+     "lesson": "sword",
+     "when": "at the smithy after work",
+     "who": "nicholas",
+     "what": "Nicholas has heard the grip rattle and wants to see the blade. Then it has to go back into its scabbard, because the constable is coming up the lane.",
+     "quick": "Whoever has drawn it once hears only what it would bring."
+    },
+    {
+     "lesson": "buy",
+     "when": "at the smithy",
+     "who": "nicholas",
+     "what": "He names a price for the sword and one for a new grip.",
+     "quick": "The same with any seller. Nobody is in a hurry."
+    },
+    {
+     "lesson": "fight",
+     "when": "behind the smithy",
+     "who": "alan",
+     "what": "Alan has cut two sticks and wants to be shown something, once the last load is in. He is quick. Whoever lies in the grass is pulled up again and pays for the ale.",
+     "quick": "He can say no. Alan asks again on Sunday."
+    },
+    {
+     "lesson": "horse",
+     "when": "at the pond",
+     "who": "john-carter",
+     "what": "The bay has had nothing to drink since last night, and John has his hands full. She comes along if nobody turns round to look at her, so William leads her down to the pond and rides her back.",
+     "quick": "John pays a farthing for it, or nothing if he does it himself."
+    },
+    {
+     "lesson": "law",
+     "when": "on the green after dark",
+     "who": "henry-rogerson",
+     "what": "The sword stays at home once it is dark, says the constable, because only the watch can carry a blade at night. Whoever has to go out takes a light with him, so that they can see who he is.",
+     "quick": "Whoever has a light and no blade is only wished a good night."
+    }
+   ],
+   "middle": {
+    "chosen": "He stands before the jurors for his mother and gets the office.",
+    "levy": "He has to name a man of the village.",
+    "first": "He nurses, digs and keeps the well going.",
+    "hands": "He shares out the reapers.",
+    "seal": "He stops the horse and calls for Hugh.",
+    "letter": "It is read to him and to his mother.",
+    "ponies": "He pays for a pony or carries sacks for it.",
+    "pass": "He lifts the old man and answers for Spain.",
+    "gate": "His brother stands on the wall.",
+    "hut": "He hears that everybody knew about the six houses.",
+    "roll": "He looks for people who can stand on a wall.",
+    "count": "He runs behind the wall with hoods and spears.",
+    "water": "He holds the stair, or opens the gate.",
+    "boat": "He is asked whether there is a cart.",
+    "friars": "He settles with his brother who goes home."
+   },
+   "ways": {
+    "york": "The road over the wolds, on foot, on a horse or on John Carter's cart.",
+    "loch-ness": "Beside Simon Tait to Perth, and with Bethoc's ponies from there."
+   },
+   "ends": [
+    {
+     "id": "both",
+     "if": [
+      "adam=home"
+     ],
+     "text": "Is Adam seeing to the horse? Yes, says William. This time he is."
+    },
+    {
+     "id": "alone",
+     "if": [
+      "adam=stays"
+     ],
+     "text": "Is Adam seeing to the horse? He has one of his own, says William, and gives her a lock of a child's hair in a cloth."
+    },
+    {
+     "id": "changed",
+     "if": [
+      "adam=instead"
+     ],
+     "text": "Adam comes up the road by himself. Margaret puts down one of the pails and asks him whether Will is seeing to the horse."
+    }
+   ]
+  },
+  {
+   "id": "york",
+   "who": "martin",
+   "town": "York",
+   "date": "1368-08-18",
+   "hour": 9.5,
+   "line": "He read three lines aloud, and kept the fourth to himself.",
+   "first": {
+    "place": "york",
+    "at": [
+     [
+      -171.0,
+      -222.0
+     ],
+     [
+      -168.7,
+      -229.2
+     ]
+    ],
+    "pence": 9,
+    "wears": [
+     "braies",
+     "wool-hose",
+     "laced-boots",
+     "linen-shirt"
+    ],
+    "pack": [
+     "torch"
+    ],
+    "sword": null
+   },
+   "wrong": "He saw in Stephen's pardon whom that man had killed, and asked fourpence for it instead of saying it.",
+   "why": "His master is dead, and a clerk of the king needs somebody who writes cheaply at a barn on the wolds. The village has the name of the dead man.",
+   "scenes": [
+    {
+     "id": "bench",
+     "date": "1368-08-18",
+     "place": "a writer's bench in Stonegate at York",
+     "people": [
+      "martin",
+      "bernard",
+      "stephen"
+     ],
+     "because": [],
+     "what": "Master Bernard writes letters for people who cannot, but for a year now his hand has shaken, and Martin writes them in his name. On a Friday in August a man in a blue coat puts a penny on the bench and unrolls a sheet with a seal as big as a small loaf. He cannot read it, and he wants to hear what the king thinks of him. Martin puts his finger under the first line and reads that King Edward greets all his bailiffs. In the third line the king has pardoned Stephen of Duggleby. The fourth has the name of a dead man in it, and Martin reads that one to himself. The man in the blue coat knows very well what he was forgiven. He does not know that it stands there.",
+     "play": "Move the finger along the lines. The Latin turns into English under it, word by word. The man on the other side looks at Martin's face and waits. He leaves the sheet with the master over night, because he is going to an alehouse, and it is copied into the book like every good one.",
+     "choice": {
+      "id": "fourth",
+      "asks": "stephen",
+      "options": [
+       {
+        "id": "fourpence",
+        "text": "The rest is fourpence.",
+        "sets": {
+         "fourth": "fourpence"
+        },
+        "then": "Stephen says that he can have a whole mass said for that, with the singing. So he takes his sheet, because three lines will do for him."
+       },
+       {
+        "id": "well",
+        "text": "It says that the king thinks well of you.",
+        "sets": {
+         "fourth": "well"
+        },
+        "then": "Stephen has always said that he did. The rest would be fourpence, says Martin, and Stephen finds that he already knows as much as he needs to."
+       },
+       {
+        "id": "short",
+        "text": "That was your three lines.",
+        "sets": {
+         "fourth": "short"
+        },
+        "then": "Stephen looks at the sheet and at Martin and asks what he would want for the rest. When he hears that it is fourpence, he laughs."
+       }
+      ]
+     }
+    },
+    {
+     "id": "shut",
+     "date": "1368-09-01",
+     "until": "1368-09-02",
+     "place": "Stonegate at York",
+     "people": [
+      "martin",
+      "bernard",
+      "peter"
+     ],
+     "because": [
+      "bench"
+     ],
+     "dies": [
+      "bernard"
+     ],
+     "what": "On a Friday morning Master Bernard is found at his bench, with the pen in his hand. The other writers of the street come to say how sorry they are, and to ask who has written his letters this year. Martin is not free of the city, so he may not. On Saturday they bury him, and by evening the board is up. He has a pen case, an ink horn and ninepence. On the shelf stands the master's book, into which they have copied every sheet that was worth having again, and the pardon of Stephen of Duggleby is on its last leaf. A clerk of the king puts his head in at the door. He wants somebody who writes for twopence a day, at a barn on the wolds.",
+     "play": "Carry the bench in, sell the ink, find a bed for the night. Decide about the book before the others come back for it.",
+     "choice": {
+      "id": "book",
+      "asks": "peter",
+      "options": [
+       {
+        "id": "take",
+        "text": "Take the book.",
+        "sets": {
+         "book": "taken"
+        }
+       },
+       {
+        "id": "leave",
+        "text": "Cut out the last leaf and leave the book.",
+        "sets": {
+         "book": "leaf"
+        }
+       },
+       {
+        "id": "honest",
+        "text": "Leave it on the shelf. It is not his.",
+        "sets": {
+         "book": "left"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "lodging",
+     "date": "1368-10-02",
+     "place": "the priest's house at Wharram",
+     "people": [
+      "martin",
+      "thomas",
+      "richard"
+     ],
+     "because": [
+      "shut",
+      "chosen"
+     ],
+     "what": "On the eve of the sealing Martin sleeps in the priest's house. The grave of the village has heard that a writer from York is there and comes over with an egg in each hand. He has a son down at Hull called Robert, and there has been no word from him. Does anybody at York ever write letters for the people there? Martin has the name in his head, and perhaps on a leaf in his bag.",
+     "play": "Eat the eggs. Richard looks at the hands of whoever writes and waits.",
+     "choice": {
+      "id": "dobson",
+      "asks": "richard",
+      "options": [
+       {
+        "id": "say",
+        "text": "Tell him that a Robert of Wharram is dead.",
+        "sets": {
+         "dobson": "said"
+        },
+        "then": "There is another Wharram just over the hill, says Richard, and it will be one of theirs. He leaves the eggs on the table and does not ask who has written it."
+       },
+       {
+        "id": "hint",
+        "text": "Tell him that he might ask at Beverley.",
+        "sets": {
+         "dobson": "hinted"
+        },
+        "then": "Richard could go over when the sowing is done. He meant to go last year as well, he says, only then it was the roof."
+       },
+       {
+        "id": "no",
+        "text": "No. Nobody from Hull has come to the bench.",
+        "sets": {
+         "dobson": "silent"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "wharram-asks",
+     "date": "1369-04-12",
+     "place": "Stonegate at York",
+     "people": [
+      "martin",
+      "ewen",
+      "stephen"
+     ],
+     "because": [
+      "bench",
+      "lodging"
+     ],
+     "what": "In spring Martin sits at a corner of somebody else's bench. A lad with a pony stands before it who has hardly any English, and holds up a letter with a thumb of brown wax. He says Wharram, and then he says it once more, because the first time nobody has understood it. Behind him a man in a blue coat leans on the wall and eats an apple. He comes from just over the hill, he says, and he knows the mother well, so she could have it by Sunday.",
+     "play": "The lad looks from one to the other. Martin is the only one here who knows whom he has before him.",
+     "choice": {
+      "id": "bearer",
+      "asks": "ewen",
+      "options": [
+       {
+        "id": "warn",
+        "text": "Not him.",
+        "sets": {
+         "bearer": "warned"
+        },
+        "then": "The lad does not understand it, but the man in the blue coat does. He already has the letter in his hand, and puts it away inside his coat."
+       },
+       {
+        "id": "copy",
+        "text": "Offer to copy the letter first, for safety.",
+        "sets": {
+         "bearer": "copied"
+        },
+        "then": "The man has no time for that, because he wants to be out of the gate before the carts are. But Martin has read what stands on the outside."
+       },
+       {
+        "id": "watch",
+        "text": "Say nothing, and sharpen a pen.",
+        "sets": {
+         "bearer": "watched"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "names",
+     "date": "1369-05-08",
+     "place": "the castle of York",
+     "people": [
+      "martin",
+      "stephen"
+     ],
+     "because": [
+      "levy",
+      "wharram-asks"
+     ],
+     "what": "Two hundred archers of Yorkshire are to be written down in the castle yard, each with his village and his father. Martin has the villages of the wolds. The captains call out the names, and nobody but he sees what stands on the sheet. A man who is written down under a wrong village is never found.",
+     "play": "Write as they call. Some of them look at the pen as if it were a knife.",
+     "choice": {
+      "id": "muster",
+      "asks": "stephen",
+      "options": [
+       {
+        "id": "right",
+        "text": "Write what is called.",
+        "sets": {
+         "muster": "right"
+        }
+       },
+       {
+        "id": "wrong",
+        "text": "Write one name so that nobody will ever find him.",
+        "sets": {
+         "muster": "wrong"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "teaches": [
+    {
+     "lesson": "talk",
+     "when": "at the bench",
+     "who": "stephen",
+     "what": "A man wants to hear what his sheet says. What Martin leaves out is the first thing that he chooses.",
+     "quick": "X goes on to the next line at any time."
+    },
+    {
+     "lesson": "walk",
+     "when": "through Stonegate to the Minster",
+     "who": "bernard",
+     "what": "The master wants two quills from the man at the Minster gate, and wants them before the bell.",
+     "quick": "The street is short, and nobody minds if he runs."
+    },
+    {
+     "lesson": "carry",
+     "when": "when the board goes up",
+     "who": "bernard",
+     "what": "Bring the bench in, says the master, because it looks like rain, and nobody knows yet that he will never say anything else to Martin.",
+     "quick": "Whoever leaves it out finds it wet, and it sells for less."
+    },
+    {
+     "lesson": "buy",
+     "when": "at the ink seller's",
+     "who": "peter",
+     "what": "The king's clerk pays by the day, but ink is Martin's own affair. He sells what the master has left.",
+     "quick": "Any seller on the way does as well."
+    },
+    {
+     "lesson": "eat",
+     "when": "at the inn",
+     "who": "peter",
+     "what": "The clerk eats and talks. Nothing keeps Martin from doing the first and leaving him the second.",
+     "quick": "A pie from a boy in the street is quicker."
+    },
+    {
+     "lesson": "sleep",
+     "when": "in the room above the bench",
+     "who": "nobody",
+     "what": "The board is up, but the key to the stair still fits, so he can sleep there for one more night.",
+     "quick": "The inn has beds for a penny."
+    },
+    {
+     "lesson": "light",
+     "when": "after the curfew bell",
+     "who": "nobody",
+     "what": "Whoever is out after the bell without a light is asked by the watch. The lantern of the master hangs behind the door.",
+     "quick": "Whoever stays in needs none."
+    },
+    {
+     "lesson": "law",
+     "when": "at Monk Bar",
+     "who": "nobody",
+     "what": "The serjeant at the bar wants to know whose man he is, and there is no master now who could answer for him.",
+     "quick": "The name of the king's clerk is enough."
+    },
+    {
+     "lesson": "horse",
+     "when": "on the road",
+     "who": "peter",
+     "what": "The clerk has hired two horses, and somebody has to lead the one with the ink. On the hill he gets on.",
+     "quick": "Whoever has ridden before is at Wharram by noon."
+    },
+    {
+     "lesson": "work",
+     "when": "at the barn",
+     "who": "peter",
+     "what": "Twopence for each day of writing. He counts sheaves until dark and is paid with four small coins.",
+     "quick": "Threshing pays more, and he may do that too."
+    },
+    {
+     "lesson": "sword",
+     "when": "in the village",
+     "who": "nicholas",
+     "what": "The master has left an old blade that nobody has drawn for years. The smith puts his foot against the wall and pulls. Now you, he says.",
+     "quick": "It can stay in the pack until somebody wants it."
+    },
+    {
+     "lesson": "fight",
+     "when": "behind the alehouse",
+     "who": "alan",
+     "what": "Somebody asks what a writer does when he is hit. Alan hands him a stick and shows him. He falls into the nettles, and everybody is friendlier from then on.",
+     "quick": "He can laugh about it and buy the ale."
+    }
+   ],
+   "middle": {
+    "chosen": "He writes both lists of what is in the barn, and both leave out sixteen sacks.",
+    "levy": "He writes the names at York.",
+    "first": "He writes last wills in the city, three in a day, until the priest of Wharram sends for somebody who can read.",
+    "hands": "He reaps badly and keeps the count of the wages.",
+    "seal": "Hugh reads, stops at the name and looks round for him. Go on, says somebody. He has known for a year how it goes on.",
+    "letter": "In April he saw where it went. He has asked for that coat since September, and was told that it is the king's.",
+    "ponies": "He writes a letter for Bethoc and pays with it.",
+    "pass": "He carries the old man's combs.",
+    "gate": "He is the one who can read what the chaplain has written.",
+    "hut": "He puts down the name of the child, because nobody has done so yet.",
+    "roll": "He sees at the first look that thirty names are written in one evening.",
+    "count": "He finds a name for each of those who stand there.",
+    "water": "He carries the torch on the stair.",
+    "boat": "He holds the lantern in the bow.",
+    "friars": "He reckons what Adam still owes and finds a mistake of eleven pence."
+   },
+   "ways": {
+    "wharram": "Out at Monk Bar and over the wolds, a day on foot.",
+    "loch-ness": "Beside Simon Tait, who can use somebody who can read what the searchers write."
+   },
+   "ends": [
+    {
+     "id": "paid",
+     "if": [
+      "dobson=silent"
+     ],
+     "text": "Easter 1370. An old man with keys on his belt stands before the bench in Stonegate. He has borrowed the king's sheet from William. He has heard one line of it, says Richard Dobson, and lays down four pennies. Now he wants the rest."
+    },
+    {
+     "id": "known",
+     "if": [
+      "dobson=said"
+     ],
+     "text": "Easter 1370. Richard Dobson has walked to York. He wants a letter to Hull. There is nobody there to whom it could go, and they both know it. He would like to hear it read."
+    },
+    {
+     "id": "hinted",
+     "if": [
+      "dobson=hinted"
+     ],
+     "text": "Easter 1370. Richard Dobson puts an egg on the bench in Stonegate. You could have said it, he says. Then he asks what it costs to learn to read."
+    },
+    {
+     "id": "found",
+     "if": [
+      "muster=wrong"
+     ],
+     "text": "Easter 1370. The sheriff's man at York looks for an archer who was written down in a village that has never been there. He asks Martin to help him with the search."
+    },
+    {
+     "id": "counted",
+     "if": [
+      "muster=right"
+     ],
+     "text": "Easter 1370. A woman from the wolds asks at the bench who wrote her son down last May. Martin tells her."
+    },
+    {
+     "id": "book",
+     "if": [
+      "book=taken"
+     ],
+     "text": "The writers of Stonegate have never found out who has Master Bernard's book. It is copied once a year."
+    },
+    {
+     "id": "leaf",
+     "if": [
+      "book=leaf"
+     ],
+     "text": "One leaf is missing in Master Bernard's book. It lies in a church on the wolds, in the chest with the altar cloths."
+    },
+    {
+     "id": "poor",
+     "if": [
+      "book=left"
+     ],
+     "text": "Martin learnt the forms by heart, because he had no book. He is slower than the others, and nobody has found a fault yet."
+    },
+    {
+     "id": "warned",
+     "if": [
+      "bearer=warned"
+     ],
+     "text": "Not him, Martin said once at York, and nobody understood it. It is the only thing of all that year that he would say again."
+    },
+    {
+     "id": "copied",
+     "if": [
+      "bearer=copied"
+     ],
+     "text": "Martin knew for seven months that a letter for Wharram was in that coat. He has told Margaret so."
+    },
+    {
+     "id": "watched",
+     "if": [
+      "bearer=watched"
+     ],
+     "text": "Martin still sharpens a pen when he does not want to look up. Ewen has asked him about it."
+    },
+    {
+     "id": "fourpence",
+     "if": [
+      "fourth=fourpence"
+     ],
+     "text": "The four pennies that Stephen did not pay are the best known debt in Wharram."
+    },
+    {
+     "id": "well",
+     "if": [
+      "fourth=well"
+     ],
+     "text": "Stephen went round for a year and told people that the king thought well of him. He had it from Martin."
+    },
+    {
+     "id": "short",
+     "if": [
+      "fourth=short"
+     ],
+     "text": "That was three lines has become a saying in Stonegate. It means that somebody knows more."
+    }
+   ]
+  },
+  {
+   "id": "loch-ness",
+   "who": "ewen",
+   "town": "Loch Ness",
+   "date": "1368-09-04",
+   "hour": 16.0,
+   "line": "He carried a letter for nine weeks and gave it to the wrong man.",
+   "first": null,
+   "wrong": "He was to put Adam's letter into the mother's hand. He gave it to a man in a blue coat who said that he knew her.",
+   "why": "Adam asks him every month whether there is an answer.",
+   "scenes": [
+    {
+     "id": "shieling",
+     "date": "1368-09-04",
+     "place": "the summer huts above Glen Urquhart",
+     "people": [
+      "ewen",
+      "ruari",
+      "muriel",
+      "adam"
+     ],
+     "because": [],
+     "what": "Before the nights get cold the herd comes down from the hill. When Ewen's father counted it through the gap in the dyke yesterday, one was missing, the red one with the white foot. So Ewen goes up to the summer huts once more, to look for her and to bring down the butter. His sister Muriel has come along with the pony, and an Englishman whom the castle has hired since the spring. He has lost four toes in Spain, and he is supposed to learn which cow is whose, though for him they are all brown. From the ridge one sees the castle on the water, and above its kitchen there is more smoke than thirteen men need.",
+     "play": "Take the pony down along the burn, and look for the red cow in the birches and by the water. She is not there. Her hide hangs on the castle wall.",
+     "choice": {
+      "id": "cow",
+      "asks": "ruari",
+      "options": [
+       {
+        "id": "say",
+        "text": "Tell his father where the hide hangs.",
+        "sets": {
+         "cow": "said"
+        }
+       },
+       {
+        "id": "hide",
+        "text": "Say that he has not found her.",
+        "sets": {
+         "cow": "silent"
+        }
+       },
+       {
+        "id": "ask",
+        "text": "Ask the Englishman what they had for supper.",
+        "sets": {
+         "cow": "asked"
+        },
+        "then": "Adam looks at the hill. Beef, he says. He did not ask whose."
+       }
+      ]
+     }
+    },
+    {
+     "id": "into-her-hand",
+     "date": "1369-02-09",
+     "place": "the gatehouse at Urquhart",
+     "people": [
+      "ewen",
+      "adam",
+      "maurice",
+      "bethoc"
+     ],
+     "because": [
+      "shieling"
+     ],
+     "what": "Bethoc goes south with hides as soon as the pass is open, and Ewen goes with her for the first time. On the bridge the Englishman gives him a folded letter with a thumb of brown wax, and twopence. It is for his mother. It has to go into her hand, he says, and he makes Ewen say it after him until he gets it right. Ewen has more English than he shows, and nearly all of it is about cattle.",
+     "play": "Say the name of the village until he has it. Wharram. Pack the ponies.",
+     "choice": {
+      "id": "word",
+      "asks": "adam",
+      "options": [
+       {
+        "id": "swear",
+        "text": "He puts it into her hand.",
+        "sets": {
+         "word": "sworn"
+        }
+       },
+       {
+        "id": "try",
+        "text": "Tell him that he'll try.",
+        "sets": {
+         "word": "tried"
+        }
+       },
+       {
+        "id": "coin",
+        "text": "Take the letter, and give him back one of the pennies because it is on the way.",
+        "sets": {
+         "word": "half"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "blue-coat",
+     "date": "1369-04-12",
+     "place": "Stonegate at York",
+     "people": [
+      "ewen",
+      "martin",
+      "stephen",
+      "bethoc"
+     ],
+     "because": [
+      "into-her-hand"
+     ],
+     "what": "York is louder than the sea. Bethoc has sold the hides and wants to be gone before the tolls go up. Nobody here knows Wharram, or nobody understands how Ewen says it. At a writer's bench he holds up the letter. He says that it is from Adam. A man in a blue coat stops chewing his apple and says the name of the village just as Adam says it. He comes from there, and he knows the mother, who has a bad hand and a good tongue. The writer behind the bench looks at his pen.",
+     "play": "Bethoc whistles at the corner. There is time for one question.",
+     "choice": {
+      "id": "gave",
+      "asks": "stephen",
+      "options": [
+       {
+        "id": "name",
+        "text": "Ask him what she is called.",
+        "sets": {
+         "gave": "asked"
+        },
+        "then": "Margaret, says the man in the blue coat without having to think, and that is right."
+       },
+       {
+        "id": "give",
+        "text": "Give it to him.",
+        "sets": {
+         "gave": "trusted"
+        }
+       },
+       {
+        "id": "pay",
+        "text": "Give it to him, and the twopence as well.",
+        "sets": {
+         "gave": "paid"
+        },
+        "then": "He takes both and says that she will be very glad."
+       }
+      ]
+     }
+    },
+    {
+     "id": "no-answer",
+     "date": "1369-05-20",
+     "place": "the wall at Urquhart",
+     "people": [
+      "ewen",
+      "adam",
+      "muriel"
+     ],
+     "because": [
+      "blue-coat"
+     ],
+     "what": "The child has been born, and she is called Margaret. Adam stands on the wall and looks at the road to the south, as if an answer could come by itself. He would like to know whether she said anything when Ewen gave it to her.",
+     "play": "He asks it lightly. His hand is on the stone.",
+     "choice": {
+      "id": "answer",
+      "asks": "adam",
+      "options": [
+       {
+        "id": "lie",
+        "text": "She cried.",
+        "sets": {
+         "answer": "lied"
+        }
+       },
+       {
+        "id": "half",
+        "text": "I gave it to a man who knows her.",
+        "sets": {
+         "answer": "half"
+        }
+       },
+       {
+        "id": "true",
+        "text": "I never saw her.",
+        "sets": {
+         "answer": "true"
+        },
+        "then": "Adam nods for a while, and then he asks what colour the coat was that the man had on."
+       }
+      ]
+     }
+    },
+    {
+     "id": "lammas",
+     "date": "1369-08-01",
+     "place": "the fields of Wharram",
+     "people": [
+      "ewen",
+      "margaret",
+      "william",
+      "walter"
+     ],
+     "because": [
+      "no-answer",
+      "hands"
+     ],
+     "what": "In August the people of the marches may go into other counties to reap, because that is an old right. Ewen is no man of the marches, but in this year every village takes whoever comes with a sickle. Ewen has walked for five weeks with a sickle in his belt. At Wharram there are hands for half of the corn. The old woman who brings the water round has one bad hand. He has practised the sentence since Perth. In the evening he sees four bowls on her table and three people, and understands that no letter has ever come. He had promised to put it into her hand, so he says nothing. First he wants to find the man in the blue coat.",
+     "play": "Reap until noon. She comes along the row with the jug, and he is the last one.",
+     "choice": {
+      "id": "tells",
+      "asks": "margaret",
+      "options": [
+       {
+        "id": "north",
+        "text": "From the north.",
+        "sets": {
+         "tells": "north"
+        },
+        "then": "That is a big place, says Margaret, and gives him the jug."
+       },
+       {
+        "id": "water",
+        "text": "From a long water.",
+        "sets": {
+         "tells": "water"
+        },
+        "then": "She looks at his shoes and says that he must have come round it on foot."
+       },
+       {
+        "id": "bowl",
+        "text": "Ask her for whom the fourth bowl is.",
+        "sets": {
+         "tells": "bowl"
+        },
+        "then": "For whoever comes, says Margaret. It is the same answer that he knows from home."
+       }
+      ]
+     }
+    }
+   ],
+   "teaches": [
+    {
+     "lesson": "walk",
+     "when": "down from the hill",
+     "who": "ruari",
+     "what": "Yesterday the whole herd came down here, and the path is nothing but mud. Whoever is looking for a cow has to go round by the burn in any case.",
+     "quick": "Whoever knows the hill cuts across the shoulder of it."
+    },
+    {
+     "lesson": "talk",
+     "when": "at the gap in the dyke",
+     "who": "ruari",
+     "what": "His father wants to know where the red one is. What Ewen says about it is the first thing that he chooses.",
+     "quick": "X goes on to the next line at any time."
+    },
+    {
+     "lesson": "carry",
+     "when": "at the huts",
+     "who": "muriel",
+     "what": "The butter goes down today. She puts the tub into his arms and laughs when he sets it down after ten steps.",
+     "quick": "It can go on the pony."
+    },
+    {
+     "lesson": "horse",
+     "when": "at the ford",
+     "who": "muriel",
+     "what": "The pony stands still before the water. It does not help to pull her, so he walks ahead with the rope and gets on when they are across.",
+     "quick": "Whoever has ridden before stays dry."
+    },
+    {
+     "lesson": "light",
+     "when": "on the path in the birches",
+     "who": "ruari",
+     "what": "Fir roots burn like candles. His father lights one at the last hut and gives it to him, because it is dark under the trees.",
+     "quick": "On a clear night he can do without."
+    },
+    {
+     "lesson": "eat",
+     "when": "at his father's fire",
+     "who": "muriel",
+     "what": "There is oatcake with the new cheese, and the Englishman gets the end that is burnt.",
+     "quick": "He can take it along in the pack."
+    },
+    {
+     "lesson": "sleep",
+     "when": "in the house in the glen",
+     "who": "ruari",
+     "what": "Heather, with the tops upwards. The one who sleeps nearest to the door gets up when the dog barks.",
+     "quick": "Any dry place does."
+    },
+    {
+     "lesson": "work",
+     "when": "below the castle",
+     "who": "duncan",
+     "what": "Duncan pays a penny for a day of carrying stones up to the roof. He writes down two.",
+     "quick": "Cutting wood for the kitchen pays the same."
+    },
+    {
+     "lesson": "buy",
+     "when": "at the shore",
+     "who": "bethoc",
+     "what": "A boat has salt and needles from Inverness. Ewen has a penny and his father a long list.",
+     "quick": "He can go to Inverness himself."
+    },
+    {
+     "lesson": "sword",
+     "when": "in the gatehouse",
+     "who": "adam",
+     "what": "Thirteen spears and four swords, and none of them has been out of its corner since Easter. Adam lets him hold one, and then it has to go back before Duncan counts them.",
+     "quick": "Whoever has drawn it once is asked where the dragon is."
+    },
+    {
+     "lesson": "fight",
+     "when": "in the yard of the castle",
+     "who": "adam",
+     "what": "Adam cannot run any more, so he stands still and lets Ewen come. He always says beforehand where he is going to hit, and it still hurts.",
+     "quick": "He can ask for another lesson, or not."
+    },
+    {
+     "lesson": "law",
+     "when": "at the gate",
+     "who": "duncan",
+     "what": "A man from over the water has a cow at home with a cut ear, and Ruari says that it is his. Duncan holds court on the bridge. Who saw it, and will he swear?",
+     "quick": "Whoever has seen nothing has to say nothing."
+    }
+   ],
+   "middle": {
+    "chosen": "He is a year and four hundred miles away from it, and the letter that leads him there is not written yet.",
+    "levy": "At the shore of Inverness they hear that the English want archers again, against somebody else this time.",
+    "first": "He meets the sickness on the road, at the Tyne, and sleeps in the fields from there.",
+    "hands": "He reaps for sixpence a day, and teaches them a song.",
+    "seal": "He knows the blue coat before anybody has read a word. When they all run after the man, he looks for the coat, and the constable has it.",
+    "letter": "He has asked for the coat every week, and it was the king's. Now he takes the letter out of the lining and puts it into her hand.",
+    "ponies": "He is Bethoc's lad again and pays nothing.",
+    "pass": "He finds the track when nobody else sees one.",
+    "gate": "He is asked at the gate where he has been so long.",
+    "hut": "It is his sister's house. He has to say to whom he gave the letter.",
+    "roll": "He knows every one in the glen who can stand still for a morning.",
+    "count": "He is counted twice, once on each side.",
+    "water": "Two of the ponies are his father's, and he knows one of those who come.",
+    "boat": "He has the oars, for he knows the water.",
+    "friars": "He carries messages between the friars and the glen until Adam can stand."
+   },
+   "ways": {
+    "york": "With Bethoc's ponies to Perth, and beside Simon Tait from there.",
+    "wharram": "From York over the wolds, a day on foot."
+   },
+   "ends": [
+    {
+     "id": "lied",
+     "if": [
+      "answer=lied"
+     ],
+     "text": "March 1370. Adam packs. She cried, he says. You told me so in May. How did you know that she would? Ewen says that it was a guess."
+    },
+    {
+     "id": "half",
+     "if": [
+      "answer=half"
+     ],
+     "text": "March 1370. Adam packs. A man who knows her, he says. You could have said that he knew me as well."
+    },
+    {
+     "id": "true",
+     "if": [
+      "answer=true"
+     ],
+     "text": "March 1370. Adam packs, and gives Ewen the key to the house and the twopence that are left. He knows nobody, he says, who tells one so quickly when it has gone wrong."
+    },
+    {
+     "id": "red-cow",
+     "if": [
+      "cow=said"
+     ],
+     "text": "Ruari got four shillings for the red cow with the white foot, and she was worth seven. It is the only cow that Urquhart has ever paid for."
+    },
+    {
+     "id": "hide",
+     "if": [
+      "cow=silent"
+     ],
+     "text": "The hide of the red cow still hangs on the castle wall. Ruari has walked past it all winter and has asked Ewen nothing."
+    },
+    {
+     "id": "beef",
+     "if": [
+      "cow=asked"
+     ],
+     "text": "Adam does not eat beef at the castle any more unless he has seen the ears."
+    },
+    {
+     "id": "sworn",
+     "if": [
+      "word=sworn"
+     ],
+     "text": "Into her hand, Ewen has promised, and in the end he did it, with nothing in it."
+    },
+    {
+     "id": "tried",
+     "if": [
+      "word=tried"
+     ],
+     "text": "I'll try has become a saying at Urquhart. It means that something will take a year."
+    },
+    {
+     "id": "penny",
+     "if": [
+      "word=half"
+     ],
+     "text": "Adam still has the penny that Ewen gave back. He says that it was half a delivery."
+    },
+    {
+     "id": "right-name",
+     "if": [
+      "gave=asked"
+     ],
+     "text": "The man in the blue coat knew her name. Ewen has thought about it a good deal, and has not found out what he should have asked."
+    },
+    {
+     "id": "trusted",
+     "if": [
+      "gave=trusted"
+     ],
+     "text": "Ewen looks at coats now before he looks at faces."
+    },
+    {
+     "id": "twopence",
+     "if": [
+      "gave=paid"
+     ],
+     "text": "Stephen had twopence from Ewen for keeping a letter to himself. Nobody has ever paid him better."
+    },
+    {
+     "id": "big-place",
+     "if": [
+      "tells=north"
+     ],
+     "text": "The north is a big place, says Ewen now when somebody asks him where he was. He has it from an old woman in a field."
+    },
+    {
+     "id": "round-it",
+     "if": [
+      "tells=water"
+     ],
+     "text": "Margaret knew the lad who had come round a long water on foot, when he put the letter into her hand. You might have said it in August, she said."
+    },
+    {
+     "id": "whoever",
+     "if": [
+      "tells=bowl"
+     ],
+     "text": "Muriel and Margaret both put out a bowl for whoever comes. Ewen is the only one who has eaten from each of them."
+    }
+   ]
+  }
+ ]
+}

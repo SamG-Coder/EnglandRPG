@@ -169,6 +169,7 @@ struct Frame {
     stands: Vec4,
     lens: Vec4,
     held: UVec4,
+    compass: crate::legend::compass::Words,
 }
 
 #[repr(C)]
@@ -817,7 +818,7 @@ impl Film {
             glossy: live(16)?,
             signal: live(16)?,
             reflections: live(16)?,
-            label: Buffer::new(g, crate::legend::BYTES, Usage::STORAGE_BUFFER, true)?,
+            label: Buffer::new(g, crate::legend::bytes(output), Usage::STORAGE_BUFFER, true)?,
             legend: crate::legend::Legend::default(),
             past: remembers.then(|| Past::new(g, n)).transpose()?,
             nothing: Buffer::new(g, 64, Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC, false)?,
@@ -1057,6 +1058,13 @@ impl Renderer {
         self.film.legend.dark = dark;
     }
 
+    /// The points of the compass at the top, and what waits for him. It is gone
+    /// again unless every picture asks for it.
+    pub fn points(&mut self, compass: Option<&crate::legend::compass::Compass>) -> Result<()> {
+        let f = &mut self.film;
+        f.legend.points(compass, f.output, &f.label)
+    }
+
     pub fn notice(&mut self, text: crate::legend::Text, alpha: f32) -> Result<()> {
         let f = &mut self.film;
         f.legend.update(text, alpha, f.output, &f.label)
@@ -1134,6 +1142,7 @@ impl Renderer {
     }
     pub fn set_pose(&mut self, pose: Pose) {
         if pose.camera != self.place.pose.camera
+            || self.place.pose.focus != pose.focus
             || self.place.pose.transforms != pose.transforms
             || self.place.pose.dress != pose.dress
             || self.place.pose.light != pose.light
@@ -1355,8 +1364,14 @@ impl Renderer {
             soaked: self.place.pose.soaked,
             clay: self.place.clay,
             stands: self.place.stands,
-            lens: self.place.lens,
+            lens: match self.place.pose.focus {
+                Some([opening, far, through]) => {
+                    Vec4::new(self.place.lens.x, opening, far, through)
+                }
+                None => self.place.lens,
+            },
             held: held::Held::frame(self.held.as_ref()),
+            compass: f.legend.compass(),
             torches,
             sparks,
             sight: crate::legend::sight(self.mark, self.dot, self.camera, f.output),
@@ -1718,7 +1733,8 @@ impl Renderer {
             rain::expose(&self.q, p, &frame, &f.encoded);
         }
         if let Some(sr) = self.dlss.as_ref().filter(|_| display) {
-            sr.display(&self.q, descriptor);
+            let soft = frame.lens.y > 0. && frame.lens.w == 0.;
+            sr.display(&self.q, descriptor, soft);
             self.q.stamp();
             self.q.probe("display");
         } else if display {

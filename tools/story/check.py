@@ -24,6 +24,8 @@ DATA = Path(__file__).resolve().parents[2] / "assets" / "story"
 WALKS = 4000
 #: Miles from the village, and how far a loaded cart gets in a day.
 MILES = {"pocklington": 10, "malton": 6.5, "driffield": 11, "kilham": 13, "beverley": 19}
+#: The same along the road north, from one place to the next.
+NORTH = {"village": 0, "york": 22, "durham": 90, "tweed": 172, "perth": 262, "mounth": 312, "urquhart": 392, "inverness": 407}
 CART = 14
 MARKETS = {"pocklington": {2, 5}}
 #: Real people may be spoken of. They do not act.
@@ -75,6 +77,9 @@ def feasts(year):
         "On All Souls' Day": number(y + "-11-02"),
         "From Ascension Day": easter(year) + 39,
         "the Sunday after Midsummer": after(y + "-06-24", 6),
+        "On Saint Thomas's day": number(y + "-12-21"),
+        "On the night of Epiphany": number(y + "-01-06"),
+        "On Easter Day": easter(year),
     }
 
 
@@ -221,10 +226,16 @@ def check_dates(arc, _people):
         yield "souls: sanctuary does not last forty days"
 
 
+def north(place):
+    """How far up the road this is. Whatever is not on it is near the village."""
+    return next((far for name, far in NORTH.items() if name in place.lower()), 0)
+
+
 def check_roads(arc, _people):
     for a, b in zip(arc["scenes"], arc["scenes"][1:]):
         both = set(a["people"]) & set(b["people"])
         far = max((MILES[p] for p in MILES if p in (a["place"] + " " + b["place"]).lower()), default=0)
+        far = max(far, abs(north(a["place"]) - north(b["place"])))
         days = number(b["date"]) - number(a["date"])
         if both and a["place"] != b["place"] and far > CART * max(days, 0.5):
             yield f"{b['id']}: {far} miles are too far since {a['id']}"
@@ -268,7 +279,7 @@ def check_text(arc, _people):
     for line in arc["account"]:
         if re.match(r"(He|She|They|It|His|Her|Their)\b", line["text"]):
             yield f"account: '{line['id']}' does not say who"
-        if line["at"] not in ("table", "walk", "later") or ("promise" in line) != (line["at"] == "table"):
+        if line["at"] not in ("table", "walk", "later", "north") or ("promise" in line) != (line["at"] == "table"):
             yield f"account: '{line['id']}' is heard in the wrong place"
     for s in arc["scenes"]:
         for who in s["people"]:
@@ -339,6 +350,20 @@ def effects(arc, flag, value):
     return found
 
 
+def comes_of(arc, sets):
+    """The lines and turns that are open to whoever has chosen all of this."""
+
+    def open_to(terms):
+        own = [term for term in terms or () if re.match(r"\w+", term)[0] in sets]
+        return bool(own) and meets(own, sets)
+
+    found = {line["id"] for line in arc["account"] if open_to(line["if"])}
+    for s in arc["scenes"]:
+        parts = [s.get("if")] + [o.get("needs") for o in s.get("choice", {}).get("options", ())]
+        found |= {"scene " + s["id"] for terms in parts if open_to(terms)}
+    return found
+
+
 def check_choices(arc, _people):
     for s in arc["scenes"]:
         choice = s.get("choice")
@@ -348,8 +373,8 @@ def check_choices(arc, _people):
         for o in choice["options"]:
             if not o.get("sets"):
                 yield f"{s['id']}: '{o['id']}' is forgotten at once"
-            for flag, value in o.get("sets", {}).items():
-                what.setdefault(o["id"], set()).update(effects(arc, flag, value))
+            if o.get("sets"):
+                what[o["id"]] = comes_of(arc, o["sets"])
         for one, all_of_it in what.items():
             if not all_of_it:
                 yield f"{s['id']}: '{one}' changes nothing"
@@ -422,8 +447,11 @@ def check_shape(arc, _people):
     for part in parts:
         if not any(s["part"] == part and "choice" in s for s in arc["scenes"]):
             yield f"part {part}: he decides nothing"
-    home, last = (next(s for s in arc["scenes"] if s["id"] == name) for name in ("home", "green"))
-    if "looks past him" not in home["what"] or "looking past him" not in last["what"]:
+    home, year, last = (next(s for s in arc["scenes"] if s["id"] == name) for name in ("home", "green", "again"))
+    if "looks past him" not in home["what"] or "looking past him" not in year["what"]:
+        yield "the end of the year does not answer his coming home"
+    asks = "Adam seeing to the horse"
+    if last is not arc["scenes"][-1] or asks not in home["what"].replace("asks whether Adam is", "Adam") or asks not in last["what"]:
         yield "the last scene does not answer his coming home"
     count = Counter(w for s in arc["scenes"] for w in s["people"])
     for promise in arc["promises"].values():
@@ -431,7 +459,58 @@ def check_shape(arc, _people):
             yield f"{promise['asks']} asks for something and is not seen again"
 
 
+def talks():
+    """The talks that can be played, by their names."""
+    all_of_them = sorted((DATA / "talks").glob("*.json"))
+    return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in all_of_them}
+
+
+def check_talks(arc, people):
+    """A talk says what the story says: the same people, days and choices."""
+    scenes = {s["id"]: s for s in arc["scenes"] + arc.get("_own", [])}
+    names = set()
+    for name, talk in arc.get("_talks", {}).items():
+        scene = scenes.get(talk["arc"])
+        if talk["id"] != name or not scene:
+            yield f"{name}: belongs to no scene"
+            continue
+        names.add(name)
+        there = {talk.get("by", "william"), talk["with"], *talk.get("others", ())}
+        for who in there - set(scene["people"]):
+            yield f"{name}: {who} is not in the scene {scene['id']}"
+        first, last = talk.get("days", (scene["date"], scene["date"]))
+        until = scene.get("until", scene["date"])
+        if not scene["date"] <= first <= until or last < first or number(last) - number(until) > 7:
+            yield f"{name}: {first} to {last} are not the days of {scene['id']}"
+        if talk.get("after") and talk["after"] not in names and talk["after"] not in arc["_talks"]:
+            yield f"{name}: comes after a talk that nobody has"
+        options = {o["id"]: o for o in scene.get("choice", {}).get("options", ())}
+        own = {(f, v) for o in options.values() for f, v in o.get("sets", {}).items()}
+        said, asked = set(), False
+        for part in talk["parts"].values():
+            for turn in part:
+                if "say" in turn and turn["who"] not in there:
+                    yield f"{name}: {turn['who']} is not there"
+                texts = [turn["say"]] if "say" in turn else [c["say"] for c in turn.get("ask", ())]
+                for text in texts:
+                    for why, pattern in WRONG.items():
+                        for hit in re.finditer(pattern, text, re.IGNORECASE):
+                            yield f"{name}: '{hit[0]}' is {why}"
+                for choice in turn.get("ask", ()):
+                    sets = set(choice.get("sets", {}).items())
+                    asked |= bool(sets)
+                    said |= sets
+                    for flag, value in sets - own:
+                        yield f"{name}: the story knows no {flag}={value}"
+                    for option in options.values():
+                        if sets and sets == set(option["sets"].items()) and choice.get("pence", 0) != option.get("pence", 0):
+                            yield f"{name}: '{option['id']}' costs something else in the story"
+        if asked and own - said:
+            yield f"{name}: nobody can choose {', '.join(sorted('='.join(it) for it in own - said))}"
+
+
 TESTS = [
+    check_talks,
     check_dates,
     check_roads,
     check_people,
@@ -468,6 +547,10 @@ def spoil(arc, people):
         change(a, p)
         return words, a, p
 
+    yield edit("the story knows no", lambda a, p: a["_talks"]["home-table"]["parts"]["start"][-1]["ask"][0].update(sets={"home": "sea"}))
+    yield edit("nobody can choose", lambda a, p: a["_talks"]["home-table"]["parts"]["start"][-1]["ask"].pop())
+    yield edit("is not in the scene", lambda a, p: a["_talks"]["home-richard"].update({"with": "nicholas"}))
+    yield edit("are not the days", lambda a, p: a["_talks"]["home-margaret"].update(days=["1368-10-04", "1368-10-09"]))
     yield edit("another day", lambda a, p: scene(a, "chosen").update(date="1368-09-28"))
     yield edit("no Sunday", lambda a, p: scene(a, "seal").update(date="1369-09-24"))
     yield edit("no market", lambda a, p: scene(a, "market").update(date="1368-09-15"))
@@ -491,7 +574,9 @@ def spoil(arc, people):
     yield edit("could be left out", lambda a, p: scene(a, "key")["because"].remove("call"))
     yield edit("nearly the same", lambda a, p: [v.get("counts", {}).pop("smoke", 0) for v in a["account"]])
     yield edit("into the ground", lambda a, p: a["village"].update(hands=12))
-    yield edit("does not answer", lambda a, p: scene(a, "green").update(what="He goes to bed."))
+    yield edit("end of the year does not answer", lambda a, p: scene(a, "green").update(what="He goes to bed."))
+    yield edit("last scene does not answer", lambda a, p: scene(a, "again").update(what="He goes to bed."))
+    yield edit("too far", lambda a, p: scene(a, "gate").update(date="1369-12-10"))
     yield edit("after a defeat", lambda a, p: scene(a, "seal")["fight"].pop("lost"))
     yield edit("a defeat changes nothing", lambda a, p: scene(a, "market")["fight"]["lost"].update(sets={"nose": "red"}))
     yield edit("does not say who", lambda a, p: a["account"][-1].update(text="He still has it."))
@@ -508,6 +593,9 @@ def register():
 
 def main():
     arc = json.loads((DATA / "arc.json").read_text(encoding="utf-8"))
+    arc["_talks"] = talks()
+    book = json.loads((DATA / "beginnings.json").read_text(encoding="utf-8"))
+    arc["_own"] = [s for start in book["beginnings"] for s in start["scenes"]]
     people = register()
     if "--mutate" in sys.argv:
         missed = 0

@@ -78,6 +78,9 @@ fn chamber(center: Vec3) -> Result<Scene> {
             barriers: vec![],
             plants: vec![],
             patches: Default::default(),
+            solids: Default::default(),
+            doors: vec![],
+            lofts: vec![],
             looks: Default::default(),
             instances: vec![],
             trough: None,
@@ -286,7 +289,8 @@ fn downpour_stays_outside_the_sealed_shell() -> Result<()> {
             let end = data.len() - (sky::AIR[0] * sky::AIR[1]) as usize;
             let columns = &data[end - rain::CELLS as usize..end];
             assert!(columns.iter().all(|v| v.is_finite()));
-            for level in columns.chunks_exact(n * n) {
+            // Behind both lies where the eaves drip.
+            for level in columns.chunks_exact(n * n).take(2) {
                 let hit = level[n / 2 * n + n / 2];
                 assert!((hit.x - (center.z + 4.)).abs() < 0.001, "roof at {hit:?}");
                 assert_eq!([hit.y, hit.w], [0.; 2]); // opaque, non-ground roof

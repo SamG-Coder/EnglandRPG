@@ -27,7 +27,7 @@ impl Renderer {
         );
         self.listener = Some(Buffer::new(
             &self.g,
-            (64 * size_of::<Vec4>()) as u64,
+            (crate::sound::SAMPLES * size_of::<Vec4>()) as u64,
             Usage::SHADER_DEVICE_ADDRESS,
             true,
         )?);
@@ -40,7 +40,7 @@ impl Renderer {
             .listener
             .as_ref()
             .ok_or_else(|| anyhow::anyhow!("listener disabled"))?;
-        let mut probes = [Vec4::ZERO; 64];
+        let mut probes = [Vec4::ZERO; crate::sound::SAMPLES];
         sensor.read_into(&mut probes)?;
         Ok(crate::sound::Field::measure(
             &probes,

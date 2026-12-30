@@ -374,28 +374,58 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
         vec3 pos=(objects[h.objectID].current*vec4(local,1.)).xyz;
         vec3 up=normalize(vec3(-frame.fall.xy,1.));
         float face=dot(surfaceNormal,up);
-        float amount=frame.storm.z*rainExposure(pos);
+        float amount=frame.storm.z*(surfaceNormal.z>.75?rainReached(pos):rainExposure(pos));
         amount*=sheet?.87:.11+.89*smoothstep(.02,.84,face);
         bool earth=isEarth(a);
         float porous=earth?mix(1.,.46,turf):sheet?.34:materialLayer(objects[h.objectID].flags)==SKIN_LAYER?.12:.71;
         float pool=0.;
+        // Under the eaves it is wet however dry it is behind them.
+        float under=surfaceNormal.z>.6 && h.t<26.?dripWater(pos):0.;
+        amount=max(amount,under*frame.storm.z);
         if(earth && amount>.02 && turf<.93) {
             float pores=soilPores(pos);
             pool=soilFilm(pos,pores,amount,surfaceNormal.z,turf);
+            pool=max(pool,.86*smoothstep(.35,.95,under)*(1.-turf)*smoothstep(.90,.97,surfaceNormal.z));
             amount*=.76+.24*pores;
             // A thin standing film smooths the soil's microrelief. Retain
             // the geometric normal for masking and ray offsets.
             vec3 film=vec3(0.,0.,1.);
-            if(pool>.25)film=normalize(film+vec3(impactSlopes(pos,h.t),0.));
+            if(pool>.25)film=normalize(film+vec3(impactSlopes(pos,h.t)+dripSlopes(pos,h.t),0.));
             n=normalize(mix(n,film,.92*pool));
         }
+#ifdef KNOWS_SURFACES
+        // Tiles and stone carry the water off, straw drinks it. Wet stones are
+        // far darker than dry ones, and the sky shows in them.
+        if(eyeRay && !earth && !sheet && amount>.05 && a.tex.z>=0. && face>.25) {
+            uint kind=surfaceLayer(uint(a.tex.z))&31u;
+            bool hard=kind==STONE_KIND || kind==CERAMIC_KIND;
+            if(hard || kind==WOOD_KIND) {
+                porous*=hard?2.1:1.4;
+                float shine=amount*smoothstep(.25,.75,face);
+                if(face<.93) {
+                    // A roof is under water after the first minute, more or
+                    // less of it makes no difference to how it shines.
+                    shine=smoothstep(.05,.55,amount)*smoothstep(.22,.5,face);
+                    vec2 runs;
+                    n=roofRun(pos,normalize(mix(n,surfaceNormal,.8*shine)),h.t,runs);
+                    roughness=mix(roughness,.07,shine*(.72+.28*max(runs.x,runs.y)));
+                    spec=mix(spec,.055+.30*min(1.,runs.y),shine);
+                    rho*=1.-.68*runs.x*shine;
+                } else if(hard) {
+                    roughness=mix(roughness,.20,.72*shine);
+                    n=normalize(mix(n,surfaceNormal,.45*shine)+vec3(.6*impactSlopes(pos,h.t)*shine,0.));
+                }
+            }
+        }
+#endif
         rho*=1.-(1.-metal)*min(.65,.37*porous*amount+.19*pool);
         // Wet blades darken, but their differently tilted faces cannot
         // carry one continuous glossy film. Preserve the rough turf lobe
         // even when a whole patch is smaller than a pixel. Bare ground
         // and standing water retain their own reflections.
         float filmWeight=earth?amount*(1.-.88*turf):amount;
-        roughness=mix(roughness,max(.23,roughness*(sheet?.52:.63)),filmWeight);
+        // What is smoother than such a film already stays so.
+        roughness=mix(roughness,max(min(.23,roughness),roughness*(sheet?.52:.63)),filmWeight);
         roughness=mix(roughness,.14,pool);
         spec=mix(spec,max(spec,earth?.051:.042),filmWeight);
         spec=mix(spec,.23,pool);

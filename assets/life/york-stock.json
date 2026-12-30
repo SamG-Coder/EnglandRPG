@@ -6089,53 +6089,57 @@
   },
   {
    "who": "york-henry-naburn",
-   "coins": 480,
+   "coins": 120,
    "has": [
     {
-     "kind": "russet-cote",
-     "count": 1,
-     "worn": 0.05
+     "kind": "leather-girdle",
+     "count": 4,
+     "worn": 0.1
     },
     {
-     "kind": "russet-hood",
+     "kind": "leather-pouch",
      "count": 2,
-     "worn": 0.15
+     "worn": 0.1
     },
     {
-     "kind": "wool-hose",
-     "count": 1,
+     "kind": "scabbard",
+     "count": 2,
      "worn": 0.25
     }
    ],
    "comes": [
     {
-     "kind": "russet-cote",
+     "kind": "leather-girdle",
      "on": "wednesday",
-     "up_to": 1,
-     "costs": 108,
+     "up_to": 4,
+     "costs": 24,
      "basis": "C"
     },
     {
-     "kind": "russet-hood",
+     "kind": "leather-pouch",
      "on": "wednesday",
      "up_to": 2,
-     "costs": 54,
+     "costs": 18,
      "basis": "C"
     },
     {
-     "kind": "wool-hose",
-     "on": "monday",
-     "up_to": 1,
+     "kind": "scabbard",
+     "on": "wednesday",
+     "up_to": 2,
      "costs": 24,
      "basis": "C"
     }
    ],
    "shop": "ousegate-sells-17",
    "buys": [
-    "clothes"
+    "clothes",
+    "scabbard",
+    "goods"
    ],
    "repairs": [
-    "clothes"
+    "clothes",
+    "scabbard",
+    "goods"
    ],
    "basis": "C, after the trade"
   },
@@ -6724,19 +6728,14 @@
    "coins": 480,
    "has": [
     {
-     "kind": "blue-cote",
+     "kind": "russet-cote",
      "count": 1,
-     "worn": 0.05
+     "worn": 0.2
     },
     {
-     "kind": "madder-hood",
-     "count": 1,
-     "worn": 0.05
-    },
-    {
-     "kind": "grey-hood",
-     "count": 1,
-     "worn": 0.1
+     "kind": "russet-hood",
+     "count": 2,
+     "worn": 0.25
     },
     {
      "kind": "wool-hose",
@@ -6746,24 +6745,17 @@
    ],
    "comes": [
     {
-     "kind": "blue-cote",
+     "kind": "russet-cote",
      "on": "wednesday",
      "up_to": 1,
      "costs": 108,
      "basis": "C"
     },
     {
-     "kind": "madder-hood",
+     "kind": "russet-hood",
      "on": "wednesday",
-     "up_to": 1,
-     "costs": 27,
-     "basis": "C"
-    },
-    {
-     "kind": "grey-hood",
-     "on": "wednesday",
-     "up_to": 1,
-     "costs": 27,
+     "up_to": 2,
+     "costs": 54,
      "basis": "C"
     },
     {
@@ -6840,6 +6832,70 @@
    "coins": 480,
    "has": [
     {
+     "kind": "blue-cote",
+     "count": 1,
+     "worn": 0.1
+    },
+    {
+     "kind": "madder-hood",
+     "count": 1,
+     "worn": 0.2
+    },
+    {
+     "kind": "grey-hood",
+     "count": 1,
+     "worn": 0.05
+    },
+    {
+     "kind": "wool-hose",
+     "count": 1,
+     "worn": 0.15
+    }
+   ],
+   "comes": [
+    {
+     "kind": "blue-cote",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 108,
+     "basis": "C"
+    },
+    {
+     "kind": "madder-hood",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 27,
+     "basis": "C"
+    },
+    {
+     "kind": "grey-hood",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 27,
+     "basis": "C"
+    },
+    {
+     "kind": "wool-hose",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 24,
+     "basis": "C"
+    }
+   ],
+   "shop": "foss-sells-11",
+   "buys": [
+    "clothes"
+   ],
+   "repairs": [
+    "clothes"
+   ],
+   "basis": "C, after the trade"
+  },
+  {
+   "who": "york-nicholas-tollerton",
+   "coins": 480,
+   "has": [
+    {
      "kind": "grey-cote",
      "count": 1,
      "worn": 0.15
@@ -6852,7 +6908,7 @@
     {
      "kind": "blue-hood",
      "count": 1,
-     "worn": 0.1
+     "worn": 0.25
     }
    ],
    "comes": [
@@ -6875,58 +6931,6 @@
      "on": "wednesday",
      "up_to": 1,
      "costs": 27,
-     "basis": "C"
-    }
-   ],
-   "shop": "foss-sells-11",
-   "buys": [
-    "clothes"
-   ],
-   "repairs": [
-    "clothes"
-   ],
-   "basis": "C, after the trade"
-  },
-  {
-   "who": "york-nicholas-tollerton",
-   "coins": 480,
-   "has": [
-    {
-     "kind": "russet-cote",
-     "count": 1,
-     "worn": 0.25
-    },
-    {
-     "kind": "russet-hood",
-     "count": 2,
-     "worn": 0.15
-    },
-    {
-     "kind": "wool-hose",
-     "count": 1,
-     "worn": 0.1
-    }
-   ],
-   "comes": [
-    {
-     "kind": "russet-cote",
-     "on": "wednesday",
-     "up_to": 1,
-     "costs": 108,
-     "basis": "C"
-    },
-    {
-     "kind": "russet-hood",
-     "on": "wednesday",
-     "up_to": 2,
-     "costs": 54,
-     "basis": "C"
-    },
-    {
-     "kind": "wool-hose",
-     "on": "monday",
-     "up_to": 1,
-     "costs": 24,
      "basis": "C"
     }
    ],
@@ -7240,19 +7244,14 @@
    "coins": 480,
    "has": [
     {
-     "kind": "blue-cote",
+     "kind": "russet-cote",
      "count": 1,
-     "worn": 0.2
+     "worn": 0.1
     },
     {
-     "kind": "madder-hood",
-     "count": 1,
-     "worn": 0.05
-    },
-    {
-     "kind": "grey-hood",
-     "count": 1,
-     "worn": 0.15
+     "kind": "russet-hood",
+     "count": 2,
+     "worn": 0.1
     },
     {
      "kind": "wool-hose",
@@ -7262,24 +7261,17 @@
    ],
    "comes": [
     {
-     "kind": "blue-cote",
+     "kind": "russet-cote",
      "on": "wednesday",
      "up_to": 1,
      "costs": 108,
      "basis": "C"
     },
     {
-     "kind": "madder-hood",
+     "kind": "russet-hood",
      "on": "wednesday",
-     "up_to": 1,
-     "costs": 27,
-     "basis": "C"
-    },
-    {
-     "kind": "grey-hood",
-     "on": "wednesday",
-     "up_to": 1,
-     "costs": 27,
+     "up_to": 2,
+     "costs": 54,
      "basis": "C"
     },
     {
@@ -7533,41 +7525,53 @@
    "coins": 480,
    "has": [
     {
-     "kind": "grey-cote",
+     "kind": "blue-cote",
      "count": 1,
-     "worn": 0.1
+     "worn": 0.05
     },
     {
-     "kind": "grey-wool-hose",
-     "count": 2,
+     "kind": "madder-hood",
+     "count": 1,
      "worn": 0.25
     },
     {
-     "kind": "blue-hood",
+     "kind": "grey-hood",
      "count": 1,
-     "worn": 0.05
+     "worn": 0.15
+    },
+    {
+     "kind": "wool-hose",
+     "count": 1,
+     "worn": 0.2
     }
    ],
    "comes": [
     {
-     "kind": "grey-cote",
+     "kind": "blue-cote",
      "on": "wednesday",
      "up_to": 1,
      "costs": 108,
      "basis": "C"
     },
     {
-     "kind": "grey-wool-hose",
-     "on": "monday",
-     "up_to": 2,
-     "costs": 48,
-     "basis": "C"
-    },
-    {
-     "kind": "blue-hood",
+     "kind": "madder-hood",
      "on": "wednesday",
      "up_to": 1,
      "costs": 27,
+     "basis": "C"
+    },
+    {
+     "kind": "grey-hood",
+     "on": "wednesday",
+     "up_to": 1,
+     "costs": 27,
+     "basis": "C"
+    },
+    {
+     "kind": "wool-hose",
+     "on": "monday",
+     "up_to": 1,
+     "costs": 24,
      "basis": "C"
     }
    ],

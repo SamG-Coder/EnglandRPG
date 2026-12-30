@@ -246,6 +246,29 @@ def short(rng, size=SIZE, many=46):
     return m
 
 
+def close(rng, size=2.3, many=2500):
+    """The sward itself where sheep have been: leaf beside leaf, hardly as high as a thumb is
+    long, some of it gone yellow, with clover and other low herbs in it."""
+    m = kit.Mesh()
+    p = rng.uniform(-.5, .5, (many*3, 2))*size
+    rim = np.hypot(*p.T)/(.5*size)
+    tuft = noise(np.column_stack([p+rng.uniform(0., 90., 2), 0.*rim]), .085, 5)
+    p = p[(rng.random(len(p)) < np.clip(1.75-1.6*rim, 0., 1.)) & (tuft+.35*rng.random(len(p)) > .48)][:many]
+    patch = noise(np.column_stack([p+rng.uniform(0., 90., 2), 0.*p[:, 0]]), .55, 5)
+    dry = np.clip(.18+1.5*(patch-.5), 0., .8)
+    own = hues(rng, len(p), .10)*np.exp(rng.normal(0., .12, (len(p), 1)))
+    pale = DRY[rng.integers(4, size=len(p))]
+    own = np.where(rng.random((len(p), 1)) < dry[:, None], .35*own+.65*pale, own)
+    blades(m, np.column_stack([p, np.full(len(p), -.007)]), rng.uniform(0., TAU, len(p)), rng.uniform(.020, .062, len(p)), rng.uniform(.0055, .0105, len(p)),
+           rng.uniform(.35, 1.20, len(p)), own*.80, own*1.10)
+    n = 130
+    q = p[rng.integers(len(p), size=n)]+rng.normal(0., .03, (n, 2))
+    turn = rng.uniform(0., TAU, n)
+    leaflets(m, np.column_stack([q, rng.uniform(.004, .016, n)]), np.stack([np.cos(turn), np.sin(turn), 0.*turn+.25], 1), rng.uniform(.014, .034, n), rng.uniform(.010, .022, n),
+             shade(rng, [.070, .112, .034], n))
+    return m
+
+
 def rough(rng, size=SIZE, many=58):
     """Grass that nobody cuts or grazes much: tussocks to the knee and bents."""
     m = kit.Mesh()
@@ -465,6 +488,35 @@ def mayweed(rng, wide=.34):
     return m
 
 
+def ragwort(rng, high=.72):
+    """Ragwort, which nothing that grazes will touch: a few stems with torn dark leaves and
+    flat heads of yellow flowers."""
+    m = kit.Mesh()
+    n = int(rng.integers(3, 7))
+    a = rng.uniform(0., TAU, n)
+    foot = np.stack([.05*np.cos(a), .05*np.sin(a), 0.*a], 1)
+    top = foot+np.stack([.16*np.cos(a), .16*np.sin(a), high*rng.uniform(.62, 1.05, n)], 1)*rng.uniform(.8, 1.1, (n, 1))
+    stalks(m, foot, top, .0042, [.115, .098, .058])
+    for p, q in zip(foot, top):
+        k = 16
+        t = np.sort(rng.uniform(.06, .86, k))
+        turn = np.arange(k)*2.4+rng.uniform(0., TAU)
+        way = np.stack([np.cos(turn), np.sin(turn), np.full(k, .30)], 1)
+        at = p+(q-p)*t[:, None]
+        for side in (-.7, 0., .7):
+            c, s = np.cos(side), np.sin(side)
+            w = np.column_stack([way[:, 0]*c-way[:, 1]*s, way[:, 0]*s+way[:, 1]*c, way[:, 2]])
+            leaflets(m, at+w*.012, w, rng.uniform(.05, .10, k)*(1.15-.6*t), .016, shade(rng, [.052, .078, .030], k))
+        k = 34
+        r, b = .115*np.sqrt(rng.random(k)), rng.uniform(0., TAU, k)
+        head = q+np.column_stack([r*np.cos(b), r*np.sin(b), .055+.03*rng.random(k)-1.6*r**2])
+        stalks(m, np.broadcast_to(q-UP*.03, head.shape), head, .0013, [.105, .115, .045])
+        for spin in np.arange(4)*TAU/4.:
+            d = np.column_stack([np.cos(b+spin), np.sin(b+spin), 0.*b+.12])
+            leaflets(m, head, d, rng.uniform(.009, .013, k), .0075, shade(rng, [.62, .43, .035], k), .1)
+    return m
+
+
 def plantain(rng, wide=.42, many=7):
     """Waybread and knotgrass, flat on the ground where feet and hooves go."""
     m = kit.Mesh()
@@ -608,12 +660,13 @@ KINDS = {
     'Nettle': (nettle, 3, (.70, 1.15)), 'Dock': (dock, 2, (.75, 1.15)), 'Thistle': (thistle, 3, (.65, 1.15)), 'Fat hen': (goosefoot, 2, (.55, 1.15)),
     'Mugwort': (mugwort, 2, (.70, 1.05)), 'Mayweed': (mayweed, 2, (.75, 1.25)), 'Waybread': (plantain, 2, (.80, 1.30)), 'Henbane': (henbane, 1, (.75, 1.10)),
     'Burdock': (burdock, 1, (.75, 1.10)), 'Mallow': (mallow, 1, (.80, 1.15)), 'Clover': (low, 2, (.80, 1.40)), 'Dung': (dung, 2, (.75, 1.20)),
+    'Ragwort': (ragwort, 2, (.60, 1.10)),
 }
 
 # Turf in pieces: maker, how many, how wide, and the sizes of its copies.
 MATS = {
     'Short': (short, 3, SIZE, (.90, 1.15)), 'Rough': (rough, 3, SIZE, (.90, 1.15)), 'Straw': (straw, 2, 3.6, (.80, 1.40)), 'Stubble': (stubble, 2, SIZE, (1., 1.)),
-    'Short tuft': (lambda rng: short(rng, 1.9, 13), 2, 1.9, (.85, 1.20)), 'Rough tuft': (lambda rng: rough(rng, 1.7, 13), 3, 1.7, (.70, 1.15)),
+    'Close': (close, 5, 2.3, (.92, 1.12)), 'Short tuft': (lambda rng: short(rng, 1.9, 13), 2, 1.9, (.85, 1.20)), 'Rough tuft': (lambda rng: rough(rng, 1.7, 13), 3, 1.7, (.70, 1.15)),
 }
 
 

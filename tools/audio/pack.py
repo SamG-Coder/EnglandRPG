@@ -98,6 +98,20 @@ def blows(x, take):
     return knee(np.concatenate(out) * take['loudness'], .62, .92)
 
 
+def calls(x, take):
+    """Single sounds where they lie in the take, each as loud as the others, with
+    silence between them."""
+    out = np.zeros(take['takes_ms'][-1][1] * MS + 4800)
+    for a, b in take['takes_ms']:
+        y = x[max(0, a) * MS:b * MS].copy()
+        head, tail = 12 * MS, min(len(y) // 4, 400 * MS)
+        y[:head] *= np.linspace(0, 1, head)
+        y[-tail:] *= np.cos(np.linspace(0, np.pi / 2, tail)) ** 2
+        y *= take['loudness'] / max(loudest(y), 1e-6)
+        out[max(0, a) * MS:max(0, a) * MS + len(y)] = y
+    return knee(out, .62, .92)
+
+
 def even(y, seconds):
     """Take out how it slowly swells and fades, and keep how it flutters. The
     end leads into the beginning."""
@@ -116,7 +130,20 @@ def loop(x, take):
     phase = np.linspace(0, np.pi / 2, n)
     y[-n:] = y[-n:] * np.cos(phase) + y[:n] * np.sin(phase)
     y = y[n:]
-    return match(even(y, take['even_s']) if 'even_s' in take else y, .034)
+    # Single drops are far louder than all of it together.
+    return match(even(y, take['even_s']) if 'even_s' in take else y, take.get('level', .034))
+
+
+def music(folder, name, take):
+    """Both channels, as loud as every other piece. A piece that goes round leads
+    into its beginning."""
+    x = np.stack([prepare(c, [30, 18000]) for c in decode(folder / (name + '.wav'), 2)])
+    if 'join_ms' in take:
+        n = take['join_ms'] * MS
+        phase = np.linspace(0, np.pi / 2, n)
+        x[:, -n:] = x[:, -n:] * np.cos(phase) + x[:, :n] * np.sin(phase)
+        x = x[:, n:]
+    return knee(x * (.056 / level(x)), .55, .90)
 
 
 def cut(x, take):
@@ -125,27 +152,36 @@ def cut(x, take):
         if len(take['contacts_ms']) != COUNT:
             raise ValueError(f'Expected {COUNT} contacts')
         return np.concatenate([contact(x, t) for t in take['contacts_ms']])
+    if 'takes_ms' in take:
+        return calls(x, take)
     return blows(x, take) if 'begins_ms' in take else loop(x, take)
 
 
-def write(data, dest):
+def write(data, dest, quality=8):
+    channels = len(data) if data.ndim > 1 else 1
     subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y',
-                    '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-',
-                    '-map_metadata', '-1', '-c:a', 'libvorbis', '-q:a', '8',
+                    '-f', 'f32le', '-ar', str(RATE), '-ac', str(channels), '-i', '-',
+                    '-map_metadata', '-1', '-c:a', 'libvorbis', '-q:a', str(quality),
                     '-fflags', '+bitexact', '-flags:a', '+bitexact', str(dest)],
-                   input=data.astype('<f4').tobytes(), check=True)
-    decoded, = decode(dest, 1)
-    if abs(len(decoded) - len(data)) > 1024 or np.max(np.abs(decoded)) >= .999:
+                   input=data.T.astype('<f4').tobytes(), check=True)
+    decoded = decode(dest, channels).T.squeeze()
+    if abs(len(decoded) - data.shape[-1]) > 1024 or np.max(np.abs(decoded)) >= .999:
         raise ValueError(f'Check length or clipping in {dest}')
     print(f'{dest.stem:13} {len(decoded) / RATE:6.2f} s, peak {np.max(np.abs(decoded)):.3f}')
 
 
 def build(folder, output, only):
     makers = json.loads(Path(__file__).with_name('takes.json').read_text(encoding='utf-8'))
-    sources = {name: take for maker in makers.values() for name, take in maker['sources'].items()}
-    output.mkdir(parents=True, exist_ok=True)
+    sources = {name: (take, maker) for maker in makers.values() for name, take in maker['sources'].items()}
     for name in only or sources:
-        write(cut(read(folder / (name + '.wav')), sources[name]), output / (name + '.ogg'))
+        take, maker = sources[name]
+        dest = output / maker.get('folder', '') / (name + '.ogg')
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if 'music' in take:
+            data = music(folder, name, take)
+        else:
+            data = cut(read(folder / (name + '.wav')), take)
+        write(data, dest, maker.get('quality', 8))
 
 
 if __name__ == '__main__':

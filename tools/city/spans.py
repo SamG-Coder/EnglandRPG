@@ -8,7 +8,8 @@ import numpy as np
 
 import kit
 import stone
-from kit import UP
+from kit import UP, unit
+from weather import noise
 
 OAK = np.array([.125, .098, .072])
 WALL = .42                       # how thick the walls beside the street are
@@ -113,7 +114,7 @@ class Span:
         d, b = np.append(self.d, 0.), np.append(self.b, 0.)
         for u, n in ((d, -b), (b, d), (-d, b), (-b, -d)):
             stone.wall(m, c+n*r-u*r, u, n, 2*r, z+1.24, rng, start=z-.8, course=(.26, .42), block=(.5, .8), cell=.4)
-        kit.boxes(m, [c+UP*(z+1.30)], [[r+.06, r+.06, .07]], stone.quarried(stone.LIME, rng, 1), rng, np.stack([d, b, UP], 1), .03)
+        stone.worn(m, [c+UP*(z+1.30)], [[r+.06, r+.06, .07]], np.stack([d, b, UP]), stone.quarried(stone.LIME, rng, 1), rng, .034, (9, 9, 4))
 
     def pier(self, m, rng, s, side, deep, half=.75):
         """A pier that goes on under the houses beside the bridge."""
@@ -169,6 +170,37 @@ class Span:
                 tri = tri[::-1]
             kit.flat(m, tri, stone.LIME*.72, 'limestone')
 
+    def flag(self, m, rng, s, e, x, y):
+        """One slab: its outline was never straight and its arrises are gone, and where most
+        feet and wheels go it is hollow. Between two of them lie earth and grit."""
+        nu, nv = 6, 7
+        u, v = np.meshgrid(np.linspace(0., 1., nu), np.linspace(0., 1., nv), indexing='ij')
+        gap = .003+.007*rng.random()
+        edge = np.minimum(np.minimum(u, 1.-u)*(e-s), np.minimum(v, 1.-v)*(y-x))
+        p = np.stack([(s+(e-s)*u).ravel(), (x+(y-x)*v).ravel(), 0.*u.ravel()], 1)
+        rag = .024*(noise(p, .23, 61)-.5)+.010*(noise(p, .09, 62)-.5)
+        near = np.exp(-edge.ravel()/.05)
+        middle = np.array([.5*(s+e), .5*(x+y)])
+        way = p[:, :2]-middle
+        p[:, :2] -= way/np.maximum(abs(way).max(1, keepdims=True), 1e-6)*((gap+.5*abs(rag))*near)[:, None]
+        lean = rng.normal(0., .004, 3)
+        rise = lean[0]+lean[1]*(2.*u.ravel()-1.)+lean[2]*(2.*v.ravel()-1.)+.009*(noise(p, .30, 63)-.5)
+        track = np.exp(-((abs(p[:, 1])-.75)/.26)**2)+.7*np.exp(-(p[:, 1]/.42)**2)
+        rise -= .012*track*(1.-.5*near)+.014*np.exp(-edge.ravel()/.018)
+        z = self.rises(p[:, 0])+rise
+        at = self.a[None]+self.d*p[:, :1]+self.b*p[:, 1:2]
+        q = np.column_stack([at, z]).reshape(nu, nv, 3)
+        n = np.cross(np.gradient(q, axis=0), np.gradient(q, axis=1))
+        n = n*np.sign(n[..., 2:])
+        i, j = (w.ravel() for w in np.meshgrid(np.arange(nu-1), np.arange(nv-1), indexing='ij'))
+        w = i*nv+j
+        f = np.concatenate([np.stack([w, w+nv, w+nv+1], 1), np.stack([w, w+nv+1, w+1], 1)])
+        a, b, c = (q.reshape(-1, 3)[f[0, k]] for k in range(3))
+        if np.cross(b-a, c-a)[2] < 0.:
+            f = f[:, ::-1]
+        tone = kit.paint(stone.LIME*.55, rng, 1, .14, .03)[0]*np.exp(.4*(noise(p, .35, 64)-.5)-.35*near)[:, None]
+        m.add(q.reshape(-1, 3), unit(n).reshape(-1, 3), p[:, :2]+rng.uniform(0., 9., 2), tone, 'flagstone', f, .86)
+
     def deck(self, m, rng):
         """Worn flags between the walls."""
         s, end = -1.3, self.long+1.3
@@ -180,12 +212,10 @@ class Span:
                 w = min(float(rng.uniform(.5, 1.15)), self.half-x)
                 if self.half-x-w < .3:
                     w = self.half-x
-                z = rng.normal(0., .004, 4)
-                q = [np.append(self.a+self.d*u+self.b*v, self.rises(u)+r) for (u, v), r in zip(
-                    ((s+.008, x+.008), (e-.008, x+.008), (e-.008, x+w-.008), (s+.008, x+w-.008)), z)]
-                kit.flat(m, np.array(q), kit.paint(stone.LIME*.55, rng, 1, .12, .03)[0], 'flagstone')
+                self.flag(m, rng, s, e, x, x+w)
                 x += w
-            q = [np.append(self.a+self.d*u+self.b*v, self.rises(u)-.03) for u, v in (
+            # Earth and grit fill the joints nearly to the top.
+            q = [np.append(self.a+self.d*u+self.b*v, self.rises(u)-.017) for u, v in (
                 (s, -self.half), (e, -self.half), (e, self.half), (s, self.half))]
             kit.flat(m, np.array(q), [.11, .09, .07], 'loam')
             s = e

@@ -592,6 +592,8 @@ pub struct World {
     pub meadow: Buffer,
     stems: Vec<meadow::Stem>,
     poses: Vec<Instance>,
+    /// Copies that no ray meets now, by their number among all copies.
+    hidden: Vec<usize>,
     anchor: Anchor,
     kinds: Vec<Kind>,
     deform: Option<Deformer>,
@@ -1167,6 +1169,7 @@ impl World {
             instances,
             anchor: Anchor::new(&poses[..kinds.len()]),
             poses,
+            hidden: vec![],
             meadow,
             stems,
             kinds,
@@ -1335,7 +1338,7 @@ impl World {
         });
         let trees = self.deform.as_ref().map_or(Sway::Still, |d| d.plan(times));
         let sway = !self.stems.is_empty() && times[0] != times[1];
-        let veiled = self.veil(&frame.unseen);
+        let veiled = self.veil(&frame.unseen) | self.hide(&frame.hidden)?;
         let still = !moved && !veiled && !sway && trees == Sway::Still && !skin;
         if still && !self.moving.busy() {
             return Ok(None);

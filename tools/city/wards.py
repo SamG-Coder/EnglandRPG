@@ -171,9 +171,8 @@ def shops(book, ward, near, city):
             rows.append((k, at, out, place, look, trade))
     rows.sort(key=lambda it: it[0])
     n = 0
-    for at, out, place, look, trade in spread([it[1:] for it in rows], SHOPS, 9.):
-        side = np.array([-out[1], out[0]])
-        spots = [(book.floor.settle(at+out*.4+side*s, out, .4), -out) for s in (-.4, .4, 1.15)]
+    for at, out, place, look, trade in spread([it[1:] for it in rows], SHOPS, people.APART):
+        spots = people.before(book.floor, at, out)
         if book.several(f'{ward}-shop-{n+1}', spots, 'rest', 'R, shops had boards that fold down. C for this one', 2):
             n += 1
             book.put(f'{ward}-sells-{n}', place, look, 'work', 'C, the free floor behind the board', sells=trade)
@@ -308,7 +307,7 @@ def make(city, doors, counters, sellers):
             book.several(f'{ward}-to-{name}', spots, 'away', 'C, here the scene ends. The road goes on', 2)
         rounds(book, ward, lines, [title for title, its in of.items() if its == ward])
     cathedral(book)
-    book.wards, book.doors, book.sellers = tuple(WARDS), doors, sellers
+    book.wards, book.doors, book.sellers, book.counters = tuple(WARDS), doors, sellers, counters
     return book
 
 

@@ -295,15 +295,35 @@ impl Round {
     }
 }
 
+/// The files of a place, with the people of the story who come there from
+/// elsewhere.
+fn with_story(place: &str, files: [&str; 2]) -> [String; 2] {
+    use serde_json::Value;
+    let read = |file| serde_json::from_str::<Value>(file).expect("the daily rounds");
+    let mut story = read(include_str!("../../assets/story/rounds.json"));
+    let [mut places, mut rounds] = files.map(read);
+    for name in ["places", "days", "rounds"] {
+        let file = if name == "places" {
+            &mut places
+        } else {
+            &mut rounds
+        };
+        if let (Value::Array(all), Value::Array(more)) = (&mut file[name], &mut story[place][name])
+        {
+            all.append(more);
+        }
+    }
+    [places, rounds].map(|file| file.to_string())
+}
+
 impl Rounds {
     /// Those of the parish.
     pub fn all() -> &'static Self {
         static ALL: LazyLock<Rounds> = LazyLock::new(|| {
-            Rounds::of(
-                include_str!("../../assets/life/places.json"),
-                include_str!("../../assets/life/rounds.json"),
-            )
-            .expect("the daily rounds of the parish")
+            let places = include_str!("../../assets/life/places.json");
+            let rounds = include_str!("../../assets/life/rounds.json");
+            let [places, rounds] = with_story("village", [places, rounds]);
+            Rounds::of(&places, &rounds).expect("the daily rounds of the parish")
         });
         &ALL
     }
@@ -317,18 +337,23 @@ impl Rounds {
                 include_str!("../../assets/life/york-places.json"),
                 include_str!("../../assets/life/york-rounds.json"),
             ];
+            let york = with_story("york", york);
             let urquhart = [
                 include_str!("../../assets/life/highlands-places.json"),
                 include_str!("../../assets/life/highlands-rounds.json"),
             ];
+            let urquhart = with_story("urquhart", urquhart);
             let own = |place| match place {
-                Place::York => Some(york),
-                Place::Urquhart => Some(urquhart),
+                Place::York => Some(&york),
+                Place::Urquhart => Some(&urquhart),
                 _ => None,
             };
             let all = Place::ALL.into_iter().map(|place| {
-                file::read(own(place), Some(place))
-                    .with_context(|| format!("the daily rounds in {}", place.name()))
+                file::read(
+                    own(place).map(|it| it.each_ref().map(String::as_str)),
+                    Some(place),
+                )
+                .with_context(|| format!("the daily rounds in {}", place.name()))
             });
             (all.collect::<Result<_>>()).expect("the daily rounds of the other places")
         });

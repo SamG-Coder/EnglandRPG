@@ -6,7 +6,7 @@ use std::{io::Cursor, sync::OnceLock, thread};
 pub const RATE: u32 = 48_000;
 pub const SLOT: usize = RATE as usize / 2;
 pub const VARIANTS: usize = 8;
-pub const BEDS: usize = 11;
+pub const BEDS: usize = 16;
 pub const OUTSIDE: usize = BEDS - 2;
 pub const PACKS: usize = 13;
 pub const BLOWS: usize = 22;
@@ -177,7 +177,7 @@ impl Bank {
         ];
         let beds = files![
             "drizzle", "rain", "squall", "distant", "leaves", "pond", "paving", "planks", "verge",
-            "roof", "eaves"
+            "tiles", "thatch", "runoff", "drips", "gutter", "roof", "eaves"
         ];
         let blows = files![
             "cords", "axe", "hatchet", "tap", "pound", "anvil", "quench", "coal", "staff", "hoof",

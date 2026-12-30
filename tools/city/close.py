@@ -416,7 +416,9 @@ class Yard:
 
     def __init__(self, city):
         self.city, self.shut = city, []
-        self.own = lambda *q: city.own('close', *q)
+
+    def own(self, *q):
+        return self.city.own('close', *q)
 
     def build(self):
         self.gate()
@@ -493,16 +495,16 @@ class Yard:
         for u, v in spans:
             if v-u < .4:
                 continue
-            n = max(1, int(round((v-u)/PIECE+.15)))
+            n = max(1, int(round((v-u)/PIECE)))
             for i in range(n):
                 k = int(kit_dice(a+d*(u+i))*5.)
-                rows.append((k, u+(i+.5)*(v-u)/n, 1. if n*PIECE <= v-u+.9 else (v-u)/n/PIECE))
+                rows.append((k, u+(i+.5)*(v-u)/n, ((v-u)/n+.004)/PIECE))
         for k, s, size in rows:
             p = a+d*s
             ends = np.array([p-d*1.4, p, p+d*1.4])-within*.3
             z = float(c.ground.height(*ends.T).min())
-            # a piece that is too long reaches into the house beside it
-            size = float(np.clip(size, .55, 1.))
+            # a very short one would be too low, and reaches into the house beside it instead
+            size = max(float(size), .55)
             q = p-within*0.
             c.prototype(f'Close wall {k}', lambda: weather.age(masonry(c.own('close wall', k), k), lambda x, y: 0.*np.asarray(x), years=1.5, green=1.4)).append(
                 [*q, z+HIGH*(1.-size)*.8, float(np.arctan2(-d[1], -d[0])), size, 0., 0.])

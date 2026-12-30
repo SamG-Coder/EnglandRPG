@@ -7,6 +7,8 @@
 #include "finish.glsl"
 #include "layers.glsl"
 #include "nr_view.glsl"
+#define SOFT_SCREEN
+#include "soft.glsl"
 
 layout(set=1,binding=10,rgba8) readonly uniform image2D nrControl;
 
@@ -20,5 +22,6 @@ void main() {
         vec3 weights=imageLoad(nrControl,at).rgb;
         srgb=diagnostic(p,size,layerView(),weights);
     }
+    if(lensOpen())srgb=soften(p,size,srgb);
     putDisplay(p,size,srgb);
 }

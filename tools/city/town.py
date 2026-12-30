@@ -109,8 +109,9 @@ PLACES = {
     'Castle Green': [(-107, -702), (-98, -702), (-96, -720), (-88, -742), (-112, -742)],
     'Way to the castle': [(-100, -708), (-46, -727), (-35, -727), (-35, -750), (-47, -750), (-51, -737), (-97, -719)],
     'Gate of the castle': [(-44.8, -749.7), (-41.5, -748.9), (-37.2, -766.5), (-40.5, -767.3)],
-    'Castle': [(-57, -770), (-24, -762), (-6, -801), (-3, -887), (-53, -892), (-133, -867), (-145, -809), (-121, -797), (-108, -802),
-               (-92, -804), (-72, -797), (-61, -785)],
+    # up to two metres from the foot of its walls, see landmarks.BAILEY
+    'Castle': [(-55.8, -765.4), (-21.6, -757.1), (-1.8, -800.), (1.3, -890.8), (-53.4, -896.3), (-136.6, -870.3), (-149.3, -808.9),
+               (-123.5, -796.), (-108, -802), (-92, -804), (-72, -797), (-61, -785)],
     # The churchyard west and south of the Minster. Its corners run clockwise,
     # and close.py says what stands along each side of it.
     'Minster Yard': [(-247.87, -133.8), (-259.95, -126.47), (-266.2, -122.7), (-271.4, -119.3), (-265., -109.8), (-291.8, -91.2),
@@ -119,6 +120,9 @@ PLACES = {
                      (-208.5, -133.2), (-226.2, -146.8), (-243.66, -136.33)],
     'Staith by the Foss': [(9, -570.9), (24.5, -556.6), (27.5, -549.5), (24, -546.5), (19.8, -551.4), (4.3, -565.7)],
 }
+# Where people really go over the wide ground before the castle: from the end of
+# Castlegate to its gate, and off to the dam of its mills.
+TROD = [[(-103, -704), (-100, -710), (-88, -716), (-68, -722.5), (-52, -732), (-43.5, -742), (-41.5, -752)], [(-66, -723), (-62, -716)]]
 # No stones lie in these.
 BARE = 'Castle', 'Way to the castle', 'Staith by the Foss'
 # Gates between the houses of a street, and the passages behind them: the front

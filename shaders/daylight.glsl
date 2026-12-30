@@ -16,7 +16,7 @@ layout(std430,set=0,binding=23) buffer Atmosphere {vec4 skyData[];};
 // Power of the sun that the village was built under.
 const vec3 OLD_SUN=vec3(18000.,15250.,12000.);
 // The air as the moon lights it, for the hours of the living village.
-const uint MOON_BEGIN=RAIN_BEGIN+2u*uint(RAIN_SIDE)*uint(RAIN_SIDE);
+const uint MOON_BEGIN=RAIN_BEGIN+3u*uint(RAIN_SIDE)*uint(RAIN_SIDE);
 
 vec4 weatherLookup(uint base,uvec2 size,vec2 st,bool wrap) {
     vec2 xy=st*vec2(size)-.5;

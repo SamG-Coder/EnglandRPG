@@ -1,0 +1,21 @@
+{
+  "about": "The stops of the second sheet, from York to Loch Ness, in the order of the journey. 'km' counts from York, 'days' from the stop before, 'draw' is a drawing of sheet_north.py, 'name' what is written below it ('|' begins a new line) and 'said' what is written beside it. 'beside' are smaller places left (-1) and right (1) of the road before the stop. 'place' is the place of the game that lies there and 'metres' how far along the road of the game it is, if the game counts that. docs/history/map.md has the sources: E is evidence, R reconstruction, C something we decided.",
+  "stops": [
+    {"id": "york", "name": "York", "km": 0, "days": 0, "draw": "york", "place": "york", "basis": "E"},
+    {"id": "galtres", "name": "The forest of Galtres", "km": 18, "days": 1, "draw": "forest", "said": "Here ben|robbours", "place": "galtres", "basis": "E the forest and its robbers"},
+    {"id": "thirsk", "name": "Thriske", "km": 38, "days": 1, "draw": "small", "basis": "R"},
+    {"id": "durham", "name": "Duresme", "km": 110, "days": 3, "draw": "durham", "said": "Seynt|Cuthbert", "water": "Were", "basis": "E the church in the bend of the Wear", "beside": [{"id": "northallerton", "name": "Alverton", "side": -1, "draw": "church", "basis": "R"}, {"id": "darlington", "name": "Derlyngton", "side": 1, "draw": "small", "basis": "R"}]},
+    {"id": "newcastle", "name": "Newe Castel upon Tyne", "km": 138, "days": 1, "draw": "newcastle", "water": "Tyne", "basis": "E the bridge, which was rotten"},
+    {"id": "alnwick", "name": "Alnewyk", "km": 193, "days": 2, "draw": "castle", "basis": "R"},
+    {"id": "berwick", "name": "Berewyk upon Twede", "km": 243, "days": 2, "draw": "berwick", "said": "Here endeth|Engelond", "water": "Twede", "place": "border", "basis": "E the broken bridge and the ferry", "beside": [{"id": "bamburgh", "name": "Bamburgh", "side": 1, "draw": "castle", "basis": "R"}]},
+    {"id": "edinburgh", "name": "Edenburgh", "km": 337, "days": 4, "draw": "edinburgh", "said": "Scotlond", "basis": "E the castle on its rock", "beside": [{"id": "haddington", "name": "Hadyngton", "side": -1, "draw": "church", "basis": "E"}, {"id": "dunbar", "name": "Dunbarre", "side": 1, "draw": "castle", "basis": "E"}]},
+    {"id": "queensferry", "name": "the Quenes ferie", "km": 352, "days": 1, "draw": "sea", "water": "the Scottisshe See", "basis": "E the ferry over the Forth"},
+    {"id": "perth", "name": "Seynt Johnstoun,|that is Perth", "km": 408, "days": 3, "draw": "perth", "said": "Here ben|poneys to hire", "water": "Tay", "basis": "R the cart ends here", "beside": [{"id": "dunfermline", "name": "Dunfermelyn", "side": -1, "draw": "church", "basis": "R"}, {"id": "stirling", "name": "Strivelyn", "side": 1, "draw": "castle", "basis": "R"}]},
+    {"id": "dunkeld", "name": "Dunkeldyn", "km": 432, "days": 1, "draw": "dunkeld", "basis": "R"},
+    {"id": "blair", "name": "Blare in Athels", "km": 467, "days": 2, "draw": "blair", "basis": "E the earldom of Atholl on the Gough Map"},
+    {"id": "drumochter", "name": "The Mounth", "km": 508, "days": 2, "draw": "mounth", "said": "Here is a|passage", "place": "drumochter", "basis": "E the words are those of the Gough Map, put into English"},
+    {"id": "ruthven", "name": "Ruthven in Badenagh", "km": 531, "days": 1, "draw": "ruthven", "said": "Here ben|many wolves", "basis": "E Badenoch and the wolves on the Gough Map"},
+    {"id": "inverness", "name": "Invernys", "km": 604, "days": 3, "draw": "inverness", "basis": "E"},
+    {"id": "urquhart", "name": "The Castel of Urchard", "km": 629, "days": 1, "draw": "lochness", "water": "Logh Nys", "place": "urquhart", "basis": "E the castle, C its look"}
+  ]
+}

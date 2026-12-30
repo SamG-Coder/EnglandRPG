@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 from mesh import unit
 from scipy.interpolate import CubicSpline, PchipInterpolator
-from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter
+from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter, zoom
 from scipy.spatial import cKDTree
 from wardrobe import cut, hang
 from wardrobe.headwear import MIDDLE, Shell, way
@@ -610,10 +610,15 @@ def eased(p, rounds=80):
     return p
 
 
-def finished(grids, chart, dye, seed):
-    """The smooth surface with its hem, ready to be drawn from near and from afar."""
+def finished(grids, chart, dye, seed, fine=1):
+    """The smooth surface with its hem, ready to be drawn from near and from afar.
+    With `fine` it has so many times as many faces along each side, for somebody
+    whose face is seen from very near."""
     p, c = sheet(grids, chart)
     p = eased(np.stack([gaussian_filter(p[..., k], 0.9) for k in range(3)], -1))
+    if fine > 1:
+        size = [(fine * (k - 1) + 1) / k for k in p.shape[:2]]
+        p, c = (np.stack([zoom(f[..., k], size, order=3, mode="nearest", grid_mode=False) for k in range(f.shape[-1])], -1) for f in (p, c))
     p, c, lift = hemmed(p, c)
     n = smooth(p)
     p = p + 0.55 * lift[..., None] * n
@@ -641,31 +646,31 @@ def beneath(p, over, least=3.0, reach=16.0, rim=4):
     return p, smooth(p)
 
 
-def lay(folder, seed=1, kerchief=False, shade="", long=1.0):
+def lay(folder, seed=1, kerchief=False, shade="", long=1.0, fine=1):
     """Lay what she wears anew: a wimple first and a veil over it, longer or
-    shorter, or only a kerchief."""
+    shorter, or only a kerchief. `fine` is for a full woman."""
     dye = np.array(SHADES[shade or ("plain" if kerchief else "white")])
     her = Woman(folder)
     worn = {i["slot"] for i in her.man["items"]}
     pieces, under = [], ()
     if "wimple" in worn:
         chart, grids = bound(her, seed)
-        pieces.append(("wimple", finished(grids, chart, 0.5 * (WHITE + dye), seed)))
+        pieces.append(("wimple", finished(grids, chart, 0.5 * (WHITE + dye), seed, fine)))
         p, _, n, _ = pieces[0][1]
         under = [(p[::2, ::2].reshape(-1, 3), n[::2, ::2].reshape(-1, 3))]
     if "veil" in worn and not kerchief:
         chart, grids = fallen(her, seed, under, long)
-        pieces.append(("veil", finished(grids, chart, dye, seed)))
+        pieces.append(("veil", finished(grids, chart, dye, seed, fine)))
     elif "veil" in worn:
         chart, grids, _ = tied(her, seed)
-        pieces.append(("veil", finished(grids, chart, dye, seed)))
+        pieces.append(("veil", finished(grids, chart, dye, seed, fine)))
     if len(pieces) == 2:
         slot, (p, c, n, tint) = pieces[0]
         p, n = beneath(p, pieces[1][1])
         pieces[0] = slot, (p, c, n, tint)
     for slot, (p, c, n, tint) in pieces:
         for far in (False, True):
-            written(her, slot, [cloth(p, c, n, tint, 4 if far else 1)], far)
+            written(her, slot, [cloth(p, c, n, tint, 4 * fine if far else 1)], far)
     path = her.folder / "resident.json"
     path.unlink()
     path.write_text(json.dumps(her.man))

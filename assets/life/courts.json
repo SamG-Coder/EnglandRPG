@@ -8,8 +8,8 @@
    "cell": "cell",
    "out": "cell-door",
    "cells": 2,
-   "drew": "Nobody draws a sword in these streets.",
-   "blood": "You have shed blood in this city.",
+   "drew": "You can't draw a sword in these streets.",
+   "blood": "You've shed blood in this city.",
    "says": [
     ["the constable", "the serjeant"],
     ["The constable", "The serjeant"],
@@ -26,8 +26,8 @@
    "prison": "the gatehouse",
    "out": "nether-talk",
    "killing": 40,
-   "drew": "Nobody draws a sword before this gate.",
-   "blood": "You have shed blood under the king's roof.",
+   "drew": "You can't draw a sword at this gate.",
+   "blood": "You've shed blood under the king's roof.",
    "says": [
     ["the constable", "the porter"],
     ["The constable", "The porter"],

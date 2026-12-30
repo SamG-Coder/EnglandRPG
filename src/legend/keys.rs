@@ -68,6 +68,15 @@ fn key<'a>(name: &'a str, out: &mut Vec<Part<'a>>) -> bool {
     true
 }
 
+/// The key alone.
+pub(super) fn cap(name: &str) -> Vec<Part<'_>> {
+    let mut out = vec![];
+    key(name, &mut out);
+    // The pad has two buttons for X, and one of them is enough here.
+    out.truncate(1);
+    out
+}
+
 /// A prompt starts the line or follows a wide space. Ordinary speech can
 /// name a key without asking him to press it.
 pub(super) fn parts(row: &str) -> Vec<Part<'_>> {
@@ -141,7 +150,17 @@ pub(super) fn width(font: &Font, line: &[Part], size: f32) -> f32 {
 
 impl Strip {
     pub(super) fn line(&mut self, font: &Font, line: &[Part], size: f32, y: f32, gold: bool) {
-        let mut x = (self.w as f32 - width(font, line, size)) * 0.5;
+        let x = (self.w as f32 - width(font, line, size)) * 0.5;
+        self.set(font, line, size, Vec2::new(x, y), gold);
+    }
+
+    /// The same from this place on.
+    pub(super) fn parts(&mut self, font: &Font, line: &[Part], size: f32, at: Vec2) {
+        self.set(font, line, size, at, false);
+    }
+
+    fn set(&mut self, font: &Font, line: &[Part], size: f32, at: Vec2, gold: bool) {
+        let [mut x, y] = at.to_array();
         for &part in line {
             let w = part.width(font, size);
             let centre = Vec2::new(x + 0.5 * w, y - 0.34 * size);

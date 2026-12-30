@@ -262,10 +262,14 @@ vec3 pondNormal(Hit h,Vertex a,Vertex b,Vertex c,vec3 n,vec3 ng,vec3 d) {
     if(frame.storm.y>0. && h.t<20.) {
         vec3 local=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;
         vec3 pos=(objects[h.objectID].current*vec4(local,1.)).xyz;
-        steep+=impactSlopes(pos,h.t)*rainExposure(pos);
+        steep+=impactSlopes(pos,h.t)*rainExposure(pos)+dripSlopes(pos,h.t);
     }
 #endif
     float amplitude=flow>0.?mix(.35,1.,smoothstep(.0,.05,column)):mix(.12,1.,smoothstep(.0,.19,column));
+#ifdef OUTDOOR_RAIN
+    // Puddles and gutters are not still while it pours into them.
+    amplitude=min(1.,amplitude+.55*frame.storm.y);
+#endif
     vec2 lean=steep*(amplitude*n.z);
     if(fixedSun==0u && frame.ripples.x!=0u) {
         vec3 local=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;

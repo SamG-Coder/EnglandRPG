@@ -7,6 +7,7 @@ import numpy as np
 import kit
 import garden
 import ground as land
+import street
 
 LIME = np.array([.640, .600, .500])
 OAK = np.array([.205, .172, .132])
@@ -139,10 +140,22 @@ YARD += [('banker', (x, -844.75), (1., 0.), (.55, .4)) for x in (-38.4, -41.6)]
 YARD += [('stack', q, d, (1.3, .7)) for q, d in (((-32.4, -841.), (.04, 1.)), ((-32.1, -844.6), (0., 1.)))]
 YARD += [('rough', (-32.4, -850.4), (1., .2), (1.6, 1.3)), ('baulks', (-30.8, -832.6), (1., 0.), (2.1, 4.4)),
          ('mortar', (-37.6, -851.6), (0., 1.), (1.4, 1.4))]
-# Hay for the horses of the sheriff, the dung heap by the stable, and the well.
-STABLE = [('Stack', (-121.2, -853.6), (.1, 1.), (2.2, 2.2)), ('Stack', (-115.6, -855.2), (1., .3), (2.2, 2.2)),
-          ('Midden', (-124.4, -845.4), (0., 1.), (1.4, 1.2)), ('Logs', (-108.4, -852.4), (.95, -.3), (1.2, .7)),
-          ('Well', (-66.5, -811.5), (.95, -.3), (1.1, 1.1))]
+# What a castle needs that feeds horses, keeps a hall and a mint and is under repair. All of it is made up:
+# hay in a pen of hurdles, the dung heap, carts and a trough by the stable; the well and a trough; wood and
+# casks at the ends of the hall; wood and charcoal for the mint; the timber of the carpenters under a roof.
+STABLE = [('Stack', (-121.2, -853.6), (.1, 1.), None), ('Stack', (-115.6, -855.2), (1., .3), None),
+          ('Midden', (-124.4, -845.4), (0., 1.), (1.3, 1.2)), ('Logs', (-108.4, -852.4), (.95, -.3), (.55, .5)), ('Logs', (-107.2, -852.8), (.95, -.3), (.55, .5)),
+          ('Well', (-66.5, -811.5), (.95, -.3), (1.1, 1.1)), ('Trough', (-64.4, -809.), (.95, -.3), (.95, .34)),
+          ('Trough', (-124.6, -831.), (.08, 1.), (.95, .34)), ('Trough', (-124.4, -833.4), (.06, 1.), (.95, .34)),
+          ('Cart', (-118.6, -826.4), (.2, 1.), (2.2, .85)), ('Cart', (-115.2, -828.8), (.05, 1.), (2.2, .85)), ('Cart', (-27.4, -806.4), (1., .24), (2.2, .85)),
+          ('Sack', (-121.7, -838.4), (1., .3), (.27, .25)), ('Sack', (-121.2, -838.), (.4, 1.), (.27, .25)), ('Sack', (-121.6, -837.7), (.9, -.5), (.27, .25)),
+          ('Cask', (-60.2, -866.8), (1., 0.), (.33, .33)), ('Cask', (-60.4, -867.6), (1., 0.), (.33, .33)), ('Cask', (-60.7, -868.4), (.3, 1.), (.33, .33)),
+          ('Cask', (-59.6, -867.4), (.7, 1.), (.33, .33)), ('Logs', (-61.4, -872.), (.3, -.95), (.55, .5)), ('Logs', (-61.8, -873.2), (.3, -.95), (.55, .5)),
+          ('Logs', (-24.4, -826.2), (1., .05), (.55, .5)), ('Logs', (-23.2, -826.1), (1., .05), (.55, .5)), ('Logs', (-22., -826.), (1., .05), (.55, .5)),
+          ('Sack', (-20.6, -826.2), (1., 0.), (.27, .25)), ('Sack', (-20., -826.), (.5, 1.), (.27, .25)), ('Sack', (-20.3, -825.6), (.9, .4), (.27, .25))]
+# The pen: its middle, which way it lies, and how many hurdles it is long and wide.
+PEN, TURN, LONG, WIDE, HURDLE = (-118.4, -854.4), (5.6, -1.6), 6, 3, 1.92
+YARD += [('lodge', (-24.2, -792.), (.44, -.9), (2.4, 1.8)), ('baulks', (-31.2, -795.2), (.05, 1.), (2.1, 4.4))]
 MAKES = dict(lodge=lodge, banker=banker, stack=stack, rough=rough, baulks=baulks, mortar=mortar)
 
 
@@ -157,13 +170,36 @@ def build(city):
         # One can go in under the roof.
         if kind == 'lodge':
             continue
+        if kind == 'baulks' and at[1] < -700.:
+            # just as far as the timber goes, or a fence would close the rest
+            at, half = np.asarray(at)+.6*d, (1.5, 4.1)
         city.footprints.append((*at, *d, *half))
         if at[1] < -700.:
             # One can walk about in the castle.
             city.taken.append(land.rectangle(at, d, half))
+    makes = dict(city.makes(), Cart=lambda _: street.cart(city.own('cart')), Trough=street.trough, Sack=lambda _: city.sack(0))
     for i, (kind, at, d, half) in enumerate(STABLE):
-        name = kind if kind == 'Well' else f'{kind} {i % 2}'
-        city.many(name, lambda: city.makes()[kind](city.own(name)), at, d)
+        name = kind if kind in ('Well', 'Cart') else 'Sack 0' if kind == 'Sack' else f'{kind} {i % 2}'
+        city.many(name, lambda: makes[kind](city.own(name)), at, d)
+        if half is None:
+            continue
         d = np.array(d)/np.hypot(*d)
+        if kind == 'Cart':                          # its shafts reach forward
+            at = np.asarray(at)+.85*d
         city.footprints.append((*at, *d, *half))
         city.taken.append(land.rectangle(at, d, half))
+    pen(city)
+
+
+def pen(city):
+    """Hurdles round both stacks. Whoever fetches hay lifts one of them out."""
+    d = np.array(TURN)/np.hypot(*TURN)
+    out = np.array([-d[1], d[0]])
+    long, wide = .5*LONG*HURDLE, .5*WIDE*HURDLE
+    rows = [((k+.5)*HURDLE-long, side*wide, d) for k in range(LONG) for side in (-1., 1.)]
+    rows += [(side*long, (k+.5)*HURDLE-wide, out) for k in range(WIDE) for side in (-1., 1.)]
+    for i, (x, y, along) in enumerate(rows):
+        k = i % 2
+        city.many(f'Hurdle {k}', lambda: street.hurdle(city.own('hurdle', k)), np.array(PEN)+x*d+y*out, along)
+    city.footprints.append((*PEN, *d, long+.04, wide+.04))
+    city.taken.append(land.rectangle(PEN, d, (long+.04, wide+.04)))

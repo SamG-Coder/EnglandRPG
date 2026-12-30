@@ -180,7 +180,7 @@ fn is_asked(hz: f32) -> Stage {
     until(
         &mut it,
         hz,
-        "Nicholas is dead. There is blood on you. Give me your sword and come with us.",
+        "Nicholas is dead. There's blood on you. Give me your sword and come with us.",
     );
     listen(&mut it, hz, 1.);
     assert_eq!(it.living.hint(), "X   Go with him       N   Refuse");
@@ -239,14 +239,14 @@ fn with_one_reason_the_constable_only_asks_what_he_knows() {
         until(
             &mut it,
             60.,
-            "Nicholas is dead. You were with him before. What do you know of it?",
+            "Nicholas is dead. You were with him before it happened. What do you know about it?",
         );
         listen(&mut it, 60., 1.);
         let answers = "X   Say that you know nothing       N   Say nothing";
         assert_eq!(it.living.hint(), answers);
         assert!(it.press(if says { K::KeyX } else { K::KeyN }));
         let next = if says {
-            "Then I ask the others. Stay in the village."
+            "Then I'll have to ask the others. Stay in the village until I've done that."
         } else {
             "Give me your sword and come with us."
         };
@@ -274,7 +274,7 @@ fn whoever_suspects_him_says_why_and_does_not_talk_to_him() {
     let by = it.at(2) + Vec2::new(0., -1.6);
     it.moves(by);
     it.living.parish.call("alan", by, 30.);
-    let why = "Nicholas is dead. You had your sword out that day. Keep away from me.";
+    let why = "Nicholas is dead. You had your sword out that day. You keep away from me.";
     until(&mut it, 60., why);
     listen(&mut it, 60., 6.);
     it.view.forward = (it.at(2) - by).extend(0.).normalize();

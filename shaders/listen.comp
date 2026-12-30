@@ -12,7 +12,7 @@ uvec4 rays;
 // One group per listener, independent of the camera's resolution and
 // view direction. The audio thread only receives the reduced parameters.
 layout(buffer_reference,std430,buffer_reference_align=16) writeonly buffer Field {
-    vec4 samplePoint[64];
+    vec4 samplePoint[66];
 };
 
 uint surface(Hit h,Vertex a) {
@@ -54,6 +54,26 @@ vec4 foot(vec3 eye) {
     return vec4(float(layer),turf,wet,pool);
 }
 
+// What drips from the eaves within some metres of the ear: how loud together,
+// from which side, how much of it runs in threads, and how much falls into water.
+vec4 dripping(vec3 ear,vec3 right) {
+    const int reach=88;
+    vec4 sum=vec4(0.);
+    vec2 here=rainPlane(ear);
+    ivec2 middle=ivec2(floor(here/rainPitch(0)))-rainOrigin(0);
+    for(int j=-reach;j<=reach;j++)for(int i=-reach;i<=reach;i++) {
+        ivec2 c=middle+ivec2(i,j);
+        if(any(lessThan(c,ivec2(0))) || any(greaterThanEqual(c,ivec2(RAIN_SIDE))))continue;
+        vec4 v=skyData[dripIndex(c)];
+        if(v.y<=0.)continue;
+        vec2 way=vec2(i,j)*rainPitch(0);
+        float far=dot(way,way);
+        float loud=v.w/(.6+far);
+        sum+=loud*vec4(1.,dot(way,right.xy)/sqrt(far+.5),smoothstep(3.,8.,v.y),0.);
+    }
+    return sum;
+}
+
 void main() {
     uint i=gl_LocalInvocationIndex;
     Field outputField=Field(frame.listener.xy);
@@ -64,6 +84,7 @@ void main() {
     if(i<2u) {
         vec3 probe=walking?frame.soles[i].xyz+height:ear+right*(i==0u?-.095:.095);
         outputField.samplePoint[i]=foot(probe);
+        if(i==0u)outputField.samplePoint[64]=frame.storm.z>0.?dripping(ear,right):vec4(0.);
         return;
     }
     Hit h;

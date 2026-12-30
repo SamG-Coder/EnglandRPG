@@ -1063,7 +1063,7 @@
         "mother": "margaret"
       },
       "wants": "the loose grip of his sword made fast for no more than twopence",
-      "knows": "Adam was left behind sick at Valladolid. William took ten shillings of Adam's pay from Stephen and has not mentioned it at home.",
+      "knows": "Adam was left behind sick at Valladolid. William took ten shillings out of Adam's purse and has not mentioned it at home.",
       "speaks": "answers what he is asked and stops there",
       "fate_1369": {
         "outcome": "lives"
@@ -3187,18 +3187,19 @@
       "age": 25,
       "from": "Wharram Percy, West Row",
       "work": [
-        "archer"
+        "archer",
+        "keeps the wall at Urquhart since 1368"
       ],
       "offices": [],
       "reads": false,
       "kin": {
         "mother": "margaret"
       },
-      "wants": null,
-      "knows": null,
-      "speaks": null,
+      "wants": "somebody to tell him what to do",
+      "knows": "What William told him about the cart, and that it came two days later.",
+      "speaks": "says the worst thing first and laughs at it",
       "basis": "C",
-      "note": "Margaret's elder son. Last seen on 30 July 1367, sick in a village outside Valladolid, at the age given here. Nobody in the story ever learns what became of him."
+      "note": "Margaret's elder son. William left him sick in a village outside Valladolid on 30 July 1367. A carter lifted him up two days later, friars had him until winter, and a burgess of Inverness who came from Saint James paid what he had cost. He has lost four toes, lives with Muriel, and has a daughter, Margaret, who is seven months old in December 1369."
     },
     {
       "id": "robert",
@@ -3427,6 +3428,233 @@
       "wants": "twopence from Emma Huddoghter for the comb she took on trust at Whitsun",
       "knows": "He carries messages between Henry Bonde and Ellen, and each of them pays him for it",
       "speaks": "begins with news and ends with needles",
+      "basis": "C"
+    },
+    {
+      "id": "simon-tait",
+      "name": "Simon Tait of Berwick",
+      "called": "Simon",
+      "sex": "m",
+      "age": 41,
+      "from": "Berwick",
+      "work": [
+        "carries cloth and wax to Perth, and hides and wool back"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "a man beside him on the seat who does not ask what the load weighs",
+      "knows": "Six thousand arrowheads lie under the cloth. They belong to a burgess of Perth who has paid for ten carts of them.",
+      "speaks": "sings when he is afraid, and he sings a good deal",
+      "basis": "C"
+    },
+    {
+      "id": "john-horsley",
+      "name": "John Horsley",
+      "called": "Horsley",
+      "sex": "m",
+      "age": 36,
+      "from": "Berwick",
+      "work": [
+        "looks under covers at the ferry"
+      ],
+      "offices": [
+        "searcher for the wardens of the march"
+      ],
+      "reads": false,
+      "kin": {},
+      "wants": "a groat from each cart, and one real find before Christmas that he can show",
+      "knows": "Every third cart for Perth sits too low. He writes down one in ten.",
+      "speaks": "asks a thing twice, the second time in other words",
+      "basis": "C"
+    },
+    {
+      "id": "bethoc",
+      "name": "Bethoc of Moulin",
+      "called": "Bethoc",
+      "sex": "f",
+      "age": 45,
+      "from": "Moulin, above Dunkeld",
+      "work": [
+        "lets ponies and goes over the hills with them"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "to be over the Mounth and back before the snow closes it",
+      "knows": "Her husband sat down beside the same track nine winters ago and said that he would come after them presently.",
+      "speaks": "short, in four languages",
+      "basis": "C"
+    },
+    {
+      "id": "duncan",
+      "name": "Duncan of the Aird",
+      "called": "Duncan",
+      "sex": "m",
+      "age": 52,
+      "from": "the Aird, west of Inverness",
+      "work": [
+        "keeps the castle of Urquhart for its constable"
+      ],
+      "offices": [
+        "deputy of the constable"
+      ],
+      "reads": false,
+      "kin": {},
+      "wants": "the wages that the king has owed the castle since Lammas",
+      "knows": "Seventeen of the thirty men on his roll have never been there, or are dead, or are his cousins.",
+      "speaks": "says every number a little too fast",
+      "basis": "C"
+    },
+    {
+      "id": "maurice",
+      "name": "Sir Maurice",
+      "called": "Maurice",
+      "sex": "m",
+      "age": 44,
+      "from": "Inverness",
+      "work": [
+        "says mass in the chapel of the castle",
+        "writes the roll"
+      ],
+      "offices": [
+        "chaplain of Urquhart"
+      ],
+      "reads": true,
+      "kin": {},
+      "wants": "to sleep a night without seeing the roll before him",
+      "knows": "He wrote thirty and counted thirteen. He also wrote Adam's letter, and left out one thing that Adam had said.",
+      "speaks": "Latin when he has a bad conscience",
+      "basis": "C"
+    },
+    {
+      "id": "muriel",
+      "name": "Muriel, Ruari's daughter",
+      "called": "Muriel",
+      "sex": "f",
+      "age": 22,
+      "from": "Glen Urquhart",
+      "work": [
+        "keeps her father's cattle in summer and Adam's fire in winter"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "to know whether the brother has come to take Adam away",
+      "knows": "Adam talks in his sleep, and it is always about a cart.",
+      "speaks": "little English, and all of it from Adam, so it sounds like Yorkshire",
+      "basis": "C"
+    },
+    {
+      "id": "andrew-dyke",
+      "name": "Master Andrew of Dyke",
+      "called": "Master Andrew",
+      "sex": "m",
+      "age": 38,
+      "from": "Dyke, near Forres",
+      "work": [
+        "rides round to see what the king pays for"
+      ],
+      "offices": [
+        "clerk of the king's chamberlain"
+      ],
+      "reads": true,
+      "kin": {},
+      "wants": "to be back at Inverness before dark",
+      "knows": "A clerk who finds something has to write about it until Easter.",
+      "speaks": "says yes before one has finished, and writes down something else",
+      "basis": "C"
+    },
+    {
+      "id": "martin",
+      "name": "Martin Scriven",
+      "called": "Martin",
+      "sex": "m",
+      "age": 22,
+      "from": "York",
+      "work": [
+        "writes letters for others in Stonegate"
+      ],
+      "offices": [],
+      "reads": true,
+      "kin": {},
+      "wants": "to be free of the city and to have a bench with his own name over it",
+      "knows": "He has read Stephen's pardon to its end, and knows whom Robert Dobson's father waits for.",
+      "speaks": "says the end of a sentence first and then the beginning",
+      "basis": "C"
+    },
+    {
+      "id": "bernard",
+      "name": "Master Bernard",
+      "called": "the master",
+      "sex": "m",
+      "age": 66,
+      "from": "York",
+      "work": [
+        "writes letters for others in Stonegate, or has them written"
+      ],
+      "offices": [],
+      "reads": true,
+      "kin": {},
+      "wants": "that nobody sees his right hand",
+      "knows": "Martin has written every letter of this year.",
+      "speaks": "asks for things that lie before him",
+      "basis": "C"
+    },
+    {
+      "id": "mor",
+      "name": "Mor, Ruari's mother",
+      "called": "Old Mor",
+      "sex": "f",
+      "age": 81,
+      "from": "Glen Urquhart",
+      "work": [
+        "keeps the fire in her son's house",
+        "knows who was whose father"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "to see the castle from the inside once more",
+      "knows": "She was nine in the year in which Andrew Moray came by night, and nineteen when King Robert came.",
+      "speaks": "tells everything as if it had been last week",
+      "basis": "C"
+    },
+    {
+      "id": "ewen",
+      "name": "Ewen, Ruari's son",
+      "called": "Ewen",
+      "sex": "m",
+      "age": 19,
+      "from": "Glen Urquhart",
+      "work": [
+        "keeps his father's cattle",
+        "goes with Bethoc's ponies"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "that Adam does not ask him again",
+      "knows": "He gave the letter for Wharram to a man in a blue coat in York.",
+      "speaks": "has more English than he shows, and nearly all of it is about cattle",
+      "basis": "C"
+    },
+    {
+      "id": "ruari",
+      "name": "Ruari",
+      "called": "Ruari",
+      "sex": "m",
+      "age": 51,
+      "from": "Glen Urquhart",
+      "work": [
+        "has eleven head of cattle and a share in the summer grass"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "seven shillings for a red cow with a white foot",
+      "knows": "Whose smoke it is above the castle kitchen, and how much of it is his cow.",
+      "speaks": "speaks to people as he speaks to cattle, quietly and from the side",
       "basis": "C"
     }
   ],

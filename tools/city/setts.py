@@ -113,12 +113,19 @@ def bed(period, rng):
 def grit(p, period, rng):
     """Small chips and pockets of moss in the spaces left by the rammer."""
     d, f = ball(1)
+    # Half of each lies in the earth.
+    f = f[d[f, 2].max(1) > .1]
+    ids, f = np.unique(f, return_inverse=True)
+    d, f = d[ids], f.reshape(-1, 3)
     near = cKDTree(p, boxsize=period).query(p, 4)[1]
     out = []
     for i, centre in enumerate(p):
         delta = p[near[i, 1:]]-centre
         delta -= period*np.round(delta/period)
-        k = int(rng.integers(1, 5))
+        k = int(rng.integers(3))
+        if not k:
+            out.append(kit.Mesh())
+            continue
         xy = .54*delta[rng.integers(3, size=k)]+rng.normal(0., .028, (k, 2))
         r = rng.uniform(.004, .015, (k, 1, 1))
         v = d*r*rng.uniform(.73, 1.22, (k, len(d), 1))*[1., .81, .78]
@@ -134,7 +141,7 @@ def grit(p, period, rng):
     return out
 
 
-def shown(mesh, deep=-.040):
+def shown(mesh, deep=-.016):
     """Without what is rammed so far into the earth that nobody ever sees it."""
     v, f = mesh.arrays()
     f = f[v[f, 2].max(1) > deep]
@@ -169,6 +176,12 @@ class Pitch:
             self.stones.append(shown(mesh.placed([0., 0., 0.], [np.cos(angle), np.sin(angle)])))
 
         self.peak = np.array([v[v[:, 2].argmax(), :3] for v, _ in (m.arrays() for m in self.stones)])
+        # A stone that lies by itself is turned and scaled, so that a hundred
+        # and twenty of all sizes stand in for the rest of them.
+        order = np.argsort(np.asarray(a)*np.asarray(b))
+        some = order[np.linspace(0, len(order)-1, min(120, len(order))).round().astype(int)]
+        self.alone = np.empty(len(order), int)
+        self.alone[order] = some[np.arange(len(order))*len(some)//len(order)]
         self.joints = grit(p, period, rng)
         self.loads = ROCK[rng.integers(len(ROCK), size=(3, len(p)))]
 
@@ -224,7 +237,8 @@ def lay(city, x, y, cell, frontage, inside, kinds):
     """Whole stretches share a bed. At the lip of a hole judge the stones
     separately. No changes to the earth or the heights used for walking."""
     g = city.ground
-    pitch = Pitch(4, city.own('pitching'))
+    # The whole city shares one set of pieces, so that every stone is paid for once.
+    pitch = Pitch(3.5, city.own('pitching'))
     rng = city.lone('wear', cell, x[0], y[0])
     p = np.column_stack([x, y])
     owner, rich = frontage(p)
@@ -284,6 +298,9 @@ def lay(city, x, y, cell, frontage, inside, kinds):
     # At a change of owner a few stones are pitched separately, just as
     # at a hole in the road. Leave only scattered stones in deep mud.
     edge = ~full & (gap > .27-.53*cell) & (dirt < .94) & (fall < .16)
+    # Beside a runnel they are pitched one by one as far as its bank, or the
+    # squares of the bed would show there as teeth.
+    along = edge & (dirt < .60) & (gap < .20+.55*cell)
     surface = Tops()
     centres, pieces, repairs = [], [], []
     for key in np.ndindex((round(pitch.period/cell),)*2):
@@ -302,7 +319,7 @@ def lay(city, x, y, cell, frontage, inside, kinds):
                 offset = np.stack([c*x-s*y, s*x+c*y], 2)
                 centres.append((p[rows, None]+offset).reshape(-1, 2))
                 pieces.append(np.tile(ids[-loose:], len(rows)))
-                repairs.append(np.repeat(join[rows], loose))
+                repairs.append(np.repeat((join | along)[rows], loose))
             if loose == len(ids):
                 continue
             # Carry only the heads forward to seat the litter.
@@ -326,7 +343,7 @@ def lay(city, x, y, cell, frontage, inside, kinds):
     chance = np.where(mend, .87, .24 if cell == .5 else .084)
     keep = rng.random(len(at)) < .012+chance*smooth((.85-wear)/.52)
     keep &= inside(at) & (g.look('gap', xx, yy) > 34)
-    at, ids, wear = at[keep], ids[keep], wear[keep]
+    at, ids, wear = at[keep], pitch.alone[ids[keep]], wear[keep]
     scale = rng.uniform(.61, 1.06, len(at))
     # So near the level of the earth that it cut through one, only shreds of it would show.
     z = g.height(*at.T)-scale*(rng.uniform(-.004, .008, len(at))+.004*smooth((wear-.4)/.4))

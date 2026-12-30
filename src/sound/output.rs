@@ -1,6 +1,11 @@
 //! Only small, copyable updates cross from the presentation thread.
 //! No locks, files, decoding or GPU handles in the mix callback.
-use super::{Field, Gait, Levels, Place, Travel, Update, mix::Mixer};
+use super::{
+    Field, Gait, Levels, Mood, Place, Travel, Update,
+    mix::Mixer,
+    music::{Order, Score},
+    place::Voice,
+};
 use anyhow::{Context, Result, bail};
 use cpal::{
     Device, DeviceId, FromSample, SampleFormat, SizedSample, Stream, StreamConfig, StreamError,
@@ -8,9 +13,10 @@ use cpal::{
 };
 use crossbeam_queue::ArrayQueue;
 use std::{
+    path::Path,
     sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicU32, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, Sender},
     },
     thread,
@@ -23,7 +29,16 @@ const LOOK: Duration = Duration::from_secs(1);
 struct Controls {
     queue: ArrayQueue<Update>,
     muted: AtomicBool,
-    place: Option<Arc<Place>>,
+    /// The place where he is, for a device that comes later.
+    place: Mutex<Option<Arc<Place>>>,
+    rate: AtomicU32,
+    /// The sounds of a place that he comes to, and those of one that he has
+    /// left. The callback neither makes nor frees any.
+    comes: ArrayQueue<Option<Voice>>,
+    gone: ArrayQueue<Voice>,
+    /// The same for pieces of music.
+    orders: ArrayQueue<Order>,
+    played: ArrayQueue<Arc<[i16]>>,
     #[cfg(test)]
     callbacks: std::sync::atomic::AtomicUsize,
 }
@@ -45,6 +60,18 @@ impl Controls {
         let mut update = newest?;
         (update.step, update.blow) = (foot, blow);
         Some(update)
+    }
+
+    /// Whatever he comes to begins, and what has faded is handed back.
+    fn crosses(&self, mixer: &mut Mixer) {
+        let old = self.comes.pop().and_then(|place| mixer.enters(place));
+        for old in [old, mixer.faded()].into_iter().flatten() {
+            self.gone.force_push(old);
+        }
+        let order = self.orders.pop().and_then(|order| mixer.music.hears(order));
+        for pcm in [order, mixer.music.ended()].into_iter().flatten() {
+            self.played.force_push(pcm);
+        }
     }
 }
 
@@ -137,6 +164,11 @@ pub struct Output {
     pub swish: super::Swish,
     /// It is heard once, with the next update.
     pub blow: Option<super::Strike>,
+    /// What time it is there.
+    pub hour: f32,
+    /// What music would suit it.
+    pub mood: Mood,
+    score: Score,
 }
 
 impl Output {
@@ -165,7 +197,12 @@ impl Output {
             controls: Arc::new(Controls {
                 queue: ArrayQueue::new(16),
                 muted: AtomicBool::new(true),
-                place,
+                place: Mutex::new(place),
+                rate: AtomicU32::new(0),
+                comes: ArrayQueue::new(2),
+                gone: ArrayQueue::new(4),
+                orders: ArrayQueue::new(4),
+                played: ArrayQueue::new(8),
                 #[cfg(test)]
                 callbacks: Default::default(),
             }),
@@ -176,7 +213,31 @@ impl Output {
             flame: Default::default(),
             swish: Default::default(),
             blow: None,
+            hour: 12.,
+            mood: Mood::Quiet,
+            score: Score::default(),
         }
+    }
+
+    /// He has gone over into the place of this scene. Its sounds are read beside
+    /// the game and fade in when they are there.
+    pub fn enters(&self, scene: &Path) {
+        if self.player.is_none() {
+            return;
+        }
+        let (controls, scene) = (self.controls.clone(), scene.to_path_buf());
+        let reads = move || {
+            let place = Place::beside(&scene).unwrap_or_else(|reason| {
+                eprintln!("No sounds of this place: {reason:#}");
+                None
+            });
+            let rate = controls.rate.load(Ordering::Acquire);
+            let voice = place.clone().map(|place| Voice::new(rate, place));
+            *controls.place.lock().unwrap() = place;
+            controls.comes.force_push(voice);
+        };
+        // Without it he goes on in silence.
+        let _ = thread::Builder::new().name("place".into()).spawn(reads);
     }
 
     pub fn heard_preview(&self, levels: Levels) -> bool {
@@ -238,7 +299,14 @@ impl Output {
             flame: self.flame,
             swish: self.swish,
             blow: self.blow.take(),
+            hour: self.hour,
         });
+        while self.controls.gone.pop().is_some() || self.controls.played.pop().is_some() {}
+        if self.player.is_some()
+            && let Some(order) = self.score.update(self.mood, self.motion.seconds)
+        {
+            self.controls.orders.force_push(order);
+        }
         self.controls.muted.store(false, Ordering::Release);
     }
 }
@@ -248,13 +316,16 @@ fn build<T: SizedSample + FromSample<f32>>(
     config: &StreamConfig,
     (controls, lost): (Arc<Controls>, Arc<AtomicBool>),
 ) -> Result<Stream> {
-    let mut mixer = Mixer::new(config.sample_rate, controls.place.clone())?;
+    let place = controls.place.lock().unwrap().clone();
+    let mut mixer = Mixer::new(config.sample_rate, place)?;
+    controls.rate.store(config.sample_rate, Ordering::Release);
     let channels = config.channels as usize;
     let stream = device.build_output_stream(
         config,
         move |samples: &mut [T], _| {
             #[cfg(test)]
             controls.callbacks.fetch_add(1, Ordering::Relaxed);
+            controls.crosses(&mut mixer);
             if let Some(update) = controls.latest() {
                 mixer.update(update);
             }

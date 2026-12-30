@@ -1,0 +1,61 @@
+{
+ "id": "home-table",
+ "arc": "home",
+ "basis": "C",
+ "with": "margaret",
+ "after": "home-margaret",
+ "days": ["1368-09-04", "1368-09-09"],
+ "calls": 3.1,
+ "stands": {"margaret": [[-12.1, 15.5], [-9.3, 15.6]]},
+ "parts": {
+  "start": [
+   {"who": "margaret", "say": "Come to the fire and let me look at you.", "shot": "both"},
+   {"who": "margaret", "say": "There's pottage left, and it's still warm. The bread is Thursday's, because I've been out binding every day since."},
+   {"who": "william", "say": "Who's been cutting on our strips? I saw the sheaves from the road, before the light went."},
+   {"who": "margaret", "say": "Walter Colynson. I'd nobody to plough with both of you away, so he did it, and he keeps half.", "hand": "open"},
+   {"who": "margaret", "say": "It was that or a field of thistles. But it won't pay what I owe the lord."},
+   {"wait": 1.2, "who": "margaret", "shot": "hands"},
+   {"who": "margaret", "say": "If I can't pay, he gives the land to somebody else, and then your sister and I go out by the day, like Maud."},
+   {"who": "margaret", "say": "I've been counting on the two of you for Michaelmas.", "shot": "over"},
+   {"who": "margaret", "say": "Where did you leave your brother?", "shot": "close"},
+   {"ask": [
+    {"say": "He died in a bed, and there was a priest with him.", "sets": {"home": "bed"}, "then": "bed"},
+    {"say": "He was sick when we marched, and there was no cart for him.", "sets": {"home": "sick"}, "then": "sick"},
+    {"say": "I don't know where he is.", "sets": {"home": "unknown"}, "then": "unknown"}
+   ]}
+  ],
+  "bed": [
+   {"wait": 1.6, "who": "margaret", "looks": "down"},
+   {"who": "margaret", "say": "So he's dead."},
+   {"wait": 2.0, "who": "margaret", "shot": "close", "looks": "down"},
+   {"who": "margaret", "say": "What was he called, the priest? I'd like to tell Sir Thomas."},
+   {"who": "william", "say": "Pedro, I think. Half of them seemed to be called that.", "shot": "close"},
+   {"who": "margaret", "say": "Then Adam shall have a mass on Sunday, and this Pedro can go in with him, if Sir Thomas will take one fourpence for the two.", "shot": "over"},
+   {"go": "bowl"}
+  ],
+  "sick": [
+   {"who": "margaret", "say": "Sick with what? He's had that cough every winter since he was six."},
+   {"who": "william", "say": "It wasn't the cough. He was burning hot, and in the morning he couldn't find his other shoe.", "shot": "close"},
+   {"who": "margaret", "say": "But he knew you, when you went?"},
+   {"who": "william", "say": "He knew me. We talked for a while, until the horn blew."},
+   {"wait": 1.4, "who": "margaret", "looks": "away"},
+   {"who": "margaret", "say": "Then he'll ask his way home when he's better. He could always get things out of people."},
+   {"who": "margaret", "say": "You got here, so it can be done."},
+   {"go": "bowl"}
+  ],
+  "unknown": [
+   {"who": "margaret", "say": "How can you not know? You went off side by side, and I told you to look after each other.", "hand": "open"},
+   {"who": "william", "say": "Half the company was sick. People got left behind all along the road, and I've asked everybody who came back.", "shot": "close"},
+   {"wait": 1.4, "who": "margaret", "looks": "away"},
+   {"who": "margaret", "say": "Then he's still on the road somewhere."},
+   {"who": "margaret", "say": "He never could tell me when he'd be home, not even when I'd sent him to Malton for nails."},
+   {"go": "bowl"}
+  ],
+  "bowl": [
+   {"wait": 1.5, "who": "margaret", "shot": "hands"},
+   {"who": "william", "say": "You've got one bowl too many out, Mother."},
+   {"who": "margaret", "say": "I know how many we are.", "shot": "close"},
+   {"who": "margaret", "say": "I've done it every evening since you went. I'm not going to stop because one of you has come home."}
+  ]
+ }
+}

@@ -22,6 +22,7 @@ STEP = .5
 # What is grass itself or lies flat, and leaves room for more.
 GRASS = ('Pasture |', 'Dale |', 'Fields |', 'Wayside |', 'Banks |', 'Bank turf |', 'Turf', 'Dry turf', 'Furrow', 'Last furrow', 'Drift', 'Fallen leaves',
          'Grit', 'Track grit', 'Litter', 'Sward |', 'Weeds |', 'Cartway |', 'Grazing |', 'Eaves |', 'Ground |', 'Emitter', 'Tiles', 'Emission')
+WIDE = dict(Burdock=.95, Mugwort=.55, Dock=.50)   # so far from a wall that no leaf reaches through it
 NEAR, OPEN = 14., 1.35           # so near to where he walks, and so many tufts on a square metre there
 MOST = 540000                             # copies that all of this may take
 
@@ -107,8 +108,8 @@ class Growth:
     """ground with its plan, the map of what stands, and the tufts and the trees
     that are there already. found: name of a piece and the rows of its copies."""
 
-    def __init__(self, ground, things, tufts, trees, middens, seed=1368, lane=None):
-        self.lane = lane
+    def __init__(self, ground, things, tufts, trees, middens, seed=1368, lane=None, fences=()):
+        self.lane, self.fences = lane, fences
         self.g, self.things, self.rng = ground, things, np.random.default_rng([seed, 98])
         self.off = things.far()
         self.found = {}
@@ -293,11 +294,12 @@ class Growth:
         left = np.ones(len(foot['x']), bool)
         for kind, size, share, keep, seed in (('Nettle', 5.5, .24, .60, 1), ('Mugwort', 3.4, .08, .55, 2), ('Dock', 3.0, .10, .36, 3), ('Burdock', 4.5, .045, .18, 4),
                                               ('Mallow', 4.0, .050, .30, 5), ('Fat hen', 4.2, .10, .50, 6)):
-            on = left & self.patchy(foot, size, share, 890+seed) & (rng.random(len(left)) < keep)
+            on = left & self.patchy(foot, size, share, 890+seed) & (rng.random(len(left)) < keep) & (foot['off'] > WIDE.get(kind, 0.))
             left &= ~on
             self.put('Weeds', kind, self.some(foot, on), tilt=False, sink=.01)
         grass = self.some(foot, left & (rng.random(len(left)) < .17))
         self.put('Sward', 'Rough tuft', self.some(grass, self.cover(grass) > .15))
+        self.fence_feet()
         # by middens
         heap = self.things.at(self.middens, q['x'], q['y'])
         by = self.some(q, (heap < 2.8) & (q['off'] > .15) & (q['near'] > .4) & (q['use'] != backs.BED))
@@ -317,6 +319,32 @@ class Growth:
         green = self.some(q, (cover > .7) & (q['off'] > .8))
         self.put('Weeds', 'Clover', self.some(green, self.patchy(green, 6., .22, 903) & (rng.random(len(green['x'])) < .30)))
         self.pasture()
+
+    def fence_feet(self):
+        """A narrow strip along the fences of the back lanes, where no foot and no wheel
+        comes. fences: the two ends of each face, and which way it looks."""
+        rng, g = self.rng, self.g
+        if not len(self.fences):
+            return
+        a, b, out = (np.asarray(self.fences, float)[:, i] for i in range(3))
+        count = np.maximum(1, (np.hypot(*(b-a).T)/.30).astype(int))
+        i = np.repeat(np.arange(len(a)), count)
+        t = (np.concatenate([np.arange(n) for n in count])+rng.random(len(i)))/count[i]
+        # In a lane it is a hand wide. On open ground single tufts go on farther out.
+        off = rng.uniform(.05, .22, len(i))
+        more = rng.random(len(i)) < .35
+        off[more] = .22+1.3*rng.random(more.sum())**1.7
+        x, y = (a[i]+t[:, None]*(b-a)[i]+off[:, None]*out[i]).T
+        # Whether there is room enough on that side.
+        far = [g.away(*(a[i]+t[:, None]*(b-a)[i]+q*out[i]).T) for q in (2.6, 4.2)]
+        on = (g.away(x, y) < .5) & (g.over(x, y) > 1.3) & ~g.plan.stones(x, y) & (~more | (np.maximum(*far) < .1))
+        q = dict(x=x[on], y=y[on])
+        left = np.ones(on.sum(), bool)
+        for group, kind, size, share, keep, seed in (('Weeds', 'Nettle', 4.5, .20, .40, 11), ('Weeds', 'Waybread', 3.0, .34, .50, 12), ('Weeds', 'Mayweed', 3.5, .16, .40, 13),
+                                                     ('Sward', 'Rough tuft', 2.6, .52, .62, 14)):
+            on = left & self.patchy(q, size, share, 930+seed) & (rng.random(len(left)) < keep)
+            left &= ~on
+            self.put(group, kind, self.some(q, on), tilt=False, sink=.01)
 
     def pasture(self):
         """Thistles and docks in colonies, and dung, over all the pastures."""
@@ -427,7 +455,7 @@ def grow(city):
     OFF = build.way.YORK[:2]
     g = city.ground
     things = Map(g.plan.solid | (abs(g.plan.side) < 1.3))
-    tufts, middens = [], []
+    tufts, middens, fences = [], [], []
     for name, rows in city.patches.items():
         rows = np.asarray(rows, float).reshape(-1, 7)
         if not len(rows):
@@ -439,17 +467,28 @@ def grow(city):
             middens.append(rows[:, :2])
         v = city.stock[name].arrays()[0] if name in city.stock else city.lent[name][0]
         things.copies(v[:, :3], rows)
+        if name.startswith(('Boards', 'Paling')):
+            fences.append(faces(v[:, :3], rows))
     for name, (v, f) in city.parts:
         if not grassy(name) and len(v):
             solid(things, g, np.asarray(v[:, :3]), f)
     trees = np.array([t['root'][:2] for t in city.planted_trees()]) if hasattr(city, 'planted_trees') else np.zeros((0, 2))
     it = Growth(g, things, np.concatenate(tufts), trees, np.concatenate(middens) if middens else np.zeros((0, 2)),
-                lane=getattr(city, 'lane', None))
+                lane=getattr(city, 'lane', None), fences=np.concatenate(fences) if fences else ())
     found = it.grow()
     for name, rows in found.items():
         own = name.startswith(('Weeds |', 'Sward |'))
         (city.prototype(name, lambda: weeds.make(name)) if own else city.borrow(name)).extend(np.round(rows, 4).tolist())
     print('grass and weeds', {k: sum(len(v) for n, v in found.items() if n[:-3] == k) for k in sorted({n[:-3] for n in found})})
+
+
+def faces(v, rows):
+    """Both long sides of every copy of a fence: from where to where, and which way it looks."""
+    (a, y0), (b, y1) = v[:, :2].min(0), v[:, :2].max(0)
+    x, y, _, yaw, size = np.asarray(rows, float)[:, :5].T
+    along, over = np.stack([np.cos(yaw), np.sin(yaw)], 1), np.stack([-np.sin(yaw), np.cos(yaw)], 1)
+    at = lambda u, w: np.stack([x, y], 1)+size[:, None]*(u*along+w*over)
+    return np.concatenate([np.stack([at(a, w), at(b, w), side*over], 1) for w, side in ((y0, -1.), (y1, 1.))])
 
 
 def solid(things, ground, v, f):

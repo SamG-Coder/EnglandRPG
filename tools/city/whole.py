@@ -17,6 +17,7 @@ from scipy.spatial import cKDTree  # noqa: E402
 
 import backs  # noqa: E402
 import bars  # noqa: E402
+import bounds  # noqa: E402
 import build  # noqa: E402
 import church  # noqa: E402
 import close  # noqa: E402
@@ -24,6 +25,7 @@ import country  # noqa: E402
 import dam  # noqa: E402
 import earth  # noqa: E402
 import fence  # noqa: E402
+import footing  # noqa: E402
 import front  # noqa: E402
 import garden  # noqa: E402
 import gate  # noqa: E402
@@ -40,6 +42,7 @@ import quay  # noqa: E402
 import roof  # noqa: E402
 import shops  # noqa: E402
 import signs  # noqa: E402
+import solids  # noqa: E402
 import spans  # noqa: E402
 import stamford  # noqa: E402
 import stone  # noqa: E402
@@ -91,18 +94,31 @@ class York(build.City):
         if key not in self.kinds:
             own = self.lone('stock', *key)
             f, _ = front.choose(own, [q for (w, *_), (_, q) in self.kinds.items() if w == wide], wide, storeys, trade=trade)
-            h = house.House(wide, own, storeys, int(own.choice(roof.COURSES)), f.coat, jetty=own.uniform(.36, .58),
-                            ground=f.heights[0], upper=f.heights[1:], brace=f.brace, every=f.every, fine=True,
-                            louvre=own.random() < .3, sides=(ends, ends), parts=f.rows, posts=f.posts,
-                            ends_book=self.ends_book)
-            self.kinds[key] = h, f
-            self.prototype(self.title(key), lambda: h.mesh)
+            self.stocked(key, f, own, ends)
         return self.kinds[key][0]
+
+    def stocked(self, key, f, own, ends):
+        wide, storeys = key[:2]
+        h = house.House(wide, own, storeys, int(own.choice(roof.COURSES)), f.coat, jetty=own.uniform(.36, .58),
+                        ground=f.heights[0], upper=f.heights[1:], brace=f.brace, every=f.every, fine=True,
+                        louvre=own.random() < .3, sides=(ends, ends), parts=f.rows, posts=f.posts,
+                        ends_book=self.ends_book, enter=True)
+        self.kinds[key] = h, f
+        self.prototype(self.title(key), lambda: h.mesh)
+        self.solids[self.title(key)] = h.solid()
+
+    def ended(self, key):
+        """The same front with end walls that one can stand before, for a house beside
+        the mouth of a street."""
+        new = *key, 'e'
+        if new not in self.kinds:
+            self.stocked(new, self.kinds[key][1], self.lone('ended', *key), True)
+        return new, self.kinds[new][0]
 
     @staticmethod
     def title(key):
-        wide, storeys, trade, k = key
-        return f"Front {10*wide:.0f} {storeys}{'s' if trade else 'h'}{k}"
+        wide, storeys, trade, k, *end = key
+        return f"Front {10*wide:.0f} {storeys}{'s' if trade else 'h'}{k}{''.join(end)}"
 
     def choose(self, here, wide, storeys, trade):
         """The one of its size whose nearest copy is farthest away. Where all of
@@ -131,11 +147,11 @@ class York(build.City):
         foot = (level or self.ground.height)(*(at-back*.35+d*np.linspace(.4, wide-.4, 5)[:, None]).T)
         origin = np.array([*at, float(.6*foot.mean()+.4*foot.max())-.15])
         self.patches[self.title(key)].append([*origin, float(np.arctan2(d[1], d[0])), size, 0., 0.])
-        for p in h.shops:
-            shops.fit(self, h, p, origin, d, mesh, row, size)
+        signs.ale(self, h, origin, d, size)
+        trades = [shops.fit(self, h, p, origin, d, mesh, row, size) for p in h.shops]
+        self.enter(h, origin, d, row, trades, size)
         self.roofed(h.tiles, origin, d, self.look(here), True, size)
         self.lived_in(h, origin, d, size)
-        signs.ale(self, h, origin, d, size)
         self.footprints.append((*(here+back*.5*h.deep*size), d[0], d[1], .5*wide, .5*h.deep*size))
         self.fronts(h, at, d, size)
 
@@ -145,10 +161,15 @@ class York(build.City):
         here = at+d*.5*wide
         w = float(plots.WIDTHS[np.argmin(abs(plots.WIDTHS-wide))])
         special = any(sides) or 'jetty' in how or not plots.LEAST <= wide/w <= plots.MOST
-        if gone or special or min(np.hypot(*(here-p)) for p in (plan.START, plan.CROSS)) < 21.:
+        if gone is True or special or min(np.hypot(*(here-p)) for p in (plan.START, plan.CROSS)) < 21.:
             return super().house(mesh, at, d, wide, rng, sides, how, row, gone)
         storeys = 3 if rng.random() < how.get('three', .12) else 2
         key, h = self.choose(here, w, storeys, how.get('trade', True))
+        if gone:
+            self.forgone(h, (*at, 0.), d, row, wide/w)
+            return
+        if any(self.bare):
+            key, h = self.ended(key)
         self.copy(key, h, at, d, wide/w, mesh, row)
 
     def streets(self):
@@ -213,6 +234,23 @@ class York(build.City):
                 return True
         return False
 
+    def hedged(self, at, way, out, long=26.):
+        """A dead hedge goes on from the fence beside a gate until it meets a house
+        or has gone so far, bending out into the field. A gate that stands alone in a
+        meadow would keep nobody and nothing out."""
+        rng = self.lone('hedge', *np.round(at, 1))
+        houses = np.array([(f[0], f[1], max(f[4], f[5])) for f in self.footprints])
+        turn, s, p = 0., 0., np.array(at, float)
+        while s < long:
+            turn = np.clip(turn+rng.normal(.015, .05), -.1, .5)
+            d = kit.unit(way*np.cos(turn)+out*np.sin(turn))
+            q = p+d*1.02
+            if (np.hypot(houses[:, 0]-q[0], houses[:, 1]-q[1])-houses[:, 2]).min() < 1.1 or float(self.ground.over(*q[:, None])[0]) < .5:
+                break
+            k = int(rng.integers(2))
+            self.put(f'Dead hedge {k}', lambda: fence.dead_hedge(self.own('dead hedge', k)), q, d)
+            p, s = p+d*2.0, s+2.
+
     def field_gates(self):
         """Where a street goes on into the fields, or ends at a garden."""
         count = 0
@@ -237,10 +275,39 @@ class York(build.City):
                         name = f'Paling {10*size:.0f} {int(size) % 3}'
                         self.put(name, lambda: paling(self.own(name), size), c+d*s*(at+.5*size), d, tilt=False, lift=-.05)
                         at += size
+                    self.hedged(c+d*s*max(at-.15, half), d*s, out)
                 self.taken.append(land.rectangle(c, d, (half+.6, .12)))
                 count += 1
                 print('gate', row[0], p)
         print('streets that end at a gate', count)
+
+    def footings(self):
+        """What stands on a slope reaches the ground."""
+        mesh = kit.Mesh()
+        with stone.Coarser(4.):
+            built, gone = footing.lay(self, mesh)
+        self.part('Footings', mesh, years=1.2)
+        print('built on down', len(built), sorted(built, key=lambda q: -q[3])[:8], 'left out over a bank', len(gone))
+
+    # every tree and bush, as soon as somebody has asked for them
+    stems = None
+
+    def bounds(self):
+        """Fences where the open ground ends at nothing."""
+        def paling_(at, d, long):
+            # Many lengths, so that none has to be drawn out and stands higher than the next.
+            size = min((.5, .6, .8, 1., 1.3, 1.6, 2.), key=lambda q: abs(np.log(q/long)))
+            name = f'Paling {10*size:.0f} {int(size) % 3}'
+            self.prototype(name, lambda: paling(self.own(name), size)).append(
+                [*at, float(self.land_height(*at[:, None])[0])-.05, float(np.arctan2(d[1], d[0])), long/size, 0., 0.])
+
+        def hedge(at, d, long):
+            k = int(self.lone('hedge', *np.round(at, 1)).integers(2))
+            self.prototype(f'Dead hedge {k}', lambda: fence.dead_hedge(self.own('dead hedge', k))).append(
+                [*at, float(self.land_height(*at[:, None])[0]), float(np.arctan2(d[1], d[0])), long/1.92, 0., 0.])
+        _, deep = self.waters()
+        boxes = self.ground.barriers(self.closed+self.taken, [q for q, _ in self.floors])
+        bounds.close(self, boxes, deep, paling_, hedge)
 
     # walls and rivers
 
@@ -327,6 +394,13 @@ class York(build.City):
         gate.drum(mesh, np.array([0., .9, 0.]), 3.1, -1.6, 7.6+.4*k, rng, course=(.2, .33), cell=.2)
         gate.crown(mesh, np.array([0., .9, 0.]), 3.1, 7.6+.4*k, .95, 9, rng, .36)
         return mesh
+
+    # the street is as wide before these as their walls are
+    GATES = 'Bar below', 'High bar', 'Low bar', 'Postern'
+
+    def site(self):
+        self.taken += solids.footprints(self, self.GATES)
+        return super().site()
 
     def bar(self, name, make):
         """A part of one of the other great gates."""
@@ -494,7 +568,9 @@ class York(build.City):
             else:
                 print('no room behind the stall of', goods, 'in', name)
                 continue
-            self.put(f'Stall {goods} {i % 2}', lambda: market.stall(goods, self.own(f'Stall {goods} {i % 2}')), at, along, tilt=False,
+            # Baskets are woven rod by rod, and one such stall is enough to draw.
+            kind = f'Stall {goods} {i % 2 if goods != "baskets" else 0}'
+            self.put(kind, lambda: market.stall(goods, self.own(kind)), at, along, tilt=False,
                      half=plan.STALL)
             cloths = [k for k in self.stock if k.startswith('Awning')]
             if goods not in ('roots', 'pots', 'corn'):
@@ -573,14 +649,14 @@ class York(build.City):
         g = self.ground
         old = lambda x, y: g.first.away(x, y) < .1
         self.pave(g.fine, old)
-        # The stones of the other streets lie in larger pieces.
+        # The other streets have two loads of stone, and less lies there.
         two = .06, None, .85
         # Of the churchyard only the way to the door is paved.
         green = lambda x, y: close.inside(x, y) & ~g.plan.stones(x, y)
-        self.pave(g.fine, lambda x, y: ~old(x, y) & g.within(x, y, 0.) & ~green(x, y), 1., .45, two)
+        self.pave(g.fine, lambda x, y: ~old(x, y) & g.within(x, y, 0.) & ~green(x, y), much=.45, kinds=two)
         bare = [np.array(q, float) for q in (*(town.PLACES[name] for name in town.BARE), *swims.places(1.1).values())]
         self.pave(g.wide, lambda x, y: ~g.within(x, y, 0.) & ~self.on_bridge(x, y) & ~green(x, y) & ~np.any([earth.inside(q, x, y) for q in bare], 0),
-                  1., .45, two)
+                  much=.45, kinds=two)
 
     def furnished(self):
         out = super().furnished()
@@ -589,6 +665,40 @@ class York(build.City):
                 left, right = town.sides(line, wide)
                 out += [(name, left, 'R'), (name, right, 'L')]
         return out
+
+    def strands(self):
+        """Stones on the slips down to the rivers, thrown there so that nobody sinks in, and
+        what grows on the cut banks beside them."""
+        rng, g, made = self.own('strands'), self.ground, 0
+        cobbles = sorted(n for n in self.stock if n.startswith('Loose cobbles'))
+        flat = sorted(n for n in self.stock if n.startswith('Field stones'))
+        for river, head, way, bank in swims.SLIPS.values():
+            side = np.array([-way[1], way[0]])
+            water = float(swims.level(river, swims.run(river, *head[:, None])[1])[0])
+
+            def lay(much, wide, names, size, over=-.45, share=.7, seed=0):
+                nonlocal made
+                n = int(much*(bank+2.)*(wide[1]-wide[0])*(1 if wide[0] < 0. else 2))
+                s, off = rng.uniform(-1., bank+1., n), rng.uniform(*wide, n)*(1. if wide[0] < 0. else rng.choice([-1., 1.], n))
+                x, y = (head+s[:, None]*way+off[:, None]*side).T
+                patch = weather.noise(np.column_stack([x, y, 0.*x]), 1.5, 661+seed)
+                z = g.height(x, y)
+                dx, dy = g.slope(x, y, .25)
+                on = (patch > np.quantile(patch, 1.-share)) & (z > water+over) & (np.hypot(dx, dy) < 1.9) & ((wide[0] < 0.) | ~g.within(x, y, .1))
+                less = np.minimum(1., 1.38/np.maximum(np.hypot(dx, dy), .1))
+                for k in np.flatnonzero(on):
+                    name = names[int(rng.integers(len(names)))]
+                    row = [x[k], y[k], z[k]-.12*(1.-less[k]), rng.uniform(0., 6.28), rng.uniform(*size), dx[k]*less[k], dy[k]*less[k]]
+                    (self.patches[name] if name in self.patches else self.borrow(name)).append(row)
+                made += int(on.sum())
+            half = swims.HALF
+            lay(58., (-half, half), cobbles, (.9, 1.6))
+            if flat:
+                lay(1.2, (-half, half), flat, (.7, 1.1), seed=1)
+            lay(3.4, (half+.1, 8.5), [f'Banks | Spent grass {k:02}' for k in (1, 2, 3)], (.5, .9), .25, .72, 2)
+            lay(2.2, (half+.1, 8.5), [f'Banks | Sedge {k:02}' for k in (1, 2, 3)], (.7, 1.1), .02, .5, 3)
+            lay(.5, (half+.3, 8.5), [f'Banks | Curled dock {k:02}' for k in (1, 2, 3)], (.6, .95), .5, .6, 4)
+        print('on the slips', made)
 
     def sward(self):
         """The grass of the first quarter, and that on the banks of the rivers."""
@@ -624,6 +734,7 @@ class York(build.City):
                 [x[k], y[k], z[k], rng.uniform(0., 6.28), rng.uniform(*size), dx[k], dy[k]])
             made += 1
         print('tufts on the banks', made)
+        self.strands()
         self.yard.sward()
 
     def many(self, name, make, at, along, scale=1., lift=0., tilt=True):
@@ -687,6 +798,15 @@ class York(build.City):
             on = (rows[:, 4] == backs.HEDGE) & (np.floor(r*2.) == k)
             self.many(f'Dead hedge {k}', lambda: fence.dead_hedge(self.own('dead hedge', k)), rows[on, :2], rows[on, 2:4])
         beds = np.array(it.beds)
+        # Nobody digs a bed into the bank of a river or a mound.
+        steep = lambda x, y: np.hypot(*g.slope(x, y, .8))
+        tilt = np.max([steep(*(beds[:, :2]+t*(.5*beds[:, 4]*beds[:, 5])[:, None]*beds[:, 2:4]).T) for t in (-1., 0., 1.)], 0)
+        beds = beds[tilt < .32]
+        i, j = np.nonzero(np.isin(it.use, (backs.BED, backs.YARD, backs.PATH)))
+        x, y = (it.lower+(np.stack([i, j], 1)+.5)*backs.STEP).T
+        near = np.flatnonzero((it.use[i, j] == backs.BED) | (g.deep(x, y) < 14.))
+        near = near[steep(x[near], y[near]) > .34]
+        it.use[i[near], j[near]] = backs.GRASS
         what = np.array([garden.CROPS.index(garden.crop(q)) for q in backs.dice(beds[:, 6].astype('i8'), 511)])
         turned = np.where(backs.dice(np.arange(len(beds)), 512) < .5, 1., -1.)[:, None]
         for i, crop in enumerate(garden.CROPS):
@@ -723,6 +843,11 @@ class York(build.City):
         return self.fewer(super().lane_trees())
 
     def trees(self):
+        if self.stems is None:
+            self.stems = self.wood()
+        return self.stems
+
+    def wood(self):
         out = self.fewer(super().trees())
         g, it = self.ground, self.ground.plan
         rows = [(p, backs.ORCHARD, n) for p, n in it.trees]+self.banks()+self.roadsides()+self.field_hedges()
@@ -1005,7 +1130,7 @@ def paling(rng, long):
 
 
 STEPS = ('rows', 'lady_row', 'churches', 'walls', 'precincts', 'market', 'well', 'kidcote', 'parishes', 'streets', 'close', 'gardens',
-         'field_gates', 'great_houses', 'circuit', 'bridges', 'rivers', 'quays', 'markets', 'furniture', 'masons', 'backs', 'paving', 'sward', 'country', 'fields', 'growth')
+         'field_gates', 'great_houses', 'circuit', 'bridges', 'rooms', 'rivers', 'quays', 'markets', 'furniture', 'masons', 'backs', 'paving', 'sward', 'country', 'fields', 'footings', 'bounds', 'growth')
 
 
 def main():

@@ -47,6 +47,44 @@ struct Steady {
     /// So near to that line it is as loud as it gets, and has no direction.
     #[serde(default)]
     near: f32,
+    /// It is heard from one hour to the other, and so much of it in the rain.
+    hours: Option<[f32; 2]>,
+    #[serde(default = "all")]
+    rain: f32,
+}
+
+fn all() -> f32 {
+    1.
+}
+
+/// The hours in which something is heard, over midnight too, and how much of it
+/// is left in heavy rain.
+#[derive(Clone, Copy)]
+struct When(Option<[f32; 2]>, f32);
+
+impl When {
+    fn fits(self) -> bool {
+        let day = |ends: [f32; 2]| ends.iter().all(|h| (0.0..=24.).contains(h));
+        self.0.is_none_or(day) && (0.0..=1.).contains(&self.1)
+    }
+
+    /// It comes and goes within half an hour.
+    fn share(self, air: Air) -> f32 {
+        let wet = 1. - (1. - self.1) * (air.rain * 2.).min(1.);
+        let Some([from, to]) = self.0 else {
+            return wet;
+        };
+        let since = (air.hour - from).rem_euclid(24.);
+        let left = (to - from).rem_euclid(24.) - since;
+        wet * (since.min(left) * 2.).clamp(0., 1.)
+    }
+}
+
+/// What time it is and how hard it rains.
+#[derive(Clone, Copy, Default)]
+pub struct Air {
+    pub hour: f32,
+    pub rain: f32,
 }
 
 /// It comes now and then, each time another take.
@@ -67,6 +105,14 @@ struct Single {
     /// Where it may come from. Without these it may come from anywhere.
     #[serde(default)]
     from: Vec<[f32; 3]>,
+    /// It is heard from one hour to the other, and so much of it in the rain.
+    hours: Option<[f32; 2]>,
+    #[serde(default = "all")]
+    rain: f32,
+    /// A bell. It strikes at these hours, so many times each, with the shorter
+    /// silence between two strokes, and never in between.
+    #[serde(default)]
+    tolls: Vec<[f32; 2]>,
 }
 
 /// Two floors that go over into each other, eight steps on each, and what lies
@@ -115,7 +161,8 @@ impl Place {
     pub fn beside(scene: &Path) -> Result<Option<Arc<Self>>> {
         let path = scene.with_extension("sounds.json");
         if !path.is_file() {
-            return Ok(None);
+            let name = scene.file_stem().and_then(|name| name.to_str());
+            return Self::known(name.unwrap_or_default());
         }
         let folder = path.with_file_name("sounds");
         let read = |name: &str| {
@@ -127,6 +174,27 @@ impl Place {
         Ok(Some(
             place.with_context(|| path.display().to_string())?.into(),
         ))
+    }
+
+    /// The places of the game bring theirs along, see tools/audio/places.py.
+    fn known(name: &str) -> Result<Option<Arc<Self>>> {
+        macro_rules! table {
+            ($end:literal: $($name:literal),+) => {
+                [$(($name, include_bytes!(concat!("../../assets/audio/places/", $name, $end)) as &[u8])),+]
+            };
+        }
+        let plans = table![".json": "york", "way", "village"];
+        let files = table![".ogg":
+            "market", "street", "river", "night", "fields", "wood", "alehouse", "minster-bell",
+            "parish-bell", "cock", "dog", "crows", "cart", "alehouse-dance", "minster"];
+        let Some((_, plan)) = plans.iter().find(|it| it.0 == name) else {
+            return Ok(None);
+        };
+        let place = Self::new(std::str::from_utf8(plan)?, |name| {
+            let file = files.iter().find(|it| it.0 == name);
+            bank::read(file.with_context(|| format!("no sound {name}"))?.1)
+        });
+        Ok(Some(place.with_context(|| name.to_string())?.into()))
     }
 
     fn new(plan: &str, read: impl Fn(&str) -> Result<Vec<i16>>) -> Result<Self> {
@@ -141,6 +209,7 @@ impl Place {
         let plan = &place.plan;
         for bed in &plan.beds {
             let fits = sound(bed.level)
+                && When(bed.hours, bed.rain).fits()
                 && (0.0..=1.).contains(&bed.gusts)
                 && (bed.from.is_empty() || bed.near > 0.);
             ensure!(fits, "bad steady sound {}", bed.file);
@@ -150,6 +219,7 @@ impl Place {
             let data = read(&call.file)?.into_boxed_slice();
             let ([soon, late], [near, far]) = (call.every, call.metres);
             let fits = sound(call.level)
+                && When(call.hours, call.rain).fits()
                 && (0.0..=1.).contains(&call.gusts)
                 && (1. ..=late).contains(&soon)
                 && (0.5..=far).contains(&near)
@@ -258,6 +328,13 @@ pub(super) struct Voice {
     /// Seconds until each single sound comes again, and the take it had.
     waits: Vec<f32>,
     last: Vec<usize>,
+    /// Strokes that each bell still has to do, and where it hangs.
+    strokes: Vec<(u32, Vec3)>,
+    air: Air,
+    /// The hour at the last look.
+    before: Option<f32>,
+    /// How much of all this he hears, and shall hear.
+    share: [f32; 2],
     foot: [usize; 3],
     clips: [Option<Clip>; CLIPS],
     noise: Noise,
@@ -281,6 +358,10 @@ impl Voice {
         Self {
             waits: waits.collect(),
             last: vec![usize::MAX; calls.len()],
+            strokes: vec![(0, Vec3::ZERO); calls.len()],
+            air: Air::default(),
+            before: None,
+            share: [1.; 2],
             beds: (place.beds.iter())
                 .map(|data| (Bed::new(data.len(), rate), Vec2::ZERO, Vec2::ZERO))
                 .collect(),
@@ -297,8 +378,22 @@ impl Voice {
         }
     }
 
-    pub fn update(&mut self, ear: Ear) {
+    pub fn update(&mut self, ear: Ear, air: Air) {
         self.ear = ear;
+        self.air = air;
+    }
+
+    /// He comes from another place, and this one rises while that one fades.
+    pub fn comes(&mut self) {
+        self.share[0] = 0.;
+    }
+
+    pub fn goes(&mut self) {
+        self.share[1] = 0.;
+    }
+
+    pub fn is_gone(&self) -> bool {
+        self.share.iter().all(|x| *x < 1e-3)
     }
 
     /// He sets a foot down, so loud on either side and at such a pitch. It is
@@ -371,7 +466,7 @@ impl Voice {
         let place = self.place.clone();
         for (bed, (_, _, goal)) in place.plan.beds.iter().zip(&mut self.beds) {
             let blows = 1. + bed.gusts * (2. * self.blows - 1.);
-            *goal = Vec2::splat(bed.level * blows);
+            *goal = Vec2::splat(bed.level * blows * When(bed.hours, bed.rain).share(self.air));
             if !bed.from.is_empty() {
                 let (near, side) = hears(self.ear, nearest(&bed.from, self.ear.at), bed.near);
                 // It is all around where it is nearest.
@@ -383,7 +478,13 @@ impl Voice {
                 clip.goal = clip.loud * loud(&place.plan.calls[k], self.ear, clip.at);
             }
         }
+        let now = self.air.hour;
+        let before = self.before.replace(now).unwrap_or(now);
         for (k, call) in place.plan.calls.iter().enumerate() {
+            if !call.tolls.is_empty() {
+                self.tolls(k, call, before, now, step);
+                continue;
+            }
             // Twice the mean wind brings it far sooner than half of it.
             let brings = 1. - call.gusts + call.gusts * 5.2 * self.blows.powi(3);
             self.waits[k] -= step * brings;
@@ -392,17 +493,52 @@ impl Voice {
             }
             let [soon, late] = call.every;
             self.waits[k] = soon + (late - soon) * self.noise.next().abs();
+            let share = When(call.hours, call.rain).share(self.air);
+            if self.noise.next().abs() >= share {
+                continue;
+            }
             if let Some(at) = self.somewhere(call) {
-                let take = self.noise.other(&mut self.last[k], call.takes.len());
-                let [a, b] = call.takes[take];
-                let pitch = 1. + 0.04 * self.noise.next();
-                let own = 0.8 + 0.25 * self.noise.next();
-                let gain = own * loud(call, self.ear, at);
-                self.begin_at(Shelf::Call(k), a..b, pitch, gain, (at, own));
+                let own = share.sqrt() * (0.8 + 0.25 * self.noise.next());
+                self.calls(k, call, at, own, 0.04);
             } else {
                 // None is within hearing here. He may walk nearer.
                 self.waits[k] *= 0.4;
             }
+        }
+    }
+
+    fn calls(&mut self, k: usize, call: &Single, at: Vec3, own: f32, bends: f32) {
+        let take = self.noise.other(&mut self.last[k], call.takes.len());
+        let [a, b] = call.takes[take];
+        let pitch = 1. + bends * self.noise.next();
+        let gain = own * loud(call, self.ear, at);
+        self.begin_at(Shelf::Call(k), a..b, pitch, gain, (at, own));
+    }
+
+    /// A bell at its hours. The one that he hears best strikes.
+    fn tolls(&mut self, k: usize, call: &Single, before: f32, now: f32, step: f32) {
+        let gone = (now - before).rem_euclid(24.);
+        let due = |[hour, _]: &&[f32; 2]| {
+            let since = (now - hour).rem_euclid(24.);
+            // Whoever sleeps through an hour does not hear it afterwards.
+            gone < 0.5 && since < gone
+        };
+        if let Some([_, count]) = call.tolls.iter().find(due) {
+            let far = |at: &Vec3| at.distance(self.ear.at);
+            let bells = call.from.iter().map(|at| Vec3::from(*at));
+            let best = bells.min_by(|a, b| far(a).total_cmp(&far(b)));
+            let best = best.filter(|at| far(at) <= call.metres[1]);
+            if let Some(at) = best {
+                self.strokes[k] = (*count as u32, at);
+                self.waits[k] = 0.;
+            }
+        }
+        self.waits[k] -= step;
+        let (left, at) = self.strokes[k];
+        if left > 0 && self.waits[k] <= 0. {
+            self.strokes[k].0 -= 1;
+            self.waits[k] = call.every[0] * (1. + 0.03 * self.noise.next());
+            self.calls(k, call, at, 0.94, 0.);
         }
     }
 
@@ -430,6 +566,7 @@ impl Voice {
             self.look();
         }
         self.beat -= 1;
+        self.share[0] += (self.share[1] - self.share[0]) * self.response * 0.25;
         let place = &*self.place;
         let mut sums = [Vec2::ZERO; 2];
         for ((bed, gain, goal), data) in self.beds.iter_mut().zip(&place.beds) {
@@ -452,7 +589,7 @@ impl Voice {
                 *slot = None;
             }
         }
-        sums
+        sums.map(|sum| sum * self.share[0])
     }
 }
 
@@ -466,6 +603,10 @@ mod tests {
     use super::*;
 
     const HALL: u32 = 48_000;
+    const NOON: Air = Air {
+        hour: 12.,
+        rain: 0.,
+    };
     const PLAN: &str = r#"{
         "beds": [
             {"file": "air", "level": 0.5, "gusts": 0.6},
@@ -518,7 +659,7 @@ mod tests {
             "from": [[-50, 40, -29], [50, 40, -29]], "near": 3}]}"#;
         let mut voice = Voice::new(HALL, Arc::new(place(only).unwrap()));
         let mut at = |p| {
-            voice.update(ear(p));
+            voice.update(ear(p), NOON);
             listens(&mut voice, 1.5);
             listens(&mut voice, 0.5)[0]
         };
@@ -540,7 +681,7 @@ mod tests {
         assert_eq!([on(-90., -90.), on(90., 90.)], [0., 1.]);
         let shelves = |x, y, layer| {
             let mut voice = Voice::new(HALL, place.clone());
-            voice.update(ear(Vec3::new(x, y, 1.6)));
+            voice.update(ear(Vec3::new(x, y, 1.6)), NOON);
             let his = voice.tread(layer, Vec2::ONE, 1.);
             let mut all = vec![];
             for clip in voice.clips.iter().flatten() {
@@ -563,7 +704,7 @@ mod tests {
         let place = Arc::new(place(PLAN).unwrap());
         let calls = |at: Vec3| {
             let mut voice = Voice::new(HALL, place.clone());
-            voice.update(ear(at));
+            voice.update(ear(at), NOON);
             let (mut count, mut had) = (0, false);
             for _ in 0..40 * HALL {
                 voice.sample();
@@ -593,5 +734,74 @@ mod tests {
         }
         let nowhere = Path::new("fixtures/room/room.json");
         assert!(Place::beside(nowhere).unwrap().is_none());
+    }
+
+    #[test]
+    fn village_road_and_york_have_sounds_by_day_and_by_night() {
+        for name in ["village", "way", "york"] {
+            let place = Place::known(name).unwrap().unwrap();
+            let mut voice = Voice::new(HALL, place);
+            for hour in [12., 23.] {
+                let at = Ear {
+                    at: Vec3::new(-88., -160., 1.6),
+                    right: Vec2::X,
+                };
+                voice.update(at, Air { hour, rain: 0. });
+                listens(&mut voice, 3.);
+                let heard = listens(&mut voice, 2.)[0].max_element();
+                assert!((0.002..0.2).contains(&heard), "{name} at {hour}: {heard}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_bell_strikes_at_its_hours_and_crickets_are_heard_at_night() {
+        let plan = r#"{
+            "beds": [{"file": "crickets", "level": 0.5, "hours": [21, 5], "rain": 0}],
+            "calls": [{"file": "bird", "takes": [[0, 900]], "level": 0.4, "every": [2, 2],
+                       "metres": [4, 300], "from": [[0, 40, 20], [0, 900, 20]],
+                       "tolls": [[6, 3], [12, 1]]}]
+        }"#;
+        let mut voice = Voice::new(HALL, Arc::new(place(plan).unwrap()));
+        let mut at = |hour, rain, seconds| {
+            voice.update(ear(Vec3::Z), Air { hour, rain });
+            listens(&mut voice, seconds)[0].max_element()
+        };
+        at(5.9, 0., 3.);
+        assert!(at(5.95, 0., 3.) < 1e-5, "nothing before the hour");
+        // Three strokes with two seconds between them, and then no more.
+        for stroke in 0..3 {
+            assert!(at(6.0 + 0.01 * stroke as f32, 0., 2.) > 1e-4, "{stroke}");
+        }
+        at(6.03, 0., 2.);
+        assert!(at(6.04, 0., 3.) < 1e-5);
+        // Whoever sleeps over an hour hears no bell when he wakes.
+        assert!(at(13., 0., 3.) < 1e-5);
+        at(23., 0., 4.);
+        let night = at(23., 0., 1.);
+        assert!(night > 0.01);
+        at(23., 1., 4.);
+        assert!(at(23., 1., 1.) < 0.02 * night, "they are still in the rain");
+        assert!(place(&plan.replace("[21, 5]", "[21, 25]")).is_err());
+    }
+
+    #[test]
+    fn one_place_rises_while_the_other_fades() {
+        let only = r#"{"beds": [{"file": "river", "level": 0.5}]}"#;
+        let new = || Voice::new(HALL, Arc::new(place(only).unwrap()));
+        let (mut left, mut comes) = (new(), new());
+        for it in [&mut left, &mut comes] {
+            it.update(ear(Vec3::ZERO), NOON);
+        }
+        let full = listens(&mut left, 4.)[0].x;
+        comes.comes();
+        left.goes();
+        let first = [&mut left, &mut comes].map(|it| listens(it, 0.1)[0].x);
+        assert!(first[0] > 0.7 * full && first[1] < 0.3 * full, "{first:?}");
+        for it in [&mut left, &mut comes] {
+            listens(it, 9.);
+        }
+        assert!(left.is_gone() && !comes.is_gone());
+        assert!(listens(&mut comes, 1.)[0].x > 0.9 * full);
     }
 }
