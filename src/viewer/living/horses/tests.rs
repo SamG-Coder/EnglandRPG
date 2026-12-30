@@ -316,7 +316,7 @@ fn he_is_tied_to_a_ring_and_stays_there() {
     it.draw(0.01);
     assert!(it.press(K::KeyX), "{}", it.living.hint());
     it.draw(0.01);
-    assert_eq!(it.living.hint(), "X   Tie him up");
+    assert_eq!(it.living.hint(), "X   Tie her up");
     assert!(it.press(K::KeyX));
     it.draw(0.01);
     let kept = it.living.parish.left["bay"].clone();
