@@ -402,7 +402,10 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
             if(hard || kind==WOOD_KIND) {
                 porous*=hard?2.1:1.4;
                 float shine=amount*smoothstep(.25,.75,face);
-                if(face<.93) {
+                // Tiles and slates are flat and lead the water between them. A
+                // rock is not: it is wet all over, without streams.
+                bool rock=kind==STONE_KIND && min(dot(a.n.xyz,b.n.xyz),dot(a.n.xyz,c.n.xyz))<.9995;
+                if(face<.93 && !rock) {
                     // A roof is under water after the first minute, more or
                     // less of it makes no difference to how it shines.
                     shine=smoothstep(.05,.55,amount)*smoothstep(.22,.5,face);

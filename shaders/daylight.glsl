@@ -112,6 +112,21 @@ float outdoorRange(vec3 d,float distanceM) {
     float fade=smoothstep(-1.2,0.,min(margin.x,min(margin.y,margin.z)));
     return distanceM-fade*(span.y-span.x);
 }
+// What a long way through rain adds is the light of the clouds behind it, so a
+// hill fades into the sky over it and never stands out brighter than that. It
+// is the mean of a wide piece of it, for one edge of a cloud would draw a
+// stripe down the hill.
+vec3 rainVeil(vec3 d) {
+    float turn=dot(d.xy,d.xy)>1.e-14?atan(d.y,d.x):0.;
+    float rise=clamp(d.z,0.,.6)+.035;
+    float flat_=sqrt(1.-rise*rise);
+    vec3 sum=vec3(0.);
+    for(int k=-2;k<=2;k++) {
+        float a=turn+.17*float(k);
+        sum+=skyDome(vec3(flat_*cos(a),flat_*sin(a),rise)).rgb;
+    }
+    return min(rainHorizon(),.2*sum);
+}
 vec3 airlight(vec3 surface,vec3 d,float distanceM) {
     if(frame.daylight.w<=0. || distanceM<=18.)return surface;
     distanceM=outdoorRange(d,distanceM);
@@ -123,7 +138,7 @@ vec3 airlight(vec3 surface,vec3 d,float distanceM) {
         // overcast hemisphere that illuminates and reflects in the ground.
         // A long air path sees diffuse sky over a wide range of angles.
         // A single sharp cloud sample would project a stripe down a hill.
-        horizon=mix(horizon,rainHorizon()*frame.daylight.w,smoothstep(.0,.85,frame.storm.x));
+        horizon=mix(horizon,rainVeil(d)*frame.daylight.w,smoothstep(.0,.85,frame.storm.x));
         float haze=.00019*frame.storm.x+.0017*frame.storm.y;
         transmittance*=exp(-haze*(distanceM-18.));
     }
