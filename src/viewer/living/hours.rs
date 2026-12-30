@@ -39,7 +39,7 @@ impl Mark {
         Self::Midnight,
     ];
 
-    fn line(self, now: Moment) -> &'static str {
+    fn line(self, now: Moment, place: parish::Place) -> &'static str {
         let time = match self {
             Self::Hour => "an hour",
             Self::Sunrise => "until sunrise",
@@ -47,12 +47,12 @@ impl Mark {
             Self::Sunset => "until sunset",
             Self::Midnight => "until midnight",
         };
-        let next = self.after(now).map_or("Do not wait", |_| "Longer");
+        let next = self.after(now, place).map_or("Do not wait", |_| "Longer");
         legend::kept(format!("Wait {time}       T   {next}"))
     }
 
     /// Seconds until then. What is almost here comes again tomorrow.
-    fn ahead(self, now: Moment) -> f64 {
+    fn ahead(self, now: Moment, place: parish::Place) -> f64 {
         let next = |hour: f64| {
             let soon = now.next(hour);
             if soon.since(now) > 600. {
@@ -62,18 +62,18 @@ impl Mark {
         };
         match self {
             Self::Hour => 3600.,
-            Self::Sunrise => next(now.daylight()[0]),
+            Self::Sunrise => next(place.daylight(now)[0]),
             Self::Noon => next(12.),
-            Self::Sunset => next(now.daylight()[1]),
+            Self::Sunset => next(place.daylight(now)[1]),
             Self::Midnight => next(0.),
         }
     }
 
     /// The one that comes after this one. None after the last of them.
-    fn after(self, now: Moment) -> Option<Self> {
-        let later = |m: &Self| self == Self::Hour || m.ahead(now) > self.ahead(now);
+    fn after(self, now: Moment, place: parish::Place) -> Option<Self> {
+        let later = |m: &Self| self == Self::Hour || m.ahead(now, place) > self.ahead(now, place);
         (Self::ALL[1..].iter().copied().filter(later))
-            .min_by(|a, b| a.ahead(now).total_cmp(&b.ahead(now)))
+            .min_by(|a, b| a.ahead(now, place).total_cmp(&b.ahead(now, place)))
     }
 }
 
@@ -151,7 +151,7 @@ impl System for Hours {
         let offer = |(mark, _): (Mark, Vec2)| Offer {
             at: now.view.eye + 0.01 * now.view.forward,
             reach: 1.,
-            line: mark.line(now.parish.now),
+            line: mark.line(now.parish.now, now.parish.place),
             id: 0,
         };
         self.waits.map(offer).into_iter().collect()
@@ -159,7 +159,7 @@ impl System for Hours {
 
     fn take(&mut self, _id: usize, now: &mut Now) -> Result<()> {
         if let Some((mark, _)) = self.waits.take() {
-            now.let_pass(mark.ahead(now.parish.now), false);
+            now.let_pass(mark.ahead(now.parish.now, now.parish.place), false);
         }
         Ok(())
     }
@@ -176,7 +176,7 @@ impl System for Hours {
             return Ok(true);
         }
         let next = match self.waits {
-            Some((mark, _)) => mark.after(now.parish.now),
+            Some((mark, _)) => mark.after(now.parish.now, now.parish.place),
             None => Some(Mark::Hour),
         };
         self.waits = next.map(|mark| (mark, now.view.eye.truncate()));
@@ -194,7 +194,7 @@ impl System for Hours {
         self.last = Some((moment, eye));
         let (stops, room) = Interior::at_eye(&self.rooms, eye);
         let place = Place {
-            light: Light::of(&moment.heavens(), now.weather.deck),
+            light: Light::of(&now.parish.place.heavens(moment), now.weather.deck),
             stops,
             inside: room.map_or(0., |room| (stops / room.stops).min(1.)),
             new,
@@ -204,7 +204,7 @@ impl System for Hours {
     }
 
     fn show(&self, parish: &Parish, _objects: &mut Objects, pose: &mut Pose) {
-        let light = Light::of(&parish.now.heavens(), pose.weather.deck);
+        let light = Light::of(&parish.place.heavens(parish.now), pose.weather.deck);
         let (stops, _) = Interior::at_eye(&self.rooms, pose.camera.eye);
         light.show(pose, self.eyes, stops);
     }
@@ -215,6 +215,8 @@ mod tests {
     use super::*;
     use crate::parish::Date;
 
+    const HERE: parish::Place = parish::Place::Wharram;
+
     fn on(day: i64, hour: f64) -> Moment {
         let (year, month) = (1368, 9);
         Moment::at(Date { year, month, day }, hour)
@@ -224,7 +226,7 @@ mod tests {
     fn he_waits_for_the_marks_in_the_order_in_which_they_come() {
         let marks = |now: Moment| {
             let mut all = vec![Mark::Hour];
-            while let Some(next) = all[all.len() - 1].after(now) {
+            while let Some(next) = all[all.len() - 1].after(now, HERE) {
                 assert!(all.len() < 6);
                 all.push(next);
             }
@@ -237,12 +239,18 @@ mod tests {
         // Five minutes before noon he can wait for the next noon.
         let late = on(5, 11.92);
         assert_eq!(marks(late), [Hour, Sunset, Midnight, Sunrise, Noon]);
-        assert!((Noon.ahead(late) - 24.08 * 3600.).abs() < 1.);
-        assert_eq!(Sunset.line(late), "Wait until sunset       T   Longer");
-        assert_eq!(Noon.line(late), "Wait until noon       T   Do not wait");
+        assert!((Noon.ahead(late, HERE) - 24.08 * 3600.).abs() < 1.);
+        assert_eq!(
+            Sunset.line(late, HERE),
+            "Wait until sunset       T   Longer"
+        );
+        assert_eq!(
+            Noon.line(late, HERE),
+            "Wait until noon       T   Do not wait"
+        );
         for mark in Mark::ALL {
             let now = on(5, 9.);
-            let then = now.after(mark.ahead(now));
+            let then = now.after(mark.ahead(now, HERE));
             let [rise, set] = then.daylight();
             let hour = [10., rise, 12., set, 0.][mark as usize];
             assert!((then.hour() - hour).abs() < 0.05, "{mark:?}");

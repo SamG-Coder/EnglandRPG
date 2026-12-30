@@ -278,8 +278,9 @@ impl Living {
 
     /// He is there now, and hears where that is and how late it is.
     pub fn is_there(&mut self) {
-        let (place, now) = (self.parish.place.name(), self.parish.now);
-        let line = format!("{place}. {}. {}", now.day_name(), now.hour_name());
+        let (place, now) = (self.parish.place, self.parish.now);
+        let hour = now.hour_name(place);
+        let line = format!("{}. {}. {hour}", place.name(), now.day_name());
         self.cue = Some((legend::kept(line), 2. * SAID));
         self.keep();
     }

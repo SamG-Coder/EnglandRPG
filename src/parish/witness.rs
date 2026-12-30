@@ -173,7 +173,7 @@ impl Parish {
     /// Metres at which somebody at this point is known by his face now.
     fn known(&self, floor: &Footing, at: Vec2, flame: f32) -> f32 {
         let roof = if floor.covered(at) { INDOORS } else { 1. };
-        known(flame + roof * daylight(&self.now.heavens()))
+        known(flame + roof * daylight(&self.place.heavens(self.now)))
     }
 
     /// Who could see a man at this point now, the one who sees him best first.

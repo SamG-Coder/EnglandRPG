@@ -3,8 +3,7 @@
 //! he earns goes into it, and what comes back comes on a day and is paid for
 //! (`assets/life/stock.json`).
 use super::{
-    At, Basis, Date, Days, Debt, Kind, Kinds, Lying, Moment, Parish, Place, Plant, Rounds, Sort,
-    Thing,
+    At, Basis, Date, Debt, Kind, Kinds, Lying, Moment, Parish, Place, Plant, Rounds, Sort, Thing,
     debt::{HE, Terms},
     money::Purse,
     things::{heap, one_of},
@@ -889,7 +888,10 @@ impl Parish {
         if self.place != Place::York {
             return;
         }
-        let (all, days) = (Rounds::at(Place::York), Days::around(self.now));
+        let (all, days) = (
+            Rounds::at(Place::York),
+            Rounds::at(Place::York).days(self.now),
+        );
         for it in BOARDS.iter().filter(|it| unseen(it.at.into())) {
             let Some(who) = it.whose.as_ref() else {
                 continue;
@@ -1088,9 +1090,12 @@ impl Parish {
         if self.now.rest_day().is_some() {
             return None;
         }
-        let (all, days) = (Rounds::at(self.place), Days::around(self.now));
+        let (all, days) = (
+            Rounds::at(self.place),
+            Rounds::at(self.place).days(self.now),
+        );
         let round = all.number(who);
-        let [rise, set] = self.now.daylight();
+        let [rise, set] = self.place.daylight(self.now);
         let works = |then: Moment| {
             round.is_none_or(|round| all.works(&days, round, then))
                 && (rise..set).contains(&then.hour())
@@ -1113,7 +1118,7 @@ impl Parish {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parish::{Act, DOUGH, Job, PEOPLE, REAPERS, Slot, What, words};
+    use crate::parish::{Act, DOUGH, Days, Job, PEOPLE, REAPERS, Slot, What, words};
     use std::collections::{BTreeMap, BTreeSet};
 
     fn parish(day: i64, hour: f64) -> (Parish, Kinds) {

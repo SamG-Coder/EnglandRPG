@@ -57,6 +57,25 @@ impl Lock {
         Self::out_of(from).find(|it| it.to == to)
     }
 
+    /// What has to be added to a place here for the same place in the measures
+    /// of another one, through as many locks as lie between them.
+    pub fn through(from: Place, to: Place) -> Option<Vec3> {
+        let mut known = vec![(from, Vec3::ZERO)];
+        let mut i = 0;
+        while let Some(&(here, sum)) = known.get(i) {
+            if here == to {
+                return Some(sum);
+            }
+            for lock in Self::out_of(here) {
+                if known.iter().all(|it| it.0 != lock.to) {
+                    known.push((lock.to, sum + lock.shift()));
+                }
+            }
+            i += 1;
+        }
+        None
+    }
+
     /// He is on the road that leads away from this place.
     pub fn is_away(place: Place, at: Vec2) -> bool {
         Self::out_of(place).any(|it| it.far(at) < EDGE)
@@ -187,6 +206,7 @@ impl Parish {
         let errands = std::mem::take(&mut self.errands);
         let hidden = std::mem::take(&mut self.hidden);
         let lights = std::mem::take(&mut self.lights);
+        self.goes_a_stage(lock.from, lock.to);
         self.arrives(lock.to);
         self.stood = stood.map(|[eye, look]| [shifted(eye), look]);
         self.folk = std::mem::replace(&mut there.folk, folk);
@@ -218,10 +238,7 @@ mod tests {
     #[test]
     fn a_lock_is_the_same_stretch_of_road_from_both_sides() {
         let mut all = 0;
-        for lock in [Place::Wharram, Place::York, Place::Way]
-            .into_iter()
-            .flat_map(Lock::out_of)
-        {
+        for lock in Place::ALL.into_iter().flat_map(Lock::out_of) {
             let back = Lock::between(lock.to, lock.from).unwrap();
             assert_eq!(lock.shift(), -back.shift());
             assert!(lock.long() >= 40. && (lock.long() - back.long()).abs() < 0.2);
@@ -231,7 +248,9 @@ mod tests {
             }
             all += 1;
         }
-        assert_eq!(all, 4);
+        // Two ends of the way to York, and seven of the road north.
+        assert_eq!(all, 2 * (2 + 7));
+        assert!(Lock::through(Place::Wharram, Place::Urquhart).is_some());
     }
 
     /// The three scenes are built for these points.
@@ -281,6 +300,16 @@ mod tests {
             let aside = (lock.at(open + 1.) - lock.at(open)).perp();
             assert_eq!(lock.stage(lock.at(open) + 9. * aside), Stage::Outside);
         }
+    }
+
+    #[test]
+    fn one_place_has_the_measures_of_another_one_behind_two_locks() {
+        let first = Lock::between(Place::Wharram, Place::Way).unwrap();
+        let second = Lock::between(Place::Way, Place::York).unwrap();
+        let both = Lock::through(Place::Wharram, Place::York).unwrap();
+        assert_eq!(both, first.shift() + second.shift());
+        assert_eq!(Lock::through(Place::York, Place::York), Some(Vec3::ZERO));
+        assert_eq!(Lock::through(Place::Wharram, Place::Galtres), None);
     }
 
     #[test]

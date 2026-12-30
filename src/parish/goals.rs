@@ -1,7 +1,7 @@
 //! What waits for him somewhere, and where that is, for the compass: whoever has
 //! something to say to him in the story, his work, what he owes, and the way
 //! home.
-use super::{DAY, Lock, PEOPLE, Parish, Place, Rounds, deeds::HIM, money::written, rounds::Days};
+use super::{DAY, Lock, PEOPLE, Parish, Place, Rounds, deeds::HIM, money::written};
 use glam::Vec2;
 use std::collections::VecDeque;
 
@@ -190,7 +190,7 @@ impl Parish {
         let seen = self.folk.get(who).filter(|_| goal.place == self.place);
         seen.map(|it| Vec2::from(it.at)).or_else(|| {
             let rounds = Rounds::at(goal.place);
-            let days = Days::around(self.now);
+            let days = rounds.days(self.now);
             let number = rounds.number(who)?;
             Some(rounds.whereabouts(&days, number, self.now).0)
         })

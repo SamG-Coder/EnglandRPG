@@ -386,7 +386,7 @@ impl Law {
     /// if the constable does it.
     pub(super) fn holds(who: &str, what: What, now: &Now) -> Option<Led> {
         let (time, him) = (now.parish.now, now.view.eye.truncate());
-        let dawn = time.next(time.daylight()[0]);
+        let dawn = time.next(now.parish.place.daylight(time)[0]);
         let far = |end: &[[f32; 2]; 2]| him.distance(end[0].into());
         let (until, at, line) = if is_guard(who) && now.parish.is_dark() {
             let line = "They have kept you at the barn until it is light. Now you can go.";

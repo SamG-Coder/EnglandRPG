@@ -139,6 +139,120 @@
    "knows": "Who has gone by on the road, and with what.",
    "speaks": "with his back to you and his eyes on the smoke",
    "basis": "R. Charcoal was burnt in the woods, and somebody had to watch the heap. C the man"
+  },
+  {
+   "id": "road-hostess",
+   "name": "Agnes atte Cros",
+   "called": "the woman at the cross",
+   "sex": "f",
+   "age": 43,
+   "from": "the hill before Durham",
+   "house": null,
+   "work": [
+    "brews, and lets a bed"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "a new roof before the snow",
+   "knows": "Whoever comes up the hill from the south is tired, and whoever comes down is drunk.",
+   "speaks": "fast, with her hands full",
+   "basis": "C. R People on the road slept in houses where ale was sold. E the bishop's road came over this hill, and the cross on it stood there before 1346"
+  },
+  {
+   "id": "road-hind",
+   "name": "Wilkin Rudd",
+   "called": "the lad at the cross",
+   "sex": "m",
+   "age": 22,
+   "from": "the hill before Durham",
+   "house": null,
+   "work": [
+    "sees to the horses"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "to ride one of them once",
+   "knows": "Which horse has been ridden too hard.",
+   "speaks": "to the horses first",
+   "basis": "C"
+  },
+  {
+   "id": "road-ferryman",
+   "name": "Robert Paxton",
+   "called": "the ferryman",
+   "sex": "m",
+   "age": 51,
+   "from": "the Tweed, above Berwick",
+   "house": null,
+   "work": [
+    "takes carts over the river"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "the king and the bishop to agree about his fares",
+   "knows": "How high the water stood in every flood since the plague.",
+   "speaks": "over the noise of the water, even indoors",
+   "basis": "C. E King and bishop quarrelled over the fares of the ferry at Berwick"
+  },
+  {
+   "id": "road-ferrywife",
+   "name": "Alice Paxton",
+   "called": "the ferryman's wife",
+   "sex": "f",
+   "age": 45,
+   "from": "the Tweed, above Berwick",
+   "house": null,
+   "work": [
+    "salts fish, and lets a bed"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "her sons back from the war",
+   "knows": "What the Scots pay for salt, and what the English pay for salmon.",
+   "speaks": "evenly, and counts while she does it",
+   "basis": "C"
+  },
+  {
+   "id": "road-boy",
+   "name": "Colum",
+   "called": "Bethoc's boy",
+   "sex": "m",
+   "age": 16,
+   "from": "Moulin, above Dunkeld",
+   "house": null,
+   "work": [
+    "feeds the ponies"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "to go over the Mounth himself this year",
+   "knows": "The name of every pony and what it did last winter.",
+   "speaks": "before anybody has asked",
+   "basis": "C"
+  },
+  {
+   "id": "road-hutman",
+   "name": "Gilleoin",
+   "called": "the keeper of the hut",
+   "sex": "m",
+   "age": 62,
+   "from": "the head of the Garry",
+   "house": null,
+   "work": [
+    "keeps a fire for whoever is on the pass"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "somebody to talk to",
+   "knows": "Where the path lies under the snow.",
+   "speaks": "slowly, for he has had nobody to talk to since Sunday",
+   "basis": "C. R houses for travellers stood on the passes of the north, most of them kept by monks"
   }
  ]
 }

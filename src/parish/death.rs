@@ -3,7 +3,7 @@
 //! thinks of all that he knows of the player, and believes that it was he, or
 //! he does not.
 use super::{
-    Act, DAY, Days, Deed, HIM, How, Known, Moment, PEOPLE, Parish, Rounds, What, close, constable,
+    Act, DAY, Deed, HIM, How, Known, Moment, PEOPLE, Parish, Rounds, What, close, constable,
     deeds::Hints, words::Words,
 };
 use glam::{Vec2, Vec3};
@@ -244,7 +244,7 @@ impl Parish {
     pub fn is_missed(&self, deed: usize) -> bool {
         let deed = &self.deeds[deed];
         let all = Rounds::at(self.place);
-        let does = |n| all.whereabouts(&Days::around(self.now), n, self.now).1;
+        let does = |n| all.whereabouts(&all.days(self.now), n, self.now).1;
         let does = (deed.to.as_ref()).and_then(|who| does(all.number(who)?));
         let comes = matches!(does, Some(Act::Eat | Act::Sleep));
         deed.is_lost() && (comes || deed.is_looked_for(self.now))
@@ -254,7 +254,7 @@ impl Parish {
     pub fn was_expected(&self, deed: usize) -> Option<Vec2> {
         let (deed, all) = (&self.deeds[deed], Rounds::at(self.place));
         let who = all.number(deed.to.as_ref()?)?;
-        Some(all.whereabouts(&Days::around(deed.when), who, deed.when).0)
+        Some(all.whereabouts(&all.days(deed.when), who, deed.when).0)
     }
 
     /// Time enough has gone by since he was found.

@@ -32,6 +32,7 @@ mod rounds;
 pub mod route;
 mod sentence;
 mod skill;
+mod stages;
 pub mod story;
 mod things;
 mod time;
@@ -196,6 +197,10 @@ pub struct Parish {
     /// He is on his way to the north or home again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub travels: Option<Travels>,
+    /// The days of the road north that lie behind him and have not gone by yet,
+    /// by the stage to which they led.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub owed: BTreeMap<usize, u32>,
     /// The carriers who are on the road today, and the seat on one of their
     /// carts for which he has paid.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -305,6 +310,7 @@ impl Parish {
             rope: None,
             mounted: None,
             travels: None,
+            owed: BTreeMap::new(),
             hauls: vec![],
             paid: None,
             debts: debt::first(),

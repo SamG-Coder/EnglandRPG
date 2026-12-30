@@ -356,6 +356,760 @@
      "pace": 1.25
     }
    ]
+  },
+  "Vale": {
+   "houses": [],
+   "places": [
+    {
+     "id": "road-toll",
+     "at": [36.75, -52.5],
+     "faces": [-0.97, -0.22],
+     "does": "watch",
+     "basis": "R, the forester at the road"
+    },
+    {
+     "id": "road-robber-1-waits",
+     "at": [74.99, 56.07],
+     "faces": [-0.93, 0.38],
+     "does": "away",
+     "basis": "C, behind the oaks"
+    },
+    {
+     "id": "road-robber-2-waits",
+     "at": [74.32, 63.55],
+     "faces": [-0.92, 0.39],
+     "does": "away",
+     "basis": "C, behind the oaks"
+    }
+   ],
+   "days": [
+    {
+     "id": "road-forester",
+     "basis": "C",
+     "legs": [
+      {
+       "from": 0.0,
+       "to": "road-toll"
+      },
+      {
+       "from": 12.0,
+       "to": "road-toll"
+      }
+     ]
+    },
+    {
+     "id": "road-robber-1",
+     "basis": "C",
+     "legs": [
+      {
+       "from": 0.0,
+       "to": "road-robber-1-waits"
+      },
+      {
+       "from": 12.0,
+       "to": "road-robber-1-waits"
+      }
+     ]
+    },
+    {
+     "id": "road-robber-2",
+     "basis": "C",
+     "legs": [
+      {
+       "from": 0.0,
+       "to": "road-robber-2-waits"
+      },
+      {
+       "from": 12.0,
+       "to": "road-robber-2-waits"
+      }
+     ]
+    }
+   ],
+   "rounds": [
+    {
+     "who": "road-forester",
+     "work": "road-forester",
+     "rest": "road-forester",
+     "lodges": "road",
+     "pace": 1.25
+    },
+    {
+     "who": "road-robber-1",
+     "work": "road-robber-1",
+     "rest": "road-robber-1",
+     "lodges": "road",
+     "pace": 1.25
+    },
+    {
+     "who": "road-robber-2",
+     "work": "road-robber-2",
+     "rest": "road-robber-2",
+     "lodges": "road",
+     "pace": 1.25
+    }
+   ]
+  },
+  "Wear": {
+   "houses": [
+    {
+     "id": "cross",
+     "bed": [
+      [
+       [44.55, 35.15],
+       [0.99, -0.11]
+      ],
+      [
+       [47.11, 34.87],
+       [-0.99, 0.11]
+      ]
+     ],
+     "table": [
+      [
+       [48.58, 39.21],
+       [-0.99, 0.11]
+      ],
+      [
+       [46.19, 38.43],
+       [0.44, 0.9]
+      ],
+      [
+       [48.5, 38.49],
+       [-0.99, 0.11]
+      ],
+      [
+       [46.78, 39.71],
+       [-0.38, -0.92]
+      ],
+      [
+       [45.74, 38.95],
+       [0.99, 0.15]
+      ]
+     ],
+     "yard": [
+      [
+       [41.84, 41.35],
+       [0.98, 0.18]
+      ],
+      [
+       [41.48, 43.61],
+       [0.88, -0.47]
+      ],
+      [
+       [41.07, 39.83],
+       [0.39, 0.92]
+      ]
+     ],
+     "basis": "C, a house beside the road. R that people slept in such ones"
+    }
+   ],
+   "places": [
+    {
+     "id": "cross-door",
+     "at": [42.75, 41.5],
+     "faces": [-0.99, 0.11],
+     "does": "rest",
+     "basis": "C, before the door"
+    },
+    {
+     "id": "cross-yard",
+     "at": [41.5, 39.25],
+     "faces": [0.35, -0.94],
+     "does": "work",
+     "basis": "C"
+    },
+    {
+     "id": "cross-pen",
+     "at": [43.0, 31.0],
+     "faces": [0.95, -0.3],
+     "does": "work",
+     "basis": "C, where the horses stand"
+    }
+   ],
+   "days": [
+    {
+     "id": "road-hostess",
+     "basis": "C",
+     "legs": [
+      {
+       "from": -0.6,
+       "to": "cross-door"
+      },
+      {
+       "from": 1.6,
+       "to": "table"
+      },
+      {
+       "from": 3.0,
+       "to": "cross-yard"
+      },
+      {
+       "from": 6.0,
+       "to": "table"
+      },
+      {
+       "from": 7.4,
+       "to": "cross-door"
+      },
+      {
+       "from": 10.6,
+       "to": "table"
+      },
+      {
+       "from": 14.4,
+       "to": "bed"
+      }
+     ]
+    },
+    {
+     "id": "road-hind",
+     "basis": "C",
+     "legs": [
+      {
+       "from": -0.8,
+       "to": "cross-pen"
+      },
+      {
+       "from": 2.0,
+       "to": "table"
+      },
+      {
+       "from": 3.2,
+       "to": "cross-pen"
+      },
+      {
+       "from": 6.2,
+       "to": "table"
+      },
+      {
+       "from": 7.2,
+       "to": "cross-yard"
+      },
+      {
+       "from": 9.6,
+       "to": "cross-pen"
+      },
+      {
+       "from": 11.8,
+       "to": "table"
+      },
+      {
+       "from": 13.8,
+       "to": "bed"
+      }
+     ]
+    }
+   ],
+   "rounds": [
+    {
+     "who": "road-hostess",
+     "work": "road-hostess",
+     "rest": "road-hostess",
+     "lodges": "cross"
+    },
+    {
+     "who": "road-hind",
+     "work": "road-hind",
+     "rest": "road-hind",
+     "lodges": "cross"
+    }
+   ]
+  },
+  "Tweed": {
+   "houses": [
+    {
+     "id": "ferry",
+     "bed": [
+      [
+       [27.86, -72.75],
+       [-1.0, 0.09]
+      ],
+      [
+       [25.49, -72.54],
+       [1.0, -0.09]
+      ]
+     ],
+     "table": [
+      [
+       [24.18, -76.06],
+       [1.0, -0.09]
+      ],
+      [
+       [26.45, -75.23],
+       [-0.42, -0.91]
+      ],
+      [
+       [24.25, -75.34],
+       [1.0, -0.09]
+      ],
+      [
+       [25.89, -76.51],
+       [0.37, 0.93]
+      ],
+      [
+       [26.91, -75.74],
+       [-0.98, -0.17]
+      ]
+     ],
+     "yard": [
+      [
+       [30.8, -77.7],
+       [-0.98, -0.2]
+      ],
+      [
+       [31.19, -79.95],
+       [-0.89, 0.45]
+      ],
+      [
+       [31.54, -76.16],
+       [-0.37, -0.93]
+      ]
+     ],
+     "basis": "C, a house beside the road. R that people slept in such ones"
+    }
+   ],
+   "places": [
+    {
+     "id": "ferry-door",
+     "at": [29.75, -78.25],
+     "faces": [1.0, -0.09],
+     "does": "rest",
+     "basis": "C, before the door"
+    },
+    {
+     "id": "ferry-yard",
+     "at": [31.25, -76.0],
+     "faces": [-0.36, 0.93],
+     "does": "work",
+     "basis": "C"
+    },
+    {
+     "id": "ferry-pen",
+     "at": [29.5, -68.75],
+     "faces": [-0.96, 0.28],
+     "does": "work",
+     "basis": "C, where the horses stand"
+    },
+    {
+     "id": "ferry-water",
+     "at": [44.5, -2.25],
+     "faces": [0.05, 1.0],
+     "does": "work",
+     "basis": "C, where the boat for the carts lies",
+     "then": [
+      [
+       [41.5, -5.75],
+       [0.99, 0.15]
+      ]
+     ],
+     "every": 9.0
+    },
+    {
+     "id": "road-bar",
+     "at": [47.5, -17.25],
+     "faces": [-0.93, -0.36],
+     "does": "watch",
+     "basis": "R, a watch on the road at the river",
+     "others": [
+      [
+       [48.5, -20.5],
+       [-0.99, -0.13]
+      ]
+     ]
+    }
+   ],
+   "days": [
+    {
+     "id": "road-ferryman",
+     "basis": "C",
+     "legs": [
+      {
+       "from": -0.4,
+       "to": "ferry-water"
+      },
+      {
+       "from": 5.8,
+       "to": "table"
+      },
+      {
+       "from": 6.8,
+       "to": "ferry-water"
+      },
+      {
+       "from": 11.4,
+       "to": "table"
+      },
+      {
+       "from": 13.6,
+       "to": "bed"
+      }
+     ]
+    },
+    {
+     "id": "road-ferrywife",
+     "basis": "C",
+     "legs": [
+      {
+       "from": -0.2,
+       "to": "ferry-door"
+      },
+      {
+       "from": 1.8,
+       "to": "table"
+      },
+      {
+       "from": 3.0,
+       "to": "ferry-pen"
+      },
+      {
+       "from": 5.4,
+       "to": "table"
+      },
+      {
+       "from": 7.6,
+       "to": "ferry-door"
+      },
+      {
+       "from": 10.8,
+       "to": "table"
+      },
+      {
+       "from": 13.8,
+       "to": "bed"
+      }
+     ]
+    },
+    {
+     "id": "road-watch-1",
+     "basis": "C",
+     "legs": [
+      {
+       "from": 0.0,
+       "to": "road-bar"
+      },
+      {
+       "from": 12.0,
+       "to": "road-bar"
+      }
+     ]
+    },
+    {
+     "id": "road-watch-2",
+     "basis": "C",
+     "legs": [
+      {
+       "from": 0.0,
+       "to": "road-bar"
+      },
+      {
+       "from": 12.0,
+       "to": "road-bar"
+      }
+     ]
+    }
+   ],
+   "rounds": [
+    {
+     "who": "road-ferryman",
+     "work": "road-ferryman",
+     "rest": "road-ferryman",
+     "lodges": "ferry"
+    },
+    {
+     "who": "road-ferrywife",
+     "work": "road-ferrywife",
+     "rest": "road-ferrywife",
+     "lodges": "ferry"
+    },
+    {
+     "who": "road-watch-1",
+     "work": "road-watch-1",
+     "rest": "road-watch-1",
+     "lodges": "road",
+     "pace": 1.25
+    },
+    {
+     "who": "road-watch-2",
+     "work": "road-watch-2",
+     "rest": "road-watch-2",
+     "lodges": "road",
+     "pace": 1.25
+    }
+   ]
+  },
+  "Tay": {
+   "houses": [
+    {
+     "id": "carter",
+     "bed": [
+      [
+       [50.66, -52.75],
+       [0.99, 0.14]
+      ],
+      [
+       [51.71, -52.6],
+       [-0.99, -0.14]
+      ]
+     ],
+     "table": [
+      [
+       [52.25, -49.38],
+       [-0.99, -0.14]
+      ],
+      [
+       [50.88, -50.61],
+       [0.21, 0.98]
+      ],
+      [
+       [52.35, -50.1],
+       [-0.99, -0.14]
+      ],
+      [
+       [51.14, -49.24],
+       [-0.14, -0.99]
+      ],
+      [
+       [50.31, -50.22],
+       [0.92, 0.39]
+      ]
+     ],
+     "yard": [
+      [
+       [45.87, -48.4],
+       [0.91, 0.42]
+      ],
+      [
+       [44.97, -46.31],
+       [0.97, -0.24]
+      ],
+      [
+       [45.5, -50.07],
+       [0.15, 0.99]
+      ]
+     ],
+     "basis": "C, a house beside the road. R that people slept in such ones"
+    }
+   ],
+   "places": [
+    {
+     "id": "carter-door",
+     "at": [46.75, -47.75],
+     "faces": [-0.99, -0.14],
+     "does": "rest",
+     "basis": "C, before the door"
+    },
+    {
+     "id": "carter-yard",
+     "at": [46.0, -50.25],
+     "faces": [0.57, -0.82],
+     "does": "work",
+     "basis": "C"
+    },
+    {
+     "id": "carter-pen",
+     "at": [49.5, -58.25],
+     "faces": [1.0, -0.06],
+     "does": "work",
+     "basis": "C, where the horses stand"
+    }
+   ],
+   "days": [
+    {
+     "id": "bethoc",
+     "basis": "C",
+     "legs": [
+      {
+       "from": -0.6,
+       "to": "carter-pen"
+      },
+      {
+       "from": 2.0,
+       "to": "carter-door"
+      },
+      {
+       "from": 5.8,
+       "to": "table"
+      },
+      {
+       "from": 7.0,
+       "to": "carter-pen"
+      },
+      {
+       "from": 10.8,
+       "to": "table"
+      },
+      {
+       "from": 13.6,
+       "to": "bed"
+      }
+     ]
+    },
+    {
+     "id": "road-boy",
+     "basis": "C",
+     "legs": [
+      {
+       "from": -0.9,
+       "to": "carter-pen"
+      },
+      {
+       "from": 1.8,
+       "to": "table"
+      },
+      {
+       "from": 2.8,
+       "to": "carter-yard"
+      },
+      {
+       "from": 6.0,
+       "to": "table"
+      },
+      {
+       "from": 7.0,
+       "to": "carter-pen"
+      },
+      {
+       "from": 11.0,
+       "to": "table"
+      },
+      {
+       "from": 13.2,
+       "to": "bed"
+      }
+     ]
+    }
+   ],
+   "rounds": [
+    {
+     "who": "bethoc",
+     "work": "bethoc",
+     "rest": "bethoc",
+     "lodges": "carter"
+    },
+    {
+     "who": "road-boy",
+     "work": "road-boy",
+     "rest": "road-boy",
+     "lodges": "carter"
+    }
+   ]
+  },
+  "Mounth": {
+   "houses": [
+    {
+     "id": "hut",
+     "bed": [
+      [
+       [-73.81, 11.76],
+       [1.0, -0.01]
+      ]
+     ],
+     "table": [
+      [
+       [-74.56, 10.54],
+       [1.0, -0.01]
+      ],
+      [
+       [-73.42, 11.55],
+       [-0.35, -0.94]
+      ],
+      [
+       [-74.55, 11.26],
+       [1.0, -0.01]
+      ],
+      [
+       [-73.88, 10.23],
+       [0.29, 0.96]
+      ],
+      [
+       [-72.92, 11.08],
+       [-0.97, -0.25]
+      ]
+     ],
+     "yard": [
+      [
+       [-69.2, 9.74],
+       [-0.96, -0.27]
+      ],
+      [
+       [-68.63, 7.53],
+       [-0.92, 0.39]
+      ],
+      [
+       [-68.57, 11.33],
+       [-0.3, -0.95]
+      ]
+     ],
+     "basis": "C, a house beside the road. R that people slept in such ones"
+    }
+   ],
+   "places": [
+    {
+     "id": "hut-door",
+     "at": [-69.75, 9.5],
+     "faces": [1.0, -0.02],
+     "does": "rest",
+     "basis": "C, before the door"
+    },
+    {
+     "id": "hut-yard",
+     "at": [-69.0, 10.5],
+     "faces": [-0.43, 0.9],
+     "does": "work",
+     "basis": "C"
+    },
+    {
+     "id": "hut-pen",
+     "at": [-71.25, 17.0],
+     "faces": [-0.98, 0.21],
+     "does": "work",
+     "basis": "C, where the horses stand"
+    }
+   ],
+   "days": [
+    {
+     "id": "road-hutman",
+     "basis": "C",
+     "legs": [
+      {
+       "from": 0.6,
+       "to": "hut-door"
+      },
+      {
+       "from": 2.6,
+       "to": "table"
+      },
+      {
+       "from": 4.0,
+       "to": "hut-pen"
+      },
+      {
+       "from": 6.0,
+       "to": "table"
+      },
+      {
+       "from": 8.0,
+       "to": "hut-door"
+      },
+      {
+       "from": 9.8,
+       "to": "table"
+      },
+      {
+       "from": 13.0,
+       "to": "bed"
+      }
+     ]
+    }
+   ],
+   "rounds": [
+    {
+     "who": "road-hutman",
+     "work": "road-hutman",
+     "rest": "road-hutman",
+     "lodges": "hut"
+    }
+   ]
   }
  }
 }

@@ -421,7 +421,8 @@ impl Living {
     }
 
     fn job(&self, job: &Job, who: &Person) -> PackRow {
-        let ends = Moment::at(self.parish.now.date(), job.hours[1]).hour_name();
+        let ends = Moment::at(self.parish.now.date(), job.hours[1]);
+        let ends = ends.hour_name(self.parish.place);
         let [first, second] = match self.parish.hires(job) {
             Ok(()) => [String::new(), "X   Work for the rest of the day".into()],
             Err(no) => shut(no, who.he()),
