@@ -512,13 +512,6 @@
      "basis": "C, before the door"
     },
     {
-     "id": "cross-yard",
-     "at": [41.5, 39.25],
-     "faces": [0.35, -0.94],
-     "does": "work",
-     "basis": "C"
-    },
-    {
      "id": "cross-pen",
      "at": [43.0, 31.0],
      "faces": [0.95, -0.3],
@@ -675,13 +668,6 @@
      "faces": [1.0, -0.09],
      "does": "rest",
      "basis": "C, before the door"
-    },
-    {
-     "id": "ferry-yard",
-     "at": [31.25, -76.0],
-     "faces": [-0.36, 0.93],
-     "does": "work",
-     "basis": "C"
     },
     {
      "id": "ferry-pen",
@@ -899,13 +885,6 @@
      "basis": "C, before the door"
     },
     {
-     "id": "carter-yard",
-     "at": [46.0, -50.25],
-     "faces": [0.57, -0.82],
-     "does": "work",
-     "basis": "C"
-    },
-    {
      "id": "carter-pen",
      "at": [49.5, -58.25],
      "faces": [1.0, -0.06],
@@ -1050,13 +1029,6 @@
      "faces": [1.0, -0.02],
      "does": "rest",
      "basis": "C, before the door"
-    },
-    {
-     "id": "hut-yard",
-     "at": [-69.0, 10.5],
-     "faces": [-0.43, 0.9],
-     "does": "work",
-     "basis": "C"
     },
     {
      "id": "hut-pen",

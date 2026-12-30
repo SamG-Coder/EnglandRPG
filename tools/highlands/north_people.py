@@ -88,7 +88,6 @@ def house(land, name):
     yard = [land.by(name, door+a, front-b, way) for a, b, way in ((1.2, 2.0, (-.3, 1.)), (-1.0, 2.6, (.4, 1.)), (2.8, 2.6, (-1., .3)))]
     spot = lambda what, at, does, basis, **more: dict(id=f'{name}-{what}', at=at[0], faces=at[1], does=does, basis=basis, **more)
     places = [spot('door', land.by(name, door+.9, front-1.0, (0., -1.)), 'rest', 'C, before the door'),
-              spot('yard', land.by(name, .1*long, front-2.2, (.8, .4)), 'work', 'C'),
               spot('pen', land.by(name, .5*long+3.0, front+.2, (.2, 1.)), 'work', 'C, where the horses stand')]
     row = dict(id=name, bed=land.scene.seat(*beds), table=land.scene.seat(*stools), yard=yard, basis='C, a house beside the road. R that people slept in such ones')
     return row, places
