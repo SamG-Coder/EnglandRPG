@@ -284,7 +284,7 @@ class York(build.City):
     def footings(self):
         """What stands on a slope reaches the ground."""
         mesh = kit.Mesh()
-        with stone.Coarser(2.5):
+        with stone.Coarser(4.):
             built, gone = footing.lay(self, mesh)
         self.part('Footings', mesh, years=1.2)
         print('built on down', len(built), sorted(built, key=lambda q: -q[3])[:8], 'left out over a bank', len(gone))
