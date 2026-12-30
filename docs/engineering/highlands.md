@@ -72,6 +72,10 @@ A map of heights cannot carry a cliff: seen from above a cell of ten centimetres
 
 **Earth.** `ledges.py` looks at the finished rock from above. Where a ledge is wide and level enough the land lies on it, with grass and fern. On the faces the land goes down behind the rock. The heights for the feet take whichever is higher.
 
+**Rim.** Where the land is bare no more, the last ribs would have no neighbour and go on without an end. So from there the rock goes down below the land within a metre. `check.py` looks at the finished scene for places where the skin of the rock ends over the earth, and there is none.
+
+**Cracks.** An open joint is as wide as two cells of the net or not there at all, and its edges are worn round. Where corners were still pulled past each other, they are drawn back between their neighbours.
+
 **Seam.** Earth lies in cells a hand wide, and where it cuts the rock at a shallow angle its triangles would show as teeth. `seams.py` finds those that cross, parts them into triangles of three centimetres and moves the new corners off the rock, up or down. A side that a parted triangle shares with a whole one stays straight, so there is no gap.
 
 The rock takes some seven minutes to make and is kept, like the land, until one of its files changes.
