@@ -322,16 +322,21 @@ class City:
             # The wall of a chamber is limed, and like the cards it shines in some
             # houses after dark.
             at, half, tall = h.shines
-            share = float(np.ceil(tall/half*10.)/10.)
             k = int(self.lone('chamber', *np.round(origin, 1)).integers(2))
-            name = f'Chamber wall {share:.1f} {k+1}'
-            self.roles[name] = 'lit_room'
-            wide = max(half, tall/share)
-            self.prototype(name, lambda: shops.back_wall(share, self.lone(name), .74)).append(
-                [*(turn@at*size+origin), float(np.arctan2(turn[1, 0], turn[0, 0])), size*wide, 0., 0.])
+            # A copy is drawn at most four times as large, so a wide wall takes several.
+            many = int(np.ceil(size*max(half, tall)/4.))
+            for i in range(many):
+                self.shining(turn@(at+np.array([(2*i+1-many)*half/many, 0., 0.]))*size+origin, a, half/many, tall, k, size)
         rng = self.own('smoke', *np.round(origin, 1))
         if h.smoke and rng.random() < .6:
             self.smokes.append([*(turn@np.array(h.smoke)*size+origin), rng.uniform(.45, 1.)])
+
+    def shining(self, at, along, half, tall, k, size):
+        share = float(np.ceil(tall/half*10.)/10.)
+        name = f'Chamber wall {share:.1f} {k+1}'
+        self.roles[name] = 'lit_room'
+        self.prototype(name, lambda: shops.back_wall(share, self.lone(name), .74)).append(
+            [*at, float(np.arctan2(along[1], along[0])), size*max(half, tall/share), 0., 0.])
 
     def hang(self, at, along=(1., 0.)):
         """A lantern whose grip is there. It burns from dusk to dawn."""
@@ -1276,9 +1281,13 @@ class City:
 
     def level(self):
         """No thing lies on so steep a place that it would be drawn apart. A basket or
-        two that has come to stand on a bank is taken away."""
+        two that has come to stand on a bank is taken away. The program takes no copy
+        that is ten times smaller or more than four times larger than its piece."""
         gone = []
         for name, rows in self.patches.items():
+            size = np.array(rows, float).reshape(-1, 7)[:, 4]
+            if len(size) and not (size.min() >= .1 and size.max() <= 4.):
+                raise ValueError(f'{name} is drawn {size.min():.2f} to {size.max():.2f} times as large')
             leans = np.abs(np.array(rows, float).reshape(-1, 7)[:, 5:]).max(1) > 1.4
             if not leans.any():
                 continue

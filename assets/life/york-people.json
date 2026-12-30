@@ -4814,12 +4814,12 @@
   {
    "id": "york-alan-wykeham",
    "name": "Alan Wykeham",
-   "called": "the girdler",
+   "called": "the cordwainer",
    "sex": "m",
    "age": 61,
    "house": null,
    "work": [
-    "girdler"
+    "cordwainer"
    ],
    "offices": [],
    "reads": false,
@@ -8732,14 +8732,14 @@
    "basis": "C, invented. The trade is one of the city (docs/history/york.md)"
   },
   {
-   "id": "york-henry-bilton",
-   "name": "Henry Bilton",
-   "called": "the butcher",
-   "sex": "m",
-   "age": 20,
+   "id": "york-christiana-skelton",
+   "name": "Christiana Skelton",
+   "called": "the girdler",
+   "sex": "f",
+   "age": 30,
    "house": null,
    "work": [
-    "butcher"
+    "girdler"
    ],
    "offices": [],
    "reads": false,

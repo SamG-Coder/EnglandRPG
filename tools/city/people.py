@@ -504,6 +504,8 @@ def check(book, seats=()):
         bad.append(f'{close} stand too near the pillory')
     if shut:
         bad.append(f'{shut} points of the free field are taken')
+    behind = [p for p in book.places if 'sells' in p]
+    bad += [f"{p['id']} and {q['id']} sell in one place" for i, p in enumerate(behind) for q in behind[:i] if np.hypot(*np.subtract(p['at'], q['at'])) < .5]
     day = [p for p in book.places if p['does'] in ('work', 'rest') and 'every' not in p]
     print('places', len(book.places), 'houses', len(book.houses), 'lanes', len(book.lanes), 'spots by day',
           sum(len(spots_of(p)) for p in day), 'least room', round(min(f.spare(q) for _, q in rows), 2))
@@ -538,7 +540,11 @@ def stay(book, old, doors=None, sellers=None, city=None):
             if sellers is None:
                 return row
             it = min(sellers, key=lambda q: np.hypot(*(np.array(q[1])-row['at'])))
-            return dict(row, sells=it[3]) if np.hypot(*(np.array(it[1])-row['at'])) < .8 else fresh.get(id_)
+            far = np.hypot(*(np.array(it[1])-row['at']))
+            if far < .8:
+                return dict(row, sells=it[3])
+            # His front has been built anew, and he stands a step farther on behind it.
+            return clean(dict(row, at=it[1], faces=it[2], sells=it[3])) if far < 2. else fresh.get(id_)
         if all(f.good(q) for q in spots_of(row)):
             return row
         if 'next' in row and 'then' in row:      # a round for two
