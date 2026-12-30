@@ -5,6 +5,7 @@ pub(crate) use aloft::{Grasp, LeftArm};
 mod bare;
 pub(crate) use bare::Bare;
 mod binding;
+pub(crate) mod board;
 mod bound;
 pub(crate) use bound::{BEFORE, BEHIND, Block, Board, Held};
 mod carry;
