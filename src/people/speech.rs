@@ -21,7 +21,7 @@ const GAP: f32 = 0.035;
 const COMMA: f32 = 0.24;
 const STOP: f32 = 0.46;
 /// Radians that the jaw is open for the widest vowel.
-const WIDE: f32 = 0.115;
+const WIDE: f32 = 0.082;
 /// A stressed word moves the head by this much, in radians, and the forearm.
 const NOD: f32 = 0.05;
 const BEAT: f32 = 0.16;
@@ -120,7 +120,7 @@ impl Line {
         Bite {
             jaw: WIDE * open,
             aside: 0.,
-            lips: a.lips + (b.lips - a.lips) * share,
+            lips: 0.85 * (a.lips + (b.lips - a.lips) * share),
         }
     }
 
@@ -247,9 +247,8 @@ impl Walk {
             let shut = gaze::blinks(Nature::of(self), time, 0.25);
             gaze::fix(self, j, focus, shut);
         }
-        if self.mouth.is_some() {
-            self.bite(j, how.mouth);
-        }
+        // Whoever has no line between his lips keeps them closed all the same.
+        self.bite(j, how.mouth);
     }
 
     /// One of his hands leaves whatever pose it has and goes along with what
@@ -302,17 +301,17 @@ mod tests {
             for i in 0..((line.seconds + 0.5) * hz) as usize {
                 let now = line.mouth(i as f32 / hz);
                 assert!((now.jaw - last.jaw).abs() * hz < 4.5, "his jaw leaps");
-                opened += usize::from(last.jaw < 0.03 && now.jaw >= 0.03);
+                opened += usize::from(last.jaw < 0.022 && now.jaw >= 0.022);
                 most = most.max(now.jaw);
                 last = now;
             }
-            assert!((0.06..=WIDE).contains(&most) && opened >= 8, "{opened} times");
+            assert!((0.05..=WIDE).contains(&most) && opened >= 8, "{opened} times");
             assert_eq!(last, Bite::default());
         }
         // Lips meet for a B.
         let line = Line::of("aba");
         let b = line.sounds[1].at;
-        assert!(line.mouth(b).lips < 0.05 && line.mouth(line.sounds[0].at).lips > 0.9);
+        assert!(line.mouth(b).lips < 0.05 && line.mouth(line.sounds[0].at).lips > 0.8);
     }
 
     #[test]

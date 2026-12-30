@@ -47,14 +47,14 @@ pub(super) fn compose(
 ) -> Option<Strip> {
     let mut parts = page.split('\n');
     let (name, line) = (parts.next()?, parts.next()?);
-    let answers: Vec<_> = parts.map(|it| it.trim_matches(['(', ')'])).collect();
+    let answers: Vec<_> = parts.collect();
     let said = if line.is_empty() { vec![] } else { rows(line) };
     let count = said.len() + answers.len();
     if count == 0 {
         return None;
     }
-    let key = keys::parts("X   ");
-    let mark = keys::width(font, &key, 1.) + 0.35;
+    let key = keys::cap("X");
+    let mark = keys::width(font, &key, 1.) + 0.5;
     let title = f32::from(u8::from(!name.is_empty())) * NAME * 1.25;
     let widest = |rows: &[&str]| {
         (rows.iter().map(|row| length(font, row, 1.))).fold(0f32, f32::max)

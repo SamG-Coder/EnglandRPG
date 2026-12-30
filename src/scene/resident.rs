@@ -749,6 +749,18 @@ impl Outfit {
                             }
                         }
                     }
+                    // The light form from near by has kept the line between the lips
+                    // and the rims of the lids, so its people can speak too.
+                    if section.layer == Layer::Skin && light && a.walk.mouth.is_none() {
+                        openings = Lids::read(&a.walk, point, ids);
+                        let lining = |k: u32| scene.vertices[k as usize].uv.z == -1.;
+                        if let Some((mouth, own)) = Mouth::read(&a.walk, ids, point, lining)
+                            && let Some(walk) = std::sync::Arc::get_mut(&mut a.walk)
+                        {
+                            walk.mouth = Some(mouth);
+                            lips = own;
+                        }
+                    }
                     if section.binding == Some(Region::Skin) {
                         a.bare = Bare::read(&a.walk, ids, point);
                     }

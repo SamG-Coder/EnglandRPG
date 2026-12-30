@@ -26,13 +26,17 @@ fn everybody_who_lives_here_but_the_player_has_a_round() {
     let names = lives.map(|it| it.id.as_str());
     let rounds = Rounds::all();
     let without: Vec<_> = names.filter(|who| rounds.number(who).is_none()).collect();
-    assert_eq!((without, rounds.rounds.len()), (vec!["william"], 96));
+    // And the steward, who only comes for the court.
+    assert_eq!((without, rounds.rounds.len()), (vec!["william"], 97));
 }
 
 #[test]
 fn they_sleep_at_home_by_night_eat_at_noon_and_pray_on_sunday() {
     for day in 5..=11 {
         for (who, place) in all(on(day, 1.), false) {
+            if place.does == Act::Away {
+                continue;
+            }
             let home = Rounds::all().rounds[Rounds::all().number(who).unwrap()]
                 .home
                 .clone();
@@ -59,6 +63,9 @@ fn they_sleep_at_home_by_night_eat_at_noon_and_pray_on_sunday() {
     // Sunday, and Our Lady's birthday. One man stays at the barn.
     for day in [8, 10] {
         for (who, place) in all(on(day, 9.), false) {
+            if place.does == Act::Away {
+                continue;
+            }
             let does = if who == GUARDS[0] {
                 Act::Watch
             } else {
@@ -386,7 +393,7 @@ fn what_comes_after_the_harvest_moves_nobody_during_it() {
     for quarter in 0..4 * 24 * 23 {
         let now = on(5, 0.).after(f64::from(quarter) * 900.);
         let days = Days::around(now);
-        for who in 0..rounds.rounds.len() {
+        for who in 0..before.rounds.len() {
             for wet in [false, true] {
                 let [due, was] = [rounds, &before].map(|it| it.due_in(&days, who, now, wet));
                 let there = [due.place, due.before] == [was.place, was.before];

@@ -110,7 +110,7 @@ mod tests {
             let last = it.name.split(' ').next_back().unwrap();
             assert!(!STORY.contains(last), "{last} is somebody else's name");
         }
-        let all = 95 + 18 + life.outsiders.len() + york.outsiders.len();
+        let all = 95 + 30 + life.outsiders.len() + york.outsiders.len();
         assert_eq!(PEOPLE.len(), all);
         assert!(PEOPLE["joan"].him() == "her" && PEOPLE["alan"].he() == "He");
     }

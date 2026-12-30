@@ -1,0 +1,135 @@
+{
+ "id": "robert",
+ "arc": "gap",
+ "basis": "C",
+ "with": "richard",
+ "days": [
+  "1368-11-11",
+  "1368-11-14"
+ ],
+ "comes": 8,
+ "parts": {
+  "start": [
+   {
+    "who": "richard",
+    "say": "This one is not for the lord.",
+    "shot": "hands"
+   },
+   {
+    "who": "william",
+    "say": "Whose is it?",
+    "shot": "over"
+   },
+   {
+    "who": "richard",
+    "say": "Robert's. I pay sixpence a year for him, so that he may stay away.",
+    "hand": "open"
+   },
+   {
+    "ask": [
+     {
+      "say": "Has he ever sent word?",
+      "then": "word"
+     },
+     {
+      "say": "Sixpence is a day and a half in harvest.",
+      "then": "harvest"
+     },
+     {
+      "say": "(Turn the stick over in your hand.)",
+      "then": "stick"
+     }
+    ]
+   }
+  ],
+  "word": [
+   {
+    "who": "richard",
+    "say": "He was never one for sending word. He was one for coming in late and eating what was left."
+   },
+   {
+    "go": "well"
+   }
+  ],
+  "harvest": [
+   {
+    "who": "richard",
+    "say": "It is. I reap a day and a half longer."
+   },
+   {
+    "go": "well"
+   }
+  ],
+  "stick": [
+   {
+    "who": "richard",
+    "say": "There are three notches. One for each year."
+   },
+   {
+    "go": "well"
+   }
+  ],
+  "well": [
+   {
+    "wait": 1.4,
+    "who": "richard",
+    "shot": "close",
+    "looks": "away"
+   },
+   {
+    "who": "richard",
+    "say": "You were among men like that, over there. Men who do not write home."
+   },
+   {
+    "who": "william",
+    "say": "Most of us can't write."
+   },
+   {
+    "who": "richard",
+    "say": "No. But one could be asked. Did anybody ever ask you?",
+    "shot": "close"
+   },
+   {
+    "ask": [
+     {
+      "say": "Every evening.",
+      "then": "every"
+     },
+     {
+      "say": "Nobody asked me anything.",
+      "then": "nobody"
+     }
+    ]
+   }
+  ],
+  "every": [
+   {
+    "who": "richard",
+    "say": "Well. Then somebody asks him as well."
+   },
+   {
+    "go": "end"
+   }
+  ],
+  "nobody": [
+   {
+    "who": "richard",
+    "say": "No. They do not like to."
+   },
+   {
+    "go": "end"
+   }
+  ],
+  "end": [
+   {
+    "wait": 1.0,
+    "who": "richard",
+    "looks": "down"
+   },
+   {
+    "who": "richard",
+    "say": "His bed is made. Ellen says that it only gathers dust. I say that dust is no reason."
+   }
+  ]
+ }
+}

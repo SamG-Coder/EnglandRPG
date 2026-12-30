@@ -440,8 +440,6 @@ pub(super) struct Living {
     moved: Option<[Vec2; 2]>,
     led: Vec<crate::ways::Body>,
     opens: Option<speech::Opens>,
-    /// Nothing of this game has been played yet.
-    fresh: bool,
     /// He has just come over a lock.
     came: bool,
     /// A morning has come since the one that is kept for him (`Parish`).
@@ -532,11 +530,8 @@ impl Living {
             Parish::load(path, &kinds).with_context(what)
         });
         let parish = saved.transpose()?.flatten();
-        let fresh = parish.is_none() && file.is_some();
         let parish = parish.unwrap_or_else(|| Parish::begin(&kinds, items));
-        let mut it = Self::with(parish, cast, items, file, kinds);
-        it.fresh = fresh;
-        Ok(it)
+        Ok(Self::with(parish, cast, items, file, kinds))
     }
 
     /// He comes from another place, and everything is as he brings it.
@@ -580,7 +575,6 @@ impl Living {
             moved: None,
             led: vec![],
             opens: None,
-            fresh: false,
             came: false,
             file,
             unsaved: None,
@@ -633,12 +627,6 @@ impl Living {
 
     /// Everybody finds his place in the scene.
     pub fn settle(&mut self, scene: &Scene, herd: &[String], floor: &mut Footing) -> Result<()> {
-        // The story begins on the evening before, if those are here who meet him
-        // then.
-        let homely = scene.site.as_ref().map_or(Place::Wharram, |it| it.place) == Place::Wharram;
-        if std::mem::take(&mut self.fresh) && homely && self.parish.can_come_home(&self.cast) {
-            self.parish.comes_home();
-        }
         self.furnish(scene, herd, floor)?;
         // Wherever people judge him they can also do what they say.
         let place = self.systems.place;
@@ -993,6 +981,9 @@ impl Living {
         }
         self.systems.dress.look(pose);
         self.sight.show(pose);
+        if let Some(face) = self.systems.speech.face() {
+            self.systems.hours.favours(face, pose);
+        }
         if let Some(him) = self.systems.pack.looks_at(pose)
             && !self.systems.hours.show_him(him, pose)
         {
@@ -1044,6 +1035,17 @@ impl Living {
         let Self {
             parish, systems, ..
         } = self;
+        // She stands while they speak.
+        let reins = if systems.speech.is_on() {
+            Reins {
+                way: None,
+                fast: false,
+                back: false,
+                ..reins
+            }
+        } else {
+            reins
+        };
         (systems.horses).rides(parish, (dt, reins), eye, floor)
     }
 

@@ -6,11 +6,10 @@
 #include "film.glsl"
 #include "finish.glsl"
 
-vec3 softTap(ivec2 q) { return toDisplay(imageLoad(reconstructed,q).rgb); }
 #include "soft.glsl"
 
 void main() {
     ivec2 p, size;
     vec3 srgb;
-    if(readFilm(p,size,srgb))putDisplay(p,size,lensOpen()?soften(p,size):srgb);
+    if(readFilm(p,size,srgb))putDisplay(p,size,lensOpen()?soften(p,size,srgb):srgb);
 }

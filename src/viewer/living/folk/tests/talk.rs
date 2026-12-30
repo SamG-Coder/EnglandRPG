@@ -38,10 +38,22 @@ fn before(stage: &mut Stage, i: usize) {
     stage.draw(1. / 30.);
 }
 
-/// What he says when the player presses X.
+/// What he says first when the player presses X. He turns to him as he does as
+/// long as they speak.
 fn says(stage: &mut Stage) -> Option<&'static str> {
+    use crate::parish::story::{START, Turn};
     assert!(stage.press(K::KeyX), "X does nothing");
-    stage.living.cue().map(|(line, _)| line)
+    let Some(opens) = stage.living.opens.take() else {
+        return stage.living.cue().map(|(line, _)| line);
+    };
+    let him = stage.view.eye.truncate();
+    let parish = &mut stage.living.parish;
+    parish.call(&opens.talk.with, him, 90.);
+    let name = crate::parish::PEOPLE[&opens.talk.with].known();
+    match &opens.talk.parts[START][0] {
+        Turn::Says(it) => Some(legend::kept(format!("{name}: {}", it.say))),
+        _ => None,
+    }
 }
 
 #[test]

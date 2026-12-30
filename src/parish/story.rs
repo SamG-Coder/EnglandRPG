@@ -3,17 +3,18 @@
 //! the choices as `assets/story/arc.json` has them.
 use super::{Date, Moment, Parish, Purse, money::PENNY};
 use crate::people::speech::Gesture;
-use glam::Vec2;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, sync::LazyLock};
 
-/// The name under which the player speaks.
+/// Whom one plays if nobody has chosen another one.
 pub const PLAYER: &str = "william";
 
 /// What he remembers of it.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Story {
+    /// Whom one plays, by his name in `assets/story/residents.json`.
+    pub who: String,
     /// What he has decided, such as "home" = "bed".
     pub flags: BTreeMap<String, String>,
     /// The talks that he has had, and when.
@@ -21,6 +22,17 @@ pub struct Story {
     /// One that somebody has left before its end, and the part in which that
     /// was. It goes on there.
     pub left: BTreeMap<String, String>,
+}
+
+impl Default for Story {
+    fn default() -> Self {
+        Self {
+            who: PLAYER.into(),
+            flags: BTreeMap::new(),
+            had: BTreeMap::new(),
+            left: BTreeMap::new(),
+        }
+    }
 }
 
 /// How the picture shows somebody.
@@ -133,6 +145,9 @@ pub struct Talk {
     _arc: String,
     #[serde(rename = "basis")]
     _basis: super::Basis,
+    /// Whom one has to play for it.
+    #[serde(default = "william")]
+    pub by: String,
     /// With whom he speaks, and who else has to be there.
     pub with: String,
     #[serde(default)]
@@ -150,10 +165,18 @@ pub struct Talk {
     /// The one with whom he speaks begins when he comes so near, in metres.
     #[serde(default)]
     pub comes: Option<f32>,
+    /// A key that he has not needed yet, and what it does. It shows once, when
+    /// they have spoken.
+    #[serde(default)]
+    pub hint: Option<String>,
     /// Where somebody is who waits for him: the place, and what he looks at.
     #[serde(default)]
     pub stands: BTreeMap<String, [[f32; 2]; 2]>,
     pub parts: BTreeMap<String, Vec<Turn>>,
+}
+
+fn william() -> String {
+    PLAYER.into()
 }
 
 /// The part with which every talk begins.
@@ -177,9 +200,24 @@ macro_rules! talks {
 
 static TALKS: LazyLock<Vec<Talk>> = LazyLock::new(|| {
     let read = |file: &str| serde_json::from_str(file).expect("a talk of the story");
-    talks!["home-richard", "home-margaret", "home-table"]
-        .map(read)
-        .into()
+    talks![
+        "home-richard",
+        "home-margaret",
+        "home-table",
+        "terms",
+        "robert",
+        "carrier",
+        "bench",
+        "first-night",
+        "first-work",
+        "first-sword",
+        "first-law",
+        "first-horse",
+        "first-fight",
+        "first-cart",
+    ]
+    .map(read)
+    .into()
 });
 
 pub fn talks() -> &'static [Talk] {
@@ -224,7 +262,8 @@ impl Talk {
             }
         });
         let after = (self.after.as_ref()).is_none_or(|it| story.had.contains_key(it));
-        days && hours && after && !story.had.contains_key(&self.id) && meets(&self.needs, &story.flags)
+        let his = self.by == story.who;
+        his && days && hours && after && !story.had.contains_key(&self.id) && meets(&self.needs, &story.flags)
     }
 
     /// The part in which it begins or goes on.
@@ -290,6 +329,7 @@ impl Talk {
             id: "small".into(),
             _arc: String::new(),
             _basis: super::Basis,
+            by: String::new(),
             with: who.to_owned(),
             others: vec![],
             needs: vec![],
@@ -297,6 +337,7 @@ impl Talk {
             days: None,
             hours: None,
             comes: None,
+            hint: None,
             stands: BTreeMap::new(),
             parts,
         }
@@ -308,32 +349,7 @@ impl Talk {
     }
 }
 
-/// The evening on which he comes home, on the road below the houses, and what
-/// he has before him there. C
-const EVENING: (Day, f64) = (
-    Day(Date {
-        year: 1368,
-        month: 9,
-        day: 4,
-    }),
-    18.2,
-);
-const ROAD: [[f32; 2]; 2] = [[-1.4, -52.], [-2.0, -40.]];
-
 impl Parish {
-    /// Whether everybody is here with whom he speaks on that evening.
-    pub fn can_come_home(&self, cast: &[String]) -> bool {
-        let mut first = talks().iter().filter(|it| it._arc == "home");
-        first.all(|talk| talk.cast().all(|who| cast.contains(who)))
-    }
-
-    /// He comes up the road in the evening, and nobody at home knows it yet.
-    pub fn comes_home(&mut self) {
-        self.now = Moment::at(EVENING.0.0, EVENING.1);
-        let [at, to] = ROAD.map(|p| Vec2::from(p).extend(0.));
-        self.stood = Some([at, to - at].map(Into::into));
-    }
-
     /// What this one has to say in the story now.
     pub fn talk_with(&self, who: &str) -> Option<&'static Talk> {
         self.who_is_due().find(|it| it.with == who)
@@ -388,30 +404,13 @@ mod tests {
         assert!(super::meets(&[], &have));
     }
 
-    #[test]
-    fn he_comes_home_on_the_evening_before_the_first_morning() {
-        let kinds = super::super::Kinds::read().unwrap();
-        let mut it = Parish::begin(&kinds, &[]);
-        let first = it.now;
-        it.comes_home();
-        assert!((6.0..12.).contains(&(first.since(it.now) / 3600.)));
-        assert_eq!(it.now.day_name(), "Monday");
-        // Richard is the first with something to say, and nobody else before.
-        let due: Vec<_> = it.who_is_due().map(|talk| talk.id.as_str()).collect();
-        assert_eq!(due, ["home-richard"]);
-        it.has_had("home-richard");
-        it.has_had("home-margaret");
-        assert_eq!(it.talk_with("margaret").unwrap().id, "home-table");
-        it.check(&kinds).unwrap();
-    }
-
     /// Every way through every talk comes to an end, everybody who speaks is
     /// there, and nothing leads to a part that is missing.
     #[test]
     fn every_talk_can_be_talked_to_its_end() {
         for talk in talks() {
             assert!(talk.parts.contains_key(START), "{} has no beginning", talk.id);
-            let there = |who: &str| who == PLAYER || talk.cast().any(|it| it == who);
+            let there = |who: &str| who == talk.by || talk.cast().any(|it| it == who);
             let mut reached = vec![START];
             let mut k = 0;
             while let Some(part) = reached.get(k).copied() {

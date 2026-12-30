@@ -45,8 +45,12 @@ const FITS: [f32; 2] = [0.95, 1.85];
 const COMES: f32 = 1.3;
 const BEGINS: f32 = 2.2;
 const PACE: f32 = 1.25;
+/// So near to the one with whom he speaks all others have to be.
+pub(super) const NEAR: f32 = 3.2;
 /// Farther apart than this they do not go on.
 const PARTS: f32 = 4.5;
+/// Seconds for which a key that is new to him shows after a talk.
+const HINTS: f32 = 7.;
 /// Seconds until somebody else begins by himself.
 const RESTS: f32 = 6.;
 /// Seconds in which a head and a hand go over to what they do next, and in
@@ -117,6 +121,8 @@ struct Scene {
     /// Where he stands for it, and the side that he has before him.
     stands: Vec2,
     faces_to: Vec2,
+    /// He sits on a horse, which stands still meanwhile.
+    rides: bool,
     side: Option<f32>,
     /// The picture that is wanted next, and the one that is shown.
     want: Option<Want>,
@@ -251,7 +257,7 @@ impl Scene {
             self.turn = usize::MAX;
         }
         let says = Says {
-            who: PLAYER.into(),
+            who: self.name(0).to_owned(),
             say: choice.say,
             to: None,
             shot: None,
@@ -578,11 +584,20 @@ impl Speech {
 
     /// Where he stands while he speaks, and whom he faces.
     pub fn way(&self) -> Option<Way> {
-        let it = self.on.as_ref()?;
+        // Whoever sits on a horse stays there.
+        let it = self.on.as_ref().filter(|it| !it.rides)?;
         Some(Way {
             to: it.stands,
             front: Some(it.faces_to),
         })
+    }
+
+    /// The face that the picture shows, if it shows only one.
+    pub fn face(&self) -> Option<Vec3> {
+        let it = self.on.as_ref()?;
+        let (take, seen) = it.take.as_ref()?;
+        let one = !matches!(take.want.shot, Shot::Both | Shot::Wide);
+        one.then(|| seen.camera.eye + seen.focus * seen.at)
     }
 
     /// The lens has just gone to another place. Once.
@@ -630,10 +645,10 @@ impl Speech {
     /// He begins to speak with somebody.
     fn begins(&mut self, opens: Opens, now: &mut Now) {
         let number = |who: &String| now.cast.iter().position(|it| it == who);
-        let mut cast = vec![(PLAYER.to_owned(), 0)];
+        let mut cast = vec![(now.parish.story.who.clone(), 0)];
         for who in opens.talk.cast() {
             // Without everybody who belongs to it, it has to wait.
-            let Some(k) = number(who) else {
+            let Some(k) = number(who).filter(|k| *k < self.walks.len()) else {
                 return;
             };
             cast.push((who.clone(), k));
@@ -651,6 +666,14 @@ impl Speech {
             at + away * APART
         };
         let there = if now.floor.clear(there) { there } else { him };
+        // The others have to be there already.
+        let near = |(who, _): &(String, usize)| {
+            let it = now.parish.folk.get(who);
+            it.is_some_and(|it| Vec2::from(it.at).distance(at) < NEAR)
+        };
+        if !cast.iter().skip(1).all(near) {
+            return;
+        }
         let part = if opens.small {
             START.to_owned()
         } else {
@@ -676,6 +699,7 @@ impl Speech {
             doing: Doing::Next,
             stands: there,
             faces_to: -away,
+            rides: now.parish.mounted.is_some(),
             side: None,
             want: None,
             take: None,
@@ -702,6 +726,9 @@ impl Speech {
         if !it.small {
             if whole {
                 now.parish.has_had(&it.talk.id);
+                if let Some(hint) = &it.talk.hint {
+                    *now.cue = Some((legend::kept(hint.clone()), HINTS));
+                }
             } else {
                 now.parish.story.left.insert(it.talk.id.clone(), it.part);
             }
@@ -772,7 +799,11 @@ impl Speech {
             if far > reach || !now.floor.in_sight(high(at), now.view.eye) {
                 continue;
             }
-            if far < BEGINS {
+            let all = |who: &String| {
+                let it = now.parish.folk.get(who);
+                it.is_some_and(|it| Vec2::from(it.at).distance(at) < NEAR)
+            };
+            if far < BEGINS && talk.cast().all(all) {
                 begins = Some(Arc::new(talk.clone()));
                 break;
             }
@@ -801,6 +832,7 @@ const FACE: f32 = 1.5;
 /// Under which name his lines stand.
 fn known(who: &str) -> &'static str {
     if who == PLAYER {
+        // He has the name of others too, but he is the one whom one plays.
         return "William";
     }
     parish::PEOPLE.get(who).map_or("Somebody", |it| it.known())

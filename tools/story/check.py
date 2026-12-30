@@ -350,6 +350,20 @@ def effects(arc, flag, value):
     return found
 
 
+def comes_of(arc, sets):
+    """The lines and turns that are open to whoever has chosen all of this."""
+
+    def open_to(terms):
+        own = [term for term in terms or () if re.match(r"\w+", term)[0] in sets]
+        return bool(own) and meets(own, sets)
+
+    found = {line["id"] for line in arc["account"] if open_to(line["if"])}
+    for s in arc["scenes"]:
+        parts = [s.get("if")] + [o.get("needs") for o in s.get("choice", {}).get("options", ())]
+        found |= {"scene " + s["id"] for terms in parts if open_to(terms)}
+    return found
+
+
 def check_choices(arc, _people):
     for s in arc["scenes"]:
         choice = s.get("choice")
@@ -359,8 +373,8 @@ def check_choices(arc, _people):
         for o in choice["options"]:
             if not o.get("sets"):
                 yield f"{s['id']}: '{o['id']}' is forgotten at once"
-            for flag, value in o.get("sets", {}).items():
-                what.setdefault(o["id"], set()).update(effects(arc, flag, value))
+            if o.get("sets"):
+                what[o["id"]] = comes_of(arc, o["sets"])
         for one, all_of_it in what.items():
             if not all_of_it:
                 yield f"{s['id']}: '{one}' changes nothing"
@@ -453,7 +467,7 @@ def talks():
 
 def check_talks(arc, people):
     """A talk says what the story says: the same people, days and choices."""
-    scenes = {s["id"]: s for s in arc["scenes"]}
+    scenes = {s["id"]: s for s in arc["scenes"] + arc.get("_own", [])}
     names = set()
     for name, talk in arc.get("_talks", {}).items():
         scene = scenes.get(talk["arc"])
@@ -461,7 +475,7 @@ def check_talks(arc, people):
             yield f"{name}: belongs to no scene"
             continue
         names.add(name)
-        there = {"william", talk["with"], *talk.get("others", ())}
+        there = {talk.get("by", "william"), talk["with"], *talk.get("others", ())}
         for who in there - set(scene["people"]):
             yield f"{name}: {who} is not in the scene {scene['id']}"
         first, last = talk.get("days", (scene["date"], scene["date"]))
@@ -579,6 +593,8 @@ def register():
 def main():
     arc = json.loads((DATA / "arc.json").read_text(encoding="utf-8"))
     arc["_talks"] = talks()
+    book = json.loads((DATA / "beginnings.json").read_text(encoding="utf-8"))
+    arc["_own"] = [s for start in book["beginnings"] for s in start["scenes"]]
     people = register()
     if "--mutate" in sys.argv:
         missed = 0

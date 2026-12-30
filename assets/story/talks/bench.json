@@ -1,0 +1,177 @@
+{
+ "id": "bench",
+ "arc": "bench",
+ "basis": "C",
+ "by": "martin",
+ "with": "stephen",
+ "days": [
+  "1368-08-18",
+  "1368-08-19"
+ ],
+ "comes": 8,
+ "stands": {
+  "stephen": [
+   [
+    -169.6,
+    -226.6
+   ],
+   [
+    -171.0,
+    -222.0
+   ]
+  ]
+ },
+ "parts": {
+  "start": [
+   {
+    "who": "stephen",
+    "say": "You read for people, they say.",
+    "shot": "both"
+   },
+   {
+    "who": "martin",
+    "say": "A penny for three lines."
+   },
+   {
+    "who": "stephen",
+    "say": "Then read me three lines.",
+    "hand": "open"
+   },
+   {
+    "wait": 1.4,
+    "who": "stephen",
+    "shot": "hands"
+   },
+   {
+    "who": "martin",
+    "say": "Edward, by the grace of God, king of England.",
+    "shot": "over"
+   },
+   {
+    "who": "stephen",
+    "say": "I know that one. He sits on the horse, below."
+   },
+   {
+    "who": "martin",
+    "say": "To all his bailiffs and faithful people."
+   },
+   {
+    "who": "stephen",
+    "say": "That's you.",
+    "shot": "close"
+   },
+   {
+    "who": "martin",
+    "say": "Know that we have pardoned Stephen of Duggleby."
+   },
+   {
+    "who": "stephen",
+    "say": "That's me."
+   },
+   {
+    "wait": 2.0,
+    "who": "martin",
+    "shot": "close",
+    "looks": "down"
+   },
+   {
+    "who": "stephen",
+    "say": "You've stopped.",
+    "shot": "close"
+   },
+   {
+    "ask": [
+     {
+      "say": "The rest is fourpence.",
+      "sets": {
+       "fourth": "fourpence"
+      },
+      "then": "fourpence"
+     },
+     {
+      "say": "It says that the king thinks well of you.",
+      "sets": {
+       "fourth": "well"
+      },
+      "then": "well"
+     },
+     {
+      "say": "That was three lines.",
+      "sets": {
+       "fourth": "short"
+      },
+      "then": "short"
+     }
+    ]
+   }
+  ],
+  "fourpence": [
+   {
+    "who": "stephen",
+    "say": "Fourpence. For that I get a sermon with candles."
+   },
+   {
+    "who": "stephen",
+    "say": "I've paid for three lines. I'll make do with them."
+   },
+   {
+    "go": "end"
+   }
+  ],
+  "well": [
+   {
+    "who": "stephen",
+    "say": "I knew that. And the rest?"
+   },
+   {
+    "who": "martin",
+    "say": "Fourpence."
+   },
+   {
+    "who": "stephen",
+    "say": "Then I know enough."
+   },
+   {
+    "go": "end"
+   }
+  ],
+  "end": [
+   {
+    "wait": 0.9,
+    "who": "martin",
+    "shot": "heard"
+   },
+   {
+    "who": "stephen",
+    "say": "Keep it for me till tomorrow. I'm going where people spill.",
+    "shot": "over"
+   },
+   {
+    "who": "stephen",
+    "say": "God keep your master. He's gone very pale in there."
+   }
+  ],
+  "short": [
+   {
+    "wait": 1.4,
+    "who": "stephen",
+    "shot": "close"
+   },
+   {
+    "who": "stephen",
+    "say": "And what does a fourth one cost?"
+   },
+   {
+    "who": "martin",
+    "say": "Fourpence."
+   },
+   {
+    "who": "stephen",
+    "say": "For that I get a sermon with candles."
+   },
+   {
+    "go": "end"
+   }
+  ]
+ }
+}

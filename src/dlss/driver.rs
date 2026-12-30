@@ -119,7 +119,7 @@ pub struct Driver {
     pool: vk::DescriptorPool,
     set: vk::DescriptorSet,
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 3],
+    pipes: [vk::Pipeline; 4],
     neural_first: bool,
     ray: bool,
     neural: Option<neural::Pass>,
@@ -245,7 +245,7 @@ impl Driver {
             pool: vk::DescriptorPool::null(),
             set: vk::DescriptorSet::null(),
             layout: vk::PipelineLayout::null(),
-            pipes: [vk::Pipeline::null(); 3],
+            pipes: [vk::Pipeline::null(); 4],
             neural_first: profile.neural_first(),
             ray: profile.denoises(),
             neural,
@@ -497,10 +497,15 @@ impl Driver {
                 } else {
                     include_bytes!(concat!(env!("OUT_DIR"), "/nr_input.spv")).as_slice()
                 },
+                if self.neural.is_some() && !self.neural_first {
+                    include_bytes!(concat!(env!("OUT_DIR"), "/nr_soft.spv")).as_slice()
+                } else {
+                    include_bytes!(concat!(env!("OUT_DIR"), "/sr_soft.spv")).as_slice()
+                },
             ]
             .into_iter()
-            .take(if self.neural.is_some() { 3 } else { 2 })
             .enumerate()
+            .filter(|(slot, _)| self.neural.is_some() || *slot != 2)
             {
                 let words = read_spv(&mut Cursor::new(code))?;
                 let module = d.create_shader_module(
@@ -646,7 +651,19 @@ impl Driver {
         })
     }
 
-    pub fn display(&self, q: &Queue, set: vk::DescriptorSet) {
+    /// The picture for the screen. `soft` says that a lens with an opening has
+    /// taken it.
+    pub fn display(&self, q: &Queue, set: vk::DescriptorSet, soft: bool) {
+        if soft {
+            q.barrier(
+                Stage::ALL_COMMANDS,
+                Stage::COMPUTE_SHADER,
+                Access::MEMORY_WRITE,
+                Access::SHADER_READ | Access::SHADER_WRITE,
+            );
+            self.dispatch(q, set, 3, self.images[0].0);
+            q.probe("soft field");
+        }
         q.barrier(
             Stage::ALL_COMMANDS,
             Stage::COMPUTE_SHADER,

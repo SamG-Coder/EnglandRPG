@@ -85,7 +85,14 @@ impl Village {
             now.tell(&self.all[i].who, &line);
             return;
         }
-        if let Some(talk) = now.parish.talk_with(&self.all[i].who) {
+        let near = |who: &String| {
+            let [there, here] = [who, &self.all[i].who].map(|it| now.parish.folk.get(it));
+            there.zip(here).is_some_and(|(a, b)| {
+                Vec2::from(a.at).distance(b.at.into()) < speech::NEAR
+            })
+        };
+        let talk = now.parish.talk_with(&self.all[i].who);
+        if let Some(talk) = talk.filter(|talk| talk.cast().all(near)) {
             let talk = Arc::new(talk.clone());
             *now.opens = Some(speech::Opens { talk, small: false });
             return;

@@ -6,7 +6,9 @@ A checker of prose reads a sheet of facts (assets/story/world.json) and a text w
 a heading for each scene. A story with choices is many texts, so this writes
 PLAYS of them, each with other choices, and beside them one with every line of
 every talk and one with the scenes that are written out. For everybody who
-dies, a second sheet holds from that day on, for the text after it. Then
+dies, a second sheet holds from that day on, for the text after it. In
+planted.md every fact of the sheet is broken once, and the checker has to find
+each of them. Then
 
     CHECKER check FOLDER/world.json FOLDER/play-0.md FOLDER/report-0 --strict
 """
@@ -73,6 +75,21 @@ def written():
         yield name.strip(), "", re.sub(r"`>`|^>\s?|\*", "", body, flags=re.M).strip()
 
 
+def beginnings():
+    """The scenes that the other two have before the story takes them in."""
+    book = json.loads((check.DATA / "beginnings.json").read_text(encoding="utf-8"))
+    for start in book["beginnings"]:
+        texts = [(x["id"], "", "\n\n".join([x["what"], *(o["text"] + " " + o.get("then", "") for o in x["choice"]["options"])])) for x in start["scenes"]]
+        lessons = "\n\n".join(t["what"] for t in start["teaches"])
+        yield start["id"], [*texts, ("first hour", "", lessons), ("endings", "", "\n\n".join(e["text"] for e in start["ends"]))]
+
+
+def planted(world, text):
+    """The same text with one mistake for each fact of the sheet."""
+    wrong = [f"There were {fact['alternatives'][0]} {fact['subject']} that day." for fact in world["facts"]]
+    return text + "\n\n# planted\n\n" + "\n\n".join(wrong) + "\n"
+
+
 def save(path, parts):
     path.write_text("\n\n".join(f"# {name}\n\n{text}" for name, _, text in parts) + "\n", encoding="utf-8")
 
@@ -100,7 +117,11 @@ def main():
         for who, day in ends.items():
             late = [it for it in parts if it[1] > day]
             save(folder / f"late-{who}-{seed}.md", late)
-    print(f"{plays} plays, {len(ends)} deaths, in {folder}")
+    for name, parts in beginnings():
+        save(folder / f"begin-{name}.md", parts)
+    text = (folder / "play-0.md").read_text(encoding="utf-8")
+    (folder / "planted.md").write_text(planted(world, text), encoding="utf-8")
+    print(f"{plays} plays, {len(ends)} deaths, {len(world['facts'])} facts and as many planted mistakes, in {folder}")
 
 
 if __name__ == "__main__":

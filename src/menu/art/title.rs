@@ -10,6 +10,8 @@ const WIDE: i32 = 640;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
     Title,
+    /// Where a new game begins.
+    Begin,
     Load,
     Settings,
     Dev,
@@ -43,6 +45,9 @@ pub struct View {
     pub note: String,
     /// How much of the village has been read, up to one.
     pub loading: Option<f32>,
+    /// The places from which he chooses, and how far to the right in each
+    /// picture its person stands (begin.rs).
+    pub pictures: Vec<(std::path::PathBuf, f32)>,
 }
 
 fn scale([w, h]: [u32; 2]) -> f32 {
@@ -100,6 +105,7 @@ impl View {
             focus: 0,
             note: String::new(),
             loading: Some(share),
+            pictures: vec![],
         }
     }
 
@@ -113,6 +119,11 @@ impl View {
     }
 
     pub fn under(&self, size: [u32; 2], at: [f64; 2]) -> Option<usize> {
+        if self.page == Page::Begin {
+            let columns = begin::columns(self.lines.len(), self.focus, size[0]);
+            let inside = |[from, to]: &[u32; 2]| (f64::from(*from)..f64::from(*to)).contains(&at[0]);
+            return columns.iter().position(inside);
+        }
         let at = at.map(|v| v as f32 / scale(size));
         (0..self.lines.len()).find(|&i| self.row(i).contains(at))
     }
@@ -122,8 +133,13 @@ impl View {
         let serif = crate::legend::face()
             .or_else(sans)
             .context("menu requires a system typeface")?;
+        let begins = self.page == Page::Begin && self.loading.is_none();
         let mut it = Canvas {
-            pixels: background(size)?,
+            pixels: if begins {
+                begin::ground(self, size)
+            } else {
+                background(size)?
+            },
             area: Geometry {
                 origin: [0; 2],
                 size,
@@ -132,7 +148,15 @@ impl View {
             serif,
             sans: sans().unwrap_or(serif),
         };
+        if begins {
+            begin::words(self, &mut it, size);
+            for p in &mut it.pixels {
+                p.swap(0, 2);
+            }
+            return Ok(it.pixels);
+        }
         let (tag, title) = match self.page {
+            Page::Begin => ("ENGLANDRPG", "New Game"),
             Page::Title => ("WHARRAM PERCY, YORKSHIRE, 1368", "EnglandRPG"),
             Page::Load => ("ENGLANDRPG", "Load Game"),
             Page::Settings => ("ENGLANDRPG", "Settings"),

@@ -68,6 +68,15 @@ fn key<'a>(name: &'a str, out: &mut Vec<Part<'a>>) -> bool {
     true
 }
 
+/// The key alone.
+pub(super) fn cap(name: &str) -> Vec<Part<'_>> {
+    let mut out = vec![];
+    key(name, &mut out);
+    // The pad has two buttons for X, and one of them is enough here.
+    out.truncate(1);
+    out
+}
+
 /// A prompt starts the line or follows a wide space. Ordinary speech can
 /// name a key without asking him to press it.
 pub(super) fn parts(row: &str) -> Vec<Part<'_>> {

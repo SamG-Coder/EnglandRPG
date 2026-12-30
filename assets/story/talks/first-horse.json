@@ -1,0 +1,60 @@
+{
+ "id": "first-horse",
+ "arc": "work",
+ "basis": "C",
+ "with": "john-carter",
+ "days": [
+  "1368-09-05",
+  "1368-09-14"
+ ],
+ "hours": [
+  7,
+  17
+ ],
+ "parts": {
+  "start": [
+   {
+    "who": "john-carter",
+    "say": "Here's the soldier.",
+    "shot": "both"
+   },
+   {
+    "who": "john-carter",
+    "say": "She's thirsty, and I've both hands full. Take her to the water."
+   },
+   {
+    "who": "william",
+    "say": "Does she kick?"
+   },
+   {
+    "who": "john-carter",
+    "say": "Only people. Hold the rope and look where you're going. If you look at her she stands still.",
+    "hand": "open"
+   },
+   {
+    "ask": [
+     {
+      "say": "And back again?",
+      "then": "back"
+     },
+     {
+      "say": "What's it worth?",
+      "then": "worth"
+     }
+    ]
+   }
+  ],
+  "back": [
+   {
+    "who": "john-carter",
+    "say": "Ride her back, if she lets you. She lets everybody but me."
+   }
+  ],
+  "worth": [
+   {
+    "who": "john-carter",
+    "say": "A farthing. She'd tell you it's too much."
+   }
+  ]
+ }
+}

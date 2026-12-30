@@ -132,11 +132,12 @@ fn a_few_words_go_to_and_fro_and_end() {
             }
         }
         assert!(!it.living.speaks(), "they never end");
-        assert_eq!(chosen, 3, "{said:?}");
+        // Once he has asked everything they are done.
+        assert_eq!(chosen, 2, "{said:?}");
         assert!(said[0].contains("You are up early."), "{said:?}");
         let has = |line: &str| said.iter().any(|it| it.contains(line));
-        assert!(has("It never ends.") && has("With the carts.") && has("God keep you."));
-        assert!((6..=12).contains(&cuts), "{cuts} pictures");
+        assert!(has("It never ends.") && has("With the carts."));
+        assert!((5..=12).contains(&cuts), "{cuts} pictures");
         // Nothing of it stays.
         assert!(it.living.parish.story == Default::default());
     }

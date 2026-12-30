@@ -1,0 +1,46 @@
+{
+ "id": "first-night",
+ "arc": "home",
+ "basis": "C",
+ "with": "margaret",
+ "after": "home-table",
+ "days": [
+  "1368-09-04",
+  "1368-09-04"
+ ],
+ "comes": 5,
+ "hint": "T   Light your torch at the fire",
+ "parts": {
+  "start": [
+   {
+    "who": "margaret",
+    "say": "Your bed is where it was."
+   },
+   {
+    "who": "margaret",
+    "say": "The blankets are in the chest at the back. It's dark there, so take a light from the fire.",
+    "hand": "open"
+   },
+   {
+    "who": "william",
+    "say": "Whose is the other one?",
+    "shot": "over"
+   },
+   {
+    "who": "margaret",
+    "say": "It's made up as well.",
+    "shot": "close"
+   },
+   {
+    "wait": 1.2,
+    "who": "william",
+    "shot": "heard"
+   },
+   {
+    "who": "margaret",
+    "say": "Mind the thatch.",
+    "shot": "over"
+   }
+  ]
+ }
+}

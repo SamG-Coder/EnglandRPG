@@ -1,0 +1,150 @@
+{
+ "id": "terms",
+ "arc": "chosen",
+ "basis": "C",
+ "with": "gilbert",
+ "days": [
+  "1368-10-03",
+  "1368-10-04"
+ ],
+ "comes": 7,
+ "parts": {
+  "start": [
+   {
+    "who": "gilbert",
+    "say": "You are the widow's son. The one who came back.",
+    "shot": "both"
+   },
+   {
+    "who": "william",
+    "say": "One of them."
+   },
+   {
+    "who": "gilbert",
+    "say": "She owes thirty-six shillings. Do you know how much that is?"
+   },
+   {
+    "ask": [
+     {
+      "say": "Two years.",
+      "then": "years"
+     },
+     {
+      "say": "More than she has.",
+      "then": "has"
+     },
+     {
+      "say": "You have counted it already.",
+      "then": "counted"
+     }
+    ]
+   }
+  ],
+  "years": [
+   {
+    "who": "gilbert",
+    "say": "Two years. A lord can take land back for less."
+   },
+   {
+    "go": "terms"
+   }
+  ],
+  "has": [
+   {
+    "who": "gilbert",
+    "say": "More than the two oxgangs bring her in one. I have done the sum."
+   },
+   {
+    "go": "terms"
+   }
+  ],
+  "counted": [
+   {
+    "who": "gilbert",
+    "say": "Twice. I count everything twice, it saves me the ride."
+   },
+   {
+    "go": "terms"
+   }
+  ],
+  "terms": [
+   {
+    "who": "gilbert",
+    "say": "This year the rent is hers to collect. The office goes by turn, and it has come to her door.",
+    "hand": "open"
+   },
+   {
+    "who": "william",
+    "say": "She's a woman of forty-nine."
+   },
+   {
+    "who": "gilbert",
+    "say": "So you do it for her."
+   },
+   {
+    "wait": 1.2,
+    "who": "william",
+    "shot": "heard"
+   },
+   {
+    "who": "gilbert",
+    "say": "If the year comes in whole, I strike out her thirty-six shillings. If it does not, Walter Colynson has her land. He has asked for it.",
+    "shot": "close"
+   },
+   {
+    "ask": [
+     {
+      "say": "And if somebody cannot pay?",
+      "then": "cannot"
+     },
+     {
+      "say": "Does Walter know that?",
+      "then": "walter"
+     },
+     {
+      "say": "Give me the tallies.",
+      "then": "tallies"
+     }
+    ]
+   }
+  ],
+  "cannot": [
+   {
+    "who": "gilbert",
+    "say": "Then you pay for him. That is what the office is."
+   },
+   {
+    "go": "tallies"
+   }
+  ],
+  "walter": [
+   {
+    "who": "gilbert",
+    "say": "Walter has known it since Lammas. He has been very friendly to your mother, I hear."
+   },
+   {
+    "go": "tallies"
+   }
+  ],
+  "tallies": [
+   {
+    "who": "gilbert",
+    "say": "There are thirty houses on the roll, and all thirty pay. I have not had one empty house in nine years.",
+    "shot": "over"
+   },
+   {
+    "who": "gilbert",
+    "say": "I would not like to hear of one."
+   },
+   {
+    "wait": 1.4,
+    "who": "gilbert",
+    "shot": "close"
+   },
+   {
+    "who": "gilbert",
+    "say": "Martinmas, then. At Malton. Bring it in small coin, my man has to weigh the large."
+   }
+  ]
+ }
+}

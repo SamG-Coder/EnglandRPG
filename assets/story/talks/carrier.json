@@ -1,0 +1,203 @@
+{
+ "id": "carrier",
+ "arc": "carrier",
+ "basis": "C",
+ "with": "simon-tait",
+ "days": [
+  "1369-11-15",
+  "1369-11-20"
+ ],
+ "comes": 6,
+ "parts": {
+  "start": [
+   {
+    "who": "simon-tait",
+    "say": "If you want to lean on something, lean on that wheel. It needs it.",
+    "shot": "wide"
+   },
+   {
+    "who": "william",
+    "say": "They say you go to Perth."
+   },
+   {
+    "who": "simon-tait",
+    "say": "I go to Perth when I have a man beside me. I had one until Martinmas.",
+    "hand": "open"
+   },
+   {
+    "who": "simon-tait",
+    "say": "Can you use that, or do you only wear it?"
+   },
+   {
+    "ask": [
+     {
+      "say": "I was two years in Spain.",
+      "then": "spain"
+     },
+     {
+      "say": "It was cheap.",
+      "then": "cheap"
+     },
+     {
+      "say": "Ask me on the road.",
+      "then": "road"
+     }
+    ]
+   }
+  ],
+  "spain": [
+   {
+    "who": "simon-tait",
+    "say": "Everybody was two years in Spain. Did they pay you?"
+   },
+   {
+    "who": "william",
+    "say": "No."
+   },
+   {
+    "who": "simon-tait",
+    "say": "No. I pay nothing either, so you are used to it."
+   },
+   {
+    "go": "sings"
+   }
+  ],
+  "cheap": [
+   {
+    "who": "simon-tait",
+    "say": "So am I. We suit each other."
+   },
+   {
+    "go": "sings"
+   }
+  ],
+  "road": [
+   {
+    "who": "simon-tait",
+    "say": "On the road I sing. You had better ask now."
+   },
+   {
+    "go": "sings"
+   }
+  ],
+  "sings": [
+   {
+    "who": "simon-tait",
+    "say": "You eat what I eat, and you sleep under the cart with the dog. He was here first."
+   },
+   {
+    "who": "william",
+    "say": "I have to go farther than Perth."
+   },
+   {
+    "who": "simon-tait",
+    "say": "Nobody has to go farther than Perth. What is there?",
+    "shot": "close"
+   },
+   {
+    "who": "william",
+    "say": "My brother."
+   },
+   {
+    "wait": 0.9,
+    "who": "simon-tait",
+    "shot": "close"
+   },
+   {
+    "who": "simon-tait",
+    "say": "What sort of man is he, that somebody goes so far for him?",
+    "shot": "over"
+   },
+   {
+    "ask": [
+     {
+      "say": "Better than me at everything.",
+      "sets": {
+       "like": "better"
+      },
+      "then": "better"
+     },
+     {
+      "say": "Slow to get up in the morning.",
+      "sets": {
+       "like": "slow"
+      },
+      "then": "slow"
+     },
+     {
+      "say": "I left him behind.",
+      "sets": {
+       "like": "told"
+      },
+      "then": "told"
+     }
+    ]
+   }
+  ],
+  "better": [
+   {
+    "who": "simon-tait",
+    "say": "I have one of those. He is a chandler in Berwick. I go round by the other street."
+   },
+   {
+    "go": "end"
+   }
+  ],
+  "slow": [
+   {
+    "who": "simon-tait",
+    "say": "Then he is still where you left him."
+   },
+   {
+    "go": "end"
+   }
+  ],
+  "told": [
+   {
+    "wait": 1.5,
+    "who": "simon-tait",
+    "shot": "close"
+   },
+   {
+    "who": "simon-tait",
+    "say": "Did you."
+   },
+   {
+    "who": "simon-tait",
+    "say": "We go when it is light. You load."
+   },
+   {
+    "go": "cloth"
+   }
+  ],
+  "end": [
+   {
+    "who": "simon-tait",
+    "say": "We go when it is light. You load."
+   },
+   {
+    "go": "cloth"
+   }
+  ],
+  "cloth": [
+   {
+    "wait": 1.2,
+    "who": "william",
+    "shot": "hands"
+   },
+   {
+    "who": "william",
+    "say": "What is in there? It sits low."
+   },
+   {
+    "who": "simon-tait",
+    "say": "Cloth.",
+    "shot": "close"
+   },
+   {
+    "who": "simon-tait",
+    "say": "Good cloth."
+   }
+  ]
+ }
+}

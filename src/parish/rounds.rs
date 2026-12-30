@@ -295,15 +295,34 @@ impl Round {
     }
 }
 
+/// The files of a place, with the people of the story who come there from
+/// elsewhere.
+fn with_story(place: &str, files: [&str; 2]) -> [String; 2] {
+    use serde_json::Value;
+    let read = |file| serde_json::from_str::<Value>(file).expect("the daily rounds");
+    let mut story = read(include_str!("../../assets/story/rounds.json"));
+    let [mut places, mut rounds] = files.map(read);
+    for name in ["places", "days", "rounds"] {
+        let file = if name == "places" {
+            &mut places
+        } else {
+            &mut rounds
+        };
+        if let (Value::Array(all), Value::Array(more)) = (&mut file[name], &mut story[place][name]) {
+            all.append(more);
+        }
+    }
+    [places, rounds].map(|file| file.to_string())
+}
+
 impl Rounds {
     /// Those of the parish.
     pub fn all() -> &'static Self {
         static ALL: LazyLock<Rounds> = LazyLock::new(|| {
-            Rounds::of(
-                include_str!("../../assets/life/places.json"),
-                include_str!("../../assets/life/rounds.json"),
-            )
-            .expect("the daily rounds of the parish")
+            let places = include_str!("../../assets/life/places.json");
+            let rounds = include_str!("../../assets/life/rounds.json");
+            let [places, rounds] = with_story("village", [places, rounds]);
+            Rounds::of(&places, &rounds).expect("the daily rounds of the parish")
         });
         &ALL
     }
@@ -311,11 +330,10 @@ impl Rounds {
     /// Those of the people of one of the places that a road joins.
     pub fn at(place: place::Place) -> &'static Self {
         static YORK: LazyLock<Rounds> = LazyLock::new(|| {
-            Rounds::of(
-                include_str!("../../assets/life/york-places.json"),
-                include_str!("../../assets/life/york-rounds.json"),
-            )
-            .expect("the daily rounds of York")
+            let places = include_str!("../../assets/life/york-places.json");
+            let rounds = include_str!("../../assets/life/york-rounds.json");
+            let [places, rounds] = with_story("york", [places, rounds]);
+            Rounds::of(&places, &rounds).expect("the daily rounds of York")
         });
         // Nobody lives there.
         static WAY: LazyLock<Rounds> = LazyLock::new(|| {

@@ -57,6 +57,37 @@ pub struct Play {
     village: Vec<String>,
     #[serde(default)]
     demos: Vec<Demo>,
+    /// Where a new game can begin. Without any it begins in the village.
+    #[serde(default)]
+    begins: Vec<Begin>,
+}
+
+/// A beginning of the story (assets/story/beginnings.json) that this start can
+/// show.
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Begin {
+    id: String,
+    /// A picture of the place with its person in it, and how far to the right
+    /// in it that one stands, up to one.
+    picture: PathBuf,
+    #[serde(default = "half")]
+    middle: f32,
+    /// What the game is started with, if it is something else than for the
+    /// village.
+    #[serde(default)]
+    args: Vec<String>,
+}
+
+fn half() -> f32 {
+    0.5
+}
+
+impl Begin {
+    fn story(&self) -> Option<&'static parish::Beginning> {
+        let ready = |it: &&parish::Beginning| it.id == self.id && it.is_ready();
+        parish::beginnings().iter().find(ready)
+    }
 }
 
 #[derive(Clone, Deserialize)]
@@ -75,6 +106,10 @@ impl Play {
         }
         let mut it: Self = serde_json::from_slice(&fs::read(&file)?).context("play.json")?;
         it.folder = file.with_file_name(&it.folder);
+        for begin in &mut it.begins {
+            begin.picture = it.folder.join(&begin.picture);
+        }
+        it.begins.retain(|begin| begin.story().is_some());
         Ok(Some(it))
     }
 }
@@ -203,6 +238,8 @@ impl Saved {
 enum Act {
     Continue,
     New,
+    /// He begins there.
+    Begin(usize),
     Open(Page),
     Load(usize),
     Demo(usize),
@@ -237,6 +274,7 @@ struct Pages {
     top: usize,
     saves: Vec<Saved>,
     demos: Vec<Demo>,
+    begins: Vec<Begin>,
     settings: Preferences,
     grief: Option<String>,
 }
@@ -249,6 +287,7 @@ impl Pages {
             top: 0,
             saves,
             demos,
+            begins: vec![],
             settings,
             grief: None,
         };
@@ -330,6 +369,12 @@ impl Pages {
                     back,
                 ]
             }
+            Page::Begin => (self.begins.iter().enumerate())
+                .filter_map(|(i, it)| {
+                    let story = it.story()?;
+                    Some((Act::Begin(i), Line::new(&story.town, &story.line)))
+                })
+                .collect(),
             Page::Dev => (self.demos.iter().enumerate())
                 .map(|(i, it)| (Act::Demo(i), Line::new(&it.name, &it.about)))
                 .chain([back])
@@ -362,6 +407,12 @@ impl Pages {
             focus: self.focus,
             note,
             loading: None,
+            pictures: if self.page == Page::Begin {
+                let all = self.begins.iter();
+                all.map(|it| (it.picture.clone(), it.middle)).collect()
+            } else {
+                vec![]
+            },
         }
     }
 
@@ -617,12 +668,35 @@ impl App {
         self.start(&args)
     }
 
+    /// A new game begins there. It is saved at once, so that it goes on there
+    /// like any other.
+    fn begin(&mut self, i: usize) -> Result<()> {
+        let file = Saved::fresh(&self.folder)?;
+        let begin = self.pages.begins.get(i).cloned();
+        let story = begin.as_ref().and_then(Begin::story);
+        let story = story.or(parish::beginnings().first());
+        let kinds = Kinds::read()?;
+        if let Some(parish) = story.and_then(|it| Parish::begins(&kinds, it)) {
+            parish.save(&file)?;
+        }
+        match begin.filter(|it| !it.args.is_empty()) {
+            Some(it) => {
+                let state = ["--live-state".into(), file.to_string_lossy().into_owned()];
+                self.start(&[it.args, state.into()].concat())
+            }
+            None => self.village(&file),
+        }
+    }
+
     fn act(&mut self, act: Act, by: i32, el: &ActiveEventLoop) -> Result<()> {
         let pages = &mut self.pages;
         match act {
             Act::Continue => return self.goes_on(0),
             Act::Load(i) => return self.goes_on(i),
-            Act::New => return Saved::fresh(&self.folder).and_then(|file| self.village(&file)),
+            // With only one beginning there is nothing to choose.
+            Act::New if pages.begins.len() > 1 => pages.open(Page::Begin),
+            Act::New => return self.begin(0),
+            Act::Begin(i) => return self.begin(i),
             Act::Demo(i) => {
                 let args = pages.demos[i].args.clone();
                 return self.start(&args);
@@ -679,8 +753,8 @@ impl App {
             let change = self.pad.next();
             let at = change.map_or_else(Instant::now, |c| c.at);
             if let Some([x, y]) = self.pad.direction(at) {
-                if y != 0 {
-                    self.pages.step(y);
+                if y != 0 || self.pages.page == Page::Begin {
+                    self.pages.step(if y != 0 { y } else { x });
                 } else if matches!(
                     self.pages.lines().get(self.pages.focus),
                     Some((Act::Change(_), _))
@@ -874,6 +948,8 @@ impl ApplicationHandler for App {
                 match key {
                     K::ArrowUp | K::KeyW => self.pages.step(-1),
                     K::ArrowDown | K::KeyS => self.pages.step(1),
+                    K::ArrowLeft | K::KeyA if self.pages.page == Page::Begin => self.pages.step(-1),
+                    K::ArrowRight | K::KeyD if self.pages.page == Page::Begin => self.pages.step(1),
                     K::ArrowLeft | K::KeyA if sets => self.choose(-1, el),
                     K::ArrowRight | K::KeyD if sets => self.choose(1, el),
                     K::Enter | K::NumpadEnter | K::Space if !event.repeat => self.choose(1, el),
@@ -935,7 +1011,10 @@ pub fn run(play: Play) -> Result<()> {
     let pace = fs::read(folder.join("loading.json")).ok();
     let pace = pace.and_then(|text| serde_json::from_slice(&text).ok());
     let mut app = App {
-        pages: Pages::new(play.demos.clone(), Saved::all(&folder), settings),
+        pages: Pages {
+            begins: play.begins.clone(),
+            ..Pages::new(play.demos.clone(), Saved::all(&folder), settings)
+        },
         pad: pad::Pad::new(),
         play,
         folder,
@@ -1115,6 +1194,38 @@ mod tests {
     }
 
     #[test]
+    fn he_chooses_where_it_begins_and_goes_back() {
+        let begin = |id: &str| Begin {
+            id: id.into(),
+            picture: PathBuf::from("no such picture.png"),
+            middle: 0.5,
+            args: vec![],
+        };
+        let mut it = pages();
+        it.begins = ["wharram", "york"].map(begin).into();
+        assert!(it.begins.iter().all(|it| it.story().is_some()));
+        // Nobody can begin in a place that is not there.
+        assert!(begin("atlantis").story().is_none());
+        it.open(Page::Begin);
+        let acts = |it: &Pages| it.lines().into_iter().map(|(act, _)| act).collect::<Vec<_>>();
+        assert_eq!(acts(&it), [Act::Begin(0), Act::Begin(1)]);
+        it.step(1);
+        assert_eq!(it.focus, 1);
+        it.step(1);
+        assert_eq!(it.focus, 0);
+        // Each picture is as high as the window, and the one before him wider.
+        let view = it.view();
+        assert_eq!(view.lines[0].label, "Wharram Percy");
+        for size in [[1280, 720], [2560, 1440], [3440, 1440]] {
+            let [w, h] = size.map(f64::from);
+            assert_eq!(view.under(size, [0.1 * w, 0.5 * h]), Some(0));
+            assert_eq!(view.under(size, [0.95 * w, 0.1 * h]), Some(1));
+            assert_eq!(view.under(size, [0.55 * w, 0.9 * h]), Some(0));
+            assert_eq!(view.paint(size).unwrap().len(), (size[0] * size[1]) as usize);
+        }
+    }
+
+    #[test]
     fn he_reaches_every_saved_game_and_the_way_back() {
         let mut it = pages();
         it.open(Page::Load);
@@ -1278,6 +1389,7 @@ mod tests {
                 env: BTreeMap::new(),
                 village: vec![],
                 demos: vec![],
+            begins: vec![],
             },
             folder: PathBuf::new(),
             pages: pages(),

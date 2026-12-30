@@ -1,0 +1,134 @@
+{
+ "id": "first-cart",
+ "arc": "work",
+ "basis": "C",
+ "with": "john-carter",
+ "others": [
+  "alan"
+ ],
+ "days": [
+  "1368-09-06",
+  "1368-09-15"
+ ],
+ "hours": [
+  8,
+  17
+ ],
+ "comes": 7,
+ "stands": {
+  "john-carter": [
+   [
+    -3.4,
+    -10.6
+   ],
+   [
+    -1.2,
+    -11.0
+   ]
+  ],
+  "alan": [
+   [
+    -2.7,
+    -12.4
+   ],
+   [
+    -1.4,
+    -10.9
+   ]
+  ]
+ },
+ "parts": {
+  "start": [
+   {
+    "who": "john-carter",
+    "say": "There he is. Ask him yourself.",
+    "to": "alan",
+    "shot": "wide"
+   },
+   {
+    "who": "alan",
+    "say": "Is it true that they eat snails?",
+    "to": "william"
+   },
+   {
+    "who": "william",
+    "say": "If they have nothing else.",
+    "to": "alan"
+   },
+   {
+    "who": "alan",
+    "say": "Did you?",
+    "to": "william"
+   },
+   {
+    "ask": [
+     {
+      "say": "We had nothing else.",
+      "then": "yes"
+     },
+     {
+      "say": "Ask me when I've eaten.",
+      "then": "later"
+     },
+     {
+      "say": "(Look at John Carter.)",
+      "then": "john"
+     }
+    ]
+   }
+  ],
+  "yes": [
+   {
+    "who": "alan",
+    "say": "How do they taste?",
+    "to": "william"
+   },
+   {
+    "who": "william",
+    "say": "Of the ground.",
+    "to": "alan"
+   },
+   {
+    "who": "john-carter",
+    "say": "So does Joan's bread.",
+    "to": "alan"
+   },
+   {
+    "go": "end"
+   }
+  ],
+  "later": [
+   {
+    "who": "john-carter",
+    "say": "He's got thin, look at him. They ran away from him.",
+    "to": "alan"
+   },
+   {
+    "go": "end"
+   }
+  ],
+  "john": [
+   {
+    "who": "john-carter",
+    "say": "Don't look at me. I've only ever been to Beverley.",
+    "to": "william"
+   },
+   {
+    "go": "end"
+   }
+  ],
+  "end": [
+   {
+    "wait": 0.9,
+    "who": "alan",
+    "shot": "wide"
+   },
+   {
+    "who": "john-carter",
+    "say": "Give me a hand with this, the two of you. She pulls to the left.",
+    "to": "william",
+    "hand": "open"
+   }
+  ]
+ }
+}

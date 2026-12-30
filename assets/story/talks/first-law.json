@@ -1,0 +1,87 @@
+{
+ "id": "first-law",
+ "arc": "work",
+ "basis": "C",
+ "with": "henry-rogerson",
+ "days": [
+  "1368-09-05",
+  "1368-09-14"
+ ],
+ "hours": [
+  17,
+  23
+ ],
+ "comes": 7,
+ "parts": {
+  "start": [
+   {
+    "who": "henry-rogerson",
+    "say": "You're Margaret's. The younger one.",
+    "shot": "both"
+   },
+   {
+    "who": "william",
+    "say": "Yes."
+   },
+   {
+    "who": "henry-rogerson",
+    "say": "I'm constable this year. Nobody else wanted it."
+   },
+   {
+    "who": "henry-rogerson",
+    "say": "When it's dark that stays at home. Nobody carries a blade then but the watch.",
+    "hand": "calm"
+   },
+   {
+    "ask": [
+     {
+      "say": "And if somebody comes?",
+      "then": "comes"
+     },
+     {
+      "say": "I'll leave it on its nail.",
+      "then": "nail"
+     },
+     {
+      "say": "Who is the watch?",
+      "then": "watch"
+     }
+    ]
+   }
+  ],
+  "comes": [
+   {
+    "who": "henry-rogerson",
+    "say": "Then you shout. That's the law. Everybody who hears it has to come."
+   },
+   {
+    "go": "light"
+   }
+  ],
+  "nail": [
+   {
+    "who": "henry-rogerson",
+    "say": "Good. I'd have to take it, and then I'd have to write it down, and I can't write."
+   },
+   {
+    "go": "light"
+   }
+  ],
+  "watch": [
+   {
+    "who": "henry-rogerson",
+    "say": "Four of us, by turns. One of these nights it's you."
+   },
+   {
+    "go": "light"
+   }
+  ],
+  "light": [
+   {
+    "who": "henry-rogerson",
+    "say": "And carry a light, so that one sees who you are. I nearly hit the priest last week.",
+    "shot": "over"
+   }
+  ]
+ }
+}

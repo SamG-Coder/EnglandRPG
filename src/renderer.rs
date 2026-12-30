@@ -1717,7 +1717,8 @@ impl Renderer {
             rain::expose(&self.q, p, &frame, &f.encoded);
         }
         if let Some(sr) = self.dlss.as_ref().filter(|_| display) {
-            sr.display(&self.q, descriptor);
+            let soft = frame.lens.y > 0. && frame.lens.w == 0.;
+            sr.display(&self.q, descriptor, soft);
             self.q.stamp();
             self.q.probe("display");
         } else if display {

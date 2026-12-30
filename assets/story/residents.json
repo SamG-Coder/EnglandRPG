@@ -3199,7 +3199,7 @@
       "knows": "What William told him about the cart, and that it came two days later.",
       "speaks": "says the worst thing first and laughs at it",
       "basis": "C",
-      "note": "Margaret's elder son. William left him sick in a village outside Valladolid on 30 July 1367. A pilgrim from Inverness had him lifted on his cart two days later. He has lost four toes, lives with Muriel, and has a daughter, Margaret, who is seven months old in December 1369."
+      "note": "Margaret's elder son. William left him sick in a village outside Valladolid on 30 July 1367. A carter lifted him up two days later, friars had him until winter, and a burgess of Inverness who came from Saint James paid what he had cost. He has lost four toes, lives with Muriel, and has a daughter, Margaret, who is seven months old in December 1369."
     },
     {
       "id": "robert",
@@ -3562,7 +3562,99 @@
       "kin": {},
       "wants": "to be back at Inverness before dark",
       "knows": "A clerk who finds something has to write about it until Easter.",
-      "speaks": "counts under his breath",
+      "speaks": "says yes before one has finished, and writes down something else",
+      "basis": "C"
+    },
+    {
+      "id": "martin",
+      "name": "Martin Scriven",
+      "called": "Martin",
+      "sex": "m",
+      "age": 22,
+      "from": "York",
+      "work": [
+        "writes letters for others in Stonegate"
+      ],
+      "offices": [],
+      "reads": true,
+      "kin": {},
+      "wants": "to be free of the city and to have a bench with his own name over it",
+      "knows": "He has read Stephen's pardon to its end, and knows whom Robert Dobson's father waits for.",
+      "speaks": "says the end of a sentence first and then the beginning",
+      "basis": "C"
+    },
+    {
+      "id": "bernard",
+      "name": "Master Bernard",
+      "called": "the master",
+      "sex": "m",
+      "age": 66,
+      "from": "York",
+      "work": [
+        "writes letters for others in Stonegate, or has them written"
+      ],
+      "offices": [],
+      "reads": true,
+      "kin": {},
+      "wants": "that nobody sees his right hand",
+      "knows": "Martin has written every letter of this year.",
+      "speaks": "asks for things that lie before him",
+      "basis": "C"
+    },
+    {
+      "id": "mor",
+      "name": "Mor, Ruari's mother",
+      "called": "Old Mor",
+      "sex": "f",
+      "age": 81,
+      "from": "Glen Urquhart",
+      "work": [
+        "keeps the fire in her son's house",
+        "knows who was whose father"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "to see the castle from the inside once more",
+      "knows": "She was nine in the year in which Andrew Moray came by night, and nineteen when King Robert came.",
+      "speaks": "tells everything as if it had been last week",
+      "basis": "C"
+    },
+    {
+      "id": "ewen",
+      "name": "Ewen, Ruari's son",
+      "called": "Ewen",
+      "sex": "m",
+      "age": 19,
+      "from": "Glen Urquhart",
+      "work": [
+        "keeps his father's cattle",
+        "goes with Bethoc's ponies"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "that Adam does not ask him again",
+      "knows": "He gave the letter for Wharram to a man in a blue coat in York.",
+      "speaks": "has more English than he shows, and nearly all of it is about cattle",
+      "basis": "C"
+    },
+    {
+      "id": "ruari",
+      "name": "Ruari",
+      "called": "Ruari",
+      "sex": "m",
+      "age": 51,
+      "from": "Glen Urquhart",
+      "work": [
+        "has eleven head of cattle and a share in the summer grass"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "two shillings for a red cow with a white foot",
+      "knows": "Whose smoke it is above the castle kitchen, and how much of it is his cow.",
+      "speaks": "speaks to people as he speaks to cattle, quietly and from the side",
       "basis": "C"
     }
   ],

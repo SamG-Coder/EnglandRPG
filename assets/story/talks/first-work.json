@@ -1,0 +1,91 @@
+{
+ "id": "first-work",
+ "arc": "work",
+ "basis": "C",
+ "with": "alan",
+ "days": [
+  "1368-09-05",
+  "1368-09-14"
+ ],
+ "hours": [
+  5,
+  13
+ ],
+ "comes": 9,
+ "parts": {
+  "start": [
+   {
+    "who": "alan",
+    "say": "Will. They said you were dead, and then they said you were rich.",
+    "shot": "both"
+   },
+   {
+    "who": "william",
+    "say": "Which would you rather?"
+   },
+   {
+    "who": "alan",
+    "say": "I'd rather you took the other end of this."
+   },
+   {
+    "who": "alan",
+    "say": "Walter pays fourpence and dinner. He counts it out in the evening, and he counts it twice.",
+    "hand": "open"
+   },
+   {
+    "ask": [
+     {
+      "say": "Fourpence is fourpence.",
+      "then": "yes"
+     },
+     {
+      "say": "What does he pay you?",
+      "then": "you"
+     },
+     {
+      "say": "I have to see somebody first.",
+      "then": "no"
+     }
+    ]
+   }
+  ],
+  "yes": [
+   {
+    "who": "alan",
+    "say": "Then bind as fast as I stack. If it rains we thresh."
+   },
+   {
+    "go": "end"
+   }
+  ],
+  "you": [
+   {
+    "who": "alan",
+    "say": "The same, and he looks at me longer."
+   },
+   {
+    "go": "end"
+   }
+  ],
+  "no": [
+   {
+    "who": "alan",
+    "say": "The corn stays where it is. So do I."
+   },
+   {
+    "go": "end"
+   }
+  ],
+  "end": [
+   {
+    "who": "alan",
+    "say": "Did you see much, over there?",
+    "shot": "close"
+   },
+   {
+    "who": "william",
+    "say": "Dust."
+   }
+  ]
+ }
+}

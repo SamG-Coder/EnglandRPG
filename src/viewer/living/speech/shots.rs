@@ -53,6 +53,8 @@ pub(super) struct Seen {
     pub camera: Camera,
     pub focus: f32,
     pub opening: f32,
+    /// The way from the lens to the face.
+    pub at: Vec3,
 }
 
 /// The picture is so many times as wide as it is high.
@@ -143,16 +145,14 @@ fn flat(v: Vec3) -> Vec2 {
 
 /// A frame round the face of one of them: to the other one, to the side of the
 /// lens, and up. `side` is 1 or -1 and says on which side of the line from the
-/// first to the second person of the talk the lens stays.
+/// first to the second person of the talk the lens stays. Between any two of
+/// them it stays on that same side of the room.
 fn axes(all: &[Face], want: Want, side: f32) -> [Vec3; 3] {
+    let room = flat(all[1].eyes - all[0].eyes).perp() * side;
     let way = flat(all[want.with].eyes - all[want.of].eyes);
-    // Seen from the second one, the same side lies on his other hand.
-    let turned = if want.of < want.with { side } else { -side };
-    [
-        way.extend(0.),
-        (way.perp() * turned).extend(0.),
-        Vec3::Z,
-    ]
+    let aside = way.perp();
+    let aside = if aside.dot(room) < 0. { -aside } else { aside };
+    [way.extend(0.), aside.extend(0.), Vec3::Z]
 }
 
 /// Turn the lens so that a point lies there in the picture.
@@ -176,7 +176,13 @@ impl Take {
     pub fn seen(&self, all: &[Face], side: f32) -> Option<Seen> {
         let face = all[self.want.of];
         let [way, aside, up] = axes(all, self.want, side);
-        let about = if self.hands { face.hands } else { face.eyes };
+        let both = matches!(self.want.shot, Shot::Both | Shot::Wide);
+        let about = match () {
+            () if self.hands => face.hands,
+            // Half way between the two, so that neither is cut off.
+            () if both => 0.5 * (face.eyes + all[self.want.with].eyes),
+            () => face.eyes,
+        };
         let eye = face.eyes + way * self.from.x + aside * self.from.y + up * self.from.z;
         // He looks to one side of the lens, and has his room there.
         let right = (about - eye).cross(Vec3::Z).normalize_or(Vec3::X);
@@ -184,8 +190,9 @@ impl Take {
         let at = Vec2::new(-goes * self.at.x, self.at.y);
         Some(Seen {
             camera: aim(eye, about, at, self.fov)?,
-            focus: about.distance(eye),
+            focus: if both { face.eyes } else { about }.distance(eye),
             opening: self.opening,
+            at: (face.eyes - eye).normalize_or_zero(),
         })
     }
 
@@ -299,7 +306,7 @@ impl Set<'_> {
                     let at = match shot {
                         Shot::Over | Shot::Heard => Vec2::new(0.24, 0.26),
                         Shot::Close => Vec2::new(0.13, 0.16),
-                        Shot::Both | Shot::Wide => Vec2::new(0.30, 0.24),
+                        Shot::Both | Shot::Wide => Vec2::new(0., 0.24),
                         Shot::Hands => Vec2::new(0.05, 0.),
                     };
                     let take = Take {

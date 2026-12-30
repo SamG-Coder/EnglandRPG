@@ -1,0 +1,57 @@
+{
+ "id": "first-fight",
+ "arc": "work",
+ "basis": "C",
+ "with": "alan",
+ "after": "first-work",
+ "days": [
+  "1368-09-05",
+  "1368-09-14"
+ ],
+ "hours": [
+  14,
+  20
+ ],
+ "parts": {
+  "start": [
+   {
+    "who": "alan",
+    "say": "What do they teach you, over there?",
+    "shot": "both"
+   },
+   {
+    "who": "william",
+    "say": "To stand where the other one doesn't want you."
+   },
+   {
+    "who": "alan",
+    "say": "Show me. With sticks. Whoever lies down first pays for the ale."
+   },
+   {
+    "ask": [
+     {
+      "say": "All right.",
+      "then": "yes"
+     },
+     {
+      "say": "I've had enough of that.",
+      "then": "no"
+     }
+    ]
+   }
+  ],
+  "yes": [
+   {
+    "who": "alan",
+    "say": "Don't be kind.",
+    "shot": "close"
+   }
+  ],
+  "no": [
+   {
+    "who": "alan",
+    "say": "Sunday, then. I'll be there on Sunday as well."
+   }
+  ]
+ }
+}

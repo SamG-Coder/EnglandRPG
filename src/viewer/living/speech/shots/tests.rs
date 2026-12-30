@@ -52,7 +52,14 @@ fn a_face_has_its_place_and_room_before_it_whoever_speaks() {
             for want in wants() {
                 let (take, seen) = set.find(want, None).expect("there is room everywhere");
                 let at = on_film(&seen, all[want.of].eyes);
-                assert!(at.x.abs() < 0.62 && (0. ..0.75).contains(&at.y), "{want:?}: {at}");
+                let both = matches!(take.want.shot, Shot::Both | Shot::Wide);
+                let most = if both { 0.8 } else { 0.62 };
+                assert!(at.x.abs() < most && (0. ..0.8).contains(&at.y), "{want:?}: {at}");
+                if both {
+                    // Neither of the two is cut off.
+                    let other = on_film(&seen, all[want.with].eyes);
+                    assert!(other.x.abs() < 0.8 && other.y.abs() < 0.8, "{want:?}: {other}");
+                }
                 if matches!(take.want.shot, Shot::Over | Shot::Close | Shot::Heard) {
                     // The other one is on the side to which he looks.
                     let looks = all[want.with].eyes - all[want.of].eyes;

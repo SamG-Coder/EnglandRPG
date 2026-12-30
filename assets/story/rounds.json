@@ -1,0 +1,113 @@
+{
+ "about": "Where people of the story stand who do not live in the village or in York, in the form of assets/life/rounds.json. They come on top of the others there. The basis says E for evidence, R for reconstruction, C for something we decided.",
+ "village": {
+  "places": [],
+  "days": [
+   {
+    "id": "gilbert",
+    "basis": "C, he comes for the court and goes round the manor",
+    "legs": [
+     {
+      "from": 1,
+      "to": "manor-porch"
+     },
+     {
+      "from": 5,
+      "to": "green"
+     },
+     {
+      "from": 7,
+      "to": "manor-door"
+     },
+     {
+      "from": 11,
+      "to": "manor-porch"
+     },
+     {
+      "from": 13.5,
+      "to": "bed"
+     }
+    ]
+   }
+  ],
+  "rounds": [
+   {
+    "who": "gilbert",
+    "work": "gilbert",
+    "rest": "gilbert",
+    "lodges": "north-manor",
+    "days": [
+     "10-02",
+     "10-05"
+    ],
+    "away": "malton"
+   }
+  ]
+ },
+ "york": {
+  "places": [
+   {
+    "id": "carriers-yard",
+    "at": [
+     187.2,
+     -658.23
+    ],
+    "faces": [
+     0.44,
+     0.9
+    ],
+    "does": "work",
+    "basis": "C, the cart behind Walmgate that waits for a load"
+   }
+  ],
+  "days": [
+   {
+    "id": "simon-tait",
+    "basis": "C, a carrier between two journeys",
+    "legs": [
+     {
+      "from": 0.3,
+      "to": "carriers-yard"
+     },
+     {
+      "from": 12.2,
+      "to": "bed"
+     }
+    ]
+   },
+   {
+    "id": "stephen",
+    "basis": "C, he stands about in the streets where somebody could use him",
+    "legs": [
+     {
+      "from": 1,
+      "to": "to-petergate"
+     },
+     {
+      "from": 12.2,
+      "to": "bed"
+     }
+    ]
+   }
+  ],
+  "rounds": [
+   {
+    "who": "simon-tait",
+    "work": "simon-tait",
+    "rest": "simon-tait",
+    "lodges": "foss-35"
+   },
+   {
+    "who": "stephen",
+    "work": "stephen",
+    "rest": "stephen",
+    "lodges": "york-1",
+    "days": [
+     "08-14",
+     "08-22"
+    ],
+    "away": "to-petergate"
+   }
+  ]
+ }
+}

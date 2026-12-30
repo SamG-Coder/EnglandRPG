@@ -3,6 +3,7 @@
 //! in `viewer::living` change it and make the scene follow, and one file
 //! keeps all of it.
 mod beat;
+mod begin;
 mod body;
 mod bounty;
 mod calendar;
@@ -39,6 +40,7 @@ pub mod words;
 mod work;
 mod yard;
 pub use beat::{Beat, Met};
+pub use begin::{Beginning, beginnings};
 pub use bounty::{Cell, is_officer};
 pub use calling::{Calling, Never, Service, Task};
 pub use cast::Cast;

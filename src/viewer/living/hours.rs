@@ -13,6 +13,8 @@ mod light;
 
 /// Seconds of the village in one second: an hour takes four minutes.
 pub(in crate::viewer) const PACE: f64 = 15.;
+/// By so many stops at the most a face is helped out of the shade. C
+const FAVOUR: f32 = 1.4;
 /// Half the width of a man on a page, in metres.
 const HALF: f32 = 0.3;
 /// He may shift his feet so far while he thinks about waiting, in metres.
@@ -125,6 +127,19 @@ impl Hours {
         hour.eyes *= more;
         hour.words[5].y *= more;
         self.eyes.page.is_some()
+    }
+}
+
+impl Hours {
+    /// While they speak with each other the eyes help whoever is in the picture
+    /// out of the shade a little, as a man with a lamp would beside a lens.
+    pub fn favours(&self, him: Vec3, pose: &mut Pose) {
+        let before = pose.hour.map(|hour| (hour.eyes, hour.words[5].y));
+        self.show_him(him, pose);
+        let more = (0.5 * self.eyes.page.unwrap_or(0.)).min(FAVOUR).exp2();
+        if let (Some(hour), Some((eyes, word))) = (pose.hour.as_mut(), before) {
+            (hour.eyes, hour.words[5].y) = (eyes * more, word * more);
+        }
     }
 }
 
