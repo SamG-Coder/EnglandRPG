@@ -729,7 +729,9 @@ impl System for Horses {
                 velocity: her.speed() * along,
             }));
         }
+        now.stands.clear();
         if let Some(carrier) = &self.carrier {
+            now.stands.extend(carrier.stands(&self.all));
             now.led.extend(carrier.bodies(&self.all));
         }
         if let Some(ponies) = &self.ponies {

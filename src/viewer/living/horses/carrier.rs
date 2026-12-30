@@ -7,6 +7,7 @@ use super::*;
 use crate::{
     parish::{By, Errand, Event, JOURNEY, Leg, Stand, Travels, money::written},
     people::board::{self, Lean, Perch},
+    ways::Closed,
 };
 use boat::Boat;
 use cart::Cart;
@@ -41,6 +42,8 @@ const AGAIN: f32 = 9.;
 const NEAR: f32 = 2.6;
 /// Metres over the seat to his eyes.
 const EYES: f32 = 0.76;
+/// And so much more for the lens behind somebody in a boat.
+const OVER: f32 = 0.55;
 /// The pieces of a rein, as cart-rein.bin has them, and how much longer a rein
 /// is than the straight way.
 const REIN: &str = "cart-rein";
@@ -271,7 +274,9 @@ impl Carrier {
         let wish = own.unwrap_or(idle);
         let same = (wish.leg, wish.home) == (self.travels.leg, self.travels.home);
         let sits = own.is_some_and(|it| it.up) && matches!(self.he, Up::Away);
-        let leapt = sits || own.is_some_and(|it| (it.gone - self.gone).abs() > 3.);
+        let first = self.ends()[0];
+        let far = |it: Travels| (it.gone.max(first) - self.gone).abs() > 3.;
+        let leapt = sits || own.is_some_and(far);
         // Whoever has come from the other end waits there until nobody looks.
         if self.gone >= 0. && !leapt && (same || own.is_none()) {
             return;
@@ -450,7 +455,12 @@ impl Carrier {
             What::Boat(_) => perch.from.z + (perch.board.z - perch.from.z) * up,
         };
         let stands = there.with_z(low + EYE);
-        self.aside = (there.z + EYES * up + EYE * (1. - up) - stands.z) * Vec3::Z;
+        // The lens has to see over the side of a boat.
+        let eyes = match self.what {
+            What::Cart(..) => EYES,
+            What::Boat(_) => EYES + OVER,
+        };
+        self.aside = (there.z + eyes * up + EYE * (1. - up) - stands.z) * Vec3::Z;
         self.eye = Some(stands);
         let way = perch.faces.lerp(perch.ahead, up).normalize_or(perch.ahead);
         Some(Carried {
@@ -555,9 +565,17 @@ impl Carrier {
         let feet = eye.with_z(eye.z - 1.5);
         let guide = parish::PEOPLE.get(&self.leg.guide);
         let name = guide.map_or("him", |it| it.known());
+        // Nobody steps out where there is no ground.
+        let afloat = matches!(self.what, What::Boat(_));
+        let [first, last] = [self.gone, self.leg.long() - self.gone];
+        if self.he.sits() && afloat && first.min(last) > 0.3 {
+            return vec![];
+        }
         if self.he.sits() {
             let line = if self.travels.sleeps {
                 "Open your eyes"
+            } else if afloat {
+                "Step ashore"
             } else if self.travels.next().is_none() {
                 "Get down"
             } else {
@@ -578,7 +596,11 @@ impl Carrier {
             return vec![Offer {
                 at: perch.seat,
                 reach: NEAR,
-                line: "Climb up",
+                line: if matches!(self.what, What::Boat(_)) {
+                    "Step in"
+                } else {
+                    "Climb up"
+                },
                 id: CLIMB,
             }];
         }
@@ -743,6 +765,20 @@ impl Carrier {
             }
             now.floor.moving[self.solids + k] = *solid;
         }
+    }
+
+    /// What somebody has to go round who looks for a way.
+    pub fn stands(&self, all: &[Horse]) -> Vec<Closed> {
+        let (middle, way) = (self.what.solids()[0].centre, self.what.way());
+        let parts = [(0., 1.05), (0.9, 0.85), (1.45, 0.75)];
+        let parts = parts.map(|(ahead, wide)| (middle + ahead * way, wide));
+        let horse = self.draws().map(|horse| {
+            let horse = &all[horse];
+            let way = ahead(horse.strider.bearing());
+            PARTS.map(|part| (horse.at() + part * way, 0.6))
+        });
+        let all = parts.into_iter().chain(horse.into_iter().flatten());
+        all.map(|(at, wide)| Closed { at, wide }).collect()
     }
 
     /// Whoever comes their way minds them while they go.

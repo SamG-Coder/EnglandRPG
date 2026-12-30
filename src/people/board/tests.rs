@@ -102,7 +102,7 @@ fn his_knees_bend_and_his_wrists_are_easy() {
         for (k, frame) in poses(&walk, left, 90).iter().enumerate() {
             for i in [0, 1] {
                 let wrist = Walk::wrist(frame, i);
-                assert!(wrist < 0.7, "{left} {k} {i}: {wrist}");
+                assert!(wrist < 0.85, "{left} {k} {i}: {wrist}");
                 let stance = walk.stance(frame);
                 let foot = &stance.feet[i];
                 assert!(foot.knee < 2.6, "{left} {k} {i}: {}", foot.knee);

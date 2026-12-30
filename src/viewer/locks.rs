@@ -427,11 +427,12 @@ impl Live {
             Gate::Lock(lock) => living.waits_behind(lock),
             Gate::Leg(next) => living.parish.waits_on(next),
         };
+        let then = parish.now;
         let comes = Comes { parish, sky };
         let walk = player.body();
         let (mut o, body) = (o.clone(), o.resident.clone());
         let options = move || {
-            o.turns_to(gate.to())?;
+            o.turns_to(gate.to(), then)?;
             ensure!(o.resident == body, "he has another body there");
             Ok(o)
         };

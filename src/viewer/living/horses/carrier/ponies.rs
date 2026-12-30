@@ -9,7 +9,7 @@ use crate::{
 };
 
 /// How far along its line each of them begins: she herself, her pony and his.
-const BEGIN: [f32; 3] = [9.4, 7.6, 3.2];
+const BEGIN: [f32; 3] = [9.6, 7.8, 3.4];
 /// She sees so far along the way, and looks farther once she has come so near to
 /// that, in metres.
 const GOES_ON: [f32; 2] = [16., 5.];
@@ -17,8 +17,8 @@ const GOES_ON: [f32; 2] = [16., 5.];
 const WAITS: [f32; 2] = [13., 8.];
 /// His pony keeps so far behind the other one, hoof to hoof, and goes by so much
 /// faster for each metre more than that.
-const BEHIND: f32 = 3.3;
-const CLOSES: f32 = 0.55;
+const BEHIND: f32 = 4.1;
+const CLOSES: f32 = 0.8;
 const FASTEST: f32 = 1.5;
 /// Seconds for which she stops at a time.
 const STOPS_FOR: f64 = 0.6;
@@ -132,7 +132,7 @@ impl Ponies {
         // when she is near.
         let way = if far > 2. * BEHIND { on - own.at() } else { to };
         reins.way = way.try_normalize();
-        let pace = before.speed().max(0.) + CLOSES * (far - BEHIND);
+        let pace = before.speed().clamp(0., self.leg.pace) + CLOSES * (far - BEHIND);
         reins.limit = Some(pace.clamp(0., FASTEST).min(reins.limit.unwrap_or(f32::MAX)));
         reins
     }

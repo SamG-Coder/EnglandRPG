@@ -235,12 +235,13 @@ impl Walk {
         frame.joints = j;
         (frame.root, frame.facing, frame.press) = (base.offset, Some(base.rotation), None);
 
-        // The hand farther back takes hold first and lets go last.
+        // The hand farther back takes hold first and lets go first, and the other
+        // one draws him up.
         let hands = [0, 1].map(|i| {
             let holds = if i == first {
-                part(0.02, 0.22, t) * (1. - part(0.56, 0.74, t))
+                part(0.02, 0.22, t) * (1. - part(0.38, 0.54, t))
             } else {
-                part(0.08, 0.30, t) * (1. - part(0.48, 0.64, t))
+                part(0.08, 0.30, t) * (1. - part(0.46, 0.64, t))
             };
             let [at, along] = perch.holds[i];
             self.on(frame, i, perch.grip, [at, along], holds)

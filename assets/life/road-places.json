@@ -77,7 +77,7 @@
     },
     {
      "id": "road-robber-2-waits",
-     "at": [28.48, 8.44],
+     "at": [23.96, 9.88],
      "faces": [-1.0, -0.01],
      "does": "away",
      "basis": "C, behind the oaks"

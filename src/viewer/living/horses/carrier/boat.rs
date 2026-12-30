@@ -16,7 +16,7 @@ const INBOARD: f32 = 0.72;
 /// The boards on which they sit, the one of the man at the oars first, and how
 /// deep below them their feet are.
 const SEATS: [Vec3; 2] = [Vec3::new(0.146, 0., 0.345), Vec3::new(-1.341, 0., 0.375)];
-const FEET: f32 = -0.082;
+const FEET: f32 = 0.074;
 const AHEAD: f32 = 0.41;
 /// Seconds of one stroke, and the share of it in which the blades are in the
 /// water.

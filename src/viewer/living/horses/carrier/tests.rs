@@ -29,12 +29,34 @@ const DRIVER: usize = 2;
 /// A stretch of the way, with him on it or beside it, on a day on which this
 /// happens there, or nothing at all.
 fn on(place: Place, who: &str, up: bool, what: Option<Event>) -> Stage {
-    let ends = [Vec2::new(-34., -96.), Vec2::new(96., 340.)];
-    let floor = Footing::level(ends, Vec2::new(20., 20.)).unwrap();
     let leg = &JOURNEY.legs[JOURNEY.leg(place).unwrap()];
-    let eye = leg.at(3., false)[0] + Vec2::new(4., 0.);
+    let ends = [0., leg.long()].map(|gone| leg.at(gone, false)[0]);
+    let edge = Vec2::splat(40.);
+    let ends = [ends[0].min(ends[1]) - edge, ends[0].max(ends[1]) + edge];
+    let floor = Footing::level(ends, ends[0] + 0.3 * edge).unwrap();
+    let [at, way] = leg.at(3., false);
+    let eye = at - 4. * way.perp();
     let cast = ["william", who, &leg.guide];
-    let mut it = Stage::elsewhere(&cast, [PLACES, ROUNDS], floor, eye);
+    // Their places are those of the forest, moved to where this leg begins.
+    let by = (at - Vec2::new(0., -73.)) * f32::from(u8::from(place == Place::York));
+    let mut places: serde_json::Value = serde_json::from_str(PLACES).unwrap();
+    for name in ["places", "lanes"] {
+        for it in places[name].as_array_mut().unwrap() {
+            let lane = name == "lanes";
+            let point = if lane {
+                &mut it["points"][0]
+            } else {
+                &mut it["at"]
+            };
+            let moved = [0, 1].map(|k| point[k].as_f64().unwrap() as f32 + by[k]);
+            *point = serde_json::json!(moved);
+            if lane {
+                it["points"][1] = serde_json::json!((Vec2::from(moved) + Vec2::Y).to_array());
+            }
+        }
+    }
+    let floor = floor.rising(Vec2::new(0.02, -0.03));
+    let mut it = Stage::elsewhere(&cast, [&places.to_string(), ROUNDS], floor, eye);
     let men = it.living.cast.len();
     let own = [&leg.horse, &leg.his].into_iter().flatten();
     let own: Vec<_> = own.map(String::as_str).collect();
@@ -122,6 +144,65 @@ fn the_way_takes_them_both_along_and_ends_where_the_next_one_begins() {
     }
 }
 
+/// Everything that the card gets of them can be shown.
+fn keeps_its_shape(it: &Stage) {
+    use crate::{accel::stands, motion::Kind};
+    let What::Cart(cart, horse) = &carrier(it).what else {
+        panic!("no cart");
+    };
+    let gone = carrier(it).gone;
+    assert!(stands(Kind::Equipment, cart.sword().matrix()), "{gone}");
+    assert!(stands(Kind::Object, cart.pose()), "{gone}");
+    let wheels = cart.wheels();
+    assert!(wheels.into_iter().all(|at| stands(Kind::Object, at)));
+    let horse = &it.living.systems.horses.all[*horse];
+    let frame = horse.last.as_ref().unwrap();
+    let trunk = Build::carries(frame, crate::beasts::TRUNK);
+    assert!(stands(Kind::Object, trunk.matrix()));
+    for (i, side) in [(0, -1.), (1, 1.)] {
+        let ring = trunk.point(RING * Vec3::new(side, 1., 1.));
+        let ends = [horse.build.rings(frame)[i], ring, cart.fists()[i]];
+        for ends in ends.windows(2) {
+            let mut pieces = strap([ends[0], ends[1]]);
+            assert!(pieces.all(|at| stands(Kind::Object, at)), "{ends:?}");
+        }
+    }
+    for (i, frame) in it.frames.iter().enumerate() {
+        assert!(stands(Kind::Skinned, frame.placement(false)), "{i} {gone}");
+        let mut joints = frame.joints.iter();
+        assert!(joints.all(|it| stands(Kind::Skinned, it.matrix())), "{i}");
+    }
+}
+
+#[test]
+fn whatever_goes_along_keeps_its_shape() {
+    let legs = [
+        (Place::Galtres, "road-forester", None, 0.),
+        (Place::Galtres, "road-forester", Some(Event::Wheel), 95.),
+        (Place::Border, "road-watch-1", Some(Event::Search), 84.),
+    ];
+    let models = crate::scene::objects::list().unwrap();
+    let room = "fixtures/room/room.json".as_ref();
+    let scene = Scene::load_for_view(room, None, None, &[], &[], &models).unwrap();
+    let mut objects = Objects::new(&scene);
+    let mut pose = scene.pose(crate::motion::Time::default()).unwrap();
+    for (place, who, what, gone) in legs {
+        let mut it = on(place, who, true, what);
+        if let Some(travels) = &mut it.living.parish.travels {
+            travels.gone = gone;
+        }
+        for _ in 0..30 * 24 {
+            it.draw(1. / 30.);
+            keeps_its_shape(&it);
+            carrier(&it).show(&mut objects, &it.living.systems.horses.all);
+            objects.show(&mut pose);
+            for (part, at) in scene.parts.iter().zip(&pose.transforms) {
+                assert!(at.is_finite(), "{}: {at}", part.name);
+            }
+        }
+    }
+}
+
 #[test]
 fn he_gets_down_on_the_way_and_they_wait_for_him() {
     let mut it = forest(true);
@@ -177,6 +258,38 @@ fn nobody_is_driven_over() {
     let horse = &it.living.systems.horses.all[0];
     let him = body(horse.at(), horse.strider.bearing());
     assert!(him.distance(it.at(1)) > 0.4, "{}", him.distance(it.at(1)));
+}
+
+#[test]
+fn he_pays_in_york_and_both_of_them_climb_up() {
+    let mut it = on(Place::York, "road-forester", false, None);
+    let parish = &mut it.living.parish;
+    (parish.travels, parish.man.purse) = (None, parish::Purse::of(400));
+    // Simon stands at the back of his cart.
+    let behind = carrier(&it).what.solids()[0].centre - 2.4 * carrier(&it).what.way();
+    let way = carrier(&it).what.way();
+    it.living.systems.folk.bring("simon-tait", [behind, way]);
+    it.run(60., 0.5);
+    let perch = carrier(&it).perch(false, &it.floor);
+    let beside = perch.from.truncate() - 0.9 * perch.faces;
+    it.moves(beside);
+    let look = perch.seat - it.view.eye;
+    it.view = chase::control(it.view.eye, look);
+    it.run(60., 0.3);
+    assert_eq!(it.living.hint(), "X   Ride north with Simon for 3s");
+    assert!(it.press(K::KeyX));
+    let mut last = it.at(DRIVER);
+    let mut fastest = 0f32;
+    for _ in 0..60 * 25 {
+        it.draw(1. / 60.);
+        fastest = fastest.max(60. * it.at(DRIVER).distance(last));
+        last = it.at(DRIVER);
+    }
+    // He has gone there on his own feet.
+    assert!(fastest < 4., "{fastest} m/s");
+    assert_eq!(it.living.parish.man.purse.sum(), 400 - 144);
+    assert!(it.living.parish.sits_on_the_way() && carrier(&it).guide_up >= 1.);
+    assert!(carrier(&it).speed > 0.5);
 }
 
 #[test]
@@ -278,13 +391,15 @@ fn the_boat_brings_him_to_the_shore_beside_the_castle() {
     let mut it = on(Place::Urquhart, "road-forester", true, None);
     it.run(60., 20.);
     assert!(carrier(&it).gone > 20.);
+    // Nobody steps out in the middle of the loch.
+    assert!(!it.living.hint().contains("ashore"));
     let [him, rows] = [0, 2].map(|i| it.frames[i].facing.unwrap() * Vec3::NEG_Y);
     assert!(him.dot(rows) < -0.98);
     it.run(60., 260.);
     let left = carrier(&it).leg.long() - carrier(&it).gone;
     assert!(left < 0.1 && carrier(&it).speed == 0., "{left}");
     assert!(!it.living.may_change());
-    assert_eq!(it.living.hint(), "X   Get down");
+    assert_eq!(it.living.hint(), "X   Step ashore");
     assert!(it.press(K::KeyX));
     it.run(60., 6.);
     assert!(!it.living.keeps_him() && it.living.parish.travels.is_none());

@@ -100,7 +100,7 @@ def halts(york, galtres, border):
                           rounds=[whose('simon-tait', 'carrier', 'york-HOUSE')]),
                 galtres=dict(places=[place('road-seat', on('toll', -20., 6.), -east('toll'), 'work', 'C'),
                                      place('road-toll', on('toll', 0., -4.6), east('toll'), 'watch', 'R, the forester at the road'),
-                                     *(away(f'road-robber-{k}', on('wood', a, b), east('wood'), 'C, behind the oaks') for k, a, b in ((1, 2., -21.), (2, 6.5, -22.)))],
+                                     *(away(f'road-robber-{k}', on('wood', a, b), east('wood'), 'C, behind the oaks') for k, a, b in ((1, 2., -21.), (2, 8.0, -17.5)))],
                              days=[still('drives', 'road-seat', 'C'), still('toll', 'road-toll', 'R'), still('robs-1', 'road-robber-1-waits', 'C'), still('robs-2', 'road-robber-2-waits', 'C')],
                              rounds=[whose('road-forester', 'toll'), whose('simon-tait', 'drives'), whose('road-robber-1', 'robs-1'), whose('road-robber-2', 'robs-2')]),
                 border=dict(places=[place('road-seat', on('bar', -30., 6.), -east('bar'), 'work', 'C'),

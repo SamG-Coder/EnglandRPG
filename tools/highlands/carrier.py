@@ -22,7 +22,7 @@ HERE = Path(__file__).parent
 ROOT = HERE.parent.parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import furniture  # noqa: E402
-import quay  # noqa: E402
+import hulls  # noqa: E402
 import kit  # noqa: E402
 import street  # noqa: E402
 import wares  # noqa: E402
@@ -147,7 +147,13 @@ def rein():
 
 def ferry():
     """The boat in which somebody is rowed over the loch."""
-    return quay.boat(np.random.default_rng(1415), 6.2, 1.85, .72, 6)
+    m = hulls.boat(np.random.default_rng(1415), 6.2, 1.85, .72, 6)
+    # The grain runs along the planks of the hull: four corners for each of the 21
+    # pieces between two ribs.
+    for v in m.parts:
+        if len(v) == 84 and np.ptp(v[:, 0]) > 5.:
+            v[:, 10], v[:, 11] = np.hypot(v[:, 1], v[:, 2]), v[:, 0]
+    return m
 
 
 def oar():
