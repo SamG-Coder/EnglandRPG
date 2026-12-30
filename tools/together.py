@@ -104,6 +104,9 @@ class Whole:
         address = np.array([self.maps['maps'][name]['address'] for name, _ in head['maps']]+[-1.]*len(head.get('charts', [])), 'f4')
         some = v[:, NEW] >= 0.
         v[some, NEW] = address[v[some, NEW].astype(int)]
+        # The tone that brings a chart to its colour is brighter than any plain colour may be.
+        plain = v[:, NEW] == -1.
+        v[plain, 8:11] = np.minimum(v[plain, 8:11], 1.)
         self.sink(Outlines(head.get('sunk', [])))
         self.clear(Outlines(head['bare']))
         for name, rows in head['patches'].items():
