@@ -45,29 +45,15 @@
   ]
  },
  "york": {
-  "places": [
-   {
-    "id": "carriers-yard",
-    "at": [
-     187.2,
-     -658.23
-    ],
-    "faces": [
-     0.44,
-     0.9
-    ],
-    "does": "work",
-    "basis": "C, the cart behind Walmgate that waits for a load"
-   }
-  ],
+  "places": [],
   "days": [
    {
     "id": "stephen",
-    "basis": "C, he stands about in the streets where somebody could use him",
+    "basis": "C, he stands about in Stonegate, where somebody could use him",
     "legs": [
      {
       "from": 1,
-      "to": "to-petergate"
+      "to": "minster-talk-8"
      },
      {
       "from": 12.2,
