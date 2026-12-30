@@ -6,7 +6,7 @@ use sway::Lean;
 
 /// A smooth way through places at uneven times. It begins and ends at rest,
 /// and nothing on it jolts.
-pub(super) fn way<const N: usize>(keys: &[(f32, Vec3); N], t: f32) -> Vec3 {
+pub(in crate::people) fn way<const N: usize>(keys: &[(f32, Vec3); N], t: f32) -> Vec3 {
     let gap = |i: usize| keys[i + 1].0 - keys[i].0;
     let rise = |i: usize| (keys[i + 1].1 - keys[i].1) / gap(i);
     // How fast it goes at each key, so that it bends evenly on both sides.
@@ -493,7 +493,7 @@ impl Walk {
     /// tilts on the thing where the wrist would bend too far. As far as `lies`
     /// is long the palm begins that way, so that it does not come out of
     /// another side from one picture to the next.
-    fn easy(
+    pub(in crate::people) fn easy(
         &self,
         frame: &Frame,
         i: usize,

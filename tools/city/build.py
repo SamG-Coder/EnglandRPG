@@ -1038,6 +1038,10 @@ class City:
             z[on] = self.lane.land.height(x[on]+self.lane.shift[0], y[on]+self.lane.shift[1])-self.lane.shift[2]
         return z
 
+    def dressed(self, v, *maps):
+        """Its corners as the game reads them."""
+        return dressed(v, *maps, self.clayed)
+
     def write(self):
         folder = self.folder
         folder.mkdir(parents=True, exist_ok=True)
@@ -1097,7 +1101,7 @@ class City:
                     vertices += len(v)
                     triangles += len(f)
                     continue
-                full = dressed(v, address, mean, dull, metres, self.clayed)
+                full = self.dressed(v, address, mean, dull, metres)
                 out.write(full.tobytes())
                 turns = {'motion': self.motions[name]} if name in self.motions else {}
                 parts.append(dict(name=name, triangles=len(f), role=self.roles.get(name, 'surface'), **turns))

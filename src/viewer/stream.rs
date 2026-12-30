@@ -16,7 +16,7 @@ use crate::{
     },
     parish::Parish,
     people::Walk,
-    renderer::{Place, Settings},
+    renderer::{Form, Place, Settings},
     scene::slim::Source,
 };
 use std::{
@@ -92,7 +92,12 @@ pub(super) fn is_reading() -> bool {
     matches!(READS.try_lock(), Err(TryLockError::WouldBlock))
 }
 
-fn builds(g: &Arc<Gpu>, (plan, mut scene): Read, comes: Comes, settings: Settings) -> Result<Part> {
+fn builds(
+    g: &Arc<Gpu>,
+    (plan, mut scene): Read,
+    comes: Comes,
+    (settings, form): (Settings, Form),
+) -> Result<Part> {
     let (hatch, slices) = slice::hatch();
     let g = g.clone();
     let work = move || {
@@ -106,6 +111,7 @@ fn builds(g: &Arc<Gpu>, (plan, mut scene): Read, comes: Comes, settings: Setting
         card("before");
         let source = Source::Goes(&mut scene);
         let mut place = gently(|| Place::new(&g, &mut q, source, settings))?;
+        gently(|| place.suits(&g, settings, form))?;
         card("beside");
         let mut grounds = plan.goes_on(scene);
         gently(|| grounds.lives(comes.parish, comes.sky, &mut place, &mut q))?;
@@ -147,7 +153,9 @@ impl Stream {
             Part::Reads(work, comes) if work.is_finished() => {
                 ends(work).map(|read| Part::Waits(Box::new(read), comes))
             }
-            Part::Waits(read, comes) if room() => builds(&r.g, *read, *comes, r.settings),
+            Part::Waits(read, comes) if room() => {
+                builds(&r.g, *read, *comes, (r.settings, r.place.form))
+            }
             Part::Builds(slices, work) => {
                 if let Some(slice) = slices.next() {
                     slice.send(&r.g)?;

@@ -15,6 +15,10 @@ pub(super) struct Support {
     pub(super) rise: f32,
 }
 
+/// Earth that lies so far below the field, in metres, has a floor or a bridge
+/// over it, and nobody stands on it.
+const COVERED: f32 = 0.25;
+
 fn triangle(z: &[f32], cols: usize, uv: Vec2) -> f32 {
     let cross = uv.x - uv.y;
     let edge = if cross >= 0. { z[1] } else { z[cols] };
@@ -137,7 +141,8 @@ impl Support {
             return;
         }
         let node = rounded.as_ivec2();
-        if (node.x | node.y) & 1 != 0 {
+        let covered = point.z < floor.grade(point.truncate()) - COVERED;
+        if (node.x | node.y) & 1 != 0 && !covered {
             self.set(floor, node, point.z, true);
         }
     }
@@ -178,5 +183,44 @@ impl Support {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A level field of cells a quarter of a metre wide.
+    fn field(height: f32) -> Floor {
+        Floor {
+            bounds: super::super::super::Rect {
+                lo: Vec2::ZERO,
+                hi: Vec2::splat(2.),
+            },
+            scale: Vec2::splat(4.),
+            cols: 9,
+            heights: vec![height; 81],
+        }
+    }
+
+    #[test]
+    fn he_stands_on_the_bridge_and_not_on_the_earth_below() {
+        let floor = field(11.2);
+        let mut own = Support::default();
+        // The bed of the ditch is drawn finer than the field, and so is the way
+        // that leads to the bridge.
+        for k in 0..16 {
+            let along = 0.125 * k as f32;
+            own.terrain(&floor, Vec3::new(along, 0.875, 5.3));
+            own.terrain(&floor, Vec3::new(along, 0.125, 11.14));
+        }
+        for k in 0..30 {
+            let x = 0.06 * k as f32;
+            let bridge = own.height(&floor, Vec2::new(x, 0.875));
+            assert!((bridge - 11.2).abs() < 1e-4, "{bridge}");
+            let way = own.height(&floor, Vec2::new(x, 0.125));
+            assert!((11.139..11.201).contains(&way), "{way}");
+        }
+        assert!(own.rise < 1e-4);
     }
 }

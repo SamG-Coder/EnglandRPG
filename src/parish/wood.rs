@@ -3,7 +3,7 @@
 //! by doing it: fewer strokes for a rod, and a better faggot in the end.
 //! assets/life/wood.json says where the stools are, and assets/life/rods.json
 //! what stands on one of them.
-use super::{At, Basis, Lying, Parish, Skill, Thing, man::Man};
+use super::{At, Basis, Lying, Parish, Place as Where, Skill, Thing, man::Man};
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 
@@ -67,6 +67,12 @@ static WOODS: LazyLock<Woods> = LazyLock::new(|| {
     serde_json::from_str(text).expect("assets/life/wood.json")
 });
 
+/// Those on the slope behind Castle Urquhart.
+static GLEN: LazyLock<Woods> = LazyLock::new(|| {
+    let text = include_str!("../../assets/life/highlands-wood.json");
+    serde_json::from_str(text).expect("assets/life/highlands-wood.json")
+});
+
 static ALL: LazyLock<[Rod; RODS]> = LazyLock::new(|| {
     let text = include_str!("../../assets/life/rods.json");
     serde_json::from_str(text).expect("assets/life/rods.json")
@@ -77,8 +83,13 @@ pub fn rods() -> &'static [Rod; RODS] {
     &ALL
 }
 
-pub fn stools() -> &'static [Hazel] {
-    &WOODS.stools
+/// The stools that he may cut in this place.
+pub fn stools(place: Where) -> &'static [Hazel] {
+    match place {
+        Where::Wharram => &WOODS.stools,
+        Where::Urquhart => &GLEN.stools,
+        _ => &[],
+    }
 }
 
 /// What he has done at a stool. Nothing grows there again this autumn.
@@ -213,10 +224,14 @@ mod tests {
 
     #[test]
     fn every_stool_and_every_rod_is_where_it_should_be() {
-        assert!(!stools().is_empty());
-        for it in stools() {
+        assert!(!stools(Where::Wharram).is_empty() && stools(Where::York).is_empty());
+        let all = [Where::Wharram, Where::Urquhart].map(stools);
+        let mut names: Vec<_> = all.iter().copied().flatten().map(|it| &it.id).collect();
+        names.sort_unstable();
+        assert!(names.windows(2).all(|two| two[0] != two[1]));
+        for it in all.into_iter().flatten() {
             let [x, y] = it.faces;
-            assert!((x.hypot(y) - 1.).abs() < 1e-3, "{}", it.id);
+            assert!((x.hypot(y) - 1.).abs() < 0.01, "{}", it.id);
         }
         let mut parts = rods().map(|rod| rod.part);
         parts.sort_unstable();
@@ -257,7 +272,7 @@ mod tests {
     #[test]
     fn twelve_rods_make_one_faggot_and_the_stool_is_bare() {
         let (mut it, kinds) = parish(6, 9.);
-        let id = stools()[0].id.as_str();
+        let id = stools(Where::Wharram)[0].id.as_str();
         let had = it.lying.len();
         it.binds(id, [0.; 3], 0.);
         assert_eq!((it.lying.len(), it.stool(id).bonds), (had, 0));

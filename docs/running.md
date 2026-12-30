@@ -227,6 +227,14 @@ Then `"land": ["../way/lane-a.json"]` goes into the cast of the village, and the
 
 The road leaves the village in the north-west, past the North Manor. While he is on it the next place is loaded, and nothing stops him in between. Without the way, `--place york` alone still leads there by a dark picture, and that takes him [seven hours or five](history/road.md). In York he walks, fights, waits, eats and changes his clothes as in the village, and buys at the open shops. The [page on York](history/york.md) says what is known of these streets and what is ours, and [another](engineering/york.md) how they are made.
 
+From a gate of York a carrier takes him to [Castle Urquhart](history/highlands.md) on Loch Ness and back, [on a cart, on a pony and in a boat](history/highland-road.md). That wants four more places, [made once](engineering/highlands.md#make-them-again):
+
+~~~powershell
+--place galtres out/highlands/legs/galtres/galtres.json out/people/galtres.json --place border out/highlands/legs/border/border.json out/people/border.json --place drumochter out/highlands/legs/drumochter/drumochter.json out/people/drumochter.json --place urquhart out/highlands/urquhart/urquhart.json out/people/urquhart.json --winter urquhart out/highlands/winter/urquhart.json
+~~~
+
+Simon Tait, the carrier, belongs into the cast of York, Bethoc and her ponies into that of Drumochter, and the twenty people of `assets/life/highlands-people.json` into that of Urquhart. `--winter` names the scene that a place has from November to March, and is not needed.
+
 ### Graphics
 
 To match the [screenshots](images/README.md#camera-settings), start with **Esc → Options**.

@@ -14,6 +14,7 @@ use crate::beasts::{Build, TRUNK, rein::Fist};
 use glam::{Quat, Vec2, Vec3};
 
 mod mount;
+pub(super) use mount::way;
 mod reins;
 mod sway;
 use mount::Stage;

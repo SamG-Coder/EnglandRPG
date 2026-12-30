@@ -2,6 +2,18 @@
 // film, radiance guides, history, evaluation or reference passes.
 layout(std430,set=0,binding=21) readonly buffer Lettering { uint letters[]; };
 
+// The last picture before a journey went on somewhere else, as it was shown. It
+// lies over the new ones and fades away (renderer/held.rs).
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_buffer_reference_uvec2 : require
+layout(buffer_reference,std430,buffer_reference_align=4) readonly buffer Held { uint shown[]; };
+vec3 overlaid(uint i,vec3 scene) {
+    float left=uintBitsToFloat(frame.held.z);
+    if(left<=0.)return scene;
+    vec3 last=unpackUnorm4x8(Held(frame.held.xy).shown[i]).rgb;
+    return mix(scene,frame.config.w!=0u?last.bgr:last,left);
+}
+
 // Share of a pixel that lies within a shape, from the distance to its edge.
 float inkAt(float beyond) { return clamp(.5-beyond,0.,1.); }
 

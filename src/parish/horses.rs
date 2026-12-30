@@ -46,8 +46,11 @@ pub struct Horse {
     pub him: String,
     /// What his seller says of him.
     pub told: String,
+    #[serde(default)]
     day: Vec<Spell>,
-    night: Stay,
+    /// Whoever goes about with a carrier has no stable in the village.
+    #[serde(default)]
+    night: Option<Stay>,
     /// What he has on when somebody takes him out.
     pub out: Vec<String>,
     #[serde(rename = "basis")]
@@ -115,25 +118,27 @@ impl Horse {
 
     /// What he has on when somebody takes him out, with his saddle or without.
     pub fn wears(&self, saddled: bool) -> &[String] {
-        if saddled {
-            &self.out
-        } else {
-            &self.night.wears
-        }
+        let night = self.night.as_ref().filter(|_| !saddled);
+        night.map_or(&self.out, |it| &it.wears)
+    }
+
+    /// He belongs to somebody on the road to the north, and is only where that
+    /// one is.
+    pub fn is_on_the_road(&self) -> bool {
+        self.night.is_none()
     }
 
     /// Where his keeper puts him at this hour.
-    pub fn home(&'static self, now: Moment) -> Stands {
+    pub fn home(&'static self, now: Moment) -> Option<Stands> {
+        let night = self.night.as_ref()?;
         let hour = now.hour();
         let day = (self.day.iter()).find(|it| (it.hours[0]..it.hours[1]).contains(&hour));
-        let (at, wears) = day.map_or((&self.night.at, &self.night.wears), |it| {
-            (&it.at, &it.wears)
-        });
-        Stands {
+        let (at, wears) = day.map_or((&night.at, &night.wears), |it| (&it.at, &it.wears));
+        Some(Stands {
             place: Place::of(at).expect("a place in assets/life/yard.json"),
             wears,
             loose: false,
-        }
+        })
     }
 }
 
@@ -153,18 +158,20 @@ impl Parish {
         if left.map_or(Where::Wharram, |it| it.place) != self.place {
             return None;
         }
-        Some(left.map_or_else(
+        left.map_or_else(
             || horse.home(self.now),
-            |left| Stands {
-                place: Place {
-                    at: left.at.into(),
-                    faces: left.faces.into(),
-                    tie: left.tie.map(Into::into),
-                },
-                wears: horse.wears(left.saddled),
-                loose: left.tie.is_none() && !left.is_in_yard(),
+            |left| {
+                Some(Stands {
+                    place: Place {
+                        at: left.at.into(),
+                        faces: left.faces.into(),
+                        tie: left.tie.map(Into::into),
+                    },
+                    wears: horse.wears(left.saddled),
+                    loose: left.tie.is_none() && !left.is_in_yard(),
+                })
             },
-        ))
+        )
     }
 
     /// Whether the horse with this name is in that place, by himself or with
@@ -324,7 +331,7 @@ mod tests {
         for _ in 0..96 {
             it.now = it.now.after(900.);
             let mut all = vec![];
-            for horse in HORSES.iter() {
+            for horse in HORSES.iter().filter(|it| !it.is_on_the_road()) {
                 assert!(kinds.get(&horse.id).is_some_and(|k| k.sort == Sort::Horse));
                 let there = it.stands(horse).unwrap().place.at;
                 let near = |other: &Vec2| other.distance(there) < 1.;
@@ -334,7 +341,7 @@ mod tests {
         }
         // By night all of them are under the roof.
         let night = |horse: &'static Horse| it.stands(horse).unwrap().place.tie.is_some();
-        assert!(HORSES.iter().all(night));
+        assert!(HORSES.iter().filter(|it| !it.is_on_the_road()).all(night));
     }
 
     #[test]

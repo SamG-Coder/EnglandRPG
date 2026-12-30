@@ -79,13 +79,13 @@ pub(super) fn is_after(who: &str, now: &Now) -> bool {
 }
 
 /// He could go at him, and would. A cry wakes whoever sleeps. The lord's men
-/// leave the barn only for a killer whom they see. In York the officers do it
-/// alone.
+/// leave the barn only for a killer whom they see. Where there are officers they
+/// do it alone.
 fn can_strike(who: &str, sees: bool, now: &Now) -> bool {
     let i = now.cast.iter().position(|it| it == who);
     let felled = (i.zip(now.bout.as_ref())).is_some_and(|(i, bout)| bout.duel.lies(i));
     let here = now.parish.folk.get(who).is_some_and(|it| it.here());
-    let able = if town::is_york(now) {
+    let able = if town::has_officers(now) {
         is_officer(who)
     } else {
         has_to_come(who) || is_guard(who) && sees

@@ -41,9 +41,10 @@ fn scabbard(man: &Man, objects: &Objects) -> String {
     own.unwrap_or_else(|| "scabbard".into())
 }
 
-/// The strap lies round the belt, before his body.
+/// The strap lies round the belt, before his body. Before his first step it
+/// hangs nowhere yet, and any side will do.
 fn strap(belt: Vec3) -> Rigid {
-    let inwards = -belt.with_z(0.).normalize();
+    let inwards = -belt.with_z(0.).normalize_or(Vec3::X);
     let along = inwards.cross(Vec3::Z);
     Rigid {
         rotation: Quat::from_mat3(&Mat3::from_cols(along, inwards, Vec3::Z)),
@@ -178,6 +179,20 @@ mod tests {
             let make = Make::of(&kind.id).expect("a sword without a model");
             assert!((make.mass - kind.kilograms).abs() < 0.005, "{}", kind.id);
         }
+    }
+
+    #[test]
+    fn a_strap_has_a_place_before_he_has_taken_his_first_step() {
+        // Nothing hangs at his side yet, and he has been put on a cart.
+        let nowhere = Rigid {
+            offset: -16. * Vec3::Z,
+            ..Rigid::ID
+        };
+        let at = strap(Duel::belt_of(nowhere)).matrix();
+        assert!(
+            at.is_finite() && (at.determinant() - 1.).abs() < 1e-4,
+            "{at}"
+        );
     }
 
     #[test]

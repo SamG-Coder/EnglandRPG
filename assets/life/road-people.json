@@ -1,0 +1,163 @@
+{
+ "about": "People on the way from York to Loch Ness, see highlands-legs.json. They have the same fields as those in assets/story/residents.json. The basis says E for evidence, R for reconstruction and C for something we decided. None of them stands in a document.",
+ "outsiders": [
+  {
+   "id": "simon-tait",
+   "name": "Simon Tait of Berwick",
+   "called": "Simon",
+   "sex": "m",
+   "age": 41,
+   "from": "Berwick",
+   "house": null,
+   "work": [
+    "carries cloth and wax to Perth, and hides and wool back"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "a man beside him on the seat who does not ask what the load weighs",
+   "knows": "Every ford between York and the Tay, and what each toll man drinks.",
+   "speaks": "sings when he is afraid, and he sings a good deal",
+   "basis": "C. No carrier with a road of his own is proved before about 1420"
+  },
+  {
+   "id": "bethoc",
+   "name": "Bethoc of Moulin",
+   "called": "Bethoc",
+   "sex": "f",
+   "age": 45,
+   "from": "Moulin, above Dunkeld",
+   "house": null,
+   "work": [
+    "lets ponies and goes over the hills with them"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "to be over the Mounth and back before the snow closes it",
+   "knows": "Her husband sat down beside the same track nine winters ago and said that he would come after them presently.",
+   "speaks": "short, in four languages",
+   "basis": "C. R ponies carried what went over the hills"
+  },
+  {
+   "id": "gillecrist",
+   "name": "Gillecrist of Abriachan",
+   "called": "Gillecrist",
+   "sex": "m",
+   "age": 38,
+   "from": "Abriachan, on Loch Ness",
+   "house": null,
+   "work": [
+    "rows people and sacks between Inverness and the castle"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "a second pair of oars",
+   "knows": "Where the wind turns behind each point of the loch.",
+   "speaks": "little, and in time with his oars",
+   "basis": "C. No boat on the loch is recorded in this century"
+  },
+  {
+   "id": "road-forester",
+   "name": "William Lardiner",
+   "called": "the forester",
+   "sex": "m",
+   "age": 46,
+   "from": "Huby",
+   "house": null,
+   "work": [
+    "rides through the forest of Galtres for the king"
+   ],
+   "offices": [
+    "forester"
+   ],
+   "reads": false,
+   "kin": {},
+   "wants": "two pence from every cart",
+   "knows": "Who cuts green oak at night.",
+   "speaks": "as if he were reading it out",
+   "basis": "R. The forest had its foresters, and a cart paid for its way through a forest. C the man"
+  },
+  {
+   "id": "road-robber-1",
+   "name": "Piers Skelder",
+   "called": "the man with the hood",
+   "sex": "m",
+   "age": 29,
+   "from": "nowhere he would name",
+   "house": null,
+   "work": [
+    "stops carts"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "to have it over quickly",
+   "knows": "A knight did the same here and was pardoned.",
+   "speaks": "too loud",
+   "basis": "C. E Sir Thomas Ughtred was pardoned in October 1366 for robberies in this forest"
+  },
+  {
+   "id": "road-robber-2",
+   "name": "Hob Skelder",
+   "called": "the tall man",
+   "sex": "m",
+   "age": 24,
+   "from": "nowhere he would name",
+   "house": null,
+   "work": [
+    "stands behind his brother"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "to go home",
+   "knows": "His brother has never hit anybody hard.",
+   "speaks": "hardly",
+   "basis": "C"
+  },
+  {
+   "id": "road-watch-1",
+   "name": "Adam Swinhoe",
+   "called": "the man of the warden",
+   "sex": "m",
+   "age": 44,
+   "from": "Norham",
+   "house": null,
+   "work": [
+    "looks into carts for the warden of the March"
+   ],
+   "offices": [
+    "searcher"
+   ],
+   "reads": false,
+   "kin": {},
+   "wants": "his wages for the last quarter",
+   "knows": "Under how many cheeses one can hide a bow.",
+   "speaks": "politely, and does not stop looking",
+   "basis": "R. Coin, corn, bows and armour were not to go to Scotland. C the man"
+  },
+  {
+   "id": "road-watch-2",
+   "name": "Thomas Swinhoe",
+   "called": "the young man of the warden",
+   "sex": "m",
+   "age": 22,
+   "from": "Norham",
+   "house": null,
+   "work": [
+    "holds the horses of those who are searched"
+   ],
+   "offices": [
+    "searcher"
+   ],
+   "reads": false,
+   "kin": {},
+   "wants": "to find something once",
+   "knows": "Nothing yet.",
+   "speaks": "when he is asked",
+   "basis": "C"
+  }
+ ]
+}

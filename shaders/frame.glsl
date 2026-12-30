@@ -98,6 +98,7 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 clay;      // the soil is clay up to a line: a direction, where it begins to end and has ended
     vec4 stands;    // where the zero of this place lies, seen from the village, and how clear the air is
     vec4 lens;      // how much it scatters when it looks into the sun, reserved
+    uvec4 held;     // device address of a picture that goes, how much of it is left as a float, reserved
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };

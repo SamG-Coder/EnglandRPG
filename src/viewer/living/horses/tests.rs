@@ -15,7 +15,7 @@ const ITEMS: [&str; 9] = [
     "saddle",
 ];
 
-fn herd(names: &[&str], floor: &mut Footing) -> Horses {
+pub fn herd(names: &[&str], floor: &mut Footing) -> Horses {
     let build = Arc::new(Build::pony(1.).unwrap());
     let items = ITEMS.map(String::from);
     let mut all = Horses::default();
@@ -341,7 +341,7 @@ fn whoever_looks_after_them_moves_them_while_nobody_looks() {
     let at = |it: &Stage, i: usize| it.living.systems.horses.all[i].at();
     let home = |it: &Stage, who: &str| {
         let own = Kept::of(who).unwrap();
-        own.home(it.living.parish.now).place.at
+        own.home(it.living.parish.now).unwrap().place.at
     };
     let night = [0, 1, 2].map(|i| at(&it, i));
     it.living.go_on_to(9.);

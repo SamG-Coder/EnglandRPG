@@ -1219,6 +1219,7 @@ impl Live {
             .filter(|_| clear && playing && !fights)
             .filter(|_| !self.playback.blackout && r.settings.debug_view == 0)
             .and_then(|it| it.dot(control.eye, r.dot, whole));
+        r.fades(whole);
         r.darken(living.map_or(week.map_or(0., Week::dark), living::Living::dark));
         if let Some(panel) = panel {
             r.menu(panel)?;
@@ -1276,7 +1277,9 @@ impl Live {
                 let word = work.week.hint(work.seen);
                 hint = if word.is_empty() { hint } else { word };
             }
-            let (text, alpha) = if r.settings.debug_view != 0 {
+            // A new line waits until the one in the last picture is gone.
+            let waits = r.is_fading();
+            let (text, alpha) = if r.settings.debug_view != 0 || waits {
                 (Text::Hidden, 0.)
             } else if let Some((line, alpha)) =
                 (week.and_then(Week::line)).or(living.and_then(living::Living::line))
@@ -1292,7 +1295,9 @@ impl Live {
                 (Text::Hidden, 0.)
             };
             r.notice(text, alpha)?;
-            self.cue.1 = (self.cue.1 - whole).max(0.);
+            if !waits {
+                self.cue.1 = (self.cue.1 - whole).max(0.);
+            }
         } else {
             r.notice(crate::legend::Text::Hidden, 0.)?;
         }

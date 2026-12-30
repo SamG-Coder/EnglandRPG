@@ -2,7 +2,7 @@
 //! the words of neighbours. What those on watch say stands in
 //! `assets/life/words.json`.
 use super::*;
-use crate::parish::{How, LORD, Moment, Reason, Sentence, is_officer};
+use crate::parish::{Court, How, LORD, Moment, Place, Reason, Sentence, is_officer};
 
 /// How the others speak of somebody.
 pub(in crate::viewer::living) fn name(id: &str) -> &'static str {
@@ -86,7 +86,7 @@ pub(super) fn cries(deed: &Deed, who: &str) -> String {
     }
 }
 
-fn begins(text: &str) -> String {
+pub(in crate::viewer::living) fn begins(text: &str) -> String {
     let mut letters = text.chars();
     let first = letters.next().map(|c| c.to_uppercase().to_string());
     format!("{}{}", first.unwrap_or_default(), letters.as_str())
@@ -136,6 +136,7 @@ pub(super) fn asks(asked: &Asked, deed: &Deed, costs: (Sentence, What), kinds: &
         Some(How::Told(by)) => Some(name(by)),
         _ => None,
     };
+    let court = Court::served_by(&asked.who);
     match asked.wants {
         Wants::Word => "Who goes there?".into(),
         Wants::Back if own => match told {
@@ -158,14 +159,14 @@ pub(super) fn asks(asked: &Asked, deed: &Deed, costs: (Sentence, What), kinds: &
         Wants::Fine(sum) => {
             let why = match deed.what {
                 _ if deed.fled => "I know you. There is a price on your head.",
-                What::Drew => "Nobody draws a sword in these streets.",
+                What::Drew => court.map_or("Put that away.", |it| &it.drew),
                 What::Struck => "You have broken the king's peace.",
-                _ => "You have shed blood in this city.",
+                _ => court.map_or("You have shed blood.", |it| &it.blood),
             };
-            let sum = written(sum);
-            format!("{why} You pay {sum} for it, or you sit in the kidcote.")
+            let (sum, prison) = (written(sum), prison(court));
+            format!("{why} You pay {sum} for it, or you sit in {prison}.")
         }
-        Wants::Come if asked.who.starts_with("york-") => locks(costs, deed).into(),
+        Wants::Come if is_officer(&asked.who) => locks(costs, deed, court),
         Wants::Sword if deed.what >= What::Wounded => {
             "Give me the sword. There is blood on it.".into()
         }
@@ -245,24 +246,45 @@ fn comes(deed: &Deed, costs: (Sentence, What)) -> String {
     .into()
 }
 
-/// He has to come along in York.
-fn locks(costs: (Sentence, What), deed: &Deed) -> &'static str {
-    match costs.0 {
-        Sentence::Kept if deed.fled => "There is a price on your head. You come to the kidcote.",
-        Sentence::Kept => "Then you come with me to the kidcote.",
-        Sentence::Whipped => "The kidcote has not taught you anything. You are whipped for it.",
-        Sentence::Beheaded => "The whip has taught you nothing. Now it costs you your head.",
+fn prison(court: Option<&'static Court>) -> &'static str {
+    court.map_or("prison", |it| &it.prison)
+}
+
+/// He has to come along to it.
+fn locks(costs: (Sentence, What), deed: &Deed, court: Option<&'static Court>) -> String {
+    let prison = prison(court);
+    match costs {
+        (Sentence::Kept, What::Killed) => format!(
+            "You have killed {}. You lie in {prison} for it, and what you have goes to the kin.",
+            owner(deed)
+        ),
+        (Sentence::Kept, _) if deed.fled => {
+            format!("There is a price on your head. You come to {prison}.")
+        }
+        (Sentence::Kept, _) => format!("Then you come with me to {prison}."),
+        (Sentence::Whipped, _) => {
+            let prison = begins(prison);
+            format!("{prison} has not taught you anything. You are whipped for it.")
+        }
+        (Sentence::Beheaded, _) => {
+            "The whip has taught you nothing. Now it costs you your head.".into()
+        }
     }
 }
 
 /// The door has been shut behind him.
-pub(super) fn locked(until: Moment, then: Option<Sentence>) -> String {
-    let day = until.day_name();
+pub(super) fn locked(court: &'static Court, until: Moment, then: Option<Sentence>) -> String {
+    let (day, prison) = (until.day_name(), begins(&court.prison));
     match then {
-        None => format!("The kidcote. They keep you here until {day}."),
-        Some(Sentence::Beheaded) => format!("The kidcote. {} they take your head.", on(day)),
-        Some(_) => format!("The kidcote. {} they whip you at the pillory.", on(day)),
+        None => format!("{prison}. They keep you here until {day}."),
+        Some(Sentence::Beheaded) => format!("{prison}. {} they take your head.", on(day)),
+        Some(_) => format!("{prison}. {} they whip you at the pillory.", on(day)),
     }
+}
+
+/// The door has been shut and opened again, and he has seen neither.
+pub(super) fn was_locked(court: &'static Court, armed: bool) -> String {
+    format!("They have kept you in {}. {}", court.prison, let_out(armed))
 }
 
 fn on(day: String) -> String {
@@ -279,10 +301,10 @@ pub(super) fn let_out(armed: bool) -> String {
     format!("You can go.{sword} Next time it is longer.")
 }
 
-/// The same line from somebody in York, who has never heard his name, has no
-/// constable and lives in no village.
-pub(in crate::viewer::living) fn in_york(line: &str) -> String {
-    const OTHER: [(&str, &str); 15] = [
+/// The same line where officers keep the peace: nobody there has ever heard his
+/// name, there is no constable, and it is no village.
+pub(in crate::viewer::living) fn by_place(line: &str, place: Place) -> String {
+    const OTHER: [(&str, &str); 10] = [
         (", Will", ""),
         ("It was Will.", "It was that man."),
         ("I saw Will ", "I saw him "),
@@ -291,16 +313,18 @@ pub(in crate::viewer::living) fn in_york(line: &str) -> String {
         ("Will had", "That man had"),
         ("Will does", "That man does"),
         ("Will cut", "That man cut"),
-        ("the constable", "the serjeant"),
-        ("The constable", "The serjeant"),
-        ("in this lane", "in this street"),
-        ("in the village", "in the city"),
-        ("man of this village", "man of this city"),
         ("Go home. Next", "You can go. Next"),
         ("Go home now.", "Go now."),
     ];
-    let change = |line: String, (from, to): &(&str, &str)| line.replace(from, to);
-    OTHER.iter().fold(line.to_owned(), change)
+    let Some(court) = Court::of(place) else {
+        return line.to_owned();
+    };
+    let own = court
+        .says
+        .iter()
+        .map(|[from, to]| (from.as_str(), to.as_str()));
+    let change = |line: String, (from, to): (&str, &str)| line.replace(from, to);
+    OTHER.into_iter().chain(own).fold(line.to_owned(), change)
 }
 
 /// What X and the other key do then.

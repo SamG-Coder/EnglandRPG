@@ -66,8 +66,12 @@ fn does(it: &mut Stage, what: What) {
     it.view.forward = Vec3::X;
 }
 
+pub(super) fn said_by(line: &str, who: &[&str]) -> bool {
+    who.iter().any(|who| line.starts_with(who))
+}
+
 fn said_by_officer(line: &str) -> bool {
-    line.starts_with("The serjeant: ") || line.starts_with("The watchman: ")
+    said_by(line, &["The serjeant: ", "The watchman: "])
 }
 
 #[test]
@@ -219,7 +223,7 @@ fn whoever_cannot_pay_sits_in_the_kidcote_and_is_let_out_with_his_sword() {
     let began = it.living.parish.now;
     assert!(it.press(K::KeyX));
     waits(&mut it, hz, |it| it.living.parish.led.is_none());
-    let [cell, _] = Parish::spot_in_york("cell").unwrap();
+    let [cell, _] = it.living.parish.spot_of("cell").unwrap();
     assert!(it.at(0).distance(cell) < 0.5, "{} {cell}", it.at(0));
     let parish = &it.living.parish;
     assert!(parish.now.since(began) < 3600. && parish.cell.is_some());
@@ -236,7 +240,7 @@ fn whoever_cannot_pay_sits_in_the_kidcote_and_is_let_out_with_his_sword() {
     waits(&mut it, hz, |it| {
         it.living.parish.cell.is_none() && it.living.parish.led.is_none()
     });
-    let [out, _] = Parish::spot_in_york("cell-door").unwrap();
+    let [out, _] = it.living.parish.spot_of("cell-door").unwrap();
     assert!(it.at(0).distance(out) < 0.5);
     let parish = &it.living.parish;
     let days = parish.now.since(began) / 86400.;
@@ -399,7 +403,7 @@ fn whoever_is_struck_down_in_york_wakes_up_in_the_inn() {
     );
     it.living.carried_home();
     assert!(it.living.is_away());
-    let [inn, _] = Parish::spot_in_york("inn-hall").unwrap();
+    let [inn, _] = it.living.parish.spot_of("inn-hall").unwrap();
     let stands = it.living.stands(&it.floor);
     assert!(stands.eye.truncate().distance(inn) < 0.1, "{}", stands.eye);
     assert_eq!(it.living.parish.now.hour(), 5.);
@@ -409,7 +413,7 @@ fn whoever_is_struck_down_in_york_wakes_up_in_the_inn() {
 fn no_line_of_york_names_him_or_the_village() {
     for case in ["murder", "he has killed", "give yourself up", "hold him"] {
         for line in book_lines(case) {
-            let line = words::in_york(&line);
+            let line = words::by_place(&line, Place::York);
             for not in ["Will", "village", "lane", "constable"] {
                 assert!(!line.contains(not), "{line}");
             }

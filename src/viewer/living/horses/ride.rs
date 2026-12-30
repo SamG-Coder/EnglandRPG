@@ -92,8 +92,8 @@ const TIGHT: f32 = 2.;
 /// it is a walk, and on the road before its gate a trot. C
 fn gaits(place: Place, at: Vec2) -> usize {
     match place {
-        Place::Wharram | Place::Way => 3,
         Place::York => 1 + usize::from(at.dot(OUT) > OUTSIDE),
+        _ => 3,
     }
 }
 
@@ -381,7 +381,10 @@ impl Ride {
         // How much better than here that would be.
         let gains =
             |(to, looks): (Vec2, f32)| (to - at).dot(way) + RADIAN * (off(bearing) - off(looks));
-        let most = wish.speed.max(SPEEDS[2]);
+        let limit = reins
+            .limit
+            .map_or(SPEEDS[2], |it| it.clamp(SPEEDS[4], SPEEDS[2]));
+        let most = wish.speed.max(limit);
         let ahead = SPEEDS
             .iter()
             .flat_map(|speed| ASIDE.map(|aside| (*speed, aside)));
@@ -450,6 +453,19 @@ impl Horses {
         eye: Vec3,
         floor: &mut Footing,
     ) -> Option<Carried> {
+        if let Some(carrier) = &mut self.carrier {
+            let carried = carrier.carries(parish, dt, &mut self.all, &self.folk, floor);
+            if carried.is_some() {
+                return carried;
+            }
+        }
+        let mut reins = reins;
+        if let Some(ponies) = &mut self.ponies {
+            ponies.agrees(parish, &mut self.all, floor);
+            if self.ride.as_ref().is_some_and(Ride::is_steady) {
+                reins = ponies.reins(reins, &self.all);
+            }
+        }
         let ride = self.ride.as_mut()?;
         let horse = &mut self.all[ride.who];
         if ride.is_on() {
@@ -510,12 +526,14 @@ impl Horses {
             Part::Rides | Part::Stops => Some(Carried {
                 eye: place + EYE * Vec3::Z,
                 yaw: bearing,
+                seat: None,
             }),
             Part::Down => {
                 let [at, look] = Rider::place(&horse.build, place.truncate(), bearing);
                 Some(Carried {
                     eye: floor.step(at.extend(0.), Vec3::ZERO),
                     yaw: super::bearing(look),
+                    seat: None,
                 })
             }
         };
@@ -530,14 +548,58 @@ impl Horses {
     /// How far up on a horse he is, for the lens, and how far his body is from
     /// where he would stand.
     pub fn up(&self) -> f32 {
-        self.ride.as_ref().map_or(0., Ride::glides)
+        let carried = self.carrier.as_ref().map_or(0., Carrier::up);
+        carried.max(self.ride.as_ref().map_or(0., Ride::glides))
     }
 
     pub fn aside(&self) -> Vec3 {
-        self.ride.as_ref().map_or(Vec3::ZERO, |ride| ride.aside)
+        let carried = self.carrier.as_ref().map_or(Vec3::ZERO, Carrier::aside);
+        carried + self.ride.as_ref().map_or(Vec3::ZERO, |ride| ride.aside)
+    }
+
+    /// Something else than a horse has him on its seat.
+    pub fn is_carried(&self) -> bool {
+        self.carrier.as_ref().is_some_and(Carrier::has_him)
+    }
+
+    /// Who has to be where from the next picture on, once.
+    pub fn calls_out(&mut self) -> Vec<(String, [Vec2; 2])> {
+        (self.carrier.as_mut()).map_or_else(Vec::new, Carrier::calls_out)
+    }
+
+    pub fn ends_leg(&self) -> bool {
+        let ponies = self.ponies.as_ref().is_some_and(Ponies::ends_leg);
+        let steady = self.ride.as_ref().is_none_or(Ride::is_steady);
+        ponies && steady || self.carrier.as_ref().is_some_and(Carrier::ends_leg)
+    }
+
+    pub fn has_waited(&self) -> bool {
+        let ponies = self.ponies.as_ref().is_some_and(Ponies::has_waited);
+        ponies || self.carrier.as_ref().is_some_and(Carrier::has_waited)
+    }
+
+    /// Where his eyes are over the ground while he sits on one.
+    pub fn seat(&self) -> Option<Vec3> {
+        self.carrier.as_ref().and_then(Carrier::eye)
+    }
+
+    /// Who else sits there, and where that is.
+    pub fn riders(&self, cast: &[String], floor: &Footing) -> Vec<(String, [Vec2; 2])> {
+        let carrier = self.carrier.iter();
+        let sits = carrier.filter_map(|it| it.rider(cast, floor));
+        let ponies = self.ponies.iter().filter_map(|it| it.rider(cast));
+        sits.chain(ponies).collect()
+    }
+
+    /// T on such a seat is meant for it, and not for the clock.
+    pub fn dozes(&mut self, now: &mut Now) -> bool {
+        self.carrier.as_mut().is_some_and(|it| it.dozes(now))
     }
 
     pub fn way(&self) -> Option<Way> {
+        if let Some(way) = self.carrier.as_ref().and_then(Carrier::way) {
+            return Some(way);
+        }
         let ride = self.ride.as_ref()?;
         let Part::Goes(approach) = &ride.part else {
             return None;
@@ -548,6 +610,9 @@ impl Horses {
 
     /// Why he cannot do anything else now.
     pub fn holds_up(&self) -> Option<&'static str> {
+        if self.is_carried() {
+            return Some("Get down first");
+        }
         let ride = self.ride.as_ref()?;
         ride.is_on().then_some("Get off your horse first")
     }

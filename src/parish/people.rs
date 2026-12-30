@@ -1,11 +1,13 @@
 //! Who is who. The people of the story stand in `assets/story`, and those who
 //! are here for some weeks and are not in it in `assets/life`, as do those of
-//! York.
+//! York and those on the way to the north.
 use serde::Deserialize;
 use std::{collections::BTreeMap, sync::LazyLock};
 
 const STORY: &str = include_str!("../../assets/story/residents.json");
 const LIFE: &str = include_str!("../../assets/life/outsiders.json");
+const ROAD: &str = include_str!("../../assets/life/road-people.json");
+const NORTH: &str = include_str!("../../assets/life/highlands-people.json");
 const YORK: &str = include_str!("../../assets/life/york-people.json");
 
 /// Somebody, as far as others ask about him.
@@ -35,7 +37,7 @@ pub static PEOPLE: LazyLock<BTreeMap<String, Somebody>> = LazyLock::new(|| {
         people: Vec<Somebody>,
         outsiders: Vec<Somebody>,
     }
-    [STORY, LIFE, YORK]
+    [STORY, LIFE, ROAD, NORTH, YORK]
         .into_iter()
         .map(|file| serde_json::from_str::<File>(file).expect("the people of the parish"))
         .flat_map(|file| file.people.into_iter().chain(file.outsiders))
@@ -62,9 +64,12 @@ impl Somebody {
         if self.is_man() { "him" } else { "her" }
     }
 
-    /// Somebody of York. Nobody has told the player his name.
+    /// Somebody of York, on the road or at Loch Ness. Nobody has told the player
+    /// his name.
     fn is_stranger(&self) -> bool {
-        self.id.starts_with("york-")
+        ["york-", "road-", "north-"]
+            .iter()
+            .any(|it| self.id.starts_with(it))
     }
 
     /// How one speaks of him to somebody who may not know what the others call
@@ -110,7 +115,17 @@ mod tests {
             let last = it.name.split(' ').next_back().unwrap();
             assert!(!STORY.contains(last), "{last} is somebody else's name");
         }
-        let all = 95 + 18 + life.outsiders.len() + york.outsiders.len();
+        let road: File = serde_json::from_str(ROAD).unwrap();
+        let north: File = serde_json::from_str(NORTH).unwrap();
+        for it in road.outsiders.iter().chain(&north.outsiders) {
+            assert!(
+                it.is_stranger() == it.called.starts_with("the "),
+                "{}",
+                it.id
+            );
+        }
+        let more = [&life, &road, &north, &york].map(|it| it.outsiders.len());
+        let all = 95 + 18 + more.iter().sum::<usize>();
         assert_eq!(PEOPLE.len(), all);
         assert!(PEOPLE["joan"].him() == "her" && PEOPLE["alan"].he() == "He");
     }

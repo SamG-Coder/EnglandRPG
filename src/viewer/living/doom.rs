@@ -182,7 +182,7 @@ struct Scene {
     /// How long the last words take.
     speaks: f32,
     strokes: u32,
-    york: bool,
+    place: Place,
     /// How he stands there by himself.
     gait: Locomotion,
 }
@@ -335,7 +335,7 @@ impl Scene {
             ahead: 0.,
             speaks: 0.,
             strokes: 0,
-            york: now.parish.place == Place::York,
+            place: now.parish.place,
             gait: Locomotion::idle(feet, looks.x.atan2(-looks.y)),
         }
     }
@@ -355,11 +355,7 @@ impl Scene {
     }
 
     fn says(&mut self, line: &str) -> Turn {
-        let line = if self.york {
-            law::words::in_york(line)
-        } else {
-            line.into()
-        };
+        let line = law::words::by_place(line, self.place);
         let who = self.hand.as_deref().unwrap_or_default();
         let line = format!("{}: {line}", law::words::speaker(who, true));
         self.speaks = LINE + LETTER * line.chars().count() as f32;
@@ -515,7 +511,7 @@ impl Scene {
 
 impl Doom {
     pub fn settle(&mut self, walks: Vec<Arc<Walk>>, place: Place, floor: &mut Footing) {
-        if place == Place::Way {
+        if !place.has_pillory() {
             return;
         }
         self.walks = walks;

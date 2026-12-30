@@ -96,6 +96,12 @@ impl Man {
         things::heap(&mut self.pack, thing);
     }
 
+    /// Somebody takes all of that from him, in his pack or on him.
+    pub fn loses(&mut self, gone: impl Fn(&Thing) -> bool) {
+        self.pack.retain(|it| !gone(it));
+        self.worn.retain(|_, it| !gone(it));
+    }
+
     /// Take one thing out of the pack.
     pub fn unpack(&mut self, at: usize) -> Option<Thing> {
         things::one_of(&mut self.pack, at)

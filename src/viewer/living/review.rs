@@ -102,6 +102,8 @@ enum Step {
     /// He does nothing until the place behind the lock that he is near to can
     /// be shown.
     Fetched,
+    /// He does nothing until his journey has taken him to this place.
+    Arrives(Place),
     /// Another lens for the pictures that follow, or his own again.
     Lens(Option<Lens>),
     /// The lens goes from where it is to this one in so many seconds, while
@@ -655,6 +657,10 @@ impl Live {
                 let hint = if down { living.fallen() } else { living.hint() };
                 said.unwrap_or(hint).contains(words.as_str())
             }
+            Step::Arrives(place) => {
+                let living = self.living.as_ref().context("no living village")?;
+                living.parish.place == *place
+            }
             Step::Fetched => self.locks.next().is_some_and(|(_, there)| there),
             Step::Lens(lens) => {
                 self.living.as_mut().context("no living village")?.lens = *lens;
@@ -727,7 +733,8 @@ impl Live {
             let seconds = (i - begun) as f32 * dt;
             // Reading a place takes as long as the disk does, and it is two
             // kilometres to York.
-            let most = if matches!(step, Step::Fetched | Step::Road(_) | Step::Fly(_)) {
+            let long = matches!(step, Step::Fetched | Step::Arrives(_));
+            let most = if long || matches!(step, Step::Road(_) | Step::Fly(_)) {
                 1800.
             } else {
                 60.
