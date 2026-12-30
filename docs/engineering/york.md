@@ -19,6 +19,10 @@ The first line needs numpy, scipy, a prepared village and about five minutes. It
 | `ground.py` | the earth, its slope, and the barriers from everything that stands in the way |
 | `house.py` | timber houses with jetties, braces, shutters, tiles and the openings of the shops |
 | `shops.py`, `stock.py` | the room behind each open shop and its trade; the goods, the tools and the work in hand |
+| `within.py` | the ground floor of a house for whoever goes in: walls round the shop, ceiling, stairs, hood over the hearth, windows and door to the yard |
+| `household.py` | who lives there and what they have, as copies of a few dozen pieces, never in the way |
+| `doors.py` | the leaves of the doors, and which of them can turn |
+| `solids.py` | boxes that say where the walls are of whatever has copies |
 | `roof.py`, `front.py` | the look, the strips and the ridge of a roof; the order of doors, shops and windows of a front |
 | `stone.py` | walls of blocks, arches, tracery, battlements |
 | `gate.py`, `church.py` | the bar with its barbican, the churches |
@@ -89,6 +93,24 @@ The colour of the fields comes from [`country.py`](../../tools/way/country.py), 
 - `site.seats`: where he can sit and lie, in the form of `assets/life/seats.json`. That list is the village's own. Every other place brings its seats with it ([seats.rs](../../src/people/rest/seats.rs)).
 
 The hearth is the village's own, corner for corner, and stands here as a copy (`City.lend`).
+
+### The houses of the streets
+
+An inn is one house. The others have to be entered by the thousand, so what is in them is shared like the houses themselves.
+
+- **The shell** belongs to the front. `House(enter=True)` asks `within.Plan` where the walls, the stairs, the hearth and the openings to the yard are, and `within.build` draws them into the same mesh. So all copies of one front have the same rooms, and it costs about 8,000 corners for each of the 150 kinds.
+- **The household** belongs to the house. `household.Home` draws one by the place where it stands and sets out copies of its pieces. A map of the floor in cells of 10 cm says what is free. A piece is left out if it would leave less than `WAY` between the street, the hearth, the stairs, the yard and the shop. `household.out_of_reach` asks the same again of the finished map of barriers, with the width of the player, and the build prints what it finds.
+- **The shops** keep their goods and their trades. The wall behind the counter has a real doorway now, towards the street door if nothing lies between, else into the hall.
+- **Doors.** `door` in `house.py` leaves the opening empty and notes it. `doors.hang` puts a leaf there as a copy, the one of `HIGH` that fits below the lintel after the house has settled. `site.doors` lists them for [doors.rs](../../src/viewer/living/doors.rs). When somebody goes through, a part of the same shape (`Door 05 2 turns 1`, role `leaf`) takes the place of the copy, which the rays leave out meanwhile (`Pose::hidden`). Two of each kind can turn at once.
+- **Barred doors.** A door opens to whoever walks straight at it, or to `X`. From nine to five all are barred, by day one house in nine is locked, and from within every door opens. The doors to the yards stay shut, for one cannot walk there yet.
+- **Light.** Each house is one volume of `site.interiors` with its windows, doors and counters as openings. A place can have 8,192 such rooms. The shaders only ever see the one round the lens.
+- **Who is at home.** `people.indoors` gives those who live behind a door that opens their places for bed and table in its hall.
+
+A house with a ground floor of stone is still shut, for its front is made by other means.
+
+### Walls of copies
+
+The game finds out by itself where the walls of things are that stand once. For copies it needs `site.solids`: boxes in the axes of the piece. `House.solid` and `within.Plan.solid` give those of the houses, and `solids.measured` fills the cells of any other mesh and joins them into few boxes. [shells.rs](../../src/footing/chase/shells.rs) turns a line of sight into the axes of each copy near it, which costs no memory on the card.
 
 ### What stands in the inn
 

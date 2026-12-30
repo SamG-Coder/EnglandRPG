@@ -42,7 +42,7 @@ class Town:
     def __init__(self, places):
         self.ids = [it['id'] for it in places['places']]
         self.ward, self.every = '', [it['id'] for it in places['houses']]
-        self.doors = {it['id']: np.array(it['bed'][0][0]) for it in places['houses']}
+        self.doors = {it['id']: np.array(it['yard'][0][0]) for it in places['houses']}
         self.at = {it['id']: np.array(it['at']) for it in places['places']}
         self.sells = {it['id']: it['sells'] for it in places['places'] if 'sells' in it}
         # So many have room on its doorstep.

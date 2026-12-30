@@ -40,6 +40,7 @@ import quay  # noqa: E402
 import roof  # noqa: E402
 import shops  # noqa: E402
 import signs  # noqa: E402
+import solids  # noqa: E402
 import spans  # noqa: E402
 import stamford  # noqa: E402
 import stone  # noqa: E402
@@ -85,6 +86,10 @@ class York(build.City):
 
     # houses
 
+    def opens(self, row, at):
+        """The doors of the first quarter. All others are barred so far."""
+        return not hasattr(self, 'first')
+
     def kind(self, wide, storeys, trade, ends, k):
         """One house of the stock."""
         key = wide, storeys, trade, k
@@ -94,9 +99,10 @@ class York(build.City):
             h = house.House(wide, own, storeys, int(own.choice(roof.COURSES)), f.coat, jetty=own.uniform(.36, .58),
                             ground=f.heights[0], upper=f.heights[1:], brace=f.brace, every=f.every, fine=True,
                             louvre=own.random() < .3, sides=(ends, ends), parts=f.rows, posts=f.posts,
-                            ends_book=self.ends_book)
+                            ends_book=self.ends_book, enter=True)
             self.kinds[key] = h, f
             self.prototype(self.title(key), lambda: h.mesh)
+            self.solids[self.title(key)] = h.solid()
         return self.kinds[key][0]
 
     @staticmethod
@@ -131,11 +137,11 @@ class York(build.City):
         foot = (level or self.ground.height)(*(at-back*.35+d*np.linspace(.4, wide-.4, 5)[:, None]).T)
         origin = np.array([*at, float(.6*foot.mean()+.4*foot.max())-.15])
         self.patches[self.title(key)].append([*origin, float(np.arctan2(d[1], d[0])), size, 0., 0.])
-        for p in h.shops:
-            shops.fit(self, h, p, origin, d, mesh, row, size)
+        signs.ale(self, h, origin, d, size)
+        trades = [shops.fit(self, h, p, origin, d, mesh, row, size) for p in h.shops]
+        self.enter(h, origin, d, row, trades, size)
         self.roofed(h.tiles, origin, d, self.look(here), True, size)
         self.lived_in(h, origin, d, size)
-        signs.ale(self, h, origin, d, size)
         self.footprints.append((*(here+back*.5*h.deep*size), d[0], d[1], .5*wide, .5*h.deep*size))
         self.fronts(h, at, d, size)
 
@@ -213,6 +219,23 @@ class York(build.City):
                 return True
         return False
 
+    def hedged(self, at, way, out, long=26.):
+        """A dead hedge goes on from the fence beside a gate until it meets a house
+        or has gone so far, bending out into the field. A gate that stands alone in a
+        meadow would keep nobody and nothing out."""
+        rng = self.lone('hedge', *np.round(at, 1))
+        houses = np.array([(f[0], f[1], max(f[4], f[5])) for f in self.footprints])
+        turn, s, p = 0., 0., np.array(at, float)
+        while s < long:
+            turn = np.clip(turn+rng.normal(.015, .05), -.1, .5)
+            d = kit.unit(way*np.cos(turn)+out*np.sin(turn))
+            q = p+d*1.02
+            if (np.hypot(houses[:, 0]-q[0], houses[:, 1]-q[1])-houses[:, 2]).min() < 1.1 or float(self.ground.over(*q[:, None])[0]) < .5:
+                break
+            k = int(rng.integers(2))
+            self.put(f'Dead hedge {k}', lambda: fence.dead_hedge(self.own('dead hedge', k)), q, d)
+            p, s = p+d*2.0, s+2.
+
     def field_gates(self):
         """Where a street goes on into the fields, or ends at a garden."""
         count = 0
@@ -237,6 +260,7 @@ class York(build.City):
                         name = f'Paling {10*size:.0f} {int(size) % 3}'
                         self.put(name, lambda: paling(self.own(name), size), c+d*s*(at+.5*size), d, tilt=False, lift=-.05)
                         at += size
+                    self.hedged(c+d*s*max(at-.15, half), d*s, out)
                 self.taken.append(land.rectangle(c, d, (half+.6, .12)))
                 count += 1
                 print('gate', row[0], p)
@@ -327,6 +351,13 @@ class York(build.City):
         gate.drum(mesh, np.array([0., .9, 0.]), 3.1, -1.6, 7.6+.4*k, rng, course=(.2, .33), cell=.2)
         gate.crown(mesh, np.array([0., .9, 0.]), 3.1, 7.6+.4*k, .95, 9, rng, .36)
         return mesh
+
+    # the street is as wide before these as their walls are
+    GATES = 'Bar below', 'High bar', 'Low bar', 'Postern'
+
+    def site(self):
+        self.taken += solids.footprints(self, self.GATES)
+        return super().site()
 
     def bar(self, name, make):
         """A part of one of the other great gates."""

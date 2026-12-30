@@ -111,6 +111,18 @@ We looked at photographs of surviving walls on their pages, by eye and without k
 - **C** The light. Nothing lights a shop by day but its opening. So the walls are limed afresh, the ceiling and its beams as well, and the board of the counter is scrubbed pale and throws light in. In the photographs of the shop from Horsham (24) the limed wall that one sees through the opening has at best a quarter of the brightness of the front's plaster and on the whole a tenth, and seen from straight before it the opening is almost black, for that room is deep and its timber dark. Seen from inside, the bench and the panels at the opening are bright and the corners are dark. In the game at ten in the morning the walls behind four counters have from a twelfth to a thirty-fifth of the brightness of the plaster outside, which lies between those photographs.
 - **Hold** Nobody stands behind the counters yet.
 
+## In the houses of York
+
+The inventories above belong to people with goods worth a clerk's time. A house in Goodramgate had less, and what it had is **R** from those lists and **C** for each house.
+
+- **E** Seats, tables and cushions stood in nearly all halls of York for which there is a list of 1400 to 1449, hangings in three of five, and none had a bed in the hall (3). **R** So most households in the game have a table with stools, a chest and a shelf with pots downstairs, and their beds upstairs. Only a house of one storey or a poor one has a bed or a sack of straw in the room.
+- **E** Wood and cheap pots were often left out of the lists though they are found in the ground (3, 15). **R** Bowls, cups and jugs of several wares stand on the shelf, no two alike.
+- **R** People with money have a long table under a cloth, benches with bankers, a cupboard, a stained cloth on the wall, water and a basin for the hands, and an iron branch for candles, as in the halls of Toky and Mockyng (1, 2) on a smaller scale.
+- **R** Behind a shop stand things of its trade that need no light: rolled hides, flour and a trough for dough, bales, a tub of brine, a crate with pots.
+- **R** Many women spun for others. Their distaff, spindle and a basket of washed wool stand where they were left. **C** That it is every fourth house without a shop. There is no loom yet, although weavers were many.
+- **R** A brewster sells ale in her own room, from casks on a stand, at a table with a form. The bush over the door is hers.
+- **C** A cradle in about every third house, a pot over the ash, wood that smoulders by day without a flame, cloaks on pegs, food in the smoke under the joists, rushes by the walls.
+
 ## A fire by day
 
 - **E** Photographs of two halls at the Weald and Downland museum by daylight: Bayleaf, where grey light from two tall windows falls on the floor and the wall behind the hearth, and Winkhurst with its fire lit, where only what lies beside the flames is orange and the wall behind them stays grey (22, 23). **R** The fire in the hall of the inn has a third of the strength that it had, so that the day is brighter than it until dusk.

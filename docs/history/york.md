@@ -69,6 +69,20 @@ The city that the game shows, and what stood there. The quarter from the road ou
 - **C** A lantern hangs in the passage of Monk Bar from dusk to dawn.
 - **C** Which house is which. No front except Lady Row shows a house that is known, and no owner is named.
 
+## The ground floors
+
+Whoever goes in at a street door in the game comes into one or two rooms that are ours. What we could find about the ground floor of a small house in York in 1368 is little.
+
+- **E** Most of the oldest rows in the streets seem to have been small tenements of one bay with one room of about 10 by 18 ft on each floor, parted from each other by walls between the bays. One house in Lady Row and one in the row of 1335 in Coney Street had two bays (5). In the front ranges the joists run from the street to the back, laid flat, and some first floors have a beam in the middle along the row (5).
+- **E** Passages through a house from the street are recorded for fifteenth century houses in Goodramgate, and one of about 1290 at Southampton served both the shop and the rooms behind it (5, 56).
+- **R** So a house in the game whose shop is open has its street door beside the shop, a short passage and the hall behind it. One without an open shop has a single room from the street to the yard. The joists are flat and lie on a beam. What was a workshop behind closed shutters is part of that room.
+- **Hold** How the lower room of a two-storey house was heated and where its smoke went. The Commission's volume says little about small houses: it names louvres for a hall and for the row of 1335, thinks of braziers in one house of the Shambles, and dates brick chimneys to the sixteenth century (5). We read its later pages only in summary. Hoods of timber and plaster are known to us from later houses in other counties and from memory. **C** The hearth against an end wall, the stones behind it and the hood of plaster that leads its smoke up. They may be too early.
+- **Hold** Stairs. We found no word about how one came to the upper room. **C** Steep steps of plank along the back wall, and that they lead up at the end away from the passage.
+- **C** A door and one or two barred windows to the yard. Nobody describes the back wall of such a house in the fourteenth century. The house needs light, and the yard behind it was in use (53, 54).
+- **C** Trodden earth as the floor, a hand above the street.
+- **C** By night all doors are barred, from about nine to five. By day about one house in nine is locked, because nobody is at home. The rest open to a push.
+- **C** Who lives where. Behind a shop live people of that trade, a house with a bush sells ale, and the others are people with some money, spinners, poor households or a store. What each of them has is in [What stood in the rooms](rooms.md#in-the-houses-of-york).
+
 ## The inn
 
 - **E** People who let beds in York were called hostelers, and innholder became the usual word only late in the fifteenth century. They gave lodging, food and drink, which set them apart from taverners (22).

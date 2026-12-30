@@ -16,6 +16,7 @@ from scipy import ndimage
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'way')]
 import church  # noqa: E402
+import doors  # noqa: E402
 import fabric  # noqa: E402
 import floor  # noqa: E402
 import front  # noqa: E402
@@ -24,6 +25,7 @@ import gate  # noqa: E402
 import grain  # noqa: E402
 import ground as land  # noqa: E402
 import house  # noqa: E402
+import household  # noqa: E402
 import inn  # noqa: E402
 import kit  # noqa: E402
 import land as way_land  # noqa: E402
@@ -36,6 +38,7 @@ import mire  # noqa: E402
 import people  # noqa: E402
 import plan  # noqa: E402
 import roof  # noqa: E402
+import solids  # noqa: E402
 import shops  # noqa: E402
 import signs  # noqa: E402
 import stone  # noqa: E402
@@ -43,6 +46,7 @@ import setts  # noqa: E402
 import street  # noqa: E402
 import way  # noqa: E402
 import weather  # noqa: E402
+import within  # noqa: E402
 import wood  # noqa: E402
 from kit import UP  # noqa: E402
 
@@ -92,12 +96,18 @@ class City:
         kit.METRES.update({name: row['metres'] for name, row in table.items()})
         # how the copies look, and the roofs and fronts that stand already
         self.looks, self.tops, self.faces, self.gaps = {}, [], [], []
+        # where the walls of those pieces are that have copies
+        self.solids = {}
         self.ends_book = house.Ends()
         # where each open shop is and what is made there
         self.trades = []
         self.signs, self.ales = [], []
         self.village = Village()
         self.taken, self.footprints, self.gates = [], [], {}
+        # the ground of houses that nobody can enter, where a street runs under one
+        self.closed = []
+        # the leaves of the doors that one can go through, and who lives behind them
+        self.hung, self.homes = [], []
         # what people come for: doors, shop boards, stalls and carts
         self.doors, self.counters, self.sellers, self.stalls, self.carts = [], [], [], [], []
         # what shines and smokes, and the parts that shine
@@ -204,10 +214,46 @@ class City:
 
     def stand(self, h, origin, along, mesh, row=''):
         mesh.join(h.mesh.placed(origin, along))
-        for p in h.shops:
-            shops.fit(self, h, p, origin, along, mesh, row)
+        trades = [shops.fit(self, h, p, origin, along, mesh, row) for p in h.shops]
+        self.enter(h, origin, along, row, trades)
         self.roofed(h.tiles, origin, along, h.look, h.fine)
         self.lived_in(h, origin, along)
+
+    def opens(self, row, at):
+        """Whether the doors of the houses there open."""
+        return True
+
+    def enter(self, h, origin, along, row, trades=(), size=1.):
+        """The ground floor of a house for whoever goes in: its doors, its floor,
+        what stands there and how its light falls."""
+        d = kit.unit(np.asarray(along, float)[:2])
+        back = np.array([-d[1], d[0]])
+        o = np.asarray(origin, float)
+        mid = o[:2]+d*.5*h.wide*size+back*.5*h.deep*size
+        ground = land.rectangle(mid, d, (.5*h.wide*size, .5*h.deep*size))
+        if not h.plan:
+            self.closed.append(ground)
+            return
+        goes, number = self.opens(row, mid), len(self.homes)+1
+        doors.hang(self, h, o, d, size, number if goes else 0, not goes)
+        if not goes:
+            self.closed.append(ground)
+            return
+        it = household.Home(self, h, o, d, size)
+        p, high = h.plan, float(o[2])+within.FLOOR*size
+        level = lambda x, y: self.ground.height(x, y)
+        self.floors += [(q, level) for q in it.shapes((q['a']+.065, -.70, q['b']-.065, 0.) for q in p.doors)]
+        self.floors += [(q, high) for q in it.shapes(p.free())]
+        w, e = h.wide, h.deep
+        walls = [(-.05, 0., within.INNER, e), (p.x1, 0., w+.05, e), (0., p.y1, w, e+.05)]
+        edge = [0., *(x for q in p.doors for x in (q['a']+.065, q['b']-.065)), w]
+        walls += [(a, -.03, b, within.INNER) for a, b in zip(edge[::2], edge[1::2])]
+        self.taken += it.shapes(walls+p.shut())
+        ale = not h.shops and any(np.hypot(*(q-it.there((.5*w, 0.)))) < .5*w*size+.4 for q in self.ales)
+        it.furnish(trades[0] if trades else None, ale)
+        self.taken += it.shapes(it.shut)
+        self.interiors.append(it.interior())
+        self.homes.append(it)
 
     def lived_in(self, h, origin, along, size=1.):
         """The rooms behind its windows, and the smoke of its hearth."""
@@ -257,14 +303,30 @@ class City:
                     wide *= room/wide.sum()
                 s = start
                 first, last = plan.INNS.get((name, i), (0, 0))
+                stands = start+np.append(0., np.cumsum(wide))
+                gone = [False, *(self.yields(a+d*q, d, w) for q, w in zip(stands, wide)), False]
                 for k, w in enumerate(wide):
-                    ends = (i == 0 and k == 0, i == len(legs)-1 and k == n-1)
+                    ends = (i == 0 and k == 0 or gone[k], i == len(legs)-1 and k == n-1 or gone[k+2])
                     if k == first < last:
                         self.inn(a+d*s, d, wide[first:last].sum())
                     # The houses after it stay as they are.
-                    self.house(mesh, a+d*s, d, w, rng, ends, how, name, first <= k < last)
+                    self.house(mesh, a+d*s, d, w, rng, ends, how, name, first <= k < last or gone[k+1])
                     s += w
             self.part(name, mesh)
+
+    # so much of the ground of a house may lie in a street
+    MOUTH = .2
+
+    def yields(self, at, d, wide, deep=5.):
+        """Whether a house would close the mouth of another street. The rows of the
+        first quarter are older than some of the streets behind them."""
+        back = np.array([-d[1], d[0]])
+        x, y = np.meshgrid(np.linspace(.3, wide-.3, 20), np.linspace(.4, deep-.4, 16))
+        p = at+x.reshape(-1, 1)*d+y.reshape(-1, 1)*back
+        shut = float(np.mean(self.ground.at('open', *p.T))) > self.MOUTH
+        if shut:
+            print('gives way to a street:', np.round(at, 1))
+        return shut
 
     def house(self, mesh, at, d, wide, rng, sides, how, row, gone=False):
         back = np.array([-d[1], d[0]])
@@ -285,9 +347,9 @@ class City:
                         jetty=how.get('jetty', own.uniform(.36, .58)), ground=f.heights[0], upper=f.heights[1:],
                         brace=f.brace, every=f.every, fine=near, stone_foot=storeys == 2 and own.random() < .07,
                         louvre=own.random() < .3, sides=sides, parts=f.rows, posts=f.posts, look=self.look(here),
-                        ends_book=self.ends_book, here=here)
-        self.stand(h, (*at, z), d, mesh, row)
+                        ends_book=self.ends_book, here=here, enter=True)
         signs.ale(self, h, (*at, z), d)
+        self.stand(h, (*at, z), d, mesh, row)
         c = at+d*.5*wide+back*.5*h.deep
         self.footprints.append((*c, d[0], d[1], .5*wide, .5*h.deep))
         self.fronts(h, at, d)
@@ -409,7 +471,7 @@ class City:
                                  shut=rng.choice(['closed', 'inside', 'open'])))
             h = house.House(w, rng, 2, 57, 'white', .48, 2.35, 2.25, n, 'both', .66,
                             sides=(i == 0, i == len(legs)-1), parts=[low, high], look=look,
-                            ends_book=self.ends_book, here=.5*(a+b))
+                            ends_book=self.ends_book, here=.5*(a+b), enter=True)
             z = float(self.ground.height(*(a+d*.5*w-back*.4)))-.12
             self.stand(h, (*a, z), d, mesh, 'Lady Row')
             self.footprints.append((*(a+d*.5*w+back*.5*h.deep), d[0], d[1], .5*w, .5*h.deep))
@@ -865,6 +927,7 @@ class City:
             it.joined(h.mesh, look, rng, right if it.turned else left)
             left += it.count*(not it.turned)
         self.prototype(f'House {k:02}', lambda: h.mesh)
+        self.solids[f'House {k:02}'] = h.solid()
         return wide, h.deep, h
 
     def beyond(self):
@@ -1079,6 +1142,7 @@ class City:
                 cursor += len(record)
         assert registry['ground']['address'] == 0 and registry['sward']['address'] == 2+3*2048**2
         (folder/f'{self.name}.surfaces.json').write_text(json.dumps(dict(maps=registry, parts={}), indent=1))
+        doors.moving(self)
         light, emitter = self.village.light, self.village.part(None, 2)
         jobs = self.parts+[(name, mesh.arrays()) for name, mesh in sorted(self.stock.items())]+sorted(self.lent.items())
         before = sum(len(v) for _, (v, _) in jobs)
@@ -1154,13 +1218,30 @@ class City:
         """Where he can swim: the shores, and the boxes that keep the others out."""
         return [], np.empty((0, 4))
 
+    def stamp(self, high, xs, ys):
+        """The floors of rooms in the map of heights, a hand wider than they are."""
+        for corners, level in self.floors+self.decks:
+            c = np.mean(corners, 0)
+            p = np.array(corners, float)
+            if np.sum(p[:, 0]*np.roll(p[:, 1], -1)-np.roll(p[:, 0], -1)*p[:, 1]) < 0.:
+                corners = corners[::-1]
+            wide = np.array([c+(np.array(q)-c)*(1.+.2/np.linalg.norm(np.array(q)-c)) for q in corners])
+            i, j = (slice(*np.searchsorted(v, [wide[:, k].min()-1., wide[:, k].max()+1.])) for k, v in enumerate((xs, ys)))
+            y, x = np.meshgrid(ys[j], xs[i], indexing='ij')
+            on = np.ones(x.shape, bool)
+            for p, q in zip(wide, np.roll(wide, -1, 0)):
+                on &= (q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(x-p[0]) >= 0.
+            high[j, i][on] = np.rint(1000.*(level(x[on], y[on]) if callable(level) else level))
+
     def site(self):
         """Where one walks and what stands there, and the first view."""
         g = self.ground
         strip = self.lane.outline(9., 0.)-self.lane.shift[:2]
         waters, deep = self.waters()
-        boxes = g.barriers(self.taken, [q for q, _ in self.floors]+[list(map(tuple, strip))])
+        boxes = g.barriers(self.closed+self.taken, [q for q, _ in self.floors]+[list(map(tuple, strip))])
         self.boxes = np.concatenate([boxes, deep])
+        shut = household.out_of_reach(self.homes, boxes)
+        print('houses that one can enter', len(self.homes), 'with something out of reach', len(shut), shut[:12])
         boxes = land.opened(boxes, self.places())
         far = wood.stops(self.lane.land, self.lane.plants(), self.lane.stretch, [self.lane.stretch[0]+2.])
         boxes = np.concatenate([boxes, far-np.tile(self.lane.shift[:2], 2), deep])
@@ -1174,18 +1255,7 @@ class City:
             y, x = np.meshgrid(ys[j:j+200], xs, indexing='ij')
             crown = np.where((x < g.upper[0]) & (y < g.upper[1]), np.clip(g.look('crown', x, y)+.004, 0., .018), 0.)
             high[j:j+200] = np.rint(1000.*(self.land_height(x, y)+crown))
-        for corners, level in self.floors+self.decks:
-            c = np.mean(corners, 0)
-            p = np.array(corners, float)
-            if np.sum(p[:, 0]*np.roll(p[:, 1], -1)-np.roll(p[:, 0], -1)*p[:, 1]) < 0.:
-                corners = corners[::-1]
-            wide = np.array([c+(np.array(q)-c)*(1.+.2/np.linalg.norm(np.array(q)-c)) for q in corners])
-            i, j = (slice(*np.searchsorted(v, [wide[:, k].min()-1., wide[:, k].max()+1.])) for k, v in enumerate((xs, ys)))
-            y, x = np.meshgrid(ys[j], xs[i], indexing='ij')
-            on = np.ones(x.shape, bool)
-            for p, q in zip(wide, np.roll(wide, -1, 0)):
-                on &= (q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(x-p[0]) >= 0.
-            high[j, i][on] = np.rint(1000.*(level(x[on], y[on]) if callable(level) else level))
+        self.stamp(high, xs, ys)
         sx, sy = plan.START
         assert g.at('clear', sx, sy)
         eye = [sx, sy, float(g.height(sx, sy))+1.6]
@@ -1199,7 +1269,7 @@ class City:
                     height_mm=high.ravel() if high.size > 8_000_000 else high.ravel().tolist(), barriers=np.round(boxes, 3).tolist(), plants=trees,
                     patches={k: np.round(np.array(v, float), 4).tolist()
                              for k, v in sorted(self.patches.items())},
-                    looks=dict(sorted(self.looks.items())))
+                    looks=dict(sorted(self.looks.items())), solids=solids.of(self), doors=self.hung)
         if waters:
             site.update(waters=waters, deep=np.round(deep, 3).tolist())
         return site, dict(eye=eye, aim=[0., 0., 6.])
