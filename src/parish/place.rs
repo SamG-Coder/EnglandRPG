@@ -1,6 +1,6 @@
 //! The places that a road joins. Each has a scene of its own, and what lies
 //! about in one of them stays there while he is in another.
-use super::Parish;
+use super::{Heavens, Moment, Parish};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -18,12 +18,52 @@ pub enum Place {
     Galtres,
     Border,
     Drumochter,
+    /// The one road from York to there on foot or on a horse, piece by piece: the
+    /// forest and the fields behind York, the Wear, the Tweed, the Tay, the pass
+    /// over the Mounth and the hill over Loch Ness.
+    Vale,
+    Wear,
+    Tweed,
+    Tay,
+    Mounth,
+    Ness,
 }
 
 impl Place {
     /// There is a pillory, and there are people who judge him before it.
     pub fn has_pillory(self) -> bool {
         matches!(self, Self::Wharram | Self::York)
+    }
+
+    /// Degrees north. The pieces of the road north stand for the land between
+    /// their ends, so the sun goes a little lower from one to the next.
+    pub const fn latitude(self) -> f64 {
+        match self {
+            Self::Wharram => super::time::HOME,
+            Self::York | Self::Way => 53.96,
+            Self::Galtres | Self::Vale => 54.1,
+            Self::Wear => 54.8,
+            Self::Border | Self::Tweed => 55.7,
+            Self::Tay => 56.4,
+            Self::Drumochter | Self::Mounth => 56.9,
+            Self::Ness | Self::Urquhart => 57.32,
+        }
+    }
+
+    /// The hours of sunrise and sunset there on this day.
+    pub fn daylight(self, now: Moment) -> [f64; 2] {
+        now.daylight_at(self.latitude())
+    }
+
+    /// What stands in the sky over it.
+    pub fn heavens(self, now: Moment) -> Heavens {
+        now.heavens_at(self.latitude())
+    }
+
+    /// It is a piece of the road north.
+    pub const fn is_on_the_road_north(self) -> bool {
+        use Place::*;
+        matches!(self, Vale | Wear | Tweed | Tay | Mounth | Ness)
     }
 }
 

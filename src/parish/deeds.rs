@@ -2,8 +2,8 @@
 //! anybody knows of it or not. Nobody knows of one without a reason: he saw
 //! it, he heard somebody cry out, or he was told. News goes on foot.
 use super::{
-    Act, At, Cell, Court, DAY, Days, GUARDS, Job, Kinds, Lying, Moment, PEOPLE, Parish, Reason,
-    Rounds, SHOUT, Sentence, Somebody, TALK, Thing, death,
+    Act, At, Cell, Court, DAY, GUARDS, Job, Kinds, Lying, Moment, PEOPLE, Parish, Reason, Rounds,
+    SHOUT, Sentence, Somebody, TALK, Thing, death,
     money::Purse,
     rounds::CLOCK,
     things::{Slot, heap, one_of},
@@ -496,11 +496,11 @@ impl Parish {
         if told.is_empty() {
             return;
         }
-        let (mut now, mut days) = (since, Days::around(since));
+        let (mut now, mut days) = (since, all.days(since));
         while end.since(now) > 1. {
             now = now.after(STEP.min(end.since(now)));
             if !days.hold(now) {
-                days = Days::around(now);
+                days = all.days(now);
             }
             let stand = |who: usize| {
                 let (at, does) = all.whereabouts(&days, who, now);

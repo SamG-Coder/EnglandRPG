@@ -351,7 +351,7 @@ impl Village {
         }
         Ok(Self {
             rounds,
-            days: Days::around(now),
+            days: rounds.days(now),
             finder: Finder::new(Ways::new(floor, &rounds.lanes))?,
             questions: 0,
             bodies: cast.len() - 1,
@@ -509,7 +509,7 @@ impl Village {
     /// village was saved.
     fn put_all(&mut self, now: &mut Now, frames: &mut [Frame]) -> Result<()> {
         let time = now.parish.now;
-        (self.days, self.fresh) = (Days::around(time), 0.);
+        (self.days, self.fresh) = (self.rounds.days(time), 0.);
         manners::let_go(now, Some(1.));
         self.others.take_room(now.floor, false);
         let mut taken = vec![now.view.eye.truncate()];
@@ -967,7 +967,7 @@ impl Village {
                 self.clock = now.passed / f64::from(now.dt);
             }
             if !self.days.hold(now.parish.now) {
-                self.days = Days::around(now.parish.now);
+                self.days = self.rounds.days(now.parish.now);
             }
         }
         for (who, place) in std::mem::take(&mut self.brought) {

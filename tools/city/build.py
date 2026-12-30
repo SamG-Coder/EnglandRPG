@@ -1295,8 +1295,8 @@ class City:
         if len(site['height_mm']) > 8_000_000:
             # So many numbers are quicker to read from a file of their own.
             high = np.array(site.pop('height_mm'))
-            assert abs(high).max() < 2**15
-            high.astype('<i2').tofile(folder/f'{self.name}.heights')
+            # Two bytes for each do for a city, but not for a hill.
+            high.astype('<i2' if abs(high).max() < 2**15 else '<i4').tofile(folder/f'{self.name}.heights')
         roomy(cursor, folder/'trees', {t['species'] for t in site['plants']})
         data = dict(version=1, **view, fov=78., light=light, vertices=vertices,
                     triangles=triangles, parts=parts, maps=True, site=site)

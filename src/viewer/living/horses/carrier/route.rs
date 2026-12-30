@@ -214,7 +214,7 @@ impl Hauler {
     pub fn carries(
         &mut self,
         parish: &mut Parish,
-        (dt, limit): (f32, Option<f32>),
+        (dt, limit, eye): (f32, Option<f32>, Vec3),
         all: &mut [Horse],
         folk: &[Vec2],
         floor: &mut Footing,
@@ -223,6 +223,11 @@ impl Hauler {
         let before = self.then.replace(now);
         if before.is_none_or(|then| now.since(then).abs() > LEAPT) {
             self.settles(parish, all, floor);
+        }
+        // He is somewhere else now, whoever has brought him there.
+        if self.eye.is_some_and(|was| was.distance(eye) > LEAP) {
+            self.he = Up::Away;
+            parish.paid = None;
         }
         let id = &self.route.id;
         let here = self.here.as_mut()?;
@@ -255,11 +260,11 @@ impl Hauler {
         parish.hauled(id, if own { here.gone } else { 0. });
         self.says -= dt;
         self.climb(parish, dt);
-        self.seats(floor)
+        self.seats(floor, dt)
     }
 
     /// Where he is on his seat, or on the way to it.
-    fn seats(&mut self, floor: &Footing) -> Option<Carried> {
+    fn seats(&mut self, floor: &Footing, dt: f32) -> Option<Carried> {
         let here = self.here.as_ref()?;
         let perch = here.cart.perch(false, |p| floor.ground_height(p));
         self.foot = [perch.from.truncate(), perch.faces];
@@ -268,7 +273,9 @@ impl Hauler {
             return None;
         };
         let turns = self.looked.replace(perch.ahead);
-        let turns = turns.map_or(0., |was| was.angle_to(perch.ahead));
+        let turns = turns.filter(|_| dt > 0.);
+        // So small an angle is lost in the cosine that `angle_to` takes.
+        let turns = turns.map_or(0., |was| was.perp_dot(perch.ahead).asin() / dt);
         let there = perch.between(up);
         let stands = there.with_z(floor.ground_height(there.truncate()) + EYE);
         self.aside = (there.z + EYES * up + EYE * (1. - up) - stands.z) * Vec3::Z;
@@ -458,7 +465,9 @@ impl Hauler {
         let ready = !own.goes || here.speed.abs() < 0.03;
         let run = own.run();
         let ready = ready && now.parish.awake(&self.route.driver) && run.places().all(open);
-        if !ready || now.parish.travels.is_some() {
+        // Whoever sits on a horse gets off first.
+        let bound = now.parish.travels.is_some() || now.parish.mounted.is_some();
+        if !ready || bound {
             return vec![];
         }
         let name = parish::PEOPLE.get(&self.route.driver);

@@ -50,14 +50,14 @@ pub fn from_barn(at: Vec2) -> f32 {
 impl Parish {
     /// It is so dark that people carry a light when they go out.
     pub fn is_dark(&self) -> bool {
-        self.now.heavens().sun.z < DUSK
+        self.place.heavens(self.now).sun.z < DUSK
     }
 
     /// Whether somebody who keeps watch outside wants a lantern, and whether he
     /// cannot wait with that any longer. Between the two he takes it up in the
     /// evening and puts it down in the morning when it suits him.
     pub fn needs_light(&self) -> [bool; 2] {
-        let high = self.now.heavens().sun.z;
+        let high = self.place.heavens(self.now).sun.z;
         let [day, night] = TWILIGHT;
         let least = if self.now.hour() > 12. { day } else { night };
         [high < least, high > day || high < night]

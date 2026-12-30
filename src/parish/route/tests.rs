@@ -180,6 +180,27 @@ fn whoever_has_paid_is_waited_for_and_then_they_leave_at_once() {
 }
 
 #[test]
+fn he_does_not_leave_while_somebody_speaks_to_him() {
+    let mut it = parish(5, 8.);
+    let john = crate::parish::Person {
+        at: [-140., 91.],
+        faces: [0., 1.],
+        place: "route-york".into(),
+        does: Some(crate::parish::Act::Work),
+        called: None,
+    };
+    it.folk.insert("john-carter".into(), john);
+    for _ in 0..30 {
+        it.call("john-carter", Vec2::new(-140., 93.), 120.);
+        it.pass(60., false);
+    }
+    assert!(!it.haul("york").unwrap().goes);
+    it.folk.get_mut("john-carter").unwrap().called = None;
+    it.pass(1., false);
+    assert!(it.haul("york").unwrap().goes);
+}
+
+#[test]
 fn nobody_rides_for_nothing_but_he_can_work_for_it() {
     let mut it = parish(5, 7.5);
     it.man.purse = money::Purse::of(3);

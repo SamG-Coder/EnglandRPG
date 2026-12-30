@@ -456,7 +456,10 @@ impl Parish {
         self.paid.take_if(|_| left);
         for it in &mut all {
             let sits = self.sits_with(&it.route);
-            it.goes_on(self.now, self.holds(it), sits);
+            let speaks = |who: &str| self.folk.get(who).is_some_and(|it| it.called.is_some());
+            // Nobody drives off in the middle of a word.
+            let held = self.holds(it) || !it.goes && speaks(&it.route().driver);
+            it.goes_on(self.now, held, sits);
         }
         // Whoever has died on the way does not come home with the cart.
         all.retain(|it| !self.is_dead(&it.route().driver));

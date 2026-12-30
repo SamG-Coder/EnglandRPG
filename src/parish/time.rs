@@ -1,6 +1,7 @@
 //! The calendar of the parish and what stands in the sky above it. Dates are
 //! those of the old calendar. The hour is the sun's own, as on a dial: at
 //! noon it stands in the south. Nobody here has a clock.
+use super::Place;
 use glam::{Mat3, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -8,8 +9,8 @@ const HOUR: f64 = 3600.;
 pub const DAY: f64 = 24. * HOUR;
 /// The day number of the astronomers for 1 September 1368, a Friday.
 const FIRST: i64 = 2_220_964;
-/// Degrees north. The church stands at 54° 4'.
-const LATITUDE: f64 = 54.07;
+/// Degrees north. The church of the village stands at 54° 4'.
+pub(super) const HOME: f64 = 54.07;
 
 const DAYS: [&str; 7] = [
     "Monday",
@@ -148,8 +149,8 @@ impl Moment {
     }
 
     /// "Two hours before noon", told by what the sky shows.
-    pub fn hour_name(self) -> String {
-        let [rise, set] = self.daylight();
+    pub fn hour_name(self, place: Place) -> String {
+        let [rise, set] = place.daylight(self);
         let hour = self.hour();
         let marks = [
             (set - 24., "sunset"),
@@ -181,12 +182,17 @@ impl Moment {
         }
     }
 
-    /// The hours of sunrise and sunset on this day.
+    /// The hours of sunrise and sunset on this day in the village.
     pub fn daylight(self) -> [f64; 2] {
+        self.daylight_at(HOME)
+    }
+
+    /// The same so many degrees north.
+    pub(super) fn daylight_at(self, north: f64) -> [f64; 2] {
         let noon = Self(self.0.div_euclid(DAY) * DAY + 12. * HOUR);
         let [_, fall] = noon.sun();
         // The upper edge shows when the middle is still 50' below.
-        let (sin, cos) = (LATITUDE.to_radians().sin(), LATITUDE.to_radians().cos());
+        let (sin, cos) = north.to_radians().sin_cos();
         let low = (-50f64 / 60.).to_radians().sin();
         let turn = ((low - sin * fall.sin()) / (cos * fall.cos())).clamp(-1., 1.);
         let half = turn.acos().to_degrees() / 15.;
@@ -236,13 +242,19 @@ impl Moment {
 
     /// Turns a direction among the stars into one from the ground. The first
     /// axis is the spring point of that year, the third the pole.
-    fn stars(self) -> Mat3 {
+    fn stars(self, north: f64) -> Mat3 {
         // The sun is south at noon.
-        turn_of_the_sky((self.hour() - 12.) * std::f64::consts::TAU / 24. + self.sun()[0])
+        let turned = (self.hour() - 12.) * std::f64::consts::TAU / 24. + self.sun()[0];
+        turn_of_the_sky(turned, north)
     }
 
+    /// What stands over the village.
     pub fn heavens(self) -> Heavens {
-        let (sun, moon, stars) = (self.sun(), self.moon(), self.stars());
+        self.heavens_at(HOME)
+    }
+
+    pub(super) fn heavens_at(self, north: f64) -> Heavens {
+        let (sun, moon, stars) = (self.sun(), self.moon(), self.stars(north));
         let [s, m] = [sun, moon].map(|[a, d]| {
             let v = [a.cos() * d.cos(), a.sin() * d.cos(), d.sin()];
             Vec3::from(v.map(|x| x as f32))
@@ -263,9 +275,9 @@ fn tilted(along: f64, across: f64, t: f64) -> [f64; 2] {
     [y.atan2(along.cos()), up.asin()]
 }
 
-fn turn_of_the_sky(turned: f64) -> Mat3 {
+fn turn_of_the_sky(turned: f64, north: f64) -> Mat3 {
     let (sin, cos) = turned.sin_cos();
-    let (high, wide) = LATITUDE.to_radians().sin_cos();
+    let (high, wide) = north.to_radians().sin_cos();
     // The spring point, the point a quarter turn east of it, and the pole.
     let column = |v: [f64; 3]| Vec3::from(v.map(|x| x as f32));
     Mat3::from_cols(
@@ -313,11 +325,34 @@ mod tests {
     }
 
     #[test]
+    fn a_winter_day_is_shorter_at_loch_ness() {
+        let day = on(1369, 12, 13, 12.);
+        let long = |place: Place| {
+            let [rise, set] = place.daylight(day);
+            set - rise
+        };
+        // About seven and a quarter hours at York and an hour less there.
+        assert!(
+            (7.2..7.6).contains(&long(Place::York)),
+            "{}",
+            long(Place::York)
+        );
+        assert!((6.4..6.8).contains(&long(Place::Urquhart)));
+        let high = |place: Place| place.heavens(day).sun.z.asin().to_degrees();
+        let lower = high(Place::York) - high(Place::Urquhart);
+        assert!((3.2..3.5).contains(&lower), "{lower}");
+        // Nobody sees the sun leap where he goes from one place into the next.
+        for lock in Place::ALL.into_iter().flat_map(crate::parish::Lock::out_of) {
+            assert!((lock.from.latitude() - lock.to.latitude()).abs() < 1.);
+        }
+    }
+
+    #[test]
     fn hours_are_told_by_the_sky() {
         let [rise, set] = on(1368, 9, 5, 0.).daylight();
         // About a week before day and night are equal.
         assert!((5.4..5.6).contains(&rise) && (18.4..18.6).contains(&set));
-        let name = |hour: f64| on(1368, 9, 5, hour).hour_name();
+        let name = |hour: f64| on(1368, 9, 5, hour).hour_name(Place::Wharram);
         assert_eq!(name(12.1), "Noon");
         assert_eq!(name(10.), "Two hours before noon");
         assert_eq!(name(13.5), "One and a half hours after noon");
@@ -377,7 +412,7 @@ mod tests {
 
     #[test]
     fn the_stars_turn_round_the_pole() {
-        let at = |hour: f64| on(1368, 9, 5, hour).stars();
+        let at = |hour: f64| on(1368, 9, 5, hour).stars(HOME);
         let pole = at(3.) * Vec3::Z;
         assert!((pole.z.asin().to_degrees() - 54.07).abs() < 0.01 && pole.y > 0.);
         for hour in [0., 7., 19.] {

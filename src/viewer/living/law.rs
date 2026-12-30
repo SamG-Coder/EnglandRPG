@@ -584,7 +584,9 @@ impl Law {
             None => Self::holds(&asked.who, own, now).or_else(|| {
                 let vouched = now.parish.vouches().first().copied();
                 Some(Led {
-                    until: vouched.map_or(time.next(time.daylight()[0]), |_| time.after(VOUCHED)),
+                    until: vouched.map_or(time.next(now.parish.place.daylight(time)[0]), |_| {
+                        time.after(VOUCHED)
+                    }),
                     at: minds::yard().map(Into::into),
                     line: words::free(vouched),
                     then,

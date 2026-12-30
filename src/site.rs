@@ -478,7 +478,7 @@ impl Site {
     }
 
     /// Reads the heights of a site that keeps them in a file of its own, two
-    /// bytes to each.
+    /// bytes to each, or four where the land is higher than thirty metres.
     pub fn level(&mut self, mesh: &Path) -> Result<()> {
         if !self.height_mm.is_empty() {
             return Ok(());
@@ -486,12 +486,18 @@ impl Site {
         let path = mesh.with_extension("heights");
         let bytes = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
         let [w, h] = self.shape;
+        let points = w.saturating_mul(h);
         ensure!(
-            w <= SIDE && h <= SIDE && bytes.len() == 2 * w * h,
+            w <= SIDE && h <= SIDE && [2 * points, 4 * points].contains(&bytes.len()),
             "the heights do not fit the site"
         );
-        let high = |b: &[u8]| i32::from(i16::from_le_bytes([b[0], b[1]]));
-        self.height_mm = bytes.chunks_exact(2).map(high).collect();
+        self.height_mm = if bytes.len() == 2 * points {
+            let high = |b: &[u8]| i32::from(i16::from_le_bytes([b[0], b[1]]));
+            bytes.chunks_exact(2).map(high).collect()
+        } else {
+            let high = |b: &[u8]| i32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+            bytes.chunks_exact(4).map(high).collect()
+        };
         Ok(())
     }
 
@@ -724,8 +730,14 @@ mod tests {
         assert!(s.level(&mesh).is_err());
         std::fs::write(&kept, [0, 0, 1, 0, 255, 255, 0, 1, 0, 255, 7, 0]).unwrap();
         s.level(&mesh).unwrap();
-        std::fs::remove_file(kept).unwrap();
         assert_eq!(s.height_mm, [0, 1, -1, 256, -256, 7]);
+        // On a hill they have four.
+        let hill = [0, 1, -1, 60_000, -60_000, 7];
+        std::fs::write(&kept, hill.map(i32::to_le_bytes).concat()).unwrap();
+        s.height_mm.clear();
+        s.level(&mesh).unwrap();
+        std::fs::remove_file(kept).unwrap();
+        assert_eq!(s.height_mm, hill);
         s.plants.push(Plant {
             species: "../unexpected".into(),
             root: [0.; 3],

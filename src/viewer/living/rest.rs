@@ -414,12 +414,14 @@ impl System for Rest {
             match self.night {
                 None if self.body.asleep.at >= 1. => {
                     let morning = now.parish.now.next(MORNING);
-                    let night = morning.since(now.parish.now);
+                    // After days on the road they go by now.
+                    let night = now.parish.sleeps_off(morning.since(now.parish.now));
                     self.night = Some(night);
                     now.let_pass(night, true);
                 }
                 // The light finds him lying there.
                 Some(night) if now.passed >= night => {
+                    now.parish.has_come();
                     self.night = None;
                     self.rested = true;
                     self.goal = Goal::Lie;

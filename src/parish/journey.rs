@@ -388,11 +388,20 @@ impl Parish {
                 then
             };
         }
-        let nights = nights as u32;
         let works = next.works;
+        self.pass(then.since(self.now).max(0.), false);
+        self.lives_on_the_road(nights as u32, works);
+        let before = self.travels.filter(|it| it.changes_hands());
+        let pays = |purse: &mut money::Purse| purse.pay(next.here().fare());
+        let works = works || before.is_some() && !pays(&mut self.man.purse);
+        self.travels = Some(Travels { works, ..next });
+    }
+
+    /// So many nights on the road are behind him. He has eaten and slept there
+    /// as long as he could pay for it, or got it for his work.
+    pub(super) fn lives_on_the_road(&mut self, nights: u32, works: bool) {
         let paid = (0..nights).take_while(|_| works || self.man.purse.pay(DAY));
         let paid = paid.count() as u32;
-        self.pass(then.since(self.now).max(0.), false);
         let [hunger, tired] = match paid == nights {
             true if works => WORKED,
             true => FED,
@@ -401,10 +410,6 @@ impl Parish {
         if nights > 0 {
             (self.man.body.hunger, self.man.body.tired) = (hunger, tired);
         }
-        let before = self.travels.filter(|it| it.changes_hands());
-        let pays = |purse: &mut money::Purse| purse.pay(next.here().fare());
-        let works = works || before.is_some() && !pays(&mut self.man.purse);
-        self.travels = Some(Travels { works, ..next });
     }
 
     /// The same state on the next leg, for the people who wait for him there.

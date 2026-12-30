@@ -83,7 +83,7 @@ fn everybody_who_is_awake_has_something_to_say_at_every_hour() {
             };
             let parish = &mut stage.living.parish;
             (parish.man.torch, parish.man.sword) = (Some(light), None);
-            let time = parish.now.hour_name();
+            let time = parish.now.hour_name(parish.place);
             for (i, who) in CAST.iter().enumerate().skip(1) {
                 let parish = &stage.living.parish;
                 if parish.is_dark() && GUARDS.contains(who) {

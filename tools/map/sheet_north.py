@@ -32,6 +32,19 @@ def read():
     return json.loads(Path(__file__).with_name('north.json').read_text(encoding='utf-8'))['stops']
 
 
+# the way to which stop each piece of the road north goes along
+ROAD = {'vale': 'galtres', 'wear': 'durham', 'tweed': 'berwick', 'tay': 'perth', 'mounth': 'drumochter', 'ness': 'inverness'}
+
+
+def ends_of(name):
+    """The middles of the first and of the last lock of a piece, in its own metres."""
+    locks = json.loads((Path(__file__).parents[2]/'assets'/'life'/'roads.json').read_text(encoding='utf8'))['locks']
+    order = ['york', *ROAD, 'urquhart']
+    i = order.index(name)
+    middle = lambda to: next(q['line'][len(q['line'])//2] for q in locks if (q['from'], q['to']) == (name, to))
+    return middle(order[i-1]), middle(order[i+1])
+
+
 class North:
     def __init__(self):
         self.s = Sheet(*SIZE, SEED)
@@ -444,6 +457,22 @@ class North:
             up = lambda n: way[0, 1]+(way[-1, 1]-way[0, 1])*(n+80.)/160.
             path = lambda n: np.interp(-up(n), -way[:, 1], way[:, 0])
             out[name] = grid((-120., -80.), (20., 20.), (13, 9), lambda e, n: (path(n)+e*1.1, up(n)))
+        # The pieces of the one road that can be ridden: whoever goes along one of them
+        # goes along the way to a stop of this sheet.
+        for name, stop in ROAD.items():
+            q, ends = next(q for q in self.stops if q['id'] == stop), ends_of(name)
+            # Where the road does not go through the drawing it goes up to it.
+            way = smooth(self.ways[stop], 2.) if stop in self.ways else np.array([(q['x'], q['from']), (q['x'], q['foot']-16)], float)
+            a, b = (np.array(q) for q in ends)
+            along = lambda e, n, a=a, b=b: float(np.clip(((e, n)-a)@(b-a)/((b-a)@(b-a)), -.1, 1.1))
+            aside = lambda e, n, a=a, b=b: float(((e-a[0])*(b-a)[1]-(n-a[1])*(b-a)[0])/np.hypot(*(b-a)))
+            up = lambda t, way=way: way[0, 1]+(way[-1, 1]-way[0, 1])*t
+            path = lambda t, way=way, up=up: np.interp(-up(t), -way[:, 1], way[:, 0])
+            low, high = np.floor(np.minimum(a, b)/50.)*50.-100., np.ceil(np.maximum(a, b)/50.)*50.+100.
+            count = tuple(int(v) for v in (high-low)/50.+1)
+            points = [[round(float(v), 2) for v in (path(along(e, n))+.12*aside(e, n)+move[0], up(along(e, n))+move[1])]
+                      for n in low[1]+50.*np.arange(count[1]) for e in low[0]+50.*np.arange(count[0])]
+            out[name] = dict(lower=low.tolist(), step=[50., 50.], count=list(count), points=points)
         # one looks to the south west, so that is up, and what is far lies closer together
         turn = np.sqrt(.5)*np.array([[-1., 1.], [1., 1.]])
 

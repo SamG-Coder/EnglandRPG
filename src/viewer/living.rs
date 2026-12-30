@@ -13,7 +13,7 @@ use crate::{
     legend::{self, compass::Sign},
     menu,
     motion::Pose,
-    parish::{self, Fell, Kinds, Parish, Place},
+    parish::{self, Fell, Kinds, Lock, Parish, Place},
     people::{Frame, Rigid},
     sound::{Strike, Swish},
 };
@@ -750,7 +750,8 @@ impl Living {
             Place::York => PORTER,
             Place::Way => COLLIER,
             Place::Urquhart => WARDEN,
-            Place::Galtres | Place::Border | Place::Drumochter => ROADSIDE,
+            // the legs of the journey and the pieces of the road
+            _ => ROADSIDE,
         };
         Truce {
             eye: floor.step(at.extend(0.), Vec3::ZERO),
@@ -778,7 +779,16 @@ impl Living {
             if (before..it.age).contains(&JUMP) {
                 (self.passed, asleep) = (it.seconds, it.asleep);
                 let then = self.parish.now.after(it.seconds);
-                it.line = legend::kept(format!("{}. {}.", then.day_name(), then.hour_name()));
+                let mut line = format!(
+                    "{}. {}.",
+                    then.day_name(),
+                    then.hour_name(self.parish.place)
+                );
+                let days = self.parish.days_owed();
+                if it.asleep && days > 0 && it.seconds > f64::from(days) * parish::DAY {
+                    line = format!("{days} days on the road. {line}");
+                }
+                it.line = legend::kept(line);
                 self.jumped = true;
             }
             if it.age > 2. * FADE + DARK {
@@ -1125,10 +1135,14 @@ impl Living {
         } = self;
         // She stands while they speak.
         let reins = if systems.speech.is_on() {
+            // A cart goes on, but whoever speaks in a lock does so to the end.
+            let at = eye.truncate();
+            let near = Lock::out_of(parish.place).any(|it| it.left(at).is_some());
             Reins {
                 way: None,
                 fast: false,
                 back: false,
+                limit: if near { Some(0.) } else { reins.limit },
                 ..reins
             }
         } else {
@@ -1325,9 +1339,7 @@ impl Living {
                     Place::York => "You fell     /     R   Wake up in the inn",
                     Place::Way => "You fell     /     R   Wake up beside the road",
                     Place::Urquhart => "You fell     /     R   Wake up by the gate",
-                    Place::Galtres | Place::Border | Place::Drumochter => {
-                        "You fell     /     R   Wake up on the road"
-                    }
+                    _ => "You fell     /     R   Wake up on the road",
                 }
             };
         }

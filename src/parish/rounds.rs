@@ -213,6 +213,8 @@ pub struct Rounds {
     harvest: Option<[String; 2]>,
     watch: Option<Watch>,
     numbers: HashMap<String, usize>,
+    /// Where they live, for the sun rises there at an hour of its own.
+    home: place::Place,
 }
 
 /// A day of the calendar.
@@ -226,9 +228,9 @@ struct Today {
 }
 
 impl Today {
-    fn of(now: Moment) -> Self {
+    fn of(now: Moment, home: place::Place) -> Self {
         let midnight = Moment::at(now.date(), 0.);
-        let [rise, set] = now.daylight();
+        let [rise, set] = home.daylight(now);
         Self {
             midnight,
             number: now.day_number(),
@@ -257,8 +259,10 @@ impl Today {
 pub struct Days([Today; 3]);
 
 impl Days {
+    /// Those in the village.
+    #[cfg(test)]
     pub fn around(now: Moment) -> Self {
-        Self([-DAY, 0., DAY].map(|by| Today::of(now.after(by))))
+        Rounds::all().days(now)
     }
 
     /// Whether they still are the days around this moment.
@@ -383,6 +387,11 @@ impl Rounds {
         file::read(Some([places, rounds]), None)
     }
 
+    /// The days around this moment where these people live.
+    pub fn days(&self, now: Moment) -> Days {
+        Days([-DAY, 0., DAY].map(|by| Today::of(now.after(by), self.home)))
+    }
+
     /// Where the carrier of this route is while he is somewhere else on it.
     pub fn away(&self, route: &str) -> Option<usize> {
         self.place(&away(route))
@@ -426,7 +435,7 @@ impl Rounds {
     /// Whether the player keeps watch in this night. It belongs to the day
     /// before it.
     pub fn his_night(&self, now: Moment) -> bool {
-        let day = Today::of(now.after(-0.5 * DAY));
+        let day = Today::of(now.after(-0.5 * DAY), self.home);
         (self.watch.as_ref()).is_some_and(|it| it.own.is_some() && it.night(&day) == it.own)
     }
 
@@ -522,7 +531,7 @@ impl Rounds {
     }
 
     pub fn due(&self, who: usize, now: Moment, wet: bool) -> Due {
-        self.due_in(&Days::around(now), who, now, wet)
+        self.due_in(&self.days(now), who, now, wet)
     }
 
     pub fn due_in(&self, days: &Days, who: usize, now: Moment, wet: bool) -> Due {
@@ -712,6 +721,9 @@ mod file {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Halt {
+        /// Those beside the road where people live.
+        #[serde(default)]
+        houses: Vec<House>,
         places: Vec<Spot>,
         days: Vec<Day>,
         rounds: Vec<Whose>,
@@ -781,6 +793,7 @@ mod file {
             let text = include_str!("../../assets/life/road-places.json");
             let mut all: Road = serde_json::from_str(text).context("reading the road")?;
             if let Some(halt) = all.at.remove(road.name()) {
+                map.houses.extend(halt.houses);
                 map.places.extend(halt.places);
                 year.days.extend(halt.days);
                 year.rounds.extend(halt.rounds);
@@ -796,6 +809,7 @@ mod file {
             harvest: year.harvest,
             watch: None,
             numbers: HashMap::new(),
+            home: road.unwrap_or_default(),
         };
         for Lane { name, points } in map.lanes {
             ensure!(points.len() > 1, "a lane needs two ends: {name}");

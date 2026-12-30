@@ -88,10 +88,14 @@ const LONGER: f32 = 0.7;
 const EASIER: f32 = 0.6;
 const TIGHT: f32 = 2.;
 
+/// Where the last houses of Bootham are behind him, on the road north.
+const HEDGES: [f32; 2] = [-562., 100.];
+
 /// The fastest gait in which somebody rides there. Between the houses of a city
 /// it is a walk, and on the road before its gate a trot. C
 fn gaits(place: Place, at: Vec2) -> usize {
     match place {
+        Place::York if at.x < HEDGES[0] && at.y > HEDGES[1] => 3,
         Place::York => 1 + usize::from(at.dot(OUT) > OUTSIDE),
         _ => 3,
     }
@@ -460,7 +464,7 @@ impl Horses {
             }
         }
         for haul in &mut self.hauls {
-            let going = (dt, reins.limit);
+            let going = (dt, reins.limit, eye);
             let carried = haul.carries(parish, going, &mut self.all, &self.folk, floor);
             if carried.is_some() {
                 return carried;

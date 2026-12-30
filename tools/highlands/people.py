@@ -106,14 +106,18 @@ HAZEL = [(-183., 116.), (-206., 128.), (-172., 74.), (-226., 78.), (-150., -52.)
 class Scene:
     """Points of the scene by the axes of the things that stand there."""
 
-    def __init__(self, path):
+    def __init__(self, path, land=None):
         site = json.loads(Path(path).read_text())['site']
         self.seats = {s['id']: s for s in site['seats']}
         self.known = {s['house'] for s in site['seats']}
-        self.land = glen.Glen()
+        self.land = land or glen.Glen()
         lo, self.pitch = np.array(site['lower']), site['pitch']
         self.lower, nx, ny = lo, *site['shape']
-        self.z = np.array(site['height_mm'], float).reshape(ny, nx).T/1000.
+        high = site.get('height_mm')
+        if high is None:
+            high = Path(path).with_suffix('.heights')
+            high = np.fromfile(high, '<i2' if high.stat().st_size == 2*nx*ny else '<i4')
+        self.z = np.array(high, float).reshape(ny, nx).T/1000.
         shut = np.zeros((nx, ny), bool)
         for a, b, c, d in np.array(site['barriers']+site.get('deep', []), float):
             i, j = np.maximum(np.floor((np.array([a, b])-lo)/self.pitch).astype(int), 0), np.ceil((np.array([c, d])-lo)/self.pitch).astype(int)
@@ -140,7 +144,7 @@ class Scene:
 
     def by(self, k, u, v, look):
         """A point beside a house in its own axes: x along it, y to its back."""
-        at, d, _, _, _, _ = self.land.homes[k]
+        at, d, _, _, _, _ = self.land.steads[k]
         s = np.array([-d[1], d[0]])
         way = look[0]*d+look[1]*s
         return [self.flat(at+u*d+v*s), self.flat(way/np.hypot(*way))]
@@ -162,7 +166,7 @@ def main(path):
     import build as city_build
     SEED = city_build.City.seed if hasattr(city_build.City, 'seed') else 1369
     scene = Scene(path)
-    homes = scene.land.homes
+    homes = scene.land.steads
     names = {0: 'boatman', 1: 'croft-2', 2: 'ponies', 3: 'croft-4', 4: 'ewen', 5: 'herds', 6: 'smith', len(homes)-1: 'adam'}
     houses = []
     for k, name in names.items():

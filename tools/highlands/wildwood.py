@@ -22,6 +22,8 @@ REAL = 900.
 # half the thickness of the stem of a tree of scale one, in metres
 STEMS = {'pine': .24, 'pine-old': .32, 'pine-young': .08, 'birch-gold': .11, 'birch-low': .09, 'birch': .12, 'oak': .38, 'alder': .16,
          'rowan-red': .08, 'hazel': .30, 'holly': .10, 'juniper': .34, 'ash-wide': .36, 'sallow': .30}
+# and so far round the place in the wood where the road from the south comes in
+ROUND, SOUTH = 280., strone.WAYS[0][0][0]
 # what a wood is made of: the shares low down by the water, on the slope and high up
 LOW = {'alder': .50, 'birch-gold': .21, 'hazel': .20, 'oak': .06, 'holly': .02, 'rowan-red': .01}
 SLOPE = {'oak': .27, 'birch-gold': .25, 'birch-low': .13, 'hazel': .17, 'rowan-red': .02, 'holly': .06, 'pine-young': .04, 'pine': .06}
@@ -36,6 +38,11 @@ if strone.WINTER:
 
 def bare(kinds):
     return np.array([BARE.get(k, k) for k in kinds], object) if strone.WINTER else kinds
+
+
+def single(x, y):
+    """Where single trees stand."""
+    return (np.hypot(x, y) < REAL) | (np.hypot(x-SOUTH[0], y-SOUTH[1]) < ROUND)
 
 
 def spots(cell, box, salt, jitter=.42):
@@ -65,13 +72,13 @@ def trees(land):
     def add(kind, x, y, size, turn, sink=.10):
         out.append((kind, x, y, size, turn, np.full(len(x), -sink)))
 
-    box = (-REAL, REAL, -REAL, REAL)
+    box = (-REAL-ROUND, REAL, -REAL, REAL)
     x, y, i, j = spots(6.1, box, 701)
     z = land.height(x, y)
     p = np.stack([x, y, 0.*x], 1)
     much = land.wooded(x, y, z)
     groups = .55*blots(p, 21., 702)+.45*blots(p, 9., 703)
-    on = (np.hypot(x, y) < REAL) & (dice(i, j, 704) < much*np.clip(1.9*(groups-.18), .15, 1.)) & (z > .7)
+    on = single(x, y) & (dice(i, j, 704) < much*np.clip(1.9*(groups-.18), .15, 1.)) & (z > .7)
     on &= clear(land, x, y) > 3.
     x, y, z, i, j = (v[on] for v in (x, y, z, i, j))
     high, low = smooth((z-70.-60.*(noise(p[on], 80., 705)-.5))/110.), smooth((9.-z)/6.)
@@ -127,11 +134,11 @@ def clear(land, x, y):
     for burn in getattr(land, 'burns', ()):
         on, off, _ = burn.near(x, y, 6.)
         out[on] = np.minimum(out[on], abs(off)-burn.half-.6)
-    for at, half, way, _ in strone.FIELDS if land.homes else ():
+    for at, half, way, _ in strone.FIELDS if land.steads else ():
         a = np.asarray(way, float)/np.hypot(*way)
         u, v = (x-at[0])*a[0]+(y-at[1])*a[1], (y-at[1])*a[0]-(x-at[0])*a[1]
         out = np.minimum(out, np.maximum(abs(u)-half[0], abs(v)-half[1])-2.)
-    for at, d, _, long, deep, _ in land.homes:
+    for at, d, _, long, deep, _ in land.steads:
         u, v = (x-at[0])*d[0]+(y-at[1])*d[1], (y-at[1])*d[0]-(x-at[0])*d[1]
         out = np.minimum(out, np.maximum(abs(u)-.5*long, abs(v)-.5*deep)-5.)
     return out
@@ -142,7 +149,8 @@ def low(land):
     def loose(x, y, look):
         return (look['way'] > .5) & (look['z'] > .9) & (look['rock'] < .4) & (look['bare'] < .2) & (clear(land, x, y) > -4.2)
     out = []
-    x, y, i, j = spots(1.15, (-390., 105., -268., 512.), 741)
+    box = land.ways[0].points[0][0], 105., -268., 512.
+    x, y, i, j = spots(1.15, box, 741)
     p = np.stack([x, y, 0.*x], 1)
     rough = land.rock.court(x, y) < -1.
     x, y, i, j, p = (v[rough] for v in (x, y, i, j, p))
@@ -176,7 +184,7 @@ def low(land):
     out.append(('bramble', fern & (r > 1.-.09*np.maximum(cleft, .5*edge*(edge < .8))*near), .6, 1.1))
     rows = [(np.full(q.sum(), name, object), x[q], y[q], a+(b-a)*dice(i, j, 749)[q], 2.*np.pi*dice(i, j, 750)[q], np.full(q.sum(), -.03)) for name, q, a, b in out]
     # Heather closes over the ground, bush by bush.
-    x, y, i, j = spots(.74, (-390., 105., -268., 512.), 745)
+    x, y, i, j = spots(.74, box, 745)
     on = land.rock.court(x, y) < -1.
     x, y, i, j = (v[on] for v in (x, y, i, j))
     look = land.form(x, y)
@@ -258,10 +266,14 @@ def sward(land, near, walk):
     return {name: np.concatenate(v) for name, v in found.items()}
 
 
+# the road before the dyke, beside which alone he walks there
+WEST = strone.Line(strone.WAYS[0][0][:9])
+
+
 def land_near(x, y):
     """Fewer of them the farther one is from where anybody walks."""
     far = np.maximum(np.maximum(-290.-x, x-90.), np.maximum(-198.-y, y-492.))
-    return 1.-.6*smooth(far/60.)
+    return (1.-.6*smooth(far/60.))*np.where(x < -390., smooth((60.-abs(WEST.near(x, y)[1]))/25.), 1.)
 
 
 def canopy(land, eye=(-20., 32., 28.), first=REAL):
@@ -278,9 +290,13 @@ def canopy(land, eye=(-20., 32., 28.), first=REAL):
     x, y, r = x.ravel(), y.ravel(), r.ravel()
     ground = np.concatenate([land.height(x[k:k+200000], y[k:k+200000]) for k in range(0, len(x), 200000)])
     wood = np.concatenate([land.wooded(x[k:k+200000], y[k:k+200000], ground[k:k+200000]) for k in range(0, len(x), 200000)])
+    if first == REAL:
+        wood = np.where((r > REAL) & single(x, y), 0., wood)
     # what lies behind a hill, with some room since he does not always stand there
     lift = np.arctan2(ground+11.-eye[2], r).reshape(shape)
-    top = np.maximum.accumulate(lift-.0125, 1)
+    # On open ground no wood stands in the way of the next one.
+    hides = lift if first == REAL else np.arctan2(ground+np.where(wood > .30, 11., 0.)-eye[2], r).reshape(shape)
+    top = np.maximum.accumulate(hides-.0125, 1)
     seen = (lift >= np.concatenate([top[:, :1]-1., top[:, :-1]], 1)).ravel()
     keep = seen & (wood > .30)
     grid = keep.reshape(shape)

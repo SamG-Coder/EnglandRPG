@@ -239,6 +239,23 @@ fn he_pays_in_the_village_and_rides_over_both_locks_and_home_again() {
 }
 
 #[test]
+fn he_turns_with_the_road_and_can_still_look_round() {
+    for hz in [30., 60., 144.] {
+        let mut it = village(7.3);
+        sets_out(&mut it, hz);
+        let off = |it: &Stage| {
+            let looks = it.view.forward.truncate();
+            here(it).cart.way().angle_to(looks)
+        };
+        let (first, way) = (off(&it), here(&it).cart.way());
+        it.run(hz, 42.);
+        let turned = way.angle_to(here(&it).cart.way());
+        assert!(turned.abs() > 0.5, "{turned}");
+        assert!((off(&it) - first).abs() < 0.05, "{first} {}", off(&it));
+    }
+}
+
+#[test]
 fn he_gets_down_half_way_and_climbs_up_again() {
     let mut it = village(7.3);
     sets_out(&mut it, 60.);
@@ -339,6 +356,28 @@ fn whoever_shuts_his_eyes_opens_them_shortly_before_the_end() {
 }
 
 #[test]
+fn whoever_shuts_his_eyes_in_the_last_place_stays_in_it() {
+    let mut it = village(7.3);
+    sets_out(&mut it, 60.);
+    // The same as on a leg that ends here.
+    let to = 100.;
+    let (then, seconds) = it.living.parish.rides_to(to, true).unwrap();
+    assert_eq!(then.place, Place::Wharram);
+    it.living.passage = Some(Passage {
+        seconds,
+        asleep: true,
+        age: 0.,
+        line: "",
+    });
+    it.run(60., 6.);
+    assert!(it.living.passage.is_none() && it.living.asks_way().is_none());
+    assert!(hauler(&it).he.sits() && it.living.parish.sits_with("york"));
+    let gone = here(&it).gone;
+    assert!((to - 1. ..to + 15.).contains(&gone), "{gone}");
+    assert!(it.living.parish.now.since(then.now) < 120.);
+}
+
+#[test]
 fn a_game_that_was_saved_on_the_way_goes_on_there() {
     let mut it = village(7.3);
     sets_out(&mut it, 60.);
@@ -356,6 +395,48 @@ fn a_game_that_was_saved_on_the_way_goes_on_there() {
     assert!(again.view.eye.distance(it.view.eye) < 1.2);
     again.run(60., 10.);
     assert!(here(&again).gone > was + 12.);
+}
+
+#[test]
+fn where_the_next_place_is_not_there_in_time_he_goes_over_in_the_dark() {
+    let mut it = village(7.3);
+    sets_out(&mut it, 60.);
+    let lock = Lock::between(Place::Wharram, Place::Way).unwrap();
+    let ends = route()
+        .leg(0)
+        .gone(Place::Wharram, lock.at(lock.long()))
+        .unwrap();
+    is_so_far(&mut it, ends + 2.);
+    it.living.goes_over_in_the_dark(lock);
+    it.living.keep_file();
+    it.living.may_go();
+    it.run(60., 3.);
+    let was = here(&it).gone;
+    let (to, parish) = it.living.sets_out().unwrap();
+    assert_eq!((to, parish.place), (Place::Way, Place::Way));
+    let mut there = place(Place::Way, Vec2::ZERO);
+    there.living.parish = parish;
+    there.view = there.living.stands(&there.floor);
+    there.draw(0.);
+    assert!(hauler(&there).he.sits() && here(&there).guide_up >= 1.);
+    assert!((here(&there).gone - was).abs() < 1.);
+    there.run(60., 5.);
+    assert!(here(&there).gone > was + 5. && there.living.parish.sits_with("york"));
+}
+
+#[test]
+fn whoever_is_brought_elsewhere_does_not_stay_on_the_cart() {
+    let mut it = village(7.3);
+    sets_out(&mut it, 60.);
+    it.run(60., 5.);
+    let there = it.at(0) + Vec2::new(30., -60.);
+    it.moves(there);
+    it.run(60., 0.5);
+    assert!(!hauler(&it).has_him() && it.living.parish.paid.is_none());
+    assert!(it.at(0).distance(there) < 0.5);
+    // John goes on without him.
+    it.run(60., 3.);
+    assert!(here(&it).speed > 1.2);
 }
 
 #[test]

@@ -1,5 +1,5 @@
 use super::*;
-use crate::parish::{Date, Person, TALK, folk::tests::parish};
+use crate::parish::{Date, Days, Person, TALK, folk::tests::parish};
 
 /// Numbers that look like chance and are the same each time.
 struct Dice(u64);

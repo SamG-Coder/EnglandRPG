@@ -8,8 +8,10 @@ use std::time::Instant;
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Fly {
-    /// In the measures of the way to York.
     pub line: Course,
+    /// The place in whose measures it is, the way to York if none is named.
+    #[serde(default = "way")]
+    pub of: Place,
     pub speed: f32,
 }
 
@@ -73,8 +75,8 @@ impl Live {
     pub(super) fn flies(&mut self, fly: &Fly, flight: &mut Flight) -> Result<bool> {
         let living = self.living.as_ref().context("no living village")?;
         let here = living.parish.place;
-        let lock = Lock::between(here, Place::Way);
-        let by = lock.map_or(Vec2::ZERO, |it| it.shift().truncate());
+        let by = Lock::through(here, fly.of).context("no locks lead there")?;
+        let by = by.truncate();
         flight.sees(here, self.locks.next());
         let along = flight.goes_on(fly.speed, self.locks.limit());
         let [at, to] = [along, along + SEES].map(|far| fly.line.at(far) - by);

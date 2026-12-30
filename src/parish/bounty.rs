@@ -146,7 +146,7 @@ impl Parish {
             _ => once,
         };
         let days = first + more * before.count() as f64;
-        let dawn = self.now.next(self.now.daylight()[0] + 1.);
+        let dawn = self.now.next(self.place.daylight(self.now)[0] + 1.);
         dawn.after((days - 1.) * DAY)
     }
 

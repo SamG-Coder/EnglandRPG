@@ -317,7 +317,7 @@ impl Parish {
         let seen = self.folk.get(who).filter(|_| goal.place == self.place);
         seen.map(|it| Vec2::from(it.at)).or_else(|| {
             let rounds = Rounds::at(goal.place);
-            let days = Days::around(self.now);
+            let days = rounds.days(self.now);
             let number = rounds.number(who)?;
             Some(rounds.whereabouts(&days, number, self.now).0)
         })

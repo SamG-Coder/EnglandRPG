@@ -62,6 +62,10 @@ const fn takes(place: Place) -> Takes {
         Place::Way => [42, 46, 70],
         Place::Urquhart => [55, 60, 95],
         Place::Galtres | Place::Border | Place::Drumochter => [26, 28, 44],
+        // the pieces of the road north
+        Place::Vale | Place::Wear | Place::Tweed | Place::Tay | Place::Mounth | Place::Ness => {
+            [34, 38, 58]
+        }
         Place::York => [61, 76, 110],
         Place::Wharram => [63, 88, 105],
     };
@@ -112,6 +116,7 @@ fn may_stay(behind: bool, room: Option<u64>, lost: bool) -> bool {
 const fn reach(place: Place) -> [f32; 2] {
     match place {
         Place::Way => [290., 350.],
+        _ if place.is_on_the_road_north() => [290., 350.],
         _ => [480., 520.],
     }
 }

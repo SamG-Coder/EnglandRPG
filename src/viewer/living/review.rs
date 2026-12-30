@@ -125,12 +125,19 @@ enum Step {
     Fly(flight::Fly),
 }
 
-/// A road in the measures of the way to York, and the keys that stay down.
+/// A road, and the keys that stay down.
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Road {
     line: Course,
+    /// The place in whose measures the line is, the way to York if none is named.
+    #[serde(default = "way")]
+    of: Place,
     keys: String,
+}
+
+fn way() -> Place {
+    Place::Way
 }
 
 /// What both hands do for so many seconds.
@@ -582,8 +589,8 @@ impl Live {
             }
             Step::Road(road) => {
                 let here = self.living.as_ref().context("no living village")?;
-                let lock = Lock::between(here.parish.place, Place::Way);
-                let by = lock.map_or(Vec2::ZERO, |it| it.shift().truncate());
+                let by = Lock::through(here.parish.place, road.of);
+                let by = by.context("no locks lead there")?.truncate();
                 let at = view.eye.truncate() + by;
                 let along = road.line.along(at)[0];
                 let way = road.line.at(along + SEES) - at;
@@ -859,13 +866,9 @@ impl Live {
                     trace.name(&name);
                 }
                 taken.insert(name.clone(), i - first);
-                let at = self
-                    .living
-                    .as_ref()
-                    .context("no living village")?
-                    .parish
-                    .now;
-                println!("{name}: {}. {}.", at.day_name(), at.hour_name());
+                let living = self.living.as_ref().context("no living village")?;
+                let (at, place) = (living.parish.now, living.parish.place);
+                println!("{name}: {}. {}.", at.day_name(), at.hour_name(place));
             }
             if let Some(film) = film.as_mut().filter(|_| i < rolls) {
                 film.write_all(&self.filmed_pixels()?)?;

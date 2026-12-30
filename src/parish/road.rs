@@ -107,7 +107,7 @@ impl Road {
 }
 
 impl Place {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 13] = [
         Self::Wharram,
         Self::York,
         Self::Way,
@@ -115,6 +115,12 @@ impl Place {
         Self::Galtres,
         Self::Border,
         Self::Drumochter,
+        Self::Vale,
+        Self::Wear,
+        Self::Tweed,
+        Self::Tay,
+        Self::Mounth,
+        Self::Ness,
     ];
 
     pub fn of(name: &str) -> Option<Self> {
@@ -131,6 +137,12 @@ impl Place {
             Self::Galtres => "Galtres",
             Self::Border => "Border",
             Self::Drumochter => "Drumochter",
+            Self::Vale => "Vale",
+            Self::Wear => "Wear",
+            Self::Tweed => "Tweed",
+            Self::Tay => "Tay",
+            Self::Mounth => "Mounth",
+            Self::Ness => "Ness",
         }
     }
 }

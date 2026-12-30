@@ -59,7 +59,7 @@ def kale(rng, k, long):
 
 def settle(place):
     """All of it. place is the builder, see urquhart.py."""
-    for k, home in enumerate(place.land.homes):
+    for k, home in enumerate(place.land.steads):
         house(place, k, *home)
     boats(place)
     courts(place)
