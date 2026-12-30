@@ -33,6 +33,7 @@ On 30 December 2026 we put a grid of 25 m over the city. It has 688 spots that o
 | The Minster yard at (-202, -111) and 22 more trees | Boards nailed together round the trunk of a tree | The check of the borders did not know the trees, and fenced the ground on which they stand | Yes. They count as something that stops him |
 | Outside Monk Bar at (85, 97) | A dark line across the road, a step of 15 cm | There the strip begins that the city shares with the road to the village, and nobody had fitted the two | Yes. It is eased onto the ground, `City.eased` |
 | Micklegate at (-634, -620) and two more shops | Two traders stood on one spot, or a trader far from those who bought from him | The front of a shop had been built anew, and only one of them was moved | Yes. `people.shops_again` moves both |
+| The hall in the castle at (-110, -865) | Its foot hung 14 cm above the ground | A footing followed its wall only to the nearest five degrees | Yes. It takes the direction of the stones, `footing.faces` |
 | The far end of the lane to the village at (239, 190) | A slab of turf with a black gap under it | The ground of the city and that of the lane differ by a hand there | No. He goes over to the road long before he gets there |
 | Bishophill at (-546, -760) | A straight line down the middle of the street, dark on one side | None. It is the shade of a roof in the morning sun | Not a fault |
 
@@ -46,6 +47,10 @@ We walked it in steps of 25 m, 64 spots with four pictures each. Ground, ford, b
 | --- | --- | --- | --- |
 | At the end of the first lane, at (425, -150), and in seven bends | One could leave the road through gaps in what stops him and walk to the end of the map | The boxes came from two grids of different size, and in a narrow bend the room beside the road falls to nothing at one line | Yes. `wood.stops` follows the ground that he can reach, and `test_road.py` walks it. 83,000 m² are within reach now, not 594,000 |
 | By the river at (-336, 94), on the heath at (-447, 204), on the slope at (-63, -116), and smaller gaps | Grass went on between two bushes, and there he was stopped by nothing | Nothing had been planted in the gap | Yes. [`gaps.py`](../../tools/way/gaps.py) closes them with dead hedges of cut thorns, as was done then |
+| Beside the road at (90, -15) | The ground was torn, with black patches in the cut | In a bend the ground belongs to the road on both sides of it, and where the two met a wall of half a metre stood | Yes. What the road does to its sides fades out before that line, `Land.room` |
+| Along the whole road, 4,000 spots by the numbers, such as (-256, 71) | A coarser sheet of the ground came up to 9 cm through the finer one | In a hollow its large cells go straight across | Yes. They sag there, `Land.sag`. 1,086 spots of up to 8 cm are left, most of them below 3 cm |
+| The piers of the bridge over the Derwent | Blocks as sharp as if cut yesterday | Plain boxes with a bevel | Yes. Every arris is rounded, more at one corner than at the next |
+| The path at (-130, -22) | One dark triangle as large as a foot | The ground is drawn in cells of half a metre there, and one of them turns away from the morning sun | No. It lies 3 m beside the way |
 
 ## The village
 
@@ -53,6 +58,7 @@ We walked it in steps of 25 m, 64 spots with four pictures each. Ground, ford, b
 | --- | --- | --- | --- |
 | Everywhere but at five houses | Bare lawn, like a golf course | The plots of the story had never been built | Yes. [The other holdings](holding/tofts.md) |
 | All round, from (-201, -327) to (197, 165) | He was stopped in the open by nothing, and beyond lay bare lawn as well | There the map ended | Yes. A bank with a dead hedge and thorns, and behind it stubble, sheep, far hedges and farmsteads |
+| The halls of seven holdings, such as east-3 and west-8 | Nettles grew on the floor | Weeds stand at the foot of a wall, and nobody had said on which side | Yes. None stands within a house, `Commons.roofed` |
 | The western horizon, seen from (-184, -20) | A flat dark board stood against the sky | The land beyond the lane to York lay higher than the hill of the village and ended in the air | Yes. It goes under the hill at its rim, `Lane.sinks` |
 
 ## The check of the borders

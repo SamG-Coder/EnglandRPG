@@ -124,6 +124,26 @@ class Within(unittest.TestCase):
                     self.assertFalse(any(k.startswith('Hearth of') for k in city.patches))
         self.assertGreater(whole, 25)
 
+    def test_a_neighbour_beside_the_landing_or_the_first_step_shuts_the_stairs(self):
+        shut = 0
+        for n, h in enumerate(self.houses):
+            p = h.plan
+            if not p.stairs:
+                continue
+            a, b, c, e = p.stairs
+            head = c-.5*within.LANDING if p.side > 0 else a+.5*within.LANDING
+            corner = lambda x, y, r: [(x-r, y-r), (x+r, y-r), (x+r, y+r), (x-r, y+r)]
+            foot = a-.45 if p.side > 0 else c+.45
+            for x, y in ((head, b-.62), (foot, .5*(b+e))):
+                with self.subTest(house=n, x=x):
+                    home = household.Home(City(), h, (0., 50.*n, 0.), (1., 0.), 1., [corner(x, y, .12)])
+                    if home.whole() or home.why != 'stairs':
+                        self.assertNotEqual(home.why, None)
+                        continue
+                    home.box()
+                    shut += home.boxed
+        self.assertGreater(shut, 25)
+
     def test_one_comes_off_the_stairs_and_to_every_window_above(self):
         rooms = 0
         for n, h in enumerate(self.houses):

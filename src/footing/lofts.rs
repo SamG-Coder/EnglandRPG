@@ -192,7 +192,7 @@ impl Loft {
         };
         let (middle, top) = (0.5 * (y0 + y1), self.long() - 0.5 * self.landing);
         [
-            there(-0.75, middle),
+            there(-0.5, middle),
             there(top, middle),
             there(top, y0 - 0.45),
         ]
