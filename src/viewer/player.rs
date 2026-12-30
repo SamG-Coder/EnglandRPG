@@ -60,7 +60,8 @@ pub(super) struct Carried {
 }
 
 /// A seat before a load, so that the lens has to stay above that. On his way up
-/// to it his view comes round to where the seat looks.
+/// to it his view comes round to where the seat looks, and on his way down to
+/// what he climbs down from.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Seat {
     pub ahead: Vec2,

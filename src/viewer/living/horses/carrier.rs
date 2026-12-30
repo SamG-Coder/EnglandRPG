@@ -464,13 +464,17 @@ impl Carrier {
         self.aside = (there.z + eyes * up + EYE * (1. - up) - stands.z) * Vec3::Z;
         self.eye = Some(stands);
         let way = perch.faces.lerp(perch.ahead, up).normalize_or(perch.ahead);
+        let seat = |ahead: Vec2, comes_round: bool| Seat { ahead, comes_round };
         Some(Carried {
             eye: stands,
             yaw: bearing(way),
-            seat: matches!(self.what, What::Cart(..)).then_some(Seat {
-                ahead: perch.ahead,
-                comes_round: matches!(self.he, Up::Climbs(_)),
-            }),
+            seat: match (&self.what, &self.he) {
+                // He climbs down backwards, and is seen from the road.
+                (_, Up::Descends(_)) => Some(seat(perch.faces, true)),
+                (What::Cart(..), Up::Climbs(_)) => Some(seat(perch.ahead, true)),
+                (What::Cart(..), _) => Some(seat(perch.ahead, false)),
+                _ => None,
+            },
         })
     }
 
