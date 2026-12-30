@@ -301,6 +301,8 @@ fn he_is_tied_to_a_ring_and_stays_there() {
         walk,
         ..horses
     };
+    // On the first day the bay draws the cart to York.
+    it.living.parish.now = it.living.parish.now.after(86_400.);
     it.living.go_on_to(13.);
     let ring = ties().next().unwrap().truncate();
     // By now the bay is in the close and the brown mare at the second ring.
