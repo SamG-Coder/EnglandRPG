@@ -67,6 +67,19 @@ class Scan:
         c = np.floor((p-self.lower)/STEP).astype(int)
         return c[((c >= 0) & (c < self.size)).all(1)]
 
+    def upon(self, at):
+        """The triangles that lie on the sheet. Large ones are cut in four until
+        none of them is longer than forty metres, and what is off it goes."""
+        done = []
+        while len(at):
+            at = at[((at.max(1) > self.lower) & (at.min(1) < self.lower+self.size*STEP)).all(1)]
+            wide = np.linalg.norm(at-np.roll(at, 1, axis=1), axis=2).max(1) > 40.
+            done.append(at[~wide])
+            a, b, c = at[wide].transpose(1, 0, 2)
+            d, e, g = (a+b)/2., (b+c)/2., (c+a)/2.
+            at = np.concatenate([np.stack(q, 1) for q in ((a, d, g), (d, b, e), (g, e, c), (d, e, g))])
+        return np.concatenate(done) if done else at
+
     def earth(self, f):
         """The colour of the ground, from the corners of its faces."""
         ids = np.unique(f)
@@ -86,18 +99,25 @@ class Scan:
                 if (p.max(0) < self.lower).any() or (p.min(0) > self.lower+self.size*STEP).any():
                     continue
                 # Hills go on far beyond the sheet.
-                f = back.reshape(-1, 3)
-                at = p[f]
-                f = f[((at.max(1) > self.lower) & (at.min(1) < self.lower+self.size*STEP)).all(1)]
-                if len(f):
-                    self.full[tuple(self.cells(spread(p, f, .4)).T)] = True
+                at = self.upon(p[back.reshape(-1, 3)])
+                if len(at):
+                    self.full[tuple(self.cells(spread(at.reshape(-1, 2), np.arange(3*len(at)).reshape(-1, 3), .4)).T)] = True
                 continue
             q = np.array(self.patches[name], float)
             q = q[((q[:, :2] > self.lower-20.) & (q[:, :2] < self.lower+self.size*STEP+20.)).all(1)] if abs(q[:, :2]).sum() else q
             if not len(q):
                 continue
+            f = back.reshape(-1, 3)
+            if np.ptp(p, 0).max() > 60.:
+                # A stretch of country rather than a thing: only what lies on the sheet.
+                for x, y, _, yaw, size, *_ in q:
+                    turn = size*np.array([[np.cos(yaw), np.sin(yaw)], [-np.sin(yaw), np.cos(yaw)]])
+                    at = self.upon((p@turn+[x, y])[f])
+                    if len(at):
+                        self.full[tuple(self.cells(spread(at.reshape(-1, 2), np.arange(3*len(at)).reshape(-1, 3), .4)).T)] = True
+                continue
             # one point for every quarter of a metre that a copy covers
-            own = spread(p, back.reshape(-1, 3), .3) if np.ptp(p, 0).max() > .6 else p
+            own = spread(p, f, .3) if np.ptp(p, 0).max() > .6 else p
             own = np.unique(np.round(own/.25), axis=0)*.25
             for r in np.array_split(q, max(1, len(q)*len(own)//6_000_000)):
                 cs, sn = np.cos(r[:, 3])*r[:, 4], np.sin(r[:, 3])*r[:, 4]
