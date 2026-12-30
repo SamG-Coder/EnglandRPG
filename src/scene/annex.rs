@@ -27,8 +27,8 @@ use std::{
 
 /// People have buffers of their own, so what their loader keeps free behind
 /// the village has room for so much.
-const VERTICES: usize = 3_500_000;
-const TRIANGLES: usize = 5_500_000;
+const VERTICES: usize = 5_000_000;
+const TRIANGLES: usize = 8_000_000;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -90,6 +90,46 @@ struct Field {
     lower: [f32; 2],
     shape: [usize; 2],
     height_mm: Vec<i32>,
+    /// So many steps of the village's field lie between two of its points.
+    #[serde(default = "one")]
+    step: usize,
+}
+
+fn one() -> usize {
+    1
+}
+
+/// What lies lower than this many millimetres is no ground.
+const NOTHING: i32 = -300_000;
+
+impl Field {
+    /// How many points of the village's field it covers.
+    fn reach(&self) -> [usize; 2] {
+        self.shape.map(|n| n.saturating_sub(1) * self.step + 1)
+    }
+
+    /// The height at one of these, between its own points the mean of those round it.
+    fn height(&self, column: usize, row: usize) -> i32 {
+        let ([i, u], [j, v]) = (
+            [column / self.step, column % self.step],
+            [row / self.step, row % self.step],
+        );
+        let at = |i: usize, j: usize| self.height_mm[j * self.shape[0] + i];
+        let ([k, l], [u, v, n]) = (
+            [i + usize::from(u > 0), j + usize::from(v > 0)],
+            [u, v, self.step].map(|n| n as f32),
+        );
+        let corners = [at(i, j), at(k, j), at(i, l), at(k, l)];
+        if self.step == 1 {
+            return corners[0];
+        }
+        if corners.iter().any(|z| *z < NOTHING) {
+            return NOTHING;
+        }
+        let [a, b, c, d] = corners.map(|z| z as f32);
+        let mean = (a * (n - u) + b * u) * (n - v) + (c * (n - u) + d * u) * v;
+        (mean / (n * n)).round() as i32
+    }
 }
 
 /// What the village says about its maps, as far as it matters here.
@@ -355,7 +395,7 @@ fn widen(site: &mut Site, field: &Field) -> Result<()> {
     let at = (Vec2::from(field.lower) - Vec2::from(site.lower)) / site.pitch;
     let [low, high] = [
         at.round().min(Vec2::ZERO),
-        (at.round() + Vec2::from(field.shape.map(|n| n as f32)))
+        (at.round() + Vec2::from(field.reach().map(|n| n as f32)))
             .max(Vec2::from(site.shape.map(|n| n as f32))),
     ];
     let [w, h] = (high - low).to_array().map(|n| n as usize);
@@ -378,21 +418,23 @@ fn widen(site: &mut Site, field: &Field) -> Result<()> {
 /// one.
 fn raise(site: &mut Site, field: &Field, sunk: &Outlines) -> Result<()> {
     let at = (Vec2::from(field.lower) - Vec2::from(site.lower)) / site.pitch;
-    let [w, h] = field.shape;
+    let [w, h] = field.reach();
     let [x, y] = at.round().to_array().map(|v| v as usize);
     ensure!(
         at.min_element() >= 0.
             && at.abs_diff_eq(at.round(), 1e-3)
             && x + w <= site.shape[0]
             && y + h <= site.shape[1]
-            && field.height_mm.len() == w * h,
+            && (1..=16).contains(&field.step)
+            && field.height_mm.len() == field.shape[0] * field.shape[1],
         "the added ground does not fit the village's field of heights"
     );
-    for (row, heights) in field.height_mm.chunks_exact(w).enumerate() {
+    for row in 0..h {
         let first = (y + row) * site.shape[0] + x;
-        for (column, (old, &new)) in (site.height_mm[first..].iter_mut().zip(heights)).enumerate() {
+        for (column, old) in site.height_mm[first..first + w].iter_mut().enumerate() {
+            let new = field.height(column, row);
             let at = Vec2::new(column as f32, row as f32) * site.pitch + Vec2::from(field.lower);
-            let only = sunk.hold(at);
+            let only = sunk.hold(at) && (field.step == 1 || new > NOTHING);
             *old = if only { new } else { new.max(*old) };
         }
     }
@@ -535,6 +577,24 @@ mod tests {
             assert_eq!(old.position.z - down, new.position.z);
         }
         fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn ground_with_few_points_goes_on_between_them() {
+        let field = |heights: [i32; 4]| Field {
+            lower: [0., 0.],
+            shape: [2, 2],
+            height_mm: heights.to_vec(),
+            step: 4,
+        };
+        let whole = field([0, 400, 800, 1200]);
+        assert_eq!(whole.reach(), [5, 5]);
+        assert_eq!([whole.height(4, 0), whole.height(0, 4)], [400, 800]);
+        assert_eq!([whole.height(1, 0), whole.height(2, 2)], [100, 600]);
+        // Next to a point without ground there is none, but its own neighbours keep theirs.
+        let rim = field([0, 400, -400_000, 1200]);
+        assert_eq!([rim.height(2, 0), rim.height(4, 2)], [200, 800]);
+        assert!(rim.height(1, 1) <= NOTHING);
     }
 
     #[test]

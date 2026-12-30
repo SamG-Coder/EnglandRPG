@@ -17,6 +17,7 @@ HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city')]
 import annex  # noqa: E402
 import build as city_build  # noqa: E402
+import commons  # noqa: E402
 import cot  # noqa: E402
 import fence  # noqa: E402
 import hem  # noqa: E402
@@ -30,6 +31,7 @@ import street  # noqa: E402
 import tofts  # noqa: E402
 import trods  # noqa: E402
 import wares  # noqa: E402
+import weeds  # noqa: E402
 import within  # noqa: E402
 from kit import unit  # noqa: E402
 from tofts import ABOVE, CELL, ROUND  # noqa: E402
@@ -93,6 +95,14 @@ class Wharram(city_build.City):
         self.taken, self.fields, self.smokes, self.interiors, self.homes, self.lamps, self.seats = [], [], [], [], [], [], []
         self.soil, self.sunk, self.bare, self.lent, self.trees = [], [], [], {}, []
 
+    def village_parts(self):
+        """Everything of the finished village that stands there once and is no ground."""
+        for name in self.village.rows:
+            if not name.startswith('Ground |') and name not in self.land.site['patches']:
+                v, f = self.village.part(name)
+                if len(f):
+                    yield name, v, f
+
     # what stands in more than one place
 
     def laid(self, name, make, at, along=(1., 0.), scale=1., z=None, tilt=1.):
@@ -129,12 +139,22 @@ class Wharram(city_build.City):
                 if t.empty:
                     self.part(f'{OWN}{t.name}, fallen', ruins.fallen(f.name, self.lone('ruin', t.name)).placed((*f.at, f.z), f.along))
                     self.taken += [[f.there(np.array(p)) for p in q] for q in ruins.walls(f.spec)]
+                    self.overgrown(f, self.lone('overgrown', t.name, f.name))
                 else:
                     self.raised(f)
             if not t.empty:
                 self.lived(h)
                 self.kept(h)
             self.fence(h, fenced)
+
+    def overgrown(self, f, rng):
+        """Nettles, elder and grass between the walls of a fallen house."""
+        found, corner = ruins.overgrown(f.spec, rng)
+        for name, q in found:
+            _, count, *_, size = (weeds.KINDS if name.startswith('Weeds') else weeds.MATS)[name.split(' | ')[1]]
+            full = f'{name} {int(rng.integers(count))+1:02}'
+            self.prototype(full, lambda: weeds.make(full)).append([*f.there(q), f.z-.03, float(rng.uniform(0., 6.28)), float(rng.uniform(*size)*(.62 if 'tuft' in name else 1.)), 0., 0.])
+        self.grows('elder' if rng.random() < .7 else 'sloe', f.there(corner), rng.uniform(.55, .85), rng, f.z-float(self.land.height(*f.there(corner)))-.05)
 
     def raised(self, f):
         """A house: a copy of its kind, its walls, and its smoke."""
@@ -274,7 +294,7 @@ class Wharram(city_build.City):
             for k in range(n):
                 p = a+(b-a)*(k+.5)/n
                 at = t.there(p)
-                if side == 0 and abs(p[0]-h.gate[0]) < 1.55:
+                if side == 0 and abs(p[0]-h.gate[0]) < 1.55 or side == 2 and abs(p[0]-h.back[0]) < 1.15 and not t.empty:
                     continue
                 if any(np.hypot(*(at-q)) < 1.1 for q in fenced) or len(self.land.trees) and np.hypot(*(self.land.trees-at).T).min() < .7:
                     continue
@@ -312,10 +332,12 @@ class Wharram(city_build.City):
         p = np.column_stack([q, 0.*old])
         soil = np.array([.80, .655, .53])*np.exp(.55*(noise(p, .9, 311)-.5)+.45*(noise(p, .22, 312)-.5)+.3*(noise(p, 4., 313)-.5))[:, None]
         soil += (np.array([.50, .395, .315])*np.exp(.7*(noise(p, .16, 314)-.5))[:, None]-soil)*dug[:, None]
+        mud = h.mud(*q.T)*worn
+        soil *= (1.-.46*mud)[:, None]
         # The turf of a yard is short and dull.
         row[:, 8:11] += (soil-row[:, 8:11])*worn[:, None]
         row[:, 15] += (-1.02-row[:, 15])*worn
-        row[:, 3] += (.88-row[:, 3])*worn
+        row[:, 3] += (.88-.40*mud-row[:, 3])*worn
         row[:, 7] += (.018-row[:, 7])*worn
         row[:, 2] = z+np.where(rim.ravel(), -.05, ABOVE+.006*(noise(p, .35, 315)-.5))
         high = z.reshape(n, m)
@@ -471,6 +493,51 @@ class Wharram(city_build.City):
                     self.hedge(p, way, long)
 
     # beyond
+
+    def commons(self):
+        """The land between the houses."""
+        self.land_use = commons.Commons(self)
+        self.land_use.grow()
+
+    def strewn(self):
+        """What lies about in the yards: straw and muck, chips by the block, what beasts let
+        fall, and small stones where many feet go."""
+        for h in self.held:
+            t, rng = h.toft, self.lone('strewn', h.toft.name)
+            if t.empty or t.kind == 'bare':
+                continue
+            n = int(6.*t.wide*t.deep)
+            u, v = rng.uniform(-1.5, t.wide+1.5, n), rng.uniform(-2., t.deep+1., n)
+            q = t.there(np.stack([u, v], 1))
+            worn = h.ground(*q.T, np.zeros(n))[1]
+            out = np.min([f.outside(*q.T) for f in h.frames], 0)
+            free = (worn > .4) & (out > .12) & (self.land_use.at(self.land_use.wall, *q.T) > .3)
+            barn = np.min([np.hypot(*(q-d).T) for f in h.frames[1:] for d, _ in f.doors()] or [np.full(n, 99.)], 0)
+            wall = np.exp(-((out-.3)/.45)**2)
+            heaps = noise(np.column_stack([q, 0.*u]), 1.9, 361)
+            blocks = [np.array(r[:2]) for r in self.patches.get(OWN+'Chopping block', ())]
+            wood = np.min([np.hypot(*(q-b).T) for b in blocks] or [np.full(n, 99.)], 0)
+            dice = rng.random(n)
+            for name, many, make, share in (('Litter', 6, street.litter, .07+.32*wall+.55*np.exp(-(barn/2.6)**2)+.30*(heaps > .62)), ('Chips', 3, lambda r: street.sweepings(r, 'Chips'), .9*np.exp(-(wood/.85)**2)),
+                                             ('Hoof', 3, lambda r: street.sweepings(r, 'Hoof'), .015+.10*np.exp(-(barn/3.4)**2)), ('Grit', 4, street.grit, .30),
+                                             ('Kitchen', 4, lambda r: street.sweepings(r, 'Kitchen'), .05*wall)):
+                on = free & (rng.random(n) < share)
+                x, y = q[on].T
+                z, dx, dy = self.yard_top(h, x, y)
+                for a, b, c, d, e, k, s in zip(x, y, z, dx, dy, rng.integers(many, size=on.sum()), rng.uniform(.7, 1.15, on.sum())):
+                    self.prototype(f'{OWN}{name} {k+1}', lambda: make(self.own(name, int(k)))).append([a, b, c+.002, float(rng.uniform(0., 6.28)), s, d, e])
+
+    def yard_top(self, h, x, y):
+        """The ground of a yard that one sees, and its fall."""
+        def at(x, y):
+            old = self.land.old.at(np.stack([x, y], 1))[:, 2]
+            z = h.ground(x, y, old)[0]
+            low = np.min([f.outside(x, y) for f in h.frames], 0) < ROUND-.4
+            return np.where(low, z, np.maximum(z, old))+ABOVE
+        if not len(x):
+            return x, x, x
+        e = .15
+        return at(x, y), (at(x+e, y)-at(x-e, y))/(2*e), (at(x, y+e)-at(x, y-e))/(2*e)
 
     def turf(self):
         """Tufts where the prepared village has none: on the lawns at its rim, and beyond
@@ -631,7 +698,7 @@ class Wharram(city_build.City):
             for of in (self.patches, self.stock, self.solids):
                 of.pop(name, None)
         meshes = [(name, *mesh) for name, mesh in self.parts]+[(name, *self.stock[name].arrays()) for name in sorted(self.stock)]
-        kinds = {kit.KINDS[int(k)] for _, v, _ in meshes for k in np.unique(v[:, 12])}-{'plain'}
+        kinds = {kit.KINDS[int(k)] for _, v, _ in meshes for k in np.unique(v[:, 12])}-{'plain', 'blades'}
         # Where the village has no such map the nearest one serves.
         names = ['ground']+sorted({INSTEAD.get(k, k) for k in kinds}-{'ground'})
         looks = {k: (names.index(INSTEAD.get(k, k)), *self.village.surface(INSTEAD.get(k, k))) for k in kinds}
@@ -645,6 +712,8 @@ class Wharram(city_build.City):
             full = np.zeros((len(v), 16), '<f4')
             full[:, :3], full[:, 4:7], full[:, 8:11] = v[:, :3], v[:, 3:6], v[:, 6:9]
             full[:, 3], full[:, 7], full[:, 14] = v[:, 9], .04, -1.
+            leaf = v[:, 12].astype(int) == kit.KIND['blades']                # lets light through
+            full[leaf, 15] = v[leaf, 13]
             for kind, (k, mean, dull, metres) in looks.items():
                 ids = v[:, 12].astype(int) == kit.KIND[kind]
                 full[ids, 8:11] = np.clip(v[ids, 6:9]/mean, .001, 2.)
@@ -687,7 +756,7 @@ def main():
     clock = time.time()
     it = Wharram(sys.argv[1], sys.argv[2])
     print('village', round(time.time()-clock, 1), flush=True)
-    for step in ('holdings', 'lanes', 'ring', 'turf', 'country', 'people'):
+    for step in ('holdings', 'lanes', 'ring', 'commons', 'strewn', 'turf', 'country', 'people'):
         getattr(it, step)()
         print(step, round(time.time()-clock, 1), flush=True)
     it.write()

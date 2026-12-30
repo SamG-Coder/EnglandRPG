@@ -79,25 +79,25 @@ TOFTS = (
     Toft('west-2', (-4.5, -50.5), W, 16., 38., 'Broad', 'Barn', kind='rich'),
     Toft('west-3', (-4., -33.8), W, 14., 34., 'Low', kind='ale', garden=False, drinks=(7.75, 11.2)),
     Toft('west-7', (-1.6, 42.), W, 17.5, 38., 'Long', 'Barn', kind='rich'),
-    Toft('west-8', (1., 83.5), W, 15., 34., 'Old', kind='bare'),
-    Toft('west-9', (1., 99.), W, 18., 34., 'Broad', 'Byre', kind='plain'),
-    Toft('west-10', (1., 117.5), W, 18., 34., 'Low', 'Byre', kind='poor'),
-    Toft('west-11', (1., 136.), W, 17., 32., 'Long', 'Byre', kind='spinner'),
-    Toft('north-1', (27.5, 65.8), N, 18.5, 24., 'Low', long=True, kind='plain'),
+    Toft('west-8', (1., 83.5), W, 15., 34., 'Squat', kind='bare'),
+    Toft('west-9', (1., 99.), W, 18., 34., 'Grey', 'Byre', kind='plain'),
+    Toft('west-10', (1., 117.5), W, 18., 34., 'Clay', 'Byre', kind='poor'),
+    Toft('west-11', (1., 136.), W, 17., 32., 'Shared', 'Byre', kind='spinner'),
+    Toft('north-1', (27.5, 65.8), N, 18.5, 24., 'Limed', long=True, kind='plain'),
     Toft('north-2', (47., 66.), N, 18.5, 23., 'Old', long=True, kind='plain'),
-    Toft('north-3', (66.5, 69.4), N, 20., 25., 'Broad', long=True, kind='rich'),
-    Toft('north-4', (87.5, 70.6), N, 18., 23., 'Low', long=True, kind='ale'),
+    Toft('north-3', (66.5, 69.4), N, 20., 25., 'Tall', long=True, kind='rich'),
+    Toft('north-4', (87.5, 70.6), N, 18., 23., 'Narrow', long=True, kind='ale'),
     Toft('north-5', (111.4, 74.2), (-.22, .98), 15.5, 20., 'Small', long=True, empty=True, garden=False),
     Toft('north-6', (128.4, 79.2), (-.22, .98), 13., 20., 'Small', long=True, kind='bare', garden=False),
-    toft('east-2', east(9., 19., 'Low', kind='plain')),
+    toft('east-2', east(9., 19., 'Clay', kind='plain')),
     toft('east-3', east(38., 19., 'Broad', kind='rich')),
-    toft('east-4', east(57.4, 18.5, 'Small', kind='bare', garden=False)),
-    toft('east-5', east(76.4, 19., 'Broad', kind='rich')),
+    toft('east-4', east(57.4, 18.5, 'Squat', kind='bare', garden=False)),
+    toft('east-5', east(76.4, 19., 'Grey', kind='rich')),
     toft('east-6', east(95.2, 18., 'Low', empty=True, garden=False)),
     toft('east-7', east(113.8, 18.5, 'Old', kind='spinner')),
     toft('east-8', east(131.5, 16., 'Small', kind='poor', garden=False)),
-    Toft('south-1', (-10.5, -103.), E, 18., 17., 'Small', long=True, kind='poor', garden=False),
-    Toft('church-1', (-51.5, -178.5), E, 16.5, 24., 'Low', kind='plain', out=6.),
+    Toft('south-1', (-10.5, -103.), E, 18., 17., 'Narrow', long=True, kind='poor', garden=False),
+    Toft('church-1', (-51.5, -178.5), E, 16.5, 24., 'Limed', kind='plain', out=6.),
     Toft('church-2', (-46., -161.), E, 15., 22., 'Small', kind='poor', out=6.),
     # Where the older manor had stood in the south nobody has lived for a hundred years.
     Toft('Old manor 1', (-115., -92.), N, 19., 37., 'Broad', empty=True, garden=False),
@@ -205,6 +205,7 @@ class Holding:
             near = self.house_ends()+5.
             self.frames += [f for f in (placed(toft, name, height, trees, rng, [self.house], near=near) for name in (toft.barn, 'Byre')) if f][:1]
         self.gate = np.array([float(np.clip(self.before()[0], 2.2, toft.wide-2.2)), 0.])
+        self.back = np.array([1.5 if self.before()[0] < .5*toft.wide else toft.wide-1.5, toft.deep])
         self.bed = self.beds() if toft.garden and not toft.empty else None
         self.lines = self.ways()
 
@@ -243,6 +244,9 @@ class Holding:
         if self.bed is not None:
             a, b, c, d = self.bed
             lines.append([yard, np.array([np.clip(yard[0], a, c), b-.4])])
+        if not t.empty:
+            # Behind the house one goes on into the croft.
+            lines.append([yard]+self.round_behind()+[self.back, self.back+[0., 9.]])
         lines = [bent(np.array(line, float).reshape(-1, 2), self.rng) for line in lines]
         if t.drinks is not None:
             # Where the neighbours stand every evening the grass is gone.
@@ -250,6 +254,20 @@ class Holding:
             lines += [np.array(t.drinks)+r*np.hstack([np.cos(a), np.sin(a)]) for r in (.7, 1.8)]
             lines.append(np.array([t.drinks, yard], float))
         return lines
+
+    def round_behind(self):
+        """Points between the yard and the gap at the back that keep clear of what is built."""
+        out = []
+        for v in np.arange(self.before()[1]+3., self.toft.deep-1., 3.):
+            u = np.linspace(1., self.toft.wide-1., 25)
+            q = self.toft.there(np.stack([u, 0.*u+v], 1))
+            far = np.min([f.outside(*q.T) for f in self.frames], 0)
+            free = far > 1.2
+            if free.any():
+                last = out[-1][0] if out else self.before()[0]
+                cost = abs(u-self.back[0])*.35+abs(u-last)*.65+np.where(free, 0., 99.)
+                out.append(np.array([u[cost.argmin()], v]))
+        return out
 
     def beside(self, u, v):
         """Metres from the nearest way."""
@@ -261,6 +279,21 @@ class Holding:
                 t = np.clip((p-a)@d/max(d@d, 1e-9), 0., 1.)
                 best = np.minimum(best, np.hypot(*(p-a-t[:, None]*d).T))
         return best
+
+    def mud(self, x, y):
+        """Where the ground stays wet: before the doors, where beasts go in and out, and round
+        the dung."""
+        t = self.toft
+        if t.empty:
+            return np.zeros(np.shape(x))
+        p = np.stack([np.asarray(x, float), np.asarray(y, float), 0.*np.asarray(x, float)], 1)
+        wild = noise(p, 1.1, 304)-.5+.5*(noise(p, .35, 305)-.5)
+        out = np.zeros(len(p))
+        for n, f in enumerate(self.frames):
+            for q, _ in f.doors():
+                far = np.hypot(p[:, 0]-q[0], p[:, 1]-q[1])
+                out = np.maximum(out, (.72 if n == 0 else 1.)*smooth(((1.2 if n == 0 else 2.3)+1.9*wild-far)/.8))
+        return out
 
     def ground(self, x, y, old):
         """What has been made of the ground at points whose old heights are given: the
@@ -277,12 +310,12 @@ class Holding:
             z += (f.z-SILL+.03*fine-z)*level
             u, v = f.own(x, y)
             # Where they work before the front the ground is bare.
-            yard = np.maximum(np.maximum(-u-.2, u-f.long-.2), np.maximum(v, -v-(5.2 if f is self.house else 4.)))
-            worn = np.maximum(worn, lived*smooth((.9-yard+2.2*wild+1.2*fine)/1.4)*np.clip(.62+.9*fine, 0., 1.))
-            worn = np.maximum(worn, .9*lived*smooth((.55-abs(d-.35)+.3*fine)/.3))
+            yard = np.maximum(np.maximum(-u-.6, u-f.long-.6), np.maximum(v, -v-(6.4 if f is self.house else 4.6)))
+            worn = np.maximum(worn, lived*smooth((1.0-yard+2.6*wild+1.2*fine)/1.4)*np.clip(.80+.9*fine, 0., 1.))
+            worn = np.maximum(worn, .95*lived*smooth((.70-abs(d-.35)+.4*fine)/.3))
         u, v = t.own(x, y)
         far = self.beside(u, v)
-        path = smooth((.52+.95*wild+.7*fine-far)/.50)*lived
+        path = smooth((.62+.95*wild+.7*fine-far)/.50)*lived
         worn = np.maximum(worn, path*np.clip(.75+.6*fine, 0., 1.))
         z -= .045*path*smooth((ROUND-self.house.outside(x, y))/1.) if len(self.frames) else 0.
         dug = np.zeros(len(x))

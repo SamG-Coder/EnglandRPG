@@ -93,7 +93,7 @@ class Houses(unittest.TestCase):
         for name, spec in cot.KINDS.items():
             _, walls = cot.shell(name)
             hall = cot.Hall(spec)
-            for q, y in ((hall.doors[0], 0.), *([(hall.yard, hall.deep)] if hall.through else [])):
+            for q, y in (*((q, 0.) for q in hall.doors), *([(hall.yard, hall.deep)] if hall.through else [])):
                 x = .5*(q['a']+q['b'])
                 for a, b, c, d in walls:
                     self.assertFalse(a-.3 < x < c+.3 and b < y+.4 and d > y-.4, name)

@@ -1,7 +1,7 @@
 """The houses of Wharram Percy that the prepared village did not have: crucks,
 daub on a foot of chalk, straw, and a hall with an open hearth in its middle.
 
-A house is a front of five kinds with copies, as in York, and its household is
+A house is a front of twelve kinds with copies, as in York, and its household is
 one of its own. household.py furnishes it. What it asks of a house stands in Hall:
 x goes along the front from its left end and y into the house. docs/history/place.md
 has the measures of the houses that were dug there."""
@@ -48,6 +48,42 @@ KINDS = {
         'S': [('door', .75, 1.75, 0., 1.86), ('half', -1.95, -1.40, 1.00, 1.56)], 'N': [('half', -.35, .20, 1.04, 1.58)],
         'E': [('open', -.26, .26, 1.06, 1.60)]}, (-.30, ),
         spring=2.16, pitch=1.20, drip=.33, wash=(.420, .330, .235), straw=(.232, .168, .104), vent=-1.05, ageing=.80, liggers=2),
+    # a house with its beasts under the same roof, who go in by a door of their own
+    'Shared': plan('Shared', 15.4, 5.3, 5206, {
+        'S': [('door', -1.95, -.90, 0., 1.96), ('door', 3.35, 4.65, 0., 1.98), ('half', -5.70, -5.05, 1.06, 1.68)],
+        'N': [('door', -1.90, -.88, 0., 1.92), ('half', -4.35, -3.75, 1.10, 1.66)]}, (-4.20, .25, 2.85),
+        spring=2.32, pitch=1.13, drip=.40, wash=(.372, .286, .196), straw=(.268, .204, .128), vent=-3.10, ageing=.72, liggers=0, stone_spacing=.84,
+        spall=('S', 5.9, .70, .50, .30)),
+    # walls limed not long ago, and new straw
+    'Limed': plan('Limed', 10.9, 5.6, 5207, {
+        'S': [('door', 1.05, 2.10, 0., 1.98), ('open', -1.75, -1.0, 1.05, 1.76), ('open', -4.30, -3.65, 1.08, 1.70)],
+        'N': [('door', 1.08, 2.08, 0., 1.94)], 'E': [('half', -.30, .28, 1.12, 1.70)]}, (-2.55, .05, 3.30),
+        spring=2.44, pitch=1.04, drip=.36, wash=(.640, .590, .495), straw=(.392, .284, .154), vent=-2.10, ageing=.16, liggers=1, stone_spacing=1.12),
+    # the brown clay as it was laid on, never limed
+    'Clay': plan('Clay', 9.4, 5.1, 5208, {
+        'S': [('door', -2.10, -1.10, 0., 1.90), ('half', 1.05, 1.70, 1.02, 1.62)], 'N': [('door', -2.08, -1.12, 0., 1.86)],
+        'E': [('open', -.62, -.04, 1.04, 1.60)]}, (-.35, 2.35),
+        spring=2.20, pitch=1.16, drip=.36, wash=(.330, .236, .148), straw=(.302, .222, .132), vent=.80, ageing=.44, liggers=0, stone_spacing=.92),
+    # old straw, grey and mended in two places
+    'Grey': plan('Grey', 11.0, 5.5, 5209, {
+        'S': [('door', .30, 1.35, 0., 1.94), ('half', 3.05, 3.70, 1.04, 1.68), ('open', -3.15, -2.45, 1.04, 1.70)],
+        'N': [('door', .32, 1.33, 0., 1.90)]}, (-3.85, -.95, 2.55),
+        spring=2.30, pitch=1.15, drip=.42, wash=(.465, .372, .262), straw=(.246, .186, .120), vent=-1.45, ageing=.86, liggers=1,
+        patch=('S', -4.2, 1.1, .7, .8)),
+    # a widow's one room, its daub fallen off beside the door
+    'Squat': plan('Squat', 8.2, 4.6, 5210, {
+        'S': [('door', -1.70, -.72, 0., 1.84), ('half', 1.25, 1.80, 1.00, 1.54)], 'N': [('half', .60, 1.12, 1.02, 1.54)]}, (.40, ),
+        spring=2.10, pitch=1.22, drip=.34, wash=(.395, .318, .232), straw=(.212, .160, .108), vent=1.05, ageing=.97, liggers=0, stone_spacing=.78,
+        spall=('S', 2.9, .62, .44, .36), patch=('S', .15, 1.0, .6, .5)),
+    # higher walls, a larger window: the house of somebody with three oxgangs
+    'Tall': plan('Tall', 12.6, 5.8, 5213, {
+        'S': [('door', 2.05, 3.15, 0., 2.04), ('open', -1.10, -.20, 1.08, 1.90), ('open', -4.60, -3.85, 1.10, 1.84)],
+        'N': [('door', 2.08, 3.12, 0., 1.98), ('half', -2.80, -2.20, 1.14, 1.76)], 'W': [('open', -.34, .34, 1.18, 1.86)]}, (-3.00, .70, 4.30),
+        spring=2.62, pitch=.98, drip=.36, wash=(.560, .468, .338), straw=(.345, .246, .138), vent=-1.95, ageing=.34, liggers=2, stone_spacing=1.06),
+    # long and low, one bay deep
+    'Narrow': plan('Narrow', 10.6, 4.4, 5214, {
+        'S': [('door', -.55, .45, 0., 1.86), ('half', -3.80, -3.20, 1.02, 1.58), ('half', 2.90, 3.45, 1.02, 1.58)], 'N': [('door', -.52, .42, 0., 1.84)]}, (-2.60, 1.60),
+        spring=2.14, pitch=1.24, drip=.35, wash=(.430, .352, .262), straw=(.284, .204, .118), vent=2.35, ageing=.58, liggers=1, stone_spacing=.88),
 }
 BARNS = {
     'Barn': plan('Barn', 12.4, 5.4, 5211, {'S': [('pair', -1.20, 1.20, 0., 2.20)], 'N': [('outer', -.65, .65, 0., 2.0)]}, (-3.70, -1.60, 1.60, 3.75),

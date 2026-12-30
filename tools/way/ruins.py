@@ -91,9 +91,13 @@ def fallen(name, rng):
     flat = np.stack([x.ravel(), y.ravel(), 0.*x.ravel()], 1)+seed
     z = (-.03+.30*np.clip(noise(flat, 1.3, 356)-.38, 0., 1.)+.08*(noise(flat, .3, 357)-.5)).reshape(x.shape)
     r = np.stack([x, y, z], -1)
-    tone = np.array([.092, .072, .047])*np.exp(.9*(noise(flat, .5, 358)-.5)+.5*(noise(flat, .09, 359)-.5))[:, None]
-    moss = smooth((noise(flat, 1.1, 360)-.5)/.12)[:, None]
-    tone = tone+(np.array([.042, .055, .018])-tone)*.65*moss
+    # Straw that has rotted to earth, crumbled daub and chalk, and over most of it moss and grass.
+    tone = np.array([.118, .094, .064])*np.exp(.9*(noise(flat, .5, 358)-.5)+.7*(noise(flat, .09, 359)-.5))[:, None]
+    lime = smooth((noise(flat, .8, 363)-.56)/.10)[:, None]*smooth((noise(flat, .16, 364)-.42)/.12)[:, None]
+    tone = tone+(np.array([.260, .235, .190])-tone)*.55*lime
+    rim = np.minimum(np.minimum(x, wide-x), np.minimum(y, deep-y)).ravel()
+    moss = smooth((noise(flat, 1.1, 360)+.5*(noise(flat, .22, 365)-.5)+.22*np.exp(-rim/.5)-.40)/.16)[:, None]
+    tone = tone+(np.array([.068, .086, .028])*np.exp(.8*(noise(flat, .12, 366)-.5))[:, None]-tone)*.80*moss
     i, j = (k.ravel() for k in np.meshgrid(np.arange(39), np.arange(39), indexing='ij'))
     k = i*40+j
     m.add(r, unit(np.cross(np.gradient(r, axis=0), np.gradient(r, axis=1))), r[..., :2], tone, 'earth',
@@ -114,6 +118,28 @@ def fallen(name, rng):
             faces_ = np.concatenate([np.stack([k, k+14, k+15], 1), np.stack([k, k+15, k+1], 1)])
             m.add(r, unit(n*np.sign(n[..., 2:])), r[..., :2], tone, 'earth', faces_ if way > 0. else faces_[:, ::-1], .95)
     return m
+
+
+def overgrown(spec, rng):
+    """What has come up between the walls: kind, place from the corner of the house, and size.
+    Nettles like the old dung and the ash, and elder the foot of a wall."""
+    x0, y0, x1, y1 = spec.bounds
+    wide, deep = x1-x0, y1-y0
+    n = int(3.4*wide*deep)
+    p = np.stack([rng.uniform(.35, wide-.35, n), rng.uniform(.35, deep-.35, n)], 1)
+    flat = np.column_stack([p, 0.*p[:, 0]])+rng.uniform(0., 90., 3)
+    rich = noise(flat, 2.1, 367)
+    edge = np.minimum(np.minimum(p[:, 0], wide-p[:, 0]), np.minimum(p[:, 1], deep-p[:, 1]))
+    out, pick = [], rng.random(n)
+    for q, r, e, k in zip(p, rich, edge, pick):
+        if r > .54 and k < .50:
+            out.append(('Weeds | Nettle', q))
+        elif k > .93:
+            out.append(('Weeds | '+str(rng.choice(['Dock', 'Mugwort', 'Burdock', 'Thistle'])), q))
+        elif k < .34+.3*np.exp(-e/.4):
+            out.append(('Sward | Rough tuft', q))
+    corner = np.array([rng.choice([.9, wide-.9]), rng.choice([.8, deep-.8])])
+    return out, corner
 
 
 def walls(spec):
