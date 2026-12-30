@@ -119,7 +119,7 @@ pub struct Driver {
     pool: vk::DescriptorPool,
     set: vk::DescriptorSet,
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 4],
+    pipes: [vk::Pipeline; 5],
     neural_first: bool,
     ray: bool,
     neural: Option<neural::Pass>,
@@ -245,7 +245,7 @@ impl Driver {
             pool: vk::DescriptorPool::null(),
             set: vk::DescriptorSet::null(),
             layout: vk::PipelineLayout::null(),
-            pipes: [vk::Pipeline::null(); 4],
+            pipes: [vk::Pipeline::null(); 5],
             neural_first: profile.neural_first(),
             ray: profile.denoises(),
             neural,
@@ -502,6 +502,7 @@ impl Driver {
                 } else {
                     include_bytes!(concat!(env!("OUT_DIR"), "/sr_soft.spv")).as_slice()
                 },
+                include_bytes!(concat!(env!("OUT_DIR"), "/soft_gather.spv")).as_slice(),
             ]
             .into_iter()
             .enumerate()
@@ -654,15 +655,15 @@ impl Driver {
     /// The picture for the screen. `soft` says that a lens with an opening has
     /// taken it.
     pub fn display(&self, q: &Queue, set: vk::DescriptorSet, soft: bool) {
-        if soft {
+        for pass in [3, 4].into_iter().filter(|_| soft) {
             q.barrier(
                 Stage::ALL_COMMANDS,
                 Stage::COMPUTE_SHADER,
                 Access::MEMORY_WRITE,
                 Access::SHADER_READ | Access::SHADER_WRITE,
             );
-            self.dispatch(q, set, 3, self.images[0].0);
-            q.probe("soft field");
+            self.dispatch(q, set, pass, self.images[0].0);
+            q.probe("soft picture");
         }
         q.barrier(
             Stage::ALL_COMMANDS,

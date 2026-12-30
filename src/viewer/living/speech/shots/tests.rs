@@ -60,15 +60,6 @@ fn a_face_has_its_place_and_room_before_it_whoever_speaks() {
                 let high = (least..0.8).contains(&at.y);
                 assert!(at.x.abs() < most && high, "{want:?}: {at}");
                 if both {
-                    0.8
-                } else {
-                    0.62
-                };
-                assert!(
-                    at.x.abs() < most && (0. ..0.8).contains(&at.y),
-                    "{want:?}: {at}"
-                );
-                if both {
                     // Neither of the two is cut off.
                     let other = on_film(&seen, all[want.with].eyes);
                     assert!(

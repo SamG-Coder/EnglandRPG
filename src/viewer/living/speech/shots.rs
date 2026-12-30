@@ -297,6 +297,12 @@ impl Set<'_> {
         for strict in [true, false] {
             for shot in std::iter::once(&want.shot).chain(instead(want.shot)) {
                 for (mut from, fov, opening) in places(*shot, apart) {
+                    if matches!(shot, Shot::Both | Shot::Wide) {
+                        // Somebody on a horse and somebody beside it both have
+                        // their heads in the picture from further away.
+                        let half = from.length() * (0.5 * fov.to_radians()).tan() / WIDE;
+                        from *= (rise.abs() / (0.85 * half)).max(1.);
+                    }
                     from.z += match shot {
                         Shot::Over | Shot::Heard => (0.75 * rise).clamp(-0.7, 0.9),
                         Shot::Close => (0.45 * rise).clamp(-0.35, 0.45),

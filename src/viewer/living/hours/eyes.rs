@@ -54,6 +54,10 @@ const NIGHT: f32 = 1.6;
 /// than for the place around him, though by no more stops than this. C
 const CLEAR: f32 = 0.27;
 const FURTHER: f32 = 12.;
+/// Where he is brighter than this a lamp stands too near to him, and they close
+/// by so many stops at the most. C
+const GLARES: f32 = 0.46;
+const CLOSES: f32 = 1.6;
 /// Seconds in which most of a change is over, when they close and when they
 /// open. The last bit goes slower still, so that they do not follow every
 /// flicker.
@@ -104,6 +108,9 @@ pub(super) struct Eyes {
     /// how many more for the man on a page, once they have seen him.
     pub open: Option<f32>,
     pub page: Option<f32>,
+    /// By how many stops they close for him where a torch lights him too much,
+    /// less than nothing then.
+    pub glare: f32,
     /// How far they live by a fire, up to one, and by how many stops its
     /// light has more of red than of green.
     pub fire: f32,
@@ -262,6 +269,11 @@ impl Eyes {
                 });
                 let now = |then| follow(then, goal, look.seconds);
                 self.page = Some(self.page.map_or(goal, now));
+                let less = enough(-CLOSES, 0., |less| {
+                    self.looks(seen, before + less, self.held, 1.) < GLARES
+                });
+                let less = if less > -0.02 { 0. } else { less };
+                self.glare = follow(self.glare, less, look.seconds);
                 return;
             }
             // The last picture shows another place.
@@ -280,7 +292,7 @@ impl Eyes {
             }
             _ => {}
         }
-        self.page = None;
+        (self.page, self.glare) = (None, 0.);
         self.held = self.holds(self.open.unwrap_or(first), self.shade, &at.light);
     }
 

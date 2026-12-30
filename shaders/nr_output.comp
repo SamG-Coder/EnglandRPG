@@ -12,6 +12,7 @@ layout(set=1,binding=10,rgba8) readonly uniform image2D nrControl;
 #include "nr_view.glsl"
 #include "nr_light.glsl"
 
+#define SOFT_SCREEN
 #include "soft.glsl"
 
 void main() {

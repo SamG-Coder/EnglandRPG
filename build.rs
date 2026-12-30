@@ -22,7 +22,7 @@ fn main() {
 }
 
 /// The entry points of the game. The first ones take the compiler longest.
-const SHADERS: [&str; 37] = [
+const SHADERS: [&str; 38] = [
     "support",
     "field_edges",
     "trace",
@@ -46,6 +46,7 @@ const SHADERS: [&str; 37] = [
     "rr_input",
     "sr_display",
     "sr_soft",
+    "soft_gather",
     "nr_input",
     "nr_output",
     "nr_soft",

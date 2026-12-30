@@ -297,3 +297,44 @@ fn a_chin_without_a_mouth_goes_with_the_head_as_well() {
         }
     }
 }
+
+/// In a form with fewer faces both lips share the points of the line.
+#[test]
+fn lips_that_share_their_points_let_go_of_each_other() {
+    let mut f = face(0.02);
+    for [upper, lower, roof, floor] in &f.seam {
+        for k in &mut f.triangles {
+            *k = match *k {
+                k if k == *lower => *upper,
+                k if k == *floor => *roof,
+                k => k,
+            };
+        }
+    }
+    let count = f.points.len() as u32;
+    let both = part(0.02, &mut f.triangles, |k| f.points[k as usize]);
+    assert_eq!(both.len(), 2 * SPAN);
+    let of = |k: u32| {
+        let k = if k < count {
+            k
+        } else {
+            both[(k - count) as usize]
+        };
+        f.points[k as usize]
+    };
+    let mut lips = [vec![], vec![]];
+    for t in f.triangles.chunks_exact(3) {
+        let middle = t.iter().map(|k| of(*k)).sum::<Vec3>() / 3.;
+        let x = middle.x;
+        let line = 1.55 - 0.004 * ((x - 0.0004) / 0.031).powi(4);
+        lips[usize::from(middle.z < line)].extend_from_slice(t);
+    }
+    let [upper, lower] = lips;
+    assert!(upper.iter().all(|k| *k < count));
+    assert!(!lower.iter().any(|k| upper.contains(k)));
+    // Lips that have their own points already stay as they are.
+    let mut whole = face(0.02);
+    let before = whole.triangles.clone();
+    assert!(part(0.02, &mut whole.triangles, |k| whole.points[k as usize]).is_empty());
+    assert_eq!(whole.triangles, before);
+}

@@ -1,6 +1,5 @@
-// The small picture for soft.glsl. Before the includer comes softTap(), the
+// The first small picture for soft.glsl. Before the includer comes softTap(), the
 // colour of a pixel for the screen, and how large that screen is.
-#define SOFT_FIELD
 #include "soft.glsl"
 
 void main() {
@@ -14,5 +13,5 @@ void main() {
     for(int k=0;k<4;k++)light+=softLight(softTap(clamp(base+ivec2(k&1,k>>1),ivec2(0),size-1)));
     uint i=indexOf(uvec2(at));
     float far=hitInfo[i].z==0u?1.e4:guide[i].w;
-    counts[i]=floatBitsToUint(vec4(.25*light,softDisc(far,size)));
+    counts[i]=floatBitsToUint(vec4(.25*light,softDisc(far)));
 }

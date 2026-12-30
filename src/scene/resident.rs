@@ -675,12 +675,40 @@ impl Outfit {
                 } else {
                     coverage::sort(&mut item, &self.hidden, self.change, vertices, indices)?
                 };
+                scene.vertices.truncate(start + item.vertices);
+                scene.indices.truncate(first + 3 * item.triangles);
+                // A form with fewer faces has points that belong to both lips.
+                let whole = item.sections.first().filter(|s| s.layer == Layer::Skin);
+                if light && let (Some(a), Some(skin)) = (&actor, whole) {
+                    let (skin, rest) = scene.indices[first..].split_at_mut(3 * skin.triangles);
+                    let next = skin.iter().max().map_or(0, |k| k + 1);
+                    let own = &scene.vertices[start..];
+                    let point = |k: u32| own[k as usize].position.truncate();
+                    let both = mouth::part(a.walk.stature, skin, point);
+                    for k in rest.iter_mut().filter(|k| **k >= next) {
+                        *k += both.len() as u32;
+                    }
+                    let copies = Vec::from_iter(both.iter().map(|&k| own[k as usize]));
+                    let at = start + next as usize;
+                    scene.vertices.splice(at..at, copies);
+                    item.vertices += both.len();
+                    // Everything behind the skin lies so much further on.
+                    let halves = |s: Stretch| {
+                        let cut = next.saturating_sub(s.to).min(s.count);
+                        let behind = Stretch {
+                            from: s.from + cut,
+                            to: s.to + cut + both.len() as u32,
+                            count: s.count - cut,
+                        };
+                        [Stretch { count: cut, ..s }, behind]
+                    };
+                    strands = strands.into_iter().flat_map(halves).collect();
+                    strands.retain(|s| s.count > 0);
+                }
                 strands.iter_mut().for_each(|s| s.to += start as u32);
                 if let Some(a) = &mut actor {
                     a.strands = strands;
                 }
-                scene.vertices.truncate(start + item.vertices);
-                scene.indices.truncate(first + 3 * item.triangles);
             }
             bulk::each(&mut scene.indices[first..], |_, piece| {
                 for i in piece {

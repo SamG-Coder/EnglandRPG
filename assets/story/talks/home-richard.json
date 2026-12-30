@@ -5,7 +5,7 @@
  "with": "richard",
  "days": ["1368-09-04", "1368-09-09"],
  "comes": 9,
- "stands": {"richard": [[-0.9, -17.5], [2.6, -26]]},
+ "stands": {"richard": [[0.2, -14.1], [0.9, -26]]},
  "parts": {
   "start": [
    {"who": "richard", "say": "You came in at Hull.", "shot": "both"},

@@ -6,6 +6,7 @@
 #include "film.glsl"
 #include "finish.glsl"
 
+#define SOFT_SCREEN
 #include "soft.glsl"
 
 void main() {

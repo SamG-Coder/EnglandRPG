@@ -76,31 +76,34 @@ struct Share {
     head: f32,
 }
 
-impl Mouth {
-    /// `None` when the skin has no lips that could part. `lining` says which
-    /// points line the mouth. The weights are those that a place alone does
-    /// not tell.
-    pub fn read(
-        walk: &Walk,
-        skin: &[u32],
-        point: impl Fn(u32) -> Vec3,
-        lining: impl Fn(u32) -> bool,
-    ) -> Option<(Self, Overrides)> {
-        let up = Vec3::Z * walk.stature;
+/// The line where the lips meet, the places on it, and the triangles around it
+/// by where they begin among all of the skin.
+struct Meets {
+    mouth: Mouth,
+    met: Vec<IVec3>,
+    faces: Vec<usize>,
+}
+
+fn key(p: Vec3) -> IVec3 {
+    (p * 1e5).round().as_ivec3()
+}
+
+impl Meets {
+    fn find(stature: f32, skin: &[u32], point: impl Fn(u32) -> Vec3) -> Option<Self> {
+        let up = Vec3::Z * stature;
         let near = |p: Vec3| {
             let d = p - up - Vec3::new(0., LIPS.x, LIPS.y);
             d.x.abs() < 0.045 && (-0.02..0.05).contains(&d.y) && d.z.abs() < 0.022
         };
-        let key = |p: Vec3| (p * 1e5).round().as_ivec3();
-        let faces: Vec<[u32; 3]> = (skin.chunks_exact(3))
-            .map(|t| [t[0], t[1], t[2]])
-            .filter(|t| t.iter().any(|&k| near(point(k))))
+        let faces: Vec<usize> = (skin.chunks_exact(3).enumerate())
+            .filter(|(_, t)| t.iter().any(|&k| near(point(k))))
+            .map(|(i, _)| 3 * i)
             .collect();
         // Face and lining of both lips meet at the edges of the line, and
         // four triangles meet nowhere else.
         let mut edges: HashMap<[IVec3; 2], u32> = HashMap::new();
         for t in &faces {
-            let t = t.map(|k| key(point(k)));
+            let t = [0, 1, 2].map(|k| key(point(skin[t + k])));
             for k in 0..3 {
                 let [a, b] = [t[k], t[(k + 1) % 3]];
                 let edge = if a.to_array() < b.to_array() {
@@ -134,23 +137,87 @@ impl Mouth {
             let t = ((x - a.x) / (b.x - a.x).max(1e-6)).clamp(0., 1.);
             a.lerp(b, t).yz()
         });
-        let mouth = Self { line, middle, half };
+        let mouth = Mouth { line, middle, half };
+        Some(Self { mouth, met, faces })
+    }
 
+    fn has(&self, p: Vec3) -> bool {
+        let at = key(p).to_array();
+        (self.met.binary_search_by_key(&at, |m| m.to_array())).is_ok()
+    }
+
+    /// The size of a triangle, less than nothing below the line.
+    fn over(&self, p: [Vec3; 3]) -> f32 {
+        let c = (p[0] + p[1] + p[2]) / 3.;
+        let size = (p[1] - p[0]).cross(p[2] - p[0]).length();
+        size * (c.z - self.mouth.at(c.x).y).signum()
+    }
+}
+
+/// A skin with fewer faces has points that belong to both lips. This gives the
+/// lower lip points of its own, behind all those of the skin, and returns
+/// whose copies they are.
+pub(crate) fn part(stature: f32, skin: &mut [u32], point: impl Fn(u32) -> Vec3) -> Vec<u32> {
+    let Some(meets) = Meets::find(stature, skin, &point) else {
+        return vec![];
+    };
+    let up = Vec3::Z * stature;
+    let mut sides: HashMap<u32, [bool; 2]> = HashMap::new();
+    let mut lower = vec![];
+    for &t in &meets.faces {
+        let corners = [0, 1, 2].map(|k| skin[t + k]);
+        let below = meets.over(corners.map(|k| point(k) - up)) < 0.;
+        for k in corners.into_iter().filter(|k| meets.has(point(*k))) {
+            sides.entry(k).or_default()[usize::from(below)] = true;
+        }
+        if below {
+            lower.push(t);
+        }
+    }
+    let mut both = Vec::from_iter(
+        sides
+            .iter()
+            .filter(|(_, s)| **s == [true; 2])
+            .map(|(k, _)| *k),
+    );
+    both.sort_unstable();
+    let next = skin.iter().max().map_or(0, |k| k + 1);
+    for t in lower {
+        for k in &mut skin[t..t + 3] {
+            if let Ok(i) = both.binary_search(k) {
+                *k = next + i as u32;
+            }
+        }
+    }
+    both
+}
+
+impl Mouth {
+    /// `None` when the skin has no lips that could part. `lining` says which
+    /// points line the mouth. The weights are those that a place alone does
+    /// not tell.
+    pub fn read(
+        walk: &Walk,
+        skin: &[u32],
+        point: impl Fn(u32) -> Vec3,
+        lining: impl Fn(u32) -> bool,
+    ) -> Option<(Self, Overrides)> {
+        let up = Vec3::Z * walk.stature;
+        let meets = Meets::find(walk.stature, skin, &point)?;
         let start = *skin.iter().min()?;
         let mut sides: HashMap<u32, f32> = HashMap::new();
-        for t in &faces {
-            let p = t.map(|k| point(k) - up);
-            let c = (p[0] + p[1] + p[2]) / 3.;
-            let over = (p[1] - p[0]).cross(p[2] - p[0]).length() * (c.z - mouth.at(c.x).y).signum();
+        for t in &meets.faces {
+            let t = [0, 1, 2].map(|k| skin[t + k]);
+            let over = meets.over(t.map(|k| point(k) - up));
             for k in t {
-                let on = met.binary_search_by_key(&key(point(*k)).to_array(), |m| m.to_array());
-                if on.is_ok() {
-                    *sides.entry(*k).or_default() += over;
-                } else if lining(*k) {
-                    sides.insert(*k, 0.);
+                if meets.has(point(k)) {
+                    *sides.entry(k).or_default() += over;
+                } else if lining(k) {
+                    sides.insert(k, 0.);
                 }
             }
         }
+        let mouth = meets.mouth;
         let mut own: Overrides = (sides.into_iter())
             .map(|(k, over)| {
                 let side = match over {
