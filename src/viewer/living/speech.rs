@@ -194,6 +194,21 @@ pub(super) struct Speech {
     cut: bool,
     /// Those who stand before the lens and have nothing to do with it.
     unseen: Vec<usize>,
+    /// Only a review changes it.
+    pub soft: Soft,
+}
+
+/// How what is not to be looked at becomes soft.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum Soft {
+    /// The finished picture is drawn out.
+    #[default]
+    Drawn,
+    /// The rays start from all over the opening, for comparisons.
+    Rays,
+    /// Not at all.
+    Sharp,
 }
 
 fn line_of(says: &Says, cast: &[(String, usize)], last: usize) -> Option<Speaks> {
@@ -1054,10 +1069,11 @@ impl System for Speech {
             return;
         };
         pose.unseen.extend(&self.unseen);
-        let through = std::env::var("ENGLANDRPG_LENS").is_ok_and(|it| it == "rays");
-        if std::env::var("ENGLANDRPG_LENS").is_ok_and(|it| it == "sharp") {
-            return;
-        }
-        pose.focus = Some([seen.opening, seen.focus, f32::from(u8::from(through))]);
+        let through = match self.soft {
+            Soft::Drawn => 0.,
+            Soft::Rays => 1.,
+            Soft::Sharp => return,
+        };
+        pose.focus = Some([seen.opening, seen.focus, through]);
     }
 }
