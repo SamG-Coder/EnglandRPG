@@ -390,7 +390,7 @@ ADAM. Have they got a cart?
 
 *The player lifts him. He is as heavy as in Spain. It is forty steps down to the water. At the twentieth William's knees begin to give, and this time somebody takes the other side. It is Bethoc.*
 
-BETHOC. You've both got good backs, I've been telling him that all the way up here.
+BETHOC. You've both got good backs, so stop talking and use them before that torch goes out.
 
 ADAM. Wait, Will. I've only got the one shoe on.
 
