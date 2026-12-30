@@ -50,6 +50,12 @@ impl Renderer {
         Ok(())
     }
 
+    /// Something of the last place can still be seen, and with it the line that
+    /// was written there.
+    pub fn is_fading(&self) -> bool {
+        self.held.as_ref().is_some_and(|it| it.left > 0.)
+    }
+
     /// So many seconds more have gone by.
     pub fn fades(&mut self, seconds: f32) {
         let over = self.held.as_mut().is_some_and(|it| {
