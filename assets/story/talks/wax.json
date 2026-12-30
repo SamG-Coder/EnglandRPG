@@ -1,0 +1,128 @@
+{
+ "id": "wax",
+ "arc": "wharram-asks",
+ "basis": "C",
+ "by": "martin",
+ "with": "ewen",
+ "others": [
+  "stephen"
+ ],
+ "days": [
+  "1369-04-12",
+  "1369-04-14"
+ ],
+ "comes": 8,
+ "parts": {
+  "start": [
+   {
+    "who": "ewen",
+    "say": "Wharram?",
+    "shot": "both"
+   },
+   {
+    "who": "martin",
+    "say": "Again?"
+   },
+   {
+    "who": "ewen",
+    "say": "Wharram. From Adam."
+   },
+   {
+    "wait": 0.8,
+    "who": "stephen",
+    "shot": "close"
+   },
+   {
+    "who": "stephen",
+    "say": "On the wolds. That's where I come from.",
+    "to": "ewen"
+   },
+   {
+    "who": "stephen",
+    "say": "I know the mother. Give it here, lad, it's on my way.",
+    "to": "ewen",
+    "hand": "open"
+   },
+   {
+    "wait": 1.2,
+    "who": "ewen",
+    "shot": "heard"
+   },
+   {
+    "ask": [
+     {
+      "say": "Not him.",
+      "sets": {
+       "bearer": "warned"
+      },
+      "then": "warned"
+     },
+     {
+      "say": "Let me copy it first.",
+      "sets": {
+       "bearer": "copied"
+      },
+      "then": "copied"
+     },
+     {
+      "say": "(Sharpen a pen.)",
+      "sets": {
+       "bearer": "watched"
+      },
+      "then": "watched"
+     }
+    ]
+   }
+  ],
+  "warned": [
+   {
+    "who": "ewen",
+    "say": "Him?",
+    "to": "martin"
+   },
+   {
+    "who": "stephen",
+    "say": "He says you've found the right one.",
+    "to": "ewen",
+    "shot": "close"
+   },
+   {
+    "go": "end"
+   }
+  ],
+  "copied": [
+   {
+    "who": "stephen",
+    "say": "I'd like to wait, but the road wouldn't.",
+    "to": "martin"
+   },
+   {
+    "go": "end"
+   }
+  ],
+  "watched": [
+   {
+    "wait": 1.0,
+    "who": "martin",
+    "shot": "hands"
+   },
+   {
+    "go": "end"
+   }
+  ],
+  "end": [
+   {
+    "who": "ewen",
+    "say": "Into her hand.",
+    "to": "stephen",
+    "shot": "close"
+   },
+   {
+    "who": "stephen",
+    "say": "Where else?",
+    "to": "ewen",
+    "shot": "close"
+   }
+  ]
+ }
+}

@@ -94,7 +94,11 @@ impl Village {
         let talk = now.parish.talk_with(&self.all[i].who);
         if let Some(talk) = talk.filter(|talk| talk.cast().all(near)) {
             let talk = Arc::new(talk.clone());
-            *now.opens = Some(speech::Opens { talk, small: false });
+            *now.opens = Some(speech::Opens {
+                talk,
+                small: false,
+                seated: false,
+            });
             return;
         }
         let subjects = self.subjects(i, now);
@@ -129,6 +133,7 @@ impl Village {
         *now.opens = Some(speech::Opens {
             talk: Arc::new(talk),
             small: true,
+            seated: false,
         });
     }
 

@@ -2349,8 +2349,8 @@
           "william"
         ]
       ],
-      "what": "The road comes down through birches, and below it lies the castle on its rock with water on three sides. The bridge is down and nobody is on it. Thirteen spears lean in a rack that was made for thirty. Duncan of the Aird, who keeps the place for its constable and has seen none of the king's forty pounds since Lammas, wants to know what an Englishman sells in December. From the wall above somebody says in broad Yorkshire that this one sells nothing. He never could. Adam is thinner, and he comes down the stair with one hand on the wall, one step after the other, as people do who have lost their toes. He looks at William for a long time. You are late, he says.",
-      "play": "Walk down to the bay, over the bridge and into the gate. What does one say first? Whoever has brought his mother's silver can put it into his hand.",
+      "what": "From Inverness one goes by boat, half a day against the wind. Then the castle stands on its rock in the grey, with water on three sides, and it looks as if a hundred men lived there. They land below it and walk round to the gate. The bridge is down and nobody is on it. Thirteen spears lean in a rack that was made for thirty. Duncan of the Aird, who keeps the place for its constable and has seen none of the king's forty pounds since Lammas, wants to know what an Englishman sells in December. From the wall above somebody says in broad Yorkshire that this one sells nothing. He never could. Adam is thinner, and he comes down the stair with one hand on the wall, one step after the other, as people do who have lost their toes. He looks at William for a long time. You are late, he says.",
+      "play": "Take an oar. Land in the bay, go round over the bridge and into the gate. What does one say first? Whoever has brought his mother's silver can put it into his hand.",
       "choice": {
         "id": "purse",
         "asks": "adam",

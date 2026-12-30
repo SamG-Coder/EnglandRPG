@@ -1,0 +1,96 @@
+{
+ "id": "quills",
+ "arc": "bench",
+ "basis": "C",
+ "by": "martin",
+ "with": "bernard",
+ "after": "bench",
+ "days": [
+  "1368-08-18",
+  "1368-08-19"
+ ],
+ "comes": 9,
+ "parts": {
+  "start": [
+   {
+    "who": "bernard",
+    "say": "What did he want?",
+    "shot": "both"
+   },
+   {
+    "ask": [
+     {
+      "say": "Three lines.",
+      "then": "three"
+     },
+     {
+      "say": "To hear that he is somebody.",
+      "then": "somebody"
+     },
+     {
+      "say": "There's a dead man in it.",
+      "then": "dead"
+     }
+    ]
+   }
+  ],
+  "three": [
+   {
+    "who": "bernard",
+    "say": "They all want three lines. Nobody has ever wanted the end."
+   },
+   {
+    "go": "copy"
+   }
+  ],
+  "somebody": [
+   {
+    "who": "bernard",
+    "say": "Then you've earned your penny."
+   },
+   {
+    "go": "copy"
+   }
+  ],
+  "dead": [
+   {
+    "wait": 1.2,
+    "who": "bernard",
+    "shot": "close"
+   },
+   {
+    "who": "bernard",
+    "say": "There is a dead man in all of them. Else nobody would need one."
+   },
+   {
+    "go": "copy"
+   }
+  ],
+  "copy": [
+   {
+    "who": "bernard",
+    "say": "Copy it tonight. It's a good form.",
+    "shot": "over"
+   },
+   {
+    "who": "martin",
+    "say": "You could copy it yourself."
+   },
+   {
+    "wait": 1.0,
+    "who": "bernard",
+    "shot": "hands",
+    "looks": "down"
+   },
+   {
+    "who": "bernard",
+    "say": "The light is bad."
+   },
+   {
+    "who": "bernard",
+    "say": "Fetch me two quills from the man at the Minster gate. Before the bell.",
+    "hand": "open"
+   }
+  ]
+ }
+}

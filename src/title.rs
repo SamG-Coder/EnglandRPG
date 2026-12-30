@@ -1231,6 +1231,16 @@ mod tests {
                 (size[0] * size[1]) as usize
             );
         }
+        // With pictures of the places in that folder one can see the page.
+        if let Some(folder) = env::var_os("TITLE_PICTURES") {
+            for begin in &mut it.begins {
+                begin.picture = Path::new(&folder).join(format!("{}.png", begin.id));
+            }
+            for (i, name) in ["Begin-first", "Begin-second"].into_iter().enumerate() {
+                it.focus = i;
+                draw(&it.view(), [1920, 1080], name);
+            }
+        }
     }
 
     #[test]

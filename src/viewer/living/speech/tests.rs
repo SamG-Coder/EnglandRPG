@@ -88,6 +88,7 @@ impl Stage {
         self.living.opens = Some(Opens {
             talk: Arc::new(talk),
             small,
+            seated: false,
         });
     }
 
@@ -257,4 +258,59 @@ fn nobody_freezes_while_they_speak() {
         last = Some(frames);
     }
     assert!(mouths > 60, "he speaks without moving");
+}
+
+/// Two on the seat of a cart, close beside each other, both with their faces to
+/// the road. The cart goes on, and nobody's place is asked for.
+#[test]
+fn two_on_the_seat_of_a_cart_speak_while_it_goes_on() {
+    let who = "simon-tait";
+    let mut it = stage(who);
+    let story = &mut it.living.parish.story;
+    story.had.insert("carrier".into(), it.living.parish.now);
+    let day = parish::Date {
+        year: 1369,
+        month: 11,
+        day: 20,
+    };
+    it.living.parish.now = parish::Moment::at(day, 11.);
+    // His own place is wherever he was last on his feet.
+    it.living.parish.folk.get_mut(who).unwrap().at = [80., 0.];
+    let ahead = glam::Quat::from_rotation_z(std::f32::consts::PI);
+    let seats = [Vec3::new(-0.38, 0., 0.9), Vec3::new(0.38, 0., 0.9)];
+    it.living.opens = beside(&it.living.parish, who);
+    assert!(it.living.opens.is_some(), "he has nothing to say");
+    let (mut last, mut cuts) = (None::<Vec3>, 0);
+    for i in 0..(14 * 60) {
+        let goes = Vec3::Y * 1.3 * i as f32 / 60.;
+        for (frame, seat) in it.frames.iter_mut().zip(seats) {
+            (frame.root, frame.facing) = (seat + goes, Some(ahead));
+        }
+        let (lens, frames) = it.step(1. / 60.);
+        assert!(it.living.speaks(), "they stop after {i} pictures");
+        let cut = it.living.cuts();
+        cuts += u32::from(cut);
+        // Between two cuts the lens goes along and does not shake.
+        let own = lens.eye - goes;
+        if let Some(last) = last.filter(|_| !cut) {
+            assert!(
+                last.distance(own) < 0.01,
+                "it leaps by {}",
+                last.distance(own)
+            );
+        }
+        last = Some(own);
+        // They turn to each other as far as a neck does.
+        if i > 120 {
+            let head = |k: usize| frames[k].joint(HEAD).rotation * Vec3::NEG_Y;
+            assert!(
+                head(1).x < -0.3 || head(0).x > 0.3,
+                "nobody looks at the other"
+            );
+        }
+        if it.reads().starts_with("\n\n") {
+            it.press(K::KeyX);
+        }
+    }
+    assert!((2..=12).contains(&cuts), "{cuts} pictures");
 }

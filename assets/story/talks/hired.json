@@ -1,0 +1,125 @@
+{
+ "id": "hired",
+ "arc": "shut",
+ "basis": "C",
+ "by": "martin",
+ "with": "peter",
+ "days": [
+  "1368-09-02",
+  "1368-09-04"
+ ],
+ "comes": 8,
+ "parts": {
+  "start": [
+   {
+    "who": "peter",
+    "say": "Is this where one can have something written?",
+    "shot": "wide"
+   },
+   {
+    "who": "martin",
+    "say": "Not any more."
+   },
+   {
+    "who": "peter",
+    "say": "They tell me that you wrote and he signed."
+   },
+   {
+    "wait": 1.0,
+    "who": "martin",
+    "shot": "close"
+   },
+   {
+    "who": "martin",
+    "say": "Who tells you that?"
+   },
+   {
+    "who": "peter",
+    "say": "Three writers, before I had asked."
+   },
+   {
+    "who": "peter",
+    "say": "I need somebody at a barn on the wolds, from Michaelmas on. Twopence a day, and nobody there can tell a good hand from a bad one.",
+    "hand": "open"
+   },
+   {
+    "ask": [
+     {
+      "say": "What is there to write at a barn?",
+      "then": "barn"
+     },
+     {
+      "say": "Threepence.",
+      "then": "three"
+     },
+     {
+      "say": "I have to clear the shelf first.",
+      "then": "shelf"
+     }
+    ]
+   }
+  ],
+  "barn": [
+   {
+    "who": "peter",
+    "say": "How many sheaves. Then the same again for the other side, and both sides swear that it is true."
+   },
+   {
+    "go": "shelf"
+   }
+  ],
+  "three": [
+   {
+    "who": "peter",
+    "say": "Twopence. And you eat with the priest."
+   },
+   {
+    "go": "shelf"
+   }
+  ],
+  "shelf": [
+   {
+    "who": "peter",
+    "say": "That's his book of forms, is it? The three outside are waiting for it."
+   },
+   {
+    "ask": [
+     {
+      "say": "(Put the book into your bag.)",
+      "sets": {
+       "book": "taken"
+      },
+      "then": "end"
+     },
+     {
+      "say": "(Cut out the last leaf.)",
+      "sets": {
+       "book": "leaf"
+      },
+      "then": "end"
+     },
+     {
+      "say": "It isn't mine.",
+      "sets": {
+       "book": "left"
+      },
+      "then": "left"
+     }
+    ]
+   }
+  ],
+  "left": [
+   {
+    "who": "peter",
+    "say": "An honest writer. Say that to nobody, it costs you a penny a day."
+   }
+  ],
+  "end": [
+   {
+    "who": "peter",
+    "say": "I haven't seen anything. I only see what is written down.",
+    "shot": "close"
+   }
+  ]
+ }
+}

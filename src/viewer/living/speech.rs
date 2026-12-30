@@ -66,6 +66,20 @@ pub(super) struct Opens {
     pub talk: Arc<Talk>,
     /// It is nothing that the story remembers.
     pub small: bool,
+    /// They sit beside each other, on a cart or in a boat, and stay there.
+    pub seated: bool,
+}
+
+/// What somebody who sits beside him has to say in the story now. Whoever moves
+/// the two puts it into `Now::opens` when it suits him.
+#[allow(dead_code)]
+pub(super) fn beside(parish: &Parish, who: &str) -> Option<Opens> {
+    let talk = Arc::new(parish.talk_with(who)?.clone());
+    Some(Opens {
+        talk,
+        small: false,
+        seated: true,
+    })
 }
 
 struct Speaks {
@@ -121,8 +135,10 @@ struct Scene {
     /// Where he stands for it, and the side that he has before him.
     stands: Vec2,
     faces_to: Vec2,
-    /// He sits on a horse, which stands still meanwhile.
+    /// He sits on a horse, which stands still meanwhile, or beside the other one
+    /// on something that goes on.
     rides: bool,
+    seated: bool,
     side: Option<f32>,
     /// The picture that is wanted next, and the one that is shown.
     want: Option<Want>,
@@ -132,8 +148,7 @@ struct Scene {
     focus: f32,
     since: f32,
     clock: f32,
-    /// How many pictures there have been, and how many since the last one that
-    /// showed both of them.
+    /// How many pictures there have been.
     count: usize,
     follows: Follows,
     manners: Vec<Manner>,
@@ -677,7 +692,7 @@ impl Speech {
             let it = now.parish.folk.get(who);
             it.is_some_and(|it| Vec2::from(it.at).distance(at) < NEAR)
         };
-        if !cast.iter().skip(1).all(near) {
+        if !opens.seated && !cast.iter().skip(1).all(near) {
             return;
         }
         let part = if opens.small {
@@ -705,7 +720,8 @@ impl Speech {
             doing: Doing::Next,
             stands: there,
             faces_to: -away,
-            rides: now.parish.mounted.is_some(),
+            rides: opens.seated || now.parish.mounted.is_some(),
+            seated: opens.seated,
             side: None,
             want: None,
             take: None,
@@ -752,6 +768,7 @@ impl Speech {
         let gone = |(who, _): &(String, usize)| {
             let other = now.parish.folk.get(who);
             let far = other.is_none_or(|it| Vec2::from(it.at).distance(him) > PARTS);
+            let far = far && !it.seated;
             far || now.parish.is_dead(who) || now.parish.hidden.contains(who)
         };
         now.fights()
@@ -867,7 +884,11 @@ impl System for Speech {
 
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
         if self.on.is_none() {
-            let begins = self.sends(now).map(|talk| Opens { talk, small: false });
+            let begins = self.sends(now).map(|talk| Opens {
+                talk,
+                small: false,
+                seated: false,
+            });
             if let Some(opens) = now.opens.take().or(begins) {
                 self.begins(opens, now);
             }

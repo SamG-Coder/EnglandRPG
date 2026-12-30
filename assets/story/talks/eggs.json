@@ -1,0 +1,109 @@
+{
+ "id": "eggs",
+ "arc": "lodging",
+ "basis": "C",
+ "by": "martin",
+ "with": "richard",
+ "days": [
+  "1368-10-02",
+  "1368-10-04"
+ ],
+ "comes": 7,
+ "parts": {
+  "start": [
+   {
+    "who": "richard",
+    "say": "They're from this morning.",
+    "shot": "hands"
+   },
+   {
+    "who": "martin",
+    "say": "What for?"
+   },
+   {
+    "who": "richard",
+    "say": "For your trouble. You write at York, they say."
+   },
+   {
+    "who": "richard",
+    "say": "Does anybody there ever write for people at Hull?"
+   },
+   {
+    "who": "martin",
+    "say": "Sometimes."
+   },
+   {
+    "who": "richard",
+    "say": "I've a son at Hull. Robert. Robert, Richard Dobson's son.",
+    "shot": "close"
+   },
+   {
+    "wait": 1.8,
+    "who": "martin",
+    "shot": "close",
+    "looks": "down"
+   },
+   {
+    "ask": [
+     {
+      "say": "There's a Robert of Wharram who is dead.",
+      "sets": {
+       "dobson": "said"
+      },
+      "then": "said"
+     },
+     {
+      "say": "You might ask at Beverley.",
+      "sets": {
+       "dobson": "hinted"
+      },
+      "then": "hinted"
+     },
+     {
+      "say": "No. Nobody from Hull has come to us.",
+      "sets": {
+       "dobson": "silent"
+      },
+      "then": "silent"
+     }
+    ]
+   }
+  ],
+  "said": [
+   {
+    "wait": 2.2,
+    "who": "richard",
+    "shot": "close"
+   },
+   {
+    "who": "richard",
+    "say": "There are a hundred Roberts."
+   },
+   {
+    "who": "richard",
+    "say": "Eat them while they're fresh."
+   }
+  ],
+  "hinted": [
+   {
+    "who": "richard",
+    "say": "At Beverley. Yes. After the harvest."
+   },
+   {
+    "who": "richard",
+    "say": "I say that every year.",
+    "shot": "close"
+   }
+  ],
+  "silent": [
+   {
+    "who": "richard",
+    "say": "No. He never was one for writing."
+   },
+   {
+    "who": "richard",
+    "say": "Eat them while they're fresh."
+   }
+  ]
+ }
+}

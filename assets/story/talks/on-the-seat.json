@@ -1,0 +1,154 @@
+{
+ "id": "on-the-seat",
+ "arc": "cross",
+ "basis": "C",
+ "with": "simon-tait",
+ "after": "carrier",
+ "days": [
+  "1369-11-20",
+  "1369-11-26"
+ ],
+ "parts": {
+  "start": [
+   {
+    "who": "simon-tait",
+    "say": "Up there. By the cross.",
+    "shot": "wide"
+   },
+   {
+    "who": "william",
+    "say": "What was there?"
+   },
+   {
+    "who": "simon-tait",
+    "say": "They took the king of Scots there. Two arrows in him, and he still bit somebody."
+   },
+   {
+    "who": "simon-tait",
+    "say": "My father held the horses. He sold that story for the rest of his life, and it got longer every winter.",
+    "hand": "open"
+   },
+   {
+    "ask": [
+     {
+      "say": "Did they get much for him?",
+      "then": "much"
+     },
+     {
+      "say": "I'm going to buy one back.",
+      "then": "back"
+     },
+     {
+      "say": "(Look at the wheels.)",
+      "then": "wheels"
+     }
+    ]
+   }
+  ],
+  "much": [
+   {
+    "who": "simon-tait",
+    "say": "They're still paying. Four thousand marks every year, and it'll last longer than he does."
+   },
+   {
+    "who": "simon-tait",
+    "say": "Each of them pays a little of it. I pay a little of it, when I buy a pie at Perth."
+   },
+   {
+    "go": "wheels"
+   }
+  ],
+  "back": [
+   {
+    "who": "simon-tait",
+    "say": "A Scot?"
+   },
+   {
+    "who": "william",
+    "say": "My brother."
+   },
+   {
+    "wait": 0.8,
+    "who": "simon-tait",
+    "shot": "close"
+   },
+   {
+    "who": "simon-tait",
+    "say": "Then you're the first who goes north with money for one of ours."
+   },
+   {
+    "go": "wheels"
+   }
+  ],
+  "wheels": [
+   {
+    "wait": 1.6,
+    "who": "william",
+    "looks": "down"
+   },
+   {
+    "who": "william",
+    "say": "You said it was cloth."
+   },
+   {
+    "who": "simon-tait",
+    "say": "It is cloth.",
+    "shot": "close"
+   },
+   {
+    "ask": [
+     {
+      "say": "What else is under it?",
+      "sets": {
+       "load": "asked"
+      },
+      "then": "asked"
+     },
+     {
+      "say": "(Say nothing more about it.)",
+      "sets": {
+       "load": "unasked"
+      },
+      "then": "unasked"
+     }
+    ]
+   }
+  ],
+  "asked": [
+   {
+    "wait": 1.4,
+    "who": "simon-tait",
+    "shot": "close",
+    "looks": "away"
+   },
+   {
+    "who": "simon-tait",
+    "say": "Heads."
+   },
+   {
+    "who": "william",
+    "say": "Heads?"
+   },
+   {
+    "who": "simon-tait",
+    "say": "For arrows. Six hundred. Without the shafts, so it's only iron."
+   },
+   {
+    "who": "simon-tait",
+    "say": "What they do with them up there is none of my business. I've never asked.",
+    "shot": "close"
+   }
+  ],
+  "unasked": [
+   {
+    "wait": 1.4,
+    "who": "simon-tait",
+    "shot": "close"
+   },
+   {
+    "who": "simon-tait",
+    "say": "You don't sing, do you?"
+   }
+  ]
+ }
+}
