@@ -5,7 +5,8 @@ contradicts itself, and whether it fits the years 1368 to 1370.
 
 It builds the database and the book first (book.py). CHECKER is the program that
 checks prose for rhythm and against a sheet of facts. It is no part of this
-repository. FOLDER/report.html and report.txt hold what was found, each with the
+repository, and with - in its place the two things that only it can do are left
+out. FOLDER/report.html and report.txt hold what was found, each with the
 id of its line. --planted breaks the story once in every way that is checked, and
 fails if one of these faults is not found.
 
@@ -282,6 +283,10 @@ def moments(found):
 SUM = re.compile(rf"\b(?:(?P<n>{NUMBER[1:-1]}|a|an) (?P<unit>farthings?|half ?penn(?:y|ies)|penn(?:y|ies)|pence|shillings?|marks?|pounds?)|(?P<joined>half|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|eighteen|twenty)(?P<p>pence|penny))\b", re.I)
 
 
+#: Words that stand beside many sums and say nothing about what is paid for.
+GENERAL = set("man men day days year company food house village lord people work pay paid money rent farthing penny pence shilling pound a the of one night week hand keep office board behind roll grave owe edge bit bowl box fold bread seed helper watch guard barn dish kid pot".split()) | {"ten shillings", "in his place", "let off"}
+
+
 def farthings(m):
     if m["joined"]:
         n = 0.5 if m["joined"].lower() == "half" else NUMBERS[m["joined"].lower()]
@@ -339,8 +344,11 @@ def history(found, limit=None):
                 i += 1
         for m in SUM.finditer(text):
             sum_ = farthings(m)
-            around = text[max(0, m.start() - 70) : m.end() + 70].lower()
-            fits = [(c, s) for c, s in prices if any(re.search(rf"\b{re.escape(w)}", around) for w in s["words"])]
+            # The thing has to stand in the same sentence, by a word of its own.
+            begin = max(text.rfind(it, 0, m.start()) for it in ".?!") + 1
+            end = min((n for n in (text.find(it, m.end()) for it in ".?!") if n >= 0), default=len(text))
+            around = text[begin:end].lower()
+            fits = [(c, s) for c, s in prices if any(re.search(rf"\b{re.escape(w)}s?\b", around) for w in s["words"] if w not in GENERAL)]
             if not fits:
                 open_sums.append((row["id"], m[0], text))
             elif all(not s["low"] * 0.5 <= sum_ <= s["high"] * 2 for _, s in fits):
@@ -389,6 +397,8 @@ def planted(folder, tool):
             test(before)
         new = [it for it in found.all if it not in before.all and it[0] == kind]
         caught.append((kind, new[0][2] if new else ""))
+    if tool == "-":
+        return finish(caught)
     text = ["They came in. He sat down. She stood up. It was cold. Nobody spoke. The fire went out."]
     _, _, wrong = next(rhythm.measure(folder / "planted", tool, [("planted", text, rhythm.SPOKEN, set())]))
     caught.append(("rhythm", wrong[0] if wrong else ""))
@@ -398,6 +408,10 @@ def planted(folder, tool):
     by_sheet(folder / "planted-sheets", tool, found)
     DB.execute("rollback to fault")
     caught.append(("sheet of facts", next((w for k, own, w in found.all if own == "planted.0"), "")))
+    return finish(caught)
+
+
+def finish(caught):
     lost = [kind for kind, what in caught if not what]
     for kind, what in caught:
         print(f"{'found' if what else 'MISSED':7} {kind:24} {what}")
@@ -474,9 +488,10 @@ def main():
         sys.exit(bool(planted(folder, tool)))
     lost = len(printed.lines) - len(printed.printed)
     missing = list(database.lines.missing(database.lines.everything()))
-    sound = sounds(folder, tool)
+    alone = tool == "-"
+    sound = [] if alone else sounds(folder, tool)
     against, time = Found(), Found()
-    count, sheets = by_sheet(folder, tool, against)
+    count, sheets = (0, 0) if alone else by_sheet(folder, tool, against)
     for test in CONTRADICTIONS:
         test(against)
     backed, open_words, open_sums, looked = history(time)
