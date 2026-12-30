@@ -587,10 +587,12 @@ impl Scene {
         let (take, _) = self.take?;
         let all = if cut { &faces } else { &all };
         let mut seen = take.seen(all, side)?;
-        // Somebody has gone out of a picture that is to show both of them.
-        if matches!(take.want.shot, Shot::Both | Shot::Wide)
-            && self.since > 0.4
-            && !shots::shows(&seen, all, take.want)
+        // Somebody has gone out of a picture that is to show both of them, or
+        // the lens has gone behind a wall with them.
+        let both = matches!(take.want.shot, Shot::Both | Shot::Wide);
+        if self.since > 0.4
+            && (both && !shots::shows(&seen, all, take.want)
+                || !shots::free(now.floor, &seen, all[take.want.of].eyes))
         {
             self.want = Some(take.want);
         }

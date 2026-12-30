@@ -244,13 +244,23 @@ pub(super) fn shows(seen: &Seen, all: &[Face], want: Want) -> bool {
     })
 }
 
+/// Whether nothing solid has come between the lens and these eyes since it went
+/// there. It goes along when they step to their places or sit on a cart.
+pub(super) fn free(floor: &Footing, seen: &Seen, eyes: Vec3) -> bool {
+    let eye = seen.camera.eye;
+    let far = eyes.distance(eye);
+    floor.camera_distance(eyes, eye, 0.5 * CLEAR) > far - 0.05
+        && floor.in_sight(eye, eyes)
+        && !floor.shut_in(eye.truncate())
+}
+
 impl Set<'_> {
     /// Whether the lens can stand there and sees whom it is to show.
     fn admits(&self, take: &Take, seen: &Seen, strict: bool) -> bool {
         let want = take.want;
         let (eye, face) = (seen.camera.eye, self.all[want.of]);
         let floor = self.floor;
-        if eye.z < floor.ground_height(eye.truncate()) + 0.25 {
+        if eye.z < floor.ground_height(eye.truncate()) + 0.25 || floor.shut_in(eye.truncate()) {
             return false;
         }
         // From the face to the lens nothing is in the way, with some room

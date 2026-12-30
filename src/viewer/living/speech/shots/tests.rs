@@ -265,3 +265,47 @@ fn a_picture_of_two_has_two_in_it() {
     let seen = near.seen(&all, 1.).unwrap();
     assert!(!shows(&seen, &all, want) && !set.admits(&near, &seen, false));
 }
+
+#[test]
+fn the_lens_does_not_stay_behind_a_wall_when_they_step_aside() {
+    // A house stands beside the lane, and they go along to its corner.
+    let floor = ground().with_solids(&[[2., -8., 8., 8.]]);
+    let pair = |x: f32| [face([x, 0.], 1.62, [x, 1.3]), face([x, 1.3], 1.65, [x, 0.])];
+    for (want, side) in wants().flat_map(|want| [(want, 1.), (want, -1.)]) {
+        let find = |all: &[Face; 2]| {
+            let set = Set {
+                floor: &floor,
+                others: &[],
+                all,
+                side,
+            };
+            set.find(want, None).expect("there is room in the lane")
+        };
+        let (take, seen) = find(&pair(-4.));
+        assert!(
+            free(&floor, &seen, pair(-4.)[take.want.of].eyes),
+            "{want:?}"
+        );
+        let there = pair(1.4);
+        let goes = take.seen(&there, side).unwrap();
+        let inside = goes.camera.eye.x > 1.9;
+        let free_there = free(&floor, &goes, there[take.want.of].eyes);
+        assert!(!(inside && free_there), "{want:?}: {}", goes.camera.eye);
+        // Where they stand now there is another place for it.
+        let (take, seen) = find(&there);
+        assert!(free(&floor, &seen, there[take.want.of].eyes), "{want:?}");
+        assert!(seen.camera.eye.x < 1.9, "{want:?}: {}", seen.camera.eye);
+    }
+}
+
+#[test]
+fn the_lens_does_not_stand_in_a_house_that_is_shut() {
+    // Shut rows of houses are written down as thin strips beside each other.
+    let strips = (0..40).map(|i| [2., -2.5 + 0.125 * i as f32, 9., -2.375 + 0.125 * i as f32]);
+    let floor = ground().with_solids(&strips.collect::<Vec<_>>());
+    assert!(floor.shut_in(Vec2::new(4., 0.)) && floor.shut_in(Vec2::new(2.7, 0.)));
+    assert!(!floor.shut_in(Vec2::new(1.9, 0.)) && !floor.shut_in(Vec2::new(4., 4.)));
+    // Over a table there is room for it.
+    let table = ground().with_solids(&[[-0.4, -1., 0.4, 1.]]);
+    assert!(!table.shut_in(Vec2::ZERO));
+}

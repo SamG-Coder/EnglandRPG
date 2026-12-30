@@ -304,6 +304,19 @@ impl Footing {
         })
     }
 
+    /// Whether this lies deep inside something that nobody can walk into, such
+    /// as a house that is shut. What stands round it need not hide it. One can
+    /// see into such a house through an open shop front, but nothing in there
+    /// is lit.
+    pub fn shut_in(&self, p: Vec2) -> bool {
+        const DEEP: f32 = 0.6;
+        let ways = [Vec2::ZERO, Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y];
+        ways.iter().all(|way| {
+            let q = p + *way * DEEP;
+            self.within(q, q, |it| it.separation(q) == Vec2::ZERO)
+        })
+    }
+
     /// Only the third-person viewer needs a volume for arm obstruction.
     pub fn prepare_camera(&mut self, scene: &Scene) {
         let geometry = Geometry::build(self, scene);
