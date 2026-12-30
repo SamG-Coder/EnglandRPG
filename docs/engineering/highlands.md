@@ -46,6 +46,7 @@ They need numpy, scipy, scikit-image, a prepared village, which lends its maps, 
 | `standing.py` | the water in their ruts and ditches |
 | `seams.py` | finer earth where it meets the rock |
 | `turned.py` | the colour of dead bracken |
+| `tread.py` | the walking map beside the ways, lifted to the earth that is drawn |
 | `carrier.py`, `carriage.py` | the cart, its load and its harness; the line that it follows, its stages and what the carrier says |
 
 The zero is the middle of the gate passage, national grid NH 53050 28608. x is east, y is north, and z is metres above the loch as it stood before the canal raised it by two.
@@ -91,5 +92,7 @@ The loch is the broad water of the engine (the map `ruffle`). Each corner says h
 **Ruts.** Each wheel has its own line, depth and width, and pushes a rim up only here and there.
 
 **Standing water.** `standing.py` fills the road and the ditch of Galtres as rain would: it looks for every hollow that has no way out, and lets the water stand at two thirds of what the hollow holds. So each pool is level, has the outline of its hollow, and none lies on a slope. The earth within half a metre is dark and wet. The rain of the engine comes on top of that.
+
+**Feet.** The map on which people and ponies go has a height for every quarter of a metre, and whatever is drawn more than ten centimetres over it is a wall to the game. Ruts and small banks are finer than that map, so `tread.py` lifts it beside every way until nothing stands out. Peat banks keep 2.3 m away from the middle of the path.
 
 **Hillsides.** From 130 m on the sides of the pass are coloured by fields of heather, grass and scree and cut by gullies that run straight down the slope, found from the survey of the land. Without them a hillside seen from its foot turns into streaks.

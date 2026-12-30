@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
@@ -21,7 +22,9 @@ import nets  # noqa: E402
 import quick  # noqa: E402
 import seams  # noqa: E402
 import standing  # noqa: E402
+import stretch  # noqa: E402
 import strone  # noqa: E402
+import tread  # noqa: E402
 import underwood  # noqa: E402
 import weather  # noqa: E402
 
@@ -126,6 +129,22 @@ class Numbers(unittest.TestCase):
         side = np.concatenate([g[:, [0, 1]], g[:, [1, 2]], g[:, [2, 0]]])
         _, back, count = np.unique(np.sort(side, 1), axis=0, return_inverse=True, return_counts=True)
         self.assertTrue((count[back.ravel()][(w[side, 2] > 0.).any(1)] == 2).all())
+
+    def test_nothing_of_the_drawn_earth_is_a_wall_on_the_road(self):
+        """More than ten centimetres over the map of the heights stops a pony."""
+        for kind in stretch.KINDS.values():
+            land, lower, pitch = kind(), np.array([-12., -96.]), .25
+            for way in land.ways:
+                way.settle(land.base)
+            x, y = np.meshgrid(lower[0]+np.arange(97)*pitch, lower[1]+np.arange(777)*pitch)
+            z = tread.lifted(land, land.height(x, y), lower, pitch)
+            rng = np.random.default_rng(7)
+            way = land.road()
+            at = way.points[rng.integers(0, len(way.points), 60000)]+rng.uniform(-1.4, 1.4, (60000, 2))
+            at = at[(abs(at[:, 0]) < 11.5) & (at[:, 1] > -95.) & (at[:, 1] < 97.)]
+            q = (at-lower)/pitch
+            between = ndimage.map_coordinates(z, [q[:, 1], q[:, 0]], order=1)
+            self.assertLess((land.height(*at.T)-between).max(), .10)
 
     def test_water_stands_level_and_in_hollows_only(self):
         x, y = np.meshgrid(np.linspace(-3., 3., 97), np.linspace(-3., 3., 97), indexing='ij')

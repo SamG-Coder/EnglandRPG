@@ -34,6 +34,7 @@ import shores  # noqa: E402
 import steading  # noqa: E402
 import street  # noqa: E402
 import strone  # noqa: E402
+import tread  # noqa: E402
 import turned  # noqa: E402
 import underwood  # noqa: E402
 import weather  # noqa: E402
@@ -307,7 +308,7 @@ class Place(city_build.City):
 
     def trodden(self):
         """The map of the heights with every floor, step and walk on a wall in it."""
-        z = self.level_map().copy()
+        z = tread.lifted(self.land, self.level_map(), WALK[0], PITCH).copy()
         rock = self.land.rock
         if getattr(rock, 'high', None) is not None:
             # On bare rock he stands on the rock.
