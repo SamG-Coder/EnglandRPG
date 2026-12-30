@@ -1,5 +1,6 @@
 //! What comes of a deed, from the moment when it is seen until it is settled,
 //! without a picture.
+use std::collections::BTreeSet;
 use super::*;
 use crate::parish::{Act, Lying, Thing};
 use folk::tests::{CAST, Stage};
@@ -141,7 +142,7 @@ fn after_a_no_the_owner_fetches_the_constable_and_he_takes_the_thief_along() {
         until(
             &mut it,
             hz,
-            "In the morning they let you go. Next time it is the whip.",
+            "In the morning they let you go. Next time it's the whip.",
         );
         let parish = &it.living.parish;
         let [rise, _] = parish.now.daylight();
@@ -181,7 +182,7 @@ fn whoever_says_nothing_to_the_constable_is_taken_along_without_a_fight() {
     steals(&mut it, 30.);
     until(&mut it, 30., "Nicholas: Then the constable's going to ask you about it.");
     let line = "Alan, for the constable: Then you'll have to come with me.";
-    let mut said = until(&mut it, 30., "Give it to me.");
+    let mut said = until(&mut it, 30., "better give it to me.");
     said.extend(until(&mut it, 30., line));
     assert_eq!(times(&said, "Give it to me."), 3, "{said:?}");
     let said = until(&mut it, 30., "Alan: Then you'd better come along.");
@@ -190,7 +191,7 @@ fn whoever_says_nothing_to_the_constable_is_taken_along_without_a_fight() {
     assert!(it.living.keeps_him() && parish.fight.foes.is_empty());
     // He has not refused to go, and he keeps his sword.
     assert!(parish.man.sword.is_some() && !it.bout.duel.on_guard());
-    until(&mut it, 30., "Next time it is the whip.");
+    until(&mut it, 30., "Next time it's the whip.");
     assert!(!it.living.parish.deeds[0].is_open() && !it.living.keeps_him());
 }
 
@@ -290,7 +291,7 @@ fn a_blade_in_the_lane_brings_everybody_until_he_puts_it_away() {
         }
         assert!(it.living.parish.deeds[0].knows("alan").is_some());
         assert!(it.press(K::KeyZ));
-        until(&mut it, hz, "Leave it at your side in the village.");
+        until(&mut it, hz, "Leave it at your side while you're in the village.");
         assert!(!it.living.parish.deeds[0].is_open());
         it.moves(AWAY);
         listen(&mut it, hz, 30.);
@@ -309,7 +310,7 @@ fn whoever_has_heard_a_cry_comes_even_if_it_is_over_by_then() {
         until(&mut it, hz, line);
         // He puts it away before anybody else has seen it.
         assert!(it.press(K::KeyZ));
-        until(&mut it, hz, "Leave it at your side in the village.");
+        until(&mut it, hz, "Leave it at your side while you're in the village.");
         let deed = &it.living.parish.deeds[0];
         assert!(!deed.is_open() && deed.knows("alan").is_none());
         until(&mut it, hz, "Nicholas: It's over. He's put it away.");
@@ -329,11 +330,11 @@ fn who_does_not_put_it_away_or_draws_again_gives_up_his_sword() {
         it.draw(1. / 30.);
         assert!(it.press(K::KeyZ));
         if again {
-            until(&mut it, 30., "Nobody here wants to fight you.");
+            until(&mut it, 30., "nobody here who wants to fight you.");
             // Alan has to see him with it.
             listen(&mut it, 30., 6.);
             assert!(it.press(K::KeyZ));
-            until(&mut it, 30., "Leave it at your side in the village.");
+            until(&mut it, 30., "Leave it at your side while you're in the village.");
             assert!(it.press(K::KeyZ));
         }
         let line =
@@ -761,12 +762,10 @@ fn all_lines_are_short_and_plain() {
             }
         }
     }
+    let long = |line: &&String| line.chars().count() > 96;
+    let long: BTreeSet<_> = all.iter().filter(long).collect();
+    assert!(long.is_empty(), "{long:#?}");
     for line in all {
-        assert!(
-            line.chars().count() <= 96,
-            "{} {line}",
-            line.chars().count()
-        );
         assert!(!line.contains(" - "), "{line}");
         assert!(line.starts_with(char::is_uppercase), "{line}");
     }

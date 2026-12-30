@@ -284,7 +284,7 @@ pub(super) fn let_out(armed: bool) -> String {
 pub(in crate::viewer::living) fn in_york(line: &str) -> String {
     const OTHER: [(&str, &str); 15] = [
         (", Will", ""),
-        ("It was Will.", "It was that man."),
+        ("It was Will", "It was that man"),
         ("I saw Will ", "I saw him "),
         ("Will has", "That man has"),
         ("Will was", "That man was"),

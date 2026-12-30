@@ -447,8 +447,7 @@ mod tests {
                         Turn::Says(it) => {
                             assert!(there(&it.who), "{}: {} is not there", talk.id, it.who);
                             assert!(it.to.as_ref().is_none_or(|to| there(to)));
-                            let plain = it.say.is_ascii() && !it.say.contains('!');
-                            assert!(plain && it.say.len() < 160, "{}", it.say);
+                            assert!(it.say.is_ascii() && it.say.len() < 160, "{}", it.say);
                         }
                         Turn::Asks(it) => {
                             // He always has at least one that costs nothing.

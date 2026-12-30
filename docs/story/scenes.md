@@ -150,7 +150,7 @@ CONSTABLE. Which of you started this?
 
 JOHN CARTER. Nobody did, he fell over a sheep that was standing behind him.
 
-CONSTABLE. Then I'll have to take all of you, until somebody remembers a bit more. *He counts them.* And she'd better come along as well.
+CONSTABLE. Then I'll have to take all of you until somebody remembers a bit more about it, and I've got the whole day. *He counts them.* And she'd better come along as well.
 
 *A man in a blue coat has been leaning on the next pen for a while, eating an apple.*
 
@@ -162,7 +162,7 @@ CONSTABLE. And who might you be with?
 
 STEPHEN. You're very welcome to read it, if you've got the time.
 
-CONSTABLE. I can see what it is from here, thank you.
+CONSTABLE. I can see what it is from here, and I don't need to touch it.
 
 STEPHEN. I thought that you would.
 
@@ -362,9 +362,9 @@ MARGARET. What cart does he mean?
 
 *The night of Epiphany, 6 January 1370. The water gate of Urquhart. The boats from the other side are gone. Duncan's men count each other with a torch. Adam lies at the foot of the stair. One of his legs points the wrong way.*
 
-MAURICE. I can bless that leg for him, but I can't set it, and he won't be able to stand on it.
+MAURICE. I can bless that leg for him. But I can't set it, and he won't be able to stand on it.
 
-BETHOC. Then bless the boat, Father, and let somebody else take his feet.
+BETHOC. Then bless the boat and let somebody else take his feet.
 
 *William kneels. Adam's face is very hot. He has one shoe on, and with his hand he is feeling about for the other.*
 
@@ -376,7 +376,7 @@ ADAM. Have they got a cart?
 
 *The torch stands still. Muriel has the child on her arm and looks from one to the other. She knows this. She has heard it at night for two years.*
 
-`>` *There's a boat for you.*
+`>` *There's a boat.*
 
 > ADAM. That's not what I asked you, Will. *He thinks about it.* A boat.
 >
@@ -390,9 +390,9 @@ ADAM. Have they got a cart?
 
 *The player lifts him. He is as heavy as in Spain. It is forty steps down to the water. At the twentieth William's knees begin to give, and this time somebody takes the other side. It is Bethoc.*
 
-BETHOC. You've both got good backs. I've been telling him that all the way up here, and he never believed me.
+BETHOC. You've both got good backs. I've been telling him that all the way up here.
 
-ADAM. Wait a moment, Will. I've only got the one shoe on.
+ADAM. Wait, Will, because I've only got the one shoe on.
 
 *Nobody has seen it. Muriel takes off her own and puts it on him. It does not fit.*
 
@@ -400,7 +400,7 @@ ADAM. Wait a moment, Will. I've only got the one shoe on.
 
 *Easter Day, 14 April 1370, towards evening. West Row. Somebody comes up from the pond track. Two people at a gate look at him, and then they look at what comes behind him. Richard Dobson gets up from his wall.*
 
-RICHARD. You'll have come by way of York, I suppose, with the roads as they are.
+RICHARD. I suppose that you came by way of York.
 
 WILLIAM. We were there on Friday, and it was full of people for the cross.
 
@@ -410,7 +410,7 @@ RICHARD. It's a big place, York. *He looks past William, and then he takes his h
 
 MARGARET. Is Adam seeing to the horse?
 
-`>` *Yes, he's just coming round the barn.*
+`>` *Yes, he's just coming round the barn, and it isn't his fault that it's slow.*
 
 > *She stands there for a while with the other pail in her hand. Behind the corner of the barn a man swears at a pony in two languages, and a child laughs at him.*
 >
@@ -426,7 +426,7 @@ MARGARET. Is Adam seeing to the horse?
 >
 > *She opens it. It is hair, very light, and not much of it.*
 >
-> MARGARET. There isn't very much of it yet, so I hope that they're feeding her properly.
+> MARGARET. There isn't very much of it yet, so I hope that they're feeding her.
 
 *If William serves for him, it is Adam who comes up the road. This is played as well. One walks with a stick.*
 

@@ -41,7 +41,7 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 | | Where, and who asks | What happens | Whoever knows it |
 |---|---|---|---|
 | Will | In the yard, Margaret | Take that one, then. Mind, it leaks. The second pail has to go into the house. | Whoever leaves it standing finds that Margaret has carried both, and hears it at table. |
-| Martin | When the board goes up, the master | Bring the bench in, says the master, it looks like rain. It is his last word on anything. | Whoever leaves it out finds it wet, and it sells for less. |
+| Martin | When the board goes up, the master | Bring the bench in, says the master, because it looks like rain, and nobody knows yet that he will never say anything else to Martin. | Whoever leaves it out finds it wet, and it sells for less. |
 | Ewen | At the huts, Muriel | The butter goes down today. She puts the tub into his arms and laughs when he sets it down after ten steps. | It can go on the pony. |
 
 **A light at night**
@@ -58,14 +58,14 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 |---|---|---|---|
 | Will | At his mother's table, Margaret | There is bread, and ale in the jug. She does not ask about Adam again until he has eaten something. | He can eat later or not at all. Then he is hungry in the morning. |
 | Martin | At the inn, the king's clerk | The clerk eats and talks. Nothing keeps Martin from doing the first and leaving him the second. | A pie from a boy in the street is quicker. |
-| Ewen | At his father's fire, Muriel | Oatcake, and the new cheese. The Englishman gets the end that is burnt. | He can take it along in the pack. |
+| Ewen | At his father's fire, Muriel | There is oatcake with the new cheese, and the Englishman gets the end that is burnt. | He can take it along in the pack. |
 
 **Sleeping until morning**
 
 | | Where, and who asks | What happens | Whoever knows it |
 |---|---|---|---|
 | Will | Beside the hearth, Margaret | Your bed is where it was. Adam's is made up as well. | He can go out again, but the watch asks him where he is going without a light. |
-| Martin | In the room above the bench | The board is up, but the key to the stair still fits. It is his last night there. | The inn has beds for a penny. |
+| Martin | In the room above the bench | The board is up, but the key to the stair still fits, so he can sleep there for one more night. | The inn has beds for a penny. |
 | Ewen | In the house in the glen, Ruari | Heather, with the tops upwards. The one who sleeps nearest to the door gets up when the dog barks. | Any dry place does. |
 
 **A day of work and its wages**
@@ -81,7 +81,7 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 | | Where, and who asks | What happens | Whoever knows it |
 |---|---|---|---|
 | Will | At the smithy, Nichol Smyth | He names a price for the sword and one for a new grip. | The same with any seller. Nobody is in a hurry. |
-| Martin | At the ink seller's, the king's clerk | The king's clerk pays by the day, but ink is Martin's own affair. He sells what the master leaves and buys what he needs for a month. | Any seller on the way does as well. |
+| Martin | At the ink seller's, the king's clerk | The king's clerk pays by the day, but ink is Martin's own affair. He sells what the master has left. | Any seller on the way does as well. |
 | Ewen | At the shore, Bethoc | A boat has salt and needles from Inverness. Ewen has a penny and his father a long list. | He can go to Inverness himself. |
 
 **Leading a horse or a pony and riding it**
@@ -90,7 +90,7 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 |---|---|---|---|
 | Will | At the pond, Carter | The bay has a stone in her foot, and John has his hands full. She will follow if you do not look at her. Lead her to the pond, and ride her back. | John pays a farthing for it, or nothing if he does it himself. |
 | Martin | On the road, the king's clerk | The clerk has hired two horses, and somebody has to lead the one with the ink. On the hill he gets on. | Whoever has ridden before is at Wharram by noon. |
-| Ewen | At the ford, Muriel | The pony stands still before the water. Lead her in, do not pull. On the other bank he gets on. | Whoever has ridden before stays dry. |
+| Ewen | At the ford, Muriel | The pony stands still before the water. It does not help to pull her, so he walks ahead with the rope and gets on when they are across. | Whoever has ridden before stays dry. |
 
 **Drawing a blade and putting it away**
 
@@ -98,7 +98,7 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 |---|---|---|---|
 | Will | At the smithy after work, Nichol Smyth | Show it me. Nicholas wants the blade in his hand, and then he wants it back in its sheath, because the constable is coming round the corner. | Whoever has drawn it once hears only what it would bring. |
 | Martin | In the village, Nichol Smyth | The master has left an old blade that nobody has drawn for years. The smith puts his foot against the wall and pulls. Now you, he says. | It can stay in the pack until somebody wants it. |
-| Ewen | In the gatehouse, Adam | Thirteen spears and four swords, and none of them has been out of its corner since Easter. Hold it, says Adam. Now put it back before Duncan counts them. | Whoever has drawn it once is asked where the dragon is. |
+| Ewen | In the gatehouse, Adam | Thirteen spears and four swords, and none of them has been out of its corner since Easter. Adam lets him hold one, and then it has to go back before Duncan counts them. | Whoever has drawn it once is asked where the dragon is. |
 
 **A fight that he may lose without dying**
 
@@ -106,25 +106,25 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 |---|---|---|---|
 | Will | Behind the smithy, Alan | Alan wants to know what they teach in Spain, with two sticks. He is quick. Whoever lies in the grass is pulled up again and pays for the ale. | He can say no. Alan asks again on Sunday. |
 | Martin | Behind the alehouse, Alan | Somebody asks what a writer does when he is hit. Alan hands him a stick and shows him. He falls into the nettles, and everybody is friendlier from then on. | He can laugh about it and buy the ale. |
-| Ewen | In the yard of the castle, Adam | Adam cannot run any more, so he stands still and lets Ewen come. It hurts. He always says beforehand where he is going to hit. | He can ask for another lesson, or not. |
+| Ewen | In the yard of the castle, Adam | Adam cannot run any more, so he stands still and lets Ewen come. He always says beforehand where he is going to hit, and it still hurts. | He can ask for another lesson, or not. |
 
 **What the law sees and does**
 
 | | Where, and who asks | What happens | Whoever knows it |
 |---|---|---|---|
 | Will | On the green after dark, the constable | Leave that at home when it is dark, says the constable. Nobody but the watch carries a blade then. And carry a light, so that one sees who you are. | Whoever has a light and no blade is only wished a good night. |
-| Martin | At Monk Bar | The serjeant at the bar wants to know whose man he is. A master would have answered for him. | The name of the king's clerk is enough. |
+| Martin | At Monk Bar | The serjeant at the bar wants to know whose man he is, and there is no master now who could answer for him. | The name of the king's clerk is enough. |
 | Ewen | At the gate, Duncan | A man from over the water has a cow at home with a cut ear, and Ruari says that it is his. Duncan holds court on the bridge. Who saw it, and will he swear? | Whoever has seen nothing has to say nothing. |
 
 ## The scenes before the story takes them in
 
 William's are the first ones of [the story](README.md).
 
-**A writer's bench in Stonegate at York, 1368-08-18.** Master Bernard writes letters for people who cannot, but for a year now his hand has shaken, and Martin writes them in his name. On a Friday in August a man in a blue coat puts a penny on the bench and unrolls a sheet with a seal as big as a small loaf. He cannot read it. He wants to hear what the king thinks of him. Martin puts his finger under the first line. Edward, by the grace of God. The second, to all his bailiffs. The third, know that we have pardoned Stephen of Duggleby. Then comes the fourth, and Martin reads that one to himself. It has the name of a dead man in it. The man in the blue coat knows what he was forgiven. He does not know that it stands there.
+**A writer's bench in Stonegate at York, 1368-08-18.** Master Bernard writes letters for people who cannot, but for a year now his hand has shaken, and Martin writes them in his name. On a Friday in August a man in a blue coat puts a penny on the bench and unrolls a sheet with a seal as big as a small loaf. He cannot read it, and he wants to hear what the king thinks of him. Martin puts his finger under the first line and reads that King Edward greets all his bailiffs. In the third line the king has pardoned Stephen of Duggleby. The fourth has the name of a dead man in it, and Martin reads that one to himself. The man in the blue coat knows very well what he was forgiven. He does not know that it stands there.
 
 - The rest is fourpence.
 - It says that the king thinks well of you.
-- That was three lines.
+- That was your three lines.
 
 **Stonegate at York, 1368-09-01.** On a Friday morning Master Bernard is found at his bench, with the pen in his hand. The other writers of the street come to say how sorry they are, and to ask who has written his letters this year. Martin is not free of the city, so he may not. On Saturday they bury him, and by evening the board is up. He has a pen case, an ink horn and ninepence. On the shelf stands the master's book, into which they have copied every sheet that was worth having again, and the pardon of Stephen of Duggleby is on its last leaf. A clerk of the king puts his head in at the door. He wants somebody who writes for twopence a day, at a barn on the wolds.
 
@@ -132,13 +132,13 @@ William's are the first ones of [the story](README.md).
 - Cut out the last leaf and leave the book.
 - Leave it on the shelf. It is not his.
 
-**The priest's house at Wharram, 1368-10-02.** On the eve of the sealing Martin sleeps in the priest's house. The grave of the village has heard that a writer from York is there and comes over with an egg in each hand. He has a son at Hull. Whether somebody at York ever writes letters for people at Hull? Robert, he is called. Robert, Richard Dobson's son. Martin has the name in his head, and perhaps on a leaf in his bag.
+**The priest's house at Wharram, 1368-10-02.** On the eve of the sealing Martin sleeps in the priest's house. The grave of the village has heard that a writer from York is there and comes over with an egg in each hand. He has a son down at Hull called Robert, and there has been no word from him. Does anybody at York ever write letters for the people there? Martin has the name in his head, and perhaps on a leaf in his bag.
 
 - Tell him that a Robert of Wharram is dead.
 - Tell him that he might ask at Beverley.
 - No. Nobody from Hull has come to the bench.
 
-**Stonegate at York, 1369-04-12.** In spring Martin sits at a corner of somebody else's bench. A lad with a pony stands before it who has hardly any English, and holds up a letter with a thumb of brown wax. Wharram, he says. Wharram? Behind him a man in a blue coat leans on the wall and eats an apple. He comes from there, he says. He knows the mother. He will take it for nothing.
+**Stonegate at York, 1369-04-12.** In spring Martin sits at a corner of somebody else's bench. A lad with a pony stands before it who has hardly any English, and holds up a letter with a thumb of brown wax. He says Wharram, and then he says it once more, because the first time nobody has understood it. Behind him a man in a blue coat leans on the wall and eats an apple. He comes from just over the hill, he says, and he knows the mother well, so she could have it by Sunday.
 
 - Not him.
 - Offer to copy the letter first, for safety.
@@ -155,25 +155,25 @@ William's are the first ones of [the story](README.md).
 - Say that he has not found her.
 - Ask the Englishman what they had for supper.
 
-**The gatehouse at Urquhart, 1369-02-09.** Bethoc goes south with hides as soon as the pass is open, and Ewen goes with her for the first time. On the bridge the Englishman gives him a folded letter with a thumb of brown wax, and twopence. It is for his mother. Into her hand, he says, and makes him say it after him. In her hand. Into. Ewen has more English than he shows, and nearly all of it is about cattle.
+**The gatehouse at Urquhart, 1369-02-09.** Bethoc goes south with hides as soon as the pass is open, and Ewen goes with her for the first time. On the bridge the Englishman gives him a folded letter with a thumb of brown wax, and twopence. It is for his mother. It has to go into her hand, he says, and he makes Ewen say it after him until he gets it right. Ewen has more English than he shows, and nearly all of it is about cattle.
 
-- Into her hand.
-- I'll try.
-- Take the letter and give him back one of the pennies.
+- He puts it into her hand.
+- Tell him that he'll try.
+- Take the letter, and give him back one of the pennies because it is on the way.
 
-**Stonegate at York, 1369-04-12.** York is louder than the sea. Bethoc has sold the hides and wants to be gone before the tolls go up. Nobody here knows Wharram, or nobody understands how Ewen says it. At a writer's bench he holds up the letter. From Adam, he says. A man in a blue coat stops chewing his apple and says the name of the village as Adam says it. He comes from there. He knows the mother, she has a bad hand and a good tongue. The writer behind the bench looks at his pen.
+**Stonegate at York, 1369-04-12.** York is louder than the sea. Bethoc has sold the hides and wants to be gone before the tolls go up. Nobody here knows Wharram, or nobody understands how Ewen says it. At a writer's bench he holds up the letter. He says that it is from Adam. A man in a blue coat stops chewing his apple and says the name of the village just as Adam says it. He comes from there, and he knows the mother, who has a bad hand and a good tongue. The writer behind the bench looks at his pen.
 
 - Ask him what she is called.
 - Give it to him.
 - Give it to him, and the twopence as well.
 
-**The wall at Urquhart, 1369-05-20.** The child has been born, and she is called Margaret. Adam stands on the wall and looks at the road to the south, as if an answer could come by itself. Did she say anything? he asks. When you gave it to her?
+**The wall at Urquhart, 1369-05-20.** The child has been born, and she is called Margaret. Adam stands on the wall and looks at the road to the south, as if an answer could come by itself. He would like to know whether she said anything when Ewen gave it to her.
 
 - She cried.
 - I gave it to a man who knows her.
 - I never saw her.
 
-**The fields of Wharram, 1369-08-01.** In August the people of the marches may go into other counties to reap, that is an old right. Ewen is no man of the marches, but in this year every village takes whoever comes with a sickle. Ewen has walked for five weeks with a sickle in his belt. At Wharram there are hands for half of the corn. An old woman brings the water round. She has one bad hand. He has practised the sentence since Perth. In the evening he sees four bowls on her table and three people, and understands that no letter has ever come. Into her hand, he has promised. So he says nothing. First he wants to find the man in the blue coat.
+**The fields of Wharram, 1369-08-01.** In August the people of the marches may go into other counties to reap, because that is an old right. Ewen is no man of the marches, but in this year every village takes whoever comes with a sickle. Ewen has walked for five weeks with a sickle in his belt. At Wharram there are hands for half of the corn. The old woman who brings the water round has one bad hand. He has practised the sentence since Perth. In the evening he sees four bowls on her table and three people, and understands that no letter has ever come. He had promised to put it into her hand, so he says nothing. First he wants to find the man in the blue coat.
 
 - From the north.
 - From a long water.
@@ -186,17 +186,17 @@ William's are the first ones of [the story](README.md).
 | 1368-10-03. On the Tuesday after Michaelmas Master Gilbert holds court for the new lord. | He stands before the jurors for his mother and gets the office. | He writes both lists of what is in the barn, and both leave out sixteen sacks. | He is a year and four hundred miles away from it, and the letter that leads him there is not written yet. |
 | 1369-05-03. The king wants two hundred archers from Yorkshire for Aquitaine. | He has to name a man of the village. | He writes the names at York. | At the shore of Inverness they hear that the English want archers again, against somebody else this time. |
 | 1369-07-01. John Carter comes back from Beverley fair with cloth for the tailor and lies down. | He nurses, digs and keeps the well going. | He writes last wills in the city, three in a day, until the priest of Wharram sends for somebody who can read. | He meets the sickness on the road, at the Tyne, and sleeps in the fields from there. |
-| 1369-08-01. From Lammas it rains. | He shares out the reapers. | He reaps badly and keeps the count of the wages. | He reaps for sixpence a day, and teaches them a song. |
+| 1369-08-01. It has rained since Lammas. | He shares out the reapers. | He reaps badly and keeps the count of the wages. | He reaps for sixpence a day, and teaches them a song. |
 | 1369-09-23. On Sunday Stephen drives in with two carts and five men. | He stops the horse and calls for Hugh. | Hugh reads, stops at the name and looks round for him. Go on, says somebody. He has known for a year how it goes on. | He knows the blue coat before anybody has read a word. When they all run after the man, he looks for the coat, and the constable has it. |
 | 1369-11-12. Nobody has asked for the goods of the felon, and Henry Rogerson's wife needs her meal chest. | It is read to him and to his mother. | In April he saw where it went. He has asked for that coat since September, and was told that it is the king's. | He has asked for the coat every week, and it was the king's. Now he takes the letter out of the lining and puts it into her hand. |
 | 1369-12-04. Beyond Perth no cart goes on. | He pays for a pony or carries sacks for it. | He writes a letter for Bethoc and pays with it. | He is Bethoc's lad again and pays nothing. |
 | 1369-12-08. On the second day in the hills it begins to snow, and by noon they cannot see the last pony from the first. | He lifts the old man and answers for Spain. | He carries the old man's combs. | He finds the track when nobody else sees one. |
 | 1369-12-15. From Inverness one goes by boat, half a day against the wind. | His brother stands on the wall. | He is the one who can read what the chaplain has written. | He is asked at the gate where he has been so long. |
-| 1369-12-15. Adam lives against the inner wall in a house of turf and wattle, with a fire in the middle and a woman called Muriel, whose father has cattle in the glen. | He hears that everybody knew about the six houses. | He puts down the name of the child, because nobody has done so yet. | It is his sister's house. He has to say to whom he gave the letter. |
+| 1369-12-15. Adam lives against the inner wall in a house of turf and wattle, with a fire in the middle. | He hears that everybody knew about the six houses. | He puts down the name of the child, because nobody has done so yet. | It is his sister's house. He has to say to whom he gave the letter. |
 | 1369-12-20. In January the accounts of the north are heard at Perth, and before that a clerk of the king's chamberlain rides round to see what the king pays for. | He looks for people who can stand on a wall. | He sees at the first look that thirty names are written in one evening. | He knows every one in the glen who can stand still for a morning. |
 | 1369-12-21. On Saint Thomas's day, the shortest of the year, Master Andrew of Dyke rides up to the ditch with two men and a pair of tables for his ink. | He runs behind the wall with hoods and spears. | He finds a name for each of those who stand there. | He is counted twice, once on each side. |
 | 1370-01-06. Whoever has counted a garrison talks about it, and so does whoever has stood on the wall for a penny. | He holds the stair, or opens the gate. | He carries the torch on the stair. | Two of the ponies are his father's, and he knows one of those who come. |
-| 1370-01-06. Maurice can bless a leg and cannot set one. | He is asked whether there is a cart. | He holds the lantern in the bow. | He has the oars, for he knows the water. |
+| 1370-01-06. Maurice can bless a leg, but he cannot set one. | He is asked whether there is a cart. | He holds the lantern in the bow. | He has the oars, for he knows the water. |
 | 1370-03-10. In March Adam stands up between two friars. | He settles with his brother who goes home. | He reckons what Adam still owes and finds a mistake of eleven pence. | He carries messages between the friars and the glen until Adam can stand. |
 
 ## How it ends for each of them

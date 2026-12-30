@@ -639,8 +639,8 @@
     "You gave me a fright, Will. What are you doing out here in the dark?"
    ],
    "henry-rogerson": [
-    "I've got to ask you this, Will, so don't be angry. Where are you going without a light?",
-    "It's only you. But I ask everybody I meet in the dark, so what are you doing here?"
+    "I've got to ask you this, Will. Where are you going without a light?",
+    "It's only you. But I've got to ask everybody. What are you doing here?"
    ],
    "nicholas": [
     "Will? I nearly took you for somebody else. Where are you going at this hour?"
@@ -655,7 +655,7 @@
     "You've got your sword with you, and it's the middle of the night. What for?"
    ],
    "henry-rogerson": [
-    "That's a sword you've got there, and it's long after dark. I've got to ask you what it's for."
+    "It's long after dark, Will. I've got to ask you what that sword's for."
    ],
    "alan": [
     "Why have you got your sword on you, Will? You know what Henry's like about it."
@@ -687,7 +687,7 @@
     "Go home to bed. And carry a light when you have to go out at night."
    ],
    "henry-rogerson": [
-    "Go home, Will, and bring a light the next time, so that we can see that it's you.",
+    "Go home, Will, and bring a light the next time, so that we know you.",
     "That's all right, then. But don't make me ask you a second time tonight."
    ],
    "alan": [
@@ -696,27 +696,27 @@
   },
   "take the sword home": {
    "anybody": [
-    "You'll have to take that home, Will. Only the watch can carry a blade after dark.",
+    "Take that home, Will. Only the watch can carry a blade after dark.",
     "Go home and leave the sword there, before somebody sees you with it."
    ],
    "henry-rogerson": [
-    "Take it home, Will. If I find you with it again, I'll have to keep you until morning.",
+    "Take it home, Will. If I see it again, I'll have to keep you here.",
     "Take it straight home now. I'd have kept anybody else for it."
    ]
   },
   "kept without an answer": {
    "anybody": [
     "If you won't tell me, then you'll have to stay with us until it gets light.",
-    "I don't like doing this, but you haven't given me an answer. Come along with me."
+    "You haven't given me an answer, so you'll have to come along with me."
    ]
   },
   "kept after a warning": {
    "anybody": [
-    "We sent you home once tonight. Now you're staying with us until it gets light.",
+    "We sent you home once. Now you're staying with us until it gets light.",
     "You were told, and here you are again. So come with us until the morning."
    ],
    "henry-rogerson": [
-    "I told you to go home, Will, and I meant it. Now you'll have to stay with us until morning.",
+    "I told you to go home, Will, and I meant it. Now you're staying with us.",
     "I've been up since before sunrise, and I'm not going to tell you twice. Come on."
    ]
   },
@@ -728,7 +728,7 @@
    ],
    "henry-rogerson": [
     "Good night, Will. It's all quiet, and I hope it stays that way.",
-    "Good night, and thank you for carrying a light. You wouldn't believe how many don't."
+    "Good night, and thank you for carrying a light. Not many people do."
    ],
    "nicholas": [
     "Good night, Will. It's a long time until morning, and I've got to be at the fire then."
@@ -739,8 +739,8 @@
   },
   "your night": {
    "anybody": [
-    "There you are, Will. It's your turn tonight as well, so keep to the lane with us.",
-    "You're on the watch with us tonight, so nobody's going to ask you about the sword."
+    "There you are, Will. It's your turn tonight, so keep to the lane.",
+    "You're on the watch tonight, so nobody's going to mind the sword."
    ],
    "nicholas": [
     "You're with us tonight, Will. The ends of the lane are taken, so you go up and down."
@@ -840,7 +840,7 @@
     "Go now. You can come and ask by day."
    ],
    "edmund-tuke": [
-    "Go home, please. If there's one sheaf missing, it's the two of us who have to pay for it.",
+    "Go home, please. If there's a sheaf missing, it's us who have to pay for it.",
     "Go back down, and come up by day if you want to talk. I'd like that."
    ]
   },
@@ -944,7 +944,7 @@
   },
   "a thing of the lord is gone": {
    "anybody": [
-    "Where's the lord's {thing}? If you haven't got it any more, you'll have to pay for it.",
+    "Where's the lord's {thing}? If you've lost it, you'll have to pay for it.",
     "You had the lord's {thing}, and now it's gone. Somebody's got to pay for that."
    ]
   },
@@ -983,11 +983,11 @@
   },
   "he has killed": {
    "anybody": [
-    "Will's killed {who}! Help me catch him!",
+    "Will has killed {who}! Help me catch him!",
     "It was Will! He's killed {who}!"
    ],
    "henry-rogerson": [
-    "Will's killed {who}! Come with me, we've got to take him!"
+    "Will has killed {who}! Come with me, we've got to take him!"
    ]
   },
   "give yourself up": {

@@ -517,7 +517,8 @@ def main():
     fine = [(kind, own, f"{what}. Read: {passed[kind, own]}") for it in (against, time) for kind, own, what in it.all if (kind, own) in passed]
     for it in (against, time):
         it.all = [one for one in it.all if one[:2] not in passed]
-    grades = ", ".join(f"{n} {k}" for k, n in sorted(backed.items()))
+    words = {"E": "on record", "R": "likely", "C": "made up by us", "sum": "sums"}
+    grades = ", ".join(f"{backed[k]} {word}" for k, word in words.items() if backed[k])
     totals = [
         f"The book has {len(printed.printed)} of {len(printed.lines)} lines. {lost + len(missing)} texts of the game are missing in it.",
         f"1. Rhythm: {len(bad)} of {len(sound)} texts do not sound right.",
