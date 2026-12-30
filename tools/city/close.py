@@ -416,7 +416,9 @@ class Yard:
 
     def __init__(self, city):
         self.city, self.shut = city, []
-        self.own = lambda *q: city.own('close', *q)
+
+    def own(self, *q):
+        return self.city.own('close', *q)
 
     def build(self):
         self.gate()

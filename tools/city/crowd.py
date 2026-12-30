@@ -46,7 +46,8 @@ class Town:
         self.at = {it['id']: np.array(it['at']) for it in places['places']}
         self.sells = {it['id']: it['sells'] for it in places['places'] if 'sells' in it}
         # So many have room on its doorstep.
-        self.beds = {it['id']: len(it['bed'])-(it['id'] == 'york-5') for it in places['houses']}
+        # A hall names more spots than five, for those who sell in the street before it.
+        self.beds = {it['id']: min(len(it['bed']), 5)-(it['id'] == 'york-5') for it in places['houses']}
         self.size = {it['id']: self.room(it) for it in places['places']}
         self.people, self.days, self.rounds, self.names = [], [], [], set()
         self.lodgers, self.strangers = dict.fromkeys(self.every, 0), 0

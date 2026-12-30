@@ -21274,7 +21274,7 @@
   },
   {
    "id": "york-alan-wykeham",
-   "basis": "C, the day of a cordwainer",
+   "basis": "C, the day of a girdler",
    "legs": [
     {
      "from": 0.28,
@@ -21288,7 +21288,7 @@
   },
   {
    "id": "york-alan-wykeham-holy",
-   "basis": "C, the day of a cordwainer",
+   "basis": "C, the day of a girdler",
    "legs": [
     {
      "from": 0.0,
@@ -45796,22 +45796,22 @@
    ]
   },
   {
-   "id": "york-christiana-skelton",
-   "basis": "C, the day of a girdler",
+   "id": "york-henry-bilton",
+   "basis": "C, the day of a butcher",
    "legs": [
     {
-     "from": -0.16,
+     "from": 0.22,
      "to": "micklegate-sells-9"
     },
     {
-     "from": 10.96,
+     "from": 10.71,
      "to": "bed"
     }
    ]
   },
   {
-   "id": "york-christiana-skelton-holy",
-   "basis": "C, the day of a girdler",
+   "id": "york-henry-bilton-holy",
+   "basis": "C, the day of a butcher",
    "legs": [
     {
      "from": 0.0,
@@ -60306,7 +60306,7 @@
   {
    "who": "york-alan-wykeham",
    "work": "york-alan-wykeham",
-   "lodges": "ousegate-27",
+   "lodges": "ousegate-26",
    "rest": "york-alan-wykeham-holy"
   },
   {
@@ -61848,10 +61848,10 @@
    "rest": "york-ralph-naburn-holy"
   },
   {
-   "who": "york-christiana-skelton",
-   "work": "york-christiana-skelton",
-   "lodges": "micklegate-1",
-   "rest": "york-christiana-skelton-holy"
+   "who": "york-henry-bilton",
+   "work": "york-henry-bilton",
+   "lodges": "micklegate-13",
+   "rest": "york-henry-bilton-holy"
   },
   {
    "who": "york-simon-catton",

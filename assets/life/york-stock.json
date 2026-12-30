@@ -6033,53 +6033,57 @@
   },
   {
    "who": "york-alan-wykeham",
-   "coins": 480,
+   "coins": 120,
    "has": [
     {
-     "kind": "shoes",
-     "count": 3,
-     "worn": 0.15
-    },
-    {
-     "kind": "waxed-boots",
-     "count": 1,
+     "kind": "leather-girdle",
+     "count": 4,
      "worn": 0.1
     },
     {
-     "kind": "laced-boots",
+     "kind": "leather-pouch",
      "count": 2,
-     "worn": 0.1
+     "worn": 0.05
+    },
+    {
+     "kind": "scabbard",
+     "count": 2,
+     "worn": 0.2
     }
    ],
    "comes": [
     {
-     "kind": "shoes",
+     "kind": "leather-girdle",
      "on": "wednesday",
-     "up_to": 3,
-     "costs": 54,
+     "up_to": 4,
+     "costs": 24,
      "basis": "C"
     },
     {
-     "kind": "waxed-boots",
-     "on": "wednesday",
-     "up_to": 1,
-     "costs": 126,
-     "basis": "C"
-    },
-    {
-     "kind": "laced-boots",
+     "kind": "leather-pouch",
      "on": "wednesday",
      "up_to": 2,
-     "costs": 252,
+     "costs": 18,
+     "basis": "C"
+    },
+    {
+     "kind": "scabbard",
+     "on": "wednesday",
+     "up_to": 2,
+     "costs": 24,
      "basis": "C"
     }
    ],
    "shop": "ousegate-sells-16",
    "buys": [
-    "clothes"
+    "clothes",
+    "scabbard",
+    "goods"
    ],
    "repairs": [
-    "clothes"
+    "clothes",
+    "scabbard",
+    "goods"
    ],
    "basis": "C, after the trade"
   },
@@ -7577,58 +7581,37 @@
    "basis": "C, after the trade"
   },
   {
-   "who": "york-christiana-skelton",
-   "coins": 120,
+   "who": "york-henry-bilton",
+   "coins": 96,
    "has": [
     {
-     "kind": "leather-girdle",
-     "count": 4,
-     "worn": 0.05
+     "kind": "bacon",
+     "count": 5
     },
     {
-     "kind": "leather-pouch",
-     "count": 2,
-     "worn": 0.25
-    },
-    {
-     "kind": "scabbard",
-     "count": 2,
-     "worn": 0.2
+     "kind": "salt-beef",
+     "count": 6
     }
    ],
    "comes": [
     {
-     "kind": "leather-girdle",
+     "kind": "bacon",
      "on": "wednesday",
-     "up_to": 4,
-     "costs": 24,
+     "up_to": 5,
+     "costs": 8,
      "basis": "C"
     },
     {
-     "kind": "leather-pouch",
-     "on": "wednesday",
-     "up_to": 2,
-     "costs": 18,
-     "basis": "C"
-    },
-    {
-     "kind": "scabbard",
-     "on": "wednesday",
-     "up_to": 2,
-     "costs": 24,
+     "kind": "salt-beef",
+     "on": "monday",
+     "up_to": 6,
+     "costs": 6,
      "basis": "C"
     }
    ],
    "shop": "micklegate-sells-9",
    "buys": [
-    "clothes",
-    "scabbard",
-    "goods"
-   ],
-   "repairs": [
-    "clothes",
-    "scabbard",
-    "goods"
+    "food"
    ],
    "basis": "C, after the trade"
   },

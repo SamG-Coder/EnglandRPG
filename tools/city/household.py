@@ -936,12 +936,13 @@ class Home:
 
     # what the game asks
 
-    def places(self, apart=.75):
+    def places(self, apart=.75, room=.42):
         """Where those who live there stand and sit about in the hall, the ones by the
-        fire and the table first, each with the way he looks."""
+        fire and the table first, each with the way he looks. room is how far the next
+        thing is at least."""
         p = self.plan
         far = ndimage.distance_transform_edt(np.pad(self.free, 1))[1:-1, 1:-1]*CELL
-        i, j = np.where(far >= .42)
+        i, j = np.where(far >= room)
         at = np.stack([(i+.5)*CELL, (j+.5)*CELL], 1)
         at = at[at[:, 1] > p.back+.2]
         doors = np.array(self.must[:2])
