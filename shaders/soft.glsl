@@ -40,18 +40,20 @@ vec3 soften(ivec2 p,ivec2 size,vec3 own) {
     // What has been seen lies around this pixel at the places of the jitter.
     vec2 at=(vec2(p)+.5)*vec2(frame.film.xy)/vec2(size)-frame.jitter.xy;
     ivec2 cell=ivec2(round(at));
-    vec4 soft=vec4(0.);
+    vec4 soft=vec4(0.),behind=vec4(0.);
     float sharp=0.,all=0.,wide=0.,near=0.;
     bool flame=false;
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
         ivec2 q=cell+ivec2(x,y);
         vec2 d=vec2(q)-at;
         float w=exp(-1.1*dot(d,d));
-        float disc=softField(q).w*float(size.y);
+        vec4 field=softField(q);
+        float disc=field.w*float(size.y);
         flame=flame || counts[indexOf(uvec2(softEdge(q)))].w==SOFT_FLAME;
         all+=w;
         sharp+=w*(1.-smoothstep(.6,2.2,abs(disc)));
         near+=w*smoothstep(SOFT_NEAR,2.*SOFT_NEAR,-disc);
+        behind+=w*smoothstep(1.,2.2,disc)*vec4(field.rgb,1.);
         vec4 it=softGathered(q);
         soft+=w*vec4(it.rgb,1.);
         wide+=w*it.w;
@@ -62,6 +64,12 @@ vec3 soften(ivec2 p,ivec2 size,vec3 own) {
     vec3 round_=softScreen(soft.rgb/soft.w);
     // The network leaves single black pixels beside a flame.
     if(flame)own=max(own,round_);
+    // What is seen between hairs is soft like the rest of it, or a dark gap in
+    // a wall would stand sharp there and nowhere else.
+    if(behind.a>.02*all) {
+        vec3 there=soft.rgb/soft.w-behind.rgb/behind.a;
+        own=softScreen(max(softLight(own)+behind.a/all*there,vec3(0.)));
+    }
     return mix(round_,own,own_);
 }
 #endif
