@@ -327,6 +327,7 @@ def history(found, limit=None):
     names = {w.lower().strip(".,'") for r in DB.execute("select name, called from people") for n in (r["name"], r["called"]) if n for w in n.split()}
     names |= {w.lower().strip(".,'") for r in DB.execute("select place from events") for w in r["place"].split() if w[:1].isupper()}
     longest = max((len(w.split()) for w in covers), default=1)
+    own_sums = lines.read(lines.STORY / "facts.json")["sums"]
     backed, open_words, open_sums = Counter(), defaultdict(list), []
     rows = DB.execute(f"select * from lines where {HEARD} and part not in ('menu')").fetchall()
     for row in rows[:limit]:
@@ -362,7 +363,9 @@ def history(found, limit=None):
             end = min((n for n in (text.find(it, m.end()) for it in ".?!") if n >= 0), default=len(text))
             around = text[begin:end].lower()
             fits = [(c, s) for c, s in prices if holds(c, row) and any(re.search(rf"\b{re.escape(w)}s?\b", around) for w in s["words"] if w not in GENERAL)]
-            if not fits:
+            if not fits and m[0].lower() in own_sums:
+                backed["own"] += 1
+            elif not fits:
                 open_sums.append((row["id"], m[0], text))
             elif all(not s["low"] * 0.5 <= sum_ <= s["high"] * 2 for _, s in fits):
                 c, s = fits[0]
@@ -517,7 +520,7 @@ def main():
     fine = [(kind, own, f"{what}. Read: {passed[kind, own]}") for it in (against, time) for kind, own, what in it.all if (kind, own) in passed]
     for it in (against, time):
         it.all = [one for one in it.all if one[:2] not in passed]
-    words = {"E": "on record", "R": "likely", "C": "made up by us", "sum": "sums"}
+    words = {"E": "on record", "R": "likely", "C": "made up by us", "sum": "prices that fit", "own": "sums that belong to the story"}
     grades = ", ".join(f"{backed[k]} {word}" for k, word in words.items() if backed[k])
     totals = [
         f"The book has {len(printed.printed)} of {len(printed.lines)} lines. {lost + len(missing)} texts of the game are missing in it.",

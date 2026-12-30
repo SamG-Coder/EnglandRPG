@@ -103,6 +103,21 @@
   {"subject": "spears", "property": "number", "value": "thirteen", "alternatives": ["ten", "eleven", "twelve", "twenty"]},
   {"subject": "daughter of Adam", "property": "name", "value": "Margaret", "alternatives": ["Cecily", "Muriel", "Agnes"]}
  ],
+ "sums": {
+  "ten shillings": "what each of the twenty got at Valladolid, and what was on Adam's belt",
+  "eight shillings": "Margaret's silver under the hearthstone, and what is open of Adam's debt",
+  "forty shillings": "what Adam has cost the friars and the castle",
+  "thirty-six shillings": "two years of Margaret's rent",
+  "thirty shillings": "half a year of the rent of the six cold houses",
+  "twenty-four shillings": "what the cottagers find of it",
+  "five shillings": "what Richard wants for serving another year",
+  "forty pence": "what the lord wants for it",
+  "sixpence": "what Richard pays each year so that Robert may live away",
+  "four pennies": "what Stephen has not paid at the bench",
+  "fourpence": "what Martin asks for a whole sheet",
+  "twenty pence": "what a man pays Stephen to be forgotten, and what Agnes has given back",
+  "three shillings": "what sets Agnes free"
+ },
  "read": [
   {"line": "talk.terms.tallies.1", "kind": "knows it too early", "why": "He says that he has no empty house. He does not know of the six, and that is the point."},
   {"line": "talk.terms.has.1", "kind": "the season", "why": "He speaks of a whole year, from one harvest to the next."},

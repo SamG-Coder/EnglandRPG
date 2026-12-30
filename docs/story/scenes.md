@@ -400,11 +400,11 @@ ADAM. Wait, Will, because I've only got the one shoe on.
 
 *Easter Day, 14 April 1370, towards evening. West Row. Somebody comes up from the pond track. Two people at a gate look at him, and then they look at what comes behind him. Richard Dobson gets up from his wall.*
 
-RICHARD. I suppose that you came by way of York.
+RICHARD. You came by York.
 
-WILLIAM. We were there on Friday, and it was full of people for the cross.
+WILLIAM. We were there on Friday, and you couldn't get into any of the churches for all the people who were standing in the doors.
 
-RICHARD. It's a big place, York. *He looks past William, and then he takes his hood off.* Is that him, coming up behind you with the stick?
+RICHARD. It's a big place, and I never did like the noise there. *He looks past William, and then he takes his hood off.* Is that him, coming up behind you with the stick?
 
 *Margaret is coming from the pond with two pails. She sees William. She puts one of them down.*
 
@@ -426,7 +426,7 @@ MARGARET. Is Adam seeing to the horse?
 >
 > *She opens it. It is hair, very light, and not much of it.*
 >
-> MARGARET. There isn't very much of it yet, so I hope that they're feeding her.
+> MARGARET. There isn't very much of it yet. Has she been ill, or is it just that she takes after her father and nobody can get her to eat?
 
 *If William serves for him, it is Adam who comes up the road. This is played as well. One walks with a stick.*
 

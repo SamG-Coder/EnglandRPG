@@ -1,3 +1,4 @@
+able
 about
 above
 account
@@ -13,9 +14,11 @@ against
 age
 ago
 ahead
+aim
 air
 alive
 all
+allowed
 alone
 along
 already
@@ -33,8 +36,10 @@ anybody
 anyone
 anything
 anywhere
+apart
 april
 are
+aren't
 arm
 ashe
 aside
@@ -55,6 +60,7 @@ bake
 bank
 bar
 bargain
+bark
 bay
 beam
 beard
@@ -116,8 +122,12 @@ box
 boy
 bray
 break
+breaking
+breath
+breathing
 bridge
 bring
+bringing
 brittle
 broad
 broader
@@ -136,9 +146,11 @@ burning
 burnt
 bury
 business
+busy
 but
 butt
 buy
+buying
 call
 called
 calved
@@ -179,6 +191,7 @@ clean
 clear
 climb
 closely
+closer
 clothe
 coat
 cold
@@ -189,6 +202,7 @@ come
 coming
 company
 complain
+complained
 cooked
 cool
 copied
@@ -219,12 +233,14 @@ crust
 cup
 cut
 cutting
+damp
 dark
 dated
 david
 day
 daylight
 dead
+deaf
 deal
 dearer
 death
@@ -272,9 +288,11 @@ dust
 dying
 each
 ear
+earlier
 early
 earn
 earned
+earth
 east
 easy
 eat
@@ -314,9 +332,11 @@ faithful
 fall
 family
 far
+fare
 farther
 fast
 faster
+fat
 father
 fault
 february
@@ -325,6 +345,7 @@ feeding
 feel
 feet
 fell
+felt
 fetch
 fetched
 few
@@ -332,6 +353,7 @@ fewer
 field
 fight
 fighting
+filii
 fill
 filled
 filling
@@ -356,6 +378,7 @@ for
 forbid
 force
 forgave
+forget
 forgif
 forgiven
 forgotten
@@ -370,6 +393,7 @@ fresh
 friday
 friendlier
 friendly
+fright
 from
 front
 full
@@ -386,6 +410,7 @@ getting
 girl
 give
 given
+giving
 glad
 gladly
 glum
@@ -421,8 +446,10 @@ hand
 handle
 hang
 happen
+happened
 hard
 hardly
+harm
 harvest
 has
 hasn't
@@ -438,6 +465,7 @@ heard
 heart
 hearth
 hearth-slab
+heat
 heavier
 heavy
 held
@@ -460,10 +488,12 @@ hire
 hired
 his
 hit
+hitting
 hold
 holding
 home
 honest
+hope
 horn
 horses'
 hot
@@ -518,6 +548,7 @@ knocked
 know
 knowing
 known
+knuckle
 kyd
 lad
 laid
@@ -545,6 +576,7 @@ learn
 learned
 learnt
 leased
+least
 leave
 leaving
 left
@@ -558,6 +590,7 @@ life
 lift
 lifted
 light
+lighter
 lightly
 like
 liked
@@ -565,6 +598,7 @@ line
 lining
 list
 listen
+listening
 lit
 live
 lived
@@ -594,6 +628,8 @@ luck
 lying
 made
 make
+making
+managing
 many
 mar
 march
@@ -628,6 +664,8 @@ most
 mostly
 mouth
 move
+moved
+moving
 much
 mud
 murder
@@ -640,6 +678,7 @@ near
 nearer
 nearest
 nearly
+neck
 need
 needed
 needn't
@@ -655,6 +694,7 @@ ninepence
 ninth
 nobody
 nod
+noise
 none
 noon
 north
@@ -714,12 +754,16 @@ people
 percy
 perhap
 pick
+picked
+piece
+pitch
 pity
 place
 play
 played
 player
 please
+pleased
 plot
 ploughing
 point
@@ -738,15 +782,18 @@ pulled
 pushe
 pushing
 put
+putting
 quarrel
 question
 quick
 quicker
+quickest
 quickly
 quiet
 quieter
 rack
 rain
+rained
 raining
 ran
 rat
@@ -787,6 +834,7 @@ roof
 room
 root
 rope
+rot
 rotted
 round
 row
@@ -797,6 +845,7 @@ rut
 safe
 safety
 said
+sale
 salt
 same
 sand
@@ -819,6 +868,7 @@ seeing
 seemed
 seen
 sell
+selling
 send
 sending
 sent
@@ -833,6 +883,7 @@ shadow
 shaft
 shake
 shaken
+shaking
 shall
 share
 shared
@@ -847,10 +898,12 @@ sheet
 shelf
 shift
 shine
+shining
 ship
 shire
 shoe
 shoot
+shooting
 shop
 shore
 short
@@ -862,7 +915,9 @@ should
 shoulder
 shout
 shouted
+shouting
 show
+shower
 shown
 shut
 shutter
@@ -873,9 +928,12 @@ sill
 since
 sing
 singing
+single
 sister
 sit
 sitting
+size
+sky
 sleep
 sleet
 slept
@@ -923,14 +981,18 @@ stalk
 stand
 standing
 start
+started
 stay
 stayed
+staying
 steal
+steep
 step
 stephano
 stick
 still
 stock
+stole
 stolen
 stone
 stood
@@ -959,8 +1021,12 @@ supper
 suppose
 supposed
 sure
+surprised
+swallowed
 swear
+sweep
 sweet
+sweeter
 swelling
 swim
 swing
@@ -972,12 +1038,15 @@ taking
 talk
 talked
 tall
+tapped
 taste
+tasted
 taster
 taught
 teach
 tell
 telling
+tenth
 term
 than
 thank
@@ -988,15 +1057,18 @@ them
 then
 there
 there'd
+there'll
 these
 they
 they'd
+they'll
 they're
 they've
 thi
 thin
 thing
 think
+thinking
 thinner
 third
 thirsty
@@ -1015,6 +1087,7 @@ thursday
 tide
 tie
 tied
+tight
 tightly
 till
 time
@@ -1039,6 +1112,7 @@ track
 trade
 tree
 trie
+tried
 trouble
 trough
 truce
@@ -1048,6 +1122,7 @@ trying
 tub
 tuesday
 turn
+turned
 turning
 twenty-ninth
 twice
@@ -1064,6 +1139,7 @@ unloaded
 unpaid
 unroll
 until
+uphill
 upward
 upwind
 use
@@ -1084,8 +1160,10 @@ want
 wanted
 warm
 was
+wash
 washed
 wasn't
+wasp
 waste
 watching
 way
@@ -1094,6 +1172,7 @@ we'll
 we're
 we've
 wear
+wearing
 weather
 wednesday
 week
@@ -1111,6 +1190,7 @@ wheel
 when
 whenever
 where
+wherever
 whet
 whether
 whetted
@@ -1133,6 +1213,7 @@ win
 wind
 winter
 wipe
+wiping
 wish
 wished
 with
@@ -1147,6 +1228,7 @@ wooden
 word
 work
 worked
+working
 worn
 worry
 worse
@@ -1162,6 +1244,7 @@ written
 wrong
 wronged
 wrote
+yawning
 year
 yellow
 yes

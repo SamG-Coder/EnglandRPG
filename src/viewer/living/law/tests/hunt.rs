@@ -242,7 +242,7 @@ pub(super) fn ends_at_the_block(it: &mut Stage, hz: f32, dead: &str) {
     until(
         it,
         hz,
-        &format!("He has killed {dead}. It costs him his head."),
+        &format!("This man has killed {dead}, and he is to lose his head for it."),
     );
     let parish = &it.living.parish;
     let doom = parish.doom.as_ref().unwrap();
