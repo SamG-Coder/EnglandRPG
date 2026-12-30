@@ -8,7 +8,7 @@ A royal castle on a rock in Loch Ness, 24 km up the loch from Inverness, with th
 
 ## Why this castle
 
-**E** It was the king's own since the death of John Randolph in 1346, and he paid a keeper for it. It stands on the way between Inverness and the west, and David II is said to have been there in July 1342. **E** On 15 November 1369 John of Islay, Lord of the Isles, submitted to David II in person at Inverness and gave hostages ([Penman, pp. 29-31](https://storre.stir.ac.uk/bitstream/1893/20883/1/The%20MacDonald%20Lordship%20of%20the%20Isles%20and%20the%20Bruce%20Dynasty.pdf)). **C** No source puts either of them at Urquhart in that year. Whatever happens there in the game is ours.
+**E** It was the king's own since the death of John Randolph in 1346, and he paid a keeper for it. It stands on the way between Inverness and the west. **E** On 15 November 1369 John of Islay, Lord of the Isles, submitted to David II in person at Inverness and gave hostages ([Penman, pp. 29-31](https://storre.stir.ac.uk/bitstream/1893/20883/1/The%20MacDonald%20Lordship%20of%20the%20Isles%20and%20the%20Bruce%20Dynasty.pdf)). **C** No source puts either of them at Urquhart in that year. Whatever happens there in the game is ours.
 
 ## Who kept it
 
@@ -17,6 +17,23 @@ A royal castle on a rock in Loch Ness, 24 km up the loch from Inverness, with th
 **E** The rolls have no payment for building or repair there in the 1360s. The first is of 1428. **R** So the castle was whole and guarded in 1369, but nowhere new: patched lime, weathered timber, a sound gate and bridge.
 
 **R** Some twenty people live in it, ten or twelve of them armed. No list of them is known, and the names in the game are **C**.
+
+**E** The sheriff of Inverness was John Hay ([Penman](https://storre.stir.ac.uk/bitstream/1893/20883/1/The%20MacDonald%20Lordship%20of%20the%20Isles%20and%20the%20Bruce%20Dynasty.pdf)). The king was at Inverness on 15 and 16 November 1369, at Aberdeen on 4 December and at Edinburgh for Christmas, so he is not in the glen while anybody of the game is there.
+
+## Who had been here
+
+Old people of the glen may speak of these in 1369. Nobody of them walks about in the game.
+
+| Who | What | How sure |
+| --- | --- | --- |
+| Andrew Moray, 1297 | came in the night to take the castle from William FitzWarin, King Edward's constable, and did not get in. The constable's son died of it | **E** [Mackay, ch. 2](https://clangrant.org.uk/library/UGM/UGM_02.htm), pp. 20-21 |
+| Alexander Comyn, 1304 | kept it for King Edward | **E** [PoMS, 7743](https://www.poms.ac.uk/record/source/7743/) |
+| Robert Bruce, end of 1307 | came up the glen and broke the castle on his way to Inverness. It seems that nobody held it | **E** that he took it, **R** the rest |
+| Thomas Randolph, from 1312 | Earl of Moray, and the castle was his | **E** [PoMS, 6872](https://poms.ac.uk/record/source/6872) |
+| Robert Lauder, 1335 | one of very few who still held a castle for King David. He lived until 1362 at least | **E** [Simpson, p. 201](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-352-1/dissemination/pdf/vol_064/64_201_217.pdf); Mackay pp. 33-37 |
+| The Earl of Ross, the bishops of Moray and Ross, 4 July 1342 | sat here over a charter | **E** [PoMS, 10258](https://www.poms.ac.uk/record/source/10258/) |
+
+**Left out, for nobody has shown it.** William Wallace in the glen. The siege of 1303 with the death of Alexander Forbes, which is first told in the 1500s. David II hunting here in the summer of 1342, of which guide books speak, but no charter of his was dated here. The name "Wolf of Badenoch" for Alexander Stewart, which was written in the 1440s, and he had nothing to do with Urquhart in 1369. A beast in the loch: Adomnan's was in the River Ness, and nobody is known to have told of it here in the Middle Ages.
 
 ## The castle
 
@@ -53,7 +70,7 @@ The best source is W. D. Simpson's [official guide](https://archive.org/details/
 
 **R** Woods. No pollen core from the glen is known to us. Alder and birch stand by the water, oak, birch and hazel on the lower slopes, pine and birch above, heather and moor grass on the hill. Nobody lets a tree grow within bow shot of the gate. There is no sycamore, beech, spruce, larch or rhododendron.
 
-**C** It is the middle of October: birches are gold, bracken is brown and the heather has faded.
+**C** It is early autumn: the first birches turn, bracken goes brown at its tips and the heather fades.
 
 ## The houses outside
 
