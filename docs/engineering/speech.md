@@ -48,6 +48,8 @@ There are two ways to do it, and both have been tried in the game with DLSS 5.
 
 While somebody is shown alone the eyes of the picture help him out of the shade by four fifths of what he lacks, and by 2.8 stops at the most, as a man with a lamp would beside a lens. Where a torch burns out a seventh of him or more, or where all of him is as bright as by day, they close by up to 1.3 stops, for by a fire it is evening.
 
+After sunset the game takes the colours out of everything and lays blue over it, because eyes see like that at night. On a face that fills the picture it looks like an illness. So while they speak three tenths of that are left, in all pictures of the talk alike. At dusk the light of the sky is blue by itself, and the lens is set half way to that light, as a camera would be. White linen then has 1.3 times as much blue as green and no longer 1.6 times. The evening stays cool, and skin looks like skin.
+
 ## Mouths and hands
 
 There are no recorded voices. A line lasts as long as somebody needs to say it, about four and a half syllables a second with a breath at each comma and stop. The light bodies of a crowd have kept the line between their lips, so they speak like everybody else. Lips meet for M, B and P, and the jaw opens for vowels, widest for A. A long word is stressed: head and forearm go with it. Whoever listens looks at the speaker and nods at the end of a long line. Nobody stares, and somebody who has to think first looks past the other one.

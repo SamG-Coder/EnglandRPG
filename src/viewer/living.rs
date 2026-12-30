@@ -1057,6 +1057,9 @@ impl Living {
         }
         self.systems.dress.look(pose);
         self.sight.show(pose);
+        if self.systems.speech.is_filmed() {
+            hours::Hours::keeps_colours(pose);
+        }
         if let Some(face) = self.systems.speech.face() {
             self.systems.hours.favours(face, pose);
         }

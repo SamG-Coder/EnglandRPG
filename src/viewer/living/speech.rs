@@ -696,6 +696,11 @@ impl Speech {
         })
     }
 
+    /// The lens is before them and no longer behind him.
+    pub fn is_filmed(&self) -> bool {
+        self.on.as_ref().is_some_and(|it| it.take.is_some())
+    }
+
     /// The face that the picture shows, if it shows only one.
     pub fn face(&self) -> Option<Vec3> {
         let it = self.on.as_ref()?;
