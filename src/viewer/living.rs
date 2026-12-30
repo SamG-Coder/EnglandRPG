@@ -839,7 +839,9 @@ impl Living {
             Place::Wharram => Mood::Village,
             Place::York => Mood::Town,
             Place::Way | Place::Galtres | Place::Border => Mood::Road,
+            Place::Vale | Place::Wear | Place::Tweed => Mood::Road,
             Place::Drumochter | Place::Urquhart => Mood::Highlands,
+            Place::Tay | Place::Mounth | Place::Ness => Mood::Highlands,
         }
     }
 

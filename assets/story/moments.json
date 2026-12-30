@@ -2968,6 +2968,36 @@
     }
    }
   },
+  "road-heap": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "at a charcoal heap under turf, in the wood beside the way to York",
+   "who": {
+    "road-collier": {
+     "does": "walks round the heap and looks for smoke in the wrong place",
+     "state": [
+      "has slept an hour at a time since Sunday, and minds only the turf"
+     ]
+    }
+   }
+  },
+  "route-york": {
+   "hours": [
+    6.5,
+    19.5
+   ],
+   "place": "at the cart before the ride to York, or on the way there and home",
+   "who": {
+    "john-carter": {
+     "does": "looks over the straps and the sacks",
+     "state": [
+      "has the whole day before him, and likes company on the seat"
+     ]
+    }
+   }
+  },
   "road-toll": {
    "hours": [
     6.0,
