@@ -875,8 +875,11 @@ class Room:
                 castle.floors.append(([flat(o.at-o.half, -.25), flat(o.at+o.half, -.25), flat(o.at+o.half, self.thick+.1), flat(o.at-o.half, self.thick+.1)], self.level, self.level))
                 # the leaf takes a strip of the floor
                 castle.solid.append([hinge+d*.02, hinge-d*.10, hinge-d*.28-out*1.05*2.*o.half, hinge-d*.12-out*1.05*2.*o.half])
-                kit.flat(mesh, [np.append(flat(o.at-o.half-.05, -.02), self.level-.012), np.append(flat(o.at+o.half+.05, -.02), self.level-.012),
-                                np.append(flat(o.at+o.half+.05, self.thick+.02), self.level-.012), np.append(flat(o.at-o.half-.05, self.thick+.02), self.level-.012)], rubble.TONES[4]*.7, 'crag', .9)
+                # two worn slabs for a threshold
+                slabs = np.array([np.append(flat(o.at, deep*self.thick), self.level-.066) for deep in (.24, .76)])
+                axes = np.stack([np.append(d, 0.), np.append(out, 0.), UP], 1)
+                axes = axes if np.linalg.det(axes) > 0. else np.stack([np.append(d, 0.), np.append(-out, 0.), UP], 1)
+                rubble.rough_slabs(mesh, slabs, np.tile([o.half+.06, .25*self.thick+.012, .054], (2, 1)), np.tile(axes, (2, 1, 1)), rubble.TONES[[4, 1]]*.7, rng)
         for o in holes:
             if o.kind == 'glass':
                 self.folded(mesh, o, flat, d, out, rng)
@@ -1053,30 +1056,33 @@ def turned(o, long, a, b, c, e):
 
 
 def plates(mesh, at, half, axes, rgb, rng, kind='slate'):
-    """Thin split stones as they lie on a roof, with eight corners each and a rim."""
+    """Thin split stones as they lie on a roof, with broken edges and a rim."""
     k = len(at)
     if not k:
         return
-    c = np.array([[-1., -.86], [-.86, -1.], [.86, -1.], [1., -.86], [1., .9], [.9, 1.], [-.9, 1.], [-1., .9]])
-    c = c*(1.+rng.normal(0., .035, (k, 8, 2)))
-    top = np.concatenate([c*.985*half[:, None, :2], np.broadcast_to(half[:, None, 2:], (k, 8, 1))], 2)
-    rim = np.concatenate([c*half[:, None, :2], np.broadcast_to(-half[:, None, 2:], (k, 8, 1))], 2)
+    c = np.array([[-1., -.84], [-.84, -1.], [-.45, -1.], [0., -1.], [.45, -1.], [.84, -1.], [1., -.84], [1., -.1], [1., .9], [.9, 1.], [0., 1.], [-.9, 1.], [-1., .9], [-1., -.1]])
+    m = len(c)
+    c = c*(1.+np.clip(rng.normal(0., .045, (k, m, 2)), -.13, .05))
+    top = np.concatenate([c*.985*half[:, None, :2], np.broadcast_to(half[:, None, 2:], (k, m, 1))], 2)
+    rim = np.concatenate([c*half[:, None, :2], np.broadcast_to(-half[:, None, 2:], (k, m, 1))], 2)
     p = np.concatenate([top, top, rim], 1)
     v = np.einsum('kij,kvj->kvi', axes, p)+at[:, None]
-    up = np.broadcast_to(axes[:, None, :, 2], (k, 8, 3))
+    up = np.broadcast_to(axes[:, None, :, 2], (k, m, 3))
     side = np.einsum('kij,kvj->kvi', axes, np.concatenate([unit(c), 0.*c[..., :1]], 2))
     n = np.concatenate([up+rng.normal(0., .025, (k, 1, 3)), side, side], 1)
-    i = np.arange(8)
-    j = (i+1) % 8
-    f = np.concatenate([np.stack([np.zeros(6, int), np.arange(1, 7), np.arange(2, 8)], 1), np.stack([8+i, 16+i, 16+j], 1), np.stack([8+i, 16+j, 8+j], 1)])
+    i = np.arange(m)
+    j = (i+1) % m
+    f = np.concatenate([np.stack([np.zeros(m-2, int), np.arange(1, m-1), np.arange(2, m)], 1), np.stack([m+i, 2*m+i, 2*m+j], 1), np.stack([m+i, 2*m+j, m+j], 1)])
     g = np.cross(v[:, f[:, 1]]-v[:, f[:, 0]], v[:, f[:, 2]]-v[:, f[:, 0]])
     away = np.einsum('kfi,kfi->kf', g, n[:, f[:, 0]]) < 0.
     f = np.broadcast_to(f, (k, *f.shape)).copy()
     f[away] = f[away][:, ::-1]
     q = v.reshape(-1, 3)
-    tone = rgb[:, None]*np.exp(.4*(noise_(q, .16, 641)-.5)+.3*(noise_(q, .05, 642)-.5)).reshape(k, 24, 1)
-    uv = p[..., :2]+rng.uniform(0., 7., (k, 1, 2))
-    mesh.add(v, unit(n), uv, np.clip(tone, .01, .9), kind, f+np.arange(k)[:, None, None]*24, .82)
+    tone = rgb[:, None]*np.exp(.4*(noise_(q, .16, 641)-.5)+.3*(noise_(q, .05, 642)-.5)).reshape(k, 3*m, 1)
+    # the rim goes on outward on the map
+    fold = np.concatenate([np.zeros((k, 2*m, 2)), unit(c)*2.*half[:, None, 2:]], 1)
+    uv = p[..., :2]+fold+rng.uniform(0., 7., (k, 1, 2))
+    mesh.add(v, unit(n), uv, np.clip(tone, .01, .9), kind, f+np.arange(k)[:, None, None]*3*m, .82)
 
 
 def noise_(p, size, seed):

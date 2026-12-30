@@ -49,7 +49,7 @@ def evenly(v, f):
     ratio, run, size = drawn(v[f[on], :3].reshape(-1, 3).astype(float), v[f[on], 10:12].reshape(-1, 2).astype(float), np.arange(3*len(on)).reshape(-1, 3))
     grain = np.isin(v[f[on, 0], 12], along)
     long = run > RUN
-    on = on[np.where(grain, long & (ratio > 2.9), long & ((ratio > MOST) | (size > 1.9)) | (size < .55))]
+    on = on[np.where(grain, long & (ratio > 2.9), long & ((ratio > MOST) | (size > 4.)) | (size < .55))]
     if not len(on):
         return v, f
     p = v[:, :3].astype(float)

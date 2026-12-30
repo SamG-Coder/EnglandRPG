@@ -70,5 +70,5 @@ def boat(rng, long, wide, deep, planks=6):
     c = np.array([0., 0., LIES-.016])
     p = np.concatenate([[c], np.column_stack([ring, np.full(len(ring), c[2])])])
     i = np.arange(1, len(p))
-    m.add(p, np.tile([0., 0., 1.], (len(p), 1)), p[:, :2], np.tile(OAK*.16, (len(p), 1)), 'timber', np.stack([0*i, np.roll(i, -1), i], 1), .95)
+    m.add(p, np.tile([0., 0., 1.], (len(p), 1)), p[:, :2], np.tile(OAK*.12, (len(p), 1)), 'plain', np.stack([0*i, np.roll(i, -1), i], 1), .95)
     return m

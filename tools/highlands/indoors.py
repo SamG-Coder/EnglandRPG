@@ -357,7 +357,7 @@ def hall(place, room):
     fire = np.array([.44*w, mid])
     for k in range(4):
         y = fire[1]+(k-1.5)*.62
-        rubble.heads(m, [fire[0]-1.24, y], [fire[0]+1.24, y], .61, -.062, rng, thick=(.07, .085), size=(.38, .78))
+        rubble.heads(m, [fire[0]-1.24, y], [fire[0]+1.24, y], .61, -.040, rng, thick=(.07, .085), size=(.38, .78))
     d.hearth(fire, .34, .95)
     # the dais
     x0 = w-3.1

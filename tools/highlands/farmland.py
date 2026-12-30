@@ -14,6 +14,7 @@ import rubblework as rubble  # noqa: E402
 import strone  # noqa: E402
 import weeds  # noqa: E402
 import yard  # noqa: E402
+from path import dice  # noqa: E402
 from quick import blots, noise  # noqa: E402
 from weather import smooth  # noqa: E402
 
@@ -116,7 +117,7 @@ def fields(place):
         d = np.asarray(way, float)/np.hypot(*way)
         n = (np.asarray(half)/(1.78*yard.STUBBLE)).astype(int)+1
         i, j = (v.ravel() for v in np.meshgrid(np.arange(-n[0], n[0]+1), np.arange(-n[1], n[1]+1), indexing='ij'))
-        u, v = i*1.78*yard.STUBBLE, j*1.78*yard.STUBBLE
+        u, v = ((q+.20*(dice(i, j, 1952+k)-.5))*1.78*yard.STUBBLE for k, q in enumerate((i, j)))
         x, y = at[0]+d[0]*u-d[1]*v, at[1]+d[1]*u+d[0]*v
         on = place.land.form(x, y)['plough'] > .55+.35*(noise(np.stack([x, y, 0.*x], 1), 1.3, 1951)-.5)
         x, y, i, j = (q[on] for q in (x, y, i, j))

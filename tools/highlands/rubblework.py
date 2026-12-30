@@ -177,7 +177,12 @@ def stones(mesh, shape, box, rng, seed, fine, tones=TONES, share=SHARE, proud=(.
     rgb = own[:, None]*np.exp(.42*(noise(p, .11, 618)-.5)+.34*(noise(p, .03, 619)-.5)).reshape(*s.shape, 1)
     rgb = rgb*np.where(d < -.008, .72, 1.)[..., None]
     turn, shift = np.where(rng.random(k) < .5, -1., 1.)[:, None], rng.uniform(0., 9., (k, 2))
-    uv = np.stack([s*turn+shift[:, :1], z+shift[:, 1:]], -1)
+    # its sides go on outward on the map, as if they were folded down
+    far = np.maximum(np.linalg.norm(ring, axis=2, keepdims=True), 1e-6)
+    open_ = np.zeros((k, m, 2))
+    if fine:
+        open_[:, :n] = ring/far*(d[:, n:2*n]-d[:, :n])[..., None]
+    uv = np.stack([(s+open_[..., 0])*turn+shift[:, :1], z+open_[..., 1]+shift[:, 1:]], -1)
     mesh.add(v, normal, uv, np.clip(rgb, .01, .9), kind, f[None]+np.arange(k)[:, None, None]*m, .90)
 
 
@@ -310,14 +315,15 @@ def rough_slabs(mesh, at, half, axes, rgb, rng, kind='crag'):
         inset = 1.-(1.-r)*np.minimum(1., .16/np.maximum(half[:, None, :2], .03))*2.
         jag = 1.+rng.normal(0., .016, (k, n, 1)) if abs(z) < 1. else 1.
         rows.append(np.concatenate([out*(inset if r > .6 else r)*jag, np.full((k, n, 1), 1.)*z*half[:, None, 2:]*(1.+rng.normal(0., .06 if abs(z) < 1. else .008, (k, n, 1)))], 2))
-    rows.append(np.stack([0.*half[:, 0], 0.*half[:, 0], half[:, 2]], 1)[:, None])
+    rows += [np.stack([0.*half[:, 0], 0.*half[:, 0], q*half[:, 2]], 1)[:, None] for q in (1., -1.)]
     p = np.concatenate(rows, 1)
     v = np.einsum('kij,kvj->kvi', axes, p)+at[:, None]
     m = v.shape[1]
     i, j = np.meshgrid(np.arange(5), np.arange(n), indexing='ij')
     i, j = i.ravel(), j.ravel()
     o, w = i*n+j, i*n+(j+1) % n
-    f = np.concatenate([np.stack([o, w, w+n], 1), np.stack([o, w+n, o+n], 1), np.stack([5*n+np.arange(n), 5*n+(np.arange(n)+1) % n, np.full(n, m-1)], 1)])
+    f = np.concatenate([np.stack([o, w, w+n], 1), np.stack([o, w+n, o+n], 1), np.stack([5*n+np.arange(n), 5*n+(np.arange(n)+1) % n, np.full(n, m-2)], 1),
+                        np.stack([(np.arange(n)+1) % n, np.arange(n), np.full(n, m-1)], 1)])
     g = np.cross(v[:, f[:, 1]]-v[:, f[:, 0]], v[:, f[:, 2]]-v[:, f[:, 0]])
     normal = np.zeros_like(v)
     for c in range(3):

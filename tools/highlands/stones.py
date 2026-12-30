@@ -171,7 +171,7 @@ def beaches(place, box):
     z, dx, dy, over = seat(land, x, y, .52)
     bent = over > .022
     a, b, c, d = x[bent], y[bent], i[bent], j[bent]
-    few = [(a+u*.29, b+v*.29, c*3+k, d*3+k*k) for k, (u, v) in enumerate(((0., 0.), (1., .35), (-.35, 1.), (-1., -.35), (.35, -1.), (1.05, -.95), (-1.05, .95)))]
+    few = [(a+(u+.5*(dice(c, d, 1501+k)-.5))*.29, b+(v+.5*(dice(c, d, 1511+k)-.5))*.29, c*3+k, d*3+k*k) for k, (u, v) in enumerate(((0., 0.), (1., .35), (-.35, 1.), (-1., -.35), (.35, -1.), (1.05, -.95), (-1.05, .95)))]
     x, y, i, j = (np.concatenate([v[~bent], *(q[k] for q in few)]) for k, v in enumerate((x, y, i, j)))
     size = np.concatenate([size[~bent], np.full(7*len(a), .46)])
     z, dx, dy, over = (np.concatenate([v[~bent], w]) for v, w in zip((z, dx, dy, over), seat(land, x[-7*len(a):], y[-7*len(a):], .25)))
