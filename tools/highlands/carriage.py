@@ -137,8 +137,8 @@ def goes_round(line, boxes, room=ROOM):
     dense = np.concatenate([np.linspace(a, b, 8, endpoint=False) for a, b in zip(line[:-1], line[1:])])
     least = off(dense)[0].min()
     print('  the nearest stone is', round(float(least), 2), 'm away, and the way goes', round(float(np.abs(line-own).max()), 2), 'm aside')
-    # Between two of them there are 1.6 metres, and a pony is .7 wide.
-    assert least > .62
+    # ride.py keeps them off the path, and a pony is .7 wide.
+    assert least > 1.
     return line
 
 
