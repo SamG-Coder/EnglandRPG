@@ -239,6 +239,23 @@ fn he_pays_in_the_village_and_rides_over_both_locks_and_home_again() {
 }
 
 #[test]
+fn he_turns_with_the_road_and_can_still_look_round() {
+    for hz in [30., 60., 144.] {
+        let mut it = village(7.3);
+        sets_out(&mut it, hz);
+        let off = |it: &Stage| {
+            let looks = it.view.forward.truncate();
+            here(it).cart.way().angle_to(looks)
+        };
+        let (first, way) = (off(&it), here(&it).cart.way());
+        it.run(hz, 42.);
+        let turned = way.angle_to(here(&it).cart.way());
+        assert!(turned.abs() > 0.5, "{turned}");
+        assert!((off(&it) - first).abs() < 0.05, "{first} {}", off(&it));
+    }
+}
+
+#[test]
 fn he_gets_down_half_way_and_climbs_up_again() {
     let mut it = village(7.3);
     sets_out(&mut it, 60.);
