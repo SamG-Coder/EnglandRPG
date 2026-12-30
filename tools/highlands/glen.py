@@ -116,6 +116,8 @@ class Glen:
             s = self.at(self.off, a, b)
             land = h-self.at(self.over, a, b)*np.exp(-np.maximum(s, 0.)/24.)
             land = np.maximum(land, np.minimum(.085*s, .8+.03*s))
+            # The shore of today lay dry then: land and bed meet on it without a step.
+            land = np.where(s > 0., .13*s+(land-.13*s)*smooth(s/7.), land)
             bed = np.where(s > -11., .13*s, -1.43+.44*(s+11.))
             out[near] = np.where(s > 0., land, np.maximum(bed, -45.))
         return out+strone.LOWERED

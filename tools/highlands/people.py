@@ -213,7 +213,7 @@ def main(path):
         dict(id='stable-work', at=x(-13.0, -68.6), faces=x(-.1, -1.), does='work', basis='C, a stable in the upper court', then=[[x(-16.2, -68.4), x(-.1, -1.)], [x(-10.4, -68.8), x(-.1, -1.)]], every=8.),
         dict(id='stable-door', at=x(-13.4, -66.0), faces=x(.2, 1.), does='rest', basis='C'),
         dict(id='nets', at=scene.by(0, 5.6, -5.2, (-1., .2))[0], faces=scene.by(0, 0., 0., (-1., .2))[1], does='work', others=[scene.by(0, 5.4, -6.4, (-1., .3))], basis='C, nets dried by the bay'),
-        dict(id='boats', at=x(-17.6, 91.4), faces=x(.9, .4), does='work', basis='R, boats lay in the bay'),
+        dict(id='boats', at=x(-17.6, 93.1), faces=x(.9, .4), does='work', basis='R, boats lay in the bay'),
         dict(id='well-talk', at=x(-104.5, 101.0), faces=x(1., .2), ring=1.1, does='rest', basis='C, where the ways of the houses meet'),
         dict(id='burn-washing', at=x(-41.6, 82.4), faces=x(.7, .7), does='work', others=[[x(-43.2, 83.8), x(.7, .6)]], basis='C, washing by the loch'),
         dict(id='kale', at=scene.by(5, 11.7, -5.6, (0., 1.))[0], faces=scene.by(5, 0., 0., (0., 1.))[1], does='work', others=[scene.by(5, 13.4, -5.7, (0., 1.))], basis='C'),
