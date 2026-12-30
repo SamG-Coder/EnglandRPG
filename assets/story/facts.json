@@ -1,0 +1,104 @@
+{
+ "about": "What holds in the story from a day to a day and stands in no other file: who has which thing, who owes whom, who holds an office, and by which words somebody gives away what he knows. tools/story/database.py puts it into the one database of the story with everything else. An owner without an end keeps it. A condition is a decision of the player as in arc.json.",
+ "objects": [
+  {"id": "castile", "name": "William's sword from Castile", "words": ["William's sword"], "owners": [
+   {"who": "william", "from": "1367-04-04", "if": ["sword=kept"]},
+   {"who": "william", "from": "1367-04-04", "to": "1368-09-05", "if": ["sword=sold"]},
+   {"who": "nicholas", "from": "1368-09-05", "if": ["sword=sold"]}], "basis": "C"},
+  {"id": "ten-shillings", "name": "Adam's ten shillings", "words": ["ten shillings"], "owners": [
+   {"who": "adam", "from": "1367-07-29", "to": "1367-07-30"},
+   {"who": "william", "from": "1367-07-30", "to": "1367-11-30"}], "note": "Spent at Bordeaux. What he pays back later is other money.", "basis": "C"},
+  {"id": "pardon", "name": "Stephen's sheet with the king's seal", "words": ["the sheet", "a sheet", "the seal"], "owners": [
+   {"who": "stephen", "from": "1367-12-01", "to": "1369-09-23"},
+   {"who": "henry-rogerson", "from": "1369-09-23"}], "basis": "C"},
+  {"id": "coat", "name": "Stephen's blue coat", "words": ["blue coat"], "owners": [
+   {"who": "stephen", "from": "1367-12-01", "to": "1369-09-23"},
+   {"who": "henry-rogerson", "from": "1369-09-23", "to": "1369-11-11"},
+   {"who": "margaret", "from": "1369-11-11"}], "basis": "C"},
+  {"id": "letter", "name": "Adam's letter", "words": ["the letter", "a letter"], "owners": [
+   {"who": "adam", "from": "1369-02-02", "to": "1369-02-09"},
+   {"who": "ewen", "from": "1369-02-09", "to": "1369-04-12"},
+   {"who": "stephen", "from": "1369-04-12", "to": "1369-09-23"},
+   {"who": "henry-rogerson", "from": "1369-09-23", "to": "1369-11-11"},
+   {"who": "margaret", "from": "1369-11-11"}], "basis": "C"},
+  {"id": "old-belt", "name": "The belt that Richard made for Robert", "words": ["his belt", "the belt"], "owners": [
+   {"who": "stephen", "from": "1365-10-25", "to": "1369-11-02", "if": ["stephen=church"]},
+   {"who": "richard", "from": "1369-11-02", "if": ["stephen=church"]}], "basis": "C"},
+  {"id": "box", "name": "The box of presents for Robert", "words": ["the box", "a box"], "owners": [
+   {"who": "john-carter", "from": "1365-10-25", "to": "1369-07-07"},
+   {"who": "william", "from": "1369-07-07"}], "basis": "C"},
+  {"id": "barn-key", "name": "The key of the tithe barn", "words": ["the key"], "owners": [
+   {"who": "thomas", "from": "1368-10-03", "to": "1369-07-20"},
+   {"who": "william", "from": "1369-07-20"}], "basis": "C"},
+  {"id": "tallies", "name": "The tallies of the lord's rent", "words": ["the tallies"], "owners": [
+   {"who": "richard", "from": "1359-09-29", "to": "1368-10-03"},
+   {"who": "william", "from": "1368-10-03"}], "basis": "C"},
+  {"id": "cart", "name": "John Carter's cart", "words": ["John Carter's cart"], "owners": [
+   {"who": "john-carter", "from": "1360-01-01", "to": "1369-07-07"},
+   {"who": "beatrice-carter", "from": "1369-07-07"}], "basis": "C"},
+  {"id": "seed", "name": "Thirteen sacks of seed behind the bins", "words": ["thirteen sacks"], "owners": [
+   {"who": "richard", "from": "1363-09-29"}], "basis": "C"}
+ ],
+ "offices": [
+  {"who": "richard", "office": "grave", "from": "1359-09-29", "to": "1368-10-03", "words": ["grave"], "basis": "C"},
+  {"who": "william", "office": "grave", "from": "1368-10-03", "to": "1369-10-02", "words": ["grave"], "basis": "C"},
+  {"who": "henry-rogerson", "office": "constable", "from": "1368-04-01", "to": "1369-11-11", "words": ["constable"], "basis": "C"},
+  {"who": "gilbert", "office": "steward", "from": "1368-04-01", "words": ["steward"], "basis": "C"},
+  {"who": "thomas", "office": "chaplain", "from": "1360-01-01", "to": "1369-07-20", "words": ["priest", "chaplain"], "basis": "C"}
+ ],
+ "debts": [
+  {"id": "arrears", "who": "margaret", "to": "the lord", "farthings": 1728, "from": "1368-09-29", "to_day": "1369-10-02", "words": ["thirty-six shillings"], "basis": "R"},
+  {"id": "adam", "who": "william", "to": "adam", "farthings": 480, "from": "1367-07-30", "words": ["ten shillings"], "basis": "C"},
+  {"id": "ransom", "who": "adam", "to": "duncan", "farthings": 1920, "from": "1368-04-01", "words": ["forty shillings"], "basis": "C"}
+ ],
+ "secrets": {
+  "adam_left": ["no cart for him", "left him behind", "marched off without", "sick when we marched"],
+  "ten_shillings": ["ten shillings out of", "(your|his) brother'?s purse", "Adam'?s purse"],
+  "robert_rumour": ["Robert of Wharram", "killed (there )?at Beverley", "Robert (Dobson )?is dead"],
+  "robert_by": ["forgives .* death of Robert", "you killed (Robert|my son)", "Stephen killed Robert"],
+  "belt": ["diced? for (a|the|his) belt", "Robert'?s belt"],
+  "empty_roll": ["cold houses", "empty houses?", "six houses", "twenty-four smokes"],
+  "false_oath": ["swore to the (new )?lord", "false(ly)? sw"],
+  "who_pays": ["pays? (the|their) rent (of|for) (the six|the empty|the cold)"],
+  "bins": ["behind (the|his|my) bins", "thirteen sacks"],
+  "agnes_hire": ["left (Fimber|him) before (her|my) year", "hired to him until", "mine till Martinmas"],
+  "sheaves": ["loose board", "sheaves out of the (tithe )?barn"],
+  "never_sailed": ["ships? .*called off", "never sailed", "did not go to Calais"],
+  "adam_lives": ["Adam lives", "Adam is alive", "castle of Urquhart", "Loch Ness"],
+  "letter_kept": ["kept the letter", "a letter from the north"],
+  "short_watch": ["thirteen (men|of us)", "the roll says thirty"],
+  "false_load": ["arrowheads", "too low for cloth"]
+ },
+ "fixed": [
+  {"subject": "cold houses", "property": "number", "value": "six", "alternatives": ["two", "three", "four", "five", "seven", "eight", "nine", "ten"]},
+  {"subject": "seals", "property": "number", "value": "two", "alternatives": ["one", "three", "four"]},
+  {"subject": "coat", "property": "colour", "value": "blue", "alternatives": ["red", "green", "grey", "brown", "black", "white"]},
+  {"subject": "hood", "property": "colour", "value": "red", "alternatives": ["blue", "green", "white"]},
+  {"subject": "carts", "property": "number", "value": "two", "alternatives": ["three", "four", "five", "six"]},
+  {"subject": "bowls on the table", "property": "number", "value": "four", "alternatives": ["five", "six"]},
+  {"subject": "oxgangs of Margaret", "property": "number", "value": "two", "alternatives": ["one", "three", "four"]},
+  {"subject": "Adam", "property": "age", "value": "twenty-five", "alternatives": ["twenty", "twenty-one", "twenty-two", "thirty", "forty"]},
+  {"subject": "William", "property": "age", "value": "twenty-three", "alternatives": ["twenty", "twenty-five", "thirty", "forty"]},
+  {"subject": "Hugh", "property": "age", "value": "fifteen", "alternatives": ["ten", "eleven", "twelve", "eighteen", "twenty"]},
+  {"subject": "Margaret", "property": "state", "value": "a widow", "alternatives": ["married", "a wife"]},
+  {"subject": "Margaret's debt", "property": "sum", "value": "thirty-six shillings", "alternatives": ["thirty shillings", "forty shillings", "eighteen shillings"]},
+  {"subject": "Adam's purse", "property": "sum", "value": "ten shillings", "alternatives": ["eight shillings", "twelve shillings", "twenty shillings"]},
+  {"subject": "Stephen", "property": "letters", "value": "unable to read", "alternatives": ["reading", "a clerk", "lettered"]},
+  {"subject": "Robert Dobson", "property": "death", "value": "killed at Beverley", "alternatives": ["killed at Hull", "drowned", "alive"]},
+  {"subject": "belt", "property": "maker", "value": "Richard's", "alternatives": ["Stephen's own", "John's", "Nicholas's"]},
+  {"subject": "days of sanctuary", "property": "number", "value": "forty", "alternatives": ["thirty", "fourteen", "twenty", "fifty"]},
+  {"subject": "barn", "property": "use", "value": "tithe", "alternatives": ["manor", "abbey", "royal"]},
+  {"subject": "constable of Wharram", "property": "name", "value": "Henry Rogerson", "alternatives": ["Nicholas", "Walter", "Thomas Hudson"]},
+  {"subject": "loch", "property": "state", "value": "open", "alternatives": ["frozen", "icy"]},
+  {"subject": "wax on the letter", "property": "colour", "value": "brown", "alternatives": ["red", "green", "white"]},
+  {"subject": "wax", "property": "colour", "value": "brown", "alternatives": ["red", "green"]},
+  {"subject": "bridge at Berwick", "property": "state", "value": "down", "alternatives": ["whole", "new", "standing"]},
+  {"subject": "spears", "property": "number", "value": "thirteen", "alternatives": ["ten", "eleven", "twelve", "twenty"]},
+  {"subject": "daughter of Adam", "property": "name", "value": "Margaret", "alternatives": ["Cecily", "Muriel", "Agnes"]}
+ ],
+ "burials": [
+  {"who": "john-carter", "date": "1369-07-07"},
+  {"who": "laurence", "date": "1369-07-07"},
+  {"who": "thomas", "date": "1369-07-21"}
+ ]
+}

@@ -8,8 +8,8 @@
  "stands": {"richard": [[0.2, -14.1], [0.9, -26]]},
  "parts": {
   "start": [
-   {"who": "richard", "say": "You're Margaret's Will. I've been watching you come up that road, and I wasn't sure of you until the corner.", "shot": "both"},
-   {"who": "william", "say": "I came in at Hull on Friday. I've been walking since."},
+   {"who": "richard", "say": "You're Margaret's Will. I've been watching you come up the road with the sun in my eyes, and I wasn't sure of you.", "shot": "both"},
+   {"who": "william", "say": "I came in at Hull on Friday. I've walked for three days since, and slept in barns."},
    {"who": "richard", "say": "At Hull? Then you came right past the quays. Our Robert has worked down there for three years now.", "hand": "open"},
    {"who": "richard", "say": "Did you see anything of him?"},
    {"ask": [
@@ -44,7 +44,8 @@
    {"who": "william", "say": "He isn't with me.", "shot": "close"},
    {"wait": 1.3, "who": "richard", "shot": "heard"},
    {"who": "richard", "say": "No, I can see that. She ought to hear about it before I do."},
-   {"who": "richard", "say": "She's gone down to the pond for water. Take the pails off her, and if she starts about the land tonight, let her talk."}
+   {"who": "richard", "say": "She's gone down for water while there's light. Take the pails off her, because she's been binding sheaves since sunrise."},
+   {"who": "richard", "say": "And if she starts about the land tonight, let her talk."}
   ]
  }
 }

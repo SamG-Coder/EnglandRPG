@@ -10,8 +10,8 @@
  "parts": {
   "start": [
    {"who": "margaret", "say": "Come to the fire and let me look at you.", "shot": "both"},
-   {"who": "margaret", "say": "There's pottage left. You can finish the bread too, if you don't mind that it's Thursday's."},
-   {"who": "william", "say": "Are those Walter Colynson's sheaves on our strips?"},
+   {"who": "margaret", "say": "There's pottage left, and it's still warm. The bread is Thursday's, because I've been out binding every day since."},
+   {"who": "william", "say": "Are those Walter Colynson's sheaves on our strips? I saw them from the road, before the light went."},
    {"who": "margaret", "say": "Half of them are ours. I'd nobody to plough with both of you away, so he did it and keeps the other half.", "hand": "open"},
    {"who": "margaret", "say": "It was that or a field of thistles. But it won't pay what I owe the lord."},
    {"wait": 1.2, "who": "margaret", "shot": "hands"},

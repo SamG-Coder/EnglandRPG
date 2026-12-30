@@ -2,7 +2,8 @@
 
     python tools/story/rhythm.py FOLDER CHECKER [NAME...]
 
-It gives the checker only what is said, without the names of the speakers and
+CHECKER is a program that checks prose and is no part of this repository. It gets
+only what is said, without the names of the speakers and
 without stage directions, in the order in which a player hears it. A talk with
 choices is several texts, one for each way through it. For each text it prints
 what the checker measures: how much of the change between long and short
@@ -26,6 +27,7 @@ import sys
 from pathlib import Path
 
 import check
+import lines
 
 ROOT = Path(__file__).resolve().parents[2]
 SHORT, LONG, PASSAGE = 5, 12, 15
@@ -38,7 +40,7 @@ class Limits:
         self.mean, self.spread, self.short, self.long, self.run, self.ends = mean, spread, short, long, run, ends
 
 
-SPOKEN = Limits(mean=8, spread=4, short=0.36, long=0.15, run=3, ends=0.5)
+SPOKEN = Limits(mean=8, spread=4, short=0.36, long=0.12, run=3, ends=0.5)
 TOLD = Limits(mean=9, spread=4.5, short=0.3, long=0.2, run=3, ends=1)
 # Somebody whom he meets says one line, and nothing follows it.
 SINGLE = Limits(mean=7, spread=3, short=0.3, long=0.05, run=10**6, ends=1)
@@ -127,22 +129,41 @@ def told():
         yield f"end {seed + 1}", [line["text"] for line in end["lines"]], TOLD, set()
 
 
+def group(line):
+    """Whose street line this is: somebody with lines of his own, or people who do
+    the same."""
+    if line.part == "work":
+        return f"work {line.talk}"
+    if line.part == "program":
+        return f"program {line.talk}"
+    if line.speaker:
+        return f"street {line.speaker}"
+    case = line.talk
+    for name, words in (
+        ("sellers", ("stall", "sells")),
+        ("buyers", ("buy", "shop", "well")),
+        ("York guards", ("guard", "bar-", "street-watch", "market-keeper", "castle")),
+        ("prisoners", ("cell",)),
+        ("the watch at night", ("watch", "who goes", "steps", "out with", "no answer", "stand still", "go home", "take the sword", "kept", "good night", "your night", "answers", "sent home", "let through")),
+        ("the barn", ("barn", "not in there", "away from", "he goes", "blade", "sword at", "a thing")),
+        ("after a killing", ("murder", "he has killed", "give yourself", "lets him", "hold him", "a dead", "he lies", "where is he", "there he", "knows that", "thinks that", "stop fighting")),
+        ("York talk", ("talk", "market", "staith", "cross", "pen", "wagon", "porter", "ward", "street", "water", "stroll")),
+    ):
+        if case.startswith(words):
+            return f"street {name}"
+    return "street the village"
+
+
 def passers():
-    """What somebody says whom he only meets."""
-    words = json.loads((ROOT / "assets/life/words.json").read_text(encoding="utf-8"))
-
-    def all_of(it):
-        if isinstance(it, str):
-            yield re.sub(r"\{\w+\}", "somebody", it)
-        elif isinstance(it, dict):
-            for one in it.values():
-                yield from all_of(one)
-        elif isinstance(it, list):
-            for one in it:
-                yield from all_of(one)
-
-    yield "passers-by", list(all_of(words["lines"])), SINGLE, set()
-    yield "questions to passers-by", list(all_of(words["asks"])), None, set()
+    """What somebody says whom he only meets, or for whom he works, and what the
+    program lets people say. No line of these follows another."""
+    all_of = {}
+    for line in lines.everything():
+        if line.kind == "said" and line.part in ("street", "work", "program") and line.speaker != "william":
+            text = re.sub(r"\{\w*\}", "somebody", line.text)
+            all_of.setdefault(group(line), []).append(text)
+    for name, texts in sorted(all_of.items()):
+        yield name, texts, SINGLE if len(texts) > 4 else None, set()
 
 
 def longest(short):
@@ -201,31 +222,45 @@ def judge(name, scene, limits, ends):
     return line, wrong
 
 
-def main():
-    folder, tool, only = Path(sys.argv[1]), Path(sys.argv[2]).resolve(), sys.argv[3:]
+def texts():
+    """Everything that is heard or read, by name: the lines, the limits, and
+    where an exchange ends."""
+    every = [t for source in (talks, scenes, told, passers) for t in source()]
+    every = [(name, [x for x in lines if x], limits, ends) for name, lines, limits, ends in every]
+    return [t for t in every if t[1]]
+
+
+def measure(folder, tool, every):
+    """The table and what is wrong with each text."""
+    folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    texts = [t for source in (talks, scenes, told, passers) for t in source()]
-    texts = [(name, [x for x in lines if x], limits, ends) for name, lines, limits, ends in texts]
-    texts = [t for t in texts if t[1] and (not only or any(t[0].startswith(o) for o in only))]
     (folder / "world.json").write_text('{"title": "Rhythm"}', encoding="utf-8")
-    prose = "\n\n".join(f"# {i}\n\n" + "\n\n".join(lines) for i, (_, lines, *_) in enumerate(texts))
+    prose = "\n\n".join(f"# {i}\n\n" + "\n\n".join(lines) for i, (_, lines, *_) in enumerate(every))
     (folder / "heard.md").write_text(prose + "\n", encoding="utf-8")
-    done = [tool, "check", folder / "world.json", folder / "heard.md", folder / "report"]
+    done = [Path(tool).resolve(), "check", folder / "world.json", folder / "heard.md", folder / "report"]
     subprocess.run([str(x) for x in done], check=True, capture_output=True)
     report = json.loads((folder / "report/report.json").read_text(encoding="utf-8"))
-    print(f"{'':44} {'said':>4} {'words':>6} {'spread':>6} {'short':>6} {'long':>6} {'run':>4} {'wave':>6} {'in 3':>4}")
-    bad = 0
-    lines = prose.split("\n")
-    heads = [i + 1 for i, line in enumerate(lines) if line.startswith("# ")]
-    for (name, _, limits, ends), scene, head in zip(texts, report["scenes"], heads):
+    heads = [i + 1 for i, line in enumerate(prose.split("\n")) if line.startswith("# ")]
+    for (name, _, limits, ends), scene, head in zip(every, report["scenes"], heads):
         for row in scene["rows"]:
             row["line"] -= head - 1
-        line, wrong = judge(name, scene, limits, ends)
+        yield name, *judge(name, scene, limits, ends)
+
+
+HEAD = f"{'':44} {'said':>4} {'words':>6} {'spread':>6} {'short':>6} {'long':>6} {'run':>4} {'wave':>6} {'in 3':>4}"
+
+
+def main():
+    folder, tool, only = sys.argv[1], sys.argv[2], sys.argv[3:]
+    every = [t for t in texts() if not only or any(t[0].startswith(o) for o in only)]
+    print(HEAD)
+    bad = 0
+    for _, line, wrong in measure(folder, tool, every):
         print(line)
         for it in wrong:
             print(f"      {it}")
         bad += bool(wrong)
-    print(f"\n{len(texts)} texts, {bad} do not sound right")
+    print(f"\n{len(every)} texts, {bad} do not sound right")
     sys.exit(1 if bad else 0)
 
 

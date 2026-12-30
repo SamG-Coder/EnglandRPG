@@ -56,9 +56,9 @@ ADAM. Have they got a cart?
 
 *Monday 4 September 1368, after sunset. William comes up the road from Beverley with a sack on his shoulder. Two people at a gate look at him and then past him, down the road. An old man with keys on his belt gets up from a wall.*
 
-RICHARD. You're Margaret's Will. I've been watching you come up that road, and I wasn't sure of you until the corner.
+RICHARD. You're Margaret's Will. I've been watching you come up the road with the sun in my eyes, and I wasn't sure of you.
 
-WILLIAM. I came in at Hull on Friday. I've been walking since.
+WILLIAM. I came in at Hull on Friday. I've walked for three days since, and slept in barns.
 
 RICHARD. At Hull? Then you came right past the quays. Our Robert has worked down there for three years now. Did you see anything of him?
 
@@ -74,7 +74,7 @@ RICHARD. John Carter takes him something from us every Michaelmas. Last year it 
 
 WILLIAM. He isn't with me.
 
-RICHARD. No, I can see that. She ought to hear about it before I do. She's gone down to the pond for water. Take the pails off her, and if she starts about the land tonight, let her talk.
+RICHARD. No, I can see that. She ought to hear about it before I do. She's gone down for water while there's light. Take the pails off her, because she's been binding sheaves since sunrise. And if she starts about the land tonight, let her talk.
 
 *His mother is coming from the pond with two pails. She puts one down.*
 
@@ -88,9 +88,9 @@ MARGARET. Take that one, then. Mind, it leaks.
 
 *Indoors. A fire, three stools. Cecily has put out four bowls.*
 
-MARGARET. Come to the fire and let me look at you. There's pottage left. You can finish the bread too, if you don't mind that it's Thursday's.
+MARGARET. Come to the fire and let me look at you. There's pottage left, and it's still warm. The bread is Thursday's, because I've been out binding every day since.
 
-WILLIAM. Are those Walter Colynson's sheaves on our strips?
+WILLIAM. Are those Walter Colynson's sheaves on our strips? I saw them from the road, before the light went.
 
 MARGARET. Half of them are ours. I'd nobody to plough with both of you away, so he did it and keeps the other half. It was that or a field of thistles. But it won't pay what I owe the lord. If nobody works the land he can give it to somebody else, and then your sister and I go out by the day, like Maud. I've been counting on the two of you for Michaelmas. Where did you leave your brother?
 

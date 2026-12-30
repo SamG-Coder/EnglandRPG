@@ -1,0 +1,30 @@
+{
+ "about": "Out of what moment somebody speaks: the day and the hour, the weather, what has just happened, what he has done since he got up, what he wants and what he does not say. It is written before the words, and the words follow from it. book.py prints it above each talk, and review.py fails a talk without it and a line that does not fit it. 'hours' are those of the clock. 'called' is how people named the hour. Where a talk is outside of the usual limits of rhythm, 'rhythm' says why, and 'read' who has read it aloud.",
+ "talks": {
+  "home-richard": {
+   "day": "1368-09-04", "hours": [17.8, 18.6], "called": "at sunset, after evensong",
+   "place": "on the road at the gap in the yard wall, at the south end of West Row",
+   "weather": "dry, the wind has dropped, the light comes from low over the wold",
+   "before": "The reapers have gone in. William has walked from Hull since Saturday morning, three days with a sack on his shoulder and two nights in barns, and this is the first person at home who speaks to him.",
+   "who": {
+    "richard": {"does": "stands at the wall with his keys at his belt and rests his back", "since": "up before the sun, counted sheaves into the tithe barn until the light went", "state": ["tired", "anxious"], "wants": "to hear that somebody has seen Robert alive", "keeps": "that no word has come for three years and that he has begun to be afraid"},
+    "william": {"does": "has set down the sack", "since": "on the road since sunrise with a piece of bread at noon", "state": ["tired", "hungry", "ashamed"], "wants": "to get past everybody without being asked about Adam", "keeps": "that he left Adam behind and took his money"}
+   },
+   "past": "Richard has known both brothers since they were born. He saw them go two years ago, with Stephen of Duggleby's twenty.",
+   "hears": "two people at a gate up the row who pretend not to listen"
+  },
+  "home-table": {
+   "day": "1368-09-04", "hours": [18.7, 20.5], "called": "after sunset, by the fire",
+   "place": "Margaret's house, on both sides of the hearth",
+   "weather": "clear and getting cold, dew outside",
+   "before": "She has met him in the lane with two pails and asked whether Adam is seeing to the horse. There is no horse. She has said nothing more about it on the way in.",
+   "who": {
+    "margaret": {"does": "stands behind the hearth and gives the pot a stir, four bowls are on the table", "since": "up before the sun, bound sheaves behind the reapers, baked nothing since Thursday, fetched water twice", "state": ["tired", "afraid"], "wants": "to know about Adam, and puts it off with the bread and the land", "keeps": "that she has known since the lane that something is wrong"},
+    "william": {"does": "stands where the fire warms him and does not sit down", "since": "on the road since sunrise", "state": ["tired", "hungry", "ashamed"], "wants": "to eat and to be asked nothing", "keeps": "the ten shillings, and that Adam asked for a cart"}
+   },
+   "past": "She has not seen her sons for two years. The last news was that the prince had won in Castile.",
+   "hears": "Cecily, who is thirteen and watches both of them"
+  }
+ },
+ "street": {}
+}
