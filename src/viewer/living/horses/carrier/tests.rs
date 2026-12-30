@@ -28,7 +28,7 @@ const DRIVER: usize = 2;
 
 /// A stretch of the way, with him on it or beside it, on a day on which this
 /// happens there, or nothing at all.
-fn on(place: Place, who: &str, up: bool, what: Option<Event>) -> Stage {
+fn along(place: Place, who: &str, up: bool, (what, home): (Option<Event>, bool)) -> Stage {
     let leg = &JOURNEY.legs[JOURNEY.leg(place).unwrap()];
     let ends = [0., leg.long()].map(|gone| leg.at(gone, false)[0]);
     let edge = Vec2::splat(40.);
@@ -38,7 +38,7 @@ fn on(place: Place, who: &str, up: bool, what: Option<Event>) -> Stage {
     let eye = at - 4. * way.perp();
     let cast = ["william", who, &leg.guide];
     // Their places are those of the forest, moved to where this leg begins.
-    let by = (at - Vec2::new(0., -73.)) * f32::from(u8::from(place == Place::York));
+    let by = at - Vec2::new(0., -73.);
     let mut places: serde_json::Value = serde_json::from_str(PLACES).unwrap();
     for name in ["places", "lanes"] {
         for it in places[name].as_array_mut().unwrap() {
@@ -80,12 +80,17 @@ fn on(place: Place, who: &str, up: bool, what: Option<Event>) -> Stage {
     let travels = Travels {
         leg: JOURNEY.leg(place).unwrap(),
         up,
+        home,
         ..Travels::default()
     };
     parish.travels = Some(travels);
     parish.stands_at(travels);
     it.draw(0.);
     it
+}
+
+fn on(place: Place, who: &str, up: bool, what: Option<Event>) -> Stage {
+    along(place, who, up, (what, false))
 }
 
 /// The forest of Galtres on a quiet day.
@@ -106,6 +111,12 @@ fn is_asked(it: &mut Stage) {
 
 fn carrier(it: &Stage) -> &Carrier {
     it.living.systems.horses.carrier.as_ref().unwrap()
+}
+
+fn stands_on_the_ground(it: &Stage) {
+    let root = it.frames[0].root;
+    let high = root.z - it.floor.ground_height(root.truncate());
+    assert!(high.abs() < 0.03, "{high} at {root}");
 }
 
 fn hips(frame: &Frame) -> Vec3 {
@@ -220,7 +231,7 @@ fn he_gets_down_on_the_way_and_they_wait_for_him() {
     it.run(60., 7.);
     assert!(!it.living.keeps_him() && !it.living.parish.sits_on_the_way());
     let (at, stands) = (it.at(0), carrier(&it).gone);
-    assert!(it.frames[0].root.z.abs() < 0.03, "{}", it.frames[0].root);
+    stands_on_the_ground(&it);
     it.run(60., 5.);
     assert!(carrier(&it).gone - stands < 0.05);
     // He goes to his place on his own feet and up again.
@@ -397,6 +408,50 @@ fn a_wheel_comes_off_and_goes_on_again_with_him_or_without() {
     }
 }
 
+/// The stones that lie nearest to the way over the pass: two corners of each.
+const STONES: [[f32; 4]; 12] = [
+    [0.75, -66.50, 1.50, -66.],
+    [-1.25, -47., -0.25, -46.],
+    [-2.50, -34., -1.75, -33.50],
+    [-6.50, -26., -5.75, -25.25],
+    [-3.25, -17.25, -2.25, -16.25],
+    [-2., -0.50, -0.75, 0.50],
+    [0.25, 13., 1., 13.75],
+    [3., 29.50, 4.25, 30.50],
+    [0.50, 31.50, 1.75, 32.50],
+    [0.50, 35.50, 1.75, 36.50],
+    [1.50, 60.25, 3., 61.50],
+    [-2., 78., -1.25, 78.75],
+];
+
+#[test]
+fn between_the_stones_of_the_pass_nobody_is_stuck_on_either_way() {
+    for home in [false, true] {
+        let mut it = along(Place::Drumochter, "road-forester", true, (None, home));
+        for [x, y, u, v] in STONES {
+            let [low, high] = [Vec2::new(x, y), Vec2::new(u, v)];
+            it.floor.put(Obstacle {
+                centre: 0.5 * (low + high),
+                along: Vec2::X,
+                half: 0.5 * (high - low),
+            });
+        }
+        it.run(60., 1.);
+        let mut last = it.living.parish.travels.unwrap().gone;
+        for _ in 0..13 {
+            it.run(60., 10.);
+            let gone = it.living.parish.travels.unwrap().gone;
+            assert!(
+                gone > last + 4. || it.living.may_change(),
+                "{home} {last} {gone}"
+            );
+            last = gone;
+        }
+        it.run(60., 40.);
+        assert!(it.living.may_change(), "{home} {last}");
+    }
+}
+
 #[test]
 fn the_ponies_go_over_the_pass_and_wait_for_whoever_stays_behind() {
     let mut it = on(Place::Drumochter, "road-forester", true, None);
@@ -432,5 +487,5 @@ fn the_boat_brings_him_to_the_shore_beside_the_castle() {
     it.run(60., 6.);
     assert!(!it.living.keeps_him() && it.living.parish.travels.is_none());
     // His feet are on the shingle.
-    assert!(it.frames[0].root.z.abs() < 0.03, "{}", it.frames[0].root);
+    stands_on_the_ground(&it);
 }

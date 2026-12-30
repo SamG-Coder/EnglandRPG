@@ -1,10 +1,11 @@
 """Where the way goes on each leg of the journey, for the game:
 assets/life/highlands-legs.json.
 
-    python tools/highlands/carriage.py YORK.json
+    python tools/highlands/carriage.py YORK.json DRUMOCHTER.json
 
 The words and the numbers of the journey stand here. The lines and the heights
-come from the land itself, those in York from its finished scene."""
+come from the land itself, those in York from its finished scene, and the finished
+scene of the pass has the stones that the ponies go round."""
 import json
 import re
 import sys
@@ -38,6 +39,8 @@ PLACES = ("What the people of the journey need in the places through which it go
 # Where the cart stands before it sets out: metres from the axle to the horse, and
 # from the start of its line to that. Both as in src/viewer/living/horses/cart.rs.
 HITCH, STANDS = 2.60, 3.4
+# So far from the middle of a pony there is no stone, in metres.
+ROOM = 1.15
 
 
 def say(after, north=None, home=None):
@@ -113,6 +116,32 @@ def halts(york, galtres, border):
                               days=[still('rows', 'bay-boat', 'C')], rounds=[whose('gillecrist', 'rows')]))
 
 
+def goes_round(line, boxes, room=ROOM):
+    """The same way, bent softly aside wherever something stands too near to it.
+    Both ends stay where they are."""
+    line = np.array(line, float)
+    own = line.copy()
+    def off(p):
+        near = np.stack([np.clip(p[:, k, None], boxes[None, :, k], boxes[None, :, k+2]) for k in (0, 1)], -1)
+        by = p[:, None]-near
+        far = np.linalg.norm(by, axis=-1)
+        i = far.argmin(1)
+        k = np.arange(len(p))
+        middle = .5*(boxes[i, :2]+boxes[i, 2:])
+        way = np.where(far[k, i, None] > 1e-3, by[k, i], p-middle)
+        return far[k, i], way/np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-9)
+    for turn in range(4000):
+        far, way = off(line)
+        push = np.maximum(room+.05-far, 0.)[:, None]*way
+        line[1:-1] += .5*push[1:-1]+.12*(.5*(line[:-2]+line[2:])-line[1:-1])+.004*(own-line)[1:-1]
+    dense = np.concatenate([np.linspace(a, b, 8, endpoint=False) for a, b in zip(line[:-1], line[1:])])
+    least = off(dense)[0].min()
+    print('  the nearest stone is', round(float(least), 2), 'm away, and the way goes', round(float(np.abs(line-own).max()), 2), 'm aside')
+    # Between two of them there are 1.6 metres, and a pony is .7 wide.
+    assert least > .62
+    return line
+
+
 def main():
     york = json.loads(Path(sys.argv[1]).read_text())['site']
     high = york.get('height_mm') or np.fromfile(Path(sys.argv[1]).with_suffix('.heights'), '<i2')
@@ -133,8 +162,10 @@ def main():
             land = stretch.KINDS[name]()
             way = land.road()
             way.settle(land.height)
-            on = np.linspace(stretch.START, stretch.END, 24)
+            on = np.linspace(stretch.START, stretch.END, 80 if leg['by'] == 'pony' else 24)
             line = np.stack([np.interp(on, way.points[:, 1], way.points[:, 0]), on], 1)
+            if leg['by'] == 'pony':
+                line = goes_round(line, np.array(json.loads(Path(sys.argv[2]).read_text())['site']['barriers'], float))
             height = lambda p, land=land: float(land.height(*np.asarray(p)))
         line = np.round(np.asarray(line, float), 2)
         out.append(dict(leg, line=line.tolist(), levels=[round(height(line[0]), 3), round(height(line[-1]), 3)]))

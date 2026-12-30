@@ -381,7 +381,10 @@ impl Ride {
         // How much better than here that would be.
         let gains =
             |(to, looks): (Vec2, f32)| (to - at).dot(way) + RADIAN * (off(bearing) - off(looks));
-        let most = wish.speed.max(SPEEDS[2]);
+        let limit = reins
+            .limit
+            .map_or(SPEEDS[2], |it| it.clamp(SPEEDS[4], SPEEDS[2]));
+        let most = wish.speed.max(limit);
         let ahead = SPEEDS
             .iter()
             .flat_map(|speed| ASIDE.map(|aside| (*speed, aside)));

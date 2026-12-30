@@ -9,17 +9,24 @@ use crate::{
 };
 
 /// How far along its line each of them begins: she herself, her pony and his.
-const BEGIN: [f32; 3] = [9.6, 7.8, 3.4];
+const BEGIN: [f32; 3] = [9.8, 7.65, 3.4];
 /// She sees so far along the way, and looks farther once she has come so near to
 /// that, in metres.
 const GOES_ON: [f32; 2] = [16., 5.];
 /// If he is so far behind she stops, and goes on when he is so near again.
 const WAITS: [f32; 2] = [13., 8.];
-/// His pony keeps so far behind the other one, hoof to hoof, and goes by so much
-/// faster for each metre more than that.
+/// Her pony keeps so far behind her along the way, which is narrow: there is no
+/// room for both beside each other between the stones.
+const AFTER: f32 = 2.15;
+/// His pony keeps so far behind the other one along the way, hoof to hoof, and
+/// goes by so much faster for each metre more than that.
 const BEHIND: f32 = 4.1;
 const CLOSES: f32 = 0.8;
 const FASTEST: f32 = 1.5;
+/// Whoever is so near to where she stands is she.
+const HERSELF: f32 = 0.35;
+/// Her pony looks so many seconds ahead.
+const SOON: f32 = 0.5;
 /// Seconds for which she stops at a time.
 const STOPS_FOR: f64 = 0.6;
 
@@ -124,17 +131,22 @@ impl Ponies {
             return reins;
         }
         let [before, own] = [self.first, self.his].map(|i| &all[i].strider);
-        let to = before.at() - own.at();
-        let far = to.length();
-        let along = self.leg.gone(own.at(), self.travels.home)[0];
-        let [on, _] = self.leg.at(along + SEES, self.travels.home);
-        // On the path while she is far behind, and straight after the other one
-        // when she is near.
-        let way = if far > 2. * BEHIND { on - own.at() } else { to };
+        let first = self.leg.gone(before.at(), self.travels.home)[0];
+        // She keeps to the path, for beside it there are stones.
+        let (way, closes) = self.follows(own, first, BEHIND);
         reins.way = way.try_normalize();
-        let pace = before.speed().clamp(0., self.leg.pace) + CLOSES * (far - BEHIND);
+        let pace = before.speed().clamp(0., self.leg.pace) + closes;
         reins.limit = Some(pace.clamp(0., FASTEST).min(reins.limit.unwrap_or(f32::MAX)));
         reins
+    }
+
+    /// The way behind whoever has come so far, for a horse that keeps so far
+    /// behind.
+    fn follows(&self, horse: &Strider, first: f32, behind: f32) -> (Vec2, f32) {
+        let along = self.leg.gone(horse.at(), self.travels.home)[0];
+        let [on, _] = self.leg.at(along + SEES, self.travels.home);
+        let pace = CLOSES * (first - along - behind);
+        (on - horse.at(), pace)
     }
 
     pub fn ends_leg(&self) -> bool {
@@ -198,7 +210,25 @@ impl Ponies {
         let room = Room::new(now.floor, him, men);
         let holds = self.lead.holds(&horse.strider);
         let has = |at: Vec2, bearing: f32| room.has(at, bearing) && holds(at, bearing);
-        let want = self.lead.wants(&horse.strider, has);
+        let (way, closes) = self.follows(&horse.strider, self.gone[0], AFTER);
+        let goes = self.lead.speed().min(self.leg.pace) + closes;
+        let wish = Want {
+            speed: goes.clamp(0., FASTEST),
+            turn: TURNS * ahead(horse.strider.bearing()).angle_to(way),
+        };
+        // She herself goes on before him. Whatever else stands on the path, he
+        // finds a way round it on his rope.
+        let others: Vec<Vec2> = (men.iter().copied())
+            .filter(|at| at.distance(she.truncate()) > HERSELF)
+            .collect();
+        let path = Room::new(now.floor, him, &others);
+        let clear = |at: Vec2, bearing: f32| path.has(at, bearing) && holds(at, bearing);
+        let free = wish.speed < 0.05 || horse.strider.fits(wish, SOON, clear).is_some();
+        let want = if free {
+            wish
+        } else {
+            self.lead.wants(&horse.strider, has)
+        };
         let ground = |p| now.floor.ground_height(p);
         horse.strider.advance(now.dt, want, ground, has);
         now.floor.moving[self.solid] = solid;
