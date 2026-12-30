@@ -122,8 +122,10 @@ def stretch(city, mesh, sheets, lines, s, p, d, butchers, done):
     fields = ndimage.gaussian_filter1d(g.fields(*p.T), .8/ROW, mode='nearest')
     lip = np.repeat(fields+LIP, m)
     z = bed(x, y, gap, lip, g.height(x, y))
-    # It does not climb a bank at its end.
+    # It does not climb a bank at its end. Nor does it hang in the air where the ground
+    # falls away, as into the ditch before a gate.
     z = np.where(np.repeat(past, m) > 0., np.minimum(z, lip-LIP+.05), z)
+    z = np.minimum(z, g.height(x, y)+.006+.060*(1.-smooth((gap-.36)/.30)))
     shape = np.stack([x, y, z], 1).reshape(n, m, 3)
     normal = np.cross(np.gradient(shape, axis=0), np.gradient(shape, axis=1))
     normal = unit(normal*np.sign(normal[..., 2:]))
@@ -480,8 +482,16 @@ def lay(city, it, inside, near):
         spots = np.array(spots)
         dx, dy = g.slope(*spots[:, :2].T, .6)
         z = g.height(*spots[:, :2].T)
+        # Each is flat below. Where the ground falls away under its rim it would stand up
+        # like a plate.
+        long, wide = SIZES[kind]
+        r = np.concatenate([np.stack([long*s*np.cos(a), wide*s*np.sin(a)], 1) for s in (1.05, .7)])
+        c, s = np.cos(spots[:, 2:3]), np.sin(spots[:, 2:3])
+        u, w = r[:, 0]*c-r[:, 1]*s, r[:, 0]*s+r[:, 1]*c
+        under = g.height((spots[:, :1]+u).ravel(), (spots[:, 1:2]+w).ravel()).reshape(u.shape)
+        hangs = (z[:, None]+dx[:, None]*u+dy[:, None]*w-under).max(1)
         for k, (x, y, w) in enumerate(spots):
-            if np.hypot(dx[k], dy[k]) > .16:
+            if np.hypot(dx[k], dy[k]) > .16 or hangs[k] > .035:
                 continue
             v = int(rng.integers(many))
             name = f'Mud {kind} {v}'

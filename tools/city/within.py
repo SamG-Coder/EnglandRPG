@@ -311,6 +311,35 @@ def walls(h, plan):
                 kit.beams(m, [[x, y, FLOOR-.05]], [[x, y, top+.06]], .115, .125, h.oak(1)*.9, rng, up=X, cuts=3, edge=.010, hewn=.004)
 
 
+def lined(h, plan, front, back, high):
+    """The inner sides of walls of stone: lime on them, and the sides of their holes."""
+    m, rng, w, d = h.mesh, h.rng, plan.wide, plan.deep
+    lime, deep, low = h.coat*[.86, .82, .75], INNER-.09, FLOOR-.03
+    top = SILL+high-.06
+    sides = (((w-deep, deep, 0.), -X, Y, w-2.*deep, [(w-deep-p['b'], w-deep-p['a'], p) for p in front], .17-deep),
+             ((deep, d-deep, 0.), X, -Y, w-2.*deep, [(w-p['b']-deep, w-p['a']-deep, p) for p in back], .20-deep),
+             ((deep, deep, 0.), Y, X, d-2.*deep, [], 0.), ((w-deep, d-deep, 0.), -Y, -X, d-2.*deep, [], 0.))
+    for o, u, n, long, holes, thick in sides:
+        o = np.array(o)
+        cuts = np.unique(np.clip([0., long, *(q for a, b, _ in holes for q in (a, b))], 0., long))
+        for a, b in zip(cuts[:-1], cuts[1:]):
+            if b-a < .02:
+                continue
+            hole = next((p for l, r, p in holes if l < .5*(a+b) < r), None)
+            spans = [(low, top)] if hole is None else [(low, SILL+hole['lo']), (SILL+hole['hi'], top)]
+            for z0, z1 in spans:
+                if z1-z0 > .03:
+                    kit.panels(m, [o+u*a+UP*z0], u, UP, b-a, z1-z0, lime*rng.uniform(.97, 1.03), rng, h.waves, size=.24)
+        # the sides of each hole, as deep as the wall
+        for l, r, p in holes:
+            z0, z1, back_ = max(SILL+p['lo'], low), SILL+p['hi'], -n*.22
+            for q0, q1 in (((l, z0), (l, z1)), ((r, z1), (r, z0)), ((l, z1), (r, z1)), ((r, z0), (l, z0))):
+                c = [o+u*q0[0]+UP*q0[1], o+u*q1[0]+UP*q1[1]]
+                quad = np.array([c[0], c[1], c[1]+back_, c[0]+back_])
+                kit.flat(m, quad, lime*.92, 'lime_mortar')
+                kit.flat(m, quad[::-1], lime*.92, 'lime_mortar')
+
+
 def stairs(h, plan):
     """Steps of plank between two strings, steep as a ladder, and a landing at the
     top from where one steps aside into the chamber."""

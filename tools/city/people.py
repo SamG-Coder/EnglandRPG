@@ -343,7 +343,7 @@ def indoors(book, city, at, least=2):
     for home in getattr(city, 'homes', ()):
         doors = [home.there((.5*(p['a']+p['b']), 0.)) for p in home.plan.doors]
         if min(np.hypot(*(q-at)) for q in doors) < 1.2:
-            rows = [[p, way] for p, way in home.places() if book.floor.good(p)]
+            rows = [[p, way] for p, way in home.places() if book.floor.good(p, .03)]
             return clean(rows[:5]) if len(rows) >= least else None
     return None
 

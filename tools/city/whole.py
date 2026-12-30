@@ -17,6 +17,7 @@ from scipy.spatial import cKDTree  # noqa: E402
 
 import backs  # noqa: E402
 import bars  # noqa: E402
+import bounds  # noqa: E402
 import build  # noqa: E402
 import church  # noqa: E402
 import close  # noqa: E402
@@ -278,6 +279,22 @@ class York(build.City):
                 count += 1
                 print('gate', row[0], p)
         print('streets that end at a gate', count)
+
+    def bounds(self):
+        """Fences where the open ground ends at nothing."""
+        def paling_(at, d, long):
+            size = min(FENCES, key=lambda q: abs(q-long))
+            name = f'Paling {10*size:.0f} {int(size) % 3}'
+            self.prototype(name, lambda: paling(self.own(name), size)).append(
+                [*at, float(self.land_height(*at[:, None])[0])-.05, float(np.arctan2(d[1], d[0])), long/size, 0., 0.])
+
+        def hedge(at, d, long):
+            k = int(self.lone('hedge', *np.round(at, 1)).integers(2))
+            self.prototype(f'Dead hedge {k}', lambda: fence.dead_hedge(self.own('dead hedge', k))).append(
+                [*at, float(self.land_height(*at[:, None])[0]), float(np.arctan2(d[1], d[0])), long/1.92, 0., 0.])
+        _, deep = self.waters()
+        boxes = self.ground.barriers(self.closed+self.taken, [q for q, _ in self.floors])
+        bounds.close(self, boxes, deep, paling_, hedge)
 
     # walls and rivers
 
@@ -1049,7 +1066,7 @@ def paling(rng, long):
 
 
 STEPS = ('rows', 'lady_row', 'churches', 'walls', 'precincts', 'market', 'well', 'kidcote', 'parishes', 'streets', 'close', 'gardens',
-         'field_gates', 'great_houses', 'circuit', 'bridges', 'rooms', 'rivers', 'quays', 'markets', 'furniture', 'masons', 'backs', 'paving', 'sward', 'country', 'fields', 'growth')
+         'field_gates', 'great_houses', 'circuit', 'bridges', 'rooms', 'rivers', 'quays', 'markets', 'furniture', 'masons', 'backs', 'paving', 'sward', 'country', 'fields', 'growth', 'bounds')
 
 
 def main():

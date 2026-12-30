@@ -215,32 +215,57 @@ def washing(rng, long=4.2):
     return mesh
 
 
+RISE = [0., .15, .45, .75, .93, 1.]                  # up the side of a stack, its radius and its height there
+ROUND, HIGH = [1.08, 1.25, 1.34, .92, .34, .05], [-.1, .35, 1.10, 1.95, 2.50, 2.62]
+
+
 def stack(rng):
-    """Hay for the winter round a pole, as high as a man can reach with a fork."""
+    """Hay for the winter round a pole, as high as a man can reach with a fork. Rain has
+    combed the stalks downwards, and the lowest have been drawn from."""
     mesh = kit.Mesh()
-    n, m = 25, 13
-    a, t = np.meshgrid(np.linspace(0., 2.*np.pi, n), np.linspace(0., 1., m), indexing='ij')
-    r = np.interp(t, [0., .15, .45, .75, .93, 1.], [1.08, 1.25, 1.34, .92, .34, .05])
-    z = np.interp(t, [0., .15, .45, .75, .93, 1.], [-.1, .35, 1.10, 1.95, 2.50, 2.62])
-    q = np.stack([r*np.cos(a), r*np.sin(a), z], -1)
+    n, m = 73, 41
     shift = rng.uniform(0., 50., 3)
-    bump = (noise(q.reshape(-1, 3)+shift, .5)-.5).reshape(a.shape)
-    bump[-1] = bump[0]
-    q = q+np.stack([np.cos(a), np.sin(a), 0.*a], -1)*(.26*bump*np.sin(np.pi*np.clip(t+.1, 0., 1.)))[..., None]
-    tone = np.array([.215, .188, .098])*np.exp(.6*bump+.25*(noise(q.reshape(-1, 3)+shift, .14)-.5).reshape(a.shape))[..., None]
+
+    def side(a, t):
+        """Points of its surface, and the way outwards."""
+        r, z = np.interp(t, RISE, ROUND), np.interp(t, RISE, HIGH)
+        out = np.stack([np.cos(a), np.sin(a), 0.*a], -1)
+        q = out*r[..., None]+z[..., None]*[0., 0., 1.]
+        flat = q.reshape(-1, 3)+shift
+        bump = (.30*(noise(flat, .62)-.5)+.14*(noise(flat, .23)-.5)+.06*(noise(flat, .085)-.5)).reshape(a.shape)
+        # where they have taken from it
+        gone = .20*np.exp(-(((a-shift[0]) % (2.*np.pi)-1.1)/.55)**2-((z-.62)/.45)**2)
+        return q+out*((bump-gone)*np.sin(np.pi*np.clip(t+.1, 0., 1.)))[..., None], out, bump
+    a, t = np.meshgrid(np.linspace(0., 2.*np.pi, n), np.linspace(0., 1., m), indexing='ij')
+    q, _, bump = side(a, t)
+    q[-1] = q[0]
+    tone = np.array([.120, .098, .050])*np.exp(2.2*bump+.5*(noise(q.reshape(-1, 3)+shift, .05)-.5).reshape(a.shape))[..., None]
     normal = unit(np.cross(np.gradient(q, axis=0), np.gradient(q, axis=1)))
     i, j = (v.ravel() for v in np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij'))
     w = i*m+j
-    mesh.add(q.reshape(-1, 3), normal.reshape(-1, 3), np.stack([a*1.2, z], -1).reshape(-1, 2), tone.reshape(-1, 3), 'plain',
+    mesh.add(q.reshape(-1, 3), normal.reshape(-1, 3), np.stack([a*1.2, t*3.], -1).reshape(-1, 2), tone.reshape(-1, 3), 'straw',
              np.concatenate([np.stack([w, w+m, w+m+1], 1), np.stack([w, w+m+1, w+1], 1)]), .95)
-    kit.rods(mesh, [[0., 0., 2.3]], [[.03, .02, 3.0]], .035, [.2, .16, .12], 'bark', 6, rng=rng)
-    # wisps that stick out of it
-    k = 420
-    u, v = rng.uniform(0., 6.28, k), rng.uniform(.02, .9, k)
-    base = np.interp(v, [0., .15, .45, .75, .93, 1.], [1.08, 1.25, 1.34, .92, .34, .05])*.97
-    root = np.column_stack([base*np.cos(u), base*np.sin(u), np.interp(v, [0., .15, .45, .75, .93, 1.], [-.1, .35, 1.10, 1.95, 2.50, 2.62])])
-    leaves(mesh, root, u+rng.normal(0., .5, k), rng.uniform(.12, .30, k), np.full(k, .010), rng.uniform(-.2, .6, k), rng.uniform(.6, 1.2, k),
-           np.array([.255, .220, .118])*np.exp(rng.normal(0., .15, (k, 1))), rng, 3)
+    kit.rods(mesh, [[0., 0., 2.3]], [[.03, .02, 3.0]], .035, [.2, .16, .12], 'bark', 9, rng=rng)
+    # Its skin is made of stalks: most hang down along it, some stick out.
+    k = 7800
+    u, v = rng.uniform(0., 6.28, k), rng.uniform(0., 1., k)**.85*.97
+    root, out, bump = side(u, v)
+    down = side(u, np.maximum(v-.035, 0.))[0]-side(u, np.minimum(v+.035, 1.))[0]
+    down = unit(down)
+    along = np.stack([-out[:, 1], out[:, 0], 0.*u], 1)
+    loose = rng.random(k) < .10
+    d = unit(down+along*rng.normal(0., np.where(loose, 1.1, .42), k)[:, None]+out*np.where(loose, rng.uniform(.1, .8, k), rng.normal(.03, .07, k))[:, None])
+    long = rng.uniform(.11, .34, k)
+    p = root+out*rng.uniform(-.004, .022, k)[:, None]
+    tone = np.array([.262, .218, .112])*np.exp(rng.normal(0., .24, (k, 1))+1.1*bump[:, None])
+    tone = np.where((rng.random(k) < .22)[:, None], tone*[.62, .60, .58], tone)
+    kit.rods(mesh, p-d*.5*long[:, None], p+d*.5*long[:, None], rng.uniform(.0018, .0034, k), tone, 'straw', 3, .92)
+    # and what has fallen from it
+    k = 700
+    u, r = rng.uniform(0., 6.28, k), 1.05+rng.exponential(.26, k)
+    c, turn, long = np.stack([r*np.cos(u), r*np.sin(u), rng.uniform(.004, .016, k)], 1), rng.uniform(0., 6.28, k), rng.uniform(.08, .26, k)
+    d = np.stack([np.cos(turn), np.sin(turn), 0.*turn], 1)*.5*long[:, None]
+    kit.rods(mesh, c-d, c+d, .0024, kit.paint([.235, .192, .098], rng, k, .24, .05), 'straw', 3, .92)
     return mesh
 
 

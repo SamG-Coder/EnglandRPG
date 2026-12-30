@@ -19,14 +19,14 @@ import shops
 import within
 
 
-def made(seed, storeys=None):
+def made(seed, storeys=None, foot=False):
     """A house as the city makes them, with rooms."""
     rng = np.random.default_rng(seed)
     wide = float(rng.uniform(4.6, 7.6))
     storeys = storeys or int(rng.choice([1, 2, 2, 2, 3]))
     f = front.draw(rng, wide, storeys)
     return house.House(wide, rng, storeys, int(rng.choice(roof.COURSES)), f.coat, jetty=float(rng.uniform(.36, .58)), ground=f.heights[0],
-                       upper=f.heights[1:], brace=f.brace, every=f.every, parts=f.rows, posts=f.posts, enter=True)
+                       upper=f.heights[1:], brace=f.brace, every=f.every, parts=f.rows, posts=f.posts, enter=True, stone_foot=foot)
 
 
 class City:
@@ -69,6 +69,23 @@ class Within(unittest.TestCase):
                     for b in boxes[:i]:
                         self.assertFalse(a[0] < b[2]-.01 and b[0] < a[2]-.01 and a[1] < b[3]-.01 and b[1] < a[3]-.01)
         self.assertGreater(fires, 30)
+
+    def test_a_house_with_a_ground_floor_of_stone_opens_as_well(self):
+        for seed in range(12):
+            with self.subTest(house=seed):
+                h = made(seed+100, 2, True)
+                p = h.plan
+                self.assertEqual(sorted(q['yard'] for q in h.leaves), [False, True])
+                home = household.Home(City(), h, (0., 0., 0.), (1., 0.))
+                self.assertTrue(reached(home))
+                home.furnish(None)
+                self.assertTrue(reached(home))
+                # Nothing of its stones or its lime stands in the doorway.
+                v, _ = h.mesh.arrays()
+                for q, y in ((p.doors[0], 0.), (p.yard, p.deep)):
+                    x = .5*(q['a']+q['b'])
+                    on = (abs(v[:, 0]-x) < .28) & (abs(v[:, 1]-y) < .30) & (v[:, 2] > .55) & (v[:, 2] < 1.75)
+                    self.assertEqual(int(on.sum()), 0)
 
     def test_no_household_shuts_itself_in(self):
         kinds = collections.Counter()

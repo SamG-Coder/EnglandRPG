@@ -436,7 +436,11 @@ class House:
         self.sides, self.boards, self.doors, self.shops, self.leaves = sides, [], [], [], []
         # its ground floor, if one can go in, see within.py
         self.plan = None
-        if enter and not stone_foot and parts and any(p['type'] == 'door' for p in parts[0]):
+        if stone_foot:
+            # A front of stone has a door and one or two windows of its own.
+            parts = [self.pierced(), *parts[1:]] if parts else None
+            self.stone_row = parts[0] if parts else self.pierced()
+        if enter and parts and any(p['type'] == 'door' for p in parts[0]):
             own = np.random.Generator(self.hand.bit_generator.jumped(2))
             above = (jetty, parts[1], self.high[1]) if storeys > 1 else ()
             self.plan = within.Plan(own, wide, self.deep, parts[0], self.high[0], storeys, *above)
@@ -445,7 +449,7 @@ class House:
         for i, high in enumerate(self.high):
             front = -jetty*i
             if i == 0 and stone_foot:
-                self.masonry(high, parts)
+                self.masonry(high)
             else:
                 bays = list(zip(self.posts[:-1], self.posts[1:]))
                 rows = parts[i] if parts else fronts.above(self.layout, bays, high) if i else fronts.below(
@@ -515,20 +519,47 @@ class House:
             z = within.FLOOR
             kit.flat(self.mesh, [[0., 0., z], [w, 0., z], [w, d, z], [0., d, z]], [.14, .11, .08], 'loam', scale=FINER)
 
-    def masonry(self, high, parts):
-        rng, w = self.rng, self.wide
+    def pierced(self):
+        """What is in a front of stone, as fronts.below has it for one of timber."""
+        w = self.wide
         d = 1.0+self.layout.random()*(w-2.4)
-        holes = [Opening(d+.5, -.2, .5, 1.45, 1.35, .2, .3, 'dark')]
+        out = [dict(type='door', a=d, b=d+1., lo=0., hi=1.90)]
         for s in (d-1.4, d+2.4):
             if .6 < s < w-.6:
-                holes.append(Opening(s, .95, .34, 1.45, 2., .16, .3, 'dark'))
+                out.append(dict(type='window', a=s-.34, b=s+.34, lo=.95, hi=1.88, shut='none'))
+        return sorted(out, key=lambda p: p['a'])
+
+    def masonry(self, high):
+        """The ground floor of a house of stone: a door under a lintel, pointed windows,
+        and the same behind if one can go in."""
+        rng, w = self.rng, self.wide
+        holes = []
+        for p in self.stone_row:
+            mid, half = .5*(p['a']+p['b']), .5*(p['b']-p['a'])
+            if p['type'] == 'door':
+                holes.append(Opening(mid, -.2, half, p['hi'], None, .2, .20, None if self.plan else 'dark'))
+            else:
+                holes.append(Opening(mid, p['lo'], half, 1.45, 2., .16, .20, None if self.plan else 'dark'))
         stone.pierced(self.mesh, (0., -.03, .22), X, -Y, w, high, rng, holes)
         face = Face(self, (0., -.03, .22), X, -Y, w, high)
-        face.planks(d, d+1., -.18, 1.45+.75, -.29)
+        door = next(p for p in self.stone_row if p['type'] == 'door')
+        if self.plan:
+            self.leaves.append(dict(at=face.at(door['a']+.02, 0., -.235), along=X, out=-Y, wide=door['b']-door['a']-.04, high=door['hi'], yard=False))
+        else:
+            face.planks(door['a'], door['b'], -.18, door['hi'], -.29)
         for x, u, n in ((0., -Y, -X), (w, Y, X)):
             o = (x, self.deep if n[0] < 0 else 0., .22)
             stone.wall(self.mesh, o, u, n, self.deep, high, rng)
-        stone.wall(self.mesh, (w, self.deep, .22), -X, Y, w, high, rng)
+        if not self.plan:
+            stone.wall(self.mesh, (w, self.deep, .22), -X, Y, w, high, rng)
+            return
+        back, holes = Face(self, (w, self.deep, .22), -X, Y, w, high), []
+        for p in self.plan.behind():
+            holes.append(Opening(.5*(p['a']+p['b']), -.2 if p['type'] == 'door' else p['lo'], .5*(p['b']-p['a']), p['hi'], None, .14, .20))
+            if p['type'] == 'door':
+                self.leaves.append(dict(at=back.at(p['a']+.02, 0., -.235), along=-X, out=Y, wide=p['b']-p['a']-.04, high=p['hi'], yard=True))
+        stone.pierced(self.mesh, (w, self.deep, .22), -X, Y, w, high, rng, holes)
+        within.lined(self, self.plan, self.stone_row, self.plan.behind(), high)
 
     def flanks(self, front, z, high, storey):
         """The end walls and the back, plainer than the front."""
