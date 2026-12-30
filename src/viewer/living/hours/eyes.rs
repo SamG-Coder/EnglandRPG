@@ -54,6 +54,12 @@ const NIGHT: f32 = 1.6;
 /// than for the place around him, though by no more stops than this. C
 const CLEAR: f32 = 0.27;
 const FURTHER: f32 = 12.;
+/// Where more than the second share of him is brighter than the first number a
+/// torch stands too near to him, and they close by so many stops at the most. They
+/// also close where all of him looks brighter than the third number, for by a fire
+/// it is evening. C
+const GLARES: [f32; 3] = [0.82, 0.14, 0.36];
+const CLOSES: f32 = 1.6;
 /// Seconds in which most of a change is over, when they close and when they
 /// open. The last bit goes slower still, so that they do not follow every
 /// flicker.
@@ -104,6 +110,9 @@ pub(super) struct Eyes {
     /// how many more for the man on a page, once they have seen him.
     pub open: Option<f32>,
     pub page: Option<f32>,
+    /// By how many stops they close for him where a torch lights him too much,
+    /// less than nothing then.
+    pub glare: f32,
     /// How far they live by a fire, up to one, and by how many stops its
     /// light has more of red than of green.
     pub fire: f32,
@@ -155,6 +164,18 @@ fn enough(least: f32, most: f32, too_little: impl Fn(f32) -> bool) -> f32 {
         }
     }
     low
+}
+
+/// The share of the picture that is nearly white for eyes that are so far open.
+fn glares(seen: &Seen, open: f32) -> f32 {
+    let (mut all, mut white) = (0., 0.);
+    for (i, [share, ..]) in seen.steps.iter().enumerate() {
+        all += share;
+        if shown((seen.from + 0.5 * i as f32 + open).exp2()) > GLARES[0] {
+            white += share;
+        }
+    }
+    if all > 0. { white / all } else { 0. }
 }
 
 impl Eyes {
@@ -262,6 +283,12 @@ impl Eyes {
                 });
                 let now = |then| follow(then, goal, look.seconds);
                 self.page = Some(self.page.map_or(goal, now));
+                let less = enough(-CLOSES, 0., |less| {
+                    glares(seen, before + less) < GLARES[1]
+                        && self.looks(seen, before + less, self.held, 1.) < GLARES[2]
+                });
+                let less = if less > -0.02 { 0. } else { less };
+                self.glare = follow(self.glare, less, look.seconds);
                 return;
             }
             // The last picture shows another place.
@@ -280,7 +307,7 @@ impl Eyes {
             }
             _ => {}
         }
-        self.page = None;
+        (self.page, self.glare) = (None, 0.);
         self.held = self.holds(self.open.unwrap_or(first), self.shade, &at.light);
     }
 
@@ -632,5 +659,41 @@ pub(super) mod tests {
                 assert_eq!(eyes.page.take(), Some(0.));
             }
         }
+    }
+
+    /// Linen by the hearth may be brighter than a face, but it stays evening, and
+    /// a face right beside a torch may not be burnt out.
+    #[test]
+    fn they_close_for_glare_and_where_all_is_bright() {
+        let place = outside(on(14, 0.));
+        let before = used(&[(1., -8., true)], &place);
+        let at = |bright: f32| {
+            // The light that looks so bright to him now.
+            let steps = (-200..200).map(|i| 0.1 * i as f32);
+            let open = before.open.unwrap();
+            let mut fits = steps.filter(|x| shown((x + open).exp2()) > bright);
+            fits.next().unwrap()
+        };
+        let after = |places: &[(f32, f32, bool)]| {
+            let mut eyes = before;
+            let seen = Seen {
+                him: true,
+                ..picture(places)
+            };
+            let look = Look {
+                seen: Some(seen),
+                ..look(places, 60.)
+            };
+            for _ in 0..300 {
+                eyes.go(&look, &place);
+            }
+            eyes.glare
+        };
+        let linen = after(&[(0.3, at(0.65), true), (0.7, at(0.22), true)]);
+        assert_eq!(linen, 0.);
+        let day = after(&[(1., at(0.6), true)]);
+        assert!((-CLOSES..-0.3).contains(&day), "{day}");
+        let torch = after(&[(0.4, at(0.93), true), (0.6, at(0.4), true)]);
+        assert!((-CLOSES..-0.1).contains(&torch), "{torch}");
     }
 }

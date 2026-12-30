@@ -7,7 +7,7 @@ What a man of Wharram Percy could carry after dark, and what we made of it. **E*
 ## What is known
 
 - **E** Few candle holders were found at Wharram, so there was little light besides the hearth. Tallow from the village's own beasts could be made into candles. A pottery lamp comes from Site 51 (1 pp. 325, 335).
-- **E** Two iron sockets from Site 12 held candles about 1.3 cm thick, and a third holder there had a spike. Rush lights appear only in a text of 1684 (1 pp. 351–352). The passages on lighting name neither a torch nor a lantern.
+- **E** Two iron sockets from Site 12 held candles about 1.3 cm thick, and a third holder there had a spike. Rush lights are told of in a text of 1684, which the authors take for an old practice by then (1 pp. 351–352). The passages on lighting name neither a torch nor a lantern.
 - **E** The wax chandlers of London forbid fat, rosin and cobbler's wax in torches in 1358. Such torches are burned before the maker's door and he goes to prison until he has paid. In 1371 rosin and cobbler's wax are forbidden again, so people went on making them. Good ones of wax are hired out then at a penny a pound (2, 3).
 - **E** King Alfred's lantern was made of wood and of ox horn shaved thin, with a door of horn. Each of its candles weighed 12 pennyweights and burned for four hours (4). The horners of London have statutes by 1284 (5).
 - **E** A lantern from the Mary Rose, which sank in 1545, is of beech and poplar with thin horn. It is 12 inches tall and has a door that swings and a pin for the candle (6). It is later than our time, but we have read no full description of an earlier English one.

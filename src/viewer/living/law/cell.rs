@@ -1,17 +1,14 @@
-//! He sits in the kidcote, the prison of the city of York, with others. He can
-//! go about in it, talk to them, or wait in the dark until he is let out.
+//! He sits in prison. In the kidcote of York he can go about among others, talk
+//! to them, or wait in the dark until he is let out. Where the prison cannot be
+//! seen all of it goes by in the dark.
 use super::*;
-use crate::parish::{Cell, Parish, Sentence};
+use crate::parish::{Cell, Court, Sentence};
 use minds::{at, up};
 
 /// Seconds of the village until they are there with him, and until he is out
 /// again. C
 const BROUGHT: f64 = 1200.;
 const GOES_OUT: f64 = 300.;
-/// The places in York: where he stands when they have shut the door, and where
-/// they let him go.
-const WITHIN: &str = "cell";
-const OUTSIDE: &str = "cell-door";
 /// He means somebody whom he has so near to the middle of his view, as a
 /// cosine.
 const MEANS: f32 = 0.8;
@@ -20,22 +17,37 @@ pub(super) const WAIT: usize = 2;
 
 impl Law {
     /// They lock him in for what the worst of his deeds costs him.
-    pub(super) fn locks_up(what: What, then: Option<Sentence>, now: &mut Now) -> Led {
+    pub(super) fn locks_up(
+        court: &'static Court,
+        what: What,
+        then: Option<Sentence>,
+        now: &mut Now,
+    ) -> Led {
         let until = match then {
             Some(_) => now.parish.day_of_it(),
             None => now.parish.term(what),
         };
+        if what == What::Killed && then.is_none() {
+            // The kin of the dead man get it.
+            now.parish.man.purse = Purse::default();
+        }
+        let within = court.cell.as_ref();
         now.parish.cell = Some(Cell {
             until,
             then,
-            out: false,
+            out: within.is_none(),
         });
+        let at = now.parish.spot_of(within.unwrap_or(&court.out));
+        let (until, line) = if within.is_some() {
+            let line = words::locked(court, until, then);
+            (now.parish.now.after(BROUGHT), line)
+        } else {
+            (until, words::was_locked(court, now.parish.is_kept()))
+        };
         Led {
-            until: now.parish.now.after(BROUGHT),
-            at: Parish::spot_in_york(WITHIN)
-                .unwrap_or([Vec2::ZERO, Vec2::X])
-                .map(Into::into),
-            line: words::locked(until, then),
+            until,
+            at: at.unwrap_or([Vec2::ZERO, Vec2::X]).map(Into::into),
+            line,
             then: None,
         }
     }
@@ -87,7 +99,10 @@ impl Law {
         let then = cell.then;
         let left = cell.until.since(now.parish.now);
         let until = if left > GOES_OUT { cell.until } else { soon };
-        let out = || Parish::spot_in_york(OUTSIDE).unwrap_or([Vec2::ZERO, Vec2::X]);
+        let out = || {
+            let door = Court::of(now.parish.place).and_then(|it| now.parish.spot_of(&it.out));
+            door.unwrap_or([Vec2::ZERO, Vec2::X])
+        };
         let at = then.map_or_else(out, |then| doom::before(now.parish.place, then));
         self.lines.clear();
         now.parish.led = Some(Led {

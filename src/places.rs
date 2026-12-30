@@ -3,10 +3,10 @@
 //! travels goes on with the same options, turned to the place where he comes.
 use crate::{
     Options,
-    parish::{Cast, Kinds, Parish, Place},
+    parish::{Cast, Horse, JOURNEY, Kinds, Moment, Parish, Place},
 };
 use anyhow::{Context, Result, ensure};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// What has to be read for a place.
 #[derive(Clone, Debug, PartialEq)]
@@ -15,30 +15,39 @@ pub struct Site {
     pub scene: PathBuf,
     pub plantings: Option<PathBuf>,
     pub cast: PathBuf,
+    /// The same place without its leaves, for the months in which it has none.
+    pub winter: Option<PathBuf>,
+}
+
+/// The plantings lie beside the scene, if it has any.
+fn plantings(scene: &Path) -> Option<PathBuf> {
+    let plants = scene.with_extension("plants.json");
+    plants.is_file().then_some(plants)
+}
+
+/// From the first of November until the end of March the birches are bare.
+fn is_winter(now: Moment) -> bool {
+    !(4..11).contains(&now.date().month)
 }
 
 impl Site {
-    /// The plantings lie beside the scene, if it has any.
     pub fn new(place: &str, scene: PathBuf, cast: PathBuf) -> Result<Self> {
-        let plants = scene.with_extension("plants.json");
         Ok(Self {
             place: Place::of(place).with_context(|| format!("no place is called {place}"))?,
-            plantings: plants.is_file().then_some(plants),
+            plantings: plantings(&scene),
             scene,
             cast,
+            winter: None,
         })
     }
 
     /// Everything that it takes is there, and here are its people.
     fn opens(&self) -> Result<Cast> {
         let cast = Cast::read(&self.cast)?;
-        let scene = [self.scene.clone(), self.scene.with_extension("bin")];
+        let scenes = [&self.scene].into_iter().chain(&self.winter);
+        let scene = scenes.flat_map(|it| [it.clone(), it.with_extension("bin")]);
         let bodies = cast.men.iter().map(|it| it.body.clone());
-        for file in scene
-            .into_iter()
-            .chain(self.plantings.clone())
-            .chain(bodies)
-        {
+        for file in scene.chain(self.plantings.clone()).chain(bodies) {
             ensure!(file.is_file(), "{} is missing", file.display());
         }
         Ok(cast)
@@ -79,19 +88,26 @@ impl Options {
     /// From now on these are the options for that place, and this one is among
     /// the others. The horses that are there come from the cast that has them.
     pub fn goes_to(&mut self, place: Place, parish: &Parish) -> Result<()> {
-        self.turns_to(place)?;
+        self.turns_to(place, parish.now)?;
         let cast = self.cast.as_mut().context("nobody lives here")?;
         if place != Place::Wharram {
-            cast.beasts.retain(|it| parish.is_there(&it.who, place));
+            let theirs = |who: &str| Horse::of(who).is_some_and(Horse::is_on_the_road);
+            let there = |who: &str| theirs(who) || parish.is_there(who, place);
+            cast.beasts.retain(|it| there(&it.who));
         }
         Ok(())
     }
 
     /// The same with all horses. He can still come with any of them.
-    pub fn turns_to(&mut self, place: Place) -> Result<()> {
+    pub fn turns_to(&mut self, place: Place, now: Moment) -> Result<()> {
         let mut cast = self.site(place)?.opens()?;
         let old = self.cast.as_ref().context("nobody lives here")?;
-        for beast in &old.beasts {
+        // Nobody takes a horse along on the journey to the north, and those of
+        // the people there stay with them.
+        let alone = JOURNEY.is_only_seen(place) || JOURNEY.is_only_seen(self.here());
+        let theirs = |who: &str| Horse::of(who).is_some_and(Horse::is_on_the_road);
+        let along = old.beasts.iter().filter(|it| !alone && !theirs(&it.who));
+        for beast in along {
             if cast.beasts.iter().all(|it| it.who != beast.who) {
                 cast.beasts.push(beast.clone());
             }
@@ -99,21 +115,51 @@ impl Options {
         let here = self.here();
         let at = self.places.iter().position(|it| it.place == place);
         let site = self.places.remove(at.context("a place")?);
+        let seasons = site.winter.map(|winter| [site.scene.clone(), winter]);
+        let old = std::mem::replace(&mut self.path, site.scene);
+        let plantings = std::mem::replace(&mut self.plantings, site.plantings);
+        let [scene, winter] = match std::mem::replace(&mut self.seasons, seasons) {
+            Some([summer, winter]) => [Some(summer), Some(winter)],
+            None => [Some(old), None],
+        };
         self.places.push(Site {
             place: here,
-            scene: std::mem::replace(&mut self.path, site.scene),
-            plantings: std::mem::replace(&mut self.plantings, site.plantings),
+            scene: scene.context("a scene")?,
+            plantings,
             cast: (self.cast_file.replace(site.cast)).context("a cast has a file")?,
+            winter,
         });
+        self.goes_by_season(now);
         self.lives(cast);
         self.hour = None;
+        Ok(())
+    }
+
+    /// This place has the scene of that time of the year, if it has two.
+    fn goes_by_season(&mut self, now: Moment) {
+        if let Some(seasons) = &self.seasons {
+            self.path = seasons[usize::from(is_winter(now))].clone();
+            self.plantings = plantings(&self.path);
+        }
+    }
+
+    /// The same place in winter, for this start or for one of the others.
+    pub fn has_winter(&mut self, place: &str, scene: PathBuf) -> Result<()> {
+        let place = Place::of(place).with_context(|| format!("no place is called {place}"))?;
+        match self.places.iter_mut().find(|it| it.place == place) {
+            Some(site) => site.winter = Some(scene),
+            None => {
+                ensure!(place == self.here(), "no --place names {}", place.name());
+                self.seasons = Some([self.path.clone(), scene]);
+            }
+        }
         Ok(())
     }
 
     /// Whoever has saved his game in another place goes on there. `file` is
     /// where it lies.
     pub fn go_on_where_saved(&mut self) -> Result<()> {
-        if self.places.is_empty() {
+        if self.places.is_empty() && self.seasons.is_none() {
             return Ok(());
         }
         let Some(file) = crate::viewer::saved_in(self) else {
@@ -124,6 +170,9 @@ impl Options {
             return Ok(());
         };
         let there = parish.goes_on_in();
+        if there == self.here() {
+            self.goes_by_season(parish.now);
+        }
         if there == self.here() || !self.reaches().contains(&there) {
             return Ok(());
         }
@@ -139,7 +188,7 @@ impl Options {
 mod tests {
     use super::*;
     use crate::parish::Road;
-    use std::{fs, path::Path};
+    use std::fs;
 
     fn cast(folder: &Path, name: &str, men: &[&str], beasts: &[&str]) {
         let all = |names: &[&str], file: &str| {
@@ -207,6 +256,28 @@ mod tests {
         assert!(o.path == at("village.json") && o.plantings.is_none());
         assert_eq!(o.neighbours, [at("alan-man.json")]);
         assert_eq!(beasts(&o), ["bay", "brown"]);
+
+        // From November to March York has another scene, if there is one.
+        for end in ["json", "bin"] {
+            fs::write(folder.join(format!("bare.{end}")), "").unwrap();
+        }
+        let bare = ["--winter".to_owned(), "york".to_owned()];
+        let bare = [&bare[..], &[at("bare.json").display().to_string()]].concat();
+        let mut o = parse(&[&york[..], &bare[..]].concat()).unwrap();
+        let month = |month| crate::parish::Date {
+            year: 1369,
+            month,
+            day: 1,
+        };
+        for (now, scene) in [(10, "york"), (11, "bare"), (3, "bare"), (4, "york")] {
+            parish.now = Moment::at(month(now), 12.);
+            o.goes_to(Place::York, &parish).unwrap();
+            assert_eq!(o.path, at(&format!("{scene}.json")));
+            o.goes_to(Place::Wharram, &parish).unwrap();
+            assert_eq!(o.path, at("village.json"));
+        }
+        parish.now = Moment::at(month(9), 12.);
+        assert!(parse(&bare).is_err());
 
         // A game that was saved in York goes on there.
         parish.travels(Road::between(Place::Wharram, Place::York).unwrap());

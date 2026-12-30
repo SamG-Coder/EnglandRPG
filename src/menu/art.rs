@@ -4,6 +4,7 @@ use fontdue::Font;
 use glam::UVec4;
 use std::{env, fs, path::PathBuf, sync::OnceLock};
 
+mod begin;
 mod title;
 pub use title::{Line, Page as TitlePage, View};
 
@@ -236,6 +237,7 @@ impl Canvas {
                 p.scene.stock.map_or("", |stock| stock.who),
                 view.shelf.title(),
             ),
+            Page::Map(_) => ("", ""),
             Page::Viewpoints => ("PAUSED", "Viewpoints"),
             Page::Scene => ("PAUSED", "Scene controls"),
             Page::Weather => ("SCENE CONTROLS", "Weather"),
@@ -598,7 +600,7 @@ impl Canvas {
             Page::Audio => {
                 self.caption("VOLUME", 20, 144);
                 for (i, (_, label, value)) in audio_rows(v.audio).into_iter().enumerate() {
-                    let y = 189 + 71 * i as i32;
+                    let y = 184 + 57 * i as i32;
                     self.text(label, [22, y - 5], 20., PAPER, Align::Left);
                     self.fill(Rect(23, y + 16, 238, 3), SOFT, 0.32);
                     self.fill(
@@ -763,6 +765,9 @@ impl Canvas {
 }
 
 pub fn raster(panel: Panel, output: [u32; 2]) -> Result<(Vec<[u8; 4]>, UVec4)> {
+    if let Page::Map(chart) = panel.page {
+        return super::chart::raster(chart, output);
+    }
     let area = Geometry::new(output);
     let serif = crate::legend::face()
         .or_else(sans)

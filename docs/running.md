@@ -92,6 +92,28 @@ Start at the open gate on West Row. The house is on the right. From the lane fol
 
 Press **Esc** to pause and release the mouse. **Options** opens the display, graphics, audio and mouse settings. Esc backs out of a page. **Quit to desktop** asks for confirmation.
 
+### Compass
+
+A strip at the top of the picture shows where he looks and, below its line, what waits for him. Whoever looks towards a sign reads its name and how far it is. If the thing is in another place, the sign shows the road there. Something behind him waits at the edge, on the side of the shorter way round. The strip goes in a fight and while somebody speaks.
+
+| Sign | What it is |
+| --- | --- |
+| **M**, gold | The story goes on there |
+| **F**, blue | Somebody has asked him for something |
+| **J**, green | The work that he has taken on, from three hours before it begins |
+| **L**, red | Money that he owes, in the last two weeks |
+| **H**, linen | Home |
+
+### Map
+
+**M** opens the map: the country round York, the land at Loch Ness, and the road between them. Space turns to the next skin, M or Esc closes it. A red arrow shows where he is and where he looks, and the signs of the compass lie where the things are that wait for him. [docs/history/map.md](history/map.md) says after which maps of the time it is drawn, and [tools/map](../tools/map) draws it anew when the land changes.
+
+### Compass
+
+The strip at the top of the picture shows where something waits for him. **M** in gold is the story, **F** in blue somebody who asks him for a favour, **J** in green his work, **L** in red what he owes, and **H** his bed. The name stands below a sign when he looks towards it.
+
+It shows nothing before he can know of it. Somebody has told him, or he has the one who wants to speak with him before his eyes: 60 metres away by day, 12 in the dark. Until that one has said what he is called there is only a word for him, such as "A carter". Each talk says in its file what it is (`kind`) and how he has heard of it (`known`). What waits for him without a talk stands in `assets/story/steps.json`, and only things that can really be done.
+
 ### Xbox controller
 
 On Windows the game takes the first XInput controller it finds. It checks one slot every two seconds, so a new connection can take up to eight seconds. The first button in play takes the mouse. If that button is RT, let go and press again to strike. Hints and the Keys page follow the last device used.
@@ -110,9 +132,11 @@ On Windows the game takes the first XInput controller it finds. It checks one sl
 | RB | Take or put away the torch. |
 | D-pad up and down | Zoom in and out. |
 | D-pad right | Choose how long to wait. A or X confirms. |
-| D-pad left | Get up after a fall, or restart the practice fight or working week. |
+| D-pad left | Look at the map. After a fall get up, and in the practice fight or the working week begin again. |
 | Back | Open the pack. |
 | Start | Pause and open the menu. |
+
+While he speaks with somebody, **A** or **X** goes on to the next line and takes an answer, the D-pad or the left stick goes through the answers, and **B** breaks off.
 
 On the title screen and on pages, use the D-pad or left stick to move, **A** to choose and **B** to go back. Left and right change a setting or slider. **LB** and **RB** turn tabs or page through saved games. **Start** also chooses on the title screen and goes back in the pause menu. In the pack, **A** or **X** uses the selected thing, **LT** drops it, the right stick turns the figure and **Back** closes the page.
 
@@ -162,6 +186,8 @@ The cast names the fitted men, eight at the most. The first is the player, and t
 `"yard": "../yard/yard.json"` beside the men builds [le Stable](engineering/holding/stable.md#make-it-again) at the south of the lane: a cottage and a stable under one roof, a yard, a close and a shelter with a cart. Without that line there is only grass in its place. `"beasts": [ { "who": "bay", "body": "horse/pony/horse.json" } ]` lets horses stand there, three at the most: `bay`, `brown` and `grey`. `grey.json` and `brown.json` in the same folder are the same pony in other coats. `python tools/beasts/make.py out/horse/work body flat paint small hair tack=out/people/player pack` makes all three from the numbers in [`tools/beasts`](../tools/beasts/pony.py) and puts them into `out/horse/pony`. With `BEAST_CARD=1` that takes about two and a half minutes. `tack` borrows leather, linen and wool from a fitted man. By day they stand at the rail and in the close, and at night in their stalls. They breathe and listen, and **X** takes one by the halter to lead it, ties it to a ring of the rail or lets it go. The horses belong to John Carter and Henry Rogerson, and leading one off that he has not bought is a theft. A horse that wears a saddle can be [ridden](engineering/people/horse.md): **X** at the saddle, **Shift** for the trot and the canter. [How they are made](engineering/people/horse.md). `"rooms": "../rooms/wharram.json"` puts [paint, images and gear](engineering/holding/church.md#what-stands-and-hangs-in-it) into St Martin's.
 
 **X** uses what is before him, **I** shows what he has, **Z** draws the sword and puts it away and **L** takes the torch. **X** and **N** are yes and no when somebody asks him something. **T** asks how long to wait, first an hour, then sunrise, noon, sunset or midnight in the order in which they come. **X** waits, and walking away ends it. With the sword in his hand the left button of the mouse strikes and the right one guards, as in a fight. He walks and runs in it as at any other time, and only while he stands do his feet keep the guard. With empty hands a click is a [blow with the fist](engineering/fists.md), one hand after the other. Held down it becomes a heavy one that goes when he lets go, and moving the mouse to one side meanwhile makes a hook from there. The right button brings his forearms before his face. [Whoever he faces](../tools/combat/README.md#in-the-village) stands against him. **Z** held for half a second lays the sword down and shows his empty hands, and then he is not hurt any more. **Esc → Keys** lists them all. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting, and he goes on where he stood. Delete that file to begin on the first morning again. `--live-state FILE` goes on from another file and saves there.
+
+**X** before somebody who has nothing to sell just then begins a talk. The [picture](engineering/speech.md) leaves his back and shows whoever speaks, and what he says stands below. **X** goes on to the next line. When it is his turn the answers stand below each other: the arrows or **W** and **S** go through them, **X** takes one, and so do **1** to **5**. **N** breaks off, and a fight or somebody who is called away ends it at once. Some talks belong to [the story](story/README.md) and are remembered. Some people come up to him with what they have to say.
 
 He has a torch that is not lit. Near a hearth **X** lights it, and **L** puts it out on the ground and away again. It burns for an hour, and a downpour puts it out. In a fight **L** lets it fall, and **X** takes it up from the ground.
 
@@ -226,6 +252,14 @@ Then `"land": ["../way/lane-a.json"]` goes into the cast of the village, and the
 ~~~
 
 The road leaves the village in the north-west, past the North Manor. While he is on it the next place is loaded, and nothing stops him in between. Without the way, `--place york` alone still leads there by a dark picture, and that takes him [seven hours or five](history/road.md). In York he walks, fights, waits, eats and changes his clothes as in the village, and buys at the open shops. The [page on York](history/york.md) says what is known of these streets and what is ours, and [another](engineering/york.md) how they are made.
+
+From a gate of York a carrier takes him to [Castle Urquhart](history/highlands.md) on Loch Ness and back, [on a cart, on a pony and in a boat](history/highland-road.md). That wants four more places, [made once](engineering/highlands.md#make-them-again):
+
+~~~powershell
+--place galtres out/highlands/legs/galtres/galtres.json out/people/galtres.json --place border out/highlands/legs/border/border.json out/people/border.json --place drumochter out/highlands/legs/drumochter/drumochter.json out/people/drumochter.json --place urquhart out/highlands/urquhart/urquhart.json out/people/urquhart.json --winter urquhart out/highlands/winter/urquhart.json
+~~~
+
+Simon Tait, the carrier, belongs into the cast of York, Bethoc and her ponies into that of Drumochter, and the twenty people of `assets/life/highlands-people.json` into that of Urquhart. `--winter` names the scene that a place has from November to March, and is not needed.
 
 ### Graphics
 
@@ -322,6 +356,17 @@ Use `.\Rain.cmd --mute` for a silent session. The game also continues silently i
 ### Start menu
 
 `EnglandRPG.exe` opened without arguments shows a start menu if a file `play.json` lies beside it: Continue, New Game, Load Game, Settings and Quit. The menu is painted without the graphics card and is there at once. The village then loads in the same window. **Esc → Main menu** saves the village and goes back. The settings are the ones of the pause menu, and **Settings → Dev → Demo scenes** starts the scenes that `play.json` lists.
+
+**New Game** shows [where the story can begin](story/beginnings.md) if `play.json` names more than one beginning: the places stand beside each other as pictures, with the person whom one plays there and one line. The mouse, the arrows or the stick go from one to the other, and a click, **Enter** or **A** begins. Each beginning has the id that it has in `assets/story/beginnings.json`, a picture, how far to the right in it its person stands, and a command line of its own if it does not begin in the village:
+
+~~~json
+"begins": [
+  { "id": "wharram", "picture": "begin/wharram.png", "middle": 0.4 },
+  { "id": "york", "picture": "begin/york.png", "middle": 0.6 }
+]
+~~~
+
+Without them a new game begins in the village, on the evening on which William comes home.
 
 New games are saved as `saves/001.json` and so on beside the settings and never replace another one. The older `parish.json` stays where it is and is in the list too. The window is maximised at first and later opens as it was left, which `window.json` keeps.
 

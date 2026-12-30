@@ -1,0 +1,36 @@
+{
+ "id": "first-work",
+ "arc": "work",
+ "basis": "C",
+ "kind": "favour",
+ "known": {"by": "first-night", "why": "His mother has told him that they want him out there once the dew is off."},
+ "with": "alan",
+ "days": ["1368-09-05", "1368-09-14"],
+ "hours": [5, 13],
+ "comes": 9,
+ "parts": {
+  "start": [
+   {"who": "alan", "say": "Will! They said at the pond last night that you were back, and I didn't believe a word of it.", "shot": "both"},
+   {"who": "alan", "say": "First they'd told us that you were dead, and then that you'd come home rich."},
+   {"who": "william", "say": "Which would you rather have?"},
+   {"who": "alan", "say": "I'd rather have you here with me at the stack. My fingers are so cold that I can't feel the straw."},
+   {"who": "alan", "say": "Walter pays fourpence and your dinner. He's two men short, and he wants it all in while it's dry.", "hand": "open"},
+   {"ask": [{"say": "Fourpence will do.", "then": "yes"}, {"say": "What does he pay you?", "then": "you"}, {"say": "I've got to see somebody first.", "then": "no"}]}
+  ],
+  "yes": [
+   {"who": "alan", "say": "Then keep the bands dry, and bind as fast as I can stack. You'll be warm as soon as the sun's over the wold."},
+   {"go": "end"}
+  ],
+  "you": [
+   {"who": "alan", "say": "The same as you'd get, and he doesn't hand it over before evening."},
+   {"go": "end"}
+  ],
+  "no": [
+   {"who": "alan", "say": "I'm here until dark. Come when you're done, and then you can tell me what you've seen over there."}
+  ],
+  "end": [
+   {"who": "alan", "say": "And did you see much, over there? You can tell me while we work, I don't need my ears for this.", "shot": "close"},
+   {"who": "william", "say": "Dust, mostly."}
+  ]
+ }
+}

@@ -88,7 +88,8 @@ class Paving(unittest.TestCase):
         self.assertTrue(self.city.decks)
         loose = [m for name, m in self.city.stock.items() if name.startswith('Loose cobbles ')]
         self.assertTrue(loose)
-        self.assertGreaterEqual(min(m.count for m in loose), 150)
+        # What lies in the earth has been taken away.
+        self.assertGreaterEqual(min(m.count for m in loose), 110)
         self.assertTrue(any(' join ' in name for name in self.city.patches))
 
     def test_no_waste_shuts_a_door_or_a_way(self):

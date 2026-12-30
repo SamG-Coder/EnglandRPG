@@ -113,7 +113,7 @@ It is built and starts with `--work` ([how to run it](../running.md#the-working-
 
 | Day | What the player does | New text on the screen | Purse |
 |---|---|---|---|
-| Tue 5 Sept, dark | | "Tuesday the fifth of September 1368." "The smith gave you tenpence for your sword. Your mother has the money." "He wants fourteen for it now. You have ninepence." "Walter pays twopence a day and food. You carry for his reapers." | 9d |
+| Tue 5 Sept, dark | | "Tuesday the fifth of September 1368." "The smith gave you tenpence for your sword. Your mother has the money." "He wants fourteen for it now. You have ninepence." "Walter pays his reapers fourpence and food." "You carry for them, and that is twopence and food." | 9d |
 | Tue, fair | Lifts the trough, goes through the open gate, sets it on the oven board, walks back and shuts both leaves. | "Go back and shut the gate." | |
 | Dark | | "You carry bread and ale up to the strips until sunset." "Twopence. You have elevenpence." | 11d |
 | Wed 6 Sept, overcast | The gate is still shut from yesterday. Whoever lifts the trough first has to put it back. | "Wednesday." The game already says "You need a free hand for the gate". | |
@@ -147,7 +147,7 @@ Rules:
 - He carries the trough in both hands, so he cannot do it with a sword in one of them.
 - The sword hangs in his hand. `Q` and the mouse start no fight.
 
-A test plays all of it on the real ground with the same keys and the same mouse as a player. With every line read and no detour it lasts ten minutes and nineteen seconds. Somebody who has not read this still has to play it and say how many days the sword cost.
+A test plays all of it on the real ground with the same keys and the same mouse as a player. With every line read and no detour it lasts a little over ten minutes. Somebody who has not read this still has to play it and say how many days the sword cost.
 
 Reaping, the smithy, haggling and testing a blade are left out, because there is nothing to show them with. The three working days are much alike apart from the weather, the gate and the neighbours. Nicholas has his own face and a brown cote by now, but no leather apron. Nobody walks about except William, and nobody speaks aloud.
 

@@ -1,0 +1,54 @@
+{
+ "id": "home-richard",
+ "arc": "home",
+ "basis": "C",
+ "kind": "story",
+ "known": {"why": "He has to pass him on his way home."},
+ "with": "richard",
+ "days": ["1368-09-04", "1368-09-09"],
+ "comes": 9,
+ "stands": {"richard": [[0.2, -14.1], [0.9, -26]]},
+ "parts": {
+  "start": [
+   {"who": "richard", "say": "You're Margaret's Will. I've been watching you come up the road, and I couldn't tell if it was you.", "shot": "both"},
+   {"who": "richard", "say": "Which way have you come?"},
+   {"who": "william", "say": "From Hull. I've been walking since Saturday, and I slept in barns."},
+   {"who": "richard", "say": "From Hull? Then you came right past the staiths. Our Robert has worked down there for three years now.", "hand": "open"},
+   {"who": "richard", "say": "Did you see anything of him?"},
+   {"ask": [
+    {"say": "It's a big place, Richard. I was only there for one night.", "then": "big"},
+    {"say": "I asked for him along the staiths, but nobody knew the name.", "then": "asked"},
+    {"say": "(Shake your head.)", "then": "shook"}
+   ]}
+  ],
+  "big": [
+   {"who": "richard", "say": "I suppose it is. He'd have been at work when you came by, and you could walk straight past him without knowing."},
+   {"wait": 1.4, "who": "richard", "shot": "close", "looks": "away"},
+   {"go": "parcel"}
+  ],
+  "shook": [
+   {"wait": 1.0, "who": "richard", "shot": "close", "looks": "away"},
+   {"who": "richard", "say": "Well, he'd have been at work when you came by, and you could walk straight past him without knowing."},
+   {"go": "parcel"}
+  ],
+  "asked": [
+   {"who": "richard", "say": "No, they wouldn't. The year I was at Beverley they called me Wharram, because nobody could be bothered to learn the rest."},
+   {"wait": 1.4, "who": "richard", "shot": "close", "looks": "down"},
+   {"go": "parcel"}
+  ],
+  "parcel": [
+   {"who": "richard", "say": "John Carter takes him something from us every Michaelmas."},
+   {"who": "richard", "say": "Last year it was a belt, because he goes through belts like a carthorse."},
+   {"who": "richard", "say": "I'd go down myself, but who would see to the corn?"},
+   {"go": "adam"}
+  ],
+  "adam": [
+   {"who": "richard", "say": "And where have you left Adam? Your mother has told everybody who'd listen that there'd be two of you for the ploughing.", "hand": "open"},
+   {"who": "william", "say": "He isn't with me.", "shot": "close"},
+   {"wait": 1.3, "who": "richard", "shot": "heard"},
+   {"who": "richard", "say": "No, I can see that. She ought to hear about it before I do."},
+   {"who": "richard", "say": "She's gone down for water while there's light. Take the pails off her, because she's been binding sheaves since sunrise."},
+   {"who": "richard", "say": "And if she starts about the land tonight, let her talk."}
+  ]
+ }
+}

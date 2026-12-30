@@ -53,6 +53,7 @@ With [Streamline installed](docs/running.md#reflex-and-frame-generation), suppor
 
 An experiment in a mode of its own. Day and night pass, the people of the village go to work, to church and to bed, and everybody knows only what they have seen or been told. The player can
 
+- [speak with people](docs/engineering/speech.md) in pictures that show whoever speaks, answer them, and play the first evening of [a story](docs/story/README.md) of the years 1367 to 1370
 - take off and put on each garment and a harness of mail, wear a sword in its scabbard and light a torch at the hearth
 - earn a wage, take service with the smith or the constable, cut hazel for the fire and get better at what he does
 - buy, sell and owe money, eat, drink, sit down and sleep
@@ -61,6 +62,8 @@ An experiment in a mode of its own. Day and night pass, the people of the villag
 - fight or give up, and run into trouble with the owner of a stolen thing, the neighbours, the constable and the watch at night, whose [punishments](docs/history/punishments.md) grow harder each time.
 
 [York](docs/history/york.md) has a [scene of its own](docs/engineering/york.md): the whole city within its walls, with its bars, bridges, staiths, castle and churches. Some 690 invented townspeople have names, trades and days there: they sell, buy, talk, keep the night watch and go home. 110 bodies are shared between about 600 of them, and whoever has none stays away. He can swim in the Ouse and the Foss. Whoever breaks the law there is taken by the city's officers, pays or goes to the kidcote, and has a price on his head if he runs. The [land between the village and York](docs/history/way.md) is a [third scene](docs/engineering/way.md): nearly a mile of road over the Wolds, down through a wood and over the Derwent.
+
+From a gate of York a carrier takes him north for money or for work. It is a [journey of four weeks](docs/history/highland-road.md) with a cart, then with ponies and by boat, to [Castle Urquhart](docs/history/highlands.md) on Loch Ness, a royal castle with its rock, courts, rooms and the houses of its tenants, [built](docs/engineering/highlands.md) on the real heights of the land.
 
 It needs [fitted characters](tools/people/README.md), who are not part of the repository. [How to start it, and all the keys](docs/running.md#the-living-village) · [Start menu and saved games](docs/running.md#start-menu) · [What works and what is still missing](docs/production/systems.md#how-far-they-are)
 
@@ -76,7 +79,7 @@ The [lighting tests](docs/engineering/studio.md) compare moving frames with inde
 
 | Topic | Read more |
 |---|---|
-| Historical reconstruction | [Why September 1368](docs/history/setting.md) · [Land and buildings](docs/history/place.md) · [People and obligations](docs/history/people.md) · [Punishments](docs/history/punishments.md) · [York](docs/history/york.md) · [What stood in the rooms](docs/history/rooms.md) · [The way there](docs/history/way.md) · [Terrain atlas](docs/history/atlas/README.md) |
+| Historical reconstruction | [Why September 1368](docs/history/setting.md) · [Land and buildings](docs/history/place.md) · [People and obligations](docs/history/people.md) · [Punishments](docs/history/punishments.md) · [York](docs/history/york.md) · [What stood in the rooms](docs/history/rooms.md) · [The way there](docs/history/way.md) · [Loch Ness](docs/history/highlands.md) and [the road to it](docs/history/highland-road.md) · [The maps](docs/history/map.md) · [Terrain atlas](docs/history/atlas/README.md) |
 | Story | [Summary, with the ending](docs/story/README.md) · [Five scenes](docs/story/scenes.md) · [Who lives here](docs/story/residents.md) · [Work, money and swords](docs/story/work.md) |
 | Engine | [Architecture](docs/engineering/engine.md) · [Light transport](docs/engineering/transport.md) · [Motion tests](docs/engineering/motion/README.md) · [Village walks](docs/engineering/holding/walk-review.md) |
 | Landscape and weather | [Chalk grassland](docs/engineering/holding/flora.md) · [Trees and shrubs](docs/engineering/holding/dale.md) · [Rain and shelter](docs/engineering/holding/weather.md) · [Rain and footstep audio](docs/engineering/holding/sound.md) |

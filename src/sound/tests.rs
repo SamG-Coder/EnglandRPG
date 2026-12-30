@@ -2,7 +2,7 @@ use super::*;
 use crate::weather::Weather;
 
 fn field() -> Field {
-    let mut probes = [Vec4::ZERO; 64];
+    let mut probes = [Vec4::ZERO; SAMPLES];
     probes[0].x = Layer::Wood as u8 as f32;
     probes[1].x = Layer::Stone as u8 as f32;
     probes[40..].fill(Vec4::new(0., 24., 0., 0.));
@@ -97,7 +97,7 @@ fn no_steps_on_a_cut_turn_pause_vertical_landing_or_flight() {
 
 #[test]
 fn rain_contacts_and_openings_come_from_the_world() {
-    let mut hits = [Vec4::ZERO; 64];
+    let mut hits = [Vec4::ZERO; SAMPLES];
     let rain = Weather::Rain.sample(10., true);
     hits[2..40].fill(Vec4::new(Layer::Water as u8 as f32, -1., 1., -0.8));
     hits[40..].fill(Vec4::new(0., 24., 0., 0.));
@@ -118,6 +118,15 @@ fn rain_contacts_and_openings_come_from_the_world() {
     assert_eq!(house.hard, 1.);
     assert!(house.opening > 0.);
     assert_eq!(house.cover, 1.);
+    // In a street there are tiles on one side of him, and their eaves drip.
+    hits[2..20].fill(Vec4::new(Layer::Ceramic as u8 as f32, 4., 3.5, 0.9));
+    hits[20..40].fill(Vec4::new(Layer::Soil as u8 as f32, -1.5, 1.5, 0.));
+    hits[64] = Vec4::new(2., 1.6, 1., 0.);
+    let street = Field::measure(&hits, rain);
+    assert!(street.tiles > 0.5 && street.tiles_side > 0.8 && street.cover < 0.1);
+    assert!(street.eaves > 0.5 && street.eaves_side > 0.7 && street.threads > 0.4);
+    let after = Field::measure(&hits, Weather::Clearing.sample(10., true));
+    assert!(after.rain == 0. && after.eaves > 0.5);
 }
 
 #[test]
@@ -135,6 +144,10 @@ fn bags_have_eight_real_attacks_and_rain_has_no_silent_seam() {
     }
     for bed in &bank.beds {
         assert!(bed.iter().all(|x| x.unsigned_abs() < 32767));
+        // Between single drops there is nothing to hear.
+        if bed.iter().filter(|x| x.unsigned_abs() > 60).count() * 2 < bed.len() {
+            continue;
+        }
         for end in [&bed[..2400], &bed[bed.len() - 2400..]] {
             assert!(end.iter().any(|x| x.unsigned_abs() > 150));
         }
@@ -153,6 +166,7 @@ fn smooth_weather_controls_remain_bounded_and_reach_silence() {
         flame: Flame::default(),
         swish: Swish::default(),
         blow: None,
+        hour: 12.,
     };
     mixer.update(update);
     for _ in 0..10000 {

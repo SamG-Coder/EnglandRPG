@@ -1301,7 +1301,8 @@ impl World {
         ensure!(times.iter().all(|t| t.is_finite()), "invalid wind pose");
         self.moving.clear();
         let mut moved = false;
-        for ((m, kind), pose) in transforms.iter().zip(&self.kinds).zip(&self.poses) {
+        let all = transforms.iter().zip(&self.kinds).zip(&self.poses);
+        for (i, ((m, kind), pose)) in all.enumerate() {
             if matches!(
                 kind,
                 Kind::Emitter
@@ -1316,7 +1317,7 @@ impl World {
             ) {
                 ensure!(
                     stands(*kind, *m),
-                    "expected a proper rigid instance transform"
+                    "part {i}, a {kind:?}, is not whole any more: {m}"
                 );
                 moved |= rows(*m) != pose.rows;
             } else {

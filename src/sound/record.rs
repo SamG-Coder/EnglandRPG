@@ -86,6 +86,7 @@ impl Recorder {
             flame: Default::default(),
             swish: Default::default(),
             blow: None,
+            hour: 12.,
         });
         for _ in 0..RATE / 60 {
             for x in self.mixer.sample().to_array() {

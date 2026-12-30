@@ -1,0 +1,49 @@
+{
+ "id": "robert",
+ "arc": "gap",
+ "basis": "C",
+ "kind": "story",
+ "known": {"by": "terms", "why": "They go round for the rent together at Martinmas."},
+ "with": "richard",
+ "days": ["1368-11-11", "1368-11-14"],
+ "comes": 8,
+ "parts": {
+  "start": [
+   {"who": "richard", "say": "Leave that one on the table, Will. It's got nothing to do with the houses.", "shot": "hands"},
+   {"who": "william", "say": "Whose is it, then?", "shot": "over"},
+   {"who": "richard", "say": "It's our Robert's. I pay the lord sixpence a year, so that he can live at Hull.", "hand": "open"},
+   {"ask": [{"say": "Have you ever had word from him?", "then": "word"}, {"say": "That's a day and a half's pay in harvest.", "then": "harvest"}, {"say": "(Turn the stick over in your hand.)", "then": "stick"}]}
+  ],
+  "word": [
+   {"who": "richard", "say": "No, but he never was one for sending word. He'd come in late and eat what was left in the pot, and that's how we knew."},
+   {"go": "well"}
+  ],
+  "harvest": [
+   {"who": "richard", "say": "It is, so I stay out a day and a half longer than the others. I don't mind doing it."},
+   {"go": "well"}
+  ],
+  "stick": [
+   {"who": "richard", "say": "There are three notches on it, one for every year he's been gone. I cut the last one at Michaelmas."},
+   {"go": "well"}
+  ],
+  "well": [
+   {"wait": 1.4, "who": "richard", "shot": "close", "looks": "away"},
+   {"who": "richard", "say": "There must have been a lot of men like that with you over there, who never let anybody know at home."},
+   {"who": "william", "say": "Most of us can't write, and the clerks want money for it."},
+   {"who": "richard", "say": "I know that. But somebody might ask a man where he's from, of an evening. Did anybody ever ask you?", "shot": "close"},
+   {"ask": [{"say": "Every night, by the fire.", "then": "every"}, {"say": "Nobody asked me anything.", "then": "nobody"}]}
+  ],
+  "every": [
+   {"who": "richard", "say": "Then I expect somebody asks him as well."},
+   {"go": "end"}
+  ],
+  "nobody": [
+   {"who": "richard", "say": "No, I don't suppose they like to."},
+   {"go": "end"}
+  ],
+  "end": [
+   {"wait": 1.0, "who": "richard", "looks": "down"},
+   {"who": "richard", "say": "Ellen says his bed only gathers dust, and we could do with the room. I've asked her to leave it for a bit longer."}
+  ]
+ }
+}

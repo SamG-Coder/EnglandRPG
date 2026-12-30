@@ -1,0 +1,25 @@
+{
+ "id": "first-horse",
+ "arc": "work",
+ "basis": "C",
+ "kind": "favour",
+ "with": "john-carter",
+ "days": ["1368-09-05", "1368-09-14"],
+ "hours": [7, 17],
+ "parts": {
+  "start": [
+   {"who": "john-carter", "say": "Will, if you're not doing anything, I've got my hands full here, and she hasn't had a drop since last night.", "shot": "both"},
+   {"who": "william", "say": "Is it the bay you mean?"},
+   {"who": "john-carter", "say": "That's her. Take her down to the pond for me, or I'll never get to Malton before it's hot."},
+   {"who": "william", "say": "Does she kick?"},
+   {"who": "john-carter", "say": "Not if she can see you. Take the rope short and walk on ahead, because she stops when you turn round and look at her.", "hand": "open"},
+   {"ask": [{"say": "Can I ride her back up?", "then": "back"}, {"say": "What do I get for it?", "then": "worth"}]}
+  ],
+  "back": [
+   {"who": "john-carter", "say": "If she lets you up, yes. Keep hold of her mane, because she's thrown me twice this summer."}
+  ],
+  "worth": [
+   {"who": "john-carter", "say": "A farthing, and some of my cheese when I'm back. I'd do it myself, only I still have all these sacks to load."}
+  ]
+ }
+}

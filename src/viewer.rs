@@ -244,6 +244,8 @@ struct Live {
     timing: Vec<[f64; 14]>,
     dirty: bool,
     help: bool,
+    /// The compass, and what is on it.
+    points: crate::legend::compass::Compass,
     cue: (&'static str, f32),
     playback: Playback,
     home: scene::Camera,
@@ -595,6 +597,7 @@ impl Live {
             // The window can have changed while he was on the road.
             dirty: !first,
             help: false,
+            points: Default::default(),
             cue: if first && source.site.is_some() && o.smoke == 0 && o.check_generation.is_none() {
                 (
                     "Click to look       WASD   Walk       Shift   Run       Esc   Menu",
@@ -652,6 +655,10 @@ impl Live {
         }
     }
     fn press(&mut self, k: K, o: &Options) {
+        if self.living.as_ref().is_some_and(|it| it.answers(k)) {
+            self.press_living(k);
+            return;
+        }
         if k == K::F1 && self.renderer.outdoor() {
             self.help = !self.help;
             self.cue.1 = 0.;
@@ -1141,6 +1148,9 @@ impl Live {
             };
             living.sees(r.seen()?, looks);
             camera = living.advance(dt, around, frames)?;
+            if living.cuts() {
+                r.cut();
+            }
             self.cue = living.cue().unwrap_or(self.cue);
         }
         let fights =
@@ -1192,6 +1202,9 @@ impl Live {
                 timing,
             };
             if let Some(living) = &mut self.living {
+                audio.hour = living.parish.now.hour() as f32;
+                let fights = (self.bout.as_ref()).is_some_and(|bout| bout.duel.on_guard());
+                audio.mood = living.mood(fights);
                 audio.flame = living.heard(control);
                 let (swish, blow) = living.strikes(control);
                 (audio.swish, audio.blow) = (swish, blow.or(audio.blow));
@@ -1216,6 +1229,22 @@ impl Live {
             .filter(|_| clear && playing && !fights)
             .filter(|_| !self.playback.blackout && r.settings.debug_view == 0)
             .and_then(|it| it.dot(control.eye, r.dot, whole));
+        // It goes in a fight, in a talk and while somebody is asleep.
+        let points = living
+            .filter(|it| clear && !fights && (playing || it.shows_points))
+            .filter(|_| !self.playback.blackout && r.settings.debug_view == 0)
+            .filter(|it| it.lens.is_none() && !it.speaks() && it.dark() == 0. && !it.is_dead());
+        let step = whole / 0.3;
+        self.points.share = match points {
+            Some(it) => {
+                self.points.signs = it.signs(control.eye);
+                (self.points.share + step).min(1.)
+            }
+            None => (self.points.share - step).max(0.),
+        };
+        self.points.heading = control.heading();
+        r.points(Some(&self.points))?;
+        r.fades(whole);
         r.darken(living.map_or(week.map_or(0., Week::dark), living::Living::dark));
         if let Some(panel) = panel {
             r.menu(panel)?;
@@ -1273,12 +1302,18 @@ impl Live {
                 let word = work.week.hint(work.seen);
                 hint = if word.is_empty() { hint } else { word };
             }
-            let (text, alpha) = if r.settings.debug_view != 0 {
+            // A new line waits until the one in the last picture is gone.
+            let waits = r.is_fading();
+            let (text, alpha) = if r.settings.debug_view != 0 || waits {
                 (Text::Hidden, 0.)
             } else if let Some((line, alpha)) =
                 (week.and_then(Week::line)).or(living.and_then(living::Living::line))
             {
                 (Text::Line(line), alpha)
+            } else if let Some((page, chosen)) = living.and_then(living::Living::spoken) {
+                (Text::Speech(page, chosen), 1.)
+            } else if living.is_some_and(living::Living::speaks) {
+                (Text::Hidden, 0.)
             } else if self.help {
                 (Text::Help, 1.)
             } else if self.cue.1 > 0. {
@@ -1289,7 +1324,9 @@ impl Live {
                 (Text::Hidden, 0.)
             };
             r.notice(text, alpha)?;
-            self.cue.1 = (self.cue.1 - whole).max(0.);
+            if !waits {
+                self.cue.1 = (self.cue.1 - whole).max(0.);
+            }
         } else {
             r.notice(crate::legend::Text::Hidden, 0.)?;
         }
@@ -1524,8 +1561,10 @@ impl ApplicationHandler for App {
                     }
                     return;
                 }
-                let known =
-                    Input::movement_key(k) || (l.living.is_some() && living::Living::takes(k));
+                let answers = (l.living.as_ref()).is_some_and(|it| it.answers(k));
+                let known = Input::movement_key(k)
+                    || (l.living.is_some() && living::Living::takes(k))
+                    || answers;
                 if l.pause.open() || (l.renderer.outdoor() && !known) {
                     return;
                 }

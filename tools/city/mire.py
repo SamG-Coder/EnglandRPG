@@ -21,8 +21,8 @@ SLUDGE = np.array([.026, .017, .010])
 # what a metre of it takes from the light: foul water, and that by the shambles
 FOUL, BLOODY = (17., 23., 36.), (7., 60., 66.)
 # metres between two rows of the bed, and where its columns lie
-ROW = .12
-COLUMNS = np.array([.0, .036, .073, .11, .147, .185, .23, .29, .37, .50, .68, .84])
+ROW = .20
+COLUMNS = np.array([.0, .055, .11, .165, .22, .32, .48, .70, .84])
 LIP = -.105                              # of the paving at a runnel, under the fields
 # So far a bed goes on past its end and comes to nothing there. The earth has made
 # room for it as far as .6 m, see Ground.mesh.
@@ -148,7 +148,7 @@ def stretch(city, mesh, sheets, lines, s, p, d, butchers, done):
     index = np.arange(n*m).reshape(n, m)[:-1, :-1].ravel()
     faces = np.concatenate([np.stack([index, index+m, index+m+1], 1), np.stack([index, index+m+1, index+1], 1)])
     mesh.add(shape, normal, np.stack([x, y], 1), tone, 'ground', faces,
-             (.8+.2*cover)*(1.-.20*foul)*(1.+own*.12*(noise(q, .09, 823)-.5)), cover*(1.-foul))
+             np.minimum(1., (.8+.2*cover)*(1.-.20*foul)*(1.+own*.12*(noise(q, .09, 823)-.5))), cover*(1.-foul))
     sheets.append(surface(lines, s, p, side, fields, butchers, done))
     edging(city, lines, s, p, d, side, fields)
 
@@ -226,7 +226,10 @@ def surface(lines, s, p, side, fields, butchers, done):
     deep[:3] = deep[-3:] = -.08
     deep = ndimage.gaussian_filter1d(deep, .25/ROW, mode='nearest')
     level = fields+LIP-.100+deep
-    off = np.array([-.235, -.16, -.08, 0., .08, .16, .235])
+    off = np.array([-.235, -.12, 0., .12, .235])
+    # The bed needs many rows, a level sheet does not.
+    few = np.unique(np.r_[np.arange(0, n, 3), n-1])
+    p, side, level, deep, n = p[few], side[few], level[few], deep[few], len(few)
     m = len(off)
     at = (p[:, None]+side[:, None]*off[None, :, None]).reshape(-1, 2)
     red = butchers.query(at)[0] < 4.2 if butchers.n else np.zeros(n*m, bool)
@@ -309,7 +312,7 @@ def wheels(h, x, y, rng, times):
 SIZES = {'wheel': (1.75, .62), 'broad': (1.30, .92), 'small': (.72, .52)}
 
 
-def mire(rng, kind, tone, cell=.017):
+def mire(rng, kind, tone, cell=.021):
     """A piece of trodden mud lying on the street, and the hollows in which water
     stands. Wheel tracks run along x."""
     a, b = SIZES[kind]

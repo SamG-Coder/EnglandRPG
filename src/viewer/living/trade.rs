@@ -134,6 +134,9 @@ impl System for Trade {
             line: kept(format!("Trade with {}", name(it.house.seller()))),
             id,
         });
+        // First he says what he has to say.
+        let sellers = sellers
+            .filter(|it| speech::waits(now.parish, self.sellers[it.id].house.seller()).is_none());
         let reapers = Job::of(REAPERS).filter(|job| now.parish.hires(job).is_ok());
         let oven = now.errand.as_ref().filter(|job| job.delivered());
         let carry = reapers.and(oven).map(|job| Offer {
@@ -226,6 +229,7 @@ impl Trade {
         let Some(errand) = &mut now.errand else {
             return;
         };
+        now.parish.fetched = errand.busy() || errand.delivered();
         if !errand.delivered() {
             self.brought = None;
             return;
@@ -632,6 +636,8 @@ mod tests {
             passage: &mut it.passage,
             moved: &mut it.moved,
             led: &mut it.led,
+            stands: &mut it.stands,
+            opens: &mut it.opens,
         };
         let trade = &mut it.systems.trade;
         trade.advance(&mut now, frames).unwrap();
@@ -642,6 +648,10 @@ mod tests {
     fn whoever_is_in_the_stock_trades_as_soon_as_he_stands_there() {
         let men = ["william", "alan", "richard"].map(str::to_owned);
         let mut it = Living::new(men.to_vec(), &["short-linen".into()], None).unwrap();
+        // The story has nothing for them to say.
+        for talk in crate::parish::story::talks() {
+            it.parish.has_had(&talk.id);
+        }
         let body = Frame {
             time: 0.,
             root: Vec3::ZERO,

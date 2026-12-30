@@ -2,11 +2,11 @@
 
 These are edited, generated sound effects. No microphone recorded them, and they are an interpretation of soft shoes, rural surfaces, shelter, tools and weapons. The [historical footwear evidence](../../docs/history/people.md) informs the choice of a light flexible sole. It cannot establish the sound of a particular shoe, sword or anvil in 1368.
 
-Two models made them. Every new take was set against the sound that the game had until then, both equally loud and without saying which was which, and a second time in the other order. It only went in where it won both times. The judge was Codex, which can hear, and no panel of people.
+Two models made them. Every new take was set against the sound that the game had until then, both equally loud and without saying which was which, and a second time in the other order. It only went in where it won both times. The rain on roofs, the places and the music had nothing before them: there the judge named what does not belong to the time, and such takes were made anew or left out. The judge was Codex, which can hear, and no panel of people.
 
 | Made with | Files |
 | --- | --- |
-| [Sound by OpenAI](https://help.openai.com/en/articles/20001764-generating-sound-in-chatgpt-and-codex), the plugin of Codex | 35: `earth` `grass` `straw` `brush` `wet` `boards` `wade`, `distant` `leaves` `verge` `eaves`, the three torches and every blow but `cut` |
+| [Sound by OpenAI](https://help.openai.com/en/articles/20001764-generating-sound-in-chatgpt-and-codex), the plugin of Codex | 40: `earth` `grass` `straw` `brush` `wet` `boards` `wade`, `distant` `leaves` `verge` `eaves` `tiles` `thatch` `runoff` `drips` `gutter`, the three torches and every blow but `cut`. Also everything in `places` and `music` |
 | [OpenMOSS MOSS-SoundEffect v2.0](https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0) | 13: `sole` `floor` `grit` `turf` `mud` `stone`, `drizzle` `rain` `squall` `pond` `paving` `planks` `roof` |
 | The game itself, by formulas that it no longer needs | 1: `cut` |
 
@@ -22,6 +22,9 @@ The files are mono at 48 kHz, encoded as Vorbis. The game embeds them at build t
 | `drizzle`, `rain`, `squall`, `distant` | Weather intensity and distance |
 | `leaves`, `pond`, `paving`, `planks`, `verge` | Rain on nearby exposed materials |
 | `roof`, `eaves` | Rain heard from shelter and entrances |
+| `tiles`, `thatch`, `runoff`, `drips`, `gutter` | Rain on the roofs about him, and the water that comes down from them |
+| `places` | What one hears in the village, on the road and in York, with a plan for each |
+| `music` | Six pieces in two channels, see [their history](../../docs/history/music.md) |
 | `torch`, `torch-moving`, `torch-rain` | A flame that is held still, one that goes through the air, and drops on it |
 | `cords`, `axe`, `hatchet`, `staff`, `door`, `fist` | The whip, oak and firewood, a staff on the ground, a barred door, a fist on wool |
 | `tap`, `pound`, `anvil`, `quench`, `coal` | Work at the forge |

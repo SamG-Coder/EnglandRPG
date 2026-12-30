@@ -1,0 +1,66 @@
+{
+ "id": "carrier",
+ "arc": "carrier",
+ "basis": "C",
+ "kind": "story",
+ "called": "A carter",
+ "with": "simon-tait",
+ "days": ["1369-11-15", "1369-11-20"],
+ "comes": 6,
+ "parts": {
+  "start": [
+   {"who": "simon-tait", "say": "If you've got to lean on something, then lean on that wheel, because it won't stay on by itself.", "shot": "wide"},
+   {"who": "william", "say": "They told me at the gate that you go to Perth."},
+   {"who": "simon-tait", "say": "I do, if I can find a man to sit beside me. The last one left me at Martinmas.", "hand": "open"},
+   {"who": "simon-tait", "say": "Do you know how to use that sword, or do you only wear it?"},
+   {"ask": [{"say": "I had it with me in Spain.", "then": "spain"}, {"say": "It was the cheapest one they had.", "then": "cheap"}, {"say": "You'll find that out on the road.", "then": "road"}]}
+  ],
+  "spain": [
+   {"who": "simon-tait", "say": "Everybody I meet has been in Spain. Did they ever pay you?"},
+   {"who": "william", "say": "Ten shillings. The rest was going to come later."},
+   {"who": "simon-tait", "say": "Then you won't mind waiting for mine until we're there."},
+   {"go": "sings"}
+  ],
+  "cheap": [
+   {"who": "simon-tait", "say": "So was mine, and I've never had to find out if it's any good."},
+   {"go": "sings"}
+  ],
+  "road": [
+   {"who": "simon-tait", "say": "I'd sooner know it now. If somebody stops us out there, it's too late to ask."},
+   {"go": "sings"}
+  ],
+  "sings": [
+   {"who": "simon-tait", "say": "You'll eat what I eat, and you'll sleep under the cart with the dog. He's all right as long as you don't take his place."},
+   {"who": "william", "say": "I've got to get further than Perth, though."},
+   {"who": "simon-tait", "say": "There isn't very much further than Perth. What do you want up there?", "shot": "close"},
+   {"who": "william", "say": "My brother's there."},
+   {"wait": 0.9, "who": "simon-tait", "shot": "close"},
+   {"who": "simon-tait", "say": "And is he worth it, going all that way in November?", "shot": "over"},
+   {"ask": [{"say": "He's better than me at most things.", "then": "better", "sets": {"like": "better"}}, {"say": "He never could get up in the morning.", "then": "slow", "sets": {"like": "slow"}}, {"say": "I left him behind.", "then": "told", "sets": {"like": "told"}}]}
+  ],
+  "better": [
+   {"who": "simon-tait", "say": "I've got one like that. He's a chandler in Berwick, and I always go round by the other street."},
+   {"go": "end"}
+  ],
+  "slow": [
+   {"who": "simon-tait", "say": "Then we needn't hurry, because we'll still find him in bed."},
+   {"go": "end"}
+  ],
+  "told": [
+   {"wait": 1.5, "who": "simon-tait", "shot": "close"},
+   {"who": "simon-tait", "say": "Well, then you'd better go and get him."},
+   {"who": "simon-tait", "say": "We leave as soon as it's light. You can help me with the last of the load, that'll keep you warm."},
+   {"go": "cloth"}
+  ],
+  "end": [
+   {"who": "simon-tait", "say": "We leave as soon as it's light. You can help me with the last of the load, that'll keep you warm."},
+   {"go": "cloth"}
+  ],
+  "cloth": [
+   {"wait": 1.2, "who": "william", "shot": "hands"},
+   {"who": "william", "say": "What have you got under there? It sits very low."},
+   {"who": "simon-tait", "say": "Cloth.", "shot": "close"},
+   {"who": "simon-tait", "say": "It's good cloth, and that's what makes it so heavy."}
+  ]
+ }
+}

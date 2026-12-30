@@ -15,7 +15,7 @@ use serde::Deserialize;
 use std::{collections::BTreeMap, fs, path::Path, path::PathBuf, sync::Arc};
 
 /// How many of them the village can have at once.
-pub(crate) const HERD: usize = 3;
+pub(crate) const HERD: usize = 4;
 const VERTICES: usize = 6_000_000;
 const TRIANGLES: usize = 9_000_000;
 /// His coat, and the swatches of leather, cloth and wood for what he wears.

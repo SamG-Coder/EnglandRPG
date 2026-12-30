@@ -1,0 +1,40 @@
+{
+ "id": "quills",
+ "arc": "bench",
+ "basis": "C",
+ "kind": "favour",
+ "known": {"by": "bench", "why": "The soldier has told him to look in on his master."},
+ "by": "martin",
+ "with": "bernard",
+ "after": "bench",
+ "days": ["1368-08-18", "1368-08-19"],
+ "comes": 9,
+ "parts": {
+  "start": [
+   {"who": "bernard", "say": "Who was that you had out there this morning? I could hear him laughing through the shutter.", "shot": "both"},
+   {"ask": [{"say": "He wanted three lines read to him.", "then": "three"}, {"say": "A soldier who likes to hear his own name.", "then": "somebody"}, {"say": "It's a pardon, and there's a dead man in it.", "then": "dead"}]}
+  ],
+  "three": [
+   {"who": "bernard", "say": "They only ever want the beginning, and nobody's ever asked me what comes at the end."},
+   {"who": "martin", "say": "It's a pardon, and he's left it here with us until tomorrow."},
+   {"go": "copy"}
+  ],
+  "somebody": [
+   {"who": "bernard", "say": "Then he's had what he came for, and you've earned your penny, so don't look so glum about it."},
+   {"who": "martin", "say": "It's a pardon, and he's left it here with us until tomorrow."},
+   {"go": "copy"}
+  ],
+  "dead": [
+   {"wait": 1.2, "who": "bernard", "shot": "close"},
+   {"who": "bernard", "say": "There's a dead man in every one of them, Martin, or else nobody would need to ask the king for it."},
+   {"go": "copy"}
+  ],
+  "copy": [
+   {"who": "bernard", "say": "Copy it out for me tonight, while we still have it here. It's a good form, and there's none like it in the book.", "shot": "over"},
+   {"who": "martin", "say": "You could do it yourself, master. I'd hold the light for you."},
+   {"wait": 1.0, "who": "bernard", "shot": "hands", "looks": "down"},
+   {"who": "bernard", "say": "Not by candle, not with my eyes as tired as they are."},
+   {"who": "bernard", "say": "Go and get me two quills from the man at the Minster gate, and be quick, or he'll have shut before you're there.", "hand": "open"}
+  ]
+ }
+}

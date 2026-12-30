@@ -4,7 +4,7 @@
 //! pipe for what is filmed.
 use super::*;
 use crate::{
-    parish::{Course, Did, Errand, Lock, Place, Slot},
+    parish::{Course, Did, Errand, Lock, Place, Slot, Stand},
     people::FACE,
     viewer::{input::Act, understudy::Understudy},
 };
@@ -90,6 +90,8 @@ enum Step {
     /// The mouse goes so far, right and up in counts, in so many seconds
     /// with its left button down. Then he lets go.
     Strike([f32; 2], f32),
+    /// Whether the compass is seen from here on.
+    Compass(bool),
     /// Several of these at once, as in a fight.
     Play(Hands),
     /// Seconds in which he does nothing.
@@ -102,8 +104,12 @@ enum Step {
     /// He does nothing until the place behind the lock that he is near to can
     /// be shown.
     Fetched,
+    /// He does nothing until his journey has taken him to this place.
+    Arrives(Place),
     /// Another lens for the pictures that follow, or his own again.
     Lens(Option<Lens>),
+    /// How soft the lens of a talk leaves what is not to be looked at.
+    Soft(speech::Soft),
     /// The lens goes from where it is to this one in so many seconds, while
     /// the next steps are played. Then it stays there.
     Glide(Lens, f32),
@@ -343,6 +349,7 @@ fn key(letter: char) -> Result<K> {
         'E' => K::KeyE,
         'I' => K::KeyI,
         'L' => K::KeyL,
+        'M' => K::KeyM,
         'N' => K::KeyN,
         'Q' => K::KeyQ,
         'R' => K::KeyR,
@@ -355,6 +362,11 @@ fn key(letter: char) -> Result<K> {
         '↓' => K::ArrowDown,
         '←' => K::ArrowLeft,
         '→' => K::ArrowRight,
+        '1' => K::Digit1,
+        '2' => K::Digit2,
+        '3' => K::Digit3,
+        '4' => K::Digit4,
+        '5' => K::Digit5,
         _ => bail!("no key {letter:?} in a review"),
     })
 }
@@ -515,11 +527,19 @@ impl Live {
             Step::Bring(who, at, to) => {
                 let living = self.living.as_mut().context("no living village")?;
                 let [at, to] = [at, to].map(|p| Vec2::from(*p));
+                let floor = self.footing.as_ref().context("no ground")?;
+                // He stays there and has time to talk.
+                let post = Stand {
+                    faces: (to - at).into(),
+                    looks: to.extend(floor.ground_height(to) + 1.5).into(),
+                    busy: false,
+                    touches: false,
+                };
                 let errand = Errand {
-                    to: to.into(),
-                    near: at.distance(to),
+                    to: at.into(),
+                    near: 0.,
                     pace: 1.25,
-                    post: None,
+                    post: Some(post),
                 };
                 living.parish.errands.insert(who.clone(), errand);
                 living.systems.folk.bring(who, [at, to - at]);
@@ -561,6 +581,11 @@ impl Live {
                 let at = Vec2::from(him.with_context(|| format!("where is {who}?"))?.at);
                 let breast = at.extend(floor.ground_height(at) + 1.3);
                 Understudy::look(&view, breast - view.eye, dt, &mut acts) < 0.02
+            }
+            Step::Compass(shown) => {
+                let living = self.living.as_mut().context("no living village")?;
+                living.shows_points = *shown;
+                true
             }
             Step::Gate(shut) => {
                 let floor = self.footing.as_mut().context("no ground")?;
@@ -653,12 +678,22 @@ impl Live {
                 let said = Some(self.cue.0).filter(|_| self.cue.1 > 0.);
                 let down = self.bout.as_ref().is_some_and(|bout| bout.duel.down());
                 let hint = if down { living.fallen() } else { living.hint() };
-                said.unwrap_or(hint).contains(words.as_str())
+                let spoken = living.spoken().map(|(page, _)| page);
+                spoken.or(said).unwrap_or(hint).contains(words.as_str())
+            }
+            Step::Arrives(place) => {
+                let living = self.living.as_ref().context("no living village")?;
+                living.parish.place == *place
             }
             Step::Fetched => self.locks.next().is_some_and(|(_, there)| there),
             Step::Lens(lens) => {
                 self.living.as_mut().context("no living village")?.lens = *lens;
                 self.renderer.cut();
+                true
+            }
+            Step::Soft(soft) => {
+                let living = self.living.as_mut().context("no living village")?;
+                living.systems.speech.soft = *soft;
                 true
             }
             Step::Glide(..)
@@ -727,7 +762,8 @@ impl Live {
             let seconds = (i - begun) as f32 * dt;
             // Reading a place takes as long as the disk does, and it is two
             // kilometres to York.
-            let most = if matches!(step, Step::Fetched | Step::Road(_) | Step::Fly(_)) {
+            let long = matches!(step, Step::Fetched | Step::Arrives(_));
+            let most = if long || matches!(step, Step::Road(_) | Step::Fly(_)) {
                 1800.
             } else {
                 60.
@@ -855,7 +891,7 @@ fn a_review_is_read_from_a_short_list() {
             { "look": [1, 2, 3] }, { "press": "X" }, { "hold": ["W^", 2.5] }, { "wait": 1 },
             { "lens": { "man": 0, "from": [0, -2, 1.5], "at": 1.2, "fov": 40 } },
             { "lens": { "eye": [0, 0, 2], "to": [0, 5, 1], "fov": 50 } },
-            { "lens": null }, { "picture": "noon" }, { "state": { "man": { "drawn": true } } },
+            { "lens": null }, { "soft": "rays" }, { "picture": "noon" }, { "state": { "man": { "drawn": true } } },
             { "put": ["whetstone", [1, 2, 3], [90, 0, 0]] }, { "strike": [[-300, 90], 0.5] },
             { "pictures": [["early", 0.1], ["late", 0.5]] }, { "click": "Russet cote" },
             { "time": ["walk", 10] },
@@ -871,7 +907,7 @@ fn a_review_is_read_from_a_short_list() {
             { "glide": [{ "eye": [0, 0, 2], "to": [0, 5, 1], "fov": 50 }, 4] } ] }"#,
     )
     .unwrap();
-    assert_eq!((play.hz, play.steps.len()), (30, 33));
+    assert_eq!((play.hz, play.steps.len()), (30, 34));
     assert!(matches!(
         play.steps[7],
         Step::Lens(Some(Lens::Beside { man: 0, .. }))

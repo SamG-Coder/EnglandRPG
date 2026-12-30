@@ -491,6 +491,7 @@ impl Live {
                 self.keep_village();
                 self.resume(self.pause.recapture);
             }
+            Some(Page::Map(_)) => self.resume(self.pause.recapture),
             Some(Page::Confirm) => self.pause.pending = Some(Change::Revert),
             Some(Page::Weather) => self.pause.set_page(Page::Scene),
             Some(Page::Graphics(_)) => self.pause.set_page(Page::Upscaler),
@@ -597,6 +598,12 @@ impl Live {
         if !self.pause.ready() || self.dirty {
             return false;
         }
+        if let Some(Page::Map(chart)) = self.pause.page() {
+            if change.pressed(LB | RB | A | X) {
+                self.pause.set_page(Page::Map(chart.turned()));
+            }
+            return false;
+        }
         if change.pressed(LB | RB)
             && let Some(panel) = self.pause_panel()
             && let Some(tab) = panel.tab(if change.pressed(RB) { 1 } else { -1 })
@@ -663,6 +670,16 @@ impl Live {
         let Some(panel) = self.pause_panel() else {
             return false;
         };
+        if let Page::Map(chart) = panel.page {
+            match key {
+                K::KeyM if !repeat => self.menu_back(),
+                K::Space | K::Tab | K::Enter | K::ArrowLeft | K::ArrowRight if !repeat => {
+                    self.pause.set_page(Page::Map(chart.turned()));
+                }
+                _ => {}
+            }
+            return false;
+        }
         let from = self.pause.focus.or(panel.hover);
         // The pack is part of the game, and so are its keys.
         let key = match (panel.page, key) {

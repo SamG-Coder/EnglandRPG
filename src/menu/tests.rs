@@ -299,6 +299,7 @@ fn audio_controls_follow_active_mix_and_restore_across_resolutions() {
         Volume(Bus::Master, -5),
         Volume(Bus::Rain, -5),
         Volume(Bus::Steps, -5),
+        Volume(Bus::Music, -5),
     ];
     reachable(p, &expected);
     Bus::Rain.change(&mut p.proposed.audio, -5);

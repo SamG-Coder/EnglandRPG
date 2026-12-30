@@ -17,12 +17,15 @@ vec3 nightSight(vec3 c) {
         vec3 cones=CONES*c;
         float sky=smoothstep(.15,.8,cones.z/max(cones.x,1.e-9));
         vec3 used=max(FROM_CONES*(frame.cones.xyz*cones),vec3(0.));
-        // The red of a flame is cut off on the way here, and without it the
-        // flame would turn green and blue. It is as white as its light.
+        // The red of a flame is far too bright for the screen, and without it
+        // the flame would turn green and blue. It is yellow, and nearly white
+        // only where it is brightest.
         float y=dot(c,vec3(.2126,.7152,.0722));
-        used=mix(used,y*vec3(1.05,1.,.8),smoothstep(1.5,5.,y)*frame.cones.w);
+        vec3 white=mix(vec3(1.4,.93,.22),vec3(1.36,.95,.26),smoothstep(6.,18.,y));
+        float flame=smoothstep(1.5,5.,y);
+        used=mix(used,y*white,flame*frame.cones.w);
         c=mix(used,c,sky);
-        night=mix(1.,sky,frame.cones.w);
+        night=mix(1.,sky,frame.cones.w)*(1.-flame);
     }
     c*=mix(vec3(1.),vec3(.85,1.6,2.6),frame.night.w*night);
     float y=dot(c,vec3(.2126,.7152,.0722)),rods=dot(c,vec3(.07,.60,.33));

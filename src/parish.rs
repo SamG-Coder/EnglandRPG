@@ -3,19 +3,23 @@
 //! in `viewer::living` change it and make the scene follow, and one file
 //! keeps all of it.
 mod beat;
+mod begin;
 mod body;
 mod bounty;
 mod calendar;
 mod calling;
 mod cast;
+mod court;
 mod death;
 mod debt;
 mod deeds;
 mod fight;
 mod folk;
+pub mod goals;
 mod healing;
 mod herbs;
 mod horses;
+mod journey;
 mod keep;
 mod lock;
 mod lying;
@@ -27,6 +31,7 @@ mod road;
 mod rounds;
 mod sentence;
 mod skill;
+pub mod story;
 mod things;
 mod time;
 mod trade;
@@ -38,9 +43,11 @@ pub mod words;
 mod work;
 mod yard;
 pub use beat::{Beat, Met};
-pub use bounty::{Cell, is_officer};
+pub use begin::{Beginning, beginnings};
+pub use bounty::Cell;
 pub use calling::{Calling, Never, Service, Task};
 pub use cast::Cast;
+pub use court::{Court, is_officer};
 pub use death::Reason;
 pub use debt::Debt;
 pub use deeds::{
@@ -51,6 +58,7 @@ pub use folk::{Act, Errand, Folk, Person, Stand};
 pub use healing::{Hurt, LIMBS, Limb};
 pub use herbs::{Herbs, PEGS, Plant};
 pub use horses::{Horse, Left, Stands};
+pub use journey::{By, Change, Event, JOURNEY, Leg, Travels};
 pub use keep::{hold, let_go};
 pub use lock::{Course, Lock, Stage};
 pub use lying::Lying;
@@ -95,7 +103,7 @@ const UNSEEN: f64 = 180.;
 
 /// What something in the data rests on: evidence, reconstruction or the
 /// author's choice. Whoever writes it there has to say so.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(try_from = "String")]
 struct Basis;
 
@@ -176,6 +184,9 @@ pub struct Parish {
     /// Both his hands are full, and with what.
     #[serde(skip)]
     pub laden: Option<&'static str>,
+    /// The dough of today has left the house.
+    #[serde(skip)]
+    pub fetched: bool,
     /// The horses that somebody has left where they do not belong, the one
     /// whose rope he holds, and the one on whose back he sits.
     #[serde(default)]
@@ -184,6 +195,9 @@ pub struct Parish {
     pub rope: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mounted: Option<String>,
+    /// He is on his way to the north or home again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub travels: Option<Travels>,
     #[serde(default = "debt::first")]
     pub debts: Vec<Debt>,
     /// When there was last put bread and ale on the table at home.
@@ -228,12 +242,15 @@ pub struct Parish {
     pub judged: Vec<Judged>,
     #[serde(default)]
     pub doom: Option<Doom>,
-    /// He sits in the kidcote of York.
+    /// He sits in the prison of that place, such as the kidcote of York.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cell: Option<Cell>,
     /// Where he is, and what lies about in the places where he is not.
     #[serde(default)]
     pub place: Place,
+    /// What he has decided in the story, and with whom he has spoken of it.
+    #[serde(default)]
+    pub story: story::Story,
     #[serde(default)]
     pub elsewhere: BTreeMap<Place, Vec<Lying>>,
     /// What he has done in the places where he is not.
@@ -280,9 +297,11 @@ impl Parish {
             grown: vec![],
             greeted: None,
             laden: None,
+            fetched: false,
             left: BTreeMap::new(),
             rope: None,
             mounted: None,
+            travels: None,
             debts: debt::first(),
             laid: None,
             taken_off: BTreeMap::new(),
@@ -300,6 +319,7 @@ impl Parish {
             doom: None,
             cell: None,
             place: Place::default(),
+            story: story::Story::default(),
             elsewhere: BTreeMap::new(),
             cases: BTreeMap::new(),
             morning: None,

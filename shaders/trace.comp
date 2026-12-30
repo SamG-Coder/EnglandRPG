@@ -21,6 +21,10 @@ uint state;
 uvec4 rays;
 #define SHARED_SRGB
 #include "visibility.glsl"
+// Only here does the material know of what a surface is made, see layers.glsl.
+#define KNOWS_SURFACES
+const uint WOOD_KIND=5u, STONE_KIND=8u, CERAMIC_KIND=11u;
+uint surfaceLayer(uint base);
 #include "material.glsl"
 #include "skin_guide.glsl"
 #include "skin_light.glsl"
@@ -242,6 +246,17 @@ void primary(uint i,Hit h,vec3 worldPos,vec3 n,vec3 ng,vec3 d,float roughness,fl
     vec3 old=fixedHit?worldPos:previousWorld(h);
     precise vec3 ray=fixedHit?(frame.eye.xyz-frame.oldEye.xyz)+h.t*d:old-frame.oldEye.xyz;
     vec2 motion=held?frame.jitter.xy-frame.jitter.zw:previousMotion(i,ray);
+    if(frame.lens.w>0.) {
+        // This ray went through another point of the glass than the middle, so
+        // what it met does not lie on the line of its pixel.
+        vec3 now=worldPos-frame.eye.xyz;
+        ray=fixedHit?(frame.eye.xyz-frame.oldEye.xyz)+now:old-frame.oldEye.xyz;
+        float z=max(EPS,dot(now,frame.forward.xyz));
+        vec2 clip=vec2(dot(now,frame.right.xyz)/dot(frame.right.xyz,frame.right.xyz),
+                      -dot(now,frame.up.xyz)/dot(frame.up.xyz,frame.up.xyz))/z;
+        vec2 there=(clip+1.)*.5*vec2(frame.film.xy)-frame.jitter.xy;
+        motion=previousMotion(i,ray)+vec2(i%frame.film.x,i/frame.film.x)-there;
+    }
     if(flags==0u && roughness<=.22 && spec>.015 && dot(n,d)<0. && dot(ng,reflect(d,n))>0.)
         opticalRecord=reflectedGuide(i,h,worldPos,n,d,old,roughness);
     if((instance.w&1u)!=0u)flags|=RIGID;
@@ -738,6 +753,17 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
     return !liveCamera && firstRange>18.?airlight(L,directionAtEye,firstRange):L;
 }
 
+// A lens with an opening. All rays of a pixel meet where it is sharp, on a
+// plane before it, and part again behind that.
+void throughLens(inout vec3 o,inout vec3 d,vec2 u) {
+    vec3 ahead=normalize(frame.forward.xyz);
+    vec3 sharp=d*(frame.lens.z/max(dot(d,ahead),.2));
+    float r=frame.lens.y*sqrt(u.x), a=2.*PI*u.y;
+    vec3 off=r*(cos(a)*normalize(frame.right.xyz)+sin(a)*normalize(frame.up.xyz));
+    o+=off;
+    d=normalize(sharp-off);
+}
+
 void main(){
 #ifndef RAYGEN
     prepareColour();
@@ -769,7 +795,9 @@ void main(){
         vec4 highlight;
         float visible;
         vec4 flame;
-        vec3 l=radiance(i,s,frame.eye.xyz,d,highlight,visible,flame);
+        vec3 from=frame.eye.xyz;
+        if(liveCamera && frame.lens.w>0.)throughLens(from,d,random2());
+        vec3 l=radiance(i,s,from,d,highlight,visible,flame);
         l=l*flame.a+flame.rgb;
         sum+=vec4(l,sq(luma(l)));
         if(liveCamera){

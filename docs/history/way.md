@@ -25,7 +25,7 @@ The true road is about 29 km long: Wharram, Birdsall Brow, the foot of the Wolds
 
 ## 1. The hollow way out of the village (0 to 160 m, sleeve A)
 
-- **E** A charter of 1197 to 1210 describes the hollow way at the west of the parish as the road that leads to York (1).
+- **E** Track C runs from east to west through the north of the village. On an aerial photograph it is a hollow way in the village and in the fields to the west (1, plate 8, p. 89). It met Track B on the plateau, which a charter of 1197 to 1210 calls the road that leads to York, and probably went on to Birdsall. West of the village it has gone out of use (1, p. 90).
 - **E** The survey of the ground with laser light (2) shows a shallow line, 10 to 25 cm deep, that runs from the west end of Road 1B to the south west.
 - **R** The lane follows the first 130 m of that line. It is one track, 2.2 to 3.2 m wide at the floor and up to 1.3 m below the land, with chalk in the left side and a slumped grassy right side. Those on foot go along the top of the right side. The depth and the path are ours. So deep a cut is not left in the ground today, and the line may be a later hedge.
 - **R** Blackthorn, hawthorn, hazel and elder, as in the hedges of the village. The right hedge stands back behind the path.

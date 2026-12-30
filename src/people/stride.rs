@@ -88,6 +88,10 @@ pub(crate) struct Walk {
     /// who poses him shares it.
     #[serde(skip)]
     more: AtomicU32,
+    /// He has the light form of somebody in a crowd, which bears no look from
+    /// very near.
+    #[serde(skip)]
+    pub(crate) light: bool,
     /// Only where people eat. Elsewhere the chin stays as it was.
     #[serde(skip)]
     pub(crate) mouth: Option<super::mouth::Mouth>,

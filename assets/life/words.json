@@ -1,6 +1,45 @@
 {
-  "about": "What people say when somebody speaks to them or is in their way. Each case has lines for anybody, and some people have their own in their own manner, as assets/story/residents.json tells it. A hole in braces is filled when the line is said, and a line whose hole stays empty is left out. {who} is somebody else, {he} and {him} stand for that one, {at} is where he is and {until} for how long. {to} is where the speaker goes himself. A capital letter in a hole gives one in the line. A place has two names: where somebody goes, and where he is. A case has the name of a place, of what is done there or of what has happened. One about a thing begins with its kind and goes on with where it is, such as long for sale. All of it is C.",
+  "about": "What people say when somebody speaks to them or is in their way. Each case has lines for anybody, and some people have their own in their own manner, as assets/story/residents.json tells it. A hole in braces is filled when the line is said, and a line whose hole stays empty is left out. {who} is somebody else, {he} and {him} stand for that one, {at} is where he is and {until} for how long. {to} is where the speaker goes himself. A capital letter in a hole gives one in the line. A place has two names: where somebody goes, and where he is. A case has the name of a place, of what is done there or of what has happened. One about a thing begins with its kind and goes on with where it is, such as long for sale. What the player asks is by the case that answers it. All of it is C.",
   "places": {
+    "bootham-cart": ["to my cart", "at his cart before Bootham Bar"],
+    "road-seat": ["on", "on the road"],
+    "road-toll": ["back to the road", "by the road in the forest"],
+    "road-bar": ["back to the hurdle", "at the hurdle on the road"],
+    "waits": ["into the wood", "in the wood"],
+    "bay-boat": ["to my boat", "at his boat in the bay"],
+    "gate-porter": ["back to the gate", "in the passage of the gate"],
+    "bridge-guard": ["back to the bridge", "on the bridge"],
+    "guard-room": ["to the guard room", "in the guard room by the gate"],
+    "nether-talk": ["to the lower court", "in the lower court"],
+    "north-walk": ["up on the wall", "on the wall over the road"],
+    "west-walk": ["up on the wall", "on the west wall"],
+    "hall-low": ["to the hall", "in the hall, eating"],
+    "hall-roll": ["to the hall", "in the hall over his roll"],
+    "chapel-altar": ["to the chapel", "in the chapel"],
+    "chapel-people": ["to the chapel", "in the chapel"],
+    "kitchen-fire": ["to the kitchen", "at the fire in the kitchen"],
+    "kitchen-table": ["to the kitchen", "in the kitchen"],
+    "kitchen-wood": ["for wood", "at the wood behind the kitchen"],
+    "kitchen-door": ["to the kitchen", "at the door of the kitchen"],
+    "landing-water": ["for water", "at the water gate"],
+    "smithy-anvil": ["to the anvil", "in the smithy in the upper court"],
+    "smithy-bellows": ["to the bellows", "in the smithy in the upper court"],
+    "smithy-talk": ["to the smithy", "before the smithy"],
+    "stable-work": ["to the stable", "in the stable in the upper court"],
+    "stable-door": ["to the stable", "at the door of the stable"],
+    "nets": ["to the nets", "at the nets by the bay"],
+    "boats": ["to the boats", "at the boats in the bay"],
+    "well-talk": ["to the spring", "where the ways of the houses meet"],
+    "burn-washing": ["to the water with the washing", "washing at the edge of the loch"],
+    "kale": ["to the kale", "at the kale behind the house"],
+    "peats": ["up to the peats", "at the peats above the fields"],
+    "cattle-low": ["to the cattle", "with the cattle below the dyke"],
+    "cattle-high": ["up to the cattle", "with the cattle on the hill"],
+    "cattle-rest": ["to the cattle", "with the cattle"],
+    "ponies-by-road": ["to the ponies", "with the ponies by the road"],
+    "shieling": ["up to the shieling", "at the shieling on the hill"],
+    "march-gate": ["to the gap in the dyke", "at the gap in the dyke"],
+    "herbs": ["for herbs", "looking for herbs by the burn"],
     "bed": ["home to bed", "at home in bed"],
     "table": ["home to eat", "at home, eating"],
     "hearth": ["home", "at home"],
@@ -148,1243 +187,1452 @@
     "Our Lady in August": "a day of Our Lady",
     "Bartholomew": "Saint Bartholomew's day"
   },
-  "lines": {
-    "way": {
-      "anybody": [
-        "I am going {to}.",
-        "I have to get {to}.",
-        "Walk with me if you like. I am going {to}.",
-        "I am on my way {to}. We can talk later."
-      ],
-      "alan": [
-        "Going {to}. Come along if you have nothing to do.",
-        "{To}. And you?",
-        "Walk beside me and we can talk. I am going {to}."
-      ],
-      "nicholas": [
-        "I am going {to}.",
-        "{To}. If you need a smith, I am at my place by day.",
-        "I have to get {to}. Ask me while we walk."
-      ],
-      "henry-rogerson": [
-        "I am on my way {to}. If anything is wrong in the lane, tell me now.",
-        "As constable I wish you a quiet day. As a neighbour I am late. I am going {to}.",
-        "I have to get {to}, and then I have to look after four men with a lantern."
-      ],
-      "richard": [
-        "{To}. One thing after the other.",
-        "Slowly, Will. I am going {to}, and I will get there.",
-        "I am going {to}. At my age one sets out early."
-      ],
-      "philip-spynk": [
-        "I am going {to}.",
-        "{To}.",
-        "I have to get {to}."
-      ],
-      "edmund-tuke": [
-        "I am going {to}. It is good to walk after so many hours at one door.",
-        "{To}. Tell me something while we walk. Philip never does.",
-        "I am going {to}, and I am in no hurry."
-      ],
-      "john-carter": [
-        "I am going {to}. What do you want carried?",
-        "{To}. If it has wheels under it, ask me tomorrow."
-      ]
-    },
-    "soon": {
-      "anybody": [
-        "I am nearly done here. Then I go {to}.",
-        "It is time for me to go {to}.",
-        "In a moment I go {to}."
-      ]
-    },
-    "work": {
-      "anybody": [
-        "There is work until dark, as you see.",
-        "Give me a moment. This has to be done today.",
-        "The day is never long enough for all of it."
-      ],
-      "nicholas": [
-        "Speak on. I can listen while I work.",
-        "Iron first, then talk."
-      ],
-      "richard": [
-        "So much is done and so much is left. I look at what is left."
-      ]
-    },
-    "corn-stack": {
-      "anybody": [
-        "All of it has to be up before it rains.",
-        "The ears go inward. Then the rain runs off the straw."
-      ],
-      "alan": [
-        "Ears inward, butts outward. Then the rain runs off.",
-        "It is dry today. What is up here by tonight is safe.",
-        "This is wheat. The barley comes after it."
-      ],
-      "john-carter": [
-        "I bring it, they pitch it up. I like my half better.",
-        "Empty is how I like the cart best. It rolls home by itself."
-      ]
-    },
-    "strips": {
-      "anybody": [
-        "We are out here from sunrise to sunset as long as it stays dry.",
-        "Mind your ankles. The stubble is sharp."
-      ],
-      "alan": [
-        "I bind and set up whatever lies here. My back counts every sheaf.",
-        "The wheat is nearly in. Then the barley."
-      ],
-      "henry-rogerson": [
-        "As constable I ask you to walk round the sheaves. And how is your mother?",
-        "Give us one more dry week and nobody here goes hungry this winter."
-      ],
-      "richard": [
-        "What is dry today is bound today. That is why I stand here.",
-        "It is the weather that decides, and nobody has asked me."
-      ]
-    },
-    "cart": {
-      "anybody": [
-        "The cart has to be empty before evening."
-      ],
-      "alan": [
-        "Carter loads it as if everything on it were an egg.",
-        "This load has to come off. Then we fetch the next one."
-      ],
-      "john-carter": [
-        "Stand still, you two. I mean the horses.",
-        "The horses work better than some neighbours. I tell them so every day.",
-        "Everybody wants the cart this week, and I have only the one."
-      ]
-    },
-    "barn-door": {
-      "alan": [
-        "I look after the barn for your mother.",
-        "The floor has to be clean before anything lies on it.",
-        "You were away for two years. Somebody had to do it."
-      ]
-    },
-    "tithe-barn": {
-      "anybody": [
-        "Everything that comes in here is counted."
-      ],
-      "richard": [
-        "I count what comes in, and I count what goes out.",
-        "The floor is dry and the roof holds. That is all a barn has to do."
-      ]
-    },
-    "eat": {
-      "anybody": [
-        "Let me finish my bread first.",
-        "I am eating. Sit down, or come back later."
-      ],
-      "alan": [
-        "Carter's wife gives me bread and my mother gives me cheese. I cannot complain.",
-        "I have my mouth full. Ask me later."
-      ],
-      "nicholas": [
-        "I eat first. Bread gets hard, iron does not get softer.",
-        "Let me sit for an hour. Then you find me at my work again."
-      ],
-      "henry-rogerson": [
-        "The constable is out. The neighbour is eating.",
-        "If somebody is bleeding, tell me. If nobody is, let me eat."
-      ],
-      "richard": [
-        "Bread, cheese and ale, in that order. Sit down, Will.",
-        "I eat slowly. It lasts longer."
-      ],
-      "philip-spynk": [
-        "I eat now. After that I stand again.",
-        "Edmund has the door."
-      ],
-      "edmund-tuke": [
-        "The bread here is good. At Seamer there was sand in it.",
-        "Philip eats without a word. It is nice that somebody comes by."
-      ]
-    },
-    "rest": {
-      "anybody": [
-        "It is good to sit down.",
-        "The day was long enough."
-      ],
-      "alan": [
-        "I sit here until it is dark. Then I sleep.",
-        "Do not ask me to get up again today."
-      ],
-      "nicholas": [
-        "My arm has done enough for today.",
-        "In the evening I like to look at iron and leave it where it is."
-      ],
-      "henry-rogerson": [
-        "Nobody has shouted for me yet today. Do not be the first.",
-        "I sit, and I listen to the lane. It is the same work."
-      ],
-      "richard": [
-        "Sit down. The work is where it was, and it stays there overnight."
-      ],
-      "philip-spynk": [
-        "I rest. Edmund stands.",
-        "The wall is warm."
-      ],
-      "edmund-tuke": [
-        "This wall has the sun all afternoon. Lean against it.",
-        "An hour for me, and then it is the round again."
-      ]
-    },
-    "alehouse": {
-      "anybody": [
-        "Joan's ale is good this week.",
-        "One cup, and then I go home."
-      ],
-      "alan": [
-        "One cup. My mother asks me how many it was.",
-        "Stay a while. You have been away for two years."
-      ],
-      "nicholas": [
-        "The dust of the day has to go down somehow.",
-        "Sit down. Tell me what they make in Spain. Blades, I mean."
-      ],
-      "henry-rogerson": [
-        "I am here as a neighbour. The constable would send you home."
-      ]
-    },
-    "churchyard": {
-      "anybody": [
-        "After Mass everybody talks to everybody.",
-        "Greet your mother for me."
-      ],
-      "nicholas": [
-        "No iron today. I hardly know what to do with my hands."
-      ]
-    },
-    "green": {
-      "anybody": [
-        "I only stand here and look at the green.",
-        "There is always somebody to talk to on the green."
-      ]
-    },
-    "butts": {
-      "anybody": [
-        "Stand behind us while we shoot."
-      ],
-      "alan": [
-        "They say you shot for the prince in Spain. Here we shoot at straw.",
-        "Behind me, please. My arrows are not always straight."
-      ]
-    },
-    "watch": {
-      "anybody": [
-        "I watch until sunrise. Go to bed.",
-        "Everybody takes his turn. Tonight it is mine.",
-        "Carry a light when you walk about at night. We cannot see who you are."
-      ],
-      "henry-rogerson": [
-        "Four men are on watch tonight. As constable I chose them, and as a neighbour I pity them.",
-        "All is quiet. That is how I like to report it."
-      ]
-    },
-    "manor-door": {
-      "philip-spynk": [
-        "This is the lord's corn. You can look at it from where you are.",
-        "We are two. The steward promised us three.",
-        "It goes in and it does not come out. That is all my work."
-      ],
-      "edmund-tuke": [
-        "I greet everybody who comes by. There are not many.",
-        "Philip counts the carts. I count the days until Michaelmas.",
-        "You have been in Spain, they say. Is it true that it never rains there?",
-        "At Seamer we had a gate and two dogs. Here we have a barn and Philip."
-      ]
-    },
-    "manor-porch": {
-      "philip-spynk": [
-        "The corn is dry. That is what counts.",
-        "Stay out of the straw with your wet shoes."
-      ],
-      "edmund-tuke": [
-        "In the rain we stand inside. Nobody steals wet straw.",
-        "Listen to the rain on that roof. I could sleep standing."
-      ]
-    },
-    "manor-round": {
-      "philip-spynk": [
-        "I go round the barn. When I am round I begin again.",
-        "At each corner I stop and listen. I heard you a long time ago."
-      ],
-      "edmund-tuke": [
-        "At night every board creaks. By now I know which of them are the wind.",
-        "Round and round. I count the corners so that I stay awake.",
-        "I was telling myself a story. There was a man who... Later. Philip is looking."
-      ]
-    },
-    "pray": {
-      "anybody": [
-        "After Mass.",
-        "Quiet. We are in church."
-      ]
-    },
-    "early": {
-      "anybody": [
-        "You are up early.",
-        "It is hardly light yet."
-      ],
-      "alan": [
-        "Good morning. I say more when I have eaten."
-      ],
-      "edmund-tuke": [
-        "Is it morning already? I had given up on it.",
-        "The birds begin before the light does. I hear them every day now."
-      ],
-      "philip-spynk": [
-        "Good morning."
-      ]
-    },
-    "late": {
-      "anybody": [
-        "It is late. Go home.",
-        "Good night."
-      ],
-      "alan": [
-        "It is dark, Will. Even the dogs are asleep."
-      ],
-      "henry-rogerson": [
-        "It is dark. As constable I send you home. Sleep well."
-      ],
-      "philip-spynk": [
-        "Nobody has business here after dark.",
-        "It is late. Go home."
-      ],
-      "edmund-tuke": [
-        "You cannot sleep? I may not.",
-        "An owl has come by four times. I count that too."
-      ]
-    },
-    "feast": {
-      "anybody": [
-        "It is {feast}. Nobody works.",
-        "No work today. It is {feast}."
-      ],
-      "alan": [
-        "It is {feast}. In the afternoon we shoot at the butts."
-      ],
-      "nicholas": [
-        "It is {feast}. I sell nothing today, so ask me something else."
-      ],
-      "richard": [
-        "It is {feast}. Today I count nothing at all."
-      ],
-      "philip-spynk": [
-        "It is {feast}. Somebody has to stay at the barn."
-      ],
-      "edmund-tuke": [
-        "It is {feast}. The door of the barn does not know that."
-      ]
-    },
-    "rain": {
-      "anybody": [
-        "In this rain nobody gets anything done outside.",
-        "If this goes on, the lane is mud by tomorrow."
-      ],
-      "alan": [
-        "It rains, so I sit. I could get used to it."
-      ],
-      "nicholas": [
-        "Rain is bad for edges. Wipe yours dry when you get home."
-      ],
-      "philip-spynk": [
-        "It rains."
-      ]
-    },
-    "sword": {
-      "nicholas": [
-        "The hilt at your side is loose. I hear it when you walk. Bring it to me by day.",
-        "That edge has nicks. I could see to it, for a few pence."
-      ]
-    },
-    "long for sale": {
-      "john-carter": [
-        "A soldier home from Spain left that long sword with me in Malton. He never came back for it.",
-        "That long sword wants both hands, and I need one of mine for the horses."
-      ],
-      "nicholas": [
-        "The steel of Carter's long sword is good. I offered him three shillings, and he wants more."
-      ],
-      "alan": [
-        "Have you seen the long sword that Carter wants to sell? I would have to work a month for it."
-      ]
-    },
-    "long at his side": {
-      "henry-rogerson": [
-        "That is a sword for war, Will. As constable I ask you to leave it in its scabbard here."
-      ]
-    },
-    "where": {
-      "anybody": [
-        "{Who} is {at} {until}.",
-        "If you look for {who}, {he} is {at}.",
-        "You find {who} {at}."
-      ],
-      "alan": [
-        "{Who} is {at}, if you want {him}.",
-        "{Who}? {At}."
-      ],
-      "nicholas": [
-        "{Who} is {at}, and {he} is there {until}.",
-        "You want {who}? {He} is {at}."
-      ],
-      "henry-rogerson": [
-        "{Who} is {at}. I ought to know, and today I do.",
-        "{Who} is {at} {until}."
-      ],
-      "richard": [
-        "{At}. That is where {who} is.",
-        "{At} {until}, if you want {who}."
-      ],
-      "philip-spynk": [
-        "{Who} is {at}.",
-        "{Who}? {At}."
-      ],
-      "edmund-tuke": [
-        "{Who} is {at}. One sees a lot from a door.",
-        "{Who} is {at} {until}. I envy {him}."
-      ]
-    },
-    "in the way": {
-      "anybody": [
-        "Let me through, please.",
-        "You are standing in my way.",
-        "I have to get past you."
-      ],
-      "alan": [
-        "Move over, Will. This is too narrow for two.",
-        "Will. I want to get through here."
-      ],
-      "nicholas": [
-        "Stand aside, Will. I am wider than you.",
-        "One of us has to go back, and I am hungry."
-      ],
-      "henry-rogerson": [
-        "In the name of the king, let me pass. I mean, please.",
-        "Will, I cannot keep the peace from in here."
-      ],
-      "richard": [
-        "One step to the side, and we both get on.",
-        "I have time, Will. But let me through."
-      ],
-      "philip-spynk": [
-        "Step aside.",
-        "You are in the way."
-      ],
-      "edmund-tuke": [
-        "You take up as much room as Philip does. Let me by.",
-        "Excuse me. I have to get through here."
-      ]
-    },
-    "who goes there": {
-      "anybody": [
-        "Who goes there?",
-        "Stand still. Who is that?",
-        "You there, without a light. Who are you?"
-      ],
-      "henry-rogerson": [
-        "Who goes there? This is the constable.",
-        "Stand still. Who is that?"
-      ],
-      "philip-spynk": [
-        "Stand. Who goes there?",
-        "Who is there? Say it, and stay where you are."
-      ],
-      "edmund-tuke": [
-        "Who goes there? Philip, there is somebody.",
-        "Stop there. Who are you?"
-      ]
-    },
-    "steps in the dark": {
-      "anybody": [
-        "Is somebody there?",
-        "Who is that behind me?"
-      ],
-      "philip-spynk": [
-        "I hear you. Who is it?",
-        "Somebody is walking there."
-      ],
-      "edmund-tuke": [
-        "Philip? Is that you?",
-        "Is somebody there?"
-      ]
-    },
-    "out without a light": {
-      "anybody": [
-        "It is you, Will. Where are you going without a light?",
-        "Will. What are you doing out here in the dark?"
-      ],
-      "henry-rogerson": [
-        "As constable I have to ask it, Will. Where are you going without a light?",
-        "Will. I ask everybody whom I meet in the dark. What are you doing here?"
-      ],
-      "nicholas": [
-        "Will. In the dark one man looks like any other. Where are you going?"
-      ],
-      "alan": [
-        "Will. I nearly cried out for the others. Where are you going?"
-      ]
-    },
-    "out with a sword": {
-      "anybody": [
-        "Will, with a sword at his side, at this hour. What for?",
-        "Why do you carry a sword at night, Will?"
-      ],
-      "henry-rogerson": [
-        "A sword after dark. As constable I have to ask you what it is for, Will."
-      ],
-      "alan": [
-        "Will. Why do you have the sword with you at this hour?"
-      ]
-    },
-    "no answer": {
-      "anybody": [
-        "Answer me, or you stay with us until it is light.",
-        "Say something. Whoever says nothing stays here until morning."
-      ],
-      "philip-spynk": [
-        "I ask once more. Who are you, and what do you want?",
-        "Speak, or I come and look."
-      ],
-      "edmund-tuke": [
-        "Say something. Otherwise we have to keep you here.",
-        "I asked you something."
-      ]
-    },
-    "stand still": {
-      "anybody": [
-        "Stand still.",
-        "Stop. Come back here."
-      ]
-    },
-    "go home": {
-      "anybody": [
-        "Then go home, Will, and take a light the next time.",
-        "Go home. And carry a light when you go out at night."
-      ],
-      "henry-rogerson": [
-        "Go home, Will. Next time take a light, so that we know you.",
-        "Then go home. I do not want to ask you a second time tonight."
-      ],
-      "alan": [
-        "Go home, Will. If Henry meets you like this he keeps you."
-      ]
-    },
-    "take the sword home": {
-      "anybody": [
-        "Take it home, Will. Nobody but the watch carries a blade after dark.",
-        "Go home and leave the sword there. At night only the watch has one."
-      ],
-      "henry-rogerson": [
-        "Take it home. Whoever has a blade after dark stays with us until morning.",
-        "Take it home now, Will. I say it once."
-      ]
-    },
-    "kept without an answer": {
-      "anybody": [
-        "You give no answer. Then you stay with us until it is light.",
-        "Whoever gives no answer stays with us until morning. Come."
-      ]
-    },
-    "kept after a warning": {
-      "anybody": [
-        "We sent you home. Now you stay with us until it is light.",
-        "You have been told tonight. Come with us until it is light."
-      ],
-      "henry-rogerson": [
-        "I told you to go home, Will. Now you stay with us until it is light.",
-        "Once is enough, Will. You stay with us until morning."
-      ]
-    },
-    "good night": {
-      "anybody": [
-        "Good night, Will.",
-        "Good night. It is quiet so far.",
-        "Good night, Will. Go carefully, the ruts are deep here."
-      ],
-      "henry-rogerson": [
-        "Good night, Will. All is quiet in the lane.",
-        "Good night. As constable I am glad of everybody who carries a light."
-      ],
-      "nicholas": [
-        "Good night, Will. It is a long time until morning."
-      ],
-      "alan": [
-        "Will. Good that you have a light with you. Good night."
-      ]
-    },
-    "your night": {
-      "anybody": [
-        "There you are, Will. It is your night too. Keep to the lane.",
-        "You watch with us tonight, Will. Nobody asks you about the sword."
-      ],
-      "nicholas": [
-        "You have the watch with us tonight, Will. The ends of the lane are taken."
-      ]
-    },
-    "answers the watch": {
-      "anybody": [
-        "It is only me, Will. I could not sleep.",
-        "It is me, Will. I want some air."
-      ],
-      "alan": [
-        "It is me, Alan. I only want to see whether there is still light at Joan's.",
-        "Alan. Who else? I want to go over to Joan's for a moment."
-      ],
-      "john-carter": [
-        "Carter. One of my horses coughs. I want to look at it before I sleep.",
-        "It is Carter. I heard one of the horses, and I want to look after it."
-      ]
-    },
-    "sent home by the watch": {
-      "anybody": [
-        "I am going.",
-        "Then I go home."
-      ],
-      "alan": [
-        "As you like, constable. I am going.",
-        "You take it seriously, Will. Good. I am going."
-      ],
-      "john-carter": [
-        "And if it is dead in the morning? Good. I am going.",
-        "Then I look after it when it is light."
-      ]
-    },
-    "let through by the watch": {
-      "anybody": [
-        "Good night, Will.",
-        "Thank you, Will."
-      ],
-      "alan": [
-        "Good night. You have not seen me.",
-        "I am not long. Good night, Will."
-      ],
-      "john-carter": [
-        "Thank you. Good night, Will.",
-        "It does not take long. Good night."
-      ]
-    },
-    "barn by day": {
-      "anybody": [
-        "Good day. Nobody goes in here but those who bring the corn.",
-        "Good day. This is the lord's corn. You can look from here."
-      ],
-      "philip-spynk": [
-        "Good day. You can look from here. Nobody goes in.",
-        "Good day. This is the lord's corn, and it stays where it is."
-      ],
-      "edmund-tuke": [
-        "Good day. Nobody goes in but those who bring the corn.",
-        "You are from the village. Good day. The door is as far as you go."
-      ]
-    },
-    "not in there": {
-      "anybody": [
-        "Not in there. Come out.",
-        "Stop. Nobody goes in there."
-      ],
-      "philip-spynk": [
-        "Not in there. Come out.",
-        "Out of the barn. I do not say it often."
-      ],
-      "edmund-tuke": [
-        "Stop. Nobody goes in there.",
-        "Come out of there. That is not your corn."
-      ]
-    },
-    "barn at night": {
-      "anybody": [
-        "You are from the village. What do you want here after dark?",
-        "I know you. What are you doing up here at this hour?"
-      ],
-      "philip-spynk": [
-        "You are from the village. What do you want here after dark?",
-        "It is you. Nobody comes up here at night without a reason. What is yours?"
-      ],
-      "edmund-tuke": [
-        "I know you. What are you doing up here at this hour?",
-        "It is you. Why do you come up here in the dark?"
-      ]
-    },
-    "away from the barn": {
-      "anybody": [
-        "Then go home. After dark nobody has any business here.",
-        "Go back down to your house. And come by day if you want something."
-      ],
-      "philip-spynk": [
-        "Then go home. After dark nobody has any business here.",
-        "Go. By day you can come and ask."
-      ],
-      "edmund-tuke": [
-        "Go home. If one sheaf is missing they ask the two of us for it.",
-        "Go back down. Come by day if you want to talk."
-      ]
-    },
-    "he goes": {
-      "anybody": [
-        "Go home, and stay away from here at night.",
-        "Go, then. Do not come back before it is light."
-      ],
-      "philip-spynk": [
-        "Go, then. And do not come back before it is light.",
-        "Better so."
-      ],
-      "edmund-tuke": [
-        "Go home, and stay away from here at night.",
-        "He is going, Philip."
-      ]
-    },
-    "kept at the barn by day": {
-      "anybody": [
-        "You have been told. Now you wait here for the constable.",
-        "Enough. You stay here until the constable comes."
-      ],
-      "philip-spynk": [
-        "Enough. You stay here until the constable comes.",
-        "You have been told. Sit down and wait for the constable."
-      ],
-      "edmund-tuke": [
-        "We have told you. Now you wait here for the constable.",
-        "Now I have to keep you. The constable will hear of it."
-      ]
-    },
-    "kept at the barn at night": {
-      "anybody": [
-        "You have been told. Now you stay here until it is light.",
-        "Enough. You stay here with us until it is light."
-      ],
-      "philip-spynk": [
-        "Enough. You stay here until it is light.",
-        "You have been told. Now you stay where I can see you, until morning."
-      ],
-      "edmund-tuke": [
-        "We have told you. Now you stay with us until it is light.",
-        "Now I have to keep you here until morning."
-      ]
-    },
-    "blade at the barn": {
-      "anybody": [
-        "Put that away. Nobody draws a sword up here.",
-        "Put the sword away. Nobody has done anything to you."
-      ],
-      "philip-spynk": [
-        "Put that away.",
-        "Put it away now. I do not want to draw mine."
-      ],
-      "edmund-tuke": [
-        "Put the sword away. Nobody has done anything to you.",
-        "Put it back at your side. Then we can talk."
-      ]
-    },
-    "blade put away": {
-      "anybody": [
-        "That is better. Leave it at your side.",
-        "Good. Leave it there."
-      ],
-      "philip-spynk": [
-        "Good. Leave it there.",
-        "That is better."
-      ],
-      "edmund-tuke": [
-        "That is better. Leave it at your side.",
-        "Good. I did not like that."
-      ]
-    },
-    "sword at the barn": {
-      "anybody": [
-        "Give me the sword. The constable will keep it for you.",
-        "Hand me the sword. You can ask the constable for it."
-      ],
-      "philip-spynk": [
-        "Give me the sword. You can ask the constable for it.",
-        "The sword. Give it to me."
-      ],
-      "edmund-tuke": [
-        "Hand me the sword. The constable will keep it for you.",
-        "Give me the sword, and nothing happens to you."
-      ]
-    },
-    "a thing of the lord": {
-      "anybody": [
-        "That is the lord's {thing}. Give it back.",
-        "The {thing} belongs to the lord. Give it to me."
-      ],
-      "philip-spynk": [
-        "That is the lord's {thing}. Give it back.",
-        "The {thing} stays here. Give it to me."
-      ],
-      "edmund-tuke": [
-        "That {thing} belongs to the lord. Give it to me.",
-        "We have to answer for the {thing}. Give it back."
-      ]
-    },
-    "a thing of the lord is gone": {
-      "anybody": [
-        "Where is the lord's {thing}? If you no longer have it you pay for it.",
-        "The lord's {thing} is gone, and you had it. Then pay for it."
-      ]
-    },
-    "murder": {
-      "anybody": [
-        "Murder. He has killed {who}.",
-        "Murder, murder. {Who} is dead.",
-        "Out, out. He has killed {who}."
-      ],
-      "nicholas": [
-        "Murder. He has struck {who} dead.",
-        "Out, all of you. He has killed {who}."
-      ],
-      "alan": [
-        "Murder. Help me, he has killed {who}.",
-        "Come here, all of you. He has killed {who}."
-      ],
-      "henry-rogerson": [
-        "Murder. Everybody to me. He has killed {who}.",
-        "Out, all of you. He has killed {who}."
-      ],
-      "richard": [
-        "Murder. {Who} is dead, and there is the man.",
-        "Come, all of you. He has killed {who}."
-      ],
-      "john-carter": [
-        "Murder. He has killed {who}. Come and help.",
-        "Out, out. {Who} is dead."
-      ]
-    },
-    "murder far away": {
-      "anybody": [
-        "Murder. Somebody has killed a man there.",
-        "Out, out. A man has been killed there."
-      ]
-    },
-    "he has killed": {
-      "anybody": [
-        "Will has killed {who}. Help me to take him.",
-        "It was Will. He has killed {who}."
-      ],
-      "henry-rogerson": [
-        "Will has killed {who}. Come with me and take him."
-      ]
-    },
-    "give yourself up": {
-      "anybody": [
-        "Give yourself up, Will. You do not get away from us.",
-        "Show us your empty hands, Will.",
-        "It is over, Will. Give yourself up."
-      ],
-      "nicholas": [
-        "Show me your empty hands, Will. Now.",
-        "Give yourself up, Will. You do not get past me."
-      ],
-      "alan": [
-        "Why, Will? Give yourself up.",
-        "Give up, Will. I do not want to do this."
-      ],
-      "henry-rogerson": [
-        "In the name of the king, give yourself up.",
-        "Give yourself up, Will. I take you alive or dead."
-      ],
-      "richard": [
-        "You have killed a man. Give yourself up, Will.",
-        "Give up, Will. More of us are coming."
-      ],
-      "john-carter": [
-        "Give up, Will. Where do you want to go?",
-        "Stand still, Will. It is over."
-      ],
-      "philip-spynk": [
-        "Give up, or I strike.",
-        "Give up. It is over."
-      ],
-      "edmund-tuke": [
-        "Give yourself up. I do not want to hurt you.",
-        "Give up. There is nowhere to go."
-      ]
-    },
-    "lets him go": {
-      "anybody": [
-        "Let him go. He cannot come back here.",
-        "Let him run. We know who he is.",
-        "He has left. Let him go."
-      ],
-      "nicholas": [
-        "Run, then. You do not come back past me, Will."
-      ],
-      "henry-rogerson": [
-        "Let him go. If he comes back, he is mine."
-      ]
-    },
-    "hold him": {
-      "anybody": [
-        "Hold him.",
-        "Hold him fast. The constable has to have him."
-      ],
-      "nicholas": [
-        "I have him. Take his other arm.",
-        "Hold him. He does not get away again."
-      ],
-      "alan": [
-        "I have his arm. Hold the other one.",
-        "Hold him. Quick."
-      ],
-      "henry-rogerson": [
-        "Hold him. Tie his hands.",
-        "I have him. Nobody strikes him any more."
-      ],
-      "richard": [
-        "Hold him, and do not strike him any more."
-      ],
-      "john-carter": [
-        "Hold him. I have a rope."
-      ]
-    },
-    "a dead man": {
-      "anybody": [
-        "Come here, all of you. {Who} lies here dead.",
-        "{Who} is dead. Somebody has killed him.",
-        "Help, all of you. {Who} lies here, and he is dead."
-      ],
-      "henry-rogerson": [
-        "Everybody to me. {Who} lies here dead.",
-        "{Who} has been killed. Everybody to me."
-      ],
-      "alan": [
-        "Help. {Who} lies here, and he is dead.",
-        "Come here, quick. {Who} is dead."
-      ]
-    },
-    "he lies there": {
-      "anybody": [
-        "{Who} lies there dead. Nobody knows who did it.",
-        "Somebody has killed {who}. He lies there."
-      ],
-      "henry-rogerson": [
-        "{Who} has been killed. Who has seen him last?"
-      ]
-    },
-    "where is he": {
-      "anybody": [
-        "{Who}. Where are you?",
-        "{Who}. Can you hear me?",
-        "Has anybody seen {who}?"
-      ],
-      "henry-rogerson": [
-        "Has anybody seen {who}? He has not come home.",
-        "{Who}. Are you there?"
-      ]
-    },
-    "there he is": {
-      "anybody": [
-        "There he is. He has killed {who}.",
-        "Out, out. There goes the man who killed {who}.",
-        "There he is. Hold him."
-      ],
-      "henry-rogerson": [
-        "There he is. Everybody to me."
-      ]
-    },
-    "knows that he has killed": {
-      "anybody": [
-        "You have killed {who}. Get away from me.",
-        "I do not talk to the man who killed {who}.",
-        "Not with you. Not after {who}."
-      ]
-    },
-    "thinks that he has killed": {
-      "anybody": [
-        "Not with you. Not before we know who killed {who}.",
-        "They say that you know how {who} died. Leave me alone.",
-        "First I want to know who killed {who}. Then we can talk."
-      ]
-    },
-    "stall-bread": { "anybody": [
-      "Farthing loaves and halfpenny loaves. The city sets the weight.",
-      "This is this morning's bread. The oven was lit before you were up.",
-      "If a loaf is too light I pay for it, and everybody hears of it."
-    ] },
-    "stall-cheese": { "anybody": [
-      "Butter is on the left and cheese on the right.",
-      "This one has lain since May. Smell it.",
-      "Keep it in a cloth and it lasts you to Christmas."
-    ] },
-    "stall-eggs": { "anybody": [
-      "They were laid yesterday. Hold one up to the light if you like.",
-      "I walked in from the country with them, and not one is broken."
-    ] },
-    "stall-fruit": { "anybody": [
-      "Apples and pears. The plums are nearly over.",
-      "Take the ones with spots. They are the sweet ones.",
-      "The nuts are early this year."
-    ] },
-    "stall-roots": { "anybody": [
-      "Onions, leeks and cabbage. I dug them this morning.",
-      "Peas for the pot, dry as bone. They keep all winter."
-    ] },
-    "stall-ale": { "anybody": [
-      "It was brewed on Monday, and the taster has had his cup of it.",
-      "Bring your own cup, or drink from mine and give it back."
-    ] },
-    "stall-pots": { "anybody": [
-      "Knock on it. If it rings it is whole.",
-      "I have carried these for ten miles. Mind your elbow.",
-      "The green ones hold water. The others are for the fire."
-    ] },
-    "stall-baskets": { "anybody": [
-      "Willow, all of it. I cut it myself in winter.",
-      "A pail, a bowl or a basket. Everybody needs one of them."
-    ] },
-    "stall-meat": { "anybody": [
-      "It was killed this morning. Tomorrow I may not sell it any more.",
-      "Mind the dogs. They watch me more closely than you do."
-    ] },
-    "stall-candles": { "anybody": [
-      "Tallow burns well enough. Wax is for the Minster.",
-      "Take rushes if you only want to find your bed."
-    ] },
-    "stall-cloth": { "anybody": [
-      "Feel it. It has been fulled twice.",
-      "Country cloth. It is not for a lord, but it keeps the rain off.",
-      "I measure by the ell of the city, and you can watch me do it."
-    ] },
-    "buy-bread": { "anybody": [
-      "A loaf costs as much as ever and gets smaller every year.",
-      "I only want bread, and I have been waiting since Mass."
-    ] },
-    "buy-cheese": { "anybody": [
-      "Do not let them sell you the rind.",
-      "I taste before I pay."
-    ] },
-    "buy-eggs": { "anybody": [
-      "A dozen, and I look at every one of them.",
-      "They were cheaper last week."
-    ] },
-    "buy-fruit": { "anybody": [
-      "My children eat them faster than I can carry them home.",
-      "Some of these are bruised. She knows it too."
-    ] },
-    "buy-roots": { "anybody": [
-      "There is pottage again today. There is pottage every day.",
-      "Leeks, and then I am done."
-    ] },
-    "buy-ale": { "anybody": [
-      "One cup, and then back to work.",
-      "She brews better than her neighbour. Do not tell her neighbour."
-    ] },
-    "buy-pots": { "anybody": [
-      "The old one has cracked. It was my own fault.",
-      "I look at them for a long time and then I buy the first one."
-    ] },
-    "buy-baskets": { "anybody": [
-      "The handle always goes first.",
-      "I need one that a cat does not get into."
-    ] },
-    "buy-meat": { "anybody": [
-      "Meat, if the price is right. If not it is pottage.",
-      "I look at the knife first, and then at the meat."
-    ] },
-    "buy-candles": { "anybody": [
-      "The evenings are getting shorter. One notices it by the candles.",
-      "One pound of them, and they have to last."
-    ] },
-    "buy-cloth": { "anybody": [
-      "It is for a hood. The old one lets the rain in.",
-      "If the colour runs I bring it back to him."
-    ] },
-    "wagon": { "anybody": [
-      "The horse is out of the shafts and the cart stays here until noon.",
-      "Four hours on the road for one cart of straw."
-    ] },
-    "pen": { "anybody": [
-      "They do not bite. Most of them do not.",
-      "A pig knows more than you think."
-    ] },
-    "cross": { "anybody": [
-      "I am waiting for somebody. If he comes, he comes here.",
-      "From these steps you see the whole market."
-    ] },
-    "market-talk": { "anybody": [
-      "We only talk. Everybody talks here.",
-      "You are not from the city, are you?",
-      "If you want news, stand still in the market. It comes to you."
-    ] },
-    "talk-bar": { "anybody": [
-      "That is Monk Bar. At night it is shut, so be on the right side of it.",
-      "Everything that comes from Malton comes through here."
-    ] },
-    "talk-aldwark": { "anybody": [
-      "It is quieter down there than on the market.",
-      "Mind the gutter. It runs down the middle."
-    ] },
-    "talk-close": { "anybody": [
-      "They are building the east end of the Minster. I shall not see it finished.",
-      "Hear the masons. That goes on until dark."
-    ] },
-    "talk-row": { "anybody": [
-      "These belong to the church. The rent goes to its altar.",
-      "One room below and one above, and a door of your own."
-    ] },
-    "talk-trinity": { "anybody": [
-      "Go in if you like. It is cool in there.",
-      "My mother lies in this churchyard."
-    ] },
-    "talk-kings": { "anybody": [
-      "Straight on is the market. You cannot miss it.",
-      "Everybody meets here who goes from one street to the other."
-    ] },
-    "talk-petergate": { "anybody": [
-      "That way you come to the Minster.",
-      "The good shops are all in this street."
-    ] },
-    "talk-swinegate": { "anybody": [
-      "It is narrow, but it is the shortest way.",
-      "You smell why it has that name."
-    ] },
-    "talk-road": { "anybody": [
-      "The city begins behind that gate, and so do the prices.",
-      "Clean your shoes on the grass. It is no use, but one does it."
-    ] },
-    "sells": { "anybody": [
-      "Look at it in the light. I have nothing to hide.",
-      "What lies on the board is what I have. Ask, if you miss something.",
-      "Touch it, if your hands are clean.",
-      "We live above and work down here. It saves the way.",
-      "The shutter goes up when the light goes. Until then I am here."
-    ] },
-    "shop": { "anybody": [
-      "I look at it every week. One day I buy it.",
-      "His shutter is his table. When it is down he sells."
-    ] },
-    "well": { "anybody": [
-      "One waits here longer than one draws.",
-      "Let the bucket fall flat, or it floats."
-    ] },
-    "bar-porter": { "anybody": [
-      "Come in. The bar is open until the curfew bell.",
-      "I open at sunrise and shut at curfew. In between I count carts.",
-      "You look as if you had walked a long way."
-    ] },
-    "bar-toll": { "anybody": [
-      "A man on foot pays nothing. A cart does.",
-      "I write nothing down. I know them all."
-    ] },
-    "market-keeper": { "anybody": [
-      "Weights and measures. Somebody has to look at them.",
-      "If anybody gives you short measure, tell me."
-    ] },
-    "street-round": { "anybody": [
-      "Pies, hot pies. They were hot.",
-      "I have been up and down this street since Mass."
-    ] },
-    "street-watch": { "anybody": [
-      "The curfew has been rung. Why are you still about?",
-      "Keep to the middle of the street and carry a light."
-    ] },
-    "water-round": { "anybody": [
-      "It is heavier than it looks.",
-      "From the river to the kitchen, ten times a day."
-    ] },
-    "guard-bar": { "anybody": [
-      "Keep the peace in there, and we have nothing to say to each other.",
-      "The sword stays in its scabbard inside these walls.",
-      "The mayor has had word of robbers on the road. We look at everybody."
-    ] },
-    "guard-market": { "anybody": [
-      "Cutpurses love a market day. Mind your purse.",
-      "Whoever strikes somebody here pays for it, or he sits in the kidcote.",
-      "If somebody has robbed you, say so at once."
-    ] },
-    "guard-round": { "anybody": [
-      "Goodramgate is quiet. I want it to stay like that.",
-      "I go round until the curfew. Then the night watch has it."
-    ] },
-    "cell-bench": { "anybody": [
-      "I hit a man with his own jug. It was a good jug.",
-      "Bread in the morning and water all day. You get used to it.",
-      "The scratches are not mine. He was here longer than I am."
-    ] },
-    "cell-window": { "anybody": [
-      "I walked the streets after the curfew. I had nowhere to sleep.",
-      "Here I am dry, and nobody chases me away.",
-      "From here you hear the river, if they are quiet up there."
-    ] },
-    "cell-wall": { "anybody": [
-      "They say I took a cup from my master. I took it to be mended.",
-      "Do not run from them. Whoever runs pays more the next time.",
-      "The chain is for those who try the door."
-    ] },
-    "stop fighting": { "anybody": [
-      "In the king's name, stop that. Put up your hands.",
-      "Enough. Stop it at once.",
-      "Stop, or we take you by force."
-    ] },
-    "there he goes": { "anybody": [
-      "There he is. Take him.",
-      "That is the man. Hold him.",
-      "There he goes. Come with me."
-    ] },
-    "stroll": { "anybody": [
-      "I walk because I like it.",
-      "It is a good day for it."
-    ] },
-    "stall-fish": { "anybody": [
-      "Herring, and they still shine. Look at the eye.",
-      "The sea ones came up the river in the night.",
-      "The pike is from the Ouse. He fought."
-    ] },
-    "stall-corn": { "anybody": [
-      "Put your hand in it. It is dry to the bottom.",
-      "This is the new wheat, and that is what is left of the old.",
-      "I fill the bushel and he strikes it level. Nobody is cheated here."
-    ] },
-    "buy-fish": { "anybody": [
-      "It is for Friday. If it lasts until Friday.",
-      "I smell it first. She does not like that."
-    ] },
-    "buy-corn": { "anybody": [
-      "Corn is dearer than at Lammas, and it is not even winter.",
-      "I bite on a grain. Then I know."
-    ] },
-    "talk": { "anybody": [
-      "Have you seen the boats? One came up from Hull this morning.",
-      "I was only going to stand here for a moment.",
-      "My neighbour has a new roof of tiles. Now everybody wants one.",
-      "The gutter needs a good rain."
-    ] },
-    "staith": { "anybody": [
-      "Mind the edge. The water is deeper than it looks.",
-      "That cask weighs more than the two of us.",
-      "The boats wait for the tide, and we wait for the boats."
-    ] },
-    "staith-carts": { "anybody": [
-      "When the cart is full it goes up to the market.",
-      "Up the lane is worse than down."
-    ] },
-    "castle-yard": { "anybody": [
-      "The sheriff sits in there when he is in York.",
-      "The King's tower has a crack in it. The masons have been at it for years."
-    ] },
-    "porter-round": { "anybody": [
-      "Make room. I cannot see my feet.",
-      "Up from the staith and down again, all day."
-    ] },
-    "ward-round": { "anybody": [
-      "It is quiet, and I want it to stay like that.",
-      "I go round until the curfew. Then the night watch has it."
-    ] },
-    "guard-bridge": { "anybody": [
-      "Go on. Do not stand still on the bridge with that load.",
-      "The kidcote is on this bridge. Remember that."
-    ] },
-    "guard-castle": { "anybody": [
-      "You may look at the yard. You may not go into the tower.",
-      "This is the King's ground, not the city's."
-    ] }
+  "asks": {
+  "work": "How is the work?",
+  "soon": "Are you nearly done?",
+  "way": "Where are you going?",
+  "eat": "Is it good?",
+  "rest": "Is there anything new?",
+  "watch": "Is it quiet?",
+  "early": "You are up early.",
+  "late": "Is it that late?",
+  "feast": "What day is it?",
+  "rain": "Will it stop?",
+  "where": "Where is {who}?",
+  "sword": "What do you hear?",
+  "long for sale": "What came with you from Malton?",
+  "long at his side": "What about my sword?",
+  "ends": "God keep you."
+ },
+ "lines": {
+    "bootham-cart": {
+      "simon-tait": [
+        "I take wax and cloth up to Perth, and hides and wool back. It's never been the other way round.",
+        "There's room for one more on the seat, as long as he doesn't get sick on a ferry.",
+        "She's eleven, and she stops by herself at every alehouse from here to the Tay.",
+        "It's three weeks to Perth if the road stays dry. I've never known it to stay dry.",
+        "I leave as soon as the load's tied down, so don't go too far if you want to come along."
+      ]
+    },
+    "road-seat": {
+      "simon-tait": [
+        "I know every hole in this road by now, and I still can't get round half of them.",
+        "Sit a bit closer if you're cold. There won't be a fire until tonight.",
+        "When she stops, we stop. She's usually seen something that I haven't.",
+        "They like our pennies better than their own up there, because there's more silver in them.",
+        "I used to sing the whole way. Then a man at Durham gave me a penny to leave off."
+      ],
+      "bethoc": [
+        "Don't pull at her mouth. She's been over here more often than you have.",
+        "My husband sat down for a rest up here once. That's nine winters ago, and the ponies are mine now.",
+        "If it starts to snow, then keep your eyes on the pony in front, and don't look at anything else.",
+        "It's four more days down to the loch, but there isn't a hill like this one again."
+      ],
+      "gillecrist": [
+        "I once let down forty fathoms of rope here, and there was still nothing under it.",
+        "The wind turns behind every point along here, so hold on to your hood until we're past.",
+        "It's only rock behind this one, then wood for a while, and after that you'll see the castle."
+      ]
+    },
+    "bay-boat": {
+      "gillecrist": [
+        "It's half a day to Inverness, unless the wind's against us. Then I don't like to say.",
+        "I've had people in here, and sacks, and once a calf. The calf was the only one who sat still.",
+        "That big one over there belongs to the king. This one's mine, and she doesn't let any water in."
+      ]
+    },
+    "road-toll": {
+      "road-forester": [
+        "Every cart that comes through here pays twopence, and I've got to write down whose it was.",
+        "If you cut any green wood in here, I'll have to take your name, and that costs a good deal more.",
+        "You'd better be out of here before it's dark. I go home myself then, and I've got a horn."
+      ]
+    },
+    "road-bar": {
+      "road-watch-1": [
+        "Coin and corn have to stay in England, and so do bows and armour. You can take anything else over.",
+        "I found a bow in a cheese once, so I'm afraid that I look into everything now.",
+        "I know there's a truce. They still want us to look under every cloth."
+      ],
+      "road-watch-2": [
+        "He does the looking, and I hold the horses for him.",
+        "I've been out here since sunrise, and all I've found is somebody's dinner."
+      ]
+    },
+    "waits": {
+      "road-robber-1": [
+        "What are you after in here? Go back to your cart while I still let you."
+      ],
+      "road-robber-2": [
+        "You'd better ask my brother. I'm not supposed to say anything."
+      ]
+    },
+  "way": {
+   "anybody": [
+    "I'm on my way {to}, and I'm late already.",
+    "I've got to get {to} before anybody misses me.",
+    "Walk along with me if you like. I'm going {to}.",
+    "I can't stop now, because I'm going {to}. Ask me later."
+   ],
+   "alan": [
+    "I'm going {to}. Come along, if you haven't got anything better to do.",
+    "{To}, and I'm not in any hurry to get there. Where are you off to?",
+    "Walk with me and tell me something. I'm only going {to}."
+   ],
+   "nicholas": [
+    "I'm going {to}, so you'll have to talk while I walk.",
+    "{To}. If it's about iron, come and find me at the forge by day.",
+    "I've got to get {to}. What is it you want?"
+   ],
+   "henry-rogerson": [
+    "I'm on my way {to}. If anything's wrong, you'd better tell me now.",
+    "I ought to ask you how things are, as constable, but I've got to get {to}.",
+    "I've got to get {to}, and after that I've got to find three men for the watch."
+   ],
+   "richard": [
+    "I'm going {to}, Will. It takes me a bit longer than it used to.",
+    "{To}, once I've got my breath back. That lane gets steeper every year.",
+    "I'm going {to}. I set out early, so that nobody has to wait for me."
+   ],
+   "philip-spynk": [
+    "I'm going {to}.",
+    "{To}. I haven't got long.",
+    "I've got to get {to}, because Edmund's alone up there."
+   ],
+   "edmund-tuke": [
+    "I'm going {to}. It's so good to walk after standing at one door all day.",
+    "{To}. Tell me something on the way, because Philip never says a word.",
+    "I'm going {to}, and I can take my time, because nobody's waiting."
+   ],
+   "john-carter": [
+    "I'm going {to}, so have you got something that wants carrying?",
+    "{To}. If it's about the cart, ask me tomorrow, because she's promised today."
+   ]
+  },
+  "soon": {
+   "anybody": [
+    "I've nearly finished here, and then I'm going {to}.",
+    "It's about time that I went {to}. This can wait until tomorrow.",
+    "I'll just do this last bit, and then I'm off {to}."
+   ]
+  },
+  "work": {
+   "anybody": [
+    "There's enough here to keep me until dark, as you can see.",
+    "Can it wait a bit? I've got to have this done today.",
+    "I started when the sun came up, and I still don't see the end of it."
+   ],
+   "nicholas": [
+    "Go on, I can hear you. I just can't leave this while it's hot.",
+    "Let me finish this one first, or I'll have to heat it all over again."
+   ],
+   "richard": [
+    "I've done more than half of it, I think. I'll sit down when I've done the rest."
+   ]
+  },
+  "corn-stack": {
+   "anybody": [
+    "All of this has to be up before it rains, and I don't like the look of that sky.",
+    "You lay them with the ears inward, so that the rain runs off the straw."
+   ],
+   "alan": [
+    "You haven't forgotten to lay the ears inward, have you, Will?",
+    "If it stays dry until tonight, everything up here is safe.",
+    "This is the wheat. We'll start on the barley when I can feel my arms again."
+   ],
+   "john-carter": [
+    "I only bring it, and they've got to throw it up there. I wouldn't change with them.",
+    "She goes home by herself once she's empty. I just walk behind and look busy."
+   ]
+  },
+  "strips": {
+   "anybody": [
+    "We'll be out here from sunrise to sunset for as long as it stays dry.",
+    "Mind your ankles there, the stubble's sharp."
+   ],
+   "alan": [
+    "I'm binding for my mother as well as for myself, and my back knows about both.",
+    "The wheat's nearly in. Then it's the barley, and that gets down your neck."
+   ],
+   "henry-rogerson": [
+    "Would you go round the sheaves, please? And how's your mother, is she managing?",
+    "If we get one more dry week, nobody here will go hungry this winter."
+   ],
+   "richard": [
+    "What's dry today gets bound today, so I'll be here for a while yet.",
+    "I looked at the sky before it was light, and I still don't know what it wants."
+   ]
+  },
+  "cart": {
+   "anybody": [
+    "The cart's got to be empty before evening, because somebody else wants it tomorrow."
+   ],
+   "alan": [
+    "John packs it as if it was full of eggs, and I'm the one who's got to get it all out again.",
+    "When this load's off, we go back for the next one. There are four more, he says."
+   ],
+   "john-carter": [
+    "Stand still, you two! I didn't mean you, Will, I meant the horses.",
+    "She's pulled for me since Lammas and never complained once, which is more than I can say for Alan.",
+    "Everybody wants the cart this week, and I've only got the one."
+   ]
+  },
+  "barn-door": {
+   "alan": [
+    "I've been looking after the barn for your mother. There's only one board loose, at the back.",
+    "I've got to sweep the floor before anything goes on it, or it'll rot from below.",
+    "You were away for two years, so I did it. Somebody had to, and I'm only next door."
+   ]
+  },
+  "tithe-barn": {
+   "anybody": [
+    "Everything that comes in here gets counted, so don't move any of it."
+   ],
+   "richard": [
+    "Wait a moment, or I'll lose count. That's eleven, and this one's twelve.",
+    "The floor's dry and the roof's sound. I sleep better when I've seen that for myself."
+   ]
+  },
+  "eat": {
+   "anybody": [
+    "Let me eat this first, I've had nothing since before it was light.",
+    "I'm eating. You can sit down here with me, or you can come back in a while."
+   ],
+   "alan": [
+    "John's wife gave me the bread and my mother gave me the cheese, so I'm doing well today.",
+    "Ask me in a bit, when I haven't got my mouth full."
+   ],
+   "nicholas": [
+    "Let me eat first, will you? I've been at that fire since sunrise.",
+    "I'm sitting down for an hour, and after that you'll find me at the forge again."
+   ],
+   "henry-rogerson": [
+    "If nobody's bleeding, I'd like to finish my dinner first.",
+    "You can call the constable when he's eaten. He's been out there since it got light."
+   ],
+   "richard": [
+    "Sit down, Will. There's bread, and Ellen's put in more cheese than I can eat.",
+    "I have to eat slowly these days. It's my teeth."
+   ],
+   "philip-spynk": [
+    "I'm eating. Edmund's got the door.",
+    "Come back later. I've only got a short while for this."
+   ],
+   "edmund-tuke": [
+    "The bread's good here. At Seamer there was so much sand in it that you could hear people eat.",
+    "I'm glad you've come by. Philip just looks at his bowl and chews."
+   ]
+  },
+  "rest": {
+   "anybody": [
+    "I'm not getting up again until I've got to.",
+    "I only sat down for a moment, and now my legs won't have it."
+   ],
+   "alan": [
+    "I'm staying here until it's dark, and then I'm going to sleep.",
+    "Whatever it is, Will, don't ask me to get up for it."
+   ],
+   "nicholas": [
+    "I can't close my hand any more, so that's enough for today.",
+    "It's nice and cool out here. I've had my face in that fire since the morning."
+   ],
+   "henry-rogerson": [
+    "Nobody's shouted for me all day, so don't you start now.",
+    "I'm listening to the lane, if anybody asks you. That's what a constable does."
+   ],
+   "richard": [
+    "Sit down for a while. The work won't run away from us, I've never known it to."
+   ],
+   "philip-spynk": [
+    "I'm resting. Edmund's standing.",
+    "The wall's still warm from the sun."
+   ],
+   "edmund-tuke": [
+    "This wall gets the sun all afternoon. Lean against it, it does your back good.",
+    "I've got an hour, and then I've got to go round again until dark."
+   ]
+  },
+  "alehouse": {
+   "anybody": [
+    "Joan's ale is good this week. You should have tasted the last lot.",
+    "I'm only having one cup, and then I'm going home."
+   ],
+   "alan": [
+    "My mother always asks me how many I've had, so I'm keeping it to one she can see.",
+    "Stay a bit, Will. You've been gone for two years, and you've told us nothing yet."
+   ],
+   "nicholas": [
+    "I've swallowed soot all day, and it's got to go down somehow.",
+    "Sit down here and tell me how they make a blade in Spain. Did you ever get to see it?"
+   ],
+   "henry-rogerson": [
+    "I'm only here as a neighbour. If the constable came in, he'd have to send you home."
+   ]
+  },
+  "churchyard": {
+   "anybody": [
+    "You always meet everybody here after Mass. I'm only waiting for the others.",
+    "Give your mother my best, and tell her I'll bring the sieve back."
+   ],
+   "nicholas": [
+    "I'm not allowed to light the fire today, so I hardly know what to do with my hands."
+   ]
+  },
+  "green": {
+   "anybody": [
+    "I'm just standing here for a while. I don't get to do that very often.",
+    "Somebody always comes by if you wait here long enough, and today it's you."
+   ]
+  },
+  "butts": {
+   "anybody": [
+    "Stay behind us while we're shooting, please. Not everybody here can aim."
+   ],
+   "alan": [
+    "Is it true that you shot for the prince in Spain? We've only got a bank of turf here.",
+    "Stand behind me, Will. My arrows don't always go where I'm looking."
+   ]
+  },
+  "watch": {
+   "anybody": [
+    "I'm out here until sunrise, so go to bed and sleep for me as well.",
+    "It goes round by houses, and tonight it's my turn.",
+    "Carry a light when you're out at night. We can't see who you are from down here."
+   ],
+   "henry-rogerson": [
+    "I've got three men out tonight, and two of them have been yawning since we started.",
+    "It's been quiet so far. I'd be very glad if you left it like that, Will."
+   ]
+  },
+  "manor-door": {
+   "philip-spynk": [
+    "This is the lord's corn. You can look at it from there.",
+    "The steward promised us a third man, and we're still waiting for him.",
+    "It all goes in here, and I see to it that none comes out."
+   ],
+   "edmund-tuke": [
+    "You're the first one I've talked to since the bread came up. How is it down there?",
+    "How long is it to Michaelmas now, do you know? Philip won't tell me.",
+    "They say you've been in Spain. Is it true that it never rains there?",
+    "I used to stand at a gate at Seamer with two dogs, and I miss them."
+   ]
+  },
+  "manor-porch": {
+   "philip-spynk": [
+    "The corn's dry, so I don't mind the rain.",
+    "Don't come in on the straw with those wet shoes."
+   ],
+   "edmund-tuke": [
+    "We stand inside when it rains. Nobody's going to come up here for wet straw.",
+    "Listen to it on that roof. I could go to sleep standing up."
+   ]
+  },
+  "manor-round": {
+   "philip-spynk": [
+    "I'm going round the barn, and when I've been round I'll do it again.",
+    "I heard you when you were still down by the wall. You walk loudly."
+   ],
+   "edmund-tuke": [
+    "The boards creak all night. By now I can tell which ones are only the wind.",
+    "That's nineteen times round since I began. I count them so that I don't fall asleep.",
+    "I was telling myself a story just now, but I'd better stop, because Philip's looking."
+   ]
+  },
+  "pray": {
+   "anybody": [
+    "Not now. Wait until after Mass.",
+    "Quiet, please. He's about to lift it up."
+   ]
+  },
+  "early": {
+   "anybody": [
+    "You're up early. I thought I was the only one.",
+    "It's hardly light yet, and my feet are wet already."
+   ],
+   "alan": [
+    "Good morrow, Will. Don't ask me anything until I've had some bread."
+   ],
+   "edmund-tuke": [
+    "Is it morning at last? I'd nearly given up on it.",
+    "The birds start long before it gets light. I never knew that until I had to stand here."
+   ],
+   "philip-spynk": [
+    "Good morrow. It was quiet all night."
+   ]
+  },
+  "late": {
+   "anybody": [
+    "It's late, and I'm going to bed. You should do the same.",
+    "Good night. Mind the ruts, you can't see them now."
+   ],
+   "alan": [
+    "It's pitch dark, Will. What are you still doing out here?"
+   ],
+   "henry-rogerson": [
+    "It's dark, Will, and I'm supposed to send everybody home. So go home, and sleep well."
+   ],
+   "philip-spynk": [
+    "Nobody has any business up here after dark.",
+    "It's late. Go home before I have to tell the steward."
+   ],
+   "edmund-tuke": [
+    "If you can't sleep, I'd change places with you at once.",
+    "There's an owl that comes by here every night. That's four times now since it got dark."
+   ]
+  },
+  "feast": {
+   "anybody": [
+    "It's {feast}, so nobody's working today.",
+    "I'm not doing anything today. It's {feast}, and I've earned it."
+   ],
+   "alan": [
+    "It's {feast}. We're going to shoot at the butts this afternoon, if you want to come."
+   ],
+   "nicholas": [
+    "It's {feast}. I can't sell you anything today, but you can sit down with me."
+   ],
+   "richard": [
+    "It's {feast}, and I'm not going to count anything until tomorrow."
+   ],
+   "philip-spynk": [
+    "It's {feast}. Somebody still has to stand at the barn."
+   ],
+   "edmund-tuke": [
+    "It's {feast}, and here I am at the same door as yesterday."
+   ]
+  },
+  "rain": {
+   "anybody": [
+    "You can't get anything done outside in this. I'm waiting until it stops.",
+    "If it goes on like this, we'll be up to our knees in the lane by tomorrow."
+   ],
+   "alan": [
+    "Nobody can work in this rain, so I'm sitting here. I could get used to it."
+   ],
+   "nicholas": [
+    "This is no weather for an edge. Wipe yours dry when you get home, and put some fat on it."
+   ],
+   "philip-spynk": [
+    "It's raining. I can wait."
+   ]
+  },
+  "sword": {
+   "nicholas": [
+    "That hilt of yours is loose, I can hear it when you walk. Bring it round to me by day.",
+    "You've got nicks all along that edge. I could take them out for a few pence."
+   ]
+  },
+  "long for sale": {
+   "john-carter": [
+    "A soldier left that long sword with me in Malton, for his fare. He never came back for it.",
+    "You need both hands for that long sword, and I need one of mine for the horses."
+   ],
+   "nicholas": [
+    "That's good steel, that long sword of John's. I've offered him three shillings, but he wants more."
+   ],
+   "alan": [
+    "Have you seen the long sword that John's got for sale? I'd have to work for a month to pay for it."
+   ]
+  },
+  "long at his side": {
+   "henry-rogerson": [
+    "That's a sword for a war, Will. I'd be glad if you left it in its scabbard while you're here."
+   ]
+  },
+  "where": {
+   "anybody": [
+    "{Who} is {at} {until}, I think.",
+    "If you want {who}, {he} is {at}.",
+    "I think you'll find {who} {at}."
+   ],
+   "alan": [
+    "{Who} is {at}, if you want {him}.",
+    "{Who}? {At}, where {he} always is at this time."
+   ],
+   "nicholas": [
+    "{Who} is {at}, and stays {until}.",
+    "You want {who}? Then try {at}."
+   ],
+   "henry-rogerson": [
+    "{Who} is {at}. That much I know.",
+    "{Who} should be {at} {until}."
+   ],
+   "richard": [
+    "Let me think. {Who} is {at}, I should say.",
+    "You'll find {who} {at} {until}."
+   ],
+   "philip-spynk": [
+    "{Who} is {at}.",
+    "{Who}? {At}, the last time I looked."
+   ],
+   "edmund-tuke": [
+    "{Who} is {at}. I see a lot from this door.",
+    "{Who} is {at} {until}. I wish I was too."
+   ]
+  },
+  "in the way": {
+   "anybody": [
+    "Let me through, please, this is heavy.",
+    "Can you move over a bit? I can't get past you.",
+    "You're standing right where I've got to go."
+   ],
+   "alan": [
+    "Move over a bit, Will, or we won't both fit through here.",
+    "Will, let me get past, my arms are giving out."
+   ],
+   "nicholas": [
+    "Stand aside, Will. I'm a good deal wider than you are.",
+    "One of us has got to go back, and I've got the iron in my hands."
+   ],
+   "henry-rogerson": [
+    "Let me through in the king's name. No, just let me through, Will, please.",
+    "I can't very well keep the peace out there if you won't let me out."
+   ],
+   "richard": [
+    "If you take one step to the side, Will, we'll both get where we're going.",
+    "I'm in no hurry, but I would like to get past you before dark."
+   ],
+   "philip-spynk": [
+    "Step aside.",
+    "You're in the way there."
+   ],
+   "edmund-tuke": [
+    "You take up as much room as Philip does. Let me get by, will you?",
+    "I'm sorry, but I've got to get through here."
+   ]
+  },
+  "who goes there": {
+   "anybody": [
+    "Who goes there?",
+    "Stand still. Who is that?",
+    "You there, without a light! Who are you?"
+   ],
+   "henry-rogerson": [
+    "Who goes there? This is the constable!",
+    "Stand still. Who is that?"
+   ],
+   "philip-spynk": [
+    "Stand! Who goes there?",
+    "Who's there? Say it, and stay where you are."
+   ],
+   "edmund-tuke": [
+    "Who goes there? Philip, there's somebody here!",
+    "Stop there. Who are you?"
+   ]
+  },
+  "steps in the dark": {
+   "anybody": [
+    "Is somebody there?",
+    "Who's that behind me?"
+   ],
+   "philip-spynk": [
+    "I can hear you. Who is it?",
+    "Somebody's walking over there."
+   ],
+   "edmund-tuke": [
+    "Philip? Is that you?",
+    "Is somebody there?"
+   ]
+  },
+  "out without a light": {
+   "anybody": [
+    "It's only you, Will. But where are you going without a light?",
+    "You gave me a fright, Will. What are you doing out here in the dark?"
+   ],
+   "henry-rogerson": [
+    "I've got to ask you this, Will. Where are you going without a light?",
+    "It's only you, but I've got to ask everybody. What are you doing here?"
+   ],
+   "nicholas": [
+    "Will? I nearly took you for somebody else. Where are you going at this hour?"
+   ],
+   "alan": [
+    "I was just going to shout for the others, Will. Where are you going?"
+   ]
+  },
+  "out with a sword": {
+   "anybody": [
+    "What do you want with a sword at this hour, Will?",
+    "You've got your sword with you, and it's the middle of the night. What for?"
+   ],
+   "henry-rogerson": [
+    "It's long after dark, so I've got to ask you what that sword's for."
+   ],
+   "alan": [
+    "Why have you got your sword on you, Will? You know what Henry's like about it."
+   ]
+  },
+  "no answer": {
+   "anybody": [
+    "Answer me, or you'll stay with us until it gets light.",
+    "Say something, will you? Or I'll have to keep you here until morning."
+   ],
+   "philip-spynk": [
+    "I'll ask you once more. Who are you, and what do you want?",
+    "Speak, or I'm coming over to look."
+   ],
+   "edmund-tuke": [
+    "Say something, please. We've got to keep you here if you don't.",
+    "I asked you something, and I'd like to hear what you say."
+   ]
+  },
+  "stand still": {
+   "anybody": [
+    "Stand still!",
+    "Stop! Come back here."
+   ]
+  },
+  "go home": {
+   "anybody": [
+    "Well, go home then, Will, and take a light with you the next time.",
+    "Go home to bed. And carry a light when you have to go out at night."
+   ],
+   "henry-rogerson": [
+    "Go home, Will, and bring a light the next time, so that we know you.",
+    "That's all right, then. But don't make me ask you a second time tonight."
+   ],
+   "alan": [
+    "Go home, Will, before Henry comes round the corner. He'd have to keep you."
+   ]
+  },
+  "take the sword home": {
+   "anybody": [
+    "Take that home, Will. Only the watch can carry a blade after dark.",
+    "Go home and leave the sword there, before somebody sees you with it."
+   ],
+   "henry-rogerson": [
+    "Take it home, Will. If I see it again, I'll have to keep you here.",
+    "Take it straight home now. I'd have kept anybody else for it."
+   ]
+  },
+  "kept without an answer": {
+   "anybody": [
+    "If you won't tell me, then you'll have to stay with us until it gets light.",
+    "You haven't given me an answer, so you'll have to come along with me."
+   ]
+  },
+  "kept after a warning": {
+   "anybody": [
+    "We sent you home once. Now you're staying with us until it gets light.",
+    "You were told, and here you are again. So come with us until the morning."
+   ],
+   "henry-rogerson": [
+    "I told you to go home, Will, and I meant it. Now you're staying with us.",
+    "I've been up since before sunrise, and I'm not going to tell you twice. Come on."
+   ]
+  },
+  "good night": {
+   "anybody": [
+    "Good night, Will, and sleep well.",
+    "There's been nothing but a fox so far, so good night to you.",
+    "Good night, Will. Mind where you walk, the ruts are deep along here."
+   ],
+   "henry-rogerson": [
+    "Good night, Will. It's all quiet, and I hope it stays that way.",
+    "Good night, and thank you for carrying a light. Not many people do."
+   ],
+   "nicholas": [
+    "Good night, Will. It's a long time until morning, and I've got to be at the fire then."
+   ],
+   "alan": [
+    "I'm glad you've got a light with you. Good night, Will."
+   ]
+  },
+  "your night": {
+   "anybody": [
+    "There you are, Will. It's your turn tonight, so keep to the lane.",
+    "You're on the watch tonight, so nobody's going to mind the sword."
+   ],
+   "nicholas": [
+    "You're with us tonight, Will. The ends of the lane are taken, so you go up and down."
+   ]
+  },
+  "answers the watch": {
+   "anybody": [
+    "It's only me, Will. I couldn't sleep, so I came out.",
+    "Take that light out of my eyes, Will. I only wanted some air."
+   ],
+   "alan": [
+    "It's me, Alan. I only want to see if there's still a light on at Joan's.",
+    "It's Alan, who did you think it was? I'm only going over to Joan's for a bit."
+   ],
+   "john-carter": [
+    "It's only John. One of my horses is coughing, and I want to look at her before I sleep.",
+    "It's only me. I heard one of the horses, and I'm going down to see what's wrong with her."
+   ]
+  },
+  "sent home by the watch": {
+   "anybody": [
+    "All right, I'm going.",
+    "I'll go home, then, if I must."
+   ],
+   "alan": [
+    "As you like, constable. I'm going, I'm going.",
+    "You really mean it, don't you? All right, I'm going."
+   ],
+   "john-carter": [
+    "And what if she's dead in the morning? All right, I'm going.",
+    "Then I'll look after her when it gets light, but I won't sleep much."
+   ]
+  },
+  "let through by the watch": {
+   "anybody": [
+    "Thank you, Will. Good night.",
+    "I won't be long. Good night, Will."
+   ],
+   "alan": [
+    "Good night, and don't tell my mother that you saw me.",
+    "I won't be long, Will. Thank you."
+   ],
+   "john-carter": [
+    "Thank you, Will. I'll be back in my bed before you've been round once.",
+    "It won't take long. Good night, Will, and thank you."
+   ]
+  },
+  "barn by day": {
+   "anybody": [
+    "Good day. You can't go in, I'm afraid, unless you're bringing corn.",
+    "Good day to you. This is the lord's corn, but you can look at it from here."
+   ],
+   "philip-spynk": [
+    "Good day. You can look from here, but nobody goes in.",
+    "Good day. It's the lord's corn, and I've got to answer for it."
+   ],
+   "edmund-tuke": [
+    "Good day. I'd let you in, but only those who bring the corn are allowed.",
+    "You're from the village, aren't you? Good day. The door's as far as you can go."
+   ]
+  },
+  "not in there": {
+   "anybody": [
+    "Not in there! Come out.",
+    "Stop! You can't go in there."
+   ],
+   "philip-spynk": [
+    "Not in there! Come out.",
+    "Out of the barn, and quickly."
+   ],
+   "edmund-tuke": [
+    "Stop! You can't go in there.",
+    "Come out of there, will you? That isn't your corn."
+   ]
+  },
+  "barn at night": {
+   "anybody": [
+    "You're from the village. What do you want up here after dark?",
+    "I know you from the village. What are you doing here at this hour?"
+   ],
+   "philip-spynk": [
+    "You're from the village. What do you want here after dark?",
+    "It's you. Nobody comes up here at night without a reason, so what's yours?"
+   ],
+   "edmund-tuke": [
+    "You gave me a fright! What are you doing up here at this hour?",
+    "It's only you. But why would you come up here in the dark?"
+   ]
+  },
+  "away from the barn": {
+   "anybody": [
+    "Go home, then. Nobody has any business here after dark.",
+    "Go back down to your house, and come up by day if you want something."
+   ],
+   "philip-spynk": [
+    "Then go home. Nobody has any business here after dark.",
+    "Go now. You can come and ask by day."
+   ],
+   "edmund-tuke": [
+    "Go home, please. If there's a sheaf missing, it's us who have to pay for it.",
+    "Go back down, and come up by day if you want to talk, because I'd like that."
+   ]
+  },
+  "he goes": {
+   "anybody": [
+    "Go home, and stay away from here at night.",
+    "Off you go, then, and don't come back before it's light."
+   ],
+   "philip-spynk": [
+    "Go, then. And don't come back before it's light.",
+    "That's better."
+   ],
+   "edmund-tuke": [
+    "Go home, and stay away from here at night, will you?",
+    "He's going, Philip, so you can sit down again."
+   ]
+  },
+  "kept at the barn by day": {
+   "anybody": [
+    "You were told once. Now you're going to wait here for the constable.",
+    "That's enough now, and you're staying here until the constable comes up."
+   ],
+   "philip-spynk": [
+    "That's enough. You're staying here until the constable comes.",
+    "You were told. Sit down there and wait for the constable."
+   ],
+   "edmund-tuke": [
+    "We did tell you. Now you'll have to wait here with us for the constable.",
+    "Now I've got to keep you here, and I didn't want to. The constable won't be long."
+   ]
+  },
+  "kept at the barn at night": {
+   "anybody": [
+    "You were told once. Now you're staying here until it gets light.",
+    "That's enough now. You can sit down with us until the morning."
+   ],
+   "philip-spynk": [
+    "That's enough. You're staying here until it's light.",
+    "You were told. Now you'll sit where I can see you until morning."
+   ],
+   "edmund-tuke": [
+    "We did tell you. Now you'll have to stay with us until it gets light.",
+    "Now I've got to keep you here until morning, and none of us will get any sleep."
+   ]
+  },
+  "blade at the barn": {
+   "anybody": [
+    "Put that away! Nobody draws a sword up here.",
+    "Put the sword away. Nobody's done anything to you."
+   ],
+   "philip-spynk": [
+    "Put that away.",
+    "Put it away now. I don't want to have to use this."
+   ],
+   "edmund-tuke": [
+    "Put the sword away, please! Nobody's done anything to you.",
+    "Put it back at your side, and then we can talk about it."
+   ]
+  },
+  "blade put away": {
+   "anybody": [
+    "That's better. Leave it at your side now.",
+    "Good. Now leave it there."
+   ],
+   "philip-spynk": [
+    "Good. Leave it there.",
+    "That's better."
+   ],
+   "edmund-tuke": [
+    "That's better, but look at my hands, they're shaking.",
+    "I'm glad of that, because I didn't like it at all."
+   ]
+  },
+  "sword at the barn": {
+   "anybody": [
+    "Give me the sword. The constable's going to keep it for you.",
+    "Hand me that sword. You can ask the constable for it later."
+   ],
+   "philip-spynk": [
+    "Give me the sword. You can ask the constable for it.",
+    "The sword. Give it to me."
+   ],
+   "edmund-tuke": [
+    "Hand me the sword, please. The constable will look after it for you.",
+    "If you give me the sword now, nothing's going to happen to you."
+   ]
+  },
+  "a thing of the lord": {
+   "anybody": [
+    "That's the lord's {thing} you've got there. Give it back, please.",
+    "The {thing} belongs to the lord, so you'd better give it to me."
+   ],
+   "philip-spynk": [
+    "That's the lord's {thing}. Give it back.",
+    "The {thing} stays here. Give it to me."
+   ],
+   "edmund-tuke": [
+    "That {thing} belongs to the lord. Give it to me, and I won't say anything.",
+    "We've got to answer for the {thing}, the two of us. Give it back, please."
+   ]
+  },
+  "a thing of the lord is gone": {
+   "anybody": [
+    "Where's the lord's {thing}? If you've lost it, you'll have to pay for it.",
+    "You had the lord's {thing}, and now it's gone. Somebody's got to pay for that."
+   ]
+  },
+  "murder": {
+   "anybody": [
+    "Murder! He's killed {who}!",
+    "Murder! {Who} is dead!",
+    "Out, out! He's killed {who}!"
+   ],
+   "nicholas": [
+    "Murder! He's struck {who} dead!",
+    "Out, all of you! He's killed {who}!"
+   ],
+   "alan": [
+    "Murder! Help me, he's killed {who}!",
+    "Come here, somebody! He's killed {who}!"
+   ],
+   "henry-rogerson": [
+    "Murder! Everybody to me! He's killed {who}!",
+    "Out, all of you! He's killed {who}!"
+   ],
+   "richard": [
+    "Murder! {Who} is dead, and there's the man who did it!",
+    "Come out, all of you! He's killed {who}!"
+   ],
+   "john-carter": [
+    "Murder! He's killed {who}! Come and help me!",
+    "Out, out! {Who} is dead!"
+   ]
+  },
+  "murder far away": {
+   "anybody": [
+    "Murder! Somebody's been killed over there!",
+    "Out, out! They're shouting that a man's been killed!"
+   ]
+  },
+  "he has killed": {
+   "anybody": [
+    "Will has killed {who}! Help me catch him!",
+    "It was Will! He's killed {who}!"
+   ],
+   "henry-rogerson": [
+    "Will has killed {who}! Come with me, we've got to take him!"
+   ]
+  },
+  "give yourself up": {
+   "anybody": [
+    "Give yourself up, Will! You won't get past all of us.",
+    "Put it down, Will, and we won't hurt you.",
+    "It's over, Will. Give yourself up!"
+   ],
+   "nicholas": [
+    "Put it down, Will!",
+    "Give yourself up, Will. You're not getting past me."
+   ],
+   "alan": [
+    "Why did you do it, Will? Give yourself up!",
+    "Give up, Will! Don't make me do this."
+   ],
+   "henry-rogerson": [
+    "In the king's name, give yourself up!",
+    "Give yourself up, Will. I've got to take you, one way or the other."
+   ],
+   "richard": [
+    "You've killed a man, Will. Give yourself up!",
+    "Give up, Will. There are more of us coming."
+   ],
+   "john-carter": [
+    "Give up, Will! Where do you think you're going to go?",
+    "Stand still, Will! I've known you since you were born."
+   ],
+   "philip-spynk": [
+    "Give up, or I'll strike!",
+    "Give up. You won't get past us."
+   ],
+   "edmund-tuke": [
+    "Give yourself up! I don't want to hurt you.",
+    "Give up, please! There's nowhere for you to go."
+   ]
+  },
+  "lets him go": {
+   "anybody": [
+    "Let him go. He can't ever come back here.",
+    "Let him run. We all know who he is.",
+    "He's gone. I can't run any further."
+   ],
+   "nicholas": [
+    "Run, then! But you won't come back past me, Will."
+   ],
+   "henry-rogerson": [
+    "Let him go. If he ever comes back, I'll have him."
+   ]
+  },
+  "hold him": {
+   "anybody": [
+    "Hold him!",
+    "Hold him tight! The constable's got to have him."
+   ],
+   "nicholas": [
+    "I've got him! Take his other arm.",
+    "Hold him! He's not getting away again."
+   ],
+   "alan": [
+    "I've got his arm! Take the other one!",
+    "Hold him! Quick!"
+   ],
+   "henry-rogerson": [
+    "Hold him! Tie his hands!",
+    "I've got him. Nobody hits him any more, do you hear?"
+   ],
+   "richard": [
+    "Hold him, but don't hit him any more!"
+   ],
+   "john-carter": [
+    "Hold him! I've got a rope here!"
+   ]
+  },
+  "a dead man": {
+   "anybody": [
+    "Come here, all of you! {Who} is lying here, dead!",
+    "{Who} is dead. Somebody's killed him.",
+    "Help! {Who} is lying here, and he's not breathing!"
+   ],
+   "henry-rogerson": [
+    "Everybody to me! {Who} is lying here, dead!",
+    "{Who} has been killed. Everybody to me!"
+   ],
+   "alan": [
+    "Help! {Who} is lying here, and he's dead!",
+    "Come here, quick! {Who} is dead."
+   ]
+  },
+  "he lies there": {
+   "anybody": [
+    "{Who} is lying there, and nobody knows who did it.",
+    "Somebody's killed {who}. He's still lying there."
+   ],
+   "henry-rogerson": [
+    "{Who} has been killed. Which of you saw him last?"
+   ]
+  },
+  "where is he": {
+   "anybody": [
+    "{Who}! Where are you?",
+    "{Who}! Can you hear me?",
+    "Has anybody seen {who} today?"
+   ],
+   "henry-rogerson": [
+    "Has anybody seen {who}? He never came home last night.",
+    "{Who}! Are you there?"
+   ]
+  },
+  "there he is": {
+   "anybody": [
+    "There he is! He's the one who killed {who}!",
+    "Out, out! That's the man who killed {who}!",
+    "There he is! Hold him!"
+   ],
+   "henry-rogerson": [
+    "There he is! Everybody to me!"
+   ]
+  },
+  "knows that he has killed": {
+   "anybody": [
+    "Get away from me! I know that you killed {who}.",
+    "I've got nothing to say to you, after what you did to {who}.",
+    "Don't come any closer, because I know what you did."
+   ]
+  },
+  "thinks that he has killed": {
+   "anybody": [
+    "I'd rather not talk to you until we know who killed {who}.",
+    "They're saying that you know how {who} died, so leave me alone.",
+    "I want to know who killed {who} first, and then I'll talk to you."
+   ]
+  },
+  "stall-bread": {
+   "anybody": [
+    "There are farthing loaves and halfpenny loaves, and the city sets the weight for both.",
+    "It's all from this morning. I lit the oven when you were still asleep.",
+    "If one of these is too light, I have to pay for it, so you can weigh it if you like."
+   ]
+  },
+  "stall-cheese": {
+   "anybody": [
+    "The butter's on the left and the cheese is on the right. Do you want to try a bit?",
+    "This one's been lying since May. Go on, smell it, it doesn't bite.",
+    "If you keep it in a damp cloth, it'll last you until Christmas."
+   ]
+  },
+  "stall-eggs": {
+   "anybody": [
+    "They were laid yesterday. Hold one up to the light, if you don't believe me.",
+    "I was standing at the bar with these before they opened it, and there's not one broken."
+   ]
+  },
+  "stall-fruit": {
+   "anybody": [
+    "Apples and pears. I've only got a few plums left, and then they're over.",
+    "Take the ones with spots on them, they're sweeter. The wasps know that too.",
+    "The nuts are early this year, and there are more of them than I can sell."
+   ]
+  },
+  "stall-roots": {
+   "anybody": [
+    "Onions, leeks and cabbages. I dug them up this morning, there's still earth on them.",
+    "These peas are as dry as they can be, so they'll keep you going all winter."
+   ]
+  },
+  "stall-ale": {
+   "anybody": [
+    "I brewed it on Monday, and the ale-taster's had his cup of it, so it's all in order.",
+    "Have you got a cup with you? You can have mine, but I want it back."
+   ]
+  },
+  "stall-pots": {
+   "anybody": [
+    "Knock on it with your knuckle. If it rings, it hasn't got a crack.",
+    "Mind your elbow there! I carried these for ten miles without breaking one.",
+    "The green ones are for water. If you want one for the fire, take one of these."
+   ]
+  },
+  "stall-baskets": {
+   "anybody": [
+    "It's all willow. I cut it myself in the winter, when there's nothing else to do.",
+    "I've got pails and bowls as well, if you don't need a basket."
+   ]
+  },
+  "stall-meat": {
+   "anybody": [
+    "It was killed this morning, and I'm not allowed to sell it tomorrow, so make me an offer.",
+    "Mind the dogs, will you? One of them's had a whole foot off me already."
+   ]
+  },
+  "stall-candles": {
+   "anybody": [
+    "Tallow's good enough for a house. It's only the churches who come to me for wax.",
+    "If you only want to find your way to bed, take rushlights. They're a lot cheaper."
+   ]
+  },
+  "stall-cloth": {
+   "anybody": [
+    "Feel that. It's been fulled twice, so the rain won't get through it.",
+    "It's only country cloth, but you'll be wearing it for ten years.",
+    "I measure it by the city's ell, and you can hold the other end while I do it."
+   ]
+  },
+  "buy-bread": {
+   "anybody": [
+    "They all cost a farthing, but they're not all the same size, so I'm looking for a big one.",
+    "I only want one loaf, and I've been standing here since Mass."
+   ]
+  },
+  "buy-cheese": {
+   "anybody": [
+    "Watch out that they don't give you the end with all the rind.",
+    "I never pay for it until I've had a taste. You wouldn't believe what I've been sold."
+   ]
+  },
+  "buy-eggs": {
+   "anybody": [
+    "I want a dozen, and I'm going to look at every single one of them.",
+    "They were cheaper last week, I'm sure of it."
+   ]
+  },
+  "buy-fruit": {
+   "anybody": [
+    "The children eat them faster than I can carry them home.",
+    "Half of these are bruised, and she knows it. Look how she's turned them round."
+   ]
+  },
+  "buy-roots": {
+   "anybody": [
+    "It's pottage again today. It was pottage yesterday, and nobody's complained yet.",
+    "I only need some leeks, and then I'm done here."
+   ]
+  },
+  "buy-ale": {
+   "anybody": [
+    "I'm just having one cup, and then I've got to go back to work.",
+    "Hers is better than what they brew next door, but don't say that I said so."
+   ]
+  },
+  "buy-pots": {
+   "anybody": [
+    "The old one's cracked. I put it down on the fire when it was cold, so it's my own fault.",
+    "I look at all of them every time, and then I go and buy the first one."
+   ]
+  },
+  "buy-baskets": {
+   "anybody": [
+    "It's always the handle that goes first, so I give it a good pull before I pay.",
+    "I want one with a lid, because the cat gets into everything."
+   ]
+  },
+  "buy-meat": {
+   "anybody": [
+    "I'd like a piece of beef, if I can pay for it. If I can't, it's pottage again.",
+    "I want to see which end he cuts it from. He's got a very quick hand."
+   ]
+  },
+  "buy-candles": {
+   "anybody": [
+    "It's getting dark earlier every day. I notice it by how many of these we burn.",
+    "I'm only buying one pound of them, and they've got to last us until Martinmas."
+   ]
+  },
+  "buy-cloth": {
+   "anybody": [
+    "I need it for a hood. The old one's so thin that the rain comes straight through.",
+    "I'm bringing it back to him if the colour runs, and I've told him so."
+   ]
+  },
+  "wagon": {
+   "anybody": [
+    "I've taken the horse out, so the cart's going to stay here until noon.",
+    "We were on the road for four hours this morning, and all that for one load of straw."
+   ]
+  },
+  "pen": {
+   "anybody": [
+    "They won't bite you. Well, that one over there might.",
+    "Don't stand by the hurdle with your bread in your hand, or she'll have it."
+   ]
+  },
+  "cross": {
+   "anybody": [
+    "I'm waiting for somebody. He said by the cross, so I've been round it twice already.",
+    "You can see the whole market from up on these steps, if you're looking for anybody."
+   ]
+  },
+  "market-talk": {
+   "anybody": [
+    "Don't mind us. We came for onions, and we've been standing here ever since.",
+    "You're not from York, are you? I can hear it.",
+    "You hear everything first in the market. I come even when I don't need anything."
+   ]
+  },
+  "talk-bar": {
+   "anybody": [
+    "That's Monk Bar. They shut it at night, so see that you're on the right side by then.",
+    "If you come from Malton, this is the way in. All the carts from there use it."
+   ]
+  },
+  "talk-aldwark": {
+   "anybody": [
+    "It's a lot quieter down there than it is in the market.",
+    "Watch your feet. The gutter runs right down the middle."
+   ]
+  },
+  "talk-close": {
+   "anybody": [
+    "They're building the east end of the Minster new. I don't suppose I'll see it finished.",
+    "That noise is the masons. They don't stop until it's too dark to see the stone."
+   ]
+  },
+  "talk-row": {
+   "anybody": [
+    "All of these belong to the church. What we pay goes to the altar in there.",
+    "You get one room down here and one above it, and a door that's your own."
+   ]
+  },
+  "talk-trinity": {
+   "anybody": [
+    "You can go in, if you like. It's nice and cool in there.",
+    "My mother's buried in this churchyard, so I come by when I've got the time."
+   ]
+  },
+  "talk-kings": {
+   "anybody": [
+    "If you want the market, just go straight on. You'll hear it before you see it.",
+    "Everybody comes through here. You only have to wait, and you'll meet the whole city."
+   ]
+  },
+  "talk-petergate": {
+   "anybody": [
+    "If you go that way, you'll come out at the Minster.",
+    "This is where the good shops are. I only come here to look."
+   ]
+  },
+  "talk-swinegate": {
+   "anybody": [
+    "It's narrow, but it's the quickest way through.",
+    "You'll smell for yourself why they call it Swinegate."
+   ]
+  },
+  "talk-road": {
+   "anybody": [
+    "The city starts behind that gate, and you'll notice it by what everything costs.",
+    "I'm just wiping my shoes on the grass. It won't help much, but I always do it."
+   ]
+  },
+  "sells": {
+   "anybody": [
+    "Hold it up to the light, if you want to. I've got nothing to hide.",
+    "What you see on the board is all I've got today. Ask me if you're missing something.",
+    "You can touch it, if your hands are clean.",
+    "We live over the shop, so I hear it if anybody knocks.",
+    "I'm here until the light goes, and then the shutter goes up."
+   ]
+  },
+  "shop": {
+   "anybody": [
+    "I come and look at it every week. I'll buy it one day.",
+    "When his shutter's down like that, he's selling. It's his table as well."
+   ]
+  },
+  "well": {
+   "anybody": [
+    "You always wait here for longer than it takes to fill a bucket.",
+    "You've got to let the bucket fall flat, or it just floats about down there."
+   ]
+  },
+  "bar-porter": {
+   "anybody": [
+    "Come on in. We don't shut until they ring the curfew.",
+    "I open at sunrise and I shut at curfew, and I'm on my feet the whole time in between.",
+    "You look as if you've walked a long way. There's an inn just up the street."
+   ]
+  },
+  "bar-toll": {
+   "anybody": [
+    "You don't pay anything if you're on foot. It's only the carts.",
+    "I don't need to write it down. I've known most of these carts for years."
+   ]
+  },
+  "market-keeper": {
+   "anybody": [
+    "I'm looking at the weights and measures. They're never pleased to see me.",
+    "If anybody gives you short measure today, come and tell me at once."
+   ]
+  },
+  "street-round": {
+   "anybody": [
+    "Pies! Hot pies! Well, they were hot when I came out.",
+    "I've been up and down this street since Mass, and I've still got half of them."
+   ]
+  },
+  "street-watch": {
+   "anybody": [
+    "They've rung the curfew. What are you still doing out here?",
+    "Keep to the middle of the street, and carry a light, so that we can see you."
+   ]
+  },
+  "water-round": {
+   "anybody": [
+    "It's heavier than it looks. Do you want to try?",
+    "I go from the river to the kitchens ten times a day, and it's uphill when they're full."
+   ]
+  },
+  "guard-bar": {
+   "anybody": [
+    "Keep the peace in there, and you won't hear another word from me.",
+    "You'll have to leave that sword in its scabbard while you're inside the walls.",
+    "There's been word of robbers on the road, so we're looking at everybody today."
+   ]
+  },
+  "guard-market": {
+   "anybody": [
+    "Keep a hand on your purse. There are always a few cutpurses here on a market day.",
+    "If you hit anybody here, you'll pay for it, or you'll sit in the kidcote until you can.",
+    "If somebody's robbed you, tell me now, while he's still in the market."
+   ]
+  },
+  "guard-round": {
+   "anybody": [
+    "It's been quiet in Goodramgate all day, and I'd like it to stay like that.",
+    "I go round until curfew, and after that the night watch can have it."
+   ]
+  },
+  "cell-bench": {
+   "anybody": [
+    "I hit a man with his own jug. It was a good jug, and now I've got to pay for that too.",
+    "You get bread in the morning, and then there's only water until the next day.",
+    "I didn't make those scratches. They were on the wall when I got here."
+   ]
+  },
+  "cell-window": {
+   "anybody": [
+    "I was out in the street after curfew. I had nowhere to go, but they don't ask you that.",
+    "At least it's dry in here, and nobody's moved me on since yesterday.",
+    "You can hear the river from here at night, when they're quiet up above."
+   ]
+  },
+  "cell-wall": {
+   "anybody": [
+    "They say I stole a cup from my master. I was only taking it to be mended.",
+    "Don't run when they come for you. I did, and it cost me twice as much.",
+    "That chain's for anybody who tries the door. I haven't tried it."
+   ]
+  },
+  "stop fighting": {
+   "anybody": [
+    "Stop that, in the king's name! Put your hands down!",
+    "That's enough! Stop it at once!",
+    "Stop it, or we'll have to pull you apart!"
+   ]
+  },
+  "there he goes": {
+   "anybody": [
+    "There he is! Take him!",
+    "That's the man! Hold him!",
+    "There he goes! Come with me!"
+   ]
+  },
+  "stroll": {
+   "anybody": [
+    "I'm not going anywhere. I just felt like a walk.",
+    "It's a good day to be out, and I don't get many of them."
+   ]
+  },
+  "stall-fish": {
+   "anybody": [
+    "Fresh herring! Look at the eyes, they're still shining.",
+    "The sea fish came up the river last night, so it's as fresh as you'll get it here.",
+    "The pike's from the Ouse. He gave us a good deal of trouble this morning."
+   ]
+  },
+  "stall-corn": {
+   "anybody": [
+    "Put your hand right down into the sack. It's dry all the way to the bottom.",
+    "This is the new wheat, and that's what I've got left of the old.",
+    "I fill the bushel, and he strikes it off level. You can watch us do it."
+   ]
+  },
+  "buy-fish": {
+   "anybody": [
+    "It's for Friday, so I hope that it lasts until then.",
+    "I always smell it before I buy it. She doesn't like that at all."
+   ]
+  },
+  "buy-corn": {
+   "anybody": [
+    "I can't fill the sack, not at that price. I'll take half.",
+    "I bite on a grain, and then I know if it's been lying in the wet."
+   ]
+  },
+  "talk": {
+   "anybody": [
+    "Have you been down to look at the boats? There's one come up from Hull this morning.",
+    "I only wanted to stand here for a moment, and that was a good while ago.",
+    "My neighbour's put tiles on his roof, and now the whole street wants them.",
+    "We could do with a good shower of rain, if you smell that gutter."
+   ]
+  },
+  "staith": {
+   "anybody": [
+    "Don't go too near the edge. It's a lot deeper than it looks.",
+    "That cask weighs more than the two of us together, so stand back a bit.",
+    "The boats can't come up without the tide, so there's nothing to do but wait."
+   ]
+  },
+  "staith-carts": {
+   "anybody": [
+    "As soon as this one's full, it goes up to the market.",
+    "It's bad enough coming down that lane. Going up with a load is a lot worse."
+   ]
+  },
+  "castle-yard": {
+   "anybody": [
+    "The sheriff sits in there when he's in York. I've been told to wait for him.",
+    "There's a crack in the King's tower. The masons have been at it for years."
+   ]
+  },
+  "porter-round": {
+   "anybody": [
+    "Make room, please! I can't see where I'm putting my feet.",
+    "I go up from the staith with a full back and down with an empty one, all day long."
+   ]
+  },
+  "ward-round": {
+   "anybody": [
+    "It's quiet in the ward today, and I'd like it to stay like that.",
+    "I go round until curfew, and after that the night watch can have it."
+   ]
+  },
+  "guard-bridge": {
+   "anybody": [
+    "Keep moving, please! You can't stop on the bridge with a load like that.",
+    "The kidcote's on this bridge, if you're thinking of making trouble."
+   ]
+  },
+  "guard-castle": {
+   "anybody": [
+    "You can look at the yard, but nobody's allowed to go up to the tower.",
+    "This is the king's ground in here. The mayor's got no say in it."
+   ]
   }
+ }
 }

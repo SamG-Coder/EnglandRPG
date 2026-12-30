@@ -143,6 +143,8 @@ vec4 flameDensity(uint base,vec3 p) {
 // times its distance, and which one it was.
 vec2 moving=vec2(0.);
 int movingFire=-1;
+// The same of all flames together, for the lens of a talk.
+vec2 flames=vec2(0.);
 
 // Integrate only the part of the volume in front of the first surface.
 // Return emitted radiance and the remaining fraction of the background.
@@ -187,9 +189,11 @@ vec4 fireSight(vec3 o,vec3 d,float extent) {
             result.rgb+=result.a*((1.-.5*optical)*ds*field.rgb*fire.w+
                                     (1.-trans)*smoke*frame.daylight.w);
             result.a*=trans;
+            float seen=result.a*ds*field.r*fire.w;
+            vec2 there=vec2(seen,seen*(lo+ds*(float(j)+.5)));
+            flames+=there;
             if(moves) {
-                float seen=result.a*ds*field.r*fire.w;
-                moving+=vec2(seen,seen*(lo+ds*(float(j)+.5)));
+                moving+=there;
                 movingFire=i;
             }
         }

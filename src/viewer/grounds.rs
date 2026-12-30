@@ -121,6 +121,7 @@ impl Grounds {
 
         // The first picture of it.
         let mut player = player::Player::standing(scene.actors[0].walk.clone(), camera);
+        let carried = living.rides(0., input::Reins::default(), camera.eye, &mut floor);
         let world = bout::World {
             player: &mut player,
             floor: &mut floor,
@@ -130,7 +131,7 @@ impl Grounds {
             laden: false,
             way: None,
             tether: None,
-            carried: None,
+            carried,
         };
         let shown = bout.advance(0., camera, bout::Lead::Player, world);
         let mut frames = shown.frames;
@@ -190,6 +191,27 @@ impl Grounds {
         own.takes_over(his, lock.shift());
         own.apply(&mut first);
         Ok((along, first))
+    }
+
+    /// Days have gone by since the last picture, and he is on the next leg of his
+    /// journey. All that he has on him comes along. Returns how this place looks
+    /// as it was made ready for him.
+    pub fn goes_on_from(
+        &mut self,
+        live: &mut Live,
+        next: crate::parish::Travels,
+        change: &crate::parish::Change,
+        place: &Place,
+    ) -> Result<motion::Pose> {
+        let (own, his) = (self.living.as_mut(), live.living.as_mut());
+        let (own, his) = own.zip(his).context("nobody lives there")?;
+        own.goes_on_from(his, next, change.shift);
+        let mut first = place.pose().clone();
+        let bouts = self.bout.as_mut().zip(live.bout.as_mut());
+        let (own, his) = bouts.context("nobody to fight with")?;
+        own.takes_over(his, change.shift);
+        own.apply(&mut first);
+        Ok(first)
     }
 
     /// The window shows this place from now on, and what it had is here.

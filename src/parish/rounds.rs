@@ -278,7 +278,7 @@ fn seed(name: &str) -> u64 {
 }
 
 /// An even number up to one, always the same for one person, day and matter.
-fn chance(seed: u64, day: i64, matter: usize) -> f64 {
+pub(super) fn chance(seed: u64, day: i64, matter: usize) -> f64 {
     let mut x = seed
         ^ (day as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15)
         ^ (matter as u64 + 1).wrapping_mul(0xd1b5_4a32_d192_ed03);
@@ -295,43 +295,81 @@ impl Round {
     }
 }
 
+/// The files of a place, with the people of the story who come there from
+/// elsewhere.
+fn with_story(place: &str, files: [&str; 2]) -> [String; 2] {
+    use serde_json::Value;
+    let read = |file| serde_json::from_str::<Value>(file).expect("the daily rounds");
+    let mut story = read(include_str!("../../assets/story/rounds.json"));
+    let [mut places, mut rounds] = files.map(read);
+    for name in ["places", "days", "rounds"] {
+        let file = if name == "places" {
+            &mut places
+        } else {
+            &mut rounds
+        };
+        if let (Value::Array(all), Value::Array(more)) = (&mut file[name], &mut story[place][name])
+        {
+            all.append(more);
+        }
+    }
+    [places, rounds].map(|file| file.to_string())
+}
+
 impl Rounds {
     /// Those of the parish.
     pub fn all() -> &'static Self {
         static ALL: LazyLock<Rounds> = LazyLock::new(|| {
-            Rounds::of(
-                include_str!("../../assets/life/places.json"),
-                include_str!("../../assets/life/rounds.json"),
-            )
-            .expect("the daily rounds of the parish")
+            let places = include_str!("../../assets/life/places.json");
+            let rounds = include_str!("../../assets/life/rounds.json");
+            let [places, rounds] = with_story("village", [places, rounds]);
+            Rounds::of(&places, &rounds).expect("the daily rounds of the parish")
         });
         &ALL
     }
 
-    /// Those of the people of one of the places that a road joins.
+    /// Those of the people of one of the places that a road joins, and of those
+    /// who take him along on the journey (`assets/life/road-places.json`).
     pub fn at(place: place::Place) -> &'static Self {
-        static YORK: LazyLock<Rounds> = LazyLock::new(|| {
-            Rounds::of(
+        use place::Place;
+        static ALL: LazyLock<Vec<Rounds>> = LazyLock::new(|| {
+            let york = [
                 include_str!("../../assets/life/york-places.json"),
                 include_str!("../../assets/life/york-rounds.json"),
-            )
-            .expect("the daily rounds of York")
-        });
-        // Nobody lives there.
-        static WAY: LazyLock<Rounds> = LazyLock::new(|| {
-            let places = r#"{"about":"","lanes":[],"places":[]}"#;
-            let rounds = r#"{"about":"","days":[],"rounds":[]}"#;
-            Rounds::of(places, rounds).expect("a road without people")
+            ];
+            let york = with_story("york", york);
+            let urquhart = [
+                include_str!("../../assets/life/highlands-places.json"),
+                include_str!("../../assets/life/highlands-rounds.json"),
+            ];
+            let urquhart = with_story("urquhart", urquhart);
+            let own = |place| match place {
+                Place::York => Some(&york),
+                Place::Urquhart => Some(&urquhart),
+                _ => None,
+            };
+            let all = Place::ALL.into_iter().map(|place| {
+                file::read(
+                    own(place).map(|it| it.each_ref().map(String::as_str)),
+                    Some(place),
+                )
+                .with_context(|| format!("the daily rounds in {}", place.name()))
+            });
+            (all.collect::<Result<_>>()).expect("the daily rounds of the other places")
         });
         match place {
-            place::Place::Wharram => Self::all(),
-            place::Place::York => &YORK,
-            place::Place::Way => &WAY,
+            Place::Wharram => Self::all(),
+            _ => {
+                &ALL[Place::ALL
+                    .iter()
+                    .position(|it| *it == place)
+                    .expect("a place")]
+            }
         }
     }
 
     pub fn of(places: &str, rounds: &str) -> Result<Self> {
-        file::read(places, rounds)
+        file::read(Some([places, rounds]), None)
     }
 
     /// The number of a place.
@@ -646,9 +684,41 @@ mod file {
     /// The day of rest of those who have no other.
     const HOLY: &str = "holy";
 
-    pub(super) fn read(places: &str, rounds: &str) -> Result<Rounds> {
-        let map: Map = serde_json::from_str(places).context("reading the places")?;
-        let year: Year = serde_json::from_str(rounds).context("reading the daily rounds")?;
+    /// What the people of the journey need in a place, beside its own.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Road {
+        #[serde(rename = "about")]
+        _about: String,
+        at: HashMap<String, Halt>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Halt {
+        places: Vec<Spot>,
+        days: Vec<Day>,
+        rounds: Vec<Whose>,
+    }
+
+    /// From the two files of a place, and what the journey adds to it.
+    pub(super) fn read(own: Option<[&str; 2]>, road: Option<place::Place>) -> Result<Rounds> {
+        let nothing = [
+            r#"{"about":"","lanes":[],"places":[]}"#,
+            r#"{"about":"","days":[],"rounds":[]}"#,
+        ];
+        let [places, rounds] = own.unwrap_or(nothing);
+        let mut map: Map = serde_json::from_str(places).context("reading the places")?;
+        let mut year: Year = serde_json::from_str(rounds).context("reading the daily rounds")?;
+        if let Some(road) = road {
+            let text = include_str!("../../assets/life/road-places.json");
+            let mut all: Road = serde_json::from_str(text).context("reading the road")?;
+            if let Some(halt) = all.at.remove(road.name()) {
+                map.places.extend(halt.places);
+                year.days.extend(halt.days);
+                year.rounds.extend(halt.rounds);
+            }
+        }
         let mut it = Rounds {
             places: vec![],
             lanes: vec![],

@@ -1,0 +1,81 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#include "frame.glsl"
+#include "soft.glsl"
+
+// The second small picture for soft.glsl: what reaches each point from the
+// others, and how far something before the sharp plane covers it.
+const uint TAPS=56u;
+
+void main() {
+    ivec2 at=ivec2(gl_GlobalInvocationID.xy);
+    if(!inBounds(at))return;
+    float high=float(frame.film.y);
+    vec4 own=softField(at);
+    float disc=own.w*high;
+    // Something before the sharp plane may spread as far as here.
+    float reach=SOFT_MOST*high, before=0.;
+    for(int k=0;k<12;k++) {
+        float r=reach*sqrt((float(k)+.5)/12.), a=2.39996*float(k);
+        float theirs=softField(at+ivec2(round(r*vec2(cos(a),sin(a))))).w*high;
+        if(theirs<min(disc-.7,0.) && -theirs>r-reach*.3)before=max(before,-theirs);
+    }
+    float radius=max(abs(disc),before);
+    if(radius<.4) {
+        mean[indexOf(uvec2(at))]=vec4(own.rgb,0.);
+        return;
+    }
+    float turn=6.2831853*fract(52.9829189*fract(dot(vec2(at),vec2(.06711056,.00583715))));
+    // The network draws a hair a little wider than one picture has met it.
+    bool hair=disc<-SOFT_NEAR;
+    if(!hair && before>SOFT_NEAR)for(int k=0;k<25 && !hair;k++)
+        hair=softField(at+ivec2(k%5-2,k/5-2)).w*high<-SOFT_NEAR;
+    if(hair) {
+        // It lies before the sharp plane itself, and may be a single hair. Then
+        // it covers what is behind it only as far as there is more of it round
+        // about, and that shines through the rest.
+        disc=min(disc,-before);
+        vec4 own4=vec4(0.),behind=vec4(0.);
+        float r2=disc*disc,backs=0.;
+        for(uint k=0u;k<TAPS;k++) {
+            float r=-disc*sqrt((float(k)+.5)/float(TAPS)), a=turn+2.39996*float(k);
+            vec4 it=softField(at+ivec2(round(r*vec2(cos(a),sin(a)))));
+            if(it.w*high<.5*disc)own4+=vec4(it.rgb,1.);
+            else {
+                // What lies beside it tells most about what it hides, but its
+                // own edge is still in the very next pixels.
+                float w=exp(-30.*r*r/r2)*smoothstep(1.5,3.5,r)+1.e-4;
+                behind+=w*vec4(it.rgb,1.);
+                backs+=1.;
+            }
+        }
+        float share=min(1.,1.15*own4.a/(own4.a+backs));
+        vec3 light=own4.a>0.?own4.rgb/own4.a:own.rgb;
+        if(behind.a>0.)light=mix(behind.rgb/behind.a,light,share);
+        mean[indexOf(uvec2(at))]=vec4(light,1.);
+        return;
+    }
+    float cell=radius*radius/float(TAPS), mine=max(disc*disc,1.);
+    float backs=max(.05,min(1.,cell/mine));
+    vec3 back=backs*own.rgb, front=vec3(0.);
+    float fronts=0.;
+    for(uint k=0u;k<TAPS;k++) {
+        float r=radius*sqrt((float(k)+.5)/float(TAPS)), a=turn+2.39996*float(k);
+        vec4 it=softField(at+ivec2(round(r*vec2(cos(a),sin(a)))));
+        float theirs=it.w*high, wide=abs(theirs);
+        if(theirs<min(disc-.7,0.)) {
+            float w=smoothstep(r-1.,r+1.,wide)*cell/max(wide*wide,1.);
+            front+=w*it.rgb;
+            fronts+=w;
+        } else {
+            // Something sharp before it does not run into what is behind.
+            float w=smoothstep(r-1.,r+1.,min(wide,abs(disc)))*cell/mine;
+            back+=w*it.rgb;
+            backs+=w;
+        }
+    }
+    vec3 light=back/backs;
+    float cover=min(1.,1.15*fronts);
+    if(fronts>0.)light=mix(light,front/fronts,cover);
+    mean[indexOf(uvec2(at))]=vec4(light,cover);
+}

@@ -2,9 +2,10 @@
 //! from one time to the next: they keep him for a night, he is whipped at the
 //! pillory, and then he loses his head. Drawn blood begins with the whip, and
 //! whoever kills dies for it. That order is the author's (C).
-//! In York he sits in a cell twice before they whip him.
+//! In York he sits in a cell twice before they whip him, and at Castle Urquhart
+//! they only ever lock him in (`Court`).
 //! docs/history/punishments.md says what is known of each of them.
-use super::{DAY, Known, Moment, Parish, Place, Slot, Thing, What};
+use super::{Court, DAY, Known, Moment, Parish, Place, Slot, Thing, What};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -17,9 +18,6 @@ const WAITS: f64 = 6. * 3600.;
 /// until he no longer feels it. C
 const SORE: f32 = 0.35;
 const HEALS: f64 = 5.;
-
-/// So often they only lock him up in York. C
-const CELLS: usize = 2;
 
 /// The lightest first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -63,7 +61,13 @@ impl Parish {
             .map(|it| it.sentence)
             .collect();
         let before = here.iter().copied().max();
-        let kept = self.place == Place::York && here.len() < CELLS;
+        let court = Court::of(self.place);
+        if court.is_some_and(|it| !it.is_hard()) {
+            return Sentence::Kept;
+        }
+        let kept = court
+            .and_then(|it| it.cells)
+            .is_some_and(|it| here.len() < it);
         match (what, before) {
             // Only those who keep watch mind that.
             (What::Roamed | What::Trespassed, _) => Sentence::Kept,

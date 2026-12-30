@@ -1208,6 +1208,10 @@ class City:
             z[on] += self.eased(x[on], y[on])
         return z
 
+    def dressed(self, v, *maps):
+        """Its corners as the game reads them."""
+        return dressed(v, *maps, self.clayed)
+
     def write(self):
         # what was made for a house that gave way
         for name in [k for k, v in self.patches.items() if not v]:
@@ -1272,7 +1276,7 @@ class City:
                     vertices += len(v)
                     triangles += len(f)
                     continue
-                full = dressed(v, address, mean, dull, metres, self.clayed)
+                full = self.dressed(v, address, mean, dull, metres)
                 out.write(full.tobytes())
                 turns = {'motion': self.motions[name]} if name in self.motions else {}
                 parts.append(dict(name=name, triangles=len(f), role=self.roles.get(name, 'surface'), **turns))

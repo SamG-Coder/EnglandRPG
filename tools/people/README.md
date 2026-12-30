@@ -495,6 +495,12 @@ python tools/people/townswomen.py out/women/bare out/women/york
 
 This takes one to three minutes for a woman, most of it for her linen. For each it does three things: `heads.py` gives her the shape of a head from `casts.py`, `linen.py` lays veil, wimple or kerchief over it, and `heads.py` finishes skin, brows, hair and colours. `out/women/york-cast.json` says which woman of `york-people.json` has which body. Alone, `python tools/people/heads.py FOLDER NAME` changes a fitted woman in place, light or full. Do it once for each folder, and on a copy.
 
+Whoever speaks in the story is seen from less than a metre, and a light body has too few corners for that. `veiled.py` makes another woman from a copy of a full one, with a head of `casts.py`, wimple, veil and a kirtle of another dye. Margaret is Ellen's body with the head of the widow:
+
+```powershell
+python tools/people/veiled.py out/women/margaret widow out/women/york/widow
+```
+
 After a change to a head in `casts.py`, make the tables `heads.npz` and `heads-skin.jpg` anew and see that nobody has become the sister of another:
 
 ```powershell

@@ -93,6 +93,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --hour H           with --live, begin at this hour, such as 21.5
   --live-state FILE  with --live, go on from this file and save there
   --place NAME SCENE CAST  with --live, a place that a road leads to, such as york
+  --winter NAME SCENE      the scene of one of these places from November to March
   --grip N           available grip pressure in percent (0–100, default 100)
   --thumb N          thumb opposition, same scale as --grip
   --shoulder N | --elbow N | --wrist N   joint strength in percent
@@ -154,6 +155,8 @@ struct Options {
     cast_file: Option<PathBuf>,
     /// Where the roads lead that leave this place.
     places: Vec<places::Site>,
+    /// The scenes of this place in summer and in winter, if it has two.
+    seasons: Option<[PathBuf; 2]>,
     hour: Option<f64>,
     state: Option<PathBuf>,
     elder: Option<PathBuf>,
@@ -211,6 +214,7 @@ impl Options {
             cast: None,
             cast_file: None,
             places: vec![],
+            seasons: None,
             hour: None,
             state: None,
             elder: None,
@@ -277,6 +281,7 @@ impl Options {
         let mut wind = None;
         let mut sky_coverage = None;
         let mut specified = false;
+        let mut winters: Vec<(String, PathBuf)> = vec![];
         while let Some(name) = args.next() {
             let mut next = || {
                 args.next()
@@ -325,6 +330,7 @@ impl Options {
                     ensure!(!s.reaches().contains(&site.place), "repeated --place");
                     s.places.push(site);
                 }
+                "--winter" => winters.push((next()?, next()?.into())),
                 "--elder" => s.elder = Some(next()?.into()),
                 "--leaf-normals" => {
                     s.leaf_normals = match next()?.as_str() {
@@ -662,6 +668,9 @@ impl Options {
             );
             s.lives(cast);
             s.third_person = true;
+        }
+        for (place, scene) in winters {
+            s.has_winter(&place, scene)?;
         }
         ensure!(
             s.places.is_empty()

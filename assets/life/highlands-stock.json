@@ -1,0 +1,219 @@
+{
+ "about": "What people of Urquhart sell and buy, in the form of the houses in stock.json. Made by tools/highlands/people.py, so change it there. The prices are those of the kinds (things/). How much each of them has is a guess.",
+ "houses": [
+  {
+   "who": "north-mariota",
+   "coins": 60,
+   "has": [
+    {
+     "kind": "loaf",
+     "count": 8
+    },
+    {
+     "kind": "salt-beef",
+     "count": 4
+    },
+    {
+     "kind": "ale-cup",
+     "count": 8
+    }
+   ],
+   "comes": [
+    {
+     "kind": "loaf",
+     "on": "monday",
+     "up_to": 8,
+     "costs": 7,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "tuesday",
+     "up_to": 8,
+     "costs": 7,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "wednesday",
+     "up_to": 8,
+     "costs": 7,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "thursday",
+     "up_to": 8,
+     "costs": 7,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "friday",
+     "up_to": 8,
+     "costs": 7,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "saturday",
+     "up_to": 8,
+     "costs": 7,
+     "basis": "C"
+    },
+    {
+     "kind": "salt-beef",
+     "on": "monday",
+     "up_to": 4,
+     "costs": 8,
+     "basis": "C"
+    },
+    {
+     "kind": "salt-beef",
+     "on": "thursday",
+     "up_to": 4,
+     "costs": 8,
+     "basis": "C"
+    },
+    {
+     "kind": "ale-cup",
+     "on": "tuesday",
+     "up_to": 8,
+     "costs": 6,
+     "basis": "C"
+    },
+    {
+     "kind": "ale-cup",
+     "on": "friday",
+     "up_to": 8,
+     "costs": 6,
+     "basis": "C"
+    }
+   ],
+   "fuel": {
+    "room": 8,
+    "burns": 3,
+    "on": [
+     "monday",
+     "wednesday",
+     "friday"
+    ],
+    "basis": "R, the kitchen of a castle takes fuel. C how much"
+   },
+   "basis": "C, she sells what the household does not eat"
+  },
+  {
+   "who": "north-eva",
+   "coins": 16,
+   "has": [
+    {
+     "kind": "cheese",
+     "count": 4
+    }
+   ],
+   "comes": [
+    {
+     "kind": "cheese",
+     "on": "tuesday",
+     "up_to": 4,
+     "costs": 6,
+     "basis": "C"
+    },
+    {
+     "kind": "cheese",
+     "on": "saturday",
+     "up_to": 4,
+     "costs": 6,
+     "basis": "C"
+    }
+   ],
+   "basis": "R, cattle and their milk were what the glen lived on"
+  },
+  {
+   "who": "north-affrica",
+   "coins": 24,
+   "has": [
+    {
+     "kind": "ale-cup",
+     "count": 8
+    },
+    {
+     "kind": "loaf",
+     "count": 3
+    }
+   ],
+   "comes": [
+    {
+     "kind": "ale-cup",
+     "on": "wednesday",
+     "up_to": 8,
+     "costs": 6,
+     "basis": "C"
+    },
+    {
+     "kind": "ale-cup",
+     "on": "saturday",
+     "up_to": 8,
+     "costs": 6,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "monday",
+     "up_to": 3,
+     "costs": 3,
+     "basis": "C"
+    },
+    {
+     "kind": "loaf",
+     "on": "thursday",
+     "up_to": 3,
+     "costs": 3,
+     "basis": "C"
+    }
+   ],
+   "basis": "R, wives brewed"
+  },
+  {
+   "who": "north-gilbert",
+   "coins": 48,
+   "buys": [
+    "sword",
+    "scabbard",
+    "tool"
+   ],
+   "repairs": [
+    "sword",
+    "tool"
+   ],
+   "has": [
+    {
+     "kind": "hatchet",
+     "count": 1
+    },
+    {
+     "kind": "whetstone",
+     "count": 2
+    }
+   ],
+   "comes": [
+    {
+     "kind": "whetstone",
+     "on": "saturday",
+     "up_to": 2,
+     "costs": 2,
+     "basis": "C"
+    }
+   ],
+   "basis": "C, a smith repairs what iron there is"
+  },
+  {
+   "who": "north-derbail",
+   "coins": 12,
+   "buys": [
+    "clothes"
+   ],
+   "basis": "C"
+  }
+ ]
+}

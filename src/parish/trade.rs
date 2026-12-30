@@ -290,7 +290,7 @@ pub(super) struct Market {
     pub terms: Terms,
 }
 
-/// Those who sell in the shops and at the stalls of York.
+/// Those who sell in the shops and at the stalls of York, or at Urquhart.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct City {
@@ -305,6 +305,9 @@ pub(super) static MARKET: LazyLock<Market> = LazyLock::new(|| {
     let text = include_str!("../../assets/life/york-stock.json");
     let york: City = serde_json::from_str(text).expect("assets/life/york-stock.json");
     all.houses.extend(york.houses);
+    let text = include_str!("../../assets/life/highlands-stock.json");
+    let north: City = serde_json::from_str(text).expect("assets/life/highlands-stock.json");
+    all.houses.extend(north.houses);
     all
 });
 
