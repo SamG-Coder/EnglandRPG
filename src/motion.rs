@@ -250,6 +250,9 @@ pub struct Pose {
     pub dress: Vec<u32>,
     /// Those whom the lens does not see, though everything else does.
     pub unseen: Vec<usize>,
+    /// Copies of the scene that something else stands in for, by their number
+    /// among all copies.
+    pub hidden: Vec<usize>,
     pub camera: Camera,
     pub light: [Vec4; 4],
     pub hour: Option<Hour>,
@@ -443,6 +446,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             actors,
             dress: self.dress.clone(),
             unseen: vec![],
+            hidden: vec![],
             camera,
             light,
             hour: None,

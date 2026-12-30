@@ -24,6 +24,9 @@ FOUL, BLOODY = (17., 23., 36.), (7., 60., 66.)
 ROW = .20
 COLUMNS = np.array([.0, .055, .11, .165, .22, .32, .48, .70, .84])
 LIP = -.105                              # of the paving at a runnel, under the fields
+# So far a bed goes on past its end and comes to nothing there. The earth has made
+# room for it as far as .6 m, see Ground.mesh.
+OUT = .80
 
 
 def line_of(line, step=ROW):
@@ -74,7 +77,7 @@ def runnels(city, lines, inside):
     for k, line in enumerate(lines):
         s, p, d = line_of(line)
         ok = inside(p) & (g.look('gap', *p.T) < 40.)
-        # Two rows more at the ends of a stretch, that go under.
+        # Two rows more at the ends of a stretch, which have neither water nor stones.
         ok = ndimage.binary_dilation(ndimage.binary_opening(ok, iterations=3), iterations=2)
         if ok.sum() < 8:
             continue
@@ -93,23 +96,42 @@ def runs(ok):
     return edge.reshape(-1, 2)
 
 
+def drawn_out(s, p, d):
+    """A stretch with some rows more at both ends, straight on, and how far each
+    row lies past its end."""
+    more = np.arange(1, int(round(OUT/ROW))+1)*ROW
+    past = np.r_[more[::-1], 0.*s, more]
+    return (np.r_[s[0]-more[::-1], s, s[-1]+more],
+            np.concatenate([p[0]-more[::-1, None]*d[0], p, p[-1]+more[:, None]*d[-1]]),
+            np.concatenate([np.repeat(d[:1], len(more), 0), d, np.repeat(d[-1:], len(more), 0)]), past)
+
+
 def stretch(city, mesh, sheets, lines, s, p, d, butchers, done):
     g = city.ground
+    short = s, p, d
+    s, p, d, past = drawn_out(s, p, d)
     side = np.stack([-d[:, 1], d[:, 0]], 1)
     off = np.concatenate([-COLUMNS[:0:-1], COLUMNS])
     n, m = len(p), len(off)
     at = p[:, None]+side[:, None]*off[None, :, None]
     x, y = at.reshape(-1, 2).T
     gap = np.minimum(land.beside(lines, x, y, 1.2)[0], np.abs(np.tile(off, n)))
+    # Past its end the map knows best whether the bed goes on, joins another one
+    # or closes.
+    gap = np.where(np.repeat(past, m) > 0., .01*g.look('gap', x, y), gap)
     fields = ndimage.gaussian_filter1d(g.fields(*p.T), .8/ROW, mode='nearest')
     lip = np.repeat(fields+LIP, m)
     z = bed(x, y, gap, lip, g.height(x, y))
+    # It does not climb a bank at its end. Nor does it hang in the air where the ground
+    # falls away, as into the ditch before a gate.
+    z = np.where(np.repeat(past, m) > 0., np.minimum(z, lip-LIP+.05), z)
+    z = np.minimum(z, g.height(x, y)+.006+.060*(1.-smooth((gap-.36)/.30)))
     shape = np.stack([x, y, z], 1).reshape(n, m, 3)
     normal = np.cross(np.gradient(shape, axis=0), np.gradient(shape, axis=1))
     normal = unit(normal*np.sign(normal[..., 2:]))
     # Its hem goes under the ground, and the light on it knows nothing of that.
     shape[:, np.abs(off) > .8, 2] -= .07
-    shape[[0, 1, -2, -1], :, 2] -= .10
+    shape[..., 2] -= .11*smooth((past-.30)/(OUT-.30))[:, None]
     # Its tone is exactly that of the ground there, or a line would show between them.
     ground, cover = g.colour(x, y)
     q = np.stack([x, y, 0.*x], 1)
@@ -120,6 +142,9 @@ def stretch(city, mesh, sheets, lines, s, p, d, butchers, done):
     red = np.repeat(butchers.query(p)[0] < 3.8, m)[:, None] if butchers.n else np.zeros((n*m, 1), bool)
     dark = np.where(red, [.036, .012, .008], SLUDGE)
     tone = (ground+(dark-ground)*foul[:, None])*speck
+    # The water and the stones end with the runnel.
+    s, p, d = short
+    side, fields = side[past == 0.], fields[past == 0.]
     index = np.arange(n*m).reshape(n, m)[:-1, :-1].ravel()
     faces = np.concatenate([np.stack([index, index+m, index+m+1], 1), np.stack([index, index+m+1, index+1], 1)])
     mesh.add(shape, normal, np.stack([x, y], 1), tone, 'ground', faces,
@@ -460,8 +485,16 @@ def lay(city, it, inside, near):
         spots = np.array(spots)
         dx, dy = g.slope(*spots[:, :2].T, .6)
         z = g.height(*spots[:, :2].T)
+        # Each is flat below. Where the ground falls away under its rim it would stand up
+        # like a plate.
+        long, wide = SIZES[kind]
+        r = np.concatenate([np.stack([long*s*np.cos(a), wide*s*np.sin(a)], 1) for s in (1.05, .7)])
+        c, s = np.cos(spots[:, 2:3]), np.sin(spots[:, 2:3])
+        u, w = r[:, 0]*c-r[:, 1]*s, r[:, 0]*s+r[:, 1]*c
+        under = g.height((spots[:, :1]+u).ravel(), (spots[:, 1:2]+w).ravel()).reshape(u.shape)
+        hangs = (z[:, None]+dx[:, None]*u+dy[:, None]*w-under).max(1)
         for k, (x, y, w) in enumerate(spots):
-            if np.hypot(dx[k], dy[k]) > .16:
+            if np.hypot(dx[k], dy[k]) > .16 or hangs[k] > .035:
                 continue
             v = int(rng.integers(many))
             name = f'Mud {kind} {v}'

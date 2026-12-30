@@ -34,6 +34,15 @@ def loose(p, size, seed):
     return noise(np.stack([.83*x-.56*y, .56*x+.83*y, 0.*x], 1), size, seed)
 
 
+def away(p, line):
+    """Metres from points to a line of several pieces."""
+    out = np.full(len(p), np.inf)
+    for a, b in zip(line[:-1], line[1:]):
+        t = np.clip((p-a)@(b-a)/((b-a)@(b-a)), 0., 1.)
+        out = np.minimum(out, np.hypot(*(p-a-t[:, None]*(b-a)).T))
+    return out
+
+
 def dice(*q):
     """A number from zero to one that belongs to these whole numbers."""
     h = np.zeros(np.broadcast(*q).shape, 'u8')+np.uint64(1368)
@@ -531,6 +540,7 @@ class Plan:
             p = self.lower+(np.stack([i, j], 1)+.5)*STEP
             wild = .72*loose(p, 11., 433)+.28*loose(p, 3.1, 434)
             self.use[i, j] = np.where(wild > .47, GRASS, COURT)
+            self.beside_the_way()
             return
         # a path across its green, and an old one that people take instead
         left = own & (self.use == 0)
@@ -545,6 +555,16 @@ class Plan:
         self.cloth = False
         self.divide(left, 80+sum(map(ord, name)) % 900, (900., 2600.), (.34, .36, .24))
         self.use[own & (self.use == 0)] = GRASS
+
+    def beside_the_way(self):
+        """The ground before the castle is much wider than the way that people take over it.
+        On both sides of that the grass comes back."""
+        own = self.drawn([town.PLACES[name] for name in ('Castle Green', 'Way to the castle')]) & ~self.solid & (self.use == 0)
+        i, j = np.nonzero(own)
+        p = self.lower+(np.stack([i, j], 1)+.5)*STEP
+        far = np.min([away(p, np.array(line, float)) for line in town.TROD], 0)
+        wild = .66*loose(p, 5., 435)+.34*loose(p, 1.7, 436)
+        self.use[i, j] = np.where(far < 1.5+2.6*wild, 0, np.where(wild > .40, GRASS, COURT))
 
     def along(self, name, inside):
         """Barns, stables, brewhouses and lodgings along the inside of its wall."""

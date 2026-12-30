@@ -7,6 +7,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent/'city'))
 import kit  # noqa: E402
+import stone  # noqa: E402
 import weather  # noqa: E402
 from kit import UP  # noqa: E402
 
@@ -27,10 +28,10 @@ def course(mesh, rng, ring, z, high):
         cut[1:-1] += rng.uniform(-.09, .09, n-1)
         mid, half = .5*(cut[1:]+cut[:-1]), .5*np.diff(cut)-.004
         out = np.array([d[1], -d[0]])
-        axes = np.stack([np.append(d, 0.), np.append(out, 0.), UP], 1)
-        c = np.concatenate([a+d*mid[:, None]-out*.17+out*rng.normal(0., .009, (n, 1)), np.full((n, 1), z+.5*high)], 1)
-        kit.boxes(mesh, c, np.stack([half, np.full(n, .18), np.full(n, .5*high-.005)], 1), kit.paint(STONE, rng, n, .13, .03),
-                  rng, axes, .016, 'limestone', .9)
+        c = np.concatenate([a+d*mid[:, None]-out*.17+out*rng.normal(0., .011, (n, 1)), np.full((n, 1), z+.5*high)], 1)
+        # Water and frost have rounded them, more at one corner than at the next.
+        stone.worn(mesh, c, np.stack([half, np.full(n, .18), .5*high-rng.uniform(.004, .012, n)], 1), np.stack([np.append(d, 0.), np.append(-out, 0.), UP]),
+                   kit.paint(STONE, rng, n, .13, .03), rng, .026, (4, 3, 3))
 
 
 def pier(mesh, rng, x, foot, top, half=.95):

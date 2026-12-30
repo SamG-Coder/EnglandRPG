@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent/'city')]
 import floor  # noqa: E402
@@ -525,36 +526,36 @@ def stops(land, plants, stretch=(0., 1e9), closed=(), limit=16000):
     """What stops him: thickets, hedges, pales, slopes that are too steep, and
     stems. Upright boxes. The road itself ends where closed says so, and
     shores.py keeps others out of deep water."""
-    boxes = []
-    room = Room(land)
-    whole = stretch[1] > 1e8
-    for cell, narrow in ((.5, True), (1., False)):
-        p, s = way.ROAD.points, way.ROAD.metres
-        p = p[(s >= stretch[0]) & (s <= stretch[1])]
-        lo, hi = room.box(8.) if whole else (p.min(0)-20., p.max(0)+20.)
-        lo, hi = np.floor(lo/cell).astype(int), np.ceil(hi/cell).astype(int)
-        i, j = (v.ravel() for v in np.meshgrid(np.arange(lo[0], hi[0]), np.arange(lo[1], hi[1]), indexing='ij'))
-        x, y = (i+.5)*cell, (j+.5)*cell
-        inside, kind, d, run = room.at(x, y)
-        river = abs(land.river.near(x, y)[0])
-        on = (inside > -6.) & (run >= stretch[0]) & (run <= stretch[1])
-        fine = (lane(run) > .5) | (abs(run-BRIDGE) < 24.) & (abs(d) < 26.) | (kind == PALE)
-        on &= fine if narrow else ~fine
-        x, y, d, run, i, j, inside, river, kind = (v[on] for v in (x, y, d, run, i, j, inside, river, kind))
-        a = abs(d)
-        # At the village's end the hedges begin a little later.
-        deep = np.where(narrow, 2.5, np.where(kind == HEDGE, 1.6, 5.))
-        shut = (inside < 0.) & (inside > -deep) & (run > 7.)
-        near = abs(run-BRIDGE) < 17.
-        shut |= near & (a > 1.8) & (a < 5.) & (river < 18.)
-        some = np.where(~shut & (inside > 0.) & (a < 30.))[0]
-        if len(some):
-            dx, dy = land.slope(x[some], y[some], .5)
-            # The foot of a bank stops nobody who rides along the road.
-            shut[some] |= (np.hypot(dx, dy) > 1.25) & (land.free(x[some], y[some]) > .7) & (a[some] > 1.7+.75*cell)
-        for end in closed:
-            shut |= (abs(run-end) < 1.) & (inside > -4.)
-        boxes += merged(i[shut], j[shut], cell)
+    cell, room = .5, Room(land)
+    p, s = way.ROAD.points, way.ROAD.metres
+    p = p[(s >= stretch[0]) & (s <= stretch[1])]
+    lo, hi = room.box(8.) if stretch[1] > 1e8 else (p.min(0)-20., p.max(0)+20.)
+    lo, hi = np.floor(lo).astype(int)*2, np.ceil(hi).astype(int)*2
+    i, j = (v.ravel() for v in np.meshgrid(np.arange(lo[0], hi[0]), np.arange(lo[1], hi[1]), indexing='ij'))
+    x, y = (i+.5)*cell, (j+.5)*cell
+    inside, kind, d, run = room.at(x, y)
+    # Metres to the ground where he can go. In a narrow bend the room falls from much to
+    # nothing at one line, so its own numbers would leave a gap there.
+    ground = ((inside > 0.) & (run >= stretch[0]) & (run <= stretch[1])).reshape(hi[0]-lo[0], hi[1]-lo[1])
+    beyond = ndimage.distance_transform_edt(~ground).ravel()*cell-.5*cell
+    on = (inside > -6.) & (run >= stretch[0]) & (run <= stretch[1]) | (beyond > 0.) & (beyond < 6.) & (stretch[1] > 1e8)
+    x, y, d, run, i, j, inside, kind, beyond = (v[on] for v in (x, y, d, run, i, j, inside, kind, beyond))
+    river = abs(land.river.near(x, y)[0])
+    a = abs(d)
+    narrow = (lane(run) > .5) | (abs(run-BRIDGE) < 24.) & (a < 26.) | (kind == PALE)
+    # At the village's end the hedges begin a little later.
+    deep = np.where(narrow, 2.5, np.where(kind == HEDGE, 1.6, 5.))
+    shut = (inside < 0.) & (np.minimum(-inside, beyond) < deep) & (run > 7.)
+    near = abs(run-BRIDGE) < 17.
+    shut |= near & (a > 1.8) & (a < 5.) & (river < 18.)
+    some = np.where(~shut & (inside > 0.) & (a < 30.))[0]
+    if len(some):
+        dx, dy = land.slope(x[some], y[some], .5)
+        # The foot of a bank stops nobody who rides along the road.
+        shut[some] |= (np.hypot(dx, dy) > 1.25) & (land.free(x[some], y[some]) > .7) & (a[some] > np.where(narrow[some], 2.08, 2.45))
+    for end in closed:
+        shut |= (abs(run-end) < 1.) & (inside > -4.)
+    boxes = merged(i[shut], j[shut], cell)
     kinds, x, y, size, _, _ = plants
     inside, _, _, run = room.at(x, y)
     stem = np.array([STEMS.get(k, 0.) for k in kinds])*size

@@ -50,14 +50,16 @@ class Weeds(unittest.TestCase):
 
     def test_heights_are_those_of_the_plants(self):
         tall = {'Nettle': (.5, 1.5), 'Dock': (.4, 1.3), 'Thistle': (.5, 1.5), 'Mugwort': (.6, 1.7), 'Henbane': (.3, .95),
-                'Waybread': (.05, .45), 'Clover': (.02, .3), 'Fat hen': (.3, 1.2)}
+                'Waybread': (.05, .45), 'Ragwort': (.4, 1.), 'Clover': (.02, .3), 'Fat hen': (.3, 1.2)}
         for kind, (low, high) in tall.items():
             top = self.made[f'Weeds | {kind} 01'][0][:, 2].max()
             with self.subTest(kind=kind):
                 self.assertTrue(low < top < high, top)
 
     def test_all_together_fit_into_the_city(self):
-        self.assertLess(sum(len(v) for v, _ in self.made.values()), 100_000)
+        # The close sward and ragwort grow only in the village.
+        self.assertLess(sum(len(v) for name, (v, _) in self.made.items() if ' | Close' not in name and 'Ragwort' not in name), 110_000)
+        self.assertLess(sum(len(v) for v, _ in self.made.values()), 170_000)
 
     def test_the_same_name_gives_the_same_plant(self):
         name = 'Weeds | Nettle 02'
@@ -187,6 +189,19 @@ class Planting(unittest.TestCase):
         self.assertTrue(np.isfinite(self.rows).all())
         self.assertTrue(((self.rows[:, 4] >= .1) & (self.rows[:, 4] <= 4.)).all())
         self.assertLessEqual(abs(self.rows[:, 5:]).max(), 2.)
+
+    def test_weeds_line_a_fence_in_a_lane(self):
+        # a fence of forty metres in the middle of the way, and a corner of the box that it is copied from
+        box = np.array([[0., -.04, 0.], [40., .04, 1.8]])
+        rows = np.array([[-200., -520., 0., np.pi/2, 1., 0., 0.]])
+        it = growth.Growth(Meadow(), growth.Map(self.shut, (-240., -540.)), np.zeros((0, 2)), np.zeros((0, 2)), np.zeros((0, 2)), fences=growth.faces(box, rows))
+        it.fence_feet()
+        out = np.concatenate([r for rows in it.found.values() for r in rows])
+        off = abs(out[:, 0]+200.)
+        self.assertTrue(((off > .04) & (off < 1.6)).all())
+        self.assertGreater((off < .3).mean(), .6)
+        self.assertTrue(((out[:, 1] > -520.) & (out[:, 1] < -480.)).all())
+        self.assertGreater(len(out), 40)
 
     def test_no_plain_ground_is_left(self):
         full = np.zeros((160, 160), bool)

@@ -63,6 +63,17 @@ class Stay(unittest.TestCase):
         old = row('sells-1', self.at(4., 4.), sells='baker')
         self.assertEqual(self.stay([old], sellers=[shop])[0]['sells-1'], old)
 
+    def test_a_shop_that_is_gone_moves_with_those_who_buy_there(self):
+        shop = lambda x, y, trade: (np.array(self.at(x, y)), np.array(self.at(x, y+.5)), np.array([0., -1.]), trade)
+        old = [row('shop-1', self.at(-8., -8.), others=[]), row('sells-1', self.at(-8., -7.), sells='baker'),
+               row('shop-2', self.at(9., 8.6), others=[]), row('sells-2', self.at(9., 9.9), sells='cutler')]
+        sellers = [shop(9., 9., 'cutler'), shop(-3., 9., 'girdler')]
+        new = self.stay(old, sellers=sellers, counters=[(it[0], it[2]) for it in sellers])[0]
+        self.assertEqual((new['sells-1']['sells'], new['sells-2']['sells']), ('girdler', 'cutler'))
+        self.assertEqual(new['shop-2'], old[2])
+        for n in (1, 2):
+            self.assertLess(np.hypot(*np.subtract(new[f'sells-{n}']['at'], new[f'shop-{n}']['at'])), 1.6)
+
     def test_a_house_that_is_gone_gives_its_people_the_next(self):
         doors = [(np.array(self.at(-8., -8.)), None), (np.array(self.at(-8., 8.)), None)]
         self.book.houses = [house('1', self.at(-8., -8.)), house('2', self.at(-8., 8.))]

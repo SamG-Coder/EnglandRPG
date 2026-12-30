@@ -33,6 +33,8 @@ enum Role {
     HeatFissure,
     LitRoom,
     LampHorn,
+    /// The leaf of a door that turns. Nobody sees it before it does.
+    Leaf,
     /// A lake or river that is only seen from afar, as one ruffled sheet.
     Water,
 }
@@ -73,6 +75,8 @@ impl Section {
         let kind = match role {
             Role::Emitter => Kind::Emitter,
             Role::Fill => Kind::Fill,
+            // As with other small things nobody sees it until it is put there.
+            Role::Leaf => Kind::Object,
             _ if self.motion.is_some() => Kind::Rigid,
             _ => Kind::Static,
         };

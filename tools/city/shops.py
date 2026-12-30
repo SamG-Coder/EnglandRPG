@@ -15,10 +15,11 @@ import stock
 import street
 import tackle
 import wares
+import within
 from furniture import X, Y
 from kit import OAK, UP
 
-FLOOR = .10                      # of a house, see House.plinth
+FLOOR = within.FLOOR             # of a house, see House.plinth
 BEHIND = .45                     # how far from the board he stands who sells
 SILL = .22                       # what Face counts its heights from
 BENCH = .86
@@ -165,7 +166,17 @@ class Shop:
         # of the next room behind the reveal without moving either board.
         self.partition = self.left if self.side < 0 else self.right
         self.space = .73
-        if self.side:
+        # Where one can go into the house its plan has the wall behind the shop, and
+        # says from where one comes in.
+        self.plan = getattr(h, 'plan', None)
+        if self.plan:
+            k = min(range(len(self.plan.shops)), key=lambda k: abs(self.plan.shops[k]['a']-p['a']))
+            self.side, self.deep = self.plan.ways[k], within.SHOP
+            self.start = .40 if self.side else self.left+.12
+            self.stop = self.start+.82
+            self.back = self.left+.12 if self.side else self.stop+.09
+            self.partition = self.left if self.side < 0 else self.right
+        elif self.side:
             for other in getattr(h, 'shops', ()):
                 gap = other['a']-self.partition if self.side > 0 else self.partition-other['b']
                 if gap > 0.:
@@ -479,10 +490,14 @@ class Shop:
         oak = getattr(self.h, 'tone', OAK)
         kit.boxes(m, [at(x, .5*(self.top+FLOOR)) for x in (0., wide)],
                   [.06, .072, .5*(self.top-FLOOR)], kit.paint(oak, rng, 2), rng, axes, .009, 'timber', lay=2)
-        kit.boxes(m, [at(wide*.5, head+.068), at(wide*.5, FLOOR+.026)],
+        # Where one goes through, the sill lies in the floor.
+        low = -.032 if self.plan else .026
+        kit.boxes(m, [at(wide*.5, head+.068), at(wide*.5, FLOOR+low)],
                   [[wide*.5, .081, .072], [wide*.5, .10, .034]], kit.paint(oak, rng, 2), rng, axes, .008, 'timber', lay=0)
         lintel = [at(0., head+.08), at(wide, head+.08), at(wide, self.top), at(0., self.top)]
         kit.flat(m, lintel[::-1] if self.side > 0 else lintel, lime*.84, 'render')
+        if self.plan:
+            return
         # Another board can share this partition. In that case the leaf
         # opens into this room and one sees only the dark reveal behind it.
         space = self.space
@@ -514,12 +529,12 @@ class Shop:
         mesh.join(self.mesh.placed(self.origin, self.turn[:, 0]))
 
 
-def back_wall(tall, rng):
+def back_wall(tall, rng, white=1.):
     """Limewash two metres wide, seen from -y."""
     mesh = kit.Mesh()
     shift = rng.uniform(0., 90., 3)
     waves = lambda p: .012*(stock.noise(p+shift, .55, 71)-.5)+.005*(stock.noise(p+shift, .19, 72)-.5)
-    kit.panels(mesh, [[-1., 0., -tall]], X, UP, 2., 2.*tall, LIME*rng.uniform(.96, 1.01), rng, waves, size=.16)
+    kit.panels(mesh, [[-1., 0., -tall]], X, UP, 2., 2.*tall, LIME*white*rng.uniform(.96, 1.01), rng, waves, size=.16)
     return mesh
 
 
@@ -734,6 +749,10 @@ def fit(city, h, p, origin, along, mesh, row, size=1.):
     TRADES[trade](s)
     s.done(mesh)
     signs.hang(city, h, p, origin, along, trade, size)
+    if s.plan:
+        # its goods stand on a floor where one can walk now
+        there = lambda x, y: tuple(s.origin[:2]+s.turn@np.array([x, y])*size)
+        city.taken += [[there(a, b), there(c, b), there(c, e), there(a, e)] for a, b, c, e in s.taken if s.sells is None or not np.array_equal((a, b, c, e), s.kept)]
     at = s.seller()
     if at is not None:
         out = s.turn@[0., -1.]

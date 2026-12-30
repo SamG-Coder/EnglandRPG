@@ -3,9 +3,11 @@ import numpy as np
 
 import kit
 from kit import UP, unit
+from weather import noise
 
 LIME = np.array([.585, .510, .392])       # Tadcaster magnesian limestone after some decades
 GRIT = np.array([.30, .25, .19])
+SEEN = 5.5                       # metres up to which one looks at single stones
 MORTAR = np.array([.44, .395, .315])
 GLASS = np.array([.018, .026, .026])
 LEAD = np.array([.17, .18, .19])
@@ -228,17 +230,21 @@ def blocks(mesh, shape, x0, x1, z0, z1, nx, nz, rgb, rng, bevel, kind, wear, rim
     are only seen from afar have no rim down to the joint."""
     k = len(x0)
     i, j = np.meshgrid(np.arange(nx+1), np.arange(nz+1), indexing='ij')
-    b = np.minimum(bevel*rng.uniform(.7, 1.5, k), .3*np.minimum(x1-x0, z1-z0))[:, None, None]
+    b = np.minimum(bevel*rng.uniform(.6, 2.1, k), .3*np.minimum(x1-x0, z1-z0))[:, None, None]
     s = x0[:, None, None]+b+(x1-x0-2.*b[:, 0, 0])[:, None, None]*i/nx
     z = z0[:, None, None]+b+(z1-z0-2.*b[:, 0, 0])[:, None, None]*j/nz
     # what is chipped off the edges, most of it hardly to be seen
     lost = wear*np.minimum(rng.lognormal(-6.4, .8, s.shape)+.016*(rng.random(s.shape) < .035)
                            * rng.uniform(.4, 1.6, s.shape), .028)
     side = np.where(i == 0, 1., np.where(i == nx, -1., 0.)), np.where(j == 0, 1., np.where(j == nz, -1., 0.))
+    # Corners go first, and one more than the other.
+    lost = lost+wear*(side[0]*side[1] != 0.)*np.minimum(rng.lognormal(-5.1, .7, s.shape), .017)
     s, z = s+lost*side[0], z+lost*side[1]
     lean = rng.normal(0., .0035, (k, 3, 1, 1))
     d = lean[:, 0]+lean[:, 1]*(2.*i/nx-1.)+lean[:, 2]*(2.*j/nz-1.)+rng.normal(0., .0011, s.shape)
     d = np.maximum(d+.004, .0004)-.35*np.minimum(lost, .012)*((side[0] != 0.) | (side[1] != 0.))
+    # No two were set equally deep, and the weather has eaten some of them back to the mortar.
+    d = d+(wear*np.where(rng.random(k) < .13, 0., rng.uniform(.002, .0095, k)))[:, None, None]
     along, out = shape.axes(s)
     tilt = .16
     n = unit(out-tilt*(side[0][..., None]*along+side[1][..., None]*UP)+rng.normal(0., .012, s.shape+(3,)))
@@ -516,6 +522,50 @@ def leaves(mesh, origin, along, out, o, rng, tone=(.150, .118, .084)):
                       np.stack([a, out, UP], 1), .002, 'iron', .6)
 
 
+def worn(mesh, centre, half, axes, rgb, rng, soft=.022, fine=(5, 4, 3), kind='limestone'):
+    """Single stones that lie open to the weather: every arris rounded, and more at one
+    corner than at the next, the faces no plane, and here and there a piece gone. axes holds
+    the three ways of each stone, the last one up. Its underside is not there."""
+    centre = np.atleast_2d(np.asarray(centre, float))
+    k = len(centre)
+    half = np.broadcast_to(np.asarray(half, float), (k, 3))
+    axes = np.broadcast_to(np.asarray(axes, float), (k, 3, 3))
+    rgb = np.broadcast_to(np.asarray(rgb, float), (k, 3))
+    # Closer together towards the edges, where the stone turns.
+    line = [np.concatenate([[-1., -.93], np.linspace(-.74, .74, max(1, n-3)), [.93, 1.]]) if n > 3 else np.linspace(-1., 1., n+1) for n in fine]
+    grids, faces, count = [], [], 0
+    for axis, sign in ((2, 1.), (0, 1.), (0, -1.), (1, 1.), (1, -1.)):
+        u, v = [w for w in range(3) if w != axis]
+        a, b = np.meshgrid(line[u], line[v], indexing='ij')
+        q = np.empty((a.size, 3))
+        q[:, axis], q[:, u], q[:, v] = sign, a.ravel(), b.ravel()
+        n, m = a.shape
+        i, j = (w.ravel() for w in np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij'))
+        w = i*m+j
+        f = np.concatenate([np.stack([w, w+m, w+m+1], 1), np.stack([w, w+m+1, w+1], 1)])
+        if sign*(-1. if axis == 1 else 1.) < 0.:
+            f = f[:, ::-1]
+        grids.append((q, u, v))
+        faces.append(f+count)
+        count += len(q)
+    box, faces = np.concatenate([q for q, _, _ in grids]), np.concatenate(faces)
+    for c, h, ax, tone in zip(centre, half, axes, rgb):
+        turn = rng.uniform(0., 60., 3)
+        p = box*h
+        r = np.minimum(soft*np.exp(1.5*(noise(p+turn, .22, 41)-.5)+.9*(noise(p+turn, .06, 42)-.5)), .8*h.min())[:, None]
+        inner = np.clip(p, -(h-r), h-r)
+        way = p-inner
+        far = np.linalg.norm(way, axis=1, keepdims=True)
+        out = np.where(far > 1e-9, way/np.maximum(far, 1e-9), box)
+        p = inner+out*np.minimum(far, r)
+        lost = .011*(noise(p+turn, .19, 43)-.5)+.005*(noise(p+turn, .055, 44)-.5)-.030*np.clip((noise(p+turn, .12, 45)-.74)/.12, 0., 1.)
+        p = p+out*lost[:, None]
+        n = unit(out+rng.normal(0., .05, out.shape))
+        uv = np.concatenate([p[s:s+len(q)][:, [u, v]] for (q, u, v), s in zip(grids, np.cumsum([0]+[len(g[0]) for g in grids[:-1]]))])
+        own = tone*np.exp(.35*(noise(p+turn, .16, 46)-.5))[:, None]
+        mesh.add(c+p@ax, n@ax, uv+turn[:2], own, kind, faces, .92)
+
+
 def coping(mesh, a, b, wide, high, rng, tone=LIME, step=.7, drip=.6):
     """A line of stones along the head of a wall. drip is how much dirt the
     water takes from it down the wall."""
@@ -531,8 +581,12 @@ def coping(mesh, a, b, wide, high, rng, tone=LIME, step=.7, drip=.6):
                                   * length/count]))
     mid = .5*(cut[1:]+cut[:-1])
     half = np.stack([.5*np.diff(cut)-.003, np.full(count, .5*wide), np.full(count, .5*high)], 1)
-    kit.boxes(mesh, a+mid[:, None]*d+up*.5*high+up*rng.normal(0., .003, (count, 1)), half,
-              quarried(tone, rng, count, .08), rng, np.stack([d, side, up], 1), .02)
+    at, own = a+mid[:, None]*d+up*.5*high+up*rng.normal(0., .003, (count, 1)), quarried(tone, rng, count, .12)
+    if Coarser.by > 1.2 or min(a[2], b[2]) > SEEN:                       # nobody comes near those
+        kit.boxes(mesh, at, half, own, rng, np.stack([d, side, up], 1), .02)
+    else:
+        half[:, 1] += rng.normal(0., .007, count)
+        worn(mesh, at+up*rng.normal(0., .004, (count, 1)), half, np.stack([d, side, up]), own, rng)
     mesh.ledges.append((a, b, .5*wide+.1, drip))
 
 

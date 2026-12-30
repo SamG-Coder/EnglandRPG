@@ -19,6 +19,10 @@ The first line needs numpy, scipy, a prepared village and about five minutes. It
 | `ground.py` | the earth, its slope, and the barriers from everything that stands in the way |
 | `house.py` | timber houses with jetties, braces, shutters, tiles and the openings of the shops |
 | `shops.py`, `stock.py` | the room behind each open shop and its trade; the goods, the tools and the work in hand |
+| `within.py` | the ground floor of a house for whoever goes in: walls round the shop, ceiling, stairs, hood over the hearth, windows and door to the yard |
+| `household.py` | who lives there and what they have, as copies of a few dozen pieces, never in the way |
+| `doors.py` | the leaves of the doors, and which of them can turn |
+| `solids.py` | boxes that say where the walls are of whatever has copies |
 | `roof.py`, `front.py` | the look, the strips and the ridge of a roof; the order of doors, shops and windows of a front |
 | `stone.py` | walls of blocks, arches, tracery, battlements |
 | `gate.py`, `church.py` | the bar with its barbican, the churches |
@@ -27,6 +31,7 @@ The first line needs numpy, scipy, a prepared village and about five minutes. It
 | `glazing.py` | stained glass: painted panes that light passes, held in lead |
 | `minster_goods.py` | what stands in the church, and what of it shuts the ground |
 | `close.py` | the churchyard: its wall and gate, ways, graves, trees and houses |
+| `footing.py`, `bounds.py` | walls that go down to the ground on a slope, and fences where a street would end at nothing |
 | `inn.py` | an inn that he can enter: its walls, floor and hearth, and what the game has to know of it |
 | `rooms.py` | what stands in it, where each thing stands and the traces of those who use it |
 | `furniture.py`, `wares.py` | the library: furniture, and the small things on it, over it and on the pegs |
@@ -59,6 +64,8 @@ The origin is the middle of Monk Bar, x is east and y is north. Metres are true,
 `whole.York` is `build.City` with more steps. The first quarter keeps its houses, shops and people where they were. All is one scene, so that the law, the guards and the people need to know nothing of districts.
 
 - **Copies.** Some 60 fronts of the first quarter and new ones are used again along the other streets, never twice within 42 m, each with a look of its own for its roof. So 2,500 houses cost few corners more.
+- **Footings.** Copies have a level foot. [`footing.py`](../../tools/city/footing.py) looks under every church, wall and shed and builds the stones on down where the ground falls away.
+- **Borders.** The last step, [`bounds.py`](../../tools/city/bounds.py), walks over all that he can reach and sets a wattle fence wherever that ends at nothing one sees. [What that check asks](york-walk.md#the-check-of-the-borders).
 - **Heights.** The grid of 25 cm has 31.6 million points. `york.heights` holds them as whole millimetres in two bytes, and the scene names only its shape ([site.rs](../../src/site.rs)). `decks` are floors that have a height and no way in, such as the rooms of the shops on the bridges.
 - **Ground.** Sheets of 12 cm to 16 m lie inside each other, finest in the streets and on the edge of the staiths. A hem hangs from each edge, and two sheets lie over each other for more than a cell of the coarser one, because the rim of each dips under the other. Otherwise the finer one seems to float. Outside of the map the coarse sheet lies only 14 cm deep (`Earth.OUTER`), and the finer one along the roads goes down to it at its rim (`Earth.sunk`). It was 45 cm once, and one saw a row of dark steps from Walmgate Bar.
 - **Banks.** `Earth.grown` lets grass come and go on them without an edge, and `York.sward` sets some 26,000 tufts there. Where the wall of a staith ends, earth slopes down round it into the water. The slips are dug into the bank and filled up where they run beside the water (`swims.cut`).
@@ -89,6 +96,30 @@ The colour of the fields comes from [`country.py`](../../tools/way/country.py), 
 - `site.seats`: where he can sit and lie, in the form of `assets/life/seats.json`. That list is the village's own. Every other place brings its seats with it ([seats.rs](../../src/people/rest/seats.rs)).
 
 The hearth is the village's own, corner for corner, and stands here as a copy (`City.lend`).
+
+### The houses of the streets
+
+An inn is one house. The others have to be entered by the thousand, so what is in them is shared like the houses themselves.
+
+- **The shell** belongs to the front. `House(enter=True)` asks `within.Plan` where the walls, the stairs, the hearth and the openings to the yard are, and `within.build` draws them into the same mesh. So all copies of one front have the same rooms, and the hall and the chamber cost about 12,000 corners for each of the 150 kinds.
+- **The household** belongs to the house. `household.Home` draws one by the place where it stands and sets out copies of its pieces. A map of the floor in cells of 10 cm says what is free. A piece is left out if it would leave less than `WAY` between the street, the hearth, the stairs, the yard and the shop. `household.out_of_reach` asks the same again of the finished map of barriers, with the width of the player, and the build prints what it finds.
+- **The shops** keep their goods and their trades. The wall behind the counter has a real doorway now, towards the street door if nothing lies between, else into the hall.
+- **Doors.** `door` in `house.py` leaves the opening empty and notes it. `doors.hang` puts a leaf there as a copy, the one of `HIGH` that fits below the lintel after the house has settled. `site.doors` lists them for [doors.rs](../../src/viewer/living/doors.rs). When somebody goes through, a part of the same shape (`Door 05 2 turns 1`, role `leaf`) takes the place of the copy, which the rays leave out meanwhile (`Pose::hidden`). Two of each kind can turn at once.
+- **Barred doors.** A door opens to whoever walks straight at it, or to `X`. From nine to five all are barred, by day one house in nine is locked, and from within every door opens. The doors to the yards stay shut, for one cannot walk there yet.
+- **Light.** Each house is one volume of `site.interiors` with its windows, doors and counters as openings. A place can have 8,192 such rooms. The shaders only ever see the one round the lens.
+- **Who is at home.** `people.indoors` gives those who live behind a door that opens their places for bed and table in its hall.
+
+**The room above.** The map of heights has one level at every point, and in a house that is the hall. `site.lofts` gives the stairs of each house and the chamber over them: how high its boards lie, its walls, the opening, and what stands there. When the player steps onto the first tread, [lofts.rs](../../src/footing/lofts.rs) gives him a floor of his own. Within 1.7 m of him the ground is that of the steps or of the boards, and only the rail, the walls and the furniture up there stop him. Everybody else, and everything farther away, stays on the ground. He comes off the stairs over the landing, which has no rail. If he loads a game that he left up there he is up there again.
+
+`within.chamber` draws that room into the front, with its boards, its rail and the rafters. `household.Chamber` furnishes it. Behind the windows of the storeys above stand the cards that shine after dark. In the chamber such a card lies on its back wall.
+
+A house with a ground floor of stone has the same rooms. `House.masonry` leaves the doorway and the windows open in its wall, and `within.Plan` lines it from inside.
+
+Where the ground of a neighbour cuts into a house, `within.party` draws a wall along it, up through the chamber if that has one. The tests in `test_within.py` ask that no wall of a chamber ends on open boards, that whoever comes up the stairs can walk to every part of it, and that a hearth stays clear of the stairs. In the game `he_comes_through_the_doors_of_york_and_up_the_stairs` walks through a door of every kind and up every kind of stairs.
+
+### Walls of copies
+
+The game finds out by itself where the walls of things are that stand once. For copies it needs `site.solids`: boxes in the axes of the piece. `House.solid` and `within.Plan.solid` give those of the houses, and `solids.measured` fills the cells of any other mesh and joins them into few boxes. [shells.rs](../../src/footing/chase/shells.rs) turns a line of sight into the axes of each copy near it, which costs no memory on the card.
 
 ### What stands in the inn
 
@@ -160,7 +191,7 @@ Timber is squared by `kit.beams` with `hewn` and `checks`: the edges wander, the
 - **Where the map ends or another one lies on top** the city's own ground does not say what one sees. On the strip of the road to the village `Growth.cover` asks the lane, else docks would stand in its ruts. And `Growth.beyond` goes on with the verge outside of Walmgate Bar, which stands thirty metres from the edge of the map.
 - **`bare.py`** looks for what is left. It draws a map of the distance from every spot of open ground to the nearest thing that stands on it, red where there is nothing for more than five metres, and lists the largest empty places by name of the ground.
 
-Copies cost little. Memory for corners is what runs out, so all plants together take fewer than 100,000 corners. The program allows 1,048,576 copies in one place (`INSTANCE_LIMIT` in [site.rs](../../src/site.rs)).
+Copies cost little. Memory for corners is what runs out, so all plants together take fewer than 100,000 corners. The program allows 1,572,864 copies in one place (`INSTANCE_LIMIT` in [site.rs](../../src/site.rs)).
 
 ## The shops
 

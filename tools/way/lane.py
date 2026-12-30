@@ -112,6 +112,16 @@ class Lane:
         z[on] += (there-z[on])*smooth((edge+3.)/3.)-under*smooth((edge+.05)/.3)
         return z
 
+    def sinks(self, x, y, z, village, reach=95., half=95.):
+        """The heights z of the ground beyond, as far as it differs from the older one
+        there. At its rim it goes under that, for the hill of the survey lies lower in
+        places, and its edge stood against the sky like a board."""
+        q = np.stack([x, y], 1)-self.shift[:2]
+        old = trods.Old(village, [(q.min(0)-20., q.max(0)+20.)]).at(q, some=True)[:, 2]+self.shift[2]
+        far, s = way.ROAD.near(x, y)
+        rim = np.maximum((abs(far)-half+50.)/45., (s-self.stretch[1]-reach+50.)/45.)
+        return np.where(np.isfinite(old), z+(old-.6-z)*smooth(rim), z)
+
     def loose(self):
         """The stones, roots and tufts that lie and stand on it."""
         return loose(self.land, self.stretch)
@@ -277,6 +287,7 @@ def annex(lane, tones, folder, grid):
     lo, hi = lane.outline(lane.HALF, 0.).min(0)-shift[:2]-6., lane.outline(lane.HALF, 0.).max(0)-shift[:2]+6.
     old = trods.Old(VILLAGE, [(lo, hi)])
     v[:strip, 2] = lane.settled(*v[:strip, :3].T.astype(float), old, .025)
+    v[strip:here, 2] = lane.sinks(*v[strip:here, :3].T.astype(float), VILLAGE)
     v[:here, :3] -= shift.astype('f4')
     for chart in own:
         (Path(folder)/f'{chart}.maps').write_bytes(grain.OWN[chart]()[0].tobytes())

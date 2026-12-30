@@ -38,18 +38,22 @@ BEHIND = {'baker': 5, 'chandler': 4, 'draper': 3, 'tailor': 3, 'girdler': 3}
 ONLY_WOMEN = {'housewife', 'maidservant', 'widow', 'countrywoman', 'spinster'}
 
 
+MOST = 5                         # so many sleep under one roof
+
+
 class Town:
     def __init__(self, places):
         self.ids = [it['id'] for it in places['places']]
         self.ward, self.every = '', [it['id'] for it in places['houses']]
-        self.doors = {it['id']: np.array(it['bed'][0][0]) for it in places['houses']}
+        self.doors = {it['id']: np.array(it['yard'][0][0]) for it in places['houses']}
         self.at = {it['id']: np.array(it['at']) for it in places['places']}
         self.sells = {it['id']: it['sells'] for it in places['places'] if 'sells' in it}
         # So many have room on its doorstep.
-        self.beds = {it['id']: len(it['bed'])-(it['id'] == 'york-5') for it in places['houses']}
+        # A hall names more spots than five, for those who sell in the street before it.
+        self.beds = {it['id']: min(len(it['bed']), 5)-(it['id'] == 'york-5') for it in places['houses']}
         self.size = {it['id']: self.room(it) for it in places['places']}
         self.people, self.days, self.rounds, self.names = [], [], [], set()
-        self.lodgers, self.strangers = dict.fromkeys(self.every, 0), 0
+        self.lodgers, self.under, self.strangers = dict.fromkeys(self.every, 0), dict.fromkeys(self.every, 0), 0
         # How many people ever go to a place. More would not find room there.
         self.used, self.known = dict.fromkeys(self.ids, 0), {}
 
@@ -80,8 +84,10 @@ class Town:
         """Where somebody sleeps. Who keeps a shop lives behind it, and when he
         goes out he comes from the nearest door."""
         if shop:
-            return min(self.houses, key=lambda it: np.hypot(*(self.doors[it]-self.at[shop])))
-        free = [it for it in self.houses if self.lodgers[it] < self.beds[it]]
+            most = max(MOST, min(self.under[it] for it in self.houses)+1)
+            return min((it for it in self.houses if self.under[it] < most), key=lambda it: np.hypot(*(self.doors[it]-self.at[shop])))
+        free = [it for it in self.houses if self.lodgers[it] < self.beds[it] and self.under[it] < MOST]
+        free = free or [it for it in self.houses if self.lodgers[it] < self.beds[it]]
         return min(free, key=lambda it: (self.lodgers[it], (self.houses.index(it)*7+n) % len(self.houses)))
 
     def add(self, trade, women, day, rest=None, ages=(20, 62), outside=False, shop=None, office=None):
@@ -104,6 +110,7 @@ class Town:
             self.strangers += 1
         # Strangers too have a place on that doorstep, though they never go there.
         self.lodgers[home] += shop is None
+        self.under[home] += 1
         who = 'york-'+name.lower().replace(' ', '-')
         self.people.append(dict(
             id=who, name=name, called='the '+trade, sex='f' if woman else 'm', age=int(rng.integers(*ages)),

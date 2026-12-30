@@ -179,12 +179,15 @@ class Fields(unittest.TestCase):
 
 
 class Masons(unittest.TestCase):
+    PEN = [('pen', masons.PEN, masons.TURN, (.5*masons.LONG*masons.HURDLE, .5*masons.WIDE*masons.HURDLE))]
+    THINGS = masons.YARD+[q for q in masons.STABLE if q[3]]+PEN
+
     def test_their_things_do_not_stand_in_each_other_or_outside_the_close(self):
         def ring(at, d, half):
             d = np.asarray(d, float)/np.hypot(*d)
             s = np.array([[s*half[0], t*half[1]] for s in np.linspace(-1., 1., 9) for t in np.linspace(-1., 1., 9)])
             return np.asarray(at)+s@np.array([d, [-d[1], d[0]]])
-        things = [(kind, ring(*q)) for kind, *q in masons.YARD+masons.STABLE]
+        things = [(kind, ring(*q)) for kind, *q in self.THINGS]
         for i, (kind, p) in enumerate(things):
             a = np.array(town.PLACES['Castle'] if p[0, 1] < -700. else town.CLOSES['Minster'], float)
             b = np.roll(a, -1, 0)
@@ -192,16 +195,25 @@ class Masons(unittest.TestCase):
             x = a[:, 0]+(p[:, None, 1]-a[:, 1])*(b[:, 0]-a[:, 0])/np.where(b[:, 1] == a[:, 1], 1., b[:, 1]-a[:, 1])
             self.assertTrue(((cut & (p[:, None, 0] < x)).sum(1) % 2 == 1).all(), kind)
             for other, q in things[:i]:
-                # A bench may stand below a roof, and the roofs are one row.
+                # A bench may stand below a roof, the roofs are one row, and sacks lean on sacks.
+                if kind == other and kind in ('Sack', 'Cask', 'Logs'):
+                    continue
                 if not {kind, other} <= {'lodge', 'banker'} or kind == other == 'banker':
                     self.assertGreater(np.hypot(*(p[:, None]-q).transpose(2, 0, 1)).min(), .25, (kind, other))
+
+    def test_the_hay_lies_inside_its_pen(self):
+        d = np.array(masons.TURN)/np.hypot(*masons.TURN)
+        for kind, at, _, half in masons.STABLE:
+            if half is None:
+                q = abs(np.array([d, [-d[1], d[0]]])@(np.array(at)-masons.PEN))
+                self.assertTrue((q+2.1 < self.PEN[0][3]).all(), kind)
 
     def test_nobody_of_the_castle_stands_in_them(self):
         book = json.loads((Path(__file__).parents[2]/'assets/life/york-places.json').read_text(encoding='utf8'))
         spots = [q for p in book['places'] for q in (p['at'], *(o[0] for o in p.get('others', ())))]+[q for w in book['lanes'] for q in w['points']]
         spots = np.array([q for q in spots if -150. < q[0] < 5. and -900. < q[1] < -750.])
         self.assertGreater(len(spots), 20)
-        for kind, at, d, half in masons.YARD+masons.STABLE:
+        for kind, at, d, half in self.THINGS:
             d = np.asarray(d, float)/np.hypot(*d)
             q = np.abs((spots-at)@np.array([d, [-d[1], d[0]]]).T)-half
             self.assertGreater(q.max(1).min(), .3, kind)

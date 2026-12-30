@@ -4829,12 +4829,12 @@
   {
    "id": "york-henry-naburn",
    "name": "Henry Naburn",
-   "called": "the tailor",
+   "called": "the girdler",
    "sex": "m",
    "age": 48,
    "house": null,
    "work": [
-    "tailor"
+    "girdler"
    ],
    "offices": [],
    "reads": false,

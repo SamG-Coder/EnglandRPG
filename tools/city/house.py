@@ -11,6 +11,7 @@ import kit
 import roof
 import stone
 import weather
+import within
 from floor import FINER
 from kit import OAK, UP
 from roof import GAUGE, PITCH, TILE
@@ -89,7 +90,7 @@ class Face:
             # Keep the arrises of a rebate, but let the bole wander between joints.
             swing = h.hand.uniform(-.025, .025, len(a))*np.minimum(1., np.linalg.norm(span, axis=1)/2.)
             bow = kit.unit(np.cross(self.n, span))*swing[:, None]
-        oak = h.oak(len(a)) if not fresh else kit.paint([.34, .198, .095], h.hand, len(a))
+        oak = h.oak(len(a)) if not fresh else kit.paint([.262, .196, .134], h.hand, len(a))
         kit.beams(h.mesh, a, b, width, deep, oak, h.rng, up=self.n, bow=bow, cuts=cuts,
                   caps=self.fine, taper=taper, wander=.002 if self.fine else .0,
                   edge=.014, hewn=.007 if self.fine else 0., checks=1.8 if self.fine else 0.)
@@ -118,17 +119,18 @@ class Face:
         ok = (b-a > .02) & (hi-lo > .02)
         a, b, lo, hi = a[ok], b[ok], lo[ok], hi[ok]
         kit.panels(h.mesh, self.at(b, lo, -.128), -self.u, UP, b-a, hi-lo,
-                   kit.paint(h.coat*[.74, .70, .64], h.rng, len(a), .04, .012), h.rng, h.waves)
+                   kit.paint(h.coat*[.74, .70, .64], h.rng, len(a), .04, .012), h.rng, h.waves, size=.13 if h.within else .27)
 
     def pegs(self, s, z):
         h = self.h
-        if not self.fine or not len(np.atleast_1d(s)):
+        # Nobody looks for them on the wall towards the yard.
+        if not self.fine or not len(np.atleast_1d(s)) or self.n[1] > .5:
             return
         s = np.atleast_1d(s)
         few = len(s)
         out = h.rng.uniform(.010, .030, few)
         kit.rods(h.mesh, self.at(s, z, -.01), self.at(s+h.rng.normal(0., .003, few), z, out),
-                 h.rng.uniform(.010, .0145, few), h.oak(few)*1.12, 'timber', 7)
+                 h.rng.uniform(.010, .0145, few), h.oak(few)*1.12, 'timber', 6, blind=True)
 
     def frame(self, posts, parts=(), every=.62, brace='down', sill=.2, plate=.2, pattern=None):
         """Posts, studs, braces and panels. parts are windows, doors and shops."""
@@ -200,7 +202,7 @@ class Face:
                                       ((.09, .1), (self.length-.09, .1), (self.length-.09, z), (.09, z))],
                              DARK, 'timber')
             self.panel(*np.array(cells).T)
-            if h.within:
+            if h.within or h.opened:
                 self.lining(*np.array(cells).T)
         if pattern in ('rail', 'pair', 'mend'):
             z = .88 if pattern == 'pair' else .46*self.high
@@ -279,6 +281,13 @@ class Face:
         a, b, lo, hi = p['a']+.065, p['b']-.065, .03, p['hi']
         self.beam(p['a'], hi+.06, p['b'], hi+.06, .13, .18, .003)
         self.beam(p['a'], .02, p['b'], .02, .09, .3, .05)
+        if h.opened:
+            # its leaf turns, so it comes as a piece of its own, see doors.py
+            h.leaves.append(dict(at=self.at(a, 0., -.085), along=self.u, out=self.n, wide=b-a, high=hi, yard=bool(p.get('yard'))))
+            # a strip on the posts and one below the lintel, against which it falls to
+            self.beam(np.array([a+.012, b-.012]), np.array([.02, .02]), np.array([a+.012, b-.012]), np.array([hi, hi]), .055, .030, -.034, cuts=2)
+            self.beam(a, hi-.045, b, hi-.045, .13, .030, -.034, cuts=3)
+            return
         self.planks(a, b, lo, hi, -.085)
         # Close the drying joints against the daylight of the opposite wall.
         kit.flat(h.mesh, self.at([p['a'], p['b'], p['b'], p['a']], [0., 0., hi, hi], -.122), DARK, 'timber')
@@ -338,7 +347,8 @@ class Face:
                 leaf.planks(0., wide, lo+.01, hi-.01, 0., .022)
         elif mode == 'inside':
             self.planks(l, l+rng.uniform(.35, .6)*(r-l), lo, hi, -.2, .02, .8)
-        self.room(l, r, lo, hi)
+        if not h.opened:
+            self.room(l, r, lo, hi)
 
     def room(self, l, r, lo, hi):
         """What can be seen through an opening: a dim room, not a black card."""
@@ -356,7 +366,7 @@ class Face:
         self.beam(a, hi+.06, b, hi+.06, .14, .18, .004)
         self.beam(a-.03, lo-.06, b+.03, lo-.06, .13, .22, .03)
         if not p.get('open'):
-            kit.flat(h.mesh, self.at([a, b, b, a], [lo, lo, hi, hi], -.084), DARK, 'timber')
+            kit.flat(h.mesh, self.at([a, b, b, a], [lo, lo, hi, hi], -.084), h.tone*.8 if h.opened else DARK, 'timber')
             self.planks(l, r, lo, .5*(lo+hi)-.005, -.04, .026)
             self.planks(l, r, .5*(lo+hi)+.005, hi, -.04, .026)
             z = np.array([lo+.13, .5*(lo+hi)-.13, .5*(lo+hi)+.13, hi-.13])
@@ -394,11 +404,12 @@ class Face:
 
 class House:
     within = False               # whether one can go in and see the walls from there
+    opened = False               # the same for the storey that is being framed
 
     def __init__(self, wide, rng, storeys=2, courses=56, coat='white', jetty=.5, ground=2.5,
                  upper=2.35, bays=None, brace='down', every=.62, shops=.6, trade=True, fine=True,
                  stone_foot=False, ends=(True, True), louvre=False, sides=(False, False),
-                 parts=None, posts=None, look=roof.Look(1), ends_book=None, here=None):
+                 parts=None, posts=None, look=roof.Look(1), ends_book=None, here=None, enter=False):
         # What is where stays the same when only the look changes.
         self.layout, self.rng = (np.random.default_rng(int(rng.integers(2**62))) for _ in range(2))
         # A separate stream for the carpenter. Neither a peg nor a patch of
@@ -416,26 +427,39 @@ class House:
         self.coat *= self.hand.uniform(.82, 1.02)
         self.deep = depth(courses)-jetty*(storeys-1)
         self.jetty, self.tiles, self.smoke, self.rooms = jetty, [], None, []
+        self.shines = None           # the back wall of a chamber, its middle and half its size
         self.out = jetty*(storeys-1)
         bays = bays or max(1, int(round(wide/3.1)))
         self.posts = np.linspace(.11, wide-.11, bays+1) if posts is None else np.asarray(posts, float)
         self.look = look
         self.high = [ground]+[upper-.08*i for i in range(storeys-1)] if np.isscalar(upper) else [ground, *upper]
-        self.sides, self.boards, self.doors, self.shops = sides, [], [], []
+        self.sides, self.boards, self.doors, self.shops, self.leaves = sides, [], [], [], []
+        # its ground floor, if one can go in, see within.py
+        self.plan = None
+        if stone_foot:
+            # A front of stone has a door and one or two windows of its own.
+            parts = [self.pierced(), *parts[1:]] if parts else None
+            self.stone_row = parts[0] if parts else self.pierced()
+        if enter and parts and any(p['type'] == 'door' for p in parts[0]):
+            own = np.random.Generator(self.hand.bit_generator.jumped(2))
+            above = (jetty, parts[1], self.high[1]) if storeys > 1 else ()
+            self.plan = within.Plan(own, wide, self.deep, parts[0], self.high[0], storeys, *above)
         self.plinth()
         z = .22
         for i, high in enumerate(self.high):
             front = -jetty*i
             if i == 0 and stone_foot:
-                self.masonry(high, parts)
+                self.masonry(high)
             else:
                 bays = list(zip(self.posts[:-1], self.posts[1:]))
                 rows = parts[i] if parts else fronts.above(self.layout, bays, high) if i else fronts.below(
                     self.layout, bays, shops, trade)
                 self.doors += [.5*(p['a']+p['b']) for p in rows if p['type'] == 'door']
+                self.opened = i < 2 and self.plan is not None
                 f = Face(self, (0., front, z), X, -Y, wide, high, fine)
                 f.frame(self.posts, rows, every if i else every*1.15, brace if i else None)
                 self.flanks(front, z, high, i)
+                self.opened = False
             if i+1 < storeys:
                 self.jet(front, z+high)
             z += high
@@ -444,6 +468,8 @@ class House:
         if fine:
             weather.soil(self.mesh, rng)
             self.wash()
+        if self.plan:
+            within.build(self, self.plan)
         self.settle()
         tilt = (0., 0.) if self.within else self.hand.uniform([-.011, -.014], [.011, .014])
         self.lean(*tilt)
@@ -452,6 +478,27 @@ class House:
         """How far hand laid plaster stands out or sinks in at a point."""
         q = p+self.shift
         return .017*(weather.noise(q, .62, 71)-.5)+.007*(weather.noise(q, .21, 72)-.5)
+
+    def solid(self):
+        """Boxes that say where nobody sees or reaches through: the ground floor
+        but for the rooms behind its open boards, the storeys over the street and
+        the roof in steps."""
+        w, d, eaves = self.wide, self.deep, self.eaves
+        first = .22+self.high[0]
+        out = self.plan.solid(self) if self.plan else [np.array([0., -.05, -1.1, w, d, first])]
+        for p in self.shops if not self.plan else ():
+            a, b = p['a']+.05, p['b']-.05
+            out = shut(out, np.array([a, -.3, .22+p['lo'], b, .22, .22+p['hi']]))
+            out = shut(out, np.array([max(p['a']-.10, .13), .22, .10, min(p['b']+.10, w-.13), min(1.7, d-.6), first-.08]))
+        for i in range(2 if self.plan and self.storeys > 1 else 1, self.storeys):
+            out.append(np.array([0., -self.jetty*i-.03, .22+sum(self.high[:i]), w, d, .22+sum(self.high[:i+1])]))
+        front, steps = -self.out, 5
+        half, mid = .5*(d-front), .5*(front+d)
+        for k in range(steps):
+            low, high = (eaves+(self.ridge-eaves)*q/steps for q in (k, k+1))
+            reach = half*(1.-(k+.5)/steps)
+            out.append(np.array([0., mid-reach, low, w, mid+reach, high]))
+        return out
 
     def oak(self, k):
         return kit.paint(self.tone, self.rng, k, .10, .012)
@@ -468,23 +515,51 @@ class House:
                        course=(.16, .26), block=(.2, .5), tone=stone.LIME*.8, spread=.13, foul=.3)
         kit.flat(self.mesh, [[0., -.05, .22], [w, -.05, .22], [w, .1, .22], [0., .1, .22]],
                  stone.LIME*.7, 'lime_mortar')
-        kit.flat(self.mesh, [[0., 0., .1], [w, 0., .1], [w, d, .1], [0., d, .1]], [.14, .11, .08],
-                 'loam', scale=FINER)
+        if not self.plan:
+            z = within.FLOOR
+            kit.flat(self.mesh, [[0., 0., z], [w, 0., z], [w, d, z], [0., d, z]], [.14, .11, .08], 'loam', scale=FINER)
 
-    def masonry(self, high, parts):
-        rng, w = self.rng, self.wide
+    def pierced(self):
+        """What is in a front of stone, as fronts.below has it for one of timber."""
+        w = self.wide
         d = 1.0+self.layout.random()*(w-2.4)
-        holes = [Opening(d+.5, -.2, .5, 1.45, 1.35, .2, .3, 'dark')]
+        out = [dict(type='door', a=d, b=d+1., lo=0., hi=1.90)]
         for s in (d-1.4, d+2.4):
             if .6 < s < w-.6:
-                holes.append(Opening(s, .95, .34, 1.45, 2., .16, .3, 'dark'))
+                out.append(dict(type='window', a=s-.34, b=s+.34, lo=.95, hi=1.88, shut='none'))
+        return sorted(out, key=lambda p: p['a'])
+
+    def masonry(self, high):
+        """The ground floor of a house of stone: a door under a lintel, pointed windows,
+        and the same behind if one can go in."""
+        rng, w = self.rng, self.wide
+        holes = []
+        for p in self.stone_row:
+            mid, half = .5*(p['a']+p['b']), .5*(p['b']-p['a'])
+            if p['type'] == 'door':
+                holes.append(Opening(mid, -.2, half, p['hi'], None, .2, .20, None if self.plan else 'dark'))
+            else:
+                holes.append(Opening(mid, p['lo'], half, 1.45, 2., .16, .20, None if self.plan else 'dark'))
         stone.pierced(self.mesh, (0., -.03, .22), X, -Y, w, high, rng, holes)
         face = Face(self, (0., -.03, .22), X, -Y, w, high)
-        face.planks(d, d+1., -.18, 1.45+.75, -.29)
+        door = next(p for p in self.stone_row if p['type'] == 'door')
+        if self.plan:
+            self.leaves.append(dict(at=face.at(door['a']+.02, 0., -.235), along=X, out=-Y, wide=door['b']-door['a']-.04, high=door['hi'], yard=False))
+        else:
+            face.planks(door['a'], door['b'], -.18, door['hi'], -.29)
         for x, u, n in ((0., -Y, -X), (w, Y, X)):
             o = (x, self.deep if n[0] < 0 else 0., .22)
             stone.wall(self.mesh, o, u, n, self.deep, high, rng)
-        stone.wall(self.mesh, (w, self.deep, .22), -X, Y, w, high, rng)
+        if not self.plan:
+            stone.wall(self.mesh, (w, self.deep, .22), -X, Y, w, high, rng)
+            return
+        back, holes = Face(self, (w, self.deep, .22), -X, Y, w, high), []
+        for p in self.plan.behind():
+            holes.append(Opening(.5*(p['a']+p['b']), -.2 if p['type'] == 'door' else p['lo'], .5*(p['b']-p['a']), p['hi'], None, .14, .20))
+            if p['type'] == 'door':
+                self.leaves.append(dict(at=back.at(p['a']+.02, 0., -.235), along=-X, out=Y, wide=p['b']-p['a']-.04, high=p['hi'], yard=True))
+        stone.pierced(self.mesh, (w, self.deep, .22), -X, Y, w, high, rng, holes)
+        within.lined(self, self.plan, self.stone_row, self.plan.behind(), high)
 
     def flanks(self, front, z, high, storey):
         """The end walls and the back, plainer than the front."""
@@ -497,7 +572,7 @@ class House:
             parts, line = [], [.11, length-.11]
             if style in ('stud', 'rail', 'mend', 'pair', 'arch', 'rubble'):
                 line.insert(1, length*self.hand.uniform(.45, .55))
-            every = {'blind': length, 'mend': 1.65, 'light': 1.46, 'brace': 1.3,
+            every = {'blind': 1.28, 'mend': 1.65, 'light': 1.46, 'brace': 1.3,
                      'arch': 1.16, 'stud': .69, 'wide': 1.8}.get(style, .94)
             brace = {'light': 'down', 'twin': 'up', 'brace': 'down', 'arch': 'up',
                      'wide': 'down', 'shutter': 'up', 'pair': 'down'}.get(style)
@@ -511,9 +586,25 @@ class House:
                                       lo=low, hi=high-.42, shut='closed' if style == 'shutter' or
                                       not self.sides[k] else 'inside'))
             f.frame(line, parts, every, brace, pattern=style)
-        f = Face(self, (w, d, z), -X, Y, w, high, False)
+        f = Face(self, (w, d, z), -X, Y, w, high, self.opened and not storey)
         mid = .5*w
         parts = [dict(type='window', a=mid-.45, b=mid+.45, lo=.9, hi=high-.55, shut='closed')]
+        if self.opened and storey:
+            # Only a chamber without another window has an open one here. Else its wall
+            # is one that may shine after dark, see lived_in in build.py.
+            parts[0]['shut'] = 'none' if self.plan.dark else 'closed'
+            self.opened, others = self.plan.dark, len(self.rooms)
+            f.frame(self.posts, parts, 1., None)
+            del self.rooms[others:]
+            if not self.plan.dark:
+                self.shines = np.array([.5*w, d-.146, z+.5*high]), .5*w-.16, .5*high
+            return
+        if self.opened:
+            # its own posts stand where the doors and the windows of the yard leave room
+            parts = self.plan.behind()
+            free = lambda q: not any(p['a']-.12 < q < p['b']+.12 for p in parts)
+            f.frame([q for q in w-self.posts[::-1] if q in (w-self.posts[0], w-self.posts[-1]) or free(q)], parts, 1., None)
+            return
         f.frame(self.posts, [] if self.within else parts, 1., None)
 
     def jet(self, front, z):
@@ -538,7 +629,12 @@ class House:
                       bow=np.tile([[0., .075, -.03]], (k, 1)), hewn=.005)
         # The underside has to follow the joists when they settle.
         cut = np.linspace(0., w, max(3, round(w/.39)))
-        for lo, hi, h, turn in ((front-j, front+.05, z-.012, -1), (front-j, self.deep, z-.01, 1)):
+        sheets = [(front-j, front+.05, z-.012, -1, cut), (front-j, self.deep, z-.01, 1, cut)]
+        hole = self.plan and front == 0. and self.plan.stairs
+        if hole:
+            sheets[1:] = [(front-j, hole[1], z-.01, 1, cut)]+[
+                (hole[1], self.deep, z-.01, 1, np.linspace(l, r, 4)) for l, r in ((0., hole[0]), (hole[2], w)) if r-l > .02]
+        for lo, hi, h, turn, cut in sheets:
             a, b = cut[:-1], cut[1:]
             q = np.stack([np.stack([x, x*0.+y, x*0.+h], 1)
                           for x, y in ((a, lo), (b, lo), (b, hi), (a, hi))], 1)
@@ -744,6 +840,25 @@ class House:
         if self.smoke:
             x, y, z = self.smoke
             self.smoke = (x+dx*(self.low-.2), y+dy*(self.low-.2), z)
+
+
+def shut(boxes, hole):
+    """The same boxes without what lies in the hole."""
+    out = []
+    for q in boxes:
+        lo, hi = np.maximum(q[:3], hole[:3]), np.minimum(q[3:], hole[3:])
+        if (hi-lo < .001).any():
+            out.append(q)
+            continue
+        rest = np.array(q, float)
+        for k in range(3):
+            for low, high in ((rest[k], lo[k]), (hi[k], rest[3+k])):
+                if high-low > .02:
+                    piece = rest.copy()
+                    piece[k], piece[3+k] = low, high
+                    out.append(piece)
+            rest[k], rest[3+k] = lo[k], hi[k]
+    return out
 
 
 def wall_of_a_room(tall):

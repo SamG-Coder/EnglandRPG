@@ -298,6 +298,9 @@ def lay(city, x, y, cell, frontage, inside, kinds):
     # At a change of owner a few stones are pitched separately, just as
     # at a hole in the road. Leave only scattered stones in deep mud.
     edge = ~full & (gap > .27-.53*cell) & (dirt < .94) & (fall < .16)
+    # Beside a runnel they are pitched one by one as far as its bank, or the
+    # squares of the bed would show there as teeth.
+    along = edge & (dirt < .60) & (gap < .20+.55*cell)
     surface = Tops()
     centres, pieces, repairs = [], [], []
     for key in np.ndindex((round(pitch.period/cell),)*2):
@@ -316,7 +319,7 @@ def lay(city, x, y, cell, frontage, inside, kinds):
                 offset = np.stack([c*x-s*y, s*x+c*y], 2)
                 centres.append((p[rows, None]+offset).reshape(-1, 2))
                 pieces.append(np.tile(ids[-loose:], len(rows)))
-                repairs.append(np.repeat(join[rows], loose))
+                repairs.append(np.repeat((join | along)[rows], loose))
             if loose == len(ids):
                 continue
             # Carry only the heads forward to seat the litter.
