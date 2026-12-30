@@ -47,6 +47,14 @@ class Bounds(unittest.TestCase):
         _, _, left = edges.stretches(Yard(pieces))
         self.assertLess(sum(long for _, long in left), 1.)
 
+    def test_pieces_meet_where_the_border_turns(self):
+        along, up = np.array([1., 0.]), np.array([0., 1.])
+        rows = [(np.array([0., 0.]), along, 2.), (np.array([1.4, 1.2]), up, 2.), (np.array([9., 9.]), up, 1.)]
+        out = bounds.joined(rows)
+        ends = [q for at, d, long in out[:2] for q in (at-.5*(long-.05)*d, at+.5*(long-.05)*d)]
+        self.assertLess(min(np.hypot(*(a-b)) for a in ends[:2] for b in ends[2:]), 1e-6)
+        self.assertEqual(out[2][2], 1.05)
+
 
 if __name__ == '__main__':
     unittest.main()

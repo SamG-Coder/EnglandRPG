@@ -112,6 +112,11 @@ class Place:
                     self.copies(out, p, own-own.min(), np.array(patches[name], float).reshape(-1, 7))
                 else:
                     self.stands(out, sampled(p, own-own.min(), self.pitch))
+        self.stems(out)
+        return out, out & self.tall
+
+    def stems(self, out):
+        """The trees and bushes."""
         for q in self.plants:
             x, y, _ = q['root']
             r = BUSHES.get(q['species'], .45)*q['scale']
@@ -123,7 +128,6 @@ class Place:
                 j0, i0 = max(j[0]-k, 0), max(i[0]-k, 0)
                 part = out[j0:j[0]+k+1, i0:i[0]+k+1]
                 part |= disc[j0-j[0]+k:j0-j[0]+k+part.shape[0], i0-i[0]+k:i0-i[0]+k+part.shape[1]]
-        return out, out & self.tall
 
     def stands(self, out, p):
         i, j, on = self.cells(p[:, :2])

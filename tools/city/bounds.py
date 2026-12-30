@@ -35,7 +35,7 @@ class Built(edges.Place):
             y, x = np.meshgrid(ys[j:j+200], xs, indexing='ij')
             self.z[j:j+200] = city.land_height(x, y)
         self.boxes, self.wet = [np.asarray(boxes, float)], [np.asarray(wet, float).reshape(-1, 4)]
-        self.plants, self.scenes = [], []
+        self.plants, self.scenes = city.trees()+city.lane_trees(), []
         self.city = city
 
     def seen(self):
@@ -48,6 +48,8 @@ class Built(edges.Place):
             rows = np.array(self.city.patches[name], float).reshape(-1, 7)
             if edges.stops(name) and len(v) and len(rows) and np.ptp(v[:, 2]) > edges.LOW:
                 self.copies(out, v[:, :3].astype(float), f, rows)
+        # A trunk is reason enough to stop.
+        self.stems(out)
         return out, out & self.tall
 
 
@@ -93,13 +95,35 @@ def pieces(place, bare, on, long=2.):
     return out
 
 
+def joined(rows, reach=.95):
+    """The same pieces with their ends brought together where two of them nearly meet, so that
+    no gap is left at a corner."""
+    if len(rows) < 2:
+        return rows
+    ends = np.array([[at-.5*long*d, at+.5*long*d] for at, d, long in rows])
+    flat = ends.reshape(-1, 2)
+    gap = np.hypot(*(flat[:, None]-flat[None]).transpose(2, 0, 1))
+    i, j = np.nonzero(np.triu(gap < reach, 1))
+    done = np.zeros(len(flat), bool)
+    for k in np.argsort(gap[i, j], kind='stable'):
+        a, b = i[k], j[k]
+        if a//2 != b//2 and not (done[a] or done[b]):
+            flat[a] = flat[b] = .5*(flat[a]+flat[b])
+            done[a] = done[b] = True
+    out = []
+    for (a, b), row in zip(flat.reshape(-1, 2, 2), rows):
+        long = np.hypot(*(b-a))
+        out.append((.5*(a+b), (b-a)/long, long+.05) if long > .3 else row)
+    return out
+
+
 def close(city, boxes, wet, paling, hedge):
     """Fence the city's bare borders. paling and hedge set one piece of so many metres."""
     place = Built(city, boxes, wet)
     on, bare, all_ = edges.stretches(place, LEAST)
     print('borders with nothing on them', round(float(bare.sum()*PITCH)), 'm in', len(all_), 'stretches', [(np.round(at).astype(int).tolist(), round(float(long))) for at, long in all_[:12]])
     count = 0
-    for at, d, long in pieces(place, bare, on):
+    for at, d, long in joined(pieces(place, bare, on)):
         _, side = city.ground.wall_side(*at[:, None])
         # The lane to the village has hedges of its own.
         if getattr(city, 'lane', None) is not None and city.lane.holds(*(at+city.lane.shift[:2])[:, None], 30., 1.)[0]:
