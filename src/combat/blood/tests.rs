@@ -615,6 +615,31 @@ fn a_long_fight_stays_inside_its_fixed_storage() {
     println!("{:?} worst {worst:?} {b:?}", s.gauge());
 }
 
+/// Every drop asks for room again as it runs. After a killing each picture used
+/// to wait longer than the last one for the same answer.
+#[test]
+fn blood_that_finds_no_room_takes_no_more_time() {
+    let room = Room::new(0.);
+    let [free, full] = [false, true].map(|full| {
+        let mut s = stage(true);
+        if full {
+            s.fill_up();
+        }
+        let start = std::time::Instant::now();
+        for i in 0..12 {
+            let z = 0.95 + 0.3 * (i as f32 * 0.618).fract();
+            room.strike(&mut s, deep(i % 2, i as f32 * 2.4, z, 0.03));
+            for _ in 0..30 {
+                room.pass(&mut s, 1. / 60.);
+            }
+        }
+        let b = s.balance();
+        println!("full {full}: {:?}, {:?} {b:?}", start.elapsed(), s.gauge());
+        start.elapsed()
+    });
+    assert!(full < 4 * free, "{full:?} instead of {free:?}");
+}
+
 #[test]
 fn the_shader_reads_the_same_storage() {
     use super::atlas::{CUTS, PAGES, RECEIVERS, SLOTS, WORDS};

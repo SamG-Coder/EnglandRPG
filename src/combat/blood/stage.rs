@@ -765,6 +765,11 @@ impl Stage {
         self.books.shed += f64::from(volume);
     }
 
+    #[cfg(test)]
+    pub fn fill_up(&mut self) {
+        self.field.atlas.fill_up();
+    }
+
     pub fn advance(
         &mut self,
         dt: f32,

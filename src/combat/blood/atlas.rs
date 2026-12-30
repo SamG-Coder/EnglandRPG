@@ -302,10 +302,7 @@ impl Atlas {
         owner: Owner,
         hidden: bool,
     ) -> Option<u16> {
-        let start = slot(key);
-        let entry = (0..REACH)
-            .map(|i| (start + i) % SLOTS)
-            .find(|&i| self.table[i][0] == 0)?;
+        let entry = self.room(class, key)?;
         let page = if let Some(page) = self.free[class].pop() {
             page
         } else {
@@ -323,6 +320,18 @@ impl Atlas {
         q.entries.push(entry as u32);
         self.touch(page);
         Some(page)
+    }
+
+    /// Where the table would keep this key, if its class has a page left.
+    pub fn room(&self, class: usize, key: u32) -> Option<usize> {
+        let [next, end] = self.ranges[class];
+        if self.free[class].is_empty() && next == end {
+            return None;
+        }
+        let start = slot(key);
+        (0..REACH)
+            .map(|i| (start + i) % SLOTS)
+            .find(|&i| self.table[i][0] == 0)
     }
 
     /// Where the table keeps a key that it holds.
@@ -390,6 +399,13 @@ impl Atlas {
             page = (page + 1) % PAGES;
         }
         self.due = (page, owed);
+    }
+
+    /// Nothing more finds room on the bodies.
+    #[cfg(test)]
+    pub fn fill_up(&mut self) {
+        self.free[0].clear();
+        self.ranges[0][0] = self.ranges[0][1];
     }
 
     pub fn used(&self) -> usize {

@@ -257,6 +257,11 @@ impl Field {
             brick,
         };
         let class = usize::from(c.stuff == Stuff::Steel);
+        // Every drop asks again as it runs. The search below is far too slow
+        // for that once nothing has room any more.
+        if self.atlas.room(class, key).is_none() {
+            return false;
+        }
         let (p, n) = c.sheet.middle(brick);
         let hidden = self.over(coat, p, n).is_some();
         let Some(new) = self.atlas.open_under(class, key, 0, owner, hidden) else {
