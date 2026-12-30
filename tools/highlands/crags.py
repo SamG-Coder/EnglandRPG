@@ -337,13 +337,14 @@ def sheet(land, box=None, many=HANDS):
     far, _ = cliff.smooth_land(at)
     blocks = np.unique(np.floor(at[abs(far) < 2.4]/BLOCK).astype(int), axis=0)
     # and all round them, for a rib may reach over the edge of what is bare
-    beside = np.stack(np.meshgrid(*[(-2, -1, 0, 1, 2)]*3, indexing='ij'), -1).reshape(-1, 3)
+    beside = np.stack(np.meshgrid(np.arange(-4, 5), np.arange(-4, 5), np.arange(-2, 3), indexing='ij'), -1).reshape(-1, 3)
+    beside = beside[np.hypot(beside[:, 0], beside[:, 1]) < 4.2]
     blocks = np.unique((blocks[:, None]+beside).reshape(-1, 3), axis=0)
     # What lies a metre deep and more is never seen.
     middle = (blocks+.5)*BLOCK
     far = cliff.smooth_land(middle)[0]
     # A rib whose foot is bare reaches into the next blocks, and without them it would stand open.
-    show = np.max([cliff.smooth_land(middle+BLOCK*np.array([a, b, 0.]))[1] for a in (-2., -1., 0., 1., 2.) for b in (-2., -1., 0., 1., 2.)], 0)
+    show = np.max([cliff.smooth_land(middle+BLOCK*np.array([a, b, 0.]))[1] for a in (-4., -2., -1., 0., 1., 2., 4.) for b in (-4., -2., -1., 0., 1., 2., 4.)], 0)
     blocks = blocks[(far > -1.55) & (far < 2.4) & (show > .02)]
     middle = (blocks+.5)*BLOCK
     seen = np.min([reach(rock, middle+BLOCK*.3*np.array(q)) for q in ((0, 0, 0), (1, 1, 1), (1, -1, -1), (-1, 1, -1), (-1, -1, 1))], 0)
@@ -364,7 +365,7 @@ def made(cliff, hands, blocks, level):
     f = f[good[own[f[:, 0]]]]
     # what lies deep in the earth is left out
     far = cliff.smooth_land(v)[0]
-    f = f[(far[f] > -1.0).any(1)]
+    f = f[(far[f] > -1.4).any(1)]
     use, f = np.unique(f, return_inverse=True)
     v, size, f = v[use], size[use], f.reshape(-1, 3)
     v, n = nets.eased(*nets.pulled(hands, v, size), f)
