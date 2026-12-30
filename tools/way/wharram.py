@@ -3,6 +3,7 @@ hedge round its land, and the country beyond. One addition in the form that
 src/scene/annex.rs reads.
 
     python tools/way/wharram.py OUT_FOLDER VILLAGE"""
+import collections
 import json
 import re
 import sys
@@ -188,7 +189,8 @@ class Wharram(city_build.City):
                 break
             q = front(float(ends.pop()), out)
             self.stood(name, q, f.along, high(q), rng)
-        block = front(door+rng.choice([-1., 1.])*rng.uniform(2.6, 3.4), rng.uniform(2.4, 3.6))
+        # The yard of the ale-wife is for her guests.
+        block = front(door+rng.choice([-1., 1.])*rng.uniform(2.6, 3.4), rng.uniform(2.4, 3.6) if t.kind != 'ale' else .5)
         self.prototype(OWN+'Chopping block', lambda: ruins.chopping(self.own('chopping'))).append([*block, high(block), rng.uniform(0., 6.28), 1., 0., 0.])
         self.taken.append(stamford.yards_rect(block, (1., 0.), (.24, .24)))
         # the dung lies where the beasts are, or behind the house
@@ -553,22 +555,58 @@ class Wharram(city_build.City):
 
     # the file
 
+    def stands(self, at, out, many, room=.50, others=(), away=1.9, apart=.95, wide=7., toft=None):
+        """So many free places near a point, each with so much room round it and so far
+        from the next one and from the others, the nearest first."""
+        along = np.array([-out[1], out[0]])
+        a, b = np.meshgrid(np.arange(.3, 7., .25), np.arange(-wide, wide+.01, .25))
+        q = at+a.reshape(-1, 1)*out+b.reshape(-1, 1)*along
+        if toft is not None:
+            u, v = toft.own(*q.T)
+            q = q[(u > 1.) & (u < toft.wide-1.) & (v > 1.) & (v < toft.deep-1.)]
+        boxes = self.boxes
+        near = boxes[(abs(.5*(boxes[:, 0]+boxes[:, 2])-at[0]) < wide+5.+.5*(boxes[:, 2]-boxes[:, 0])) & (abs(.5*(boxes[:, 1]+boxes[:, 3])-at[1]) < wide+5.+.5*(boxes[:, 3]-boxes[:, 1]))]
+        d = np.maximum(np.maximum(near[None, :, :2]-q[:, None], q[:, None]-near[None, :, 2:]), 0.)
+        q = q[np.hypot(d[..., 0], d[..., 1]).min(1) > room]
+        out_ = []
+        for p in q[np.argsort(np.hypot(*(q-at-out*.8).T))]:
+            if all(np.hypot(*(p-o)) > apart for o in out_) and all(np.hypot(*(p-o)) > away for o in others):
+                out_.append(p)
+            if len(out_) == many:
+                break
+        assert len(out_) == many, (at, many, len(out_))
+        return out_
+
     def people(self):
         """Where those who live there sleep, eat and work in the yard, for
         assets/life/places.json. src/parish/rounds.rs sends them there."""
         file = HERE.parents[1]/'assets'/'life'/'places.json'
         text = file.read_text(encoding='utf8')
-        said = lambda q, way: json.dumps([[round(float(v), 2) for v in q], [round(float(v), 2) for v in unit(np.asarray(way, float))]])
+        folk = json.loads((HERE.parents[1]/'assets'/'story'/'residents.json').read_text(encoding='utf8'))['people']
+        lives = collections.Counter(p['house'] for p in folk)
+        self.boxes = np.concatenate([stamford.stops(self), np.array(self.land.site['barriers'], float)])
+        said = lambda q, way: json.dumps([[round(float(v), 2)+0. for v in q], [round(float(v), 2)+0. for v in unit(np.asarray(way, float))]])
         for it in self.homes:
             spots = [said(q, way) for q, way in it.places(.68)]
             entry = re.search(rf'    {{ "id": "{it.name}".*?}}(?=,?\n)', text, re.S)
             if entry is None or len(spots) < 3:
                 continue
             at, out = it.front
-            along = np.array([-out[1], out[0]])
-            yard = [said(at+out*1.6+along*k*1.3, out+along*.3*k) for k in (0, 1, -1)]
-            rows = ',\n      '.join(f'"{what}": [{", ".join(some)}]' for what, some in (('bed', spots[:8]), ('table', spots[:min(6, len(spots))]), ('yard', yard)))
+            many = lives[it.name]
+            drinks = []
+            if it.name == 'west-3':
+                # Those who drink with the ale-wife stand and sit before her door.
+                # Up to forty come there in the course of a month, and each has his place in
+                # a ring that grows.
+                t = next(h.toft for h in self.held if h.toft.name == it.name)
+                ring, = self.stands(t.there(np.array([.5*t.wide, 15.])), -t.into, 1, 3.9, wide=3., toft=t)
+                bench, = self.stands(at+out*.8+np.array([-out[1], out[0]])*2.2, out, 1, .75, [ring], 3.0)
+                drinks = [('alehouse', ring), ('ale-bench', bench)]
+            yard = [said(q, out) for q in self.stands(at, out, max(3, many), others=[q for _, q in drinks])]
+            rows = ',\n      '.join(f'"{what}": [{", ".join(some)}]' for what, some in (('bed', spots[:8]), ('table', spots[:max(6, many)]), ('yard', yard)))
             text = text[:entry.start()]+f'    {{ "id": "{it.name}", "basis": "{BASIS}",\n      {rows} }}'+text[entry.end():]
+            for name, q in drinks:
+                text = re.sub(rf'("id": "{name}", "at": )\[[^\]]*\]', lambda m: m[1]+json.dumps([round(float(v), 2) for v in q]), text)
         lane = json.dumps([list(p) for p in NORTHWARDS[:-1]])
         if NORTH_LANE not in text:
             text = text.replace('    { "name": "On to Malton"', f'    {{ "name": "{NORTH_LANE}", "points": {lane} }},\n    {{ "name": "On to Malton"', 1)

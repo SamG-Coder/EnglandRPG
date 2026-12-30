@@ -76,7 +76,7 @@ def east(s, wide, *more, **how):
 TOFTS = (
     Toft('west-1', (-39.5, -81.), N, 19., 31., 'Old', 'Byre', kind='plain', out=9.),
     Toft('west-2', (-4.5, -50.5), W, 16., 38., 'Broad', 'Barn', kind='rich'),
-    Toft('west-3', (-4., -33.8), W, 14., 34., 'Low', kind='ale'),
+    Toft('west-3', (-4., -33.8), W, 14., 34., 'Low', kind='ale', garden=False),
     Toft('west-7', (-1.6, 42.), W, 17.5, 38., 'Long', 'Barn', kind='rich'),
     Toft('west-8', (1., 83.5), W, 15., 34., 'Old', kind='bare'),
     Toft('west-9', (1., 99.), W, 18., 34., 'Broad', 'Byre', kind='plain'),
