@@ -21,8 +21,8 @@ pub enum Place {
 }
 
 impl Place {
-    /// There are officers, a pillory and people who judge him.
-    pub fn has_law(self) -> bool {
+    /// There is a pillory, and there are people who judge him before it.
+    pub fn has_pillory(self) -> bool {
         matches!(self, Self::Wharram | Self::York)
     }
 }
@@ -69,7 +69,7 @@ fn what_lies_about_in_the_village_waits_there_for_him() {
     it.arrives(Place::York);
     assert!(it.lying.is_empty() && it.stood.is_none());
     // The officers there have swords of their own.
-    let keep = super::bounty::officers().count();
+    let keep = super::Court::of(Place::York).unwrap().officers().count();
     assert_eq!(it.things().count(), all + keep);
     it.lay(Thing::new("torch"), [2.; 3], 0.);
     let text = serde_json::to_string(&it).unwrap();

@@ -1,0 +1,41 @@
+{
+ "about": "Places with officers of their own, who take money for a broken peace or lock him in. 'officers' names them where the people of the place do not say so themselves. 'chest' keeps what is taken from him, 'prison' is what they call it, 'cell' is the place in it where he goes about until they let him out, and without one the days go by in the dark. 'out' is where they let him go. 'cells' is how often they only lock him in, and without it nothing worse is done there: there is no pillory and no block. 'killing' is for how many days they keep somebody who has killed, and he pays with all that he has. 'says' puts their words in the place of those of the village. docs/history/punishments.md and highlands.md have the sources; E is evidence, R reconstruction and C something we decided.",
+ "courts": [
+  {
+   "place": "york",
+   "chest": "york-kidcote",
+   "prison": "the kidcote",
+   "cell": "cell",
+   "out": "cell-door",
+   "cells": 2,
+   "drew": "Nobody draws a sword in these streets.",
+   "blood": "You have shed blood in this city.",
+   "says": [
+    ["the constable", "the serjeant"],
+    ["The constable", "The serjeant"],
+    ["in this lane", "in this street"],
+    ["in the village", "in the city"],
+    ["man of this village", "man of this city"]
+   ],
+   "basis": "E, the kidcotes on Ouse Bridge and the serjeants of the city"
+  },
+  {
+   "place": "urquhart",
+   "officers": ["north-fergus", "north-malcolm", "north-gillanders", "north-angus", "north-colin"],
+   "chest": "north-gatehouse",
+   "prison": "the gatehouse",
+   "out": "nether-talk",
+   "killing": 40,
+   "drew": "Nobody draws a sword before this gate.",
+   "blood": "You have shed blood under the king's roof.",
+   "says": [
+    ["the constable", "the porter"],
+    ["The constable", "The porter"],
+    ["in this lane", "by this gate"],
+    ["in the village", "in the castle"],
+    ["man of this village", "man of this glen"]
+   ],
+   "basis": "R, the porter of a royal castle kept its prisoners in the gatehouse. R, in the north a killer paid the kin of the dead man, the cro. C the days"
+  }
+ ]
+}

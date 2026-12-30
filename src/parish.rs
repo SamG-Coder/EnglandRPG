@@ -8,6 +8,7 @@ mod bounty;
 mod calendar;
 mod calling;
 mod cast;
+mod court;
 mod death;
 mod debt;
 mod deeds;
@@ -39,9 +40,10 @@ pub mod words;
 mod work;
 mod yard;
 pub use beat::{Beat, Met};
-pub use bounty::{Cell, is_officer};
+pub use bounty::Cell;
 pub use calling::{Calling, Never, Service, Task};
 pub use cast::Cast;
+pub use court::{Court, is_officer};
 pub use death::Reason;
 pub use debt::Debt;
 pub use deeds::{
@@ -233,7 +235,7 @@ pub struct Parish {
     pub judged: Vec<Judged>,
     #[serde(default)]
     pub doom: Option<Doom>,
-    /// He sits in the kidcote of York.
+    /// He sits in the prison of that place, such as the kidcote of York.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cell: Option<Cell>,
     /// Where he is, and what lies about in the places where he is not.
