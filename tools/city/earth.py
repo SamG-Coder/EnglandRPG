@@ -591,7 +591,7 @@ class Earth(land.Ground):
         # Open water has boxes of its own.
         inner = inner | self.water_at(x, y)
         houses = self.entered(x, y) & ~inner
-        both = [self.fine.barriers(taken, rooms, limit), g.barriers(taken, rooms, limit, inner | houses), self.finer(taken, rooms, houses)]
+        both = [self.fine.barriers(taken, rooms, limit), g.barriers(taken, rooms, limit, inner | houses), self.indoors(taken, rooms, houses)]
         return np.concatenate(both)
 
     # the doors that people go through, as doors.py hangs them, and the halls behind them
@@ -617,7 +617,7 @@ class Earth(land.Ground):
             on[i, j] |= np.hypot(x[i, None]-mid[0], y[None, j]-mid[1]) < self.NEAR
         return on
 
-    def finer(self, taken, rooms, cells):
+    def indoors(self, taken, rooms, cells):
         """What is solid within some cells of the wide map, on squares of half their size."""
         g, size = self.wide, self.TILE
         side, step = size*self.PARTS, g.step/self.PARTS

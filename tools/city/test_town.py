@@ -199,7 +199,7 @@ class Doorways(unittest.TestCase):
             it = SimpleNamespace(wide=wide, TILE=32, PARTS=2, NEAR=earth.Earth.NEAR, homes=(),
                                  hung=[dict(at=(mid-.37*d).tolist(), yaw=float(np.arctan2(d[1], d[0])), wide=.74, barred=False)])
             on = earth.Earth.entered(it, x, x)
-            boxes = earth.Earth.finer(it, wall, [], on)
+            boxes = earth.Earth.indoors(it, wall, [], on)
             self.assertGreater(len(boxes), 1)
             # as household.out_of_reach asks
             a = np.linspace(-1.2, 1.2, 97)
