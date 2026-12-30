@@ -49,7 +49,7 @@ pub(super) const UP: &str = "       W   Get up";
 const SLEEP: usize = usize::MAX - 1;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
-enum Goal {
+pub(super) enum Goal {
     #[default]
     Up,
     Sit,
@@ -153,7 +153,7 @@ impl Approach {
 }
 
 #[derive(Clone, Copy, Debug, Default)]
-struct Body {
+pub(super) struct Body {
     down: Course,
     laid: Course,
     asleep: Course,
@@ -161,7 +161,7 @@ struct Body {
 }
 
 impl Body {
-    fn step(&mut self, goal: Goal, dt: f32) {
+    pub fn step(&mut self, goal: Goal, dt: f32) {
         let sleeps = goal == Goal::Sleep && self.laid.at >= 1.;
         self.asleep.step(sleeps, SLEEPING, dt);
         let lies = goal >= Goal::Lie && self.down.at >= SEATED || self.asleep.at > 0.4;
@@ -174,7 +174,12 @@ impl Body {
         self.down.step(sits, SITTING, dt);
     }
 
-    fn posture(self) -> Posture {
+    /// He is on his feet.
+    pub fn stands(self) -> bool {
+        self.down.at <= 0.
+    }
+
+    pub fn posture(self) -> Posture {
         Posture {
             down: self.down.at,
             laid: self.laid.at,

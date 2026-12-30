@@ -1,7 +1,8 @@
 //! Nobody sees the inside of a house in York, and the scene ends in its
 //! streets. Whoever has come home there or has left that part of the city is
 //! out of sight until his hour comes, in nobody's way. He goes and comes back
-//! while nobody looks at that doorstep.
+//! while nobody looks at that doorstep. Whoever has a bed of his own in a house
+//! that one can enter lies in it (seats.rs).
 use super::*;
 
 /// Seconds after which he looks out again if somebody is there.
@@ -40,7 +41,7 @@ impl Village {
             }
             let does = self.rounds.places[man.place].does;
             let home = matches!(man.goes, Goes::Nowhere) && man.round.is_some();
-            let inside = home && matches!(does, Act::Sleep | Act::Away);
+            let inside = home && matches!(does, Act::Sleep | Act::Away) && !self.has_bed(i);
             if !inside || now.parish.hidden.contains(&man.who) || self.fights(i, now) {
                 continue;
             }

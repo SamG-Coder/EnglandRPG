@@ -23,6 +23,7 @@ mod doors;
 mod errands;
 mod eyes;
 mod manners;
+mod seats;
 mod talk;
 mod wounds;
 
@@ -129,6 +130,9 @@ struct Villager {
     rail: Option<(usize, [Vec3; 2])>,
     grip: f32,
     eyes: Eyes,
+    /// The bed or the bench that he uses, and how far he is with that.
+    seat: Option<usize>,
+    body_rests: rest::Body,
     /// How often the player has spoken to him at this place, and when he last
     /// asked the player to let him pass.
     said: [usize; 2],
@@ -166,6 +170,8 @@ struct Village {
     /// now.
     riders: Vec<(String, [Vec2; 2])>,
     carried: Vec<usize>,
+    /// The beds and benches that this place has for them.
+    seats: Vec<crate::people::Seat>,
     words: Words,
 }
 
@@ -244,6 +250,13 @@ impl Folk {
         village.map_or(vec![], |it| std::mem::take(&mut it.names))
     }
 
+    /// What they can sit and lie on there.
+    pub fn has_seats(&mut self, seats: &[crate::people::Seat]) {
+        if let Some(village) = &mut self.0 {
+            village.has_seats(seats);
+        }
+    }
+
     /// These sit on something that goes about, or climb up to it, and have that
     /// side before them. Everybody else goes his own ways.
     pub fn ridden(&mut self, who: Vec<(String, [Vec2; 2])>) {
@@ -296,6 +309,8 @@ impl Village {
                 rail: None,
                 grip: 0.,
                 eyes: Eyes::new(all.len()),
+                seat: None,
+                body_rests: rest::Body::default(),
                 said: [0; 2],
                 asks: None,
             });
@@ -342,6 +357,7 @@ impl Village {
             brought: vec![],
             riders: vec![],
             carried: vec![],
+            seats: vec![],
             words: Words::default(),
         })
     }
@@ -598,6 +614,7 @@ impl Village {
         man.asked = Some((self.questions, place));
         let mut closed = manners::half_shut(now);
         closed.extend(before.map(Closed::person));
+        closed.extend(now.stands.iter().copied());
         self.finder.ask((i, self.questions), [at, spot], closed)
     }
 
@@ -961,8 +978,11 @@ impl Village {
                 continue;
             }
             self.look_up(i, now);
-            self.go_on(i, now, frames)?;
+            if !self.sits(i) || self.has_seat(i) {
+                self.go_on(i, now, frames)?;
+            }
         }
+        self.sit(leap, now);
         for i in 0..self.bodies {
             let man = &self.all[i];
             let from = self.stand(i, now).zip(man.called);
@@ -1073,7 +1093,9 @@ impl Village {
             if let Some(bout) = &mut now.bout {
                 bout.duel.rest(i + 1, &mut theirs[n]);
             }
-            frames.push(theirs[n].clone());
+            let mut frame = theirs[n].clone();
+            self.rests(i, &mut frame, now.floor);
+            frames.push(frame);
         }
     }
 

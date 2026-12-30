@@ -146,6 +146,8 @@ pub(super) struct Now<'a> {
     moved: &'a mut Option<[Vec2; 2]>,
     /// The horse that he leads, for whoever comes their way.
     led: &'a mut Vec<crate::ways::Body>,
+    /// The cart and its horse, for whoever looks for a way round them.
+    stands: &'a mut Vec<crate::ways::Closed>,
 }
 
 impl Now<'_> {
@@ -345,12 +347,15 @@ const ANYWHERE: [usize; 12] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 20];
 /// Those that work in York as well: its sellers, its law, and what that does to
 /// him.
 const CITY: [usize; 3] = [11, 13, 19];
+/// And those at Loch Ness: who sells something, and the hazel on the slope.
+const GLEN: [usize; 2] = [11, 17];
 
 fn works_at<S>(place: Place, all: [S; 21]) -> impl Iterator<Item = (usize, S)> {
     let here = move |who| {
         let own = match place {
             Place::Wharram => true,
             Place::York => CITY.contains(&who),
+            Place::Urquhart => GLEN.contains(&who),
             _ => false,
         };
         own || ANYWHERE.contains(&who)
@@ -437,6 +442,7 @@ pub(super) struct Living {
     jumped: bool,
     moved: Option<[Vec2; 2]>,
     led: Vec<crate::ways::Body>,
+    stands: Vec<crate::ways::Closed>,
     /// He has just come over a lock.
     came: bool,
     /// A morning has come since the one that is kept for him (`Parish`).
@@ -511,6 +517,7 @@ macro_rules! now {
             passage: &mut $it.passage,
             moved: &mut $it.moved,
             led: &mut $it.led,
+            stands: &mut $it.stands,
         }
     };
 }
@@ -570,6 +577,7 @@ impl Living {
             jumped: false,
             moved: None,
             led: vec![],
+            stands: vec![],
             came: false,
             file,
             unsaved: None,
@@ -665,13 +673,25 @@ impl Living {
         self.systems.doom.settle(walks.clone(), place, floor);
         self.systems.law.settle(walks.clone());
         self.systems.lying.settle(walks.first().cloned());
+        if place == Place::Urquhart {
+            self.systems
+                .wood
+                .settle(walks.first().cloned(), place, floor);
+        }
         if place != Place::Wharram {
             let (cast, doubles) = (&self.cast, &self.doubles);
-            return (self.systems.folk).settle(place, walks, cast, doubles, now, floor);
+            (self.systems.folk).settle(place, walks, cast, doubles, now, floor)?;
+            if place == Place::Urquhart {
+                let seats = scene.site.as_ref().map_or(&[][..], |it| &it.seats);
+                self.systems.folk.has_seats(seats);
+            }
+            return Ok(());
         }
         // The work and the herbs of the village are nowhere else.
         self.systems.labour.settle(walks.clone(), floor);
-        self.systems.wood.settle(walks.first().cloned(), floor);
+        self.systems
+            .wood
+            .settle(walks.first().cloned(), place, floor);
         self.systems.watching.settle(walks.clone(), floor);
         self.systems.watching.hang(scene);
         self.systems.herbs.settle(walks.clone(), scene, floor);
