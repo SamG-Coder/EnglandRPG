@@ -23,6 +23,7 @@ pub(super) struct Ways {
 }
 
 /// He is on his way to another place.
+#[derive(Default)]
 pub(super) struct Trip {
     to: Place,
     /// Without one he wakes up there, or has only come out of a lock.
@@ -30,6 +31,8 @@ pub(super) struct Trip {
     lock: Option<&'static Lock>,
     /// The leg of a journey that begins there.
     leg: Option<Travels>,
+    /// The state in which he opens his eyes on a cart that has gone on.
+    dreams: Option<Box<Parish>>,
     /// The state with which he wakes up.
     wakes: Option<Box<Parish>>,
     age: f32,
@@ -122,12 +125,8 @@ impl Ways {
             self.trip = Some(Trip {
                 to: road.to,
                 road: Some(road),
-                lock: None,
-                leg: None,
-                wakes: None,
-                age: 0.,
                 line: legend::kept(format!("The road to {}", road.to.name())),
-                ready: false,
+                ..Trip::default()
             });
         }
     }
@@ -137,18 +136,47 @@ impl Ways {
     pub fn wake(&mut self, parish: Parish) {
         self.trip = Some(Trip {
             to: parish.place,
-            road: None,
-            lock: None,
-            leg: None,
             wakes: Some(Box::new(parish)),
             age: FADE + READS,
-            line: "",
-            ready: false,
+            ..Trip::default()
         });
     }
 }
 
 impl Living {
+    /// He has shut his eyes beside a carrier, and opens them when they are
+    /// nearly there.
+    pub(super) fn sleeps_on_the_way(&mut self) {
+        if self.ways.trip.is_some() || self.passage.is_some() {
+            return;
+        }
+        let Some((mut then, seconds)) = self.parish.sleeps_on_the_way() else {
+            // They have come near while he fell asleep.
+            self.parish.paid.iter_mut().for_each(|it| it.sleeps = false);
+            return;
+        };
+        if then.place == self.parish.place {
+            self.parish.paid.iter_mut().for_each(|it| it.sleeps = false);
+            self.passage = Some(Passage {
+                seconds,
+                asleep: true,
+                age: 0.,
+                line: "",
+            });
+            return;
+        }
+        torch::burn_down(&mut then, seconds, &self.kinds);
+        let dawn = self.parish.now.next(MORNING);
+        if dawn.since(then.now) <= 0. {
+            then.dawns();
+        }
+        self.ways.trip = Some(Trip {
+            to: then.place,
+            dreams: Some(Box::new(then)),
+            ..Trip::default()
+        });
+    }
+
     /// The place behind this lock was not there in time. The picture is dark
     /// until it is, and no time goes by.
     pub fn goes_over_in_the_dark(&mut self, lock: &'static Lock) {
@@ -158,13 +186,9 @@ impl Living {
         }
         self.ways.trip = Some(Trip {
             to: lock.to,
-            road: None,
             lock: Some(lock),
-            leg: None,
-            wakes: None,
-            age: 0.,
             line: legend::kept(lock.to.name().into()),
-            ready: false,
+            ..Trip::default()
         });
     }
 
@@ -177,13 +201,9 @@ impl Living {
         let to = next.here().place;
         self.ways.trip = Some(Trip {
             to,
-            road: None,
-            lock: None,
             leg: Some(next),
-            wakes: None,
-            age: 0.,
             line: legend::kept(to.name().into()),
-            ready: false,
+            ..Trip::default()
         });
     }
 
@@ -231,8 +251,8 @@ impl Living {
     /// one that is, and the state with which he arrives there.
     pub fn sets_out(&self) -> Option<(Place, Parish)> {
         let trip = self.ways.trip.as_ref().filter(|it| it.is_over())?;
-        if let Some(wakes) = &trip.wakes {
-            return Some((trip.to, Parish::clone(wakes)));
+        if let Some(there) = trip.wakes.as_ref().or(trip.dreams.as_ref()) {
+            return Some((trip.to, Parish::clone(there)));
         }
         let mut parish = self.parish.clone();
         if let Some(next) = trip.leg {

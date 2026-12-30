@@ -2,7 +2,7 @@
 use super::*;
 use crate::{
     combat::{Duel, tests::mannequins},
-    parish::Act,
+    parish::{Act, Lock},
     viewer::bout::{Lead, World},
     viewer::player::Player,
     weather::Sample,
@@ -163,6 +163,36 @@ impl Stage {
     ) -> Self {
         let rounds = Rounds::of(places, rounds).unwrap();
         Self::new(cast, Box::leak(Box::new(rounds)), floor, eye)
+    }
+
+    /// One of the places of the game with its own days, on level ground.
+    pub(in crate::viewer::living) fn real(cast: &[&str], place: Place, eye: Vec2) -> Self {
+        let edge = Vec2::splat(700.);
+        // Each of them lies as high as the locks between them have it.
+        let high = match place {
+            Place::Way => 40.,
+            Place::York => 86.8,
+            _ => 0.,
+        };
+        let floor = Footing::level([-edge, edge], eye).unwrap();
+        let mut it = Self::new(cast, Rounds::at(place), floor.lies_at(high), eye);
+        it.living.systems.place = place;
+        it.living.parish.arrives(place);
+        it
+    }
+
+    /// He goes over a lock into that place, as `Live::crosses` has it. Returns
+    /// the one that he leaves.
+    pub(in crate::viewer::living) fn crosses(&mut self, mut there: Self, lock: &Lock) -> Self {
+        assert!(self.living.may_cross(&there.living));
+        let by = lock.shift();
+        (there.living).takes_over(&mut self.living, lock, &mut there.floor);
+        there.bout.takes_over(&mut self.bout, by);
+        there.view = self.view;
+        there.view.eye += by;
+        there.player = Player::standing(there.bout.duel.walk(0), there.view);
+        there.weather = self.weather;
+        std::mem::replace(self, there)
     }
 
     /// He is on his feet again. His legs do not bear it when a test pushes him

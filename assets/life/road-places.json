@@ -1,6 +1,42 @@
 {
  "about": "What the people of the journey need in the places through which it goes, beside those of the place itself: where they stand, their days and who they are, in the form of places.json and rounds.json. Whoever is away waits where nobody sees him until something happens. Made by tools/highlands/carriage.py, so change it there. The basis says E for evidence, R for reconstruction and C for something we decided.",
  "at": {
+  "Way": {
+   "places": [
+    {
+     "id": "road-heap",
+     "at": [-119.5, 138.0],
+     "faces": [-0.95, 0.31],
+     "does": "work",
+     "basis": "R, the heap of a collier in the wood"
+    }
+   ],
+   "days": [
+    {
+     "id": "burns",
+     "basis": "R",
+     "legs": [
+      {
+       "from": 0.0,
+       "to": "road-heap"
+      },
+      {
+       "from": 12.0,
+       "to": "road-heap"
+      }
+     ]
+    }
+   ],
+   "rounds": [
+    {
+     "who": "road-collier",
+     "work": "burns",
+     "rest": "burns",
+     "lodges": "road",
+     "pace": 1.25
+    }
+   ]
+  },
   "York": {
    "places": [
     {

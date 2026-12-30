@@ -66,12 +66,16 @@ pub(super) struct Carried {
 pub(super) struct Seat {
     pub ahead: Vec2,
     pub comes_round: bool,
+    /// How far it has turned since the last picture, in radians. Whoever sits
+    /// there turns with it.
+    pub turns: f32,
 }
 
 impl Seat {
     /// The view after so many seconds.
     pub fn looks(self, forward: Vec3, dt: f32) -> Vec3 {
-        let mut way = forward.truncate().normalize_or(self.ahead);
+        let way = forward.truncate().normalize_or(self.ahead);
+        let mut way = Vec2::from_angle(self.turns).rotate(way);
         let mut steep = forward.z;
         if self.comes_round {
             let off = way.perp_dot(self.ahead).atan2(way.dot(self.ahead));
