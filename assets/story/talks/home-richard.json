@@ -2,6 +2,8 @@
  "id": "home-richard",
  "arc": "home",
  "basis": "C",
+ "kind": "story",
+ "known": {"why": "He has to pass him on his way home."},
  "with": "richard",
  "days": ["1368-09-04", "1368-09-09"],
  "comes": 9,

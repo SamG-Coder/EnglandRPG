@@ -2,6 +2,8 @@
  "id": "first-fight",
  "arc": "work",
  "basis": "C",
+ "kind": "favour",
+ "known": {"by": "first-work", "why": "He has promised to show him something in the evening."},
  "with": "alan",
  "after": "first-work",
  "days": ["1368-09-05", "1368-09-14"],

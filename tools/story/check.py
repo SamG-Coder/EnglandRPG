@@ -484,6 +484,11 @@ def check_talks(arc, people):
             yield f"{name}: {first} to {last} are not the days of {scene['id']}"
         if talk.get("after") and talk["after"] not in names and talk["after"] not in arc["_talks"]:
             yield f"{name}: comes after a talk that nobody has"
+        if talk.get("kind") not in ("story", "favour"):
+            yield f"{name}: the compass does not know what it is"
+        by = talk.get("known", {}).get("by")
+        if by and (by not in arc["_talks"] or arc["_talks"][by].get("by") != talk.get("by")):
+            yield f"{name}: he cannot have heard of it in {by}"
         options = {o["id"]: o for o in scene.get("choice", {}).get("options", ())}
         own = {(f, v) for o in options.values() for f, v in o.get("sets", {}).items()}
         said, asked = set(), False
@@ -548,6 +553,8 @@ def spoil(arc, people):
         return words, a, p
 
     yield edit("the story knows no", lambda a, p: a["_talks"]["home-table"]["parts"]["start"][-1]["ask"][0].update(sets={"home": "sea"}))
+    yield edit("the compass does not know", lambda a, p: a["_talks"]["quills"].pop("kind"))
+    yield edit("cannot have heard of it", lambda a, p: a["_talks"]["quills"]["known"].update(by="terms"))
     yield edit("nobody can choose", lambda a, p: a["_talks"]["home-table"]["parts"]["start"][-1]["ask"].pop())
     yield edit("is not in the scene", lambda a, p: a["_talks"]["home-richard"].update({"with": "nicholas"}))
     yield edit("are not the days", lambda a, p: a["_talks"]["home-margaret"].update(days=["1368-10-04", "1368-10-09"]))

@@ -2,6 +2,8 @@
  "id": "carrier",
  "arc": "carrier",
  "basis": "C",
+ "kind": "story",
+ "called": "A carter",
  "with": "simon-tait",
  "days": ["1369-11-15", "1369-11-20"],
  "comes": 6,

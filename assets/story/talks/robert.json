@@ -2,6 +2,8 @@
  "id": "robert",
  "arc": "gap",
  "basis": "C",
+ "kind": "story",
+ "known": {"by": "terms", "why": "They go round for the rent together at Martinmas."},
  "with": "richard",
  "days": ["1368-11-11", "1368-11-14"],
  "comes": 8,

@@ -2,6 +2,7 @@
  "id": "first-cart",
  "arc": "work",
  "basis": "C",
+ "kind": "favour",
  "with": "john-carter",
  "others": ["alan"],
  "days": ["1368-09-06", "1368-09-15"],

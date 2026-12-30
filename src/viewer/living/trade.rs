@@ -229,6 +229,7 @@ impl Trade {
         let Some(errand) = &mut now.errand else {
             return;
         };
+        now.parish.fetched = errand.busy() || errand.delivered();
         if !errand.delivered() {
             self.brought = None;
             return;

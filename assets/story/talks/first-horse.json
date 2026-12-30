@@ -2,6 +2,7 @@
  "id": "first-horse",
  "arc": "work",
  "basis": "C",
+ "kind": "favour",
  "with": "john-carter",
  "days": ["1368-09-05", "1368-09-14"],
  "hours": [7, 17],

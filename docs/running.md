@@ -108,6 +108,12 @@ A strip at the top of the picture shows where he looks and, below its line, what
 
 **M** opens the map: the country round York, the land at Loch Ness, and the road between them. Space turns to the next skin, M or Esc closes it. A red arrow shows where he is and where he looks, and the signs of the compass lie where the things are that wait for him. [docs/history/map.md](history/map.md) says after which maps of the time it is drawn, and [tools/map](../tools/map) draws it anew when the land changes.
 
+### Compass
+
+The strip at the top of the picture shows where something waits for him. **M** in gold is the story, **F** in blue somebody who asks him for a favour, **J** in green his work, **L** in red what he owes, and **H** his bed. The name stands below a sign when he looks towards it.
+
+It shows nothing before he can know of it. Somebody has told him, or he has the one who wants to speak with him before his eyes: 60 metres away by day, 12 in the dark. Until that one has said what he is called there is only a word for him, such as "A carter". Each talk says in its file what it is (`kind`) and how he has heard of it (`known`). What waits for him without a talk stands in `assets/story/steps.json`, and only things that can really be done.
+
 ### Xbox controller
 
 On Windows the game takes the first XInput controller it finds. It checks one slot every two seconds, so a new connection can take up to eight seconds. The first button in play takes the mouse. If that button is RT, let go and press again to strike. Hints and the Keys page follow the last device used.

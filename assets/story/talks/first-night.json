@@ -2,6 +2,8 @@
  "id": "first-night",
  "arc": "home",
  "basis": "C",
+ "kind": "story",
+ "known": {"by": "home-table", "why": "She sits before him."},
  "with": "margaret",
  "after": "home-table",
  "days": ["1368-09-04", "1368-09-04"],

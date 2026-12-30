@@ -2,6 +2,8 @@
  "id": "bench",
  "arc": "bench",
  "basis": "C",
+ "kind": "story",
+ "called": "A stranger",
  "by": "martin",
  "with": "stephen",
  "days": ["1368-08-18", "1368-08-19"],

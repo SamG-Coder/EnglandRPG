@@ -75,8 +75,17 @@ def talks(arc):
                 for k, choice in enumerate(turn.get("ask", ()), 1):
                     needs_too = here["needs"] + list(choice.get("if", ()))
                     yield Line(f"{own}.a{k}", choice["say"], "chosen", speaker=him, listener=other, **{**here, "needs": needs_too})
+        if "called" in talk:
+            yield Line(f"talk.{talk['id']}.called", talk["called"], "shown", needs=needs, **common)
         if "hint" in talk:
             yield Line(f"talk.{talk['id']}.hint", talk["hint"], "shown", needs=needs, **common)
+
+
+def steps():
+    """What the compass says where nobody waits to speak with him."""
+    file = "assets/story/steps.json"
+    for step in read(STORY / "steps.json")["steps"]:
+        yield Line(f"step.{step['id']}", step["name"], "shown", file, talk=step["after"], needs=[f"after {step['after']}"])
 
 
 def choices(own, scene, common, him):
@@ -240,7 +249,7 @@ def leaves(it, path=()):
 #: In every file of assets/life and assets/story: what nobody reads in the game.
 #: It says where a thing comes from, how the data are to be read, or what belongs
 #: to the program.
-NOTES = {"about", "basis", "hold", "note", "source", "sources", "from", "to", "id", "body", "mesh", "file"}
+NOTES = {"about", "known", "basis", "hold", "note", "source", "sources", "from", "to", "id", "body", "mesh", "file"}
 #: The same for one file: the last or the first name on the way to a text.
 QUIET = {
     "assets/story/residents.json": None,  # The register. database.py takes all of it.
@@ -385,7 +394,7 @@ def people():
 
 def everything():
     arc = read(STORY / "arc.json")
-    all_of = [*beginnings(), *told(arc), *talks(arc), *written(arc), *street(), *work()]
+    all_of = [*beginnings(), *told(arc), *talks(arc), *steps(), *written(arc), *street(), *work()]
     taken = {line.file for line in all_of}
     all_of += [*rest(taken), *program()]
     ids = set()

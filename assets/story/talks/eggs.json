@@ -2,6 +2,8 @@
  "id": "eggs",
  "arc": "lodging",
  "basis": "C",
+ "kind": "story",
+ "called": "A man from the village",
  "by": "martin",
  "with": "richard",
  "days": ["1368-10-02", "1368-10-04"],

@@ -2,6 +2,8 @@
  "id": "wax",
  "arc": "wharram-asks",
  "basis": "C",
+ "kind": "story",
+ "called": "A lad with a pony",
  "by": "martin",
  "with": "ewen",
  "others": ["stephen"],

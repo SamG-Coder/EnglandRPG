@@ -2,6 +2,8 @@
  "id": "first-work",
  "arc": "work",
  "basis": "C",
+ "kind": "favour",
+ "known": {"by": "first-night", "why": "His mother has told him that they want him out there once the dew is off."},
  "with": "alan",
  "days": ["1368-09-05", "1368-09-14"],
  "hours": [5, 13],
