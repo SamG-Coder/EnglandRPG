@@ -56,6 +56,8 @@ class Glen:
         self.rock = strone.Rock()
         self.ways = [strone.Way(*row) for row in strone.WAYS]
         self.burns = [farmland.Burn(*row) for row in strone.BURNS]
+        for way in self.ways:
+            way.burns = self.burns
         self.homes = []
         self.homes = [self.home(*row) for row in strone.HOMES]
         for at, long, deep, seed in strone.HUTS:

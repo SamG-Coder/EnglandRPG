@@ -111,7 +111,7 @@ def pave(place, lines, half):
         off = abs(strone.Line(line).near(x, y)[1])
         p = np.stack([x, y, 0.*x], 1)
         rim = half*(1.+.22*(blots(p, 2.3, 1411)-.5))-off
-        on = (rim > -.30) & (place.land.rock.court(x, y) > .35)
+        on = (rim > -.30) & ((place.land.rock.court(x, y) > .35) | (np.hypot(x, y) < 5.5))
         for ring, _ in strone.ROOMS[:1]+strone.ROOMS[1:2]+strone.ROOMS[3:]:
             on &= strone.signed(ring, x, y) < -.12
         x, y, i, j, rim, p = (v[on] for v in (x, y, i, j, rim, p))

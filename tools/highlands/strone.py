@@ -298,6 +298,7 @@ class Way:
         from scipy.spatial import cKDTree
         self.tree = cKDTree(self.points)
         self.half, self.used, self.seed, self.level, self.wheels = half, used, seed, None, wheels
+        self.burns = ()                 # what flows across it
 
     def near(self, x, y, reach):
         """Which points lie near it, how far to its left, and how far along."""
@@ -314,6 +315,15 @@ class Way:
         """It follows the land, less its smaller bumps, and lies a little in it."""
         z = height(*self.points.T)
         self.level = ndimage.gaussian_filter1d(z, 5., mode='nearest')
+        # To a burn it goes down gently, through the water and up again.
+        for burn in self.burns:
+            far, k = burn.tree.query(self.points)
+            ford = burn.level[k]-.07+.10*self.used+.15*np.maximum(far-1.1*burn.half, 0.)
+            self.level = np.where(far < 9., np.minimum(self.level, ford), self.level)
+            # and on neither side of it lower than the water
+            bank = burn.level[k]-.07+.10*self.used+.14*smooth((far-.8*burn.half)/.45)-.16*np.maximum(far-2.4, 0.)
+            self.level = np.where(far < 9., np.maximum(self.level, bank), self.level)
+        self.level = ndimage.gaussian_filter1d(self.level, .8, mode='nearest')
 
     def cut(self, x, y, z, look):
         if self.level is None:
@@ -337,9 +347,7 @@ class Way:
                 bed -= deep*rut-.25*deep*np.exp(-((abs(line)-.95)/.10)**2)
                 look['wet'][on] = np.maximum(look['wet'][on], rut*much*smooth((blots(p, 4.1, self.seed+9)-.38)/.34)*smooth(-out/.5))
         w = smooth(1.-out/np.maximum(2.2+.8*abs(z[on]-level), .5))*end*(1.-court)
-        # Where a burn crosses it the way goes down into the water and up again.
         ford = look['stream'][on] if 'stream' in look else 0.
-        w = w*(1.-.94*ford)
         z = z.copy()
         z[on] += w*(bed+.55*np.maximum(out, 0.)*np.sign(z[on]-bed)*smooth(abs(z[on]-bed)/.3)-z[on])*smooth((6.-out)/.5)
         # From the bare middle it fades through earth that is trodden now and then into the grass.
