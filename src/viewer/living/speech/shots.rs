@@ -18,6 +18,8 @@ pub(super) struct Face {
     pub looks: Vec3,
     /// What he has in his hands, or his hands.
     pub hands: Vec3,
+    /// He has the light form of somebody in a crowd.
+    pub light: bool,
 }
 
 /// A picture that is wanted: of whom, with whom, and how.
@@ -71,6 +73,8 @@ const FOLLOWS: f32 = 0.55;
 /// between them, or one so many times as large as the other.
 const TURNS: f32 = 0.52;
 const GROWS: f32 = 1.45;
+/// Whoever has the light form of a crowd is not seen from nearer, in metres. C
+const FEW: f32 = 1.6;
 /// The lens never looks up or down at a face more steeply than this, unless
 /// there is no other way. In radians.
 const STEEP: f32 = 0.42;
@@ -297,7 +301,12 @@ impl Set<'_> {
         let mut found = None;
         for strict in [true, false] {
             for shot in std::iter::once(&want.shot).chain(instead(want.shot)) {
-                for (mut from, fov, opening) in places(*shot, apart) {
+                for (mut from, mut fov, opening) in places(*shot, apart) {
+                    if self.all[want.of].light && *shot == Shot::Close {
+                        // A face with few corners keeps some distance.
+                        from *= (FEW / from.length()).max(1.);
+                        fov = fov.max(32.);
+                    }
                     if matches!(shot, Shot::Both | Shot::Wide) {
                         // Somebody on a horse and somebody beside it both have
                         // their heads in the picture from further away.

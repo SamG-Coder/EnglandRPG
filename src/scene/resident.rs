@@ -868,6 +868,9 @@ impl Outfit {
         if let Some(mut a) = actor {
             ensure!(!a.pieces.is_empty(), "missing animated skin");
             layers::split(scene, &mut a, &own);
+            if light && let Some(walk) = std::sync::Arc::get_mut(&mut a.walk) {
+                walk.light = true;
+            }
             a.walk.make_room(a.room(a.dress));
             scene.actors.push(a);
         }

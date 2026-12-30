@@ -7,6 +7,7 @@ fn face(at: [f32; 2], up: f32, to: [f32; 2]) -> Face {
         eyes,
         looks,
         hands: eyes + 0.3 * looks - Vec3::Z * 0.55,
+        light: false,
     }
 }
 
@@ -204,4 +205,32 @@ fn the_lens_goes_along_on_a_cart_and_does_not_shake_with_a_head() {
         }
         assert!(most < 0.05, "it shakes at {most} m/s");
     }
+}
+
+#[test]
+fn nobody_from_a_crowd_is_looked_at_from_very_near() {
+    let floor = ground();
+    let mut all = [
+        face([0., 0.], 1.62, [0.3, 1.3]),
+        face([0.3, 1.3], 1.7, [0., 0.]),
+    ];
+    let want = Want {
+        shot: Shot::Close,
+        of: 0,
+        with: 1,
+    };
+    let near = [false, true].map(|light| {
+        all[0].light = light;
+        let set = Set {
+            floor: &floor,
+            others: &[],
+            all: &all,
+            side: 1.,
+        };
+        let (take, seen) = set.find(want, None).unwrap();
+        assert_eq!(take.want.shot, Shot::Close);
+        (seen.camera.eye.distance(all[0].eyes), take.fov)
+    });
+    assert!(near[0].0 < 1.5 && near[1].0 > 1.55, "{near:?}");
+    assert!(near[1].1 > near[0].1, "{near:?}");
 }

@@ -316,6 +316,7 @@ impl Scene {
                 eyes: walk.gaze_of(frame),
                 looks: walk.faces(frame),
                 hands: hand(0),
+                light: walk.light,
             };
             (frame.root, face)
         };
