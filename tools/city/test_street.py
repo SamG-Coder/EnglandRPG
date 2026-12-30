@@ -147,6 +147,22 @@ class Paving(unittest.TestCase):
                     under = v[floor.query(water[ids, :2])[1], 2]
                     self.assertGreater((water[ids, 2]-under).max(), .008)
 
+    def test_runnels_go_under_the_earth_at_their_ends(self):
+        g, open_ = self.g, 0
+        for line in ground.runnels(False):
+            c = bare(g)
+            mire.runnels(c, [line], lambda p: g.at('street', *p.T))
+            (v, _), = [m.arrays() for name, m in c.stock.items() if name.startswith('Runnels ')]
+            for end, d in ((line[0], line[0]-line[1]), (line[-1], line[-1]-line[-2])):
+                past = (v[:, :2]-end)@kit.unit(d)
+                last = v[(past > .62) & (past < .9) & (np.hypot(*(v[:, :2]-end).T) < 1.3)]
+                # There the earth has made no more room for it.
+                last = last[g.look('gap', *last[:, :2].T) > 66]
+                if len(last):
+                    open_ += 1
+                    self.assertLess((last[:, 2]-g.height(*last[:, :2].T)).max(), .002)
+        self.assertGreater(open_, 5)
+
     def test_mud_lies_on_the_street_and_keeps_its_water(self):
         for kind in ('wheel', 'broad', 'small'):
             wet = 0
