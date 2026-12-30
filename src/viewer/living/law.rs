@@ -6,13 +6,16 @@
 //! Whoever has killed somebody is asked nothing any more (`hunt`). If nobody
 //! saw it they find the dead man (`finds`) and think of who it could have been
 //! (`suspects`). No sign on the screen tells him what others know. He sees and
-//! hears it from them. York has officers and laws of its own (`town`).
+//! hears it from them. York and Castle Urquhart have officers and laws of
+//! their own (`town`).
 use super::*;
 use crate::{
     footing::EYE,
     parish::{
-        Asked, At, CALL, Deed, Did, HIM, Led, Moment, News, PEOPLE, Rounds, SHOUT, Sentence, TALK,
-        Wants, What, close, constable, money::written, words::Words,
+        Asked, At, CALL, Court, Deed, Did, HIM, Led, Moment, News, PEOPLE, Place, Rounds, SHOUT,
+        Sentence, TALK, Wants, What, close, constable,
+        money::{Purse, written},
+        words::Words,
     },
     people::Walk,
 };
@@ -123,15 +126,16 @@ pub(super) struct Law {
     suspects: suspects::Suspects,
     watch: watch::Watch,
     town: town::Town,
-    /// He is in York, where nobody knows his name.
-    york: bool,
+    /// Officers keep the peace here, and nobody knows his name.
+    city: bool,
+    place: Place,
     book: Words,
 }
 
 /// People live here, and it is not his own house.
 fn is_village(at: Vec2, now: &Now) -> bool {
-    if town::is_york(now) {
-        town::is_city(at)
+    if town::has_officers(now) {
+        town::is_city(at, now)
     } else {
         is_lane(at)
     }
@@ -211,7 +215,7 @@ impl System for Law {
     }
 
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
-        self.york = town::is_york(now);
+        (self.city, self.place) = (town::has_officers(now), now.parish.place);
         self.lead(now);
         self.escort.goes_on(now, frames);
         if now.dt == 0. && now.passed == 0. {
@@ -231,7 +235,7 @@ impl System for Law {
         self.strikes(now);
         Self::blows(now);
         self.paces(now);
-        if !self.york {
+        if !self.city {
             self.stays(now);
         }
         self.sits_there(now);
@@ -278,11 +282,7 @@ impl Law {
     }
 
     fn say_as(&mut self, name: String, who: &str, to: Option<&str>, line: String, loud: f32) {
-        let line = if self.york {
-            words::in_york(&line)
-        } else {
-            line
-        };
+        let line = words::by_place(&line, self.place);
         self.lines.push_back(Said {
             who: who.into(),
             to: to.map(Into::into),
@@ -407,7 +407,7 @@ impl Law {
                     return;
                 };
                 now.parish.deeds[asked.deed].refused.insert(asked.who);
-                if self.york {
+                if self.city {
                     self.by_force(asked.deed, now);
                 }
                 self.lines.clear();
@@ -476,7 +476,7 @@ impl Law {
             Wants::Word => self.sends(d, &asked.who, done, now),
             Wants::Account => Self::accounts(&asked, done, now),
             Wants::Come if !done && doubted => self.turn_on_him(d, now),
-            Wants::Come if !done && self.york => {
+            Wants::Come if !done && self.city => {
                 deed.refused.insert(asked.who);
                 self.by_force(d, now);
             }
@@ -511,7 +511,7 @@ impl Law {
         let peace = self.led.is_none() && now.parish.asked.is_none() && !now.fights();
         let free = |it: &Deed| !it.is_open() || it.knows(&who).is_none();
         let ready =
-            !self.york && now.parish.is_kept() && peace && now.parish.deeds.iter().all(free);
+            !self.city && now.parish.is_kept() && peace && now.parish.deeds.iter().all(free);
         if !ready || !now.cast.contains(&who) || !minds::up(now, &who) {
             return None;
         }
@@ -540,13 +540,13 @@ impl Law {
     /// of them costs him.
     fn bill(who: &str, d: usize, now: &Now) -> (Vec<usize>, (Sentence, What)) {
         let deeds = &now.parish.deeds;
-        let york = town::is_york(now);
-        let post = watch::post(&deeds[d]).filter(|_| !york);
+        let city = town::has_officers(now);
+        let post = watch::post(&deeds[d]).filter(|_| !city);
         let killed = deeds[d].what == What::Killed;
         let counts = |i: &usize| {
             let it = &deeds[*i];
             let his = post.is_none() || watch::post(it) == post;
-            let known = if killed || york {
+            let known = if killed || city {
                 it.known.values().any(|it| it.who)
             } else {
                 his && it.knows(who).is_some()
@@ -568,12 +568,13 @@ impl Law {
         let (all, (sentence, what)) = Self::bill(&asked.who, d, now);
         let own = now.parish.deeds[d].what;
         let then = Some(sentence).filter(|it| *it > Sentence::Kept);
-        let bound = !willing || what >= What::Drew || then.is_some() || self.york;
+        let bound = !willing || what >= What::Drew || then.is_some() || self.city;
         if bound {
             now.parish.hand_over();
         }
+        let court = Court::of(now.parish.place);
         now.parish.led = match then {
-            _ if self.york => Some(Self::locks_up(what, then, now)),
+            _ if court.is_some() => court.map(|court| Self::locks_up(court, what, then, now)),
             Some(_) => Some(Led {
                 until: now.parish.day_of_it(),
                 at: doom::before(now.parish.place, sentence).map(Into::into),

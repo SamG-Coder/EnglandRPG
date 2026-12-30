@@ -4,6 +4,7 @@ use super::*;
 use crate::parish::{Act, Lying, Thing};
 use folk::tests::{CAST, Stage};
 
+mod castle;
 mod hunt;
 mod night;
 mod suspects;

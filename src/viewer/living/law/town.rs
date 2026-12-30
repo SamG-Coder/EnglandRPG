@@ -1,10 +1,10 @@
-//! The law in York. The city pays officers for it, and only they lay hands on
-//! him. Whoever sees a blade or a blow cries out, runs away from it or stops
+//! The law where officers keep the peace (`parish::Court`), in York and at Castle
+//! Urquhart. They are paid for it, and only they lay hands on him. Whoever sees a blade or a blow cries out, runs away from it or stops
 //! and stares, and somebody runs for the nearest officer. That one takes money,
-//! or he takes him along to the kidcote (`cell`). Whoever goes on fighting
+//! or he takes him along to prison (`cell`). Whoever goes on fighting
 //! before his eyes, or does not come with him, is taken by force (`hunt`).
 use super::*;
-use crate::parish::{Act, Errand, HURRY, Place, is_officer, local};
+use crate::parish::{Act, Court, Errand, HURRY, is_officer, local};
 use hunt::CLOSES;
 use minds::{ARRIVED, GOES, LOOKS, NEXT, RUNS, STANDS, Sights, TALKS, at, brings, go, up};
 
@@ -28,7 +28,7 @@ const SEES: f32 = 12.;
 const STOPS: f32 = 4.;
 /// So many seconds after that the other man has stopped too. C
 const PARTS: f32 = 1.;
-/// Metres from the nearest of its places that still belong to the city.
+/// Metres from the nearest of its places that still belong to it.
 const CITY: f32 = 40.;
 
 #[derive(Default)]
@@ -39,13 +39,14 @@ pub(super) struct Town {
     told: Option<f32>,
 }
 
-pub(super) fn is_york(now: &Now) -> bool {
-    now.parish.place == Place::York
+/// Officers keep the peace here.
+pub(super) fn has_officers(now: &Now) -> bool {
+    Court::of(now.parish.place).is_some()
 }
 
-/// He is among the houses of York or right outside of them.
-pub(super) fn is_city(at: Vec2) -> bool {
-    let all = &Rounds::at(Place::York).places;
+/// He is among the houses of such a place or right outside of them.
+pub(super) fn is_city(at: Vec2, now: &Now) -> bool {
+    let all = &Rounds::at(now.parish.place).places;
     all.iter().any(|it| it.at.distance(at) < CITY)
 }
 
@@ -211,7 +212,7 @@ impl Law {
                 let from = Vec2::from(person.at);
                 let away = (from - him).normalize_or(Vec2::X);
                 let safe = |to: &Vec2| to.distance(him) > SAFE && (*to - from).dot(away) > 0.;
-                let all = Rounds::at(Place::York).places.iter();
+                let all = Rounds::at(now.parish.place).places.iter();
                 let open = all.filter(|it| it.does != Act::Away && !it.id.starts_with("cell-"));
                 let to = (open.map(|it| it.at).filter(safe))
                     .min_by(|a, b| a.distance(from).total_cmp(&b.distance(from)));

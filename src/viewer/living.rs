@@ -347,8 +347,9 @@ const ANYWHERE: [usize; 12] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 20];
 /// Those that work in York as well: its sellers, its law, and what that does to
 /// him.
 const CITY: [usize; 3] = [11, 13, 19];
-/// And those at Loch Ness: who sells something, and the hazel on the slope.
-const GLEN: [usize; 2] = [11, 17];
+/// And those at Loch Ness: who sells something, the garrison, and the hazel on
+/// the slope.
+const GLEN: [usize; 3] = [11, 13, 17];
 
 fn works_at<S>(place: Place, all: [S; 21]) -> impl Iterator<Item = (usize, S)> {
     let here = move |who| {
@@ -633,7 +634,7 @@ impl Living {
         self.furnish(scene, herd, floor)?;
         // Wherever people judge him they can also do what they say.
         let place = self.systems.place;
-        let ready = !place.has_law() || self.systems.doom.is_ready();
+        let ready = !place.has_pillory() || self.systems.doom.is_ready();
         ensure!(ready, "nobody can be punished in {place:?}");
         Ok(())
     }
@@ -1162,7 +1163,9 @@ impl Living {
         self.parish.fell = None;
         self.parish.stood = match self.parish.place {
             // Nobody carries him all the way to the village from there.
-            Place::York => Parish::spot_in_york(INN)
+            Place::York => self
+                .parish
+                .spot_of(INN)
                 .map(|[at, to]| [at.extend(0.), (to - at).extend(0.)].map(Into::into)),
             _ => None,
         };
