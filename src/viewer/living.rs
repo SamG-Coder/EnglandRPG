@@ -825,9 +825,10 @@ impl Living {
         match self.parish.place {
             _ if fights => Mood::Fight,
             _ if !(4.5..21.5).contains(&hour) => Mood::Night,
-            Place::Way => Mood::Road,
+            Place::Wharram => Mood::Village,
             Place::York => Mood::Town,
-            _ => Mood::Village,
+            Place::Way | Place::Galtres | Place::Border => Mood::Road,
+            Place::Drumochter | Place::Urquhart => Mood::Highlands,
         }
     }
 
