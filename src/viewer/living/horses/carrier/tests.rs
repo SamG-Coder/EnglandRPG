@@ -382,8 +382,12 @@ fn whoever_gives_robbers_nothing_is_not_kept_either() {
     assert!(it.living.parish.fight.foes.is_empty() && it.living.parish.errands.is_empty());
     // It waits for him, whatever has become of his money.
     assert!((carrier(&it).gone - stands).abs() < 0.05);
-    // He has not lifted a hand, so they have taken what they wanted.
+    // He has not lifted a hand, so they have taken what they wanted, and go.
     assert_eq!(it.living.parish.man.purse.sum(), 200);
+    it.run(60., 12.);
+    let far = [1, 3].map(|who| it.at(who).distance(it.view.eye.truncate()));
+    assert!(far.iter().all(|far| *far > 5.), "{far:?}");
+    assert!(!it.bout.duel.on_guard());
     assert_eq!(it.living.parish.travels.unwrap().past, 1);
 }
 

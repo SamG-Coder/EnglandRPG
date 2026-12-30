@@ -159,7 +159,12 @@ impl Happens {
     fn leaves(&self, now: &mut Now) {
         for who in self.who {
             now.parish.errands.remove(who);
-            now.parish.fight.foes.remove(who);
+            // They have what they came for, or nothing more to hope for.
+            let fought = now.parish.fight.foes.remove(who);
+            let man = now.cast.iter().position(|it| it == who);
+            if let Some((bout, man)) = now.bout.as_mut().zip(man.filter(|_| fought)) {
+                bout.duel.calms(man);
+            }
         }
     }
 }
