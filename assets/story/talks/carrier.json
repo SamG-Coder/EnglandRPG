@@ -5,7 +5,7 @@
  "kind": "story",
  "called": "A carter",
  "with": "simon-tait",
- "days": ["1369-11-15", "1369-11-20"],
+ "days": ["1369-11-15", null],
  "comes": 6,
  "parts": {
   "start": [

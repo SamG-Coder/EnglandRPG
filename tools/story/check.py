@@ -226,6 +226,53 @@ def check_dates(arc, _people):
         yield "souls: sanctuary does not last forty days"
 
 
+# Days of the winter of the long road and what they are called.
+COMING = {
+    "1369-11-25": r"Saint Katherine", "1369-12-01": r"December", "1369-12-02": r"Advent",
+    "1369-12-21": r"Saint Thomas", "1369-12-25": r"Christmas|Yule", "1370-01-01": r"January|new year",
+    "1370-01-06": r"Epiphany|Twelfth", "1370-02-01": r"February", "1370-02-02": r"Candlemas",
+    "1370-03-01": r"March", "1370-04-01": r"April", "1370-04-14": r"Easter",
+}
+# What is still to come may be named as such.
+LATER = r"(?:until|till|before|by|at|for) (?:the )?$"
+
+
+def earliest(arc):
+    """The first day on which each scene that waits for him can be."""
+    first = {s["id"]: number(s["date"]) for s in arc["scenes"]}
+    for s in arc["scenes"]:
+        waits = s.get("waits")
+        if waits:
+            day = first.get(waits["after"], 0) + waits["nights"]
+            first[s["id"]] = max(day, number(waits["first"]) if "first" in waits else 0)
+    return first
+
+
+def check_waits(arc, _people):
+    """From the letter on a scene waits for him. Nobody in it may name a day
+    that has not come for somebody who rode there without a rest."""
+    scenes, seen, waiting = arc["scenes"], {}, False
+    first = earliest(arc)
+    for s in scenes:
+        waits = s.get("waits")
+        if waiting and not waits:
+            yield f"{s['id']}: comes on a day and does not wait for him"
+        waiting |= s["id"] == "letter"
+        if waits:
+            if waits["after"] not in seen:
+                yield f"{s['id']}: waits for '{waits['after']}', which has not been"
+            elif number(s["date"]) < first[s["id"]]:
+                yield f"{s['id']}: the tale is there before it can be"
+            options = s.get("choice", {}).get("options", ())
+            texts = [s["what"], s["play"], *(o[key] for o in options for key in ("text", "then") if key in o)]
+            for day, pattern in COMING.items():
+                for text in texts if number(day) > first[s["id"]] else ():
+                    for hit in re.finditer(pattern, text):
+                        if not re.search(LATER, text[: hit.start()], re.IGNORECASE):
+                            yield f"{s['id']}: '{hit[0]}' may not have come yet"
+        seen[s["id"]] = s
+
+
 def north(place):
     """How far up the road this is. Whatever is not on it is near the village."""
     return next((far for name, far in NORTH.items() if name in place.lower()), 0)
@@ -480,7 +527,12 @@ def check_talks(arc, people):
             yield f"{name}: {who} is not in the scene {scene['id']}"
         first, last = talk.get("days", (scene["date"], scene["date"]))
         until = scene.get("until", scene["date"])
-        if not scene["date"] <= first <= until or last < first or number(last) - number(until) > 7:
+        if "waits" in scene:
+            if "days" in talk and (last or first != scene["waits"].get("first")):
+                yield f"{name}: {scene['id']} waits for him, and the talk does not"
+            if "days" not in talk and "place" not in talk:
+                yield f"{name}: does not say where it waits for him"
+        elif not last or not scene["date"] <= first <= until or last < first or number(last) - number(until) > 7:
             yield f"{name}: {first} to {last} are not the days of {scene['id']}"
         if talk.get("after") and talk["after"] not in names and talk["after"] not in arc["_talks"]:
             yield f"{name}: comes after a talk that nobody has"
@@ -517,6 +569,7 @@ def check_talks(arc, people):
 TESTS = [
     check_talks,
     check_dates,
+    check_waits,
     check_roads,
     check_people,
     check_text,
@@ -558,6 +611,12 @@ def spoil(arc, people):
     yield edit("nobody can choose", lambda a, p: a["_talks"]["home-table"]["parts"]["start"][-1]["ask"].pop())
     yield edit("is not in the scene", lambda a, p: a["_talks"]["home-richard"].update({"with": "nicholas"}))
     yield edit("are not the days", lambda a, p: a["_talks"]["home-margaret"].update(days=["1368-10-04", "1368-10-09"]))
+    yield edit("the talk does not", lambda a, p: a["_talks"]["carrier"].update(days=["1369-11-15", "1369-11-20"]))
+    yield edit("where it waits", lambda a, p: a["_talks"]["on-the-seat"].pop("place"))
+    yield edit("does not wait for him", lambda a, p: scene(a, "gate").pop("waits"))
+    yield edit("which has not been", lambda a, p: scene(a, "roll")["waits"].update(after="count"))
+    yield edit("before it can be", lambda a, p: scene(a, "water")["waits"].update(nights=40))
+    yield edit("may not have come yet", lambda a, p: scene(a, "gate").update(what="Duncan asks what an Englishman sells in December."))
     yield edit("another day", lambda a, p: scene(a, "chosen").update(date="1368-09-28"))
     yield edit("no Sunday", lambda a, p: scene(a, "seal").update(date="1369-09-24"))
     yield edit("no market", lambda a, p: scene(a, "market").update(date="1368-09-15"))

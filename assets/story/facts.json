@@ -120,7 +120,7 @@
   {"who": "adam", "at": ["Hull", "Malton", "Bordeaux", "Spain", "Valladolid", "Inverness", "Urquhart"]},
   {"who": "stephen", "at": ["Duggleby", "Malton", "Beverley", "York", "Hull", "Doncaster", "Pocklington", "Bordeaux", "Spain", "Valladolid"]},
   {"who": "john-dune", "at": ["Malton", "Bordeaux", "Spain", "Valladolid"]},
-  {"who": "john-carter", "at": ["Malton", "Pocklington", "Driffield", "Beverley"], "says": ["Hull"], "why": "Richard believes that he takes a parcel to Hull every Michaelmas. He has heard at Beverley that Robert is dead, and has never gone farther since."},
+  {"who": "john-carter", "at": ["Malton", "Pocklington", "Driffield", "Beverley", "York"], "says": ["Hull"], "why": "Richard believes that he takes a parcel to Hull every Michaelmas. He has heard at Beverley that Robert is dead, and has never gone farther since."},
   {"who": "richard", "at": ["Malton", "Beverley"]},
   {"who": "margaret", "at": ["Malton"]},
   {"who": "alan", "at": ["Malton"]},
@@ -148,6 +148,11 @@
   "Scots": "the people of the north"
  },
  "own_sums": {
+  "street.cart-ready.john-carter.2": "What a neighbour pays John Carter for a seat to York or home, as the claim cart-seat-york has it.",
+  "street.cart-ready.john-carter.4": "What a neighbour pays John Carter for a seat to York or home, as the claim cart-seat-york has it.",
+  "street.cart-ready-home.john-carter.1": "What a neighbour pays John Carter for a seat to York or home, as the claim cart-seat-york has it.",
+  "street.cart-fare.john-carter.3": "What a neighbour pays John Carter for a seat to York or home, as the claim cart-seat-york has it.",
+  "street.cart-poor.john-carter.1": "What a neighbour pays John Carter for a seat to York or home, as the claim cart-seat-york has it.",
   "street.road-seat.simon-tait.5": "What a man at Durham gave Simon Tait so that he stopped singing. Ours.",
   "code.horses-carrier-events.c4ea53": "The twopence of the forester, which Simon Tait throws down for him.",
   "code.horses-carrier-events.62bc75": "What Simon Tait gives somebody who has paid for his seat and still lifts the cart. Ours.",
@@ -193,6 +198,7 @@
   "three shillings": "what sets Agnes free"
  },
  "read": [
+  {"line": "street.cart-bridge.john-carter.2", "kind": "a price or a wage", "why": "The farthing is what the hermit got. A horse loses a shoe, and nobody buys one."},
   {"line": "code.week.f44720", "kind": "a price or a wage", "why": "The penny is what is left in his purse, and the food costs it. The sword had cost fourteen."},
   {"line": "talk.terms.tallies.1", "kind": "knows it too early", "why": "He says that he has no empty house. He does not know of the six, and that is the point."},
   {"line": "talk.terms.has.1", "kind": "the season", "why": "He speaks of a whole year, from one harvest to the next."},

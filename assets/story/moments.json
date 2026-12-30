@@ -2686,6 +2686,231 @@
     }
    }
   },
+  "cart-ready": {
+   "hours": [
+    6.0,
+    10.5
+   ],
+   "place": "on the road at the west end of the village, the mare in the shafts",
+   "who": {
+    "john-carter": {
+     "does": "ties down sacks and looks up the lane for company",
+     "state": [
+      "fresh, wants to be off, talks to her as much as to people"
+     ]
+    }
+   }
+  },
+  "cart-ready-home": {
+   "hours": [
+    11.0,
+    17.0
+   ],
+   "place": "before Monk Bar, among other carts",
+   "who": {
+    "john-carter": {
+     "does": "buckles her in again, his errands done",
+     "state": [
+      "counts the hours of light that are left"
+     ]
+    }
+   }
+  },
+  "cart-fare": {
+   "hours": [
+    6.0,
+    17.0
+   ],
+   "place": "beside the cart, a hand held out",
+   "who": {
+    "john-carter": {
+     "does": "puts the penny into his purse and moves up",
+     "state": [
+      "pleased, he does not like to drive alone"
+     ]
+    }
+   }
+  },
+  "cart-work": {
+   "hours": [
+    6.0,
+    17.0
+   ],
+   "place": "beside the cart with half of the load on the ground",
+   "who": {
+    "john-carter": {
+     "does": "takes one end of a sack and nods at the other",
+     "state": [
+      "practical"
+     ]
+    }
+   }
+  },
+  "cart-poor": {
+   "hours": [
+    6.0,
+    17.0
+   ],
+   "place": "beside the cart",
+   "who": {
+    "john-carter": {
+     "does": "looks at what lies in the other one's hand and closes it again for him",
+     "state": [
+      "kind, and has been poor himself"
+     ]
+    }
+   }
+  },
+  "cart-village": {
+   "hours": [
+    7.0,
+    11.0
+   ],
+   "place": "on the seat, just past the last house",
+   "who": {
+    "john-carter": {
+     "does": "clicks his tongue and shakes the reins",
+     "state": [
+      "easy"
+     ]
+    }
+   }
+  },
+  "cart-way": {
+   "hours": [
+    7.5,
+    12.0
+   ],
+   "place": "on the seat on the high wold, wind from the side",
+   "who": {
+    "john-carter": {
+     "does": "sits with his elbows on his knees",
+     "state": [
+      "at ease, glad of an ear"
+     ]
+    }
+   }
+  },
+  "cart-bridge": {
+   "hours": [
+    10.0,
+    14.0
+   ],
+   "place": "on the timber bridge over the Derwent at Stamford Bridge",
+   "who": {
+    "john-carter": {
+     "does": "holds her short and listens to the boards",
+     "state": [
+      "careful"
+     ]
+    }
+   }
+  },
+  "cart-ridge": {
+   "hours": [
+    11.0,
+    15.0
+   ],
+   "place": "on the last rise, where the Minster comes into sight",
+   "who": {
+    "john-carter": {
+     "does": "points with the whip",
+     "state": [
+      "has seen it a hundred times and still says it"
+     ]
+    }
+   }
+  },
+  "cart-bar": {
+   "hours": [
+    12.0,
+    16.0
+   ],
+   "place": "before Monk Bar, where the carts stand",
+   "who": {
+    "john-carter": {
+     "does": "gets down and hangs the bag with oats on her",
+     "state": [
+      "stiff from the seat"
+     ]
+    }
+   }
+  },
+  "cart-home": {
+   "hours": [
+    12.0,
+    17.5
+   ],
+   "place": "on the seat, the bar behind them",
+   "who": {
+    "john-carter": {
+     "does": "lets the reins hang",
+     "state": [
+      "tired, content"
+     ]
+    }
+   }
+  },
+  "cart-bridge-home": {
+   "hours": [
+    14.0,
+    20.0
+   ],
+   "place": "on the seat behind the bridge, the hill before them",
+   "who": {
+    "john-carter": {
+     "does": "looks at the sky",
+     "state": [
+      "wants to be home before it is dark"
+     ]
+    }
+   }
+  },
+  "cart-dusk": {
+   "hours": [
+    16.0,
+    21.5
+   ],
+   "place": "on the seat before the first houses of the village",
+   "who": {
+    "john-carter": {
+     "does": "sits up",
+     "state": [
+      "cold feet, hungry, glad"
+     ]
+    }
+   }
+  },
+  "cart-horse": {
+   "hours": [
+    7.0,
+    21.0
+   ],
+   "place": "on the seat, somebody or something before the horse",
+   "who": {
+    "john-carter": {
+     "does": "pulls up",
+     "state": [
+      "startled, then short"
+     ]
+    }
+   }
+  },
+  "cart-down": {
+   "hours": [
+    7.0,
+    21.0
+   ],
+   "place": "on the seat, while somebody climbs down on the way",
+   "who": {
+    "john-carter": {
+     "does": "holds her and looks over his shoulder",
+     "state": [
+      "does not mind either way"
+     ]
+    }
+   }
+  },
   "bootham-cart": {
    "hours": [
     6.0,

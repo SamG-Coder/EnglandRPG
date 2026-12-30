@@ -335,6 +335,7 @@
       "tested": "name"
     }
   },
+  "waiting": "From the letter on he goes where he likes and when he likes, so a scene waits for him and not for a day. 'at' is the place, 'after' the scene before it, 'nights' how many he has slept since then, and 'first' the first day on which it can be. The days of a road pass in the next bed. Whoever rides through without sleeping stands before the castle on the day on which he left, so nobody there names a day that may not have come. The 'date' is that of the tale: he goes with Simon Tait and lies down at every stop.",
   "scenes": [
     {
       "id": "camp",
@@ -2135,6 +2136,12 @@
       "id": "carrier",
       "part": 5,
       "date": "1369-11-15",
+      "waits": {
+        "at": "york",
+        "after": "letter",
+        "nights": 2,
+        "first": "1369-11-15"
+      },
       "because": [
         "letter"
       ],
@@ -2180,6 +2187,11 @@
       "id": "cross",
       "part": 5,
       "date": "1369-11-20",
+      "waits": {
+        "at": "durham",
+        "after": "carrier",
+        "nights": 0
+      },
       "because": [
         "carrier"
       ],
@@ -2225,6 +2237,11 @@
       "id": "tweed",
       "part": 5,
       "date": "1369-11-27",
+      "waits": {
+        "at": "tweed",
+        "after": "carrier",
+        "nights": 0
+      },
       "because": [
         "cross",
         "truce"
@@ -2236,7 +2253,7 @@
         "john-horsley"
       ],
       "what": "Berwick is the king of England's, and beyond the river everything is the king of Scots'. There has been no bridge as long as Simon can remember, so carts go over on a flat boat. Before the landing stands John Horsley with two men, who look under covers for the wardens of the march. Cloth may go over in a truce. Corn, horses, English silver, bows and arrows may not. He puts his hand flat on the load and pushes.",
-      "play": "Speak for the cart, or stand back from it. A lie has to fit what Simon has said before. Whoever has asked him on the road knows what he is lying about. And whoever carries his mother's silver had better have it in his shoe.",
+      "play": "Speak for the cart, or stand back from it. Whoever rides a horse of his own has its colour and marks written down, and swears to bring it back. A lie has to fit what Simon has said before. Whoever has asked him on the road knows what he is lying about. And whoever carries his mother's silver had better have it in his shoe.",
       "choice": {
         "id": "tweed",
         "asks": "john-horsley",
@@ -2275,6 +2292,11 @@
       "id": "ponies",
       "part": 5,
       "date": "1369-12-04",
+      "waits": {
+        "at": "perth",
+        "after": "carrier",
+        "nights": 0
+      },
       "because": [
         "tweed"
       ],
@@ -2283,8 +2305,8 @@
         "william",
         "bethoc"
       ],
-      "what": "Beyond Perth no cart goes on. A woman called Bethoc lets ponies for the hills and goes with them herself. She has four languages, and she does not say much in any of them. King David has just been at Inverness with half of the kingdom, she says, and the Lord of the Isles came in to him and bent his knee. At Christmas he has to send three boys of his house for it. Everybody who had a pony to let has made money of it. She has carried flour to Urquhart all summer, enough for a dozen men, and the king has paid it for thirty. Now nobody goes that way until the spring. She looks at William's shoes. Simon pays for the ponies if his load has come through. Otherwise William has to pay for his own, or he works it off on the way.",
-      "play": "Bargain with her, help with the packs, learn to walk behind a pony. She will leave at first light.",
+      "what": "Beyond Perth no cart goes on. A woman called Bethoc lets ponies for the hills and goes with them herself. She has four languages, and she does not say much in any of them. King David has gone up to Inverness with half of the kingdom, she says. Everybody who had a pony to let has made money of it. Whoever comes to her a week later hears the end of it too. The Lord of the Isles has bent his knee, and now he has to send three boys of his house. She has carried flour to Urquhart all summer, enough for a dozen men, and the king has paid it for thirty. Now nobody goes that way until the spring. She looks at William's shoes. Simon pays for the ponies if his load has come through. Otherwise William has to pay for his own, or he works it off on the way.",
+      "play": "Bargain with her, help with the packs, learn to walk behind a pony. She will leave at first light. Whoever has a horse of his own needs no pony, and she tells him where the water is.",
       "basis": "R",
       "source": "John of Islay submits at Inverness, 15 November 1369, with three hostages to be given at Christmas: Invernessiana pp. 69-70, Penman pp. 30-31. The king was back at Aberdeen on 4 December"
     },
@@ -2292,6 +2314,11 @@
       "id": "pass",
       "part": 5,
       "date": "1369-12-08",
+      "waits": {
+        "at": "mounth",
+        "after": "carrier",
+        "nights": 0
+      },
       "because": [
         "camp",
         "ponies"
@@ -2301,8 +2328,8 @@
         "william",
         "bethoc"
       ],
-      "what": "On the second day in the hills it begins to snow, and by noon they cannot see the last pony from the first. An old man with a pack of combs has walked behind them since Dunkeld. Now he sits down beside the track and says that he will come after them presently. Bethoc turns round without a word, takes the load off the last pony and sets it in the snow. He is lifted up. The packs she fetches the next day, alone. At night in the stone house on the pass she asks why William looked at her like that. They had no cart, he says. You had backs, says Bethoc.",
-      "play": "Lift the old man. The game lets the player lift him with the same keys as Adam in Spain, and this time his knees hold. Then sit by a fire of heather stalks and answer her, or do not.",
+      "what": "High up in the hills it begins to snow, and soon they cannot see the last pony from the first. An old man with a pack of combs has walked behind them since Dunkeld. Now he sits down beside the track and says that he will come after them presently. Bethoc turns round without a word, takes the load off the last pony and sets it in the snow. He is lifted up. The packs she fetches later, alone. At night in the stone house on the pass she asks why William looked at her like that. They had no cart, he says. You had backs, says Bethoc.",
+      "play": "Lift the old man. The game lets the player lift him with the same keys as Adam in Spain, and this time his knees hold. Whoever rides alone finds the old man sitting there by himself, and has only his own horse to put him on. Then sit by a fire of heather stalks and answer her, or do not.",
       "choice": {
         "id": "pass",
         "asks": "bethoc",
@@ -2330,6 +2357,11 @@
       "id": "gate",
       "part": 5,
       "date": "1369-12-15",
+      "waits": {
+        "at": "urquhart",
+        "after": "letter",
+        "nights": 0
+      },
       "because": [
         "letter",
         "pass",
@@ -2349,8 +2381,8 @@
           "william"
         ]
       ],
-      "what": "From Inverness one goes by boat, half a day against the wind. Then the castle stands on its rock in the grey, with water on three sides, and it looks as if a hundred men lived there. They land below it and walk round to the gate. The bridge is down and nobody is on it. Thirteen spears lean in a rack that was made for thirty. Duncan of the Aird, who keeps the place for its constable and has seen none of the king's forty pounds since Lammas, wants to know what an Englishman sells in December. From the wall above somebody says in broad Yorkshire that this one never could sell anything. Adam is thinner, and he comes down the stair with one hand on the wall, one step after the other, as people do who have lost their toes. He looks at William for a long time and tells him that he is late.",
-      "play": "Take an oar. Land in the bay, go round over the bridge and into the gate. What does one say first? Whoever has brought his mother's silver can put it into his hand.",
+      "what": "The castle stands on its rock in the grey, with water on three sides, and from the road over the loch it looks as if a hundred men lived there. The bridge is down and nobody is on it. Thirteen spears lean in a rack that was made for thirty. Duncan of the Aird, who keeps the place for its constable and has seen none of the king's forty pounds since Lammas, wants to know what an Englishman sells at this time of the year. From the wall above somebody says in broad Yorkshire that this one never could sell anything. Adam is thinner, and he comes down the stair with one hand on the wall, one step after the other, as people do who have lost their toes. He looks at William for a long time and tells him that he is late.",
+      "play": "Come down the road to the gate in the dyke, or take an oar in the boat from Inverness and land in the bay. Go over the bridge and into the gate. What does one say first? Whoever has brought his mother's silver can put it into his hand.",
       "choice": {
         "id": "purse",
         "asks": "adam",
@@ -2401,6 +2433,11 @@
       "id": "hut",
       "part": 5,
       "date": "1369-12-15",
+      "waits": {
+        "at": "urquhart",
+        "after": "gate",
+        "nights": 0
+      },
       "because": [
         "home",
         "gate"
@@ -2412,7 +2449,7 @@
         "muriel",
         "ewen"
       ],
-      "what": "Adam lives against the inner wall in a house of turf and wattle, with a fire in the middle. The woman who sits at it is called Muriel, and her father has cattle in the glen. She understands more than she says. Muriel's brother Ewen sits by the fire. It was he who carried the letter as far as York, and he has just heard to whom he gave it. Behind the wattle a girl of seven months is asleep. She is called Margaret. Before he knew that she was coming he had not known what to write. The burgess has sold his forty shillings to Duncan, and Duncan takes something off for every winter that Adam stands on the wall. Muriel puts out four bowls, though only three of them can eat. Adam says that the fourth is for whoever comes, because that is how it is done here. The one thing for which he has never forgiven the village is the smell of Walter's pigs. Then he wants to hear who is dead. When William comes to the six cold houses, Adam is surprised that he did not know, because everybody knew.",
+      "what": "Adam lives against the inner wall in a house of turf and wattle, with a fire in the middle. The woman who sits at it is called Muriel, and her father has cattle in the glen. She understands more than she says. Muriel's brother Ewen sits by the fire. It was he who carried the letter as far as York, and he has just heard to whom he gave it. Behind the wattle a girl is asleep who was born at Whitsun. She is called Margaret. Before he knew that she was coming he had not known what to write. The burgess has sold his forty shillings to Duncan, and Duncan takes something off for every winter that Adam stands on the wall. Muriel puts out four bowls, though only three of them can eat. Adam says that the fourth is for whoever comes, because that is how it is done here. The one thing for which he has never forgiven the village is the smell of Walter's pigs. Then he wants to hear who is dead. When William comes to the six cold houses, Adam is surprised that he did not know, because everybody knew.",
       "play": "Eat, name the dead, hold the child. If William has come in the blue coat Ewen stands up when he sees it. Adam asks one question. What did she say, when you came home without me?",
       "choice": {
         "id": "hut",
@@ -2461,6 +2498,12 @@
       "id": "roll",
       "part": 5,
       "date": "1369-12-20",
+      "waits": {
+        "at": "urquhart",
+        "after": "hut",
+        "nights": 4,
+        "first": "1369-12-13"
+      },
       "because": [
         "smoke",
         "gap",
@@ -2475,7 +2518,7 @@
         "muriel",
         "mor"
       ],
-      "what": "In January the accounts of the north are heard at Perth, and before that a clerk of the king's chamberlain rides round to see what the king pays for. The roll of Urquhart has thirty men. The wages of seventeen who are not there have gone into the roof, says Duncan, and some of them into Duncan. If it comes out the castle gets another keeper, and Adam's forty shillings are owed to a stranger. Maurice the chaplain has written the roll and has not slept. Adam has thought of something. He has it from home, he says. It works with houses.",
+      "what": "Before the accounts of the north are heard at Perth a clerk of the king's chamberlain rides round to see what the king pays for. The roll of Urquhart has thirty men. The wages of seventeen who are not there have gone into the roof, says Duncan, and some of them into Duncan. If it comes out the castle gets another keeper, and Adam's forty shillings are owed to a stranger. Maurice the chaplain has written the roll and has not slept. Adam has thought of something. He has it from home, he says. It works with houses.",
       "play": "Go round the bay and find seventeen people who can stand on a wall for a morning: the miller and his sons, Muriel's father, herdsmen, two women with their hair under a helmet. Old Mor comes as well. She was a child when Moray came in the night and did not get in, and when King Robert came up the glen at the start of a winter and nobody was there to fight him. This is Drostan's glen, she says, and kings only pass through it. Or go to the clerk before he comes.",
       "choice": {
         "id": "wall",
@@ -2514,6 +2557,11 @@
       "id": "count",
       "part": 5,
       "date": "1369-12-21",
+      "waits": {
+        "at": "urquhart",
+        "after": "roll",
+        "nights": 1
+      },
       "because": [
         "roll"
       ],
@@ -2527,7 +2575,7 @@
         "mor",
         "andrew-dyke"
       ],
-      "what": "On Saint Thomas's day, when there are not seven hours of light, Master Andrew of Dyke rides up to the ditch with two men and a pair of tables for his ink. He counts from the saddle, because it is cold. Then he counts again. The fourth from the left is Old Mor. It takes as long as it takes, and nobody on the wall may cough.",
+      "what": "On a grey morning Master Andrew of Dyke rides up to the ditch with two men and a pair of tables for his ink. He counts from the saddle, because it is cold. Then he counts again. The fourth from the left is Old Mor. It takes as long as it takes, and nobody on the wall may cough.",
       "play": "Go along the wall and give a hood here and a spear there. When the clerk rides round to the water side, those who have been counted run through the yard and stand there as well. If the wall was left as it is, stand beside Duncan while he explains the roof.",
       "basis": "C",
       "source": "castles of the king to be inspected, June 1368: Records of the Parliaments of Scotland 1368/6/15. A keeper of Roxburgh under inquiry for unfit men instead of a garrison, 1362: Bain iv no. 64. One man shown at several musters: French ordinance of 30 April 1351. The case at Urquhart is ours"
@@ -2536,6 +2584,11 @@
       "id": "water",
       "part": 5,
       "date": "1370-01-06",
+      "waits": {
+        "at": "urquhart",
+        "after": "count",
+        "nights": 14
+      },
       "because": [
         "camp",
         "count",
@@ -2548,7 +2601,7 @@
         "duncan",
         "muriel"
       ],
-      "what": "Whoever has counted a garrison talks about it, and so does whoever has stood on the wall for a penny. On the night of Epiphany two boats come over the loch without a light. Fourteen men from the west side want the ponies in the yard, and they know how few there are to stop them. The king's peace has been sworn at Inverness for seven weeks. Adam is on the stair above the water gate, because he does not sleep much. When it is over he lies at the foot of the stair with a leg that points the wrong way.",
+      "what": "Whoever has counted a garrison talks about it, and so does whoever has stood on the wall for a penny. On a cold night two boats come over the loch without a light. Fourteen men from the west side want the ponies in the yard, and they know how few there are to stop them. The king's peace has only just been sworn at Inverness. Adam is on the stair above the water gate, because he does not sleep much. When it is over he lies at the foot of the stair with a leg that points the wrong way.",
       "play": "Hear the oars. Wake whoever there is, and hold the stair, which is as wide as one man. Or open the stable and let the ponies out into the dark, so that nobody has anything to fight for.",
       "choice": {
         "id": "night",
@@ -2591,6 +2644,11 @@
       "id": "boat",
       "part": 5,
       "date": "1370-01-06",
+      "waits": {
+        "at": "urquhart",
+        "after": "water",
+        "nights": 0
+      },
       "because": [
         "camp",
         "pass",
@@ -2632,6 +2690,12 @@
       "id": "friars",
       "part": 5,
       "date": "1370-03-10",
+      "waits": {
+        "at": "inverness",
+        "after": "boat",
+        "nights": 50,
+        "first": "1370-03-10"
+      },
       "because": [
         "gate",
         "count",
@@ -2644,7 +2708,7 @@
         "muriel",
         "maurice"
       ],
-      "what": "In March Adam stands up between two friars. It is more than two years and a half since he lay in that village. Eight of the forty shillings are still open, and Duncan has sent Maurice with the paper. From Perth comes news that the parliament sends judges into every shire to ask what the king's officers have done in the last twelve years. Duncan has become very friendly. The passes are open again. Margaret is trying to stand as well and does it better than her father. Bethoc has a pony that is too old for the hills, and wants nothing for it. He has a house here now, and there are people who have only ever known him with a stick. And yet he has not seen the sea of corn below the church in five years. He would like somebody to tell him what to do, but William has done enough of that.",
+      "what": "In the spring Adam stands up between two friars. It is more than two years and a half since he lay in that village. Eight of the forty shillings are still open, and Duncan has sent Maurice with the paper. From Perth comes news that the parliament sends judges into every shire to ask what the king's officers have done in the last twelve years. Duncan has become very friendly. The passes are open again. Margaret is trying to stand as well and does it better than her father. Bethoc has a pony that is too old for the hills, and wants nothing for it. He has a house here now, and there are people who have only ever known him with a stick. And yet he has not seen the sea of corn below the church in five years. He would like somebody to tell him what to do, but William has done enough of that.",
       "play": "Sit in the sun by the wall and settle it. Whoever takes over what Adam still owes has to serve it himself, on the wall at Urquhart, until Whitsun.",
       "choice": {
         "id": "adam",
@@ -2708,6 +2772,12 @@
       "id": "again",
       "part": 5,
       "date": "1370-04-14",
+      "waits": {
+        "at": "wharram",
+        "after": "friars",
+        "nights": 30,
+        "first": "1370-04-14"
+      },
       "because": [
         "home",
         "letter",
@@ -2721,7 +2791,7 @@
         "cecily",
         "richard"
       ],
-      "what": "On Easter Day towards evening somebody comes up the Beverley road. Two people at a gate look at him, and then nobody looks past him. Richard Dobson gets up from his wall. Margaret is coming from the pond with two pails, and she puts one of them down. Is Adam seeing to the horse? she asks.",
+      "what": "On an evening in the spring somebody comes up the Beverley road. Two people at a gate look at him, and then nobody looks past him. Richard Dobson gets up from his wall. Margaret is coming from the pond with two pails, and she puts one of them down. Is Adam seeing to the horse? she asks.",
       "play": "Walk up through the village once more. What there is to answer depends on who has come. If Adam is with him, there is a horse, and he is. If he has stayed, William has a lock of a child's hair in a cloth. If William serves for him, it is Adam who comes on the old pony, with Muriel and the child behind him, and she asks him the same question about Will.",
       "basis": "C",
       "source": "Easter Sunday of 1370 was 14 April"

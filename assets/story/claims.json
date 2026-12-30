@@ -17661,7 +17661,9 @@
     "gate helmsley",
     "holtby",
     "heworth",
-    "stamford bridge"
+    "stamford bridge",
+    "brow",
+    "over the brow"
    ],
    "hold": "A bridge at Buttercrambe may have been used instead."
   },
@@ -18003,7 +18005,8 @@
     "derwent",
     "stamford bridge",
     "old bridge",
-    "rotten bridge"
+    "rotten bridge",
+    "rotten"
    ]
   },
   {
@@ -24851,6 +24854,37 @@
    "covers": [
     "noble"
    ]
+  },
+  {
+   "id": "cart-seat-york",
+   "topic": "road",
+   "text": "John Carter takes a neighbour to York or home again for a penny, or for help with the load. He goes on Tuesdays, Thursdays and Saturdays, and not on feasts.",
+   "grade": "C",
+   "from": null,
+   "to": "1369-06-21",
+   "where": "the road to York",
+   "sources": [
+    {
+     "name": "docs/history/highland-road.md, What it costs",
+     "link": ""
+    }
+   ],
+   "covers": [
+    "ride for nothing"
+   ],
+   "sum": {
+    "of": "a seat on the cart to York",
+    "words": [
+     "seat",
+     "ride",
+     "load",
+     "on foot",
+     "beside me"
+    ],
+    "unit": "each",
+    "low": 4,
+    "high": 4
+   }
   }
  ]
 }

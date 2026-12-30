@@ -207,6 +207,113 @@
   "ends": "God keep you."
  },
  "lines": {
+    "cart-ready": {
+      "john-carter": [
+        "Are you coming to York? There's a seat free up here, and it only costs a penny.",
+        "I'm off to York as soon as she's finished her oats. You can sit up here with me for a penny.",
+        "Good morning! If you've got a penny you can ride, and if you haven't you can load for me.",
+        "You'd be better off up here than on foot. It's a penny, or you give me a hand with the sacks."
+      ]
+    },
+    "cart-ready-home": {
+      "john-carter": [
+        "Do you want to come home with me? It's a penny again, and I can't stay much longer.",
+        "If you're going back to Wharram, get up. I want to be over the brow before it's dark.",
+        "I've got salt, and a bag of nails for Nicholas, and a seat that's still free for a penny."
+      ]
+    },
+    "cart-fare": {
+      "john-carter": [
+        "Thank you. Sit on the sack, because the board's hard, and you'd feel every stone in the road.",
+        "Good, then I've got somebody to talk to. She never answers me.",
+        "That's right, a penny. Get up here beside me, and mind the whip."
+      ]
+    },
+    "cart-work": {
+      "john-carter": [
+        "I'd rather have your arms than your penny anyway. Those sacks go at the front.",
+        "Then take the other end of this for me, and after that you can sit down for the rest of the day.",
+        "You can tie it down for me. Pull hard, because I lost a whole sack on the brow once."
+      ]
+    },
+    "cart-poor": {
+      "john-carter": [
+        "That isn't a penny. But you've got two arms, so help me load, and I'll take you for that.",
+        "You're short, but never mind. Give me a hand with the sacks, and we'll leave it at that.",
+        "Keep that for your dinner. If you load for me, you can ride for nothing."
+      ]
+    },
+    "cart-village": {
+      "john-carter": [
+        "Go on, lass! She always looks back here, because she thinks that I've forgotten something.",
+        "That was the last roof, and there's nothing but wind now until we're down at Acklam.",
+        "Beton wants needles and salt. I'm telling you as well, so that one of us remembers it."
+      ]
+    },
+    "cart-way": {
+      "john-carter": [
+        "Hold on to your hood up here. I saw one go all the way down to the beck once.",
+        "I had a wheel off just here after Candlemas, and I sat there until somebody came by from Leavening.",
+        "It's downhill from here, so put your feet against the board and lean back a bit.",
+        "You can talk, if you like. I've told her everything that I know already."
+      ]
+    },
+    "cart-bridge": {
+      "john-carter": [
+        "They found out years ago that it was rotten, so keep to the middle and don't rock about.",
+        "I gave the hermit a farthing at Easter, and she hasn't lost a shoe since.",
+        "That noise is only the mills. She doesn't like it, so talk to her until we're across."
+      ]
+    },
+    "cart-ridge": {
+      "john-carter": [
+        "There's the Minster. It always looks as if we'd be there for dinner, and we never are.",
+        "You can see York now. When my boy saw it for the first time, he asked me if it was a cloud.",
+        "That's York over there, and with the wind like this you'll smell it soon as well."
+      ]
+    },
+    "cart-bar": {
+      "john-carter": [
+        "This is as far as I go, because they take toll for the cart inside. I'll wait until the ninth hour.",
+        "Get down here, and don't stay too long. When the bell goes for the ninth hour, I'm off.",
+        "Here we are. I'm going home at the ninth hour, so listen for the bell, because I can't wait."
+      ]
+    },
+    "cart-home": {
+      "john-carter": [
+        "You can leave the reins alone now. She knows this way a good deal better than I do.",
+        "I've got Beton's needles, and I've forgotten the salt. I'll hear about that tonight.",
+        "I'm always glad when I'm out of there. You can't hear yourself think for all the shouting."
+      ]
+    },
+    "cart-bridge-home": {
+      "john-carter": [
+        "That's the river behind us, so now it's only the hill.",
+        "If you've got to get down, do it here. I'm not going to stop her once she's on the hill.",
+        "They've lit the lamp in the chapel already, so it'll be late before we're home."
+      ]
+    },
+    "cart-dusk": {
+      "john-carter": [
+        "I can see our light. Beton puts it out for me when I'm late, and I'm always late.",
+        "She's going faster, do you feel it? She knows that there's hay at the end of it.",
+        "You can smell somebody's fire already, so we're as good as home."
+      ]
+    },
+    "cart-horse": {
+      "john-carter": [
+        "Get out of the way there! She can't go round you with a load behind her.",
+        "Whoa, lass, stand still. There's somebody in front of us.",
+        "Come on, out of the road! We'd like to get home today."
+      ]
+    },
+    "cart-down": {
+      "john-carter": [
+        "Do you want to walk? All right, but I'm not going to wait for you at the top.",
+        "Whoa, lass. Watch your foot on the wheel, because it's wet.",
+        "Get down, then. If you change your mind, you'll have to run after us."
+      ]
+    },
     "bootham-cart": {
       "simon-tait": [
         "I take wax and cloth up to Perth, and hides and wool back. It's never been the other way round.",
