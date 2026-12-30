@@ -121,9 +121,9 @@ class Hem(unittest.TestCase):
             middle = .5*(p+q)
             for r, way in ((p, a), (q, b)):
                 u, v = (middle-r)@way, (middle-r)@np.array([-way[1], way[0]])
-                self.assertTrue(abs(u) < .5*long+.2 and abs(v) < hem.THICK-.3)
+                self.assertTrue(abs(u) < .5*long+.2 and abs(v) < hem.THICK-.25)
         # It keeps within what the village's own field of heights covers.
-        self.assertTrue((at[:, 0] > -199.).all() and (at[:, 0] < 195.).all() and (at[:, 1] > -325.).all() and (at[:, 1] < 163.).all())
+        self.assertTrue((at[:, 0] > -200.9).all() and (at[:, 0] < 195.).all() and (at[:, 1] > -325.).all() and (at[:, 1] < 163.).all())
         for t in tofts.TOFTS:
             corners = t.there(np.array([(0., 0.), (t.wide, 0.), (t.wide, t.deep), (0., t.deep)]))
             self.assertTrue(hem.inside(np.array(wharram.RING), *corners.T).all(), t.name)

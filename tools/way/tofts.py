@@ -1,10 +1,10 @@
-"""The holdings of Wharram Percy round the houses that the prepared village has.
+"""The holdings of Wharram Percy that the prepared village did not have.
 
-About thirty houses were lived in at the time (docs/history/place.md). The banks of
-the old crofts can still be made out in the survey, eighteen to twenty metres apart,
-and the tofts here keep to them. A toft has its house with the end to the lane, or
-its long side in the east, a yard, a garden, a barn or a byre if it has land, and a
-fence round it. Three of them have stood empty since the plague."""
+assets/story/residents.json says who lives in each of the thirty-four houses, how much
+land goes with it, what beasts they keep and which stand empty. This gives every one of
+them its ground: a toft along its lane with the house, a yard, a barn or a byre if there
+is land to it, a garden and a fence. The banks of old crofts can still be made out in
+the survey, eighteen to twenty metres apart, and the tofts keep to them."""
 import sys
 from pathlib import Path
 
@@ -27,11 +27,12 @@ class Toft:
     into the way one looks, wide along the lane, deep away from it. Its own axes are
     u to the right along the lane and v into it."""
 
-    def __init__(self, name, at, into, wide, deep, house, barn=None, long=False, empty=False, garden=True, kind=None, gate=.5):
+    def __init__(self, name, at, into, wide, deep, house, barn=None, long=False, empty=False, garden=True, kind=None, gate=.5, out=4.5):
         self.name, self.at, self.into = name, np.array(at, float), unit(np.array(into, float))
         self.right = np.array([self.into[1], -self.into[0]])
         self.wide, self.deep, self.house, self.barn, self.long = wide, deep, house, barn, long
         self.empty, self.garden, self.kind, self.gate = empty, garden, kind, gate*wide
+        self.out = out                 # so far before it lies the lane
 
     def there(self, p):
         p = np.asarray(p, float)
@@ -43,26 +44,64 @@ class Toft:
 
 
 W, N, S, E = (-1., 0.), (0., 1.), (0., -1.), (1., 0.)
+
+
+def by(a, b, wide, deep, *more, **how):
+    """A toft to the right of a lane that goes from a to b past its middle."""
+    a, b = np.array(a, float), np.array(b, float)
+    d = unit(b-a)
+    into = np.array([d[1], -d[0]])
+    return dict(at=.5*(a+b)+into*2.7+d*.5*wide, into=into, wide=wide, deep=deep), more, how
+
+
+def toft(name, it):
+    where, more, how = it
+    return Toft(name, where['at'], where['into'], where['wide'], where['deep'], *more, **how)
+
+
+# The lane of the East Row climbs along the side of the dale, see assets/life/places.json.
+ROW = ((57.8, -4.7), (71.5, 7.2), (85.9, 15.5), (99.9, 24.3), (117.3, 32.7), (131.6, 39.1), (146.7, 46.7), (165.2, 60.2), (175.8, 71.2))
+
+
+def east(s, wide, *more, **how):
+    """A toft of the East Row, so many metres along that lane, below it."""
+    p = np.array(ROW)
+    run = np.r_[0., np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+    a, b = (np.array([np.interp(q, run, p[:, k]) for k in (0, 1)]) for q in (s-.5*wide, s+.5*wide))
+    return by(a, b, wide, 16.5, *more, long=True, **how)
+
+
+# Which toft has which house is made up. The sizes go by the land: three oxgangs have a
+# barn, two a byre or a barn, a cottage has neither.
 TOFTS = (
-    # West Row, north of the houses that stand
-    Toft('West 7', (-1.6, 42.), W, 17.5, 38., 'Long', 'Barn', kind='plain'),
-    # along the hollow way that climbs from the lane to the fields, where the older manor stood
-    Toft('South 1', (-115., -92.), N, 19., 37., 'Broad', 'Byre', kind='rich'),
-    Toft('South 2', (-96., -92.), N, 18., 35., 'Low', kind='spinner'),
-    Toft('South 3', (-78., -90.), N, 18., 32., 'Old', None, kind='poor'),
-    Toft('South 4', (-101., -117.), S, 19., 34., 'Small', kind='poor'),
-    Toft('South 5', (-120.5, -117.), S, 18.5, 36., 'Low', None, empty=True, garden=False),
-    # North Row, on the road to Malton
-    Toft('North 1', (-172., 97.), N, 19., 36., 'Old', 'Barn', kind='plain'),
-    Toft('North 2', (-153., 96.), N, 18.5, 36., 'Small', kind='spinner'),
-    Toft('North 3', (-134., 95.), N, 19., 36., 'Long', 'Byre', kind='ale'),
-    Toft('North 4', (-115., 94.), N, 17., 34., 'Broad', empty=True, garden=False),
-    # and across from it
-    Toft('Lane 1', (-40., 77.), S, 17., 30., 'Low', kind='plain'),
-    # East Row, side-on
-    Toft('East 1', (54., 59.), (.25, -1.), 20., 18., 'Small', long=True, kind='spinner', garden=True),
-    Toft('East 2', (31., 69.), N, 20., 24., 'Old', None, long=True, kind='plain'),
-    Toft('East 3', (55., 70.), N, 19., 22., 'Small', long=True, empty=True, garden=False),
+    Toft('west-1', (-39.5, -81.), N, 19., 31., 'Old', 'Byre', kind='plain', out=9.),
+    Toft('west-2', (-4.5, -50.5), W, 16., 38., 'Broad', 'Barn', kind='rich'),
+    Toft('west-3', (-4., -33.8), W, 14., 34., 'Low', kind='ale'),
+    Toft('west-7', (-1.6, 42.), W, 17.5, 38., 'Long', 'Barn', kind='rich'),
+    Toft('west-8', (1., 83.5), W, 15., 34., 'Old', kind='bare'),
+    Toft('west-9', (1., 99.), W, 18., 34., 'Broad', 'Byre', kind='plain'),
+    Toft('west-10', (1., 117.5), W, 18., 34., 'Low', 'Byre', kind='poor'),
+    Toft('west-11', (1., 136.), W, 17., 32., 'Long', 'Byre', kind='spinner'),
+    Toft('north-1', (27.5, 65.8), N, 18.5, 24., 'Low', long=True, kind='plain'),
+    Toft('north-2', (47., 66.), N, 18.5, 23., 'Old', long=True, kind='plain'),
+    Toft('north-3', (66.5, 69.4), N, 20., 25., 'Broad', long=True, kind='rich'),
+    Toft('north-4', (87.5, 70.6), N, 18., 23., 'Low', long=True, kind='ale'),
+    Toft('north-5', (111.4, 74.2), (-.22, .98), 15.5, 20., 'Small', long=True, empty=True, garden=False),
+    Toft('north-6', (128.4, 79.2), (-.22, .98), 13., 20., 'Small', long=True, kind='bare', garden=False),
+    toft('east-2', east(9., 19., 'Low', kind='plain')),
+    toft('east-3', east(38., 19., 'Broad', kind='rich')),
+    toft('east-4', east(57.4, 18.5, 'Small', kind='bare', garden=False)),
+    toft('east-5', east(76.4, 19., 'Broad', kind='rich')),
+    toft('east-6', east(95.2, 18., 'Low', empty=True, garden=False)),
+    toft('east-7', east(113.8, 18.5, 'Old', kind='spinner')),
+    toft('east-8', east(131.5, 16., 'Small', kind='poor', garden=False)),
+    Toft('south-1', (-10.5, -103.), E, 18., 17., 'Small', long=True, kind='poor', garden=False),
+    Toft('church-1', (-51.5, -178.5), E, 16.5, 24., 'Low', kind='plain', out=6.),
+    Toft('church-2', (-46., -161.), E, 15., 22., 'Small', kind='poor', out=6.),
+    # Where the older manor had stood in the south nobody has lived for a hundred years.
+    Toft('Old manor 1', (-115., -92.), N, 19., 37., 'Broad', empty=True, garden=False),
+    Toft('Old manor 2', (-96., -92.), N, 18., 35., 'Low', empty=True, garden=False),
+    Toft('Old manor 3', (-120.5, -117.), S, 18.5, 36., 'Old', empty=True, garden=False),
 )
 
 
@@ -118,7 +157,8 @@ def bent(line, rng):
 
 def placed(toft, name, height, trees, rng, others=(), near=None):
     """Where in its toft a house stands: where the ground is most level, clear of trees,
-    of the fence and of what stands there, near the lane or, for a barn, behind."""
+    of the fence and of what stands there, near the lane or, for a barn, behind. None if
+    there is no room."""
     spec = (cot.KINDS | cot.BARNS)[name]
     long, deep = spec.bounds[2]-spec.bounds[0], spec.bounds[3]-spec.bounds[1]
     best = None
@@ -142,11 +182,11 @@ def placed(toft, name, height, trees, rng, others=(), near=None):
             if any(o.outside(*q.T).min() < (2.6 if near is None else 3.4) for o in others):
                 continue
             # A free yard before its front.
-            cost = np.ptp(z)+.012*(v if near is None else abs(v-near))+.02*abs(min(u, toft.wide-size[0]-u)-1.8)+.02*rng.random()
+            cost = np.ptp(z)+(.035 if lengthwise else .012)*(v if near is None else abs(v-near))+.02*abs(min(u, toft.wide-size[0]-u)-1.8)+.02*rng.random()
             if best is None or cost < best[0]:
                 best = cost, f, float(np.quantile(z, .62))
     if best is None:
-        raise ValueError(f'no room for {name} in {toft.name}')
+        return None
     f = best[1]
     f.z = best[2]+SILL+.02
     return f
@@ -157,10 +197,12 @@ class Holding:
 
     def __init__(self, toft, height, trees, rng):
         self.toft, self.rng = toft, rng
-        self.house = placed(toft, toft.house, height, trees, rng)
+        # In a narrow place between trees a smaller house has to do.
+        self.house = next(f for f in (placed(toft, name, height, trees, rng) for name in (toft.house, 'Low', 'Small')) if f)
         self.frames = [self.house]
         if toft.barn:
-            self.frames.append(placed(toft, toft.barn, height, trees, rng, [self.house], near=self.house_ends()+5.))
+            near = self.house_ends()+5.
+            self.frames += [f for f in (placed(toft, name, height, trees, rng, [self.house], near=near) for name in (toft.barn, 'Byre')) if f][:1]
         self.gate = np.array([float(np.clip(self.before()[0], 2.2, toft.wide-2.2)), 0.])
         self.bed = self.beds() if toft.garden and not toft.empty else None
         self.lines = self.ways()
@@ -192,7 +234,7 @@ class Holding:
     def ways(self):
         """Where people go: from the lane to each door, and to the garden."""
         t, yard = self.toft, self.before()
-        lane = np.array([self.gate[0], -4.5])
+        lane = np.array([self.gate[0], -t.out])
         lines = [[lane, self.gate, yard, np.array(t.own(*self.house.doors()[0][0]))]]
         for f in self.frames[1:]:
             q, out = f.doors()[0]

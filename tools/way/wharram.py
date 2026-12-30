@@ -4,6 +4,7 @@ src/scene/annex.rs reads.
 
     python tools/way/wharram.py OUT_FOLDER VILLAGE"""
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -37,15 +38,19 @@ PITCH = .125                     # of the village's own field of heights
 UNSAID = -400.                   # where its ground has nothing to say
 
 # The line where his land ends. It keeps some metres inside the survey that he can walk
-# on, so that beyond it there is ground as well. The road to York leaves it in the west,
-# and two tracks have gates.
-RING = [(-187., 90.), (-186., 40.), (-184., -20.), (-185., -90.), (-184., -150.), (-181., -210.), (-172., -262.), (-150., -287.), (-118., -300.), (-88., -309.),
+# on, so that beyond it there is ground as well. In the west it meets the hedges of the
+# road to York on both sides, and two tracks have gates.
+RING = [(-200.2, 117.2), (-197.4, 109.), (-191.6, 98.), (-187.5, 84.), (-186., 40.), (-184., -20.), (-185., -90.), (-184., -150.), (-181., -210.), (-172., -262.), (-150., -287.), (-118., -300.), (-88., -309.),
         (-73., -314.), (-52., -318.), (-28., -309.), (-8., -290.), (6., -258.), (16., -222.), (34., -192.), (62., -168.), (98., -147.), (132., -125.),
-        (158., -96.), (174., -58.), (181., -14.), (183., 30.), (184., 74.), (180., 112.), (160., 138.), (118., 149.), (60., 151.), (0., 152.),
-        (-60., 152.), (-120., 151.), (-168., 147.), (-184., 134.), (-187., 121.)]
-ROAD = -187., 90., 121.          # the gap for the road to York, which has hedges of its own
-GATES = ((-94.6, 151.), (0., 1.)), ((183.6, 76.5), (.93, .37))
-WOLDS = 1.1                      # sheep to a hundred square metres of a flock
+        (158., -96.), (174., -58.), (183., -14.), (190., 26.), (191., 74.), (182., 112.), (160., 138.), (118., 149.), (60., 154.), (30., 158.), (-30., 158.5),
+        (-60., 154.), (-120., 151.), (-168., 147.), (-183., 136.), (-189., 127.), (-194.4, 121.9)]
+GATES = (-94.6, 151.), (190.2, 84.), (6.2, 157.6)
+# The lane that serves the north of West Row, and the banks between the crofts behind it.
+# Both follow marks in the survey.
+NORTHWARDS = (5.6, 72.4), (5.8, 84.), (4.7, 100.), (5.2, 120.), (5.0, 138.), (6.2, 157.)
+CROFTS = ((-44., 61.), (-171., 57.)), ((-43., 22.), (-171., 19.)), ((-62., -44.), (-150., -47.)), ((-62., 80.), (-62., 104.))
+NORTH_LANE = 'To the last houses of the west row'
+BASIS = 'C, its toft in the row and its plan, made by tools/way/wharram.py. R that a house stood in this row'
 
 
 class Meadow:
@@ -117,6 +122,7 @@ class Wharram(city_build.City):
         for n, h in enumerate(self.held):
             t = h.toft
             self.surface(h)
+            self.bare_house = t.kind == 'bare'
             for f in h.frames:
                 if t.empty:
                     self.part(f'{OWN}{t.name}, fallen', ruins.fallen(f.name, self.lone('ruin', t.name)).placed((*f.at, f.z), f.along))
@@ -139,7 +145,7 @@ class Wharram(city_build.City):
         self.patches[name].append([*f.at, f.z, float(np.arctan2(f.along[1], f.along[0])), 1., 0., 0.])
         for a, b, c, d in self.shut[f.name]:
             self.taken.append([f.there(np.array(p)) for p in ((a, b), (c, b), (c, d), (a, d))])
-        if f.spec.vent is not None:
+        if f.spec.vent is not None and not self.bare_house:
             ridge = f.spec.spring+f.spec.pitch*.5*f.deep+.25
             self.smokes.append([*f.there(np.array([f.spec.vent+.5*f.long, .5*f.deep])), f.z+ridge, .55+.08*(len(self.smokes) % 5)])
 
@@ -155,6 +161,7 @@ class Wharram(city_build.City):
         self.taken += it.shapes([*it.shut, hall.fire])
         self.interiors.append(it.interior())
         self.homes.append(it)
+        it.name, it.front = t.name, h.house.doors()[0]
         self.part(f'{OWN}{t.name}, floor', cot.floor(hall, self.lone('floor', t.name)).placed((*f.at, f.z), f.along))
         for f in h.frames[1:]:
             self.part(f'{OWN}{t.name}, {f.name.lower()} floor', cot.trodden(f.spec, self.lone('floor', t.name, f.name)).placed((*f.at, f.z), f.along))
@@ -169,6 +176,8 @@ class Wharram(city_build.City):
     def kept(self, h):
         """What stands about in the yard, and the garden."""
         t, f, rng = h.toft, h.house, self.lone('yard', h.toft.name)
+        if t.kind == 'bare':
+            return
         high = lambda q: float(self.high(h, *q))
         door = .5*(f.spec.holes['S'][0][1]+f.spec.holes['S'][0][2])+.5*f.long
         front = lambda x, out: f.there(np.array([x, -out]))
@@ -358,7 +367,9 @@ class Wharram(city_build.City):
         line = np.concatenate([at-d*.25*long, at+d*.25*long])
         order = np.argsort(np.r_[np.arange(len(at)), np.arange(len(at))+.5])
         self.closed = np.array(RING)
-        gates = [np.array(g[0]) for g in GATES]
+        # Each gate stands in the line of the hedge.
+        self.gates = [int(np.hypot(*(at-np.array(g)).T).argmin()) for g in GATES]
+        gates = at[self.gates]
         fall = np.stack(self.land.slope(*at.T, 1.6), 1)
         side = np.stack([-d[:, 1], d[:, 0]], 1)
         # Outwards is the side away from the village.
@@ -377,13 +388,12 @@ class Wharram(city_build.City):
             if rng.random() < .045 and gate > 7.:
                 q = p+out[i]*rng.uniform(1.6, 3.5)
                 self.grows(str(rng.choice(['elm-young', 'rowan', 'elm', 'oak', 'elder-old'], p=[.32, .24, .16, .10, .18])), q, rng.uniform(.75, 1.05), rng)
-        for (p, way) in GATES:
-            along = np.array([-way[1], way[0]])
-            self.laid('Field gate', lambda: quay.field_gate(self.own('field gate')), p, along, tilt=.8)
-            self.taken.append(stamford.yards_rect(p, along, (2.4, .14)))
+        for i in self.gates:
+            self.laid('Field gate', lambda: quay.field_gate(self.own('field gate')), at[i], d[i], tilt=.8)
+            self.taken.append(stamford.yards_rect(at[i], d[i], (2.4, .14)))
+            # and the hedge comes up to its posts
             for s in (-1., 1.):
-                self.hedge(np.array(p)+along*s*2.7, along, 1.9, half=.5)
-        # where the road goes on, the last pieces turn along it
+                self.hedge(at[i]+d[i]*s*2.85, d[i], 1.9, half=.6)
         self.bank(at, d)
 
     def bank(self, at, d):
@@ -399,13 +409,13 @@ class Wharram(city_build.City):
         far = np.tile(off, len(p))
         s = np.column_stack([q, 0.*far])
         ends = np.minimum(np.arange(len(p)), len(p)-1-np.arange(len(p)))/6.
-        gate = np.min([np.hypot(*(q-np.array(g[0])).T) for g in GATES], 0)
+        gate = np.min([np.hypot(*(q-at[g]).T) for g in self.gates], 0)
         much = np.repeat(np.clip(ends, 0., 1.), len(off))*smooth((gate-2.2)/2.)
-        high = much*np.exp(-(far/1.05)**2)*(.34+.22*(noise(s, 3.1, 321)-.5)+.12*(noise(s, .8, 322)-.5))
+        high = much*np.exp(-(far/.80)**2)*(.34+.22*(noise(s, 3.1, 321)-.5)+.12*(noise(s, .8, 322)-.5))
         row[:, 2] += high+np.where(abs(far) > 2.2, -.05, ABOVE)
         dull = smooth(high/.2)[:, None]
         row[:, 8:11] *= np.exp(dull*(.7*(noise(s, .6, 323)-.5)+.5*(noise(s, 2.6, 324)-.5))[:, None])*(1.-.12*dull)
-        tilt = (2.*far/1.05**2*high)[:, None]*np.repeat(side, len(off), 0)
+        tilt = (2.*far/.80**2*high)[:, None]*np.repeat(side, len(off), 0)
         up = unit(row[:, 4:7])
         row[:, 4:7] = unit(np.column_stack([up[:, :2]/np.maximum(up[:, 2:], .2)+tilt, np.ones(len(up))]))
         row[:, 14] = 0.
@@ -422,6 +432,21 @@ class Wharram(city_build.City):
         z = float(self.land.height(*at))
         self.trees.append(dict(species=kind, root=[round(float(at[0]), 3), round(float(at[1]), 3), round(z+lift, 3)],
                                angle=round(float(rng.uniform(0., 6.28)), 3), scale=round(float(scale), 3)))
+
+    def lanes(self):
+        """The lane to the last houses of West Row, and dead hedges between the crofts,
+        with a gap to drive through."""
+        line = trods.way.spline(np.array(NORTHWARDS), .25)
+        long = .25*len(line)
+        v, f, _, _ = trods.strip(self.land.old, line, 1.9, trods.wheels(([0., 10., .7*long, long], [1., .95, .8, .55]), 951), 951)
+        self.soil.append((f'Ground | {OWN}north lane', v, f))
+        self.bare.append(trods.outline(line, 1.0))
+        for a, b in CROFTS:
+            at, d, long = hem.drawn([a, b], closed=False)
+            gap = int(.42*len(at))
+            for i, (p, way) in enumerate(zip(at, d)):
+                if abs(i-gap) > 1 and np.hypot(*(self.land.trees-p).T).min() > .8:
+                    self.hedge(p, way, long)
 
     # beyond
 
@@ -518,6 +543,27 @@ class Wharram(city_build.City):
 
     # the file
 
+    def people(self):
+        """Where those who live there sleep, eat and work in the yard, for
+        assets/life/places.json. src/parish/rounds.rs sends them there."""
+        file = HERE.parents[1]/'assets'/'life'/'places.json'
+        text = file.read_text(encoding='utf8')
+        said = lambda q, way: json.dumps([[round(float(v), 2) for v in q], [round(float(v), 2) for v in unit(np.asarray(way, float))]])
+        for it in self.homes:
+            spots = [said(q, way) for q, way in it.places(.68)]
+            entry = re.search(rf'    {{ "id": "{it.name}".*?}}(?=,?\n)', text, re.S)
+            if entry is None or len(spots) < 3:
+                continue
+            at, out = it.front
+            along = np.array([-out[1], out[0]])
+            yard = [said(at+out*1.6+along*k*1.3, out+along*.3*k) for k in (0, 1, -1)]
+            rows = ',\n      '.join(f'"{what}": [{", ".join(some)}]' for what, some in (('bed', spots[:8]), ('table', spots[:min(6, len(spots))]), ('yard', yard)))
+            text = text[:entry.start()]+f'    {{ "id": "{it.name}", "basis": "{BASIS}",\n      {rows} }}'+text[entry.end():]
+        lane = json.dumps([list(p) for p in NORTHWARDS[:-1]])
+        if NORTH_LANE not in text:
+            text = text.replace('    { "name": "On to Malton"', f'    {{ "name": "{NORTH_LANE}", "points": {lane} }},\n    {{ "name": "On to Malton"', 1)
+        file.write_text(text, encoding='utf8', newline='\n')
+
     def write(self):
         for name in [k for k, v in self.patches.items() if not v]:
             for of in (self.patches, self.stock, self.solids):
@@ -579,7 +625,7 @@ def main():
     clock = time.time()
     it = Wharram(sys.argv[1], sys.argv[2])
     print('village', round(time.time()-clock, 1), flush=True)
-    for step in ('holdings', 'ring', 'turf', 'country'):
+    for step in ('holdings', 'lanes', 'ring', 'turf', 'country', 'people'):
         getattr(it, step)()
         print(step, round(time.time()-clock, 1), flush=True)
     it.write()

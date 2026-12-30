@@ -17,7 +17,7 @@ from kit import unit  # noqa: E402
 from weather import noise, smooth  # noqa: E402
 
 LONG = 1.92                      # a piece of dead hedge, see fence.py
-THICK = 1.15                     # so far from its middle one is stopped, on the slope of the bank
+THICK = .80                      # so far from its middle one is stopped, on the slope of the bank
 
 
 def drawn(points, closed=True, step=LONG):

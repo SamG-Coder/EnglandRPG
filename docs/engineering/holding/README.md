@@ -13,7 +13,7 @@ The walking terrain fits inside a 398 × 492 metre rectangle. The rectangle incl
 | West Row | [Building fabric](buildings.md), [roof](roofs.md), [surface filtering](roof-filter.md), [stone foot](plinth.md), [worked wood](wood.md), [hanging clothes](hooks.md), [yard and cart](yard.md), [neighbours](neighbours.md), [stored crop](rick.md), [drip line](eaves.md) |
 | Across the green | [Tracks](green.md), [east house](east.md), [interior](east_inside.md), [yard and flax](east-yard.md) |
 | North Manor | [Ground](manor-ground.md), [barn](manor.md) |
-| The other rows, the fields and the way out | [Fourteen holdings, the hedge round the land and what lies beyond](tofts.md) |
+| The other rows, the fields and the way out | [The other holdings, the hedge round the land and what lies beyond](tofts.md) |
 | Downhill | [Oven](oven.md), [church](church.md), [fittings](fittings.md), [pond](pond.md), [bank contact](pond-edge.md), [wet margins](margins.md) |
 | Cooking | [Fuel, ash and pot](hob.md), [fire and lighting](hearth.md) |
 | Surface and cover | [Path](routes.md), [fields](fields.md), [soil](ground.md), [distance filtering](ground-filter.md), [wayside plants](local-growth.md), [trees and litter](litter.md), [surface charts](materials.md) |

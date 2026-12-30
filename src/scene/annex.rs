@@ -27,8 +27,8 @@ use std::{
 
 /// People have buffers of their own, so what their loader keeps free behind
 /// the village has room for so much.
-const VERTICES: usize = 2_500_000;
-const TRIANGLES: usize = 4_000_000;
+const VERTICES: usize = 3_500_000;
+const TRIANGLES: usize = 5_500_000;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

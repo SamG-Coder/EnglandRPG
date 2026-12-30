@@ -115,6 +115,13 @@ def open_hearth(rng):
     return m
 
 
+def cold_hearth(rng):
+    """The same stones with nothing on them."""
+    ring = Shim(rng)
+    inn.Inn.kerb(ring, np.zeros(2))
+    return ring.mesh.placed([0., 0., -inn.FLOOR], (1., 0.))
+
+
 class Home(household.Home):
     """A household round an open hearth."""
 
@@ -139,6 +146,14 @@ class Home(household.Home):
     def furnish_as(self, kind):
         """What a household of this kind has. The rest is as in York."""
         self.kind = kind
+        if kind == 'bare':
+            # Whoever lived there is gone. The hearth is cold and swept.
+            a, b, c, e = self.plan.fire
+            self.city.prototype('Cold hearth', lambda: household.wares.righted(cold_hearth(self.city.lone('Cold hearth')))).append(
+                [*self.there([.5*(a+c), .5*(b+e), self.base]), self.yaw, self.size, 0., 0.])
+            self.against('stool')
+            self.against('broom', deep=.17)
+            return self
         self.hearth()
         getattr(self, '_'+kind)(None)
         self.against('hooks', 1.55)
