@@ -92,7 +92,8 @@ impl Weather {
             deck,
             rate,
             wetness,
-            time: if rate > 0. {
+            // The eaves go on dripping after the rain.
+            time: if rate > 0. || wetness > 0. {
                 seconds.rem_euclid(64.)
             } else {
                 0.

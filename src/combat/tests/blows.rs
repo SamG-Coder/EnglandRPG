@@ -49,6 +49,16 @@ impl Try {
         }
     }
 
+    /// A press of the button and no more. The arm has gone only a little way back
+    /// when it is let go.
+    pub fn click(degrees: f32, apart: f32) -> Self {
+        Self {
+            pull: 5,
+            far: 24.,
+            ..Self::quick(degrees, apart)
+        }
+    }
+
     /// The same with all he has.
     pub fn full(degrees: f32, apart: f32) -> Self {
         Self {
@@ -211,7 +221,8 @@ fn all(strokes: &[Try]) -> Vec<Blow> {
 fn fitted_full_swings_hit_harder() {
     let mut most = vec![];
     for (name, stroke) in [
-        ("quick", Try::quick as fn(f32, f32) -> Try),
+        ("click", Try::click as fn(f32, f32) -> Try),
+        ("quick", Try::quick),
         ("full", Try::full),
     ] {
         for alert in [false, true] {
@@ -269,7 +280,8 @@ fn fitted_full_swings_hit_harder() {
     // Most of them meet the trunk, where no bone gives way at one blow. How
     // much it hurts says more than how many limbs break. Since the arms go
     // faster a quick cut takes as much work on its way in as a full one.
-    let [quick, full] = [&most[0], &most[2]];
+    let [quick, full] = [&most[2], &most[4]];
+    println!("click {:.2?}", most[0]);
     let sound = full.pain > 1.2 * quick.pain && full.joules > 0.9 * quick.joules;
     assert!(sound, "{quick:.2?} {full:.2?}");
 }

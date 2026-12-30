@@ -46,6 +46,7 @@ pub enum Bus {
     Master,
     Rain,
     Steps,
+    Music,
 }
 
 impl Bus {
@@ -54,6 +55,7 @@ impl Bus {
             Self::Master => &mut levels.master,
             Self::Rain => &mut levels.rain,
             Self::Steps => &mut levels.steps,
+            Self::Music => &mut levels.music,
         }
     }
 
@@ -270,11 +272,12 @@ pub const PLACES: [&str; 12] = [
     "Yard gate",
 ];
 
-fn audio_rows(v: crate::sound::Levels) -> [(Bus, &'static str, u8); 3] {
+fn audio_rows(v: crate::sound::Levels) -> [(Bus, &'static str, u8); 4] {
     [
         (Bus::Master, "Master volume", v.master),
         (Bus::Rain, "Rain", v.rain),
         (Bus::Steps, "Footsteps", v.steps),
+        (Bus::Music, "Music", v.music),
     ]
 }
 
@@ -643,7 +646,7 @@ impl Panel {
             Page::Keys => out.push(footer(Back, "Back", false)),
             Page::Audio => {
                 for (i, (bus, _, value)) in audio_rows(opts.audio).into_iter().enumerate() {
-                    let y = 165 + 71 * i as i32;
+                    let y = 160 + 57 * i as i32;
                     for (x, delta) in [(303, -5), (454, 5)] {
                         out.push(
                             Button::new(

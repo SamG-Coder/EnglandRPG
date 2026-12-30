@@ -573,14 +573,14 @@ class York(build.City):
         g = self.ground
         old = lambda x, y: g.first.away(x, y) < .1
         self.pave(g.fine, old)
-        # The stones of the other streets lie in larger pieces.
+        # The other streets have two loads of stone, and less lies there.
         two = .06, None, .85
         # Of the churchyard only the way to the door is paved.
         green = lambda x, y: close.inside(x, y) & ~g.plan.stones(x, y)
-        self.pave(g.fine, lambda x, y: ~old(x, y) & g.within(x, y, 0.) & ~green(x, y), 1., .45, two)
+        self.pave(g.fine, lambda x, y: ~old(x, y) & g.within(x, y, 0.) & ~green(x, y), much=.45, kinds=two)
         bare = [np.array(q, float) for q in (*(town.PLACES[name] for name in town.BARE), *swims.places(1.1).values())]
         self.pave(g.wide, lambda x, y: ~g.within(x, y, 0.) & ~self.on_bridge(x, y) & ~green(x, y) & ~np.any([earth.inside(q, x, y) for q in bare], 0),
-                  1., .45, two)
+                  much=.45, kinds=two)
 
     def furnished(self):
         out = super().furnished()

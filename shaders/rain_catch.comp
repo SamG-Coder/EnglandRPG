@@ -5,6 +5,7 @@
 const float EPS=.000025;
 uvec4 rays;
 #include "visibility.glsl"
+#include "eaves.glsl"
 
 // The rebound is along the top of the receiving surface. A vertical
 // face stops the drop but cannot launch a splash through the wall.
@@ -16,12 +17,34 @@ float splash(Hit h,Vertex a,bool sheet,bool ground) {
     Vertex b,c;
     loadFace(h,a,b,c);
     vec3 ng=cross(transform*(b.p.xyz-a.p.xyz),transform*(c.p.xyz-a.p.xyz));
-    return .48*smoothstep(.76,.97,abs(ng.z)/max(1.e-10,length(ng)));
+    // Off a steep roof as well, but nothing springs off a wall.
+    return .62*smoothstep(.20,.66,abs(ng.z)/max(1.e-10,length(ng)));
+}
+
+// Where the drops from the eaves arrive, for the rings and the wet ground there.
+void drips(ivec2 c) {
+    Eave e;
+    if(!eaveAt(c,0,e))return;
+    vec2 plane=rainPlane(e.land);
+    ivec2 cell=ivec2(floor(plane/rainPitch(0))),q=cell-rainOrigin(0);
+    if(any(lessThan(q,ivec2(0))) || any(greaterThanEqual(q,ivec2(RAIN_SIDE))))return;
+    vec2 within=plane-(vec2(cell)+.5)*rainPitch(0);
+    skyData[dripIndex(q)]=vec4(uintBitsToFloat(packHalf2x16(within)),e.hz,
+        fract(e.phase-fallingTime(e)*e.hz),e.feed*roofWater());
 }
 
 void main() {
     ivec2 c=ivec2(gl_GlobalInvocationID.xy);
     int level=int(gl_GlobalInvocationID.z);
+    // The second run has a single layer. It reads what the first has found.
+    if(gl_NumWorkGroups.z==1u) {
+        drips(c);
+        return;
+    }
+    if(level==2) {
+        skyData[dripIndex(c)]=vec4(0.);
+        return;
+    }
     vec2 xy=rainColumn(rainOrigin(level)+c,level);
     // Parameterise the ray by vertical descent, so t is measured in
     // vertical metres even with a crosswind. Use the live acceleration

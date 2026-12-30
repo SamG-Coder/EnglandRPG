@@ -21,17 +21,19 @@ pub const WINDOW_WORDS: usize = MAX_OPENINGS * 2;
 pub const MAX_INTERIORS: usize = 128;
 
 // Limit each buffer independently. The vertex buffer must stay within
-// a signed 2 GiB storage range, even with all planted meshes loaded.
-pub const VERTEX_BUDGET: usize = 26_000_000;
-pub const TRIANGLE_BUDGET: usize = 40_000_000;
-const _: () = assert!(VERTEX_BUDGET * size_of::<crate::scene::Vertex>() <= i32::MAX as usize);
+// a signed 2 GiB storage range, even with all planted meshes loaded. On the
+// card a corner takes PACKED bytes, see accel/corners.rs.
+pub const VERTEX_BUDGET: usize = 34_000_000;
+pub const TRIANGLE_BUDGET: usize = 46_000_000;
+pub(crate) const PACKED: usize = 36;
+const _: () = assert!(VERTEX_BUDGET * PACKED <= i32::MAX as usize);
 const _: () = assert!(TRIANGLE_BUDGET * 3 * size_of::<u32>() <= i32::MAX as usize);
 // Each tree reuses two local BLASes. Limit the transform array separately
 // from the full-detail geometry and texture budgets.
 const PLANT_LIMIT: usize = 131_072;
 // The top level structure numbers its instances with 24 bits and the film tag
 // holds 28, so this is a bound on work and memory rather than on numbers.
-const INSTANCE_LIMIT: usize = 1_048_576;
+const INSTANCE_LIMIT: usize = 1_572_864;
 /// Points of the height field along one side, and solid boxes. A whole city
 /// with a point every quarter of a metre has room in them.
 const SIDE: usize = 8192;

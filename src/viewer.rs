@@ -1192,6 +1192,9 @@ impl Live {
                 timing,
             };
             if let Some(living) = &mut self.living {
+                audio.hour = living.parish.now.hour() as f32;
+                let fights = (self.bout.as_ref()).is_some_and(|bout| bout.duel.on_guard());
+                audio.mood = living.mood(fights);
                 audio.flame = living.heard(control);
                 let (swish, blow) = living.strikes(control);
                 (audio.swish, audio.blow) = (swish, blow.or(audio.blow));

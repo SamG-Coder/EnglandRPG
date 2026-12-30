@@ -354,6 +354,9 @@ impl Live {
         let Ready { place, grounds } = &mut *ready;
         let (along, first) = grounds.takes_over(self, lock, place)?;
         grounds.changes(self, o);
+        if let Some(audio) = &self.audio {
+            audio.enters(&o.path);
+        }
         self.figures = None;
         if let Some(player) = &mut self.player {
             player.shift(lock.shift());

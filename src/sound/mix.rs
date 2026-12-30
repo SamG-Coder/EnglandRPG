@@ -1,7 +1,7 @@
 //! Sample-rate independent mix shared by the device and route recorder.
 //! Changes in the world slew on the sample clock, including abrupt weather
 //! switches and doorways. No tap, clip or delay allocates during playback.
-use super::{Footfall, Layer, Place, Update, bank::*, blow, flame, place, room::Room};
+use super::{Footfall, Layer, Place, Update, bank::*, blow, flame, music, place, room::Room};
 use anyhow::{Result, ensure};
 use glam::Vec2;
 use std::sync::Arc;
@@ -49,6 +49,13 @@ impl Scene {
         let diffuse = doorway * (1. - local * 0.25);
         let shelter = rain * f.cover;
         let stone = range(f.hard, 0.075, 0.34);
+        // The roofs about him, and the water that comes down from them. That
+        // drips on when the rain is over, and it is heard under the eaves too.
+        let level = levels.rain as f32 * 0.01;
+        let heard = 1. - f.cover * 0.45 - f.room * 0.42;
+        let hard = pan(f.tiles_side * 0.55) * (outside * f.tiles);
+        let falls = pan(f.eaves_side * 0.8) * (level * f.eaves * heard);
+        let runs = f.threads * range(f.rain, 0.02, 0.45);
         let roof = shelter * (1. - 0.78 * stone);
         Self {
             beds: [
@@ -61,6 +68,11 @@ impl Scene {
                 doorway * (f.stone * 0.71),
                 doorway * (f.timber * 0.68),
                 doorway * (f.meadow * 0.42),
+                hard * 0.62,
+                Vec2::splat(outside * f.thatch * 0.50),
+                falls * (0.86 * runs),
+                falls * (0.74 * (1. - 0.75 * runs)),
+                Vec2::splat(outside * (f.stone + f.tiles).min(1.) * steady * 0.30),
                 Vec2::splat(roof * 0.53),
                 pan(f.opening * 0.48) * (roof * (0.44 - f.room * 0.29)),
             ],
@@ -196,6 +208,11 @@ pub(super) struct Mixer {
     blow: blow::Voice,
     /// Where there are sounds that belong to the place.
     place: Option<place::Voice>,
+    /// The sounds of the place that he has left, until they have faded.
+    left: Option<place::Voice>,
+    pub music: music::Voice,
+    /// How loud it is now, shall be, and how fast it gets there.
+    tune: [f32; 3],
     current: Scene,
     target: Scene,
     dull: Vec2,
@@ -222,6 +239,9 @@ impl Mixer {
             flame: flame::Voice::new(rate, bank),
             blow: blow::Voice::new(rate, bank),
             place: place.map(|place| place::Voice::new(rate, place)),
+            left: None,
+            music: music::Voice::new(rate),
+            tune: [0., 0., music::slews(rate)],
             current: Scene::default(),
             target: Scene::default(),
             dull: Vec2::ZERO,
@@ -309,10 +329,15 @@ impl Mixer {
 
     pub fn update(&mut self, update: Update) {
         self.target = Scene::target(update);
+        self.tune[1] = music::loudness(update.levels.music);
         self.flame.update(update.flame);
         self.blow.update(update.swish, update.blow);
         if let Some(place) = &mut self.place {
-            place.update(update.ear);
+            let air = place::Air {
+                hour: update.hour,
+                rain: update.field.rain,
+            };
+            place.update(update.ear, air);
         }
         if let Some(hit) = update.step {
             self.strike(hit);
@@ -321,6 +346,23 @@ impl Mixer {
 
     pub fn quiet(&mut self) {
         self.target.master = 0.;
+    }
+
+    /// He goes over into another place. Gives back what is no longer heard, for
+    /// nothing is freed here.
+    pub fn enters(&mut self, mut place: Option<place::Voice>) -> Option<place::Voice> {
+        if let Some(place) = &mut place {
+            place.comes();
+        }
+        let mut old = std::mem::replace(&mut self.place, place);
+        if let Some(old) = &mut old {
+            old.goes();
+        }
+        std::mem::replace(&mut self.left, old)
+    }
+
+    pub fn faded(&mut self) -> Option<place::Voice> {
+        self.left.take_if(|place| place.is_gone())
     }
 
     #[inline]
@@ -367,7 +409,8 @@ impl Mixer {
             }
         }
         let [around, floor] = (self.place.as_mut()).map_or([Vec2::ZERO; 2], place::Voice::sample);
-        outside += around;
+        let behind = (self.left.as_mut()).map_or([Vec2::ZERO; 2], place::Voice::sample);
+        outside += around + behind[0];
         self.dull += (outside - self.dull) * self.lowpass;
         if self.dull.abs().max_element() < 1e-10 {
             self.dull = Vec2::ZERO;
@@ -377,7 +420,9 @@ impl Mixer {
         let others = self.flame.sample() + self.blow.sample();
         let c = &self.current;
         let space = self.reflections.reflect(steps, c.room, c.stone);
-        let mix = (rain + (steps + space) * c.steps + others) * c.master;
+        self.tune[0] += (self.tune[1] - self.tune[0]) * self.tune[2];
+        let music = self.music.sample() * self.tune[0];
+        let mix = (rain + (steps + space) * c.steps + others + music) * c.master;
         // Transparent below the knee, even for coincident contacts.
         let limit = |x: f32| {
             if x.abs() < 0.80 {

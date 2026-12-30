@@ -27,6 +27,9 @@ ivec2 rainOrigin(int level) {
 uint rainIndex(ivec2 c,int level) {
     return RAIN_BEGIN+uint(c.x+RAIN_SIDE*(c.y+level*RAIN_SIDE));
 }
+// Behind the two grids lies one of what drips from the eaves, by where it lands:
+// the place within the cell, how often, at what moment, and how much.
+uint dripIndex(ivec2 c) { return rainIndex(c,2); }
 vec2 rainColumn(ivec2 cell,int level) {
     // Stable jitter keeps the drop positions from drawing a visible grid.
     vec2 jitter=(rainNoise(rainSeed(cell))-.5)*.74;
@@ -58,6 +61,21 @@ float rainExposure(vec3 p) {
     float far=rainLevel(p,1);
     if(d<11.5)return mix(rainLevel(p,0),far,smoothstep(9.,11.5,d));
     return mix(far,1.,smoothstep(36.,46.,d));
+}
+
+// On the ground the wet goes some way in under a roof and behind a house. The
+// wind turns, drops spring in, and what falls there runs on over the stones.
+float rainReached(vec3 p) {
+    float here=rainExposure(p);
+    if(here>.95)return here;
+    vec2 way=length(frame.fall.xy)>.01?normalize(frame.fall.xy):vec2(1.,0.);
+    for(int k=1;k<=4;k++) {
+        float far=.55*float(k);
+        vec3 aside=vec3(way*far,0.);
+        float near=max(rainExposure(p+aside),rainExposure(p-aside));
+        here=max(here,near*(1.-.62*smoothstep(.9,2.6,far)));
+    }
+    return here;
 }
 
 float moistureNoise(vec2 p) {
@@ -170,4 +188,82 @@ vec2 impactSlopes(vec3 p,float range) {
         slope+=envelope*ring*delta/max(radius,.006);
     }
     return .111*scale*slope;
+}
+
+// The rings under the eaves are wider and come again at the same places.
+vec2 dripSlopes(vec3 p,float range) {
+    float scale=1.-smoothstep(7.,14.,range);
+    if(scale<=0. || frame.storm.z<=0.)return vec2(0.);
+    vec2 uv=rainPlane(p),slope=vec2(0.);
+    ivec2 at=ivec2(floor(uv/rainPitch(0))),c=at-rainOrigin(0);
+    if(any(lessThan(c,ivec2(3))) || any(greaterThanEqual(c,ivec2(RAIN_SIDE-3))))return slope;
+    for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++) {
+        ivec2 o=ivec2(i,j);
+        vec4 v=skyData[dripIndex(c+o)];
+        if(v.y<=0.)continue;
+        vec2 delta=uv-(vec2(at+o)+.5)*rainPitch(0)-unpackHalf2x16(floatBitsToUint(v.x));
+        float radius=length(delta);
+        if(radius>=.15)continue;
+        float age=fract(frame.storm.w*v.y+v.z)/v.y;
+        float wave=radius-age*.40;
+        float decay=(1.-smoothstep(.20,.42,age))*(1.-smoothstep(.10,.15,radius));
+        slope+=exp(-wave*wave*760.)*smoothstep(0.,.03,age)*decay*sin(wave*150.)*delta/max(radius,.006);
+    }
+    return .21*scale*slope;
+}
+// How much of the ground here is wet from it.
+float dripWater(vec3 p) {
+    vec2 uv=rainPlane(p);
+    ivec2 at=ivec2(floor(uv/rainPitch(0))),c=at-rainOrigin(0);
+    if(any(lessThan(c,ivec2(3))) || any(greaterThanEqual(c,ivec2(RAIN_SIDE-3))))return 0.;
+    float dry=1.;
+    for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++) {
+        ivec2 o=ivec2(i,j);
+        vec4 v=skyData[dripIndex(c+o)];
+        if(v.y<=0.)continue;
+        vec2 delta=uv-(vec2(at+o)+.5)*rainPitch(0)-unpackHalf2x16(floatBitsToUint(v.x));
+        dry*=1.-.86*exp(-dot(delta,delta)/.0075)*smoothstep(0.,.10,v.w);
+    }
+    vec2 r=abs(uv-rainPlane(frame.eye.xyz));
+    return (1.-dry)*(1.-smoothstep(9.,11.5,max(r.x,r.y)));
+}
+
+// Water on a hard roof runs down in small streams between the tiles, thicker
+// and thinner in turn, over a film that never quite stands still. n is the
+// normal of the roof, and what comes back is a new one, how thick it runs and
+// where it glints.
+vec3 roofRun(vec3 pos,vec3 n,float range,out vec2 runs) {
+    runs=vec2(0.);
+    float flat_=length(n.xy);
+    float much=max(frame.storm.y,.35*frame.storm.z*frame.storm.z);
+    float scale=1.-smoothstep(6.,17.,range);
+    if(flat_<.2 || much<.02 || scale<=0.)return n;
+    // Neighbouring tiles tilt a little. They share their streams all the same.
+    const float TURN=6.2831853/48.;
+    float turn=floor(atan(n.y,n.x)/TURN+.5)*TURN;
+    vec2 way=vec2(cos(turn),sin(turn));
+    vec3 across=vec3(-way.y,way.x,0.),down=normalize(vec3(way*n.z,-flat_));
+    float u=dot(pos.xy,across.xy),v=-pos.z/max(.3,flat_),t=frame.storm.w;
+    vec2 slope=vec2(0.);
+    for(int k=0;k<2;k++) {
+        float lane=k==0?.190:.105;
+        float bend=.020*sin(v*5.3+float(k)*2.1)+.007*sin(v*17.+1.7*float(k));
+        float cell=floor((u+bend)/lane);
+        vec2 dice=rainNoise(rainHash(rainSeed(ivec2(int(cell),48*k+int(turn/TURN)))));
+        if(dice.x>.40+.60*much)continue;
+        float x=u+bend-(cell+.3+.4*dice.y)*lane;
+        float w=mix(.0120,.0260,dice.y)*(k==0?1.:.6);
+        float beat=round(64.*mix(.55,1.25,dice.x))/64.;
+        float swell=.66+.34*sin(6.2831853*(v*mix(1.1,2.3,dice.y)-t*beat)+9.*dice.x);
+        float h=exp(-x*x/(w*w))*swell;
+        slope.x+=-2.*x/w*h;
+        // Its middle is dark, and one of its sides catches the light.
+        runs=max(runs,vec2(h,2.2*max(0.,-x/w)*h));
+    }
+    // The film between them, driven by every drop that strikes.
+    slope.y+=.20*sin(v*61.-t*round(64.*3.1)/64.*6.2831853+4.*sin(u*37.))
+        +.05*sin(v*113.-t*round(64.*5.3)/64.*6.2831853+3.*sin(u*71.));
+    slope+=1.6*impactSlopes(pos,range);
+    slope*=scale*smoothstep(.02,.3,much)*vec2(.80,.30);
+    return normalize(n-slope.x*across-slope.y*down);
 }

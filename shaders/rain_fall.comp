@@ -5,6 +5,7 @@
 const float EPS=.000025;
 uvec4 rays;
 #include "visibility.glsl"
+#include "eaves.glsl"
 
 // Project both ends of the world-space shutter interval. The focal
 // length and angular footprint change with field of view and resolution.
@@ -28,7 +29,9 @@ void deposit(ivec2 p,float depth,float alpha,float scatter) {
     atomicAdd(encoded[p.y*size.x+p.x],optical+(source<<16u));
 }
 
-void streak(vec3 a,vec3 b,float width,float opacity,float intensity,float seed) {
+// most is how much a drop can hide at the utmost, and reach how far off one
+// still sees it.
+void streak(vec3 a,vec3 b,float width,float opacity,float most,vec2 reach,float intensity,float seed) {
     vec2 size=frame.fall.zw;
     float z=dot(a,frame.forward.xyz);
     if(z<.45 || dot(b,frame.forward.xyz)<.38)return;
@@ -39,8 +42,8 @@ void streak(vec3 a,vec3 b,float width,float opacity,float intensity,float seed) 
     if(flip){p=p.yx;extent=extent.yx;}
     float radius=width*.5*size.x/(z*length(frame.right.xyz));
     float range=length(a);
-    float fade=smoothstep(.6,1.6,range)*(1.-smoothstep(7.,11.,range));
-    float tau=min(.27,radius*opacity)*fade;
+    float fade=smoothstep(.6,1.6,range)*(1.-smoothstep(reach.x,reach.y,range));
+    float tau=min(most,radius*opacity)*fade;
     // Convolve the subpixel line with a three-tap aperture footprint.
     // More defocus near the eye, with the same integrated extinction.
     float blur=.04+.23*(1.-smoothstep(1.1,4.2,range));
@@ -71,8 +74,82 @@ void streak(vec3 a,vec3 b,float width,float opacity,float intensity,float seed) 
     }
 }
 
+void rain(vec3 a,vec3 b,float width,float opacity,float intensity,float seed) {
+    streak(a,b,width,opacity,.27,vec2(7.,11.),intensity,seed);
+}
+
+// What drips from an edge: a drop that swells and lets go, falls faster and
+// faster and bursts below. In heavy rain it is a thread that breaks into drops.
+void drip(Eave e) {
+    vec3 lip=e.lip-frame.eye.xyz,land=e.land-frame.eye.xyz;
+    vec3 front=normalize(vec3(lip.xy,.8+.3*abs(lip.z)));
+    float light=luma(daylight(front))*1.55/max(frame.daylight.w,1.e-9);
+    light+=skyTransmission(frame.eye.xyz)*pow(max(0.,dot(front,normalize(frame.lightCenter.xyz))),24.)*.8;
+    const vec2 reach=vec2(17.,24.);
+    vec2 dice=rainNoise(rainHash(e.seed^0x9e3779b9u));
+    vec2 last=lastDrop(e);
+    float period=1./e.hz,full=fallingTime(e),width=mix(.0030,.0052,dice.x);
+    vec3 way=(land-lip)/max(.01,e.lip.z-e.land.z);
+    float spin=dice.y*6.283185;
+    // The next one hangs there already.
+    float grown=smoothstep(.30,1.,last.y*e.hz);
+    if(e.hz<5. && grown>.02)
+        streak(lip,lip-vec3(0.,0.,.003+.007*grown),width*(.55+.6*grown),.75,.62,reach,light,spin);
+    if(e.hz>4.) {
+        // It hangs down as a thread that never is the same.
+        float thick=smoothstep(4.,11.,e.hz);
+        float end=mix(.07,.85,thick*thick)*(.80+.20*sin(frame.storm.w*37.699+spin));
+        vec3 sway=vec3(.004*sin(frame.storm.w*50.265+spin),.004*cos(frame.storm.w*43.982+spin),0.);
+        streak(lip,lip+way*end*.35+sway,width*.80,.58,.52,reach,light,spin);
+        streak(lip+way*end*.35+sway,lip+way*end*.7-sway,width*.62,.50,.46,reach,light,spin+2.);
+        streak(lip+way*end*.7-sway,lip+way*end,width*.42,.44,.40,reach,light,spin+4.);
+    }
+    for(int i=0;i<14;i++) {
+        float age=last.y+float(i)*period;
+        if(age>=full)break;
+        float speed=GRAVITY*age,fallen=.5*speed*age;
+        float back=max(0.,fallen-max(.010,speed*.0125));
+        streak(lip+way*fallen,lip+way*back,width,.70,.58,reach,light,spin+float(i));
+    }
+    // It bursts where it lands, and pieces of it spring up around.
+    float gone=ceil((full-last.y)*e.hz),since=last.y+gone*period-full;
+    if(since<0. || since>.17)return;
+    // In the first moment it is a small bright crown, then single beads.
+    float young=1.-smoothstep(.0,.05,since);
+    if(young>0.) {
+        float r=.010+.55*since;
+        for(int i=0;i<5;i++) {
+            float turn=6.283185*(float(i)+dice.x)/5.+dice.y;
+            vec3 a=land+vec3(cos(turn),sin(turn),0.)*r+vec3(0.,0.,.004);
+            streak(a,a+vec3(cos(turn),sin(turn),1.9)*(.004+.09*since),.0013,.26*young,.22,vec2(9.,14.),light,turn);
+        }
+    }
+    uint which=rainHash(e.seed+uint(int(last.x)-int(gone))*0x85ebca6bu);
+    int beads=4+int(which>>29u);
+    for(int i=0;i<beads;i++) {
+        uint own=rainHash(which+uint(i)*0xd24187edu);
+        vec2 n=rainNoise(own);
+        float turn=6.283185*rainNoise(rainHash(own)).x;
+        float rise=mix(.45,1.65,n.y*n.y)*(e.pond?1.25:1.),out_=mix(.12,.95,n.x);
+        float before=max(0.,since-.010);
+        vec3 side=vec3(cos(turn),sin(turn),0.)*out_;
+        vec3 a=land+side*since+vec3(0.,0.,rise*since-.5*GRAVITY*since*since+.004);
+        vec3 b=land+side*before+vec3(0.,0.,rise*before-.5*GRAVITY*before*before+.004);
+        if(a.z<land.z)continue;
+        streak(a,b,mix(.0006,.0016,n.x*n.y),.42,.34,vec2(9.,14.),light*.9,turn);
+    }
+}
+
 void main() {
     ivec2 c=ivec2(gl_GlobalInvocationID.xy);
+    int level=int(gl_GlobalInvocationID.z);
+    // The fine grid serves the eaves near by and the coarse one those beyond.
+    float away=length(vec2(c-RAIN_SIDE/2))*rainPitch(level);
+    if(level==0?away<11.6:away>=11.6 && away<24.5) {
+        Eave e;
+        if(eaveAt(c,level,e))drip(e);
+    }
+    if(level>0 || frame.storm.y==0.)return;
     ivec2 cell=rainOrigin(0)+c;
     uint seed=rainSeed(cell);
     vec2 dice=rainNoise(rainHash(seed));
@@ -105,7 +182,7 @@ void main() {
     for(float h=first;h<top;h+=gap) {
         float dz=min(shutter,h-intercept.x);
         if(dz<=0.)continue;
-        streak(base+h*axis,base+(h-dz)*axis,width,.21,scatter,noise.y*6.28);
+        rain(base+h*axis,base+(h-dz)*axis,width,.21,scatter,noise.y*6.28);
     }
     // The same column drives its short rebound at the first solid hit.
     // A drop ending on a branch cannot splash on the ground beneath it.
@@ -115,8 +192,15 @@ void main() {
     vec3 contact=base+intercept.x*axis;
     float spin=noise.x*6.283185;
     vec2 side=vec2(cos(spin),sin(spin))*.44;
+    // Off a roof it springs outwards, the way the roof leans.
+    if(intercept.z<.44 && intercept.w==0.) {
+        vec4 a=skyData[rainIndex(c+ivec2(2,0),0)],b=skyData[rainIndex(c-ivec2(2,0),0)];
+        vec4 u=skyData[rainIndex(c+ivec2(0,2),0)],w=skyData[rainIndex(c-ivec2(0,2),0)];
+        vec2 lean=vec2(b.x-a.x,w.x-u.x)/(4.*rainPitch(0));
+        if(all(lessThan(abs(lean),vec2(2.))))side+=.62*lean;
+    }
     float v=.56+.66*intercept.z;
     vec3 a=contact+vec3(side*age,age*(v-6.*age));
     vec3 b=a+vec3(side,v-12.*age)*.009;
-    streak(a,b,width*1.3,.24*intercept.z,scatter*1.4,spin);
+    rain(a,b,width*1.3,.24*intercept.z,scatter*1.4,spin);
 }

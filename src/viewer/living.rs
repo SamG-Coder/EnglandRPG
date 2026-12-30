@@ -769,6 +769,19 @@ impl Living {
         self.passage.map_or(0., Passage::dark).max(self.ways.dark())
     }
 
+    /// What music would suit where he is and what he does.
+    pub fn mood(&self, fights: bool) -> crate::sound::Mood {
+        use crate::sound::Mood;
+        let hour = self.parish.now.hour();
+        match self.parish.place {
+            _ if fights => Mood::Fight,
+            _ if !(4.5..21.5).contains(&hour) => Mood::Night,
+            Place::Way => Mood::Road,
+            Place::York => Mood::Town,
+            _ => Mood::Village,
+        }
+    }
+
     pub fn dark(&self) -> f32 {
         let wakes = (self.wakes / LIGHT).min(1.);
         let ends = self.systems.doom.dark().max(self.systems.law.dark());

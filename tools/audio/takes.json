@@ -161,6 +161,46 @@
         "range_ms": [600, 31400],
         "even_s": 1.2
       },
+      "tiles": {
+        "description": "Steady rain pattering on the hard fired clay tiles of steep roofs on both sides of a narrow medieval street, heard from the street four metres below. Hundreds of small, bright, dry ticks and taps of drops on clay tiles over a light airy hiss, clearly harder and brighter than rain on earth. Continuous and even from the first to the last second, no fade in, no fade out, no thunder, no wind gusts, no birds, no voices, no music.",
+        "seed": 168201,
+        "seconds": 32,
+        "band_hz": [45, 17000],
+        "range_ms": [600, 31400],
+        "even_s": 1.2
+      },
+      "runoff": {
+        "description": "Rainwater streaming off the edge of a tiled roof without any gutter during heavy rain. Many thin strings of water and heavy drops fall four metres and splatter on wet cobblestones and into shallow puddles right beside the listener. Lively wet splattering, uneven, with single louder drops. Continuous and even from the first to the last second, no fade in, no fade out, no thunder, no wind gusts, no birds, no voices, no music.",
+        "seed": 168202,
+        "seconds": 32,
+        "band_hz": [45, 17000],
+        "range_ms": [600, 31400],
+        "even_s": 2.0
+      },
+      "drips": {
+        "description": "After the rain, in a quiet street: water still drips from the edge of a roof. Single heavy drops, irregular, about two or three each second, some fall into a shallow puddle with a small round plop, others tick on wet stone. Silence between them. Continuous and even from the first to the last second, no fade in, no fade out, no thunder, no wind gusts, no birds, no voices, no music.",
+        "seed": 168203,
+        "seconds": 32,
+        "band_hz": [45, 17000],
+        "range_ms": [3900, 28400],
+        "level": 0.01
+      },
+      "gutter": {
+        "description": "A narrow open gutter in a cobbled street, a hand deep, carries rainwater away. A small quick trickle that gurgles and laps softly over stones and mud, heard from standing height two metres away. Continuous and even from the first to the last second, no fade in, no fade out, no thunder, no wind gusts, no birds, no voices, no music.",
+        "seed": 168204,
+        "seconds": 32,
+        "band_hz": [45, 17000],
+        "range_ms": [600, 31400],
+        "even_s": 1.2
+      },
+      "thatch": {
+        "description": "Steady rain falling on the thick straw thatch of low cottage roofs, heard from outside in the yard close by. A very soft, dull, dense hush without any hard drops, wet straw swallowing the rain. Continuous and even from the first to the last second, no fade in, no fade out, no thunder, no wind gusts, no birds, no voices, no music.",
+        "seed": 168205,
+        "seconds": 32,
+        "band_hz": [45, 4200],
+        "range_ms": [600, 31400],
+        "even_s": 1.2
+      },
       "eaves": {
         "description": "Water dripping from the edge of a thatched roof in the rain, heard from the doorway. Irregular single drops falling into small puddles on earth. Continuous and even from the first to the last second, no fade in, no fade out, no thunder, no wind gusts, no birds, no voices, no music.",
         "seed": 136831,
@@ -535,6 +575,181 @@
         "seconds": 16,
         "band_hz": [55, 17000],
         "contacts_ms": [740, 3445, 7445, 8420, 10350, 10995, 12510, 13545]
+      }
+    }
+  },
+  "places": {
+    "model": "OpenAI Sound, plugin 1.0.25 for ChatGPT and Codex",
+    "folder": "places",
+    "quality": 5,
+    "sources": {
+      "market": {
+        "description": "A busy open air market heard from around a corner fifty metres away. The voices of many men, women and children blend into one soft muffled murmur in which nobody can make out any word of any language, with leather steps on stone, wooden crates and barrels being set down, a goose and a few hens. Continuous and even from the first to the last second, no fade in, no fade out. No music, no modern sounds, no engines, no hum, no low rumble, no wind on the microphone.",
+        "seed": 170201,
+        "seconds": 60,
+        "band_hz": [80, 2800],
+        "range_ms": [600, 59400],
+        "even_s": 3.0
+      },
+      "street": {
+        "description": "A narrow medieval street of timber houses on a quiet working day. Muffled voices behind walls that cannot be understood, a wooden door, hens and a pig a few houses away, a mallet on wood and a small hammer on iron far off, sparrows under the eaves. Continuous and even from the first to the last second, no fade in, no fade out. No music, no modern sounds, no engines, no wind on the microphone.",
+        "seed": 170102,
+        "seconds": 60,
+        "band_hz": [90, 5200],
+        "range_ms": [600, 59400],
+        "even_s": 3.0
+      },
+      "river": {
+        "description": "A calm river at a timber quay. Small slow laps of water against oak posts and the side of a wooden boat, a rope that creaks now and then, a few gulls far away. Continuous and even from the first to the last second, no fade in, no fade out. No music, no modern sounds, no engines, no wind on the microphone.",
+        "seed": 170103,
+        "seconds": 60,
+        "band_hz": [60, 15000],
+        "range_ms": [600, 59400],
+        "even_s": 3.0
+      },
+      "night": {
+        "description": "A warm still night in a meadow beside a sleeping village. Field crickets chirp softly at different distances, now and then a frog, very far away one owl. Otherwise clean silence. Continuous and even from the first to the last second, no fade in, no fade out. No music, no modern sounds, no engines, no hum, no low rumble, no wind on the microphone.",
+        "seed": 170204,
+        "seconds": 60,
+        "band_hz": [260, 12000],
+        "range_ms": [2000, 49800],
+        "even_s": 3.0
+      },
+      "fields": {
+        "description": "Open farm land in late summer by day. A light steady breeze in ripe barley and dry grass, a skylark high up, sheep far away, a few flies. Continuous and even from the first to the last second, no fade in, no fade out. No music, no modern sounds, no engines, no wind on the microphone.",
+        "seed": 170105,
+        "seconds": 60,
+        "band_hz": [60, 15000],
+        "range_ms": [600, 59400],
+        "even_s": 3.0
+      },
+      "wood": {
+        "description": "Inside an old oak and ash wood by day. Soft moving air in the high leaves, two or three small songbirds at different distances, a wood pigeon far off. Continuous and even from the first to the last second, no fade in, no fade out. No music, no modern sounds, no engines, no wind on the microphone.",
+        "seed": 170106,
+        "seconds": 60,
+        "band_hz": [60, 15000],
+        "range_ms": [600, 59400],
+        "even_s": 3.0
+      },
+      "alehouse": {
+        "description": "Inside a small medieval alehouse with an earth floor and a hearth. A dozen people talk and laugh low so that no word can be understood, wooden bowls and jugs are put on tables, a bench scrapes, a log fire crackles. Continuous and even from the first to the last second, no fade in, no fade out. No music, no modern sounds, no engines, no wind on the microphone.",
+        "seed": 170107,
+        "seconds": 60,
+        "band_hz": [60, 1700],
+        "range_ms": [600, 59400],
+        "even_s": 3.0
+      },
+      "minster-bell": {
+        "description": "One very large old bronze church bell high in a stone tower, heard from a street about two hundred metres away. Each stroke is deep, broad and slow and rings on for a long time. Recorded at a strong healthy level with natural decay, no other sounds, no music.",
+        "section": "One deep stroke of a great church bell that rings out",
+        "seed": 170111,
+        "seconds": 28.9,
+        "band_hz": [45, 16000],
+        "takes_ms": [[380, 7250], [7380, 14250], [14380, 21250], [21380, 28250]],
+        "loudness": 0.2
+      },
+      "parish-bell": {
+        "description": "One small old parish church bell in a stone tower, heard from the street a hundred metres away. Each stroke is clear, a little cracked and homely and rings for about three seconds. Recorded at a strong healthy level with natural decay, no other sounds, no music.",
+        "section": "One stroke of a small parish church bell",
+        "seed": 170112,
+        "seconds": 26.1,
+        "band_hz": [45, 16000],
+        "takes_ms": [[380, 3849], [3980, 7449], [7580, 11050], [11180, 14650], [14780, 18250], [18380, 21850], [21980, 25450]],
+        "loudness": 0.2
+      },
+      "cock": {
+        "description": "A single cockerel crows in a yard across a village, about sixty metres away, in the open. Recorded at a strong healthy level with natural decay, no other sounds, no music.",
+        "section": "One full crow of a cockerel, then silence",
+        "seed": 170113,
+        "seconds": 20.9,
+        "band_hz": [45, 16000],
+        "takes_ms": [[380, 4250], [4380, 8250], [8380, 12250], [12380, 16250], [16380, 20250]],
+        "loudness": 0.2
+      },
+      "dog": {
+        "description": "A middle sized farm dog barks in a yard about fifty metres away, in the open. Recorded at a strong healthy level with natural decay, no other sounds, no music.",
+        "section": "Two or three barks of one dog, then silence",
+        "seed": 170114,
+        "seconds": 18.9,
+        "band_hz": [45, 16000],
+        "takes_ms": [[380, 3250], [3380, 6250], [6380, 9250], [9380, 12250], [12380, 15250], [15380, 18250]],
+        "loudness": 0.2
+      },
+      "crows": {
+        "description": "Rooks call from the tops of tall trees about seventy metres away, in the open. Recorded at a strong healthy level with natural decay, no other sounds, no music.",
+        "section": "A few rough calls of rooks, then silence",
+        "seed": 170115,
+        "seconds": 21.9,
+        "band_hz": [45, 16000],
+        "takes_ms": [[380, 3750], [3880, 7250], [7380, 10750], [10880, 14250], [14380, 17750], [17880, 21250]],
+        "loudness": 0.2
+      },
+      "alehouse-dance": {
+        "description": "A lively English dance for an alehouse, an estampie with short repeated sections that end first open and then closed. Pipe and tabor played by one man, a small bagpipe with one drone, a gittern, hands clapping and feet stamping on an earth floor, fast triple time at about 132 beats per minute, rough and merry. Instrumental, no singing. Only acoustic instruments of the 14th century, played by a few people in one room, natural and unpolished, no orchestra, no modern strings, no synthesizer, no choir pads, no cymbals, no electronic sounds, no modern chords: melody in a church mode over a drone and open fifths.",
+        "seed": 170204,
+        "seconds": 90,
+        "band_hz": [70, 15000],
+        "range_ms": [300, 89000]
+      },
+      "minster": {
+        "description": "Music for the inside of a great stone church. A small portative organ plays a slow two part piece in parallel fifths and unisons like an English organ estampie of 1360 slowed down, in a very long echo, solemn and bright, about 54 beats per minute. Instrumental, no singing. Only acoustic instruments of the 14th century, played by a few people in one room, natural and unpolished, no orchestra, no modern strings, no synthesizer, no choir pads, no cymbals, no electronic sounds, no modern chords: melody in a church mode over a drone and open fifths.",
+        "seed": 170208,
+        "seconds": 120,
+        "band_hz": [45, 15000],
+        "range_ms": [300, 119000]
+      },
+      "cart": {
+        "description": "A heavy two-wheeled wooden ox cart with iron on its wheels passes over cobblestones at walking pace, about fifteen metres away. Wooden rumble, a creaking axle, slow hooves. Recorded at a strong healthy level with natural decay, no other sounds, no music.",
+        "section": "The cart rolls past slowly from far to near and away again",
+        "seed": 170116,
+        "seconds": 36.9,
+        "band_hz": [45, 16000],
+        "takes_ms": [[380, 12250], [24380, 36250]],
+        "loudness": 0.2
+      }
+    }
+  },
+  "music": {
+    "model": "OpenAI Sound, plugin 1.0.25 for ChatGPT and Codex",
+    "folder": "music",
+    "quality": 5,
+    "sources": {
+      "theme": {
+        "description": "Main theme of a serious medieval English story. A gut-strung harp begins alone with a slow, plain, memorable melody in the Dorian mode on D, after four phrases a vielle joins with a bowed drone on D and A and then takes the melody, a low frame drum enters softly, the middle part moves like a slow estampie in triple time at about 92 beats per minute, and at the end only the harp is left. Instrumental, no singing. Only acoustic instruments of the 14th century, played by a few people in one room, natural and unpolished, no orchestra, no modern strings, no synthesizer, no choir pads, no cymbals, no electronic sounds, no modern chords: melody in a church mode over a drone and open fifths.",
+        "seed": 170201,
+        "seconds": 150,
+        "music": true
+      },
+      "village": {
+        "description": "Quiet music for an evening in a village after work. A small gut-strung harp and a soft wooden whistle in the Mixolydian mode on G, slow, sparse, with long pauses between the phrases, warm and a little sad, about 60 beats per minute. Instrumental, no singing. Only acoustic instruments of the 14th century, played by a few people in one room, natural and unpolished, no orchestra, no modern strings, no synthesizer, no choir pads, no cymbals, no electronic sounds, no modern chords: melody in a church mode over a drone and open fifths.",
+        "seed": 170202,
+        "seconds": 120,
+        "music": true
+      },
+      "road": {
+        "description": "Music for a long journey on foot and by cart. A gittern plucks a steady walking figure in triple time, a vielle plays a wide modal melody in the Aeolian mode on A above it, a frame drum like slow steps, about 84 beats per minute, hopeful and weathered. Instrumental, no singing. Only acoustic instruments of the 14th century, played by a few people in one room, natural and unpolished, no orchestra, no modern strings, no synthesizer, no choir pads, no cymbals, no electronic sounds, no modern chords: melody in a church mode over a drone and open fifths.",
+        "seed": 170203,
+        "seconds": 150,
+        "music": true
+      },
+      "fight": {
+        "description": "Tense music for a sword fight. A big low frame drum and a hand drum in an uneven driving pattern, a vielle saws a harsh drone on D with quick biting figures, a shawm cries short phrases now and then, no melody to hum, about 140 beats per minute, strong from the first second and steady to the last so that it can go round. Instrumental, no singing. Only acoustic instruments of the 14th century, played by a few people in one room, natural and unpolished, no orchestra, no modern strings, no synthesizer, no choir pads, no cymbals, no electronic sounds, no modern chords: melody in a church mode over a drone and open fifths.",
+        "seed": 170205,
+        "seconds": 90,
+        "music": true,
+        "join_ms": 2500
+      },
+      "night-danger": {
+        "description": "Dark, still music for danger at night. A very low bowed vielle drone that slowly changes its colour, single soft plucked harp notes far apart, a frame drum rubbed with the palm, breath like, no rhythm, uneasy. Instrumental, no singing. Only acoustic instruments of the 14th century, played by a few people in one room, natural and unpolished, no orchestra, no modern strings, no synthesizer, no choir pads, no cymbals, no electronic sounds, no modern chords: melody in a church mode over a drone and open fifths.",
+        "seed": 170206,
+        "seconds": 120,
+        "music": true
+      },
+      "highlands": {
+        "description": "Music for the Scottish Highlands in the 14th century. A wire-strung clarsach plays a slow, wide, ringing melody in a pentatonic mode, a low wooden pipe answers from far away over a deep soft drone, big and lonely, about 66 beats per minute. Instrumental, no singing. Only acoustic instruments of the 14th century, played by a few people in one room, natural and unpolished, no orchestra, no modern strings, no synthesizer, no choir pads, no cymbals, no electronic sounds, no modern chords: melody in a church mode over a drone and open fifths.",
+        "seed": 170207,
+        "seconds": 150,
+        "music": true
       }
     }
   }

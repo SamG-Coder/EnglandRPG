@@ -34,7 +34,7 @@ pub(crate) struct Corner {
     specular: u16,
     kind: u16,
 }
-const _: () = assert!(size_of::<Corner>() == 36);
+const _: () = assert!(size_of::<Corner>() == crate::site::PACKED);
 
 /// How many kinds fit into the list, see corners.glsl.
 const KINDS: usize = 4096;
