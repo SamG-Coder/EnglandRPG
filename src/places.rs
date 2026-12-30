@@ -3,7 +3,7 @@
 //! travels goes on with the same options, turned to the place where he comes.
 use crate::{
     Options,
-    parish::{Cast, Kinds, Parish, Place},
+    parish::{Cast, Horse, JOURNEY, Kinds, Parish, Place},
 };
 use anyhow::{Context, Result, ensure};
 use std::path::PathBuf;
@@ -82,7 +82,9 @@ impl Options {
         self.turns_to(place)?;
         let cast = self.cast.as_mut().context("nobody lives here")?;
         if place != Place::Wharram {
-            cast.beasts.retain(|it| parish.is_there(&it.who, place));
+            let theirs = |who: &str| Horse::of(who).is_some_and(Horse::is_on_the_road);
+            let there = |who: &str| theirs(who) || parish.is_there(who, place);
+            cast.beasts.retain(|it| there(&it.who));
         }
         Ok(())
     }
@@ -91,7 +93,12 @@ impl Options {
     pub fn turns_to(&mut self, place: Place) -> Result<()> {
         let mut cast = self.site(place)?.opens()?;
         let old = self.cast.as_ref().context("nobody lives here")?;
-        for beast in &old.beasts {
+        // Nobody takes a horse along on the journey to the north, and those of
+        // the people there stay with them.
+        let alone = JOURNEY.is_only_seen(place) || JOURNEY.is_only_seen(self.here());
+        let theirs = |who: &str| Horse::of(who).is_some_and(Horse::is_on_the_road);
+        let along = old.beasts.iter().filter(|it| !alone && !theirs(&it.who));
+        for beast in along {
             if cast.beasts.iter().all(|it| it.who != beast.who) {
                 cast.beasts.push(beast.clone());
             }

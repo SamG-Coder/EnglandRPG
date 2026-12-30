@@ -23,6 +23,8 @@ const GUARDS: [&str; 2] = ["philip-spynk", "edmund-tuke"];
 #[test]
 fn everybody_who_lives_here_but_the_player_has_a_round() {
     let lives = PEOPLE.values().filter(|it| it.house.is_some());
+    // Those at Loch Ness have a list of their own.
+    let lives = lives.filter(|it| !it.id.starts_with("north-"));
     let names = lives.map(|it| it.id.as_str());
     let rounds = Rounds::all();
     let without: Vec<_> = names.filter(|who| rounds.number(who).is_none()).collect();

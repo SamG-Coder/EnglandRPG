@@ -124,7 +124,46 @@
     "ousegate-staith": ["to the staith", "down on the staith"],
     "ousegate-staith-carts": ["to the staith", "down on the staith"],
     "foss-staith": ["to the staith", "at the staith by the Foss"],
-    "ousegate-castle-yard": ["to the castle", "in the yard of the castle"]
+    "ousegate-castle-yard": ["to the castle", "in the yard of the castle"],
+    "bootham-cart": ["to my cart", "at his cart before Bootham Bar"],
+    "road-seat": ["on", "on the road"],
+    "road-toll": ["back to the road", "by the road in the forest"],
+    "road-bar": ["back to the hurdle", "at the hurdle on the road"],
+    "waits": ["into the wood", "in the wood"],
+    "bay-boat": ["to my boat", "at his boat in the bay"],
+    "gate-porter": ["back to the gate", "in the passage of the gate"],
+    "bridge-guard": ["back to the bridge", "on the bridge"],
+    "guard-room": ["to the guard room", "in the guard room by the gate"],
+    "nether-talk": ["to the lower court", "in the lower court"],
+    "north-walk": ["up on the wall", "on the wall over the road"],
+    "west-walk": ["up on the wall", "on the west wall"],
+    "hall-low": ["to the hall", "in the hall, eating"],
+    "hall-roll": ["to the hall", "in the hall over his roll"],
+    "chapel-altar": ["to the chapel", "in the chapel"],
+    "chapel-people": ["to the chapel", "in the chapel"],
+    "kitchen-fire": ["to the kitchen", "at the fire in the kitchen"],
+    "kitchen-table": ["to the kitchen", "in the kitchen"],
+    "kitchen-wood": ["for wood", "at the wood behind the kitchen"],
+    "kitchen-door": ["to the kitchen", "at the door of the kitchen"],
+    "landing-water": ["for water", "at the water gate"],
+    "smithy-anvil": ["to the anvil", "in the smithy in the upper court"],
+    "smithy-bellows": ["to the bellows", "in the smithy in the upper court"],
+    "smithy-talk": ["to the smithy", "before the smithy"],
+    "stable-work": ["to the stable", "in the stable in the upper court"],
+    "stable-door": ["to the stable", "at the door of the stable"],
+    "nets": ["to the nets", "at the nets by the bay"],
+    "boats": ["to the boats", "at the boats in the bay"],
+    "well-talk": ["to the spring", "where the ways of the houses meet"],
+    "burn-washing": ["to the water with the washing", "washing at the edge of the loch"],
+    "kale": ["to the kale", "at the kale behind the house"],
+    "peats": ["up to the peats", "at the peats above the fields"],
+    "cattle-low": ["to the cattle", "with the cattle below the dyke"],
+    "cattle-high": ["up to the cattle", "with the cattle on the hill"],
+    "cattle-rest": ["to the cattle", "with the cattle"],
+    "ponies-by-road": ["to the ponies", "with the ponies by the road"],
+    "shieling": ["up to the shieling", "at the shieling on the hill"],
+    "march-gate": ["to the gap in the dyke", "at the gap in the dyke"],
+    "herbs": ["for herbs", "looking for herbs by the burn"]
   },
   "feasts": {
     "Matthew": "Saint Matthew's day",
@@ -1385,6 +1424,52 @@
     "guard-castle": { "anybody": [
       "You may look at the yard. You may not go into the tower.",
       "This is the King's ground, not the city's."
+    ] },
+    "bootham-cart": { "simon-tait": [
+      "Wax and cloth to Perth, hides and wool home again. It has never once been the other way round.",
+      "One needs a man beside him on that seat. It is a long way to talk to a horse.",
+      "She is eleven, and she knows every ale house as far as the Tay.",
+      "York to Berwick is ten days if it stays dry. It does not stay dry.",
+      "I leave when the load is tied and not before."
+    ] },
+    "road-seat": { "simon-tait": [
+      "Every hole in this road knows me by name.",
+      "If you are cold, sit nearer. That is all the fire I have.",
+      "I had a brother who went to sea. He says the road is worse.",
+      "We stop when she stops. She is the one with the sense.",
+      "North of Berwick they count in the same pennies. They only like them better."
+    ], "bethoc": [
+      "Do not hold on to her mouth. She knows the way.",
+      "My husband sat down up here once. We do not sit down up here.",
+      "If it snows, look at the tail before you and at nothing else.",
+      "Two more days, and then you see the loch."
+    ], "gillecrist": [
+      "Forty fathoms down, and nobody has ever found the end of the rope.",
+      "The wind turns behind every point. One learns where.",
+      "Rock behind the next head, then wood, then the castle."
+    ] },
+    "bay-boat": { "gillecrist": [
+      "Half a day to Inverness, if the loch sleeps.",
+      "I take people, sacks and once a calf. The calf was the best of them.",
+      "The big boat is the king's. This one is mine, and it is dry."
+    ] },
+    "road-toll": { "road-forester": [
+      "Every cart pays, and every oak has a name. I know them all.",
+      "Whoever cuts green wood here pays more than two pence.",
+      "At night you had better not be here. Neither am I."
+    ] },
+    "road-bar": { "road-watch-1": [
+      "Coin, corn, armour and bows stay in England. All else may go.",
+      "I have found a bow in a cheese. Do not ask how.",
+      "The truce holds. One looks all the same."
+    ], "road-watch-2": [
+      "He looks, and I hold the horses.",
+      "One day I find something myself."
+    ] },
+    "waits": { "road-robber-1": [
+      "What do you want here?"
+    ], "road-robber-2": [
+      "Talk to my brother."
     ] }
   }
 }

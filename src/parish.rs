@@ -16,6 +16,7 @@ mod folk;
 mod healing;
 mod herbs;
 mod horses;
+mod journey;
 mod keep;
 mod lock;
 mod lying;
@@ -51,6 +52,7 @@ pub use folk::{Act, Errand, Folk, Person, Stand};
 pub use healing::{Hurt, LIMBS, Limb};
 pub use herbs::{Herbs, PEGS, Plant};
 pub use horses::{Horse, Left, Stands};
+pub use journey::{By, Change, Event, JOURNEY, Leg, Travels};
 pub use keep::{hold, let_go};
 pub use lock::{Course, Lock, Stage};
 pub use lying::Lying;
@@ -184,6 +186,9 @@ pub struct Parish {
     pub rope: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mounted: Option<String>,
+    /// He is on his way to the north or home again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub travels: Option<Travels>,
     #[serde(default = "debt::first")]
     pub debts: Vec<Debt>,
     /// When there was last put bread and ale on the table at home.
@@ -283,6 +288,7 @@ impl Parish {
             left: BTreeMap::new(),
             rope: None,
             mounted: None,
+            travels: None,
             debts: debt::first(),
             laid: None,
             taken_off: BTreeMap::new(),

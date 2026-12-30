@@ -13,6 +13,18 @@ pub enum Place {
     Way,
     /// The king's castle on Loch Ness, and its land.
     Urquhart,
+    /// Stretches of the way from York to there: the forest behind York, the
+    /// hill before Berwick and the pass into the Highlands.
+    Galtres,
+    Border,
+    Drumochter,
+}
+
+impl Place {
+    /// There are officers, a pillory and people who judge him.
+    pub fn has_law(self) -> bool {
+        matches!(self, Self::Wharram | Self::York)
+    }
 }
 
 impl Parish {

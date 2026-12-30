@@ -1,0 +1,325 @@
+{
+ "about": "What the people of the journey need in the places through which it goes, beside those of the place itself: where they stand, their days and who they are, in the form of places.json and rounds.json. Whoever is away waits where nobody sees him until something happens. Made by tools/highlands/carriage.py, so change it there. The basis says E for evidence, R for reconstruction and C for something we decided.",
+ "at": {
+  "York": {
+   "places": [
+    {
+     "id": "bootham-cart",
+     "at": [-448.43, 19.54],
+     "faces": [-0.7, 0.71],
+     "does": "work",
+     "basis": "C, the cart of the carrier before Bootham Bar",
+     "every": 6.0,
+     "then": [
+      [
+       [-450.48, 19.55],
+       [0.71, 0.7]
+      ],
+      [
+       [-453.23, 23.02],
+       [0.71, 0.7]
+      ],
+      [
+       [-451.89, 21.11],
+       [0.71, 0.7]
+      ]
+     ]
+    }
+   ],
+   "days": [
+    {
+     "id": "carrier",
+     "basis": "C, he loads by day and sleeps in the next street",
+     "legs": [
+      {
+       "from": -1.0,
+       "to": "bootham-cart"
+      },
+      {
+       "from": 13.0,
+       "to": "bed"
+      }
+     ]
+    }
+   ],
+   "rounds": [
+    {
+     "who": "simon-tait",
+     "work": "carrier",
+     "rest": "carrier",
+     "lodges": "minster-31",
+     "pace": 1.25
+    }
+   ]
+  },
+  "Galtres": {
+   "places": [
+    {
+     "id": "road-seat",
+     "at": [-1.8, -35.71],
+     "faces": [1.0, -0.09],
+     "does": "work",
+     "basis": "C"
+    },
+    {
+     "id": "road-toll",
+     "at": [10.58, -16.75],
+     "faces": [-1.0, 0.09],
+     "does": "watch",
+     "basis": "R, the forester at the road"
+    },
+    {
+     "id": "road-robber-1-waits",
+     "at": [27.54, 3.93],
+     "faces": [-1.0, -0.01],
+     "does": "away",
+     "basis": "C, behind the oaks"
+    },
+    {
+     "id": "road-robber-2-waits",
+     "at": [28.48, 8.44],
+     "faces": [-1.0, -0.01],
+     "does": "away",
+     "basis": "C, behind the oaks"
+    }
+   ],
+   "days": [
+    {
+     "id": "drives",
+     "basis": "C",
+     "legs": [
+      {
+       "from": 0.0,
+       "to": "road-seat"
+      },
+      {
+       "from": 12.0,
+       "to": "road-seat"
+      }
+     ]
+    },
+    {
+     "id": "toll",
+     "basis": "R",
+     "legs": [
+      {
+       "from": 0.0,
+       "to": "road-toll"
+      },
+      {
+       "from": 12.0,
+       "to": "road-toll"
+      }
+     ]
+    },
+    {
+     "id": "robs-1",
+     "basis": "C",
+     "legs": [
+      {
+       "from": 0.0,
+       "to": "road-robber-1-waits"
+      },
+      {
+       "from": 12.0,
+       "to": "road-robber-1-waits"
+      }
+     ]
+    },
+    {
+     "id": "robs-2",
+     "basis": "C",
+     "legs": [
+      {
+       "from": 0.0,
+       "to": "road-robber-2-waits"
+      },
+      {
+       "from": 12.0,
+       "to": "road-robber-2-waits"
+      }
+     ]
+    }
+   ],
+   "rounds": [
+    {
+     "who": "road-forester",
+     "work": "toll",
+     "rest": "toll",
+     "lodges": "road",
+     "pace": 1.25
+    },
+    {
+     "who": "simon-tait",
+     "work": "drives",
+     "rest": "drives",
+     "lodges": "road",
+     "pace": 1.25
+    },
+    {
+     "who": "road-robber-1",
+     "work": "robs-1",
+     "rest": "robs-1",
+     "lodges": "road",
+     "pace": 1.25
+    },
+    {
+     "who": "road-robber-2",
+     "work": "robs-2",
+     "rest": "robs-2",
+     "lodges": "road",
+     "pace": 1.25
+    }
+   ]
+  },
+  "Border": {
+   "places": [
+    {
+     "id": "road-seat",
+     "at": [-14.31, -7.72],
+     "faces": [1.0, -0.08],
+     "does": "work",
+     "basis": "C"
+    },
+    {
+     "id": "road-bar",
+     "at": [-3.64, 20.28],
+     "faces": [-1.0, 0.08],
+     "does": "watch",
+     "basis": "R, a watch on the road",
+     "others": [
+      [
+       [-1.41, 21.7],
+       [-1.0, 0.08]
+      ]
+     ]
+    }
+   ],
+   "days": [
+    {
+     "id": "drives",
+     "basis": "C",
+     "legs": [
+      {
+       "from": 0.0,
+       "to": "road-seat"
+      },
+      {
+       "from": 12.0,
+       "to": "road-seat"
+      }
+     ]
+    },
+    {
+     "id": "searches",
+     "basis": "R",
+     "legs": [
+      {
+       "from": 0.0,
+       "to": "road-bar"
+      },
+      {
+       "from": 12.0,
+       "to": "road-bar"
+      }
+     ]
+    }
+   ],
+   "rounds": [
+    {
+     "who": "road-watch-1",
+     "work": "searches",
+     "rest": "searches",
+     "lodges": "road",
+     "pace": 1.25
+    },
+    {
+     "who": "simon-tait",
+     "work": "drives",
+     "rest": "drives",
+     "lodges": "road",
+     "pace": 1.25
+    },
+    {
+     "who": "road-watch-2",
+     "work": "searches",
+     "rest": "searches",
+     "lodges": "road",
+     "pace": 1.25
+    }
+   ]
+  },
+  "Drumochter": {
+   "places": [
+    {
+     "id": "road-seat",
+     "at": [3.4, -60.0],
+     "faces": [-1.0, 0.0],
+     "does": "work",
+     "basis": "C"
+    }
+   ],
+   "days": [
+    {
+     "id": "leads",
+     "basis": "C",
+     "legs": [
+      {
+       "from": 0.0,
+       "to": "road-seat"
+      },
+      {
+       "from": 12.0,
+       "to": "road-seat"
+      }
+     ]
+    }
+   ],
+   "rounds": [
+    {
+     "who": "bethoc",
+     "work": "leads",
+     "rest": "leads",
+     "lodges": "road",
+     "pace": 1.25
+    }
+   ]
+  },
+  "Urquhart": {
+   "places": [
+    {
+     "id": "bay-boat",
+     "at": [-20.6, 98.4],
+     "faces": [0.69, 0.72],
+     "does": "work",
+     "basis": "C, the boatman at his boat in the bay"
+    }
+   ],
+   "days": [
+    {
+     "id": "rows",
+     "basis": "C",
+     "legs": [
+      {
+       "from": 0.0,
+       "to": "bay-boat"
+      },
+      {
+       "from": 12.0,
+       "to": "bay-boat"
+      }
+     ]
+    }
+   ],
+   "rounds": [
+    {
+     "who": "gillecrist",
+     "work": "rows",
+     "rest": "rows",
+     "lodges": "road",
+     "pace": 1.25
+    }
+   ]
+  }
+ }
+}

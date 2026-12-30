@@ -234,7 +234,7 @@ mod tests {
 
     #[test]
     fn everybody_can_say_where_he_goes_and_where_somebody_is() {
-        let all = [Place::Wharram, Place::York].map(|it| &Rounds::at(it).places);
+        let all = Place::ALL.map(|it| &Rounds::at(it).places);
         for it in all.into_iter().flatten() {
             assert!(place(&it.id).is_some(), "{} has no words", it.id);
         }
