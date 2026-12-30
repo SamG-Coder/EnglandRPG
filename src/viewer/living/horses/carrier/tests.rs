@@ -548,4 +548,18 @@ fn the_boat_brings_him_to_the_shore_beside_the_castle() {
     assert!(!it.living.keeps_him() && it.living.parish.travels.is_none());
     // His feet are on the shingle.
     stands_on_the_ground(&it);
+    // Nobody takes him farther north from here, and south only once the boat
+    // has turned round, which he does not see.
+    let seat = carrier(&it).perch(false, &it.floor).seat;
+    let looks = |it: &mut Stage| {
+        it.view = chase::control(it.view.eye, seat - it.view.eye);
+        it.run(60., 0.3);
+        it.living.hint().to_owned()
+    };
+    assert!(!looks(&mut it).contains("Gillecrist for"));
+    let (stood, way) = (it.view.eye.truncate(), carrier(&it).what.way());
+    it.moves(stood + 34. * way.perp() - 34. * way);
+    it.view = chase::control(it.view.eye, it.view.eye - seat);
+    it.run(60., 8.);
+    assert!(carrier(&it).travels.home && it.living.parish.may_set_out().is_some());
 }

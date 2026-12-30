@@ -615,8 +615,11 @@ impl Carrier {
                 id: CLIMB,
             }];
         }
-        let awake = now.parish.awake(&self.leg.guide);
-        let Some((_, fare)) = now.parish.may_set_out().filter(|_| awake) else {
+        // Whoever has just brought him here turns round first.
+        let begins = JOURNEY.begins(now.parish.place);
+        let ready = begins.is_some_and(|it| it.home == self.travels.home);
+        let ready = ready && now.parish.awake(&self.leg.guide);
+        let Some((_, fare)) = now.parish.may_set_out().filter(|_| ready) else {
             return vec![];
         };
         let to = if self.travels.home { "south" } else { "north" };
