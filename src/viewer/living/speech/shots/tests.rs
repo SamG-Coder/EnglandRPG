@@ -234,3 +234,34 @@ fn nobody_from_a_crowd_is_looked_at_from_very_near() {
     assert!(near[0].0 < 1.5 && near[1].0 > 1.55, "{near:?}");
     assert!(near[1].1 > near[0].1, "{near:?}");
 }
+
+/// Over a hearth in a narrow house there is no place that shows both.
+#[test]
+fn a_picture_of_two_has_two_in_it() {
+    let floor = ground();
+    let all = [
+        face([0., 0.], 1.5, [2.7, 0.]),
+        face([2.7, 0.], 1.66, [0., 0.]),
+    ];
+    let want = Want {
+        shot: Shot::Both,
+        of: 0,
+        with: 1,
+    };
+    let set = Set {
+        floor: &floor,
+        others: &[],
+        all: &all,
+        side: 1.,
+    };
+    let (take, seen) = set.find(want, None).unwrap();
+    assert_eq!(take.want.shot, Shot::Both);
+    assert!(shows(&seen, &all, want));
+    // From so near only what lies between them would be in it.
+    let near = Take {
+        from: Vec3::new(1.35, 1.1, 0.),
+        ..take
+    };
+    let seen = near.seen(&all, 1.).unwrap();
+    assert!(!shows(&seen, &all, want) && !set.admits(&near, &seen, false));
+}

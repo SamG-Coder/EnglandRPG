@@ -314,3 +314,24 @@ fn two_on_the_seat_of_a_cart_speak_while_it_goes_on() {
     }
     assert!((2..=12).contains(&cuts), "{cuts} pictures");
 }
+
+/// Margaret does not walk round the hearth to him. She speaks over it.
+#[test]
+fn she_calls_from_where_she_stands() {
+    for (far, begins) in [(2.8, true), (3.6, false)] {
+        let mut it = stage("margaret");
+        let story = &mut it.living.parish.story;
+        for talk in ["home-richard", "home-margaret"] {
+            story.had.insert(talk.into(), it.living.parish.now);
+        }
+        let folk = &mut it.living.parish.folk;
+        folk.get_mut("margaret").unwrap().at = [0., far];
+        it.frames[1].root = Vec3::Y * far;
+        for _ in 0..90 {
+            it.step(1. / 30.);
+        }
+        assert_eq!(it.living.speaks(), begins, "{far} metres");
+        let errand = it.living.parish.errands.get("margaret");
+        assert!(errand.is_none_or(|it| it.post.is_some()), "{errand:?}");
+    }
+}

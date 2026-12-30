@@ -84,6 +84,9 @@ struct Meets {
     faces: Vec<usize>,
 }
 
+/// So far apart are places that are one, in metres.
+const ROUND: f32 = 2e-5;
+
 fn key(p: Vec3) -> IVec3 {
     (p * 1e5).round().as_ivec3()
 }
@@ -141,9 +144,26 @@ impl Meets {
         Some(Self { mouth, met, faces })
     }
 
+    /// Whether this place lies on the line, or as near to it as rounding brings
+    /// a point that is only one lip's.
     fn has(&self, p: Vec3) -> bool {
-        let at = key(p).to_array();
-        (self.met.binary_search_by_key(&at, |m| m.to_array())).is_ok()
+        let at = key(p);
+        if (self
+            .met
+            .binary_search_by_key(&at.to_array(), |m| m.to_array()))
+        .is_ok()
+        {
+            return true;
+        }
+        let next = self.met.partition_point(|m| m.x < at.x);
+        let Some([a, b]) = (next.checked_sub(1))
+            .and_then(|k| self.met.get(k..=next))
+            .map(|m| [m[0], m[1]].map(|m| m.as_vec3() * 1e-5))
+        else {
+            return false;
+        };
+        let share = (p.x - a.x) / (b.x - a.x).max(1e-6);
+        a.lerp(b, share).distance(p) < ROUND
     }
 
     /// The size of a triangle, less than nothing below the line.

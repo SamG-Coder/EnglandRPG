@@ -4,7 +4,7 @@
 //! pipe for what is filmed.
 use super::*;
 use crate::{
-    parish::{Course, Did, Errand, Lock, Place, Slot},
+    parish::{Course, Did, Errand, Lock, Place, Slot, Stand},
     people::FACE,
     viewer::{input::Act, understudy::Understudy},
 };
@@ -520,11 +520,19 @@ impl Live {
             Step::Bring(who, at, to) => {
                 let living = self.living.as_mut().context("no living village")?;
                 let [at, to] = [at, to].map(|p| Vec2::from(*p));
+                let floor = self.footing.as_ref().context("no ground")?;
+                // He stays there and has time to talk.
+                let post = Stand {
+                    faces: (to - at).into(),
+                    looks: to.extend(floor.ground_height(to) + 1.5).into(),
+                    busy: false,
+                    touches: false,
+                };
                 let errand = Errand {
-                    to: to.into(),
-                    near: at.distance(to),
+                    to: at.into(),
+                    near: 0.,
                     pace: 1.25,
-                    post: None,
+                    post: Some(post),
                 };
                 living.parish.errands.insert(who.clone(), errand);
                 living.systems.folk.bring(who, [at, to - at]);

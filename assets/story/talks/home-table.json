@@ -5,8 +5,8 @@
  "with": "margaret",
  "after": "home-margaret",
  "days": ["1368-09-04", "1368-09-09"],
- "comes": 4.5,
- "stands": {"margaret": [[-10.7, 14.35], [-9.4, 14.9]]},
+ "calls": 3.1,
+ "stands": {"margaret": [[-12.1, 15.5], [-9.3, 15.6]]},
  "parts": {
   "start": [
    {"who": "margaret", "say": "Come to the fire and let me look at you.", "shot": "both"},

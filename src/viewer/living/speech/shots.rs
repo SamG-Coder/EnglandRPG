@@ -232,6 +232,18 @@ fn passes(from: Vec3, to: Vec3, [head, hips]: [Vec3; 2]) -> f32 {
     least
 }
 
+/// Whether both heads lie well inside of the picture.
+pub(super) fn shows(seen: &Seen, all: &[Face], want: Want) -> bool {
+    let [eye, forward, right, up] = seen.camera.vectors(1600, 900);
+    [want.of, want.with].iter().all(|k| {
+        let way = all[*k].eyes.extend(1.) - eye;
+        let far = way.dot(forward);
+        let x = way.dot(right) / right.length_squared();
+        let y = way.dot(up) / up.length_squared();
+        far > 0.3 && x.abs() < 0.86 * far && y.abs() < 0.86 * far
+    })
+}
+
 impl Set<'_> {
     /// Whether the lens can stand there and sees whom it is to show.
     fn admits(&self, take: &Take, seen: &Seen, strict: bool) -> bool {
@@ -263,7 +275,7 @@ impl Set<'_> {
                 let to = self.all[*k].eyes;
                 floor.camera_distance(to, eye, 0.05) > to.distance(eye) - 0.05
             };
-            if ![want.of, want.with].iter().all(ok) {
+            if ![want.of, want.with].iter().all(ok) || !shows(seen, self.all, want) {
                 return false;
             }
         }

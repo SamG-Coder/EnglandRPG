@@ -165,6 +165,10 @@ pub struct Talk {
     /// The one with whom he speaks begins when he comes so near, in metres.
     #[serde(default)]
     pub comes: Option<f32>,
+    /// The one with whom he speaks stays where he is and begins from there when
+    /// he comes so near, in metres, as over a hearth.
+    #[serde(default)]
+    pub calls: Option<f32>,
     /// A key that he has not needed yet, and what it does. It shows once, when
     /// they have spoken.
     #[serde(default)]
@@ -349,6 +353,7 @@ impl Talk {
             days: None,
             hours: None,
             comes: None,
+            calls: None,
             hint: None,
             stands: BTreeMap::new(),
             parts,

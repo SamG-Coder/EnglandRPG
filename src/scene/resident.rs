@@ -290,6 +290,8 @@ pub(super) struct Outfit {
     hidden: Vec<u32>,
     change: bool,
     pub light: bool,
+    /// What lies below his skin was worked out for its corners as they are.
+    tissue: bool,
     pub armed: bool,
     pub vertices: usize,
     maps: Vec<Swatch>,
@@ -496,6 +498,7 @@ impl Outfit {
             items,
             change,
             light: m.light,
+            tissue: path.with_file_name("anatomy.hga").is_file() && !m.light,
             armed: m.armed,
             vertices,
             maps,
@@ -677,9 +680,11 @@ impl Outfit {
                 };
                 scene.vertices.truncate(start + item.vertices);
                 scene.indices.truncate(first + 3 * item.triangles);
-                // A form with fewer faces has points that belong to both lips.
+                // Some points can belong to both lips, most of all in a form with
+                // fewer faces.
+                let free = !self.tissue && shoulders.is_none();
                 let whole = item.sections.first().filter(|s| s.layer == Layer::Skin);
-                if light && let (Some(a), Some(skin)) = (&actor, whole) {
+                if free && let (Some(a), Some(skin)) = (&actor, whole) {
                     let (skin, rest) = scene.indices[first..].split_at_mut(3 * skin.triangles);
                     let next = skin.iter().max().map_or(0, |k| k + 1);
                     let own = &scene.vertices[start..];

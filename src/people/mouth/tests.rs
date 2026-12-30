@@ -338,3 +338,23 @@ fn lips_that_share_their_points_let_go_of_each_other() {
     assert!(part(0.02, &mut whole.triangles, |k| whole.points[k as usize]).is_empty());
     assert_eq!(whole.triangles, before);
 }
+
+/// A hundredth of a millimetre between the lips is rounding and no opening.
+#[test]
+fn points_that_were_rounded_in_another_way_lie_on_the_line_too() {
+    let mut f = face(0.02);
+    for [upper, lower, roof, floor] in &f.seam {
+        for k in &mut f.triangles {
+            *k = match *k {
+                k if k == *lower => *upper,
+                k if k == *floor => *roof,
+                k => k,
+            };
+        }
+    }
+    // Both lips share this point, and the lining has it a little higher.
+    let [upper, _, _, _] = f.seam[20];
+    f.points[upper as usize].z += 1e-5;
+    let both = part(0.02, &mut f.triangles, |k| f.points[k as usize]);
+    assert!(both.contains(&upper));
+}

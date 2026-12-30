@@ -21,7 +21,7 @@ The numbers on the left are what we use. Behind each stands where it comes from.
 | No wall, no post, no leaf and nobody else stands between the lens and a face. | Rays to both cheeks and the chin, 13 cm of room round the glass | **S** |
 | The lens is as high as the eyes of whoever listens. | With 0.75 of the difference between a tall and a short one, at most 24 degrees up or down | **S** after [this](https://www.adobe.com/creativecloud/video/production/cinematography/camera-shots-and-angles/over-the-shoulder-shot.html) |
 
-If the first place is not free the next one is tried, four or five for each kind of picture. After that come a closer one, both of them from the side, and a wide one. Only if none of all these is free does the picture stay where it was.
+If the first place is not free the next one is tried, four or five for each kind of picture. After that come a closer one, both of them from the side, and a wide one. Only if none of all these is free does the picture stay where it was. Somebody with the light body of a crowd is not shown from nearer than 1.6 metres, because the corners of such a face are too few for it.
 
 ## Sharp and soft
 
@@ -44,6 +44,6 @@ There are no recorded voices. A line lasts as long as somebody needs to say it, 
 
 ## With whom, and when
 
-Everybody who is awake can be spoken to. Without anything from the story he says what fits the hour, and there are up to three questions that he can answer. In the story a talk has days and hours, and what has to come before it. Somebody can wait at a place (`stands`), and come up to him by himself (`comes`). Whoever breaks off with N, or is called away, goes on later in the part where it was. X goes on to the next line. On a horse it works too, and she stands still meanwhile.
+Everybody who is awake can be spoken to. Without anything from the story he says what fits the hour, and there are up to three questions that he can answer. In the story a talk has days and hours, and what has to come before it. Somebody can wait at a place (`stands`), and come up to him by himself (`comes`) or speak to him from where he stands (`calls`), as Margaret does over the hearth, whose light then falls on both their faces. Whoever has something to sell says first what the story has him say. Whoever breaks off with N, or is called away, goes on later in the part where it was. X goes on to the next line. On a horse it works too, and she stands still meanwhile.
 
 A key that he has not needed so far shows once after a talk (`hint`).

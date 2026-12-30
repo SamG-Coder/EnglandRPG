@@ -582,6 +582,13 @@ impl Scene {
         let (take, _) = self.take?;
         let all = if cut { &faces } else { &all };
         let mut seen = take.seen(all, side)?;
+        // Somebody has gone out of a picture that is to show both of them.
+        if matches!(take.want.shot, Shot::Both | Shot::Wide)
+            && self.since > 0.4
+            && !shots::shows(&seen, all, take.want)
+        {
+            self.want = Some(take.want);
+        }
         // With both of them in the picture the focus goes over to whoever
         // speaks.
         let speaker = match &self.doing {
@@ -695,7 +702,8 @@ impl Speech {
         let at = Vec2::from(other.at);
         let away = (him - at).normalize_or(-now.view.forward.truncate());
         let far = him.distance(at);
-        let there = if (FITS[0]..FITS[1]).contains(&far) {
+        let most = opens.talk.calls.map_or(FITS[1], |far| far + 0.3);
+        let there = if (FITS[0]..most).contains(&far) {
             him
         } else {
             at + away * APART
@@ -826,7 +834,8 @@ impl Speech {
                 now.parish.errands.insert(who.clone(), errand);
                 sent.push(who.clone());
             }
-            let Some(reach) = talk.comes.filter(|_| free && self.rests <= 0.) else {
+            let reach = talk.calls.or(talk.comes);
+            let Some(reach) = reach.filter(|_| free && self.rests <= 0.) else {
                 continue;
             };
             let Some(other) = now.parish.folk.get(&talk.with).filter(|it| it.awake()) else {
@@ -842,9 +851,12 @@ impl Speech {
                 let it = now.parish.folk.get(who);
                 it.is_some_and(|it| Vec2::from(it.at).distance(at) < NEAR)
             };
-            if far < BEGINS && talk.cast().all(all) {
+            if far < talk.calls.unwrap_or(BEGINS) && talk.cast().all(all) {
                 begins = Some(Arc::new(talk.clone()));
                 break;
+            }
+            if talk.calls.is_some() {
+                continue;
             }
             let errand = Errand {
                 to: him.into(),
