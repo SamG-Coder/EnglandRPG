@@ -61,6 +61,10 @@ struct Header {
     /// where it lies lower.
     #[serde(default)]
     sunk: Vec<Vec<[f32; 2]>>,
+    /// Boxes in which nothing of the old place stops him any more, for a road
+    /// that leads out of it.
+    #[serde(default)]
+    open: Vec<[f32; 4]>,
     /// Lanterns that burn all night, as in `Site::lamps`.
     #[serde(default)]
     lamps: Vec<[f32; 4]>,
@@ -240,6 +244,9 @@ impl Annex {
             let middle = 0.5 * Vec2::new(x0 + x1, y0 + y1);
             !stems.iter().any(|stem| stem.abs_diff_eq(middle, 1e-3))
         });
+        for &hole in &self.header.open {
+            opens(&mut site.barriers, hole);
+        }
         for (name, rows) in &self.header.patches {
             if let Some(old) = site.patches.get_mut(name) {
                 old.extend(rows);
@@ -354,6 +361,27 @@ impl Annex {
     }
 }
 
+/// Cut a hole into the boxes that stop him: what is left of each one lies
+/// before, behind and beside it.
+fn opens(barriers: &mut Vec<[f32; 4]>, [x0, y0, x1, y1]: [f32; 4]) {
+    let mut left = vec![];
+    barriers.retain(|&[a, b, c, d]| {
+        if a >= x1 || c <= x0 || b >= y1 || d <= y0 {
+            return true;
+        }
+        let [low, high] = [b.max(y0), d.min(y1)];
+        let parts = [
+            [a, b, c, y0],
+            [a, y1, c, d],
+            [a, low, x0, high],
+            [x1, low, c, high],
+        ];
+        left.extend(parts.into_iter().filter(|[a, b, c, d]| c > a && d > b));
+        false
+    });
+    barriers.append(&mut left);
+}
+
 /// Closed outlines, each with the lower and the upper corner round it. Most
 /// points of the village lie in none of them.
 struct Outlines<'a>(Vec<([Vec2; 2], &'a [[f32; 2]])>);
@@ -446,6 +474,33 @@ mod tests {
     use super::*;
     use glam::Vec4;
     use serde_json::json;
+
+    #[test]
+    fn a_hole_leaves_the_rest_of_each_box() {
+        let area = |all: &[[f32; 4]]| {
+            all.iter()
+                .map(|[a, b, c, d]| (c - a) * (d - b))
+                .sum::<f32>()
+        };
+        let mut all = vec![[0., 0., 10., 4.], [20., 0., 21., 1.]];
+        opens(&mut all, [2., 1., 5., 3.]);
+        assert_eq!(all.len(), 5);
+        assert!((area(&all) - 35.).abs() < 1e-4);
+        let inside = |x: f32, y: f32| {
+            all.iter()
+                .any(|[a, b, c, d]| x > *a && x < *c && y > *b && y < *d)
+        };
+        assert!(
+            !inside(3., 2.)
+                && inside(1., 2.)
+                && inside(6., 2.)
+                && inside(3., 0.5)
+                && inside(3., 3.5)
+        );
+        // One that covers a box takes it away.
+        opens(&mut all, [19., -1., 22., 2.]);
+        assert_eq!(all.len(), 4);
+    }
 
     /// A village of 5 by 4 m with a herb and a bush, and a slab beside them.
     fn files(folder: &Path, change: impl Fn(&mut serde_json::Value)) -> (Site, Result<Annex>) {
