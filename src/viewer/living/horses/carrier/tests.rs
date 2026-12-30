@@ -167,6 +167,8 @@ fn keeps_its_shape(it: &Stage) {
             assert!(pieces.all(|at| stands(Kind::Object, at)), "{ends:?}");
         }
     }
+    let sword = it.bout.sword().unwrap().matrix();
+    assert!(stands(Kind::Equipment, sword), "{gone}: {sword}");
     for (i, frame) in it.frames.iter().enumerate() {
         assert!(stands(Kind::Skinned, frame.placement(false)), "{i} {gone}");
         let mut joints = frame.joints.iter();
@@ -195,6 +197,8 @@ fn whatever_goes_along_keeps_its_shape() {
             it.draw(1. / 30.);
             keeps_its_shape(&it);
             carrier(&it).show(&mut objects, &it.living.systems.horses.all);
+            pose.actors = it.frames.clone();
+            (it.living.systems.hands).show(&it.living.parish, &mut objects, &mut pose);
             objects.show(&mut pose);
             for (part, at) in scene.parts.iter().zip(&pose.transforms) {
                 assert!(at.is_finite(), "{}: {at}", part.name);

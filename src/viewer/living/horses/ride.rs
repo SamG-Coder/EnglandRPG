@@ -523,12 +523,14 @@ impl Horses {
             Part::Rides | Part::Stops => Some(Carried {
                 eye: place + EYE * Vec3::Z,
                 yaw: bearing,
+                seat: None,
             }),
             Part::Down => {
                 let [at, look] = Rider::place(&horse.build, place.truncate(), bearing);
                 Some(Carried {
                     eye: floor.step(at.extend(0.), Vec3::ZERO),
                     yaw: super::bearing(look),
+                    seat: None,
                 })
             }
         };

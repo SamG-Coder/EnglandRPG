@@ -22,6 +22,10 @@ const BRAKE: f32 = 2.4;
 /// earlier if he has to turn right round.
 const TURNS: f32 = 0.45;
 const ROUND: f32 = 0.4;
+/// Seconds in which his view comes round to a seat, and how far down it looks
+/// from there.
+const ROUND_IN: f32 = 0.8;
+const LEVEL: f32 = -0.07;
 /// How hard a rope that runs out slows him down, and how fast it draws him
 /// along for each metre that it is too short.
 const DRAWS: f32 = 4.;
@@ -51,6 +55,34 @@ pub(super) struct Tether {
 pub(super) struct Carried {
     pub eye: Vec3,
     pub yaw: f32,
+    /// He sits before a load.
+    pub seat: Option<Seat>,
+}
+
+/// A seat before a load, so that the lens has to stay above that. On his way up
+/// to it his view comes round to where the seat looks.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Seat {
+    pub ahead: Vec2,
+    pub comes_round: bool,
+}
+
+impl Seat {
+    /// The view after so many seconds.
+    pub fn looks(self, forward: Vec3, dt: f32) -> Vec3 {
+        let mut way = forward.truncate().normalize_or(self.ahead);
+        let mut steep = forward.z;
+        if self.comes_round {
+            let off = way.perp_dot(self.ahead).atan2(way.dot(self.ahead));
+            let share = 1. - (-dt / ROUND_IN).exp();
+            way = Vec2::from_angle(off * share).rotate(way);
+            steep += (LEVEL - steep) * share;
+        }
+        // The more he looks ahead the more of the load is before the lens.
+        let most = LEVEL + 0.35 * (1. - way.dot(self.ahead)).clamp(0., 1.);
+        let steep = steep.min(most);
+        (way * (1. - steep * steep).sqrt()).extend(steep)
+    }
 }
 
 pub(super) struct Player {

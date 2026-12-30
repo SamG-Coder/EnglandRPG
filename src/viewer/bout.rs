@@ -267,6 +267,12 @@ impl Bout {
         }
     }
 
+    /// His sword in the last picture.
+    #[cfg(test)]
+    pub fn sword(&self) -> Option<crate::people::Rigid> {
+        Some(self.shown.as_ref()?.moment.of(0)?.1)
+    }
+
     /// Nothing is under way that only this place could end.
     pub fn may_cross(&self) -> bool {
         self.duel.may_cross() && !self.swim.floats() && !self.swim.carries()
@@ -639,6 +645,9 @@ impl Bout {
             self.duel.carried();
             self.swim.anew();
             turn(control, keys.yaw * dt, keys.tilt * dt);
+            if let Some(seat) = at.seat {
+                control.forward = seat.looks(control.forward, dt);
+            }
             chase::limit_pitch(control);
             control.eye = goal.eye;
             player.carried(

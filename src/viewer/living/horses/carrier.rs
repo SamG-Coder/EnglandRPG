@@ -4,6 +4,7 @@
 //! works for his place, goes to it on his own feet, climbs up, and from then on
 //! the way takes them along. He can get down wherever he likes, and they wait.
 use super::*;
+use crate::viewer::player::Seat;
 use crate::{
     parish::{By, Errand, Event, JOURNEY, Leg, Stand, Travels, money::written},
     people::board::{self, Lean, Perch},
@@ -466,6 +467,10 @@ impl Carrier {
         Some(Carried {
             eye: stands,
             yaw: bearing(way),
+            seat: matches!(self.what, What::Cart(..)).then_some(Seat {
+                ahead: perch.ahead,
+                comes_round: matches!(self.he, Up::Climbs(_)),
+            }),
         })
     }
 
