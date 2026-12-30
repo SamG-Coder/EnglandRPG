@@ -40,6 +40,25 @@ Distances are measured on the present map along the old main road and may be 5 t
 
 **E** From the autumn of 1367 the Scottish pound of silver made 352 pennies ([Parliament of September 1367](https://www.rps.ac.uk/trans/1367/9/10)). **R** That is about 15 % lighter than the English penny. An official rate came only later.
 
+## What stands and lies beside it
+
+Three stretches of about 200 m can be ridden and walked, where something can happen. The heights of the land are those of the present survey (Ordnance Survey, Terrain 50).
+
+| Stretch | What there is | Grade |
+| --- | --- | --- |
+| all | an unpaved road of earth, with ruts as far apart as the wheels of a cart | **R** no paving is known of outside the towns |
+| Galtres | oaks. The forest gave York its large timbers ([Forest of Galtres](https://en.wikipedia.org/wiki/Forest_of_Galtres), after Cowling 1968) | **E** |
+| | holly, hazel, thorn and birch under them, bracken, brambles, dead leaves and fallen wood | **R** from old oak woods of today |
+| | bushes and a ditch near the road. The [Statute of Winchester](https://statutes.org.uk/site/the-statutes/thirteenth-century/1285-13-edward-1-the-statute-of-winchester/) of 1285 wanted both gone for 200 feet on either side, and only great trees spared | **E** the statute, **R** that nobody has seen to it here, where merchants are robbed |
+| | water that stands in the ruts and in the ditch | **R** the ground is flat and heavy |
+| Border | grass over old ridges that nobody ploughs any more. Such ridges are still to be seen [near Beadnell](https://www.geograph.org.uk/photo/5234960) | **E** the ridges, **R** that war and plague have laid them to grass by 1368 |
+| | rushes where the ground is wet, bracken where it is dry, low blackthorn | **R** from the coast of today |
+| | a hurdle across half the road, a cask and firewood, where men look into the carts | **C** |
+| Drumochter | blanket peat with banks that water has cut, heather, moor grass ([Drumochter Hills](https://sac.jncc.gov.uk/site/UK0012942)) | **E** for today, **R** for 1368 |
+| | no tree and no house | **R** |
+| | a path for ponies, a man and a half wide | **R** the first made road came with the soldiers after 1725 |
+| | hummocks of gravel and grey boulders that the ice has left, the first snow on the tops | **E** the hummocks, **C** the snow of that week |
+
 ## What happens on such a road
 
 | | Case |
