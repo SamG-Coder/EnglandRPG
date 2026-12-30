@@ -81,6 +81,7 @@ class Village:
 
 
 SIGHT = 95.                      # how far one compares two fronts
+MOUTH = 'mouth'                  # why a house is gone
 
 
 class City:
@@ -311,16 +312,21 @@ class City:
                 stands = start+np.append(0., np.cumsum(wide))
                 gone = [False, *(self.yields(a+d*q, d, w) for q, w in zip(stands, wide)), False]
                 for k, w in enumerate(wide):
-                    ends = (i == 0 and k == 0 or gone[k], i == len(legs)-1 and k == n-1 or gone[k+2])
+                    ends = (i == 0 and k == 0, i == len(legs)-1 and k == n-1)
+                    # beside the mouth of a street one sees their end walls
+                    self.bare = gone[k], gone[k+2]
                     if k == first < last:
                         self.inn(a+d*s, d, wide[first:last].sum())
                     # The houses after it stay as they are.
-                    self.house(mesh, a+d*s, d, w, rng, ends, how, name, first <= k < last or gone[k+1])
+                    self.house(mesh, a+d*s, d, w, rng, ends, how, name, first <= k < last or MOUTH if gone[k+1] else first <= k < last)
                     s += w
+                self.bare = False, False
             self.part(name, mesh)
 
     # so much of the ground of a house may lie in a street
     MOUTH = .2
+    # whether another street begins to the left or to the right of the house
+    bare = False, False
 
     def yields(self, at, d, wide, deep=5.):
         """Whether a house would close the mouth of another street. The rows of the
@@ -338,7 +344,7 @@ class City:
         mid = at+d*.5*wide-back*.4
         z = float(self.ground.height(*mid))-.16
         storeys = 3 if rng.random() < how.get('three', .12) and wide > 4.2 else 2
-        if gone:
+        if gone and gone != MOUTH:
             return
         near = float(self.ground.away(*(mid+back*.4))) < 1.5
         here = at+d*.5*wide
@@ -351,13 +357,23 @@ class City:
         h = house.House(wide, rng, storeys, int(own.choice(roof.COURSES)), f.coat,
                         jetty=how.get('jetty', own.uniform(.36, .58)), ground=f.heights[0], upper=f.heights[1:],
                         brace=f.brace, every=f.every, fine=near, stone_foot=storeys == 2 and own.random() < .07,
-                        louvre=own.random() < .3, sides=sides, parts=f.rows, posts=f.posts, look=self.look(here),
+                        louvre=own.random() < .3, sides=tuple(np.logical_or(sides, self.bare).tolist()), parts=f.rows, posts=f.posts, look=self.look(here),
                         ends_book=self.ends_book, here=here, enter=True)
+        if gone:
+            self.forgone(h, (*at, z), d, row)
+            return
         signs.ale(self, h, (*at, z), d)
         self.stand(h, (*at, z), d, mesh, row)
         c = at+d*.5*wide+back*.5*h.deep
         self.footprints.append((*c, d[0], d[1], .5*wide, .5*h.deep))
         self.fronts(h, at, d)
+
+    def forgone(self, h, origin, along, row, size=1.):
+        """A house that gives way to a street. All others choose their fronts and
+        their trades as if it stood there. Else one street would change shops and
+        homes at the other end of the city."""
+        for p in h.shops:
+            shops.settle(self, p, origin, along, row, size)
 
     def inn(self, at, d, wide):
         """A house that one can go into."""

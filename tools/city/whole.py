@@ -96,19 +96,31 @@ class York(build.City):
         if key not in self.kinds:
             own = self.lone('stock', *key)
             f, _ = front.choose(own, [q for (w, *_), (_, q) in self.kinds.items() if w == wide], wide, storeys, trade=trade)
-            h = house.House(wide, own, storeys, int(own.choice(roof.COURSES)), f.coat, jetty=own.uniform(.36, .58),
-                            ground=f.heights[0], upper=f.heights[1:], brace=f.brace, every=f.every, fine=True,
-                            louvre=own.random() < .3, sides=(ends, ends), parts=f.rows, posts=f.posts,
-                            ends_book=self.ends_book, enter=True)
-            self.kinds[key] = h, f
-            self.prototype(self.title(key), lambda: h.mesh)
-            self.solids[self.title(key)] = h.solid()
+            self.stocked(key, f, own, ends)
         return self.kinds[key][0]
+
+    def stocked(self, key, f, own, ends):
+        wide, storeys = key[:2]
+        h = house.House(wide, own, storeys, int(own.choice(roof.COURSES)), f.coat, jetty=own.uniform(.36, .58),
+                        ground=f.heights[0], upper=f.heights[1:], brace=f.brace, every=f.every, fine=True,
+                        louvre=own.random() < .3, sides=(ends, ends), parts=f.rows, posts=f.posts,
+                        ends_book=self.ends_book, enter=True)
+        self.kinds[key] = h, f
+        self.prototype(self.title(key), lambda: h.mesh)
+        self.solids[self.title(key)] = h.solid()
+
+    def ended(self, key):
+        """The same front with end walls that one can stand before, for a house beside
+        the mouth of a street."""
+        new = *key, 'e'
+        if new not in self.kinds:
+            self.stocked(new, self.kinds[key][1], self.lone('ended', *key), True)
+        return new, self.kinds[new][0]
 
     @staticmethod
     def title(key):
-        wide, storeys, trade, k = key
-        return f"Front {10*wide:.0f} {storeys}{'s' if trade else 'h'}{k}"
+        wide, storeys, trade, k, *end = key
+        return f"Front {10*wide:.0f} {storeys}{'s' if trade else 'h'}{k}{''.join(end)}"
 
     def choose(self, here, wide, storeys, trade):
         """The one of its size whose nearest copy is farthest away. Where all of
@@ -151,10 +163,15 @@ class York(build.City):
         here = at+d*.5*wide
         w = float(plots.WIDTHS[np.argmin(abs(plots.WIDTHS-wide))])
         special = any(sides) or 'jetty' in how or not plots.LEAST <= wide/w <= plots.MOST
-        if gone or special or min(np.hypot(*(here-p)) for p in (plan.START, plan.CROSS)) < 21.:
+        if gone is True or special or min(np.hypot(*(here-p)) for p in (plan.START, plan.CROSS)) < 21.:
             return super().house(mesh, at, d, wide, rng, sides, how, row, gone)
         storeys = 3 if rng.random() < how.get('three', .12) else 2
         key, h = self.choose(here, w, storeys, how.get('trade', True))
+        if gone:
+            self.forgone(h, (*at, 0.), d, row, wide/w)
+            return
+        if any(self.bare):
+            key, h = self.ended(key)
         self.copy(key, h, at, d, wide/w, mesh, row)
 
     def streets(self):
