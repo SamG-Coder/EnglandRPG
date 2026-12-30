@@ -305,6 +305,12 @@ def stem(word):
     return word
 
 
+def holds(claim, line):
+    """Whether a claim about the time holds on the days of a line."""
+    first, last = line["from"] or "1368-01-01", line["to"] or "1370-12-31"
+    return (claim["from"] or "0") <= last and first <= (claim["to"] or "9")
+
+
 def history(found, limit=None):
     """Lays each line against the claims. Gives back how many words are backed by a
     claim of which grade, and all that has none."""
@@ -334,7 +340,12 @@ def history(found, limit=None):
                 phrase = " ".join(low[i : i + n])
                 hit = covers.get(phrase) or covers.get(" ".join([*low[i : i + n - 1], stem(low[i + n - 1])]))
                 if hit:
-                    backed[min(h["grade"] for h in hit)] += 1
+                    # Only what already held on that day counts, and the best of it.
+                    then = [h for h in hit if holds(h, row)]
+                    if then:
+                        backed[min((h["grade"] for h in then), key="ERC".index)] += 1
+                    else:
+                        open_words[f"{phrase} (only from {min(str(h['from'] or h['to'])[:4] for h in hit)})"].append(row["id"])
                     i += n
                     break
             else:
@@ -348,7 +359,7 @@ def history(found, limit=None):
             begin = max(text.rfind(it, 0, m.start()) for it in ".?!") + 1
             end = min((n for n in (text.find(it, m.end()) for it in ".?!") if n >= 0), default=len(text))
             around = text[begin:end].lower()
-            fits = [(c, s) for c, s in prices if any(re.search(rf"\b{re.escape(w)}s?\b", around) for w in s["words"] if w not in GENERAL)]
+            fits = [(c, s) for c, s in prices if holds(c, row) and any(re.search(rf"\b{re.escape(w)}s?\b", around) for w in s["words"] if w not in GENERAL)]
             if not fits:
                 open_sums.append((row["id"], m[0], text))
             elif all(not s["low"] * 0.5 <= sum_ <= s["high"] * 2 for _, s in fits):
