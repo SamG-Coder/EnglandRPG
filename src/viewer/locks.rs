@@ -98,14 +98,14 @@ fn may_stay(behind: bool, room: Option<u64>, lost: bool) -> bool {
 }
 
 /// He is so near to a lock when the place behind it is fetched, in metres, and
-/// so far from it when it goes again. A rider at a canter leaves more than a
+/// so far from it when it goes again. A rider at full speed leaves about a
 /// minute for the two large ones. On the way one of them has room to go before
 /// the other one comes, about half way between them. The way itself takes a
 /// quarter of that time. It comes when he has left the people of the village
 /// behind him, and the card has most of what they took (`living/sight.rs`).
 const fn reach(place: Place) -> [f32; 2] {
     match place {
-        Place::Way => [240., 300.],
+        Place::Way => [290., 350.],
         Place::York | Place::Wharram => [480., 520.],
     }
 }
@@ -437,8 +437,8 @@ fn a_full_card_never_makes_it_dark_before_him() {
 
 #[test]
 fn whoever_rides_on_never_gets_ahead_of_the_places() {
-    /// A little more than the canter of his horse.
-    const FASTEST: f32 = 5.5;
+    /// A little more than his horse can do.
+    const FASTEST: f32 = 7.6;
     /// So long each of them took to be read and to come to the card, on a
     /// computer that had much else to do.
     const COMES: [(Place, f32); 3] = [(Place::Wharram, 55.), (Place::Way, 30.), (Place::York, 55.)];

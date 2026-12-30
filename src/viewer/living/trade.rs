@@ -298,6 +298,8 @@ fn why(it: Option<Why>, both: Both, buys: bool) -> String {
         }
         Some(Why::Back) => format!("{he} takes it back for what you gave."),
         Some(Why::Friend) => format!("{he} asks less, because you worked for {him}."),
+        Some(Why::Customer) => format!("{he} knows you and asks less."),
+        Some(Why::Saw) => format!("{he} saw what you did and asks more."),
         Some(Why::Again) => format!(
             "{he} gives less, because {} has to sell it again.",
             he.to_lowercase()
@@ -350,7 +352,11 @@ fn row<T>(it: &Line<T>, both: Both, buys: bool, place: &'static str) -> PackRow 
         Some(horse) => horse.told.clone(),
         None => {
             let state = state(it.thing, kind);
-            format!("{state} {weight:.2} kg.{}", both_hands(kind))
+            format!(
+                "{state} {weight:.2} kg.{}{}",
+                both_hands(kind),
+                pack::use_of(it.thing)
+            )
         }
     };
     let why = it.price.map(|_| why(it.why, both, buys));
@@ -389,7 +395,11 @@ impl Living {
                 let repairs = visit.repairs(parish, kinds);
                 (job.map(|job| self.job(job, who)).into_iter())
                     .chain(trade.map(|it| self.trade(it)))
-                    .chain(repairs.iter().map(|it| self.repair(it, who)))
+                    .chain(
+                        repairs
+                            .iter()
+                            .map(|it| self.repair(it, who, visit.house.is_shop())),
+                    )
                     .collect()
             }
         };
@@ -431,14 +441,16 @@ impl Living {
         }
     }
 
-    fn repair(&self, it: &Line<At>, who: &Person) -> PackRow {
+    fn repair(&self, it: &Line<At>, who: &Person, shop: bool) -> PackRow {
         let price = it.price.unwrap_or(0);
         let takes = mending(price);
+        let whet = shop && it.kind.sort == crate::parish::Sort::Sword;
         let does = match it.no {
             Some(no) => refusal(no, who.he(), it.price, true, None),
             None if self.parish.finishes(&who.id, takes).is_none() => {
                 format!("{} cannot finish it before dark.", who.he())
             }
+            None if whet => format!("X   Have it whetted for {}", written(price)),
             None => format!("X   Have it mended for {}", written(price)),
         };
         let feast = self.parish.now.rest_day().filter(|_| it.no.is_none());
@@ -449,7 +461,11 @@ impl Living {
         };
         let [time, does] = feast.map_or([time, does], |feast| shut(Shut::RestDay(feast), who.he()));
         PackRow {
-            name: kept(format!("Mend {}", the(&it.kind.name))),
+            name: kept(format!(
+                "{} {}",
+                if whet { "Whet" } else { "Mend" },
+                the(&it.kind.name)
+            )),
             place: place(it.at, &self.parish.man),
             amount: kept(it.price.map(written).unwrap_or_default()),
             notes: [state(it.thing, it.kind).into(), time, does].map(kept),
@@ -874,6 +890,8 @@ mod tests {
             let all = [
                 Why::Back,
                 Why::Friend,
+                Why::Customer,
+                Why::Saw,
                 Why::Again,
                 Why::Off,
                 Why::Work,

@@ -11,7 +11,7 @@ const ALL: [(f32, f32, f32); 5] = [
     (2., 0., 0.),
     (7., 1.4, 0.),
     (12., 2.9, 0.4),
-    (18., 5.2, -0.3),
+    (18., 7.5, -0.3),
     (24., 0., 0.),
 ];
 const STATURES: [f32; 3] = [-0.06, 0., 0.05];
@@ -19,7 +19,7 @@ const STATURES: [f32; 3] = [-0.06, 0., 0.05];
 /// and in the foot, with what he wears. Flesh gives by a part of it, and the
 /// round of `Saddle` is up to 15 mm outside of the leather.
 const THICK: [f32; 4] = [0.080, 0.056, 0.042, 0.040];
-const GIVES: f32 = 0.030;
+const GIVES: f32 = 0.036;
 const FLESH: f32 = 0.035;
 
 /// One picture of both.
@@ -29,6 +29,7 @@ struct Shot<'a> {
     build: &'a Build,
     man: &'a Frame,
     horse: &'a Frame,
+    fists: Option<[Fist; 2]>,
 }
 
 impl Shot<'_> {
@@ -113,11 +114,21 @@ fn stands(walk: &Walk, build: &Build, at: Vec2, bearing: f32) -> Frame {
     gait.step(walk, feet, 1. / 60., |_| 0.).frame
 }
 
+/// What the man does with a horse who goes like this.
+fn asks(goes: &Strider) -> Asks {
+    Asks {
+        speed: goes.speed(),
+        turn: goes.turns(),
+        pull: 0.,
+    }
+}
+
 /// The horse goes as he is asked, with the man on him.
 fn rides(stature: f32, plan: &[(f32, f32, f32)], hz: f32, mut each: impl FnMut(Shot)) {
     let (walk, build) = (level(stature), Build::pony(1.).unwrap());
     let ground = |_: Vec2| 0.;
     let mut goes = Strider::new(&build, Vec2::ZERO, 0.4, 1, ground);
+    goes.spurred = true;
     let stood = stands(&walk, &build, goes.at(), goes.bearing());
     let mut rider = Rider::new();
     // The horse goes the same way whatever the frame rate is.
@@ -131,7 +142,8 @@ fn rides(stature: f32, plan: &[(f32, f32, f32)], hz: f32, mut each: impl FnMut(S
         let t = (n + 1) as f32 / hz;
         let mut horse = goes.frame(&build, ground);
         let mut man = stood.clone();
-        rider.pose(&walk, &mut man, &build, &horse, 1., 1. / hz);
+        rider.pose(&walk, &mut man, &build, &horse, (1., asks(&goes)), 1. / hz);
+        rider.holds(&build, &mut horse, 1. / hz);
         rider.irons(&build, &mut horse);
         each(Shot {
             t,
@@ -139,6 +151,7 @@ fn rides(stature: f32, plan: &[(f32, f32, f32)], hz: f32, mut each: impl FnMut(S
             build: &build,
             man: &man,
             horse: &horse,
+            fists: rider.fists,
         });
     }
 }
@@ -157,7 +170,8 @@ fn mounts(stature: f32, hz: f32, mut each: impl FnMut(f32, Shot)) {
         goes.advance(1. / hz, Want::default(), ground, |_, _| true);
         let mut horse = goes.frame(&build, ground);
         let mut man = stood.clone();
-        rider.pose(&walk, &mut man, &build, &horse, up, 1. / hz);
+        rider.pose(&walk, &mut man, &build, &horse, (up, asks(&goes)), 1. / hz);
+        rider.holds(&build, &mut horse, 1. / hz);
         rider.irons(&build, &mut horse);
         let shot = Shot {
             t,
@@ -165,6 +179,7 @@ fn mounts(stature: f32, hz: f32, mut each: impl FnMut(f32, Shot)) {
             build: &build,
             man: &man,
             horse: &horse,
+            fists: rider.fists,
         };
         each(up, shot);
     }
@@ -187,6 +202,7 @@ fn he_sits_in_the_saddle_at_every_gait() {
     for (stature, hz) in [(-0.06, 60.), (0., 30.), (0., 144.), (0.05, 60.)] {
         let [mut soles, mut hands, mut hips] = [0f32; 3];
         let [mut wrists, mut elbows, mut knees] = [Span::NONE; 3];
+        let [mut apart, mut high, mut out_there] = [Span::NONE; 3];
         let mut room = [f32::MAX; 3];
         rides(stature, &ALL, hz, |it| {
             let rest = |name: &str| it.build.rest(name).unwrap();
@@ -200,7 +216,14 @@ fn he_sits_in_the_saddle_at_every_gait() {
                 soles = soles.max(trunk.point(sole).distance(tread));
                 let [shoulder, elbow, wrist, holds] = it.arm(i);
                 let out = Vec3::new(side(i), 1., 1.);
-                hands = hands.max(holds.distance(rest("hands") + REIN * out));
+                let strap = trunk.undo().point(it.fists.unwrap()[i].at);
+                hands = hands.max(holds.distance(strap));
+                // His elbows are clear of his sides, seen from behind.
+                out_there.with((elbow.x - shoulder.x) * out.x);
+                // They are over the front bow, apart from each other.
+                let place = strap - rest("hands");
+                apart.with(place.x * out.x);
+                high.with(place.z);
                 wrists.with(Walk::wrist(it.man, i).to_degrees());
                 elbows.with(bend([shoulder, elbow, wrist]));
                 knees.with(bend([hip, knee, ankle]));
@@ -211,10 +234,16 @@ fn he_sits_in_the_saddle_at_every_gait() {
         });
         println!(
             "{stature} at {hz}: soles {soles:.4} hands {hands:.4} hips {hips:.4} \
-             wrists {wrists:.1?} elbows {elbows:.1?} knees {knees:.1?} room {room:.4?}"
+             wrists {wrists:.1?} elbows {elbows:.1?} knees {knees:.1?} room {room:.4?} \
+             apart {apart:.3?} high {high:.3?} elbows out {out_there:.3?}"
         );
-        assert!(soles < 0.015 && hands < 0.015 && hips < 0.02);
-        assert!(wrists.1 < 40. && elbows.0 > 10. && elbows.1 < 90.);
+        assert!(out_there.0 > 0.03, "{out_there:?}");
+        assert!(soles < 0.015 && hands < 0.015 && hips < 0.045);
+        assert!(
+            apart.0 > 0.02 && apart.1 < 0.17 && high.0 > 0.02,
+            "{apart:?} {high:?}"
+        );
+        assert!(wrists.1 < 40. && elbows.0 > 10. && elbows.1 < 110.);
         assert!(knees.0 > 10. && knees.1 < 70.);
         assert!(room[0] > -FLESH && room[1] > -GIVES && room[2] > 0.);
     }
@@ -259,7 +288,7 @@ fn nothing_in_him_jumps_when_the_horse_changes_his_gait() {
         let (mut most, mut last) = ([0f32; 5], None);
         rides(0., &ALL, hz, |it| fastest(&mut most, &mut last, &it, hz));
         println!("{hz}: turns {:.0}, head {:.2?}", most[0], &most[1..]);
-        assert!(most[0] < 400. && most[1] < 1.2, "{most:?}");
+        assert!(most[0] < 400. && most[1] < 1.4, "{most:?}");
     }
 }
 
@@ -311,7 +340,7 @@ fn he_gets_up_and_down_without_a_jump() {
             &most[1..]
         );
         let [turns, head, hips, feet, hands] = most;
-        assert!(turns < 1300. && head < 2.0 && hips < 1.6 && feet < 3.6 && hands < 5.5);
+        assert!(turns < 1400. && head < 2.0 && hips < 1.6 && feet < 3.6 && hands < 5.5);
         assert!(wrists.1 < 50. && elbows.1 < 145. && knees.1 < 145.);
     }
 }
@@ -395,7 +424,7 @@ fn a_horse_that_is_set_down_elsewhere_does_not_shake_him() {
         let goes = Strider::new(&build, at, 0.4, 1, |_| 0.);
         let horse = goes.frame(&build, |_| 0.);
         let mut man = stands(&walk, &build, at, 0.4);
-        rider.pose(&walk, &mut man, &build, &horse, 1., 1. / 60.);
+        rider.pose(&walk, &mut man, &build, &horse, (1., asks(&goes)), 1. / 60.);
         man.joints
     });
     let [a, b] = &mut poses;

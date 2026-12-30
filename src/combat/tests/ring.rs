@@ -324,6 +324,8 @@ fn the_constable_has_the_place_until_a_cut_is_meant_for_somebody_else() {
         }
     }
     assert!(took, "the cut went past him");
+    // A quick cut has arrived before the button is up again.
+    it.duel.press(false);
     for _ in 0..240 {
         it.step(Vec2::ZERO);
     }
@@ -578,7 +580,9 @@ fn he_can_cut_as_many_as_there_are() {
     for (count, swords) in [(4, 0), (7, 0), (4, 4)] {
         let [found, tried, wounded] = cuts_them_all(count, swords);
         assert_eq!(wounded, count, "somebody was spared");
-        assert!(10 * found > 7 * tried, "{found} of {tried}");
+        // Whoever has a sword himself wards off some of them.
+        let least = if swords == 0 { 7 } else { 5 };
+        assert!(10 * found > least * tried, "{found} of {tried}");
     }
 }
 

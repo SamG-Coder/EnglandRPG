@@ -123,6 +123,52 @@ impl Place {
     }
 }
 
+impl super::Man {
+    /// Good gear spares him some of the weariness of a long road. Only one
+    /// bit and one pair of irons go on the horse, even if he carries spares.
+    fn road_wear(&mut self, rides: bool, km: f32) -> f32 {
+        use super::Slot::*;
+        let mut ease = 0.;
+        for (&slot, thing) in &mut self.worn {
+            let (lasts, helps) = match slot {
+                Boots if !rides => (if thing.kind == "shoes" { 320. } else { 640. }, 0.10),
+                Hose | Cote | Hood | Shirt => (1200., 0.02),
+                _ => continue,
+            };
+            ease += helps * (1. - thing.worn);
+            thing.worn = (thing.worn + km / lasts).min(1.);
+        }
+        // The loop rubs on the girdle where it takes the weight of the sword.
+        if self.sword.is_some()
+            && let Some(case) = &mut self.scabbard
+        {
+            for piece in [Some(case), self.worn.get_mut(&Girdle)]
+                .into_iter()
+                .flatten()
+            {
+                ease += 0.01 * (1. - piece.worn);
+                piece.worn = (piece.worn + km / 1800.).min(1.);
+            }
+        }
+        if rides {
+            for id in ["bit", "stirrups"] {
+                let best = self
+                    .pack
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, t)| t.kind == id && t.worn < 1.)
+                    .min_by(|(_, a), (_, b)| a.worn.total_cmp(&b.worn));
+                if let Some(mut gear) = best.map(|(i, _)| i).and_then(|i| self.unpack(i)) {
+                    ease += 0.1 * (1. - gear.worn);
+                    gear.worn = (gear.worn + km / 640.).min(1.);
+                    self.carry(gear);
+                }
+            }
+        }
+        ease
+    }
+}
+
 impl Parish {
     /// The stable is there, and whoever owns a horse.
     pub fn is_in_village(&self) -> bool {
@@ -141,7 +187,10 @@ impl Parish {
     /// hours that it takes, and he gets hungry and tired on it.
     pub fn travels(&mut self, road: &Road) {
         let rides = self.mounted.is_some();
+        let ease = self.man.road_wear(rides, road.kilometres as f32);
+        let before = self.man.body.tired;
         self.pass(road.lasts(rides), false);
+        self.man.body.tired -= (self.man.body.tired - before).max(0.) * ease;
         self.arrives(road.to);
         let [at, way] = road.end();
         self.stood = Some([at.extend(0.).into(), way.extend(-0.1).into()]);

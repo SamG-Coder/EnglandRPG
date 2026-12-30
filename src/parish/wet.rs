@@ -23,6 +23,20 @@ pub struct Wet {
     pub share: f32,
 }
 
+impl super::Thing {
+    /// Whole loaves that fit under a sound lid.
+    pub fn room_for_bread(&self) -> u32 {
+        if self.worn >= 1. {
+            return 0;
+        }
+        match self.kind.as_str() {
+            "ash-bowl" | "clay-pot" => 1,
+            "ash-box" | "clay-jar" => 2,
+            _ => 0,
+        }
+    }
+}
+
 impl Man {
     /// Water comes up to there on him.
     pub fn soaks(&mut self, to: f32) {
@@ -68,12 +82,24 @@ impl Man {
     /// The water gets into what he has with him. Returns how many loaves it
     /// has spoiled.
     pub fn spoils(&mut self) -> u32 {
-        let loaf = |thing: &super::Thing| thing.kind == "loaf";
-        let lost = self.pack.iter().chain(&self.held).filter(|it| loaf(it));
-        let count = lost.map(|it| it.count).sum();
-        self.pack.retain(|it| !loaf(it));
-        self.held.take_if(|it| loaf(it));
-        count
+        // Bread in his hand is out of its pot. Pack the rest under the lids first.
+        let loaf = |thing: &super::Thing| matches!(thing.kind.as_str(), "loaf" | "white-loaf");
+        let mut room = self
+            .pack
+            .iter()
+            .map(|it| it.room_for_bread() * it.count)
+            .sum::<u32>();
+        let mut lost = self.held.take_if(|it| loaf(it)).map_or(0, |it| it.count);
+        self.pack.retain_mut(|it| {
+            if loaf(it) {
+                let kept = it.count.min(room);
+                lost += it.count - kept;
+                room -= kept;
+                it.count = kept;
+            }
+            it.count > 0
+        });
+        lost
     }
 }
 

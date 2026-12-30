@@ -271,8 +271,8 @@ mod tests {
             assert_eq!(back.stage(lock.at(open - 6.) + by), Stage::Before);
             assert_eq!(back.stage(lock.at(open - 9.) + by), Stage::Open);
             // From there it is still so far to the end that a horse at a
-            // canter needs seconds for it.
-            assert!(long - open > 3. * 5.2, "{}", long - open);
+            // gallop needs seconds for it.
+            assert!(long - open > 2.2 * 7.5, "{}", long - open);
             let aside = (lock.at(open + 1.) - lock.at(open)).perp();
             assert_eq!(lock.stage(lock.at(open) + 9. * aside), Stage::Outside);
         }

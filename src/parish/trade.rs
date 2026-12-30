@@ -43,6 +43,9 @@ const STEP: f64 = 300.;
 pub struct Chest {
     pub purse: Purse,
     pub things: Vec<Thing>,
+    /// The first day they traded. A new face pays the usual price.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    customer: Option<i64>,
 }
 
 fn one() -> u32 {
@@ -161,6 +164,8 @@ pub struct House {
     pub who: String,
     /// Who stands there and trades for him, if he does not do it himself.
     seller: Option<String>,
+    /// A York shop trades only across its own board.
+    shop: Option<String>,
     /// What he sells lies in his house, and nobody can buy it elsewhere.
     #[serde(default)]
     at_home: bool,
@@ -194,6 +199,33 @@ pub struct House {
 impl House {
     pub fn seller(&self) -> &str {
         self.seller.as_ref().unwrap_or(&self.who)
+    }
+
+    pub fn is_shop(&self) -> bool {
+        self.shop.is_some()
+    }
+
+    /// A cordwainer takes any boots, a tailor any colour of the clothes he cuts.
+    fn handles(&self, kind: &Kind, kinds: &Kinds) -> bool {
+        if self.shop.is_none() || matches!(kind.sort, Sort::Sword | Sort::Scabbard) {
+            return true;
+        }
+        self.ware(kind).is_some()
+            || kind.slot.is_some_and(|slot| {
+                self.has
+                    .iter()
+                    .any(|it| kinds.get(&it.kind).and_then(|k| k.slot) == Some(slot))
+            })
+    }
+
+    /// The day changes the asking price and the next lot, never what is in the chest.
+    fn lot(&self, kind: &str, now: Moment) -> i64 {
+        self.who
+            .bytes()
+            .chain(kind.bytes())
+            .fold(now.day_number(), |n, b| {
+                (n * 7 + i64::from(b)).rem_euclid(31)
+            })
     }
 
     /// What the list says of a thing of this kind, if he sells one.
@@ -312,12 +344,16 @@ pub fn traders() -> impl Iterator<Item = &'static House> {
 
 /// A sum that people say to each other: small ones in farthings, larger ones
 /// in halfpence and then in pence.
+fn step(price: u32) -> u32 {
+    match price {
+        ..8 => 1,
+        8..48 => 2,
+        _ => 4,
+    }
+}
+
 fn round(price: f32) -> u32 {
-    let step = match price {
-        ..8. => 1.,
-        ..48. => 2.,
-        _ => 4.,
-    };
+    let step = step(price as u32) as f32;
     ((price / step).round() * step) as u32
 }
 
@@ -387,6 +423,8 @@ pub enum Why {
     Back,
     /// He has worked for him.
     Friend,
+    Customer,
+    Saw,
     /// Whoever buys it has to sell it again.
     Again,
     Season(&'static str),
@@ -430,19 +468,51 @@ impl Visit {
         parish.chests.get(&self.house.who)
     }
 
+    /// The day's price stays inside the range unless the thing is nearly spent.
+    /// A witness must have seen him and known him, not just heard the cry.
+    fn asks(&self, parish: &Parish, kind: &Kind, range: [u32; 2], full: u32) -> (u32, Option<Why>) {
+        let low = range[0].min(full);
+        if self.house.shop.is_none() {
+            let less = round(full as f32 * FRIEND).max(low);
+            return if less < full && parish.worked_for(&self.house.who) {
+                (less, Some(Why::Friend))
+            } else {
+                (full, None)
+            };
+        }
+        let step = step(range[1]);
+        let day = self.house.lot(&kind.id, parish.now) % 3;
+        let usual = full.saturating_sub(step * day as u32).clamp(low, range[1]);
+        let seen = parish.deeds.iter().any(|d| {
+            d.by == super::HIM
+                && d.is_talked_about(parish.now)
+                && d.knows(self.house.seller())
+                    .is_some_and(|it| it.how == super::How::Saw)
+        });
+        let known = self
+            .chest(parish)
+            .and_then(|c| c.customer)
+            .is_some_and(|day| day < parish.now.day_number());
+        if seen && usual < range[1] {
+            ((usual + step).min(range[1]), Some(Why::Saw))
+        } else if !seen && known && usual > low {
+            (usual.saturating_sub(step).max(low), Some(Why::Customer))
+        } else {
+            (usual, None)
+        }
+    }
+
     /// What there is to buy. His wood he keeps for the fire.
     pub fn wares<'a>(&self, parish: &'a Parish, kinds: &'a Kinds) -> Vec<Line<'a, usize>> {
         let things = self.chest(parish).into_iter().flat_map(|c| &c.things);
         let purse = parish.man.purse.sum();
-        let friend = parish.worked_for(&self.house.who);
         let line = |(at, thing): (usize, &'a Thing)| {
             let kind = kinds.of(thing).filter(|kind| kind.sort != Sort::Wood)?;
             let season = season(kind, parish.now);
             let range = season.map_or(kind.price, |it| it.price);
             let full = worth(range, thing.worn);
-            let less = round(full as f32 * FRIEND).max(range[0].min(full));
+            let (asks, why) = self.asks(parish, kind, range, full);
             let back = self.deal(thing, false).map(|i| self.deals[i].1);
-            let asks = if friend { less } else { full };
             let price = back.unwrap_or(asks).max(1);
             let poor = purse < price;
             let later = parish.credit(self.house, price, kind.sort);
@@ -462,8 +532,8 @@ impl Visit {
                     })
                 } else if back.is_some() {
                     Some(Why::Back)
-                } else if asks < full {
-                    Some(Why::Friend)
+                } else if why.is_some() {
+                    why
                 } else if let Some(season) = season {
                     Some(Why::Season(&season.why))
                 } else {
@@ -493,7 +563,8 @@ impl Visit {
             let full = worth(range, thing.worn);
             let wood = kind.sort == Sort::Wood;
             let gives = if wood { full } else { full.min(range[0]) };
-            let deals = self.house.buys.contains(&kind.sort) || wood && self.house.fuel.is_some();
+            let deals = self.house.buys.contains(&kind.sort) && self.house.handles(kind, kinds)
+                || wood && self.house.fuel.is_some();
             let price = back.or(Some(gives).filter(|gives| deals && *gives > 0));
             let load = self.house.herbs.as_ref().filter(|_| back.is_none());
             let no = if thing.whose.is_some() {
@@ -553,10 +624,13 @@ impl Visit {
         let purse = parish.man.purse.sum();
         let line = |(at, thing): (At, &'a Thing)| {
             let kind = kinds.of(thing)?;
-            if !self.house.repairs.contains(&kind.sort) {
+            if !self.house.repairs.contains(&kind.sort) || !self.house.handles(kind, kinds) {
                 return None;
             }
-            let price = worth(kind.price, 0.) - worth(kind.price, thing.worn);
+            let mut price = worth(kind.price, 0.) - worth(kind.price, thing.worn);
+            if self.house.shop.is_some() && thing.worn > 0. {
+                price = price.max(1);
+            }
             let no = if price == 0 {
                 Some(No::Whole)
             } else {
@@ -578,6 +652,9 @@ impl Visit {
     /// He pays for one of the things, now or later, and gets it. False if it
     /// cannot be.
     pub fn buy(&mut self, parish: &mut Parish, kinds: &Kinds, i: usize) -> bool {
+        if self.house.shop.is_some() && !parish.trades(self.house) {
+            return false;
+        }
         let line = self.wares(parish, kinds).get(i).copied();
         let line = line.filter(|line| line.no.is_none());
         let line = line.and_then(|line| Some((line.at, line.price?, line.due)));
@@ -593,6 +670,9 @@ impl Visit {
                 return false;
             }
             chest.purse.add(Purse::of(price));
+            if self.house.shop.is_some() {
+                chest.customer.get_or_insert(parish.now.day_number());
+            }
         }
         if let Some(thing) = one_of(&mut chest.things, at) {
             if let Some(due) = due {
@@ -607,6 +687,9 @@ impl Visit {
 
     /// He gives one of his own things away and is paid for it.
     pub fn sell(&mut self, parish: &mut Parish, kinds: &Kinds, i: usize) -> bool {
+        if self.house.shop.is_some() && !parish.trades(self.house) {
+            return false;
+        }
         let line = self.offers(parish, kinds).get(i).copied();
         let line = line.filter(|line| line.no.is_none());
         let Some((at, Some(price))) = line.map(|line| (line.at, line.price)) else {
@@ -625,6 +708,9 @@ impl Visit {
         } else if let Some(thing) = parish.man.give(at) {
             self.note(&thing, price, false);
             let chest = parish.chests.entry(who.clone()).or_default();
+            if self.house.shop.is_some() {
+                chest.customer.get_or_insert(parish.now.day_number());
+            }
             heap(&mut chest.things, thing);
         }
         true
@@ -633,6 +719,9 @@ impl Visit {
     /// He pays for the work, and the thing is as good as new. Returns what it
     /// has cost, for it takes its time.
     pub fn repair(&mut self, parish: &mut Parish, kinds: &Kinds, i: usize) -> Option<u32> {
+        if self.house.shop.is_some() && !parish.trades(self.house) {
+            return None;
+        }
         let line = self.repairs(parish, kinds).get(i).copied()?;
         let (at, price) = (line.at, line.price.filter(|_| line.no.is_none())?);
         let chest = parish.chests.get_mut(&self.house.who)?;
@@ -641,6 +730,9 @@ impl Visit {
             return None;
         }
         chest.purse.add(Purse::of(price));
+        if self.house.shop.is_some() {
+            chest.customer.get_or_insert(parish.now.day_number());
+        }
         // One of a heap leaves it and may have its like elsewhere in the pack.
         if let At::Pack(i) = at {
             let mut one = man.unpack(i)?;
@@ -726,6 +818,7 @@ impl Parish {
         for house in &MARKET.houses {
             let chest = || Chest {
                 purse: Purse::of(house.coins),
+                customer: None,
                 things: (house.has.iter().chain(&house.keeps))
                     .map(Ware::thing)
                     .collect(),
@@ -870,6 +963,14 @@ impl Parish {
     /// awake.
     pub fn trades(&self, house: &House) -> bool {
         let who = house.seller();
+        if let Some(shop) = &house.shop {
+            return self.place == Place::York
+                && !self.is_dead(who)
+                && self.awake(who)
+                && self.at_work(who)
+                && self.folk[who].place == *shop
+                && self.now.rest_day().is_none();
+        }
         self.awake(who) && (self.at_home(who) || !house.at_home && self.at_work(who))
     }
 
@@ -879,6 +980,11 @@ impl Parish {
     pub(super) fn supply(&mut self, since: Moment) -> (Vec<Thing>, u32) {
         let (mut came, mut paid) = (vec![], 0);
         let day = self.now.date();
+        let york = if self.place == Place::York {
+            Some(&self.lying)
+        } else {
+            self.elsewhere.get(&Place::York)
+        };
         for back in (0..=self.now.day_number() - since.day_number()).rev() {
             let at = |hour| Moment::at(day, hour).after(-(back as f64) * super::DAY);
             let gone = |hour| since < at(hour) && at(hour) <= self.now;
@@ -905,20 +1011,45 @@ impl Parish {
                     wood.and_then(|i| one_of(&mut chest.things, i));
                 }
                 for it in &house.comes {
+                    if !brought || !on(&it.on) {
+                        continue;
+                    }
                     let there = chest.things.iter().filter(|t| t.kind == it.kind);
                     let there: u32 = there.map(|t| t.count).sum();
-                    let due = brought && at(BROUGHT).weekday() == it.on as usize;
-                    let lacks = it.up_to.saturating_sub(there);
+                    if there >= it.up_to {
+                        continue;
+                    }
+                    // The board is part of his stock even when the player is away.
+                    let out = york
+                        .into_iter()
+                        .flatten()
+                        .filter(|on| {
+                            on.thing.kind == it.kind
+                                && on.thing.whose.as_ref() == Some(&house.who)
+                                && BOARDS
+                                    .iter()
+                                    .any(|b| b.whose == on.thing.whose && b.is_there(on))
+                        })
+                        .map(|on| on.thing.count)
+                        .sum::<u32>();
+                    let lacks = it.up_to.saturating_sub(there + out);
                     // As many as he can pay for.
                     let has = chest.purse.sum();
                     let n = (0..=lacks).rev().find(|n| it.cost(*n) <= has);
-                    let n = n.filter(|n| due && *n > 0 && chest.purse.pay(it.cost(*n)));
+                    let n = n.filter(|n| *n > 0 && chest.purse.pay(it.cost(*n)));
                     if let Some(count) = n {
                         paid += it.cost(count);
-                        for all in [&mut came, &mut chest.things] {
-                            let new = Thing::new(&it.kind);
-                            heap(all, Thing { count, ..new });
+                        let mut new = Thing {
+                            count,
+                            ..Thing::new(&it.kind)
+                        };
+                        if house.shop.is_some()
+                            && house.has.iter().any(|w| w.kind == it.kind && w.worn > 0.)
+                        {
+                            new.worn = (house.lot(&it.kind, at(BROUGHT)) % 6) as f32 / 20.;
                         }
+                        heap(&mut came, new.clone());
+                        heap(&mut chest.things, new);
                     }
                 }
             }
@@ -952,7 +1083,7 @@ impl Parish {
         if self.now.rest_day().is_some() {
             return None;
         }
-        let (all, days) = (Rounds::all(), Days::around(self.now));
+        let (all, days) = (Rounds::at(self.place), Days::around(self.now));
         let round = all.number(who);
         let [rise, set] = self.now.daylight();
         let works = |then: Moment| {
@@ -1503,6 +1634,315 @@ mod tests {
         let (mut it, _) = parish(day, hour);
         it.arrives(Place::York);
         it
+    }
+
+    fn shop(kind: &str) -> &'static House {
+        traders()
+            .find(|h| h.shop.is_some() && h.has.iter().any(|w| w.kind == kind))
+            .unwrap()
+    }
+
+    fn behind(it: &mut Parish, house: &House) {
+        let place = house.shop.clone().unwrap();
+        let all = Rounds::at(Place::York);
+        let at = all.places[all.place(&place).unwrap()].at.into();
+        it.folk.insert(
+            house.who.clone(),
+            crate::parish::Person {
+                at,
+                faces: [1., 0.],
+                place,
+                does: Some(Act::Work),
+                called: None,
+            },
+        );
+    }
+
+    #[test]
+    fn every_open_shop_trades_at_its_own_board_and_can_buy_its_goods_back() {
+        let all = Rounds::at(Place::York);
+        let kinds = Kinds::read().unwrap();
+        let mut it = york(13, 10.);
+        it.man.purse = Purse::of(1000);
+        let days = Days::around(it.now);
+        let mut crafts = BTreeSet::new();
+        for place in all.places.iter().filter(|p| p.sells.is_some()) {
+            let craft = place.sells.as_ref().unwrap();
+            crafts.insert(craft);
+            let mut sellers = traders().filter(|h| h.shop.as_ref() == Some(&place.id));
+            let house = sellers.next().unwrap();
+            assert!(sellers.next().is_none());
+            let who = &house.who;
+            assert_eq!(PEOPLE[who].called, format!("the {craft}"));
+            let n = all.number(who).unwrap();
+            let due = all.due_in(&days, n, it.now, false);
+            assert_eq!(all.places[due.place].id, place.id);
+            assert!(all.works(&days, n, it.now));
+            behind(&mut it, house);
+            let mut visit = Visit::new(house);
+            let number = visit.wares(&it, &kinds).len();
+            assert!((2..=5).contains(&number));
+            for ware in &house.has {
+                let before = (coins(&it), count(it.things()), it.man.purse.sum());
+                let wares = visit.wares(&it, &kinds);
+                let i = row(&wares, &ware.kind);
+                let line = wares[i];
+                let [low, high] = line.kind.price;
+                assert!((low..=high).contains(&line.price.unwrap()));
+                assert!(
+                    house
+                        .comes
+                        .iter()
+                        .any(|s| s.kind == ware.kind && s.up_to == ware.count && s.costs > 0)
+                );
+                assert!(visit.buy(&mut it, &kinds, i), "{who}");
+                let offers = Visit::new(house).offers(&it, &kinds);
+                let i = row(&offers, &ware.kind);
+                assert!(
+                    offers[i].no.is_none()
+                        && offers[i].price.unwrap() <= before.2 - it.man.purse.sum()
+                );
+                assert!(visit.sell(&mut it, &kinds, i));
+                assert_eq!((coins(&it), count(it.things()), it.man.purse.sum()), before);
+            }
+            it.folk.clear();
+        }
+        assert_eq!(crafts.len(), 11);
+        it.check(&kinds).unwrap();
+    }
+
+    #[test]
+    fn york_mending_and_buying_stay_with_the_craft() {
+        let (mut it, kinds) = parish(13, 10.);
+        it.arrives(Place::York);
+        it.man.purse = Purse::of(500);
+        it.man.worn.clear();
+        for (sells, own, other) in [
+            ("shoes", "waxed-boots", "grey-hood"),
+            ("russet-cote", "blue-cote", "shoes"),
+            ("leather-girdle", "scabbard", "linen-shirt"),
+            ("castile", "long", "leather-girdle"),
+            ("bit", "stirrups", "clay-jar"),
+        ] {
+            let house = shop(sells);
+            let mut visit = Visit::new(house);
+            it.man.pack = [own, other]
+                .map(|id| Thing {
+                    worn: 0.2,
+                    ..Thing::new(id)
+                })
+                .into();
+            let offers = visit.offers(&it, &kinds);
+            assert_eq!((offers[0].no, offers[1].no), (None, Some(No::Strange)));
+            assert_eq!(visit.repairs(&it, &kinds).len(), 1);
+            let sum = coins(&it);
+            assert!(!visit.buy(&mut it, &kinds, 0));
+            assert!(!visit.sell(&mut it, &kinds, 0));
+            assert_eq!(visit.repair(&mut it, &kinds, 0), None);
+            behind(&mut it, house);
+            it.folk.get_mut(&house.who).unwrap().does = Some(Act::Sleep);
+            assert!(!it.trades(house));
+            behind(&mut it, house);
+            assert!(it.finishes(&house.who, 3600.).is_some());
+            assert!(visit.repair(&mut it, &kinds, 0).unwrap() > 0);
+            assert_eq!(it.man.pack.iter().find(|t| t.kind == own).unwrap().worn, 0.);
+            assert_eq!(coins(&it), sum);
+            it.folk.clear();
+        }
+    }
+
+    #[test]
+    fn a_regular_customer_pays_less_until_the_seller_sees_him_steal() {
+        let kinds = Kinds::read().unwrap();
+        let mut it = york(11, 10.);
+        let house = shop("laced-boots");
+        behind(&mut it, house);
+        let mut visit = Visit::new(house);
+        it.man.purse = Purse::of(500);
+        let price = |p: &Parish| {
+            let all = Visit::new(house).wares(p, &kinds);
+            let line = all[row(&all, "laced-boots")];
+            (line.price.unwrap(), line.why)
+        };
+        let mut stranger = it.clone();
+        assert!(visit.buy(&mut it, &kinds, 0));
+        assert_eq!(price(&it), price(&stranger));
+        it.now = it.now.next(10.);
+        stranger.now = it.now;
+        let usual = price(&stranger).0;
+        let (less, why) = price(&it);
+        assert!(less < usual && why == Some(Why::Customer));
+        let deed = it.did(What::Took, Some("alan"), Some("loaf"), Vec3::ZERO);
+        assert!(it.misses(deed, &house.who));
+        assert_eq!(price(&it).0, less);
+        assert!(it.finds(deed, &house.who, glam::Vec2::ZERO));
+        let (more, why) = price(&it);
+        assert!(more > less && why == Some(Why::Saw));
+        let mut prices = BTreeSet::new();
+        for _ in 0..7 {
+            prices.insert(price(&stranger).0);
+            stranger.now = stranger.now.next(10.);
+        }
+        assert!(prices.len() > 1);
+    }
+
+    #[test]
+    fn old_york_gets_only_missing_chests_and_pays_for_later_deliveries() {
+        let kinds = Kinds::read().unwrap();
+        let mut it = york(11, 8.);
+        let baker = shop("loaf");
+        let butcher = shop("bacon");
+        it.chests.remove(&butcher.who);
+        let old: Chest = serde_json::from_str(r#"{"things":[{"kind":"loaf","count":1}]}"#).unwrap();
+        it.chests.insert(baker.who.clone(), old.clone());
+        it.furnish();
+        assert_eq!(it.chests[&baker.who], old);
+        assert_eq!(it.chests[&butcher.who].things.len(), 2);
+        it.pass(3600., false);
+        assert_eq!(it.chests[&baker.who], old);
+        it.chests.get_mut(&baker.who).unwrap().purse = Purse::of(2);
+        it.pass(super::super::DAY, false);
+        let chest = &it.chests[&baker.who];
+        assert_eq!((chest.purse.sum(), chest.things[0].count), (0, 3));
+        it.furnish();
+        assert_eq!(it.chests[&baker.who].things[0].count, 3);
+        it.check(&kinds).unwrap();
+    }
+
+    #[test]
+    fn a_new_lot_costs_him_money_and_the_day_of_delivery_decides_its_wear() {
+        let house = shop("shoes");
+        let mut it = york(13, 8.);
+        let chest = it.chests.get_mut(&house.who).unwrap();
+        chest.things.retain(|t| t.kind != "shoes");
+        let paid = chest.purse.sum();
+        let before = it.now;
+        it.now = it.now.after(3600.);
+        let mut slow = it.clone();
+        it.supply(before);
+        let chest = &it.chests[&house.who];
+        let shoes = chest.things.iter().find(|t| t.kind == "shoes").unwrap();
+        assert_eq!((shoes.count, paid - chest.purse.sum()), (3, 54));
+        assert!(shoes.worn <= 0.25);
+        slow.now = slow.now.after(super::super::DAY);
+        slow.supply(before);
+        assert_eq!(&slow.chests[&house.who], chest);
+    }
+
+    #[test]
+    fn a_loaf_on_the_board_is_still_part_of_the_bakers_stock() {
+        let mut it = york(13, 10.);
+        it.sets_out(|_| true);
+        let loaf = it.lying.iter().find(|on| on.thing.kind == "loaf").unwrap();
+        let who = loaf.thing.whose.clone().unwrap();
+        let before = it.chests[&who].clone();
+        it.arrives(Place::Wharram);
+        it.pass(super::super::DAY, false);
+        assert_eq!(it.chests[&who], before);
+    }
+
+    #[test]
+    fn bread_and_meat_feed_him_and_a_lid_keeps_bread_dry() {
+        let (mut it, kinds) = parish(13, 10.);
+        let man = &mut it.man;
+        for id in ["loaf", "white-loaf", "salt-beef", "bacon"] {
+            let meal = kinds.get(id).unwrap().meal.unwrap();
+            man.hold(Thing::new(id));
+            man.body.hunger = 1.;
+            for _ in 0..meal.bites {
+                assert!(man.bite(&kinds));
+            }
+            assert!(man.held.is_none() && man.body.hunger < 0.31);
+        }
+        for (id, room) in [
+            ("clay-pot", 1),
+            ("clay-jar", 2),
+            ("ash-bowl", 1),
+            ("ash-box", 2),
+        ] {
+            man.pack = vec![
+                Thing::new(id),
+                Thing {
+                    count: 3,
+                    ..Thing::new("white-loaf")
+                },
+            ];
+            man.hold(Thing::new("loaf"));
+            assert_eq!(man.spoils(), 4 - room);
+            assert_eq!(man.pack[1].count, room);
+        }
+    }
+
+    #[test]
+    fn a_pouch_saves_the_herbs_he_carries_but_none_in_a_chest() {
+        let (mut it, _) = parish(13, 10.);
+        it.man.carry(Thing::new("yarrow"));
+        it.man.carry(Thing::new("leather-pouch"));
+        it.chests
+            .get_mut("margaret")
+            .unwrap()
+            .things
+            .push(Thing::new("yarrow"));
+        it.pass(3600., false);
+        let bare = it.chests["margaret"].things.last().unwrap().worn;
+        assert!(bare > 0. && it.man.pack[0].worn == bare * 0.5);
+    }
+
+    #[test]
+    fn boots_help_on_foot_and_the_lorimers_gear_only_in_the_saddle() {
+        use crate::parish::Road;
+        let road = Road::between(Place::Wharram, Place::York).unwrap();
+        let travel = |rides, boots: Option<&str>, gear: &[&str]| {
+            let (mut it, _) = parish(13, 8.);
+            if rides {
+                it.mounted = Some("brown".into());
+            }
+            if let Some(id) = boots {
+                it.man.worn.insert(Slot::Boots, Thing::new(id));
+            }
+            for id in gear {
+                it.man.carry(Thing::new(id));
+            }
+            it.travels(road);
+            it.man
+        };
+        let shod = travel(false, Some("shoes"), &[]);
+        let boots = travel(false, Some("waxed-boots"), &[]);
+        assert!(shod.body.tired < travel(false, None, &[]).body.tired);
+        assert!(shod.worn[&Slot::Boots].worn > boots.worn[&Slot::Boots].worn);
+        let gear = ["bit", "stirrups", "stirrups"];
+        let foot = travel(false, None, &gear);
+        assert!(foot.pack.iter().all(|t| t.worn == 0.));
+        let rides = travel(true, None, &gear);
+        assert_eq!(rides.pack.iter().filter(|t| t.worn > 0.).count(), 2);
+        let one = travel(true, None, &["bit"]);
+        assert!(
+            rides.body.tired < one.body.tired
+                && one.body.tired < travel(true, None, &[]).body.tired
+        );
+    }
+
+    #[test]
+    fn one_candle_fills_one_lantern_and_a_stone_wears_as_he_whets() {
+        let (mut it, kinds) = parish(13, 10.);
+        let man = &mut it.man;
+        man.carry(Thing::new("tallow-candle"));
+        assert!(!man.tend(0));
+        let mut lamp = Thing {
+            lit: true,
+            ..Thing::new("lantern")
+        };
+        assert!(lamp.burn(14400., &kinds));
+        man.torch = Some(lamp);
+        assert!(man.tend(0) && man.pack.is_empty());
+        assert_eq!(man.torch, Some(Thing::new("lantern")));
+        man.sword = Some(Thing {
+            worn: 0.25,
+            ..Thing::new("durham")
+        });
+        man.carry(Thing::new("whetstone"));
+        assert!(man.tend(0));
+        assert!(man.sword.as_ref().unwrap().worn < 0.2 && man.pack[0].worn > 0.);
     }
 
     #[test]

@@ -65,14 +65,17 @@ fn strides(now: Vec2, wish: Vec2, facing: Vec2, dt: f32) -> Vec2 {
     }
 }
 
-/// What somebody who rides wants of the horse: which way over the ground she is
-/// to go, if any, whether faster than a walk, and whether she is to stop and
-/// step back.
+/// What somebody who rides wants of the horse: which way over the ground the
+/// keys send her, if any, and where he looks, whether he holds the key that
+/// makes her faster and the one that stops her, and how often he has pressed
+/// each of the two so far.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Reins {
     pub way: Option<Vec2>,
+    pub front: Vec2,
     pub fast: bool,
     pub back: bool,
+    pub presses: [u32; 2],
     /// Nobody goes faster than that now, if it is there.
     pub limit: Option<f32>,
 }
@@ -298,6 +301,9 @@ pub(super) struct Input {
     pitch_before_pointer: Option<f32>,
     /// Nobody goes faster than that now, whatever the keys say.
     pub(super) limit: Option<f32>,
+    /// How often he has wanted to go faster, and slower. A short press counts,
+    /// however few pictures there are.
+    presses: [u32; 2],
 }
 impl Input {
     pub(super) fn new(focused: bool) -> Self {
@@ -409,6 +415,9 @@ impl Input {
     }
     pub(super) fn stick(&mut self, way: Vec2, run: bool) {
         if (self.stick, self.running) != (way, run) {
+            let back = |way: Vec2| way.y < -0.5;
+            self.presses[0] += u32::from(run && !self.running);
+            self.presses[1] += u32::from(back(way) && !back(self.stick));
             self.stick = way;
             self.running = run;
             self.note(Act::Stick(way, run));
@@ -533,8 +542,10 @@ impl Input {
         let way = front * ahead - front.perp() * right;
         Reins {
             way: way.try_normalize().filter(|_| ahead >= 0.),
+            front,
             fast: self.shift(),
             back: ahead < 0.,
+            presses: self.presses,
             limit: self.limit,
         }
     }
@@ -580,6 +591,11 @@ impl Input {
             return false;
         }
         self.note(Act::Key(k, true));
+        match k {
+            K::ShiftLeft | K::ShiftRight => self.presses[0] += 1,
+            K::KeyS => self.presses[1] += 1,
+            _ => {}
+        }
         if matches!(k, K::KeyP | K::KeyR) {
             self.clear_pending();
         } else if Self::translation(k) {

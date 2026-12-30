@@ -397,6 +397,90 @@ pub(crate) fn ways(points: &[Place], upper: &[Vec<Place>], cloth: bool, walk: &W
     points.iter().map(between).collect()
 }
 
+/// Parts of a turn round his waist in which what goes round it is drawn tight by
+/// itself.
+const TURNS: usize = 72;
+/// How high a belt is, and how far below the upper edge of his linen that
+/// begins to close in.
+const BELT: f32 = 0.032;
+const HEM: f32 = 0.11;
+/// How far from his skin the linen and the belt over it lie then.
+const TOUCH: [f32; 2] = [0.002, 0.006];
+
+/// What closes in on his waist where he wears no shirt.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Round {
+    /// The upper edge of the linen. Further down it stays as it is.
+    Linen,
+    /// The belt with all that hangs on it.
+    Belt,
+}
+
+/// How far each of these points goes towards the middle of his waist when the
+/// `ring` lies on his `skin` and not on the shirt for which it was made.
+pub(crate) fn tight(points: &[Place], ring: &[Place], skin: &[Place], what: Round) -> Vec<Vec3> {
+    if ring.is_empty() {
+        return vec![Vec3::ZERO; points.len()];
+    }
+    let highest = ring.iter().map(|it| it[0].z).fold(f32::MIN, f32::max);
+    let upper = || ring.iter().map(|it| it[0]).filter(|p| p.z > highest - HEM);
+    let middle = upper().sum::<Vec3>().truncate() / upper().count() as f32;
+    let polar = |p: Vec3| {
+        let from = p.truncate() - middle;
+        let turn = from.y.atan2(from.x) / std::f32::consts::TAU + 1.;
+        ((turn * TURNS as f32) as usize % TURNS, from)
+    };
+    let mut top = [f32::MIN; TURNS];
+    for p in upper() {
+        let (k, _) = polar(p);
+        top[k] = top[k].max(p.z);
+    }
+    let mut inner = [f32::MAX; TURNS];
+    for p in upper() {
+        let (k, from) = polar(p);
+        if p.z > top[k] - BELT {
+            inner[k] = inner[k].min(from.length());
+        }
+    }
+    let mut body = [0f32; TURNS];
+    for [p, n] in skin {
+        let (k, from) = polar(*p);
+        // His arm hangs beside it and looks at it.
+        let own = n.truncate().dot(from.normalize_or_zero()) > 0.3;
+        if own && (top[k] - BELT..top[k]).contains(&p.z) && from.length() < inner[k] {
+            body[k] = body[k].max(from.length());
+        }
+    }
+    let touch = TOUCH[usize::from(what == Round::Belt)];
+    let gaps: [f32; TURNS] = std::array::from_fn(|k| {
+        if inner[k] < f32::MAX && body[k] > 0. {
+            (inner[k] - body[k] - touch).max(0.)
+        } else {
+            0.
+        }
+    });
+    // Leather and linen bend softly, and nowhere they go into him.
+    let near = |k: usize, by: usize| (k + TURNS + by - 2) % TURNS;
+    let least: [f32; TURNS] =
+        std::array::from_fn(|k| (1..4).map(|by| gaps[near(k, by)]).fold(f32::MAX, f32::min));
+    let soft: [f32; TURNS] =
+        std::array::from_fn(|k| (0..5).map(|by| least[near(k, by)]).sum::<f32>() / 5.);
+    let way = |p: Vec3| {
+        let (_, from) = polar(p);
+        let turn = from.y.atan2(from.x) / std::f32::consts::TAU + 1.;
+        let x = turn * TURNS as f32 - 0.5;
+        let (k, t) = (x.floor() as usize, x.fract());
+        let (a, b) = (k % TURNS, (k + 1) % TURNS);
+        let gap = soft[a] * (1. - t) + soft[b] * t;
+        let share = match what {
+            Round::Belt => 1.,
+            Round::Linen => part(HEM, 0.4 * BELT, top[a].max(top[b]) - p.z),
+        };
+        (-from.normalize_or_zero() * gap * share).extend(0.)
+    };
+    points.iter().map(|it| way(it[0])).collect()
+}
+
 /// Such a way in one word.
 pub(crate) fn word(way: Vec3) -> u32 {
     let [x, y, z] = (way / FINE)
@@ -410,6 +494,49 @@ pub(crate) fn word(way: Vec3) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_belt_lies_on_the_skin_where_no_shirt_is_below_it() {
+        // An oval waist, and a belt that was made 25 mm wider on one side and
+        // 5 mm on the other, with its end hanging down.
+        let ring = |z: f32, wide: &dyn Fn(f32) -> f32| -> Vec<Place> {
+            let at = |i: usize| {
+                let turn = i as f32 / 720. * std::f32::consts::TAU;
+                let far = wide(turn);
+                let p = Vec3::new(0.17 * turn.cos(), 0.12 * turn.sin(), z);
+                let out = p.with_z(0.).normalize();
+                [p + far * out, out]
+            };
+            (0..720).map(at).collect()
+        };
+        let body: Vec<Place> = (0..40)
+            .flat_map(|k| ring(0.95 + 0.005 * k as f32, &|_| 0.))
+            .collect();
+        let wide = |turn: f32| 0.015 + 0.010 * turn.cos();
+        let mut belt: Vec<Place> = (0..8)
+            .flat_map(|k| ring(1.02 + 0.005 * k as f32, &wide))
+            .collect();
+        let end = [Vec3::new(0.21, 0., 0.80), Vec3::Z];
+        belt.push(end);
+        // His hand hangs beside it, and its inner side looks at it.
+        let mut skin = body;
+        skin.extend((0..40).map(|k| [Vec3::new(0.183, 0., 0.99 + 0.002 * k as f32), Vec3::NEG_X]));
+        let ways = tight(&belt, &belt, &skin, Round::Belt);
+        for ([p, _], way) in belt.iter().zip(&ways).take(720 * 8) {
+            let now = (*p + *way).truncate();
+            let off = (now / glam::Vec2::new(0.17, 0.12)).length() - 1.;
+            assert!((0. ..0.10).contains(&off), "{p} {way} {off}");
+        }
+        assert!(ways.last().unwrap().x < -0.015, "its end goes along");
+        let linen: Vec<Place> = (0..30)
+            .flat_map(|k| ring(0.90 + 0.004 * k as f32, &wide))
+            .collect();
+        let ways = tight(&linen, &linen, &skin, Round::Linen);
+        assert_eq!(ways[0], Vec3::ZERO, "far below its edge it stays");
+        assert!(ways.last().unwrap().length() > 0.015);
+        let none = tight(&belt, &[], &[], Round::Belt);
+        assert_eq!(none, vec![Vec3::ZERO; belt.len()]);
+    }
 
     /// A sleeve round his right arm, this far from its bones, between two
     /// heights.

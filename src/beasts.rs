@@ -11,6 +11,7 @@ use serde::Deserialize;
 use std::f32::consts::FRAC_1_SQRT_2;
 
 mod gait;
+pub(crate) mod rein;
 pub(crate) mod stand;
 pub(crate) mod stride;
 

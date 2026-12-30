@@ -92,6 +92,9 @@ struct Group {
     over: Vec<u32>,
     /// What lies over it. Under that it draws in.
     beneath: Vec<u32>,
+    /// What it was made to go round, and one more than the first of its ways to
+    /// close in without that.
+    round: Vec<(u32, u32)>,
 }
 
 impl Group {
@@ -101,18 +104,22 @@ impl Group {
     /// own surface has to meet the skin and the clothes round it.
     fn record(&self, q: &Queue, turn: usize, dress: Change, behind: Behind, whole: bool) {
         let pose = |turn, shows: &dyn Fn(Wear) -> bool| {
-            let over = self.over.iter().zip(&self.beneath);
-            for ((part, wear), (over, beneath)) in self.parts.iter().zip(&self.wear).zip(over) {
+            let over = self.over.iter().zip(&self.beneath).zip(&self.round);
+            for ((part, wear), ((over, beneath), (round, tight))) in
+                self.parts.iter().zip(&self.wear).zip(over)
+            {
                 if shows(*wear) {
                     let alone = *over != 0 && dress.now.on & over == 0;
                     let snug = if alone { COTE } else { 0. };
                     let covered = dress.now.on & beneath != 0;
+                    let closes = *round != 0 && !covered && dress.now.on & round == 0;
+                    let under = if closes { *tight } else { part.under };
                     let when = |so: bool, it: u32| if whole && so { it } else { 0 };
                     let part = Dispatch {
                         seat: behind.seat,
                         much: behind.much,
                         snug,
-                        under: when(covered, part.under),
+                        under: when(covered || closes, under),
                         bare: when(!covered, part.bare),
                         ..*part
                     };
@@ -364,6 +371,7 @@ impl Skinner {
         let clothes: Vec<_> = clothes.map(|p| p.wear).collect();
         let mut attachments = Vec::new();
         let mut ways = Vec::new();
+        let mut closes = Vec::new();
         for piece in &pieces {
             let attachment = if let Some(pattern) = &piece.cloth {
                 let start = attachments.len() as u32;
@@ -407,6 +415,18 @@ impl Skinner {
                 let own = under::ways(&places(piece), &upper, cloth, &actor.walk);
                 ways.extend(own.into_iter().map(under::word));
             }
+            closes.push(piece.round.map_or((0, 0), |(what, shirts)| {
+                // The belt itself says how far its buckle has to go.
+                let kin = |p: &&&Piece| p.round.is_some_and(|it| it.0 == what);
+                let ring = pieces.iter().filter(kin).max_by_key(|p| p.range.len());
+                let skin = |p: &&&Piece| p.has_skin() && p.round.is_none();
+                let skin = pieces.iter().filter(skin).max_by_key(|p| p.range.len());
+                let [ring, skin] = [ring, skin].map(|p| p.map_or(vec![], |p| places(p)));
+                let first = ways.len() as u32 + 1;
+                let own = under::tight(&places(piece), &ring, &skin, what);
+                ways.extend(own.into_iter().map(under::word));
+                (shirts, first)
+            }));
             parts.push(Dispatch {
                 first: own.start,
                 count: own.len() as u32,
@@ -449,7 +469,7 @@ impl Skinner {
         let behind = 2 + shoulders.map_or(0, |_| NUMBER_ROWS);
         let bytes = 32 * (joints + behind) as u64;
         let palette = Buffer::new(g, bytes, Usage::STORAGE_BUFFER, true)?;
-        let group = |parts: &[Dispatch], worn: &[(Wear, u32, u32)]| {
+        let group = |parts: &[Dispatch], worn: &[(Wear, u32, u32, (u32, u32))]| {
             // Hair lies behind everything else, whatever its number is.
             let from = parts.iter().map(|p| p.first).min();
             let to = parts.iter().map(|p| p.first + p.count).max();
@@ -466,6 +486,7 @@ impl Skinner {
                 wear: worn.iter().map(|p| p.0).collect(),
                 over: worn.iter().map(|p| p.1).collect(),
                 beneath: worn.iter().map(|p| p.2).collect(),
+                round: worn.iter().map(|p| p.3).collect(),
                 kernel: Kernel::new(g, shader(), bound)?,
             }))
         };
@@ -492,12 +513,14 @@ impl Skinner {
                 over: vec![0; parts.len()],
                 // What covers his skin covers the hair on it.
                 beneath: vec![skin; parts.len()],
+                round: vec![(0, 0); parts.len()],
                 parts,
                 wear,
             })
         };
         let bare = bare(pieces.iter().copied());
-        let worn = pieces.iter().map(|p| (p.wear, p.over, p.beneath));
+        let worn = pieces.iter().zip(closes);
+        let worn = worn.map(|(p, round)| (p.wear, p.over, p.beneath, round));
         let worn: Vec<_> = worn.collect();
         let mut own = (actor.pieces.iter()).filter_map(|p| Some((p.wear, rings(p)?)));
         let mut close = vec![];
@@ -511,7 +534,7 @@ impl Skinner {
                         cloth: u32::MAX,
                         ..Dispatch::zeroed()
                     };
-                    (part, (p.wear, p.over, 0))
+                    (part, (p.wear, p.over, 0, (0, 0)))
                 })
                 .unzip();
             close.extend(group(&surfaces, &worn)?);

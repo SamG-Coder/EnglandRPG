@@ -261,9 +261,12 @@ pub(crate) fn facing(z: Vec3, y: Vec3) -> Quat {
 
 impl Food {
     pub(crate) fn of(kind: &str) -> Option<Self> {
-        [Self::Loaf, Self::Cheese, Self::Cup]
-            .into_iter()
-            .find(|it| it.model() == kind)
+        match kind {
+            "loaf" | "white-loaf" => Some(Self::Loaf),
+            "cheese" | "bacon" | "salt-beef" => Some(Self::Cheese),
+            "ale-cup" => Some(Self::Cup),
+            _ => None,
+        }
     }
 
     /// The name of the thing and of its model.

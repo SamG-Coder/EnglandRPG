@@ -74,7 +74,9 @@ pub(super) struct Stage<'a> {
     /// How big the horse is, and where the seat and the reins are on him.
     pub size: f32,
     pub seat: Vec3,
-    pub reins: Vec3,
+    pub reins: [Vec3; 2],
+    /// How far he lies forward because the horse runs, and back to stop her.
+    pub leans: [f32; 2],
     /// How far he stood turned to his left from the way the horse looks.
     pub turned: f32,
     pub up: f32,
@@ -95,14 +97,16 @@ impl Stage<'_> {
         let Lean {
             ahead, left, light, ..
         } = sway;
+        let [run, pull] = self.leans;
+        let own = |i: usize| SITS[i] + run * RACES[i] + pull * STOPS[i];
         let sits = [
-            SITS[0] + 0.7 * steep + 0.35 * ahead + 0.6 * light,
-            SITS[1] + 0.3 * steep + 0.70 * ahead - 0.3 * light,
-            SITS[2] + ahead,
+            own(0) + 0.7 * steep + 0.35 * ahead + 0.6 * light,
+            own(1) + 0.3 * steep + 0.70 * ahead - 0.3 * light,
+            own(2) + ahead,
         ];
         let leans = [0.8 * lies + 0.3 * left, 0.4 * lies + 0.7 * left, left];
-        let rocks = -0.5 * SEATED * (sits[0] - SITS[0]);
-        let seat = self.seat + Vec3::new(0., rocks, SEATED + sway.over);
+        let rocks = -0.5 * SEATED * (sits[0] - own(0));
+        let seat = self.seat + run * LIGHT + Vec3::new(0., rocks, SEATED + sway.over);
 
         let by = |x: f32, y: f32| self.size * Vec3::new(x, y, 0.);
         let low = |x, y, z: f32| by(x, y) + Vec3::Z * (from.z + z);
@@ -206,7 +210,7 @@ impl Stage<'_> {
                     .then(self.own[limb(i) + CLAVICLE])
                     .point(shoulder * out);
                 let s = Vec3::new(side(i), 1., 1.);
-                let at = (self.size * BOW * s).lerp(self.reins + REIN * s, takes[i]);
+                let at = (self.size * BOW * s).lerp(self.reins[i], takes[i]);
                 from.distance(self.saddle.point(at))
             });
             arms[0].max(arms[1]) - long
@@ -243,7 +247,8 @@ impl Stage<'_> {
 
     /// His shoulders come forward.
     pub(super) fn collars(&mut self) {
-        let by = COMES * part(0.05, 0.30, self.up);
+        let [first, last] = COMES;
+        let by = first * part(0.05, 0.30, self.up) + (last - first) * part(0.82, 1., self.up);
         let joint = Vec3::Z * (1.362 + 0.92 * self.walk.stature);
         for i in 0..2 {
             let own = &mut self.own[limb(i) + CLAVICLE];
@@ -386,8 +391,8 @@ impl Stage<'_> {
 
     /// Which way his hands are at this moment, and what they hold there: first
     /// the bows of the saddle, then the reins. They let go on the way from one
-    /// to the next.
-    pub(super) fn hands(&self, frame: &mut Frame, home: Rigid) {
+    /// to the next. Returns where the reins go through them.
+    pub(super) fn hands(&self, frame: &mut Frame, home: Rigid) -> [Fist; 2] {
         let up = self.up;
         let takes = self.takes();
         let goes = [part(0.45, 0.62, up), part(0.34, 0.52, up)];
@@ -400,17 +405,21 @@ impl Stage<'_> {
         // Behind him as soon as the hands are below his shoulders.
         let elbow = LOW.lerp(ELBOW, part(0.36, 0.58, up));
         let saddle = home.then(self.saddle);
+        let mut fists = [Fist {
+            at: Vec3::ZERO,
+            up: Vec3::Z,
+        }; 2];
         for round in [Grip::Rail(0.), Grip::Rein, Grip::Open] {
             let hands = [0, 1].map(|i| {
                 let s = Vec3::new(side(i), 1., 1.);
-                let rein = self.reins + REIN * s;
+                let rein = self.reins[i];
                 let lets = hump(goes[i]);
                 let bows = first[i].lerp(BOW * s, goes[i]);
                 let at = (self.size * bows).lerp(rein, takes[i]);
                 let along = points[i]
                     .lerp(turns[i], goes[i])
                     .lerp(Vec3::new(-s.x, -0.1, 0.1), over)
-                    .lerp(RUNS, takes[i]);
+                    .lerp(RUNS * s, takes[i]);
                 let share = match round {
                     Grip::Rein => takes[i],
                     Grip::Open => 0.7 * lets,
@@ -423,6 +432,9 @@ impl Stage<'_> {
                 let lies = (1. - goes[i]) * bow;
                 let way = [at, along, elbow];
                 let [at, along, palm] = self.walk.easy(frame, i, round, way, lies);
+                if matches!(round, Grip::Rein) {
+                    fists[i] = Fist { at, up: along };
+                }
                 (share > 0.).then_some(Hand {
                     at,
                     along,
@@ -434,6 +446,7 @@ impl Stage<'_> {
             });
             self.walk.work(frame, Trunk::default(), hands);
         }
+        fists
     }
 }
 

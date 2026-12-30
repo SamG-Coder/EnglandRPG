@@ -1,5 +1,8 @@
 [
   { "id": "loaf", "name": "Loaf of whole wheat", "sort": "food", "price": [1, 1], "kilograms": 0.7, "meal": { "bites": 18, "fill": 1.0 }, "basis": "E Assize of bread" },
   { "id": "cheese", "name": "Cheese", "sort": "food", "price": [2, 2], "kilograms": 0.45, "meal": { "bites": 8, "fill": 0.8 }, "basis": "E Putnam D 41, a pound" },
-  { "id": "ale-cup", "name": "Cup of ale", "sort": "drink", "price": [1, 1], "kilograms": 0.6, "meal": { "bites": 4, "fill": 0.15 }, "basis": "R, a gallon costs three to five farthings" }
+  { "id": "ale-cup", "name": "Cup of ale", "sort": "drink", "price": [1, 1], "kilograms": 0.6, "meal": { "bites": 4, "fill": 0.15 }, "basis": "R, a gallon costs three to five farthings" },
+  { "id": "white-loaf", "name": "White loaf", "sort": "food", "lies": "loaf", "price": [2, 2], "kilograms": 0.85, "meal": { "bites": 18, "fill": 1.2 }, "basis": "R halfpenny loaf after the Assize, assets/story/work.json bread. C weight and fill" },
+  { "id": "bacon", "name": "Cooked bacon", "sort": "food", "lies": "cheese", "price": [2, 4], "kilograms": 0.32, "meal": { "bites": 8, "fill": 0.95 }, "basis": "C portion and price after Henry of Lancaster accounts via HistoryExtra, 15d a side. See docs/story/work.md" },
+  { "id": "salt-beef", "name": "Boiled salt beef", "sort": "food", "lies": "cheese", "price": [2, 3], "kilograms": 0.25, "meal": { "bites": 8, "fill": 0.7 }, "basis": "C after the bacon portion and the salting tub in docs/history/rooms.md" }
 ]

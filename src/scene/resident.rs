@@ -10,6 +10,7 @@ use crate::people::{
     Actor, Bare, Piece, Region, Shoulders, Stretch, Walk, Wear, cloth,
     lids::Lids,
     mouth::{self, Mouth},
+    under::Round,
 };
 use anyhow::{Context, Result, ensure};
 use glam::{Mat4, Quat, Vec3};
@@ -569,6 +570,8 @@ impl Outfit {
         let slots: Vec<_> = (self.items.iter().enumerate())
             .map(|(bit, a)| (1u32 << bit, a.item.slot.clone()))
             .collect();
+        let shirts = slots.iter().filter(|(_, slot)| slot == "shirt");
+        let shirts = shirts.map(|(bit, _)| bit).sum();
         // A coat of rank was fitted without the shirt that nobody sees.
         let lined = |s: &str| matches!(s, "shirt" | "aketon");
         let shirted = slots.iter().any(|(_, slot)| lined(slot));
@@ -797,6 +800,11 @@ impl Outfit {
                                 0
                             } else {
                                 beneath(&item.slot, section.layer)
+                            },
+                            round: match &item.slot[..] {
+                                "sword-belt" | "sword-buckle" => Some((Round::Belt, shirts)),
+                                "braies" => Some((Round::Linen, shirts)),
+                                _ => None,
                             },
                             deep: Default::default(),
                             range,

@@ -30,8 +30,8 @@ pub(super) const GROUPS: [Group; 4] = [
         name: "RIDING",
         keys: &[
             ["X", "Get on at the saddle, or get off"],
-            ["Shift", "Trot, and canter after a while"],
-            ["S", "Stop, hold to step back"],
+            ["Shift", "Faster: walk, trot, gallop. She keeps to it"],
+            ["S", "One gait slower, hold it to stop"],
         ],
     },
     Group {

@@ -294,10 +294,21 @@ impl Parish {
     /// So many seconds have gone by. What is fresh wilts, and what hangs at
     /// home becomes dry.
     pub(super) fn wither(&mut self, seconds: f64) {
+        // A close pouch keeps the air off the herbs he carries. Two do no better.
+        let pouch = self
+            .man
+            .pack
+            .iter()
+            .filter(|t| t.kind == "leather-pouch")
+            .map(|t| 1. - t.worn)
+            .fold(0., f32::max);
+        for thing in &mut self.man.pack {
+            if let Some((plant, false)) = Plant::of(thing) {
+                wilt(thing, plant, seconds * (1. - 0.5 * f64::from(pouch)));
+            }
+        }
         let chests = self.chests.values_mut().flat_map(|it| &mut it.things);
-        for thing in (self.man.pack.iter_mut().chain(chests))
-            .chain(self.lying.iter_mut().map(|it| &mut it.thing))
-        {
+        for thing in chests.chain(self.lying.iter_mut().map(|it| &mut it.thing)) {
             if let Some((plant, false)) = Plant::of(thing) {
                 wilt(thing, plant, seconds);
             }

@@ -178,6 +178,19 @@ fn hunger_and_a_sleepless_night_weaken_him() {
     assert!(left(1., 1.) < 0.7);
 }
 
+#[test]
+fn the_cutlers_trade_puts_the_edge_back_on_a_dull_sword() {
+    let mut stage = stage();
+    draws(&mut stage, true);
+    stage.run(60., 2.);
+    let mut stroke = |worn| {
+        stage.living.parish.man.sword.as_mut().unwrap().worn = worn;
+        stage.draw(1. / 60.);
+        stage.bout.duel.vigour()
+    };
+    assert!(stroke(0.6) < stroke(0.));
+}
+
 /// What he has practised is in his arm from then on.
 #[test]
 fn practice_goes_with_him_into_a_fight() {

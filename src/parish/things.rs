@@ -248,7 +248,9 @@ impl Kinds {
     /// What a man has on whose fitted items are these.
     pub fn worn_as<'a>(&'a self, items: &'a [String]) -> impl Iterator<Item = &'a Kind> {
         self.iter().filter(|kind| {
+            // Shoes borrow the boot models. The pair he begins in is still boots.
             kind.slot.is_some()
+                && kind.id != "shoes"
                 && !kind.shown.is_empty()
                 && kind.shown.iter().all(|item| items.contains(item))
         })

@@ -168,12 +168,27 @@ pub(super) fn both_hands(kind: &Kind) -> &'static str {
     left.map_or("", |_| " It wants both hands.")
 }
 
+/// What he gets for his money, on the board and in his pack.
+pub(super) fn use_of(thing: &Thing) -> &'static str {
+    match thing.kind.as_str() {
+        "tallow-candle" => " Fits a horn lantern.",
+        "whetstone" if thing.worn < 1. => " Whet your sword with it.",
+        "stirrups" | "bit" if thing.worn < 1. => " You tire less riding.",
+        "leather-pouch" if thing.worn < 1. => " Herbs wilt more slowly.",
+        _ => match thing.room_for_bread() {
+            1 => " Keeps one loaf dry.",
+            2 => " Keeps two loaves dry.",
+            _ => "",
+        },
+    }
+}
+
 /// Its state and whose it is. A line has no room for more than that.
 pub(super) fn note(thing: &Thing, kind: &Kind) -> String {
     let state = state(thing, kind);
     match &thing.whose {
         Some(id) => format!("{state} It belongs to {}.", owner(id)),
-        None => format!("{state}{}", both_hands(kind)),
+        None => format!("{state}{}{}", both_hands(kind), use_of(thing)),
     }
 }
 
@@ -200,6 +215,18 @@ fn act(it: &Item, man: &Man, kinds: &Kinds) -> String {
                 format!(" instead of {}", the(&kind.name))
             })
     };
+    if matches!(it.at, At::Pack(_)) {
+        if let Some(action) = man.tends(it.thing) {
+            return format!("X   {action}");
+        }
+        match it.thing.kind.as_str() {
+            "tallow-candle" => return "Hold an unlit, used lantern first.".into(),
+            "whetstone" if it.thing.worn < 1. => {
+                return "You need a dull sword at your side.".into();
+            }
+            _ => {}
+        }
+    }
     let does = match (it.at, it.kind.slot, it.kind.sort) {
         (At::Worn(Slot::Braies), ..) => return "The braies stay on.".into(),
         (At::Worn(Slot::Girdle), ..) if man.sword.is_some() => {
@@ -251,7 +278,7 @@ fn handle(man: &mut Man, kinds: &Kinds, on: Shelf, row: usize) -> Done {
             food.into_iter().for_each(|food| man.hold(food));
             return Done::Eats;
         }
-        (At::Pack(i), _) => man.use_from_pack(i, kinds),
+        (At::Pack(i), _) => man.tend(i) || man.use_from_pack(i, kinds),
         _ => man.pack_up(at),
     };
     if done { Done::Changed } else { Done::Nothing }

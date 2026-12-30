@@ -78,19 +78,21 @@ The sources are for times and speeds: [1] Clayton and Hobbs, [Animals 9, 2019](h
 
 [ride.rs](../../../src/people/ride.rs) puts a man on him. The saddle says where hips, hands and feet belong, whatever the man's stature. He gets up from the left in 2.6 s and down the same way back in 2.4 s. The stirrups come to his feet. Shirt and cote meet the saddle as a [solid of its own](../../../src/people/cloth/saddle.rs), a long round with two bows. **R** Long stirrups, a nearly straight leg and low hands are our choice for this saddle. Published ranges for riders were not looked up.
 
+His elbows are bent and clear of his ribs, his thumbs are on top, and the hands go nearly half of the way that her mouth goes ([ride/reins.rs](../../../src/people/ride/reins.rs)). When she runs he lies forward, and when he stops her he leans back and draws both hands to his belt. On a bend they go to that side. The reins are one strap from ring to ring through both fists. Nine joints that a man has and a horse does not carry it ([beasts/rein.rs](../../../src/beasts/rein.rs)): four on each side and one for what is over between his hands. Each half hangs in a bow clear of the neck, loose at a walk, nearly straight at a trot and tight when he holds her back, and swings on a spring of its own. All of that is C and was judged by eye.
+
 ### In the village
 
 [horses/ride.rs](../../../src/viewer/living/horses/ride.rs) lets the player ride. A horse with a saddle on shows "Get on" at the saddle. He walks to her left side, gets up, and takes the reins. She stands for it. The brown mare has it on at the rail from half past six in the morning until half past six in the evening. Another horse that he may take, and that has a saddle, he saddles in ten minutes that go by in the dark. Before that he puts away his sword, and both his hands have to be free.
 
 | Key | What she does |
 |---|---|
-| W, A, D and the mouse | She goes where he looks, or to that side of it. She turns 0.95 rad a second at most at a walk and 0.65 at a canter, and slows down for a sharp turn |
-| Shift | She trots, and canters after 2.2 s of that |
-| No key | She comes to a stand by herself |
-| S | She stops, and steps back if he holds it |
+| W, A, D and the mouse | She goes where he looks, or to that side of it. She turns 0.95 rad a second at most at a walk and 0.65 at a gallop, and slows down for a sharp turn |
+| Shift | Each press takes her one gait on: walk, trot, gallop |
+| No key | She keeps the gait that she has, and goes where he looks |
+| S | Each press takes her one gait back. Held for a third of a second it stops her, and then she steps back |
 | X | She stops, and he gets off on her left with the rope in his hand |
 
-**C** She walks at 1.5 m/s, trots at 3.1 and canters at 5.2. She looks 0.9 s ahead, and farther by what she needs to stop. If there is no room on the way that he wants, she tries slower gaits and ways up to 63° to each side, and turns about on the spot or backwards if he wants to go behind her. Otherwise she stands. She needs 0.84 m in width with him, room for his head at 2.2 m, and ground no steeper than for a horse who is led. The same barriers stop her at the pond as a man.
+**C** She walks at 1.5 m/s, trots at 3.4 and builds up to 7.5 at a gallop, with the feet of a canter. With him on her back she gets faster by 1.3, 2.4 and 3.0 m/s in a second, more than when she is led. If something stops her she has forgotten the gallop. She looks 0.9 s ahead, and farther by what she needs to stop. If there is no room on the way that he wants, she tries slower gaits and ways up to 63° to each side, and turns about on the spot or backwards if he wants to go behind her. Otherwise she stands. She needs 0.84 m in width with him, room for his head at 2.2 m, and ground no steeper than for a horse who is led. The same barriers stop her at the pond as a man.
 
 She goes first in every picture. Then the man is put where she has him, and so is the lens, which stands 0.48 m higher and 1.25 m farther back than on foot. The sword is pushed back round his waist and swings with a spring of its own. Each hoof that lands is heard, louder at a faster gait, with one sound for earth and grass and one for stone.
 
@@ -106,11 +108,11 @@ These numbers come from tests with men of three statures, on level ground.
 
 | | Riding, at all gaits | Getting up and down |
 |---|---:|---:|
-| Hips from their place on the saddle | up to 0.9 cm | |
+| Hips from their place on the saddle | up to 1.4 cm | |
 | Soles from the stirrups, hands from the reins | under 0.1 mm | |
-| Bend of the wrist | 15° to 17° | up to 40° |
-| Bend of the elbow | 25° to 62° | up to 142° |
-| Bend of the knee | 33° to 43° | up to 139° |
+| Bend of the wrist | up to 25° | up to 41° |
+| Bend of the elbow | 60° to 103° | up to 142° |
+| Bend of the knee | 28° to 43° | up to 139° |
 | Fastest turn of a joint | 170° a second | 1153° a second, in the fingers |
 
 At 30, 60 and 144 pictures a second his head is within 3 mm of the same place. His right foot crosses the croup 1.48 m above the ground. The round is up to 1.5 cm outside of the leather, and knees and shins sink up to 3 cm into it.
@@ -155,4 +157,5 @@ On an RTX 5080 at 2560 × 1440 he costs about 1.35 ms when he fills the picture,
 - When a hind leg goes far back, the hair of the tail passes through the thigh. The mane can dip into the neck.
 - He has no teeth and no tongue, and his mouth stays shut.
 - The two halves of his face mirror each other to the hair.
-- The lead and the reins follow their joints. They do not swing, and the short lead reaches the ground when he grazes.
+- The lead follows its joints. It does not swing, and the short one reaches the ground when he grazes.
+- Without a cote the front of his linen stands off a little over the front bow.

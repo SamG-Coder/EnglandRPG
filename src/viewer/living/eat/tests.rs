@@ -136,6 +136,24 @@ fn x_takes_a_bite_and_after_the_last_one_his_hand_is_empty() {
 }
 
 #[test]
+fn the_food_from_the_york_shops_fits_every_bite_of_its_model() {
+    for id in ["bacon", "salt-beef", "white-loaf"] {
+        let mut it = Alone::new(id);
+        let food = Food::of(id).unwrap();
+        let kind = it.living.kinds.get(id).unwrap();
+        assert_eq!(kind.lies.as_deref(), Some(food.model()));
+        assert_eq!(kind.meal.unwrap().bites as usize, food.bites());
+        it.until(60., ready);
+        for bite in 1..=food.bites() {
+            it.go_on(0.02);
+            assert!(it.press());
+            assert!(it.until(60., |it| it.bites == bite) < 9.);
+        }
+        assert!(it.man().held.is_none());
+    }
+}
+
+#[test]
 fn he_chews_with_closed_lips_before_he_takes_the_next_bite() {
     let mut it = Alone::new("loaf");
     it.until(120., ready);

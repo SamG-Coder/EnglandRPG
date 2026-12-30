@@ -20,6 +20,8 @@ const VERTICES: usize = 6_000_000;
 const TRIANGLES: usize = 9_000_000;
 /// His coat, and the swatches of leather, cloth and wood for what he wears.
 const TEXELS: usize = 1024 * (8192 + 3072);
+/// The reins as somebody on him holds them.
+const HELD: &str = "reins-held";
 /// A corner that looks its colour up on the chart beside its mesh.
 const OWN_MAP: f32 = -3.;
 
@@ -186,6 +188,13 @@ impl Beast {
                 "a corner of {} without a joint",
                 item.asset
             );
+            if item.asset == HELD {
+                // It hangs from the bit and goes with the hands, not with the neck.
+                let corners = scene.vertices[start..].iter();
+                for (hold, v) in hold.iter_mut().zip(corners) {
+                    *hold = beasts::rein::carries(v.position.truncate());
+                }
+            }
             if let Some(tint) = &item.tint {
                 let file = self.folder.join(format!("{tint}.tint"));
                 let mut tints: Vec<Tint> = vec![];
@@ -232,6 +241,7 @@ impl Beast {
                     wear: part.wear,
                     over: 0,
                     beneath: 0,
+                    round: None,
                     deep: Default::default(),
                     region: Region::Body,
                     cloth: None,

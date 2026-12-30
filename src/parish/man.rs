@@ -219,6 +219,49 @@ impl Man {
         true
     }
 
+    /// What he can do with one piece from this heap.
+    pub fn tends(&self, thing: &Thing) -> Option<&'static str> {
+        match thing.kind.as_str() {
+            "tallow-candle"
+                if self
+                    .torch
+                    .as_ref()
+                    .is_some_and(|t| t.kind == "lantern" && !t.lit && t.worn > 0.) =>
+            {
+                Some("Put a new candle in the lantern")
+            }
+            "whetstone"
+                if !self.drawn
+                    && self.sword.as_ref().is_some_and(|t| t.worn > 0.)
+                    && thing.worn < 1. =>
+            {
+                Some("Whet your sword")
+            }
+            _ => None,
+        }
+    }
+
+    pub fn tend(&mut self, at: usize) -> bool {
+        if self.pack.get(at).and_then(|it| self.tends(it)).is_none() {
+            return false;
+        }
+        let Some(mut one) = self.unpack(at) else {
+            return false;
+        };
+        if one.kind == "tallow-candle" {
+            if let Some(lamp) = &mut self.torch {
+                lamp.worn = 0.;
+            }
+        } else {
+            if let Some(sword) = &mut self.sword {
+                sword.worn = (sword.worn - 0.1).max(0.);
+            }
+            one.worn = (one.worn + 0.2).min(1.);
+            self.carry(one);
+        }
+        true
+    }
+
     /// Put on, gird on or take in hand what lies in the pack. What was in its
     /// place goes back there. Without a girdle nothing hangs at his side.
     pub fn use_from_pack(&mut self, at: usize, kinds: &Kinds) -> bool {

@@ -5,29 +5,32 @@
 //! lens are where she has him by then.
 use super::*;
 use crate::{
-    people::ride::{DOWN, Rider, UP},
+    people::ride::{Asks, DOWN, Rider, UP},
     viewer::{input::Reins, player::Carried, player::Way},
 };
 use glam::Quat;
 use rest::Approach;
 
-/// How fast she walks, trots and canters with him. Her keeper says that she is
+/// How fast she walks, trots and gallops with him. Her keeper says that she is
 /// a quick one. C
-const PACES: [f32; 3] = [1.5, 3.1, 5.2];
+const PACES: [f32; 3] = [1.5, 3.4, 7.5];
+/// Whoever keeps the key down for so many seconds wants her to stop, and does
+/// not only take her back by one gait.
+const HOLDS: f32 = 0.35;
+/// After so many seconds before something that she cannot pass she has
+/// forgotten that she was in a hurry.
+const CALMS: f32 = 0.5;
 /// Which way the road leaves York from the middle of Monk Bar, and how many
 /// metres from there the houses and the walls are behind him.
 const OUT: Vec2 = Vec2::new(0.6, 0.8);
 const OUTSIDE: f32 = 20.;
-/// Seconds of a trot before she canters, and a trot at all.
-const WARMS: f32 = 2.2;
-const TROTS: f32 = 2.3;
 /// How fast she steps back, and the seconds that she stands before she does.
 const BACKS: f32 = -0.55;
 const WAITS: f32 = 0.35;
 const STILL: f32 = 0.03;
-/// How fast she comes to a stand by herself, and how much sooner from a faster
-/// gait, in metres a second for a second.
-const EASES: f32 = 1.;
+/// How fast she falls back into a slower gait, and how much sooner from a
+/// faster one, in metres a second for a second.
+const EASES: f32 = 1.4;
 const SOONER: f32 = 0.25;
 /// How hard she turns to where he wants her, by each radian. She keeps to one
 /// side if that is almost behind her. From the first of these on she goes
@@ -40,7 +43,7 @@ const ROUND: f32 = 1.2;
 const AHEAD: f32 = 0.9;
 /// What she can do instead: how fast she goes, so far off the way that he
 /// wants, and how she turns about where there is no room ahead.
-const SPEEDS: [f32; 4] = [4.8, 3., 1.5, 0.7];
+const SPEEDS: [f32; 5] = [7., 4.8, 3., 1.5, 0.7];
 const ASIDE: [f32; 9] = [0., 0.3, -0.3, 0.65, -0.65, 1.1, -1.1, 0.12, -0.12];
 const ABOUT: [Want; 5] = [
     Want {
@@ -85,12 +88,12 @@ const LONGER: f32 = 0.7;
 const EASIER: f32 = 0.6;
 const TIGHT: f32 = 2.;
 
-/// The fastest that somebody rides there, by its number in `PACES`. Between the
-/// houses of a city it is a walk, and on the road before its gate a trot. C
+/// The fastest gait in which somebody rides there. Between the houses of a city
+/// it is a walk, and on the road before its gate a trot. C
 fn gaits(place: Place, at: Vec2) -> usize {
     match place {
-        Place::Wharram | Place::Way => 2,
-        Place::York => usize::from(at.dot(OUT) > OUTSIDE),
+        Place::Wharram | Place::Way => 3,
+        Place::York => 1 + usize::from(at.dot(OUT) > OUTSIDE),
     }
 }
 
@@ -121,8 +124,8 @@ const FINE: f32 = 1. / 240.;
 
 /// What the keys do, told when he first sits on a horse, and for how long.
 const KEYS: (&str, f32) = (
-    "W   Walk on     /     Shift   Faster     /     S   Stop, hold it to step back     /     \
-     X   Get off",
+    "W   Walk on     /     Shift   Faster, one gait each time     /     S   Slower, hold it to \
+     stop     /     X   Get off",
     7.,
 );
 
@@ -184,11 +187,17 @@ pub(super) struct Ride {
     sword: Swing,
     /// Which of the ways round something she has taken, by its number.
     round: Option<usize>,
-    /// How fast she is to go now, for how long she has trotted and stood, and
-    /// the side to which she turns.
+    /// The gait that she keeps until he wants another one, from one on, or
+    /// nothing if she is to stand. How often he had pressed the keys for that
+    /// when she last heard him, and for how long he has held her back.
+    gait: usize,
+    heard: Option<[u32; 2]>,
+    held: f32,
+    /// How fast she is to go now, for how long she has stood, for how long
+    /// something has been in her way, and the side to which she turns.
     asked: f32,
-    warm: f32,
     stood: f32,
+    stuck: f32,
     side: f32,
     /// The side of her on which there is room to pass something.
     lane: f32,
@@ -266,9 +275,12 @@ impl Ride {
                 belt: None,
             },
             round: None,
+            gait: 0,
+            heard: None,
+            held: 0.,
             asked: 0.,
-            warm: 0.,
             stood: 0.,
+            stuck: 0.,
             side: 0.,
             lane: 0.,
             wide: HALF.y,
@@ -282,29 +294,33 @@ impl Ride {
         !matches!(self.part, Part::Goes(_))
     }
 
-    /// What she would do if nothing were in her way. Here nobody rides faster
-    /// than `most`.
-    fn wish(&mut self, horse: &Strider, reins: Reins, most: f32, dt: f32) -> Want {
+    /// Every press takes her one gait on or back, and she keeps that one with
+    /// no key down. Here nobody rides faster than in the gait `most`. Returns
+    /// the way that she is to go, if any.
+    fn hears(&mut self, reins: Reins, most: usize, dt: f32) -> Option<Vec2> {
+        let heard = self.heard.replace(reins.presses).unwrap_or(reins.presses);
+        let [on, back] = [0, 1].map(|k| reins.presses[k].wrapping_sub(heard[k]) as usize);
+        self.held = if reins.back { self.held + dt } else { 0. };
+        self.gait = (self.gait + on).min(most).saturating_sub(back);
+        if self.held > HOLDS {
+            self.gait = 0;
+        } else if self.gait == 0 && reins.way.is_some() {
+            self.gait = 1;
+        }
+        // She goes where he looks as long as no key says otherwise.
+        let way = reins.way.or(reins.front.try_normalize());
+        way.filter(|_| self.gait > 0)
+    }
+
+    /// What she would do if nothing were in her way.
+    fn wish(&mut self, horse: &Strider, (reins, way): (Reins, Option<Vec2>), dt: f32) -> Want {
         let speed = horse.speed();
-        let trots = reins.fast && reins.way.is_some() && speed > TROTS;
-        // She does not fall out of a canter because he lets go for a moment.
-        let more = if trots { dt } else { -2. * dt };
-        self.warm = (self.warm + more).clamp(0., WARMS + 0.5);
         let stands = reins.back && speed < STILL;
         self.stood = if stands { self.stood + dt } else { 0. };
-        let Some(way) = reins.way else {
-            self.asked = if reins.back {
-                0.
-            } else {
-                let from = self.asked.min(speed).max(0.);
-                (from - (EASES + SOONER * speed.max(0.)) * dt).max(0.)
-            };
-            let speed = if self.stood > WAITS {
-                BACKS
-            } else {
-                self.asked
-            };
+        let Some(way) = way else {
+            self.asked = 0.;
             self.side = 0.;
+            let speed = if self.stood > WAITS { BACKS } else { 0. };
             return Want { speed, turn: 0. };
         };
         let mut off = ahead(horse.bearing()).angle_to(way);
@@ -312,12 +328,7 @@ impl Ride {
             off = off.abs() * self.side;
         }
         self.side = off.signum();
-        let pace = match (reins.fast, self.warm > WARMS) {
-            (false, _) => PACES[0],
-            (_, false) => PACES[1],
-            _ => PACES[2],
-        };
-        let pace = pace.min(slows(off)).min(most);
+        let pace = PACES[self.gait - 1].min(slows(off));
         let pace = pace.min(reins.limit.unwrap_or(f32::MAX));
         // She falls back into a slower gait as she comes to a stand.
         let least = self.asked.min(speed) - (EASES + SOONER * speed.max(0.)) * dt;
@@ -332,12 +343,13 @@ impl Ride {
     fn wants(
         &mut self,
         horse: &Strider,
-        (reins, most): (Reins, f32),
+        (reins, most): (Reins, usize),
         room: impl Fn(Vec2, f32) -> bool,
         dt: f32,
     ) -> Want {
-        let wish = self.wish(horse, reins, most, dt);
-        let Some(way) = reins.way else {
+        let way = self.hears(reins, most, dt);
+        let wish = self.wish(horse, (reins, way), dt);
+        let Some(way) = way else {
             self.round = None;
             let free = wish.speed >= 0. || horse.fits(wish, 0.2, room).is_some();
             return if free { wish } else { Want::default() };
@@ -393,7 +405,25 @@ impl Ride {
         let best = ahead.chain(about).filter(|it| worth(it) > WORTH);
         let best = best.max_by(|a, b| worth(a).total_cmp(&worth(b)));
         self.round = best.map(|it| it.0);
+        // Nobody wants her to leap off when there is room again.
+        let stands = best.is_none() && horse.speed().abs() < STILL;
+        self.stuck = if stands { self.stuck + dt } else { 0. };
+        if self.stuck > CALMS {
+            self.gait = self.gait.min(1);
+        }
         best.map_or(Want::default(), |it| it.1)
+    }
+
+    /// How hard he has to hold her back now, up to one.
+    fn pulls(&self, speed: f32) -> f32 {
+        let least = match self.part {
+            Part::Rides if self.gait > 0 => PACES[self.gait - 1],
+            Part::Rides | Part::Stops => 0.,
+            _ => return 0.,
+        };
+        // To go back he draws a little as well.
+        let back = if speed < -STILL { 0.4 } else { 0. };
+        ((speed - least - 0.25) / 1.2).clamp(back, 1.)
     }
 
     /// One step from where he sits to the ground, where nothing is at zero.
@@ -442,6 +472,7 @@ impl Horses {
             Part::Down => ride.up = (ride.up - dt / DOWN).max(0.),
             _ => {}
         }
+        horse.strider.spurred = matches!(ride.part, Part::Rides);
         let own = std::mem::replace(&mut floor.moving[horse.solid], neighbours::NOWHERE);
         let him = |strider: &Strider, wide| Obstacle {
             half: Vec2::new(HALF.x, wide),
@@ -463,8 +494,8 @@ impl Horses {
         };
         let want = match ride.part {
             Part::Rides => {
-                let most = PACES[gaits(parish.place, here)];
-                self.hurries |= reins.fast && reins.way.is_some() && most == PACES[0];
+                let most = gaits(parish.place, here);
+                self.hurries |= reins.fast && most == 1;
                 ride.wants(&horse.strider, (reins, most), has, dt)
             }
             _ => Want::default(),
@@ -736,6 +767,7 @@ impl Horses {
             }
         }
         if matches!(ride.part, Part::Down) && ride.up <= 0. {
+            horse.strider.spurred = false;
             let ride = self.ride.take().expect("he rides");
             now.parish.mounted = None;
             let man = now.view.eye.truncate();
@@ -759,8 +791,15 @@ impl Horses {
             return;
         };
         let him = &mut frames[0];
-        ride.rider
-            .pose(walk, him, &horse.build, last, ride.up, now.dt);
+        let (speed, turn) = (horse.strider.speed(), horse.strider.turns());
+        let asks = Asks {
+            speed: speed.abs(),
+            turn,
+            pull: ride.pulls(speed),
+        };
+        let how = (ride.up, asks);
+        ride.rider.pose(walk, him, &horse.build, last, how, now.dt);
+        ride.rider.holds(&horse.build, last, now.dt);
         ride.rider.irons(&horse.build, last);
         let turn = Quat::from_rotation_z(horse.strider.place().1);
         let Some(bout) = &mut now.bout else {

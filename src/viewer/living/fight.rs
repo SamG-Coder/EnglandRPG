@@ -91,7 +91,14 @@ impl System for Fight {
         };
         let [strength, sword, fists] = [Skill::Strength, Skill::Sword, Skill::Fists]
             .map(|skill| now.parish.man.skills.grown(skill));
-        bout.duel.feel(now.parish.vigour());
+        // He must put more into a cut with a dull edge. His fists lose nothing.
+        let man = &now.parish.man;
+        let dull = man
+            .sword
+            .as_ref()
+            .filter(|_| man.drawn && !bout.duel.boxes());
+        let edge = dull.map_or(1., |it| 1. - 0.12 * it.worn);
+        bout.duel.feel(now.parish.vigour() * edge);
         bout.duel.knows(Trained {
             strength,
             sword,
@@ -184,6 +191,12 @@ impl Fight {
         };
         let lands = |([by, _], did): &([usize; 2], Did)| *by == 0 && *did != Did::GaveUp;
         let blows = news.iter().filter(|it| lands(it)).count();
+        if skill == Skill::Sword
+            && blows > 0
+            && let Some(sword) = &mut now.parish.man.sword
+        {
+            sword.worn = (sword.worn + 0.01 * blows as f32).min(1.);
+        }
         now.parish.practise(skill, BLOW * blows as f32);
         // A new fight counts from the beginning.
         let warded = duel.warded();

@@ -1,5 +1,13 @@
 [
   { "id": "whetstone", "name": "Whetstone", "sort": "tool", "price": [4, 6], "kilograms": 0.4, "basis": "E Rogers I p. 541" },
   { "id": "sickle", "name": "Sickle", "sort": "tool", "price": [20, 24], "kilograms": 0.35, "basis": "E Rogers I p. 541 for the price. R for the weight" },
-  { "id": "hatchet", "name": "Hatchet", "sort": "tool", "price": [24, 24], "kilograms": 0.9, "basis": "E Rogers I p. 551 for the price. R for the weight" }
+  { "id": "hatchet", "name": "Hatchet", "sort": "tool", "price": [24, 24], "kilograms": 0.9, "basis": "E Rogers I p. 551 for the price. R for the weight" },
+  { "id": "tallow-candle", "name": "Tallow candle", "sort": "goods", "price": [1, 1], "kilograms": 0.075, "basis": "R six to the pound at six farthings, assets/story/work.json candle. C one filling of the horn lantern" },
+  { "id": "clay-pot", "name": "Clay pot with a lid", "sort": "goods", "price": [2, 3], "kilograms": 0.8, "basis": "C after the Chester toll, docs/story/work.md" },
+  { "id": "clay-jar", "name": "Large covered jar", "sort": "goods", "price": [4, 6], "kilograms": 1.35, "basis": "C twice the clay pot, docs/story/work.md" },
+  { "id": "ash-bowl", "name": "Ash bowl with a lid", "sort": "goods", "price": [3, 5], "kilograms": 0.36, "basis": "C after the clay pot and the turner in docs/history/rooms.md" },
+  { "id": "ash-box", "name": "Turned bread box", "sort": "goods", "price": [6, 8], "kilograms": 0.65, "basis": "C after the covered bowl, docs/story/work.md" },
+  { "id": "leather-pouch", "name": "Leather herb pouch", "sort": "goods", "price": [12, 20], "kilograms": 0.14, "basis": "C after pouches in a later London inventory, docs/story/work.md" },
+  { "id": "bit", "name": "Bridle bit", "sort": "goods", "price": [12, 20], "kilograms": 0.35, "basis": "C after a later London inventory, docs/story/work.md" },
+  { "id": "stirrups", "name": "Pair of stirrups", "sort": "goods", "price": [8, 16], "kilograms": 0.7, "basis": "C after a later London inventory, docs/story/work.md" }
 ]

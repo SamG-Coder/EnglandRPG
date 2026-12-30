@@ -12,5 +12,6 @@
   { "id": "russet-hood", "name": "Russet hood", "sort": "clothes", "slot": "hood", "shown": ["russet-wool-hood"], "lies": "folded-russet", "price": [36, 48], "kilograms": 0.45, "basis": "R, a quarter of Putnam B 4, a tunic with a hood" },
   { "id": "grey-hood", "name": "Grey hood", "sort": "clothes", "slot": "hood", "shown": ["grey-wool-hood"], "lies": "folded-grey", "price": [36, 48], "kilograms": 0.45, "basis": "R, a quarter of Putnam B 4, a tunic with a hood" },
   { "id": "madder-hood", "name": "Red hood", "sort": "clothes", "slot": "hood", "shown": ["madder-wool-hood"], "lies": "folded-russet", "price": [36, 48], "kilograms": 0.45, "basis": "R, a quarter of Putnam B 4, a tunic with a hood" },
-  { "id": "leather-girdle", "name": "Leather girdle", "sort": "clothes", "slot": "girdle", "shown": ["leather-girdle", "iron-buckle", "leather-purse"], "belted": ["sword-belt", "sword-buckle"], "price": [8, 16], "kilograms": 0.25, "basis": "C, no price found" }
+  { "id": "leather-girdle", "name": "Leather girdle", "sort": "clothes", "slot": "girdle", "shown": ["leather-girdle", "iron-buckle", "leather-purse"], "belted": ["sword-belt", "sword-buckle"], "price": [8, 16], "kilograms": 0.25, "basis": "C, no price found" },
+  { "id": "shoes", "name": "Pair of shoes", "sort": "clothes", "slot": "boots", "shown": ["laced-boot-right", "laced-boot-left"], "price": [24, 32], "kilograms": 0.65, "basis": "E Riley 1350, Rogers I p. 585 via assets/story/work.json. C weight and shared boot model" }
 ]

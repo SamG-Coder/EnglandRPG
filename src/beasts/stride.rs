@@ -15,6 +15,8 @@ const STEP: f32 = 1. / RATE;
 /// How fast he gets faster, by gait, and how fast he can stop.
 const GAINS: [f32; 3] = [0.9, 1.7, 2.2];
 const BRAKES: [f32; 3] = [1.5, 2.4, 3.2];
+/// The same with a rider who spurs him on.
+const SPURRED: [f32; 3] = [1.3, 2.4, 3.0];
 /// How fast he can turn, by gait, in radians a second, and how fast he gets
 /// into a turn.
 const TURNS: [f32; 3] = [0.95, 0.85, 0.65];
@@ -97,6 +99,8 @@ struct State {
 pub(crate) struct Strider {
     who: u32,
     size: f32,
+    /// Somebody rides him and wants him to be quick.
+    pub(crate) spurred: bool,
     /// The toes in the square stance.
     toes: [Vec3; 4],
     before: State,
@@ -115,12 +119,13 @@ fn heading(bearing: f32) -> Quat {
 }
 
 /// His speed and his turn after `dt` seconds in which he was asked for this.
-fn changes(g: usize, [speed, turn]: [f32; 2], want: Want, dt: f32) -> [f32; 2] {
-    let rate = if want.speed.abs() > speed.abs() {
-        GAINS
-    } else {
-        BRAKES
-    }[g] * dt;
+fn changes(gains: f32, g: usize, [speed, turn]: [f32; 2], want: Want, dt: f32) -> [f32; 2] {
+    let rate = dt
+        * if want.speed.abs() > speed.abs() {
+            gains
+        } else {
+            BRAKES[g]
+        };
     let most = TURNS[g];
     let ease = EASES * dt;
     [
@@ -201,12 +206,22 @@ impl Strider {
         Self {
             who,
             size,
+            spurred: false,
             toes,
             before: now.clone(),
             now,
             left_over: 0.,
             landed: vec![],
         }
+    }
+
+    /// How fast he gets faster now, by gait.
+    fn spurs(&self) -> [f32; 3] {
+        if self.spurred { SPURRED } else { GAINS }
+    }
+
+    fn gains(&self, gait: Gait) -> f32 {
+        self.spurs()[gait as usize]
     }
 
     pub(crate) fn at(&self) -> Vec2 {
@@ -249,6 +264,11 @@ impl Strider {
 
     pub(crate) fn speed(&self) -> f32 {
         self.now.speed
+    }
+
+    /// Radians a second to his left.
+    pub(crate) fn turns(&self) -> f32 {
+        self.now.turn
     }
 
     /// How much he does of what horses do who only stand there, up to one. He
@@ -328,7 +348,7 @@ impl Strider {
             } else {
                 Want { speed: 0., ..want }
             };
-            goes = changes(it.gait as usize, goes, asked, LOOK);
+            goes = changes(self.gains(it.gait), it.gait as usize, goes, asked, LOOK);
             bearing += goes[1] * LOOK;
             at += (heading(bearing) * Vec3::NEG_Y).truncate() * goes[0] * LOOK;
             left -= LOOK;
@@ -363,7 +383,7 @@ impl Strider {
         ground: &impl Fn(Vec2) -> f32,
         room: &impl Fn(Vec2, f32) -> bool,
     ) {
-        let (size, toes) = (self.size, self.toes);
+        let (size, toes, gains) = (self.size, self.toes, self.spurs());
         // A small horse does everything a little faster than a large one.
         let pace = size.sqrt();
         let it = &mut self.now;
@@ -373,7 +393,8 @@ impl Strider {
         let aim = f32::from(!wakes && it.rests > 1.5);
         it.calm += (aim - it.calm).clamp(-2.5 * STEP, 0.6 * STEP);
         let want = if it.calm > 0. { Want::default() } else { want };
-        [it.speed, it.turn] = changes(it.gait as usize, [it.speed, it.turn], want, STEP);
+        let g = it.gait as usize;
+        [it.speed, it.turn] = changes(gains[g], g, [it.speed, it.turn], want, STEP);
         let bearing = it.bearing + it.turn * STEP;
         let at = it.at + (heading(bearing) * Vec3::NEG_Y).truncate() * it.speed * STEP;
         if room(at, bearing) {
@@ -451,7 +472,7 @@ impl Strider {
                 let t = (1. - leg.phase).max(0.) / rate + 0.5 * holds[i / 2] * time;
                 let g = it.gait as usize;
                 let change = if want.speed.abs() > it.speed.abs() {
-                    GAINS
+                    gains
                 } else {
                     BRAKES
                 }[g];

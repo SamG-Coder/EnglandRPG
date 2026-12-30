@@ -10,12 +10,15 @@ use super::{
     stride::side,
     work::{Grip, Hand, Trunk, facing, part},
 };
-use crate::beasts::{Build, TRUNK};
+use crate::beasts::{Build, TRUNK, rein::Fist};
 use glam::{Quat, Vec2, Vec3};
 
 mod mount;
+mod reins;
 mod sway;
 use mount::Stage;
+pub(crate) use reins::Asks;
+use reins::Reins;
 use sway::Sway;
 
 /// Seconds to get up, and to get down again.
@@ -32,10 +35,16 @@ const LOOKS: Vec3 = Vec3::new(-0.766, -0.643, 0.);
 
 /// From the seat up to the middle between his hip joints.
 const SEATED: f32 = 0.10;
-/// How far pelvis, waist and chest lean forward in the saddle, in radians.
-const SITS: [f32; 3] = [-0.08, 0.07, 0.13];
-/// His shoulders come forward by so much with the reins in his hands.
-const COMES: f32 = 0.19;
+/// How far pelvis, waist and chest lean forward in the saddle, in radians, and
+/// how much more they do when she runs and when he stops her.
+const SITS: [f32; 3] = [-0.07, 0.04, 0.07];
+const RACES: [f32; 3] = [0.03, 0.20, 0.36];
+const STOPS: [f32; 3] = [-0.05, -0.11, -0.17];
+/// When she runs he takes some of his weight into the stirrups, in metres.
+const LIGHT: Vec3 = Vec3::new(0., 0., 0.006);
+/// His shoulders come forward by so much on the way up, and with the reins in
+/// his hands.
+const COMES: [f32; 2] = [0.19, 0.06];
 /// From a hip joint to the ankle: the way out, back and up, and how much of
 /// the straight leg that is.
 const LEG: Vec3 = Vec3::new(0.317, -0.150, -0.946);
@@ -43,15 +52,18 @@ const LONG: f32 = 0.945;
 /// How far out a knee and the toes look, in radians.
 const KNEES: f32 = 1.0;
 const TOES: f32 = 0.40;
-/// Where the reins go through his fists, from the middle between them, and
-/// the way that they run up there.
-const REIN: Vec3 = Vec3::new(0.033, 0.006, -0.012);
-const RUNS: Vec3 = Vec3::new(0., -0.96, -0.20);
-/// Where an elbow would like to be, as the right shoulder sees it.
-const ELBOW: Vec3 = Vec3::new(-0.30, 0.90, -0.3);
+/// The way that the reins run up through his left fist: his thumbs are on top
+/// and lean to each other.
+const RUNS: Vec3 = Vec3::new(-0.24, -0.46, 0.86);
+/// Where an elbow would like to be, as the right shoulder sees it: a hand's
+/// breadth or more away from his ribs, so that the arm can give.
+const ELBOW: Vec3 = Vec3::new(-0.86, 0.34, -0.38);
 
 pub(crate) struct Rider {
     sway: Sway,
+    reins: Reins,
+    /// Where the strap goes through his fists, right and left.
+    fists: Option<[Fist; 2]>,
     /// Where each foot wants its stirrup and how it is turned there, and how
     /// much of that holds.
     irons: [(Rigid, f32); 2],
@@ -61,6 +73,7 @@ impl Rider {
     /// They go on in a place whose measures lie so far from these.
     pub(crate) fn shift(&mut self, by: Vec3) {
         self.sway.shift(by);
+        self.reins.shift(by);
     }
 }
 
@@ -85,6 +98,8 @@ impl Rider {
     pub(crate) fn new() -> Self {
         Self {
             sway: Sway::default(),
+            reins: Reins::default(),
+            fists: None,
             irons: [(Rigid::ID, 0.); 2],
         }
     }
@@ -108,10 +123,12 @@ impl Rider {
         frame: &mut Frame,
         build: &Build,
         horse: &Frame,
-        up: f32,
+        (up, asks): (f32, Asks),
         dt: f32,
     ) {
         let up = up.clamp(0., 1.);
+        self.reins.follow(asks, dt);
+        self.fists = None;
         let trunk = Build::carries(horse, TRUNK);
         let turn = heading(horse.facing.unwrap_or(Quat::IDENTITY));
         let [seat, reins] = ["seat", "hands"].map(|name| build.rest(name).unwrap_or_default());
@@ -149,7 +166,10 @@ impl Rider {
             saddle,
             size,
             seat,
-            reins,
+            reins: self
+                .reins
+                .fists(reins, reins::mouth(build, horse, saddle, home)),
+            leans: self.reins.runs(),
             turned: yaw(into.rotation),
             up,
         };
@@ -182,7 +202,18 @@ impl Rider {
             place: back.then(saddle),
             size,
         }));
-        stage.hands(frame, home);
+        self.fists = Some(stage.hands(frame, home));
+    }
+
+    /// Hang the reins between the mouth of the horse and his hands.
+    pub(crate) fn holds(&mut self, build: &Build, horse: &mut Frame, dt: f32) {
+        let Some(fists) = self.fists else {
+            return;
+        };
+        let rings = build.rings(horse);
+        let ways = [0, 1].map(|i| [rings[i], fists[i].at]);
+        let sags = self.reins.sags(ways, dt);
+        build.rein(horse, fists, sags);
     }
 
     /// Take the stirrups of the frame of the horse to his feet. They hang

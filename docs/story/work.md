@@ -151,6 +151,14 @@ A test plays all of it on the real ground with the same keys and the same mouse 
 
 Reaping, the smithy, haggling and testing a blade are left out, because there is nothing to show them with. The three working days are much alike apart from the weather, the gate and the neighbours. Nicholas has his own face and a brown cote by now, but no leather apron. Nobody walks about except William, and nobody speaks aloud.
 
+## What the shops of York sell
+
+- **E** [The work ledger](../../assets/story/work.json) gives 6d to 8d for shoes from Riley and Rogers, and six farthings for a pound of tallow candles from the UCD list. **R** Six candles to a pound give a farthing each. **C** One fills our horn lantern. **R** The white loaf follows the weights in the ledger under `bread`. **C** We chose a halfpenny loaf and fixed its weight and how much it fills him.
+- **E** [HistoryExtra](https://www.historyextra.com/period/medieval/a-time-travellers-guide-to-medieval-shopping/) gives 15d for a side of bacon from Henry of Lancaster's accounts. **C** We allow fifteen to thirty portions to a side. That makes two to four farthings for one. The smaller portion of salt beef costs two to three. We let him buy both cooked. The salting tub is a [reconstruction](../history/rooms.md#the-shops-of-york).
+- **E** [Discover Medieval Chester](https://m.medievalchester.ac.uk/learn-more/objects/index.html) gives a dish and bowl worth a halfpenny in the Eastgate tolls. **C** We start a covered pot at that sum and charge twice as much for a large jar. The lighter turned vessels cost a little more. How many loaves the lids keep dry is our choice in [wet.rs](../../src/parish/wet.rs).
+- **E** [London's Trade in the Time of Richard III, table 5](https://www.scribd.com/document/984298892/24-Londons-Trade-in-the-Time-of-Richard-III) gives 2d a pair for stirrups, 3.7d for bits and 3.8d for assorted pouches in John Skirwith's inventory of 1486. **C** Our prices in [goods.json](../../assets/life/things/goods.json) use those later figures for scale. We have no York prices for them in 1368.
+- **C** [Each seller's share](../../tools/city/crowd.py), which days he buys more, and the differences in wear and price are ours. [Trade](../../src/parish/trade.rs) allows a little off for someone he traded with on an earlier day. While people still speak of a wrong he saw the player do, he asks more instead. A fixed price stays fixed. **C** How much less he tires with good clothes or horse gear on the [road](../../src/parish/road.rs), how the pouch slows [wilting](../../src/parish/herbs.rs), and what a dull blade costs him in a [fight](../../src/viewer/living/fight.rs) are rules for play.
+
 ## For a historian (HOLD)
 
 - **Wages.** The cases are Yorkshire charges of 1361 to 1364. We have no wage from Wharram in 1368 and none from the sickness of 1369.

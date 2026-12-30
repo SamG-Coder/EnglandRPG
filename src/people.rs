@@ -190,6 +190,9 @@ pub(crate) struct Piece {
     /// The items that lie over it and move by themselves. Under them it gives
     /// way a little.
     pub beneath: u32,
+    /// The items that it was fitted round and that it closes in without, down
+    /// to the skin: a belt that went over a shirt.
+    pub round: Option<(under::Round, u32)>,
     /// The faces of its file that lie deep under all of them, in rising order.
     /// In the scene they follow the others, as a part of their own.
     pub deep: std::sync::Arc<[u32]>,
