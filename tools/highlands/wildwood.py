@@ -212,7 +212,8 @@ def sward(land, near, walk):
     """The grass, thicker the nearer one comes to it: name and rows of copies."""
     found = {}
     box = walk[0][0]-30., walk[1][0]+10., walk[0][1]-30., walk[1][1]+20.
-    for cell, a, b, salt in ((.53, 0., 7.5, 771), (.95, 7.5, 20., 781), (1.7, 20., 36., 791)):
+    close, first, second = getattr(land, 'close', 1.), *getattr(land, 'broad', (7.5, 20.))
+    for cell, a, b, salt in ((.53*close, 0., first, 771), (.95*close, first, second, 781), (1.7*close, second, 36., 791)):
         x, y, i, j = spots(cell, box, salt, .5)
         far = near(x, y)
         on = (far >= a) & (far < b) & land.dry(x, y)
@@ -223,7 +224,7 @@ def sward(land, near, walk):
         tuft = noise(p, 2.1, 772)*.6+noise(p, .65, 773)*.4
         # by the loch none grows where the waves reach
         much = (1.-look['bare'])*(1.-.55*look['rock'])*(smooth((z-.95)/.4) if land.wet else 1.)*(1.-.45*land.wooded(x, y, z))
-        much *= .45+.75*smooth((blots(p, 6.5, 774)*.6+blots(p, 1.7, 775)*.4-.30)/.36)
+        much *= .45+.35*(close < 1.)+.75*smooth((blots(p, 6.5, 774)*.6+blots(p, 1.7, 775)*.4-.30)/.36)
         on = dice(i, j, salt+2) < much*1.15-.08
         x, y, z, i, j, tuft = (v[on] for v in (x, y, z, i, j, tuft))
         way, wet, bare = (look[k][on] for k in ('way', 'wet', 'bare'))

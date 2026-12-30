@@ -19,6 +19,7 @@ import glen  # noqa: E402
 import kit  # noqa: E402
 import nets  # noqa: E402
 import quick  # noqa: E402
+import standing  # noqa: E402
 import strone  # noqa: E402
 import underwood  # noqa: E402
 import weather  # noqa: E402
@@ -86,6 +87,25 @@ class Numbers(unittest.TestCase):
         at, way = farmland.line(strone.WAYS[0][0], .5)
         z = self.land.height(*at[-60:].T)
         self.assertLess(abs(np.diff(z)).max(), .45)
+
+    def test_a_boat_can_be_left_on_foot(self):
+        """From the edge of the water to the grass nothing is too steep to walk."""
+        run = np.arange(-1., 30., .25)
+        for x, y in ((-21., 100.), (-40., 114.), (-55., 128.)):
+            z = self.land.height(x-.62*run, y-.78*run)
+            self.assertLess(abs(np.diff(z)).max(), .25)
+
+    def test_water_stands_level_and_in_hollows_only(self):
+        x, y = np.meshgrid(np.linspace(-3., 3., 97), np.linspace(-3., 3., 97), indexing='ij')
+        # a trough that runs downhill, with one pit in it
+        z = .05*x+.1*y**2-.20*np.exp(-((x-.5)**2+y**2)/.3)
+        level = standing.hollows(z)
+        under = np.isfinite(level)
+        self.assertGreater(under.sum(), 20)
+        self.assertLess(np.hypot(x-.5, y)[under].max(), 1.)
+        self.assertEqual(len(np.unique(level[under])), 1)
+        self.assertTrue((z[under] < level[under]).all())
+        self.assertFalse(np.isfinite(standing.hollows(.05*x+.1*y**2)).any())
 
     def test_water_runs_down(self):
         for burn in self.land.burns:

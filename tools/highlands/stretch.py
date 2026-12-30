@@ -41,8 +41,14 @@ class Stretch(glen.Glen):
     stones = 0.
     wet = False
     lens = 2.
+    # how close the grass stands, against the land round the castle
+    close, broad = .72, (17., 30.)
+    # and how far from the road blade stands by blade
+    turf = 15.
     lush = .50
     bed = -1e9
+    # the earth beside standing water, once that is known
+    damp = None
 
     def __init__(self):
         self.leg = legs.Leg(self.name)
@@ -67,11 +73,15 @@ class Stretch(glen.Glen):
         """How much of the ground heather and moor grass have."""
         return np.zeros(len(p))
 
+    def ling(self, p):
+        """Where heather closes over the ground. Yellow grass has the rest."""
+        return np.zeros(len(p))
+
     def lie(self, x, y, z):
         """What the survey does not see of this country."""
         p = flat(x, y)
         near = smooth((1500.-np.hypot(x, y))/900.)
-        return near*(1.6*(noise(p, 62., 11)-.5)+.9*(noise(p, 21., 12)-.5)+.30*(noise(p, 6., 13)-.5)+.10*(noise(p, 1.8, 14)-.5)+.04*(noise(p, .6, 15)-.5))
+        return near*(1.6*(noise(p, 62., 11)-.5)+.9*(noise(p, 21., 12)-.5)+.30*(noise(p, 6., 13)-.5)+.15*(blots(p, 1.8, 14)-.5)+.07*(blots(p, .7, 15)-.5))
 
     def lying(self, x, y):
         return self.leg.at(x, y)
@@ -87,6 +97,8 @@ class Stretch(glen.Glen):
         z = self.shaped(x, y, self.base(x, y), look)
         for way in self.ways:
             z = way.cut(x, y, z, look)
+        if self.damp is not None:
+            look['wet'] = np.maximum(look['wet'], self.damp.at(x, y))
         r = np.hypot(x, y)
         look['z'] = np.where(r > 2500., z-heights.drop(r), z)
         return look
@@ -109,8 +121,8 @@ class Stretch(glen.Glen):
         fern = self.bracken(x, y, z)[:, None]
         grass += (np.array([.150, .078, .034])*np.exp(.6*(mid-.5))[:, None]-grass)*(.8*fern)
         heath = self.heath(p, z)[:, None]
-        ling = smooth((.6*broad+.4*slow-.40)/.18)[:, None]
-        brown = np.array([.078, .052, .038])*ling+np.array([.180, .132, .062])*(1.-ling)
+        ling = self.ling(p)[:, None]
+        brown = np.array([.056, .046, .031])*ling+np.array([.148, .118, .054])*(1.-ling)
         grass += (brown*np.exp(.7*(slow-.5))[:, None]-grass)*heath
         wood = self.wooded(x, y, z)[:, None]
         # fallen leaves under the trees
@@ -164,6 +176,7 @@ class Border(Stretch):
     bends = np.array([0., 0., 0., 0., -1.2, -4.0, -6.2, -6.0, -3.0, -.8, 0., 0., 0., 0.])
     soil = np.array([[.235, .175, .120], [.115, .084, .060]])
     grass = np.array([[.098, .108, .032], [.190, .160, .066]])
+    turf = 28.
     wheels, half = .085, 1.9
 
     @property
@@ -174,8 +187,8 @@ class Border(Stretch):
         p = flat(x, y)
         far = smooth((420.-np.hypot(x, y))/90.)*smooth((abs(x+3.)-9.)/4.)
         turn = 2.*np.pi*(x*.93+y*.37+1.8*np.sin(y/44.))/7.4
-        look['plough'] = far*smooth((blots(p, 90., 92)-.38)/.1)
-        return z+look['plough']*.17*np.cos(turn)
+        # Nobody has ploughed here for a lifetime: only the ridges are left, under grass.
+        return z+far*smooth((blots(p, 90., 92)-.38)/.1)*.17*np.cos(turn)
 
     def bracken(self, x, y, z):
         p = flat(x, y)
@@ -188,9 +201,9 @@ class Drumochter(Stretch):
     sides. There is not a tree and not a house."""
     name, seed = 'drumochter', 3
     bends = np.array([0., 0., 0., 0., -1.8, -4.6, -4.2, .6, 3.2, 1.0, 0., 0., 0., 0.])
-    soil = np.array([[.205, .180, .150], [.092, .080, .068]])
+    soil = np.array([[.150, .124, .096], [.066, .055, .045]])
     grass = np.array([[.120, .104, .044], [.178, .136, .066]])
-    wheels, half, stones = 0., .85, 1.
+    wheels, half, stones = 0., .72, 1.
 
     def lie(self, x, y, z):
         p = flat(x, y)
@@ -202,9 +215,54 @@ class Drumochter(Stretch):
     def heath(self, p, z):
         return .92*smooth((blots(p, 8., 95)*.5+blots(p, 2.4, 96)*.5-.16)/.2)
 
+    def ling(self, p):
+        q = p*[1., 1., 0.]
+        return smooth((.50*blots(q, 9., 1762)+.32*blots(q, 3.4, 1763)+.18*blots(q, 27., 1764)-.42)/.07)
+
+    def gullies(self, x, y):
+        """What the burns have cut into the sides of the pass, straight down as
+        water runs: the large ones and the small ones."""
+        r = np.hypot(x, y)
+        big, small = np.zeros(len(x)), np.zeros(len(x))
+        on = np.where((r > 130.) & (r < 6000.))[0]
+        if not len(on):
+            return big, small
+        x, y, e = x[on], y[on], 90.
+        gx, gy = (self.leg.at(x+e, y)-self.leg.at(x-e, y))/(2.*e), (self.leg.at(x, y+e)-self.leg.at(x, y-e))/(2.*e)
+        fall = np.hypot(gx, gy)
+        a, b = gx/np.maximum(fall, 1e-6), gy/np.maximum(fall, 1e-6)
+        p = flat(x, y)
+        s = np.stack([y*a-x*b+34.*(noise(p, 190., 116)-.5), .15*(x*a+y*b), 0.*x], 1)
+        ridge = lambda size, seed: 1.-abs(2.*noise(s, size, seed)-1.)
+        w = smooth((r[on]-130.)/160.)
+        big[on] = w*smooth((ridge(150., 117)-.84)/.13)*smooth((fall-.12)/.12)
+        small[on] = w*smooth((ridge(58., 118)-.84)/.13)*smooth((fall-.16)/.12)
+        return big, small
+
+    def cover(self, x, y, look, steep):
+        tone, share, rough, kind = super().cover(x, y, look, steep)
+        # From afar one sees fields of heather, grass and scree, and green beside the burns.
+        p = flat(x, y)
+        far = smooth((np.hypot(x, y)-110.)/170.)[:, None]
+        mid, fine, grain = blots(p, 74., 119), blots(p, 27., 120), blots(p, 9., 121)
+        ling = smooth((.45*mid+.35*fine+.20*grain-.44)/.08)[:, None]
+        hill = np.array([.072, .050, .040])*ling+np.array([.158, .124, .058])*(1.-ling)
+        green = smooth((blots(p, 120., 122)*.6+.4*fine-.60)/.06)[:, None]
+        hill += (np.array([.104, .108, .042])-hill)*(.7*green)
+        burn = look['burn'][:, None]
+        hill += (np.array([.066, .074, .030])-hill)*(.75*burn)
+        scree = (smooth((.5*blots(p, 52., 123)+.5*blots(p, 14., 124)-.60)/.05)*smooth((steep-.28)/.2))[:, None]
+        hill += (np.array([.150, .138, .122])-hill)*(.75*scree)
+        hill = hill*np.exp(.45*(fine-.5)+.40*(grain-.5)+.30*(noise(p, 3.7, 125)-.5))[:, None]
+        hill += (np.array([.78, .80, .83])-hill)*look['snow'][:, None]
+        return tone+(hill-tone)*far, share, rough, kind
+
     def shaped(self, x, y, z, look):
         p = flat(x, y)
         near = smooth((1100.-np.hypot(x, y))/400.)
+        burns, small = self.gullies(x, y)
+        z = z-5.5*burns-1.9*small
+        look['burn'] = np.maximum(burns, .7*small)
         off = smooth((abs(x+1.)-2.4)/2.)
         # Water has cut runnels into the peat and left banks between them.
         run = 1.-abs(2.*(.6*noise(p*[1., .45, 0.], 7.5, 97)+.4*blots(p, 5.2, 98))-1.)
@@ -212,13 +270,13 @@ class Drumochter(Stretch):
         z = z-.52*hag*(.6+.8*noise(p, 1.4, 99))+hag*(.12*(noise(p, .55, 107)-.5)+.05*(noise(p, .2, 108)-.5))
         look['peat'], look['bare'] = hag, np.maximum(look['bare'], .9*hag)
         look['wet'] = np.maximum(look['wet'], hag*smooth((blots(p, 5., 100)-.55)/.1))
-        # Snow lies where the wind has left it, thicker higher up.
+        # The first snow lies on the tops, where the wind has left it, and none by the path.
         drift = .55*blots(p, 24., 101)+.30*blots(p, 6.5, 102)+.15*blots(p, 1.5, 103)
         # Far away only the large fields of it are seen, in the lee of the ridges.
         r = np.hypot(x, y)
         broad = .52*blots(p, 310., 109)+.30*blots(p, 120., 110)+.18*blots(p*[1., 2.4, 0.], 46., 111)
         drift += (broad-drift)*smooth((r-160.)/260.)
-        look['snow'] = smooth((drift-.76+.34*smooth((z-60.)/260.))/.035)*np.where(np.hypot(x, y) < 5200., 1., .6)*off
+        look['snow'] = smooth((drift-.76+.34*smooth((z-60.)/260.))/.035)*np.where(np.hypot(x, y) < 5200., 1., .6)*smooth((z-190.)/110.)
         look['rock'] = smooth((blots(p, 19., 104)*.6+blots(p, 5., 105)*.4-.70)/.05)*(1.-hag)*off
         return z+.05*look['snow']
 

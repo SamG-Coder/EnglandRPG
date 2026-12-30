@@ -16,20 +16,37 @@ sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent/'city'), str(HERE.p
 import boulders  # noqa: E402
 import ground as city_ground  # noqa: E402
 import loch  # noqa: E402
+import standing  # noqa: E402
 import street  # noqa: E402
 import stretch  # noqa: E402
 import urquhart  # noqa: E402
 import wildwood  # noqa: E402
 import wood  # noqa: E402
 from path import dice  # noqa: E402
-from quick import blots  # noqa: E402
+from quick import blots, noise  # noqa: E402
 from weather import smooth  # noqa: E402
 from wildwood import choose, spots  # noqa: E402
 
 # how far he can walk about beside the road, west and south, east and north
 ROOM = np.array([-34., -96.]), np.array([34., 98.])
-LAND = ('stretch', 'glen', 'strone', 'legs', 'heights', 'quick', 'evenly')
+LAND = ('stretch', 'glen', 'strone', 'legs', 'heights', 'quick', 'evenly', 'standing')
 OAKS = {'oak': .46, 'holly': .13, 'thorn': .12, 'hazel': .12, 'birch-gold': .11, 'ash-wide': .06}
+
+
+def weathered(mesh, k):
+    """A stone that has lain in the open since the ice: grey-brown, with lichen on
+    it, and dark with earth below."""
+    v, f = mesh.arrays()
+    v = v.copy()
+    p = v[:, :3]
+    grey = v[:, 6:9].mean(1, keepdims=True)
+    tone = (.45*v[:, 6:9]+.55*grey*[1.06, 1., .90])*.66
+    pale = smooth((noise(p, .085, 950+k)*.6+noise(p, .03, 970+k)*.4-.60)/.05)*smooth((v[:, 5]+.1)/.4)
+    tone += (np.array([.235, .240, .205])-tone)*(.62*pale)[:, None]
+    high = (p[:, 2]-p[:, 2].min())/np.ptp(p[:, 2])
+    v[:, 6:9] = tone*(.45+.55*smooth((high-.22-.25*(noise(p, .09, 990+k)-.5))/.25))[:, None]
+    mesh.parts, mesh.faces, mesh.count = [v], [f], len(v)
+    return mesh
 
 
 class Leg(urquhart.Place):
@@ -54,7 +71,12 @@ class Leg(urquhart.Place):
 
     def earth(self):
         box = -2304., 2304., -2304., 2304.
-        levels = [(.0625, 0., .12, 0.), (.125, .05, 1.6, .003), (.25, 1.4, 21., .008), (.5, 20., 38., .02), (1., 37., 90., .06), (4., 86., 560., .20), (16., 540., 9e9, .7)]
+        if self.name == 'galtres':
+            # The road is clay: what has fallen as rain stands in the ruts and in the ditch.
+            pools, self.land.damp = standing.sheet(self.land, (-13., 13., ROOM[0][1]-40., ROOM[1][1]+40.), lambda look: (look['bare'] > .35) | (look['wet'] > .3))
+            self.roles['Standing water'] = 'water'
+            self.beside('Standing water', pools)
+        levels = [(.0625, 0., .12, 0.), (.125, .05, 1.6, .003), (.25, 1.4, 21., .008), (.5, 20., 38., .02), (1., 37., 90., .06), (4., 86., 760., .20), (8., 740., 1500., .40), (16., 1470., 9e9, .7)]
         jobs = [(f'Ground | {level[0]}', (f'{self.name} ground {level[0]}', level),
                  lambda level=level: self.land.sheets([level], box, self.near, self.own('earth', *level))) for level in levels]
         jobs.append(('Mountains', (f'{self.name} mountains', ), lambda: self.land.mountains(1900., 11200.)))
@@ -94,7 +116,7 @@ class Leg(urquhart.Place):
         for name, q in copies.items():
             self.borrow(name).extend(q.tolist())
         print('plants', len(self.plants), 'tufts', sum(map(len, copies.values())), flush=True)
-        self.underfoot(lambda x, y: urquhart.trodden(self.land.ways, x, y), (-36., 36., -150., 150.), 11.)
+        self.underfoot(lambda x, y: urquhart.trodden(self.land.ways, x, y), (-36., 36., -150., 150.), self.land.turf)
 
     def grow_galtres(self):
         wooded = self.land.wooded
@@ -107,16 +129,23 @@ class Leg(urquhart.Place):
 
     def grow_border(self):
         p = lambda x, y: np.stack([x, y, 0.*x], 1)
-        return [self.stand(15., (-300., 300., -300., 300.), 1731, lambda x, y, look: .16*smooth((blots(p(x, y), 60., 1732)-.52)/.08), {'thorn': .7, 'sloe': .3}, (.40, .72), off=9.),
-                self.stand(1.1, (-60., 60., -150., 150.), 1741, lambda x, y, look: .55*self.land.bracken(x, y, look['z']), {'bracken-dry': 1.}, (.5, .95), .03, 1.2),
-                self.stand(1.2, (-50., 50., -140., 140.), 1751, lambda x, y, look: .30*smooth((blots(p(x, y), 11., 1752)-.62)/.06), {'rush': .7, 'moor-grass': .3}, (.6, 1.1), .02, 1.)]
+        # Sheep and wind keep the bushes low, and they stand together in thickets.
+        bushes = lambda x, y, look: smooth((blots(p(x, y), 60., 1732)-.50)/.08)*smooth((blots(p(x, y), 13., 1733)-.50)/.10)
+        # Rushes stand close to each other where the water stays, and none between.
+        damp = lambda x, y: smooth((blots(p(x, y), 11., 1752)-.52)/.07)*smooth((blots(p(x, y), 2.8, 1753)-.40)/.12)
+        return [self.stand(3.6, (-300., 300., -300., 300.), 1731, lambda x, y, look: .55*bushes(x, y, look), {'sloe': 1.}, (.30, .74), off=8.),
+                self.stand(.80, (-70., 70., -160., 160.), 1741, lambda x, y, look: .72*self.land.bracken(x, y, look['z']), {'bracken-dry': 1.}, (.5, .95), .03, 1.2),
+                self.stand(.40, (-56., 56., -145., 145.), 1751, lambda x, y, look: .66*damp(x, y), {'rush': 1.}, (.26, .60), .02, .8),
+                self.stand(.85, (-56., 56., -145., 145.), 1756, lambda x, y, look: .34*(1.-damp(x, y))*smooth((blots(p(x, y), 7., 1757)-.44)/.12), {'moor-grass': 1.}, (.34, .78), .02, .8)]
 
     def grow_drumochter(self):
         p = lambda x, y: np.stack([x, y, 0.*x], 1)
-        dry = lambda look: (1.-look['peat'])*(1.-look['rock'])*(1.-smooth(look['wet']))
-        return [self.stand(.80, (-48., 48., -140., 140.), 1761, lambda x, y, look: .50*dry(look)*smooth((blots(p(x, y), 6.5, 1762)-.44)/.10), {'heather': .5, 'heather-wide': .5}, (.7, 1.45), .03, .25),
-                self.stand(1.9, (-120., 120., -210., 210.), 1771, lambda x, y, look: .5*(abs(x) > 46.)*dry(look)*smooth((blots(p(x, y), 6.5, 1762)-.44)/.10), {'heather': .5, 'heather-wide': .5}, (1.2, 2.1), .04, 1.),
-                self.stand(.95, (-48., 48., -140., 140.), 1781, lambda x, y, look: .34*(1.-look['peat'])*smooth((.62-blots(p(x, y), 6.5, 1762))/.16), {'moor-grass': 1.}, (.55, 1.15), .02, .15)]
+        ling = lambda x, y, look: self.land.ling(p(x, y))*(1.-look['peat'])*(1.-look['rock'])*(1.-smooth(look['wet']))
+        heather = {'heather': .5, 'heather-wide': .5}
+        return [self.stand(.62, (-48., 48., -140., 140.), 1761, lambda x, y, look: .86*ling(x, y, look), heather, (.70, 1.45), .03, .25),
+                self.stand(1.25, (-130., 130., -220., 220.), 1771, lambda x, y, look: .80*((abs(x) > 47.) | (abs(y) > 139.))*ling(x, y, look), heather, (1.2, 2.1), .04, 1.),
+                self.stand(1.15, (-130., 130., -220., 220.), 1785, lambda x, y, look: .62*((abs(x) > 47.) | (abs(y) > 139.))*(1.-look['peat'])*(1.-look['rock'])*(1.-ling(x, y, look)), {'moor-grass': 1.}, (.9, 1.6), .03, 1.),
+                self.stand(.78, (-48., 48., -140., 140.), 1781, lambda x, y, look: .56*(1.-look['peat'])*(1.-look['rock'])*(1.-ling(x, y, look)), {'moor-grass': 1.}, (.45, 1.15), .02, .15)]
 
     # what lies there and what people have made
 
@@ -130,7 +159,8 @@ class Leg(urquhart.Place):
         x, y, i, j = spots(cell, (-46., 46., -140., 140.), 1791)
         look = self.land.form(x, y)
         off = self.clear(x, y, 20.)
-        much = (.10+.35*np.exp(-np.maximum(off, 0.)/1.6)) if not self.land.stones else (.16+.5*look['rock']+.25*np.exp(-np.maximum(off, 0.)/1.2))
+        # In the clay of the vale lie few.
+        much = (.10+.35*np.exp(-np.maximum(off, 0.)/1.6))*(.35 if self.name == 'galtres' else 1.) if not self.land.stones else (.16+.5*look['rock']+.25*np.exp(-np.maximum(off, 0.)/1.2))
         on = (dice(i, j, 1793) < much) & (off > -.35) & (look['snow'] < .4)
         x, y, i, j, z, off = (v[on] for v in (x, y, i, j, look['z'], off))
         r = size[0]*(size[1]/size[0])**(dice(i, j, 1794)**2.2)
@@ -142,8 +172,8 @@ class Leg(urquhart.Place):
         dx, dy = self.land.slope(x, y, .3)
         for a, b, c, s, k, m, u, v in zip(x, y, z, r, i, j, dx, dy):
             n = int(dice(k, m, 1795)*boulders.MANY)
-            self.prototype(f'Boulder {n:02}', lambda n=n: boulders.boulder(self.own('boulder', n), n)).append(
-                [a, b, c-.10*s, 6.28*float(dice(k, m, 1796)), max(s/boulders.SIZE, .12), float(np.clip(u, -.9, .9)), float(np.clip(v, -.9, .9))])
+            self.prototype(f'Boulder {n:02}', lambda n=n: weathered(boulders.boulder(self.own('boulder', n), n), n)).append(
+                [a, b, c-(.08+.26*float(dice(k, m, 1797)))*s, 6.28*float(dice(k, m, 1796)), max(s/boulders.SIZE, .12), float(np.clip(u, -.9, .9)), float(np.clip(v, -.9, .9))])
             if s > .30:
                 self.solid.append(city_ground.rectangle((a, b), (1., 0.), (.7*s, .6*s)))
 

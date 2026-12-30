@@ -360,9 +360,13 @@ class Way:
             # two pairs of ruts, now one of them deeper and now the other
             for side, much in ((0., 1.), (.62*np.sin(run/23.+self.seed), .55)):
                 line = off-side-.35*(noise(np.stack([run, 0.*run, 0.*run], 1), 9., self.seed+7)-.5)
-                rut = np.exp(-(abs(abs(line)-.73)/.145)**2.6)
-                deep = self.wheels*much*(.5+.9*noise(p, 2.6, self.seed+8))
-                bed -= deep*rut-.25*deep*np.exp(-((abs(line)-1.)/.13)**2)
+                # Each wheel has a line of its own, now deep, now worn away, and its edges break.
+                own = p+np.sign(line)[:, None]*[17., 5., 0.]
+                line = line+.07*(noise(own, .85, self.seed+12)-.5)+.045*(noise(own, .30, self.seed+13)-.5)
+                wide = .135*(.70+.80*noise(own, 1.6, self.seed+14))
+                rut = np.exp(-(abs(abs(line)-.73)/wide)**2.6)
+                deep = self.wheels*much*1.45*smooth((.6*noise(own, 3.4, self.seed+8)+.4*noise(own, 1.2, self.seed+15)-.24)/.46)
+                bed -= deep*rut-.55*deep*np.exp(-((abs(line)-.73-wide-.13)/.11)**2)*smooth((noise(own, .62, self.seed+16)-.42)/.22)
                 look['wet'][on] = np.maximum(look['wet'][on], rut*much*smooth((blots(p, 4.1, self.seed+9)-.38)/.34)*smooth(-out/.5))
         w = smooth(1.-out/np.maximum(2.2+.8*abs(z[on]-level), .5))*end*(1.-court)
         ford = look['stream'][on] if 'stream' in look else 0.

@@ -152,11 +152,12 @@ def moss(rng):
     """A few cushions side by side."""
     m = kit.Mesh()
     for _ in range(int(rng.integers(3, 8))):
-        at, r = rng.normal(0., .16, 2), rng.uniform(.05, .14)
-        a, t = np.meshgrid(np.linspace(0., 2.*np.pi, 15), np.linspace(0., 1., 7), indexing='ij')
+        at, r = rng.normal(0., .13, 2), rng.uniform(.05, .11)
+        a, t = np.meshgrid(np.linspace(0., 2.*np.pi, 15), np.linspace(0., 1.35, 7), indexing='ij')
         q = np.stack([np.cos(a).ravel()*t.ravel()*r, np.sin(a).ravel()*t.ravel()*r, 0.*a.ravel()], 1)+[*at, float(rng.uniform(0., 30.))]
         edge = 1.+.5*(noise(np.stack([np.cos(a).ravel(), np.sin(a).ravel(), q[:, 2]], 1), .8, 1611)-.5)
-        z = .34*r*(1.-t.ravel()**2.2)+.012*(noise(q, .03, 1612)-.5)-.006
+        # Its rim goes down into the earth, so that no edge lies on it.
+        z = .52*r*(1.-t.ravel()**2)+.016*(noise(q, .03, 1612)-.5)-.004
         p = np.stack([at[0]+(q[:, 0]-at[0])*edge, at[1]+(q[:, 1]-at[1])*edge, z], 1)
         grid = p.reshape(*a.shape, 3)
         n = unit(np.cross(np.gradient(grid, axis=1), np.gradient(grid, axis=0))+1e-9)

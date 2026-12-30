@@ -222,10 +222,10 @@
    "seed": 8120,
    "height": 6.2,
    "radius": 0.1,
-   "start": 0.12,
+   "start": 0.24,
    "spread": 0.46,
-   "lift": 0.52,
-   "bend": 0.5,
+   "lift": 0.66,
+   "bend": 0.3,
    "branches": 17,
    "forks": 6,
    "density": 0
