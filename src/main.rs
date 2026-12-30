@@ -86,6 +86,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --mesh-cache-mib N  limit immutable shading vertices in device memory, 0 keeps all resident
   --plantings FILE   append transforms for a site's existing TreeGen species
   --resident FILE    add one fitted HumanGenProc exterior to a Village inspection
+  --nobody FILE      fit the native Nobody head and groom to the first --resident
   --opponent FILE    add a second fitted resident and enable sword combat
   --neighbour FILE   add somebody who only lives there, up to two
   --work             four days of work for a sword, with the opponent as the smith
@@ -143,6 +144,7 @@ struct Options {
     mesh_stream: Option<PathBuf>,
     plantings: Option<PathBuf>,
     resident: Option<PathBuf>,
+    nobody: Option<PathBuf>,
     opponent: Option<PathBuf>,
     neighbours: Vec<PathBuf>,
     combat: combat::Settings,
@@ -203,6 +205,7 @@ impl Options {
             mesh_stream: None,
             plantings: None,
             resident: None,
+            nobody: None,
             opponent: None,
             neighbours: vec![],
             combat: Default::default(),
@@ -309,6 +312,10 @@ impl Options {
                 "--resident" => {
                     ensure!(s.resident.is_none(), "repeated --resident");
                     s.resident = Some(next()?.into());
+                }
+                "--nobody" => {
+                    ensure!(s.nobody.is_none(), "repeated --nobody");
+                    s.nobody = Some(next()?.into());
                 }
                 "--third-person" => s.third_person = true,
                 "--work" => s.work = true,
@@ -1089,6 +1096,7 @@ fn read(o: &Options, shown: bool) -> Result<Scene> {
             added: &added,
             beasts: &beasts,
             crowd: crowd.as_deref(),
+            nobody: o.nobody.as_deref(),
         },
     )?;
     if let Some(path) = &o.elder {

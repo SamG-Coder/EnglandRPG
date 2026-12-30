@@ -59,6 +59,10 @@ vec3 connection(Hit h,vec3 o,vec3 d,int reflectAt,out uint terminal,out uint pig
         d=wi;
         if(!traceFrom(o,d,0.,10000.,false,h)) {
 #ifdef OPEN_SKY
+            // The measured tear film is integrated over the sky and solar
+            // disc by eyeLight(). Leave the sharp refracted path intact.
+            if(level==0 && reflectAt==0 && a.tex.y>0. &&
+               materialLayer(objects[outer].flags)==EYES_LAYER)return vec3(0.);
             if(used && frame.daylight.w>0.)return weight*(daylight(d)+solarDisc(o,d));
 #endif
             break;

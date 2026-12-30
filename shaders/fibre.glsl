@@ -12,6 +12,7 @@ const float FIBRE_THROUGH=.28;  // broad light leaving by the far side
 const float FIBRE_BODY=.95;     // keeps the authored colour at front light
 const float FIBRE_SHEEN=.35;    // worn, dusty scales reflect less than clean ones
 const float FIBRE_GLOW=.25;     // light of a lamp passing straight through
+#include "nobody_fibre.glsl"
 
 float fibreRidge(float x,float width) {
     return exp(-.5*sq(x/width))/(2.5066283*width);
@@ -75,6 +76,13 @@ vec3 fibreResponse(Surface s,vec3 wo,vec3 wi,bool lamp,out float pdf,out vec3 gl
     float halfTurn=sqrt(.5+.5*turn);
     float lean=max(.25,sqrt(.5+.5*(ci*co+si*so)));
     pdf=ci*fibreWrap(turn,s.transmit)/PI;
+    if(s.film.w<0.) {
+        // Match the native portrait renderer's four directional lobes.
+        // The broad component from nearby skin is traced in this scene.
+        Fibre strand=fibreInit(s);
+        glossyTerm=fibreBSDF(strand,axis,wi,wo)*s.metalShare;
+        return glossyTerm;
+    }
     float x=si+so,width=max(.04,s.alpha);
     float v=1.-sqrt(clamp(.5+.5*dot(wo,wi),0.,1.));
     // The rough scales soften the mirror-like rise towards grazing light.

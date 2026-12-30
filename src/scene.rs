@@ -21,6 +21,7 @@ pub(crate) mod hair;
 mod landscape;
 pub(crate) mod layer_index;
 pub(crate) mod mesh_merge;
+mod nobody;
 pub(crate) mod objects;
 pub(crate) mod resident;
 mod section;
@@ -343,6 +344,7 @@ fn read_geometry(
 /// into the rooms, and the horses, each with his `horse.json`.
 #[derive(Clone, Copy, Default)]
 pub struct Stable<'a> {
+    pub nobody: Option<&'a Path>,
     /// The yard, the rooms, and land beyond the village, each like the others.
     pub added: &'a [&'a Path],
     pub beasts: &'a [&'a Path],
@@ -440,7 +442,7 @@ impl Scene {
         stable: Stable<'_>,
     ) -> Result<Self> {
         let bare = plants.is_none() && residents.is_empty() && objects.is_empty();
-        if bare && stable.added.is_empty() {
+        if bare && stable.added.is_empty() && stable.nobody.is_none() {
             ensure!(neighbours.is_empty(), "neighbours need a resident");
             return match pages {
                 None => Self::load(path),
@@ -502,6 +504,7 @@ impl Scene {
             "little endian data required"
         );
         if path.extension().is_some_and(|e| e == "treegen") {
+            ensure!(stable.nobody.is_none(), "Nobody requires a scene header");
             ensure!(residents.is_empty(), "resident requires a site");
             ensure!(plants.is_none(), "additional plantings require a site");
             ensure!(
@@ -543,7 +546,15 @@ impl Scene {
             added,
             beasts,
             crowd,
+            nobody,
         } = stable;
+        ensure!(
+            nobody.is_none() || !residents.is_empty(),
+            "--nobody requires --resident"
+        );
+        let mut head = nobody
+            .map(|path| nobody::open(path, &mut capacity))
+            .transpose()?;
         let book = (crowd.map(|file| crate::crowd::Book::open(file).map(std::sync::Arc::new)))
             .transpose()?;
         let mut added = (added.iter())
@@ -738,6 +749,10 @@ impl Scene {
         for (k, (outfit, able)) in outfits.into_iter().zip(able).enumerate() {
             let manner = (k + 1).saturating_sub(residents.len());
             outfit.append(&mut scene, manner as u32, able)?;
+            if let Some(head) = head.take() {
+                head.fit(&mut scene, k)?;
+                crate::load_mark("Nobody fitted to resident");
+            }
             crate::load_mark(format_args!("man {k}"));
         }
         for (k, beast) in herd.into_iter().enumerate() {

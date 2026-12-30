@@ -128,6 +128,25 @@ To use another prepared walking fit, pass its manifest directly to the engine.
 .\out\EnglandRPG.exe --village --third-person --resident out/people/player/resident.json
 ~~~
 
+### Nobody on a fitted body
+
+Use a head exported by the native C++ generator. Keep the matching `Resident.skin` beside `Resident.nobody`. The importer cuts away the bust below the neck and fits the face, eyes and groom to the first walking resident. The original wardrobe, body, skeleton and cloth simulation come from the resident files. The 58-year-old head was fitted to `english-146931` with a linen shirt, blue wool cote, grey wool hose, waxed boots and a leather girdle.
+
+~~~powershell
+.\target\release\englandrpg.exe out/holding/village.json --view --plantings out/holding/village.plants.json --third-person --resident out/people/second/resident.json --nobody out/Resident.nobody
+~~~
+
+To take pictures without opening a window, run the following in PowerShell 7 after building the renderer and preparing the Village, DLSS and resident. The script uses the resident's own walk and writes the unedited final frame of each shot, a route, a renderer report and a capture manifest. Choose a new output directory each time.
+
+~~~powershell
+.\tools\nobody.ps1 -File out/Resident.nobody -Resident out/people/second/resident.json -Village out/holding/village.json -Destination out/NobodyShots
+.\tools\nobody.ps1 -File out/Resident.nobody -Resident out/people/second/resident.json -Village out/holding/village.json -Destination out/NobodyWalk -Walk -Width 1920 -Height 1080
+~~~
+
+The second command records a continuous 60 fps walk and uses FFmpeg to encode it as a silent MP4. The replay keeps the full RGBA stream for inspection. Allow 2.5 GB for the default resident's walk at 1080p.
+
+Use a single fitted walking resident. The neck and its fibres deform with the skeleton. The eyes, mouth and upper groom follow the head as a unit, without independent facial animation. The fit does not transfer the original resident's facial wounds or dialogue rig. To verify the seam and the clothing against your actual files, set `ENGLANDRPG_NOBODY` and `ENGLANDRPG_RESIDENT` to the two input paths, then run `cargo test --release scene::nobody -- --include-ignored --nocapture`.
+
 ### The working week
 
 Four days in September 1368 with two or more fitted residents. The smith has William's sword, and he earns the price back by carrying dough to the common oven. It lasts about ten minutes. What it stands for and what is left out is in [work and prices](story/work.md#the-first-playable-piece).

@@ -12,9 +12,10 @@ struct Lids {
     float place;     // millimetres along the lower lid where tears are near
 };
 
-// The globe and its film are charted and its shell is clear. The lining of
-// the lids is neither.
-bool lidLining(Vertex a) { return a.tex.z==-1.; }
+// Vertex-painted globes and menisci both use the Eyes layer. The meniscus
+// reaches the lid and must stop a lid-distance ray, unlike the globe.
+bool meniscus(Vertex a) { return a.tex.z==-1. && a.tex.x==-2.; }
+bool lidLining(Vertex a) { return a.tex.z==-1. && a.tex.x!=-1.; }
 float alongLid(Vertex a,Vertex b,Vertex c,vec3 at) {
     return skinPlaced(a)?dot(at,vec3(skinRest(a).x,skinRest(b).x,skinRest(c).x)):0.;
 }
@@ -141,7 +142,14 @@ void eyeWhite(Hit h,vec3 d,vec3 n,inout vec3 m,inout vec3 rho,inout float roughn
 // the temporal pass takes each hit for an outlier and cuts it.
 void eyeSurface(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,vec3 n,inout vec3 m,inout vec3 rho,
                 inout float roughness,inout float spec,inout vec4 film) {
-    if(a.tex.z>=0.)eyeWhite(h,d,n,m,rho,roughness,spec);
+    if(meniscus(a)) {
+        // siviAg supplies the curved wet surface itself. Keep its edge
+        // colour, tear coverage and authored GGX alpha. Reapplying the
+        // synthetic scleral fold here would wash out that narrow strip.
+        m=normalize(n-d*max(0.,.06+dot(n,d)));
+        roughness=sqrt(max(.01,roughness));
+    }
+    else if(!lidLining(a))eyeWhite(h,d,n,m,rho,roughness,spec);
     else if(skinPlaced(a))lidRim(h,a,b,c,d,n,m,roughness,spec);
     else return;
     film=vec4(max(.01,sq(roughness)),1.,spec,2.);

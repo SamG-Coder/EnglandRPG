@@ -13,7 +13,7 @@ use std::ops::Range;
 /// A strand is a tube of rings with this many points.
 pub(crate) const RING: usize = 3;
 /// The faces from one ring to the next, as the fitting writes them.
-const TUBE: [u32; 18] = [0, 1, 3, 3, 1, 4, 1, 2, 4, 4, 2, 5, 2, 0, 5, 5, 0, 3];
+pub(super) const TUBE: [u32; 18] = [0, 1, 3, 3, 1, 4, 1, 2, 4, 4, 2, 5, 2, 0, 5, 5, 0, 3];
 pub(crate) const SIDES: usize = TUBE.len() / 3;
 
 /// The end of the scene, where there is nothing but hair.
@@ -60,8 +60,15 @@ impl Scene {
         let own = |p: &&Part| matches!(p.kind, Kind::Head | Kind::Skinned) && !p.lent;
         let part = self.parts.iter().filter(own).min_by_key(|p| p.first)?;
         let ids = &self.indices[3 * part.first as usize..][..3 * part.count as usize];
+        // Trimming a skin surface can leave a few unreferenced points at
+        // the beginning. Its deformation binding still owns the whole run.
+        let first = *ids.iter().min()?;
+        let bound = self
+            .actors
+            .get(part.actor)
+            .and_then(|actor| actor.pieces.iter().map(|piece| piece.range.start).min());
         Some(People {
-            vertex: *ids.iter().min()?,
+            vertex: bound.map_or(first, |i| i.min(first)),
             triangle: part.first,
         })
     }
@@ -140,6 +147,17 @@ impl Moves {
 /// Bring the hair of everybody to the end. Parts keep their numbers.
 pub(crate) fn gather(scene: &mut Scene) {
     let mut hair: Vec<(usize, Range<u32>)> = vec![];
+    // Round threads share one specular value. For a replaced head, keep
+    // the large native groom in that format. Any other fibres with a
+    // different reflectance stay as their original triangles.
+    let groom = scene.parts.iter().find(|p| {
+        p.layer == Some(Layer::Hair) && p.name.starts_with("Nobody | ") && !p.lent && !p.spare
+    });
+    let preferred = groom.map(|p| {
+        scene.vertices[scene.indices[3 * p.first as usize] as usize]
+            .normal
+            .w
+    });
     let mut specular = 0.;
     for (i, part) in scene.parts.iter().enumerate() {
         if part.layer != Some(Layer::Hair) || part.spare || part.lent {
@@ -149,11 +167,16 @@ pub(crate) fn gather(scene: &mut Scene) {
         let Some(points) = tubes(ids) else { continue };
         let own = &scene.vertices[points.start as usize..points.end as usize];
         if hair.is_empty() {
-            specular = own[0].normal.w;
+            specular = preferred.unwrap_or(own[0].normal.w);
         }
-        // Only what the card can tell from its colour and roughness alone.
+        // The native groom also supplies signed per-ring pigments. Other
+        // hair must still be representable by colour and roughness alone.
+        let native = part.name.starts_with("Nobody | ");
         let plain = |v: &Vertex| {
-            v.uv == Vec4::new(0., 0., -1., 0.) && v.color.w == 0. && v.normal.w == specular
+            let pigment = native && v.uv.is_finite() && v.uv.z == -1. && v.uv.w == 0.;
+            (pigment || v.uv == Vec4::new(0., 0., -1., 0.))
+                && v.color.w == 0.
+                && v.normal.w == specular
         };
         if hair.last().is_none_or(|h| h.1.end <= points.start) && own.iter().all(plain) {
             hair.push((i, points));

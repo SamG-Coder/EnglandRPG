@@ -34,6 +34,8 @@ struct Hair {
     uint first;     // its first face
     float specular; // of all hair
     uint end;       // one more than the last face
+    uint pigmentCount;
+    uvec2 pigments; // optional signed float pair per ring
 };
 // Everything else of people, see bodies.glsl.
 struct Bodies {

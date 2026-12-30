@@ -9,7 +9,7 @@ struct Surface {
     float spec, alpha, transmit, metalShare;
     bool groove, sloped;
     vec3 axis;
-    vec4 film; // skin and eyes only, see skin_surface.glsl
+    vec4 film; // positive w for skin/eyes, negative for fibre pigments
 };
 #include "fibre.glsl"
 #include "skin_surface.glsl"
@@ -290,8 +290,17 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
             float reach=eyeRay?eyePixel(d,h.t)/(.003*sqrt(max(.02,abs(dot(d,ng))))):0.;
             if(clay>0.)tile.colour=mix(tile.colour,clayed(tile.colour,reach),clay*(1.-turf));
         }
-        rho=min(vec3(1.),rho*tile.colour);
-        roughness*=tile.roughness;
+        if(roughness<.99999 && materialLayer(objects[h.objectID].flags)==SKIN_LAYER && nobodyChart(a)) {
+            // The generated neck carries the fitted shoulder colour in
+            // its tint. Its atlas supplies the upper skin and roughness.
+            float nativeWeight=roughness;
+            rho=clamp(rho+nativeWeight*(tile.colour-1.),vec3(0.),vec3(1.));
+            tile.normal=normalize(mix(vec3(0.,0.,1.),tile.normal,nativeWeight));
+            roughness=mix(.47,tile.roughness,nativeWeight);
+        } else {
+            rho=min(vec3(1.),rho*tile.colour);
+            roughness*=tile.roughness;
+        }
         if(fabric!=0u) {
             // Only the camera is close enough to see threads, creases and crumbs.
             float pixel=eyeRay?eyePixel(d,h.t):1.;
@@ -427,12 +436,25 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
     vec4 film=vec4(0.);
     if(eyeRay && sloped) {
         uint layer=materialLayer(objects[h.objectID].flags);
-        if(layer==SKIN_LAYER)skinSurface(h,a,b,c,d,n,dry,m,rho,roughness,spec,film);
+        if(layer==SKIN_LAYER) {
+            if(nobodyChart(a))
+                nobodySurface(h,a,b,c,d,surfaceNormal,n,m,roughness,spec,film);
+            else skinSurface(h,a,b,c,d,n,dry,m,rho,roughness,spec,film);
+        }
         else if(layer==EYES_LAYER)eyeSurface(h,a,b,c,d,n,m,rho,roughness,spec,film);
     }
     vec3 axis=vec3(0.);
-    if(a.tex.z==-1. && materialLayer(objects[h.objectID].flags)==HAIR_LAYER)
+    if(a.tex.z==-1. && materialLayer(objects[h.objectID].flags)==HAIR_LAYER) {
+        vec3 painted=rho;
         axis=fibreShape(a,b,c,rotation,surfaceNormal,d,eyeRay?h.t:0.,n,m,ng,rho,transmit,metalShare);
+        // The generated groom stores melanin in its uncharted coordinates.
+        // Its F0 is that of a fibre of index 1.55. Account for the packed
+        // normal quantization of the triangle fallback on older cards.
+        if(abs(a.n.w-.046521)<.0001 && any(notEqual(a.tex.xy,vec2(0.)))) {
+            film=vec4(a.tex.xy*h.b.x+b.tex.xy*h.b.y+c.tex.xy*h.b.z,0.,-1.);
+            rho=painted;
+        }
+    }
     return Surface(n,m,ng,rho,spec,max(.01,sq(roughness)),transmit,metalShare,groove,sloped,axis,film);
 }
 

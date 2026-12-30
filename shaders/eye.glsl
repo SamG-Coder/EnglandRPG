@@ -66,6 +66,116 @@ vec3 eyeGlint(vec3 p,vec3 d,vec3 n,float ior,float radius,float pitch,inout vec3
     return fresnel*bell*SUN_OMEGA*solarRadiance(p);
 }
 
+// Nobody's gzYansiL has a reflection-only eye light that moves with the
+// viewer. Trace its angular extent, so the real lids, lashes and village
+// still cut its reflection. HEYKEL's key measures 1.25 x 2.10 m at 1.30 m.
+// Evaluate the 58-year-old portrait settings in the rotating head frame.
+// Unlike a studio, the village supplies the irradiance from its daylight.
+struct EyeBox {
+    mat3 fromWorld;
+    vec3 centre;
+    vec3 lift;
+    vec2 scale, offset;
+    float power;
+};
+
+mat3 eyeYaw(float a) {
+    return mat3(cos(a),0.,-sin(a), 0.,1.,0., sin(a),0.,cos(a));
+}
+
+EyeBox eyeBox(int id,vec3 pos,vec3 d,float pitchMetres) {
+    mat3 head=mat3(objects[id].current);
+    mat3 local=transpose(mat3(head[0],head[2],-head[1]));
+    vec3 view=local*(-d);
+    float yaw=atan(view.x,max(view.z,.001)),pitch=asin(clamp(view.y,-1.,1.));
+    // studyo.ts DONUS and HEYKEL. Rotate the panel about HEDEF.
+    const float az=radians(-44.),el=radians(43.);
+    const vec3 key=vec3(sin(az)*cos(el),sin(el),cos(az)*cos(el));
+    const vec3 side=vec3(cos(az),0.,-sin(az));
+    float e=.2*pitch;
+    mat3 turn=eyeYaw(.8*yaw)*mat3(1.,0.,0., 0.,cos(e),-sin(e), 0.,sin(e),cos(e));
+    mat3 panel=transpose(turn*mat3(side,cross(key,side),key));
+    vec3 centre=panel*(vec3(0.,-.01,.05)-pos)+vec3(0.,0.,1.3);
+    // gzYansiL compensates the lamp's motion as the viewer passes it.
+    float nearSide=1.75*max(0.,-yaw-.12),farSide=clamp(yaw-.122,0.,.26);
+    float swing=-nearSide-.67*(.122-yaw)-.55*farSide;
+    float rise=.30*min(1.,nearSide)+.10*smoothstep(0.,.17,farSide);
+    float blend=smoothstep(.02,.20,farSide);
+    bool left=pos.x>0.;
+    float width=mix(left?1.12:1.,left?1.04:1.60,blend);
+    vec2 size=vec2(width,.5+.5*width);
+    vec2 shift=vec2(-.55,.13)/size+vec2(left?.17*(1.-blend):0.,0.);
+    vec2 scale=vec2(left?1.46:1.28,1.4)*(1.+.9*min(1.,nearSide))/size;
+    float distant=smoothstep(.09,.24,1000.*pitchMetres);
+    float power=mix(1.72,(left?1.86:1.22)*mix(1.12,1.,blend),distant);
+    power*=(1.-.45*min(1.,nearSide))*mix(1.,.74,blend);
+    return EyeBox(panel*eyeYaw(swing)*local,centre,panel[1]*rise,scale,shift,power);
+}
+
+float eyeLightBox(EyeBox box,vec3 r,float alpha) {
+    vec3 ray=normalize(box.fromWorld*r+box.lift);
+    if(ray.z<=0.)return 0.;
+    float t=box.centre.z/ray.z;
+    vec2 h=t*ray.xy-box.centre.xy;
+    const mat2 tilt=mat2(cos(.24),sin(.24),-sin(.24),cos(.24));
+    vec2 u=abs((tilt*h)*box.scale/vec2(.625,1.05)-box.offset);
+    float edge=length(max(u-.62,vec2(0.)))/.38;
+    float w=1.6*clamp(alpha*t/.625,.08,.9);
+    vec2 core=1.-smoothstep(vec2(.25),vec2(.95),u);
+    return (1.-smoothstep(1.-w,1.+w,edge))*(.65+.35*core.x*core.y);
+}
+
+// The outer face of Nobody's cornea stores the actual GGX alpha of the
+// tear film in tex.y. The angular footprint spans approximately twice
+// the change of normal over one pixel on the curved surface. Resolve the
+// reflected sky separately from the refracted pigment, just as for the
+// sharp interface in glass.glsl. Only unobstructed rays see daylight.
+vec3 cornealFilm(vec3 p,vec3 d,vec3 n,float ior,float radius,float pitch,float alpha,EyeBox box) {
+    float co=max(.001,-dot(n,d));
+    float a2=sq(alpha)+sq(.36*pitch/radius);
+    float a=sqrt(a2);
+    vec3 origin=p+n*EPS;
+    vec3 sun=normalize(frame.lightCenter.xyz);
+    vec3 solar=solarRadiance(p)*SUN_OMEGA;
+    float ci=dot(sun,n);
+    vec3 light=vec3(0.);
+    bool pass;
+    float fresnel;
+    Hit shade;
+    // The finite lobe reaches the light even where its geometrical
+    // mirror point lies under the lid. Test the lid at the actual hit.
+    if(ci>0. && !trace(origin,sun,10000.,true,shade)) {
+        vec3 halfVector=normalize(sun-d);
+        sampleInterface(d,halfVector,1./ior,-1.,pass,fresnel);
+        float projected=a2+SUN_WIDTH*.5;
+        float k=1.+(projected-1.)*sq(clamp(dot(n,halfVector),0.,1.));
+        float density=projected/(PI*k*k);
+        float mask=smithG1(co,a)*smithG1(ci,a);
+        light=solar*(fresnel*density*mask/(4.*co));
+    }
+    // Two equally weighted annuli of the GGX distribution. Offset the
+    // second ring by 45 degrees. A lash or a roof can cut either ring.
+    mat3 axes=basis(n);
+    for(int i=0;i<8;i++) {
+        float turn=float(i)*(.25*PI);
+        float slope=a*((i&1)==0?.57735027:1.7320508);
+        vec3 h=normalize(n+axes*vec3(slope*cos(turn),slope*sin(turn),0.));
+        float projected=-dot(d,h);
+        if(projected<=0.)continue;
+        vec3 r=sampleInterface(d,h,1./ior,-1.,pass,fresnel);
+        float cosine=dot(r,n);
+        if(cosine<=0. || trace(origin,r,10000.,true,shade))continue;
+        float mask=smithG1(co,a)*smithG1(cosine,a);
+        vec3 sky=daylight(r);
+        // Projected solid angle .65*cepheE(full) + .35*cepheE(55%).
+        const float omega=.78675357;
+        vec3 key=(solar+PI*sky)*vec3(1.48,1.68,1.90)*(box.power/omega);
+        vec3 seen=mix(sky,key,eyeLightBox(box,r,a));
+        light+=seen*(fresnel*mask*projected/(8.*co*dot(n,h)));
+    }
+    return light;
+}
+
 // Light passes the clear shell and is dimmed by the thin edge of the white.
 // Nothing gets through a lid, a lash or the skin.
 bool thinWhite(Hit h,inout vec3 veil) {
@@ -213,7 +323,16 @@ vec3 eyeLight(Hit h,vec3 d,vec3 known,out vec3 soft) {
                         (f0.n.xyz*h.b.x+f1.n.xyz*h.b.y+f2.n.xyz*h.b.z));
     if(dot(face,d)>0.)face=-face;
     float pitch=h.t*2.*length(frame.right.xyz)/float(frame.film.x);
-    vec3 glint=eyeGlint(at,d,face,f0.tex.w,radius,pitch,known);
+    float film=dot(h.b,vec3(f0.tex.y,f1.tex.y,f2.tex.y));
+    vec3 glint;
+    if(film>0.) {
+        vec3 local=f0.p.xyz*h.b.x+f1.p.xyz*h.b.y+f2.p.xyz*h.b.z;
+        float y=dot(h.b,vec3(f0.tex.x,f1.tex.x,f2.tex.x));
+        vec3 source=vec3(local.x,y,-local.y-.008);
+        EyeBox box=eyeBox(h.objectID,source,d,pitch);
+        glint=cornealFilm(at,d,face,f0.tex.w,radius,pitch,film,box);
+    }
+    else glint=eyeGlint(at,d,face,f0.tex.w,radius,pitch,known);
     known+=glint+eyeTear(at,d,face,lidsAt(h.objectID,at,face),pitch);
     if(seen)
         known+=irisLight(q,normalize(frame.lightCenter.xyz),10000.)*solarRadiance(at)*SUN_OMEGA;

@@ -15,6 +15,14 @@ layout(buffer_reference,std430,buffer_reference_align=4) readonly buffer HairMid
 layout(buffer_reference,std430,buffer_reference_align=16) readonly buffer HairRest {
     vec4 data[]; // w is the radius of the thread
 };
+layout(buffer_reference,std430,buffer_reference_align=8) readonly buffer HairPigments {
+    vec2 data[];
+};
+vec4 threadTex(uint ring) {
+    if(ring<frame.hair.pigmentCount)
+        return vec4(HairPigments(frame.hair.pigments).data[ring],-1.,0.);
+    return vec4(0.,0.,-1.,0.);
+}
 // Marks the number of a corner. The rest counts three to a piece.
 const uint THREAD=0x80000000u;
 
@@ -69,11 +77,11 @@ void loadThread(uint piece,vec3 side,out Vertex a,out Vertex b,out Vertex c) {
     HairWords looks=HairWords(frame.hair.looks);
     vec4 near=unpackUnorm4x8(looks.data[ring]),far=unpackUnorm4x8(looks.data[ring+1u]);
     a=Vertex(vec4(from+radius*side,near.w),vec4(side,frame.hair.specular),
-             vec4(near.rgb*near.rgb,0.),vec4(0.,0.,-1.,0.));
+             vec4(near.rgb*near.rgb,0.),threadTex(ring));
     b=a;
     b.n.xyz=cross(axis,side);
     b.p.xyz+=1.7320508*radius*b.n.xyz;
-    c=Vertex(vec4(a.p.xyz+max(reach,1.e-6)*axis,far.w),a.n,vec4(far.rgb*far.rgb,0.),a.tex);
+    c=Vertex(vec4(a.p.xyz+max(reach,1.e-6)*axis,far.w),a.n,vec4(far.rgb*far.rgb,0.),threadTex(ring+1u));
 }
 // The ring that a numbered corner belongs to.
 uint cornerRing(uint id) {
@@ -86,7 +94,7 @@ Vertex threadVertex(uint id) {
     uint ring=cornerRing(id);
     vec4 look=unpackUnorm4x8(HairWords(frame.hair.looks).data[ring]);
     return Vertex(vec4(threadMiddle(frame.hair.now,ring),look.w),
-                  vec4(0.,0.,1.,frame.hair.specular),vec4(look.rgb*look.rgb,0.),vec4(0.,0.,-1.,0.));
+                  vec4(0.,0.,1.,frame.hair.specular),vec4(look.rgb*look.rgb,0.),threadTex(ring));
 }
 // The middle of its ring before anything moved.
 vec3 threadRest(uint id) { return HairRest(frame.hair.rest).data[cornerRing(id)].xyz; }

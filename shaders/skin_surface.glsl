@@ -11,6 +11,46 @@
 // The chart of the generated body. Row bands belong to separate parts.
 const vec2 SKIN_CHART=vec2(1024.,8192.);
 
+// The resident atlas keeps its 1:8 layout even on the smaller crowd
+// levels. Nobody uses a square chart, including at lower resolutions.
+bool nobodyChart(Vertex a) {
+    if(a.tex.z<0.)return false;
+    ivec2 size=mapSize(uint(a.tex.z));
+    return size.x==size.y;
+}
+
+// Nobody's chart already contains relief in the tangent normal and does
+// not share the resident's row bands. Read the low and high nibbles of
+// normal.a separately before interpolation so film never spills into oil.
+vec2 nobodyOil(uint word) {
+    uint pair=mapWord(word)>>24u;
+    return vec2(pair&15u,pair>>4u)/15.;
+}
+
+// lobu() and the reflection normal in Nobody's src/cizici/yuzey.wgsl.
+// The generator stores the fourth root of the roughness product in the
+// colour plane's alpha, and the local Fresnel coefficient at the vertices.
+// EnglandRPG traces its own light sources and filters incident light.
+void nobodySurface(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,vec3 smoothN,vec3 n,
+                   out vec3 m,inout float roughness,inout float spec,out vec4 film) {
+    vec4 uv=a.tex;
+    uv.xy=a.tex.xy*h.b.x+b.tex.xy*h.b.y+c.tex.xy*h.b.z;
+    Footprint fp=footprint(uv);
+    uvec4 k=fp.taps+fp.stride;
+    vec2 oil=mix(mix(nobodyOil(k.x),nobodyOil(k.y),fp.f.x),
+                 mix(nobodyOil(k.z),nobodyOil(k.w),fp.f.x),fp.f.y);
+    float y=.5*smoothstep(.1,.9,oil.x);
+    float alpha=.92*sq(roughness);
+    float share=mix(mix(.34+.3*oil.x,.8,y),.95,oil.y);
+    film=vec4(max(.01,alpha*(.92-.27*y)),share,spec,1.);
+    roughness=sqrt(min(alpha+.16,.7));
+    vec3 slope=n-smoothN;
+    m=normalize(smoothN+slope*mix(mix(1.6,1.15,oil.y),1.,smoothstep(.08,.24,length(slope))));
+    m=normalize(m-d*max(0.,.10+dot(m,d)));
+    float v=1.-clamp(dot(n,-d),0.,1.);
+    spec=min(.34,spec+.45*v*sq(sq(v)));
+}
+
 struct SkinGrain {
     float chance, spread, depth; // pores: share of cells, sigma and depth in mm
     vec2 cells;                  // plates per mm along the two chart axes

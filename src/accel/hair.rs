@@ -56,8 +56,11 @@ pub struct Threads {
     specular: f32,
     /// One more than the last face.
     end: u32,
-    _pad: [u32; 3],
+    /// The optional two-channel pigment array occupies the old padding.
+    pigment_count: u32,
+    pigments: u64,
 }
+const _: () = assert!(size_of::<Threads>() == 64);
 
 /// All hair of a scene. The rings and the pieces between them keep the order
 /// in which their corners and faces lie in the scene.
@@ -73,6 +76,7 @@ pub(super) struct Hair {
     /// farther on in `binding` lies what moves it then.
     bare: Vec<[u32; 2]>,
     pub looks: Arc<Buffer>,
+    pigments: Option<Buffer>,
     /// The middles in this frame and in the last one. They take turns like
     /// the positions of everything else that moves.
     pub middles: Turns,
@@ -119,6 +123,22 @@ impl Hair {
         let place = |ring: &_| middle(corners(ring)).truncate();
         let moving = input | Usage::TRANSFER_SRC;
         let owners = away::owners(s, absent, |piece| rings_of(tail.vertex, piece));
+        // A native groom carries the two absorption parameters as signed
+        // floats. Keep the full precision of the triangular fallback. Only
+        // fitted rings have these values, never the extra crowd capacity.
+        let native = tail
+            .locks
+            .iter()
+            .any(|(i, _)| s.parts[*i].name.starts_with("Nobody | "));
+        let pigments = if native {
+            Some(stage.upload_each(
+                rings,
+                |ring| [ring[0].uv.x, ring[0].uv.y],
+                Usage::SHADER_DEVICE_ADDRESS,
+            )?)
+        } else {
+            None
+        };
         Ok(Self {
             first: tail.vertex,
             face: tail.triangle,
@@ -127,6 +147,7 @@ impl Hair {
             rest: stage.upload_open(rings, open, |ring| middle(corners(ring)), input)?,
             binding: stage.upload_open(&binding, open, |own| *own, Usage::empty())?,
             bare,
+            pigments,
             looks: stage.upload_open(rings, open, look, Usage::SHADER_DEVICE_ADDRESS)?,
             middles: Turns::upload(stage, (rings, open), &owners, place, moving)?,
             pieces: stage.upload_open(
@@ -190,14 +211,15 @@ impl Hair {
             first: self.face,
             specular: self.specular,
             end: self.end,
-            _pad: [0; 3],
+            pigment_count: self.pigments.as_ref().map_or(0, |b| (b.size / 8) as u32),
+            pigments: self.pigments.as_ref().map_or(0, |b| b.address()),
         }
     }
 
     pub fn bytes(&self) -> u64 {
         let [a, b] = &self.middles.both;
         let all = [&self.rest, &self.binding, &self.looks, a, b, &self.pieces];
-        all.iter().map(|b| b.size).sum()
+        all.iter().map(|b| b.size).sum::<u64>() + self.pigments.as_ref().map_or(0, |b| b.size)
     }
 
     /// Lay a wound in. It names the corners of whole rings.

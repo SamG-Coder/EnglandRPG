@@ -142,7 +142,12 @@ impl Numbers<'_> {
 
 impl Layout {
     pub fn new(s: &Scene, bodies: Option<&Bodies>) -> Self {
-        let corners = bodies.map_or(0..0, |b| b.own(&s.store));
+        // With a single walking resident there is no wound storage.
+        // The empty 0..0 sentinel precedes every resident in the site
+        // and must not be rebased against the first skinned vertex.
+        let corners = bodies
+            .filter(|_| !s.store.is_empty())
+            .map_or(0..0, |b| b.own(&s.store));
         let base = s.parts.iter().position(|p| p.spare);
         let spare = &s.parts[base.unwrap_or(s.parts.len())..];
         let faces = match (spare.first(), spare.last()) {
