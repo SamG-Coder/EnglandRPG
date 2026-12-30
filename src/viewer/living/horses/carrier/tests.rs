@@ -335,6 +335,30 @@ fn whoever_says_nothing_is_not_kept_for_ever() {
 }
 
 #[test]
+fn whoever_gives_robbers_nothing_is_not_kept_either() {
+    let mut it = on(Place::Galtres, "road-robber-1", true, Some(Event::Robbers));
+    it.living.parish.man.purse = parish::Purse::of(400);
+    is_asked(&mut it);
+    assert!(it.press(K::KeyN));
+    it.run(60., 5.);
+    // The cart stands, and he is on his own feet.
+    assert!(!it.living.keeps_him() && carrier(&it).happens.is_some());
+    let stands = carrier(&it).gone;
+    let mut seconds = 0;
+    while carrier(&it).happens.is_some() {
+        it.run(60., 1.);
+        seconds += 1;
+        assert!(seconds < 90, "they never leave him alone");
+    }
+    assert!(it.living.parish.fight.foes.is_empty() && it.living.parish.errands.is_empty());
+    // It waits for him, whatever has become of his money.
+    assert!((carrier(&it).gone - stands).abs() < 0.05);
+    // He has not lifted a hand, so they have taken what they wanted.
+    assert_eq!(it.living.parish.man.purse.sum(), 200);
+    assert_eq!(it.living.parish.travels.unwrap().past, 1);
+}
+
+#[test]
 fn a_wheel_comes_off_and_goes_on_again_with_him_or_without() {
     for helps in [true, false] {
         let mut it = on(Place::Galtres, "road-forester", true, Some(Event::Wheel));

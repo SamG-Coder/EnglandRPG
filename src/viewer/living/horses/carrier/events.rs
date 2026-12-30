@@ -4,7 +4,7 @@
 //! over, and it is over after a while whatever he does about it.
 use super::*;
 use crate::{
-    parish::{Errand, Event, Stand},
+    parish::{Errand, Event, HIM, Stand},
     people::work::{Grip, Hand, Trunk, part},
 };
 
@@ -13,6 +13,10 @@ const THERE: f32 = 0.7;
 const COMES: f32 = 18.;
 /// Whoever says nothing for so long has said no.
 const PATIENCE: f32 = 40.;
+/// Robbers who do not get at him for so many seconds leave him alone.
+const TIRED: f32 = 45.;
+/// After so many blows that he has not answered they take what they want.
+const ENOUGH: u32 = 10;
 /// How fast they walk and how fast they run away.
 const WALKS: f32 = 1.35;
 const RUNS: f32 = 2.6;
@@ -52,6 +56,8 @@ pub(super) struct Happens {
     lifts: Option<Lifts>,
     /// The driver takes the prop.
     alone: bool,
+    /// Blows of theirs since his last one.
+    blows: u32,
 }
 
 /// How somebody stands there.
@@ -76,6 +82,7 @@ impl Happens {
             line: 0.,
             lifts: None,
             alone: false,
+            blows: 0,
         }
     }
 
@@ -292,7 +299,14 @@ impl Carrier {
                 let Some(duel) = now.bout.as_ref().map(|bout| &bout.duel) else {
                     return true;
                 };
-                if duel.down() || duel.gives_up(0) {
+                for new in &now.parish.fight.news {
+                    if new.by == HIM {
+                        it.blows = 0;
+                    } else if new.to == HIM && it.who.contains(&new.by) {
+                        it.blows += 1;
+                    }
+                }
+                if duel.down() || duel.gives_up(0) || it.blows >= ENOUGH {
                     let sum = written(now.parish.is_robbed());
                     now.say(format!("They have taken {sum} from you"));
                     return true;
@@ -300,7 +314,7 @@ impl Carrier {
                 let man = |who: &String| now.cast.iter().position(|it| it == who);
                 let beaten = |who: &String| {
                     let gave = now.parish.fight.gave_up.contains(who);
-                    gave || man(who).is_none_or(|man| duel.lies(man))
+                    gave || man(who).is_some_and(|man| duel.lies(man))
                 };
                 // The second one has no wish to be alone with him.
                 if it.who.iter().any(beaten) {
@@ -308,6 +322,13 @@ impl Carrier {
                         &self.leg.guide,
                         "Leave them. Get up here, before they think better of it.",
                     );
+                    return true;
+                }
+                if now.fights() {
+                    it.age = 0.;
+                } else if it.age > TIRED {
+                    let line = "They have gone. Get up here, before they come back.";
+                    now.tell(&self.leg.guide, line);
                     return true;
                 }
                 // Until he stands on his own feet nobody can strike him.
