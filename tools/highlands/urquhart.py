@@ -192,7 +192,7 @@ class Place(city_build.City):
         rock = self.land.rock
         land = hashlib.sha256(b''.join(getattr(rock, k).tobytes() for k in ('z', 'steep', 'inside', 'share'))).hexdigest()
         mesh = self.kept(('rock', land), ('crags', 'nets', 'quick'), lambda: crags.sheet(self.land))
-        mesh = ledges.settle(rock, mesh)
+        mesh = ledges.settle(rock, mesh, self.land.height)
         self.part('Rock', mesh)
 
     def water(self):

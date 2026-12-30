@@ -12,9 +12,10 @@ from quick import noise  # noqa: E402
 from weather import smooth  # noqa: E402
 
 
-def settle(rock, mesh):
+def settle(rock, mesh, height):
     """Tell the land how high the rock stands, and where earth lies on it: on the
-    ledges that are wide and level enough, and not on its faces."""
+    ledges that are wide and level enough, and not on its faces. height is that
+    of the land with all that has been dug into it."""
     v, step = mesh.arrays()[0], rock.FINE
     shape = np.round((rock.UPPER-rock.LOWER)/step).astype(int)
     cell = np.floor((v[:, :2]-rock.LOWER)/step).astype(int)
@@ -46,6 +47,9 @@ def settle(rock, mesh):
     x, y = v[:, 0].astype(float), v[:, 1].astype(float)
     ground = base+rock.held*(rock.soil-base)
     ground = ndimage.map_coordinates(ndimage.minimum_filter(ground, 3), [(q-lo)/step-.5 for q, lo in zip((x, y), rock.LOWER)], order=1, mode='nearest')
+    # A path may be cut deeper into the slope than all this knows.
+    doubt = np.where((v[:, 2] <= ground-.24) & (v[:, 2] > ground-1.6))[0]
+    ground[doubt] = np.minimum(ground[doubt], height(x[doubt], y[doubt]))
     f = f[(v[f, 2] > ground[f]-.24).any(1)]
     use, f = np.unique(f, return_inverse=True)
     out = kit.Mesh()
