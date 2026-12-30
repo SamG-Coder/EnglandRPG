@@ -311,7 +311,7 @@ def bar(sheet, x, y, size=62., banner=True):
     return spot.box()
 
 
-def wall(sheet, line, thick=11., out=1., merlon=6.2, wash='ochre'):
+def wall(sheet, line, thick=11., out=1., merlon=6.2, wash='ochre', courses=2):
     """A city wall as one sees it on plans of the time: its foot on the inner side
     and the battlement standing outwards all the way round. `out` is 1 when the
     outer side lies to the left of the line."""
@@ -321,7 +321,7 @@ def wall(sheet, line, thick=11., out=1., merlon=6.2, wash='ochre'):
     d /= np.maximum(np.hypot(*d.T), 1e-6)[:, None]
     n = out*np.stack([d[:, 1], -d[:, 0]], 1)
     top = p+n*thick
-    crest = p+n*(thick+5.)
+    crest = p+n*(thick+max(5., merlon*.85))
     sheet.clear(np.concatenate([p, crest[::-1]]))
     sheet.wash(np.concatenate([p, top[::-1]]), wash, .38, .9)
     sheet.stroke(p[::6], wide=1.7, press=(1., 1.))
@@ -338,16 +338,17 @@ def wall(sheet, line, thick=11., out=1., merlon=6.2, wash='ochre'):
     for k in range(0, len(path)-1, 16):
         sheet.stroke(path[k:k+17], round_=False, wide=1.35, wobble=.25, press=(1.05, .95))
     # a few joints of the stones
-    for a in np.arange(5., len(p)-6., 7.5):
-        if rng.random() < .55:
-            i = int(a+2.*rng.normal()) % len(p)
-            j, k = (.12, .46) if rng.random() < .5 else (.52, .88)
-            sheet.stroke([p[i]+n[i]*thick*j, p[i]+n[i]*thick*k], round_=False, wide=.95, dark=.6, wobble=0.)
-    mid = p+n*thick*.5
-    for a in np.arange(3., len(p)-30., 24.):
-        if rng.random() < .7:
-            i = int(a+4.*rng.random())
-            sheet.stroke(mid[i:i+int(9+13*rng.random()):3], wide=.9, dark=.55, wobble=.2)
+    for c in range(courses):
+        for a in np.arange(5., len(p)-6., 7.5 if courses < 3 else 17.):
+            if rng.random() < (.30 if courses < 3 else .62):
+                i = int(a+2.*rng.normal()+8.*(c % 2)) % len(p)
+                sheet.stroke([p[i]+n[i]*thick*(c+.12)/courses, p[i]+n[i]*thick*(c+.88)/courses], round_=False, wide=.95, dark=.6, wobble=0.)
+        if c:
+            mid = p+n*thick*c/courses
+            for a in np.arange(3., len(p)-30., 24. if courses < 3 else 34.):
+                if rng.random() < .75:
+                    i = int(a+4.*rng.random())
+                    sheet.stroke(mid[i:i+int(9+(13 if courses < 3 else 25)*rng.random()):3], wide=.9, dark=.55, wobble=.2)
     return box_of(np.concatenate([p, crest]))
 
 
@@ -499,9 +500,9 @@ def inside(points, ring):
     return (up & (x < at)).sum(1) % 2 == 1
 
 
-def pool(sheet, outline, paint='green', much=.85, gap=9., reserve=True):
+def pool(sheet, outline, paint='green', much=.85, gap=9., reserve=True, quiet=()):
     """A pond or a loch: green with bands of waves through which the skin shines, as
-    the Gough Map draws Loch Tay."""
+    the Gough Map draws Loch Tay. No waves run through the boxes of `quiet`."""
     rng = sheet.rng
     p = smooth(np.concatenate([outline, outline[:1]]), 2.)
     sheet.clear(p)
@@ -511,6 +512,8 @@ def pool(sheet, outline, paint='green', much=.85, gap=9., reserve=True):
         x = np.arange(x0, x1, 2.)
         q = np.stack([x, y+gap*.22*np.sin(x/7.+rng.random()*6)+gap*.10*drift(rng, len(x), 20.)], 1)
         ok = inside(q, p)
+        for b in quiet:
+            ok &= ~((q[:, 0] > b[0]) & (q[:, 0] < b[2]) & (q[:, 1] > b[1]) & (q[:, 1] < b[3]))
         for run in np.split(np.arange(len(x)), np.flatnonzero(np.diff(ok.astype(int)))+1):
             if ok[run[0]] and len(run) > 6:
                 r = run[2:-2]
@@ -701,3 +704,82 @@ def scroll(sheet, box, ink='red'):
                       (x+s*r*1.3, y1+r*.1), (x+s*r*.9, y1+r*1.2), (x-s*r*.2, y1+r*.2)], ink=ink, wide=1.5)
     sheet.stroke([(x0-2, y0+1), (.5*(x0+x1), y0-1), (x1+3, y0+1)], ink=ink, wide=1.4)
     sheet.stroke([(x0-3, y1), (.5*(x0+x1), y1+1.5), (x1+2, y1-1)], ink=ink, wide=1.4)
+
+
+def cathedral(sheet, x, y, size=110., towers=3, roof='lead', wash='ochre'):
+    """A great church with two towers at its west end and one over the crossing."""
+    spot = Spot(sheet, x, y, size, .005)
+    L = spot.line
+    how = dict(wide=1.6)
+    paint = 'blue' if roof == 'lead' else 'red'
+
+    def nave(x0, x1, h):
+        spot.clear((x0, 0), (x0, h), (x1, h), (x1, 0))
+        spot.wash(paint, (x0, h*.70), (x0, h*.98), (x1, h*.98), (x1, h*.70), much=.8, off=.9)
+        L((x0, h), (x1, h), (x1+.015, h*.70), (x1+.01, 0), **how)
+        L((x0, h*.70), (x1+.015, h*.70), **how)
+        for a in np.arange(x0+.03, x1-.01, .035):
+            L((a, h*.98), (a+.004, h*.73), wide=.9, dark=.65)
+        for a in np.arange(x0+.045, x1-.02, .065):
+            L(*arch(.030, h*.40, a, h*.12, .1), wide=1.3)
+
+    def one(c, w, h, spike=False):
+        spot.clear((c-w, 0), (c-w, h), (c+w, h), (c+w, 0))
+        spot.wash(wash, (c+w*.3, 0), (c+w*.3, h), (c+w, h), (c+w, 0), much=.35, off=.8)
+        L((c-w, 0), (c-w, h), **how)
+        L((c+w, 0), (c+w, h), **how)
+        for b in (.36, .66):
+            L((c-w, h*b), (c+w, h*b), wide=1.1)
+        for a in (c-w*.42, c+w*.42):
+            L(*arch(w*.42, h*.18, a, h*.72, .1), wide=1.3)
+        L(*merlons(c-w-.008, c+w+.008, h, 3, .035), **how)
+        if spike:
+            spot.clear((c-w, h+.03), (c, h+.30), (c+w, h+.03))
+            spot.wash(paint, (c-w*.9, h+.03), (c, h+.30), (c+w*.9, h+.03), much=.9, off=.8)
+            L((c-w, h+.03), (c, h+.31), (c+w, h+.03), **how)
+            cross(spot, c, h+.31, .06, wide=1.4)
+    nave(.10, .47, .30)
+    nave(-.40, .02, .33)
+    one(.05, .075, .62 if towers > 1 else .52, towers == 1)
+    spot.clear((-.01, 0), (-.01, .30), (.05, .40), (.11, .30), (.11, 0))
+    L((-.01, 0), (-.01, .30), (.05, .40), (.11, .30), (.11, 0), **how)
+    L(*arch(.05, .17, .05, .08, .1), wide=1.4)
+    if towers > 1:
+        one(-.36, .055, .50, True)
+        one(-.47, .055, .52, True)
+    L((-.55, 0), (.52, 0), wide=1.9)
+    return spot.box()
+
+
+def wolf(sheet, x, y, size=40., flip=False):
+    """A wolf with a long tail, as one stands beside the name of Sutherland."""
+    m = -1. if flip else 1.
+    spot = Spot(sheet, x, y, size, .006)
+    f = lambda *p: [(m*a, b) for a, b in p]
+    body = f((-.46, .52), (-.20, .58), (.10, .56), (.28, .62), (.38, .76), (.42, .86), (.48, .76), (.60, .72), (.76, .62), (.74, .56), (.56, .55), (.46, .44),
+             (.34, .34), (.08, .36), (-.22, .38), (-.42, .34), (-.50, .42))
+    spot.clear(*body)
+    spot.wash('grey', *body, much=.75)
+    spot.line(*body, body[0], round_=True, wide=1.4)
+    for leg in (((.34, .38), (.40, .20), (.36, .06), (.46, .0)), ((.22, .38), (.20, .20), (.14, .06), (.24, .0)),
+                ((-.32, .38), (-.40, .22), (-.34, .08), (-.24, .0)), ((-.44, .38), (-.56, .20), (-.52, .06), (-.42, .0))):
+        spot.line(*f(*leg), round_=True, wide=1.7)
+    spot.line(*f((-.48, .50), (-.66, .52), (-.80, .36), (-.86, .20)), round_=True, wide=2.4)
+    spot.line(*f((.58, .60), (.70, .60)), wide=1.1)
+    spot.s.dot(*spot(*f((.52, .70)))[0], 1.2)
+    return spot.box()
+
+
+def fish(sheet, x, y, size=26., flip=False):
+    m = -1. if flip else 1.
+    f = lambda *p: np.array([(x+m*a*size, y-b*size) for a, b in p])
+    body = f((-.5, 0), (-.2, .16), (.2, .17), (.5, .02), (.2, -.13), (-.2, -.12), (-.5, 0))
+    sheet.clear(smooth(body, 2.))
+    sheet.wash(smooth(body, 2.), 'white', .7, .6)
+    sheet.stroke(body, wide=1.3)
+    sheet.stroke(f((-.48, 0), (-.70, .16), (-.64, 0), (-.72, -.14), (-.48, 0)), wide=1.3)
+    sheet.stroke(f((.26, .12), (.20, 0), (.27, -.10)), wide=1.)
+    sheet.dot(*f((.36, .05))[0], 1.1)
+    for a in (-.2, -.06, .08):
+        sheet.stroke(f((a, .08), (a-.05, 0), (a, -.07)), wide=.9, dark=.7)
+    return box_of(body, 3.)
