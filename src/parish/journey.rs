@@ -16,6 +16,8 @@ const DAY: u32 = 3 * money::PENNY;
 const FED: [f32; 2] = [0.35, 0.30];
 const POOR: [f32; 2] = [0.86, 0.70];
 const WORKED: [f32; 2] = [0.45, 0.62];
+/// Kilometres that a cart does in an hour.
+const CART: f64 = 5.;
 /// So much money nobody asks about at the border, and so much gives the man
 /// there for looking away. C
 const PLENTY: u32 = 80 * money::PENNY;
@@ -293,10 +295,12 @@ impl Travels {
         })
     }
 
-    /// The days before this leg are those of the one behind it if he goes home.
-    fn days(self) -> f64 {
+    /// The days and the kilometres before this leg. If he goes home they are
+    /// those of the one behind it.
+    fn before(self) -> [f64; 2] {
         let from = if self.home { self.leg + 1 } else { self.leg };
-        JOURNEY.legs.get(from).map_or(0., |leg| leg.days)
+        let leg = JOURNEY.legs.get(from);
+        leg.map_or([0.; 2], |leg| [leg.days, leg.kilometres])
     }
 
     pub fn change(self) -> Option<Change> {
@@ -349,7 +353,7 @@ impl Parish {
     /// as he can pay for it, or gets it for his work. Whoever takes him on from
     /// there wants to be paid too, or gets his work.
     pub fn goes_on_to(&mut self, next: Travels) {
-        let days = next.days();
+        let [days, kilometres] = next.before();
         let hour = next.here().hour(next.home);
         // It is so many nights later, at the hour of the next leg.
         let nights = days.round();
@@ -358,7 +362,9 @@ impl Parish {
             then = then.next(hour);
         }
         if nights < 1. {
-            then = self.now.after(days * 86_400.);
+            // On the same day he is there at that hour, or later if the cart
+            // could not have done it by then.
+            then = self.now.after(3600. * kilometres / CART);
             let same = then.next(hour);
             then = if same.since(then) < 43_200. {
                 same
@@ -513,7 +519,7 @@ mod tests {
             it.goes_on_to(next);
             let hour = next.here().hour(false);
             assert!((it.now.hour() - hour).abs() < 0.01, "{}", it.now.hour());
-            let slept = next.days() >= 1.;
+            let slept = next.before()[0] >= 1.;
             assert!(!slept || it.man.body.hunger < 0.5);
             assert!(!it.travels.unwrap().works);
         }
@@ -528,12 +534,34 @@ mod tests {
     }
 
     #[test]
+    fn the_last_stretch_home_ends_in_the_afternoon() {
+        let galtres = Travels {
+            leg: JOURNEY.leg(Place::Galtres).unwrap(),
+            home: true,
+            ..Travels::default()
+        };
+        let own = JOURNEY.legs[0].hour(true);
+        // The ride through the forest takes half an hour. If he has been slow
+        // there, the cart still needs its time.
+        for (late, there) in [(0.6, own), (4., 9.6 + 4. + 3.6)] {
+            let (mut it, _) = in_york(100);
+            it.now = it.now.next(JOURNEY.legs[galtres.leg].hour(true) + late);
+            let day = it.now.day_number();
+            it.travels = Some(galtres);
+            it.goes_on_to(galtres.next().unwrap());
+            let hour = it.now.hour();
+            assert!((hour - there).abs() < 0.05, "{hour} and not {there}");
+            assert_eq!(it.now.day_number(), day);
+        }
+    }
+
+    #[test]
     fn whoever_has_no_money_works_and_whoever_runs_out_of_it_goes_hungry() {
         let (mut it, _) = in_york(0);
         it.rides_along(true).unwrap();
         while let Some(next) = it.travels.unwrap().next() {
             it.goes_on_to(next);
-            let slept = next.days() >= 1.;
+            let slept = next.before()[0] >= 1.;
             assert!(!slept || it.man.body.hunger < 0.6);
             assert!(it.travels.unwrap().works);
         }

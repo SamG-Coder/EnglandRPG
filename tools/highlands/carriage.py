@@ -54,11 +54,11 @@ def comes(what, north, home, odds, *who):
 def legs():
     simon, carter = 'simon-tait', dict(guide='simon-tait', horse='carrier', by='cart')
     return [
-        dict(place='york', **carter, fare=36, days=0., kilometres=0., hours=[7.2, 15.5], pace=1.25,
+        dict(place='york', **carter, fare=36, days=0., kilometres=0., hours=[7.2, 14.6], pace=1.25,
              said=[say(14., 'Hold on to the rail. Bootham has more holes than houses.', 'There she is. You can smell the Ouse from here.'),
                    say(62., 'By tonight we are in Easingwold, if the forest lets us through.')],
              basis='C. R A carter with a cart of his own, for a common carrier with a fixed road is not proved before about 1420'),
-        dict(place='galtres', **carter, fare=36, weather='overcast', days=.35, kilometres=18., hours=[14.2, 11.5], pace=1.15,
+        dict(place='galtres', **carter, fare=36, weather='overcast', days=.35, kilometres=18., hours=[14.2, 9.6], pace=1.15,
              said=[say(14., 'The forest of Galtres. Keep your purse under your shirt.', 'Galtres again. Half a day, and you sleep in your own bed.'),
                    say(54., 'A knight robbed people here. The king pardoned him for it.'), say(118., 'It gets drier behind Thirsk.')],
              events=[comes('toll', 57., 92., .34, 'road-forester'), comes('robbers', 72., 74., .22, 'road-robber-1', 'road-robber-2'), comes('wheel', 100., 40., .25)],

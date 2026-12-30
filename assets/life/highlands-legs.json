@@ -9,7 +9,7 @@
    "fare": 36,
    "days": 0.0,
    "kilometres": 0.0,
-   "hours": [7.2, 15.5],
+   "hours": [7.2, 14.6],
    "pace": 1.25,
    "said": [
     {
@@ -46,7 +46,7 @@
    "weather": "overcast",
    "days": 0.35,
    "kilometres": 18.0,
-   "hours": [14.2, 11.5],
+   "hours": [14.2, 9.6],
    "pace": 1.15,
    "said": [
     {
@@ -187,7 +187,7 @@
     [-0.19, 71.3],
     [-0.0, 78.0]
    ],
-   "levels": [2.865, -2.395]
+   "levels": [2.865, -2.399]
   },
   {
    "place": "drumochter",
