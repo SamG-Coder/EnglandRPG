@@ -114,16 +114,20 @@ class Wharram(city_build.City):
         self.prototype(OWN+name, make).append(
             [*at[:2], float(self.land.height(*at[:2])) if z is None else z, float(np.arctan2(d[1], d[0])), scale, t*d[0], t*d[1]])
 
-    def hedge(self, at, along, long=hem.LONG, half=.22, stops=True):
+    def hedge(self, at, along, long=hem.LONG, half=.22, stops=True, z=None):
         k = int(self.lone('hedge', *np.round(at, 1)).integers(4))
         turn = 1. if self.lone('turn', *np.round(at, 1)).random() < .7 else -1.
-        self.laid(f'Dead hedge {k+1}', lambda: fence.dead_hedge(self.own('dead hedge', k)), at, np.asarray(along)*turn, long/hem.LONG)
+        self.laid(f'Dead hedge {k+1}', lambda: fence.dead_hedge(self.own('dead hedge', k)), at, np.asarray(along)*turn, long/hem.LONG, z)
+        # Two layers of thorns lie into each other, so that no lamb gets through.
+        way = np.asarray(along, float)/np.hypot(*along)
+        off = np.array([-way[1], way[0]])*self.lone('second', *np.round(at, 1)).uniform(.10, .22)
+        self.laid(f'Dead hedge {(k+2) % 4+1}', lambda: fence.dead_hedge(self.own('dead hedge', (k+2) % 4)), np.asarray(at, float)+off, -np.asarray(along)*turn, .86*long/hem.LONG, z)
         if stops:
             self.taken.append(stamford.yards_rect(at, along, (.5*long, half)))
 
-    def hurdle(self, at, along, long):
+    def hurdle(self, at, along, long, z=None):
         k = int(self.lone('hurdle', *np.round(at, 1)).integers(2))
-        self.laid(f'Hurdle {k+1}', lambda: street.hurdle(self.own('hurdle', k)), at, along, long/1.85)
+        self.laid(f'Hurdle {k+1}', lambda: street.hurdle(self.own('hurdle', k)), at, along, long/1.85, z)
         self.taken.append(stamford.yards_rect(at, along, (.5*long, .09)))
 
     # holdings
@@ -301,7 +305,7 @@ class Wharram(city_build.City):
                 if t.empty and rng.random() < (.62 if side == 0 else .38):
                     continue
                 fenced.append(at)
-                (self.hurdle if side == 0 and not t.empty else self.hedge)(at, t.there(b)-t.there(a), long/n)
+                (self.hurdle if side == 0 and not t.empty else self.hedge)(at, t.there(b)-t.there(a), long/n, z=self.high(h, *at)-.03)
 
     def high(self, h, x, y):
         """The new ground of a holding at one point."""

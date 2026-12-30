@@ -50,14 +50,16 @@ class Weeds(unittest.TestCase):
 
     def test_heights_are_those_of_the_plants(self):
         tall = {'Nettle': (.5, 1.5), 'Dock': (.4, 1.3), 'Thistle': (.5, 1.5), 'Mugwort': (.6, 1.7), 'Henbane': (.3, .95),
-                'Waybread': (.05, .45), 'Clover': (.02, .3), 'Fat hen': (.3, 1.2)}
+                'Waybread': (.05, .45), 'Ragwort': (.4, 1.), 'Clover': (.02, .3), 'Fat hen': (.3, 1.2)}
         for kind, (low, high) in tall.items():
             top = self.made[f'Weeds | {kind} 01'][0][:, 2].max()
             with self.subTest(kind=kind):
                 self.assertTrue(low < top < high, top)
 
     def test_all_together_fit_into_the_city(self):
-        self.assertLess(sum(len(v) for v, _ in self.made.values()), 100_000)
+        # The close sward and ragwort grow only in the village.
+        self.assertLess(sum(len(v) for name, (v, _) in self.made.items() if ' | Close' not in name and 'Ragwort' not in name), 110_000)
+        self.assertLess(sum(len(v) for v, _ in self.made.values()), 170_000)
 
     def test_the_same_name_gives_the_same_plant(self):
         name = 'Weeds | Nettle 02'

@@ -329,5 +329,5 @@ class Holding:
         # The old bank round the toft, lower where one goes in.
         rim = np.minimum(np.minimum(abs(u), abs(u-t.wide)), np.minimum(abs(v), abs(v-t.deep)))
         rim = np.where((u > -1.4) & (u < t.wide+1.4) & (v > -1.4) & (v < t.deep+1.4), rim, 9.)
-        z += .20*np.exp(-(rim/.55)**2)*smooth((far-.7)/.8)
+        z += .33*np.exp(-(rim/.74)**2)*smooth((far-.8)/.9)
         return z, np.clip(worn, 0., 1.), dug

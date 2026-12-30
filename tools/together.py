@@ -116,6 +116,8 @@ class Whole:
             if head.get(key):
                 site.setdefault(key, []).extend(head[key])
         site.setdefault('solids', {}).update(head.get('solids', {}))
+        twice = {p['name'] for p in self.head['parts']} & {p['name'] for p in head['parts']}
+        assert not twice, f'{file.name} brings what is there already: {sorted(twice)[:4]}'
         self.head['parts'] += head['parts']
         self.corners.append(v)
         self.faces.append(f+np.uint32(self.count))

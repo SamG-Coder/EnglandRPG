@@ -5,7 +5,8 @@ nettles and the ranker grass round old dung, with molehills between them. The st
 sides of the dale carry long grass gone to straw and the domes of old ant hills. Behind
 each toft its croft goes on, in low ridges: hay that was mown, stubble, or idle ground
 with fat hen and mayweed. Where nobody has lived since the pestilence the grass stands
-high, with nettles on the old dung. docs/history/place.md says what is known of each.
+high, with nettles on the old dung. In the west the strips of the open field begin, and
+round the church lie the graves of the parish. docs/history/place.md says what is known of each.
 
 The old ground of these parts is one smooth sheet with large cells. Here it gets a cover
 a finger above it with the shape and the colours of all that, and on the cover turf in
@@ -13,8 +14,10 @@ mats and single weeds, the same that grow round York (weeds.py) and beside every
 way (verge.py)."""
 import numpy as np
 from scipy import ndimage
+from scipy.spatial import ConvexHull
 
 import hem
+import rubble
 import verge
 import weeds
 from growth import faded, rank
@@ -34,10 +37,13 @@ TURF = {GREEN: (2.3, .66, .30, .26), SLOPE: (2.1, .16, .84, .52), HAY: (2.2, .50
 # Single tufts between the mats on a square metre, a third as many of them long, and clods of earth.
 TUFTS = {GREEN: .55, HAY: .55, FALLOW: 1.1, STUBBLE: .35, SLOPE: .20}
 CLODS = {FALLOW: 1.5, STUBBLE: .8}
+# The close sward itself lies in small mats so many metres apart.
+SWARD = {GREEN: 1.75, HAY: 1.85, SLOPE: 2.0, FALLOW: 2.9, LEFT: 2.0, WET: 2.2, TOFT: 1.8}
+STRIP, BALK = 6.6, .8            # metres across a strip of the western field, and of the grass between two
 # And what stands in them on a place of 1.7 m by 1.7 m, one in so many.
-WEEDS = {GREEN: dict(Thistle=.020, Dock=.012, Dung=.010, Clover=.050, Waybread=.018, Mayweed=.004), SLOPE: dict(Thistle=.024, Dock=.004, Clover=.024),
+WEEDS = {GREEN: dict(Ragwort=.007, Thistle=.020, Dock=.012, Dung=.010, Clover=.050, Waybread=.018, Mayweed=.004), SLOPE: dict(Ragwort=.010, Thistle=.024, Dock=.004, Clover=.024),
          HAY: dict(Dock=.022, Clover=.060, Thistle=.010), STUBBLE: {'Fat hen': .055, 'Mayweed': .075, 'Thistle': .024, 'Dock': .010},
-         FALLOW: {'Fat hen': .20, 'Mayweed': .26, 'Thistle': .15, 'Dock': .06, 'Mugwort': .03, 'Waybread': .08}, LEFT: dict(Nettle=.085, Dock=.045, Thistle=.050, Mugwort=.026, Burdock=.010),
+         FALLOW: {'Fat hen': .20, 'Mayweed': .26, 'Thistle': .15, 'Dock': .06, 'Mugwort': .03, 'Waybread': .08}, LEFT: dict(Nettle=.085, Dock=.045, Thistle=.050, Mugwort=.026, Burdock=.010, Ragwort=.020),
          WET: dict(Dock=.05, Nettle=.03, Clover=.03)}
 
 
@@ -91,7 +97,10 @@ class Commons:
             p = spread(v[:, :2].astype(float), f, .4)
             full[tuple(self.cells(p).T)] = True
         walls = self.boxed(np.concatenate([np.array(self.land.site['barriers'], float), stamford.stops(self.scene)]))
-        water = self.boxed([w[:4] for w in self.land.site.get('deep', [])], .5)
+        water = np.zeros(self.size, bool)
+        for name in ('Pond | water over the southern bed',):
+            v, f = self.scene.village.part(name)
+            water[tuple(self.cells(spread(v[:, :2].astype(float), f, .4)).T)] = True
         self.water = ndimage.distance_transform_edt(~water)*STEP if water.any() else np.full(self.size, 99.)
         return full | walls | water, walls
 
@@ -127,10 +136,21 @@ class Commons:
             if t.empty and not deep:
                 on = (u > -3.) & (u < t.wide+3.) & (v > t.deep) & (v < t.deep+9.)
                 use[on & (use == GREEN)] = LEFT
+        # West of the crofts the open field begins: strips side by side, each as whoever holds
+        # it has left it, with a balk of old grass between two.
+        run = self.y+5.*np.sin(self.x/57.)+.03*self.x
+        strip = np.floor(run/STRIP).astype(int)
+        west = (self.x < -104.) & (self.y > -44.) & (self.y < 152.) & ~taken
+        lies = np.array([(STUBBLE, STUBBLE, FALLOW, HAY, STUBBLE, FALLOW, HAY)[int(dice(3, n-strip.min()).integers(7))] for n in range(strip.min(), strip.max()+1)])[strip-strip.min()]
+        balk = (run/STRIP % 1.)*STRIP < BALK
+        head = abs(self.x+107.) < 3.                                    # where the plough turns
+        use[west] = np.where(balk | head, SLOPE, lies)[west]
+        self.along[west] = (1., -.03)
+        self.across[west] = (run % STRIP)[west]+.5*RIDGE
         broad = noise(self.p, 14., 641).reshape(self.size)
         steep = self.fall+.10*(broad-.5) > STEEP
         use[steep & np.isin(use, (GREEN, STUBBLE, FALLOW, HAY))] = SLOPE
-        use[(self.water < 6.5+5.*(broad-.5)) & (self.water > 0.)] = WET
+        use[(self.water < 7.+8.*(broad-.5)) & (self.water > 0.)] = WET
         self.toft = np.zeros(self.size, bool)
         for h in s.held:
             t = h.toft
@@ -301,7 +321,7 @@ class Commons:
         self.have = ndimage.uniform_filter(have, 7)*49./12.25           # tufts of the village on a square metre
         for kind, (apart, short, rough, straw) in TURF.items():
             x, y = self.points(apart)
-            on = (self.at(self.use, x, y) == kind) & (self.at(self.off, x, y) > 1.5) & (self.at(self.have, x, y) < 1.1) & (self.at(self.bare, x, y) < .45)
+            on = (self.at(self.use, x, y) == kind) & (self.at(self.off, x, y) > 1.5) & (self.at(self.have, x, y) < 2.4) & (self.at(self.bare, x, y) < .45)
             on &= ~self.at(self.toft, x, y)
             x, y = x[on], y[on]
             flat = self.strays(x, y) < (.11 if kind in (SLOPE, LEFT, WET) else .08)
@@ -318,6 +338,49 @@ class Commons:
             self.put('Sward | Straw', x[on], y[on], .4+rng.normal(0., .5, on.sum())+np.pi*(rng.random(on.sum()) < .5))
         self.stubble()
         self.tufts()
+        self.sward()
+        self.wet()
+
+    def sward(self):
+        """What covers the ground between all that stands higher."""
+        for kind, apart in SWARD.items():
+            x, y = self.points(apart)
+            yard = self.at(self.toft, x, y)
+            on = (yard if kind == TOFT else ~yard & (self.at(self.use, x, y) == kind)) & (self.at(self.off, x, y) > .9)
+            on &= (self.at(self.bare, x, y) < .35) & (self.at(self.worn, x, y) < .30) & (self.strays(x, y, .85) < .055)
+            self.put('Sward | Close', x[on], y[on])
+
+    def wet(self):
+        """Rushes and sedge by the water, in clumps and not everywhere."""
+        rng = self.rng
+        x, y = self.points(.75)
+        far = self.at(self.water, x, y)
+        clump = noise(np.column_stack([x, y, 0.*x]), 2.4, 663)
+        on = (self.at(self.use, x, y) == WET) & (far > .2) & (rng.random(len(x)) < np.clip(3.4*(clump-.46), 0., .9)*np.exp(-far/4.5)) & (self.at(self.off, x, y) > .25)
+        x, y = x[on], y[on]
+        z, dx, dy = self.top(x, y)
+        for a, b, c, d, e in zip(x, y, z, dx, dy):
+            name = f'Banks | Rush sprays {int(rng.integers(3))+1:02}' if rng.random() < .55 else f'Banks | Sedge {int(rng.integers(3))+1:02}'
+            self.scene.lend(name, [a, b, c-.01, rng.uniform(0., 6.28), rng.uniform(.75, 1.25), .3*d, .3*e])
+
+    def stones(self):
+        """Chips of chalk in the lanes and at the gates, trodden in or loose."""
+        rng = self.rng
+        lo, hi = self.lower+2., self.lower+STEP*(self.size-1)-2.
+        n = int(.75*np.prod(hi-lo))
+        x, y = rng.uniform(lo[0], hi[0], n), rng.uniform(lo[1], hi[1], n)
+        bare = np.maximum(self.at(1.-self.grass, x, y), .8*self.at(self.worn, x, y))
+        heap = noise(np.column_stack([x, y, 0.*x]), 2.7, 664)
+        on = (bare > .45) & (self.at(self.off, x, y) > .35) & (rng.random(n) < np.clip(.10+2.2*(heap-.40), .04, .9))
+        for a, b, c in ((-6., -86., 12.),):                             # the yard of the stable has its own
+            on &= ~((x > a) & (x < c) & (y > b) & (y < -59.))
+        x, y = x[on], y[on]
+        z, dx, dy = self.top(x, y)
+        toft = self.at(self.toft, x, y)
+        for a, b, c, d, e, own in zip(x, y, z, dx, dy, toft):
+            name = f'Track chalk {int(rng.integers(6))+1:02}' if rng.random() < .8 else f'Chalk spill {int(rng.integers(4))+1:02}'
+            self.scene.prototype('Wharram | '+name, lambda: rubble.make(name)).append(
+                [round(float(a), 3), round(float(b), 3), round(float(c)+(.004 if own else 0.), 4), float(rng.uniform(0., 6.28)), float(rng.uniform(.7, 1.2)), float(d), float(e)])
 
     def tufts(self):
         """Single tufts between the mats, closer together here and there, and clods where the
@@ -430,6 +493,59 @@ class Commons:
             for row in rows[on & (names == name)]:
                 s.lend(name, row)
 
+    def graves(self):
+        """The churchyard: low mounds in broken rows, heads to the west, old ones sunk into the turf
+        and small ones for children."""
+        s, rng = self.scene, self.rng
+        v, _ = s.village.part('Churchyard | bowed stakes and split branches')
+        hull = v[ConvexHull(v[:, :2]).vertices, :2]
+        roof, _ = s.village.part("St Martin's | Slate beds")
+        axis = np.linalg.eigh(np.cov(roof[:, :2].T))[1][:, 1]
+        axis = axis*np.sign(axis[0])
+        side = np.array([-axis[1], axis[0]])
+        at = (roof[:, :2]@np.stack([axis, side], 1)).mean(0)
+        parts, count = [], 0
+        for i in range(-16, 17):
+            for j in range(-13, 14):
+                a, b = at[0]+2.75*i+rng.normal(0., .24), at[1]+1.42*j+rng.normal(0., .16)
+                p = a*axis+b*side
+                if rng.random() < .36 or not hem.inside(hull, *p[:, None])[0] or hem.beside(np.concatenate([hull, hull[:1]]), *p[:, None])[0] < 2.:
+                    continue
+                child = rng.random() < .28
+                long, wide = (rng.uniform(.8, 1.15), rng.uniform(.38, .48)) if child else (rng.uniform(1.55, 1.95), rng.uniform(.50, .66))
+                turn = rng.normal(0., .07)
+                d = axis*np.cos(turn)+side*np.sin(turn)
+                e = np.array([-d[1], d[0]])
+                ends = np.array([p+d*u+e*w for u in (-.6*long, 0., .6*long) for w in (-.7*wide, .7*wide)])
+                if self.at(self.wall, *ends.T).min() < .55 or self.at(self.grass, *ends.T).min() < .75 or np.hypot(*(self.land.trees-p).T).min() < 1.6:
+                    continue
+                age = rng.random()
+                u, w = np.meshgrid(np.linspace(-.5*long-.28, .5*long+.28, 17), np.linspace(-.5*wide-.26, .5*wide+.26, 11), indexing='ij')
+                q = (p+u[..., None]*d+w[..., None]*e).reshape(-1, 2)
+                row = self.land.old.at(q)
+                far = np.maximum(abs(u)-.5*long+.16, abs(w)-.5*wide+.16).ravel()
+                f3 = np.column_stack([q, 0.*far])
+                high = (.05+.17*(1.-age)**1.6)*(1.-smooth((far+.04)/.36))*(1.+.7*(noise(f3, .5, 665)-.5))
+                rim = np.zeros(u.shape, bool)
+                rim[[0, -1]] = rim[:, [0, -1]] = True
+                z = row[:, 2]+high+np.where(rim.ravel(), -.03, .010)
+                row[:, 8:11] *= np.exp(.5*(noise(f3, .4, 666)-.5))[:, None]*np.array([.86, .88, .90])
+                if age < .05:                                          # this summer's
+                    soil = 1.-smooth((far+.02)/.2)
+                    row[:, 8:11] += (np.array([.62, .50, .39])*np.exp(.8*(noise(f3, .15, 667)-.5))[:, None]-row[:, 8:11])*soil[:, None]
+                    row[:, 15] += (-1.05-row[:, 15])*soil
+                dz = np.gradient(z.reshape(u.shape))
+                du, dw = dz[0]/np.gradient(u, axis=0), dz[1]/np.gradient(w, axis=1)
+                row[:, 4:7] = unit(np.column_stack([-(du.reshape(-1, 1)*d+dw.reshape(-1, 1)*e), np.ones(len(q))]))
+                row[:, 2], row[:, 14] = z, 0.
+                m = u.shape[1]
+                k = (np.arange(u.shape[0]-1)[:, None]*m+np.arange(m-1)[None]).ravel()
+                f = np.concatenate([np.stack([k, k+m, k+m+1], 1), np.stack([k, k+m+1, k+1], 1)])
+                parts.append((row.astype('f4'), f+count))
+                count += len(row)
+        s.soil.append(('Ground | Wharram | graves', np.concatenate([v for v, _ in parts]), np.concatenate([f for _, f in parts])))
+        return len(parts)
+
     def molehills(self):
         """Fresh earth in short chains, as a mole throws it up on its way."""
         rng, made = self.rng, 0
@@ -457,6 +573,8 @@ class Commons:
         self.verge()
         hills = self.molehills()
         self.beyond()
+        self.stones()
+        print('graves', self.graves())
         area = {NAMES[k]: round(float((self.use == k).sum()*STEP**2/1e4), 2) for k in range(1, TOFT)}
         print('commons, ha', area, 'cover', round(float(self.cover.sum()*STEP**2/1e4), 2), 'molehills', hills)
 
