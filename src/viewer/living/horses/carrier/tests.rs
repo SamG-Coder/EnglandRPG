@@ -406,6 +406,14 @@ fn whoever_gives_robbers_nothing_is_not_kept_either() {
         assert!(seconds < 90, "they never leave him alone");
     }
     assert!(it.living.parish.fight.foes.is_empty() && it.living.parish.errands.is_empty());
+    // Whether he looks at the seat or at the man on it, he can climb up again.
+    let perch = carrier(&it).perch(false, &it.floor);
+    it.moves(perch.from.truncate() - 0.5 * perch.faces);
+    for looks in [perch.seat, it.frames[DRIVER].root + 0.7 * Vec3::Z] {
+        it.view = chase::control(it.view.eye, looks - it.view.eye);
+        it.run(60., 0.3);
+        assert_eq!(it.living.hint(), "X   Climb up");
+    }
     // It waits for him, whatever has become of his money.
     assert!((carrier(&it).gone - stands).abs() < 0.05);
     // He has not lifted a hand, so they have taken what they wanted, and go.

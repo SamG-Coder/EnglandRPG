@@ -328,6 +328,13 @@ impl Parish {
         (self.travels).is_some_and(|it| it.up && it.here().place == self.place)
     }
 
+    /// This one sits up there and waits until he has climbed up again. They talk
+    /// when he sits beside him.
+    pub fn is_waited_for_by(&self, who: &str) -> bool {
+        let own = self.travels.filter(|it| !it.up).map(Travels::here);
+        own.is_some_and(|leg| leg.by != By::Pony && leg.guide == who)
+    }
+
     /// The one who takes him on from this place, and what he wants for it. None
     /// if nobody does, or he has taken him already.
     pub fn may_set_out(&self) -> Option<(&'static str, u32)> {
