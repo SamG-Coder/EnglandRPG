@@ -13,7 +13,7 @@ use crate::{
     legend::{self, compass::Sign},
     menu,
     motion::Pose,
-    parish::{self, Fell, Kinds, Parish, Place},
+    parish::{self, Fell, Kinds, Lock, Parish, Place},
     people::{Frame, Rigid},
     sound::{Strike, Swish},
 };
@@ -1121,10 +1121,14 @@ impl Living {
         } = self;
         // She stands while they speak.
         let reins = if systems.speech.is_on() {
+            // A cart goes on, but whoever speaks in a lock does so to the end.
+            let at = eye.truncate();
+            let near = Lock::out_of(parish.place).any(|it| it.left(at).is_some());
             Reins {
                 way: None,
                 fast: false,
                 back: false,
+                limit: if near { Some(0.) } else { reins.limit },
                 ..reins
             }
         } else {

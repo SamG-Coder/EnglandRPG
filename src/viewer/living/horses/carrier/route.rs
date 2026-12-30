@@ -214,7 +214,7 @@ impl Hauler {
     pub fn carries(
         &mut self,
         parish: &mut Parish,
-        (dt, limit): (f32, Option<f32>),
+        (dt, limit, eye): (f32, Option<f32>, Vec3),
         all: &mut [Horse],
         folk: &[Vec2],
         floor: &mut Footing,
@@ -223,6 +223,11 @@ impl Hauler {
         let before = self.then.replace(now);
         if before.is_none_or(|then| now.since(then).abs() > LEAPT) {
             self.settles(parish, all, floor);
+        }
+        // He is somewhere else now, whoever has brought him there.
+        if self.eye.is_some_and(|was| was.distance(eye) > LEAP) {
+            self.he = Up::Away;
+            parish.paid = None;
         }
         let id = &self.route.id;
         let here = self.here.as_mut()?;
@@ -458,7 +463,9 @@ impl Hauler {
         let ready = !own.goes || here.speed.abs() < 0.03;
         let run = own.run();
         let ready = ready && now.parish.awake(&self.route.driver) && run.places().all(open);
-        if !ready || now.parish.travels.is_some() {
+        // Whoever sits on a horse gets off first.
+        let bound = now.parish.travels.is_some() || now.parish.mounted.is_some();
+        if !ready || bound {
             return vec![];
         }
         let name = parish::PEOPLE.get(&self.route.driver);

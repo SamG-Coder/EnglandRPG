@@ -55,6 +55,7 @@ impl Living {
             && self.way().is_none()
             && parish.laden.is_none()
             && !it.hours.asks()
+            && !it.speech.is_on()
             && it.torch.may_cross()
             && it.horses.may_cross(&there.systems.horses)
     }

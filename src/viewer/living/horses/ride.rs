@@ -460,7 +460,7 @@ impl Horses {
             }
         }
         for haul in &mut self.hauls {
-            let going = (dt, reins.limit);
+            let going = (dt, reins.limit, eye);
             let carried = haul.carries(parish, going, &mut self.all, &self.folk, floor);
             if carried.is_some() {
                 return carried;

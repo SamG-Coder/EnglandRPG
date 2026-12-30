@@ -359,6 +359,48 @@ fn a_game_that_was_saved_on_the_way_goes_on_there() {
 }
 
 #[test]
+fn where_the_next_place_is_not_there_in_time_he_goes_over_in_the_dark() {
+    let mut it = village(7.3);
+    sets_out(&mut it, 60.);
+    let lock = Lock::between(Place::Wharram, Place::Way).unwrap();
+    let ends = route()
+        .leg(0)
+        .gone(Place::Wharram, lock.at(lock.long()))
+        .unwrap();
+    is_so_far(&mut it, ends + 2.);
+    it.living.goes_over_in_the_dark(lock);
+    it.living.keep_file();
+    it.living.may_go();
+    it.run(60., 3.);
+    let was = here(&it).gone;
+    let (to, parish) = it.living.sets_out().unwrap();
+    assert_eq!((to, parish.place), (Place::Way, Place::Way));
+    let mut there = place(Place::Way, Vec2::ZERO);
+    there.living.parish = parish;
+    there.view = there.living.stands(&there.floor);
+    there.draw(0.);
+    assert!(hauler(&there).he.sits() && here(&there).guide_up >= 1.);
+    assert!((here(&there).gone - was).abs() < 1.);
+    there.run(60., 5.);
+    assert!(here(&there).gone > was + 5. && there.living.parish.sits_with("york"));
+}
+
+#[test]
+fn whoever_is_brought_elsewhere_does_not_stay_on_the_cart() {
+    let mut it = village(7.3);
+    sets_out(&mut it, 60.);
+    it.run(60., 5.);
+    let there = it.at(0) + Vec2::new(30., -60.);
+    it.moves(there);
+    it.run(60., 0.5);
+    assert!(!hauler(&it).has_him() && it.living.parish.paid.is_none());
+    assert!(it.at(0).distance(there) < 0.5);
+    // John goes on without him.
+    it.run(60., 3.);
+    assert!(here(&it).speed > 1.2);
+}
+
+#[test]
 fn he_walks_beside_the_cart_through_a_lock() {
     let mut it = village(7.3);
     // John is just before the middle of the lane when he is there as well.
