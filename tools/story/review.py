@@ -470,6 +470,9 @@ def report(folder, parts, totals):
     head(3, f"Open: {len(parts['open words'])} words that no claim backs and nobody has called plain")
     for word, where in sorted(parts["open words"].items(), key=lambda it: (-len(it[1]), it[0])):
         row(where[0], f"{word} × {len(where)}")
+    head(3, f"Read and found right, with the reason: {len(parts['read'])}")
+    for _, own, what in parts["read"]:
+        row(own, what, texts.get(own, "")[:160])
     head(2, "What no program can judge")
     say("Whether somebody would say this at such a moment and in this mood. Whether a joke is one. Whether two sentences fit each other. Whether a source really says what the claim makes of it. Somebody who has not written the lines reads the book for that, with the claims beside it. Nothing of it is passed because it stands in no list here.")
     style = book.STYLE.replace("display:grid;grid-template-columns:300px 1fr", "")
@@ -496,6 +499,11 @@ def main():
         test(against)
     backed, open_words, open_sums, looked = history(time)
     bad = [it for it in sound if it[2] and not it[3]]
+    # What somebody has read and found right, with the reason.
+    passed = {(it["kind"], it["line"]): it["why"] for it in json.loads((check.DATA / "facts.json").read_text(encoding="utf-8"))["read"]}
+    fine = [(kind, own, f"{what}. Read: {passed[kind, own]}") for it in (against, time) for kind, own, what in it.all if (kind, own) in passed]
+    for it in (against, time):
+        it.all = [one for one in it.all if one[:2] not in passed]
     grades = ", ".join(f"{n} {k}" for k, n in sorted(backed.items()))
     totals = [
         f"The book has {len(printed.printed)} of {len(printed.lines)} lines. {lost + len(missing)} texts of the game are missing in it.",
@@ -503,7 +511,7 @@ def main():
         f"2. Contradictions: {len(against.all)} findings, {sum(k == 'no circumstances' for k, *_ in against.all)} of them because no circumstances are written down. {count} lines were laid against {sheets} sheets of facts.",
         f"3. The time: {len(time.all)} findings in {looked} lines. Words and sums backed by a claim: {grades or 'none'}. Open: {len(open_words)} words and {len(open_sums)} sums.",
     ]
-    report(folder, {"rhythm": sound, "against": against.all, "time": time.all, "open sums": open_sums, "open words": open_words}, totals)
+    report(folder, {"rhythm": sound, "against": against.all, "time": time.all, "open sums": open_sums, "open words": open_words, "read": fine}, totals)
     print("\n".join(totals))
     sys.exit(bool(lost or missing or bad or against.all or time.all))
 

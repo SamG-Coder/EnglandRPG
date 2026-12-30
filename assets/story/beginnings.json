@@ -719,7 +719,7 @@
      "if": [
       "book=left"
      ],
-     "text": "Martin learnt the forms by heart, because he had no book. He is slower than the others, and nobody has found a mistake yet."
+     "text": "Martin learnt the forms by heart, because he had no book. He is slower than the others, and nobody has found a fault yet."
     },
     {
      "id": "warned",
@@ -1066,7 +1066,7 @@
      "when": "in the gatehouse",
      "who": "adam",
      "what": "Thirteen spears and four swords, and none of them has been out of its corner since Easter. Hold it, says Adam. Now put it back before Duncan counts them.",
-     "quick": "Whoever has drawn it once hears a joke about it."
+     "quick": "Whoever has drawn it once is asked where the dragon is."
     },
     {
      "lesson": "fight",
@@ -1131,7 +1131,7 @@
      "if": [
       "cow=said"
      ],
-     "text": "Ruari got two shillings for the red cow with the white foot. It is the only cow that Urquhart has ever paid for."
+     "text": "Ruari got four shillings for the red cow with the white foot, and she was worth seven. It is the only cow that Urquhart has ever paid for."
     },
     {
      "id": "hide",

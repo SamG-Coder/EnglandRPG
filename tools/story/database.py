@@ -157,7 +157,10 @@ def fill(db):
     for own, it in arc["facts"].items():
         put("secrets", own, it["text"], json.dumps(facts["secrets"].get(own, [])))
         for who in it["known"]:
-            put("knows", own, who, it["from"], "[]")
+            if not any(own == one["secret"] and who == one["who"] for one in facts["learns"]):
+                put("knows", own, who, it["from"], "[]")
+    for it in facts["learns"]:
+        put("knows", it["secret"], it["who"], it["date"], "[]")
     for scene in arc["scenes"]:
         for secret, _, to in scene.get("tells", None) or ():
             put("knows", secret, to, scene["date"], json.dumps(scene.get("if", [])))

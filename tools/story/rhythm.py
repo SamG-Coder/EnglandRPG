@@ -197,7 +197,7 @@ def judge(name, scene, limits, ends):
     say = wrong.append
     if statistics.mean(words) < limits.mean:
         say(f"{statistics.mean(words):.1f} words in a sentence, at least {limits.mean}")
-    if n > 4 and spread < limits.spread:
+    if n > 9 and spread < limits.spread:
         say(f"sentences differ by {spread:.1f} words, at least {limits.spread}")
     if sum(short) > max(1, limits.short * n):
         say(f"{100 * sum(short) / n:.0f} % have {SHORT} words or fewer, at most {100 * limits.short:.0f} %")

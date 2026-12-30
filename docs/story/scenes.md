@@ -60,13 +60,13 @@ RICHARD. You're Margaret's Will. I've been watching you come up the road with th
 
 WILLIAM. I came in at Hull on Friday. I've walked for three days since, and slept in barns.
 
-RICHARD. At Hull? Then you came right past the quays. Our Robert has worked down there for three years now. Did you see anything of him?
+RICHARD. At Hull? Then you came right past the staiths. Our Robert has worked down there for three years now. Did you see anything of him?
 
 `>` *It's a big place, Richard. I was only there for one night.*
 
 > RICHARD. I suppose it is. He'd have been at work when you came by, and you could walk straight past him without knowing.
 
-`>` *I asked for him along the quays, but nobody knew the name.*
+`>` *I asked for him along the staiths, but nobody knew the name.*
 
 > RICHARD. No, they wouldn't. The year I was at Beverley they called me Wharram, because nobody could be bothered to learn the rest.
 
@@ -80,11 +80,13 @@ RICHARD. No, I can see that. She ought to hear about it before I do. She's gone 
 
 MARGARET. Is Adam seeing to the horse?
 
-`>` *There is no horse.*
+`>` *There is no horse, Mother.*
 
 *She looks down the road for a while.*
 
-MARGARET. Take that one, then. Mind, it leaks.
+MARGARET. I saw two of you come over the hill. It must have been your shadow, with the sun so low. *She gives him the other pail.* Take this pail, then, and mind your feet. It leaks, and I've had nobody to mend it.
+
+MARGARET. You've got thin. Come in before the dew is on everything, and we'll talk when you've eaten something.
 
 *Indoors. A fire, three stools. Cecily has put out four bowls.*
 
@@ -192,7 +194,7 @@ WILLIAM. He's at Hull.
 
 ## The fourth bowl
 
-*Sunday 6 May 1369, in the evening. William has told Stephen to put his purse away. Stephen has been at the door to say goodbye to Adam's mother and has asked her to keep well. He has also said that William will want to tell her about the ten shillings. In Spain this player told Adam that a cart was coming.*
+*Sunday 6 May 1369, in the evening. William has told Stephen to put his purse away. Stephen has been at the door to take leave of Adam's mother and has asked her to keep well. He has also said that William will want to tell her about the ten shillings. In Spain this player told Adam that a cart was coming.*
 
 MARGARET. What ten shillings?
 

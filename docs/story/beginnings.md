@@ -98,7 +98,7 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 |---|---|---|---|
 | Will | At the smithy after work, Nichol Smyth | Show it me. Nicholas wants the blade in his hand, and then he wants it back in its sheath, because the constable is coming round the corner. | Whoever has drawn it once hears only what it would bring. |
 | Martin | In the village, Nichol Smyth | The master has left an old blade that nobody has drawn for years. The smith puts his foot against the wall and pulls. Now you, he says. | It can stay in the pack until somebody wants it. |
-| Ewen | In the gatehouse, Adam | Thirteen spears and four swords, and none of them has been out of its corner since Easter. Hold it, says Adam. Now put it back before Duncan counts them. | Whoever has drawn it once hears a joke about it. |
+| Ewen | In the gatehouse, Adam | Thirteen spears and four swords, and none of them has been out of its corner since Easter. Hold it, says Adam. Now put it back before Duncan counts them. | Whoever has drawn it once is asked where the dragon is. |
 
 **A fight that he may lose without dying**
 
@@ -216,7 +216,7 @@ William's are the first ones of [the story](README.md).
 - Easter 1370. A woman from the wolds asks at the bench who wrote her son down last May. Martin tells her.
 - The writers of Stonegate have never found out who has Master Bernard's book. It is copied once a year.
 - One leaf is missing in Master Bernard's book. It lies in a church on the wolds, in the chest with the altar cloths.
-- Martin learnt the forms by heart, because he had no book. He is slower than the others, and nobody has found a mistake yet.
+- Martin learnt the forms by heart, because he had no book. He is slower than the others, and nobody has found a fault yet.
 - Not him, Martin said once at York, and nobody understood it. It is the only thing of all that year that he would say again.
 - Martin knew for seven months that a letter for Wharram was in that coat. He has told Margaret so.
 - Martin still sharpens a pen when he does not want to look up. Ewen has asked him about it.
@@ -229,7 +229,7 @@ William's are the first ones of [the story](README.md).
 - March 1370. Adam packs. She cried, he says. You told me so in May. How did you know that she would? Ewen says that it was a guess.
 - March 1370. Adam packs. A man who knows her, he says. You could have said that he knew me as well.
 - March 1370. Adam packs, and gives Ewen the key to the house and the twopence that are left. He knows nobody, he says, who tells one so quickly when it has gone wrong.
-- Ruari got two shillings for the red cow with the white foot. It is the only cow that Urquhart has ever paid for.
+- Ruari got four shillings for the red cow with the white foot, and she was worth seven. It is the only cow that Urquhart has ever paid for.
 - The hide of the red cow still hangs on the castle wall. Ruari has walked past it all winter and has asked Ewen nothing.
 - Adam does not eat beef at the castle any more unless he has seen the ears.
 - Into her hand, Ewen has promised, and in the end he did it, with nothing in it.

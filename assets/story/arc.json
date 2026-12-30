@@ -1341,7 +1341,7 @@
         "margaret",
         "stephen"
       ],
-      "what": "That evening there is one bowl too many on the table, as always. If William has crossed Stephen, he looks in at the door before he rides, to say goodbye to Adam's mother. Margaret asks whether it was raining when they left Adam.",
+      "what": "That evening there is one bowl too many on the table, as always. If William has crossed Stephen, he looks in at the door before he rides, to take leave of Adam's mother. Margaret asks whether it was raining when they left Adam.",
       "play": "Say it before Stephen does, or let the evening pass.",
       "choice": {
         "id": "truth",
@@ -1460,7 +1460,7 @@
         "nicholas",
         "henry-rogerson"
       ],
-      "what": "From Ascension Day four men watch the village at night. On Wednesdays and Fridays Sir Thomas leads the people round the fields and prays against the pestilence, which is said to be in the south again. Shortly before Whitsun two men come up from the mill without a light, pushing a handcart, and go straight to the loose board at the back of the tithe barn. One of them can be made to talk. They had it from a man in a blue coat at Malton, he says, last Monday. By last Monday Stephen should have been on the way to the ships with his archers. A week later a man and a woman stand at the gate with a child in a barrow and ask for an empty house.",
+      "what": "From Ascension Day four men watch the village at night. On Wednesdays and Fridays Sir Thomas leads the people round the fields and prays against the pestilence, which is said to be in the south again. Shortly before Whitsun two men come up from the mill without a light, pushing a barrow, and go straight to the loose board at the back of the tithe barn. One of them can be made to talk. They had it from a man in a blue coat at Malton, he says, last Monday. By last Monday Stephen should have been on the way to the ships with his archers. A week later a man and a woman stand at the gate with a child in a barrow and ask for an empty house.",
       "play": "Stand watch, hear who is on the road, meet the two in the dark. Then decide who comes in.",
       "choice": {
         "id": "watch",
@@ -1490,7 +1490,7 @@
         ]
       },
       "fight": {
-        "with": "two men with a handcart",
+        "with": "two men with a barrow",
         "arms": "staves and a knife",
         "avoid": "Shout. Dogs and neighbours do the rest.",
         "lost": {
@@ -1909,7 +1909,7 @@
       "if": [
         "stephen=church"
       ],
-      "what": "A man in a church has forty days. The four nearest villages have to guard him and share out the nights, and somebody has to feed him. The king has twice ordered another coroner. None has been chosen, and the old one stays away, so Stephen cannot swear himself out of the country. He plays dice with the guards and by the second week has won two hens and a hood. Richard carries the bowl to the church himself every evening and asks one question. What was it about? At first Stephen makes a joke. Later he lies. Then one evening he nods at William. Ask that one what he did with his brother, he says. On the way home Richard stops at Margaret's fire and asks her whether it is better to know.",
+      "what": "A man in a church has forty days. The four nearest villages have to guard him and share out the nights, and somebody has to feed him. The king has twice ordered another coroner. None has been chosen, and the old one stays away, so Stephen cannot swear himself out of the country. He plays dice with the guards and by the second week has won two hens and a hood. Richard carries the bowl to the church himself every evening and asks one question. What was it about? At first Stephen makes fun of it. Later he lies. Then one evening he nods at William. Ask that one what he did with his brother, he says. On the way home Richard stops at Margaret's fire and asks her whether it is better to know.",
       "play": "Sow, take his turn at the watch, go along with Richard on some of the evenings. Whoever has been shut out of the church hears it from the threshold. What Margaret answers depends on what William has told her. The sheet with the seal lies in William's chest. At Birdsall nobody can read either, and one look at it would get him four oxen for a week.",
       "otherwise": "Stephen lies in the churchyard, or he sits in the castle at York. Richard comes to William's door every evening instead and asks whether Stephen said anything.",
       "choice": {
@@ -2283,7 +2283,7 @@
         "william",
         "bethoc"
       ],
-      "what": "Beyond Perth no cart goes on. A woman called Bethoc lets ponies for the hills, small ones with long coats, and goes with them herself. She has four languages and is short in all of them. King David has just been at Inverness with half of the kingdom, she says, and the Lord of the Isles came in to him and bent his knee. At Christmas he has to send three boys of his house for it. Everybody who had a pony to let has made money of it. She has carried flour to Urquhart all summer, enough for a dozen men, and the king has paid it for thirty. Now nobody goes that way until the spring. She looks at William's shoes. If the cart has come through with its load, Simon pays for the ponies. If not, William pays for his own or works it off on the way as her packman.",
+      "what": "Beyond Perth no cart goes on. A woman called Bethoc lets ponies for the hills, small ones with long coats, and goes with them herself. She has four languages and is short in all of them. King David has just been at Inverness with half of the kingdom, she says, and the Lord of the Isles came in to him and bent his knee. At Christmas he has to send three boys of his house for it. Everybody who had a pony to let has made money of it. She has carried flour to Urquhart all summer, enough for a dozen men, and the king has paid it for thirty. Now nobody goes that way until the spring. She looks at William's shoes. If the cart has come through with its load, Simon pays for the ponies. If not, William pays for his own or works it off on the way beside her ponies.",
       "play": "Bargain with her, help with the packs, learn to walk behind a pony. She will leave at first light.",
       "basis": "R",
       "source": "John of Islay submits at Inverness, 15 November 1369, with three hostages to be given at Christmas: Invernessiana pp. 69-70, Penman pp. 30-31. The king was back at Aberdeen on 4 December"
@@ -3576,7 +3576,7 @@
       "if": [
         "board!=robbed"
       ],
-      "text": "The two who came for the loose board in May left a handcart behind. Maud uses it for the oven wood."
+      "text": "The two who came for the loose board in May left a barrow behind. Maud uses it for the oven wood."
     },
     {
       "id": "barrow-in",
@@ -3795,7 +3795,7 @@
       "if": [
         "stephen=held"
       ],
-      "text": "Stephen sat one night in Henry Rogerson's stocks. Richard sat beside him and asked what it had been about, and got a joke. In the morning the constable took Stephen to York."
+      "text": "Stephen sat one night in Henry Rogerson's stocks. Richard sat beside him and asked what it had been about, and got a jest. In the morning the constable took Stephen to York."
     },
     {
       "id": "peg",

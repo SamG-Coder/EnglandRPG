@@ -51,6 +51,10 @@
   {"id": "adam", "who": "william", "to": "adam", "farthings": 480, "from": "1367-07-30", "words": ["ten shillings"], "basis": "C"},
   {"id": "ransom", "who": "adam", "to": "duncan", "farthings": 1920, "from": "1368-04-01", "words": ["forty shillings"], "basis": "C"}
  ],
+ "learns": [
+  {"secret": "robert_by", "who": "martin", "date": "1368-08-18", "how": "He reads the fourth line of the pardon."},
+  {"secret": "robert_rumour", "who": "martin", "date": "1368-08-18", "how": "He reads the fourth line of the pardon."}
+ ],
  "secrets": {
   "adam_left": ["no cart for him", "left him behind", "marched off without", "sick when we marched"],
   "ten_shillings": ["ten shillings out of", "(your|his) brother'?s purse", "Adam'?s purse"],
@@ -95,6 +99,10 @@
   {"subject": "bridge at Berwick", "property": "state", "value": "down", "alternatives": ["whole", "new", "standing"]},
   {"subject": "spears", "property": "number", "value": "thirteen", "alternatives": ["ten", "eleven", "twelve", "twenty"]},
   {"subject": "daughter of Adam", "property": "name", "value": "Margaret", "alternatives": ["Cecily", "Muriel", "Agnes"]}
+ ],
+ "read": [
+  {"line": "talk.terms.tallies.1", "kind": "knows it too early", "why": "He says that he has no empty house. He does not know of the six, and that is the point."},
+  {"line": "talk.robert.harvest.1", "kind": "the season", "why": "It is November. He speaks of what he does every harvest."}
  ],
  "burials": [
   {"who": "john-carter", "date": "1369-07-07"},

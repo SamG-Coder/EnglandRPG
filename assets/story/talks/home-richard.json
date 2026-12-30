@@ -10,11 +10,11 @@
   "start": [
    {"who": "richard", "say": "You're Margaret's Will. I've been watching you come up the road with the sun in my eyes, and I wasn't sure of you.", "shot": "both"},
    {"who": "william", "say": "I came in at Hull on Friday. I've walked for three days since, and slept in barns."},
-   {"who": "richard", "say": "At Hull? Then you came right past the quays. Our Robert has worked down there for three years now.", "hand": "open"},
+   {"who": "richard", "say": "At Hull? Then you came right past the staiths. Our Robert has worked down there for three years now.", "hand": "open"},
    {"who": "richard", "say": "Did you see anything of him?"},
    {"ask": [
     {"say": "It's a big place, Richard. I was only there for one night.", "then": "big"},
-    {"say": "I asked for him along the quays, but nobody knew the name.", "then": "asked"},
+    {"say": "I asked for him along the staiths, but nobody knew the name.", "then": "asked"},
     {"say": "(Shake your head.)", "then": "shook"}
    ]}
   ],
