@@ -131,7 +131,7 @@ def ages(found):
 
 def miles(place):
     """How far up the road it is. The streets of York are in York."""
-    return check.north(place + " york" if re.search("stonegate|walmgate|goodramgate|minster", place, re.I) else place)
+    return check.north(place + " york" if re.search("stonegate|walmgate|goodramgate|bootham|minster", place, re.I) else place)
 
 
 def in_two_places(found):

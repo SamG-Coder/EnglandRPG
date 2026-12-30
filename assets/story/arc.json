@@ -2138,14 +2138,14 @@
       "because": [
         "letter"
       ],
-      "place": "the carriers' yard at York",
+      "place": "before Bootham Bar at York",
       "people": [
         "william",
         "simon-tait",
         "martin"
       ],
-      "what": "In a yard behind Walmgate stands a cart with cloth, two horses before it and nobody beside it. In Stonegate a young writer called Martin has read the letter to William once more and wanted nothing for it. He had seen the outside of it before, he said. A burgess of Perth has hired Simon Tait of Berwick to bring him this one load. He has lost his man at Martinmas, when the year of a servant is over, and he does not want to go alone. He asks three things. Whether William can use that, whether he sings, and what sort of man the brother is for whom he goes so far. The seat has room for two. He pays nothing and wants nothing, and William sleeps under the cart with the dog. The cart stands low on its axles. It is too heavy for cloth, but William has only loaded sheaves until now.",
-      "play": "Find the yard, look at the horses' feet, load. Whoever has the prisoner in the castle may see him first: Stephen sits behind a grating and wants to know who has his coat. Then they go out by the north gate. What the player says of Adam here reaches the castle before him, because Simon tells Bethoc, and Bethoc tells everybody.",
+      "what": "Before Bootham Bar stands a cart with cloth, a mare before it and nobody beside it. In Stonegate a young writer called Martin has read the letter to William once more and wanted nothing for it. He had seen the outside of it before, he said. A burgess of Perth has hired Simon Tait of Berwick to bring him this one load. He has lost his man at Martinmas, when the year of a servant is over, and he does not want to go alone. He asks three things. Whether William can use that, whether he sings, and what sort of man the brother is for whom he goes so far. The seat has room for two. He pays nothing and wants nothing, and William sleeps under the cart with the dog. The cart stands low on its axles. It is too heavy for cloth, but William has only loaded sheaves until now.",
+      "play": "Find the cart, look at the mare's feet, load. Whoever has the prisoner in the castle may see him first: Stephen sits behind a grating and wants to know who has his coat. Then they go off to the north. What the player says of Adam here reaches the castle before him, because Simon tells Bethoc, and Bethoc tells everybody.",
       "choice": {
         "id": "like",
         "asks": "simon-tait",
