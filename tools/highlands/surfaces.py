@@ -77,31 +77,42 @@ def gravel():
 
 
 def crag():
-    """The face of a stone from this shore: a coarse sandstone, full of grains and
-    small pebbles, some of which have fallen out."""
+    """The face of a stone from this shore: a coarse sandstone, grain beside grain,
+    here and there a small pebble or its hole, a crack like a hair, and old
+    lichen as thin as paint."""
     rng = np.random.default_rng(4931)
-    side, metres = 1024, .52
+    side, metres = 1024, .80
     px = side/metres
-    grains, pits, slow = (grain.cloud(rng, *q, side=side) for q in ((90., 420.), (18., 90.), (1.5, 9.)))
-    high = .55*grains-.9*np.maximum(pits-.5, 0.)+.8*slow
-    tone = .66*np.exp(.15*grains+.10*pits+.13*slow)[..., None]*np.array([1., .985, .965])
-    for k in range(420):
-        r = float(np.clip(.0042*np.exp(rng.normal(0., .45)), .002, .014))
-        n = int(np.ceil(1.3*r*px))+1
+    grains, pits, slow, mid = (grain.cloud(rng, *q, side=side) for q in ((150., 500.), (34., 154.), (2., 14.), (11., 46.)))
+    # grains of every size, or it would look like leather
+    rest = sum(w*grain.cloud(rng, *q, side=side) for w, q in ((.55, (20., 90.)), (.45, (70., 260.)), (.40, (240., 500.))))
+    high = .22*grains+.55*rest-1.1*np.maximum(pits-.9, 0.)+.8*slow+.5*mid
+    tone = .66*np.exp(.08*grains+.13*rest+.10*pits+.13*slow+.09*mid)[..., None]*np.array([1., .985, .965])
+    g = np.arange(-60, 61)/px
+    x, y = np.meshgrid(g, g)
+    for k in range(540):
+        r = float(np.clip(.0026*np.exp(rng.normal(0., .5)), .0012, .010))
         cy, cx = rng.integers(0, side, 2)
-        g = np.arange(-n, n+1)/px
-        x, y = np.meshgrid(g, g)
-        a, thin = rng.uniform(0., np.pi), rng.uniform(.6, 1.)
-        d = np.hypot((x*np.cos(a)+y*np.sin(a))/r, (y*np.cos(a)-x*np.sin(a))/(r*thin))
+        a, thin = rng.uniform(0., np.pi), rng.uniform(.5, .95)
+        u, v = (x*np.cos(a)+y*np.sin(a))/r, (y*np.cos(a)-x*np.sin(a))/(r*thin)
+        ang = np.arctan2(v, u)
+        d = np.hypot(u, v)*(1.+.16*np.cos(2.*ang+k)+.11*np.cos(3.*ang+1.7*k)+.07*np.cos(5.*ang+2.9*k))
         on = np.clip((1.-d)*r*px+.5, 0., 1.)
         i, j = np.where(on > .02)
-        q = (i+cy-n) % side, (j+cx-n) % side
-        out = rng.random() < .24
-        dome = 420.*r*np.sqrt(np.clip(1.-d[i, j]**2, 0., 1.))
-        high[q] += np.where(out, -.8, .7)*dome*on[i, j]
-        shade = np.array([1., .97, .93])*np.exp(rng.normal(0., .26))*(.55 if out else 1.)
+        q = (i+cy-60) % side, (j+cx-60) % side
+        out = rng.random() < .3
+        dome = 300.*r*np.sqrt(np.clip(1.-d[i, j]**2, 0., 1.))
+        high[q] += np.where(out, -.8, .6)*dome*on[i, j]
+        shade = np.array([1., .98, .95])*np.exp(rng.normal(.04, .13))*(.80 if out else 1.)
         tone[q] *= 1.+(shade-1.)*on[i, j][:, None]
-    record, row = grain.packed(np.clip(tone, .04, .96), floor.normals(high, metres, .75), np.clip(.88+.04*grains, .6, 1.), metres)
+    crack = abs(mid+.35*pits)
+    crack = np.clip(1.-crack/.035, 0., 1.)*np.clip((slow-.55)/.5, 0., 1.)
+    high -= 1.6*crack
+    tone *= (1.-.35*crack)[..., None]
+    crust = np.clip((.55*mid+.30*pits+.55*np.roll(slow, side//3, 0)-1.02)/.16, 0., 1.)
+    tone += (np.array([.86, .86, .80])*np.exp(.12*grains)[..., None]-tone)*(.42*crust)[..., None]
+    high += .35*crust
+    record, row = grain.packed(np.clip(tone, .04, .96), floor.normals(high, metres, .60), np.clip(.88+.04*grains, .6, 1.), metres)
     return record, dict(row, layer='stone')
 
 
@@ -115,4 +126,4 @@ def register(name, make, metres):
 
 register('ruffle', ruffle, WAVES[0])
 register('gravel', gravel, 2.1)
-register('crag', crag, .52)
+register('crag', crag, .80)

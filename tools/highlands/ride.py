@@ -28,7 +28,7 @@ from wildwood import choose, spots  # noqa: E402
 
 # how far he can walk about beside the road, west and south, east and north
 ROOM = np.array([-34., -96.]), np.array([34., 98.])
-LAND = ('stretch', 'glen', 'strone', 'legs', 'heights', 'quick')
+LAND = ('stretch', 'glen', 'strone', 'legs', 'heights', 'quick', 'evenly')
 OAKS = {'oak': .46, 'holly': .13, 'thorn': .12, 'hazel': .12, 'birch-gold': .11, 'ash-wide': .06}
 
 
@@ -54,7 +54,7 @@ class Leg(urquhart.Place):
 
     def earth(self):
         box = -2304., 2304., -2304., 2304.
-        levels = [(.125, 0., 1.6, 0.), (.25, 1.4, 9., .008), (.5, 8.4, 30., .02), (1., 29., 90., .06), (4., 86., 560., .20), (16., 540., 9e9, .7)]
+        levels = [(.0625, 0., .12, 0.), (.125, .05, 1.6, .003), (.25, 1.4, 21., .008), (.5, 20., 38., .02), (1., 37., 90., .06), (4., 86., 560., .20), (16., 540., 9e9, .7)]
         jobs = [(f'Ground | {level[0]}', (f'{self.name} ground {level[0]}', level),
                  lambda level=level: self.land.sheets([level], box, self.near, self.own('earth', *level))) for level in levels]
         jobs.append(('Mountains', (f'{self.name} mountains', ), lambda: self.land.mountains(1900., 11200.)))
@@ -151,7 +151,7 @@ class Leg(urquhart.Place):
         at = road.points[k]
         for n in range(3):
             q = at+[2.9+1.75*n, .15*n]
-            self.put(f'Hurdle {n % 2}', lambda n=n: street.hurdle(self.own('hurdle', n % 2)), q, (1., .05))
+            self.hurdle(q, (1., .05))
             self.solid.append(city_ground.rectangle(q, (1., .05), (.92, .09)))
         for name, make_, q, way, half in (('Cask', street.cask, at+[4.4, 1.6], (1., 0.), (.33, .33)), ('Logs', street.logs, at+[6.2, 2.0], (1., .1), (.5, .5))):
             self.put(name, lambda make_=make_, name=name: make_(self.own(name)), q, way)

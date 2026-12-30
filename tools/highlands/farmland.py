@@ -12,13 +12,12 @@ import garden  # noqa: E402
 import ground as city_ground  # noqa: E402
 import kit  # noqa: E402
 import rubblework as rubble  # noqa: E402
-import street  # noqa: E402
 import strone  # noqa: E402
 import weeds  # noqa: E402
 from quick import blots, noise  # noqa: E402
 from weather import smooth  # noqa: E402
 
-LONG, KINDS = 2.3, 6                    # metres of a piece of the dyke, and how many there are
+LONG, KINDS = 2.3, 11                   # metres of a piece of the dyke, and how many there are
 
 
 def dyke(rng, k):
@@ -87,12 +86,12 @@ def march(place):
     rng = place.lone('march')
     at, way = line(strone.MARCH, LONG-.12)
     gate = np.asarray(strone.MARCH_GATE)
-    last = -1
+    last = []
     for q, d in zip(at, way):
         if np.hypot(*(q-gate)) < 2.1 or place.land.height(*q) < .15:
             continue
-        k = int(rng.choice([v for v in range(KINDS) if v != last]))
-        last = k
+        k = int(rng.choice([v for v in range(KINDS) if v not in last[-5:]]))
+        last.append(k)
         dx, dy = place.land.slope(*q, .8)
         yaw = float(np.arctan2(d[1], d[0]))+np.pi*int(rng.integers(2))
         place.prototype(f'Dyke {k}', lambda k=k: dyke(place.own('dyke', k), k)).append(
@@ -103,7 +102,7 @@ def march(place):
     d = way[k]
     for s in (-1., 1.):
         q = gate+d*s*.98
-        place.put(f'Hurdle {int(s > 0.)}', lambda s=s: street.hurdle(place.own('hurdle', int(s > 0.))), q, d, 1.05)
+        place.hurdle(q, d, 1.05)
         place.solid.append(city_ground.rectangle(q, d, (1.05, .12)))
 
 

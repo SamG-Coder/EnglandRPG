@@ -127,7 +127,7 @@ class Stretch(glen.Glen):
         snow = look['snow'][:, None]
         tone += (np.array([.78, .80, .83])-tone)*snow
         wet = np.clip(look['wet'], 0., 1.)*(1.-share)
-        return tone*(1.-.35*wet)[:, None], share*(1.-snow[:, 0]), (.8+.2*share)*(1.-.45*wet), np.where(look['rock'] > .55, 1, np.where((under > .42) & (look['bare'] < .5), 2, 0))
+        return tone*(1.-.35*wet)[:, None], share*(1.-snow[:, 0]), (.8+.2*share)*(1.-.45*wet), np.stack([look['rock']-.55, np.minimum(under-.42, .5-look['bare'])], 1)
 
 
 class Galtres(Stretch):

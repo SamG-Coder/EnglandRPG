@@ -19,7 +19,6 @@ import ground as city_ground  # noqa: E402
 import hulls  # noqa: E402
 import indoors  # noqa: E402
 import kit  # noqa: E402
-import quay  # noqa: E402
 import rubblework as rubble  # noqa: E402
 import stones  # noqa: E402
 import street  # noqa: E402
@@ -97,7 +96,7 @@ def house(place, k, at, d, level, long, deep, seed):
     if k in (0, 2, 3, 5):
         q = there(.5*long+5.4, front-1.2)
         for row in range(4):
-            place.put(f'Kale {row % 2}', lambda row=row: garden.bed(place.own('kale', row % 2), 'kale', 5.4), q+(row*1.25-1.9)*side, d)
+            place.put(f'Kale {row}', lambda row=row: garden.bed(place.own('kale', row), 'kale', 5.4), q+(row*1.25-1.9)*side, d if (k+row) % 2 else -np.asarray(d))
         plot(place, rng, q, d, side, 4.1, 3.6)
 
 
@@ -230,15 +229,14 @@ def plot(place, rng, at, d, side, half, deep):
                 if s < 0. and along is d and i == 1:
                     continue
                 q = at+s*off*across+along*(2*i+1-n)*long/n
-                k = int(rng.integers(2))
-                place.put(f'Hurdle {k}', lambda k=k: street.hurdle(place.own('hurdle', k)), q, along, 2.*long/n/1.85)
+                place.hurdle(q, along, 2.*long/n/1.85)
                 place.solid.append(city_ground.rectangle(q, along, (long/n, .09)))
 
 
 def boats(place):
     for k, (at, way, long, wide, afloat) in enumerate(BOATS):
         rng = place.lone('boat', k)
-        mesh = (hulls.boat if afloat else quay.boat)(rng, long, wide, .30*wide+.16, 5 if long < 8. else 7)
+        mesh = hulls.boat(rng, long, wide, .30*wide+.16, 5 if long < 8. else 7)
         way = np.asarray(way)/np.hypot(*way)
         if afloat:
             place.part(f'Boat {k+1}', mesh.placed((*at, 0.), way))
@@ -254,9 +252,10 @@ def boats(place):
                 x, z = x*np.cos(rise)-z*np.sin(rise), x*np.sin(rise)+z*np.cos(rise)
                 v[:, k0], v[:, k0+1], v[:, k0+2] = x, y, z
             mesh.parts, mesh.faces = [v], [f]
-            deep = .34*(.30*wide+.16)+.02
+            deep = .34*(.30*wide+.16)+.11
             place.part(f'Boat {k+1}', mesh.placed((*at, .5*(stem+stern)+deep), way))
         place.solid.append(city_ground.rectangle(at, way, (.5*long, .5*wide)))
+        place.keels.append((np.asarray(at), way, .42*long, .34*wide))
 
 
 def midden(rng, wide=1.5, high=.62):
@@ -306,7 +305,7 @@ def courts(place):
         n = max(1, int(round(np.linalg.norm(b-a)/1.85)))
         for k in range(n):
             q, d = a+(b-a)*(k+.5)/n+rng.normal(0., .03, 2), (b-a)/np.linalg.norm(b-a)
-            place.put(f'Hurdle {k % 2}', lambda k=k: street.hurdle(place.own('hurdle', k % 2)), q, d, np.linalg.norm(b-a)/n/1.85)
+            place.hurdle(q, d, np.linalg.norm(b-a)/n/1.85)
             place.solid.append(city_ground.rectangle(q, d, (.92, .09)))
     # stones laid ready for the masons, who have not come for years
     for k in range(34):

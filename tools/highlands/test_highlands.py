@@ -12,9 +12,12 @@ import numpy as np
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import crags  # noqa: E402
+import evenly  # noqa: E402
 import croft  # noqa: E402
 import farmland  # noqa: E402
 import glen  # noqa: E402
+import kit  # noqa: E402
+import nets  # noqa: E402
 import quick  # noqa: E402
 import strone  # noqa: E402
 import underwood  # noqa: E402
@@ -35,12 +38,42 @@ class Numbers(unittest.TestCase):
         for size, seed in ((3.1, 5), (.4, 77)):
             self.assertLess(abs(quick.noise(p, size, seed)-weather.noise(p, size, seed)).max(), 1e-9)
 
-    def test_two_pieces_of_the_rock_agree(self):
-        p = np.random.default_rng(2).uniform([20., -60., 0.], [26., -54., 5.], (900, 3))
-        other = np.concatenate([p, p+[9., 4., 1.]])
-        for size, _, soft, seed in crags.BLOCKS:
-            for a, b in zip(crags.split(p, size, soft, seed), crags.split(other, size, soft, seed)):
-                np.testing.assert_allclose(a, b[:len(p)], atol=1e-9)
+    def test_the_rock_is_whole_and_stands_in_the_earth(self):
+        lo, hi = np.array([11., -72.]), np.array([15., -68.])
+        v, f = crags.sheet(self.land, (lo, hi), 1).arrays()
+        p = v[:, :3].astype(float)
+        # corners that lie on one another are one, for the map ends between them
+        _, own = np.unique(v[:, :3], axis=0, return_inverse=True)
+        f = own.ravel()[f]
+        at = np.zeros((own.max()+1, 3))
+        at[own.ravel()] = p
+        over = at[:, 2]-self.land.rock.at('z', at[:, 0], at[:, 1])
+        # open edges are where it was cut off deep in the earth, and nowhere else
+        rim = np.unique(nets.rims(f)[0])
+        rim = rim[((at[rim, :2] > lo+.8) & (at[rim, :2] < hi-.8)).all(1)]
+        self.assertLess(over[rim].max(), -.8)
+        # and each piece of it goes down there, so that nothing hangs in the air
+        count, piece = nets.pieces(len(at), f)
+        low = np.full(count, 9.)
+        np.minimum.at(low, piece, over)
+        self.assertLess(low.max(), -.45)
+        # Where one comes near no edge of it is long enough to be seen as one.
+        e = f[:, [0, 1]]
+        long = np.linalg.norm(at[e[:, 0]]-at[e[:, 1]], axis=1)
+        near = crags.reach(self.land.rock, at[e[:, 0]]) < 1.2
+        self.assertLess(np.percentile(long[near], 98), .045)
+
+    def test_a_skin_of_several_sizes_has_no_seam(self):
+        ball = lambda p: np.linalg.norm(p-[.1, .2, .3], axis=1)-1.3
+        at = np.array([(i, j, k) for i in range(-3, 4) for j in range(-3, 4) for k in range(-3, 4)])
+        cell = 1./(nets.WIDE*4)
+        with nets.Hands(ball, 1) as hands:
+            v, size, f = nets.skin(hands, at, np.clip(at[:, 0]+1, 0, 2), cell)
+            q, n = nets.pulled(hands, v, size)
+        self.assertEqual(len(np.unique(size)), 3)
+        self.assertEqual([len(q) for q in nets.rims(f)], [0, 0])
+        self.assertLess(abs(ball(q)).max(), .1*cell)
+        self.assertGreater((n*(q-[.1, .2, .3])).sum(1).min(), 1.29)
 
     def test_no_earth_comes_through_a_floor(self):
         for ring, level in strone.ROOMS:
@@ -76,6 +109,19 @@ class Numbers(unittest.TestCase):
             x, y = np.full(20, h.door), np.linspace(-3., -1.2, 20)
             for off in (-.22, .22):
                 self.assertLess(strone.signed(q, x+off, y).max(), 0.)
+
+
+class Charts(unittest.TestCase):
+    def test_a_map_that_was_drawn_out_is_laid_anew(self):
+        mesh = kit.Mesh()
+        # a step whose map was measured from in front, so that its top has none
+        p = np.array([[0., 0., 0.], [1., 0., 0.], [1., 0., .2], [0., 0., .2], [1., .3, .2], [0., .3, .2]])
+        mesh.add(p, np.tile([0., -.7, .7], (6, 1)), p[:, [0, 2]], [.2, .2, .2], 'limestone', [[0, 1, 2], [0, 2, 3], [3, 2, 4], [3, 4, 5]])
+        v, f = evenly.evenly(*mesh.arrays())
+        ratio, _, size = evenly.drawn(v[:, :3].astype(float), v[:, 10:12].astype(float), f.astype(int))
+        self.assertLess(ratio.max(), 1.01)
+        self.assertLess(abs(size-1.).max(), .01)
+        self.assertEqual(len(f), 4)
 
 
 class Underwood(unittest.TestCase):

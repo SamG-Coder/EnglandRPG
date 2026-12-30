@@ -20,7 +20,7 @@ from stone import Opening  # noqa: E402
 from street import IRON  # noqa: E402
 
 # a face before which nobody can stand, and one that is only seen from afar
-FAR = {False: {}, True: dict(near=-9., rims=9.)}
+FAR = {False: {}, True: dict(near=1.3, rims=9.)}
 BREAST, MERLON = .95, .80                    # the parapet and what stands on it
 WIDE, GAP = 1.45, .80                        # a merlon and the space beside it
 SLABS = np.array([[.215, .190, .160], [.180, .164, .146], [.250, .212, .172], [.155, .146, .134], [.232, .186, .150]])
@@ -738,6 +738,29 @@ class Castle:
         self.block('Lodging', p, 9., 15.8, 1.1, [[], [], [dark(4., 13.9), door, dark(14.4, 13.9)], []], 3.0, level=12.75, close=(False, True, True, True))
 
 
+def boarded(mesh, c, rng, tone, wide=.24, gap=.004):
+    """Boards side by side over a face of four corners, the first side being the way
+    they run. Each is cut from a tree of its own and none is longer than a man."""
+    c = np.asarray(c, float)
+    long, high = np.linalg.norm(c[1]-c[0]), np.linalg.norm(c[3]-c[0])
+    n = max(1, int(round(high/wide)))
+    cut = np.concatenate([[0.], (np.arange(1, n)+rng.uniform(-.16, .16, n-1))/n, [1.]])
+    at = lambda u, v: (c[0]*(1.-u)+c[1]*u)*(1.-v)+(c[3]*(1.-u)+c[2]*u)*v
+    rows, place = [], []
+    for v0, v1 in zip(cut[:-1], cut[1:]):
+        u = [0.]
+        while u[-1] < 1.:
+            step = rng.uniform(1.15, 1.70)/long
+            u.append(1. if 1.-u[-1]-step < .5/long else u[-1]+step)
+        for a, b in zip(u[:-1], u[1:]):
+            d, e = .5*gap/long, .5*gap/high
+            rows.append([at(a+d, v0+e), at(b-d, v0+e), at(b-d, v1-e), at(a+d, v1-e)])
+            q, r = rng.uniform(0., 9., 2)
+            # the grain runs up on the map
+            place.append([[r, q], [r, q+(b-a)*long], [r+(v1-v0)*high, q+(b-a)*long], [r+(v1-v0)*high, q]])
+    kit.flat(mesh, np.array(rows), kit.paint(tone, rng, len(rows), .16, .015), 'timber', .9, uv=np.array(place))
+
+
 class Room:
     """The inside of a house of stone: its faces, its floor and the timbers of its
     roof. In its own axes x runs along the first side, y to the left, and z starts
@@ -891,7 +914,7 @@ class Room:
                 c = np.array([self.across(-.01, y*y0, slope(y0)+.25), self.across(1.01, y*y0, slope(y0)+.25), self.across(1.01, y*y1, slope(y1)+.262), self.across(-.01, y*y1, slope(y1)+.262)])
                 c = c if y > 0. else c[::-1]
                 n_ = np.cross(c[1]-c[0], c[2]-c[0])
-                kit.flat(mesh, c if n_[2] < 0. else c[::-1], kit.paint(dark*.8, rng, 1, .16, .015)[0], 'timber', .9)
+                boarded(mesh, c if n_[2] < 0. else c[[1, 0, 3, 2]], rng, dark*.8, .4)
 
     def ceiling(self, mesh, rng, high):
         """Joists with boards on them, under the room above."""
@@ -901,7 +924,8 @@ class Room:
             t = (k+.5)/n
             kit.beams(mesh, [self.across(t, -1.03, high-.12)], [self.across(t, 1.03, high-.12)], .15, .19, kit.paint(dark, rng, 1, .12, .01), rng, cuts=8, hewn=.010, checks=2.)
         c = np.array([self.across(-.02, -1.03, high), self.across(1.02, -1.03, high), self.across(1.02, 1.03, high), self.across(-.02, 1.03, high)])
-        kit.flat(mesh, c[::-1], dark*.8, 'timber', .9)
+        # they run across the joists
+        boarded(mesh, c[[1, 0, 3, 2]], rng, dark*.8)
 
     def interior(self):
         """What the eye has to know of it, see Interior in src/site.rs."""

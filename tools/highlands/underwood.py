@@ -144,7 +144,7 @@ def stump(rng):
     m = spread(rng, .22, 6, .62)
     high = rng.uniform(.22, .42)
     path = np.stack([np.linspace(0., .02, 7), 0.*np.arange(7), np.linspace(-.08, high, 7)], 1)
-    tube(m, path, .22*np.interp(np.linspace(0., 1., 7), [0., .35, 1.], [1.25, 1.02, .94]), float(rng.integers(1, 60)), .9, 22)
+    tube(m, path, .22*np.interp(np.linspace(0., 1., 7), [0., .35, 1.], [1.25, 1.02, .94]), float(rng.integers(1, 60)), .9, 44)
     return m
 
 
@@ -185,7 +185,7 @@ def put(place, kind, x, y, r, turn, size, sink=0.):
 def lie(place, far, box, reach=26.):
     """The floor of the woods as far as somebody comes near it. far(x, y) says how
     many metres it is to trodden ground."""
-    from wildwood import spots
+    from wildwood import spots, spun
     land = place.land
 
     def pick(cell, salt, much, most=reach):
@@ -203,7 +203,7 @@ def lie(place, far, box, reach=26.):
     for cell, salt, most in ((.60, 1621, 13.), (.95, 1631, reach)):
         x, y, i, j = pick(cell, salt, lambda p, w, f: w*(.26+.62*lot(p, 2.6, 1622))*((f < 13.) if cell < .7 else (f >= 13.)), most)
         dx, dy = land.slope(x, y, .3)
-        rows = np.stack([x, y, land.height(x, y)+.004, 2.*np.pi*dice(i, j, salt+3), .85+.6*dice(i, j, salt+4), dx, dy], 1)
+        rows = np.stack([x, y, land.height(x, y)+.004, 2.*np.pi*spun(i, j, salt), .85+.6*dice(i, j, salt+4), dx, dy], 1)
         k = (dice(i, j, salt+5)*floor.DRIFTS).astype(int)
         flat = np.hypot(dx, dy) < .9
         for n in range(floor.DRIFTS):
@@ -213,9 +213,9 @@ def lie(place, far, box, reach=26.):
                                                      ('Log', 13., 1671, .34, .85, 1.2, .05), ('Stump', 15., 1681, .28, .8, 1.35, .02)):
         x, y, i, j = pick(cell, salt, lambda p, w, f: (w > .35)*share*(.5+lot(p, 6.*cell, salt+3))*(f > (1.6 if cell > 4. else .3)))
         size = low+(high-low)*dice(i, j, salt+6)
-        put(place, kind, x, y, dice(i, j, salt+4), dice(i, j, salt+5), size, sink)
+        put(place, kind, x, y, dice(i, j, salt+4), spun(i, j, salt), size, sink)
         if kind in ('Log', 'Stump'):
-            turn = 2.*np.pi*dice(i, j, salt+5)
+            turn = 2.*np.pi*spun(i, j, salt)
             for a, b, t, s in zip(x, y, turn, size):
                 place.solid.append(city_ground.rectangle((a, b), (np.cos(t), np.sin(t)), (1.5*s, .2*s) if kind == 'Log' else (.26*s, .26*s)))
     # the roots of the trees that stand there
@@ -256,7 +256,7 @@ def plants(land, far, box, reach=30.):
 
 def verges(place, far, box, reach=4.6):
     """Short turf up to the trodden earth, blade by blade, and its ragged edge."""
-    from wildwood import spots
+    from wildwood import spots, spun
     land = place.land
     x, y, i, j = spots(.46, box, 1701, .5)
     f = far(x, y)
@@ -278,7 +278,7 @@ def verges(place, far, box, reach=4.6):
     for name, (count, _) in turf.KINDS.items():
         own = np.where((kind == name) & flat)[0]
         k = np.minimum((dice(i[own], j[own], 1707)*count).astype(int), count-1)
-        rows = np.stack([x[own], y[own], z[own], 2.*np.pi*dice(i[own], j[own], 1708), .85+.4*dice(i[own], j[own], 1709), dx[own], dy[own]], 1)
+        rows = np.stack([x[own], y[own], z[own], 2.*np.pi*spun(i[own], j[own], 1708), .85+.4*dice(i[own], j[own], 1709), dx[own], dy[own]], 1)
         for n in range(count):
             if (k == n).any():
                 full = f'{name} {n+1:02}'
@@ -287,7 +287,7 @@ def verges(place, far, box, reach=4.6):
 
 def tufts(land, far, box, reach=9.):
     """Grass beside trodden ground, as thick and as mixed as in the village, see verge.py."""
-    from wildwood import spots
+    from wildwood import spots, spun
     x, y, i, j = spots(.5, box, 1711, .46)
     f = far(x, y)
     on = (f > 0.) & (f < reach)
@@ -303,7 +303,7 @@ def tufts(land, far, box, reach=9.):
     dx, dy = land.slope(x, y, .3)
     names = verge.pick(f, dice(i, j, 1714), dice(i, j, 1715))
     low, high = verge.SIZE
-    rows = np.stack([x, y, z-.004, 2.*np.pi*dice(i, j, 1716), low+(high-low)*dice(i, j, 1717), dx, dy], 1)
+    rows = np.stack([x, y, z-.004, 2.*np.pi*spun(i, j, 1716), low+(high-low)*dice(i, j, 1717), dx, dy], 1)
     flat = np.hypot(dx, dy) < 1.35
     return {name: rows[flat & (names == name)] for name in sorted(set(names[flat]))}
 

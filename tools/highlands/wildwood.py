@@ -54,6 +54,10 @@ def choose(tables, share, r):
     return np.array(names, object)[(r[None] > much).sum(0).clip(0, len(names)-1)]
 
 
+# so many metres round the walls were kept clear
+OPEN = 42.
+
+
 def trees(land):
     """Kind, place, size and turn of every tree and bush."""
     out = []
@@ -88,15 +92,18 @@ def trees(land):
     p = np.stack([x, y, 0.*x], 1)
     band = smooth((z-.75)/.5)*smooth((3.8-z)/1.4)
     gap = smooth((np.hypot(x+18., y-96.)-34.)/14.)*smooth((np.hypot(x-32., y+40.)-24.)/10.)
+    # None grows within bow shot of the walls that could hide a man.
+    gap = gap*smooth((-land.rock.court(x, y)-OPEN)/8.)
     on = (dice(i, j, 732) < .62*band*gap*smooth((blots(p, 26., 733)-.38)/.16)) & (clear(land, x, y) > 2.)
     kind = choose(({'alder': .72, 'hazel': .09, 'birch-low': .16, 'rowan-red': .03}, ), (1.+0.*x, ), dice(i, j, 734))
     add(kind[on], x[on], y[on], .55+.65*dice(i, j, 735)[on], 2.*np.pi*dice(i, j, 736)[on])
-    # Bushes hold on to the ledges of the cliffs and the sides of the ditch.
+    # Bushes hold on to the sides of the ditch where it is far from the walls.
     x, y, i, j = spots(2.3, (-64., 78., -116., 66.), 737)
     z = land.height(x, y)
     p = np.stack([x, y, 0.*x], 1)
     steep, share = land.rock.at('steep', x, y), land.rock.at('share', x, y)
     band = smooth((steep-.48)/.25)*smooth((z-1.6)/1.2)*(share > .6)*(land.rock.court(x, y) < -2.2)
+    band = band*smooth((-land.rock.court(x, y)-OPEN)/8.)
     on = (dice(i, j, 738) < .42*band*smooth((blots(p, 11., 739)-.42)/.12)) & (clear(land, x, y) > -7.5) & (abs(strone.causeway(x, y)[1]) > 6.)
     kind = choose(({'hazel': .32, 'birch-low': .22, 'juniper': .30, 'holly': .10, 'rowan-red': .06}, ), (1.+0.*x, ), dice(i, j, 740))
     add(kind[on], x[on], y[on], (.30+.32*dice(i, j, 741)[on])*np.where(kind[on] == 'juniper', 1.8, 1.), 2.*np.pi*dice(i, j, 742)[on], .16)
@@ -140,7 +147,7 @@ def low(land):
     look = land.form(x, y)
     z = look['z']
     free = (look['way'] > .5) & (z > .9) & (look['rock'] < .4) & (look['bare'] < .2) & (clear(land, x, y) > -4.2)
-    fern = land.bracken(x, y, z)
+    fern = np.maximum(land.bracken(x, y, z), .55*smooth((blots(p, 9., 757)-.54)/.08)*(land.rock.court(x, y) > -OPEN)*(land.rock.at('steep', x, y) > .3))
     r = dice(i, j, 742)
     near = land_near(x, y)
     on = free & (r < .62*fern*near)
@@ -152,9 +159,9 @@ def low(land):
     heath = smooth((blots(p, 17., 743)*.6+blots(p, 5., 744)*.4-.56)/.07)*smooth((z-6.)/6.)*(1.-fern)*(1.-.7*edge)
     on = free & ~on & (r < .40*heath*near)
     out.append(('heather', on, .75, 1.6))
-    wet = smooth((blots(p, 14., 746)*.6+blots(p, 4., 747)*.4-.60)/.06)
+    wet = smooth((blots(p, 14., 746)*.6+blots(p, 4., 747)*.4-.60)/.06)*smooth((-land.rock.court(x, y)-30.)/10.)
     on2 = free & ~on & (r < .30*wet*near*(1.-fern))
-    out.append(('rush', on2 & (dice(i, j, 748) < .6), .6, 1.2))
+    out.append(('rush', on2 & (dice(i, j, 748) < .6), .38, .78))
     out.append(('moor-grass', on2 & (dice(i, j, 748) >= .6), .6, 1.2))
     # brambles and ferns in the clefts of the rock and at the edge of the woods
     cleft = smooth((land.rock.at('steep', x, y)-.5)/.2)*(land.rock.at('share', x, y) > .6)*(np.hypot(x-5., y+15.) < 130.)
@@ -172,6 +179,13 @@ def low(land):
         rows = [row for row in rows if len(row[0]) and row[0][0] not in ('fern', 'bramble')]
     kinds, *rest = (np.concatenate(q) for q in zip(*rows))
     return (bare(kinds), *rest)
+
+
+def spun(i, j, salt=0):
+    """A share of a full turn for each place of a net, as if by chance, but none
+    comes again within eleven places of itself: two tufts of one kind that stand
+    the same way beside each other are seen to be one."""
+    return ((np.asarray(i, 'i8')+82*np.asarray(j, 'i8')+37*salt) % 113)/113.
 
 
 # grass of the village: names, how many of each, share and size
@@ -196,7 +210,7 @@ def sward(land, near, walk):
     """The grass, thicker the nearer one comes to it: name and rows of copies."""
     found = {}
     box = walk[0][0]-30., walk[1][0]+10., walk[0][1]-30., walk[1][1]+20.
-    for cell, a, b, salt in ((.60, 0., 7.5, 771), (.95, 7.5, 20., 781), (1.7, 20., 36., 791)):
+    for cell, a, b, salt in ((.53, 0., 7.5, 771), (.95, 7.5, 20., 781), (1.7, 20., 36., 791)):
         x, y, i, j = spots(cell, box, salt, .5)
         far = near(x, y)
         on = (far >= a) & (far < b) & land.dry(x, y)
@@ -215,7 +229,7 @@ def sward(land, near, walk):
         flat = np.hypot(dx, dy) < 1.9
         q = p[on]
         rank = blots(q, 19., 776)*.5+blots(q, 5., 777)*.5
-        damp = smooth((blots(q, 14., 746)*.6+blots(q, 4., 747)*.4-.55)/.06)
+        damp = smooth((blots(q, 14., 746)*.6+blots(q, 4., 747)*.4-.55)/.06)*smooth((-land.rock.court(x, y)-30.)/10.)
         r = dice(i, j, salt+3)
         field = look['plough'][on] > .4
         sort = np.where(field, 'field', np.where(damp > .5, 'wet', np.where((way < .7) | (bare > .3), 'edge', np.where((rank+.35*(tuft-.5) > .53) | (r < .08), 'long', 'bitten'))))
@@ -229,7 +243,7 @@ def sward(land, near, walk):
                 for v in range(count):
                     s = own[n == v]
                     if len(s):
-                        row = np.stack([x[s], y[s], z[s]-.004, 2.*np.pi*dice(i[s], j[s], salt+6), low_+(high-low_)*dice(i[s], j[s], salt+7), np.clip(dx[s], -1.35, 1.35), np.clip(dy[s], -1.35, 1.35)], 1)
+                        row = np.stack([x[s], y[s], z[s]-.004, 2.*np.pi*spun(i[s], j[s], salt), low_+(high-low_)*dice(i[s], j[s], salt+7), np.clip(dx[s], -1.35, 1.35), np.clip(dy[s], -1.35, 1.35)], 1)
                         found.setdefault(f'{name} {v+1:02}', []).append(row)
     return {name: np.concatenate(v) for name, v in found.items()}
 
@@ -243,10 +257,10 @@ def land_near(x, y):
 def canopy(land, eye=(-20., 32., 28.), first=REAL):
     """The woods beyond, as far as one sees single crowns in them: a cover of domes
     on rays from the castle, and only what does not lie behind a hill."""
-    turn = np.arange(0., 2.*np.pi, .0025)
+    turn = np.linspace(0., 2.*np.pi, 3770)[:-1]
     out = [first-60.]
     while out[-1] < 7000.:
-        out.append(out[-1]+max(2.6, .0030*out[-1]))
+        out.append(out[-1]+max(1.9, .0021*out[-1]))
     r = np.array(out)
     a, r = np.meshgrid(turn, r, indexing='ij')
     x, y = r*np.sin(a), r*np.cos(a)
@@ -274,11 +288,13 @@ def canopy(land, eye=(-20., 32., 28.), first=REAL):
             k, m = i+u, j+v
             cx, cy = (k+.5+.7*(dice(k, m, 761)-.5))*cell, (m+.5+.7*(dice(k, m, 762)-.5))*cell
             far = np.hypot(x-cx, y-cy)/(cell*(.52+.40*dice(k, m, 763)))
-            top = (6.+8.*dice(k, m, 764))*np.sqrt(np.clip(1.-far**2.5, 0., 1.))
+            top = (6.+8.*dice(k, m, 764))*np.clip(1.-far**2.2, 0., 1.)**.75
             own = (far < 1.) & (top > high) & (dice(k, m, 765) < wood*1.5)
             high[own], tint[own], tall[own] = top[own], dice(k, m, 766)[own], dice(k, m, 767)[own]
     p3 = np.stack([x, y, 0.*x], 1)
-    z = ground+np.where(high > 0., high+.9*(noise(p3, 5.3, 768)-.5), -.8)
+    # Within a wood the crowns close, and one sees no ground between them.
+    close = 5.6*smooth((wood-.42)/.3)
+    z = ground+np.where(np.maximum(high, close) > 0., np.maximum(high, close)+1.1*(noise(p3, 5.3, 768)-.5), -.8)
     ids = np.full(len(need), -1)
     ids[need] = np.arange(need.sum())
     ids = ids.reshape(shape)
@@ -286,7 +302,7 @@ def canopy(land, eye=(-20., 32., 28.), first=REAL):
     a, b, c, d = ids[:-1, :-1].ravel(), ids[1:, :-1].ravel(), ids[1:, 1:].ravel(), ids[:-1, 1:].ravel()
     on = (np.stack([a, b, c, d]).min(0) >= 0)
     a, b, c, d = (q[on] for q in (a, b, c, d))
-    wooded = high > 0.
+    wooded = np.maximum(high, close) > 0.
     on = wooded[np.stack([a, b, c, d])].any(0)
     a, b, c, d = (q[on] for q in (a, b, c, d))
     f = np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, d], 1)])

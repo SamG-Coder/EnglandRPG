@@ -21,14 +21,17 @@ HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import build as city_build  # noqa: E402  the builder of York
 import castle  # noqa: E402
+import evenly  # noqa: E402
 import crags  # noqa: E402
 import glen  # noqa: E402
 import ground as city_ground  # noqa: E402
 import indoors  # noqa: E402
 import kit  # noqa: E402
+import ledges  # noqa: E402
 import loch  # noqa: E402
 import shores  # noqa: E402
 import steading  # noqa: E402
+import street  # noqa: E402
 import strone  # noqa: E402
 import underwood  # noqa: E402
 import weather  # noqa: E402
@@ -56,6 +59,8 @@ def trodden(ways, x, y, reach=34.):
 class Place(city_build.City):
     name = 'urquhart'
     clay = None
+    hurdles = 0                   # so many stand already
+    keels = ()                    # where a boat lies: middle, way, half its length and width
     # seen from the village: 500 km to the north and west, but the clouds need not know
     stands = np.array([-900., 2400., 0.])
 
@@ -65,7 +70,7 @@ class Place(city_build.City):
     def __init__(self, folder):
         super().__init__(folder)
         self.land, self.fine, self.high = self.ground, None, None
-        self.solid = []
+        self.solid, self.keels = [], []
         # floors that lie over the earth: a polygon, and its height at both of its ends
         self.levels = []
         for line in [*getattr(self.land, 'burns', ()), *self.land.ways]:
@@ -97,11 +102,24 @@ class Place(city_build.City):
         for way in self.land.ways:
             on, off, _ = way.near(x, y, 60.)
             out[on] = np.minimum(out[on], abs(off)-way.half-.4)
-        out = np.minimum(out, np.maximum(-self.land.rock.court(x, y), 0.)*.45)
+        out = np.minimum(out, np.maximum(-self.land.rock.court(x, y), 0.)*.32)
+        # The banks of a burn are small and steep.
+        for burn in self.land.burns:
+            on, off, _ = burn.near(x, y, 6.)
+            out[on] = np.minimum(out[on], .45+np.maximum(abs(off)-burn.half-.25, 0.))
         # The line of the water is drawn as finely as a way.
         z = self.land.base(x, y)
         out = np.where((z > -.7) & (z < 1.25), np.minimum(out, 1.6), out)
+        # So is the earth on the ledges of the rock.
+        if getattr(self.land.rock, 'held', None) is not None:
+            out = np.where((self.land.rock.at('held', x, y) > .02) & (self.land.rock.court(x, y) > -90.), np.minimum(out, .45), out)
         self.fine = lo, step, np.clip(np.minimum(out, 24.+.12*out), 0., None).reshape(shape).astype('f4')
+
+    def hurdle(self, at, way, size=1.):
+        """The next of the hurdles. There are nine, and one comes again only after all others."""
+        k = self.hurdles*4 % 9
+        self.hurdles += 1
+        self.put(f'Hurdle {k}', lambda: street.hurdle(self.own('hurdle', k)), at, way, size)
 
     def near(self, x, y):
         if self.fine is None:
@@ -135,13 +153,15 @@ class Place(city_build.City):
         return mesh
 
     def earth(self):
+        if self.name == 'urquhart':
+            self.rock()
         box = -2304., 2304., -2304., 2304.
         levels = [(.125, 0., .7, 0.), (.25, .5, 6., .008), (.5, 5.4, 26., .02), (1., 25., 62., .06), (4., 58., 560., .20), (16., 540., 9e9, .7)]
-        land = ('glen', 'strone', 'heights', 'quick', 'farmland')
         self.nearness()
         jobs = [(f'Ground | {level[0]}', (f'ground {level[0]}', level), lambda level=level: self.land.sheets([level], box, self.near, self.own('earth', *level)))
                 for level in levels]
         jobs.append(('Mountains', ('mountains', ), self.land.mountains))
+        land = self.LAND
         # numpy lets go of the interpreter, so a few sheets are made side by side.
         with ThreadPoolExecutor(4) as pool:
             made = list(pool.map(lambda job: self.kept(job[1], land, job[2]), jobs))
@@ -150,12 +170,21 @@ class Place(city_build.City):
                 self.beside(name, mesh)
             else:
                 self.part(name, mesh)
-        if self.name == 'urquhart':
-            self.part('Rock', self.kept(('rock', ), ('crags', 'strone', 'quick'), lambda: crags.sheet(self.land)))
+
+    # the files that say how the land lies
+    LAND = 'glen', 'strone', 'heights', 'quick', 'farmland', 'crags', 'nets', 'ledges', 'evenly'
+
+    def rock(self):
+        """The bare rock comes first, for the earth lies on it."""
+        rock = self.land.rock
+        land = hashlib.sha256(b''.join(getattr(rock, k).tobytes() for k in ('z', 'steep', 'inside', 'share'))).hexdigest()
+        mesh = self.kept(('rock', land), ('crags', 'nets', 'quick'), lambda: crags.sheet(self.land))
+        mesh = ledges.settle(rock, mesh)
+        self.part('Rock', mesh)
 
     def water(self):
         self.roles['Loch'] = 'water'
-        self.beside('Loch', self.kept(('loch', ), ('loch', 'glen', 'strone', 'heights', 'quick', 'farmland'), lambda: loch.sheet(self.land)))
+        self.beside('Loch', self.kept(('loch', ), ('loch', *self.LAND), lambda: loch.sheet(self.land)))
 
     def walls(self):
         """The castle. Its walls take long to lay, so they are kept like the land."""
@@ -215,6 +244,11 @@ class Place(city_build.City):
             v[v[:, 12] == kit.KIND['limestone'], 12] = kit.KIND['crag']
             # and one map of the soil under trees, for the leaves that lie on it too
             v[v[:, 12] == kit.KIND['loam'], 12] = kit.KIND['litter']
+        # Where a map was drawn out it is laid anew.
+        self.parts = [(name, it if name == 'Rock' else evenly.evenly(*it)) for name, it in self.parts]
+        for mesh in self.stock.values():
+            v, f = evenly.evenly(*mesh.arrays())
+            mesh.parts, mesh.faces, mesh.count = [v], [f], len(v)
         # and what found no place is left out
         for name in [k for k, rows in self.patches.items() if not len(rows)]:
             del self.patches[name]
@@ -244,7 +278,7 @@ class Place(city_build.City):
             part = lambda j: self.land.height(*np.meshgrid(lo[0]+np.arange(nx)*PITCH, lo[1]+j*PITCH)).astype('f4')
             with ThreadPoolExecutor(4) as pool:
                 return np.concatenate(list(pool.map(part, rows)))
-        mark = hashlib.sha256(b''.join((HERE/f'{q}.py').read_bytes() for q in ('glen', 'strone', 'heights', 'quick', 'farmland'))+repr((WALK, PITCH, strone.WINTER)).encode()).hexdigest()[:16]
+        mark = hashlib.sha256(b''.join((HERE/f'{q}.py').read_bytes() for q in self.LAND)+repr((WALK, PITCH, strone.WINTER)).encode()).hexdigest()[:16]
         file = self.folder/'kept'/f'level-{mark}.npy'
         if not file.exists():
             for old in file.parent.glob('level-*.npy'):
@@ -260,6 +294,15 @@ class Place(city_build.City):
     def trodden(self):
         """The map of the heights with every floor, step and walk on a wall in it."""
         z = self.level_map().copy()
+        rock = self.land.rock
+        if getattr(rock, 'high', None) is not None:
+            # On bare rock he stands on the rock.
+            y, x = np.where(np.ones_like(z, bool))
+            x, y = WALK[0][0]+x*PITCH, WALK[0][1]+y*PITCH
+            on = np.where(rock.court(x, y) > -9e3)[0]
+            on = on[rock.at('high', x[on], y[on], 0) > -90.]
+            flat = z.ravel()
+            flat[on] = np.maximum(flat[on], rock.at('high', x[on], y[on], 0))
         for ring, low, high in self.levels:
             ring = np.asarray(ring, float)
             (i, j), x, y = self.cells(ring, WALK[0], z.shape[::-1])

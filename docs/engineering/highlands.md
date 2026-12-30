@@ -21,7 +21,11 @@ They need numpy, scipy, scikit-image and a prepared village, which lends its map
 | `legs.py`, `legs.npz` | the same for the three stretches of road |
 | `strone.py` | the plan: walls, shores, ditch, floors, houses and ways; the rock as one map of heights |
 | `glen.py` | the land with its shore, what covers it, and the mountains with their burns, heather and crags |
-| `crags.py` | the bare rock: blocks along beds and joints, cut out of cubes as a surface with one fineness on all its sides |
+| `crags.py` | the bare rock: upright ribs along the joints, thinner ones that have broken out of them, pebbles, crust, moss |
+| `nets.py` | a skin round a function of the place, of cells in several sizes and without a seam between them |
+| `ledges.py` | earth on the ledges of the rock, and how high it stands under the feet |
+| `fallen.py` | blocks that broke out of the cliff, in three states, and pieces of shingle beach |
+| `evenly.py` | meshes put right: maps that were drawn out, maps in pieces, ground cut where one kind of it ends |
 | `loch.py` | the water, from the shingle to both of its ends |
 | `rubblework.py` | walls of rubble: every stone has a shape of its own, in three grades of detail |
 | `castle.py` | the castle from its plan: curtains, towers, gate, bridge, stairs, and the insides of its rooms |
@@ -54,7 +58,17 @@ Nobody meets an edge that he cannot see. In the south, the west and the north a 
 
 ## Rock
 
-A map of heights cannot carry a cliff: seen from above a cell of ten centimetres is half a metre long on the rock. `crags.py` therefore asks at every corner of a net of cubes how far the surface is, and takes the surface out of them with marching cubes, in pieces of 7 m side by side: with cubes of 7 cm where he can come close, and of 17 cm elsewhere. The numbers of a block come from its place, so the pieces fit. Where the rock is not bare its surface lies below the earth.
+A map of heights cannot carry a cliff: seen from above a cell of ten centimetres is half a metre long on the rock. `crags.py` therefore says for every point in space how far it is from the surface, and `nets.py` lays a skin where that is nought.
+
+**Shape.** Seen along the rock, points are strewn over a plane, about one to every rib, and each rib is what lies nearest to its point. It has a top at a height of its own, near where the smooth land is. So its sides are the joints, they stand upright and go on from one rib to the next, and there is nothing that could hang. Ribs of 31 by 44 cm have broken out of those of 92 by 130, and ribs of 11 by 15 out of the edges of both. Then come joints that stand open, small broken faces of 20, 9 and 4 cm, and the pebbles of the conglomerate. Waves have rounded what they reach.
+
+**Fineness.** The cells of the net are 2.2 cm where an eye can come within two metres, 4.4 cm up to about five and 8.8 beyond. How near that is comes from the land one can walk on and from the water, not from chosen places. Every edge of the net that goes through the surface joins the cells round it, whatever their size, so there is no gap between the sizes and nothing has to be hidden. The corners are then moved onto the surface, and the way it looks there comes from the function and not from the triangles.
+
+**Map.** Every rib has a piece of the map of its own, no longer than an arm, turned and moved by chance. Where one piece ends there is a joint.
+
+**Earth.** `ledges.py` looks at the finished rock from above. Where a ledge is wide and level enough the land lies on it, with grass and fern. On the faces the land goes down behind the rock. The heights for the feet take whichever is higher.
+
+The rock takes some ten minutes to make and is kept, like the land, until one of its files changes.
 
 ## Water
 

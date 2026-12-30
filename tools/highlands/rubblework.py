@@ -8,6 +8,7 @@ import numpy as np
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
+import evenly  # noqa: E402
 import kit  # noqa: E402
 import stone  # noqa: E402
 import surfaces  # noqa: E402, F401
@@ -22,10 +23,10 @@ if kit.KIND['crag'] not in kit.STONES:
 # grey, some of it dark, some pale, and grey-green schist out of the burns.
 TONES = np.array([[.235, .152, .120], [.200, .142, .134], [.285, .222, .202], [.272, .218, .172], [.212, .194, .180], [.132, .098, .080],
                   [.360, .298, .268], [.205, .195, .152]])
-SHARE = np.array([.23, .14, .19, .15, .11, .09, .05, .04])
+SHARE = np.array([.29, .17, .15, .14, .08, .10, .03, .04])
 DRESSED = np.array([.330, .262, .238])           # tooled freestone for arches and corners
-MORTAR = np.array([.345, .290, .225])
-COURSE, BLOCK = (.12, .29), (.21, .60)           # how high and how long most of them are
+MORTAR = np.array([.285, .235, .180])
+COURSE, BLOCK = (.11, .32), (.17, .62)           # how high and how long most of them are
 
 
 def field(s, z, seed):
@@ -89,7 +90,10 @@ def laid(length, low, high, rng, openings=(), top=None, course=COURSE, block=BLO
                     rows += [(s, t, a, b), (t, s+w, a, c), (t, s+w, c, b)]
                 else:
                     rows.append((s, s+w, a, b))
-                    if kind > .50:                       # a wedge in the joint after it
+                    if kind > .84 and w > .24:           # a sliver under it, to bring it to its level
+                        h, t = rng.uniform(.018, .042), rng.uniform(.10, .7)*w
+                        small.append((s+t, s+t+rng.uniform(.07, .16), a-.5*h, a+.5*h))
+                    if kind > .36:                       # a wedge in the joint after it
                         h = rng.uniform(.03, .08)
                         small.append((s+w-.5*h*rng.uniform(.7, 1.3), s+w+.5*h*rng.uniform(.7, 1.3), *(a+rise*rng.uniform(.0, .8)+np.array([0., h*.8]))))
                 s += w
@@ -108,7 +112,7 @@ def stones(mesh, shape, box, rng, seed, fine, tones=TONES, share=SHARE, proud=(.
     half = .5*np.stack([wide, tall], 1)-rng.uniform(*gap, (k, 2))
     half = np.maximum(half, .014)
     # Corners struck off, each by its own measure, and rounded once more.
-    cut = np.minimum(rng.lognormal(-1.95, .60, (k, 4, 2)), .85)*half[:, None]
+    cut = np.minimum(rng.lognormal(-2.10, .66, (k, 4, 2)), .85)*half[:, None]
     cut = np.minimum(cut, half.min(1)[:, None, None]*1.15)
     sign = np.array([[1, 1], [-1, 1], [-1, -1], [1, -1]], float)
     corner = sign*half[:, None]
@@ -191,8 +195,9 @@ def bedding(mesh, shape, length, low, high, rng, seed, openings=(), top=None, fl
     if floor is not None:
         keep &= z[1:, 1:] > floor(cs)-.4
     p = np.stack([s.ravel(), z.ravel(), 0.*s.ravel()+.51*seed], 1)
-    d = -.006+.022*(noise(p, .60, 621)-.5)+.014*(noise(p, .16, 622)-.5)
-    v = shape.at(s, z, np.minimum(d, .007).reshape(s.shape)).reshape(-1, 3)
+    # A hundred years of rain have taken it back behind the faces of the stones.
+    d = -.017+.020*(noise(p, .60, 621)-.5)+.014*(noise(p, .16, 622)-.5)
+    v = shape.at(s, z, np.minimum(d, .001).reshape(s.shape)).reshape(-1, 3)
     front = np.broadcast_to(shape.axes(s)[1], s.shape+(3,)).reshape(-1, 3)
     i, j = np.where(keep)
     q = i*nz+j
@@ -200,10 +205,12 @@ def bedding(mesh, shape, length, low, high, rng, seed, openings=(), top=None, fl
     if shape.turned:
         f = f[:, ::-1]
     rgb = tone*np.exp(.5*(noise(p, .8, 623)-.5)+.45*(noise(p, .12, 624)-.5))[:, None]
-    use, f = np.unique(f, return_inverse=True)
-    if len(use):
+    if len(f):
         lean = unit(front+rng.normal(0., .05, front.shape))
-        mesh.add(v[use], lean[use], np.stack([s.ravel(), z.ravel()], 1)[use], rgb[use], 'lime_mortar', f.reshape(-1, 3), .95)
+        # A new piece of the map every other foot. Where one ends lies behind the stones.
+        n = max(1, int(.70/cell))
+        use, uv, f = evenly.islands(f, np.tile((i//n)*4096+j//n, 2), np.stack([s.ravel(), z.ravel()], 1), 625+seed, False)
+        mesh.add(v[use], lean[use], uv, rgb[use], 'lime_mortar', f, .95)
 
 
 def face(mesh, shape, length, low, high, rng, openings=(), top=None, floor=None, near=2.2, course=COURSE, block=BLOCK,
@@ -292,14 +299,14 @@ def rough_slabs(mesh, at, half, axes, rgb, rng, kind='crag'):
     k = len(at)
     if not k:
         return
-    a = np.linspace(0., 2.*np.pi, 13)[:-1]
+    a = np.linspace(0., 2.*np.pi, 25)[:-1]
     n = len(a)
     # a rounded oblong, as wide as the stone
     e = .30
     ring = np.stack([np.sign(np.cos(a))*abs(np.cos(a))**e, np.sign(np.sin(a))*abs(np.sin(a))**e], 1)
     out = ring[None]*(1.+.5*np.minimum(rng.normal(0., .055, (k, n, 1)), .02))*half[:, None, :2]
     rows = []
-    for r, z in ((.94, -1.), (1., -.45), (1., .45), (.94, 1.), (.55, 1.)):
+    for r, z in ((.55, -1.), (.94, -1.), (1., -.45), (1., .45), (.94, 1.), (.55, 1.)):
         inset = 1.-(1.-r)*np.minimum(1., .16/np.maximum(half[:, None, :2], .03))*2.
         jag = 1.+rng.normal(0., .016, (k, n, 1)) if abs(z) < 1. else 1.
         rows.append(np.concatenate([out*(inset if r > .6 else r)*jag, np.full((k, n, 1), 1.)*z*half[:, None, 2:]*(1.+rng.normal(0., .06, (k, n, 1)))], 2))
@@ -307,10 +314,10 @@ def rough_slabs(mesh, at, half, axes, rgb, rng, kind='crag'):
     p = np.concatenate(rows, 1)
     v = np.einsum('kij,kvj->kvi', axes, p)+at[:, None]
     m = v.shape[1]
-    i, j = np.meshgrid(np.arange(4), np.arange(n), indexing='ij')
+    i, j = np.meshgrid(np.arange(5), np.arange(n), indexing='ij')
     i, j = i.ravel(), j.ravel()
     o, w = i*n+j, i*n+(j+1) % n
-    f = np.concatenate([np.stack([o, w, w+n], 1), np.stack([o, w+n, o+n], 1), np.stack([4*n+np.arange(n), 4*n+(np.arange(n)+1) % n, np.full(n, m-1)], 1)])
+    f = np.concatenate([np.stack([o, w, w+n], 1), np.stack([o, w+n, o+n], 1), np.stack([5*n+np.arange(n), 5*n+(np.arange(n)+1) % n, np.full(n, m-1)], 1)])
     g = np.cross(v[:, f[:, 1]]-v[:, f[:, 0]], v[:, f[:, 2]]-v[:, f[:, 0]])
     normal = np.zeros_like(v)
     for c in range(3):

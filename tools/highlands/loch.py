@@ -14,7 +14,7 @@ from quick import noise  # noqa: E402
 
 # How much light a metre of it takes, brown with peat as it is, and how much it
 # bends it.
-TAKES, BENDS = (1.25, 2.05, 4.2), 1.333
+TAKES, BENDS = (.50, .85, 1.85), 1.333
 
 
 def sheet(land, middle=(0., 0.), level=0., first=None):

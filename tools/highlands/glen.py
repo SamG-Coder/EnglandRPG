@@ -10,6 +10,7 @@ from scipy import ndimage
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import charts  # noqa: E402
+import evenly  # noqa: E402
 import farmland  # noqa: E402
 import kit  # noqa: E402
 import heights  # noqa: E402
@@ -196,7 +197,8 @@ class Glen:
     # what covers it
 
     def cover(self, x, y, look, steep):
-        """Tone, share of grass, roughness and kind of the ground."""
+        """Tone, share of grass and roughness of the ground, and by how much it is
+        stones of the water and fallen leaves, less than nought where it is not."""
         z = look['z']
         p = np.stack([x, y, z], 1)
         slow, mid, fine = blots(p, 5.6, 83), noise(p, .9, 84), noise(p, .27, 85)
@@ -220,8 +222,8 @@ class Glen:
         grass += (np.array([.058, .048, .022])-grass)*(.75*wood)
         share = 1.-look['bare']
         # washed stones at the water, and brown slime below it
-        beach = smooth((1.05+.5*(slow-.5)+.35*(mid-.5)-z)/.45)*(far < 2600.)
-        stones = np.array([.200, .176, .152])*np.exp(.5*(mid-.5)+.5*(fine-.5))[:, None]
+        beach = smooth((1.40+.6*(slow-.5)+.35*(mid-.5)-z)/.40)*(far < 2600.)
+        stones = np.array([.225, .180, .152])*np.exp(.5*(mid-.5)+.5*(fine-.5))[:, None]
         stones *= (1.-.50*smooth((.10-z)/.10))[:, None]
         stones += (np.array([.080, .066, .038])-stones)*(.7*smooth((-.35-z)/1.2))[:, None]
         # bare rock where it is too steep for soil
@@ -253,9 +255,9 @@ class Glen:
             white = snow(np.column_stack([x, y, 0.*x]), z, steep, crag)[:, None]
             tone += (np.array([.76, .78, .81])*np.exp(.10*(mid-.5))[:, None]-tone)*white
             share = share*(1.-white[:, 0])
-        kind = np.where((beach > .5) | (bed > .55), 1, np.where((under[:, 0] > .42) & (look['bare'] < .5), 2, 0))
+        kind = np.stack([np.maximum(beach-.5, bed-.55), np.minimum(under[:, 0]-.42, .5-look['bare'])], 1)
         rough = (.8+.2*share)*(1.-.4*smooth((.08-z)/.08)*beach)
-        return tone, np.where(kind == 1, 0., share), rough, kind
+        return tone, share, rough, kind
 
     # the earth as a mesh
 
@@ -289,10 +291,17 @@ class Glen:
             mean = lambda v: np.bincount(cells.ravel(), np.tile(v, 4), len(z))/count
             dx, dy = mean((b+c_-a-d)/(2.*step)), mean((c_+d-a-b)/(2.*step))
             tone, share, rough, kind = self.cover(x, y, look, np.hypot(dx, dy))
+            if .2 < step < 9.:
+                # A corner has the mean of what is round it, for an edge that is
+                # sharper than the net would run along the net.
+                for u, w in ((.62, .24), (-.24, .62), (-.62, -.24), (.24, -.62)):
+                    more = self.cover(x+u*step, y+w*step, self.form(x+u*step, y+w*step), np.hypot(dx, dy))
+                    tone, share, rough, kind = (p+q for p, q in zip((tone, share, rough, kind), more))
+                tone, share, rough, kind = (q/5. for q in (tone, share, rough, kind))
             tone = tone*np.exp(rng.normal(0., .05, (len(x), 1)))
             # The rim of each sheet dips under the next one.
             rim = count < 4
-            z = z-drop-rim*{.125: .03, .25: .05, .5: .10, 1.: .3}.get(step, .05*step)
+            z = z-drop-rim*{.0625: .04, .125: .07, .25: .17, .5: .34, 1.: .5}.get(step, .05*step)
             normal = kit.unit(np.stack([-dx, -dy, np.ones_like(dx)], 1))
             p = flat(x, y)
             uv = np.stack([x+.12*noise(p, 2.3, 89)+1.8*noise(p, 31., 90), y+.12*noise(p, 2.3, 91)+1.8*noise(p, 31., 92)], 1)
@@ -301,7 +310,12 @@ class Glen:
             a, b, c_, d = cells
             f = np.concatenate([np.stack([a, b, c_], 1), np.stack([a, c_, d], 1)])
             at = np.stack([x, y, z], 1)
-            pick = np.median(kind[f], 1).astype(int)
+            # Where one kind ends the triangles are cut along the line.
+            more = np.column_stack([at, normal, tone, rough, share, uv, kind])
+            pick = np.zeros(len(f), int)
+            for k in (1, 0):
+                more, f, pick = evenly.parted(more, f, pick, 13+k, k+1)
+            at, normal, tone, rough, share, uv = more[:, :3], kit.unit(more[:, 3:6]), more[:, 6:9], more[:, 9], more[:, 10], more[:, 11:13]
             if step < 4.:
                 f, same, uv = charts.turned(at, uv, f, size)
                 at, normal, tone, rough, share = (np.concatenate([v, v[same]]) for v in (at, normal, tone, rough, share))
@@ -317,7 +331,7 @@ class Glen:
         woods, moor and rock have from afar: burns that have cut themselves into the
         slopes, heather burnt off in strips, scree, crags, and green ground low down."""
         turn = np.linspace(0., 2.*np.pi, 2401)
-        ring = np.geomspace(first, last, 330)
+        ring = np.geomspace(first, last, 460)
         a, r = np.meshgrid(turn, ring, indexing='ij')
         x, y = (r*np.sin(a)).ravel(), (r*np.cos(a)).ravel()
         look = self.form(x, y)
@@ -358,8 +372,8 @@ class Glen:
         tone += (np.array([.150, .084, .036])-tone)*(.7*fern)
         wet = np.maximum(cut, .7*cut2)[:, None]
         tone += (np.array([.062, .068, .028])-tone)*(.72*wet)
-        rock = np.maximum(smooth((z-430.-150.*(big-.5))/170.)*smooth((steep-.35)/.3), smooth((steep-.62+.35*(fine-.5))/.16))
-        tone += (np.array([.170, .155, .140])*np.exp(.6*(fine-.5))[:, None]-tone)*(.72*rock)[:, None]
+        rock = np.maximum(smooth((z-430.-150.*(big-.5))/170.)*smooth((steep-.35)/.3), smooth((steep-.70+.35*(fine-.5))/.42))
+        tone += (np.array([.128, .114, .098])*np.exp(.6*(fine-.5))[:, None]-tone)*(.62*rock)[:, None]
         if strone.WINTER:
             tone += (np.array([.74, .765, .80])-tone)*snow(q, z, steep, rock)[:, None]
         tone += ((np.array([.060, .046, .038]) if strone.WINTER else np.array([.040, .042, .020]))-tone)*wood[:, None]

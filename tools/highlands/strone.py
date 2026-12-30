@@ -85,6 +85,8 @@ FOOT = [
 class Rock:
     """The point between the two shores: rock, ditch and mounds, as one map."""
     LOWER, UPPER, STEP = np.array([-96., -130.]), np.array([80., 100.]), .5
+    # How high the bare rock stands, once crags.py has made it, and the earth on it.
+    FINE, high, soil, lies, held = .25, None, None, None, None
 
     def __init__(self):
         x, y = self.nodes()
@@ -114,7 +116,8 @@ class Rock:
         return np.meshgrid(*(lo+(np.arange(k)+.5)*self.STEP for lo, k in zip(self.LOWER, n)), indexing='ij')
 
     def at(self, name, x, y, order=1):
-        q = [(v-lo)/self.STEP-.5 for v, lo in zip((x, y), self.LOWER)]
+        step = self.FINE if name in ('high', 'soil', 'lies', 'held') else self.STEP
+        q = [(v-lo)/step-.5 for v, lo in zip((x, y), self.LOWER)]
         return ndimage.map_coordinates(getattr(self, name), q, order=order, mode='nearest')
 
     def court(self, x, y):
@@ -137,9 +140,17 @@ class Rock:
         rough = crag*(.50*(noise(p, 3.1, 33)-.5)+.24*(noise(p, 1.05, 34)-.5)+.08*(noise(p, .4, 35)-.5))
         court = smooth((within-.1)/1.2)
         rough += court*(.10*(noise(p, 5., 36)-.5)+.05*(noise(p, 1.3, 37)-.5)+.02*(noise(p, .4, 38)-.5))
-        rough += (1.-court)*(1.-crag)*(.35*(noise(p, 5.5, 39)-.5)+.10*(noise(p, 1.4, 40)-.5))
+        # waves have made the shore even
+        dry = .16+.84*smooth((own-.7)/1.6)
+        rough += (1.-court)*(1.-crag)*(.35*(noise(p, 5.5, 39)-.5)+.10*(noise(p, 1.4, 40)-.5))*dry
         z = z.copy()
         z[on] += w*(own+rough-z[on])
+        if self.soil is not None:
+            held, soil, lies = (self.at(k, a, b) for k in ('held', 'soil', 'lies'))
+            z[on] += held*(soil+.05*(noise(p, .5, 46)-.5)*lies-z[on])
+            crag = np.maximum(crag*(1.-held), held*(1.-.65*lies))
+            # No grass grows on its faces, and what lies in the clefts is dark earth.
+            look['bare'][on] = np.maximum(look['bare'][on], held*(1.-lies))
         indoors = np.zeros(len(a), bool)
         for at, level in APRONS:
             z[on] += smooth(1.32-np.hypot(a-at[0], b-at[1])/2.6)*(level-.03-z[on])*(within > .3)
@@ -342,9 +353,9 @@ class Way:
             # two pairs of ruts, now one of them deeper and now the other
             for side, much in ((0., 1.), (.62*np.sin(run/23.+self.seed), .55)):
                 line = off-side-.35*(noise(np.stack([run, 0.*run, 0.*run], 1), 9., self.seed+7)-.5)
-                rut = np.exp(-((abs(line)-.73)/.115)**2)
+                rut = np.exp(-(abs(abs(line)-.73)/.145)**2.6)
                 deep = self.wheels*much*(.5+.9*noise(p, 2.6, self.seed+8))
-                bed -= deep*rut-.25*deep*np.exp(-((abs(line)-.95)/.10)**2)
+                bed -= deep*rut-.25*deep*np.exp(-((abs(line)-1.)/.13)**2)
                 look['wet'][on] = np.maximum(look['wet'][on], rut*much*smooth((blots(p, 4.1, self.seed+9)-.38)/.34)*smooth(-out/.5))
         w = smooth(1.-out/np.maximum(2.2+.8*abs(z[on]-level), .5))*end*(1.-court)
         ford = look['stream'][on] if 'stream' in look else 0.
