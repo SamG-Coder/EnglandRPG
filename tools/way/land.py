@@ -1080,6 +1080,8 @@ class Land:
             if step < 1.:
                 uv = FINER*(uv+self.unrolled(x, y))
             pick = np.median(kind[f], 1).astype(int)
+            if whole:
+                pick = self.settled(f, pick, len(x))
             if step < .2:
                 f, pick = self.ragged(meshes, f, pick, back.reshape(4, -1), (x, y, z, n, uv, tone, share, rough, kind), look, step, rng)
             at = np.stack([x, y, z], 1)
@@ -1093,6 +1095,15 @@ class Land:
                     meshes.add(at[q], n[q], uv[q], tone[q], name, own.reshape(-1, 3), rough[q],
                                share[q] if k == 0 else 0.)
         return meshes
+
+    @staticmethod
+    def settled(f, pick, corners, least=3):
+        """The same kinds without the faces that lie alone among others: one triangle of
+        litter in the middle of a path looks like a dropped tile."""
+        there = np.stack([np.bincount(f.ravel(), np.repeat(pick == k, 3), corners) for k in range(3)], 1)
+        near = there[f].sum(1)
+        alone = near[np.arange(len(f)), pick]-3 < least
+        return np.where(alone, near.argmax(1), pick)
 
     def sag(self, cx, cy, some, cells, x, y, z, step, near, parts=4):
         """How much lower the corners of a sheet have to lie where a finer one lies over it.

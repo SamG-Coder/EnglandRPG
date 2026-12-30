@@ -92,7 +92,8 @@ def below(mesh, row, foot, ground, rng):
             continue
         deep = min(over.max(), DEEP)+INTO
         base = min(low, low+slope*long)-deep
-        top = lambda s: low+slope*np.asarray(s)+.02-base
+        # It begins behind the lowest stones, so that no slot is left under one that ends higher.
+        top = lambda s: low+slope*np.asarray(s)+.12-base
         high = float(top(np.array([0., long])).max())
         stone.wall(mesh, (*(at-.012*o), base), (*d, 0.), (*o, 0.), long, high, rng, top=top if abs(slope*long) > .02 else None)
         built += 1
