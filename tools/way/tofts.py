@@ -27,12 +27,13 @@ class Toft:
     into the way one looks, wide along the lane, deep away from it. Its own axes are
     u to the right along the lane and v into it."""
 
-    def __init__(self, name, at, into, wide, deep, house, barn=None, long=False, empty=False, garden=True, kind=None, gate=.5, out=4.5):
+    def __init__(self, name, at, into, wide, deep, house, barn=None, long=False, empty=False, garden=True, kind=None, gate=.5, out=4.5, drinks=None):
         self.name, self.at, self.into = name, np.array(at, float), unit(np.array(into, float))
         self.right = np.array([self.into[1], -self.into[0]])
         self.wide, self.deep, self.house, self.barn, self.long = wide, deep, house, barn, long
         self.empty, self.garden, self.kind, self.gate = empty, garden, kind, gate*wide
         self.out = out                 # so far before it lies the lane
+        self.drinks = drinks           # the middle of those who drink there
 
     def there(self, p):
         p = np.asarray(p, float)
@@ -76,7 +77,7 @@ def east(s, wide, *more, **how):
 TOFTS = (
     Toft('west-1', (-39.5, -81.), N, 19., 31., 'Old', 'Byre', kind='plain', out=9.),
     Toft('west-2', (-4.5, -50.5), W, 16., 38., 'Broad', 'Barn', kind='rich'),
-    Toft('west-3', (-4., -33.8), W, 14., 34., 'Low', kind='ale', garden=False),
+    Toft('west-3', (-4., -33.8), W, 14., 34., 'Low', kind='ale', garden=False, drinks=(7.75, 11.2)),
     Toft('west-7', (-1.6, 42.), W, 17.5, 38., 'Long', 'Barn', kind='rich'),
     Toft('west-8', (1., 83.5), W, 15., 34., 'Old', kind='bare'),
     Toft('west-9', (1., 99.), W, 18., 34., 'Broad', 'Byre', kind='plain'),
@@ -242,7 +243,13 @@ class Holding:
         if self.bed is not None:
             a, b, c, d = self.bed
             lines.append([yard, np.array([np.clip(yard[0], a, c), b-.4])])
-        return [bent(np.array(line, float).reshape(-1, 2), self.rng) for line in lines]
+        lines = [bent(np.array(line, float).reshape(-1, 2), self.rng) for line in lines]
+        if t.drinks is not None:
+            # Where the neighbours stand every evening the grass is gone.
+            a = np.linspace(0., 2.*np.pi, 25)[:, None]
+            lines += [np.array(t.drinks)+r*np.hstack([np.cos(a), np.sin(a)]) for r in (.7, 1.8)]
+            lines.append(np.array([t.drinks, yard], float))
+        return lines
 
     def beside(self, u, v):
         """Metres from the nearest way."""

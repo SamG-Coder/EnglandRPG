@@ -24,6 +24,7 @@ import household  # noqa: E402
 import kit  # noqa: E402
 import quay  # noqa: E402
 import ruins  # noqa: E402
+import signs  # noqa: E402
 import stamford  # noqa: E402
 import street  # noqa: E402
 import tofts  # noqa: E402
@@ -205,6 +206,25 @@ class Wharram(city_build.City):
                 break
         if h.bed is not None:
             self.grown(h, rng, high)
+        if t.kind == 'ale':
+            self.sells(h, high, rng)
+
+    def sells(self, h, high, rng):
+        """The ale-stake on the gable by the lane, and seats, a board and casks for the
+        guests."""
+        t, f = h.toft, h.house
+        ends = [(f.there(np.array([x, .5*f.deep])), way*f.along) for x, way in ((0., -1.), (f.long, 1.))]
+        at, out = min(ends, key=lambda e: np.hypot(*(e[0]-t.there(np.array([t.gate, 0.])))))
+        k = 1+len(self.patches.get(f'{OWN}Ale-stake 1', []))
+        self.prototype(f'{OWN}Ale-stake {k}', lambda: signs.bush(self.own('ale-stake', k), k)).append(
+            [*at, f.z+2.72, float(np.arctan2(out[0], -out[1])), 1., 0., 0.])
+        if t.drinks is None:
+            return
+        u, v = t.drinks
+        for name, a, b, way in (('long form', 2.2, v-1.6, t.into), ('long form', 2.2, v+1., t.into), ('laid table', t.wide-1.55, v-1.2, t.into),
+                                ('form', t.wide-2.2, v-1.2, t.into), ('form', t.wide-.92, v-1.2, t.into), ('casks', t.wide-1.6, v+1.6, -t.into)):
+            q = t.there(np.array([a, b]))
+            self.stood(name, q, way, high(q), rng)
 
     def grown(self, h, rng, high):
         """Kale, leeks and onions, a row of beans on sticks, and bare earth where they
@@ -555,15 +575,12 @@ class Wharram(city_build.City):
 
     # the file
 
-    def stands(self, at, out, many, room=.50, others=(), away=1.9, apart=.95, wide=7., toft=None):
+    def stands(self, at, out, many, room=.50, others=(), away=1.9, apart=.95, wide=7.):
         """So many free places near a point, each with so much room round it and so far
         from the next one and from the others, the nearest first."""
         along = np.array([-out[1], out[0]])
         a, b = np.meshgrid(np.arange(.3, 7., .25), np.arange(-wide, wide+.01, .25))
         q = at+a.reshape(-1, 1)*out+b.reshape(-1, 1)*along
-        if toft is not None:
-            u, v = toft.own(*q.T)
-            q = q[(u > 1.) & (u < toft.wide-1.) & (v > 1.) & (v < toft.deep-1.)]
         boxes = self.boxes
         near = boxes[(abs(.5*(boxes[:, 0]+boxes[:, 2])-at[0]) < wide+5.+.5*(boxes[:, 2]-boxes[:, 0])) & (abs(.5*(boxes[:, 1]+boxes[:, 3])-at[1]) < wide+5.+.5*(boxes[:, 3]-boxes[:, 1]))]
         d = np.maximum(np.maximum(near[None, :, :2]-q[:, None], q[:, None]-near[None, :, 2:]), 0.)
@@ -596,10 +613,7 @@ class Wharram(city_build.City):
             drinks = []
             if it.name == 'west-3':
                 # Those who drink with the ale-wife stand and sit before her door.
-                # Up to forty come there in the course of a month, and each has his place in
-                # a ring that grows.
-                t = next(h.toft for h in self.held if h.toft.name == it.name)
-                ring, = self.stands(t.there(np.array([.5*t.wide, 15.])), -t.into, 1, 3.9, wide=3., toft=t)
+                ring = next(h.toft.there(np.array(h.toft.drinks, float)) for h in self.held if h.toft.name == it.name)
                 bench, = self.stands(at+out*.8+np.array([-out[1], out[0]])*2.2, out, 1, .75, [ring], 3.0)
                 drinks = [('alehouse', ring), ('ale-bench', bench)]
             yard = [said(q, out) for q in self.stands(at, out, max(3, many), others=[q for _, q in drinks])]
