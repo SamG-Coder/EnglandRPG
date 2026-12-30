@@ -1,9 +1,9 @@
 #include "frame.glsl"
 #include "radiance.glsl"
 
+#include "layers.glsl"
 #ifdef NEURAL_INPUT
 #include "display.glsl"
-#include "layers.glsl"
 #include "nr_controls.glsl"
 #endif
 
@@ -91,14 +91,23 @@ void main(){
 #ifdef RAY_RECONSTRUCTION
     rayGuides(p,i,hit,ray,g.xyz,motion);
 #endif
+    // Where a flame is the brighter of the two it is the flame that lies there,
+    // and not the wall behind it. The neural renderer leaves it alone like any
+    // other light. An open lens goes by how far away it is: soft_field.glsl
+    // reads that, and nothing in between needs it.
+    bool flame=flames.x>.4*hdr.r;
+    if(flame && layered())layerHits[i]=layerHits[i]&(7u<<29u)|LIGHT_LAYER;
+    if(frame.lens.y>0.)counts[i].w=floatBitsToUint(flame?flames.y/flames.x:0.);
     // Infinite far projection. The first hit's recorded range is along
     // the ray. Use camera Z for hardware depth and reserve zero for sky.
     float z=max(.015,g.w*dot(frame.forward.xyz,ray));
     float depth=sky?0.:.015/z;
     // To eyes that are open for the night a flame is ten thousand times as
     // bright as the ground. The network would set itself to the flame and draw
-    // the ground in coarse steps. The screen shows no more than this. C
-    if(byHour())hdr=min(hdr,vec3(40./max(frame.view.x,1.e-6)));
+    // the ground in coarse steps. The screen shows no more than this. What is
+    // brighter loses its colour as on film, the more the brighter it is. C
+    float most=40./max(frame.view.x,1.e-6),top=max(hdr.r,max(hdr.g,hdr.b));
+    if(byHour() && top>most)hdr=most*pow(max(hdr/top,vec3(1.e-4)),vec3(1./(1.+.25*log2(top/most))));
     hdr=clamp(hdr,vec3(0.),vec3(64000.));
     imageStore(radianceImage,p,vec4(hdr,1.));
     imageStore(depthImage,p,vec4(depth));

@@ -138,6 +138,8 @@
  ],
  "names": {
   "Doncaster": "the town on the great road south, fifty miles from Wharram",
+  "Easingwold": "the first town on the road north, behind the forest",
+  "Thirsk": "the second one, where the open fields begin",
   "Sledmere": "the village east of Fimber, for a man who comes from there",
   "Dunkeld": "the town on the Tay above Perth",
   "Moray": "the earldom and the bishopric round Inverness",
@@ -146,6 +148,9 @@
   "Scots": "the people of the north"
  },
  "own_sums": {
+  "street.road-seat.simon-tait.5": "What a man at Durham gave Simon Tait so that he stopped singing. Ours.",
+  "code.horses-carrier-events.c4ea53": "The twopence of the forester, which Simon Tait throws down for him.",
+  "code.horses-carrier-events.62bc75": "What Simon Tait gives somebody who has paid for his seat and still lifts the cart. Ours.",
   "code.week.6c731b": "What he has in his purse that evening: ninepence, and twopence more for each day. A test adds it up from work.json.",
   "code.week.be1252": "What he has in his purse that evening: ninepence, and twopence more for each day. A test adds it up from work.json.",
   "code.week.0e88c9": "What he has in his purse that evening: ninepence, and twopence more for each day. A test adds it up from work.json.",

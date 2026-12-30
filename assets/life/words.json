@@ -207,64 +207,64 @@
  "lines": {
     "bootham-cart": {
       "simon-tait": [
-        "Wax and cloth to Perth, hides and wool home again. It has never once been the other way round.",
-        "One needs a man beside him on that seat. It is a long way to talk to a horse.",
-        "She is eleven, and she knows every ale house as far as the Tay.",
-        "York to Berwick is ten days if it stays dry. It does not stay dry.",
-        "I leave when the load is tied and not before."
+        "I take wax and cloth up to Perth, and hides and wool back. It's never been the other way round.",
+        "There's room for one more on the seat, as long as he doesn't get sick on a ferry.",
+        "She's eleven, and she stops by herself at every alehouse from here to the Tay.",
+        "It's three weeks to Perth if the road stays dry. I've never known it to stay dry.",
+        "I leave as soon as the load's tied down, so don't go too far if you want to come along."
       ]
     },
     "road-seat": {
       "simon-tait": [
-        "Every hole in this road knows me by name.",
-        "If you are cold, sit nearer. That is all the fire I have.",
-        "I had a brother who went to sea. He says the road is worse.",
-        "We stop when she stops. She is the one with the sense.",
-        "North of Berwick they count in the same pennies. They only like them better."
+        "I know every hole in this road by now, and I still can't get round half of them.",
+        "Sit a bit closer if you're cold. There won't be a fire until tonight.",
+        "When she stops, we stop. She's usually seen something that I haven't.",
+        "They like our pennies better than their own up there, because there's more silver in them.",
+        "I used to sing the whole way. Then a man at Durham gave me a penny to leave off."
       ],
       "bethoc": [
-        "Do not hold on to her mouth. She knows the way.",
-        "My husband sat down up here once. We do not sit down up here.",
-        "If it snows, look at the tail before you and at nothing else.",
-        "Two more days, and then you see the loch."
+        "Don't pull at her mouth. She's been over here more often than you have.",
+        "My husband sat down for a rest up here once. That's nine winters ago, and the ponies are mine now.",
+        "If it starts to snow, then keep your eyes on the pony in front, and don't look at anything else.",
+        "It's four more days down to the loch, but there isn't a hill like this one again."
       ],
       "gillecrist": [
-        "Forty fathoms down, and nobody has ever found the end of the rope.",
-        "The wind turns behind every point. One learns where.",
-        "Rock behind the next head, then wood, then the castle."
+        "I once let down forty fathoms of rope here, and there was still nothing under it.",
+        "The wind turns behind every point along here, so hold on to your hood until we're past.",
+        "It's only rock behind this one, then wood for a while, and after that you'll see the castle."
       ]
     },
     "bay-boat": {
       "gillecrist": [
-        "Half a day to Inverness, if the loch sleeps.",
-        "I take people, sacks and once a calf. The calf was the best of them.",
-        "The big boat is the king's. This one is mine, and it is dry."
+        "It's half a day to Inverness, unless the wind's against us. Then I don't like to say.",
+        "I've had people in here, and sacks, and once a calf. The calf was the only one who sat still.",
+        "That big one over there belongs to the king. This one's mine, and she doesn't let any water in."
       ]
     },
     "road-toll": {
       "road-forester": [
-        "Every cart pays, and every oak has a name. I know them all.",
-        "Whoever cuts green wood here pays more than two pence.",
-        "At night you had better not be here. Neither am I."
+        "Every cart that comes through here pays twopence, and I've got to write down whose it was.",
+        "If you cut any green wood in here, I'll have to take your name, and that costs a good deal more.",
+        "You'd better be out of here before it's dark. I go home myself then, and I've got a horn."
       ]
     },
     "road-bar": {
       "road-watch-1": [
-        "Coin, corn, armour and bows stay in England. All else may go.",
-        "I have found a bow in a cheese. Do not ask how.",
-        "The truce holds. One looks all the same."
+        "Coin and corn have to stay in England, and so do bows and armour. You can take anything else over.",
+        "I found a bow in a cheese once, so I'm afraid that I look into everything now.",
+        "I know there's a truce. They still want us to look under every cloth."
       ],
       "road-watch-2": [
-        "He looks, and I hold the horses.",
-        "One day I find something myself."
+        "He does the looking, and I hold the horses for him.",
+        "I've been out here since sunrise, and all I've found is somebody's dinner."
       ]
     },
     "waits": {
       "road-robber-1": [
-        "What do you want here?"
+        "What are you after in here? Go back to your cart while I still let you."
       ],
       "road-robber-2": [
-        "Talk to my brother."
+        "You'd better ask my brother. I'm not supposed to say anything."
       ]
     },
   "way": {

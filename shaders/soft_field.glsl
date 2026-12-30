@@ -12,6 +12,8 @@ void main() {
     vec3 light=vec3(0.);
     for(int k=0;k<4;k++)light+=softLight(softTap(clamp(base+ivec2(k&1,k>>1),ivec2(0),size-1)));
     uint i=indexOf(uvec2(at));
-    float far=hitInfo[i].z==0u?1.e4:guide[i].w;
-    counts[i]=floatBitsToUint(vec4(.25*light,softDisc(far)));
+    float flame=uintBitsToFloat(counts[i].w);
+    float far=flame>0.?flame:hitInfo[i].z==0u?1.e4:guide[i].w;
+    float disc=softDisc(far);
+    counts[i]=uvec4(floatBitsToUint(.25*light),flame>0. && disc==0.?SOFT_FLAME:floatBitsToUint(disc));
 }

@@ -218,6 +218,17 @@ def street():
         yield Line(f"feast.{slug(feast)}", name, "shown", file, part="feasts")
 
 
+def road():
+    """What whoever takes him along says on the way to the north and home again."""
+    file = "assets/life/highlands-legs.json"
+    for leg in read(LIFE / "highlands-legs.json")["legs"]:
+        for n, said in enumerate(leg["said"], 1):
+            for way in ("north", "home"):
+                if way in said:
+                    case = f"road-{leg['place']}"
+                    yield Line(f"{case}.{way}.{n}", said[way], "said", file, speaker=leg["guide"], listener="william", talk=case, part="street")
+
+
 def work():
     file = "assets/life/callings.json"
     for calling in read(LIFE / "callings.json"):
@@ -268,6 +279,7 @@ QUIET = {
     "assets/life/objects.json": None,
     "assets/life/beasts/pony.json": None,
     "assets/life/horses.json": {"at"},
+    "assets/life/highlands-legs.json": {"said"},
     "assets/life/outsiders.json": {"wants", "knows", "speaks", "work"},
     "assets/life/york-people.json": {"work"},
 }
@@ -350,7 +362,7 @@ MENU = re.compile(r"src/(menu|legend/keys|title|legend\.rs|visits|weather|settin
 #: Here people speak.
 #: The files in which somebody speaks. What the others say is a notice beside a key,
 #: such as a price or why something does not work.
-SPEAKS = {"law/words.rs", "law/hunt.rs", "law/minds.rs", "folk/talk.rs", "doom.rs"}
+SPEAKS = {"law/words.rs", "law/hunt.rs", "law/minds.rs", "folk/talk.rs", "doom.rs", "horses/carrier.rs", "horses/carrier/events.rs"}
 #: What these files say is told, on these days. A line beside a key stays a hint.
 TELLS = {"src/week.rs": ("1368-09-05", "1368-09-08")}
 SENTENCE = re.compile(r"[A-Za-z]{2,}[,.!?]? [A-Za-z{]")
@@ -394,7 +406,7 @@ def people():
 
 def everything():
     arc = read(STORY / "arc.json")
-    all_of = [*beginnings(), *told(arc), *talks(arc), *steps(), *written(arc), *street(), *work()]
+    all_of = [*beginnings(), *told(arc), *talks(arc), *steps(), *written(arc), *street(), *road(), *work()]
     taken = {line.file for line in all_of}
     all_of += [*rest(taken), *program()]
     ids = set()

@@ -675,13 +675,17 @@ impl Carrier {
                 } else {
                     let line = match (&self.what, id == WORK) {
                         (What::Cart(..), true) => {
-                            "Tie down the last sack, and then get up here beside me."
+                            "Tie down the last sack for me, and then get up here, because we're late already."
                         }
                         (What::Cart(..), false) => {
-                            "That takes you as far as I go. Get up here beside me."
+                            "That'll take you as far as I'm going, so get up here beside me."
                         }
-                        (What::Boat(_), true) => "Then you row when I am tired. Step in.",
-                        (What::Boat(_), false) => "Step in, and sit down in the stern.",
+                        (What::Boat(_), true) => {
+                            "Then you can take the oars for a while when I get tired. Come on, step in."
+                        }
+                        (What::Boat(_), false) => {
+                            "Step in and sit down at the back, and I'll push us off."
+                        }
                     };
                     now.tell(&self.leg.guide, line);
                     self.goes(now);
@@ -829,7 +833,10 @@ impl Carrier {
         let quiet = now.cue.is_none() && now.passage.is_none();
         if self.held > SAYS_SO && self.says <= 0. && self.he.sits() {
             self.says = AGAIN;
-            now.tell(&self.leg.guide, "Mind the horse.");
+            now.tell(
+                &self.leg.guide,
+                "Mind the horse, because she can't go round you.",
+            );
             return;
         }
         let before = std::mem::replace(&mut self.said, self.gone);

@@ -14,12 +14,12 @@
    "said": [
     {
      "after": 14.0,
-     "north": "Hold on to the rail. Bootham has more holes than houses.",
-     "home": "There she is. You can smell the Ouse from here."
+     "north": "Hold on to the rail, because there are more holes in Bootham than there are houses.",
+     "home": "That's York. You can smell the river from here already."
     },
     {
      "after": 62.0,
-     "north": "By tonight we are in Easingwold, if the forest lets us through."
+     "north": "We'll be at Easingwold by tonight, if they let us through the forest."
     }
    ],
    "basis": "C. R A carter with a cart of his own, for a common carrier with a fixed road is not proved before about 1420",
@@ -51,16 +51,16 @@
    "said": [
     {
      "after": 14.0,
-     "north": "The forest of Galtres. Keep your purse under your shirt.",
-     "home": "Galtres again. Half a day, and you sleep in your own bed."
+     "north": "This is the forest of Galtres, so put your purse under your shirt and leave it there.",
+     "home": "We're back in Galtres. It's half a day from here, and then you can sleep in a bed again."
     },
     {
      "after": 54.0,
-     "north": "A knight robbed people here. The king pardoned him for it."
+     "north": "There was a knight who used to rob people along here, and the king's pardoned him for it."
     },
     {
      "after": 118.0,
-     "north": "It gets drier behind Thirsk."
+     "north": "The road gets drier once we're past Thirsk, and so do we."
     }
    ],
    "events": [
@@ -131,16 +131,16 @@
    "said": [
     {
      "after": 12.0,
-     "north": "That is the sea. Berwick lies behind the next hill.",
-     "home": "England. The beer gets better from here."
+     "north": "That's the sea over there. Berwick's just behind the next hill.",
+     "home": "We're back in England now, and you'll notice it by the ale."
     },
     {
      "after": 56.0,
-     "north": "The warden's men look for bows, corn, armour and English money."
+     "north": "The warden's men will look under the cloth. They want bows and corn and armour, and English money."
     },
     {
      "after": 122.0,
-     "north": "The bridge at Berwick has been down all my life. We take the ferry."
+     "north": "There's been no bridge at Berwick for as long as I can remember, so we'll wait for the ferry."
     }
    ],
    "events": [
@@ -204,12 +204,12 @@
    "said": [
     {
      "after": 8.0,
-     "north": "The cart stays in Perth. From there it is ponies."
+     "north": "The cart has to stay at Perth. There's nothing up here that a wheel could go on."
     },
     {
      "after": 70.0,
-     "north": "Drumochter. No house for two days.",
-     "home": "Down there it is warmer."
+     "north": "There isn't a house now for two days, so drink something while there's water.",
+     "home": "It's warmer down there. You'll feel it as soon as we're off the hill."
     }
    ],
    "basis": "R Carts went as far as Perth. E Parliament called the men of Atholl and Badenoch rebels in 1366. C the words",
@@ -309,12 +309,12 @@
    "said": [
     {
      "after": 20.0,
-     "north": "The wind is behind us. Half a day from Inverness.",
-     "home": "Sit still in the middle."
+     "north": "The wind's behind us, so it won't take us more than half a day.",
+     "home": "Sit still in the middle, and don't lean over to look at anything."
     },
     {
      "after": 190.0,
-     "north": "There is the castle. It looks as if a hundred men lived there."
+     "north": "That's the castle. From down here you'd think that a hundred men lived in it."
     }
    ],
    "basis": "R No record of a boat on the loch in that century has been found, but heavy goods came to a castle on the water by water",

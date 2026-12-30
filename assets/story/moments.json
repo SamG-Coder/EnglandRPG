@@ -2686,6 +2686,195 @@
     }
    }
   },
+  "bootham-cart": {
+   "hours": [
+    6.0,
+    18.0
+   ],
+   "place": "at a cart before Bootham Bar, with its shaft towards the north",
+   "who": {
+    "simon-tait": {
+     "does": "ties down a cloth, tries each knot twice and looks up at every man who might sit beside him",
+     "state": [
+      "wants to be off, and does not like to drive alone"
+     ]
+    }
+   }
+  },
+  "road-seat": {
+   "hours": [
+    6.0,
+    19.0
+   ],
+   "place": "on the way, on the seat of a cart, on a pony or in a boat",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has sat there since it was light, cold feet, glad of anybody who listens"
+     ]
+    },
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    },
+    "gillecrist": {
+     "does": "rows, and says something between two strokes",
+     "state": [
+      "has looked at nothing but water since the morning"
+     ]
+    }
+   }
+  },
+  "bay-boat": {
+   "hours": [
+    6.0,
+    19.0
+   ],
+   "place": "at a small boat on the stones of the bay below the castle",
+   "who": {
+    "gillecrist": {
+     "does": "bails out what there is with a wooden bowl",
+     "state": [
+      "waits for somebody who wants to cross, and has time"
+     ]
+    }
+   }
+  },
+  "road-toll": {
+   "hours": [
+    6.0,
+    18.0
+   ],
+   "place": "by the road in the forest of Galtres, under old oaks",
+   "who": {
+    "road-forester": {
+     "does": "stands in the wet leaves with a horn at his side",
+     "state": [
+      "has said the same to forty carts this week, stiff and correct"
+     ]
+    }
+   }
+  },
+  "road-bar": {
+   "hours": [
+    6.0,
+    18.0
+   ],
+   "place": "at a hurdle across half the road south of Berwick, in the wind from the sea",
+   "who": {
+    "road-watch-1": {
+     "does": "lifts the edge of a cloth and goes on looking while he speaks",
+     "state": [
+      "polite, owed his wages for a quarter"
+     ]
+    },
+    "road-watch-2": {
+     "does": "holds two horses by the head",
+     "state": [
+      "bored, cold hands"
+     ]
+    }
+   }
+  },
+  "waits": {
+   "hours": [
+    6.0,
+    19.0
+   ],
+   "place": "behind a holly beside the road in Galtres",
+   "who": {
+    "road-robber-1": {
+     "does": "has a stick in his hand and looks past him at the road",
+     "state": [
+      "afraid, and speaks too loud"
+     ]
+    },
+    "road-robber-2": {
+     "does": "stands behind his brother",
+     "state": [
+      "wishes that he were at home"
+     ]
+    }
+   }
+  },
+  "road-york": {
+   "hours": [
+    6.5,
+    16.0
+   ],
+   "place": "on the seat of the cart in Bootham, just off or nearly back",
+   "who": {
+    "simon-tait": {
+     "does": "lets her find her step",
+     "state": [
+      "in good spirits, because nothing has broken yet"
+     ]
+    }
+   }
+  },
+  "road-galtres": {
+   "hours": [
+    8.0,
+    16.5
+   ],
+   "place": "on the seat in the forest of Galtres, with water in the ruts",
+   "who": {
+    "simon-tait": {
+     "does": "looks from one side of the road to the other",
+     "state": [
+      "would sooner be through it, and says it lightly"
+     ]
+    }
+   }
+  },
+  "road-border": {
+   "hours": [
+    9.0,
+    18.0
+   ],
+   "place": "on the seat above the sea, a mile before the hurdle and three before the ferry",
+   "who": {
+    "simon-tait": {
+     "does": "sits straighter than before",
+     "state": [
+      "thinks of what lies under the cloth"
+     ]
+    }
+   }
+  },
+  "road-drumochter": {
+   "hours": [
+    10.0,
+    15.0
+   ],
+   "place": "on ponies on the pass, wind and the first snow on the tops",
+   "who": {
+    "bethoc": {
+     "does": "goes ahead and calls back over her shoulder",
+     "state": [
+      "counts the hours of light that are left"
+     ]
+    }
+   }
+  },
+  "road-urquhart": {
+   "hours": [
+    7.5,
+    16.0
+   ],
+   "place": "in a boat on Loch Ness",
+   "who": {
+    "gillecrist": {
+     "does": "rows and looks at the clouds behind them",
+     "state": [
+      "at ease"
+     ]
+    }
+   }
+  },
   "work smith": {
    "hours": [
     7.0,

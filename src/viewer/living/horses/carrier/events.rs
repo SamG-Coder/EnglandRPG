@@ -114,8 +114,8 @@ impl Happens {
             return None;
         }
         Some(match self.what {
-            Event::Search => "Let him look       N   Give him four pence to look away",
-            Event::Toll => "Give him two pence       N   That is Simon's business",
+            Event::Search => "Let him look       N   Give him fourpence to look away",
+            Event::Toll => "Give him twopence       N   That's Simon's business",
             Event::Robbers => "Give them what they want       N   Get down and fight",
             Event::Wheel => return None,
         })
@@ -209,7 +209,7 @@ impl Carrier {
             self.due = None;
             self.happens = Some(Happens::new(what, who));
             if what == Event::Wheel {
-                let line = "That was the pin. Get down and lift, and I put the wheel on again.";
+                let line = "That's the pin gone. Get down and lift her for me, and I'll put the wheel back on.";
                 now.tell(&self.leg.guide, line);
             }
         }
@@ -250,8 +250,7 @@ impl Carrier {
             Part::Comes => {
                 let there = it.far(0, him.to, now, frames) < THERE;
                 if there && it.age > 1. || it.age > COMES {
-                    let line =
-                        "In the name of the warden. Have you coin, corn, armour or bows with you?";
+                    let line = "Stop there, please. Have you got any coin with you, or corn, or armour, or bows?";
                     it.says(0, line, now);
                     it.part = Part::Asks;
                 }
@@ -274,7 +273,7 @@ impl Carrier {
                 if there && it.age > 1. || it.age > COMES {
                     it.says(
                         0,
-                        "Two pence for the cart. This is the forest of the king.",
+                        "It's twopence for the cart, because you're in the king's forest here.",
                         now,
                     );
                     it.part = Part::Asks;
@@ -345,7 +344,7 @@ impl Carrier {
                 it.sends(1, before, RUNS, now);
                 if it.far(0, him.to, now, frames) < THERE {
                     let sum = written(now.parish.ransom());
-                    let line = format!("Stand still. {sum}, and nobody bleeds.");
+                    let line = format!("Stay where you are! Give us {sum}, and nobody gets hurt.");
                     it.says(0, &line, now);
                     it.part = Part::Asks;
                 }
@@ -379,14 +378,14 @@ impl Carrier {
                 if it.who.iter().any(beaten) {
                     now.tell(
                         &self.leg.guide,
-                        "Leave them. Get up here, before they think better of it.",
+                        "Let them go! Get up here, quick, before they change their minds.",
                     );
                     return true;
                 }
                 if now.fights() {
                     it.age = 0.;
                 } else if it.age > TIRED {
-                    let line = "They have gone. Get up here, before they come back.";
+                    let line = "They've gone. Get up here, before they come back with more.";
                     now.tell(&self.leg.guide, line);
                     return true;
                 }
@@ -420,43 +419,48 @@ impl Carrier {
         it.part = Part::Speaks;
         match it.what {
             Event::Search if !yes && now.parish.is_waved_on() => {
-                it.says(0, "Cheese and wax, then. Go on, before it rains.", now);
+                it.says(
+                    0,
+                    "It's only cheese and wax, then. Get on with you, before it rains.",
+                    now,
+                );
             }
             Event::Search => {
                 let found = now.parish.is_searched(now.kinds);
                 let line = if !found.armour.is_empty() {
-                    "No armour goes over the Tweed. That stays here, and what is more than a noble."
+                    "Armour can't go over the Tweed, so that stays here, and so does any money above a noble."
                         .to_owned()
                 } else if found.money > 0 {
                     let sum = written(found.money);
                     format!(
-                        "A noble is enough for anybody. {sum} of the king's coin stays in England."
+                        "You can take a noble over, and that's enough for anybody. I've got to keep {sum} here."
                     )
                 } else {
-                    "Nothing that the king wants to keep. Go on.".to_owned()
+                    "There's nothing here that the king would want to keep, so get on with you."
+                        .to_owned()
                 };
                 it.says(0, &line, now);
             }
             Event::Toll if yes && now.parish.pays_toll() => {
                 it.says(
                     0,
-                    "The king thanks you. The ford behind the oaks is deep.",
+                    "Then the king thanks you for it. Mind the ford behind those oaks, because it's deep today.",
                     now,
                 );
             }
             Event::Toll => {
                 it.line = now.tell(
                     &self.leg.guide,
-                    "Here are your two pence. May they weigh on you.",
+                    "Here's your twopence then, and I hope that you drop it.",
                 );
                 it.age = 0.;
             }
             Event::Robbers if yes => {
                 let sum = now.parish.is_robbed();
                 let line = if sum == 0 {
-                    "You have nothing? Then God help you more than us."
+                    "You've got nothing at all? Then God help you, because you're worse off than we are."
                 } else {
-                    "That was easy. Do not turn round until you are out of the wood."
+                    "That wasn't so hard, was it? Now don't look round until you're out of the wood."
                 };
                 it.says(0, line, now);
             }
@@ -493,7 +497,7 @@ impl Carrier {
             it.alone = true;
             now.tell(
                 &self.leg.guide,
-                "Then I do it with the prop. It is only slower.",
+                "Then I'll do it with the prop. It only takes me longer.",
             );
         }
         let lifted = it.lifts.as_ref().is_some_and(|it| it.share >= 1.);
@@ -512,9 +516,9 @@ impl Carrier {
             let paid = now.parish.travels.is_some_and(|it| !it.works);
             let line = if paid {
                 now.parish.man.purse.add(parish::Purse::of(THANKS));
-                "Good. A penny for that, and nobody shall say I am mean. Up with you."
+                "That's it, and here's a penny, so that nobody can say I'm mean. Up you get."
             } else {
-                "Good. That holds as far as Thirsk. Up with you."
+                "That ought to hold until tonight, so up you get."
             };
             now.tell(&self.leg.guide, line);
         }

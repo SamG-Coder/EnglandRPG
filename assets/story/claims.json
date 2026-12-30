@@ -24763,6 +24763,94 @@
    "covers": [
     "chaplain"
    ]
+  },
+  {
+   "id": "road-galtres-knight",
+   "topic": "road",
+   "text": "A knight, Thomas Oughtred, was pardoned in October 1366 for robbing travellers with other thieves, one of them in the forest of Galtres and another by Flawith.",
+   "grade": "E",
+   "from": "1366-10-15",
+   "to": null,
+   "where": "Galtres",
+   "sources": [
+    {
+     "name": "Calendar of Patent Rolls 1364-67",
+     "link": "https://archive.org/stream/calendarofpatent13grea/calendarofpatent13grea_djvu.txt",
+     "at": "p. 319, 15 October 1366"
+    }
+   ],
+   "covers": [
+    "rob",
+    "robber",
+    "robbed"
+   ]
+  },
+  {
+   "id": "scots-penny-light",
+   "topic": "money",
+   "text": "Since the autumn of 1367 the king of Scots has twenty-nine shillings and fourpence struck from a pound of silver, so his penny is lighter than the English one.",
+   "grade": "E",
+   "from": "1367-10-01",
+   "to": null,
+   "where": "Scotland",
+   "sources": [
+    {
+     "name": "Records of the Parliaments of Scotland, 1367/9",
+     "link": "https://www.rps.ac.uk/search.php?action=print&filename=davidii_trans&type=trans&id=815",
+     "at": "ordinance on the money, after the parliament at Scone of 27 September 1367"
+    }
+   ],
+   "covers": [
+    "more silver",
+    "scottish penny"
+   ]
+  },
+  {
+   "id": "road-forest-toll",
+   "topic": "road",
+   "text": "A cart pays for its way through the forest of Galtres, and the forester takes it.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "Galtres",
+   "sources": [
+    {
+     "name": "docs/history/highland-road.md, What happens on such a road",
+     "link": ""
+    }
+   ],
+   "covers": [
+    "toll in the forest",
+    "forester"
+   ],
+   "sum": {
+    "of": "the way through the forest",
+    "words": [
+     "cart",
+     "forest"
+    ],
+    "unit": "each",
+    "low": 4,
+    "high": 8
+   }
+  },
+  {
+   "id": "money-noble",
+   "topic": "money",
+   "text": "The noble is the gold coin of the king and is worth six shillings and eightpence.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "docs/history/highland-road.md, The border",
+     "link": ""
+    }
+   ],
+   "covers": [
+    "noble"
+   ]
   }
  ]
 }

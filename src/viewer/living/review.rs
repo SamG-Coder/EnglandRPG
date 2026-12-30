@@ -108,6 +108,8 @@ enum Step {
     Arrives(Place),
     /// Another lens for the pictures that follow, or his own again.
     Lens(Option<Lens>),
+    /// How soft the lens of a talk leaves what is not to be looked at.
+    Soft(speech::Soft),
     /// The lens goes from where it is to this one in so many seconds, while
     /// the next steps are played. Then it stays there.
     Glide(Lens, f32),
@@ -689,6 +691,11 @@ impl Live {
                 self.renderer.cut();
                 true
             }
+            Step::Soft(soft) => {
+                let living = self.living.as_mut().context("no living village")?;
+                living.systems.speech.soft = *soft;
+                true
+            }
             Step::Glide(..)
             | Step::Fly(_)
             | Step::Picture(_)
@@ -884,7 +891,7 @@ fn a_review_is_read_from_a_short_list() {
             { "look": [1, 2, 3] }, { "press": "X" }, { "hold": ["W^", 2.5] }, { "wait": 1 },
             { "lens": { "man": 0, "from": [0, -2, 1.5], "at": 1.2, "fov": 40 } },
             { "lens": { "eye": [0, 0, 2], "to": [0, 5, 1], "fov": 50 } },
-            { "lens": null }, { "picture": "noon" }, { "state": { "man": { "drawn": true } } },
+            { "lens": null }, { "soft": "rays" }, { "picture": "noon" }, { "state": { "man": { "drawn": true } } },
             { "put": ["whetstone", [1, 2, 3], [90, 0, 0]] }, { "strike": [[-300, 90], 0.5] },
             { "pictures": [["early", 0.1], ["late", 0.5]] }, { "click": "Russet cote" },
             { "time": ["walk", 10] },
@@ -900,7 +907,7 @@ fn a_review_is_read_from_a_short_list() {
             { "glide": [{ "eye": [0, 0, 2], "to": [0, 5, 1], "fov": 50 }, 4] } ] }"#,
     )
     .unwrap();
-    assert_eq!((play.hz, play.steps.len()), (30, 33));
+    assert_eq!((play.hz, play.steps.len()), (30, 34));
     assert!(matches!(
         play.steps[7],
         Step::Lens(Some(Lens::Beside { man: 0, .. }))
