@@ -178,7 +178,7 @@ def main(path):
             step = [scene.by(k, x+a, front-.75-b, (0., 1.)) for a, b in ((0., 0.), (.7, .1), (-.7, .1), (.35, .8))]
             row = dict(id=name, bed=step, table=step, yard=yard, basis='C, one of the houses outside the ditch. Nobody sees its inside, the spots are on its doorstep')
         houses.append(row)
-    beds = [f'lodging-bed-{n+1}' for n in range(5)]
+    beds = [f'lodging-bed-{n+1}' for n in range(8)]
     low = [f'hall-long-{s}-{n}' for s in ('a', 'b') for n in (2, 3, 4, 1, 5)]
     houses.append(dict(id='garrison', bed=scene.seat(*beds), table=scene.seat(*low), yard=[[[8., -10.], [.4, -.9]]], basis='R, the men of the castle slept in one of its houses. C which'))
     houses.append(dict(id='kitchen-loft', bed=[[[24.6, -14.4], [-.1, 1.]], [[25.6, -14.3], [-.1, 1.]]], table=scene.seat('kitchen-stool'), yard=[[[20.6, -10.4], [0., 1.]]], basis='C, whoever cooks sleeps where it is warm'))

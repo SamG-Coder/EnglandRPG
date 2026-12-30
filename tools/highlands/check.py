@@ -79,6 +79,16 @@ def main(path):
         at = near(*s['feet'], 3)
         if at is None or not walk[at]:
             wrong.append(f'seat {s["id"]}: nobody can come to it')
+    # where the people of the place are at their hours
+    life = HERE.parents[1]/'assets/life/highlands-places.json'
+    if site['place'] == 'urquhart' and life.exists():
+        data = json.loads(life.read_text(encoding='utf-8'))
+        points = [(p['id'], at) for p in data['places'] for at in [p['at'], *(q[0] for q in p.get('others', []) + p.get('then', []))]]
+        points += [(f'{h["id"]} {k}', q[0]) for h in data['houses'] for k in ('bed', 'table', 'yard') for q in h[k]]
+        for name, spot in points:
+            at = near(*spot, 2)
+            if at is None or not walk[at]:
+                wrong.append(f'place {name} at {spot}: nobody can stand there')
     print(f'{walk.sum()*pitch**2:.0f} m2 can be walked on, {(free & ~walk).sum()*pitch**2:.0f} m2 more are free and shut off')
     for row in wrong:
         print('NOT', row)

@@ -549,13 +549,14 @@ def lodging(place, room):
     d = of_castle(place, room)
     rng, r = d.rng, Room(d, 'lodging', 0., 'Lodging')
     m, w, deep = r.mesh, room.wide, room.deep
-    for k in range(5):
-        x = 1.35+2.75*k
-        r.bed(f'bed-{k+1}', (x, .62), (0., 1.), wide=1.0, head=.54, foot=.38, cover=PLAID[k % 4], state='slept' if k % 2 else 'made', tone='grey')
-        hang_up(r, made.pegs(rng, .8, 3, 'grey'), (x, .03), (0., 1.), 1.62, (wares.cloak(rng, 1.0, .40, PLAID[(k+1) % 4], hood=False) if k % 2 == 0 else None, wares.scrip(rng), None))
-        if k % 2:
-            r.small(wares.boots, (x+.5, 1.35), 1.2)
-    for k, x in enumerate((1.2, 12.6)):
+    # eight of them, with their heads to the wall and room to get up on one side
+    for k in range(8):
+        x = .92+1.80*k
+        r.bed(f'bed-{k+1}', (x, 1.20), (1., 0.), wide=.98, head=.54, foot=.38, cover=PLAID[k % 4], state='slept' if k % 3 else 'made', tone='grey')
+        hang_up(r, made.pegs(rng, .7, 3, 'grey'), (x+.88, .03), (0., 1.), 1.62, (wares.cloak(rng, 1.0, .36, PLAID[(k+1) % 4], hood=False) if k % 2 == 0 else None, wares.scrip(rng) if k % 3 else None, None))
+        if k % 3 == 1:
+            r.small(wares.boots, (x+.82, .55), 1.2)
+    for k, x in enumerate((1.2, 13.2)):
         r.put(made.chest(rng, 1.0, .42, .46, 'boarded', 'grey'), (x, deep-.25), (0., -1.), half=(.5, .2))
     for k in range(4):
         m.join(made.leaning(spear(rng, 2.2), [3.2+.15*k, deep-.30, 0.], [3.2+.15*k, deep-.04, 2.1]))

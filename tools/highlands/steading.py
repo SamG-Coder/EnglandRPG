@@ -16,6 +16,7 @@ import farmland  # noqa: E402
 import furniture as made  # noqa: E402
 import garden  # noqa: E402
 import ground as city_ground  # noqa: E402
+import hulls  # noqa: E402
 import indoors  # noqa: E402
 import kit  # noqa: E402
 import quay  # noqa: E402
@@ -237,7 +238,7 @@ def plot(place, rng, at, d, side, half, deep):
 def boats(place):
     for k, (at, way, long, wide, afloat) in enumerate(BOATS):
         rng = place.lone('boat', k)
-        mesh = quay.boat(rng, long, wide, .30*wide+.16, 5 if long < 8. else 7)
+        mesh = (hulls.boat if afloat else quay.boat)(rng, long, wide, .30*wide+.16, 5 if long < 8. else 7)
         way = np.asarray(way)/np.hypot(*way)
         if afloat:
             place.part(f'Boat {k+1}', mesh.placed((*at, 0.), way))

@@ -11,6 +11,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import floor  # noqa: E402
 import ground as city_ground  # noqa: E402
 import kit  # noqa: E402
+import strone  # noqa: E402
 import turf  # noqa: E402
 import verge  # noqa: E402
 from kit import UP, unit  # noqa: E402
@@ -246,6 +247,9 @@ def plants(land, far, box, reach=30.):
         own = (r >= low) & (r < low+want)
         low = low+want
         out.append((np.full(own.sum(), name, object), x[own], y[own], a+(b-a)*dice(i, j, 1698)[own], 2.*np.pi*dice(i, j, 1699)[own], np.full(own.sum(), -.03)))
+    if strone.WINTER:
+        # ferns and brambles have died down
+        out = [row for row in out if len(row[0]) and row[0][0] not in ('fern', 'bramble')]
     kinds, *rest = (np.concatenate(q) for q in zip(*out))
     return (bare(kinds), *rest)
 
@@ -268,7 +272,7 @@ def verges(place, far, box, reach=4.6):
     x, y, i, j, f, grows, z = (v[on] for v in (x, y, i, j, f, grows, look['z']))
     p = np.stack([x, y, 0.*x], 1)
     dx, dy = land.slope(x, y, .16)
-    dry = blots(p, 5., 1705)*.6+dice(i, j, 1706)*.4 > land.lush
+    dry = blots(p, 5., 1705)*.6+dice(i, j, 1706)*.4 > (.30 if strone.WINTER else land.lush)
     kind = np.where(grows < .62, 'Turf edge', np.where(dry, 'Dry turf', 'Turf'))
     flat = np.hypot(dx, dy) < 1.25
     for name, (count, _) in turf.KINDS.items():
