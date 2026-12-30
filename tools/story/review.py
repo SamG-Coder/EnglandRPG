@@ -124,6 +124,11 @@ def ages(found):
                 found.add("age", row["id"], f"“{m[0]}”, but " + ", ".join(f"{r['called']} is {year - r['born']}" for r in who[:4]))
 
 
+def miles(place):
+    """How far up the road it is. The streets of York are in York."""
+    return check.north(place + " york" if re.search("stonegate|walmgate|goodramgate|minster", place, re.I) else place)
+
+
 def in_two_places(found):
     rows = DB.execute("select p.person, e.* from present p join events e on e.id=p.event order by p.person, e.date").fetchall()
     last = {}
@@ -132,14 +137,14 @@ def in_two_places(found):
         last[row["person"]] = row
         if not before or before["date"] != row["date"] or before["place"] == row["place"] or before["id"].split(".")[-1] == row["id"].split(".")[-1]:
             continue
-        far = [check.north(r["place"]) for r in (before, row)]
+        far = [miles(r["place"]) for r in (before, row)]
         if None in far and set(far) != {None} or None not in far and abs(far[0] - far[1]) > 20:
             found.add("two places on one day", f"scene.{row['id']}.what" if "." not in row["id"] else f"begin.{row['id']}.what", f"{row['person']} is at {before['place']} and at {row['place']} on {row['date']}")
     for row in DB.execute("select * from moments where day is not null and street=0").fetchall():
         for who in json.loads(row["who"]):
             for e in DB.execute("select e.* from present p join events e on e.id=p.event where p.person=? and e.date=?", (who, row["day"])):
                 talk = DB.execute("select scene from lines where talk=? limit 1", (row["talk"],)).fetchone()
-                if talk and e["id"].split(".")[-1] != talk["scene"] and None not in (far := [check.north(e["place"]), check.north(row["place"])]) and abs(far[0] - far[1]) > 20:
+                if talk and e["id"].split(".")[-1] != talk["scene"] and None not in (far := [miles(e["place"]), miles(row["place"])]) and abs(far[0] - far[1]) > 20:
                     found.add("two places on one day", f"talk.{row['talk']}.start.1", f"{who} is at {e['place']} on that day")
 
 

@@ -36,13 +36,21 @@ MONTHS = "January February March April May June July August September October No
 KIND = {"said": "", "chosen": "choice", "told": "told", "direction": "direction", "read": "told", "shown": "shown"}
 
 
+def known(row):
+    """The name by which a reader knows somebody."""
+    words = (row["name"] or row["called"] or row["id"]).split()
+    if row["town"] == "York":
+        return row["name"]
+    return " ".join(words[: 2 if words[0] in ("Master", "Sir", "John", "Prior", "Robert") and len(words) > 1 else 1])
+
+
 class Book:
     """Collects headings and lines for both forms of the book."""
 
     def __init__(self, db):
         self.db = db
         self.lines = {row["id"]: row for row in db.execute("select * from lines order by place")}
-        self.names = {row["id"]: row["called"] or row["name"] for row in db.execute("select id, called, name from people")}
+        self.names = {row["id"]: known(row) for row in db.execute("select id, called, name, town from people")}
         self.page, self.plain, self.toc, self.printed, self.n = [], [], [], set(), 0
 
     def day(self, date):
@@ -75,7 +83,7 @@ class Book:
         who = self.names.get(row["speaker"], row["speaker"].replace("-", " ").title()) if row["speaker"] and row["kind"] in ("said", "chosen") else ""
         kind = KIND[row["kind"]]
         needs = [it for it in json.loads(row["needs"]) if not it.startswith("after ")]
-        tag = f' <span class="tag">[{html.escape(", ".join(needs))}{extra}]</span>' if needs or extra else ""
+        tag = f' <span class="tag">[{html.escape(", ".join([*needs, *([extra] if extra else [])]))}]</span>' if needs or extra else ""
         first = f'<span class="who">{html.escape(who)}.</span> ' if who and name else ""
         if row["kind"] == "chosen":
             first = '<span class="who">&#9656;</span> ' + first
@@ -140,7 +148,7 @@ def talk(book, own):
             if part != "start":
                 book.part(part)
         then = jumps.get((row["text"], row["part"]))
-        book.put(row, extra=f" goes on in {then}" if row["kind"] == "chosen" and then else "")
+        book.put(row, extra=f"goes on in “{then}”" if row["kind"] == "chosen" and then else "")
 
 
 def scene(book, own, talks):
