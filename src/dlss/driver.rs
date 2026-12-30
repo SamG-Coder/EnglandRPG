@@ -129,7 +129,16 @@ impl Drop for Driver {
     fn drop(&mut self) {
         unsafe {
             let d = &self.g.dev;
+            // Streamline must let go of these images before the swapchain changes.
+            #[cfg(streamline)]
+            if let Some(sl) = self.g.streamline() {
+                sl.suspend();
+            }
             let _ = d.device_wait_idle();
+            #[cfg(streamline)]
+            if let Some(sl) = self.g.streamline() {
+                sl.release();
+            }
             drop(self.neural.take());
             er_dlss_shutdown();
             for p in self.pipes {
@@ -146,6 +155,17 @@ impl Drop for Driver {
         }
         ACTIVE.store(false, Ordering::Release);
     }
+}
+
+#[test]
+fn streamline_lets_go_of_the_images_after_the_wait() {
+    let (_, drop) = include_str!("driver.rs")
+        .split_once("impl Drop for Driver")
+        .unwrap();
+    let (drop, _) = drop.split_once("drop(self.neural.take())").unwrap();
+    let (before, after) = drop.split_once("device_wait_idle()").unwrap();
+    assert!(before.contains("sl.suspend()"));
+    assert!(after.contains("sl.release()"));
 }
 
 impl Driver {

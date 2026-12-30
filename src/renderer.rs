@@ -66,6 +66,16 @@ fn placement_tags_keep_flags_clear_across_the_sixteen_bit_boundary() {
     }
 }
 
+#[test]
+fn ray_queries_reject_nonfinite_origins_and_directions() {
+    let shader = include_str!("../shaders/visibility.glsl");
+    let (before, _) = shader.split_once("rayQueryInitializeEXT").unwrap();
+    let (check, query) = before.split_once("bool query(").unwrap();
+    assert!(check.contains("0x7f800000u"));
+    assert!(check.contains("all(notEqual(floatBitsToUint(v)&uvec3(most),uvec3(most)))"));
+    assert!(query.contains("if(!isNumber(o) || !isNumber(d))return false;"));
+}
+
 mod listen;
 mod place;
 mod power;
@@ -317,7 +327,65 @@ impl Drop for Programs {
         }
     }
 }
+#[test]
+fn compute_passes_run_together_and_keep_every_success_for_cleanup() {
+    use ash::vk::Handle;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    let (send, receive) = mpsc::channel();
+    let receive = std::sync::Mutex::new(receive);
+    let mut pipes = [vk::Pipeline::null(); 4];
+    let wanted = [Some(1), None, Some(3), Some(4)];
+    let result = Programs::compute(&mut pipes, wanted, |n| {
+        if n == 1 {
+            receive
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(5))?;
+            anyhow::bail!("first pass failed");
+        }
+        if n == 4 {
+            send.send(())?;
+        }
+        Ok(vk::Pipeline::from_raw(n))
+    });
+    assert_eq!(result.unwrap_err().to_string(), "first pass failed");
+    assert_eq!(pipes.map(Handle::as_raw), [0, 0, 3, 4]);
+}
+
 impl Programs {
+    fn compute<T: Send, const N: usize>(
+        pipes: &mut [vk::Pipeline; N],
+        wanted: [Option<T>; N],
+        make: impl Fn(T) -> Result<vk::Pipeline> + Sync,
+    ) -> Result<()> {
+        std::thread::scope(|scope| {
+            let make = &make;
+            let mut jobs = Vec::new();
+            for (i, (slot, input)) in pipes.iter_mut().zip(wanted).enumerate() {
+                let Some(input) = input else { continue };
+                // Drop must find this pipeline even if another one fails.
+                let job = std::thread::Builder::new().spawn_scoped(scope, move || {
+                    *slot = make(input)?;
+                    Ok(())
+                })?;
+                jobs.push((i, job));
+            }
+            let mut result = Ok(());
+            for (i, job) in jobs {
+                let made = job
+                    .join()
+                    .unwrap_or_else(|_| Err(anyhow::anyhow!("compute {i} panicked")));
+                if made.is_ok() {
+                    crate::load_mark(format_args!("compute {i}"));
+                }
+                result = result.and(made);
+            }
+            result
+        })
+    }
+
     // The reconstruction backend and the geometry class are fixed for
     // this renderer, including across resize. Do not compile a traversal
     // program whose dispatch is unreachable in this configuration.
@@ -424,6 +492,7 @@ impl Programs {
                 &vk::PipelineLayoutCreateInfo::default().set_layouts(&[dsl]),
                 None,
             )?;
+            let mut wanted = [None; 24];
             for (i, code) in [
                 include_bytes!(concat!(env!("OUT_DIR"), "/trace.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/resolve.spv")).as_slice(),
@@ -454,7 +523,7 @@ impl Programs {
                 include_bytes!(concat!(env!("OUT_DIR"), "/fire_reach.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/meter.spv")).as_slice(),
             ]
-            .iter()
+            .into_iter()
             .enumerate()
             {
                 if !Self::needed(i, settings.dlss, form) {
@@ -489,15 +558,19 @@ impl Programs {
                     people,
                     broad,
                 ];
-                let info = crate::gpu::shader_constants(&constants);
                 if i == 0
                     && settings.regroup
                     && let Some(rays) = &g.rays
                 {
+                    let info = crate::gpu::shader_constants(&constants);
                     out.launch = Some(launch::Launch::new(g, rays, out.layout, &info)?);
                     crate::load_mark("ray generation");
                     continue;
                 }
+                wanted[i] = Some((code, constants));
+            }
+            Self::compute(&mut out.pipes, wanted, |(code, constants)| {
+                let info = crate::gpu::shader_constants(&constants);
                 let spv = read_spv(&mut Cursor::new(code))?;
                 let m = d.create_shader_module(
                     &vk::ShaderModuleCreateInfo::default().code(&spv),
@@ -516,9 +589,14 @@ impl Programs {
                     None,
                 );
                 d.destroy_shader_module(m, None);
-                out.pipes[i] = result.map_err(|(_, e)| e)?[0];
-                crate::load_mark(format_args!("compute {i}"));
-            }
+                let pipes = result.map_err(|(partial, reason)| {
+                    for pipe in partial {
+                        d.destroy_pipeline(pipe, None);
+                    }
+                    reason
+                })?;
+                Ok(pipes[0])
+            })?;
             Ok(out)
         }
     }

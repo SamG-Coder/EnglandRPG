@@ -295,8 +295,15 @@ ivec2 hitKey(Hit hit) { return ivec2(hit.objectID,hit.tri); }
 // What the next rays can meet. Only those of the lens leave something out:
 // whoever stands right before it (UNSEEN in accel.rs).
 uint beheld=0xffu;
+// Some cards hang on a bad ray. Test the bits lest the compiler assume it is finite.
+bool isNumber(vec3 v) {
+    const uint most=0x7f800000u;
+    return all(notEqual(floatBitsToUint(v)&uvec3(most),uvec3(most)));
+}
+
 bool query(vec3 o,vec3 d,float nearT,float farT,bool shadow,ivec2 skip,out Hit hit){
     if(shadow)rays.y++;else rays.x++;
+    if(!isNumber(o) || !isNumber(d))return false;
     rayQueryEXT q;
     uint flags=shadow?gl_RayFlagsTerminateOnFirstHitEXT:gl_RayFlagsNoneEXT;
     if(skip.x>=0)flags|=gl_RayFlagsNoOpaqueEXT;
