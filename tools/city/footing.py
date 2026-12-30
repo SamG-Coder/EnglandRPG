@@ -44,11 +44,19 @@ def air(p, ground):
 def faces(p, n):
     """The upright faces along a foot: where each begins, the way along it, the way out and
     its length. They go on over a doorway."""
+    flat = abs(n[:, 2]) < .02
     n = np.where(abs(n[:, 2:]) < .35, n, 0.)[:, :2]
     long = np.hypot(*n.T)
-    p, n = p[long > .5], n[long > .5]/long[long > .5][:, None]
+    p, n, flat = p[long > .5], n[long > .5]/long[long > .5][:, None], flat[long > .5]
     out = []
-    turn = np.round(np.degrees(np.arctan2(n[:, 1], n[:, 0]))/5.).astype(int) % 72
+    angle = np.degrees(np.arctan2(n[:, 1], n[:, 0]))
+    turn = np.round(angle/5.).astype(int) % 72
+    if flat.any():
+        # The rounded edge of a stone looks a little aside. It belongs to the wall that it is in.
+        main = np.unique(turn[flat])
+        gap = (angle[:, None]-5.*main+180.) % 360.-180.
+        near = abs(gap).argmin(1)
+        turn = np.where(abs(gap[np.arange(len(p)), near]) < 14., main[near], turn)
     for k in np.unique(turn):
         q = p[turn == k]
         o = np.array([np.cos(np.radians(5.*k)), np.sin(np.radians(5.*k))])
@@ -74,7 +82,11 @@ def below(mesh, row, foot, ground, rng):
         q = at+t[:, None]*d
         # The foot itself may lean with the ground.
         slope, low = np.polyfit(r[:, :2]@d-at@d, r[:, 2], 1) if len(r) > 2 else (0., r[:, 2].min())
-        low = min(low, (r[:, 2]-slope*(r[:, :2]@d-at@d)).min())
+        # Not every stone of it begins at the same height: that of the stretch that hangs highest.
+        far = r[:, :2]@d-at@d
+        cell = np.minimum((far/.5).astype(int), int(long/.5))
+        bare = [(r[:, 2]-slope*far)[cell == k].min() for k in np.unique(cell)]
+        low = max(min(bare), min(max(bare), min(bare)+FOOT))
         over = low+slope*t-ground.height(*q.T)
         if over.max() < HANGS:
             continue
