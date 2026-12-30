@@ -135,6 +135,10 @@ class Leg(urquhart.Place):
         x, y, i, j, z, off = (v[on] for v in (x, y, i, j, look['z'], off))
         r = size[0]*(size[1]/size[0])**(dice(i, j, 1794)**2.2)
         r = np.where(off < .3, np.minimum(r, .16), r)
+        if self.land.stones:
+            # Loaded ponies meet on a path 1.7 metres wide: a stone that nobody
+            # steps over leaves 1.2 metres on each side of its middle.
+            r = np.where((r > .30) & (off < .75*r+.6), .30, r)
         dx, dy = self.land.slope(x, y, .3)
         for a, b, c, s, k, m, u, v in zip(x, y, z, r, i, j, dx, dy):
             n = int(dice(k, m, 1795)*boulders.MANY)
