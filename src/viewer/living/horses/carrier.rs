@@ -19,6 +19,7 @@ mod boat;
 mod cart;
 mod events;
 pub(super) mod ponies;
+pub(super) mod route;
 #[cfg(test)]
 mod tests;
 
@@ -466,7 +467,11 @@ impl Carrier {
         self.aside = (there.z + eyes * up + EYE * (1. - up) - stands.z) * Vec3::Z;
         self.eye = Some(stands);
         let way = perch.faces.lerp(perch.ahead, up).normalize_or(perch.ahead);
-        let seat = |ahead: Vec2, comes_round: bool| Seat { ahead, comes_round };
+        let seat = |ahead: Vec2, comes_round: bool| Seat {
+            ahead,
+            comes_round,
+            turns: 0.,
+        };
         Some(Carried {
             eye: stands,
             yaw: bearing(way),
@@ -792,36 +797,20 @@ impl Carrier {
 
     /// What somebody has to go round who looks for a way.
     pub fn stands(&self, all: &[Horse]) -> Vec<Closed> {
-        let (middle, way) = (self.what.solids()[0].centre, self.what.way());
-        let parts = [(0., 1.05), (0.9, 0.85), (1.45, 0.75)];
-        let parts = parts.map(|(ahead, wide)| (middle + ahead * way, wide));
-        let horse = self.draws().map(|horse| {
-            let horse = &all[horse];
-            let way = ahead(horse.strider.bearing());
-            PARTS.map(|part| (horse.at() + part * way, 0.6))
-        });
-        let all = parts.into_iter().chain(horse.into_iter().flatten());
-        all.map(|(at, wide)| Closed { at, wide }).collect()
+        match &self.what {
+            What::Cart(cart, horse) => closes(cart, &all[*horse]),
+            What::Boat(boat) => parts(boat.solids()[0].centre, boat.way()).into(),
+        }
     }
 
     /// Whoever comes their way minds them while they go.
     pub fn bodies(&self, all: &[Horse]) -> Vec<Body> {
-        let Some(horse) = self.draws().filter(|_| self.speed.abs() > 0.05) else {
-            return vec![];
-        };
-        let horse = &all[horse];
-        let way = ahead(horse.strider.bearing());
-        let before = PARTS.map(|part| horse.at() + part * way);
-        let behind = [1.2, 0.3, -0.7].map(|part| {
-            let [middle, _] = self.what.solids();
-            middle.centre + part * self.what.way()
-        });
-        let all = before.into_iter().chain(behind);
-        all.map(|at| Body {
-            at,
-            velocity: self.speed * way,
-        })
-        .collect()
+        match &self.what {
+            What::Cart(cart, horse) if self.speed.abs() > 0.05 => {
+                rolls(cart, &all[*horse], self.speed)
+            }
+            _ => vec![],
+        }
     }
 
     /// The driver says something on the way, or to whoever stands in it.
@@ -847,19 +836,12 @@ impl Carrier {
         let lean = self.what.lean(false);
         if let Some(up) = self.he.share() {
             let perch = self.perch(false, floor);
-            let shut = self.shut * self.shut * (3. - 2. * self.shut);
-            let nods = Lean {
-                ahead: lean.ahead + 0.34 * shut,
-                left: lean.left + 0.05 * shut,
+            let edge = match &self.what {
+                What::Cart(cart, _) => Some(cart.edge()),
+                What::Boat(_) => None,
             };
-            walks[0].boards(&mut frames[0], &perch, up, nods);
-            let holds = crate::people::work::part(0.86, 1., up) * (1. - shut);
-            if let What::Cart(cart, _) = &self.what
-                && holds > 0.
-            {
-                walks[0].holds_on(&mut frames[0], 0, cart.edge(), holds);
-            }
-            walks[0].dozes(&mut frames[0], shut);
+            let own = (&perch, up);
+            sits(&walks[0], &mut frames[0], own, lean, (self.shut, edge));
         }
         self.helps(walks, frames);
         if self.guide_up > 0. {
@@ -878,41 +860,107 @@ impl Carrier {
 
     pub fn show(&self, objects: &mut Objects, all: &[Horse]) {
         const WHO: &str = "carrier";
-        let (cart, horse) = match &self.what {
+        match &self.what {
             What::Boat(boat) => {
                 objects.put(boat::BODY, (WHO, 0), boat.pose());
                 for (k, at) in boat.oars().into_iter().enumerate() {
                     objects.put(boat::OAR, (WHO, 1 + k as u64), at);
                 }
-                return;
             }
-            What::Cart(cart, horse) => (cart, &all[*horse]),
-        };
-        objects.put(cart::BODY, (WHO, 0), cart.pose());
-        objects.put(cart::LOAD, (WHO, 1), cart.pose());
-        for (k, at) in cart.wheels().into_iter().enumerate() {
-            objects.put(cart::WHEEL, (WHO, 2 + k as u64), at);
+            What::Cart(cart, horse) => {
+                shows(objects, (WHO, 0), cart, &all[*horse], self.guide_up);
+            }
         }
-        let Some(frame) = horse.last.as_ref().filter(|_| horse.dress != GONE) else {
-            return;
-        };
-        let trunk = Build::carries(frame, crate::beasts::TRUNK);
-        objects.put(cart::HARNESS, (WHO, 4), trunk.matrix());
-        // The reins go from the bit through the saddle to the driver, or lie
-        // over the front of the cart while nobody has them.
-        let bits = horse.build.rings(frame);
-        let fists = cart.fists();
-        let holds = crate::people::work::part(0.88, 1., self.guide_up);
-        let mut number = 5;
-        for (i, side) in [-1., 1.].into_iter().enumerate() {
-            let ring = trunk.point(RING * Vec3::new(side, 1., 1.));
-            let lies = cart.side(side > 0., 1.40, 0.16, 1.225);
-            let hand = lies.lerp(fists[i], holds);
-            for ends in [[bits[i], ring], [ring, hand]] {
-                for at in strap(ends) {
-                    objects.put(REIN, (WHO, number), at);
-                    number += 1;
-                }
+    }
+}
+
+/// How he sits or gets up there, and how he holds on to the edge of the seat if
+/// there is one. `shut` is how far his eyes are shut.
+fn sits(
+    walk: &Walk,
+    frame: &mut Frame,
+    (perch, up): (&Perch, f32),
+    lean: Lean,
+    (shut, edge): (f32, Option<[Vec3; 2]>),
+) {
+    let shut = shut * shut * (3. - 2. * shut);
+    let nods = Lean {
+        ahead: lean.ahead + 0.34 * shut,
+        left: lean.left + 0.05 * shut,
+    };
+    walk.boards(frame, perch, up, nods);
+    let holds = crate::people::work::part(0.86, 1., up) * (1. - shut);
+    if let Some(edge) = edge.filter(|_| holds > 0.) {
+        walk.holds_on(frame, 0, edge, holds);
+    }
+    walk.dozes(frame, shut);
+}
+
+/// What a load on wheels or on the water closes to whoever looks for a way.
+fn parts(middle: Vec2, way: Vec2) -> [Closed; 3] {
+    [(0., 1.05), (0.9, 0.85), (1.45, 0.75)].map(|(ahead, wide)| Closed {
+        at: middle + ahead * way,
+        wide,
+    })
+}
+
+/// The same for a cart with its horse.
+fn closes(cart: &Cart, horse: &Horse) -> Vec<Closed> {
+    let way = ahead(horse.strider.bearing());
+    let horse = PARTS.map(|part| Closed {
+        at: horse.at() + part * way,
+        wide: 0.6,
+    });
+    let cart = parts(cart.solids()[0].centre, cart.way());
+    cart.into_iter().chain(horse).collect()
+}
+
+/// What comes towards somebody when a cart does.
+fn rolls(cart: &Cart, horse: &Horse, speed: f32) -> Vec<Body> {
+    let way = ahead(horse.strider.bearing());
+    let before = PARTS.map(|part| horse.at() + part * way);
+    let middle = cart.solids()[0].centre;
+    let behind = [1.2, 0.3, -0.7].map(|part| middle + part * cart.way());
+    let all = before.into_iter().chain(behind);
+    all.map(|at| Body {
+        at,
+        velocity: speed * way,
+    })
+    .collect()
+}
+
+/// The cart with its load, its wheels and the harness, and the reins. They go
+/// from the bit through the saddle to the driver, who is so far up, or lie over
+/// the front of the cart while nobody has them.
+fn shows(
+    objects: &mut Objects,
+    (who, first): objects::Holder,
+    cart: &Cart,
+    horse: &Horse,
+    up: f32,
+) {
+    objects.put(cart::BODY, (who, first), cart.pose());
+    objects.put(cart::LOAD, (who, first + 1), cart.pose());
+    for (k, at) in cart.wheels().into_iter().enumerate() {
+        objects.put(cart::WHEEL, (who, first + 2 + k as u64), at);
+    }
+    let Some(frame) = horse.last.as_ref().filter(|_| horse.dress != GONE) else {
+        return;
+    };
+    let trunk = Build::carries(frame, crate::beasts::TRUNK);
+    objects.put(cart::HARNESS, (who, first + 4), trunk.matrix());
+    let bits = horse.build.rings(frame);
+    let fists = cart.fists();
+    let holds = crate::people::work::part(0.88, 1., up);
+    let mut number = first + 5;
+    for (i, side) in [-1., 1.].into_iter().enumerate() {
+        let ring = trunk.point(RING * Vec3::new(side, 1., 1.));
+        let lies = cart.side(side > 0., 1.40, 0.16, 1.225);
+        let hand = lies.lerp(fists[i], holds);
+        for ends in [[bits[i], ring], [ring, hand]] {
+            for at in strap(ends) {
+                objects.put(REIN, (who, number), at);
+                number += 1;
             }
         }
     }

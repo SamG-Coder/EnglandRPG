@@ -3,7 +3,7 @@
 //! travels goes on with the same options, turned to the place where he comes.
 use crate::{
     Options,
-    parish::{Cast, Horse, JOURNEY, Kinds, Moment, Parish, Place},
+    parish::{Cast, Horse, JOURNEY, Kinds, Moment, Parish, Place, route::ROUTES},
 };
 use anyhow::{Context, Result, ensure};
 use std::path::{Path, PathBuf};
@@ -92,7 +92,9 @@ impl Options {
         let cast = self.cast.as_mut().context("nobody lives here")?;
         if place != Place::Wharram {
             let theirs = |who: &str| Horse::of(who).is_some_and(Horse::is_on_the_road);
-            let there = |who: &str| theirs(who) || parish.is_there(who, place);
+            // A carrier can come with any of his.
+            let drawn = |who: &str| ROUTES.iter().any(|it| it.takes(who, place));
+            let there = |who: &str| theirs(who) || drawn(who) || parish.is_there(who, place);
             cast.beasts.retain(|it| there(&it.who));
         }
         Ok(())
@@ -110,6 +112,14 @@ impl Options {
         for beast in along {
             if cast.beasts.iter().all(|it| it.who != beast.who) {
                 cast.beasts.push(beast.clone());
+            }
+        }
+        // Whoever drives through both places has the same body there.
+        for role in &old.men {
+            let mut routes = ROUTES.iter().filter(|it| it.driver == role.who);
+            let drives = routes.any(|it| it.goes_through(place));
+            if drives && cast.men.iter().all(|it| it.who != role.who) {
+                cast.men.push(role.clone());
             }
         }
         let here = self.here();
@@ -234,7 +244,8 @@ mod tests {
         assert!(parse(&unknown).is_err());
         assert!(parse(&[]).unwrap().reaches().is_empty());
 
-        // He rides there on the brown mare, and only she is there.
+        // He rides there on the brown mare, and she is there with the one that
+        // draws the cart.
         let kinds = Kinds::read().unwrap();
         let mut parish = Parish::begin(&kinds, &[]);
         let brown = crate::parish::Horse::of("brown").unwrap();
@@ -250,11 +261,15 @@ mod tests {
             let cast = o.cast.as_ref().unwrap();
             cast.beasts.iter().map(|it| it.who.clone()).collect()
         };
-        assert!(o.neighbours.is_empty() && beasts(&o) == ["brown"]);
+        assert!(o.neighbours.is_empty() && beasts(&o) == ["bay", "brown"]);
         parish.travels(Road::between(Place::York, Place::Wharram).unwrap());
         o.goes_to(Place::Wharram, &parish).unwrap();
         assert!(o.path == at("village.json") && o.plantings.is_none());
-        assert_eq!(o.neighbours, [at("alan-man.json")]);
+        // Whoever drives the cart is known at both ends of his road.
+        assert_eq!(
+            o.neighbours,
+            ["alan", "john-carter"].map(|who| at(&format!("{who}-man.json")))
+        );
         assert_eq!(beasts(&o), ["bay", "brown"]);
 
         // From November to March York has another scene, if there is one.
@@ -286,7 +301,7 @@ mod tests {
         let state = ["--live-state".to_owned(), file.display().to_string()];
         let mut o = parse(&[&york[..], &state[..]].concat()).unwrap();
         o.go_on_where_saved().unwrap();
-        assert!(o.here() == Place::York && beasts(&o) == ["brown"]);
+        assert!(o.here() == Place::York && beasts(&o) == ["bay", "brown"]);
         // Without that place it goes on in the village.
         let mut o = parse(&state).unwrap();
         o.go_on_where_saved().unwrap();

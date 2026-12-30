@@ -104,6 +104,9 @@ enum Step {
     /// He does nothing until the place behind the lock that he is near to can
     /// be shown.
     Fetched,
+    /// Time goes by until the cart on which he sits has done so many metres of
+    /// its way, in this place.
+    Rides(f32),
     /// He does nothing until his journey has taken him to this place.
     Arrives(Place),
     /// Another lens for the pictures that follow, or his own again.
@@ -385,6 +388,20 @@ fn change(state: &mut Value, by: &Value) {
 }
 
 impl Living {
+    /// He sits beside a carrier who has gone on so far at once.
+    fn rides_on(&mut self, gone: f32) -> Result<()> {
+        let there = self.parish.rides_to(gone, false);
+        let (then, _) = there.context("he rides with nobody, or is farther already")?;
+        ensure!(
+            then.place == self.parish.place,
+            "that is in {}",
+            then.place.name()
+        );
+        self.parish = then;
+        self.systems.horses.forget();
+        Ok(())
+    }
+
     fn change(&mut self, by: &Value) -> Result<()> {
         let mut state = serde_json::to_value(&self.parish)?;
         change(&mut state, by);
@@ -463,6 +480,10 @@ impl Live {
         let done = match step {
             Step::Hour(hour) => {
                 (self.living.as_mut().context("no living village")?).go_on_to(*hour);
+                true
+            }
+            Step::Rides(gone) => {
+                (self.living.as_mut().context("no living village")?).rides_on(*gone)?;
                 true
             }
             Step::Weather(weather) => {

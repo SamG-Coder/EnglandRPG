@@ -459,6 +459,13 @@ impl Horses {
                 return carried;
             }
         }
+        for haul in &mut self.hauls {
+            let going = (dt, reins.limit);
+            let carried = haul.carries(parish, going, &mut self.all, &self.folk, floor);
+            if carried.is_some() {
+                return carried;
+            }
+        }
         let mut reins = reins;
         if let Some(ponies) = &mut self.ponies {
             ponies.agrees(parish, &mut self.all, floor);
@@ -549,22 +556,39 @@ impl Horses {
     /// where he would stand.
     pub fn up(&self) -> f32 {
         let carried = self.carrier.as_ref().map_or(0., Carrier::up);
+        let carried = (self.hauls.iter().map(Hauler::up)).fold(carried, f32::max);
         carried.max(self.ride.as_ref().map_or(0., Ride::glides))
     }
 
     pub fn aside(&self) -> Vec3 {
         let carried = self.carrier.as_ref().map_or(Vec3::ZERO, Carrier::aside);
+        let carried = carried + self.hauls.iter().map(Hauler::aside).sum::<Vec3>();
         carried + self.ride.as_ref().map_or(Vec3::ZERO, |ride| ride.aside)
     }
 
     /// Something else than a horse has him on its seat.
     pub fn is_carried(&self) -> bool {
-        self.carrier.as_ref().is_some_and(Carrier::has_him)
+        let carrier = self.carrier.as_ref().is_some_and(Carrier::has_him);
+        carrier || self.hauls.iter().any(Hauler::has_him)
     }
 
     /// Who has to be where from the next picture on, once.
     pub fn calls_out(&mut self) -> Vec<(String, [Vec2; 2])> {
-        (self.carrier.as_mut()).map_or_else(Vec::new, Carrier::calls_out)
+        let mut all = (self.carrier.as_mut()).map_or_else(Vec::new, Carrier::calls_out);
+        all.extend(self.hauls.iter_mut().filter_map(Hauler::calls_out));
+        all
+    }
+
+    /// Who is not in this place any more from the next picture on, once.
+    pub fn sends_away(&mut self) -> Vec<&'static str> {
+        (self.hauls.iter_mut())
+            .filter_map(Hauler::sends_away)
+            .collect()
+    }
+
+    /// He sleeps beside a carrier who goes on for a while.
+    pub fn is_asleep(&self) -> bool {
+        self.hauls.iter().any(Hauler::is_asleep)
     }
 
     pub fn ends_leg(&self) -> bool {
@@ -580,7 +604,8 @@ impl Horses {
 
     /// Where his eyes are over the ground while he sits on one.
     pub fn seat(&self) -> Option<Vec3> {
-        self.carrier.as_ref().and_then(Carrier::eye)
+        let carrier = self.carrier.as_ref().and_then(Carrier::eye);
+        carrier.or_else(|| self.hauls.iter().find_map(Hauler::eye))
     }
 
     /// Who else sits there, and where that is.
@@ -588,16 +613,21 @@ impl Horses {
         let carrier = self.carrier.iter();
         let sits = carrier.filter_map(|it| it.rider(cast, floor));
         let ponies = self.ponies.iter().filter_map(|it| it.rider(cast));
-        sits.chain(ponies).collect()
+        let hauls = self.hauls.iter().filter_map(|it| it.rider(cast, floor));
+        sits.chain(ponies).chain(hauls).collect()
     }
 
     /// T on such a seat is meant for it, and not for the clock.
     pub fn dozes(&mut self, now: &mut Now) -> bool {
-        self.carrier.as_mut().is_some_and(|it| it.dozes(now))
+        let carrier = self.carrier.as_mut().is_some_and(|it| it.dozes(now));
+        carrier || self.hauls.iter_mut().any(|it| it.dozes(now))
     }
 
     pub fn way(&self) -> Option<Way> {
         if let Some(way) = self.carrier.as_ref().and_then(Carrier::way) {
+            return Some(way);
+        }
+        if let Some(way) = self.hauls.iter().find_map(Hauler::way) {
             return Some(way);
         }
         let ride = self.ride.as_ref()?;

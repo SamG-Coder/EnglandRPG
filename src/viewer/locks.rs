@@ -457,16 +457,16 @@ impl Live {
 
     /// Somebody would be gone before his eyes, or would be there at once.
     fn sees_anybody(&self, ready: &Ready, lock: &Lock) -> bool {
-        let here = [(&self.living, &self.footing, Vec3::ZERO)];
+        let here = [(&self.living, &self.footing, Vec3::ZERO, lock.to)];
         let there = &ready.grounds;
-        let all = here
-            .into_iter()
-            .chain([(&there.living, &there.footing, lock.shift())]);
-        all.into_iter().any(|(living, floor, by)| {
+        let all =
+            here.into_iter()
+                .chain([(&there.living, &there.footing, lock.shift(), lock.from)]);
+        all.into_iter().any(|(living, floor, by, to)| {
             let mut view = self.renderer.camera;
             view.eye += by;
             let both = living.as_ref().zip(floor.as_ref());
-            both.is_some_and(|(living, floor)| living.sees_anybody(floor, view))
+            both.is_some_and(|(living, floor)| living.sees_anybody(floor, view, to))
         })
     }
 

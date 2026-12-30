@@ -18,10 +18,14 @@ const ASIDE: f32 = 0.5;
 /// Who and what of a picture belongs to him, by the numbers of the place that
 /// he leaves and of the one into which he comes.
 pub(in crate::viewer) struct Along {
-    /// He himself and his horse.
+    /// He himself and his horse, and a carrier with the one before his cart.
     pub who: Vec<[usize; 2]>,
     /// The torch in his hand.
     torch: [u64; 2],
+    /// The number of his own horse among all horses.
+    horse: Option<[usize; 2]>,
+    /// A cart has come along.
+    cart: bool,
 }
 
 impl Living {
@@ -55,9 +59,12 @@ impl Living {
             && it.horses.may_cross(&there.systems.horses)
     }
 
-    /// Somebody stands before his eyes whom he would not see in the other place.
-    pub fn sees_anybody(&self, floor: &Footing, view: Camera) -> bool {
+    /// Somebody stands before his eyes whom he would not see in that place, or
+    /// comes from it.
+    pub fn sees_anybody(&self, floor: &Footing, view: Camera, to: Place) -> bool {
         let folk = self.cast.iter().skip(1);
+        // Whoever takes him along is there as well.
+        let folk = folk.filter(|who| !self.systems.horses.comes_along(who, to));
         let folk = folk.filter_map(|who| self.parish.folk.get(who));
         folk.filter(|it| it.here()).any(|it| {
             let at = Vec2::from(it.at);
@@ -129,13 +136,20 @@ impl Living {
 
     /// He goes on in the place of this one, and `from` is the one that he
     /// leaves.
-    pub fn takes_over(&mut self, from: &mut Self, lock: &Lock) -> Along {
+    pub fn takes_over(&mut self, from: &mut Self, lock: &Lock, floor: &mut Footing) -> Along {
         let by = lock.shift();
         from.parish.crosses(lock, &mut self.parish);
         std::mem::swap(&mut self.parish, &mut from.parish);
         let torch = self.brings(from, by);
         let (own, his) = (&mut self.systems.horses, &mut from.systems.horses);
-        let horse = own.takes_over(his, by);
+        let all = own.takes_over(his, by, floor);
+        for route in &all.routes {
+            // Where they came from he is seen no more.
+            from.systems.folk.sends_away(&route.driver);
+            from.parish.folk.remove(&route.driver);
+            from.parish.errands.remove(&route.driver);
+            from.parish.hidden.insert(route.driver.clone());
+        }
         (self.dawned, self.passed, self.jumped) = (from.dawned, from.passed, from.jumped);
         self.came = true;
         // Whoever gets away from the officers knows what it costs him.
@@ -148,10 +162,16 @@ impl Living {
         (self.cue, self.wakes, self.before) = (from.cue.take(), 0., None);
         self.hint = "";
         let men = [&from.systems.horses, &self.systems.horses].map(|it| it.men());
-        let horse = horse.map(|[there, here]| [men[0] + there, men[1] + here]);
+        let beast = |[there, here]: [usize; 2]| [men[0] + there, men[1] + here];
+        let beasts = all.horse.into_iter().chain(all.drawn).map(beast);
         Along {
-            who: [Some([0, 0]), horse].into_iter().flatten().collect(),
+            who: std::iter::once([0, 0])
+                .chain(all.men)
+                .chain(beasts)
+                .collect(),
             torch,
+            horse: all.horse,
+            cart: !all.routes.is_empty(),
         }
     }
 
@@ -173,23 +193,23 @@ impl Living {
             first.actors[here] = frame;
             first.dress[here] = last.dress[there];
         }
-        let horse = along.who.get(1).copied();
-        let men = [&from.systems.horses, &self.systems.horses].map(|it| it.men());
-        let number = |(name, id): objects::Holder| match name {
-            "torch" if id == along.torch[0] => (name, along.torch[1]),
-            "horses" if horse.is_some_and(|[there, _]| id / 100 == (there - men[0]) as u64) => {
-                let here = horse.map_or(0, |[_, here]| here - men[1]);
+        let number = |(name, id): objects::Holder| match (name, along.horse) {
+            ("torch", _) if id == along.torch[0] => (name, along.torch[1]),
+            ("horses", Some([there, here])) if id / 100 == there as u64 => {
                 (name, 100 * here as u64 + id % 100)
             }
             _ => (name, id),
         };
         let him = last.actors[0].root;
-        let near = |at: Vec3| at.distance(him) < HIS;
+        let near = |(name, _): objects::Holder, at: Vec3| match name {
+            horses::CART => along.cart,
+            _ => at.distance(him) < HIS,
+        };
         (self.objects).takes_over(
             &from.objects,
             last,
             first,
-            |at| near(at).then_some(by),
+            |holder, at| near(holder, at).then_some(by),
             number,
         );
         first.soaked = last.soaked;

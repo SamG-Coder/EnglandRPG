@@ -179,7 +179,8 @@ impl Grounds {
     ) -> Result<(Along, motion::Pose)> {
         let (own, his) = (self.living.as_mut(), live.living.as_mut());
         let (own, his) = own.zip(his).context("nobody lives there")?;
-        let along = own.takes_over(his, lock);
+        let floor = self.footing.as_mut().context("nobody can stand there")?;
+        let along = own.takes_over(his, lock, floor);
         let last = live.renderer.shown();
         let mut first = place.pose().clone();
         own.follows(his, &along, lock, last, &mut first);

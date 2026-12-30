@@ -99,6 +99,12 @@ impl Cart {
         self.way
     }
 
+    /// It goes on in a place whose measures lie so far from these.
+    pub fn shift(&mut self, by: Vec3) {
+        self.at += by.truncate();
+        self.tilt.high += by.z;
+    }
+
     /// How the road has it here.
     fn lies(&self, horse: Vec3, ground: &impl Fn(Vec2) -> f32) -> Tilt {
         let left = self.way.perp();

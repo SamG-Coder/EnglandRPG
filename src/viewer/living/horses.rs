@@ -14,7 +14,7 @@ use crate::{
     sound::Blow,
     ways::Body,
 };
-use carrier::{Carrier, ponies::Ponies};
+use carrier::{Carrier, ponies::Ponies, route::Hauler};
 use glam::Vec2;
 use lead::Lead;
 use legend::kept;
@@ -30,6 +30,8 @@ mod ride;
 mod rope;
 #[cfg(test)]
 pub(super) mod tests;
+
+pub(super) use carrier::route::WHO as CART;
 
 /// The room that he takes up: half its length and its width, and how far its
 /// middle lies before that between his hooves, in metres.
@@ -172,6 +174,9 @@ pub(super) struct Horses {
     /// Whoever takes him along to the north, and how everybody else walks.
     carrier: Option<Carrier>,
     ponies: Option<Ponies>,
+    /// The carriers on roads of their own, and the places that this start has.
+    hauls: Vec<Hauler>,
+    open: Vec<Place>,
     walks: Vec<Arc<Walk>>,
     /// He has been told how to ride.
     taught: bool,
@@ -190,11 +195,16 @@ pub(super) struct Horses {
 
 /// Whether somebody who looks through this lens sees anything move there.
 fn seen(lens: &scene::Camera, at: Vec3) -> bool {
+    seen_within(FAR, lens, at)
+}
+
+/// The same for something that is seen from so far.
+fn seen_within(most: f32, lens: &scene::Camera, at: Vec3) -> bool {
     let way = at + Vec3::Z * 0.8 - lens.eye;
     let far = way.length();
     // The corner of a wide picture lies half as far out again as its side.
     let wide = (0.75 * lens.fov.to_radians()).min(3.);
-    far < NEAR || far < FAR && way.angle_between(lens.forward) < wide + (NEAR / far).atan()
+    far < NEAR || far < most && way.angle_between(lens.forward) < wide + (NEAR / far).atan()
 }
 
 impl Horse {
@@ -272,6 +282,7 @@ impl Horses {
         }
         self.carrier = Carrier::at(place, cast, &self.all, floor);
         self.ponies = Ponies::at(place, cast, &self.all);
+        self.hauls = Hauler::all(place, cast, floor);
         Ok(())
     }
 
@@ -333,14 +344,22 @@ impl Horses {
     /// The village begins again, and everybody is where he belongs.
     pub fn forget(&mut self) {
         (self.lead, self.ride) = (None, None);
+        self.hauls.iter_mut().for_each(Hauler::forget);
         self.all.iter_mut().for_each(|horse| horse.stands = None);
     }
 
-    /// The one that goes with whoever takes him along: before the cart, or on
-    /// the rope of the woman with the ponies.
-    fn theirs(&self) -> Option<usize> {
+    /// Those that go with whoever takes him along: before a cart, or on the
+    /// rope of the woman with the ponies.
+    fn theirs(&self) -> Vec<usize> {
         let ponies = self.ponies.as_ref().map(Ponies::first);
-        ponies.or(self.carrier.as_ref().and_then(Carrier::draws))
+        let carrier = self.carrier.as_ref().and_then(Carrier::draws);
+        let hauls = self.hauls.iter().filter_map(Hauler::draws);
+        ponies.into_iter().chain(carrier).chain(hauls).collect()
+    }
+
+    /// The places that this start can show besides this one.
+    pub fn may_reach(&mut self, places: &[Place]) {
+        self.open = places.to_vec();
     }
 
     /// He has this one by the rope, or sits on him.
@@ -448,8 +467,9 @@ impl Horses {
                 now.parish.rope = None;
             }
         }
+        let theirs = self.theirs();
         for i in 0..self.all.len() {
-            if self.is_with_him(i) || self.theirs() == Some(i) {
+            if self.is_with_him(i) || theirs.contains(&i) {
                 continue;
             }
             let own = self.all[i].own;
@@ -558,8 +578,15 @@ impl System for Horses {
         if carrier.is_some_and(Carrier::has_him) {
             return along;
         }
+        let place = now.parish.place;
+        let open = |it: Place| it == place || self.open.contains(&it);
+        let hauls = self.hauls.iter();
+        if let Some(own) = hauls.clone().find(|it| it.has_him()) {
+            return own.offers(now, open);
+        }
         let mut rides = self.ride_offers(now);
         rides.extend(along);
+        rides.extend(hauls.flat_map(|it| it.offers(now, open)));
         if self.ride.is_some() {
             return rides;
         }
@@ -582,6 +609,9 @@ impl System for Horses {
             return rides;
         }
         let near = |(id, horse): (usize, &Horse)| {
+            if now.parish.is_hitched(&horse.own.id) {
+                return None;
+            }
             let at = horse.point("halter")?;
             let far = at.truncate().distance(eye.truncate());
             let name = (far < TAKES).then(|| horse.name(now))??;
@@ -600,6 +630,9 @@ impl System for Horses {
         if let Some(carrier) = &mut self.carrier
             && carrier.take(id, now)
         {
+            return Ok(());
+        }
+        if self.hauls.iter_mut().any(|it| it.take(id, now)) {
             return Ok(());
         }
         if self.takes_ride(id, now)? {
@@ -636,6 +669,7 @@ impl System for Horses {
         if matches!(key, K::KeyW | K::KeyA | K::KeyS | K::KeyD) {
             self.ride.take_if(|ride| !ride.is_on());
             self.carrier.iter_mut().for_each(Carrier::is_left);
+            self.hauls.iter_mut().for_each(Hauler::is_left);
         }
         if key == K::KeyN && (self.carrier.as_mut()).is_some_and(|it| it.says_no(now)) {
             return Ok(true);
@@ -649,6 +683,7 @@ impl System for Horses {
 
     fn keeps_him(&self) -> bool {
         let carried = self.carrier.as_ref().is_some_and(Carrier::keeps_him);
+        let carried = carried || self.hauls.iter().any(Hauler::has_him);
         carried || self.ride.as_ref().is_some_and(Ride::is_on)
     }
 
@@ -676,6 +711,9 @@ impl System for Horses {
         if let Some(carrier) = &mut self.carrier {
             carrier.advance(now, frames, &self.all, &men);
         }
+        for haul in &mut self.hauls {
+            haul.advance(now, frames, &mut self.all, &men);
+        }
         if let Some(ponies) = &mut self.ponies {
             ponies.agrees(now.parish, &mut self.all, now.floor);
             ponies.advance(now, frames, &mut self.all, &men);
@@ -693,7 +731,7 @@ impl System for Horses {
             // him fast behind her.
             let mounted = ridden == Some((i, true));
             // Something else has them go on already.
-            let ridden = ridden.is_some_and(|(who, _)| who == i) || theirs == Some(i);
+            let ridden = ridden.is_some_and(|(who, _)| who == i) || theirs.contains(&i);
             let player = men.first().filter(|_| !mounted);
             let clear = (self.folk.iter().chain(player)).all(|man| him.distance(*man) >= SOLID);
             let clear = !led && clear && horse.dress != GONE;
@@ -734,6 +772,10 @@ impl System for Horses {
             now.stands.extend(carrier.stands(&self.all));
             now.led.extend(carrier.bodies(&self.all));
         }
+        for haul in &self.hauls {
+            now.stands.extend(haul.stands(&self.all));
+            now.led.extend(haul.bodies(&self.all));
+        }
         if let Some(ponies) = &self.ponies {
             now.led.extend(ponies.bodies(&self.all[ponies.first()]));
         }
@@ -741,6 +783,9 @@ impl System for Horses {
         self.sits(now, frames);
         if let Some(carrier) = &self.carrier {
             carrier.poses(&self.walks, frames, now.floor);
+        }
+        for haul in &self.hauls {
+            haul.poses(&self.walks, frames, now.floor);
         }
         if let Some(ponies) = &mut self.ponies {
             let first = &self.all[ponies.first()];
@@ -756,6 +801,9 @@ impl System for Horses {
         }
         if let Some(carrier) = &self.carrier {
             carrier.show(objects, &self.all);
+        }
+        for haul in &self.hauls {
+            haul.show(objects, &self.all);
         }
         if let Some(ponies) = &self.ponies {
             ponies.show(objects);

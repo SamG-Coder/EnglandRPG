@@ -192,13 +192,13 @@ impl Objects {
         from: &Self,
         last: &Pose,
         first: &mut Pose,
-        goes: impl Fn(Vec3) -> Option<Vec3>,
+        goes: impl Fn(Holder, Vec3) -> Option<Vec3>,
         number: impl Fn(Holder) -> Holder,
     ) {
         for copy in &from.0 {
             let at = last.transforms[copy.parts.start];
-            let by = goes(at.w_axis.truncate());
-            let Some((holder, by)) = copy.holder.map(&number).zip(by) else {
+            let by = |holder| goes(holder, at.w_axis.truncate());
+            let Some((holder, by)) = copy.holder.and_then(|it| Some((number(it), by(it)?))) else {
                 continue;
             };
             let of = |held: Option<Holder>| {

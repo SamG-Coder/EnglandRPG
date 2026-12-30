@@ -820,7 +820,11 @@ impl Speech {
         let mut begins = None;
         let due: Vec<_> = now.parish.who_is_due().collect();
         for talk in due {
-            if talk.cast().any(|who| !now.cast.contains(who)) {
+            let gone = |who: &String| {
+                // Whoever drives today has no time for it until he is back.
+                !now.cast.contains(who) || now.parish.is_on_the_road(who)
+            };
+            if talk.cast().any(gone) {
                 continue;
             }
             for (who, [at, to]) in talk.stands.iter().filter(|_| calm) {
