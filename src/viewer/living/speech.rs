@@ -35,8 +35,10 @@ const LEAST: f32 = 1.1;
 /// while, in seconds, from this share of it on.
 const LONG: f32 = 4.6;
 const REACTS: [f32; 2] = [0.52, 1.5];
-/// No picture stays for less time than this.
+/// No picture stays for less time than this, and none is taken for the next
+/// speaker as well after this.
 const HOLDS: f32 = 1.1;
+const STARES: f32 = 7.;
 /// So many metres apart they speak, and he steps back or up if it is less or
 /// more than this.
 const APART: f32 = 1.3;
@@ -47,6 +49,10 @@ const BEGINS: f32 = 2.2;
 /// Seconds after which somebody speaks from elsewhere too.
 const WAITS: f32 = 6.;
 const PACE: f32 = 1.25;
+/// With more than two of them nobody says anything until he is so near to his
+/// place, or for so many seconds.
+const ARRIVED: f32 = 0.15;
+const STEPS: f32 = 2.5;
 /// So near to the one with whom he speaks all others have to be.
 pub(super) const NEAR: f32 = 3.2;
 /// Farther apart than this they do not go on.
@@ -100,6 +106,8 @@ pub(super) fn beside(parish: &Parish, who: &str) -> Option<Opens> {
 struct Speaks {
     who: usize,
     to: usize,
+    /// Of whom he speaks, if that one is there.
+    about: Option<usize>,
     line: Line,
     text: &'static str,
     shot: Option<Shot>,
@@ -154,7 +162,7 @@ struct Scene {
     /// on something that goes on.
     rides: bool,
     seated: bool,
-    side: Option<f32>,
+    room: Option<Vec2>,
     /// The picture that is wanted next, and the one that is shown.
     want: Option<Want>,
     take: Option<(Take, Seen)>,
@@ -203,6 +211,7 @@ fn line_of(says: &Says, cast: &[(String, usize)], last: usize) -> Option<Speaks>
     Some(Speaks {
         who,
         to,
+        about: says.about.as_deref().and_then(number),
         line: Line::of(&says.say),
         text: legend::kept(says.say.clone()),
         shot: says.shot,
@@ -293,6 +302,7 @@ impl Scene {
             who: self.name(0).to_owned(),
             say: choice.say,
             to: None,
+            about: choice.about,
             shot: None,
             hand: None,
             needs: vec![],
@@ -337,6 +347,10 @@ impl Scene {
             of: it.who,
             with: it.to,
         };
+        if it.about.is_some() && it.shot != Some(Shot::Wide) {
+            // Of whom he speaks is in the same picture.
+            return Some(want(Shot::Both));
+        }
         if let Some(shot) = it.shot {
             return Some(want(shot));
         }
@@ -349,7 +363,7 @@ impl Scene {
             let both = matches!(it2.shot, Shot::Both | Shot::Wide);
             it2.of == it.who && !both || both && self.since < 2.6 && self.cast.len() == 2
         });
-        if same && self.since < 7. {
+        if same && self.since < STARES {
             return None;
         }
         Some(want(match self.count % 7 {
@@ -358,6 +372,43 @@ impl Scene {
             6 if self.cast.len() > 2 => Shot::Wide,
             _ => Shot::Over,
         }))
+    }
+
+    /// The middle between them, if there are more than two.
+    fn middle(&self, frames: &[Frame]) -> Option<Vec2> {
+        let rest = self
+            .cast
+            .iter()
+            .skip(1)
+            .map(|(_, k)| frames[*k].root.truncate());
+        let sum = rest.sum::<Vec2>() + self.stands;
+        (self.cast.len() > 2).then(|| sum / self.cast.len() as f32)
+    }
+
+    /// The other one has come on after the first word and stands right before
+    /// him. No lens has room there, and nobody speaks like that.
+    fn steps_back(&mut self, frames: &[Frame], floor: &Footing) {
+        let other = frames[self.cast[1].1].root.truncate();
+        if self.rides || self.cast.len() > 2 || self.stands.distance(other) > FITS[0] - 0.05 {
+            return;
+        }
+        let away = (self.stands - other).normalize_or(-self.faces_to);
+        let there = other + away * APART;
+        if floor.clear(there) {
+            (self.stands, self.faces_to) = (there, -away);
+        }
+    }
+
+    /// He goes to his place in the ring of three first, and the picture stays
+    /// behind him until then.
+    fn steps_up(&mut self, him: Vec2, dt: f32) -> bool {
+        let waits = self.count == 0
+            && self.cast.len() > 2
+            && !self.rides
+            && self.clock < STEPS
+            && him.distance(self.stands) > ARRIVED;
+        self.clock += if waits { dt } else { 0. };
+        waits
     }
 
     /// Time goes by in what they do. The picture that is wanted then is taken
@@ -379,7 +430,8 @@ impl Scene {
                 // it.
                 let seconds = it.line.seconds;
                 let from = REACTS[0] * seconds;
-                if seconds > LONG && it.shot.is_none() && self.since > HOLDS {
+                let alone = it.shot.is_none() && it.about.is_none();
+                if seconds > LONG && alone && self.since > HOLDS {
                     let look = |shot, of, with| Some(Want { shot, of, with });
                     if it.heard == 0 && (from..from + 1.).contains(&it.at) {
                         it.heard = 1;
@@ -564,19 +616,25 @@ impl Scene {
             .filter(|(k, it)| !part(*k) && it.root.distance(roots[0]) < 9.)
             .map(|(_, it)| near(it))
             .collect();
-        let side = *(self.side)
+        let room = *(self.room)
             .get_or_insert_with(|| shots::side(now.floor, &others, &faces, now.lens.eye));
         let mut cut = false;
         if let Some(want) = self.want.take() {
-            let set = Set {
+            let set = |all| Set {
                 floor: now.floor,
                 others: &others,
-                all: &faces,
-                side,
+                all,
+                room,
             };
             let last = self.take.as_ref().map(|(take, seen)| (take, seen));
-            let found = set.find(want, last);
-            if let Some((take, seen)) = found {
+            let stays = last.filter(|_| self.since < STARES);
+            if let Some(same) = stays.and_then(|last| set(&all[..]).keeps(want, last)) {
+                self.take = Some(same);
+            } else if let Some((take, seen)) = set(&faces[..]).find(want, last) {
+                if faces.len() > 2 && matches!(take.want.shot, Shot::Both | Shot::Wide) {
+                    // Everybody has a place in the picture now, and keeps it.
+                    self.room = Some(shots::room(&faces, seen.camera.eye));
+                }
                 self.follows.cut();
                 (self.since, self.focus) = (0., seen.focus);
                 self.count += 1;
@@ -586,12 +644,12 @@ impl Scene {
         }
         let (take, _) = self.take?;
         let all = if cut { &faces } else { &all };
-        let mut seen = take.seen(all, side)?;
+        let mut seen = take.seen(all)?;
         // Somebody has gone out of a picture that is to show both of them, or
         // the lens has gone behind a wall with them.
         let both = matches!(take.want.shot, Shot::Both | Shot::Wide);
         if self.since > 0.4
-            && (both && !shots::shows(&seen, all, take.want)
+            && (both && !shots::shows(&seen, all)
                 || !shots::free(now.floor, &seen, all[take.want.of].eyes))
         {
             self.want = Some(take.want);
@@ -716,6 +774,14 @@ impl Speech {
             at + away * APART
         };
         let there = if now.floor.clear(there) { there } else { him };
+        let rest = cast.iter().skip(2);
+        let rest = rest.filter_map(|(who, _)| Some(Vec2::from(now.parish.folk.get(who)?.at)));
+        let rest: Vec<_> = rest.collect();
+        let there = if opens.seated || now.parish.mounted.is_some() {
+            there
+        } else {
+            shots::stands(there, at, &rest, |p| now.floor.clear(p))
+        };
         // The others have to be there already.
         let near = |(who, _): &(String, usize)| {
             let it = now.parish.folk.get(who);
@@ -748,10 +814,10 @@ impl Speech {
             turn: 0,
             doing: Doing::Next,
             stands: there,
-            faces_to: -away,
+            faces_to: (at - there).normalize_or(-away),
             rides: opens.seated || now.parish.mounted.is_some(),
             seated: opens.seated,
-            side: None,
+            room: None,
             want: None,
             take: None,
             focus: 1.5,
@@ -949,8 +1015,17 @@ impl System for Speech {
             return Ok(());
         };
         let him = now.view.eye.truncate();
+        // Two people turn to each other, and three to the middle between them.
+        let turns = scene.middle(frames).unwrap_or(him);
         for (who, _) in scene.cast.iter().skip(1) {
-            now.parish.call(who, him, MINDS);
+            now.parish.call(who, turns, MINDS);
+        }
+        if turns != him && !scene.rides {
+            scene.faces_to = (turns - scene.stands).normalize_or(scene.faces_to);
+        }
+        scene.steps_back(frames, now.floor);
+        if scene.steps_up(him, now.dt) {
+            return Ok(());
         }
         scene.goes_on(now.dt, now);
         scene.moves(&self.walks, frames, now);

@@ -31,13 +31,19 @@ pub(super) struct Want {
     pub with: usize,
 }
 
+mod ring;
+pub(super) use ring::stands;
+
 /// One place for the lens. It is kept by its measures between the two, so
 /// that it goes along with people on a cart or on horses.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Take {
     pub want: Want,
-    /// Metres before the face, along the line to the other one, to the side on
-    /// which the lens stays, and up.
+    /// The lens is to the left of the way from the one to the other, 1, or to
+    /// the right of it, -1.
+    side: f32,
+    /// Metres before the face, along the line to the other one, to that side,
+    /// and up.
     from: Vec3,
     /// Where the face lies in the picture: from the middle to the right and up,
     /// as a share of half its width and height.
@@ -149,15 +155,10 @@ fn flat(v: Vec3) -> Vec2 {
 }
 
 /// A frame round the face of one of them: to the other one, to the side of the
-/// lens, and up. `side` is 1 or -1 and says on which side of the line from the
-/// first to the second person of the talk the lens stays. Between any two of
-/// them it stays on that same side of the room.
+/// lens, and up.
 fn axes(all: &[Face], want: Want, side: f32) -> [Vec3; 3] {
-    let room = flat(all[1].eyes - all[0].eyes).perp() * side;
     let way = flat(all[want.with].eyes - all[want.of].eyes);
-    let aside = way.perp();
-    let aside = if aside.dot(room) < 0. { -aside } else { aside };
-    [way.extend(0.), aside.extend(0.), Vec3::Z]
+    [way.extend(0.), (way.perp() * side).extend(0.), Vec3::Z]
 }
 
 /// Turn the lens so that a point lies there in the picture.
@@ -178,17 +179,18 @@ fn aim(eye: Vec3, to: Vec3, at: Vec2, fov: f32) -> Option<Camera> {
 
 impl Take {
     /// The lens in this picture. `all` are the faces as it follows them.
-    pub fn seen(&self, all: &[Face], side: f32) -> Option<Seen> {
+    pub fn seen(&self, all: &[Face]) -> Option<Seen> {
         let face = all[self.want.of];
-        let [way, aside, up] = axes(all, self.want, side);
+        let [way, aside, up] = axes(all, self.want, self.side);
         let both = matches!(self.want.shot, Shot::Both | Shot::Wide);
+        let eye = face.eyes + way * self.from.x + aside * self.from.y + up * self.from.z;
         let about = match () {
             () if self.hands => face.hands,
+            () if ring::wants(self.want, all) => ring::middle(all, eye),
             // Half way between the two, so that neither is cut off.
             () if both => 0.5 * (face.eyes + all[self.want.with].eyes),
             () => face.eyes,
         };
-        let eye = face.eyes + way * self.from.x + aside * self.from.y + up * self.from.z;
         // He looks to one side of the lens, and has his room there.
         let right = (about - eye).cross(Vec3::Z).normalize_or(Vec3::X);
         let goes = way.dot(right).signum();
@@ -216,8 +218,10 @@ pub(super) struct Set<'a> {
     /// The eyes of all who take part, so that nobody stands in the picture of
     /// another one.
     pub all: &'a [Face],
-    /// On which side of the line the lens stays.
-    pub side: f32,
+    /// The lens stays on the same side of everybody as this place, in metres
+    /// along the line from the first to the second of them and to its left. So
+    /// it goes along and turns with them.
+    pub room: Vec2,
 }
 
 /// How near a line passes by the body of somebody, in metres.
@@ -232,11 +236,11 @@ fn passes(from: Vec3, to: Vec3, [head, hips]: [Vec3; 2]) -> f32 {
     least
 }
 
-/// Whether both heads lie well inside of the picture.
-pub(super) fn shows(seen: &Seen, all: &[Face], want: Want) -> bool {
+/// Whether every head lies well inside of the picture.
+pub(super) fn shows(seen: &Seen, all: &[Face]) -> bool {
     let [eye, forward, right, up] = seen.camera.vectors(1600, 900);
-    [want.of, want.with].iter().all(|k| {
-        let way = all[*k].eyes.extend(1.) - eye;
+    all.iter().all(|it| {
+        let way = it.eyes.extend(1.) - eye;
         let far = way.dot(forward);
         let x = way.dot(right) / right.length_squared();
         let y = way.dot(up) / up.length_squared();
@@ -255,6 +259,33 @@ pub(super) fn free(floor: &Footing, seen: &Seen, eyes: Vec3) -> bool {
 }
 
 impl Set<'_> {
+    /// On which side of these two the lens stays.
+    fn hand(&self, want: Want) -> f32 {
+        let all = self.all;
+        let line = flat(all[1].eyes - all[0].eyes);
+        let place = all[0].eyes.truncate() + line * self.room.x + line.perp() * self.room.y;
+        let of = all[want.of].eyes;
+        let way = flat(all[want.with].eyes - of);
+        if way.perp_dot(place - of.truncate()) < 0. {
+            -1.
+        } else {
+            1.
+        }
+    }
+
+    /// Somebody who is neither shown nor spoken to stands before the others.
+    fn in_front(&self, want: Want, seen: &Seen) -> bool {
+        let [eye, forward, right, _] = seen.camera.vectors(1600, 900);
+        let far = |it: &Face| (it.eyes.extend(1.) - eye).dot(forward);
+        let least = far(&self.all[want.of]);
+        (self.all.iter().enumerate()).any(|(k, it)| {
+            let x = (it.eyes.extend(1.) - eye).dot(right) / right.length_squared();
+            let near = far(it);
+            let edge = near + 0.26 / right.length();
+            k != want.of && k != want.with && (0.0..least).contains(&near) && x.abs() < edge
+        })
+    }
+
     /// Whether the lens can stand there and sees whom it is to show.
     fn admits(&self, take: &Take, seen: &Seen, strict: bool) -> bool {
         let want = take.want;
@@ -281,13 +312,16 @@ impl Set<'_> {
             return false;
         }
         if want.shot == Shot::Both || want.shot == Shot::Wide {
-            let ok = |k: &usize| {
-                let to = self.all[*k].eyes;
-                floor.camera_distance(to, eye, 0.05) > to.distance(eye) - 0.05
+            let ok = |it: &Face| {
+                let hidden = |other: &[Vec3; 2]| passes(eye, it.eyes, *other) < HIDES;
+                floor.camera_distance(it.eyes, eye, 0.05) > it.eyes.distance(eye) - 0.05
+                    && !self.others.iter().any(hidden)
             };
-            if ![want.of, want.with].iter().all(ok) || !shows(seen, self.all, want) {
+            if !self.all.iter().all(ok) || !shows(seen, self.all) {
                 return false;
             }
+        } else if strict && self.in_front(want, seen) {
+            return false;
         }
         // Nobody else stands before him or touches the lens.
         if self.others.iter().any(|it| {
@@ -303,10 +337,20 @@ impl Set<'_> {
                 return false;
             }
         }
-        // The face is turned to the lens, at least from the side.
-        let front = face.looks.dot((eye - face.eyes).normalize_or_zero());
+        // The face is turned to the lens, at least from the side. With more
+        // than two he may still look at somebody else and turns his head then.
+        let looks = match self.all.len() {
+            2 => face.looks,
+            _ => ring::looks(self.all, want, want.of).extend(0.),
+        };
+        let least = if ring::wants(want, self.all) {
+            0.8 * ring::SPEAKS
+        } else {
+            0.15
+        };
+        let front = looks.dot((eye - face.eyes).normalize_or_zero());
         let steep = (seen.camera.forward.z.asin()).abs();
-        !strict || front > 0.15 && steep < STEEP
+        !strict || front > least && steep < STEEP
     }
 
     /// The first place that is as wanted and free, and that differs enough
@@ -323,6 +367,17 @@ impl Set<'_> {
         let mut found = None;
         for strict in [true, false] {
             for shot in std::iter::once(&want.shot).chain(instead(want.shot)) {
+                let own = Want {
+                    shot: *shot,
+                    ..want
+                };
+                if ring::wants(own, self.all) {
+                    // One that hides nobody, or another kind of picture.
+                    match self.ring(own, last).filter(|_| strict) {
+                        Some(it) => return Some(it),
+                        None => continue,
+                    }
+                }
                 for (mut from, mut fov, opening) in places(*shot, apart) {
                     if self.all[want.of].light && *shot == Shot::Close {
                         // A face with few corners keeps some distance.
@@ -348,17 +403,15 @@ impl Set<'_> {
                         Shot::Hands => Vec2::new(0.05, 0.),
                     };
                     let take = Take {
-                        want: Want {
-                            shot: *shot,
-                            ..want
-                        },
+                        want: own,
+                        side: self.hand(own),
                         from,
                         at,
                         fov,
                         hands: *shot == Shot::Hands,
                         opening,
                     };
-                    let Some(seen) = take.seen(self.all, self.side) else {
+                    let Some(seen) = take.seen(self.all) else {
                         continue;
                     };
                     if !self.admits(&take, &seen, strict) {
@@ -390,14 +443,21 @@ fn leaps(last: (&Take, &Seen), next: (&Take, &Seen), all: &[Face]) -> bool {
     turn < TURNS && a.max(b) / a.min(b) < GROWS
 }
 
+/// Where the lens was, as `Set::room` has it.
+pub(super) fn room(all: &[Face], eye: Vec3) -> Vec2 {
+    let line = flat(all[1].eyes - all[0].eyes);
+    let from = (eye - all[0].eyes).truncate();
+    Vec2::new(line.dot(from), line.perp_dot(from))
+}
+
 /// On which side of the line the lens has the better places, and stays.
-pub(super) fn side(floor: &Footing, others: &[[Vec3; 2]], all: &[Face], now: Vec3) -> f32 {
-    let score = |side: f32| {
+pub(super) fn side(floor: &Footing, others: &[[Vec3; 2]], all: &[Face], now: Vec3) -> Vec2 {
+    let score = |room: Vec2| {
         let set = Set {
             floor,
             others,
             all,
-            side,
+            room,
         };
         let mut sum = 0.;
         for (of, with) in [(1, 0), (0, 1)] {
@@ -413,11 +473,15 @@ pub(super) fn side(floor: &Footing, others: &[[Vec3; 2]], all: &[Face], now: Vec
             }
         }
         // The side from which he has looked so far is a little better.
-        let line = flat(all[1].eyes - all[0].eyes).perp() * side;
-        let from = (now - all[0].eyes).truncate();
-        sum + 0.4 * line.dot(from.normalize_or_zero())
+        let from = self::room(all, now).normalize_or_zero();
+        sum + 0.4 * from.y * room.y.signum()
     };
-    if score(1.) >= score(-1.) { 1. } else { -1. }
+    let [left, right] = [Vec2::Y, Vec2::NEG_Y];
+    if score(left) >= score(right) {
+        left
+    } else {
+        right
+    }
 }
 
 /// The faces as the lens follows them: the bodies go along at once, the small

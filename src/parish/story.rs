@@ -71,6 +71,9 @@ pub struct Says {
     /// To whom, if it is not the one who has spoken before.
     #[serde(default)]
     pub to: Option<String>,
+    /// Of whom, if that one stands with them. He is seen then as well.
+    #[serde(default)]
+    pub about: Option<String>,
     #[serde(default)]
     pub shot: Option<Shot>,
     #[serde(default)]
@@ -104,6 +107,9 @@ pub struct Choice {
     /// He can break off with it and begin again another time.
     #[serde(default)]
     pub leaves: bool,
+    /// Of whom he says it, as in `Says`.
+    #[serde(default)]
+    pub about: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -296,6 +302,7 @@ impl Talk {
                 who: who.to_owned(),
                 say,
                 to: None,
+                about: None,
                 shot: None,
                 hand: None,
                 needs: vec![],
