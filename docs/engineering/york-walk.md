@@ -2,7 +2,7 @@
 
 [York as a scene](york.md) · [What stood there](../history/york.md)
 
-On 30 December 2026 we put a grid of 25 m over the city. It has 688 spots that one can walk to, 489 of them within 14 m of a street. At each of these we took four pictures in the game at half past ten in the morning, along the street, back, and to both sides, and looked at them side by side.
+On 30 December 2026 we put a grid of 25 m over the city. It has 688 spots that one can walk to, 489 of them within 14 m of a street. At each we took four pictures in the game at half past ten in the morning, along the street, back, and to both sides, and looked at them side by side. The other 199 lie in yards and lanes, in the castle and by the rivers.
 
 | Where | What was wrong | Cause | Mended |
 | --- | --- | --- | --- |
@@ -20,6 +20,18 @@ On 30 December 2026 we put a grid of 25 m over the city. It has 688 spots that o
 | The castle green, the way to the castle, Monkgate outside the bar | One was stopped in the open by nothing | The map of the streets ends there | Yes. [`bounds.py`](../../tools/city/bounds.py) sets a fence wherever the check of the borders finds nothing |
 | Water Lanes at (-230, -697), and 31 more copies of churches, friaries, walls and sheds | The lower corner of the friars' church stood 60 cm above the ground, and one looked under it. Of a wall by the river 5 m were in the air | A copy has a level foot, and the ground falls away under it | Yes. [`footing.py`](../../tools/city/footing.py) builds the wall on down. It leaves out hurdles that hung over a bank, 58 pieces |
 | Castlegate at (-104, -709), Water Lanes at (-274, -704), Toft Green | A single panel of fence stood in a meadow | Our first check of the borders took nettles for a reason to stop | Yes. What grows on the ground and beasts no longer count, so the fence goes on |
+| The castle yard at (-125, -834) and at (-33, -833) | Bits of fence stood round the hay and the timber | The boxes round them were larger than what one sees, so the check of the borders fenced the rest | Yes. The boxes fit now. The hay lies in a pen of hurdles, `masons.pen` |
+| The gate of the castle at (-44, -747) | A fence with gaps, one panel half as high as the next | Panels were set piece by piece, and short ones drawn out in every direction | Yes. Where two nearly meet they are joined, `bounds.joined`, and there are panels of seven lengths |
+| The ground before the castle at (-55, -731) | Twenty metres of trodden earth from fence to fence | All of it counted as street | Yes. Where nobody goes the grass comes back, `Plan.beside_the_way` |
+| The back lanes, such as at (203, -854) | Not a blade at the foot of the fences | A lane is walked on, and nothing was sown where one walks | Yes. Nettles, waybread and rough grass in a strip a hand wide, `Growth.fence_feet` |
+| The slip at the end of Water Lanes, at (-269, -729) | A smooth slope of earth into the river | It was kept free of paving, and nothing else lay on it | Yes. Stones thrown on it, and sedge and grass on the cut banks, `York.strands` |
+| St Andrewgate at (5, -194) | Leaves of a burdock reached through the wall into a room | Weeds of every size stood equally close to a wall | Yes. Each keeps as far off as it is wide, `growth.WIDE` |
+| The chambers over most halls | Beside the stairs stood a smooth block as high as the room | The hood of the hearth goes up through it, and it was only a plastered sheet | Yes. It hangs on a frame of posts and rails, `within.shaft` |
+| One door in six outside the first quarter, such as at (-389, -45) | He came as far as the threshold and no farther. Of 2,804 houses 840 had something inside that he could not get to | What stops him was drawn on squares of 25 cm there, and our check asked for less room than he takes. Casks and wood stood before 58 doors besides | Yes. The squares in the houses are half as large, `Earth.indoors`, and `household.out_of_reach` walks in from the street at his true width |
+| The bank of the Foss at (-10, -590) | Beds of cabbages on a slope as steep as a roof | The plots go down to the water, and nobody had asked how steep the ground is | Yes. Beds need nearly level ground |
+| The Minster yard at (-332, -63) | Black slits between the pieces of its wall | A piece is 3 m long, and the gap between two gates seldom a multiple of that | Yes. The pieces are as long as they have to be |
+| The Minster yard at (-202, -111) and 22 more trees | Boards nailed together round the trunk of a tree | The check of the borders did not know the trees, and fenced the ground on which they stand | Yes. They count as something that stops him |
+| Outside Monk Bar at (85, 97) | A dark line across the road, a step of 15 cm | There the strip begins that the city shares with the road to the village, and nobody had fitted the two | Yes. It is eased onto the ground, `City.eased` |
 | Micklegate at (-634, -620) and two more shops | Two traders stood on one spot, or a trader far from those who bought from him | The front of a shop had been built anew, and only one of them was moved | Yes. `people.shops_again` moves both |
 | The far end of the lane to the village at (239, 190) | A slab of turf with a black gap under it | The ground of the city and that of the lane differ by a hand there | No. He goes over to the road long before he gets there |
 | Bishophill at (-546, -760) | A straight line down the middle of the street, dark on one side | None. It is the shade of a roof in the morning sun | Not a fault |
@@ -33,7 +45,6 @@ We walked it in steps of 25 m, 64 spots with four pictures each. Ground, ford, b
 | Where | What was wrong | Cause | Mended |
 | --- | --- | --- | --- |
 | At the end of the first lane, at (425, -150), and in seven bends | One could leave the road through gaps in what stops him and walk to the end of the map | The boxes came from two grids of different size, and in a narrow bend the room beside the road falls to nothing at one line | Yes. `wood.stops` follows the ground that he can reach, and `test_road.py` walks it. 83,000 m² are within reach now, not 594,000 |
-
 | By the river at (-336, 94), on the heath at (-447, 204), on the slope at (-63, -116), and smaller gaps | Grass went on between two bushes, and there he was stopped by nothing | Nothing had been planted in the gap | Yes. [`gaps.py`](../../tools/way/gaps.py) closes them with dead hedges of cut thorns, as was done then |
 
 ## The village
