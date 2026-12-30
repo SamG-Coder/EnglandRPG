@@ -37,6 +37,7 @@ import underwood  # noqa: E402
 import weather  # noqa: E402
 import wildwood  # noqa: E402
 import wood  # noqa: E402
+import yard  # noqa: E402
 
 if strone.WINTER:
     sys.argv.remove('--winter')
@@ -70,7 +71,7 @@ class Place(city_build.City):
     def __init__(self, folder):
         super().__init__(folder)
         self.land, self.fine, self.high = self.ground, None, None
-        self.solid, self.keels = [], []
+        self.solid, self.keels, self.piles = [], [], {}
         # floors that lie over the earth: a polygon, and its height at both of its ends
         self.levels = []
         for line in [*getattr(self.land, 'burns', ()), *self.land.ways]:
@@ -114,6 +115,13 @@ class Place(city_build.City):
         if getattr(self.land.rock, 'held', None) is not None:
             out = np.where((self.land.rock.at('held', x, y) > .02) & (self.land.rock.court(x, y) > -90.), np.minimum(out, .45), out)
         self.fine = lo, step, np.clip(np.minimum(out, 24.+.12*out), 0., None).reshape(shape).astype('f4')
+
+    def pile(self, what, at, way):
+        """The next stack of wood or of peat. There are five of each."""
+        k = self.piles.get(what, 0)
+        self.piles[what] = k+1
+        make = yard.wood if what == 'Firewood' else yard.peats
+        self.put(f'{what} {k*2 % 5}', lambda: make(self.own(what, k*2 % 5)), at, way)
 
     def hurdle(self, at, way, size=1.):
         """The next of the hurdles. There are nine, and one comes again only after all others."""

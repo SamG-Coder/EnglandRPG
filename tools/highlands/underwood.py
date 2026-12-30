@@ -241,7 +241,7 @@ def plants(land, far, box, reach=30.):
     r = dice(i, j, 1692)
     out = []
     low = 0.
-    for name, share, size, patch, a, b in (('fern', .16, 7., 1693, .55, 1.25), ('bracken', .15, 13., 1694, .6, 1.15), ('bracken-dry', .05, 13., 1694, .6, 1.1), ('bramble', .09, 9., 1695, .6, 1.2),
+    for name, share, size, patch, a, b in (('fern', .13, 7., 1693, .55, 1.25), ('bracken', .09, 13., 1694, .6, 1.15), ('bracken-dry', .13, 13., 1700, .6, 1.1), ('bramble', .09, 9., 1695, .6, 1.2),
                                            ('holly', .012, 20., 1696, .10, .30), ('hazel', .018, 20., 1697, .14, .36)):
         want = share*(.25+1.5*smooth((blots(p, size, patch)-.45)/.12))*(wood > .3)
         own = (r >= low) & (r < low+want)

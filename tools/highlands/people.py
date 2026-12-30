@@ -202,7 +202,7 @@ def main(path):
         dict(id='hall-roll', at=scene.seat('hall-high-left')[0][0], faces=scene.seat('hall-high-left')[0][1], does='work', basis='R, somebody wrote the accounts that the Exchequer had'),
         dict(id='chapel-altar', at=x(20.4, 11.0), faces=x(.55, .83), does='pray', basis='R'),
         dict(id='chapel-people', at=x(17.4, 7.2), faces=x(.55, .83), does='pray', row=4, next=x(.62, -.42), back=x(-.45, -.70), basis='R'),
-        dict(id='kitchen-fire', at=x(26.6, -16.6), faces=x(.97, -.2), does='work', basis='R'),
+        dict(id='kitchen-fire', at=x(24.15, -17.6), faces=x(.98, -.2), does='work', basis='R'),
         dict(id='kitchen-table', at=x(21.4, -16.4), faces=x(.1, -1.), does='work', others=[[x(20.6, -20.2), x(-.1, 1.)]], basis='R'),
         dict(id='kitchen-wood', at=x(27.6, -20.2), faces=x(1., -.3), does='work', basis='R'),
         dict(id='kitchen-door', at=x(22.6, -11.2), faces=x(.1, 1.), does='rest', basis='C'),

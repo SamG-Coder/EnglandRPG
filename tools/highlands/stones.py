@@ -98,7 +98,8 @@ def paving(rng):
         top = r*rng.uniform(.30, .46)
         v[:, 2] = np.where(v[:, 2] > top, top+.22*(v[:, 2]-top), v[:, 2])
         rim = np.hypot(x, y)/PATCH
-        v += [x, y, -.30*r+.004-.035*max(rim-.6, 0.)/.4]
+        # trodden into the earth, so that not more than two fingers of it stand out
+        v += [x, y, rng.uniform(.004, .017)-top-.035*max(rim-.6, 0.)/.4]
         face = v[:, 2] > -.05
         g = f[face[f].any(1)]
         use, g = np.unique(g, return_inverse=True)
@@ -131,9 +132,8 @@ def pave(place, lines, half):
             on &= strone.signed(ring, x, y) < -.12
         x, y, i, j, rim, p = (v[on] for v in (x, y, i, j, rim, p))
         sunk = .050*smooth((.22-rim)/.50)+.022*smooth((blots(p, 1.7, 1412)-.62)/.14)
-        z = place.land.height(x, y)
-        dx, dy = place.land.slope(x, y, .5)
-        for a, b, c, d, e, f, g, h in zip(x, y, z, sunk, i, j, dx, dy):
+        z, dx, dy, over = seat(place.land, x, y, .42)
+        for a, b, c, d, e, f, g, h in zip(x, y, z, sunk+.6*over, i, j, dx, dy):
             if (int(e), int(f)) in done:
                 continue
             done.add((int(e), int(f)))

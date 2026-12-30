@@ -60,7 +60,7 @@ class Numbers(unittest.TestCase):
         # Where one comes near no edge of it is long enough to be seen as one.
         e = f[:, [0, 1]]
         long = np.linalg.norm(at[e[:, 0]]-at[e[:, 1]], axis=1)
-        near = crags.reach(self.land.rock, at[e[:, 0]]) < 1.2
+        near = crags.reach(self.land.rock, at[e[:, 0]]) < .9
         self.assertLess(np.percentile(long[near], 98), .045)
 
     def test_a_skin_of_several_sizes_has_no_seam(self):

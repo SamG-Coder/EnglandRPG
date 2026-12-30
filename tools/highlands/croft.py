@@ -139,9 +139,9 @@ class House:
         up = np.concatenate([0.*up[:1], up])
         c = np.stack([ss.ravel(), up.ravel(), 0.*ss.ravel()+self.seed], 1)
         # Bundles lie over each other like coarse scales, their ends uneven.
-        row = up/.34+.55*(noise(c*[1., 0., 1.], .5, 811)-.5).reshape(up.shape)+.35*(noise(c*[1., 0., 1.], .13, 812)-.5).reshape(up.shape)
+        row = up/.29+1.5*(noise(c*[1., .35, 1.], .62, 811)-.5).reshape(up.shape)+.9*(noise(c*[1., .5, 1.], .16, 812)-.5).reshape(up.shape)
         step = row % 1.
-        d = .052*(1.-step)**1.5+(.09*(noise(c, .7, 813)-.5)+.045*(noise(c, .16, 814)-.5)+.03*(noise(c*[1., .25, 1.], .05, 815)-.5)).reshape(up.shape)
+        d = .034*(1.-step)**1.3+(.09*(noise(c, .7, 813)-.5)+.045*(noise(c, .16, 814)-.5)+.042*(noise(c*[1., .22, 1.], .045, 815)-.5)).reshape(up.shape)
         n = np.cross(np.gradient(p, axis=1), np.gradient(p, axis=0))
         n[:, 0] = n[:, -1] = n[:, 0]+n[:, -1]
         n = unit(n)
@@ -152,13 +152,13 @@ class House:
         # Smoke and rain have made it dark near the ridge, and moss grows on the north.
         moss = (smooth((noise(c, .55, 818)-.52)/.12)*smooth(.5+.6*np.sign(n[..., 1].ravel())*abs(n[..., 1].ravel()))).reshape(up.shape)
         tone = tone+(np.array([.080, .088, .030])-tone)*(.6*moss*(1.-tt))[..., None]
-        tone = tone*(1.-.35*smooth((step-.80)/.2))[..., None]
+        tone = tone*(1.-.20*smooth((step-.72)/.28))[..., None]
         hole = np.linalg.norm(q[..., :2]-self.smoke[:2], axis=-1) < .20
         hole |= self.doorway(q[..., 0], q[..., 1], q[..., 2], .05)
         self.loft(q, np.stack([ss, up], -1), tone, 'straw', .97, 0., ~hole)
         # its under side at the eaves, and stalks that hang from them
         rim = q[0]
-        k = len(rim)*9
+        k = len(rim)*26
         at = rng.uniform(0., len(rim)-1.001, k)
         i = at.astype(int)
         foot = rim[i]+(rim[i+1]-rim[i])*(at-i)[:, None]
@@ -169,8 +169,12 @@ class House:
         foot = foot-out*rng.uniform(.0, .20, k)[:, None]+UP*rng.uniform(-.01, .05, k)[:, None]
         tip = foot+out*rng.uniform(.02, .09, k)[:, None]-UP*rng.uniform(.05, .17, k)[:, None]+rng.normal(0., .02, (k, 3))
         kit.rods(self.mesh, foot, tip, rng.uniform(.0025, .006, k), HEATHER[rng.integers(4, size=k)], 'plain', 4, .95)
-        under = np.stack([rim-UP*.10, rim*[.84, .84, 1.]-UP*.02])
-        self.loft(under, np.stack([np.broadcast_to(s, under.shape[:2]), under[..., 2]], -1), np.broadcast_to(HEATHER[2]*.5, under.shape), 'straw', 1.,
+        # the edge is as thick as an arm is long, and round where the rain runs off
+        t_ = np.linspace(0., 1., 7)[:, None, None]
+        in_ = rim*[.84, .84, 1.]-UP*.05
+        under = rim+(in_-rim)*np.array([0., .02, .10, .24, .45, .72, 1.])[:, None, None]-UP*np.array([0., .10, .17, .20, .19, .14, .03])[:, None, None]
+        under = under+.05*(noise(under.reshape(-1, 3)+self.seed, .09, 819)-.5).reshape(*under.shape[:2], 1)*t_*(1.-t_)*4.
+        self.loft(under, np.stack([np.broadcast_to(s, under.shape[:2]), np.broadcast_to(t_[..., 0]*.5, under.shape[:2])], -1), np.broadcast_to(HEATHER[2]*(.9-.5*t_), under.shape), 'straw', 1.,
                   keep=~np.broadcast_to(self.doorway(rim[:, 0], rim[:, 1], 0.*rim[:, 0], .05), under.shape[:2]))
         self.top()
         self.ropes()
@@ -408,27 +412,3 @@ def lean(mesh, corners, rng):
     foot = a+(b-a)*t[:, None]+out*rng.uniform(-.08, .05, k)[:, None]
     down = unit(a-e)
     kit.rods(mesh, foot-down*.1, foot+down*rng.uniform(.03, .12, k)[:, None]+rng.normal(0., .02, (k, 3)), rng.uniform(.0025, .006, k), HEATHER[rng.integers(4, size=k)], 'plain', 4, .95)
-
-
-def peats(rng, long=2.4, high=1.05):
-    """A stack of cut peat, the outer rows set on edge."""
-    m = kit.Mesh()
-    rows = int(high/.085)
-    for r in range(rows):
-        inset = .02*r+.10*(r/rows)**2
-        for side in (-1., 1.):
-            n = int((long-2.*inset)/.115)
-            x = -.5*long+inset+(np.arange(n)+.5)*(long-2.*inset)/n
-            c = np.stack([x, np.full(n, side*(.42-inset)), np.full(n, .045+.085*r)], 1)+rng.normal(0., .010, (n, 3))
-            a = rng.normal(0., .10, n)
-            axes = np.stack([np.stack([np.cos(a), np.sin(a), 0.*a], 1), np.stack([-np.sin(a), np.cos(a), 0.*a], 1), np.tile(UP, (n, 1))], 2)
-            kit.boxes(m, c, np.column_stack([np.full(n, .053), rng.uniform(.12, .17, n), np.full(n, .043)]), np.array([.052, .036, .026])*np.exp(rng.normal(0., .25, (n, 1))), rng, axes,
-                      .012, 'earth', .97, small=True)
-    n = 40
-    c = np.stack([rng.uniform(-.42*long, .42*long, n), rng.normal(0., .13, n), np.full(n, .085*rows)+rng.uniform(0., .10, n)], 1)
-    for k in range(n):
-        a, b = rng.uniform(0., 3.1), rng.normal(0., .35)
-        x = np.array([np.cos(a)*np.cos(b), np.sin(a)*np.cos(b), np.sin(b)])
-        y = unit(np.cross(UP, x))
-        kit.boxes(m, c[k:k+1], [[.15, .05, .042]], np.array([.060, .042, .030])*np.exp(rng.normal(0., .25)), rng, np.stack([x, y, np.cross(x, y)], 1), .012, 'earth', .97, small=True)
-    return m

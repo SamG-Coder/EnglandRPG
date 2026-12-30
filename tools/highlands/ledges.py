@@ -31,7 +31,9 @@ def settle(rock, mesh):
     lies = ndimage.gaussian_filter((np.hypot(gx, gy) < .66).astype('f4'), 1.2)
     p = np.stack([x.ravel(), y.ravel(), 0.*x.ravel()], 1)
     lies = smooth((lies.ravel()+.7*(noise(p, .8, 995)-.5)-.62)/.16).reshape(shape)
-    low = np.minimum(base, ndimage.minimum_filter(whole, 3)-.34)
+    # Between the ribs the land goes down behind them. Where the rock itself lies deep it does not.
+    under = ndimage.minimum_filter(whole, 3)
+    low = base+(np.minimum(base, under-.34)-base)*smooth((under-base+.95)/.5)
     rock.high = np.where(on, high, -99.).astype('f4')
     rock.soil = (low+(level+.035-low)*lies).astype('f4')
     rock.lies = lies.astype('f4')
@@ -39,9 +41,9 @@ def settle(rock, mesh):
     # What lies under the earth is left out.
     v, f = mesh.arrays()
     x, y = v[:, 0].astype(float), v[:, 1].astype(float)
-    ground = rock.at('z', x, y)
-    ground += rock.at('held', x, y)*(rock.at('soil', x, y)-ground)
-    f = f[(v[f, 2] > ground[f]-.06).any(1)]
+    ground = base+rock.held*(rock.soil-base)
+    ground = ndimage.map_coordinates(ndimage.minimum_filter(ground, 3), [(q-lo)/step-.5 for q, lo in zip((x, y), rock.LOWER)], order=1, mode='nearest')
+    f = f[(v[f, 2] > ground[f]-.30).any(1)]
     use, f = np.unique(f, return_inverse=True)
     out = kit.Mesh()
     out.parts, out.faces, out.count = [v[use]], [f.reshape(-1, 3).astype('u4')], len(use)

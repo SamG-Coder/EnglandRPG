@@ -153,8 +153,11 @@ class Leg(urquhart.Place):
             q = at+[2.9+1.75*n, .15*n]
             self.hurdle(q, (1., .05))
             self.solid.append(city_ground.rectangle(q, (1., .05), (.92, .09)))
-        for name, make_, q, way, half in (('Cask', street.cask, at+[4.4, 1.6], (1., 0.), (.33, .33)), ('Logs', street.logs, at+[6.2, 2.0], (1., .1), (.5, .5))):
-            self.put(name, lambda make_=make_, name=name: make_(self.own(name)), q, way)
+        for name, make_, q, way, half in (('Cask', street.cask, at+[4.4, 1.6], (1., 0.), (.33, .33)), ('Firewood', None, at+[6.2, 2.0], (1., .1), (.5, .5))):
+            if make_ is None:
+                self.pile(name, q, way)
+            else:
+                self.put(name, lambda make_=make_, name=name: make_(self.own(name)), q, way)
             self.solid.append(city_ground.rectangle(q, way, half))
 
     def site(self):

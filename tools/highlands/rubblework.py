@@ -14,7 +14,6 @@ import stone  # noqa: E402
 import surfaces  # noqa: E402, F401
 from kit import UP, unit  # noqa: E402
 from quick import noise  # noqa: E402
-from weather import smooth  # noqa: E402
 
 if kit.KIND['crag'] not in kit.STONES:
     kit.STONES.append(kit.KIND['crag'])          # so that rain and moss find it, see weather.age
@@ -115,16 +114,17 @@ def stones(mesh, shape, box, rng, seed, fine, tones=TONES, share=SHARE, proud=(.
     cut = np.minimum(rng.lognormal(-2.10, .66, (k, 4, 2)), .85)*half[:, None]
     cut = np.minimum(cut, half.min(1)[:, None, None]*1.15)
     sign = np.array([[1, 1], [-1, 1], [-1, -1], [1, -1]], float)
-    corner = sign*half[:, None]
+    # no stone is a rectangle
+    corner = sign*half[:, None]*(1.+np.clip(rng.normal(.01, .075, (k, 4, 2)), -.17, .08))
     one, two = corner.copy(), corner.copy()
     one[:, [0, 2], 1] -= (sign*cut)[:, [0, 2], 1]
     two[:, [0, 2], 0] -= (sign*cut)[:, [0, 2], 0]
     one[:, [1, 3], 0] -= (sign*cut)[:, [1, 3], 0]
     two[:, [1, 3], 1] -= (sign*cut)[:, [1, 3], 1]
     ring = np.stack([one, two], 2).reshape(k, 8, 2)
-    for _ in range(2 if fine > 1 else 1):
+    for r in (.16, .22)[:2 if fine > 1 else 1]:
         ahead = np.roll(ring, -1, 1)
-        ring = np.stack([.75*ring+.25*ahead, .25*ring+.75*ahead], 2).reshape(k, -1, 2)
+        ring = np.stack([(1.-r)*ring+r*ahead, r*ring+(1.-r)*ahead], 2).reshape(k, -1, 2)
     ring = ring[:, ::2]
     n = ring.shape[1]
     lean = rng.normal(0., .10, (k, 2))*np.minimum(1., .3/np.maximum(wide, tall))[:, None]
@@ -231,7 +231,7 @@ def face(mesh, shape, length, low, high, rng, openings=(), top=None, floor=None,
         how = np.minimum(how, 1) if box is small else how
         # The wedges of a wall that is only seen from afar are not seen at all.
         for k in (2, 1) if box is small else (2, 1, 0):
-            stones(mesh, shape, box[above & (how == k)], rng, seed, k, proud=proud, gap=(.003, .011) if box is big else (.000, .003), **more)
+            stones(mesh, shape, box[above & (how == k)], rng, seed, k, proud=proud, gap=(.002, .008) if box is big else (.000, .003), **more)
     bedding(mesh, shape, length, low, high, rng, seed, openings, top, floor, .17 if near > 0. else .30)
     if isinstance(shape, stone.Flat):
         for o in openings:
@@ -309,7 +309,7 @@ def rough_slabs(mesh, at, half, axes, rgb, rng, kind='crag'):
     for r, z in ((.55, -1.), (.94, -1.), (1., -.45), (1., .45), (.94, 1.), (.55, 1.)):
         inset = 1.-(1.-r)*np.minimum(1., .16/np.maximum(half[:, None, :2], .03))*2.
         jag = 1.+rng.normal(0., .016, (k, n, 1)) if abs(z) < 1. else 1.
-        rows.append(np.concatenate([out*(inset if r > .6 else r)*jag, np.full((k, n, 1), 1.)*z*half[:, None, 2:]*(1.+rng.normal(0., .06, (k, n, 1)))], 2))
+        rows.append(np.concatenate([out*(inset if r > .6 else r)*jag, np.full((k, n, 1), 1.)*z*half[:, None, 2:]*(1.+rng.normal(0., .06 if abs(z) < 1. else .008, (k, n, 1)))], 2))
     rows.append(np.stack([0.*half[:, 0], 0.*half[:, 0], half[:, 2]], 1)[:, None])
     p = np.concatenate(rows, 1)
     v = np.einsum('kij,kvj->kvi', axes, p)+at[:, None]

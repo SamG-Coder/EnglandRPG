@@ -151,8 +151,8 @@ def low(land):
     r = dice(i, j, 742)
     near = land_near(x, y)
     on = free & (r < .62*fern*near)
-    # The first of it has turned, most is still green.
-    old = blots(p, 23., 752)*.6+dice(i, j, 753)*.4 > .56
+    # Half of it has turned.
+    old = blots(p, 23., 752)*.55+dice(i, j, 753)*.45 > .47
     out.append(('bracken-dry', on & old, .62, 1.18))
     out.append(('bracken', on & ~old, .62, 1.18))
     edge = land.wooded(x, y, z)
@@ -169,7 +169,9 @@ def low(land):
     # On the floor of the woods stand ferns, bracken where light comes in, and young growth.
     shade = fern & (edge > .35)
     out.append(('fern', shade & (r < .105*smooth((blots(p, 7., 755)-.40)/.12)), .5, 1.15))
-    out.append(('bracken', shade & (r > .105) & (r < .105+.20*smooth((blots(p, 12., 756)-.48)/.08)), .6, 1.15))
+    thick = shade & (r > .105) & (r < .105+.20*smooth((blots(p, 12., 756)-.48)/.08))
+    out.append(('bracken', thick & ~old, .6, 1.15))
+    out.append(('bracken-dry', thick & old, .6, 1.1))
     out.append(('hazel', shade & (r > .988), .16, .34))
     out.append(('fern', fern & (edge <= .35) & (r < .34*cleft*smooth((blots(p, 5., 754)-.40)/.12)), .55, 1.2))
     out.append(('bramble', fern & (r > 1.-.09*np.maximum(cleft, .5*edge*(edge < .8))*near), .6, 1.1))

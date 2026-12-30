@@ -23,6 +23,7 @@ import street  # noqa: E402
 import tackle  # noqa: E402
 import village_church as church  # noqa: E402
 import wares  # noqa: E402
+import yard  # noqa: E402
 from kit import OAK, UP, Mesh, unit  # noqa: E402
 from quick import noise  # noqa: E402
 from rooms import Room, buckler, hang_up, spear  # noqa: E402
@@ -52,8 +53,8 @@ class Dwelling:
     def there(self, p):
         return self.turned(np.asarray(p, float)[..., :2])+self.origin[:2]
 
-    def hearth(self, at, size=.28, wide=.54, kerb=True):
-        """A fire on the floor within a ring of stones."""
+    def hearth(self, at, size=.28, wide=.54, kerb=True, lift=0.):
+        """A fire on the floor within a ring of stones, or on a block as high as lift."""
         at, rng = np.asarray(at, float), self.rng
         if kerb:
             n = int(round(2.*np.pi*wide/.26))
@@ -62,8 +63,8 @@ class Dwelling:
             axes = np.stack([np.stack([-np.sin(a), np.cos(a), 0.*a], 1), np.stack([-np.cos(a), -np.sin(a), 0.*a], 1), np.tile(UP, (n, 1))], 2)
             tone = rubble.TONES[rng.integers(len(rubble.TONES), size=n)]*.55*np.exp(rng.normal(0., .18, (n, 1)))
             rubble.rough_slabs(self.mesh, c, np.column_stack([rng.uniform(.09, .135, n), rng.uniform(.055, .085, n), rng.uniform(.05, .075, n)]), axes, tone, rng)
-        self.lent += [(name, inn.FIRE, at, float(rng.uniform(0., 6.28))) for name in inn.HEARTH]
-        self.fires.append([*at, .095, size])
+        self.lent += [(name, inn.FIRE, at, float(rng.uniform(0., 6.28)), lift) for name in inn.HEARTH]
+        self.fires.append([*at, .095+lift, size])
         self.shut.append((at-.78*wide, at+.78*wide))
 
     def done(self, place, title):
@@ -83,8 +84,8 @@ class Dwelling:
         for x, y, h, size in self.fires:
             place.fires.append([*self.there((x, y)), h+z, size])
         turn = float(np.arctan2(self.along[1], self.along[0]))
-        for name, base, p, yaw in self.lent:
-            place.lend(name, base, [*self.there(p), z], turn+yaw)
+        for name, base, p, yaw, *lift in self.lent:
+            place.lend(name, base, [*self.there(p), z+sum(lift)], turn+yaw)
 
 
 # things that York does not have
@@ -447,7 +448,7 @@ def meal(r, at, long, top, guests):
     rooms.meal(r, at, long, top, guests)
 
 
-def strew(r, d, wide, deep, fires, ways, many=6000):
+def strew(r, d, wide, deep, fires, ways, many=15000):
     """Rushes over a floor, thin where people go and none near a fire."""
     import rooms
     rng = r.rng
@@ -458,7 +459,7 @@ def strew(r, d, wide, deep, fires, ways, many=6000):
     much = np.clip(much+.5*np.exp(-edge/.35), 0., 1.)
     for f in fires:
         much *= smooth((np.hypot(*(p-np.array(f)).T)-1.25)/.8)
-    wares.rushes(r.mesh, p[rng.random(many) < .6*much], rng, d.level, fresh=.10)
+    wares.rushes(r.mesh, p[rng.random(many) < .8*much], rng, d.level, fresh=.10)
     k = many//5
     p = np.stack([rng.uniform(.1, wide-.1, k), rng.uniform(.1, deep-.1, k)], 1)
     wares.chaff(r.mesh, np.column_stack([p, np.full(k, .002)]), rng.uniform(.0018, .0048, k), kit.paint([.24, .185, .10], rng, k, .35, .06), rng)
@@ -471,15 +472,22 @@ def kitchen(place, room):
     rng, r = d.rng, Room(d, 'kitchen', 0., 'Kitchen')
     m, w, deep = r.mesh, room.wide, room.deep
     fire = np.array([w-1.75, .55*deep])
-    d.hearth(fire, .32, .85)
+    # The block of its hearth is still there, as high as a table.
+    high = .72
+    m.join(yard.block(rng, 2.9, 2.0, high).placed([*fire, 0.], (0., 1.)))
+    d.hearth(fire, .32, .5, False, high)
+    d.shut.append((fire-[1.02, 1.48], fire+[1.02, 1.48]))
     beam = room.eaves-room.level+.02
     for k, (u, v) in enumerate(((-.12, .30), (.10, -.28))):
-        chain(m, fire+[u, v], .62, beam+1.2)
-        r.small(cauldron, (*(fire+[u, v]), 0.), k*2., .30, r=.20-.03*k)
+        chain(m, fire+[u, v], .62+high, beam+1.2)
+        r.small(cauldron, (*(fire+[u, v]), 0.), k*2., .30+high, r=.20-.03*k)
     kit.beams(m, [[fire[0], fire[1]-1.1, beam+1.22]], [[fire[0], fire[1]+1.1, beam+1.22]], .12, .14, OAK*.4, rng, cuts=4, hewn=.006)
     r.put(made.table(rng, 2.6, .85, top='scrubbed'), (.45*w, .5*deep), half=(1.2, .24))
     at = np.array([.45*w, .5*deep, .7605])
-    m.join(stock.chopping(rng).placed(at+[-.7, .0, 0.], (1., .1)))
+    # the block for meat stands on the floor beside it
+    stump = np.array([.45*w-1.75, .5*deep+.10])
+    m.join(stock.chopping(rng).placed([*stump, 0.], (1., .1)))
+    d.shut.append((stump-.27, stump+.27))
     r.small(wares.basin, at+[.15, .1, 0.], 0., .7605)
     r.small(wares.onions, (.45*w+.62, .5*deep-.1), 0., 1.0, many=9)
     for k in range(3):
@@ -505,10 +513,10 @@ def kitchen(place, room):
             r.small(wares.dish, (p[0], p[1]), 0., 1.4505, r=.11)
     for x, make in ((.30*w, wares.flitch), (.30*w+.05, wares.flitch), (.56*w, wares.stockfish), (.56*w, wares.herbs)):
         r.small(make, (x, rng.uniform(.3, .7)*deep), .5*np.pi, beam-.12)
-    r.put(made.stool(rng, .40, 'round', 'elm'), fire+[-1.25, .5], unit(np.array([1., -.4])))
-    r.place('stool', fire+[-1.25, .5], unit(np.array([1., -.4])), .40, edge=.13)
+    r.put(made.stool(rng, .40, 'round', 'elm'), fire+[-1.72, 1.1], unit(np.array([1., -.5])))
+    r.place('stool', fire+[-1.72, 1.1], unit(np.array([1., -.5])), .40, edge=.13)
     r.lamp((.45*w, .5*deep-.7, 2.3), (0., 1.), beam)
-    strew(r, d, w, deep, [fire], [((.5*w, deep), (.5*w, .5*deep), (.8*w, .5*deep)), ((.2*w, 1.), (.45*w, .3*deep), (.8*w, .4*deep))], 2600)
+    strew(r, d, w, deep, [fire], [((.5*w, deep), (.5*w, .5*deep), (.8*w, .5*deep)), ((.2*w, 1.), (.45*w, .3*deep), (.8*w, .4*deep))], 3600)
     r.done()
     d.done(place, 'Kitchen goods')
     place.interiors.append(room.interior())

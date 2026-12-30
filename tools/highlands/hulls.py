@@ -8,6 +8,7 @@ import numpy as np
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import kit  # noqa: E402
+import nets  # noqa: E402
 import quay  # noqa: E402
 from kit import OAK  # noqa: E402
 
@@ -24,8 +25,33 @@ def inside(long, wide, deep, z, x):
     return np.where(z > keel, rim*np.sin(.5*np.pi*u)**.62, 0.)-.035
 
 
+def smoothed(m):
+    """The planks bend round the hull and are no row of flat pieces, and their
+    grain runs from stem to stern."""
+    v, f = m.arrays()
+    f = f.astype('i8')
+    wood = v[:, 12] == kit.KIND['timber']
+    # a plank is made of faces of four corners each
+    _, own = nets.pieces(len(v), f)
+    four = wood & (np.bincount(own)[own] == 4)
+    x = v[:, 0]-(np.bincount(own, v[:, 0])/np.bincount(own))[own]
+    follow = [abs(np.bincount(own, x*(v[:, c]-(np.bincount(own, v[:, c])/np.bincount(own))[own])))[own] for c in (10, 11)]
+    turn = four & (follow[0] > follow[1])
+    v[turn, 10:12] = v[turn][:, [11, 10]]
+    at = np.where(four)[0]
+    _, same = np.unique(np.round(v[at, :3]*2000.).astype('i8'), axis=0, return_inverse=True)
+    same = same.ravel()
+    n = v[at, 3:6].astype(float)
+    # only faces that look about the same way belong together
+    side = np.unique(np.column_stack([same, (n[:, 1] > 0.)*2+(n[:, 2] > 0.)]), axis=0, return_inverse=True)[1].ravel()
+    mean = np.stack([np.bincount(side, n[:, c]) for c in range(3)], 1)[side]
+    mean /= np.maximum(np.linalg.norm(mean, axis=1, keepdims=True), 1e-9)
+    v[at, 3:6] = np.where((mean*n).sum(1, keepdims=True) > .7, mean, n)
+    return m
+
+
 def boat(rng, long, wide, deep, planks=6):
-    m = quay.boat(rng, long, wide, deep, planks)
+    m = smoothed(quay.boat(rng, long, wide, deep, planks))
     x = np.linspace(-.55*long, .55*long, 241)
     half = inside(long, wide, deep, LIES, x)
     n = int(np.ceil(half.max()/WIDE))

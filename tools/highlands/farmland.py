@@ -8,12 +8,12 @@ import numpy as np
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import boulders  # noqa: E402
-import garden  # noqa: E402
 import ground as city_ground  # noqa: E402
 import kit  # noqa: E402
 import rubblework as rubble  # noqa: E402
 import strone  # noqa: E402
 import weeds  # noqa: E402
+import yard  # noqa: E402
 from quick import blots, noise  # noqa: E402
 from weather import smooth  # noqa: E402
 
@@ -110,6 +110,22 @@ def fields(place):
     """Stooks on the ridges that are cut already."""
     if strone.WINTER:
         return
+    from stones import seat
+    from wildwood import spun
+    for at, half, way, _ in strone.FIELDS:
+        d = np.asarray(way, float)/np.hypot(*way)
+        n = (np.asarray(half)/(1.78*yard.STUBBLE)).astype(int)+1
+        i, j = (v.ravel() for v in np.meshgrid(np.arange(-n[0], n[0]+1), np.arange(-n[1], n[1]+1), indexing='ij'))
+        u, v = i*1.78*yard.STUBBLE, j*1.78*yard.STUBBLE
+        x, y = at[0]+d[0]*u-d[1]*v, at[1]+d[1]*u+d[0]*v
+        on = place.land.form(x, y)['plough'] > .55+.35*(noise(np.stack([x, y, 0.*x], 1), 1.3, 1951)-.5)
+        x, y, i, j = (q[on] for q in (x, y, i, j))
+        z, dx, dy, over = seat(place.land, x, y, .3)
+        turn = float(np.arctan2(d[1], d[0]))
+        for a, b, c, e, f, o, g, h in zip(x, y, z, dx, dy, over, i, j):
+            k = int(spun(g, h, 5)*7)
+            place.prototype(f'Stubble {k}', lambda k=k: yard.stubble(place.own('stubble', k))).append(
+                [float(a), float(b), float(c-.5*o), turn+(np.pi if spun(h, g, 3) > .5 else 0.)+.12*(float(spun(g, h, 9))-.5), 1.02, float(np.clip(e, -1.2, 1.2)), float(np.clip(f, -1.2, 1.2))])
     rng = place.lone('stooks')
     for n, (at, half, way, _) in enumerate(strone.FIELDS):
         if n % 2:
@@ -122,8 +138,8 @@ def fields(place):
                 if rng.random() < .18:
                     continue
                 q = np.asarray(at)+d*(u+rng.normal(0., .5))+side*(v+rng.normal(0., .25))
-                k = int(rng.integers(3))
-                place.put(f'Stook {k}', lambda k=k: garden.stook(place.own('stook', k), 3), q, (1., rng.normal(0., .3)), rng.uniform(.82, .96))
+                k = int(rng.integers(4))
+                place.put(f'Stook {k}', lambda k=k: yard.stook(place.own('stook', k), 3), q, (1., rng.normal(0., .3)), rng.uniform(.82, .96))
                 place.solid.append(city_ground.rectangle(q, (1., 0.), (.6, .45)))
 
 

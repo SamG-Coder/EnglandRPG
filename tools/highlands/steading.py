@@ -25,13 +25,14 @@ import street  # noqa: E402
 import strone  # noqa: E402
 import tackle  # noqa: E402
 import wares  # noqa: E402
+import yard  # noqa: E402
 from kit import OAK, unit  # noqa: E402
 from quick import noise  # noqa: E402
 from rooms import Room, spear  # noqa: E402
 from weather import smooth  # noqa: E402
 
 # Boats: place, which way the stem looks, length, breadth, whether it floats
-BOATS = [((-10.5, 88.5), (.62, .78), 6.2, 1.75, False), ((-14.2, 93.0), (.75, .66), 5.8, 1.7, False), ((33.4, -45.8), (.84, -.55), 9.4, 2.3, True),
+BOATS = [((-20.9, 88.9), (.75, -.66), 6.2, 1.75, False), ((-15.4, 83.0), (.66, -.75), 5.8, 1.7, False), ((36.4, -52.6), (.86, .51), 9.4, 2.3, True),
          ((27.6, -44.6), (.70, -.71), 5.9, 1.7, False)]
 
 
@@ -74,15 +75,18 @@ def house(place, k, at, d, level, long, deep, seed):
         place.solid.append([tuple(there(*q)) for q in h.outline(np.linspace(0., 2.*np.pi, 40), .06)])
     # peat, wood, a midden and a tub before the door, not at every house alike
     door, front = h.door, -.5*deep
-    spots = [('Peat stack', lambda: croft.peats(place.own('peats')), (door+3.6, front-.75), (1., .06), (1.25, .5)),
-             ('Logs', lambda: street.logs(place.own('logs')), (door-2.8, front-.55), (1., 0.), (.5, .5)),
+    spots = [('Peat stack', None, (door+3.6, front-.75), (1., .06), (1.25, .5)),
+             ('Firewood', None, (door-2.8, front-.55), (1., 0.), (.5, .5)),
              ('Cask', lambda: street.cask(place.own('cask')), (door+1.45, front-.42), (1., .2), (.33, .33)),
              ('Basket', lambda: street.basket(place.own('basket')), (door-1.35, front-.36), (.4, 1.), (.25, .25))]
     for i, (name, make, (u, v), way, half) in enumerate(spots):
         if (seed+i) % 4 == 3 or abs(u) > .5*long+1.:
             continue
         q, way = there(u, v), way[0]*d+way[1]*side
-        place.put(name, make, q, way)
+        if make is None:
+            place.pile(name, q, way)
+        else:
+            place.put(name, make, q, way)
         place.solid.append(city_ground.rectangle(q, way, half))
     if hut:
         return
@@ -149,8 +153,11 @@ def workshop(place, at, d):
     """The open shed beside the long house, where iron was worked."""
     rng = place.lone('workshop')
     there, z, along, side = stand(place, 'Workshop', shed(rng, 5.2, 4.0, 2.0, 2.3), at, d, 5.2, 4.0)
-    for name, make, q, way, half in (('Logs', street.logs, (-1.6, 1.2), along, (.5, .5)), ('Trough', street.trough, (1.4, 1.3), along, (.95, .34)), ('Cask', street.cask, (.2, 1.35), along, (.33, .33))):
-        place.put(name, lambda make=make, name=name: make(place.own(name)), there(*q), way)
+    for name, make, q, way, half in (('Firewood', None, (-1.6, 1.2), along, (.5, .5)), ('Trough', street.trough, (1.4, 1.3), along, (.95, .34)), ('Cask', street.cask, (.2, 1.35), along, (.33, .33))):
+        if make is None:
+            place.pile(name, there(*q), way)
+        else:
+            place.put(name, lambda make=make, name=name: make(place.own(name)), there(*q), way)
         place.solid.append(city_ground.rectangle(there(*q), way, half))
 
 
@@ -242,7 +249,15 @@ def boats(place):
             place.part(f'Boat {k+1}', mesh.placed((*at, 0.), way))
         else:
             # drawn up on the shingle, on its keel and one bilge
-            stem, stern = (float(place.land.height(*(np.asarray(at)+s*.36*long*way))) for s in (1., -1.))
+            keel = lambda q: [float(place.land.height(*(q+s*.36*long*way))) for s in (1., -1.)]
+            at = np.asarray(at, float)
+            # as far up the shore as the waves of a storm
+            for _ in range(36):
+                if min(keel(at)) > .62:
+                    break
+                up = np.array([float(v) for v in place.land.slope(*at, 2.)])
+                at = at+.25*up/max(np.hypot(*up), 1e-6)
+            stem, stern = keel(at)
             v, f = mesh.arrays()
             v = v.copy()
             rise, heel = np.arctan2(stem-stern, .72*long), rng.choice([-1., 1.])*.20
@@ -286,18 +301,20 @@ def midden(rng, wide=1.5, high=.62):
 def courts(place):
     """Casks, wood, a cart, hurdles and heaps in the lee of the walls."""
     rng = place.own('courts')
-    peat = lambda: croft.peats(place.own('peats'))
-    rows = [('Logs', street.logs, (10.6, -21.6), (1., .05), (.5, .5)), ('Logs', street.logs, (11.7, -21.5), (1., .05), (.5, .5)), ('Cask', street.cask, (26.5, -10.6), (1., 0.), (.33, .33)),
+    rows = [('Firewood', None, (10.6, -21.6), (1., .05), (.5, .5)), ('Firewood', None, (11.7, -21.5), (1., .05), (.5, .5)), ('Cask', street.cask, (26.5, -10.6), (1., 0.), (.33, .33)),
             ('Cask', street.cask, (27.3, -10.7), (.5, 1.), (.33, .33)), ('Cask', street.cask, (31.2, -9.4), (.5, 1.), (.33, .33)), ('Basket', street.basket, (25.6, -10.7), (1., .3), (.25, .25)),
-            ('Trough', street.trough, (-12.4, -14.8), (.6, .8), (.95, .34)), ('Cart', street.cart, (-7.4, -18.6), (.62, .78), (1.9, .85)), ('Logs', street.logs, (3.2, -52.6), (.67, .74), (.5, .5)),
-            ('Logs', street.logs, (4.0, -51.8), (.67, .74), (.5, .5)), ('Cask', street.cask, (6.6, -54.0), (.67, .74), (.33, .33)),
+            ('Trough', street.trough, (-12.4, -14.8), (.6, .8), (.95, .34)), ('Cart', street.cart, (-7.4, -18.6), (.62, .78), (1.9, .85)), ('Firewood', None, (3.2, -52.6), (.67, .74), (.5, .5)),
+            ('Firewood', None, (4.0, -51.8), (.67, .74), (.5, .5)), ('Cask', street.cask, (6.6, -54.0), (.67, .74), (.33, .33)),
             ('Midden', midden, (-21.6, -66.4), (.9, .4), (1.7, 1.3)), ('Midden small', lambda r: midden(r, 1.0, .42), (-7.6, -54.2), (.4, .9), (1.1, .9)),
-            ('Hay', garden.stack, (-5.6, -69.2), (1., 0.), (1.25, 1.25)), ('Trough', street.trough, (-9.4, -64.6), (.95, -.2), (.95, .34)),
-            ('Peat stack', lambda r: peat(), (17.6, -9.5), (.99, .13), (1.25, .5)), ('Peat stack', lambda r: peat(), (-15.4, -51.6), (.15, .98), (1.25, .5)),
-            ('Logs', street.logs, (36.6, 19.4), (.05, 1.), (.5, .5)), ('Cask', street.cask, (37.0, -1.2), (.3, 1.), (.33, .33)), ('Basket', street.basket, (-5.4, -68.0), (1., .3), (.25, .25)),
-            ('Logs', street.logs, (30.6, 33.6), (.86, .5), (.5, .5)), ('Cask', street.cask, (-1.6, -36.6), (.3, .9), (.33, .33))]
+            ('Hay', yard.hay, (-5.6, -69.2), (1., 0.), (1.25, 1.25)), ('Trough', street.trough, (-9.4, -64.6), (.95, -.2), (.95, .34)),
+            ('Peat stack', None, (17.6, -9.5), (.99, .13), (1.25, .5)), ('Peat stack', None, (-15.4, -51.6), (.15, .98), (1.25, .5)),
+            ('Firewood', None, (36.6, 19.4), (.05, 1.), (.5, .5)), ('Cask', street.cask, (37.0, -1.2), (.3, 1.), (.33, .33)), ('Basket', street.basket, (-5.4, -68.0), (1., .3), (.25, .25)),
+            ('Firewood', None, (30.6, 33.6), (.86, .5), (.5, .5)), ('Cask', street.cask, (-1.6, -36.6), (.3, .9), (.33, .33))]
     for name, make, at, way, half in rows:
-        place.put(name, lambda: make(place.own(name)), np.asarray(at, float), way)
+        if make is None:
+            place.pile(name, np.asarray(at, float), way)
+        else:
+            place.put(name, lambda make=make, name=name: make(place.own(name)), np.asarray(at, float), way)
         place.solid.append(city_ground.rectangle(at, way, half))
     # a pen of hurdles where the beasts of the castle stand at night, open to the east
     corners = np.array([(-20.6, -44.6), (-12.4, -42.2), (-13.6, -36.4), (-20.2, -36.6)])

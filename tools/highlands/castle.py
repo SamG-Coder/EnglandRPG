@@ -457,7 +457,7 @@ class Castle:
         slabs within it."""
         t, r = self.TWO, self.HALF
         ring = [(-t-r, self.BACK), (t+r, self.BACK), (t+r, self.FRONT)]
-        q = np.linspace(0., np.pi, 9)
+        q = np.linspace(0., np.pi, 17)
         ring += [(t+r*np.cos(v), self.FRONT+r*np.sin(v)) for v in q[1:]]
         ring += [(-t+r*np.cos(v), self.FRONT+r*np.sin(v)) for v in q]
         # over the arch the head goes on to the wall between the towers
@@ -466,7 +466,7 @@ class Castle:
         p = np.array([self.there(*v) for v in ring])
         for row in ([(-t-r, self.BACK), (t+r, self.BACK), (t+r, self.FRONT), (-t-r, self.FRONT)], [(-t+r, self.FRONT), (t-r, self.FRONT), (t-r, self.FRONT+.43), (-t+r, self.FRONT+.43)],
                     *([(k*t+r*np.cos(v), self.FRONT+r*np.sin(v)) for v in np.linspace(0., np.pi, 13)] for k in (-1., 1.))):
-            kit.flat(mesh, np.array([np.append(self.there(*v), walk) for v in row]), SLABS[0], 'crag')
+            flagged(mesh, np.array([self.there(*v) for v in row]), walk, rng)
         for a, b in zip(p, np.roll(p, -1, 0)):
             if np.linalg.norm(b-a) > .3:
                 self.parapet(mesh, a, b, walk, rng, False)
@@ -664,7 +664,7 @@ class Castle:
             self.closed(mesh, a, b, holes, rng)
             self.parapet(mesh, a, b, walk, rng, False)
         mid = p.mean(0)
-        kit.flat(mesh, np.array([[np.append(mid, walk), np.append(a, walk), np.append(b, walk)] for a, b in zip(p, np.roll(p, -1, 0))]), SLABS[0], 'crag')
+        flagged(mesh, p, walk, rng)
         # its roof within the breastwork
         u = unit(p[3]-p[4])*4.1
         v = np.array([-u[1], u[0]])/4.1*3.4
@@ -736,6 +736,26 @@ class Castle:
         door = Opening(9.2, 12.75, .5, 14.45, 1., .24, .5, 'door')
         p = [(1.7, -70.9), (13.7, -57.8), (9.3, -53.4), (-2.6, -67.0)]
         self.block('Lodging', p, 9., 15.8, 1.1, [[], [], [dark(4., 13.9), door, dark(14.4, 13.9)], []], 3.0, level=12.75, close=(False, True, True, True))
+
+
+# The coat on a wall was drawn on with a board, in strokes three times as large as the grain of its lime.
+COAT = .34
+
+
+def flagged(mesh, ring, level, rng, wide=.56):
+    """Rough flags in rows over a polygon, on a bed of clay."""
+    ring = np.asarray(ring, float)
+    side = np.roll(ring, -1, 0)-ring
+    d = unit(side[np.linalg.norm(side, axis=1).argmax()])
+    off = np.array([-d[1], d[0]])
+    kit.flat(mesh, np.column_stack([ring, np.full(len(ring), level-.045)]), SLABS[0]*.35, 'plain')
+    u, v = ring@d, ring@off
+    s = np.arange(u.min(), u.max(), .05)
+    for w in np.arange(v.min()+.5*wide, v.max(), wide):
+        x, y = (s[:, None]*d+w*off).T
+        on = np.where(strone.signed(ring, x, y) > -.02)[0]
+        if len(on) > 7:
+            rubble.heads(mesh, s[on[0]]*d+w*off, s[on[-1]]*d+w*off, wide-.01, level-.075, rng, SLABS, (.06, .085), (.38, .82))
 
 
 def boarded(mesh, c, rng, tone, wide=.24, gap=.004):
@@ -828,7 +848,7 @@ class Room:
         f = np.concatenate([np.stack([q, q+nz, q+nz+1], 1), np.stack([q, q+nz+1, q+1], 1)])
         if shape.turned:
             f = f[:, ::-1]
-        mesh.add(v, normal, np.stack([s, z], -1), tone, 'lime_mortar', f, .93)
+        mesh.add(v, normal, np.stack([s, z], -1)*COAT, tone, 'lime_mortar', f, .93)
         for o in holes:
             if o.ring >= .05:
                 stone.frame(mesh, shape.origin, shape.along, shape.out, o, rng, rubble.DRESSED, foot=.26)
@@ -857,8 +877,28 @@ class Room:
                 kit.flat(mesh, [np.append(flat(o.at-o.half-.05, -.02), self.level-.012), np.append(flat(o.at+o.half+.05, -.02), self.level-.012),
                                 np.append(flat(o.at+o.half+.05, self.thick+.02), self.level-.012), np.append(flat(o.at-o.half-.05, self.thick+.02), self.level-.012)], rubble.TONES[4]*.7, 'crag', .9)
         for o in holes:
+            if o.kind == 'glass':
+                self.folded(mesh, o, flat, d, out, rng)
             if o.kind in ('door', 'glass'):
                 self.windows.append([*flat(o.at, 0.), .5*(o.sill+o.top), *(d*(o.half-.02)), .5*(o.top-o.sill)-.03])
+
+    def folded(self, mesh, o, flat, d, out, rng):
+        """The shutters of a window without glass, open against the wall: two leaves
+        of boards, their battens and the straps that they hang by."""
+        high, wide = o.top-o.sill-.06, o.half-.01
+        for side in (-1., 1.):
+            deep = self.thick+.045
+            first = o.at+side*(o.half+.03)
+            cut = np.cumsum([0., rng.uniform(.8, 1.2), rng.uniform(.8, 1.2)])
+            cut = cut/cut[-1]*wide if wide > .3 else np.array([0., wide])
+            for a, b in zip(cut[:-1], cut[1:]):
+                p = np.append(flat(first+side*.5*(a+b), deep), 0.)
+                kit.beams(mesh, [p+UP*(o.sill+.03+rng.uniform(0., .012))], [p+UP*(o.sill+.03+high)], b-a-.004, .024, kit.paint(OAK*.85, rng, 1, .12, .015), rng, up=np.append(out, 0.), cuts=6, hewn=.002, checks=1., edge=.004)
+            for t in (.16, .82):
+                p, q = (np.append(flat(first+side*v, deep+.022), o.sill+.03+t*high) for v in (.02, wide-.02))
+                kit.beams(mesh, [p], [q], .07, .020, kit.paint(OAK*.75, rng, 1, .1, .01), rng, up=np.append(out, 0.), cuts=4, hewn=.002, edge=.004)
+                p, q = (np.append(flat(first+side*v, deep+.034), o.sill+.03+t*high) for v in (-.03, .62*wide))
+                kit.beams(mesh, [p], [q], .032, .005, IRON*.6, rng, up=np.append(out, 0.), cuts=3, kind='iron', edge=.002)
 
     def ground(self, mesh, rng):
         """A floor of beaten clay, worn hollow where people go."""

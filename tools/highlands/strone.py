@@ -151,6 +151,12 @@ class Rock:
             crag = np.maximum(crag*(1.-held), held*(1.-.65*lies))
             # No grass grows on its faces, and what lies in the clefts is dark earth.
             look['bare'][on] = np.maximum(look['bare'][on], held*(1.-lies))
+        # Off the cliffs the bed falls away at once, as it does today. The survey is
+        # too coarse for it and makes a shelf there. The bay in the north keeps its slope.
+        off = -signed(SHORE+[(-200., 95.), (-200., -120.)], a, b)
+        fall = np.where(off < 7., LOWERED-.5*off, LOWERED-3.5-.44*(off-7.))+.10*(noise(p, 1.4, 47)-.5)
+        steeper = smooth((58.-b)/12.)*smooth((a+66.)/20.)*smooth(off/1.5)
+        z[on] += steeper*(np.minimum(z[on], fall)-z[on])
         indoors = np.zeros(len(a), bool)
         for at, level in APRONS:
             z[on] += smooth(1.32-np.hypot(a-at[0], b-at[1])/2.6)*(level-.03-z[on])*(within > .3)
@@ -329,10 +335,10 @@ class Way:
         # To a burn it goes down gently, through the water and up again.
         for burn in self.burns:
             far, k = burn.tree.query(self.points)
-            ford = burn.level[k]-.07+.10*self.used+.15*np.maximum(far-1.1*burn.half, 0.)
+            ford = burn.level[k]-.15+.10*self.used+.15*np.maximum(far-1.1*burn.half, 0.)
             self.level = np.where(far < 9., np.minimum(self.level, ford), self.level)
             # and on neither side of it lower than the water
-            bank = burn.level[k]-.07+.10*self.used+.14*smooth((far-.8*burn.half)/.45)-.16*np.maximum(far-2.4, 0.)
+            bank = burn.level[k]-.15+.10*self.used+.22*smooth((far-.8*burn.half)/.45)-.16*np.maximum(far-2.4, 0.)
             self.level = np.where(far < 9., np.maximum(self.level, bank), self.level)
         self.level = ndimage.gaussian_filter1d(self.level, .8, mode='nearest')
 
