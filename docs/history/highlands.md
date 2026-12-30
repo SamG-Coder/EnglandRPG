@@ -72,6 +72,22 @@ The best source is W. D. Simpson's [official guide](https://archive.org/details/
 
 **C** It is early autumn: the first birches turn, bracken goes brown at its tips and the heather fades.
 
+## Inside the walls
+
+No list of the goods in the castle is known from these years. The first is of 1545. What was dug up, most of it without a note of the spot, is in [Samson 1982](https://journals.socantscot.org/index.php/psas/article/view/9092), and the captions of the site name more ([kitchen](https://www.hmdb.org/m.asp?m=127257), [hall](https://www.hmdb.org/m.asp?m=127255)).
+
+| Room | What stands there | How sure |
+| --- | --- | --- |
+| Hall | an open hearth in the middle, a high table on a dais at the north end, two trestle tables with benches, iron candle holders, chests, arms on the wall. The walls have a coat of lime | **E** the hearth on its block of stone, the candle holders. **R** the rest |
+| Kitchen | a broad hearth with a cauldron and a smaller pot on chains, a quern, casks, a brine tub, meal, dried cod in the smoke | **E** a leg of a cauldron, querns, bones of cod and halibut. **R** the rest |
+| Guard room | a rack for thirty spears with thirteen in it, two bucklers, a table with a merels board | **E** arrowheads and a spearhead in the castle. **C** the rack and its numbers |
+| Chapel | an altar of rubble with a cloth, a cross, two lights, a bench | **C** |
+| House in the south-east corner | five beds for the men of the castle | **C** |
+| Smithy, stable, a small house of turf with a fire, a pen, hay | in the upper court | **R** timber workshops stood there. **C** which and where |
+| Cobbles | through the gate, to the hall and to the kitchen | **R** |
+
+**C** The stair behind the water gate goes up between two walls and is as wide as one man. Nothing of such a stair is known. The bed in the game is a box of planks as in Yorkshire, where heather with its tops upwards on the floor would be right for the houses of turf (**R**).
+
 ## The houses outside
 
 **E** A timber house of 20 by 7 m with an open workshop beside it stood on the terrace outside the ditch between the 13th and the 15th century ([Highland HER](https://her.highland.gov.uk/Monument/MHG38815)), with cobbles, a midden and iron waste near by ([MHG3265](https://her.highland.gov.uk/Monument/MHG3265)).
@@ -83,3 +99,19 @@ The best source is W. D. Simpson's [official guide](https://archive.org/details/
 **E** Bones from [Perth](https://www.tafac.org.uk/wp-content/uploads/2023/11/Fasc-4-p5-44-mammal.pdf) (p. 17) give the size of the beasts: cattle 96 to 113 cm at the shoulder, sheep 47 to 66 cm.
 
 **R** Boats lie in the cove below the water gate and in the bay to the north. **E** Clench nails were [dug up at the castle](https://journals.socantscot.org/index.php/psas/article/view/9092). There is no jetty.
+
+## The land that people worked
+
+**E** Oats and barley were the corn of the medieval Highlands, with rye and a little wheat ([Highland framework, 9.4.1](https://scarf.scot/regional/higharf/medieval/9-4-daily-life/9-4-1-farming-fishing-husbandry-hunting-and-gathering/)). In 1545 the 21 households of Borlum, to which the ground beside the castle belonged, had seven cows, three horses and nineteen ewes each on average ([Mackay, appendix B](https://clangrant.org.uk/library/UGM/UGM_B.htm)). **R** In 1369, after the plagues of 1349 and 1362, they had perhaps half of that.
+
+**R** Four small fields lie in ridges 4.6 m wide that run down the slope. **C** where they lie. They are cut in September, and the sheaves stand in stooks.
+
+**R** A head dyke of turf and stones, 1.2 to 1.5 m high, keeps the beasts of the hill out of the corn. Such dykes are named in the glen in the 1500s (Mackay p. 445). **C** Its line in the game goes round all of the castle's ground, and hurdles shut the gap where the road goes through.
+
+**E** Summer huts are in charters from the 1100s on ([Barrow](https://open.journals.ed.ac.uk/ScottishStudies/article/download/273/299/328), pp. 126, 137). Those of the glen were farther away, in its side valleys. **C** Three of them stand beside the upper burn within sight of the houses, so that one can walk there.
+
+**R** Two burns come down from the slope. The castle has no well that is known, so its water is carried from the loch.
+
+**E** Hazel, birch, alder, oak and pine are in the pollen of the region. **R** Hazel is cut for rods, and the kitchen of the castle pays for them.
+
+**What is not shown:** cattle, sheep and goats, for the game has only horses yet; the mill of the glen; the kiln in the ditch.
