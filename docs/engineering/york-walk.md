@@ -1,4 +1,4 @@
-# York, looked at from the height of the eyes
+# York, the road and the village, looked at from the height of the eyes
 
 [York as a scene](york.md) · [What stood there](../history/york.md)
 
@@ -14,6 +14,31 @@ On 30 December 2026 we put a grid of 25 m over the city. It has 688 spots that o
 | Girdlergate at (-107, -297) and many ends of rows | A plastered end wall five metres wide without a single stud, like a sheet hung up in a frame | One of the drawings for end walls, `blind`, had no studs at all | Yes. They stand 1.3 m apart now |
 | Blake Street at (-414, -178) and every other place where a gutter ends | The bed of the gutter stopped in the air like a cut sheet, 8 cm above the ground | The ground makes room for the bed, and half a metre past its end as well. The bed went under in a single step | Yes. It runs on for 80 cm, closes and sinks into the ground, `mire.drawn_out` |
 | Every paved street that does not run straight north or east | The paving met the gutter in teeth half a metre deep | Paving is laid in squares of half a metre | Yes. Beside a gutter the stones are pitched one by one as far as its bank, in `setts.lay`. That takes about 115,000 copies more in the whole city |
+| King's Court at (-109, -288), the castle green at (-94, -725) | Plates of mud stood up from the ground with black edges | Each piece of mud is flat below, and the ground falls away under some | Yes. Where more than 3.5 cm would hang none is laid, in `mire.lay` |
+| Micklegate at (-816, -778) and three more gates | The bed of a gutter hung over the ditch outside, up to 1.8 m high. We found it by numbers, not in a picture | The bed followed the land as it is without the ditch | Yes. It never lies higher than the ground, `mire.stretch` |
+| The castle yard at (-119, -855) and some yards behind houses | Two hay stacks as smooth as stones | A turned shape with some wisps on it | Yes. Their skin is 7,800 stalks now, `garden.stack` |
+| The castle green, the way to the castle, Monkgate outside the bar | One was stopped in the open by nothing | The map of the streets ends there | Yes. [`bounds.py`](../../tools/city/bounds.py) sets a fence wherever the check of the borders finds nothing |
+| The far end of the lane to the village at (239, 190) | A slab of turf with a black gap under it | The ground of the city and that of the lane differ by a hand there | No. He goes over to the road long before he gets there |
 | Bishophill at (-546, -760) | A straight line down the middle of the street, dark on one side | None. It is the shade of a roof in the morning sun | Not a fault |
 
-What the scan of the finished scene reports as maps drawn out by factors of thousands are the bevels of squared timbers and iron, a few millimetres wide. We could not see any of them in the pictures.
+What the scan of the finished scene reports as maps drawn out by factors of thousands are the bevels of squared timbers and iron, a few millimetres wide. We took 27 pictures of the nine worst of them from one to four metres away, at Monk Bar, in Coney Street, Tanner Row, Nessgate and Castlegate, at Micklegate Bar, under awnings and in the Minster, and saw none.
+
+## The road
+
+We walked it in steps of 25 m, 64 spots with four pictures each. Ground, ford, bridge and moor were in order, and the pale spot in the hollow is the ford itself.
+
+| Where | What was wrong | Cause | Mended |
+| --- | --- | --- | --- |
+| At the end of the first lane, at (425, -150), and in seven bends | One could leave the road through gaps in what stops him and walk to the end of the map | The boxes came from two grids of different size, and in a narrow bend the room beside the road falls to nothing at one line | Yes. `wood.stops` follows the ground that he can reach, and `test_road.py` walks it. 83,000 m² are within reach now, not 594,000 |
+
+## The village
+
+| Where | What was wrong | Cause | Mended |
+| --- | --- | --- | --- |
+| Everywhere but at five houses | Bare lawn, like a golf course | The plots of the story had never been built | Yes. [The other holdings](holding/tofts.md) |
+| All round, from (-201, -327) to (197, 165) | He was stopped in the open by nothing, and beyond lay bare lawn as well | There the map ended | Yes. A bank with a dead hedge and thorns, and behind it stubble, sheep, far hedges and farmsteads |
+| The western horizon, seen from (-184, -20) | A flat dark board stood against the sky | The land beyond the lane to York lay higher than the hill of the village and ended in the air | Yes. It goes under the hill at its rim, `Lane.sinks` |
+
+## The check of the borders
+
+`python tools/edges.py SCENE.json [ADDITION.json ...]` walks over all that one can reach in a finished scene. Where that ends there has to be something at the height of a man within 80 cm, or something three metres high within 2.4 m, or water. It lists every stretch where nothing is.

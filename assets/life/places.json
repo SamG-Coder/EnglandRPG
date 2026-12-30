@@ -140,7 +140,7 @@
     { "id": "butts", "at": [-70, -20], "faces": [-1, 0.2], "next": [0.3, 1.5], "does": "rest", "basis": "C for the place. E for the shooting, which the king ordered in 1363 for every feast day" },
     { "id": "alehouse", "at": [-6, -24.5], "faces": [0, 1], "ring": 1.3, "does": "rest", "basis": "C, the yard of the ale-wife" },
     { "id": "ale-bench", "at": [-8.2, -22.6], "faces": [1, -0.6], "next": [0, 0.9], "does": "work", "house": "west-3", "basis": "C, there she sells" },
-    { "id": "wold", "at": [-199, 60], "faces": [-1, 0], "next": [0, 1.5], "does": "away", "basis": "R, the flock grazes beyond the strips" },
+    { "id": "wold", "at": [-190.5, 111.5], "faces": [-0.75, 0.66], "next": [0.7, 0.8], "does": "away", "basis": "R, the flock grazes beyond the strips. One goes there by the road, for a hedge shuts the fields" },
     { "id": "malton", "at": [-192, 114], "faces": [-1, 0.5], "next": [0, 1.5], "does": "away", "basis": "R, the road to the market" },
     { "id": "mill", "at": [187, 81.5], "faces": [1, 0.5], "next": [-1, 1], "does": "away", "basis": "R, the watermill down the valley" },
     { "id": "watch-round", "at": [12.5, 54], "faces": [0.5, 0.85], "next": [0.9, 0.1], "does": "watch", "every": 7,

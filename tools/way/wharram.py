@@ -40,7 +40,7 @@ UNSAID = -400.                   # where its ground has nothing to say
 # The line where his land ends. It keeps some metres inside the survey that he can walk
 # on, so that beyond it there is ground as well. In the west it meets the hedges of the
 # road to York on both sides, and two tracks have gates.
-RING = [(-200.2, 117.2), (-197.4, 109.), (-191.6, 98.), (-187.5, 84.), (-186., 40.), (-184., -20.), (-185., -90.), (-184., -150.), (-181., -210.), (-172., -262.), (-150., -287.), (-118., -300.), (-88., -309.),
+RING = [(-200.2, 117.2), (-197.4, 109.), (-193., 98.), (-192.6, 84.), (-192.4, 40.), (-192.2, -20.), (-189., -60.), (-185., -90.), (-184., -150.), (-181., -210.), (-172., -262.), (-150., -287.), (-118., -300.), (-88., -309.),
         (-73., -314.), (-52., -318.), (-28., -309.), (-8., -290.), (6., -258.), (16., -222.), (34., -192.), (62., -168.), (98., -147.), (132., -125.),
         (158., -96.), (174., -58.), (183., -14.), (190., 26.), (191., 74.), (182., 112.), (160., 138.), (118., 149.), (60., 154.), (30., 158.), (-30., 158.5),
         (-60., 154.), (-120., 151.), (-168., 147.), (-183., 136.), (-189., 127.), (-194.4, 121.9)]
@@ -469,6 +469,16 @@ class Wharram(city_build.City):
         p = p[~((p[:, 0] < -172.) & (p[:, 1] > 17.) & (p[:, 1] < 149.))]
         few = np.array([len(q) for q in have.query_ball_point(p, 1.6)])
         p = p[few < 1+3*rng.random(len(p))]
+        # Nothing grows in the houses, on the beds or where they walk every day.
+        free = np.ones(len(p), bool)
+        for h in self.held:
+            t = h.toft
+            near = np.flatnonzero(np.hypot(*(p-t.there(np.array([.5*t.wide, .5*t.deep]))).T) < .6*(t.wide+t.deep))
+            for f in h.frames:
+                free[near] &= f.outside(*p[near].T) > .30
+            _, worn, dug = h.ground(*p[near].T, np.zeros(len(near)))
+            free[near] &= (dug < .2) & (worn < .35+.5*rng.random(len(near)))
+        p = p[free]
         row = self.land.old.at(p)
         grass = -1.-row[:, 15]
         yellow = row[:, 8]/np.maximum(row[:, 9], 1e-3)
