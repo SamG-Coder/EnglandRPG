@@ -6,7 +6,7 @@ import json
 import numpy as np
 
 # what the leaves give back on the average, before the engine makes them brighter
-SHADES = {'bracken-dry': (.050, .033, .017), 'bracken-dead': (.038, .027, .018)}
+SHADES = {'bracken-dry': (.072, .043, .020), 'bracken-dead': (.054, .037, .024)}
 
 
 def corners(b):
