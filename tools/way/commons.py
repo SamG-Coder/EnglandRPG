@@ -311,10 +311,22 @@ class Commons:
         turn = self.rng.uniform(0., 2.*np.pi, len(x)) if turn is None else turn
         rows = np.column_stack([x, y, z-.008, turn, self.rng.uniform(*size, len(x)), np.clip(tilt*dx, -1.2, 1.2), np.clip(tilt*dy, -1.2, 1.2)])
         which = self.rng.integers(count, size=len(x))
+        # Nothing grows on the floor of a house, and close to the inside of its walls it is no
+        # different from close to the outside.
+        out = ~self.roofed(x, y)
+        rows, which = rows[out], which[out]
         for i in range(count):
             if (which == i).any():
                 full = f'{name} {i+1:02}'
                 self.scene.prototype(full, lambda: weeds.make(full)).extend(np.round(rows[which == i], 4).tolist())
+
+    def roofed(self, x, y):
+        """Which points lie within the walls of a house or a barn that stands."""
+        out = np.zeros(len(x), bool)
+        for h in self.scene.held:
+            for f in [] if h.toft.empty else h.frames:
+                out |= f.outside(x, y) < .05
+        return out
 
     def strays(self, x, y, reach=1.5):
         """How far the ground leaves a plane within reach of a point."""
