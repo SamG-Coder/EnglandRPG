@@ -32,6 +32,8 @@ const THROUGH: f32 = 0.25;
 /// Lux of the sun above the air, and what the full moon has of it.
 const SUN: f32 = 133_775.;
 const MOON: f32 = 0.418;
+/// So much of the colours is lost in the darkest night. C
+pub(super) const GREY: f32 = 0.7;
 /// Below this height, in degrees, no light of the sun reaches even the veil.
 /// Then the moon is the lamp that casts the shadows.
 const GONE: f32 = -3.2;
@@ -283,7 +285,7 @@ impl Light {
         let open = (eyes.open.unwrap_or(stops) - stops).exp2();
         let [sun, moon, low, high, disc, mut night] = self.words;
         night.y = open * eyes.fire;
-        night.z = 0.7 * self.grey;
+        night.z = GREY * self.grey;
         night.w = 0.35 * self.dark;
         pose.hour = Some(Hour {
             eyes: open,

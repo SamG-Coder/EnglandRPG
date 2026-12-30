@@ -302,7 +302,13 @@ def farthings(m):
     return n * next(v for k, v in COINS.items() if unit.startswith(k))
 
 
+#: Forms of a verb that look like the plural of a word in -f.
+VERBS = set("serves saves gives loves moves proves drives arrives believes lives waves leaves behaves deserves".split())
+
+
 def stem(word):
+    if word in VERBS:
+        return word[:-1]
     for end, new in (("ies", "y"), ("ves", "f"), ("ches", "ch"), ("shes", "sh"), ("sses", "ss"), ("xes", "x"), ("'s", ""), ("s", "")):
         if word.endswith(end) and len(word) > len(end) + 2 and not word.endswith("ss"):
             return word[: -len(end)] + new
@@ -331,14 +337,16 @@ def history(found, limit=None):
     # Proved is only what somebody has read, with the page or the paragraph.
     for r in DB.execute("select * from claims c where grade='E' and not exists(select 1 from sources s where s.claim=c.id and s.at<>'')"):
         found.add("nobody has read the source", f"claim.{r['id']}", r["text"])
+    facts = lines.read(lines.STORY / "facts.json")
+    own_sums, own_lines = facts["sums"], facts["own_sums"]
+    names |= {w.lower() for name in facts["names"] for w in name.split()}
     longest = max((len(w.split()) for w in covers), default=1)
-    own_sums = lines.read(lines.STORY / "facts.json")["sums"]
     backed, open_words, open_sums = Counter(), defaultdict(list), []
     rows = DB.execute(f"select * from lines where {HEARD} and part not in ('menu')").fetchall()
     for row in rows[:limit]:
         text = re.sub(r"\{\w*\}", " ", row["text"])
         words = re.findall(r"[A-Za-z][A-Za-z'’-]*", text)
-        low = [w.lower().replace("’", "'") for w in words]
+        low = [w.lower().replace("’", "'").rstrip("'") for w in words]
         for word, claim in young.items():
             if re.search(rf"\b{re.escape(word)}\b", text, re.I):
                 found.add("too young", row["id"], f"“{word}”: {DB.execute('select text from claims where id=?', (claim,)).fetchone()[0]}")
@@ -368,7 +376,9 @@ def history(found, limit=None):
             end = min((n for n in (text.find(it, m.end()) for it in ".?!") if n >= 0), default=len(text))
             around = text[begin:end].lower()
             fits = [(c, s) for c, s in prices if holds(c, row) and any(re.search(rf"\b{re.escape(w)}s?\b", around) for w in s["words"] if w not in GENERAL)]
-            if not fits and m[0].lower() in own_sums:
+            if re.match(r"\s*of\b", text[m.end() :]) and "pound" in m[0].lower():
+                continue  # A weight.
+            if row["id"] in own_lines or not fits and m[0].lower() in own_sums:
                 backed["own"] += 1
             elif not fits:
                 open_sums.append((row["id"], m[0], text))
@@ -587,7 +597,7 @@ def main():
     fine = [(kind, own, f"{what}. Read: {passed[kind, own]}") for it in (against, time) for kind, own, what in it.all if (kind, own) in passed]
     for it in (against, time):
         it.all = [one for one in it.all if one[:2] not in passed]
-    words = {"E": "on record", "R": "likely", "C": "made up by us", "sum": "prices that fit", "own": "sums that belong to the story"}
+    words = {"E": "on record", "R": "likely", "C": "made up by us", "sum": "prices that fit", "own": "sums of our own, each with its reason"}
     grades = ", ".join(f"{backed[k]} {word}" for k, word in words.items() if backed[k])
     totals = [
         f"The book has {len(printed.printed)} of {len(printed.lines)} lines. {lost + len(missing)} texts of the game and {len(words_lost)} words are missing in it.",
@@ -597,7 +607,7 @@ def main():
     ]
     report(folder, {"rhythm": sound, "voice": voice.all, "joints": joints, "against": against.all, "time": time.all, "open sums": open_sums, "open words": open_words, "read": fine}, totals)
     print("\n".join(totals))
-    sys.exit(bool(lost or missing or words_lost or bad or voice.all or against.all or time.all))
+    sys.exit(bool(lost or missing or words_lost or bad or voice.all or against.all or time.all or open_words or open_sums))
 
 
 if __name__ == "__main__":

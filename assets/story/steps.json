@@ -1,0 +1,38 @@
+{
+ "about": "Steps of the story and favours at which nobody waits to speak with him. The compass shows them once he can know of them, and not when nothing can be done there. 'after' is the talk in which he hears of it, 'before' the one with which it is over. A step with a 'job' of work.json is there while that work is to be had, first where the load lies and then where he has to take it. The basis says E for evidence, R for reconstruction, C for something we decided.",
+ "steps": [
+  {
+   "id": "dough",
+   "basis": "C",
+   "by": "william",
+   "kind": "favour",
+   "name": "Dough for Walter's reapers",
+   "after": "first-work",
+   "place": "wharram",
+   "at": [-5.97, 15.81],
+   "job": {"id": "carry", "fetched": false}
+  },
+  {
+   "id": "bread",
+   "basis": "C",
+   "by": "william",
+   "kind": "favour",
+   "name": "Bread for Walter's reapers",
+   "after": "first-work",
+   "place": "wharram",
+   "at": [9.2, -54.6],
+   "job": {"id": "carry", "fetched": true}
+  },
+  {
+   "id": "cart",
+   "basis": "C",
+   "by": "william",
+   "kind": "story",
+   "name": "Simon Tait's cart",
+   "after": "carrier",
+   "before": "on-the-seat",
+   "place": "york",
+   "who": "simon-tait"
+  }
+ ]
+}

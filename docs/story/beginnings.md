@@ -12,7 +12,7 @@ The three belong together. Each has done one small wrong with the same two sheet
 | Begins on | 1368-09-04 | 1368-08-18 | 1368-09-04 |
 | What he has done | He took ten shillings out of a sick man's purse and told him that a cart was coming. | He saw in Stephen's pardon whom that man had killed, and asked fourpence for it instead of saying it. | He was to put Adam's letter into the mother's hand. He gave it to a man in a blue coat who said that he knew her. |
 | What draws him in | His mother's debt, and then the letter. | His master is dead, and a clerk of the king needs somebody who writes cheaply at a barn on the wolds. The village has the name of the dead man. | Adam asks him every month whether there is an answer. |
-| His way to the others | The road over the wolds, on foot, on a horse or on John Carter's cart. Beside Simon Tait to Perth, and with Bethoc's ponies from there. | Out at Monk Bar and over the wolds, a day on foot. Beside Simon Tait, who can use somebody who can read what the searchers write. | With Bethoc's ponies to Perth, and beside Simon Tait from there. From York over the wolds, a day on foot. |
+| His way to the others | The road over the wolds, on foot, on a horse or on John Carter's cart. Beside Simon Tait to Perth, and with Bethoc's ponies from there. | Out at Monk Bar and over the wolds, a day on foot. Beside Simon Tait, who can use somebody who reads what the king's men write at the ferry. | With Bethoc's ponies to Perth, and beside Simon Tait from there. From York over the wolds, a day on foot. |
 
 While somebody else is played William goes his own way through the story. What he does then stands under `usual`, and the script tests that it can be done.
 
@@ -98,7 +98,7 @@ Nobody explains the game. Somebody needs something, and to do it one has to do i
 |---|---|---|---|
 | Will | At the smithy after work, Nichol Smyth | Nicholas has heard the grip rattle and wants to see the blade. Then it has to go back into its scabbard, because the constable is coming up the lane. | Whoever has drawn it once hears only what it would bring. |
 | Martin | In the village, Nichol Smyth | The master has left an old blade that nobody has drawn for years. The smith puts his foot against the wall and pulls. Now you, he says. | It can stay in the pack until somebody wants it. |
-| Ewen | In the gatehouse, Adam | Thirteen spears and four swords, and none of them has been out of its corner since Easter. Adam lets him hold one, and then it has to go back before Duncan counts them. | Whoever has drawn it once is asked where the dragon is. |
+| Ewen | In the gatehouse, Adam | Thirteen spears and four swords, and none of them has been out of its corner since Easter. Adam lets him hold one, and then it has to go back before Duncan counts them. | Whoever has drawn it once is asked whom he means to kill with it. |
 
 **A fight that he may lose without dying**
 
@@ -144,7 +144,7 @@ William's are the first ones of [the story](README.md).
 - Offer to copy the letter first, for safety.
 - Say nothing, and sharpen a pen.
 
-**The castle of York, 1369-05-08.** Two hundred archers of Yorkshire are to be written down in the castle yard, each with his village and his father. Martin has the villages of the wolds. The captains call out the names, and nobody but he sees what stands on the sheet. A man who is written down under a wrong village is never found.
+**The castle of York, 1369-05-08.** Two hundred archers of Yorkshire are to be written down in the castle yard, each with his village and his father. Martin has the villages of the wolds. The king's clerk calls out the names, and nobody but he sees what stands on the sheet. A man who is written down under a wrong village is never found.
 
 - Write what is called.
 - Write one name so that nobody will ever find him.
@@ -194,7 +194,7 @@ William's are the first ones of [the story](README.md).
 | 1369-12-15. From Inverness one goes by boat, half a day against the wind. | His brother stands on the wall. | He is the one who can read what the chaplain has written. | He is asked at the gate where he has been so long. |
 | 1369-12-15. Adam lives against the inner wall in a house of turf and wattle, with a fire in the middle. | He hears that everybody knew about the six houses. | He puts down the name of the child, because nobody has done so yet. | It is his sister's house. He has to say to whom he gave the letter. |
 | 1369-12-20. In January the accounts of the north are heard at Perth, and before that a clerk of the king's chamberlain rides round to see what the king pays for. | He looks for people who can stand on a wall. | He sees at the first look that thirty names are written in one evening. | He knows every one in the glen who can stand still for a morning. |
-| 1369-12-21. On Saint Thomas's day, when there are barely six and a half hours of light, Master Andrew of Dyke rides up to the ditch with two men and a pair of tables for his ink. | He runs behind the wall with hoods and spears. | He finds a name for each of those who stand there. | He is counted twice, once on each side. |
+| 1369-12-21. On Saint Thomas's day, when there are not seven hours of light, Master Andrew of Dyke rides up to the ditch with two men and a pair of tables for his ink. | He runs behind the wall with hoods and spears. | He finds a name for each of those who stand there. | He is counted twice, once on each side. |
 | 1370-01-06. Whoever has counted a garrison talks about it, and so does whoever has stood on the wall for a penny. | He holds the stair, or opens the gate. | He carries the torch on the stair. | Two of the ponies are his father's, and he knows one of those who come. |
 | 1370-01-06. Maurice can bless a leg, but he cannot set one. | He is asked whether there is a cart. | He holds the lantern in the bow. | He has the oars, for he knows the water. |
 | 1370-03-10. In March Adam stands up between two friars. | He settles with his brother who goes home. | He reckons what Adam still owes and finds a mistake of eleven pence. | He carries messages between the friars and the glen until Adam can stand. |

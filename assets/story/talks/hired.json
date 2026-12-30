@@ -2,6 +2,8 @@
  "id": "hired",
  "arc": "shut",
  "basis": "C",
+ "kind": "story",
+ "called": "A stranger",
  "by": "martin",
  "with": "peter",
  "days": ["1368-09-02", "1368-09-04"],

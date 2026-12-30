@@ -15,6 +15,11 @@ mod light;
 pub(in crate::viewer) const PACE: f64 = 15.;
 /// By so many stops at the most a face is helped out of the shade. C
 const FAVOUR: f32 = 2.8;
+/// So much of the loss of colour in the dark is left while they speak, and so
+/// much of the blue that lies over a night. At dusk the light is blue by itself.
+/// The lens is set half way to that light and takes some of its blue away. C
+const COLOURS: f32 = 0.3;
+const BLUE: [f32; 2] = [-0.28, 0.3];
 /// Half the width of a man on a page, in metres.
 const HALF: f32 = 0.3;
 /// He may shift his feet so far while he thinks about waiting, in metres.
@@ -131,6 +136,18 @@ impl Hours {
 }
 
 impl Hours {
+    /// After sunset everything loses its colours and turns blue. On a face that
+    /// fills the picture that looks like an illness, so of a talk one sees more
+    /// of the colours, in all of its pictures alike.
+    pub fn keeps_colours(pose: &mut Pose) {
+        if let Some(hour) = &mut pose.hour {
+            let night = &mut hour.words[5];
+            let deep = (2. * night.z / light::GREY - 1.).clamp(0., 1.);
+            night.z *= COLOURS;
+            night.w *= BLUE[0] + (BLUE[1] - BLUE[0]) * deep;
+        }
+    }
+
     /// While they speak with each other the eyes help whoever is in the picture
     /// out of the shade a little, as a man with a lamp would beside a lens, and
     /// close a little for a face right beside a torch.
@@ -282,6 +299,33 @@ mod tests {
             assert!(living.hint().starts_with(hint));
         }
         assert_eq!(living.passage.unwrap().seconds, 3600.);
+    }
+
+    #[test]
+    fn a_talk_is_less_blue_after_sunset_and_the_same_by_day() {
+        let room = Scene::load(std::path::Path::new("fixtures/room/room.json")).unwrap();
+        let room = room.pose(motion::Time::at(0.)).unwrap();
+        let mut living = Living::new(vec!["william".into()], &[], None).unwrap();
+        let mut shows = |hour: f64| {
+            living.parish.now = on(5, hour);
+            let mut pose = room.clone();
+            (living.systems.hours).show(&living.parish, &mut living.objects, &mut pose);
+            let before = pose.hour.unwrap().words;
+            Hours::keeps_colours(&mut pose);
+            let after = pose.hour.unwrap().words;
+            assert_eq!(before[..5], after[..5]);
+            [before[5], after[5]].map(|night| [night.z, night.w])
+        };
+        assert_eq!(shows(12.), [[0.; 2]; 2]);
+        let ([_, dusk], [before, night]) = (shows(19.), shows(23.));
+        assert!((-0.15..-0.05).contains(&dusk[1]), "{dusk:?}");
+        assert!(night[0] < 0.4 * before[0] && (0.05..0.15).contains(&night[1]));
+        // It goes from the one to the other in small steps.
+        let steps: Vec<_> = (0..=240).map(|k| shows(17. + k as f64 / 40.)[1]).collect();
+        for pair in steps.windows(2) {
+            let [a, b] = [pair[0], pair[1]].map(Vec2::from);
+            assert!(a.distance(b) < 0.03, "{a} {b}");
+        }
     }
 
     #[test]

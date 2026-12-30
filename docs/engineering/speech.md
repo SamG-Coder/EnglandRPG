@@ -1,4 +1,4 @@
-# Two people speak
+# People speak with each other
 
 When he speaks with somebody the picture leaves his back and shows whoever speaks. The words of the story stand in [`assets/story/talks`](../../assets/story/talks), one file for each talk, and what people say otherwise in `assets/life/words.json`. `src/parish/story.rs` knows which talk is due and what he has decided. `src/viewer/living/speech.rs` lets it go on, `speech/shots.rs` places the lens, `src/people/speech.rs` moves mouth, head and hand, and `shaders/soft.glsl` makes soft what is not to be looked at.
 
@@ -23,6 +23,18 @@ The numbers on the left are what we use. Behind each stands where it comes from.
 
 If the first place is not free the next one is tried, four or five for each kind of picture. After that come a closer one, both of them from the side, and a wide one. Only if none of all these is free does the picture stay where it was. Somebody with the light body of a crowd is not shown from nearer than 1.6 metres, because the corners of such a face are too few for it.
 
+## Three people
+
+The line between two people says nothing about a third one. He would stand before the lens with his back to it, or hide the one of whom they speak. So with three there are more rules, all of them **S**, and `speech/shots/ring.rs` has them.
+
+- He goes to his place first. He stays as near to where he was as he can, but no longer in a row with the other two. Until then the picture stays behind him, and nobody says anything.
+- The picture of all of them is tried from 48 sides with two lenses. All three heads are in it, with 30 cm between each face and whoever is nearer to the lens. Whoever speaks is seen from the front or half from the side, and nobody turns his back to it. They all stand turned to the middle between them.
+- That picture says who stands where. From then on the lens stays on the same side of each pair of them.
+- In a picture of one or two of them the third one is either behind them or not there.
+- A line can say of whom it is (`about`). That one is in the picture then, with the one who says it. If the picture of all three is there already and shows his face as well, it stays.
+
+A test plays both talks with three people with all of their answers. He comes from twelve sides, and each picture is held against these rules.
+
 ## Sharp and soft
 
 A lens for film is open to about f/2.8. That is 9 to 12 mm from the middle of the glass to its edge, and this is the number that we give it. The one who speaks is sharp from nose to ear, and what stands three metres behind him is drawn out over some twenty pixels at 1440 lines. When both are in the picture the focus goes over to whoever speaks within 0.4 seconds.
@@ -35,6 +47,8 @@ There are two ways to do it, and both have been tried in the game with DLSS 5.
 `ENGLANDRPG_LENS=rays` shows the first way and `ENGLANDRPG_LENS=sharp` none, for comparisons. At 1440 lines the three steps take 0.7 to 1.2 of 24 milliseconds, 3 to 5 percent, measured in two pairs of 180 pictures each. In a third and a fourth pair something else was running, and it was 5 to 7.
 
 While somebody is shown alone the eyes of the picture help him out of the shade by four fifths of what he lacks, and by 2.8 stops at the most, as a man with a lamp would beside a lens. Where a torch burns out a seventh of him or more, or where all of him is as bright as by day, they close by up to 1.3 stops, for by a fire it is evening.
+
+After sunset the game takes the colours out of everything and lays blue over it, because eyes see like that at night. On a face that fills the picture it looks like an illness. So while they speak three tenths of that are left, in all pictures of the talk alike. At dusk the light of the sky is blue by itself, and the lens is set half way to that light, as a camera would be. White linen then has 1.3 times as much blue as green and no longer 1.6 times. The evening stays cool, and skin looks like skin.
 
 ## Mouths and hands
 

@@ -10325,9 +10325,7 @@
    ],
    "covers": [
     "grave",
-    "richard dobson",
-    "richard",
-    "keys"
+    "richard"
    ]
   },
   {
@@ -10747,7 +10745,9 @@
    "covers": [
     "escheator",
     "king's hand",
-    "king's clerk"
+    "king's clerk",
+    "king's officer",
+    "officer"
    ]
   },
   {
@@ -10929,8 +10929,7 @@
     }
    ],
    "covers": [
-    "vicar",
-    "gemelyng"
+    "vicar"
    ],
    "hold": "Who served the church in September 1368 is not known."
   },
@@ -12925,7 +12924,9 @@
     "shutter",
     "door",
     "hinge",
-    "latch"
+    "latch",
+    "lock",
+    "locked"
    ]
   },
   {
@@ -16401,7 +16402,8 @@
    "covers": [
     "king of majorca",
     "left behind",
-    "too sick to ride"
+    "too sick to ride",
+    "majorca"
    ]
   },
   {
@@ -16475,8 +16477,7 @@
    "covers": [
     "ship",
     "aquitaine",
-    "called off",
-    "archers"
+    "called off"
    ]
   },
   {
@@ -16516,7 +16517,6 @@
    "covers": [
     "muster",
     "archer",
-    "written down",
     "york castle"
    ]
   },
@@ -16680,7 +16680,6 @@
    ],
    "covers": [
     "tweed",
-    "ferry",
     "berwick",
     "bridge"
    ],
@@ -16715,7 +16714,7 @@
   {
    "id": "war-isles-submit",
    "topic": "war",
-   "text": "John of Islay, Lord of the Isles, came in to King David at Inverness on 15 November 1369.",
+   "text": "John of Islay, Lord of the Isles, came in to King David at Inverness on 15 November 1369 and promised to keep his sons and his people in peace.",
    "grade": "E",
    "from": "1369-11-15",
    "to": null,
@@ -16737,8 +16736,9 @@
    ],
    "covers": [
     "lord of the isles",
-    "inverness",
-    "king david"
+    "king david",
+    "king's peace",
+    "peace"
    ]
   },
   {
@@ -17414,7 +17414,6 @@
     }
    ],
    "covers": [
-    "died",
     "buried",
     "nine dead",
     "sickness"
@@ -19154,7 +19153,14 @@
     "english",
     "clerk",
     "write",
-    "letter"
+    "letter",
+    "blada",
+    "de morte",
+    "morte",
+    "vivit",
+    "filii",
+    "roberti",
+    "stephano"
    ]
   },
   {
@@ -19487,7 +19493,6 @@
    ],
    "covers": [
     "serve again",
-    "five shillings",
     "forty pence"
    ],
    "sum": {
@@ -19579,7 +19584,6 @@
     }
    ],
    "covers": [
-    "william palmer",
     "master",
     "three shillings",
     "agnes"
@@ -20125,7 +20129,6 @@
    ],
    "covers": [
     "forty shillings",
-    "serve",
     "adam",
     "ransom"
    ],
@@ -24537,6 +24540,229 @@
     "open on sundays till michaelmas"
    ],
    "hold": "Of the last quarter of the 14th century."
+  },
+  {
+   "id": "tool-barrow",
+   "topic": "tool",
+   "text": "Builders move stone on barrows: Exeter bought three in 1349, and York Minster had ten handbarrows and some wheelbarrows in store at the end of the century.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Exeter Cathedral, A Brief History of Wheelbarrows, by the archivist",
+     "link": "https://www.exeter-cathedral.org.uk/news-events/latest-news/a-brief-history-of-wheelbarrows/",
+     "at": "on the fabric rolls, 1349"
+    },
+    {
+     "name": "Fabric Rolls of York Minster, ed. J. Raine",
+     "link": "https://archive.org/stream/fabricrollsofyor00yorkrich/fabricrollsofyor00yorkrich_djvu.txt",
+     "at": "pp. 17-18, inventory of 7 January 1399"
+    }
+   ],
+   "covers": [
+    "barrow",
+    "wheelbarrow",
+    "handbarrow"
+   ]
+  },
+  {
+   "id": "food-pies",
+   "topic": "food",
+   "text": "Pie-bakers bake beef, geese and rabbits in pasties and sell them in the street, by an ordinance for London of 1379 that speaks of their old habits.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "London",
+   "sources": [
+    {
+     "name": "H. T. Riley, Memorials of London",
+     "link": "https://www.british-history.ac.uk/no-series/memorials-london-life/pp428-438",
+     "at": "Ordinances of the Pastelers, 1379"
+    }
+   ],
+   "covers": [
+    "pie",
+    "pasty",
+    "hot pies"
+   ]
+  },
+  {
+   "id": "law-cutpurse",
+   "topic": "law",
+   "text": "A cutpurse stands among the people of the road in the poem of Langland.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Langland, Piers Plowman, B text, ed. T. Wright",
+     "link": "https://www.gutenberg.org/cache/epub/43660/pg43660-images.html",
+     "at": "Passus V, Wright l. 3769"
+    }
+   ],
+   "covers": [
+    "cutpurse"
+   ]
+  },
+  {
+   "id": "fish-pike",
+   "topic": "food",
+   "text": "Pike is a fish for the table: an old man in Chaucer would sooner have a pike than a pickerel.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "England",
+   "sources": [
+    {
+     "name": "Chaucer, Canterbury Tales, ed. Skeat",
+     "link": "https://www.gutenberg.org/cache/epub/22120/pg22120-images.html",
+     "at": "Merchant's Tale, E 1419"
+    }
+   ],
+   "covers": [
+    "pike"
+   ]
+  },
+  {
+   "id": "plant-plum-york",
+   "topic": "plant",
+   "text": "Stones of plums and bullaces lie in the old ground of York, and the large plums of gardens come mostly from medieval layers.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "P. Tomlinson and A. Hall, database of plant remains, Internet Archaeology 1",
+     "link": "https://www.intarch.ac.uk/journal/issue1/tomlinson/part2.html",
+     "at": "table and text on Prunus"
+    }
+   ],
+   "covers": [
+    "plum",
+    "bullace"
+   ]
+  },
+  {
+   "id": "scots-parliament-1370",
+   "topic": "office",
+   "text": "In February 1370 the king of Scots has bishops, earls and burgesses in his parliament at Perth, and a chamberlain, Walter Biggar.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "Scotland",
+   "sources": [
+    {
+     "name": "Records of the Parliaments of Scotland, 1370/2",
+     "link": "https://www.rps.ac.uk/search.php?action=print&filename=davidii_trans&type=trans&id=865",
+     "at": "opening and second committee"
+    }
+   ],
+   "covers": [
+    "chamberlain",
+    "burgess",
+    "earl"
+   ]
+  },
+  {
+   "id": "scots-officers-1370",
+   "topic": "law",
+   "text": "The parliament of February 1370 lets the justiciars and the chamberlain hear what people complain of about sheriffs and other officers of the king.",
+   "grade": "E",
+   "from": "1370-02-18",
+   "to": null,
+   "where": "Scotland",
+   "sources": [
+    {
+     "name": "Records of the Parliaments of Scotland, 1370/2/11",
+     "link": "https://www.rps.ac.uk/search.php?action=print&filename=davidii_trans&type=trans&id=865",
+     "at": "1370/2/11"
+    }
+   ],
+   "covers": [
+    "king's officers",
+    "sheriffs"
+   ]
+  },
+  {
+   "id": "scots-wardens-1367",
+   "topic": "office",
+   "text": "Wardens keep the peace on the East and the West March, appointed on both sides in September 1367.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "the Tweed",
+   "sources": [
+    {
+     "name": "J. Bain, Calendar of Documents relating to Scotland iv",
+     "link": "https://archive.org/stream/calendarofdocume04grea/calendarofdocume04grea_djvu.txt",
+     "at": "no. 134, 1-4 September 1367"
+    }
+   ],
+   "covers": [
+    "warden",
+    "wardens of the march"
+   ]
+  },
+  {
+   "id": "urquhart-gatehouse",
+   "topic": "building",
+   "text": "Urquhart has a gatehouse of the fourteenth century with two round towers, a curtain wall, and a gate to the water.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "Urquhart",
+   "sources": [
+    {
+     "name": "Historic Environment Scotland, Urquhart Castle, Statement of Significance, 2004",
+     "link": "https://app-hes-pubs-prod-neu-01.azurewebsites.net/api/file/f3e38f4a-441a-4ad0-b933-a7b700db0b3b",
+     "at": "Architectural and artistic values"
+    }
+   ],
+   "covers": [
+    "gatehouse",
+    "water gate"
+   ]
+  },
+  {
+   "id": "house-sieve",
+   "topic": "thing",
+   "text": "A household has a sieve and a finer one of cloth for its meal, as an inventory of 1481 lists them at Wharram le Street.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "Wharram Percy",
+   "sources": [
+    {
+     "name": "S. Wrathmell (ed.), A History of Wharram Percy and its Neighbours",
+     "link": "https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-1031-1/dissemination/pdf/A_History_of_Wharram_Percy_and_its_Neighbours.pdf#page=368",
+     "at": "p. 352"
+    }
+   ],
+   "covers": [
+    "sieve"
+   ]
+  },
+  {
+   "id": "letter-chaplain",
+   "topic": "writing",
+   "text": "A chaplain writes a plain Latin letter for somebody who cannot write, and closes it with wax.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "Scotland",
+   "sources": [
+    {
+     "name": "docs/story/README.md, What is ours",
+     "link": ""
+    }
+   ],
+   "covers": [
+    "chaplain"
+   ]
   }
  ]
 }

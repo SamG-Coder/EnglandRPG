@@ -2,6 +2,7 @@
  "id": "first-sword",
  "arc": "work",
  "basis": "C",
+ "kind": "story",
  "with": "nicholas",
  "days": ["1368-09-05", "1368-09-14"],
  "hours": [6, 19],

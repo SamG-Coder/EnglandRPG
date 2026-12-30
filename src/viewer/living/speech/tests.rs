@@ -1,6 +1,8 @@
 use super::*;
 use crate::people::tests::level;
 
+mod three;
+
 struct Stage {
     living: Living,
     floor: Footing,
@@ -213,6 +215,22 @@ fn what_he_decides_is_kept_and_a_talk_goes_on_where_it_was_left() {
     let story = &it.living.parish.story;
     assert_eq!(story.flags.get("home").map(String::as_str), Some("sick"));
     assert!(story.left.is_empty());
+}
+
+#[test]
+fn he_steps_back_when_the_other_one_comes_on() {
+    let mut it = stage("richard");
+    it.opens(chat(), true);
+    for i in 0..90 {
+        it.step(1. / 30.);
+        // Richard goes on for a while after his first word.
+        let on = 1.4 - 0.9 * (i as f32 / 30.).min(1.);
+        it.frames[1].root = Vec3::Y * on;
+        let way = it.living.systems.speech.way().unwrap();
+        let far = way.to.distance(Vec2::new(0., on));
+        assert!(i < 40 || far > FITS[0] - 0.06, "{i}: {far} m");
+        assert!(way.front.unwrap().y > 0.9);
+    }
 }
 
 #[test]

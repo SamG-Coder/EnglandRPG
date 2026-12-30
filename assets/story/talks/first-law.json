@@ -2,6 +2,7 @@
  "id": "first-law",
  "arc": "work",
  "basis": "C",
+ "kind": "story",
  "with": "henry-rogerson",
  "days": ["1368-09-05", "1368-09-14"],
  "hours": [17, 23],

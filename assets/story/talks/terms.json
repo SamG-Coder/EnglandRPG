@@ -2,6 +2,8 @@
  "id": "terms",
  "arc": "chosen",
  "basis": "C",
+ "kind": "story",
+ "known": {"why": "Everybody knows the day of the court."},
  "with": "gilbert",
  "days": ["1368-10-03", "1368-10-04"],
  "comes": 7,

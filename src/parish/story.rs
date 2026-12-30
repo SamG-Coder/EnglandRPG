@@ -1,7 +1,7 @@
 //! What he has decided in the story, and the talks in which he does so. The
 //! talks stand in `assets/story/talks`, one file for each, with the names of
 //! the choices as `assets/story/arc.json` has them.
-use super::{Date, Moment, Parish, Purse, money::PENNY};
+use super::{Date, Moment, Parish, Purse, goals::Kind, money::PENNY};
 use crate::people::speech::Gesture;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, sync::LazyLock};
@@ -71,6 +71,9 @@ pub struct Says {
     /// To whom, if it is not the one who has spoken before.
     #[serde(default)]
     pub to: Option<String>,
+    /// Of whom, if that one stands with them. He is seen then as well.
+    #[serde(default)]
+    pub about: Option<String>,
     #[serde(default)]
     pub shot: Option<Shot>,
     #[serde(default)]
@@ -104,6 +107,9 @@ pub struct Choice {
     /// He can break off with it and begin again another time.
     #[serde(default)]
     pub leaves: bool,
+    /// Of whom he says it, as in `Says`.
+    #[serde(default)]
+    pub about: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -162,6 +168,14 @@ pub struct Talk {
     pub days: Option<[Day; 2]>,
     #[serde(default)]
     pub hours: Option<[f64; 2]>,
+    /// What it is on the compass: a step of the story, or a favour.
+    pub kind: Kind,
+    /// How he knows of it. Without that he has to see whoever waits for him.
+    #[serde(default)]
+    pub known: Option<Known>,
+    /// What the compass calls that one before he has told him his name.
+    #[serde(default)]
+    pub called: Option<String>,
     /// The one with whom he speaks begins when he comes so near, in metres.
     #[serde(default)]
     pub comes: Option<f32>,
@@ -177,6 +191,17 @@ pub struct Talk {
     #[serde(default)]
     pub stands: BTreeMap<String, [[f32; 2]; 2]>,
     pub parts: BTreeMap<String, Vec<Turn>>,
+}
+
+/// Somebody has told him that he is waited for.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Known {
+    /// In this talk. Without one he knows it anyway.
+    #[serde(default)]
+    pub by: Option<String>,
+    #[serde(rename = "why")]
+    _why: String,
 }
 
 fn william() -> String {
@@ -296,6 +321,7 @@ impl Talk {
                 who: who.to_owned(),
                 say,
                 to: None,
+                about: None,
                 shot: None,
                 hand: None,
                 needs: vec![],
@@ -352,6 +378,9 @@ impl Talk {
             after: None,
             days: None,
             hours: None,
+            kind: Kind::Story,
+            known: None,
+            called: None,
             comes: None,
             calls: None,
             hint: None,

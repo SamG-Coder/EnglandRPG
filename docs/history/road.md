@@ -6,7 +6,7 @@
 
 ## Where it leaves the village
 
-- **E** A charter of 1197 to 1210 describes the hollow way at the west of the parish, which the survey calls Track B, as the road that leads to York and the other way through Cranedale (1, p. 90).
+- **E** A charter of 1197 to 1210 describes the old track on the plateau north west of the village as the road that leads to York and, the other way, turns through Cranedale. The survey calls it Track B, and the boundary of the township follows it for a stretch (1, p. 90).
 - **E** A second way, Track C, goes from east to west through the northern half of the village and met Track B on the plateau (1, pp. 90 and 91, fig. 27). Within the village it is Road 1B, on the south side of the enclosure of the North Manor. At its west end it bends to the north west (1, p. 91, fig. 9).
 - **R** So whoever goes to York leaves by the west end of Road 1B, and not by a road to the south west. South west is where York lies, and Track B turns that way about 0.6 km further on.
 - **C** The edge of the scene cuts Road 1B at 188 m west and 108 m north of the middle. Without the way as a scene the game ends there and shows no signpost: he reads one line about the road when he comes near.

@@ -2,6 +2,8 @@
  "id": "wax",
  "arc": "wharram-asks",
  "basis": "C",
+ "kind": "story",
+ "called": "A lad with a pony",
  "by": "martin",
  "with": "ewen",
  "others": ["stephen"],
@@ -16,12 +18,12 @@
    {"who": "stephen", "say": "That's up on the wolds. I come from just over the hill from there, so you're in luck.", "to": "ewen"},
    {"who": "stephen", "say": "I know his mother well. She'll have it by Sunday if you give it to me now.", "to": "ewen", "hand": "open"},
    {"wait": 1.2, "who": "ewen", "shot": "heard"},
-   {"ask": [{"say": "Don't give it to him.", "then": "warned", "sets": {"bearer": "warned"}}, {"say": "Let me copy it out first.", "then": "copied", "sets": {"bearer": "copied"}}, {"say": "(Sharpen a pen.)", "then": "watched", "sets": {"bearer": "watched"}}]}
+   {"ask": [{"say": "Don't give it to him.", "about": "stephen", "then": "warned", "sets": {"bearer": "warned"}}, {"say": "Let me copy it out first.", "then": "copied", "sets": {"bearer": "copied"}}, {"say": "(Sharpen a pen.)", "then": "watched", "sets": {"bearer": "watched"}}]}
   ],
   "warned": [
-   {"who": "ewen", "say": "Him?", "to": "martin"},
-   {"who": "stephen", "say": "He says that you've found the right man, and that you can go home now.", "to": "ewen", "shot": "close"},
-   {"who": "martin", "say": "That isn't what I said to him.", "to": "stephen"},
+   {"who": "ewen", "say": "Him?", "to": "martin", "about": "stephen"},
+   {"who": "stephen", "say": "He says that you've found the right man, and that you can go home now.", "to": "ewen", "about": "martin"},
+   {"who": "martin", "say": "That isn't what I said to him.", "to": "stephen", "about": "ewen"},
    {"go": "end"}
   ],
   "copied": [

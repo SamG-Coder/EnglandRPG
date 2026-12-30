@@ -2,6 +2,8 @@
  "id": "home-margaret",
  "arc": "home",
  "basis": "C",
+ "kind": "story",
+ "known": {"by": "home-richard", "why": "Richard has told him that she went down for water."},
  "with": "margaret",
  "after": "home-richard",
  "days": ["1368-09-04", "1368-09-09"],

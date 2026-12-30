@@ -46,12 +46,12 @@ fn a_face_has_its_place_and_room_before_it_whoever_speaks() {
             face([0., 0.], 1.62, [0.3, 1.3]),
             face([0.3, 1.3], up, [0., 0.]),
         ];
-        for side in [1., -1.] {
+        for room in [Vec2::Y, Vec2::NEG_Y] {
             let set = Set {
                 floor: &floor,
                 others: &[],
                 all: &all,
-                side,
+                room,
             };
             for want in wants() {
                 let (take, seen) = set.find(want, None).expect("there is room everywhere");
@@ -92,18 +92,18 @@ fn the_lens_never_crosses_the_line_between_them() {
             face([0., 0.], 1.62, to.to_array()),
             face(to.to_array(), 1.7, [0., 0.]),
         ];
-        for side in [1., -1.] {
+        for room in [Vec2::Y, Vec2::NEG_Y] {
             let set = Set {
                 floor: &floor,
                 others: &[],
                 all: &all,
-                side,
+                room,
             };
             for want in wants() {
                 let (_, seen) = set.find(want, None).unwrap();
                 let from = (seen.camera.eye - all[0].eyes).truncate();
                 assert!(
-                    to.perp_dot(from) * side > 0.,
+                    to.perp_dot(from) * room.y > 0.,
                     "{want:?} from the other side"
                 );
             }
@@ -121,12 +121,12 @@ fn whoever_speaks_is_seen_past_a_wall_a_neighbour_and_in_a_corner() {
     ];
     let neighbour = [[Vec3::new(-0.75, -0.2, 1.65), Vec3::new(-0.75, -0.2, 1.)]];
     for others in [&[][..], &neighbour[..]] {
-        let side = side(&floor, others, &all, Vec3::new(0., -3., 1.6));
+        let room = side(&floor, others, &all, Vec3::new(0., -3., 1.6));
         let set = Set {
             floor: &floor,
             others,
             all: &all,
-            side,
+            room,
         };
         for want in wants() {
             let (_, seen) = set
@@ -156,7 +156,7 @@ fn two_pictures_of_the_same_man_differ() {
         floor: &floor,
         others: &[],
         all: &all,
-        side: 1.,
+        room: Vec2::Y,
     };
     let want = |shot| Want {
         shot,
@@ -225,7 +225,7 @@ fn nobody_from_a_crowd_is_looked_at_from_very_near() {
             floor: &floor,
             others: &[],
             all: &all,
-            side: 1.,
+            room: Vec2::Y,
         };
         let (take, seen) = set.find(want, None).unwrap();
         assert_eq!(take.want.shot, Shot::Close);
@@ -252,18 +252,18 @@ fn a_picture_of_two_has_two_in_it() {
         floor: &floor,
         others: &[],
         all: &all,
-        side: 1.,
+        room: Vec2::Y,
     };
     let (take, seen) = set.find(want, None).unwrap();
     assert_eq!(take.want.shot, Shot::Both);
-    assert!(shows(&seen, &all, want));
+    assert!(shows(&seen, &all));
     // From so near only what lies between them would be in it.
     let near = Take {
         from: Vec3::new(1.35, 1.1, 0.),
         ..take
     };
-    let seen = near.seen(&all, 1.).unwrap();
-    assert!(!shows(&seen, &all, want) && !set.admits(&near, &seen, false));
+    let seen = near.seen(&all).unwrap();
+    assert!(!shows(&seen, &all) && !set.admits(&near, &seen, false));
 }
 
 #[test]
@@ -271,13 +271,13 @@ fn the_lens_does_not_stay_behind_a_wall_when_they_step_aside() {
     // A house stands beside the lane, and they go along to its corner.
     let floor = ground().with_solids(&[[2., -8., 8., 8.]]);
     let pair = |x: f32| [face([x, 0.], 1.62, [x, 1.3]), face([x, 1.3], 1.65, [x, 0.])];
-    for (want, side) in wants().flat_map(|want| [(want, 1.), (want, -1.)]) {
+    for (want, room) in wants().flat_map(|want| [(want, Vec2::Y), (want, Vec2::NEG_Y)]) {
         let find = |all: &[Face; 2]| {
             let set = Set {
                 floor: &floor,
                 others: &[],
                 all,
-                side,
+                room,
             };
             set.find(want, None).expect("there is room in the lane")
         };
@@ -287,7 +287,7 @@ fn the_lens_does_not_stay_behind_a_wall_when_they_step_aside() {
             "{want:?}"
         );
         let there = pair(1.4);
-        let goes = take.seen(&there, side).unwrap();
+        let goes = take.seen(&there).unwrap();
         let inside = goes.camera.eye.x > 1.9;
         let free_there = free(&floor, &goes, there[take.want.of].eyes);
         assert!(!(inside && free_there), "{want:?}: {}", goes.camera.eye);

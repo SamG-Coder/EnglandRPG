@@ -184,6 +184,9 @@ pub struct Parish {
     /// Both his hands are full, and with what.
     #[serde(skip)]
     pub laden: Option<&'static str>,
+    /// The dough of today has left the house.
+    #[serde(skip)]
+    pub fetched: bool,
     /// The horses that somebody has left where they do not belong, the one
     /// whose rope he holds, and the one on whose back he sits.
     #[serde(default)]
@@ -294,6 +297,7 @@ impl Parish {
             grown: vec![],
             greeted: None,
             laden: None,
+            fetched: false,
             left: BTreeMap::new(),
             rope: None,
             mounted: None,

@@ -1,9 +1,13 @@
 //! What waits for him somewhere, and where that is, for the compass: whoever has
 //! something to say to him in the story, his work, what he owes, and the way
 //! home.
-use super::{DAY, Lock, PEOPLE, Parish, Place, Rounds, deeds::HIM, money::written, rounds::Days};
+use super::{
+    DAY, Job, Lock, PEOPLE, Parish, Place, Rounds, deeds::HIM, money::written, rounds::Days,
+    story::Talk,
+};
 use glam::Vec2;
-use std::collections::VecDeque;
+use serde::Deserialize;
+use std::{collections::VecDeque, sync::LazyLock};
 
 /// He hears of his work so many hours before it begins, and of a debt so many
 /// days before it is due.
@@ -11,10 +15,14 @@ const SOON: f64 = 3. * 3600.;
 const DUE: f64 = 14. * DAY;
 /// So near his bed he needs nobody to show him the way home, in metres.
 const AT_HOME: f32 = 25.;
+/// From so far he sees that somebody wants to speak with him, by day, in the
+/// dark and in a house, in metres.
+const SIGHT: [f32; 3] = [60., 12., 6.];
 
 /// What kind of thing it is. Its colour and its letter say so on the compass.
 /// None of the letters is one of a point of the compass.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 #[repr(u8)]
 pub enum Kind {
     /// The story goes on there.
@@ -76,6 +84,71 @@ pub struct Goal {
     pub aim: Aim,
 }
 
+/// Something to do in the story at which nobody waits to speak with him
+/// (`assets/story/steps.json`).
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Step {
+    #[serde(rename = "id")]
+    _id: String,
+    #[serde(rename = "basis")]
+    _basis: super::Basis,
+    /// Whom one plays for it.
+    by: String,
+    kind: Kind,
+    name: String,
+    /// The talk in which he hears of it, and the one with which it is over.
+    after: String,
+    #[serde(default)]
+    before: Option<String>,
+    place: Place,
+    /// Where it is: with somebody, or at this point.
+    #[serde(default)]
+    who: Option<String>,
+    #[serde(default)]
+    at: Option<[f32; 2]>,
+    #[serde(default)]
+    job: Option<Load>,
+}
+
+/// It is there while there is such work: before he has fetched the load, or
+/// from then on.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Load {
+    id: String,
+    fetched: bool,
+}
+
+static STEPS: LazyLock<Vec<Step>> = LazyLock::new(|| {
+    #[derive(Deserialize)]
+    struct Book {
+        steps: Vec<Step>,
+    }
+    let text = include_str!("../../assets/story/steps.json");
+    let book: Book = serde_json::from_str(text).expect("the steps of the story");
+    book.steps
+});
+
+impl Step {
+    fn is_open(&self, parish: &Parish) -> bool {
+        let had = |talk: &String| parish.story.had.contains_key(talk);
+        let work = self.job.as_ref().is_none_or(|load| {
+            let open = Job::of(&load.id).is_some_and(|job| parish.hires(job).is_ok());
+            open && load.fetched == parish.fetched
+        });
+        self.by == parish.story.who
+            && had(&self.after)
+            && !self.before.as_ref().is_some_and(had)
+            && work
+    }
+
+    fn aim(&self) -> Option<Aim> {
+        let who = self.who.clone().map(Aim::Who);
+        who.or(self.at.map(|at| Aim::At(at.into())))
+    }
+}
+
 /// The first road on the shortest way from one place to another.
 pub fn road(from: Place, to: Place) -> Option<&'static Lock> {
     let mut seen = vec![from];
@@ -93,9 +166,16 @@ pub fn road(from: Place, to: Place) -> Option<&'static Lock> {
 }
 
 impl Parish {
-    /// All of it. What is worth more comes first.
+    /// All of which he knows. What is worth more comes first.
     pub fn goals(&self) -> Vec<Goal> {
-        let mut all: Vec<_> = self.talks_wait().collect();
+        self.goals_seen_from(None)
+    }
+
+    /// The same with those who want to speak with him and whom he only sees, if
+    /// he stands at this point.
+    fn goals_seen_from(&self, eye: Option<Vec2>) -> Vec<Goal> {
+        let mut all: Vec<_> = self.talks_wait(eye).collect();
+        all.extend(self.steps_wait());
         all.extend(self.work_waits());
         all.extend(self.law_waits());
         all.extend(self.bed_waits());
@@ -110,17 +190,64 @@ impl Parish {
         all
     }
 
-    /// Whoever has something to say to him now, where that one lives.
-    fn talks_wait(&self) -> impl Iterator<Item = Goal> + '_ {
+    /// Whoever has something to say to him now, where that one lives. Nobody
+    /// is shown before he can know of it: somebody has told him, or he sees him.
+    fn talks_wait(&self, eye: Option<Vec2>) -> impl Iterator<Item = Goal> + '_ {
         let open = self.who_is_due().filter(|it| !self.is_dead(&it.with));
-        open.filter_map(|talk| {
+        // On the seat of a cart he has the driver beside him.
+        let open = open.filter(|_| !self.sits_on_the_way());
+        open.filter_map(move |talk| {
             let who = PEOPLE.get(&talk.with)?;
             let lives = |place: &Place| Rounds::at(*place).number(&who.id).is_some();
+            let place = Place::ALL.into_iter().find(lives);
+            let seen = eye.is_some_and(|eye| self.has_before_him(&who.id, eye));
+            let place = match place {
+                _ if seen => self.place,
+                Some(place) if self.has_heard_of(talk) => place,
+                _ => return None,
+            };
+            // He hears what somebody is called when they speak.
+            let begun = self.story.left.contains_key(&talk.id);
+            let name = talk.called.clone().filter(|_| !begun);
             Some(Goal {
-                kind: Kind::Story,
-                name: who.known().into(),
-                place: Place::ALL.into_iter().find(lives)?,
+                kind: talk.kind,
+                name: name.unwrap_or_else(|| who.known().into()),
+                place,
                 aim: Aim::Who(who.id.clone()),
+            })
+        })
+    }
+
+    fn has_heard_of(&self, talk: &Talk) -> bool {
+        let by = talk.known.as_ref().map(|it| it.by.as_ref());
+        by.is_some_and(|by| by.is_none_or(|by| self.story.had.contains_key(by)))
+    }
+
+    /// That one is out of doors before his eyes, or in the same room.
+    fn has_before_him(&self, who: &str, eye: Vec2) -> bool {
+        self.folk.get(who).is_some_and(|it| {
+            let rounds = Rounds::at(self.place);
+            let place = rounds.places.iter().find(|own| own.id == it.place);
+            let inside = place.is_some_and(|own| own.house.is_some());
+            let sight = match () {
+                () if inside => SIGHT[2],
+                () if self.is_dark() => SIGHT[1],
+                () => SIGHT[0],
+            };
+            it.awake() && Vec2::from(it.at).distance(eye) < sight
+        })
+    }
+
+    /// What he has promised, or where somebody waits with more than words.
+    fn steps_wait(&self) -> impl Iterator<Item = Goal> + '_ {
+        let open = STEPS.iter().filter(|it| it.is_open(self));
+        let open = open.filter(|_| !self.sits_on_the_way());
+        open.filter_map(|it| {
+            Some(Goal {
+                kind: it.kind,
+                name: it.name.clone(),
+                place: it.place,
+                aim: it.aim()?,
             })
         })
     }
@@ -208,7 +335,7 @@ impl Parish {
     /// The same with how far it is, for somebody who stands at this point.
     pub fn signs(&self, from: Vec2) -> Vec<(Goal, Vec2)> {
         let mut all = vec![];
-        for mut goal in self.goals() {
+        for mut goal in self.goals_seen_from(Some(from)) {
             let Some((at, here)) = self.leads_to(&goal) else {
                 continue;
             };
@@ -232,7 +359,7 @@ impl Parish {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parish::{Calling, Kinds};
+    use crate::parish::{Act, Calling, Date, Kinds, Moment, folk::Person, story::talks};
 
     fn begun() -> Parish {
         Parish::begin(&Kinds::read().unwrap(), &[])
@@ -275,6 +402,147 @@ mod tests {
         assert_eq!(waits(&it), ["Margaret"]);
         it.buried.insert("margaret".into());
         assert!(waits(&it).is_empty());
+    }
+
+    /// William on this day, who has had these talks.
+    fn william(day: &str, hour: f64, had: &[&str]) -> Parish {
+        let mut it = begun();
+        it.now = Moment::at(Date::read(day), hour);
+        for talk in had {
+            it.has_had(talk);
+        }
+        it
+    }
+
+    fn stands(it: &mut Parish, who: &str, at: [f32; 2], place: &str) {
+        let person = Person {
+            at,
+            faces: [0., 1.],
+            place: place.into(),
+            does: Some(Act::Work),
+            called: None,
+        };
+        it.folk.insert(who.into(), person);
+    }
+
+    fn named(it: &Parish, from: Vec2) -> Vec<(Kind, String)> {
+        let all = it.goals_seen_from(Some(from)).into_iter();
+        let asked = all.filter(|goal| [Kind::Story, Kind::Favour].contains(&goal.kind));
+        asked.map(|goal| (goal.kind, goal.name)).collect()
+    }
+
+    #[test]
+    fn every_talk_and_every_step_says_what_it_is_and_how_he_hears_of_it() {
+        let find = |id: &str| talks().iter().find(|it| it.id == id);
+        for it in talks() {
+            assert!([Kind::Story, Kind::Favour].contains(&it.kind), "{}", it.id);
+            if let Some(by) = it.known.as_ref().and_then(|it| it.by.as_deref()) {
+                let by = find(by).unwrap_or_else(|| panic!("{}: there is no {by}", it.id));
+                assert_eq!(by.by, it.by, "{}: somebody else has heard it", it.id);
+            }
+            // Before somebody has said his name the compass does not know it.
+            if let Some(called) = &it.called {
+                let name = &PEOPLE[&it.with].name;
+                assert!(name.split(' ').all(|own| !called.contains(own)), "{called}");
+                assert!(it.known.is_none(), "{}: he has been told of him", it.id);
+            }
+        }
+        for it in STEPS.iter() {
+            let from = find(&it.after).expect("a talk that sends him there");
+            assert_eq!(from.by, it.by);
+            assert!(it.before.as_deref().is_none_or(|id| find(id).is_some()));
+            assert!([Kind::Story, Kind::Favour].contains(&it.kind));
+            assert!(it.who.is_some() != it.at.is_some(), "{}", it.name);
+            assert!(it.job.as_ref().is_none_or(|own| Job::of(&own.id).is_some()));
+            if let Some(who) = &it.who {
+                let there = Rounds::at(it.place).number(who);
+                assert!(there.is_some(), "{who} is never there");
+            }
+        }
+    }
+
+    #[test]
+    fn nobody_is_shown_before_he_can_know_of_him() {
+        // Nobody has told William of a carter. He stands in the village.
+        let mut it = william("1369-11-16", 14., &[]);
+        assert!(named(&it, Vec2::ZERO).is_empty());
+        it.place = Place::York;
+        stands(&mut it, "simon-tait", [-450., 20.], "bootham-cart");
+        assert!(named(&it, Vec2::new(-300., 20.)).is_empty(), "too far away");
+        let near = named(&it, Vec2::new(-420., 20.));
+        assert_eq!(near, [(Kind::Story, "A carter".to_owned())]);
+        // They have begun to speak, and he has gone away in the middle of it.
+        it.story.left.insert("carrier".into(), "sings".into());
+        let near = named(&it, Vec2::new(-420., 20.));
+        assert!(near[0].1.starts_with("Simon"), "{near:?}");
+        it.story.left.clear();
+        // The map only has what somebody has told him.
+        assert!(it.goals().iter().all(|goal| goal.kind != Kind::Story));
+        // By night the constable is not seen from the other end of the lane.
+        let mut it = william("1368-09-05", 21.5, &[]);
+        stands(&mut it, "henry-rogerson", [0., 0.], "green");
+        let henry = |far| {
+            named(&it, Vec2::new(0., far))
+                .iter()
+                .any(|it| it.1.starts_with("Henry"))
+        };
+        assert!(henry(9.) && !henry(30.));
+    }
+
+    #[test]
+    fn neighbours_who_ask_for_something_are_favours() {
+        let far = Vec2::new(0., 900.);
+        let mut it = william("1368-09-05", 8., &["home-richard", "home-margaret"]);
+        assert!(!named(&it, far).iter().any(|it| it.0 == Kind::Favour));
+        it.has_had("home-table");
+        it.has_had("first-night");
+        assert_eq!(named(&it, far), [(Kind::Favour, "Alan".to_owned())]);
+        // John Carter calls him when he comes by.
+        stands(&mut it, "john-carter", [20., -10.], "stable-yard");
+        let asked = named(&it, Vec2::new(10., 0.));
+        assert!(asked.contains(&(Kind::Favour, "John Carter".to_owned())) || asked.len() == 2);
+    }
+
+    #[test]
+    fn the_day_with_the_reapers_goes_from_the_house_to_the_oven_and_is_over() {
+        let far = Vec2::new(0., 900.);
+        let mut it = william(
+            "1368-09-05",
+            7.,
+            &["home-table", "first-night", "first-work"],
+        );
+        let step = |it: &Parish| {
+            let all = it.goals_seen_from(Some(far)).into_iter();
+            let mut all = all.filter(|goal| matches!(goal.aim, Aim::At(_)));
+            all.find(|goal| goal.kind == Kind::Favour)
+        };
+        let dough = step(&it).unwrap();
+        assert_eq!(dough.name, "Dough for Walter's reapers");
+        it.fetched = true;
+        let bread = step(&it).unwrap();
+        assert_eq!(bread.name, "Bread for Walter's reapers");
+        assert_ne!(dough.aim, bread.aim);
+        let job = Job::of(crate::parish::REAPERS).unwrap();
+        it.earn(job).unwrap();
+        assert!(step(&it).is_none(), "he has had his day");
+        let mut late = william("1368-09-05", 13., &["first-work"]);
+        assert!(step(&late).is_none(), "nobody takes him on after noon");
+        late.now = Moment::at(Date::read("1368-10-20"), 7.);
+        assert!(step(&late).is_none(), "the harvest is in");
+    }
+
+    #[test]
+    fn the_cart_waits_for_him_until_he_sits_on_it() {
+        let cart = |it: &Parish| {
+            let mut all = it.goals().into_iter();
+            all.any(|goal| goal.name == "Simon Tait's cart" && goal.place == Place::York)
+        };
+        let mut it = william("1369-11-17", 9., &[]);
+        assert!(!cart(&it));
+        it.has_had("carrier");
+        assert!(cart(&it));
+        it.has_had("on-the-seat");
+        assert!(!cart(&it));
     }
 
     #[test]

@@ -2,6 +2,8 @@
  "id": "on-the-seat",
  "arc": "cross",
  "basis": "C",
+ "kind": "story",
+ "known": {"by": "carrier", "why": "He sits beside him."},
  "with": "simon-tait",
  "after": "carrier",
  "days": ["1369-11-20", "1369-11-26"],

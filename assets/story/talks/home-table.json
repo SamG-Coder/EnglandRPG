@@ -2,6 +2,8 @@
  "id": "home-table",
  "arc": "home",
  "basis": "C",
+ "kind": "story",
+ "known": {"by": "home-margaret", "why": "She has gone in before him."},
  "with": "margaret",
  "after": "home-margaret",
  "days": ["1368-09-04", "1368-09-09"],

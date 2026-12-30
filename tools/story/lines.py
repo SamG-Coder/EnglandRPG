@@ -75,8 +75,17 @@ def talks(arc):
                 for k, choice in enumerate(turn.get("ask", ()), 1):
                     needs_too = here["needs"] + list(choice.get("if", ()))
                     yield Line(f"{own}.a{k}", choice["say"], "chosen", speaker=him, listener=other, **{**here, "needs": needs_too})
+        if "called" in talk:
+            yield Line(f"talk.{talk['id']}.called", talk["called"], "shown", needs=needs, **common)
         if "hint" in talk:
             yield Line(f"talk.{talk['id']}.hint", talk["hint"], "shown", needs=needs, **common)
+
+
+def steps():
+    """What the compass says where nobody waits to speak with him."""
+    file = "assets/story/steps.json"
+    for step in read(STORY / "steps.json")["steps"]:
+        yield Line(f"step.{step['id']}", step["name"], "shown", file, talk=step["after"], needs=[f"after {step['after']}"])
 
 
 def choices(own, scene, common, him):
@@ -240,7 +249,7 @@ def leaves(it, path=()):
 #: In every file of assets/life and assets/story: what nobody reads in the game.
 #: It says where a thing comes from, how the data are to be read, or what belongs
 #: to the program.
-NOTES = {"about", "basis", "hold", "note", "source", "sources", "from", "to", "id", "body", "mesh", "file"}
+NOTES = {"about", "known", "basis", "hold", "note", "source", "sources", "from", "to", "id", "body", "mesh", "file"}
 #: The same for one file: the last or the first name on the way to a text.
 QUIET = {
     "assets/story/residents.json": None,  # The register. database.py takes all of it.
@@ -334,7 +343,7 @@ MESSAGE = re.compile(
 #: check. The menu and the studio speak of the program and not of 1368.
 ENGINE = re.compile(
     r"src/(accel|gpu|renderer|scene|combat/(?!alert|impact|armour)|people|sound|dlss|nvidia|viewer/living/review|viewer/(village_|menu_|pacing_)?review|"
-    r"viewer/stream|main|accel|gpu|renderer|scene|dlss|gate|bread|site|tree|pond|footing|motion|week|studio|heavens|wind|parish/keep|viewer/lab|"
+    r"viewer/stream|main|accel|gpu|renderer|scene|dlss|gate|bread|site|tree|pond|footing|motion|studio|heavens|wind|parish/keep|viewer/lab|"
     r"viewer\.rs|combat\.rs|crash|foliage|surfaces|landscape|lab|bake|png|review|terrain|place)"
 )
 MENU = re.compile(r"src/(menu|legend/keys|title|legend\.rs|visits|weather|settings|preferences)")
@@ -342,6 +351,8 @@ MENU = re.compile(r"src/(menu|legend/keys|title|legend\.rs|visits|weather|settin
 #: The files in which somebody speaks. What the others say is a notice beside a key,
 #: such as a price or why something does not work.
 SPEAKS = {"law/words.rs", "law/hunt.rs", "law/minds.rs", "folk/talk.rs", "doom.rs"}
+#: What these files say is told, on these days. A line beside a key stays a hint.
+TELLS = {"src/week.rs": ("1368-09-05", "1368-09-08")}
 SENTENCE = re.compile(r"[A-Za-z]{2,}[,.!?]? [A-Za-z{]")
 
 
@@ -357,8 +368,10 @@ def program():
             seen.add(text)
             part = "menu" if MENU.match(file) else "program"
             says = any(file.endswith("living/" + it) for it in SPEAKS) and text[:1].isupper() and text.endswith((".", "?", "!"))
+            kind = "said" if says and part == "program" else "told" if file in TELLS and text[1:2] != " " else "shown"
+            begins, ends = TELLS.get(file, ("", ""))
             name = file.removeprefix("src/").removeprefix("viewer/living/").removesuffix(".rs")
-            yield Line(f"code.{slug(name)}.{short(text)}", text, "said" if says and part == "program" else "shown", f"{file}:{number}", part=part, talk=name)
+            yield Line(f"code.{slug(name)}.{short(text)}", text, kind, f"{file}:{number}", part=part, talk=name, begins=begins, ends=ends)
 
 
 _PEOPLE = {}
@@ -381,7 +394,7 @@ def people():
 
 def everything():
     arc = read(STORY / "arc.json")
-    all_of = [*beginnings(), *told(arc), *talks(arc), *written(arc), *street(), *work()]
+    all_of = [*beginnings(), *told(arc), *talks(arc), *steps(), *written(arc), *street(), *work()]
     taken = {line.file for line in all_of}
     all_of += [*rest(taken), *program()]
     ids = set()

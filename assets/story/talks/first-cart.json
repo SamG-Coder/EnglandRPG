@@ -2,6 +2,7 @@
  "id": "first-cart",
  "arc": "work",
  "basis": "C",
+ "kind": "favour",
  "with": "john-carter",
  "others": ["alan"],
  "days": ["1368-09-06", "1368-09-15"],
@@ -10,7 +11,7 @@
  "stands": {"john-carter": [[-3.4, -10.6], [-1.2, -11.0]], "alan": [[-2.7, -12.4], [-1.4, -10.9]]},
  "parts": {
   "start": [
-   {"who": "john-carter", "say": "Well, he's right here, so why don't you ask him yourself?", "to": "alan", "shot": "wide"},
+   {"who": "john-carter", "say": "Well, he's right here, so why don't you ask him yourself?", "to": "alan", "about": "william", "shot": "wide"},
    {"who": "alan", "say": "I will, then. Is it true that they eat snails in Spain?", "to": "william"},
    {"who": "william", "say": "Some of them do, and there's always a woman at the gate who sells them by the bucket.", "to": "alan"},
    {"who": "alan", "say": "And did you ever eat one yourself?", "to": "william"},
@@ -19,11 +20,11 @@
   "yes": [
    {"who": "alan", "say": "You never did! What do they taste like?", "to": "william"},
    {"who": "william", "say": "Like mud, mostly, and you have to chew them for a long time.", "to": "alan"},
-   {"who": "john-carter", "say": "I told you he had, so that's a penny you owe me.", "to": "alan"},
+   {"who": "john-carter", "say": "I told you he had, so that's a penny you owe me.", "to": "alan", "about": "william"},
    {"go": "end"}
   ],
   "later": [
-   {"who": "john-carter", "say": "Leave him be, Alan. He's been up since before it was light, and he's had nothing but a crust all day.", "to": "alan"},
+   {"who": "john-carter", "say": "Leave him be, Alan. He's been up since before it was light, and he's had nothing but a crust all day.", "to": "alan", "about": "william"},
    {"go": "end"}
   ],
   "john": [
