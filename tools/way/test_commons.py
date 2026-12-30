@@ -29,6 +29,20 @@ class Commons(unittest.TestCase):
             a, b, c = (v[f[:, k], :3] for k in range(3))
             self.assertGreater(np.cross(b-a, c-a)[:, 2].min(), 0.)
 
+    def test_nothing_grows_in_a_house(self):
+        from types import SimpleNamespace as Some
+        house = Some(outside=lambda x, y: np.hypot(np.maximum(abs(np.asarray(x))-4., 0.), np.maximum(abs(np.asarray(y))-2., 0.)))
+        it = commons.Commons.__new__(commons.Commons)
+        found = {}
+        it.rng, it.top = np.random.default_rng(4), lambda x, y: (0.*x, 0.*x, 0.*x)
+        it.scene = Some(held=[Some(toft=Some(empty=False), frames=[house]), Some(toft=Some(empty=True), frames=[Some(outside=lambda x, y: 0.*x)])],
+                        prototype=lambda name, make: found.setdefault(name, []))
+        x, y = np.random.default_rng(5).uniform(-6., 6., (2, 900))
+        it.put('Weeds | Nettle', x, y)
+        rows = np.concatenate([np.array(r) for r in found.values()])
+        self.assertGreater(len(rows), 500)
+        self.assertFalse(((abs(rows[:, 0]) < 4.) & (abs(rows[:, 1]) < 2.)).any())
+
     def test_every_use_has_its_plants(self):
         for table in (commons.TURF, commons.TUFTS, commons.WEEDS):
             self.assertTrue(set(table) <= set(range(1, commons.TOFT)))
