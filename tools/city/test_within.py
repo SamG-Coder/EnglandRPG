@@ -85,6 +85,30 @@ class Within(unittest.TestCase):
                     self.assertTrue(a >= h.plan.x0-.05 and c <= h.plan.x1+.05 and d <= h.plan.y1+.05)
         self.assertGreater(len(kinds), 4)
 
+    def test_one_comes_off_the_stairs_and_to_every_window_above(self):
+        rooms = 0
+        for n, h in enumerate(self.houses):
+            if not h.plan.stairs:
+                continue
+            with self.subTest(house=n):
+                p, city = h.plan, City()
+                home = household.Home(city, h, (0., 50.*n, 0.), (1., 0.), .98)
+                up = household.Chamber(home)
+                self.assertTrue(reached(up), 'the bare room')
+                before = {k: len(v) for k, v in city.patches.items()}
+                up.furnish(('rich', 'poor', 'trade', 'ale', 'store')[n % 5])
+                self.assertTrue(reached(up))
+                self.assertGreater(sum(len(v)-before.get(k, 0) for k, v in city.patches.items()), 3)
+                it = up.loft()
+                a, b, c, d = it['stairs']
+                self.assertGreater((c-a-it['landing'])/(it['steps']-1), .15, 'as deep as half a foot')
+                self.assertLess((it['level']-it['foot'])/it['steps'], .23)
+                self.assertGreaterEqual(len(up.interior()['openings']), 2)
+                for q in it['solids']:
+                    self.assertFalse(q[0] < c and a < q[2] and q[1] < d and b < q[3]-1e-6, 'nothing over the stairs')
+                rooms += 1
+        self.assertGreater(rooms, 20)
+
     def test_every_leaf_fits_its_opening(self):
         for n, h in enumerate(self.houses):
             city = City()

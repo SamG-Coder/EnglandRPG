@@ -119,6 +119,7 @@ The inventories above belong to people with goods worth a clerk's time. A house 
 - **E** Wood and cheap pots were often left out of the lists though they are found in the ground (3, 15). **R** Bowls, cups and jugs of several wares stand on the shelf, no two alike.
 - **R** People with money have a long table under a cloth, benches with bankers, a cupboard, a stained cloth on the wall, water and a basin for the hands, and an iron branch for candles, as in the halls of Toky and Mockyng (1, 2) on a smaller scale.
 - **R** Behind a shop stand things of its trade that need no light: rolled hides, flour and a trough for dough, bales, a tub of brine, a crate with pots.
+- **R** The chamber above holds the beds: a wide one and a plain one for people with money, plain ones and a sack of straw for the others, only straw for the poor. Beside them stand chests, a stool, boots and clothes on pegs, as in Toky's chamber (1).
 - **R** Many women spun for others. Their distaff, spindle and a basket of washed wool stand where they were left. **C** That it is every fourth house without a shop. There is no loom yet, although weavers were many.
 - **R** A brewster sells ale in her own room, from casks on a stand, at a table with a form. The bush over the door is hers.
 - **C** A cradle in about every third house, a pot over the ash, wood that smoulders by day without a flame, cloaks on pegs, food in the smoke under the joists, rushes by the walls.

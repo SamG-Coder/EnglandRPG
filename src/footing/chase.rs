@@ -265,6 +265,7 @@ impl Footing {
             added: 0,
             later: vec![],
             doors: vec![],
+            aloft: None,
             moving: vec![],
             leaves: vec![],
             home: Vec2::new(-64., -301.),
@@ -368,6 +369,9 @@ impl Footing {
 
     /// Metres at the boot, without the nine-point smoothing used by the eye.
     pub fn ground_height(&self, p: Vec2) -> f32 {
+        if let Some(high) = self.aloft(p, false) {
+            return high;
+        }
         self.camera
             .as_ref()
             .map_or_else(|| self.floor.grade(p), |g| g.support.height(&self.floor, p))

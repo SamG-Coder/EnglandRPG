@@ -6,16 +6,21 @@
 //! who live there are out.
 use super::*;
 use crate::{
-    footing::{Obstacle, Shut},
+    footing::{
+        Obstacle, Shut,
+        lofts::{Loft, On},
+    },
     motion::{AWAY, Kind},
     site::Door,
     sound::Blow,
 };
 use glam::{IVec2, Mat4, Quat};
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 /// Metres along one side of a square of the map that says which doors are near.
 const SQUARE: f32 = 8.;
+/// No house reaches farther from where its measures begin, in metres.
+const HOUSE: f32 = 11.;
 /// So near to him a shut leaf is in the way of him, of his lens and of a look.
 const SOLID: f32 = 9.;
 /// He pushes a door that lies so near before him as he walks, in metres, and so
@@ -104,6 +109,9 @@ impl Leaf {
         if !(BARRED[1]..BARRED[0]).contains(&hour) {
             return Some(NIGHT);
         }
+        if self.door.tended {
+            return None;
+        }
         let mixed =
             (u64::from(self.door.house) << 20 ^ day as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
         (mixed >> 40).is_multiple_of(EMPTY).then_some(OUT)
@@ -132,6 +140,9 @@ pub(super) struct Doors {
     /// Seconds until he tries a barred door again by walking against it.
     rests: f32,
     struck: Option<(Blow, Vec3)>,
+    /// The stairs, and those near each square.
+    lofts: Vec<Arc<Loft>>,
+    stairs: HashMap<IVec2, Vec<usize>>,
 }
 
 fn square(p: Vec2) -> IVec2 {
@@ -156,6 +167,12 @@ impl Doors {
             {
                 self.spare.entry(name.into()).or_default().push(i);
             }
+        }
+        for loft in &site.lofts {
+            let at = Vec2::from(loft.at);
+            let here = self.stairs.entry(square(at)).or_default();
+            here.push(self.lofts.len());
+            self.lofts.push(Arc::new(loft.clone()));
         }
         for door in &site.doors {
             let Some(first) = first.get(door.leaf.as_str()) else {
@@ -240,6 +257,34 @@ impl Doors {
         all.min_by(|a, b| far(a).total_cmp(&far(b)))
     }
 
+    /// He goes up and down the stairs of a house. From the first step on the
+    /// floor under him is that of the stairs or of the room above.
+    fn climbs(&mut self, now: &mut Now, went: Vec2) {
+        let at = now.view.eye.truncate();
+        if let Some(aloft) = now.floor.aloft.take() {
+            now.floor.aloft = aloft.goes_on(at);
+            if now.floor.aloft.is_some() {
+                return;
+            }
+        }
+        let [from, to] = [square(at - HOUSE), square(at + HOUSE)];
+        let near = (from.y..=to.y)
+            .flat_map(|y| (from.x..=to.x).map(move |x| IVec2::new(x, y)))
+            .filter_map(|it| self.stairs.get(&it))
+            .flatten()
+            .map(|&i| &self.lofts[i]);
+        for loft in near {
+            if loft.comes(at, went) {
+                now.floor.aloft = Some(loft.takes(at, On::Stairs));
+            } else if loft.holds(now.view.eye) {
+                now.floor.aloft = Some(loft.takes(at, On::Boards));
+            } else {
+                continue;
+            }
+            return;
+        }
+    }
+
     pub fn heard(&mut self, ears: scene::Camera) -> Option<Strike> {
         let (blow, at) = self.struck.take()?;
         let (way, right) = (at - ears.eye, ears.forward.cross(Vec3::Z));
@@ -275,12 +320,13 @@ impl System for Doors {
 
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
         if self.all.is_empty() {
-            now.floor.doors.clear();
+            (now.floor.aloft, now.floor.doors) = (None, vec![]);
             return Ok(());
         }
         let at = now.view.eye.truncate();
         let went = self.last.replace(at).map_or(Vec2::ZERO, |last| at - last);
         self.rests = (self.rests - now.dt).max(0.);
+        self.climbs(now, went);
         // Whoever walks straight at a door pushes it open.
         let walks = now.dt > 0. && went.length() < 1. && went.length() > WALKS * now.dt;
         if walks && self.rests == 0. {
@@ -373,6 +419,7 @@ mod tests {
             high: 1.9,
             house,
             barred: false,
+            tended: false,
         };
         Leaf {
             copy: 7,
@@ -418,6 +465,10 @@ mod tests {
         let share = one.len() as f32 / 2000.;
         assert!((0.07..0.16).contains(&share), "{share}");
         assert_ne!(one, other);
+        let mut shop = leaf(one[0]);
+        shop.door.tended = true;
+        assert_eq!(shop.holds(street, &at(6, 11.)), None);
+        assert_eq!(shop.holds(street, &at(6, 23.)), Some(NIGHT));
         let mut never = leaf(3);
         never.door.barred = true;
         assert_eq!(never.holds(hall, &at(6, 11.)), Some(NEVER));

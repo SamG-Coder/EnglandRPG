@@ -437,7 +437,8 @@ class House:
         self.plan = None
         if enter and not stone_foot and parts and any(p['type'] == 'door' for p in parts[0]):
             own = np.random.Generator(self.hand.bit_generator.jumped(2))
-            self.plan = within.Plan(own, wide, self.deep, parts[0], self.high[0], storeys)
+            above = (jetty, parts[1], self.high[1]) if storeys > 1 else ()
+            self.plan = within.Plan(own, wide, self.deep, parts[0], self.high[0], storeys, *above)
         self.plinth()
         z = .22
         for i, high in enumerate(self.high):
@@ -449,7 +450,7 @@ class House:
                 rows = parts[i] if parts else fronts.above(self.layout, bays, high) if i else fronts.below(
                     self.layout, bays, shops, trade)
                 self.doors += [.5*(p['a']+p['b']) for p in rows if p['type'] == 'door']
-                self.opened = i == 0 and self.plan is not None
+                self.opened = i < 2 and self.plan is not None
                 f = Face(self, (0., front, z), X, -Y, wide, high, fine)
                 f.frame(self.posts, rows, every if i else every*1.15, brace if i else None)
                 self.flanks(front, z, high, i)
@@ -484,7 +485,7 @@ class House:
             a, b = p['a']+.05, p['b']-.05
             out = shut(out, np.array([a, -.3, .22+p['lo'], b, .22, .22+p['hi']]))
             out = shut(out, np.array([max(p['a']-.10, .13), .22, .10, min(p['b']+.10, w-.13), min(1.7, d-.6), first-.08]))
-        for i in range(1, self.storeys):
+        for i in range(2 if self.plan and self.storeys > 1 else 1, self.storeys):
             out.append(np.array([0., -self.jetty*i-.03, .22+sum(self.high[:i]), w, d, .22+sum(self.high[:i+1])]))
         front, steps = -self.out, 5
         half, mid = .5*(d-front), .5*(front+d)
@@ -553,9 +554,18 @@ class House:
                                       lo=low, hi=high-.42, shut='closed' if style == 'shutter' or
                                       not self.sides[k] else 'inside'))
             f.frame(line, parts, every, brace, pattern=style)
-        f = Face(self, (w, d, z), -X, Y, w, high, self.opened)
+        f = Face(self, (w, d, z), -X, Y, w, high, self.opened and not storey)
         mid = .5*w
         parts = [dict(type='window', a=mid-.45, b=mid+.45, lo=.9, hi=high-.55, shut='closed')]
+        if self.opened and storey:
+            # Only a chamber without another window has an open one here. Else its wall
+            # is one that may shine after dark, see lived_in in build.py.
+            parts[0]['shut'] = 'none' if self.plan.dark else 'closed'
+            self.opened = self.plan.dark
+            f.frame(self.posts, parts, 1., None)
+            if not self.plan.dark:
+                self.rooms.append((np.array([.5*w, d-.150, z+.5*high]), -Y, .5*w-.16, .5*high-.02))
+            return
         if self.opened:
             # its own posts stand where the doors and the windows of the yard leave room
             parts = self.plan.behind()

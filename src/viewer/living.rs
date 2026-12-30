@@ -1451,7 +1451,7 @@ mod tests {
     fn in_york_he_begins_at_the_gate_and_the_village_rests() {
         let floor = Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
         let mut it = Living::new(vec!["william".into()], &shirt(), None).unwrap();
-        assert_eq!(it.systems.all().count(), 21);
+        assert_eq!(it.systems.all().count(), 22);
         let gate = chase::control(floor.step(Vec3::new(3., -2., 0.), Vec3::ZERO), Vec3::Y);
         it.start = Some(gate);
         assert_eq!(it.stands(&floor), work::Work::home(&floor));

@@ -1,9 +1,11 @@
-"""The ground floor of a house for somebody who goes in.
+"""The rooms of a house for somebody who goes in.
 
 From the street door a passage leads past the shop into the hall behind it, where
 the household lives: a hearth below a hood of plaster, stairs to the chamber over
 the shop, windows and a door to the yard. A house without an open shop has one
-room from the street to the yard. docs/history/york.md says what that rests on.
+room from the street to the yard. Upstairs there is one chamber over all of it, open
+to the rafters if no other storey lies above. docs/history/york.md says what that
+rests on.
 
 `Plan` settles where everything is, in the axes of the house, and draws nothing.
 `build` draws it into the mesh, which all copies of a front share. What a household
@@ -22,19 +24,26 @@ SILL = .22                       # what a wall counts its heights from
 INNER = .24                      # from the face of a wall to where its timbers end
 SHOP = 1.72                      # from the street to the wall behind a shop
 THICK = .11                      # of the walls between the rooms
-WAY = .76                        # so wide is every way through a house. The map of the ground
+WAY = .80                        # so wide is every way through a house. The map of the ground
                                  # has turned cells of an eighth of a metre, which take some of it
-STEP = .19, .185                 # how high and how long a step of the stairs is
-STAIR = .70                      # how wide they are
+STEP = .205, .20                 # how high and how long a step of the stairs is
+STAIR = .86                      # how wide they are
+LANDING = .62                    # the last of them lies level with the boards above
+BOARDS = .02                     # these lie so high over the top of the storey below
+PASS = .74                       # and one needs so much to come off the landing
 HEARTH = 1.02, .84               # along the wall and out from it
+SHAFT = .46, .28                 # how far its hood stands out from the wall under the ceiling, and half its width
 
 
 class Plan:
     """Where the walls, doors, windows, stairs and the hearth of a ground floor are."""
 
-    def __init__(self, rng, wide, deep, row, high, storeys):
+    def __init__(self, rng, wide, deep, row, high, storeys, jetty=0., above=(), over=0.):
         self.wide, self.deep, self.high, self.storeys = wide, deep, high, storeys
-        self.row = row
+        self.row, self.jetty, self.over = row, jetty, over
+        # the windows of the chamber. Without an open one it has one to the yard.
+        self.above = [p for p in above if p['type'] == 'window']
+        self.dark = all(p.get('shut') == 'closed' for p in self.above)
         self.x0, self.x1, self.y0, self.y1 = INNER, wide-INNER, INNER, deep-INNER
         doors = [p for p in row if p['type'] == 'door']
         self.door = doors[0] if doors else None
@@ -82,9 +91,9 @@ class Plan:
         w = self.wide
         x = .5*(self.door['a']+self.door['b']) if self.door else .3*w
         self.side = 1 if x < .5*w else -1       # where the stairs go up
-        steps = int(np.ceil((self.high+SILL-FLOOR)/STEP[0]))
-        self.steps = steps
-        self.run = min(steps*STEP[1], w-2*INNER-1.30)
+        self.level = SILL+self.high+BOARDS
+        self.steps = int(np.ceil((self.level-FLOOR)/STEP[0]))
+        self.run = min((self.steps-1)*STEP[1]+LANDING, w-2*INNER-1.30)
         self.stairs = None
         if self.storeys > 1:
             a, b = (self.x1-self.run, self.x1) if self.side > 0 else (self.x0, self.x0+self.run)
@@ -101,15 +110,22 @@ class Plan:
         long, out = HEARTH
         room = deep-(STAIR if self.stairs else 0.)
         near = -self.side                       # the end where the doors are
-        y = self.back+.5*room if self.stairs else self.back+.5*deep
+        # Its hood goes up through the chamber, and there one comes off the landing.
+        y = self.back+.5*long+.10 if self.stairs else self.back+.5*deep
         y = float(np.clip(y, self.back+.5*long+.10, self.y1-.5*long-.05))
+        off = self.stairs is None or self.stairs[1]-(y+SHAFT[1]) > PASS
         self.fire = None
         for end in (self.side, near):
             inner = self.x1 if end > 0 else self.x0
             box = (inner-out, y-.5*long, inner, y+.5*long) if end > 0 else (inner, y-.5*long, inner+out, y+.5*long)
             clear = self.yard['a']-.05 > box[2] or self.yard['b']+.05 < box[0] or box[3] < self.y1-1.0
+            # nor does it stand before the door of a shop
+            clear &= not any(not side and l+.05 < box[2] and l+1.01 > box[0] and box[1] < self.back+.8 for (l, _), side in zip(self.rooms, self.ways))
             over = self.stairs and box[3] > self.stairs[1]-.05 and box[2] > self.stairs[0] and box[0] < self.stairs[2]
-            if clear and not over and (not self.shops or box[1] > self.back+.04):
+            # nor at the end of the passage from the street
+            if self.shops:
+                clear &= not any(p['a']-.35 < box[2] and p['b']+.35 > box[0] for p in self.doors)
+            if clear and not over and (off or end != self.side) and (not self.shops or box[1] > self.back+.04):
                 self.fire, self.fire_end = box, end
                 break
         self.windows = self.lights(rng)
@@ -138,6 +154,18 @@ class Plan:
         """What is in the back wall, counted from its left as one sees it from the
         yard."""
         return sorted((dict(p, a=self.wide-p['b'], b=self.wide-p['a']) for p in [self.yard, *self.windows]), key=lambda p: p['a'])
+
+    def shaft(self):
+        """What the hood takes of the chamber."""
+        if not self.fire:
+            return None
+        a, b, c, e = self.fire
+        y = .5*(b+e)
+        return (c-SHAFT[0], y-SHAFT[1], c, y+SHAFT[1]) if self.fire_end > 0 else (a, y-SHAFT[1], a+SHAFT[0], y+SHAFT[1])
+
+    def chamber(self):
+        """Where one can stand above: the storey reaches out over the street."""
+        return self.x0, INNER-self.jetty, self.x1, self.y1
 
     # what the game asks
 
@@ -169,7 +197,23 @@ class Plan:
         out += [np.array([a, b, FLOOR-.02, c, e, top]) for a, b, c, e in self.walls]
         if self.stairs:
             out = house.shut(out, np.array([self.stairs[0], self.stairs[1], top-.2, self.stairs[2], self.stairs[3], top+.2]))
+            # the walls of the chamber. Over them lies the roof or the next storey.
+            j, high = self.jetty, top+self.over
+            out += [np.array(q, float) for q in ((0., -j-.04, top, w, .16-j, high), (0., d-.16, top, w, d+.04, high), (-.02, -j, top, .16, d, high),
+                                                 (w-.16, -j, top, w+.02, d, high), (0., -j, top-.10, w, .02, top+.10))]
+            q = self.shaft()
+            out += [np.array([*q[:2], top, *q[2:], high])] if q else []
         return out
+
+    def openings_above(self):
+        """The same for the chamber."""
+        z, y = SILL+self.high, -self.jetty-.05
+        hole = lambda p, y: [.5*(p['a']+p['b']), y, z+.5*(p['lo']+p['hi']), .5*(p['b']-p['a'])-.06, 0., .5*(p['hi']-p['lo'])]
+        out = [hole(p, y) for p in self.above if p.get('shut') != 'closed']
+        if self.dark:
+            out.append(hole(dict(a=.5*self.wide-.45, b=.5*self.wide+.45, lo=.9, hi=self.over-.55), self.deep+.05))
+        a, b, c, e = self.stairs
+        return out+[[.5*(a+c), .5*(b+e), z, .5*(c-a), 0., .05]]
 
     def openings(self):
         """Where the light of the house comes from: the middle, half its width along
@@ -264,28 +308,124 @@ def walls(h, plan):
 
 
 def stairs(h, plan):
-    """Steps of plank between two strings, steep as a ladder."""
+    """Steps of plank between two strings, steep as a ladder, and a landing at the
+    top from where one steps aside into the chamber."""
     if not plan.stairs:
         return
     m, rng = h.mesh, h.rng
     a, b, c, e = plan.stairs
-    top, n = SILL+h.high[0], plan.steps
+    top, n = plan.level, plan.steps
     way, foot = (1., a) if plan.side > 0 else (-1., c)
-    high, long = (top-FLOOR)/n, plan.run/n
+    flight = plan.run-LANDING
+    high, long = (top-FLOOR)/n, flight/(n-1)
     s = np.arange(1, n)
     oak = h.oak(n)*1.15
     x = foot+way*(s-.5)*long
     kit.beams(m, np.stack([x, 0*x+b+.05, FLOOR+s*high-.018], 1), np.stack([x, 0*x+e-.03, FLOOR+s*high-.018], 1),
               long+.045, .036, oak[1:], rng, cuts=3, edge=.008, hewn=.003)
+    end = foot+way*flight
     for y in (b+.03, e-.02):
-        kit.beams(m, [[foot-way*.02, y, FLOOR+.02]], [[foot+way*plan.run, y, top-.03]], .045, .25, h.oak(1), rng, cuts=5, edge=.008, hewn=.004)
-    # a rail for the hand on the open side
-    kit.beams(m, [[foot+way*.10, b+.03, FLOOR]], [[foot+way*.10, b+.03, FLOOR+1.05]], .07, .07, h.oak(1), rng, up=X, cuts=3, edge=.008)
-    kit.rods(m, [[foot+way*.10, b+.03, FLOOR+1.02]], [[foot+way*plan.run*.62, b+.03, min(FLOOR+1.02+.62*(top-FLOOR), top-.08)]], .022, h.oak(1), 'timber', 9)
+        kit.beams(m, [[foot-way*.02, y, FLOOR+.02]], [[end, y, top-.06]], .045, .25, h.oak(1), rng, cuts=5, edge=.008, hewn=.004)
+    # the landing: three planks on a bearer
+    x = end+way*LANDING*(np.arange(3)+.5)/3.
+    kit.beams(m, np.stack([x, 0*x+b, 0*x+top-.017], 1), np.stack([x, 0*x+e, 0*x+top-.017], 1), LANDING/3.-.004, .034, h.oak(3)*1.1, rng, cuts=3, edge=.006, hewn=.002)
+    kit.beams(m, [[end+way*.05, b, top-.09]], [[end+way*.05, e, top-.09]], .10, .11, h.oak(1), rng, cuts=2, edge=.010, hewn=.003)
+    # a rail for the hand on the open side, as far as the ceiling lets it go
+    kit.beams(m, [[foot+way*.05, b+.03, FLOOR]], [[foot+way*.05, b+.03, FLOOR+1.05]], .07, .07, h.oak(1), rng, up=X, cuts=3, edge=.008)
+    t = min((top-.20-FLOOR-1.02)/(top-FLOOR), .9)
+    kit.rods(m, [[foot+way*.05, b+.03, FLOOR+1.02]], [[foot+way*flight*t, b+.03, FLOOR+1.02+t*(top-FLOOR)]], .022, h.oak(1), 'timber', 9)
     # the sides of the opening in the floor above
-    z = top+.16
-    for p, q in (((a, b), (c, b)), ((a, e), (a, b)), ((c, b), (c, e))):
-        kit.flat(m, [[*p, top-.14], [*q, top-.14], [*q, z], [*p, z]], h.tone*.55, 'timber')
+    low, z = SILL+h.high[0]-.14, top-.004
+    ends = ((a, b), (c, b)), ((a, e), (a, b)), ((c, b), (c, e))
+    for p, q in ends:
+        kit.flat(m, [[*p, low], [*q, low], [*q, z], [*p, z]], h.tone*.55, 'timber')
+
+
+def chamber(h, plan):
+    """The room above: boards, a rail round the stairs, the shaft of the hood, and
+    the rafters, or the joists of a third storey."""
+    if not plan.stairs:
+        return
+    m, rng, w, d, j = h.mesh, h.rng, h.wide, h.deep, plan.jetty
+    a, b, c, e = plan.stairs
+    top = plan.level
+    cut = np.linspace(-j+.06, d-.08, int((d+j)/.235)+1)
+    rows, sizes = [], []
+    for y0, y1 in zip(cut[:-1], cut[1:]):
+        spans = [(.08, w-.08)]
+        if y1 > b+.01:
+            if y0 < b-.02:
+                y1 = b                           # sawn to the edge of the opening
+            else:
+                spans = [(.08, a), (c, w-.08)]
+        for l, r in spans:
+            if r-l > .03:
+                rows.append([.5*(l+r), .5*(y0+y1), top-.011])
+                sizes.append([.5*(r-l), .5*(y1-y0)-.0025, .011])
+    kit.boxes(m, rows, sizes, h.oak(len(rows))*np.exp(rng.normal(.10, .07, (len(rows), 1))), rng, bevel=.003, kind='timber', lay=0)
+    # the rail leaves the landing open
+    way, foot = (1., a) if plan.side > 0 else (-1., c)
+    end = foot+way*(plan.run-LANDING)
+    dark = lambda k=1: h.oak(k)*.95
+    posts = np.array([[foot-way*.03, b-.03], [.5*(foot+end), b-.03], [end, b-.03], [foot-way*.03, e-.06]])
+    kit.beams(m, np.column_stack([posts, np.full(4, top-.10)]), np.column_stack([posts, np.full(4, top+.94)]), .075, .075, dark(4), rng, up=X, cuts=3, edge=.009, hewn=.003)
+    for z, thick in ((.92, .07), (.48, .05)):
+        for p, q in ((posts[0], posts[2]), (posts[0], posts[3])):
+            kit.beams(m, [[*p, top+z]], [[*q, top+z]], thick, thick*.8, dark(), rng, cuts=3, edge=.008, hewn=.003)
+    shaft(h, plan)
+    if h.storeys > 2:
+        z = SILL+h.high[0]+h.high[1]
+        x = np.linspace(.2, w-.2, max(2, int(round((w-.4)/.44))+1))
+        k = len(x)
+        kit.beams(m, np.stack([x, np.full(k, .14-j), np.full(k, z-.070)], 1), np.stack([x, np.full(k, d-.10), np.full(k, z-.070)], 1),
+                  .150*rng.uniform(.88, 1.12, k), .105, dark(k)*.85, rng, cuts=3, edge=.012, hewn=.005, caps=False)
+        kit.beams(m, [[.1, .5*(d-j), z-.235]], [[w-.1, .5*(d-j), z-.235]], .20, .21, dark(), rng, cuts=6, edge=.016, hewn=.008)
+    else:
+        rafters(h, plan)
+
+
+def shaft(h, plan):
+    """The hood goes on through the chamber as a shaft of plaster."""
+    q = plan.shaft()
+    if not q:
+        return
+    a, b, c, e = q
+    low = plan.level-.03
+    high = SILL+h.high[0]+h.high[1]-(.02 if h.storeys > 2 else -.75)
+    tone = h.coat*[.80, .75, .68]
+    p = lambda x, y, z: np.array([x, y, z])
+    wall, out = (c, a) if plan.fire_end > 0 else (a, c)
+    faces = [[(out, e), (out, b)], [(wall, e), (out, e)], [(out, b), (wall, b)]]
+    for u, v in faces if plan.fire_end > 0 else [f[::-1] for f in faces]:
+        sheet(h.mesh, np.array([p(*u, low), p(*v, low), p(*v, high), p(*u, high)]), tone*h.rng.uniform(.95, 1.04), h, 6)
+
+
+def rafters(h, plan):
+    """The roof from below: rafters in pairs with collars, ties over the posts."""
+    import house
+    m, rng, w, d, j = h.mesh, h.rng, h.wide, h.deep, plan.jetty
+    front, mid = -h.out, .5*(d-h.out)
+    t = np.tan(house.PITCH)
+    k = max(2, int(round(w/.62))+1)
+    x = np.linspace(.16, w-.16, k)
+    oak = lambda k: h.oak(k)*.86
+    for y0, s in ((front-house.EAVE, 1.), (d+house.EAVE, -1.)):
+        a = np.stack([x, np.full(k, y0+s*.40), np.full(k, h.low+.40*t-.125)], 1)
+        b = np.stack([x, np.full(k, mid-s*.02), np.full(k, h.ridge-.15)], 1)
+        kit.beams(m, a, b, .105, .115, oak(k), rng, up=X, cuts=2, edge=.010, hewn=.004, caps=False)
+    z = h.eaves+.55*(h.ridge-h.eaves)
+    half = (h.ridge-.15-z)/t
+    kit.beams(m, np.stack([x, np.full(k, mid-half), np.full(k, z)], 1), np.stack([x, np.full(k, mid+half), np.full(k, z)], 1), .10, .11, oak(k), rng,
+              up=X, cuts=1, edge=.010, hewn=.004, caps=False)
+    line = h.posts[1:-1]
+    if len(line):
+        n = len(line)
+        kit.beams(m, np.stack([line, np.full(n, front+.03), np.full(n, h.eaves-.10)], 1), np.stack([line, np.full(n, d-.03), np.full(n, h.eaves-.10)], 1), .19, .21,
+                  oak(n), rng, cuts=6, edge=.016, hewn=.008, bow=np.tile([[0., 0., .06]], (n, 1)))
+    # the gables from within
+    for x0, u in ((.135, -Y), (w-.135, Y)):
+        o = np.array([x0, mid, h.eaves-.02])
+        kit.flat(m, [o-u*(mid-front), o+u*(mid-front), o+UP*((mid-front)*t+.02)], h.coat*[.74, .70, .64], 'render')
 
 
 def hearthstone(rng):
@@ -334,7 +474,7 @@ def hood(h, plan):
     out = -end
     # it stands on two brackets
     low, high = FLOOR+1.72, top-.02
-    f0, f1, b1, e1 = wall+out*.92, wall+out*.46, b+.5*(e-b)-.26, b+.5*(e-b)+.26
+    f0, f1, b1, e1 = wall+out*.92, wall+out*SHAFT[0], b+.5*(e-b)-SHAFT[1], b+.5*(e-b)+SHAFT[1]
     plaster = lambda: h.coat*[.66, .60, .53]*rng.uniform(.93, 1.05)
     for q in ([(f0, b), (f0, e), (f1, e1), (f1, b1)], [(wall, b), (f0, b), (f1, b1), (wall, b1)], [(f0, e), (wall, e), (wall, e1), (f1, e1)]):
         p = np.array([[*q[0], low], [*q[1], low], [*q[2], high], [*q[3], high]])
@@ -395,4 +535,5 @@ def build(h, plan):
     stairs(h, plan)
     hood(h, plan)
     smoke(h, plan)
+    chamber(h, plan)
     h.rng = kept

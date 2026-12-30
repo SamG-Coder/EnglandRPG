@@ -212,6 +212,25 @@ def fire(rng, k):
     return m
 
 
+def brazier(rng, k):
+    """A pan of iron on three legs with coals under ash, for a room without a hearth."""
+    mesh = Mesh()
+    kit.turned(mesh, [0., 0., .26], [(.05, .0), (.16, .015), (.215, .07), (.235, .13), (.240, .135), (.225, .135), (.205, .08), (.15, .035), (0., .030)], made.IRON,
+               'iron', 26, .6, soft=True)
+    for a in np.arange(3)*2.*np.pi/3+.4:
+        way = np.array([np.cos(a), np.sin(a), 0.])
+        kit.rods(mesh, [way*.25], [way*.17+UP*.30], .011, made.IRON, 'iron', 8, .6)
+    for s in (-1., 1.):
+        t = np.linspace(0., np.pi, 9)
+        made.tube(mesh, np.stack([s*(.235+.05*np.sin(t)), .06*np.cos(t), 0*t+.375], 1), .008, made.IRON, 'iron', 6, .6)
+    n = 46
+    a, far = rng.uniform(0., 6.28, n), .185*np.sqrt(rng.random(n))
+    at = np.stack([far*np.cos(a), far*np.sin(a), .345+.035*(1.-(far/.19)**2)+rng.normal(0., .006, n)], 1)
+    tone = np.where(rng.random((n, 1)) < .6, [.27, .255, .24], [.035, .030, .028])
+    street.lumps(mesh, at, rng.uniform(.014, .034, n), tone, rng, .5, 'plain')
+    return mesh
+
+
 def kettle(rng, k):
     """The pot that hangs from the trammel, its rim at zero."""
     mesh = Mesh()
@@ -373,7 +392,7 @@ PIECES = {
     'settle': (2, .76, .25, 1.2, settle), 'cupboard': (2, .57, .22, 1.6, cupboard), 'crockery': (3, .66, .14, .5, crockery),
     'hooks': (4, .74, .16, .3, hooks), 'bed': (3, 1.09, .60, .75, bed), 'wide bed': (1, 1.09, .77, .75, wide_bed),
     'pallet': (2, 1.12, .58, .32, pallet),
-    'cradle': (2, .44, .31, .60, cradle), 'fire': (3, .48, .50, .60, fire), 'kettle': (2, .16, .16, .2, kettle), 'sparks': (2, .22, .40, .5, sparks),
+    'cradle': (2, .44, .31, .60, cradle), 'fire': (3, .48, .50, .60, fire), 'kettle': (2, .16, .16, .2, kettle), 'brazier': (1, .29, .27, .4, brazier), 'sparks': (2, .22, .40, .5, sparks),
     'stack': (2, .49, .25, .65, stack), 'water': (2, .29, .29, .45, water), 'wash stand': (1, .24, .24, .95, wash),
     'spinning': (2, .62, .24, 1.0, spinning), 'casks': (2, .76, .42, .75, casks), 'sacks': (2, .70, .27, .60, sacks), 'bale': (2, .48, .32, .62, bale),
     'hanging': (4, .2, .2, .8, hanging), 'branch': (1, .3, .3, .6, branch), 'painted cloth': (3, .88, .05, .1, painted),
@@ -429,13 +448,16 @@ def measures(name):
 class Home:
     """One house, in its own axes as in within.Plan, and what stands in it."""
 
+    base = FLOOR                 # what it stands on
+    south = 0.                   # where its map of the floor begins
+
     def __init__(self, city, h, origin, along, size=1.):
         self.city, self.h, self.plan, self.size = city, h, h.plan, size
         a = unit(np.asarray(along, float)[:2])
         self.turn = np.array([[a[0], -a[1]], [a[1], a[0]]])
         self.yaw, self.origin = float(np.arctan2(a[1], a[0])), np.asarray(origin, float)
-        self.rng = city.lone('home', *np.round(self.origin[:2], 2))
-        self.last, self.shut, self.stands = {}, [], []
+        self.rng = city.lone(type(self).__name__.lower(), *np.round(self.origin[:2], 2))
+        self.last, self.shut, self.hung = {}, [], []
         self.top = within.SILL+h.high[0]
         self.map()
 
@@ -452,13 +474,16 @@ class Home:
         p = self.plan
         self.shape = int(np.ceil(p.wide/CELL)), int(np.ceil(p.deep/CELL))
         self.free = np.zeros(self.shape, bool)
-        self.free[self.cells((p.x0, p.y0, p.x1, p.y1))] = True
+        self.free[self.cells((p.x0, p.y0, p.x1, p.y1), .35)] = True
         for q in p.shut():
             self.free[self.cells(q)] = False
         for l, r in p.rooms:                    # a shop has goods of its own
             self.free[self.cells((l, 0., r, within.SHOP))] = False
         # where the leaves of its doors swing, nothing stands
         self.kept = [(q['a']-.02, 0., q['b'], p.y0+.86) for q in p.doors]+[(p.yard['a'], p.y1-.80, p.yard['b']+.02, p.deep)]
+        if p.stairs:
+            a, b, c, e = p.stairs
+            self.kept.append((a-.85, b, a, e) if p.side > 0 else (c, b, c+.85, e))
         # from where to where one has to come
         self.must = [(.5*(q['a']+q['b']), p.y0+.35) for q in p.doors[:1]]
         self.must.append((.5*(p.yard['a']+p.yard['b']), p.y1-.35))
@@ -469,9 +494,12 @@ class Home:
         for (l, r), side in zip(p.rooms, p.ways):
             self.must.append((l+.53, p.back+.35) if not side else (r+.35, .81) if side > 0 else (l-.35, .81))
 
-    def cells(self, box):
-        lo = np.maximum(np.floor(np.array(box[:2])/CELL+.35).astype(int), 0)
-        hi = np.ceil(np.array(box[2:])/CELL-.35).astype(int)
+    def cells(self, box, less=0.):
+        """The cells that a rectangle touches, or only those of which it takes more
+        than that share."""
+        zero = np.array([0., self.south])
+        lo = np.maximum(np.floor((np.array(box[:2])-zero)/CELL+less+1e-6).astype(int), 0)
+        hi = np.ceil((np.array(box[2:])-zero)/CELL-less-1e-6).astype(int)
         return slice(lo[0], max(hi[0], lo[0]+1)), slice(lo[1], max(hi[1], lo[1]+1))
 
     def joined(self, free):
@@ -480,7 +508,7 @@ class Home:
         ways, _ = ndimage.label(wide, np.ones((3, 3)))
         on = set()
         for p in self.must:
-            i, j = (int(np.clip(q/CELL, 0, n-1)) for q, n in zip(p, self.shape))
+            i, j = (int(np.clip((q-o)/CELL, 0, n-1)) for q, o, n in zip(p, (0., self.south), self.shape))
             near = ways[max(i-2, 0):i+3, max(j-2, 0):j+3]
             here = set(near[near > 0].tolist())
             on = here if not on else on & here
@@ -488,13 +516,17 @@ class Home:
                 return False
         return True
 
-    def room_for(self, box, slack=.0):
+    def room(self):
         p = self.plan
-        if box[0] < p.x0-.03 or box[1] < p.y0-.03 or box[2] > p.x1+.03 or box[3] > p.y1+.03:
+        return p.x0, p.y0, p.x1, p.y1
+
+    def room_for(self, box):
+        a, b, c, e = self.room()
+        if box[0] < a-.03 or box[1] < b-.03 or box[2] > c+.03 or box[3] > e+.03:
             return False
         if any(q[0] < box[2] and q[2] > box[0] and q[1] < box[3] and q[3] > box[1] for q in self.kept):
             return False
-        part = self.free[self.cells(box)]
+        part = self.free[self.cells(box, .35)]
         return part.size > 0 and part.all()
 
     def takes(self, box, block=True):
@@ -521,7 +553,7 @@ class Home:
         self.last[name] = k
         title = titled(name, k)
         make = PIECES[name][4] if name in PIECES else shops.STOCK[name][3]
-        spot = self.there([*at, FLOOR+z])
+        spot = self.there([*at, self.base+z])
         self.city.prototype(title, lambda: wares.righted(make(self.city.lone(title), k))).append(
             [*spot, self.yaw+float(np.arctan2(front[0], -front[1]))+turn, scale*self.size, 0., 0.])
 
@@ -547,6 +579,9 @@ class Home:
             at = max(at, r+within.THICK)
         return out
 
+    def high_ones(self):
+        return self.plan.stairs, self.plan.fire
+
     def against(self, name, high=0., where=None, tries=14, deep=None, block=True, gap=.02):
         """A thing with its back to a wall of the hall, where there is room for it.
         Says where it stands and which way it looks."""
@@ -571,15 +606,14 @@ class Home:
             box = (*(mid-size), *(mid+size))
             if high:
                 # it hangs over whatever stands below it, but over nothing that is high
-                if any(q[0] < box[2] and q[2] > box[0] and q[1] < box[3] and q[3] > box[1] for q in getattr(self, 'hung', [])):
+                if any(q[0] < box[2] and q[2] > box[0] and q[1] < box[3] and q[3] > box[1] for q in self.hung):
                     continue
-                p = self.plan
-                if any(q and q[0]-.1 < box[2] and q[2]+.1 > box[0] and q[1]-.1 < box[3] and q[3]+.1 > box[1] for q in (p.stairs, p.fire)):
+                if any(q and q[0]-.1 < box[2] and q[2]+.1 > box[0] and q[1]-.1 < box[3] and q[3]+.1 > box[1] for q in self.high_ones()):
                     continue
-                self.hung = getattr(self, 'hung', [])+[box]
+                self.hung.append(box)
                 self.put(name, c-front*off, high, front)
                 return c, front
-            if any(q[0] < box[2] and q[2] > box[0] and q[1] < box[3] and q[3] > box[1] for q in getattr(self, 'hung', [])) and tall > 1.2:
+            if any(q[0] < box[2] and q[2] > box[0] and q[1] < box[3] and q[3] > box[1] for q in self.hung) and tall > 1.2:
                 continue
             if self.takes(box, block):
                 self.put(name, c if name in LEAN else mid, 0., front)
@@ -620,7 +654,7 @@ class Home:
 
     def hang(self, many):
         """Food and herbs from the joists, near the hearth and out of the way of heads."""
-        p, z = self.plan, self.top-.15-FLOOR
+        p, z = self.plan, self.top-.15-self.base
         for _ in range(many):
             x, y = self.rng.uniform(p.x0+.3, p.x1-.3), self.rng.uniform(p.back+.3, p.y1-.3)
             if p.stairs and p.stairs[0]-.4 < x < p.stairs[2]+.4 and y > p.stairs[1]-.4:
@@ -636,6 +670,7 @@ class Home:
         """The hearth itself, its fire and what is used at it."""
         p, rng = self.plan, self.rng
         if not p.fire:
+            self.middle('brazier')
             return
         a, b, c, e = p.fire
         wall, mid, end = (c if p.fire_end > 0 else a), .5*(b+e), p.fire_end
@@ -815,3 +850,84 @@ class Home:
         high = .5*(self.top-FLOOR)
         return dict(center=self.there([.5*p.wide, .5*p.deep, FLOOR+high]).tolist(), angle=self.yaw, stops=3.7, openings=holes,
                     half=[(.5*p.wide-.14)*self.size, (.5*p.deep-.14)*self.size, high*self.size])
+
+
+class Chamber(Home):
+    """The room over the hall, where they sleep and keep what they do not need every
+    day. It reaches out over the street as far as its storey does."""
+
+    def __init__(self, below):
+        self.below, self.base, self.south = below, below.plan.level, -below.plan.jetty
+        super().__init__(below.city, below.h, below.origin, below.turn[:, 0], below.size)
+        self.top = within.SILL+sum(below.h.high[:2])
+
+    def room(self):
+        return self.plan.chamber()
+
+    def map(self):
+        p = self.plan
+        a, b, c, e = p.stairs
+        self.shape = int(np.ceil(p.wide/CELL)), int(np.ceil((p.deep-self.south)/CELL))
+        self.free = np.zeros(self.shape, bool)
+        self.free[self.cells(p.chamber(), .35)] = True
+        shaft = p.shaft()
+        for q in ((a-.05, b-.05, c+.05, e), shaft):
+            if q:
+                self.free[self.cells(q)] = False
+        if shaft:
+            self.shut.append(shaft)
+        # off the landing, and to the windows over the street
+        head = c-.5*within.LANDING if p.side > 0 else a+.5*within.LANDING
+        self.kept = [(head-.42, b-.72, head+.42, b)]
+        self.must = [(head, b-.40), (.5*p.wide, self.south+.62), (.5*p.wide, b-.45)]
+
+    def high_ones(self):
+        return self.plan.stairs, self.plan.shaft()
+
+    def sides(self):
+        p = self.plan
+        x0, y0, x1, y1 = p.chamber()
+        lights = [(q['a']-.03, q['b']+.03) for q in p.above]
+        back = [(p.stairs[0]-.05, p.stairs[2]+.05)]
+        return [((x0, y1), (x1, y1), (0., -1.), back, [], TIMBER), ((x0, y0), (x0, y1), (1., 0.), [], [], TIMBER),
+                ((x1, y1), (x1, y0), (-1., 0.), [], [], TIMBER), ((x1, y0), (x0, y0), (0., 1.), [], lights, TIMBER)]
+
+    def furnish(self, kind):
+        """Beds first, for as many as live there, then what stands round them."""
+        rng = self.rng
+        self.kind = kind
+        beds = dict(rich=['wide bed', 'bed'], poor=['pallet', 'pallet'], ale=['bed', 'bed', 'pallet'], store=[]).get(kind, ['bed', 'bed'] if rng.random() < .55 else ['bed', 'pallet'])
+        for name in beds:
+            self.against(name, tries=30)
+        if kind == 'store':
+            for name in ('bale', 'sacks', 'bale', 'chest', 'cask', 'basket'):
+                self.against(name)
+        self.against('chest')
+        if kind == 'rich':
+            self.against('chest')
+            self.against('wash stand')
+        if rng.random() < .30:
+            self.against('cradle')
+        self.against('stool')
+        self.against('hooks', 1.50)
+        self.against('basket') if rng.random() < .5 else self.against('spinning')
+        for _ in range(int(rng.integers(1, 3))):
+            self.against('boots', block=False)
+        return self
+
+    def loft(self):
+        """What the game has to know of the stairs and of this room."""
+        p, s = self.plan, self.size
+        scaled = lambda q: [round(float(v)*s, 4) for v in q]
+        return dict(at=np.round(self.origin[:2], 4).tolist(), yaw=round(self.yaw, 5), foot=round(float(self.origin[2]+FLOOR*s), 4),
+                    level=round(float(self.origin[2]+p.level*s), 4), room=scaled(p.chamber()), stairs=scaled(p.stairs), east=p.side > 0,
+                    steps=p.steps, landing=round(within.LANDING*s, 4), solids=[scaled(q) for q in self.shut])
+
+    def interior(self):
+        p = self.plan
+        level = lambda v: (self.turn@np.array(v, float)*self.size).tolist()
+        holes = [[*self.there(q[:3]).tolist(), *level(q[3:5]), q[5]*self.size] for q in p.openings_above()]
+        a, b, c, e = p.chamber()
+        high = .5*(self.top-self.base)
+        return dict(center=self.there([.5*(a+c), .5*(b+e), self.base+high]).tolist(), angle=self.yaw, stops=3.7, openings=holes,
+                    half=[(.5*(c-a)+.08)*self.size, (.5*(e-b)+.08)*self.size, (high+.5)*self.size])

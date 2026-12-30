@@ -80,6 +80,9 @@ pub struct Site {
     /// The doors of the houses that he can enter.
     #[serde(default)]
     pub doors: Vec<Door>,
+    /// The stairs of those houses and the rooms above.
+    #[serde(default)]
+    pub lofts: Vec<crate::footing::lofts::Loft>,
     /// Louvres that smoke: where, and how thick the smoke is, up to one.
     #[serde(default)]
     pub smokes: Vec<[f32; 4]>,
@@ -140,6 +143,8 @@ pub struct Door {
     pub house: u32,
     /// It never opens.
     pub barred: bool,
+    /// Somebody sells there, so it is never locked by day.
+    pub tended: bool,
 }
 
 /// One side of a street, along its houses.
@@ -419,6 +424,10 @@ impl Site {
                 }),
             "invalid door"
         );
+        ensure!(
+            self.lofts.len() <= ROOMS && crate::footing::lofts::Loft::check(&self.lofts),
+            "invalid upper room"
+        );
         crate::people::check_seats(&self.seats)?;
         ensure!(
             self.interiors.len() <= ROOMS
@@ -674,6 +683,7 @@ mod tests {
             patches: BTreeMap::new(),
             solids: Default::default(),
             doors: vec![],
+            lofts: vec![],
             looks: BTreeMap::new(),
             instances: vec![],
             trough: None,

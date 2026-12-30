@@ -107,7 +107,7 @@ class City:
         # the ground of houses that nobody can enter, where a street runs under one
         self.closed = []
         # the leaves of the doors that one can go through, and who lives behind them
-        self.hung, self.homes = [], []
+        self.hung, self.homes, self.lofts = [], [], []
         # what people come for: doors, shop boards, stalls and carts
         self.doors, self.counters, self.sellers, self.stalls, self.carts = [], [], [], [], []
         # what shines and smokes, and the parts that shine
@@ -235,7 +235,8 @@ class City:
             self.closed.append(ground)
             return
         goes, number = self.opens(row, mid), len(self.homes)+1
-        doors.hang(self, h, o, d, size, number if goes else 0, not goes)
+        ale = not h.shops and any(np.hypot(*(q-o[:2]-d*.5*h.wide*size)) < .5*h.wide*size+.4 for q in self.ales)
+        doors.hang(self, h, o, d, size, number if goes else 0, not goes, ale or bool(h.shops))
         if not goes:
             self.closed.append(ground)
             return
@@ -249,11 +250,15 @@ class City:
         edge = [0., *(x for q in p.doors for x in (q['a']+.065, q['b']-.065)), w]
         walls += [(a, -.03, b, within.INNER) for a, b in zip(edge[::2], edge[1::2])]
         self.taken += it.shapes(walls+p.shut())
-        ale = not h.shops and any(np.hypot(*(q-it.there((.5*w, 0.)))) < .5*w*size+.4 for q in self.ales)
         it.furnish(trades[0] if trades else None, ale)
         self.taken += it.shapes(it.shut)
         self.interiors.append(it.interior())
         self.homes.append(it)
+        if p.stairs:
+            up = household.Chamber(it)
+            up.furnish(it.kind)
+            self.interiors.append(up.interior())
+            self.lofts.append(up.loft())
 
     def lived_in(self, h, origin, along, size=1.):
         """The rooms behind its windows, and the smoke of its hearth."""
@@ -1269,7 +1274,7 @@ class City:
                     height_mm=high.ravel() if high.size > 8_000_000 else high.ravel().tolist(), barriers=np.round(boxes, 3).tolist(), plants=trees,
                     patches={k: np.round(np.array(v, float), 4).tolist()
                              for k, v in sorted(self.patches.items())},
-                    looks=dict(sorted(self.looks.items())), solids=solids.of(self), doors=self.hung)
+                    looks=dict(sorted(self.looks.items())), solids=solids.of(self), doors=self.hung, lofts=self.lofts)
         if waters:
             site.update(waters=waters, deep=np.round(deep, 3).tolist())
         return site, dict(eye=eye, aim=[0., 0., 6.])

@@ -52,8 +52,9 @@ def title(k, look):
     return f'Door {k:02} {look+1}'
 
 
-def hang(city, h, origin, along, size, house, barred=False):
-    """The leaves of one house. Those of one that nobody may enter stay shut."""
+def hang(city, h, origin, along, size, house, barred=False, tended=False):
+    """The leaves of one house. Those of one that nobody may enter stay shut, and
+    one is tended where somebody sells by day."""
     a = kit.unit(np.asarray(along, float)[:2])
     turn = np.array([[a[0], -a[1]], [a[1], a[0]]])
     origin = np.asarray(origin, float)
@@ -75,7 +76,7 @@ def hang(city, h, origin, along, size, house, barred=False):
         rows = city.prototype(name, lambda: leaf(city.lone(name), HIGH[k], look))
         rows.append([*spot, yaw, scale*size, 0., 0.])
         city.hung.append(dict(leaf=name, copy=len(rows)-1, at=np.round(spot, 4).tolist(), yaw=round(yaw, 5), size=round(scale*size, 5),
-                              wide=round(it['wide']*size, 4), high=round(HIGH[k]*scale*size, 4), house=house, barred=bool(barred or it['yard'])))
+                              wide=round(it['wide']*size, 4), high=round(HIGH[k]*scale*size, 4), house=house, barred=bool(barred or it['yard']), tended=bool(tended)))
 
 
 def moving(city):
