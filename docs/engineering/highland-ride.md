@@ -54,7 +54,7 @@ The day decides what happens on a leg, so the same day always brings the same, a
 
 | Event | What he can do | If he does nothing |
 | --- | --- | --- |
-| Toll in the forest | pay two pence, or leave it to the carter | the carter pays |
+| Toll in the forest | pay twopence, or leave it to the carter | the carter pays |
 | Search at the border | let them look, or pay four pence for looking away. They keep armour and what is more than a noble | they look |
 | Robbers | pay, or get down and fight with the usual fight | they take the money |
 | A wheel comes off | get down and lift, for a penny | the carter does it alone after 75 seconds |

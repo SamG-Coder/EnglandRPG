@@ -151,6 +151,7 @@ but
 butt
 buy
 buying
+calf
 call
 called
 calved
@@ -273,6 +274,7 @@ dozen
 draw
 drawn
 drew
+drier
 drif
 drink
 drive
@@ -341,6 +343,7 @@ fast
 faster
 fat
 father
+fathom
 fault
 february
 feed
@@ -497,6 +500,7 @@ hit
 hitting
 hold
 holding
+hole
 home
 honest
 hope
@@ -511,6 +515,7 @@ hung
 hungry
 hurry
 hurt
+husband
 hut
 i'd
 i'll
@@ -545,6 +550,7 @@ key
 kick
 kill
 killed
+kin
 kind
 kingdom
 kitchen
@@ -789,9 +795,11 @@ presently
 price
 promise
 promised
+prop
 properly
 pull
 pulled
+push
 pushe
 pushing
 put
@@ -805,6 +813,7 @@ quickly
 quiet
 quieter
 rack
+rail
 rain
 rained
 raining
@@ -1161,6 +1170,8 @@ upward
 upwind
 use
 used
+usual
+usually
 valley
 verse
 very
@@ -1176,6 +1187,7 @@ walking
 want
 wanted
 warm
+warmer
 was
 wash
 washed
