@@ -3,6 +3,7 @@
 //! the yard of the stable in the form of the village, tools/city/annex.py what
 //! was put into its rooms, and tools/way/make.py the lane that leads away to
 //! York, which also cuts into the ground of the village and goes on beyond it.
+//! tools/way/wharram.py adds holdings all over the village and what lies round it.
 //! Only the living village has them. Their surfaces take the maps of the village
 //! by their names and can bring charts of their own, as a painted wall does.
 use super::{
@@ -44,6 +45,9 @@ struct Header {
     #[serde(default)]
     charts: Vec<String>,
     ground: Field,
+    /// More pieces of ground that lie apart.
+    #[serde(default)]
+    fields: Vec<Field>,
     barriers: Vec<[f32; 4]>,
     interiors: Vec<Interior>,
     /// Meshes that stand in several places, its own and those of the village.
@@ -67,6 +71,12 @@ struct Header {
     /// `Site::fires`.
     #[serde(default)]
     fires: Vec<[f32; 4]>,
+    /// Where smoke rises, and the walls of its own meshes that have copies, as in
+    /// the site.
+    #[serde(default)]
+    smokes: Vec<[f32; 4]>,
+    #[serde(default)]
+    solids: BTreeMap<String, Vec<[f32; 6]>>,
 }
 
 /// So far below its place the old ground lies there, where nobody sees it.
@@ -168,10 +178,8 @@ impl Annex {
     /// Take away what grows where it will stand, and add what it plants of
     /// the village's own meshes. This goes before `Site::place`.
     pub fn clear(&mut self, site: &mut Site) -> Result<()> {
-        let bare = |x: f32, y: f32| {
-            let mut outlines = self.header.bare.iter();
-            outlines.any(|outline| inside(outline, Vec2::new(x, y)))
-        };
+        let outlines = Outlines::new(&self.header.bare);
+        let bare = |x: f32, y: f32| outlines.hold(Vec2::new(x, y));
         for (name, rows) in &mut site.patches {
             if let Some(looks) = site.looks.get_mut(name) {
                 let mut rows = rows.iter();
@@ -262,7 +270,12 @@ impl Annex {
             site.patches.insert(name, rows);
         }
         widen(site, &self.header.ground)?;
-        raise(site, &self.header.ground, &self.header.sunk)?;
+        let sunk = Outlines::new(&self.header.sunk);
+        for field in std::iter::once(&self.header.ground).chain(&self.header.fields) {
+            raise(site, field, &sunk)?;
+        }
+        site.smokes.append(&mut self.header.smokes);
+        site.solids.append(&mut self.header.solids);
         site.barriers.append(&mut self.header.barriers);
         site.interiors.append(&mut self.header.interiors);
         site.lamps.append(&mut self.header.lamps);
@@ -282,6 +295,7 @@ impl Annex {
         if self.header.sunk.is_empty() {
             return;
         }
+        let sunk = Outlines::new(&self.header.sunk);
         for part in &scene.parts {
             if part.kind != Kind::Static || !part.name.starts_with("Ground |") {
                 continue;
@@ -292,13 +306,34 @@ impl Annex {
             own.dedup();
             for id in own {
                 let at = &mut scene.vertices[id as usize].position;
-                if (self.header.sunk.iter())
-                    .any(|outline| inside(outline, at.truncate().truncate()))
-                {
+                if sunk.hold(at.truncate().truncate()) {
                     at.z -= UNDER;
                 }
             }
         }
+    }
+}
+
+/// Closed outlines, each with the lower and the upper corner round it. Most
+/// points of the village lie in none of them.
+struct Outlines<'a>(Vec<([Vec2; 2], &'a [[f32; 2]])>);
+
+impl<'a> Outlines<'a> {
+    fn new(all: &'a [Vec<[f32; 2]>]) -> Self {
+        let round = |outline: &'a Vec<[f32; 2]>| {
+            let points = || outline.iter().copied().map(Vec2::from);
+            let low = points().fold(Vec2::INFINITY, Vec2::min);
+            let high = points().fold(Vec2::NEG_INFINITY, Vec2::max);
+            ([low, high], outline.as_slice())
+        };
+        Self(all.iter().map(round).collect())
+    }
+
+    /// Whether a point lies in one of them.
+    fn hold(&self, p: Vec2) -> bool {
+        self.0.iter().any(|([low, high], outline)| {
+            p.cmpge(*low).all() && p.cmple(*high).all() && inside(outline, p)
+        })
     }
 }
 
@@ -341,7 +376,7 @@ fn widen(site: &mut Site, field: &Field) -> Result<()> {
 
 /// Feet stand on whichever ground is higher, and within the outlines on the new
 /// one.
-fn raise(site: &mut Site, field: &Field, sunk: &[Vec<[f32; 2]>]) -> Result<()> {
+fn raise(site: &mut Site, field: &Field, sunk: &Outlines) -> Result<()> {
     let at = (Vec2::from(field.lower) - Vec2::from(site.lower)) / site.pitch;
     let [w, h] = field.shape;
     let [x, y] = at.round().to_array().map(|v| v as usize);
@@ -357,7 +392,7 @@ fn raise(site: &mut Site, field: &Field, sunk: &[Vec<[f32; 2]>]) -> Result<()> {
         let first = (y + row) * site.shape[0] + x;
         for (column, (old, &new)) in (site.height_mm[first..].iter_mut().zip(heights)).enumerate() {
             let at = Vec2::new(column as f32, row as f32) * site.pitch + Vec2::from(field.lower);
-            let only = sunk.iter().any(|outline| inside(outline, at));
+            let only = sunk.hold(at);
             *old = if only { new } else { new.max(*old) };
         }
     }
