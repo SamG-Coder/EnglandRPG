@@ -58,12 +58,13 @@ def faces(p, n):
         near = abs(gap).argmin(1)
         turn = np.where(abs(gap[np.arange(len(p)), near]) < 14., main[near], turn)
     for k in np.unique(turn):
-        q = p[turn == k]
-        o = np.array([np.cos(np.radians(5.*k)), np.sin(np.radians(5.*k))])
+        q, look = p[turn == k], n[(turn == k) & flat] if (flat & (turn == k)).any() else n[turn == k]
+        o = look.mean(0)
+        o /= np.hypot(*o)
         d = np.array([-o[1], o[0]])
-        off = np.round(q[:, :2]@o/.10).astype(int)
-        for far in np.unique(off):
-            r = q[off == far]
+        # Its stones stand out more or less. A buttress is another face.
+        q = q[np.argsort(q[:, :2]@o, kind='stable')]
+        for r in np.split(q, np.flatnonzero(np.diff(q[:, :2]@o) > .05)+1):
             s = np.sort(r[:, :2]@d)
             for part in np.split(s, np.flatnonzero(np.diff(s) > 2.4)+1):
                 if len(part) > 1 and part[-1]-part[0] > .12:
@@ -92,10 +93,10 @@ def below(mesh, row, foot, ground, rng):
             continue
         deep = min(over.max(), DEEP)+INTO
         base = min(low, low+slope*long)-deep
-        # It begins behind the lowest stones, so that no slot is left under one that ends higher.
-        top = lambda s: low+slope*np.asarray(s)+.12-base
+        # It stands a little before the wall, as footings do, and hides the uneven foot of that.
+        top = lambda s: low+slope*np.asarray(s)+.05-base
         high = float(top(np.array([0., long])).max())
-        stone.wall(mesh, (*(at-.012*o), base), (*d, 0.), (*o, 0.), long, high, rng, top=top if abs(slope*long) > .02 else None)
+        stone.wall(mesh, (*(at+.015*o-.015*d), base), (*d, 0.), (*o, 0.), long+.03, high, rng, top=top if abs(slope*long) > .02 else None)
         built += 1
     return built
 

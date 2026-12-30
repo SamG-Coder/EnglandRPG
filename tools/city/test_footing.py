@@ -42,7 +42,7 @@ class Footings(unittest.TestCase):
     def test_a_church_on_a_slope_has_no_air_below_it(self):
         city, mesh = City(), kit.Mesh()
         city.stock['Church 24'] = block()
-        for yaw in (0., .7):
+        for yaw in (0., .31, .7):
             city.patches['Church 24'] = [[2., 1., 0., yaw, 1.1, 0., 0.]]
             mesh = kit.Mesh()
             built, gone = footing.lay(city, mesh)
@@ -52,7 +52,7 @@ class Footings(unittest.TestCase):
             hangs = foot[footing.air(foot, city.ground) > footing.HANGS]
             self.assertGreater(len(hangs), 4)
             for p in hangs:
-                below = v[np.hypot(*(v[:, :2]-p[:2]).T) < .45]
+                below = v[np.hypot(*(v[:, :2]-p[:2]).T) < .30]
                 self.assertLess(footing.air(below, city.ground).min(), 0., p)
                 self.assertGreater(below[:, 2].max(), p[2]-1.2*footing.FOOT, p)
 
