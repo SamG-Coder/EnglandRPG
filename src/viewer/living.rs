@@ -23,6 +23,7 @@ use std::path::PathBuf;
 pub(super) mod crossing;
 mod debt;
 mod doom;
+mod doors;
 mod dress;
 mod eat;
 mod fight;
@@ -333,6 +334,7 @@ struct Systems {
     watching: watching::Watching,
     doom: doom::Doom,
     swim: swim::Swim,
+    doors: doors::Doors,
 }
 
 /// The systems that need nothing but people, horses and the ground, by their
@@ -340,9 +342,9 @@ struct Systems {
 const ANYWHERE: [usize; 12] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 20];
 /// Those that work in York as well: its sellers, its law, and what that does to
 /// him.
-const CITY: [usize; 3] = [11, 13, 19];
+const CITY: [usize; 4] = [11, 13, 19, 21];
 
-fn works_at<S>(place: Place, all: [S; 21]) -> impl Iterator<Item = (usize, S)> {
+fn works_at<S>(place: Place, all: [S; 22]) -> impl Iterator<Item = (usize, S)> {
     let here = move |who| {
         let own = match place {
             Place::Wharram => true,
@@ -357,7 +359,7 @@ fn works_at<S>(place: Place, all: [S; 21]) -> impl Iterator<Item = (usize, S)> {
 impl Systems {
     /// Those that work here, each with its number.
     fn all(&self) -> impl Iterator<Item = (usize, &dyn System)> {
-        let all: [&dyn System; 21] = [
+        let all: [&dyn System; 22] = [
             &self.folk,
             &self.fight,
             &self.hours,
@@ -379,13 +381,14 @@ impl Systems {
             &self.watching,
             &self.doom,
             &self.swim,
+            &self.doors,
         ];
         works_at(self.place, all)
     }
 
     fn all_mut(&mut self) -> impl Iterator<Item = (usize, &mut dyn System)> {
         let place = self.place;
-        let all: [&mut dyn System; 21] = [
+        let all: [&mut dyn System; 22] = [
             &mut self.folk,
             &mut self.fight,
             &mut self.hours,
@@ -407,6 +410,7 @@ impl Systems {
             &mut self.watching,
             &mut self.doom,
             &mut self.swim,
+            &mut self.doors,
         ];
         works_at(place, all)
     }
@@ -646,6 +650,7 @@ impl Living {
         self.systems.rest.settle(scene);
         self.systems.eat.settle(scene);
         self.systems.swim.settle(scene);
+        self.systems.doors.settle(scene);
         (self.systems.dress).settle(scene, &self.cast, &self.kinds, &self.parish);
         self.sight.settle(scene);
         if let Some(player) = scene.actors.first() {
@@ -993,7 +998,8 @@ impl Living {
         let swims = self.systems.swim.heard(ears);
         let hoof = self.systems.horses.heard(ears);
         let strike = doom.1.or(work.1).or(watch).or(fight.1).or(wood);
-        let strike = strike.or(swims).or(hoof);
+        let door = self.systems.doors.heard(ears);
+        let strike = strike.or(swims).or(hoof).or(door);
         (swish.unwrap_or_default(), strike)
     }
 

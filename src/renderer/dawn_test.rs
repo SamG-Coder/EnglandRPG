@@ -101,6 +101,8 @@ fn village() -> Result<Scene> {
             barriers: vec![],
             plants: vec![],
             patches: Default::default(),
+            solids: Default::default(),
+            doors: vec![],
             looks: Default::default(),
             instances: vec![],
             trough: None,

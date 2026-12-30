@@ -18,7 +18,12 @@ use std::{
 // Two consecutive vec4s per rectangular aperture in shaders/frame.glsl.
 const MAX_OPENINGS: usize = 24;
 pub const WINDOW_WORDS: usize = MAX_OPENINGS * 2;
+/// Volumes that make one room, for shaders/frame.glsl.
 pub const MAX_INTERIORS: usize = 128;
+/// Rooms of one place. The picture asks only for the one round the lens.
+const ROOMS: usize = 8192;
+/// Doors of one place that he can go through.
+const DOORS: usize = 16_384;
 
 // Limit each buffer independently. The vertex buffer must stay within
 // a signed 2 GiB storage range, even with all planted meshes loaded.
@@ -58,6 +63,10 @@ pub struct Site {
     /// How the copies of a patch look, one number for each. See looks.glsl.
     #[serde(default)]
     pub looks: BTreeMap<String, Vec<u16>>,
+    /// What stops a hand, a lens and a look at the copies of a patch: boxes in
+    /// its own axes, each from its lower to its upper corner.
+    #[serde(default)]
+    pub solids: BTreeMap<String, Vec<[f32; 6]>>,
     #[serde(skip)]
     pub instances: Vec<Placement>,
     #[serde(default)]
@@ -68,6 +77,9 @@ pub struct Site {
     pub fires: Vec<[f32; 4]>,
     #[serde(default)]
     pub interiors: Vec<Interior>,
+    /// The doors of the houses that he can enter.
+    #[serde(default)]
+    pub doors: Vec<Door>,
     /// Louvres that smoke: where, and how thick the smoke is, up to one.
     #[serde(default)]
     pub smokes: Vec<[f32; 4]>,
@@ -107,6 +119,27 @@ pub struct Site {
     /// The water that he can wade into, if anybody can.
     #[serde(skip)]
     pub pond: Option<std::sync::Arc<crate::pond::Waters>>,
+}
+
+/// A door of a house. Its leaf hangs shut as one of the copies of a patch.
+/// Parts of the scene that are called like that patch and then "turns" and a
+/// number can take its place while it opens. See src/viewer/living/doors.rs.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Door {
+    pub leaf: String,
+    pub copy: usize,
+    /// The foot of its hinge, which way the shut leaf goes from there, and its
+    /// size against the patch. The house lies to the left of that way.
+    pub at: [f32; 3],
+    pub yaw: f32,
+    pub size: f32,
+    pub wide: f32,
+    pub high: f32,
+    /// The number of the house.
+    pub house: u32,
+    /// It never opens.
+    pub barred: bool,
 }
 
 /// One side of a street, along its houses.
@@ -255,7 +288,8 @@ impl Interior {
         let mut count = 1;
         if !self.openings.is_empty() {
             for other in rooms {
-                if !std::ptr::eq(self, other) && self.openings == other.openings {
+                let same = !std::ptr::eq(self, other) && self.openings == other.openings;
+                if same && count < out.len() {
                     out[count] = other.air_bounds(eye);
                     count += 1;
                 }
@@ -364,9 +398,30 @@ impl Site {
                 .all(|(name, all)| self.patches.get(name).map(Vec::len) == Some(all.len())),
             "a look for each copy"
         );
+        ensure!(
+            self.solids.iter().all(|(name, boxes)| {
+                let whole = |b: &[f32; 6]| {
+                    b.iter().all(|v| v.is_finite() && v.abs() < 1000.)
+                        && (0..3).all(|k| b[k] < b[k + 3])
+                };
+                self.patches.contains_key(name) && boxes.iter().all(whole)
+            }),
+            "invalid solids of a patch"
+        );
+        ensure!(
+            self.doors.len() <= DOORS
+                && self.doors.iter().all(|it| {
+                    let copies = self.patches.get(&it.leaf).map_or(0, Vec::len);
+                    let sizes = [it.size, it.wide, it.high];
+                    it.copy < copies
+                        && it.at.iter().chain([&it.yaw]).all(|v| v.is_finite())
+                        && sizes.iter().all(|v| (0.1..10.).contains(v))
+                }),
+            "invalid door"
+        );
         crate::people::check_seats(&self.seats)?;
         ensure!(
-            self.interiors.len() <= MAX_INTERIORS
+            self.interiors.len() <= ROOMS
                 && self.interiors.iter().all(|r| {
                     Vec3::from(r.center).is_finite()
                         && r.angle.is_finite()
@@ -617,6 +672,8 @@ mod tests {
             barriers: vec![[-5.0, 7.5, -3.0, 8.0]],
             plants: vec![],
             patches: BTreeMap::new(),
+            solids: Default::default(),
+            doors: vec![],
             looks: BTreeMap::new(),
             instances: vec![],
             trough: None,

@@ -256,6 +256,13 @@ fn root(parent: &mut [usize], mut i: usize) -> usize {
     i
 }
 
+/// A leaf that hangs in its frame, and how far down and up it reaches.
+#[derive(Clone, Copy, Debug)]
+pub struct Shut {
+    pub solid: Obstacle,
+    pub heights: [f32; 2],
+}
+
 /// A copy shares the large part, which never changes once it is prepared.
 #[derive(Clone)]
 pub struct Footing {
@@ -267,6 +274,8 @@ pub struct Footing {
     /// Whoever moves can make `moving` anew.
     later: Vec<Obstacle>,
     pub moving: Vec<Obstacle>,
+    /// The leaves near the player that are shut (src/viewer/living/doors.rs).
+    pub doors: Vec<Shut>,
     /// The two corners of each leaf of the gate where it stands open.
     leaves: Vec<[Vec2; 2]>,
     home: Vec2,
@@ -292,6 +301,7 @@ impl Footing {
             blocks: vec![],
             added: 0,
             later: vec![],
+            doors: vec![],
             moving: vec![],
             leaves: vec![],
             home,
@@ -377,6 +387,7 @@ impl Footing {
                 home: scene.camera.eye.truncate(),
                 added: 0,
                 later: vec![],
+                doors: vec![],
             };
             return ground.clear(ground.home).then_some(ground);
         }
@@ -472,6 +483,7 @@ impl Footing {
             blocks,
             added: 0,
             later: Vec::new(),
+            doors: Vec::new(),
             moving: Vec::new(),
             leaves: Vec::new(),
             home: scene.camera.eye.truncate(),
@@ -491,7 +503,8 @@ impl Footing {
     }
 
     fn others(&self) -> impl Iterator<Item = &Obstacle> {
-        self.moving.iter().chain(&self.later)
+        let doors = self.doors.iter().map(|it| &it.solid);
+        self.moving.iter().chain(&self.later).chain(doors)
     }
 
     /// The two corners of the ground.

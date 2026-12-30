@@ -279,6 +279,10 @@ impl Arm {
         }
     }
 
+    pub(super) fn radius(&self) -> f32 {
+        self.radius
+    }
+
     pub(super) fn at(&self, t: f32) -> Vec3 {
         self.origin + t * self.direction
     }

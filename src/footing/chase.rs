@@ -3,6 +3,7 @@
 //! renderer releases its triangle buffers.
 
 mod leaves;
+mod shells;
 mod solid;
 mod support;
 #[cfg(test)]
@@ -16,6 +17,7 @@ use crate::{
 };
 use glam::{IVec2, Mat4, Vec2, Vec3};
 use leaves::Leaves;
+use shells::Shells;
 use solid::{Arm, Solids};
 use std::{collections::HashMap, sync::Arc};
 use support::Support;
@@ -40,6 +42,8 @@ fn sector(p: Vec2) -> IVec2 {
 #[derive(Default)]
 pub(super) struct Geometry {
     solids: Solids,
+    /// The walls of whatever has many copies.
+    shells: Shells,
     support: Support,
     leaves: Leaves,
     /// The showroom stands on one deck that lets nothing through.
@@ -192,6 +196,8 @@ impl Geometry {
             }
         }
         if let Some(site) = &scene.site {
+            let names: Vec<_> = scene.parts.iter().map(|it| it.name.as_str()).collect();
+            geometry.shells = Shells::build(site, &names);
             for placement in &site.instances {
                 let top = bark[placement.prototype];
                 if top > 0. {
@@ -258,6 +264,7 @@ impl Footing {
             blocks,
             added: 0,
             later: vec![],
+            doors: vec![],
             moving: vec![],
             leaves: vec![],
             home: Vec2::new(-64., -301.),
@@ -469,7 +476,8 @@ impl Footing {
         }
         let mut arm = Arm::new(origin, requested, radius);
         if let Some(g) = &self.camera {
-            for (gate, &[lo, hi]) in self.moving.iter().zip(&g.gate_heights) {
+            let doors = self.doors.iter().map(|it| (&it.solid, &it.heights));
+            for (gate, &[lo, hi]) in self.moving.iter().zip(&g.gate_heights).chain(doors) {
                 if hi <= lo {
                     continue;
                 }
@@ -479,6 +487,7 @@ impl Footing {
                 arm.length = arm.length.min(cast.length);
             }
             g.solids.cast(&mut arm);
+            g.shells.cast(&mut arm);
         }
         Some(arm)
     }
@@ -505,6 +514,7 @@ impl Ground for Footing {
         let clutter = |p: Vec2| self.ground_height(p) + 0.10;
         let solids = g.solids.boxes(from, to, clutter);
         found.extend(solids.into_iter().map(|[low, high]| Wall { low, high }));
+        g.shells.walls(from, to, found);
         // A gate leaf or shutter at an angle, as a row of short boxes.
         for (gate, &[lo, hi]) in self.moving.iter().zip(&g.gate_heights) {
             let reach = gate.half.length();
