@@ -255,6 +255,14 @@ From a gate of York a carrier takes him to [Castle Urquhart](history/highlands.m
 
 Simon Tait, the carrier, belongs into the cast of York, Bethoc and her ponies into that of Drumochter, and the twenty people of `assets/life/highlands-people.json` into that of Urquhart. `--winter` names the scene that a place has from November to March, and is not needed.
 
+Whoever has [the one road](engineering/one-road.md) can also go there himself, on foot or on a horse, out of York by Bootham. That wants six places more, and the lane before York in the cast of the city, as `"land": ["out/highlands/road/york/lane-n.json"]`:
+
+~~~powershell
+--place vale out/highlands/road/vale/vale.json out/people/vale.json --place wear out/highlands/road/wear/wear.json out/people/wear.json --place tweed out/highlands/road/tweed/tweed.json out/people/tweed.json --place tay out/highlands/road/tay/tay.json out/people/tay.json --place mounth out/highlands/road/mounth/mounth.json out/people/mounth.json --place ness out/highlands/road/ness/ness.json out/people/ness.json
+~~~
+
+The people of the road are in `assets/life/road-people.json`. A bed stands in the house by the stone cross, by the ferry over the Tweed, in the yard by the Tay and in the hut on the pass.
+
 ### Graphics
 
 To match the [screenshots](images/README.md#camera-settings), start with **Esc → Options**.

@@ -157,7 +157,7 @@
    "wants": "a new roof before the snow",
    "knows": "Whoever comes up the hill from the south is tired, and whoever comes down is drunk.",
    "speaks": "fast, with her hands full",
-   "basis": "C. R People on the road slept in houses where ale was sold. E the bishop's road came over this hill, and the cross on it stood there before 1346"
+   "basis": "C. R People on the road slept in houses where ale was sold. E a cross stood on this hill, set up by Lord Neville after the battle of 1346"
   },
   {
    "id": "road-hind",
@@ -219,7 +219,7 @@
   {
    "id": "road-boy",
    "name": "Colum",
-   "called": "Bethoc's boy",
+   "called": "the boy with the ponies",
    "sex": "m",
    "age": 16,
    "from": "Moulin, above Dunkeld",
@@ -252,7 +252,7 @@
    "wants": "somebody to talk to",
    "knows": "Where the path lies under the snow.",
    "speaks": "slowly, for he has had nobody to talk to since Sunday",
-   "basis": "C. R houses for travellers stood on the passes of the north, most of them kept by monks"
+   "basis": "C. R somebody kept a fire on so long a way without a house, but whether the places called spittal were such houses is disputed"
   }
  ]
 }

@@ -19,6 +19,7 @@ HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import boulders  # noqa: E402
 import build as city_build  # noqa: E402
+import crossings  # noqa: E402
 import farmland  # noqa: E402
 import glen  # noqa: E402
 import ground as city_ground  # noqa: E402
@@ -26,6 +27,7 @@ import kit  # noqa: E402
 import loch  # noqa: E402
 import north  # noqa: E402
 import ride  # noqa: E402
+import roadside  # noqa: E402
 import stops  # noqa: E402
 import strone  # noqa: E402
 import tread  # noqa: E402
@@ -120,7 +122,7 @@ class Piece(ride.Leg):
         s = self.land.road().at(x, y)[1]
         house, path = self.land.built(x, y)
         # The floor of a house is no turf.
-        far = np.where(house < .3, 99., np.minimum(self.land.beside(x, y, 34.), path))
+        far = np.where((house < .3) | self.land.spanned(x, y, 3.4), 99., np.minimum(self.land.beside(x, y, 34.), path))
         return np.where((far < 34.) & (self.past(s, MORE-20.) <= 0.), far, 99.)
 
     def box(self, wide, more=MORE):
@@ -250,6 +252,7 @@ class Piece(ride.Leg):
             out.append(self.stand(.90, 40., 2781, lambda x, y, look, w: .54*moor(w)*bare(look)*(1.-ling(x, y, look)), {'moor-grass': 1.}, (.45, 1.15), .02, .15))
         if self.name in ('mounth', 'ness'):
             out += self.of_the_castle()
+        out += crossings.grown(self)+roadside.grown(self)
         return out
 
     def hedges(self):
@@ -278,6 +281,8 @@ class Piece(ride.Leg):
     def settled(self):
         self.pebbles()
         stops.settle(self, self.first, self.last)
+        crossings.settle(self, self.first, self.last)
+        roadside.settle(self, self.first, self.last)
 
     def pebbles(self):
         """Stones that wheels and frost have brought up, most of them beside the road."""
@@ -309,11 +314,14 @@ class Piece(ride.Leg):
 
     def floored(self, z, lo):
         """Lay the floors of the houses into the map of the heights."""
-        for ring, high, _ in self.levels:
+        for ring, low, high in self.levels:
             ring = np.asarray(ring, float)
             (i, j), x, y = self.cells(ring, lo, z.shape[::-1])
             on = strone.signed(ring, x, y) > -.02
-            z[j[on], i[on]] = high
+            # a piece of a bridge rises from its first side to the third
+            a, b = .5*(ring[0]+ring[1]), .5*(ring[2]+ring[3])
+            t = np.clip(((x-a[0])*(b-a)[0]+(y-a[1])*(b-a)[1])/((b-a)@(b-a)), 0., 1.) if high != low else 0.*x
+            z[j[on], i[on]] = (low+(high-low)*t)[on]
 
     @staticmethod
     def free(s):
@@ -334,10 +342,10 @@ class Piece(ride.Leg):
         z = np.full(x.shape, self.zero[2])
         some = (d < WIDE+3.).reshape(x.shape)
         z[some] = self.land.height(x[some], y[some])
-        gx, gy = np.gradient(z.T, PITCH)
         z = tread.lifted(self.land, z, lo, PITCH)
-        shut = (np.hypot(gx, gy) > 1.2)[:-1, :-1] | out.T[:-1, :-1]
         self.floored(z, lo)
+        gx, gy = np.gradient(z.T, PITCH)
+        shut = (np.hypot(gx, gy) > 1.2)[:-1, :-1] | out.T[:-1, :-1]
         shut |= np.asarray(city_ground.drawn(self.solid, 1, None, lo, hi, PITCH)).T > 0
         shut[:2], shut[-2:], shut[:, :2], shut[:, -2:] = True, True, True, True
         i, j = np.where(shut)

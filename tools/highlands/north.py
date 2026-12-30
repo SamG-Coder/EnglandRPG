@@ -90,12 +90,17 @@ class Road(strone.Way):
         self.metres = np.concatenate([[0.], np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))])
         self.tree = cKDTree(points)
         self.half, self.used, self.seed, self.level, self.wheels, self.burns = max(k.half for k in kinds), 1., 211, None, 1., ()
+        self.rivers = []
         self.last = threading.local()
 
     def settle(self, height):
         if self.level is not None:
             return
         super().settle(height)
+        # up to the ends of a bridge
+        for q in self.rivers:
+            far = np.maximum(abs(self.metres-q.s)-q.span, 0.)
+            self.level = np.maximum(self.level, float(q.level[len(q.level)//2])+q.lift+.08-.010*far-.085*np.maximum(far-24., 0.))
         # the same road once more for each country, as wide and as worn as it is there
         self.takes = [copy.copy(self) for _ in self.kinds]
         for take, kind in zip(self.takes, self.kinds):
@@ -105,7 +110,11 @@ class Road(strone.Way):
         if self.level is None:
             return z
         d, s = self.at(x, y)
-        near = np.where(d < self.half+6.)[0]
+        near = d < self.half+6.
+        # Under a bridge the river keeps its bed.
+        for q in self.rivers:
+            near &= abs(s-q.s) > q.span-.45
+        near = np.where(near)[0]
         if not len(near):
             return z
         x, y, s = x[near], y[near], s[near]
@@ -147,7 +156,8 @@ class River(farmland.Burn):
     deep it is on the ford."""
     reach = 60.
 
-    def __init__(self, road, s, turn, half, deep, seed, long=330.):
+    def __init__(self, road, s, turn, half, deep, seed, over='', span=0., lift=0., long=330.):
+        self.boat, self.over, self.span, self.lift = over == 'boat', over if span else '', span, lift
         k = int(np.searchsorted(road.metres, s))
         d = kit.unit(road.points[k+2]-road.points[k-2])
         a = np.arctan2(d[1], d[0])+np.radians(turn)
@@ -168,6 +178,13 @@ class River(farmland.Burn):
         # Nothing beside its ford lies deeper than the water.
         low = min(float(np.median(height(*self.at[mid-30:mid+31].T)))-.55, float(height(*self.shore.T).min())-.15)
         self.level = low-.0010*(np.arange(len(self.at))-mid)
+
+    def out(self, x, y):
+        """Metres from its edge, less than nought in the water, up to 40."""
+        far = np.full(len(x), 40.)
+        on, off, _ = self.near(x, y, self.half+40.)
+        far[on] = abs(off)-self.half*(1.+.35*(blots(np.stack([x[on], y[on], 0.*off], 1), 14., self.seed)-.5))
+        return far
 
     def cut(self, x, y, z, look):
         if self.level is None:
@@ -396,7 +413,8 @@ class North(stretch.Stretch):
             at = road.points[int(np.searchsorted(road.metres, s))][:, None]
             a.up = float(b.lying(*at)[0]-a.lying(*at)[0])+a.up
         self.ways = [road]
-        self.burns = [River(road, s, turn, half, deep, seed) for s, turn, half, deep, seed in RIVERS]
+        self.burns = [River(road, *row) for row in RIVERS]
+        road.rivers = [q for q in self.burns if q.over]
         for q in self.burns:
             q.settle(self.plain)
         self.steads = [self.home_of(stop) for stop in STOPS]
@@ -432,6 +450,11 @@ class North(stretch.Stretch):
 
     def road(self):
         return self.ways[0]
+
+    def spanned(self, x, y, room):
+        """Whether a bridge is so near."""
+        d, s = self.ways[0].at(x, y)
+        return (d < room) & np.any([abs(s-q.s) < q.span+2. for q in self.ways[0].rivers], 0)
 
     def built(self, x, y):
         """How far the next house is, and how far the next path to one, up to 60 metres."""
@@ -582,4 +605,7 @@ class North(stretch.Stretch):
 
 # where a water crosses the road: metres, degrees to it, half its width, depth on
 # the ford, seed. The Swale, the Wear, the Tweed, the Tay and the Spey.
-RIVERS = ((640., 78., 5.5, .35, 1), (985., 97., 8., .40, 2), (1825., 84., 17., .50, 3), (2295., 101., 19., .50, 4), (3165., 80., 10., .45, 5))
+# Then what goes over it: a bridge of stone or of oak, half as long, and how high its
+# ends lie over the water; or a boat for carts.
+RIVERS = ((640., 78., 5.5, .35, 1), (985., 97., 8., .40, 2, 'stone', 16., 2.0), (1825., 84., 17., .50, 3, 'boat'), (2295., 101., 19., .50, 4, 'oak', 24.8, 1.9),
+          (3165., 80., 10., .45, 5))
