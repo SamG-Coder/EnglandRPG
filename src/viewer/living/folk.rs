@@ -162,6 +162,10 @@ struct Village {
     names: Vec<(usize, String)>,
     /// Whom a review has just put somewhere, and what he has before him.
     brought: Vec<(String, [Vec2; 2])>,
+    /// Who sits on something that takes him along, and who has done so until
+    /// now.
+    riders: Vec<(String, [Vec2; 2])>,
+    carried: Vec<usize>,
     words: Words,
 }
 
@@ -238,6 +242,14 @@ impl Folk {
     pub fn names(&mut self) -> Vec<(usize, String)> {
         let village = self.0.as_mut();
         village.map_or(vec![], |it| std::mem::take(&mut it.names))
+    }
+
+    /// These sit on something that goes about, or climb up to it, and have that
+    /// side before them. Everybody else goes his own ways.
+    pub fn ridden(&mut self, who: Vec<(String, [Vec2; 2])>) {
+        if let Some(village) = &mut self.0 {
+            village.riders = who;
+        }
     }
 
     /// From the next picture on he is there and has this side before him.
@@ -328,6 +340,8 @@ impl Village {
             stood: None,
             names: vec![],
             brought: vec![],
+            riders: vec![],
+            carried: vec![],
             words: Words::default(),
         })
     }
@@ -936,12 +950,16 @@ impl Village {
             let there = self.set_down(i, place, &[], now, frames)?;
             ensure!(there, "there is no room for {who}");
         }
+        self.are_carried(now, frames)?;
         self.heed(now);
         for (whose, way) in self.finder.found() {
             self.answer(whose, way, now.floor);
         }
         self.go_in(leap, now);
         for i in 0..self.all.len() {
+            if self.carried.contains(&i) {
+                continue;
+            }
             self.look_up(i, now);
             self.go_on(i, now, frames)?;
         }
@@ -998,6 +1016,40 @@ impl Village {
         self.change_over(now);
         self.gather(now);
         self.share(now)
+    }
+
+    /// Whoever sits on a cart is where that has him. Once he has got down he is
+    /// beside it, and goes on with his day from there.
+    fn are_carried(&mut self, now: &mut Now, frames: &mut [Frame]) -> Result<()> {
+        let mut carried = vec![];
+        for (who, place) in &self.riders {
+            let Some(i) = self.all.iter().position(|man| man.who == *who) else {
+                continue;
+            };
+            let man = &mut self.all[i];
+            (man.way, man.asked, man.errand) = (None, None, None);
+            (man.goes, man.side) = (Goes::Nowhere, place[1]);
+            now.parish.hidden.remove(&man.who);
+            match (&man.feet, &mut now.bout) {
+                (Feet::Neighbour(n), _) => self.others.carries(*n, *place, now.floor),
+                (Feet::Duel, Some(bout)) => {
+                    let eye = now.floor.step(place[0].extend(0.), Vec3::ZERO);
+                    shows(frames, bout.puts(i + 1, eye, place[1], now.floor));
+                }
+                _ => {}
+            }
+            carried.push(i);
+        }
+        for i in std::mem::replace(&mut self.carried, carried) {
+            if self.carried.contains(&i) {
+                continue;
+            }
+            if let Feet::Neighbour(n) = self.all[i].feet {
+                self.others.gets_down(n, now.floor)?;
+            }
+            self.all[i].goes = Goes::Soon;
+        }
+        Ok(())
     }
 
     /// The duel has a pose for the player and for everybody whom it moves. Here

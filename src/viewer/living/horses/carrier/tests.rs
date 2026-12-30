@@ -1,0 +1,293 @@
+//! He rides along on the cart, without a picture.
+use super::super::tests::herd;
+use super::*;
+use crate::viewer::living::folk::tests::Stage;
+
+const PLACES: &str = r#"{ "about": "", "lanes": [{ "name": "road", "points": [[4, -90], [9, 90]] }],
+    "places": [
+        { "id": "road-seat", "at": [-3, -60], "faces": [1, 0], "does": "work", "basis": "C" },
+        { "id": "road-toll", "at": [12, 30], "faces": [-1, 0], "does": "watch", "basis": "C" },
+        { "id": "road-wood", "at": [24, -6], "faces": [-1, 0], "does": "watch", "basis": "C" }
+    ] }"#;
+const ROUNDS: &str = r#"{ "about": "", "days": [
+        { "id": "drives", "basis": "C", "legs": [
+            { "from": 0, "to": "road-seat" }, { "from": 12, "to": "road-seat" }] },
+        { "id": "toll", "basis": "C", "legs": [
+            { "from": 0, "to": "road-toll" }, { "from": 12, "to": "road-toll" }] },
+        { "id": "robs", "basis": "C", "legs": [
+            { "from": 0, "to": "road-wood" }, { "from": 12, "to": "road-wood" }] }
+    ], "rounds": [
+        { "who": "road-forester", "pace": 1.25, "work": "toll", "rest": "toll", "lodges": "road" },
+        { "who": "road-robber-1", "pace": 1.25, "work": "robs", "rest": "robs", "lodges": "road" },
+        { "who": "road-watch-1", "pace": 1.25, "work": "toll", "rest": "toll", "lodges": "road" },
+        { "who": "bethoc", "pace": 1.25, "work": "drives", "rest": "drives", "lodges": "road" },
+        { "who": "gillecrist", "pace": 1.25, "work": "drives", "rest": "drives", "lodges": "road" },
+        { "who": "simon-tait", "pace": 1.25, "work": "drives", "rest": "drives", "lodges": "road" }
+    ] }"#;
+const DRIVER: usize = 2;
+
+/// A stretch of the way, with him on it or beside it, on a day on which this
+/// happens there, or nothing at all.
+fn on(place: Place, who: &str, up: bool, what: Option<Event>) -> Stage {
+    let ends = [Vec2::new(-34., -96.), Vec2::new(96., 340.)];
+    let floor = Footing::level(ends, Vec2::new(20., 20.)).unwrap();
+    let leg = &JOURNEY.legs[JOURNEY.leg(place).unwrap()];
+    let eye = leg.at(3., false)[0] + Vec2::new(4., 0.);
+    let cast = ["william", who, &leg.guide];
+    let mut it = Stage::elsewhere(&cast, [PLACES, ROUNDS], floor, eye);
+    let men = it.living.cast.len();
+    let own = [&leg.horse, &leg.his].into_iter().flatten();
+    let own: Vec<_> = own.map(String::as_str).collect();
+    let mut horses = herd(&own, &mut it.floor);
+    horses.walks = (0..men).map(|_| it.bout.duel.walk(0)).collect();
+    horses.walk = horses.walks.first().cloned();
+    horses.men = men;
+    horses.carrier = Carrier::at(place, &it.living.cast, &horses.all, &mut it.floor);
+    horses.ponies = ponies::Ponies::at(place, &it.living.cast, &horses.all);
+    it.living.systems.horses = horses;
+    it.living.systems.place = place;
+    let parish = &mut it.living.parish;
+    parish.arrives(place);
+    for _ in 0..400 {
+        let now = leg.happens(false, parish.now.day_number());
+        if now.map(|(_, it)| it.what) == what {
+            break;
+        }
+        parish.now = parish.now.after(86_400.);
+    }
+    let travels = Travels {
+        leg: JOURNEY.leg(place).unwrap(),
+        up,
+        ..Travels::default()
+    };
+    parish.travels = Some(travels);
+    parish.stands_at(travels);
+    it.draw(0.);
+    it
+}
+
+/// The forest of Galtres on a quiet day.
+fn forest(up: bool) -> Stage {
+    on(Place::Galtres, "road-forester", up, None)
+}
+
+/// Time goes by until he can answer somebody.
+fn is_asked(it: &mut Stage) {
+    for _ in 0..200 {
+        it.run(60., 1.);
+        if it.living.hint().contains("   N   ") {
+            return;
+        }
+    }
+    panic!("nobody asks him at {} m", carrier(it).gone);
+}
+
+fn carrier(it: &Stage) -> &Carrier {
+    it.living.systems.horses.carrier.as_ref().unwrap()
+}
+
+fn hips(frame: &Frame) -> Vec3 {
+    frame.joint(crate::people::joint::WAIST).point(Vec3::Z)
+}
+
+#[test]
+fn the_way_takes_them_both_along_and_ends_where_the_next_one_begins() {
+    for hz in [30., 60., 144.] {
+        let mut it = forest(true);
+        let first = it.frames[0].root;
+        assert!(it.living.keeps_him() && first.z > 0.75, "{first}");
+        it.run(hz, 20.);
+        let gone = carrier(&it).gone;
+        assert!((20. ..30.).contains(&gone), "{gone}");
+        assert!(!it.living.may_change());
+        let [him, driver] = [0, DRIVER].map(|i| hips(&it.frames[i]));
+        // They sit side by side, he on the right.
+        assert!((him.distance(driver) - 0.66).abs() < 0.12);
+        assert!(him.x > driver.x);
+        // He looks round freely, and that turns nobody.
+        let front = it.frames[0].facing.unwrap() * Vec3::NEG_Y;
+        assert!(front.y > 0.95, "{front}");
+        let seat = it.living.seat().unwrap();
+        assert!(seat.distance(it.view.eye) < 0.03, "{seat} {}", it.view.eye);
+        // The parish knows how far they have come.
+        assert_eq!(it.living.parish.travels.unwrap().gone, gone);
+        it.run(hz, 115.);
+        assert!(it.living.may_change(), "{}", carrier(&it).gone);
+        assert!(!it.living.has_waited());
+        it.run(hz, 40.);
+        // Without the next leg they stand at the end of this one.
+        let left = carrier(&it).leg.long() - carrier(&it).gone;
+        assert!((0.5..3.).contains(&left), "{left}");
+        assert!(it.living.has_waited() && carrier(&it).speed == 0.);
+    }
+}
+
+#[test]
+fn he_gets_down_on_the_way_and_they_wait_for_him() {
+    let mut it = forest(true);
+    it.run(60., 8.);
+    assert!(
+        it.living.hint().contains("Get down"),
+        "{}",
+        it.living.hint()
+    );
+    assert!(it.press(K::KeyX));
+    it.run(60., 7.);
+    assert!(!it.living.keeps_him() && !it.living.parish.sits_on_the_way());
+    let (at, stands) = (it.at(0), carrier(&it).gone);
+    assert!(it.frames[0].root.z.abs() < 0.03, "{}", it.frames[0].root);
+    it.run(60., 5.);
+    assert!(carrier(&it).gone - stands < 0.05);
+    // He goes to his place on his own feet and up again.
+    let seat = carrier(&it).perch(false, &it.floor).seat;
+    it.view = chase::control(it.view.eye, (seat.truncate() - at).extend(-0.3));
+    it.run(60., 0.2);
+    assert_eq!(it.living.hint(), "X   Climb up");
+    assert!(it.press(K::KeyX));
+    it.run(60., 9.);
+    assert!(it.living.parish.sits_on_the_way() && carrier(&it).speed > 0.8);
+}
+
+#[test]
+fn whoever_shuts_his_eyes_is_soon_on_the_next_leg() {
+    let mut it = forest(true);
+    it.run(60., 3.);
+    assert!(!it.living.may_change());
+    assert!(it.press(K::KeyT));
+    it.run(60., 0.5);
+    assert!(!it.living.may_change());
+    it.run(60., 2.5);
+    assert!(it.living.may_change());
+    // X opens them again, and he sees the rest of this one.
+    assert!(it.press(K::KeyX));
+    it.run(60., 1.);
+    assert!(!it.living.may_change() && it.living.parish.sits_on_the_way());
+}
+
+#[test]
+fn nobody_is_driven_over() {
+    let mut it = forest(true);
+    it.run(60., 4.);
+    let horse = it.living.systems.horses.all[0].at();
+    it.living
+        .systems
+        .folk
+        .bring("road-forester", [horse + Vec2::Y * 6., Vec2::NEG_Y]);
+    it.run(60., 8.);
+    let horse = &it.living.systems.horses.all[0];
+    let him = body(horse.at(), horse.strider.bearing());
+    assert!(him.distance(it.at(1)) > 0.4, "{}", him.distance(it.at(1)));
+}
+
+#[test]
+fn the_men_of_the_warden_look_and_let_him_go_on() {
+    let search = Some(Event::Search);
+    for (key, pence, left) in [(K::KeyX, 200, 80), (K::KeyN, 200, 196), (K::KeyN, 2, 2)] {
+        let mut it = on(Place::Border, "road-watch-1", true, search);
+        it.living.parish.man.purse = parish::Purse::of(4 * pence);
+        is_asked(&mut it);
+        let stands = carrier(&it).gone;
+        assert!(it.press(key));
+        it.run(60., 1.);
+        assert_eq!(it.living.parish.man.purse.sum(), 4 * left);
+        assert!((carrier(&it).gone - stands).abs() < 0.05);
+        it.run(60., 14.);
+        assert!(carrier(&it).gone > stands + 3. && carrier(&it).happens.is_none());
+        assert_eq!(it.living.parish.travels.unwrap().past, 1);
+        assert!(it.living.parish.errands.is_empty());
+    }
+}
+
+#[test]
+fn whoever_says_nothing_is_not_kept_for_ever() {
+    for what in [Event::Toll, Event::Robbers] {
+        let who = if what == Event::Toll {
+            "road-forester"
+        } else {
+            "road-robber-1"
+        };
+        let mut it = on(Place::Galtres, who, true, Some(what));
+        it.living.parish.man.purse = parish::Purse::of(400);
+        is_asked(&mut it);
+        let stands = carrier(&it).gone;
+        it.run(60., 60.);
+        assert!(carrier(&it).gone > stands + 5., "{what:?}");
+        let left = if what == Event::Toll { 400 } else { 200 };
+        assert_eq!(it.living.parish.man.purse.sum(), left);
+    }
+}
+
+#[test]
+fn a_wheel_comes_off_and_goes_on_again_with_him_or_without() {
+    for helps in [true, false] {
+        let mut it = on(Place::Galtres, "road-forester", true, Some(Event::Wheel));
+        let pence = it.living.parish.man.purse.sum();
+        for _ in 0..200 {
+            it.run(60., 1.);
+            if carrier(&it).happens.is_some() {
+                break;
+            }
+        }
+        it.run(60., 3.);
+        let What::Cart(cart, _) = &carrier(&it).what else {
+            panic!("no cart");
+        };
+        assert!(cart.off > 0.99);
+        let stands = carrier(&it).gone;
+        if helps {
+            assert!(it.press(K::KeyX));
+            it.run(60., 14.);
+            let place = carrier(&it).lifting();
+            it.moves(place[0] - 0.8 * place[1]);
+            it.view = chase::control(it.view.eye, place[1].extend(-0.5));
+            it.run(60., 0.3);
+            assert_eq!(it.living.hint(), "X   Lift the cart");
+            assert!(it.press(K::KeyX));
+            it.run(60., 24.);
+            assert!(carrier(&it).happens.is_none());
+            assert_eq!(it.living.parish.man.purse.sum(), pence + 4);
+            assert!(!it.living.keeps_him());
+        } else {
+            it.run(60., 100.);
+            assert!(carrier(&it).happens.is_none());
+            it.run(60., 30.);
+            assert!(carrier(&it).gone > stands + 3.);
+        }
+    }
+}
+
+#[test]
+fn the_ponies_go_over_the_pass_and_wait_for_whoever_stays_behind() {
+    let mut it = on(Place::Drumochter, "road-forester", true, None);
+    let legs = |it: &Stage| it.living.parish.travels.unwrap().gone;
+    it.run(60., 1.);
+    assert!(it.living.keeps_him() && it.living.parish.mounted.as_deref() == Some("garron"));
+    let begun = legs(&it);
+    // No key is down, and she follows by herself.
+    it.run(60., 40.);
+    let gone = legs(&it);
+    assert!(gone > begun + 20., "{begun} {gone}");
+    let apart = it.at(2).distance(it.view.eye.truncate());
+    assert!((2.5..14.).contains(&apart), "{apart}");
+    it.run(60., 150.);
+    assert!(it.living.may_change(), "{}", legs(&it));
+}
+
+#[test]
+fn the_boat_brings_him_to_the_shore_beside_the_castle() {
+    let mut it = on(Place::Urquhart, "road-forester", true, None);
+    it.run(60., 20.);
+    assert!(carrier(&it).gone > 20.);
+    let [him, rows] = [0, 2].map(|i| it.frames[i].facing.unwrap() * Vec3::NEG_Y);
+    assert!(him.dot(rows) < -0.98);
+    it.run(60., 260.);
+    let left = carrier(&it).leg.long() - carrier(&it).gone;
+    assert!(left < 0.1 && carrier(&it).speed == 0., "{left}");
+    assert!(!it.living.may_change());
+    assert_eq!(it.living.hint(), "X   Get down");
+    assert!(it.press(K::KeyX));
+    it.run(60., 6.);
+    assert!(!it.living.keeps_him() && it.living.parish.travels.is_none());
+    // His feet are on the shingle.
+    assert!(it.frames[0].root.z.abs() < 0.03, "{}", it.frames[0].root);
+}

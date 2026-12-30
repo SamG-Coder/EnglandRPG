@@ -2,7 +2,7 @@
 //! when he goes on the picture gets dark. The world stands still then, until
 //! the viewer has read the place at the other end (`viewer::road`).
 use super::*;
-use crate::parish::{Edge, Lock, Road};
+use crate::parish::{Edge, Lock, Road, Travels};
 
 /// Seconds for which the line about the road can be read before the other
 /// place is read, in which the picture stands still.
@@ -28,6 +28,8 @@ pub(super) struct Trip {
     /// Without one he wakes up there, or has only come out of a lock.
     road: Option<&'static Road>,
     lock: Option<&'static Lock>,
+    /// The leg of a journey that begins there.
+    leg: Option<Travels>,
     /// The state with which he wakes up.
     wakes: Option<Box<Parish>>,
     age: f32,
@@ -121,6 +123,7 @@ impl Ways {
                 to: road.to,
                 road: Some(road),
                 lock: None,
+                leg: None,
                 wakes: None,
                 age: 0.,
                 line: legend::kept(format!("The road to {}", road.to.name())),
@@ -136,6 +139,7 @@ impl Ways {
             to: parish.place,
             road: None,
             lock: None,
+            leg: None,
             wakes: Some(Box::new(parish)),
             age: FADE + READS,
             line: "",
@@ -156,9 +160,29 @@ impl Living {
             to: lock.to,
             road: None,
             lock: Some(lock),
+            leg: None,
             wakes: None,
             age: 0.,
             line: legend::kept(lock.to.name().into()),
+            ready: false,
+        });
+    }
+
+    /// The next leg of his journey is not there, and he has waited for it. The
+    /// picture is dark until it is.
+    pub fn changes_in_the_dark(&mut self, next: Travels) {
+        if self.ways.turned || self.passage.is_some() || self.ways.trip.is_some() {
+            return;
+        }
+        let to = next.here().place;
+        self.ways.trip = Some(Trip {
+            to,
+            road: None,
+            lock: None,
+            leg: Some(next),
+            wakes: None,
+            age: 0.,
+            line: legend::kept(to.name().into()),
             ready: false,
         });
     }
@@ -211,6 +235,12 @@ impl Living {
             return Some((trip.to, Parish::clone(wakes)));
         }
         let mut parish = self.parish.clone();
+        if let Some(next) = trip.leg {
+            parish = parish.waits_on(next);
+            let seconds = parish.now.since(self.parish.now);
+            torch::burn_down(&mut parish, seconds, &self.kinds);
+            parish.dawns();
+        }
         if let Some(lock) = trip.lock {
             parish.crosses(lock, &mut self.waits_behind(lock));
         }

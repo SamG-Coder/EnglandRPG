@@ -1216,6 +1216,7 @@ impl Live {
             .filter(|_| clear && playing && !fights)
             .filter(|_| !self.playback.blackout && r.settings.debug_view == 0)
             .and_then(|it| it.dot(control.eye, r.dot, whole));
+        r.fades(whole);
         r.darken(living.map_or(week.map_or(0., Week::dark), living::Living::dark));
         if let Some(panel) = panel {
             r.menu(panel)?;

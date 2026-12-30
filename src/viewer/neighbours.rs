@@ -81,6 +81,8 @@ struct Neighbour {
     down: bool,
     /// He is there no more until he is put somewhere again.
     buried: bool,
+    /// He sits on something that goes about, which gives him a pose of its own.
+    carried: bool,
 }
 
 /// They stand for solids of the footing, after the leaves of the gate.
@@ -108,7 +110,7 @@ pub(super) fn seen(feet: Vec3, walks: bool, camera: &scene::Camera) -> bool {
 
 impl Neighbour {
     fn solid(&self) -> Obstacle {
-        if self.down || self.buried {
+        if self.down || self.buried || self.carried {
             return NOWHERE;
         }
         Obstacle {
@@ -218,6 +220,17 @@ impl Neighbour {
     }
 }
 
+impl Neighbour {
+    /// How he would stand where he sits. He still looks at whom he minds.
+    fn sits(&mut self, eyes: Vec3, floor: &Footing, dt: f32) -> Frame {
+        let ground = |p: Vec2| floor.ground_height(p);
+        let near = (eyes.distance(self.place) < NOTICE).then_some(eyes);
+        self.gait.heed(self.told.unwrap_or(near));
+        (self.gait).carried(&self.walk, self.place, yaw(self.side), ground);
+        self.gait.step(&self.walk, self.place, dt, ground).frame
+    }
+}
+
 impl Neighbours {
     /// Each stands at his point, and the side beside it is his front.
     pub fn new(
@@ -251,6 +264,7 @@ impl Neighbours {
                 told: None,
                 down: false,
                 buried: false,
+                carried: false,
             });
             floor.moving.push(NOWHERE);
             it.put(who, place, floor)?;
@@ -277,6 +291,29 @@ impl Neighbours {
         (it.drawn, it.stale, it.restless) = (it.place, false, 0.);
         (it.down, it.buried) = (false, false);
         floor.moving[slot] = it.solid();
+        Ok(())
+    }
+
+    /// Something takes him along, and he is here now with this side before him.
+    pub fn carries(&mut self, who: usize, [at, side]: [Vec2; 2], floor: &mut Footing) {
+        let it = &mut self.all[who];
+        let place = at.extend(floor.ground_height(at));
+        it.again |= !it.carried;
+        (it.carried, it.buried, it.course) = (true, false, None);
+        (it.place, it.side, it.along) = (place, side, side);
+        (it.velocity, it.stale, it.turned) = (Vec2::ZERO, false, false);
+        floor.moving[self.first + who] = it.solid();
+    }
+
+    /// He stands beside it again.
+    pub fn gets_down(&mut self, who: usize, floor: &mut Footing) -> Result<()> {
+        let it = &mut self.all[who];
+        it.carried = false;
+        let place = [it.place.truncate(), it.side];
+        if floor.clear(place[0]) {
+            return self.put(who, place, floor);
+        }
+        it.gait.reset(it.place, yaw(it.side));
         Ok(())
     }
 
@@ -427,6 +464,13 @@ impl Neighbours {
         let go_on = |it: &mut Neighbour| {
             if let Some(frame) = it.frame.as_ref().filter(|_| it.down) {
                 return frame.clone();
+            }
+            if it.carried {
+                let mut frame = it.sits(eyes, floor, dt);
+                frame.again = std::mem::take(&mut it.again);
+                it.frame = Some(frame.clone());
+                it.drawn = it.place;
+                return frame;
             }
             let walks = it.course.is_some() || it.restless > 0.;
             let (seen, side) = (seen(it.place, walks, camera), it.ahead().unwrap_or(it.side));

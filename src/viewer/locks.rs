@@ -6,6 +6,10 @@
 //! in the dark like on every other road. Even then the place has been read by
 //! the time he comes to the lock, if the memory can hold that much, and the dark
 //! is short.
+//!
+//! On the journey to the north (`parish::journey`) the next leg comes in the same
+//! way while he sees this one. Days lie between the two, so nothing goes on from
+//! the one into the other. The last picture fades over the first ones instead.
 use super::{
     grounds::Sky,
     stream::{Comes, Reads, Ready, Stream, beside, is_reading},
@@ -13,7 +17,7 @@ use super::{
 };
 use crate::{
     heap,
-    parish::{Lock, Place, Stage},
+    parish::{Lock, Parish, Place, Stage, Travels},
     renderer::Over,
 };
 use std::{thread::JoinHandle, time::Duration};
@@ -57,6 +61,7 @@ const fn takes(place: Place) -> Takes {
     let [card, read, whole] = match place {
         Place::Way => [42, 46, 70],
         Place::Urquhart => [55, 60, 95],
+        Place::Galtres | Place::Border | Place::Drumochter => [26, 28, 44],
         Place::York => [61, 76, 110],
         Place::Wharram => [63, 88, 105],
     };
@@ -107,7 +112,7 @@ fn may_stay(behind: bool, room: Option<u64>, lost: bool) -> bool {
 const fn reach(place: Place) -> [f32; 2] {
     match place {
         Place::Way => [290., 350.],
-        Place::York | Place::Wharram | Place::Urquhart => [480., 520.],
+        _ => [480., 520.],
     }
 }
 
@@ -126,16 +131,35 @@ fn waits(left: f32) -> f32 {
     ((left - STANDS) / LASTS).clamp(0., WALKS)
 }
 
+/// What leads into another place.
+#[derive(Clone, Copy)]
+enum Gate {
+    Lock(&'static Lock),
+    /// The next leg of his journey begins there.
+    Leg(Travels),
+}
+
+impl Gate {
+    fn to(self) -> Place {
+        match self {
+            Self::Lock(lock) => lock.to,
+            Self::Leg(next) => next.here().place,
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Locks {
-    /// The place behind a lock, on its way or there.
-    next: Option<(&'static Lock, Stream)>,
+    /// The place behind a lock, or the next leg, on its way or there.
+    next: Option<(Gate, Stream)>,
     /// He has come from there.
     behind: bool,
     /// He goes no faster than that, so that it is there when he is.
     limit: Option<f32>,
     /// When it is tried again.
     waits: Option<Instant>,
+    /// The weather that he had before he set out on a journey.
+    before: Option<crate::weather::Weather>,
     /// Places that go. They have to be gone before the card is.
     goes: Vec<JoinHandle<Result<()>>>,
 }
@@ -163,10 +187,10 @@ impl Locks {
 
     /// Behind each picture that has gone to the card.
     pub fn goes_on(&mut self, r: &Renderer) -> Result<()> {
-        let Some((lock, stream)) = &mut self.next else {
+        let Some((gate, stream)) = &mut self.next else {
             return Ok(());
         };
-        stream.goes_on(r, || may_come(r, lock.to))
+        stream.goes_on(r, || may_come(r, gate.to()))
     }
 
     /// He goes no faster than that now, on foot or on a horse.
@@ -176,7 +200,7 @@ impl Locks {
 
     /// The place behind that lock is not there yet, but it will be soon.
     fn comes(&self, r: &Renderer, to: Place) -> bool {
-        let next = self.next.as_ref().filter(|it| it.0.to == to);
+        let next = self.next.as_ref().filter(|it| it.0.to() == to);
         let room = || may_come(r, to) || !self.goes.iter().all(JoinHandle::is_finished);
         next.is_some_and(|(_, stream)| match stream.is_there() {
             Ok(there) => there.is_none() && (stream.builds() || room()),
@@ -187,15 +211,15 @@ impl Locks {
     /// He goes there in the dark. This is what has been read of it, or is being
     /// read.
     pub fn read_ahead(&mut self, to: Place) -> Option<Reads> {
-        let (lock, stream) = self.next.take()?;
-        (lock.to == to).then(|| stream.read_ahead()).flatten()
+        let (gate, stream) = self.next.take()?;
+        (gate.to() == to).then(|| stream.read_ahead()).flatten()
     }
 
     /// The place behind a lock that has come or is about to, and whether it is
     /// there.
     pub fn next(&self) -> Option<(Place, bool)> {
-        let (lock, stream) = self.next.as_ref()?;
-        Some((lock.to, matches!(stream.is_there(), Ok(Some(_)))))
+        let (gate, stream) = self.next.as_ref()?;
+        Some((gate.to(), matches!(stream.is_there(), Ok(Some(_)))))
     }
 }
 
@@ -220,6 +244,12 @@ impl Live {
         let Some(living) = &self.living else {
             return Ok(());
         };
+        if let Some(next) = living.parish.travels.and_then(Travels::next) {
+            return self.goes_along(o, next);
+        }
+        if let Some((Gate::Leg(_), _)) = &self.locks.next {
+            return self.locks.lets_go();
+        }
         let at = self.renderer.camera.eye.truncate();
         let far = |lock: &&'static Lock| lock.far(at);
         let open = |lock: &&'static Lock| living.reaches(lock.to);
@@ -230,9 +260,9 @@ impl Live {
             return Ok(());
         };
         let away = far(&lock);
-        let Some((to, stream)) = &self.locks.next else {
+        let Some((Gate::Lock(to), stream)) = &self.locks.next else {
             if away < fetches_from(lock.to) {
-                self.fetches(o, lock)?;
+                self.fetches(o, Gate::Lock(lock))?;
             }
             return self.goes_through(lock, at);
         };
@@ -289,31 +319,123 @@ impl Live {
         self.goes_through(lock, at)
     }
 
-    /// The place behind this lock is read, if the memory has room for it.
-    fn fetches(&mut self, o: &Options, lock: &'static Lock) -> Result<()> {
+    /// He is on a journey. The place of the next leg is fetched as soon as this
+    /// one is there, and takes its turn once he has seen enough of this one.
+    fn goes_along(&mut self, o: &mut Options, next: Travels) -> Result<()> {
+        let to = next.here().place;
+        let living = self.living.as_ref().context("nobody lives here")?;
+        if !living.reaches(to) {
+            return Ok(());
+        }
+        let Some((gate, stream)) = &self.locks.next else {
+            self.fetches(o, Gate::Leg(next))?;
+            return self.waits_no_longer(next);
+        };
+        if gate.to() != to || matches!(gate, Gate::Lock(_)) {
+            return self.locks.lets_go();
+        }
+        let there = match stream.is_there() {
+            Ok(there) => there.is_some(),
+            Err(reason) => {
+                eprintln!("{} was not fetched: {reason:#}", to.name());
+                self.locks.waits = Some(Instant::now() + BROKEN);
+                return self.locks.lets_go();
+            }
+        };
+        if !there {
+            return self.waits_no_longer(next);
+        }
+        let calm = self.bout.as_ref().is_some_and(|bout| bout.may_cross());
+        if living.may_change() && calm && self.grounded && !self.pause.open() {
+            return self.changes_leg(o, next);
+        }
+        Ok(())
+    }
+
+    /// They stand at the end of this leg, and the next one will not come by
+    /// itself. Then it is dark until it is there.
+    fn waits_no_longer(&mut self, next: Travels) -> Result<()> {
+        let comes = self.locks.comes(&self.renderer, next.here().place) || is_reading();
+        let living = self.living.as_mut().context("nobody lives here")?;
+        if !comes && living.has_waited() {
+            living.changes_in_the_dark(next);
+        }
+        Ok(())
+    }
+
+    /// Days go by between this picture and the next one, which shows him on the
+    /// next leg. Nobody needs the place that he leaves any more.
+    fn changes_leg(&mut self, o: &mut Options, next: Travels) -> Result<()> {
+        let (_, stream) = self.locks.next.take().context("a leg")?;
+        let mut ready = stream.take().context("the next leg")?;
+        let living = self.living.as_ref().context("nobody lives here")?;
+        let change = living.parish.travels.and_then(Travels::change);
+        let change = change.context("this was the last leg")?;
+        self.renderer.holds()?;
+        let Ready { place, grounds } = &mut *ready;
+        let first = grounds.goes_on_from(self, next, &change, place)?;
+        grounds.changes(self, o);
+        self.figures = None;
+        let over = Over {
+            by: change.shift,
+            who: vec![],
+        };
+        self.renderer.goes_over(place, first, &over)?;
+        let mut view = self.renderer.camera;
+        view.forward = glam::Quat::from_rotation_z(change.turn) * view.forward;
+        let seat = self.living.as_ref().and_then(|living| living.seat());
+        view.eye = seat.unwrap_or(view.eye);
+        player::cut(&mut self.renderer, &mut self.player, view);
+        self.weather_of(next);
+        if let Some(living) = &mut self.living {
+            living.keep();
+        }
+        self.locks.next = Some((Gate::Leg(next), Stream::there(ready)));
+        self.locks.lets_go()?;
+        crate::clock::lap("next leg");
+        crate::load_mark(format!("he is on the leg in {}", change.to.name()));
+        Ok(())
+    }
+
+    /// Each stretch of the road has the weather of its own day. At its two ends
+    /// it is as it was before.
+    fn weather_of(&mut self, leg: Travels) {
+        let now = &mut self.playback.weather;
+        match leg.here().weather {
+            Some(weather) => {
+                self.locks.before.get_or_insert(*now);
+                *now = weather;
+            }
+            None => *now = self.locks.before.take().unwrap_or(*now),
+        }
+    }
+
+    /// What lies there is read, if the memory has room for it.
+    fn fetches(&mut self, o: &Options, gate: Gate) -> Result<()> {
         let now = Instant::now();
         if self.locks.waits.is_some_and(|then| now < then) {
             return Ok(());
         }
         self.locks.waits = Some(now + AGAIN);
-        if is_reading() || !may_read(lock.to, heap::left()) {
+        if is_reading() || !may_read(gate.to(), heap::left()) {
             return Ok(());
         }
         let sky = self.sky();
         let living = self.living.as_ref().context("nobody lives here")?;
         let player = self.player.as_ref().context("nobody goes anywhere")?;
-        let comes = Comes {
-            parish: living.waits_behind(lock),
-            sky,
+        let parish: Parish = match gate {
+            Gate::Lock(lock) => living.waits_behind(lock),
+            Gate::Leg(next) => living.parish.waits_on(next),
         };
+        let comes = Comes { parish, sky };
         let walk = player.body();
         let (mut o, body) = (o.clone(), o.resident.clone());
         let options = move || {
-            o.turns_to(lock.to)?;
+            o.turns_to(gate.to())?;
             ensure!(o.resident == body, "he has another body there");
             Ok(o)
         };
-        self.locks.next = Some((lock, Stream::begin(options, walk, comes)?));
+        self.locks.next = Some((gate, Stream::begin(options, walk, comes)?));
         self.locks.behind = false;
         Ok(())
     }
@@ -350,7 +472,10 @@ impl Live {
     /// He goes over. The next picture shows him in the other place, and goes on
     /// from the last one of this place like any other picture.
     fn crosses(&mut self, o: &mut Options) -> Result<()> {
-        let (lock, stream) = self.locks.next.take().context("a lock")?;
+        let (gate, stream) = self.locks.next.take().context("a lock")?;
+        let Gate::Lock(lock) = gate else {
+            anyhow::bail!("nobody goes over there on a journey");
+        };
         let mut ready = stream.take().context("the other place")?;
         let Ready { place, grounds } = &mut *ready;
         let (along, first) = grounds.takes_over(self, lock, place)?;
@@ -365,7 +490,7 @@ impl Live {
         };
         self.renderer.goes_over(place, first, &over)?;
         let back = Lock::between(lock.to, lock.from).context("no lock leads back")?;
-        self.locks.next = Some((back, Stream::there(ready)));
+        self.locks.next = Some((Gate::Lock(back), Stream::there(ready)));
         self.locks.behind = true;
         crate::clock::lap("crossing");
         crate::load_mark(format!("he is over in {}", lock.to.name()));

@@ -80,7 +80,9 @@ const PORTER: [Vec2; 2] = [Vec2::new(-1.05, -6.76), Vec2::new(0.18, 0.98)];
 /// The same in the clearing of the colliers by the way.
 const COLLIER: [Vec2; 2] = [Vec2::new(-119.5, 138.), Vec2::new(-0.95, 0.31)];
 /// The same before the gate of Castle Urquhart.
-const WARDEN: [Vec2; 2] = [Vec2::new(24.6, 34.4), Vec2::new(0.85, -0.53)];
+const WARDEN: [Vec2; 2] = [Vec2::new(-41., 26.), Vec2::new(-0.8, 0.6)];
+/// The same beside the road to the north, wherever a stretch of it is shown.
+const ROADSIDE: [Vec2; 2] = [Vec2::new(11., 20.), Vec2::new(-0.9, -0.44)];
 /// Where they carry him in York.
 const INN: &str = "inn-hall";
 /// He gets up at this hour.
@@ -240,7 +242,7 @@ impl Bound {
             Self::Load
         } else if now.parish.man.shoulder.is_some() {
             Self::Shoulder
-        } else if now.parish.mounted.is_some() {
+        } else if now.parish.mounted.is_some() || now.parish.sits_on_the_way() {
             Self::Saddle
         } else if now.parish.rope.is_some() {
             Self::Rope
@@ -349,7 +351,7 @@ fn works_at<S>(place: Place, all: [S; 21]) -> impl Iterator<Item = (usize, S)> {
         let own = match place {
             Place::Wharram => true,
             Place::York => CITY.contains(&who),
-            Place::Way | Place::Urquhart => false,
+            _ => false,
         };
         own || ANYWHERE.contains(&who)
     };
@@ -623,7 +625,7 @@ impl Living {
         self.furnish(scene, herd, floor)?;
         // Wherever people judge him they can also do what they say.
         let place = self.systems.place;
-        let ready = matches!(place, Place::Way | Place::Urquhart) || self.systems.doom.is_ready();
+        let ready = !place.has_law() || self.systems.doom.is_ready();
         ensure!(ready, "nobody can be punished in {place:?}");
         Ok(())
     }
@@ -659,7 +661,7 @@ impl Living {
         let walks: Vec<_> = scene.men().iter().map(|a| a.walk.clone()).collect();
         self.systems.pack.walks.clone_from(&walks);
         let (place, now) = (self.systems.place, self.parish.now);
-        self.systems.horses.settle(scene, herd, place, floor)?;
+        (self.systems.horses).settle(scene, [&self.cast, herd], place, floor)?;
         self.systems.doom.settle(walks.clone(), place, floor);
         self.systems.law.settle(walks.clone());
         self.systems.lying.settle(walks.first().cloned());
@@ -704,6 +706,7 @@ impl Living {
             Place::York => PORTER,
             Place::Way => COLLIER,
             Place::Urquhart => WARDEN,
+            Place::Galtres | Place::Border | Place::Drumochter => ROADSIDE,
         };
         Truce {
             eye: floor.step(at.extend(0.), Vec3::ZERO),
@@ -830,6 +833,9 @@ impl Living {
         if now.parish.is_held() {
             return Ok(Self::takes(k));
         }
+        if k == K::KeyT && self.systems.horses.dozes(&mut now) {
+            return Ok(true);
+        }
         if let Some(why) = pack::full(now.parish).filter(|_| matches!(k, K::KeyL | K::KeyT)) {
             now.say(why);
             return Ok(true);
@@ -867,6 +873,8 @@ impl Living {
         let kept = self.systems.all().any(|(_, s)| s.keeps_him());
         self.systems.fight.kept = kept;
         self.systems.lying.kept = kept && !self.systems.lying.keeps_him();
+        let riders = self.systems.horses.riders(&self.cast, now.floor);
+        self.systems.folk.ridden(riders);
         for (_, system) in self.systems.all_mut() {
             system.advance(&mut now, frames)?;
         }
@@ -1164,6 +1172,9 @@ impl Living {
                     Place::York => "You fell     /     R   Wake up in the inn",
                     Place::Way => "You fell     /     R   Wake up beside the road",
                     Place::Urquhart => "You fell     /     R   Wake up by the gate",
+                    Place::Galtres | Place::Border | Place::Drumochter => {
+                        "You fell     /     R   Wake up on the road"
+                    }
                 }
             };
         }
