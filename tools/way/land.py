@@ -402,6 +402,9 @@ class Land:
         top = (r['deep']+.35)/np.maximum(steep, .3)+.8
         cut = cut+bank*np.exp(-((over-top-.5*slow)/1.05)**2)*(1.+.6*mid)*smooth(over/.8)
         w = smooth((13.-abs(far))/5.) if t is not self.road else smooth((25.-abs(far))/6.)
+        if t is self.road:
+            room = self.room(s, left)
+            w = w*smooth((room-abs(far))/np.minimum(9., .65*room))
         w = w*r['cut']
         inside = smooth((half+.35-abs(far))/.8)
         # Rain has cut runnels into the highest sides.
@@ -428,6 +431,25 @@ class Land:
         look['half'] = np.where(abs(far)-half < look['free'], half, look['half'])
         look['free'] = np.minimum(look['free'], np.where(r['bare'] > .05, abs(far)-half, abs(far)-.4))
         return new
+
+    def room(self, s, left):
+        """How far the ground beside the road belongs to this place on it. Within a bend it
+        ends where the same ground is as near to the other side of that, and whatever the
+        road does to its sides ends there too, else a wall would stand along that line."""
+        if not hasattr(self, 'rooms'):
+            at = np.arange(0., way.ROAD.metres[-1], 1.)
+            p, d = way.ROAD.at(at)
+            reach = np.arange(2., 27., .5)
+            self.rooms = [at]
+            for hand in (1., -1.):
+                q = p[:, None]+hand*reach[:, None]*np.stack([-d[:, 1], d[:, 0]], 1)[:, None]
+                there = way.ROAD.near(*q.reshape(-1, 2).T)[1].reshape(len(at), -1)
+                lost = abs(there-at[:, None]) > 1.5
+                own = np.where(lost.any(1), reach[lost.argmax(1)]-.5, 99.)
+                # The strips that two places share stay as they are.
+                own[(at < way.A[2]+50.) | (at > way.B[1]-50.)] = 99.
+                self.rooms.append(ndimage.minimum_filter1d(own, 5))
+        return np.where(left, *(np.interp(s, self.rooms[0], own) for own in self.rooms[1:]))
 
     def ditch(self, s):
         """How far to the left of the road the middle of the ditch lies, and how
@@ -1044,6 +1066,8 @@ class Land:
                 z = z+rng.normal(0., .0025, len(z))
                 dx, dy = dx+rng.normal(0., .025, len(z)), dy+rng.normal(0., .025, len(z))
             rim = np.bincount(back, minlength=len(ids)) < 4
+            if whole and near > 0.:
+                z = z-self.sag(cx[on], cy[on], low[on] < near+min(1.1*step, 3.8), back.reshape(4, -1), x, y, z, step, near)
             z = z-drop-rim*{.125: .03, .25: .05, .5: .10, 1.: .45}.get(step, .05*step)
             n = kit.unit(np.stack([-dx, -dy, np.ones_like(dx)], 1))
             tone, share, rough, kind = self.cover(x, y, falls, look)
@@ -1069,6 +1093,26 @@ class Land:
                     meshes.add(at[q], n[q], uv[q], tone[q], name, own.reshape(-1, 3), rough[q],
                                share[q] if k == 0 else 0.)
         return meshes
+
+    def sag(self, cx, cy, some, cells, x, y, z, step, near, parts=4):
+        """How much lower the corners of a sheet have to lie where a finer one lies over it.
+        In a hollow the large cell would come through that, for it goes straight from
+        corner to corner."""
+        out, some = np.zeros(len(x)), np.flatnonzero(some)
+        if not len(some):
+            return out
+        t = np.linspace(0., 1., parts+1)
+        u, v = (q.ravel() for q in np.meshgrid(t, t, indexing='ij'))
+        a, b, c, d = (z[cells[k, some]][:, None] for k in range(4))
+        # as its two triangles lie, from the first corner to the third
+        flat = np.where(u >= v, a+u*(b-a)+v*(c-b), a+v*(d-a)+u*(c-d))
+        own = self.form((cx[some, None]+(u-.5)*step).ravel(), (cy[some, None]+(v-.5)*step).ravel())['z'].reshape(flat.shape)
+        over = np.maximum(flat-own, 0.).max(1)
+        for k in range(4):
+            np.maximum.at(out, cells[k, some], over)
+        q = .25*step
+        there = np.max([self.near(x+a, y+b) for a in (-q, q) for b in (-q, q)], 0) < near+min(1.1*step, 3.8)
+        return np.where(there, 1.7*out, 0.)
 
     def ragged(self, meshes, f, pick, cells, whole, look, step, rng, parts=3, reach=4.6):
         """Cut the cells finer in which the turf ends, else its edge would be a
