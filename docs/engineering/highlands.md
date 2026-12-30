@@ -43,6 +43,8 @@ They need numpy, scipy, scikit-image and a prepared village, which lends its map
 | `check.py` | walks through the finished scene and says which room, seat or stair it cannot come to |
 | `people.py` | who lives there and where each of them is at every hour |
 | `stretch.py`, `ride.py` | the three stretches of road: Galtres, the border, Drumochter |
+| `standing.py` | the water in their ruts and ditches |
+| `turned.py` | the colour of dead bracken |
 | `carrier.py`, `carriage.py` | the cart, its load and its harness; the line that it follows, its stages and what the carrier says |
 
 The zero is the middle of the gate passage, national grid NH 53050 28608. x is east, y is north, and z is metres above the loch as it stood before the canal raised it by two.
@@ -74,3 +76,13 @@ The rock takes some seven minutes to make and is kept, like the land, until one 
 ## Water
 
 The loch is the broad water of the engine (the map `ruffle`). Each corner says how much light a metre of it takes, brown as it is with peat, and how deep it is, so that one sees the stones by the shore and nothing farther out.
+
+## The stretches of road
+
+`stretch.py` says for every point what the land is there, and `ride.py` puts the growth on it. Both ask the same function where a kind of growth has the ground: where heather closes over the pass, the earth is dark, and where it does not, yellow grass stands on pale earth. If the two went by patterns of their own, dark bushes would stand on yellow ground and nothing on the brown.
+
+**Ruts.** Each wheel has its own line, depth and width, and pushes a rim up only here and there.
+
+**Standing water.** `standing.py` fills the road and the ditch of Galtres as rain would: it looks for every hollow that has no way out, and lets the water stand at two thirds of what the hollow holds. So each pool is level, has the outline of its hollow, and none lies on a slope. The earth within half a metre is dark and wet. The rain of the engine comes on top of that.
+
+**Hillsides.** From 130 m on the sides of the pass are coloured by fields of heather, grass and scree and cut by gullies that run straight down the slope, found from the survey of the land. Without them a hillside seen from its foot turns into streaks.

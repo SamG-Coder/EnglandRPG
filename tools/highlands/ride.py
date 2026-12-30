@@ -76,7 +76,7 @@ class Leg(urquhart.Place):
             pools, self.land.damp = standing.sheet(self.land, (-13., 13., ROOM[0][1]-40., ROOM[1][1]+40.), lambda look: (look['bare'] > .35) | (look['wet'] > .3))
             self.roles['Standing water'] = 'water'
             self.beside('Standing water', pools)
-        levels = [(.0625, 0., .12, 0.), (.125, .05, 1.6, .003), (.25, 1.4, 21., .008), (.5, 20., 38., .02), (1., 37., 90., .06), (4., 86., 760., .20), (8., 740., 1500., .40), (16., 1470., 9e9, .7)]
+        levels = [(.0625, 0., .12, 0.), (.125, .05, 12., .003), (.25, 11.8, 27., .008), (.5, 26., 38., .02), (1., 37., 90., .06), (4., 86., 760., .20), (8., 740., 1500., .40), (16., 1470., 9e9, .7)]
         jobs = [(f'Ground | {level[0]}', (f'{self.name} ground {level[0]}', level),
                  lambda level=level: self.land.sheets([level], box, self.near, self.own('earth', *level))) for level in levels]
         jobs.append(('Mountains', (f'{self.name} mountains', ), lambda: self.land.mountains(1900., 11200.)))
