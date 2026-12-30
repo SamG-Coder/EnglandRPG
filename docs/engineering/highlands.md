@@ -61,15 +61,15 @@ Nobody meets an edge that he cannot see. In the south, the west and the north a 
 
 A map of heights cannot carry a cliff: seen from above a cell of ten centimetres is half a metre long on the rock. `crags.py` therefore says for every point in space how far it is from the surface, and `nets.py` lays a skin where that is nought.
 
-**Shape.** Seen along the rock, points are strewn over a plane, about one to every rib, and each rib is what lies nearest to its point. It has a top at a height of its own, near where the smooth land is. So its sides are the joints, they stand upright and go on from one rib to the next, and there is nothing that could hang. Ribs of 31 by 44 cm have broken out of those of 92 by 130, and ribs of 11 by 15 out of the edges of both. Then come joints that stand open, small broken faces of 20, 9 and 4 cm, and the pebbles of the conglomerate. Waves have rounded what they reach.
+**Shape.** Seen along the rock, points are strewn over a plane, about one to every rib, and each rib is what lies nearest to its point. It has a top at a height of its own, near where the smooth land is. So its sides are the joints, they stand upright and go on from one rib to the next, and there is nothing that could hang. Ribs of 31 by 44 cm have broken out of those of 86 by 116, and ribs of 11 by 15 out of the edges of both, but only where a rib stands free on the side of the slope: stone does not break out of the middle of a ledge. Then come joints that stand open, small broken faces of 20, 9 and 4 cm, and the pebbles of the conglomerate. Waves have rounded what they reach.
 
-**Fineness.** The cells of the net are 2.2 cm where an eye can come within two metres, 4.4 cm up to about five and 8.8 beyond. How near that is comes from the land one can walk on and from the water, not from chosen places. Every edge of the net that goes through the surface joins the cells round it, whatever their size, so there is no gap between the sizes and nothing has to be hidden. The corners are then moved onto the surface, and the way it looks there comes from the function and not from the triangles.
+**Fineness.** The cells of the net are 2.2 cm where an eye can come within about a metre, 4.4 cm up to 3.4 m and 8.8 beyond. How near that is comes from the land one can walk on and from the water, not from chosen places. Every edge of the net that goes through the surface joins the cells round it, whatever their size, so there is no gap between the sizes and nothing has to be hidden. The corners are then moved onto the surface, and the way it looks there comes from the function and not from the triangles.
 
 **Map.** Every rib has a piece of the map of its own, no longer than an arm, turned and moved by chance. Where one piece ends there is a joint.
 
 **Earth.** `ledges.py` looks at the finished rock from above. Where a ledge is wide and level enough the land lies on it, with grass and fern. On the faces the land goes down behind the rock. The heights for the feet take whichever is higher.
 
-The rock takes some ten minutes to make and is kept, like the land, until one of its files changes.
+The rock takes some seven minutes to make and is kept, like the land, until one of its files changes.
 
 ## Water
 
