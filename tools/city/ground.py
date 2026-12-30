@@ -82,6 +82,22 @@ def drawn(polygons, value=1, image=None, lower=LOWER, upper=UPPER, step=STEP):
     return image
 
 
+def boxes(shut):
+    """The cells of a map that are true as rectangles, x and y of two corners in cells."""
+    done, live = [], {}
+    for j in range(shut.shape[1]):
+        row = shut[:, j]
+        edge = np.flatnonzero(np.diff(np.concatenate([[0], row.view('i1'), [0]])))
+        runs = set(zip(edge[::2], edge[1::2]))
+        for key in list(live):
+            if key not in runs:
+                done.append((*key, live.pop(key), j))
+        for key in runs:
+            live.setdefault(key, j)
+    done += [(*key, start, shut.shape[1]) for key, start in live.items()]
+    return np.array(done, float).reshape(-1, 4)[:, [0, 2, 1, 3]]
+
+
 def rectangle(at, along, half):
     """Corners of a turned rectangle."""
     a = np.asarray(along, float)[:2]
@@ -458,22 +474,8 @@ class Ground:
         self.clear = ~shut
         if less is not None:
             shut = shut & ~less
-        shape = shut.shape
-        done = []
-        live = {}
-        for j in range(shape[1]):
-            row = shut[:, j]
-            edge = np.flatnonzero(np.diff(np.concatenate([[0], row.view('i1'), [0]])))
-            runs = set(zip(edge[::2], edge[1::2]))
-            for key in list(live):
-                if key not in runs:
-                    done.append((*key, live.pop(key), j))
-            for key in runs:
-                live.setdefault(key, j)
-        done += [(*key, start, shape[1]) for key, start in live.items()]
-        r = np.array(done, float)
+        r = boxes(shut)
         print('barriers', len(r))
         assert len(r) <= limit
-        out = np.stack([r[:, 0]*STEP+LOWER[0], r[:, 2]*STEP+LOWER[1], r[:, 1]*STEP+LOWER[0],
-                        r[:, 3]*STEP+LOWER[1]], 1)
+        out = r*STEP+np.tile(LOWER, 2)
         return out

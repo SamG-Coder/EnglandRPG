@@ -120,6 +120,7 @@ class City:
         # and parts that turn, see src/motion.rs
         self.roles, self.motions = {}, {}
         self.ground = self.lie()
+        self.ground.hung, self.ground.homes = self.hung, self.homes
         # the strip of land with the sunk lane, which the way to the village has too
         self.lane = None
 
@@ -791,6 +792,8 @@ class City:
         rng = self.own('furniture')
         things = [('Cask', street.cask, (.33, .33), .5), ('Basket', street.basket, (.25, .25), .8),
                   ('Logs', street.logs, (.47, .5), .6), ('Trough', street.trough, (.95, .34), .5)]
+        # nothing stands before a door that somebody uses
+        doors = np.array([np.array(q['at'][:2])+.5*q['wide']*np.array([np.cos(q['yaw']), np.sin(q['yaw'])]) for q in self.hung if not q['barred']]).reshape(-1, 2)
         for name, line, side in self.furnished():
             line = np.array(line, float)
             for a, b in zip(line[:-1], line[1:]):
@@ -804,6 +807,7 @@ class City:
                     p = a+d*s+out*(half[1]+.14)
                     shut = any(_inside(p, q, .45) for q in self.taken)
                     shut |= any(np.hypot(*(p-q)) < 1.7 for q in self.entries)
+                    shut |= bool((np.hypot(*(doors-p).T) < .75+max(half)).any())
                     if self.ground.at('open', *p) and not shut:
                         kind = f'{what} {int(rng.integers(2))}'
                         yaw = rng.uniform(-.08, .08) if k > 1 else rng.uniform(0., 6.)
@@ -1140,17 +1144,36 @@ class City:
         mesh = it.mesh()
         for v in mesh.parts:
             v[:, :3] -= it.shift.astype('f4')
+            v[:, 2] += self.eased(v[:, 0], v[:, 1], under=.05)
         self.part('Ground | lane B', mesh)
+
+        def here(rows):
+            rows = rows-np.array([*it.shift, 0., 0., 0., 0.])
+            rows[:, 2] += self.eased(rows[:, 0], rows[:, 1])
+            return rows.tolist()
         for name, rows in it.sward().items():
-            self.borrow(name).extend((rows-np.array([*it.shift, 0., 0., 0., 0.])).tolist())
+            self.borrow(name).extend(here(rows))
         self.leaves(it.fallen(), it.shift)
         lane_water.lend(self, it.land, 'Ditch', it.ditch(), it.shift)
         # Those of the old causeway keep the colours that they have in the way.
         for name in lane.pave(self, it.land, it.shift):
             self.looks.setdefault(name, []).append(0)
         for name, rows in it.loose().items():
-            self.prototype(name, lambda: lane.piece(name)).extend((rows-np.array([*it.shift, 0., 0., 0., 0.])).tolist())
+            self.prototype(name, lambda: lane.piece(name)).extend(here(rows))
         self.beside('Wolds', it.hills(toe=self.toe, foot=self.lowland))
+
+    def eased(self, x, y, under=0., reach=7.):
+        """By how much the strip rises or falls over its last metres before the city, whose
+        ground lies up to a hand higher or lower there. Its edge goes so far under that."""
+        it, x, y = self.lane, np.asarray(x, float), np.asarray(y, float)
+        s = way.ROAD.near(x+it.shift[0], y+it.shift[1])[1]
+        left = it.stretch[1]-s
+        out, on = np.zeros(len(x)), np.flatnonzero(left < reach)
+        if len(on):
+            x, y, left = x[on], y[on], left[on]
+            own = it.land.height(x+it.shift[0], y+it.shift[1])-it.shift[2]
+            out[on] = (self.ground.height(x, y)+.012-own)*weather.smooth((reach-left)/(reach-1.6))-under*weather.smooth((1.1-left)/.9)
+        return out
 
     # how high the hills beyond the lane are at the most, from where, and the land
     # at their feet
@@ -1182,6 +1205,7 @@ class City:
         if self.lane is not None:
             on = self.covered(x, y, 0.)
             z[on] = self.lane.land.height(x[on]+self.lane.shift[0], y[on]+self.lane.shift[1])-self.lane.shift[2]
+            z[on] += self.eased(x[on], y[on])
         return z
 
     def write(self):

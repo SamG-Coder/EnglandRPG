@@ -186,5 +186,29 @@ class Walls(unittest.TestCase):
             self.assertLess(abs(far-town.OUSE_HALF.mean()), 5.)
 
 
+class Doorways(unittest.TestCase):
+    def test_a_doorway_that_lies_askew_lets_a_man_through(self):
+        # A wall over a square of twenty metres, with an opening of 74 cm, turned step by step.
+        from types import SimpleNamespace
+        wide = SimpleNamespace(lower=np.array([-10., -10.]), step=.25, open=np.ones((80, 80), bool))
+        x = -10.+(np.arange(80)+.5)*.25
+        for k in range(24):
+            d = np.array([np.cos(k*np.pi/24.), np.sin(k*np.pi/24.)])
+            mid = np.array([.07*k, -.05*k])
+            wall = [land.rectangle(mid+s*(.37+3.)*d, d, (3., .15)) for s in (-1., 1.)]
+            it = SimpleNamespace(wide=wide, TILE=32, PARTS=2, NEAR=earth.Earth.NEAR, homes=(),
+                                 hung=[dict(at=(mid-.37*d).tolist(), yaw=float(np.arctan2(d[1], d[0])), wide=.74, barred=False)])
+            on = earth.Earth.entered(it, x, x)
+            boxes = earth.Earth.finer(it, wall, [], on)
+            self.assertGreater(len(boxes), 1)
+            # as household.out_of_reach asks
+            a = np.linspace(-1.2, 1.2, 97)
+            out = np.array([-d[1], d[0]])
+            q = mid+a[:, None, None]*out+np.linspace(-.12, .12, 9)[:, None]*d
+            far = np.hypot(np.maximum(np.maximum(boxes[:, 0]-q[..., :1], q[..., :1]-boxes[:, 2]), 0.),
+                           np.maximum(np.maximum(boxes[:, 1]-q[..., 1:], q[..., 1:]-boxes[:, 3]), 0.)).min(-1)
+            self.assertGreater(far.max(1).min(), .2205, k)
+
+
 if __name__ == '__main__':
     unittest.main()

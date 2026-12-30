@@ -41,7 +41,7 @@ const INSTANCE_LIMIT: usize = 1_572_864;
 /// with a point every quarter of a metre has room in them, and what stands in
 /// its houses.
 const SIDE: usize = 8192;
-const BARRIERS: usize = 262_144;
+const BARRIERS: usize = 524_288;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

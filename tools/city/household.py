@@ -451,25 +451,28 @@ def common(a, b):
     return np.array(out)
 
 
-def out_of_reach(homes, boxes, body=.235, cell=.05):
+def out_of_reach(homes, boxes, body=.2205, cell=.03125):
     """Which parts of which houses somebody of the player's width cannot come to on
-    the finished map of what is solid."""
+    the finished map of what is solid, from before the street door on. The first part
+    is just behind that. The squares of the map are some cells wide."""
     boxes, bad = np.asarray(boxes, float), []
     for n, home in enumerate(homes):
         must = np.array([home.there(q) for q in home.must])
-        lo, hi = must.min(0)-4., must.max(0)+4.
+        out = home.there((home.must[0][0], -.85))
+        lo, hi = np.floor(must.min(0)-3.), np.ceil(must.max(0)+3.)
         near = boxes[(boxes[:, :2] < hi).all(1) & (boxes[:, 2:] > lo).all(1)]
-        on = np.ones(((hi-lo)/cell).astype(int), bool)
+        on = np.ones(np.round((hi-lo)/cell).astype(int), bool)
         for a, b, c, d in near:
             i, j = (max(int(round(q)), 0) for q in ((a-lo[0])/cell, (b-lo[1])/cell))
             on[i:max(int(round((c-lo[0])/cell)), 0), j:max(int(round((d-lo[1])/cell)), 0)] = False
-        ways, _ = ndimage.label(ndimage.distance_transform_edt(on)*cell >= body)
+        # from the middle of a cell to the edge of the next one that is shut
+        ways, _ = ndimage.label(ndimage.distance_transform_edt(on)*cell-.55*cell >= body)
 
-        def at(p):
+        def at(p, far=8):
             i, j = ((p-lo)/cell).astype(int)
-            here = ways[max(i-5, 0):i+6, max(j-5, 0):j+6]
+            here = ways[max(i-far, 0):i+far+1, max(j-far, 0):j+far+1]
             return set(here[here > 0].tolist())
-        first = at(must[0])
+        first = at(must[0]) & at(out, 14)
         miss = [k for k, p in enumerate(must) if not first & at(p)]
         if miss:
             bad.append((n, miss))

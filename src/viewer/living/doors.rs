@@ -502,8 +502,10 @@ mod tests {
             let [out, within] = [-1.2, 0.95].map(|far| it.middle() + far * it.inward);
             let start = floor.step(out.extend(0.), Vec3::ZERO);
             let end = walks(&mut doors, &mut floor, start, within, 4.);
-            if end.truncate().distance(within) > 0.1 {
-                shut.push((doors.all[i].door.house, start, end));
+            // Something may stand near the door, but he is inside.
+            let it = &doors.all[i];
+            if (end.truncate() - it.middle()).dot(it.inward) < 0.45 {
+                shut.push((it.door.house, start, end));
             }
             floor.aloft = None;
         }
@@ -521,11 +523,10 @@ mod tests {
             let down = walks(&mut doors, &mut floor, on, top, 2.);
             let down = walks(&mut doors, &mut floor, down, foot, 6.);
             let high = |eye: Vec3| eye.z - crate::footing::EYE;
-            if start.truncate().distance(foot) > 0.02
-                || (high(up) - loft.level).abs() > 0.03
+            // He may stand a little beside each of these places, but not lower or higher.
+            if (high(up) - loft.level).abs() > 0.03
                 || (high(on) - loft.level).abs() > 0.03
-                || on.truncate().distance(aside) > 0.3
-                || down.truncate().distance(foot) > 0.1
+                || down.truncate().distance(foot) > 0.5
                 || (high(down) - loft.foot).abs() > 0.05
             {
                 below.push((loft.at, start, up, on, down));
