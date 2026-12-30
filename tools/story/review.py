@@ -328,6 +328,9 @@ def history(found, limit=None):
     plain = set((Path(__file__).with_name("plain.txt")).read_text(encoding="utf-8").split()) if Path(__file__).with_name("plain.txt").exists() else set()
     names = {w.lower().strip(".,'") for r in DB.execute("select name, called from people") for n in (r["name"], r["called"]) if n for w in n.split()}
     names |= {w.lower().strip(".,'") for r in DB.execute("select place from events") for w in r["place"].split() if w[:1].isupper()}
+    # Proved is only what somebody has read, with the page or the paragraph.
+    for r in DB.execute("select * from claims c where grade='E' and not exists(select 1 from sources s where s.claim=c.id and s.at<>'')"):
+        found.add("nobody has read the source", f"claim.{r['id']}", r["text"])
     longest = max((len(w.split()) for w in covers), default=1)
     own_sums = lines.read(lines.STORY / "facts.json")["sums"]
     backed, open_words, open_sums = Counter(), defaultdict(list), []
@@ -436,9 +439,13 @@ PLANTED = [
     ("“one” for “you”", "insert into lines values('planted.17','Take a light, so that one sees who you are.','said','alan','william','work','x','x','1368-09-05','1368-09-05','[]',1,'',90017)"),
     ("stiff", "insert into lines values('planted.18','I am here. I will not go. It is not mine. He does not say so. We are late. They are gone now. There is nothing.','said','cecily','william','work','x','x','1368-09-05','1368-09-05','[]',1,'',90018)"),
     ("a turn that comes back", "insert into lines values('planted.19a','As constable I ask you to go home.','said','henry-rogerson','william','work','xa','x','1368-09-05','1368-09-05','[]',1,'words.json',90190); insert into lines values('planted.19b','As constable I ask you for a light.','said','henry-rogerson','william','work','xb','x','1368-09-05','1368-09-05','[]',1,'words.json',90191); insert into lines values('planted.19c','As constable I ask you what you want.','said','henry-rogerson','william','work','xc','x','1368-09-05','1368-09-05','[]',1,'words.json',90192); insert into lines values('planted.19d','As constable I ask you to be quiet.','said','henry-rogerson','william','work','xd','x','1368-09-05','1368-09-05','[]',1,'words.json',90193)"),
+    ("nobody has read the source", "insert into claims values('n','law','Nobody has looked this up.','E',null,null,'England',null,null); insert into sources values('n','A book','','')"),
     ("too young", "insert into claims values('p','hours','Nobody said tomato in 1368.','E',null,null,'England',null,null); insert into too_young values('tomato','p'); insert into lines values('planted.14','Give me a tomato.','said','alan','william','work','x','x','1368-09-05','1368-09-05','[]',1,'',90014)"),
     ("a price or a wage", "insert into claims values('q','price','A loaf cost a farthing.','E',null,null,'England',null,'{\"of\":\"loaf\",\"words\":[\"loaf\"],\"low\":1,\"high\":2}'); insert into lines values('planted.15','A loaf costs ten shillings.','said','alan','william','work','x','x','1368-09-05','1368-09-05','[]',1,'',90015)"),
 ]
+
+
+OF_THE_TIME = ("too young", "a price or a wage", "nobody has read the source")
 
 
 def planted(folder, tool):
@@ -450,12 +457,12 @@ def planted(folder, tool):
         found, before = Found(), Found()
         for test in (*CONTRADICTIONS, voices):
             test(found)
-        if kind in ("too young", "a price or a wage"):
+        if kind in OF_THE_TIME:
             history(found)
         DB.execute("rollback to fault")
         for test in (*CONTRADICTIONS, voices):
             test(before)
-        if kind in ("too young", "a price or a wage"):
+        if kind in OF_THE_TIME:
             history(before)
         new = [it for it in found.all if it not in before.all and it[0] == kind]
         caught.append((kind, new[0][2] if new else ""))
