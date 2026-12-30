@@ -8,9 +8,10 @@
  "stands": {"richard": [[0.2, -14.1], [0.9, -26]]},
  "parts": {
   "start": [
-   {"who": "richard", "say": "You're Margaret's Will. I've been watching you come up the road with the sun in my eyes, and I wasn't sure of you.", "shot": "both"},
-   {"who": "william", "say": "I came in at Hull on Friday. I've walked for three days since, and slept in barns."},
-   {"who": "richard", "say": "At Hull? Then you came right past the staiths. Our Robert has worked down there for three years now.", "hand": "open"},
+   {"who": "richard", "say": "You're Margaret's Will. I've been watching you come up the road, and I couldn't tell if it was you.", "shot": "both"},
+   {"who": "richard", "say": "Which way have you come?"},
+   {"who": "william", "say": "From Hull. I've been walking since Saturday, and I slept in barns."},
+   {"who": "richard", "say": "From Hull? Then you came right past the staiths. Our Robert has worked down there for three years now.", "hand": "open"},
    {"who": "richard", "say": "Did you see anything of him?"},
    {"ask": [
     {"say": "It's a big place, Richard. I was only there for one night.", "then": "big"},
@@ -25,7 +26,7 @@
   ],
   "shook": [
    {"wait": 1.0, "who": "richard", "shot": "close", "looks": "away"},
-   {"who": "richard", "say": "Well, he'd have been at work when you came by. You could walk straight past him without knowing."},
+   {"who": "richard", "say": "Well, he'd have been at work when you came by, and you could walk straight past him without knowing."},
    {"go": "parcel"}
   ],
   "asked": [

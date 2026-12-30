@@ -18,7 +18,7 @@ ADAM. That was better. Now do it again, because on the day you'll have to do it 
 
 STEPHEN. I'll put a penny on the tall one, if anybody wants to hold it against me.
 
-JOHN DUNE. You did that last night and the night before, and I've had it off you both times.
+JOHN DUNE. You did that last night and the night before, and you had to pay me both times.
 
 *They go on until they cannot see the blades.*
 
@@ -56,11 +56,11 @@ ADAM. Have they got a cart?
 
 *Monday 4 September 1368, after sunset. William comes up the road from Beverley with a sack on his shoulder. Two people at a gate look at him and then past him, down the road. An old man with keys on his belt gets up from a wall.*
 
-RICHARD. You're Margaret's Will. I've been watching you come up the road with the sun in my eyes, and I wasn't sure of you.
+RICHARD. You're Margaret's Will. I've been watching you come up the road, and I couldn't tell if it was you. Which way have you come?
 
-WILLIAM. I came in at Hull on Friday. I've walked for three days since, and slept in barns.
+WILLIAM. From Hull. I've been walking since Saturday, and I slept in barns.
 
-RICHARD. At Hull? Then you came right past the staiths. Our Robert has worked down there for three years now. Did you see anything of him?
+RICHARD. From Hull? Then you came right past the staiths. Our Robert has worked down there for three years now. Did you see anything of him?
 
 `>` *It's a big place, Richard. I was only there for one night.*
 
@@ -92,13 +92,13 @@ MARGARET. You've got thin. Come in before the dew is on everything, and we'll ta
 
 MARGARET. Come to the fire and let me look at you. There's pottage left, and it's still warm. The bread is Thursday's, because I've been out binding every day since.
 
-WILLIAM. Are those Walter Colynson's sheaves on our strips? I saw them from the road, before the light went.
+WILLIAM. Who's been cutting on our strips? I saw the sheaves from the road, before the light went.
 
-MARGARET. Half of them are ours. I'd nobody to plough with both of you away, so he did it and keeps the other half. It was that or a field of thistles. But it won't pay what I owe the lord. If nobody works the land he can give it to somebody else, and then your sister and I go out by the day, like Maud. I've been counting on the two of you for Michaelmas. Where did you leave your brother?
+MARGARET. Walter Colynson. I'd nobody to plough with both of you away, so he did it, and he keeps half. It was that or a field of thistles. But it won't pay what I owe the lord. If I can't pay, he gives the land to somebody else, and then your sister and I go out by the day, like Maud. I've been counting on the two of you for Michaelmas. Where did you leave your brother?
 
 `>` *He died in a bed, and there was a priest with him.*
 
-> MARGARET. In a bed? That's more than I thought he'd have, out there. What was the priest called? I'd like to tell Sir Thomas.
+> MARGARET. So he's dead. *She looks into the fire for a while.* What was he called, the priest? I'd like to tell Sir Thomas.
 >
 > WILLIAM. Pedro, I think. Half of them seemed to be called that.
 >
@@ -124,7 +124,7 @@ MARGARET. Half of them are ours. I'd nobody to plough with both of you away, so 
 >
 > MARGARET. Then he's still on the road somewhere. He never could tell me when he'd be home, not even when I'd sent him to Malton for nails.
 
-WILLIAM. You've put out four bowls, Mother, and there are only three of us.
+WILLIAM. You've got one bowl too many out, Mother.
 
 MARGARET. I know how many we are. I've done it every evening since you went. I'm not going to stop because one of you has come home.
 
@@ -164,7 +164,7 @@ STEPHEN. You're very welcome to read it, if you've got the time.
 
 CONSTABLE. I can see what it is from here, and I don't need to touch it.
 
-STEPHEN. I thought that you would.
+STEPHEN. I thought you might say that.
 
 *Later, on the road home. Agnes has eaten the apple.*
 
@@ -206,9 +206,9 @@ MARGARET. What did he mean when he talked about ten shillings?
 
 > WILLIAM. They paid us ten shillings each on the night before we marched, and in the morning he couldn't get up.
 >
-> MARGARET. Was he lying out in the rain, then?
+> MARGARET. What was wrong with him, that he couldn't get up?
 >
-> WILLIAM. No. It never rained the whole time we were there, but he could hear the horses and thought that it did.
+> WILLIAM. He was burning hot, and when he heard the horses he thought that it was raining.
 >
 > MARGARET. And what did you say to him, when you went?
 >
@@ -284,7 +284,7 @@ HUGH. And after that it says *de morte*, for the death.
 
 WALTER. Is that what he's paying for it?
 
-HUGH. No, it's what we sing at the grave. We've sung it nearly every day this summer.
+HUGH. No, it's what we sing at the grave. We've sung it all summer.
 
 *One of the five has come round the cart to look over his shoulder.*
 
@@ -300,7 +300,7 @@ NICHOLAS. Who's from here, Hugh?
 
 HUGH. The dead man is. It says Robert, the son of Richard Dobson, of Wharram.
 
-THE MAN BY THE CART. That's no order for corn. My brother's got one of those, and he only got it because of a tanner. *Everybody turns to him.*
+THE MAN BY THE CART. That's no order for corn. My brother's got one of those. He killed a man for it. *Everybody turns to him.*
 
 *Hugh goes on, because he has been told to.*
 
@@ -308,7 +308,7 @@ HUGH. It says here that he's forgiven if he keeps the peace. And here it says th
 
 *They have all turned to Richard. He is still holding the horse. He leads it three steps to the wall, puts the rope through the ring, ties it and tugs at the knot. Then he turns round.*
 
-HENRY. So the king let him off for Robert as long as he kept the peace. And now he's come here and stolen corn, so he can hang for the two of them.
+HENRY. Then he's broken it. That's our corn he's got up there on the cart.
 
 ## The last line
 
@@ -326,7 +326,7 @@ HUGH. A carter picked him up two days afterwards, because he was going that way 
 
 MARGARET. When did he write that?
 
-HUGH. On the Friday after Candlemas, so it's nearly nine months ago.
+HUGH. On the Friday after Candlemas, so that's nine months ago.
 
 *She looks at the coat.*
 
@@ -362,7 +362,7 @@ MARGARET. What cart does he mean?
 
 *The night of Epiphany, 6 January 1370. The water gate of Urquhart. The boats from the other side are gone. Duncan's men count each other with a torch. Adam lies at the foot of the stair. One of his legs points the wrong way.*
 
-MAURICE. I can bless that leg for him. But I can't set it, and he won't be able to stand on it.
+MAURICE. I can bless that leg for him, but I can't set it, and he won't be able to stand on it.
 
 BETHOC. Then bless the boat and let somebody else take his feet.
 
@@ -384,15 +384,15 @@ ADAM. Have they got a cart?
 
 `>` *Yes, they have.*
 
-> ADAM. You told me that the last time as well, and then you were gone.
+> ADAM. You told me that the last time as well.
 >
-> WILLIAM. It did come, though. It only took two days longer than I'd said.
+> WILLIAM. It did come, though, and it only took two days longer than I'd said.
 
 *The player lifts him. He is as heavy as in Spain. It is forty steps down to the water. At the twentieth William's knees begin to give, and this time somebody takes the other side. It is Bethoc.*
 
-BETHOC. You've both got good backs. I've been telling him that all the way up here.
+BETHOC. You've both got good backs, I've been telling him that all the way up here.
 
-ADAM. Wait, Will, because I've only got the one shoe on.
+ADAM. Wait, Will. I've only got the one shoe on.
 
 *Nobody has seen it. Muriel takes off her own and puts it on him. It does not fit.*
 

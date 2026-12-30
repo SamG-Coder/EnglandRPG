@@ -9,7 +9,7 @@
   "start": [
    {"who": "richard", "say": "Leave that one on the table, Will. It's got nothing to do with the houses.", "shot": "hands"},
    {"who": "william", "say": "Whose is it, then?", "shot": "over"},
-   {"who": "richard", "say": "It's our Robert's. He was born to the land here, so I pay sixpence a year to the lord to let him live at Hull.", "hand": "open"},
+   {"who": "richard", "say": "It's our Robert's. I pay the lord sixpence a year, so that he can live at Hull.", "hand": "open"},
    {"ask": [{"say": "Have you ever had word from him?", "then": "word"}, {"say": "That's a day and a half's pay in harvest.", "then": "harvest"}, {"say": "(Turn the stick over in your hand.)", "then": "stick"}]}
   ],
   "word": [
@@ -32,11 +32,11 @@
    {"ask": [{"say": "Every night, by the fire.", "then": "every"}, {"say": "Nobody asked me anything.", "then": "nobody"}]}
   ],
   "every": [
-   {"who": "richard", "say": "Then I expect that somebody asks him as well."},
+   {"who": "richard", "say": "Then I expect somebody asks him as well."},
    {"go": "end"}
   ],
   "nobody": [
-   {"who": "richard", "say": "No, I don't suppose that they like to."},
+   {"who": "richard", "say": "No, I don't suppose they like to."},
    {"go": "end"}
   ],
   "end": [

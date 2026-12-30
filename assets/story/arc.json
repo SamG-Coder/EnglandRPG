@@ -285,7 +285,7 @@
       ]
     },
     "false_load": {
-      "text": "Under the cloth on Simon's cart lie six hundred arrowheads for Scotland, which the king has forbidden.",
+      "text": "Under the cloth on Simon's cart lie six thousand arrowheads for Scotland, which the king has forbidden.",
       "from": "1369-11-14",
       "known": [
         "simon-tait"
@@ -2207,7 +2207,7 @@
                 "william"
               ]
             ],
-            "then": "Simon looks at the ears of his horses. They are arrowheads, he says, six hundred of them and no shafts, and he has never asked what they want them for up there."
+            "then": "Simon looks at the ears of his horses. They are arrowheads, he says, six thousand of them and no shafts, and he has never asked what they want them for up there."
           },
           {
             "id": "unasked",
@@ -3977,7 +3977,7 @@
         "load=asked",
         "tweed=sworn"
       ],
-      "text": "William swore at the Tweed that six hundred arrowheads were cloth. They were at Perth a week later."
+      "text": "William swore at the Tweed that six thousand arrowheads were cloth. They were at Perth a week later."
     },
     {
       "id": "cloth-sworn",
@@ -3994,7 +3994,7 @@
       "if": [
         "tweed=shown"
       ],
-      "text": "John Horsley kept six hundred arrowheads at the Tweed, and the better of the two horses. Simon Tait has not sung since."
+      "text": "John Horsley kept six thousand arrowheads at the Tweed, and the better of the two horses. Simon Tait has not sung since."
     },
     {
       "id": "groat",

@@ -10,11 +10,11 @@
  "stands": {"margaret": [[-12.1, 15.5], [-9.3, 15.6]]},
  "parts": {
   "start": [
-   {"who": "margaret", "say": "Your bed is where it was, and I've put new straw into it since the reaping."},
+   {"who": "margaret", "say": "Your bed is where it was, and I've put clean straw in it for you."},
    {"who": "margaret", "say": "The blankets are in the chest at the back. It's dark there, so take a light from the fire before I cover it.", "hand": "open"},
    {"who": "william", "say": "You've made up Adam's bed as well.", "shot": "over"},
    {"wait": 1.2, "who": "margaret", "shot": "close", "looks": "down"},
-   {"who": "margaret", "say": "I always do them both together. It's no more work, and then it's done when he comes."},
+   {"who": "margaret", "say": "I always do them both together. It's no more work."},
    {"who": "margaret", "say": "Mind the thatch with that light. And sleep as long as you can, because they'll want you out there once the dew's off.", "shot": "over"}
   ]
  }

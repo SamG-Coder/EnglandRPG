@@ -10,7 +10,7 @@
  "parts": {
   "start": [
    {"who": "ewen", "say": "Wharram?", "shot": "both"},
-   {"who": "martin", "say": "You're the second one who's asked me about Wharram since last summer. What do you want there?"},
+   {"who": "martin", "say": "Wharram? I was writing there myself in the autumn. Who do you want there?"},
    {"who": "ewen", "say": "Wharram. From Adam."},
    {"wait": 0.8, "who": "stephen", "shot": "close"},
    {"who": "stephen", "say": "That's up on the wolds. I come from just over the hill from there, so you're in luck.", "to": "ewen"},
@@ -21,6 +21,7 @@
   "warned": [
    {"who": "ewen", "say": "Him?", "to": "martin"},
    {"who": "stephen", "say": "He says that you've found the right man, and that you can go home now.", "to": "ewen", "shot": "close"},
+   {"who": "martin", "say": "That isn't what I said to him.", "to": "stephen"},
    {"go": "end"}
   ],
   "copied": [

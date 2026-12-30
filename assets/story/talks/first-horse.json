@@ -15,7 +15,7 @@
    {"ask": [{"say": "Can I ride her back up?", "then": "back"}, {"say": "What do I get for it?", "then": "worth"}]}
   ],
   "back": [
-   {"who": "john-carter", "say": "If she lets you up, yes. She's thrown me twice this summer, but she likes everybody else."}
+   {"who": "john-carter", "say": "If she lets you up, yes. Keep hold of her mane, because she's thrown me twice this summer."}
   ],
   "worth": [
    {"who": "john-carter", "say": "A farthing, and some of my cheese when I'm back. I'd do it myself, only I still have all these sacks to load."}

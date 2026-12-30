@@ -8,21 +8,19 @@
  "parts": {
   "start": [
    {"who": "simon-tait", "say": "Do you see that cross up there, on the hill? That's where they took the king of Scots.", "shot": "wide"},
-   {"who": "william", "say": "I've heard about that from the men who go north, but nobody could ever tell me the place."},
-   {"who": "simon-tait", "say": "My father was there. The king had two arrows in him, and he still knocked a man's teeth out."},
-   {"who": "simon-tait", "say": "He only held the horses himself, but he told us that story every winter until he died.", "hand": "open"},
-   {"ask": [{"say": "Did they get much for the king?", "then": "much"}, {"say": "I'm going up there to buy one back.", "then": "back"}, {"say": "(Look at the wheels.)", "then": "wheels"}]}
+   {"who": "william", "say": "I've heard of it. I didn't know that it was here."},
+   {"who": "simon-tait", "say": "They say he had two arrows in him, and he still knocked a man's teeth out."},
+   {"who": "simon-tait", "say": "My father only held the horses, but we had to hear about it every winter until he died.", "hand": "open"},
+   {"ask": [{"say": "Did they get much for the king?", "then": "much"}, {"say": "There's money owing for my brother up there.", "then": "back"}, {"say": "(Look at the wheels.)", "then": "wheels"}]}
   ],
   "much": [
-   {"who": "simon-tait", "say": "They're still paying it off. It's four thousand marks every year, and it'll go on for longer than he does."},
+   {"who": "simon-tait", "say": "They're still paying it off, four thousand marks a year."},
    {"who": "simon-tait", "say": "I even pay a bit of it myself, when I buy something to eat at Perth."},
    {"go": "wheels"}
   ],
   "back": [
-   {"who": "simon-tait", "say": "What, you're going to buy a Scot?"},
-   {"who": "william", "say": "No, my brother."},
    {"wait": 0.8, "who": "simon-tait", "shot": "close"},
-   {"who": "simon-tait", "say": "Then you're the first man I've met who's taking money north for one of ours."},
+   {"who": "simon-tait", "say": "Then you're the first man I've met who's taking money north for one of ours, and I've been doing this for years."},
    {"go": "wheels"}
   ],
   "wheels": [
@@ -35,7 +33,7 @@
    {"wait": 1.4, "who": "simon-tait", "shot": "close", "looks": "away"},
    {"who": "simon-tait", "say": "Heads."},
    {"who": "william", "say": "What do you mean, heads, whose heads?"},
-   {"who": "simon-tait", "say": "Arrowheads. There are six hundred of them, and no shafts, so it's really just iron that I'm carrying."},
+   {"who": "simon-tait", "say": "Arrowheads. Six thousand of them, and no shafts, so it's really just iron that I'm carrying."},
    {"who": "simon-tait", "say": "I've never asked what they want them for up there, and I'd rather you didn't ask either.", "shot": "close"}
   ],
   "unasked": [

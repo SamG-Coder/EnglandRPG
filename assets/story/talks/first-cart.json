@@ -18,7 +18,7 @@
   ],
   "yes": [
    {"who": "alan", "say": "You never did! What do they taste like?", "to": "william"},
-   {"who": "william", "say": "A bit like the ground after rain, and you have to chew them for a long time.", "to": "alan"},
+   {"who": "william", "say": "Like mud, mostly, and you have to chew them for a long time.", "to": "alan"},
    {"who": "john-carter", "say": "I told you he had, so that's a penny you owe me.", "to": "alan"},
    {"go": "end"}
   ],
@@ -27,7 +27,7 @@
    {"go": "end"}
   ],
   "john": [
-   {"who": "john-carter", "say": "Don't look at me, I never said a word about it. I've only got a penny on it.", "to": "william"},
+   {"who": "john-carter", "say": "Don't look at me. I've only got a penny on it.", "to": "william"},
    {"go": "end"}
   ],
   "end": [

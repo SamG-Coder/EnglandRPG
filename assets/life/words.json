@@ -201,7 +201,7 @@
    "edmund-tuke": [
     "I'm going {to}. You can't think how good it is to walk after standing at one door all day.",
     "{To}. Tell me something on the way, because Philip never says a word.",
-    "I'm going {to}, and nobody's waiting for me, so I can take my time."
+    "I'm going {to}, and I can take my time about it, because nobody's waiting for me."
    ],
    "john-carter": [
     "I'm going {to}, so have you got something that wants carrying?",
@@ -336,7 +336,7 @@
     "It's nice and cool out here. I've had my face in that fire since the morning."
    ],
    "henry-rogerson": [
-    "Nobody's shouted for me all day. Don't you start now.",
+    "Nobody's shouted for me all day, so don't you start now.",
     "I'm listening to the lane, if anybody asks you. That's what a constable does."
    ],
    "richard": [
@@ -371,7 +371,7 @@
   "churchyard": {
    "anybody": [
     "You always meet everybody here after Mass. I'm only waiting for the others.",
-    "Greet your mother from me, and tell her I'll bring the sieve back."
+    "Give your mother my best, and tell her I'll bring the sieve back."
    ],
    "nicholas": [
     "I'm not allowed to light the fire today, so I hardly know what to do with my hands."
@@ -399,7 +399,7 @@
     "Carry a light when you're out at night. We can't see who you are from down here."
    ],
    "henry-rogerson": [
-    "I've got four men out tonight, and two of them have been yawning since we started.",
+    "I've got three men out tonight, and two of them have been yawning since we started.",
     "It's been quiet so far. I'd be very glad if you left it like that, Will."
    ]
   },
@@ -411,9 +411,9 @@
    ],
    "edmund-tuke": [
     "You're the first one I've talked to since the bread came up. How is it down there?",
-    "Philip counts the carts, and I count the days. It's not long to Michaelmas now.",
+    "How long is it to Michaelmas now, do you know? Philip won't tell me.",
     "They say you've been in Spain. Is it true that it never rains there?",
-    "At Seamer I had a gate, and two dogs to talk to. Here I've got a barn and Philip."
+    "I used to stand at a gate at Seamer. There were two dogs there, and I miss them."
    ]
   },
   "manor-porch": {
@@ -640,7 +640,7 @@
    ],
    "henry-rogerson": [
     "I've got to ask you this, Will. Where are you going without a light?",
-    "It's only you. But I've got to ask everybody. What are you doing here?"
+    "It's only you, but I've got to ask everybody. What are you doing here?"
    ],
    "nicholas": [
     "Will? I nearly took you for somebody else. Where are you going at this hour?"
@@ -655,7 +655,7 @@
     "You've got your sword with you, and it's the middle of the night. What for?"
    ],
    "henry-rogerson": [
-    "It's long after dark, Will. I've got to ask you what that sword's for."
+    "It's long after dark, so I've got to ask you what that sword's for."
    ],
    "alan": [
     "Why have you got your sword on you, Will? You know what Henry's like about it."
@@ -910,7 +910,7 @@
     "That's better."
    ],
    "edmund-tuke": [
-    "That's better. My hands are shaking, look at that.",
+    "That's better, but look at my hands, they're shaking.",
     "Good. I didn't like that at all."
    ]
   },
@@ -993,11 +993,11 @@
   "give yourself up": {
    "anybody": [
     "Give yourself up, Will! You won't get past all of us.",
-    "Show us your hands, Will, and we won't hurt you.",
+    "Put it down, Will, and we won't hurt you.",
     "It's over, Will. Give yourself up!"
    ],
    "nicholas": [
-    "Show me your hands, Will. Now!",
+    "Put it down, Will!",
     "Give yourself up, Will. You're not getting past me."
    ],
    "alan": [
@@ -1014,11 +1014,11 @@
    ],
    "john-carter": [
     "Give up, Will! Where do you think you're going to go?",
-    "Stand still, Will. It's over."
+    "Stand still, Will! I've known you since you were born."
    ],
    "philip-spynk": [
     "Give up, or I'll strike!",
-    "Give up. It's over."
+    "Give up. You won't get past us."
    ],
    "edmund-tuke": [
     "Give yourself up! I don't want to hurt you.",
@@ -1138,7 +1138,7 @@
   "stall-eggs": {
    "anybody": [
     "They were laid yesterday. Hold one up to the light, if you don't believe me.",
-    "I walked in with them before the gates were open, and there's not one broken."
+    "I was standing at the bar with these before they opened it, and there's not one broken."
    ]
   },
   "stall-fruit": {
@@ -1194,7 +1194,7 @@
   },
   "buy-bread": {
    "anybody": [
-    "It still costs a farthing, but have you seen how small they've got?",
+    "They all cost a farthing, but they're not all the same size, so I'm looking for a big one.",
     "I only want one loaf, and I've been standing here since Mass."
    ]
   },
@@ -1342,7 +1342,7 @@
     "Hold it up to the light, if you want to. I've got nothing to hide.",
     "What you see on the board is all I've got today. Ask me if you're missing something.",
     "You can touch it, if your hands are clean.",
-    "We live over the shop, so I'm never late for work.",
+    "We live over the shop, so I hear it if anybody knocks.",
     "I'm here until the light goes, and then the shutter goes up."
    ]
   },
@@ -1478,7 +1478,7 @@
   },
   "buy-corn": {
    "anybody": [
-    "Corn's dearer than it was at Lammas, and it's not even winter yet.",
+    "I can't fill the sack, not at that price. I'll take half.",
     "I bite on a grain, and then I know if it's been lying in the wet."
    ]
   },

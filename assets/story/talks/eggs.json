@@ -15,15 +15,15 @@
    {"who": "martin", "say": "Now and then, when somebody comes up the river with the salt boats."},
    {"who": "richard", "say": "I've a son down there called Robert, and we haven't had word from him. They'd write him down as Richard Dobson's son.", "shot": "close"},
    {"wait": 1.8, "who": "martin", "shot": "close", "looks": "down"},
-   {"ask": [{"say": "There's a Robert of Wharram who's dead.", "then": "said", "sets": {"dobson": "said"}}, {"say": "You might ask after him at Beverley.", "then": "hinted", "sets": {"dobson": "hinted"}}, {"say": "No, nobody from Hull has come to us.", "then": "silent", "sets": {"dobson": "silent"}}]}
+   {"ask": [{"say": "There's a Robert of Wharram who's dead.", "then": "said", "sets": {"dobson": "said"}}, {"say": "You might ask after him at Beverley.", "then": "hinted", "sets": {"dobson": "hinted"}}, {"say": "No, I've never written for anybody called Robert.", "then": "silent", "sets": {"dobson": "silent"}}]}
   ],
   "said": [
    {"wait": 2.2, "who": "richard", "shot": "close"},
-   {"who": "richard", "say": "There are a hundred Roberts, so it'll be one of the others."},
+   {"who": "richard", "say": "There's another Wharram, just over the hill. It'll be one of theirs."},
    {"who": "richard", "say": "Eat them while they're fresh, and get those shoes to the fire, or you'll be coughing all winter."}
   ],
   "hinted": [
-   {"who": "richard", "say": "I was at Beverley for a year myself, so I'd know where to ask. I could go over when the sowing's done."},
+   {"who": "richard", "say": "At Beverley? He never said that he was going there. I could walk over when the sowing's done."},
    {"who": "richard", "say": "I meant to go last year as well, only then it was the roof, and after that it was Christmas.", "shot": "close"}
   ],
   "silent": [
