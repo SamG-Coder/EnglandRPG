@@ -1,0 +1,68 @@
+# Castle Urquhart and its land in 1369
+
+[The journey there and back](highland-road.md) · [How the place is made](../engineering/highlands.md) · [York](york.md) · [The setting](setting.md)
+
+A royal castle on a rock in Loch Ness, 24 km up the loch from Inverness, with the slope behind it and a few houses. It is the northern end of the story: in November 1369 the Lord of the Isles submitted to the king at Inverness.
+
+**E** is evidence, **R** is reconstruction from the evidence that is named beside it, **C** is something we decided.
+
+## Why this castle
+
+**E** It was the king's own since the death of John Randolph in 1346, and he paid a keeper for it. It stands on the way between Inverness and the west, and David II is said to have been there in July 1342. **E** On 15 November 1369 John of Islay, Lord of the Isles, submitted to David II in person at Inverness and gave hostages ([Penman, pp. 29-31](https://storre.stir.ac.uk/bitstream/1893/20883/1/The%20MacDonald%20Lordship%20of%20the%20Isles%20and%20the%20Bruce%20Dynasty.pdf)). **C** No source puts either of them at Urquhart in that year. Whatever happens there in the game is ours.
+
+## Who kept it
+
+**E** [Sir Robert Chisholm](https://archive.org/details/urquhartglenmori00mackuoft) (Mackay, pp. 36-44), grandson of the old keeper Sir Robert Lauder, taken prisoner with the king at Neville's Cross, had £40 a year for keeping the castle at the king's will ([Exchequer Rolls II, pp. 143 and 187](https://archive.org/details/rotuliscaccariir02grea)). William, Earl of Sutherland, held the barony until he died in 1370. Alexander Bur was Bishop of Moray.
+
+**E** The rolls have no payment for building or repair there in the 1360s. The first is of 1428. **R** So the castle was whole and guarded in 1369, but nowhere new: patched lime, weathered timber, a sound gate and bridge.
+
+**R** Some twenty people live in it, ten or twelve of them armed. No list of them is known, and the names in the game are **C**.
+
+## The castle
+
+The best source is W. D. Simpson's [official guide](https://archive.org/details/urquhart-castle-official-guide) with the plan that he measured in 1928. Its scale bar gives 24.3 units to a metre where the buildings that he measured by hand need 25.0, so the plan here is drawn at 25.0 and laid on the present map (OpenStreetMap contributors, ODbL). Corners are right to about 1.5 m, on the motte and in the south to 2.5 m. Heights count from the loch of that time.
+
+| Part | In 1369 | Why |
+| --- | --- | --- |
+| Ditch, up to 30 m wide, cut in the rock, dry | yes | **E** [guide, p. 11](https://archive.org/details/urquhart-castle-official-guide). **R** a metre or two deeper than now |
+| Causeway with side walls and a gap of 4.6 m, timber tower on four posts | yes | **E** post holes and size, guide p. 12. **R** its height and its frame |
+| Gatehouse with two round towers | yes | **R** Historic Environment Scotland puts it [in the 1300s](https://www.hmdb.org/m.asp?m=127248), Simpson after 1509. An older gate stood on the same spot. We keep it plain |
+| Wall round the motte | yes | **E** 13th century, guide p. 13 and [Alcock 1992](https://journals.socantscot.org/index.php/psas/article/view/9440) |
+| Curtains of both courts | yes | **R** MacGibbon and Ross take the north one for part of the [first ring](https://archive.org/details/castellateddomes03macguoft) |
+| Tower at the north end | yes | **E** a strong house of the Comyns stood there, with the cellar of today. **R** its look above the cellar. Turrets, large windows and gun holes came after 1509 |
+| Great hall, chamber, solar, kitchen | yes, in use | **E** given up [in the early 1400s](https://www.hmdb.org/m.asp?m=127255) |
+| Chapel on the knoll | yes | **E** "what may have been" [the chapel](https://www.hmdb.org/m.asp?m=127253), probably late 13th century |
+| House in the south-east corner | yes, as a lodging | **R** it became a smithy [later](https://www.hmdb.org/m.asp?m=127304) |
+| Water gate and landing | yes | **R** the only way for heavy goods |
+| Dovecot, building beside the tower, oven in the gate | no | **E** all 16th century |
+| Kiln in the ditch, wall between the courts | left out | their age is not known |
+
+**Heights above the loch.** **E** summit of the motte 28 m, knoll 17 m, court before the tower 14 m, postern 9.6 m, cliffs 11 m on average, ditch 12.7 m below the motte and 5 to 6 m beside the lower court (guide pp. 11-18). **R** gate passage 13 m, give or take one and a half.
+
+**Wall heads.** **E** Nothing is recorded of them. **R** Inverlochy, built by the same family at the other end of the glen, stands [10 m high with a walk of 1.5 m](https://journals.socantscot.org/index.php/psas/article/download/10020/9987/9971). So the walks here lie about 6.5 m above the inner ground.
+
+**Stone.** **E** Red-brown sandstone and conglomerate in rubble, most stones 20 to 50 cm long and 10 to 25 cm high with small wedges, dressed freestone at the arches and corners, and good lime. **E** No source speaks of harling or whitewash, so the stone shows (**R**).
+
+**Roofs.** **E** Nothing is known for the 14th century. **R** Split stone slabs over hall, tower, chapel and kitchen.
+
+## The land
+
+**E** The canal has raised the loch by 1.2 to 2 m ([guide, p. 11](https://archive.org/details/urquhart-castle-official-guide)). We take 2 m off, so there is more shingle than today.
+
+**E** The heights are the real ones: Ordnance Survey Terrain 50, and the shore from OS OpenMap Local (contains OS data © Crown copyright and database right 2026, [Open Government Licence](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)). The far shore lies 1.75 km off and rises to 310 to 415 m. The view goes some 12 km to the north-east and 24 km to the south-west. Meall Fuar-mhonaidh, the high hill to the south, cannot be seen from the castle, for Creag na h-Iolaire hides it.
+
+**R** Woods. No pollen core from the glen is known to us. Alder and birch stand by the water, oak, birch and hazel on the lower slopes, pine and birch above, heather and moor grass on the hill. Nobody lets a tree grow within bow shot of the gate. There is no sycamore, beech, spruce, larch or rhododendron.
+
+**C** It is the middle of October: birches are gold, bracken is brown and the heather has faded.
+
+## The houses outside
+
+**E** A timber house of 20 by 7 m with an open workshop beside it stood on the terrace outside the ditch between the 13th and the 15th century ([Highland HER](https://her.highland.gov.uk/Monument/MHG38815)), with cobbles, a midden and iron waste near by ([MHG3265](https://her.highland.gov.uk/Monument/MHG3265)).
+
+**R** The tenants' houses follow [Kiltyrie on Loch Tay](https://journals.socantscot.org/index.php/sair/article/download/3180/3159/3158) (pp. 87-93), a turf house of 9.5 by 6 m in use until about 1300 and perhaps to 1370: walls of turf on a foot of stones, 1.3 m high, crucks inside, a roof of heather with a ridge of sods, a door for which a man has to stoop, a hole for the smoke and no chimney. **C** where each of them stands.
+
+**R** People speak Gaelic. They wear shirt, tunic and a large wool cloak. There is no kilt, no clan tartan, no foot plough with a crooked shaft, and no road along the shore: all of these are later.
+
+**E** Bones from [Perth](https://www.tafac.org.uk/wp-content/uploads/2023/11/Fasc-4-p5-44-mammal.pdf) (p. 17) give the size of the beasts: cattle 96 to 113 cm at the shoulder, sheep 47 to 66 cm.
+
+**R** Boats lie in the cove below the water gate and in the bay to the north. **E** Clench nails were [dug up at the castle](https://journals.socantscot.org/index.php/psas/article/view/9092). There is no jetty.
