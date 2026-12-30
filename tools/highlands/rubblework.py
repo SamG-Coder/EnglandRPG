@@ -89,7 +89,7 @@ def laid(length, low, high, rng, openings=(), top=None, course=COURSE, block=BLO
                     rows += [(s, t, a, b), (t, s+w, a, c), (t, s+w, c, b)]
                 else:
                     rows.append((s, s+w, a, b))
-                    if kind > .62:                       # a wedge in the joint after it
+                    if kind > .50:                       # a wedge in the joint after it
                         h = rng.uniform(.03, .08)
                         small.append((s+w-.5*h*rng.uniform(.7, 1.3), s+w+.5*h*rng.uniform(.7, 1.3), *(a+rise*rng.uniform(.0, .8)+np.array([0., h*.8]))))
                 s += w
@@ -108,7 +108,7 @@ def stones(mesh, shape, box, rng, seed, fine, tones=TONES, share=SHARE, proud=(.
     half = .5*np.stack([wide, tall], 1)-rng.uniform(*gap, (k, 2))
     half = np.maximum(half, .014)
     # Corners struck off, each by its own measure, and rounded once more.
-    cut = np.minimum(rng.lognormal(-1.55, .55, (k, 4, 2)), .92)*half[:, None]
+    cut = np.minimum(rng.lognormal(-1.95, .60, (k, 4, 2)), .85)*half[:, None]
     cut = np.minimum(cut, half.min(1)[:, None, None]*1.15)
     sign = np.array([[1, 1], [-1, 1], [-1, -1], [1, -1]], float)
     corner = sign*half[:, None]
@@ -121,15 +121,14 @@ def stones(mesh, shape, box, rng, seed, fine, tones=TONES, share=SHARE, proud=(.
     for _ in range(2 if fine > 1 else 1):
         ahead = np.roll(ring, -1, 1)
         ring = np.stack([.75*ring+.25*ahead, .25*ring+.75*ahead], 2).reshape(k, -1, 2)
-    if fine < 2:
-        ring = ring[:, ::2]
+    ring = ring[:, ::2]
     n = ring.shape[1]
     lean = rng.normal(0., .10, (k, 2))*np.minimum(1., .3/np.maximum(wide, tall))[:, None]
     out = rng.uniform(*proud, k)
     small = half.min(1)
     # From the joint over the worn edge onto the face.
     if fine > 1:
-        steps = [(1., -.045), (1.-.007/small, -.010), (1.-np.minimum(.024/small, .24), None), (1.-np.minimum(.085/small, .58), None)]
+        steps = [(1., -.045), (1.-np.minimum(.013/small, .15), None), (1.-np.minimum(.062/small, .50), None)]
     else:
         steps = [(1., -.045), (1.-np.minimum(.022/small, .25), None)] if fine else [(1.-np.minimum(.010/small, .12), None)]
     body, deep = [], []
@@ -138,7 +137,7 @@ def stones(mesh, shape, box, rng, seed, fine, tones=TONES, share=SHARE, proud=(.
         if d is None:
             d = out[:, None]+(q*lean[:, None]).sum(2)
             if fine > 1:
-                d = d-.35*np.maximum(.012-.012*(j-1), 0.)
+                d = d-(.008 if j == 1 else 0.)
             d = np.maximum(d, -.010)
         body.append(q)
         deep.append(np.broadcast_to(d, (k, n)))
@@ -207,8 +206,8 @@ def bedding(mesh, shape, length, low, high, rng, seed, openings=(), top=None, fl
         mesh.add(v[use], lean[use], np.stack([s.ravel(), z.ravel()], 1)[use], rgb[use], 'lime_mortar', f.reshape(-1, 3), .95)
 
 
-def face(mesh, shape, length, low, high, rng, openings=(), top=None, floor=None, near=2.4, course=COURSE, block=BLOCK,
-         tone=DRESSED, arches=1, rims=3.2, **more):
+def face(mesh, shape, length, low, high, rng, openings=(), top=None, floor=None, near=2.2, course=COURSE, block=BLOCK,
+         tone=DRESSED, arches=1, rims=2.6, **more):
     """One side of a wall. floor gives the height of the ground at a distance along
     it: what lies deeper in the earth is left out, and so high above it the
     stones are fine."""
@@ -224,7 +223,7 @@ def face(mesh, shape, length, low, high, rng, openings=(), top=None, floor=None,
         how = np.where(high_ < near, 2, np.where(high_ < near+rims, 1, 0))
         how = np.minimum(how, 1) if box is small else how
         for k in (2, 1, 0):
-            stones(mesh, shape, box[above & (how == k)], rng, seed, k, proud=proud, gap=(.007, .020) if box is big else (.001, .004), **more)
+            stones(mesh, shape, box[above & (how == k)], rng, seed, k, proud=proud, gap=(.003, .011) if box is big else (.000, .003), **more)
     bedding(mesh, shape, length, low, high, rng, seed, openings, top, floor, .17 if near > 0. else .30)
     if isinstance(shape, stone.Flat):
         for o in openings:
@@ -292,7 +291,7 @@ def rough_slabs(mesh, at, half, axes, rgb, rng, kind='crag'):
     k = len(at)
     if not k:
         return
-    a = np.linspace(0., 2.*np.pi, 17)[:-1]
+    a = np.linspace(0., 2.*np.pi, 13)[:-1]
     n = len(a)
     # a rounded oblong, as wide as the stone
     e = .30

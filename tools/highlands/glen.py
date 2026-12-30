@@ -37,6 +37,9 @@ def most(a, b, k):
 
 
 class Glen:
+    wet = True                      # it has a shore on which waves run up
+    lens = 10.                      # how high whoever looks at the hills stands, about
+
     def __init__(self):
         self.relief = heights.Relief()
         self.shore()
@@ -44,6 +47,8 @@ class Glen:
         self.ways = [strone.Way(*row) for row in strone.WAYS]
         self.homes = []
         self.homes = [self.home(*row) for row in strone.HOMES]
+        at, along, *more = strone.HUT
+        self.homes.append((np.asarray(at), np.asarray(along)/np.hypot(*along), *more))
 
     wooded, bracken = staticmethod(strone.wooded), staticmethod(strone.bracken)
 
@@ -77,6 +82,10 @@ class Glen:
         return self.at(self.off, x, y) > -14.
 
     # heights above the loch as it stood then
+
+    def lying(self, x, y):
+        """The heights of the survey."""
+        return self.relief.height(x, y)
 
     def survey(self, x, y):
         """The land without what people have done to it, and the bed of the loch."""
@@ -134,6 +143,8 @@ class Glen:
             out = np.maximum(abs(u[on])-.5*long-.9, np.where(v[on] < 0., -v[on]-.5*deep-2.6, v[on]-.5*deep-.7))+.8*(noise(p, 2.4, 61)-.5)
             w = smooth(1.-out/3.4)
             z[on] += w*(level-.05+.10*(noise(p, 1.6, 62)-.5)+.04*(noise(p, .5, 63)-.5)-z[on])
+            under = (abs(u[on]) < .5*long-.6) & (abs(v[on]) < .5*deep-.6)
+            z[on[under]] = level-.18
             yard = np.hypot(np.maximum(abs(u[on]+.10*long)-1.6, 0.)*.8, v[on]+.5*deep+.9)
             worn = smooth((3.1-yard+1.8*(noise(p, 1.5, 64)-.5)+.8*(noise(p, .4, 65)-.5))/1.6)*(v[on] < 0.)
             look['bare'][on] = np.maximum(look['bare'][on], .95*worn)
@@ -194,7 +205,12 @@ class Glen:
         stones *= (1.-.50*smooth((.10-z)/.10))[:, None]
         stones += (np.array([.080, .066, .038])-stones)*(.7*smooth((-.35-z)/1.2))[:, None]
         # bare rock where it is too steep for soil
-        crag = np.maximum(look['rock'], smooth((steep-1.05+.5*(slow-.5)+.4*(mid-.5))/.35)*(far < 2600.))
+        crag = smooth((steep-1.05+.5*(slow-.5)+.4*(mid-.5))/.35)*(far < 2600.)
+        # Round the castle the rock itself stands out, see crags.py, and in its clefts is dark earth.
+        crag *= 1.-smooth(look['rock']*3.)
+        cleft = look['rock'][:, None]
+        soil = soil*(1.-.45*cleft)
+        share = share*(1.-.45*look['rock']*smooth((.62-mid)/.2))
         crag = np.maximum(crag, smooth((z-420.-170.*(wide-.5))/160.)*smooth((steep-.50)/.3)*.8)
         grey = np.array([.215, .180, .152])*np.exp(.9*(noise(p*[1., 1., 0.]+[0., 0., 7.], 2.3, 88)-.5)+.7*(mid-.5))[:, None]
         share = share*(1.-beach)*(1.-crag)
@@ -263,32 +279,63 @@ class Glen:
 
     def mountains(self, first=1900., last=34000.):
         """All that lies beyond, on rings round the castle, with the colours that
-        woods, moor and rock have from afar."""
-        turn = np.linspace(0., 2.*np.pi, 1801)
-        ring = np.geomspace(first, last, 210)
+        woods, moor and rock have from afar: burns that have cut themselves into the
+        slopes, heather burnt off in strips, scree, crags, and green ground low down."""
+        turn = np.linspace(0., 2.*np.pi, 2401)
+        ring = np.geomspace(first, last, 330)
         a, r = np.meshgrid(turn, ring, indexing='ij')
         x, y = (r*np.sin(a)).ravel(), (r*np.cos(a)).ravel()
         look = self.form(x, y)
-        z = look['z']-np.where(r.ravel() < first*1.05, 14., 0.)
+        far = r.ravel()
+        q = flat(x, y)
+        # how the slope falls, for water runs down it
+        e = 60.
+        height = self.lying
+        gx, gy = (height(x+e, y)-height(x-e, y))/(2.*e), (height(x, y+e)-height(x, y-e))/(2.*e)
+        fall = np.hypot(gx, gy)
+        d = np.stack([gx, gy], 1)/np.maximum(fall, 1e-6)[:, None]
+        # Across the slope the burns lie close, along it they are long.
+        broad = np.stack([ndimage.gaussian_filter(v.reshape(a.shape), (3., 1.2), mode=('wrap', 'nearest')).ravel() for v in d.T], 1)
+        broad /= np.maximum(np.linalg.norm(broad, axis=1, keepdims=True), 1e-6)
+        s = np.stack([(-x*broad[:, 1]+y*broad[:, 0]), .16*(x*broad[:, 0]+y*broad[:, 1]), 0.*x], 1)
+        bend = 46.*(noise(q, 260., 25)-.5)
+        s[:, 0] += bend
+        gully = 1.-abs(2.*noise(s, 210., 23)-1.)
+        small = 1.-abs(2.*noise(s, 84., 24)-1.)
+        cut = smooth((gully-.80)/.16)*smooth((fall-.10)/.14)
+        cut2 = smooth((small-.82)/.15)*smooth((fall-.14)/.14)
+        z = look['z']-np.where(far < first*1.05, 14., 0.)-(13.*cut+5.*cut2)*smooth((look['z']-25.)/50.)*smooth((9000.-far)/4000.)
+        z += (5.*(noise(q, 120., 26)-.5)+2.6*(noise(q, 47., 27)-.5))*smooth((look['z']-20.)/30.)*smooth((12000.-far)/6000.)
         p = np.stack([x, y, z], 1).reshape(*a.shape, 3)
         n = kit.unit(np.cross(np.gradient(p, axis=1), np.gradient(p, axis=0)).reshape(-1, 3))
         n = np.where(n[:, 2:] < 0., -n, n)
         steep = np.hypot(n[:, 0], n[:, 1])/np.maximum(n[:, 2], .1)
-        q = flat(x, y)
-        broad, mid = blots(q, 420., 21), blots(q, 90., 22)
+        big, mid, fine = blots(q, 420., 21), blots(q, 90., 22), blots(q, 34., 28)
         wood = self.wooded(x, y, z)
-        ling = smooth((.6*broad+.4*mid-.42)/.16)[:, None]
-        tone = np.array([.078, .054, .040])*ling+np.array([.150, .114, .056])*(1.-ling)
-        green = smooth((150.-z+160.*(broad-.5))/90.)[:, None]
-        tone += (np.array([.105, .104, .042])-tone)*(.7*green)
-        rock = smooth((z-430.-150.*(broad-.5))/170.)*smooth((steep-.35)/.3)
-        tone += (np.array([.170, .155, .140])-tone)*(.75*rock)[:, None]
+        ling = smooth((.42*big+.33*mid+.25*fine-.44)/.10)[:, None]
+        tone = np.array([.070, .047, .040])*ling+np.array([.158, .122, .056])*(1.-ling)
+        # strips that herdsmen have burnt, some black and some green again
+        burnt = smooth((blots(q*[1., 2.2, 0.], 150., 29)-.70)/.05)[:, None]*ling
+        tone += (np.array([.105, .108, .044])-tone)*(.75*burnt)
+        green = smooth((150.-z+160.*(big-.5)+90.*(mid-.5))/60.)[:, None]
+        tone += (np.array([.092, .100, .036])*np.exp(.5*(fine-.5))[:, None]-tone)*(.75*green)
+        fern = (smooth((.6*mid+.4*fine-.52)/.09)*smooth((330.-z)/120.)*smooth((fall-.12)/.1))[:, None]
+        tone += (np.array([.150, .084, .036])-tone)*(.7*fern)
+        wet = np.maximum(cut, .7*cut2)[:, None]
+        tone += (np.array([.062, .068, .028])-tone)*(.72*wet)
+        rock = np.maximum(smooth((z-430.-150.*(big-.5))/170.)*smooth((steep-.35)/.3), smooth((steep-.62+.35*(fine-.5))/.16))
+        tone += (np.array([.170, .155, .140])*np.exp(.6*(fine-.5))[:, None]-tone)*(.72*rock)[:, None]
         tone += (np.array([.040, .042, .020])-tone)*wood[:, None]
-        tone = tone*np.exp(.5*(mid-.5))[:, None]
+        tone = tone*np.exp(.40*(mid-.5)+.35*(fine-.5)+.30*(noise(q, 15., 30)-.5))[:, None]
+        # Only what is seen from somewhere on the land or on the walls is kept.
         m, k = a.shape
+        lift = np.arctan2(z-self.lens, far).reshape(a.shape)
+        top = np.maximum.accumulate(lift-.020, 1)
+        seen = lift >= np.concatenate([top[:, :1]-1., top[:, :-1]], 1)
         i, j = np.meshgrid(np.arange(m-1), np.arange(k-1), indexing='ij')
         s = (i*k+j).ravel()
         f = np.concatenate([np.stack([s, s+k, s+k+1], 1), np.stack([s, s+k+1, s+1], 1)])
+        f = f[seen.ravel()[f].any(1)]
         q = p.reshape(-1, 3)
         # The bed of the loch out there is under its water.
         f = f[(q[f][:, :, 2]+heights.drop(np.hypot(q[f][:, :, 0], q[f][:, :, 1])) > -6.).any(1)]

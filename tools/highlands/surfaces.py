@@ -12,7 +12,7 @@ import floor  # noqa: E402  (gives the kit its fallen leaves and its loam)
 import grain  # noqa: E402
 import kit  # noqa: E402
 
-WAVES = (46., 2048)
+WAVES = (34., 1536)
 
 
 def ruffle():
@@ -45,7 +45,7 @@ def gravel():
     """Small stones washed out of the banks and trodden into grey-brown earth.
     The larger ones are real and lie on it, see shore.py."""
     rng = np.random.default_rng(2307)
-    metres, side = 2.1, 1536
+    metres, side = 2.1, 1280
     px = side/metres
     cloud = lambda low, high: grain.cloud(rng, metres*low, min(metres*high, .49*side), side=side)
     slow, mid, fine = cloud(.7, 5.), cloud(8., 60.), cloud(90., 330.)

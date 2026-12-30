@@ -7,6 +7,7 @@ VILLAGE is the prepared village without the ending of its file, which lends its
 maps, its grass and its sky. Everything else is made from numbers and from the
 real heights in heights.npz."""
 import hashlib
+import pickle
 import shutil
 import sys
 import time
@@ -20,10 +21,13 @@ HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import build as city_build  # noqa: E402  the builder of York
 import castle  # noqa: E402
+import crags  # noqa: E402
 import glen  # noqa: E402
 import ground as city_ground  # noqa: E402
+import indoors  # noqa: E402
 import kit  # noqa: E402
 import loch  # noqa: E402
+import shores  # noqa: E402
 import steading  # noqa: E402
 import strone  # noqa: E402
 import weather  # noqa: E402
@@ -50,6 +54,8 @@ class Place(city_build.City):
         super().__init__(folder)
         self.land, self.fine, self.high = self.ground, None, None
         self.solid = []
+        # floors that lie over the earth: a polygon, and its height at both of its ends
+        self.levels = []
         for way in self.land.ways:
             way.settle(self.land.height)
         self.castle = castle.Castle(self.low, self.own('castle')) if self.name == 'urquhart' else None
@@ -80,6 +86,9 @@ class Place(city_build.City):
             on, off, _ = way.near(x, y, 60.)
             out[on] = np.minimum(out[on], abs(off)-way.half-.4)
         out = np.minimum(out, np.maximum(-self.land.rock.court(x, y), 0.)*.45)
+        # The line of the water is drawn as finely as a way.
+        z = self.land.base(x, y)
+        out = np.where((z > -.7) & (z < 1.25), np.minimum(out, 1.6), out)
         self.fine = lo, step, np.clip(np.minimum(out, 24.+.12*out), 0., None).reshape(shape).astype('f4')
 
     def near(self, x, y):
@@ -115,7 +124,7 @@ class Place(city_build.City):
 
     def earth(self):
         box = -2304., 2304., -2304., 2304.
-        levels = [(.125, 0., 1.1, 0.), (.25, .9, 7., .008), (.5, 6.4, 26., .02), (1., 25., 80., .06), (4., 76., 560., .20), (16., 540., 9e9, .7)]
+        levels = [(.125, 0., .7, 0.), (.25, .5, 6., .008), (.5, 5.4, 26., .02), (1., 25., 80., .06), (4., 76., 560., .20), (16., 540., 9e9, .7)]
         land = ('glen', 'strone', 'heights', 'quick')
         self.nearness()
         jobs = [(f'Ground | {level[0]}', (f'ground {level[0]}', level), lambda level=level: self.land.sheets([level], box, self.near, self.own('earth', *level)))
@@ -129,22 +138,40 @@ class Place(city_build.City):
                 self.beside(name, mesh)
             else:
                 self.part(name, mesh)
+        if self.name == 'urquhart':
+            self.part('Rock', self.kept(('rock', ), ('crags', 'strone', 'quick'), lambda: crags.sheet(self.land)))
 
     def water(self):
         self.roles['Loch'] = 'water'
         self.beside('Loch', self.kept(('loch', ), ('loch', 'glen', 'strone', 'heights', 'quick'), lambda: loch.sheet(self.land)))
 
     def walls(self):
+        """The castle. Its walls take long to lay, so they are kept like the land."""
+        files = ('castle', 'rubblework', 'strone', 'glen', 'heights', 'quick', 'surfaces')
+        mark = hashlib.sha256(b''.join((HERE/f'{q}.py').read_bytes() for q in files)).hexdigest()[:16]
+        file = self.folder/'kept'/f'castle-{mark}.pickle'
         it = self.castle
-        it.build()
-        print('castle', sum(m.count for m in it.meshes.values()), 'corners', flush=True)
+        if file.exists():
+            it.meshes, it.solid, it.floors, it.rails, it.rooms = pickle.loads(file.read_bytes())
+        else:
+            it.build()
 
-        def aged(mesh):
-            mesh.ledges = []
-            return weather.age(mesh, self.low, years=.9)
-        with ThreadPoolExecutor(4) as pool:
-            for name, mesh in zip(it.meshes, pool.map(aged, it.meshes.values())):
-                self.part(name, mesh)
+            def aged(name):
+                mesh = it.meshes[name]
+                mesh.ledges = []
+                return mesh if name.endswith('inside') else castle.mellow(weather.age(mesh, self.low, years=.9), self.low)
+            with ThreadPoolExecutor(4) as pool:
+                it.meshes = dict(zip(it.meshes, pool.map(aged, it.meshes)))
+            for room in it.rooms:
+                room.castle = room.rng = None
+            for old in file.parent.glob('castle-*.pickle'):
+                old.unlink()
+            file.write_bytes(pickle.dumps((it.meshes, it.solid, it.floors, it.rails, it.rooms)))
+        print('castle', sum(m.count for m in it.meshes.values()), 'corners', flush=True)
+        for name, mesh in it.meshes.items():
+            self.part(name, mesh)
+        self.levels += it.floors
+        indoors.furnish(self)
 
     plants, tall = (), None
 
@@ -194,15 +221,51 @@ class Place(city_build.City):
     def settled(self):
         steading.settle(self)
 
+    def trodden(self):
+        """The map of the heights with every floor, step and walk on a wall in it."""
+        z = self.level_map().copy()
+        for ring, low, high in self.levels:
+            ring = np.asarray(ring, float)
+            (i, j), x, y = self.cells(ring, WALK[0], z.shape[::-1])
+            on = strone.signed(ring, x, y) > -.02
+            # it rises from its first side to the third
+            a, b = .5*(ring[0]+ring[1]), .5*(ring[2]+ring[3 % len(ring)]) if len(ring) > 3 else ring[2]
+            t = np.clip(((x-a[0])*(b-a)[0]+(y-a[1])*(b-a)[1])/((b-a)@(b-a)), 0., 1.) if high != low else 0.*x
+            z[j[on], i[on]] = (low+(high-low)*t)[on]
+        return z
+
+    @staticmethod
+    def cells(ring, lower, shape):
+        """The points of the map round a polygon."""
+        lo = np.maximum(np.floor((ring.min(0)-lower)/PITCH).astype(int)-1, 0)
+        hi = np.minimum(np.ceil((ring.max(0)-lower)/PITCH).astype(int)+2, np.array(shape)-1)
+        i, j = (v.ravel() for v in np.meshgrid(np.arange(lo[0], hi[0]), np.arange(lo[1], hi[1]), indexing='ij'))
+        return (i, j), lower[0]+i*PITCH, lower[1]+j*PITCH
+
+    def stamp(self, shut, rings, value=True, more=0.):
+        """Mark the cells whose middle lies in one of these polygons."""
+        for ring in rings:
+            ring = np.asarray(ring, float)
+            (i, j), x, y = self.cells(ring, WALK[0], (shut.shape[0]+1, shut.shape[1]+1))
+            # what is thinner than a cell is found by its edge
+            q = np.roll(ring, -1, 0)
+            wide = abs((ring[:, 0]*q[:, 1]-q[:, 0]*ring[:, 1]).sum())/max(np.linalg.norm(q-ring, axis=1).sum(), 1e-6)
+            on = strone.signed(ring, x+.5*PITCH, y+.5*PITCH) > (-.10 if wide < .16 else more)
+            shut[i[on], j[on]] = value
+
     def barriers(self, z):
-        """What stops him: walls, water too deep to stand in, banks that are too
-        steep, and the edge of the map."""
+        """What stops him: walls, banks that are too steep, and the edge of the map."""
         lo, hi = WALK
         z = z.T
-        gx, gy = np.gradient(z, PITCH)
-        shut = ((np.hypot(gx, gy) > 1.15) | (z < -.45))[:-1, :-1]
-        solid = np.asarray(city_ground.drawn(self.castle.solid+self.solid, 1, None, lo, hi, PITCH)).T > 0
-        shut |= solid
+        gx, gy = np.diff(z, axis=0)/PITCH, np.diff(z, axis=1)/PITCH
+        steep = np.maximum(np.maximum(abs(gx[:, :-1]), abs(gx[:, 1:])), np.maximum(abs(gy[:-1]), abs(gy[1:])))
+        shut = steep > 1.25
+        # Where walls have a walk on them one stands on the wall, not in it.
+        walls = np.zeros_like(shut)
+        self.stamp(walls, self.castle.solid)
+        self.stamp(walls, [row[0] for row in self.castle.floors], False)
+        self.stamp(walls, self.castle.rails+self.solid)
+        shut |= walls
         if self.tall is not None:
             kinds, sx, sy, size = self.tall[:4]
             half = .86*size*np.array([wildwood.STEMS.get(k, .1) for k in kinds])
@@ -219,16 +282,31 @@ class Place(city_build.City):
     def site(self):
         self.level()
         lo = WALK[0]
-        z = self.level_map()
+        z = self.trodden()
         boxes = self.barriers(z)
         self.planted(self.plants)
         ny, nx = z.shape
         at = np.array([-70., 66.])
         eye = [*at.tolist(), float(self.land.height(*at))+1.6]
         site = dict(place='urquhart', stands=self.stands.tolist(), lower=lo.tolist(), pitch=PITCH, shape=[int(nx), int(ny)], clear=.55, smokes=np.round(self.smokes, 3).tolist(),
+                    fires=np.round(self.fires, 3).tolist(), interiors=self.interiors, seats=city_build.rounded(self.seats), lamps=np.round(self.lamps, 3).tolist(),
                     height_mm=np.rint(1000.*z).astype(int).ravel().tolist(), barriers=np.round(boxes, 3).tolist(), plants=list(self.plants),
-                    patches={k: np.round(np.array(v, float), 4).tolist() for k, v in sorted(self.patches.items())})
+                    patches={k: np.round(np.array(v, float), 4).tolist() for k, v in sorted(self.patches.items())}, **self.bathing(z.T))
         return site, dict(eye=eye, aim=[0., 0., 17.])
+
+    @staticmethod
+    def bathing(z):
+        """The loch as far as he can swim in it, and the boxes over what is so deep
+        that nobody else goes there."""
+        lo = WALK[0]
+        wet = z < -.02
+        wet[:3], wet[-3:], wet[:, :3], wet[:, -3:] = False, False, False, False
+        ring = shores.outline(wet, lo, PITCH, (80., 0.))
+        cell = int(round(1./PITCH))
+        n = np.array(z.shape)//cell
+        most = z[:n[0]*cell, :n[1]*cell].reshape(n[0], cell, n[1], cell).max((1, 3))
+        i, j = np.where(most < -shores.DEEP)
+        return dict(waters=[dict(outline=np.round(ring, 3).tolist(), levels=[[80., 0., 0.]])], deep=np.round(np.array(wood.merged(i, j, 1.), float)+np.tile(lo, 2), 3).tolist())
 
 
 STEPS = ('earth', 'water', 'walls', 'settled', 'growth')

@@ -39,6 +39,8 @@ class Stretch(glen.Glen):
     grass = np.array([[.086, .102, .025], [.146, .124, .042]])
     wheels, half = .085, 1.75
     stones = 0.
+    wet = False
+    lens = 2.
 
     def __init__(self):
         self.leg = legs.Leg(self.name)
@@ -68,6 +70,9 @@ class Stretch(glen.Glen):
         p = flat(x, y)
         near = smooth((1500.-np.hypot(x, y))/900.)
         return near*(1.6*(noise(p, 62., 11)-.5)+.9*(noise(p, 21., 12)-.5)+.30*(noise(p, 6., 13)-.5)+.10*(noise(p, 1.8, 14)-.5)+.04*(noise(p, .6, 15)-.5))
+
+    def lying(self, x, y):
+        return self.leg.at(x, y)
 
     def base(self, x, y):
         z = self.leg.at(x, y)
@@ -191,8 +196,10 @@ class Drumochter(Stretch):
         p = flat(x, y)
         near = smooth((1100.-np.hypot(x, y))/400.)
         off = smooth((abs(x+1.)-2.4)/2.)
-        hag = smooth((blots(p, 15., 97)*.55+blots(p, 4.4, 98)*.45-.57)/.05)*smooth((45.-z)/40.)*near*off
-        z = z-.55*hag*(.6+.8*noise(p, 1.4, 99))
+        # Water has cut runnels into the peat and left banks between them.
+        run = 1.-abs(2.*(.6*noise(p*[1., .45, 0.], 7.5, 97)+.4*blots(p, 5.2, 98))-1.)
+        hag = smooth((run-.90+.05*(noise(p, 1.1, 105)-.5))/.035)*smooth((blots(p, 31., 106)-.42)/.1)*smooth((45.-z)/40.)*near*off
+        z = z-.52*hag*(.6+.8*noise(p, 1.4, 99))+hag*(.12*(noise(p, .55, 107)-.5)+.05*(noise(p, .2, 108)-.5))
         look['peat'], look['bare'] = hag, np.maximum(look['bare'], .9*hag)
         look['wet'] = np.maximum(look['wet'], hag*smooth((blots(p, 5., 100)-.55)/.1))
         # Snow lies where the wind has left it, thicker higher up.

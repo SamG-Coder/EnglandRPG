@@ -1,0 +1,341 @@
+{
+ "about": "People of Urquhart, in the form of outsiders.json. Made by tools/highlands/people.py, so change them there. All of them are invented (C), with names of the north from charters of the time (R).",
+ "outsiders": [
+  {
+   "id": "north-fergus",
+   "name": "Fergus Mor",
+   "called": "the porter",
+   "sex": "m",
+   "age": 44,
+   "from": "Glen Urquhart",
+   "house": "garrison",
+   "work": [
+    "keeps the gate and the bridge"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-malcolm",
+   "name": "Malcolm Beg",
+   "called": "the old serjeant",
+   "sex": "m",
+   "age": 57,
+   "from": "Glen Urquhart",
+   "house": "garrison",
+   "work": [
+    "has the watch and the keys at night"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-gillanders",
+   "name": "Gillanders",
+   "called": "the guard on the bridge",
+   "sex": "m",
+   "age": 29,
+   "from": "Glen Urquhart",
+   "house": "garrison",
+   "work": [
+    "stands guard"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-duncan",
+   "name": "Duncan of Cluanie",
+   "called": "the guard on the wall",
+   "sex": "m",
+   "age": 35,
+   "from": "Glen Urquhart",
+   "house": "garrison",
+   "work": [
+    "walks the north wall"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-colin",
+   "name": "Colin Roy",
+   "called": "the red guard",
+   "sex": "m",
+   "age": 24,
+   "from": "Glen Urquhart",
+   "house": "garrison",
+   "work": [
+    "walks the west wall"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-maurice",
+   "name": "Maurice of Kilmore",
+   "called": "the chaplain",
+   "sex": "m",
+   "age": 52,
+   "from": "Glen Urquhart",
+   "house": "garrison",
+   "work": [
+    "says mass in the chapel and writes for the keeper"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-mariota",
+   "name": "Mariota",
+   "called": "the cook",
+   "sex": "f",
+   "age": 48,
+   "from": "Glen Urquhart",
+   "house": "kitchen-loft",
+   "work": [
+    "cooks for the castle"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-nechtan",
+   "name": "Nechtan",
+   "called": "the kitchen boy",
+   "sex": "m",
+   "age": 17,
+   "from": "Glen Urquhart",
+   "house": "kitchen-loft",
+   "work": [
+    "carries water and peat to the kitchen"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-donald",
+   "name": "Donald",
+   "called": "the groom",
+   "sex": "m",
+   "age": 31,
+   "from": "Glen Urquhart",
+   "house": "garrison",
+   "work": [
+    "sees to the horses"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-gilbert",
+   "name": "Gilbert Gow",
+   "called": "the smith",
+   "sex": "m",
+   "age": 46,
+   "from": "Glen Urquhart",
+   "house": "smith",
+   "work": [
+    "mends iron in the castle and in the glen"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-affrica",
+   "name": "Affrica",
+   "called": "the smith's wife",
+   "sex": "f",
+   "age": 41,
+   "from": "Glen Urquhart",
+   "house": "smith",
+   "work": [
+    "brews and spins"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-iain",
+   "name": "Iain",
+   "called": "the smith's man",
+   "sex": "m",
+   "age": 22,
+   "from": "Glen Urquhart",
+   "house": "smith",
+   "work": [
+    "strikes for the smith"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-finlay",
+   "name": "Finlay",
+   "called": "the herdsman",
+   "sex": "m",
+   "age": 41,
+   "from": "Glen Urquhart",
+   "house": "herds",
+   "work": [
+    "herds the cattle of the houses"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-muriel",
+   "name": "Muriel",
+   "called": "the herdsman's wife",
+   "sex": "f",
+   "age": 37,
+   "from": "Glen Urquhart",
+   "house": "herds",
+   "work": [
+    "milks, and makes butter and cheese"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-christina",
+   "name": "Christina",
+   "called": "the boatman's wife",
+   "sex": "f",
+   "age": 33,
+   "from": "Glen Urquhart",
+   "house": "boatman",
+   "work": [
+    "mends nets and dries fish"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-eoghan",
+   "name": "Eoghan",
+   "called": "the old man with the ponies",
+   "sex": "m",
+   "age": 63,
+   "from": "Glen Urquhart",
+   "house": "ponies",
+   "work": [
+    "lets ponies to travellers"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-derbail",
+   "name": "Derbail",
+   "called": "the old man's daughter",
+   "sex": "f",
+   "age": 21,
+   "from": "Glen Urquhart",
+   "house": "ponies",
+   "work": [
+    "fetches the ponies from the hill"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-ferquhard",
+   "name": "Ferquhard",
+   "called": "the peat cutter",
+   "sex": "m",
+   "age": 38,
+   "from": "Glen Urquhart",
+   "house": "croft-2",
+   "work": [
+    "cuts and carries peat"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-marjory",
+   "name": "Marjory",
+   "called": "the peat cutter's wife",
+   "sex": "f",
+   "age": 34,
+   "from": "Glen Urquhart",
+   "house": "croft-2",
+   "work": [
+    "digs, spins and carries"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-ethoc",
+   "name": "Ethoc",
+   "called": "the old woman above the bay",
+   "sex": "f",
+   "age": 66,
+   "from": "Glen Urquhart",
+   "house": "croft-4",
+   "work": [
+    "knows herbs, and lays out the dead"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  },
+  {
+   "id": "north-patrick",
+   "name": "Patrick",
+   "called": "the young fisherman",
+   "sex": "m",
+   "age": 20,
+   "from": "Glen Urquhart",
+   "house": "croft-4",
+   "work": [
+    "fishes on the loch"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "basis": "C, invented. No list of the people of the castle in 1369 is known"
+  }
+ ]
+}

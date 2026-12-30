@@ -128,27 +128,41 @@ class Rock:
         a, b = x[on], y[on]
         w, own, steep, within = (self.at(k, a, b) for k in ('share', 'z', 'steep', 'inside'))
         p = np.stack([a, b, 0.*a], 1)
-        # Ledges and clefts where it is steep, trodden earth in the courts.
+        # Where it is steep the rock of crags.py stands out of it, and what lies
+        # between is earth in clefts and on ledges.
         crag = smooth((steep-.62+.5*(blots(p, 6., 31)-.5))/.45)*smooth((-within-.2)/1.4)
-        ledge = own+.9*(noise(p, 4.2, 32)-.5)
-        ledge = .62*(np.floor(ledge/.62)+smooth((ledge/.62) % 1.*2.2-.6))-ledge
-        rough = crag*(.75*ledge+1.1*(noise(p, 3.1, 33)-.5)+.5*(noise(p, 1.05, 34)-.5)+.16*(noise(p, .4, 35)-.5))
+        rough = crag*(.50*(noise(p, 3.1, 33)-.5)+.24*(noise(p, 1.05, 34)-.5)+.08*(noise(p, .4, 35)-.5))
         court = smooth((within-.1)/1.2)
         rough += court*(.10*(noise(p, 5., 36)-.5)+.05*(noise(p, 1.3, 37)-.5)+.02*(noise(p, .4, 38)-.5))
         rough += (1.-court)*(1.-crag)*(.35*(noise(p, 5.5, 39)-.5)+.10*(noise(p, 1.4, 40)-.5))
         z = z.copy()
         z[on] += w*(own+rough-z[on])
+        indoors = np.zeros(len(a), bool)
+        for at, level in APRONS:
+            z[on] += smooth(1.32-np.hypot(a-at[0], b-at[1])/2.6)*(level-.03-z[on])*(within > .3)
+        for ring, level in ROOMS:
+            within = signed(ring, a, b)
+            cut = within > .45
+            z[on[cut]] = np.minimum(z[on[cut]], level-.22)
+            look['way'][on[within > -.05]] = 0.
+            indoors[within > -.05] = True
         look['rock'][on] = np.maximum(look['rock'][on], w*crag)
         look['court'][on] = np.maximum(look['court'][on], w*court)
-        worn = court*smooth((.62+.9*(blots(p, 3.8, 41)-.5)+.5*(blots(p, 1.1, 42)-.5)+.25*(noise(p, .4, 43)-.5)-.42)/.2)
+        # The grass is gone where people go, and has held on elsewhere.
+        go = np.full(len(a), 99.)
+        for way in COURT_WAYS:
+            go = np.minimum(go, abs(way.near(a, b)[1]))
+        trod = .34+.44*np.exp(-(go/4.2)**2)
+        worn = court*smooth((trod+.9*(blots(p, 3.8, 41)-.5)+.5*(blots(p, 1.1, 42)-.5)+.25*(noise(p, .4, 43)-.5)-.42)/.2)
         # On the motte and at the foot of the walls more grass has held on.
         worn *= 1.-.75*smooth((own-16.)/3.)
+        worn[indoors] = 1.
         look['bare'][on] = np.maximum(look['bare'][on], w*worn)
         # The causeway is of stone, and its sides stand as walls, see castle.py.
         run, off, level = causeway(a, b)
         long = CAUSEWAY.metres[-1]
         level = level+.035*(noise(p, 1.2, 44)-.5)-.05*smooth(1.-abs(off)/ROAD_HALF)
-        on_it = (run > .02) & (run < long-.02) & (abs(off) < ROAD_HALF) & ((run < BRIDGE[0]) | (run > BRIDGE[1]))
+        on_it = (run > .02) & (run < long-.02) & (abs(off) < ROAD_HALF+.42) & ((run < BRIDGE[0]) | (run > BRIDGE[1]))
         z[on[on_it]] = level[on_it]
         look['bare'][on[on_it]], look['rock'][on[on_it]], look['way'][on[on_it]] = 1., 0., 0.
         return z
@@ -207,10 +221,27 @@ def signed(ring, x, y):
     return np.where(odd, best, -best)
 
 
+# The floors within the walls: a room of its own each, and how high it lies. The
+# earth is taken away under them.
+ROOMS = [([(41.7, -20.4), (53.3, -4.3), (44.9, 2.6), (32.1, -13.4)], FLOOR), ([(14.4, -25.4), (30.6, -23.2), (29.0, -11.6), (12.7, -13.8)], FLOOR-.4),
+         ([(4.44, -1.46), (8.16, 3.75), (1.81, 8.29), (-1.91, 3.09)], GATE), (CHAPEL, 17.05), ([(1.7, -70.9), (13.7, -57.8), (9.3, -53.4), (-2.6, -67.0)], 12.75)]
+
+# Before the doors of these the earth is brought up to the floor: a point, and
+# how high it lies.
+APRONS = [((21.47, -12.62), FLOOR-.4), ((35.78, -8.80), FLOOR), ((14.01, 6.19), 17.05), ((3.24, -60.32), 12.75)]
+
 # The houses of the tenants on the terrace outside the ditch: middle, length, depth
 # and a seed. The last is the long house of timber and turf that was dug there.
 HOMES = [((-121., 136.), 11.4, 5.5, 1), ((-146., 112.), 9.6, 5.2, 2), ((-172., 126.), 12.2, 5.6, 3), ((-196., 88.), 8.2, 4.8, 4), ((-111., 60.), 10.6, 5.4, 5),
          ((-151., 28.), 12.6, 5.7, 6), ((-133., -22.), 19.0, 6.8, 7)]
+# The small house in the upper court: its middle, the way it runs, the height of
+# its floor, length, depth and a seed.
+HUT = (-12.6, -58.4), (.12, .99), 14.45, 9.8, 5.5, 8
+# Who lives in them, by their numbers, and which ones one can enter: the boatman
+# by the bay, Ewen near the road to the gate, the herdsman up the slope, and
+# Adam within the walls. The smith has the long house.
+WHO = {0: 'boatman', 4: 'ewen', 5: 'herds', 6: 'smith', 7: 'adam', 2: 'ponies'}
+ENTER = 0, 4, 5, 7
 
 # The ways: points, half their width, how much they are used, and a seed. The
 # first is the road from the glen to the gate, the second goes to the bay where the
@@ -226,6 +257,9 @@ WAYS = [
     ([(-3., 2.2), (3.5, -2.6), (9., -6.), (18., -8.), (27., -3.), (32., 6.), (33.6, 16.), (34.6, 27.)], 1.5, .9, 216),
     ([(9., -6.), (2., -14.), (-5., -25.), (-9., -38.), (-6., -52.), (2., -60.)], 1.0, .8, 217),
     ([(-9., -38.), (-15., -44.), (-20.6, -47.), (-26., -47.6), (-32., -44.)], .8, .7, 218)]
+
+
+COURT_WAYS = [Line(points) for points, *_ in WAYS[5:8]]
 
 
 class Way:
