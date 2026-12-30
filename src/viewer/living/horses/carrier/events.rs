@@ -444,14 +444,14 @@ impl Carrier {
             Event::Toll if yes && now.parish.pays_toll() => {
                 it.says(
                     0,
-                    "The king thanks you, and mind the ford behind those oaks, because it's deep today.",
+                    "Then the king thanks you for it. Mind the ford behind those oaks, because it's deep today.",
                     now,
                 );
             }
             Event::Toll => {
                 it.line = now.tell(
                     &self.leg.guide,
-                    "Here's your twopence, then, and I hope that you drop it.",
+                    "Here's your twopence then, and I hope that you drop it.",
                 );
                 it.age = 0.;
             }
@@ -518,7 +518,7 @@ impl Carrier {
                 now.parish.man.purse.add(parish::Purse::of(THANKS));
                 "That's it, and here's a penny, so that nobody can say I'm mean. Up you get."
             } else {
-                "That's it, and it ought to hold until tonight, so up you get."
+                "That ought to hold until tonight, so up you get."
             };
             now.tell(&self.leg.guide, line);
         }
