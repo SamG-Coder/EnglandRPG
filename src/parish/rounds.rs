@@ -365,9 +365,16 @@ impl Rounds {
                 include_str!("../../assets/life/highlands-rounds.json"),
             ];
             let urquhart = with_story("urquhart", urquhart);
+            // Nobody lives there but those whom the story brings.
+            let camp = [
+                r#"{"about":"","lanes":[],"houses":[],"places":[]}"#,
+                r#"{"about":"","days":[],"rounds":[]}"#,
+            ];
+            let camp = with_story("camp", camp);
             let own = |place| match place {
                 Place::York => Some(&york),
                 Place::Urquhart => Some(&urquhart),
+                Place::Camp => Some(&camp),
                 _ => None,
             };
             let all = Place::ALL.into_iter().map(|place| {

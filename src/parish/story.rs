@@ -34,6 +34,9 @@ pub struct Story {
     /// They have agreed to go at each other, and do so now.
     #[serde(skip)]
     pub bout: Option<Bout>,
+    /// The story goes on at this beginning, in another place and year.
+    #[serde(skip)]
+    pub begins: Option<String>,
 }
 
 impl Story {
@@ -73,6 +76,7 @@ impl Default for Story {
             missed: BTreeSet::new(),
             told: BTreeSet::new(),
             bout: None,
+            begins: None,
         }
     }
 }

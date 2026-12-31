@@ -5,7 +5,7 @@ use crate::{
     menu::{Line, TitlePage as Page, View},
     nvidia::{Generation, Reflex, ScaleMode},
     pad,
-    parish::{self, Kinds, Moment, Parish, Purse},
+    parish::{self, Kinds, Moment, Parish, Place, Purse},
     viewer::{
         self,
         preferences::{self, Preferences},
@@ -675,6 +675,21 @@ impl App {
         let begin = self.pages.begins.get(i).cloned();
         let story = begin.as_ref().and_then(Begin::story);
         let story = story.or(parish::beginnings().first());
+        // What is before it is played first, if this start can show the place.
+        let args = begin.as_ref().map_or(&self.play.village, |it| {
+            if it.args.is_empty() {
+                &self.play.village
+            } else {
+                &it.args
+            }
+        });
+        let shows = |place: Place| {
+            args.windows(2)
+                .any(|it| it[0] == "--place" && Place::of(&it[1]) == Some(place))
+        };
+        let before = story.and_then(parish::Beginning::before);
+        let before = before.filter(|(_, place)| shows(*place)).map(|(it, _)| it);
+        let story = before.or(story);
         let kinds = Kinds::read()?;
         if let Some(parish) = story.and_then(|it| Parish::begins(&kinds, it)) {
             parish.save(&file)?;

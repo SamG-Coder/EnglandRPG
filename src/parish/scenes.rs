@@ -124,6 +124,9 @@ pub struct Does {
     /// Hours that go by with it.
     #[serde(default)]
     pub passes: f64,
+    /// With it the story goes on at another beginning (`beginnings.json`).
+    #[serde(default)]
+    begins: Option<String>,
     #[serde(flatten)]
     when: When,
     #[serde(flatten)]
@@ -360,6 +363,7 @@ impl Parish {
         self.is_paid_or_pays(deed.pence);
         self.exchanges(&deed.gives);
         self.has_had(&deed.id);
+        self.story.begins.clone_from(&deed.begins);
     }
 
     /// What lies in this place because of the story.

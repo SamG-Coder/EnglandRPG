@@ -66,6 +66,7 @@ const fn takes(place: Place) -> Takes {
         Place::Vale | Place::Wear | Place::Tweed | Place::Tay | Place::Mounth | Place::Ness => {
             [34, 38, 58]
         }
+        Place::Camp => [20, 22, 34],
         Place::York => [61, 76, 110],
         // with 57 people, their corn and their rick
         Place::Wharram => [71, 95, 114],

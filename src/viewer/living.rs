@@ -884,7 +884,7 @@ impl Living {
             Place::Wharram => Mood::Village,
             Place::York => Mood::Town,
             Place::Way | Place::Galtres | Place::Border => Mood::Road,
-            Place::Vale | Place::Wear | Place::Tweed => Mood::Road,
+            Place::Vale | Place::Wear | Place::Tweed | Place::Camp => Mood::Road,
             Place::Drumochter | Place::Urquhart => Mood::Highlands,
             Place::Tay | Place::Mounth | Place::Ness => Mood::Highlands,
         }
@@ -1111,6 +1111,12 @@ impl Living {
         }
         if self.systems.horses.is_asleep() {
             self.sleeps_on_the_way();
+        }
+        if self.ways.trip.is_none()
+            && let Some(id) = self.parish.story.begins.take()
+            && let Some(next) = self.parish.begins_again(&self.kinds, &id)
+        {
+            self.ways.wake(next);
         }
         if self.passage.is_none() && self.cue.is_none() {
             self.cue = self.trouble.take().map(|line| (line, SAID));
