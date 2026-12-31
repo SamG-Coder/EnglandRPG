@@ -430,9 +430,6 @@ impl Law {
             wants: Wants::Come,
         };
         self.arrest(&asked, false, now);
-        now.parish.asked = None;
-        now.parish.fight.foes.clear();
-        now.parish.fight.wants = None;
     }
 
     /// Nobody carries him home any more. They find him where he lies.

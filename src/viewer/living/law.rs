@@ -613,6 +613,10 @@ impl Law {
         let said = LINE + LETTER * said as f32 + BREATH;
         let soon = self
             .escort
+        // Whoever else was after him has nothing to do any more.
+        now.parish.asked = None;
+        now.parish.fight.foes.clear();
+        now.parish.fight.wants = None;
             .begins(&asked.who, goal.into(), bound, said, now);
         self.led = Some(Kept::Soon(soon));
     }
