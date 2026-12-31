@@ -4,6 +4,7 @@ from scipy.spatial import cKDTree
 
 import kit
 import setts
+from setts import cobbles  # noqa: F401  (also used by the way)
 from kit import OAK, UP, unit
 
 MUD = np.array([.150, .114, .077])

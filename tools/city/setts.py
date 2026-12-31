@@ -227,6 +227,12 @@ class Pitch:
         return mesh
 
 
+def cobbles(period, rng, cell=.5, dirt=0.):
+    """The causeway on the way to York still uses six metres of stones."""
+    pitch = Pitch(period, rng)
+    return {key: pitch.piece(key, cell, dirt) for key in np.ndindex((round(period/cell),)*2)}
+
+
 def lay(city, x, y, cell, frontage, inside, kinds):
     """Whole stretches share a bed. At the lip of a hole judge the stones
     separately. No changes to the earth or the heights used for walking."""
