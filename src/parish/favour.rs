@@ -127,7 +127,19 @@ pub struct Promise {
     pub done: u32,
     /// Which way he has taken in the steps with a choice, the last one last.
     #[serde(default)]
-    ways: Vec<[usize; 2]>,
+    pub ways: Vec<[usize; 2]>,
+}
+
+/// One line about something that he has promised.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Promised {
+    pub what: String,
+    /// To whom, and what that one says when he comes without it.
+    pub who: String,
+    pub says: String,
+    pub farthings: u32,
+    /// The kind of thing, the work or the sign that goes with it.
+    pub picture: String,
 }
 
 /// All of it that lasts.
@@ -475,6 +487,40 @@ impl Parish {
         if farthings > 0 || gets.is_some() {
             self.gained = Some(gained(&it.who, farthings, gets));
         }
+    }
+
+    /// What he has promised, as he would tell it himself.
+    pub fn promised(&self) -> Vec<Promised> {
+        let known = |who: &str| PEOPLE.get(who).map_or("them", |it| it.known()).to_owned();
+        let tell = |(favour, it): (&'static Favour, &Promise)| {
+            let who = known(&it.who);
+            let (what, picture) = match favour.steps.get(it.step) {
+                Some(Step::Bring(bring)) => {
+                    let left = bring.count - it.done;
+                    let name = bring.bring.replace('-', " ");
+                    let what = match left {
+                        1 => format!("Bring {who} a {name}"),
+                        n => format!("Bring {who} {n} {name}s"),
+                    };
+                    (what.replace("loafs", "loaves"), bring.bring.clone())
+                }
+                Some(Step::Work(work)) => (work.line.clone(), work.work.clone()),
+                Some(Step::Water { .. }) => (format!("Water for {who}"), "pail".into()),
+                Some(Step::Tell(tell)) => {
+                    let line = format!("Speak with {}", known(&tell.tell));
+                    (line, "word".into())
+                }
+                None => (format!("Go back to {who}"), "word".into()),
+            };
+            Promised {
+                what,
+                who,
+                says: favour.waits.clone(),
+                farthings: favour.farthings,
+                picture,
+            }
+        };
+        self.promises().map(tell).collect()
     }
 
     /// Where the water is for somebody, and where he wants it, each with the

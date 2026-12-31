@@ -6,18 +6,21 @@ mod graphics;
 mod keys;
 mod neural;
 mod pack;
+mod scale;
 pub use fight::{Edit as FightEdit, Man, Pair, Part, Sheet};
 pub use graphics::Graphics;
 pub use neural::{Edit as NeuralEdit, Editor, Field};
-pub use pack::{ROWS as PACK_ROWS, Row as PackRow, Shelf, Stock, View as PackView};
+pub use pack::{COINS, ROWS as PACK_ROWS, Row as PackRow, Shelf, Stock, View as PackView};
 mod art;
+pub mod book;
 mod chart;
+pub use book::{Picture, Sign, Wears};
 pub use chart::Chart;
 #[cfg(test)]
 mod tests;
 pub use art::{Line, TitlePage, View, raster};
 #[cfg(test)]
-pub use {art::width, keys::named};
+pub use {book::width, keys::named};
 
 pub const TRIAL_SECS: u8 = 15;
 const WIDTH: i32 = 520;
@@ -176,6 +179,20 @@ pub struct Geometry {
 }
 
 impl Geometry {
+    /// Where this page lies. The leaves of the book are measured by their own
+    /// plan.
+    pub fn of(page: Page, output: [u32; 2]) -> Self {
+        if !matches!(page, Page::Pack(_)) {
+            return Self::new(output);
+        }
+        let (origin, size, scale) = book::place(output);
+        Self {
+            origin,
+            size,
+            scale,
+        }
+    }
+
     pub fn new([w, h]: [u32; 2]) -> Self {
         let scale = (h as f32 / 840.).min(w as f32 / 650.).min(2.);
         let size = [WIDTH, HEIGHT].map(|n| ((n as f32) * scale).round().max(1.) as u32);
@@ -212,8 +229,8 @@ enum Kind {
     Tab,
     Place,
     Choice,
-    /// With the word for where he has it.
-    Thing(&'static str),
+    /// A line of the book.
+    Thing,
     Primary,
     Secondary,
 }
@@ -362,13 +379,13 @@ impl Action {
 }
 
 impl Panel {
-    fn logical(size: [u32; 2], point: [u32; 2]) -> [f32; 2] {
-        let g = Geometry::new(size);
+    fn logical(self, size: [u32; 2], point: [u32; 2]) -> [f32; 2] {
+        let g = Geometry::of(self.page, size);
         std::array::from_fn(|i| (point[i] as f32 + 0.5 - g.origin[i] as f32) / g.scale)
     }
 
     pub fn target(self, size: [u32; 2], point: [u32; 2]) -> Option<Action> {
-        let p = Self::logical(size, point);
+        let p = self.logical(size, point);
         self.buttons()
             .into_iter()
             .find(|b| b.enabled && b.bounds.contains(p))
@@ -382,7 +399,7 @@ impl Panel {
     pub fn drag(self, size: [u32; 2], point: [u32; 2], held: Action) -> Option<FightEdit> {
         match held {
             Action::Fight(edit @ FightEdit::Set(..)) => {
-                Some(edit.slide(Self::logical(size, point)[0]))
+                Some(edit.slide(self.logical(size, point)[0]))
             }
             _ => None,
         }
@@ -495,7 +512,7 @@ impl Panel {
     }
 
     pub(crate) fn center(self, size: [u32; 2], action: Action) -> [u32; 2] {
-        let g = Geometry::new(size);
+        let g = Geometry::of(self.page, size);
         let Rect(x, y, w, h) = self
             .buttons()
             .into_iter()
@@ -771,7 +788,7 @@ impl Panel {
                 if let Some(stock) = state.stock {
                     view.controls(stock, &mut out);
                 }
-                out.push(Button::new(Back, Rect(350, 559, 160, 58), "Close", Primary));
+                out.push(Button::new(Back, PackView::close(), "Close", Primary));
             }
             Page::Graphics(key) => {
                 key.choices(opts.nvidia, state.capabilities, selected, &mut out);

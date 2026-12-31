@@ -8,6 +8,8 @@ fn row(name: &'static str, place: &'static str) -> PackRow {
         place,
         amount: "0.42 kg",
         notes: ["In good repair.", "X   Put it on", "Q   Put it down"],
+        picture: Picture::named("linen-shirt"),
+        ..PackRow::default()
     }
 }
 
@@ -16,18 +18,21 @@ fn pack(count: u8, view: PackView) -> Panel {
     const NAMES: [&str; 2] = ["Linen shirt", "Brown wool hose"];
     let mut p = fight(true, Page::Pack(view));
     let mut rows = [None; PACK_ROWS];
-    for (i, slot) in (view.first..count).zip(&mut rows) {
+    let shown = rows.iter_mut().take(view.rows());
+    for (i, slot) in (view.first..count).zip(shown) {
         let worn = usize::from(i % 2);
         *slot = Some(row(NAMES[worn], ["", "worn"][worn]));
     }
     p.scene.stock = Some(Stock {
-        who: "NICHOLAS SMYTH",
+        who: "Nicholas Smyth",
         rows,
         count,
         ways: [None; PACK_ROWS],
         load: "5.1 kg",
         purse: "9d",
         coins: "two groats and a penny",
+        counts: [0, 0, 1, 0, 2, 0, 0, 0],
+        day: None,
     });
     p
 }
@@ -48,7 +53,7 @@ fn every_thing_in_the_pack_can_be_reached_with_the_mouse_and_with_keys() {
     for (count, view) in views() {
         let p = pack(count, view);
         check_hits(p);
-        let shown = usize::from(count).min(PACK_ROWS);
+        let shown = usize::from(count).min(view.rows());
         let things = |p: Panel| {
             let actions = p.buttons().into_iter().map(|b| b.action);
             actions.filter(|a| matches!(a, Use(_))).count()
@@ -84,27 +89,18 @@ fn every_thing_in_the_pack_can_be_reached_with_the_mouse_and_with_keys() {
 }
 
 #[test]
-fn the_names_of_the_shelves_leave_room_for_the_mark() {
+fn the_names_of_the_shelves_stand_beside_each_other() {
     for shelf in [Shelf::PACK, Shelf::TRADE, Shelf::CHEST].concat() {
         let p = pack(3, PackView { shelf, first: 0 });
         let tabs: Vec<_> = (p.buttons().into_iter())
             .filter(|b| matches!(b.kind, Kind::Tab))
             .collect();
-        for b in &tabs {
-            let name = width(b.label, super::super::art::TAB).unwrap_or(0.);
-            let ends = super::super::art::tab(b.label, b.bounds.2);
-            let [left, right] = ends.map(|x| x as f32);
-            assert!(
-                left + name + 10. + right < b.bounds.2 as f32,
-                "{:?}",
-                b.label
-            );
-        }
+        assert_eq!(tabs.iter().filter(|b| b.checked).count(), 1);
         for (a, b) in tabs.iter().zip(&tabs[1..]) {
             assert_eq!(a.bounds.0 + a.bounds.2, b.bounds.0);
         }
         let last = tabs.last().unwrap().bounds;
-        assert_eq!((tabs[0].bounds.0, last.0 + last.2), (10, 510));
+        assert!((last.0 + last.2) as f32 <= book::PLAN.right);
     }
 }
 
@@ -115,6 +111,7 @@ fn the_shelves_follow_each_other_in_a_circle() {
     for shelf in [
         Shelf::Arms,
         Shelf::Rest,
+        Shelf::Today,
         Shelf::Service,
         Shelf::Debts,
         Shelf::Skills,
@@ -157,75 +154,33 @@ fn a_menu_without_the_pack_has_no_sign_of_it() {
 }
 
 #[test]
-fn the_pack_shows_a_cap_for_each_action() -> anyhow::Result<()> {
-    let mut p = pack(1, PackView::START);
-    p.hover = Some(Action::Use(0));
-    for output in [[2560, 1440], [3840, 2160]] {
-        let (pixels, rect) = raster(p, output)?;
-        let scale = Geometry::new(output).scale;
-        for y in [514., 535.] {
-            // The top and bottom rules lie beyond the letters.
-            for edge in [y - 9., y + 9.] {
-                let row = (edge * scale).round() as usize;
-                let x = (34. * scale).round() as usize;
-                assert!((row - 1..=row + 1).any(|j| pixels[j * rect.x as usize + x][0] > 100));
-            }
-        }
-    }
-    Ok(())
-}
-
-#[test]
-fn a_heavy_purse_and_a_long_list_stay_inside_the_page() -> anyhow::Result<()> {
+fn a_heavy_purse_and_a_long_list_leave_the_edge_of_the_leaf_free() -> anyhow::Result<()> {
     let coins = "seven nobles, seven half nobles, seven quarter nobles, seven groats, \
                  seven halfgroats, seven pennies, seven halfpennies and seven farthings";
-    for (count, view) in views() {
-        let mut p = pack(count, view);
+    let size = [1280, 720];
+    let bare = book::raster(PackView::START, None, None, size)?.0;
+    let wide = Geometry::of(Page::Pack(PackView::START), size).size[0] as usize;
+    for view in [PackView::START, PackView::TRADE] {
+        let mut p = pack(21, view);
         let stock = p.scene.stock.as_mut().unwrap();
-        (stock.purse, stock.coins) = ("£17 13s 11¾d", coins);
-        for size in WINDOWS {
-            let (pixels, _) = match raster(p, size) {
-                Ok(data) => data,
-                Err(e) if e.to_string() == "menu requires a system typeface" => return Ok(()),
-                Err(e) => return Err(e),
-            };
-            let g = Geometry::new(size);
-            let edge = (512. * g.scale).ceil() as usize;
-            let rows: Vec<_> = pixels.chunks(g.size[0] as usize).collect();
-            assert!(rows.iter().all(|row| row[edge..].iter().all(|p| p[3] == 0)));
-            assert!(rows.last().unwrap().iter().all(|p| p[3] == 0));
-            // Between the purse and the button.
-            let gap = [342., 348.].map(|x| (x * g.scale) as usize);
-            let foot = (560. * g.scale) as usize;
-            assert!(
-                rows[foot..]
-                    .iter()
-                    .all(|row| row[gap[0]..gap[1]].iter().all(|p| p[3] == 0))
-            );
+        (stock.purse, stock.coins, stock.counts) = ("£17 13s 11¾d", coins, [7; COINS]);
+        for row in stock.rows.iter_mut().flatten() {
+            row.name = "Fresh plant with flat white heads × 12";
+            (row.coins, row.amount) = (Some(3839), "£3 19s 11¾d and food");
         }
+        p.hover = Some(Use(2));
+        let (pixels, rect) = raster(p, size)?;
+        assert_eq!(rect.w, crate::legend::PAGE | crate::legend::BOOK);
+        assert!(pixels != bare);
+        assert!(pixels.iter().all(|&[r, g, b, a]| r.max(g).max(b) <= a));
+        // Nothing is written on the last finger's width.
+        let edge = wide * 485 / 500;
+        let changed = pixels
+            .iter()
+            .zip(&bare)
+            .enumerate()
+            .find(|(i, (a, b))| i % wide > edge && a != b);
+        assert!(changed.is_none(), "{changed:?}");
     }
     Ok(())
-}
-
-#[test]
-#[ignore = "draws the page of his skills into out/checks, to look at it"]
-fn draw_the_skills() -> anyhow::Result<()> {
-    let shelf = Shelf::Skills;
-    let mut p = pack(0, PackView { shelf, first: 0 });
-    let stock = p.scene.stock.as_mut().unwrap();
-    for (i, it) in crate::parish::Skill::all().iter().enumerate() {
-        stock.rows[i] = Some(PackRow {
-            name: &it.name,
-            place: "",
-            amount: "Level 2",
-            notes: [&it.does, &it.grows, ""],
-        });
-        stock.ways[i] = Some(17 * i as u8);
-        stock.count += 1;
-    }
-    p.hover = Some(Use(3));
-    let (pixels, at) = raster(p, [1920, 1080])?;
-    let mut file = format!("P6 {} {} 255\n", at.x, at.y).into_bytes();
-    file.extend(pixels.iter().flat_map(|[r, g, b, _]| [r, g, b]));
-    Ok(std::fs::write("out/checks/skills.ppm", file)?)
 }

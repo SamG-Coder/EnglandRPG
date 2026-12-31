@@ -2,7 +2,7 @@
 //! of somebody who trades what he owes there and can pay.
 use super::*;
 use crate::{
-    menu::PackRow,
+    menu::{PackRow, Picture},
     parish::{Debt, House, Kinds, Moment, Place, money::written},
 };
 use legend::kept;
@@ -33,6 +33,9 @@ fn row(debt: &Debt, now: Moment, kinds: &Kinds, act: String) -> PackRow {
         place: if late { "overdue" } else { "" },
         amount: kept(written(debt.sum)),
         notes: [format!("For {of}."), format!("{due} {date}."), act].map(kept),
+        picture: pack::face(&debt.to),
+        coins: Some(debt.sum),
+        ..PackRow::default()
     }
 }
 
@@ -61,6 +64,13 @@ fn price((place, sum): (Place, u32)) -> PackRow {
         place: "wanted",
         amount: kept(written(sum)),
         notes,
+        picture: Picture::named(if place == Place::York {
+            "gate"
+        } else {
+            "stocks"
+        }),
+        coins: Some(sum),
+        ..PackRow::default()
     }
 }
 

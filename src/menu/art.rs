@@ -18,7 +18,7 @@ const INK: Colour = [21, 26, 24];
 pub const TAB: f32 = 17.;
 
 /// How wide a line of the menu is.
-pub fn width(text: &str, size: f32) -> Option<f32> {
+pub(super) fn width(text: &str, size: f32) -> Option<f32> {
     Some(crate::legend::length(sans()?, text, size))
 }
 
@@ -233,11 +233,7 @@ impl Canvas {
             Page::Graphics(key) => ("NVIDIA DLSS", key.name()),
             Page::Neural(editor) => editor.title(),
             Page::Fight(sheet) => sheet.title(),
-            Page::Pack(view) => (
-                p.scene.stock.map_or("", |stock| stock.who),
-                view.shelf.title(),
-            ),
-            Page::Map(_) => ("", ""),
+            Page::Pack(_) | Page::Map(_) => ("", ""),
             Page::Viewpoints => ("PAUSED", "Viewpoints"),
             Page::Scene => ("PAUSED", "Scene controls"),
             Page::Weather => ("SCENE CONTROLS", "Weather"),
@@ -277,14 +273,12 @@ impl Canvas {
             };
         let down = hot && p.pressed == Some(b.action);
         let link = b.kind == Kind::Link;
-        // Gold letters say that he wears a thing. The box is the pointer's.
-        let thing = matches!(b.kind, Kind::Thing(_));
         let primary = b.kind == Kind::Primary && b.enabled;
         let accent = if !b.enabled {
             [134, 136, 127]
         } else if primary {
             INK
-        } else if (hot && !thing) || b.checked {
+        } else if hot || b.checked {
             GOLD
         } else {
             PAPER
@@ -295,7 +289,7 @@ impl Canvas {
                 if hot { PAPER } else { GOLD },
                 if down { 0.78 } else { 1. },
             );
-        } else if hot || (b.checked && !thing) {
+        } else if hot || b.checked {
             self.fill(
                 area,
                 GOLD,
@@ -432,13 +426,8 @@ impl Canvas {
                     self.text(b.label, [x + w - 33, middle], 14., SOFT, Align::Right);
                 }
             }
-            Kind::Thing(place) => {
-                // Nobody gives anything for it.
-                let ink = if b.detail.is_empty() { SOFT } else { accent };
-                self.text(b.label, [x + 14, middle], 18., ink, Align::Left);
-                self.text(place, [x + w - 88, middle], 16., GOLD, Align::Right);
-                self.text(&b.detail, [x + w - 12, middle], 17., SOFT, Align::Right);
-            }
+            // The book draws its own (`book`).
+            Kind::Thing => {}
             Kind::Choice => {
                 self.heading(b.label, x + 19, middle - 14, 24., accent);
                 self.text(&b.detail, [x + 19, middle + 17], 16., SOFT, Align::Left);
@@ -462,7 +451,7 @@ impl Canvas {
         if b.marked {
             self.mark_changed((x - 5) as f32, middle as f32);
         }
-        if b.checked && !thing {
+        if b.checked {
             let right = match b.kind {
                 Kind::Tab => tab(b.label, w)[1],
                 _ => 26,
@@ -481,43 +470,6 @@ impl Canvas {
             self.mark(x + i, y + j, INK, 0.38 * shade);
             self.mark(x + i, y + j, PAPER, ink);
         })
-    }
-
-    /// What stands round the list of his things.
-    fn belongings(&mut self, view: PackView, stock: Stock, hover: Option<Action>) {
-        if stock.count == 0 {
-            self.text(view.shelf.empty(), [24, 193], 18., SOFT, Align::Left);
-        }
-        for (line, full) in PackView::ways(stock) {
-            self.fill(line, SOFT, 0.20);
-            self.fill(Rect(line.0, line.1, full, line.3), GOLD, 0.85);
-        }
-        if let Some([from, to]) = view.bar(stock.count) {
-            self.fill(Rect(508, 176, 3, 272), SOFT, 0.20);
-            self.fill(Rect(508, from, 3, to - from), GOLD, 0.70);
-        }
-        self.text("All you carry", [24, 463], 17., SOFT, Align::Left);
-        self.text(stock.load, [498, 463], 17., PAPER, Align::Right);
-        for (i, note) in view.notes(stock, hover).into_iter().enumerate() {
-            // Lines that begin with a key say what it does.
-            let at = [24, 493 + 21 * i as i32];
-            if !note.contains("   ") || !self.prompt(note, at, 17.) {
-                self.text(note, at, 17., SOFT, Align::Left);
-            }
-        }
-        self.rule(13, 551, 507);
-        // Many coins of every kind need three lines, and those have to be small.
-        let (sum, first, step, size) = if self.lines(stock.coins, 16., 316.).len() > 2 {
-            (573, 598, 15, 14.)
-        } else {
-            (580, 605, 20, 16.)
-        };
-        self.heading(stock.purse, 24, sum, 30., GOLD);
-        let beside = 36 + crate::legend::length(self.serif, stock.purse, 30.) as i32;
-        self.text("in your purse", [beside, sum + 1], 17., SOFT, Align::Left);
-        for (i, line) in self.lines(stock.coins, size, 316.).into_iter().enumerate() {
-            self.text(line, [24, first + step * i as i32], size, SOFT, Align::Left);
-        }
     }
 
     /// A text broken between its words, so that no line is wider than this.
@@ -652,11 +604,6 @@ impl Canvas {
                     self.text(when, [20, 491], 17., GOLD, Align::Left);
                 }
             }
-            Page::Pack(view) => {
-                if let Some(stock) = p.scene.stock {
-                    self.belongings(view, stock, p.hover);
-                }
-            }
             Page::Neural(Editor::Main) => {
                 self.text(
                     "Surface layers follow materials automatically.",
@@ -765,8 +712,12 @@ impl Canvas {
 }
 
 pub fn raster(panel: Panel, output: [u32; 2]) -> Result<(Vec<[u8; 4]>, UVec4)> {
-    if let Page::Map(chart) = panel.page {
-        return super::chart::raster(chart, output);
+    match panel.page {
+        Page::Map(chart) => return super::chart::raster(chart, output),
+        Page::Pack(view) => {
+            return super::book::raster(view, panel.scene.stock, panel.hover, output);
+        }
+        _ => {}
     }
     let area = Geometry::new(output);
     let serif = crate::legend::face()

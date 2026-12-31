@@ -1,0 +1,14 @@
+{
+  "about": "Where everything lies on the leaf, in steps of which there are 1440 from the top of the picture to its foot. tools/book draws the leaf by it, and src/menu/book lays pictures and words on it. The lines run along the rows of the list.",
+  "size": [1512, 1392],
+  "room": 24,
+  "torn": 26,
+  "fold": 58,
+  "left": 118,
+  "right": 1434,
+  "split": 842,
+  "band": [186, 1108],
+  "rows": 290,
+  "row": 100,
+  "count": 8
+}

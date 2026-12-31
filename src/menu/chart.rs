@@ -1,6 +1,7 @@
 //! The map that he carries, some skins on which somebody has drawn the country
 //! round York, the road to the north and the land at Loch Ness (tools/map). It lies over the picture
 //! with a mark for the place where he is and one for whatever waits for him.
+use super::scale::{Picture, Size, packed, scaled};
 use crate::{
     legend::{compass, face},
     parish::{Place, goals},
@@ -20,8 +21,11 @@ const LARGER: f32 = 1.35;
 const FOOT: f32 = 52.;
 /// One share of the length of a side, for a place on the skin.
 const FINE: f32 = 65535.;
-const HINT: &str = "M   Close          Space   Next map";
-const PAD_HINT: &str = "B   Close          RB   Next map";
+const HINTS: [&str; 2] = ["M   Close", "Space   Next map"];
+/// The same for the pad, by the keys that its buttons stand for.
+const PAD_HINTS: [&str; 2] = ["N   Close", "L   Next map"];
+/// Between the two of them, against the height of the letters.
+const APART: f32 = 2.4;
 const RED: [f32; 3] = [0.69, 0.13, 0.08];
 const INK: [f32; 3] = [0.16, 0.10, 0.06];
 
@@ -142,62 +146,20 @@ impl Chart {
     }
 }
 
-/// The skin in this size, each pixel the mean of what it covers. It is kept
-/// while he looks at it.
-fn skin(sheet: usize, [w, h]: [usize; 2]) -> Result<Vec<[u8; 4]>> {
+/// The skin in this size. It is kept while he looks at it.
+fn skin(sheet: usize, size: Size) -> Result<Vec<[u8; 4]>> {
     use std::sync::Mutex;
-    type Kept = Option<((usize, [usize; 2]), Vec<[u8; 4]>)>;
+    type Kept = Option<((usize, Size), Vec<[u8; 4]>)>;
     static KEPT: Mutex<Kept> = Mutex::new(None);
     let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((_, pixels)) = kept.as_ref().filter(|(what, _)| *what == (sheet, [w, h])) {
+    if let Some((_, pixels)) = kept.as_ref().filter(|(what, _)| *what == (sheet, size)) {
         return Ok(pixels.clone());
     }
-    let mut decoder = png::Decoder::new(std::io::Cursor::new(PICTURES[sheet]));
-    decoder.set_transformations(png::Transformations::normalize_to_color8());
-    let mut reader = decoder.read_info()?;
-    let mut data = vec![0; reader.output_buffer_size().context("the map")?];
-    let info = reader.next_frame(&mut data)?;
-    anyhow::ensure!(info.color_type == png::ColorType::Rgba, "the map");
-    let (iw, ih) = (info.width as usize, info.height as usize);
-    // Along the rows first, then along the columns, with colour times share.
-    let mut rows = vec![Vec4::ZERO; w * ih];
-    for y in 0..ih {
-        for x in 0..w {
-            rows[y * w + x] = mean(x, w, iw, |i| {
-                let at = 4 * (y * iw + i);
-                let [r, g, b, a] = [0, 1, 2, 3].map(|c| f32::from(data[at + c]) / 255.);
-                Vec4::new(r * a, g * a, b * a, a)
-            });
-        }
-    }
-    let mut pixels = Vec::with_capacity(w * h);
-    for y in 0..h {
-        for x in 0..w {
-            pixels.push(packed(mean(y, h, ih, |i| rows[i * w + x])));
-        }
-    }
-    *kept = Some(((sheet, [w, h]), pixels.clone()));
+    let skin = Picture::read(PICTURES[sheet])?;
+    let cells = scaled(skin.size, size, |x, y| skin.at(x, y));
+    let pixels: Vec<_> = cells.into_iter().map(packed).collect();
+    *kept = Some(((sheet, size), pixels.clone()));
     Ok(pixels)
-}
-
-/// The mean of a line of `from` cells over one of its `to` equal parts, or
-/// between two of them if there are more parts than cells.
-fn mean(part: usize, to: usize, from: usize, cell: impl Fn(usize) -> Vec4) -> Vec4 {
-    let step = from as f32 / to as f32;
-    let middle = (part as f32 + 0.5) * step;
-    let half = 0.5 * step.max(1.);
-    let (low, high) = (middle - half, middle + half);
-    let (mut sum, mut all) = (Vec4::ZERO, 0.);
-    for i in low.floor().max(0.) as usize..(high.ceil() as usize).min(from) {
-        let share = (high.min(i as f32 + 1.) - low.max(i as f32)).max(0.);
-        sum += share * cell(i);
-        all += share;
-    }
-    sum / all.max(1e-6)
-}
-
-fn packed(cell: Vec4) -> [u8; 4] {
-    (cell * 255.).round().to_array().map(|v| v as u8)
 }
 
 fn lay(pixel: &mut [u8; 4], over: Vec4) {
@@ -266,12 +228,26 @@ pub(super) fn raster(chart: Chart, [w, h]: [u32; 2]) -> Result<(Vec<[u8; 4]>, UV
             put(corner.x as i32 + x, corner.y as i32 + y, *cell);
         }
     }
-    let hint = if crate::pad::hints() { PAD_HINT } else { HINT };
-    let mut line = compass::Sheet::new(sw, foot);
-    let feet = Vec2::new(0.5 * sw as f32, 0.72 * foot as f32);
-    line.letters(font, hint, 25. * unit, feet, [1., 0.957, 0.864]);
-    for (i, cell) in line.cells.iter().enumerate() {
-        put((i % sw) as i32, (sh + i / sw) as i32, *cell);
+    let hints = if crate::pad::hints() {
+        PAD_HINTS
+    } else {
+        HINTS
+    };
+    let size = 28. * unit;
+    let mut cells = vec![];
+    let mut wide = 0;
+    for hint in hints {
+        let from = wide;
+        crate::legend::prompt(font, hint, size, |x, y, ink, _| {
+            wide = wide.max(from + x);
+            cells.push((from + x, y, ink));
+        });
+        wide += (APART * size) as i32;
+    }
+    let left = (sw as i32 - wide + (APART * size) as i32) / 2;
+    for (x, y, ink) in cells {
+        let pale = Vec4::new(1., 0.957, 0.864, 1.) * ink;
+        put(left + x, sh as i32 + (0.58 * foot as f32) as i32 + y, pale);
     }
     let [x, y] = [
         (w as usize - sw) / 2,

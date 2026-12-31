@@ -24,6 +24,8 @@ pub const BYTES: u64 = crate::menu::BYTES;
 /// The marks of a page of the menu, and of the map, which lies in the middle.
 pub(crate) const PAGE: u32 = 1 << 31;
 pub(crate) const SKIN: u32 = 1 << 29;
+/// A leaf of the book, which lies beside him and leaves the picture as it is.
+pub(crate) const BOOK: u32 = 1 << 28;
 const _: () = assert!(BYTES >= (WIDTH * HEIGHT * 4) as u64);
 /// Where the darkness starts in the last word. The text's own strength lies
 /// below it and the mark of the menu in the highest bit.
