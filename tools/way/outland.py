@@ -34,6 +34,8 @@ NAMES = 'nothing', 'pasture', 'slope', 'stubble', 'fallow', 'ploughed', 'ley', '
 CORN = STUBBLE, FALLOW, PLOUGHED
 STEEP = .235                     # from this fall on no plough goes
 LIFT = .02
+# How the map of soil and turf lies on the land of the village, for each metre east and north.
+CHART = np.array([(.1302, -.0977), (.0977, .1302)])
 UNDER = 5.                       # the new ground begins so far outside the hedge that the old one has small cells there
 
 # Of the common fields one lay fallow each year. The flock was folded on it, dung was carted
@@ -198,7 +200,7 @@ class Outland:
             r = np.sqrt((u/long)**2+(np.minimum(v, 0.)/deep)**2)+.34*wild+.20*fine
             inside = smooth((1.-r)/.085)*smooth((deep*1.7-v)/(.9*deep))
             # Its floor has steps where they left off, and heaps of what was no use.
-            floor = np.clip(.62-.5*v/deep, .1, 1.)+.16*np.round(2.*wild)+.14*fine-.30*smooth((noise(self.p, 2.6, 705).reshape(self.size)-.63)/.12)
+            floor = np.clip(.62-.5*v/deep, .1, 1.)+.16*np.round(2.*wild)+.14*fine-.16*smooth((noise(self.p, 2.6, 705).reshape(self.size)-.63)/.12)
             self.dug = np.maximum(self.dug, inside*down*np.clip(floor, .05, 1.1))
             self.face = np.maximum(self.face, np.exp(-((r-.98)/.13)**2)*(v < .45*deep))
 
@@ -212,7 +214,7 @@ class Outland:
         base = self.old+(self.wide-self.old)*corn
         # Two ridges to a strip, highest in their middle, as the plough throws the earth inwards.
         ridge = .5-.5*np.cos(2.*np.pi*self.across/np.maximum(self.width, 1.))
-        high = corn*(.27*ridge-.05+.05*few+.035*mid)*(self.width > 0.)
+        high = corn*(.38*ridge-.08+.05*few+.035*mid)*(self.width > 0.)
         # Where the team turned earth has piled up along the ends.
         high += .20*np.exp(-((self.edge-1.9)/1.5)**2)*(self.edge > -2.)
         grass = some(PASTURE, SLOPE, LEY, IDLE, WOOD, WET)
@@ -322,7 +324,7 @@ class Outland:
         # Weeds green the fallow in some places, and the furrows stay moist.
         ridge = .5-.5*np.cos(2.*np.pi*self.across/np.maximum(self.width, 1.))
         moist = np.isin(use, CORN)*(1.-smooth(ridge/.35))
-        tone *= 1.-.17*moist[..., None]
+        tone *= 1.-.27*moist[..., None]
         share += .55*np.isin(use, (FALLOW,))*np.clip(few+.6*fine, -.4, .8)+.5*moist*np.isin(use, (STUBBLE, FALLOW))
         chalk = np.array([1.05, .98, .86])*np.exp(.35*mid+.3*few)[..., None]
         bare = np.clip(.42*tread*(mid > .0)+.3*smooth((dome-.75)/.2)*np.isin(use, (SLOPE,)), 0., .85)
@@ -356,6 +358,7 @@ class Outland:
         old = np.where(np.isfinite(old), old, np.nanmean(old, 0))
         blend = smooth((self.out[i, j]-1.)/7.)[:, None]
         out[:, 8:11] = np.clip(old[:, 8:11]+(self.tone[i, j]-old[:, 8:11])*blend, .01, 1.7)
+        out[:, 12:14] = out[:, :2]@CHART
         out[:, 15] = -1.-np.clip(-1.-old[:, 15]+(self.share[i, j]+1.+old[:, 15])*blend[:, 0], 0., 1.)
         return out
 
@@ -547,11 +550,14 @@ class Outland:
         count = 0
         for n in range(len(FURLONGS)):
             q, a, b = self.lattice(n, 2.9, 2.15, 1)
-            on = (self.at(self.use, *q.T) == PLOUGHED) & (self.at(near, *q.T) < 170.) & (self.at(self.out, *q.T) > 3.)
             t = np.radians(FURLONGS[n][2])
+            on = (self.at(self.near, *q.T) < 170.) & (self.at(self.out, *q.T) > 3.) & (self.at(self.way, *q.T) > self.at(self.half, *q.T)+2.1)
+            for u, v in ((0., 0.), (-1.35, -.75), (1.35, -.75), (1.35, .75), (-1.35, .75)):
+                c = q+[u*np.cos(t)-v*np.sin(t), u*np.sin(t)+v*np.cos(t)]
+                on &= self.at(self.use, *c.T) == PLOUGHED
             for p in q[on]:
                 k = int(dice(10, *np.abs(np.round(p*10.)).astype(int)).integers(4))
-                self.set(f'Ploughed {k+1}', lambda: ploughed(dice(11, k)), p, (np.cos(t), np.sin(t)), 1., 1., .01)
+                self.set(f'Ploughed {k+1}', lambda: ploughed(dice(11, k)), p, (np.cos(t), np.sin(t)), 1., 1., -.035)
                 count += 1
         return count
 
@@ -705,19 +711,20 @@ class Outland:
             for p in q[on]:
                 g = dice(22, *np.abs(np.round(p*10.)).astype(int))
                 k = int(g.integers(3))
-                self.set(f'Dung heap {k+1}', lambda: commons.molehill(dice(23, k), wide=.50, high=.46, rings=9, around=26), p, (np.cos(k), np.sin(k)), g.uniform(.75, 1.15), .6, -.02)
+                self.stop(p, (1., 0.), .3, .3)
+                self.set(f'Dung heap {k+1}', lambda: dung(dice(23, k)), p, (np.cos(k), np.sin(k)), g.uniform(.75, 1.15), .6, -.02)
                 heaps += 1
         count['dung heaps'] = heaps
         # Loose chalk in the ways, and more of it where it was dug.
         rng = dice(24)
         i, j = np.nonzero((self.bare > .45) & (self.near < 150.) & (self.out > 1.5))
-        k = rng.permutation(len(i))[:int(.17*len(i))]
+        k = np.flatnonzero(rng.random(len(i)) < np.where(self.dug[i, j] > .3, .75, .17))
         chips = 0
         for a, b in zip(i[k], j[k]):
             p = np.array([self.x[a, b], self.y[a, b]])+rng.uniform(-.25, .25, 2)
             deep = self.dug[a, b] > .3
-            name = f'Chalk spill {int(rng.integers(4))+1:02}' if rng.random() < (.6 if deep else .2) else f'Track chalk {int(rng.integers(6))+1:02}'
-            self.set(name, lambda: rubble.make(name), p, (np.cos(chips), np.sin(chips)), rng.uniform(1.1, 2.4) if deep else rng.uniform(.7, 1.3))
+            name = f'Chalk spill {int(rng.integers(4))+1:02}' if rng.random() < (.8 if deep else .2) else f'Track chalk {int(rng.integers(6))+1:02}'
+            self.set(name, lambda: rubble.make(name), p, (np.cos(chips), np.sin(chips)), rng.uniform(1.2, 3.2) if deep else rng.uniform(.7, 1.3))
             chips += 1
         count['chips'] = chips
         return count
@@ -849,14 +856,30 @@ class Outland:
         print('outer land, ha', area, said)
 
 
+def dung(rng):
+    """A small heap of dung from the yards with much straw in it."""
+    import commons
+    import kit
+    mesh = commons.molehill(rng, wide=.50, high=.46, rings=9, around=26)
+    for v in mesh.parts:
+        v[:, 6:9] *= [.50, .46, .44]
+    n = 60
+    a, r = rng.uniform(0., 6.28, n), .55*np.sqrt(rng.random(n))
+    c = np.column_stack([r*np.cos(a), r*np.sin(a), .46*np.exp(-(r/.34)**2)+.015])
+    turn = rng.uniform(0., 6.28, n)
+    d = np.column_stack([np.cos(turn), np.sin(turn), rng.normal(0., .3, n)])*rng.uniform(.04, .13, n)[:, None]
+    kit.rods(mesh, c-d, c+d, .0026, kit.paint([.27, .205, .105], rng, n, .3, .05), 'straw', 3, .92)
+    return mesh
+
+
 def ploughed(rng, long=3.1, wide=2.35, slices=9):
     """Earth as the share leaves it: slices that lean on each other, broken into clods, with
     old stubble and a little chalk between them."""
     import kit
     mesh = kit.Mesh()
-    n, per = 34, 5
+    n, per = 62, 5
     s = np.linspace(-.5*long, .5*long, n)
-    form = np.array([[0., -.03], [.22, .075], [.52, .105], [.80, .045], [1., -.03]])       # one slice: across, and how high
+    form = np.array([[0., -.03], [.22, .075], [.52, .085], [.80, .035], [1., -.03]])       # one slice: across, and how high
     x, y, z = [], [], []
     for k in range(slices):
         y0 = -.5*wide+k*wide/slices
@@ -866,11 +889,13 @@ def ploughed(rng, long=3.1, wide=2.35, slices=9):
             z.append(np.full(n, h))
     x, y, z = (np.stack(v, 1) for v in (x, y, z))
     p = np.column_stack([x.ravel(), y.ravel(), 0.*x.ravel()])+rng.uniform(0., 50., 3)
-    lump, crumb = (noise(p, q, 761+k).reshape(x.shape)-.5 for k, q in enumerate((.34, .12)))
-    y = y+.05*lump
-    z = z*(1.+1.1*lump)+.085*lump+.055*crumb
+    lump, crumb, grit = (noise(p, q, 761+k).reshape(x.shape)-.5 for k, q in enumerate((.31, .105, .052)))
+    # A slice holds together for a foot or two and then falls apart.
+    whole = smooth((noise(p*[1., 2.6, 1.], .38, 765).reshape(x.shape)-.30)/.16)
+    y = y+.06*lump+.035*crumb
+    z = z*(.35+.75*whole)+.050*lump+.060*crumb+.034*grit
     fade = smooth(np.minimum(.5*long-abs(x), .5*wide-abs(y))/.18)
-    z = -.09+(z+.09)*fade
+    z = -.22+(z+.22)*fade
     q = np.stack([x, y, z], -1)
     n, m = x.shape
     i, j = (v.ravel() for v in np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij'))
@@ -878,9 +903,10 @@ def ploughed(rng, long=3.1, wide=2.35, slices=9):
     f = np.concatenate([np.stack([k, k+m, k+m+1], 1), np.stack([k, k+m+1, k+1], 1)])
     up = np.cross(np.gradient(q, axis=0), np.gradient(q, axis=1))
     up = unit(up.reshape(-1, 3))
-    tone = np.array([.125, .096, .068])*np.exp(.75*lump+.6*crumb+.25*(z/.1-.5))[..., None]
+    # as dark as the ploughed ground between the pieces, which has the same map
+    tone = np.array([.106, .079, .047])*np.exp(.55*lump+.7*crumb+.5*grit+.35*(np.maximum(z, -.05)/.1-.3))[..., None]
     tone = tone+(np.array([.46, .42, .35])-tone)*(noise(p, .09, 763).reshape(x.shape) > .86)[..., None]*.6
-    mesh.add(q.reshape(-1, 3), up, q[..., :2].reshape(-1, 2), tone.reshape(-1, 3), 'loam', f, 1.)
+    mesh.add(q.reshape(-1, 3), up, q[..., :2].reshape(-1, 2), tone.reshape(-1, 3), 'ground', f, .97)
     k = 46
     c = np.column_stack([rng.uniform(-.46*long, .46*long, k), rng.uniform(-.45*wide, .45*wide, k), rng.uniform(.05, .10, k)])
     turn = rng.uniform(0., 6.28, k)

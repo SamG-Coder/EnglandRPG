@@ -733,10 +733,35 @@ class Wharram(city_build.City):
             text = text[:entry.start()]+f'    {{ "id": "{it.name}", "basis": "{BASIS}",\n      {rows} }}'+text[entry.end():]
             for name, q in drinks:
                 text = re.sub(rf'("id": "{name}", "at": )\[[^\]]*\]', lambda m: m[1]+json.dumps([round(float(v), 2) for v in q]), text)
+        text = self.afield(text)
         lane = json.dumps([list(p) for p in NORTHWARDS[:-1]])
         if NORTH_LANE not in text:
             text = text.replace('    { "name": "On to Malton"', f'    {{ "name": "{NORTH_LANE}", "points": {lane} }},\n    {{ "name": "On to Malton"', 1)
         file.write_text(text, encoding='utf8', newline='\n')
+
+    def afield(self, text):
+        """Whoever works in the open fields stands where there is something to do: two or three
+        by each stook, and one or two by the heaps of dung on the fallow."""
+        for place, near, kind, many, each in (('strips', (-243., -44.), 'Stook', 26, 3), ('fallow', (24., 221.), 'Dung heap', 12, 2)):
+            things = np.concatenate([np.array(v, float)[:, :4] for k, v in self.patches.items() if k.startswith(OWN+kind)])
+            things = things[np.argsort(np.hypot(*(things[:, :2]-near).T))]
+            rng, spots = self.lone('afield', place), []
+            for x, y, _, turn in things:
+                side = np.cumsum([rng.uniform(0., 6.28), *rng.uniform(1.6, 2.6, each-1)])
+                for a in side[:int(rng.integers(each-1, each+1))]:
+                    way = np.array([np.cos(a), np.sin(a)])
+                    q = np.array([x, y])+way*rng.uniform(.98, 1.15)
+                    d = np.maximum(np.maximum(self.boxes[:, :2]-q, q-self.boxes[:, 2:]), 0.)
+                    if np.hypot(*d.T).min() > .36 and all(np.hypot(*(q-p)) > 1. for p, _ in spots):
+                        spots.append((q, -way))
+                if len(spots) >= many:
+                    break
+            say = lambda v: [round(float(k), 2)+0. for k in v]
+            rows = [[say(q), say(w)] for q, w in spots]
+            new = f'"at": {rows[0][0]}, "faces": {rows[0][1]}, "others": {json.dumps(rows[1:])}, '
+            text, n = re.subn(rf'(\{{ "id": "{place}", )"at": .*?("does")', lambda m: m[1]+new+m[2], text)
+            assert n == 1, place
+        return text
 
     def write(self):
         for name in [k for k, v in self.patches.items() if not v]:
