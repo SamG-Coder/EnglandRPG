@@ -34,6 +34,8 @@ STORY = {
     'john-dune': ('he packs, and in the evening he bets against Stephen', [(-.4, 'camp-pack'), (6., 'camp-bench')]),
     'adam': ('he is ill in the morning', [(-.4, 'camp-bed-side'), (6., 'camp-with-blades')]),
 }
+#: The one who pays them: his name, how old he is, and his day.
+CLERK = ('Richard Norton', 44, ('he counts the money under the cloth in the evening, and in the morning he rides ahead', [(-.4, 'camp-ahead'), (6., 'camp-counts')]))
 KEPT = 'gillecrist'          # somebody of the list whose record shows its fields
 
 
@@ -72,13 +74,16 @@ def main(path):
         'camp-road': ('work', [spot(18., 38., 8., 33.)], 'C, on the road out of the village'),
         'camp-pot': ('work', [spot(1.9, -12.1, *fire)], 'C'),
         'camp-pay': ('work', [spot(2.4, -4.2, *clerk), spot(1.7, -5.0, *clerk), spot(1.5, -6.1, *clerk)], 'C, before the cloth of the clerk'),
+        'camp-counts': ('work', [spot(5.1, -2.9, *clerk)], 'C, behind his table'),
+        'camp-ahead': ('work', [spot(20.5, 38.0, 22.5, 40.8)], 'C, on the road out of the village'),
         'camp-pack': ('work', [spot(-1.4, -24.0, -2.9, -24.8), spot(1.9, -22.4, 3.3, -22.9), spot(2.0, -14.9, 3.5, -14.7), spot(-1.3, -9.8, -2.3, -10.3), spot(2.2, -10.9, 3.7, -11.6), spot(2.0, -17.6, 3.3, -17.0),
                                spot(-1.2, -14.6, -2.5, -15.0), spot(-1.1, -7.4, -2.3, -7.8)], 'C, beside what they have to carry'),
     }
     places = [dict(id=name, at=all_[0][0], faces=all_[0][1], does=does, **(dict(others=all_[1:]) if len(all_) > 1 else {}), basis=basis) for name, (does, all_, basis) in spots.items()]
-    days = [dict(id=f'camp-{name}', basis=f'C, {why}', legs=[dict([('from', hour), ('to', to)]) for hour, to in legs]) for name, (why, legs) in {**DAYS, **STORY}.items()]
+    days = [dict(id=f'camp-{name}', basis=f'C, {why}', legs=[dict([('from', hour), ('to', to)]) for hour, to in legs]) for name, (why, legs) in {**DAYS, **STORY, 'clerk': CLERK[2]}.items()]
     rounds = [dict(who=f'camp-{k}', work=f'camp-{does}', rest=f'camp-{does}', lodges='camp') for k, (_, _, _, does) in enumerate(MEN, 1)]
     rounds += [dict(who=who, work=f'camp-{who}', rest=f'camp-{who}', lodges='camp') for who in STORY]
+    rounds.append(dict(who='camp-clerk', work='camp-clerk', rest='camp-clerk', lodges='camp'))
     book = json.loads(ROUNDS.read_text(encoding='utf-8'))
     book['camp'] = dict(places=places, days=days, rounds=rounds)
     ROUNDS.write_text(json.dumps(book, indent=1, ensure_ascii=False)+'\n', encoding='utf-8', newline='\n')
@@ -92,6 +97,10 @@ def main(path):
         row = dict(id=f'camp-{k}', name=name, called=name, sex='m', age=age, **{'from': f'{home}, on the Yorkshire Wolds'}, house=None, work=['shoots with the bow for sixpence a day, when he is paid'],
                    offices=[], reads=False, kin={}, wants='to go home', knows='What the clerk has in his box.', speaks='little', basis=f'C, invented. {DAYS[does][0].capitalize()}. R for a name of that kind')
         old.append({q: row[q] for q in fields if q in row})
+    name, age, (does, _) = CLERK
+    row.update(id='camp-clerk', name=name, called='the clerk', age=age, **{'from': 'Westminster'}, work=["pays the king's archers"], reads=True, wants='to be done before it is dark',
+               knows='What is in his box, and for how many it was meant.', basis=f'C, invented. {does[0].upper()+does[1:]}.')
+    old.append({q: row[q] for q in fields if q in row})
     people['outsiders'] = old
     PEOPLE.write_text(json.dumps(people, indent=1, ensure_ascii=False)+'\n', encoding='utf-8', newline='\n')
     for name, (_, all_, _) in spots.items():

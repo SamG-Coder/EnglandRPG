@@ -443,6 +443,25 @@
    "knows": "What the clerk has in his box.",
    "speaks": "little",
    "basis": "C, invented. He waits for his ten shillings. R for a name of that kind"
+  },
+  {
+   "id": "camp-clerk",
+   "name": "Richard Norton",
+   "called": "the clerk",
+   "sex": "m",
+   "age": 44,
+   "from": "Westminster",
+   "house": null,
+   "work": [
+    "pays the king's archers"
+   ],
+   "offices": [],
+   "reads": true,
+   "kin": {},
+   "wants": "to be done before it is dark",
+   "knows": "What is in his box, and for how many it was meant.",
+   "speaks": "little",
+   "basis": "C, invented. He counts the money under the cloth in the evening, and in the morning he rides ahead."
   }
  ]
 }

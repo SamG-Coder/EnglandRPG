@@ -38,7 +38,7 @@
    }}
  ],
  "acts": [
-  {"id": "take-pay", "place": "camp", "at": [3.6, -2.9], "high": 0.8, "reach": 1.8,
+  {"id": "take-pay", "place": "camp", "at": [3.5, -2.9], "high": 0.8, "reach": 1.8,
    "days": ["1367-07-29", "1367-07-29"],
    "line": "Hold out your hand", "name": "The clerk with the money",
    "says": "He counts ten shillings into your hand, all of it in pennies, and makes a dot beside your name.", "pence": 120},
@@ -68,9 +68,9 @@
    "says": "You catch up with them before noon. You look round once, and by then there's only the dust.", "begins": "wharram"}
  ],
  "props": [
-  {"object": "court-table", "place": "camp", "at": [4.4, -2.9, 0], "turn": 90, "days": ["1367-07-29", "1367-07-29"]},
+  {"object": "court-table", "place": "camp", "at": [4.0, -2.9, 0], "turn": 90, "days": ["1367-07-29", "1367-07-29"]},
   {"object": "folding-stool", "place": "camp", "at": [5.2, -2.9, 0], "turn": 90, "days": ["1367-07-29", "1367-07-29"]},
-  {"object": "list", "place": "camp", "at": [4.4, -2.6, 0.75], "turn": 100, "days": ["1367-07-29", "1367-07-29"]},
+  {"object": "list", "place": "camp", "at": [4.0, -2.6, 0.75], "turn": 100, "days": ["1367-07-29", "1367-07-29"]},
   {"object": "practice-blade", "place": "camp", "at": [-0.8, 4.2, 0], "turn": 35, "after": ["camp-after"], "days": ["1367-07-29", "1367-07-30"]},
   {"object": "practice-blade", "place": "camp", "at": [-0.4, 4.0, 0], "turn": 62, "after": ["camp-after"], "days": ["1367-07-29", "1367-07-30"]},
   {"object": "purse", "place": "camp", "at": [0.02, 27.86, 0.46], "turn": 0, "after": ["lift-adam"], "before": ["take-purse"], "days": ["1367-07-30", "1367-07-30"]},

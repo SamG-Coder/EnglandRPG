@@ -750,6 +750,32 @@
     "basis": "C, before the cloth of the clerk"
    },
    {
+    "id": "camp-counts",
+    "at": [
+     4.75,
+     -3.0
+    ],
+    "faces": [
+     -0.96,
+     0.27
+    ],
+    "does": "work",
+    "basis": "C, behind his table"
+   },
+   {
+    "id": "camp-ahead",
+    "at": [
+     20.5,
+     38.0
+    ],
+    "faces": [
+     0.58,
+     0.81
+    ],
+    "does": "work",
+    "basis": "C, on the road out of the village"
+   },
+   {
     "id": "camp-pack",
     "at": [
      -1.5,
@@ -963,6 +989,20 @@
       "to": "camp-with-blades"
      }
     ]
+   },
+   {
+    "id": "camp-clerk",
+    "basis": "C, he counts the money under the cloth in the evening, and in the morning he rides ahead",
+    "legs": [
+     {
+      "from": -0.4,
+      "to": "camp-ahead"
+     },
+     {
+      "from": 6.0,
+      "to": "camp-counts"
+     }
+    ]
    }
   ],
   "rounds": [
@@ -1042,6 +1082,12 @@
     "who": "adam",
     "work": "camp-adam",
     "rest": "camp-adam",
+    "lodges": "camp"
+   },
+   {
+    "who": "camp-clerk",
+    "work": "camp-clerk",
+    "rest": "camp-clerk",
     "lodges": "camp"
    }
   ]
