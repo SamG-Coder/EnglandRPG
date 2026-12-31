@@ -295,6 +295,9 @@ pub(super) fn chance(seed: u64, day: i64, matter: usize) -> f64 {
     ((x ^ (x >> 31)) >> 11) as f64 / (1u64 << 53) as f64
 }
 
+/// Whoever has no house here lodges in this one.
+const ON_THE_ROAD: &str = "road";
+
 /// The name of the place where a carrier is out of the way.
 fn away(route: &str) -> String {
     format!("route-{route}")
@@ -390,6 +393,12 @@ impl Rounds {
     /// The days around this moment where these people live.
     pub fn days(&self, now: Moment) -> Days {
         Days([-DAY, 0., DAY].map(|by| Today::of(now.after(by), self.home)))
+    }
+
+    /// He lives here or beside the road, and does not only come through.
+    pub fn lives(&self, who: &str) -> bool {
+        let round = self.number(who).map(|it| &self.rounds[it]);
+        round.is_some_and(|it| it.home != ON_THE_ROAD)
     }
 
     /// Where the carrier of this route is while he is somewhere else on it.
@@ -773,7 +782,7 @@ mod file {
             work: Some(id.clone()),
             rest: Some(id),
             with: None,
-            lodges: Some("road".into()),
+            lodges: Some(ON_THE_ROAD.into()),
             pace: None,
             days: None,
             away: None,

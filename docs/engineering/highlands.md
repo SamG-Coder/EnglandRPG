@@ -4,6 +4,8 @@
 
 Four scenes made from numbers by [`tools/highlands`](../../tools/highlands): the castle with its land, 576 by 744 m that one can walk on, and three stretches of road that are seen from a cart or from a pony. All of them stand on the real heights of the country.
 
+The three stretches belong to the older journey by cart, pony and boat. The [one road](one-road.md) that can be ridden from York to the castle has scenes of its own, from the same tools.
+
 ## Make them again
 
 ~~~powershell

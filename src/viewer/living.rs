@@ -621,7 +621,9 @@ impl Living {
 
     /// The places that this start can show besides this one.
     pub fn may_reach(&mut self, places: Vec<Place>) {
-        self.systems.horses.may_reach(&places);
+        self.parish.open = places.iter().copied().collect();
+        self.parish.open.insert(self.systems.place);
+        self.systems.horses.may_reach(&self.parish);
         self.ways.open = places;
     }
 

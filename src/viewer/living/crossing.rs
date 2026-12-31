@@ -144,6 +144,11 @@ impl Living {
         let torch = self.brings(from, by);
         let (own, his) = (&mut self.systems.horses, &mut from.systems.horses);
         let all = own.takes_over(his, by, floor);
+        for route in &all.walks {
+            let theirs = &mut from.systems.folk;
+            (self.systems.folk).takes_over(theirs, &route.driver, by, floor);
+            self.parish.hidden.remove(&route.driver);
+        }
         for route in &all.routes {
             // Where they came from he is seen no more.
             from.systems.folk.sends_away(&route.driver);

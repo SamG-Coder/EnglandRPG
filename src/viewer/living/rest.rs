@@ -421,7 +421,11 @@ impl System for Rest {
                 }
                 // The light finds him lying there.
                 Some(night) if now.passed >= night => {
-                    now.parish.has_come();
+                    let paid = now.parish.has_come();
+                    if paid > 0 {
+                        let paid = parish::money::written(paid);
+                        now.say(format!("You have paid {paid} for bed and board"));
+                    }
                     self.night = None;
                     self.rested = true;
                     self.goal = Goal::Lie;

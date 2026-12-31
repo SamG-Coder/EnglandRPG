@@ -206,7 +206,7 @@ impl Parish {
     /// He may lead him: he is his own, or he serves whoever looks after him.
     pub fn may_lead(&self, horse: &Horse) -> bool {
         let serves = |it: &Calling| it.master == horse.keeper;
-        self.owns(horse) || self.on_duty().is_ok_and(serves)
+        self.owns(horse) || self.rents(&horse.id) || self.on_duty().is_ok_and(serves)
     }
 
     /// He has led off a horse that is not his, from this place. Returns the

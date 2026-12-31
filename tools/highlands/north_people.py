@@ -25,17 +25,17 @@ AT = {'cross': 'wear', 'ferry': 'tweed', 'carter': 'tay', 'hut': 'mounth'}
 PEOPLE = [
     ('road-hostess', 'Agnes atte Cros', 'the woman at the cross', 'f', 43, 'the hill before Durham', 'brews, and lets a bed', 'a new roof before the snow',
      'Whoever comes up the hill from the south is tired, and whoever comes down is drunk.', 'fast, with her hands full',
-     'C. R People on the road slept in houses where ale was sold. E the bishop\'s road came over this hill, and the cross on it stood there before 1346'),
+     'C. R People on the road slept in houses where ale was sold. E a cross stood on this hill, set up by Lord Neville after the battle of 1346'),
     ('road-hind', 'Wilkin Rudd', 'the lad at the cross', 'm', 22, 'the hill before Durham', 'sees to the horses', 'to ride one of them once',
      'Which horse has been ridden too hard.', 'to the horses first', 'C'),
     ('road-ferryman', 'Robert Paxton', 'the ferryman', 'm', 51, 'the Tweed, above Berwick', 'takes carts over the river', 'the king and the bishop to agree about his fares',
      'How high the water stood in every flood since the plague.', 'over the noise of the water, even indoors', 'C. E King and bishop quarrelled over the fares of the ferry at Berwick'),
     ('road-ferrywife', 'Alice Paxton', "the ferryman's wife", 'f', 45, 'the Tweed, above Berwick', 'salts fish, and lets a bed', 'her sons back from the war',
      'What the Scots pay for salt, and what the English pay for salmon.', 'evenly, and counts while she does it', 'C'),
-    ('road-boy', 'Colum', "Bethoc's boy", 'm', 16, 'Moulin, above Dunkeld', 'feeds the ponies', 'to go over the Mounth himself this year',
+    ('road-boy', 'Colum', 'the boy with the ponies', 'm', 16, 'Moulin, above Dunkeld', 'feeds the ponies', 'to go over the Mounth himself this year',
      'The name of every pony and what it did last winter.', 'before anybody has asked', 'C'),
     ('road-hutman', 'Gilleoin', 'the keeper of the hut', 'm', 62, 'the head of the Garry', 'keeps a fire for whoever is on the pass', 'somebody to talk to',
-     'Where the path lies under the snow.', 'slowly, for he has had nobody to talk to since Sunday', 'C. R houses for travellers stood on the passes of the north, most of them kept by monks'),
+     'Where the path lies under the snow.', 'slowly, for he has had nobody to talk to since Sunday', 'C. R somebody kept a fire on so long a way without a house, but whether the places called spittal were such houses is disputed'),
 ]
 # their days: hours of the sun as in rounds.json, and where they go. 'in' is the bench by the fire.
 DAYS = {
@@ -88,7 +88,6 @@ def house(land, name):
     yard = [land.by(name, door+a, front-b, way) for a, b, way in ((1.2, 2.0, (-.3, 1.)), (-1.0, 2.6, (.4, 1.)), (2.8, 2.6, (-1., .3)))]
     spot = lambda what, at, does, basis, **more: dict(id=f'{name}-{what}', at=at[0], faces=at[1], does=does, basis=basis, **more)
     places = [spot('door', land.by(name, door+.9, front-1.0, (0., -1.)), 'rest', 'C, before the door'),
-              spot('yard', land.by(name, .1*long, front-2.2, (.8, .4)), 'work', 'C'),
               spot('pen', land.by(name, .5*long+3.0, front+.2, (.2, 1.)), 'work', 'C, where the horses stand')]
     row = dict(id=name, bed=land.scene.seat(*beds), table=land.scene.seat(*stools), yard=yard, basis='C, a house beside the road. R that people slept in such ones')
     return row, places

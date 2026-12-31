@@ -24,6 +24,7 @@ mod keep;
 mod lock;
 mod lying;
 mod man;
+pub mod meets;
 pub mod money;
 mod people;
 mod place;
@@ -48,7 +49,7 @@ pub use beat::{Beat, Met};
 pub use begin::{Beginning, beginnings};
 pub use bounty::Cell;
 pub use calling::{Calling, Never, Service, Task};
-pub use cast::Cast;
+pub use cast::{Cast, Role};
 pub use court::{Court, is_officer};
 pub use death::Reason;
 pub use debt::Debt;
@@ -78,7 +79,7 @@ pub use watch::{GUARDS, LORD, Post, from_barn};
 pub use wet::FIRE;
 pub use witness::{CALL, SHOUT, TALK, Witness};
 pub use work::{DOUGH, Job, REAPERS, Shut, Wage};
-pub use yard::ties;
+pub use yard::{Place as Ground, ties};
 
 use anyhow::{Result, ensure};
 pub use money::Purse;
@@ -204,12 +205,24 @@ pub struct Parish {
     /// by the stage to which they led.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub owed: BTreeMap<usize, u32>,
+    /// Those of them on which his horse has come along.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub fodder: BTreeSet<usize>,
     /// The carriers who are on the road today, and the seat on one of their
     /// carts for which he has paid.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hauls: Vec<route::Haul>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paid: Option<route::Paid>,
+    /// What has happened on the road today, and the horse for which he has given
+    /// his word at the border.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub met: Vec<meets::Met>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sworn: Option<String>,
+    /// The places that this start can show.
+    #[serde(skip)]
+    pub open: BTreeSet<Place>,
     #[serde(default = "debt::first")]
     pub debts: Vec<Debt>,
     /// When there was last put bread and ale on the table at home.
@@ -315,8 +328,12 @@ impl Parish {
             mounted: None,
             travels: None,
             owed: BTreeMap::new(),
+            fodder: BTreeSet::new(),
             hauls: vec![],
             paid: None,
+            met: vec![],
+            sworn: None,
+            open: BTreeSet::new(),
             debts: debt::first(),
             laid: None,
             taken_off: BTreeMap::new(),

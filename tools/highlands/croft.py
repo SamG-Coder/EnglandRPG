@@ -63,6 +63,11 @@ class House:
 
     def loft(self, p, uv, tone, kind, rough, cover=0., keep=None, inside=False):
         """A sheet of rows and columns of points with their own normals."""
+        # It goes all round the house: its last line has to lie on its first one.
+        p, k = p.copy(), min(8, p.shape[1]//3)
+        gap, less = p[:, -1]-p[:, 0], .5*(1.-np.arange(k)/k)[None, :, None]
+        p[:, :k] += gap[:, None]*less
+        p[:, -k:] -= gap[:, None]*less[:, ::-1]
         n = np.cross(np.gradient(p, axis=1), np.gradient(p, axis=0))
         # Its two ends are one line.
         n[:, 0] = n[:, -1] = n[:, 0]+n[:, -1]
@@ -219,6 +224,9 @@ class House:
         rng = self.rng
         half = max(.5*self.long-.52*self.deep, .3)
         for x in np.arange(-half, half+.1, 1.15)+rng.normal(0., .06, len(np.arange(-half, half+.1, 1.15))):
+            # None hangs down before the door.
+            if abs(x-self.door) < DOOR+.42:
+                x = self.door+np.sign(x-self.door+.01)*(DOOR+.42)
             line = []
             for side in (-1., 1.):
                 t = np.linspace(0., .97, 22)

@@ -167,13 +167,9 @@ impl Stage {
 
     /// One of the places of the game with its own days, on level ground.
     pub(in crate::viewer::living) fn real(cast: &[&str], place: Place, eye: Vec2) -> Self {
-        let edge = Vec2::splat(700.);
+        let edge = Vec2::splat(900.);
         // Each of them lies as high as the locks between them have it.
-        let high = match place {
-            Place::Way => 40.,
-            Place::York => 86.8,
-            _ => 0.,
-        };
+        let high = Lock::through(Place::Wharram, place).map_or(0., |by| by.z);
         let floor = Footing::level([-edge, edge], eye).unwrap();
         let mut it = Self::new(cast, Rounds::at(place), floor.lies_at(high), eye);
         it.living.systems.place = place;

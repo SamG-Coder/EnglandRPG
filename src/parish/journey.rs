@@ -9,8 +9,6 @@ use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 
-/// What a day on the road costs him: a bed, bread and ale. R
-const DAY: u32 = 3 * money::PENNY;
 /// How hungry and how tired somebody comes in who could pay for that, somebody
 /// who could not, and somebody who has worked for his seat. C
 const FED: [f32; 2] = [0.35, 0.30];
@@ -61,6 +59,8 @@ pub enum Event {
     Toll,
     /// The men of the warden look for what may not leave the kingdom.
     Search,
+    /// They ask whether he has brought the horse home for which he gave his word.
+    Oath,
 }
 
 #[derive(Debug, Deserialize)]
@@ -347,7 +347,9 @@ impl Parish {
     /// The one who takes him on from this place, and what he wants for it. None
     /// if nobody does, or he has taken him already.
     pub fn may_set_out(&self) -> Option<(&'static str, u32)> {
-        let begins = JOURNEY.begins(self.place)?;
+        let begins = JOURNEY
+            .begins(self.place)
+            .filter(|_| !self.has_the_road_north())?;
         let leg = begins.here();
         (self.travels.is_none()).then_some((leg.guide.as_str(), leg.fare()))
     }
@@ -390,18 +392,20 @@ impl Parish {
         }
         let works = next.works;
         self.pass(then.since(self.now).max(0.), false);
-        self.lives_on_the_road(nights as u32, works);
+        self.lives_on_the_road(vec![super::stages::day(); nights as usize], works);
         let before = self.travels.filter(|it| it.changes_hands());
         let pays = |purse: &mut money::Purse| purse.pay(next.here().fare());
         let works = works || before.is_some() && !pays(&mut self.man.purse);
         self.travels = Some(Travels { works, ..next });
     }
 
-    /// So many nights on the road are behind him. He has eaten and slept there
-    /// as long as he could pay for it, or got it for his work.
-    pub(super) fn lives_on_the_road(&mut self, nights: u32, works: bool) {
-        let paid = (0..nights).take_while(|_| works || self.man.purse.pay(DAY));
-        let paid = paid.count() as u32;
+    /// Nights on the road are behind him, and each of them has cost so much. He
+    /// has eaten and slept there as long as he could pay for it, or got it for his
+    /// work.
+    pub(super) fn lives_on_the_road(&mut self, costs: Vec<u32>, works: bool) {
+        let nights = costs.len();
+        let paid = { costs.into_iter() }.take_while(|it| works || self.man.purse.pay(*it));
+        let paid = paid.count();
         let [hunger, tired] = match paid == nights {
             true if works => WORKED,
             true => FED,

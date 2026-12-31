@@ -12,6 +12,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -19,6 +20,7 @@ HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import boulders  # noqa: E402
 import build as city_build  # noqa: E402
+import crossings  # noqa: E402
 import farmland  # noqa: E402
 import glen  # noqa: E402
 import ground as city_ground  # noqa: E402
@@ -26,9 +28,11 @@ import kit  # noqa: E402
 import loch  # noqa: E402
 import north  # noqa: E402
 import ride  # noqa: E402
+import roadside  # noqa: E402
 import stops  # noqa: E402
 import strone  # noqa: E402
 import tread  # noqa: E402
+import underwood  # noqa: E402
 import urquhart  # noqa: E402
 import wildwood  # noqa: E402
 import wood  # noqa: E402
@@ -44,6 +48,8 @@ MORE, WALKS = 130., 58.
 WIDE, LANE = 62., 5.1
 LAND = ('north', 'stretch', 'glen', 'strone', 'legs', 'heights', 'quick', 'evenly', 'farmland')
 LEVELS = [(.125, 0., 8., 0.), (.25, 7.8, 24., .008), (.5, 23., 46., .02), (1., 45., 100., .06), (4., 96., 760., .20), (8., 740., 1500., .40), (16., 1470., 9e9, .7)]
+# On the pass he looks at bare hills, and sees the heather on them a kilometre away.
+HILLS = [*LEVELS[:4], (2., 96., 300., .11), (4., 290., 760., .20), *LEVELS[5:]]
 
 # what stands in the woods of each country: the shares, the sizes, and how close
 TREES = {
@@ -101,7 +107,10 @@ class Piece(ride.Leg):
         self.stands = urquhart.Place.stands+self.zero
 
     def lie(self):
-        return north.North(north.NAMES.index(self.name))
+        land = north.North(north.NAMES.index(self.name))
+        # He can go to the thicket, and finds no lawn before it.
+        land.broad = 26., 36.
+        return land
 
     # where he comes
 
@@ -120,8 +129,8 @@ class Piece(ride.Leg):
         s = self.land.road().at(x, y)[1]
         house, path = self.land.built(x, y)
         # The floor of a house is no turf.
-        far = np.where(house < .3, 99., np.minimum(self.land.beside(x, y, 34.), path))
-        return np.where((far < 34.) & (self.past(s, MORE-20.) <= 0.), far, 99.)
+        far = np.where((house < .3) | self.land.spanned(x, y, 3.4), 99., np.minimum(self.land.beside(x, y, WIDE), path))
+        return np.where((far < WIDE) & (self.past(s, MORE-20.) <= 0.), far, 99.)
 
     def box(self, wide, more=MORE):
         """West, east, south and north of what lies so near to the road of this piece."""
@@ -134,7 +143,7 @@ class Piece(ride.Leg):
         box = x-2304., x+2304., y-2304., y+2304.
         # a net that all pieces have alike
         box = tuple(np.round(np.array(box)/128.)*128.)
-        jobs = [(f'Ground | {level[0]}', (f'{self.name} ground {level[0]}', level, FAN, MORE), lambda level=level: self.land.sheets([level], box, self.near)) for level in LEVELS]
+        jobs = [(f'Ground | {level[0]}', (f'{self.name} ground {level[0]}', level, FAN, MORE), lambda level=level: self.land.sheets([level], box, self.near)) for level in (HILLS if self.name == 'mounth' else LEVELS)]
         seen = Seen(self.land, self.zero[:2], self.zero[2])
 
         jobs.append(('Mountains', (f'{self.name} mountains', ), lambda: self.moved(seen.mountains(1900., 11200. if self.name != 'ness' else 30000.))))
@@ -158,10 +167,12 @@ class Piece(ride.Leg):
             mesh = loch.sheet(self.land.kinds[self.scene].glen)
         elif self.name == 'tweed':
             kind = self.land.kinds[self.scene]
-            mesh = loch.sheet(self.land, middle=self.zero[:2], level=kind.up-kind.leg.sea, first=600.)
+            # Its rivers have sheets of their own.
+            mesh = loch.sheet(SimpleNamespace(height=self.land.height), middle=self.zero[:2], level=kind.up-kind.leg.sea, first=600.)
         else:
             mesh = kit.Mesh()
-        farmland.water(mesh, self.land.burns, loch.TAKES)
+        for river in self.land.burns:
+            crossings.water(mesh, river, self.land.height)
         return mesh
 
     # what grows
@@ -176,7 +187,8 @@ class Piece(ride.Leg):
         far = self.land.beside(x, y, most+1.)
         house, path = self.land.built(x, y)
         # Nothing stands on the way to a house, and no tree is near it.
-        room = 9. if size[1] > 1.1 and cell > 3. else 2.
+        # Beasts keep the grass short round a house.
+        room = 9. if size[1] > 1.1 and cell > 3. else 15. if isinstance(table, dict) and {'rush', 'moor-grass'} & set(table) else 2.
         on = (far > off) & (far < most) & (house > room) & (path > min(off, 2.))
         if on.any():
             on[on] = dice(i[on], j[on], salt+2) < HOPE
@@ -216,7 +228,14 @@ class Piece(ride.Leg):
         for name, q in copies.items():
             self.borrow(name).extend(q.tolist())
         print('plants', len(self.plants), 'tufts', sum(map(len, copies.values())), flush=True)
-        self.underfoot(self.trodden_far, self.box(34., MORE-20.), self.land.turf)
+        far, box = self.trodden_far, self.box(WIDE, MORE-20.)
+        underwood.verges(self, far, box, self.land.turf)
+        for name, rows in underwood.tufts(self.land, far, box).items():
+            self.borrow(name).extend(rows.tolist())
+        # Leaves, twigs and ferns lie and stand as far as the thicket.
+        underwood.lie(self, far, box, WIDE)
+        self.plants = self.plants+wood.sized(wildwood.rows(self.land, underwood.plants(self.land, far, box, WIDE)))
+        print('with the floor of the woods', len(self.plants), 'plants', flush=True)
 
     def grown(self):
         p = lambda x, y: np.stack([x, y, 0.*x], 1)
@@ -250,6 +269,7 @@ class Piece(ride.Leg):
             out.append(self.stand(.90, 40., 2781, lambda x, y, look, w: .54*moor(w)*bare(look)*(1.-ling(x, y, look)), {'moor-grass': 1.}, (.45, 1.15), .02, .15))
         if self.name in ('mounth', 'ness'):
             out += self.of_the_castle()
+        out += crossings.grown(self)+roadside.grown(self)
         return out
 
     def hedges(self):
@@ -278,6 +298,8 @@ class Piece(ride.Leg):
     def settled(self):
         self.pebbles()
         stops.settle(self, self.first, self.last)
+        crossings.settle(self, self.first, self.last)
+        roadside.settle(self, self.first, self.last)
 
     def pebbles(self):
         """Stones that wheels and frost have brought up, most of them beside the road."""
@@ -309,11 +331,14 @@ class Piece(ride.Leg):
 
     def floored(self, z, lo):
         """Lay the floors of the houses into the map of the heights."""
-        for ring, high, _ in self.levels:
+        for ring, low, high in self.levels:
             ring = np.asarray(ring, float)
             (i, j), x, y = self.cells(ring, lo, z.shape[::-1])
             on = strone.signed(ring, x, y) > -.02
-            z[j[on], i[on]] = high
+            # a piece of a bridge rises from its first side to the third
+            a, b = .5*(ring[0]+ring[1]), .5*(ring[2]+ring[3])
+            t = np.clip(((x-a[0])*(b-a)[0]+(y-a[1])*(b-a)[1])/((b-a)@(b-a)), 0., 1.) if high != low else 0.*x
+            z[j[on], i[on]] = (low+(high-low)*t)[on]
 
     @staticmethod
     def free(s):
@@ -330,14 +355,14 @@ class Piece(ride.Leg):
         n = (np.round((hi-lo)/PITCH)+1).astype(int)
         x, y = np.meshgrid(lo[0]+np.arange(n[0])*PITCH, lo[1]+np.arange(n[1])*PITCH)
         d, s = self.land.road().at(x.ravel(), y.ravel())
-        out = ((d > self.free(s)) | (self.past(s, WALKS-1.) > 0.)).reshape(x.shape)
+        out = ((d > np.minimum(self.free(s), roadside.rim(x.ravel(), y.ravel())+.5)) | (self.past(s, WALKS-1.) > 0.)).reshape(x.shape)
         z = np.full(x.shape, self.zero[2])
         some = (d < WIDE+3.).reshape(x.shape)
         z[some] = self.land.height(x[some], y[some])
-        gx, gy = np.gradient(z.T, PITCH)
         z = tread.lifted(self.land, z, lo, PITCH)
-        shut = (np.hypot(gx, gy) > 1.2)[:-1, :-1] | out.T[:-1, :-1]
         self.floored(z, lo)
+        gx, gy = np.gradient(z.T, PITCH)
+        shut = (np.hypot(gx, gy) > 1.2)[:-1, :-1] | out.T[:-1, :-1]
         shut |= np.asarray(city_ground.drawn(self.solid, 1, None, lo, hi, PITCH)).T > 0
         shut[:2], shut[-2:], shut[:, :2], shut[:, -2:] = True, True, True, True
         i, j = np.where(shut)

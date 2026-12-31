@@ -11,6 +11,8 @@ pub(in crate::viewer::living) struct Along {
     pub men: Vec<[usize; 2]>,
     pub drawn: Vec<[usize; 2]>,
     pub routes: Vec<&'static Route>,
+    /// Those of them who go on their own feet.
+    pub walks: Vec<&'static Route>,
 }
 
 impl Horse {
@@ -46,16 +48,22 @@ impl Horses {
         let steady = self.ride.as_ref().is_none_or(Ride::is_steady);
         let known = |who: usize| there.number(&self.all[who].own.id).is_some();
         let hauls = self.hauls.iter().all(|it| {
-            let known = it.draws().is_none_or(known) && there.hauls.len() == self.hauls.len();
-            it.is_steady() && (known || !it.has_him())
+            let mut all = there.hauls.iter();
+            let own = all.any(|other| other.route().id == it.route().id);
+            it.is_steady() && (!it.has_him() || own && it.draws().is_none_or(known))
         });
-        steady && hauls && self.his().is_none_or(known)
+        let droves = self.droves.iter().all(|it| {
+            let mut all = there.droves.iter();
+            !it.is_away_with_him() || all.any(|other| other.route().id == it.route().id)
+        });
+        steady && hauls && droves && self.his().is_none_or(known)
     }
 
     /// This one drives a cart that goes on in that place as soon as he does.
     pub fn comes_along(&self, who: &str, to: Place) -> bool {
-        let mut all = self.hauls.iter().filter_map(|it| it.goes_along(to));
-        all.any(|route| route.driver == who)
+        let hauls = self.hauls.iter().filter_map(|it| it.goes_along(to));
+        let droves = self.droves.iter().filter_map(|it| it.goes_along(to));
+        hauls.chain(droves).any(|route| route.driver == who)
     }
 
     /// He goes on in the place of these, whose measures lie so far from those
@@ -76,6 +84,19 @@ impl Horses {
                 along.men.push(men);
                 along.drawn.push(horse);
                 along.routes.push(route);
+            }
+        }
+        for own in &mut self.droves {
+            let route = own.route();
+            let Some(his) = from.droves.iter_mut().find(|it| it.route().id == route.id) else {
+                continue;
+            };
+            let men = [his.driver(), own.driver()];
+            if let Some(horse) = own.takes_over(his, by, (&mut self.all, &mut from.all)) {
+                along.men.push(men);
+                along.drawn.push(horse);
+                along.routes.push(route);
+                along.walks.push(route);
             }
         }
         along.horse = self.takes_his(from, by);
@@ -100,3 +121,6 @@ impl Horses {
         Some([there, here])
     }
 }
+
+#[cfg(test)]
+mod tests;

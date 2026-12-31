@@ -19,20 +19,23 @@ const TINY: f32 = 260.;
 /// Where the driver waits: metres beside the horse, and before its middle.
 const BESIDE: f32 = 1.05;
 const AHEAD: f32 = 0.35;
+/// Whoever walks ahead has the cart come after him from so far on, and it stops
+/// so far behind him, in metres.
+const AHEAD_OF: [f32; 2] = [7.5, 5.];
 /// The number of the first offer of the first route, and how many each has.
-const FIRST: usize = 600;
+pub(super) const FIRST: usize = 600;
 const EACH: usize = 10;
 /// Under this name the cart holds its things.
 pub(in crate::viewer::living) const WHO: &str = "route";
 
 /// How the cart stands or goes in this place.
-struct Here {
+pub(super) struct Here {
     leg: usize,
     /// Metres of the leg that the horse has behind him.
-    gone: f32,
+    pub(super) gone: f32,
     /// Its number among all horses.
     horse: usize,
-    cart: Cart,
+    pub(super) cart: Cart,
     speed: f32,
     /// How far up the driver is, and for how long he has been on his way there.
     guide_up: f32,
@@ -40,6 +43,9 @@ struct Here {
     /// So far along everything has been said.
     said: f32,
 }
+
+/// Seconds until he says once more why they stand.
+const LONG: f32 = 60.;
 
 pub(in crate::viewer::living::horses) struct Hauler {
     route: &'static Route,
@@ -60,6 +66,11 @@ pub(in crate::viewer::living::horses) struct Hauler {
     looked: Option<Vec2>,
     aside: Vec3,
     eye: Option<Vec3>,
+    /// He goes ahead on his own feet, and they come after him.
+    follows: bool,
+    /// The driver has to put on a wheel, and he is there.
+    works: bool,
+    is_at_the_wheel: bool,
     /// The driver has been sent to where he has to stand.
     sent: bool,
     brings: Option<[Vec2; 2]>,
@@ -68,7 +79,7 @@ pub(in crate::viewer::living::horses) struct Hauler {
 }
 
 /// Which of them it is.
-fn offer(route: usize, what: usize) -> usize {
+pub(super) fn offer(route: usize, what: usize) -> usize {
     FIRST + EACH * route + what - FARE
 }
 
@@ -77,7 +88,7 @@ impl Hauler {
     /// them.
     pub fn all(place: Place, cast: &[String], floor: &mut Footing) -> Vec<Self> {
         let all = ROUTES.iter().enumerate();
-        let all = all.filter(|(_, it)| it.goes_through(place));
+        let all = all.filter(|(_, it)| it.by == By::Cart && it.goes_through(place));
         all.filter_map(|(number, route)| {
             let guide = cast.iter().position(|who| *who == route.driver)?;
             let solids = floor.moving.len();
@@ -98,6 +109,9 @@ impl Hauler {
                 looked: None,
                 aside: Vec3::ZERO,
                 eye: None,
+                follows: false,
+                works: false,
+                is_at_the_wheel: false,
                 sent: false,
                 brings: None,
                 hides: false,
@@ -193,7 +207,14 @@ impl Hauler {
             said: gone,
         });
         (self.shut, self.held, self.says) = (0., 0., 0.);
-        self.brings = (guide_up <= 0.).then(|| self.post(all)).flatten();
+        let waits = guide_up <= 0. && (parish.is_out(&haul) || !self.lives_here());
+        self.brings = waits.then(|| self.post(all)).flatten();
+    }
+
+    /// The driver has a house in this place, and something to do there while he
+    /// waits for a guest.
+    fn lives_here(&self) -> bool {
+        parish::Rounds::at(self.place).lives(&self.route.driver)
     }
 
     /// Where the driver stands while they wait.
@@ -231,11 +252,34 @@ impl Hauler {
         }
         let id = &self.route.id;
         let here = self.here.as_mut()?;
+        let next = parish
+            .haul(id)
+            .filter(|it| it.leg == here.leg + 1 && it.run().on);
+        if let Some(it) = next {
+            // The next leg goes on from the same halt.
+            here.leg = it.leg;
+            here.gone = it.run().gone(self.place, all[here.horse].at())?.max(0.);
+            here.said = here.gone;
+        }
         let run = self.route.leg(here.leg);
         let own = parish.haul(id).is_some_and(|it| it.leg == here.leg);
         let steady = matches!(self.he, Up::Away | Up::Sits);
-        let ready = own && steady && here.guide_up >= 1. && parish.drives(id);
-        let left = (run.long() - here.gone).max(0.);
+        let before = run.gone(self.place, eye.truncate())? - here.gone;
+        let paid = parish
+            .paid
+            .as_ref()
+            .filter(|it| it.route == *id && it.leg == here.leg);
+        let walks = own && paid.is_some_and(|it| !it.up) && matches!(self.he, Up::Away);
+        self.follows = walks && before > AHEAD_OF[usize::from(self.follows)];
+        if self.follows && here.guide_up >= 1. {
+            parish.is_followed(id);
+        }
+        let goes = parish.drives(id) || self.follows && parish.haul(id).is_some_and(|it| it.goes);
+        let ready = own && steady && here.guide_up >= 1. && goes;
+        let mut left = (run.long() - here.gone).max(0.);
+        if self.follows {
+            left = left.min(before - AHEAD_OF[1]);
+        }
         let horse = &mut all[here.horse];
         let held = is_held_up(horse, folk);
         self.held = if held { self.held + dt } else { 0. };
@@ -314,7 +358,7 @@ impl Hauler {
 
     /// Both of them get up or down.
     fn climb(&mut self, parish: &mut Parish, dt: f32) {
-        let drives = self.drives(parish);
+        let drives = self.drives(parish) && !self.works;
         let Some(here) = &mut self.here else {
             return;
         };
@@ -361,7 +405,22 @@ impl Hauler {
     fn guide_goes(&mut self, now: &mut Now, frames: &[Frame], all: &[Horse]) {
         let who = &self.route.driver;
         let drives = self.drives(now.parish);
-        let post = self.post(all).filter(|_| now.parish.is_on_the_road(who));
+        let waits = now
+            .parish
+            .haul(&self.route.id)
+            .is_some_and(|it| now.parish.is_out(it) || !self.lives_here());
+        let post = self.post(all).filter(|_| waits);
+        let works = self.works.then(|| self.cart().map(events::at_the_wheel));
+        let wheel = works.flatten().filter(|_| self.guide_is_down());
+        self.is_at_the_wheel = wheel.is_some_and(|it| {
+            let at = frames[self.guide].root.truncate();
+            at.distance(it.to.into()) < 0.25
+        });
+        if let Some(wheel) = wheel {
+            now.parish.errands.insert(who.clone(), wheel);
+            self.sent = true;
+            return;
+        }
         let Some(here) = &mut self.here else {
             if std::mem::take(&mut self.sent) {
                 now.parish.errands.remove(who);
@@ -426,8 +485,7 @@ impl Hauler {
         std::mem::take(&mut self.hides).then_some(self.route.driver.as_str())
     }
 
-    /// `open` says whether the start has all the places through which he goes.
-    pub fn offers(&self, now: &Now, open: impl Fn(Place) -> bool) -> Vec<Offer> {
+    pub fn offers(&self, now: &Now) -> Vec<Offer> {
         let Some(here) = &self.here else {
             return vec![];
         };
@@ -463,8 +521,8 @@ impl Hauler {
         }
         // On the way he stops for whoever stands before his horse.
         let ready = !own.goes || here.speed.abs() < 0.03;
-        let run = own.run();
-        let ready = ready && now.parish.awake(&self.route.driver) && run.places().all(open);
+        let ready = ready && now.parish.awake(&self.route.driver);
+        let ready = ready && now.parish.is_open(self.route);
         // Whoever sits on a horse gets off first.
         let bound = now.parish.travels.is_some() || now.parish.mounted.is_some();
         if !ready || bound {
@@ -472,7 +530,7 @@ impl Hauler {
         }
         let name = parish::PEOPLE.get(&self.route.driver);
         let name = name.map_or("him", |it| it.known());
-        let (to, fare) = (&run.to, written(self.route.fare()));
+        let (to, fare) = (self.route.leads_to(own.leg), written(self.route.fare()));
         vec![
             Offer {
                 at: perch.seat,
@@ -490,7 +548,10 @@ impl Hauler {
     }
 
     pub fn take(&mut self, id: usize, now: &mut Now) -> bool {
-        let what = id.wrapping_sub(offer(self.number, FARE)) + FARE;
+        let Some(what) = id.checked_sub(offer(self.number, FARE)) else {
+            return false;
+        };
+        let what = what + FARE;
         let paid = now.parish.paid.as_mut();
         match what {
             DOWN => match paid {
@@ -661,6 +722,12 @@ impl Hauler {
             now.tell(&self.route.driver, "Mind the horse.");
             return;
         }
+        if quiet && self.says <= 0. && now.parish.waits_for_light(&self.route.id) {
+            self.says = LONG;
+            let line = "It's too dark to drive. We go on as soon as it gets light.";
+            now.tell(&self.route.driver, line);
+            return;
+        }
         let before = std::mem::replace(&mut here.said, here.gone);
         if !quiet || !self.he.sits() || self.shut > 0. || before >= here.gone {
             return;
@@ -668,6 +735,60 @@ impl Hauler {
         if let Some(line) = self.route.leg(here.leg).says([before, here.gone]) {
             now.tell(&self.route.driver, line);
         }
+    }
+
+    pub fn is_awake(&self) -> bool {
+        self.he.sits() && self.shut <= 0.
+    }
+
+    pub(super) fn cart(&self) -> Option<&Cart> {
+        self.here.as_ref().map(|it| &it.cart)
+    }
+
+    fn guide_is_down(&self) -> bool {
+        self.here.as_ref().is_some_and(|it| it.guide_up <= 0.)
+    }
+
+    /// The driver has to get down and see to a wheel, or need not any more.
+    pub fn works(&mut self, works: bool) {
+        self.works = works;
+    }
+
+    /// It has a wheel off. Returns whether that is over.
+    pub(super) fn mends(&mut self, it: &mut Happens, now: &mut Now, frames: &[Frame]) -> bool {
+        let ready = self.guide_is_down() && self.is_at_the_wheel;
+        let paid = now.parish.paid.as_ref().is_some_and(|it| !it.works);
+        let guide = &self.route.driver;
+        let here = self.here.as_mut();
+        here.is_none_or(|here| it.wheel(&mut here.cart, (guide, ready, paid), now, frames))
+    }
+
+    pub fn holds_the_wheel(&self, walks: &[Arc<Walk>], frames: &mut [Frame]) {
+        let cart = self.cart().filter(|_| self.is_at_the_wheel);
+        if let Some(cart) = cart.filter(|_| self.guide_is_down()) {
+            events::holds_the_wheel(cart, &walks[self.guide], &mut frames[self.guide]);
+        }
+    }
+
+    /// Where somebody stands beside the cart who has something to say, its middle
+    /// and the way that it goes.
+    pub(super) fn scene(
+        &self,
+        all: &[Horse],
+        floor: &Footing,
+    ) -> Option<([events::Post; 4], Vec2, Vec2)> {
+        let here = self.here.as_ref()?;
+        let ground = |p| floor.ground_height(p);
+        let (middle, way) = (here.cart.solids()[0].centre, here.cart.way());
+        let head = all[here.horse].at() + 1.75 * way;
+        let perches = [false, true].map(|guide| here.cart.perch(guide, ground));
+        Some((events::posts(perches, [middle, way, head]), middle, way))
+    }
+
+    /// He has to get down now, for he wants to fight.
+    pub fn sets_him_down(&mut self, parish: &mut Parish) {
+        self.he = Up::Waits;
+        parish.paid.iter_mut().for_each(|it| it.up = false);
     }
 
     /// What somebody has to go round who looks for a way.
@@ -781,4 +902,4 @@ impl Hauler {
 }
 
 #[cfg(test)]
-mod tests;
+pub(in crate::viewer::living::horses) mod tests;

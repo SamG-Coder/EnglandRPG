@@ -104,6 +104,17 @@ def say(after, line):
     return dict(after=after, line=line)
 
 
+def write(name, data):
+    text = json.dumps(data, ensure_ascii=False, indent=1)
+    text = re.sub(r'\[\s+(-?[\d.]+),\s+(-?[\d.]+)\s+\]', r'[\1, \2]', text)
+    # Some points of a line in each row.
+    def rows(it):
+        all = re.findall(r'\[[^\]]*\]', it[0])
+        return ',\n        '.join(', '.join(all[i:i+8]) for i in range(0, len(all), 8))+'\n       '
+    text = re.sub(r'(?:\[-?[\d.]+, -?[\d.]+\],?\s+)+', rows, text)
+    (ROOT/'assets/life'/name).write_text(text+'\n', encoding='utf-8', newline='\n')
+
+
 def main():
     village, lane, whole, york = (json.loads(Path(name).read_text()) for name in sys.argv[1:5])
     walls = dict(wharram=(village['site']['barriers'], lane['barriers']), way=(whole['site']['barriers'],), york=(york['site']['barriers'],))
@@ -128,14 +139,7 @@ def main():
     route = dict(id='york', driver='john-carter', horses=['bay', 'brown', 'grey'], wears=['halter', 'bridle'], days=['Tuesday', 'Thursday', 'Saturday'], rests=.5, fare=1, pace=1.5, legs=legs,
                  basis='C. R the fare, after 1¾d. a head for a day in 1319 (docs/history/highland-road.md). C John Carter has the only good cart of the village (assets/story/residents.json), '
                        'and his days and his words are ours')
-    text = json.dumps(dict(about=ABOUT, routes=[route]), ensure_ascii=False, indent=1)
-    text = re.sub(r'\[\s+(-?[\d.]+),\s+(-?[\d.]+)\s+\]', r'[\1, \2]', text)
-    # Some points of a line in each row.
-    def rows(it):
-        all = re.findall(r'\[[^\]]*\]', it[0])
-        return ',\n        '.join(', '.join(all[i:i+8]) for i in range(0, len(all), 8))+'\n       '
-    text = re.sub(r'(?:\[-?[\d.]+, -?[\d.]+\],?\s+)+', rows, text)
-    (ROOT/'assets/life/routes.json').write_text(text+'\n', encoding='utf-8', newline='\n')
+    write('routes.json', dict(about=ABOUT, routes=[route]))
 
 
 if __name__ == '__main__':

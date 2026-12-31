@@ -10,7 +10,9 @@ import numpy as np
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
+import crossings  # noqa: E402
 import glen  # noqa: E402
+import kit  # noqa: E402
 import north  # noqa: E402
 
 LANDS = [north.North(k) for k in range(len(north.NAMES))]
@@ -71,6 +73,27 @@ class Road(unittest.TestCase):
             self.assertGreater(level-z.min(), .15, q.s)
             # and both its banks stand over it
             self.assertGreater(min(z[0], z[-1]), level+.2, q.s)
+
+    def test_no_hill_stands_like_a_wall_before_him(self):
+        step = 20.
+        for k, land in enumerate(LANDS):
+            # The shore of the loch is as steep as it is, and is looked at from the castle.
+            mid = land.own[len(land.own)//2]
+            g = np.arange(-900., 901., step)
+            x, y = np.meshgrid(mid[0]+g, mid[1]+g)
+            z = land.height(x.ravel(), y.ravel()).reshape(x.shape)
+            steep = np.hypot(*np.gradient(z, step))
+            self.assertLess((steep > 1.3).mean(), .001, north.NAMES[k])
+
+    def test_a_river_says_how_deep_it_is(self):
+        for q in LANDS[0].burns:
+            land = LANDS[int(np.searchsorted(north.LOCKS, q.s))-1]
+            mesh = kit.Mesh()
+            crossings.water(mesh, q, land.height)
+            v = mesh.arrays()[0]
+            p = ROAD.points[int(np.searchsorted(ROAD.metres, q.s))]
+            near = np.hypot(*(v[:, :2]-p).T) < .8*q.half
+            self.assertGreater(np.median(.30-.40*v[near, 13]), .1, q.s)
 
     def test_nobody_goes_straight_on_for_long(self):
         d = np.gradient(ROAD.points, axis=0)

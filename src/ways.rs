@@ -574,6 +574,15 @@ impl Course {
         }
     }
 
+    /// The same way in a place whose measures lie so far from these.
+    pub fn shifted(self, by: Vec2) -> Self {
+        let points = self.way.points.iter().map(|at| *at + by).collect();
+        Self {
+            way: Arc::new(Way::through(points)),
+            ..self
+        }
+    }
+
     /// He has hold of something that he pushes before him, or that he pulls
     /// and goes backwards.
     pub fn holding(self, back: bool) -> Self {

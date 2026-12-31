@@ -179,6 +179,129 @@ fn whoever_has_paid_is_waited_for_and_then_they_leave_at_once() {
     assert!(it.haul("york").unwrap().gone > 33.);
 }
 
+/// The road from York to the castle is there, and he is at this point of it.
+fn north(place: Place, hour: f64) -> Parish {
+    let mut it = parish(5, hour);
+    it.open = Place::ALL.into_iter().collect();
+    it.man.purse = money::Purse::of(4000);
+    it.arrives(place);
+    it.pass(1., false);
+    it
+}
+
+fn pays(it: &mut Parish, route: &str) {
+    let haul = it.haul(route).unwrap();
+    let [at, way] = haul.run().at(it.place, haul.gone).unwrap();
+    it.stood = Some([(at + 1.5 * way.perp()).extend(1.6), Vec3::Y].map(Into::into));
+    it.pays_for_a_seat(Route::of(route).unwrap(), false)
+        .unwrap();
+}
+
+#[test]
+fn whoever_goes_north_waits_at_the_nearer_end_of_his_road() {
+    let north_of = |place| north(place, 8.);
+    let ends = |it: &Parish| ["north", "mounth"].map(|id| it.haul(id).unwrap().place());
+    let (york, tay, castle) = (Place::York, Place::Tay, Place::Urquhart);
+    for (place, wish) in [
+        (Place::Wharram, [york, tay]),
+        (york, [york, tay]),
+        (Place::Vale, [york, tay]),
+        (Place::Tweed, [tay, tay]),
+        (tay, [tay, tay]),
+        (Place::Ness, [tay, castle]),
+        (castle, [tay, castle]),
+    ] {
+        assert_eq!(ends(&north_of(place)), wish, "{place:?}");
+    }
+    // He goes about, and they are where he needs them. By themselves they do
+    // not set out, and they live as on any other day.
+    let mut it = north_of(york);
+    goes_by(&mut it, 30.);
+    assert_eq!(ends(&it), [york, tay]);
+    assert!(!it.is_on_the_road("simon-tait") && it.is_hitched("carrier"));
+    it.arrives(castle);
+    it.pass(60., false);
+    assert_eq!(ends(&it), [tay, castle]);
+    // Without all pieces of the road there is only the older journey.
+    let mut old = parish(5, 8.);
+    old.arrives(york);
+    old.pass(60., false);
+    assert!(old.haul("north").is_none() && old.may_set_out().is_some());
+    assert!(it.has_the_road_north() && it.may_set_out().is_none());
+}
+
+#[test]
+fn whoever_has_paid_for_the_road_north_pays_once_and_comes_as_far_as_it_goes() {
+    let mut it = north(Place::York, 7.);
+    let before = it.man.purse.sum();
+    pays(&mut it, "north");
+    assert_eq!(before - it.man.purse.sum(), 36 * money::PENNY);
+    assert!(it.is_on_the_road("simon-tait"));
+    let route = Route::of("north").unwrap();
+    assert_eq!(route.leads_to(0), "the Tay");
+    assert_eq!(route.leads_to(3), "York");
+    it.paid.as_mut().unwrap().up = true;
+    let mut legs = vec![];
+    let mut now = Place::York;
+    for _ in 0..60 * 14 {
+        it.pass(60., false);
+        let haul = it.haul("north").unwrap().clone();
+        legs.push(haul.leg);
+        // The cart takes him along.
+        if haul.place() != now {
+            it.goes_a_stage(now, haul.place());
+            now = haul.place();
+            it.place = now;
+        }
+        let gone = haul.gone;
+        let [at, way] = haul.run().at(it.place, gone).unwrap();
+        it.stood = Some([at.extend(0.), way.extend(0.)].map(Into::into));
+        if haul.leg == 3 {
+            break;
+        }
+        assert_eq!(it.paid.as_ref().unwrap().leg, haul.leg);
+    }
+    legs.dedup();
+    assert_eq!(legs, [0, 1, 2, 3]);
+    // He owes the days of somebody who has no horse of his own.
+    assert_eq!((it.place, it.days_owed()), (Place::Tay, 5 + 7 + 7));
+    assert!(
+        it.now.hour() > 14. && it.now.hour() < 20.,
+        "{}",
+        it.now.hour()
+    );
+    // Now he has to get down, and nobody drives on with him.
+    goes_by(&mut it, 2.);
+    assert_eq!(it.haul("north").unwrap().leg, 3);
+    assert_eq!(it.paid.as_ref().unwrap().leg, 2);
+}
+
+#[test]
+fn nobody_drives_in_the_dark() {
+    let mut it = north(Place::York, 21.);
+    pays(&mut it, "north");
+    it.paid.as_mut().unwrap().up = true;
+    goes_by(&mut it, 1.);
+    assert!(!it.haul("north").unwrap().goes && it.waits_for_light("north"));
+    goes_by(&mut it, 9.);
+    assert!(it.haul("north").unwrap().goes && !it.waits_for_light("north"));
+    let rise = Place::York.daylight(it.now)[0];
+    let gone = it.haul("north").unwrap().gone;
+    let since = f64::from(gone / 1.25 * CLOCK) / HOUR;
+    assert!((it.now.hour() - since - (rise - 0.5)).abs() < 0.1);
+}
+
+#[test]
+fn whoever_sleeps_on_the_way_north_owes_the_same_days() {
+    let mut it = north(Place::York, 7.);
+    pays(&mut it, "north");
+    it.paid.as_mut().unwrap().up = true;
+    it.pass(1., false);
+    let (then, _) = it.sleeps_on_the_way().unwrap();
+    assert_eq!((then.place, then.days_owed()), (Place::Wear, 5));
+    assert!(then.sits_with("north") && then.haul("north").unwrap().goes);
+}
+
 #[test]
 fn he_does_not_leave_while_somebody_speaks_to_him() {
     let mut it = parish(5, 8.);

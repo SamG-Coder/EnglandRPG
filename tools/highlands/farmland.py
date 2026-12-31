@@ -98,13 +98,15 @@ def march(place):
         place.prototype(f'Dyke {k}', lambda k=k: dyke(place.own('dyke', k), k)).append(
             [*q, float(place.land.height(*q))-.06, yaw, rng.uniform(.95, 1.08), float(np.clip(dx, -1.35, 1.35)), float(np.clip(dy, -1.35, 1.35))])
         place.solid.append(city_ground.rectangle(q, d, (.5*LONG+.1, .42)))
-    # two hurdles tied between posts shut the road at night and when beasts are about
+    # Two hurdles shut the road at night and when beasts are about. By day they stand
+    # back beside it, and a rider has room between them.
     k = int(np.argmin(np.hypot(*(at-gate).T)))
     d = way[k]
+    within = np.array([d[1], -d[0]])
     for s in (-1., 1.):
-        q = gate+d*s*.98
-        place.hurdle(q, d, 1.05)
-        place.solid.append(city_ground.rectangle(q, d, (1.05, .12)))
+        q, along = gate+d*s*1.82+within*1.05, within+d*s*.12
+        place.hurdle(q, along, 1.05)
+        place.solid.append(city_ground.rectangle(q, along, (1.05, .12)))
 
 
 def fields(place):

@@ -4,7 +4,7 @@
 //! picture everybody is already there, or on his way.
 use super::*;
 use crate::{
-    parish::{Act, Days, Errand, Moment, Person, Rounds, words::Words},
+    parish::{Act, Days, Errand, Moment, Person, Rounds, route::Haul, words::Words},
     people::{
         Walk,
         work::{Grip, Hand, Trunk, part},
@@ -267,6 +267,37 @@ impl Folk {
         if let Some(village) = &mut self.0 {
             village.riders = who;
         }
+    }
+
+    /// This one goes on here in the same step, out of the place of the others,
+    /// whose measures lie so far from these.
+    pub fn takes_over(&mut self, from: &mut Self, who: &str, by: Vec3, floor: &mut Footing) {
+        let Some((own, his)) = self.0.as_mut().zip(from.0.as_mut()) else {
+            return;
+        };
+        let number = |all: &Village| all.all.iter().position(|man| man.who == who);
+        let Some((i, k)) = number(own).zip(number(his)) else {
+            return;
+        };
+        let (Feet::Neighbour(n), Feet::Neighbour(m)) = (&own.all[i].feet, &his.all[k].feet) else {
+            return;
+        };
+        let Some(mut stand) = his.others.leave(*m) else {
+            return;
+        };
+        stand.shift(by);
+        // Nobody sets him down any more where he was put until now.
+        own.carried.retain(|it| *it != i);
+        own.brought.retain(|(it, _)| it != who);
+        let walks = stand.course.is_some();
+        own.others.come(*n, stand, floor);
+        let far = by.truncate();
+        let (man, was) = (&mut own.all[i], &his.all[k]);
+        (man.way, man.asked, man.since) = (None, None, None);
+        (man.side, man.wait) = (was.side, 0.);
+        man.errand = was.errand.map(|it| it.shifted(by));
+        man.sought = was.sought + far;
+        man.goes = if walks { Goes::There } else { Goes::Soon };
     }
 
     /// From the next picture on he is not in this place any more.
@@ -1057,7 +1088,11 @@ impl Village {
 
     /// Who drives today.
     fn takes_to_the_road(&mut self, now: &Now) {
+        // Who waits here for a guest goes about as on any other day.
+        let here =
+            |it: &Haul| it.place() == now.parish.place && self.rounds.lives(&it.route().driver);
         let hauls = now.parish.hauls.iter().filter(|it| !it.over);
+        let hauls = hauls.filter(|it| now.parish.is_out(it) || !here(it));
         let roads: Vec<_> = hauls
             .filter_map(|it| Some((it.route().driver.clone(), self.rounds.away(&it.route)?)))
             .collect();

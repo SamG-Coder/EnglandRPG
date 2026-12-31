@@ -59,6 +59,26 @@ Three stretches of about 200 m can be ridden and walked, where something can hap
 | | a path for ponies, a man and a half wide | **R** the first made road came with the soldiers after 1725 |
 | | hummocks of gravel and grey boulders that the ice has left, the first snow on the tops | **E** the hummocks, **C** the snow of that week |
 
+## The road that one can ride
+
+From Bootham to the castle a road of five kilometres can be walked and ridden without a break ([how it is made](../engineering/one-road.md)). It keeps the order of the real one and leaves out what lies between. That is **C**, and so are the bends, the distances and the people.
+
+| What | Grade |
+| --- | --- |
+| hedges on banks beside the lane before York | **R** closes lay round every town. **C** these |
+| a cross of stone on the hill before Durham | **E** Lord Neville had [a cross](https://co-curate.ncl.ac.uk/nevilles-cross-monument) set up there after the battle of 1346. An older one is said to have stood before it. **C** its look, which is that of a churchyard cross, simpler than the one that was described in 1593 |
+| a bridge of stone over the Wear, with three arches | **E** Durham had two of stone long before. **C** this one |
+| a ford and a flat boat on the Tweed | **E** the bridge at Berwick was down and a ferry went. **R** that horses waded farther up |
+| a bridge of oak on stone piers over the Tay | **E** Perth had [a bridge](https://canmore.org.uk/site/28308) that floods took again and again. **R** oak on stone, as many were. **C** its size and its place |
+| men of the warden at the river | **E** the orders of 1368. **R** that they stood there |
+| thicket that begins 47 to 61 m from the road | **E** the [Statute of Winchester](https://statutes.org.uk/site/the-statutes/thirteenth-century/1285-13-edward-1-the-statute-of-winchester/) of 1285 wanted the underwood gone for 200 feet, which is 61 m, on both sides. **R** that it grows behind that, and that nobody keeps the line. **C** the same in Scotland, where the statute did not hold |
+| weirs of stakes and wattle for salmon, one on each side of a crossing | **E** *cruives* were [barriers of wood and stone](https://stir.ac.uk/about/faculties/arts-humanities/our-research/centre-for-environment-heritageand-policy/projects/past-projects/inland-fishings-in-medieval-scotland) across a river with traps in them, and in 1365 the people of Stirling [pulled down those of Cambuskenneth Abbey](https://www.environmentandsociety.org/arcadia/rioting-townsmen-destroy-abbeys-salmon-weir-medieval-scotland). **R** the wattle. **C** these, so near to a ford |
+| a turf hut on the pass with a fire for travellers | **R** a fire on so long a way without a house. Places on other passes are called *spittal*, but [whether that meant a house for travellers is disputed](https://canmore.org.uk/site/29631). **C** this one |
+| cairns beside the path | **R** |
+| a bed for ½d., bread and ale, 3d. for a horse and its hay | **R** from the prices above |
+
+**Days.** Rider: 4 to Durham, 5 to the Tweed, 6 to Perth, 3 over the pass, 5 to the castle, 23 in all. On foot or with a carrier 30. **R**, 25 to 30 km a day with a horse, less in winter, one day of rest in seven.
+
 ## What happens on such a road
 
 | | Case |

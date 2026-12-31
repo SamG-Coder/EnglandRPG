@@ -49,9 +49,9 @@ def pier(mesh, rng, x, foot, top, half=.95):
     kit.flat(mesh, np.concatenate([ring, np.full((6, 1), top-.02)], 1), STONE*.7, 'lime_mortar')
 
 
-def make(rng, water, left, right):
+def make(rng, water, left, right, HALF=HALF, PIERS=PIERS):
     """water is the level of the river below the boards, left and right how deep
-    the ground lies at the two ends."""
+    the ground lies at the two ends. half and piers are for another river."""
     mesh = kit.Mesh()
     oak = lambda n: kit.paint(OAK, rng, n, .13, .03)
     foot = water-2.3
@@ -103,18 +103,19 @@ def make(rng, water, left, right):
     kit.beams(mesh, a, b, np.array(wide), .085, kit.paint(OAK*.92, rng, k, .16, .035), rng, cuts=10, edge=.012, wander=.004,
               hewn=.005, checks=1.2)
     # rails: posts through the outer beams, two rails, braces outside
-    posts = np.linspace(-HALF+.2, HALF-.2, 13)
+    count = int(round(2.*HALF/2.43))+1
+    posts = np.linspace(-HALF+.2, HALF-.2, count)
     for s in (-1., 1.):
         y = s*(WIDE+.10)
         lean = rng.normal(0., .018, len(posts))
-        low = np.stack([posts, np.full(13, y), np.full(13, -.55)], 1)
-        high = np.stack([posts+rng.normal(0., .02, 13), y+lean, 1.08+rng.normal(0., .02, 13)], 1)
-        kit.beams(mesh, low, high, .13, .13, oak(13), rng, cuts=5, edge=.014, hewn=.005, checks=1.2)
+        low = np.stack([posts, np.full(count, y), np.full(count, -.55)], 1)
+        high = np.stack([posts+rng.normal(0., .02, count), y+lean, 1.08+rng.normal(0., .02, count)], 1)
+        kit.beams(mesh, low, high, .13, .13, oak(count), rng, cuts=5, edge=.014, hewn=.005, checks=1.2)
         for z in (1.02, .56):
-            p = np.stack([posts, y+lean*(z+.55)/1.6-s*.085*(z < 1.), np.full(13, z)], 1)
-            kit.beams(mesh, p[:-1]-[.06, 0., 0.], p[1:]+[.06, 0., 0.], .085 if z < 1. else .15, .12, oak(12), rng, cuts=6,
+            p = np.stack([posts, y+lean*(z+.55)/1.6-s*.085*(z < 1.), np.full(count, z)], 1)
+            kit.beams(mesh, p[:-1]-[.06, 0., 0.], p[1:]+[.06, 0., 0.], .085 if z < 1. else .15, .12, oak(count-1), rng, cuts=6,
                       edge=.013, hewn=.005, wander=.004, checks=1.)
-        for i in range(0, 13, 3):
+        for i in range(0, count, 3):
             kit.beams(mesh, [[posts[i], s*2.62, -.42]], [[posts[i], y+s*.05, .60]], .10, .11, oak(1), rng, cuts=3, edge=.012,
                       hewn=.005)
             kit.beams(mesh, [[posts[i], s*1.2, -.46]], [[posts[i], s*2.74, -.46]], .15, .15, oak(1), rng, cuts=3, edge=.012,

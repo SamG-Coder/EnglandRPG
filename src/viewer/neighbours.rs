@@ -366,7 +366,7 @@ impl Neighbours {
         (it.side, it.velocity) = (stand.side, stand.velocity);
         it.along = (stand.frame.facing).map_or(it.side, |q| (q * Vec3::NEG_Y).truncate());
         it.course = stand.course.map(|course| (course, stand.side));
-        (it.down, it.buried) = (stand.down, false);
+        (it.down, it.buried, it.carried) = (stand.down, false, false);
         it.frame = it.down.then_some(stand.frame);
         (it.drawn, it.stale, it.restless) = (it.place, false, REST);
         [it.aside, it.alone] = [0.; 2];
