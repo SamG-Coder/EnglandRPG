@@ -116,12 +116,15 @@ fn read(paths: &[Option<PathBuf>], walks: &[Arc<Walk>], makes: &'static [Make]) 
         }
         Ok(())
     })?;
-    let men = men.into_iter().collect::<Result<Vec<Option<Man>>>>()?;
+    // One who cannot be read does not bleed. All the others do.
+    let missing = |reason: &anyhow::Error| eprintln!("Nobody sees him bleed: {reason:#}");
+    let men = (men.into_iter())
+        .map(|man: Result<Option<Man>>| man.inspect_err(missing).unwrap_or_default())
+        .collect();
     let later = move |who: usize| {
         let (path, walk) = crowd.get(who)?.as_ref()?;
         let read = man((path, walk));
-        read.inspect_err(|e| eprintln!("Nobody sees him bleed: {e:#}"))
-            .ok()
+        read.inspect_err(missing).ok()
     };
     let blade = |make: &Make| Ok(Arc::new(load::sword(make)?));
     let rack = makes.iter().map(blade).collect::<Result<_>>()?;

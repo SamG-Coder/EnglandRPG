@@ -754,6 +754,9 @@ impl Flesh {
 
     /// Every joint that a wound has added or changed, as one pose shows him.
     fn rows(&self, man: usize, frame: &Frame, behind: f32) -> Vec<(u8, Rigid)> {
+        if self.bends[man].is_empty() && self.fallen[man].is_empty() {
+            return vec![];
+        }
         let (joints, far) = self.broken(man, frame);
         let breaks = &self.bends[man];
         let mut rows: Vec<(u8, Rigid)> = breaks.iter().map(|b| b.1).zip(far).collect();
