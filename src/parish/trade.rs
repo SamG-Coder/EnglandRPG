@@ -651,10 +651,15 @@ impl Visit {
         parish.man.things().filter_map(line).collect()
     }
 
+    /// Whoever has a shop only trades at its board.
+    fn is_open(&self, parish: &Parish) -> bool {
+        self.house.shop.is_none() || parish.trades(self.house)
+    }
+
     /// He pays for one of the things, now or later, and gets it. False if it
     /// cannot be.
     pub fn buy(&mut self, parish: &mut Parish, kinds: &Kinds, i: usize) -> bool {
-        if self.house.shop.is_some() && !parish.trades(self.house) {
+        if !self.is_open(parish) {
             return false;
         }
         let line = self.wares(parish, kinds).get(i).copied();
@@ -689,7 +694,7 @@ impl Visit {
 
     /// He gives one of his own things away and is paid for it.
     pub fn sell(&mut self, parish: &mut Parish, kinds: &Kinds, i: usize) -> bool {
-        if self.house.shop.is_some() && !parish.trades(self.house) {
+        if !self.is_open(parish) {
             return false;
         }
         let line = self.offers(parish, kinds).get(i).copied();
@@ -721,7 +726,7 @@ impl Visit {
     /// He pays for the work, and the thing is as good as new. Returns what it
     /// has cost, for it takes its time.
     pub fn repair(&mut self, parish: &mut Parish, kinds: &Kinds, i: usize) -> Option<u32> {
-        if self.house.shop.is_some() && !parish.trades(self.house) {
+        if !self.is_open(parish) {
             return None;
         }
         let line = self.repairs(parish, kinds).get(i).copied()?;

@@ -248,6 +248,7 @@ pub(super) fn read(own: Option<[&str; 2]>, road: Option<place::Place>) -> Result
         harvest: year.harvest,
         watch: None,
         numbers: HashMap::new(),
+        people: HashMap::new(),
         home: road.unwrap_or_default(),
     };
     for Lane { name, points } in map.lanes {
@@ -523,6 +524,8 @@ impl Rounds {
             spots: HashMap::new(),
         };
         ensure!((0.5..2.).contains(&round.pace), "nobody walks like that");
+        let number = self.rounds.len();
+        self.people.entry(round.who.clone()).or_insert(number);
         self.rounds.push(round);
         Ok(())
     }

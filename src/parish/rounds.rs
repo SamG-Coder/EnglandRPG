@@ -215,7 +215,9 @@ pub struct Rounds {
     /// The days between which there is a harvest, as month and day.
     harvest: Option<[String; 2]>,
     watch: Option<Watch>,
+    /// The numbers of the places and of the rounds, by their names.
     numbers: HashMap<String, usize>,
+    people: HashMap<String, usize>,
     /// Where they live, for the sun rises there at an hour of its own.
     home: place::Place,
 }
@@ -427,7 +429,7 @@ impl Rounds {
 
     /// The number of somebody's round.
     pub fn number(&self, who: &str) -> Option<usize> {
-        self.rounds.iter().position(|round| round.who == who)
+        self.people.get(who).copied()
     }
 
     /// Where he stands in a place, and what he has before him there.
