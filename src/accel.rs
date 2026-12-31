@@ -800,7 +800,10 @@ impl World {
         }
         let places = self.bodies.as_ref().map(|b| b.points(self.turn));
         let middles = self.hair.as_ref().map(|h| h.points(self.turn));
-        let own = self.bottom.iter_mut().flatten();
+        // What does not deform is never built again and asks for no places.
+        let own = self.bottom.iter_mut().zip(&self.kinds);
+        let own = own.filter(|(_, kind)| kind.deforms());
+        let own = own.filter_map(|(shape, _)| shape.as_mut());
         for shape in own.chain(self.openings.shapes()) {
             (shape.geometry.iter_mut()).for_each(|g| g.follow(places, middles));
         }
@@ -1325,26 +1328,15 @@ impl World {
         let mut moved = false;
         let all = transforms.iter().zip(&self.kinds).zip(&self.poses);
         for (i, ((m, kind), pose)) in all.enumerate() {
-            if matches!(
-                kind,
-                Kind::Emitter
-                    | Kind::Rigid
-                    | Kind::Interactive
-                    | Kind::Equipment
-                    | Kind::Object
-                    | Kind::Droplet
-                    | Kind::Foliage
-                    | Kind::Head
-                    | Kind::Skinned
-            ) {
-                ensure!(
-                    stands(*kind, *m),
-                    "part {i}, a {kind:?}, is not whole any more: {m}"
-                );
-                moved |= rows(*m) != pose.rows;
-            } else {
+            if matches!(kind, Kind::Static | Kind::Fill) {
                 ensure!(*m == Mat4::IDENTITY, "unexpected transform for fixed mesh");
+                continue;
             }
+            ensure!(
+                stands(*kind, *m),
+                "part {i}, a {kind:?}, is not whole any more: {m}"
+            );
+            moved |= rows(*m) != pose.rows;
         }
         let edits = frame.flesh.as_ref().map_or_else(Vec::new, |f| {
             std::mem::take(&mut *f.edits.lock().unwrap_or_else(|e| e.into_inner()))
@@ -1382,12 +1374,7 @@ impl World {
                 Access::MEMORY_READ | Access::MEMORY_WRITE,
             );
         }
-        q.barrier(
-            BUILD | COMPUTE,
-            BUILD | COMPUTE,
-            AS_WRITE | Access::SHADER_WRITE,
-            AS_READ | AS_WRITE | Access::SHADER_READ | Access::SHADER_WRITE,
-        );
+        Self::follow_last_frame(q);
         let turn = self.turn;
         let deform = self.deform.as_mut();
         let wind = deform.is_some_and(|d| d.advance(q.cmd, turn, trees, times[0]));
@@ -1448,13 +1435,7 @@ impl World {
         q.begin_early()?;
         self.swap_positions();
         let turn = self.turn;
-        // The frame before it has read these vertices and structures.
-        q.barrier(
-            BUILD | COMPUTE,
-            BUILD | COMPUTE,
-            AS_WRITE | Access::SHADER_WRITE,
-            AS_READ | AS_WRITE | Access::SHADER_READ | Access::SHADER_WRITE,
-        );
+        Self::follow_last_frame(q);
         let trees = self.deform.as_mut().expect("checked above");
         trees.set_out(q.cmd, turn, clock);
         q.probe("tree sway");
@@ -1467,6 +1448,17 @@ impl World {
     /// Trees are under way for a frame that has not come yet.
     pub fn trees_early(&self) -> bool {
         self.deform.as_ref().is_some_and(Deformer::early)
+    }
+
+    /// The frame before this one has read the vertices and structures that are
+    /// about to change.
+    fn follow_last_frame(q: &Queue) {
+        q.barrier(
+            BUILD | COMPUTE,
+            BUILD | COMPUTE,
+            AS_WRITE | Access::SHADER_WRITE,
+            AS_READ | AS_WRITE | Access::SHADER_READ | Access::SHADER_WRITE,
+        );
     }
 
     /// Separate deformed vertices from everything that reads them.

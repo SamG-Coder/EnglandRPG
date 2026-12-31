@@ -495,7 +495,8 @@ impl World {
             }
             slot.built = Some(built);
         }
-        if bytes != 0 {
+        let room = self.openings.scratch.as_ref().map_or(0, |s| s.bytes);
+        if bytes > room {
             let old = self.openings.scratch.replace(Scratch::new(&g, bytes)?);
             self.openings.retired.push((None, None, old));
         }
