@@ -165,6 +165,9 @@ impl Parish {
             return Err(Shut::Late);
         }
         let payer = self.payer(job);
+        if self.is_dead(payer) {
+            return Err(Shut::Season);
+        }
         if self.blames(payer).is_some() || self.blames(&job.who).is_some() {
             return Err(Shut::Blamed);
         }
@@ -183,6 +186,9 @@ impl Parish {
             return None;
         }
         let (who, sum) = (self.payer(job), self.pay_for(job));
+        if self.is_dead(who) {
+            return None;
+        }
         let off = self.gives(who, sum)?;
         self.worked.insert(job.id.clone(), job.day(self.now));
         if job.food {
@@ -269,6 +275,19 @@ mod tests {
             (it.hires(reapers), it.earn(reapers).unwrap().sum),
             (Ok(()), 8)
         );
+    }
+
+    #[test]
+    fn the_dead_neither_hire_nor_pay() {
+        let mut it = parish(9, 5, 7.);
+        for id in [REAPERS, DOUGH] {
+            assert_eq!(it.hires(&JOBS[id]), Ok(()), "{id}");
+        }
+        it.buried.insert(JOBS[REAPERS].who.clone());
+        for id in [REAPERS, DOUGH] {
+            assert_eq!(it.hires(&JOBS[id]), Err(Shut::Season), "{id}");
+            assert_eq!(it.earn(&JOBS[id]), None);
+        }
     }
 
     #[test]
