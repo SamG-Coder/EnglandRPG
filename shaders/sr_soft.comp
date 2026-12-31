@@ -5,6 +5,9 @@
 #include "display.glsl"
 #include "film.glsl"
 
-vec3 softTap(ivec2 q) { return toDisplay(imageLoad(reconstructed,q).rgb); }
+vec3 softTap(ivec2 q) {
+    fireHere=fireAround(q,imageSize(reconstructed));
+    return toDisplay(imageLoad(reconstructed,q).rgb);
+}
 ivec2 softSize() { return imageSize(reconstructed); }
 #include "soft_field.glsl"
