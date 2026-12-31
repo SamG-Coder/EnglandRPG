@@ -3,6 +3,7 @@ use crate::{
     clock,
     gpu::{Buffer, Gpu, Queue, Usage},
     motion::{Kind, Part, Pose, Time},
+    nvidia::layers::View,
     scene::{AT_FIRST, Camera, ROOMS, Scene, slim::Source},
 };
 use anyhow::{Context, Result, bail, ensure};
@@ -893,6 +894,25 @@ impl Shell {
     }
 }
 
+/// What has changed since the last picture.
+struct Since {
+    /// The past still holds. Otherwise all begins anew.
+    valid: bool,
+    /// The strongest lamp now, and against the last picture.
+    power: f32,
+    ratio: f32,
+    /// How far the light and the things that move have gone.
+    travel: history::LightTravel,
+    object_change: f32,
+    /// The lamps with the master gain and the eyes in their power.
+    light: [Vec4; 4],
+    fill: [Vec4; 4],
+    trace: f32,
+    fire_scale: f32,
+    /// What is left of the master gain for the display.
+    display: f32,
+}
+
 impl Renderer {
     pub fn new<'a>(
         g: &Arc<Gpu>,
@@ -1162,26 +1182,9 @@ impl Renderer {
         self.place.world.head_start(&mut self.q, wind)
     }
 
-    pub fn render(
-        &mut self,
-        spp: u32,
-        display: bool,
-        mut surface: Option<&mut crate::present::Chain>,
-    ) -> Result<Vec<f64>> {
-        ensure!(
-            !self.q.pending(),
-            "retire the previous frame before updating GPU state"
-        );
-        ensure!(
-            self.place.pose.transforms.len() == self.place.loaded.transforms.len(),
-            "incomplete instance pose"
-        );
-        self.recall()?;
-        self.place.world.gathers(&mut self.place.pose)?;
-        clock::lap("pose");
-        self.place.world.start_clothing(&self.place.pose)?;
-        let f = &self.film;
-        let (w, h) = (f.w, f.h);
+    /// What has changed since the last picture, and how much of the past still
+    /// holds.
+    fn since(&self) -> Since {
         let s = self.settings;
         let source = power::Scale::new(s.power, self.place.pose.gain, self.dlss.is_some());
         // Eyes that open wider see more of every source alike.
@@ -1191,10 +1194,6 @@ impl Renderer {
         light[3] *= trace;
         let mut fill = self.place.pose.fill.unwrap_or_default();
         fill[3] *= trace;
-        ensure!(
-            !s.temporal || spp == 1,
-            "temporal reconstruction requires 1 spp"
-        );
         // The common switch is factored out of live transport. Changes to
         // the emitter itself must still update the history in source units.
         let fire_scale = self.place.pose.fire_power * trace;
@@ -1261,6 +1260,42 @@ impl Renderer {
             && usual.contains(&ratio)
             && !light_cut
             && history::continuous(self.camera, self.place.loaded.camera);
+        Since {
+            valid,
+            power,
+            ratio,
+            travel,
+            object_change,
+            light,
+            fill,
+            trace,
+            fire_scale,
+            display: source.display(s.debug_view),
+        }
+    }
+
+    /// Everything that the shaders have to know of this picture.
+    fn values(
+        &self,
+        since: &Since,
+        spp: u32,
+        between: bool,
+        (blood, housed): (UVec4, crate::scene::Rooms),
+        ripples: UVec4,
+    ) -> Frame {
+        let &Since {
+            valid,
+            ratio,
+            ref travel,
+            object_change,
+            light,
+            fill,
+            trace,
+            fire_scale,
+            ..
+        } = since;
+        let (f, s, hour) = (&self.film, self.settings, self.place.pose.hour);
+        let (w, h) = (f.w, f.h);
         let mut portal = Vec4::ZERO;
         let mut proposal = Vec4::new(0., 0., 0., s.nee as f32);
         if let Some(p) = self.place.portal.filter(|_| !s.uniform) {
@@ -1315,26 +1350,7 @@ impl Renderer {
         } else {
             Default::default()
         };
-        // Pictures in between need two whole ones of the same moving scene. A
-        // line of text may lie over it, a page of the menu stops the world.
-        let between = surface.as_ref().is_some_and(|chain| chain.generates())
-            && s.temporal
-            && s.debug_view == 0
-            && layers.view == crate::nvidia::layers::View::Beauty
-            && !f.legend.is_page();
-        // Settle where the last positions are before the frame names it.
-        let reposed = self
-            .place
-            .world
-            .turn_over(&self.place.pose, self.place.loaded.wind);
-        let (blood, housed) = match &mut self.place.stains {
-            Some(stains) => (
-                stains.collect(self.place.pose.marks.as_ref())?,
-                stains.rooms,
-            ),
-            None => (UVec4::ZERO, AT_FIRST),
-        };
-        let mut frame = Frame {
+        Frame {
             landscape: self.place.terrain.transform,
             listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
             soles: listen::soles(self.place.pose.actors.first()),
@@ -1345,10 +1361,7 @@ impl Renderer {
                 hot,
             ),
             iron,
-            ripples: match &self.place.water {
-                Some(water) => water.collect(self.place.pose.ripples.as_ref())?,
-                None => UVec4::ZERO,
-            },
+            ripples,
             soaked: self.place.pose.soaked,
             clay: self.place.clay,
             stands: self.place.stands,
@@ -1381,7 +1394,7 @@ impl Renderer {
             film: UVec4::new(w, h, self.samples, spp),
             config: UVec4::new(s.depth, s.seed, s.filter as u32, s.bgra as u32),
             view: Vec4::new(
-                (s.exposure + indoor).exp2() * source.display(s.debug_view),
+                (s.exposure + indoor).exp2() * since.display,
                 s.curve as u32 as f32,
                 // Super Resolution resolves jittered edges itself. Keep the
                 // path denoiser, without the second silhouette resolve.
@@ -1402,7 +1415,7 @@ impl Renderer {
             jitter: sample_offsets(self.frame_index, s.seed),
             change: Vec4::new(
                 ratio,
-                delta,
+                travel.diffuse,
                 object_change,
                 wind_step.min(86400. - wind_step),
             ),
@@ -1472,7 +1485,62 @@ impl Renderer {
             meter: (self.meter.as_ref()).map_or(UVec4::ZERO, |m| m.word(hour.and_then(|h| h.him))),
             smokes,
             town: Vec4::new(plumes as f32, fire_scale, 0., 0.),
+        }
+    }
+
+    pub fn render(
+        &mut self,
+        spp: u32,
+        display: bool,
+        mut surface: Option<&mut crate::present::Chain>,
+    ) -> Result<Vec<f64>> {
+        ensure!(
+            !self.q.pending(),
+            "retire the previous frame before updating GPU state"
+        );
+        ensure!(
+            self.place.pose.transforms.len() == self.place.loaded.transforms.len(),
+            "incomplete instance pose"
+        );
+        self.recall()?;
+        self.place.world.gathers(&mut self.place.pose)?;
+        clock::lap("pose");
+        self.place.world.start_clothing(&self.place.pose)?;
+        let f = &self.film;
+        let (w, h) = (f.w, f.h);
+        let s = self.settings;
+        ensure!(
+            !s.temporal || spp == 1,
+            "temporal reconstruction requires 1 spp"
+        );
+        let since = self.since();
+        let hour = self.place.pose.hour;
+        // Pictures in between need two whole ones of the same moving scene. A
+        // line of text may lie over it, a page of the menu stops the world.
+        let between = surface.as_ref().is_some_and(|chain| chain.generates())
+            && s.temporal
+            && s.debug_view == 0
+            && s.dlss
+                .neural()
+                .is_none_or(|n| n.layers.view == View::Beauty)
+            && !f.legend.is_page();
+        // Settle where the last positions are before the frame names it.
+        let reposed = self
+            .place
+            .world
+            .turn_over(&self.place.pose, self.place.loaded.wind);
+        let (blood, housed) = match &mut self.place.stains {
+            Some(stains) => (
+                stains.collect(self.place.pose.marks.as_ref())?,
+                stains.rooms,
+            ),
+            None => (UVec4::ZERO, AT_FIRST),
         };
+        let ripples = match &self.place.water {
+            Some(water) => water.collect(self.place.pose.ripples.as_ref())?,
+            None => UVec4::ZERO,
+        };
+        let mut frame = self.values(&since, spp, between, (blood, housed), ripples);
         frame.weather.y = self.sky.phase(&frame);
         f.uniform.write(&[frame])?;
         if let Some(cache) = &mut self.place.cache {
@@ -1587,6 +1655,8 @@ impl Renderer {
             self.sky.update(&self.q, p, &frame);
             self.q.probe("sky");
         }
+        // As many of them as the shaders are told of.
+        let lit = frame.climate.y as usize;
         let fire = fire::State::new(frame.weather.x, &frame.fires[..lit], frame.torches);
         fire.record(self.place.fire_state, &self.q, p);
         self.q.probe("fire");
@@ -1693,7 +1763,7 @@ impl Renderer {
                     crate::dlss::Evaluation {
                         set: descriptor,
                         jitter: frame.jitter,
-                        reset: !valid,
+                        reset: !since.valid,
                         milliseconds: self.frame_ms,
                     },
                 )?;
@@ -1736,7 +1806,7 @@ impl Renderer {
             #[cfg(streamline)]
             chain.tag(
                 cmd,
-                (frame.camera, frame.previous, frame.jitter, !valid),
+                (frame.camera, frame.previous, frame.jitter, !since.valid),
                 self.dlss.as_ref().filter(|_| between && reconstruct),
             );
             self.q.barrier(
@@ -1773,7 +1843,7 @@ impl Renderer {
             };
         }
         self.valid = reconstruct;
-        self.last_power = power;
+        self.last_power = since.power;
         self.frame_index = self.frame_index.wrapping_add(1);
         self.place.old_wind = self.place.loaded.wind;
         self.place.loaded.clone_from(&self.place.pose);
