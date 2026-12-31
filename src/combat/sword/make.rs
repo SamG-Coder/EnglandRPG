@@ -11,6 +11,13 @@ pub(crate) struct Make {
     pub id: String,
     /// The file of its model, beside the list.
     pub model: String,
+    /// Kilograms to the cubic metre if all of it is of wood. Such a blade is for
+    /// practice. It has round edges and cuts nothing.
+    #[serde(default)]
+    pub wood: Option<f32>,
+    /// So far up from the hand, towards the point, its model lies.
+    #[serde(default)]
+    pub up: f32,
     pub mass: f32,
     /// Where it balances, on the way to the point.
     pub centre: f32,
@@ -49,6 +56,14 @@ static MAKES: LazyLock<Vec<Make>> = LazyLock::new(|| {
     serde_json::from_str(list).expect("fixtures/arms/swords.json lists the swords")
 });
 
+/// What two have in their hands who only practise. It is nobody's own, so it is
+/// not among the others, and no scene has parts of it for everybody.
+static WASTER: LazyLock<Make> = LazyLock::new(|| {
+    let list = include_str!("../../../fixtures/arms/wasters.json");
+    let list: Vec<Make> = serde_json::from_str(list).expect("fixtures/arms/wasters.json");
+    list.into_iter().next().expect("a blade of wood")
+});
+
 /// The one that every fight had before there were others.
 impl Default for &'static Make {
     fn default() -> Self {
@@ -84,6 +99,15 @@ impl Make {
         Self::all().iter().find(|make| make.id == id)
     }
 
+    pub fn waster() -> &'static Self {
+        &WASTER
+    }
+
+    /// It cuts nothing.
+    pub fn is_blunt(&self) -> bool {
+        self.wood.is_some()
+    }
+
     /// Its place in that list.
     pub fn index(&self) -> usize {
         let own = |make: &Self| std::ptr::eq(make, self);
@@ -91,7 +115,8 @@ impl Make {
     }
 
     pub fn file(&self) -> PathBuf {
-        format!("fixtures/arms/{}.bin", self.model).into()
+        let folder = if self.is_blunt() { "life" } else { "arms" };
+        format!("fixtures/{folder}/{}.bin", self.model).into()
     }
 
     /// Metres of blade.
@@ -119,6 +144,9 @@ impl Make {
     /// than that of the first sword, with one hand or with both.
     pub fn slow(&self, both: bool) -> f32 {
         let hard = self.swing();
+        // With a light stick nobody is any quicker than he has learnt to be
+        // with a sword.
+        let hard = if self.is_blunt() { hard.max(1.) } else { hard };
         if both {
             (hard / HANDS).max(1.).sqrt()
         } else {
@@ -169,7 +197,7 @@ impl Make {
 mod tests {
     use super::*;
     use crate::{nvidia::layers::Layer, scene::objects};
-    use glam::{DMat3, DVec3};
+    use glam::{DMat3, DVec3, Vec4};
 
     /// Nothing but the grip lies where the two fists close, side by side.
     #[test]
@@ -190,36 +218,42 @@ mod tests {
 
     #[test]
     fn every_sword_has_the_figures_of_its_model() {
-        for (i, make) in Make::all().iter().enumerate() {
+        let all = Make::all().iter().chain([Make::waster()]);
+        for (i, make) in all.enumerate() {
             let (mut mass, mut moment, mut second) = (0., DVec3::ZERO, DVec3::ZERO);
             let mut wide = [0_f32; 20];
             let mut point = 0_f32;
             for it in objects::open(&make.file()).unwrap() {
-                let steel = it.layer == Layer::Metal;
-                let density = if steel { 7800. } else { 810. };
+                let steel = make.is_blunt() || it.layer == Layer::Metal;
+                let density = make.wood.map(f64::from);
+                let density = density.unwrap_or(if steel { 7800. } else { 810. });
+                let place = |i: u32| it.vertices[i as usize].position + make.up * Vec4::Z;
                 for corner in it.indices.as_chunks::<3>().0 {
-                    let p = corner.map(|i| it.vertices[i as usize].position.truncate().as_dvec3());
+                    let p = corner.map(|i| place(i).truncate().as_dvec3());
                     let part = density / 6. * DMat3::from_cols(p[0], p[1], p[2]).determinant();
                     let sum = p[0] + p[1] + p[2];
                     mass += part;
                     moment += part / 4. * sum;
                     second += part / 20. * p.iter().fold(sum * sum, |s, v| s + v * v);
                 }
-                for v in it.vertices.iter().filter(|_| steel) {
-                    point = point.max(v.position.z);
-                    let along = (v.position.z - make.steel[0]) / make.length();
+                for i in (0..it.vertices.len() as u32).filter(|_| steel) {
+                    let at = place(i);
+                    point = point.max(at.z);
+                    let along = (at.z - make.steel[0]) / make.length();
                     let row = (along * 20.).round() as usize;
-                    if (0.04..0.97).contains(&along) && v.position.x.abs() < 0.04 {
-                        let over = v.position.x.abs() - make.half_width(along);
+                    if (0.04..0.97).contains(&along) && at.x.abs() < 0.04 {
+                        let over = at.x.abs() - make.half_width(along);
                         assert!(over < 0.002, "{} at {along:.2}: {over:.4} m wider", make.id);
-                        wide[row] = wide[row].max(v.position.x.abs());
+                        wide[row] = wide[row].max(at.x.abs());
                     }
                 }
             }
             let centre = moment / mass;
-            // The fight takes it as lying on the line of the blade.
+            // The fight takes it as lying on the line of the blade. A plank is
+            // never quite straight.
+            let off = if make.is_blunt() { 2e-3 } else { 5e-5 };
             assert!(
-                centre.x.abs() + centre.y.abs() < 5e-5,
+                centre.x.abs() + centre.y.abs() < off,
                 "{}: {centre}",
                 make.id
             );

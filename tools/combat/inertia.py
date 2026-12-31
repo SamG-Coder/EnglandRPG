@@ -2,11 +2,16 @@
 
     python tools/combat/inertia.py castile forfeit        prints what each mesh weighs
     python tools/combat/inertia.py --write forfeit        and puts it into the list
+    python tools/combat/inertia.py --write practice-blade does it for the blade of wood
 
 fixtures/arms/swords.json is that list, and the fight reads nothing else about a
 sword. The steel has 7800 and a wooden grip with what covers it 810 kilograms to
 the cubic metre. The outline is what blades, bodies and the ground meet. Where
 the grip is long enough for a second fist, the row says where that one closes.
+
+A blade that is wholly of wood has a list of its own, wasters.json. Its row says
+how heavy that wood is, and how far up from the middle of the fist the origin of
+its model lies.
 
 The first sword keeps two things. Its mass is that of Royal Armouries IX.13,
 which has lost iron in the ground, so the mesh only says how it is spread. Its
@@ -21,13 +26,14 @@ from pathlib import Path
 import numpy as np
 
 ARMS = Path(__file__).resolve().parents[2] / "fixtures" / "arms"
+LIFE = ARMS.parent / "life"
 DENSITY = {"metal": 7800.0, "leather": 810.0, "wood": 810.0}
 THROAT = 0.051
 # How far above the pommel the middle of the lowest fist lies.
 ROOM = 0.0505
 
 
-def surfaces(path):
+def surfaces(path, up=0.0):
     raw = path.read_bytes()
     if raw[:4] != b"OB01":
         raise ValueError(f"{path} is no model")
@@ -40,16 +46,17 @@ def surfaces(path):
         nv, nt = struct.unpack_from("<II", raw, at)
         vertices = np.frombuffer(raw, "<f4", 16 * nv, at + 8).reshape(nv, 16)
         at += 8 + 64 * nv
-        yield layer, vertices[:, :3], np.frombuffer(raw, "<u4", 3 * nt, at).reshape(nt, 3)
+        yield layer, vertices[:, :3] + [0, 0, np.float32(up)], np.frombuffer(raw, "<u4", 3 * nt, at).reshape(nt, 3)
         at += 12 * nt
 
 
-def weigh(path):
-    """Mass, its centre and the tensor about that."""
+def weigh(path, wood=None, up=0.0):
+    """Mass, its centre and the tensor about that. `wood` is how heavy a blade
+    wholly of wood is, and `up` how far its model lies from the hand."""
     mass, moment, second = 0.0, np.zeros(3), np.zeros((3, 3))
-    for layer, points, ids in surfaces(path):
+    for layer, points, ids in surfaces(path, up):
         triangle = points[ids].astype(float)
-        dm = np.linalg.det(triangle) * (DENSITY[layer] / 6)
+        dm = np.linalg.det(triangle) * ((wood or DENSITY[layer]) / 6)
         middle = triangle.sum(axis=1)
         mass += dm.sum()
         moment += dm @ middle * 0.25
@@ -60,16 +67,19 @@ def weigh(path):
     return mass, centre, np.eye(3) * np.trace(spread) - spread
 
 
-def outline(path):
+def outline(path, wood=None, up=0.0):
     """Widths, contact balls and far corners, all of them read off the mesh."""
-    steel = next(points for layer, points, _ in surfaces(path) if layer == "metal").astype(float)
+    wanted = "wood" if wood else "metal"
+    steel = next(points for layer, points, _ in surfaces(path, up) if layer == wanted).astype(float)
     x, y, z = steel.T
-    blade = (abs(x) < 0.04) & (z > THROAT)
+    # The cross of a wooden one is thicker.
+    throat = 0.062 + up if wood else THROAT
+    blade = (abs(x) < 0.04) & (z > throat)
     tip = z.max()
     rows = np.unique(np.round(z[blade], 5))
     half = np.array([abs(x[blade & (abs(z - row) < 2e-5)]).max() for row in rows])
     thick = np.array([abs(y[blade & (abs(z - row) < 2e-5)]).max() for row in rows])
-    along = (rows - THROAT) / (tip - THROAT)
+    along = (rows - throat) / (tip - throat)
     whole = along > 0.02  # The cross still covers the first of it.
     places = np.linspace(0.02, 1, 197)
     width = np.interp(places, along[whole], half[whole])
@@ -100,15 +110,15 @@ def outline(path):
     span = abs(x).max()
     arm = abs(x) > 0.97 * span
     level, slim = (z[arm].max() + z[arm].min()) / 2, np.ptp(z[arm]) / 2
-    inner = (abs(x) > 0.017) & (abs(x) < 0.03) & (z < THROAT + 0.004) & (z > 0.03)
-    flat = THROAT + 0.6 * (tip - THROAT)
+    inner = (abs(x) > 0.017) & (abs(x) < 0.03) & (z < throat + 0.004) & (z > 0.03)
+    flat = throat + 0.6 * (tip - throat)
 
     def pair(place):
         return [[-place[0], *place[1:]], place]
 
     return {
         **({"left": left} if left < -0.09 else {}),
-        "steel": [THROAT, tip],
+        "steel": [throat, tip],
         "taper": taper,
         "girth": [0.95 * wide, less, root, (root - end) / 0.95],
         "blunt": power,
@@ -158,14 +168,19 @@ if __name__ == "__main__":
     cli.add_argument("ids", nargs="+")
     asked = cli.parse_args()
     listed = ARMS / "swords.json"
+    wooden = json.loads((ARMS / "wasters.json").read_text(encoding="utf-8"))
+    if any(row["id"] in asked.ids for row in wooden):
+        listed = ARMS / "wasters.json"
     rows = json.loads(listed.read_text(encoding="utf-8"))
     for name in asked.ids:
         row = next((row for row in rows if row["id"] == name), None)
         if row is None:
             rows.append(row := {"id": name, "model": name})
-        file = ARMS / f"{row['model']}.bin"
-        mass, centre, tensor = weigh(file)
-        share = row["mass"] / mass if row is rows[0] else 1.0
+        wood = {key: row[key] for key in ("wood", "up") if key in row}
+        file = (LIFE if wood else ARMS) / f"{row['model']}.bin"
+        mass, centre, tensor = weigh(file, **wood)
+        first = row is rows[0] and not wood
+        share = row["mass"] / mass if first else 1.0
         across = (tensor[0, 0] + tensor[1, 1]) / 2
         found = {"mass": mass * share, "centre": centre[2],
                  "transverse": across * share, "axial": tensor[2, 2] * share}  # fmt: skip
@@ -174,7 +189,7 @@ if __name__ == "__main__":
         print(tensor * share)
         if asked.write:
             row.update(found)
-            if row is not rows[0]:
-                row.update({k: tidy(v, 5) for k, v in outline(file).items()})
+            if not first:
+                row.update({k: tidy(v, 5) for k, v in outline(file, **wood).items()})
     if asked.write:
         listed.write_text(text(rows), encoding="utf-8", newline="\n")
