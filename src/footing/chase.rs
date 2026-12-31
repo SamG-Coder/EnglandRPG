@@ -94,13 +94,7 @@ fn material(scene: &Scene, index: u32) -> Layer {
     if uv.w < 0. {
         return Layer::Soil;
     }
-    let key = uv.z as u32 + 1;
-    for word in scene.layers.0.iter().flat_map(|v| v.to_array()) {
-        if word >> 5 == key {
-            return Layer::ALL[(word & 31) as usize];
-        }
-    }
-    Layer::Other
+    scene.layers.of(uv.z as u32)
 }
 
 impl Geometry {

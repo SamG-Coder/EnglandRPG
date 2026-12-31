@@ -401,7 +401,7 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
         // Tiles and stone carry the water off, straw drinks it. Wet stones are
         // far darker than dry ones, and the sky shows in them.
         if(eyeRay && !earth && !sheet && amount>.05 && a.tex.z>=0. && face>.25) {
-            uint kind=surfaceLayer(uint(a.tex.z))&31u;
+            uint kind=surfaceKind(uint(a.tex.z));
             bool hard=kind==STONE_KIND || kind==CERAMIC_KIND;
             if(hard || kind==WOOD_KIND) {
                 porous*=hard?2.1:1.4;

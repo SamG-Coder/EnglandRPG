@@ -24,8 +24,8 @@ fn family(key: &str) -> Layer {
         "timber" | "endgrain" | "carved" | "osier" => Wood,
         "bark" => Bark,
         "straw" | "stubble" | "rick_culm" | "rick_cut" => Straw,
-        "plaster" | "limewash" | "render" => Plaster,
-        "chalk" | "ashlar" | "limestone" | "slate" | "lava" | "flagstone" | "lime_mortar" => Stone,
+        "plaster" | "limewash" => Plaster,
+        "chalk" | "ashlar" | "slate" | "lava" | "flagstone" | "lime_mortar" => Stone,
         "iron" | "latten" | "edge" => Metal,
         "glaze" | "clay" => Ceramic,
         "flax" | "wool" | "faded_wool" | "striped" | "extended" | "tabby" | "linen" | "fleece"
@@ -35,6 +35,18 @@ fn family(key: &str) -> Layer {
         "bank_leaf" | "veins" | "pea" => Leaves,
         "ripples" => Water,
         _ => Other,
+    }
+}
+
+/// The pale stone of York and of the road north. It gets wet and sounds like any other, but the picture shows it
+/// as it does a surface without a name. (`shaders/layers.glsl`)
+const PLAIN_STONE: u32 = 31;
+const _: () = assert!(crate::nvidia::layers::COUNT <= PLAIN_STONE as usize);
+
+fn own(key: &str) -> u32 {
+    match key {
+        "limestone" => PLAIN_STONE,
+        _ => family(key) as u32,
     }
 }
 
@@ -53,6 +65,14 @@ impl Index {
         );
         let inventory: Inventory = serde_json::from_reader(std::io::BufReader::new(file))?;
         Self::build(inventory, maps)
+    }
+
+    /// What the picture takes the map at this address for.
+    pub fn of(&self, base: u32) -> Layer {
+        let mut all = self.0.iter().flat_map(|row| row.to_array());
+        let word = all.find(|word| word >> 5 == base + 1);
+        let own = word.and_then(|word| Layer::ALL.get((word & 31) as usize));
+        own.copied().unwrap_or(Layer::Other)
     }
 
     /// The same entries for maps that have moved. One that belongs to no map
@@ -92,7 +112,7 @@ impl Index {
         let mut table = Self::default();
         let records = super::map_entries(maps)?;
         for (name, entry) in inventory.maps {
-            let layer = entry.layer.unwrap_or_else(|| family(&name));
+            let layer = entry.layer.map_or_else(|| own(&name), |it| it as u32);
             let base = entry.address;
             let at = base as usize;
             ensure!(
@@ -100,7 +120,7 @@ impl Index {
                 "invalid surface layer record for {name}"
             );
             ensure!(
-                table.insert(base, layer as u32)?,
+                table.insert(base, layer)?,
                 "duplicate surface layer record for {name}"
             );
         }
@@ -114,6 +134,13 @@ fn building_finishes_use_the_existing_surface_controls() {
         assert_eq!(family(key), Layer::Stone);
     }
     assert_eq!(family("limewash"), Layer::Plaster);
+    assert_eq!(own("ashlar"), Layer::Stone as u32);
+    assert_eq!(own("limestone"), PLAIN_STONE);
+    let mut table = Index::default();
+    table.insert(0, own("ashlar")).unwrap();
+    table.insert(5, own("limestone")).unwrap();
+    let all = [0, 5, 9].map(|base| table.of(base));
+    assert_eq!(all, [Layer::Stone, Layer::Other, Layer::Other]);
 }
 
 #[test]
