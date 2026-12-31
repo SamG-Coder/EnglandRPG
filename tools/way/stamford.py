@@ -920,4 +920,4 @@ def noted(city):
              'Doors and places of work are where one stands, and look says which way he looks: from a door outwards, at work to the work. Seats and beds give the '
              'spot before them. Two houses, the mill, the chapel and the cell can be entered. docs/history/stamford.md has the sources.')
     FILE.write_text(json.dumps(dict(about=about, doors=[row(*d) for d in city.doors], work=[row(*w) for w in city.work],
-                                    beds=[s for s in seats if 'bed' in s['name']], seats=[s for s in seats if 'bed' not in s['name']]), indent=1)+'\n', encoding='utf8')
+                                    beds=[s for s in seats if 'bed' in s['name']], seats=[s for s in seats if 'bed' not in s['name']]), indent=1)+'\n', encoding='utf8', newline='\n')
