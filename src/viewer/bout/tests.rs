@@ -12,6 +12,7 @@ use winit::keyboard::KeyCode as K;
 mod gaze;
 mod gird;
 mod peace;
+mod stairs;
 mod week;
 mod yard;
 

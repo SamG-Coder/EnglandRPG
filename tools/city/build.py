@@ -260,6 +260,9 @@ class City:
                     if np.ptp(q, 0).min() > .16:
                         lost.append(q)
                 it = household.Home(self, h, o, d, size, lost)
+                # In a very narrow house they would be a ladder against the wall.
+                if it.plan.stairs and it.plan.tread*size < within.LADDER:
+                    it.box()
                 if not it.whole() and it.why != 'stairs' and it.plan.fire:
                     it.cold()
                 if not it.whole() and it.plan.stairs:

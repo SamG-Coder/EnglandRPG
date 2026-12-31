@@ -407,6 +407,7 @@ impl Footing {
         };
         self.floor
             .cast(&mut arm, self.camera.as_ref().map(|g| &g.support));
+        arm.length = arm.length.min(self.lens_reach(origin, lifted, radius));
         if lifted == requested {
             return arm.length;
         }
@@ -414,10 +415,32 @@ impl Footing {
     }
 
     /// Metres along the arm at which the lens still sees him and not the
-    /// leaves between them.
+    /// leaves between them, or on the stairs the edge of the floor above.
     pub fn view_distance(&self, him: Vec3, lens: Vec3) -> f32 {
         let far = him.distance(lens);
-        (self.camera.as_ref()).map_or(far, |g| g.leaves.view(him, lens))
+        let leaves = (self.camera.as_ref()).map_or(far, |g| g.leaves.view(him, lens));
+        if self.railed() {
+            leaves.min(self.past_the_floor(him, lens))
+        } else {
+            leaves
+        }
+    }
+
+    /// His breast is seen under that edge when his head is above it already. So
+    /// the lens comes closer until nothing is between it and his crown.
+    fn past_the_floor(&self, him: Vec3, lens: Vec3) -> f32 {
+        const PARTS: usize = 12;
+        const LEAST: f32 = 0.2;
+        let crown = him + Vec3::Z * 0.75;
+        let share = |i: usize| i as f32 / PARTS as f32;
+        let open = |i: &usize| {
+            let at = him.lerp(lens, share(*i));
+            let far = crown.distance(at) - 0.01;
+            let arm = self.among_solids(crown, at, 0.04);
+            arm.is_some_and(|arm| arm.length > far) && self.lens_reach(crown, at, 0.04) > far
+        };
+        let part = (1..=PARTS).rev().find(open).map_or(0., share);
+        him.distance(lens) * part.max(LEAST)
     }
 
     /// Metres that a hand, a blade or a drop gets before anything solid.

@@ -14,6 +14,13 @@ const STEEPEST: f32 = 0.7;
 /// Whoever stands across an edge is carried by the part of his sole that lies
 /// on it as if at least so much of it did.
 const EDGE: f32 = 0.7;
+/// On the stairs of a house a leg carries at least so much of what it does when
+/// it is straight, however far it is bent.
+const RAILED: f32 = 0.86;
+/// So far above a step the rail carries him already, and so far it lets him
+/// down, in metres.
+const HELD: f32 = 0.10;
+const HANGS: f32 = 0.12;
 /// Metres per second squared that a man asks of his boots.
 const PUSH: f32 = 6.5;
 
@@ -79,13 +86,20 @@ impl Patch {
             centre += p.truncate() * load;
             weight += load;
         }
-        if weight < 0.04 || strength <= 0. {
+        // With a hand on the rail he lets himself down onto the next step and
+        // does not drop the last bit.
+        let held = floor.railed() && gap < HELD;
+        if weight < 0.04 && !held || strength <= 0. {
             return Self {
                 gap,
                 ..Default::default()
             };
         }
-        centre /= weight;
+        centre = if weight < 0.04 {
+            sole.ball.truncate()
+        } else {
+            centre / weight
+        };
         // The edge of a step beside the boot is no slope. What counts is the
         // flatter side of it.
         let here = floor.ground_height(centre);
@@ -109,9 +123,12 @@ impl Patch {
         // pelvis. A heel or single toe still supports a limited impulse.
         let length = ((sole.reach - 0.42) / 0.33).clamp(0., 1.);
         let flex = (0.47 * sole.knee).cos().max(0.);
-        let contact = weight
-            .min(1.)
-            .max(if Self::crosses(sole, floor) { EDGE } else { 0. });
+        // A man goes up a step of 20 cm on one leg, and on steep stairs he holds
+        // on with a hand as well.
+        let least = if floor.railed() { RAILED } else { 0. };
+        let [length, flex] = [length, flex].map(|share| share.max(least));
+        let edge = if Self::crosses(sole, floor) { EDGE } else { 0. };
+        let contact = weight.min(1.).max(edge).max(least);
         let capacity = strength * length * flex * contact * normal.z * (1.72 + 0.17 * weight);
         let radius = points
             .iter()
@@ -263,6 +280,12 @@ impl Balance {
             p = next;
         }
         self.gauge.velocity = self.velocity.to_array();
+        // On the stairs of a house his hand on the rail stops him, unless a leg
+        // has given out.
+        if floor.railed() && legs.iter().all(|it| *it > 0.) && self.gauge.sinking_m > HANGS {
+            self.gauge.sinking_m = HANGS;
+            self.vertical = self.vertical.max(0.);
+        }
         // Whoever falls takes his boots along until they meet the ground. If a
         // wall stops him between two strides, his stride does not land him.
         let fell = if self.gauge.airborne_s > 0. {
