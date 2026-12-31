@@ -520,7 +520,7 @@ impl Parish {
                         let Some(at) = at.filter(|at| at.distance(from) < TOGETHER) else {
                             continue;
                         };
-                        if known.reaches(at, now) {
+                        if known.reaches(at, now) && deed.is_news(&other.who, &known) {
                             let news = Known {
                                 how: How::Told(teller.who.clone()),
                                 since: now,
