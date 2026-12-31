@@ -119,9 +119,10 @@ vec4 legendAt(uvec2 pixel,uint width,vec3 scene) {
         float side=smoothstep(.5,1.9,uv.x);
         float edge=smoothstep(.24,.84,abs(uv.y-.5));
         vec3 base=mix(vec3(.051,.074,.070),vec3(.024,.033,.035),edge);
-        // The map lies in the middle, and all round it the picture is dark.
+        // The map lies in the middle, and all round it the picture is dark. A
+        // leaf of the book lies beside him, and nothing covers him.
         if((box.w&0x20000000u)!=0u)image=mix(vec4(.020,.017,.014,1.),image,.30);
-        else image=mix(vec4(base,1.),image,mix(.073,.86,side)*(1.-.4*edge));
+        else if((box.w&0x10000000u)==0u)image=mix(vec4(base,1.),image,mix(.073,.86,side)*(1.-.4*edge));
         uvec2 location=pixel-origin;
         if(any(greaterThanEqual(location,box.xy)))return image;
         vec4 ui=unpackUnorm4x8(letters[location.x+location.y*box.x]);

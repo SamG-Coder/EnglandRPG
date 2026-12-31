@@ -5,8 +5,8 @@ same marks laid over it later (wear.py), at the places that each picture is foun
 cover. A kind that is new needs a line here: test_book.py says so."""
 import numpy as np
 
-from drawing import Drawing, mirrored, turned
-from pen import P, smooth
+from drawing import mirrored, turned
+from pen import P
 
 # the paint for each colour, and a second one over it
 CLOTH = {'blue': ('blue', .62), 'grey': ('grey', .95), 'madder': ('red', .72), 'white': ('white', .85), 'russet': ('umber', 1.05, 'pink', .34, 'ochre', .34),

@@ -6,7 +6,7 @@ chests again, and those of the almanac that a farmer could read
 import numpy as np
 
 import goods as G
-from drawing import mirrored, turned
+from drawing import turned
 from goods import cloth, of
 from things import merlons
 
@@ -976,10 +976,6 @@ def honey(d, **_):
     G.clay_pot(d)
     d.tint('ochre', [(-.20, .62), (.20, .62), (.16, .44), (.08, .40), (.05, .30), (.0, .42), (-.14, .46)], 1.6)
     d.line((-.20, .60), (-.14, .46), (.0, .42), (.05, .30), (.09, .41), (.16, .45), (.20, .60), wide=.8)
-
-
-def leaf_of(draw, **how):
-    return of(draw, **how)
 
 
 PICTURES = {
