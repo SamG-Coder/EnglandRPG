@@ -647,6 +647,7 @@ pub(super) mod tests {
             view,
             lens: view,
             weather: Default::default(),
+            marvel: None,
             dt: 0.01,
             passed: 0.,
             cue: &mut it.cue,

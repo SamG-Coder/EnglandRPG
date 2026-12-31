@@ -104,6 +104,7 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 turned;    // where the middle lies on it, pixels seen on each side, side of a sign, share
     vec4 signs[8];  // pixels from the middle, number of the sign, reserved, strength
     uvec4 named;    // first word of the name below, width, height, top row
+    uvec4 show;     // device address of a display of fireworks, see show.glsl
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };

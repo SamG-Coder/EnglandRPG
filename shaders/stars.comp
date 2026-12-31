@@ -1,0 +1,308 @@
+#version 460
+#define OPEN_GROUP
+#include "frame.glsl"
+#include "show.glsl"
+
+// Every star of the display is one call. Its whole way follows from the time
+// since its shell has opened, so nothing has to be remembered from picture to
+// picture, and a trail is where the star has been.
+layout(push_constant) uniform Push { uvec4 push; }; // nought: the lens, one: the mirror of the water
+ShowTable show;
+
+const uint BALL=0u,RING=1u,JET=2u,FOUNTAIN=3u,FALL=4u,SPLIT=5u,CRACKLE=6u,COMET=7u,WHIRL=8u;
+const uint OWN_HUE=1u,SILVER=2u;
+
+bool mirrored;
+vec3 lensAt;
+float focal;
+
+void put(ivec2 p,vec3 light) {
+    uvec3 c=uvec3(min(light*SHOW_STEPS,vec3(1.e6))+.5);
+    if(c==uvec3(0u))return;
+    ShowSums sums=ShowSums(show.rooms[0].xy);
+    uint i=3u*(uint(p.y)*show.size.x+uint(p.x));
+    if(c.r!=0u)atomicAdd(sums.sum[i],c.r);
+    if(c.g!=0u)atomicAdd(sums.sum[i+1u],c.g);
+    if(c.b!=0u)atomicAdd(sums.sum[i+2u],c.b);
+}
+// How much of something so far away is not behind a wall or a roof here. The
+// surfaces are known in the points of the smaller picture that was traced.
+float open(ivec2 p,float metres) {
+    vec2 at=(vec2(p)+.5)*vec2(frame.film.xy)/vec2(show.size.xy)-frame.jitter.xy;
+    ivec2 q=ivec2(floor(at));
+    vec2 f=at-vec2(q);
+    float sum=0.;
+    for(int k=0;k<4;k++) {
+        ivec2 o=ivec2(k&1,k>>1);
+        float there=guide[indexOf(uvec2(clamp(q+o,ivec2(0),ivec2(frame.film.xy)-1)))].w;
+        vec2 w=mix(1.-f,f,vec2(o));
+        if(there<=0. || there>metres)sum+=w.x*w.y;
+    }
+    return sum;
+}
+vec3 onFilm(vec3 p) {
+    vec3 v=p-lensAt;
+    float z=dot(v,frame.forward.xyz);
+    vec2 clip=vec2(dot(v,frame.right.xyz)/dot(frame.right.xyz,frame.right.xyz),
+                  -dot(v,frame.up.xyz)/dot(frame.up.xyz,frame.up.xyz))/max(z,.01);
+    return vec3((.5*clip+.5)*vec2(show.size.xy)-.5,z);
+}
+void dab(vec3 p,vec3 light,float wide) {
+    vec3 v=p-lensAt;
+    float far=length(v);
+    vec3 d=v/far;
+    if(d.z<.004)return;
+    int side=int(show.size.z);
+    vec2 at=showDisc(d)*float(side)-.5;
+    // It is brighter the more of a cell it fills.
+    float cell=2.83/float(side);
+    float share=min(1.,3.*wide/(far*cell));
+    ShowSums sums=ShowSums(show.rooms[1].xy);
+    ivec2 q=ivec2(floor(at));
+    vec2 f=at-vec2(q);
+    for(int k=0;k<4;k++) {
+        ivec2 o=ivec2(k&1,k>>1),c=q+o;
+        if(any(lessThan(c,ivec2(0))) || any(greaterThanEqual(c,ivec2(side))))continue;
+        vec2 w=mix(1.-f,f,vec2(o));
+        vec3 e=min(light*(share*w.x*w.y*SHOW_STEPS),vec3(1.e6));
+        uint i=4u*uint(c.y*side+c.x);
+        atomicAdd(sums.sum[i],uint(e.r+.5));
+        atomicAdd(sums.sum[i+1u],uint(e.g+.5));
+        atomicAdd(sums.sum[i+2u],uint(e.b+.5));
+        atomicAdd(sums.sum[i+3u],uint(dot(e,vec3(.2126,.7152,.0722))*far*.01+.5));
+    }
+}
+// A line of light between two points, so many metres across.
+void draw(vec3 a,vec3 b,vec3 la,vec3 lb,float wide) {
+    if(max(max(la.r,la.g),max(la.b,max(lb.r,max(lb.g,lb.b))))<.002)return;
+    if(mirrored) {
+        dab(b,.5*(la+lb),wide);
+        return;
+    }
+    vec3 p=onFilm(a),q=onFilm(b);
+    if(p.z<2. || q.z<2.)return;
+    float metres=length(b-lensAt);
+    float pixels=wide*focal/q.z;
+    float r=clamp(.5*pixels,.70,16.);
+    float dim=min(1.,pixels/1.15);
+    vec2 size=vec2(show.size.xy),reach=vec2(2.2*r+1.);
+    vec2 low=min(p.xy,q.xy)-reach,high=max(p.xy,q.xy)+reach;
+    if(any(greaterThan(low,size)) || any(lessThan(high,vec2(0.))))return;
+    vec2 ab=q.xy-p.xy;
+    float len=length(ab);
+    if(len>600.)return;
+    vec4 air=showAir(show,(.5*(p.xy+q.xy)+.5)/size,metres);
+    dim*=air.a;
+    if(dim<.01)return;
+    bool steep=abs(ab.y)>abs(ab.x);
+    vec2 s0=p.xy,s1=q.xy;
+    if(steep) { s0=s0.yx; s1=s1.yx; }
+    if(s0.x>s1.x) { vec2 t=s0; s0=s1; s1=t; vec3 l=la; la=lb; lb=l; }
+    vec2 way=s1-s0;
+    float over=max(dot(way,way),1.e-6),slope=way.x>.5?way.y/way.x:0.;
+    float beside=(1.7*r+.6)*sqrt(1.+slope*slope);
+    ivec2 last=steep?ivec2(show.size.yx)-1:ivec2(show.size.xy)-1;
+    int from=max(0,int(floor(s0.x-1.7*r))),to=min(last.x,int(ceil(s1.x+1.7*r)));
+    for(int x=from;x<=to;x++) {
+        float mid=s0.y+slope*(clamp(float(x),s0.x,s1.x)-s0.x);
+        int lo=max(0,int(ceil(mid-beside))),hi=min(last.y,int(floor(mid+beside)));
+        for(int y=lo;y<=hi;y++) {
+            vec2 v=vec2(x,y)-s0;
+            float t=clamp(dot(v,way)/over,0.,1.);
+            vec2 off=(v-t*way)/r;
+            float w=exp(-1.15*dot(off,off))*dim;
+            if(w<.004)continue;
+            ivec2 at=steep?ivec2(y,x):ivec2(x,y);
+            w*=open(at,metres);
+            if(w>.002)put(at,mix(la,lb,t)*w);
+        }
+    }
+}
+
+mat3 around(vec3 n) {
+    vec3 u=normalize(abs(n.z)<.9?cross(n,vec3(0.,0.,1.)):cross(n,vec3(1.,0.,0.)));
+    return mat3(u,cross(n,u),n);
+}
+vec3 anywhere(inout uint s) {
+    float z=2.*showRandom(s)-1.,a=6.2831853*showRandom(s);
+    return vec3(sqrt(max(0.,1.-z*z))*vec2(cos(a),sin(a)),z);
+}
+
+// Where it is so many seconds after it has been thrown out this way. The air
+// holds it back by the square of its speed, and drag is by how much for every
+// metre. So it comes out of the shell with a jerk and soon hardly goes on. It
+// falls as long as that lets it, and in the end at the speed `sinks`.
+vec3 flight(vec3 from,vec3 speed,float drag,float sinks,float t) {
+    float a=max(drag*length(speed),1.e-4),x=a*t;
+    float e=x<.02?t*(1.-.5*x):log(1.+x)/a;
+    float down=x<.05?t*t*(.5-x/6.):.25*t*t+.5*(t-e)/a;
+    down*=9.81;
+    float most=down/max(sinks*t,1.e-4);
+    down/=pow(1.+most*most*most,1./3.);
+    return from+speed*e+show.wind.xyz*(t-e)-vec3(0.,0.,down);
+}
+
+void main() {
+    show=ShowTable(frame.show.xy);
+    uint id=gl_GlobalInvocationID.x;
+    if(id>=show.counts.w)return;
+    mirrored=push.x==1u;
+    lensAt=frame.eye.xyz;
+    if(mirrored)lensAt.z=2.*show.clock.z-lensAt.z;
+    focal=.5*float(show.size.x)/length(frame.right.xyz);
+    uint lo=0u,hi=show.counts.x;
+    while(lo+1u<hi) {
+        uint mid=(lo+hi)/2u;
+        if(show.firsts[mid]<=id)lo=mid; else hi=mid;
+    }
+    ShowBurst b=show.bursts[lo];
+    uint i=id-show.firsts[lo],kind=b.what.x,many=b.what.y;
+    uint seed=showHash(b.what.z^showHash(i+1u));
+    float age=b.at.w,life=b.carry.w;
+    vec3 from=b.at.xyz;
+
+    // A fountain throws out its stars one after the other.
+    if(kind==FOUNTAIN || kind==FALL) {
+        float t=age-life*showRandom(seed);
+        float turn=floor(t/life);
+        if(turn<0.)return;
+        float born=age-(t-turn*life);
+        if(born<0. || born>b.more.x)return;
+        age=t-turn*life;
+        seed=showHash(seed^showHash(uint(turn)+77u));
+        if(kind==FALL)from+=b.axis.xyz*showRandom(seed);
+    }
+    life*=.86+.28*showRandom(seed);
+    float uneven=b.shape.w,drag=b.shape.y,sinks=b.shape.z;
+    vec3 way=vec3(0.,0.,1.);
+    float speed=b.shape.x*(1.-uneven*showRandom(seed));
+    vec3 second=vec3(0.);
+    float parts=1.e9;
+    if(kind==BALL || kind==CRACKLE || kind==WHIRL) {
+        // Evenly over the ball, as the stars are packed in the shell.
+        float z=1.-2.*(float(i)+.5)/float(many),a=2.3999632*float(i)+float(b.what.z&1023u);
+        way=vec3(sqrt(max(0.,1.-z*z))*vec2(cos(a),sin(a)),z);
+        way=normalize(way+.16*anywhere(seed));
+    } else if(kind==RING) {
+        float a=6.2831853*(float(i)+.3*showRandom(seed))/float(many);
+        way=around(normalize(b.axis.xyz))*vec3(cos(a),sin(a),b.axis.w*(2.*showRandom(seed)-1.));
+    } else if(kind==SPLIT) {
+        // Each breaks into four that fly crosswise.
+        uint one=i/4u,ones=max(1u,many/4u);
+        float z=1.-2.*(float(one)+.5)/float(ones),a=2.3999632*float(one)+float(b.what.z&1023u);
+        way=vec3(sqrt(max(0.,1.-z*z))*vec2(cos(a),sin(a)),z);
+        uint own=showHash(b.what.z^showHash(one+7001u));
+        way=normalize(way+.12*anywhere(own));
+        // All four are one until then.
+        life=b.carry.w*(.92+.16*showRandom(own));
+        float c=1.5707963*float(i&3u)+6.28*showRandom(own);
+        second=around(way)*vec3(cos(c),sin(c),0.)*(b.axis.w>0.?b.axis.w:24.);
+        parts=life*(.40+.06*showRandom(own));
+        speed=b.shape.x*(1.-uneven*showRandom(own));
+        if(age<parts && (i&3u)!=0u)return;
+    } else if(kind==FALL) {
+        way=normalize(vec3(.5*anywhere(seed).xy,-.25));
+    } else {
+        float c=1.-(1.-cos(b.axis.w))*showRandom(seed),a=6.2831853*showRandom(seed);
+        way=around(normalize(b.axis.xyz))*vec3(sqrt(max(0.,1.-c*c))*vec2(cos(a),sin(a)),c);
+    }
+    if(age<0. || age>life+b.trail.x)return;
+    vec3 speeds=b.carry.xyz+way*speed;
+    float curl=6.28*showRandom(seed),spin=5.+6.*showRandom(seed);
+    mat3 bent=around(way);
+
+    #define AT(t) (at((t)))
+    // Its whole way in one formula.
+    vec3 broke=parts<1.e8?flight(from,speeds,drag,sinks,parts):vec3(0.);
+    #define PLACE(t) ((t)<parts?flight(from,speeds,drag,sinks,(t)):flight(broke,second,1.6*drag,sinks,(t)-parts))
+    #define WINDS(t) (kind==WHIRL?bent*vec3(cos(curl+spin*(t)),sin(curl+spin*(t)),0.)*(b.axis.w*min(1.,(t)*1.4)):vec3(0.))
+
+    float now=min(age,life);
+    // What climbs with a shell is gone when that opens.
+    bool gone=kind==COMET && b.more.x>0. && age>b.more.x;
+    if(gone)now=b.more.x;
+    float share=now/life;
+    vec3 hue=b.hue.rgb;
+    if(b.turn.w>0.)hue=mix(hue,b.turn.rgb,smoothstep(b.turn.w-.05,b.turn.w+.05,share+.05*showRandom(seed)));
+    float bright=b.hue.w*(.75+.5*showRandom(seed))*show.wind.w;
+    float shine=smoothstep(0.,.05,age)*(1.-smoothstep(.70,1.,share));
+    if(kind==FOUNTAIN || kind==FALL)shine=1.-smoothstep(.45,1.,share);
+    if(b.trail.w>0.) {
+        // Strobes go on and off, each at its own beat.
+        float beat=fract(age*b.trail.w*(.8+.4*showRandom(seed))+showRandom(seed));
+        shine*=beat<.22?3.2:.07;
+    } else if(b.trail.w<0.) {
+        uint tick=showHash(seed^uint(age*60.));
+        shine*=.35-b.trail.w*showRandom(tick);
+    }
+    float size=b.more.y;
+    vec3 head=PLACE(now)+WINDS(now);
+
+    if(kind==CRACKLE) {
+        // It smoulders and then bursts with a snap into a few sparks.
+        float snap=life*(.25+.72*showRandom(seed));
+        if(age<snap) {
+            draw(PLACE(max(0.,now-.02)),head,hue*bright*.10,hue*bright*.16,size);
+            return;
+        }
+        float since=age-snap;
+        if(since>.16)return;
+        vec3 at=PLACE(snap);
+        float lit=bright*exp(-since*24.);
+        draw(at,at+vec3(.01),vec3(1.,.95,.82)*lit*2.4,vec3(1.,.95,.82)*lit*2.4,2.2*size);
+        for(int k=0;k<5;k++) {
+            vec3 d=anywhere(seed)*(4.6*(1.-exp(-since*26.)));
+            draw(at+.35*d,at+d,hue*lit*.4,hue*lit*1.5,.7*size);
+        }
+        return;
+    }
+    if(age<life && shine>0. && !gone) {
+        // It is nearly white when it is thrown out.
+        vec3 c=mix(vec3(1.,.96,.88),hue,smoothstep(0.,.16,age))*(bright*shine*(1.+1.6*exp(-age*9.)));
+        float back=max(0.,now-.011);
+        draw(PLACE(back)+WINDS(back),head,c,c,size);
+    }
+    int pieces=int(b.trail.z);
+    if(pieces<=0 || b.trail.x<=0.)return;
+    // The sparks that it has left behind stay where they were thrown off, sink
+    // slowly and drift, so each is counted from the burst and not from the star.
+    float rate=float(pieces)/b.trail.x;
+    int newest=int(floor(now*rate));
+    vec3 after=head;
+    float loose=b.more.z;
+    vec3 lightAfter=vec3(0.);
+    bool own=(b.what.w&OWN_HUE)!=0u,silver=(b.what.w&SILVER)!=0u;
+    for(int j=0;j<=pieces;j++) {
+        int m=newest-j;
+        if(m<0)break;
+        float left=float(m)/rate,s=age-left;
+        if(s>b.trail.x*1.02)break;
+        uint grain=showHash(seed^showHash(uint(m)*31u+5u));
+        float e=s-(1.-exp(-2.*s))*.5;
+        vec3 at=PLACE(left)+WINDS(left)+(show.wind.xyz-vec3(0.,0.,2.6))*e;
+        vec3 aside=(vec3(showRandom(grain),showRandom(grain),showRandom(grain))-.5)*(loose*(1.-exp(-1.6*s)));
+        at+=.10*aside;
+        float cool=s/b.trail.x;
+        float glow=bright*b.trail.y*pow(max(0.,1.-cool),1.7)*(.35+1.3*showRandom(grain));
+        uint tick=showHash(grain^uint(age*24.));
+        glow*=.55+.9*showRandom(tick);
+        glow*=1.-smoothstep(.86,1.,left/life);
+        vec3 c=own?mix(hue,vec3(1.,.55,.25),.35*cool):
+               silver?mix(vec3(1.,.97,.93),vec3(.80,.72,.66),cool):
+               mix(vec3(1.,.74,.36),vec3(1.,.27,.05),smoothstep(0.,.9,cool));
+        c*=glow;
+        if(j==0)lightAfter=c;
+        // A thread along its way, and loose sparks that have flown off it.
+        float thread=loose>.6?.45:1.;
+        draw(at,after,c*thread,lightAfter*thread,size*mix(.75,.5,cool));
+        if(loose>.6 && j>0) {
+            // Few of them are bright, and none stands where the next one does.
+            float part=showRandom(grain),strong=showRandom(grain);
+            vec3 off=mix(at,after,part)+aside,fall=vec3(0.,0.,.2+.4*part);
+            c*=.35+2.2*strong*strong*strong;
+            draw(off,off+fall,c,c,size*.42);
+        }
+        after=at;
+        lightAfter=c;
+    }
+}

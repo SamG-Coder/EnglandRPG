@@ -143,6 +143,7 @@ impl Grounds {
             errand: self.errand.as_mut(),
             gate: self.gate.as_mut(),
             weather: sky.weather,
+            marvel: None,
         };
         let lens = living.advance(0., around, &mut frames)?;
         let mut pose = (self.rig).compose(sky.time, 0., sky.fire, lens, Some(frames))?;

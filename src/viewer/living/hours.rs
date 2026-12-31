@@ -292,6 +292,7 @@ mod tests {
                     view,
                     lens: view,
                     weather: Default::default(),
+                    marvel: None,
                 };
                 if pressed {
                     assert!(living.press(key, around));
@@ -355,6 +356,7 @@ mod tests {
                     view,
                     lens: view,
                     weather: Default::default(),
+                    marvel: None,
                 };
                 living.sees(Some(eyes::tests::picture(&sees)), 1. / hz);
                 let mut frames = vec![walk.sample(0.)];

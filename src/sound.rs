@@ -12,6 +12,7 @@ mod output;
 mod place;
 mod record;
 mod room;
+pub mod sky;
 #[cfg(test)]
 mod tests;
 pub mod voice;

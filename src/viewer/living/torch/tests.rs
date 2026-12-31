@@ -75,6 +75,7 @@ impl Alone {
             view: self.view,
             lens,
             weather: self.weather,
+            marvel: None,
         };
         (around, &mut self.living)
     }

@@ -1,4 +1,5 @@
 #include "fire_grid.glsl"
+#include "show.glsl"
 #include "fire_reach.glsl"
 #include "torch.glsl"
 
@@ -26,7 +27,8 @@ vec3 lamplight(vec3 pos,uint kind,uint object) {
     if(kind==5u)return hornShine(p.z,atan(p.y,p.x),t+9.*own.x)*frame.town.y*(1.-smoothstep(-.09,-.04,high));
     bool morning=frame.sunSky.x>0.;
     if(own.z>.7)return vec3(0.);
-    float bed=-.20-.36*own.x;
+    // Nobody goes to bed while there are fireworks over the town.
+    float bed=showing()?-2.:-.20-.36*own.x;
     float on=morning?step(.62,own.y)*smoothstep(-.23,-.20,high)*(1.-smoothstep(-.02,.02,high)):
                      smoothstep(bed-.004,bed,high)*(1.-smoothstep(-.03,.02,high));
     // The light stands low and to one side of the wall.

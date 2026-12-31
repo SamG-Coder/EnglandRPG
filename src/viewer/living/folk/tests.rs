@@ -215,6 +215,7 @@ impl Stage {
             view: self.view,
             lens: lens.unwrap_or(self.view),
             weather: self.weather,
+            marvel: None,
         };
         let begun = Instant::now();
         (self.living.advance(dt, around, &mut self.frames)).unwrap();
@@ -239,6 +240,7 @@ impl Stage {
             view: self.view,
             lens: self.view,
             weather: self.weather,
+            marvel: None,
         };
         self.living.press(key, around)
     }

@@ -86,6 +86,7 @@ mod presentation_check;
 pub use place::{Form, Over, Place};
 mod rain;
 use pass::Pass;
+mod show;
 mod sky;
 mod stains;
 mod terrain;
@@ -172,9 +173,10 @@ struct Frame {
     lens: Vec4,
     held: UVec4,
     compass: crate::legend::compass::Words,
+    show: UVec4,
 }
 // As long as the block in shaders/frame.glsl, in rows of four words.
-const _: () = assert!(size_of::<Frame>() == 600 * 16);
+const _: () = assert!(size_of::<Frame>() == 601 * 16);
 
 #[repr(C)]
 #[derive(Copy, Clone, Pod, Zeroable)]
@@ -808,6 +810,7 @@ pub struct Renderer {
     meter: Option<meter::Meter>,
     /// The last picture of the place before, while it fades.
     held: Option<held::Held>,
+    show: Option<show::Display>,
     pub settings: Settings,
 }
 /// What a renderer has beside the place that it shows. Another place can take
@@ -996,6 +999,7 @@ impl Renderer {
             valid: false,
             last_power: 0.,
             held: None,
+            show: None,
             settings,
         };
         renderer.bind();
@@ -1143,6 +1147,7 @@ impl Renderer {
             iron,
             ripples,
             soaked,
+            show,
         } = &pose;
         let old = &self.place.pose;
         let still = *camera == old.camera
@@ -1161,7 +1166,8 @@ impl Renderer {
             && *sparks == old.sparks
             && *iron == old.iron
             && *ripples == old.ripples
-            && *soaked == old.soaked;
+            && *soaked == old.soaked
+            && *show == old.show;
         if !still {
             self.samples = 0;
         }
@@ -1369,6 +1375,7 @@ impl Renderer {
             },
             held: held::Held::frame(self.held.as_ref()),
             compass: f.legend.compass(),
+            show: UVec4::ZERO,
             torches,
             sparks,
             sight: crate::legend::sight(self.mark, self.dot, self.camera, f.output),
@@ -1538,6 +1545,16 @@ impl Renderer {
         };
         let mut frame = self.values(&since, spp, between, (blood, housed), ripples);
         frame.weather.y = self.sky.phase(&frame);
+        if let Some(now) = &self.place.pose.show {
+            let output = self.film.output;
+            if self.show.as_ref().is_none_or(|it| !it.fits(output)) {
+                let made = show::Display::new(&self.g, self.programs.dsl, output)?;
+                self.show = Some(made);
+            }
+            let display = self.show.as_mut().context("a display")?;
+            frame.show = display.collect(now, frame.view.x)?;
+        }
+        let shows = self.place.pose.show.is_some();
         f.uniform.write(&[frame])?;
         if let Some(cache) = &mut self.place.cache {
             cache.prepare()?;
@@ -1694,8 +1711,18 @@ impl Renderer {
             self.place.surveyed = true;
             fire::survey(&self.q, p, self.place.fires.len() as u32);
         }
+        let set = p.sets[self.frame_index as usize & 1];
+        if let Some(it) = self.show.as_mut().filter(|_| shows) {
+            it.mirrors(&self.q, set);
+            self.q.barrier(
+                Stage::ALL_COMMANDS,
+                Stage::ALL_COMMANDS,
+                Access::MEMORY_WRITE,
+                Access::MEMORY_READ | Access::MEMORY_WRITE,
+            );
+            bind(cmd);
+        }
         if let Some(launch) = &p.launch {
-            let set = p.sets[self.frame_index as usize & 1];
             launch.record(&self.q, p.layout, set, [w, h]);
         } else {
             dispatch(Pass::Trace);
@@ -1705,6 +1732,10 @@ impl Renderer {
         }
         self.q.stamp();
         self.q.probe("trace");
+        if let Some(it) = self.show.as_ref().filter(|_| shows) {
+            it.draws(&self.q, set);
+            bind(cmd);
+        }
         let reconstruct = s.temporal && display;
         let profiling = self.filter_ms.is_some();
         let mut timed = [false; 8];

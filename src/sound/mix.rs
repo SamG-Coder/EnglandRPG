@@ -217,6 +217,8 @@ pub(super) struct Mixer {
     pub music: music::Voice,
     /// Whoever speaks.
     pub speech: voice::Voice,
+    /// A display of fireworks.
+    pub sky: super::sky::Voices,
     /// How loud it is now, shall be, and how fast it gets there.
     tune: [f32; 3],
     current: Scene,
@@ -248,6 +250,7 @@ impl Mixer {
             left: None,
             music: music::Voice::new(rate),
             speech: voice::Voice::new(rate),
+            sky: super::sky::Voices::new(rate),
             tune: [0., 0., music::slews(rate)],
             current: Scene::default(),
             target: Scene::default(),
@@ -435,7 +438,7 @@ impl Mixer {
         let space = self.reflections.reflect(near, c.room, c.stone);
         self.tune[0] += (self.tune[1] - self.tune[0]) * self.tune[2];
         let music = self.music.sample() * self.tune[0];
-        let mix = (rain + near + space + others + music) * c.master;
+        let mix = (rain + near + space + others + music + self.sky.sample()) * c.master;
         // Transparent below the knee, even for coincident contacts.
         let limit = |x: f32| {
             if x.abs() < 0.80 {

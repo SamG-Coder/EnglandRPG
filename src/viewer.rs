@@ -205,6 +205,11 @@ fn live_step(seconds: f32) -> f32 {
 
 struct Live {
     audio: Option<crate::sound::Output>,
+    /// A display of fireworks, and how long it has been going on.
+    fireworks: Option<(std::sync::Arc<crate::show::Show>, f32)>,
+    /// What is heard of it, or whoever still reads that.
+    reads_sky: Option<std::thread::JoinHandle<Result<crate::sound::sky::Sky>>>,
+    sky: Option<crate::sound::sky::Sky>,
     /// The place that he can come to next. It goes before the card.
     locks: locks::Locks,
     /// From this the people of this place can come to live there once more.
@@ -501,7 +506,8 @@ impl Live {
                     None => living::Living::new(names, &items, file)?,
                 };
                 living.look_alike(doubles);
-                if !played {
+                // A display of fireworks begins at the same hour every time.
+                if !played || o.fireworks.is_some() {
                     living.keep_file();
                 }
                 if o.bench.is_none() && !pacing.reviewing() {
@@ -562,7 +568,14 @@ impl Live {
         let card = given.card.take().context("a card")?;
         let visits = visits.unwrap_or_else(|| visits::Visits::new(scene, footing.as_ref()));
         let rig = source.slims();
+        let fireworks = o.fireworks.as_deref().map(crate::show::Show::read);
+        let fireworks = fireworks.transpose()?.map(|show| (show, -8.));
         let mut live = Self {
+            reads_sky: (o.fireworks.as_deref())
+                .filter(|_| audio.is_some())
+                .map(crate::sound::sky::Sky::beside),
+            sky: None,
+            fireworks,
             audio,
             locks: Default::default(),
             renderer,
@@ -1145,6 +1158,7 @@ impl Live {
                 view: control,
                 lens: camera,
                 weather: self.playback.conditions(),
+                marvel: (self.fireworks.as_ref()).and_then(|(show, clock)| show.seen_from(*clock)),
             };
             living.sees(r.seen()?, looks);
             camera = living.advance(dt, around, frames)?;
@@ -1187,6 +1201,15 @@ impl Live {
         }
         if let Some(wader) = &mut self.wader {
             wader.show(&mut pose);
+        }
+        if let Some((show, clock)) = &mut self.fireworks {
+            *clock += dt;
+            // When it is over there is a pause, and it begins again.
+            if *clock > show.lasts + 40. {
+                *clock = -8.;
+            }
+            pose.show = Some(show.now(*clock));
+            crate::show::darkens(&mut pose);
         }
         let grounded = self.grounded && !swinging && panel.is_none();
         self.hears(control, dt, grounded, keys.loaded, timing);

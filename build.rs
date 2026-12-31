@@ -22,7 +22,7 @@ fn main() {
 }
 
 /// The entry points of the game. The first ones take the compiler longest.
-const SHADERS: [&str; 38] = [
+const SHADERS: [&str; 41] = [
     "support",
     "field_edges",
     "trace",
@@ -61,6 +61,9 @@ const SHADERS: [&str; 38] = [
     "atrous",
     "glass_aa",
     "counters",
+    "stars",
+    "stars_ink",
+    "stars_air",
 ];
 
 /// Every shader is a job of its own, and each core takes the next one.

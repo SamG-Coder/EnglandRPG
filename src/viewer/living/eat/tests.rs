@@ -47,6 +47,7 @@ impl Alone {
             view,
             lens: view,
             weather: Default::default(),
+            marvel: None,
         };
         (around, &mut self.living)
     }

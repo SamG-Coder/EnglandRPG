@@ -48,6 +48,8 @@ struct Controls {
     /// And for what people say.
     says: ArrayQueue<Arc<Said>>,
     said: ArrayQueue<Arc<Said>>,
+    /// And for what is heard of a display of fireworks.
+    shots: ArrayQueue<super::sky::Shot>,
     #[cfg(test)]
     callbacks: std::sync::atomic::AtomicUsize,
 }
@@ -98,6 +100,9 @@ impl Controls {
         let old = (self.says.pop()).and_then(|said| mixer.speech.begins(said));
         for said in [old, mixer.speech.ended()].into_iter().flatten() {
             self.said.force_push(said);
+        }
+        while let Some(shot) = self.shots.pop() {
+            mixer.sky.begins(shot);
         }
     }
 }
@@ -240,6 +245,7 @@ impl Output {
                 played: ArrayQueue::new(8),
                 says: ArrayQueue::new(4),
                 said: ArrayQueue::new(8),
+                shots: ArrayQueue::new(128),
                 #[cfg(test)]
                 callbacks: Default::default(),
             }),
@@ -314,6 +320,15 @@ impl Output {
 
     pub fn test_step(&mut self) {
         self.preview = true;
+    }
+
+    /// What is heard of a display of fireworks at this second of it.
+    pub fn display(&self, sky: &mut super::sky::Sky, clock: f32) {
+        let ahead = self.motion.ahead;
+        let right = ahead.cross(glam::Vec3::Z).normalize_or_zero();
+        for shot in sky.advance(clock, self.motion.eye, right) {
+            self.controls.shots.force_push(shot);
+        }
     }
 
     pub fn update(&mut self, field: Field, levels: Levels) {

@@ -1,0 +1,103 @@
+#version 460
+#define OPEN_GROUP
+#include "frame.glsl"
+#include "daylight.glsl"
+#include "cloud_layer.glsl"
+#include "show.glsl"
+
+// The smoke that every shell leaves behind, and the haze over the river. Both
+// are lit by whatever burns now. One column of it for a few points of the
+// picture, summed up from the lens on.
+ShowTable show;
+
+// Smoke rolls in on itself, so what is dense and what is thin go with the
+// puff and grow with it.
+float billow(vec3 r,float own) {
+    vec3 q=r+own*vec3(3.7,7.1,1.3);
+    float a=texture(cloudBasis,q*.19).r;
+    float b=texture(cloudBasis,q*.57+.37).g;
+    float c=texture(cloudBasis,q*1.63+.71).g;
+    return .46*a+.33*b+.21*c;
+}
+
+void main() {
+    show=ShowTable(frame.show.xy);
+    uvec2 p=gl_GlobalInvocationID.xy;
+    if(any(greaterThanEqual(p,AIR_COLUMNS)))return;
+    vec2 uv=2.*(vec2(p)+.5)/vec2(AIR_COLUMNS)-1.;
+    vec3 d=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz),o=frame.eye.xyz;
+    ShowPairs air=ShowPairs(show.rooms[2].xy);
+    uint first=(p.y*AIR_COLUMNS.x+p.x)*AIR_STOPS;
+
+    // Which puffs this column goes through, and from where to where.
+    const uint HELD=28u;
+    uint held[HELD];
+    vec2 span[HELD];
+    uint n=0u;
+    for(uint k=0u;k<show.counts.z && n<HELD;k++) {
+        vec4 it=show.puffs[k].at;
+        vec3 to=it.xyz-o;
+        float along=dot(to,d),off2=dot(to,to)-along*along,wide=1.25*it.w;
+        float left=wide*wide-off2;
+        if(left<=0. || along+wide<AIR_NEAR*.2)continue;
+        float half_=sqrt(left);
+        held[n]=k;
+        span[n]=vec2(along-half_,along+half_);
+        n++;
+    }
+    // Light that the haze sends on, by a formula for each lamp: the integral
+    // along a line of one over the square of the distance.
+    uint lamps=show.counts.y;
+    float haze=show.clock.w;
+    vec4 now=vec4(0.,0.,0.,1.);
+    const uint STEPS=4u;
+    float before=0.;
+    float ratio=pow(AIR_FAR/AIR_NEAR,1./float(AIR_STOPS*STEPS));
+    float at=AIR_NEAR;
+    vec3 dim=skyDome(vec3(0.,0.,1.)).rgb*frame.daylight.w*.5;
+    for(uint stop=0u;stop<AIR_STOPS;stop++) {
+        float start=before;
+        for(uint j=0u;j<STEPS;j++) {
+            float next=at*ratio;
+            float dt=next-before,t=.5*(next+before);
+            vec3 q=o+d*t;
+            float thick=0.,own=0.;
+            for(uint k=0u;k<n;k++) {
+                if(t<span[k].x || t>span[k].y)continue;
+                ShowPuff puff=show.puffs[held[k]];
+                vec3 r=(q-puff.at.xyz)/puff.at.w;
+                r.z*=1.12;
+                float r2=dot(r,r);
+                if(r2>1.5)continue;
+                float grain=billow(r,puff.look.y);
+                float edge=1.-smoothstep(.10,.95,r2*.8+1.9*(.58-grain));
+                thick+=puff.look.x*edge*(.35+1.3*grain);
+            }
+            if(thick>1.e-6) {
+                vec3 light=dim;
+                for(uint k=0u;k<lamps;k++) {
+                    vec3 to=show.lights[k].at.xyz-q;
+                    float w=show.lights[k].at.w;
+                    light+=show.lights[k].power.rgb/(dot(to,to)+w*w*.8+700.);
+                }
+                float keep=exp(-thick*dt);
+                now.rgb+=now.a*(1.-keep)*light*vec3(.026,.0255,.0245);
+                now.a*=keep;
+            }
+            before=next;
+            at=next;
+        }
+        if(haze>0.) {
+            vec3 sum=vec3(0.);
+            for(uint k=0u;k<lamps;k++) {
+                vec3 to=show.lights[k].at.xyz-o;
+                float along=dot(to,d),wide=.5*show.lights[k].at.w+6.;
+                float h=sqrt(max(dot(to,to)-along*along,0.)+wide*wide);
+                sum+=show.lights[k].power.rgb*((atan((before-along)/h)-atan((start-along)/h))/h);
+            }
+            float mid=o.z+d.z*.5*(start+before);
+            now.rgb+=now.a*sum*(haze*.0796*exp(-max(0.,mid)/260.));
+        }
+        air.pair[first+stop]=showPack(vec4(min(now.rgb,vec3(6.e4)),now.a));
+    }
+}

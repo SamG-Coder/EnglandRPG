@@ -278,6 +278,8 @@ pub struct Pose {
     /// far up from his soles, in metres, and what is left of it, up to one.
     pub ripples: Option<crate::renderer::Ripples>,
     pub soaked: Vec4,
+    /// A display of fireworks at this moment.
+    pub show: Option<crate::show::Now>,
 }
 
 impl Pose {
@@ -466,6 +468,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             flames: vec![],
             sparks: vec![],
             ripples: None,
+            show: None,
             soaked: Vec4::ZERO,
             iron: None,
             weather: Default::default(),

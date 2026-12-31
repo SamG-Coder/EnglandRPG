@@ -92,6 +92,7 @@ impl Pool {
             view: self.view,
             lens: self.view,
             weather: Default::default(),
+            marvel: None,
         };
         self.living.advance(dt, around, &mut frames).unwrap();
     }

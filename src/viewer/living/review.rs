@@ -96,6 +96,8 @@ enum Step {
     Play(Hands),
     /// Seconds in which he does nothing.
     Wait(f32),
+    /// The display of fireworks is at this second from here on.
+    Fireworks(f32),
     /// Every picture of so many seconds from here on is filmed: its bare
     /// pixels go where `ENGLANDRPG_FILM` says.
     Film(f32),
@@ -116,6 +118,9 @@ enum Step {
     /// The lens goes from where it is to this one in so many seconds, while
     /// the next steps are played. Then it stays there.
     Glide(Lens, f32),
+    /// The lens goes through all of these without a halt, while the next steps
+    /// are played: its second, where it is, where it looks, and its angle.
+    Drift(Vec<[f32; 8]>),
     Picture(String),
     /// Pictures of what he does next: their names, and the seconds from now.
     Pictures(Vec<(String, f32)>),
@@ -309,6 +314,36 @@ fn between<const N: usize>(a: [f32; N], b: [f32; N], way: f32) -> [f32; N] {
     std::array::from_fn(|i| a[i] + (b[i] - a[i]) * way)
 }
 
+/// A smooth way through all of the places. It neither sets off nor halts, so
+/// that a film can begin and end in the middle of it.
+fn drifts(all: &[[f32; 8]], seconds: f32) -> Lens {
+    let last = all.len() - 2;
+    let k = (all[1..=last].iter())
+        .take_while(|it| it[0] <= seconds)
+        .count();
+    let (a, b) = (all[k], all[k + 1]);
+    let long = (b[0] - a[0]).max(1e-3);
+    let t = ((seconds - a[0]) / long).clamp(0., 1.);
+    // How fast each number changes at a place, from its neighbours.
+    let speed = |k: usize, n: usize| {
+        let (from, to) = (all[k.saturating_sub(1)], all[(k + 1).min(last + 1)]);
+        (to[n] - from[n]) / (to[0] - from[0]).max(1e-3)
+    };
+    let at: [f32; 8] = std::array::from_fn(|n| {
+        let (p, q) = (speed(k, n) * long, speed(k + 1, n) * long);
+        let (t2, t3) = (t * t, t * t * t);
+        a[n] * (2. * t3 - 3. * t2 + 1.)
+            + p * (t3 - 2. * t2 + t)
+            + b[n] * (3. * t2 - 2. * t3)
+            + q * (t3 - t2)
+    });
+    Lens::Place {
+        eye: [at[1], at[2], at[3]],
+        to: [at[4], at[5], at[6]],
+        fov: at[7],
+    }
+}
+
 /// A lens that is under way from one to another.
 struct Glide {
     ends: [Lens; 2],
@@ -497,6 +532,11 @@ impl Live {
             }
             Step::Weather(weather) => {
                 self.playback.weather = *weather;
+                true
+            }
+            Step::Fireworks(second) => {
+                let (_, clock) = self.fireworks.as_mut().context("no display")?;
+                *clock = *second;
                 true
             }
             Step::State(by) => {
@@ -726,6 +766,7 @@ impl Live {
                 true
             }
             Step::Glide(..)
+            | Step::Drift(_)
             | Step::Fly(_)
             | Step::Picture(_)
             | Step::Pictures(_)
@@ -762,6 +803,7 @@ impl Live {
         let mut begun = 0;
         let mut due: Vec<(String, u32)> = vec![];
         let mut glide: Option<Glide> = None;
+        let mut drift: Option<(Vec<[f32; 8]>, u32)> = None;
         let mut times = times::Times::default();
         let mut flight = flight::Flight::default();
         let mut tape = None;
@@ -814,7 +856,12 @@ impl Live {
             }
             let living = self.living.as_mut().context("no living village")?;
             match (&step, living.lens) {
-                (Step::Lens(_), _) => glide = None,
+                (Step::Lens(_), _) => (glide, drift) = (None, None),
+                (Step::Drift(all), _) => {
+                    ensure!(all.len() > 1, "a lens drifts between two places at least");
+                    drift = Some((all.clone(), i));
+                    self.renderer.cut();
+                }
                 (Step::Glide(to, length), from) => {
                     let ends = [from.context("a lens glides from another one")?, *to];
                     glide = Some(Glide {
@@ -828,6 +875,9 @@ impl Live {
             if let Some(glide) = &glide {
                 let lens = glide.after((i - glide.begun) as f32 * dt);
                 living.lens = Some(lens.context("a lens glides to one of its kind")?);
+            }
+            if let Some((all, begun)) = &drift {
+                living.lens = Some(drifts(all, (i - begun) as f32 * dt));
             }
             // An image that the window does not take is drawn again.
             let mut attempts = 0;

@@ -678,6 +678,7 @@ mod tests {
             view,
             lens: view,
             weather: Default::default(),
+            marvel: None,
         }
     }
 

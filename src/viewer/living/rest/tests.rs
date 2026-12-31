@@ -50,6 +50,7 @@ impl Stage {
             view: self.control,
             lens: self.control,
             weather: Default::default(),
+            marvel: None,
         };
         (&mut self.living, around)
     }

@@ -260,6 +260,7 @@ mod tests {
                 view,
                 lens: view,
                 weather: Default::default(),
+                marvel: None,
             };
             assert!(living.press(K::KeyZ, around));
             (living.parish.man.drawn, living.cue().map(|cue| cue.0))
@@ -290,6 +291,7 @@ mod tests {
                 view,
                 lens: view,
                 weather: Default::default(),
+                marvel: None,
             };
             let mut frames = vec![crate::people::tests::level(0.).sample(0.)];
             living.advance(0., around, &mut frames).unwrap();

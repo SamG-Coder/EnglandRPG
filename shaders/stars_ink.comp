@@ -1,0 +1,140 @@
+#version 460
+#define OPEN_GROUP
+#include "frame.glsl"
+#include "daylight.glsl"
+#include "show.glsl"
+
+// Makes a picture of the sums of the stars, and of that picture smaller and
+// smaller ones, which come back as the glare round everything bright.
+layout(push_constant) uniform Push { uvec4 push; }; // what to do, and at which size
+ShowTable show;
+ShowPairs film;
+
+vec3 texel(uvec2 full,uint level,ivec2 p) {
+    uvec2 s=showSize(full,level);
+    p=clamp(p,ivec2(0),ivec2(s)-1);
+    return showOpen(film.pair[showBegin(full,level)+uint(p.y)*s.x+uint(p.x)]).rgb;
+}
+vec3 between(uvec2 full,uint level,vec2 at) {
+    ivec2 p=ivec2(floor(at-.5));
+    vec2 f=at-.5-vec2(p);
+    return mix(mix(texel(full,level,p),texel(full,level,p+ivec2(1,0)),f.x),
+               mix(texel(full,level,p+ivec2(0,1)),texel(full,level,p+ivec2(1)),f.x),f.y);
+}
+
+// The stars of heaven. Nobody lights a street here, so there are many.
+vec3 heaven(vec3 d,float pixel) {
+    if(d.z<=0.)return vec3(0.);
+    vec3 a=abs(d);
+    vec3 q=a.x>a.y && a.x>a.z?vec3(d.yz/a.x,d.x>0.?0.:1.):a.y>a.z?vec3(d.xz/a.y,d.y>0.?2.:3.):vec3(d.xy/a.z,4.);
+    const float CELLS=74.;
+    vec2 g=(q.xy*.5+.5)*CELLS;
+    ivec2 c=ivec2(floor(g));
+    vec3 sum=vec3(0.);
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
+        ivec2 n=c+ivec2(x,y);
+        uint s=showHash(uint(n.x+400)*7919u^showHash(uint(n.y+400)*104729u^uint(q.z)*31u));
+        vec2 at=vec2(n)+vec2(showRandom(s),showRandom(s));
+        float rank=showRandom(s);
+        float bright=.020*pow(max(rank,.004),-.62);
+        if(rank>.62)continue;
+        vec2 off=(g-at)*(2./CELLS)/pixel;
+        float r=.62+.22*min(1.,bright*3.);
+        float w=exp(-dot(off,off)/(r*r));
+        if(w<.004)continue;
+        float warm=showRandom(s),twinkle=1.+.35*sin(show.clock.x*(3.+5.*showRandom(s))+40.*warm);
+        sum+=mix(vec3(.72,.84,1.),vec3(1.,.86,.68),warm*warm)*(min(bright,.55)*w*twinkle);
+    }
+    return sum*smoothstep(.02,.22,d.z);
+}
+
+void finish() {
+    uvec2 p=gl_GlobalInvocationID.xy,size=show.size.xy;
+    if(any(greaterThanEqual(p,size)))return;
+    uint i=p.y*size.x+p.x;
+    ShowSums sums=ShowSums(show.rooms[0].xy);
+    vec3 c=vec3(sums.sum[3u*i],sums.sum[3u*i+1u],sums.sum[3u*i+2u])/SHOW_STEPS;
+    sums.sum[3u*i]=0u;
+    sums.sum[3u*i+1u]=0u;
+    sums.sum[3u*i+2u]=0u;
+    vec2 at=(vec2(p)+.5)*vec2(frame.film.xy)/vec2(size)-frame.jitter.xy;
+    ivec2 q=clamp(ivec2(floor(at+.5)),ivec2(0),ivec2(frame.film.xy)-1);
+    float there=guide[indexOf(uvec2(q))].w;
+    if(there<=0.) {
+        vec2 uv=2.*(vec2(p)+.5)/vec2(size)-1.;
+        vec3 d=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
+        vec4 air=showAir(show,(vec2(p)+.5)/vec2(size),AIR_FAR);
+        float pixel=2.*length(frame.right.xyz)/float(size.x);
+        c+=heaven(d,pixel)*(air.a*air.a*skyOpen(d)*skyOpen(d));
+    }
+    film.pair[i]=showPack(vec4(min(c,vec3(3000.)),0.));
+}
+void down() {
+    uvec2 size=show.size.xy;
+    uint level=push.y;
+    uvec2 s=showSize(size,level),p=gl_GlobalInvocationID.xy;
+    if(any(greaterThanEqual(p,s)))return;
+    const float W[4]=float[4](.125,.375,.375,.125);
+    vec3 sum=vec3(0.);
+    for(int y=0;y<4;y++)for(int x=0;x<4;x++) {
+        vec3 c=texel(size,level-1u,2*ivec2(p)+ivec2(x-1,y-1));
+        // A single point counts for no more than a good part of its light.
+        if(level==1u)c=min(c,vec3(220.));
+        sum+=W[x]*W[y]*c;
+    }
+    film.pair[showBegin(size,level)+p.y*s.x+p.x]=showPack(vec4(sum,0.));
+}
+// From the smallest up. Each takes on what is wider than it.
+void up() {
+    uvec2 size=show.size.xy;
+    uint level=push.y;
+    uvec2 s=showSize(size,level),p=gl_GlobalInvocationID.xy;
+    if(any(greaterThanEqual(p,s)))return;
+    vec2 at=(vec2(p)+.5)*.5;
+    vec3 wide=.25*between(size,level+1u,at)
+        +.125*(between(size,level+1u,at+vec2(1.,0.))+between(size,level+1u,at-vec2(1.,0.))
+              +between(size,level+1u,at+vec2(0.,1.))+between(size,level+1u,at-vec2(0.,1.)))
+        +.0625*(between(size,level+1u,at+vec2(1.))+between(size,level+1u,at-vec2(1.))
+               +between(size,level+1u,at+vec2(1.,-1.))+between(size,level+1u,at-vec2(1.,-1.)));
+    uint i=showBegin(size,level)+p.y*s.x+p.x;
+    film.pair[i]=showPack(vec4(showOpen(film.pair[i]).rgb+.86*wide,0.));
+}
+void mirror() {
+    uint side=show.size.z;
+    uvec2 p=gl_GlobalInvocationID.xy;
+    if(any(greaterThanEqual(p,uvec2(side))))return;
+    uint i=p.y*side+p.x;
+    ShowSums sums=ShowSums(show.rooms[1].xy);
+    vec4 c=vec4(sums.sum[4u*i],sums.sum[4u*i+1u],sums.sum[4u*i+2u],sums.sum[4u*i+3u])/SHOW_STEPS;
+    for(uint k=0u;k<4u;k++)sums.sum[4u*i+k]=0u;
+    float y=dot(c.rgb,vec3(.2126,.7152,.0722));
+    float far=y>1.e-5?100.*c.w/y:1.e5;
+    // A star is far brighter than the screen can show it, and what the waves
+    // spread of it is still bright.
+    c.rgb*=show.clock.y/(1.+.35*y);
+    // The smoke round each burst shines too, and that is most of what water
+    // far away shows of it.
+    vec2 v=(vec2(p)+.5)/float(side)*2.-1.;
+    float r2=dot(v,v);
+    if(r2<1.) {
+        vec3 d=vec3(v*sqrt(2.-r2),1.-r2);
+        vec3 eye=vec3(frame.eye.xy,2.*show.clock.z-frame.eye.z);
+        for(uint k=0u;k<show.counts.y;k++) {
+            vec3 to=show.lights[k].at.xyz-eye;
+            float along=dot(to,d);
+            if(along<=0.)continue;
+            float off2=dot(to,to)-along*along,wide=show.lights[k].at.w+14.;
+            c.rgb+=show.lights[k].power.rgb*show.lights[k].power.w*exp(-off2/(.55*wide*wide));
+        }
+    }
+    ShowPairs(show.rooms[1].zw).pair[i]=showPack(vec4(min(c.rgb,vec3(3000.)),min(far,6.e4)));
+}
+
+void main() {
+    show=ShowTable(frame.show.xy);
+    film=ShowPairs(show.rooms[0].zw);
+    if(push.x==0u)finish();
+    else if(push.x==1u)down();
+    else if(push.x==2u)up();
+    else mirror();
+}

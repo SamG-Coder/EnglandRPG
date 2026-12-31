@@ -36,6 +36,19 @@ impl Live {
             if let Some(wader) = &mut self.wader {
                 audio.blow = wader.heard(control).or(audio.blow);
             }
+            if let Some(done) = self.reads_sky.take_if(|it| it.is_finished()) {
+                self.sky = match done.join() {
+                    Ok(Ok(sky)) => Some(sky),
+                    Ok(Err(reason)) => {
+                        eprintln!("The fireworks are not heard: {reason:#}");
+                        None
+                    }
+                    Err(_) => None,
+                };
+            }
+            if let (Some(sky), Some((_, clock))) = (&mut self.sky, &self.fireworks) {
+                audio.display(sky, *clock);
+            }
         }
     }
 

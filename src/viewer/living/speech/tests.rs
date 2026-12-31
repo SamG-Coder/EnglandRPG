@@ -62,6 +62,7 @@ impl Stage {
             dt,
             passed: 0.,
             weather: Default::default(),
+            marvel: None,
             cue: &mut it.cue,
             passage: &mut it.passage,
             moved: &mut it.moved,
@@ -83,6 +84,7 @@ impl Stage {
             view: self.view,
             lens: self.view,
             weather: Default::default(),
+            marvel: None,
         };
         self.living.press(key, around);
     }

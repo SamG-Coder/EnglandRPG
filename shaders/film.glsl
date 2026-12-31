@@ -1,6 +1,17 @@
 layout(set=1,binding=3,rgba16f) readonly uniform image2D reconstructed;
 #include "sky_coverage.glsl"
 #include "sparks.glsl"
+#include "show.glsl"
+
+// The smoke of a display before what is seen here, and the haze that it lights.
+vec3 throughSmoke(vec3 hdr,vec2 p,vec2 size) {
+    if(!showing())return hdr;
+    vec2 film=(p+.5)*vec2(frame.film.xy)/size-frame.jitter.xy;
+    ivec2 at=clamp(ivec2(floor(film+.5)),ivec2(0),ivec2(frame.film.xy)-1);
+    float far=guide[indexOf(uvec2(at))].w;
+    vec4 air=showAir(ShowTable(frame.show.xy),(p+.5)/size,far>0.?far:AIR_FAR);
+    return hdr*air.a+air.rgb;
+}
 
 // Part of the light of a sun in the picture spreads over all of it inside a
 // lens, as in an eye. By the general formula of the CIE for the glare of a
@@ -47,6 +58,7 @@ bool readFilm(out ivec2 p,out ivec2 size,out vec3 srgb) {
     if(supplement)hdr=resolveSky(inside && skyCutout(localPixel),p,size,samplePixel,hdr);
     if(!inside)return false;
     hdr=withSparks(hdr,vec2(p),vec2(size))+lensVeil(vec2(p),vec2(size));
+    hdr=throughSmoke(hdr,vec2(p),vec2(size));
     srgb=toDisplay(rainFilm(hdr,uint(p.y*size.x+p.x)));
     return true;
 }

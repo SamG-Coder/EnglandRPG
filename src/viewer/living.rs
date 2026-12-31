@@ -162,6 +162,8 @@ pub(super) struct Now<'a> {
     pub dt: f32,
     pub passed: f64,
     pub weather: crate::weather::Sample,
+    /// Something in the sky that everybody looks at, and seconds since then.
+    pub marvel: Option<(Vec3, f32)>,
     cue: &'a mut Option<(&'static str, f32)>,
     passage: &'a mut Option<Passage>,
     /// Where he is from the next picture on, and what he looks at there. Only
@@ -382,6 +384,7 @@ pub(super) struct Around<'a> {
     pub view: scene::Camera,
     pub lens: scene::Camera,
     pub weather: crate::weather::Sample,
+    pub marvel: Option<(Vec3, f32)>,
 }
 
 impl Around<'_> {
@@ -578,6 +581,7 @@ macro_rules! now {
             dt: $dt,
             passed: $it.passed,
             weather: $around.weather,
+            marvel: $around.marvel,
             cue: &mut $it.cue,
             passage: &mut $it.passage,
             moved: &mut $it.moved,
@@ -1522,6 +1526,7 @@ impl Live {
             view: self.renderer.camera,
             lens: self.renderer.camera,
             weather: self.playback.conditions(),
+            marvel: None,
         };
         let done = living.press(k, around);
         let page = living.wants_page().map(menu::Page::Pack);
@@ -1701,6 +1706,7 @@ mod tests {
             view,
             lens: view,
             weather: Default::default(),
+            marvel: None,
         };
         let walk = crate::people::tests::level(0.);
         first
@@ -1791,6 +1797,7 @@ mod tests {
                     view,
                     lens: view,
                     weather: Default::default(),
+                    marvel: None,
                 };
                 let mut frames = vec![walk.sample(0.)];
                 it.advance(0.5, around, &mut frames).unwrap();

@@ -34,6 +34,7 @@ mod replay;
 #[cfg(test)]
 mod room_test;
 mod scene;
+mod show;
 mod site;
 mod sound;
 #[cfg(test)]
@@ -75,6 +76,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
   --warmup 0 --power 1 --exposure 0 --adapter NAME
   --weather fair|overcast|drizzle|rain|downpour|clearing|shower
+  --fireworks FILE  a display over the place, see src/show.rs
   --mute  disable live sound     --soundtrack  mix 60 Hz Village route to WAV
   --phase 0..1 --wind SECONDS --rebuild --uniform --micromap auto|0..6
   --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
@@ -163,6 +165,7 @@ struct Options {
     time: motion::Time,
     weather: weather::Weather,
     mute: bool,
+    fireworks: Option<PathBuf>,
     soundtrack: bool,
     sequence: replay::Sequence,
     animate: bool,
@@ -220,6 +223,7 @@ impl Options {
             time: motion::Time::default(),
             weather: weather::Weather::default(),
             mute: false,
+            fireworks: None,
             soundtrack: false,
             sequence: replay::Sequence::default(),
             animate: false,
@@ -425,6 +429,7 @@ impl Options {
                 "--phase" => s.time = motion::Time::at(next()?.parse()?),
                 "--weather" => s.weather = next()?.parse()?,
                 "--mute" => s.mute = true,
+                "--fireworks" => s.fireworks = Some(next()?.into()),
                 "--soundtrack" => s.soundtrack = true,
                 "--wind" => wind = Some(next()?.parse()?),
                 "--rebuild" => s.settings.rebuild = true,

@@ -6,6 +6,7 @@ use crate::{
     parish::Act,
     people::{
         Walk,
+        mouth::Bite,
         speech::{Gesture, Line, Speaking},
     },
 };
@@ -101,6 +102,49 @@ impl Gossip {
         (1..all).filter(free).collect()
     }
 
+    /// Everybody looks up to it, each a little later than the other and not
+    /// quite to the same point, and many a mouth stands open.
+    fn marvels(&mut self, at: Vec3, since: f32, now: &Now, frames: &mut [Frame]) {
+        let parish = &now.parish;
+        let all = frames.iter_mut().zip(now.cast);
+        for (k, (frame, who)) in all.enumerate().take(self.walks.len()).skip(1) {
+            let far = frame.root.distance(now.lens.eye);
+            if far > SEEN || parish.hidden.contains(who) || parish.is_dead(who) {
+                continue;
+            }
+            let own = |n: u32| (dice(k, n) % 1000) as f32 / 1000.;
+            let to = at + Vec3::new(own(1) - 0.5, own(2) - 0.5, own(3) - 0.5) * 40.;
+            let late = 0.25 + 0.7 * own(4);
+            let head = &mut self.heads[k];
+            if head.share <= 0. {
+                head.looks = to;
+            } else if since > late {
+                let step = (now.dt * (1.6 + 1.8 * own(5))).min(1.);
+                head.looks = head.looks.lerp(to, step);
+            }
+            head.share = (head.share + now.dt / TURNS).min(1.);
+            let wonder = if own(6) < 0.6 {
+                0.02 + 0.13 * own(7)
+            } else {
+                0.
+            };
+            let comes = ((since - late) / 0.4).clamp(0., 1.);
+            let open = wonder * comes * (1. - (since - late - 1.) / 2.5).clamp(0., 1.);
+            let how = Speaking {
+                mouth: Bite {
+                    jaw: open,
+                    aside: 0.,
+                    lips: 3. * open,
+                },
+                lean: 0.10 * (own(8) - 0.5),
+                looks: Some((head.looks, head.share)),
+                ..Speaking::default()
+            };
+            let time = f64::from(frame.time);
+            self.walks[k].speaks(frame, &how, time);
+        }
+    }
+
     /// Those who stand together: a chain of neighbours leads from each of them
     /// to all the others. Whoever stands alone is left out.
     fn companies(all: impl Iterator<Item = (usize, Vec3)>) -> Vec<Vec<usize>> {
@@ -125,6 +169,10 @@ impl System for Gossip {
     }
 
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
+        if let Some((at, since)) = now.marvel {
+            self.marvels(at, since, now, frames);
+            return Ok(());
+        }
         // Nobody goes on talking beside a fight.
         let idle = if now.fights() {
             vec![]

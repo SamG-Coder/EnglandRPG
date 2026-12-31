@@ -286,6 +286,7 @@ uint branch;
 float branchOffset;
 #define FIRE_CONNECTION
 #include "hearth.glsl"
+#include "show_light.glsl"
 #include "apertures.glsl"
 #include "water.glsl"
 #include "foam.glsl"
@@ -360,6 +361,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         bool met=branch>0u && level==0u || traceFrom(o,d,level==0u?EPS:0.,10000.,false,h);
         beheld=0xffu;
         if(branch>0u && level==0u)h=firstHit;
+        if(!met && level>0u && deltaEvent && showing())L+=weight*mirroredShow(d,1.e6);
         if(!met){
             if(frame.daylight.w>0.) {
                 float balance=level==0 || deltaEvent ? 1. : mis(previous,1./SUN_OMEGA);
@@ -456,6 +458,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             break;
         }
         vec3 pos=o+h.t*d;
+        if(level>0u && deltaEvent && showing())L+=weight*mirroredShow(d,h.t);
         // Hot charcoal can also be found by continuation rays. It is
         // separate from the volume proposal. Composite the primary
         // surface after denoising, preserving the very thin fissures.
@@ -692,6 +695,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
            fabricLayer(objects[h.objectID].flags)==LINEN_LAYER)
             L+=weight*linenSun(h,s,o+h.t*d,sunDirection(xi));
         if(frame.climate.y>0.)connectFire(pos,h,s,wo,weight,share,level==0u,L,highlight.rgb);
+        if(showing() && level<4u)connectShow(pos,h,s,wo,weight,share,level==0u,L,highlight.rgb);
         if(last)break;
         vec2 u=random2();
         if(liveCamera && level==0)u=stratified(branch,branches,0x1e35a7bdu);
