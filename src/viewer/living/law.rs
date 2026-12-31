@@ -308,10 +308,7 @@ impl Law {
         }
         let him = now.view.eye.truncate();
         while let Some(it) = self.lines.pop_front() {
-            let at = |who: &String| {
-                let it = now.parish.folk.get(who).filter(|it| it.awake())?;
-                Some(Vec2::from(it.at))
-            };
+            let at = |who: &String| minds::at(now, who).filter(|_| minds::up(now, who));
             let Some(from) = at(&it.who).filter(|_| now.cast.contains(&it.who)) else {
                 continue;
             };
