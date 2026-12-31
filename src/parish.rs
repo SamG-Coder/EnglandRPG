@@ -48,7 +48,7 @@ pub use beat::{Beat, Met};
 pub use begin::{Beginning, beginnings};
 pub use bounty::Cell;
 pub use calling::{Calling, Never, Service, Task};
-pub use cast::Cast;
+pub use cast::{Cast, Role};
 pub use court::{Court, is_officer};
 pub use death::Reason;
 pub use debt::Debt;
@@ -78,7 +78,7 @@ pub use watch::{GUARDS, LORD, Post, from_barn};
 pub use wet::FIRE;
 pub use witness::{CALL, SHOUT, TALK, Witness};
 pub use work::{DOUGH, Job, REAPERS, Shut, Wage};
-pub use yard::ties;
+pub use yard::{Place as Ground, ties};
 
 use anyhow::{Result, ensure};
 pub use money::Purse;
@@ -207,6 +207,9 @@ pub struct Parish {
     pub hauls: Vec<route::Haul>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paid: Option<route::Paid>,
+    /// The places that this start can show.
+    #[serde(skip)]
+    pub open: BTreeSet<Place>,
     #[serde(default = "debt::first")]
     pub debts: Vec<Debt>,
     /// When there was last put bread and ale on the table at home.
@@ -313,6 +316,7 @@ impl Parish {
             owed: BTreeMap::new(),
             hauls: vec![],
             paid: None,
+            open: BTreeSet::new(),
             debts: debt::first(),
             laid: None,
             taken_off: BTreeMap::new(),

@@ -57,6 +57,24 @@ impl Lock {
         Self::out_of(from).find(|it| it.to == to)
     }
 
+    /// How many of them lie between two places.
+    pub fn hops(from: Place, to: Place) -> Option<usize> {
+        let mut known = vec![(from, 0)];
+        let mut i = 0;
+        while let Some(&(here, far)) = known.get(i) {
+            if here == to {
+                return Some(far);
+            }
+            for lock in Self::out_of(here) {
+                if known.iter().all(|it| it.0 != lock.to) {
+                    known.push((lock.to, far + 1));
+                }
+            }
+            i += 1;
+        }
+        None
+    }
+
     /// What has to be added to a place here for the same place in the measures
     /// of another one, through as many locks as lie between them.
     pub fn through(from: Place, to: Place) -> Option<Vec3> {

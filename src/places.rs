@@ -3,7 +3,7 @@
 //! travels goes on with the same options, turned to the place where he comes.
 use crate::{
     Options,
-    parish::{Cast, Horse, JOURNEY, Kinds, Moment, Parish, Place, route::ROUTES},
+    parish::{Cast, Horse, JOURNEY, Kinds, Moment, Parish, Place, Role, route::ROUTES},
 };
 use anyhow::{Context, Result, ensure};
 use std::path::{Path, PathBuf};
@@ -100,6 +100,34 @@ impl Options {
         Ok(())
     }
 
+    /// Whoever drives through this place has the same body there as in the
+    /// others, and the same horses, whichever cast names them.
+    fn brings_carriers(&self, cast: &mut Cast, place: Place, old: &Cast) {
+        let mut others = vec![];
+        for route in ROUTES.iter().filter(|it| it.goes_through(place)) {
+            if others.is_empty() {
+                let sites = self
+                    .places
+                    .iter()
+                    .filter_map(|it| Cast::read(&it.cast).ok());
+                others = std::iter::once(old.clone()).chain(sites).collect();
+            }
+            let named = |all: &[Role], who: &str| all.iter().find(|it| it.who == who).cloned();
+            if named(&cast.men, &route.driver).is_none() {
+                let mut all = others.iter();
+                cast.men
+                    .extend(all.find_map(|it| named(&it.men, &route.driver)));
+            }
+            for horse in route.horses() {
+                if named(&cast.beasts, horse).is_none() {
+                    let mut all = others.iter();
+                    cast.beasts
+                        .extend(all.find_map(|it| named(&it.beasts, horse)));
+                }
+            }
+        }
+    }
+
     /// The same with all horses. He can still come with any of them.
     pub fn turns_to(&mut self, place: Place, now: Moment) -> Result<()> {
         let mut cast = self.site(place)?.opens()?;
@@ -114,14 +142,7 @@ impl Options {
                 cast.beasts.push(beast.clone());
             }
         }
-        // Whoever drives through both places has the same body there.
-        for role in &old.men {
-            let mut routes = ROUTES.iter().filter(|it| it.driver == role.who);
-            let drives = routes.any(|it| it.goes_through(place));
-            if drives && cast.men.iter().all(|it| it.who != role.who) {
-                cast.men.push(role.clone());
-            }
-        }
+        self.brings_carriers(&mut cast, place, old);
         let here = self.here();
         let at = self.places.iter().position(|it| it.place == place);
         let site = self.places.remove(at.context("a place")?);
@@ -171,6 +192,11 @@ impl Options {
     pub fn go_on_where_saved(&mut self) -> Result<()> {
         if self.places.is_empty() && self.seasons.is_none() {
             return Ok(());
+        }
+        if let Some(old) = self.cast.clone() {
+            let mut cast = old.clone();
+            self.brings_carriers(&mut cast, self.here(), &old);
+            self.lives(cast);
         }
         let Some(file) = crate::viewer::saved_in(self) else {
             return Ok(());

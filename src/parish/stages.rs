@@ -69,7 +69,10 @@ impl Parish {
         let Some((from, to)) = of(from).zip(of(to)) else {
             return;
         };
+        // Whoever goes with a carrier comes no faster than that one, even on the
+        // back of one of his ponies.
         let rides = self.mounted.is_some() || self.rope.is_some();
+        let rides = rides && self.paid.is_none();
         for next in from.min(to) + 1..=from.max(to) {
             if self.owed.remove(&next).is_none() {
                 let stop = &STOPS[next];

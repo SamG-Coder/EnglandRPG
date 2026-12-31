@@ -347,7 +347,9 @@ impl Parish {
     /// The one who takes him on from this place, and what he wants for it. None
     /// if nobody does, or he has taken him already.
     pub fn may_set_out(&self) -> Option<(&'static str, u32)> {
-        let begins = JOURNEY.begins(self.place)?;
+        let begins = JOURNEY
+            .begins(self.place)
+            .filter(|_| !self.has_the_road_north())?;
         let leg = begins.here();
         (self.travels.is_none()).then_some((leg.guide.as_str(), leg.fare()))
     }

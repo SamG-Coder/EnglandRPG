@@ -21,6 +21,17 @@ pub(crate) struct Stand {
     pub down: bool,
 }
 
+impl Stand {
+    /// He goes on in a place whose measures lie so far from these.
+    pub fn shift(&mut self, by: Vec3) {
+        self.eye += by;
+        self.gait.shift(by);
+        self.frame.shift(by);
+        let course = self.course.take();
+        self.course = course.map(|it| it.shifted(by.truncate()));
+    }
+}
+
 /// Where somebody is while it is decided who has a room.
 #[derive(Clone, Copy)]
 pub(crate) struct Whereabouts {

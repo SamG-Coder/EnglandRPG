@@ -1,7 +1,7 @@
 //! The people of the parish: where each of them is, what he does there, and
 //! what others can ask about him.
 use super::{Moment, Parish, Rounds};
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -72,6 +72,21 @@ pub struct Stand {
     /// takes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub touches: bool,
+}
+
+impl Errand {
+    /// The same in a place whose measures lie so far from these.
+    pub fn shifted(self, by: Vec3) -> Self {
+        let post = self.post.map(|post| Stand {
+            looks: (Vec3::from(post.looks) + by).into(),
+            ..post
+        });
+        Self {
+            to: (Vec2::from(self.to) + by.truncate()).into(),
+            post,
+            ..self
+        }
+    }
 }
 
 impl Person {

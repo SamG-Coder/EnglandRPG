@@ -5,33 +5,58 @@ use crate::{
     parish::{Date, Lock},
     viewer::living::folk::tests::Stage,
 };
+use std::cell::Cell;
 
 const JOHN: usize = 2;
-const HORSES: [&str; 3] = ["bay", "brown", "grey"];
+const SIMON: usize = 3;
+const HORSES: [&str; 6] = ["bay", "brown", "grey", "carrier", "bethocs", "garron"];
+
+thread_local! {
+    /// Whose road a test is about.
+    static ROAD: Cell<&'static str> = const { Cell::new("york") };
+}
+
+fn road() -> &'static str {
+    ROAD.get()
+}
 
 fn route() -> &'static Route {
-    Route::of("york").unwrap()
+    Route::of(road()).unwrap()
+}
+
+/// The number of the driver in every cast of these tests.
+fn driver() -> usize {
+    if road() == "york" { JOHN } else { SIMON }
 }
 
 /// Tuesday the 5th of September.
-fn tuesday(hour: f64) -> Moment {
+pub fn tuesday(hour: f64) -> Moment {
     let (year, month, day) = (1368, 9, 5);
     Moment::at(Date { year, month, day }, hour)
 }
 
 /// Everything of a place that the road needs, with him at this point.
-fn place(place: Place, at: Vec2) -> Stage {
+pub fn place(place: Place, at: Vec2) -> Stage {
     let second = match place {
         Place::York => "york-peter-drax",
         _ => "nicholas",
     };
-    let mut it = Stage::real(&["william", second, "john-carter"], place, at);
+    // Whoever drives through it comes along, whatever the cast says.
+    let mut cast = vec!["william", second, "john-carter"];
+    if !matches!(place, Place::Wharram | Place::Way) {
+        cast.push("simon-tait");
+    }
+    if Route::of("mounth").is_some_and(|it| it.goes_through(place)) {
+        cast.push("bethoc");
+    }
+    let mut it = Stage::real(&cast, place, at);
     let men = it.living.cast.len();
     let mut horses = herd(&HORSES, &mut it.floor);
     horses.walks = (0..men).map(|_| it.bout.duel.walk(0)).collect();
     horses.walk = horses.walks.first().cloned();
     horses.men = men;
     horses.hauls = Hauler::all(place, &it.living.cast, &mut it.floor);
+    horses.droves = drove::Drover::all(place, &it.living.cast, &horses.all);
     it.living.systems.horses = horses;
     it.living.may_reach(Place::ALL.to_vec());
     it
@@ -49,7 +74,9 @@ fn village(hour: f64) -> Stage {
 }
 
 fn hauler(it: &Stage) -> &Hauler {
-    &it.living.systems.horses.hauls[0]
+    let mut all = it.living.systems.horses.hauls.iter();
+    all.find(|it| it.route.id == road())
+        .expect("he drives here")
 }
 
 fn here(it: &Stage) -> &Here {
@@ -64,12 +91,12 @@ fn axle(it: &Stage) -> Vec2 {
 /// Nothing of note happens on the way until the cart is so far.
 fn is_so_far(it: &mut Stage, gone: f32) {
     let parish = &mut it.living.parish;
-    let left = gone - parish.haul("york").unwrap().gone;
+    let left = gone - parish.haul(road()).unwrap().gone;
     parish.now = parish.now.after(f64::from(left / route().pace) * 15.);
-    let haul = parish.haul("york").unwrap().clone();
+    let haul = parish.haul(road()).unwrap().clone();
     let [at, way] = haul.run().at(parish.place, gone).unwrap();
     parish.stood = Some([at.extend(0.), way.extend(-0.05)].map(Into::into));
-    parish.hauled("york", gone);
+    parish.hauled(road(), gone);
     it.living.systems.horses.forget();
     it.view = it.living.stands(&it.floor);
     it.draw(0.);
@@ -91,20 +118,22 @@ fn sets_out(it: &mut Stage, hz: f32) {
     it.run(hz, 1.);
     looks_at_the_seat(it);
     let hint = it.living.hint();
+    let who = parish::PEOPLE[&route().driver].known();
+    let ends = format!(" with {who} for {}", written(route().fare()));
     assert!(
-        hint.starts_with("X   Ride ") && hint.ends_with(" with John Carter for 1d"),
+        hint.starts_with("X   Ride ") && hint.ends_with(&ends),
         "{hint}"
     );
     assert!(it.press(K::KeyX));
     it.run(hz, 16.);
     assert!(hauler(it).he.sits() && here(it).guide_up >= 1.);
-    assert!(it.living.parish.sits_with("york"));
+    assert!(it.living.parish.sits_with(road()));
 }
 
 /// The cart goes on until it is over the next lock.
 fn goes_over(it: &mut Stage, hz: f32) -> Stage {
     let from = it.living.parish.place;
-    let haul = it.living.parish.haul("york").unwrap();
+    let haul = it.living.parish.haul(road()).unwrap();
     let all: Vec<_> = haul.run().places().collect();
     let to = all[all.iter().position(|it| *it == from).unwrap() + 1];
     let lock = Lock::between(from, to).unwrap();
@@ -126,26 +155,26 @@ fn goes_over(it: &mut Stage, hz: f32) -> Stage {
     let mut there = place(to, Vec2::new(0., 1.));
     there.living.parish = it.living.waits_behind(lock);
     there.draw(0.);
-    let frames = [0, JOHN].map(|i| it.at(i));
+    let frames = [0, driver()].map(|i| it.at(i));
     let axle = self::axle(it);
     let speed = here(it).speed;
     let before = it.crosses(there, lock);
     let by = lock.shift().truncate();
     // What they leave has neither of them any more.
     assert!(hauler(&before).here.is_none() && !hauler(&before).has_him());
-    assert!(before.living.parish.hidden.contains("john-carter"));
-    let bay = &before.living.systems.horses.all[0];
-    assert!(bay.last.is_none() && bay.stands.is_none());
+    assert!(before.living.parish.hidden.contains(&route().driver));
+    let horse = &before.living.systems.horses.all[here(it).horse];
+    assert!(horse.last.is_none() && horse.stands.is_none());
     assert_eq!(it.living.parish.place, to);
     it.draw(1. / hz);
     // The next picture goes on from the last one.
-    for (was, i) in frames.iter().zip([0, JOHN]) {
+    for (was, i) in frames.iter().zip([0, driver()]) {
         let step = it.at(i).distance(*was + by);
         assert!(step < 2.5 / hz + 0.01, "{i}: {step}");
     }
     let now = self::axle(it);
     assert!(now.distance(axle + by) < 2.5 / hz + 0.01);
-    assert!((here(it).speed - speed).abs() < 0.2 && it.living.parish.sits_with("york"));
+    assert!((here(it).speed - speed).abs() < 0.2 && it.living.parish.sits_with(road()));
     before
 }
 
@@ -155,7 +184,7 @@ fn everybody_is_once(it: &Stage) {
     let all = &it.living.systems.horses.all;
     let parish = &it.living.parish;
     for (i, horse) in all.iter().enumerate() {
-        let drawn = hauler(it).draws() == Some(i);
+        let drawn = it.living.systems.horses.theirs(parish).contains(&i);
         if parish.is_hitched(&horse.own.id) {
             assert!(drawn || horse.dress == GONE, "{}", horse.own.id);
         }
@@ -461,4 +490,105 @@ fn he_walks_beside_the_cart_through_a_lock() {
     let far = axle(&it).distance(before + lock.shift().truncate());
     assert!(far < 0.05, "{far}");
     assert!(here(&it).speed > 1. && it.living.parish.paid.is_none());
+}
+
+/// He is on the road north, beside the cart of Simon or another one that waits
+/// for a guest there, in this place at this hour.
+fn north(road: &'static str, there: Place, hour: f64) -> Stage {
+    ROAD.set(road);
+    let route = route();
+    let mut it = place(there, Vec2::new(0., 1.));
+    it.living.parish.man.purse = parish::Purse::of(4000);
+    it.living.parish.now = tuesday(hour);
+    it.living.parish.pass(0., false);
+    let haul = it.living.parish.haul(road).unwrap();
+    assert_eq!(haul.place(), there);
+    let [at, way] = route.leg(haul.leg).at(there, STANDS).unwrap();
+    it.moves(at - 3. * way.perp());
+    it.draw(0.);
+    it
+}
+
+#[test]
+fn simon_takes_him_from_york_to_the_yard_by_the_tay() {
+    let mut it = north("north", Place::York, 8.);
+    // The older journey does not wait for him any more.
+    assert!(it.living.systems.horses.carrier.is_none());
+    sets_out(&mut it, 60.);
+    goes_over(&mut it, 60.);
+    goes_over(&mut it, 60.);
+    assert_eq!(
+        (it.living.parish.place, it.living.parish.days_owed()),
+        (Place::Wear, 5)
+    );
+    // At the cross they stand for a while, and then he goes on with him.
+    is_so_far(&mut it, route().leg(0).long() - 6.);
+    it.run(60., 12.);
+    let haul = it.living.parish.haul("north").unwrap().clone();
+    assert!(haul.leg == 1 && !haul.goes && here(&it).speed == 0.);
+    assert!(hauler(&it).he.sits() && here(&it).guide_up >= 1.);
+    let stands = axle(&it);
+    it.run(60., 30.);
+    assert!(it.living.parish.haul("north").unwrap().goes);
+    assert!(here(&it).leg == 1 && axle(&it).distance(stands) > 3.);
+    // The road goes on where it was, and nobody has turned round.
+    assert!(hauler(&it).he.sits() && it.living.parish.sits_with("north"));
+    goes_over(&mut it, 60.);
+    is_so_far(&mut it, route().leg(1).long() - 4.);
+    it.run(60., 8.);
+    assert!(here(&it).leg == 2 && !it.living.parish.haul("north").unwrap().goes);
+    // He gets down there, and they wait as long as he is near.
+    assert!(it.press(K::KeyX));
+    it.run(60., 8.);
+    assert!(!it.living.keeps_him() && it.living.parish.paid.as_ref().unwrap().leg == 2);
+    let stands = axle(&it);
+    it.run(60., 40.);
+    assert!(axle(&it).distance(stands) < 0.05);
+    looks_at_the_seat(&mut it);
+    assert_eq!(it.living.hint(), "X   Climb up");
+    assert!(it.press(K::KeyX));
+    it.run(60., 20.);
+    assert!(hauler(&it).he.sits() && here(&it).speed > 1.);
+    goes_over(&mut it, 60.);
+    is_so_far(&mut it, route().leg(2).long() - 6.);
+    it.run(60., 12.);
+    // That is as far as a cart goes.
+    assert_eq!(it.living.hint(), "X   Get down");
+    assert!(it.press(K::KeyX));
+    it.run(60., 8.);
+    assert!(it.living.parish.paid.is_none() && !it.living.keeps_him());
+    let away = it.view.eye.truncate() + 20. * here(&it).cart.way();
+    it.moves(away);
+    it.view = chase::control(it.view.eye, here(&it).cart.way().extend(0.));
+    it.run(60., 10.);
+    assert!(here(&it).leg == 3, "{}", here(&it).leg);
+    assert_eq!(it.living.parish.days_owed(), 5 + 7 + 7);
+}
+
+#[test]
+fn the_cart_comes_after_whoever_walks_ahead() {
+    let mut it = north("north", Place::York, 8.);
+    sets_out(&mut it, 60.);
+    it.run(60., 5.);
+    assert!(it.press(K::KeyX));
+    it.run(60., 7.);
+    let (stands, way) = (here(&it).gone, here(&it).cart.way());
+    let horse = it.living.systems.horses.all[here(&it).horse].at();
+    it.moves(horse + 6. * way + 1.5 * way.perp());
+    it.run(60., 5.);
+    assert!((here(&it).gone - stands).abs() < 0.1);
+    // He goes on in steps, and stands between them.
+    for step in 1..=8 {
+        it.moves(horse + (6. + 2. * step as f32) * way + 1.5 * way.perp());
+        it.run(60., 1.6);
+    }
+    it.run(60., 6.);
+    let gone = here(&it).gone - stands;
+    assert!(
+        (14. ..18.5).contains(&gone) && here(&it).speed.abs() < 0.05,
+        "{gone}"
+    );
+    assert!(it.living.parish.paid.is_some());
+    looks_at_the_seat(&mut it);
+    assert_eq!(it.living.hint(), "X   Climb up");
 }

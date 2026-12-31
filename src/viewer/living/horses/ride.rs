@@ -477,6 +477,12 @@ impl Horses {
                 reins = ponies.reins(reins, &self.all);
             }
         }
+        for drove in &mut self.droves {
+            drove.agrees(parish, dt, &mut self.all, floor);
+            if self.ride.as_ref().is_some_and(Ride::is_steady) {
+                reins = drove.reins(parish, reins, &self.all);
+            }
+        }
         let ride = self.ride.as_mut()?;
         let horse = &mut self.all[ride.who];
         if ride.is_on() {
@@ -580,19 +586,20 @@ impl Horses {
     pub fn calls_out(&mut self) -> Vec<(String, [Vec2; 2])> {
         let mut all = (self.carrier.as_mut()).map_or_else(Vec::new, Carrier::calls_out);
         all.extend(self.hauls.iter_mut().filter_map(Hauler::calls_out));
+        all.extend(self.droves.iter_mut().filter_map(Drover::calls_out));
         all
     }
 
     /// Who is not in this place any more from the next picture on, once.
     pub fn sends_away(&mut self) -> Vec<&'static str> {
-        (self.hauls.iter_mut())
-            .filter_map(Hauler::sends_away)
-            .collect()
+        let hauls = self.hauls.iter_mut().filter_map(Hauler::sends_away);
+        let droves = self.droves.iter_mut().filter_map(Drover::sends_away);
+        hauls.chain(droves).collect()
     }
 
     /// He sleeps beside a carrier who goes on for a while.
     pub fn is_asleep(&self) -> bool {
-        self.hauls.iter().any(Hauler::is_asleep)
+        self.hauls.iter().any(Hauler::is_asleep) || self.droves.iter().any(Drover::is_asleep)
     }
 
     pub fn ends_leg(&self) -> bool {
@@ -618,13 +625,15 @@ impl Horses {
         let sits = carrier.filter_map(|it| it.rider(cast, floor));
         let ponies = self.ponies.iter().filter_map(|it| it.rider(cast));
         let hauls = self.hauls.iter().filter_map(|it| it.rider(cast, floor));
-        sits.chain(ponies).chain(hauls).collect()
+        let droves = self.droves.iter().filter_map(|it| it.rider(cast));
+        sits.chain(ponies).chain(hauls).chain(droves).collect()
     }
 
     /// T on such a seat is meant for it, and not for the clock.
     pub fn dozes(&mut self, now: &mut Now) -> bool {
         let carrier = self.carrier.as_mut().is_some_and(|it| it.dozes(now));
-        carrier || self.hauls.iter_mut().any(|it| it.dozes(now))
+        let hauls = self.hauls.iter_mut().any(|it| it.dozes(now));
+        carrier || hauls || self.droves.iter_mut().any(|it| it.dozes(now))
     }
 
     pub fn way(&self) -> Option<Way> {
@@ -674,12 +683,19 @@ impl Horses {
             let off = Offer {
                 at: eye.with_z(eye.z - 1.5),
                 reach: 1.,
-                line: "Get off",
+                line: if now.parish.paid.as_ref().is_some_and(|it| it.up) {
+                    "Get off       T   Sleep"
+                } else {
+                    "Get off"
+                },
                 id: OFF,
             };
             return Vec::from_iter(matches!(ride.part, Part::Rides).then_some(off));
         }
         let near = |(who, horse): (usize, &Horse)| {
+            if now.parish.is_hitched(&horse.own.id) {
+                return None;
+            }
             if (self.lead.as_ref()).is_some_and(|lead| lead.who != who) || !horse.own.is_ridden() {
                 return None;
             }
@@ -730,7 +746,11 @@ impl Horses {
         if id >= SADDLE {
             return self.saddles(id - SADDLE, now).map(|()| true);
         }
-        let who = id - ON;
+        self.gets_on(id - ON, now)
+    }
+
+    /// He goes to her side and gets on.
+    pub fn gets_on(&mut self, who: usize, now: &mut Now) -> Result<bool> {
         let [at, _] = self.beside(who);
         let approach = Approach::find(now.floor, now.view.eye, at);
         let Some(approach) = approach.filter(|_| now.floor.clear(at)) else {

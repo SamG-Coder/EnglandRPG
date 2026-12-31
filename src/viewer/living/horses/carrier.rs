@@ -17,6 +17,7 @@ use rest::Approach;
 
 mod boat;
 mod cart;
+pub(super) mod drove;
 mod events;
 pub(super) mod ponies;
 pub(super) mod route;
@@ -252,6 +253,11 @@ impl Carrier {
             aside: Vec3::ZERO,
             eye: None,
         })
+    }
+
+    /// The number of the one who takes him along, among all people.
+    pub fn guide(&self) -> usize {
+        self.guide
     }
 
     /// The number of the horse before the cart.

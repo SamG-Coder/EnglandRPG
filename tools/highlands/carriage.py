@@ -119,7 +119,7 @@ def halts(york, galtres, border):
                               days=[still('rows', 'bay-boat', 'C')], rounds=[whose('gillecrist', 'rows')]))
 
 
-def goes_round(line, boxes, room=ROOM):
+def goes_round(line, boxes, room=ROOM, turns=4000, enough=1.):
     """The same way, bent softly aside wherever something stands too near to it.
     Both ends stay where they are."""
     line = np.array(line, float)
@@ -133,7 +133,7 @@ def goes_round(line, boxes, room=ROOM):
         middle = .5*(boxes[i, :2]+boxes[i, 2:])
         way = np.where(far[k, i, None] > 1e-3, by[k, i], p-middle)
         return far[k, i], way/np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-9)
-    for turn in range(4000):
+    for turn in range(turns):
         far, way = off(line)
         push = np.maximum(room+.05-far, 0.)[:, None]*way
         line[1:-1] += .5*push[1:-1]+.12*(.5*(line[:-2]+line[2:])-line[1:-1])+.004*(own-line)[1:-1]
@@ -141,7 +141,7 @@ def goes_round(line, boxes, room=ROOM):
     least = off(dense)[0].min()
     print('  the nearest stone is', round(float(least), 2), 'm away, and the way goes', round(float(np.abs(line-own).max()), 2), 'm aside')
     # ride.py keeps them off the path, and a pony is .7 wide.
-    assert least > 1.
+    assert least > enough
     return line
 
 
