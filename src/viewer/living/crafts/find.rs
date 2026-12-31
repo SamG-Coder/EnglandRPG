@@ -133,7 +133,7 @@ fn find_the_crafts() {
             palm: three(&reach["palm"]),
             elbow: [0.25, 0.30, -0.92],
             trunk: found[0].trunk,
-            grip: 0.,
+            grip: reach["grip"].as_f64().unwrap_or(0.) as f32,
         };
         let end = found[last].at;
         let own = [key(0.), key(0.5 * end), key(end)];

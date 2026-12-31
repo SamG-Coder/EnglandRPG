@@ -475,3 +475,41 @@ fn nobody_reaps_or_speaks_of_it_when_the_harvest_is_over() {
         assert!(there[&at] > 100, "{at:?} {}", there[&at]);
     }
 }
+
+/// How many grown people somebody sees who stands in the middle of the lane,
+/// out of doors and near enough, hour by hour on the working days of a week. It
+/// reads the files as they are now, without another build.
+#[test]
+#[ignore = "prints how full the lane is"]
+fn count_the_lane() {
+    let read = |name: &str| std::fs::read_to_string(format!("assets/life/{name}.json")).unwrap();
+    let rounds = Rounds::of(&read("places"), &read("rounds")).unwrap();
+    const LANE: Vec2 = Vec2::new(4., 14.);
+    const SEES: f32 = 48.;
+    let grown = |who: &str| PEOPLE[who].age > 14;
+    let outside = |place: &Place| {
+        let inside = ["bed", "table", "hearth", "hall"].iter();
+        !inside.into_iter().any(|role| place.id.ends_with(role)) && place.does != Act::Away
+    };
+    for quarter in 22..80 {
+        let hour = f64::from(quarter) / 4.;
+        let mut sum = [0; 2];
+        let mut least = usize::MAX;
+        for day in [5, 6, 7, 9, 11, 12, 13, 15] {
+            let now = on(day, hour);
+            let days = Days::around(now);
+            let mut here = [0; 2];
+            for (i, round) in rounds.rounds.iter().enumerate() {
+                let due = rounds.due_in(&days, i, now, false);
+                let (at, does) = rounds.whereabouts(&days, i, now);
+                let sees = at.distance(LANE) < SEES && grown(&round.who);
+                let seen = sees && (does.is_none() || outside(&rounds.places[due.place]));
+                here[usize::from(does.is_none())] += usize::from(seen);
+            }
+            least = least.min(here[0] + here[1]);
+            sum = [sum[0] + here[0], sum[1] + here[1]];
+        }
+        let [stay, walk] = sum.map(|n| f64::from(n as u32) / 8.);
+        println!("{hour:5.2}  there {stay:4.1}  on the way {walk:4.1}  at least {least}");
+    }
+}

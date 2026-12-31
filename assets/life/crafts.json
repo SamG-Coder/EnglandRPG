@@ -1,5 +1,5 @@
 {
- "about": "What the hands of the villagers do in the places of their day. All of it is as he sees it himself, who looks towards -Y and has his left at +X, in metres. 'keys' are moments of one round of the work: where his right hand is, which way the thing runs from there, where the palm looks and the elbow wants to be, how far he turns to his left and stoops, and how far along the thing the hand is. They are found by a search (src/viewer/living/crafts/find.rs) from 'wish', where 'tip' is the point that the far end of the thing has to reach. 'left' says how much farther along the same thing the left hand is, 'other' are the keys of a left hand with something of its own, wished for in 'reach'. A thing without keys hangs from his hand. 'where' says who does what in which place, and 'brings' what somebody has with him who comes from one. A place of a house is named by what it is. All movements are R from how such tools are used today, and who does what where is C after the work of each person in assets/story/residents.json.",
+ "about": "What the hands of the villagers do in the places of their day. All of it is as he sees it himself, who looks towards -Y and has his left at +X, in metres. 'keys' are moments of one round of the work: where his right hand is, which way the thing runs from there, where the palm looks and the elbow wants to be, how far he turns to his left and stoops, and how far along the thing the hand is. They are found by a search (src/viewer/living/crafts/find.rs) from 'wish', where 'tip' is the point that the far end of the thing has to reach. 'left' says how much farther along the same thing the left hand is, 'other' are the keys of a left hand with something of its own, 'second' is that thing, and 'thread' how long the thread of a spindle is, wished for in 'reach'. A thing without keys hangs from his hand. 'where' says who does what in which place, and 'brings' what somebody has with him who comes from one. A place of a house is named by what it is. All movements are R from how such tools are used today, and who does what where is C after the work of each person in assets/story/residents.json.",
  "crafts": [
   {"id": "sweep", "deep": 0.38, "basis": "R, birch brooms are in pictures of the time", "thing": "broom", "tip": 1.3, "left": -0.38, "round": [0.485, -0.477],
    "wish": [
@@ -87,15 +87,33 @@
     {"along": [-0.013, -0.036, 0.999], "at": 0.0, "elbow": [-0.041, -0.256, -0.966], "grip": -0.006, "hand": [-0.3, -0.384, 1.129], "palm": [0.821, -0.143, -0.553], "trunk": [-0.004, 0.23]},
     {"along": [-0.013, -0.036, 0.999], "at": 0.5, "elbow": [-0.041, -0.256, -0.966], "grip": -0.006, "hand": [-0.3, -0.384, 1.129], "palm": [0.821, -0.143, -0.553], "trunk": [-0.004, 0.23]}
    ]},
-  {"id": "pail", "basis": "R, water was carried by hand from pond and spring", "thing": "pail", "hangs": 0.262, "walks": true},
+  {"id": "pail", "basis": "R, water was carried by hand from pond and spring", "thing": "pail-carried", "hangs": 0.425, "walks": true},
   {"id": "sheaf", "basis": "R, sheaves were carried on the shoulder where no cart went", "thing": "sheaf", "shoulder": 0.05, "walks": true},
+  {"id": "basket", "basis": "E for baskets with lids of rods. R, bread went home from the common oven in them", "thing": "basket-lid", "hangs": 0.322, "walks": true},
+  {"id": "spin", "deep": 0.12, "basis": "E, distaffs and spindles were found in York and Perth, and women are drawn who spin as they stand (docs/history/tools.md). R for the hands", "thing": "spindle", "second": "distaff", "thread": [0.16, 0.72], "tip": -0.25, "reach": {"hand": [0.2, -0.24, 1.1], "along": [0.1, -0.25, 0.96], "palm": [1.0, 0.0, 0.0], "grip": 0.52}, "round": [0.009, -0.002],
+   "wish": [
+    {"at": 0.0, "hand": [-0.1, -0.36, 1.24], "tip": [-0.1, -0.36, 0.99], "trunk": [0.0, 0.08]},
+    {"at": 4.4, "hand": [-0.13, -0.38, 1.32], "tip": [-0.13, -0.38, 1.07], "trunk": [0.0, 0.06]},
+    {"at": 5.6, "same": 0}
+   ],
+   "keys": [
+    {"along": [-0.002, -0.002, 1.0], "at": 0.0, "elbow": [-0.316, 0.508, -0.801], "grip": 0.0, "hand": [-0.1, -0.36, 1.24], "palm": [0.737, 0.421, -0.528], "trunk": [-0.0, 0.08]},
+    {"along": [0.0, 0.0, 1.0], "at": 4.4, "elbow": [-0.302, 0.349, -0.887], "grip": 0.0, "hand": [-0.131, -0.38, 1.324], "palm": [0.796, 0.256, -0.548], "trunk": [-0.0, 0.06]},
+    {"along": [-0.002, -0.002, 1.0], "at": 5.6, "elbow": [-0.316, 0.508, -0.801], "grip": 0.0, "hand": [-0.1, -0.36, 1.24], "palm": [0.737, 0.421, -0.528], "trunk": [-0.0, 0.08]}
+   ],
+   "other": [
+    {"along": [0.096, -0.325, 0.941], "at": 0.0, "elbow": [0.008, 0.631, -0.776], "grip": 0.52, "hand": [0.203, -0.248, 1.116], "palm": [0.909, 0.095, -0.406], "trunk": [-0.001, 0.08]},
+    {"along": [0.097, -0.327, 0.94], "at": 2.8, "elbow": [-0.001, 0.141, -0.99], "grip": 0.52, "hand": [0.202, -0.248, 1.117], "palm": [0.988, -0.005, -0.154], "trunk": [0.0, 0.079]},
+    {"along": [0.096, -0.325, 0.941], "at": 5.6, "elbow": [0.008, 0.631, -0.776], "grip": 0.52, "hand": [0.203, -0.248, 1.116], "palm": [0.909, 0.095, -0.406], "trunk": [-0.001, 0.08]}
+   ]},
   {"id": "ale", "basis": "R, a wooden cup", "food": "ale-cup"},
   {"id": "bread", "basis": "R, bread at the meals", "food": "loaf"}
  ],
  "where": [
-  {"place": "yard", "who": "woman", "does": ["sweep", "pail", "fork", "sweep"]},
+  {"place": "yard", "who": "old-woman", "does": ["spin"]},
+  {"place": "yard", "who": "woman", "does": ["sweep", "spin", "fork"]},
   {"place": "yard", "who": "man", "does": ["fork", "rake", "pitch"]},
-  {"place": "yard", "who": "child", "does": ["sweep", "pail"]},
+  {"place": "yard", "who": "child", "does": ["sweep"]},
   {"place": "hall", "who": "woman", "does": ["sweep", "sweep"]},
   {"place": "strips", "who": "anybody", "does": ["reap", "reap", "rake"]},
   {"place": "stubble", "who": "anybody", "does": ["rake"]},
@@ -109,11 +127,24 @@
   {"place": "ford", "who": "anybody", "does": ["pail"]},
   {"place": "alehouse", "who": "anybody", "does": ["ale"]},
   {"place": "baulk", "who": "anybody", "does": ["bread", "ale"]},
+  {"place": "corner-south", "who": "old-woman", "does": ["spin"]},
+  {"place": "corner-south", "who": "woman", "does": ["nothing", "spin", "nothing"]},
+  {"place": "corner-lane", "who": "old-woman", "does": ["spin"]},
+  {"place": "corner-lane", "who": "woman", "does": ["nothing", "spin", "nothing"]},
+  {"place": "corner-west", "who": "old-woman", "does": ["spin"]},
+  {"place": "corner-west", "who": "woman", "does": ["nothing", "spin", "nothing"]},
+  {"place": "corner-north", "who": "old-woman", "does": ["spin"]},
+  {"place": "corner-north", "who": "woman", "does": ["nothing", "spin", "nothing"]},
+  {"place": "corner-east", "who": "old-woman", "does": ["spin"]},
+  {"place": "corner-east", "who": "woman", "does": ["nothing", "spin", "nothing"]},
+  {"place": "green", "who": "old-woman", "does": ["spin"]},
   {"place": "green", "who": "old", "does": ["staff"]}
  ],
  "brings": [
   {"from": "ford", "does": "pail"},
   {"from": "pond", "does": "pail"},
+  {"from": "common-oven", "does": "basket"},
+  {"from": "oven-wait", "does": "basket"},
   {"from": "sheaves", "to": "rick", "does": "sheaf"}
  ]
 }

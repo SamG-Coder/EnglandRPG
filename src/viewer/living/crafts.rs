@@ -13,7 +13,10 @@ use crate::{
 };
 use glam::{Mat4, Quat};
 use serde::Deserialize;
-use std::sync::{Arc, LazyLock};
+use std::{
+    f32::consts::FRAC_PI_2,
+    sync::{Arc, LazyLock},
+};
 
 #[cfg(test)]
 mod find;
@@ -31,9 +34,17 @@ const BREATHES: [f32; 2] = [3., 8.];
 const APART: f32 = 0.09;
 /// Seconds from one draught or bite to the next.
 const SIPS: [f32; 2] = [9., 24.];
+/// Which part of the spindle its thread is.
+const THREAD: usize = 2;
+/// The craft of whoever only stands there.
+const NOTHING: &str = "nothing";
 /// From this age on somebody is old, and up to this one a child. R
 const OLD: u32 = 60;
 const CHILD: u32 = 14;
+/// The share of a round in which the thread grows, and how fast the spindle
+/// turns, in radians a second.
+const DRAWN: f32 = 0.8;
+const TURNS: f32 = 17.;
 /// How deep he stoops at the most, if the craft does not say it.
 const DEEPEST: f32 = 0.5;
 
@@ -45,6 +56,7 @@ enum Who {
     Woman,
     Child,
     Old,
+    OldWoman,
 }
 
 impl Who {
@@ -59,6 +71,7 @@ impl Who {
             Self::Woman => !it.is_man() && grown,
             Self::Child => it.age <= CHILD,
             Self::Old => it.age >= OLD,
+            Self::OldWoman => it.age >= OLD && !it.is_man(),
         }
     }
 }
@@ -110,6 +123,13 @@ struct Craft {
     /// The left hand holds something else, or nothing.
     #[serde(default)]
     other: Vec<Moment>,
+    /// What the left hand has, if that is a thing of its own.
+    #[serde(default)]
+    second: Option<String>,
+    /// The first one turns on a thread below the right hand, and the thread
+    /// grows from the one length to the other until it is wound up.
+    #[serde(default)]
+    thread: Option<[f32; 2]>,
     /// It hangs from his fist by so much, and he can walk with it.
     #[serde(default)]
     hangs: Option<f32>,
@@ -180,7 +200,11 @@ static ALL: LazyLock<Book> = LazyLock::new(|| {
         places: Vec<Where>,
         brings: Vec<Brings>,
     }
-    let it: File = serde_json::from_str(BOOK).expect("the crafts of the village");
+    // The search can try something new without another build.
+    let own = std::env::var("CRAFTS").ok().filter(|_| cfg!(test));
+    let own = own.and_then(|path| std::fs::read_to_string(path).ok());
+    let text = own.as_deref().unwrap_or(BOOK);
+    let it: File = serde_json::from_str(text).expect("the crafts of the village");
     let keys = |it: &Craft| [Craft::keys(&it.keys), Craft::keys(&it.other)];
     Book {
         keys: it.crafts.iter().map(keys).collect(),
@@ -227,7 +251,14 @@ fn choices(who: &str, place: &str, day: i64) -> Vec<usize> {
     let first = (chance(&[who, place], day) * it.does.len() as f32) as usize;
     let order = (0..it.does.len()).map(|k| &it.does[(first + k) % it.does.len()]);
     let number = |id: &String| ALL.crafts.iter().position(|craft| craft.id == *id);
+    // Some do nothing there on some days.
+    let order = order.take_while(|id| *id != NOTHING);
     order.filter_map(number).collect()
+}
+
+/// Whether his hands are free there today.
+pub(super) fn is_idle(who: &str, place: &str, day: i64) -> bool {
+    choices(who, place, day).is_empty()
 }
 
 /// Where somebody is in a movement that comes again and again.
@@ -268,12 +299,13 @@ pub(super) fn holds(
     frame: &mut Frame,
 ) -> Option<(&'static str, Mat4)> {
     let (k, craft) = named(craft)?;
-    let has = takes(k, turn.0, part(0., 1., share), walk, frame)?;
+    let [has, _] = takes(k, turn.0, part(0., 1., share), walk, frame)?;
     Some((craft.thing.as_deref()?, has))
 }
 
-/// Both hands and the trunk at a moment of a craft. Returns where the thing is.
-fn takes(k: usize, at: f32, share: f32, walk: &Walk, frame: &mut Frame) -> Option<Mat4> {
+/// Both hands and the trunk at a moment of a craft. Returns where the things
+/// of the right and of the left hand are.
+fn takes(k: usize, at: f32, share: f32, walk: &Walk, frame: &mut Frame) -> Option<[Mat4; 2]> {
     let (craft, [right, left]) = (&ALL.crafts[k], &ALL.keys[k]);
     let last = right.last()?;
     let key = if craft.still {
@@ -299,7 +331,15 @@ fn takes(k: usize, at: f32, share: f32, walk: &Walk, frame: &mut Frame) -> Optio
     trunk.deep *= share;
     trunk.turn *= share;
     hold(walk, frame, trunk, [Some(held), other]);
-    Some(placed(frame, held.thing))
+    Some([held, other.unwrap_or(held)].map(|it| placed(frame, it.thing)))
+}
+
+/// How long the thread is at this share of a round, and how far the spindle has
+/// turned, in radians.
+fn spins([short, long]: [f32; 2], at: f32, end: f32) -> [f32; 2] {
+    let wound = 1. - part(DRAWN * end, end, at);
+    let drawn = part(0., DRAWN * end, at).min(wound);
+    [short + (long - short) * drawn, TURNS * at]
 }
 
 /// One of them at his work.
@@ -316,6 +356,9 @@ struct Hands {
     /// Where the thing is in this picture, and where it lies until he has it.
     thing: Option<Mat4>,
     lies: Option<Mat4>,
+    /// What his left hand has, and the thread.
+    second: Option<Mat4>,
+    thread: Option<Mat4>,
 }
 
 impl Hands {
@@ -331,6 +374,8 @@ impl Hands {
             meal: Meal::default(),
             thing: None,
             lies: None,
+            second: None,
+            thread: None,
         }
     }
 
@@ -486,10 +531,20 @@ impl System for Crafts {
                 it.goes_on(end, now.dt);
             }
             let share = part(0., 1., it.share);
-            let Some(has) = takes(it.craft, it.at, share, walk, frame) else {
+            let Some([mut has, second]) = takes(it.craft, it.at, share, walk, frame) else {
                 continue;
             };
-            it.thing = Some(it.lies.map_or(has, |lies| blend(lies, has, share)));
+            let lain = |has| it.lies.map_or(has, |lies| blend(lies, has, share));
+            if let Some(thread) = craft.thread {
+                let [long, turned] = spins(thread, it.at, end);
+                let hand = has.w_axis.truncate();
+                let grows = Mat4::from_scale(Vec3::new(1., 1., long * share));
+                has = Mat4::from_translation(hand - long * Vec3::Z);
+                it.thread = Some(lain(has) * grows);
+                has *= Mat4::from_rotation_z(turned);
+            }
+            it.second = craft.second.as_ref().map(|_| lain(second));
+            it.thing = Some(lain(has));
         }
         Ok(())
     }
@@ -503,6 +558,12 @@ impl System for Crafts {
                 it.meal.show(holder, objects);
             } else if let (Some(name), Some(at)) = (&craft.thing, it.thing) {
                 objects.put(name, holder, at);
+                if let Some(thread) = it.thread {
+                    objects.part(name, holder, THREAD, thread);
+                }
+                if let (Some(name), Some(at)) = (&craft.second, it.second) {
+                    objects.put(name, holder, at);
+                }
             }
         }
     }
@@ -559,14 +620,14 @@ impl Hands {
 /// The pail in his right hand, up to `share`, while he stoops with it as far as
 /// the ground, up to `low`.
 pub(super) fn pail(walk: &Walk, frame: &mut Frame, share: f32, low: f32) -> Mat4 {
-    let hangs = named("pail").and_then(|(_, it)| it.hangs).unwrap_or(0.26);
+    let hangs = named("pail").and_then(|(_, it)| it.hangs).unwrap_or(0.42);
     let low = part(0., 1., low);
     hung(hangs, walk, frame, [part(0., 1., share), low, 1. - low])
 }
 
 /// It stands on the ground there.
 pub(super) fn stands(at: Vec2, front: Vec2, floor: &Footing) -> Mat4 {
-    let turn = Quat::from_rotation_z(front.y.atan2(front.x) + std::f32::consts::FRAC_PI_2);
+    let turn = Quat::from_rotation_z(front.y.atan2(front.x) + FRAC_PI_2);
     Mat4::from_rotation_translation(turn, at.extend(floor.ground_height(at)))
 }
 
@@ -592,7 +653,8 @@ fn hung(hangs: f32, walk: &Walk, frame: &mut Frame, [share, low, up]: [f32; 3]) 
     trunk.turn *= share;
     hold(walk, frame, trunk, [Some(held), None]);
     let hand = placed(frame, held.thing).w_axis.truncate();
-    let front = frame.facing.unwrap_or(Quat::IDENTITY);
+    // Its handle runs along the fist.
+    let front = frame.facing.unwrap_or(Quat::IDENTITY) * Quat::from_rotation_z(FRAC_PI_2);
     let ground = frame.root.z;
     let high = ground.max(hand.z - hangs - 0.02);
     // It stands on the ground until he has lifted it.
@@ -625,7 +687,7 @@ mod tests {
                 assert!(apart < 1e-3, "{id} jumps by {apart} m");
             }
         }
-        let known = |id: &String| ALL.crafts.iter().any(|it| it.id == *id);
+        let known = |id: &String| id == NOTHING || ALL.crafts.iter().any(|it| it.id == *id);
         assert!(ALL.places.iter().all(|it| it.does.iter().all(known)));
         assert!(ALL.brings.iter().all(|it| known(&it.does)));
     }

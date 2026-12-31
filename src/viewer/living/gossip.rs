@@ -60,6 +60,13 @@ pub(super) struct Gossip {
     all: BTreeMap<usize, Company>,
 }
 
+/// He has nothing in his hands that he would need them for.
+fn is_free(now: &Now, k: usize) -> bool {
+    let (who, day) = (&now.cast[k], now.parish.now.day_number());
+    let place = now.parish.folk.get(who).map(|it| it.place.as_str());
+    place.is_none_or(|place| crafts::is_idle(who, place, day))
+}
+
 fn dice(a: usize, b: u32) -> usize {
     let x = (a as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ u64::from(b).wrapping_mul(0xd6e8);
     ((x ^ (x >> 31)).wrapping_mul(0xbf58_476d_1ce4_e5b9) >> 33) as usize
@@ -154,7 +161,8 @@ impl System for Gossip {
                 head.share = (head.share + now.dt / TURNS).min(1.);
                 if own && head.hand.is_none() && it.line.seconds > 2. {
                     let all = [None, Some(Gesture::Open), Some(Gesture::Calm), None];
-                    head.hand = all[dice(k, it.turn) % all.len()];
+                    let free = is_free(now, k);
+                    head.hand = all[dice(k, it.turn) % all.len()].filter(|_| free);
                 }
                 let up = own && head.hand.is_some() && it.at < it.line.seconds - 0.4;
                 let step = now.dt / LIFTS;

@@ -122,12 +122,13 @@ impl System for Favours {
 
     fn offers(&self, now: &Now) -> Vec<Offer> {
         let busy = self.at.is_some() || self.walk.is_none() || now.parish.asked.is_some();
-        if busy || !now.at_peace() {
-            return vec![];
-        }
-        let Some((_, full, [from, to])) = Self::water(now) else {
+        let Some((_, full, [from, to])) = Self::water(now).filter(|_| !busy) else {
             return vec![];
         };
+        // With a full pail in his hand he is not free for anything else.
+        if now.fights() || !full && !now.at_peace() {
+            return vec![];
+        }
         let ([goal, _], reach) = if full { (to, YARD) } else { (from, REACH) };
         let eye = now.view.eye;
         if goal.distance(eye.truncate()) > reach {
@@ -258,4 +259,4 @@ impl System for Favours {
     }
 }
 
-const PAIL: &str = "pail";
+const PAIL: &str = "pail-carried";
