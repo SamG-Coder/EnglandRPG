@@ -1,0 +1,25 @@
+{
+ "id": "evening",
+ "arc": "chosen",
+ "basis": "C",
+ "by": "william",
+ "name": "The evening after the court",
+ "when": ["1368-10-03", 18.5],
+ "until": "1368-10-09",
+ "where": {"place": "wharram", "who": "margaret"},
+ "after": [],
+ "if": [],
+ "over": ["evening"],
+ "missed": {"says": "The lord's tallies lie about the house in their string. Your mother has put them where the mice don't go."},
+ "stands": [],
+ "acts": [
+  {"id": "hang-tallies", "place": "wharram", "at": [-12.0, 14.3], "high": 1.95, "reach": 1.8,
+   "if": ["tallies=taken"],
+   "line": "Hang up the lord's tallies", "name": "The beam in your mother's house",
+   "says": "You hang Richard's bundle on the beam, on the nail beside the bacon.", "gives": {"tally-bundle": -1}}
+ ],
+ "props": [
+  {"object": "tally-bundle", "place": "wharram", "at": [-11.1, 14.3, 1.72], "turn": 90, "after": ["hang-tallies"]}
+ ],
+ "news": []
+}

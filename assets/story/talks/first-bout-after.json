@@ -25,7 +25,7 @@
    {"ask": [{"say": "It shows, and you keep lower than you used to.", "then": "low"}, {"say": "I had the sun in my eyes when you came at me.", "then": "sun"}, {"say": "Then I suppose I'm paying for the ale.", "then": "pay"}]}
   ],
   "left": [
-   {"who": "alan", "say": "Is that all? I'd only just got warm, and I've cut the sticks for nothing.", "shot": "both"},
+   {"who": "alan", "say": "Is that all? I'd only just got warm, and I went all the way up to the hazel to cut us two good ones.", "shot": "both"},
    {"ask": [{"say": "I can't lift my arms any more, not after a day of that.", "then": "arms"}, {"say": "I've done this for two years, Alan, and I've had enough of it.", "then": "years"}]}
   ],
   "barn": [

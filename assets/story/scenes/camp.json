@@ -1,0 +1,87 @@
+{
+ "id": "camp",
+ "arc": "camp",
+ "basis": "R",
+ "by": "william",
+ "name": "The camp in Spain",
+ "when": ["1367-07-29", 18.6],
+ "until": "1367-07-30",
+ "where": {"place": "camp", "who": "adam"},
+ "after": [],
+ "if": [],
+ "over": ["camp-cart"],
+ "missed": {"sets": {"cart_said": "coming"}},
+ "stands": [
+  {"place": "camp", "days": ["1367-07-29", "1367-07-29"], "before": ["lie-down"],
+   "who": {
+    "adam": [[0.2, 3.4], [0, 0]],
+    "stephen": [[-2.8, 1.2], [0, 2]],
+    "john-dune": [[-2.9, 2.8], [0, 2]]
+   }},
+  {"place": "camp", "days": ["1367-07-30", "1367-07-30"], "before": ["lift-adam"],
+   "who": {
+    "adam": [[-2.45, -21.6], [-2.2, -20.2]],
+    "stephen": [[18.0, 38.0], [8.0, 33.0]],
+    "john-dune": [[0.8, -14.6], [-1.6, -19.6]]
+   }},
+  {"place": "camp", "days": ["1367-07-30", "1367-07-30"], "after": ["lift-adam"], "before": ["camp-cart"],
+   "who": {
+    "adam": [[-0.6, 27.6], [1.0, 27.8]],
+    "stephen": [[2.4, 28.6], [0.2, 27.4]],
+    "john-dune": [[3.4, 29.6], [0.2, 27.6]]
+   }},
+  {"place": "camp", "days": ["1367-07-30", "1367-07-30"], "after": ["lift-adam", "camp-cart"],
+   "who": {
+    "adam": [[-0.6, 27.6], [1.0, 27.8]],
+    "stephen": [[20.4, 39.4], [22.5, 40.8]],
+    "john-dune": [[19.0, 39.8], [22.5, 40.8]]
+   }}
+ ],
+ "acts": [
+  {"id": "take-pay", "place": "camp", "at": [3.6, -2.9], "high": 0.8, "reach": 1.8,
+   "days": ["1367-07-29", "1367-07-29"],
+   "line": "Hold out your hand", "name": "The clerk with the money",
+   "says": "He counts ten shillings into your hand, all of it in pennies, and makes a dot beside your name.", "pence": 120},
+  {"id": "lie-down", "place": "camp", "at": [-2.45, -20.1], "high": 0.4, "reach": 1.8,
+   "after": ["camp-after", "take-pay"], "days": ["1367-07-29", "1367-07-29"],
+   "line": "Lie down beside Adam", "name": "The straw where you sleep",
+   "says": "He talks in the night, and once he laughs. You're too tired to listen.", "passes": 9},
+  {"id": "look-shoe", "place": "camp", "at": [-2.0, -21.0], "high": 0.3, "reach": 1.6,
+   "after": ["camp-morning"], "before": ["lift-adam"], "days": ["1367-07-30", "1367-07-30"],
+   "line": "Look for the shoe", "name": "Adam's other shoe",
+   "says": "It isn't under the blanket, and it isn't in the straw."},
+  {"id": "fetch-water", "place": "camp", "at": [7.1, 16.6], "high": 0.9, "reach": 2.0,
+   "after": ["camp-morning"], "days": ["1367-07-30", "1367-07-30"],
+   "line": "Fill your water bottle", "name": "The well",
+   "says": "Forty men are standing there. When it's your turn, the bucket comes up half full of mud.", "gives": {"water-bottle": 1}, "passes": 0.3},
+  {"id": "lift-adam", "place": "camp", "at": [-2.45, -21.4], "high": 0.5, "reach": 1.8,
+   "after": ["fetch-water"], "days": ["1367-07-30", "1367-07-30"],
+   "line": "Lift him", "name": "Adam",
+   "says": "He's heavy, and he's very hot. You get him as far as the last house, and there your knees give way.", "passes": 0.1},
+  {"id": "take-purse", "place": "camp", "at": [-0.5, 27.4], "high": 0.5, "reach": 1.6,
+   "after": ["camp-stephen"], "days": ["1367-07-30", "1367-07-30"],
+   "line": "Take the purse from his belt", "name": "Adam's purse",
+   "says": "Ten shillings, the same as yours. He's looking at you, and he doesn't say anything.", "gives": {"purse": 1}, "pence": 120},
+  {"id": "march", "place": "camp", "at": [17.0, 37.0], "high": 1.0, "reach": 2.5,
+   "after": ["camp-cart"], "days": ["1367-07-30", "1367-07-30"],
+   "line": "Go after the others", "name": "The road out of the village",
+   "says": "You catch up with them before noon. You look round once, and by then there's only the dust.", "begins": "wharram"}
+ ],
+ "props": [
+  {"object": "court-table", "place": "camp", "at": [4.4, -2.9, 0], "turn": 90, "days": ["1367-07-29", "1367-07-29"]},
+  {"object": "folding-stool", "place": "camp", "at": [5.2, -2.9, 0], "turn": 90, "days": ["1367-07-29", "1367-07-29"]},
+  {"object": "list", "place": "camp", "at": [4.4, -2.6, 0.75], "turn": 100, "days": ["1367-07-29", "1367-07-29"]},
+  {"object": "practice-blade", "place": "camp", "at": [-0.8, 4.2, 0], "turn": 35, "after": ["camp-after"], "days": ["1367-07-29", "1367-07-30"]},
+  {"object": "practice-blade", "place": "camp", "at": [-0.4, 4.0, 0], "turn": 62, "after": ["camp-after"], "days": ["1367-07-29", "1367-07-30"]},
+  {"object": "purse", "place": "camp", "at": [-0.4, 27.4, 0.3], "turn": 0, "after": ["lift-adam"], "before": ["take-purse"], "days": ["1367-07-30", "1367-07-30"]},
+  {"object": "water-bottle", "place": "camp", "at": [-0.2, 27.9, 0], "turn": 80, "if": ["cart_said=bottle"], "days": ["1367-07-30", "1367-07-30"]}
+ ],
+ "news": [
+  {"id": "camp-pay-john", "who": ["john-dune"], "before": ["take-pay"], "days": ["1367-07-29", "1367-07-29"],
+   "say": "Ten shillings, and that's all we're getting for the whole spring. Go and get yours before the clerk runs out of it."},
+  {"id": "camp-ask-john", "who": ["john-dune"], "days": ["1367-07-29", "1367-07-29"],
+   "ask": "Did they say when we're going home?", "say": "When it gets light, over the mountains, the same way that we came. It was snowing then."},
+  {"id": "camp-count-john", "who": ["john-dune"], "after": ["camp-morning"], "before": ["lift-adam"], "days": ["1367-07-30", "1367-07-30"],
+   "say": "There were twenty of us from the wolds. I've been round, and I can only find eleven who can walk."}
+ ]
+}

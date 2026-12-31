@@ -1,0 +1,34 @@
+{
+ "id": "tallies",
+ "arc": "chosen",
+ "basis": "C",
+ "kind": "story",
+ "known": {"by": "terms", "why": "Master Gilbert has told him that Richard has the tallies."},
+ "with": "richard",
+ "after": "terms",
+ "if": ["tallies!=taken"],
+ "days": ["1368-10-03", "1368-10-09"],
+ "comes": 7,
+ "parts": {
+  "start": [
+   {"who": "richard", "say": "Here you are, Will. There's a stick in it for every house, and that's all of the lord's.", "shot": "hands"},
+   {"who": "richard", "say": "A long notch is a shilling, and a short one's a penny. When somebody pays you, you cut it across, and he sees you do it."},
+   {"ask": [{"say": "And what's that other bundle?", "then": "other"}, {"say": "Which of them pays late?", "then": "late"}, {"say": "(Take the bundle.)", "gives": {"tally-bundle": 1}, "sets": {"tallies": "taken"}, "then": "take"}]}
+  ],
+  "other": [
+   {"wait": 1.2, "who": "richard", "shot": "close", "looks": "down"},
+   {"who": "richard", "say": "That one's mine. You needn't trouble about it before Martinmas."},
+   {"go": "last"}
+  ],
+  "late": [
+   {"who": "richard", "say": "Nobody, if you go round on the first day and stand there until they've got the lid off the chest."},
+   {"go": "last"}
+  ],
+  "last": [
+   {"ask": [{"say": "(Take the bundle.)", "gives": {"tally-bundle": 1}, "sets": {"tallies": "taken"}, "then": "take"}]}
+  ],
+  "take": [
+   {"who": "richard", "say": "Hang them up somewhere dry, where nobody can count them. And come to me if one of the houses gives you trouble."}
+  ]
+ }
+}

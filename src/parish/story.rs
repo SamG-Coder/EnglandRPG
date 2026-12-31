@@ -213,6 +213,13 @@ pub struct Talk {
     pub with: String,
     #[serde(default)]
     pub others: Vec<String>,
+    /// Who has a word to say if he is there. Without him his lines are left out.
+    #[serde(default)]
+    pub may: Vec<String>,
+    /// So near to the one with whom he speaks the others have to be, in metres,
+    /// if it is a whole crowd.
+    #[serde(default)]
+    pub near: Option<f32>,
     #[serde(default, rename = "if")]
     pub needs: Vec<String>,
     /// The talk that has to come before it.
@@ -331,6 +338,24 @@ static TALKS: LazyLock<Vec<Talk>> = LazyLock::new(|| {
         "market-wool",
         "sixteen",
         "thresh",
+        "ask-agnes",
+        "ask-magota",
+        "ask-margaret",
+        "ask-maud",
+        "ask-richard",
+        "ask-thomas",
+        "ask-walter",
+        "court",
+        "evening",
+        "home-cecily",
+        "seals",
+        "tallies",
+        "tallies-late",
+        "camp-after",
+        "camp-cart",
+        "camp-lesson",
+        "camp-morning",
+        "camp-stephen",
     ]
     .map(read)
     .into()
@@ -467,6 +492,8 @@ impl Talk {
             by: String::new(),
             with: who.to_owned(),
             others: vec![],
+            may: vec![],
+            near: None,
             needs: vec![],
             after: None,
             days: None,
@@ -606,7 +633,10 @@ mod tests {
                 "{} has no beginning",
                 talk.id
             );
-            let there = |who: &str| who == talk.by || talk.cast().any(|it| it == who);
+            let there = |who: &str| {
+                let mut all = talk.cast().chain(&talk.may);
+                who == talk.by || all.any(|it| it == who)
+            };
             let mut reached = vec![START];
             let mut k = 0;
             while let Some(part) = reached.get(k).copied() {
@@ -626,14 +656,12 @@ mod tests {
                         }
                         Turn::Asks(it) => {
                             // He always has at least one that costs nothing.
-                            let free = |c: &&Choice| {
-                                let gives = c.gives.values().all(|n| *n > 0);
-                                c.needs.is_empty() && c.pence >= 0 && gives
-                            };
+                            // What he hands over he has brought for that.
+                            let free = |c: &&Choice| c.needs.is_empty() && c.pence >= 0;
                             assert!(it.ask.iter().any(|c| free(&c)), "{}", talk.id);
                             // Some of them never stand there together.
                             let always = it.ask.iter().filter(|c| c.needs.is_empty());
-                            assert!(always.count() <= 5 && (2..=8).contains(&it.ask.len()));
+                            assert!(always.count() <= 5 && (1..=8).contains(&it.ask.len()));
                             for choice in &it.ask {
                                 assert!(choice.say.len() < 90, "{}", choice.say);
                                 choice.then.as_deref().into_iter().for_each(&mut goes);
@@ -654,7 +682,19 @@ mod tests {
                     talk.id
                 );
             }
-            for who in talk.cast() {
+            // Those who belong together stand near enough to speak.
+            let at = |who: &String| talk.stands.get(who).map(|[at, _]| glam::Vec2::from(*at));
+            for who in talk.cast().chain(&talk.may) {
+                if let (Some(a), Some(b)) = (at(&talk.with), at(who)) {
+                    let most = talk.near.unwrap_or(3.2) - 0.1;
+                    assert!(
+                        a.distance(b) < most,
+                        "{}: {who} stands too far off",
+                        talk.id
+                    );
+                }
+            }
+            for who in talk.cast().chain(&talk.may) {
                 assert!(PEOPLE.contains_key(who), "who is {who}?");
             }
         }

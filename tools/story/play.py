@@ -31,10 +31,11 @@ OBJECTS = set(
     "seal-church fleece wool-sack sack sack-2 sack-3 sack-4 folding-stool court-table purse water-bottle shoe practice-blade "
     "pail flail sheaf rake".split()
 )
-SCENE = set("id arc basis by name when until where after before if over missed stands acts props news".split())
+SCENE = set("id arc basis by name when until where after before if over missed opens stands acts props news".split())
 KEYS = {
+    "opens": set("what days hours after before if".split()),
     "stands": set("place days hours after before if who".split()),
-    "acts": set("id place at high reach line name says sets gives pence passes after before if days hours".split()),
+    "acts": set("id place at high reach line name says sets gives pence passes begins after before if days hours".split()),
     "props": set("object place at turn after before if days hours".split()),
     "news": set("id who after before if days hours ask say".split()),
 }
@@ -225,11 +226,12 @@ class Play:
 
     def one_day(self, state, dice, keen):
         away = dice.random() < 0.8 and any(self.town(t, state["day"]) != "wharram" and holds(t, state) for t in self.talks.values())
+        day_in_spain = state["day"] <= number(DAYS[0][1])
         tried = set()
         for hour in [h / 2 for h in range(10, 46)]:
-            here = "york" if away and 9 <= hour < 15 else "wharram"
+            here = "camp" if day_in_spain else "york" if away and 9 <= hour < 15 else "wharram"
             for own, act in self.acts.items():
-                if own not in state["had"] and own not in tried and act["place"] in (here, "camp") and holds(act, state, hour) and self.can(act, state):
+                if own not in state["had"] and own not in tried and act["place"] == here and holds(act, state, hour) and self.can(act, state):
                     if dice.random() > keen:
                         tried.add(own)
                         continue
@@ -237,7 +239,7 @@ class Play:
                     state["had"].add(own)
                     self.seen[f"act {own}"] += 1
             due = [t for n, t in self.talks.items() if n not in state["had"] and n not in tried and holds(t, state, hour)]
-            due = [t for t in due if self.town(t, state["day"]) == here or t.get("place") == "camp"]
+            due = [t for t in due if (t.get("place") or self.town(t, state["day"])) == here]
             for talk in due:
                 if not holds(talk, state, hour) or talk["id"] in state["had"]:
                     continue
@@ -325,7 +327,7 @@ def names_fit(arc, people, talks, files):
         if f["over"] and "missed" not in f:
             yield f"{where}: nobody knows what happens without him"
         for list_, keys in KEYS.items():
-            for it in f[list_]:
+            for it in f.get(list_, ()):
                 name = f"{where}, {list_[:-1]} {it.get('id', '')}"
                 for key in set(it) - keys:
                     yield f"{name}: nobody reads '{key}'"
@@ -385,7 +387,7 @@ def flags_fit(arc, talks, files):
         ask(f, own)
         put(f.get("missed", {}), own)
         for list_ in KEYS:
-            for it in f[list_]:
+            for it in f.get(list_, ()):
                 ask(it, own)
                 if list_ == "acts":
                     put(it, own)

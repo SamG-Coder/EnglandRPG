@@ -28,6 +28,24 @@
       "to": "bed"
      }
     ]
+   },
+   {
+    "id": "strangers-at-the-barn",
+    "basis": "C, they ride in after noon for the corn in the barn and are gone by the evening",
+    "legs": [
+     {
+      "from": 7,
+      "to": "manor-porch"
+     },
+     {
+      "from": 11,
+      "to": "malton"
+     },
+     {
+      "from": 13.5,
+      "to": "bed"
+     }
+    ]
    }
   ],
   "rounds": [
@@ -39,6 +57,39 @@
     "days": [
      "10-02",
      "10-05"
+    ],
+    "away": "malton"
+   },
+   {
+    "who": "peter",
+    "work": "strangers-at-the-barn",
+    "rest": "strangers-at-the-barn",
+    "lodges": "north-manor",
+    "days": [
+     "10-03",
+     "10-04"
+    ],
+    "away": "malton"
+   },
+   {
+    "who": "giles",
+    "work": "strangers-at-the-barn",
+    "rest": "strangers-at-the-barn",
+    "lodges": "north-manor",
+    "days": [
+     "10-03",
+     "10-04"
+    ],
+    "away": "malton"
+   },
+   {
+    "who": "simon",
+    "work": "strangers-at-the-barn",
+    "rest": "strangers-at-the-barn",
+    "lodges": "north-manor",
+    "days": [
+     "10-03",
+     "10-04"
     ],
     "away": "malton"
    }

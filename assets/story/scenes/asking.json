@@ -1,0 +1,31 @@
+{
+ "id": "asking",
+ "arc": "asking",
+ "basis": "C",
+ "by": "william",
+ "name": "The talk with your mother",
+ "when": ["1368-09-18", 18.5],
+ "until": "1368-10-02",
+ "where": {"place": "wharram", "who": "margaret"},
+ "after": [],
+ "if": [],
+ "over": ["ask-margaret"],
+ "missed": {"sets": {"p4": "refused"}, "says": "Your mother has stopped trying to talk to you about the court."},
+ "stands": [],
+ "acts": [],
+ "props": [
+  {"object": "tally-hung", "place": "wharram", "at": [-12.3, 14.3, 1.95], "turn": 4, "if": ["p4=made"]}
+ ],
+ "news": [
+  {"id": "stick-margaret", "who": ["margaret"], "if": ["p4=made"], "days": ["1368-09-19", "1368-10-02"],
+   "say": "I've hung your stick up beside the last one that your father cut. I'll tell you some day what that was for."},
+  {"id": "beam-cecily", "who": ["cecily"], "if": ["voices>=4"], "days": ["1368-09-23", "1368-10-02"],
+   "say": "There are more sticks on that beam than there are hams. How many people have you said yes to?"},
+  {"id": "ask-grave", "who": ["john-wrightson"], "days": ["1368-09-18", "1368-10-02"],
+   "ask": "What does the grave do all year?", "say": "He goes round for the rent, and he pays for whoever can't. I did it in 1350, and I sold a cow for it."},
+  {"id": "ask-land", "who": [], "days": ["1368-09-18", "1368-10-02"],
+   "ask": "Will they let my mother keep the land?", "say": "The twelve say that. It'll depend on what people think of you, and not everybody knows you any more."},
+  {"id": "first-hudson", "who": ["thomas-hudson"], "days": ["1368-09-26", "1368-10-02"],
+   "say": "They'll ask me first on the Tuesday. They always do, and I always look round before I say anything, so don't worry if I'm slow."}
+ ]
+}

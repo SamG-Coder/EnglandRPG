@@ -592,7 +592,7 @@ def check_talks(arc, people):
                     said |= sets
                     for flag, value in sets - own:
                         # What only these scenes know is looked at in play.py.
-                        if arc.get("_scenes") and flag not in ours:
+                        if arc.get("_scenes") and (flag not in ours or flag in arc["promises"] and value == "refused"):
                             continue
                         yield f"{name}: the story knows no {flag}={value}"
                     for option in options.values():

@@ -1,0 +1,25 @@
+{
+ "id": "asking-walter",
+ "arc": "asking",
+ "basis": "C",
+ "by": "william",
+ "name": "A word with Walter",
+ "when": ["1368-09-20", 10.0],
+ "until": "1368-10-02",
+ "where": {"place": "wharram", "who": "walter"},
+ "after": [],
+ "if": [],
+ "over": ["ask-walter"],
+ "missed": {"sets": {"p2": "refused"}, "says": "Walter Colynson wanted something from you. He's stopped asking."},
+ "stands": [],
+ "acts": [],
+ "props": [
+  {"object": "tally-hung-3", "place": "wharram", "at": [-11.98, 14.3, 1.95], "turn": 9, "if": ["p2=made"]}
+ ],
+ "news": [
+  {"id": "paid-joan", "who": ["joan"], "if": ["p2=made", "p3!=made"], "days": ["1368-09-21", "1368-10-02"],
+   "say": "Walter sat here last night and paid for everybody at his table. What have you given him?"},
+  {"id": "shouts-robert", "who": ["robert-perysman"], "if": ["p2=refused"], "days": ["1368-09-21", "1368-10-02"],
+   "say": "Walter's been shouting at the oxen since he talked to you. I think that some of it was meant for you."}
+ ]
+}

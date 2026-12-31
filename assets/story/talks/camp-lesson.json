@@ -1,0 +1,34 @@
+{
+ "id": "camp-lesson",
+ "arc": "camp",
+ "basis": "C",
+ "kind": "story",
+ "known": {"why": "He stands before him with two wooden blades."},
+ "with": "adam",
+ "place": "camp",
+ "days": ["1367-07-29", "1367-07-29"],
+ "comes": 9,
+ "stands": {"adam": [[0.2, 3.4], [0, 0]]},
+ "parts": {
+  "start": [
+   {"who": "adam", "say": "Here, catch! There's an hour of light left, and that clerk's going to need all of it.", "shot": "both"},
+   {"who": "adam", "say": "Get your feet right first, Will. You always want to hit something before you know where you're standing.", "hand": "open"},
+   {"ask": [
+    {"say": "They are right. I'm only waiting for you to begin.", "fight": {"who": "adam", "id": "adam-bout", "with": "wood"}, "then": "go"},
+    {"say": "It's too hot for this, Adam.", "then": "hot"},
+    {"say": "How did you get me last night?", "then": "show"}
+   ]}
+  ],
+  "hot": [
+   {"who": "adam", "say": "It'll be hot tomorrow as well, and tomorrow we'll be walking. Come on, it's only until it gets dark."},
+   {"ask": [{"say": "All right, but only until then.", "fight": {"who": "adam", "id": "adam-bout", "with": "wood"}, "then": "go"}]}
+  ],
+  "show": [
+   {"who": "adam", "say": "I waited, that's all. You came at me, and I'd stepped aside before you got there."},
+   {"ask": [{"say": "Then this time I'll wait for you.", "fight": {"who": "adam", "id": "adam-bout", "with": "wood"}, "then": "go"}]}
+  ],
+  "go": [
+   {"who": "adam", "say": "And keep the point up, Will! If you let it drop like you did last night, you'll get one across the fingers."}
+  ]
+ }
+}

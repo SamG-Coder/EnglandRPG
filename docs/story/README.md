@@ -1,6 +1,6 @@
 # The Tenth Sheaf
 
-The story of the game, in short. Working title. The scenes, the choices and what each of them leads to are data in [`assets/story/arc.json`](../../assets/story/arc.json), and `python tools/story/check.py` tests them. Eight scenes are written out in [scenes.md](scenes.md), and those that can be played stand in [`assets/story/talks`](../../assets/story/talks). One can also begin as somebody else, at York or at Loch Ness, as [beginnings.md](beginnings.md) tells it. What is still missing before all of it can be played is in [to-build.md](to-build.md). Who lives in the village is in [residents.md](residents.md), what people earn and what things cost in [work.md](work.md).
+The story of the game, in short. Working title. The scenes, the choices and what each of them leads to are data in [`assets/story/arc.json`](../../assets/story/arc.json), and `python tools/story/check.py` tests them. Eight scenes are written out in [scenes.md](scenes.md), and those that can be played stand in [`assets/story/talks`](../../assets/story/talks) and [`assets/story/scenes`](../../assets/story/scenes) ([how a scene stands in a file](scene-files.md)). All of the first part is written so. One can also begin as somebody else, at York or at Loch Ness, as [beginnings.md](beginnings.md) tells it. What is still missing before all of it can be played is in [to-build.md](to-build.md). Who lives in the village is in [residents.md](residents.md), what people earn and what things cost in [work.md](work.md).
 
 **E** is evidence, **R** a reasonable reconstruction, **C** our own invention. **HOLD** marks what a historian should look at. The story is C on ground that is as much E and R as we could make it.
 
@@ -49,6 +49,8 @@ In the spring the brothers settle who goes home. Then somebody comes up the Beve
 | 5 | Richard | Nobody looks behind his corn bins |
 | 6 | Sir Thomas, the priest | The tithe corn stays in the barn until a judge has spoken |
 | 7 | Magota, Alan's mother | No only son goes to the war |
+
+They come one after another between 18 and 28 September 1368. Each yes is a voice for his mother at the court. With fewer than three the lord wants forty pence for his leave, or her cow as a pledge. With all seven Walter and Maud see each other's sticks in front of the steward, and both sit down again.
 
 He can give all seven his word. He cannot keep all seven, because Walter and Maud want the same land. There is no meter for being good. A kept promise is a neighbour who stands next to him at the barn, lends an ox or knows nothing when a stranger asks. A broken one is half a stick nailed to his door.
 
@@ -117,7 +119,9 @@ The days of the road pass in the next bed. So whoever rides through on a horse o
 
 ## How it was tested
 
-**By script.** `python tools/story/check.py` walks the story 4000 times with random decisions, random luck in the fights and now and then a day that he misses. It looks for days that do not fit the calendar of 1367 to 1370, roads that take longer than the day, dead people who speak, people who know what nobody told them, secrets without an earlier sign, choices that change nothing and lost fights that end the game. With `--mutate` it builds in 42 mistakes, one after another, and has to find every one. `people.py` does the same for the villagers and `ledger.py` for work and money. At the moment it has nothing to complain about. A player meets 38 to 56 of the 163 outcomes. In the last scene 19 to 25 fires burn, up to 15 people have stood beside him at the barn, and between 8 and 34 of 35 oxgangs are sown.
+**By script.** `python tools/story/check.py` walks the story 4000 times with random decisions, random luck in the fights and now and then a day that he misses. It looks for days that do not fit the calendar of 1367 to 1370, roads that take longer than the day, dead people who speak, people who know what nobody told them, secrets without an earlier sign, choices that change nothing and lost fights that end the game. With `--mutate` it builds in 53 mistakes, one after another, and has to find every one. `people.py` does the same for the villagers and `ledger.py` for work and money. At the moment it has nothing to complain about. A player meets 38 to 56 of the 163 outcomes. In the last scene 19 to 25 fires burn, up to 15 people have stood beside him at the barn, and between 8 and 34 of 35 oxgangs are sown.
+
+`play.py` goes through the scenes that stand in files, day by day, as 900 players who come to everything or to little, who have money or none, and who win, lose or leave a fight. It fails if a talk, an answer, a line of a neighbour or a thing on a table never comes to anybody, if somebody stands in two places at one hour, if a choice is asked for that nobody can make, or if a scene neither ends nor is missed. `check.py` runs it as well.
 
 `starts.py` does the same for the three beginnings, with 15 mistakes of its own.
 

@@ -1,0 +1,27 @@
+{
+ "id": "asking-maud",
+ "arc": "asking",
+ "basis": "C",
+ "by": "william",
+ "name": "Maud at the oven",
+ "when": ["1368-09-22", 9.0],
+ "until": "1368-10-02",
+ "where": {"place": "wharram", "who": "maud"},
+ "after": [],
+ "if": [],
+ "over": ["ask-maud"],
+ "missed": {"sets": {"p3": "refused"}, "says": "Maud sent for you twice, and you didn't come. The women at the oven have noticed."},
+ "stands": [],
+ "acts": [],
+ "props": [
+  {"object": "tally-hung-4", "place": "wharram", "at": [-11.82, 14.3, 1.95], "turn": -3, "if": ["p3=made"]}
+ ],
+ "news": [
+  {"id": "both-isabel", "who": ["isabel-joandoghter"], "if": ["p2=made", "p3=made"], "days": ["1368-09-23", "1368-10-02"],
+   "say": "I saw a stick of yours on Walter's belt last night. Maud was sitting at the next table, and she had one from you too."},
+  {"id": "beans-emma", "who": ["emma-sisson"], "if": ["p3=made"], "days": ["1368-09-23", "1368-10-02"],
+   "say": "Maud showed us the stick. I've been to look at the plot already, and I know where the beans are going."},
+  {"id": "cow-hobson", "who": ["john-hobson"], "if": ["p3=refused"], "days": ["1368-09-23", "1368-10-02"],
+   "say": "Maud says that you wouldn't say yes. I'd already talked to somebody at Birdsall about a cow."}
+ ]
+}

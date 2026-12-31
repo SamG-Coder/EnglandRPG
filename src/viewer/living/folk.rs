@@ -16,7 +16,7 @@ use errands::ERRAND;
 use eyes::Eyes;
 use glam::Vec2;
 use manners::Swing;
-use std::{iter, sync::Arc};
+use std::{collections::BTreeSet, iter, sync::Arc};
 
 mod bodies;
 mod doors;
@@ -165,7 +165,8 @@ struct Village {
     /// number of the actor.
     names: Vec<(usize, String)>,
     /// Whom a review has just put somewhere, and what he has before him.
-    brought: Vec<(String, [Vec2; 2])>,
+    /// The last one says that he has to be there.
+    brought: Vec<(String, [Vec2; 2], bool)>,
     /// Who sits on something that takes him along, and who has done so until
     /// now.
     riders: Vec<(String, [Vec2; 2])>,
@@ -177,6 +178,9 @@ struct Village {
     /// The beds and benches that this place has for them.
     seats: Vec<crate::people::Seat>,
     words: Words,
+    /// Whom the story needs here now, and seconds since that was looked up.
+    needed: BTreeSet<String>,
+    asked: f32,
 }
 
 #[derive(Default)]
@@ -288,7 +292,7 @@ impl Folk {
         stand.shift(by);
         // Nobody sets him down any more where he was put until now.
         own.carried.retain(|it| *it != i);
-        own.brought.retain(|(it, _)| it != who);
+        own.brought.retain(|(it, ..)| it != who);
         let walks = stand.course.is_some();
         own.others.come(*n, stand, floor);
         let far = by.truncate();
@@ -310,7 +314,14 @@ impl Folk {
     /// From the next picture on he is there and has this side before him.
     pub fn bring(&mut self, who: &str, place: [Vec2; 2]) {
         if let Some(village) = &mut self.0 {
-            village.brought.push((who.into(), place));
+            village.brought.push((who.into(), place, true));
+        }
+    }
+
+    /// The same if there is room for him. Otherwise he comes on his own feet.
+    pub fn bring_if_free(&mut self, who: &str, place: [Vec2; 2]) {
+        if let Some(village) = &mut self.0 {
+            village.brought.push((who.into(), place, false));
         }
     }
 }
@@ -403,6 +414,8 @@ impl Village {
             gone: vec![],
             seats: vec![],
             words: Words::default(),
+            needed: BTreeSet::new(),
+            asked: f32::MAX,
         })
     }
 
@@ -1001,8 +1014,11 @@ impl Village {
                 self.days = self.rounds.days(now.parish.now);
             }
         }
-        for (who, place) in std::mem::take(&mut self.brought) {
+        for (who, place, must) in std::mem::take(&mut self.brought) {
             let i = self.all.iter().position(|man| man.who == who);
+            if i.is_none() && !must {
+                continue;
+            }
             let mut i = i.with_context(|| format!("who is {who}?"))?;
             if let Some(body) = self.all[i].body.filter(|_| i >= self.bodies)
                 && self.change(body, i, now)?
@@ -1010,7 +1026,10 @@ impl Village {
                 i = body;
             }
             let there = self.set_down(i, place, &[], now, frames)?;
-            ensure!(there, "there is no room for {who}");
+            ensure!(there || !must, "there is no room for {who}");
+            if !there {
+                continue;
+            }
             // Whoever has been out of sight until now is there as well.
             now.parish.hidden.remove(&who);
         }

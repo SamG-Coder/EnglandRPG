@@ -1,0 +1,25 @@
+{
+ "id": "asking-richard",
+ "arc": "asking",
+ "basis": "C",
+ "by": "william",
+ "name": "A word with Richard",
+ "when": ["1368-09-19", 7.0],
+ "until": "1368-10-02",
+ "where": {"place": "wharram", "who": "richard"},
+ "after": [],
+ "if": [],
+ "over": ["ask-richard"],
+ "missed": {"sets": {"p5": "refused"}, "says": "Richard Dobson came by twice and didn't find you. He won't come again."},
+ "stands": [],
+ "acts": [],
+ "props": [
+  {"object": "tally-hung-2", "place": "wharram", "at": [-12.14, 14.3, 1.95], "turn": -6, "if": ["p5=made"]}
+ ],
+ "news": [
+  {"id": "slept-ellen", "who": ["ellen"], "if": ["p5=made"], "days": ["1368-09-20", "1368-10-02"],
+   "say": "I don't know what you said to my father, but he's slept the whole night through. He hasn't done that since the spring."},
+  {"id": "bins-ellen", "who": ["ellen"], "if": ["p5=refused"], "days": ["1368-09-20", "1368-10-02"],
+   "say": "My father's been in the barn every evening since you talked to him, and he shuts the door behind him."}
+ ]
+}

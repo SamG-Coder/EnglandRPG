@@ -15,13 +15,28 @@ const PARTS: f32 = 14.;
 const PATIENCE: f32 = 4.;
 /// Seconds in which the other one comes at him at the latest.
 const BEGINS: f32 = 20.;
+/// Whoever is farther than this from where he has to be is there at once, if
+/// nobody can see him go or come, in metres. Farther away than `TINY` nobody
+/// does.
+const LATE: f32 = 9.;
+const TINY: f32 = 110.;
+/// So many seconds after he has come to a place, or after hours have gone by at
+/// once, nobody has seen yet where anybody is.
+const FRESH: f32 = 2.5;
+const LEAPS: f64 = 120.;
 const HOLDER: &str = "scenes";
 
 #[derive(Default)]
 pub(super) struct Scenes {
     since: f32,
+    /// Seconds since nobody knew where the others were, and when that was
+    /// looked up last.
+    fresh: f32,
+    last: Option<parish::Moment>,
     /// Whom this has sent somewhere, and with what.
     sent: Vec<(String, Errand)>,
+    /// Who has to be where from the next picture on.
+    brings: Vec<(String, [Vec2; 2])>,
     /// What lies there now.
     lies: Vec<(&'static str, Mat4)>,
     round: Option<Round>,
@@ -33,6 +48,14 @@ struct Round {
     begun: bool,
     age: f32,
     apart: f32,
+}
+
+/// He could not see anybody who stands there.
+fn hides(at: Vec2, now: &Now) -> bool {
+    let head = at.extend(now.floor.ground_height(at) + FACE);
+    let way = head - now.lens.eye;
+    let aside = way.normalize_or_zero().dot(now.lens.forward) < ASIDE && way.length() > LATE;
+    now.is_dark() || way.length() > TINY || aside || !now.floor.in_sight(head, now.lens.eye)
 }
 
 impl Scenes {
@@ -76,6 +99,29 @@ impl Scenes {
             }
         }
         self.sent = sent;
+    }
+
+    /// Nobody waits for somebody who has the whole town to cross. As long as he
+    /// is not seen, he has come in time.
+    fn hurries(&mut self, now: &Now) {
+        let talks = now.parish.who_is_due().flat_map(|talk| &talk.stands);
+        let talks = talks.map(|(who, at)| (who.as_str(), at.map(Vec2::from)));
+        for (who, [at, to]) in now.parish.who_stands().into_iter().chain(talks) {
+            let Some(it) = now.parish.folk.get(who) else {
+                continue;
+            };
+            let from = Vec2::from(it.at);
+            let goes = now.parish.errands.contains_key(who) && !now.parish.is_on_the_road(who);
+            let unseen = || [from, at].iter().all(|it| hides(*it, now));
+            if goes && from.distance(at) > LATE && (self.fresh < FRESH || unseen()) {
+                self.brings.push((who.to_owned(), [at, to]));
+            }
+        }
+    }
+
+    /// Who has to be where from the next picture on, once.
+    pub fn brings(&mut self) -> Vec<(String, [Vec2; 2])> {
+        std::mem::take(&mut self.brings)
     }
 
     fn lays(&mut self, now: &Now) {
@@ -174,7 +220,11 @@ impl System for Scenes {
             self.fights(now);
         }
         self.since += now.dt;
-        if self.since < LOOKS && now.passed < 60. {
+        let time = now.parish.now;
+        let last = self.last.replace(time);
+        let leaps = last.is_none_or(|last| time.since(last).abs() > LEAPS);
+        self.fresh = if leaps { 0. } else { self.fresh + now.dt };
+        if self.since < LOOKS && !leaps {
             return Ok(());
         }
         self.since = 0.;
@@ -182,6 +232,7 @@ impl System for Scenes {
             now.say(line);
         }
         self.sends(now);
+        self.hurries(now);
         self.lays(now);
         Ok(())
     }
