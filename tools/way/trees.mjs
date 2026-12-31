@@ -4,7 +4,7 @@
 // The checkout of TreeGen is only read.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { fitShoots } from '../holding_shoots.mjs'
@@ -107,8 +107,15 @@ for (const [id, [species, change]] of Object.entries(file ? JSON.parse(readFileS
     console.log(id, item.stats.triangles, item.stats.leaves, item.bounds.max[1].toFixed(2), (raw.byteLength / 1e6).toFixed(1))
   } catch (e) {
     console.log(id, 'failed:', e.message)
+    process.exitCode = 1
   } finally {
     tree.dispose?.()
   }
 }
-writeFileSync(join(output, file ? 'species.json' : 'way-species.json'), JSON.stringify({ commit, plants }, null, 1) + '\n')
+// Whoever makes only some of them again keeps what the list says of the others.
+const list = join(output, file ? 'species.json' : 'way-species.json')
+if (names.length && existsSync(list)) {
+  const old = JSON.parse(readFileSync(list, 'utf8'))
+  plants.unshift(...old.plants.filter(it => !plants.some(own => own.id === it.id)).map(it => ({ commit: old.commit, ...it })))
+}
+writeFileSync(list, JSON.stringify({ commit, plants }, null, 1) + '\n')

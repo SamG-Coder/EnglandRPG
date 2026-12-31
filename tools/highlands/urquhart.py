@@ -290,7 +290,9 @@ class Place(city_build.City):
             here = folder/f'{name}.treegen'
             if not here.exists():
                 places = [*(q/'trees' for q in self.folder.parents[:2]), city_build.VILLAGE.parent/'trees', *TREES]
-                it = next(q/here.name for q in places if (q/here.name).exists())
+                it = next((q/here.name for q in places if (q/here.name).exists()), None)
+                if it is None:
+                    raise FileNotFoundError(f'no {here.name} in {", ".join(map(str, places))}')
                 turned.shaded(name, it, here) if name in turned.SHADES else shutil.copy(it, here)
 
     def level_map(self):

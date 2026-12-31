@@ -231,9 +231,9 @@ class Way(city_build.City):
             if here.exists():
                 continue
             # A tree that was made for an earlier road is taken from there.
-            made = [q for q in sorted(self.folder.parent.glob(f'way*/trees/{name}.treegen'), reverse=True) if q.parent != folder]
+            made = [q for q in self.folder.parent.glob(f'way*/trees/{name}.treegen') if q.parent != folder]
             if made:
-                shutil.copy(made[0], here)
+                shutil.copy(max(made, key=lambda q: q.stat().st_mtime_ns), here)
                 continue
             if name == 'bracken-dry':
                 turned(folder/'bracken.treegen', here)
