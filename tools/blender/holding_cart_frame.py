@@ -4,7 +4,7 @@ import numpy as np
 from holding_cart_path import CENTRE, TRACK, RADIUS
 from aperture_craft import TAU, colour, mix, noise, quads, ramp, section, timber, sin, cos
 import holding_yard_surface as surface
-from holding_yard_forms import IRON, OAK, PALE, RIND, RUST, X, Y, UP, rod, stem, wrap
+from holding_yard_forms import IRON, OAK, PALE, RIND, RUST, X, Y, UP, rod, stem
 
 WIDTH = .078
 SHAFT_END = 3.27

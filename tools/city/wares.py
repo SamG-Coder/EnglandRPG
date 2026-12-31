@@ -5,8 +5,8 @@ import numpy as np
 import kit
 import market
 import street
-from furniture import IRON, X, Y, board, grid, leg, stain, tube, wood
-from kit import OAK, UP, Mesh, unit
+from furniture import IRON, X, Y, grid, leg, tube, wood
+from kit import UP, Mesh, unit
 from weather import noise, smooth
 
 # dyes that people could pay for: russet, madder, weld, woad, walnut, undyed

@@ -60,6 +60,20 @@ def full(field):
     return np.rint(z).astype(int)
 
 
+def opened(boxes, holes):
+    """The boxes that stop him without these holes, as annex.rs cuts them."""
+    boxes = np.asarray(boxes, float).reshape(-1, 4)
+    for x0, y0, x1, y1 in holes:
+        met = (boxes[:, 0] < x1) & (boxes[:, 2] > x0) & (boxes[:, 1] < y1) & (boxes[:, 3] > y0)
+        if not met.any():
+            continue
+        a, b, c, d = boxes[met].T
+        low, high, same = np.maximum(b, y0), np.minimum(d, y1), np.ones(len(a))
+        left = np.concatenate([np.stack(q, 1) for q in ((a, b, c, y0*same), (a, y1*same, c, d), (a, low, x0*same, high), (x1*same, low, c, high))])
+        boxes = np.concatenate([boxes[~met], left[(left[:, 2] > left[:, 0]) & (left[:, 3] > left[:, 1])]])
+    return boxes
+
+
 def widened(site, field):
     """The heights of the site on a grid in which the field lies. Its edge goes on level."""
     at = np.rint((np.array(field['lower'])-site['lower'])/site['pitch']).astype(int)
@@ -120,6 +134,8 @@ class Whole:
         for field in (head['ground'], *head.get('fields', [])):
             widened(site, field)
             raised(site, field, Outlines(head.get('sunk', [])))
+        if head.get('open'):
+            site['barriers'] = opened(site['barriers'], head['open']).tolist()
         for key in ('plants', 'barriers', 'interiors', 'smokes', 'lamps', 'seats'):
             if head.get(key):
                 site.setdefault(key, []).extend(head[key])

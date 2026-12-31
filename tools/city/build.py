@@ -53,7 +53,6 @@ from kit import UP  # noqa: E402
 
 # The prepared village lends its maps, trees and sky.
 VILLAGE = Path(sys.argv[2] if len(sys.argv) > 2 else 'out/holding/village')
-TREES = {'elm-young': 1., 'elder': 1., 'thorn-open': 1., 'sloe': 1., 'hazel': 1.}
 
 
 class Village:

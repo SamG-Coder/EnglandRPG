@@ -8,8 +8,7 @@ import numpy as np
 
 import furniture as made
 import kit
-from furniture import X, Y, board, nails, strap
-from kit import UP
+from furniture import Y, nails, strap
 
 WIDE = .84                       # of a leaf at its own size
 HIGH = np.round(np.arange(1.62, 2.36, .08), 3)

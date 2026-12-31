@@ -6,7 +6,7 @@ from holding_sheaf import exposed_sheaf
 from holding_yard_surface import YardGroup as Group
 from aperture_craft import TAU, basis, colour, cos, ramp, ring, sin, timber
 from holding_yard_forms import (IRON, OAK, PALE, RIND, RUST, STRAW, UP, X, Y,
-                                cut_pole, foot, lump, rectangle, rod, stem, wrap)
+                                cut_pole, foot, rectangle, rod, stem, wrap)
 
 
 def cord(ground, boxes):

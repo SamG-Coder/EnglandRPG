@@ -4,7 +4,7 @@ import numpy as np
 import holding_yard_surface as surface
 from holding_rubble import chalk, splits
 from holding_yard_surface import YardGroup as Group
-from aperture_craft import TAU, basis, colour, cos, mix, noise, ramp, sin, timber
+from aperture_craft import TAU, basis, colour, cos, mix, noise, ramp, sin
 from holding_yard_forms import (OAK, PALE, RIND, STRAW, UP, X, Y, cut_pole,
                                 foot, lump, rectangle, rod, stem, wrap)
 from holding_yard_gate import hurdle

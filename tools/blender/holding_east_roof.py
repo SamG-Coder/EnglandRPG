@@ -4,7 +4,7 @@ import numpy as np
 import holding_build_coat as coatwork
 
 from holding_build_parts import (X,Y,Z,OAK,SMOKED,WALNUT,skin,colour,noise,
-                                 ramp,mix,sin,cos,station,stick)
+                                 ramp,mix,sin,station,stick)
 from holding_build_roof import bent,ridge,sample,smoke
 
 

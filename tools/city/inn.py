@@ -14,7 +14,7 @@ import signs
 import stone
 from floor import FINER
 from house import Face, X, Y
-from kit import OAK, UP
+from kit import UP
 from weather import noise, smooth
 
 FLOOR = .26                      # the trodden earth above the house's own zero

@@ -2,7 +2,7 @@
 import numpy as np
 
 from aperture_craft import TAU, colour, cos, mix, noise, ramp, sin
-from holding_yard_forms import OAK, PALE, RIND, UP, X, Y, rod, stem, wrap
+from holding_yard_forms import OAK, UP, X, Y, rod, stem, wrap
 from holding_craft_maps import CLAY, LINEN
 import holding_yard_surface as surface
 from holding_neighbours_forms import ELM, RUBBED, Group, LAVA, MEAL, Site, bench, stock, turn

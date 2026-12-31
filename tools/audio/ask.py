@@ -8,7 +8,6 @@ plugin that saves them, and are neither printed nor kept.
 import argparse
 import json
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys

@@ -3,8 +3,8 @@ import numpy as np
 
 import holding_build_coat as coatwork
 
-from holding_build_parts import (X, Y, Z, SMOKED, STRAW, OAK, WALNUT, ramp,
-                                 mix, colour, noise, cos, sin, rod, stick, tube, skin, station, fewer, round_of)
+from holding_build_parts import (X, Y, Z, SMOKED, OAK, WALNUT, ramp,
+                                 mix, colour, noise, cos, sin, rod, stick, skin, station, fewer, round_of)
 
 
 def covering(h):

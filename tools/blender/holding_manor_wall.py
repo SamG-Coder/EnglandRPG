@@ -3,7 +3,7 @@ from copy import copy
 
 import numpy as np
 
-from holding_build_parts import (X,Y,Z,Wall,station,skin,rod,stick,
+from holding_build_parts import (Z,Wall,station,skin,rod,stick,
                                  OAK,WALNUT,BLEACHED,SMOKED,noise,ramp,mix,colour)
 from holding_manor import layout
 from holding_oven_stone import facing

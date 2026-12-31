@@ -38,7 +38,7 @@ import urquhart  # noqa: E402
 import wildwood  # noqa: E402
 import wood  # noqa: E402
 from path import dice  # noqa: E402
-from quick import blots, noise  # noqa: E402
+from quick import blots  # noqa: E402
 from weather import smooth  # noqa: E402
 from wildwood import choose, spots  # noqa: E402
 

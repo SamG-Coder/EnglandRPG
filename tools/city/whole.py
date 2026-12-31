@@ -59,7 +59,6 @@ from weather import smooth  # noqa: E402
 # are seen, and how many
 FRONTS = ((2, True, False, 8), (3, True, False, 6), (2, False, True, 7), (1, False, True, 4))
 FENCES = (2., 1., .5)            # metres of a piece of a garden fence
-FREE = 17.                  # metres from the wall in which nothing is built
 
 
 class York(build.City):

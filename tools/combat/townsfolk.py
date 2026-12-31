@@ -1,6 +1,9 @@
 """The inside of the light people of a crowd, so that a blow meets something.
 
-Usage: python tools/combat/townsfolk.py BAKED_FOLDER RESIDENT_JSON [...]
+Usage: python tools/combat/townsfolk.py BAKED_FOLDER RESIDENT_JSON [...] --keep POINTS
+
+POINTS is a file that keeps the points of the full body for the next time. It
+belongs to one baked folder.
 
 A light form (tools/people/light.py) has only the skin that shows. Its bones,
 muscles, organs and vessels are those of the full body, moved to his height
@@ -57,7 +60,11 @@ def points(folder, keep):
         found[bit].append(thinned(np.concatenate(some)))
     found = {bit: thinned(np.concatenate(all_)) for bit, all_ in found.items()}
     if keep:
-        np.savez(keep, **{str(bit): p for bit, p in found.items()})
+        # A stream gets no ending of its own, and half a file never the name.
+        part = keep.with_name(keep.name + ".part")
+        with part.open("wb") as out:
+            np.savez(out, **{str(bit): p for bit, p in found.items()})
+        part.replace(keep)
     return found
 
 

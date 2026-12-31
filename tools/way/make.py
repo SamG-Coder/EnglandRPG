@@ -35,7 +35,7 @@ import water  # noqa: E402
 import way  # noqa: E402
 import wide  # noqa: E402
 import wood  # noqa: E402
-from weather import noise, smooth  # noqa: E402
+from weather import noise  # noqa: E402
 
 # the walkable map: metres to a cell
 PITCH = .5

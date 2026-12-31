@@ -4,13 +4,8 @@ from scipy.spatial import cKDTree
 
 import kit
 import setts
-from setts import cobbles  # noqa: F401  (also used by the way)
 from kit import OAK, UP, unit
 
-# Gritstone, pale broken limestone and darker water-worn stone.
-PEBBLES = np.array([[.194, .138, .086], [.158, .110, .072], [.215, .165, .110],
-                    [.245, .206, .147], [.285, .238, .179], [.204, .178, .130],
-                    [.089, .071, .055], [.117, .095, .071], [.140, .119, .091]])
 MUD = np.array([.150, .114, .077])
 SILT = np.array([.101, .066, .037])
 MUCK = np.array([.070, .044, .016])

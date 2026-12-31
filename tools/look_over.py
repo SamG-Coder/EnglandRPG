@@ -14,7 +14,6 @@ is bare, stands with its reason in FOLDER/kept.json: {"bare": "...", ...}.
 comes of it (together.py).
 """
 import json
-import os
 import re
 import subprocess
 import sys

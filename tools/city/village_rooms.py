@@ -19,8 +19,8 @@ import street
 import tackle
 import village_church
 import wares
-from furniture import X, Y, board, leg, stain
-from kit import UP, Mesh
+from furniture import board, stain
+from kit import Mesh
 from rooms import Room, buckler, hang_up, spear
 from weather import noise, smooth
 

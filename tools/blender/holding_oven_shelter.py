@@ -5,7 +5,7 @@ import numpy as np
 from holding_oven_parts import (X,Y,Z,PEAK,PITCH,OAK,SMOKE,PEGS,CHALK,RED,DUST,
                                 STONE,TIMBER,CLAY,EARTH,BARK,
                                 colour,mix,noise,ramp,unit,triple,rod,stick,blocks,
-                                sheet,rubble,lengths)
+                                sheet,rubble)
 
 
 def perimeter(s):
