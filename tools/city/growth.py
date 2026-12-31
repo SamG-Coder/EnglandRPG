@@ -105,10 +105,10 @@ def tinted(tone, x, y, much):
 
 
 class Growth:
-    """ground with its plan, the map of what stands, and the tufts and the trees
+    """ground with its plan, the map of what stands, and the tufts
     that are there already. found: name of a piece and the rows of its copies."""
 
-    def __init__(self, ground, things, tufts, trees, middens, seed=1368, lane=None, fences=()):
+    def __init__(self, ground, things, tufts, middens, seed=1368, lane=None, fences=()):
         self.lane, self.fences = lane, fences
         self.g, self.things, self.rng = ground, things, np.random.default_rng([seed, 98])
         self.off = things.far()
@@ -118,7 +118,6 @@ class Growth:
         c = c[((c >= 0) & (c < things.size)).all(1)]
         np.add.at(self.many, (c[:, 0], c[:, 1]), 1.)
         self.many = ndimage.uniform_filter(self.many, 7)*49.         # tufts in 3.5 m by 3.5 m
-        self.trees = self.near(trees)
         self.middens = self.near(middens)
 
     def near(self, p):
@@ -472,8 +471,7 @@ def grow(city):
     for name, (v, f) in city.parts:
         if not grassy(name) and len(v):
             solid(things, g, np.asarray(v[:, :3]), f)
-    trees = np.array([t['root'][:2] for t in city.planted_trees()]) if hasattr(city, 'planted_trees') else np.zeros((0, 2))
-    it = Growth(g, things, np.concatenate(tufts), trees, np.concatenate(middens) if middens else np.zeros((0, 2)),
+    it = Growth(g, things, np.concatenate(tufts), np.concatenate(middens) if middens else np.zeros((0, 2)),
                 lane=getattr(city, 'lane', None), fences=np.concatenate(fences) if fences else ())
     found = it.grow()
     for name, rows in found.items():

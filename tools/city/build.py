@@ -1182,6 +1182,9 @@ class City:
     # at their feet
     toe = lowland = None
 
+    # who lives where, for the game. It is written with the scene, not before.
+    book = None
+
     def leaves(self, spots, shift=(0., 0., 0.)):
         """Loose leaves on the floor of a wood."""
         for name, rows in spots.items():
@@ -1220,8 +1223,13 @@ class City:
         for name in [k for k, v in self.patches.items() if not v]:
             for of in (self.patches, self.stock, self.solids, self.looks):
                 of.pop(name, None)
-        folder = self.folder
+        folder, made = self.folder, []
         folder.mkdir(parents=True, exist_ok=True)
+
+        def fresh(end):
+            """A file of the scene beside the old one. All of them take its place together at the end, for some checks come late."""
+            made.append(folder/f'{self.name}{end}.part')
+            return made[-1]
         table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text(encoding="utf8"))['maps']
         source = np.memmap(VILLAGE.with_suffix('.maps'), '<u4', 'r')
         used = set()
@@ -1236,7 +1244,7 @@ class City:
         cursor = 0
         # The earth and its grass come first, as the engine wants them.
         order = ['ground', 'sward']+sorted((set(kit.KINDS[k] for k in used)-{'plain', 'ground', 'blades', 'pane'}) | borrowed)
-        with (folder/f'{self.name}.maps').open('wb') as out:
+        with fresh('.maps').open('wb') as out:
             for name in order:
                 if name in grain.OWN:
                     record, row = grain.OWN[name]()
@@ -1259,7 +1267,7 @@ class City:
                 registry[name] = dict(row, address=cursor)
                 cursor += len(record)
         assert registry['ground']['address'] == 0 and registry['sward']['address'] == 2+3*2048**2
-        (folder/f'{self.name}.surfaces.json').write_text(json.dumps(dict(maps=registry, parts={}), indent=1), encoding="utf8")
+        fresh('.surfaces.json').write_text(json.dumps(dict(maps=registry, parts={}), indent=1), encoding="utf8")
         doors.moving(self)
         light, emitter = self.village.light, self.village.part(None, 2)
         jobs = self.parts+[(name, mesh.arrays()) for name, mesh in sorted(self.stock.items())]+sorted(self.lent.items())
@@ -1267,7 +1275,7 @@ class City:
         jobs = [(name, kit.once(*it)) for name, it in jobs]
         print('corners that were there twice', before-sum(len(v) for _, (v, _) in jobs))
         parts, vertices, triangles = [], 0, 0
-        with (folder/f'{self.name}.bin').open('wb') as out:
+        with fresh('.bin').open('wb') as out:
             for name, (v, f) in jobs:
                 if name in self.lent:
                     full = v.copy()
@@ -1299,11 +1307,17 @@ class City:
             # So many numbers are quicker to read from a file of their own.
             high = np.array(site.pop('height_mm'))
             # Two bytes for each do for a city, but not for a hill.
-            high.astype('<i2' if abs(high).max() < 2**15 else '<i4').tofile(folder/f'{self.name}.heights')
+            high.astype('<i2' if abs(high).max() < 2**15 else '<i4').tofile(fresh('.heights'))
+        else:
+            (folder/f'{self.name}.heights').unlink(missing_ok=True)
         roomy(cursor, folder/'trees', {t['species'] for t in site['plants']})
         data = dict(version=1, **view, fov=78., light=light, vertices=vertices,
                     triangles=triangles, parts=parts, maps=True, site=site)
-        (folder/f'{self.name}.json').write_text(json.dumps(data), encoding="utf8")
+        fresh('.json').write_text(json.dumps(data), encoding="utf8")
+        for path in made:
+            path.replace(path.with_suffix(''))
+        if self.book is not None:
+            people.FILE.write_text(self.book, encoding='utf-8', newline='\n')
         placed = {k: len(v) for k, v in self.patches.items()}
         print('triangles', triangles, 'vertices', vertices, 'parts', len(parts), 'copies', sum(placed.values()))
         print('triangles in sight, copies counted',
@@ -1342,7 +1356,10 @@ class City:
         for name in {t['species'] for t in trees}:
             if not (folder/f'{name}.treegen').exists():
                 there = [VILLAGE.parent/'trees'/f'{name}.treegen', *sorted(self.folder.parent.glob(f'way*/trees/{name}.treegen'), reverse=True)]
-                shutil.copy(next(q for q in there if q.exists()), folder)
+                found = next((q for q in there if q.exists()), None)
+                if found is None:
+                    raise FileNotFoundError(f'no {name}.treegen in {VILLAGE.parent}/trees nor in {self.folder.parent}/way*/trees')
+                shutil.copy(found, folder)
 
     def named(self):
         return plan.named()

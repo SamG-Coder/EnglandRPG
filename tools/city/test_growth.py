@@ -168,7 +168,7 @@ class Planting(unittest.TestCase):
         cls.shut = shut
         try:
             things = growth.Map(shut, town.LOWER)
-            cls.found = growth.Growth(Meadow(), things, np.zeros((0, 2)), np.zeros((0, 2)), np.zeros((0, 2))).grow()
+            cls.found = growth.Growth(Meadow(), things, np.zeros((0, 2)), np.zeros((0, 2))).grow()
         finally:
             town.LOWER, town.UPPER = cls.old
         cls.rows = np.concatenate(list(cls.found.values()))
@@ -194,7 +194,7 @@ class Planting(unittest.TestCase):
         # a fence of forty metres in the middle of the way, and a corner of the box that it is copied from
         box = np.array([[0., -.04, 0.], [40., .04, 1.8]])
         rows = np.array([[-200., -520., 0., np.pi/2, 1., 0., 0.]])
-        it = growth.Growth(Meadow(), growth.Map(self.shut, (-240., -540.)), np.zeros((0, 2)), np.zeros((0, 2)), np.zeros((0, 2)), fences=growth.faces(box, rows))
+        it = growth.Growth(Meadow(), growth.Map(self.shut, (-240., -540.)), np.zeros((0, 2)), np.zeros((0, 2)), fences=growth.faces(box, rows))
         it.fence_feet()
         out = np.concatenate([r for rows in it.found.values() for r in rows])
         off = abs(out[:, 0]+200.)
@@ -234,7 +234,7 @@ class Roads(unittest.TestCase):
 
     def growth(self, lane=None):
         nothing = np.zeros((0, 2))
-        return growth.Growth(self.Road(), growth.Map(np.zeros((20, 20), bool), (0., 0.)), nothing, nothing, nothing, lane=lane)
+        return growth.Growth(self.Road(), growth.Map(np.zeros((20, 20), bool), (0., 0.)), nothing, nothing, lane=lane)
 
     def test_the_verge_goes_on_beyond_the_map(self):
         it = self.growth()

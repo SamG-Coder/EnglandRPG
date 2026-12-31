@@ -672,8 +672,9 @@ def stay(book, old, doors=None, sellers=None, city=None, counters=()):
 
 
 def write(city, wards=None):
-    """Write the file, and give back where somebody sells in a house. wards makes
-    the book of the other quarters."""
+    """Leave the text of the file to the city, which writes it when the scene is
+    done, and give back where somebody sells in a house. wards makes the book of
+    the other quarters."""
     known = json.loads(FILE.read_text(encoding='utf8')) if FILE.exists() and not getattr(city, 'forget', False) else None
     book = Book(Floor(city.boxes))
     lanes(book)
@@ -683,6 +684,8 @@ def write(city, wards=None):
     law(book, city)
     edges(book, getattr(city, 'further', ()))
     more = wards() if wards is not None else None
+    if known is not None and more is None and any(row['id'].startswith('minster-') for row in known['places']):
+        raise SystemExit(f'{FILE.name} knows the whole city, which whole.py builds')
     if known is not None and more is not None:
         # The ids of the other quarters begin with their names.
         out = tuple(f'{name}-' for name in more.wards)
@@ -699,5 +702,5 @@ def write(city, wards=None):
     text = ['{', '  "about": '+json.dumps(ABOUT)+',']
     for key, rows in (('lanes', book.lanes), ('houses', book.houses), ('places', book.places)):
         text += [f'  "{key}": [', ',\n'.join('    '+json.dumps(q) for q in rows), '  ]'+(',' if key != 'places' else '')]
-    FILE.write_text('\n'.join(text+['}', '']), encoding='utf-8', newline='\n')
+    city.book = '\n'.join(text+['}', ''])
     return [p['at'] for p in book.places if 'sells' in p]
