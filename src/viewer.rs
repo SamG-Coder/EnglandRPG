@@ -1206,6 +1206,7 @@ impl Live {
                 let fights = (self.bout.as_ref()).is_some_and(|bout| bout.duel.on_guard());
                 audio.mood = living.mood(fights);
                 audio.flame = living.heard(control);
+                audio.speaker = living.says();
                 let (swish, blow) = living.strikes(control);
                 (audio.swish, audio.blow) = (swish, blow.or(audio.blow));
             }
