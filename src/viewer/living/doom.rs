@@ -323,6 +323,9 @@ impl Scene {
     fn begin(sentence: Sentence, now: &Now) -> Self {
         let [at, _] = before(now.parish.place, sentence);
         let looks = Yard::of(now.parish.place).looks;
+        // Saved at noon, when all of it was done to him and he waited for the
+        // boards to open.
+        let done = sentence != Sentence::Beheaded && now.parish.now.hour() >= UNTIL;
         let feet = at.extend(now.floor.ground_height(at));
         let hand = Law::serves(now, None);
         let hand = Some(hand).filter(|who| now.cast.contains(who) && !now.parish.is_dead(who));
@@ -330,7 +333,7 @@ impl Scene {
             sentence,
             why: why(now),
             hand,
-            part: Part::Hears,
+            part: if done { Part::Freed } else { Part::Hears },
             steps: 0,
             ahead: 0.,
             speaks: 0.,

@@ -271,6 +271,24 @@ fn whoever_loses_his_head_goes_back_to_the_last_morning() {
     assert_eq!(day(&it), 6);
 }
 
+/// It is over at noon, and the game is saved then, before the boards are open.
+#[test]
+fn whoever_has_had_all_of_it_only_waits_for_the_boards() {
+    let mut it = stage(Sentence::Whipped, What::Took);
+    it.run(60., 1.);
+    it.living.go_on_to(UNTIL);
+    let text = serde_json::to_string(&it.living.parish).unwrap();
+    let mut again = Stage::small(FAR);
+    again.living.parish = serde_json::from_str(&text).unwrap();
+    again.living.moved = Some(before(Place::Wharram, Sentence::Whipped));
+    course(&mut again, 60., |it| {
+        assert_ne!(part_of(it), Some(Part::Whipped));
+        !it.living.keeps_him()
+    });
+    let days = [&again, &it].map(|it| it.living.parish.now.date().day);
+    assert!(days[0] == days[1] && again.living.parish.now.hour() < UNTIL + 1.);
+}
+
 #[test]
 fn everybody_stands_round_him_and_nobody_before_the_lens() {
     for sentence in [Sentence::Whipped, Sentence::Beheaded] {
