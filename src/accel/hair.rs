@@ -4,9 +4,10 @@
 //! has on the card is hair, so this decides how many people can be there.
 use super::{
     Buffer, Geometry, Part, Scene, Staging, Usage, Vertex,
-    articulate::{Binding, Runs},
+    articulate::{self, Binding, Dispatch, Runs},
     away::{self, Turns},
     crowd,
+    kernel::Program,
     opened::Region,
 };
 use crate::{
@@ -80,6 +81,8 @@ pub(super) struct Hair {
     pub pieces: Arc<Buffer>,
     /// The first ring of everybody whose near form comes and goes.
     pub near: Vec<u32>,
+    /// What writes the middles.
+    pub program: Arc<Program<Dispatch>>,
 }
 
 /// The rings of a piece, if it is hair. `first` is the first corner of all hair.
@@ -136,6 +139,7 @@ impl Hair {
                 input,
             )?,
             near,
+            program: articulate::strands_program(stage.g)?,
         })
     }
 

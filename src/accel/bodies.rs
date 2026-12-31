@@ -4,8 +4,9 @@
 //! own (hair.rs) on cards that know round threads.
 use super::{
     Buffer, Scene, Staging, Usage, Vertex,
-    articulate::Binding,
+    articulate::{self, Binding, Dispatch},
     away::{self, Turns},
+    kernel::Program,
     opened::Region,
 };
 use crate::{crowd, people::Piece, scene::hair::People};
@@ -118,6 +119,8 @@ pub(super) struct Bodies {
     pub bindings: Arc<Buffer>,
     /// The places in this frame and in the last one. They take turns.
     pub places: Turns,
+    /// What writes them.
+    pub program: Arc<Program<Dispatch>>,
 }
 
 fn bytes<T>(count: u32) -> u64 {
@@ -151,6 +154,7 @@ impl Bodies {
             looks: stage.upload_open(all, open, look, read)?,
             bindings: stage.open_room::<Bound>(all.len(), open, written)?,
             places: Turns::upload(stage, (all, open), &owners, place, moves)?,
+            program: articulate::corners_program(stage.g)?,
         })
     }
 

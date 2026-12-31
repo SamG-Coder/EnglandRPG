@@ -203,7 +203,7 @@ impl super::Skinner {
         let groups = groups.into_iter().flatten();
         for (kernel, part) in groups.flat_map(|g| g.parts.iter().map(|p| (&g.kernel, p))) {
             let gpu = crate::accel::item_cost::compute_cost(q, |cmd| {
-                kernel.dispatch(cmd, 0, part, part.count.div_ceil(128));
+                kernel.dispatch(cmd, 0, part, part.count);
             })?;
             let cpu = if part.cloth == u32::MAX {
                 None
