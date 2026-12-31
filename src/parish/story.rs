@@ -340,17 +340,7 @@ impl Talk {
     /// A few words with somebody whom he meets: what that one says first, and
     /// what he answers to each question.
     pub fn small(who: &str, first: String, asks: Vec<[String; 2]>, ends: &str) -> Self {
-        let says = |say: String| {
-            Turn::Says(Says {
-                who: who.to_owned(),
-                say,
-                to: None,
-                about: None,
-                shot: None,
-                hand: None,
-                needs: vec![],
-            })
-        };
+        let says = |say: String| Self::line(who, say);
         let left = |open: &[usize]| {
             let ask = |k: &usize| Choice {
                 say: asks[*k][0].clone(),
