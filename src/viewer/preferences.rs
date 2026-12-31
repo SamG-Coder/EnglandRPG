@@ -139,7 +139,14 @@ impl Preferences {
             "mouse sensitivity must be between 25% and 200%"
         );
         ensure!(
-            self.audio.master <= 100 && self.audio.rain <= 100 && self.audio.steps <= 100,
+            [
+                self.audio.master,
+                self.audio.rain,
+                self.audio.steps,
+                self.audio.music
+            ]
+            .iter()
+            .all(|it| *it <= 100),
             "audio levels must be between 0% and 100%"
         );
         self.nvidia.reconstruction.neural.validate()?;
