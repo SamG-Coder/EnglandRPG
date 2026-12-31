@@ -6,7 +6,7 @@ uint clothLayer(uint i) {
     uint tag=hitInfo[i].z;
     if(tag==0u || (tag&(GLASS|LAMP|LEAF))!=0u)return 0u;
     uint layer=materialLayer(objects[objectNumber(tag)-1u].flags);
-    return layer>=19u && layer<=21u?layer:0u; // linen, wool, leather
+    return layer>=LINEN_LAYER && layer<=LEATHER_LAYER?layer:0u;
 }
 vec3 clothRay(uint i) {
     vec2 uv=2.*(vec2(i%frame.film.x,i/frame.film.x)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
@@ -38,7 +38,7 @@ vec3 hideShine(uint i) {
     vec2 coat=unpackHalf2x16(hitInfo[i].w); // roughness, reflectance
     // A hide mirrors half at most, see fabricCoat. What mirrors more on the same
     // piece is gilt. It has no matte light that could foretell its shine.
-    if(clothLayer(i)!=21u || coat.y>.5 || reflection[i].x==NO_COAT)return vec3(0.);
+    if(clothLayer(i)!=LEATHER_LAYER || coat.y>.5 || reflection[i].x==NO_COAT)return vec3(0.);
     vec3 n=guide[i].xyz,view=-clothRay(i),light;
     float a2=max(.01,coat.x*coat.x),share=.85;
     a2*=a2;
