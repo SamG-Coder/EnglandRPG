@@ -260,24 +260,18 @@ impl Balance {
         }
         self.gauge.com = com.to_array();
         self.gauge.feet = feet.map(|f| f.pads);
-        let mut p = from;
         self.velocity += self.recoil;
         self.recoil = Vec2::ZERO;
-        let n = (dt * 120. - 0.0001).ceil().clamp(1., 16.) as usize;
-        let h = dt / n as f32;
         let sunk = self.gauge.sinking_m;
-        for _ in 0..n {
-            self.step(com + (p - from), feet, goal, grip, mass, h);
-            let proposed = self.velocity * h;
-            let next = floor.step(p, proposed.extend(0.));
-            let actual = (next - p).truncate();
-            if actual.length() > proposed.length() + 1e-4 {
-                // He has been set aside, which is no speed of his own.
-                self.velocity = Vec2::ZERO;
-            } else if actual.distance_squared(proposed) > 1e-10 {
-                self.velocity = actual / h;
-            }
-            p = next;
+        self.step(com, feet, goal, grip, mass, dt);
+        let proposed = self.velocity * dt;
+        let p = floor.step(from, proposed.extend(0.));
+        let actual = (p - from).truncate();
+        if actual.length() > proposed.length() + 1e-4 {
+            // He has been set aside, which is no speed of his own.
+            self.velocity = Vec2::ZERO;
+        } else if actual.distance_squared(proposed) > 1e-10 {
+            self.velocity = actual / dt;
         }
         self.gauge.velocity = self.velocity.to_array();
         // On the stairs of a house his hand on the rail stops him, unless a leg

@@ -1,6 +1,7 @@
-//! Opt-in two-person encounter in the live Village. Input, collision and
-//! presentation all use the same posed blade and the same fitted actors.
-//! Time only advances in whole steps. Displays blend two of them.
+//! The fight. The player and one other have a body that swings, falls and
+//! bleeds in full, and up to seven more stand round him (ring.rs). Input,
+//! collision and presentation all use the same posed blade and the same fitted
+//! actors. Time only advances in whole steps. Displays blend two of them.
 mod alert;
 mod anatomy;
 mod arm;
@@ -437,8 +438,6 @@ impl Fighter {
         self.response.capacity() * self.vigour * hand.min(self.muscles.vigour(self.response.arm()))
     }
 
-    /// Stand, move and reach as far as this body allows. The sword arm is
-    /// posed where it is heading. Contact decides where it arrives.
     /// What a step is worth to his arm. See `stroke::pace`. He draws the sword
     /// and puts it away in his own time.
     fn clock(&self, dt: f32) -> f32 {
@@ -450,6 +449,8 @@ impl Fighter {
         dt * (1. + (stroke::pace(self.sword.make) - 1.) * hurry)
     }
 
+    /// Stand, move and reach as far as this body allows. The sword arm is
+    /// posed where it is heading. Contact decides where it arrives.
     fn intend(
         &mut self,
         frame: &mut Frame,
@@ -749,7 +750,10 @@ impl Duel {
                 scope.spawn(move |_| *slot = Anatomy::load(path, walk).map(Some));
             }
         });
-        let bodies = bodies.into_iter().map(|(path, (_, it))| Ok((path, it?)));
+        let bodies = bodies.into_iter().map(|(path, (_, it))| {
+            let reading = || format!("reading the body of {}", path.display());
+            Ok((path, it.with_context(reading)?))
+        });
         let bodies = bodies.collect::<Result<BTreeMap<&Path, Option<Anatomy>>>>()?;
         let man = |(path, walk): (&Option<&Path>, &Arc<Walk>)| {
             let anatomy = bodies.get((*path)?)?.clone()?;

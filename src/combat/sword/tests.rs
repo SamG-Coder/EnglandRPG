@@ -106,3 +106,17 @@ fn replay_contact() {
         );
     }
 }
+
+#[test]
+fn a_hand_that_lets_go_in_a_step_of_no_length_lets_go_of_it_at_rest() {
+    let mut sword = Sword::default();
+    let at = |x: f32| Rigid {
+        rotation: glam::Quat::from_rotation_y(x),
+        offset: Vec3::X * x,
+    };
+    sword.take([at(0.2), at(0.1)], 0.);
+    let place = sword.placement();
+    assert!(place.offset.is_finite() && place.rotation.is_finite());
+    assert!(place.offset.distance(at(0.2).offset) < 0.5);
+    assert_eq!(sword.body().unwrap().velocity, Vec3::ZERO);
+}
