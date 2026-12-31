@@ -14,6 +14,7 @@ import numpy as np
 from scipy import ndimage
 
 import together
+import walkable
 
 BODY = .22                       # half the width of him
 LOW, HIGH = .30, 1.60            # what lies lower one steps over, what hangs higher one passes
@@ -37,36 +38,39 @@ class Place:
         path = Path(path)
         self.head = json.loads(path.read_text(encoding='utf8'))
         site = self.head['site']
-        nx, ny = site['shape']
-        z = site['height_mm'] if 'height_mm' in site else np.fromfile(path.with_suffix('.heights'), '<i2')
-        self.z = np.array(z, 'f8').reshape(ny, nx)/1000.
+        self.z = np.array(walkable.millimetres(path, site), 'f8')/1000.
         self.lower, self.pitch, self.eye = np.array(site['lower']), site['pitch'], np.array(self.head['eye'][:2])
         self.boxes = [np.array(site['barriers'], float).reshape(-1, 4)]
-        self.wet = [np.array(site.get('deep', []), float).reshape(-1, 4)[:, :4]]
+        self.wet = [np.array(site.get('deep', []), float).reshape(-1, 4)]
         self.plants = list(site.get('plants', []))
         self.scenes = [(path, self.head, site['patches'])]
         lent = {}
         for more in added:
             head = json.loads(Path(more).read_text(encoding='utf8'))
-            self.boxes.append(np.array(head['barriers'], float).reshape(-1, 4))
+            self.boxes = [together.opened(np.concatenate(self.boxes), head.get('open', [])), np.array(head['barriers'], float).reshape(-1, 4)]
             self.plants += head.get('plants', [])
             self.scenes.append((Path(more), head, head['patches']))
             for name, rows in head['patches'].items():
                 lent.setdefault(name, []).extend(rows)
             for field in [head['ground'], *head.get('fields', [])]:
-                self.lay(field)
+                self.lay(field, together.Outlines(head.get('sunk', [])))
         for name in site['patches']:
             site['patches'][name] = site['patches'][name]+lent.get(name, [])
 
-    def lay(self, field):
-        """Added ground, as far as it lies on this map."""
+    def lay(self, field, sunk):
+        """Added ground, as far as it lies on this map. The old one stays where
+        it is higher, but where it sinks or the new one is all there is."""
         i, j = np.rint((np.array(field['lower'])-self.lower)/self.pitch).astype(int)
         new = together.full(field)/1000.
         h, w = new.shape
         a, b, c, d = max(i, 0), max(j, 0), min(i+w, self.z.shape[1]), min(j+h, self.z.shape[0])
         if c > a and d > b:
-            part = new[b-j:d-j, a-i:c-i]
-            self.z[b:d, a:c] = np.where(part > -300., part, self.z[b:d, a:c])
+            part, old = new[b-j:d-j, a-i:c-i], self.z[b:d, a:c]
+            only = part > -300.
+            if not field.get('only'):
+                x, y = np.meshgrid(self.lower[0]+np.arange(a, c)*self.pitch, self.lower[1]+np.arange(b, d)*self.pitch)
+                only &= sunk.hold(np.stack([x.ravel(), y.ravel()], 1)).reshape(part.shape)
+            self.z[b:d, a:c] = np.where(only, part, np.maximum(part, old))
 
     def cells(self, p):
         i, j = np.floor((p-self.lower)/self.pitch).astype(int).T

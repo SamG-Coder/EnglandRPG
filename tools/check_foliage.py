@@ -38,7 +38,7 @@ def capture(exe, out, label, references, leaf_normals=None):
     out.mkdir(exist_ok=True, parents=True)
     path = out/"walk.json"
     if path.exists():
-        require(json.loads(path.read_text()) == route(), "route changed")
+        require(json.loads(path.read_text(encoding="utf8")) == route(), "route changed")
     else:
         path.write_text(json.dumps(route(), indent=2)+"\n", encoding="utf8")
     command = [exe.resolve(), TREE, *SETTINGS, "--route", path]

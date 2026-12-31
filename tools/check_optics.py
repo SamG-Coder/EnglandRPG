@@ -291,7 +291,7 @@ def prepare(args, temp, samples, phases, seed=37):
                         "--samples", str(samples), "--seed", str(seed), "--size", str(width), "--phases",
                         *[str(p/100) for p in phases]], check=True)
     if (temp / (name + ".json")).exists():
-        check(json.loads((temp / (name+".json")).read_text()) == scene, "scene definition changed")
+        check(json.loads((temp / (name+".json")).read_text(encoding="utf8")) == scene, "scene definition changed")
         check(digest(temp / (name+".bin")) == digest(fixture.with_suffix(".bin")),
               "native geometry differs from reference export")
     return scene
@@ -306,7 +306,7 @@ def capture(args, prefix, p, samples, depth=16, seed=1):
                         "--seed", str(seed), "--depth", str(depth), "--output", prefix],
                        check=True, stdout=subprocess.PIPE)
     raw = load_pfm(prefix.with_suffix(".pfm"))
-    profile = json.loads(prefix.with_suffix(".json").read_text())
+    profile = json.loads(prefix.with_suffix(".json").read_text(encoding="utf8"))
     check(profile["validation"] and profile["seed"] == seed and profile["samples"] == samples
           and profile["max_vertices"] == depth and not profile["preview_filter"]
           and profile["width"] == profile["height"] == width and profile["power"] == 1

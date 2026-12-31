@@ -34,7 +34,9 @@ def report(root):
     for key in ("scene", "elder", "plantings", "mesh_stream"):
         if data[key] is not None:
             data[key] = str(Path(data[key]).resolve())
-    require(len(data["parts"]) == data["as"]["blas_count"], f"missing parts in {root}")
+    # Fixed meshes that follow each other can share one structure.
+    kept = data["as"]["blas_count"] + data["as"].get("joined_meshes", 0)
+    require(len(data["parts"]) == kept, f"missing parts in {root}")
     for size in ((data["width"], data["height"]), data["render_size"]):
         require(len(size) == 2 and all(type(v) is int and v > 0 for v in size)
                 and math.prod(size) <= 16_777_216, f"invalid film dimensions in {root}")

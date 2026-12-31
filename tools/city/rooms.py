@@ -13,7 +13,7 @@ import kit
 import market
 import street
 import wares
-from furniture import X, Y, board, leg, stain, tube
+from furniture import X, board, leg, stain, tube
 from kit import UP, Mesh, unit
 from weather import noise, smooth
 

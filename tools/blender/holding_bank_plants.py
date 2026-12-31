@@ -7,7 +7,7 @@ See docs/engineering/holding/banks.md for evidence and the modern analogues.
 import numpy as np
 
 import holding_local_plants as plants
-from holding_margins import (BLADE, LEAF, PAIRED, STRAW, STUBBLE, TAU, UP,
+from holding_margins import (BLADE, LEAF, STRAW, STUBBLE, TAU, UP,
                              _along, _bearing, _leaves, _mix, _tube, _unit)
 from holding_routes import _smooth
 

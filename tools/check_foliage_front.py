@@ -27,7 +27,7 @@ def capture(args):
     folder.mkdir(exist_ok=True, parents=True)
     route = folder/"route.json"
     if route.exists():
-        require(json.loads(route.read_text()) == face_route(), "route changed")
+        require(json.loads(route.read_text(encoding="utf8")) == face_route(), "route changed")
     else:
         route.write_text(json.dumps(face_route(), indent=2)+"\n", encoding="utf8")
     command = [args.exe.resolve(), TREE, "--validate", "--route", route, "--width", "192",

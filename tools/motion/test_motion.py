@@ -133,9 +133,9 @@ class Strain(unittest.TestCase):
             piece = dict(name='Resident | suit | tube | 0', item=1, under=0, cloth=False, corners=n)
             man = dict(corners=n, faces=len(self.faces), shoulder=1.42, pieces=[piece])
             rows = [dict(picture=2*i, wears=[wears]) for i in range(len(poses))]
-            (folder/'figure.json').write_text(json.dumps(dict(steps=1e4, joints=joints, men=[man], rows=rows)))
+            (folder/'figure.json').write_text(json.dumps(dict(steps=1e4, joints=joints, men=[man], rows=rows)), encoding="utf8")
             pictures = {f'walk~{i:02}': 2*i for i in range(len(poses))}
-            (folder/'trace.json').write_text(json.dumps(dict(hz=60, pictures=pictures)))
+            (folder/'trace.json').write_text(json.dumps(dict(hz=60, pictures=pictures)), encoding="utf8")
             return strain.look(folder)[0]
 
     def test_a_leg_that_only_moves_is_fine(self):

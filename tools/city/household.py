@@ -24,7 +24,7 @@ import street
 import tackle
 import wares
 import within
-from furniture import X, Y, board, leg
+from furniture import X, Y, board
 from kit import UP, Mesh, unit
 from within import FLOOR, INNER
 

@@ -33,7 +33,7 @@ class Trods(unittest.TestCase):
     def test_every_piece_lies_a_finger_above_the_old_ground(self):
         with tempfile.TemporaryDirectory() as folder:
             v, f = trods.main(folder, VILLAGE)
-            head = json.loads((Path(folder)/'trods.json').read_text())
+            head = json.loads((Path(folder)/'trods.json').read_text(encoding="utf8"))
             self.assertEqual((Path(folder)/'trods.bin').stat().st_size, 64*len(v)+12*len(f))
         self.assertEqual(sum(p['triangles'] for p in head['parts']), len(f))
         boxes = [(np.minimum(a, b)-75., np.maximum(a, b)+75.) for a, b in map(np.array, (trods.NORTH, trods.EAST, trods.POND, (trods.CHURCH[0], trods.CHURCH[-1])))]

@@ -3,6 +3,7 @@
 use crate::viewer::preferences;
 use anyhow::{Result, anyhow};
 use std::{
+    cell::Cell,
     fs::{self, OpenOptions},
     io::Write,
     panic::{self, AssertUnwindSafe},
@@ -13,6 +14,12 @@ use std::{
 
 const FILE: &str = "crash.txt";
 static ANEW: AtomicBool = AtomicBool::new(true);
+
+thread_local! {
+    /// This thread has just written down a mistake of its own. To Windows the
+    /// panic that follows is an exception like that of any library.
+    static TOLD: Cell<bool> = const { Cell::new(false) };
+}
 
 /// Every mistake is written down from now on. It does not have to end the
 /// game: a few are expected, and what they spoil is done in another way.
@@ -29,6 +36,7 @@ pub fn listen() {
         if let Ok(folder) = preferences::folder() {
             let _ = write(&folder, &line, anew);
         }
+        TOLD.set(true);
     }));
 }
 
@@ -248,6 +256,7 @@ mod native {
         static COUNT: AtomicU32 = AtomicU32::new(0);
         static BUSY: AtomicBool = AtomicBool::new(false);
         if unsafe { (**what).code } != CPP
+            || TOLD.replace(false)
             || COUNT.load(Ordering::Relaxed) >= 12
             || BUSY.swap(true, Ordering::Acquire)
         {

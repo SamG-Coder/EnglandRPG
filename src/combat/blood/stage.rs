@@ -374,6 +374,9 @@ impl Stage {
 
     /// Nothing lies on anybody, and the first two have their rooms.
     fn begin(&mut self) {
+        // Whoever comes in now brings nothing along, and whoever goes leaves
+        // nothing for later.
+        self.away.fill_with(Away::default);
         for (room, man) in AT_FIRST.into_iter().enumerate() {
             if self.rooms[room] != man {
                 self.enter(room, man);
@@ -1376,6 +1379,8 @@ impl Stage {
     pub fn show(&self, mail: &mut Mail) {
         mail.rooms = self.rooms;
         if !self.stained {
+            // The box still has the bounds of the encounter before.
+            mail.head = Default::default();
             return;
         }
         let mut head = self.field.head(self.ground.head());

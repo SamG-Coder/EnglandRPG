@@ -119,7 +119,7 @@ def mirror_geometry(step, scene, vertices, size):
 
 def parts(name):
     path = FIXTURES/(name+'.json')
-    scene = json.loads(path.read_text())
+    scene = json.loads(path.read_text(encoding="utf8"))
     buf = path.with_suffix('.bin').read_bytes()
     points = np.frombuffer(buf, '<f4', count=16*scene['vertices']).reshape(-1, 16)
     triangles = np.frombuffer(buf, '<u4', offset=points.nbytes).reshape(-1, 3)
@@ -152,9 +152,9 @@ def runs(name, folder, args, steps=None):
     path = folder/"route.json"
     points = json.dumps(steps, indent=2)+"\n"
     if path.exists():
-        check(path.read_text() == points, "route changed, use a new directory")
+        check(path.read_text(encoding="utf8") == points, "route changed, use a new directory")
     else:
-        path.write_text(points)
+        path.write_text(points, encoding="utf8")
     common = [args.exe.resolve(), FIXTURES/(name+".json"), "--route", path, "--validate",
               "--depth", "12", "--width", str(args.width), "--height", str(args.width)]
     if args.make_reference:

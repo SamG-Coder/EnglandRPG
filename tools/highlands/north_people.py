@@ -56,7 +56,7 @@ class Land:
     def __init__(self, folder, place):
         self.place = place
         self.land = north.North(north.NAMES.index(place))
-        self.zero = np.array(json.loads((folder/place/'zero.json').read_text()))
+        self.zero = np.array(json.loads((folder/place/'zero.json').read_text(encoding="utf8")))
         self.scene = people.Scene(folder/place/f'{place}.json', self.land)
 
     def flat(self, p):

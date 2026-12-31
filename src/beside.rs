@@ -23,6 +23,13 @@ pub fn is_on() -> bool {
     BESIDE.get()
 }
 
+/// A thread that was started by one which `was_on` does as that one did.
+pub fn goes_along(was_on: bool) {
+    if was_on {
+        begins();
+    }
+}
+
 /// Do this in a pool of its own.
 pub fn alone<T: Send>(work: impl FnOnce() -> T + Send) -> Result<T> {
     let pool = rayon_core::ThreadPoolBuilder::new().num_threads(HELP);
@@ -52,8 +59,17 @@ mod tests {
         assert!(!is_on());
         let inside = || (is_on(), rayon_core::current_num_threads());
         assert_eq!(alone(inside).unwrap(), (true, HELP));
-        // A thread that is started there has to take a pool as well.
+        // A thread that is started there has to go along or take a pool as well.
         let other = || std::thread::spawn(is_on).join().unwrap();
         assert!(!alone(other).unwrap());
+        let along = || {
+            let beside = is_on();
+            let work = move || {
+                goes_along(beside);
+                is_on()
+            };
+            std::thread::spawn(work).join().unwrap()
+        };
+        assert!(alone(along).unwrap() && !along());
     }
 }

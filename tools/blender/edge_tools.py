@@ -14,6 +14,7 @@ import sys
 import numpy as np
 
 import objects
+from hewn import ease
 
 TAU = 2 * np.pi
 IRON, ASH = 7750, 690  # kg per cubic metre
@@ -23,11 +24,6 @@ TOOTHED = (0.080, 0.482)
 GIRTH = 0.056
 # Where the head sits on the haft of the hatchet, and its length from the poll.
 HEAD, LONG = 0.262, 0.146
-
-
-def ease(a, b, x):
-    t = np.clip((np.asarray(x, dtype=float) - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
 
 
 def mix(a, b, t):

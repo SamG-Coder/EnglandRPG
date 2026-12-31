@@ -112,7 +112,7 @@ fn pairs(
 ) -> Result<serde_json::Value> {
     let mut off = baseline.to_vec();
     for &slot in mask {
-        off[slot].triangle_and_mask &= 0x00ff_ffff;
+        off[slot].triangle_and_mask &= FIRST;
     }
     let mut delta = Vec::with_capacity(repeat);
     let mut rays = [[0u64; 4]; 2];

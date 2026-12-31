@@ -154,8 +154,7 @@ impl Sky {
                     &[p.sets[0]],
                     &[],
                 );
-                d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[14]);
-                d.cmd_dispatch(cmd, NOISE / 8, NOISE / 8, NOISE);
+                p.run(cmd, Pass::CloudNoise, [NOISE / 8, NOISE / 8, NOISE]);
                 sync(q);
             }
         }
@@ -217,11 +216,7 @@ impl Sky {
             .last
             .is_none_or(|old| old[0] != sun || old[2] != weather)
         {
-            let d = &self.gpu.dev;
-            unsafe {
-                d.cmd_bind_pipeline(q.cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[17]);
-                d.cmd_dispatch(q.cmd, SHADOW / 8, SHADOW / 8, 1);
-            }
+            p.run(q.cmd, Pass::CloudShadow, [SHADOW / 8, SHADOW / 8, 1]);
         }
     }
 
@@ -235,24 +230,20 @@ impl Sky {
         if self.last == Some(key) && (frame.mode.y != 0 || frame.mode.x == 0) {
             return;
         }
-        let d = &self.gpu.dev;
-        let draw = |i: usize, shape: [u32; 2]| unsafe {
-            d.cmd_bind_pipeline(q.cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[i]);
-            d.cmd_dispatch(q.cmd, shape[0] / 8, shape[1] / 8, 1);
-        };
+        let draw = |pass, [x, y]: [u32; 2]| p.run(q.cmd, pass, [x / 8, y / 8, 1]);
         if self
             .last
             .is_none_or(|old| old[0] != key[0] || old[3] != key[3])
         {
             let lamps = if by_hour(frame) { 2 } else { 1 };
-            draw(15, [AIR[0], lamps * AIR[1]]);
+            draw(Pass::Air, [AIR[0], lamps * AIR[1]]);
             sync(q);
         }
         if frame.weather.y >= 0. {
-            draw(16, DOME.map(|n| n / 2));
+            draw(Pass::Clouds, DOME.map(|n| n / 2));
             self.quarter = (self.quarter + 1) & 3;
         } else {
-            draw(16, DOME);
+            draw(Pass::Clouds, DOME);
             self.quarter = 0;
         }
         self.last = Some(key);

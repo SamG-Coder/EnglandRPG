@@ -64,6 +64,17 @@ class Together(unittest.TestCase):
         self.assertEqual(z[2, 1:3].tolist(), [200, 200])
         self.assertEqual(z[0].tolist(), [0, 0, 0, 0, 700, 700, 700, 700])
 
+    def test_a_hole_leaves_the_rest_of_each_box(self):
+        boxes = together.opened([[0., 0., 10., 4.], [20., 0., 21., 1.]], [[2., 1., 5., 3.]])
+        area = lambda all_: float(((all_[:, 2]-all_[:, 0])*(all_[:, 3]-all_[:, 1])).sum())
+        self.assertEqual((len(boxes), area(boxes)), (5, 35.))
+
+    def test_a_field_that_says_nothing_of_a_place_leaves_it(self):
+        site = dict(lower=[0., 0.], pitch=1., shape=[3, 1], height_mm=np.array([[10, 20, 30]]))
+        field = dict(lower=[0., 0.], shape=[3, 1], height_mm=[-400_000, -5, 40])
+        together.raised(site, field, together.Outlines([[[-1., -1.], [1.5, -1.], [1.5, 1.], [-1., 1.]]]))
+        self.assertEqual(site['height_mm'].tolist(), [[10, -5, 40]])
+
     def test_corners_have_the_maps_of_the_village(self):
         n, m = self.head['vertices'], self.head['triangles']
         self.assertEqual((n, m, len(self.head['parts'])), (16, 8, 4))

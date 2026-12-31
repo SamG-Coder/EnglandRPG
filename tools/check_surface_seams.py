@@ -38,7 +38,7 @@ def capture(args, steps):
     live, frozen = args.root/"live.json", args.root/"frozen.json"
     for path, data in ((live, steps), (frozen, [steps[i] for i in MARKS])):
         if path.exists():
-            require(json.loads(path.read_text()) == data, f"changed route {path}")
+            require(json.loads(path.read_text(encoding="utf8")) == data, f"changed route {path}")
         else:
             with path.open("x", encoding="utf8") as f:
                 json.dump(data, f, allow_nan=False)

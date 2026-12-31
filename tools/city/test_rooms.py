@@ -188,7 +188,7 @@ class Annex(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder)/'rooms.json'
             it.write(file)
-            head = json.loads(file.read_text())
+            head = json.loads(file.read_text(encoding="utf8"))
             size = file.with_suffix('.bin').stat().st_size
         self.assertEqual(size, 64*head['vertices']+12*head['triangles'])
         self.assertEqual(head['triangles'], sum(p['triangles'] for p in head['parts']))

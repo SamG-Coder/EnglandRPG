@@ -88,7 +88,7 @@ class Thing:
             self.mid, self.wide, self.low, self.high = np.array(form.get('round', [0., 0.])), form['wide'], form['from'], form['to']
             if 'moves' in form:
                 file, which = form['moves']
-                every = np.array(json.loads((folder/file).read_text()))
+                every = np.array(json.loads((folder/file).read_text(encoding="utf8")))
                 # Its X is the axis of the cylinder, which is Z here.
                 self.moves = every[:, which].reshape(-1, 4, 4).transpose(0, 2, 1)[:, :3][:, :, [1, 2, 0, 3]]
         else:
@@ -127,9 +127,9 @@ def main():
     p.add_argument('--pictures', type=int, default=8)
     o = p.parse_args()
     figure, trace = Figure(o.folder, 0), Trace(o.folder)
-    head = json.loads((o.folder/'trace.json').read_text())
+    head = json.loads((o.folder/'trace.json').read_text(encoding="utf8"))
     rows = np.fromfile(o.folder/'trace.bin', '<f4').reshape(head['count'], -1)
-    things = [Thing(*it, o.folder) for it in json.loads(o.things.read_text()).items()] if o.things else []
+    things = [Thing(*it, o.folder) for it in json.loads(o.things.read_text(encoding="utf8")).items()] if o.things else []
     seconds = np.array([row['picture'] for row in figure.rows])/head['hz']
     pictures, near = {}, {it.name: [] for it in things}
     for i in range(len(figure.rows)):
@@ -152,7 +152,7 @@ def main():
             pictures[f'{name}~{n:02d}'] = int(k)
     head['pictures'] = pictures
     rows.tofile(o.folder/'trace.bin')
-    (o.folder/'trace.json').write_text(json.dumps(head))
+    (o.folder/'trace.json').write_text(json.dumps(head), encoding="utf8")
     for name, all_ in near.items():
         off, at, part, inside = min(all_)
         also = sum(it[0] < .01 for it in all_)

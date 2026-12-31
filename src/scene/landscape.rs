@@ -38,14 +38,16 @@ impl Region {
 
     pub(super) fn load(self, path: &Path) -> Result<Landscape> {
         let transform = self.bounds()?;
-        let mut file = File::open(path.with_extension("land")).context("open landscape map")?;
+        let path = path.with_extension("land");
+        let mut file = File::open(&path).with_context(|| format!("opening {}", path.display()))?;
         let len = 4 * self.side as usize * self.side as usize;
         ensure!(
             file.metadata()?.len() == len as u64,
-            "incorrect landscape map length"
+            "wrong size of {}",
+            path.display()
         );
         let mut pixels = vec![0; len];
-        file.read_exact(&mut pixels).context("read landscape map")?;
+        (file.read_exact(&mut pixels)).with_context(|| format!("reading {}", path.display()))?;
         Ok(Landscape {
             transform,
             side: self.side,

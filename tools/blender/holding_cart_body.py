@@ -1,10 +1,10 @@
 """Pegged floor, replaceable side rails, two shafts, parking prop and chocks."""
 import numpy as np
 
-from aperture_craft import colour, cos, section, sin, timber
+from aperture_craft import cos, sin, timber
 from holding_yard_forms import IRON, OAK, PALE, RIND, RUST, X, Y, UP, rod, stem, wrap
 import holding_yard_surface as surface
-from holding_cart_frame import CartGroup, SHAFT_END, TRACK
+from holding_cart_frame import CartGroup, SHAFT_END
 
 
 def stock(g, a, b, w, h, key, tint=OAK, axis=UP, cuts=11, wear=.40):

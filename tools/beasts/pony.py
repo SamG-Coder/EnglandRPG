@@ -14,7 +14,7 @@ import time
 
 import numpy as np
 
-from field import Cord, Cup, Field, HalfSpace, Loft, Muscle, Plate, Ridge, Sheet, Slit, Socket, Swell, ball
+from field import Cord, Cup, Field, HalfSpace, Loft, Muscle, Plate, Ridge, Sheet, Slit, Swell, ball
 
 # The head lies along `ALONG` from the poll to the lips, `DEEP` goes from the face to the jaw.
 POLL = np.array([-1.06, 1.475])

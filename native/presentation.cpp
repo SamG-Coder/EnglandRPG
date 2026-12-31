@@ -6,6 +6,9 @@
 #include <sl_security.h>
 #include <vulkan/vulkan.h>
 #include <sl_helpers.h>
+#include <cstdio>
+#include <cstring>
+#include <iterator>
 #include <memory>
 
 namespace {

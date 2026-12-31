@@ -10,7 +10,7 @@ The land between the village and York, 1,476 m of road with 1,300 m of them in n
 node tools/way/trees.mjs D:/TreeGen out/way/trees
 python tools/way/make.py out/way out/holding/village
 python tools/way/trods.py out/way out/holding/village
-python tools/city/build.py out/york out/holding/village
+python tools/city/whole.py out/york out/holding/village
 ~~~
 
 The first line needs a checkout of TreeGen and is needed once. The second writes `way.json` with its payload, and `lane-a.json` with `lane-a.bin` for the village. The third writes `trods.json` for the village. The fourth gives York its end of the way, and wants the trees of the first.

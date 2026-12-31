@@ -119,7 +119,7 @@ def main():
     parser.add_argument("--scene", type=Path, default=Path("fixtures/aperture/aperture.json"))
     parser.add_argument("--out", type=Path, required=True, help="New output directory")
     args = parser.parse_args()
-    header = json.loads(args.scene.read_text())
+    header = json.loads(args.scene.read_text(encoding="utf8"))
     digest = sha256(args.exe.read_bytes()).hexdigest()
     capture(args.exe, args.scene, args.out)
     require(sha256(args.exe.read_bytes()).hexdigest() == digest, "binary changed during replay")

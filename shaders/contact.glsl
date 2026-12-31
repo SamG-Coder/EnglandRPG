@@ -404,10 +404,10 @@ void applyMarks(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,float turf,v
     // Skin, linen, wool and leather of one man, or his blade.
     uint layer=materialLayer(flags);
     uint coat=STAIN_BLADES+stainRoom(flags);
-    bool hair=layer==HAIR_LAYER,eye=layer==18u;
+    bool hair=layer==HAIR_LAYER,eye=layer==EYES_LAYER;
     if(group<3u){
-        if(layer==16u || hair || eye)coat=0u;
-        else if(layer>=19u && layer<=21u)coat=layer-18u;
+        if(layer==SKIN_LAYER || hair || eye)coat=0u;
+        else if(layer>=LINEN_LAYER && layer<=LEATHER_LAYER)coat=layer-(LINEN_LAYER-1u);
         else return;
         coat+=4u*stainRoom(flags);
     }
@@ -441,7 +441,7 @@ void applyMarks(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,float turf,v
     // The surface itself, without its pores, threads or scratches.
     vec3 up=normalize(mat3(place)*(h.b.x*a.n.xyz+h.b.y*b.n.xyz+h.b.z*c.n.xyz));
     if(dot(up,n)<0.)up=-up;
-    bool cloth=layer==19u || layer==20u;
+    bool cloth=layer==LINEN_LAYER || layer==WOOL_LAYER;
     float grain=1.;
     if(cloth && eyeRay){
         // The front runs ahead along some threads and lags in others.
@@ -449,14 +449,14 @@ void applyMarks(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,float turf,v
         vec2 uv=h.b.x*a.tex.xy+h.b.y*b.tex.xy+h.b.z*c.tex.xy;
         float det=st1.x*st2.y-st1.y*st2.x;
         vec3 warp=(st2.y*e1-st1.y*e2)*sign(det),weft=(st1.x*e2-st2.x*e1)*sign(det);
-        vec2 count=layer==19u?vec2(154.,122.):vec2(96.,90.);
+        vec2 count=layer==LINEN_LAYER?vec2(154.,122.):vec2(96.,90.);
         uvec2 yarn=uvec2(ivec2(floor(uv*count))+65536);
         uvec2 cord=yarn/5u;
         uvec2 part=uvec2(ivec2(floor(uv*count/21.))+4096);
         float thin=1.-smoothstep(.0005,.0016,pixel);
         vec2 lead=vec2(stainHash(cord.y*7919u+part.x*104729u),stainHash(cord.x*6007u+part.y*92821u))-.5;
         lead+=thin*(vec2(stainHash(yarn.y*15485863u),stainHash(yarn.x*32452843u))-.5);
-        float reach=layer==19u?.0013:.0008;
+        float reach=layer==LINEN_LAYER?.0013:.0008;
         p+=reach*(lead.x*normalize(warp+1.e-9)+lead.y*normalize(weft+1.e-9));
         if(a.tex.z>=0. && a.tex.w==0.){
             vec3 tint=h.b.x*a.tint.xyz+h.b.y*b.tint.xyz+h.b.z*c.tint.xyz;
@@ -470,7 +470,7 @@ void applyMarks(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,float turf,v
     if(cloth){
         // Fibres send light through the blood more than once, and a dark dye
         // leaves little of it to come back until blood coats them all.
-        float nap=layer==20u?1.:0.;
+        float nap=layer==WOOL_LAYER?1.:0.;
         float body=smoothstep(.02,.35,luma(rho));
         float full=clamp(s.amount.x/max(s.hold,.01),0.,1.);
         body=mix(mix(.42,.62,smoothstep(.12,.85,full)),.94,body);

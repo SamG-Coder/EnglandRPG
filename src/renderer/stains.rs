@@ -66,13 +66,7 @@ impl Stains {
             .patch(|write| (stained, now, rooms) = marks.deliver(write))?;
         self.moved |= rooms != self.rooms;
         self.rooms = rooms;
-        let ptr = self.storage.address();
-        Ok(UVec4::new(
-            ptr as u32,
-            (ptr >> 32) as u32,
-            stained,
-            now.to_bits(),
-        ))
+        Ok(addressed(self.storage.address(), [stained, now.to_bits()]))
     }
 
     /// Lead everybody's surfaces to the room that he has now. Returns whether

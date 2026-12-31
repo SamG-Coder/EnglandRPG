@@ -3,7 +3,7 @@ import numpy as np
 
 import holding_build_coat as coatwork
 
-from holding_build_parts import (X,Y,Z,WALNUT,OAK,SMOKED,skin,stick,
+from holding_build_parts import (X,Y,Z,WALNUT,OAK,skin,stick,
                                  noise,ramp,mix,colour,sin,cos)
 from holding_build_roof import bind,bent,cut_face,sample
 

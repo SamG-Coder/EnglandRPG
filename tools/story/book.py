@@ -16,7 +16,6 @@ from pathlib import Path
 import database
 import lines
 
-FEET = "font:12px/1.5 Consolas,monospace"
 STYLE = """
 :root{--ink:#26221c;--soft:#756c5e;--line:#d9d0bf;--page:#f7f2e8;--gold:#8a5a12;--not:#a33;--panel:#efe8d9}
 @media(prefers-color-scheme:dark){:root{--ink:#e6dfd1;--soft:#9c9282;--line:#3b362d;--page:#1c1a16;--gold:#d8a853;--not:#e07a6a;--panel:#26231d}}
@@ -195,9 +194,9 @@ def write(folder):
     db = database.build(folder / "story.db")
     book = Book(db)
     arc, starts = lines.read(lines.STORY / "arc.json"), lines.read(lines.STORY / "beginnings.json")["beginnings"]
-    talks = {}
+    talks, called = {}, lines.scene_of()
     for path in sorted((lines.STORY / "talks").glob("*.json"), key=lambda p: (lines.read(p).get("days", [""])[0], p.name)):
-        talks.setdefault(lines.read(path)["arc"], []).append(path.stem)
+        talks.setdefault(called(lines.read(path)["arc"]), []).append(path.stem)
     book.head(1, "The Tenth Sheaf", "Everything that the game says or shows, and everything that is written for it. Sentences in the middle, ids at the side.", False)
     for what, means in STATES.items():
         book.part(f"{what}: {means}")
@@ -220,7 +219,8 @@ def write(folder):
             part = it["part"]
             book.head(2, f"{part}. {arc['parts'][part - 1]}")
         scene(book, it["id"], talks)
-    left = [t for name, all_of in talks.items() for t in all_of if not any(name in (s["id"], f"{b['id']}.{s['id']}") for b in starts for s in [*b["scenes"], *arc["scenes"]])]
+    known = {s["id"] for s in arc["scenes"]} | {f"{b['id']}.{s['id']}" for b in starts for s in b["scenes"]}
+    left = [t for name, all_of in talks.items() for t in all_of if name not in known]
     for it in left:
         talk(book, it)
     book.head(2, "How it ends")
@@ -236,7 +236,7 @@ def write(folder):
         book.put(row)
     book.head(2, "In the street", "What people say when somebody speaks to them or meets them")
     case = None
-    for row in book.some("part='street' order by talk, place" if False else "part='street'"):
+    for row in book.some("part='street'"):
         if row["talk"] != case:
             case = row["talk"]
             asked = db.execute("select text from lines where id=?", (f"ask.{lines.slug(case)}",)).fetchone()
@@ -291,7 +291,7 @@ def write(folder):
             names.append(f"{source['name']}{', ' + source['at'] if source['at'] else ''} <{source['link']}>")
         book.page.append(f'<p class="l" id="claim.{row["id"]}"><span><b>{row["grade"]}</b> {html.escape(row["text"])} <span class="tag">{"; ".join(links)}</span></span><a href="#claim.{row["id"]}">{row["id"]}</a></p>')
         book.plain.append(f"  {row['grade']} {row['text']} ({'; '.join(names)})   [{row['id']}]")
-    toc = "".join(f"<b>{html.escape(t)}</b>" if level == 2 and False else f'<a href="#{own}" style="padding-left:{(level - 2) * 12}px{";color:var(--gold);margin-top:10px" if level == 2 else ""}">{html.escape(t)}</a>' for level, own, t in book.toc if level < 4)
+    toc = "".join(f'<a href="#{own}" style="padding-left:{(level - 2) * 12}px{";color:var(--gold);margin-top:10px" if level == 2 else ""}">{html.escape(t)}</a>' for level, own, t in book.toc if level < 4)
     page = f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The Tenth Sheaf</title><style>{STYLE}</style><nav>{toc}</nav><main>{"".join(book.page)}</main></html>'
     (folder / "book.html").write_text(page, encoding="utf-8")
     (folder / "book.txt").write_text("\n".join(book.plain) + "\n", encoding="utf-8")

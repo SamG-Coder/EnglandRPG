@@ -10,13 +10,7 @@ pub(super) fn soles(frame: Option<&crate::people::Frame>) -> [Vec4; 2] {
 }
 
 pub(super) fn address(buffer: &Buffer) -> UVec4 {
-    let ptr = buffer.address();
-    UVec4::new(
-        ptr as u32,
-        (ptr >> 32) as u32,
-        crate::footing::EYE.to_bits(),
-        0,
-    )
+    addressed(buffer.address(), [crate::footing::EYE.to_bits(), 0])
 }
 
 impl Renderer {
@@ -50,11 +44,7 @@ impl Renderer {
 }
 
 pub(super) fn sample(q: &Queue, p: &Programs) {
-    unsafe {
-        let d = &p.g.dev;
-        d.cmd_bind_pipeline(q.cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[21]);
-        d.cmd_dispatch(q.cmd, 1, 1, 1);
-    }
+    p.run(q.cmd, Pass::Listen, [1; 3]);
     q.barrier(
         Stage::COMPUTE_SHADER,
         Stage::HOST,

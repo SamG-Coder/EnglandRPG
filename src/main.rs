@@ -1083,23 +1083,23 @@ fn read(o: &Options, shown: bool) -> Result<Scene> {
     let crowd = crowd.filter(|file| {
         shown && o.settings.threads && file.is_file() && gpu::brings_crowds(&o.adapter)
     });
-    let mut scene = Scene::load_with_stable(
-        &o.path,
-        o.mesh_stream.as_deref(),
-        o.plantings.as_deref(),
-        &o.resident
-            .as_deref()
-            .into_iter()
-            .chain(o.opponent.as_deref())
-            .collect::<Vec<_>>(),
-        &o.neighbours.iter().map(|p| p.as_ref()).collect::<Vec<_>>(),
-        &(o.cast.as_ref()).map_or(Ok(vec![]), |_| scene::objects::list())?,
-        scene::Stable {
-            added: &added,
-            beasts: &beasts,
-            crowd: crowd.as_deref(),
-        },
-    )?;
+    let residents: Vec<_> = (o.resident.iter().chain(&o.opponent))
+        .map(PathBuf::as_path)
+        .collect();
+    let neighbours: Vec<_> = o.neighbours.iter().map(PathBuf::as_path).collect();
+    let objects = (o.cast.as_ref()).map_or(Ok(vec![]), |_| scene::objects::list())?;
+    let pages = o.mesh_stream.as_deref();
+    let wanted = scene::Wanted {
+        pages: pages.map_or_else(Default::default, scene::mesh_merge::Input::Stream),
+        plants: o.plantings.as_deref(),
+        residents: &residents,
+        neighbours: &neighbours,
+        objects: &objects,
+        added: &added,
+        beasts: &beasts,
+        crowd: crowd.as_deref(),
+    };
+    let mut scene = Scene::load_with(&o.path, wanted)?;
     if let Some(path) = &o.elder {
         scene = combined::with_elder(scene, path)?;
     }

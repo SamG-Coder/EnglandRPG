@@ -19,7 +19,7 @@ import path  # noqa: E402
 import turf  # noqa: E402, F401  leaves without a map
 import way  # noqa: E402
 import wood  # noqa: E402
-from path import BRIDGE, GAP, SPLASH  # noqa: E402
+from path import BRIDGE, SPLASH  # noqa: E402
 from weather import noise, smooth  # noqa: E402
 
 # weathered chalk, chalk with earth on it, fresh chalk, and grey flint

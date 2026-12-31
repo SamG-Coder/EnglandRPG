@@ -158,15 +158,18 @@ def cut(x, take):
 
 
 def write(data, dest, quality=8):
+    # It takes the place of the old one when it has been looked at.
+    fresh = dest.with_suffix('.part.ogg')
     channels = len(data) if data.ndim > 1 else 1
     subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y',
                     '-f', 'f32le', '-ar', str(RATE), '-ac', str(channels), '-i', '-',
                     '-map_metadata', '-1', '-c:a', 'libvorbis', '-q:a', str(quality),
-                    '-fflags', '+bitexact', '-flags:a', '+bitexact', str(dest)],
+                    '-fflags', '+bitexact', '-flags:a', '+bitexact', str(fresh)],
                    input=data.T.astype('<f4').tobytes(), check=True)
-    decoded = decode(dest, channels).T.squeeze()
+    decoded = decode(fresh, channels).T.squeeze()
     if abs(len(decoded) - data.shape[-1]) > 1024 or np.max(np.abs(decoded)) >= .999:
-        raise ValueError(f'Check length or clipping in {dest}')
+        raise ValueError(f'Check length or clipping in {fresh}')
+    fresh.replace(dest)
     print(f'{dest.stem:13} {len(decoded) / RATE:6.2f} s, peak {np.max(np.abs(decoded)):.3f}')
 
 

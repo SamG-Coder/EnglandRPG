@@ -73,6 +73,11 @@ impl Openings {
         self.slots.iter_mut().filter_map(|s| s.built.as_mut())
     }
 
+    /// What a blade has laid open in this part.
+    pub fn built(&self, slot: usize) -> Option<&Structure> {
+        self.slots.get(slot)?.built.as_ref()
+    }
+
     /// Men whose loose parts all came to rest since the last refit.
     pub fn landed(&mut self, falling: Crew, changed: Crew) -> Crew {
         let done = self.falling & !falling & changed;
@@ -426,7 +431,7 @@ impl World {
         for &i in &moved {
             let first = self.layout.first[base + i];
             let word = &mut self.poses[base + i].triangle_and_mask;
-            *word = *word & 0xff00_0000 | first.min(0x00ff_ffff);
+            *word = *word & RAYS | first.min(FIRST);
             self.openings.moved.push((base + i, first));
         }
         for (i, slot) in slots.iter_mut().enumerate() {
@@ -449,7 +454,7 @@ impl World {
                 .push((slot.built.take(), slot.input.take(), None));
             let pose = &mut self.poses[part];
             pose.blas = 0;
-            pose.triangle_and_mask &= 0x00ff_ffff;
+            pose.triangle_and_mask &= FIRST;
             if slot.words.is_empty() {
                 continue;
             }
@@ -482,12 +487,16 @@ impl World {
             let (shape, level) = (vec![shape], Level::BOTTOM_LEVEL);
             let flags = moving::flags(&shape);
             let built = Structure::new(&g, level, shape, flags, &mut bytes)?;
-            let pose = &mut self.poses[base + i];
-            pose.blas = built.address();
-            pose.triangle_and_mask |= 0x8000_0000;
+            // A late cut in somebody who is away shows once he is back.
+            let owner = self.owners[base + i];
+            let away = (self.moving.away.iter()).any(|it| self.owners[it.0] == owner);
+            if !away {
+                built.shows(&mut self.poses[base + i]);
+            }
             slot.built = Some(built);
         }
-        if bytes != 0 {
+        let room = self.openings.scratch.as_ref().map_or(0, |s| s.bytes);
+        if bytes > room {
             let old = self.openings.scratch.replace(Scratch::new(&g, bytes)?);
             self.openings.retired.push((None, None, old));
         }

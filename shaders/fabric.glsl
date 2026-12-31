@@ -2,7 +2,6 @@
 // small repeat. This file adds what belongs to the whole garment and to the
 // light: separate yarns, loose fibres, dust, water and the shine of a hide.
 // See docs/engineering/people/fabric.md for the derivations.
-const uint LINEN_LAYER=19u, WOOL_LAYER=20u, LEATHER_LAYER=21u;
 // Reflectance of a clean surface, as authored in tools/people/wardrobe.
 const float CLOTH_COAT=.028, LEATHER_COAT=.039;
 // Clothes of rank carry two more materials in the same maps. Points that

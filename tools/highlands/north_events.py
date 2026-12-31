@@ -37,7 +37,7 @@ def main():
     s = np.concatenate([[0.], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
     out = []
     for what, place, metres, home, cart, odds, who, basis in EVENTS:
-        zero = np.array(json.loads((folder/place/'zero.json').read_text()))[:2]
+        zero = np.array(json.loads((folder/place/'zero.json').read_text(encoding="utf8")))[:2]
         k = int(np.searchsorted(s, metres))
         way = p[k+4]-p[k-4]
         out.append(dict(what=what, place=place, at=np.round(p[k]-zero, 2).tolist(), north=np.round(way/np.hypot(*way), 4).tolist(),

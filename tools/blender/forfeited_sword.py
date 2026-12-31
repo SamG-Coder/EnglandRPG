@@ -23,6 +23,7 @@ import numpy as np
 
 import arming_sword
 import objects
+from objects import closed
 
 THROAT, LENGTH, RADIUS = 51.0, 765.7, 23.4
 POMMEL = -50.3 - RADIUS
@@ -35,11 +36,6 @@ FOOT, ARM = POMMEL - RADIUS, 96.0
 
 def shell(name, rings, uv, rough=1.0):
     return objects.shell(name, np.asarray(rings) * 0.001, uv, rough)
-
-
-def closed(points):
-    """The map runs along the shape and ends where it began."""
-    return np.concatenate([points, points[:, :1]], axis=1)
 
 
 def place(across, along):

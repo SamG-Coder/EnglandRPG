@@ -25,6 +25,9 @@ from pathlib import Path
 import numpy as np
 from scipy.ndimage import gaussian_filter1d
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import walkable  # noqa: E402
+
 FPS = 60
 TALL = 1.60                     # the lens above the ground
 WIDE, HIGH = 1920, 1080         # the finished picture
@@ -66,13 +69,10 @@ def ground(scene):
     """How high the ground lies, as those who walk on it feel it."""
     scene = Path(scene)
     site = json.loads(scene.read_text(encoding='utf8')).get('site') or {}
-    # A large place keeps the millimetres in a file of its own, see src/site.rs.
-    aside = scene.with_suffix('.heights')
-    high = site.get('height_mm') or (np.fromfile(aside, '<i2') if aside.exists() else [])
-    if 'shape' not in site or len(high) != site['shape'][0]*site['shape'][1]:
+    if 'shape' not in site or not (site.get('height_mm') or scene.with_suffix('.heights').exists()):
         sys.exit(f'{scene} has no ground to walk on')
     cols, rows = site['shape']
-    z = .001*np.asarray(high, float).reshape(rows, cols)
+    z = .001*np.asarray(walkable.millimetres(scene, site), float)
     low, pitch = np.asarray(site['lower'], float), float(site['pitch'])
 
     def height(x, y):
@@ -163,14 +163,18 @@ def route(plan, height):
         """The short way round to it from where he looks now."""
         a = np.degrees(np.arctan2(to[1]-y, to[0]-x))
         return yaw+(a-yaw+180.) % 360.-180.
+
+    def when(along):
+        """The time at which he has gone this share of the way. He stops just short of its end."""
+        return t[np.argmax(at >= min(along*q[-1], at.max()))]
     for look in plan.get('looks', []):
-        start, long = t[np.argmax(at >= look['along']*q[-1])], look.get('seconds', 2.4)
+        start, long = when(look['along']), look.get('seconds', 2.4)
         much, low = look.get('much', .6), look.get('pitch', -12.)
         w = ease((t-start)/.75)*(1.-ease((t-start-long)/.85))
         yaw = yaw+much*w*(towards(look['to'])-yaw)
         pitch += .8*w*(low-pitch)
     for place in plan.get('feet', []):
-        start = t[np.argmax(at >= place*q[-1])]
+        start = when(place)
         pitch -= 9.*ease((t-start)/.5)*(1.-ease((t-start-1.1)/.6))
     if 'end' in plan:
         # When he stands there: down before his feet, then up and out.
@@ -220,7 +224,7 @@ def route(plan, height):
 def written(path, eye, ahead, t, fov, gain=None):
     rows = [dict(eye=[round(float(c), 5) for c in e], aim=[round(float(c), 5) for c in e+4.*a], fov=fov, cut=k == 0, time=dict(wind=round(20.+float(s), 5)),
                  **({} if gain is None else dict(gain=round(float(gain[k]), 5)))) for k, (e, a, s) in enumerate(zip(eye, ahead, t))]
-    path.write_text(json.dumps(rows, separators=(',', ':')))
+    path.write_text(json.dumps(rows, separators=(',', ':')), encoding="utf8")
 
 
 def engine(exe, scene, folder, size, dlss, how, log):
@@ -236,12 +240,15 @@ def engine(exe, scene, folder, size, dlss, how, log):
 def draft(folder, exe, scene):
     """Small and quick, to look at it and to hear it."""
     r = np.load(folder/'route.npz')
-    same = folder/'heard'/'way.npy'
-    # The sound knows only where he goes, and need not be made again for a look.
-    if not (same.exists() and np.array_equal(np.load(same), r['plain'])):
+    same, of = folder/'heard'/'way.npy', folder/'heard'/'of.json'
+    # The sound knows only where he goes and what the weather is there, and need not be made again for a look.
+    options = json.loads((folder/'way.json').read_text(encoding='utf8')).get('options', [])
+    key = json.dumps([options, str(Path(scene).resolve()), Path(exe).stat().st_mtime_ns])
+    if not (same.exists() and of.exists() and of.read_text(encoding='utf8') == key and np.array_equal(np.load(same), r['plain'])):
         written(folder/'plain.json', r['plain'], r['ahead'], r['t'], SPARE)
         engine(exe, scene, folder/'heard', SMALL, 'performance', ['--record', 'timing', '--soundtrack', '--route', str(folder/'plain.json')], folder/'heard.log')
         np.save(same, r['plain'])
+        of.write_text(key, encoding='utf8')
     written(folder/'small.json', r['eye'], r['ahead'], r['t'], SPARE)
     engine(exe, scene, folder/'small', SMALL, 'performance', ['--record', 'movie', '--route', str(folder/'small.json')], folder/'small.log')
     measure(folder)

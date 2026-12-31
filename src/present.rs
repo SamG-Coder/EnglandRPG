@@ -137,7 +137,7 @@ impl Chain {
         }
         self.suspend();
         unsafe {
-            let _ = self.g.dev.device_wait_idle();
+            self.g.wait_idle();
             #[cfg(streamline)]
             if let Some(sl) = self.g.streamline() {
                 sl.release();

@@ -16,6 +16,7 @@ import sys
 import numpy as np
 
 import objects
+from hewn import unit
 
 TAU = 2 * np.pi
 GOLDEN = 2.39996
@@ -26,10 +27,6 @@ LEAF, BACK, STEM = (0.02, 0.40), (0.44, 0.58), (0.62, 0.76)
 # Small things take their colour from the vertex and lie on a plain cell.
 PETAL, CORN = (0.125, 0.885), (0.375, 0.885)
 THROUGH = 0.27
-
-
-def unit(v):
-    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 
 
 def smooth(a, b, x):

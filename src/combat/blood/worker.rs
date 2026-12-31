@@ -236,7 +236,8 @@ fn work(
             shown: Box::new(Shown {
                 drops: stage.drops,
                 clock,
-                gauge: stage.gauge(),
+                // It goes through all pages, and only a report asks for it.
+                gauge: if count { stage.gauge() } else { [0; 6] },
                 balance: count.then(|| stage.balance()),
             }),
             mail,

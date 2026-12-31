@@ -1,11 +1,11 @@
 """Movable parish fittings. Work in church-local metres until object creation."""
 import numpy as np
 
-from aperture_craft import TAU, colour, cos, noise, ramp, section, sin
+from aperture_craft import colour, noise, section
 import holding_yard_surface as surface
 from holding_routes import CHURCH, church_xy
-from holding_yard_forms import IRON, RUST, X, Y, UP, rectangle
-from holding_neighbours_forms import Group, turn
+from holding_yard_forms import IRON, X, Y, UP, rectangle
+from holding_neighbours_forms import turn
 
 PARCHMENT, LATTEN = 29, 30
 BRASS = np.array([.254, .137, .041])

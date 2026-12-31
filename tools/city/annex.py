@@ -20,7 +20,7 @@ class Village:
 
     def __init__(self, path):
         self.path = Path(path)
-        text = self.path.with_suffix('.json').read_text()
+        text = self.path.with_suffix('.json').read_text(encoding="utf8")
         read = json.JSONDecoder().raw_decode
         after = lambda key, sign: read(text, text.index(sign, text.index(f'"{key}"')))[0]
         count = lambda key: int(text[text.index(f'"{key}"')+len(key)+2:].lstrip(' :').split(',')[0])
@@ -29,7 +29,7 @@ class Village:
         for row in after('parts', '['):
             self.rows[row['name']] = first, row['triangles']
             first += row['triangles']
-        self.maps = json.loads(self.path.with_suffix('.surfaces.json').read_text())['maps']
+        self.maps = json.loads(self.path.with_suffix('.surfaces.json').read_text(encoding="utf8"))['maps']
 
     def part(self, name, whole=False):
         """The places and faces of a part, or all that its corners say."""
@@ -157,5 +157,5 @@ class Annex:
         with path.with_suffix('.bin').open('wb') as out:
             for chunk in rows+faces:
                 out.write(chunk.tobytes())
-        path.write_text(json.dumps(data, separators=(',', ':'), allow_nan=False)+'\n')
+        path.write_text(json.dumps(data, separators=(',', ':'), allow_nan=False)+'\n', encoding="utf8")
         print('ROOMS', first, 'corners', data['triangles'], 'triangles', len(self.boxes), 'boxes', names)

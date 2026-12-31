@@ -7,8 +7,6 @@ use super::*;
 /// Steps of half a stop, from the first one on. See shaders/meter.comp.
 const STEPS: usize = 64;
 const LEAST: f32 = -20.;
-/// Its place among the programs.
-pub(super) const PASS: usize = 23;
 
 /// What there was to see in one picture.
 #[derive(Clone, Debug, PartialEq)]
@@ -42,19 +40,14 @@ impl Meter {
     /// The word of the frame that says where the result goes and which part
     /// of the picture counts.
     pub fn word(&self, him: Option<[f32; 2]>) -> UVec4 {
-        let at = self.amounts.address();
-        let [middle, wide] = him.unwrap_or_default().map(f32::to_bits);
-        UVec4::new(at as u32, (at >> 32) as u32, middle, wide)
+        let middle_and_width = him.unwrap_or_default().map(f32::to_bits);
+        addressed(self.amounts.address(), middle_and_width)
     }
 
     /// `shown` is what turns the light of the picture into the light of the
     /// screen for eyes that have not opened, in stops.
     pub fn record(&mut self, q: &Queue, p: &Programs, shown: f32, him: bool) {
-        unsafe {
-            let d = &p.g.dev;
-            d.cmd_bind_pipeline(q.cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[PASS]);
-            d.cmd_dispatch(q.cmd, 1, 1, 1);
-        }
+        p.run(q.cmd, Pass::Meter, [1; 3]);
         q.barrier(
             Stage::COMPUTE_SHADER,
             Stage::HOST,

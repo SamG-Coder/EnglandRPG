@@ -299,7 +299,7 @@ def harness(folder):
     """Collar with its wooden hames, a small cart saddle that carries the shafts, a
     girth, and the straps round the haunches that hold the cart back downhill."""
     from castle import links
-    head = json.loads((folder/'horse.json').read_text())
+    head = json.loads((folder/'horse.json').read_text(encoding="utf8"))
     first = next(it for it in head['items'] if it['asset'] == 'skin')
     skin = np.fromfile(folder/'skin.bin', '<f4', 16*first['vertices']).reshape(-1, 16)[:, :3].astype(float)
     m, rng = kit.Mesh(), np.random.default_rng(1414)
@@ -396,7 +396,7 @@ def packed(mesh, maps, table):
 
 def main():
     village, horse = map(Path, sys.argv[1:3])
-    table = json.loads(village.with_suffix('.surfaces.json').read_text())['maps']
+    table = json.loads(village.with_suffix('.surfaces.json').read_text(encoding="utf8"))['maps']
     maps = np.memmap(village.with_suffix('.maps'), '<u4', 'r')
     kit.METRES.update({name: row['metres'] for name, row in table.items()})
     for name, make in (('cart', body), ('cart-wheel', wheel), ('cart-load', load), ('cart-harness', lambda: harness(horse)), ('cart-rein', rein), ('ferry', ferry), ('ferry-oar', oar)):

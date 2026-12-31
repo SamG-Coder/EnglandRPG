@@ -23,7 +23,7 @@ EMISSION = .78
 
 def geometry():
     """Check the actual triangles at both extremes of the affine motion."""
-    scene = json.loads(FIXTURE.read_text())
+    scene = json.loads(FIXTURE.read_text(encoding="utf8"))
     check(scene["eye"] == scene["track"]["eye_end"] == [0., -2., 0.]
           and scene["aim"] == scene["track"]["aim_end"] == [0., 0., 0.]
           and scene["fov"] == FOV and scene["track"]["light_delta"] == [0.]*3
@@ -102,7 +102,7 @@ def frozen(raw, reference, p):
 
 
 def report(folder, mode):
-    data = json.loads((folder/"report.json").read_text())
+    data = json.loads((folder/"report.json").read_text(encoding="utf8"))
     check(data["version"] == 1 and data["mode"] == mode and data["width"] == data["height"]
           and data["width"] >= 96 and data["power"] == 1 and data["validation"]
           and Path(data["scene"]).name == FIXTURE.name, "unexpected replay settings")
@@ -150,7 +150,7 @@ def timeline(analysis, reference, output):
     a, b = report(analysis, "Analysis"), report(reference, "Reference")
     response = opaque_response(a, b)
     w = a["width"]
-    route = json.loads(FIXTURE.with_name("mirror-route.json").read_text())
+    route = json.loads(FIXTURE.with_name("mirror-route.json").read_text(encoding="utf8"))
     times = [row["time"]["rigid"] for row in route]
     check(a["samples"] == 1 and b["samples"] >= 128 and a["temporal"] and not b["temporal"]
           and w == b["width"] and a["depth"] == b["depth"] and a["seed"] != b["seed"]

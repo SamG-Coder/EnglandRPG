@@ -3,7 +3,7 @@ import numpy as np
 from aperture_craft import ring
 
 from holding_build_parts import (X, Y, Z, WALNUT, OAK, BLEACHED, SMOKED, IRON,
-                                 colour, sin, cos, stick, rod, tube, round_of)
+                                 sin, cos, stick, rod, tube, round_of)
 
 
 def structure(h):

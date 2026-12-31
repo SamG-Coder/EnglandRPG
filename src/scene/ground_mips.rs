@@ -2,12 +2,11 @@
 //! Only the combined base crosses a float interface. The shader walks the
 //! tightly packed records with integer word offsets.
 
-use super::{SRGB_TO_LINEAR, linear_to_srgb};
+use super::{MAP_WORDS, SRGB_TO_LINEAR, linear_to_srgb};
 use anyhow::{Context, Result, ensure};
 
 const SOURCE: usize = 2048;
 const FIRST: usize = 256;
-const LIMIT: usize = 128 * 1024 * 1024;
 
 const fn record(side: usize) -> usize {
     2 + 3 * side * side
@@ -31,19 +30,19 @@ pub(crate) fn fits(source: usize, tables: usize) -> bool {
 
 fn start(words: usize) -> Result<usize> {
     ensure!(
-        words <= LIMIT,
+        words <= MAP_WORDS,
         "ground table prefix exceeds material budget"
     );
     let first = words.next_multiple_of(16);
     ensure!(
-        first + WORDS <= LIMIT,
+        first + WORDS <= MAP_WORDS,
         "ground mip tail exceeds material budget"
     );
     Ok(first)
 }
 
-// Retain unquantized sums at every level. Each linear channel fits in a
-// u32 even for the final 2048² texel footprint (255 * 2^22 < 2^30).
+// Retain unquantized sums at every level. Slopes and roughness fit in a u32
+// even for the final 2048² texel footprint (255 * 2^22 < 2^30).
 #[derive(Clone, Copy, Default)]
 struct Sum {
     rgb: [f64; 3],
@@ -167,7 +166,7 @@ mod tests {
         assert_eq!(WORDS, 524_322);
         assert_eq!(start(16).unwrap(), 16);
         assert_eq!(start(17).unwrap(), 32);
-        let last = (LIMIT - WORDS) & !15;
+        let last = (MAP_WORDS - WORDS) & !15;
         assert_eq!(start(last).unwrap(), last);
         assert!(fits(last - 16, 16));
         assert!(!fits(last - 16, 17));

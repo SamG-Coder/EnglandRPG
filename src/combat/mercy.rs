@@ -92,6 +92,11 @@ impl Fighter {
         self.gird.as_ref().is_some_and(Gird::free) && !self.sword.held()
     }
 
+    /// He stands and has not given up.
+    pub(super) fn is_up(&self) -> bool {
+        !self.response.down() && self.plea.is_none()
+    }
+
     /// He takes his hands down again.
     pub(super) fn takes_heart(&mut self) {
         if let Some(plea) = &mut self.plea {

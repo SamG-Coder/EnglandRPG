@@ -307,7 +307,7 @@ def annex(lane, tones, folder, grid):
     v[:here, :3] -= shift.astype('f4')
     for chart in own:
         (Path(folder)/f'{chart}.maps').write_bytes(grain.OWN[chart]()[0].tobytes())
-    table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text())['maps']
+    table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text(encoding="utf8"))['maps']
     known, sward = Village().rows, lane.sward()
     assert all(name in known for name in sward) and not any(name in known for name in loose)
     patches = {name: rows-np.array([*shift, 0., 0., 0., 0.]) for name, rows in (*sward.items(), *loose.items())}
@@ -343,7 +343,7 @@ def annex(lane, tones, folder, grid):
                 barriers=np.round(boxes, 3).tolist(), interiors=[], bare=[np.round(line, 3).tolist() for line in (bare, past)],
                 sunk=[np.round(sunk, 3).tolist()], plants=rows,
                 patches={k: np.round(r, 4).tolist() for k, r in sorted(patches.items())})
-    (Path(folder)/f'{name}.json').write_text(json.dumps(head))
+    (Path(folder)/f'{name}.json').write_text(json.dumps(head), encoding="utf8")
     with (Path(folder)/f'{name}.bin').open('wb') as out:
         out.write(v.astype('<f4').tobytes())
         out.write(f.astype('<u4').tobytes())

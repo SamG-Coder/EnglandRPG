@@ -134,7 +134,7 @@ impl Drop for Driver {
             if let Some(sl) = self.g.streamline() {
                 sl.suspend();
             }
-            let _ = d.device_wait_idle();
+            self.g.wait_idle();
             #[cfg(streamline)]
             if let Some(sl) = self.g.streamline() {
                 sl.release();
@@ -163,7 +163,7 @@ fn streamline_lets_go_of_the_images_after_the_wait() {
         .split_once("impl Drop for Driver")
         .unwrap();
     let (drop, _) = drop.split_once("drop(self.neural.take())").unwrap();
-    let (before, after) = drop.split_once("device_wait_idle()").unwrap();
+    let (before, after) = drop.split_once("wait_idle()").unwrap();
     assert!(before.contains("sl.suspend()"));
     assert!(after.contains("sl.release()"));
 }
@@ -199,12 +199,8 @@ impl Driver {
         let count = GUIDE_FORMATS.len() + usize::from(profile.denoises()) * RAY_FORMATS.len();
         let neural = neural::Pass::prepare(profile.neural, count)?;
         let total = count + usize::from(neural.is_some()) * neural::FORMATS.len() + APART.len();
-        let limits = unsafe {
-            g.ngx_parts()
-                .1
-                .get_physical_device_properties(g.ngx_parts().2)
-        }
-        .limits;
+        let (entry, inst, pd) = g.ngx_parts();
+        let limits = unsafe { inst.get_physical_device_properties(pd) }.limits;
         ensure!(
             limits.max_per_stage_descriptor_storage_images > total as u32
                 && limits.max_descriptor_set_storage_images > total as u32,
@@ -223,7 +219,6 @@ impl Driver {
             logs = std::env::temp_dir().join("EnglandRPG").join("ngx");
             std::fs::create_dir_all(&logs)?;
         }
-        let (entry, inst, pd, _) = g.ngx_parts();
         ensure!(
             unsafe { inst.get_physical_device_properties(pd) }.vendor_id == 0x10de,
             "NGX needs an NVIDIA adapter"
@@ -352,7 +347,6 @@ impl Driver {
 
     fn allocate(&mut self, format: vk::Format, [w, h]: [u32; 2]) -> Result<()> {
         let d = &self.g.dev;
-        let (_, _, _, memory) = self.g.ngx_parts();
         let info = vk::ImageCreateInfo::default()
             .image_type(vk::ImageType::TYPE_2D)
             .extent(vk::Extent3D {
@@ -385,19 +379,9 @@ impl Driver {
             ));
             let (item, mem) = self.images.last_mut().unwrap();
             let req = d.get_image_memory_requirements(raw);
-            let index = memory
-                .memory_types_as_slice()
-                .iter()
-                .enumerate()
-                .position(|(i, m)| {
-                    req.memory_type_bits & (1 << i) != 0
-                        && m.property_flags
-                            .contains(vk::MemoryPropertyFlags::DEVICE_LOCAL)
-                })
-                .context("no device-local Super Resolution image memory")?;
             *mem = d.allocate_memory(
                 &vk::MemoryAllocateInfo::default()
-                    .memory_type_index(index as u32)
+                    .memory_type_index(self.g.device_memory_index(req.memory_type_bits)?)
                     .allocation_size(req.size),
                 None,
             )?;

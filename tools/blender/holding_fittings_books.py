@@ -1,9 +1,9 @@
 """Restrained reading desk. The service book remains closed and uninscribed."""
 import numpy as np
 
-from aperture_craft import TAU, colour, cos, noise, ramp, section, sin
+from aperture_craft import colour, cos, noise, ramp, section, sin
 import holding_yard_surface as surface
-from holding_yard_forms import OAK, PALE, RIND, UP, X, Y, rod, stem
+from holding_yard_forms import OAK, UP, X, Y, rod, stem
 from holding_craft_maps import HIDE, LINEN
 from holding_neighbours_forms import ELM, Group, plank, stock, turn
 from holding_fittings_forms import BRASS, LATTEN, OLD, PARCHMENT, Place, strip, stud

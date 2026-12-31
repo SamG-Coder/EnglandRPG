@@ -209,8 +209,10 @@ impl Sword {
     pub fn take(&mut self, [place, before]: [Rigid; 2], dt: f32) {
         let turn = place.rotation * before.rotation.conjugate();
         let turn = if turn.w < 0. { -turn } else { turn };
-        let hand = (place.offset - before.offset) / dt;
-        let spin = turn.to_scaled_axis() / dt;
+        // A step of no length does not say how fast it went.
+        let rate = if dt > 0. { dt.recip() } else { 0. };
+        let hand = (place.offset - before.offset) * rate;
+        let spin = turn.to_scaled_axis() * rate;
         *self = Self {
             body: Some(Body::thrown(self.make, place, hand, spin)),
             ..Self::new(self.make)

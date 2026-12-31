@@ -6,7 +6,6 @@ come the paint on its walls, the rood, the images, what the parish had to find
 for the service, the lights, and the traces of those who use them. Local axes:
 x to the altar, y to its left hand, z up. docs/history/rooms.md says what is
 evidence and what is a guess."""
-import sys
 from math import cos, radians, sin
 
 import numpy as np
@@ -22,7 +21,7 @@ import street
 import wares
 from furniture import X, Y, leg, tube
 from kit import UP, Mesh, unit
-from mural import BLACK, GREY, RED, WHITE, YELLOW
+from mural import GREY, RED, YELLOW
 from weather import noise, smooth
 
 ORIGIN, TURN = np.array([-47., -224.2, -13.10]), radians(-16.5)

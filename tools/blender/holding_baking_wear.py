@@ -1,7 +1,7 @@
 """Work surface, tool cuts and the rubbed edges of the portable trough."""
 import numpy as np
 
-from aperture_craft import colour, mix, noise, ramp, section, sin, cos
+from aperture_craft import colour, mix, noise, ramp, section, sin
 
 
 def board(g, centre, length, breadth, thickness, key, tint):

@@ -15,7 +15,7 @@ import stone
 import village_church as parish
 import wares
 from kit import UP
-from minster import (ARM, BAY, CHOIR, EAST, END, FIRST, FLOOR, GOLD, NAVE, AISLE, PALE, PURBECK, SIDE, STEP, THICK, WALL, WEST, blind, door, niche, planks, shaft, string)
+from minster import (ARM, BAY, EAST, END, FIRST, FLOOR, NAVE, AISLE, PALE, PURBECK, SIDE, STEP, THICK, WALL, WEST, blind, door, niche, shaft, string)
 
 X, Y = np.array([1., 0., 0.]), np.array([0., 1., 0.])
 RED, BLUE, GREEN = np.array([.30, .040, .028]), np.array([.035, .060, .165]), np.array([.045, .125, .055])

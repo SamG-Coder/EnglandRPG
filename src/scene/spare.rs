@@ -102,7 +102,5 @@ pub(super) fn append(scene: &mut Scene, men: &[usize]) {
         });
     }
     scene.indices.resize(3 * (from + faces), start as u32);
-    if !scene.wind.is_empty() {
-        scene.wind.resize(scene.vertices.len(), 0);
-    }
+    scene.new_ones_hold_still();
 }

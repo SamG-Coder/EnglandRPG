@@ -563,18 +563,22 @@ impl Sheet {
                 self.hide(i, slot, work);
             }
         }
-        // New faces take the places of the ones they replace, then any that
-        // earlier wounds left empty.
-        let stock = &mut work.room.stock[slot];
-        let mut places = std::mem::take(&mut stock.idle);
+        // New faces take the places of the ones they replace, then those that
+        // earlier wounds left empty. The next piece of this kind finds the
+        // others, as `Room::check` has counted them.
+        let mut places = vec![];
         for i in self.freed(patch) {
             places.push(self.slots[(i - own) as usize]);
             self.faces[i as usize] = GONE;
         }
         places.sort_unstable();
-        let (used, most) = (stock.used, stock.most);
-        let more = fresh.len().saturating_sub(places.len()) as u32;
         let left = places.split_off(fresh.len().min(places.len()));
+        let stock = &mut work.room.stock[slot];
+        let empty = (fresh.len() - places.len()).min(stock.idle.len());
+        places.extend(stock.idle.drain(stock.idle.len() - empty..));
+        places.sort_unstable();
+        let (used, most) = (stock.used, stock.most);
+        let more = (fresh.len() - places.len()) as u32;
         places.extend(used..used + more);
         stock.used += more;
         ensure!(

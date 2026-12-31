@@ -1,6 +1,9 @@
 //! Derive leaf bending planes once at load time, then update only the
 //! vertex positions and normals among the packed corners on the card.
-use super::{Corner, Staging, kernel::Kernel};
+use super::{
+    Corner, Staging,
+    kernel::{Kernel, Program},
+};
 use crate::{
     gpu::{Buffer, Gpu, Usage},
     motion::Kind,
@@ -593,7 +596,7 @@ impl Deformer {
         let [bound, hinges] = rig.each_ref().map(|b| b.desc()[0]);
         let rigged = |new, old| [bound, live, new, old, hinges];
         let out = Self {
-            kernel: Kernel::new(g, shader, [rigged(a, b), rigged(b, a)])?,
+            kernel: Kernel::new(&Program::new(g, shader, 5)?, [rigged(a, b), rigged(b, a)])?,
             _rig: rig,
             position_base: history.base,
             stream_prefix,
@@ -664,7 +667,6 @@ impl Deformer {
             stream_prefix: self.stream_prefix,
             position_base: self.position_base,
         };
-        self.kernel
-            .dispatch(cmd, turn, &pose, self.count.div_ceil(128));
+        self.kernel.dispatch(cmd, turn, &pose, self.count);
     }
 }

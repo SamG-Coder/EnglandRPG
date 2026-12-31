@@ -100,9 +100,7 @@ impl Live {
     /// Only the window, the card and the menu stay.
     fn leaves(self) -> Given {
         self.chain.suspend();
-        unsafe {
-            let _ = self.renderer.g.dev.device_wait_idle();
-        }
+        self.renderer.g.wait_idle();
         let Self {
             chain,
             pause,

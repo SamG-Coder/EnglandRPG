@@ -411,12 +411,12 @@ impl Fists {
     }
 }
 
-/// Where a fist met somebody.
 /// Whether a joint belongs to one of his arms.
 fn is_arm(joint: usize) -> bool {
     joint >= limb(0) && (joint - limb(0)) % (limb(1) - limb(0)) < THIGH
 }
 
+/// Where a fist met somebody.
 struct Touch {
     /// How much of the step had passed.
     share: f32,

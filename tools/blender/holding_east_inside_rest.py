@@ -5,7 +5,7 @@ from aperture_craft import TAU, colour, cos, noise, ramp, sin
 from holding_craft_maps import FADED_WOOL, LINEN
 from holding_east_inside_frame import Part
 from holding_neighbours_forms import ELM, FLAX, stock
-from holding_yard_forms import OAK, PALE, UP, X, Y, rod, stem
+from holding_yard_forms import OAK, PALE, X, Y, rod, stem
 
 
 def bed(frame, walls):

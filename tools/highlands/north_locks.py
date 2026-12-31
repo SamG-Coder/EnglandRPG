@@ -25,7 +25,7 @@ def locks(folder):
     for name in ('york', *north.NAMES):
         file = Path(folder)/name/'zero.json'
         if file.exists():
-            zero[name] = np.array(json.loads(file.read_text()))
+            zero[name] = np.array(json.loads(file.read_text(encoding="utf8")))
     zero['urquhart'] = np.zeros(3)
     p = north.line()
     s = np.concatenate([[0.], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])

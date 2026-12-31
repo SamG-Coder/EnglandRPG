@@ -187,6 +187,12 @@ impl Preferences {
         })?;
         data.push(b'\n');
         fs::create_dir_all(path.parent().context("missing settings directory")?)?;
+        // What a newer build has written, or what is damaged, can be of use to
+        // him yet.
+        if Self::read(path).is_err() {
+            fs::rename(path, path.with_extension("unread"))
+                .context("setting aside old settings")?;
+        }
 
         // An exclusive sibling file keeps simultaneous instances separate.
         // Flush and close before the single same-volume Windows replacement.
@@ -232,7 +238,10 @@ mod tests {
         fs::create_dir(&dir)?;
         let path = dir.join("settings.json");
         let result = test(&path);
-        let _ = fs::remove_file(path);
+        // What could not be read is set aside, as it should be.
+        for own in [path.with_extension("unread"), path] {
+            let _ = fs::remove_file(own);
+        }
         fs::remove_dir(dir)?; // Also verifies that no staging file was left behind.
         result
     }
@@ -298,6 +307,21 @@ mod tests {
                 assert!(invalid.write(path).is_err());
                 assert_eq!(Preferences::read(path)?, Some(video));
             }
+            Ok(())
+        })
+    }
+
+    #[test]
+    fn what_cannot_be_read_is_set_aside_and_not_written_over() -> Result<()> {
+        with_settings(|path| {
+            let newer = br#"{ "version": 1, "video": { "width": 1920, "later": 1 } }"#;
+            fs::write(path, newer)?;
+            assert!(Preferences::read(path).is_err());
+            WINDOW.write(path)?;
+            assert_eq!(Preferences::read(path)?, Some(WINDOW));
+            let aside = path.with_extension("unread");
+            assert_eq!(fs::read(&aside)?, newer);
+            fs::remove_file(aside)?;
             Ok(())
         })
     }

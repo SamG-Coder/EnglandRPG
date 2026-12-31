@@ -162,7 +162,7 @@ impl Duel {
         let (man, (other, _)) = (&self.fighters[0], self.meant());
         // Nobody stays on guard before empty hands. Whoever lies there and
         // gets up again goes on with it.
-        let up = !other.response.down() && other.plea.is_none();
+        let up = other.is_up();
         let fights_on = up || self.gets_up(other);
         let busy = man.stroke.in_use() || man.fists.busy();
         let armed = self.armed() || self.boxes();

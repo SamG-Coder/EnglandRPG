@@ -4,7 +4,10 @@
 //! A page table maps each immutable block to one of two identical records,
 //! either in a device slot or in coherent backing memory. A missing block
 //! costs bandwidth, never a missed hit or a different shading surface.
-use super::residency::{BLOCK_BYTES, BLOCK_VERTICES, HOST, Plan, prefetch};
+use super::{
+    addressed,
+    residency::{BLOCK_BYTES, BLOCK_VERTICES, HOST, Plan, prefetch},
+};
 use crate::{
     accel::{Corner, Kinds, World},
     gpu::{Buffer, Gpu, Queue, Usage},
@@ -135,9 +138,8 @@ impl Cache {
     }
 
     pub(super) fn pointers(&self) -> UVec4 {
-        let a = self.addresses.address();
-        let b = self.demand.address();
-        UVec4::new(a as u32, (a >> 32) as u32, b as u32, (b >> 32) as u32)
+        let demand = addressed(self.demand.address(), [0; 2]);
+        addressed(self.addresses.address(), [demand.x, demand.y])
     }
 
     /// The caller retires the previous fence before changing any mapping.

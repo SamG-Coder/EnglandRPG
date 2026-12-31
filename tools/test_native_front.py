@@ -63,15 +63,15 @@ class TestSparseSupport(unittest.TestCase):
             root = Path(tmp)
             check.write_routes(root)
             check.write_routes(root)
-            route = json.loads((root/"route.json").read_text())
+            route = json.loads((root/"route.json").read_text(encoding="utf8"))
             frozen = root/"frozen.json"
             self.assertEqual(len(route), 120)
-            self.assertEqual(json.loads(frozen.read_text()), [route[i] for i in check.POSES])
+            self.assertEqual(json.loads(frozen.read_text(encoding="utf8")), [route[i] for i in check.POSES])
             self.assertEqual(route[108:], [route[108]]*12)
-            frozen.write_text("[]")
+            frozen.write_text("[]", encoding="utf8")
             with self.assertRaisesRegex(ValueError, "route changed"):
                 check.write_routes(root)
-            self.assertEqual(frozen.read_text(), "[]")
+            self.assertEqual(frozen.read_text(encoding="utf8"), "[]")
 
 
 # Optional full diagnostic films. A clean checkout can still run the CPU-only tests above.

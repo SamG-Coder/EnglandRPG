@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 
 import objects
+from hewn import ease
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "combat"))
@@ -38,16 +39,11 @@ PITCH = 0.36  # of the leather along the blade, for each texel
 WOOD, LEATHER, IRON = 620, 900, 7800  # kilograms in a cubic metre
 
 
-def ease(a, b, x):
-    t = np.clip((np.asarray(x, dtype=float) - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
-
-
 class Fit:
     """A finished blade, and everything that lies round it."""
 
     def __init__(self, name):
-        listed = json.loads((ARMS / "swords.json").read_text())
+        listed = json.loads((ARMS / "swords.json").read_text(encoding="utf8"))
         model = next(it["model"] for it in listed if it["id"] == name)
         steel = next(p for layer, p, _ in surfaces(ARMS / f"{model}.bin") if layer == "metal")
         x, y, z = np.abs(steel[:, 0]) * 1000, np.abs(steel[:, 1]) * 1000, steel[:, 2] * 1000

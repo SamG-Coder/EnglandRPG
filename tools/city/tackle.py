@@ -8,7 +8,7 @@ import kit
 import market
 import street
 import wares
-from furniture import IRON, UP, X, Y, board, leg, tube
+from furniture import IRON, UP, Y, board, leg, tube
 from kit import Mesh, unit
 from weather import noise, smooth
 

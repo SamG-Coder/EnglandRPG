@@ -313,7 +313,7 @@ class Figure:
     """The bodies that a list has kept."""
 
     def __init__(self, folder, who):
-        head = json.loads((folder/'figure.json').read_text())
+        head = json.loads((folder/'figure.json').read_text(encoding="utf8"))
         self.steps, self.rows, men = head['steps'], head['rows'], head['men']
         rest = np.memmap(folder/'figure-rest.bin', np.uint8, 'r')
         at = 0
@@ -399,7 +399,7 @@ def look(folder, who=0):
     """All warnings of one man, the worst ones first, his patches, how far
     beyond its limit each one is at the worst, of each act the kept picture with
     most of them, and how far his skin is drawn out at each of the SPOTS."""
-    head = json.loads((folder/'trace.json').read_text())
+    head = json.loads((folder/'trace.json').read_text(encoding="utf8"))
     figure = Figure(folder, who)
     patches = Patches(figure.rest, figure.faces, figure.joints, figure.pieces)
     skin = Skin(figure, patches)
@@ -499,7 +499,7 @@ def main():
     warnings, patches, _, figure, shows, drawn = look(o.folder, o.who)
     tell(warnings, o.most)
     print('allowed: '+', '.join(f'{name} drawn out {much:.1f} times' for name, much in drawn.items()))
-    (o.folder/'strain.json').write_text(json.dumps(dict(who=o.who, warnings=warnings)))
+    (o.folder/'strain.json').write_text(json.dumps(dict(who=o.who, warnings=warnings)), encoding="utf8")
     trace = Trace(o.folder, o.who)
     for act in {it['act'] for it in warnings} & set(shows):
         i, much = shows[act]

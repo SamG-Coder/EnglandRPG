@@ -15,10 +15,6 @@ vec3 sampleInterface(vec3 d,vec3 n,float eta,float xi,out bool refracted,out flo
     refracted=true;
     return normalize(eta*d+(eta*ci-ct)*n);
 }
-vec3 scatterInterface(vec3 d,vec3 n,float eta,float xi,out bool refracted) {
-    float fresnel;
-    return sampleInterface(d,n,eta,xi,refracted,fresnel);
-}
 
 // Interfaces can be much closer together than the regular scene epsilon
 // near a corner. Offset once on the selected geometric side. Use a zero

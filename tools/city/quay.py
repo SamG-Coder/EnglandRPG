@@ -10,7 +10,6 @@ import stone
 from kit import UP
 
 OAK = np.array([.150, .118, .086])
-TAR = np.array([.040, .034, .028])
 
 
 def wall(rng, a, b, level, bed, thick=.75):

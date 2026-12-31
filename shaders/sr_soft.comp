@@ -1,7 +1,6 @@
 #version 460
 #extension GL_EXT_ray_query : require
 #include "frame.glsl"
-#include "legend.glsl"
 #include "display.glsl"
 #include "film.glsl"
 

@@ -21,9 +21,7 @@ impl Held {
     /// Where the shaders find it, and how much of it they show.
     pub fn frame(held: Option<&Self>) -> UVec4 {
         held.map_or(UVec4::ZERO, |it| {
-            let ptr = it.picture.address();
-            let left = share(it.left).to_bits();
-            UVec4::new(ptr as u32, (ptr >> 32) as u32, left, 0)
+            addressed(it.picture.address(), [share(it.left).to_bits(), 0])
         })
     }
 }

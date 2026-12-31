@@ -159,7 +159,6 @@ def raster(corners, size, depth=None):
 
 def picture(p, t, n, eye, to, fov, size=(900, 700), tone=0.62, path=None):
     """A grey picture of a mesh, lit from behind the viewer's left shoulder."""
-    from look import camera
 
     eye, to = np.asarray(eye, float), np.asarray(to, float)
     f = (to - eye) / np.linalg.norm(to - eye)

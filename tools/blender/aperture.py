@@ -371,7 +371,7 @@ def main():
     if args.check:
         check_sections(scene, where/(args.tag+"-sections.json"))
         checks = sweep(leaf)
-        (where/'sweep.json').write_text(json.dumps(checks, indent=2)+'\n')
+        (where/'sweep.json').write_text(json.dumps(checks, indent=2)+'\n', encoding="utf8")
         print("SHUTTER SWEEP", checks['ok'], "failures", checks['failures'], checks['contacts'][:2])
         if not checks['ok']:
             raise ValueError("Shutter clearance failed")

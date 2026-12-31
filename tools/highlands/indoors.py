@@ -179,9 +179,7 @@ def net(rng, long=1.5):
         z = -v*.052*(1.+.22*np.sin(u*.25+side))
         q = np.stack([x, y, z], -1)
         for a, b in ((q[:-1, :-1], q[1:, 1:]), (q[1:, :-1], q[:-1, 1:])):
-            pick = (np.add.outer(np.arange(n), np.arange(h-1)) % 2 == 0) if a is q[:-1, :-1] else None
-            a, b = (w.reshape(-1, 3) if pick is None else w[pick] for w in (a, b))
-            kit.rods(m, a, b, .0016, tone, 'plain', 3, .95)
+            kit.rods(m, a.reshape(-1, 3), b.reshape(-1, 3), .0016, tone, 'plain', 3, .95)
     return m
 
 

@@ -6,7 +6,6 @@ from kit import UP, unit
 from weather import noise
 
 LIME = np.array([.585, .510, .392])       # Tadcaster magnesian limestone after some decades
-GRIT = np.array([.30, .25, .19])
 SEEN = 5.5                       # metres up to which one looks at single stones
 MORTAR = np.array([.44, .395, .315])
 GLASS = np.array([.018, .026, .026])

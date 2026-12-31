@@ -2,7 +2,7 @@
 //! They get a place in the common store and follow the same joints and cloth as
 //! the skin around them. The faces they replace collapse to nothing in the
 //! structure's own copy of the indices, so every other reader is unaffected.
-use super::{Binding, Dispatch, Places, Skinner, shader};
+use super::{Binding, Dispatch, Places, Skinner};
 use crate::{
     accel::{Staging, World, kernel::Kernel, opened::Region},
     gpu::{Buffer, Gpu, Queue, Usage},
@@ -215,12 +215,12 @@ fn copies(
 
 impl Extra {
     fn new(s: &Skinner, places: &Places<'_>) -> Result<Self> {
-        let (g, ties) = (&s.palette.gpu, places.ties.clone());
+        let ties = places.ties.clone();
         let store = places.numbers.corners.clone();
         let with = [&s.palette, &ties.0, &s.motion, &s.ways];
         let (bound, lead) = places.bodies.bound(store, with);
         Ok(Self {
-            kernel: Kernel::new(g, shader(), bound)?,
+            kernel: Kernel::new(&places.bodies.program, bound)?,
             ties,
             lead,
             runs: vec![],
@@ -233,9 +233,8 @@ impl Extra {
     pub fn record(&mut self, q: &Queue, turn: usize, seat: u32) {
         let pose = |turn, runs: &[Dispatch]| {
             for run in runs {
-                let groups = run.count.div_ceil(128);
                 self.kernel
-                    .dispatch(q.cmd, turn, &Dispatch { seat, ..*run }, groups);
+                    .dispatch(q.cmd, turn, &Dispatch { seat, ..*run }, run.count);
             }
         };
         if self.fresh != 0 {

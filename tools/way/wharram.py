@@ -670,7 +670,7 @@ class Wharram(city_build.City):
     def country(self):
         """Hedges on the far fields, trees, and houses with smoke."""
         rng = self.own('country')
-        far = np.array([p['root'][:2] for p in json.loads((self.village.path.with_suffix('.plants.json')).read_text())])
+        far = np.array([p['root'][:2] for p in json.loads((self.village.path.with_suffix('.plants.json')).read_text(encoding="utf8"))])
         near = far[np.hypot(*far.T) < 1500.]
         print('trees that stand out there', len(near))
         # Furlongs and closes: lines of thorn with a tree here and there.
@@ -837,7 +837,7 @@ class Wharram(city_build.City):
                     bare=self.bare, sunk=self.sunk, plants=self.trees, lamps=self.lamps, seats=[], fires=[], smokes=np.round(self.smokes, 3).tolist(),
                     solids={k: np.round(v, 3).tolist() for k, v in self.solids.items()})
         self.folder.mkdir(parents=True, exist_ok=True)
-        (self.folder/f'{self.name}.json').write_text(json.dumps(head, separators=(',', ':'), allow_nan=False)+'\n')
+        (self.folder/f'{self.name}.json').write_text(json.dumps(head, separators=(',', ':'), allow_nan=False)+'\n', encoding="utf8")
         with (self.folder/f'{self.name}.bin').open('wb') as out:
             for chunk in rows+faces:
                 out.write(chunk.tobytes())

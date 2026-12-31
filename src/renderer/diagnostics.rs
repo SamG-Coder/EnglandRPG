@@ -1,6 +1,6 @@
 //! Offline only. Capture the primary ray and the *actual* motion sent to
 //! reconstruction at trace resolution. Readbacks must stay out of live timing.
-use super::{Access, Buffer, Frame, Renderer, Stage, Usage, object_number};
+use super::{Buffer, Frame, Renderer, Usage, object_number};
 use anyhow::{Result, ensure};
 use flate2::{Compression, write::ZlibEncoder};
 use glam::{UVec4, Vec4};
@@ -49,21 +49,11 @@ impl Guides {
             "capture changed resolution"
         );
         let frame = f.uniform.read::<Frame>()?[0];
-        let cmd = r.q.begin()?;
-        r.q.barrier(
-            Stage::COMPUTE_SHADER,
-            Stage::TRANSFER,
-            Access::SHADER_WRITE,
-            Access::TRANSFER_READ,
-        );
-        f.hits.copy_to(cmd, &self.hits);
-        f.guide.copy_to(cmd, &self.guide);
-        r.q.barrier(
-            Stage::TRANSFER,
-            Stage::HOST,
-            Access::TRANSFER_WRITE,
-            Access::HOST_READ,
-        );
+        r.q.begin()?;
+        r.q.bring_back(|cmd| {
+            f.hits.copy_to(cmd, &self.hits);
+            f.guide.copy_to(cmd, &self.guide);
+        });
         r.q.finish(None)?;
         let hits = self.hits.read::<UVec4>()?;
         let guide = self.guide.read::<Vec4>()?;

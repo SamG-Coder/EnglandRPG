@@ -5,6 +5,7 @@ shapes are in metres about the place where a hand holds them. +Z runs along
 whatever is long, away from the wrist of a closed hand.
 """
 import struct
+import sys
 import zlib
 
 import bmesh
@@ -121,11 +122,27 @@ def tidy(shells):
     return done
 
 
+def closed(points):
+    """The map runs along the shape and ends where it began."""
+    return np.concatenate([points, points[:, :1]], axis=1)
+
+
+def wanted(models):
+    """The names given before the target, in the order of models, or all."""
+    names = sys.argv[1:-1]
+    if unknown := [name for name in names if name not in models]:
+        raise SystemExit(f"no such model: {', '.join(unknown)}. There are {', '.join(models)}")
+    return [name for name in models if name in names] or list(models)
+
+
 def write(dest, surfaces):
     """surfaces holds (layer, planes of its chart, shells) for each material.
 
     Without planes a surface has the chart of the one before.
     """
+    # A tool that is started without its target has its own source here.
+    if dest.suffix != ".bin":
+        raise ValueError(f"where to? {dest} is no .bin")
     dest.parent.mkdir(parents=True, exist_ok=True)
     data = [struct.pack("<I", len(surfaces))]
     for layer, planes, shells in surfaces:
@@ -145,7 +162,10 @@ def write(dest, surfaces):
         size = np.ptp(vertices[:, :3], axis=0) * 1000
         print(f"{layer}: {len(vertices)} vertices, {len(faces)} triangles, "
               f"{size[0]:.0f} x {size[1]:.0f} x {size[2]:.0f} mm")  # fmt: skip
-    dest.write_bytes(b"OB01" + zlib.compress(b"".join(data), 9))
+    # A game that is just being started reads the old model or the new one.
+    fresh = dest.with_suffix(".new")
+    fresh.write_bytes(b"OB01" + zlib.compress(b"".join(data), 9))
+    fresh.replace(dest)
     print(dest, dest.stat().st_size, "bytes")
 
 

@@ -22,7 +22,8 @@ use std::{
 
 mod source;
 use source::Binding;
-pub(super) use source::{Input, load_source, pack_source};
+pub(crate) use source::Input;
+pub(super) use source::{load_source, pack_source};
 
 #[cfg(test)]
 mod tests;

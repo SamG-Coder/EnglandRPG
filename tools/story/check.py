@@ -17,7 +17,6 @@ import random
 import re
 import sys
 from collections import Counter
-from datetime import date as Date
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[2] / "assets" / "story"

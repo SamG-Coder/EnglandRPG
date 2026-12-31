@@ -44,7 +44,7 @@ def digest(path):
 def capture(args, extra):
     require(args.scene and args.out and args.exe, "provide SCENE OUT --exe EXE")
     blocked = {"--record", "--sequence", "--output", "--view", "--smoke-frames", "--help",
-               "--validate", "--legacy", "--temporal", "--width", "--height", "--frames",
+               "--validate", "--temporal", "--width", "--height", "--frames",
                "--warmup", "--route", "--elder", "--micromap", "--filter"}
     require(not blocked.intersection(extra), "conflicting renderer options after --")
     scene = args.scene
@@ -65,9 +65,8 @@ def capture(args, extra):
     require(1 <= count <= 65536 and args.width > 0 and args.height > 0 and
             args.width * args.height >= 4 and args.warmup >= 0, "invalid dimensions or frame counts")
     command = [str(args.exe.resolve()), str(scene), "--width", str(args.width),
-               "--height", str(args.height), "--warmup", str(args.warmup), "--frames", str(count)]
-    if not args.raw:
-        command.append("--temporal")
+               "--height", str(args.height), "--warmup", str(args.warmup), "--frames", str(count),
+               "--temporal"]
     if args.route:
         command.extend(["--route", str(args.route)])
     if args.elder:
@@ -82,7 +81,7 @@ def capture(args, extra):
 
     files = hashes()
     expected = dict(scene=str(scene), elder=str(args.elder) if args.elder else None,
-                    width=args.width, height=args.height, warmup=args.warmup, temporal=not args.raw)
+                    width=args.width, height=args.height, warmup=args.warmup, temporal=True)
     manifest = dict(cwd=str(Path.cwd()), exe_sha256=files[str(args.exe)], files_sha256=files,
                     expected=expected, frames=count, micromap=args.micromap, captures={})
     args.out.mkdir(parents=True, exist_ok=False)
@@ -272,9 +271,7 @@ def main():
     cli.add_argument("--elder", type=Path)
     cli.add_argument("--micromap", type=int, choices=range(7))
     cli.add_argument("--json", action="store_true", help="print JSON instead of the table")
-    mode = cli.add_mutually_exclusive_group()
-    mode.add_argument("--raw", action="store_true", help="no temporal buffers or reconstruction")
-    mode.add_argument("--temporal", action="store_true", help="enable temporal reconstruction (default)")
+    cli.add_argument("--temporal", action="store_true", help="always so, kept for older commands")
     argv = sys.argv[1:]
     end = argv.index("--") if "--" in argv else len(argv)
     args = cli.parse_args(argv[:end])

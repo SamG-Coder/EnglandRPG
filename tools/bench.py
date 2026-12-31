@@ -160,20 +160,30 @@ def difference(a, b):
             f"{(worst > 0).mean():.2%}", f"{(worst > 8).mean():.3%}"]  # fmt: skip
 
 
+def number(path):
+    """Which run of its case it was."""
+    return int(path.stem.rpartition("-")[2])
+
+
+def recorded(folder, case):
+    """The reports of all runs of a case, the first one first."""
+    return sorted((p for p in folder.glob(f"{case}-*.json") if p.stem[len(case) + 1 :].isdigit()), key=number)
+
+
 def pictures(folder, note):
     out = ["Every picture against the first run of the first build. Differences are in steps of "
            "1/255 over the saved pictures."]  # fmt: skip
     rows, saved = [], []
     for case in note["cases"]:
-        runs = [(b, p) for b in note["builds"] for p in sorted((folder / b).glob(f"{case}-?.json"))]
+        runs = [(b, p) for b in note["builds"] for p in recorded(folder / b, case)]
         shown = [json.loads(p.read_text(encoding="utf8"))["pictures"][WARM:] for _, p in runs]
         for (build, path), seen in list(zip(runs, shown, strict=True))[1:]:
             unlike = [i for i, (x, y) in enumerate(zip(shown[0], seen, strict=True)) if x != y]
-            rows.append([CASES[case], f"{build} {path.stem[-1]}", len(seen), len(seen) - len(unlike),
+            rows.append([CASES[case], f"{build} {number(path)}", len(seen), len(seen) - len(unlike),
                          unlike[0] if unlike else "none"])  # fmt: skip
             for a in sorted(runs[0][1].parent.glob(f"{runs[0][1].stem}-*.png")) if unlike else []:
                 b = path.parent / a.name.replace(runs[0][1].stem, path.stem)
-                saved.append([f"{CASES[case]}, {build} {path.stem[-1]}, {int(a.stem[-4:])}",
+                saved.append([f"{CASES[case]}, {build} {number(path)}, {int(a.stem[-4:])}",
                               *difference(a, b)])  # fmt: skip
     out.append(grid(["Case", "Run", "Pictures", "Identical", "First unlike"], rows))
     if saved:
@@ -244,7 +254,7 @@ def run(line, args, log):
     watch = card_load.watch(line[len(shlex.split(args.front))])
     try:
         # Relative scene and fixture paths resolve from the prepared checkout.
-        with log.open("w") as out:
+        with log.open("w", encoding="utf8") as out:
             subprocess.run(line, cwd=args.project, check=True, stdout=out, stderr=subprocess.STDOUT)
     finally:
         load = watch and watch.close()
@@ -298,7 +308,7 @@ def measure(args):
                     begin = time.monotonic()
                     load = run(line, args, target.with_suffix(".log"))
                     note["others"][build][name] = load
-                    (folder / "bench.json").write_text(json.dumps(note, indent=2) + "\n")
+                    (folder / "bench.json").write_text(json.dumps(note, indent=2) + "\n", encoding="utf8")
                     busy = load["mean"] if load else 0
                     print(build, name, f"others {busy:.0f}%" if load else "", flush=True)
                     if not counts or busy <= QUIET or patience <= 0:

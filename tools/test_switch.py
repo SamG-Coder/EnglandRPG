@@ -1,5 +1,4 @@
 """Exercise the switch checker without a GPU or modifying any retained captures."""
-from pathlib import Path
 import unittest
 
 import numpy as np

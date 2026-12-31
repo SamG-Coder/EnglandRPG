@@ -65,7 +65,7 @@ class Elder:
         def z_up(a):
             return a.reshape(-1, 3)[:, (0, 2, 1)] * [1., -1., 1.]
 
-        digest = json.loads(ELDER.with_name("recipe.json").read_text())["sha256"]
+        digest = json.loads(ELDER.with_name("recipe.json").read_text(encoding="utf8"))["sha256"]
         require(sha256(ELDER.read_bytes()).hexdigest() == digest, "V01 has changed")
         with ELDER.open("rb") as f:
             require(f.read(4) == b"TGE1", "V01 required")

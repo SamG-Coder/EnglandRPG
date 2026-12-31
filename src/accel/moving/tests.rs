@@ -1,4 +1,7 @@
-use super::{super::dress::BARE, *};
+use super::{
+    super::{articulate::Edit, dress::BARE},
+    *,
+};
 use crate::{
     gpu::{self, Queue},
     motion::Time,
@@ -109,6 +112,72 @@ fn whatever_shows_has_a_structure_and_nothing_else() -> Result<()> {
         assert!(!here || mine.iter().zip(&before).all(|(a, b)| a.1 == b.1));
     }
     drop((world, late, q, g));
+    assert_eq!(gpu::validation_errors(), 0);
+    Ok(())
+}
+
+/// Somebody is cut, goes away and comes back, and is cut once more while he is
+/// away. A drop of blood has the same number as he and flies all the time.
+#[test]
+#[ignore = "requires two fitted residents with flesh and synchronization validation"]
+fn whoever_comes_back_has_his_wounds() -> Result<()> {
+    let men = ["ENGLANDRPG_PLAYER", "ENGLANDRPG_OPPONENT"].map(std::env::var_os);
+    let men = men.map(|it| PathBuf::from(it.expect("two residents")));
+    let room = Path::new("fixtures/arms/showroom.json");
+    let scene = Scene::load_for_view(room, None, None, &[&men[0], &men[1]], &[], &[])?;
+    const HE: usize = 1;
+    let all = scene.actors[HE].dress;
+    let own = scene.actors[HE].pieces[0].range.start;
+    let parts = scene.rooms.get(HE).context("no flesh")?.parts.clone();
+    let drop_of_blood = (scene.parts.iter())
+        .position(|it| it.kind == Kind::Droplet && it.actor == HE)
+        .context("no blood")?;
+    let g = Gpu::new(None, true, "")?;
+    let mut q = Queue::new(&g)?;
+    let options = UploadOptions {
+        threads: g.swept,
+        ..Default::default()
+    };
+    let mut world = World::upload(&g, &mut q, &scene, options)?;
+    let rig = scene.into_rig();
+    let mut time = 0.;
+    let cut = |part: usize| Edit {
+        actor: HE,
+        room: HE,
+        faces: vec![(part, 0, vec![[own, own + 1, own + 2]])],
+        ..Default::default()
+    };
+    let [first, second] = [parts.start, parts.start + 1];
+    for (dress, new, open) in [
+        (all, Some(first), vec![first]),
+        (GONE, None, vec![]),
+        (all, None, vec![first]),
+        (GONE, Some(second), vec![]),
+        (all, None, vec![first, second]),
+    ] {
+        let mut edits: Vec<_> = new.into_iter().map(cut).collect();
+        for _ in 0..3 {
+            time += 0.02;
+            let mut pose = rig.pose_at(Time::default(), 0., time)?;
+            pose.dress[HE] = dress;
+            let flesh = Opened {
+                rows: vec![vec![]; pose.actors.len()],
+                ..Default::default()
+            };
+            flesh.edits.lock().unwrap().append(&mut edits);
+            pose.flesh = Some(flesh);
+            q.begin()?;
+            world.update(&q, &pose, 0., false)?;
+            q.stamp();
+            q.finish(None)?;
+            let shown = |&i: &usize| world.poses[i].blas != 0;
+            assert_eq!(parts.clone().filter(shown).collect::<Vec<_>>(), open);
+            let rays = |i: usize| world.poses[i].triangle_and_mask & RAYS;
+            assert!(open.iter().all(|&i| rays(i) == LOOSE));
+            assert!(shown(&drop_of_blood));
+        }
+    }
+    drop((world, q, g));
     assert_eq!(gpu::validation_errors(), 0);
     Ok(())
 }

@@ -73,7 +73,7 @@ impl Shells {
     }
 
     /// Every copy that reaches into a square of this rectangle, each once.
-    fn among(&self, low: Vec2, high: Vec2) -> Vec<&Stand> {
+    fn among(&self, low: Vec2, high: Vec2) -> impl Iterator<Item = &Stand> {
         let [from, to] = [square(low), square(high)];
         let mut ids: Vec<u32> = (from.y..=to.y)
             .flat_map(|y| (from.x..=to.x).map(move |x| IVec2::new(x, y)))
@@ -83,7 +83,7 @@ impl Shells {
             .collect();
         ids.sort_unstable();
         ids.dedup();
-        ids.iter().map(|&i| &self.stands[i as usize]).collect()
+        ids.into_iter().map(|i| &self.stands[i as usize])
     }
 
     pub fn cast(&self, arm: &mut Arm) {

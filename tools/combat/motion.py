@@ -103,7 +103,7 @@ def main():
         panels = [np.hstack(panels[i:i + 2]) for i in range(0, len(panels), 2)]
     if not cv2.imwrite(str(opt.folder / (opt.name + ".png")), np.vstack(panels)):
         raise OSError("Could not write chart")
-    (opt.folder / (opt.name + ".json")).write_text(json.dumps(results, indent=2) + "\n")
+    (opt.folder / (opt.name + ".json")).write_text(json.dumps(results, indent=2) + "\n", encoding="utf8")
 
 
 if __name__ == "__main__":

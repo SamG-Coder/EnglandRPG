@@ -1,6 +1,8 @@
-//! A persistent BLAS per part. Rigid poses edit only TLAS instances.
-//! Wind changes only the foliage BLASes and the TLAS bounds. The renderer
-//! owns submission and retires the previous frame before recording again.
+//! The ray structures of a place. What never moves shares some, everything
+//! else has one for each part while it shows. Rigid poses edit only instances
+//! of the scene structure. Wind changes only the foliage and the bounds of the
+//! scene. The renderer owns submission and retires the previous frame before
+//! recording again.
 mod articulate;
 mod away;
 mod bodies;
@@ -61,6 +63,10 @@ const COMPUTE: Stage = Stage::COMPUTE_SHADER;
 const AS_READ: Access = Access::ACCELERATION_STRUCTURE_READ_KHR;
 const AS_WRITE: Access = Access::ACCELERATION_STRUCTURE_WRITE_KHR;
 
+/// An instance keeps two things in one word: which rays meet it, in the bits
+/// of `RAYS`, and the first face of its part, in those of `FIRST`.
+const RAYS: u32 = 0xff00_0000;
+const FIRST: u32 = 0x00ff_ffff;
 /// Rays that look only for what never moves carry this bit alone.
 const FIXED: u32 = 0x4000_0000;
 /// People, and what is carried or put somewhere. A footstep probe must reach
@@ -69,6 +75,16 @@ const LOOSE: u32 = 0x8000_0000;
 /// The same for somebody past whom the lens looks. Its rays leave this bit out
 /// (`trace.comp`), and all others meet him as before.
 const UNSEEN: u32 = 0x2000_0000;
+
+/// Whose part it is. Whatever stands in the scene counts as the player's, and
+/// so does a drop of blood, whose number says only which of the drops it is.
+fn owner(part: &Part) -> usize {
+    if part.kind == Kind::Droplet {
+        0
+    } else {
+        part.actor
+    }
+}
 
 fn triangles<'a>(scene: &'a Scene, part: &Part) -> &'a [u32] {
     scene.corners(part)
@@ -373,6 +389,12 @@ impl Structure {
         self.scratch_bytes == 0
     }
 
+    /// Whatever looks for people and loose things meets it here from now on.
+    fn shows(&self, pose: &mut Instance) {
+        pose.blas = self.address();
+        pose.triangle_and_mask |= LOOSE;
+    }
+
     fn address(&self) -> u64 {
         unsafe {
             self.backing
@@ -632,6 +654,96 @@ pub struct World {
     pub updates: [u32; 2],
 }
 
+/// What the shaders look up behind the maps themselves.
+struct Tables {
+    words: Vec<u32>,
+    prefix_offsets: Vec<u32>,
+    prefix_bytes: usize,
+    /// Where the smaller copies of the ground begin, 0 without them and below
+    /// it if the ground is an image.
+    ground_source: f32,
+    ground_bytes: usize,
+    smaller: surface_table::Smaller,
+}
+
+impl Tables {
+    fn new(s: &Source, options: &UploadOptions) -> Result<Self> {
+        let map_bias = options.map_bias;
+        let (prefix_offsets, mut words) = mask::prefixes(s, options.coverage)?;
+        let prefix_bytes = size_of_val(words.as_slice());
+        let ground_source = if map_bias != 0 {
+            ensure!(
+                options.filtered_maps
+                    && map_bias.is_multiple_of(16)
+                    && (map_bias as usize) < s.maps.len(),
+                "invalid ground image prefix"
+            );
+            -1.
+        } else if options.filtered_maps
+            && s.paired_ground()
+            && crate::scene::ground_mips::fits(s.maps.len(), words.len())
+        {
+            let at = crate::scene::ground_mips::append(&s.maps, 0, &mut words)?;
+            crate::scene::map_address(at)?
+        } else {
+            0.
+        };
+        let ground_bytes = size_of_val(words.as_slice()) - prefix_bytes;
+        let smaller = if options.filtered_maps {
+            let made = surface_table::append(s, &mut words, map_bias as usize)?;
+            crate::load_mark("filtered surface maps");
+            made
+        } else {
+            surface_table::Smaller::default()
+        };
+        Ok(Self {
+            words,
+            prefix_offsets,
+            prefix_bytes,
+            ground_source,
+            ground_bytes,
+            smaller,
+        })
+    }
+}
+
+/// Which rays meet a part where it stands.
+fn seen(part: &Part, outdoors: bool) -> u32 {
+    match part.kind {
+        // Outdoor metadata retains a reference area and orientation. Its two
+        // triangles must not occlude the directional sky.
+        Kind::Emitter if outdoors => 0,
+        Kind::Head | Kind::Skinned | Kind::Equipment | Kind::Object | Kind::Droplet => LOOSE,
+        Kind::Static => RAYS,
+        _ => RAYS & !FIXED,
+    }
+}
+
+/// The structure over all instances, which is built anew for each picture.
+fn whole(g: &Arc<Gpu>, instances: &Buffer, count: u32, scratch: &mut u64) -> Result<Structure> {
+    let ins = vk::AccelerationStructureGeometryInstancesDataKHR::default().data(
+        vk::DeviceOrHostAddressConstKHR {
+            device_address: instances.address(),
+        },
+    );
+    let geo = vk::AccelerationStructureGeometryKHR::default()
+        .geometry_type(vk::GeometryTypeKHR::INSTANCES)
+        .geometry(vk::AccelerationStructureGeometryDataKHR { instances: ins });
+    Structure::new(
+        g,
+        Level::TOP_LEVEL,
+        vec![Geometry {
+            raw: geo,
+            mask: None,
+            threads: None,
+            body: false,
+            count,
+        }],
+        Flags::PREFER_FAST_TRACE | Flags::ALLOW_UPDATE,
+        scratch,
+    )
+}
+
 impl World {
     pub fn stem_slots(&self) -> impl ExactSizeIterator<Item = usize> + '_ {
         self.stems.iter().map(meadow::Stem::slot)
@@ -778,7 +890,10 @@ impl World {
         }
         let places = self.bodies.as_ref().map(|b| b.points(self.turn));
         let middles = self.hair.as_ref().map(|h| h.points(self.turn));
-        let own = self.bottom.iter_mut().flatten();
+        // What does not deform is never built again and asks for no places.
+        let own = self.bottom.iter_mut().zip(&self.kinds);
+        let own = own.filter(|(_, kind)| kind.deforms());
+        let own = own.filter_map(|(shape, _)| shape.as_mut());
         for shape in own.chain(self.openings.shapes()) {
             (shape.geometry.iter_mut()).for_each(|g| g.follow(places, middles));
         }
@@ -821,34 +936,15 @@ impl World {
         let masks = shown
             .map(|p| mask::prepare(&s, p, options.micromap))
             .collect::<Result<Vec<_>>>()?;
-        let (prefix_offsets, mut tables) = mask::prefixes(&s, options.coverage)?;
-        let prefix_bytes = size_of_val(tables.as_slice());
+        let Tables {
+            words: mut tables,
+            prefix_offsets,
+            prefix_bytes,
+            ground_source,
+            ground_bytes,
+            smaller,
+        } = Tables::new(&s, &options)?;
         let map_bias = options.map_bias;
-        let ground_source = if map_bias != 0 {
-            ensure!(
-                options.filtered_maps
-                    && map_bias.is_multiple_of(16)
-                    && (map_bias as usize) < s.maps.len(),
-                "invalid ground image prefix"
-            );
-            -1.
-        } else if options.filtered_maps
-            && s.paired_ground()
-            && crate::scene::ground_mips::fits(s.maps.len(), tables.len())
-        {
-            let at = crate::scene::ground_mips::append(&s.maps, 0, &mut tables)?;
-            crate::scene::map_address(at)?
-        } else {
-            0.
-        };
-        let ground_bytes = size_of_val(tables.as_slice()) - prefix_bytes;
-        let smaller = if options.filtered_maps {
-            let made = surface_table::append(&s, &mut tables, map_bias as usize)?;
-            crate::load_mark("filtered surface maps");
-            made
-        } else {
-            surface_table::Smaller::default()
-        };
         let surface_tail = smaller.address;
         // Keep CPU, vertex-cache and table addresses in the original space.
         // All GPU reads subtract the same specialization constant.
@@ -917,7 +1013,7 @@ impl World {
         s.drops_faces(people);
         crate::load_mark("land and trees sent");
         let (deform, history) = trees.unzip();
-        let owners = s.parts.iter().map(|p| p.actor).collect();
+        let owners = s.parts.iter().map(owner).collect();
         let bare = s.actors.iter().map(|a| articulate::bare(a.pieces.iter()));
         let mut bare: Vec<_> = bare.collect();
         let skinned = |p: &Part| p.kind == Kind::Skinned;
@@ -988,25 +1084,11 @@ impl World {
                         count: part.count,
                     },
                 });
-                // Outdoor metadata retains a reference area and orientation.
-                // Its two triangles must not occlude the directional sky.
-                let visible = if s.site.is_some() && part.kind == Kind::Emitter {
-                    0
-                } else if matches!(
-                    part.kind,
-                    Kind::Head | Kind::Skinned | Kind::Equipment | Kind::Object | Kind::Droplet
-                ) {
-                    LOOSE
-                } else if part.kind == Kind::Static {
-                    0xff00_0000
-                } else {
-                    0xff00_0000 & !FIXED
-                };
                 poses.push(Instance {
                     rows: rows(part.placement),
                     // Reserve the last custom index for full-width offsets
                     // stored with the instance transform (visibility.glsl).
-                    triangle_and_mask: part.first.min(0x00ff_ffff) | visible,
+                    triangle_and_mask: part.first.min(FIRST) | seen(part, s.site.is_some()),
                     sbt_and_flags: 0,
                     blas: 0,
                 });
@@ -1014,7 +1096,7 @@ impl World {
             // The first part places the structure. The others keep their
             // slot without one, and each finds its own triangles there.
             if group > 1 {
-                poses[at].triangle_and_mask |= 0x00ff_ffff;
+                poses[at].triangle_and_mask |= FIRST;
             }
             bottom.resize_with(poses.len(), || None);
             idle.resize_with(poses.len(), Vec::new);
@@ -1047,7 +1129,7 @@ impl World {
         // Room for opened bodies has no structure before a wound needs it.
         poses.extend(s.parts[ordinary..].iter().map(|part| Instance {
             rows: rows(part.placement),
-            triangle_and_mask: part.first.min(0x00ff_ffff),
+            triangle_and_mask: part.first.min(FIRST),
             sbt_and_flags: 0,
             blas: 0,
         }));
@@ -1064,14 +1146,14 @@ impl World {
                 // geometry once but never let a ray see this storage pose.
                 // A tree's first placement is a real, visible wind frame.
                 if part.kind == Kind::Static && poses[id].triangle_and_mask >> 24 != 0 {
-                    poses[id].triangle_and_mask &= 0x00ff_ffff;
+                    poses[id].triangle_and_mask &= FIRST;
                     placed_triangles -= u64::from(part.count);
                     hidden += 1;
                 }
                 placed_triangles += u64::from(part.count);
                 poses.push(Instance {
                     rows: rows(placement.matrix),
-                    triangle_and_mask: part.first.min(0x00ff_ffff) | (0xff00_0000 & !FIXED),
+                    triangle_and_mask: part.first.min(FIRST) | (RAYS & !FIXED),
                     sbt_and_flags: 0,
                     blas: poses[id].blas,
                 });
@@ -1088,27 +1170,7 @@ impl World {
             instances.address().is_multiple_of(16),
             "misaligned TLAS instances"
         );
-        let ins = vk::AccelerationStructureGeometryInstancesDataKHR::default().data(
-            vk::DeviceOrHostAddressConstKHR {
-                device_address: instances.address(),
-            },
-        );
-        let geo = vk::AccelerationStructureGeometryKHR::default()
-            .geometry_type(vk::GeometryTypeKHR::INSTANCES)
-            .geometry(vk::AccelerationStructureGeometryDataKHR { instances: ins });
-        let top = Structure::new(
-            g,
-            Level::TOP_LEVEL,
-            vec![Geometry {
-                raw: geo,
-                mask: None,
-                threads: None,
-                body: false,
-                count: poses.len() as u32,
-            }],
-            Flags::PREFER_FAST_TRACE | Flags::ALLOW_UPDATE,
-            &mut top_bytes,
-        )?;
+        let top = whole(g, &instances, poses.len() as u32, &mut top_bytes)?;
         let mut moving = Moving::new(g, slots, idle, top_bytes)?;
         moving.away = aside.away;
         let crowd = match (&bodies, &hair) {
@@ -1303,26 +1365,15 @@ impl World {
         let mut moved = false;
         let all = transforms.iter().zip(&self.kinds).zip(&self.poses);
         for (i, ((m, kind), pose)) in all.enumerate() {
-            if matches!(
-                kind,
-                Kind::Emitter
-                    | Kind::Rigid
-                    | Kind::Interactive
-                    | Kind::Equipment
-                    | Kind::Object
-                    | Kind::Droplet
-                    | Kind::Foliage
-                    | Kind::Head
-                    | Kind::Skinned
-            ) {
-                ensure!(
-                    stands(*kind, *m),
-                    "part {i}, a {kind:?}, is not whole any more: {m}"
-                );
-                moved |= rows(*m) != pose.rows;
-            } else {
+            if matches!(kind, Kind::Static | Kind::Fill) {
                 ensure!(*m == Mat4::IDENTITY, "unexpected transform for fixed mesh");
+                continue;
             }
+            ensure!(
+                stands(*kind, *m),
+                "part {i}, a {kind:?}, is not whole any more: {m}"
+            );
+            moved |= rows(*m) != pose.rows;
         }
         let edits = frame.flesh.as_ref().map_or_else(Vec::new, |f| {
             std::mem::take(&mut *f.edits.lock().unwrap_or_else(|e| e.into_inner()))
@@ -1360,12 +1411,7 @@ impl World {
                 Access::MEMORY_READ | Access::MEMORY_WRITE,
             );
         }
-        q.barrier(
-            BUILD | COMPUTE,
-            BUILD | COMPUTE,
-            AS_WRITE | Access::SHADER_WRITE,
-            AS_READ | AS_WRITE | Access::SHADER_READ | Access::SHADER_WRITE,
-        );
+        Self::follow_last_frame(q);
         let turn = self.turn;
         let deform = self.deform.as_mut();
         let wind = deform.is_some_and(|d| d.advance(q.cmd, turn, trees, times[0]));
@@ -1426,13 +1472,7 @@ impl World {
         q.begin_early()?;
         self.swap_positions();
         let turn = self.turn;
-        // The frame before it has read these vertices and structures.
-        q.barrier(
-            BUILD | COMPUTE,
-            BUILD | COMPUTE,
-            AS_WRITE | Access::SHADER_WRITE,
-            AS_READ | AS_WRITE | Access::SHADER_READ | Access::SHADER_WRITE,
-        );
+        Self::follow_last_frame(q);
         let trees = self.deform.as_mut().expect("checked above");
         trees.set_out(q.cmd, turn, clock);
         q.probe("tree sway");
@@ -1445,6 +1485,17 @@ impl World {
     /// Trees are under way for a frame that has not come yet.
     pub fn trees_early(&self) -> bool {
         self.deform.as_ref().is_some_and(Deformer::early)
+    }
+
+    /// The frame before this one has read the vertices and structures that are
+    /// about to change.
+    fn follow_last_frame(q: &Queue) {
+        q.barrier(
+            BUILD | COMPUTE,
+            BUILD | COMPUTE,
+            AS_WRITE | Access::SHADER_WRITE,
+            AS_READ | AS_WRITE | Access::SHADER_READ | Access::SHADER_WRITE,
+        );
     }
 
     /// Separate deformed vertices from everything that reads them.

@@ -50,7 +50,7 @@ class Scan(unittest.TestCase):
             site['height_mm'] = [0]*65**2
         data = dict(site=site, vertices=len(v), triangles=len(f),
                     parts=[dict(name=k, triangles=len(a[1]), role='surface') for k, a in parts.items()])
-        self.path.write_text(json.dumps(data))
+        self.path.write_text(json.dumps(data), encoding="utf8")
         with self.path.with_suffix('.bin').open('wb') as out:
             v.tofile(out)
             f.tofile(out)
@@ -138,7 +138,7 @@ class Scan(unittest.TestCase):
         self.assertEqual(hit.what, 'Stretch')
         self.assertIn('4.00x', hit.detail)
         self.path.with_suffix('.surfaces.json').write_text(json.dumps(dict(maps=dict(
-            stone=dict(address=7, metres=[4., 1.])))))
+            stone=dict(address=7, metres=[4., 1.])))), encoding="utf8")
         self.assertFalse(self.make({'Stone': slab}).hits)
 
     def test_placement(self):

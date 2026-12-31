@@ -13,6 +13,8 @@ import struct
 
 import numpy as np
 
+from check_scene import limits
+
 
 def check(ok, reason):
     if not ok:
@@ -226,9 +228,10 @@ def inspect(path):
     # one bark and one leaf transform per tree, including the first.
     total = len(data['parts']) + 2*sum(plants.values()) + instances
     unique_vertices = n + sum(t['vertices'] for t in trees.values())
-    check(unique_vertices <= 25_500_000, 'site exceeds native vertex budget')
-    check(m + tree_geometry <= 40_000_000, 'site exceeds native triangle budget')
-    check(total <= 524_288, 'site exceeds native instance budget')
+    most = limits()
+    check(unique_vertices <= most['VERTEX_BUDGET'], 'site exceeds native vertex budget')
+    check(m + tree_geometry <= most['TRIANGLE_BUDGET'], 'site exceeds native triangle budget')
+    check(total <= most['INSTANCE_LIMIT'], 'site exceeds native instance budget')
     return dict(scene=path.name,groups=len(parts),mapped_tiles=len(names),native_triangles=m,
                 templates=len(patches),field_instances=instances,placed_field_triangles=placed,
                 instance_count=total,unique_triangles=m+tree_geometry,unique_vertices=unique_vertices,

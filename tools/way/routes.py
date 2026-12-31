@@ -116,7 +116,7 @@ def write(name, data):
 
 
 def main():
-    village, lane, whole, york = (json.loads(Path(name).read_text()) for name in sys.argv[1:5])
+    village, lane, whole, york = (json.loads(Path(name).read_text(encoding="utf8")) for name in sys.argv[1:5])
     walls = dict(wharram=(village['site']['barriers'], lane['barriers']), way=(whole['site']['barriers'],), york=(york['site']['barriers'],))
     parts = [('wharram', -1e9, BEYOND['village'], way.VILLAGE), ('way', *ENDS, np.zeros(3)), ('york', BEYOND['york'], 1e9, way.YORK)]
     legs = []

@@ -89,8 +89,7 @@ pub(super) struct Beast {
 
 impl Beast {
     pub fn open(path: &Path, capacity: &mut Capacity) -> Result<Self> {
-        let text = fs::read(path).with_context(|| format!("opening {}", path.display()))?;
-        let it: Manifest = serde_json::from_slice(&text)?;
+        let it: Manifest = serde_json::from_slice(&fs::read(path)?)?;
         let folder = path.parent().context("the folder of a horse")?.to_owned();
         ensure!(
             it.version == 1 && (1..=16).contains(&it.items.len()),
@@ -257,9 +256,7 @@ impl Beast {
             );
         }
         scene.actors.push(actor);
-        if !scene.wind.is_empty() {
-            scene.wind.resize(scene.vertices.len(), 0);
-        }
+        scene.new_ones_hold_still();
         Ok(())
     }
 }

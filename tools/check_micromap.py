@@ -73,7 +73,7 @@ def run(args):
             scene = TREE
             if args.exe:
                 if config[-1].is_file():
-                    require(json.loads(config[-1].read_text()) == steps, "different route")
+                    require(json.loads(config[-1].read_text(encoding="utf8")) == steps, "different route")
                 else:
                     with config[-1].open("x", encoding="utf8") as dst:
                         json.dump(steps, dst)

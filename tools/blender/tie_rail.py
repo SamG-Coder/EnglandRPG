@@ -17,7 +17,6 @@ import numpy as np
 import block
 import farm_wood as wood
 import objects
-from farm_wood import TAU
 from hewn import ease, mix
 
 DEEP, HIGH, AXIS = 0.45, 1.17, 0.99  # the foot and the top of a post, and the middle of the pole

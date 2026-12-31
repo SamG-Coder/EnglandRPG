@@ -1,10 +1,11 @@
-//! Deform the original covered mesh, including every fibre, in-place.
-//! Keep bind data resident. Only one small joint palette crosses the bus.
+//! Move everybody's skin, clothes and hair with his joints. What a corner had
+//! before anything moved stays on the card. Only one small list of joints and
+//! the corrections of his clothes cross the bus.
 use super::{
     Queue, Staging, World,
     bodies::{Bodies, Bound},
     hair::Hair,
-    kernel::Kernel,
+    kernel::{Kernel, Program},
     opened::Numbers,
 };
 use crate::{
@@ -30,8 +31,16 @@ use std::{
     sync::{Arc, mpsc},
 };
 
-fn shader() -> &'static [u8] {
-    include_bytes!(concat!(env!("OUT_DIR"), "/articulate.spv"))
+/// What moves everybody's corners.
+pub(super) fn corners_program(g: &Arc<Gpu>) -> Result<Arc<Program<Dispatch>>> {
+    let shader = include_bytes!(concat!(env!("OUT_DIR"), "/articulate.spv"));
+    Program::new(g, shader, 6)
+}
+
+/// What moves the middles of everybody's hair.
+pub(super) fn strands_program(g: &Arc<Gpu>) -> Result<Arc<Program<Dispatch>>> {
+    let shader = include_bytes!(concat!(env!("OUT_DIR"), "/strands.spv"));
+    Program::new(g, shader, 5)
 }
 
 /// A corner before it is packed for the card.
@@ -47,7 +56,7 @@ pub(crate) struct Binding {
 /// and the seat.
 #[repr(C)]
 #[derive(Clone, Copy, Zeroable, Pod)]
-struct Dispatch {
+pub(super) struct Dispatch {
     /// Its first corner, and where that one goes in the bound run of places.
     first: u32,
     place: u32,
@@ -123,8 +132,7 @@ impl Group {
                         bare: when(!covered, part.bare),
                         ..*part
                     };
-                    let groups = part.count.div_ceil(128);
-                    self.kernel.dispatch(q.cmd, turn, &part, groups);
+                    self.kernel.dispatch(q.cmd, turn, &part, part.count);
                 }
             }
         };
@@ -487,7 +495,7 @@ impl Skinner {
                 over: worn.iter().map(|p| p.1).collect(),
                 beneath: worn.iter().map(|p| p.2).collect(),
                 round: worn.iter().map(|p| p.3).collect(),
-                kernel: Kernel::new(g, shader(), bound)?,
+                kernel: Kernel::new(&bodies.program, bound)?,
             }))
         };
         let skin = pieces
@@ -507,9 +515,8 @@ impl Skinner {
                     (wear, part)
                 })
                 .unzip();
-            let shader = include_bytes!(concat!(env!("OUT_DIR"), "/strands.spv"));
             anyhow::Ok(Group {
-                kernel: Kernel::new(g, shader, hair.bound(&palette, &ways))?,
+                kernel: Kernel::new(&hair.program, hair.bound(&palette, &ways))?,
                 over: vec![0; parts.len()],
                 // What covers his skin covers the hair on it.
                 beneath: vec![skin; parts.len()],
@@ -522,7 +529,9 @@ impl Skinner {
         let worn = pieces.iter().zip(closes);
         let worn = worn.map(|(p, round)| (p.wear, p.over, p.beneath, round));
         let worn: Vec<_> = worn.collect();
-        let mut own = (actor.pieces.iter()).filter_map(|p| Some((p.wear, rings(p)?)));
+        let own = (actor.pieces.iter()).filter_map(|p| Some((p.wear, rings(p)?)));
+        let mut own = own.peekable();
+        let grows = own.peek().is_some();
         let mut close = vec![];
         if !near.is_empty() {
             let skin = near.iter().filter(|p| !p.hair);
@@ -547,7 +556,9 @@ impl Skinner {
         }
         Ok(Self {
             body: group(&parts[..bare], &worn[..bare])?,
-            hair: hair.map(|hair| threads(hair, &mut own)).transpose()?,
+            hair: (hair.filter(|_| grows))
+                .map(|hair| threads(hair, &mut own))
+                .transpose()?,
             garments: group(&parts[bare..], &worn[bare..])?,
             near: close,
             parts,

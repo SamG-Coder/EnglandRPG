@@ -79,7 +79,8 @@ impl Joiner {
         }
     }
 
-    fn turn(&self) -> MutexGuard<'_, ()> {
+    /// Nobody else uses this queue for as long as somebody holds that.
+    pub fn turn(&self) -> MutexGuard<'_, ()> {
         self.turn.lock().unwrap_or_else(PoisonError::into_inner)
     }
 

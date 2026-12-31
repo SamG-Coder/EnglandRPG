@@ -1,4 +1,5 @@
-"""Build York for the game: out/york/york.json with its payload and maps.
+"""Build the first quarter of York: out/york/york.json with its payload and maps.
+whole.py goes on from here and builds the whole city.
 
     python tools/city/build.py [FOLDER]
 
@@ -53,14 +54,13 @@ from kit import UP  # noqa: E402
 
 # The prepared village lends its maps, trees and sky.
 VILLAGE = Path(sys.argv[2] if len(sys.argv) > 2 else 'out/holding/village')
-TREES = {'elm-young': 1., 'elder': 1., 'thorn-open': 1., 'sloe': 1., 'hazel': 1.}
 
 
 class Village:
     """Things that the prepared village lends, corner for corner."""
 
     def __init__(self):
-        head = VILLAGE.with_suffix('.json').read_text()
+        head = VILLAGE.with_suffix('.json').read_text(encoding="utf8")
         data = json.JSONDecoder()
         self.count, self.faces = (int(head[head.index(k)+len(k):].split(',')[0].strip(' :'))
                                   for k in ('"vertices"', '"triangles"'))
@@ -94,7 +94,7 @@ class City:
         self.folder, self.seed = Path(folder), seed
         self.rng = np.random.default_rng(seed)
         self.parts, self.patches, self.stock, self.lent = [], {}, {}, {}
-        table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text())['maps']
+        table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text(encoding="utf8"))['maps']
         kit.METRES.update({name: row['metres'] for name, row in table.items()})
         # how the copies look, and the roofs and fronts that stand already
         self.looks, self.tops, self.faces, self.gaps = {}, [], [], []
@@ -1182,6 +1182,9 @@ class City:
     # at their feet
     toe = lowland = None
 
+    # who lives where, for the game. It is written with the scene, not before.
+    book = None
+
     def leaves(self, spots, shift=(0., 0., 0.)):
         """Loose leaves on the floor of a wood."""
         for name, rows in spots.items():
@@ -1220,9 +1223,14 @@ class City:
         for name in [k for k, v in self.patches.items() if not v]:
             for of in (self.patches, self.stock, self.solids, self.looks):
                 of.pop(name, None)
-        folder = self.folder
+        folder, made = self.folder, []
         folder.mkdir(parents=True, exist_ok=True)
-        table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text())['maps']
+
+        def fresh(end):
+            """A file of the scene beside the old one. All of them take its place together at the end, for some checks come late."""
+            made.append(folder/f'{self.name}{end}.part')
+            return made[-1]
+        table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text(encoding="utf8"))['maps']
         source = np.memmap(VILLAGE.with_suffix('.maps'), '<u4', 'r')
         used = set()
         names = {row['address']: name for name, row in table.items()}
@@ -1236,7 +1244,7 @@ class City:
         cursor = 0
         # The earth and its grass come first, as the engine wants them.
         order = ['ground', 'sward']+sorted((set(kit.KINDS[k] for k in used)-{'plain', 'ground', 'blades', 'pane'}) | borrowed)
-        with (folder/f'{self.name}.maps').open('wb') as out:
+        with fresh('.maps').open('wb') as out:
             for name in order:
                 if name in grain.OWN:
                     record, row = grain.OWN[name]()
@@ -1259,7 +1267,7 @@ class City:
                 registry[name] = dict(row, address=cursor)
                 cursor += len(record)
         assert registry['ground']['address'] == 0 and registry['sward']['address'] == 2+3*2048**2
-        (folder/f'{self.name}.surfaces.json').write_text(json.dumps(dict(maps=registry, parts={}), indent=1))
+        fresh('.surfaces.json').write_text(json.dumps(dict(maps=registry, parts={}), indent=1), encoding="utf8")
         doors.moving(self)
         light, emitter = self.village.light, self.village.part(None, 2)
         jobs = self.parts+[(name, mesh.arrays()) for name, mesh in sorted(self.stock.items())]+sorted(self.lent.items())
@@ -1267,7 +1275,7 @@ class City:
         jobs = [(name, kit.once(*it)) for name, it in jobs]
         print('corners that were there twice', before-sum(len(v) for _, (v, _) in jobs))
         parts, vertices, triangles = [], 0, 0
-        with (folder/f'{self.name}.bin').open('wb') as out:
+        with fresh('.bin').open('wb') as out:
             for name, (v, f) in jobs:
                 if name in self.lent:
                     full = v.copy()
@@ -1299,11 +1307,17 @@ class City:
             # So many numbers are quicker to read from a file of their own.
             high = np.array(site.pop('height_mm'))
             # Two bytes for each do for a city, but not for a hill.
-            high.astype('<i2' if abs(high).max() < 2**15 else '<i4').tofile(folder/f'{self.name}.heights')
+            high.astype('<i2' if abs(high).max() < 2**15 else '<i4').tofile(fresh('.heights'))
+        else:
+            (folder/f'{self.name}.heights').unlink(missing_ok=True)
         roomy(cursor, folder/'trees', {t['species'] for t in site['plants']})
         data = dict(version=1, **view, fov=78., light=light, vertices=vertices,
                     triangles=triangles, parts=parts, maps=True, site=site)
-        (folder/f'{self.name}.json').write_text(json.dumps(data))
+        fresh('.json').write_text(json.dumps(data), encoding="utf8")
+        for path in made:
+            path.replace(path.with_suffix(''))
+        if self.book is not None:
+            people.FILE.write_text(self.book, encoding='utf-8', newline='\n')
         placed = {k: len(v) for k, v in self.patches.items()}
         print('triangles', triangles, 'vertices', vertices, 'parts', len(parts), 'copies', sum(placed.values()))
         print('triangles in sight, copies counted',
@@ -1342,7 +1356,10 @@ class City:
         for name in {t['species'] for t in trees}:
             if not (folder/f'{name}.treegen').exists():
                 there = [VILLAGE.parent/'trees'/f'{name}.treegen', *sorted(self.folder.parent.glob(f'way*/trees/{name}.treegen'), reverse=True)]
-                shutil.copy(next(q for q in there if q.exists()), folder)
+                found = next((q for q in there if q.exists()), None)
+                if found is None:
+                    raise FileNotFoundError(f'no {name}.treegen in {VILLAGE.parent}/trees nor in {self.folder.parent}/way*/trees')
+                shutil.copy(found, folder)
 
     def named(self):
         return plan.named()

@@ -5,7 +5,7 @@ from aperture_craft import TAU, cos, sin
 from holding_cart_body import stock
 from holding_cart_frame import CartGroup
 import holding_yard_surface as surface
-from holding_yard_forms import OAK, PALE, RIND, UP, X, Y, rod, stem, wrap
+from holding_yard_forms import OAK, PALE, RIND, UP, X, Y, stem, wrap
 from holding_yard_work import bundle
 
 

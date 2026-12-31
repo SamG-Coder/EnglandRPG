@@ -130,13 +130,13 @@ def main():
     args.folder.mkdir(parents=True)
     script = args.folder / "script.json"
     if args.script:
-        plan = json.loads(args.script.read_text())
+        plan = json.loads(args.script.read_text(encoding="utf8"))
     else:
         seconds, passes, shots = SCENES[args.scene]()
         plan = dict(seconds=seconds, passes=passes, shots=shots)
     if args.start:
         plan["start"] = [args.start[:2], args.start[2:]]
-    script.write_text(json.dumps(plan, indent=1))
+    script.write_text(json.dumps(plan, indent=1), encoding="utf8")
     env = dict(os.environ, ENGLANDRPG_BLOOD=str(script.resolve()))
     subprocess.run(command(args), cwd=args.project, env=env, check=True)
     print(args.folder.resolve())

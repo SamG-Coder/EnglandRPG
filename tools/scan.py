@@ -21,6 +21,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 from scipy.spatial import cKDTree
+import walkable
 from way.repeats import kind, surfaces
 
 FOCAL = 720./np.tan(np.pi/6)
@@ -68,10 +69,8 @@ class Walk:
         self.near = near
         w, h = site['shape']
         self.upper = self.lower+self.pitch*np.array([w-1, h-1])
-        if site.get('height_mm'):
-            self.z = np.asarray(site.pop('height_mm'), np.int32).reshape(h, w)
-        else:
-            self.z = np.memmap(path.with_suffix('.heights'), '<i2', 'r', shape=(h, w))
+        self.z = walkable.millimetres(path, site)
+        site.pop('height_mm', None)
         # Clearance at the site boundary and the rounded corners of rectangles
         # follows footing.rs. Only the rim is needed for a nearest point query.
         clear = np.ones((h, w), bool)

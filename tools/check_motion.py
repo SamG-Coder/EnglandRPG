@@ -65,7 +65,7 @@ def rms(num, den):
 class Film:
     def __init__(self, path, mode):
         self.path = Path(path)
-        self.report = r = json.loads((self.path / "report.json").read_text())
+        self.report = r = json.loads((self.path / "report.json").read_text(encoding="utf8"))
         self.w, self.h = r['width'], r['height']
         self.frames = r['frames']
         require(r['version'] == 1 and r['mode'] == mode, f"{mode} needed at {path}")

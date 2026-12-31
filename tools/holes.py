@@ -46,7 +46,7 @@ def covered(at, faces, lower, shape, cell=CELL):
 def ground(path):
     """The parts of the ground of a scene, as places and triangles."""
     path = Path(path)
-    scene = json.loads(path.read_text())
+    scene = json.loads(path.read_text(encoding="utf8"))
     n = scene['vertices']
     data = np.memmap(path.with_suffix('.bin'), 'u1', 'r')
     at = data[:n*64].view('<f4').reshape(-1, 16)

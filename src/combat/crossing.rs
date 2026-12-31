@@ -40,6 +40,11 @@ impl Duel {
         std::mem::swap(&mut self.swung[0], &mut from.swung[0]);
         self.settings[0] = from.settings[0];
         for it in [self, from] {
+            // Whoever struck him stays behind, and his number may be nobody's
+            // here. That he was struck still counts.
+            let second = it.who[1];
+            let struck_by = &mut it.fighters[0].struck_by;
+            *struck_by = struck_by.map(|_| second);
             it.target.reset();
             it.bind = Default::default();
             (it.held, it.early, it.rang, it.shock) = (0., None, None, None);

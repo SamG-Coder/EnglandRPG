@@ -25,12 +25,12 @@ def font(size, strong=False):
 class Trace:
     def __init__(self, path, actor, length):
         report = path.with_name("combat.json") if path.name == "poses.ndjson" else path.with_suffix(".json")
-        run = json.loads(report.read_text())
+        run = json.loads(report.read_text(encoding="utf8"))
         self.actor = actor
         self.hz = run.get("step_hz", 60)
         self.names = run["muscles"]
         self.events = [e for e in run["events"] if e.get("by") == actor]
-        with path.open() as source:
+        with path.open(encoding="utf8") as source:
             data = [json.loads(s)[actor] for _, s in zip(range(length), source)]
         self.frames = len(data)
         self.held = np.array([not d["grip"]["released"] for d in data])

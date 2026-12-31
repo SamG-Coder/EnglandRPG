@@ -158,9 +158,11 @@ impl Stream {
             }
             Part::Builds(slices, work) => {
                 if let Some(slice) = slices.next() {
-                    slice.send(&r.g)?;
+                    let sent = slice.send(&r.g);
+                    // The thread has to be waited for even if the card is lost.
+                    self.part = Some(Part::Builds(slices, work));
                     crate::clock::lap("slice");
-                    Ok(Part::Builds(slices, work))
+                    return sent;
                 } else if work.is_finished() {
                     ends(work).map(Part::There)
                 } else {

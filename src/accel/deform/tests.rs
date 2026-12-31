@@ -369,7 +369,7 @@ impl super::Deformer {
             let [bound, hinges, live] = [&rig[0], &rig[1], &r.vertices].map(|b| b.desc()[0]);
             let bound = places.map(|new| [bound, live, new, new, hinges]);
             let single = Self {
-                kernel: super::Kernel::new(g, shader, bound)?,
+                kernel: super::Kernel::new(&super::Program::new(g, shader, 5)?, bound)?,
                 _rig: rig,
                 position_base: self.position_base,
                 stream_prefix: self.stream_prefix,

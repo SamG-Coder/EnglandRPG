@@ -5,8 +5,9 @@ use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path, time::SystemTime};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub(crate) enum Input<'a> {
+    #[default]
     Original,
     Pack(&'a Path),
     Stream(&'a Path),

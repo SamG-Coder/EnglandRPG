@@ -57,7 +57,7 @@ def still(path):
     counts = []
     reports = []
     for name in METHODS:
-        m = json.loads((path/(name+".json")).read_text())
+        m = json.loads((path/(name+".json")).read_text(encoding="utf8"))
         common(m, name)
         require(m["width"] == m["height"] == POSE[0] and m["samples"] == POSE[1]
                 and m["batch"] == 4 and m["max_vertices"] == 12 and not m["preview_filter"]
@@ -192,12 +192,12 @@ def main():
         report["events"] = diagnose(args.out, args.out/"audit", args.out/"audit/sweep",
                                     args.out/"canonical", args.out/"canonical/sweep")
     report["exe_sha256"] = {
-        key: (path/"executable.sha256").read_text().strip()
+        key: (path/"executable.sha256").read_text(encoding="utf8").strip()
         for key, path in [("stock", args.out), ("audit", args.out/"audit"),
                           ("canonical", args.out/"canonical")]
         if (path/"executable.sha256").is_file()
     }
-    (args.out/"comparison.json").write_text(json.dumps(report, indent=2, allow_nan=False)+"\n")
+    (args.out/"comparison.json").write_text(json.dumps(report, indent=2, allow_nan=False)+"\n", encoding="utf8")
     print(json.dumps(report, indent=2, allow_nan=False))
     c = report["sweep"]["counts"]
     require(c["part"] == c["silhouette"] == c["depth"] == 0, "primary visibility changed")

@@ -16,18 +16,13 @@ import sys
 import numpy as np
 
 import objects
+from hewn import ease
 
 TAU = 2 * np.pi
 SPAN = 0.16  # metres of wood on the chart, each way
 TOP, LID, FLOOR, FOOT = -0.104, -0.133, -0.317, -0.337
 HORN, POSTS, WIDE = 0.0570, 0.0605, 0.0665
 STAND = np.arange(5) * TAU / 5 + TAU / 10  # where the posts are, from +Z to +Y
-RNG = np.random.default_rng(1285)
-
-
-def ease(a, b, x):
-    t = np.clip((np.asarray(x, dtype=float) - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
 
 
 def mix(a, b, t):

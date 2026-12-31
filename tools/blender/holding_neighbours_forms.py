@@ -1,9 +1,9 @@
 """Shared local coordinates and fitted woodwork for the adjoining two interiors."""
 import numpy as np
 
-from aperture_craft import TAU, basis, colour, cos, mix, noise, ramp, section, sin, timber
+from aperture_craft import TAU, basis, colour, cos, noise, ramp, section, sin, timber
 import holding_yard_surface as surface
-from holding_yard_forms import OAK, PALE, RIND, UP, X, Y, rectangle, rod
+from holding_yard_forms import OAK, PALE, UP, X, rectangle, rod
 
 LAVA, FLEECE, FLAX, MEAL = 23, 24, 25, 26
 ELM = np.array([.225, .134, .061])
