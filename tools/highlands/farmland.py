@@ -51,23 +51,43 @@ def dyke(rng, k):
                 m.add(p, n, uv, tone+(np.array([.066, .078, .026])-tone)*(.7*moss), 'crag', own, .9)
                 x += w-.02
             z += rise
-    # sods over it, with their grass
-    nx, ny = 24, 13
-    x, t = np.meshgrid(np.linspace(-.5*LONG-.04, .5*LONG+.04, nx), np.linspace(-1., 1., ny), indexing='ij')
-    q = np.stack([x.ravel(), .6*t.ravel(), 0.*x.ravel()+3.*k], 1)
-    z = high+.34*(1.-abs(t)**2.6)-.10+(.13*(noise(q, .5, 1506)-.5)+.05*(noise(q, .15, 1507)-.5)).reshape(x.shape)
-    p = np.stack([x, .47*t*(1.+.2*(noise(q, .4, 1508)-.5)).reshape(x.shape), z], -1)
-    n = kit.unit(np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1)))
-    i = np.add.outer(np.arange(nx-1)*ny, np.arange(ny-1)).ravel()
-    m.add(p, n, np.stack([x, .6*t], -1), np.array([.110, .104, .040])*np.exp(.6*(noise(q, .3, 1509)-.5))[:, None], 'ground',
-          np.concatenate([np.stack([i, i+ny, i+ny+1], 1), np.stack([i, i+ny+1, i+1], 1)]), .95, .85)
-    count = 420
-    at = np.stack([rng.uniform(-.5*LONG, .5*LONG, count), rng.normal(0., .20, count).clip(-.44, .44)], 1)
-    level = high+.34*(1.-abs(at[:, 1]/.47)**2.6)-.10
-    dry = rng.random(count)[:, None]
-    tone = np.array([.105, .125, .034])*(1.-dry)+np.array([.23, .185, .085])*dry
-    weeds.blades(m, np.column_stack([at, level]), rng.uniform(0., 6.28, count), rng.uniform(.10, .30, count), rng.uniform(.0025, .005, count), rng.uniform(.3, 1., count), tone*.8, tone*1.15)
+    sods(m, rng, k, high)
     return m
+
+
+def sods(m, rng, k, high):
+    """Sods on the top of a piece, each as long as a spade is wide and a hand thick. They lie
+    close together, sag over the outer stones and are frayed where they were cut."""
+    d, f = boulders.ball(4)
+    long = rng.uniform(.8, 1.25, 5)
+    ends = np.r_[0., np.cumsum(long)]/long.sum()*(LONG+.06)-.5*LONG-.03
+    grass = []
+    for j, (a, b) in enumerate(zip(ends[:-1], ends[1:])):
+        half, wide, thick = .5*(b-a)+.030, rng.uniform(.47, .55), rng.uniform(.055, .072)
+        v = np.sign(d)*abs(d)**.27*np.array([half, wide, thick])
+        q = v+np.array([3.1*j, 7.*k, 0.])
+        # The cut edge is torn, and roots hold some of it longer than the rest.
+        edge = smooth((abs(v[:, 1])/wide-.72)/.28)
+        v[:, 1] *= 1.+edge*(.20*(noise(q, .17, 1506)-.55)+.12*(noise(q, .06, 1507)-.5))
+        v[:, 0] += .022*(noise(q, .11, 1508)-.5)*smooth((abs(v[:, 0])/half-.6)/.4)
+        v[:, 2] += (.055*(noise(q, .24, 1509)-.5)+.020*(noise(q, .07, 1510)-.5))*(v[:, 2] > 0.)
+        turn, lean = rng.normal(0., .05), rng.normal(0., .035, 2)
+        x, y = v[:, 0]*np.cos(turn)-v[:, 1]*np.sin(turn), v[:, 0]*np.sin(turn)+v[:, 1]*np.cos(turn)
+        sag = .17*(abs(y)/.52)**2.3
+        p = np.stack([x+.5*(a+b), y+rng.normal(0., .018), high+.13-sag+lean[0]*x+lean[1]*y+v[:, 2]+rng.normal(0., .010)], 1)
+        p, n, uv, g = boulders.skin(p, f, rng, 1.)
+        green = smooth((n[:, 2]-.12+.55*(noise(p, .10, 1511)-.5))/.32)
+        tone = np.array([.085, .064, .044])*np.exp(.7*(noise(p, .05, 1512)-.5))[:, None]
+        turf = np.array([.105, .104, .038])*np.exp(.6*(noise(p+k, .3, 1513)-.5)+rng.normal(0., .10))[:, None]
+        m.add(p, n, uv, tone+(turf-tone)*green[:, None], 'ground', g, .95, .9*green)
+        grass.append(p[n[:, 2] > .30])
+    # It has grown on up there, longest where no beast reaches it, and hangs over the edges.
+    top = np.concatenate(grass)
+    at = top[rng.integers(len(top), size=1500)]+rng.normal(0., .012, (1500, 3))*(1., 1., 0.)
+    dry = rng.random(len(at))[:, None]**1.4
+    tone = np.array([.105, .125, .034])*(1.-dry)+np.array([.23, .185, .085])*dry
+    clump = noise(at+k, .16, 1514)
+    weeds.blades(m, at-(0., 0., .010), rng.uniform(0., 6.28, len(at)), (.05+.20*clump**1.5)*rng.uniform(.7, 1.3, len(at)), rng.uniform(.0022, .0045, len(at)), rng.uniform(.3, 1., len(at)), tone*.8, tone*1.15)
 
 
 def line(points, step):
@@ -96,7 +116,7 @@ def march(place):
         dx, dy = place.land.slope(*q, .8)
         yaw = float(np.arctan2(d[1], d[0]))+np.pi*int(rng.integers(2))
         place.prototype(f'Dyke {k}', lambda k=k: dyke(place.own('dyke', k), k)).append(
-            [*q, float(place.land.height(*q))-.06, yaw, rng.uniform(.95, 1.08), float(np.clip(dx, -1.35, 1.35)), float(np.clip(dy, -1.35, 1.35))])
+            [*q, float(place.land.height(*q))-.06, yaw, rng.uniform(.985, 1.03), float(np.clip(dx, -1.35, 1.35)), float(np.clip(dy, -1.35, 1.35))])
         place.solid.append(city_ground.rectangle(q, d, (.5*LONG+.1, .42)))
     # Two hurdles shut the road at night and when beasts are about. By day they stand
     # back beside it, and a rider has room between them.
