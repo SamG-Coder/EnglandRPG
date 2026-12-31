@@ -830,6 +830,9 @@ impl Horses {
         now.parish.mounted = Some(horse.own.id.clone());
         now.parish.rope = Some(horse.own.id.clone());
         self.reins()
+        // Whoever saves it in this moment finds out where she is too.
+        let place = [horse.at(), ahead(horse.strider.bearing())];
+        now.parish.leaves(horse.own, place, None, true);
     }
 
     /// The reins are in his hands, or lie on her neck.
