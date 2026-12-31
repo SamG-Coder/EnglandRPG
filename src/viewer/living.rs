@@ -237,6 +237,14 @@ fn lasts(line: &str) -> f32 {
     LINE + LETTER * line.chars().count() as f32
 }
 
+/// How near a sound is to his ears that comes from there, and on which side. It
+/// fades with this power of the metres.
+fn near_and_side(at: Vec3, ears: scene::Camera, fades: f32) -> (f32, f32) {
+    let (way, right) = (at - ears.eye, ears.forward.cross(Vec3::Z));
+    let side = way.normalize_or_zero().dot(right.normalize_or_zero());
+    (way.length().max(1.).powf(-fades), side)
+}
+
 /// Why no hours can go by now, if somebody is after him.
 fn holds_up(parish: &Parish) -> Option<&'static str> {
     if parish.asked.is_some() {

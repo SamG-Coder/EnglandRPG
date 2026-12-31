@@ -126,12 +126,7 @@ impl Fight {
     /// A blade in the air, and a blow that has just come down, as he hears
     /// them from here.
     pub fn heard(&mut self, ears: scene::Camera) -> (Swish, Option<Strike>) {
-        let right = ears.forward.cross(Vec3::Z).normalize_or_zero();
-        let from = |at: Vec3| {
-            let way = at - ears.eye;
-            let near = way.length().max(1.).powf(-FADES);
-            (near, way.normalize_or_zero().dot(right))
-        };
+        let from = |at: Vec3| near_and_side(at, ears, FADES);
         let swish = self.flies.take().map(|(at, speed)| {
             let (near, side) = from(at);
             Swish {

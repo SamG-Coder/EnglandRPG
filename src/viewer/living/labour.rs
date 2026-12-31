@@ -60,9 +60,7 @@ pub(super) const OFF: &str = "       W   Let go";
 
 /// How near a sound is to his ears that comes from there, and on which side.
 pub(super) fn from(at: Vec3, ears: scene::Camera) -> (f32, f32) {
-    let (way, right) = (at - ears.eye, ears.forward.cross(Vec3::Z));
-    let side = way.normalize_or_zero().dot(right.normalize_or_zero());
-    (way.length().max(1.).powf(-FADES), side)
+    near_and_side(at, ears, FADES)
 }
 
 /// Where he works, or goes to work.
