@@ -36,7 +36,7 @@ python tools/highlands/north_people.py out/highlands/road
 
 ## What stands beside it
 
-`stops.py` builds four houses with a bed, a fire, a trough and a pen: two of crucks and straw, two of turf. `crossings.py` has a bridge of stone over the Wear, one of oak over the Tay, a flat boat for carts on the Tweed, and the gravel, stones, rushes and alders of all banks. A weir of wattle stands across each river some fifty metres from its crossing, so nobody wades along it out of the scene. `roadside.py` has weeds, brambles, flocks and the cairns of the pass, and the thicket that stops him when he leaves the road too far: `rim` says where it begins, for the bushes and for what blocks him alike. `underwood.py` and `wildwood.py` do the rest as at the castle.
+`stops.py` builds four houses with a bed, a fire, a trough and a pen: two of crucks and straw, two of turf. `crossings.py` has a bridge of stone over the Wear, one of oak over the Tay, a flat boat for carts on the Tweed, and the gravel, stones, rushes and alders of all banks. A weir of wattle stands across each river some fifty metres from its crossing, so nobody wades along it out of the scene. `roadside.py` has weeds, brambles and the cairns of the pass, and the thicket that stops him when he leaves the road too far: `rim` says where it begins, for the bushes and for what blocks him alike. `underwood.py` and `wildwood.py` do the rest as at the castle.
 
 ## The days
 
