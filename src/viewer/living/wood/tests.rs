@@ -403,6 +403,7 @@ fn nobody_holds_on_to_a_faggot_in_the_dark() {
         seconds: 60.,
         asleep: false,
         days: false,
+        reads: 0.,
         age: FADE + 0.1,
         line: "",
     });

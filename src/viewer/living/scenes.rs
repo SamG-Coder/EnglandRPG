@@ -244,14 +244,15 @@ impl System for Scenes {
             return Ok(());
         };
         now.parish.does(it);
-        if !it.says.is_empty() {
-            now.say(it.says.clone());
-        }
         let time = now.parish.now;
         let sleeps = it.wakes.map(|hour| time.next(hour).since(time));
         let passes = sleeps.unwrap_or(3600. * it.passes);
-        if passes > 0. {
-            now.let_pass(passes, sleeps.is_some());
+        if passes <= 0. {
+            if !it.says.is_empty() {
+                now.say(it.says.clone());
+            }
+        } else {
+            now.let_pass_with(&it.says, passes, sleeps.is_some());
             self.comes = it.to.map(|to| to.map(Vec2::from));
         }
         self.since = LOOKS;

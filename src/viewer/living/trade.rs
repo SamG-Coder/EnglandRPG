@@ -576,6 +576,7 @@ impl Living {
             seconds,
             asleep: false,
             days: false,
+            reads: 0.,
             age: 0.,
             line: "",
         });

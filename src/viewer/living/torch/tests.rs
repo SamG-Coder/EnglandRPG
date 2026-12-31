@@ -787,6 +787,7 @@ fn he_lights_it_at_a_hearth_and_it_burns_down_over_the_hours() {
         seconds: 3600.,
         asleep: false,
         days: false,
+        reads: 0.,
         age: 0.,
         line: "",
     };

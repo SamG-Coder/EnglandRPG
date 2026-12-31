@@ -185,6 +185,7 @@ mod tests {
             seconds: 3600.,
             asleep: true,
             days: false,
+            reads: 0.,
             age: 0.,
             line: "",
         });

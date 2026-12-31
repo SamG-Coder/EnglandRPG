@@ -375,6 +375,7 @@ fn a_night_in_the_dark_finds_everybody_in_his_bed() {
             seconds: hours * 3600.,
             asleep: false,
             days: false,
+            reads: 0.,
             age: 0.,
             line: "",
         });

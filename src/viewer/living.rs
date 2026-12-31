@@ -118,6 +118,8 @@ struct Passage {
     asleep: bool,
     /// He spends them in the village, one after the other.
     days: bool,
+    /// Seconds in which he reads something first, while it is dark.
+    reads: f32,
     age: f32,
     line: &'static str,
 }
@@ -125,7 +127,12 @@ struct Passage {
 impl Passage {
     /// Seconds until the picture is light again.
     fn lasts(self) -> f32 {
-        2. * FADE + if self.days { LONG } else { DARK }
+        2. * FADE + self.reads + if self.days { LONG } else { DARK }
+    }
+
+    /// When the time goes by.
+    fn jumps(self) -> f32 {
+        JUMP + self.reads
     }
 
     fn dark(self) -> f32 {
@@ -192,9 +199,24 @@ impl Now<'_> {
             seconds,
             asleep,
             days: false,
+            reads: 0.,
             age: 0.,
             line: "",
         });
+    }
+
+    /// The same, and first there is something to read.
+    pub fn let_pass_with(&mut self, line: &str, seconds: f64, asleep: bool) {
+        if line.is_empty() {
+            self.let_pass(seconds, asleep);
+            return;
+        }
+        let reads = lasts(line);
+        *self.cue = Some((legend::kept(line.to_owned()), reads));
+        self.let_pass(seconds, asleep);
+        if let Some(it) = self.passage.as_mut().filter(|it| it.age == 0.) {
+            it.reads = (reads - JUMP).max(0.);
+        }
     }
 
     /// So many days go by at once, as he would spend them (`Parish::spends`).
@@ -203,6 +225,7 @@ impl Now<'_> {
             seconds: until.since(self.parish.now),
             asleep: true,
             days: true,
+            reads: 0.,
             age: 0.,
             line: "",
         });
@@ -809,7 +832,7 @@ impl Living {
             if it.dark() >= 1. {
                 (self.passed, left) = (0., 0.);
             }
-            if (before..it.age).contains(&JUMP) {
+            if (before..it.age).contains(&it.jumps()) {
                 (self.passed, asleep) = (it.seconds, it.asleep);
                 let then = self.parish.now.after(it.seconds);
                 if it.days {
@@ -914,7 +937,7 @@ impl Living {
             return Some(line);
         }
         let it = self.passage.filter(|it| !it.line.is_empty())?;
-        let alpha = ((it.age - JUMP) / 0.3).min((FADE + DARK - it.age) / 0.3);
+        let alpha = ((it.age - it.jumps()) / 0.3).min((it.lasts() - FADE - it.age) / 0.3);
         (alpha > 0.).then_some((it.line, alpha.min(1.)))
     }
 
@@ -1631,6 +1654,7 @@ mod tests {
                 seconds: 3600.,
                 asleep: false,
                 days: false,
+                reads: 0.,
                 age: 0.,
                 line: "",
             });
