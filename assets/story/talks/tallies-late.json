@@ -1,0 +1,35 @@
+{
+ "id": "tallies-late",
+ "arc": "chosen",
+ "basis": "C",
+ "kind": "story",
+ "known": {"why": "Everybody tells him that Richard is looking for him."},
+ "with": "richard",
+ "if": ["tallies!=taken"],
+ "days": ["1368-10-05", "1368-10-09"],
+ "comes": 9,
+ "parts": {
+  "start": [
+   {"who": "richard", "say": "There you are. Master Gilbert's gone, and I've been carrying this bundle about with me since Tuesday.", "shot": "both"},
+   {"who": "richard", "say": "They called for you at the court, and nobody could say where you were. So I spoke for your mother.", "if": ["court=absent"]},
+   {"who": "richard", "say": "You're the grave now, in your mother's place. If the whole year's rent comes in, he strikes out what she owes.", "if": ["debt!=paid"]},
+   {"who": "richard", "say": "You're the grave now, in your mother's place. If the whole year's rent comes in, she pays none herself this year.", "if": ["debt=paid"]},
+   {"who": "richard", "say": "If you're short, Walter gets her land. Take the first half to Master Gilbert at York at Martinmas, in small coin."},
+   {"ask": [{"say": "I was held up. I'm sorry, Richard.", "then": "sorry"}, {"say": "What do I do with these?", "then": "sticks"}, {"say": "(Take the bundle.)", "gives": {"tally-bundle": 1}, "sets": {"tallies": "taken"}, "then": "take"}]}
+  ],
+  "sorry": [
+   {"who": "richard", "say": "Tell that to your mother. She stood there and looked at the lane the whole time."},
+   {"go": "last"}
+  ],
+  "sticks": [
+   {"who": "richard", "say": "There's one for every house. A long notch is a shilling, a short one's a penny, and you cut it across when they pay you."},
+   {"go": "last"}
+  ],
+  "last": [
+   {"ask": [{"say": "(Take the bundle.)", "gives": {"tally-bundle": 1}, "sets": {"tallies": "taken"}, "then": "take"}]}
+  ],
+  "take": [
+   {"who": "richard", "say": "Hang them up somewhere dry. And come to me if one of the houses gives you trouble, before you go to anybody else with it."}
+  ]
+ }
+}

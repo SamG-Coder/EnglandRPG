@@ -1,0 +1,25 @@
+{
+ "id": "asking-agnes",
+ "arc": "asking",
+ "basis": "C",
+ "by": "william",
+ "name": "Agnes wants a word",
+ "when": ["1368-09-25", 17.0],
+ "until": "1368-10-02",
+ "where": {"place": "wharram", "who": "agnes"},
+ "after": [],
+ "if": [],
+ "over": ["ask-agnes"],
+ "missed": {"sets": {"p1": "refused"}, "says": "Agnes waited at the end of the lane until it was dark, and you didn't come."},
+ "stands": [],
+ "acts": [],
+ "props": [
+  {"object": "tally-hung-2", "place": "wharram", "at": [-11.5, 14.3, 1.95], "turn": -9, "if": ["p1=made"]}
+ ],
+ "news": [
+  {"id": "henry-agnes", "who": ["henry-rogerson"], "if": ["p1=made"], "days": ["1368-09-26", "1368-10-02"],
+   "say": "I haven't heard anything about you and Agnes. I'm the constable, so please don't tell me now."},
+  {"id": "bundle-alice", "who": ["alice-rogerson"], "if": ["p1=refused"], "days": ["1368-09-26", "1368-10-02"],
+   "say": "Agnes has stopped leaving her things here when she goes out to reap. She carries it all with her."}
+ ]
+}

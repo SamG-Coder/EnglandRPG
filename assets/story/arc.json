@@ -393,6 +393,7 @@
       "id": "home",
       "part": 1,
       "date": "1368-09-04",
+      "until": "1368-09-05",
       "because": [
         "camp"
       ],
@@ -673,6 +674,7 @@
       "id": "chosen",
       "part": 1,
       "date": "1368-10-03",
+      "until": "1368-10-05",
       "because": [
         "asking",
         "suit"

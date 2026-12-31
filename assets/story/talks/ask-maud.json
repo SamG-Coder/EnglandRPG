@@ -1,0 +1,60 @@
+{
+ "id": "ask-maud",
+ "arc": "asking",
+ "basis": "C",
+ "kind": "story",
+ "known": {"why": "His mother has been told at the oven that Maud wants to see him."},
+ "with": "maud",
+ "days": ["1368-09-22", "1368-10-02"],
+ "comes": 6,
+ "parts": {
+  "start": [
+   {"who": "maud", "say": "We've been talking about you at the oven, William, and they've sent me to ask you.", "shot": "both"},
+   {"who": "maud", "say": "There are twelve of us with a house and no land. And there are plots here that have grown nothing but nettles since before you went away.", "hand": "open"},
+   {"who": "maud", "say": "We want to dig those, and we want grass for one cow to each house. The grave could say yes to that."},
+   {"ask": [{"say": "And what would you pay?", "then": "pay"}, {"say": "Why didn't you ask Richard for it, all those years?", "then": "richard"}, {"say": "And who'd do the digging?", "then": "dig"}]}
+  ],
+  "pay": [
+   {"who": "maud", "say": "What it's worth, once the nettles are out. It won't be much, but you'd have it on the day."},
+   {"go": "seen"}
+  ],
+  "richard": [
+   {"who": "maud", "say": "We did, three times. He says that it can't be done, and he won't tell us why."},
+   {"go": "seen"}
+  ],
+  "dig": [
+   {"who": "maud", "say": "We would, after work. Joan would, and the Sissons, and John Hobson, and I've still got two hands as well."},
+   {"go": "seen"}
+  ],
+  "seen": [
+   {"who": "maud", "say": "I've got a house of my own, so I can stand up at the court. I'd tell them that all the cottages want you."},
+   {"go": "both", "if": ["p2=made"]},
+   {"go": "word"}
+  ],
+  "both": [
+   {"who": "maud", "say": "But I saw you with Walter at the end of his strips, and he was putting half a stick in his belt. What was that for?"},
+   {"ask": [
+    {"say": "For the same land, because I've promised it to him.", "sets": {"p3": "refused"}, "then": "told"},
+    {"say": "That's between Walter and me, and I'd like it to stay there.", "then": "word"}
+   ]}
+  ],
+  "word": [
+   {"ask": [
+    {"say": "You'll get the plots, and the grass.", "sets": {"p3": "made", "voices": "+1"}, "gives": {"tally": 1}, "then": "yes"},
+    {"say": "I can't promise you that, Maud.", "sets": {"p3": "refused"}, "then": "no"},
+    {"say": "Let me think about it.", "leaves": true}
+   ]}
+  ],
+  "yes": [
+   {"who": "maud", "say": "Then give me the half of a stick for it, so that I've got something to show them when they ask."}
+  ],
+  "told": [
+   {"wait": 1.2, "who": "maud", "shot": "close"},
+   {"who": "maud", "say": "To Walter? He's got three oxgangs of his own. We'd have been glad of one between the twelve of us."},
+   {"go": "no"}
+  ],
+  "no": [
+   {"who": "maud", "say": "Then I'll tell them that. We'd have liked to stand up for your mother, but I can't see what for now."}
+  ]
+ }
+}

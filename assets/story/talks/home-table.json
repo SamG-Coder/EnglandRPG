@@ -5,13 +5,15 @@
  "kind": "story",
  "known": {"by": "home-margaret", "why": "She has gone in before him."},
  "with": "margaret",
+ "others": ["cecily"],
  "after": "home-margaret",
  "days": ["1368-09-04", "1368-09-09"],
  "calls": 3.1,
- "stands": {"margaret": [[-12.1, 15.5], [-9.3, 15.6]]},
+ "stands": {"margaret": [[-12.1, 15.5], [-9.3, 15.6]], "cecily": [[-10.4, 17.2], [-9.3, 15.6]]},
  "parts": {
   "start": [
    {"who": "margaret", "say": "Come to the fire and let me look at you.", "shot": "both"},
+   {"who": "cecily", "say": "You said that you'd both be back for the harvest. You didn't say which one.", "to": "william"},
    {"who": "margaret", "say": "There's pottage left, and it's still warm. The bread is Thursday's, because I've been out binding every day since."},
    {"who": "william", "say": "Who's been cutting on our strips? I saw the sheaves from the road, before the light went."},
    {"who": "margaret", "say": "Walter Colynson. I'd nobody to plough with both of you away, so he did it, and he keeps half.", "hand": "open"},

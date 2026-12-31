@@ -1,0 +1,25 @@
+{
+ "id": "asking-thomas",
+ "arc": "asking",
+ "basis": "C",
+ "by": "william",
+ "name": "Sir Thomas after Mass",
+ "when": ["1368-09-24", 11.0],
+ "until": "1368-10-02",
+ "where": {"place": "wharram", "who": "thomas"},
+ "after": [],
+ "if": [],
+ "over": ["ask-thomas"],
+ "missed": {"sets": {"p6": "refused"}, "says": "Sir Thomas waited for you after Mass, and then he went home with his letter."},
+ "stands": [],
+ "acts": [],
+ "props": [
+  {"object": "tally-hung", "place": "wharram", "at": [-11.66, 14.3, 1.95], "turn": 11, "if": ["p6=made"]}
+ ],
+ "news": [
+  {"id": "chest-hugh", "who": ["hugh"], "if": ["p6=made"], "days": ["1368-09-25", "1368-10-02"],
+   "say": "Sir Thomas has put your stick into the chest with the altar cloths. He's shown me where it is, in case he forgets."},
+  {"id": "letters-hugh", "who": ["hugh"], "if": ["p6=refused"], "days": ["1368-09-25", "1368-10-02"],
+   "say": "Sir Thomas has written two letters since Sunday. He burned them both before I could see who they were to."}
+ ]
+}

@@ -1,0 +1,61 @@
+{
+ "id": "ask-walter",
+ "arc": "asking",
+ "basis": "C",
+ "kind": "story",
+ "known": {"why": "He has called over the strips that he wants a word."},
+ "with": "walter",
+ "days": ["1368-09-20", "1368-10-02"],
+ "comes": 9,
+ "parts": {
+  "start": [
+   {"who": "walter", "say": "Will! Your mother's half of the corn is in, and she's counted it herself. Now I want something else from you, before old Maud gets it.", "shot": "both"},
+   {"who": "walter", "say": "There's land here that nobody lives on. Richard ploughs it on the side, and I've got a team standing about with nothing to do.", "hand": "open"},
+   {"who": "walter", "say": "If you're the grave, you're the one who lets it. I'll take it at half the rent."},
+   {"ask": [{"say": "Which land do you mean?", "then": "which"}, {"say": "Why only half?", "then": "half"}, {"say": "And Master Gilbert?", "then": "gilbert"}]}
+  ],
+  "which": [
+   {"who": "walter", "say": "My brother's, next to mine, and two more like it. It's six oxgangs, and it's good corn land if somebody works it properly."},
+   {"go": "maud"}
+  ],
+  "half": [
+   {"who": "walter", "say": "Because half of it is thistles by now, and I'm the one who'll have to get them out."},
+   {"go": "maud"}
+  ],
+  "gilbert": [
+   {"who": "walter", "say": "He knows what he's been told. I'm asking you and not him, so leave it at that, will you?"},
+   {"go": "maud"}
+  ],
+  "maud": [
+   {"who": "walter", "say": "I'm one of the twelve. When Master Gilbert asks if your mother should keep her land, I can speak up for her."},
+   {"go": "both", "if": ["p3=made"]},
+   {"go": "word"}
+  ],
+  "both": [
+   {"who": "walter", "say": "Old Maud's been showing a stick of yours round at the oven. You haven't promised her that land, have you?"},
+   {"ask": [
+    {"say": "I have, Walter. The cottagers are going to have it.", "sets": {"p2": "refused"}, "then": "told"},
+    {"say": "That's between Maud and me.", "then": "word"}
+   ]}
+  ],
+  "word": [
+   {"ask": [
+    {"say": "You'll have it, at half the rent.", "sets": {"p2": "made", "voices": "+1"}, "gives": {"tally": 1}, "then": "yes"},
+    {"say": "I can't promise you that.", "sets": {"p2": "refused"}, "then": "no"},
+    {"say": "Let me think about it.", "leaves": true}
+   ]}
+  ],
+  "yes": [
+   {"who": "walter", "say": "Good! Cut it on a stick, and I'll stand up for your mother as if she was my own."}
+  ],
+  "told": [
+   {"wait": 1.0, "who": "walter", "shot": "close"},
+   {"who": "walter", "say": "To dig in? You've given corn land to people who haven't got an ox between them?"},
+   {"go": "no"}
+  ],
+  "no": [
+   {"who": "walter", "say": "Then you'd better know this as well. I asked Master Gilbert for your mother's land at Lammas."},
+   {"who": "walter", "say": "I'd have left her in it, for those six oxgangs. Now I'll ask him again on the Tuesday.", "shot": "close"}
+  ]
+ }
+}

@@ -1,0 +1,55 @@
+{
+ "id": "ask-thomas",
+ "arc": "asking",
+ "basis": "C",
+ "kind": "story",
+ "known": {"why": "He has looked over at him the whole time during Mass."},
+ "with": "thomas",
+ "days": ["1368-09-24", "1368-10-02"],
+ "comes": 8,
+ "parts": {
+  "start": [
+   {"who": "thomas", "say": "William, pardon me, I know that you want your dinner. I've had a letter about the tithe, and I don't know whom to tell.", "shot": "both"},
+   {"who": "thomas", "say": "The prior of Haltemprice has bought this church. The king says that nobody was allowed to sell it, and now they're at law about it."},
+   {"who": "thomas", "say": "They're both sending a man for the corn after Michaelmas. And it's in the lord's yard, where the grave gives out the carts.", "hand": "open"},
+   {"ask": [{"say": "Why don't we give it to whoever comes first?", "then": "first"}, {"say": "And what about your sixteen sacks?", "if": ["sacks=counted"], "then": "sacks"}, {"say": "I'm not the grave yet.", "then": "yet"}]}
+  ],
+  "first": [
+   {"who": "thomas", "say": "Because the other one would want it as well, and then five villages would have to pay their tithe twice."},
+   {"go": "want"}
+  ],
+  "sacks": [
+   {"who": "thomas", "say": "They'd have to stay in there too. I can't ask it of everybody else and then carry mine out at night."},
+   {"go": "want"}
+  ],
+  "yet": [
+   {"who": "thomas", "say": "No, but by then you will be, and they'll both be standing in front of you with a letter in their hands."},
+   {"go": "want"}
+  ],
+  "want": [
+   {"who": "thomas", "say": "So I'm asking you to leave the corn in that barn until a judge has spoken, whoever comes for it."},
+   {"go": "word"}
+  ],
+  "word": [
+   {"ask": [
+    {"say": "It stays in there until a judge has spoken.", "sets": {"p6": "made", "voices": "+1"}, "gives": {"tally": 1}, "then": "yes"},
+    {"say": "I can't say no to the king's man, Sir Thomas.", "sets": {"p6": "refused"}, "then": "no"},
+    {"say": "Could you say something for my mother?", "then": "back"},
+    {"say": "Let me think about it.", "leaves": true}
+   ]}
+  ],
+  "back": [
+   {"who": "thomas", "say": "She's paid the church in both of those years. I've got it written down, and I'll take the book along and show it to Master Gilbert."},
+   {"ask": [
+    {"say": "Then the corn stays where it is until a judge has spoken.", "sets": {"p6": "made", "voices": "+1"}, "gives": {"tally": 1}, "then": "yes"},
+    {"say": "I still can't say no to the king's man.", "sets": {"p6": "refused"}, "then": "no"}
+   ]}
+  ],
+  "yes": [
+   {"who": "thomas", "say": "Thank you, William. Would you cut me a stick for it? I'd like to have something to show them when they come."}
+  ],
+  "no": [
+   {"who": "thomas", "say": "No, I don't suppose that you can. I'm not sure that I could, either."}
+  ]
+ }
+}

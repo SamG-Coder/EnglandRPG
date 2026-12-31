@@ -1,0 +1,55 @@
+{
+ "id": "ask-agnes",
+ "arc": "asking",
+ "basis": "C",
+ "kind": "story",
+ "known": {"why": "She has asked Alan where William works today."},
+ "with": "agnes",
+ "days": ["1368-09-25", "1368-10-02"],
+ "comes": 6,
+ "parts": {
+  "start": [
+   {"who": "agnes", "say": "They all say that you're going to be the grave. Is it true?", "shot": "both"},
+   {"who": "agnes", "say": "There's a farmer at Fimber who's looking for me. I was hired to him until Martinmas, and I left him at Lammas.", "if": ["market=missed"]},
+   {"who": "agnes", "say": "William Palmer's been seen at Malton. John Carter says that he's asking for two neighbours to come over here with him.", "if": ["market!=missed"]},
+   {"who": "agnes", "say": "If they find me it's forty days in prison, and when they come here to look for me, the first man they'll ask is the grave.", "hand": "open"},
+   {"who": "agnes", "say": "You've told him once where I sleep. I want your word that you won't open the door for him as well.", "if": ["market=told"], "shot": "close"},
+   {"who": "agnes", "say": "So I want your word that nobody here hands me over.", "if": ["market!=told"], "shot": "close"},
+   {"go": "word"}
+  ],
+  "word": [
+   {"ask": [
+    {"say": "Nobody's going to hand you over.", "sets": {"p1": "made", "voices": "+1"}, "gives": {"tally": 1}, "then": "yes"},
+    {"say": "I can't promise that, Agnes, because it's the law.", "sets": {"p1": "refused"}, "then": "no"},
+    {"say": "Why did you leave him?", "then": "why"},
+    {"say": "Let me think about it.", "leaves": true}
+   ]}
+  ],
+  "why": [
+   {"who": "agnes", "say": "He'd hired one girl for the work of two. When I asked him for more money, he told me about his back for an hour."},
+   {"ask": [{"say": "Could you put in a word for us at the court?", "then": "court"}, {"say": "And if you'd stayed there until Martinmas?", "then": "stayed"}]}
+  ],
+  "court": [
+   {"who": "agnes", "say": "I can't show my face there. But I've reaped for half of the twelve since Lammas, and they've all asked me what you're like."},
+   {"go": "last"}
+  ],
+  "stayed": [
+   {"who": "agnes", "say": "Then he'd have had his barley, and I'd have had whatever he felt like paying me. Here I get fourpence every evening."},
+   {"go": "last"}
+  ],
+  "last": [
+   {"ask": [
+    {"say": "All right. Nobody's going to hand you over.", "sets": {"p1": "made", "voices": "+1"}, "gives": {"tally": 1}, "then": "yes"},
+    {"say": "I still can't promise it. It's the law.", "sets": {"p1": "refused"}, "then": "no"}
+   ]}
+  ],
+  "yes": [
+   {"who": "agnes", "say": "Then I'd like it on a stick, like everybody else. After York I'd sooner have something in my hand.", "if": ["market=told"]},
+   {"who": "agnes", "say": "Then I'd like it on a stick, like everybody else. I've never had one with my own name to it.", "if": ["market!=told"]}
+  ],
+  "no": [
+   {"wait": 1.0, "who": "agnes", "shot": "close"},
+   {"who": "agnes", "say": "Well, then I know that. I'll keep my bundle tied up."}
+  ]
+ }
+}

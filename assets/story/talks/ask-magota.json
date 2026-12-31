@@ -1,0 +1,64 @@
+{
+ "id": "ask-magota",
+ "arc": "asking",
+ "basis": "C",
+ "kind": "story",
+ "known": {"why": "Alan has told him that his mother wants to see him, and not why."},
+ "with": "magota",
+ "days": ["1368-09-28", "1368-10-02"],
+ "comes": 6,
+ "parts": {
+  "start": [
+   {"who": "magota", "say": "How's your mother, Will? I don't suppose that she gets any sleep, with that court coming.", "shot": "both"},
+   {"ask": [{"say": "Not much, because I hear her get up at night.", "then": "night"}, {"say": "She says that she does, but I hear her get up.", "then": "says"}]}
+  ],
+  "night": [
+   {"who": "magota", "say": "I don't sleep either, but that's for another reason."},
+   {"go": "stephen"}
+  ],
+  "says": [
+   {"who": "magota", "say": "She'd say that. So would I, if you asked me."},
+   {"go": "stephen"}
+  ],
+  "stephen": [
+   {"who": "magota", "say": "John Carter tells me that Stephen of Duggleby rode home with you from York.", "if": ["market!=missed"]},
+   {"who": "magota", "say": "John Carter tells me that he's seen Stephen of Duggleby again, at York.", "if": ["market=missed"]},
+   {"who": "magota", "say": "The last time that he came past here he took twenty of you along, and I know how many mothers are still waiting."},
+   {"who": "magota", "say": "Alan's my only boy, and the grave has a say in who they take. Promise me that the only sons stay at home.", "shot": "close"},
+   {"go": "word"}
+  ],
+  "word": [
+   {"ask": [
+    {"say": "As long as I've got a say in it, they'll leave the only sons at home.", "sets": {"p7": "made", "voices": "+1"}, "gives": {"tally": 1}, "then": "yes"},
+    {"say": "I can't promise that. They wouldn't ask me.", "sets": {"p7": "refused"}, "then": "no"},
+    {"say": "Has anybody said that they want men?", "then": "men"},
+    {"say": "Let me think about it.", "leaves": true}
+   ]}
+  ],
+  "men": [
+   {"who": "magota", "say": "Not yet. But he's at the butts every Sunday, and people keep telling me how good he's got. I wish that they wouldn't."},
+   {"ask": [{"say": "What would you say at the court?", "then": "court"}, {"say": "Does Alan know that you're asking me?", "then": "alan"}]}
+  ],
+  "court": [
+   {"who": "magota", "say": "I hold land, the same as your mother, so they've got to let me speak. I'd tell them what it's like when nobody's there to plough."},
+   {"go": "last"}
+  ],
+  "alan": [
+   {"who": "magota", "say": "No, and he isn't going to hear it from you, either. He'd never forgive me."},
+   {"go": "last"}
+  ],
+  "last": [
+   {"ask": [
+    {"say": "As long as I've got a say in it, they'll leave the only sons at home.", "sets": {"p7": "made", "voices": "+1"}, "gives": {"tally": 1}, "then": "yes"},
+    {"say": "I can't promise that. They wouldn't ask me.", "sets": {"p7": "refused"}, "then": "no"}
+   ]}
+  ],
+  "yes": [
+   {"who": "magota", "say": "Thank you, Will. Give me my half before he comes round the corner, and I'll put it under the bed straw."}
+  ],
+  "no": [
+   {"wait": 1.2, "who": "magota", "shot": "close", "looks": "away"},
+   {"who": "magota", "say": "Then I'll have to keep him away from the butts myself. He's twenty, so you can think how that will go."}
+  ]
+ }
+}
