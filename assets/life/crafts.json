@@ -106,6 +106,21 @@
     {"along": [0.097, -0.327, 0.94], "at": 2.8, "elbow": [-0.001, 0.141, -0.99], "grip": 0.52, "hand": [0.202, -0.248, 1.117], "palm": [0.988, -0.005, -0.154], "trunk": [0.0, 0.079]},
     {"along": [0.096, -0.325, 0.941], "at": 5.6, "elbow": [0.008, 0.631, -0.776], "grip": 0.52, "hand": [0.203, -0.248, 1.116], "palm": [0.909, 0.095, -0.406], "trunk": [-0.001, 0.08]}
    ]},
+  {"id": "peel", "deep": 0.42, "basis": "R, loaves were put in and drawn out with a long flat shovel", "thing": "peel", "tip": 1.7, "left": 0.6, "down": [-1, 0, 0], "round": [0.678, 0.473],
+   "wish": [
+    {"at": 0.0, "hand": [-0.2, -0.24, 0.84], "tip": [-0.1, -1.62, 0.55], "trunk": [0.05, 0.3]},
+    {"at": 0.8, "hand": [-0.24, 0.02, 0.93], "tip": [-0.12, -1.34, 0.63], "trunk": [-0.12, 0.12]},
+    {"at": 1.5, "hand": [-0.24, 0.0, 0.93], "tip": [-0.08, -1.36, 0.63], "trunk": [-0.12, 0.12]},
+    {"at": 2.4, "hand": [-0.2, -0.24, 0.84], "tip": [-0.06, -1.62, 0.55], "trunk": [0.08, 0.3]},
+    {"at": 3.2, "same": 0}
+   ],
+   "keys": [
+    {"along": [0.171, -0.977, -0.124], "at": 0.0, "elbow": [-0.133, 0.677, -0.724], "grip": 0.286, "hand": [-0.319, -0.127, 0.766], "palm": [0.061, -0.656, -0.752], "trunk": [-0.296, 0.884]},
+    {"along": [0.118, -0.97, -0.213], "at": 0.8, "elbow": [-0.349, 0.513, -0.784], "grip": 0.286, "hand": [-0.289, 0.062, 0.975], "palm": [-0.119, 0.97, -0.212], "trunk": [-0.562, 0.304]},
+    {"along": [0.138, -0.973, -0.185], "at": 1.5, "elbow": [-0.304, 0.705, -0.641], "grip": 0.286, "hand": [-0.275, 0.062, 0.931], "palm": [0.046, -0.445, -0.894], "trunk": [-0.551, 0.134]},
+    {"along": [0.173, -0.966, -0.193], "at": 2.4, "elbow": [-0.345, 0.644, -0.683], "grip": 0.286, "hand": [-0.284, -0.043, 0.959], "palm": [0.141, -0.197, -0.97], "trunk": [-0.498, 0.519]},
+    {"along": [0.171, -0.977, -0.124], "at": 3.2, "elbow": [-0.133, 0.677, -0.724], "grip": 0.286, "hand": [-0.319, -0.127, 0.766], "palm": [0.061, -0.656, -0.752], "trunk": [-0.296, 0.884]}
+   ]},
   {"id": "ale", "basis": "R, a wooden cup", "food": "ale-cup"},
   {"id": "bread", "basis": "R, bread at the meals", "food": "loaf"}
  ],
@@ -115,13 +130,14 @@
   {"place": "yard", "who": "man", "does": ["fork", "rake", "pitch"]},
   {"place": "yard", "who": "child", "does": ["sweep"]},
   {"place": "hall", "who": "woman", "does": ["sweep", "sweep"]},
-  {"place": "strips", "who": "anybody", "does": ["reap", "reap", "rake"]},
+  {"place": "strips", "who": "anybody", "does": ["reap"]},
   {"place": "stubble", "who": "anybody", "does": ["rake"]},
   {"place": "rick", "who": "anybody", "does": ["pitch", "pitch", "rake"]},
   {"place": "corn-stack", "who": "anybody", "does": ["pitch", "rake"]},
   {"place": "barn-door", "who": "anybody", "does": ["fork", "sweep"]},
   {"place": "tithe-barn", "who": "anybody", "does": ["pitch", "sweep"]},
   {"place": "cart", "who": "anybody", "does": ["pitch"]},
+  {"place": "oven-mouth", "who": "anybody", "does": ["peel"]},
   {"place": "common-oven", "who": "anybody", "does": ["sweep", "rake"]},
   {"place": "pond", "who": "anybody", "does": ["pail"]},
   {"place": "ford", "who": "anybody", "does": ["pail"]},

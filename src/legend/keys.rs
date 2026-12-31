@@ -61,7 +61,7 @@ fn key<'a>(name: &'a str, out: &mut Vec<Part<'a>>) -> bool {
         "↓" => out.push(Arrow(Vec2::Y)),
         "←" => out.push(Arrow(Vec2::NEG_X)),
         "→" => out.push(Arrow(Vec2::X)),
-        "Esc" | "Tab" | "Shift" => out.push(Cap(name)),
+        "Esc" | "Tab" | "Shift" | "Space" => out.push(Cap(name)),
         _ if matches!(name.as_bytes(), [b'A'..=b'Z']) => out.push(Cap(name)),
         _ => return false,
     }

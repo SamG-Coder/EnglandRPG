@@ -8,8 +8,11 @@ use super::*;
 pub(super) use crate::parish::{PEOPLE, Somebody as Person};
 use crate::{
     combat::Make,
-    menu::{Action, Geometry, PACK_ROWS, PackRow, PackView, Page, Panel, Shelf, Stock},
-    parish::{At, Horse, Kind, Man, Slot, Sort, Thing, money},
+    menu::{
+        Action, COINS, Geometry, PACK_ROWS, PackRow, PackView, Page, Panel, Picture, Shelf, Sign,
+        Stock, Wears, book,
+    },
+    parish::{At, Horse, Kind, Man, Slot, Sort, Thing, Visit, money, traders},
     people::{Walk, joint},
 };
 use glam::Vec2;
@@ -24,14 +27,16 @@ const TURN: f32 = 2.2;
 /// Directions in which the lens looks for room, all round him.
 const WAYS: usize = 72;
 /// Above his own page.
-const ME: &str = "WILLIAM WEDOWSON";
+const ME: &str = "William Wedowson";
 /// The lens stands this far from him, or as far as there is room. All of him
 /// fits into the picture from `WHOLE` on. Nearer than `NEAR` it is no use.
 const FAR: f32 = 4.2;
 const WHOLE: f32 = 2.3;
 const NEAR: f32 = 0.9;
-/// So much nearer to the lens than he is are his toes and his hands.
+/// So much nearer to the lens than he is are his toes and his hands, and so
+/// far to the side of him his feet can stand.
 const BEFORE: f32 = 0.25;
+const STANCE: f32 = 0.2;
 /// Half the room that somebody takes up who stands in the way.
 const BODY: f32 = 0.45;
 /// How far its way has to be clear on all sides, in metres.
@@ -39,7 +44,7 @@ const RADIUS: f32 = 0.12;
 /// Metres that it may come closer for each radian it goes round.
 const SLOPE: f32 = 2.2;
 /// Radians from the lower to the upper edge of the picture, at the most.
-const TALL: f32 = 0.93;
+const TALL: f32 = 1.;
 /// So high above his hair burns the torch in his hand.
 const FLAME: f32 = 0.3;
 /// Whoever has his head less than this above his feet lies.
@@ -97,6 +102,59 @@ fn items<'a>(man: &'a Man, kinds: &'a Kinds, on: Shelf) -> Vec<Item<'a>> {
     };
     all.sort_by(|a, b| (place(a).cmp(&place(b))).then(a.thing.worn.total_cmp(&b.thing.worn)));
     all
+}
+
+/// How a thing looks in the book, with its holes, its rust or what is left of
+/// it. For a kind that nobody has drawn stands one of the same sort.
+pub(super) fn picture(thing: &Thing, kind: &Kind) -> Picture {
+    let like = match (kind.sort, kind.slot) {
+        (Sort::Clothes, Some(Slot::Braies)) => "braies",
+        (Sort::Clothes, Some(Slot::Hose)) => "wool-hose",
+        (Sort::Clothes, Some(Slot::Shirt)) => "linen-shirt",
+        (Sort::Clothes, Some(Slot::Boots)) => "laced-boots",
+        (Sort::Clothes, Some(Slot::Hood)) => "russet-hood",
+        (Sort::Clothes, Some(Slot::Girdle)) => "leather-girdle",
+        (Sort::Clothes, _) => "russet-cote",
+        (Sort::Armour, _) => "mail-shirt",
+        (Sort::Sword, _) => "castile",
+        (Sort::Scabbard, _) => "scabbard",
+        (Sort::Fire, _) => "torch",
+        (Sort::Food, _) => "pie",
+        (Sort::Drink, _) => "jug",
+        (Sort::Tool, _) => "hammer",
+        (Sort::Goods, _) => "sack",
+        (Sort::Wood, _) => "faggot",
+        (Sort::Horse, _) => "brown",
+        (Sort::Herb, _) => "mugwort-dry",
+    };
+    let wears = match kind.sort {
+        Sort::Clothes => Wears::Cloth,
+        Sort::Armour if kind.slot == Some(Slot::Aketon) => Wears::Cloth,
+        Sort::Armour | Sort::Sword | Sort::Tool => Wears::Iron,
+        Sort::Food | Sort::Drink => Wears::Eaten,
+        _ => Wears::Never,
+    };
+    let sign = Sign::of(&kind.id).or_else(|| Sign::of(like));
+    Picture::plain(sign.unwrap_or_else(Sign::sack)).worn(wears, thing.worn)
+}
+
+/// Which head stands for somebody: by his age and by what he has on it.
+pub(super) fn face_name(id: &str) -> &'static str {
+    let Some(it) = PEOPLE.get(id) else {
+        return "man-hood";
+    };
+    let which: usize = id.bytes().map(usize::from).sum();
+    match (it.is_man(), it.age) {
+        (false, ..48) => "woman",
+        (false, _) => "old-woman",
+        _ if it.name.starts_with("Sir ") => "priest",
+        (true, 60..) => "old-man",
+        (true, _) => ["man-hood", "man-coif", "man-hat", "man-bare", "man-beard"][which % 5],
+    }
+}
+
+pub(super) fn face(id: &str) -> Picture {
+    Picture::named(face_name(id))
 }
 
 /// The name of a kind inside a sentence, such as "brown wool hose".
@@ -397,7 +455,7 @@ impl Mirror {
         // depends on how wide the picture is, and the other way round.
         let (mut aside, mut wide, mut rise) = (0_f32, 0., 0.);
         for _ in 0..3 {
-            let depth = far * aside.cos() - BEFORE;
+            let depth = far * aside.cos() - BEFORE - STANCE * aside.sin();
             let [low, high, over] =
                 [him.low, him.high, him.high + self.over].map(|z| ((z - eye.z) / depth).atan());
             // Without room for all of him his feet are left out, and what is
@@ -430,6 +488,69 @@ pub(super) struct Pack {
     pub stands: Option<(Vec3, f32)>,
     /// Everybody in the picture.
     pub walks: Vec<Arc<Walk>>,
+    /// Who gives what for each of his things, as long as he has these.
+    worth: Worth,
+    /// The size of the picture for which the book has been unpacked.
+    warm: Option<[u32; 2]>,
+}
+
+/// What his things are worth to those who live here. It is asked once for the
+/// page and again when something has changed.
+#[derive(Default)]
+struct Worth {
+    of: Vec<(At, Thing)>,
+    lines: Vec<(At, [&'static str; 2])>,
+}
+
+impl Worth {
+    /// Whoever pays the most, and whoever would mend it, in a line each.
+    fn ask(&mut self, parish: &Parish, kinds: &Kinds) {
+        let own = parish.man.things().chain(parish.man.herd());
+        let now: Vec<_> = own.map(|(at, thing)| (at, thing.clone())).collect();
+        if now == self.of {
+            return;
+        }
+        type Best<'a> = Option<(u32, &'a str)>;
+        let mut best: Vec<(At, Best, Best)> = now.iter().map(|(at, _)| (*at, None, None)).collect();
+        let near = |house: &&parish::House| {
+            let who = house.seller();
+            parish.folk.contains_key(who) && !parish.is_dead(who)
+        };
+        for house in traders().filter(near) {
+            let visit = Visit::new(house);
+            for it in visit.offers(parish, kinds) {
+                let slot = best.iter_mut().find(|(at, ..)| *at == it.at);
+                if let (Some((_, best, _)), Some(price), None) = (slot, it.price, it.no)
+                    && best.is_none_or(|(most, _)| most < price)
+                {
+                    *best = Some((price, house.seller()));
+                }
+            }
+            for it in visit.repairs(parish, kinds) {
+                let slot = best.iter_mut().find(|(at, ..)| *at == it.at);
+                if let (Some((.., best)), Some(price)) = (slot, it.price)
+                    && best.is_none_or(|(least, _)| least > price)
+                {
+                    *best = Some((price, house.seller()));
+                }
+            }
+        }
+        let line = |it: Option<(u32, &str)>, does: &str| {
+            it.map_or("", |(price, who)| {
+                let who = PEOPLE.get(who).map_or("Somebody", |it| it.known());
+                kept(format!("{who} {does} for {}.", money::written(price)))
+            })
+        };
+        self.lines = (best.into_iter())
+            .map(|(at, buys, mends)| (at, [line(buys, "buys it"), line(mends, "mends it")]))
+            .collect();
+        self.of = now;
+    }
+
+    fn line(&self, at: At) -> [&'static str; 2] {
+        let own = self.lines.iter().find(|(own, _)| *own == at);
+        own.map_or([""; 2], |(_, lines)| *lines)
+    }
 }
 
 impl Pack {
@@ -521,6 +642,16 @@ pub(super) fn place(at: At, man: &Man) -> &'static str {
     }
 }
 
+/// How many of each coin are in a purse, from the farthing on.
+fn counts(purse: money::Purse) -> [u16; COINS] {
+    let all = serde_json::to_value(purse).and_then(serde_json::from_value::<Vec<u32>>);
+    let mut counts = [0; COINS];
+    for (n, own) in counts.iter_mut().zip(all.unwrap_or_default()) {
+        *n = own.min(u16::MAX.into()) as u16;
+    }
+    counts
+}
+
 impl Living {
     /// The page that he has asked for, once.
     pub(super) fn wants_page(&mut self) -> Option<PackView> {
@@ -539,7 +670,13 @@ impl Living {
     /// What the page shows of one shelf.
     pub fn stock(&self, view: PackView, wait: Option<&'static str>) -> Stock {
         let man = &self.parish.man;
+        let today = if view.shelf.has_days() {
+            self.today()
+        } else {
+            Default::default()
+        };
         let (who, all) = match view.shelf {
+            Shelf::Today => (ME, today.rows()),
             Shelf::Debts => (ME, self.debts()),
             Shelf::Service => (ME, self.trades()),
             Shelf::Skills => (ME, self.skills()),
@@ -549,7 +686,8 @@ impl Living {
         };
         let mut rows = [None; PACK_ROWS];
         let count = all.len().min(u8::MAX.into()) as u8;
-        for (row, it) in (rows.iter_mut()).zip(all.into_iter().skip(view.first.into())) {
+        let shown = all.into_iter().skip(view.first.into()).take(view.rows());
+        for (row, it) in rows.iter_mut().zip(shown) {
             *row = Some(it);
         }
         Stock {
@@ -560,6 +698,8 @@ impl Living {
             load: kept(format!("{:.1} kg", man.load(&self.kinds))),
             purse: kept(money::written(man.purse.sum())),
             coins: kept(man.purse.told()),
+            counts: counts(man.purse),
+            day: view.shelf.has_days().then(|| today.heading()),
         }
     }
 
@@ -594,6 +734,9 @@ impl Living {
                 },
                 amount: kilograms(it.thing, it.kind),
                 notes: [note(it.thing, it.kind), first, second].map(kept),
+                picture: picture(it.thing, it.kind),
+                worth: self.systems.pack.worth.line(it.at),
+                ..PackRow::default()
             }
         };
         items(man, kinds, shelf).into_iter().map(row).collect()
@@ -631,6 +774,8 @@ impl Live {
         {
             let ready = if view.shelf == Shelf::Service {
                 living.choose_trade(row.into())
+            } else if view.shelf.is_told() {
+                false
             } else if view.shelf.trades() {
                 living.deal(view.shelf, row.into())
             } else if view.shelf.stores() {
@@ -743,10 +888,12 @@ impl Live {
 
     /// Whether the pointer is on the picture of him, beside the page.
     pub(in crate::viewer) fn over_him(&self) -> bool {
-        let g = Geometry::new(self.chain.output());
-        matches!(self.pause.page(), Some(Page::Pack(_)))
-            && (self.pause.cursor.and_then(|at| self.chain.pixel(at)))
-                .is_some_and(|[x, _]| x >= g.origin[0] + g.size[0])
+        self.pause.page().is_some_and(|page| {
+            let g = Geometry::of(page, self.chain.output());
+            matches!(page, Page::Pack(_))
+                && (self.pause.cursor.and_then(|at| self.chain.pixel(at)))
+                    .is_some_and(|[x, _]| x >= g.origin[0] + g.size[0])
+        })
     }
 
     /// He turns with the mouse that has hold of him, half a turn for half the
@@ -766,7 +913,24 @@ impl Live {
         let Some(living) = &mut self.living else {
             return;
         };
-        let Systems { pack, trade, .. } = &mut living.systems;
+        let output = self.chain.output();
+        let Living {
+            parish,
+            kinds,
+            systems,
+            ..
+        } = &mut **living;
+        let Systems { pack, trade, .. } = systems;
+        // The first page opens without a wait, for the book lies ready then.
+        if pack.warm != Some(output) {
+            pack.warm = Some(output);
+            std::thread::spawn(move || book::warm(output));
+        }
+        if let Some(Page::Pack(view)) = self.pause.page()
+            && Shelf::THINGS.contains(&view.shelf)
+        {
+            pack.worth.ask(parish, kinds);
+        }
         let mirror = &mut pack.mirror;
         let page = match self.pause.page() {
             Some(Page::Pack(view)) => Some(view.shelf.trades()),
@@ -784,12 +948,11 @@ impl Live {
             trade.with = None;
         }
         if let Some(mirror) = mirror {
-            let output = self.chain.output();
             let [w, h] = output.map(|n| n as f32);
             // The middle of what the page leaves free.
-            let g = Geometry::new(output);
-            let beside = (g.origin[0] + g.size[0]) as f32 / w;
-            (mirror.aspect, mirror.across) = (w / h, beside.min(0.6));
+            let ([x, _], [wide, _], _) = book::place(output);
+            let beside = (x + wide) as f32 / w;
+            (mirror.aspect, mirror.across) = (w / h, beside.min(0.62));
             let seconds = if o.smoke > 0 {
                 1. / self.replay_hz
             } else {
@@ -1141,8 +1304,8 @@ mod tests {
             [2560, 1440],
             [3440, 1440],
         ] {
-            let g = Geometry::new([w, h]);
-            let page = (g.origin[0] + g.size[0]) as f32 / w as f32;
+            let ([x, _], [wide, _], _) = book::place([w, h]);
+            let page = (x + wide) as f32 / w as f32;
             for free in [9., 3., 2.3] {
                 for angle in [0., 1., 3., 5.] {
                     let mut mirror = Mirror {
@@ -1185,5 +1348,102 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// How the book looks with what is his at the start, and with much more.
+    #[test]
+    #[ignore = "draws every page into out/book/pages, to look at them"]
+    fn draw_the_book() -> Result<()> {
+        let folder = std::path::Path::new("out/book/pages");
+        std::fs::create_dir_all(folder)?;
+        let men = ["william", "nicholas"].map(str::to_owned);
+        let items = [
+            "short-linen",
+            "linen-shirt",
+            "wool-hose-right",
+            "wool-hose-left",
+        ];
+        let items: Vec<_> = items
+            .into_iter()
+            .chain(["laced-boot-right", "laced-boot-left"])
+            .map(str::to_owned)
+            .collect();
+        let mut it = Living::new(men.to_vec(), &items, None)?;
+        it.parish.now = parish::Moment::at(
+            parish::Date {
+                year: 1368,
+                month: 9,
+                day: 6,
+            },
+            9.5,
+        );
+        let man = &mut it.parish.man;
+        for (kind, worn, count) in [
+            ("blue-cote", 0.5, 1),
+            ("grey-hood", 0.8, 1),
+            ("loaf", 0., 3),
+            ("cheese", 0.5, 1),
+            ("sickle", 0.65, 1),
+            ("hatchet", 0.2, 1),
+            ("mail-shirt", 0.7, 1),
+            ("forfeit", 0.9, 1),
+            ("long", 0., 1),
+            ("yarrow", 0., 2),
+            ("strange-yarrow-dry", 0., 1),
+            ("clay-pot", 0., 1),
+            ("lantern", 0., 1),
+            ("shoes", 0.9, 1),
+        ] {
+            man.carry(Thing {
+                worn,
+                count,
+                ..Thing::new(kind)
+            });
+        }
+        man.purse = money::Purse::of(163);
+        it.parish.folk.insert(
+            "nicholas".into(),
+            parish::Person {
+                at: [0.; 2],
+                faces: [1., 0.],
+                place: "smithy".into(),
+                does: Some(parish::Act::Work),
+                called: None,
+            },
+        );
+        it.systems.pack.worth.ask(&it.parish, &it.kinds);
+        trade::tests::visits(&mut it, "nicholas");
+        // The smallest window and the largest, and the usual one last.
+        for output in [[1280, 720], [3840, 2160], [2560, 1440]] {
+            let begun = std::time::Instant::now();
+            book::warm(output);
+            println!("{output:?} unpacked in {:?}", begun.elapsed());
+            for &shelf in [Shelf::PACK, Shelf::TRADE, Shelf::CHEST].concat().iter() {
+                for row in [None, Some(0), Some(3)] {
+                    let view = PackView { shelf, first: 0 };
+                    let begun = std::time::Instant::now();
+                    let stock = it.stock(view, None);
+                    let asked = begun.elapsed();
+                    let (pixels, rect) =
+                        book::raster(view, Some(stock), row.map(Action::Use), output)?;
+                    let name = format!(
+                        "{}-{shelf:?}-{}",
+                        output[1],
+                        row.map_or("plain".into(), |row| row.to_string())
+                    );
+                    println!(
+                        "{name}: asked in {asked:?}, drawn in {:?}",
+                        begun.elapsed() - asked
+                    );
+                    let file = std::fs::File::create(folder.join(name + ".png"))?;
+                    let mut png = png::Encoder::new(file, rect.x, rect.y);
+                    png.set_color(png::ColorType::Rgba);
+                    png.set_compression(png::Compression::Fast);
+                    png.write_header()?
+                        .write_image_data(bytemuck::cast_slice(&pixels))?;
+                }
+            }
+        }
+        Ok(())
     }
 }

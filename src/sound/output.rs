@@ -5,6 +5,7 @@ use super::{
     mix::Mixer,
     music::{Order, Score},
     place::Voice,
+    voice::{Said, Speaker},
 };
 use anyhow::{Context, Result, bail};
 use cpal::{
@@ -44,6 +45,9 @@ struct Controls {
     /// The same for pieces of music.
     orders: ArrayQueue<Order>,
     played: ArrayQueue<Arc<[i16]>>,
+    /// And for what people say.
+    says: ArrayQueue<Arc<Said>>,
+    said: ArrayQueue<Arc<Said>>,
     #[cfg(test)]
     callbacks: std::sync::atomic::AtomicUsize,
 }
@@ -85,6 +89,15 @@ impl Controls {
         let order = self.orders.pop().and_then(|order| mixer.music.hears(order));
         for pcm in [order, mixer.music.ended()].into_iter().flatten() {
             self.played.force_push(pcm);
+        }
+        self.speaks(mixer);
+    }
+
+    /// Whoever begins to speak is heard, and what has been said is handed back.
+    fn speaks(&self, mixer: &mut Mixer) {
+        let old = (self.says.pop()).and_then(|said| mixer.speech.begins(said));
+        for said in [old, mixer.speech.ended()].into_iter().flatten() {
+            self.said.force_push(said);
         }
     }
 }
@@ -185,6 +198,9 @@ pub struct Output {
     score: Score,
     /// The device on which the music plays, as `Controls` counts them.
     device: u32,
+    /// Who speaks in this picture, and whose line has been handed on.
+    pub speaker: Option<Speaker>,
+    speaks: Option<Arc<Said>>,
 }
 
 impl Output {
@@ -221,6 +237,8 @@ impl Output {
                 gone: ArrayQueue::new(4),
                 orders: ArrayQueue::new(4),
                 played: ArrayQueue::new(8),
+                says: ArrayQueue::new(4),
+                said: ArrayQueue::new(8),
                 #[cfg(test)]
                 callbacks: Default::default(),
             }),
@@ -235,6 +253,8 @@ impl Output {
             mood: Mood::Quiet,
             score: Score::default(),
             device: 0,
+            speaker: None,
+            speaks: None,
         }
     }
 
@@ -270,6 +290,7 @@ impl Output {
 
     /// Puts the sound of one picture onto a tape, as a device would play it.
     pub fn onto(&self, tape: &mut super::Tape) {
+        self.controls.speaks(&mut tape.mixer);
         if let Some(update) = self.controls.latest() {
             tape.mixer.update(update);
         }
@@ -310,21 +331,31 @@ impl Output {
         } else {
             self.gait.advance(self.motion, field)
         };
+        let ear = self.motion.ear();
+        let says = self.speaker.as_ref().map(|it| it.said.clone());
+        let same =
+            |said: &Arc<Said>| (self.speaks.as_ref()).is_some_and(|it| Arc::ptr_eq(it, said));
+        if let Some(said) = says.as_ref().filter(|said| !same(said)) {
+            self.controls.says.force_push(said.clone());
+        }
+        self.speaks = says;
         self.controls.queue.force_push(Update {
             field,
-            ear: self.motion.ear(),
+            ear,
             step,
             levels,
             flame: self.flame,
             swish: self.swish,
             blow: self.blow.take(),
             hour: self.hour,
+            mouth: self.speaker.as_ref().map(|it| it.mouth(ear)),
         });
         while self.controls.gone.pop().is_some() || self.controls.played.pop().is_some() {}
         let device = self.controls.devices.load(Ordering::Acquire);
         if std::mem::replace(&mut self.device, device) != device {
             self.score.is_lost();
         }
+        while self.controls.said.pop().is_some() {}
         if self.player.is_some()
             && let Some(order) = self.score.update(self.mood, self.motion.seconds)
         {

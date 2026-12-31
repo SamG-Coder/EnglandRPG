@@ -13,9 +13,10 @@ use crate::{
         joint::{HAND, HEAD, PELVIS, limb},
         speech::{Gesture, Line, Speaking},
     },
+    sound::voice::{NotYet, Said, Soul, Speaker, Voices},
 };
 use shots::{Face, Follows, Seen, Set, Take, Want};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 mod shots;
 #[cfg(test)]
@@ -69,6 +70,23 @@ const FOCUS_GOES: f32 = 0.42;
 /// For so many seconds of the village they mind him at a time.
 const MINDS: f64 = 90.;
 
+/// For so many seconds somebody waits for his voice. Then he goes on without.
+const VOICELESS: f32 = 0.6;
+/// Metres from the eyes down to the mouth.
+const MOUTH: f32 = 0.07;
+/// So many lines are made before they are needed.
+const AHEAD: usize = 2;
+
+/// Everybody's voice, if there are recordings beside the game.
+static VOICES: LazyLock<Voices> = LazyLock::new(|| {
+    Voices::of(parish::PEOPLE.values().map(|it| Soul {
+        id: &it.id,
+        man: it.is_man(),
+        age: it.age,
+        house: it.house.as_deref(),
+    }))
+});
+
 /// What he is to talk about, and with whom.
 pub(super) struct Opens {
     pub talk: Arc<Talk>,
@@ -109,6 +127,9 @@ struct Speaks {
     /// Of whom he speaks, if that one is there.
     about: Option<usize>,
     line: Line,
+    /// His voice, once it is there, and for how long he has waited for it.
+    said: Result<Option<Arc<Said>>, NotYet>,
+    waited: f32,
     text: &'static str,
     shot: Option<Shot>,
     hand: Option<Gesture>,
@@ -152,6 +173,10 @@ struct Scene {
     /// Who takes part and which actor each of them is. The player comes first
     /// and then the one with whom he speaks.
     cast: Vec<(String, usize)>,
+    /// By how many metres each of them is taller than others, and where his
+    /// mouth is.
+    tall: Vec<f32>,
+    mouths: Vec<Vec3>,
     part: String,
     turn: usize,
     doing: Doing,
@@ -228,6 +253,8 @@ fn line_of(says: &Says, cast: &[(String, usize)], last: usize) -> Option<Speaks>
         to,
         about: says.about.as_deref().and_then(number),
         line: Line::of(&says.say),
+        said: Err(NotYet),
+        waited: 0.,
         text: legend::kept(says.say.clone()),
         shot: says.shot,
         hand: says.hand,
@@ -238,6 +265,25 @@ fn line_of(says: &Says, cast: &[(String, usize)], last: usize) -> Option<Speaks>
 }
 
 impl Speaks {
+    /// Time goes by. He does not begin before his voice is there, unless that
+    /// takes too long.
+    fn goes_on(&mut self, dt: f32, name: &str) {
+        if self.said.is_err() {
+            self.said = VOICES.line(name, self.text);
+            if let Ok(Some(said)) = &self.said {
+                self.line = Line::heard(said.seconds(), |at| said.open(at), said.beats());
+            }
+        }
+        if self.said.is_err() && self.at + dt >= 0. {
+            self.waited += dt;
+            if self.waited < VOICELESS {
+                return;
+            }
+            self.said = Ok(None);
+        }
+        self.at += dt;
+    }
+
     /// Seconds until the next one speaks.
     fn lasts(&self) -> f32 {
         let read = self.text.len() as f32 / READS;
@@ -252,6 +298,53 @@ impl Scene {
 
     /// Goes on to whatever comes next, and to the end of the talk.
     fn next(&mut self, now: &mut Now) {
+        self.goes_to_next(now);
+        self.prepares();
+    }
+
+    /// The voices for this line and for those that may come after it.
+    fn prepares(&self) {
+        let ask = |who: &str, say: &str| {
+            let k = self.cast.iter().position(|(it, _)| it == who);
+            if let Some(k) = k.filter(|_| !say.starts_with('(')) {
+                VOICES.ask(who, self.tall[k], say);
+            }
+        };
+        match &self.doing {
+            Doing::Says(it) => ask(self.name(it.who), it.text),
+            Doing::Asks { open, .. } => {
+                for choice in open {
+                    ask(self.name(0), &choice.say);
+                    let then = choice.then.as_deref().into_iter();
+                    then.flat_map(|part| self.lines(part, 0))
+                        .take(1)
+                        .for_each(|it| ask(&it.who, &it.say));
+                }
+            }
+            _ => {}
+        }
+        // A part may go over into another one.
+        let rest = self.talk.parts.get(&self.part).into_iter().flatten();
+        let goes = rest.skip(self.turn).filter_map(|it| match it {
+            Turn::Goes(it) => Some(it.go.as_str()),
+            _ => None,
+        });
+        let later = goes.flat_map(|part| self.lines(part, 0));
+        for it in self.lines(&self.part, self.turn).chain(later).take(AHEAD) {
+            ask(&it.who, &it.say);
+        }
+    }
+
+    /// The lines of a part, from one of its turns on.
+    fn lines(&self, part: &str, from: usize) -> impl Iterator<Item = &Says> {
+        let turns = self.talk.parts.get(part).into_iter().flatten();
+        turns.skip(from).filter_map(|it| match it {
+            Turn::Says(says) => Some(says),
+            _ => None,
+        })
+    }
+
+    fn goes_to_next(&mut self, now: &mut Now) {
         loop {
             let turn = self.talk.parts[&self.part].get(self.turn).cloned();
             self.turn += 1;
@@ -436,7 +529,7 @@ impl Scene {
         match &mut doing {
             Doing::Next => over = true,
             Doing::Says(it) => {
-                it.at += dt;
+                it.goes_on(dt, self.name(it.who));
                 if !it.cut && it.at >= -LEADS {
                     it.cut = true;
                     self.want = self.cuts_to(it).or(self.want);
@@ -621,6 +714,7 @@ impl Scene {
     /// The lens for this picture, and whether it has gone somewhere else.
     fn films(&mut self, walks: &[Arc<Walk>], frames: &[Frame], now: &Now) -> Option<(Seen, bool)> {
         let (roots, faces) = self.faces(walks, frames);
+        self.mouths = faces.iter().map(|it| it.eyes - MOUTH * Vec3::Z).collect();
         let all = self.follows.step(&roots, &faces, now.dt);
         let near = |frame: &Frame| {
             let at = |joint, up| frame.joint(joint).point(Vec3::Z * up);
@@ -690,6 +784,8 @@ impl Scene {
 
 impl Speech {
     pub fn settle(&mut self, walks: Vec<Arc<Walk>>) {
+        // Now, and not in the first picture of a talk.
+        LazyLock::force(&VOICES);
         *self = Self {
             walks,
             ..Self::default()
@@ -747,6 +843,29 @@ impl Speech {
             }
             _ => None,
         }
+    }
+
+    /// Who is to be heard now.
+    pub fn says(&self) -> Option<Speaker> {
+        let it = self.on.as_ref()?;
+        let Doing::Says(says) = &it.doing else {
+            return None;
+        };
+        let said = says.said.as_ref().ok()?.clone()?;
+        let speaks = (0.0..said.seconds()).contains(&says.at);
+        let mouth = *it.mouths.get(says.who).filter(|_| speaks)?;
+        let lens = it.take.as_ref().map(|(_, seen)| {
+            let ahead = seen.camera.forward;
+            let right = Vec2::new(ahead.y, -ahead.x).normalize_or_zero();
+            (seen.camera.eye, right)
+        });
+        let at = says.at;
+        Some(Speaker {
+            said,
+            at,
+            mouth,
+            lens,
+        })
     }
 
     /// Whether this key means something while they speak.
@@ -829,6 +948,8 @@ impl Speech {
         let mut scene = Scene {
             talk: opens.talk,
             small: opens.small,
+            tall: (cast.iter()).map(|(_, k)| self.walks[*k].stature).collect(),
+            mouths: vec![],
             cast,
             part,
             turn: 0,

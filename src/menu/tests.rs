@@ -105,10 +105,14 @@ fn controller_can_reach_the_controls_on_each_page() {
 
 fn check_hits(p: Panel) {
     let buttons = p.buttons();
+    let [wide, high] = match p.page {
+        Page::Pack(_) => book::PLAN.size.map(|v| v as i32),
+        _ => [WIDTH, HEIGHT],
+    };
     assert!(!buttons.is_empty());
     for (i, b) in buttons.iter().enumerate() {
         let Rect(x, y, w, h) = b.bounds;
-        assert!(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= WIDTH && y + h <= HEIGHT);
+        assert!(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= wide && y + h <= high);
         for other in &buttons[..i] {
             let Rect(a, c, u, v) = other.bounds;
             assert_ne!(b.action, other.action);
