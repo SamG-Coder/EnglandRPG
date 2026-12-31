@@ -4,7 +4,11 @@ Written on 31 December 2026, after the 42 scenes of [`arc.json`](../../assets/st
 
 ## Since then
 
-The first part is written, from the camp in Spain to the evening after the court on 3 October 1368: 14 scenes in files, 31 talks and about 80 lines of neighbours, who speak of what he has done. The market and the inn are at York, wool is sold instead of sheep, and Cecily and Hugh are eighteen, as proposed below. What follows is as it stood before.
+The first part can be played from its beginning to its end, from the camp in Spain to the evening after the court on 3 October 1368: 14 scenes in files, 31 talks and about 80 lines of neighbours, who speak of what he has done. The market and the inn are at York, wool is sold instead of sheep, and Cecily and Hugh are eighteen, as proposed below. What follows is as it stood before.
+
+With it came what the first three points below ask for: days that go by at his bed until the next day that matters, scenes with people at their places and things to do ([how such a file is written](scene-files.md)), and choices that come back in what neighbours say and in what one sees. Ten people have bodies now, and ten archers for the camp. The street in Spain stands ([what is known of it](../history/camp.md)). Two can go at each other with blades of wood, and the doors of the tithe barn can be shut and sealed.
+
+Not there yet in this part: he does not carry Adam before one's eyes, only the dark says so. Children have no bodies. After 3 October the story is silent until the second part is built.
 
 | Scene | When | What he does |
 |---|---|---|
