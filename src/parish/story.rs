@@ -131,6 +131,10 @@ pub struct Says {
     pub shot: Option<Shot>,
     #[serde(default)]
     pub hand: Option<Gesture>,
+    /// Something that he holds out to the other one, by its name in
+    /// assets/life/objects.json, for as long as they speak with him.
+    #[serde(default)]
+    pub holds: Option<String>,
     /// Only if he has decided so before.
     #[serde(default, rename = "if")]
     pub needs: Vec<String>,
@@ -439,6 +443,7 @@ impl Talk {
             about: None,
             shot: None,
             hand: None,
+            holds: None,
             needs: vec![],
         })
     }
