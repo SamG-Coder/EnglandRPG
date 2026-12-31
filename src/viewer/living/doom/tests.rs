@@ -61,7 +61,6 @@ fn wears(it: &Stage) -> Vec<Slot> {
 
 #[test]
 fn he_is_whipped_stands_until_noon_and_goes_home() {
-    let mut courses = vec![];
     let hz = 30f32;
     let mut it = stage(Sentence::Whipped, What::Took);
     let mut said = course(&mut it, hz, |it| part_of(it) == Some(Part::Whipped));
@@ -96,7 +95,6 @@ fn he_is_whipped_stands_until_noon_and_goes_home() {
     ];
     let all = all.map(|line| format!("Alan, for the constable: {line}"));
     assert_eq!(lines, all, "{hz} Hz");
-    courses.push(said.iter().map(|(at, _)| *at).collect::<Vec<_>>());
 
     // His clothes lie there, and he puts them on.
     it.run(hz, 2.);
@@ -107,11 +105,6 @@ fn he_is_whipped_stands_until_noon_and_goes_home() {
     // Everybody goes back to his work.
     assert!(it.living.parish.errands.is_empty());
     assert!(it.living.parish.deeds.iter().all(|deed| !deed.is_open()));
-    for other in &courses[1..] {
-        for (a, b) in courses[0].iter().zip(other) {
-            assert!((a - b).abs() < 0.08, "{courses:?}");
-        }
-    }
 }
 
 #[test]
