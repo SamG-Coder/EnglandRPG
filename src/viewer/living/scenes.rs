@@ -20,11 +20,19 @@ const BEGINS: f32 = 20.;
 /// does.
 const LATE: f32 = 9.;
 const TINY: f32 = 110.;
+/// So many seconds after he has come to a place, or after hours have gone by at
+/// once, nobody has seen yet where anybody is.
+const FRESH: f32 = 2.5;
+const LEAPS: f64 = 120.;
 const HOLDER: &str = "scenes";
 
 #[derive(Default)]
 pub(super) struct Scenes {
     since: f32,
+    /// Seconds since nobody knew where the others were, and when that was
+    /// looked up last.
+    fresh: f32,
+    last: Option<parish::Moment>,
     /// Whom this has sent somewhere, and with what.
     sent: Vec<(String, Errand)>,
     /// Who has to be where from the next picture on.
@@ -104,7 +112,8 @@ impl Scenes {
             };
             let from = Vec2::from(it.at);
             let goes = now.parish.errands.contains_key(who) && !now.parish.is_on_the_road(who);
-            if goes && from.distance(at) > LATE && [from, at].iter().all(|it| hides(*it, now)) {
+            let unseen = || [from, at].iter().all(|it| hides(*it, now));
+            if goes && from.distance(at) > LATE && (self.fresh < FRESH || unseen()) {
                 self.brings.push((who.to_owned(), [at, to]));
             }
         }
@@ -211,7 +220,11 @@ impl System for Scenes {
             self.fights(now);
         }
         self.since += now.dt;
-        if self.since < LOOKS && now.passed < 60. {
+        let time = now.parish.now;
+        let last = self.last.replace(time);
+        let leaps = last.is_none_or(|last| time.since(last).abs() > LEAPS);
+        self.fresh = if leaps { 0. } else { self.fresh + now.dt };
+        if self.since < LOOKS && !leaps {
             return Ok(());
         }
         self.since = 0.;
