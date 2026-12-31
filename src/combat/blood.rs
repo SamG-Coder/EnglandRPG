@@ -170,12 +170,20 @@ impl Effects {
         self.bodies.reach(room);
         self.entered = true;
         if let Some(line) = &mut self.line {
-            line.get_mut().tell(Event::Enter(room, man));
+            let line = line.get_mut();
+            line.tell(Event::Enter(room, man));
+            // One of a crowd is read now, beside the pictures, and not at the
+            // first cut.
+            line.turn(false, false);
         }
     }
 
-    /// This man has washed while nobody saw him, and bleeds no more.
-    pub fn wash(&mut self, man: usize) {
+    /// This man has washed while nobody saw him, and bleeds no more. His next
+    /// wound counts from its own strength.
+    pub fn wash(&mut self, room: Option<usize>, man: usize) {
+        if let Some(room) = room {
+            self.peak[room] = 0.;
+        }
         if let Some(line) = &mut self.line {
             line.get_mut().tell(Event::Wash(man));
         }
@@ -305,6 +313,7 @@ impl Effects {
             bodies: self.bodies.clone(),
             swords: men.map(|man| man.map_or(STOWED.matrix(), |man| man.sword)),
             makes: men.map(|man| man.map_or_else(Default::default, |man| man.make)),
+            aloft: floor.aloft.clone(),
             pressure,
             dt,
         })));

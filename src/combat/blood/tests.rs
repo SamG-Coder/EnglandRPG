@@ -387,6 +387,7 @@ fn the_thread_gives_the_same_blood_at_any_picture_rate() {
             for tick in 1..=240 {
                 let (swords, makes) = Room::swords();
                 line.tell(Event::Tick(Box::new(Tick {
+                    aloft: None,
                     bodies: room.bodies.clone(),
                     swords,
                     makes,
@@ -407,6 +408,17 @@ fn the_thread_gives_the_same_blood_at_any_picture_rate() {
             );
         }
     }
+}
+
+/// A light wound after a heavy one that has healed bleeds with its own strength.
+#[test]
+fn whoever_has_washed_begins_with_his_whole_blood_pressure() {
+    let mut all = super::Effects::default();
+    all.peak[3] = 0.2;
+    all.wash(None, 7);
+    assert_eq!(all.peak[3], 0.2);
+    all.wash(Some(3), 7);
+    assert_eq!(all.peak, [0.; ROOMS]);
 }
 
 #[test]

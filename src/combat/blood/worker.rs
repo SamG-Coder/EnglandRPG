@@ -12,6 +12,7 @@ use super::{
 };
 use crate::{
     combat::{Make, flesh::Lost},
+    footing::lofts::Aloft,
     people::Weights,
     scene::ROOMS,
 };
@@ -37,6 +38,8 @@ pub(super) struct Tick {
     pub makes: [&'static Make; ROOMS],
     /// Share of the first blood pressure that is left in each body.
     pub pressure: [f32; ROOMS],
+    /// The stairs or the room above that he has under his feet.
+    pub aloft: Option<Aloft>,
     pub dt: f32,
 }
 
@@ -264,9 +267,11 @@ fn work(
                 Event::Wash(man) => stage.wash(man),
                 Event::Tick(t) => {
                     clock += f64::from(t.dt);
-                    let Some(floor) = &floor else {
+                    let Some(floor) = &mut floor else {
                         continue;
                     };
+                    floor.ground.aloft = t.aloft;
+                    let floor = &*floor;
                     let around = Around {
                         bodies: &t.bodies,
                         skin: &skin,

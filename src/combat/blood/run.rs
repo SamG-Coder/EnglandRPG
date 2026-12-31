@@ -5,11 +5,19 @@ use super::{
     field::{Field, Stuff},
     seep::drift,
     sheet::Cell,
+    stage::room_of,
 };
 use crate::people::{Rigid, Weights};
+#[cfg(test)]
+use crate::scene::ROOMS;
 use glam::Vec3;
 
-pub(super) const BEADS: usize = 160;
+/// Beads on one man and his blade, and on all together. Whoever has none yet
+/// gets one all the same.
+const OF_ONE: usize = 160;
+const OF_ALL: usize = 640;
+#[cfg(test)]
+pub(super) const BEADS: usize = OF_ALL + ROOMS;
 pub(super) const DT: f32 = 1. / 120.;
 const G: f32 = 9.81;
 /// Weight over surface tension for a bead of one cubic millimetre, at 1 g.
@@ -183,6 +191,8 @@ pub(super) enum Left {
 pub(super) struct Runs {
     pub beads: Vec<Bead>,
     tick: u32,
+    /// How wide each of them is, for `join`.
+    radii: Vec<f32>,
 }
 
 impl Runs {
@@ -196,7 +206,7 @@ impl Runs {
     }
 
     /// Put blood on a surface as one bead. It joins a bead that is already
-    /// there. When all are taken it becomes part of the nearest one.
+    /// there. When all are taken it becomes part of the nearest one on him.
     pub fn place(&mut self, coat: usize, at: Vec3, normal: Vec3, volume: f32) {
         if volume <= 0. {
             return;
@@ -214,11 +224,13 @@ impl Runs {
             known: None,
             place: None,
         };
-        let full = self.beads.len() >= BEADS;
+        let own = |b: &Bead| room_of(b.coat) == room_of(coat);
+        let his = self.beads.iter().filter(|b| own(b)).count();
+        let full = his >= OF_ONE || self.beads.len() >= OF_ALL;
         let near = self
             .beads
             .iter_mut()
-            .filter(|b| b.coat == coat || full)
+            .filter(|b| b.coat == coat || full && own(b))
             .min_by(|a, b| {
                 a.at.distance_squared(at)
                     .total_cmp(&b.at.distance_squared(at))
@@ -508,10 +520,9 @@ impl Runs {
 
     /// Beads that touch become one.
     fn join(&mut self) {
-        let mut radius = [0f32; BEADS];
-        for (r, b) in radius.iter_mut().zip(&self.beads) {
-            *r = b.radius();
-        }
+        let mut radius = std::mem::take(&mut self.radii);
+        radius.clear();
+        radius.extend(self.beads.iter().map(Bead::radius));
         let mut i = 0;
         while i < self.beads.len() {
             let a = self.beads[i];
@@ -547,5 +558,32 @@ impl Runs {
             radius[i] = one.radius();
             radius[j] = radius[self.beads.len()];
         }
+        self.radii = radius;
     }
+}
+
+#[test]
+fn nobody_takes_the_blood_of_somebody_else() {
+    let mut runs = Runs::default();
+    let far = |i: usize| Vec3::new(0.05 * (i % 20) as f32, 0.05 * (i / 20) as f32, 0.);
+    for i in 0..2 * OF_ONE {
+        runs.place(4, far(i), Vec3::Z, 1.);
+    }
+    assert_eq!(runs.beads.len(), OF_ONE);
+    // Everybody has beads of his own, even when all of them together are taken.
+    for man in 2..ROOMS {
+        for i in 0..OF_ONE {
+            runs.place(4 * man, far(i), Vec3::Z, 1.);
+        }
+    }
+    assert!(runs.beads.len() <= BEADS);
+    for man in 1..ROOMS {
+        let own = runs.beads.iter().filter(|b| room_of(b.coat) == man);
+        let volume: f32 = own.map(|b| b.volume).sum();
+        let shed = if man == 1 { 2 * OF_ONE } else { OF_ONE };
+        assert!((volume - shed as f32).abs() < 1e-2, "{man} has {volume}");
+    }
+    runs.join();
+    let all = (ROOMS * OF_ONE) as f64;
+    assert!((runs.volume() - all).abs() < 0.1);
 }
