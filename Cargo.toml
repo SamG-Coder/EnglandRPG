@@ -34,3 +34,11 @@ incremental = false
 [profile.release]
 debug = 0
 incremental = false
+
+# The game as it is played: all of it is optimised as one piece. It takes far
+# longer to build. A panic still has to unwind, for some of them are caught.
+[profile.max]
+inherits = "release"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
